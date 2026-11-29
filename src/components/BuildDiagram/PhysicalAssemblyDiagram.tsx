@@ -406,7 +406,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           return <g key={`level-shifter-wires-${chipIndex}`}>
             <NetStub x={vccPoint.x} y={vccPoint.y} kind="v5" direction="right" wireId={`level-shifter-${chipIndex + 1}-vcc`} />
             <NetStub x={groundPoint.x} y={groundPoint.y} kind="gnd" direction="left" lead={26} wireId={`level-shifter-${chipIndex + 1}-ground`} />
-            {levelShifterTiePoints(shifter, chipIndex).map((tie) => (
+            {levelShifterTiePoints(shifter, chipIndex, usedChannels).map((tie) => (
               <NetStub
                 key={`tie-${tie.label}`}
                 x={tie.point.x}
@@ -473,6 +473,9 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           const vccPoint = levelShifterSupplyPoint(shifter, chipIndex, 'vcc')
           const groundPoint = levelShifterSupplyPoint(shifter, chipIndex, 'gnd')
           const shifterRender = partRenderSrc(shifter.partId)
+          // Tied pads (DIR, a spare channel's input and /OE) are drawn by their tie, not as a channel terminal.
+          const chipTies = levelShifterTiePoints(shifter, chipIndex, usedChannels)
+          const tied = new Set(chipTies.map((tie) => tie.label))
           return <g key={`level-shifter-${chipIndex}`} transform={`translate(${LEVEL_SHIFTER_X} ${chipY})`}>
             <text x={LEVEL_SHIFTER_WIDTH / 2} y="-14" textAnchor="middle" className={styles.physicalComponentLabel}>{shifter.name} level shifter {chipIndex + 1}</text>
             {shifterRender && <image data-component-render={shifter.partId} href={shifterRender} x={shifter.render.x} y={shifter.render.y} width={shifter.render.width} height={shifter.render.height} preserveAspectRatio="xMidYMid meet" className={styles.physicalBoardRender} />}
@@ -490,7 +493,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
               <circle cx={vccPoint.x - LEVEL_SHIFTER_X} cy={vccPoint.y - chipY} r="6" fill="#d84938" stroke="#ffd1d7" strokeWidth="2" />
               <text x={vccPoint.x - LEVEL_SHIFTER_X - 12} y={vccPoint.y - chipY + 4} textAnchor="end" className={styles.physicalChipLabel}>{levelShifterPinLabel(shifter, shifter.spec.vccPad)}</text>
             </g>
-            {levelShifterTiePoints(shifter, chipIndex).map((tie) => {
+            {chipTies.map((tie) => {
               const x = tie.point.x - LEVEL_SHIFTER_X
               const y = tie.point.y - chipY
               const left = tie.point.side === 'left'
@@ -537,9 +540,9 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
                     className={styles.groundWire}
                   />
                 </>}
-                <g data-terminal={`level-shifter-${chipIndex + 1}-a${channelIndex + 1}`}>{terminal(inputPoint, levelShifterPinLabel(shifter, channelPads.in))}</g>
+                {!tied.has(channelPads.in) && <g data-terminal={`level-shifter-${chipIndex + 1}-a${channelIndex + 1}`}>{terminal(inputPoint, levelShifterPinLabel(shifter, channelPads.in))}</g>}
                 <g data-terminal={`level-shifter-${chipIndex + 1}-y${channelIndex + 1}`}>{terminal(outputPoint, levelShifterPinLabel(shifter, channelPads.out))}</g>
-                <g data-terminal={`level-shifter-${chipIndex + 1}-oe${channelIndex + 1}`}>{terminal(oePoint, levelShifterPinLabel(shifter, channelPads.oe))}</g>
+                {!tied.has(channelPads.oe) && <g data-terminal={`level-shifter-${chipIndex + 1}-oe${channelIndex + 1}`}>{terminal(oePoint, levelShifterPinLabel(shifter, channelPads.oe))}</g>}
               </g>
             })}
             <g data-terminal={`level-shifter-${chipIndex + 1}-gnd`}>

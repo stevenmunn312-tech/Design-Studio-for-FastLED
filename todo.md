@@ -39,8 +39,9 @@ bench row passes.
   inside a ring of six; no current form (strip, matrix, ring, HUB75) fits.
 - [x] SN74HCT245 level shifter. The level-shifter block gained optional
   `tieHighPads` and `tieLowPads` (DIR high, A5-A8 grounded).
-- [ ] A chip carrying fewer than four outputs leaves its spare channel inputs
-  floating (74AHCT125 and 74HCT245 alike); tie them low on the sheet.
+- [x] A chip carrying fewer than four outputs left its spare channel inputs
+  floating (74AHCT125 and 74HCT245 alike); the sheet and connection list now
+  ground each spare input and any /OE no used channel shares.
 
 **B. Exact board profiles (the render already exists; pin map from the maker's
 documents)**

@@ -1303,8 +1303,10 @@ it and `partOrigin(id)` says where a part came from.
   the select that names it.
 - **A level shifter's fixed pins are block facts.** `tieHighPads` and `tieLowPads` name pads the
   board holds at VCC or ground (the 74HCT245's DIR, and inputs the datasheet says must not
-  float). The sheet draws a stub and the connection list a row for each, once per chip; channels
-  that share one /OE get one enable stub and row. Never branch on the device name for wiring.
+  float). A chip with fewer outputs than channels also grounds each spare channel's input and
+  any /OE no used channel shares. `levelShifterChipTies` lists a chip's tied pads; the sheet draws
+  a stub and the connection list a row for each, and channels that share one /OE get one enable
+  stub and row. Never branch on the device name for wiring.
 - **A supply part is read, and stamped only as a fallback.** A `PowerSupply` with a `partId`
   naming a `powerSupply` block is rated by the block (`powerSupplyRating`), not by its
   `voltage`/`ratedCurrentA`; the shelf stamps the same figures so a part later missing still

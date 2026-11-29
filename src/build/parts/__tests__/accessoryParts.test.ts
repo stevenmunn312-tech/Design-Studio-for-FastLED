@@ -18,6 +18,7 @@ import { PART_CATALOGUE_DATA } from '../../generated/partCatalogueData'
 import { registerParts, resetRegisteredPartsForTests } from '../partCatalogue'
 import { validatePartManifest } from '../manifest/partManifest'
 import type { PartManifest } from '../manifest/partManifest'
+import { levelShifterChipTies } from '../manifest/levelShifterBlock'
 
 /*
  * The two LED-output accessories are parts, not code: the data link an output
@@ -220,6 +221,39 @@ describe('the 74HCT245 level shifter', () => {
     expect(sheet.svg).toContain('data-wire="level-shifter-2-tie-A8"')
     expect(sheet.svg).toContain('data-wire="level-shifter-1-oe-1"')
     expect(sheet.svg).not.toContain('data-wire="level-shifter-1-oe-2"')
+  })
+
+  it('grounds the spare channel inputs of a part-filled chip, and only those', () => {
+    const sheet = JSON.parse(everything({ levelShifterPartId: HCT245 }, [{}, {}, {}, {}, {}]))
+    const rows = String(sheet.rows).split('\n')
+    const grounded = (chip: number, pad: string) => rows.filter((row) =>
+      row.includes(`74HCT245 level shifter ${chip}`) && row.includes(`,${pad},`) && row.includes('Common ground bus')).length
+    for (const pad of ['A2', 'A3', 'A4']) {
+      expect(grounded(1, pad), `chip 1 ${pad}`).toBe(0)
+      expect(grounded(2, pad), `chip 2 ${pad}`).toBe(1)
+    }
+    expect(grounded(2, 'A1')).toBe(0)
+    expect(sheet.svg).toContain('data-wire="level-shifter-2-tie-A2"')
+    expect(sheet.svg).not.toContain('data-terminal="level-shifter-2-a2"')
+  })
+})
+
+describe('spare level-shifter channels', () => {
+  it('list each spare input and unshared enable once, after the block ties', () => {
+    const ahct125 = levelShifterSpec(SHIFTER)!
+    expect(levelShifterChipTies(ahct125, 4)).toEqual({ high: [], low: [] })
+    expect(levelShifterChipTies(ahct125, 1)).toEqual({ high: [], low: ['A2', '/OE2', 'A3', '/OE3', 'A4', '/OE4'] })
+    const hct245 = levelShifterSpec('sn74hct245n-dip20')!
+    expect(levelShifterChipTies(hct245, 4)).toEqual({ high: ['DIR'], low: ['A5', 'A6', 'A7', 'A8'] })
+    expect(levelShifterChipTies(hct245, 2)).toEqual({ high: ['DIR'], low: ['A5', 'A6', 'A7', 'A8', 'A3', 'A4'] })
+  })
+
+  it('ground a 74AHCT125 channel that carries no output: its input and its /OE', () => {
+    const sheet = JSON.parse(everything({ levelShifterPartId: SHIFTER }, [{}, {}]))
+    const rows = String(sheet.rows).split('\n').filter((row) => row.includes('74AHCT125 level shifter 1') && row.includes('Common ground bus'))
+    for (const pad of ['A3', '/OE3', 'A4', '/OE4']) expect(rows.filter((row) => row.includes(`,${pad},`)), pad).toHaveLength(1)
+    for (const pad of ['A1', 'A2']) expect(rows.filter((row) => row.includes(`,${pad},`)), pad).toHaveLength(0)
+    expect(sheet.svg).toContain('data-wire="level-shifter-1-tie-/OE3"')
   })
 })
 

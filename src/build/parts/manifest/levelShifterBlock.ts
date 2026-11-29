@@ -29,6 +29,8 @@ export interface LevelShifterPads {
   gnd: LevelShifterPin
   tieHigh: Array<{ label: string; pin: LevelShifterPin }>
   tieLow: Array<{ label: string; pin: LevelShifterPin }>
+  /** Every measured pad's pin, by label. */
+  pinsByLabel: ReadonlyMap<string, LevelShifterPin>
 }
 
 export interface LevelShifterPadPoint {
@@ -99,8 +101,37 @@ export function resolveLevelShifterPads(
       gnd: pins.get(block.gndPad)!,
       tieHigh: tieHigh.map((label) => ({ label, pin: pins.get(label)! })),
       tieLow: tieLow.map((label) => ({ label, pin: pins.get(label)! })),
+      pinsByLabel: pins,
     },
   }
+}
+
+/**
+ * The pads one chip holds at a fixed level when `usedChannels` of its channels
+ * carry LED data: the block's own ties, then each spare channel's input and
+ * enable, which a CMOS chip must never leave floating. A spare channel's /OE
+ * that a used channel shares is already grounded, so it is not listed again.
+ * Each pad appears once, in channel order. Pure: the connection list and the
+ * Build Diagram both read it.
+ */
+export function levelShifterChipTies(
+  block: PartLevelShifterSpec,
+  usedChannels: number,
+): { high: string[]; low: string[] } {
+  const high = [...(block.tieHighPads ?? [])]
+  const low: string[] = []
+  const fixed = new Set([...high, ...block.channelPads.slice(0, usedChannels).map((pads) => pads.oe)])
+  const add = (label: string) => {
+    if (fixed.has(label)) return
+    fixed.add(label)
+    low.push(label)
+  }
+  for (const label of block.tieLowPads ?? []) add(label)
+  for (const pads of block.channelPads.slice(usedChannels)) {
+    add(pads.in)
+    add(pads.oe)
+  }
+  return { high, low }
 }
 
 /** Why a level shifter block cannot be drawn from the part's pads, or null when it can. */

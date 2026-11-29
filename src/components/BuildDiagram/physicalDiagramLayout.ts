@@ -3,7 +3,7 @@ import { POWER_PATH_KINDS, type HardwareManifestItem } from '../../build/hardwar
 import { fuseBlockAllocations, type FuseBlockCircuitCount } from '../../build/power/powerDistribution'
 import { partById, partPinLabelForProperty, sharedPadsAcrossBoards } from '../../build/parts/partCatalogue'
 import { levelShifterFor, type LevelShifter } from '../../state/peripherals/levelShifter'
-import type { LevelShifterPin } from '../../build/parts/manifest/levelShifterBlock'
+import { levelShifterChipTies, type LevelShifterPin } from '../../build/parts/manifest/levelShifterBlock'
 import { keypadSpec } from '../../state/peripherals/keypad'
 import { CONVERTER_SHEET_WIDTH } from './controllerGeometry'
 import { oledTransportFor, type OledTransport } from '../../state/displays/oledSurface'
@@ -1094,9 +1094,8 @@ export interface LevelShifterGeometry {
   channelPins: LevelShifter['pads']['channelPins']
   vcc: LevelShifterPin
   gnd: LevelShifterPin
-  /** Pins the board ties to VCC (a 74HCT245's DIR) or to ground (unused inputs). */
-  tieHigh: LevelShifter['pads']['tieHigh']
-  tieLow: LevelShifter['pads']['tieLow']
+  /** Every measured pad's pin, by label: where a tied pad is drawn. */
+  pinsByLabel: LevelShifter['pads']['pinsByLabel']
 }
 
 export function levelShifterGeometry(shifter: LevelShifter | null): LevelShifterGeometry | null {
@@ -1129,8 +1128,7 @@ export function levelShifterGeometry(shifter: LevelShifter | null): LevelShifter
     channelPins: pads.channelPins,
     vcc: pads.vcc,
     gnd: pads.gnd,
-    tieHigh: pads.tieHigh,
-    tieLow: pads.tieLow,
+    pinsByLabel: pads.pinsByLabel,
   }
 }
 
@@ -1185,15 +1183,22 @@ export function levelShifterSupplyPoint(
   return levelShifterPinPoint(geometry, terminal === 'vcc' ? geometry.vcc : geometry.gnd, levelShifterChipY(geometry, chipIndex * geometry.channels))
 }
 
-/** A chip's pins the board ties to VCC (`v5`) or to ground, tied-high first. */
+/**
+ * A chip's pins the board ties to VCC (`v5`) or to ground when `usedChannels`
+ * carry data, tied-high first: the block's ties plus each spare channel's input
+ * and enable (`levelShifterChipTies`, which the connection list reads too).
+ */
 export function levelShifterTiePoints(
   geometry: LevelShifterGeometry,
   chipIndex: number,
+  usedChannels: number,
 ): Array<{ label: string; kind: 'v5' | 'gnd'; point: LevelShifterTerminalPoint }> {
   const chipY = levelShifterChipY(geometry, chipIndex * geometry.channels)
+  const ties = levelShifterChipTies(geometry.spec, usedChannels)
+  const point = (label: string) => levelShifterPinPoint(geometry, geometry.pinsByLabel.get(label)!, chipY)
   return [
-    ...geometry.tieHigh.map((tie) => ({ label: tie.label, kind: 'v5' as const, point: levelShifterPinPoint(geometry, tie.pin, chipY) })),
-    ...geometry.tieLow.map((tie) => ({ label: tie.label, kind: 'gnd' as const, point: levelShifterPinPoint(geometry, tie.pin, chipY) })),
+    ...ties.high.map((label) => ({ label, kind: 'v5' as const, point: point(label) })),
+    ...ties.low.map((label) => ({ label, kind: 'gnd' as const, point: point(label) })),
   ]
 }
 

@@ -4,6 +4,7 @@ import { injectionLocation, type ElectricalPlanSummary } from './power/electrica
 import { boardPinLabelForUse, POWER_PATH_KINDS, type HardwareManifest, type HardwareManifestItem, type HardwarePinUse } from './hardwareManifest'
 import { fuseBlockAllocations } from './power/powerDistribution'
 import { partById, sharedPadsAcrossBoards } from './parts/partCatalogue'
+import { levelShifterChipTies } from './parts/manifest/levelShifterBlock'
 import { planSourceLabel, planSourceVoltageLabel } from './power/planSource'
 import { standardFuseRatingFor } from './power/electricalRules'
 import { chargerUsesCellPads, protectionPads } from '../state/peripherals/battery'
@@ -313,10 +314,12 @@ export function buildConnectionRows(
     for (let chip = 1; shifterSpec && chip <= Math.ceil(outputs.length / shifterSpec.channels); chip += 1) {
       rows.push({ from: logicPower.from, fromTerminal: logicPower.terminal, to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.vccPad, purpose: `Level-shifter power${logicPower.purpose}` })
       rows.push({ from: 'Common ground bus', fromTerminal: 'GND', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.gndPad, purpose: 'Level-shifter ground' })
-      for (const pad of shifterSpec.tieHighPads ?? []) {
+      const usedChannels = Math.min(shifterSpec.channels, outputs.length - ((chip - 1) * shifterSpec.channels))
+      const ties = levelShifterChipTies(shifterSpec, usedChannels)
+      for (const pad of ties.high) {
         rows.push({ from: logicPower.from, fromTerminal: logicPower.terminal, to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: pad, purpose: 'Tie high (sets the data direction or holds an unused input)' })
       }
-      for (const pad of shifterSpec.tieLowPads ?? []) {
+      for (const pad of ties.low) {
         rows.push({ from: 'Common ground bus', fromTerminal: 'GND', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: pad, purpose: 'Tie low (an unused input must not float)' })
       }
     }
