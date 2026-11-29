@@ -653,6 +653,22 @@ Unless a future row says otherwise, treat the following as experimental:
   and conductors, FG, the isolated-output ground bond, output main fuses and
   trunks; firmware is unchanged. No bench run from a 12 V or 24 V source
   through one of these converters into a loaded LED rail has been recorded.
+- **12 V addressable LEDs on the Build Diagram (1.0.5).** WS2815 and WS2811
+  outputs are planned on 12 V LED zones: 12 V supplies, fuses and conductors,
+  a 25 V bulk capacitor (Panasonic EEU-FR1E102) after each branch fuse, the
+  level shifter powered from the controller's 5 V pin (or a 5 V zone, never
+  the 12 V rail), a WS2815's BI tied to ground at its first pixel, and an
+  LM2596 controller buck fed from the 12 V LED supply. A 12 V strip on a 5 V
+  supply or rail converter, and a 5 V strip on 12 V, are Graph Health errors
+  and plan blockers. Three products ship with it, each from published listings
+  and a project-made render: the WS2815 strip at 60 LEDs/m
+  (`ws2815-strip-60`), the 12 V WS2811 strip at 60 LEDs/m with three LEDs a
+  pixel (`ws2811-strip-12v-60`) and the WS2811 12 mm IP68 bullet string of 50
+  (`ws2811-bullet-string-12mm`). The firmware already drove both chipsets and
+  is unchanged, so no compile is owed. No 12 V strip or string has run on a
+  bench through the planned wiring; graduating needs a dated row per product
+  measuring current at full white against the plan and checking colour order,
+  the BI tie and the shifter's supply.
 - **Lithium battery power.** `BatteryPack`, `BatteryModule` and the supported
   non-isolated 5 V buck converters add catalogue-backed pack planning, source
   voltage windows, protection/balance/charge checks, runtime, fuse class and

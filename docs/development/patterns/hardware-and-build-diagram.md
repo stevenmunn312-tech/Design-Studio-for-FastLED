@@ -1005,11 +1005,25 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `peripheralHasCaption`, and as item facts. A Power Switch carrying an RGB
   strip is the worked example (`powerSwitchStripLeads`: `STRIP R → OUT1- ·
   G → OUT2- · B → OUT3-`); the strip has no node and no render of its own.
-- The planner's LED-output voltage is the constant `ONE_WIRE_NOMINAL_VOLTAGE`,
-  not a per-chipset lookup: every chipset the manifest lets through is in
-  `BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS`, so a 12 V strip is refused by name
-  there. A WS2815 route means adding the chipset to the planner, not reviving
-  a voltage branch the planner can never reach.
+- **An LED output's rail is its chipset's (or product's) voltage, read once.**
+  The manifest item's `nominalVoltage` is `ledSupplyVolts(chipset, partId)`:
+  5 V, or 12 V for WS2811 and WS2815. The chipsets the planner draws are
+  `PLANNED_ONE_WIRE_CHIPSETS` in `src/build/power/ledRail.ts`, which also owns
+  the other rail facts every view reads: `backupDataInput` (a WS2815's BI, tied
+  to GND at the first pixel; a manifest fact, a connection row and a pad on the
+  output card), `injectionCapacitorFor` (6.3 V on 5 V, 25 V up to 12 V; the
+  sheet swaps the capacitor render with it) and `railNetLabel`. A supply zone
+  has a `voltage` and never mixes rails, so a 5 V and a 12 V output on one
+  build get separate zones and per-zone wattage. The level shifter and a data
+  link's transmitter take 5 V logic power from a 5 V zone when there is one,
+  else the controller's 5V pin: never a 12 V bus. A controller buck whose
+  source voltage equals a zone's rail is fed from that supply
+  (`controllerSupply.sourceSupplyId`): its rated input adds to the zone's
+  recommendation, not its trunk. A rail converter makes one rail, so a 12 V
+  output beside an SD-100 is a plan blocker (`:rail-voltage`) and a Graph Health
+  error (`ledRailValidation.ts`, which also judges every output's supply voltage,
+  Custom included, and skips only LED-rail converters, never a controller buck).
+  The Stereo VU Meter stays 5 V-only.
 - Power-zone headers own three rows: zone name, electrical rating, then main
   fuse and trunk. Part artwork, fuse-block captions and shared-net symbols
   start below those rows. Four-terminal converters keep catalogue order

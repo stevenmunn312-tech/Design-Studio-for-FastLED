@@ -3,14 +3,13 @@
 // stated about it, so nothing can disagree.
 //
 // Tone (docs/development/patterns/validation-and-deploy.md): offer the fix; red
-// only when the build cannot work. A product's supply voltage that the user's
-// supply does not match is a real blocker, because LEDs on the wrong rail do not
-// light or are damaged. Everything else (a count the reel cannot give, a clock
-// the product cannot take) still builds safely, so it is a warning and the
-// firmware already holds to the product's limit.
+// only when the build cannot work. Everything here (a count the reel cannot
+// give, a clock the product cannot take) still builds safely, so it is a
+// warning and the firmware already holds to the product's limit. The supply
+// voltage, which can damage LEDs, is checked for every output, Custom too, in
+// `ledRailValidation.ts`.
 
 import type { StudioNode } from '../state/graphStore'
-import { powerSupplies, powerSupplyName, powerSupplyRating, supplyForLoad } from '../state/peripherals/powerSupply'
 import {
   clampLedCount, ledCountBounds, ledFormFits, ledProductFacts, ledProductOf, lockedLedKeys,
 } from '../state/output/ledProduct'
@@ -19,14 +18,9 @@ import type { GraphDiagnostic } from './validateGraph'
 
 const COUNT_FORMS: ReadonlySet<string> = new Set(['strip', 'corkscrew', 'ring'])
 
-function volts(value: number): string {
-  return `${Number(value.toFixed(2))} V`
-}
-
-/** The diagnostics for one LED output node, given every node (for its supply). */
+/** The diagnostics for one LED output node that names a product. */
 export function ledProductDiagnostics(
   node: StudioNode,
-  nodes: readonly StudioNode[],
   label: string,
 ): GraphDiagnostic[] {
   const props = node.data.properties as Record<string, unknown>
@@ -104,26 +98,5 @@ export function ledProductDiagnostics(
     })
   }
 
-  // The user's own supply: a rail converter makes the LED rail itself, so the
-  // supply then sits upstream and the electrical plan reads it instead.
-  if (!nodes.some((candidate) => candidate.data.nodeType === 'PowerConverter')) {
-    const supply = powerSupplies(nodes).length > 0 ? supplyForLoad(nodes, props) : undefined
-    if (supply) {
-      const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
-      if (rating.voltage !== spec.supplyVolts) {
-        const supplyName = powerSupplyName(nodes, supply)
-        out.push({
-          ...base,
-          id: `${node.id}-led-product-supply`, severity: 'error', category: 'power',
-          title: `${name} cannot run from ${supplyName}`,
-          message: spec.supplyVolts > rating.voltage
-            ? `${name} needs ${volts(spec.supplyVolts)}, and ${supplyName} is a ${volts(rating.voltage)} supply. The LEDs will not light.`
-            : `${name} runs from ${volts(spec.supplyVolts)}, and ${supplyName} is a ${volts(rating.voltage)} supply. That voltage can damage the LEDs.`,
-          fix: `Power ${label} from a ${volts(spec.supplyVolts)} supply: change the supply's voltage, or choose another under Powered by.`,
-          propertyKey: 'poweredBy',
-        })
-      }
-    }
-  }
   return out
 }

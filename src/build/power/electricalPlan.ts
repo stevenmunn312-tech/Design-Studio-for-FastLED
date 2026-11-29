@@ -33,6 +33,8 @@ import {
 } from './planSource'
 import { partById, type PartPowerConverterSpec } from '../parts/partCatalogue'
 import { ledFullWhiteDraw } from './ledDraw'
+import { backupDataInput, injectionCapacitorFor, railNetLabel } from './ledRail'
+import { resolveLedProduct } from '../../state/output/ledProduct'
 import { sizingCurrentMa, supplyCeilingMa } from './supplyCeiling'
 import { CONTROLLER_DRAW_MA } from '../buildProfile'
 import { SUPPLY_CAP_FRACTION } from './powerCap'
@@ -130,6 +132,8 @@ export interface PowerInjectionPlan {
 
 export interface SupplyRecommendation {
   id: string
+  /** The LED rail this zone makes: 5 V, or 12 V for WS2811 and WS2815. A zone never mixes rails. */
+  voltage: number
   designCurrentMa: number
   recommendedCurrentMa: number
   recommendedWattage: number
@@ -150,6 +154,13 @@ export interface SupplyRecommendation {
   ceilingMa?: number
   /** Present when this 5 V zone is made by an SD-series rail converter. */
   converter?: RailConverterSupplyPlan
+  /**
+   * The controller buck's rated input, when it is fed from this zone's supply
+   * (a 12 V LED supply also powering the controller through an LM2596). It is
+   * taken at the supply terminal through its own fuse, so it adds to the
+   * supply's recommendation but not to the trunk.
+   */
+  controllerInputMa?: number
   /**
    * The user's own supply for this zone. A zone never mixes supplies: two
    * supplies on one zone would be paralleled through its trunk.
@@ -251,6 +262,8 @@ export interface ControllerSupplyPlan {
   inputFuse: FuseRecommendation
   source: PlanSource
   terminals: string[]
+  /** The LED supply zone its source is, when the converter shares the LEDs' supply. */
+  sourceSupplyId?: string
 }
 
 /** A Power Supply on the bench: the rating typed off its label. */
@@ -661,6 +674,7 @@ function groupSupplies(
       ...(ownedSupply ? { ownedSupply } : {}),
       ...(ceilingMa != null ? { ceilingMa } : {}),
       id: `supply-${supplies.length + 1}`,
+      voltage: railConverter ? railConverter.module.spec.outputSetV : output.nominalVoltage,
       designCurrentMa: 0,
       recommendedCurrentMa: 0,
       recommendedWattage: 0,
@@ -677,7 +691,7 @@ function groupSupplies(
     supply.recommendedCurrentMa = railConverter
       ? railConverter.deratedCurrentMa
       : recommendedSupplyCurrentMa(supply.designCurrentMa)
-    supply.recommendedWattage = Number(((supply.recommendedCurrentMa / 1000) * output.nominalVoltage).toFixed(1))
+    supply.recommendedWattage = Number(((supply.recommendedCurrentMa / 1000) * supply.voltage).toFixed(1))
     if (!supply.outputIds.includes(output.itemId)) supply.outputIds.push(output.itemId)
     if (!supply.outputTitles.includes(output.title)) supply.outputTitles.push(output.title)
     supply.injectionIds.push(injection.id)
@@ -690,8 +704,11 @@ function groupSupplies(
     const groupCeilingMa = railConverter?.deratedCurrentMa
       ?? (output.supplyItemId ? Number.POSITIVE_INFINITY : MAX_RECOMMENDED_SUPPLY_CURRENT_MA)
     const outputMa = output.injections.reduce((sum, injection) => sum + injection.designCurrentMa, 0)
-    // Only zones on this output's own supply: zones never mix supplies.
+    // Only zones on this output's own supply and rail: zones never mix
+    // supplies, and a 5 V strip on a 12 V zone would burn out.
+    const zoneVoltage = railConverter ? railConverter.module.spec.outputSetV : output.nominalVoltage
     const ownZone = (candidate: SupplyRecommendation) => candidate.ownedSupply?.itemId === output.supplyItemId
+      && candidate.voltage === zoneVoltage
     const whole = supplies.find((candidate) => ownZone(candidate) && zoneAccepts(candidate.designCurrentMa, outputMa, groupCeilingMa))
       ?? (zoneAccepts(0, outputMa, groupCeilingMa) ? newZone(output) : undefined)
     if (whole) {
@@ -746,7 +763,7 @@ function groupSupplies(
   }
   for (const supply of supplies) {
     const ceilingMa = supply.ceilingMa ?? null
-    supply.trunk = planTrunk(supply.designCurrentMa, sizingCurrentMa(supply.designCurrentMa, ceilingMa), nominalVoltageOf(outputs))
+    supply.trunk = planTrunk(supply.designCurrentMa, sizingCurrentMa(supply.designCurrentMa, ceilingMa), supply.voltage)
     if (railConverter) {
       // Size the input from the headroom-adjusted load, held to the
       // converter's own output limit when it has one: a limited converter
@@ -807,8 +824,36 @@ function groupSupplies(
   return supplies
 }
 
-function nominalVoltageOf(outputs: OutputElectricalPlan[]): number {
-  return outputs[0]?.nominalVoltage ?? 5
+/**
+ * A controller buck on the LEDs' own supply: a 12 V LED build powers its
+ * controller from the same 12 V supply through an LM2596. The buck is taken
+ * at the supply terminal through its own fuse, so its rated input adds to the
+ * first zone of its source voltage but not to that zone's trunk. A buck set to
+ * another voltage than a 12 V LED rail is probably a typing slip, so it is a
+ * warning: the user may also have a second source.
+ */
+function shareLedSupplyWithController(
+  controllerSupply: ControllerSupplyPlan,
+  supplies: SupplyRecommendation[],
+  warnings: ElectricalPlanIssue[],
+): void {
+  const zone = supplies.find((supply) => supply.voltage === controllerSupply.sourceVoltage && !supply.converter)
+  if (zone) {
+    zone.controllerInputMa = controllerSupply.inputCurrentMa
+    zone.recommendedCurrentMa = recommendedSupplyCurrentMa(zone.designCurrentMa + controllerSupply.inputCurrentMa)
+    zone.recommendedWattage = Number(((zone.recommendedCurrentMa / 1000) * zone.voltage).toFixed(1))
+    controllerSupply.sourceSupplyId = zone.id
+    return
+  }
+  const highRail = supplies.find((supply) => supply.voltage > 5 && !supply.converter)
+  if (highRail) {
+    warnings.push({
+      id: `${controllerSupply.itemId}:led-rail-source`,
+      severity: 'warning',
+      title: controllerSupply.label,
+      detail: `The ${controllerSupply.label} is set to a ${controllerSupply.sourceVoltage} V source, and the LEDs run from ${highRail.voltage} V. If it is fed from the LED supply, set its source voltage to ${highRail.voltage} V so the plan sizes that supply for it too.`,
+    })
+  }
 }
 
 function planTrunk(designCurrentMa: number, sizingMa: number, nominalVoltage: number): SupplyTrunkPlan {
@@ -1003,7 +1048,7 @@ export function calculateElectricalPlan(
       // why in its own reasons (a missing pin, an unknown part, a voltage the
       // part cannot take).
       detail: item.kind === 'matrix-output' && !Array.isArray(item.facts.unknownParts)
-        ? `${item.subtitle}. Select a supported 5 V one-wire chipset or add a reviewed physical profile before exporting a build reference.`
+        ? `${item.subtitle}. Select a supported one-wire chipset (WS2812B, SK6812, WS2811 or WS2815) or add a reviewed physical profile before exporting a build reference.`
         : item.reasons?.join(' ') || `${item.subtitle}.`,
     })
   }
@@ -1021,6 +1066,17 @@ export function calculateElectricalPlan(
     // A rail converter makes the LED rail itself; the supply then sits
     // upstream of it, so the output is not drawn on the supply directly.
     const ownedSupply = railConverter ? undefined : ownedSupplies.get(String(item.facts.supplyItemId ?? ''))
+    // The rail converter makes one rail. A 12 V strip on its 5 V output stays
+    // dark; a 5 V strip on a 12 V output burns out.
+    const railVolts = railConverter?.module.spec.outputSetV
+    if (railConverter && railVolts !== nominalVoltage) {
+      blockers.push({
+        id: `${item.id}:rail-voltage`,
+        severity: 'blocking',
+        title: item.title,
+        detail: `${item.title} runs from ${nominalVoltage} V, and the ${railConverter.module.label} makes a ${railVolts} V LED rail. ${nominalVoltage > (railVolts ?? 0) ? 'The LEDs will not light.' : 'That voltage can damage the LEDs.'} Power it from a ${nominalVoltage} V supply without the converter, or use LEDs made for ${railVolts} V.`,
+      })
+    }
     if (ownedSupply && ownedSupply.voltage !== nominalVoltage) {
       blockers.push({
         id: `${item.id}:supply-voltage`,
@@ -1031,7 +1087,9 @@ export function calculateElectricalPlan(
     }
 
     const pixelCount = Math.max(1, Number(item.facts.pixelCount ?? 0))
-    const densityPerMeter = DEFAULT_LED_DENSITY_PER_METER
+    // A named product states its pixel spacing; a Custom output assumes 60/m.
+    const productPitchMm = resolveLedProduct(item.facts.ledPartId)?.spec.pitchMm
+    const densityPerMeter = productPitchMm ? 1000 / productPitchMm : DEFAULT_LED_DENSITY_PER_METER
     const pitchMm = 1000 / densityPerMeter
     const physicalLengthMm = Math.round((pixelCount / densityPerMeter) * 1000)
     const designCurrentMa = pixelCount * draw.maPerLed
@@ -1120,6 +1178,9 @@ export function calculateElectricalPlan(
       const nominalVoltage = outputPlans[0].nominalVoltage
       const designCurrentMa = outputPlans.reduce((sum, plan) => sum + plan.designCurrentMa, 0)
       const supplies = groupSupplies(outputPlans, blockers, warnings, railConverter, ownedSupplies)
+      if (controllerSupply && !railConverter && !batterySource) {
+        shareLedSupplyWithController(controllerSupply, supplies, warnings)
+      }
       const recommendedSupplyCurrentMa = supplies.reduce((sum, supply) => sum + supply.recommendedCurrentMa, 0)
       const recommendedSupplyCount = supplies.length
       const perSupplyCurrentMa = supplies.length > 0
@@ -1145,7 +1206,8 @@ export function calculateElectricalPlan(
         designCurrentMa,
         operatingCurrentCapMa: cappedCurrents.length > 0 ? cappedCurrents.reduce((sum, value) => sum + value, 0) : undefined,
         recommendedSupplyCurrentMa,
-        recommendedSupplyWattage: Number(((recommendedSupplyCurrentMa / 1000) * nominalVoltage).toFixed(1)),
+        // Summed per zone: a 5 V zone and a 12 V zone are not the same watt per amp.
+        recommendedSupplyWattage: Number(supplies.reduce((sum, supply) => sum + supply.recommendedWattage, 0).toFixed(1)),
         recommendedSupplyCount,
         perSupplyCurrentMa,
         nominalVoltage,
@@ -1211,6 +1273,10 @@ export function calculateElectricalPlan(
         ? 'recommended supply, protection, distribution, and branch wiring generated'
         : 'generated plan contains an unsupported electrical route'
 
+  // The LED rails the zones make, lowest first: what the capacitors and the
+  // level shifter's supply are chosen from.
+  const railVoltages = [...new Set((totals?.supplies ?? []).map((supply) => supply.voltage))].sort((a, b) => a - b)
+  const twelveVoltRail = railVoltages.some((volts) => volts > 5.5)
   const batteryProtection = batteryResult.battery?.protection
   const batteryOutput = batteryResult.battery?.output
   const batteryProtectedNegative = batteryProtection?.spec.protection
@@ -1239,17 +1305,36 @@ export function calculateElectricalPlan(
       `Set each converter to ${railConverter.module.spec.outputSetV} V with a meter before connecting LEDs, and keep its perforated case uncovered with airflow.`,
     ] : []),
     'Join controller, microphone, level shifter, supply, and LED grounds at the common distribution ground.',
-    'Use one 74AHCT125 channel and one 330 ohm series resistor for each WS2812B data route.',
-    'Install one good-quality, correctly polarized 1000 uF, 6.3 V low-ESR electrolytic capacitor across +5 V and GND after every branch fuse, before the matrix feed or power-injection connection.',
+    'Use one level-shifter channel and one 330 ohm series resistor for each LED data route.',
+    ...railVoltages.map((volts) => {
+      const capacitor = injectionCapacitorFor(volts)
+      return capacitor
+        ? `Install one good-quality, correctly polarized ${capacitor.rating.replace('µ', 'u')} low-ESR electrolytic capacitor across ${railNetLabel(volts)} and GND after every branch fuse${railVoltages.length > 1 ? ` on the ${volts} V zones` : ''}, before the feed or power-injection connection.`
+        : `No reviewed bulk capacitor is rated for the ${volts} V rail; choose a 1000 uF low-ESR electrolytic rated for at least twice that voltage.`
+    }),
+    ...(twelveVoltRail ? [
+      "Power the level shifter from a 5 V rail (the controller's 5 V pin, or a 5 V zone), never from the 12 V LED rail: its supply is 5 V logic. The LED data line stays 5 V logic on a 12 V strip.",
+      ...(!controllerSupply && !batteryResult.battery?.output && exactBoard?.custom == null
+        ? ["Power the controller over USB, or from the 12 V supply through a buck converter set to 5 V (Power Conversion on the Hardware shelf). Never connect 12 V to the controller's 5 V or VIN pin."]
+        : []),
+    ] : []),
     "Fit each supply's main fuse on its positive lead, as close to the supply terminal as the fuse holder allows, before the trunk reaches the fuse block.",
     'Reducing global brightness lowers operating power without changing the worst-case wiring recommendation.',
     'Trunks, fuses and branch wiring are sized for the most current that can flow: the full-white load, or the rating of your own supply when that is lower. A FastLED current limit lowers running power and heat; it never sizes hardware.',
     ...batteryResult.recommendations,
   ]
   for (const output of outputPlans) {
+    const item = outputItems.find((candidate) => candidate.id === output.itemId)
+    const ledsPerPixel = Number(item?.facts.ledsPerPixel ?? 1)
     recommendations.push(
-      `${output.title}: provide ${output.recommendedFeedCount} fused power feeds, no more than about ${output.pixelsPerFeed} pixels per feed.`,
+      `${output.title}: provide ${output.recommendedFeedCount} fused power feeds, no more than about ${output.pixelsPerFeed} pixels per feed${ledsPerPixel > 1 ? ` (each pixel is a ${ledsPerPixel}-LED segment drawing ${output.currentPerLedMa} mA at full white)` : ''}.`,
     )
+    const backup = backupDataInput(item?.facts.chipset)
+    if (backup) {
+      recommendations.push(
+        `${output.title}: the data goes to DI. Tie ${backup}, the backup data input, to GND at the strip's first pixel; left floating it can pick up noise.`,
+      )
+    }
     if (output.operatingCurrentCapMa != null) {
       recommendations.push(
         `${output.title}: configured ${formatRuleCurrent(output.operatingCurrentCapMa)} software limit; the limit does not size the hardware.`,
@@ -1263,14 +1348,14 @@ export function calculateElectricalPlan(
   }
 
   const assumptionsUsed = [
-    'Full-white load per LED follows its chipset (60 mA for a 5 V RGB LED). Wiring and protection carry that load, or the rating of the supply or current-limited converter feeding it when that is lower; a configured firmware cap does not reduce any recommendation.',
-    `${DEFAULT_LED_DENSITY_PER_METER} LEDs/m and ${DEFAULT_FEED_CABLE_LENGTH_MM} mm one-way copper feeds are used when the graph has no physical product dimensions.`,
+    "Full-white load per LED follows its chipset (60 mA for a 5 V RGB LED, 25 mA for a 12 V WS2815 pixel, 60 mA for a 12 V WS2811 pixel of three LEDs) or a named product's own datasheet maximum. Wiring and protection carry that load, or the rating of the supply or current-limited converter feeding it when that is lower; a configured firmware cap does not reduce any recommendation.",
+    `${DEFAULT_LED_DENSITY_PER_METER} LEDs/m is assumed when an output names no LED product; ${DEFAULT_FEED_CABLE_LENGTH_MM} mm one-way copper feeds are used throughout.`,
     `Start and end feeds are limited to ${formatRuleCurrent(MAX_END_FEED_CURRENT_MA)}; centre feeds may carry up to ${formatRuleCurrent(MAX_CENTER_FEED_CURRENT_MA)} before splitting in both directions.`,
     railConverter
       ? `Supply groups are packed from uncapped full-white loads into ${railConverter.module.label} converters at ${ENCLOSURE_AMBIENT_C} °C with ${DEFAULT_SUPPLY_HEADROOM_PERCENT}% headroom; a feed larger than one zone is split across isolated converters, and separate converter outputs must not be paralleled.`
       : `Supply groups are packed from uncapped full-white loads, up to approximately ${formatRuleCurrent(MAX_RECOMMENDED_SUPPLY_CURRENT_MA)} continuous each; a supply you entered is one zone whatever it carries; positive rails from separate PSU zones must not be paralleled.`,
     `Supply sizing targets ${DEFAULT_SUPPLY_HEADROOM_PERCENT}% headroom, then rounds up to whole-amp sizes up to 10 A and 10 A sizes above that.`,
-    `Branch conductor voltage drop is limited to ${DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT}% of the rail (${(nominalVoltageOf(outputPlans) * DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT) / 100} V at ${nominalVoltageOf(outputPlans)} V) over the complete ${DEFAULT_FEED_CABLE_LENGTH_MM} mm one-way feed circuit.`,
+    `Branch conductor voltage drop is limited to ${DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT}% of the rail (${(railVoltages.length > 0 ? railVoltages : [5]).map((volts) => `${(volts * DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT) / 100} V at ${volts} V`).join(', ')}) over the complete ${DEFAULT_FEED_CABLE_LENGTH_MM} mm one-way feed circuit.`,
     `Each supply's trunk to its fuse block is ${DEFAULT_TRUNK_LENGTH_MM} mm one way, sized for the uncapped sum of its branches (or the supply's rating when lower) and a further ${MAX_TRUNK_VOLTAGE_DROP_V} V of drop.`,
     'Conductor ampacities are NFPA 70 (2023) Table 310.16, 90 C copper, 30 C ambient.',
     `The default power cap is ${Math.round(SUPPLY_CAP_FRACTION * 100)}% of your supplies' combined rating less the controller's own draw, taken as ${CONTROLLER_DRAW_MA[manifest.targetFamily]} mA for ${manifest.targetFamily === 'unknown' ? 'an unknown board' : `the ${manifest.targetFamily} family`} with any radio running; displays, amplifiers and other modules on the same rail are separate loads.`,

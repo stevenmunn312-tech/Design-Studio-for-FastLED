@@ -20,10 +20,11 @@ const LED_PARTS = Object.values(PART_CATALOGUE).filter((entry) => entry.ledOutpu
 const base = { form: 'strip', ledCount: 60, chipset: 'APA102', colorOrder: 'BGR', width: 16, height: 16 }
 
 describe('LED products', () => {
-  it('are the eight bundled LED parts', () => {
+  it('are the bundled LED parts', () => {
     expect(LED_PARTS.map((entry) => entry.partId).sort()).toEqual([
-      'hub75-panel-64x64-p4', 'ws2812b-matrix-16x16', 'ws2812b-ring-12', 'ws2812b-ring-16',
-      'ws2812b-ring-24', 'ws2812b-ring-60', 'ws2812b-ring-8', 'ws2812b-strip',
+      'hub75-panel-64x64-p4', 'ws2811-bullet-string-12mm', 'ws2811-strip-12v-60',
+      'ws2812b-matrix-16x16', 'ws2812b-ring-12', 'ws2812b-ring-16',
+      'ws2812b-ring-24', 'ws2812b-ring-60', 'ws2812b-ring-8', 'ws2812b-strip', 'ws2815-strip-60',
     ])
   })
 

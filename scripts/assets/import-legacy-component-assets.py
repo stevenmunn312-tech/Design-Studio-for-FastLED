@@ -2,7 +2,8 @@
 """Import Blender renders still used as bundled UI artwork.
 
 Canonical board and part packages are handled by the two catalogue importers.
-Six older models still live at the Blender Assets root; the 5 V supply
+Seven older models still live at the Blender Assets root (the 12 V rail's 25 V
+capacitor joined them); the 5 V supply
 has two renders, the bench view and the Build Diagram's terminal view.  Three additional
 bundled imports are fallbacks or direct component artwork for canonical parts.
 All retain their established filenames so existing UI imports stay stable.
@@ -32,6 +33,7 @@ ASSETS = {
     "button_module.png": "button-module.webp",
     "encoder_module.png": "encoder-module.webp",
     "Panasonic_EEUFR0J102B_top_down.png": "panasonic-eeufr0j102b-1000uf.webp",
+    "Panasonic_EEUFR1E102_25V_top_down.png": "panasonic-eeufr1e102-1000uf-25v.webp",
     "potentiometer_module.png": "potentiometer-module.webp",
 }
 

@@ -1,0 +1,45 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://all-spares.com/en/led-rgb-pixel-module-50-pcs-ws2811-dc-12-v-12-mm-ip68 (50 pixels a string, WS2811, DC 12 V, 12 mm diameter, IP68, 0.3 W per pixel: 25 mA at 12 V)"
+    },
+    {
+      "facts": [
+        "ledOutput",
+        "render"
+      ],
+      "ref": "https://store.lightorama.com/products/rgb-strings-12v-50-count-bullet-4-lor-end-connector (12 V 50-count bullet string, 4 in (100 mm) between pixels)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://kno.wled.ge/basics/compatible-led-strips/ (WS2811 is the IC in IP68 sealed 12 mm pixel strings; one IC drives one RGB LED, whose outputs take data in R, G, B order; makers vary, so the colour order stays editable)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "WS2811",
+    "colorOrder": "RGB",
+    "supplyVolts": 12,
+    "fullWhiteMa": 25,
+    "count": 50
+  },
+  "copy": {
+    "summary": "50 bullet pixels · WS2811 · 12 V · IP68",
+    "wiringNote": "Runs from 12 V. Check the string's wire colours on its label; strings are often joined end to end, so add one output per string or raise the count in steps of 50."
+  }
+}
