@@ -40,6 +40,16 @@ describe('the ledOutput block', () => {
     expect(ledOutputBlockIssue({ ...ring, pitchMm: undefined })).toBeNull()
     expect(ledOutputBlockIssue({ ...strip, supplyVolts: 9 })).toMatch(/supplyVolts/)
   })
+
+  it('places LEDs only on a fixed-count strip, one point per LED, each on its canvas', () => {
+    const positions = { canvasWidth: 4, canvasHeight: 4, mmPerUnit: 2, points: [[1, 1], [3, 3]] }
+    const placed = { ...strip, maxCount: undefined, cutEvery: undefined, count: 2, positions }
+    expect(ledOutputBlockIssue(placed)).toBeNull()
+    expect(ledOutputBlockIssue({ ...strip, positions })).toMatch(/fixed-count strip/)
+    expect(ledOutputBlockIssue({ ...ring, count: 2, positions })).toMatch(/fixed-count strip/)
+    expect(ledOutputBlockIssue({ ...placed, count: 3 })).toMatch(/one point per LED/)
+    expect(ledOutputBlockIssue({ ...placed, positions: { ...positions, points: [[1, 1], [5, 3]] } })).toMatch(/on its canvas/)
+  })
 })
 
 describe('an LED product manifest', () => {

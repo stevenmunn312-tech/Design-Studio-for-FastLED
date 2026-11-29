@@ -62,6 +62,14 @@ export const PART_BLOCK_SPECS = {
     maxDataRateMhz: opt(num({ min: 0.1, max: 100 })),
     scan: opt(oneOf(16, 32)),
     ledsPerPixel: opt(int(1, 12)),
+    // A fixed-count board whose LEDs are not in a line (the NeoPixel Jewel's centre and
+    // ring): one canvas point per LED in wiring order, stamped as a positioned string.
+    positions: opt(obj({
+      canvasWidth: int(2, 64),
+      canvasHeight: int(1, 64),
+      mmPerUnit: num({ min: 1, max: 200 }),
+      points: arr(tuple(num({ min: 0, max: 64 }), num({ min: 0, max: 64 })), 1, 4096),
+    })),
   }),
   relay: obj({
     // The relay type drives up to MAX_RELAY_CHANNELS (state/peripherals/relayModule.ts).

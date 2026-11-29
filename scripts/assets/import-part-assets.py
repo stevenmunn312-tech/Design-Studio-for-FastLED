@@ -145,7 +145,7 @@ OVERLAY_BLOCKS = {
     # measured key. A part with no `ledLayout` states its own geometry here.
     "ledOutput": ("form", "chipset", "colorOrder", "supplyVolts", "fullWhiteMa", "pitchMm", "count", "maxCount",
                   "cutEvery", "width", "height", "wiring", "diameterMm", "maxDataRateMhz", "scan",
-                  "ledsPerPixel"),
+                  "ledsPerPixel", "positions"),
 }
 # The keys part.json's `ledLayout` measures; they become `ledOutput` fields.
 LED_LAYOUT_KEYS = ("form", "count", "width", "height", "diameterMm", "pitchMm")

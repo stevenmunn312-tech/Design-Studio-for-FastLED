@@ -35,8 +35,9 @@ bench row passes.
 - [x] WS2812B strips at 30 and 144 LEDs/m.
 - [x] WS2812B flexible matrices, 8x32 and 8x8.
 - [x] Adafruit NeoPixel Stick (8).
-- [ ] Adafruit NeoPixel Jewel (7): needs an LED layout for one centre pixel
-  inside a ring of six; no current form (strip, matrix, ring, HUB75) fits.
+- [x] Adafruit NeoPixel Jewel (7): an `ledOutput` block may now carry fixed
+  `positions`, stamped as a locked positioned string (centre pixel, then the
+  ring clockwise from the top, from Adafruit's board file).
 - [x] SN74HCT245 level shifter. The level-shifter block gained optional
   `tieHighPads` and `tieLowPads` (DIR high, A5-A8 grounded).
 - [x] A chip carrying fewer than four outputs left its spare channel inputs

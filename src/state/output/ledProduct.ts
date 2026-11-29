@@ -98,6 +98,21 @@ function isLinear(spec: PartLedOutputSpec): boolean {
   return spec.form === 'strip' || spec.form === 'ring'
 }
 
+/** The string-layout keys a product with fixed `positions` owns. */
+const POSITIONED_KEYS = ['stripLayout', 'positionsPreset', 'positionsWidth', 'positionsHeight', 'positionsMmPerUnit', 'positions'] as const
+
+/** A product's fixed positions as the node's positioned-string properties: the list as text, one "x,y" per LED. */
+function positionedFacts(positions: NonNullable<PartLedOutputSpec['positions']>): Props {
+  return {
+    stripLayout: 'positions',
+    positionsPreset: 'custom',
+    positionsWidth: positions.canvasWidth,
+    positionsHeight: positions.canvasHeight,
+    positionsMmPerUnit: positions.mmPerUnit,
+    positions: positions.points.map(([x, y]) => `${x},${y}`).join(' '),
+  }
+}
+
 /**
  * The properties a part owns and the node may not edit while it names the part.
  * `colorOrder` and an editable `ledCount` are not here; neither is `form`,
@@ -107,6 +122,7 @@ export function lockedLedKeys(spec: PartLedOutputSpec): readonly string[] {
   const keys = ['chipset']
   if (isLinear(spec)) {
     if (!ledCountEditable(spec)) keys.push('ledCount')
+    if (spec.positions) keys.push(...POSITIONED_KEYS)
   } else {
     keys.push('width', 'height')
     if (spec.form === 'hub75') keys.push('hub75WideScan')
@@ -133,6 +149,9 @@ export function ledProductFacts(spec: PartLedOutputSpec, props: Props): Props {
   if (isLinear(spec)) {
     // A positioned layout derives its own count; leave what it stored.
     if (!usesPositions(props) || !ledCountEditable(spec)) facts.ledCount = clampLedCount(spec, spec.count ?? props.ledCount)
+    // A board whose LEDs sit off a line (the Jewel) places each one. A corkscrew ignores
+    // the layout (`usesPositions` reads only a strip), so the locked set and the stamp agree.
+    if (spec.positions) Object.assign(facts, positionedFacts(spec.positions))
   } else {
     const tiles = ledTileCounts(props)
     facts.width = (spec.width ?? 1) * tiles.x

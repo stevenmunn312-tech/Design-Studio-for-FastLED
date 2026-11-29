@@ -85,6 +85,17 @@ export interface PartLedOutputSpec {
    * always per addressed pixel, the unit the firmware counts.
    */
   ledsPerPixel?: number
+  /**
+   * A fixed-count strip whose LEDs are not in a line: one (x, y) canvas point per LED in
+   * wiring order, on a `canvasWidth` x `canvasHeight` canvas where one unit is `mmPerUnit`
+   * millimetres. Stamped as a positioned string (`stripLayout: 'positions'`).
+   */
+  positions?: {
+    canvasWidth: number
+    canvasHeight: number
+    mmPerUnit: number
+    points: Array<[number, number]>
+  }
 }
 
 /**

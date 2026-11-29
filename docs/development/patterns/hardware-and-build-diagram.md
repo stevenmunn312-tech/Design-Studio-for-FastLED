@@ -1290,7 +1290,10 @@ it and `partOrigin(id)` says where a part came from.
   not fit, or Make custom, detaches it. Every edit and `normalizeLoadedGraph` re-stamp, so any new
   locked key must be added to `ledProductFacts` and `lockedLedKeys` together. A part's
   `part.json` still says `ledLayout`; the importer folds it into `ledOutput` (a strip's pictured
-  `count` is dropped, the overlay gives `maxCount`). `fullWhiteMa` is the datasheet maximum and
+  `count` is dropped, the overlay gives `maxCount`). A fixed-count strip whose LEDs are not in a
+  line (the NeoPixel Jewel) carries `positions` (canvas, `mmPerUnit`, one point per LED in wiring
+  order); it stamps the positioned-string keys (`stripLayout`, `positions` and the canvas) and
+  locks them, so the preview, sketch and Build Diagram read the layout the existing way. `fullWhiteMa` is the datasheet maximum and
   every value needs a source in `sources`.
 - **An LED output part is an LED product or one accessory.** `MatrixOutput` is open to downloads
   (`downloadable: true`). The data link (`pixelDataExtender`) and the Board's level shifter

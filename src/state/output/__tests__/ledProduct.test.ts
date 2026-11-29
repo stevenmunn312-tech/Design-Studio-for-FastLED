@@ -15,6 +15,7 @@ import {
   stampedLedKeys,
   stampLedProduct,
 } from '../ledProduct'
+import { stringPositions } from '../stringPositions'
 
 const LED_PARTS = Object.values(PART_CATALOGUE).filter((entry) => entry.ledOutput)
 const base = { form: 'strip', ledCount: 60, chipset: 'APA102', colorOrder: 'BGR', width: 16, height: 16 }
@@ -22,7 +23,7 @@ const base = { form: 'strip', ledCount: 60, chipset: 'APA102', colorOrder: 'BGR'
 describe('LED products', () => {
   it('are the bundled LED parts', () => {
     expect(LED_PARTS.map((entry) => entry.partId).sort()).toEqual([
-      'hub75-panel-64x64-p4', 'neopixel-stick-8', 'sk6812-rgbw-strip-60',
+      'hub75-panel-64x64-p4', 'neopixel-jewel-7', 'neopixel-stick-8', 'sk6812-rgbw-strip-60',
       'ws2811-bullet-string-12mm', 'ws2811-strip-12v-60',
       'ws2812b-matrix-16x16', 'ws2812b-matrix-8x32', 'ws2812b-matrix-8x8',
       'ws2812b-ring-12', 'ws2812b-ring-16', 'ws2812b-ring-24', 'ws2812b-ring-60', 'ws2812b-ring-8',
@@ -50,6 +51,22 @@ describe('LED products', () => {
     }
     expect(lockedLedKeys(resolveLedProduct('ws2812b-strip')!.spec)).not.toContain('ledCount')
     expect(lockedLedKeys(resolveLedProduct('ws2812b-ring-24')!.spec)).toContain('ledCount')
+  })
+
+  it('stamp the Jewel as a positioned string: the centre pixel, then the ring clockwise from the top', () => {
+    const stamped = stampLedProduct(base, 'neopixel-jewel-7')!
+    expect(stamped).toMatchObject({
+      partId: 'neopixel-jewel-7', form: 'strip', ledCount: 7, stripLayout: 'positions', positionsPreset: 'custom',
+      positionsWidth: 10, positionsHeight: 10, positionsMmPerUnit: 2,
+    })
+    const positions = stringPositions(stamped)!
+    expect(positions.source).toBe('custom')
+    expect(positions.points).toEqual([[5, 5], [5, 1], [8.45, 3], [8.45, 7], [5, 9.1], [1.55, 7], [1.55, 3]])
+    // The layout is the part's: editing the list is refused, and a re-stamp restores it.
+    expect(lockedLedKeys(resolveLedProduct('neopixel-jewel-7')!.spec)).toEqual(expect.arrayContaining(['ledCount', 'stripLayout', 'positions']))
+    expect(reconcileLedProduct({ ...stamped, positions: '0,0', stripLayout: 'line' })).toMatchObject({ positions: stamped.positions, stripLayout: 'positions' })
+    // Other strips keep their layout the installer's.
+    expect(lockedLedKeys(resolveLedProduct('ws2812b-strip')!.spec)).not.toContain('stripLayout')
   })
 
   it('stamp a ring: form, chipset, colour order and its fixed count', () => {

@@ -51,6 +51,16 @@ export function ledOutputBlockIssue(block: unknown): string | null {
   } else if (has('diameterMm')) {
     return 'diameterMm belongs to a ring'
   }
+  if (has('positions')) {
+    if (form !== 'strip' || !has('count')) return 'positions belong to a fixed-count strip'
+    const positions = b.positions as { canvasWidth?: unknown; canvasHeight?: unknown; points?: unknown }
+    const points = Array.isArray(positions.points) ? positions.points as unknown[] : []
+    if (points.length !== b.count) return 'positions needs one point per LED'
+    const w = Number(positions.canvasWidth)
+    const h = Number(positions.canvasHeight)
+    const inside = (point: unknown) => Array.isArray(point) && point[0] >= 0 && point[0] <= w && point[1] >= 0 && point[1] <= h
+    if (!points.every(inside)) return 'every position must lie on its canvas'
+  }
   if (b.supplyVolts !== undefined && !(LED_OUTPUT_SUPPLY_VOLTS as readonly unknown[]).includes(b.supplyVolts)) {
     return `supplyVolts must be ${LED_OUTPUT_SUPPLY_VOLTS.join(' or ')}`
   }

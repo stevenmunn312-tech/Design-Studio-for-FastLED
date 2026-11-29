@@ -6358,6 +6358,120 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     "padHoleRadiusPx": 5.6,
     "supplyRail": "none"
   },
+  "neopixel-jewel-7": {
+    "manifestVersion": 1,
+    "partId": "neopixel-jewel-7",
+    "label": "Adafruit NeoPixel Jewel, 7 pixels",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 23.0,
+      "height": 23.0
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V",
+    "pinLabelsLeftToRight": [
+      "PWR",
+      "IN",
+      "GND",
+      "OUT"
+    ],
+    "notes": [
+      "Round 23 mm board: one 5050 pixel in the centre and six on an 8 mm circle around it, two 2.2 mm mounting holes.",
+      "Wiring order: the centre pixel first, then the top pixel and on clockwise round the ring (seen from the front).",
+      "IN, OUT, PWR and two GND pads are plated through-holes between the centre pixel and the ring; the pad names are placed from the board file's label positions."
+    ],
+    "render": {
+      "file": "parts/neopixel-jewel-7.webp",
+      "widthPx": 400,
+      "heightPx": 400,
+      "pxPerMm": 17.043
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-rings"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "render",
+          "notes",
+          "ledOutput"
+        ],
+        "ref": "https://github.com/adafruit/Adafruit-NeoPixel-Jewel-7 ('Adafruit NeoJewel 7 SK6812.brd': 11.5 mm outline radius; LED1 at the centre and LED2-LED7 at (0, 8), (6.9, 4), (6.9, -4), (0, -8.2), (-6.9, -4) and (-6.9, 4) mm; the DOUT-to-DIN nets chain LED1 to LED7 in that order, so the positions are 2 mm per canvas unit about (5, 5) with y down)"
+      },
+      {
+        "facts": [
+          "logicVoltage",
+          "ledOutput"
+        ],
+        "ref": "https://www.adafruit.com/product/2226 (seven WS2812B or SKC6812 pixels, 5 VDC, 23 mm diameter, 2 mm thick, chainable)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels (each NeoPixel draws up to 60 mA at maximum brightness white)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order)"
+      }
+    ],
+    "copy": {
+      "summary": "7 LEDs: one centre, six round it · WS2812B · 5 V"
+    },
+    "ledOutput": {
+      "form": "strip",
+      "pitchMm": 8.0,
+      "chipset": "WS2812B",
+      "colorOrder": "GRB",
+      "supplyVolts": 5,
+      "fullWhiteMa": 60,
+      "count": 7,
+      "positions": {
+        "canvasWidth": 10,
+        "canvasHeight": 10,
+        "mmPerUnit": 2,
+        "points": [
+          [
+            5,
+            5
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            8.45,
+            3
+          ],
+          [
+            8.45,
+            7
+          ],
+          [
+            5,
+            9.1
+          ],
+          [
+            1.55,
+            7
+          ],
+          [
+            1.55,
+            3
+          ]
+        ]
+      }
+    }
+  },
   "neopixel-stick-8": {
     "manifestVersion": 1,
     "partId": "neopixel-stick-8",
