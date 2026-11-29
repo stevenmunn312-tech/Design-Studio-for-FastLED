@@ -1,4 +1,4 @@
-# Shipping v1.0.4
+# Shipping v1.0.4, then v1.0.5
 
 v1.0.0 and v1.0.1 were tagged on 2026-11-22, v1.0.2 on 2026-11-26 and v1.0.3 on
 2026-11-28, and none was published; v1.0.4 (2026-11-28) replaces them. Only the steps that ship v1.0.4 are here; tick a step when its outcome is recorded where it belongs, and empty
@@ -12,6 +12,54 @@ this file when they are done.
   [changelog](CHANGELOG.md), the
   [support matrix](docs/release/beta-support-matrix.md), the
   [smoke tests](docs/release/clean-machine-smoke-test.md) and Git history.
+
+## v1.0.5: parts library on, bigger hardware shelf
+
+Agreed with Steve on 2026-11-29. 1.0.4 stays as released. 1.0.5 ships in
+about a week (target 2026-12-06) with the online parts library switched on
+and the most commonly used missing hardware added. 1.0.0 to 1.0.4 cannot
+download parts ([parts publishing](docs/release/parts-publishing.md)). The
+list comes from a docs-based survey (WLED, FastLED, Adafruit, SparkFun,
+QuinLED), not from sales data. Every addition ships experimental until its
+bench row passes.
+
+- [x] Parts host and signing keys: R2 bucket, two trusted keys, empty signed
+  index (`3ff6c7d4f`).
+- [ ] `parts.designstudioforfastled.com` connected; the live index fetched,
+  its CORS headers checked and its signature verified from the app.
+
+**A. LED products and a level shifter (data and render, no code expected)**
+
+- [ ] SK6812 RGBW 5 V strip, 60 LEDs/m.
+- [ ] WS2812B strips at 30 and 144 LEDs/m.
+- [ ] WS2812B flexible matrices, 8x32 and 8x8.
+- [ ] Adafruit NeoPixel Stick (8) and Jewel (7).
+- [ ] SN74HCT245 level shifter.
+
+**B. Exact board profiles (the render already exists; pin map from the maker's
+documents)**
+
+- [ ] Arduino Uno R3, Arduino Nano, Arduino Mega 2560.
+- [ ] Espressif ESP32-DevKitC V4.
+- [ ] Raspberry Pi Pico, Teensy 4.0, Seeed XIAO ESP32-C3.
+- [ ] NodeMCU v2 (ESP8266), Adafruit Feather ESP32-S3.
+
+**C. Code work**
+
+- [ ] 12 V LEDs: a 12 V LED rail in the Build Diagram and power plan, then the
+  WS2815 strip, a WS2811 12 V strip and WS2811 12 mm bullet strings. The
+  firmware already drives both chipsets; the planner refuses 12 V one-wire
+  outputs today (`BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS`).
+- [ ] Mean Well LRS-350-5 and LRS-350-12 as catalogue supplies (today a
+  `PowerSupply` is the user's own figures, with no catalogue part).
+
+Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
+(FastLED audio needs I2S), MSGEQ7, WIZmote, prebuilt WLED controllers.
+
+**Release**
+
+- [ ] Changelog, support matrix rows, README part count, then the release
+  steps in [versioning and releases](docs/release/versioning-and-releases.md).
 
 ## Halted 2026-11-23: release blocker
 
