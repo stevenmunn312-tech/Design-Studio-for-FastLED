@@ -1,0 +1,49 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://github.com/adafruit/NeoPixel-Sticks ('Adafruit NeoPixel 8 Stick v2.brd': 50.8 x 10.16 mm outline, eight LEDs at 6.35 mm pitch, passive and mounting-hole positions, back-side pads GND, 5VDC, DIN, GND at the input end and GND, 5VDC, DOUT, GND at the output end)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/1426 (eight WS2812B or SK6812 pixels, 5 VDC, 4-7 V works, chainable)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels (each NeoPixel draws up to 60 mA at maximum brightness white)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "WS2812B",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 60,
+    "count": 8
+  },
+  "copy": {
+    "summary": "8 LEDs on a rigid stick · WS2812B · 5 V"
+  }
+}

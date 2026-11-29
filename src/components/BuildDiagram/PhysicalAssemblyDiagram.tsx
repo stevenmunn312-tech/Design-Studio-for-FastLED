@@ -18,6 +18,7 @@ import {
   peripheralPowerNet,
   physicalAssemblyDiagramHeight,
   levelShifterTerminalPoint,
+  levelShifterTiePoints,
   peripheralPowerPadIndex,
   peripheralPadPoint,
   peripheralChannelGroundPadIndexes,
@@ -405,8 +406,22 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           return <g key={`level-shifter-wires-${chipIndex}`}>
             <NetStub x={vccPoint.x} y={vccPoint.y} kind="v5" direction="right" wireId={`level-shifter-${chipIndex + 1}-vcc`} />
             <NetStub x={groundPoint.x} y={groundPoint.y} kind="gnd" direction="left" lead={26} wireId={`level-shifter-${chipIndex + 1}-ground`} />
+            {levelShifterTiePoints(shifter, chipIndex).map((tie) => (
+              <NetStub
+                key={`tie-${tie.label}`}
+                x={tie.point.x}
+                y={tie.point.y}
+                kind={tie.kind}
+                direction={tie.point.side === 'left' ? 'left' : 'right'}
+                lead={tie.point.side === 'left' ? 26 : undefined}
+                wireId={`level-shifter-${chipIndex + 1}-tie-${tie.label}`}
+              />
+            ))}
             {Array.from({ length: usedChannels }, (_, channelIndex) => {
               const oePoint = levelShifterTerminalPoint(shifter, (chipIndex * shifter.channels) + channelIndex, 'oe')
+              // A chip with one /OE for every channel (the 74HCT245) gets one stub.
+              const oePad = shifter.spec.channelPads[channelIndex].oe
+              if (shifter.spec.channelPads.slice(0, channelIndex).some((pads) => pads.oe === oePad)) return null
               // /OE ties low. Four identical cross-canvas runs per chip carried no
               // information beyond that, so each becomes a stub on its own pin side.
               return <NetStub
@@ -475,6 +490,16 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
               <circle cx={vccPoint.x - LEVEL_SHIFTER_X} cy={vccPoint.y - chipY} r="6" fill="#d84938" stroke="#ffd1d7" strokeWidth="2" />
               <text x={vccPoint.x - LEVEL_SHIFTER_X - 12} y={vccPoint.y - chipY + 4} textAnchor="end" className={styles.physicalChipLabel}>{levelShifterPinLabel(shifter, shifter.spec.vccPad)}</text>
             </g>
+            {levelShifterTiePoints(shifter, chipIndex).map((tie) => {
+              const x = tie.point.x - LEVEL_SHIFTER_X
+              const y = tie.point.y - chipY
+              const left = tie.point.side === 'left'
+              return <g key={`tie-${tie.label}`} data-terminal={`level-shifter-${chipIndex + 1}-tie-${tie.label}`}>
+                <path d={levelShifterPinLeadPath(shifter, tie.point, chipY)} className={tie.kind === 'v5' ? styles.powerWire : styles.groundWire} />
+                <circle cx={x} cy={y} r="5" fill={tie.kind === 'v5' ? '#d84938' : '#202425'} stroke={tie.kind === 'v5' ? '#ffd1d7' : '#f2c766'} strokeWidth="2" />
+                <text x={x + (left ? 12 : -12)} y={y + 4} textAnchor={left ? 'start' : 'end'} className={styles.physicalChipLabel}>{levelShifterPinLabel(shifter, tie.label)}</text>
+              </g>
+            })}
             {Array.from({ length: shifter.channels }, (_, channelIndex) => {
               const outputIndex = (chipIndex * shifter.channels) + channelIndex
               const inputPoint = levelShifterTerminalPoint(shifter, outputIndex, 'a')

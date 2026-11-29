@@ -31,11 +31,16 @@ bench row passes.
 
 **A. LED products and a level shifter (data and render, no code expected)**
 
-- [ ] SK6812 RGBW 5 V strip, 60 LEDs/m.
-- [ ] WS2812B strips at 30 and 144 LEDs/m.
-- [ ] WS2812B flexible matrices, 8x32 and 8x8.
-- [ ] Adafruit NeoPixel Stick (8) and Jewel (7).
-- [ ] SN74HCT245 level shifter.
+- [x] SK6812 RGBW 5 V strip, 60 LEDs/m.
+- [x] WS2812B strips at 30 and 144 LEDs/m.
+- [x] WS2812B flexible matrices, 8x32 and 8x8.
+- [x] Adafruit NeoPixel Stick (8).
+- [ ] Adafruit NeoPixel Jewel (7): needs an LED layout for one centre pixel
+  inside a ring of six; no current form (strip, matrix, ring, HUB75) fits.
+- [x] SN74HCT245 level shifter. The level-shifter block gained optional
+  `tieHighPads` and `tieLowPads` (DIR high, A5-A8 grounded).
+- [ ] A chip carrying fewer than four outputs leaves its spare channel inputs
+  floating (74AHCT125 and 74HCT245 alike); tie them low on the sheet.
 
 **B. Exact board profiles (the render already exists; pin map from the maker's
 documents)**

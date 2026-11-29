@@ -6098,6 +6098,82 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     "padHoleRadiusPx": 5.6,
     "supplyRail": "none"
   },
+  "neopixel-stick-8": {
+    "manifestVersion": 1,
+    "partId": "neopixel-stick-8",
+    "label": "Adafruit NeoPixel Stick, 8 pixels",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 50.8,
+      "height": 10.16
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V",
+    "pinLabelsLeftToRight": [
+      "5V",
+      "DIN",
+      "GND"
+    ],
+    "notes": [
+      "Rigid 50.8 × 10.16 mm board, eight 5050 pixels at 6.35 mm pitch, two plated 2 mm mounting holes.",
+      "The solder pads are on the back: GND, 5VDC, DIN, GND at the input end (left, seen from the front) and GND, 5VDC, DOUT, GND at the output end."
+    ],
+    "render": {
+      "file": "parts/neopixel-stick-8.webp",
+      "widthPx": 618,
+      "heightPx": 130,
+      "pxPerMm": 12.008
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-strips"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "render",
+          "notes"
+        ],
+        "ref": "https://github.com/adafruit/NeoPixel-Sticks ('Adafruit NeoPixel 8 Stick v2.brd': 50.8 x 10.16 mm outline, eight LEDs at 6.35 mm pitch, passive and mounting-hole positions, back-side pads GND, 5VDC, DIN, GND at the input end and GND, 5VDC, DOUT, GND at the output end)"
+      },
+      {
+        "facts": [
+          "logicVoltage",
+          "ledOutput"
+        ],
+        "ref": "https://www.adafruit.com/product/1426 (eight WS2812B or SK6812 pixels, 5 VDC, 4-7 V works, chainable)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels (each NeoPixel draws up to 60 mA at maximum brightness white)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order)"
+      }
+    ],
+    "copy": {
+      "summary": "8 LEDs on a rigid stick · WS2812B · 5 V"
+    },
+    "ledOutput": {
+      "form": "strip",
+      "pitchMm": 6.35,
+      "chipset": "WS2812B",
+      "colorOrder": "GRB",
+      "supplyVolts": 5,
+      "fullWhiteMa": 60,
+      "count": 8
+    }
+  },
   "nled-pixel-data-extender-pair": {
     "manifestVersion": 1,
     "partId": "nled-pixel-data-extender-pair",
@@ -8501,6 +8577,78 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     "padHoleRadiusPx": 6.1,
     "supplyRail": "v3v3"
   },
+  "sk6812-rgbw-strip-60": {
+    "manifestVersion": 1,
+    "partId": "sk6812-rgbw-strip-60",
+    "label": "SK6812 RGBW strip — 6 pixels at 60 LEDs/m",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 100.2,
+      "height": 12.6
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V",
+    "pinLabelsLeftToRight": [
+      "5V",
+      "DIN",
+      "GND"
+    ],
+    "notes": [
+      "Six-pixel run at 60 LEDs per metre; crop or tile at the 16.7 mm cut boundaries.",
+      "Each SK6812 RGBW package adds a neutral-white (about 4000–4500 K) phosphor die beside its red, green and blue dice.",
+      "Data-in is on the left and the strip runs horizontally."
+    ],
+    "render": {
+      "file": "parts/sk6812-rgbw-strip-60.webp",
+      "widthPx": 1200,
+      "heightPx": 158,
+      "pxPerMm": 11.896
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-strips"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "logicVoltage",
+          "render",
+          "notes"
+        ],
+        "ref": "https://www.adafruit.com/product/2842 (SK6812RGBW, neutral white about 4000-4500 K, about 12.6 mm wide with waterproofing, cut every 17 mm, 5 V)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://www.adafruit.com/product/2842 (maximum 5 V at 80 mA per LED with all LEDs at full brightness, cut every LED, full reel 4 m = 240 LEDs)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://github.com/adafruit/Adafruit_NeoPixel/blob/master/examples/RGBWstrandtest/RGBWstrandtest.ino (Adafruit drives its RGBW strips as NEO_GRBW, so colour order GRB with white last; the SK6812RGBW REV01 datasheet instead lists R, G, B, W, so the order stays editable)"
+      }
+    ],
+    "copy": {
+      "summary": "60 LEDs/m, cut to length · SK6812 RGBW · 5 V"
+    },
+    "ledOutput": {
+      "form": "strip",
+      "pitchMm": 16.7,
+      "chipset": "SK6812-RGBW",
+      "colorOrder": "GRB",
+      "supplyVolts": 5,
+      "fullWhiteMa": 80,
+      "maxCount": 240,
+      "cutEvery": 1
+    }
+  },
   "sn74ahct125n-dip14": {
     "manifestVersion": 1,
     "partId": "sn74ahct125n-dip14",
@@ -8651,6 +8799,201 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       ],
       "vccPad": "VCC",
       "gndPad": "GND"
+    }
+  },
+  "sn74hct245n-dip20": {
+    "manifestVersion": 1,
+    "partId": "sn74hct245n-dip20",
+    "label": "74HCT245 level shifter (DIP-20)",
+    "category": "support",
+    "dimensionsMm": {
+      "width": 9.4,
+      "height": 24.33
+    },
+    "manufacturer": "Texas Instruments SN74HCT245N",
+    "logicVoltage": "5 V supply; TTL-compatible inputs (2 V high), so 3.3 V logic reads high",
+    "notes": [
+      "An octal bus transceiver used one way: DIR (pin 1) tied to 5 V sends data from the A pins to the B pins, and /OE (pin 19) tied to ground enables every channel.",
+      "Studio routes up to four LED data lines per chip through A1-A4 to B1-B4; A5-A8 are tied to ground because the datasheet says unused inputs must not float.",
+      "Pins: DIR 1, A1-A8 on 2-9, GND 10, B8-B1 on 11-18, /OE 19, VCC 20."
+    ],
+    "render": {
+      "file": "parts/sn74hct245n-dip20.webp",
+      "widthPx": 400,
+      "heightPx": 1004,
+      "pxPerMm": 40.426
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-data-links"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "levelShifter",
+          "pads",
+          "logicVoltage"
+        ],
+        "ref": "https://www.ti.com/lit/ds/symlink/sn74hct245.pdf (SCLS020H: pin functions, DIR high = A to B, OE active low, VIH 2 V at VCC 4.5 to 5.5 V, unused inputs must be held at VCC or GND)"
+      },
+      {
+        "facts": [
+          "dimensionsMm",
+          "render"
+        ],
+        "ref": "https://www.ti.com/product/SN74HCT245 (PDIP (N) 20 pins, 24.33 mm x 9.4 mm)"
+      }
+    ],
+    "copy": {
+      "summary": "Four LED data lines per chip; DIR tied high, spare inputs grounded"
+    },
+    "pads": [
+      {
+        "label": "DIR",
+        "xPx": 15.0511,
+        "yPx": 39.9308
+      },
+      {
+        "label": "A1",
+        "xPx": 15.0511,
+        "yPx": 142.6129
+      },
+      {
+        "label": "A2",
+        "xPx": 15.0511,
+        "yPx": 245.2949
+      },
+      {
+        "label": "A3",
+        "xPx": 15.0511,
+        "yPx": 347.9769
+      },
+      {
+        "label": "A4",
+        "xPx": 15.0511,
+        "yPx": 450.659
+      },
+      {
+        "label": "A5",
+        "xPx": 15.0511,
+        "yPx": 553.341
+      },
+      {
+        "label": "A6",
+        "xPx": 15.0511,
+        "yPx": 656.0231
+      },
+      {
+        "label": "A7",
+        "xPx": 15.0511,
+        "yPx": 758.7051
+      },
+      {
+        "label": "A8",
+        "xPx": 15.0511,
+        "yPx": 861.3871
+      },
+      {
+        "label": "GND",
+        "xPx": 15.0511,
+        "yPx": 964.0692
+      },
+      {
+        "label": "B8",
+        "xPx": 384.9489,
+        "yPx": 964.0692
+      },
+      {
+        "label": "B7",
+        "xPx": 384.9489,
+        "yPx": 861.3871
+      },
+      {
+        "label": "B6",
+        "xPx": 384.9489,
+        "yPx": 758.7051
+      },
+      {
+        "label": "B5",
+        "xPx": 384.9489,
+        "yPx": 656.0231
+      },
+      {
+        "label": "B4",
+        "xPx": 384.9489,
+        "yPx": 553.341
+      },
+      {
+        "label": "B3",
+        "xPx": 384.9489,
+        "yPx": 450.659
+      },
+      {
+        "label": "B2",
+        "xPx": 384.9489,
+        "yPx": 347.9769
+      },
+      {
+        "label": "B1",
+        "xPx": 384.9489,
+        "yPx": 245.2949
+      },
+      {
+        "label": "/OE",
+        "xPx": 384.9489,
+        "yPx": 142.6129
+      },
+      {
+        "label": "VCC",
+        "xPx": 384.9489,
+        "yPx": 39.9308
+      }
+    ],
+    "padHoleRadiusPx": 12,
+    "levelShifter": {
+      "device": "74HCT245",
+      "packageName": "DIP-20",
+      "channels": 4,
+      "supplyMinV": 4.5,
+      "supplyMaxV": 5.5,
+      "inputHighMinV": 2,
+      "channelPads": [
+        {
+          "in": "A1",
+          "out": "B1",
+          "oe": "/OE"
+        },
+        {
+          "in": "A2",
+          "out": "B2",
+          "oe": "/OE"
+        },
+        {
+          "in": "A3",
+          "out": "B3",
+          "oe": "/OE"
+        },
+        {
+          "in": "A4",
+          "out": "B4",
+          "oe": "/OE"
+        }
+      ],
+      "vccPad": "VCC",
+      "gndPad": "GND",
+      "tieHighPads": [
+        "DIR"
+      ],
+      "tieLowPads": [
+        "A5",
+        "A6",
+        "A7",
+        "A8"
+      ]
     }
   },
   "speaker-4ohm-3w-40mm": {
@@ -10268,6 +10611,150 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "fullWhiteMa": 60
     }
   },
+  "ws2812b-matrix-8x32": {
+    "manifestVersion": 1,
+    "partId": "ws2812b-matrix-8x32",
+    "label": "WS2812B flexible matrix, 8×32",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 320.0,
+      "height": 80.0
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V",
+    "pinLabelsLeftToRight": [
+      "5V",
+      "DIN",
+      "GND",
+      "DOUT"
+    ],
+    "notes": [
+      "Flexible 8×32 panel, 320 × 80 × 2 mm; 10 mm pixel pitch follows from 32 columns across 320 mm.",
+      "The rendered face excludes loose cables."
+    ],
+    "render": {
+      "file": "parts/ws2812b-matrix-8x32.webp",
+      "widthPx": 1200,
+      "heightPx": 306,
+      "pxPerMm": 3.725
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-matrices"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "logicVoltage",
+          "render",
+          "notes"
+        ],
+        "ref": "https://www.adafruit.com/product/2294 (320 x 80 x 2 mm, 256 pixels; 10 mm pitch follows from 32 columns across 320 mm)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://www.adafruit.com/product/2294 (over 15 A with all 256 LEDs white, about 59 mA each; rounded up to the 60 mA worst case; WS2812B or SK6812 with the same colour order and protocol)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order; operating VDD 4.5 to 5.5 V)"
+      }
+    ],
+    "copy": {
+      "summary": "8 × 32 · WS2812B · 5 V"
+    },
+    "ledOutput": {
+      "form": "matrix",
+      "width": 32,
+      "height": 8,
+      "pitchMm": 10.0,
+      "chipset": "WS2812B",
+      "colorOrder": "GRB",
+      "supplyVolts": 5,
+      "fullWhiteMa": 60
+    }
+  },
+  "ws2812b-matrix-8x8": {
+    "manifestVersion": 1,
+    "partId": "ws2812b-matrix-8x8",
+    "label": "WS2812B flexible matrix, 8×8",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 80.0,
+      "height": 80.0
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V",
+    "pinLabelsLeftToRight": [
+      "5V",
+      "DIN",
+      "GND",
+      "DOUT"
+    ],
+    "notes": [
+      "Flexible 8×8 panel, 80 × 80 × 2 mm; 10 mm pixel pitch follows from 8 columns across 80 mm.",
+      "The rendered face excludes loose cables."
+    ],
+    "render": {
+      "file": "parts/ws2812b-matrix-8x8.webp",
+      "widthPx": 968,
+      "heightPx": 968,
+      "pxPerMm": 12.0
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-matrices"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "logicVoltage",
+          "render",
+          "notes"
+        ],
+        "ref": "https://www.adafruit.com/product/2612 (80 x 80 x 2 mm, 64 pixels; 10 mm pitch follows from 8 columns across 80 mm)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://www.adafruit.com/product/2612 (up to 4 A with all 64 LEDs bright white, about 62 mA each; the 60 mA figure is Adafruit's per-pixel maximum, https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order; operating VDD 4.5 to 5.5 V)"
+      }
+    ],
+    "copy": {
+      "summary": "8 × 8 · WS2812B · 5 V"
+    },
+    "ledOutput": {
+      "form": "matrix",
+      "width": 8,
+      "height": 8,
+      "pitchMm": 10.0,
+      "chipset": "WS2812B",
+      "colorOrder": "GRB",
+      "supplyVolts": 5,
+      "fullWhiteMa": 60
+    }
+  },
   "ws2812b-ring-12": {
     "manifestVersion": 1,
     "partId": "ws2812b-ring-12",
@@ -10689,6 +11176,148 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "supplyVolts": 5,
       "fullWhiteMa": 60,
       "maxCount": 240,
+      "cutEvery": 1
+    }
+  },
+  "ws2812b-strip-144": {
+    "manifestVersion": 1,
+    "partId": "ws2812b-strip-144",
+    "label": "WS2812B strip — 14 pixels at 144 LEDs/m",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 105.2,
+      "height": 13.8
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V",
+    "pinLabelsLeftToRight": [
+      "5V",
+      "DIN",
+      "GND"
+    ],
+    "notes": [
+      "Fourteen-pixel run at 144 LEDs per metre, LEDs nearly touching; the strip may be cut between any two LEDs but has solder pads only at its ends.",
+      "Data-in is on the left and the strip runs horizontally."
+    ],
+    "render": {
+      "file": "parts/ws2812b-strip-144.webp",
+      "widthPx": 1200,
+      "heightPx": 164,
+      "pxPerMm": 11.331
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-strips"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "logicVoltage",
+          "render",
+          "notes"
+        ],
+        "ref": "https://www.adafruit.com/product/1507 (1000 x 12 mm strip, 13.8 mm wide in its casing, 144 LEDs/m, cut-lines every LED, 5 V)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://www.adafruit.com/product/1507 (maximum 5 V at 60 mA per LED with all LEDs at full brightness, sold as 1 m = 144 LEDs, cut between any two LEDs; WS2812B or SK6812 LEDs with the same protocol)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order)"
+      }
+    ],
+    "copy": {
+      "summary": "144 LEDs/m, cut to length · WS2812B · 5 V"
+    },
+    "ledOutput": {
+      "form": "strip",
+      "pitchMm": 6.944,
+      "chipset": "WS2812B",
+      "colorOrder": "GRB",
+      "supplyVolts": 5,
+      "fullWhiteMa": 60,
+      "maxCount": 144,
+      "cutEvery": 1
+    }
+  },
+  "ws2812b-strip-30": {
+    "manifestVersion": 1,
+    "partId": "ws2812b-strip-30",
+    "label": "WS2812B strip — 3 pixels at 30 LEDs/m",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 99.9,
+      "height": 12.5
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V",
+    "pinLabelsLeftToRight": [
+      "5V",
+      "DIN",
+      "GND"
+    ],
+    "notes": [
+      "Three-pixel run at 30 LEDs per metre; crop or tile at the 33.3 mm cut boundaries.",
+      "Data-in is on the left and the strip runs horizontally."
+    ],
+    "render": {
+      "file": "parts/ws2812b-strip-30.webp",
+      "widthPx": 1200,
+      "heightPx": 157,
+      "pxPerMm": 11.932
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-strips"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "logicVoltage",
+          "render",
+          "notes"
+        ],
+        "ref": "https://www.adafruit.com/product/1376 (12.5 mm wide with casing, 33 mm segment, 30 LEDs/m, 5 V)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://www.adafruit.com/product/1376 (5 VDC, maximum 60 mA per 1.3 in segment of one LED with all LEDs at full brightness, cut every segment, reels up to 5 m = 150 LEDs; WS2812B or SK6812 LEDs with the same protocol)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order)"
+      }
+    ],
+    "copy": {
+      "summary": "30 LEDs/m, cut to length · WS2812B · 5 V"
+    },
+    "ledOutput": {
+      "form": "strip",
+      "pitchMm": 33.3,
+      "chipset": "WS2812B",
+      "colorOrder": "GRB",
+      "supplyVolts": 5,
+      "fullWhiteMa": 60,
+      "maxCount": 150,
       "cutEvery": 1
     }
   },

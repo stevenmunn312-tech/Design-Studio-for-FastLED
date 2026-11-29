@@ -1,0 +1,174 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-data-links"
+  ],
+  "verification": "reviewed",
+  "levelShifter": {
+    "device": "74HCT245",
+    "packageName": "DIP-20",
+    "channels": 4,
+    "supplyMinV": 4.5,
+    "supplyMaxV": 5.5,
+    "inputHighMinV": 2,
+    "channelPads": [
+      {
+        "in": "A1",
+        "out": "B1",
+        "oe": "/OE"
+      },
+      {
+        "in": "A2",
+        "out": "B2",
+        "oe": "/OE"
+      },
+      {
+        "in": "A3",
+        "out": "B3",
+        "oe": "/OE"
+      },
+      {
+        "in": "A4",
+        "out": "B4",
+        "oe": "/OE"
+      }
+    ],
+    "vccPad": "VCC",
+    "gndPad": "GND",
+    "tieHighPads": [
+      "DIR"
+    ],
+    "tieLowPads": [
+      "A5",
+      "A6",
+      "A7",
+      "A8"
+    ]
+  },
+  "pads": [
+    {
+      "label": "DIR",
+      "xPx": 15.0511,
+      "yPx": 39.9308
+    },
+    {
+      "label": "A1",
+      "xPx": 15.0511,
+      "yPx": 142.6129
+    },
+    {
+      "label": "A2",
+      "xPx": 15.0511,
+      "yPx": 245.2949
+    },
+    {
+      "label": "A3",
+      "xPx": 15.0511,
+      "yPx": 347.9769
+    },
+    {
+      "label": "A4",
+      "xPx": 15.0511,
+      "yPx": 450.659
+    },
+    {
+      "label": "A5",
+      "xPx": 15.0511,
+      "yPx": 553.341
+    },
+    {
+      "label": "A6",
+      "xPx": 15.0511,
+      "yPx": 656.0231
+    },
+    {
+      "label": "A7",
+      "xPx": 15.0511,
+      "yPx": 758.7051
+    },
+    {
+      "label": "A8",
+      "xPx": 15.0511,
+      "yPx": 861.3871
+    },
+    {
+      "label": "GND",
+      "xPx": 15.0511,
+      "yPx": 964.0692
+    },
+    {
+      "label": "B8",
+      "xPx": 384.9489,
+      "yPx": 964.0692
+    },
+    {
+      "label": "B7",
+      "xPx": 384.9489,
+      "yPx": 861.3871
+    },
+    {
+      "label": "B6",
+      "xPx": 384.9489,
+      "yPx": 758.7051
+    },
+    {
+      "label": "B5",
+      "xPx": 384.9489,
+      "yPx": 656.0231
+    },
+    {
+      "label": "B4",
+      "xPx": 384.9489,
+      "yPx": 553.341
+    },
+    {
+      "label": "B3",
+      "xPx": 384.9489,
+      "yPx": 450.659
+    },
+    {
+      "label": "B2",
+      "xPx": 384.9489,
+      "yPx": 347.9769
+    },
+    {
+      "label": "B1",
+      "xPx": 384.9489,
+      "yPx": 245.2949
+    },
+    {
+      "label": "/OE",
+      "xPx": 384.9489,
+      "yPx": 142.6129
+    },
+    {
+      "label": "VCC",
+      "xPx": 384.9489,
+      "yPx": 39.9308
+    }
+  ],
+  "padHoleRadiusPx": 12,
+  "sources": [
+    {
+      "facts": [
+        "levelShifter",
+        "pads",
+        "logicVoltage"
+      ],
+      "ref": "https://www.ti.com/lit/ds/symlink/sn74hct245.pdf (SCLS020H: pin functions, DIR high = A to B, OE active low, VIH 2 V at VCC 4.5 to 5.5 V, unused inputs must be held at VCC or GND)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render"
+      ],
+      "ref": "https://www.ti.com/product/SN74HCT245 (PDIP (N) 20 pins, 24.33 mm x 9.4 mm)"
+    }
+  ],
+  "copy": {
+    "summary": "Four LED data lines per chip; DIR tied high, spare inputs grounded"
+  }
+}

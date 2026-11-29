@@ -1094,6 +1094,9 @@ export interface LevelShifterGeometry {
   channelPins: LevelShifter['pads']['channelPins']
   vcc: LevelShifterPin
   gnd: LevelShifterPin
+  /** Pins the board ties to VCC (a 74HCT245's DIR) or to ground (unused inputs). */
+  tieHigh: LevelShifter['pads']['tieHigh']
+  tieLow: LevelShifter['pads']['tieLow']
 }
 
 export function levelShifterGeometry(shifter: LevelShifter | null): LevelShifterGeometry | null {
@@ -1126,6 +1129,8 @@ export function levelShifterGeometry(shifter: LevelShifter | null): LevelShifter
     channelPins: pads.channelPins,
     vcc: pads.vcc,
     gnd: pads.gnd,
+    tieHigh: pads.tieHigh,
+    tieLow: pads.tieLow,
   }
 }
 
@@ -1178,6 +1183,18 @@ export function levelShifterSupplyPoint(
   terminal: 'vcc' | 'gnd',
 ): LevelShifterTerminalPoint {
   return levelShifterPinPoint(geometry, terminal === 'vcc' ? geometry.vcc : geometry.gnd, levelShifterChipY(geometry, chipIndex * geometry.channels))
+}
+
+/** A chip's pins the board ties to VCC (`v5`) or to ground, tied-high first. */
+export function levelShifterTiePoints(
+  geometry: LevelShifterGeometry,
+  chipIndex: number,
+): Array<{ label: string; kind: 'v5' | 'gnd'; point: LevelShifterTerminalPoint }> {
+  const chipY = levelShifterChipY(geometry, chipIndex * geometry.channels)
+  return [
+    ...geometry.tieHigh.map((tie) => ({ label: tie.label, kind: 'v5' as const, point: levelShifterPinPoint(geometry, tie.pin, chipY) })),
+    ...geometry.tieLow.map((tie) => ({ label: tie.label, kind: 'gnd' as const, point: levelShifterPinPoint(geometry, tie.pin, chipY) })),
+  ]
 }
 
 /** The pin number and printed name of a pad, as a terminal label reads: "P2 A1". */

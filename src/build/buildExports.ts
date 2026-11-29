@@ -282,13 +282,22 @@ export function buildConnectionRows(
           : 'Series-protected LED data',
       })
     }
-    if (shifterSpec && channelPads) rows.push({ from: shifter, fromTerminal: channelPads.oe, to: 'Common ground bus', toTerminal: 'GND', purpose: 'Enable level-shifter channel' })
+    // A chip with one /OE for every channel (the 74HCT245) gets one enable row.
+    const channelIndex = shifterSpec ? outputIndex % shifterSpec.channels : 0
+    const sharedEnable = shifterSpec && channelPads && shifterSpec.channelPads.slice(0, channelIndex).some((pads) => pads.oe === channelPads.oe)
+    if (shifterSpec && channelPads && !sharedEnable) rows.push({ from: shifter, fromTerminal: channelPads.oe, to: 'Common ground bus', toTerminal: 'GND', purpose: 'Enable level-shifter channel' })
   })
   if (outputs.length > 0) {
     rows.push({ from: controller, fromTerminal: 'GND', to: 'Common ground bus', toTerminal: 'GND', purpose: 'Common ground reference' })
     for (let chip = 1; shifterSpec && chip <= Math.ceil(outputs.length / shifterSpec.channels); chip += 1) {
       rows.push({ from: logicDistribution, fromTerminal: '+5V bus', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.vccPad, purpose: 'Level-shifter power' })
       rows.push({ from: 'Common ground bus', fromTerminal: 'GND', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.gndPad, purpose: 'Level-shifter ground' })
+      for (const pad of shifterSpec.tieHighPads ?? []) {
+        rows.push({ from: logicDistribution, fromTerminal: '+5V bus', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: pad, purpose: 'Tie high (sets the data direction or holds an unused input)' })
+      }
+      for (const pad of shifterSpec.tieLowPads ?? []) {
+        rows.push({ from: 'Common ground bus', fromTerminal: 'GND', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: pad, purpose: 'Tie low (an unused input must not float)' })
+      }
     }
   }
 

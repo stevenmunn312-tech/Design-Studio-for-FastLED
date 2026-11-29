@@ -109,7 +109,8 @@ describe('generated part help', () => {
 
     it('lists the data links on the LED output and the level shifters on the Board, apart from the products', () => {
       expect(accessoryHelpEntries('MatrixOutput')?.parts.map((part) => part.partId)).toEqual(['nled-pixel-data-extender-pair'])
-      expect(accessoryHelpEntries('Board')?.parts.map((part) => part.partId)).toEqual(['sn74ahct125n-dip14'])
+      expect(accessoryHelpEntries('Board')?.parts.map((part) => part.partId)).toEqual(['sn74ahct125n-dip14', 'sn74hct245n-dip20'])
+      expect(accessoryHelpEntries('Board')?.parts[1].limits.join(' ')).toMatch(/4 channels/)
       expect(accessoryHelpEntries('Board')?.parts[0].limits.join(' ')).toMatch(/4 channels/)
       expect(accessoryHelpEntries('Blur')).toBeNull()
       const { container } = render(<PartHelpSection nodeType="Board" />)

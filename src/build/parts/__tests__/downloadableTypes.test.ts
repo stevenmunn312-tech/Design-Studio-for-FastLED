@@ -482,7 +482,7 @@ describe('an LED output part is an LED product or one accessory', () => {
 
   it('keeps accessories out of the LED product list, the picker rows and the output options', () => {
     const accessories = bundledPartsForType('MatrixOutput').filter((part) => !part.ledOutput)
-    expect(accessories.map((part) => part.partId).sort()).toEqual(['nled-pixel-data-extender-pair', 'sn74ahct125n-dip14'])
+    expect(accessories.map((part) => part.partId).sort()).toEqual(['nled-pixel-data-extender-pair', 'sn74ahct125n-dip14', 'sn74hct245n-dip20'])
     for (const accessory of accessories) {
       expect(ledProducts().some((product) => product.partId === accessory.partId)).toBe(false)
       expect(partOptionsFor('MatrixOutput').some((option) => option.id === accessory.partId)).toBe(false)

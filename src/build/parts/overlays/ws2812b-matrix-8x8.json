@@ -1,0 +1,42 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-matrices"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/2612 (80 x 80 x 2 mm, 64 pixels; 10 mm pitch follows from 8 columns across 80 mm)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2612 (up to 4 A with all 64 LEDs bright white, about 62 mA each; the 60 mA figure is Adafruit's per-pixel maximum, https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order; operating VDD 4.5 to 5.5 V)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "WS2812B",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 60
+  },
+  "copy": {
+    "summary": "8 × 8 · WS2812B · 5 V"
+  }
+}

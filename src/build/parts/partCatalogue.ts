@@ -563,6 +563,10 @@ export interface PartLevelShifterSpec {
   channelPads: Array<{ in: string; out: string; oe: string }>
   vccPad: string
   gndPad: string
+  /** Pads the board ties to VCC (a 74HCT245's DIR, so data flows A to B). */
+  tieHighPads?: string[]
+  /** Pads the board ties to ground (unused inputs a CMOS chip must not leave floating). */
+  tieLowPads?: string[]
 }
 
 export type ConverterPadsMm = Record<'IN+' | 'IN-' | 'OUT+' | 'OUT-', [number, number]>

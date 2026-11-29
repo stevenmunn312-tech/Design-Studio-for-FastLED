@@ -185,6 +185,41 @@ describe('the level shifter part', () => {
       uneven.pads[10].yPx += 3
       expect(JSON.stringify(validatePartManifest(uneven, 'bundled'))).toContain('evenly spaced rows')
     })
+
+    it('refuses a tied pad the part does not measure', () => {
+      const manifest = base()
+      manifest.levelShifter.tieHighPads = ['DIR']
+      expect(JSON.stringify(validatePartManifest(manifest, 'bundled'))).toContain('names a pad that is not measured: DIR')
+    })
+  })
+})
+
+describe('the 74HCT245 level shifter', () => {
+  const HCT245 = 'sn74hct245n-dip20'
+
+  it('runs A to B with DIR tied high, its spare inputs grounded and one shared /OE', () => {
+    expect(levelShifterSpec(HCT245)).toMatchObject({
+      device: '74HCT245', packageName: 'DIP-20', channels: 4, tieHighPads: ['DIR'], tieLowPads: ['A5', 'A6', 'A7', 'A8'],
+    })
+    expect(levelShifterSpec(HCT245)!.channelPads.every((pads) => pads.oe === '/OE')).toBe(true)
+    expect(validatePartManifest(PART_CATALOGUE_DATA[HCT245], 'bundled').status).toBe('ok')
+  })
+
+  it('wires the tied pins once per chip and enables the chip with one /OE row', () => {
+    const sheet = JSON.parse(everything({ levelShifterPartId: HCT245 }, [{}, {}, {}, {}, {}]))
+    const rows = String(sheet.rows).split('\n')
+    for (const chip of [1, 2]) {
+      const chipRows = rows.filter((row) => row.includes(`74HCT245 level shifter ${chip}`))
+      expect(chipRows.filter((row) => row.includes('/OE'))).toHaveLength(1)
+      expect(chipRows.filter((row) => row.includes(',DIR,') && row.includes('+5V bus'))).toHaveLength(1)
+      for (const pad of ['A5', 'A6', 'A7', 'A8']) {
+        expect(chipRows.filter((row) => row.includes(`,${pad},`) && row.includes('Common ground bus'))).toHaveLength(1)
+      }
+    }
+    expect(sheet.svg).toContain('data-terminal="level-shifter-1-tie-DIR"')
+    expect(sheet.svg).toContain('data-wire="level-shifter-2-tie-A8"')
+    expect(sheet.svg).toContain('data-wire="level-shifter-1-oe-1"')
+    expect(sheet.svg).not.toContain('data-wire="level-shifter-1-oe-2"')
   })
 })
 

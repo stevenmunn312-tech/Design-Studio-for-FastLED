@@ -1280,6 +1280,10 @@ it and `partOrigin(id)` says where a part came from.
   data links and level shifters apart from the products (`accessoryHelpEntries`). The registry test
   proves a fresh-id copy of each LED product through `stampLedProduct`, and each accessory through
   the select that names it.
+- **A level shifter's fixed pins are block facts.** `tieHighPads` and `tieLowPads` name pads the
+  board holds at VCC or ground (the 74HCT245's DIR, and inputs the datasheet says must not
+  float). The sheet draws a stub and the connection list a row for each, once per chip; channels
+  that share one /OE get one enable stub and row. Never branch on the device name for wiring.
 - **A downloaded part never borrows a bundled render.** `partRenderSrc` returns the verified
   bytes for the revision registered now, or `null` and the placeholder. Never fall back to the
   type's default part's picture, and never draw a node that names a part as another part.

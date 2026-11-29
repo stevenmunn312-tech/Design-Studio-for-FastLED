@@ -27,6 +27,8 @@ export interface LevelShifterPads {
   channelPins: Array<{ a: LevelShifterPin; y: LevelShifterPin; oe: LevelShifterPin }>
   vcc: LevelShifterPin
   gnd: LevelShifterPin
+  tieHigh: Array<{ label: string; pin: LevelShifterPin }>
+  tieLow: Array<{ label: string; pin: LevelShifterPin }>
 }
 
 export interface LevelShifterPadPoint {
@@ -68,7 +70,15 @@ export function resolveLevelShifterPads(
   }
   if (left.length === 0 || right.length === 0) return { issue: 'needs pads on both sides of the render' }
   const missing = (labels: string[]) => labels.filter((label) => !pins.has(label))
-  const named = [...block.channelPads.flatMap((channel) => [channel.in, channel.out, channel.oe]), block.vccPad, block.gndPad]
+  const tieHigh = block.tieHighPads ?? []
+  const tieLow = block.tieLowPads ?? []
+  const named = [
+    ...block.channelPads.flatMap((channel) => [channel.in, channel.out, channel.oe]),
+    block.vccPad,
+    block.gndPad,
+    ...tieHigh,
+    ...tieLow,
+  ]
   const unmeasured = missing(named)
   if (unmeasured.length > 0) return { issue: `names a pad that is not measured: ${[...new Set(unmeasured)].join(', ')}` }
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
@@ -87,6 +97,8 @@ export function resolveLevelShifterPads(
       })),
       vcc: pins.get(block.vccPad)!,
       gnd: pins.get(block.gndPad)!,
+      tieHigh: tieHigh.map((label) => ({ label, pin: pins.get(label)! })),
+      tieLow: tieLow.map((label) => ({ label, pin: pins.get(label)! })),
     },
   }
 }

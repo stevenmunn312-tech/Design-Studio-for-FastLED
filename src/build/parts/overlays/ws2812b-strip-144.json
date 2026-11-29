@@ -1,0 +1,44 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/1507 (1000 x 12 mm strip, 13.8 mm wide in its casing, 144 LEDs/m, cut-lines every LED, 5 V)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/1507 (maximum 5 V at 60 mA per LED with all LEDs at full brightness, sold as 1 m = 144 LEDs, cut between any two LEDs; WS2812B or SK6812 LEDs with the same protocol)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf (WS2812B datasheet: data is sent in GRB order)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "WS2812B",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 60,
+    "maxCount": 144,
+    "cutEvery": 1
+  },
+  "copy": {
+    "summary": "144 LEDs/m, cut to length · WS2812B · 5 V"
+  }
+}

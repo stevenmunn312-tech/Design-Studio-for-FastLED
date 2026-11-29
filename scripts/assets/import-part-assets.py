@@ -138,7 +138,7 @@ OVERLAY_BLOCKS = {
     "irReceiver": ("supplyVolts", "carrierKHz"),
     "tftPanel": ("colorOrder", "mirroredColumns", "invert", "columnOffset", "rowOffset"),
     "levelShifter": ("device", "packageName", "channels", "supplyMinV", "supplyMaxV", "inputHighMinV",
-                     "channelPads", "vccPad", "gndPad"),
+                     "channelPads", "vccPad", "gndPad", "tieHighPads", "tieLowPads"),
     # An LED product's facts. Its geometry (form, count, width, height, diameterMm,
     # pitchMm) is what part.json already measures as `ledLayout`; the importer folds
     # that into this block, so an overlay carries the rest and never repeats a
@@ -463,7 +463,12 @@ def validate_overlay_blocks(part_id: str, overlay: dict) -> None:
         channels = block.get("channels") if isinstance(block, dict) else None
         pad_labels = {pad.get("label") for pad in overlay.get("pads") or [] if isinstance(pad, dict)}
         channel_pads = block.get("channelPads") if isinstance(block, dict) else None
-        if (not isinstance(block, dict) or set(block) != set(OVERLAY_BLOCKS["levelShifter"])
+        ties = ("tieHighPads", "tieLowPads")
+        required = set(OVERLAY_BLOCKS["levelShifter"]) - set(ties)
+        if (not isinstance(block, dict) or not required <= set(block) <= set(OVERLAY_BLOCKS["levelShifter"])
+                or not all(isinstance(block[key], list) and 1 <= len(block[key]) <= 16
+                           and all(isinstance(label, str) and label.strip() for label in block[key])
+                           for key in ties if key in block)
                 or not all(isinstance(block[key], str) and block[key].strip() for key in ("device", "packageName", "vccPad", "gndPad"))
                 or not isinstance(channels, int) or isinstance(channels, bool) or not 1 <= channels <= 4
                 or not all(_is_number(block[key]) and block[key] > 0 for key in ("supplyMinV", "supplyMaxV", "inputHighMinV"))
@@ -472,8 +477,9 @@ def validate_overlay_blocks(part_id: str, overlay: dict) -> None:
                 or not all(isinstance(pads, dict) and set(pads) == {"in", "out", "oe"}
                            and all(isinstance(label, str) and label.strip() for label in pads.values())
                            for pads in channel_pads)):
-            raise OverlayError(f"{part_id}: levelShifter needs device, packageName, one to four channels with that many channelPads (in, out, oe), a supply range, inputHighMinV, vccPad and gndPad")
-        named = [block["vccPad"], block["gndPad"], *(label for pads in channel_pads for label in pads.values())]
+            raise OverlayError(f"{part_id}: levelShifter needs device, packageName, one to four channels with that many channelPads (in, out, oe), a supply range, inputHighMinV, vccPad and gndPad, and optional tieHighPads and tieLowPads lists")
+        named = [block["vccPad"], block["gndPad"], *(label for pads in channel_pads for label in pads.values()),
+                 *block.get("tieHighPads", []), *block.get("tieLowPads", [])]
         missing = sorted({label for label in named if label not in pad_labels})
         if missing:
             raise OverlayError(f"{part_id}: levelShifter names pad(s) the part does not measure: {', '.join(missing)}")

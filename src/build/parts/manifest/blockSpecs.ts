@@ -290,6 +290,10 @@ export const PART_BLOCK_SPECS = {
     }), 1, 4),
     vccPad: str({ nonEmpty: true, maxLength: 40 }),
     gndPad: str({ nonEmpty: true, maxLength: 40 }),
+    // Pins the board holds at VCC or ground: a direction pin, or unused inputs a CMOS
+    // datasheet says must never float.
+    tieHighPads: opt(arr(str({ nonEmpty: true, maxLength: 40 }), 1, 16)),
+    tieLowPads: opt(arr(str({ nonEmpty: true, maxLength: 40 }), 1, 16)),
   }),
   powerConverter: obj({
     role: oneOf('controller', 'led-rail'),
