@@ -1093,6 +1093,44 @@ def read_part(part_dir: Path) -> dict | None:
         else:
             print(f"  ! {part_id}: powerConverter block needs a role, input range, output, current, efficiency, isolation and terminals — skipped",
                   file=sys.stderr)
+    # An enclosed mains supply. A Power Supply naming the part reads its
+    # output and rating from here instead of figures typed off a label.
+    supply = data.get("powerSupply")
+    if supply:
+        number = lambda key: isinstance(supply.get(key), (int, float)) and not isinstance(supply.get(key), bool)
+        terminals = supply.get("terminals")
+        ranges = supply.get("inputRangesVac")
+        if (all(number(key) for key in ("outputV", "ratedCurrentMa", "outputAdjustMinV", "outputAdjustMaxV"))
+                and 3 <= supply["outputV"] <= 48
+                and 500 <= supply["ratedCurrentMa"] <= 200000
+                and supply["outputAdjustMinV"] <= supply["outputV"] <= supply["outputAdjustMaxV"]
+                and isinstance(ranges, list) and 1 <= len(ranges) <= 2
+                and all(isinstance(r, list) and len(r) == 2 and all(isinstance(v, (int, float)) for v in r) and 0 < r[0] < r[1]
+                        for r in ranges)
+                and isinstance(supply.get("inputRangeSwitch"), bool)
+                and isinstance(terminals, list) and 3 <= len(terminals) <= 16
+                and all(isinstance(name, str) and name for name in terminals)):
+            entry["powerSupply"] = {
+                "outputV": supply["outputV"],
+                "ratedCurrentMa": supply["ratedCurrentMa"],
+                "outputAdjustMinV": supply["outputAdjustMinV"],
+                "outputAdjustMaxV": supply["outputAdjustMaxV"],
+                "inputRangesVac": ranges,
+                "inputRangeSwitch": supply["inputRangeSwitch"],
+                "terminals": terminals,
+            }
+            positions = supply.get("terminalPositions")
+            if (isinstance(positions, list) and len(positions) == len(terminals)
+                    and all(isinstance(point, list) and len(point) == 2
+                            and all(isinstance(value, (int, float)) and 0 <= value <= 1 for value in point)
+                            for point in positions)):
+                entry["powerSupply"]["terminalPositions"] = positions
+            elif positions is not None:
+                print(f"  ! {part_id}: powerSupply terminalPositions must match terminals and contain [0-1, 0-1] points — dropped",
+                      file=sys.stderr)
+        else:
+            print(f"  ! {part_id}: powerSupply block needs output, rating, adjust range, mains ranges, the range switch and terminals — skipped",
+                  file=sys.stderr)
     cell = data.get("batteryCell")
     if cell:
         required_numbers = (

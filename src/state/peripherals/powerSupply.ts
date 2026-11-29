@@ -1,7 +1,10 @@
+import { partById, type PartPowerSupplySpec } from '../../build/parts/partCatalogue'
+
 /**
- * The power supply the user already owns: one bench node per physical supply,
- * rated with the figures off its own label. There is no catalogue to pick
- * from, so any supply on hand can be entered.
+ * A power supply on the bench: one node per physical supply. It is either the
+ * user's own, rated with the figures off its label (no `partId`), or an exact
+ * catalogue part (`partId` naming a part with a `powerSupply` block), whose
+ * output and rated current are the datasheet's and are not typed.
  *
  * Config only, like the DC-DC converter: no ports and no firmware. The Build
  * Diagram reads its rating, and each LED output names the supply that feeds it
@@ -33,10 +36,42 @@ function bounded(value: unknown, range: { min: number; max: number; default: num
   return Number.isFinite(parsed) ? Math.max(range.min, Math.min(range.max, parsed)) : range.default
 }
 
-/** The rating as typed, held inside the field bounds, with the wattage it implies. */
+export interface PowerSupplyPart {
+  partId: string
+  label: string
+  spec: PartPowerSupplySpec
+}
+
+/**
+ * The catalogue supply a node names. Null for the user's own supply (no or an
+ * empty `partId`) and for a part this version does not have, which
+ * `partResolution` holds; the node's own figures then stand.
+ */
+export function powerSupplyPart(props: Record<string, unknown>): PowerSupplyPart | null {
+  const id = typeof props.partId === 'string' ? props.partId.trim() : ''
+  if (id === '') return null
+  const entry = partById(id)
+  return entry?.powerSupply ? { partId: entry.partId, label: entry.label, spec: entry.powerSupply } : null
+}
+
+/**
+ * The figures choosing a catalogue supply writes into the node, so the
+ * fields read the part's rating and a part later missing leaves them sane.
+ */
+export function powerSupplyPartFacts(partId: unknown): { voltage: number; ratedCurrentA: number } | null {
+  const part = powerSupplyPart({ partId })
+  return part ? { voltage: part.spec.outputV, ratedCurrentA: part.spec.ratedCurrentMa / 1000 } : null
+}
+
+/**
+ * The rating the plan sizes to: a catalogue part's datasheet output and rated
+ * current, else the figures as typed. Both are held inside the field bounds,
+ * with the wattage they imply.
+ */
 export function powerSupplyRating(props: Record<string, unknown>): PowerSupplyRating {
-  const voltage = bounded(props.voltage, POWER_SUPPLY_VOLTAGE)
-  const ratedCurrentA = bounded(props.ratedCurrentA, POWER_SUPPLY_CURRENT_A)
+  const facts = powerSupplyPart(props) ? powerSupplyPartFacts(props.partId) : null
+  const voltage = bounded(facts?.voltage ?? props.voltage, POWER_SUPPLY_VOLTAGE)
+  const ratedCurrentA = bounded(facts?.ratedCurrentA ?? props.ratedCurrentA, POWER_SUPPLY_CURRENT_A)
   return { voltage, ratedCurrentA, wattage: Number((voltage * ratedCurrentA).toFixed(1)) }
 }
 

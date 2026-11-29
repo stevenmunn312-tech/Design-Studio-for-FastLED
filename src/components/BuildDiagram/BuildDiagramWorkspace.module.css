@@ -1009,6 +1009,48 @@
   stroke: var(--paint-171b1d);
 }
 
+/* Mains on a catalogue supply: IEC brown live, blue neutral, green earth. */
+.mainsLiveWire,
+.mainsNeutralWire,
+.mainsEarthWire {
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+path.mainsLiveWire,
+path.mainsNeutralWire,
+path.mainsEarthWire {
+  fill: none;
+}
+
+.mainsLiveWire {
+  stroke: var(--paint-5b3510);
+}
+
+.mainsNeutralWire {
+  stroke: var(--paint-4358dc);
+}
+
+.mainsEarthWire {
+  stroke: var(--paint-24963e);
+}
+
+.physicalSupplyNoteTitle,
+.physicalSupplyNote {
+  fill: var(--paint-202628);
+  font-size: 10px;
+}
+
+.physicalSupplyNoteTitle {
+  font-family: var(--font-code);
+  font-weight: 850;
+}
+
+.physicalSupplyNote {
+  font-family: var(--font-body);
+}
+
 .batterySenseWire {
   fill: none;
   stroke: var(--paint-d58b28);

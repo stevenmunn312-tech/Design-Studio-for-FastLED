@@ -1098,14 +1098,17 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
       }
       case 'IRRemoteInput':
         return buildPeripheralItem(node, 'ir-input', 'Demodulating IR receiver', pins)
-      // The user's own supply: no pins, and no catalogue. The plan reads the
-      // rating typed off its label.
+      // A supply has no pins. The plan reads its rating: the datasheet's for a
+      // catalogue part (whose id is in the facts), else the figures typed off
+      // its label.
       case POWER_SUPPLY_NODE_TYPE: {
         const rating = powerSupplyRating(node.data.properties as Record<string, unknown>)
+        const item = buildPeripheralItem(node, 'power-supply', `${powerSupplyRatingLabel(rating)} supply`, pins)
         return {
-          ...buildPeripheralItem(node, 'power-supply', `${powerSupplyRatingLabel(rating)} supply`, pins),
+          ...item,
           title: powerSupplyName(nodes, node),
           facts: {
+            ...item.facts,
             voltage: rating.voltage,
             ratedCurrentMa: Math.round(rating.ratedCurrentA * 1000),
             wattage: rating.wattage,

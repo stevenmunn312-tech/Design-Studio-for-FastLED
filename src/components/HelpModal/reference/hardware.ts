@@ -114,14 +114,15 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
 
   PowerSupply: {
     overview: [
-      'Power Supply is the supply you already have. Enter the voltage and rated current printed on its label; the wattage follows. There is no list to pick from, so any supply can be entered.',
+      'Power Supply is the supply you already have. Enter the voltage and rated current printed on its label; the wattage follows, and any supply can be entered this way.',
+      'Or pick an exact supply from the shelf, such as the Mean Well LRS-350-5 or LRS-350-12. Its voltage and rated current then come from the datasheet, and the Build Diagram draws its own terminal block with the mains wiring and what to set before it is first plugged in.',
       'Add one for each physical supply. With more than one, each LED output has a Powered by setting that names the supply its power wires go to, and the Build Diagram plans each supply as its own zone.',
       'The voltage must match the LEDs it feeds: a 12 V supply on a 5 V strip is a blocker in the Build Diagram.',
       'The wiring and fuses are sized to the supply: no more current than its rating can flow, so a 5 A supply on LEDs that want 15 A at full white is wired for 5 A. Turn on the Board power cap so bright scenes stay inside it; it starts at 85% of the supply less the controller.',
     ],
     steps: [
       'Add the supply from the Hardware tab, under Power.',
-      'Type the volts and rated amps from its label.',
+      'Type the volts and rated amps from its label, or take an exact supply from the shelf instead.',
       'With several supplies, choose each LED output’s supply under Powered by.',
     ],
     outcome: NO_PIXELS,

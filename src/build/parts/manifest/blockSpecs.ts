@@ -313,6 +313,18 @@ export const PART_BLOCK_SPECS = {
     terminalPositions: opt(arr(tuple(num({ min: 0, max: 1 }), num({ min: 0, max: 1 })), 1, 16)),
     deratingCurve: opt(arr(tuple(num(), num({ min: 0, max: 100 })), 1, 32)),
   }),
+  // An enclosed mains supply (AC in, one DC output). Its output and rating are what a
+  // Power Supply naming the part reads in place of the figures typed off a label.
+  powerSupply: obj({
+    outputV: num({ min: 3, max: 48 }),
+    ratedCurrentMa: num({ min: 500, max: 200_000 }),
+    outputAdjustMinV: positive(),
+    outputAdjustMaxV: positive(),
+    inputRangesVac: arr(tuple(positive(), positive()), 1, 2),
+    inputRangeSwitch: bool(),
+    terminals: arr(str({ maxLength: 40 }), 3, 16),
+    terminalPositions: opt(arr(tuple(num({ min: 0, max: 1 }), num({ min: 0, max: 1 })), 3, 16)),
+  }),
   batteryCell: obj({
     chemistry: oneOf('li-ion', 'lifepo4'),
     formFactor: str(),

@@ -85,14 +85,24 @@ warnings stay on the exact catalogue part. The app does not treat switched-load
 terminals as low-voltage GPIO wiring, and an AC-only load is not a graph error
 because the load itself is not in the graph.
 
-`PowerSupply` (`state/peripherals/powerSupply.ts`) is the supply the user
-already owns, one node per physical supply. It is config-only like
-`PowerConverter` and has no catalogue part: `voltage` and `ratedCurrentA` are
-typed off the supply's label and held to 3-48 V and 0.5-200 A
-(`powerSupplyRating`). The bench draws the generic `5v-psu.webp` render and no
-run to it; the Build Diagram draws its terminal side, `5v-psu-terminals.webp`,
-with the wires on the +V and -V screws. Its manifest item is kind
-`power-supply`, on the power path. Each LED load (`MatrixOutput`,
+`PowerSupply` (`state/peripherals/powerSupply.ts`) is one node per physical
+supply, config-only like `PowerConverter`. With no `partId` it is the user's
+own supply: `voltage` and `ratedCurrentA` are typed off its label and held to
+3-48 V and 0.5-200 A (`powerSupplyRating`); the bench draws the generic
+`5v-psu.webp` render and no run to it, and the Build Diagram draws its terminal
+side, `5v-psu-terminals.webp`, with the wires on the +V and -V screws. A
+`partId` naming a part with a `powerSupply` block (the Mean Well LRS-350-5 and
+LRS-350-12) makes it that exact supply: `powerSupplyRating` reads the block's
+`outputV` and `ratedCurrentMa`, the shelf stamps the same figures into the
+node (`powerSupplyPartFacts`) and the inspector hides the typed fields. The
+manifest item carries the `partId`, the plan copies it onto `ownedSupply`, and
+the Build Diagram draws the part's own render with the trunk on its last -V
+and +V screws (`terminalPositions`), L, N and FG wired out to mains in IEC
+colours, and a mains-side note built from the block (input ranges, the
+115/230 VAC switch, the V.ADJ range). An LRS-350 holds full load to 50 °C, so
+the plan's 40 °C enclosure needs no derating. A `partId` this version lacks is
+held by `partResolution`, and the stamped figures keep the plan sane meanwhile.
+Its manifest item is kind `power-supply`, on the power path. Each LED load (`MatrixOutput`,
 `StereoVuMeter`) names its supply in `poweredBy`; `supplyForLoad` reads that,
 falling back to the first supply when it is unset or names a removed one, and the
 manifest copies the answer onto every output item as `supplyItemId`. The

@@ -260,6 +260,8 @@ export interface OwnedSupplyPlan {
   voltage: number
   ratedCurrentMa: number
   wattage: number
+  /** The catalogue supply this is, when the user chose an exact part rather than typing a label's figures. */
+  partId?: string
 }
 
 function formatRuleCurrent(valueMa: number): string {
@@ -617,6 +619,7 @@ function ownedSupplyPlans(manifest: HardwareManifest): Map<string, OwnedSupplyPl
       voltage: Number(item.facts.voltage),
       ratedCurrentMa: Number(item.facts.ratedCurrentMa),
       wattage: Number(item.facts.wattage),
+      ...(typeof item.facts.partId === 'string' ? { partId: item.facts.partId } : {}),
     }]))
 }
 

@@ -3,6 +3,8 @@
 import { injectionLocation, type SupplyRecommendation, type ElectricalPlanSummary } from '../../build/power/electricalPlan'
 import { type FuseBlockCircuitCount, fuseBlockAllocations } from '../../build/power/powerDistribution'
 import { partById, partRenderSrc } from '../../build/parts/partCatalogue'
+import { partOptionFor } from '../../build/parts/partOptions'
+import { POWER_SUPPLY_NODE_TYPE } from '../../state/peripherals/powerSupply'
 import psuRender from '../../assets/components/5v-psu-terminals.webp'
 import capacitorRender from '../../assets/components/panasonic-eeufr0j102b-1000uf.webp'
 import fuseBlock2Render from '../../assets/components/fuse-block-2-circuit.webp'
@@ -78,8 +80,11 @@ const SUPPLY_RENDER_HEIGHT = 220
 function cataloguedTerminalPoint(supply: SupplyRecommendation, psuY: number, index: number) {
   if (!supply.converter) return undefined
   const part = partById(supply.converter.partId)
-  const position = part?.powerConverter?.terminalPositions?.[index]
-  const render = part?.render
+  return renderPoint(part?.render, part?.powerConverter?.terminalPositions?.[index], psuY)
+}
+
+/** A point given as a ratio of a part's render, once the render is fitted into the supply cell. */
+function renderPoint(render: { widthPx: number; heightPx: number } | undefined, position: [number, number] | undefined, psuY: number) {
   if (!position || !render) return undefined
   const scale = Math.min(SUPPLY_RENDER_WIDTH / render.widthPx, SUPPLY_RENDER_HEIGHT / render.heightPx)
   const width = render.widthPx * scale
@@ -112,6 +117,30 @@ const FEED_LABEL_MAX_WIDTH = 344
 const APPROX_WIRE_LABEL_CHARACTER_WIDTH = 6.6
 
 /**
+ * The catalogue supply a zone's own supply names, with its screws placed on
+ * its render: null for the user's own supply, which keeps the generic drawing.
+ */
+function catalogueSupplyTerminals(supply: SupplyRecommendation, psuY: number) {
+  const partId = supply.converter ? undefined : supply.ownedSupply?.partId
+  const part = partId ? partById(partId) : undefined
+  const spec = part?.powerSupply
+  if (!part || !spec) return null
+  const at = (index: number) => renderPoint(part.render, spec.terminalPositions?.[index], psuY)
+  const outputPositive = at(spec.terminals.lastIndexOf('+V'))
+  const outputGround = at(spec.terminals.lastIndexOf('-V'))
+  const mains = MAINS_TERMINALS.map((name) => ({ name, point: at(spec.terminals.indexOf(name)) }))
+  if (!outputPositive || !outputGround) return null
+  return {
+    partId: part.partId,
+    label: partOptionFor(POWER_SUPPLY_NODE_TYPE, part.partId)?.label ?? part.label,
+    spec,
+    outputPositive,
+    outputGround,
+    mains: mains.flatMap(({ name, point }) => point ? [{ name, point }] : []),
+  }
+}
+
+/**
  * The generic 5 V supply is drawn from its terminal side (560 x 1000 render,
  * fitted to the 123 x 220 cell): +V, +V, -V, -V, PE, N, L top to bottom. Its
  * dots sit on the lower +V and upper -V screws.
@@ -121,6 +150,8 @@ const APPROX_WIRE_LABEL_CHARACTER_WIDTH = 6.6
  * left-to-right as input +, input -, FG, -V, -V, +V, +V.
  */
 function supplyTerminalPoints(supply: SupplyRecommendation, psuY: number) {
+  const catalogueSupply = catalogueSupplyTerminals(supply, psuY)
+  if (catalogueSupply) return { outputPositive: catalogueSupply.outputPositive, outputGround: catalogueSupply.outputGround }
   if (!supply.converter) {
     return {
       outputPositive: { x: 153, y: psuY + 64 },
@@ -171,6 +202,69 @@ function supplyTerminalPoints(supply: SupplyRecommendation, psuY: number) {
     outputGround: { x: 105, y: screwY },
     outputPositive: { x: 127, y: screwY },
   }
+}
+
+/** The mains terminals of a catalogue supply, in the order they leave its block. */
+const MAINS_TERMINALS = ['L', 'N', 'FG'] as const
+
+/**
+ * IEC mains colours (brown live, blue neutral, green earth), named in the
+ * note. Each wire rises to its own level, the leftmost lowest, so none
+ * crosses another, and ends at the sheet edge as the converter inputs do.
+ */
+const MAINS_WIRES: Record<(typeof MAINS_TERMINALS)[number], { className: string; end: string; rise: number }> = {
+  L: { className: styles.mainsLiveWire, end: 'Mains live (L)', rise: 10 },
+  N: { className: styles.mainsNeutralWire, end: 'Mains neutral (N)', rise: 20 },
+  FG: { className: styles.mainsEarthWire, end: 'Protective earth (FG)', rise: 30 },
+}
+const MAINS_END_X = 26
+/**
+ * The note sits between the zone header and the first fuse block's caption,
+ * right of the supply's trunk risers and left of the rail stubs.
+ */
+const MAINS_NOTE_X = 240
+const MAINS_NOTE_Y = 90
+const MAINS_NOTE_WIDTH = 500
+const MAINS_NOTE_LINE = 12
+
+/**
+ * The mains side of an exact catalogue supply: L, N and FG leave its block up
+ * and to the left, and a note beside it says what must be done before it is
+ * first plugged in.
+ */
+function CatalogueSupplyMains({ supplyId, supply }: {
+  supplyId: string
+  supply: NonNullable<ReturnType<typeof catalogueSupplyTerminals>>
+}) {
+  const { spec } = supply
+  const ranges = spec.inputRangesVac.map(([min, max]) => `${min}-${max}`).join(' / ')
+  const lines = [
+    `MAINS SIDE · ${ranges} VAC${spec.inputRangeSwitch ? ' BY SWITCH' : ''}`,
+    'Wire it unplugged: earth FG (green) first, then N (blue) and L (brown). Cover the terminals once live.',
+    ...(spec.inputRangeSwitch ? ['Set the 115/230 VAC switch on its side to your mains before it is first plugged in.'] : []),
+    `Set +V ADJ. to ${spec.outputV} V with a meter before connecting the LEDs (${spec.outputAdjustMinV}-${spec.outputAdjustMaxV} V).`,
+  ]
+  return <g data-catalogue-supply-mains={supplyId}>
+    {supply.mains.map(({ name, point }) => {
+      const wire = MAINS_WIRES[name]
+      const levelY = point.y - wire.rise
+      return <g key={name}>
+        <HoverWire
+          tip={`${wire.end} · terminal ${name}`}
+          data-wire={`${supplyId}-mains-${name}`}
+          d={`M${point.x} ${point.y}V${levelY}H${MAINS_END_X}`}
+          className={wire.className}
+        />
+        <circle cx={MAINS_END_X} cy={levelY} r="4" fill="#fffdf4" className={wire.className}><title>{wire.end}</title></circle>
+      </g>
+    })}
+    <g data-mains-note={supplyId} transform={`translate(${MAINS_NOTE_X} ${MAINS_NOTE_Y})`}>
+      <rect data-sheet="note" width={MAINS_NOTE_WIDTH} height={8 + (lines.length * MAINS_NOTE_LINE)} rx="5" fill="#fff6ef" stroke="#c98a5a" strokeWidth="1.5" />
+      {lines.map((line, index) => (
+        <text key={line} x="8" y={14 + (index * MAINS_NOTE_LINE)} className={index === 0 ? styles.physicalSupplyNoteTitle : styles.physicalSupplyNote}>{line}</text>
+      ))}
+    </g>
+  </g>
 }
 
 function laneGeometry(feedCount: number) {
@@ -231,6 +325,8 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
         leftColumnRanks.set(injection.id, leftColumnRanks.size)
       })
       const terminals = supplyTerminalPoints(supply, sectionLayout.psuY)
+      // An exact catalogue supply: its own render, its screws, and its mains side.
+      const catalogueSupply = catalogueSupplyTerminals(supply, sectionLayout.psuY)
       const psuPositive = terminals.outputPositive
       const mainFuseText = supply.trunk.mainFuse.ratingMa ? formatAmps(supply.trunk.mainFuse.ratingMa) : 'RATED'
       const trunkWireText = supply.trunk.conductor ? `AWG ${supply.trunk.conductor.awg}` : 'WIRE TBD'
@@ -258,6 +354,11 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
       const groundBus = blocks.map((block, blockIndex) => {
         const point = fuseBlockPoints(block.circuitCount, block.x, block.y).ground
         const entryY = sectionLayout.groundEntryYs[blockIndex]
+        // A catalogue supply's block runs along its top edge with -V left of +V:
+        // ground rises above the screws so it never runs across the +V screws.
+        if (catalogueSupply) {
+          return `M${psuGround.x} ${psuGround.y}V${psuGround.y - 14}H${PSU_GROUND_TRUNK_X}V${entryY}H${point.x}V${point.y}`
+        }
         return supply.converter
           ? `M${psuGround.x} ${psuGround.y}V${psuGround.y + 14}H${PSU_GROUND_TRUNK_X}V${entryY}H${point.x}V${point.y}`
           : `M${psuGround.x} ${psuGround.y}H${PSU_GROUND_TRUNK_X}V${entryY}H${point.x}V${point.y}`
@@ -303,7 +404,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
           {supply.converter
             ? `${supply.converter.source.kind === 'battery' ? `${supply.converter.source.minV}-${supply.converter.source.ceilingV} V BATT` : `${supply.converter.sourceVoltage} V IN`} · 5 V OUT · ${formatAmps(supply.converter.deratedCurrentMa)} AT 40 °C`
             : supply.ownedSupply
-              ? `YOUR SUPPLY ${supply.ownedSupply.voltage} V · ${formatAmps(supply.ownedSupply.ratedCurrentMa)} · ${supply.ownedSupply.wattage} W · FULL WHITE ${formatAmps(supply.designCurrentMa)}`
+              ? `${catalogueSupply ? catalogueSupply.label.toUpperCase() : 'YOUR SUPPLY'} ${supply.ownedSupply.voltage} V · ${formatAmps(supply.ownedSupply.ratedCurrentMa)} · ${supply.ownedSupply.wattage} W · FULL WHITE ${formatAmps(supply.designCurrentMa)}`
               : `5 V · ${formatAmps(supply.recommendedCurrentMa)} · ${supply.recommendedWattage} W`}
         </text>
         <text data-main-fuse-label={supply.id} x="42" y="82" className={styles.physicalMetaLabel}>{`MAIN FUSE ${mainFuseText} · TRUNK ${trunkWireText}`}</text>
@@ -333,8 +434,8 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
           </g>
         ) : <>
           <image
-            data-component-render={supply.converter?.partId ?? '5v-psu'}
-            href={supply.converter ? partRenderSrc(supply.converter.partId) ?? psuRender : psuRender}
+            data-component-render={supply.converter?.partId ?? catalogueSupply?.partId ?? '5v-psu'}
+            href={(supply.converter ? partRenderSrc(supply.converter.partId) : catalogueSupply ? partRenderSrc(catalogueSupply.partId) : null) ?? psuRender}
             x={SUPPLY_RENDER_X}
             y={sectionLayout.psuY}
             width={SUPPLY_RENDER_WIDTH}
@@ -344,12 +445,14 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
             filter={shadowFilter}
           />
           <circle cx={psuPositive.x} cy={psuPositive.y} r="6" fill="#d84938" stroke="#f0a093" strokeWidth="2" data-terminal={`${supply.id}-positive`}>
-            <title>{supply.converter ? `Converter ${supply.converter.terminals.filter((terminal) => terminal.includes('+')).slice(-1)[0] ?? 'positive'} output` : 'PSU +5 V output terminal'}</title>
+            <title>{supply.converter ? `Converter ${supply.converter.terminals.filter((terminal) => terminal.includes('+')).slice(-1)[0] ?? 'positive'} output` : catalogueSupply ? `PSU +V output terminal (${catalogueSupply.spec.outputV} V)` : 'PSU +5 V output terminal'}</title>
           </circle>
           <circle cx={psuGround.x} cy={psuGround.y} r="6" fill="#202425" stroke="#f2c766" strokeWidth="2" data-terminal={`${supply.id}-ground`}>
             <title>{supply.converter ? `Converter ${supply.converter.terminals.filter((terminal) => terminal.includes('-')).slice(-1)[0] ?? 'negative'} output / common-ground bond` : 'PSU negative output terminal / common ground'}</title>
           </circle>
         </>}
+
+        {catalogueSupply && <CatalogueSupplyMains supplyId={supply.id} supply={catalogueSupply} />}
 
         {supply.converter && terminals.inputPositive && terminals.inputGround && <g data-converter-terminal-labels={supply.id}>
           {[

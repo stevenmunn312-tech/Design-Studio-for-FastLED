@@ -59,8 +59,8 @@ documents)**
   WS2815 strip, a WS2811 12 V strip and WS2811 12 mm bullet strings. The
   firmware already drives both chipsets; the planner refuses 12 V one-wire
   outputs today (`BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS`).
-- [ ] Mean Well LRS-350-5 and LRS-350-12 as catalogue supplies (today a
-  `PowerSupply` is the user's own figures, with no catalogue part).
+- [x] Mean Well LRS-350-5 and LRS-350-12 as catalogue supplies; a
+  `PowerSupply` that names no part is still the user's own figures.
 
 Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
 (FastLED audio needs I2S), MSGEQ7, WIZmote, prebuilt WLED controllers.

@@ -5467,6 +5467,266 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "output": "speaker"
     }
   },
+  "mean-well-lrs-350-12": {
+    "manifestVersion": 1,
+    "partId": "mean-well-lrs-350-12",
+    "label": "Mean Well LRS-350-12 power supply (12 V 29 A)",
+    "category": "power-conversion",
+    "dimensionsMm": {
+      "width": 115.0,
+      "height": 215.0
+    },
+    "manufacturer": "Mean Well Enterprises",
+    "logicVoltage": "none; power only",
+    "pinLabelsLeftToRight": [
+      "L",
+      "N",
+      "FG",
+      "-V",
+      "-V",
+      "-V",
+      "+V",
+      "+V",
+      "+V"
+    ],
+    "notes": [
+      "Terminals left to right: 1 AC/L, 2 AC/N, 3 FG (protective earth), 4-6 output -V, 7-9 output +V. Spread the output across all three terminals of each polarity at full load.",
+      "Mains wiring: connect FG to protective earth before L and N. Wire it with the supply unplugged, and keep the terminals covered once it is live.",
+      "Set the 115/230 VAC switch on the side of the case to your mains before it is first plugged in: 90-132 VAC or 180-264 VAC.",
+      "Set the output with +V ADJ. before connecting the LEDs; it adjusts 10.2-13.8 V.",
+      "Isolated: output -V is not joined to mains. Bond -V to the common ground at the fuse-block distribution so the controller and LEDs share one reference.",
+      "Full load to 50 C ambient, falling to 60% at 70 C; below 100 VAC on the 115 V range it derates to 80% at 90 VAC.",
+      "Overload 110-140% of rated power: hiccup mode, recovering when the fault is removed.",
+      "Built-in fan: keep the grille and the air path clear."
+    ],
+    "powerSupply": {
+      "outputV": 12,
+      "ratedCurrentMa": 29000,
+      "outputAdjustMinV": 10.2,
+      "outputAdjustMaxV": 13.8,
+      "inputRangesVac": [
+        [
+          90,
+          132
+        ],
+        [
+          180,
+          264
+        ]
+      ],
+      "inputRangeSwitch": true,
+      "terminals": [
+        "L",
+        "N",
+        "FG",
+        "-V",
+        "-V",
+        "-V",
+        "+V",
+        "+V",
+        "+V"
+      ],
+      "terminalPositions": [
+        [
+          0.0964,
+          0.0469
+        ],
+        [
+          0.1776,
+          0.0469
+        ],
+        [
+          0.2589,
+          0.0469
+        ],
+        [
+          0.3401,
+          0.0469
+        ],
+        [
+          0.4213,
+          0.0469
+        ],
+        [
+          0.5026,
+          0.0469
+        ],
+        [
+          0.5838,
+          0.0469
+        ],
+        [
+          0.665,
+          0.0469
+        ],
+        [
+          0.7463,
+          0.0469
+        ]
+      ]
+    },
+    "render": {
+      "file": "parts/mean-well-lrs-350-12.webp",
+      "widthPx": 1200,
+      "heightPx": 2226,
+      "pxPerMm": 10.261
+    },
+    "revision": 1,
+    "partTypes": [
+      "PowerSupply"
+    ],
+    "categories": [
+      "power-supplies"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "pinLabelsLeftToRight",
+          "logicVoltage",
+          "powerSupply",
+          "render"
+        ],
+        "ref": "https://www.meanwell.com/Upload/PDF/LRS-350/LRS-350-SPEC.PDF"
+      }
+    ],
+    "copy": {
+      "optionLabel": "Mean Well LRS-350-12",
+      "summary": "12 V 29 A (348 W) · 100-240 VAC by switch",
+      "optionOrder": 2
+    }
+  },
+  "mean-well-lrs-350-5": {
+    "manifestVersion": 1,
+    "partId": "mean-well-lrs-350-5",
+    "label": "Mean Well LRS-350-5 power supply (5 V 60 A)",
+    "category": "power-conversion",
+    "dimensionsMm": {
+      "width": 115.0,
+      "height": 215.0
+    },
+    "manufacturer": "Mean Well Enterprises",
+    "logicVoltage": "none; power only",
+    "pinLabelsLeftToRight": [
+      "L",
+      "N",
+      "FG",
+      "-V",
+      "-V",
+      "-V",
+      "+V",
+      "+V",
+      "+V"
+    ],
+    "notes": [
+      "Terminals left to right: 1 AC/L, 2 AC/N, 3 FG (protective earth), 4-6 output -V, 7-9 output +V. Spread the output across all three terminals of each polarity at full load.",
+      "Mains wiring: connect FG to protective earth before L and N. Wire it with the supply unplugged, and keep the terminals covered once it is live.",
+      "Set the 115/230 VAC switch on the side of the case to your mains before it is first plugged in: 90-132 VAC or 180-264 VAC.",
+      "Set the output with +V ADJ. before connecting the LEDs; it adjusts 4.5-5.5 V.",
+      "Isolated: output -V is not joined to mains. Bond -V to the common ground at the fuse-block distribution so the controller and LEDs share one reference.",
+      "Full load to 50 C ambient, falling to 60% at 70 C; below 100 VAC on the 115 V range it derates to 80% at 90 VAC.",
+      "Overload 110-140% of rated power: hiccup mode, recovering when the fault is removed.",
+      "Built-in fan: keep the grille and the air path clear."
+    ],
+    "powerSupply": {
+      "outputV": 5,
+      "ratedCurrentMa": 60000,
+      "outputAdjustMinV": 4.5,
+      "outputAdjustMaxV": 5.5,
+      "inputRangesVac": [
+        [
+          90,
+          132
+        ],
+        [
+          180,
+          264
+        ]
+      ],
+      "inputRangeSwitch": true,
+      "terminals": [
+        "L",
+        "N",
+        "FG",
+        "-V",
+        "-V",
+        "-V",
+        "+V",
+        "+V",
+        "+V"
+      ],
+      "terminalPositions": [
+        [
+          0.0964,
+          0.0469
+        ],
+        [
+          0.1776,
+          0.0469
+        ],
+        [
+          0.2589,
+          0.0469
+        ],
+        [
+          0.3401,
+          0.0469
+        ],
+        [
+          0.4213,
+          0.0469
+        ],
+        [
+          0.5026,
+          0.0469
+        ],
+        [
+          0.5838,
+          0.0469
+        ],
+        [
+          0.665,
+          0.0469
+        ],
+        [
+          0.7463,
+          0.0469
+        ]
+      ]
+    },
+    "render": {
+      "file": "parts/mean-well-lrs-350-5.webp",
+      "widthPx": 1200,
+      "heightPx": 2226,
+      "pxPerMm": 10.261
+    },
+    "revision": 1,
+    "partTypes": [
+      "PowerSupply"
+    ],
+    "categories": [
+      "power-supplies"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "pinLabelsLeftToRight",
+          "logicVoltage",
+          "powerSupply",
+          "render"
+        ],
+        "ref": "https://www.meanwell.com/Upload/PDF/LRS-350/LRS-350-SPEC.PDF"
+      }
+    ],
+    "copy": {
+      "optionLabel": "Mean Well LRS-350-5",
+      "summary": "5 V 60 A (300 W) · 100-240 VAC by switch",
+      "optionOrder": 1
+    }
+  },
   "mean-well-sd-100a-5": {
     "manifestVersion": 1,
     "partId": "mean-well-sd-100a-5",

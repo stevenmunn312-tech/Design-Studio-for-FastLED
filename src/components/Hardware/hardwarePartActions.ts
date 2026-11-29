@@ -25,6 +25,7 @@ import { outputForm, LED_OUTPUT_FORM_LABELS } from '../../state/output/ledOutput
 import { automaticStereoVuLedCount, VU_LED_COUNT_CUSTOM_KEY } from '../../state/audio/stereoVuSizing'
 import { partDerivedInputs, partDerivedOutputs } from '../../build/parts/partPorts'
 import { defaultSourceVoltageFor } from '../../state/peripherals/powerConverter'
+import { POWER_SUPPLY_NODE_TYPE, powerSupplyPartFacts } from '../../state/peripherals/powerSupply'
 import { buttonBankOutputs, firstButtonBankRow } from '../../state/player/buttonBank'
 import {
   type FixturePartEntry, type InputPartEntry, fixturePinRequests, inputPartEntries, type LedOutputEntry, LED_OUTPUT_NODE_TYPE,
@@ -393,6 +394,8 @@ export function benchPartActions({
           ...(entry.nodeType === 'PowerConverter' && moduleId
             ? { sourceVoltage: defaultSourceVoltageFor(moduleId) }
             : {}),
+          // A catalogue supply's datasheet rating, so its fields agree with the part.
+          ...(entry.nodeType === POWER_SUPPLY_NODE_TYPE && moduleId ? powerSupplyPartFacts(moduleId) : {}),
           ...(targetOutputId !== undefined ? { targetOutputId } : {}),
           ...vuSizing,
           ...extraProperties,
