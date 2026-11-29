@@ -28,6 +28,16 @@ function boardPinColor(role: PhysicalBoardPinProfile['role'], unavailable: boole
   return '#65a94f'
 }
 
+/** More pads than this in a top or bottom row leave no room for a label each. */
+const LABELLED_ROW_PINS = 8
+
+/** One caption for a crowded row, such as the Mega's 36-pin double header. */
+function rowSummary(pins: readonly PhysicalBoardPinProfile[]) {
+  const signals = pins.filter((pin) => pin.gpio !== undefined)
+  const span = signals.length > 1 ? `${signals[0].label} to ${signals[signals.length - 1].label}, ` : ''
+  return `${span}${pins.length} pins`
+}
+
 function BoardPinoutPreview({ profile }: { profile: PhysicalBoardProfile }) {
   const anchorById = new Map((profile.pinAnchors ?? []).map((anchor) => [anchor.id, anchor]))
   const pinsBySide = (side: PhysicalBoardPinAnchor['labelAlign']) => (profile.pins ?? [])
@@ -93,12 +103,18 @@ function BoardPinoutPreview({ profile }: { profile: PhysicalBoardProfile }) {
           <text x={x} y="421" textAnchor="middle" className={styles.pinoutBottomText}>{pin.label}</text>
         </g>
       })}
+      {topPins.length > LABELLED_ROW_PINS && (
+        <text x="280" y="10" textAnchor="middle" className={styles.pinoutBottomText} data-row-summary="top">
+          {rowSummary(topPins)}
+        </text>
+      )}
       {topPins.map((pin, index) => {
         const x = horizontalX(index, topPins.length)
+        const crowded = topPins.length > LABELLED_ROW_PINS
         return <g key={pin.id} data-pin-id={pin.id} data-pin-side="top" opacity={pin.availability === 'unavailable' ? 0.58 : 1}>
-          <text x={x} y="10" textAnchor="middle" className={styles.pinoutBottomText}>{pin.label}</text>
+          {!crowded && <text x={x} y="10" textAnchor="middle" className={styles.pinoutBottomText}>{pin.label}</text>}
           <line x1={x} y1="16" x2={x} y2="28" className={styles.pinoutLead} />
-          <circle cx={x} cy="28" r="5" className={styles.pinoutPad} />
+          <circle cx={x} cy="28" r={crowded ? 1.5 : 5} className={styles.pinoutPad} />
         </g>
       })}
     </svg>
