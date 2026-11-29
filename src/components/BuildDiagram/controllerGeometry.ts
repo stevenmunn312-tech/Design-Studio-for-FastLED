@@ -76,6 +76,11 @@ function boardRenderSrc(profileId: string) {
   return `/boards/${profileId}.webp`
 }
 
+/** Exact points for one straight rail whose pads are not evenly spaced. */
+function railAnchorPoints(side: 'left' | 'right', x: number, ys: readonly number[]) {
+  return Object.fromEntries(ys.map((y, index) => [`${side}-${index + 1}`, { x, y, side }]))
+}
+
 const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
   // Header geometry from the render package, independently checked here: 22 + 22
   // rails on a 78.8px pitch sharing rows, rail centres symmetric about the image
@@ -258,6 +263,99 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     pinsPerRail: 13, holeRadiusPx: 15.4, leftPrefix: 'left', rightPrefix: 'right',
     powerAnchors: { v3v3: 'left-10', ground: 'right-13' },
     shortLabel: 'WT32-ETH01',
+  },
+  // The v1.0.5 boards below come from each package's measuredPixelGeometry,
+  // and every pad centre was checked against the centroid of its see-through
+  // hole in the source render (within 1.5 px). imageWidthMm is 800 px over the
+  // render's own 2.54 mm pitch. usbPoint is the receptacle mouth, which is the
+  // lowest opaque row of the render at that x.
+  //
+  // 15 + 15 on a 111.196px pitch, the Nano footprint shared with the Nano ESP32.
+  'arduino-nano-classic': {
+    href: boardRenderSrc('arduino-nano-classic'),
+    sourceWidth: 800, sourceHeight: 2209, imageWidthMm: 18.2741,
+    leftPinX: 66.4134, rightPinX: 733.5866, firstPinY: 212.6788, lastPinY: 1769.4166,
+    pinsPerRail: 15, holeRadiusPx: 21.8, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'right-14', ground: 'left-4' },
+    usbPoint: { x: 400, y: 2027.837 },
+    shortLabel: 'Arduino Nano',
+  },
+  // Espressif's J2 and J3, 19 + 19: the same model geometry as the generic
+  // 38-pin board.
+  'espressif-esp32-devkitc-v4-38pin': {
+    href: boardRenderSrc('espressif-esp32-devkitc-v4-38pin'),
+    sourceWidth: 800, sourceHeight: 1718, imageWidthMm: 28.2828,
+    leftPinX: 60.6246, rightPinX: 739.3754, firstPinY: 137.7216, lastPinY: 1425.3767,
+    pinsPerRail: 19, holeRadiusPx: 14.0, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-1', ground: 'right-1' },
+    usbPoint: { x: 400, y: 1626.749 },
+    shortLabel: 'ESP32-DevKitC V4',
+  },
+  // 20 + 20 on a 95.310px pitch: the Pico W's header and render geometry.
+  'raspberry-pi-pico': {
+    href: boardRenderSrc('raspberry-pi-pico'),
+    sourceWidth: 800, sourceHeight: 2126, imageWidthMm: 21.3198,
+    leftPinX: 57.7829, rightPinX: 742.2171, firstPinY: 57.8122, lastPinY: 1868.7112,
+    pinsPerRail: 20, holeRadiusPx: 18.7, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-16', ground: 'right-17' },
+    usbPoint: { x: 400, y: 1961.995 },
+    shortLabel: 'Pico',
+  },
+  // 14 + 14 on a 112.571px pitch, the Teensy 4.1's pitch and rail spacing.
+  'teensy-4-0': {
+    href: boardRenderSrc('teensy-4-0'),
+    sourceWidth: 800, sourceHeight: 1812, imageWidthMm: 18.0508,
+    leftPinX: 67.1609, rightPinX: 732.8392, firstPinY: 62.3747, lastPinY: 1525.8032,
+    pinsPerRail: 14, holeRadiusPx: 22.0, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-12', ground: 'right-14' },
+    usbPoint: { x: 400, y: 1633.056 },
+    shortLabel: 'Teensy 4.0',
+  },
+  // 7 + 7 castellated pads on a 110.702px pitch. 3V3 and GND are adjacent on
+  // the left rail, as on the XIAO ESP32S3.
+  'seeed-xiao-esp32c3': {
+    href: boardRenderSrc('seeed-xiao-esp32c3'),
+    sourceWidth: 800, sourceHeight: 1046, imageWidthMm: 18.3555,
+    leftPinX: 67.895, rightPinX: 732.105, firstPinY: 139.4667, lastPinY: 803.6767,
+    pinsPerRail: 7, holeRadiusPx: 14.3, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-5', ground: 'left-6' },
+    usbPoint: { x: 400, y: 1013.748 },
+    shortLabel: 'XIAO ESP32C3',
+  },
+  // 15 + 15 rails 22.86 mm apart on a 78.800px pitch.
+  'esp8266-nodemcu-v2-amica': {
+    href: boardRenderSrc('esp8266-nodemcu-v2-amica'),
+    sourceWidth: 800, sourceHeight: 1706, imageWidthMm: 25.7868,
+    leftPinX: 45.4, rightPinX: 754.6, firstPinY: 203.4778, lastPinY: 1306.6779,
+    pinsPerRail: 15, holeRadiusPx: 15.5, leftPrefix: 'left', rightPrefix: 'right',
+    // The left rail's 3V3, and the right rail's GND two pads from its end, so
+    // the stubs leave opposite edges.
+    powerAnchors: { v3v3: 'left-11', ground: 'right-14' },
+    usbPoint: { x: 400, y: 1538.207 },
+    shortLabel: 'NodeMCU v2',
+  },
+  // The Uno's shield headers are not evenly spaced: each rail breaks once,
+  // D7 to D8 and A0 to VIN, so every pad is an exact point. The 54 mm board
+  // fits the slot on its own rather than shrinking every compact board.
+  'arduino-uno-r3-dip': {
+    href: boardRenderSrc('arduino-uno-r3-dip'),
+    sourceWidth: 800, sourceHeight: 1125, imageWidthMm: 54.2131,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 7.4, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 44.367, [
+        175.156, 212.6376, 250.1192, 287.6009, 325.0825, 362.5642, 400.0458, 437.5275,
+        512.4907, 549.9724, 587.4541, 624.9357, 662.4173, 699.899, 737.3807, 774.8623, 812.3439, 849.8256,
+      ]),
+      ...railAnchorPoints('right', 755.633, [
+        250.1192, 287.6009, 325.0825, 362.5642, 400.0458, 437.5275,
+        512.4907, 549.9724, 587.4541, 624.9357, 662.4173, 699.899, 737.3807, 774.8623,
+      ]),
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-11', ground: 'left-15' },
+    usbPoint: { x: 171.273, y: 1036.024 },
+    shortLabel: 'Arduino Uno R3',
   },
   // Dig-Uno connections are terminal screws and scattered headers, not two
   // rails. Every point is projected from its Blender connection geometry.

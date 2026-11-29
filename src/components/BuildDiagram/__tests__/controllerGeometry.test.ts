@@ -20,7 +20,17 @@ describe('measured controller renders', () => {
       'wt32-eth01',
       'quinled-dig-uno',
       'quinled-dig-quad',
+      'arduino-uno-r3-dip',
+      'arduino-nano-classic',
+      'espressif-esp32-devkitc-v4-38pin',
+      'raspberry-pi-pico',
+      'teensy-4-0',
+      'seeed-xiao-esp32c3',
+      'esp8266-nodemcu-v2-amica',
     ]))
+    // Their pictures do not show the real header layout yet.
+    expect(controllerRender(boardProfileById('arduino-mega-2560-rev3')!)).toBeUndefined()
+    expect(controllerRender(boardProfileById('adafruit-feather-esp32-s3')!)).toBeUndefined()
   })
 
   it('gives a board with no USB no USB point', () => {

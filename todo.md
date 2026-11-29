@@ -39,10 +39,13 @@ bench row passes.
 **B. Exact board profiles (the render already exists; pin map from the maker's
 documents)**
 
-- [ ] Arduino Uno R3, Arduino Nano, Arduino Mega 2560.
-- [ ] Espressif ESP32-DevKitC V4.
-- [ ] Raspberry Pi Pico, Teensy 4.0, Seeed XIAO ESP32-C3.
-- [ ] NodeMCU v2 (ESP8266), Adafruit Feather ESP32-S3.
+- [x] Arduino Uno R3, Arduino Nano, Arduino Mega 2560.
+- [x] Espressif ESP32-DevKitC V4.
+- [x] Raspberry Pi Pico, Teensy 4.0, Seeed XIAO ESP32-C3.
+- [x] NodeMCU v2 (ESP8266), Adafruit Feather ESP32-S3.
+- [ ] Rebuild the Mega 2560 and Feather ESP32-S3 models with their real header
+  layouts, then measure them into the Build Diagram. Both pictures are wrong
+  today, so both profiles use the generic schematic.
 
 **C. Code work**
 

@@ -116,6 +116,19 @@ measured pad.
   cooling, and shares the already-covered generic ESP32 build. Its bench run
   is open.
 
+- Arduino Uno R3, Nano and Mega 2560, ESP32-DevKitC V4, Raspberry Pi Pico,
+  Teensy 4.0, XIAO ESP32C3, NodeMCU v2 and Feather ESP32-S3: profiles
+  authored 2026-11-29 for v1.0.5 from the makers' pinouts and core variants.
+  Seven draw their renders with every wire on a measured pad; the Uno's
+  headers break once on each rail, so its pads are exact points. The review
+  found two renders wrong: the Mega model splits its top-edge digital headers
+  across both rails and puts D22-D53 mid-board, and the Feather model has 14 +
+  14 pads with a D4 that does not exist instead of Adafruit's 16 + 12. Both
+  profiles follow the real boards and use the generic schematic until the
+  models are rebuilt (root todo, v1.0.5 group B). The Uno model's D7-D8 gap
+  is drawn as 5.08 mm, where the real board's is about 4.06 mm (160 mil);
+  wires still land on the pads it draws.
+
 ## Suggested implementation order
 
 1. Logic-level MOSFET switching, sharing the relay family's boolean-terminal

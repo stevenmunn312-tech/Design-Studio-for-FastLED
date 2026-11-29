@@ -589,6 +589,25 @@ Unless a future row says otherwise, treat the following as experimental:
   Build Diagram against a v3.1 board before applying 5 V and one higher LED
   supply voltage. High-current validation must record wiring, cooling, load
   current and fuse values.
+- **The v1.0.5 board profiles**: Arduino Uno R3 (`arduino-uno-r3-dip`),
+  Arduino Nano (`arduino-nano-classic`), Arduino Mega 2560 Rev3
+  (`arduino-mega-2560-rev3`), Espressif ESP32-DevKitC V4
+  (`espressif-esp32-devkitc-v4-38pin`), Raspberry Pi Pico
+  (`raspberry-pi-pico`), Teensy 4.0 (`teensy-4-0`), Seeed XIAO ESP32C3
+  (`seeed-xiao-esp32c3`), NodeMCU v2 (`esp8266-nodemcu-v2-amica`) and
+  Adafruit Feather ESP32-S3 (`adafruit-feather-esp32-s3`). Each pin map
+  follows the maker's datasheet, pinout and core variant, authored
+  2026-11-29. Each shares an already-compiled family build (AVR, classic
+  ESP32, RP2040, Teensy 4, ESP32-C3, ESP8266, ESP32-S3), so no new compile
+  fixture was added, and none has run on a board here. On the Uno, Nano and
+  Mega the power input is VIN (7-12 V), because Arduino advises against
+  feeding the 5V pin, so the Build Diagram plans no 5 V converter for them.
+  The Build Diagram lands wires on measured pads for seven of them. The Mega
+  and Feather ESP32-S3 pictures show a header layout the real boards do not
+  have, so those two use the generic schematic until their models are
+  rebuilt. Graduating each needs a dated row that uploads from Studio, drives
+  an LED output on the profile's default data pin, uses a part on the default
+  I2C pair, and compares the Build Diagram with the board in hand.
 - **Custom boards** (Hardware → Custom board). A user-defined header map on
   a reviewed ESP32 or ESP32-S3 build template is a schematic: its labels,
   pad positions and supply pads are the user's declarations, and no custom

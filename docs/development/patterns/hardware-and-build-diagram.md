@@ -88,6 +88,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   Dig-Uno and Dig-Quad are the reference profiles. Large controller assemblies
   set `establishesScale: false`; fit only that render into the fixed slot so a
   100 mm power board does not shrink every compact development board.
+  Straight rails with uneven gaps, like the Uno's shield headers, use
+  `railAnchorPoints` with the package's per-pad Y list; the Uno also sets
+  `establishesScale: false`.
+- Check the render's header layout against the maker's pinout before giving it
+  a `CONTROLLER_SPECS` entry. The Mega 2560 and Feather ESP32-S3 models draw
+  headers the real boards do not have, so their authored profiles stay on the
+  generic schematic until the models are rebuilt.
 - Check a clone board's rail order against a photo of the component side.
   Pinout images are often of the underside with USB at the top, and copying
   one without turning it over reverses both rails; the ESP32-C3 Super Mini

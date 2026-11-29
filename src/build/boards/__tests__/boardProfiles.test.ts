@@ -124,7 +124,12 @@ describe('boardProfiles', () => {
 })
 
 describe('reviewed controller profiles', () => {
-  const reviewed = ['esp32-c3-super-mini', 'esp32-c6-devkitc-1', 'esp8266-lolin-d1-mini', 'raspberry-pi-pico-w', 'teensy-4-1', 'arduino-nano-esp32', 'wt32-eth01', 'quinled-dig-uno', 'quinled-dig-quad']
+  const reviewed = [
+    'esp32-c3-super-mini', 'esp32-c6-devkitc-1', 'esp8266-lolin-d1-mini', 'raspberry-pi-pico-w', 'teensy-4-1',
+    'arduino-nano-esp32', 'wt32-eth01', 'quinled-dig-uno', 'quinled-dig-quad',
+    'arduino-uno-r3-dip', 'arduino-nano-classic', 'arduino-mega-2560-rev3', 'espressif-esp32-devkitc-v4-38pin',
+    'raspberry-pi-pico', 'teensy-4-0', 'seeed-xiao-esp32c3', 'esp8266-nodemcu-v2-amica', 'adafruit-feather-esp32-s3',
+  ]
 
   it.each(reviewed)('authors %s rather than taking the generated map', (id) => {
     const profile = boardProfileById(id)!
@@ -255,6 +260,100 @@ describe('reviewed controller profiles', () => {
     expect(board?.peripheralPins?.fastLedData).toMatchObject({
       recommendedDefault: 32, commonAlternatives: [33],
     })
+  })
+
+  /*
+   * The Arduino boards take 7 to 12 V on VIN. Their 5V pin is the regulator's
+   * output, which Arduino advises against feeding, so it is not the power input.
+   */
+  it.each(['arduino-uno-r3-dip', 'arduino-nano-classic', 'arduino-mega-2560-rev3'])(
+    'powers %s through VIN, not its 5V pin',
+    (id) => {
+      const board = boardProfileById(id)
+      expect(board?.pins?.find((pin) => pin.role === 'power-in')).toMatchObject({ label: 'VIN', inputVoltage: { min: 7, max: 12 } })
+      expect(board?.pins?.filter((pin) => pin.label === '5V').every((pin) => pin.role === 'power-out')).toBe(true)
+    },
+  )
+
+  it('keeps the Uno shield headers in Arduino order, USB at the bottom', () => {
+    const uno = boardProfileById('arduino-uno-r3-dip')
+    expect(uno?.pins).toHaveLength(32)
+    expect(boardPinForGpio(uno, 0)?.anchorId).toBe('left-1')
+    expect(boardPinForGpio(uno, 8)?.anchorId).toBe('left-9')
+    expect(uno?.pins?.find((pin) => pin.anchorId === 'right-1')).toMatchObject({ label: 'A5 / SCL', gpio: 19 })
+    expect(uno?.pins?.find((pin) => pin.anchorId === 'left-17')).toMatchObject({ label: 'SDA', gpio: 18 })
+  })
+
+  it('maps the Nano A6 and A7 as analog-only pins', () => {
+    const nano = boardProfileById('arduino-nano-classic')
+    expect(nano?.pins).toHaveLength(30)
+    expect(boardPinForGpio(nano, 20)).toMatchObject({ label: 'A6', role: 'analog' })
+    expect(boardPinForGpio(nano, 21)).toMatchObject({ label: 'A7', role: 'analog' })
+    expect(boardPinForGpio(nano, 1)?.anchorId).toBe('left-1')
+  })
+
+  /*
+   * The Mega's shipped picture splits the top-edge digital headers across both
+   * rails and puts D22-D53 mid-board. The profile follows Arduino's board.
+   */
+  it('maps every Mega header, the double header included', () => {
+    const mega = boardProfileById('arduino-mega-2560-rev3')
+    expect(mega?.pins).toHaveLength(86)
+    expect(mega?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(26)
+    expect(mega?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(24)
+    expect(mega?.pins?.filter((pin) => pin.anchorId.startsWith('top-'))).toHaveLength(36)
+    expect(boardPinForGpio(mega, 21)).toMatchObject({ label: 'D21 / SCL', anchorId: 'left-1' })
+    expect(boardPinForGpio(mega, 54)).toMatchObject({ label: 'A0', anchorId: 'right-16' })
+    expect(boardPinForGpio(mega, 69)?.anchorId).toBe('right-1')
+    expect(boardPinForGpio(mega, 53)?.anchorId).toBe('top-34')
+    expect(mega?.caveats.join(' ')).toMatch(/picture/)
+  })
+
+  it('marks the DevKitC V4 flash pins unavailable under Espressif labels', () => {
+    const devkit = boardProfileById('espressif-esp32-devkitc-v4-38pin')
+    expect(devkit?.pins).toHaveLength(38)
+    expect(boardPinForGpio(devkit, 11)).toMatchObject({ label: 'CMD / GPIO11', availability: 'unavailable' })
+    expect(boardPinVerdict(devkit, 6).standing).toBe('reserved')
+    expect(boardPinVerdict(devkit, 34).standing).toBe('caution')
+  })
+
+  it('keeps the Teensy 4.0 rails in PJRC order, USB at the bottom', () => {
+    const teensy = boardProfileById('teensy-4-0')
+    expect(teensy?.pins).toHaveLength(28)
+    expect(boardPinForGpio(teensy, 13)?.anchorId).toBe('left-1')
+    expect(boardPinForGpio(teensy, 0)?.anchorId).toBe('right-13')
+    expect(teensy?.pins?.find((pin) => pin.role === 'power-in')?.anchorId).toBe('left-14')
+  })
+
+  it('maps the XIAO ESP32C3 by GPIO number with its supply pads by the USB-C', () => {
+    const xiao = boardProfileById('seeed-xiao-esp32c3')
+    expect(xiao?.pins?.map((pin) => pin.label.split(' ')[0])).toEqual([
+      'D7', 'D8', 'D9', 'D10', '3V3', 'GND', '5V', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0',
+    ])
+    expect(boardPinForGpio(xiao, 2)?.label).toBe('D0 / GPIO2 / A0')
+  })
+
+  it('maps the NodeMCU flash pads as unusable', () => {
+    const nodemcu = boardProfileById('esp8266-nodemcu-v2-amica')
+    expect(nodemcu?.pins).toHaveLength(30)
+    expect([6, 7, 8, 9, 10, 11].map((gpio) => boardPinForGpio(nodemcu, gpio)?.availability))
+      .toEqual(Array(6).fill('unavailable'))
+    expect(boardPinForGpio(nodemcu, 2)?.label).toBe('D4 / GPIO2')
+  })
+
+  /*
+   * Adafruit's 12-pin header sits level with the 16-pin header's far end:
+   * turned USB-down, SDA is beside TXD0 and VBAT beside A0.
+   */
+  it('maps the Feather ESP32-S3 16- and 12-pin headers', () => {
+    const feather = boardProfileById('adafruit-feather-esp32-s3')
+    expect(feather?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(12)
+    expect(feather?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(16)
+    expect(boardPinForGpio(feather, 3)?.anchorId).toBe('left-1')
+    expect(boardPinForGpio(feather, 43)?.anchorId).toBe('right-1')
+    expect(boardPinForGpio(feather, 18)?.anchorId).toBe('right-12')
+    expect(feather?.pins?.find((pin) => pin.anchorId === 'left-12')?.label).toBe('VBAT')
+    expect(boardPinVerdict(feather, 33).standing).toBe('reserved')
   })
 
   it('maps the Dig-Quad four output terminals and exposed headers', () => {

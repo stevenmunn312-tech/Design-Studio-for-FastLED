@@ -945,6 +945,357 @@ const SPARKLE_MOTION_MINI_PINS: PhysicalBoardPinProfile[] = [
   pin('right-4', 'LED GND', 'ground', 'right-4'),
 ]
 
+// Arduino's A000066 pinout turned so USB is at the bottom: the digital header
+// (D0 at the top, then D8 to SCL after the gap) down the left, the analog and
+// power headers (A5 at the top, NC last) down the right. Arduino numbers.
+const UNO_R3_LEFT_LABELS = [
+  'RX0', 'TX1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7',
+  'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'GND', 'AREF', 'SDA', 'SCL',
+] as const
+
+const UNO_R3_RIGHT_LABELS = [
+  'A5', 'A4', 'A3', 'A2', 'A1', 'A0',
+  'VIN', 'GND', 'GND', '5V', '3V3', 'RST', 'IOREF', 'NC',
+] as const
+
+const UNO_R3_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', UNO_R3_LEFT_LABELS, 30, 78, 18),
+  ...verticalAnchors('right', 'right', UNO_R3_RIGHT_LABELS, 330, 132, 18),
+]
+
+const ARDUINO_5V_OUT = 'Regulator output. Arduino advises against feeding it: power the board through USB, the jack or VIN'
+const ARDUINO_VIN = 'Into the on-board 5 V regulator; Arduino recommends 7 to 12 V'
+
+const UNO_R3_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'D0 / RX', 'gpio', 'left-1', undefined, 0, 'Serial RX; shared with the USB bridge'),
+  pin('left-2', 'D1 / TX', 'gpio', 'left-2', undefined, 1, 'Serial TX; shared with the USB bridge'),
+  pin('left-3', 'D2', 'gpio', 'left-3', undefined, 2),
+  pin('left-4', 'D3', 'gpio', 'left-4', undefined, 3, 'PWM'),
+  pin('left-5', 'D4', 'gpio', 'left-5', undefined, 4),
+  pin('left-6', 'D5', 'gpio', 'left-6', undefined, 5, 'PWM'),
+  pin('left-7', 'D6', 'gpio', 'left-7', undefined, 6, 'PWM'),
+  pin('left-8', 'D7', 'gpio', 'left-8', undefined, 7),
+  pin('left-9', 'D8', 'gpio', 'left-9', undefined, 8),
+  pin('left-10', 'D9', 'gpio', 'left-10', undefined, 9, 'PWM'),
+  pin('left-11', 'D10 / SS', 'gpio', 'left-11', undefined, 10, 'PWM; SPI SS'),
+  pin('left-12', 'D11 / MOSI', 'gpio', 'left-12', undefined, 11, 'PWM; SPI MOSI'),
+  pin('left-13', 'D12 / MISO', 'gpio', 'left-13', undefined, 12, 'SPI MISO'),
+  pin('left-14', 'D13 / SCK', 'gpio', 'left-14', undefined, 13, 'SPI SCK; drives the on-board L LED'),
+  pin('left-15', 'GND', 'ground', 'left-15'),
+  pin('left-16', 'AREF', 'reserved', 'left-16', undefined, undefined, 'Analog reference input'),
+  pin('left-17', 'SDA', 'gpio', 'left-17', undefined, 18, 'The same signal as A4'),
+  pin('left-18', 'SCL', 'gpio', 'left-18', undefined, 19, 'The same signal as A5'),
+  pin('right-1', 'A5 / SCL', 'gpio', 'right-1', undefined, 19, 'Default I2C SCL'),
+  pin('right-2', 'A4 / SDA', 'gpio', 'right-2', undefined, 18, 'Default I2C SDA'),
+  pin('right-3', 'A3', 'gpio', 'right-3', undefined, 17),
+  pin('right-4', 'A2', 'gpio', 'right-4', undefined, 16),
+  pin('right-5', 'A1', 'gpio', 'right-5', undefined, 15),
+  pin('right-6', 'A0', 'gpio', 'right-6', undefined, 14),
+  { ...pin('right-7', 'VIN', 'power-in', 'right-7', undefined, undefined, ARDUINO_VIN), inputVoltage: { min: 7, max: 12 } },
+  pin('right-8', 'GND', 'ground', 'right-8'),
+  pin('right-9', 'GND', 'ground', 'right-9'),
+  pin('right-10', '5V', 'power-out', 'right-10', undefined, undefined, ARDUINO_5V_OUT),
+  pin('right-11', '3V3', 'power-out', 'right-11', undefined, undefined, '50 mA maximum'),
+  pin('right-12', 'RST', 'reserved', 'right-12', undefined, undefined, 'Board reset'),
+  pin('right-13', 'IOREF', 'reserved', 'right-13', undefined, undefined, 'Tells shields the 5 V logic level'),
+  pin('right-14', 'NC', 'reserved', 'right-14', 'unavailable', undefined, 'Not connected'),
+]
+
+// Arduino's Nano pinout turned so USB is at the bottom: the D1/TX header down
+// the left and the VIN header down the right, as on the Nano ESP32.
+const NANO_LEFT_LABELS = [
+  'D1', 'D0', 'RST', 'GND', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12',
+] as const
+
+const NANO_RIGHT_LABELS = [
+  'VIN', 'GND', 'RST', '5V', 'A7', 'A6', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0', 'AREF', '3V3', 'D13',
+] as const
+
+const NANO_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', NANO_LEFT_LABELS, 30, 88, 18),
+  ...verticalAnchors('right', 'right', NANO_RIGHT_LABELS, 330, 88, 18),
+]
+
+const NANO_ANALOG_ONLY = 'Analog input only: the ATmega328P has no digital I/O on ADC6 and ADC7'
+
+const NANO_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'D1 / TX', 'gpio', 'left-1', undefined, 1, 'Serial TX; shared with the USB bridge'),
+  pin('left-2', 'D0 / RX', 'gpio', 'left-2', undefined, 0, 'Serial RX; shared with the USB bridge'),
+  pin('left-3', 'RST', 'reserved', 'left-3', undefined, undefined, 'Board reset'),
+  pin('left-4', 'GND', 'ground', 'left-4'),
+  pin('left-5', 'D2', 'gpio', 'left-5', undefined, 2),
+  pin('left-6', 'D3', 'gpio', 'left-6', undefined, 3, 'PWM'),
+  pin('left-7', 'D4', 'gpio', 'left-7', undefined, 4),
+  pin('left-8', 'D5', 'gpio', 'left-8', undefined, 5, 'PWM'),
+  pin('left-9', 'D6', 'gpio', 'left-9', undefined, 6, 'PWM'),
+  pin('left-10', 'D7', 'gpio', 'left-10', undefined, 7),
+  pin('left-11', 'D8', 'gpio', 'left-11', undefined, 8),
+  pin('left-12', 'D9', 'gpio', 'left-12', undefined, 9, 'PWM'),
+  pin('left-13', 'D10 / SS', 'gpio', 'left-13', undefined, 10, 'PWM; SPI SS'),
+  pin('left-14', 'D11 / MOSI', 'gpio', 'left-14', undefined, 11, 'PWM; SPI MOSI'),
+  pin('left-15', 'D12 / MISO', 'gpio', 'left-15', undefined, 12, 'SPI MISO'),
+  { ...pin('right-1', 'VIN', 'power-in', 'right-1', undefined, undefined, ARDUINO_VIN), inputVoltage: { min: 7, max: 12 } },
+  pin('right-2', 'GND', 'ground', 'right-2'),
+  pin('right-3', 'RST', 'reserved', 'right-3', undefined, undefined, 'Board reset'),
+  pin('right-4', '5V', 'power-out', 'right-4', undefined, undefined, ARDUINO_5V_OUT),
+  pin('right-5', 'A7', 'analog', 'right-5', undefined, 21, NANO_ANALOG_ONLY),
+  pin('right-6', 'A6', 'analog', 'right-6', undefined, 20, NANO_ANALOG_ONLY),
+  pin('right-7', 'A5 / SCL', 'gpio', 'right-7', undefined, 19, 'Default I2C SCL'),
+  pin('right-8', 'A4 / SDA', 'gpio', 'right-8', undefined, 18, 'Default I2C SDA'),
+  pin('right-9', 'A3', 'gpio', 'right-9', undefined, 17),
+  pin('right-10', 'A2', 'gpio', 'right-10', undefined, 16),
+  pin('right-11', 'A1', 'gpio', 'right-11', undefined, 15),
+  pin('right-12', 'A0', 'gpio', 'right-12', undefined, 14),
+  pin('right-13', 'AREF', 'reserved', 'right-13', undefined, undefined, 'Analog reference input'),
+  pin('right-14', '3V3', 'power-out', 'right-14', undefined, undefined, 'From the USB bridge chip; a few tens of mA at most'),
+  pin('right-15', 'D13 / SCK', 'gpio', 'right-15', undefined, 13, 'SPI SCK; drives the on-board L LED'),
+]
+
+// Arduino's A000067 pinout turned so USB is at the bottom. The top-edge
+// digital headers run down the left (D21 at the top, SCL last), the analog and
+// power headers down the right (A15 at the top, NC last), and the 36-pin
+// double header for D22-D53 crosses the far end, read in pairs.
+const MEGA_LEFT_LABELS = [
+  'D21', 'D20', 'D19', 'D18', 'D17', 'D16', 'D15', 'D14',
+  'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7',
+  'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'GND', 'AREF', 'SDA', 'SCL',
+] as const
+
+const MEGA_RIGHT_LABELS = [
+  'A15', 'A14', 'A13', 'A12', 'A11', 'A10', 'A9', 'A8',
+  'A7', 'A6', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0',
+  'VIN', 'GND', 'GND', '5V', '3V3', 'RST', 'IOREF', 'NC',
+] as const
+
+const MEGA_TOP_LABELS = [
+  '5V', '5V',
+  ...Array.from({ length: 32 }, (_, index) => `D${22 + index}`),
+  'GND', 'GND',
+] as const
+
+const MEGA_PIN_ANCHORS: PhysicalBoardPinAnchor[] = [
+  ...verticalAnchors('left', 'left', MEGA_LEFT_LABELS, 30, 40, 14),
+  ...verticalAnchors('right', 'right', MEGA_RIGHT_LABELS, 330, 54, 14),
+  ...MEGA_TOP_LABELS.map((_, index) => ({ id: `top-${index + 1}`, x: 92 + (index * 5), y: 16, labelAlign: 'top' as const })),
+]
+
+/** A Mega digital pin by its Arduino number, with what else the pin does. */
+function megaDigital(id: string, gpio: number): PhysicalBoardPinProfile {
+  const serial: Record<number, string> = {
+    0: 'RX0', 1: 'TX0', 14: 'TX3', 15: 'RX3', 16: 'TX2', 17: 'RX2', 18: 'TX1', 19: 'RX1',
+  }
+  const notes: Record<number, string> = {
+    0: 'Serial RX; shared with the USB bridge',
+    1: 'Serial TX; shared with the USB bridge',
+    13: 'PWM; drives the on-board L LED',
+    20: 'Default I2C SDA',
+    21: 'Default I2C SCL',
+    50: 'SPI MISO',
+    51: 'SPI MOSI',
+    52: 'SPI SCK',
+    53: 'SPI SS',
+  }
+  const alias = serial[gpio] ?? (gpio === 20 ? 'SDA' : gpio === 21 ? 'SCL' : undefined)
+  const pwm = (gpio >= 2 && gpio <= 12) || (gpio >= 44 && gpio <= 46)
+  return pin(id, alias ? `D${gpio} / ${alias}` : `D${gpio}`, 'gpio', id, undefined, gpio, notes[gpio] ?? (pwm ? 'PWM' : undefined))
+}
+
+const MEGA_PINS: PhysicalBoardPinProfile[] = [
+  ...MEGA_LEFT_LABELS.map((label, index): PhysicalBoardPinProfile => {
+    const id = `left-${index + 1}`
+    if (label === 'GND') return pin(id, 'GND', 'ground', id)
+    if (label === 'AREF') return pin(id, 'AREF', 'reserved', id, undefined, undefined, 'Analog reference input')
+    if (label === 'SDA') return pin(id, 'SDA', 'gpio', id, undefined, 20, 'The same signal as D20')
+    if (label === 'SCL') return pin(id, 'SCL', 'gpio', id, undefined, 21, 'The same signal as D21')
+    return megaDigital(id, Number(label.slice(1)))
+  }),
+  ...MEGA_RIGHT_LABELS.map((label, index): PhysicalBoardPinProfile => {
+    const id = `right-${index + 1}`
+    if (label.startsWith('A')) return pin(id, label, 'gpio', id, undefined, 54 + Number(label.slice(1)))
+    if (label === 'VIN') return { ...pin(id, 'VIN', 'power-in', id, undefined, undefined, ARDUINO_VIN), inputVoltage: { min: 7, max: 12 } }
+    if (label === 'GND') return pin(id, 'GND', 'ground', id)
+    if (label === '5V') return pin(id, '5V', 'power-out', id, undefined, undefined, ARDUINO_5V_OUT)
+    if (label === '3V3') return pin(id, '3V3', 'power-out', id, undefined, undefined, '50 mA maximum')
+    if (label === 'RST') return pin(id, 'RST', 'reserved', id, undefined, undefined, 'Board reset')
+    if (label === 'IOREF') return pin(id, 'IOREF', 'reserved', id, undefined, undefined, 'Tells shields the 5 V logic level')
+    return pin(id, 'NC', 'reserved', id, 'unavailable', undefined, 'Not connected')
+  }),
+  ...MEGA_TOP_LABELS.map((label, index): PhysicalBoardPinProfile => {
+    const id = `top-${index + 1}`
+    if (label === '5V') return pin(id, '5V', 'power-out', id, undefined, undefined, 'The same 5 V rail as the power header')
+    if (label === 'GND') return pin(id, 'GND', 'ground', id)
+    return megaDigital(id, Number(label.slice(1)))
+  }),
+]
+
+// Espressif's J2 down the left and J3 down the right, antenna at the top: the
+// same order as the generic 38-pin layout, with Espressif's own labels.
+const DEVKITC_V4_LABELS: Record<string, string> = {
+  'left-16': 'D2 / GPIO9',
+  'left-17': 'D3 / GPIO10',
+  'left-18': 'CMD / GPIO11',
+  'right-11': 'GPIO17',
+  'right-12': 'GPIO16',
+  'right-17': 'D1 / GPIO8',
+  'right-18': 'D0 / GPIO7',
+  'right-19': 'CLK / GPIO6',
+}
+
+const DEVKITC_V4_PINS: PhysicalBoardPinProfile[] = DEVKIT38_PINS.map((entry) => {
+  if (entry.id === 'left-19') return pin('left-19', '5V', 'power-in', 'left-19', undefined, undefined, 'Power the board from one source only: USB, 5V, or 3V3')
+  const label = DEVKITC_V4_LABELS[entry.id]
+  if (entry.id === 'right-11' || entry.id === 'right-12') return { ...entry, label, note: 'Reserved for PSRAM on WROVER modules' }
+  return label ? { ...entry, label } : entry
+})
+
+const DEVKITC_V4_ADC2 = 'ADC2: analog reads conflict with Wi-Fi'
+
+// The NodeMCU DevKit V1.0 drawing, antenna at the top: the flash pins down the
+// left, the D pins down the right. Arduino numbers are GPIO numbers.
+const NODEMCU_LEFT_LABELS = [
+  'A0', 'RSV', 'RSV', 'SD3', 'SD2', 'SD1', 'CMD', 'SD0', 'CLK', 'GND', '3V3', 'EN', 'RST', 'GND', 'VIN',
+] as const
+
+const NODEMCU_RIGHT_LABELS = [
+  'D0', 'D1', 'D2', 'D3', 'D4', '3V3', 'GND', 'D5', 'D6', 'D7', 'D8', 'RX', 'TX', 'GND', '3V3',
+] as const
+
+const NODEMCU_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', NODEMCU_LEFT_LABELS, 30, 88, 18),
+  ...verticalAnchors('right', 'right', NODEMCU_RIGHT_LABELS, 330, 88, 18),
+]
+
+const NODEMCU_FLASH = 'Wired to the on-board SPI flash; not usable as GPIO'
+
+const NODEMCU_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'A0', 'analog', 'left-1', undefined, 17, 'Analog input only, 0 to 3.3 V through the on-board divider'),
+  pin('left-2', 'RSV', 'reserved', 'left-2', 'unavailable', undefined, 'Reserved; not connected'),
+  pin('left-3', 'RSV', 'reserved', 'left-3', 'unavailable', undefined, 'Reserved; not connected'),
+  pin('left-4', 'SD3 / GPIO10', 'gpio', 'left-4', 'unavailable', 10, NODEMCU_FLASH),
+  pin('left-5', 'SD2 / GPIO9', 'gpio', 'left-5', 'unavailable', 9, NODEMCU_FLASH),
+  pin('left-6', 'SD1 / GPIO8', 'gpio', 'left-6', 'unavailable', 8, NODEMCU_FLASH),
+  pin('left-7', 'CMD / GPIO11', 'gpio', 'left-7', 'unavailable', 11, NODEMCU_FLASH),
+  pin('left-8', 'SD0 / GPIO7', 'gpio', 'left-8', 'unavailable', 7, NODEMCU_FLASH),
+  pin('left-9', 'CLK / GPIO6', 'gpio', 'left-9', 'unavailable', 6, NODEMCU_FLASH),
+  pin('left-10', 'GND', 'ground', 'left-10'),
+  pin('left-11', '3V3', 'power-out', 'left-11'),
+  pin('left-12', 'EN', 'reserved', 'left-12', undefined, undefined, 'Chip enable'),
+  pin('left-13', 'RST', 'reserved', 'left-13', undefined, undefined, 'Board reset'),
+  pin('left-14', 'GND', 'ground', 'left-14'),
+  pin('left-15', 'VIN', 'power-in', 'left-15', undefined, undefined, '5 V into the 3.3 V regulator; USB reaches it through a Schottky diode'),
+  pin('right-1', 'D0 / GPIO16', 'gpio', 'right-1', undefined, 16, 'No interrupt or PWM; deep-sleep wake'),
+  pin('right-2', 'D1 / GPIO5 / SCL', 'gpio', 'right-2', undefined, 5),
+  pin('right-3', 'D2 / GPIO4 / SDA', 'gpio', 'right-3', undefined, 4),
+  pin('right-4', 'D3 / GPIO0', 'gpio', 'right-4', undefined, 0, 'Boot-strapping pin, pulled high; the FLASH button'),
+  pin('right-5', 'D4 / GPIO2', 'gpio', 'right-5', undefined, 2, 'Boot-strapping pin, pulled high; drives the module LED'),
+  pin('right-6', '3V3', 'power-out', 'right-6'),
+  pin('right-7', 'GND', 'ground', 'right-7'),
+  pin('right-8', 'D5 / GPIO14 / SCK', 'gpio', 'right-8', undefined, 14),
+  pin('right-9', 'D6 / GPIO12 / MISO', 'gpio', 'right-9', undefined, 12),
+  pin('right-10', 'D7 / GPIO13 / MOSI', 'gpio', 'right-10', undefined, 13),
+  pin('right-11', 'D8 / GPIO15', 'gpio', 'right-11', undefined, 15, 'Boot-strapping pin, pulled low'),
+  pin('right-12', 'RX / GPIO3', 'gpio', 'right-12', undefined, 3, 'UART0 RX; shared with the USB bridge'),
+  pin('right-13', 'TX / GPIO1', 'gpio', 'right-13', undefined, 1, 'UART0 TX; shared with the USB bridge'),
+  pin('right-14', 'GND', 'ground', 'right-14'),
+  pin('right-15', '3V3', 'power-out', 'right-15'),
+]
+
+// PJRC's Teensy 4.0 card turned round so USB is at the bottom: 13-23 down the
+// left, 12-0 down the right. The underside pads are not drawn.
+const TEENSY_40_LEFT_LABELS = [
+  '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '3V3', 'GND', 'VIN',
+] as const
+
+const TEENSY_40_RIGHT_LABELS = [
+  '12', '11', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', '0', 'GND',
+] as const
+
+const TEENSY_40_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', TEENSY_40_LEFT_LABELS, 30, 88, 18),
+  ...verticalAnchors('right', 'right', TEENSY_40_RIGHT_LABELS, 330, 88, 18),
+]
+
+const TEENSY_40_PINS: PhysicalBoardPinProfile[] = [
+  ...teensyRail('left', TEENSY_40_LEFT_LABELS),
+  ...teensyRail('right', TEENSY_40_RIGHT_LABELS),
+]
+
+// Seeed's front pinout turned round so USB is at the bottom: D7-D10 and the
+// supply pads down the left, D6-D0 down the right. Pins are GPIO numbers.
+const XIAO_C3_LEFT_LABELS = ['D7', 'D8', 'D9', 'D10', '3V3', 'GND', '5V'] as const
+const XIAO_C3_RIGHT_LABELS = ['D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0'] as const
+
+const XIAO_C3_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', XIAO_C3_LEFT_LABELS, 30, 112, 32),
+  ...verticalAnchors('right', 'right', XIAO_C3_RIGHT_LABELS, 330, 112, 32),
+]
+
+const XIAO_C3_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'D7 / GPIO20 / RX', 'gpio', 'left-1', undefined, 20, 'UART RX'),
+  pin('left-2', 'D8 / GPIO8 / SCK', 'gpio', 'left-2', undefined, 8, 'Strapping pin; SPI SCK'),
+  pin('left-3', 'D9 / GPIO9 / MISO', 'gpio', 'left-3', undefined, 9, 'Strapping pin and the BOOT button; SPI MISO'),
+  pin('left-4', 'D10 / GPIO10 / MOSI', 'gpio', 'left-4', undefined, 10, 'SPI MOSI'),
+  pin('left-5', '3V3', 'power-out', 'left-5'),
+  pin('left-6', 'GND', 'ground', 'left-6'),
+  pin('left-7', '5V', 'power-in', 'left-7', undefined, undefined, 'USB 5 V. Seeed asks for a diode in series when feeding it from another supply'),
+  pin('right-1', 'D6 / GPIO21 / TX', 'gpio', 'right-1', undefined, 21, 'UART TX'),
+  pin('right-2', 'D5 / GPIO7 / SCL', 'gpio', 'right-2', undefined, 7, 'Default I2C SCL'),
+  pin('right-3', 'D4 / GPIO6 / SDA', 'gpio', 'right-3', undefined, 6, 'Default I2C SDA'),
+  pin('right-4', 'D3 / GPIO5 / A3', 'gpio', 'right-4', undefined, 5, 'ADC2: Seeed calls its analog reads unreliable'),
+  pin('right-5', 'D2 / GPIO4 / A2', 'gpio', 'right-5', undefined, 4),
+  pin('right-6', 'D1 / GPIO3 / A1', 'gpio', 'right-6', undefined, 3),
+  pin('right-7', 'D0 / GPIO2 / A0', 'gpio', 'right-7', undefined, 2, 'Strapping pin'),
+]
+
+// Adafruit's ESP32-S3 Feather pinout turned round so USB is at the bottom. The
+// 12-pin header (SDA at the top, VBAT last) runs down the left, level with the
+// first twelve pads of the 16-pin header (TXD0 at the top, RESET last) on the
+// right. Pins are GPIO numbers.
+const FEATHER_S3_LEFT_LABELS = ['SDA', 'SCL', 'D5', 'D6', 'D9', 'D10', 'D11', 'D12', 'D13', 'VBUS', 'EN', 'VBAT'] as const
+const FEATHER_S3_RIGHT_LABELS = [
+  'TXD0', 'TX', 'RX', 'MISO', 'MOSI', 'SCK', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0', 'GND', '3V3', '3V3', 'RESET',
+] as const
+
+const FEATHER_S3_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', FEATHER_S3_LEFT_LABELS, 30, 88, 18),
+  ...verticalAnchors('right', 'right', FEATHER_S3_RIGHT_LABELS, 330, 88, 18),
+]
+
+const FEATHER_S3_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'SDA / GPIO3', 'gpio', 'left-1', undefined, 3, 'Default I2C SDA, shared with STEMMA QT; 5 kΩ pull-up'),
+  pin('left-2', 'SCL / GPIO4', 'gpio', 'left-2', undefined, 4, 'Default I2C SCL, shared with STEMMA QT; 5 kΩ pull-up'),
+  pin('left-3', 'D5 / GPIO5', 'gpio', 'left-3', undefined, 5),
+  pin('left-4', 'D6 / GPIO6', 'gpio', 'left-4', undefined, 6),
+  pin('left-5', 'D9 / GPIO9', 'gpio', 'left-5', undefined, 9),
+  pin('left-6', 'D10 / GPIO10', 'gpio', 'left-6', undefined, 10),
+  pin('left-7', 'D11 / GPIO11', 'gpio', 'left-7', undefined, 11),
+  pin('left-8', 'D12 / GPIO12', 'gpio', 'left-8', undefined, 12),
+  pin('left-9', 'D13 / GPIO13', 'gpio', 'left-9', undefined, 13, 'Drives the red LED'),
+  pin('left-10', 'VBUS', 'power-in', 'left-10', undefined, undefined, 'USB 5 V. Feed regulated 5 V here only while USB is unplugged'),
+  pin('left-11', 'EN', 'reserved', 'left-11', undefined, undefined, 'Pull low to switch the 3.3 V regulator off'),
+  pin('left-12', 'VBAT', 'power-out', 'left-12', undefined, undefined, 'LiPo battery rail from the JST connector; not a 5 V input'),
+  pin('right-1', 'TXD0 / GPIO43', 'gpio', 'right-1', undefined, 43, 'Debug UART TX'),
+  pin('right-2', 'TX / GPIO39', 'gpio', 'right-2', undefined, 39, 'Serial1 TX'),
+  pin('right-3', 'RX / GPIO38', 'gpio', 'right-3', undefined, 38, 'Serial1 RX'),
+  pin('right-4', 'MISO / GPIO37', 'gpio', 'right-4', undefined, 37),
+  pin('right-5', 'MOSI / GPIO35', 'gpio', 'right-5', undefined, 35),
+  pin('right-6', 'SCK / GPIO36', 'gpio', 'right-6', undefined, 36),
+  pin('right-7', 'A5 / GPIO8', 'gpio', 'right-7', undefined, 8),
+  pin('right-8', 'A4 / GPIO14', 'gpio', 'right-8', undefined, 14),
+  pin('right-9', 'A3 / GPIO15', 'gpio', 'right-9', undefined, 15),
+  pin('right-10', 'A2 / GPIO16', 'gpio', 'right-10', undefined, 16),
+  pin('right-11', 'A1 / GPIO17', 'gpio', 'right-11', undefined, 17),
+  pin('right-12', 'A0 / GPIO18', 'gpio', 'right-12', undefined, 18),
+  pin('right-13', 'GND', 'ground', 'right-13'),
+  pin('right-14', '3V3', 'power-out', 'right-14'),
+  pin('right-15', '3V3', 'power-out', 'right-15'),
+  pin('right-16', 'RESET', 'reserved', 'right-16', undefined, undefined, 'Board reset'),
+]
+
+/** The render shipped with these two boards shows a header layout the real
+ *  board does not have; until it is rebuilt, the pin list is the authority. */
+const RENDER_LAYOUT_CAVEAT = "The board picture's header layout does not match the real board yet. Trust this pin list, and the Build Diagram uses the generic schematic until the picture is rebuilt."
+
 const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
   {
     id: 'generic-esp32-s3-n16r8-44pin-dual-usbc',
@@ -1434,6 +1785,343 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     },
     pinAnchors: SPARKLE_MOTION_MINI_PIN_ANCHORS,
     pins: SPARKLE_MOTION_MINI_PINS,
+  },
+  {
+    id: 'arduino-uno-r3-dip',
+    label: 'Arduino Uno R3',
+    manufacturer: 'Arduino',
+    model: 'UNO R3 (A000066)',
+    revision: 'R3, socketed ATmega328P',
+    targetFamilies: ['avr'],
+    compatibleFqbns: ['arduino:avr:uno'],
+    dimensionsMm: { width: 53.4, height: 68.6 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATmega328P',
+    previewSvg: boardSvg('Arduino Uno R3', '#4fc3c8', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 5 V. Each pin is rated 20 mA.',
+      'SDA and SCL beside AREF are the same signals as A4 and A5.',
+      'Power it through USB, the barrel jack or VIN (7 to 12 V). The 5V pin is the regulator output.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a USB-B socket in the same place.',
+    ],
+    sourceSummary: "Arduino's A000066 datasheet, full pinout and the AVR core's standard variant.",
+    pinAnchors: UNO_R3_PIN_ANCHORS,
+    pins: UNO_R3_PINS,
+  },
+  {
+    id: 'arduino-nano-classic',
+    label: 'Arduino Nano',
+    manufacturer: 'Arduino',
+    model: 'Nano (A000005)',
+    revision: 'ATmega328P, classic',
+    targetFamilies: ['avr'],
+    compatibleFqbns: ['arduino:avr:nano'],
+    dimensionsMm: { width: 18, height: 45 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATmega328P',
+    previewSvg: boardSvg('Arduino Nano', '#4fc3c8', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 5 V. Each pin is rated 20 mA.',
+      'A6 and A7 are analog inputs only.',
+      'Power it through USB or VIN (7 to 12 V). The 5V pin is the regulator output.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Mini-B socket in the same place.',
+      'Clones with a CH340 USB bridge use the same header.',
+    ],
+    sourceSummary: "Arduino's A000005 datasheet, full pinout, schematic and the AVR core's eightanaloginputs variant.",
+    pinAnchors: NANO_PIN_ANCHORS,
+    pins: NANO_PINS,
+  },
+  {
+    id: 'arduino-mega-2560-rev3',
+    label: 'Arduino Mega 2560 Rev3',
+    manufacturer: 'Arduino',
+    model: 'Mega 2560 Rev3 (A000067)',
+    revision: 'Rev3, ATmega2560',
+    targetFamilies: ['avr'],
+    compatibleFqbns: ['arduino:avr:mega'],
+    dimensionsMm: { width: 53.3, height: 101.52 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATmega2560',
+    previewSvg: boardSvg('Arduino Mega 2560', '#4fc3c8', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 5 V. Each pin is rated 20 mA.',
+      'A0-A15 are Arduino pins 54-69. SDA and SCL beside AREF are the same signals as D20 and D21.',
+      'Power it through USB, the barrel jack or VIN (7 to 12 V). The 5V pins are the regulator output.',
+    ],
+    caveats: [RENDER_LAYOUT_CAVEAT],
+    sourceSummary: "Arduino's A000067 datasheet, full pinout and the AVR core's mega variant.",
+    pinSafety: {
+      safeGeneralPurpose: [
+        2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+        ...Array.from({ length: 28 }, (_, index) => 22 + index),
+      ],
+      useWithCaution: {
+        0: 'Serial RX, shared with the USB bridge used for uploads.',
+        1: 'Serial TX, shared with the USB bridge used for uploads.',
+        13: 'Also drives the on-board L LED.',
+        14: 'Serial3 TX.',
+        15: 'Serial3 RX.',
+        16: 'Serial2 TX.',
+        17: 'Serial2 RX.',
+        18: 'Serial1 TX.',
+        19: 'Serial1 RX.',
+        20: 'Default I2C SDA.',
+        21: 'Default I2C SCL.',
+        50: 'SPI MISO.',
+        51: 'SPI MOSI.',
+        52: 'SPI SCK.',
+        53: 'SPI SS.',
+      },
+      boardReservedOrNotExposed: {},
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 7] },
+    },
+    pinAnchors: MEGA_PIN_ANCHORS,
+    pins: MEGA_PINS,
+  },
+  {
+    id: 'espressif-esp32-devkitc-v4-38pin',
+    label: 'Espressif ESP32-DevKitC V4',
+    manufacturer: 'Espressif',
+    model: 'ESP32-DevKitC V4',
+    revision: 'V4, 38-pin, WROOM-32E or WROVER-E module',
+    targetFamilies: ['esp32'],
+    compatibleFqbns: ['esp32:esp32:esp32', 'esp32:esp32:esp32wrover'],
+    dimensionsMm: { width: 28, height: 55 },
+    confidence: 'manufacturer-verified',
+    internalRamBudgetBytes: CLASSIC_ESP32_RAM_BUDGET_BYTES,
+    moduleSilk: 'ESP32-WROOM-32E',
+    previewSvg: boardSvg('ESP32-DevKitC V4', '#58d68d', 'USB', 'Manufacturer verified'),
+    notes: [
+      'D0-D3, CMD and CLK (GPIO6-GPIO11) are wired to the module flash and cannot be used.',
+      'GPIO34-36 and GPIO39 are input-only with no internal pull resistor, so they cannot drive LED data.',
+      'GPIO16 and GPIO17 belong to the PSRAM on WROVER modules.',
+      'Power it from one source only: USB, the 5V pin, or the 3V3 pin.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; Espressif ships it with Micro-USB in the same place.',
+    ],
+    sourceSummary: "Espressif's DevKitC V4 user guide header tables and schematic.",
+    pinSafety: {
+      safeGeneralPurpose: [18, 19, 21, 22, 23, 32, 33],
+      useWithCaution: {
+        0: 'Strapping pin and the BOOT button: held low at reset, the chip waits for a download.',
+        1: 'UART0 TX, used by the USB bridge.',
+        2: 'Strapping pin: must not be held high at reset.',
+        3: 'UART0 RX, used by the USB bridge.',
+        4: DEVKITC_V4_ADC2,
+        5: 'Strapping pin.',
+        12: 'Strapping pin that sets the flash voltage: must be low at reset.',
+        13: DEVKITC_V4_ADC2,
+        14: DEVKITC_V4_ADC2,
+        15: 'Strapping pin.',
+        16: 'Reserved for PSRAM on WROVER modules.',
+        17: 'Reserved for PSRAM on WROVER modules.',
+        25: DEVKITC_V4_ADC2,
+        26: DEVKITC_V4_ADC2,
+        27: DEVKITC_V4_ADC2,
+        34: 'Input-only; no internal pull resistor.',
+        35: 'Input-only; no internal pull resistor.',
+        36: 'Input-only; no internal pull resistor.',
+        39: 'Input-only; no internal pull resistor.',
+      },
+      boardReservedOrNotExposed: {
+        6: 'Module SPI flash.',
+        7: 'Module SPI flash.',
+        8: 'Module SPI flash.',
+        9: 'Module SPI flash.',
+        10: 'Module SPI flash.',
+        11: 'Module SPI flash.',
+      },
+    },
+    pinAnchors: DEVKIT38_PIN_ANCHORS,
+    pins: DEVKITC_V4_PINS,
+  },
+  {
+    id: 'raspberry-pi-pico',
+    label: 'Raspberry Pi Pico / Pico H',
+    manufacturer: 'Raspberry Pi',
+    model: 'Pico / Pico H',
+    revision: 'RP2040',
+    targetFamilies: ['rp2040'],
+    compatibleFqbns: ['rp2040:rp2040:rpipico'],
+    dimensionsMm: { width: 21, height: 51 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'RP2040',
+    previewSvg: boardSvg('Raspberry Pi Pico', '#70cf63', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Feed an external 5 V supply into VSYS, not VBUS: the on-board diode keeps it off the USB host.',
+      'GP23, GP24, GP25 and GP29 run the regulator mode, VBUS sense, the LED and VSYS sense, and are not on the header.',
+      'Signals are 3.3 V and are not 5 V tolerant.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "Raspberry Pi's Pico datasheet and pinout.",
+    // The same 40-pin header as the Pico W.
+    pinAnchors: PICO_W_PIN_ANCHORS,
+    pins: PICO_W_PINS,
+  },
+  {
+    id: 'teensy-4-0',
+    label: 'Teensy 4.0',
+    manufacturer: 'PJRC',
+    model: 'Teensy 4.0',
+    revision: 'IMXRT1062',
+    targetFamilies: ['teensy'],
+    compatibleFqbns: ['teensy:avr:teensy40'],
+    dimensionsMm: { width: 17.78, height: 35.56 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'IMXRT1062',
+    previewSvg: boardSvg('Teensy 4.0', '#7aa2ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V and are not 5 V tolerant.',
+      'VIN and USB 5 V are joined until the pads between them on the underside are cut.',
+      'The underside pads (24-33) are not drawn.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "PJRC's Teensy 4.0 pinout card and product page.",
+    pinAnchors: TEENSY_40_PIN_ANCHORS,
+    pins: TEENSY_40_PINS,
+  },
+  {
+    id: 'seeed-xiao-esp32c3',
+    label: 'Seeed Studio XIAO ESP32C3',
+    manufacturer: 'Seeed Studio',
+    model: 'XIAO ESP32C3',
+    revision: 'Rev 1.3',
+    targetFamilies: ['esp32-c3'],
+    compatibleFqbns: ['esp32:esp32:XIAO_ESP32C3'],
+    // Seeed's figures: 21.0 mm along the rails, 17.8 mm across them.
+    dimensionsMm: { width: 17.8, height: 21 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ESP32-C3',
+    previewSvg: boardSvg('Seeed XIAO ESP32C3', '#7aa2ff', 'USB-C', 'Manufacturer verified'),
+    notes: [
+      'Printed D numbers are aliases: Studio builds with GPIO numbering, so D10 is GPIO10 and D0 is GPIO2.',
+      'GPIO18 and GPIO19 carry native USB and are not on either rail.',
+      'Fit the U.FL antenna before using Wi-Fi.',
+    ],
+    caveats: [],
+    sourceSummary: "Seeed's XIAO ESP32C3 pinout, Rev 1.3 schematic and the core's XIAO_ESP32C3 variant.",
+    pinSafety: {
+      safeGeneralPurpose: [3, 4, 10],
+      useWithCaution: {
+        2: 'Strapping pin sampled at reset.',
+        5: 'ADC2: Seeed calls its analog reads unreliable.',
+        6: 'Default I2C SDA.',
+        7: 'Default I2C SCL.',
+        8: 'Strapping pin; SPI SCK.',
+        9: 'Strapping pin and the BOOT button; SPI MISO.',
+        20: 'UART RX.',
+        21: 'UART TX.',
+      },
+      boardReservedOrNotExposed: {
+        18: 'Native USB D-.',
+        19: 'Native USB D+.',
+      },
+    },
+    peripheralPins: {
+      inmp441: { wsLrclk: 3, sckBclk: 4, sdDout: 5 },
+      fastLedData: { recommendedDefault: 10, commonAlternatives: [3, 4] },
+    },
+    pinAnchors: XIAO_C3_PIN_ANCHORS,
+    pins: XIAO_C3_PINS,
+  },
+  {
+    id: 'esp8266-nodemcu-v2-amica',
+    label: 'ESP8266 NodeMCU v2 (Amica)',
+    manufacturer: 'NodeMCU / Amica',
+    model: 'NodeMCU DevKit V1.0',
+    revision: 'V1.0, sold as v2, CP2102 bridge',
+    targetFamilies: ['esp8266'],
+    compatibleFqbns: ['esp8266:esp8266:nodemcuv2', 'esp8266:esp8266:generic'],
+    dimensionsMm: { width: 25.4, height: 48.26 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ESP-12E',
+    previewSvg: boardSvg('NodeMCU v2', '#8ad0ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Arduino pin numbers are GPIO numbers, so D4 is pin 2; the printed D labels are aliases.',
+      'SD0-SD3, CMD and CLK are wired to the module flash and cannot be used.',
+      'The wider LoLin "v3" board has a different header and is not this profile.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: 'The NodeMCU DevKit V1.0 schematic and pin map.',
+    pinSafety: {
+      safeGeneralPurpose: [4, 5, 12, 13, 14],
+      useWithCaution: {
+        0: 'Strapping pin: must be high at boot. Also the FLASH button.',
+        1: 'UART0 TX, used by the USB bridge.',
+        2: 'Strapping pin: must be high at boot. Also the module LED.',
+        3: 'UART0 RX, used by the USB bridge.',
+        15: 'Strapping pin: must be low at boot.',
+        16: 'No interrupt or PWM; the deep-sleep wake pin.',
+      },
+      boardReservedOrNotExposed: {
+        6: 'Module SPI flash.',
+        7: 'Module SPI flash.',
+        8: 'Module SPI flash.',
+        9: 'Module SPI flash.',
+        10: 'Module SPI flash.',
+        11: 'Module SPI flash.',
+      },
+    },
+    pinAnchors: NODEMCU_PIN_ANCHORS,
+    pins: NODEMCU_PINS,
+  },
+  {
+    id: 'adafruit-feather-esp32-s3',
+    label: 'Adafruit Feather ESP32-S3',
+    manufacturer: 'Adafruit',
+    model: 'ESP32-S3 Feather',
+    revision: 'PID 5323 (8 MB flash) or 5477 (4 MB flash, 2 MB PSRAM)',
+    targetFamilies: ['esp32-s3'],
+    compatibleFqbns: ['esp32:esp32:adafruit_feather_esp32s3'],
+    // Feather specification: 0.9 by 2.0 inches.
+    dimensionsMm: { width: 22.86, height: 50.8 },
+    confidence: 'manufacturer-verified',
+    internalRamBudgetBytes: ESP32_S3_RAM_BUDGET_BYTES,
+    moduleSilk: 'ESP32-S3',
+    previewSvg: boardSvg('Feather ESP32-S3', '#c9a0ff', 'USB-C', 'Manufacturer verified'),
+    notes: [
+      'Printed names are aliases: Studio builds with GPIO numbering, so A0 is GPIO18 and D5 is GPIO5.',
+      'GPIO33 drives the on-board NeoPixel and GPIO21 powers it; GPIO7 powers the STEMMA QT port.',
+      'Signals are 3.3 V and are not 5 V tolerant.',
+    ],
+    caveats: [RENDER_LAYOUT_CAVEAT],
+    sourceSummary: "Adafruit's ESP32-S3 Feather learn-guide pinout and product page.",
+    pinSafety: {
+      safeGeneralPurpose: [5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 35, 36, 37, 38, 39],
+      useWithCaution: {
+        3: 'Default I2C SDA and STEMMA QT, with a 5 kΩ pull-up.',
+        4: 'Default I2C SCL and STEMMA QT, with a 5 kΩ pull-up.',
+        13: 'Also drives the red LED.',
+        43: 'Debug UART TX.',
+      },
+      boardReservedOrNotExposed: {
+        0: 'The BOOT button.',
+        7: 'Switches STEMMA QT power.',
+        19: 'Native USB D-.',
+        20: 'Native USB D+.',
+        21: 'Switches NeoPixel power.',
+        33: 'On-board NeoPixel data.',
+      },
+    },
+    peripheralPins: {
+      inmp441: { wsLrclk: 10, sckBclk: 11, sdDout: 12 },
+      fastLedData: { recommendedDefault: 5, commonAlternatives: [6, 9] },
+    },
+    pinAnchors: FEATHER_S3_PIN_ANCHORS,
+    pins: FEATHER_S3_PINS,
   },
 ]
 
