@@ -1292,10 +1292,6 @@ const FEATHER_S3_PINS: PhysicalBoardPinProfile[] = [
   pin('right-16', 'RESET', 'reserved', 'right-16', undefined, undefined, 'Board reset'),
 ]
 
-/** The render shipped with these two boards shows a header layout the real
- *  board does not have; until it is rebuilt, the pin list is the authority. */
-const RENDER_LAYOUT_CAVEAT = "The board picture's header layout does not match the real board yet. Trust this pin list, and the Build Diagram uses the generic schematic until the picture is rebuilt."
-
 const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
   {
     id: 'generic-esp32-s3-n16r8-44pin-dual-usbc',
@@ -1852,7 +1848,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'A0-A15 are Arduino pins 54-69. SDA and SCL beside AREF are the same signals as D20 and D21.',
       'Power it through USB, the barrel jack or VIN (7 to 12 V). The 5V pins are the regulator output.',
     ],
-    caveats: [RENDER_LAYOUT_CAVEAT],
+    caveats: ['The board picture shows USB-C; the real board has a USB-B socket in the same place.'],
     sourceSummary: "Arduino's A000067 datasheet, full pinout and the AVR core's mega variant.",
     pinSafety: {
       safeGeneralPurpose: [
@@ -2097,7 +2093,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'GPIO33 drives the on-board NeoPixel and GPIO21 powers it; GPIO7 powers the STEMMA QT port.',
       'Signals are 3.3 V and are not 5 V tolerant.',
     ],
-    caveats: [RENDER_LAYOUT_CAVEAT],
+    caveats: [],
     sourceSummary: "Adafruit's ESP32-S3 Feather learn-guide pinout and product page.",
     pinSafety: {
       safeGeneralPurpose: [5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 35, 36, 37, 38, 39],
