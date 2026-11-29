@@ -7,6 +7,14 @@ part is published. The transport contract (envelope, index payload, key
 rotation) is in [part packages](../design/part-packages.md); which parts may be
 published is in the [downloadable parts plan](../plans/downloadable-parts.md).
 
+## Which releases can download parts
+
+1.0.0 to 1.0.4 shipped with no trusted key and no host
+(`TRUSTED_KEYS = []`, `PARTS_BASE_URL = ''`), with no runtime way to set
+either, so they can never download a part. The first release that can is the
+one after 1.0.4. The manifest format, envelope and client are unchanged since
+1.0.0, so from that release on every 1.x reads the same library.
+
 ## Host
 
 - **Bucket:** Cloudflare R2 `design-studio-parts`, on the same Cloudflare
