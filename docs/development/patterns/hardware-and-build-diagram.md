@@ -1280,6 +1280,12 @@ it and `partOrigin(id)` says where a part came from.
   data links and level shifters apart from the products (`accessoryHelpEntries`). The registry test
   proves a fresh-id copy of each LED product through `stampLedProduct`, and each accessory through
   the select that names it.
+- **A supply part is read, and stamped only as a fallback.** A `PowerSupply` with a `partId`
+  naming a `powerSupply` block is rated by the block (`powerSupplyRating`), not by its
+  `voltage`/`ratedCurrentA`; the shelf stamps the same figures so a part later missing still
+  plans sanely. An empty `partId` is the user's own supply (`uncataloguedDefault`), never the
+  first option. The Build Diagram's supply drawing keys on `ownedSupply.partId` and the block's
+  `terminalPositions`; a supply part without them falls back to the generic drawing.
 - **A downloaded part never borrows a bundled render.** `partRenderSrc` returns the verified
   bytes for the revision registered now, or `null` and the placeholder. Never fall back to the
   type's default part's picture, and never draw a node that names a part as another part.

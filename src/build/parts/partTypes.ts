@@ -74,6 +74,8 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'MatrixOutput', block: 'ledOutput', accessoryBlocks: ['pixelDataExtender', 'levelShifter'], deviceField: 'chipset', devices: CHIPSET_OPTIONS, downloadable: true }),
   // Power
   // The converter picture reads a part's measured pads (`converterPadsMm`) or the block's `terminalPositions`.
+  // A supply that names no part is the user's own, rated off its label (`uncataloguedDefault`).
+  type({ nodeType: 'PowerSupply', block: 'powerSupply', downloadable: true }),
   type({ nodeType: 'PowerConverter', block: 'powerConverter', downloadable: true }),
   type({ nodeType: 'BatteryPack', block: 'batteryCell', downloadable: true }),
   type({ nodeType: 'BatteryModule', block: 'batteryModule', downloadable: true }),

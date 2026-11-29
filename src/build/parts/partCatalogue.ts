@@ -604,6 +604,26 @@ export interface PartPowerConverterSpec {
   deratingCurve?: Array<[number, number]>
 }
 
+/**
+ * An enclosed AC-DC supply: mains in, one DC output. A Power Supply naming the
+ * part takes its voltage and rated current from here instead of a label.
+ */
+export interface PartPowerSupplySpec {
+  outputV: number
+  ratedCurrentMa: number
+  /** The output trimmer's range (V.ADJ); it ships at `outputV`. */
+  outputAdjustMinV: number
+  outputAdjustMaxV: number
+  /** The mains ranges it accepts, in VAC; two when a switch selects between them. */
+  inputRangesVac: Array<[number, number]>
+  /** True when a 115/230 VAC switch selects the range and must be set before first power. */
+  inputRangeSwitch: boolean
+  /** Printed terminal names in physical order: mains first (L, N, FG), then -V and +V. */
+  terminals: string[]
+  /** Terminal centres as [x, y] ratios within the uncropped render, aligned with `terminals`. */
+  terminalPositions?: Array<[number, number]>
+}
+
 export type CellChemistry = 'li-ion' | 'lifepo4'
 
 export interface PartBatteryCellSpec {
@@ -793,6 +813,8 @@ export interface PartCatalogueEntry {
   levelShifter?: PartLevelShifterSpec
   /** Present exactly on DC-DC converter modules. */
   powerConverter?: PartPowerConverterSpec
+  /** Present exactly on enclosed mains power supplies. */
+  powerSupply?: PartPowerSupplySpec
   /** Present exactly on individual battery cells. */
   batteryCell?: PartBatteryCellSpec
   /** Present exactly on protection, balance, charger and pack-output boards. */

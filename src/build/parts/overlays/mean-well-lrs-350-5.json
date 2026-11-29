@@ -1,0 +1,27 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "powerSupply",
+        "render"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-350/LRS-350-SPEC.PDF"
+    }
+  ],
+  "copy": {
+    "optionLabel": "Mean Well LRS-350-5",
+    "summary": "5 V 60 A (300 W) · 100-240 VAC by switch",
+    "optionOrder": 1
+  }
+}

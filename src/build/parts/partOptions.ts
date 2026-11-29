@@ -184,6 +184,8 @@ const BUNDLED_PART_OPTIONS: Record<string, PartOptionConfig> = {
     MidiInterface: {},
     SDCard: {},
     PdTriggerSource: {},
+    // A supply that names no part is the user's own, rated off its label, so it is never the first row.
+    PowerSupply: { uncataloguedDefault: true },
     PowerSwitchOutput: {},
     BuzzerOutput: {},
     RelayOutput: {},

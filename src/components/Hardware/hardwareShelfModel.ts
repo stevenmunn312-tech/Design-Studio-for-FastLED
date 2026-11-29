@@ -273,8 +273,8 @@ export function hardwareShelfCategories({
       label: 'Power',
       hint: 'Supplies, batteries, power conversion and load switching',
       items: [
-        // Rated by the user, not chosen from a catalogue: one entry, and as
-        // many supplies as the build has.
+        // The user's own supply, rated off its label, then each exact
+        // catalogue supply. As many supplies as the build has, of either kind.
         ...(powerSupplyFixture ? [{
           key: powerSupplyFixture.partId,
           nodeType: powerSupplyFixture.nodeType,
@@ -286,6 +286,7 @@ export function hardwareShelfCategories({
           disabledReason: null,
           onSelect: () => addFixturePart(powerSupplyFixture),
         }] : []),
+        ...moduleItems('PowerSupply', powerSupplyFixture),
         ...moduleItems('BatteryPack', batteryPackFixture),
         ...moduleItems('BatteryModule', batteryModuleFixture),
         ...moduleItems('PowerConverter', powerConverterFixture),

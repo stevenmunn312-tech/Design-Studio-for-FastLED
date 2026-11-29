@@ -639,6 +639,13 @@ Unless a future row says otherwise, treat the following as experimental:
   and which LED outputs it feeds. It changes only the Build Diagram (zones,
   labels and a voltage-match blocker); the firmware is unchanged. Wiring is
   still sized for full white until supply-based sizing lands.
+- **Mean Well LRS-350-5 and LRS-350-12 supplies.** A `PowerSupply` may name
+  one of these exact parts instead of typed figures: it then takes the
+  datasheet's output and rated current (5 V 60 A, 12 V 29 A), and the Build
+  Diagram draws its own 9-way terminal block with L, N and FG wired to mains
+  and the mains-side notes (earth first, the 115/230 VAC switch, +V ADJ. set
+  with a meter). Firmware is unchanged. Facts and render come from
+  LRS-350-SPEC (2025-09-12); no bench run on either supply has been recorded.
 - **Powering the controller from a buck converter.** The LM2596 module
   (`PowerConverter`) changes only the Build Diagram, connection list and BOM;
   the firmware is unchanged. No bench run of a board powered through its 5 V

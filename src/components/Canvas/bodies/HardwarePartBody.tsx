@@ -29,6 +29,7 @@ import {
   SUPPLY_POWERED_NODE_TYPES,
   powerSupplies,
   powerSupplyName,
+  powerSupplyPart,
   powerSupplyRating,
   powerSupplyRatingLabel,
   supplyForLoad,
@@ -123,6 +124,7 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
   if (converterSpec) props.feeds = CONVERTER_FEED_LABELS[converterRoleFor(converterSpec, props.feeds)]
   const nodeLabel = useGraphStore((s) => rootGraphNodes(s).find((n) => n.id === nodeId)?.data.label ?? nodeType)
   const declaredFields = PART_FIELDS[nodeType] ?? []
+  const supplyPart = nodeType === POWER_SUPPLY_NODE_TYPE ? powerSupplyPart(props) : null
   const pinKeys = [...new Set([
     ...Object.keys(props).filter((key) => isGpioPinProperty(nodeType, key)),
     ...declaredFields.filter((field) => field.kind === 'pin').map((field) => field.key),
@@ -140,6 +142,8 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
     .filter((field) => !(converterSource && field.key === 'sourceVoltage'))
     .filter((field) => !(nodeType === 'PowerConverter' && field.key === 'feeds' && !converterChoosesFeed))
     .filter((field) => !(nodeType === 'BatteryModule' && field.key === 'use' && !batteryModuleCanChargeOnly(batteryModuleSpec(props.partId))))
+    // A catalogue supply's output and rating are the datasheet's, not typed.
+    .filter((field) => !(supplyPart && (field.key === 'voltage' || field.key === 'ratedCurrentA')))
     // A bare encoder's contacts float without the pull-up, so it is not a choice.
     .filter((field) => !(nodeType === 'EncoderInput' && field.key === 'pullup' && encoderIsBare(props)))
   const buttonEntries = nodeType === 'ButtonBank' ? normalizeButtonBankEntries(props.buttons) : []
@@ -279,7 +283,11 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
       {SUPPLY_POWERED_NODE_TYPES.has(nodeType) && <PoweredByField nodeId={nodeId} properties={props} />}
 
       {nodeType === POWER_SUPPLY_NODE_TYPE && (
-        <p className={styles.bankEmpty}>Supplies {powerSupplyRating(props).wattage} W. Enter the rated figures from the supply&apos;s label.</p>
+        <p className={styles.bankEmpty}>
+          {supplyPart
+            ? `Supplies ${powerSupplyRatingLabel(powerSupplyRating(props))}, from its datasheet. It is wired to mains: read its notes before connecting it.`
+            : <>Supplies {powerSupplyRating(props).wattage} W. Enter the rated figures from the supply&apos;s label.</>}
+        </p>
       )}
 
       {volumeStageLabel && (

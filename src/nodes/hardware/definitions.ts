@@ -177,7 +177,7 @@ export const HARDWARE_DESCRIPTIONS: Record<string, string> = {
   DmxTransceiver: 'MAX485 RS-485 transceiver for a DMX node set to DMX512; a bench part.',
   MidiInterface: 'DIN MIDI jack for every MIDI node set to DIN; a bench part.',
   EthernetModule: 'Wired Ethernet for the board\'s whole network in place of Wi-Fi; a bench part.',
-  PowerSupply: 'The supply you have, rated from its label, for the LED outputs it feeds.',
+  PowerSupply: 'The supply you have, rated from its label or an exact catalogue part, for the LED outputs it feeds.',
   PowerConverter: 'Converts a DC source to 5 V for the controller or LED rail.',
   BatteryPack: 'Defines a lithium pack from an exact cell and its series-parallel count.',
   BatteryModule: 'Adds pack protection, balancing, charging, or an integrated 5 V output.',
