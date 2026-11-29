@@ -479,7 +479,9 @@ step 5; it does not need a run of its own.
 **B. After v1.0.0 — the project's side**
 
 1. Static hosting for the index and packages, and the signing key in safe
-   custody.
+   custody. *(Done 2026-11-29: R2 bucket `design-studio-parts` at
+   `parts.designstudioforfastled.com`, two trusted keys; see [parts
+   publishing](../release/parts-publishing.md).)*
 2. The part-authoring skill, measured against the bundled library first.
 3. The part request template and triage.
 4. Publishing parts.
@@ -490,7 +492,7 @@ New part types that missed v1.0.0.
 
 ## Open questions
 
-- Which static host serves the index, and where the signing key is kept.
+- ~~Which static host serves the index, and where the signing key is kept.~~ Decided 2026-11-29: [parts publishing](../release/parts-publishing.md).
 - ~~Whether renders are embedded in the save or fetched and cached by hash.~~ Decided: fetched and cached by hash ([part packages](../design/part-packages.md#pictures-for-installed-parts-decided-2026-11-19)).
 - Which bundled part ships first for each of the two generic types.
 - How a part that is later found wrong is withdrawn: a new revision, a warning

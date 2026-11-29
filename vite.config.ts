@@ -164,6 +164,7 @@ export default defineConfig(() => {
       globals: true,
       environment: 'jsdom',
       include: ['src/**/*.{test,spec}.{ts,tsx}'],
+      setupFiles: ['src/test-utils/setup.ts'],
       exclude: ['.claude/**', 'dist/**', 'node_modules/**'],
     },
   }

@@ -17,7 +17,7 @@ import { createPartsLibrary, installedState, resetPartsLibraryForTests, type Par
 import { partTypeById } from '../partTypes'
 import type { PartManifest } from '../manifest/partManifest'
 import { PART_MANIFEST_VERSION } from '../manifest/vocabulary'
-import { createMemoryCache, PARTS_BASE_URL, searchParts, TRUSTED_KEYS, type IndexPart } from '../remote'
+import { createMemoryCache, PARTS_BASE_URL, searchParts, type IndexPart } from '../remote'
 import { fakeWebp } from '../remote/__tests__/testKit'
 import {
   collectSavedParts,
@@ -401,10 +401,10 @@ describe('what must not load', () => {
   })
 })
 
-describe('production stays dormant', () => {
-  it('ships with no parts host and no trusted key, and a default library never makes a request', async () => {
+describe('with no parts host', () => {
+  it('a default library never makes a request (the test suite runs this way)', async () => {
+    // src/test-utils/setup.ts blanks the shipped host for every test file.
     expect(PARTS_BASE_URL).toBe('')
-    expect(TRUSTED_KEYS).toHaveLength(0)
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const xhr = vi.spyOn(XMLHttpRequest.prototype, 'open')
     const beacon = typeof navigator.sendBeacon === 'function' ? vi.spyOn(navigator, 'sendBeacon') : null

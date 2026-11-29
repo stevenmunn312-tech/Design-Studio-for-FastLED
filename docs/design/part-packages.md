@@ -29,9 +29,11 @@ was downloaded.
 
 ## Trusted keys and rotation
 
-- `trustedKeys.ts` lists `{ keyId, publicKey }` (raw 32 bytes, base64url). It
-  ships **empty** until a production key exists, and `PARTS_BASE_URL` ships
-  empty too, so a production build fetches nothing.
+- `trustedKeys.ts` lists `{ keyId, publicKey }` (raw 32 bytes, base64url): the
+  primary `dsf-parts-1` and the cold backup `dsf-parts-2`. `PARTS_BASE_URL` is
+  the live host. An empty base URL fetches nothing; the test suite runs that
+  way. Hosting, key custody and the publishing steps are in [parts
+  publishing](../release/parts-publishing.md).
 - The index payload may announce `keys: { add: [{ keyId, publicKey }], retire:
   [keyId] }`. The client honours it only after the index envelope verified
   against an already-trusted key. Additions apply first; retirements apply in

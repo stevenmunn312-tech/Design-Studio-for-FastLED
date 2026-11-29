@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { base64urlDecode, base64urlEncode } from '../base64url'
 import { createMemoryCache, createIndexedDbCache } from '../cache'
 import { createPartsClient, type ManifestValidation } from '../client'
@@ -101,8 +101,18 @@ describe('base64url', () => {
 })
 
 describe('shipped configuration', () => {
-  it('trusts no key and fetches from nowhere until configured', () => {
-    expect(TRUSTED_KEYS).toHaveLength(0)
+  it('ships the live parts host and two distinct trusted keys', async () => {
+    const shipped = await vi.importActual<typeof import('../trustedKeys')>('../trustedKeys')
+    expect(shipped.PARTS_BASE_URL).toBe('https://parts.designstudioforfastled.com/')
+    // A primary and a cold backup, so a lost key rotates out without a release.
+    expect(shipped.TRUSTED_KEYS.map((k) => k.keyId)).toEqual(['dsf-parts-1', 'dsf-parts-2'])
+    expect(new Set(shipped.TRUSTED_KEYS.map((k) => k.publicKey)).size).toBe(2)
+    for (const key of shipped.TRUSTED_KEYS) expect(base64urlDecode(key.publicKey)?.length).toBe(32)
+    expect(TRUSTED_KEYS).toEqual(shipped.TRUSTED_KEYS)
+  })
+
+  it('reaches no host from the test suite', () => {
+    // src/test-utils/setup.ts blanks the host for every test file.
     expect(PARTS_BASE_URL).toBe('')
   })
 
