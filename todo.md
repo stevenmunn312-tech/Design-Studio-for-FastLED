@@ -25,8 +25,9 @@ bench row passes.
 
 - [x] Parts host and signing keys: R2 bucket, two trusted keys, empty signed
   index (`3ff6c7d4f`).
-- [ ] `parts.designstudioforfastled.com` connected; the live index fetched,
-  its CORS headers checked and its signature verified from the app.
+- [x] `parts.designstudioforfastled.com` connected (TLS 1.2 minimum); the live
+  index serves `Access-Control-Allow-Origin: *`, and the app's parts client
+  loads and verifies it (0 parts, 58 categories), 2026-11-29.
 
 **A. LED products and a level shifter (data and render, no code expected)**
 
