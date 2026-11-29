@@ -561,6 +561,8 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           width={776}
           powerBelow={showPowerDistribution}
           twelveVolt={usesTwelveVolt}
+          // Only with no 5 V output: a 5 V zone then powers the shifter, as the connection list says.
+          ledTwelveVolt={outputLayouts.length > 0 && outputLayouts.every((layout) => Number(layout.item.facts.nominalVoltage ?? 5) > 5.5)}
           battery={Boolean(plan.battery)}
         />
       )}

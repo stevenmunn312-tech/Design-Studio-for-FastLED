@@ -43,7 +43,7 @@ const LED_PARTS = Object.values(PART_CATALOGUE).filter((entry) => entry.ledOutpu
 afterEach(() => resetRegisteredPartsForTests())
 
 describe('LED product facts in the readers', () => {
-  it('give a named bundled part the same draw as the Custom node with its properties, except HUB75', () => {
+  it('give a named bundled part its own datasheet draw on the rail its chipset runs from', () => {
     for (const entry of LED_PARTS) {
       const spec = entry.ledOutput!
       const stamped = stampLedProduct({ form: 'strip', ledCount: 10 }, entry.partId)!
@@ -54,7 +54,11 @@ describe('LED product facts in the readers', () => {
         expect(custom.maPerLed).toBe(1)
         expect(named).toEqual({ volts: 5, maPerLed: 1.62 })
       } else {
-        expect(named, entry.partId).toEqual(custom)
+        // The product's own datasheet figure, on the rail its chipset runs from. A 12 V
+        // WS2811 bullet pixel (one LED) draws less than the Custom WS2811 figure, which
+        // assumes a strip's three-LED segment.
+        expect(named, entry.partId).toEqual({ volts: spec.supplyVolts, maPerLed: spec.fullWhiteMa })
+        expect(named.volts, entry.partId).toBe(custom.volts)
       }
       expect(ledSupplyVolts(stamped.chipset, entry.partId)).toBe(ledSupplyVolts(stamped.chipset))
     }
@@ -172,18 +176,39 @@ describe('validation of a named LED output', () => {
     })], 'bundled')
     const twelve = node('out', 'MatrixOutput', stampLedProduct({ form: 'strip', ledCount: 30 }, 'acme-12v-strip')!)
     const supply = (voltage: number) => node('psu', 'PowerSupply', { voltage, ratedCurrentA: 10 })
-    const onFive = diag([node('b', 'Board'), twelve, supply(5)], 'out-led-product-supply')
+    const onFive = diag([node('b', 'Board'), twelve, supply(5)], 'out-led-supply-voltage')
     expect(onFive).toMatchObject({ severity: 'error', category: 'power' })
     expect(onFive?.message).toContain('will not light')
     expect(onFive?.fix).toContain('12 V')
-    expect(diag([node('b', 'Board'), twelve, supply(12)], 'out-led-product-supply')).toBeUndefined()
+    expect(diag([node('b', 'Board'), twelve, supply(12)], 'out-led-supply-voltage')).toBeUndefined()
     const five = node('out', 'MatrixOutput', stampLedProduct({ form: 'strip', ledCount: 30 }, 'ws2812b-strip')!)
-    expect(diag([node('b', 'Board'), five, supply(12)], 'out-led-product-supply')?.message).toContain('damage')
+    expect(diag([node('b', 'Board'), five, supply(12)], 'out-led-supply-voltage')?.message).toContain('damage')
     // No supply entered: nothing to compare against.
-    expect(diag([node('b', 'Board'), twelve], 'out-led-product-supply')).toBeUndefined()
-    // A Custom output is not judged here.
-    const custom = node('out', 'MatrixOutput', { form: 'strip', ledCount: 30, chipset: 'WS2815' })
-    expect(diag([node('b', 'Board'), custom, supply(5)], 'out-led-product-supply')).toBeUndefined()
+    expect(diag([node('b', 'Board'), twelve], 'out-led-supply-voltage')).toBeUndefined()
+  })
+
+  it('judges a Custom output by its chipset: a WS2815 on 5 V and a WS2812B on 12 V', () => {
+    const supply = (voltage: number) => node('psu', 'PowerSupply', { voltage, ratedCurrentA: 10 })
+    const ws2815 = node('out', 'MatrixOutput', { form: 'strip', ledCount: 30, chipset: 'WS2815' })
+    expect(diag([node('b', 'Board'), ws2815, supply(5)], 'out-led-supply-voltage')?.message).toContain('will not light')
+    expect(diag([node('b', 'Board'), ws2815, supply(12)], 'out-led-supply-voltage')).toBeUndefined()
+    const ws2812b = node('out', 'MatrixOutput', { form: 'strip', ledCount: 30, chipset: 'WS2812B' })
+    expect(diag([node('b', 'Board'), ws2812b, supply(12)], 'out-led-supply-voltage')?.message).toContain('damage')
+  })
+
+  it('refuses a 12 V strip on a 5 V rail converter, and leaves a controller buck out of it', () => {
+    const supply = node('psu', 'PowerSupply', { voltage: 12, ratedCurrentA: 10 })
+    const ws2815 = node('out', 'MatrixOutput', { form: 'strip', ledCount: 30, chipset: 'WS2815' })
+    const sd100 = node('conv', 'PowerConverter', { partId: 'mean-well-sd-100a-5', sourceVoltage: 12 })
+    const card = diag([node('b', 'Board'), ws2815, supply, sd100], 'out-led-rail-converter')
+    expect(card).toMatchObject({ severity: 'error', category: 'power' })
+    expect(card?.message).toContain('5 V LED rail')
+    // The 12 V supply sits upstream of the converter: no second card about it.
+    expect(diag([node('b', 'Board'), ws2815, supply, sd100], 'out-led-supply-voltage')).toBeUndefined()
+    // An LM2596 powering the board makes no LED rail: the supply is still judged.
+    const buck = node('buck', 'PowerConverter', { partId: 'lm2596-buck-module', sourceVoltage: 12 })
+    expect(diag([node('b', 'Board'), ws2815, supply, buck], 'out-led-rail-converter')).toBeUndefined()
+    expect(diag([node('b', 'Board'), ws2815, node('psu', 'PowerSupply', { voltage: 5, ratedCurrentA: 10 }), buck], 'out-led-supply-voltage')).toBeDefined()
   })
 })
 

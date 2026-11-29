@@ -85,6 +85,7 @@ import type { LedDriverChoice } from '../build/ledDrivers'
 import { isHardwareManagedSignalNodeType, ledPitchMm } from '../build/hardware'
 import { partOptionsFor, resolvePartIdentity } from '../build/parts/partOptions'
 import { ledProductDiagnostics } from './ledProductValidation'
+import { ledRailDiagnostics } from './ledRailValidation'
 import { describeUnresolved, unknownPartId, unresolvedNodeLabel, unresolvedNodes, withoutUnresolved } from '../build/parts/partResolution'
 import { displayHasTouch, partById } from '../build/parts/partCatalogue'
 import { designControlBundle } from '../state/displays/designControlBundle'
@@ -4819,7 +4820,8 @@ export function buildGraphDiagnostics(
         nodeIds: [matrixOutput.id], nodeLabel: nodeLabel(matrixOutput),
       })
     })
-    diagnostics.push(...ledProductDiagnostics(matrixOutput, nodes, nodeLabel(matrixOutput)))
+    diagnostics.push(...ledProductDiagnostics(matrixOutput, nodeLabel(matrixOutput)))
+    diagnostics.push(...ledRailDiagnostics(matrixOutput, nodes, nodeLabel(matrixOutput)))
     // Two LEDs closer than the tape's pitch cannot both sit where a custom
     // list puts them. The layout still lights, so this is a warning.
     const positioned = stringPositions(props)

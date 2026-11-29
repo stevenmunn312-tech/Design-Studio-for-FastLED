@@ -1,0 +1,51 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.superlightingled.com/dc12v-ws2815-upgraded-ws2812b-5m-300-leds-individually-addressable-digital-strip-lights-dual-signal-wires-waterproof-dream-color-programmable-5050-rgb-flexible-led-ribbon-light-p-2133.html (12 mm wide PCB, 60 LEDs per metre, 5 m reels of 300 LEDs, +12V / DI / BI / GND)"
+    },
+    {
+      "facts": [
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/0023/2960/8292/files/WS2815_RGBIC_LED_Strip.pdf (BTF-Lighting WS2815 strip: 12 V, 60 LEDs/m, cut at every LED, BI tied to ground at the first pixel; 8 W/m maximum at 60/m)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://coolcomponents.co.uk/products/ws2815-digital-addressable-led-strip-60-leds-m-1m-adafruit-neopixel-compatible (15 W/m maximum at 60 LEDs/m, the highest published figure found; fullWhiteMa is planned above every listing at 25 mA a pixel, 18 W/m, the app's WS2815 figure, so no seller's strip is undersized)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.ledyilighting.com/wp-content/uploads/2025/02/WS2815B-datasheet.pdf (WS2815B datasheet: 24-bit data sent green, red, blue)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "WS2815",
+    "colorOrder": "GRB",
+    "supplyVolts": 12,
+    "fullWhiteMa": 25,
+    "maxCount": 300,
+    "cutEvery": 1
+  },
+  "copy": {
+    "summary": "60 LEDs/m, cut to length · WS2815 · 12 V",
+    "wiringNote": "Runs from 12 V. Data goes to DI through the level shifter; tie BI to GND at the strip's first pixel."
+  }
+}

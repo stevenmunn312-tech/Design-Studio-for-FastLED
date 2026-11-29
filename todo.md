@@ -55,10 +55,9 @@ documents)**
 
 **C. Code work**
 
-- [ ] 12 V LEDs: a 12 V LED rail in the Build Diagram and power plan, then the
-  WS2815 strip, a WS2811 12 V strip and WS2811 12 mm bullet strings. The
-  firmware already drives both chipsets; the planner refuses 12 V one-wire
-  outputs today (`BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS`).
+- [x] 12 V LEDs: a 12 V LED rail in the Build Diagram and power plan, then the
+  WS2815 strip, a WS2811 12 V strip and WS2811 12 mm bullet strings
+  (experimental; [support matrix](docs/release/beta-support-matrix.md)).
 - [x] Mean Well LRS-350-5 and LRS-350-12 as catalogue supplies; a
   `PowerSupply` that names no part is still the user's own figures.
 

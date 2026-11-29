@@ -12,7 +12,8 @@ import {
   type GpioPropertyRequirement,
 } from '../state/nodeLibrary'
 import { boardByFqbn } from '../state/upload/uploadStore'
-import { controllerSettings } from './controllerSettings'
+import { controllerSettings, ledSupplyVolts } from './controllerSettings'
+import { PLANNED_ONE_WIRE_CHIPSETS, backupDataInput } from './power/ledRail'
 import { targetFamilyFromFqbn, type BuildTargetFamily } from './buildProfile'
 import {
   boardPinForGpio,
@@ -226,12 +227,14 @@ const BUILD_DIAGRAM_SUPPORTED_NODE_TYPES = new Set([
   'TouchInput',
 ])
 
-const BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS = new Set([
-  'WS2812B',
-  'SK6812',
-  'SK6812-RGBW',
-  'NEOPIXEL',
-])
+/**
+ * The Stereo VU Meter's reviewed wiring is a pair of 5 V rails; its 12 V
+ * equivalents are not planned. LED outputs take every chipset in
+ * `PLANNED_ONE_WIRE_CHIPSETS`, 12 V included.
+ */
+const STEREO_VU_ONE_WIRE_CHIPSETS = new Set(
+  [...PLANNED_ONE_WIRE_CHIPSETS].filter((chipset) => ledSupplyVolts(chipset) === 5),
+)
 
 /** A pin count in words, for the few sentences that spell one out (a keypad's rows and columns). */
 const NUMBER_WORDS: readonly string[] = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
@@ -256,12 +259,8 @@ function matrixOutputLabel(node: StudioNode, ordinal: number, count: number): st
   return count > 1 ? `${label} ${ordinal}` : label
 }
 
-/**
- * Every addressable chipset the planner draws runs on the 5 V rail; the
- * one-wire set it accepts (`BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS`) says so by
- * name, and a 12 V strip (WS2815) is refused there before any voltage is read.
- */
-const ONE_WIRE_NOMINAL_VOLTAGE = 5
+/** A Stereo VU rail is always a 5 V rail (`STEREO_VU_ONE_WIRE_CHIPSETS`). */
+const STEREO_VU_NOMINAL_VOLTAGE = 5
 
 /**
  * SDA and SCL are driven low and released by the controller, so each needs an
@@ -678,9 +677,11 @@ function buildMatrixOutputItem(node: StudioNode, ordinal: number, count: number,
   const pixelCount = outputLedTotal(props)
   const chipset = String(props.chipset ?? 'WS2812B')
   const extender = dataLinkSpec(props)
-  const chipsetReasons = BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS.has(chipset)
+  const chipsetReasons = PLANNED_ONE_WIRE_CHIPSETS.has(chipset)
     ? []
     : [`${chipset} needs a dedicated Build Diagram signal and power profile before physical wiring can be generated.`]
+  const product = ledProductOf(props)
+  const backupData = backupDataInput(chipset)
   // A named part this version lacks is held, never drawn as Custom or Direct.
   const unknownAccessories = unknownAccessoryParts('MatrixOutput', props).map((part) => unknownAccessoryReason(part.property, part.id))
   // A positioned string carries its shape and its physical span, so the
@@ -706,7 +707,7 @@ function buildMatrixOutputItem(node: StudioNode, ordinal: number, count: number,
       + (extender ? ' · differential link' : ''),
     sourceNodeId: node.id,
     sourceNodeType: node.data.nodeType,
-    supported: BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS.has(chipset) && unknownAccessories.length === 0,
+    supported: PLANNED_ONE_WIRE_CHIPSETS.has(chipset) && unknownAccessories.length === 0,
     pins: pinUses,
     facts: {
       width,
@@ -720,7 +721,11 @@ function buildMatrixOutputItem(node: StudioNode, ordinal: number, count: number,
       chipset,
       ...(unknownAccessories.length > 0 ? { unknownParts: unknownAccessories } : {}),
       // The named LED product, so the electrical plan reads its voltage and current.
-      ...(ledProductOf(props) ? { ledPartId: ledProductOf(props)!.partId } : {}),
+      ...(product ? { ledPartId: product.partId } : {}),
+      // A 12 V WS2811 strip lights three LEDs per addressed pixel.
+      ...(product?.spec.ledsPerPixel && product.spec.ledsPerPixel > 1 ? { ledsPerPixel: product.spec.ledsPerPixel } : {}),
+      // A WS2815's backup data input, tied to ground at the strip's first pixel.
+      ...(backupData ? { backupDataInput: backupData } : {}),
       ...(positioned && mmPerUnit && span ? {
         positions: positioned.points,
         positionCanvas: { width: positioned.canvasW, height: positioned.canvasH },
@@ -733,7 +738,8 @@ function buildMatrixOutputItem(node: StudioNode, ordinal: number, count: number,
         dataLinkMaxDistanceMeters: extender.maxDistanceMeters,
         dataLinkConductors: extender.pairConductors,
       } : {}),
-      nominalVoltage: ONE_WIRE_NOMINAL_VOLTAGE,
+      // The LED rail: 5 V, or 12 V for a WS2811 or WS2815.
+      nominalVoltage: ledSupplyVolts(chipset, props.partId),
       desiredCurrentCapMa: powerCapMa,
     },
     reasons: chipsetReasons.length + unknownAccessories.length > 0 ? [...chipsetReasons, ...unknownAccessories] : undefined,
@@ -813,7 +819,7 @@ function buildStereoVuMeterItems(
   // A clocked 5 V rail draws like a clockless one and is wired the same way
   // plus a clock line, so the fixture rows accept the clocked chipsets too.
   const clocked = SPI_CHIPSETS.has(chipset)
-  const supported = BUILD_DIAGRAM_5V_ONE_WIRE_CHIPSETS.has(chipset) || clocked
+  const supported = STEREO_VU_ONE_WIRE_CHIPSETS.has(chipset) || clocked
   return (['left', 'right'] as const).map((side) => {
     const ledCount = counts[side]
     // Data first: the physical diagram draws an output's first pin as its
@@ -840,7 +846,7 @@ function buildStereoVuMeterItems(
         chipset,
         clocked,
         colorOrder: String(props.colorOrder ?? 'GRB'),
-        nominalVoltage: ONE_WIRE_NOMINAL_VOLTAGE,
+        nominalVoltage: STEREO_VU_NOMINAL_VOLTAGE,
         desiredCurrentCapMa: capMaPerLed == null ? null : Math.round(capMaPerLed * ledCount),
         pairedFixtureId: node.id,
       },

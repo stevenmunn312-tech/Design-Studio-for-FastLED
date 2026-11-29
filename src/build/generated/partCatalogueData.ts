@@ -10795,6 +10795,161 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     "padHoleRadiusPx": 6.2,
     "supplyRail": "v3v3"
   },
+  "ws2811-bullet-string-12mm": {
+    "manifestVersion": 1,
+    "partId": "ws2811-bullet-string-12mm",
+    "label": "WS2811 12 mm bullet pixel string, 12 V, IP68",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 250.0,
+      "height": 44.0
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V data on a 12 V supply",
+    "pinLabelsLeftToRight": [
+      "12V",
+      "DIN",
+      "GND"
+    ],
+    "notes": [
+      "The input end of a 50-pixel string: the three-core input lead, then three 12 mm IP68 bullet pixels about 100 mm apart.",
+      "Each bullet holds one WS2811 IC and one RGB LED behind a diffused dome; the flange snaps into a 12 mm hole.",
+      "Conductors: red +12V, green data, blue GND. Colours vary between makers; check the string's own label.",
+      "Runs from 12 V; the data line is 5 V logic, so a 3.3 V controller still needs a 5 V level shifter."
+    ],
+    "render": {
+      "file": "parts/ws2811-bullet-string-12mm.webp",
+      "widthPx": 1200,
+      "heightPx": 218,
+      "pxPerMm": 4.768
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-strips"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "render",
+          "ledOutput",
+          "notes"
+        ],
+        "ref": "https://all-spares.com/en/led-rgb-pixel-module-50-pcs-ws2811-dc-12-v-12-mm-ip68 (50 pixels a string, WS2811, DC 12 V, 12 mm diameter, IP68, 0.3 W per pixel: 25 mA at 12 V)"
+      },
+      {
+        "facts": [
+          "ledOutput",
+          "render"
+        ],
+        "ref": "https://store.lightorama.com/products/rgb-strings-12v-50-count-bullet-4-lor-end-connector (12 V 50-count bullet string, 4 in (100 mm) between pixels)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://kno.wled.ge/basics/compatible-led-strips/ (WS2811 is the IC in IP68 sealed 12 mm pixel strings; one IC drives one RGB LED, whose outputs take data in R, G, B order; makers vary, so the colour order stays editable)"
+      }
+    ],
+    "copy": {
+      "summary": "50 bullet pixels · WS2811 · 12 V · IP68",
+      "wiringNote": "Runs from 12 V. Check the string's wire colours on its label; strings are often joined end to end, so add one output per string or raise the count in steps of 50."
+    },
+    "ledOutput": {
+      "form": "strip",
+      "pitchMm": 100.0,
+      "chipset": "WS2811",
+      "colorOrder": "RGB",
+      "supplyVolts": 12,
+      "fullWhiteMa": 25,
+      "count": 50
+    }
+  },
+  "ws2811-strip-12v-60": {
+    "manifestVersion": 1,
+    "partId": "ws2811-strip-12v-60",
+    "label": "WS2811 12 V strip — 2 pixels of 3 LEDs at 60 LEDs/m",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 100.0,
+      "height": 10.0
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V data on a 12 V supply",
+    "pinLabelsLeftToRight": [
+      "12V",
+      "DIN",
+      "GND"
+    ],
+    "notes": [
+      "Two addressed pixels of a 10 mm wide 12 V WS2811 strip: 60 LEDs per metre, 20 pixels per metre.",
+      "Each pixel is a 50 mm segment of three plain RGB 5050 LEDs in series, driven by one WS2811 IC; cut only at the marks between segments.",
+      "Three pads at every cut: +12V, DIN and GND.",
+      "Runs from 12 V; the data line is 5 V logic, so a 3.3 V controller still needs a 5 V level shifter."
+    ],
+    "render": {
+      "file": "parts/ws2811-strip-12v-60.webp",
+      "widthPx": 1200,
+      "heightPx": 127,
+      "pxPerMm": 11.92
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-strips"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "render",
+          "notes"
+        ],
+        "ref": "https://goknight.com/content/documentation/8PXB60-RGB-12V-B_DATASHEET.pdf (ENTTEC 12 V 60 LEDs/m pixel strip: 10 mm PCB, three-LED segments)"
+      },
+      {
+        "facts": [
+          "ledOutput",
+          "notes"
+        ],
+        "ref": "https://www.rose-lighting.com/products/60led-20pixels-ws2811-digital-led-strip-12v-mounted-inside-the-aluminium-profile/ (12 V WS2811 strip: 60 LEDs and 20 pixels per metre, one IC per three LEDs, cut per segment)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://simplelighting.co.uk/digital-pixel-led-strip-light-chasing-effect-ws2811-14-4w (12 V WS2811 strip, 14.4 W/m maximum, the highest published figure found: 1.2 A/m over 20 pixels is 60 mA a three-LED pixel; 5 m reels, 100 pixels)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://kno.wled.ge/basics/compatible-led-strips/ (12 V WS2811 strips address three-LED segments; the WS2811 IC's outputs take data in R, G, B order, and strip makers vary, so the colour order stays editable)"
+      }
+    ],
+    "copy": {
+      "summary": "60 LEDs/m, 3 a pixel · WS2811 · 12 V",
+      "wiringNote": "Runs from 12 V. One pixel is a 3-LED segment: set the LED count in pixels and cut only between segments."
+    },
+    "ledOutput": {
+      "form": "strip",
+      "pitchMm": 50.0,
+      "chipset": "WS2811",
+      "colorOrder": "RGB",
+      "supplyVolts": 12,
+      "fullWhiteMa": 60,
+      "maxCount": 100,
+      "cutEvery": 1,
+      "ledsPerPixel": 3
+    }
+  },
   "ws2812b-matrix-16x16": {
     "manifestVersion": 1,
     "partId": "ws2812b-matrix-16x16",
@@ -11578,6 +11733,87 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "supplyVolts": 5,
       "fullWhiteMa": 60,
       "maxCount": 150,
+      "cutEvery": 1
+    }
+  },
+  "ws2815-strip-60": {
+    "manifestVersion": 1,
+    "partId": "ws2815-strip-60",
+    "label": "WS2815 strip — 6 pixels at 60 LEDs/m, 12 V",
+    "category": "led-output",
+    "dimensionsMm": {
+      "width": 100.2,
+      "height": 12.0
+    },
+    "manufacturer": "generic",
+    "logicVoltage": "5 V data on a 12 V supply",
+    "pinLabelsLeftToRight": [
+      "12V",
+      "DI",
+      "BI",
+      "GND"
+    ],
+    "notes": [
+      "Six-pixel run of a 12 mm wide WS2815 strip at 60 LEDs per metre; cut at the 16.7 mm marks.",
+      "Four pads at every cut, top to bottom: +12V, DI (data), BI (backup data) and GND.",
+      "Tie BI to GND at the strip's first pixel; each pixel's BI then follows the previous pixel's data, so one dead pixel does not darken the rest.",
+      "Runs from 12 V; the data line is 5 V logic, so a 3.3 V controller still needs a 5 V level shifter."
+    ],
+    "render": {
+      "file": "parts/ws2815-strip-60.webp",
+      "widthPx": 1200,
+      "heightPx": 151,
+      "pxPerMm": 11.896
+    },
+    "revision": 1,
+    "partTypes": [
+      "MatrixOutput"
+    ],
+    "categories": [
+      "led-strips"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "render",
+          "notes"
+        ],
+        "ref": "https://www.superlightingled.com/dc12v-ws2815-upgraded-ws2812b-5m-300-leds-individually-addressable-digital-strip-lights-dual-signal-wires-waterproof-dream-color-programmable-5050-rgb-flexible-led-ribbon-light-p-2133.html (12 mm wide PCB, 60 LEDs per metre, 5 m reels of 300 LEDs, +12V / DI / BI / GND)"
+      },
+      {
+        "facts": [
+          "ledOutput",
+          "notes"
+        ],
+        "ref": "https://cdn.shopify.com/s/files/1/0023/2960/8292/files/WS2815_RGBIC_LED_Strip.pdf (BTF-Lighting WS2815 strip: 12 V, 60 LEDs/m, cut at every LED, BI tied to ground at the first pixel; 8 W/m maximum at 60/m)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://coolcomponents.co.uk/products/ws2815-digital-addressable-led-strip-60-leds-m-1m-adafruit-neopixel-compatible (15 W/m maximum at 60 LEDs/m, the highest published figure found; fullWhiteMa is planned above every listing at 25 mA a pixel, 18 W/m, the app's WS2815 figure, so no seller's strip is undersized)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://www.ledyilighting.com/wp-content/uploads/2025/02/WS2815B-datasheet.pdf (WS2815B datasheet: 24-bit data sent green, red, blue)"
+      }
+    ],
+    "copy": {
+      "summary": "60 LEDs/m, cut to length · WS2815 · 12 V",
+      "wiringNote": "Runs from 12 V. Data goes to DI through the level shifter; tie BI to GND at the strip's first pixel."
+    },
+    "ledOutput": {
+      "form": "strip",
+      "pitchMm": 16.7,
+      "chipset": "WS2815",
+      "colorOrder": "GRB",
+      "supplyVolts": 12,
+      "fullWhiteMa": 25,
+      "maxCount": 300,
       "cutEvery": 1
     }
   },

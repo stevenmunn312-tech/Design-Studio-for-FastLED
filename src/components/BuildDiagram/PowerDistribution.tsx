@@ -2,11 +2,13 @@
 // fuse block and the feed harness to each LED output.
 import { injectionLocation, type SupplyRecommendation, type ElectricalPlanSummary } from '../../build/power/electricalPlan'
 import { type FuseBlockCircuitCount, fuseBlockAllocations } from '../../build/power/powerDistribution'
+import { injectionCapacitorFor, railNetLabel } from '../../build/power/ledRail'
 import { partById, partRenderSrc } from '../../build/parts/partCatalogue'
 import { partOptionFor } from '../../build/parts/partOptions'
 import { POWER_SUPPLY_NODE_TYPE } from '../../state/peripherals/powerSupply'
 import psuRender from '../../assets/components/5v-psu-terminals.webp'
 import capacitorRender from '../../assets/components/panasonic-eeufr0j102b-1000uf.webp'
+import capacitor25vRender from '../../assets/components/panasonic-eeufr1e102-1000uf-25v.webp'
 import fuseBlock2Render from '../../assets/components/fuse-block-2-circuit.webp'
 import fuseBlock4Render from '../../assets/components/fuse-block-4-circuit.webp'
 import fuseBlock6Render from '../../assets/components/fuse-block-6-circuit.webp'
@@ -286,6 +288,21 @@ function leftRailGeometry(leftColumnFeedCount: number) {
   return (rank: number) => Math.round(LEFT_RAIL_X - (rank * step))
 }
 
+/**
+ * The bulk capacitor drawn on each feed: the part `injectionCapacitorFor`
+ * names for the zone's rail, so the picture prints the voltage the plan asks
+ * for. A rail with no reviewed part draws none.
+ */
+function zoneCapacitor(volts: number) {
+  const capacitor = injectionCapacitorFor(volts)
+  if (!capacitor) return undefined
+  return {
+    ...capacitor,
+    render: capacitor.ratedVolts >= 25 ? capacitor25vRender : capacitorRender,
+    renderId: capacitor.ratedVolts >= 25 ? 'panasonic-eeufr1e102-1000uf-25v' : 'panasonic-eeufr0j102b-1000uf',
+  }
+}
+
 export function PowerDistributionSections({ plan, bands, shadowFilter }: {
   plan: ElectricalPlanSummary
   bands: PowerZoneBand[]
@@ -331,6 +348,10 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
       const mainFuseText = supply.trunk.mainFuse.ratingMa ? formatAmps(supply.trunk.mainFuse.ratingMa) : 'RATED'
       const trunkWireText = supply.trunk.conductor ? `AWG ${supply.trunk.conductor.awg}` : 'WIRE TBD'
       const psuGround = terminals.outputGround
+      // The zone's LED rail: +5V, or +12V for a WS2811 or WS2815 zone.
+      const rail = railNetLabel(supply.voltage)
+      const railKind = supply.voltage > 5.5 ? 'v12' as const : 'v5' as const
+      const capacitor = zoneCapacitor(supply.voltage)
       // A four-terminal converter often prints OUT+ immediately left of OUT-.
       // Drop the positive lead below both pads before heading right so it does
       // not run through the negative terminal on its way to the trunk riser.
@@ -405,7 +426,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
             ? `${supply.converter.source.kind === 'battery' ? `${supply.converter.source.minV}-${supply.converter.source.ceilingV} V BATT` : `${supply.converter.sourceVoltage} V IN`} · 5 V OUT · ${formatAmps(supply.converter.deratedCurrentMa)} AT 40 °C`
             : supply.ownedSupply
               ? `${catalogueSupply ? catalogueSupply.label.toUpperCase() : 'YOUR SUPPLY'} ${supply.ownedSupply.voltage} V · ${formatAmps(supply.ownedSupply.ratedCurrentMa)} · ${supply.ownedSupply.wattage} W · FULL WHITE ${formatAmps(supply.designCurrentMa)}`
-              : `5 V · ${formatAmps(supply.recommendedCurrentMa)} · ${supply.recommendedWattage} W`}
+              : `${supply.voltage} V · ${formatAmps(supply.recommendedCurrentMa)} · ${supply.recommendedWattage} W${supply.controllerInputMa ? ' · INCLUDES CONTROLLER BUCK' : ''}`}
         </text>
         <text data-main-fuse-label={supply.id} x="42" y="82" className={styles.physicalMetaLabel}>{`MAIN FUSE ${mainFuseText} · TRUNK ${trunkWireText}`}</text>
 
@@ -445,7 +466,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
             filter={shadowFilter}
           />
           <circle cx={psuPositive.x} cy={psuPositive.y} r="6" fill="#d84938" stroke="#f0a093" strokeWidth="2" data-terminal={`${supply.id}-positive`}>
-            <title>{supply.converter ? `Converter ${supply.converter.terminals.filter((terminal) => terminal.includes('+')).slice(-1)[0] ?? 'positive'} output` : catalogueSupply ? `PSU +V output terminal (${catalogueSupply.spec.outputV} V)` : 'PSU +5 V output terminal'}</title>
+            <title>{supply.converter ? `Converter ${supply.converter.terminals.filter((terminal) => terminal.includes('+')).slice(-1)[0] ?? 'positive'} output` : catalogueSupply ? `PSU +V output terminal (${catalogueSupply.spec.outputV} V)` : `PSU ${rail} output terminal`}</title>
           </circle>
           <circle cx={psuGround.x} cy={psuGround.y} r="6" fill="#202425" stroke="#f2c766" strokeWidth="2" data-terminal={`${supply.id}-ground`}>
             <title>{supply.converter ? `Converter ${supply.converter.terminals.filter((terminal) => terminal.includes('-')).slice(-1)[0] ?? 'negative'} output / common-ground bond` : 'PSU negative output terminal / common ground'}</title>
@@ -498,7 +519,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
         </g>}
 
         {/* Origin of the rails the level shifter and controller reach by shared-net symbol. */}
-        <NetStub x={RAIL_STUB_POSITIVE_X} y={RAIL_STUB_Y} kind="v5" direction="up" wireId={`${supply.id}-rail-positive`} />
+        <NetStub x={RAIL_STUB_POSITIVE_X} y={RAIL_STUB_Y} kind={railKind} direction="up" wireId={`${supply.id}-rail-positive`} />
         <NetStub x={RAIL_STUB_GROUND_X} y={RAIL_STUB_Y} kind="gnd" direction="up" wireId={`${supply.id}-rail-ground`} />
 
         <g data-fuse-value-schedule={`${supply.id}`}>
@@ -572,7 +593,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
 
         {/* Drawn after the block renders: the +5 V trunk ends on a stud inside
             the artwork and ground crosses it, so both read as wires over it. */}
-        <HoverWire tip={`${supply.converter ? 'Converter' : 'PSU'} zone ${supplyIndex + 1} +5 V · ${mainFuseText} main fuse, then ${trunkWireText} trunk to the fuse blocks`} data-wire={`${supply.id}-positive-bus`} data-wire-role="main-psu-positive" d={positiveBus} className={styles.mainPowerWire} />
+        <HoverWire tip={`${supply.converter ? 'Converter' : 'PSU'} zone ${supplyIndex + 1} ${rail} · ${mainFuseText} main fuse, then ${trunkWireText} trunk to the fuse blocks`} data-wire={`${supply.id}-positive-bus`} data-wire-role="main-psu-positive" d={positiveBus} className={styles.mainPowerWire} />
         {/* Main fuse, drawn over the trunk at the supply terminal where it is
             fitted: between the PSU artwork and the ground riser, which the
             positive run crosses on its way to the fuse blocks. */}
@@ -593,7 +614,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
           const feedLabel = `${destination} · ${formatAmps(injection.designCurrentMa)} · ${wireText} · 500 mm`
           return <HoverWire
             key={injection.id}
-            tip={`Fused +5 V · ${fuseText} fuse, circuit ${slot + 1} · ${feedLabel}`}
+            tip={`Fused ${rail} · ${fuseText} fuse, circuit ${slot + 1} · ${feedLabel}`}
             data-wire={`${injection.id}-fused-positive`}
             data-feed-column={isRightColumn ? 'right' : 'left'}
             data-feed-column-rank={columnRank}
@@ -651,10 +672,10 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
             >
               {feedLabel}
             </text>
-            <g data-terminal={`${injection.id}-capacitor`}>
+            {capacitor && <g data-terminal={`${injection.id}-capacitor`}>
               <image
-                data-component-render="panasonic-eeufr0j102b-1000uf"
-                href={capacitorRender}
+                data-component-render={capacitor.renderId}
+                href={capacitor.render}
                 x={CAPACITOR_X}
                 y={capacitorY}
                 width={CAPACITOR_WIDTH}
@@ -664,13 +685,13 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
               />
               <circle data-terminal={`${injection.id}-capacitor-positive`} cx={capacitorLeadX} cy={rowY} r="4" fill="#d84938" stroke="#ffd1d7" />
               <circle data-terminal={`${injection.id}-capacitor-negative`} cx={capacitorLeadX} cy={groundRowY} r="4" fill="#202425" stroke="#f2c766" />
-              <title>Panasonic EEUFR0J102B · 1000 µF, 6.3 V · positive lead to fused +5 V, striped negative lead to common ground</title>
-            </g>
-            <text x={FEED_LABEL_X} y={rowY - 22} className={styles.physicalWireLabel}>1000 µF · 6.3 V · STRIPED LEAD TO GND</text>
+              <title>{`${capacitor.partNumber} · ${capacitor.rating} · positive lead to fused ${rail}, striped negative lead to common ground`}</title>
+            </g>}
+            <text x={FEED_LABEL_X} y={rowY - 22} className={styles.physicalWireLabel}>{capacitor ? `${capacitor.rating.replace(', ', ' · ')} · STRIPED LEAD TO GND` : `NO REVIEWED CAPACITOR FOR ${supply.voltage} V`}</text>
             {/* Polarity is carried by the wire colours, the legend and the
                 capacitor note, so the pair stays free of per-row pin text. */}
             <circle cx={LED_TERMINAL_X} cy={rowY} r="6" fill="#d84938" stroke="#f0a093" data-terminal={`${injection.id}-led-positive`}>
-              <title>{injection.outputTitle} +5 V injection · {injection.role.toUpperCase()} @ {injectionLocation(injection)}</title>
+              <title>{`${injection.outputTitle} ${rail} injection · ${injection.role.toUpperCase()} @ ${injectionLocation(injection)}`}</title>
             </circle>
             <circle cx={LED_TERMINAL_X} cy={groundRowY} r="6" fill="#202425" stroke="#aeb6b7" data-terminal={`${injection.id}-led-ground`}>
               <title>{injection.outputTitle} ground return · {injection.role.toUpperCase()} @ {injectionLocation(injection)}</title>

@@ -10,6 +10,7 @@ import { chargerUsesCellPads, protectionPads } from '../state/peripherals/batter
 import { levelShifterSpec } from '../state/peripherals/levelShifter'
 import { conductorCountWord, conductorPhrase } from '../state/peripherals/pixelDataExtender'
 import { uartPlayerSpec, uartPlayerSupplyLabel } from '../state/peripherals/dfPlayer'
+import { backupDataInput, injectionCapacitorFor, railNetLabel } from './power/ledRail'
 
 export interface BuildConnectionRow {
   from: string
@@ -50,7 +51,12 @@ function supplyLabelFor(plan: ElectricalPlanSummary, supplyId: string): string {
   const supply = plan.totals?.supplies.find((candidate) => candidate.id === supplyId)
   return supply?.converter
     ? `${supply.converter.label} zone ${supplyNumber(supplyId)}`
-    : `5 V PSU ${supplyNumber(supplyId)}`
+    : `${supply?.voltage ?? 5} V PSU ${supplyNumber(supplyId)}`
+}
+
+/** A capacitor as the exports spell it: ASCII "uF", for a CSV opened anywhere. */
+function capacitorText(volts: number): string {
+  return injectionCapacitorFor(volts)?.rating.replace('µ', 'u') ?? `1000 uF, rated for at least ${volts * 2} V`
 }
 
 function numberedTerminal(terminals: string[], index: number): string {
@@ -104,9 +110,15 @@ export function buildConnectionRows(
   const boardTerminal = (pin: HardwarePinUse) => boardPinLabelForUse(exactBoard, pin)
   const includedOutputIds = new Set(outputs.map((output) => output.id))
   const includedPlanOutputs = plan.outputs.filter((output) => includedOutputIds.has(output.itemId))
+  // The level shifter and a data link's transmitter take 5 V logic power: a
+  // 5 V zone's fuse block when there is one, else the controller's own 5 V
+  // pin. A 12 V LED rail would destroy a 5 V logic chip.
+  const zoneVoltage = (supplyId: string | undefined) => plan.totals?.supplies.find((supply) => supply.id === supplyId)?.voltage ?? 5
   const logicSupplyId = includedPlanOutputs.flatMap((output) => output.injections)
-    .find((injection) => injection.supplyId)?.supplyId ?? 'supply-1'
-  const logicDistribution = `${supplyLabelFor(plan, logicSupplyId)} fuse-block distribution`
+    .find((injection) => injection.supplyId && zoneVoltage(injection.supplyId) <= 5.5)?.supplyId
+  const logicPower = logicSupplyId || includedPlanOutputs.every((output) => output.injections.every((injection) => !injection.supplyId))
+    ? { from: `${supplyLabelFor(plan, logicSupplyId ?? 'supply-1')} fuse-block distribution`, terminal: '+5V bus', purpose: '' }
+    : { from: controller, terminal: '5V / VIN', purpose: "; from the controller's 5 V rail, never the 12 V LED rail" }
   // The Board's one level shifter part, carried on its outputs. A part this version cannot read
   // never gets here: the manifest holds those outputs as unsupported, so no output row is drawn unshifted.
   const shifterSpec = levelShifterSpec(String(outputs[0]?.facts.levelShifterPartId ?? ''))
@@ -159,9 +171,13 @@ export function buildConnectionRows(
     const terminals = converterTerminals(supply.terminals)
     const fuse = `${supply.label} ${supply.inputFuse.ratingMa ? formatAmps(supply.inputFuse.ratingMa) : 'rated'} input fuse`
     const wire = supply.inputConductor ? `AWG ${supply.inputConductor.awg} copper` : 'rated copper'
-    rows.push({ from: source, fromTerminal: supply.source.kind === 'battery' ? '+BATT' : '+', to: fuse, toTerminal: 'Input', purpose: `Converter input positive, fused at the source; ${wire}` })
+    // On a 12 V LED build the buck shares the LED supply: it is tapped at that
+    // supply's terminals, ahead of the LED main fuse, through its own fuse.
+    const sharedSupply = supply.sourceSupplyId ? supplyLabelFor(plan, supply.sourceSupplyId) : undefined
+    const from = sharedSupply ?? source
+    rows.push({ from, fromTerminal: supply.source.kind === 'battery' ? '+BATT' : sharedSupply ? '+V' : '+', to: fuse, toTerminal: 'Input', purpose: `Converter input positive, fused at the source${sharedSupply ? ' terminal ahead of the LED main fuse' : ''}; ${wire}` })
     rows.push({ from: fuse, fromTerminal: 'Output', to: supply.label, toTerminal: terminals.inputPositive, purpose: `Converter input positive; ${wire}` })
-    rows.push({ from: source, fromTerminal: supply.source.kind === 'battery' ? 'P- / GND' : '-', to: supply.label, toTerminal: terminals.inputNegative, purpose: `Converter input negative; ${wire}` })
+    rows.push({ from, fromTerminal: supply.source.kind === 'battery' ? 'P- / GND' : sharedSupply ? '-V' : '-', to: supply.label, toTerminal: terminals.inputNegative, purpose: `Converter input negative; ${wire}` })
     rows.push({ from: supply.label, fromTerminal: terminals.outputPositive, to: controller, toTerminal: supply.powerInPinLabel ?? '5 V input', purpose: `Controller power at ${supply.outputVoltage} V${supply.adjustable ? "; set the converter's output before connecting" : ''}` })
     rows.push({ from: supply.label, fromTerminal: terminals.outputNegative, to: 'Common ground bus', toTerminal: 'GND', purpose: 'Converter negative; joins the controller and LED grounds' })
   } else if (battery?.output?.spec.output) {
@@ -252,6 +268,7 @@ export function buildConnectionRows(
     const resistor = `${item.title} 330 ohm data resistor`
     const extenderPartId = typeof item.facts.dataLinkPartId === 'string' ? item.facts.dataLinkPartId : ''
     const extenderLabel = extenderPartId ? (partById(extenderPartId)?.label ?? 'Pixel Data Extender TX/RX pair') : ''
+    const railVolts = Number(item.facts.nominalVoltage ?? 5)
     if (shifterSpec && channelPads) {
       rows.push({ from: controller, fromTerminal: boardTerminal(pin), to: shifter, toTerminal: channelPads.in, purpose: '3.3 V LED data' })
       rows.push({ from: shifter, fromTerminal: channelPads.out, to: resistor, toTerminal: 'Input', purpose: '5 V conditioned LED data' })
@@ -263,8 +280,10 @@ export function buildConnectionRows(
       rows.push({ from: `${item.title} ${extenderLabel} TX`, fromTerminal: 'A', to: `${item.title} ${extenderLabel} RX`, toTerminal: 'A', purpose: 'Twisted differential conductor A' })
       rows.push({ from: `${item.title} ${extenderLabel} TX`, fromTerminal: 'B', to: `${item.title} ${extenderLabel} RX`, toTerminal: 'B', purpose: 'Twisted differential conductor B' })
       rows.push({ from: `${item.title} ${extenderLabel} TX`, fromTerminal: 'GND', to: `${item.title} ${extenderLabel} RX`, toTerminal: 'GND', purpose: 'Twisted common-reference conductor; bond grounds even with separate supplies' })
-      rows.push({ from: logicDistribution, fromTerminal: '+5V bus', to: `${item.title} ${extenderLabel} TX`, toTerminal: '+', purpose: 'Transmitter power' })
-      rows.push({ from: `${item.title} LED-side 5 V distribution`, fromTerminal: '+5V', to: `${item.title} ${extenderLabel} RX`, toTerminal: '+', purpose: 'Receiver power; do not join separate supply positive outputs' })
+      rows.push({ from: logicPower.from, fromTerminal: logicPower.terminal, to: `${item.title} ${extenderLabel} TX`, toTerminal: '+', purpose: `Transmitter power${logicPower.purpose}` })
+      // The receiver runs from the LED side's own rail when its range takes it.
+      const receiverVolts = railVolts <= (partById(extenderPartId)?.pixelDataExtender?.supplyMaxV ?? 5) ? railVolts : 5
+      rows.push({ from: `${item.title} LED-side ${receiverVolts} V distribution`, fromTerminal: railNetLabel(receiverVolts), to: `${item.title} ${extenderLabel} RX`, toTerminal: '+', purpose: 'Receiver power; do not join separate supply positive outputs' })
       rows.push({
         from: `${item.title} ${extenderLabel} RX`, fromTerminal: 'DATA', to: item.title, toTerminal: 'DIN',
         purpose: outputPlan?.operatingCurrentCapMa != null
@@ -286,14 +305,16 @@ export function buildConnectionRows(
     const channelIndex = shifterSpec ? outputIndex % shifterSpec.channels : 0
     const sharedEnable = shifterSpec && channelPads && shifterSpec.channelPads.slice(0, channelIndex).some((pads) => pads.oe === channelPads.oe)
     if (shifterSpec && channelPads && !sharedEnable) rows.push({ from: shifter, fromTerminal: channelPads.oe, to: 'Common ground bus', toTerminal: 'GND', purpose: 'Enable level-shifter channel' })
+    const backup = backupDataInput(item.facts.chipset)
+    if (backup) rows.push({ from: item.title, fromTerminal: backup, to: item.title, toTerminal: 'GND', purpose: "Backup data input tied to ground at the strip's first pixel" })
   })
   if (outputs.length > 0) {
     rows.push({ from: controller, fromTerminal: 'GND', to: 'Common ground bus', toTerminal: 'GND', purpose: 'Common ground reference' })
     for (let chip = 1; shifterSpec && chip <= Math.ceil(outputs.length / shifterSpec.channels); chip += 1) {
-      rows.push({ from: logicDistribution, fromTerminal: '+5V bus', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.vccPad, purpose: 'Level-shifter power' })
+      rows.push({ from: logicPower.from, fromTerminal: logicPower.terminal, to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.vccPad, purpose: `Level-shifter power${logicPower.purpose}` })
       rows.push({ from: 'Common ground bus', fromTerminal: 'GND', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.gndPad, purpose: 'Level-shifter ground' })
       for (const pad of shifterSpec.tieHighPads ?? []) {
-        rows.push({ from: logicDistribution, fromTerminal: '+5V bus', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: pad, purpose: 'Tie high (sets the data direction or holds an unused input)' })
+        rows.push({ from: logicPower.from, fromTerminal: logicPower.terminal, to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: pad, purpose: 'Tie high (sets the data direction or holds an unused input)' })
       }
       for (const pad of shifterSpec.tieLowPads ?? []) {
         rows.push({ from: 'Common ground bus', fromTerminal: 'GND', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: pad, purpose: 'Tie low (an unused input must not float)' })
@@ -325,7 +346,8 @@ export function buildConnectionRows(
       if (converter.isolated && terminals.frameGround) rows.push({ from: 'Protective earth / metal enclosure', fromTerminal: 'PE', to: supplyLabel, toTerminal: terminals.frameGround, purpose: converter.source.kind === 'battery' ? 'Converter case bond; battery has no protective earth' : 'Converter case protective-earth bond' })
       rows.push({ from: supplyLabel, fromTerminal: terminals.outputNegative, to: distribution, toTerminal: 'Common negative bus', purpose: converter.isolated ? 'Isolated output return; bond to common ground at this distribution point' : 'Common-negative converter return' })
     }
-    rows.push({ from: supplyLabel, fromTerminal: supply.converter ? converterTerminals(supply.converter.terminals).outputPositive : '+5V', to: mainFuse, toTerminal: 'Input', purpose: `DC supply positive; fuse at the supply terminal, ${trunkWire} copper` })
+    const rail = railNetLabel(supply.voltage)
+    rows.push({ from: supplyLabel, fromTerminal: supply.converter ? converterTerminals(supply.converter.terminals).outputPositive : rail, to: mainFuse, toTerminal: 'Input', purpose: `DC supply positive; fuse at the supply terminal, ${trunkWire} copper` })
     rows.push({ from: mainFuse, fromTerminal: 'Output', to: distribution, toTerminal: 'Positive input stud', purpose: `Protected ${trunkWire} trunk, ${supply.trunk.oneWayLengthMm} mm` })
     if (!supply.converter) {
       rows.push({ from: supplyLabel, fromTerminal: 'GND', to: distribution, toTerminal: 'Common negative bus', purpose: `DC supply return, ${trunkWire} copper` })
@@ -333,18 +355,18 @@ export function buildConnectionRows(
     for (const injection of supplyInjections) {
       const destination = `${injection.outputTitle} ${injection.role} injection @ ${injectionLocation(injection)}`
       const fuse = `${destination} ${injection.fuse.ratingMa ?? 'rated'} mA branch fuse`
-      const capacitor = `${destination} 1000 uF 6.3 V electrolytic capacitor`
-      rows.push({ from: distribution, fromTerminal: '+5V bus', to: fuse, toTerminal: 'Input', purpose: `${injection.designCurrentMa} mA protected branch` })
+      const capacitor = `${destination} ${capacitorText(supply.voltage).replace(',', '')} electrolytic capacitor`
+      rows.push({ from: distribution, fromTerminal: `${rail} bus`, to: fuse, toTerminal: 'Input', purpose: `${injection.designCurrentMa} mA protected branch` })
       rows.push({ from: fuse, fromTerminal: 'Output', to: capacitor, toTerminal: '+', purpose: 'Fused capacitor positive' })
       rows.push({ from: distribution, fromTerminal: 'Common negative bus', to: capacitor, toTerminal: '-', purpose: 'Capacitor negative and branch return' })
-      rows.push({ from: capacitor, fromTerminal: '+', to: destination, toTerminal: '+5V', purpose: `Power injection via ${injection.conductor ? `AWG ${injection.conductor.awg}` : 'rated'} copper pair` })
+      rows.push({ from: capacitor, fromTerminal: '+', to: destination, toTerminal: rail, purpose: `Power injection via ${injection.conductor ? `AWG ${injection.conductor.awg}` : 'rated'} copper pair` })
       rows.push({ from: capacitor, fromTerminal: '-', to: destination, toTerminal: 'GND', purpose: 'Power-injection return' })
     }
   }
   const includedSupplyIds = [...new Set(includedInjections.map((injection) => injection.supplyId).filter(Boolean))]
   for (const supplyId of includedSupplyIds.slice(1)) {
     const converter = plan.totals?.supplies.find((supply) => supply.id === supplyId)?.converter
-    rows.push({ from: supplyLabelFor(plan, String(supplyId)), fromTerminal: converter ? converterTerminals(converter.terminals).outputNegative : 'GND', to: 'Common ground bus', toTerminal: 'GND', purpose: 'Shared data-reference ground; keep +5 V zones isolated' })
+    rows.push({ from: supplyLabelFor(plan, String(supplyId)), fromTerminal: converter ? converterTerminals(converter.terminals).outputNegative : 'GND', to: 'Common ground bus', toTerminal: 'GND', purpose: 'Shared data-reference ground; keep each zone\'s positive rail isolated' })
   }
   return rows
 }
@@ -483,7 +505,10 @@ export function buildBomRows(
           status: converter.inputConductor ? 'calculated' : 'unresolved',
         })
       } else {
-        rows.push({ quantity: '1', item: `Recommended 5 V DC power supply ${supplyNumber(supply.id)}`, specification: `5 V, ${formatAmps(supply.recommendedCurrentMa)}, ${supply.recommendedWattage} W continuous; ${sizingBasis}`, status: 'calculated' })
+        const controllerShare = supply.controllerInputMa
+          ? `; includes the controller converter's ${formatAmps(supply.controllerInputMa)} rated input`
+          : ''
+        rows.push({ quantity: '1', item: `Recommended ${supply.voltage} V DC power supply ${supplyNumber(supply.id)}`, specification: `${supply.voltage} V, ${formatAmps(supply.recommendedCurrentMa)}, ${supply.recommendedWattage} W continuous; ${sizingBasis}${controllerShare}`, status: 'calculated' })
       }
       const zone = supply.id.replace('supply-', '')
       const { mainFuse, conductor } = supply.trunk
@@ -513,7 +538,18 @@ export function buildBomRows(
         })
       }
     }
-    rows.push({ quantity: String(includedInjectionIds.size), item: 'Power-output electrolytic capacitor', specification: '1000 uF, 6.3 V, good-quality low-ESR radial electrolytic; one correctly polarized across +5 V and GND after every branch fuse', status: 'calculated' })
+    // One line per rail: a 12 V rail needs a 25 V part, never the 6.3 V one.
+    for (const volts of [...new Set(supplies.map((supply) => supply.voltage))].sort((a, b) => a - b)) {
+      const count = supplies.filter((supply) => supply.voltage === volts)
+        .reduce((sum, supply) => sum + supply.injectionIds.filter((id) => includedInjectionIds.has(id)).length, 0)
+      const capacitor = injectionCapacitorFor(volts)
+      rows.push({
+        quantity: String(count),
+        item: `Power-output electrolytic capacitor${supplies.some((supply) => supply.voltage !== volts) ? ` (${volts} V zones)` : ''}`,
+        specification: `${capacitorText(volts)}, good-quality low-ESR radial electrolytic${capacitor ? ` such as ${capacitor.partNumber}` : ''}; one correctly polarized across ${railNetLabel(volts)} and GND after every branch fuse`,
+        status: capacitor ? 'calculated' : 'unresolved',
+      })
+    }
   }
   for (const output of outputs) {
     for (const injection of output.injections) {

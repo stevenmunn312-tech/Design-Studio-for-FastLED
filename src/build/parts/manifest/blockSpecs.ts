@@ -61,6 +61,7 @@ export const PART_BLOCK_SPECS = {
     diameterMm: opt(positive()),
     maxDataRateMhz: opt(num({ min: 0.1, max: 100 })),
     scan: opt(oneOf(16, 32)),
+    ledsPerPixel: opt(int(1, 12)),
   }),
   relay: obj({
     // The relay type drives up to MAX_RELAY_CHANNELS (state/peripherals/relayModule.ts).

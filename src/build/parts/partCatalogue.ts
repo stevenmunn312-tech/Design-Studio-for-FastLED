@@ -79,6 +79,12 @@ export interface PartLedOutputSpec {
   maxDataRateMhz?: number
   /** HUB75 scan: 16 for 1:16, 32 for 1:32 (which wires the E row-select line). */
   scan?: 16 | 32
+  /**
+   * LEDs one addressed pixel lights together: 3 on a 12 V WS2811 strip, whose IC drives a
+   * segment of three LEDs in series. Absent is 1. `count`, `maxCount` and `fullWhiteMa` are
+   * always per addressed pixel, the unit the firmware counts.
+   */
+  ledsPerPixel?: number
 }
 
 /**

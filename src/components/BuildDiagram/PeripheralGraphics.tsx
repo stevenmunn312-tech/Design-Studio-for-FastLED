@@ -10,6 +10,7 @@ import resistor2kRender from '../../assets/components/2kohm-blue-axial-resistor.
 import resistor4k7Render from '../../assets/components/4k7ohm-blue-axial-resistor.webp'
 import styles from './BuildDiagramWorkspace.module.css'
 import { NetStub } from './netStubs'
+import { railNetLabel } from '../../build/power/ledRail'
 import { HoverWire } from './wireHover'
 import {
   type ItemLayout,
@@ -373,6 +374,13 @@ export function OutputGraphic({ layout, connection, selected, plan, powerPlanBel
   const dataOffset = singleRow ? 34 : 66
   const groundOffset = singleRow ? 18 : 34
   const powerOffset = singleRow ? 50 : 98
+  const backupOffset = singleRow ? 66 : 114
+  // The LED rail: +5V, or +12V for a WS2811 or WS2815.
+  const railVolts = Number(item.facts.nominalVoltage ?? 5)
+  const railKind = railVolts > 5.5 ? 'v12' as const : 'v5' as const
+  const railLabel = railNetLabel(railVolts)
+  // A WS2815's backup data input, tied to the card's GND at the first pixel.
+  const backupData = typeof item.facts.backupDataInput === 'string' ? item.facts.backupDataInput : undefined
   const extender = outputHasDataExtender(item)
   const baseHeight = singleRow ? OUTPUT_STRIP_CARD_HEIGHT : OUTPUT_CARD_HEIGHT
   const extenderY = y + baseHeight + 8
@@ -399,15 +407,26 @@ export function OutputGraphic({ layout, connection, selected, plan, powerPlanBel
           : <LedPixels x={x + ((width - 128) / 2)} y={y + 18} width={128} height={128} />}
       {!positioned && !singleRow && <MatrixDataEntry item={item} x={x + ((width - 128) / 2)} y={y + 18} color={presentation.color} />}
       <NetStub x={x} y={y + groundOffset} kind="gnd" direction="left" wireId={`${item.id}-led-ground-net`} />
-      <NetStub x={x} y={y + powerOffset} kind="v5" direction="left" wireId={`${item.id}-led-5v-net`} />
+      <NetStub x={x} y={y + powerOffset} kind={railKind} direction="left" wireId={`${item.id}-led-${railKind === 'v12' ? '12v' : '5v'}-net`} />
       <g data-terminal={`${item.id}-gnd`}>
         <circle cx={x} cy={y + groundOffset} r="5" fill="#202425" stroke="#f2c766" strokeWidth="2" />
         <title>LED GND · common ground</title>
       </g>
-      <g data-terminal={`${item.id}-5v`}>
+      <g data-terminal={`${item.id}-${railKind === 'v12' ? '12v' : '5v'}`}>
         <circle cx={x} cy={y + powerOffset} r="5" fill="#d84938" stroke="#ffd1d7" strokeWidth="2" />
-        <title>LED +5V · fused supply</title>
+        <title>{`LED ${railLabel} · fused supply`}</title>
       </g>
+      {backupData && (
+        <g data-terminal={`${item.id}-${backupData.toLowerCase()}`} data-backup-data-tie={backupData}>
+          {/* Its own pad on the card edge, below the power pad, tied to the
+              common ground by symbol: the strip's first pixel has no earlier
+              pixel to feed it. */}
+          <NetStub x={x} y={y + backupOffset} kind="gnd" direction="left" wireId={`${item.id}-backup-data-ground`} label={`${backupData} → GND`} />
+          <circle cx={x} cy={y + backupOffset} r="5" fill="#d9a14a" stroke="#202425" strokeWidth="2" />
+          <text x={x + 14} y={y + backupOffset + 4} className={styles.physicalPinLabel}>{backupData}</text>
+          <title>{`${backupData} · backup data input, tied to GND at the strip's first pixel`}</title>
+        </g>
+      )}
       {[['DIN', dataOffset]].map(([label, offset]) => (
         <g key={label} data-terminal={`${item.id}-${String(label).toLowerCase()}`} data-signal-role={presentation.role}>
           <circle cx={x} cy={y + Number(offset)} r="6" fill="#d9a14a" />
