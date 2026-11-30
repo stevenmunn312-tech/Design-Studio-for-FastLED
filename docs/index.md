@@ -138,6 +138,7 @@ rollout steps or explicitly proposed work, not a second copy of the root checkli
 - [App review — 24 September 2026](plans/2026-09-24-app-review.md)
 - [Battery power](plans/battery-power.md)
 - [Bench and community testing backlog](plans/bench-backlog.md)
+- [Board render gate backlog](plans/board-render-gate-backlog.md)
 - [Deferred until after v1](plans/post-v1.md)
 - [Downloadable parts](plans/downloadable-parts.md)
 - [Hardware expansion roadmap](plans/hardware-expansion-roadmap.md)
