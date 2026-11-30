@@ -198,6 +198,48 @@ export interface PartMosfetSpec {
   loadTerminals?: string[]
   /** PWM frequency to dim the load at; absent on a module that only switches. */
   pwmHz?: number
+  /** Present on a protected high-side switch (an eFuse); absent on a bare MOSFET board. */
+  protection?: PartMosfetProtectionSpec
+}
+
+/**
+ * A protected high-side switch's facts: the load supply range, the logic
+ * domain, its fault and power-good lines as printed, and how the sketch sets
+ * its current limit. The limit is I = ampKiloOhms / R(kΩ), where R is the
+ * rheostat's wiper-to-B resistance: code / maxCode × endToEndOhms + wiperOhms,
+ * with the end-to-end figure only known to ± toleranceFraction.
+ */
+export interface PartMosfetProtectionSpec {
+  device: string
+  side: 'high'
+  loadSupplyMinV: number
+  loadSupplyMaxV: number
+  /** The only logic level the board's pull-ups and inputs accept. */
+  logicVolts: number
+  faultLabel: string
+  /** True when the fault line reads low during a fault (an open-drain flag). */
+  faultActiveLow: boolean
+  powerGoodLabel: string
+  softStartMs: number
+  faultResponse: 'auto-retry' | 'latch-off'
+  retryDelayMs?: number
+  currentLimit: {
+    rheostat: 'AD5171'
+    i2cAddress: number
+    endToEndOhms: number
+    wiperOhms: number
+    maxCode: number
+    /** The code the rheostat holds from power-up until the sketch writes it. */
+    powerOnCode: number
+    toleranceFraction: number
+    /** I(A) × R(kΩ) for the eFuse's current-limit pin. */
+    ampKiloOhms: number
+    /** The eFuse's own spread on the limit at a given resistance. */
+    accuracyFraction: number
+    /** The limit range the eFuse is specified over. */
+    minAmps: number
+    maxAmps: number
+  }
 }
 
 /** Request contract carried by an imported USB-C PD trigger module. */
@@ -1181,6 +1223,10 @@ export function partPinLabelForProperty(partId: string, propertyKey: string): st
   const inputs = entry?.mosfet?.channelInputLabels ?? entry?.mosfet?.channelLabels
   const channel = inputs?.findIndex((_, index) => mosfetChannelPinKey(index) === propertyKey) ?? -1
   if (channel >= 0) return inputs![channel]
+  // A protected switch prints its fault and power-good lines as its block names them.
+  const protection = entry?.mosfet?.protection
+  if (protection && propertyKey === 'faultPin') return protection.faultLabel
+  if (protection && propertyKey === 'powerGoodPin') return protection.powerGoodLabel
   // A relay's silkscreen (CTR1, CTR2) is not the left-to-right header order.
   const relayInputs = entry?.relay?.channelInputLabels
   const relayChannel = relayInputs?.findIndex((_, index) => `in${index + 1}Pin` === propertyKey) ?? -1

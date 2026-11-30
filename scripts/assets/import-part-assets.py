@@ -571,6 +571,62 @@ def digital_sensor_issue(block) -> str | None:
     return None
 
 
+def mosfet_protection_issue(block, channels, pwm) -> str | None:
+    """Why a mosfet `protection` block is unusable, or None. Mirrors the
+    `protection` spec in src/build/parts/manifest/blockSpecs.ts and the
+    limits `protectedSwitchSpec` reads in src/state/peripherals/powerSwitch.ts."""
+    if not isinstance(block, dict):
+        return "is not an object"
+    if channels != 1:
+        return "needs a one-channel board: an eFuse switches one output"
+    if pwm:
+        return "cannot be dimmed: the soft start ramps the output over milliseconds"
+    if not _safe_label(block.get("device"), 80):
+        return "device must be a short plain string"
+    if block.get("side") != "high":
+        return "side must be high"
+    low, high = block.get("loadSupplyMinV"), block.get("loadSupplyMaxV")
+    if not (_is_number(low) and _is_number(high) and 0 < low < high):
+        return "loadSupplyMinV and loadSupplyMaxV must be positive and in order"
+    if not (_is_number(block.get("logicVolts")) and 1 <= block["logicVolts"] <= 5.5):
+        return "logicVolts must be from 1 to 5.5"
+    for key in ("faultLabel", "powerGoodLabel"):
+        if not _safe_label(block.get(key), 40):
+            return f"{key} must be a short plain string"
+    if not isinstance(block.get("faultActiveLow"), bool):
+        return "faultActiveLow must be true or false"
+    if not (_is_number(block.get("softStartMs")) and block["softStartMs"] > 0):
+        return "softStartMs must be positive"
+    if block.get("faultResponse") not in ("auto-retry", "latch-off"):
+        return "faultResponse must be auto-retry or latch-off"
+    limit = block.get("currentLimit")
+    if not isinstance(limit, dict):
+        return "needs a currentLimit object"
+    if limit.get("rheostat") != "AD5171":
+        return "currentLimit.rheostat must be AD5171, the one the sketch can write"
+    address = limit.get("i2cAddress")
+    if not (isinstance(address, int) and not isinstance(address, bool) and 0x03 <= address <= 0x77):
+        return "currentLimit.i2cAddress must be a 7-bit address"
+    for key in ("maxCode", "powerOnCode"):
+        value = limit.get(key)
+        if not (isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 255):
+            return f"currentLimit.{key} must be a whole number from 0 to 255"
+    if not limit["maxCode"] >= 1 or limit["powerOnCode"] > limit["maxCode"]:
+        return "currentLimit.powerOnCode must be within 0..maxCode"
+    for key in ("endToEndOhms", "ampKiloOhms", "minAmps", "maxAmps"):
+        if not (_is_number(limit.get(key)) and limit[key] > 0):
+            return f"currentLimit.{key} must be positive"
+    for key in ("wiperOhms",):
+        if not (_is_number(limit.get(key)) and limit[key] >= 0):
+            return f"currentLimit.{key} must not be negative"
+    for key in ("toleranceFraction", "accuracyFraction"):
+        if not (_is_number(limit.get(key)) and 0 <= limit[key] <= 0.9):
+            return f"currentLimit.{key} must be from 0 to 0.9"
+    if limit["minAmps"] >= limit["maxAmps"]:
+        return "currentLimit.minAmps must be below maxAmps"
+    return None
+
+
 def digital_sensor_block(part_id: str, block) -> dict | None:
     issue = digital_sensor_issue(block)
     if issue:
@@ -786,6 +842,15 @@ def read_part(part_dir: Path) -> dict | None:
             elif mosfet.get("pwm"):
                 print(f"  ! {part_id}: mosfet block says pwm but has no positive pwmHz — dimming not offered",
                       file=sys.stderr)
+            # A protected high-side switch (an eFuse). The sketch writes its
+            # current limit and the plan sizes against it, so a block that is
+            # not whole stops the import rather than shipping a guessed limit.
+            protection = mosfet.get("protection")
+            if protection is not None:
+                problem = mosfet_protection_issue(protection, channels, mosfet.get("pwm"))
+                if problem:
+                    sys.exit(f"{part_id}: mosfet protection {problem}")
+                entry["mosfet"]["protection"] = protection
         else:
             print(f"  ! {part_id}: mosfet block needs a channel count from 1 to 8 and loadSupply — skipped",
                   file=sys.stderr)

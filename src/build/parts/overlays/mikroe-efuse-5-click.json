@@ -1,0 +1,86 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "switching-mosfet"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://new.dizzy.co.za/?p=16244"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "mosfet",
+        "notes"
+      ],
+      "ref": "https://download.mikroe.com/documents/add-on-boards/click/eFuse_5_click/eFuse_5_click_v100_Schematic.pdf"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "render"
+      ],
+      "ref": "https://www.mikroe.com/img/images/eFuse_5_Click_inneri2.jpg"
+    },
+    {
+      "facts": [
+        "mosfet",
+        "notes"
+      ],
+      "ref": "https://www.ti.com/lit/gpn/tps1653"
+    },
+    {
+      "facts": [
+        "mosfet",
+        "notes"
+      ],
+      "ref": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD5171.pdf"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "mosfet"
+      ],
+      "ref": "https://github.com/MikroElektronika/mikrosdk_click_v2/tree/master/clicks/efuse5"
+    }
+  ],
+  "copy": {
+    "summary": "Protected high-side DC switch, 4.5-58 V",
+    "wiringNote": "3.3 V logic only. EN, FLT and PGD on three GPIOs, SDA and SCL on the board's I2C bus, 3V3 and GND from the controller. Supply into VIN, the load across VOUT and the GND beside it.",
+    "optionLabel": "MikroE eFuse 5 Click (protected)"
+  },
+  "pads": [
+    { "label": "MON", "xPx": 29.0, "yPx": 542.0 },
+    { "label": "EN", "xPx": 29.0, "yPx": 580.0 },
+    { "label": "CS", "xPx": 29.0, "yPx": 618.0 },
+    { "label": "NC", "xPx": 29.0, "yPx": 656.0 },
+    { "label": "NC", "xPx": 29.0, "yPx": 694.0 },
+    { "label": "NC", "xPx": 29.0, "yPx": 732.0 },
+    { "label": "3V3", "xPx": 29.0, "yPx": 770.0 },
+    { "label": "GND", "xPx": 29.0, "yPx": 808.0 },
+    { "label": "PGD", "xPx": 371.0, "yPx": 542.0 },
+    { "label": "FLT", "xPx": 371.0, "yPx": 580.0 },
+    { "label": "NC", "xPx": 371.0, "yPx": 618.0 },
+    { "label": "NC", "xPx": 371.0, "yPx": 656.0 },
+    { "label": "SCL", "xPx": 371.0, "yPx": 694.0 },
+    { "label": "SDA", "xPx": 371.0, "yPx": 732.0 },
+    { "label": "NC", "xPx": 371.0, "yPx": 770.0 },
+    { "label": "GND", "xPx": 371.0, "yPx": 808.0 }
+  ],
+  "padHoleRadiusPx": 6.28,
+  "supplyRail": "v3v3",
+  "powerPadLabel": "3V3"
+}

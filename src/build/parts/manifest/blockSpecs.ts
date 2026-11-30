@@ -98,6 +98,35 @@ export const PART_BLOCK_SPECS = {
     channelInputLabels: opt(arr(str({ maxLength: 40 }), 0, 16)),
     loadTerminals: opt(arr(str({ maxLength: 40 }), 0, 32)),
     pwmHz: opt(num({ min: 1, max: 1_000_000 })),
+    // A protected high-side switch (an eFuse): one channel, a fault flag, a
+    // power-good line and a current limit the sketch writes over I2C. The
+    // rheostat is a closed list because the sketch speaks its protocol.
+    protection: opt(obj({
+      device: str({ nonEmpty: true }),
+      side: oneOf('high'),
+      loadSupplyMinV: positive(),
+      loadSupplyMaxV: positive(),
+      logicVolts: num({ min: 1, max: 5.5 }),
+      faultLabel: str({ nonEmpty: true, maxLength: 40 }),
+      faultActiveLow: bool(),
+      powerGoodLabel: str({ nonEmpty: true, maxLength: 40 }),
+      softStartMs: positive(),
+      faultResponse: oneOf('auto-retry', 'latch-off'),
+      retryDelayMs: opt(positive()),
+      currentLimit: obj({
+        rheostat: oneOf('AD5171'),
+        i2cAddress: i2cAddress(),
+        endToEndOhms: num({ min: 1 }),
+        wiperOhms: positive(),
+        maxCode: int(1, 255),
+        powerOnCode: int(0, 255),
+        toleranceFraction: num({ min: 0, max: 0.9 }),
+        ampKiloOhms: num({ min: 0.001 }),
+        accuracyFraction: num({ min: 0, max: 0.9 }),
+        minAmps: num({ min: 0.001 }),
+        maxAmps: num({ min: 0.001 }),
+      }),
+    })),
   }),
   pdTrigger: obj({
     protocols: str(),
