@@ -131,6 +131,8 @@ describe('reviewed controller profiles', () => {
     'raspberry-pi-pico', 'teensy-4-0', 'seeed-xiao-esp32c3', 'esp8266-nodemcu-v2-amica', 'adafruit-feather-esp32-s3',
     'raspberry-pi-pico-2', 'raspberry-pi-pico-2-w', 'arduino-uno-r3-smd', 'lolin-c3-mini', 'esp32-c3-devkitm-1',
     'seeed-xiao-esp32c6', 'arduino-uno-r4-minima', 'arduino-uno-r4-wifi', 'adafruit-feather-esp32-v2',
+    'adafruit-feather-esp32-s2', 'adafruit-qt-py-esp32-s2', 'espressif-esp32-s2-devkitc-1', 'esp32-c6-devkitm-1',
+    'esp32-h2-devkitm-1', 'lolin-s2-mini', 'esp8266-adafruit-feather-huzzah', 'esp8266-wemos-d1-r2',
   ]
 
   it.each(reviewed)('authors %s rather than taking the generated map', (id) => {
@@ -413,6 +415,61 @@ describe('reviewed controller profiles', () => {
     expect(feather?.caveats.join(' ')).toMatch(/picture/)
   })
 
+  it('maps all four LOLIN S2 Mini columns', () => {
+    const mini = boardProfileById('lolin-s2-mini')
+    expect(mini?.pins).toHaveLength(32)
+    for (const prefix of ['left-', 'leftin-', 'rightin-', 'right-']) {
+      expect(mini?.pins?.filter((pin) => pin.anchorId.startsWith(prefix))).toHaveLength(8)
+    }
+    expect(boardPinForGpio(mini, 12)?.anchorId).toBe('left-7')
+    expect(boardPinForGpio(mini, 13)?.anchorId).toBe('leftin-7')
+    expect(boardPinForGpio(mini, 33)?.anchorId).toBe('right-4')
+    expect(mini?.pins?.find((pin) => pin.role === 'power-in')?.anchorId).toBe('right-8')
+  })
+
+  /*
+   * The blue D1 R2 follows the Uno's shield positions but several of them
+   * share a GPIO, and only A0 of the analog header is connected.
+   */
+  it('maps the WEMOS D1 R2 shield headers by GPIO', () => {
+    const d1 = boardProfileById('esp8266-wemos-d1-r2')
+    expect(d1?.pins).toHaveLength(32)
+    expect(d1?.pins?.filter((pin) => pin.gpio === 14).map((pin) => pin.anchorId)).toEqual(['left-6', 'left-14'])
+    expect(['right-1', 'right-2', 'right-3', 'right-4', 'right-5']
+      .map((id) => d1?.pins?.find((pin) => pin.anchorId === id)?.availability))
+      .toEqual(Array(5).fill('unavailable'))
+    expect(d1?.pins?.find((pin) => pin.role === 'power-in')).toMatchObject({ label: 'VIN', inputVoltage: { min: 9, max: 12 } })
+  })
+
+  it('maps the Feather HUZZAH 16- and 12-pin headers', () => {
+    const huzzah = boardProfileById('esp8266-adafruit-feather-huzzah')
+    expect(huzzah?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(12)
+    expect(huzzah?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(16)
+    expect(boardPinForGpio(huzzah, 4)?.anchorId).toBe('left-1')
+    expect(huzzah?.pins?.filter((pin) => pin.label === 'NC')).toHaveLength(6)
+    expect(huzzah?.caveats.join(' ')).toMatch(/picture/)
+  })
+
+  it('maps the Feather ESP32-S2 headers level at the antenna end', () => {
+    const feather = boardProfileById('adafruit-feather-esp32-s2')
+    expect(feather?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(12)
+    expect(feather?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(16)
+    expect(boardPinForGpio(feather, 3)?.anchorId).toBe('left-1')
+    expect(boardPinForGpio(feather, 18)?.anchorId).toBe('right-12')
+    expect(boardPinVerdict(feather, 33).standing).toBe('reserved')
+  })
+
+  it.each([
+    ['espressif-esp32-s2-devkitc-1', 44, 18],
+    ['esp32-c6-devkitm-1', 30, 8],
+    ['esp32-h2-devkitm-1', 30, 8],
+  ] as const)('maps the %s headers with the RGB LED pin under caution', (id, count, ledGpio) => {
+    const devkit = boardProfileById(id)
+    expect(devkit?.pins).toHaveLength(count)
+    expect(boardPinVerdict(devkit, ledGpio).standing).toBe('caution')
+    expect(devkit?.pins?.filter((pin) => pin.role === 'power-in')).toHaveLength(1)
+  })
+
   it('maps the Dig-Quad four output terminals and exposed headers', () => {
     const quad = boardProfileById('quinled-dig-quad')
     expect(quad?.pins).toHaveLength(18)
@@ -470,7 +527,7 @@ describe('imported board profiles', () => {
   })
 
   it('marks generated profiles as unverified and says so in a caveat', () => {
-    const generated = BOARD_PROFILES.find((p) => p.id === 'lolin-s2-mini')
+    const generated = BOARD_PROFILES.find((p) => p.id === 'adafruit-matrixportal-m4')
     expect(generated).toBeTruthy()
     expect(generated!.confidence).toBe('visual-match-only')
     expect(generated!.caveats.join(' ')).toMatch(/not hand-checked against a physical board/)
@@ -483,10 +540,10 @@ describe('imported board profiles', () => {
   })
 
   it('keeps imported boards visible while leaving unresolved pins neutral', () => {
-    const feather = BOARD_PROFILES.find((p) => p.id === 'adafruit-feather-esp32-s2')
+    const feather = BOARD_PROFILES.find((p) => p.id === 'adafruit-feather-m4-express')
     expect(feather).toBeTruthy()
-    expect(feather?.render?.file).toBe('boards/adafruit-feather-esp32-s2.webp')
-    expect(feather?.pins?.some((pin) => pin.label === 'D5/GPIO5' && pin.gpio === 5)).toBe(true)
+    expect(feather?.render?.file).toBe('boards/adafruit-feather-m4-express.webp')
+    expect(feather?.pins?.some((pin) => pin.role === 'gpio' && pin.gpio !== undefined)).toBe(true)
     expect(UNMAPPED_CAPABILITY_IDS).toEqual([])
   })
 

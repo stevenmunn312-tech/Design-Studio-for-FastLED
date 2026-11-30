@@ -64,7 +64,7 @@ release; anything else needs code and a release.
 | 5 | Adafruit Sparkle Motion and Mini renders; Sparkle Motion Stick profile and render | Renders for two existing profiles; one new profile | Profiles were authored 2026-10-09 but draw the generic schematic. The Stick (ESP32 mini module, USB-A) is Adafruit's WLED stick. The full board's I2S mic and IR receiver are fitted hardware. |
 | 6 | Waveshare ESP32-S3-Matrix | Profile, render, and an 8x8 LED output plus QMI8658 IMU as fitted board hardware | About US$9, ESP32-S3 with an onboard 8x8 RGB matrix and a Dout pin. Needs `integratedBoardHardware.ts`, which only covers the CYD panel now, to materialise an LED output. |
 | 7 | Adafruit Feather RP2040 SCORPIO; Pimoroni Plasma 2040 (or Plasma 2350 W) | Profile and render each; depends on the Pico-family build path | Eight and two level-shifted PIO outputs. Both appear in Make:'s 2026 list. |
-| 8 | Exact profiles for already rendered boards | Profiles only | First batch done 2026-11-30 (nine boards, below under Additional controller profiles); 32 rendered boards still use generated maps, listed there in batches. |
+| 8 | Exact profiles for already rendered boards | Profiles only | Two batches done 2026-11-30 (seventeen boards, below under Additional controller profiles); 24 rendered boards still use generated maps, listed there. |
 | 9 | Closed-list chipset additions: WS2813, SK6822 / APA106 (5 mm and 8 mm through-hole), UCS1903 | Code: `CHIPSET_OPTIONS` entries, then product parts | Each has a FastLED controller class already. APA106 through-hole LEDs are common in costume and sign work. |
 | 10 | KY-040 encoder module, 10 kΩ potentiometer, SSD1306 0.91-inch 128x32 OLED | Encoder and pot likely data only; the 128x32 OLED needs panel geometry | The cheapest everyday controls and the most common small OLED are missing. |
 | 11 | QuinLED Dig-Octa Brainboard-32-8L | Profile, render, Ethernet as a board fact | Eight outputs, Ethernet and micro-SD; power boards are separate. Larger job: do after Dig-Next-2. |
@@ -171,15 +171,29 @@ measured pad.
   15 pads and a ground below BAT where Adafruit's board has 12 + 16, so it
   uses the generic schematic until the model is rebuilt.
 
-**Profiles still to author** (generated maps only, 32 boards after the first
-batch). Each needs the maker's pinout checked against its render first.
+- Adafruit Feather ESP32-S2 and QT Py ESP32-S2, ESP32-S2-DevKitC-1,
+  ESP32-C6-DevKitM-1, ESP32-H2-DevKitM-1, LOLIN S2 Mini, Feather HUZZAH
+  ESP8266 and WEMOS D1 R2: profiles authored 2026-11-30 (second batch). Seven
+  draw their renders with every wire on a measured pad; the S2 Mini's inner
+  columns are `leftin-N` and `rightin-N`. The HUZZAH model draws 13 + 15 pads
+  with a ground above SDA where Adafruit's board has 12 + 16, so it uses the
+  generic schematic. The D1 R2 profile is the blue board with Uno-style
+  labels (the core's `d1` variant); the black V2.x board labels and wires
+  some positions differently. The C6 and H2 DevKitM-1 renders leave the
+  silkscreen off their last few left-hand pads, and the Feather S2 and QT Py
+  renders simplify the component side; the pads are right in all four.
 
-- Held from batch 1: ESP32-C6 Super Mini. Sources disagree whether GPIO12,
-  13, 21, 22 and 23 are rail pads (as the render draws them) or interior pads
-  (as a component-side photo shows); settle it from a board in hand.
-- Batch 2, ESP32 family: Feather ESP32-S2, QT Py ESP32-S2, ESP32-S2-DevKitC-1,
-  LOLIN S2 Mini (double rails, no manifest pin map), ESP32-C6-DevKitM-1,
-  ESP32-H2-DevKitM-1, ESP32-H2 Super Mini, Feather HUZZAH ESP8266, WEMOS D1 R2.
+**Profiles still to author** (generated maps only, 24 boards after the
+second batch). Each needs the maker's pinout checked against its render first.
+
+- Held for model rebuilds: the ESP32-C6 and ESP32-H2 Super Minis. Both
+  packages draw their rails at 1.27 mm pitch with extra rail pads; a
+  component-side photo of the H2 shows 9 + 9 castellations at 2.54 mm plus
+  four interior holes (GPIO22, 25, 26, 27), and the C6 shows interior pads
+  for GPIO12, 13, 21, 22 and 23. Rebuild both from a board in hand, then
+  author them with the interior pads as their own anchors.
+- Held for model rebuilds, profiles done: Feather ESP32 V2 and Feather HUZZAH
+  ESP8266 (wrong header counts, as above).
 - Batch 3, Arduino and SAMD: Leonardo, Micro, SparkFun Pro Micro 5V, Nano
   Every, Nano 33 IoT, Zero, Feather M0 Express, Feather M4 Express, QT Py M0,
   Grand Central M4, MatrixPortal M4 (no manifest pin map).

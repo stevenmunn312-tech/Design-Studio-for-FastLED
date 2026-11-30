@@ -77,8 +77,8 @@ function boardRenderSrc(profileId: string) {
 }
 
 /** Exact points for one straight rail whose pads are not evenly spaced. */
-function railAnchorPoints(side: 'left' | 'right', x: number, ys: readonly number[]) {
-  return Object.fromEntries(ys.map((y, index) => [`${side}-${index + 1}`, { x, y, side }]))
+function railAnchorPoints(side: 'left' | 'right', x: number, ys: readonly number[], prefix: string = side) {
+  return Object.fromEntries(ys.map((y, index) => [`${prefix}-${index + 1}`, { x, y, side }]))
 }
 
 const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
@@ -470,6 +470,112 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     powerAnchors: { v3v3: 'right-11', ground: 'left-15' },
     usbPoint: { x: 171.016, y: 1036.909 },
     shortLabel: 'Arduino UNO R4 WiFi',
+  },
+  // Adafruit's 12 + 16 Feather headers, level at the antenna end.
+  'adafruit-feather-esp32-s2': {
+    href: boardRenderSrc('adafruit-feather-esp32-s2'),
+    sourceWidth: 800, sourceHeight: 1484, imageWidthMm: 28.3868,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 9.3, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 189.0853, [
+        183.9949, 255.5774, 327.1598, 398.7423, 470.3248, 541.9072, 613.4897, 685.0722,
+        756.6546, 828.2371, 899.8196, 971.402,
+      ]),
+      ...railAnchorPoints('right', 758.3633, [
+        183.9949, 255.5774, 327.1598, 398.7423, 470.3248, 541.9072, 613.4897, 685.0722,
+        756.6546, 828.2371, 899.8196, 971.402, 1042.9845, 1114.567, 1186.1494, 1257.7319,
+      ]),
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-14', ground: 'right-13' },
+    usbPoint: { x: 473.724, y: 1478.961 },
+    shortLabel: 'Feather ESP32-S2',
+  },
+  // 7 + 7, the XIAO footprint.
+  'adafruit-qt-py-esp32-s2': {
+    href: boardRenderSrc('adafruit-qt-py-esp32-s2'),
+    sourceWidth: 800, sourceHeight: 1077, imageWidthMm: 18.2278,
+    leftPinX: 65.5667, rightPinX: 734.4333, firstPinY: 151.619, lastPinY: 820.486,
+    pinsPerRail: 7, holeRadiusPx: 14.5, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-5', ground: 'left-6' },
+    usbPoint: { x: 400, y: 1014.475 },
+    shortLabel: 'QT Py ESP32-S2',
+  },
+  // Espressif's J1 and J3, 22 + 22 on a 78.8px pitch; the UART port, which the upload path drives.
+  'espressif-esp32-s2-devkitc-1': {
+    href: boardRenderSrc('espressif-esp32-s2-devkitc-1'),
+    sourceWidth: 800, sourceHeight: 2199, imageWidthMm: 25.7868,
+    leftPinX: 45.4, rightPinX: 754.6, firstPinY: 45.7826, lastPinY: 1700.5827,
+    pinsPerRail: 22, holeRadiusPx: 15.5, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-1', ground: 'right-1' },
+    usbPoint: { x: 224.7165, y: 2183.6205 },
+    shortLabel: 'ESP32-S2-DevKitC-1',
+  },
+  // Espressif's J1 and J3, 15 + 15 on a 78.8px pitch; the UART port.
+  'esp32-c6-devkitm-1': {
+    href: boardRenderSrc('esp32-c6-devkitm-1'),
+    sourceWidth: 800, sourceHeight: 1840, imageWidthMm: 25.7868,
+    leftPinX: 45.4, rightPinX: 754.6, firstPinY: 169.7712, lastPinY: 1272.9713,
+    pinsPerRail: 15, holeRadiusPx: 15.5, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-1', ground: 'right-1' },
+    usbPoint: { x: 224.7165, y: 1823.9508 },
+    shortLabel: 'ESP32-C6-DevKitM-1',
+  },
+  // Espressif's J1 and J3, 15 + 15 on a 78.8px pitch; the UART port.
+  'esp32-h2-devkitm-1': {
+    href: boardRenderSrc('esp32-h2-devkitm-1'),
+    sourceWidth: 800, sourceHeight: 1840, imageWidthMm: 25.7868,
+    leftPinX: 45.4, rightPinX: 754.6, firstPinY: 169.7712, lastPinY: 1272.9713,
+    pinsPerRail: 15, holeRadiusPx: 15.5, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-1', ground: 'right-1' },
+    usbPoint: { x: 224.7165, y: 1823.9508 },
+    shortLabel: 'ESP32-H2-DevKitM-1',
+  },
+  // Four 8-pad columns, two a side 2.54 mm apart, on the D1 Mini outline.
+  'lolin-s2-mini': {
+    href: boardRenderSrc('lolin-s2-mini'),
+    sourceWidth: 800, sourceHeight: 1136, imageWidthMm: 29.2284,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 13.7, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 87.1539, [
+        232.2994, 301.8207, 371.3421, 440.8635, 510.3848, 579.9062, 649.4275, 718.9489,
+      ]),
+      ...railAnchorPoints('left', 156.6752, [
+        232.2994, 301.8207, 371.3421, 440.8635, 510.3848, 579.9062, 649.4275, 718.9489,
+      ], 'leftin'),
+      ...railAnchorPoints('right', 643.3248, [
+        232.2994, 301.8207, 371.3421, 440.8635, 510.3848, 579.9062, 649.4275, 718.9489,
+      ], 'rightin'),
+      ...railAnchorPoints('right', 712.8461, [
+        232.2994, 301.8207, 371.3421, 440.8635, 510.3848, 579.9062, 649.4275, 718.9489,
+      ]),
+    },
+    powerAnchors: { v3v3: 'left-8', ground: 'right-7' },
+    usbPoint: { x: 400, y: 998.403 },
+    shortLabel: 'LOLIN S2 Mini',
+  },
+  // The D1 R2 is drawn on the Uno R3 shield layout, pad for pad.
+  'esp8266-wemos-d1-r2': {
+    href: boardRenderSrc('esp8266-wemos-d1-r2'),
+    sourceWidth: 800, sourceHeight: 1125, imageWidthMm: 54.2131,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 7.4, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 44.367, [
+        175.156, 212.6376, 250.1192, 287.6009, 325.0825, 362.5642, 400.0458, 437.5275,
+        512.4907, 549.9724, 587.4541, 624.9357, 662.4173, 699.899, 737.3807, 774.8623, 812.3439, 849.8256,
+      ]),
+      ...railAnchorPoints('right', 755.633, [
+        250.1192, 287.6009, 325.0825, 362.5642, 400.0458, 437.5275,
+        512.4907, 549.9724, 587.4541, 624.9357, 662.4173, 699.899, 737.3807, 774.8623,
+      ]),
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-11', ground: 'left-15' },
+    usbPoint: { x: 171.273, y: 1036.024 },
+    shortLabel: 'WEMOS D1 R2',
   },
   // Rebuilt 2026-11-30 from Arduino's A000067 dimension drawings: the shield
   // rails break between groups, and the 2x18 header crosses the far end, so

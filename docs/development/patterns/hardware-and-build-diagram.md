@@ -94,10 +94,15 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
 - Check the render's header layout against the maker's pinout before giving it
   a `CONTROLLER_SPECS` entry. The Mega 2560 and Feather ESP32-S3 models drew
   headers the real boards do not have until they were rebuilt; the Feather
-  ESP32 V2 model still does (13 + 15 pads for Adafruit's 12 + 16), so its
-  authored profile stays on the generic schematic. Derive `imageWidthMm` as
-  800 / (pad pitch in source px / pitch in mm); it reproduces every shipped
-  entry. Sample the render's alpha at each pad centre: it must sit in a
+  ESP32 V2 and Feather HUZZAH models still do (13 + 15 pads for Adafruit's
+  12 + 16), so their authored profiles stay on the generic schematic. The
+  ESP32-C6 and ESP32-H2 Super Mini packages draw 1.27 mm rails with interior
+  pads folded onto them; check a Super Mini's pitch and pad count against a
+  component-side photo. Derive `imageWidthMm` as 800 / (pad pitch in source
+  px / pitch in mm); it matches the shipped entries, the S3 DevKitC-1's
+  PCB-width figure to within 0.3 %. A board with more than two columns (the
+  LOLIN S2 Mini) names its extra columns through `railAnchorPoints`' prefix
+  argument. Sample the render's alpha at each pad centre: it must sit in a
   see-through hole, and the hole's area-equivalent radius is `holeRadiusPx`.
 - Check a clone board's rail order against a photo of the component side.
   Pinout images are often of the underside with USB at the top, and copying

@@ -39,6 +39,13 @@ describe('measured controller renders', () => {
       'seeed-xiao-esp32c6',
       'arduino-uno-r4-minima',
       'arduino-uno-r4-wifi',
+      'adafruit-feather-esp32-s2',
+      'adafruit-qt-py-esp32-s2',
+      'espressif-esp32-s2-devkitc-1',
+      'esp32-c6-devkitm-1',
+      'esp32-h2-devkitm-1',
+      'lolin-s2-mini',
+      'esp8266-wemos-d1-r2',
     ]))
   })
 

@@ -622,6 +622,19 @@ Unless a future row says otherwise, treat the following as experimental:
   draws 13 + 15 header pads where Adafruit's board has 12 + 16, so it uses the
   generic schematic until its model is rebuilt. Graduating each needs the
   same dated row as the v1.0.5 profiles.
+- **The second post-v1.0.5 board profiles**: Adafruit Feather ESP32-S2
+  (`adafruit-feather-esp32-s2`) and QT Py ESP32-S2 (`adafruit-qt-py-esp32-s2`),
+  Espressif ESP32-S2-DevKitC-1 (`espressif-esp32-s2-devkitc-1`),
+  ESP32-C6-DevKitM-1 (`esp32-c6-devkitm-1`) and ESP32-H2-DevKitM-1
+  (`esp32-h2-devkitm-1`), LOLIN S2 Mini (`lolin-s2-mini`), Adafruit Feather
+  HUZZAH ESP8266 (`esp8266-adafruit-feather-huzzah`) and WEMOS D1 R2
+  (`esp8266-wemos-d1-r2`), authored 2026-11-30 from the makers' pinouts, PCB
+  files and core variants. No compile was run for this batch, and none has
+  run on a board here. Seven draw measured renders; the HUZZAH picture draws
+  13 + 15 header pads where Adafruit's board has 12 + 16, so it uses the
+  generic schematic. The D1 R2 profile describes the blue board with
+  Uno-style labels; the black V2.x board differs. Graduating each needs the
+  same dated row as the v1.0.5 profiles.
 - **Custom boards** (Hardware → Custom board). A user-defined header map on
   a reviewed ESP32 or ESP32-S3 build template is a schematic: its labels,
   pad positions and supply pads are the user's declarations, and no custom
