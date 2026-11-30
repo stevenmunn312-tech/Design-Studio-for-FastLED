@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { createMemoryCache } from '../cache'
 import { createPartsClient } from '../client'
 import { verifyEnvelopeText } from '../envelope'
+import { MAX_PACKAGE_BYTES, MAX_RENDER_BYTES, MAX_RENDER_PX } from '../indexSchema'
 import { BASE, fakeWebp } from './testKit'
 
 const REPO = resolve(__dirname, '..', '..', '..', '..', '..')
@@ -93,5 +94,28 @@ describe('scripts/parts/sign.mjs', () => {
     expect(index.index.categories[0].id).toBe('ultra')
     expect(await client.getPackage(part)).toMatchObject({ ok: true, manifest: { partId: 'hc-sr04' } })
     expect(await client.getRender(part)).toMatchObject({ ok: true, widthPx: 80, heightPx: 60 })
+  })
+
+  it('refuses a render the client would show no picture for', () => {
+    // A 1200 x 2226 supply render was once signed and published picture-less.
+    const manifests = join(work, 'too-tall')
+    mkdirSync(manifests)
+    writeFileSync(join(manifests, 'tall.json'), JSON.stringify({
+      partId: 'tall', revision: 1, partTypes: ['PowerSupply'], label: 'Tall', categories: [], verification: 'reviewed',
+    }))
+    writeFileSync(join(manifests, 'tall.webp'), fakeWebp(1200, MAX_RENDER_PX + 1))
+    writeFileSync(join(manifests, 'categories.json'), '[]')
+    const built = run('index', manifests, '--out-dir', join(work, 'too-tall-site'), '--key', keyPath, '--key-id', 'k1')
+    expect(built.status).not.toBe(0)
+    expect(built.stderr).toContain(`${MAX_RENDER_PX} px`)
+  })
+
+  it('checks the limits the client enforces', () => {
+    const script = readFileSync(SCRIPT, 'utf8')
+    expect(script).toContain(`const MAX_RENDER_PX = ${MAX_RENDER_PX}`)
+    expect(script).toContain(`const MAX_RENDER_BYTES = 2 * 1024 * 1024`)
+    expect(script).toContain(`const MAX_PACKAGE_BYTES = 1024 * 1024`)
+    expect(MAX_RENDER_BYTES).toBe(2 * 1024 * 1024)
+    expect(MAX_PACKAGE_BYTES).toBe(1024 * 1024)
   })
 })

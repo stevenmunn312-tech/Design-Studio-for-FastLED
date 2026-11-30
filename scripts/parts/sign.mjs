@@ -39,6 +39,11 @@ import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const FORMAT = 'dsf-signed/1'
+// The client's limits (src/build/parts/remote/indexSchema.ts), fixed in every
+// released app: past them a part downloads with no picture, or not at all.
+const MAX_PACKAGE_BYTES = 1024 * 1024
+const MAX_RENDER_BYTES = 2 * 1024 * 1024
+const MAX_RENDER_PX = 2048
 
 function die(message) {
   console.error(`sign.mjs: ${message}`)
@@ -170,6 +175,7 @@ function buildIndex(dir, flags) {
     }
     const name = `${manifest.partId}@${manifest.revision}`
     const packageBytes = Buffer.from(JSON.stringify(envelopeFor(text, signers)), 'utf8')
+    if (packageBytes.length > MAX_PACKAGE_BYTES) die(`${file}: package is ${packageBytes.length} bytes; the app refuses one over ${MAX_PACKAGE_BYTES}`)
     writeFileSync(join(outDir, 'packages', `${name}.json`), packageBytes)
     const entry = {
       partId: manifest.partId,
@@ -188,6 +194,10 @@ function buildIndex(dir, flags) {
       const bytes = readFileSync(renderFile)
       const size = webpSize(bytes)
       if (!size) die(`${renderFile}: not a WebP`)
+      if (size.w > MAX_RENDER_PX || size.h > MAX_RENDER_PX) {
+        die(`${renderFile}: ${size.w} x ${size.h} px; the app shows no picture past ${MAX_RENDER_PX} px a side`)
+      }
+      if (bytes.length > MAX_RENDER_BYTES) die(`${renderFile}: ${bytes.length} bytes; the app refuses a render over ${MAX_RENDER_BYTES}`)
       writeFileSync(join(outDir, 'renders', `${name}.webp`), bytes)
       entry.render = {
         url: `${prefix}renders/${name}.webp`,

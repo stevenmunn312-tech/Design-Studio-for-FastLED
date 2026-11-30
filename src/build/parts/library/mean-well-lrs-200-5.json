@@ -1,0 +1,27 @@
+{
+  "revision": 2,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "powerSupply",
+        "render"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-200/LRS-200-SPEC.PDF"
+    }
+  ],
+  "copy": {
+    "optionLabel": "Mean Well LRS-200-5",
+    "summary": "5 V 40 A (200 W) · 100-240 VAC by switch",
+    "optionOrder": 6
+  }
+}

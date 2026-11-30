@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, nine parts published · Owner: release · Updated: 2026-12-01
+Status: host and keys set up, fourteen parts published · Owner: release · Updated: 2026-12-01
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -70,6 +70,9 @@ like any other part. The normal import leaves it out of the app's catalogue.
 
    This writes each part's manifest and `.webp` and a copy of
    `categories.json`, and refuses a part that is not `reviewed` or `bench`.
+   A render must be at most 2048 px a side and 2 MiB, a package at most
+   1 MiB: released apps cannot change those limits, and `sign.mjs` refuses
+   anything past them.
    A person sets `reviewed` in the overlay after checking the render and the
    facts against their sources.
 2. Build and sign the site:
@@ -112,6 +115,11 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | `hub75-panel-32x32-p6` | 1 | 2026-12-01 | HUB75 panel, 32 × 32 P6, 1/16 scan. |
 | `sk6812-rgbw-strip-30` | 1 | 2026-12-01 | SK6812 RGBW strip, 30 LEDs/m. |
 | `sk6812-rgbw-strip-144` | 1 | 2026-12-01 | SK6812 RGBW strip, 144 LEDs/m. |
+| `mean-well-lrs-100-5` | 1 | 2026-12-01 | Mean Well LRS-100-5, 5 V 18 A, full-range input. |
+| `mean-well-lrs-100-12` | 1 | 2026-12-01 | Mean Well LRS-100-12, 12 V 8.5 A, full-range input. |
+| `mean-well-lrs-150-12` | 1 | 2026-12-01 | Mean Well LRS-150-12, 12 V 12.5 A. |
+| `mean-well-lrs-200-5` | 2 | 2026-12-01 | Mean Well LRS-200-5, 5 V 40 A. Revision 1 had a 2226 px render and showed no picture; see below. |
+| `mean-well-lrs-200-12` | 2 | 2026-12-01 | Mean Well LRS-200-12, 12 V 17 A. As the LRS-200-5. |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
@@ -128,3 +136,14 @@ uploaded again. Every package and render was fetched back and matched the
 signed site by SHA-256, and the app's own parts client loaded the live index
 and verified all nine packages and renders. No part of this batch has been
 downloaded into a running app yet.
+
+The five Mean Well LRS supplies followed the same day, drafted from Mean
+Well's specification sheets (their overlays name them) and rendered by the
+asset workspace's `generate_lrs_mesh_supplies.py`. The LRS-100 and LRS-150
+sheets give inrush at 230 VAC only, so their manifests repeat that figure at
+115 VAC rather than let the AC plan scale it down. The LRS-200 pair was first
+published at revision 1 with 1200 × 2226 px renders: every released client
+drops a picture over 2048 px a side (`MAX_RENDER_PX`), so those parts loaded
+with none. They were re-rendered at 1104 × 2047 px and published as revision
+2 within minutes; the revision 1 files stay on the host, unnamed by the index.
+`sign.mjs` now refuses a render or package past the client's limits.

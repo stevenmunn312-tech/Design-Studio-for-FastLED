@@ -1,0 +1,33 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "powerSupply",
+        "render"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-100/LRS-100-SPEC.PDF"
+    },
+    {
+      "facts": [
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-100/LRS-100-SPEC.PDF (inrush is given at 230 VAC only; the 115 VAC entry repeats that figure so the AC plan never scales it down)"
+    }
+  ],
+  "copy": {
+    "optionLabel": "Mean Well LRS-100-12",
+    "summary": "12 V 8.5 A (102 W) · 85-264 VAC full range",
+    "optionOrder": 4
+  }
+}
