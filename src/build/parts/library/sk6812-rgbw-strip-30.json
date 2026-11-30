@@ -1,0 +1,44 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/2832 (SK6812 RGBW, neutral white about 4000-4500 K, about 12.6 mm wide with waterproofing, cut-lines every 1.3 in / about 3 cm, 5 V)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2832 (maximum 5 V at 80 mA per LED with all LEDs at full brightness, cut every LED, full reel 5 m = 150 LEDs)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit_NeoPixel/blob/master/examples/RGBWstrandtest/RGBWstrandtest.ino (Adafruit drives its RGBW strips as NEO_GRBW, so colour order GRB with white last; the order stays editable)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "SK6812-RGBW",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 80,
+    "maxCount": 150,
+    "cutEvery": 1
+  },
+  "copy": {
+    "summary": "30 LEDs/m, cut to length · SK6812 RGBW · 5 V"
+  }
+}

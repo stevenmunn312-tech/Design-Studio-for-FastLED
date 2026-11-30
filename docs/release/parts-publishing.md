@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, one part published · Owner: release · Updated: 2026-11-30
+Status: host and keys set up, nine parts published · Owner: release · Updated: 2026-12-01
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -104,9 +104,27 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | Part | Revision | Published | Notes |
 | --- | --- | --- | --- |
 | `hub75-panel-64x32-p4` | 1 | 2026-11-30 | HUB75 panel, 64 × 32 P4. The first part, published to test a download end to end. |
+| `hub75-panel-64x32-p3` | 1 | 2026-12-01 | HUB75 panel, 64 × 32 P3, 1/16 scan. |
+| `hub75-panel-64x32-p5` | 1 | 2026-12-01 | HUB75 panel, 64 × 32 P5, 1/16 scan. |
+| `hub75-panel-64x64-p2-5` | 1 | 2026-12-01 | HUB75 panel, 64 × 64 P2.5, 1/32 scan (E line). |
+| `hub75-panel-64x64-p3` | 1 | 2026-12-01 | HUB75 panel, 64 × 64 P3, 1/32 scan (E line). |
+| `hub75-panel-32x32-p4` | 1 | 2026-12-01 | HUB75 panel, 32 × 32 P4, 1/16 scan. |
+| `hub75-panel-32x32-p6` | 1 | 2026-12-01 | HUB75 panel, 32 × 32 P6, 1/16 scan. |
+| `sk6812-rgbw-strip-30` | 1 | 2026-12-01 | SK6812 RGBW strip, 30 LEDs/m. |
+| `sk6812-rgbw-strip-144` | 1 | 2026-12-01 | SK6812 RGBW strip, 144 LEDs/m. |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
 Steve downloaded the part from the Hardware shelf of a desktop build of
 `main` and placed it on the bench on 2026-11-30. Not covered by that test:
 reopening the project offline, a share link, and a revision update.
+
+The 2026-12-01 batch was drafted from Adafruit and Waveshare product pages
+(each overlay names them) and rendered by the asset workspace's
+`generate_led_outputs.py`, then passed the even-lighting pass; Steve reviewed
+the renders and facts the same day. The republished `hub75-panel-64x32-p4@1`
+package and render were byte-identical to the live copies, so they were not
+uploaded again. Every package and render was fetched back and matched the
+signed site by SHA-256, and the app's own parts client loaded the live index
+and verified all nine packages and renders. No part of this batch has been
+downloaded into a running app yet.

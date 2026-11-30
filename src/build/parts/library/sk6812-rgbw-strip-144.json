@@ -1,0 +1,50 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/2847 (SK6812 RGBW, neutral white about 4000-4500 K, about 14.5 mm wide with waterproofing, cut-lines every 0.25 in / 6.5 mm, 5 V)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2847 (maximum 5 V at 80 mA per LED with all LEDs at full brightness, sold as 1 m = 144 LEDs with a join in the middle, cut between any two LEDs)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-neopixel-uberguide/neopixel-strips (some batches of 144/m strip have no pads between the LEDs)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit_NeoPixel/blob/master/examples/RGBWstrandtest/RGBWstrandtest.ino (Adafruit drives its RGBW strips as NEO_GRBW, so colour order GRB with white last; the order stays editable)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "SK6812-RGBW",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 80,
+    "maxCount": 144,
+    "cutEvery": 1
+  },
+  "copy": {
+    "summary": "144 LEDs/m, cut to length · SK6812 RGBW · 5 V"
+  }
+}

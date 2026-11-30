@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 13 LED chipsets, 110 parts bundled with the app, 1 in the online library.
+67 boards, 13 LED chipsets, 110 parts bundled with the app, 9 in the online library.
 
 ## Boards
 
@@ -389,6 +389,17 @@ What is supported and what is experimental is in the
 
 Downloaded from the Hardware shelf, in version 1.0.5 and later.
 
+### LED outputs › Strips
+
+- SK6812 RGBW strip — 14 pixels at 144 LEDs/m
+- SK6812 RGBW strip — 3 pixels at 30 LEDs/m
+
 ### LED outputs › HUB75 panels
 
+- HUB75 panel, 32×32 P4
+- HUB75 panel, 32×32 P6
+- HUB75 panel, 64×32 P3
 - HUB75 panel, 64×32 P4
+- HUB75 panel, 64×32 P5
+- HUB75 panel, 64×64 P2.5
+- HUB75 panel, 64×64 P3
