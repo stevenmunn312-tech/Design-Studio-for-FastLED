@@ -993,6 +993,20 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
 
 ## Build Diagram
 
+- **Board render gates** (`src/build/boards/__tests__/boardRenderGates.test.ts`):
+  a board's render and its authored pin map are made separately, so three
+  tests hold them together. Every board with a render and pins needs a
+  measured `controllerGeometry.ts` entry; every pad anchor must land in a
+  see-through hole of the shipped `public/boards/<id>.webp`; and the label the
+  render prints beside each pad (its `board.json` rails, carried as the
+  generated profile) must name the authored pin a wire lands on, matched by
+  position along the rail, since some profiles number a rail from the USB end.
+  Holes come from `scripts/assets/measure-board-holes.py`, which writes
+  `src/build/generated/boardRenderHoles.ts` with each webp's SHA-256: re-run it
+  after any render import, or the hash test fails. Known gaps are listed with
+  a reason in the test; a list entry that is no longer needed fails too, so
+  fix the board and delete its line. The generator does not write
+  `board.json`'s rail labels: change both together.
 - Fuse blocks are drawn turned half a turn (`FUSE_BLOCK_ROTATION`), + stud on top,
   so their terminals match the PSU's order (+V above -V). +5 V drops onto the
   top stud from its lane; ground crosses the narrow band under that stud and
