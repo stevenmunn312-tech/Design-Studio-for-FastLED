@@ -39,6 +39,12 @@ const NOT_A_HOLE: Record<string, string> = {
 const LABELS_DISAGREE: Record<string, string> = {
 }
 
+/** Rails whose render runs the other way from the profile's own schematic anchors. */
+const RAIL_ORDER_DIFFERS: Record<string, string> = {
+  'quinled-dig-uno:left': 'screw terminals and headers scattered over the board, not one rail',
+  'esp32-2432s028r:p1': 'the schematic and the render disagree on which end of P1 is pin 1; not yet checked against a board',
+}
+
 const RENDER_DIR = join(process.cwd(), 'public', 'boards')
 
 function rendered(profile: PhysicalBoardProfile) {
@@ -151,5 +157,50 @@ describe('board render gates', () => {
       if (!ok) disagree.push(profile.id)
     }
     expect(disagree.sort()).toEqual(Object.keys(LABELS_DISAGREE).sort())
+  })
+
+  /*
+   * The label gate compares the render with its own board.json, and both come
+   * from one generator config: a picture whose rails are turned end to end
+   * (5V printed at the far end from the USB) passes it once the entry is
+   * measured to match the picture. The profile's schematic anchors are drawn
+   * separately from the maker's pinout, so the pads along each rail must run
+   * the same way in both. Pairs level in either drawing (the two columns of a
+   * Zio connector) say nothing and are skipped.
+   */
+  it('runs each rail the same way as the profile schematic', () => {
+    const reversed: string[] = []
+    for (const profile of BOARD_PROFILES) {
+      const render = controllerRender(profile)
+      if (!rendered(profile) || !render) continue
+      const rails = new Map<string, string[]>()
+      for (const pin of profile.pins ?? []) {
+        const rail = pin.anchorId.replace(/-\d+$/, '')
+        rails.set(rail, [...(rails.get(rail) ?? []), pin.anchorId])
+      }
+      for (const [rail, ids] of rails) {
+        const points = ids.flatMap((id) => {
+          const schematic = profile.pinAnchors?.find((anchor) => anchor.id === id)
+          const drawn = renderTerminalPoint(render, id)
+          return schematic && drawn ? [{ schematic, drawn }] : []
+        })
+        if (points.length < 3) continue
+        const span = (axis: 'x' | 'y') => Math.max(...points.map((p) => p.drawn[axis])) - Math.min(...points.map((p) => p.drawn[axis]))
+        const axis = span('y') >= span('x') ? 'y' : 'x'
+        let same = 0
+        let opposite = 0
+        for (let i = 0; i < points.length; i++) {
+          for (let j = i + 1; j < points.length; j++) {
+            const schematic = points[i].schematic[axis] - points[j].schematic[axis]
+            const drawn = points[i].drawn[axis] - points[j].drawn[axis]
+            if (Math.abs(schematic) < 1e-6 || Math.abs(drawn) < 1e-6) continue
+            if (Math.sign(schematic) === Math.sign(drawn)) same++
+            else opposite++
+          }
+        }
+        if (opposite > same) reversed.push(`${profile.id}:${rail}`)
+      }
+    }
+    expect(reversed.sort()).toEqual(Object.keys(RAIL_ORDER_DIFFERS).sort())
   })
 })
