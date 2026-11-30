@@ -100,8 +100,11 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
   Downloaded and checksum-verified to `artifacts/release-1.0.5`.
 - [x] WACK on the v1.0.5 MSIX: pass (Steve, 2026-12-01); SHA-256
   `d489e109…c73657d5`.
-- [ ] Pre-release compile matrix on GitHub against `v1.0.5` (Steve's request,
-  2026-12-01): run 46441092923, 77 legs on 6 runners.
+- [x] Pre-release compile matrix on GitHub against `v1.0.5` (Steve's request,
+  2026-12-01): run 46441092923, 77 of 77 legs pass (72 arduino-cli 1.5.1, 5
+  fbuild 2.5.56), six Windows runners, about three runner-hours in total.
+  It proves the legs in `prerelease-legs.json`, not every board family's
+  pattern code.
 - [ ] Smoke test the Store package on a new account with long paths off
   ([clean-machine smoke test](docs/release/clean-machine-smoke-test.md)).
 - [ ] Publish: GitHub release, website links, Microsoft Store submission.
@@ -313,7 +316,8 @@ the first turned up a fault the review had filed as dead text:
 
 ### Compile coverage
 
-- [ ] Run the pre-release matrix once the fixes above are in, after your
+- [x] Ran on 2026-12-01 against `v1.0.5`, on GitHub: run 46441092923, 77 of
+  77 pass. Run the pre-release matrix once the fixes above are in, after your
   go-ahead: `python scripts/compile-fixtures/compile-matrix.py --preset prerelease`
   (77 builds, 72 on arduino-cli and 5 on fbuild; the legs and what each
   proves are in `scripts/compile-fixtures/prerelease-legs.json`). fbuild
