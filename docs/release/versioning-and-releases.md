@@ -11,7 +11,9 @@ the save format is a compatibility baseline (below).
 `v1.0.3` on 2026-11-28, all never published; `v1.0.4` replaces them and was
 published on 2026-11-28, on the Microsoft Store and as a GitHub release.
 `v1.0.5` (2026-12-01) is the first release that can download parts from the
-online library. On 2026-11-09 `main` was
+online library. Its tag was moved once before anything was published, from
+`1a6d6b3f7` to `da96529a7`, to take the wrong-board check; a tag may move only
+while no release is published and no package is submitted to the Store. On 2026-11-09 `main` was
 pointed at the former `Hardware` breaking-development branch, which is now
 retired; the last state of the 0.7 public-beta line is the `beta-final` tag.
 `v0.8.0` (2026-11-16) is the first public release cut from `main`; it does not

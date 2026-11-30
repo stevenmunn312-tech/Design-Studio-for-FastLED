@@ -109,7 +109,16 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
 - [x] Smoke test of the rebuilt Store package on a new account, long paths
   off: pass (Steve, 2026-12-01). The wrong board was caught and named, and
   after choosing the ESP32-S3 the upload succeeded.
-- [ ] Publish: GitHub release, website links, Microsoft Store submission.
+- [x] GitHub release published as the latest, 2026-12-01, with the Windows,
+  Linux and both macOS archives and `SHA256SUMS.txt`
+  ([v1.0.5](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases/tag/v1.0.5)).
+- [x] Website offers 1.0.5 (community-site `ec35b6e`, deployed 2026-12-01);
+  the live page links the four 1.0.5 archives.
+- [ ] Microsoft Store (Steve): upload
+  `artifacts/release-1.0.5/msix-store-upload-windows-x86_64/DesignStudioForFastLED-1.0.5-windows-x86_64.msix`
+  (SHA-256 `51af2b11…f7927d32`), submit, and publish once certified
+  ([Microsoft Store](docs/release/microsoft-store.md#submit)). Until then the
+  Store still serves 1.0.4.
 
 ## Halted 2026-11-23: release blocker
 
