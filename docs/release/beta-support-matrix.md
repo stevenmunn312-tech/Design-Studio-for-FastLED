@@ -652,6 +652,20 @@ Unless a future row says otherwise, treat the following as experimental:
   data to other pins. The helper now builds the Pro Micro 5V for its 16 MHz
   CPU on arduino-cli; before, it took SparkFun's first menu choice, the 3.3 V
   8 MHz part. Graduating each needs the same dated row as the v1.0.5 profiles.
+- **The fourth post-v1.0.5 board profiles**: PJRC Teensy LC (`teensy-lc`),
+  3.2 (`teensy-3-2`) and 3.6 (`teensy-3-6`); Adafruit Feather nRF52840
+  Express (`adafruit-feather-nrf52840-express`), Seeed XIAO nRF52840
+  (`seeed-xiao-nrf52840`) and Nordic nRF52840 DK (`nordic-nrf52840-dk`); the
+  STM32 Blue Pill (`stm32-blue-pill-f103c8`), WeAct Black Pill F411CE
+  (`weact-black-pill-f411ce`) and ST Nucleo F429ZI and F439ZI
+  (`stm32-nucleo-f429zi`, `stm32-nucleo-f439zi`); and the ESP32-2432S028R
+  (`esp32-2432s028r`), authored 2026-11-30 from the makers' pinouts, user
+  manuals and core variants. The Blue Pill and CYD are clone boards checked
+  against community pinouts and their cores. No compile was run for this
+  batch, and none has run on a board here. The Teensy LC and 3.2 draw measured
+  renders; the rest use the generic schematic because their pictures print
+  wrong labels or the wrong header layout. Graduating each needs the same
+  dated row as the v1.0.5 profiles.
 - **Custom boards** (Hardware → Custom board). A user-defined header map on
   a reviewed ESP32 or ESP32-S3 build template is a schematic: its labels,
   pad positions and supply pads are the user's declarations, and no custom

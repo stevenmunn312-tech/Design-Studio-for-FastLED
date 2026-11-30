@@ -64,7 +64,7 @@ release; anything else needs code and a release.
 | 5 | Adafruit Sparkle Motion and Mini renders; Sparkle Motion Stick profile and render | Renders for two existing profiles; one new profile | Profiles were authored 2026-10-09 but draw the generic schematic. The Stick (ESP32 mini module, USB-A) is Adafruit's WLED stick. The full board's I2S mic and IR receiver are fitted hardware. |
 | 6 | Waveshare ESP32-S3-Matrix | Profile, render, and an 8x8 LED output plus QMI8658 IMU as fitted board hardware | About US$9, ESP32-S3 with an onboard 8x8 RGB matrix and a Dout pin. Needs `integratedBoardHardware.ts`, which only covers the CYD panel now, to materialise an LED output. |
 | 7 | Adafruit Feather RP2040 SCORPIO; Pimoroni Plasma 2040 (or Plasma 2350 W) | Profile and render each; depends on the Pico-family build path | Eight and two level-shifted PIO outputs. Both appear in Make:'s 2026 list. |
-| 8 | Exact profiles for already rendered boards | Profiles only | Three batches done 2026-11-30 (twenty-seven boards, below under Additional controller profiles); 14 rendered boards still use generated maps, listed there. |
+| 8 | Exact profiles for already rendered boards | Profiles only | Four batches done 2026-11-30 (thirty-nine boards, below under Additional controller profiles); three rendered boards still use generated maps, listed there. |
 | 9 | Closed-list chipset additions: WS2813, SK6822 / APA106 (5 mm and 8 mm through-hole), UCS1903 | Code: `CHIPSET_OPTIONS` entries, then product parts | Each has a FastLED controller class already. APA106 through-hole LEDs are common in costume and sign work. |
 | 10 | KY-040 encoder module, 10 kΩ potentiometer, SSD1306 0.91-inch 128x32 OLED | Encoder and pot likely data only; the 128x32 OLED needs panel geometry | The cheapest everyday controls and the most common small OLED are missing. |
 | 11 | QuinLED Dig-Octa Brainboard-32-8L | Profile, render, Ethernet as a board fact | Eight outputs, Ethernet and micro-SD; power boards are separate. Larger job: do after Dig-Next-2. |
@@ -196,8 +196,21 @@ measured pad.
   their profiles say so. The Mega model, rebuilt from Arduino's drawing, is
   right and is the reference.
 
-**Profiles still to author** (generated maps only, 14 boards after the
-third batch). Each needs the maker's pinout checked against its render first.
+- Teensy LC, 3.2 and 3.6; Adafruit Feather nRF52840 Express, Seeed XIAO
+  nRF52840 and Nordic nRF52840 DK; STM32 Blue Pill, WeAct Black Pill F411CE
+  and Nucleo F429ZI and F439ZI; and the ESP32-2432S028R (CYD): profiles
+  authored 2026-11-30 (fourth batch). The Teensy LC and 3.2 draw measured
+  renders. The review found six generated maps wrong: the Feather nRF52840
+  had no D2 and two 3V3 pads, the XIAO nRF52840 and both Pills were copied
+  turned round or from underneath, the DK's two 20-pad rails matched none of
+  its headers, and the Nucleo left out 28 Zio pins, D0-D7 among them. The
+  Teensy 3.6 map lacked the A21 and A22 pads and called the board 5 V
+  tolerant. Those renders print the same wrong labels, so those boards use
+  the generic schematic; the Teensy 3.6 render also draws 22 left pads.
+
+**Profiles still to author** (generated maps only, the two Super Minis and
+the MatrixPortal M4 after the fourth batch). Each needs the maker's pinout
+checked against its render first.
 
 - Held for model rebuilds: the ESP32-C6 and ESP32-H2 Super Minis. Both
   packages draw their rails at 1.27 mm pitch with extra rail pads; a
@@ -208,15 +221,13 @@ third batch). Each needs the maker's pinout checked against its render first.
 - Held for model rebuilds, profiles done: Feather ESP32 V2 and Feather HUZZAH
   ESP8266 (wrong header counts, as above); Arduino Micro, SparkFun Pro Micro,
   Arduino Zero, Feather M0 and M4 Express and QT Py SAMD21 (wrong printed
-  labels); Grand Central M4 (wrong header layout); and the Uno-shaped
-  pictures' analog-header offset.
+  labels); Grand Central M4 (wrong header layout); the Uno-shaped pictures'
+  analog-header offset; Teensy 3.6 (22 left pads for 24); Feather nRF52840,
+  XIAO nRF52840, Blue Pill and Black Pill (wrong printed labels); and the
+  nRF52840 DK and Nucleo-144 (wrong header layout).
 - Deferred: the MatrixPortal M4. Its job is driving a HUB75 panel, and the
   app's HUB75 output is ESP32-only (`docs/design/hub75-output.md`); a SAMD51
   driver (Adafruit Protomatter) and the board's fixed HUB75 pins come first.
-- Batch 4, the rest: Teensy LC, 3.2 and 3.6; STM32 Blue Pill, WeAct Black
-  Pill F411CE, Nucleo F429ZI and F439ZI; nRF52840 DK, Feather nRF52840
-  Express, XIAO nRF52840; and the ESP32-2432S028R (CYD), whose fitted panel
-  is already integrated hardware.
 
 ## Suggested implementation order
 

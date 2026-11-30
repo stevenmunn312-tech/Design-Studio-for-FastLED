@@ -378,8 +378,11 @@ const NANO_EVERY_GPIO = boardPins({
 
 const TEENSY_41_ANALOG = [...range(14, 27), ...range(38, 41)]
 const TEENSY_40_ANALOG = range(14, 27)
-const TEENSY_36_ANALOG = [...range(14, 23), ...range(31, 39), 49, 50, 64, 65]
-const TEENSY_32_ANALOG = [...range(14, 23), ...range(26, 31), ...range(34, 37), 40]
+// Listed in A-number order, which `analogLabels` relies on (core pins_arduino.h):
+// on the 3.5/3.6 A10-A11 are 64-65, A12-A20 are 31-39, A21-A22 the DAC pads
+// 66-67 and A23-A24 are 49-50; on the 3.2 A10-A14 come before A15-A20.
+const TEENSY_36_ANALOG = [...range(14, 23), 64, 65, ...range(31, 39), 66, 67, 49, 50]
+const TEENSY_32_ANALOG = [...range(14, 23), ...range(34, 37), 40, ...range(26, 31)]
 const TEENSY_30_ANALOG = [...range(14, 23), ...range(34, 37)]
 const TEENSY_LC_ANALOG = range(14, 26)
 const teensy = (lastDigital: number, analog: readonly number[]) => boardPins({
@@ -487,7 +490,10 @@ const MATRIX_PORTAL_GPIO = boardPins({
   digital: [...range(0, 26), 34, 35, 36, 48, 49, 50],
   analog: range(22, 26),
   labels: analogLabels(range(22, 26)),
-  notes: Object.fromEntries(range(7, 21).map((pin) => [pin, 'Wired to the HUB75 matrix connector'])),
+  notes: {
+    ...Object.fromEntries([...range(7, 12), ...range(14, 21)].map((pin) => [pin, 'Wired to the HUB75 matrix connector'])),
+    13: 'Connected to the red LED',
+  },
   unavailable: {
     27: 'Wired to the on-board ESP32 Wi-Fi coprocessor',
     28: 'Wired to the on-board ESP32 Wi-Fi coprocessor',
@@ -511,37 +517,102 @@ const BLACK_PILL_GPIO = boardPins({
   digital: range(0, 33),
   analog: [...range(0, 7), 16, 17],
   labels: analogLabels([...range(0, 7), 16, 17]),
-  notes: { 11: 'Native USB D−', 12: 'Native USB D+', 31: 'On-board LED (PC13)' },
+  notes: {
+    0: 'KEY button (PA0)',
+    11: 'Native USB D−',
+    12: 'Native USB D+',
+    13: 'SWDIO debug pin (PA13)',
+    14: 'SWCLK debug pin (PA14)',
+    31: 'On-board LED (PC13)',
+  },
+  warnings: { 18: 'BOOT1 pin — check the required boot level' },
   unavailable: { 34: 'External oscillator pin', 35: 'External oscillator pin' },
 })
 const NUCLEO_ANALOG = [78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 11, 12, 13, 24, 32, 61, 62, 63, 33, 88, 89, 97, 98, 99]
 const NUCLEO_F4X9_GPIO = boardPins({
-  digital: range(0, 116).filter((pin) => pin !== 72),
+  digital: range(0, 116).filter((pin) => pin !== 71 && pin !== 72),
   analog: NUCLEO_ANALOG,
   labels: analogLabels(NUCLEO_ANALOG),
   notes: {
     56: 'Alias of pin 31 (PE2)',
-    71: 'Alias of pin 11 (PA7)',
   },
-  unavailable: { 72: 'Not connected on the Nucleo F4x9ZI variant' },
+  unavailable: {
+    71: 'Connected to PA7 (pin 11) only when JP6 is closed',
+    72: 'Not connected on the Nucleo F4x9ZI variant',
+  },
 })
 const UNO_R4_GPIO = boardPins({
   digital: range(0, 19),
   analog: range(14, 19),
   labels: analogLabels(range(14, 19)),
 })
-const NRF52840_GPIO = boardPins({
-  digital: range(0, 47).filter((pin) => ![17, 19, 20, 21, 22, 23].includes(pin)),
+// The DK core numbers pins by nRF port (P0.n is n, P1.n is 32 + n).
+const NRF52840_DK_GPIO = boardPins({
+  digital: range(0, 47).filter((pin) => ![0, 1, 5, 6, 7, 8, 17, 18, 19, 20, 21, 22, 23].includes(pin)),
   analog: [3, 4, 28, 29, 30, 31],
   labels: analogLabels([3, 4, 28, 29, 30, 31]),
-  notes: { 9: 'NFC1 pin when NFC is enabled', 10: 'NFC2 pin when NFC is enabled' },
+  notes: {
+    9: 'NFC1 pin when NFC is enabled',
+    10: 'NFC2 pin when NFC is enabled',
+    11: 'Button 1',
+    12: 'Button 2',
+    13: 'LED 1',
+    14: 'LED 2',
+    15: 'LED 3',
+    16: 'LED 4',
+    24: 'Button 3',
+    25: 'Button 4',
+  },
   unavailable: {
+    0: 'Connected to the 32.768 kHz crystal',
+    1: 'Connected to the 32.768 kHz crystal',
+    5: 'Debug UART to the J-Link interface chip',
+    6: 'Debug UART to the J-Link interface chip',
+    7: 'Debug UART to the J-Link interface chip',
+    8: 'Debug UART to the J-Link interface chip',
     17: 'Connected to integrated QSPI flash chip select',
+    18: 'Reset',
     19: 'Connected to integrated QSPI flash clock',
     20: 'Connected to integrated QSPI flash IO0',
     21: 'Connected to integrated QSPI flash IO1',
     22: 'Connected to integrated QSPI flash IO2',
     23: 'Connected to integrated QSPI flash IO3',
+  },
+})
+// The Feather core numbers pins as Arduino D numbers: A0 is 14, SDA is 22.
+const FEATHER_NRF52840_GPIO = boardPins({
+  digital: range(0, 26).filter((pin) => ![3, 4, 7, 8, 20].includes(pin)),
+  analog: range(14, 21),
+  labels: analogLabels(range(14, 21)),
+  notes: { 2: 'NFC2 pad, set up as GPIO at the factory' },
+  unavailable: {
+    3: 'Connected to the red LED',
+    4: 'Connected to the blue connection LED',
+    7: 'Connected to the user switch',
+    8: 'Connected to the on-board NeoPixel',
+    20: 'Battery voltage divider (A6)',
+    ...Object.fromEntries(range(27, 32).map((pin) => [pin, 'Connected to integrated QSPI flash'])),
+    33: 'NFC1, an underside test point only',
+    34: 'NeoPixel power switch',
+  },
+})
+// The non-mbed XIAO core numbers its pads D0-D10 as 0-10; the rest are on the board.
+const XIAO_NRF52840_GPIO = boardPins({
+  digital: range(0, 10),
+  analog: range(0, 5),
+  labels: analogLabels(range(0, 5)),
+  unavailable: {
+    11: 'Connected to the red LED',
+    12: 'Connected to the blue LED',
+    13: 'Connected to the green LED',
+    14: 'Battery-read enable',
+    ...Object.fromEntries(range(15, 21).map((pin) => [pin, 'On-board only: the Sense model\'s IMU and microphone'])),
+    22: 'Charge-current select',
+    23: 'Charge status',
+    ...Object.fromEntries(range(24, 29).map((pin) => [pin, 'Connected to integrated QSPI flash'])),
+    30: 'NFC1, an underside pad',
+    31: 'NFC2, an underside pad',
+    32: 'Battery voltage sense',
   },
 })
 
@@ -608,9 +679,9 @@ export const BOARD_GPIO_BY_FQBN: Readonly<Record<string, BoardGpio>> = {
   'STMicroelectronics:stm32:nucleo_f439zi': NUCLEO_F4X9_GPIO,
   'arduino:renesas_uno:unor4wifi': UNO_R4_GPIO,
   'arduino:renesas_uno:minima': UNO_R4_GPIO,
-  'adafruit:nrf52:pca10056': NRF52840_GPIO,
-  'adafruit:nrf52:feather52840': NRF52840_GPIO,
-  'Seeeduino:nrf52:xiaonRF52840': NRF52840_GPIO,
+  'adafruit:nrf52:pca10056': NRF52840_DK_GPIO,
+  'adafruit:nrf52:feather52840': FEATHER_NRF52840_GPIO,
+  'Seeeduino:nrf52:xiaonRF52840': XIAO_NRF52840_GPIO,
 }
 
 export function pinSupports(pin: PinNote, capability: GpioCapability): boolean {

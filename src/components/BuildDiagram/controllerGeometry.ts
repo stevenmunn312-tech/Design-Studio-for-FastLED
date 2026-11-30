@@ -330,6 +330,25 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     usbPoint: { x: 400, y: 1633.056 },
     shortLabel: 'Teensy 4.0',
   },
+  // The LC and 3.2 packages share the Teensy 4.0's measured pad geometry.
+  'teensy-lc': {
+    href: boardRenderSrc('teensy-lc'),
+    sourceWidth: 800, sourceHeight: 1812, imageWidthMm: 18.0508,
+    leftPinX: 67.1609, rightPinX: 732.8392, firstPinY: 62.3747, lastPinY: 1525.8032,
+    pinsPerRail: 14, holeRadiusPx: 22.0, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-12', ground: 'right-14' },
+    usbPoint: { x: 400, y: 1633.056 },
+    shortLabel: 'Teensy LC',
+  },
+  'teensy-3-2': {
+    href: boardRenderSrc('teensy-3-2'),
+    sourceWidth: 800, sourceHeight: 1812, imageWidthMm: 18.0508,
+    leftPinX: 67.1609, rightPinX: 732.8392, firstPinY: 62.3747, lastPinY: 1525.8032,
+    pinsPerRail: 14, holeRadiusPx: 22.0, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-12', ground: 'right-14' },
+    usbPoint: { x: 400, y: 1633.056 },
+    shortLabel: 'Teensy 3.2',
+  },
   // 7 + 7 castellated pads on a 110.702px pitch. 3V3 and GND are adjacent on
   // the left rail, as on the XIAO ESP32S3.
   'seeed-xiao-esp32c3': {

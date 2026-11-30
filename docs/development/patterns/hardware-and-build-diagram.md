@@ -117,6 +117,14 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   on every board in the catalogue, which makes the mistake easy to spot. Read
   a mechanical drawing's dimensions against what they point at, too: the D1
   Mini's 20.4 mm is its mounting holes, and its rails are 22.86 mm apart.
+- Number a board's pins the way its own core does, and give each core its own
+  `boardGpio.ts` table. The nRF52840 DK core uses port numbers (P1.01 is 33)
+  while the Feather and XIAO cores use D numbers (the Feather's SDA is 22), so
+  one shared table marked the Feather's I2C pins as QSPI flash. `analogLabels`
+  names pins in list order, so list analog pins in A-number order: the Teensy
+  3.2 and 3.6 tables once called pin 31 A10. The Blue Pill and Black Pill
+  generated maps were copied turned round and from underneath; on the
+  component side with USB at the bottom, PB12 is beside the USB on the right.
 - A part that only feeds a library node is a provider, not a signal node: the
   Microphone and Line In for **Audio**, the DS3231 (`RtcModule`) for the
   **Clock** (`RTCInput`) set to DS3231, the MAX485 (`DmxTransceiver`) for a

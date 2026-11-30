@@ -696,13 +696,22 @@ const TEENSY_41_PIN_ANCHORS = [
 ]
 
 /** One Teensy rail: its numbered pins keep their own Arduino numbers. */
-function teensyRail(side: 'left' | 'right', labels: readonly string[]): PhysicalBoardPinProfile[] {
+function teensyRail(
+  side: 'left' | 'right',
+  labels: readonly string[],
+  vinRange = '3.6 to 5.5 V',
+): PhysicalBoardPinProfile[] {
   return labels.map((label, index) => {
     const id = `${side}-${index + 1}`
     if (label === 'GND') return pin(id, 'GND', 'ground', id)
+    if (label === 'AGND') return pin(id, 'AGND', 'reserved', id, undefined, undefined, 'Analog ground, for sensitive analog signals only')
     if (label === '3V3') return pin(id, '3V3', 'power-out', id)
     if (label === 'VIN') {
-      return pin(id, 'VIN', 'power-in', id, undefined, undefined, '3.6 to 5.5 V; joined to USB 5 V unless the VIN-VUSB pads are cut')
+      return pin(id, 'VIN', 'power-in', id, undefined, undefined, `${vinRange}; joined to USB 5 V unless the VIN-VUSB pads are cut`)
+    }
+    // The Teensy 3.6's DAC pads are analog-only: the core numbers them 66 and 67.
+    if (label === 'A21' || label === 'A22') {
+      return pin(id, `${label} / DAC${label === 'A21' ? 0 : 1}`, 'analog', id, undefined, label === 'A21' ? 66 : 67, 'Analog only, 3.3 V')
     }
     const gpio = Number(label)
     return pin(id, `Pin ${label}`, 'gpio', id, undefined, gpio, gpio === 13 ? 'Drives the on-board LED' : undefined)
@@ -1217,6 +1226,444 @@ const TEENSY_40_PINS: PhysicalBoardPinProfile[] = [
   ...teensyRail('left', TEENSY_40_LEFT_LABELS),
   ...teensyRail('right', TEENSY_40_RIGHT_LABELS),
 ]
+
+// PJRC's Teensy LC and 3.2 cards turned round so USB is at the bottom, the
+// same 14 + 14 rails as the Teensy 4.0. The pad beside VIN is GND on the LC and
+// AGND on the 3.2. End and underside pads are not drawn.
+const TEENSY_LC_LEFT_LABELS = [
+  '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '3V3', 'GND', 'VIN',
+] as const
+const TEENSY_32_LEFT_LABELS = [
+  '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '3V3', 'AGND', 'VIN',
+] as const
+
+const TEENSY_LC_PINS: PhysicalBoardPinProfile[] = [
+  ...teensyRail('left', TEENSY_LC_LEFT_LABELS, '3.7 to 5.5 V'),
+  ...teensyRail('right', TEENSY_40_RIGHT_LABELS),
+]
+const TEENSY_32_PINS: PhysicalBoardPinProfile[] = [
+  ...teensyRail('left', TEENSY_32_LEFT_LABELS, '3.6 to 6.0 V'),
+  ...teensyRail('right', TEENSY_40_RIGHT_LABELS),
+]
+
+// PJRC's Teensy 3.6 card turned round so USB is at the bottom: 24 pads a side.
+// The left rail runs 33-39, the A21 and A22 DAC pads and a ground before
+// 13-23; the right rail carries 32-24 and a 3V3 above 12-0.
+const TEENSY_36_LEFT_LABELS = [
+  '33', '34', '35', '36', '37', '38', '39', 'A21', 'A22', 'GND',
+  '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '3V3', 'AGND', 'VIN',
+] as const
+const TEENSY_36_RIGHT_LABELS = [
+  '32', '31', '30', '29', '28', '27', '26', '25', '24', '3V3',
+  '12', '11', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', '0', 'GND',
+] as const
+
+const TEENSY_36_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', TEENSY_36_LEFT_LABELS, 30, 60, 12),
+  ...verticalAnchors('right', 'right', TEENSY_36_RIGHT_LABELS, 330, 60, 12),
+]
+const TEENSY_36_PINS: PhysicalBoardPinProfile[] = [
+  ...teensyRail('left', TEENSY_36_LEFT_LABELS, '3.6 to 6.0 V'),
+  ...teensyRail('right', TEENSY_36_RIGHT_LABELS),
+]
+
+/** One reason for each pin from `first` to `last` inclusive. */
+function pinsWithReason(first: number, last: number, reason: string): Record<number, string> {
+  const entries: Record<number, string> = {}
+  for (let gpio = first; gpio <= last; gpio += 1) entries[gpio] = reason
+  return entries
+}
+
+// Shared Teensy 3.x and LC pin advice: Serial1, SPI and the default I2C bus
+// on the drawn rails.
+const TEENSY_3X_CAUTION: Record<number, string> = {
+  0: 'Serial1 RX.',
+  1: 'Serial1 TX.',
+  10: 'SPI chip select.',
+  11: 'SPI MOSI.',
+  12: 'SPI MISO.',
+  13: 'SPI SCK and the on-board LED.',
+  18: 'Default I2C SDA.',
+  19: 'Default I2C SCL.',
+}
+
+// Adafruit's Feather nRF52840 Express PrettyPins turned so USB is at the
+// bottom: the 12-pin header (SDA at the top, BAT last) down the left, the
+// 16-pin header (D2 at the top, RST last) down the right. Arduino numbers from
+// the core's feather_nrf52840_express variant, not nRF port numbers.
+const FEATHER_NRF52840_LABELS_LEFT = ['SDA', 'SCL', '5', '6', '9', '10', '11', '12', '13', 'USB', 'EN', 'BAT'] as const
+const FEATHER_NRF52840_LABELS_RIGHT = [
+  '2', 'TX', 'RX', 'MI', 'MO', 'SCK', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0', 'GND', 'AREF', '3V', 'RST',
+] as const
+
+const FEATHER_NRF52840_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', FEATHER_NRF52840_LABELS_LEFT, 30, 88, 18),
+  ...verticalAnchors('right', 'right', FEATHER_NRF52840_LABELS_RIGHT, 330, 88, 18),
+]
+
+const NRF_LOW_SPEED = 'Adafruit marks this a low-speed pin: fast signals here can disturb the radio'
+
+const FEATHER_NRF52840_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'SDA / P0.12', 'gpio', 'left-1', undefined, 22, 'Default I2C SDA; no pull-up on the board'),
+  pin('left-2', 'SCL / P0.11', 'gpio', 'left-2', undefined, 23, 'Default I2C SCL; no pull-up on the board'),
+  pin('left-3', 'D5 / P1.08', 'gpio', 'left-3', undefined, 5),
+  pin('left-4', 'D6 / P0.07', 'gpio', 'left-4', undefined, 6),
+  pin('left-5', 'D9 / P0.26', 'gpio', 'left-5', undefined, 9),
+  pin('left-6', 'D10 / P0.27', 'gpio', 'left-6', undefined, 10),
+  pin('left-7', 'D11 / P0.06', 'gpio', 'left-7', undefined, 11),
+  pin('left-8', 'D12 / P0.08', 'gpio', 'left-8', undefined, 12),
+  pin('left-9', 'D13 / P1.09', 'gpio', 'left-9', undefined, 13),
+  pin('left-10', 'USB', 'power-in', 'left-10', undefined, undefined, 'USB 5 V. Feed regulated 5 V here only while USB is unplugged'),
+  pin('left-11', 'EN', 'reserved', 'left-11', undefined, undefined, 'Pull low to switch the 3.3 V regulator off'),
+  pin('left-12', 'BAT', 'power-out', 'left-12', undefined, undefined, 'LiPo battery rail from the JST connector; not a 5 V input'),
+  pin('right-1', 'D2 / P0.10', 'gpio', 'right-1', undefined, 2, `NFC2 pad, set up as GPIO at the factory. ${NRF_LOW_SPEED}`),
+  pin('right-2', 'TX / P0.25', 'gpio', 'right-2', undefined, 0, 'Serial1 TX'),
+  pin('right-3', 'RX / P0.24', 'gpio', 'right-3', undefined, 1, 'Serial1 RX'),
+  pin('right-4', 'MISO / P0.15', 'gpio', 'right-4', undefined, 24, 'SPI MISO'),
+  pin('right-5', 'MOSI / P0.13', 'gpio', 'right-5', undefined, 25, 'SPI MOSI'),
+  pin('right-6', 'SCK / P0.14', 'gpio', 'right-6', undefined, 26, 'SPI SCK'),
+  pin('right-7', 'A5 / P0.03', 'gpio', 'right-7', undefined, 19, NRF_LOW_SPEED),
+  pin('right-8', 'A4 / P0.02', 'gpio', 'right-8', undefined, 18, NRF_LOW_SPEED),
+  pin('right-9', 'A3 / P0.28', 'gpio', 'right-9', undefined, 17, NRF_LOW_SPEED),
+  pin('right-10', 'A2 / P0.30', 'gpio', 'right-10', undefined, 16, NRF_LOW_SPEED),
+  pin('right-11', 'A1 / P0.05', 'gpio', 'right-11', undefined, 15),
+  pin('right-12', 'A0 / P0.04', 'gpio', 'right-12', undefined, 14),
+  pin('right-13', 'GND', 'ground', 'right-13'),
+  pin('right-14', 'AREF / A7', 'gpio', 'right-14', undefined, 21, `Analog reference input, also A7. ${NRF_LOW_SPEED}`),
+  pin('right-15', '3V3', 'power-out', 'right-15', undefined, undefined, 'Printed 3V'),
+  pin('right-16', 'RST', 'reserved', 'right-16', undefined, undefined, 'Board reset'),
+]
+
+// Seeed's XIAO nRF52840 front pinout turned so USB is at the bottom: D7-D10
+// and the supply pads down the left, D6-D0 down the right, as on every XIAO.
+// Arduino numbers from the non-mbed Seeeduino:nrf52 core, where D0 is 0.
+const XIAO_NRF52840_LEFT_LABELS = ['D7', 'D8', 'D9', 'D10', '3V3', 'GND', '5V'] as const
+const XIAO_NRF52840_RIGHT_LABELS = ['D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0'] as const
+
+const XIAO_NRF52840_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', XIAO_NRF52840_LEFT_LABELS, 30, 112, 32),
+  ...verticalAnchors('right', 'right', XIAO_NRF52840_RIGHT_LABELS, 330, 112, 32),
+]
+
+const XIAO_NRF52840_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'D7 / RX', 'gpio', 'left-1', undefined, 7, 'Serial1 RX'),
+  pin('left-2', 'D8 / SCK', 'gpio', 'left-2', undefined, 8, 'SPI SCK'),
+  pin('left-3', 'D9 / MISO', 'gpio', 'left-3', undefined, 9, 'SPI MISO'),
+  pin('left-4', 'D10 / MOSI', 'gpio', 'left-4', undefined, 10, 'SPI MOSI'),
+  pin('left-5', '3V3', 'power-out', 'left-5'),
+  pin('left-6', 'GND', 'ground', 'left-6'),
+  pin('left-7', '5V', 'power-in', 'left-7', undefined, undefined, 'USB 5 V (VBUS)'),
+  pin('right-1', 'D6 / TX', 'gpio', 'right-1', undefined, 6, 'Serial1 TX'),
+  pin('right-2', 'D5 / A5 / SCL', 'gpio', 'right-2', undefined, 5, 'Default I2C SCL'),
+  pin('right-3', 'D4 / A4 / SDA', 'gpio', 'right-3', undefined, 4, 'Default I2C SDA'),
+  pin('right-4', 'D3 / A3', 'gpio', 'right-4', undefined, 3),
+  pin('right-5', 'D2 / A2', 'gpio', 'right-5', undefined, 2),
+  pin('right-6', 'D1 / A1', 'gpio', 'right-6', undefined, 1),
+  pin('right-7', 'D0 / A0', 'gpio', 'right-7', undefined, 0),
+]
+
+// Nordic's nRF52840 DK Arduino-shield headers in the Uno's order (P3 and P4
+// down the left, P2 and the P1 power header down the right). The DK core
+// numbers pins by port: P0.n is n and P1.n is 32 + n.
+const NRF52840_DK_PINS: PhysicalBoardPinProfile[] = UNO_R3_PINS.map((entry) => {
+  const digital = (n: number, gpio: number, port: string, note?: string) =>
+    pin(entry.id, `D${n} / ${port}`, 'gpio', entry.anchorId, undefined, gpio, note)
+  switch (entry.id) {
+    case 'left-1': return digital(0, 33, 'P1.01', 'Serial1 RX')
+    case 'left-2': return digital(1, 34, 'P1.02', 'Serial1 TX')
+    case 'left-3': return digital(2, 35, 'P1.03')
+    case 'left-4': return digital(3, 36, 'P1.04')
+    case 'left-5': return digital(4, 37, 'P1.05')
+    case 'left-6': return digital(5, 38, 'P1.06')
+    case 'left-7': return digital(6, 39, 'P1.07')
+    case 'left-8': return digital(7, 40, 'P1.08')
+    case 'left-9': return digital(8, 42, 'P1.10')
+    case 'left-10': return digital(9, 43, 'P1.11')
+    case 'left-11': return digital(10, 44, 'P1.12')
+    case 'left-12': return digital(11, 45, 'P1.13', 'SPI MOSI')
+    case 'left-13': return digital(12, 46, 'P1.14', 'SPI MISO')
+    case 'left-14': return digital(13, 47, 'P1.15', 'SPI SCK')
+    case 'left-16': return pin('left-16', 'AREF / P0.02', 'gpio', 'left-16', undefined, 2, 'Analog reference input')
+    case 'left-17': return pin('left-17', 'SDA / P0.26', 'gpio', 'left-17', undefined, 26, 'Default I2C SDA')
+    case 'left-18': return pin('left-18', 'SCL / P0.27', 'gpio', 'left-18', undefined, 27, 'Default I2C SCL')
+    case 'right-1': return pin('right-1', 'A5 / P0.31', 'gpio', 'right-1', undefined, 31)
+    case 'right-2': return pin('right-2', 'A4 / P0.30', 'gpio', 'right-2', undefined, 30)
+    case 'right-3': return pin('right-3', 'A3 / P0.29', 'gpio', 'right-3', undefined, 29)
+    case 'right-4': return pin('right-4', 'A2 / P0.28', 'gpio', 'right-4', undefined, 28)
+    case 'right-5': return pin('right-5', 'A1 / P0.04', 'gpio', 'right-5', undefined, 4)
+    case 'right-6': return pin('right-6', 'A0 / P0.03', 'gpio', 'right-6', undefined, 3)
+    case 'right-7': return pin('right-7', 'NC', 'reserved', 'right-7', 'unavailable', undefined, 'Not connected: the DK takes no supply through the shield header')
+    case 'right-10': return pin('right-10', '5V', 'power-out', 'right-10', undefined, undefined, 'Output of the DK\'s 5 V boost regulator; not a supply input')
+    case 'right-11': return pin('right-11', 'VDD', 'power-out', 'right-11', undefined, undefined, 'The DK\'s logic supply, normally 3 V')
+    case 'right-13': return pin('right-13', 'VDD', 'power-out', 'right-13', undefined, undefined, 'In the IOREF position')
+    case 'right-14': return pin('right-14', 'VDD', 'power-out', 'right-14')
+    default: return entry
+  }
+})
+
+// The CYD's three 4-pin JST connectors, each in its own pin order: CN1 (the
+// I2C connector, listed first so the default bus lands on it), P3 (GPIO) and
+// P1 (serial and power). GPIO22 is on both CN1 and P3. The 2-pin speaker
+// connector P4 carries the amplifier's analog output, not GPIO.
+const CYD_CONNECTORS = [
+  ['cn1', ['GND', '22', '27', '3V3']],
+  ['p3', ['GND', '35', '22', '21']],
+  ['p1', ['VIN', 'TX', 'RX', 'GND']],
+] as const
+
+const CYD_PIN_ANCHORS: PhysicalBoardPinAnchor[] = CYD_CONNECTORS.flatMap(([prefix, labels], group) =>
+  labels.map((_, index) => ({
+    id: `${prefix}-${index + 1}`,
+    x: 60 + (group * 90) + (index * 18),
+    y: 344,
+    labelAlign: 'bottom' as const,
+  })))
+
+const CYD_PINS: PhysicalBoardPinProfile[] = CYD_CONNECTORS.flatMap(([prefix, labels]) =>
+  labels.map((label, index) => {
+    const id = `${prefix}-${index + 1}`
+    switch (label) {
+      case 'GND': return pin(id, 'GND', 'ground', id)
+      case '3V3': return pin(id, '3V3', 'power-out', id)
+      case 'VIN': return pin(id, 'VIN', 'power-in', id, undefined, undefined, '5 V, the same supply as the USB socket')
+      case 'TX': return pin(id, 'TX', 'gpio', id, undefined, 1, 'UART0 TX, shared with the USB-serial bridge')
+      case 'RX': return pin(id, 'RX', 'gpio', id, undefined, 3, 'UART0 RX, shared with the USB-serial bridge')
+      case '35': return pin(id, 'GPIO35', 'gpio', id, undefined, 35, 'Input only')
+      case '21': return pin(id, 'GPIO21', 'gpio', id, undefined, 21, 'The fitted panel\'s backlight')
+      default: return pin(id, `GPIO${label}`, 'gpio', id, undefined, Number(label))
+    }
+  }))
+
+/** One rail of a Blue Pill-style STM32 board: port labels carry the core's
+ *  Arduino numbers, supply and service pads keep their roles. Only the 5V pad
+ *  named `supplyId` is the supply input; a second 5V pad is the same net. */
+function stm32PillRail(
+  side: 'left' | 'right',
+  labels: readonly string[],
+  gpioByLabel: Readonly<Record<string, number>>,
+  notes: Readonly<Record<string, string>>,
+  supplyId: string,
+): PhysicalBoardPinProfile[] {
+  return labels.map((label, index) => {
+    const id = `${side}-${index + 1}`
+    if (label === 'GND') return pin(id, 'GND', 'ground', id)
+    if (label === '3V3') return pin(id, '3V3', 'power-out', id, undefined, undefined, 'Regulator output')
+    if (label === '5V') {
+      return id === supplyId
+        ? pin(id, '5V', 'power-in', id, undefined, undefined, 'USB 5 V, into the 3.3 V regulator')
+        : pin(id, '5V', 'power-out', id, undefined, undefined, 'The same 5 V net as the 5V pad beside the USB socket')
+    }
+    if (label === 'RST') return pin(id, 'RST', 'reserved', id, undefined, undefined, 'Board reset')
+    if (label === 'VB') return pin(id, 'VBAT', 'reserved', id, undefined, undefined, 'Backup battery input for the RTC')
+    return pin(id, `P${label}`, 'gpio', id, undefined, gpioByLabel[label], notes[label])
+  })
+}
+
+// The STM32-base Blue Pill pinout (component side, USB at the bottom, SWD
+// header at the top): VBAT, PC13-15, PA0-7 and PB0-1, 10-11 down the left,
+// 3V3, GND and 5V then PB9 to PB12 down the right. PB12 is beside the USB.
+const BLUE_PILL_LEFT_LABELS = [
+  'VB', 'C13', 'C14', 'C15', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7',
+  'B0', 'B1', 'B10', 'B11', 'RST', '3V3', 'GND', 'GND',
+] as const
+const BLUE_PILL_RIGHT_LABELS = [
+  '3V3', 'GND', '5V', 'B9', 'B8', 'B7', 'B6', 'B5', 'B4', 'B3', 'A15', 'A12',
+  'A11', 'A10', 'A9', 'A8', 'B15', 'B14', 'B13', 'B12',
+] as const
+
+/** STM32duino's PILL_F103Cx digital pin numbers. */
+const BLUE_PILL_ARDUINO_PINS: Readonly<Record<string, number>> = {
+  B9: 0, B8: 1, B7: 2, B6: 3, B5: 4, B4: 5, B3: 6, A15: 7, A12: 8, A11: 9, A10: 10, A9: 11, A8: 12,
+  B15: 13, B14: 14, B13: 15, B12: 16, C13: 17, C14: 18, C15: 19,
+  A0: 20, A1: 21, A2: 22, A3: 23, A4: 24, A5: 25, A6: 26, A7: 27, B0: 28, B1: 29, B10: 30, B11: 31,
+}
+
+const BLUE_PILL_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', BLUE_PILL_LEFT_LABELS, 30, 60, 15),
+  ...verticalAnchors('right', 'right', BLUE_PILL_RIGHT_LABELS, 330, 60, 15),
+]
+
+const BLUE_PILL_PINS: PhysicalBoardPinProfile[] = [
+  ...stm32PillRail('left', BLUE_PILL_LEFT_LABELS, BLUE_PILL_ARDUINO_PINS, {
+    C13: 'Drives the on-board LED (active low); weak drive',
+    C14: 'Wired to the 32.768 kHz crystal',
+    C15: 'Wired to the 32.768 kHz crystal',
+  }, 'right-3'),
+  ...stm32PillRail('right', BLUE_PILL_RIGHT_LABELS, BLUE_PILL_ARDUINO_PINS, {
+    B7: 'Default I2C SDA',
+    B6: 'Default I2C SCL',
+    A12: 'Native USB D+',
+    A11: 'Native USB D-',
+    A10: 'Serial RX',
+    A9: 'Serial TX',
+  }, 'right-3'),
+]
+
+// WeAct's STM32F4x1 v2.0+ pinout turned so USB is at the bottom: the same
+// arrangement as the Blue Pill, with RST above PA0 and PB2 (BOOT1) above PB10.
+const BLACK_PILL_LEFT_LABELS = [
+  'VB', 'C13', 'C14', 'C15', 'RST', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7',
+  'B0', 'B1', 'B2', 'B10', '3V3', 'GND', '5V',
+] as const
+const BLACK_PILL_RIGHT_LABELS = [
+  '3V3', 'GND', '5V', 'B9', 'B8', 'B7', 'B6', 'B5', 'B4', 'B3', 'A15', 'A12',
+  'A11', 'A10', 'A9', 'A8', 'B15', 'B14', 'B13', 'B12',
+] as const
+
+/** STM32duino's BLACKPILL_F411CE digital pin numbers. */
+const BLACK_PILL_ARDUINO_PINS: Readonly<Record<string, number>> = {
+  A0: 0, A1: 1, A2: 2, A3: 3, A4: 4, A5: 5, A6: 6, A7: 7, A8: 8, A9: 9, A10: 10, A11: 11, A12: 12, A15: 15,
+  B0: 16, B1: 17, B2: 18, B3: 19, B4: 20, B5: 21, B6: 22, B7: 23, B8: 24, B9: 25, B10: 26,
+  B12: 27, B13: 28, B14: 29, B15: 30, C13: 31, C14: 32, C15: 33,
+}
+
+const BLACK_PILL_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', BLACK_PILL_LEFT_LABELS, 30, 60, 15),
+  ...verticalAnchors('right', 'right', BLACK_PILL_RIGHT_LABELS, 330, 60, 15),
+]
+
+const BLACK_PILL_PINS: PhysicalBoardPinProfile[] = [
+  ...stm32PillRail('left', BLACK_PILL_LEFT_LABELS, BLACK_PILL_ARDUINO_PINS, {
+    C13: 'Drives the blue LED (active low); weak drive',
+    C14: 'Wired to the 32.768 kHz crystal',
+    C15: 'Wired to the 32.768 kHz crystal',
+    A0: 'The KEY button; 3.3 V only on the F411',
+    B2: 'BOOT1',
+  }, 'left-20'),
+  ...stm32PillRail('right', BLACK_PILL_RIGHT_LABELS, BLACK_PILL_ARDUINO_PINS, {
+    B7: 'Default I2C SDA',
+    B6: 'Default I2C SCL',
+    B5: '3.3 V only on the F411',
+    A12: 'Native USB D+',
+    A11: 'Native USB D-',
+    A10: 'Serial RX',
+    A9: 'Serial TX',
+  }, 'left-20'),
+]
+
+// ST's Zio connectors on the Nucleo-144 (UM1974 Table 17), each in pin order:
+// CN8 and CN9 down the left, CN7 and CN10 down the right. A schematic, not the
+// board's physical arrangement. Dn is Arduino pin n; A0-A8 are 78-86.
+const NUCLEO_144_CN8 = [
+  'NC', 'D43', 'IOREF', 'D44', 'RESET', 'D45', '3V3', 'D46', '5V', 'D47', 'GND', 'D48', 'GND', 'D49', 'VIN', 'D50',
+] as const
+const NUCLEO_144_CN9 = [
+  'A0', 'D51', 'A1', 'D52', 'A2', 'D53', 'A3', 'D54', 'A4', 'D55', 'A5', 'GND', 'D72', 'D56', 'D71', 'D57',
+  'D70', 'D58', 'D69', 'D59', 'D68', 'D60', 'GND', 'D61', 'D67', 'D62', 'D66', 'D63', 'D65', 'D64',
+] as const
+const NUCLEO_144_CN7 = [
+  'D16', 'D15', 'D17', 'D14', 'D18', 'AREF', 'D19', 'GND', 'D20', 'D13',
+  'D21', 'D12', 'D22', 'D11', 'D23', 'D10', 'D24', 'D9', 'D25', 'D8',
+] as const
+const NUCLEO_144_CN10 = [
+  'AVDD', 'D7', 'AGND', 'D6', 'GND', 'D5', 'A6', 'D4', 'A7', 'D3', 'A8', 'D2', 'D26', 'D1', 'D27', 'D0', 'GND',
+  'D42', 'D28', 'D41', 'D29', 'GND', 'D30', 'D40', 'D31', 'D39', 'GND', 'D38', 'D32', 'D37', 'D33', 'D36', 'D34', 'D35',
+] as const
+
+function zioAnchors(
+  connectors: readonly (readonly [string, readonly string[]])[],
+  side: 'left' | 'right',
+  x: number,
+): PhysicalBoardPinAnchor[] {
+  let row = 0
+  return connectors.flatMap(([prefix, labels]) => {
+    const anchors = labels.map((_, index) => ({
+      id: `${prefix}-${index + 1}`,
+      x,
+      y: 40 + ((row + index) * 7),
+      labelAlign: side,
+    }))
+    row += labels.length + 2
+    return anchors
+  })
+}
+
+const NUCLEO_144_PIN_ANCHORS = [
+  ...zioAnchors([['cn8', NUCLEO_144_CN8], ['cn9', NUCLEO_144_CN9]], 'left', 30),
+  ...zioAnchors([['cn7', NUCLEO_144_CN7], ['cn10', NUCLEO_144_CN10]], 'right', 330),
+]
+
+function zioPins(prefix: string, labels: readonly string[]): PhysicalBoardPinProfile[] {
+  return labels.map((label, index) => {
+    const id = `${prefix}-${index + 1}`
+    switch (label) {
+      case 'GND': return pin(id, 'GND', 'ground', id)
+      case 'NC': return pin(id, 'NC', 'reserved', id, 'unavailable', undefined, 'Not connected')
+      case 'IOREF': return pin(id, 'IOREF', 'reserved', id, undefined, undefined, 'Tells shields the 3.3 V logic level')
+      case 'RESET': return pin(id, 'RESET', 'reserved', id, undefined, undefined, 'Board reset')
+      case '3V3': return pin(id, '3V3', 'power-out', id, undefined, undefined, '500 mA maximum')
+      case '5V': return pin(id, '5V', 'power-out', id, undefined, undefined, 'Output, 500 mA maximum: power the board through USB, VIN or E5V')
+      case 'VIN': return { ...pin(id, 'VIN', 'power-in', id, undefined, undefined, '7 to 12 V into the on-board regulator'), inputVoltage: { min: 7, max: 12 } }
+      case 'AREF': return pin(id, 'AREF', 'reserved', id, undefined, undefined, 'Analog reference input')
+      case 'AVDD': return pin(id, 'AVDD', 'reserved', id, undefined, undefined, 'Analog supply')
+      case 'AGND': return pin(id, 'AGND', 'reserved', id, undefined, undefined, 'Analog ground')
+      case 'D72': return pin(id, 'D72', 'reserved', id, 'unavailable', undefined, 'Not connected on this board')
+      case 'D71': return pin(id, 'D71', 'reserved', id, 'unavailable', undefined, 'Connected to PA7 (D11) only when JP6 is closed, which also joins it to the Ethernet PHY')
+      default: break
+    }
+    const analog = /^A(\d)$/.exec(label)
+    if (analog) return pin(id, label, 'gpio', id, undefined, 78 + Number(analog[1]))
+    const gpio = Number(label.slice(1))
+    const note: Record<number, string> = {
+      10: 'SPI SS', 11: 'SPI MOSI', 12: 'SPI MISO', 13: 'SPI SCK', 14: 'Default I2C SDA', 15: 'Default I2C SCL',
+      31: 'Also on CN9 as D56 (PE2)', 56: 'Also on CN10 as D31 (PE2)', 33: 'Drives the green LED LD1',
+    }
+    return pin(id, label, 'gpio', id, undefined, gpio, note[gpio])
+  })
+}
+
+const NUCLEO_144_PINS: PhysicalBoardPinProfile[] = [
+  ...zioPins('cn8', NUCLEO_144_CN8),
+  ...zioPins('cn9', NUCLEO_144_CN9),
+  ...zioPins('cn7', NUCLEO_144_CN7),
+  ...zioPins('cn10', NUCLEO_144_CN10),
+]
+
+const NUCLEO_144_PIN_SAFETY: BoardPinSafety = {
+  safeGeneralPurpose: [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 19, 21, 22, 24, 25, 26, 28, 29, 30,
+    34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
+    65, 66, 67, 68, 69, 70, 78, 79, 80, 81, 82, 83, 84, 85, 86,
+  ],
+  useWithCaution: {
+    10: 'SPI SS.',
+    11: 'SPI MOSI; also the Ethernet PHY\'s RMII_DV when JP6 is closed.',
+    12: 'SPI MISO.',
+    13: 'SPI SCK.',
+    14: 'Default I2C SDA.',
+    15: 'Default I2C SCL.',
+    18: 'I2S clock; also Ethernet TXD1 when JP7 is closed.',
+    23: 'SWO trace, wired to the ST-LINK.',
+    31: 'PE2, also on CN9 as D56.',
+    33: 'Green LED LD1.',
+    56: 'PE2, also on CN10 as D31.',
+  },
+  boardReservedOrNotExposed: {
+    71: 'Not connected unless JP6 is closed.',
+    72: 'Not connected.',
+    73: 'Blue LED LD2.',
+    74: 'Red LED LD3.',
+    75: 'User button B1.',
+    76: 'ST-LINK virtual COM port (Serial).',
+    77: 'ST-LINK virtual COM port (Serial).',
+    88: 'Ethernet RMII, morpho header only.',
+    89: 'Ethernet RMII, morpho header only.',
+    ...pinsWithReason(90, 94, 'USB OTG, morpho header only.'),
+    95: 'SWD.',
+    96: 'SWD.',
+    97: 'Ethernet RMII, morpho header only.',
+    98: 'Ethernet RMII, morpho header only.',
+    99: 'Ethernet RMII, morpho header only.',
+    100: '32.768 kHz crystal.',
+    101: '32.768 kHz crystal.',
+    107: 'USB OTG power switch.',
+    108: 'USB OTG over-current input.',
+    111: 'Ethernet RMII, morpho header only.',
+    113: 'Ethernet RMII, morpho header only.',
+    115: 'ST-LINK clock input.',
+    116: 'ST-LINK clock input.',
+  },
+}
 
 // Seeed's front pinout turned round so USB is at the bottom: D7-D10 and the
 // supply pads down the left, D6-D0 down the right. Pins are GPIO numbers.
@@ -3011,6 +3458,442 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     pinAnchors: TEENSY_40_PIN_ANCHORS,
     pins: TEENSY_40_PINS,
   },
+  {
+    id: 'teensy-lc',
+    label: 'Teensy LC',
+    manufacturer: 'PJRC',
+    model: 'Teensy LC',
+    revision: 'MKL26Z64',
+    targetFamilies: ['teensy'],
+    compatibleFqbns: ['teensy:avr:teensyLC'],
+    dimensionsMm: { width: 17.78, height: 35.56 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'MKL26Z64',
+    previewSvg: boardSvg('Teensy LC', '#7aa2ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V and are not 5 V tolerant.',
+      'The 3V3 pad supplies 100 mA at most.',
+      'Pins 5, 16, 17 and 21 drive 20 mA; the others 5 mA.',
+      'A buffered copy of pin 17 at VIN level, for 5 V LED data, is on a pad at the board\'s far end and is not drawn.',
+      'VIN and USB 5 V are joined until the pads between them on the underside are cut.',
+      'The underside pads (24, 25) and the end pads are not drawn.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "PJRC's Teensy LC pinout cards, product page and technical specifications, and the core's pin definitions.",
+    pinSafety: {
+      safeGeneralPurpose: [2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16, 17, 20, 21, 22, 23],
+      useWithCaution: TEENSY_3X_CAUTION,
+      boardReservedOrNotExposed: {
+        24: 'Underside pad.',
+        25: 'Underside pad.',
+        26: 'DAC pad at the board\'s far end.',
+      },
+    },
+    pinAnchors: TEENSY_40_PIN_ANCHORS,
+    pins: TEENSY_LC_PINS,
+  },
+  {
+    id: 'teensy-3-2',
+    label: 'Teensy 3.2',
+    manufacturer: 'PJRC',
+    model: 'Teensy 3.2',
+    revision: 'MK20DX256',
+    targetFamilies: ['teensy'],
+    compatibleFqbns: ['teensy:avr:teensy31'],
+    dimensionsMm: { width: 17.78, height: 35.56 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'MK20DX256',
+    previewSvg: boardSvg('Teensy 3.2', '#7aa2ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V. Digital pins are 5 V tolerant; the analog-only pins are not.',
+      'The 3V3 pad supplies 250 mA at most.',
+      'Pins drive about 10 mA each.',
+      'AGND is the analog ground, for sensitive analog signals only.',
+      'VIN and USB 5 V are joined until the pads between them on the underside are cut.',
+      'The underside pads (24-33, A10-A13) and the end pads (A14/DAC, VBAT) are not drawn.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "PJRC's Teensy 3.2 pinout cards, product page and technical specifications, and the core's pin definitions.",
+    pinSafety: {
+      safeGeneralPurpose: [2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16, 17, 20, 21, 22, 23],
+      useWithCaution: TEENSY_3X_CAUTION,
+      boardReservedOrNotExposed: {
+        ...pinsWithReason(24, 33, 'Underside pad.'),
+        ...pinsWithReason(34, 37, 'Analog-only underside pad.'),
+        40: 'Analog-only DAC pad at the board\'s far end.',
+      },
+    },
+    pinAnchors: TEENSY_40_PIN_ANCHORS,
+    pins: TEENSY_32_PINS,
+  },
+  {
+    id: 'teensy-3-6',
+    label: 'Teensy 3.6',
+    manufacturer: 'PJRC',
+    model: 'Teensy 3.6',
+    revision: 'MK66FX1M0',
+    targetFamilies: ['teensy'],
+    compatibleFqbns: ['teensy:avr:teensy36'],
+    dimensionsMm: { width: 17.78, height: 60.96 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'MK66FX1M0',
+    previewSvg: boardSvg('Teensy 3.6', '#7aa2ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V and are not 5 V tolerant.',
+      'The 3V3 pads supply 250 mA at most.',
+      'Pins drive about 10 mA each.',
+      'AGND is the analog ground, for sensitive analog signals only.',
+      'VIN and USB 5 V are joined until the pads between them on the underside are cut.',
+      'The underside pads (40-57, A10, A11) and the interior pads are not drawn.',
+    ],
+    caveats: [
+      'The board picture draws 22 pads on the left rail where the board has 24, one row out of line, so the Build Diagram shows a schematic instead.',
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "PJRC's Teensy 3.6 pinout cards, product page and technical specifications, and the core's pin definitions.",
+    pinSafety: {
+      safeGeneralPurpose: [2, 5, 6, 7, 8, 9, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 35, 36, 39],
+      useWithCaution: {
+        ...TEENSY_3X_CAUTION,
+        3: 'Wire2 SCL and CAN0 TX.',
+        4: 'Wire2 SDA and CAN0 RX.',
+        31: 'Serial4 RX.',
+        32: 'Serial4 TX.',
+        33: 'Serial5 TX and CAN1 TX.',
+        34: 'Serial5 RX and CAN1 RX.',
+        37: 'Wire1 SCL.',
+        38: 'Wire1 SDA.',
+      },
+      boardReservedOrNotExposed: {
+        ...pinsWithReason(40, 57, 'Underside pad.'),
+        64: 'Analog-only underside pad (A10).',
+        65: 'Analog-only underside pad (A11).',
+      },
+    },
+    pinAnchors: TEENSY_36_PIN_ANCHORS,
+    pins: TEENSY_36_PINS,
+  },
+  {
+    id: 'adafruit-feather-nrf52840-express',
+    label: 'Adafruit Feather nRF52840 Express',
+    manufacturer: 'Adafruit',
+    model: 'Feather nRF52840 Express',
+    revision: 'Product 4062',
+    targetFamilies: ['nrf52'],
+    compatibleFqbns: ['adafruit:nrf52:feather52840'],
+    dimensionsMm: { width: 23, height: 51 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'nRF52840',
+    previewSvg: boardSvg('Feather nRF52840', '#7aa2ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V and are not 5 V tolerant.',
+      'Pin numbers are the core\'s Arduino numbers, not nRF port numbers: A0 is 14 and SDA is 22.',
+      'D13 has no LED on this Feather; the red LED is pin 3 and the NeoPixel pin 8.',
+      'The I2C pins have no pull-ups on the board.',
+    ],
+    caveats: [
+      'The board picture prints its 16-pin header labels in the wrong places, so the Build Diagram shows a schematic instead.',
+    ],
+    sourceSummary: "Adafruit's Feather nRF52840 Express pinout (PrettyPins) and guide, and the core's feather_nrf52840_express variant.",
+    pinSafety: {
+      safeGeneralPurpose: [5, 6, 9, 10, 11, 12, 13, 14, 15],
+      useWithCaution: {
+        0: 'Serial1 TX.',
+        1: 'Serial1 RX.',
+        2: 'NFC2 pad, set up as GPIO at the factory; a low-speed pin.',
+        16: 'Low-speed pin; fast signals can disturb the radio.',
+        17: 'Low-speed pin; fast signals can disturb the radio.',
+        18: 'Low-speed pin; fast signals can disturb the radio.',
+        19: 'Low-speed pin; fast signals can disturb the radio.',
+        21: 'AREF pad; a low-speed pin.',
+        22: 'Default I2C SDA.',
+        23: 'Default I2C SCL.',
+        24: 'SPI MISO.',
+        25: 'SPI MOSI.',
+        26: 'SPI SCK.',
+      },
+      boardReservedOrNotExposed: {
+        3: 'Red LED.',
+        4: 'Blue connection LED.',
+        7: 'User switch.',
+        8: 'On-board NeoPixel.',
+        20: 'Battery voltage divider (A6).',
+        ...pinsWithReason(27, 32, 'Integrated QSPI flash.'),
+        33: 'NFC1, an underside test point only.',
+        34: 'NeoPixel power switch.',
+      },
+    },
+    pinAnchors: FEATHER_NRF52840_PIN_ANCHORS,
+    pins: FEATHER_NRF52840_PINS,
+  },
+  {
+    id: 'seeed-xiao-nrf52840',
+    label: 'Seeed Studio XIAO nRF52840',
+    manufacturer: 'Seeed Studio',
+    model: 'XIAO nRF52840',
+    revision: 'XIAO BLE',
+    targetFamilies: ['nrf52'],
+    compatibleFqbns: ['Seeeduino:nrf52:xiaonRF52840'],
+    // Seeed's figures: 21.0 mm along the rails, 17.8 mm across them.
+    dimensionsMm: { width: 17.8, height: 21 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'nRF52840',
+    previewSvg: boardSvg('Seeed XIAO nRF52840', '#7aa2ff', 'USB-C', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V and are not 5 V tolerant.',
+      'Pin numbers follow the non-mbed Seeeduino nRF52 core, where D0 is 0 and D10 is 10; the mbed core numbers D6-D10 differently.',
+      'The battery pads, NFC pads and reset pad on the underside are not drawn.',
+    ],
+    caveats: [
+      'The board picture labels each rail upside down, with 5V and D0 at the end away from USB, so the Build Diagram shows a schematic instead.',
+    ],
+    sourceSummary: "Seeed's XIAO nRF52840 wiki pinouts and the Seeeduino nRF52 core's Seeed_XIAO_nRF52840 variant.",
+    pinSafety: {
+      safeGeneralPurpose: [0, 1, 2, 3, 8, 9, 10],
+      useWithCaution: {
+        4: 'Default I2C SDA.',
+        5: 'Default I2C SCL.',
+        6: 'Serial1 TX.',
+        7: 'Serial1 RX.',
+      },
+      boardReservedOrNotExposed: {
+        11: 'Red LED.',
+        12: 'Blue LED.',
+        13: 'Green LED.',
+        14: 'Battery-read enable.',
+        ...pinsWithReason(15, 21, 'On-board only: the Sense model\'s IMU and microphone.'),
+        22: 'Charge-current select.',
+        23: 'Charge status.',
+        ...pinsWithReason(24, 29, 'Integrated QSPI flash.'),
+        30: 'NFC1, an underside pad.',
+        31: 'NFC2, an underside pad.',
+        32: 'Battery voltage sense.',
+      },
+    },
+    pinAnchors: XIAO_NRF52840_PIN_ANCHORS,
+    pins: XIAO_NRF52840_PINS,
+  },
+  {
+    id: 'nordic-nrf52840-dk',
+    label: 'Nordic nRF52840 DK',
+    manufacturer: 'Nordic Semiconductor',
+    model: 'nRF52840 DK',
+    revision: 'PCA10056',
+    targetFamilies: ['nrf52'],
+    compatibleFqbns: ['adafruit:nrf52:pca10056'],
+    dimensionsMm: { width: 63.5, height: 101.6 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'nRF52840',
+    previewSvg: boardSvg('nRF52840 DK', '#7aa2ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Logic runs at VDD, normally 3 V from USB; pins are not 5 V tolerant.',
+      'Pin numbers are nRF port numbers: P0.n is n and P1.n is 32 + n, so Arduino D0 (P1.01) is 33.',
+      'Only the Arduino-shield headers are drawn. P5, P6, P24 and the through-hole connectors also carry GPIO, mostly wired to the buttons, LEDs, QSPI flash, crystal and debug UART.',
+      'The 5V pin is the output of the DK\'s boost regulator. Power the DK through USB, its battery connector or VIN on P20.',
+      'Plugging in a shield switches pull-ups onto SDA and SCL.',
+    ],
+    caveats: [
+      'The board picture draws two 20-pad rails that match none of the DK\'s headers, so the Build Diagram shows a schematic instead.',
+    ],
+    sourceSummary: "Nordic's nRF52840 DK hardware user guide v1.0.0 and the Adafruit nRF52 core's pca10056 variant.",
+    pinSafety: {
+      safeGeneralPurpose: [3, 4, 28, 29, 30, 31, 35, 36, 37, 38, 39, 40, 42, 43, 44],
+      useWithCaution: {
+        2: 'AREF pad.',
+        26: 'Default I2C SDA.',
+        27: 'Default I2C SCL.',
+        33: 'Serial1 RX.',
+        34: 'Serial1 TX.',
+        45: 'SPI MOSI.',
+        46: 'SPI MISO.',
+        47: 'SPI SCK.',
+        9: 'NFC antenna pad by default.',
+        10: 'NFC antenna pad by default.',
+        11: 'Button 1.',
+        12: 'Button 2.',
+        13: 'LED 1, active low.',
+        14: 'LED 2, active low.',
+        15: 'LED 3, active low.',
+        16: 'LED 4, active low.',
+        24: 'Button 3.',
+        25: 'Button 4.',
+      },
+      boardReservedOrNotExposed: {
+        0: '32.768 kHz crystal.',
+        1: '32.768 kHz crystal.',
+        5: 'Debug UART to the J-Link interface chip.',
+        6: 'Debug UART to the J-Link interface chip.',
+        7: 'Debug UART to the J-Link interface chip.',
+        8: 'Debug UART to the J-Link interface chip.',
+        17: 'Integrated QSPI flash.',
+        18: 'Reset.',
+        ...pinsWithReason(19, 23, 'Integrated QSPI flash.'),
+      },
+    },
+    pinAnchors: UNO_R3_PIN_ANCHORS,
+    pins: NRF52840_DK_PINS,
+  },
+  {
+    id: 'stm32-blue-pill-f103c8',
+    label: 'STM32F103C8T6 Blue Pill',
+    manufacturer: 'Generic',
+    model: 'Blue Pill',
+    revision: 'STM32F103C8T6',
+    targetFamilies: ['unknown'],
+    compatibleFqbns: ['STMicroelectronics:stm32:bluepill_f103c8'],
+    dimensionsMm: { width: 23, height: 53 },
+    confidence: 'pinout-verified',
+    moduleSilk: 'STM32F103C8',
+    previewSvg: boardSvg('Blue Pill', '#7aa2ff', 'USB', 'Pinout verified'),
+    notes: [
+      'Signals are 3.3 V. PA8-PA15, PB2-PB4 and PB6-PB15 are 5 V tolerant; PA0-PA7, PB0, PB1, PB5 and PC13-PC15 are not.',
+      'Pin numbers are STM32duino\'s Blue Pill numbers: PB9 is 0 and PA0 is 20.',
+      'PC13-PC15 can sink or source only a few milliamps.',
+      'PA13 and PA14 (SWD) are on the 4-pin header at the far end, not the rails.',
+    ],
+    caveats: [
+      'A clone board, not a maker\'s product: chips, USB pull-up resistor and flash size vary between sellers.',
+      'The board picture labels its pads as if the board were turned round, with PB12 at the far end from USB, so the Build Diagram shows a schematic instead.',
+    ],
+    sourceSummary: "The STM32-base Blue Pill pinout and STM32duino's PILL_F103Cx variant.",
+    pinSafety: {
+      safeGeneralPurpose: [0, 1, 4, 12, 13, 14, 15, 16, 20, 21, 22, 23, 28, 29, 30, 31],
+      useWithCaution: {
+        2: 'Default I2C SDA.',
+        3: 'Default I2C SCL.',
+        5: 'PB4, shared with JTAG.',
+        6: 'PB3, shared with JTAG.',
+        7: 'PA15, shared with JTAG.',
+        8: 'Native USB D+.',
+        9: 'Native USB D-.',
+        10: 'Serial RX.',
+        11: 'Serial TX.',
+        17: 'On-board LED; weak drive.',
+        18: '32.768 kHz crystal.',
+        19: '32.768 kHz crystal.',
+        24: 'SPI SS.',
+        25: 'SPI SCK.',
+        26: 'SPI MISO.',
+        27: 'SPI MOSI.',
+      },
+      boardReservedOrNotExposed: {
+        32: 'PB2, the BOOT1 jumper.',
+        33: 'PA13, SWDIO on the debug header.',
+        34: 'PA14, SWCLK on the debug header.',
+      },
+    },
+    pinAnchors: BLUE_PILL_PIN_ANCHORS,
+    pins: BLUE_PILL_PINS,
+  },
+  {
+    id: 'weact-black-pill-f411ce',
+    label: 'WeAct Black Pill V2 STM32F411CEU6',
+    manufacturer: 'WeAct Studio',
+    model: 'Black Pill V2',
+    revision: 'STM32F411CEU6, v2.0+',
+    targetFamilies: ['unknown'],
+    compatibleFqbns: ['STMicroelectronics:stm32:blackpill_f411ce'],
+    dimensionsMm: { width: 20.78, height: 52.81 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'STM32F411CE',
+    previewSvg: boardSvg('Black Pill F411', '#7aa2ff', 'USB-C', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V. WeAct marks every pin 5 V tolerant except PA0 and PB5.',
+      'Pin numbers are STM32duino\'s Black Pill numbers: PA0 is 0 and PB0 is 16.',
+      'PA13 and PA14 (SWD) are on the 4-pin header at the far end, not the rails.',
+    ],
+    caveats: [
+      'The board picture labels the rails as seen from underneath, with PB12 on the wrong side, so the Build Diagram shows a schematic instead.',
+    ],
+    sourceSummary: "WeAct's STM32F4x1 v2.0+ pinout diagram and README, and STM32duino's BLACKPILL_F411CE variant.",
+    pinSafety: {
+      safeGeneralPurpose: [1, 2, 3, 8, 16, 17, 21, 24, 25, 26, 27, 28, 29, 30],
+      useWithCaution: {
+        0: 'The KEY button.',
+        4: 'SPI SS and the footprint for the optional SPI flash.',
+        5: 'SPI SCK and the optional SPI flash.',
+        6: 'SPI MISO and the optional SPI flash.',
+        7: 'SPI MOSI and the optional SPI flash.',
+        9: 'Serial TX.',
+        10: 'Serial RX.',
+        11: 'Native USB D-.',
+        12: 'Native USB D+.',
+        15: 'PA15, shared with JTAG.',
+        18: 'PB2, BOOT1.',
+        19: 'PB3, shared with JTAG.',
+        20: 'PB4, shared with JTAG.',
+        22: 'Default I2C SCL.',
+        23: 'Default I2C SDA.',
+        31: 'Blue LED; weak drive.',
+        32: '32.768 kHz crystal.',
+        33: '32.768 kHz crystal.',
+      },
+      boardReservedOrNotExposed: {
+        13: 'PA13, SWDIO on the debug header.',
+        14: 'PA14, SWCLK on the debug header.',
+        34: '25 MHz crystal.',
+        35: '25 MHz crystal.',
+      },
+    },
+    pinAnchors: BLACK_PILL_PIN_ANCHORS,
+    pins: BLACK_PILL_PINS,
+  },
+  {
+    id: 'esp32-2432s028r',
+    label: 'ESP32-2432S028R integrated touch display',
+    manufacturer: 'Sunton / generic CYD',
+    model: 'ESP32-2432S028R',
+    revision: 'ST7789 panel',
+    targetFamilies: ['esp32'],
+    compatibleFqbns: ['esp32:esp32:esp32'],
+    dimensionsMm: { width: 50, height: 86 },
+    confidence: 'pinout-verified',
+    moduleSilk: 'ESP32-WROOM-32',
+    previewSvg: boardSvg('ESP32-2432S028R', '#7aa2ff', 'USB', 'Pinout verified'),
+    notes: [
+      'The three 4-pin JST connectors are drawn as their own groups: CN1, P3 and P1.',
+      'GPIO22 is on both P3 and CN1.',
+      'The speaker connector P4 carries the amplifier\'s analog output and is not drawn.',
+    ],
+    caveats: [
+      'A clone board, not a maker\'s product: revisions differ in USB sockets and panel driver.',
+      'The board picture does not show the connectors, so the Build Diagram shows a schematic.',
+    ],
+    sourceSummary: "The ESP32 Cheap Yellow Display community pin reference (PINS.md), the Arduino-ESP32 core's jczn_2432s028r variant, and bench measurements.",
+    pinAnchors: CYD_PIN_ANCHORS,
+    pins: CYD_PINS,
+  },
+  ...(['f429zi', 'f439zi'] as const).map((variant): PhysicalBoardProfile => ({
+    id: `stm32-nucleo-${variant}`,
+    label: `STM32 Nucleo ${variant.toUpperCase()}`,
+    manufacturer: 'STMicroelectronics',
+    model: `NUCLEO-${variant.toUpperCase()}`,
+    revision: 'MB1137',
+    targetFamilies: ['unknown'],
+    compatibleFqbns: [`STMicroelectronics:stm32:nucleo_${variant}`],
+    dimensionsMm: { width: 70, height: 133.34 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: `STM32${variant.toUpperCase()}`,
+    previewSvg: boardSvg(`Nucleo ${variant.toUpperCase()}`, '#7aa2ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V; do not drive them from a 5 V shield.',
+      'Pin numbers are the Zio labels: D0 is 0 and A0 is 78.',
+      'Only the Zio connectors are drawn. The morpho headers also carry Ethernet, USB OTG, the LEDs, the user button and the ST-LINK serial port.',
+      'The 5V and 3V3 pins are outputs. Power the board through USB, VIN (7 to 12 V) or E5V.',
+      ...(variant === 'f439zi' ? ['The F439ZI is the F429ZI with a crypto and hash unit; the pins are the same.'] : []),
+    ],
+    caveats: [
+      'The board picture draws 36 pads a side, leaving out 28 of the Zio pins, D0-D7 among them, so the Build Diagram shows a schematic instead.',
+    ],
+    sourceSummary: "ST's UM1974 Nucleo-144 user manual (Table 17) and STM32duino's NUCLEO_F4x9ZI variant.",
+    pinSafety: NUCLEO_144_PIN_SAFETY,
+    pinAnchors: NUCLEO_144_PIN_ANCHORS,
+    pins: NUCLEO_144_PINS,
+  })),
   {
     id: 'seeed-xiao-esp32c3',
     label: 'Seeed Studio XIAO ESP32C3',

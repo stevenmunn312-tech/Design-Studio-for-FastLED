@@ -39,9 +39,7 @@ describe('board I2C defaults', () => {
         const pins = rtcI2cPinsForProfile(profile)
         return pins?.sda.boardPin && pins.scl.boardPin ? [] : [profile.id]
       })
-    // The nRF52840 DK source render omits P0.27 entirely. Keep reporting the
-    // core's correct SCL default instead of attaching its wire to a false pad.
-    expect(unresolved).toEqual(['nordic-nrf52840-dk'])
+    expect(unresolved).toEqual([])
   })
 
   it('resolves the selected board defaults as property values', () => {

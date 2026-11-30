@@ -136,8 +136,14 @@ describe('reviewed controller profiles', () => {
     'esp32-h2-devkitm-1', 'lolin-s2-mini', 'esp8266-adafruit-feather-huzzah', 'esp8266-wemos-d1-r2',
     'arduino-leonardo', 'arduino-micro', 'sparkfun-pro-micro-5v', 'arduino-nano-every', 'arduino-nano-33-iot',
     'arduino-zero', 'adafruit-feather-m0-express', 'adafruit-feather-m4-express', 'adafruit-qt-py-m0',
-    'adafruit-grand-central-m4',
+    'adafruit-grand-central-m4', 'teensy-lc', 'teensy-3-2', 'teensy-3-6', 'adafruit-feather-nrf52840-express',
+    'seeed-xiao-nrf52840', 'nordic-nrf52840-dk', 'stm32-blue-pill-f103c8', 'weact-black-pill-f411ce',
+    'stm32-nucleo-f429zi', 'stm32-nucleo-f439zi', 'esp32-2432s028r',
   ]
+
+  // The nRF52840 DK takes its external supply on P20, which is not drawn; the
+  // shield header's 5V pin is its boost regulator's output.
+  const noDrawnSupplyInput = new Set(['nordic-nrf52840-dk'])
 
   it.each(reviewed)('authors %s rather than taking the generated map', (id) => {
     const profile = boardProfileById(id)!
@@ -145,7 +151,7 @@ describe('reviewed controller profiles', () => {
     expect(profile.caveats.join(' ')).not.toMatch(/not hand-checked/)
     expect(profile.render?.file).toBe(`boards/${id}.webp`)
     expect(profile.pinSafety?.safeGeneralPurpose.length).toBeGreaterThan(0)
-    expect(profile.pins?.filter((pin) => pin.role === 'power-in')).toHaveLength(1)
+    expect(profile.pins?.filter((pin) => pin.role === 'power-in')).toHaveLength(noDrawnSupplyInput.has(id) ? 0 : 1)
   })
 
   /*
@@ -520,6 +526,66 @@ describe('reviewed controller profiles', () => {
     expect(feather?.pins?.find((pin) => pin.anchorId === 'right-12')?.gpio).toBe(14)
   })
 
+  it('maps the Teensy 3.6 with 24 pads a side, its DAC pads included', () => {
+    const teensy = boardProfileById('teensy-3-6')
+    expect(teensy?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(24)
+    expect(teensy?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(24)
+    expect(teensy?.pins?.find((pin) => pin.anchorId === 'left-8')).toMatchObject({ role: 'analog', gpio: 66 })
+    expect(boardPinForGpio(teensy, 13)?.anchorId).toBe('left-11')
+    expect(teensy?.notes.join(' ')).toMatch(/not 5 V tolerant/)
+  })
+
+  it('maps the Feather nRF52840 16-pin header from D2 to RST with Arduino numbers', () => {
+    const feather = boardProfileById('adafruit-feather-nrf52840-express')
+    expect(feather?.pins?.find((pin) => pin.anchorId === 'right-1')?.gpio).toBe(2)
+    expect(feather?.pins?.find((pin) => pin.anchorId === 'right-14')?.label).toMatch(/AREF/)
+    expect(feather?.pins?.filter((pin) => pin.label === '3V3')).toHaveLength(1)
+    expect(boardPinVerdict(feather, 8).standing).toBe('reserved')
+  })
+
+  it('maps the XIAO nRF52840 with its supply pads beside USB', () => {
+    const xiao = boardProfileById('seeed-xiao-nrf52840')
+    expect(xiao?.pins?.find((pin) => pin.anchorId === 'left-7')?.label).toBe('5V')
+    expect(boardPinForGpio(xiao, 0)?.anchorId).toBe('right-7')
+  })
+
+  it('maps the nRF52840 DK Arduino headers by nRF port number', () => {
+    const dk = boardProfileById('nordic-nrf52840-dk')
+    expect(dk?.pins?.find((pin) => pin.anchorId === 'left-1')?.gpio).toBe(33)
+    expect(dk?.pins?.find((pin) => pin.anchorId === 'left-18')?.gpio).toBe(27)
+    expect(dk?.pins?.filter((pin) => pin.role === 'power-in')).toHaveLength(0)
+  })
+
+  /*
+   * Both Pills' pinouts are often copied turned round or from underneath. On
+   * the component side with USB at the bottom, PB12 is the pad beside the USB
+   * on the right and VBAT is the far pad on the left.
+   */
+  it.each([
+    ['stm32-blue-pill-f103c8', 16],
+    ['weact-black-pill-f411ce', 27],
+  ] as const)('maps the %s rails component side up', (id, pb12) => {
+    const board = boardProfileById(id)
+    expect(boardPinForGpio(board, pb12)?.anchorId).toBe('right-20')
+    expect(board?.pins?.find((pin) => pin.anchorId === 'left-1')?.label).toBe('VBAT')
+  })
+
+  it('uses the core default I2C pair on the Blue Pill', () => {
+    expect(rtcI2cPinsForProfile(boardProfileById('stm32-blue-pill-f103c8'))).toMatchObject({
+      sda: { arduinoPin: 2, boardPin: { label: 'PB7' } },
+      scl: { arduinoPin: 3, boardPin: { label: 'PB6' } },
+    })
+  })
+
+  it('maps every Nucleo-144 Zio pin, D0-D7 included', () => {
+    const nucleo = boardProfileById('stm32-nucleo-f429zi')
+    expect(nucleo?.pins).toHaveLength(100)
+    for (const gpio of [0, 1, 2, 3, 4, 5, 6, 7]) expect(boardPinForGpio(nucleo, gpio)?.anchorId).toMatch(/^cn10-/)
+    expect(nucleo?.pins?.find((pin) => pin.label === '5V')?.role).toBe('power-out')
+    expect(nucleo?.pins?.find((pin) => pin.label === 'D72')?.availability).toBe('unavailable')
+    expect(boardProfileById('stm32-nucleo-f439zi')?.pins).toEqual(nucleo?.pins)
+  })
+
   it('maps the Dig-Quad four output terminals and exposed headers', () => {
     const quad = boardProfileById('quinled-dig-quad')
     expect(quad?.pins).toHaveLength(16)
@@ -596,10 +662,16 @@ describe('imported board profiles', () => {
   })
 
   it('keeps imported boards visible while leaving unresolved pins neutral', () => {
-    const feather = BOARD_PROFILES.find((p) => p.id === 'stm32-blue-pill-f103c8')
-    expect(feather).toBeTruthy()
-    expect(feather?.render?.file).toBe('boards/stm32-blue-pill-f103c8.webp')
-    expect(feather?.pins?.some((pin) => pin.role === 'gpio' && pin.gpio !== undefined)).toBe(true)
+    // Fewer boards stay on generated maps with each authored batch, so hold
+    // every one that is left rather than naming one that may move.
+    const imported = BOARD_PROFILES.filter((p) => p.confidence === 'visual-match-only')
+    expect(imported.length).toBeGreaterThan(0)
+    for (const profile of imported) {
+      expect(profile.render?.file, profile.id).toBe(`boards/${profile.id}.webp`)
+      for (const pin of profile.pins ?? []) {
+        if (pin.role === 'gpio' && pin.gpio === undefined) expect(pin.label, profile.id).toBeTruthy()
+      }
+    }
     expect(UNMAPPED_CAPABILITY_IDS).toEqual([])
   })
 
@@ -608,8 +680,10 @@ describe('imported board profiles', () => {
     expect(cyd).toBeTruthy()
     expect(cyd?.render?.file).toBe('boards/esp32-2432s028r.webp')
     expect(cyd?.compatibleFqbns).toContain('esp32:esp32:esp32')
-    expect(cyd?.pins).toHaveLength(9)
+    expect(cyd?.pins).toHaveLength(12)
     expect(boardPinForGpio(cyd, 35)?.label).toBe('GPIO35')
+    // GPIO22 is on both CN1 and P3; the I2C connector comes first.
+    expect(cyd?.pins?.filter((pin) => pin.gpio === 22).map((pin) => pin.anchorId)).toEqual(['cn1-2', 'p3-3'])
   })
 
   it('has explicit positive pin advice for every board with header pins', () => {
