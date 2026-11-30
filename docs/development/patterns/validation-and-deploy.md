@@ -277,6 +277,21 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   Upload stays disabled. The serial monitor's own state reads Monitoring /
   Monitor off, never Connected/Disconnected, which beside "COM6 · connected"
   would read as the board being unplugged.
+- **The chip on the port is asked before anything is built.** A new project's
+  Board is the classic ESP32 (`DEFAULT_BOARD_PROFILE_ID`), and a build for the
+  wrong chip used to fail only at the flash, after the whole build and, on a
+  first run, after the wrong chip's tools had downloaded. `runUpload` and
+  `runShowUpload` call `stoppedByWrongChip` first: for an Espressif target the
+  helper's `/api/serial/chip` runs `esptool --no-stub chip-id` (under two
+  seconds on an ESP32-S3) and `chipMismatch` (`src/state/upload/chipCheck.ts`)
+  compares the answer with `targetFamilyFromFqbn`. A mismatch stops the upload
+  with the chip named in the status and the Output console. Three rules keep
+  it from ever trapping someone: no answer (no auto-reset circuit, a busy
+  port, a non-Espressif board) stops nothing; non-Espressif targets are not
+  asked; and a second press of Upload for the same port and target builds
+  anyway, since the family is read from the board id and an unusual id could
+  defeat it. `--no-stub` leaves a board that was put in download mode by hand
+  in that mode for the flash that follows.
 - What makes a graph buildable is `resolveBuildMode`'s `capabilities`
   (`src/state/upload/buildMode.ts`), and `validateGraph`'s "LED output is
   missing" reads the same object: a frame into an LED output, a standalone

@@ -85,6 +85,12 @@ bench run is recorded for it.
   now waits for the update behind a short "Finishing an update…" notice and
   opens once. The first launch after updating to this version still reloads
   the old way, because the previous version is the one that starts it.
+- Upload asks an ESP32 or ESP8266 board what chip it is before it builds.
+  When the board is not the chip the project is set to, such as an ESP32-S3
+  plugged in while a new project is still on the classic ESP32, the upload
+  stops in a second or two and names the chip, instead of failing at the end
+  of a build for the wrong one. Pressing Upload again builds anyway. A board
+  that does not answer is uploaded to as before.
 - The SparkFun Pro Micro 5V builds for its 16 MHz CPU.
 - Start shows the app's icon for the Microsoft Store package.
 

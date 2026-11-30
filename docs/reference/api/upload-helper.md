@@ -34,6 +34,7 @@ CORS allows matching local origins to read responses.
 | GET | `/api/health` | Liveness, active engine, and arduino-cli/fbuild availability. |
 | GET / POST | `/api/engine` | Read or persist the active build engine. |
 | GET | `/api/serial/ports` | Connected serial ports plus USB identity metadata used by automatic native-USB/UART routing. |
+| GET | `/api/serial/chip` | Ask the Espressif ROM bootloader on a port which chip it is (`chip`: `ESP32-S3`, or `null` when the board does not answer). Opens the port and resets the board. |
 | GET | `/api/serial/monitor` | Read a bounded serial-monitor sample from a selected port. |
 | POST | `/api/rtc/set` | Write the computer's local date/time to a DS3231 through the selected board's serial command channel. |
 | POST | `/api/stream/start` | Open a serial port for live Adalight frame streaming. |

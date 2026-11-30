@@ -1263,6 +1263,57 @@ def health():
     }
 
 
+_CHIP_PROBE_TIMEOUT_S = 12
+_CHIP_LINE = re.compile(r"Detecting chip type\.\.\.\s*(ESP[\w-]+)|Chip type:\s*(ESP[\w-]+)", re.IGNORECASE)
+
+
+def _parse_esp_chip(output: str) -> str | None:
+    """The chip family esptool named ("ESP32-S3"), or None when it named none."""
+    match = _CHIP_LINE.search(output or "")
+    if not match:
+        return None
+    # "ESP32-D0WD-V3" and "ESP8266EX" are packages of the ESP32 and ESP8266.
+    name = (match.group(1) or match.group(2)).upper()
+    for family in ("ESP32-S2", "ESP32-S3", "ESP32-C2", "ESP32-C3", "ESP32-C5", "ESP32-C6", "ESP32-H2", "ESP32-P4"):
+        if name.startswith(family):
+            return family
+    if name.startswith("ESP8266"):
+        return "ESP8266"
+    return "ESP32" if name.startswith("ESP32") else None
+
+
+@router.get("/api/serial/chip")
+def serial_chip(port: str):
+    """Which Espressif chip answers on `port`, asked of its ROM bootloader.
+
+    An upload built for another chip only fails at the flash, after the whole
+    build, and on a first run after the wrong chip's tools have downloaded.
+    This asks first. It never blocks an upload by itself: `chip` is null
+    whenever the board does not answer (no auto-reset circuit, a busy port,
+    not an Espressif board), and the caller then carries on as before.
+
+    `--no-stub` keeps a board that was put in download mode by hand in that
+    mode for the flash that follows; a board with an auto-reset circuit is
+    reset back into its sketch.
+    """
+    port = (port or "").strip()
+    if not port or not toolchain._ESPTOOL_BIN:
+        return {"ok": True, "chip": None}
+    if _flash_in_progress() or (streaming._stream_active() and streaming._stream_port == port):
+        return {"ok": True, "chip": None}
+    _release_monitor(port)
+    try:
+        with _flashing():   # keeps `board list` off the port — see serial_ports()
+            proc = subprocess.run(
+                [toolchain._ESPTOOL_BIN, "--port", port, "--connect-attempts", "2", "--no-stub", "chip-id"],
+                capture_output=True, text=True, timeout=_CHIP_PROBE_TIMEOUT_S,
+                creationflags=NO_CONSOLE_WINDOW,
+            )
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": True, "chip": None}
+    return {"ok": True, "chip": _parse_esp_chip(proc.stdout)}
+
+
 @router.get("/api/serial/ports")
 def serial_ports(quick: bool = False):
     """List serial ports for the upload dropdown.

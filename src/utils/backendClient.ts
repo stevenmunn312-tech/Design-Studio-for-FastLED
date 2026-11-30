@@ -144,6 +144,24 @@ export async function listPorts(quick = false): Promise<SerialPort[]> {
   }
 }
 
+/** How long the helper may take to ask a board what chip it is. */
+const CHIP_PROBE_TIMEOUT_MS = 15_000
+
+/**
+ * The Espressif chip that answers on `port` ("ESP32-S3"), asked of its ROM
+ * bootloader, or null when the board did not answer or the helper is away.
+ * Null never means "wrong board": the caller carries on.
+ */
+export async function detectChip(port: string): Promise<string | null> {
+  try {
+    const res = await helperFetch(`/api/serial/chip?port=${encodeURIComponent(port)}`, {}, CHIP_PROBE_TIMEOUT_MS)
+    const data = await res.json()
+    return data.ok && typeof data.chip === 'string' && data.chip ? data.chip : null
+  } catch {
+    return null
+  }
+}
+
 /** Stream text received from a serial port until `signal` is aborted. */
 export async function monitorSerial(
   port: string,

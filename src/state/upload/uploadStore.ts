@@ -1,6 +1,7 @@
 import { create } from 'zustand'
+import { chipCheckApplies, chipMismatch, chipMismatchMessage } from './chipCheck'
 import {
-  checkBackend, listPorts, listCores, uploadSketch, uploadShow, locateCli, installCli, installCore,
+  checkBackend, detectChip, listPorts, listCores, uploadSketch, uploadShow, locateCli, installCli, installCore,
   monitorSerial, checkCoreUpdates, upgradeCores as requestCoreUpgrade, setEngine as requestSetEngine,
   copyToSdCard, compileCheck, cancelBuild, exportBinary as requestBinaryExport,
   type BackendHealth, type SerialPort, type ShowUploadFile, type CoreUpdate,
@@ -559,6 +560,40 @@ function scheduleStatusReset(
   }, STATUS_RESET_MS)
 }
 
+/**
+ * Port and target pairs the user has already been told do not match, and
+ * pressed Upload on again: their word that the project's board is right. The
+ * check reads the family from the board id, which an unusual id can defeat,
+ * so it must never be able to trap someone.
+ */
+const chipMismatchAccepted = new Set<string>()
+
+/**
+ * Ask the board on `port` what chip it is before anything is built. Returns
+ * true when the upload was stopped because another chip answered; the caller
+ * returns. A board that does not answer stops nothing.
+ */
+async function stoppedByWrongChip(
+  fqbn: string,
+  port: string,
+  set: (partial: Partial<UploadState>) => void,
+  get: () => UploadState,
+): Promise<boolean> {
+  if (!chipCheckApplies(fqbn)) return false
+  const key = `${port}|${fqbn}`
+  if (chipMismatchAccepted.has(key)) return false
+  set({ status: { phase: 'working', message: 'Checking the board…' } })
+  const mismatch = chipMismatch(await detectChip(port), fqbn)
+  if (!mismatch) return false
+  chipMismatchAccepted.add(key)
+  get().appendLog(chipMismatchMessage(mismatch, port))
+  set({
+    status: { phase: 'error', message: `Wrong board: ${port} is ${/^E/i.test(mismatch.detected) ? 'an' : 'a'} ${mismatch.detected}` },
+    consoleOpen: true,
+  })
+  return true
+}
+
 function saveProjectSelection(selectedFqbn: string, selectedPort: string) {
   useProjectStore.getState().setProjectUploadTarget(activeUploadTargetKey(), { selectedFqbn, selectedPort })
 }
@@ -805,6 +840,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       status: { phase: opts?.reuseCompiled ? 'uploading' : 'working', message: opts?.reuseCompiled ? 'Uploading…' : 'Starting…' }, statusIsProject: opts?.cache !== false,
     })
     try {
+      if (await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return
       // The module's own flash size, when the chosen board profile records one.
       // The FQBN cannot say it: `esp32:esp32:esp32s3` is generic and resolves to
       // the 8MB N8 board id, so a 16MB part built against half its flash.
@@ -922,6 +958,9 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       status: { phase: 'working', message: 'Uploading…' },
     })
     try {
+      // Before the card is asked for: a show built for the wrong chip would
+      // otherwise fail after the files were written.
+      if (await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return
       // The card-reader path writes the files directly and then flashes the
       // player with nothing to transfer. It is offered rather than chosen for
       // the user because only they know whether a reader is on the desk — and

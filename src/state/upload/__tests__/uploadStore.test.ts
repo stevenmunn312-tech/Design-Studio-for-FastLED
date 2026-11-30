@@ -26,6 +26,7 @@ function board(properties: Record<string, unknown>): StudioNode {
 
 const mocks = vi.hoisted(() => ({
   checkBackend: vi.fn(),
+  detectChip: vi.fn(),
   listPorts: vi.fn(),
   listCores: vi.fn(),
   uploadSketch: vi.fn(),
@@ -43,6 +44,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../utils/backendClient', () => ({
   checkBackend: mocks.checkBackend,
+  detectChip: mocks.detectChip,
   listPorts: mocks.listPorts,
   listCores: mocks.listCores,
   uploadSketch: mocks.uploadSketch,
@@ -82,6 +84,8 @@ describe('uploadStore', () => {
     mocks.listPorts.mockResolvedValue([])
     mocks.listCores.mockResolvedValue([])
     mocks.checkBackend.mockResolvedValue(null)
+    // No answer from the board: what every board without auto-reset gives.
+    mocks.detectChip.mockResolvedValue(null)
     mocks.uploadSketch.mockResolvedValue(undefined)
     mocks.uploadShow.mockResolvedValue(undefined)
     mocks.listProjects.mockResolvedValue(null)
@@ -358,6 +362,65 @@ describe('uploadStore', () => {
     mocks.uploadSketch.mockClear()
     await useUploadStore.getState().runLastUpload()
     expect(mocks.uploadSketch).not.toHaveBeenCalled()
+  })
+
+  describe('wrong chip on the port', () => {
+    async function classicEsp32Project() {
+      const { useUploadStore } = await freshStores()
+      useUploadStore.setState({
+        helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+        selectedFqbn: 'esp32:esp32:esp32',
+        selectedPort: 'COM3',
+      })
+      return useUploadStore
+    }
+
+    it('stops before building when another chip answers, and says which', async () => {
+      const useUploadStore = await classicEsp32Project()
+      mocks.detectChip.mockResolvedValue('ESP32-S3')
+      await useUploadStore.getState().runUpload('void loop() {}')
+      expect(mocks.detectChip).toHaveBeenCalledWith('COM3')
+      expect(mocks.uploadSketch).not.toHaveBeenCalled()
+      const state = useUploadStore.getState()
+      expect(state.busy).toBe(false)
+      expect(state.status).toEqual({ phase: 'error', message: 'Wrong board: COM3 is an ESP32-S3' })
+      expect(state.log).toContain('The board on COM3 is an ESP32-S3, but this project is set to build for an ESP32.')
+      expect(state.consoleOpen).toBe(true)
+    })
+
+    it('builds anyway on the next press, without asking the board again', async () => {
+      const useUploadStore = await classicEsp32Project()
+      mocks.detectChip.mockResolvedValue('ESP32-S3')
+      await useUploadStore.getState().runUpload('void loop() {}')
+      await useUploadStore.getState().runUpload('void loop() {}')
+      expect(mocks.detectChip).toHaveBeenCalledTimes(1)
+      expect(mocks.uploadSketch).toHaveBeenCalledTimes(1)
+    })
+
+    it('uploads when the chip matches or the board does not answer', async () => {
+      const useUploadStore = await classicEsp32Project()
+      mocks.detectChip.mockResolvedValueOnce('ESP32').mockResolvedValueOnce(null)
+      await useUploadStore.getState().runUpload('void loop() {}')
+      await useUploadStore.getState().runUpload('void loop() {}')
+      expect(mocks.uploadSketch).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not ask a board that is not an Espressif chip', async () => {
+      const useUploadStore = await classicEsp32Project()
+      useUploadStore.setState({ selectedFqbn: 'rp2040:rp2040:rpipico' })
+      await useUploadStore.getState().runUpload('void loop() {}')
+      expect(mocks.detectChip).not.toHaveBeenCalled()
+      expect(mocks.uploadSketch).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops a show upload the same way, before the card is asked for', async () => {
+      const useUploadStore = await classicEsp32Project()
+      mocks.detectChip.mockResolvedValue('ESP32-C3')
+      await useUploadStore.getState().runShowUpload({ player: 'player-ino', files: [] })
+      expect(mocks.uploadShow).not.toHaveBeenCalled()
+      expect(useUploadStore.getState().sdPrompt).toBeNull()
+      expect(useUploadStore.getState().status.message).toBe('Wrong board: COM3 is an ESP32-C3')
+    })
   })
 
   it('hands the telemetry card the timed nodes of a sketch that uploaded', async () => {
