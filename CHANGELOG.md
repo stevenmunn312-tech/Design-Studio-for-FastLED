@@ -9,6 +9,8 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-01
+
 The online parts library is on, the hardware shelf is bigger, and 12 V LEDs
 have a rail of their own. Every hardware addition is experimental until a
 bench run is recorded for it.

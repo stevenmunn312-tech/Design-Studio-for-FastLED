@@ -1,4 +1,4 @@
-# Shipping v1.0.4, then v1.0.5
+# Shipping v1.0.5
 
 v1.0.0 and v1.0.1 were tagged on 2026-11-22, v1.0.2 on 2026-11-26 and v1.0.3 on
 2026-11-28, and none was published; v1.0.4 (2026-11-28) replaces them. Only the steps that ship v1.0.4 are here; tick a step when its outcome is recorded where it belongs, and empty
@@ -71,13 +71,36 @@ documents)**
 - [x] Mean Well LRS-350-5 and LRS-350-12 as catalogue supplies; a
   `PowerSupply` that names no part is still the user's own figures.
 
+**D. Added on 2026-11-30 and 2026-12-01 (Steve)**
+
+- [x] Board render audit: QT Py SAMD21, XIAO nRF52840 and Arduino Zero
+  pictures corrected; a fourth render gate checks each rail's direction.
+- [x] Protected power switch: MikroE eFuse 5 Click on `PowerSwitchOutput`;
+  two fixtures compile.
+- [x] Switched supply banks: an AC side in the power plan, the Carlo Gavazzi
+  RAM1A23D25 SSR and the Finder 22.44 contactor; the fixture compiles. Mains
+  is labelled, never routed (Steve, 2026-12-01); the LRS-350 supplies follow
+  the same rule. The HW-14 electrical review is open.
+- [x] First online library part published (`hub75-panel-64x32-p4`) and
+  downloaded in a desktop build of `main` (Steve, 2026-11-30). Library parts
+  show in their shelf categories.
+- [x] Start-up waits for an app update instead of reloading mid-edit. Not yet
+  seen in a running app: it shows on the first launch after the update that
+  follows 1.0.5.
+
 Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
 (FastLED audio needs I2S), MSGEQ7, WIZmote, prebuilt WLED controllers.
 
 **Release**
 
-- [ ] Changelog, support matrix rows, README part count, then the release
-  steps in [versioning and releases](docs/release/versioning-and-releases.md).
+- [x] Changelog, support matrix rows, README module count, version 1.0.5.
+- [ ] Tag `v1.0.5`, build the packages with the Desktop Packages workflow
+  (Steve's go-ahead, 2026-11-30), WACK on the MSIX.
+- [ ] Smoke test the Store package on a new account with long paths off
+  ([clean-machine smoke test](docs/release/clean-machine-smoke-test.md)).
+- [ ] Publish: GitHub release, website links, Microsoft Store submission.
+- Not run for 1.0.5: the pre-release compile matrix under Compile coverage
+  below. Three targeted compiles ran instead.
 
 ## Halted 2026-11-23: release blocker
 

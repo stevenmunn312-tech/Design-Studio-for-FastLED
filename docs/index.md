@@ -97,6 +97,7 @@ Feature contracts and rationale live here. Task ordering belongs in
 
 - [Display node reference](reference/displays.md)
 - [Node cards](reference/node-cards.md)
+- [Hardware catalogue](reference/hardware-catalogue.md): every board, LED chipset and part by category, generated
 - [Upload-helper API](reference/api/upload-helper.md)
 
 Node cards are generated from the node registry. The
