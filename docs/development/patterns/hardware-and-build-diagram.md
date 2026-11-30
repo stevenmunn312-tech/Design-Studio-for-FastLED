@@ -995,13 +995,20 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
 ## Build Diagram
 
 - **Board render gates** (`src/build/boards/__tests__/boardRenderGates.test.ts`):
-  a board's render and its authored pin map are made separately, so three
+  a board's render and its authored pin map are made separately, so four
   tests hold them together. Every board with a render and pins needs a
   measured `controllerGeometry.ts` entry; every pad anchor must land in a
   see-through hole of the shipped `public/boards/<id>.webp`; and the label the
   render prints beside each pad (its `board.json` rails, carried as the
   generated profile) must name the authored pin a wire lands on, matched by
   position along the rail, since some profiles number a rail from the USB end.
+  That label gate cannot see a picture turned end to end: board.json comes
+  from the same generator config, and an entry measured to the picture
+  agrees with it (the QT Py SAMD21 and XIAO nRF52840 shipped that way, 5V at
+  the far end from the USB). So the pads along each rail must also run the
+  same way as the profile's own schematic `pinAnchors`, which are drawn from
+  the maker's pinout. Its token match also accepts a printed label with an
+  extra wrong name ("D2/SDA" passes for D2), so read the picture as well.
   Holes come from `scripts/assets/measure-board-holes.py`, which writes
   `src/build/generated/boardRenderHoles.ts` with each webp's SHA-256;
   `import-board-assets.py` runs it at the end of every import, and the hash

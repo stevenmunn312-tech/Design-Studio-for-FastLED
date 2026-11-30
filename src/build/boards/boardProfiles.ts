@@ -3723,7 +3723,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The I2C pins have no pull-ups on the board.',
     ],
     caveats: [
-      'The board picture prints its 16-pin header labels in the wrong places, so the Build Diagram shows a schematic instead.',
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
     sourceSummary: "Adafruit's Feather nRF52840 Express pinout (PrettyPins) and guide, and the core's feather_nrf52840_express variant.",
     pinSafety: {
@@ -3775,9 +3775,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Pin numbers follow the non-mbed Seeeduino nRF52 core, where D0 is 0 and D10 is 10; the mbed core numbers D6-D10 differently.',
       'The battery pads, NFC pads and reset pad on the underside are not drawn.',
     ],
-    caveats: [
-      'The board picture labels each rail upside down, with 5V and D0 at the end away from USB, so the Build Diagram shows a schematic instead.',
-    ],
+    caveats: [],
     sourceSummary: "Seeed's XIAO nRF52840 wiki pinouts and the Seeeduino nRF52 core's Seeed_XIAO_nRF52840 variant.",
     pinSafety: {
       safeGeneralPurpose: [0, 1, 2, 3, 8, 9, 10],
@@ -3823,7 +3821,10 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The 5V pin is the output of the DK\'s boost regulator. Power the DK through USB, its battery connector or VIN on P20.',
       'Plugging in a shield switches pull-ups onto SDA and SCL.',
     ],
-    caveats: [],
+    caveats: [
+      'The board picture shows USB-C; the real board has Micro-USB sockets.',
+      'The board picture places the shield headers and mounting holes from Nordic\'s pinout diagram, which gives no dimensions, so they are close but not exact.',
+    ],
     sourceSummary: "Nordic's nRF52840 DK hardware user guide v1.0.0 and the Adafruit nRF52 core's pca10056 variant.",
     pinSafety: {
       safeGeneralPurpose: [3, 4, 28, 29, 30, 31, 35, 36, 37, 38, 39, 40, 42, 43, 44],
@@ -3882,6 +3883,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     ],
     caveats: [
       'A clone board, not a maker\'s product: chips, USB pull-up resistor and flash size vary between sellers.',
+      'The board picture shows USB-C; the usual board has a Micro-USB socket in the same place.',
     ],
     sourceSummary: "The STM32-base Blue Pill pinout and STM32duino's PILL_F103Cx variant.",
     pinSafety: {
@@ -4007,7 +4009,9 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The 5V and 3V3 pins are outputs. Power the board through USB, VIN (7 to 12 V) or E5V.',
       ...(variant === 'f439zi' ? ['The F439ZI is the F429ZI with a crypto and hash unit; the pins are the same.'] : []),
     ],
-    caveats: [],
+    caveats: [
+      'The board picture shows USB-C for the ST-LINK and USB OTG sockets; the real board has Micro-USB sockets in the same places.',
+    ],
     sourceSummary: "ST's UM1974 Nucleo-144 user manual (Table 17) and STM32duino's NUCLEO_F4x9ZI variant.",
     pinSafety: NUCLEO_144_PIN_SAFETY,
     pinAnchors: NUCLEO_144_PIN_ANCHORS,
@@ -4900,7 +4904,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Power it through either USB port, the barrel jack or VIN (7 to 12 V recommended).',
     ],
     caveats: [
-      "The board picture prints Leonardo labels (D2/SDA, D3/SCL) on two pads, so the Build Diagram uses the generic schematic until the model is corrected. It also shows only the native USB port.",
+      'The board picture shows one USB-C socket; the real board has two Micro-USB sockets, Programming and Native, on that edge.',
     ],
     sourceSummary: "Arduino's ABX00003 product page and full pinout, and the SAMD core's arduino_zero variant.",
     pinSafety: {
@@ -4947,7 +4951,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Signals are 3.3 V and are not 5 V tolerant.',
     ],
     caveats: [
-      "The board picture's pads are in the right places, but the 16-pin header's printed labels are one row off. The Build Diagram uses the generic schematic until the model is corrected.",
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
     sourceSummary: "Adafruit's Feather M0 Express learn-guide pinout and PCB files, and the Adafruit SAMD core's feather_m0_express variant.",
@@ -4997,7 +5000,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Signals are 3.3 V and are not 5 V tolerant.',
     ],
     caveats: [
-      "The board picture's pads are in the right places, but the 16-pin header's printed labels are one row off. The Build Diagram uses the generic schematic until the model is corrected.",
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
     sourceSummary: "Adafruit's Feather M4 Express learn-guide pinout and PCB files, and the Adafruit SAMD core's feather_m4 variant.",
@@ -5043,9 +5045,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Pin 11 drives the on-board NeoPixel and pin 12 powers it; neither is on a pad.',
       'Signals are 3.3 V.',
     ],
-    caveats: [
-      "The board picture draws the pads in Adafruit's USB-up order with USB at the bottom, so its printed labels are upside down. The Build Diagram uses the generic schematic until the model is corrected.",
-    ],
+    caveats: [],
     sourceSummary: "Adafruit's QT Py learn-guide pinout and PCB files, and the Adafruit SAMD core's qtpy_m0 variant.",
     pinSafety: {
       safeGeneralPurpose: [0, 1, 2, 3],
@@ -5089,6 +5089,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     ],
     caveats: [
       "The order of the power header's last two pads (NC, then IOREF) is read from Adafruit's photograph.",
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
     sourceSummary: "Adafruit's Grand Central M4 learn-guide pinout and photograph, and the Adafruit SAMD core's grand_central_m4 variant.",
     pinSafety: {
@@ -5203,7 +5204,9 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Studio builds it for the 16 MHz part; the 3.3 V, 8 MHz Pro Micro is a different board.',
       'Power it through USB or RAW (6 to 12 V).',
     ],
-    caveats: [],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
     sourceSummary: "SparkFun's Pro Micro hookup guide, graphical datasheet and PCB files, and SparkFun's promicro variant.",
     pinSafety: {
       ...ATMEGA32U4_PIN_SAFETY,
