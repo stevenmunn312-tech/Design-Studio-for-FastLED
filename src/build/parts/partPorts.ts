@@ -1,7 +1,7 @@
 import type { NodePort } from '../../types'
 import { buzzerInputs } from '../../state/peripherals/buzzer'
 import { keypadOutputs } from '../../state/peripherals/keypad'
-import { powerSwitchInputs } from '../../state/peripherals/powerSwitch'
+import { powerSwitchInputs, powerSwitchOutputs } from '../../state/peripherals/powerSwitch'
 import { relayInputs } from '../../state/peripherals/relayModule'
 import { unknownPartId } from './partResolution'
 
@@ -37,6 +37,8 @@ export function partDerivedInputs(nodeType: string, partId: unknown, properties?
 export function partDerivedOutputs(nodeType: string, partId: unknown): NodePort[] | null {
   if (unknownPartId(nodeType, { partId }) !== null) return null
   if (nodeType === 'KeypadInput') return keypadOutputs(partId)
+  // A protected switch publishes Fault and Power Good; a bare MOSFET board publishes nothing.
+  if (nodeType === 'PowerSwitchOutput') return powerSwitchOutputs(partId)
   return null
 }
 

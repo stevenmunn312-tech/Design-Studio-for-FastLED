@@ -25,6 +25,7 @@ import {
 } from './powerSupplySizing'
 import { batteryOutputConverterSpec, batteryModuleSpec, protectionPads } from '../../state/peripherals/battery'
 import { batterySourceFor, planBattery, type BatteryPlan } from './batteryPlan'
+import { planProtectedSwitches } from './protectedSwitchPlan'
 import {
   planSourceLabel,
   planSourceSizingVoltage,
@@ -1241,6 +1242,10 @@ export function calculateElectricalPlan(
   const batteryResult = planBattery(manifest, totals, controllerSupply)
   blockers.push(...batteryResult.blockers)
   warnings.push(...batteryResult.warnings)
+  // A protected switch's load against its limit (build/power/protectedSwitchPlan.ts).
+  const protectedSwitchResult = planProtectedSwitches(manifest)
+  blockers.push(...protectedSwitchResult.blockers)
+  warnings.push(...protectedSwitchResult.warnings)
 
   const unresolved = outputPlans.flatMap((output) => [
     ...output.injections.flatMap((injection) => [
@@ -1325,6 +1330,7 @@ export function calculateElectricalPlan(
     'Reducing global brightness lowers operating power without changing the worst-case wiring recommendation.',
     'Trunks, fuses and branch wiring are sized for the most current that can flow: the full-white load, or the rating of your own supply when that is lower. A FastLED current limit lowers running power and heat; it never sizes hardware.',
     ...batteryResult.recommendations,
+    ...protectedSwitchResult.recommendations,
   ]
   for (const output of outputPlans) {
     const item = outputItems.find((candidate) => candidate.id === output.itemId)

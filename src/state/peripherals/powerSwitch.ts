@@ -1,6 +1,6 @@
 import type { NodePort } from '../../types'
 import { mosfetChannelPinKey, partById } from '../../build/parts/partCatalogue'
-import type { PartMosfetSpec } from '../../build/parts/partCatalogue'
+import type { PartMosfetProtectionSpec, PartMosfetSpec } from '../../build/parts/partCatalogue'
 import { hexToRgb, type RGB } from '../palettes/customPalette'
 
 /**
@@ -80,11 +80,17 @@ export const ALL_POWER_SWITCH_CHANNELS: readonly PowerSwitchChannel[] = Array.fr
   (_, index) => channelAt(index, index === 0 ? null : String(index + 1)),
 )
 
-function channelPorts(channel: PowerSwitchChannel): NodePort[] {
+/**
+ * A channel's ports. Level only on a board that can be dimmed: an eFuse ramps
+ * its output over milliseconds and cannot carry PWM, so a Level there would
+ * be a socket nothing reads. Every board before the eFuse dims, so this
+ * changes no existing node's ports.
+ */
+function channelPorts(channel: PowerSwitchChannel, dims = true): NodePort[] {
   const suffix = channel.label === null ? '' : ` ${channel.label}`
   return [
     { id: channel.on, label: `On${suffix}`, dataType: 'bool' },
-    { id: channel.level, label: `Level${suffix}`, dataType: 'float' },
+    ...(dims ? [{ id: channel.level, label: `Level${suffix}`, dataType: 'float' }] : []),
   ]
 }
 
@@ -154,13 +160,15 @@ export function powerSwitchSeparateChannels(properties: Record<string, unknown>)
  */
 export function powerSwitchInputs(partId: unknown, properties: Record<string, unknown> = {}): NodePort[] {
   const effective = { ...properties, partId }
-  if (!powerSwitchRgb(effective)) return powerSwitchChannels(partId).flatMap(channelPorts)
-  return [...POWER_SWITCH_RGB_PORTS, ...powerSwitchSeparateChannels(effective).flatMap(channelPorts)]
+  const dims = powerSwitchPwmHz(partId) !== null
+  const ports = (channel: PowerSwitchChannel) => channelPorts(channel, dims)
+  if (!powerSwitchRgb(effective)) return powerSwitchChannels(partId).flatMap(ports)
+  return [...POWER_SWITCH_RGB_PORTS, ...powerSwitchSeparateChannels(effective).flatMap(ports)]
 }
 
 /** Ports beyond the first channel's that some board or load can add, numbered rather than lettered. */
 export const POWER_SWITCH_VARIANT_INPUTS: readonly NodePort[] = [
-  ...ALL_POWER_SWITCH_CHANNELS.slice(1).flatMap(channelPorts),
+  ...ALL_POWER_SWITCH_CHANNELS.slice(1).flatMap((channel) => channelPorts(channel)),
   ...POWER_SWITCH_RGB_PORTS.filter((port) => port.id !== 'on'),
 ]
 
@@ -203,24 +211,199 @@ export function powerSwitchRgbLeads(partId: unknown): string[] {
   })
 }
 
+/**
+ * The GPIOs the node claims on its own: one per channel, then a protected
+ * switch's fault and power-good inputs. A protected switch's I2C pair is the
+ * board's shared bus, not a claim of its own (`PROTECTED_SWITCH_I2C_PIN_KEYS`).
+ */
 export function powerSwitchPinKeys(partId: unknown): string[] {
-  return powerSwitchChannels(partId).map((channel) => channel.pinKey)
+  const channels = powerSwitchChannels(partId).map((channel) => channel.pinKey)
+  return protectedSwitchSpec(partId) ? [...channels, ...PROTECTED_SWITCH_INPUT_PIN_KEYS] : channels
 }
 
 /**
  * Whether a property applies to this node. A channel-numbered one needs a
  * channel this board has, and a strip channel keeps its pin but has no Level
  * of its own; the load choice needs a board that can carry a strip, and the
- * strip's colour and brightness need the strip.
+ * strip's colour and brightness need the strip. A board that cannot be
+ * dimmed has no Level, and only a protected switch has its fault and
+ * power-good lines, an I2C pair, a current limit and a stated load.
  */
 export function powerSwitchPropertyEnabled(key: string, properties: Record<string, unknown>): boolean {
+  if (PROTECTED_SWITCH_PROPERTY_KEYS.has(key)) return protectedSwitchSpec(properties.partId) !== null
   if (key === 'loadType') return powerSwitchOffersRgb(properties.partId)
   if (key === 'color' || key === 'brightness') return powerSwitchRgb(properties)
   const channel = ALL_POWER_SWITCH_CHANNELS.find((candidate) =>
     candidate.pinKey === key || candidate.level === key)
   if (channel === undefined) return true
   if (channel.index >= powerSwitchChannelCount(properties.partId)) return false
+  if (channel.level === key && powerSwitchPwmHz(properties.partId) === null) return false
   return channel.pinKey === key || !powerSwitchChannelInStrip(properties, channel)
+}
+
+/*
+ * A protected high-side switch: an eFuse such as the TPS16530 on MikroE's
+ * eFuse 5 Click. It is a Power Switch with one channel that cannot be
+ * dimmed, plus three things a bare MOSFET board has not got: a fault flag and
+ * a power-good line, published to the graph as Fault and Power Good, and a
+ * current limit the sketch writes to the board's rheostat over I2C before
+ * the output can turn on. Every per-part figure is the catalogue's
+ * `mosfet.protection` block.
+ */
+
+/** The bundled protected switch, for the defaults and slider bounds a node without one shows. */
+export const PROTECTED_SWITCH_PART_ID = 'mikroe-efuse-5-click'
+
+export const PROTECTED_SWITCH_FAULT_PIN_KEY = 'faultPin'
+export const PROTECTED_SWITCH_POWER_GOOD_PIN_KEY = 'powerGoodPin'
+/** Input-only GPIOs on a classic ESP32 suit both flags: the board pulls them up itself. */
+export const PROTECTED_SWITCH_FAULT_PIN_FALLBACK = 34
+export const PROTECTED_SWITCH_POWER_GOOD_PIN_FALLBACK = 35
+export const PROTECTED_SWITCH_INPUT_PIN_KEYS = [PROTECTED_SWITCH_FAULT_PIN_KEY, PROTECTED_SWITCH_POWER_GOOD_PIN_KEY] as const
+export const PROTECTED_SWITCH_I2C_PIN_KEYS = ['sdaPin', 'sclPin'] as const
+
+/** The limit asked for while the field is untouched: a strip of a few watts on 12 V. */
+export const PROTECTED_SWITCH_LIMIT_DEFAULT_A = 1
+/** The load's own current, 0 while nobody has said; the plan cannot check an unstated load. */
+export const PROTECTED_SWITCH_LOAD_DEFAULT_A = 0
+/** The rail being switched, in volts. */
+export const PROTECTED_SWITCH_LOAD_VOLTAGE_DEFAULT = 12
+
+const PROTECTED_SWITCH_PROPERTY_KEYS: ReadonlySet<string> = new Set([
+  ...PROTECTED_SWITCH_INPUT_PIN_KEYS, ...PROTECTED_SWITCH_I2C_PIN_KEYS,
+  'currentLimitA', 'loadCurrentA', 'loadVoltage',
+])
+
+/** The two signals a protected switch publishes. */
+export const PROTECTED_SWITCH_OUTPUTS: readonly NodePort[] = [
+  { id: 'fault', label: 'Fault', dataType: 'bool' },
+  { id: 'powerGood', label: 'Power Good', dataType: 'bool' },
+]
+
+/** The protection facts of a protected switch; null for a bare MOSFET board or a part this version lacks. */
+export function protectedSwitchSpec(partId: unknown): PartMosfetProtectionSpec | null {
+  const spec = powerSwitchSpec(partId)
+  return spec?.protection && spec.channels === 1 ? spec.protection : null
+}
+
+/** The outputs the selected board has: Fault and Power Good on a protected switch, none otherwise. */
+export function powerSwitchOutputs(partId: unknown): NodePort[] {
+  return protectedSwitchSpec(partId) ? [...PROTECTED_SWITCH_OUTPUTS] : []
+}
+
+type LimitFacts = PartMosfetProtectionSpec['currentLimit']
+
+/** The rheostat's wiper-to-B resistance at a code, with its end-to-end figure scaled. */
+function rheostatOhms(limit: LimitFacts, code: number, scale: number): number {
+  return (code / limit.maxCode) * limit.endToEndOhms * scale + limit.wiperOhms
+}
+
+function ampsAt(limit: LimitFacts, ohms: number): number {
+  return limit.ampKiloOhms / (ohms / 1000)
+}
+
+/**
+ * The codes whose whole tolerance band keeps the eFuse inside the
+ * resistance its datasheet specifies the limit over. Lower codes are less
+ * resistance and more current, so the smallest code is the highest limit
+ * Studio will set: at it, a rheostat at the low end of its tolerance still
+ * gives no more than the chip's specified maximum.
+ */
+export function protectedSwitchCodeRange(spec: PartMosfetProtectionSpec): { minCode: number; maxCode: number } {
+  const limit = spec.currentLimit
+  const leastOhms = (limit.ampKiloOhms / limit.maxAmps) * 1000
+  const mostOhms = (limit.ampKiloOhms / limit.minAmps) * 1000
+  const span = limit.endToEndOhms / limit.maxCode
+  const minCode = Math.ceil((leastOhms - limit.wiperOhms) / (span * (1 - limit.toleranceFraction)))
+  const maxCode = Math.floor((mostOhms - limit.wiperOhms) / (span * (1 + limit.toleranceFraction)))
+  return {
+    minCode: Math.max(0, Math.min(limit.maxCode, minCode)),
+    maxCode: Math.max(0, Math.min(limit.maxCode, maxCode)),
+  }
+}
+
+/**
+ * What a code gives: the limit the nominal rheostat sets, and the lowest and
+ * highest it can be once the rheostat's tolerance and the eFuse's own spread
+ * are allowed for. A load above `lowA` may trip it; wiring downstream has to
+ * carry `highA`.
+ */
+export interface ProtectedSwitchLimit {
+  code: number
+  nominalA: number
+  lowA: number
+  highA: number
+}
+
+export function protectedSwitchLimitAt(spec: PartMosfetProtectionSpec, code: number): ProtectedSwitchLimit {
+  const limit = spec.currentLimit
+  return {
+    code,
+    nominalA: ampsAt(limit, rheostatOhms(limit, code, 1)),
+    lowA: ampsAt(limit, rheostatOhms(limit, code, 1 + limit.toleranceFraction)) * (1 - limit.accuracyFraction),
+    highA: ampsAt(limit, rheostatOhms(limit, code, 1 - limit.toleranceFraction)) * (1 + limit.accuracyFraction),
+  }
+}
+
+/**
+ * The code for a requested limit: the nearest step at or below the request
+ * (a higher code is a lower current), held inside `protectedSwitchCodeRange`.
+ * Anything that is not a positive number asks for the default.
+ */
+export function protectedSwitchLimitCode(spec: PartMosfetProtectionSpec, requestedA: unknown): number {
+  const limit = spec.currentLimit
+  const asked = Number(requestedA)
+  const amps = Number.isFinite(asked) && asked > 0 ? asked : PROTECTED_SWITCH_LIMIT_DEFAULT_A
+  const ohms = (limit.ampKiloOhms / amps) * 1000
+  const code = Math.ceil(((ohms - limit.wiperOhms) / limit.endToEndOhms) * limit.maxCode - 1e-9)
+  const { minCode, maxCode } = protectedSwitchCodeRange(spec)
+  return Math.max(minCode, Math.min(maxCode, code))
+}
+
+/** The node's limit as the sketch will set it, or null on a board without one. */
+export function protectedSwitchLimit(properties: Record<string, unknown>): ProtectedSwitchLimit | null {
+  const spec = protectedSwitchSpec(properties.partId)
+  if (!spec) return null
+  return protectedSwitchLimitAt(spec, protectedSwitchLimitCode(spec, properties.currentLimitA))
+}
+
+/** The limit the board holds from power-up until the sketch has written its rheostat. */
+export function protectedSwitchPowerOnLimit(spec: PartMosfetProtectionSpec): ProtectedSwitchLimit {
+  return protectedSwitchLimitAt(spec, spec.currentLimit.powerOnCode)
+}
+
+/** The nominal limits Studio can set on a part, low to high, for the field's bounds. */
+export function protectedSwitchLimitBoundsA(partId: unknown): { min: number; max: number } | null {
+  const spec = protectedSwitchSpec(partId)
+  if (!spec) return null
+  const { minCode, maxCode } = protectedSwitchCodeRange(spec)
+  return {
+    min: Math.ceil(protectedSwitchLimitAt(spec, maxCode).nominalA * 20) / 20,
+    max: Math.floor(protectedSwitchLimitAt(spec, minCode).nominalA * 20) / 20,
+  }
+}
+
+/**
+ * Whether a board drives its pins at 5 V: the AVR Arduinos and the UNO R4.
+ * A protected switch's lines are pulled to its own 3V3 and are 3.3 V only.
+ */
+export function fqbnHasFiveVoltLogic(fqbn: string): boolean {
+  return fqbn.includes(':avr:') || fqbn.includes(':megaavr:') || fqbn.startsWith('arduino:renesas_uno:')
+}
+
+/** Amps to one decimal place, as every view of the limit prints them. */
+export function formatAmps(amps: number): string {
+  return `${(Math.round(amps * 10) / 10).toFixed(1)} A`
+}
+
+/**
+ * Preview Power Good: the browser has no FET to watch, so it follows the
+ * gate the firmware drives EN from, as the DFPlayer's Playing follows Play.
+ * Preview Fault is always false: nothing in the browser can overload. The
+ * uploaded sketch replaces both with the board's PGD and FLT lines.
+ */
+export function protectedSwitchPreview(gate: boolean): { fault: boolean; powerGood: boolean } {
+  return { fault: false, powerGood: gate }
 }
 
 /**

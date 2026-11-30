@@ -47,7 +47,9 @@ import { sdSpiPinsForBoard, type SdSpiPins } from './sdPinDefaults'
 import { normalizeButtonBankEntries, type ButtonBankEntry } from '../../state/player/buttonBank'
 import { integratedPinsFor } from '../boards/integratedBoardHardware'
 import { relayMaxPinKeys, relayPinKeys } from '../../state/peripherals/relayModule'
-import { ALL_POWER_SWITCH_CHANNELS, powerSwitchPinKeys } from '../../state/peripherals/powerSwitch'
+import {
+  ALL_POWER_SWITCH_CHANNELS, PROTECTED_SWITCH_I2C_PIN_KEYS, PROTECTED_SWITCH_INPUT_PIN_KEYS, powerSwitchPinKeys, protectedSwitchSpec,
+} from '../../state/peripherals/powerSwitch'
 import { lightSensorPinKeys, lightSensorTransport } from '../../state/peripherals/lightSensor'
 import { distanceSensorPinKeys, distanceSensorTransport } from '../../state/peripherals/distanceSensor'
 
@@ -235,12 +237,27 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
     })),
   },
   PowerSwitchOutput: {
-    keys: ALL_POWER_SWITCH_CHANNELS.map((channel) => channel.pinKey),
-    keysFor: (properties) => powerSwitchPinKeys(properties.partId),
-    requests: ALL_POWER_SWITCH_CHANNELS.map((channel) => ({
-      key: channel.pinKey,
-      capability: 'digitalOutput',
-    })),
+    keys: [...ALL_POWER_SWITCH_CHANNELS.map((channel) => channel.pinKey), ...PROTECTED_SWITCH_INPUT_PIN_KEYS, ...PROTECTED_SWITCH_I2C_PIN_KEYS],
+    keysFor: (properties) => [
+      ...powerSwitchPinKeys(properties.partId),
+      ...(protectedSwitchSpec(properties.partId) ? PROTECTED_SWITCH_I2C_PIN_KEYS : []),
+    ],
+    // A protected switch's rheostat joins the board's I2C bus, as a BH1750 does.
+    fromProfile: (profile, properties) => {
+      if (!protectedSwitchSpec(properties.partId)) return null
+      const defaults = profileI2cDefault(profile)
+      return defaults
+        ? { sdaPin: defaults.sda.arduinoPin, sclPin: defaults.scl.arduinoPin }
+        : null
+    },
+    requests: [
+      ...ALL_POWER_SWITCH_CHANNELS.map((channel) => ({
+        key: channel.pinKey,
+        capability: 'digitalOutput' as const,
+      })),
+      ...PROTECTED_SWITCH_INPUT_PIN_KEYS.map((key) => ({ key, capability: 'digitalInput' as const })),
+      ...PROTECTED_SWITCH_I2C_PIN_KEYS.map((key) => ({ key })),
+    ],
   },
   TouchButtonInput: { keys: ['pin'], requests: [{ key: 'pin' }] },
   PotInput: { keys: ['pin'], requests: [{ key: 'pin', capability: 'analogInput' }] },
@@ -881,14 +898,20 @@ function retargetPartPins(
       && isPinAppOwned(node.data.nodeType, properties, key, boardKey, leaving))
     if (movable.length === 0 && Object.keys(mine).length === 0) continue
 
-    let next: Record<string, number> | null = movable.length === 0
+    const fixed: Record<string, number> | null = movable.length === 0
       ? {}
       : fixedPinsFor(plan, profile, properties, fqbn)
-    if (next && movable.length > 0) {
+    // The keys the board's fixed answer leaves open: all of them with no
+    // answer, none for a part whose answer covers every pin, and the rest of a
+    // part that fixes only some (a protected switch's I2C pair, beside its EN,
+    // FLT and PGD lines, which are allocated).
+    const open = movable.filter((key) => fixed?.[key] === undefined)
+    let next: Record<string, number> | null = fixed
       // Only the movable subset, and only when the board actually says
       // something different from what is already there.
-      next = Object.fromEntries(movable.map((key) => [key, next![key]]))
-    } else if (planRequests(plan, properties)?.length) {
+      ? Object.fromEntries(movable.filter((key) => fixed[key] !== undefined).map((key) => [key, fixed[key]]))
+      : null
+    if (open.length > 0 && planRequests(plan, properties)?.length) {
       const assigned = assignPartPins(
         profile,
         fqbn,
@@ -897,15 +920,16 @@ function retargetPartPins(
         // not be handed back the pin it already holds and every board change
         // would shuffle parts that had no reason to move. Nor the stale pins
         // of a part already answered for: `claimed` is what it actually holds.
+        // A fixed pin this part just took is held too.
         [
           ...nodes.filter((other) => other.id !== node.id && !resolvedIds.has(other.id)
             && other.data.nodeType !== 'ButtonBank'),
-          ...claimedAsNodes(claimed),
+          ...claimedAsNodes(new Set([...claimed, ...Object.values(next ?? {})])),
         ],
         (planRequests(plan, properties, profile, arriving, arriving ? history[boardKey] : undefined) ?? [])
-          .filter((request) => movable.includes(request.key)),
+          .filter((request) => open.includes(request.key)),
       )
-      next = assigned.ok ? assigned.pins : null
+      next = assigned.ok ? { ...(next ?? {}), ...assigned.pins } : null
     }
     if (!next) continue
 

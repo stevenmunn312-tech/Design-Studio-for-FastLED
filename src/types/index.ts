@@ -33,6 +33,13 @@ export interface NodeDefinition {
    * which of them a given node draws is derived from its part.
    */
   variantInputs?: readonly NodePort[]
+  /**
+   * Outputs a part option can add beyond `outputs`, as `variantInputs` does
+   * for inputs: a protected Power Switch's Fault and Power Good. Which of them
+   * a node draws is derived from its part (`partDerivedOutputs`); listing
+   * them here keeps their ids in the save-format baseline.
+   */
+  variantOutputs?: readonly NodePort[]
   /** Verified runtime property -> existing input id. Unlisted inputs stay visible. */
   propertyInputs?: Record<string, string>
   /** Optional action/control input ids shown on demand like property inputs. */

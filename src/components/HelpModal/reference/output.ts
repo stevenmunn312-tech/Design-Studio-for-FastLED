@@ -130,10 +130,12 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       'Choose the board on the bench: its channel count, load supply range and current rating come with it, and are listed under Parts for this node. Motors and coils need a flyback diode where the board has none.',
       'On a four-channel board, set Load to RGB strip to drive an ordinary non-addressable RGB strip from one colour. Channels 1 to 3 (A to C on the Mosfetti) become its red, green and blue, and the node trades their ports for On, Color and Brightness; channel 4 stays a load of its own, such as a white strip. The strip runs at the board’s own PWM rate, and its colour is the same bytes the LED output shows, so one colour wired to both matches. Use a strip with a shared + lead (common anode), which is nearly all of them.',
       'The sketch holds every channel off until setup has configured its pin, so nothing pulses on at boot.',
+      'The MikroE eFuse 5 Click is a protected switch instead: one high-side channel for a 4.5–58 V DC rail, with a soft start and a current limit you set in amps, which the sketch writes to the board before the output can turn on. It cannot dim, so it has no Level. It adds two outputs, Fault (true while the eFuse reports an overload, overheating or low input) and Power Good (true while its output is fully on). The browser cannot overload anything, so in the preview Fault stays false and Power Good follows On; on the board both come from its FLT and PGD lines. Its limit is a range rather than an exact figure, because its rheostat is only accurate to about 30%; the Build Diagram and Graph Health check the load you enter against that range. It needs a 3.3 V board.',
     ],
     steps: [
       'Add the MOSFET board from the Hardware tab.',
       'Wire each signal pin to the GPIO shown. Wire the load between its supply and the board’s output, and follow the Build Diagram for grounds.',
+      'For the eFuse 5 Click, wire EN, FLT and PGD to their GPIOs, SDA and SCL to the board’s I2C pins, and 3V3 and GND to the controller. Put the supply on VIN and its ground, and the load across VOUT and the GND beside it. Set the load rail, the load current and the current limit on the part.',
       'For an RGB strip, set Load to RGB strip. Wire the strip’s + lead to the load supply’s + and its R, G and B leads to channels 1 to 3; the Build Diagram names the terminals. Then wire a colour into Color, or pick one and wire On.',
     ],
     inputs: {

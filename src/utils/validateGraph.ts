@@ -87,7 +87,11 @@ import { partOptionsFor, resolvePartIdentity } from '../build/parts/partOptions'
 import { ledProductDiagnostics } from './ledProductValidation'
 import { ledRailDiagnostics } from './ledRailValidation'
 import { describeUnresolved, unknownPartId, unresolvedNodeLabel, unresolvedNodes, withoutUnresolved } from '../build/parts/partResolution'
-import { displayHasTouch, partById } from '../build/parts/partCatalogue'
+import { displayHasTouch, mosfetChannelPinKey, partById, partPinLabelForProperty } from '../build/parts/partCatalogue'
+import {
+  PROTECTED_SWITCH_I2C_PIN_KEYS, PROTECTED_SWITCH_INPUT_PIN_KEYS, PROTECTED_SWITCH_OUTPUTS, formatAmps, fqbnHasFiveVoltLogic,
+  protectedSwitchLimit, protectedSwitchLimitBoundsA, protectedSwitchSpec,
+} from '../state/peripherals/powerSwitch'
 import { designControlBundle } from '../state/displays/designControlBundle'
 import { CUSTOM_DESIGN_LAYOUT, shownDesignId } from '../state/displays/transportDisplay'
 import { displayWidgetIsControl, normalizeDisplayControlRole, parseDisplayWidgetPortId } from '../state/displays/displayRegistry'
@@ -1896,6 +1900,7 @@ export function findDeployBlockingErrors(
     ...findIrRemoteErrors(nodes, edges, selectedFqbn),
     ...findPresenceSensorErrors(nodes, selectedFqbn),
     ...findDfPlayerErrors(nodes),
+    ...findProtectedSwitchErrors(nodes, edges, selectedFqbn),
     ...findUartErrors(nodes, selectedFqbn),
     ...findBluetoothPlayerErrors(nodes, edges, selectedFqbn),
     ...findRadioPlayerErrors(nodes, edges, selectedFqbn),
@@ -2519,6 +2524,105 @@ function buzzerValidationIssues(nodes: StudioNode[], selectedFqbn: string): Grap
     })
   }
   return issues
+}
+
+/**
+ * A protected high-side switch (an eFuse on the Power Switch node), judged on
+ * what the sketch and the board can actually do: its logic domain against the
+ * selected board, the rail it is told it carries, its lines, and the load it
+ * is told about against the band its limit can trip in. The electrical plan
+ * reads the same limit band (`protectedSwitchLimit`), so the two never
+ * disagree about whether a load fits.
+ */
+export function protectedSwitchValidationIssues(nodes: StudioNode[], edges: StudioEdge[], selectedFqbn: string): GraphDiagnostic[] {
+  const issues: GraphDiagnostic[] = []
+  for (const node of nodes.filter((entry) => entry.data.nodeType === 'PowerSwitchOutput')) {
+    const props = node.data.properties as Record<string, unknown>
+    const spec = protectedSwitchSpec(props.partId)
+    const limit = protectedSwitchLimit(props)
+    if (!spec || !limit) {
+      // A board swapped from an eFuse to a bare MOSFET board leaves its Fault
+      // and Power Good wires reading lines the new board has not got.
+      const stale = edges.filter((edge) => edge.source === node.id
+        && PROTECTED_SWITCH_OUTPUTS.some((port) => port.id === edge.sourceHandle))
+      if (stale.length > 0) {
+        issues.push({
+          id: `${node.id}-protected-switch-stale-outputs`, severity: 'error', category: 'connection',
+          nodeIds: [node.id], nodeLabel: nodeLabel(node), edgeIds: stale.map((edge) => edge.id),
+          title: `${nodeLabel(node)} has no Fault or Power Good on this board`,
+          message: 'Those outputs belong to a protected switch such as the eFuse 5 Click; the selected board has no fault or power-good line, so the wires carry nothing.',
+          fix: 'Delete the wires, or choose the protected switch again.',
+        })
+      }
+      continue
+    }
+    const label = nodeLabel(node)
+    const base = { nodeIds: [node.id], nodeLabel: label }
+    if (selectedFqbn && fqbnHasFiveVoltLogic(selectedFqbn)) {
+      issues.push({
+        ...base, id: `${node.id}-protected-switch-logic`, severity: 'error', category: 'board',
+        title: `${label} needs 3.3 V logic`,
+        message: `The selected board drives its pins at 5 V, and this switch's EN, FLT, PGD and I2C lines are ${spec.logicVolts} V only: the board pulls them to its own 3V3.`,
+        fix: 'Choose a 3.3 V board such as an ESP32, or use a MOSFET board on this one.',
+      })
+    }
+    const railVolts = Number(props.loadVoltage)
+    if (!(railVolts >= spec.loadSupplyMinV && railVolts <= spec.loadSupplyMaxV)) {
+      issues.push({
+        ...base, id: `${node.id}-protected-switch-voltage`, severity: 'error', category: 'power', propertyKey: 'loadVoltage',
+        title: `${label} cannot switch a ${String(props.loadVoltage)} V rail`,
+        message: `Its VIN accepts ${spec.loadSupplyMinV} to ${spec.loadSupplyMaxV} V: below that the eFuse stays off, and above it the board's protection is overrun.`,
+        fix: `Set the load rail to the supply you connect to VIN, from ${spec.loadSupplyMinV} to ${spec.loadSupplyMaxV} V, or switch this load another way.`,
+      })
+    }
+    const missing = [mosfetChannelPinKey(0), ...PROTECTED_SWITCH_INPUT_PIN_KEYS, ...PROTECTED_SWITCH_I2C_PIN_KEYS]
+      .filter((key) => !Number.isInteger(Number(props[key])) || props[key] === '' || props[key] === null || props[key] === undefined)
+    if (missing.length > 0) {
+      issues.push({
+        ...base, id: `${node.id}-protected-switch-pins`, severity: 'error', category: 'pins', propertyKey: missing[0],
+        title: `${label} is not fully wired`,
+        message: `It needs EN, FLT, PGD, SDA and SCL on the board; ${missing.map((key) => partPinLabelForProperty(String(props.partId), key) ?? key).join(', ')} ${missing.length === 1 ? 'has' : 'have'} no pin.`,
+        fix: 'Choose a pin for each line in the part\'s wiring.',
+      })
+    }
+    if (!edges.some((edge) => edge.target === node.id && edge.targetHandle === 'on')) {
+      issues.push({
+        ...base, id: `${node.id}-protected-switch-on`, severity: 'warning', category: 'connection',
+        title: `${label} never turns on`,
+        message: 'Nothing is wired into On, so the sketch holds EN low and the load stays off.',
+        fix: 'Wire a Button, a schedule or another bool into On.',
+      })
+    }
+    const asked = Number(props.currentLimitA)
+    const bounds = protectedSwitchLimitBoundsA(props.partId)
+    if (bounds && Number.isFinite(asked) && asked > 0 && (asked < bounds.min - 1e-9 || asked > bounds.max + 1e-9)) {
+      issues.push({
+        ...base, id: `${node.id}-protected-switch-limit`, severity: 'warning', category: 'power', propertyKey: 'currentLimitA',
+        title: `${label} sets ${formatAmps(limit.nominalA)}, not ${formatAmps(asked)}`,
+        message: `Its rheostat's ±${Math.round(spec.currentLimit.toleranceFraction * 100)}% tolerance keeps Studio's setting where the whole trip band stays inside the eFuse's specified ${spec.currentLimit.minAmps}-${spec.currentLimit.maxAmps} A.`,
+        fix: 'Choose a limit inside the field\'s range, or a MOSFET board for a larger load.',
+      })
+    }
+    const load = Number(props.loadCurrentA)
+    if (Number.isFinite(load) && load > limit.lowA) {
+      const certain = load > limit.highA
+      issues.push({
+        ...base, id: `${node.id}-protected-switch-over-limit`, severity: 'warning', category: 'power', propertyKey: 'loadCurrentA',
+        title: certain ? `${label}'s load is over its limit` : `${label}'s load is near its limit`,
+        message: certain
+          ? `The load draws ${formatAmps(load)}, above the most the ${formatAmps(limit.nominalA)} limit can pass (${formatAmps(limit.highA)}), so the eFuse will trip each time it turns on.`
+          : `The load draws ${formatAmps(load)}, and the ${formatAmps(limit.nominalA)} limit can trip from ${formatAmps(limit.lowA)}.`,
+        fix: 'Raise the current limit, or move this load to a MOSFET board.',
+      })
+    }
+  }
+  return issues
+}
+
+export function findProtectedSwitchErrors(nodes: StudioNode[], edges: StudioEdge[], selectedFqbn = ''): string[] {
+  return protectedSwitchValidationIssues(nodes, edges, selectedFqbn)
+    .filter((issue) => issue.severity === 'error')
+    .map(validationIssueMessage)
 }
 
 export function findBuzzerErrors(nodes: StudioNode[], selectedFqbn = ''): string[] {
@@ -4561,6 +4665,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...irRemoteValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
   diagnostics.push(...presenceSensorValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...dfPlayerValidationIssues(nodes))
+  diagnostics.push(...protectedSwitchValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
   diagnostics.push(...uartValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...bluetoothPlayerValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
   diagnostics.push(...radioPlayerValidationIssues(nodes, edges, options.selectedFqbn ?? ''))

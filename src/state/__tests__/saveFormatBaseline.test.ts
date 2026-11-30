@@ -38,7 +38,7 @@ function currentShapes(): Record<string, NodeShape> {
     .sort((a, b) => a.type.localeCompare(b.type))
     .map((def) => [def.type, {
       inputs: sorted([...def.inputs, ...(def.variantInputs ?? [])].map((port) => port.id)),
-      outputs: sorted(def.outputs.map((port) => port.id)),
+      outputs: sorted([...def.outputs, ...(def.variantOutputs ?? [])].map((port) => port.id)),
       properties: sorted(Object.keys(def.defaultProperties ?? {})),
     }]))
 }

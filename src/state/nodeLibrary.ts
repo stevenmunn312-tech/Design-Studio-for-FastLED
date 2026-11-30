@@ -76,7 +76,11 @@ import { RIPPLE_BEHAVIOURS, RIPPLE_LIFETIME_SEC, RIPPLE_WIDTH } from '../nodes/s
 import { dataLinkLabel, dataLinkPartId, dataLinkPartIds } from './peripherals/pixelDataExtender'
 import { DEFAULT_LEVEL_SHIFTER_PART_ID, levelShifterPartIds } from './peripherals/levelShifter'
 import { relayChannelPropertyEnabled, relayMaxPinKeys } from './peripherals/relayModule'
-import { ALL_POWER_SWITCH_CHANNELS, POWER_SWITCH_LOAD_TYPES, POWER_SWITCH_LOAD_TYPE_LABELS, powerSwitchPropertyEnabled, powerSwitchPropertyLabel } from './peripherals/powerSwitch'
+import {
+  ALL_POWER_SWITCH_CHANNELS, POWER_SWITCH_LOAD_TYPES, POWER_SWITCH_LOAD_TYPE_LABELS, PROTECTED_SWITCH_I2C_PIN_KEYS,
+  PROTECTED_SWITCH_INPUT_PIN_KEYS, PROTECTED_SWITCH_PART_ID, powerSwitchPropertyEnabled, powerSwitchPropertyLabel,
+  protectedSwitchLimitBoundsA,
+} from './peripherals/powerSwitch'
 import { PRESENCE_RX_PIN_KEY } from './peripherals/presenceSensor'
 import { BUZZER_PITCH_MAX_HZ, BUZZER_PITCH_MIN_HZ, buzzerIsPassive } from './peripherals/buzzer'
 import { darlingtonPinKeys } from './peripherals/darlingtonDriver'
@@ -1406,6 +1410,13 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
       [channel.pinKey, { control: 'slider' as const, min: 0, max: MAX_PIN_NUMBER, step: 1 }],
       [channel.level, { control: 'slider' as const, min: 0, max: 1, step: 0.01 }],
     ])),
+    faultPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
+    powerGoodPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
+    sdaPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
+    sclPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
+    currentLimitA: { control: 'slider', ...requireDefaultSpec(protectedSwitchLimitBoundsA(PROTECTED_SWITCH_PART_ID), 'protected switch limit'), step: 0.05 },
+    loadCurrentA: { control: 'slider', min: 0, max: 5, step: 0.05 },
+    loadVoltage: { control: 'slider', min: 0, max: 60, step: 0.5 },
   },
   BuzzerOutput: {
     sigPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
@@ -1959,6 +1970,7 @@ const PART_SELECT_OPTIONS: Record<string, Record<string, (partId: unknown) => re
  */
 const PART_SLIDER_BOUNDS: Record<string, Record<string, (partId: unknown) => { min: number; max: number } | null>> = {
   PwmDriverOutput: { pwmHz: pwmDriverHzRange },
+  PowerSwitchOutput: { currentLimitA: protectedSwitchLimitBoundsA },
 }
 
 /** Select choices that depend on another property of the same node. */
@@ -3530,6 +3542,13 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     level6: 'Channel 6 drive level, 0 off to 1 fully on, when nothing is wired into Level 6.',
     level7: 'Channel 7 drive level, 0 off to 1 fully on, when nothing is wired into Level 7.',
     level8: 'Channel 8 drive level, 0 off to 1 fully on, when nothing is wired into Level 8.',
+    faultPin: 'Protected switch only. The GPIO wired to FLT, which the board pulls up to 3V3 and the eFuse pulls low during an overload, thermal shutdown or undervoltage. Fault reads it.',
+    powerGoodPin: 'Protected switch only. The GPIO wired to PGD, high while the eFuse\'s FET is fully on. Power Good reads it.',
+    sdaPin: 'Protected switch only. I2C data pin for the current-limit rheostat, shared with every other I2C part. Studio fills this from the selected board\'s Wire default.',
+    sclPin: 'Protected switch only. I2C clock pin for the current-limit rheostat, shared with every other I2C part. Studio fills this from the selected board\'s Wire default.',
+    currentLimitA: 'Protected switch only. The current the eFuse limits the load to, in amps; the sketch writes it to the board before the output can turn on. The rheostat\'s tolerance makes the real limit a range, which the Build Diagram shows.',
+    loadCurrentA: 'Protected switch only. The current your load draws, in amps, from its label or a meter. The electrical plan checks it against the limit; 0 means not stated.',
+    loadVoltage: 'Protected switch only. The voltage of the rail the switch carries, in volts. The plan checks it against the eFuse\'s input range.',
   },
   InfoDisplay: {
     enabled: 'Off darkens the screen without removing it from the build. A wired Enabled input overrides it.',
@@ -4300,6 +4319,13 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   },
   PowerSwitchOutput: {
     loadType: 'load',
+    faultPin: 'FLT',
+    powerGoodPin: 'PGD',
+    sdaPin: 'SDA',
+    sclPin: 'SCL',
+    currentLimitA: 'current limit (A)',
+    loadCurrentA: 'load current (A)',
+    loadVoltage: 'load rail (V)',
   },
   MidiInput: {
     midiSource: 'source',
@@ -4881,7 +4907,11 @@ const GPIO_PIN_PROPERTIES: Record<string, Set<string>> = {
   TouchPadInput: new Set(['sdaPin', 'sclPin']),
   IRRemoteInput: new Set(['pin']),
   RelayOutput: new Set(relayMaxPinKeys()),
-  PowerSwitchOutput: new Set(ALL_POWER_SWITCH_CHANNELS.map((channel) => channel.pinKey)),
+  PowerSwitchOutput: new Set([
+    ...ALL_POWER_SWITCH_CHANNELS.map((channel) => channel.pinKey),
+    ...PROTECTED_SWITCH_INPUT_PIN_KEYS,
+    ...PROTECTED_SWITCH_I2C_PIN_KEYS,
+  ]),
   PowerMonitorInput: new Set(['sdaPin', 'sclPin']),
   BuzzerOutput: new Set(['sigPin']),
   CoolingFanOutput: new Set(['pwmPin', 'tachPin']),
@@ -4932,7 +4962,12 @@ export function gpioRequirementForProperty(
   if (nodeType === 'RtcModule' || nodeType === 'PowerMonitorInput' || nodeType === 'EnvironmentInput'
     || nodeType === 'MotionVectorInput' || nodeType === 'TouchPadInput' || nodeType === 'PwmDriverOutput'
     || (nodeType === 'LightInput' && lightSensorTransport(props.partId) === 'i2c')
-    || (nodeType === 'DistanceInput' && distanceSensorTransport(props.partId) === 'i2c')) return null
+    || (nodeType === 'DistanceInput' && distanceSensorTransport(props.partId) === 'i2c')
+    || (nodeType === 'PowerSwitchOutput' && (PROTECTED_SWITCH_I2C_PIN_KEYS as readonly string[]).includes(key))) return null
+  // A protected switch's FLT and PGD are open-drain lines the board pulls up itself.
+  if (nodeType === 'PowerSwitchOutput' && (PROTECTED_SWITCH_INPUT_PIN_KEYS as readonly string[]).includes(key)) {
+    return { capability: 'digitalInput', pullup: false }
+  }
   if (nodeType === 'PotInput' || nodeType === 'LightInput' || nodeType === ANALOG_SENSOR_NODE_TYPE) return { capability: 'analogInput', pullup: false }
   // The part says whether the sketch enables the controller's pull-up; a module that drives the line itself gets none.
   if (nodeType === DIGITAL_SENSOR_NODE_TYPE) return { capability: 'digitalInput', pullup: digitalSensorUsesPullup(props.partId) }

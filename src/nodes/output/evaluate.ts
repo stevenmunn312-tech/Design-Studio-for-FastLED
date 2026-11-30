@@ -62,6 +62,7 @@ import { displayHasTouch, partById } from '../../build/parts/partCatalogue'
 import {
   POWER_SWITCH_RGB_SIGNAL_PORTS, powerSwitchChannels, powerSwitchDims, powerSwitchGate, powerSwitchLoad, powerSwitchRgb,
   powerSwitchRgbColor, powerSwitchRgbGate, powerSwitchRgbLevels, powerSwitchRgbShown, powerSwitchSeparateChannels,
+  protectedSwitchPreview, protectedSwitchSpec,
 } from '../../state/peripherals/powerSwitch'
 import { relayEnergisedKey, relayInputs } from '../../state/peripherals/relayModule'
 import type { StudioNode, StudioEdge } from '../../state/graphStore'
@@ -555,6 +556,9 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       const on = { wired: incoming.has(`${id}:${channel.on}`), value: input(id, channel.on, false) === true }
       return [channel.load, powerSwitchLoad(powerSwitchGate(on, levelWired, dims), dims, level)]
     }))
+    // A protected switch's one channel cannot be dimmed, so its load is its
+    // gate: Fault and Power Good follow from it (`protectedSwitchPreview`).
+    if (protectedSwitchSpec(props.partId)) return { ...loads, ...protectedSwitchPreview(loads.load === 1) }
     if (!powerSwitchRgb(props)) return loads
     // An RGB strip on the first three channels: each channel's load is its
     // colour component's level, and `stripColor` is the colour those duties
