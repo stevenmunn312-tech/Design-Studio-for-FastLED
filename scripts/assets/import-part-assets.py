@@ -7,6 +7,15 @@ microphones, amplifiers, storage modules, LED outputs, support parts.
     python scripts/assets/import-part-assets.py "C:/Users/User/Desktop/Blender Assets/Parts"
     python scripts/assets/import-part-assets.py --check "<asset-root>"   # report only
     python scripts/assets/import-part-assets.py --only <part-id>[,<part-id>] "<asset-root>"
+    python scripts/assets/import-part-assets.py --library <out-dir> "<asset-root>"
+
+`--library` builds the parts that are published to the online parts library
+and not bundled with the app. Such a part has its overlay in
+`src/build/parts/library/<part-id>.json` instead of `overlays/`. The normal
+import leaves it out of the generated catalogue; `--library` writes its
+manifest (`<part-id>.json`), its render (`<part-id>.webp`) and a copy of
+`categories.json` to `<out-dir>`, the folder `scripts/parts/sign.mjs index`
+signs. It writes nothing inside the repository.
 
 `--only` is for adding or updating a part: it re-encodes just the named renders
 and keeps every other WebP as imported, which takes seconds rather than
@@ -103,6 +112,8 @@ CATEGORY_ALIASES = {
 OUT_CATEGORIES_TS = REPO / "src" / "build" / "generated" / "partCategoriesData.ts"
 OVERLAYS_DIR = REPO / "src" / "build" / "parts" / "overlays"
 CATEGORIES_FILE = OVERLAYS_DIR / "categories.json"
+# Overlays of parts published to the online library and not bundled.
+LIBRARY_OVERLAYS_DIR = REPO / "src" / "build" / "parts" / "library"
 VOCABULARY_TS = REPO / "src" / "build" / "parts" / "manifest" / "vocabulary.ts"
 PART_TYPES_TS = REPO / "src" / "build" / "parts" / "partTypes.ts"
 
@@ -487,14 +498,20 @@ def validate_overlay_blocks(part_id: str, overlay: dict) -> None:
 
 
 def load_overlay(part_id: str):
-    path = OVERLAYS_DIR / f"{part_id}.json"
-    if not path.exists():
-        return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    for folder in (OVERLAYS_DIR, LIBRARY_OVERLAYS_DIR):
+        path = folder / f"{part_id}.json"
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+    return None
 
 
 def overlay_part_ids() -> set[str]:
     return {p.stem for p in OVERLAYS_DIR.glob("*.json") if p.name != CATEGORIES_FILE.name}
+
+
+def library_part_ids() -> set[str]:
+    """Parts published to the online library and not bundled with the app."""
+    return {p.stem for p in LIBRARY_OVERLAYS_DIR.glob("*.json")}
 
 
 def convert_render(part_id: str, part_dir: Path, render: dict) -> dict | None:
@@ -1507,9 +1524,58 @@ def read_part(part_dir: Path) -> dict | None:
     return entry
 
 
+def build_library(root: Path, out_dir: Path, library_ids: set[str]) -> int:
+    """Write each library part's manifest and render to `out_dir` for signing."""
+    global OUT_RENDERS
+    if not library_ids:
+        sys.exit(f"no overlays in {LIBRARY_OVERLAYS_DIR.relative_to(REPO)}")
+    missing = sorted(part for part in library_ids if not (root / part / "part.json").exists())
+    if missing:
+        sys.exit(f"--library: no part.json for {', '.join(missing)} under {root}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    OUT_RENDERS = out_dir
+    try:
+        categories = load_categories()
+        category_ids = {c["id"] for c in categories}
+        vocabulary = load_vocabulary()
+        for part_id in sorted(library_ids):
+            entry = read_part(root / part_id)
+            if not entry:
+                sys.exit(f"--library: {part_id} could not be read")
+            if entry["partId"] != part_id:
+                sys.exit(f"--library: folder {part_id} holds part {entry['partId']}")
+            manifest = merge_overlay(entry, load_overlay(part_id), category_ids, vocabulary)
+            if manifest.get("verification") not in ("reviewed", "bench"):
+                sys.exit(f"--library: {part_id} is {manifest.get('verification')!r}; "
+                         "only reviewed or bench parts are published")
+            if not (out_dir / f"{part_id}.webp").exists():
+                sys.exit(f"--library: {part_id} has no render")
+            (out_dir / f"{part_id}.json").write_text(
+                json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"  + {part_id}  revision {manifest['revision']}  {manifest['verification']}")
+    except OverlayError as error:
+        sys.exit(f"import-part-assets: {error}")
+    (out_dir / "categories.json").write_text(
+        json.dumps(categories, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"\nWrote {len(library_ids)} library part(s) and categories.json to {out_dir}")
+    return 0
+
+
 def main() -> int:
     global CHECK_ONLY, ONLY_PARTS
     args = sys.argv[1:]
+    library_out: Path | None = None
+    if "--library" in args:
+        index = args.index("--library")
+        if index + 1 >= len(args):
+            sys.exit("--library needs an output folder")
+        library_out = Path(args[index + 1]).resolve()
+        del args[index:index + 2]
+        if "--check" in args or "--only" in args:
+            sys.exit("--library builds every library part; it takes neither --check nor --only")
+        if library_out == REPO or REPO in library_out.parents:
+            if (REPO / "tmp") not in (library_out, *library_out.parents):
+                sys.exit("--library writes outside the repository, or under the gitignored tmp/")
     if "--check" in args:
         CHECK_ONLY = True
         args.remove("--check")
@@ -1520,7 +1586,8 @@ def main() -> int:
         ONLY_PARTS = {part for part in args[index + 1].split(",") if part}
         del args[index:index + 2]
     if len(args) < 1:
-        sys.exit(f"usage: {Path(sys.argv[0]).name} [--check] [--only <part-id>[,...]] <asset-root>")
+        sys.exit(f"usage: {Path(sys.argv[0]).name} [--check] [--only <part-id>[,...]] "
+                 f"[--library <out-dir>] <asset-root>")
     root = Path(args[0])
     if not root.is_dir():
         sys.exit(f"not a directory: {root}")
@@ -1530,8 +1597,18 @@ def main() -> int:
         if missing:
             sys.exit(f"--only: no part.json for {', '.join(missing)} under {root}")
 
+    library_ids = library_part_ids()
+    both = sorted(library_ids & overlay_part_ids())
+    if both:
+        sys.exit(f"import-part-assets: bundled and library overlays both exist for {', '.join(both)}")
+    if library_out is not None:
+        return build_library(root, library_out, library_ids)
+
     entries = []
     for part_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+        if part_dir.name in library_ids:
+            print(f"  - {part_dir.name}: online library part, not bundled")
+            continue
         entry = read_part(part_dir)
         if entry:
             entries.append(entry)

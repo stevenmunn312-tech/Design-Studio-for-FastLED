@@ -2763,12 +2763,6 @@ const ATMEGA32U4_PIN_SAFETY: BoardPinSafety = {
   boardReservedOrNotExposed: {},
 }
 
-// The WEMOS D1 R2 picture still draws the analog and power header two rows
-// nearer the USB than the real board and the D7-D8 gap at 5.08 mm, not 4.06.
-// Wires land on the pads drawn, so the Build Diagram stays usable. The Uno
-// R3, Uno R4, Zero and Leonardo pictures were rebuilt on Arduino's drawing.
-const UNO_PICTURE_OFFSET = 'The board picture draws the analog and power header two rows nearer the USB than the real board, and the D7-D8 gap a little wide; wires still land on the pads it draws.'
-
 const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
   {
     id: 'generic-esp32-s3-n16r8-44pin-dual-usbc',
@@ -4777,7 +4771,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Signals are 3.3 V and are not 5 V tolerant.',
     ],
     caveats: [
-      UNO_PICTURE_OFFSET,
       'This is the board with Uno-style labels (D0/RX to D15). The black V2.x board labels its headers D0 to D8 in the D1 Mini manner and puts different GPIOs at some positions; check the silkscreen.',
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
