@@ -2763,9 +2763,10 @@ const ATMEGA32U4_PIN_SAFETY: BoardPinSafety = {
   boardReservedOrNotExposed: {},
 }
 
-// Every Uno-shaped board picture draws the analog and power header two rows
+// The WEMOS D1 R2 picture still draws the analog and power header two rows
 // nearer the USB than the real board and the D7-D8 gap at 5.08 mm, not 4.06.
-// Wires land on the pads drawn, so the Build Diagram stays usable.
+// Wires land on the pads drawn, so the Build Diagram stays usable. The Uno
+// R3, Uno R4, Zero and Leonardo pictures were rebuilt on Arduino's drawing.
 const UNO_PICTURE_OFFSET = 'The board picture draws the analog and power header two rows nearer the USB than the real board, and the D7-D8 gap a little wide; wires still land on the pads it draws.'
 
 const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
@@ -3330,7 +3331,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Power it through USB, the barrel jack or VIN (7 to 12 V). The 5V pin is the regulator output.',
     ],
     caveats: [
-      UNO_PICTURE_OFFSET,
       'The board picture shows USB-C; the real board has a USB-B socket in the same place.',
     ],
     sourceSummary: "Arduino's A000066 datasheet, full pinout and the AVR core's standard variant.",
@@ -3356,7 +3356,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The same board and headers as the Uno R3; only the microcontroller package differs.',
     ],
     caveats: [
-      UNO_PICTURE_OFFSET,
       'The board picture shows USB-C; the real board has a USB-B socket in the same place.',
     ],
     sourceSummary: "Arduino's A000073 product page, the Uno R3 full pinout and the AVR core's standard variant.",
@@ -4301,9 +4300,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'SDA and SCL beside AREF are the same signals as A4 and A5.',
       'Power it through USB-C, the barrel jack or VIN (6 to 24 V).',
     ],
-    caveats: [
-      UNO_PICTURE_OFFSET,
-    ],
+    caveats: [],
     sourceSummary: "Arduino's ABX00080 datasheet and full pinout, and the Renesas core's MINIMA variant.",
     pinSafety: UNO_R4_PIN_SAFETY,
     peripheralPins: {
@@ -4330,9 +4327,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The 12x8 LED matrix and the ESP32-S3 use RA4M1 pins that are not on the headers.',
       'Power it through USB-C, the barrel jack or VIN (6 to 24 V).',
     ],
-    caveats: [
-      UNO_PICTURE_OFFSET,
-    ],
+    caveats: [],
     sourceSummary: "Arduino's ABX00087 datasheet and full pinout, and the Renesas core's UNOWIFIR4 variant.",
     pinSafety: {
       ...UNO_R4_PIN_SAFETY,

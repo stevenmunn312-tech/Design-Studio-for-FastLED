@@ -112,8 +112,8 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   Arduino Micro, Pro Micro and Zero, the SAMD Feathers, the QT Py SAMD21)
   stays on the generic schematic: a wire drawn to a pad the picture labels
   differently misleads more than a schematic does. A picture whose labels are
-  right but whose header sits slightly off (every Uno-shaped picture's analog
-  header, two rows low) keeps its render, with a caveat.
+  right but whose header sits slightly off (the WEMOS D1 R2's analog header, two
+  rows low) keeps its render, with a caveat.
 - Check a clone board's rail order against a photo of the component side.
   Pinout images are often of the underside with USB at the top, and copying
   one without turning it over reverses both rails; the ESP32-C3 Super Mini

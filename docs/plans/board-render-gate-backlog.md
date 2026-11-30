@@ -19,10 +19,10 @@ list, and both process gaps are closed. What a later reader should know:
   board's `References`.
 - **Pro Micro.** A board with no 3.3 V pad names no `v3v3` power anchor.
 - **Generators.** `board_family_generator_v2.py` refuses a config that draws
-  rails or holes with no `rail_source`. Every v2 build script now names one,
-  checked against its source, except the Arduino Due: its rails are still the
-  centred placeholder, it has no profile or render in the app, and it stays
-  refused until it is rebuilt on the Mega's geometry.
+  rails or holes with no `rail_source`. Every v2 build script names one,
+  checked against its source. The Arduino Due, whose rails were the centred
+  placeholder, was rebuilt on the Mega's geometry with the Due's pin names; it
+  has no profile or render in the app (withdrawn in the importer).
 - **Numbers the source check corrected.** The four Picos drew their rows
   18.24 mm apart (published 17.78), the Teensy 3.2, 4.0, 4.1 and LC 15.02 mm
   (15.24), the Feather M0, M4 and nRF52840 20.26 to 20.40 mm (20.32), and the
