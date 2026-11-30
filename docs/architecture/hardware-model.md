@@ -38,7 +38,8 @@ workbench's **Add Hardware** menu is the creation path for:
   Seeed Grove 2-channel AC solid-state relay, the
   opto-isolated LR7843 MOSFET module for DC loads, the four-channel
   MonkMakes Mosfetti for small DC loads, and the four-channel opto-isolated
-  YYNMOS-4 (LR7843 revision) for LED rails and heavier DC loads;
+  YYNMOS-4 (LR7843 revision) for LED rails and heavier DC loads, and the
+  MikroE eFuse 5 Click, a protected high-side switch with Fault and Power Good;
 - workbench-only fixtures: SD Card and amplifier/DAC modules; and
 - LED String, LED Matrix, LED Ring, LED Corkscrew, and HUB75 Panel outputs.
 
@@ -291,6 +292,39 @@ the part leaves a plain switch. On a strip:
   they show as `stripColor`, which the node body draws as a swatch. A strip
   with a wire that can light it makes a build worth uploading on its own
   (`analogOutput` in `resolveBuildMode`).
+
+### Protected high-side switch
+
+The MikroE eFuse 5 Click (`mikroe-efuse-5-click`) is a Power Switch board of
+a different kind: a TI TPS16530 eFuse switching the positive lead of one
+4.5-58 V DC load, with a soft start, a current limit and fault reporting. Its
+`mosfet` block carries a `protection` block, read through
+`protectedSwitchSpec`:
+
+- One channel, EN, active-high into the eFuse's SHDN and pulled low on the
+  board. It cannot dim, so it has no Level.
+- Two outputs, from the part (`partDerivedOutputs`): Fault, read from the
+  open-drain FLT line (low in a fault), and Power Good, from PGD. The sketch
+  reads each only while a wire takes it. The preview has nothing to
+  overload, so Fault reads false and Power Good follows the gate
+  (`protectedSwitchPreview`), as the DFPlayer's Playing follows Play.
+- A current limit in amps (`currentLimitA`). The board sets it with an
+  AD5171 50 kΩ rheostat on ILIM (I = 18 / R in kΩ), so the sketch writes a
+  rheostat code in setup, before EN can rise, using only the volatile write;
+  the rheostat powers up at mid-scale, a lower limit than any Studio sets.
+  The rheostat may be 30% off end to end, so every code is a band
+  (`protectedSwitchLimitAt`), and Studio offers only codes whose band keeps the
+  eFuse inside its specified 4-30 kΩ: 0.8 to 2.8 A nominal.
+- The stated load (`loadCurrentA`) and rail (`loadVoltage`) travel to the
+  Build Diagram as facts; `build/power/protectedSwitchPlan.ts` blocks a rail
+  outside VIN's range or a load above the band's top, warns about a load
+  above its bottom, and recommends wiring for the top. Graph Health refuses
+  the out-of-range rail, warns about either load without holding the upload
+  (the firmware is right either way), and also refuses a 5 V board (the lines
+  are 3.3 V only), unset lines, and a Fault or Power Good wire left after the
+  part is swapped.
+- The rheostat answers at 0x2C, fixed by the board, so two on one bus collide
+  (`PART_ADDRESS_RESOLVERS`).
 
 A four-channel LR7843-class board with the high-current channels is still
 wanted. None found so far has a reliable reference: seller listings disagree

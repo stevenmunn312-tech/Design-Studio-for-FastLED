@@ -653,6 +653,30 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   every per-channel reader goes through `powerSwitchSeparateChannels` and
   `powerSwitchChannelDims` so a strip channel is never also emitted as a
   switch. See [hardware nodes](../../architecture/hardware-model.md).
+- **Protected power switch (experimental):** an eFuse is a Power Switch part,
+  not a node type: its `mosfet` block carries a `protection` block
+  (`protectedSwitchSpec`), and the bare MOSFET boards are unchanged. A
+  protected part has one channel and no `pwmHz`, so Level is neither a port
+  nor a property (`channelPorts` drops Level on any board that cannot dim).
+  Its outputs come from the part, Fault and Power Good through
+  `partDerivedOutputs`, and are listed as the definition's `variantOutputs`
+  so the save baseline holds their ids. Every creation path must take
+  outputs from `partDerivedOutputs` as well as inputs from `partDerivedInputs`
+  (the shelf's module path once left a new eFuse with no outputs in its
+  data). The sketch reads FLT and PGD only while a wire takes them, and a
+  wire left on them after a swap to a bare board reads `false`, which the
+  generator folds away; validation names that wire. The current limit is a
+  code for the board's AD5171 rheostat, written in setup with instruction
+  byte 0x00 only (0x80 would blow its OTP fuses for good), before the loop
+  can raise EN. The rheostat's ±30% end-to-end tolerance makes every setting
+  a band (`protectedSwitchLimitAt`): Studio offers only codes whose whole band
+  keeps the eFuse inside the resistance its datasheet specifies, rounds a
+  request down to the step at or below it, and the electrical plan sizes from
+  the top of the band and warns from the bottom. The I2C pair joins the
+  board's bus as a BH1750's does (`fromProfile` in its pin plan); a plan whose
+  fixed answer covers only some keys now allocates the rest, where it used to
+  write `undefined` to them. Its lines are 3.3 V only, so a 5 V board
+  (`fqbnHasFiveVoltLogic`) is refused.
 - **Generic sensors (data-only parts, experimental):** `DigitalSensorInput` and
   `AnalogSensorInput` are the first part types with no row of code per part.
   Behaviour is fixed in code; every per-part fact is the catalogue entry's

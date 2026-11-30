@@ -98,7 +98,7 @@ release; anything else needs code and a release.
 
 | Hardware family | Proposed app role | Notes |
 | --- | --- | --- |
-| Protected high-side load switch / eFuse module | Protected `PowerSwitchOutput` | Soft start, current limiting and a fault signal are a better LED-rail primitive than a bare relay. |
+| Protected high-side load switch / eFuse module | Protected `PowerSwitchOutput`, in and experimental: the MikroE eFuse 5 Click (TI TPS16530), one 4.5-58 V high-side channel with soft start, Fault and Power Good outputs, and a current limit the sketch writes to its AD5171 rheostat (0.8-2.8 A nominal, stated as a trip band); 3.3 V logic; compile and bench open. | Soft start, current limiting and a fault signal are a better LED-rail primitive than a bare relay. |
 | Solid-state relay module | `RelayOutput` option, in and experimental: the Seeed Grove 2-channel board, two Omron G3MC-202P phototriacs. Load kind, leakage and isolation are catalogue facts. AC only, active-high, zero-cross, bench open. | Reuses `RelayOutput`. A DC load latches on. VCC is 5 V. |
 | PCA9685 16-channel PWM module | `PwmDriverOutput`, in and experimental: sixteen 0 to 1 channels at one shared frequency, 0x40 to 0x6F, V+ not drawn, bench open. Multi-channel PWM output | Useful for analog dimming, indicators and servos; not an addressable-pixel output. |
 | ULN2803A driver board | `DarlingtonDriverOutput`, in and experimental: eight active-high channels on eight GPIOs, sink only, bench open. Eight-channel load driver | Low-side driver for relay coils, lamps and small inductive loads with explicit limits. |
@@ -299,6 +299,21 @@ pinout checked against its render first.
    Well SD-100A/B-5 LED rail converters (`PowerConverter`), and main supply
    fuses and trunks. See
    [power conversion and protection](power-conversion-and-protection.md).
+   The protected high-side switch followed on 2026-11-30 as a switched load
+   rather than supply protection: the MikroE eFuse 5 Click
+   (`mikroe-efuse-5-click`) is a `PowerSwitchOutput` part whose `mosfet`
+   block carries a `protection` block. It has one undimmed channel on EN, and
+   Fault and Power Good outputs read from FLT and PGD (in the preview, Fault
+   stays false and Power Good follows On). Its current limit is written by
+   the sketch to the board's AD5171 rheostat before EN can rise; the rheostat's
+   ±30% tolerance makes each setting a trip band, which the electrical plan
+   and Graph Health check the stated load against. It was chosen over the
+   eFuse 4 Click (TPS25940, 18 V maximum), the Current Limit 4 Click
+   (TPS259807O to 24 V, but no fault pin and a series resistor that caps its
+   limit near 3.4 A) and Infineon's PROFET shields (analog diagnosis on an
+   Arduino-shield footprint). Its
+   [compile fixtures](../reports/compile/power-switch-compile-checks.md) are
+   defined and not yet run, and the bench run is open.
 9. One-button capacitive touch. The exact Seeed Grove Touch Sensor
    (`TouchButtonInput`) is modelled from its board files and product references,
    catalogued, drawn, previewed and generated for normal/show/player paths. Its
