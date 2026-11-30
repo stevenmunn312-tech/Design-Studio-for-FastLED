@@ -577,6 +577,26 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     usbPoint: { x: 171.273, y: 1036.024 },
     shortLabel: 'WEMOS D1 R2',
   },
+  // The Nano Every and Nano 33 IoT models put every pad where the classic
+  // Nano's are.
+  'arduino-nano-every': {
+    href: boardRenderSrc('arduino-nano-every'),
+    sourceWidth: 800, sourceHeight: 2209, imageWidthMm: 18.2741,
+    leftPinX: 66.4134, rightPinX: 733.5866, firstPinY: 212.6788, lastPinY: 1769.4166,
+    pinsPerRail: 15, holeRadiusPx: 21.8, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'right-14', ground: 'left-4' },
+    usbPoint: { x: 400, y: 2027.837 },
+    shortLabel: 'Arduino Nano Every',
+  },
+  'arduino-nano-33-iot': {
+    href: boardRenderSrc('arduino-nano-33-iot'),
+    sourceWidth: 800, sourceHeight: 2209, imageWidthMm: 18.2741,
+    leftPinX: 66.4134, rightPinX: 733.5866, firstPinY: 212.6788, lastPinY: 1769.4166,
+    pinsPerRail: 15, holeRadiusPx: 21.8, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'right-14', ground: 'left-4' },
+    usbPoint: { x: 400, y: 2027.837 },
+    shortLabel: 'Arduino Nano 33 IoT',
+  },
   // Rebuilt 2026-11-30 from Arduino's A000067 dimension drawings: the shield
   // rails break between groups, and the 2x18 header crosses the far end, so
   // every pad is an exact point projected from the model through the final
@@ -757,7 +777,7 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     href: boardRenderSrc('quinled-dig-quad'),
     // Remodelled 2026-11-30 from QuinLED's top-down v3.1r2 render: Button,
     // Q1 and Q2 on the header right of the ESP32; A0, 1-wire, Q3, Q4 and 3V3
-    // on the one left of it. SDA and SCL are on no header QuinLED documents.
+    // on the one left of it. No header carries SDA or SCL.
     sourceWidth: 800, sourceHeight: 391, imageWidthMm: 102.332,
     leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
     pinsPerRail: 2, holeRadiusPx: 5.5, leftPrefix: 'left', rightPrefix: 'right',
@@ -769,8 +789,6 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
       'left-5': { x: 322.0459, y: 220.3818, side: 'left' },
       'left-6': { x: 322.0459, y: 141.1104, side: 'left' },
       'left-7': { x: 322.0459, y: 160.8891, side: 'left' },
-      'left-8': { x: 562.5963, y: 274.3238, side: 'right' },
-      'left-9': { x: 582.4532, y: 274.3238, side: 'right' },
       'right-1': { x: 740.4488, y: 336.8654, side: 'right' },
       'right-2': { x: 322.0459, y: 200.603, side: 'left' },
       'right-3': { x: 322.0459, y: 180.7461, side: 'left' },

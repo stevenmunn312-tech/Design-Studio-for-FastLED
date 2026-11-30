@@ -93,7 +93,10 @@ export const BOARD_I2C_DEFAULTS: Readonly<Record<string, BoardI2cDefault>> = {
   'raspberry-pi-pico-2-w': pins(4, 5),
   'raspberry-pi-pico-w': pins(4, 5),
   'quinled-dig-uno': pins(21, 22, { sdaLabels: ['SDA'], sclLabels: ['SCL'] }),
-  'quinled-dig-quad': pins(21, 22, { sdaLabels: ['SDA'], sclLabels: ['SCL'] }),
+  // QuinLED documents no I2C header on the v3.1: Q4 and Q1 are the header
+  // pins that are safe at boot (Q2 and Q3 are strapping pins, A0 is input-only
+  // and 1-wire carries the onboard DS18B20).
+  'quinled-dig-quad': pins(32, 15),
   'seeed-xiao-esp32c3': pins(6, 7),
   'seeed-xiao-esp32c6': pins(22, 23),
   'seeed-xiao-nrf52840': pins(4, 5),

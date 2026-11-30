@@ -1448,7 +1448,7 @@ export const BOARD_CAPABILITY_DATA: Record<string, BoardCapabilityData> = {
   },
   "quinled-dig-quad": {
     pinSafety: {
-      safeGeneralPurpose: [2, 12, 15, 21, 22, 32],
+      safeGeneralPurpose: [2, 12, 15, 32],
       useWithCaution: {
         "36": "inputOnly",
         "0": "The dedicated Button input has an onboard pull-up and is also a boot-strapping pin.",
@@ -1478,6 +1478,8 @@ export const BOARD_CAPABILITY_DATA: Record<string, BoardCapabilityData> = {
         "34": "Not exposed on the Dig-Quad base board.",
         "35": "Not exposed on the Dig-Quad base board.",
         "39": "Not exposed on the Dig-Quad base board.",
+        "21": "Socketed to the QuinLED-ESP32 but on no Dig-Quad header; I2C defaults to Q4 (GPIO32) and Q1 (GPIO15).",
+        "22": "Socketed to the QuinLED-ESP32 but on no Dig-Quad header; I2C defaults to Q4 (GPIO32) and Q1 (GPIO15).",
       },
     },
     safetyNotes: [
@@ -1488,11 +1490,6 @@ export const BOARD_CAPABILITY_DATA: Record<string, BoardCapabilityData> = {
         wsLrclk: 12,
         sckBclk: 15,
         sdDout: 36,
-      },
-      max98357: {
-        bclk: 2,
-        lrc: 32,
-        din: 21,
       },
       fastLedData: {
         recommendedDefault: 16,
@@ -18127,18 +18124,6 @@ export const GENERATED_BOARD_PROFILES: GeneratedBoardProfile[] = [
         labelAlign: "left",
       },
       {
-        id: "left-8",
-        x: 0,
-        y: 0,
-        labelAlign: "left",
-      },
-      {
-        id: "left-9",
-        x: 0,
-        y: 0,
-        labelAlign: "left",
-      },
-      {
         id: "right-1",
         x: 0,
         y: 0,
@@ -18240,20 +18225,6 @@ export const GENERATED_BOARD_PROFILES: GeneratedBoardProfile[] = [
         role: "gpio",
         anchorId: "left-7",
         gpio: 13,
-      },
-      {
-        id: "left-8",
-        label: "SDA",
-        role: "gpio",
-        anchorId: "left-8",
-        gpio: 21,
-      },
-      {
-        id: "left-9",
-        label: "SCL",
-        role: "gpio",
-        anchorId: "left-9",
-        gpio: 22,
       },
       {
         id: "right-1",

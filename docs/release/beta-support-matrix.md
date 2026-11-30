@@ -585,7 +585,8 @@ Unless a future row says otherwise, treat the following as experimental:
   GPIO3, GPIO1 and GPIO4. It shares the generic ESP32 build and has not run on
   a board here. Graduating it needs a dated row that uploads from Studio,
   drives four independent LED runs, reads Button, Q1-Q4 and A0, exercises
-  GPIO21/GPIO22 I2C and Q1R, checks all five fuse groups, and compares the
+  I2C on its default Q4 (SDA, GPIO32) and Q1 (SCL, GPIO15) pair and, in a
+  separate run, the Q1R relay output, checks all five fuse groups, and compares the
   Build Diagram against a v3.1 board before applying 5 V and one higher LED
   supply voltage. High-current validation must record wiring, cooling, load
   current and fuse values.

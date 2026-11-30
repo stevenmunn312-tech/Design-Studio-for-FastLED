@@ -9,6 +9,18 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Changed
+
+- QuinLED Dig-Quad v3.1: the board no longer offers SDA (GPIO21) and SCL
+  (GPIO22). QuinLED documents no I2C header on it, and the old Build Diagram
+  wired them to pads the board does not have. New I2C parts default to Q4
+  (GPIO32) for SDA and Q1 (GPIO15) for SCL; while I2C is in use, Q1R cannot
+  drive a relay. A project that already put I2C parts on GPIO21/GPIO22 still
+  opens, but the pin picker now marks those pins as on no header and the
+  Build Diagram has no pad for them: move the parts to Q4 and Q1. The board
+  also no longer suggests a MAX98357 amplifier starting point, since the
+  microphone's starting point leaves no three free header pins.
+
 ## [1.0.4] - 2026-11-28
 
 A first build no longer fails when a download of the board's tools breaks off

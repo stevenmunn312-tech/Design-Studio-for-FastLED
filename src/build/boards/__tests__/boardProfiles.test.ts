@@ -16,6 +16,7 @@ import {
   validateBoardProfiles,
 } from '../boardProfiles'
 import type { PhysicalBoardProfile } from '../boardProfiles'
+import { rtcI2cPinsForProfile } from '../../pins/rtcPins'
 import { CYD_TOUCH_DISPLAY } from '../integratedBoardHardware'
 import { NO_PIN } from '../boardGpio'
 
@@ -472,14 +473,20 @@ describe('reviewed controller profiles', () => {
 
   it('maps the Dig-Quad four output terminals and exposed headers', () => {
     const quad = boardProfileById('quinled-dig-quad')
-    expect(quad?.pins).toHaveLength(18)
+    expect(quad?.pins).toHaveLength(16)
     expect(quad?.pins?.find((pin) => pin.role === 'power-in')).toMatchObject({
       label: 'VIN 5-24V', inputVoltage: { min: 5, max: 24 },
     })
     expect([16, 3, 1, 4].map((gpio) => boardPinForGpio(quad, gpio)?.label)).toEqual([
       'LED1 / GPIO16', 'LED2 / GPIO3', 'LED3 / GPIO1', 'LED4 / GPIO4',
     ])
-    expect(boardPinForGpio(quad, 21)?.label).toBe('SDA / GPIO21')
+    // QuinLED documents no I2C header on the v3.1: the bus defaults to Q4 and Q1.
+    expect(boardPinForGpio(quad, 21)).toBeUndefined()
+    expect(boardPinForGpio(quad, 22)).toBeUndefined()
+    expect(rtcI2cPinsForProfile(quad)).toMatchObject({
+      sda: { arduinoPin: 32, boardPin: { label: 'Q4 / GPIO32' } },
+      scl: { arduinoPin: 15, boardPin: { label: 'Q1 / GPIO15' } },
+    })
     expect(boardPinForGpio(quad, 36)?.role).toBe('analog')
   })
 })

@@ -848,7 +848,7 @@ const QUINLED_DIG_UNO_PINS: PhysicalBoardPinProfile[] = [
 ]
 
 const QUINLED_DIG_QUAD_LABELS = {
-  left: ['VIN', 'BUTTON', 'Q2', 'Q1', '3V3', 'A0', '1WIRE', 'SDA', 'SCL'],
+  left: ['VIN', 'BUTTON', 'Q2', 'Q1', '3V3', 'A0', '1WIRE'],
   right: ['GND', 'Q4', 'Q3', 'LED4', 'LED3', 'LED2', 'LED1', 'LED GND', 'LED V+'],
 } as const
 
@@ -864,14 +864,12 @@ const QUINLED_DIG_QUAD_PINS: PhysicalBoardPinProfile[] = [
   },
   pin('left-2', 'Button / GPIO0', 'gpio', 'left-2', undefined, 0, 'Dedicated active-low button input with onboard pull-up; boot-strapping pin'),
   pin('left-3', 'Q2 / GPIO12', 'gpio', 'left-3', undefined, 12, 'External GPIO; may be pulled low'),
-  pin('left-4', 'Q1 / GPIO15', 'gpio', 'left-4', undefined, 15, 'External GPIO; shared with the level-shifted Q1R relay output'),
+  pin('left-4', 'Q1 / GPIO15', 'gpio', 'left-4', undefined, 15, 'External GPIO; the default I2C SCL. Shared with the level-shifted Q1R relay output, so Q1R cannot drive a relay while I2C is in use'),
   pin('left-5', '3V3', 'power-out', 'left-5'),
   pin('left-6', 'A0 / GPIO36', 'analog', 'left-6', undefined, 36, 'Analog input only; no internal pull resistor'),
   pin('left-7', '1-wire / GPIO13', 'gpio', 'left-7', undefined, 13, 'Onboard DS18B20 temperature sensor connection'),
-  pin('left-8', 'SDA / GPIO21', 'gpio', 'left-8', undefined, 21, 'Default I2C SDA'),
-  pin('left-9', 'SCL / GPIO22', 'gpio', 'left-9', undefined, 22, 'Default I2C SCL'),
   pin('right-1', 'GND', 'ground', 'right-1'),
-  pin('right-2', 'Q4 / GPIO32', 'gpio', 'right-2', undefined, 32, 'External GPIO; may be pulled high'),
+  pin('right-2', 'Q4 / GPIO32', 'gpio', 'right-2', undefined, 32, 'External GPIO; may be pulled high. The default I2C SDA'),
   pin('right-3', 'Q3 / GPIO2', 'gpio', 'right-3', undefined, 2, 'External GPIO; may be pulled high'),
   pin('right-4', 'LED4 / GPIO4', 'gpio', 'right-4', undefined, 4, 'Unidirectional level-shifted output'),
   pin('right-5', 'LED3 / GPIO1', 'gpio', 'right-5', undefined, 1, 'Unidirectional level-shifted output; also UART0 TX'),
@@ -1869,6 +1867,239 @@ const D1_R2_PINS: PhysicalBoardPinProfile[] = [
   d1R2Unconnected('right-14', 'NC'),
 ]
 
+// Adafruit's Grand Central M4 has the Mega's footprint and is drawn with the
+// Mega's anchors. Its numbering differs: A0-A7 are Arduino pins 67-74 and
+// A8-A15 are 54-61, D0/D1 are Serial1 rather than the USB serial, and its
+// last two power-header pads are NC then IOREF (read from Adafruit's photo).
+const GRAND_CENTRAL_RIGHT_LABELS = [
+  'A15', 'A14', 'A13', 'A12', 'A11', 'A10', 'A9', 'A8',
+  'A7', 'A6', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0',
+  'VIN', 'GND', 'GND', '5V', '3V3', 'RST', 'NC', 'IOREF',
+] as const
+
+function grandCentralDigital(id: string, gpio: number): PhysicalBoardPinProfile {
+  const alias: Record<number, string> = {
+    0: 'RX1', 1: 'TX1', 14: 'TX4', 15: 'RX4', 16: 'TX3', 17: 'RX3', 18: 'TX2', 19: 'RX2',
+    20: 'SDA', 21: 'SCL', 24: 'SCL1', 25: 'SDA1', 50: 'MISO', 51: 'MOSI', 52: 'SCK', 53: 'SS',
+  }
+  const notes: Record<number, string> = {
+    0: 'Serial1 RX; separate from the USB serial',
+    1: 'Serial1 TX; separate from the USB serial',
+    13: 'Drives the on-board L LED',
+    14: 'Serial4 TX; I2S SCK',
+    15: 'Serial4 RX; I2S MCK',
+    16: 'Serial3 TX',
+    17: 'Serial3 RX',
+    18: 'Serial2 TX',
+    19: 'Serial2 RX',
+    20: 'Default I2C SDA; no pull-up fitted',
+    21: 'Default I2C SCL; no pull-up fitted',
+    24: 'Second I2C bus SCL',
+    25: 'Second I2C bus SDA',
+    31: 'I2S SDI',
+    32: 'I2S SDO',
+    33: 'I2S FS',
+    50: 'SPI MISO, also on the ICSP header',
+    51: 'SPI MOSI, also on the ICSP header',
+    52: 'SPI SCK, also on the ICSP header',
+    53: 'SPI SS',
+  }
+  const label = alias[gpio] ? `D${gpio} / ${alias[gpio]}` : `D${gpio}`
+  return pin(id, label, 'gpio', id, undefined, gpio, notes[gpio])
+}
+
+const GRAND_CENTRAL_PINS: PhysicalBoardPinProfile[] = [
+  ...MEGA_LEFT_LABELS.map((label, index): PhysicalBoardPinProfile => {
+    const id = `left-${index + 1}`
+    if (label === 'GND') return pin(id, 'GND', 'ground', id)
+    if (label === 'AREF') return pin(id, 'AREF', 'reserved', id, undefined, undefined, 'Tied to 3.3 V by a jumper on the underside')
+    if (label === 'SDA') return pin(id, 'SDA', 'gpio', id, undefined, 20, 'The same signal as D20')
+    if (label === 'SCL') return pin(id, 'SCL', 'gpio', id, undefined, 21, 'The same signal as D21')
+    return grandCentralDigital(id, Number(label.slice(1)))
+  }),
+  ...GRAND_CENTRAL_RIGHT_LABELS.map((label, index): PhysicalBoardPinProfile => {
+    const id = `right-${index + 1}`
+    if (label.startsWith('A')) {
+      const channel = Number(label.slice(1))
+      const gpio = channel < 8 ? 67 + channel : 46 + channel
+      const note = channel === 0 ? 'DAC0 output' : channel === 1 ? 'DAC1 output' : undefined
+      return pin(id, label, 'gpio', id, undefined, gpio, note)
+    }
+    if (label === 'VIN') return { ...pin(id, 'VIN', 'power-in', id, undefined, undefined, 'The barrel jack or USB, whichever is higher; Adafruit rates the jack 6 to 12 V'), inputVoltage: { min: 6, max: 12 } }
+    if (label === 'GND') return pin(id, 'GND', 'ground', id)
+    if (label === '5V') return pin(id, '5V', 'power-out', id, undefined, undefined, 'Regulator output: power the board through USB, the jack or VIN')
+    if (label === '3V3') return pin(id, '3V3', 'power-out', id, undefined, undefined, '500 mA peak')
+    if (label === 'RST') return pin(id, 'RST', 'reserved', id, undefined, undefined, 'Board reset')
+    if (label === 'IOREF') return pin(id, 'IOREF', 'reserved', id, undefined, undefined, 'Tells shields the 3.3 V logic level')
+    return pin(id, 'NC', 'reserved', id, 'unavailable', undefined, 'Not connected')
+  }),
+  ...MEGA_TOP_LABELS.map((label, index): PhysicalBoardPinProfile => {
+    const id = `top-${index + 1}`
+    if (label === '5V') return pin(id, '5V', 'power-out', id, undefined, undefined, 'The same 5 V rail as the power header')
+    if (label === 'GND') return pin(id, 'GND', 'ground', id)
+    return grandCentralDigital(id, Number(label.slice(1)))
+  }),
+]
+
+// Adafruit's Feather M0 Express and M4 Express turned so USB is at the bottom:
+// the 12-pin header (SDA at the top, BAT last) down the left, level with the
+// first twelve pads of the 16-pin header on the right. Arduino pin numbers.
+const FEATHER_SAMD_LEFT_LABELS = ['SDA', 'SCL', '5', '6', '9', '10', '11', '12', '13', 'USB', 'EN', 'BAT'] as const
+const FEATHER_M0_RIGHT_LABELS = [
+  'GND', 'TX', 'RX', 'MI', 'MO', 'SCK', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0', 'GND', 'AREF', '3V', 'RST',
+] as const
+const FEATHER_M4_RIGHT_LABELS = [
+  '4', 'TX', 'RX', 'MI', 'MO', 'SCK', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0', 'GND', 'AREF', '3V', 'RST',
+] as const
+
+const FEATHER_M0_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', FEATHER_SAMD_LEFT_LABELS, 30, 88, 18),
+  ...verticalAnchors('right', 'right', FEATHER_M0_RIGHT_LABELS, 330, 88, 18),
+]
+const FEATHER_M4_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', FEATHER_SAMD_LEFT_LABELS, 30, 88, 18),
+  ...verticalAnchors('right', 'right', FEATHER_M4_RIGHT_LABELS, 330, 88, 18),
+]
+
+interface FeatherSamdNumbers {
+  sda: number
+  scl: number
+  miso: number
+  mosi: number
+  sck: number
+  d9Note?: string
+  a1Note?: string
+}
+
+function featherSamdPins(n: FeatherSamdNumbers, firstRight: PhysicalBoardPinProfile): PhysicalBoardPinProfile[] {
+  return [
+    pin('left-1', 'SDA', 'gpio', 'left-1', undefined, n.sda, 'Default I2C SDA; no pull-up fitted'),
+    pin('left-2', 'SCL', 'gpio', 'left-2', undefined, n.scl, 'Default I2C SCL; no pull-up fitted'),
+    pin('left-3', 'D5', 'gpio', 'left-3', undefined, 5),
+    pin('left-4', 'D6', 'gpio', 'left-4', undefined, 6),
+    pin('left-5', 'D9', 'gpio', 'left-5', undefined, 9, n.d9Note),
+    pin('left-6', 'D10', 'gpio', 'left-6', undefined, 10),
+    pin('left-7', 'D11', 'gpio', 'left-7', undefined, 11),
+    pin('left-8', 'D12', 'gpio', 'left-8', undefined, 12),
+    pin('left-9', 'D13', 'gpio', 'left-9', undefined, 13, 'Drives the red LED'),
+    pin('left-10', 'USB', 'power-in', 'left-10', undefined, undefined, 'USB 5 V. Feed regulated 5 V here only while USB is unplugged'),
+    pin('left-11', 'EN', 'reserved', 'left-11', undefined, undefined, 'Pull low to switch the 3.3 V regulator off'),
+    pin('left-12', 'BAT', 'power-out', 'left-12', undefined, undefined, 'LiPo battery rail from the JST connector; not a 5 V input'),
+    firstRight,
+    pin('right-2', 'TX', 'gpio', 'right-2', undefined, 1, 'Serial1 TX'),
+    pin('right-3', 'RX', 'gpio', 'right-3', undefined, 0, 'Serial1 RX'),
+    pin('right-4', 'MISO', 'gpio', 'right-4', undefined, n.miso, 'SPI MISO'),
+    pin('right-5', 'MOSI', 'gpio', 'right-5', undefined, n.mosi, 'SPI MOSI'),
+    pin('right-6', 'SCK', 'gpio', 'right-6', undefined, n.sck, 'SPI SCK'),
+    pin('right-7', 'A5', 'gpio', 'right-7', undefined, 19),
+    pin('right-8', 'A4', 'gpio', 'right-8', undefined, 18),
+    pin('right-9', 'A3', 'gpio', 'right-9', undefined, 17),
+    pin('right-10', 'A2', 'gpio', 'right-10', undefined, 16),
+    pin('right-11', 'A1', 'gpio', 'right-11', undefined, 15, n.a1Note),
+    pin('right-12', 'A0', 'gpio', 'right-12', undefined, 14, 'True DAC output'),
+    pin('right-13', 'GND', 'ground', 'right-13'),
+    pin('right-14', 'AREF', 'reserved', 'right-14', undefined, undefined, 'Analog reference; 3.3 V at most'),
+    pin('right-15', '3V3', 'power-out', 'right-15', undefined, undefined, 'Printed 3V; 500 mA peak'),
+    pin('right-16', 'RESET', 'reserved', 'right-16', undefined, undefined, 'Board reset'),
+  ]
+}
+
+const FEATHER_M0_PINS = featherSamdPins(
+  { sda: 26, scl: 27, miso: 28, mosi: 29, sck: 30, d9Note: 'Also reads the battery through a divider (A7)' },
+  pin('right-1', 'GND', 'ground', 'right-1'),
+)
+const FEATHER_M4_PINS = featherSamdPins(
+  { sda: 21, scl: 22, miso: 23, mosi: 24, sck: 25, a1Note: 'Second DAC output' },
+  pin('right-1', 'D4', 'gpio', 'right-1', undefined, 4),
+)
+
+// Adafruit's QT Py SAMD21 turned so USB is at the bottom, as the QT Py ESP32-S2.
+// Arduino pin numbers: A0 is pin 0.
+const QT_PY_M0_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', ['RX', 'SCK', 'MI', 'MO', '3V', 'GND', '5V'], 30, 112, 32),
+  ...verticalAnchors('right', 'right', ['TX', 'SCL', 'SDA', 'A3', 'A2', 'A1', 'A0'], 330, 112, 32),
+]
+
+const QT_PY_M0_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'RX / D7', 'gpio', 'left-1', undefined, 7, 'Serial1 RX'),
+  pin('left-2', 'SCK / D8', 'gpio', 'left-2', undefined, 8, 'SPI SCK'),
+  pin('left-3', 'MISO / D9', 'gpio', 'left-3', undefined, 9, 'SPI MISO'),
+  pin('left-4', 'MOSI / D10', 'gpio', 'left-4', undefined, 10, 'SPI MOSI'),
+  pin('left-5', '3V3', 'power-out', 'left-5', undefined, undefined, 'Printed 3V; 500 mA'),
+  pin('left-6', 'GND', 'ground', 'left-6'),
+  pin('left-7', '5V', 'power-in', 'left-7', undefined, undefined, 'USB 5 V; feed it only through a diode, about 500 mA'),
+  pin('right-1', 'TX / D6', 'gpio', 'right-1', undefined, 6, 'Serial1 TX'),
+  pin('right-2', 'SCL / D5', 'gpio', 'right-2', undefined, 5, 'Default I2C SCL, shared with STEMMA QT'),
+  pin('right-3', 'SDA / D4', 'gpio', 'right-3', undefined, 4, 'Default I2C SDA, shared with STEMMA QT'),
+  pin('right-4', 'A3', 'gpio', 'right-4', undefined, 3),
+  pin('right-5', 'A2', 'gpio', 'right-5', undefined, 2),
+  pin('right-6', 'A1', 'gpio', 'right-6', undefined, 1, 'Also the analog reference input'),
+  pin('right-7', 'A0', 'gpio', 'right-7', undefined, 0, 'True DAC output'),
+]
+
+// The Nano Every and Nano 33 IoT keep the classic Nano's header order; their
+// core numbering, power pins and limits differ.
+function nanoVariantPins(overrides: Record<string, PhysicalBoardPinProfile>): PhysicalBoardPinProfile[] {
+  return NANO_PINS.map((entry) => overrides[entry.id] ?? entry)
+}
+
+const NANO_EVERY_PINS = nanoVariantPins({
+  'left-1': pin('left-1', 'D1 / TX', 'gpio', 'left-1', undefined, 1, 'Serial1 TX; separate from the USB serial'),
+  'left-2': pin('left-2', 'D0 / RX', 'gpio', 'left-2', undefined, 0, 'Serial1 RX; separate from the USB serial'),
+  'left-11': pin('left-11', 'D8 / SS', 'gpio', 'left-11', undefined, 8, 'SPI SS'),
+  'left-13': pin('left-13', 'D10', 'gpio', 'left-13', undefined, 10, 'PWM'),
+  'right-1': { ...pin('right-1', 'VIN', 'power-in', 'right-1', undefined, undefined, 'Into the on-board 5 V converter; Arduino gives 7 to 21 V'), inputVoltage: { min: 7, max: 21 } },
+  'right-4': pin('right-4', '5V', 'power-out', 'right-4', undefined, undefined, 'Converter output: power the board through USB or VIN'),
+  'right-5': pin('right-5', 'A7', 'gpio', 'right-5', undefined, 21, 'Analog, and usable as digital I/O on this board'),
+  'right-6': pin('right-6', 'A6', 'gpio', 'right-6', undefined, 20, 'Analog, and usable as digital I/O on this board'),
+  'right-7': pin('right-7', 'A5 / SCL', 'gpio', 'right-7', undefined, 23, 'Default I2C SCL (core pin 23); as an analog input this pad is A5, pin 19'),
+  'right-8': pin('right-8', 'A4 / SDA', 'gpio', 'right-8', undefined, 22, 'Default I2C SDA (core pin 22); as an analog input this pad is A4, pin 18'),
+  'right-14': pin('right-14', '3V3', 'power-out', 'right-14', undefined, undefined, 'Keep the draw under 200 mA'),
+})
+
+const NANO_33_IOT_PINS = nanoVariantPins({
+  'left-1': pin('left-1', 'D1 / TX', 'gpio', 'left-1', undefined, 1, 'Serial1 TX; separate from the USB serial'),
+  'left-2': pin('left-2', 'D0 / RX', 'gpio', 'left-2', undefined, 0, 'Serial1 RX; separate from the USB serial'),
+  'left-13': pin('left-13', 'D10', 'gpio', 'left-13', undefined, 10, 'PWM'),
+  'left-15': pin('left-15', 'D12 / MISO', 'gpio', 'left-15', undefined, 12, 'PWM; SPI MISO'),
+  'right-1': { ...pin('right-1', 'VIN', 'power-in', 'right-1', undefined, undefined, 'Into the on-board 3.3 V converter; Arduino gives up to 21 V'), inputVoltage: { min: 5, max: 21 } },
+  'right-4': pin('right-4', '5V', 'reserved', 'right-4', 'unavailable', undefined, 'Not powered: joined to USB 5 V only when the SJ1 solder bridge is closed'),
+  'right-5': pin('right-5', 'A7', 'gpio', 'right-5', undefined, 21, 'Analog, and usable as digital I/O on this board'),
+  'right-6': pin('right-6', 'A6', 'gpio', 'right-6', undefined, 20, 'Analog, and usable as digital I/O on this board'),
+  'right-7': pin('right-7', 'A5 / SCL', 'gpio', 'right-7', undefined, 19, 'Default I2C SCL, with an on-board pull-up'),
+  'right-8': pin('right-8', 'A4 / SDA', 'gpio', 'right-8', undefined, 18, 'Default I2C SDA, with an on-board pull-up'),
+  'right-12': pin('right-12', 'A0', 'gpio', 'right-12', undefined, 14, 'DAC output'),
+  'right-14': pin('right-14', '3V3', 'power-out', 'right-14'),
+})
+
+// The Arduino Zero on the Uno R3 shield layout. A4 and A5 are plain analog
+// pins; SDA and SCL beside AREF are their own pins, 20 and 21; SPI is on the
+// ICSP header only; the last power-header pad is ATN.
+const ZERO_PINS: PhysicalBoardPinProfile[] = UNO_R3_PINS.map((entry) => {
+  switch (entry.id) {
+    case 'left-1': return pin('left-1', 'D0 / RX', 'gpio', 'left-1', undefined, 0, 'Serial1 RX; FastLED maps this pin differently, so avoid it for LED data')
+    case 'left-2': return pin('left-2', 'D1 / TX', 'gpio', 'left-2', undefined, 1, 'Serial1 TX; FastLED maps this pin differently, so avoid it for LED data')
+    case 'left-3': return pin('left-3', 'D2', 'gpio', 'left-3', undefined, 2, 'FastLED maps this pin differently, so avoid it for LED data')
+    case 'left-5': return pin('left-5', 'D4', 'gpio', 'left-5', undefined, 4, 'PWM; FastLED maps this pin differently, so avoid it for LED data')
+    case 'left-11': return pin('left-11', 'D10', 'gpio', 'left-11', undefined, 10, 'PWM')
+    case 'left-12': return pin('left-12', 'D11', 'gpio', 'left-12', undefined, 11, 'PWM')
+    case 'left-13': return pin('left-13', 'D12', 'gpio', 'left-13', undefined, 12, 'PWM')
+    case 'left-14': return pin('left-14', 'D13', 'gpio', 'left-14', undefined, 13, 'PWM; drives the on-board L LED')
+    case 'left-16': return pin('left-16', 'AREF', 'reserved', 'left-16', undefined, undefined, 'Analog reference; 3.3 V at most')
+    case 'left-17': return pin('left-17', 'SDA', 'gpio', 'left-17', undefined, 20, 'Default I2C SDA')
+    case 'left-18': return pin('left-18', 'SCL', 'gpio', 'left-18', undefined, 21, 'Default I2C SCL')
+    case 'right-1': return pin('right-1', 'A5', 'gpio', 'right-1', undefined, 19)
+    case 'right-2': return pin('right-2', 'A4', 'gpio', 'right-2', undefined, 18)
+    case 'right-6': return pin('right-6', 'A0 / DAC', 'gpio', 'right-6', undefined, 14, '10-bit DAC output')
+    case 'right-7': return { ...pin('right-7', 'VIN', 'power-in', 'right-7', undefined, undefined, 'Into the on-board regulator; Arduino recommends 7 to 12 V'), inputVoltage: { min: 7, max: 12 } }
+    case 'right-10': return pin('right-10', '5V', 'power-out', 'right-10', undefined, undefined, 'Regulator output: power the board through USB, the jack or VIN')
+    case 'right-11': return pin('right-11', '3V3', 'power-out', 'right-11')
+    case 'right-13': return pin('right-13', 'IOREF', 'reserved', 'right-13', undefined, undefined, 'Tells shields the 3.3 V logic level')
+    case 'right-14': return pin('right-14', 'ATN', 'reserved', 'right-14', 'unavailable', undefined, 'Not for general use')
+    default: return entry
+  }
+})
+
 const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
   {
     id: 'generic-esp32-s3-n16r8-44pin-dual-usbc',
@@ -2273,7 +2504,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     notes: [
       'LED1-LED4 are GPIO16, GPIO3, GPIO1 and GPIO4. All four terminal outputs are level-shifted to about 5.12 V and cannot be inputs.',
       'Feed 5-24 V through the dual high-current input. Seven V+ and seven GND outputs distribute power through five ATO fuses; match input voltage to the LEDs.',
-      'Q1-Q4, Button, A0, 1-wire and the GPIO21/GPIO22 I2C bus remain exposed. Q1 also drives the separate level-shifted Q1R relay output.',
+      'Q1-Q4, Button, A0 and 1-wire are on the two pin headers; no header carries GPIO21/GPIO22. I2C parts default to Q4 (GPIO32) for SDA and Q1 (GPIO15) for SCL, and Q1 also drives the level-shifted Q1R relay output, so Q1R cannot drive a relay while I2C is in use.',
     ],
     caveats: [
       'This profile covers the base pre-assembled v3.1 board with a standard QuinLED-ESP32, not an Ethernet or antenna expansion variant.',
@@ -3429,6 +3660,339 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     },
     pinAnchors: D1_R2_PIN_ANCHORS,
     pins: D1_R2_PINS,
+  },
+  {
+    id: 'arduino-nano-every',
+    label: 'Arduino Nano Every',
+    manufacturer: 'Arduino',
+    model: 'Nano Every (ABX00028)',
+    revision: 'ATmega4809 with a SAMD11 USB bridge',
+    targetFamilies: ['avr'],
+    compatibleFqbns: ['arduino:megaavr:nona4809'],
+    dimensionsMm: { width: 18, height: 45 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATMEGA4809',
+    previewSvg: boardSvg('Arduino Nano Every', '#4fc3c8', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 5 V. Each pin is rated 20 mA, 40 mA at most.',
+      'The I2C bus is core pins 22 and 23 on the A4 and A5 pads; A4 and A5 as analog inputs are pins 18 and 19.',
+      'A6 and A7 work as digital pins too, unlike on the classic Nano.',
+      'Power it through USB or VIN (7 to 21 V).',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "Arduino's ABX00028 datasheet and full pinout, and the megaAVR core's nona4809 variant.",
+    pinSafety: {
+      safeGeneralPurpose: [2, 4, 5, 6, 7, 9, 10, 14, 15, 16, 17],
+      useWithCaution: {
+        0: 'Serial1 RX.',
+        1: 'Serial1 TX.',
+        8: 'SPI SS.',
+        11: 'SPI MOSI.',
+        12: 'SPI MISO.',
+        13: 'SPI SCK; drives the on-board L LED.',
+        22: 'Default I2C SDA.',
+        23: 'Default I2C SCL.',
+      },
+      boardReservedOrNotExposed: {},
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 9, 10] },
+    },
+    pinAnchors: NANO_PIN_ANCHORS,
+    pins: NANO_EVERY_PINS,
+  },
+  {
+    id: 'arduino-nano-33-iot',
+    label: 'Arduino Nano 33 IoT',
+    manufacturer: 'Arduino',
+    model: 'Nano 33 IoT (ABX00027)',
+    revision: 'SAMD21G18A with a NINA-W102 radio',
+    targetFamilies: ['samd'],
+    compatibleFqbns: ['arduino:samd:nano_33_iot'],
+    dimensionsMm: { width: 18, height: 45 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'SAMD21G18A',
+    previewSvg: boardSvg('Arduino Nano 33 IoT', '#4fc3c8', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V and are not 5 V tolerant. Each pin is rated 7 mA.',
+      'The 5V pin carries nothing unless the SJ1 solder bridge is closed; power the board through USB or VIN.',
+      'A4 and A5 carry I2C with on-board pull-ups; Arduino advises against using them as analog inputs.',
+      'A 3.3 V data line is marginal for 5 V LEDs: fit a level shifter.',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "Arduino's ABX00027 datasheet and full pinout, and the SAMD core's nano_33_iot variant.",
+    pinSafety: {
+      safeGeneralPurpose: [2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 20, 21],
+      useWithCaution: {
+        0: 'Serial1 RX.',
+        1: 'Serial1 TX.',
+        11: 'SPI MOSI.',
+        12: 'SPI MISO.',
+        13: 'SPI SCK; drives the on-board L LED.',
+        14: 'DAC output.',
+        18: 'Default I2C SDA, with an on-board pull-up.',
+        19: 'Default I2C SCL, with an on-board pull-up.',
+      },
+      boardReservedOrNotExposed: {},
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 9, 10] },
+    },
+    pinAnchors: NANO_PIN_ANCHORS,
+    pins: NANO_33_IOT_PINS,
+  },
+  {
+    id: 'arduino-zero',
+    label: 'Arduino Zero',
+    manufacturer: 'Arduino',
+    model: 'Zero (ABX00003)',
+    revision: 'ATSAMD21G18A with an EDBG debugger',
+    targetFamilies: ['samd'],
+    compatibleFqbns: ['arduino:samd:arduino_zero_native', 'arduino:samd:arduino_zero_edbg'],
+    dimensionsMm: { width: 53.3, height: 68.6 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATSAMD21G18A',
+    previewSvg: boardSvg('Arduino Zero', '#4fc3c8', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V and are not 5 V tolerant. Each pin is rated 7 mA.',
+      'SDA and SCL beside AREF are their own pins, 20 and 21; A4 and A5 are plain analog pins.',
+      'SPI is on the ICSP header only, not on D10-D13.',
+      "FastLED's pin table for this board swaps D0/D1 and D2/D4; use D5-D9 for LED data.",
+      'Power it through either USB port, the barrel jack or VIN (7 to 12 V recommended).',
+    ],
+    caveats: [
+      "The board picture prints Leonardo labels (D2/SDA, D3/SCL) on two pads, so the Build Diagram uses the generic schematic until the model is corrected. It also shows only the native USB port.",
+    ],
+    sourceSummary: "Arduino's ABX00003 product page and full pinout, and the SAMD core's arduino_zero variant.",
+    pinSafety: {
+      safeGeneralPurpose: [3, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19],
+      useWithCaution: {
+        0: "Serial1 RX; FastLED's pin table maps it differently.",
+        1: "Serial1 TX; FastLED's pin table maps it differently.",
+        2: "FastLED's pin table maps it differently.",
+        4: "FastLED's pin table maps it differently.",
+        13: 'Drives the on-board L LED.',
+        14: '10-bit DAC output.',
+        20: 'Default I2C SDA.',
+        21: 'Default I2C SCL.',
+      },
+      boardReservedOrNotExposed: {
+        22: 'ICSP SPI MISO.',
+        23: 'ICSP SPI MOSI.',
+        24: 'ICSP SPI SCK.',
+      },
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 7, 8, 9] },
+    },
+    pinAnchors: UNO_R3_PIN_ANCHORS,
+    pins: ZERO_PINS,
+  },
+  {
+    id: 'adafruit-feather-m0-express',
+    label: 'Adafruit Feather M0 Express',
+    manufacturer: 'Adafruit',
+    model: 'Feather M0 Express (PID 3403)',
+    revision: 'ATSAMD21G18, 2 MB SPI flash',
+    targetFamilies: ['samd'],
+    compatibleFqbns: ['adafruit:samd:adafruit_feather_m0_express'],
+    // Feather specification: 0.9 by 2.0 inches.
+    dimensionsMm: { width: 22.86, height: 50.8 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATSAMD21G18A',
+    previewSvg: boardSvg('Feather M0 Express', '#c9a0ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Arduino pin numbers: A0 is 14, SDA is 26 and SCL is 27.',
+      'Pin 8 drives the on-board NeoPixel; pins 2-4 and 38 run the SPI flash. None is on a header.',
+      "FastLED's own pin table for this board is wrong for pins 0, 1 and 26-30; use D5, D6 or D10-D12 for LED data.",
+      'Signals are 3.3 V and are not 5 V tolerant.',
+    ],
+    caveats: [
+      "The board picture's pads are in the right places, but the 16-pin header's printed labels are one row off. The Build Diagram uses the generic schematic until the model is corrected.",
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "Adafruit's Feather M0 Express learn-guide pinout and PCB files, and the Adafruit SAMD core's feather_m0_express variant.",
+    pinSafety: {
+      safeGeneralPurpose: [5, 6, 10, 11, 12, 15, 16, 17, 18, 19],
+      useWithCaution: {
+        0: 'Serial1 RX.',
+        1: 'Serial1 TX.',
+        9: 'Also reads the battery through a divider.',
+        13: 'Drives the red LED.',
+        14: 'True DAC output.',
+        26: 'Default I2C SDA; no pull-up fitted.',
+        27: 'Default I2C SCL; no pull-up fitted.',
+        28: 'SPI MISO.',
+        29: 'SPI MOSI.',
+        30: 'SPI SCK.',
+      },
+      boardReservedOrNotExposed: {
+        2: 'SPI flash.',
+        3: 'SPI flash.',
+        4: 'SPI flash.',
+        8: 'On-board NeoPixel data.',
+      },
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 5, commonAlternatives: [6, 10, 11, 12] },
+    },
+    pinAnchors: FEATHER_M0_PIN_ANCHORS,
+    pins: FEATHER_M0_PINS,
+  },
+  {
+    id: 'adafruit-feather-m4-express',
+    label: 'Adafruit Feather M4 Express',
+    manufacturer: 'Adafruit',
+    model: 'Feather M4 Express (PID 3857)',
+    revision: 'ATSAMD51J19, 2 MB QSPI flash',
+    targetFamilies: ['samd'],
+    compatibleFqbns: ['adafruit:samd:adafruit_feather_m4'],
+    // Feather specification: 0.9 by 2.0 inches.
+    dimensionsMm: { width: 22.86, height: 50.8 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATSAMD51J19A',
+    previewSvg: boardSvg('Feather M4 Express', '#c9a0ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Arduino pin numbers: A0 is 14, SDA is 21 and SCL is 22. There is no D2, D3 or D7.',
+      'Pin 8 drives the on-board NeoPixel and pin 20 (A6) reads the battery; neither is on a header.',
+      'Signals are 3.3 V and are not 5 V tolerant.',
+    ],
+    caveats: [
+      "The board picture's pads are in the right places, but the 16-pin header's printed labels are one row off. The Build Diagram uses the generic schematic until the model is corrected.",
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "Adafruit's Feather M4 Express learn-guide pinout and PCB files, and the Adafruit SAMD core's feather_m4 variant.",
+    pinSafety: {
+      safeGeneralPurpose: [4, 5, 6, 9, 10, 11, 12, 16, 17, 18, 19],
+      useWithCaution: {
+        0: 'Serial1 RX.',
+        1: 'Serial1 TX.',
+        13: 'Drives the red LED.',
+        14: 'DAC0 output.',
+        15: 'DAC1 output.',
+        21: 'Default I2C SDA; no pull-up fitted.',
+        22: 'Default I2C SCL; no pull-up fitted.',
+        23: 'SPI MISO.',
+        24: 'SPI MOSI.',
+        25: 'SPI SCK.',
+      },
+      boardReservedOrNotExposed: {
+        8: 'On-board NeoPixel data.',
+        20: 'Battery divider (A6).',
+      },
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 5, commonAlternatives: [6, 9, 10, 11] },
+    },
+    pinAnchors: FEATHER_M4_PIN_ANCHORS,
+    pins: FEATHER_M4_PINS,
+  },
+  {
+    id: 'adafruit-qt-py-m0',
+    label: 'Adafruit QT Py SAMD21',
+    manufacturer: 'Adafruit',
+    model: 'QT Py SAMD21 (PID 4600)',
+    revision: 'ATSAMD21E18',
+    targetFamilies: ['samd'],
+    compatibleFqbns: ['adafruit:samd:adafruit_qtpy_m0'],
+    dimensionsMm: { width: 17.78, height: 20.7 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATSAMD21E18A',
+    previewSvg: boardSvg('QT Py SAMD21', '#c9a0ff', 'USB-C', 'Manufacturer verified'),
+    notes: [
+      'Arduino pin numbers: A0 is pin 0, SDA is 4 and SCL is 5.',
+      'Pin 11 drives the on-board NeoPixel and pin 12 powers it; neither is on a pad.',
+      'Signals are 3.3 V.',
+    ],
+    caveats: [
+      "The board picture draws the pads in Adafruit's USB-up order with USB at the bottom, so its printed labels are upside down. The Build Diagram uses the generic schematic until the model is corrected.",
+    ],
+    sourceSummary: "Adafruit's QT Py learn-guide pinout and PCB files, and the Adafruit SAMD core's qtpy_m0 variant.",
+    pinSafety: {
+      safeGeneralPurpose: [0, 1, 2, 3],
+      useWithCaution: {
+        4: 'Default I2C SDA, shared with STEMMA QT.',
+        5: 'Default I2C SCL, shared with STEMMA QT.',
+        6: 'Serial1 TX.',
+        7: 'Serial1 RX.',
+        8: 'SPI SCK.',
+        9: 'SPI MISO.',
+        10: 'SPI MOSI.',
+      },
+      boardReservedOrNotExposed: {
+        11: 'On-board NeoPixel data.',
+        12: 'Switches NeoPixel power.',
+      },
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 3, commonAlternatives: [2, 1, 0] },
+    },
+    pinAnchors: QT_PY_M0_PIN_ANCHORS,
+    pins: QT_PY_M0_PINS,
+  },
+  {
+    id: 'adafruit-grand-central-m4',
+    label: 'Adafruit Grand Central M4 Express',
+    manufacturer: 'Adafruit',
+    model: 'Grand Central M4 Express (PID 4064)',
+    revision: 'ATSAMD51P20, 8 MB QSPI flash, microSD',
+    targetFamilies: ['samd'],
+    compatibleFqbns: ['adafruit:samd:adafruit_grandcentral_m4'],
+    dimensionsMm: { width: 53.3, height: 101.5 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATSAMD51P20A',
+    previewSvg: boardSvg('Grand Central M4', '#c9a0ff', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 3.3 V and are not 5 V tolerant, unlike the Mega it is shaped like.',
+      'Arduino numbers differ from the Mega: A0-A7 are pins 67-74 and A8-A15 are pins 54-61.',
+      'The NeoPixel (pin 88), the microSD card (pins 80-83) and the QSPI flash are wired on the board and not on the headers.',
+      'Power it through USB, the barrel jack (6 to 12 V) or VIN.',
+    ],
+    caveats: [
+      "The board picture's headers are wrong: it draws two even 18-pad rails and puts D22-D53 mid-board, where the real board has the Mega's grouped 26 + 24 rails and a 2 x 18 header across the far end. The profile follows the real board, so the Build Diagram uses the generic schematic until the model is rebuilt.",
+      "The order of the power header's last two pads (NC, then IOREF) is read from Adafruit's photograph.",
+    ],
+    sourceSummary: "Adafruit's Grand Central M4 learn-guide pinout and photograph, and the Adafruit SAMD core's grand_central_m4 variant.",
+    pinSafety: {
+      safeGeneralPurpose: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 44, 45, 46, 47, 48, 49],
+      useWithCaution: {
+        0: 'Serial1 RX.',
+        1: 'Serial1 TX.',
+        13: 'Drives the on-board L LED.',
+        14: 'Serial4 TX; I2S SCK.',
+        15: 'Serial4 RX; I2S MCK.',
+        16: 'Serial3 TX.',
+        17: 'Serial3 RX.',
+        18: 'Serial2 TX.',
+        19: 'Serial2 RX.',
+        20: 'Default I2C SDA; no pull-up fitted.',
+        21: 'Default I2C SCL; no pull-up fitted.',
+        24: 'Second I2C bus SCL.',
+        25: 'Second I2C bus SDA.',
+        50: 'SPI MISO.',
+        51: 'SPI MOSI.',
+        52: 'SPI SCK.',
+        53: 'SPI SS.',
+        67: 'DAC0 output.',
+        68: 'DAC1 output.',
+      },
+      boardReservedOrNotExposed: {
+        80: 'microSD card MISO.',
+        81: 'microSD card SCK.',
+        82: 'microSD card MOSI.',
+        83: 'microSD card select.',
+        88: 'On-board NeoPixel data.',
+      },
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 6, commonAlternatives: [4, 5, 7, 8, 9] },
+    },
+    pinAnchors: MEGA_PIN_ANCHORS,
+    pins: GRAND_CENTRAL_PINS,
   },
 ]
 
