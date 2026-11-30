@@ -49,6 +49,11 @@ describe('measured controller renders', () => {
       'arduino-nano-every',
       'arduino-nano-33-iot',
       'arduino-leonardo',
+      // Models rebuilt 2026-11-30 to the real header layouts.
+      'adafruit-feather-esp32-v2',
+      'esp8266-adafruit-feather-huzzah',
+      'esp32-c6-super-mini',
+      'esp32-h2-super-mini',
     ]))
   })
 

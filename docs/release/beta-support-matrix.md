@@ -618,11 +618,10 @@ Unless a future row says otherwise, treat the following as experimental:
   Adafruit ESP32 Feather V2 (`adafruit-feather-esp32-v2`), authored
   2026-11-30 from the makers' pinouts and core variants. No compile was run
   for this batch, and none has run on a board here. The UNO R4 boards take
-  6-24 V on VIN. The Build Diagram lands wires on measured pads for eight of
-  them, each pad checked against its drilled hole; the Feather V2 picture
-  draws 13 + 15 header pads where Adafruit's board has 12 + 16, so it uses the
-  generic schematic until its model is rebuilt. Graduating each needs the
-  same dated row as the v1.0.5 profiles.
+  6-24 V on VIN. The Build Diagram lands wires on measured pads for all nine,
+  each pad checked against its drilled hole; the Feather V2 model was rebuilt
+  with Adafruit's 12 + 16 headers. Graduating each needs the same dated row as
+  the v1.0.5 profiles.
 - **The second post-v1.0.5 board profiles**: Adafruit Feather ESP32-S2
   (`adafruit-feather-esp32-s2`) and QT Py ESP32-S2 (`adafruit-qt-py-esp32-s2`),
   Espressif ESP32-S2-DevKitC-1 (`espressif-esp32-s2-devkitc-1`),
@@ -631,11 +630,10 @@ Unless a future row says otherwise, treat the following as experimental:
   HUZZAH ESP8266 (`esp8266-adafruit-feather-huzzah`) and WEMOS D1 R2
   (`esp8266-wemos-d1-r2`), authored 2026-11-30 from the makers' pinouts, PCB
   files and core variants. No compile was run for this batch, and none has
-  run on a board here. Seven draw measured renders; the HUZZAH picture draws
-  13 + 15 header pads where Adafruit's board has 12 + 16, so it uses the
-  generic schematic. The D1 R2 profile describes the blue board with
-  Uno-style labels; the black V2.x board differs. Graduating each needs the
-  same dated row as the v1.0.5 profiles.
+  run on a board here. All eight draw measured renders; the HUZZAH model was
+  rebuilt with Adafruit's 12 + 16 headers. The D1 R2 profile describes the
+  blue board with Uno-style labels; the black V2.x board differs. Graduating
+  each needs the same dated row as the v1.0.5 profiles.
 - **The third post-v1.0.5 board profiles**: Arduino Leonardo
   (`arduino-leonardo`), Micro (`arduino-micro`), Nano Every
   (`arduino-nano-every`), Nano 33 IoT (`arduino-nano-33-iot`) and Zero
@@ -666,6 +664,15 @@ Unless a future row says otherwise, treat the following as experimental:
   renders; the rest use the generic schematic because their pictures print
   wrong labels or the wrong header layout. Graduating each needs the same
   dated row as the v1.0.5 profiles.
+- **ESP32-C6 and ESP32-H2 Super Mini** (`esp32-c6-super-mini`,
+  `esp32-h2-super-mini`): clone-family profiles authored 2026-11-30 from
+  component-side photos and the maker's pinouts, with models rebuilt to match:
+  2.54 mm castellations (10 + 10 and 9 + 9) and interior through-holes
+  (GPIO12, 13, 21, 22 and 23 on the C6; GPIO22, 25, 26 and 27 on the H2) that
+  the Build Diagram wires as their own pads. No compile was run for them, and
+  neither has run on a board here. Sellers vary the regulator, antenna, LED and
+  silkscreen. Graduating each needs the same dated row as the v1.0.5
+  profiles.
 - **Custom boards** (Hardware → Custom board). A user-defined header map on
   a reviewed ESP32 or ESP32-S3 build template is a schematic: its labels,
   pad positions and supply pads are the user's declarations, and no custom

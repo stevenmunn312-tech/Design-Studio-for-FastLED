@@ -538,6 +538,89 @@ const C3_SUPER_MINI_PINS: PhysicalBoardPinProfile[] = [
   pin('right-8', 'GPIO5 / A5 / MISO', 'gpio', 'right-8', undefined, 5),
 ]
 
+// Component side, USB-C at the bottom, from a photographed board and the
+// maker's pinout: ten 2.54 mm castellations a side, 5V, GND and 3V3 beside the
+// USB-C, and five interior through-holes (`inner-N`, top to bottom) that the
+// first import folded onto the rails at a 1.27 mm pitch. Pins are GPIO numbers.
+const C6_SUPER_MINI_LEFT_LABELS = ['8', '9', '14', '15', '18', '19', '20', '3V3', 'GND', '5V'] as const
+const C6_SUPER_MINI_RIGHT_LABELS = ['7', '6', '5', '4', '3', '2', '1', '0', 'RX', 'TX'] as const
+
+const C6_SUPER_MINI_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', C6_SUPER_MINI_LEFT_LABELS, 24, 80, 26),
+  ...verticalAnchors('right', 'right', C6_SUPER_MINI_RIGHT_LABELS, 276, 80, 26),
+  ...verticalAnchors('inner', 'left', ['13', '12'], 72, 80, 26),
+  { id: 'inner-3', x: 128, y: 100, labelAlign: 'left' as const },
+  { id: 'inner-4', x: 118, y: 140, labelAlign: 'left' as const },
+  { id: 'inner-5', x: 228, y: 128, labelAlign: 'right' as const },
+]
+
+const C6_SUPER_MINI_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'GPIO8', 'gpio', 'left-1', undefined, 8, 'Strapping pin; drives the on-board RGB LED'),
+  pin('left-2', 'GPIO9', 'gpio', 'left-2', undefined, 9, 'Strapping pin, wired to the BOOT button'),
+  pin('left-3', 'GPIO14', 'gpio', 'left-3', undefined, 14),
+  pin('left-4', 'GPIO15', 'gpio', 'left-4', undefined, 15, 'Strapping pin; drives the on-board LED'),
+  pin('left-5', 'GPIO18', 'gpio', 'left-5', undefined, 18),
+  pin('left-6', 'GPIO19', 'gpio', 'left-6', undefined, 19),
+  pin('left-7', 'GPIO20', 'gpio', 'left-7', undefined, 20),
+  pin('left-8', '3V3', 'power-out', 'left-8'),
+  pin('left-9', 'GND', 'ground', 'left-9'),
+  pin('left-10', '5V', 'power-in', 'left-10'),
+  pin('right-1', 'GPIO7', 'gpio', 'right-1', undefined, 7),
+  pin('right-2', 'GPIO6', 'gpio', 'right-2', undefined, 6),
+  pin('right-3', 'GPIO5', 'gpio', 'right-3', undefined, 5, 'Strapping pin'),
+  pin('right-4', 'GPIO4', 'gpio', 'right-4', undefined, 4, 'Strapping pin'),
+  pin('right-5', 'GPIO3', 'gpio', 'right-5', undefined, 3),
+  pin('right-6', 'GPIO2', 'gpio', 'right-6', undefined, 2),
+  pin('right-7', 'GPIO1', 'gpio', 'right-7', undefined, 1),
+  pin('right-8', 'GPIO0', 'gpio', 'right-8', undefined, 0),
+  pin('right-9', 'RX / GPIO17', 'gpio', 'right-9', undefined, 17, 'UART0 RX'),
+  pin('right-10', 'TX / GPIO16', 'gpio', 'right-10', undefined, 16, 'UART0 TX'),
+  pin('inner-1', 'GPIO13', 'gpio', 'inner-1', undefined, 13, 'Native USB D+'),
+  pin('inner-2', 'GPIO12', 'gpio', 'inner-2', undefined, 12, 'Native USB D-'),
+  pin('inner-3', 'GPIO22', 'gpio', 'inner-3', undefined, 22, 'Default I2C SCL'),
+  pin('inner-4', 'GPIO21', 'gpio', 'inner-4', undefined, 21),
+  pin('inner-5', 'GPIO23', 'gpio', 'inner-5', undefined, 23, 'Default I2C SDA'),
+]
+
+// Component side, USB-C at the bottom, from a photographed board and the
+// maker's pinout: nine 2.54 mm castellations a side and four interior
+// through-holes (`inner-N`, top to bottom). Pins are GPIO numbers.
+const H2_SUPER_MINI_LEFT_LABELS = ['9', '10', '11', '12', '13', '14', '3V3', 'GND', '5V'] as const
+const H2_SUPER_MINI_RIGHT_LABELS = ['8', '5', '4', '3', '2', '1', '0', 'RX', 'TX'] as const
+
+const H2_SUPER_MINI_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', H2_SUPER_MINI_LEFT_LABELS, 24, 84, 28),
+  ...verticalAnchors('right', 'right', H2_SUPER_MINI_RIGHT_LABELS, 276, 84, 28),
+  ...verticalAnchors('inner', 'right', ['27', '26'], 228, 84, 28),
+  { id: 'inner-3', x: 154, y: 120, labelAlign: 'right' as const },
+  { id: 'inner-4', x: 128, y: 120, labelAlign: 'left' as const },
+]
+
+const H2_SUPER_MINI_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'GPIO9', 'gpio', 'left-1', undefined, 9, 'Strapping pin, wired to the BOOT button'),
+  pin('left-2', 'GPIO10', 'gpio', 'left-2', undefined, 10),
+  pin('left-3', 'GPIO11', 'gpio', 'left-3', undefined, 11),
+  pin('left-4', 'GPIO12', 'gpio', 'left-4', undefined, 12, 'Default I2C SDA'),
+  pin('left-5', 'GPIO13', 'gpio', 'left-5', undefined, 13, 'Drives the on-board LED; 32 kHz crystal pin'),
+  pin('left-6', 'GPIO14', 'gpio', 'left-6', undefined, 14, '32 kHz crystal pin'),
+  pin('left-7', '3V3', 'power-out', 'left-7'),
+  pin('left-8', 'GND', 'ground', 'left-8'),
+  pin('left-9', '5V', 'power-in', 'left-9'),
+  pin('right-1', 'GPIO8', 'gpio', 'right-1', undefined, 8, 'Strapping pin; drives the on-board RGB LED'),
+  pin('right-2', 'GPIO5', 'gpio', 'right-2', undefined, 5),
+  pin('right-3', 'GPIO4', 'gpio', 'right-3', undefined, 4),
+  pin('right-4', 'GPIO3', 'gpio', 'right-4', undefined, 3),
+  pin('right-5', 'GPIO2', 'gpio', 'right-5', undefined, 2),
+  pin('right-6', 'GPIO1', 'gpio', 'right-6', undefined, 1),
+  pin('right-7', 'GPIO0', 'gpio', 'right-7', undefined, 0),
+  pin('right-8', 'RX / GPIO23', 'gpio', 'right-8', undefined, 23, 'UART0 RX'),
+  pin('right-9', 'TX / GPIO24', 'gpio', 'right-9', undefined, 24, 'UART0 TX'),
+  pin('inner-1', 'GPIO27', 'gpio', 'inner-1', undefined, 27, 'Native USB D+'),
+  pin('inner-2', 'GPIO26', 'gpio', 'inner-2', undefined, 26, 'Native USB D-'),
+  pin('inner-3', 'GPIO25', 'gpio', 'inner-3', undefined, 25, 'Strapping pin'),
+  pin('inner-4', 'GPIO22', 'gpio', 'inner-4', undefined, 22, 'Default I2C SCL'),
+]
+
 // Espressif's J1 and J3, module end at the top. Checked against the user guide's
 // header tables and the v1.4 schematic.
 const C6_DEVKITC_J1_LABELS = [
@@ -2902,6 +2985,58 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     pins: C3_SUPER_MINI_PINS,
   },
   {
+    id: 'esp32-c6-super-mini',
+    label: 'ESP32-C6 Super Mini',
+    manufacturer: 'Generic multi-vendor clone family',
+    model: 'ESP32-C6 Super Mini',
+    revision: 'Common 18 x 25.4 mm ceramic-antenna layout, ESP32-C6FH4',
+    targetFamilies: ['esp32-c6'],
+    compatibleFqbns: ['esp32:esp32:esp32c6'],
+    // Ten castellations at 2.54 mm need a 25.4 mm board; listings that give
+    // 22.5 mm repeat the C3 Super Mini's figure.
+    dimensionsMm: { width: 18, height: 25.4 },
+    confidence: 'pinout-verified',
+    moduleSilk: 'ESP32-C6',
+    previewSvg: boardSvg('ESP32-C6 Super Mini', '#7ee2cf', 'USB-C', 'Pinout verified'),
+    notes: [
+      'Pins are GPIO numbers. 5V, GND and 3V3 are the three left pads beside the USB-C connector.',
+      'GPIO12, GPIO13, GPIO21, GPIO22 and GPIO23 are through-holes inside the board, not on the edge rails.',
+      'GPIO12 and GPIO13 carry native USB, the upload port.',
+    ],
+    caveats: [
+      'Not hardware-validated by this project. Sellers change the regulator, antenna, LED and silkscreen under this name.',
+    ],
+    sourceSummary: "Rail order and interior pads checked against a component-side photo and the maker's pinout; the interior pad positions are read from them to a few tenths of a millimetre.",
+    pinAnchors: C6_SUPER_MINI_PIN_ANCHORS,
+    pins: C6_SUPER_MINI_PINS,
+  },
+  {
+    id: 'esp32-h2-super-mini',
+    label: 'ESP32-H2 Super Mini',
+    manufacturer: 'Generic multi-vendor clone family',
+    model: 'ESP32-H2 Super Mini',
+    revision: 'Common 18 x 23.4 mm ceramic-antenna layout, ESP32-H2FH4',
+    targetFamilies: ['esp32-h2'],
+    compatibleFqbns: ['esp32:esp32:esp32h2'],
+    // Measured from a square-on photo against its own 2.54 mm pitch.
+    dimensionsMm: { width: 18, height: 23.4 },
+    confidence: 'pinout-verified',
+    moduleSilk: 'ESP32-H2',
+    previewSvg: boardSvg('ESP32-H2 Super Mini', '#7ee2cf', 'USB-C', 'Pinout verified'),
+    notes: [
+      'The ESP32-H2 has Bluetooth LE and 802.15.4 (Thread, Zigbee) but no Wi-Fi.',
+      'Pins are GPIO numbers. 5V, GND and 3V3 are the three left pads beside the USB-C connector.',
+      'GPIO22, GPIO25, GPIO26 and GPIO27 are through-holes inside the board, not on the edge rails.',
+      'GPIO26 and GPIO27 carry native USB, the upload port.',
+    ],
+    caveats: [
+      'Not hardware-validated by this project. Sellers change the regulator, antenna, LED and silkscreen under this name.',
+    ],
+    sourceSummary: "Rail order and interior pads checked against a component-side photo and the maker's pinout; positions measured from the photo against the 2.54 mm pitch.",
+    pinAnchors: H2_SUPER_MINI_PIN_ANCHORS,
+    pins: H2_SUPER_MINI_PINS,
+  },
+  {
     id: 'esp32-c6-devkitc-1',
     label: 'Espressif ESP32-C6-DevKitC-1',
     manufacturer: 'Espressif',
@@ -4242,9 +4377,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'GPIO34, 36, 37 and 39 are input-only with no internal pull resistor, so they cannot drive LED data.',
       'Signals are 3.3 V and are not 5 V tolerant.',
     ],
-    caveats: [
-      "The board picture's headers are wrong: it draws 13 + 15 pads with a ground below BAT, and the left header one row low. The profile follows Adafruit's 12 + 16, so the Build Diagram uses the generic schematic until the model is rebuilt.",
-    ],
+    caveats: [],
     sourceSummary: "Adafruit's ESP32 Feather V2 learn-guide pinout, its PCB files, and the core's adafruit_feather_esp32_v2 variant.",
     pinSafety: {
       safeGeneralPurpose: [19, 21, 25, 26, 27, 32, 33],
@@ -4359,9 +4492,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The left USB-C port goes through a USB-UART bridge and is the upload port; the right one is native USB on GPIO12 and GPIO13.',
       'Power it from one source only: USB, the 5V pin, or 3V3. Remove the J5 jumper before feeding 3V3.',
     ],
-    caveats: [
-      'The board picture leaves the silkscreen off the last four left-hand pads (GPIO14, GND, 5V, GND); the pads themselves are drawn in place.',
-    ],
+    caveats: [],
     sourceSummary: "Espressif's ESP32-C6-DevKitM-1 user guide header tables, and the core's esp32c6 variant.",
     pinSafety: {
       safeGeneralPurpose: [0, 1, 2, 3, 6, 7, 14],
@@ -4409,9 +4540,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The left USB-C port goes through a USB-UART bridge and is the upload port; the right one is native USB on GPIO26 and GPIO27.',
       'Power it from one source only: USB, the 5V pin, or 3V3. Remove the J5 jumper before feeding 3V3.',
     ],
-    caveats: [
-      'The board picture leaves the silkscreen off the last five left-hand pads (NC, VBAT, GND, 5V, GND); the pads themselves are drawn in place.',
-    ],
+    caveats: [],
     sourceSummary: "Espressif's ESP32-H2-DevKitM-1 user guide header tables, and the core's esp32h2 variant.",
     pinSafety: {
       safeGeneralPurpose: [0, 1, 10, 11],
@@ -4553,7 +4682,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Each pin is rated 12 mA. Signals are 3.3 V.',
     ],
     caveats: [
-      "The board picture's headers are wrong: it draws 13 + 15 pads with a ground above SDA and the left header three rows low. The profile follows Adafruit's 12 + 16, so the Build Diagram uses the generic schematic until the model is rebuilt.",
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
     sourceSummary: "Adafruit's Feather HUZZAH ESP8266 learn-guide pinout and Rev G PCB files, and the core's adafruit variant.",
