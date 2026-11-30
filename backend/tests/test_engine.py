@@ -208,6 +208,13 @@ def test_arduino_fqbn_gives_the_wt32_eth01_the_huge_app_partition():
     )
 
 
+def test_feather_m0_express_builds_its_own_variant() -> None:
+    # The Express variant moves SDA/SCL to 26/27 and puts the SPI flash on
+    # D2-D4; building it as the plain Feather M0 would misnumber those pins.
+    meta = toolchain._PIO_BOARDS["adafruit:samd:adafruit_feather_m0_express"]
+    assert meta == {"platform": "atmelsam", "board": "adafruit_feather_m0_express"}
+
+
 def test_arduino_fqbn_does_not_invent_flash_for_an_unknown_board():
     fqbn = "someone:elses:board:PSRAM=opi"
     assert toolchain._arduino_fqbn(fqbn, 16, True) == fqbn

@@ -649,7 +649,10 @@ Unless a future row says otherwise, treat the following as experimental:
   and pins 26-30 differently from Arduino's core, so their profiles steer LED
   data to other pins. The helper now builds the Pro Micro 5V for its 16 MHz
   CPU on arduino-cli; before, it took SparkFun's first menu choice, the 3.3 V
-  8 MHz part. Graduating each needs the same dated row as the v1.0.5 profiles.
+  8 MHz part. The Feather M0 Express is its own upload target
+  (`adafruit:samd:adafruit_feather_m0_express`), because its variant moves
+  I2C to pins 26 and 27 and puts the SPI flash on D2-D4. Graduating each
+  needs the same dated row as the v1.0.5 profiles.
 - **The fourth post-v1.0.5 board profiles**: PJRC Teensy LC (`teensy-lc`),
   3.2 (`teensy-3-2`) and 3.6 (`teensy-3-6`); Adafruit Feather nRF52840
   Express (`adafruit-feather-nrf52840-express`), Seeed XIAO nRF52840

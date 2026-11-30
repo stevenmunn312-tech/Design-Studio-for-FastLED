@@ -688,6 +688,7 @@ _PIO_BOARDS: dict[str, dict] = {
     # note on this board in `src/state/upload/uploadStore.ts`.
     "arduino:samd:arduino_zero_native": {"platform": "atmelsam", "board": "zeroUSB"},
     "adafruit:samd:adafruit_feather_m0": {"platform": "atmelsam", "board": "adafruit_feather_m0"},
+    "adafruit:samd:adafruit_feather_m0_express": {"platform": "atmelsam", "board": "adafruit_feather_m0_express"},
     "adafruit:samd:adafruit_qtpy_m0": {"platform": "atmelsam", "board": "adafruit_qtpy_m0"},
     "adafruit:samd:adafruit_feather_m4": {"platform": "atmelsam", "board": "adafruit_feather_m4"},
     "adafruit:samd:adafruit_grandcentral_m4": {"platform": "atmelsam", "board": "adafruit_grandcentral_m4"},

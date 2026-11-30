@@ -452,6 +452,19 @@ const FEATHER_M0_GPIO = boardPins({
     29: 'Native USB D+',
   },
 })
+// The Express variant: D2-D4 run the SPI flash and D8 the NeoPixel, none on
+// a header; I2C is 26/27 and SPI 28-30 (MISO, MOSI, SCK).
+const FEATHER_M0_EXPRESS_GPIO = boardPins({
+  digital: [0, 1, 5, 6, 9, 10, 11, 12, 13, ...range(14, 19), 26, 27, 28, 29, 30],
+  analog: range(14, 19),
+  labels: { ...analogLabels(range(14, 19)), 26: 'SDA', 27: 'SCL', 28: 'MISO', 29: 'MOSI', 30: 'SCK' },
+  unavailable: {
+    2: 'Connected to integrated SPI flash',
+    3: 'Connected to integrated SPI flash',
+    4: 'Connected to integrated SPI flash',
+    8: 'Connected to the on-board NeoPixel',
+  },
+})
 const QTPY_M0_ANALOG = [0, 1, 2, 3, 6, 7, 8, 9, 10]
 const QTPY_M0_GPIO = boardPins({
   digital: range(0, 10),
@@ -669,6 +682,7 @@ export const BOARD_GPIO_BY_FQBN: Readonly<Record<string, BoardGpio>> = {
   'arduino:samd:nano_33_iot': NANO_33_IOT_GPIO,
   'arduino:samd:arduino_zero_native': ZERO_GPIO,
   'adafruit:samd:adafruit_feather_m0': FEATHER_M0_GPIO,
+  'adafruit:samd:adafruit_feather_m0_express': FEATHER_M0_EXPRESS_GPIO,
   'adafruit:samd:adafruit_qtpy_m0': QTPY_M0_GPIO,
   'adafruit:samd:adafruit_feather_m4': FEATHER_M4_GPIO,
   'adafruit:samd:adafruit_grandcentral_m4': GRAND_CENTRAL_GPIO,

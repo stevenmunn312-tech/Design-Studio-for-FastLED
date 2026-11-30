@@ -176,6 +176,9 @@ export const BOARDS: Board[] = [
   // someone validates the `_PIO_BOARDS` entry compiles.
   { label: 'Arduino Zero (experimental)', fqbn: 'arduino:samd:arduino_zero_native', core: 'arduino:samd' },
   { label: 'Adafruit Feather M0 (SAMD21)', fqbn: 'adafruit:samd:adafruit_feather_m0', core: 'adafruit:samd', thirdParty: true },
+  // The Express has its own variant: SDA and SCL are pins 26 and 27, and pins
+  // 2-4 run its SPI flash.
+  { label: 'Adafruit Feather M0 Express (SAMD21)', fqbn: 'adafruit:samd:adafruit_feather_m0_express', core: 'adafruit:samd', thirdParty: true },
   { label: 'Adafruit QT Py M0 (SAMD21)', fqbn: 'adafruit:samd:adafruit_qtpy_m0', core: 'adafruit:samd', thirdParty: true },
   { label: 'Adafruit Feather M4 (SAMD51)', fqbn: 'adafruit:samd:adafruit_feather_m4', core: 'adafruit:samd', thirdParty: true },
   { label: 'Adafruit Grand Central M4 (SAMD51)', fqbn: 'adafruit:samd:adafruit_grandcentral_m4', core: 'adafruit:samd', thirdParty: true },

@@ -4908,7 +4908,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     model: 'Zero (ABX00003)',
     revision: 'ATSAMD21G18A with an EDBG debugger',
     targetFamilies: ['samd'],
-    compatibleFqbns: ['arduino:samd:arduino_zero_native', 'arduino:samd:arduino_zero_edbg'],
+    compatibleFqbns: ['arduino:samd:arduino_zero_native'],
     dimensionsMm: { width: 53.3, height: 68.6 },
     confidence: 'manufacturer-verified',
     moduleSilk: 'ATSAMD21G18A',

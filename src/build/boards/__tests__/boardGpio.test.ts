@@ -39,6 +39,16 @@ describe('board GPIO capability catalogue', () => {
     }
   })
 
+  it('gives the Feather M0 Express its own variant, not the plain Feather M0', () => {
+    const express = boardGpioInfo('adafruit:samd:adafruit_feather_m0_express')!
+    expect(express.recommended.map((pin) => pin.pin)).toEqual(expect.arrayContaining([5, 6, 26, 27]))
+    for (const pin of [2, 3, 4]) {
+      expect(express.recommended.some((entry) => entry.pin === pin), `D${pin}`).toBe(false)
+      expect(express.caution.find((entry) => entry.pin === pin)?.note, `D${pin}`).toMatch(/SPI flash/)
+    }
+    expect(express.caution.find((pin) => pin.pin === 8)?.note).toMatch(/NeoPixel/)
+  })
+
   it('marks classic ESP32 ADC2 pins with their Wi-Fi conflict', () => {
     const adc2 = boardGpioInfo('esp32:esp32:esp32')!.recommended.find((pin) => pin.pin === 25)!
     expect(pinSupports(adc2, 'analogInput')).toBe(true)
