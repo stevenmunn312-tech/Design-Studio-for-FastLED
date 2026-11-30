@@ -86,6 +86,7 @@ import { isHardwareManagedSignalNodeType, ledPitchMm } from '../build/hardware'
 import { partOptionsFor, resolvePartIdentity } from '../build/parts/partOptions'
 import { ledProductDiagnostics } from './ledProductValidation'
 import { ledRailDiagnostics } from './ledRailValidation'
+import { mainsDiagnostics } from './mainsValidation'
 import { describeUnresolved, unknownPartId, unresolvedNodeLabel, unresolvedNodes, withoutUnresolved } from '../build/parts/partResolution'
 import { displayHasTouch, mosfetChannelPinKey, partById, partPinLabelForProperty } from '../build/parts/partCatalogue'
 import {
@@ -5111,6 +5112,8 @@ export function buildGraphDiagnostics(
   }
 
   if (target === 'matrix') diagnostics.push(...supplyDiagnostics(nodes, options))
+  // Mains supply banks, their switches, breakers and contactor coils.
+  if (target === 'matrix') diagnostics.push(...mainsDiagnostics(nodes))
 
   // Hardware facts live in the root graph, which is what `matrix` checks.
   if (target === 'matrix') diagnostics.push(...wireTimeAdvice(estimateWireTime(nodes, edges), nodes))

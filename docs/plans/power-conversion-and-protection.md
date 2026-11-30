@@ -124,6 +124,97 @@ current limit (`build/power/protectedSwitchPlan.ts`); the main fuse and trunk
 above still protect the supply. See the
 [roadmap](hardware-expansion-roadmap.md), item 8.
 
+## AC side: switched supply banks (experimental, 2026-11-30)
+
+Roadmap "Families that extend the power model": mains SSRs and contactors
+that switch the AC feed of a bank of `PowerSupply` parts. In software and
+experimental; no bench run and no HW-14 review yet. One pure helper,
+`src/build/power/mainsBanks.ts`, holds every rule; Graph Health
+(`utils/mainsValidation.ts`), the electrical plan, the Build Diagram and the
+connection and parts lists all read it.
+
+### Model
+
+- **Bank.** A supply's `switchedBy` names the channel that switches its mains
+  feed: `<relayNodeId>#<channel>` for a `RelayOutput` channel, or a
+  `Contactor` node's id. Empty is always on. Every supply naming one channel
+  is one bank, switched together.
+- **Circuit.** The switch node carries `mainsVac` (230 or 120), `breakerA`
+  (0 is not declared) and `breakerCurve` (B, C, D or Not declared). Every
+  bank on one relay module or contactor shares that breaker and may be
+  switched together, so the breaker checks sum the banks.
+- **Contactor.** A hardware-only node (`Contactor`, no ports, no firmware).
+  `coilDriver` names the `RelayOutput` or `PowerSwitchOutput` channel that
+  switches its coil; that channel's graph signal is the contactor's switch.
+- **Catalogue facts.** A supply's `powerSupply.acInput` (datasheet input
+  current and inrush at each printed voltage, with a typical or maximum
+  basis); a switch's `mainsSwitch` block (continuous rating and its ambient,
+  surge and its basis, zero cross or random, snubber, an SSR's heatsink
+  table at 40 °C, a contactor's LED-lamp rating, the mains terminals and their
+  render positions); a contactor's `contactor` block (coil volts, kind,
+  current, operating range, suppression, terminals).
+
+### Figures and formulas
+
+| Figure | Rule | Source |
+| --- | --- | --- |
+| Supply steady current | Datasheet AC current at the nearest printed voltage × that voltage ÷ (0.9 × mains). LRS-350: 3.4 A at 230 V → 3.78 A; 6.8 A at 115 V → 7.24 A at 120 V | LRS-350-SPEC 2025-09-12, AC CURRENT (Typ.); ±10% mains tolerance (IEC 60038) is the inference |
+| Supply inrush | Datasheet peak × (1.1 × mains) ÷ printed voltage. LRS-350: 60 A → 66 A at 230 V, 68.9 A at 120 V | INRUSH CURRENT (Typ.) 60 A at 115 and 230 VAC; scaling with line voltage is the inference |
+| Bank | Sum of its supplies; unknown if any is unknown | — |
+| SSR inrush limit | Half the non-repetitive surge: RAM1A23D25 325 A → 162.5 A; G3MC-202P 30 A → 15 A | Omron SSR technical guide (capacitive loads), G3MC datasheet ("keep the inrush to half ... if it occurs repeatedly") |
+| Contactor inrush limit | The stated maximum peak: Finder 22.44 176 A | Finder 22 series catalogue S22EN |
+| SSR heatsink | First row of the datasheet's 40 °C column at or above the bank current | RAM1A datasheet p. 7 |
+| Breaker steady | Blocking above the rating; warning above 80% | NEC 210.20(A) continuous-load rule |
+| Breaker inrush | Warning above √2 × the curve's lowest instantaneous multiple × rating (B 3, C 5, D 10) | IEC 60898-1; comparing a millisecond peak with the RMS trip band is cautious, an inference |
+
+Two LRS-350s are about 7.56 A and 132 A at 230 V: they pass the RAM1A23D25
+and the Finder 22.44, and a third blocks both on inrush.
+
+### Rules
+
+Blocking: bank inrush over the switch's limit; steady current over its
+rating; steady current over the breaker; the mains above the switch's
+voltage; a DC-only switch on a bank; an AC-only SSR driving a DC coil; a coil
+driver rated below the coil's volts or current; an RGB-strip channel driving a
+coil; one channel driving two coils, or a coil and a bank. Warning: a supply
+with no AC figures (unknown, never passed); a relay with no inrush rating; a
+rating stated below 40 °C; the contactor's LED-lamp rating exceeded; breaker
+or curve not declared; breaker above 80%; inrush past the trip band; a
+breaker larger than the switch; no coil driver; a MOSFET board with no
+flyback diode on the coil; a dimmed coil channel; a switch without a snubber;
+a contactor switching nothing. Graph Health shows these as cards; they are not
+deploy gates, because the firmware is only the relay channel.
+
+### Mains wiring on the sheet (decision for Steve to confirm)
+
+The Build Diagram draws the low-voltage side in full: the GPIO to the SSR's
+A1+ and A2- to ground, a contactor's A1 and A2 with what each meets (the relay
+channel's NO and the 24 V supply's 0 V, or the 24 V positive and a MOSFET
+channel's switched output), and the coil supply in the connection list and
+parts list. A switch's mains terminals are drawn as labelled terminals with
+the bank's currents and breaker in a caption; no mains conductor leaves them.
+Each switched supply's mains note says which switch feeds it. The connection
+list gives one row per bank naming the switch's mains terminals and the
+supplies they feed, marked "not routed", and the parts list names the breaker
+as declared. Every one of those carries this statement:
+
+> Mains wiring must be done by a licensed electrician to local code, inside an
+> enclosure, with the upstream breaker named here. This plan draws the
+> low-voltage control side only and gives no mains wiring routes.
+
+The existing SSR board set no other convention: the Grove relay's load
+terminals were never drawn. The exact LRS-350 supplies did: since they shipped
+the sheet draws their L, N and FG as short coloured leads to the sheet edge,
+with a note to earth FG first. That is left as it was and is for Steve to
+reconcile with this decision.
+
+### Parts
+
+| Part | Why | Rejected |
+| --- | --- | --- |
+| Carlo Gavazzi RAM1A23D25 (`RelayOutput`) | Branded, distributor-sold, full datasheet: 25 A AC-51 on a heatsink, 325 A surge, zero cross, built-in snubber, 2.5 V pick-up so a 3.3 V GPIO drives it, 44.8 × 58.2 mm | Unbranded "SSR-25DA" (widely counterfeited, no trustworthy data); Sensata Crydom D2425 (control from 3 V leaves almost no margin below a 3.3 V pin; its full datasheet was not reachable to check); Omron G3NA-225B DC5-24 (a 5-24 VDC input needs a driver from a 3.3 V pin) |
+| Finder 22.44.0.024.4310 (`Contactor`) | AgSnO2 contacts "for high inrush current loads", 176 A making peak, 1000 W LED-lamp rating, 24 V AC/DC coil at 250 mA that a relay module or the YYNMOS-4 can switch | Finder 22.32 (25 A, 120 A peak, but only 200 W of LED lamps: one LRS-350 exceeds it); 230 V-coil contactors (the coil circuit would be mains) |
+
 ## Order of work
 
 1. Blender models and `part.json` for the LM2596 module and the SD-100 case; import.

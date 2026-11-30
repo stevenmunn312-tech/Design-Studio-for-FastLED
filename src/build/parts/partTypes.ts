@@ -83,6 +83,9 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'PowerMonitorInput', block: 'powerMonitor', deviceField: 'device', devices: ['INA219B', 'INA226'], downloadable: true }),
   // Switching
   type({ nodeType: 'RelayOutput', block: 'relay', downloadable: true }),
+  // A contactor carries no signal: a relay or Power Switch channel drives its coil, and the
+  // AC plan reads its `contactor` coil and `mainsSwitch` ratings (build/power/mainsBanks.ts).
+  type({ nodeType: 'Contactor', block: 'contactor', requiredBlocks: ['mainsSwitch'], downloadable: true }),
   type({ nodeType: 'PowerSwitchOutput', block: 'mosfet', downloadable: true }),
   type({ nodeType: 'DarlingtonDriverOutput', block: 'driverChip', deviceField: 'device', devices: ['ULN2803A'], downloadable: true }),
   type({ nodeType: 'PwmDriverOutput', block: 'pwmDriver', deviceField: 'device', devices: ['PCA9685'], downloadable: true }),

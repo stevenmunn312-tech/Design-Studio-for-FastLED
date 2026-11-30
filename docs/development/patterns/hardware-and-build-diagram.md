@@ -201,6 +201,27 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `channelInputLabels` (CTR1, CTR2), not the left-to-right header order and not
   IN1/IN2. Channel pins the module does not have are hidden by
   `relayChannelPropertyEnabled`.
+- **Mains supply banks (experimental):** a `PowerSupply`'s `switchedBy` names
+  the switch on its mains feed as a channel reference (`<nodeId>#<n>` for a
+  `RelayOutput` channel, a `Contactor`'s bare id; `channelRef` and
+  `parseChannelRef` in `state/peripherals/contactor.ts`). A `Contactor` is
+  hardware-only with no firmware; its `coilDriver` names a relay or Power
+  Switch channel the same way. Every rule is `build/power/mainsBanks.ts`
+  (`planMainsBanks`): Graph Health, the plan, the sheet and the exports read
+  it, so add a rule there, never in one view. Its figures come only from the
+  catalogue: `powerSupply.acInput`, `mainsSwitch` (on an SSR relay part or a
+  contactor) and `contactor`; a missing figure is `null`, shown as unknown and
+  warned, never treated as a pass. The manifest carries the plan as
+  `manifest.mains` and copies each switch's caption and statement into its
+  item facts. The sheet labels a switch's mains terminals
+  (`mainsTerminalPoints`, from `mainsSwitch.terminalPositions`) and draws no
+  conductor from them; a contactor's A1 and A2 get short labelled leads and no
+  controller ground (`peripheralHasGround`). Every mains row or caption
+  carries `MAINS_WIRING_STATEMENT`. A relay module's `mainsVac`, `breakerA`
+  and `breakerCurve` are shown only once a supply names one of its channels.
+  A panel SSR's control ground prints `A2-`, which is in the ground pad names
+  and is the relay item's `groundTerminal` fact for the connection list. See
+  [power conversion](../../plans/power-conversion-and-protection.md#ac-side-switched-supply-banks-experimental-2026-11-30).
 - A four-wire PWM fan is one bidirectional graph device, not separate output
   and sensor fixtures. `CoolingFanOutput` owns an active-high PWM GPIO and an
   open-collector tachometer GPIO with pull-up. Its exact part metadata carries

@@ -35,6 +35,13 @@ import {
   supplyForLoad,
 } from '../../../state/peripherals/powerSupply'
 import { batteryModuleCanChargeOnly, batteryModuleSpec } from '../../../state/peripherals/battery'
+import { CONTACTOR_NODE_TYPE, MAINS_CIRCUIT_KEYS, parseChannelRef } from '../../../state/peripherals/contactor'
+import {
+  MAINS_WIRING_STATEMENT,
+  coilDriverChannels,
+  mainsSwitchChannels,
+  supplySwitchRef,
+} from '../../../build/power/mainsBanks'
 import {
   CONVERTER_FEED_LABELS,
   converterRoleFor,
@@ -82,6 +89,70 @@ function PoweredByField({ nodeId, properties }: { nodeId: string; properties: Re
   )
 }
 
+/**
+ * A channel picker for the AC plan: which relay channel or contactor switches
+ * a supply's mains feed, or which relay or Power Switch channel switches a
+ * contactor's coil. Its choices are the channels on the bench, so it is drawn
+ * here rather than as a fixed select.
+ */
+function ChannelRefField({ nodeId, propertyKey, label, title, emptyLabel, choices, value }: {
+  nodeId: string
+  propertyKey: string
+  label: string
+  title: string
+  emptyLabel: string
+  choices: Array<{ ref: string; title: string }>
+  value: string
+}) {
+  const updateNodeProperty = useGraphStore((s) => s.updateNodeProperty)
+  const known = value === '' || choices.some((choice) => choice.ref === value)
+  return (
+    <label className={styles.row} title={title}>
+      <span className={styles.key}>{label}</span>
+      <select
+        className={`nodrag ${styles.picker}`}
+        value={value}
+        onChange={(event) => updateNodeProperty(nodeId, propertyKey, event.target.value)}
+      >
+        <option value="">{emptyLabel}</option>
+        {choices.map((choice) => <option key={choice.ref} value={choice.ref}>{choice.title}</option>)}
+        {!known && <option value={value}>Removed part</option>}
+      </select>
+    </label>
+  )
+}
+
+function SwitchedByField({ nodeId, properties }: { nodeId: string; properties: Record<string, unknown> }) {
+  const choices = useGraphStore(useShallow((s) => mainsSwitchChannels(rootGraphNodes(s)).map((channel) => `${channel.ref}\u0000${channel.title}`)))
+  if (choices.length === 0) return null
+  return (
+    <ChannelRefField
+      nodeId={nodeId}
+      propertyKey="switchedBy"
+      label="Switched by"
+      title={propertyDescription(POWER_SUPPLY_NODE_TYPE, 'switchedBy') ?? ''}
+      emptyLabel="Always on"
+      choices={choices.map((entry) => { const [ref, title] = entry.split('\u0000'); return { ref, title } })}
+      value={supplySwitchRef(properties)}
+    />
+  )
+}
+
+function CoilDriverField({ nodeId, properties }: { nodeId: string; properties: Record<string, unknown> }) {
+  const choices = useGraphStore(useShallow((s) => coilDriverChannels(rootGraphNodes(s)).map((channel) => `${channel.ref}\u0000${channel.title}`)))
+  return (
+    <ChannelRefField
+      nodeId={nodeId}
+      propertyKey="coilDriver"
+      label="Coil driven by"
+      title={propertyDescription(CONTACTOR_NODE_TYPE, 'coilDriver') ?? ''}
+      emptyLabel={choices.length === 0 ? 'Add a relay or Power Switch first' : 'Not wired'}
+      choices={choices.map((entry) => { const [ref, title] = entry.split('\u0000'); return { ref, title } })}
+      value={typeof properties.coilDriver === 'string' ? properties.coilDriver : ''}
+    />
+  )
+}
+
 function hardwareFieldLabel(
   nodeType: string,
   key: string,
@@ -123,6 +194,9 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
   const converterChoosesFeed = Boolean(converterSpec && converterRoles(converterSpec).length > 1)
   if (converterSpec) props.feeds = CONVERTER_FEED_LABELS[converterRoleFor(converterSpec, props.feeds)]
   const nodeLabel = useGraphStore((s) => rootGraphNodes(s).find((n) => n.id === nodeId)?.data.label ?? nodeType)
+  // A relay module's breaker and mains voltage matter only once a supply names one of its channels.
+  const relaySwitchesBank = useGraphStore((s) => nodeType === 'RelayOutput' && powerSupplies(rootGraphNodes(s))
+    .some((supply) => parseChannelRef(supplySwitchRef(supply.data.properties as Record<string, unknown>))?.nodeId === nodeId))
   const declaredFields = PART_FIELDS[nodeType] ?? []
   const supplyPart = nodeType === POWER_SUPPLY_NODE_TYPE ? powerSupplyPart(props) : null
   const pinKeys = [...new Set([
@@ -148,6 +222,7 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
     .filter((field) => !(nodeType === 'EncoderInput' && field.key === 'pullup' && encoderIsBare(props)))
     // A power switch's limit and load fields belong to a protected switch only.
     .filter((field) => nodeType !== 'PowerSwitchOutput' || isPropertyEnabled(nodeType, field.key, props))
+    .filter((field) => !(nodeType === 'RelayOutput' && MAINS_CIRCUIT_KEYS.includes(field.key) && !relaySwitchesBank))
   const buttonEntries = nodeType === 'ButtonBank' ? normalizeButtonBankEntries(props.buttons) : []
   const updateButton = (entryId: string, patch: Record<string, unknown>) => {
     updateNodeProperty(nodeId, 'buttons', buttonEntries.map((entry) =>
@@ -283,6 +358,12 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
       )}
 
       {SUPPLY_POWERED_NODE_TYPES.has(nodeType) && <PoweredByField nodeId={nodeId} properties={props} />}
+
+      {nodeType === POWER_SUPPLY_NODE_TYPE && <SwitchedByField nodeId={nodeId} properties={props} />}
+      {nodeType === CONTACTOR_NODE_TYPE && <CoilDriverField nodeId={nodeId} properties={props} />}
+      {(nodeType === CONTACTOR_NODE_TYPE || relaySwitchesBank) && (
+        <p className={styles.bankEmpty}>{MAINS_WIRING_STATEMENT}</p>
+      )}
 
       {nodeType === POWER_SUPPLY_NODE_TYPE && (
         <p className={styles.bankEmpty}>

@@ -35,6 +35,7 @@ import { BUZZER_PART_ID } from '../../state/peripherals/buzzer'
 import { PCA9685_PART_ID } from '../../state/peripherals/pwmDriver'
 import { DARLINGTON_PART_ID, darlingtonPinKeys } from '../../state/peripherals/darlingtonDriver'
 import { PD_TRIGGER_PART_ID } from '../../state/peripherals/pdTrigger'
+import { CONTACTOR_NODE_TYPE, DEFAULT_CONTACTOR_PART_ID } from '../../state/peripherals/contactor'
 import { DEFAULT_POWER_SWITCH_PART_ID, powerSwitchPinKeys } from '../../state/peripherals/powerSwitch'
 import { DEFAULT_POWER_CONVERTER_PART_ID } from '../../state/peripherals/powerConverter'
 import { dividedInputPinKey } from '../../build/pins/receiveDivider'
@@ -216,6 +217,16 @@ export const FIXTURE_PARTS: readonly FixturePartEntry[] = [
     render: partRenderSrc(DEFAULT_RELAY_PART_ID) ?? undefined,
     pinFields: [{ key: 'in1Pin', label: 'IN1' }],
     pinRequests: [{ key: 'in1Pin', capability: 'digitalOutput' }],
+  },
+  {
+    // Switches a bank of supplies' mains feed. No pins: a relay or Power
+    // Switch channel drives its coil, so the bench draws no board run for it.
+    nodeType: CONTACTOR_NODE_TYPE,
+    partId: 'contactor',
+    label: 'Contactor',
+    hint: 'Switches the mains feed of a bank of supplies; a relay or MOSFET channel drives its coil',
+    footprint: bundledPartDimensionsMm(DEFAULT_CONTACTOR_PART_ID),
+    render: partRenderSrc(DEFAULT_CONTACTOR_PART_ID) ?? undefined,
   },
   {
     nodeType: 'DarlingtonDriverOutput',

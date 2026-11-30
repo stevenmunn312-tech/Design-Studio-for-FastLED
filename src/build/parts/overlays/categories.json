@@ -324,6 +324,12 @@
     "parent": "power-switching"
   },
   {
+    "id": "switching-contactors",
+    "label": "Contactors",
+    "order": 5,
+    "parent": "power-switching"
+  },
+  {
     "id": "switching-drivers",
     "label": "Drivers",
     "order": 4,

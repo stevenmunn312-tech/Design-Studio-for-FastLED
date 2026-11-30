@@ -109,6 +109,7 @@ export function hardwareShelfCategories({
   const transportDisplayFixture = FIXTURE_PARTS.find((entry) => entry.nodeType === 'TransportDisplay')
   const stereoVuFixture = FIXTURE_PARTS.find((entry) => entry.nodeType === 'StereoVuMeter')
   const relayFixture = FIXTURE_PARTS.find((entry) => entry.nodeType === 'RelayOutput')
+  const contactorFixture = FIXTURE_PARTS.find((entry) => entry.nodeType === 'Contactor')
   const powerSwitchFixture = FIXTURE_PARTS.find((entry) => entry.nodeType === 'PowerSwitchOutput')
   const buzzerFixture = FIXTURE_PARTS.find((entry) => entry.nodeType === 'BuzzerOutput')
   const coolingFanFixture = FIXTURE_PARTS.find((entry) => entry.nodeType === 'CoolingFanOutput')
@@ -292,6 +293,7 @@ export function hardwareShelfCategories({
         ...moduleItems('PowerConverter', powerConverterFixture),
         ...moduleItems('PdTriggerSource', pdTriggerFixture),
         ...moduleItems('RelayOutput', relayFixture),
+        ...moduleItems('Contactor', contactorFixture),
         ...moduleItems('PowerSwitchOutput', powerSwitchFixture),
         ...moduleItems('PwmDriverOutput', pwmDriverFixture),
         ...moduleItems('DarlingtonDriverOutput', darlingtonFixture),

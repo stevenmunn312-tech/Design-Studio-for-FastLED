@@ -18,6 +18,11 @@ import {
  * `peripheralPowerPadIndex`. This holds the manifest-driven code to exactly
  * those numbers. Do not regenerate it from current code: that would make the
  * comparison say nothing.
+ *
+ * The last two records (the RAM1A23D25 panel SSR and the Finder 22.44
+ * contactor, 2026-11-30) are parts added after the tables were retired. They
+ * were captured from the manifest-driven code when the parts were imported,
+ * so they hold those pads in place from then on rather than against a table.
  */
 /*
  * Deliberate corrections to the frozen record. The retired table put the

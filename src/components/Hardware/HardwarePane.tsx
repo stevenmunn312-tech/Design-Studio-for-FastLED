@@ -68,6 +68,7 @@ import {
 import styles from './HardwarePane.module.css'
 import { InputLink, OutputLink } from './HardwareLinks'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
+import { CONTACTOR_NODE_TYPE, parseChannelRef } from '../../state/peripherals/contactor'
 import {
   LED_OUTPUT_NODE_TYPE,
   numericPinSummary,
@@ -341,6 +342,14 @@ export default function HardwarePane() {
           }
           continue
         }
+      }
+      // A contactor reaches the board only through the channel switching its
+      // coil: it sits beside that relay or switch, never on its own run.
+      if (part.node.data.nodeType === CONTACTOR_NODE_TYPE) {
+        const driver = parseChannelRef(part.node.data.properties.coilDriver)
+        const driverPart = fixtureParts.find((candidate) => candidate.node.id === driver?.nodeId)
+        if (driverPart) links.push({ source: driverPart.partId, target: part.partId })
+        continue
       }
       // A supply, a PD trigger or a pack is a power source: nothing on it reaches the board, so it draws no run.
       if (['PowerSupply', 'PdTriggerSource', 'BatteryPack', 'BatteryModule'].includes(part.node.data.nodeType)) continue

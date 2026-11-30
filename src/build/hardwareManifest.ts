@@ -53,6 +53,8 @@ import {
 import { DARLINGTON_PART_ID, darlingtonPinKeys, darlingtonSpec } from '../state/peripherals/darlingtonDriver'
 import { PD_TRIGGER_PART_ID, converterSourceFor, pdTriggerSpec, pdTriggerVoltage } from '../state/peripherals/pdTrigger'
 import { POWER_SUPPLY_NODE_TYPE, powerSupplyName, powerSupplyRating, powerSupplyRatingLabel, supplyForLoad } from '../state/peripherals/powerSupply'
+import { CONTACTOR_NODE_TYPE, DEFAULT_CONTACTOR_PART_ID } from '../state/peripherals/contactor'
+import { formatAmps as formatMainsAmps, mainsCircuitStatement, planMainsBanks, type MainsBank, type MainsPlan } from './power/mainsBanks'
 import { DEFAULT_POWER_MONITOR_PART_ID, formatI2cAddress, powerMonitorAddress, powerMonitorSpec } from '../state/peripherals/powerMonitor'
 import { DMX_TRANSCEIVER_NODE_TYPE, DMX_TRANSCEIVER_PART_ID, rs485RxLevelFact, rs485Spec, rs485TerminationFact } from '../state/peripherals/dmxTransceiver'
 import { DEFAULT_RTC_MODULE_PART_ID, rtcSpec, rtcSubtitle } from '../state/peripherals/rtcModule'
@@ -147,7 +149,7 @@ export function boardPinLabelForUse(
 
 export interface HardwareManifestItem {
   id: string
-  kind: 'controller' | 'matrix-output' | 'mic-input' | 'line-input' | 'rtc-input' | 'sd-card' | 'amplifier' | 'button-input' | 'touch-button-input' | 'pot-input' | 'encoder-input' | 'motion-input' | 'digital-sensor-input' | 'analog-sensor-input' | 'light-input' | 'environment-input' | 'temperature-input' | 'distance-input' | 'joystick-input' | 'keypad-input' | 'motion-vector-input' | 'touch-pad-input' | 'ir-input' | 'relay-output' | 'power-switch-output' | 'buzzer-output' | 'cooling-fan-output' | 'pwm-driver-output' | 'darlington-driver-output' | 'pd-trigger' | 'power-monitor-input' | 'presence-input' | 'dmx-input' | 'midi-input' | 'ethernet' | 'power-supply' | 'power-converter' | 'battery-pack' | 'battery-module' | 'segment-display' | 'info-display' | 'transport-display' | 'unsupported'
+  kind: 'controller' | 'matrix-output' | 'mic-input' | 'line-input' | 'rtc-input' | 'sd-card' | 'amplifier' | 'button-input' | 'touch-button-input' | 'pot-input' | 'encoder-input' | 'motion-input' | 'digital-sensor-input' | 'analog-sensor-input' | 'light-input' | 'environment-input' | 'temperature-input' | 'distance-input' | 'joystick-input' | 'keypad-input' | 'motion-vector-input' | 'touch-pad-input' | 'ir-input' | 'relay-output' | 'power-switch-output' | 'contactor' | 'buzzer-output' | 'cooling-fan-output' | 'pwm-driver-output' | 'darlington-driver-output' | 'pd-trigger' | 'power-monitor-input' | 'presence-input' | 'dmx-input' | 'midi-input' | 'ethernet' | 'power-supply' | 'power-converter' | 'battery-pack' | 'battery-module' | 'segment-display' | 'info-display' | 'transport-display' | 'unsupported'
   title: string
   subtitle: string
   sourceNodeId?: string
@@ -178,6 +180,8 @@ export interface HardwareManifest {
   items: HardwareManifestItem[]
   primaryItems: HardwareManifestItem[]
   unsupportedItems: HardwareManifestItem[]
+  /** The AC side: switched supply banks, their breakers and contactor coils (build/power/mainsBanks.ts). */
+  mains?: MainsPlan
 }
 
 const BUILD_DIAGRAM_SUPPORTED_NODE_TYPES = new Set([
@@ -220,6 +224,7 @@ const BUILD_DIAGRAM_SUPPORTED_NODE_TYPES = new Set([
   'PowerSupply',
   'PowerConverter',
   'PdTriggerSource',
+  CONTACTOR_NODE_TYPE,
   'BatteryPack',
   'BatteryModule',
   'SegmentDisplay',
@@ -1334,8 +1339,32 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             isolation: relay?.isolation ?? '',
             ...(relay?.zeroCross !== undefined ? { zeroCross: relay.zeroCross } : {}),
             ...(relay?.minimumLoad ? { minimumLoad: relay.minimumLoad } : {}),
+            // The printed control ground: GND on a module, A2- on a panel SSR's control input.
+            groundTerminal: relayGroundTerminal(entry?.pinLabelsLeftToRight ?? [], relay?.channelInputLabels ?? []),
           },
           reasons: complete ? undefined : ['This relay module does not have every active channel input pin configured.'],
+        }
+      }
+      // No pins: a relay or Power Switch channel switches its coil, and the
+      // supplies it feeds name it. Its banks and coil drive are added below
+      // from the AC plan.
+      case CONTACTOR_NODE_TYPE: {
+        const props = node.data.properties as Record<string, unknown>
+        const partId = String(props.partId ?? DEFAULT_CONTACTOR_PART_ID)
+        const entry = partById(partId)
+        const coil = entry?.contactor
+        const ratings = entry?.mainsSwitch
+        if (!entry || !coil || !ratings) return unknownPartItem(node, 'contactor', pins)
+        return {
+          ...buildPeripheralItem(node, 'contactor', entry.label, pins),
+          title: nodeLabel(node),
+          facts: {
+            partId,
+            contacts: coil.contacts,
+            coil: `${coil.coilTerminals.join('-')}: ${coil.coilVoltageV} V ${coil.coilKind === 'ac-dc' ? 'AC/DC' : coil.coilKind.toUpperCase()}, ${coil.coilCurrentMa} mA, ${coil.coilOperateMinV}-${coil.coilOperateMaxV} V`,
+            rating: `${ratings.continuousA} A to ${ratings.continuousAmbientC} °C, ${ratings.surgePeakA} A peak making current, ${ratings.maxLoadVac} VAC`,
+            turnOn: ratings.turnOn === 'zero-cross' ? 'Zero cross' : 'Contacts close anywhere in the mains cycle',
+          },
         }
       }
       case 'DarlingtonDriverOutput': {
@@ -1940,6 +1969,54 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         return buildUnsupportedItem(node, pins)
     }
   }).flat()
+  // The AC side. Each switch and supply carries its bank's figures as facts,
+  // so the sheet, the inspector rows and the exports quote the plan.
+  const mains = planMainsBanks(nodes)
+  for (const item of items) {
+    const banks = mains.banks.filter((bank) => bank.switchNodeId === item.sourceNodeId)
+    if (banks.length > 0) {
+      const circuit = mains.circuits.find((candidate) => candidate.nodeId === item.sourceNodeId)
+      item.facts.mainsBanks = banks.map((bank) => mainsBankSummary(bank)).join(' · ')
+      item.facts.mainsTerminals = switchMainsTerminals(banks[0])
+      if (circuit) {
+        const breaker = circuit.breakerA === null ? 'not declared' : `${circuit.breakerA} A${circuit.breakerCurve ? ` ${circuit.breakerCurve}` : ''}`
+        item.facts.mainsCircuit = `${circuit.mainsVac} V; ${formatMainsAmps(circuit.steadyA)} steady, ${formatMainsAmps(circuit.inrushA)} inrush; breaker ${breaker}`
+        item.facts.mainsCaption = `MAINS ${formatMainsAmps(circuit.steadyA)} · ${formatMainsAmps(circuit.inrushA)} PEAK · BREAKER ${breaker.toUpperCase()}`
+        item.facts.mainsStatement = mainsCircuitStatement(circuit)
+      }
+    }
+    const coil = mains.coils.find((candidate) => candidate.contactorId === item.sourceNodeId)
+    if (coil) {
+      item.facts.coilDrivenBy = coil.driverTitle ?? 'nothing yet'
+      // What each coil terminal meets, short on the sheet and in full on hover.
+      const [a1, a2] = coil.coilTerminals
+      const intoA1 = coil.wiring.find((wire) => wire.toTerminal === a1)
+      const fromA2 = coil.wiring.find((wire) => wire.fromTerminal === a2)
+      if (intoA1 && fromA2) {
+        item.facts.coilPadLabels = [
+          coil.driverNodeType === 'RelayOutput' ? 'RELAY NO' : `+${coil.coilV} V`,
+          coil.driverNodeType === 'RelayOutput' ? `${coil.coilV} V 0 V` : 'SWITCH OUT-',
+        ]
+        item.facts.coilPadTips = [
+          `${a1} ← ${intoA1.from} ${intoA1.fromTerminal}`,
+          `${a2} → ${fromA2.to} ${fromA2.toTerminal}`,
+        ]
+      }
+    }
+    const driven = mains.coils.filter((candidate) => candidate.driverNodeId === item.sourceNodeId)
+    if (driven.length > 0) {
+      item.facts.drivesCoils = driven.map((candidate) => candidate.contactorTitle).join(', ')
+      item.facts.coilCaption = `COIL ${driven.map((candidate) => candidate.driverTitle?.replace(/^.* channel /, 'CH ') ?? '').join(', ')} → ${driven.map((candidate) => candidate.contactorTitle.toUpperCase()).join(', ')}`
+    }
+    if (item.kind === 'power-supply') {
+      const bank = mains.banks.find((candidate) => candidate.supplies.some((supply) => supply.supplyId === item.sourceNodeId))
+      const figures = bank?.supplies.find((supply) => supply.supplyId === item.sourceNodeId)
+      if (bank && figures) {
+        item.facts.switchedBy = bank.title
+        item.facts.mainsInput = `${formatMainsAmps(figures.steadyA)} at ${bank.mainsVac} V, ${formatMainsAmps(figures.inrushA)} inrush${figures.basis === 'typical' ? ' (datasheet typical)' : ''}`
+      }
+    }
+  }
   // Which supply feeds each LED item: the resolver the bench's Powered by
   // field reads, so a lane or VU rail follows its own fixture's choice.
   for (const item of items) {
@@ -1978,5 +2055,23 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
     items,
     primaryItems: items.filter((item) => item.supported),
     unsupportedItems: items.filter((item) => !item.supported),
+    mains,
   }
+}
+
+/** "Contactor → Power Supply 1 + Power Supply 2: 7.56 A, 132 A inrush", for a switch's caption and facts. */
+function mainsBankSummary(bank: MainsBank): string {
+  const names = bank.supplies.map((supply) => supply.name).join(' + ')
+  return `${bank.title} → ${names}: ${formatMainsAmps(bank.steadyA)}, ${formatMainsAmps(bank.inrushA)} inrush`
+}
+
+/** The mains terminals a switch prints, for the labelled terminals on the sheet. */
+function switchMainsTerminals(bank: MainsBank): string {
+  return (bank.spec?.terminals ?? []).join(', ')
+}
+
+/** A relay part's printed control ground: GND, or the one pad that is neither a channel input nor a supply. */
+function relayGroundTerminal(labels: readonly string[], inputs: readonly string[]): string {
+  if (labels.includes('GND')) return 'GND'
+  return labels.find((label) => !inputs.includes(label) && !/^(VCC|VIN|5V|\+5V|3V3)$/i.test(label)) ?? 'GND'
 }

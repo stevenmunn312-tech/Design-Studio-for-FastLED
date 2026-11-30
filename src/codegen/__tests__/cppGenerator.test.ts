@@ -632,6 +632,27 @@ describe('generateCpp', () => {
     expect(cpp.match(/digitalWrite\(16, LOW\);/g)).toHaveLength(2)
   })
 
+  it('drives a panel SSR from one GPIO and emits nothing for a contactor or the supplies it switches', () => {
+    const button = node('btn', 'ButtonBank', 'input', { buttons: singleButtonRow(12, { pullup: true }) })
+    const ssr = node('ssr', 'RelayOutput', 'output', { partId: 'carlo-gavazzi-ram1a23d25', in1Pin: 5, in2Pin: 16, breakerA: 16, breakerCurve: 'D' })
+    const coil = node('coil', 'RelayOutput', 'output', { partId: 'relay-module-1ch-5v', in1Pin: 17 })
+    const contactor = node('k1', 'Contactor', 'hardware', { coilDriver: 'coil#1', breakerA: 16, breakerCurve: 'D' })
+    const supply = node('psu', 'PowerSupply', 'hardware', { partId: 'mean-well-lrs-350-5', switchedBy: 'k1' })
+    const cpp = generateCpp(
+      [button, ssr, coil, contactor, supply],
+      [
+        edge('ssr-on', 'btn', 'ssr', FIRST_BUTTON_HANDLE, 'channel1'),
+        edge('coil-on', 'btn', 'coil', FIRST_BUTTON_HANDLE, 'channel1'),
+      ],
+    )
+    expect(cpp.indexOf('digitalWrite(5, LOW);')).toBeLessThan(cpp.indexOf('pinMode(5, OUTPUT);'))
+    expect(cpp).toContain('digitalWrite(5, n_btn_button_1 ? HIGH : LOW);')
+    // A one-channel part: its second pin property is never a pin.
+    expect(cpp).not.toContain('pinMode(16, OUTPUT);')
+    expect(cpp).toContain('digitalWrite(17, n_btn_button_1 ? LOW : HIGH);')
+    for (const absent of ['k1', 'psu', 'finder', 'lrs-350']) expect(cpp).not.toContain(absent)
+  })
+
   it('holds an active-high power switch off before enabling its GPIO, then drives it from the wire', () => {
     const button = node('btn', 'ButtonBank', 'input', { buttons: singleButtonRow(12, { pullup: true }) })
     const sw = node('sw', 'PowerSwitchOutput', 'output', { partId: 'lr7843-mosfet-module', signalPin: 25 })

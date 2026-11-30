@@ -87,6 +87,7 @@ import { darlingtonPinKeys } from './peripherals/darlingtonDriver'
 import { PD_TRIGGER_PART_ID, pdTriggerVoltageOptions } from './peripherals/pdTrigger'
 import { partIdOrDefault, requireDefaultSpec } from './peripherals/partSpec'
 import { POWER_SUPPLY_CURRENT_A, POWER_SUPPLY_VOLTAGE } from './peripherals/powerSupply'
+import { BREAKER_CURVE_OPTIONS, BREAKER_RATING_A, MAINS_VOLTAGES } from './peripherals/contactor'
 import { PCA9685_PART_ID, pwmDriverAddressOptions, pwmDriverHzRange } from './peripherals/pwmDriver'
 import { DEFAULT_POWER_MONITOR_PART_ID, powerMonitorAddressOptions } from './peripherals/powerMonitor'
 import { SLICE_PRESET_NAMES } from '../nodes/field/sliceTiling'
@@ -702,6 +703,13 @@ const DERIVED_COLOR_CHANNEL_META: Record<string, Record<string, PropertyControl>
 // different meaning or range. Most `speed`/`scale` sliders are 0–1 (normalised
 // via speedRange.ts); the simulation patterns use a steps-per-second rate, and
 // `rate` is a 0–1 emission rate for Particles but strikes a minute for Lightning.
+/** The upstream circuit a mains switch (a relay module or a contactor) declares for the AC plan. */
+const MAINS_CIRCUIT_META: Record<string, PropertyControl> = {
+  mainsVac: { control: 'select', options: [...MAINS_VOLTAGES] },
+  breakerA: { control: 'slider', min: BREAKER_RATING_A.min, max: BREAKER_RATING_A.max, step: BREAKER_RATING_A.step, entry: 'number' },
+  breakerCurve: { control: 'select', options: [...BREAKER_CURVE_OPTIONS] },
+}
+
 export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyControl>> = {
   // Typed rather than dragged, over the whole range the normaliser accepts, so
   // a 0–255 brightness or a 60–180 BPM counter can be set.
@@ -1398,11 +1406,15 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
     sdaPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
     sclPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
   },
-  RelayOutput: Object.fromEntries(
-    relayMaxPinKeys().map((key) => [key, {
-      control: 'slider' as const, min: 0, max: MAX_PIN_NUMBER, step: 1,
-    }]),
-  ),
+  RelayOutput: {
+    ...Object.fromEntries(
+      relayMaxPinKeys().map((key) => [key, {
+        control: 'slider' as const, min: 0, max: MAX_PIN_NUMBER, step: 1,
+      }]),
+    ),
+    ...MAINS_CIRCUIT_META,
+  },
+  Contactor: MAINS_CIRCUIT_META,
   PowerSwitchOutput: {
     loadType: { control: 'select', options: [...POWER_SWITCH_LOAD_TYPES], labels: POWER_SWITCH_LOAD_TYPE_LABELS },
     brightness: N01,
@@ -2070,6 +2082,11 @@ export const PROPERTY_DESCRIPTIONS: Record<string, string> = {
   use: "How a board that both protects and charges is wired. Charging only connects its battery pads to the protected bus beside a higher-rated protection board, and leaves its own output pads unused.",
   feeds: "What this converter powers: the 5 V LED rail, or the controller through its 5 V input pin in place of USB. Offered only by a module rated for either.",
   sourceVoltage: "The DC supply feeding the converter, in volts. It must sit inside the module's input range and above its output by the module's dropout.",
+  mainsVac: 'The nominal mains voltage of the circuit this switch is on. The plan sizes input current at 10% below it and inrush at 10% above.',
+  breakerA: 'The rating of the breaker that feeds this switch, in amps, as fitted or as your electrician will fit it. 0 is not declared.',
+  breakerCurve: 'The trip curve printed on that breaker (B, C or D). It decides how much switch-on surge it lets through.',
+  switchedBy: 'The relay channel or contactor that switches this supply\'s mains feed. Always on means nothing in this build switches it.',
+  coilDriver: 'The relay channel or Power Switch channel that switches this contactor\'s coil. Its graph signal turns the contactor on.',
   dataLinkPartId: 'How the one-wire pixel signal reaches the LEDs. Direct is ordinary short wiring; a data link part inserts its matched TX/RX pair and a twisted run between them for long distance.',
   form: 'What this output physically is — a string, matrix, ring, corkscrew, or HUB75 scan panel. Everything else on the node follows from it.',
   ledCount: 'How many LEDs are on this physical chain.',
@@ -4235,6 +4252,13 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   PowerSupply: {
     voltage: 'volts',
     ratedCurrentA: 'rated amps',
+    switchedBy: 'switched by',
+  },
+  Contactor: {
+    coilDriver: 'coil driven by',
+    mainsVac: 'mains volts',
+    breakerA: 'breaker amps',
+    breakerCurve: 'breaker curve',
   },
   PowerConverter: {
     sourceVoltage: 'source volts',
@@ -4327,6 +4351,11 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     loadCurrentA: 'load current (A)',
     loadVoltage: 'load rail (V)',
   },
+  RelayOutput: {
+    mainsVac: 'mains volts',
+    breakerA: 'breaker amps',
+    breakerCurve: 'breaker curve',
+  },
   MidiInput: {
     midiSource: 'source',
   },
@@ -4364,7 +4393,7 @@ const SCALAR_EXPRESSION_BLOCKED_TYPES = new Set([
   'DigitalSensorInput', 'AnalogSensorInput',
   'DMXInput', 'DMXChannel', 'RTCInput', 'WebRemoteInput',
   'MidiInput', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface',
-  'PowerSupply', 'PowerConverter', 'PdTriggerSource', 'BatteryPack', 'BatteryModule',
+  'PowerSupply', 'PowerConverter', 'PdTriggerSource', 'BatteryPack', 'BatteryModule', 'Contactor',
 ])
 
 /**

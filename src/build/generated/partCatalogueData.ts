@@ -1546,6 +1546,191 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "summary": "4S li-ion · protection, active balance"
     }
   },
+  "carlo-gavazzi-ram1a23d25": {
+    "manifestVersion": 1,
+    "partId": "carlo-gavazzi-ram1a23d25",
+    "label": "Carlo Gavazzi RAM1A23D25 panel SSR, 25 A zero cross",
+    "category": "switching-power",
+    "dimensionsMm": {
+      "width": 44.8,
+      "height": 58.2
+    },
+    "manufacturer": "Carlo Gavazzi RAM1A23D25",
+    "logicVoltage": "3-32 VDC control input (pick-up 2.5 V, drop-out 1.2 V, at most 12 mA); a 3.3 V or 5 V GPIO drives A1+ directly",
+    "pinLabelsLeftToRight": [
+      "A2-",
+      "A1+"
+    ],
+    "notes": [
+      "Panel-mount AC solid-state relay: back-to-back thyristors, zero cross. It turns on when the mains voltage crosses zero and off when the current does. AC only: a DC load latches on and will not turn off.",
+      "Control: A1+ from a GPIO, A2- to the controller ground. It picks up at 2.5 V and drops out at 1.2 V and draws at most 12 mA, so a 3.3 V GPIO drives it without a transistor.",
+      "25 A is the rating on a heatsink. At a 40 C enclosure it needs a heatsink of 7.30 C/W or better for 10 A and 2.37 C/W for 25 A, mounted with thermal compound; the plan names the figure for each bank.",
+      "Non-repetitive surge 325 A peak for 10 ms (I2t 525 A2s). For loads that surge every time they are switched on, such as supplies with input capacitors, keep the inrush under half of that.",
+      "Off-state leakage under 3 mA at rated voltage: the load side is never fully dead while the relay is off. It has a built-in snubber. Minimum load 150 mA.",
+      "Short-circuit protection per its datasheet: Type 2 coordination with a Mersen 6.9 gRB 10-25 (25 A) fuse, or only the ABB miniature breakers and minimum wire lengths it lists. A breaker sized for the cable alone may not save the relay from a short.",
+      "Mains voltage can kill. Mains wiring must be done by a licensed electrician to local code, inside an enclosure, with an upstream breaker."
+    ],
+    "relay": {
+      "channels": 1,
+      "coilVoltage": "3-32 VDC control input; pick-up 2.5 V, drop-out 1.2 V, at most 12 mA; not a coil",
+      "trigger": "active-high",
+      "contacts": "back-to-back thyristors, AC only, not a dry contact",
+      "contactRating": "25 A AC-51 at 24-265 VAC with a suitable heatsink; a DC load latches on",
+      "optoIsolated": true,
+      "loadKind": "ac",
+      "leakage": "under 3 mA at rated voltage",
+      "isolation": "4,000 Vrms input to output and to case",
+      "zeroCross": true,
+      "minimumLoad": "150 mA",
+      "channelInputLabels": [
+        "A1+"
+      ]
+    },
+    "mainsSwitch": {
+      "kind": "ssr",
+      "maxLoadVac": 265,
+      "continuousA": 25,
+      "continuousAmbientC": 40,
+      "continuousBasis": "AC-51 with a heatsink sized from the datasheet's thermal-resistance table",
+      "surgePeakA": 325,
+      "surgeBasis": "non-repetitive",
+      "turnOn": "zero-cross",
+      "snubber": "integrated",
+      "heatsinkAt40C": [
+        [
+          25,
+          2.37
+        ],
+        [
+          22.5,
+          2.73
+        ],
+        [
+          20,
+          3.17
+        ],
+        [
+          17.5,
+          3.76
+        ],
+        [
+          15,
+          4.54
+        ],
+        [
+          12.5,
+          5.64
+        ],
+        [
+          10,
+          7.3
+        ],
+        [
+          7.5,
+          10.09
+        ],
+        [
+          5,
+          15.7
+        ],
+        [
+          2.5,
+          null
+        ]
+      ],
+      "terminals": [
+        "1/L1",
+        "2/T1"
+      ],
+      "terminalPositions": [
+        [
+          0.1836,
+          0.1426
+        ],
+        [
+          0.769,
+          0.1426
+        ]
+      ]
+    },
+    "render": {
+      "file": "parts/carlo-gavazzi-ram1a23d25.webp",
+      "widthPx": 558,
+      "heightPx": 719,
+      "pxPerMm": 12.009,
+      "indicators": [
+        {
+          "rectPx": [
+            144.5,
+            446.0,
+            21.6,
+            21.6
+          ],
+          "color": [
+            40,
+            220,
+            70
+          ],
+          "drive": "channel",
+          "channel": 1
+        }
+      ]
+    },
+    "revision": 1,
+    "partTypes": [
+      "RelayOutput"
+    ],
+    "categories": [
+      "switching-ssr"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "pinLabelsLeftToRight",
+          "logicVoltage",
+          "relay",
+          "mainsSwitch",
+          "render"
+        ],
+        "ref": "https://www.gavazziautomation.com/fileadmin/images/PIM/DATASHEET/ENG/RAM1A.pdf"
+      },
+      {
+        "facts": [
+          "label",
+          "manufacturer"
+        ],
+        "ref": "https://www.gavazziautomation.com/en-ca/product/RAM1A23D25"
+      },
+      {
+        "facts": [
+          "mainsSwitch"
+        ],
+        "ref": "Omron, Technical Guide for Solid State Relays (CSM_SSR_TG_E_4_1), Capacitive Load: limit the charge current to less than half the withstand surge current"
+      }
+    ],
+    "copy": {
+      "summary": "25 A zero-cross panel SSR, AC only, 3-32 VDC in",
+      "wiringNote": "Wire A1+ to a GPIO and A2- to GND. 1/L1 and 2/T1 switch the bank's mains feed: that wiring is for a licensed electrician, inside an enclosure, with an upstream breaker.",
+      "optionLabel": "Carlo Gavazzi RAM1A23D25 panel SSR",
+      "optionOrder": 6
+    },
+    "pads": [
+      {
+        "label": "A2-",
+        "xPx": 121.2,
+        "yPx": 606.7
+      },
+      {
+        "label": "A1+",
+        "xPx": 419.3,
+        "yPx": 606.7
+      }
+    ],
+    "padHoleRadiusPx": 7,
+    "supplyRail": "none"
+  },
   "dfplayer-mini": {
     "manifestVersion": 1,
     "partId": "dfplayer-mini",
@@ -2137,6 +2322,154 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "channels": 2,
       "inputKind": "line"
     }
+  },
+  "finder-22-44-0-024-4310": {
+    "manifestVersion": 1,
+    "partId": "finder-22-44-0-024-4310",
+    "label": "Finder 22.44 contactor, 40 A, 24 V coil (22.44.0.024.4310)",
+    "category": "switching-power",
+    "dimensionsMm": {
+      "width": 53.5,
+      "height": 95.8
+    },
+    "manufacturer": "Finder 22.44.0.024.4310",
+    "logicVoltage": "none; a 24 V AC/DC coil, switched by a relay channel or a MOSFET channel",
+    "pinLabelsLeftToRight": [
+      "A1",
+      "A2"
+    ],
+    "notes": [
+      "Modular installation contactor, 4 NO, 40 A AC-7a, AgSnO2 contacts for high-inrush loads, maximum peak current 176 A, 1000 W of 230 V LED lamps. Its contacts close at any point of the mains cycle.",
+      "Coil A1-A2: 24 V AC/DC, 6 W, about 250 mA, operating from 20.4 to 26.4 V; it has its own varistor. Feed it from a separate 24 V supply that this contactor does not switch, through a relay channel's COM and NO or a MOSFET channel rated for 24 V.",
+      "Mechanical indicator window on the front shows when the contacts are closed. 17 W lost at rated current: leave a 9 mm gap after three side by side at 40 C.",
+      "Short-circuit backup 63 A gL/gG fuse, 3 kA conditional short-circuit current.",
+      "Mains voltage can kill. Mains wiring must be done by a licensed electrician to local code, inside an enclosure, with an upstream breaker."
+    ],
+    "mainsSwitch": {
+      "kind": "contactor",
+      "maxLoadVac": 400,
+      "continuousA": 40,
+      "continuousAmbientC": 55,
+      "continuousBasis": "AC-7a rated current, to 55 C with at most two side by side (three at 40 C)",
+      "surgePeakA": 176,
+      "surgeBasis": "maximum-peak",
+      "turnOn": "random",
+      "snubber": "not-applicable",
+      "lampLedW": 1000,
+      "terminals": [
+        "1",
+        "3",
+        "5",
+        "7",
+        "2",
+        "4",
+        "6",
+        "8"
+      ],
+      "terminalPositions": [
+        [
+          0.1384,
+          0.1369
+        ],
+        [
+          0.3414,
+          0.1369
+        ],
+        [
+          0.6514,
+          0.1369
+        ],
+        [
+          0.8562,
+          0.1369
+        ],
+        [
+          0.1384,
+          0.8005
+        ],
+        [
+          0.3414,
+          0.8005
+        ],
+        [
+          0.6514,
+          0.8005
+        ],
+        [
+          0.8562,
+          0.8005
+        ]
+      ]
+    },
+    "contactor": {
+      "poles": 4,
+      "contacts": "4 NO, AgSnO2, 3 mm contact gap, double break",
+      "coilVoltageV": 24,
+      "coilKind": "ac-dc",
+      "coilCurrentMa": 250,
+      "coilOperateMinV": 20.4,
+      "coilOperateMaxV": 26.4,
+      "coilPowerW": 6,
+      "coilSuppression": "varistor",
+      "coilTerminals": [
+        "A1",
+        "A2"
+      ]
+    },
+    "render": {
+      "file": "parts/finder-22-44-0-024-4310.webp",
+      "widthPx": 662,
+      "heightPx": 1170,
+      "pxPerMm": 12.0
+    },
+    "revision": 1,
+    "partTypes": [
+      "Contactor"
+    ],
+    "categories": [
+      "switching-contactors"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "pinLabelsLeftToRight",
+          "logicVoltage",
+          "contactor",
+          "mainsSwitch",
+          "render"
+        ],
+        "ref": "https://cdn.findernet.com/app/uploads/S22EN.pdf"
+      },
+      {
+        "facts": [
+          "label",
+          "manufacturer"
+        ],
+        "ref": "https://uk.rs-online.com/web/p/contactors/8002843"
+      }
+    ],
+    "copy": {
+      "summary": "40 A, 4 NO, 176 A peak, 24 V AC/DC coil",
+      "wiringNote": "A relay or Power Switch channel switches the 24 V coil on A1 and A2. The 1 to 8 terminals switch the bank's mains feed: that wiring is for a licensed electrician, inside an enclosure, with an upstream breaker.",
+      "optionLabel": "Finder 22.44 contactor, 24 V coil",
+      "optionOrder": 1
+    },
+    "pads": [
+      {
+        "label": "A1",
+        "xPx": 330.7,
+        "yPx": 128.3
+      },
+      {
+        "label": "A2",
+        "xPx": 331.6,
+        "yPx": 969.4
+      }
+    ],
+    "padHoleRadiusPx": 7,
+    "supplyRail": "none"
   },
   "generic-300w-9a-buck-module": {
     "manifestVersion": 1,
@@ -5563,7 +5896,31 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
           0.7463,
           0.0469
         ]
-      ]
+      ],
+      "acInput": {
+        "currentA": [
+          [
+            115,
+            6.8
+          ],
+          [
+            230,
+            3.4
+          ]
+        ],
+        "inrushPeakA": [
+          [
+            115,
+            60
+          ],
+          [
+            230,
+            60
+          ]
+        ],
+        "basis": "typical",
+        "efficiency": 0.85
+      }
     },
     "render": {
       "file": "parts/mean-well-lrs-350-12.webp",
@@ -5693,7 +6050,31 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
           0.7463,
           0.0469
         ]
-      ]
+      ],
+      "acInput": {
+        "currentA": [
+          [
+            115,
+            6.8
+          ],
+          [
+            230,
+            3.4
+          ]
+        ],
+        "inrushPeakA": [
+          [
+            115,
+            60
+          ],
+          [
+            230,
+            60
+          ]
+        ],
+        "basis": "typical",
+        "efficiency": 0.835
+      }
     },
     "render": {
       "file": "parts/mean-well-lrs-350-5.webp",
@@ -8623,6 +9004,17 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
         "CTR2"
       ]
     },
+    "mainsSwitch": {
+      "kind": "ssr",
+      "maxLoadVac": 264,
+      "continuousA": 2,
+      "continuousAmbientC": 25,
+      "continuousBasis": "G3MC-202P load current at 25 C; it falls as the ambient rises",
+      "surgePeakA": 30,
+      "surgeBasis": "non-repetitive",
+      "turnOn": "zero-cross",
+      "snubber": "integrated"
+    },
     "render": {
       "file": "parts/seeed-grove-2ch-ssr.webp",
       "widthPx": 592,
@@ -8683,7 +9075,8 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
         "facts": [
           "dimensionsMm",
           "logicVoltage",
-          "relay"
+          "relay",
+          "mainsSwitch"
         ],
         "ref": "https://files.seeedstudio.com/wiki/Grove-Solid_State_Relay_V2/res/G3MC202p.pdf"
       }

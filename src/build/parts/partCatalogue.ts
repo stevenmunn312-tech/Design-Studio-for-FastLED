@@ -685,6 +685,80 @@ export interface PartPowerSupplySpec {
   terminals: string[]
   /** Terminal centres as [x, y] ratios within the uncropped render, aligned with `terminals`. */
   terminalPositions?: Array<[number, number]>
+  /** The datasheet's mains-side figures, when it states them. Absent: unknown. */
+  acInput?: PartPowerSupplyAcInput
+}
+
+/**
+ * A supply's AC input as its datasheet prints it, at each mains voltage it
+ * names: steady input current at full load and the peak inrush on switch-on.
+ * `basis` says whether the figures are typical or maximum; a typical figure is
+ * never treated as a limit the supply stays under.
+ */
+export interface PartPowerSupplyAcInput {
+  /** [VAC, A rms] pairs. */
+  currentA: Array<[number, number]>
+  /** [VAC, A peak] pairs. */
+  inrushPeakA: Array<[number, number]>
+  basis: 'typical' | 'maximum'
+  /** Full-load efficiency, the model's own datasheet figure; input watts are output watts over it. */
+  efficiency?: number
+}
+
+/**
+ * A device that switches the mains feed of a supply bank: a panel-mount SSR
+ * (a relay part) or a contactor. Its ratings are what the AC plan
+ * (`build/power/mainsBanks.ts`) checks the bank's steady and inrush current
+ * against.
+ */
+export interface PartMainsSwitchSpec {
+  kind: 'ssr' | 'contactor'
+  /** Highest mains voltage the load side takes, in VAC rms. */
+  maxLoadVac: number
+  /** Continuous load current per channel, in A rms, at `continuousAmbientC`. */
+  continuousA: number
+  /** The ambient the continuous rating holds to, in C. */
+  continuousAmbientC: number
+  /** How the datasheet qualifies the continuous rating, in its terms. */
+  continuousBasis: string
+  /** Peak current the switch survives at switch-on, in A. */
+  surgePeakA: number
+  /**
+   * `non-repetitive`: an SSR's one-cycle surge rating, which a load that surges
+   * every time it is switched may use only half of. `maximum-peak`: a
+   * contactor's stated maximum making peak, used as it stands.
+   */
+  surgeBasis: 'non-repetitive' | 'maximum-peak'
+  /** Zero cross turns on at a voltage zero; random closes anywhere in the cycle. */
+  turnOn: 'zero-cross' | 'random'
+  /** Whether the output carries its own snubber; contacts need none. */
+  snubber: 'integrated' | 'none' | 'not-applicable'
+  /**
+   * Heatsink thermal resistance needed at a 40 C ambient, as [load A, C/W]
+   * rows from the datasheet; null where it needs no heatsink.
+   */
+  heatsinkAt40C?: Array<[number, number | null]>
+  /** The maker's rating for 230 V LED lamps, in W, where it gives one. */
+  lampLedW?: number
+  /** Mains terminals as printed, and their centres on the render as [x, y] ratios. */
+  terminals?: string[]
+  terminalPositions?: Array<[number, number]>
+}
+
+/** A contactor's coil, which a relay channel or a MOSFET channel switches. */
+export interface PartContactorSpec {
+  poles: number
+  contacts: string
+  coilVoltageV: number
+  /** `ac-dc` coils take either; the plan feeds them DC. */
+  coilKind: 'ac' | 'dc' | 'ac-dc'
+  coilCurrentMa: number
+  coilOperateMinV: number
+  coilOperateMaxV: number
+  coilPowerW: number
+  /** What the coil carries against its own switch-off spike. */
+  coilSuppression: 'varistor' | 'diode' | 'none'
+  coilTerminals: [string, string]
 }
 
 export type CellChemistry = 'li-ion' | 'lifepo4'
@@ -878,6 +952,10 @@ export interface PartCatalogueEntry {
   powerConverter?: PartPowerConverterSpec
   /** Present exactly on enclosed mains power supplies. */
   powerSupply?: PartPowerSupplySpec
+  /** Present on parts rated to switch a supply bank's mains feed (SSRs and contactors). */
+  mainsSwitch?: PartMainsSwitchSpec
+  /** Present exactly on contactors. */
+  contactor?: PartContactorSpec
   /** Present exactly on individual battery cells. */
   batteryCell?: PartBatteryCellSpec
   /** Present exactly on protection, balance, charger and pack-output boards. */

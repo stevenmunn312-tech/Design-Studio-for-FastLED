@@ -1077,6 +1077,34 @@ Unless a future row says otherwise, treat the following as experimental:
   channels held off through reset and setup, each channel switching on its
   own, the off-state leakage observable or measured, and a DC load confirmed
   not to turn off.
+- **Switched supply banks (AC plan).** A `PowerSupply` may name the relay
+  channel or contactor that switches its mains feed (Switched by). The Build
+  Diagram, connection list, parts list and Graph Health then check the bank's
+  input current and switch-on inrush, from the supplies' datasheets, against
+  the switch and the upstream breaker the user declares. Only the Mean Well
+  LRS-350-5 and LRS-350-12 carry AC figures; a supply typed off its label is
+  reported as unknown. The figures are the datasheet's typical ones scaled to
+  ±10% mains, not measurements. The sheet labels mains terminals and routes
+  no mains wiring. Experimental: no bank has been switched on a bench, and the
+  HW-14 electrical review has not covered it. See
+  [power conversion](../plans/power-conversion-and-protection.md#ac-side-switched-supply-banks-experimental-2026-11-30).
+- **Carlo Gavazzi RAM1A23D25 panel SSR.** A one-channel `RelayOutput` part:
+  zero cross, AC only, 25 A on a heatsink, 325 A non-repetitive surge, built-in
+  snubber, 3-32 VDC control that picks up at 2.5 V, so A1+ takes a GPIO
+  directly and A2- goes to ground. Firmware is the relay path, active-high;
+  the [mains-switch fixture](../reports/compile/ssr-compile-checks.md) is
+  generated but not yet compiled. Graduating it needs a dated row naming the
+  board/FQBN and GPIO, the output held off through reset and setup, the LED
+  following the channel, and a resistive test load switched by an
+  electrician-wired bank, with the heatsink the plan names and the relay's
+  case temperature after an hour at the bank's current.
+- **Finder 22.44.0.024.4310 contactor.** A hardware-only `Contactor` with no
+  firmware: a relay channel or a Power Switch channel rated for 24 V switches
+  its 24 V AC/DC coil (250 mA). Software coverage only. Graduating it needs a
+  dated row naming the driving channel and the coil supply, the coil measured
+  at 24 V while pulled in, the front indicator following the channel through
+  reset, setup and switching, and, separately and wired by an electrician, the
+  two-supply bank switched on and off without the breaker tripping.
 - **INA219 power monitoring.** The Adafruit INA219 (`PowerMonitorInput`) is
   software coverage only; no reading has been compared with a meter on any
   board. Its generated sketch compiles for `esp32:esp32:esp32` on arduino-cli

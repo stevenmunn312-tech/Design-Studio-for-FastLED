@@ -1,0 +1,50 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "Contactor"
+  ],
+  "categories": [
+    "switching-contactors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "contactor",
+        "mainsSwitch",
+        "render"
+      ],
+      "ref": "https://cdn.findernet.com/app/uploads/S22EN.pdf"
+    },
+    {
+      "facts": [
+        "label",
+        "manufacturer"
+      ],
+      "ref": "https://uk.rs-online.com/web/p/contactors/8002843"
+    }
+  ],
+  "copy": {
+    "summary": "40 A, 4 NO, 176 A peak, 24 V AC/DC coil",
+    "wiringNote": "A relay or Power Switch channel switches the 24 V coil on A1 and A2. The 1 to 8 terminals switch the bank's mains feed: that wiring is for a licensed electrician, inside an enclosure, with an upstream breaker.",
+    "optionLabel": "Finder 22.44 contactor, 24 V coil",
+    "optionOrder": 1
+  },
+  "pads": [
+    {
+      "label": "A1",
+      "xPx": 330.7,
+      "yPx": 128.3
+    },
+    {
+      "label": "A2",
+      "xPx": 331.6,
+      "yPx": 969.4
+    }
+  ],
+  "padHoleRadiusPx": 7,
+  "supplyRail": "none"
+}

@@ -471,7 +471,8 @@ export function analogAudioPads(item: HardwareManifestItem, direction: 'in' | 'o
 // `+12V` is the supply terminal on the large analog power amplifiers, and
 // `3V3D` the WIZ850io's digital 3.3 V supply, and `3.3V` the MIDI FeatherWing's.
 const POWER_PAD_LABELS = ['VIN', '+5V', '5V', 'VCC', 'VDD', 'VS', '3V3', '3V3D', '3.3V', '3V', 'V+', '+', '+12V']
-const GROUND_PAD_LABELS = ['GND', 'G', '0V', '-']
+// A2- is a panel SSR's DC control-input negative, which joins the controller ground.
+const GROUND_PAD_LABELS = ['GND', 'G', '0V', '-', 'A2-']
 
 /**
  * The pad that picks which I2S slot a MEMS microphone talks in, tied low for
@@ -531,7 +532,8 @@ function padIndexByLabel(item: HardwareManifestItem, wanted: readonly string[], 
  * switch matrix: it has no supply and no ground, only its eight matrix lines.
  */
 export function peripheralHasGround(item: HardwareManifestItem): boolean {
-  return item.kind !== 'keypad-input'
+  // A contactor's coil returns to its own coil supply, never the controller ground.
+  return item.kind !== 'keypad-input' && item.kind !== 'contactor'
 }
 
 export function peripheralPowerPadIndex(item: HardwareManifestItem): number | null {
@@ -1306,6 +1308,7 @@ export function peripheralTitleBoxes(layout: ItemLayout): PartTitleBox[] {
 function peripheralHasCaption(item: HardwareManifestItem): boolean {
   if (item.kind === 'dmx-input') return true
   if (powerSwitchStripLeads(item) !== null) return true
+  if (mainsSwitchCaption(item) !== null) return true
   if (item.facts.stage === 'power' && (item.facts.feed === 'dac' || item.facts.feed === 'dfPlayer')) return true
   const partId = item.facts.partId
   return typeof partId === 'string' && sharedPadsAcrossBoards(partId).length > 0
@@ -1317,6 +1320,33 @@ function peripheralHasCaption(item: HardwareManifestItem): boolean {
  */
 export function powerSwitchStripLeads(item: HardwareManifestItem): string | null {
   return item.kind === 'power-switch-output' && typeof item.facts.stripLeads === 'string' ? item.facts.stripLeads : null
+}
+
+/**
+ * The caption over a mains switch or a coil driver: the bank's currents and
+ * breaker on a switch feeding supplies, else the coil a channel drives. The
+ * mains side itself is never routed on the sheet (docs/plans/power-conversion-and-protection.md).
+ */
+export function mainsSwitchCaption(item: HardwareManifestItem): string | null {
+  if (typeof item.facts.mainsCaption === 'string') return item.facts.mainsCaption
+  if (typeof item.facts.coilCaption === 'string' && powerSwitchStripLeads(item) === null) return item.facts.coilCaption
+  return null
+}
+
+/**
+ * A mains switch's own mains terminals, placed on its render, when it feeds a
+ * bank. Drawn as labelled terminals only: no conductor leaves them.
+ */
+export function mainsTerminalPoints(layout: ItemLayout): Array<{ label: string; x: number; y: number }> {
+  if (typeof layout.item.facts.mainsCaption !== 'string') return []
+  const partId = String(layout.item.facts.partId ?? '')
+  const spec = partById(partId)?.mainsSwitch
+  const box = fittedRenderBox(partId)
+  if (!spec?.terminals || !spec.terminalPositions || !box) return []
+  return spec.terminals.flatMap((label, index) => {
+    const ratio = spec.terminalPositions?.[index]
+    return ratio ? [{ label, x: layout.x + box.offsetX + (ratio[0] * box.width), y: layout.y + box.offsetY + (ratio[1] * box.height) }] : []
+  })
 }
 
 /** How far a peripheral's title ink reaches above its picture. */

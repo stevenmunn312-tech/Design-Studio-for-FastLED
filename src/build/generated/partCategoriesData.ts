@@ -63,6 +63,7 @@ export const PART_CATEGORIES_DATA: readonly PartCategoryDefinition[] = [
   {"id": "switching-relays", "label": "Relays", "order": 1, "parent": "power-switching"},
   {"id": "switching-ssr", "label": "Solid-state relays", "order": 2, "parent": "power-switching"},
   {"id": "switching-mosfet", "label": "MOSFET switches", "order": 3, "parent": "power-switching"},
+  {"id": "switching-contactors", "label": "Contactors", "order": 5, "parent": "power-switching"},
   {"id": "switching-drivers", "label": "Drivers", "order": 4, "parent": "power-switching"},
   {"id": "switching-darlington-drivers", "label": "Darlington drivers", "order": 1, "parent": "switching-drivers"},
   {"id": "switching-pwm-drivers", "label": "PWM drivers", "order": 2, "parent": "switching-drivers"},
