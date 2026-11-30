@@ -94,21 +94,18 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
 **Release**
 
 - [x] Changelog, support matrix rows, README module count, version 1.0.5.
-- [x] Tag `v1.0.5` (`1a6d6b3f7`) and build the packages with the Desktop
-  Packages workflow (Steve's go-ahead, 2026-11-30): run 46437344032, all four
-  platforms; macOS Apple Silicon needed a rerun after GitHub had no runner.
-  Downloaded and checksum-verified to `artifacts/release-1.0.5`.
-- [x] WACK on the v1.0.5 MSIX: pass (Steve, 2026-12-01); SHA-256
-  `d489e109…c73657d5`.
-- [x] Pre-release compile matrix on GitHub against `v1.0.5` (Steve's request,
-  2026-12-01): run 46441092923, 77 of 77 legs pass (72 arduino-cli 1.5.1, 5
-  fbuild 2.5.56), six Windows runners, about three runner-hours in total.
-  It proves the legs in `prerelease-legs.json`, not every board family's
-  pattern code.
-- [x] Smoke test the Store package on a new account with long paths off
-  ([clean-machine smoke test](docs/release/clean-machine-smoke-test.md)):
-  pass (Steve, 2026-12-01): Juggle uploaded, the library part downloaded, and
-  search with x worked.
+- [x] First build of `v1.0.5` at `1a6d6b3f7` (2026-12-01): packages (run
+  46437344032), WACK and the Store-package smoke test all passed, and the
+  pre-release compile matrix passed 77 of 77 on GitHub (run 46441092923,
+  Steve's request). Never published. The smoke test showed a new project
+  building for the classic ESP32 with an ESP32-S3 plugged in, so the tag was
+  moved to take the wrong-board check (Steve, 2026-12-01).
+- [x] Wrong-board check: Upload asks an Espressif board what chip it is
+  before building (`/api/serial/chip`); answered ESP32-S3 in 1.6 s on Steve's
+  board. The matrix result stands: no firmware generation changed.
+- [ ] Rebuild the packages from the moved `v1.0.5` tag, WACK on the new MSIX.
+- [ ] Smoke test the rebuilt Store package on a new account with long paths
+  off, including the wrong-board stop.
 - [ ] Publish: GitHub release, website links, Microsoft Store submission.
 
 ## Halted 2026-11-23: release blocker
