@@ -608,6 +608,20 @@ Unless a future row says otherwise, treat the following as experimental:
   rebuilt. Graduating each needs a dated row that uploads from Studio, drives
   an LED output on the profile's default data pin, uses a part on the default
   I2C pair, and compares the Build Diagram with the board in hand.
+- **The first post-v1.0.5 board profiles**: Raspberry Pi Pico 2
+  (`raspberry-pi-pico-2`) and Pico 2 W (`raspberry-pi-pico-2-w`), Arduino Uno
+  R3 SMD (`arduino-uno-r3-smd`), Arduino UNO R4 Minima
+  (`arduino-uno-r4-minima`) and UNO R4 WiFi (`arduino-uno-r4-wifi`), LOLIN C3
+  Mini V2.1.0 (`lolin-c3-mini`), Espressif ESP32-C3-DevKitM-1
+  (`esp32-c3-devkitm-1`), Seeed XIAO ESP32C6 (`seeed-xiao-esp32c6`) and
+  Adafruit ESP32 Feather V2 (`adafruit-feather-esp32-v2`), authored
+  2026-11-30 from the makers' pinouts and core variants. No compile was run
+  for this batch, and none has run on a board here. The UNO R4 boards take
+  6-24 V on VIN. The Build Diagram lands wires on measured pads for eight of
+  them, each pad checked against its drilled hole; the Feather V2 picture
+  draws 13 + 15 header pads where Adafruit's board has 12 + 16, so it uses the
+  generic schematic until its model is rebuilt. Graduating each needs the
+  same dated row as the v1.0.5 profiles.
 - **Custom boards** (Hardware → Custom board). A user-defined header map on
   a reviewed ESP32 or ESP32-S3 build template is a schematic: its labels,
   pad positions and supply pads are the user's declarations, and no custom

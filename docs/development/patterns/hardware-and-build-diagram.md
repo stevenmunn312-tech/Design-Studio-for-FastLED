@@ -92,9 +92,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `railAnchorPoints` with the package's per-pad Y list; the Uno also sets
   `establishesScale: false`.
 - Check the render's header layout against the maker's pinout before giving it
-  a `CONTROLLER_SPECS` entry. The Mega 2560 and Feather ESP32-S3 models draw
-  headers the real boards do not have, so their authored profiles stay on the
-  generic schematic until the models are rebuilt.
+  a `CONTROLLER_SPECS` entry. The Mega 2560 and Feather ESP32-S3 models drew
+  headers the real boards do not have until they were rebuilt; the Feather
+  ESP32 V2 model still does (13 + 15 pads for Adafruit's 12 + 16), so its
+  authored profile stays on the generic schematic. Derive `imageWidthMm` as
+  800 / (pad pitch in source px / pitch in mm); it reproduces every shipped
+  entry. Sample the render's alpha at each pad centre: it must sit in a
+  see-through hole, and the hole's area-equivalent radius is `holeRadiusPx`.
 - Check a clone board's rail order against a photo of the component side.
   Pinout images are often of the underside with USB at the top, and copying
   one without turning it over reverses both rails; the ESP32-C3 Super Mini

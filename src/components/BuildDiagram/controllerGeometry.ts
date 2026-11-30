@@ -231,6 +231,25 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     usbPoint: { x: 400, y: 1961.995 },
     shortLabel: 'Pico W',
   },
+  // The Pico 2 and Pico 2 W share the Pico W's footprint and pad positions.
+  'raspberry-pi-pico-2': {
+    href: boardRenderSrc('raspberry-pi-pico-2'),
+    sourceWidth: 800, sourceHeight: 2126, imageWidthMm: 21.3198,
+    leftPinX: 57.7829, rightPinX: 742.2171, firstPinY: 57.8122, lastPinY: 1868.7112,
+    pinsPerRail: 20, holeRadiusPx: 18.6, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-16', ground: 'right-17' },
+    usbPoint: { x: 400, y: 1961.995 },
+    shortLabel: 'Pico 2',
+  },
+  'raspberry-pi-pico-2-w': {
+    href: boardRenderSrc('raspberry-pi-pico-2-w'),
+    sourceWidth: 800, sourceHeight: 2126, imageWidthMm: 21.3198,
+    leftPinX: 57.7829, rightPinX: 742.2171, firstPinY: 57.8122, lastPinY: 1868.7112,
+    pinsPerRail: 20, holeRadiusPx: 18.6, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-16', ground: 'right-17' },
+    usbPoint: { x: 400, y: 1961.995 },
+    shortLabel: 'Pico 2 W',
+  },
   // 24 + 24 on a 112.571px pitch.
   'teensy-4-1': {
     href: boardRenderSrc('teensy-4-1'),
@@ -356,6 +375,101 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     powerAnchors: { v3v3: 'right-11', ground: 'left-15' },
     usbPoint: { x: 171.273, y: 1036.024 },
     shortLabel: 'Arduino Uno R3',
+  },
+  // The SMD board's headers sit exactly where the socketed board's do.
+  'arduino-uno-r3-smd': {
+    href: boardRenderSrc('arduino-uno-r3-smd'),
+    sourceWidth: 800, sourceHeight: 1125, imageWidthMm: 54.2131,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 7.4, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 44.367, [
+        175.156, 212.6376, 250.1192, 287.6009, 325.0825, 362.5642, 400.0458, 437.5275,
+        512.4907, 549.9724, 587.4541, 624.9357, 662.4173, 699.899, 737.3807, 774.8623, 812.3439, 849.8256,
+      ]),
+      ...railAnchorPoints('right', 755.633, [
+        250.1192, 287.6009, 325.0825, 362.5642, 400.0458, 437.5275,
+        512.4907, 549.9724, 587.4541, 624.9357, 662.4173, 699.899, 737.3807, 774.8623,
+      ]),
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-11', ground: 'left-15' },
+    usbPoint: { x: 171.273, y: 1036.024 },
+    shortLabel: 'Arduino Uno R3 SMD',
+  },
+  // 8 + 8 on the D1 Mini footprint, rails 22.86 mm apart.
+  'lolin-c3-mini': {
+    href: boardRenderSrc('lolin-c3-mini'),
+    sourceWidth: 800, sourceHeight: 1136, imageWidthMm: 29.2284,
+    leftPinX: 87.1539, rightPinX: 712.8461, firstPinY: 232.2994, lastPinY: 718.9489,
+    pinsPerRail: 8, holeRadiusPx: 13.6, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-8', ground: 'right-7' },
+    usbPoint: { x: 400, y: 995.666 },
+    shortLabel: 'LOLIN C3 Mini',
+  },
+  // Espressif's J1 and J3, 15 + 15 on a 79.0px pitch sharing rows.
+  'esp32-c3-devkitm-1': {
+    href: boardRenderSrc('esp32-c3-devkitm-1'),
+    sourceWidth: 800, sourceHeight: 1539, imageWidthMm: 25.7215,
+    leftPinX: 44.5, rightPinX: 755.5, firstPinY: 221.8651, lastPinY: 1327.8652,
+    pinsPerRail: 15, holeRadiusPx: 14.9, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-2', ground: 'right-15' },
+    usbPoint: { x: 400, y: 1425.06 },
+    shortLabel: 'ESP32-C3-DevKitM-1',
+  },
+  // 7 + 7, the XIAO footprint.
+  'seeed-xiao-esp32c6': {
+    href: boardRenderSrc('seeed-xiao-esp32c6'),
+    sourceWidth: 800, sourceHeight: 1195, imageWidthMm: 18.0711,
+    leftPinX: 62.6652, rightPinX: 737.3348, firstPinY: 133.6712, lastPinY: 808.3409,
+    pinsPerRail: 7, holeRadiusPx: 22.0, leftPrefix: 'left', rightPrefix: 'right',
+    powerAnchors: { v3v3: 'left-5', ground: 'left-6' },
+    usbPoint: { x: 400, y: 1011.76 },
+    shortLabel: 'XIAO ESP32C6',
+  },
+  // The UNO R4 boards keep the R3 shield headers, breaks included; their own
+  // models put each pad within a pixel of the R3's.
+  'arduino-uno-r4-minima': {
+    href: boardRenderSrc('arduino-uno-r4-minima'),
+    sourceWidth: 800, sourceHeight: 1126, imageWidthMm: 54.1522,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 7.4, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 43.967, [
+        175.2202, 212.744, 250.2678, 287.7917, 325.3154, 362.8393, 400.3631, 437.8869,
+        512.9345, 550.4583, 587.9821, 625.506, 663.0298, 700.5536, 738.0774, 775.6012,
+        813.125, 850.6488,
+      ]),
+      ...railAnchorPoints('right', 756.033, [
+        250.2678, 287.7917, 325.3154, 362.8393, 400.3631, 437.8869, 512.9345, 550.4583,
+        587.9821, 625.506, 663.0298, 700.5536, 738.0774, 775.6012,
+      ]),
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-11', ground: 'left-15' },
+    usbPoint: { x: 171.016, y: 1036.909 },
+    shortLabel: 'Arduino UNO R4 Minima',
+  },
+  'arduino-uno-r4-wifi': {
+    href: boardRenderSrc('arduino-uno-r4-wifi'),
+    sourceWidth: 800, sourceHeight: 1126, imageWidthMm: 54.1522,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 7.4, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 43.967, [
+        175.2202, 212.744, 250.2678, 287.7917, 325.3154, 362.8393, 400.3631, 437.8869,
+        512.9345, 550.4583, 587.9821, 625.506, 663.0298, 700.5536, 738.0774, 775.6012,
+        813.125, 850.6488,
+      ]),
+      ...railAnchorPoints('right', 756.033, [
+        250.2678, 287.7917, 325.3154, 362.8393, 400.3631, 437.8869, 512.9345, 550.4583,
+        587.9821, 625.506, 663.0298, 700.5536, 738.0774, 775.6012,
+      ]),
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-11', ground: 'left-15' },
+    usbPoint: { x: 171.016, y: 1036.909 },
+    shortLabel: 'Arduino UNO R4 WiFi',
   },
   // Rebuilt 2026-11-30 from Arduino's A000067 dimension drawings: the shield
   // rails break between groups, and the 2x18 header crosses the far end, so

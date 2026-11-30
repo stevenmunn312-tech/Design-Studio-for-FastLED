@@ -30,6 +30,15 @@ describe('measured controller renders', () => {
       // Rebuilt 2026-11-30 with their real header layouts.
       'arduino-mega-2560-rev3',
       'adafruit-feather-esp32-s3',
+      // Authored after v1.0.5 from the makers' pinouts.
+      'raspberry-pi-pico-2',
+      'raspberry-pi-pico-2-w',
+      'arduino-uno-r3-smd',
+      'lolin-c3-mini',
+      'esp32-c3-devkitm-1',
+      'seeed-xiao-esp32c6',
+      'arduino-uno-r4-minima',
+      'arduino-uno-r4-wifi',
     ]))
   })
 

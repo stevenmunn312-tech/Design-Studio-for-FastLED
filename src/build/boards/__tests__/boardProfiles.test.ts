@@ -129,6 +129,8 @@ describe('reviewed controller profiles', () => {
     'arduino-nano-esp32', 'wt32-eth01', 'quinled-dig-uno', 'quinled-dig-quad',
     'arduino-uno-r3-dip', 'arduino-nano-classic', 'arduino-mega-2560-rev3', 'espressif-esp32-devkitc-v4-38pin',
     'raspberry-pi-pico', 'teensy-4-0', 'seeed-xiao-esp32c3', 'esp8266-nodemcu-v2-amica', 'adafruit-feather-esp32-s3',
+    'raspberry-pi-pico-2', 'raspberry-pi-pico-2-w', 'arduino-uno-r3-smd', 'lolin-c3-mini', 'esp32-c3-devkitm-1',
+    'seeed-xiao-esp32c6', 'arduino-uno-r4-minima', 'arduino-uno-r4-wifi', 'adafruit-feather-esp32-v2',
   ]
 
   it.each(reviewed)('authors %s rather than taking the generated map', (id) => {
@@ -266,7 +268,7 @@ describe('reviewed controller profiles', () => {
    * The Arduino boards take 7 to 12 V on VIN. Their 5V pin is the regulator's
    * output, which Arduino advises against feeding, so it is not the power input.
    */
-  it.each(['arduino-uno-r3-dip', 'arduino-nano-classic', 'arduino-mega-2560-rev3'])(
+  it.each(['arduino-uno-r3-dip', 'arduino-uno-r3-smd', 'arduino-nano-classic', 'arduino-mega-2560-rev3'])(
     'powers %s through VIN, not its 5V pin',
     (id) => {
       const board = boardProfileById(id)
@@ -356,6 +358,61 @@ describe('reviewed controller profiles', () => {
     expect(boardPinVerdict(feather, 33).standing).toBe('reserved')
   })
 
+  /*
+   * The UNO R4 keeps the R3 shield layout, but VIN feeds a buck converter
+   * rated 6 to 24 V, and the R3's NC pad is BOOT.
+   */
+  it.each(['arduino-uno-r4-minima', 'arduino-uno-r4-wifi'])('maps %s on the R3 headers with its own power pins', (id) => {
+    const r4 = boardProfileById(id)
+    expect(r4?.pins).toHaveLength(32)
+    expect(r4?.pins?.find((pin) => pin.role === 'power-in')).toMatchObject({ label: 'VIN', inputVoltage: { min: 6, max: 24 } })
+    expect(r4?.pins?.find((pin) => pin.anchorId === 'right-14')).toMatchObject({ label: 'BOOT', role: 'reserved' })
+    expect(boardPinForGpio(r4, 14)?.label).toBe('A0 / DAC')
+    expect(boardPinForGpio(r4, 0)?.note).toMatch(/Serial1/)
+  })
+
+  it('maps the XIAO ESP32C6 by GPIO number with its RF switch pins reserved', () => {
+    const xiao = boardProfileById('seeed-xiao-esp32c6')
+    expect(xiao?.pins?.map((pin) => pin.label.split(' ')[0])).toEqual([
+      'D7', 'D8', 'D9', 'D10', '3V3', 'GND', '5V', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0',
+    ])
+    expect(boardPinForGpio(xiao, 22)?.label).toBe('D4 / GPIO22 / SDA')
+    expect(boardPinVerdict(xiao, 3).standing).toBe('reserved')
+    expect(boardPinVerdict(xiao, 14).standing).toBe('reserved')
+  })
+
+  it('maps the LOLIN C3 Mini with the WS2812B pin under caution', () => {
+    const mini = boardProfileById('lolin-c3-mini')
+    expect(mini?.pins).toHaveLength(16)
+    expect(boardPinForGpio(mini, 7)?.anchorId).toBe('right-5')
+    expect(boardPinVerdict(mini, 7).standing).toBe('caution')
+    expect(boardPinVerdict(mini, 9).standing).toBe('reserved')
+  })
+
+  it('maps the C3-DevKitM-1 J1 and J3 headers', () => {
+    const devkit = boardProfileById('esp32-c3-devkitm-1')
+    expect(devkit?.pins).toHaveLength(30)
+    expect(boardPinForGpio(devkit, 2)?.anchorId).toBe('left-4')
+    expect(boardPinForGpio(devkit, 19)?.anchorId).toBe('right-14')
+    expect(devkit?.pins?.find((pin) => pin.role === 'power-in')?.anchorId).toBe('left-14')
+  })
+
+  /*
+   * Adafruit's 12-pin header sits level with the 16-pin header's first twelve
+   * pads. The board picture draws 13 + 15, so the profile follows Adafruit
+   * and says why it has no measured render.
+   */
+  it('maps the Feather ESP32 V2 16- and 12-pin headers', () => {
+    const feather = boardProfileById('adafruit-feather-esp32-v2')
+    expect(feather?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(12)
+    expect(feather?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(16)
+    expect(boardPinForGpio(feather, 22)?.anchorId).toBe('left-1')
+    expect(boardPinForGpio(feather, 37)?.anchorId).toBe('right-1')
+    expect(feather?.pins?.find((pin) => pin.anchorId === 'right-14')).toMatchObject({ label: 'NC', availability: 'unavailable' })
+    expect(boardPinVerdict(feather, 0).standing).toBe('reserved')
+    expect(feather?.caveats.join(' ')).toMatch(/picture/)
+  })
+
   it('maps the Dig-Quad four output terminals and exposed headers', () => {
     const quad = boardProfileById('quinled-dig-quad')
     expect(quad?.pins).toHaveLength(18)
@@ -426,10 +483,10 @@ describe('imported board profiles', () => {
   })
 
   it('keeps imported boards visible while leaving unresolved pins neutral', () => {
-    const feather = BOARD_PROFILES.find((p) => p.id === 'adafruit-feather-esp32-v2')
+    const feather = BOARD_PROFILES.find((p) => p.id === 'adafruit-feather-esp32-s2')
     expect(feather).toBeTruthy()
-    expect(feather?.render?.file).toBe('boards/adafruit-feather-esp32-v2.webp')
-    expect(feather?.pins?.some((pin) => pin.label === 'D14' && pin.gpio === 14)).toBe(true)
+    expect(feather?.render?.file).toBe('boards/adafruit-feather-esp32-s2.webp')
+    expect(feather?.pins?.some((pin) => pin.label === 'D5/GPIO5' && pin.gpio === 5)).toBe(true)
     expect(UNMAPPED_CAPABILITY_IDS).toEqual([])
   })
 

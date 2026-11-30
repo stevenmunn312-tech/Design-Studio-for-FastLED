@@ -64,7 +64,7 @@ release; anything else needs code and a release.
 | 5 | Adafruit Sparkle Motion and Mini renders; Sparkle Motion Stick profile and render | Renders for two existing profiles; one new profile | Profiles were authored 2026-10-09 but draw the generic schematic. The Stick (ESP32 mini module, USB-A) is Adafruit's WLED stick. The full board's I2S mic and IR receiver are fitted hardware. |
 | 6 | Waveshare ESP32-S3-Matrix | Profile, render, and an 8x8 LED output plus QMI8658 IMU as fitted board hardware | About US$9, ESP32-S3 with an onboard 8x8 RGB matrix and a Dout pin. Needs `integratedBoardHardware.ts`, which only covers the CYD panel now, to materialise an LED output. |
 | 7 | Adafruit Feather RP2040 SCORPIO; Pimoroni Plasma 2040 (or Plasma 2350 W) | Profile and render each; depends on the Pico-family build path | Eight and two level-shifted PIO outputs. Both appear in Make:'s 2026 list. |
-| 8 | Exact profiles for already rendered boards | Profiles only | First: Pico 2 W, Uno R4 WiFi, Feather ESP32 V2, Lolin S2 Mini, ESP32-C6 SuperMini, XIAO ESP32-C6. About 37 rendered boards still use generated maps. |
+| 8 | Exact profiles for already rendered boards | Profiles only | First batch done 2026-11-30 (nine boards, below under Additional controller profiles); 32 rendered boards still use generated maps, listed there in batches. |
 | 9 | Closed-list chipset additions: WS2813, SK6822 / APA106 (5 mm and 8 mm through-hole), UCS1903 | Code: `CHIPSET_OPTIONS` entries, then product parts | Each has a FastLED controller class already. APA106 through-hole LEDs are common in costume and sign work. |
 | 10 | KY-040 encoder module, 10 kΩ potentiometer, SSD1306 0.91-inch 128x32 OLED | Encoder and pot likely data only; the 128x32 OLED needs panel geometry | The cheapest everyday controls and the most common small OLED are missing. |
 | 11 | QuinLED Dig-Octa Brainboard-32-8L | Profile, render, Ethernet as a board fact | Eight outputs, Ethernet and micro-SD; power boards are separate. Larger job: do after Dig-Next-2. |
@@ -164,6 +164,29 @@ measured pad.
   models are rebuilt (root todo, v1.0.5 group B). The Uno model's D7-D8 gap
   is drawn as 5.08 mm, where the real board's is about 4.06 mm (160 mil);
   wires still land on the pads it draws.
+- Raspberry Pi Pico 2 and Pico 2 W, Arduino Uno R3 SMD, UNO R4 Minima and UNO
+  R4 WiFi, LOLIN C3 Mini, ESP32-C3-DevKitM-1, XIAO ESP32C6 and Feather ESP32
+  V2: profiles authored 2026-11-30 (first post-v1.0.5 batch). Eight draw their
+  renders with every wire on a measured pad. The Feather V2 model draws 13 +
+  15 pads and a ground below BAT where Adafruit's board has 12 + 16, so it
+  uses the generic schematic until the model is rebuilt.
+
+**Profiles still to author** (generated maps only, 32 boards after the first
+batch). Each needs the maker's pinout checked against its render first.
+
+- Held from batch 1: ESP32-C6 Super Mini. Sources disagree whether GPIO12,
+  13, 21, 22 and 23 are rail pads (as the render draws them) or interior pads
+  (as a component-side photo shows); settle it from a board in hand.
+- Batch 2, ESP32 family: Feather ESP32-S2, QT Py ESP32-S2, ESP32-S2-DevKitC-1,
+  LOLIN S2 Mini (double rails, no manifest pin map), ESP32-C6-DevKitM-1,
+  ESP32-H2-DevKitM-1, ESP32-H2 Super Mini, Feather HUZZAH ESP8266, WEMOS D1 R2.
+- Batch 3, Arduino and SAMD: Leonardo, Micro, SparkFun Pro Micro 5V, Nano
+  Every, Nano 33 IoT, Zero, Feather M0 Express, Feather M4 Express, QT Py M0,
+  Grand Central M4, MatrixPortal M4 (no manifest pin map).
+- Batch 4, the rest: Teensy LC, 3.2 and 3.6; STM32 Blue Pill, WeAct Black
+  Pill F411CE, Nucleo F429ZI and F439ZI; nRF52840 DK, Feather nRF52840
+  Express, XIAO nRF52840; and the ESP32-2432S028R (CYD), whose fitted panel
+  is already integrated hardware.
 
 ## Suggested implementation order
 
