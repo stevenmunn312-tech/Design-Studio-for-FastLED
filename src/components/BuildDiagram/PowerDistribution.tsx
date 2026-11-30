@@ -3,6 +3,7 @@
 import { injectionLocation, type SupplyRecommendation, type ElectricalPlanSummary } from '../../build/power/electricalPlan'
 import { type FuseBlockCircuitCount, fuseBlockAllocations } from '../../build/power/powerDistribution'
 import { injectionCapacitorFor, railNetLabel } from '../../build/power/ledRail'
+import { formatAmps as formatMainsAmps } from '../../build/power/mainsBanks'
 import { partById, partRenderSrc } from '../../build/parts/partCatalogue'
 import { partOptionFor } from '../../build/parts/partOptions'
 import { POWER_SUPPLY_NODE_TYPE } from '../../state/peripherals/powerSupply'
@@ -206,6 +207,25 @@ function supplyTerminalPoints(supply: SupplyRecommendation, psuY: number) {
   }
 }
 
+/**
+ * "SWITCHED BY BANK A CONTACTOR" for a supply in a switched bank, from the AC
+ * plan, with its currents on hover; undefined for a supply on a fixed feed.
+ */
+function switchedMainsFeed(plan: ElectricalPlanSummary, supply: SupplyRecommendation): { label: string; tip: string } | undefined {
+  const nodeId = supply.ownedSupply?.itemId.replace(/^power-supply:/, '')
+  if (!nodeId) return undefined
+  for (const bank of plan.mains?.banks ?? []) {
+    const figures = bank.supplies.find((candidate) => candidate.supplyId === nodeId)
+    if (figures) {
+      return {
+        label: `SWITCHED BY ${bank.title.toUpperCase()}`,
+        tip: `${bank.title} switches this supply's mains feed: ${formatMainsAmps(figures.steadyA)} at ${bank.mainsVac} V, ${formatMainsAmps(figures.inrushA)} peak at switch-on.`,
+      }
+    }
+  }
+  return undefined
+}
+
 /** The mains terminals of a catalogue supply, in the order they leave its block. */
 const MAINS_TERMINALS = ['L', 'N', 'FG'] as const
 
@@ -234,14 +254,18 @@ const MAINS_NOTE_LINE = 12
  * and to the left, and a note beside it says what must be done before it is
  * first plugged in.
  */
-function CatalogueSupplyMains({ supplyId, supply }: {
+function CatalogueSupplyMains({ supplyId, supply, switchedBy }: {
   supplyId: string
   supply: NonNullable<ReturnType<typeof catalogueSupplyTerminals>>
+  /** Which switch feeds this supply's mains, with its figures on hover, when one does. */
+  switchedBy?: { label: string; tip: string }
 }) {
   const { spec } = supply
   const ranges = spec.inputRangesVac.map(([min, max]) => `${min}-${max}`).join(' / ')
+  // The switch rides on the title line: one more line would run the note
+  // into the fuse block's caption below it.
   const lines = [
-    `MAINS SIDE · ${ranges} VAC${spec.inputRangeSwitch ? ' BY SWITCH' : ''}`,
+    `MAINS SIDE · ${ranges} VAC${spec.inputRangeSwitch ? ' BY SWITCH' : ''}${switchedBy ? ` · ${switchedBy.label}` : ''}`,
     'Wire it unplugged: earth FG (green) first, then N (blue) and L (brown). Cover the terminals once live.',
     ...(spec.inputRangeSwitch ? ['Set the 115/230 VAC switch on its side to your mains before it is first plugged in.'] : []),
     `Set +V ADJ. to ${spec.outputV} V with a meter before connecting the LEDs (${spec.outputAdjustMinV}-${spec.outputAdjustMaxV} V).`,
@@ -263,7 +287,10 @@ function CatalogueSupplyMains({ supplyId, supply }: {
     <g data-mains-note={supplyId} transform={`translate(${MAINS_NOTE_X} ${MAINS_NOTE_Y})`}>
       <rect data-sheet="note" width={MAINS_NOTE_WIDTH} height={8 + (lines.length * MAINS_NOTE_LINE)} rx="5" fill="#fff6ef" stroke="#c98a5a" strokeWidth="1.5" />
       {lines.map((line, index) => (
-        <text key={line} x="8" y={14 + (index * MAINS_NOTE_LINE)} className={index === 0 ? styles.physicalSupplyNoteTitle : styles.physicalSupplyNote}>{line}</text>
+        <text key={line} x="8" y={14 + (index * MAINS_NOTE_LINE)} className={index === 0 ? styles.physicalSupplyNoteTitle : styles.physicalSupplyNote}>
+          {line}
+          {index === 0 && switchedBy && <title>{switchedBy.tip}</title>}
+        </text>
       ))}
     </g>
   </g>
@@ -473,7 +500,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
           </circle>
         </>}
 
-        {catalogueSupply && <CatalogueSupplyMains supplyId={supply.id} supply={catalogueSupply} />}
+        {catalogueSupply && <CatalogueSupplyMains supplyId={supply.id} supply={catalogueSupply} switchedBy={switchedMainsFeed(plan, supply)} />}
 
         {supply.converter && terminals.inputPositive && terminals.inputGround && <g data-converter-terminal-labels={supply.id}>
           {[

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fireEvent, render } from '@testing-library/react'
 import HardwarePartBody from '../HardwarePartBody'
-import { PART_FIELDS } from '../../../../build/parts/partFields'
+import { CHANNEL_PICKER_FIELDS, PART_FIELDS } from '../../../../build/parts/partFields'
 import { useGraphStore } from '../../../../state/graphStore'
 import { NODE_LIBRARY } from '../../../../state/nodeLibrary'
 import { isHardwareOnlyNodeType } from '../../../../build/hardware'
@@ -41,6 +41,7 @@ describe('HardwarePartBody', () => {
       const chosenByDropdown = partOptionProperty(definition.type)
       const covered = new Set([
         ...(PART_FIELDS[definition.type] ?? []).map((field) => field.key),
+        ...(CHANNEL_PICKER_FIELDS[definition.type] ?? []),
         ...(chosenByDropdown ? [chosenByDropdown] : []),
       ])
       for (const key of Object.keys(definition.defaultProperties ?? {})) {

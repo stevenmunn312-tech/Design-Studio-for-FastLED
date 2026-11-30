@@ -26,6 +26,8 @@ import {
   peripheralSignalPadIndex,
   peripheralPowerNet,
   powerSwitchStripLeads,
+  mainsSwitchCaption,
+  mainsTerminalPoints,
   peripheralPadRadius,
   PERIPHERAL_RENDER_W,
   PART_CAPTION_GAP,
@@ -97,6 +99,10 @@ export function InputGraphic({ layout, connections, selected }: { layout: ItemLa
   const powerNet = peripheralPowerNet(item)
   const sharedPads = sharedPadsAcrossBoards(String(item.facts.partId ?? ''))
   const stripLeads = powerSwitchStripLeads(item)
+  const mainsCaption = mainsSwitchCaption(item)
+  const mainsTerminals = mainsTerminalPoints(layout)
+  const coilLabels = Array.isArray(item.facts.coilPadLabels) ? item.facts.coilPadLabels as string[] : null
+  const coilTips = Array.isArray(item.facts.coilPadTips) ? item.facts.coilPadTips as string[] : []
   // The photographed modules already draw each plated ring; colour only the
   // drilled hole inside it, at this part's own measured hole size.
   const padRadius = peripheralPadRadius(item)
@@ -137,6 +143,14 @@ export function InputGraphic({ layout, connections, selected }: { layout: ItemLa
       {stripLeads !== null && (
         <text data-rgb-strip-leads={stripLeads} x={x + (PERIPHERAL_RENDER_W / 2)} y={captionY} textAnchor="middle" className={styles.physicalMetaLabel}>
           {`STRIP ${stripLeads}`}
+        </text>
+      )}
+      {/* A switch feeding a supply bank: its currents and breaker. The mains
+          side is never routed here; the statement is on hover and in the lists. */}
+      {mainsCaption !== null && (
+        <text data-mains-caption={mainsCaption} x={x + (PERIPHERAL_RENDER_W / 2)} y={captionY} textAnchor="middle" className={styles.physicalMetaLabel}>
+          {mainsCaption}
+          {typeof item.facts.mainsStatement === 'string' && <title>{item.facts.mainsStatement}</title>}
         </text>
       )}
       {divider && ([
@@ -214,6 +228,30 @@ export function InputGraphic({ layout, connections, selected }: { layout: ItemLa
           <title>GND</title>
         </g>
       )}
+      {/* Mains terminals are labelled where they sit, with no conductor drawn
+          from them: mains wiring is for a licensed electrician. */}
+      {mainsTerminals.map((terminal) => (
+        <g key={terminal.label} data-mains-terminal={terminal.label}>
+          <circle cx={terminal.x} cy={terminal.y} r={padRadius + 1.5} fill="none" stroke="#c98a5a" strokeWidth="2" />
+          <text x={terminal.x} y={terminal.y - padRadius - 4} textAnchor="middle" className={styles.physicalMetaLabel}>{terminal.label}</text>
+          <title>{terminal.label} · mains terminal, not routed here. {String(item.facts.mainsStatement ?? '')}</title>
+        </g>
+      ))}
+      {/* A contactor's coil: each terminal's low-voltage lead and what it meets.
+          A1 leaves past the top edge and A2 past the bottom, clear of the
+          mains screws beside them, then runs out to its label. */}
+      {coilLabels && coilLabels.map((label, padIndex) => {
+        const point = peripheralPadPoint(layout, padIndex)
+        const endX = x + 58
+        const edgeY = point.y < y + (PERIPHERAL_RENDER_H / 2) ? y + 3 : y + PERIPHERAL_RENDER_H - 3
+        return (
+          <g key={label} data-coil-terminal={padLabel(padIndex)}>
+            <HoverWire tip={coilTips[padIndex] ?? label} data-wire={`${item.id}-coil-${padIndex}`} d={`M${point.x} ${point.y}V${edgeY}H${endX}`} className={styles.signalWire} style={{ fill: 'none' }} />
+            <circle cx={point.x} cy={point.y} r={padRadius} className={`${styles.peripheralSignalTerminal} ${styles.photoTerminalFill}`} />
+            <text x={endX - 4} y={edgeY + 3} textAnchor="end" className={styles.physicalMetaLabel}>{label}</text>
+          </g>
+        )
+      })}
       {/* Each numbered GND returns its own channel, so each is drawn as ground. */}
       {peripheralChannelGroundPadIndexes(item).map((padIndex) => (
         <g key={padIndex} data-terminal={`${item.id}-gnd-${padLabel(padIndex)}`}>

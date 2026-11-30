@@ -9,6 +9,7 @@ import { audioProbe, digitalProbe, needsEsp32 } from './probes'
 import { generateSdProbeSketch, SD_PROBE_KIND } from '../../../codegen/sketches/debug/sdProbeSketch'
 import type { DebugProbe } from '../debugProfile'
 import { analogProbe } from './controls'
+import { contactorSpec } from '../../peripherals/contactor'
 
 const logicSupply = (ctx: DebugContext) => `about ${volts(ctx.logicVolts)}, or 5 V if the module’s label asks for it`
 const threeVolt = () => 'about 3.3 V'
@@ -398,6 +399,38 @@ export const RELAY_PROFILE = moduleProfile({
     : []),
 })
 
+// The coil side only: the contactor's load terminals stay disconnected and
+// unpowered, and its coil supply is measured at the supply, not at the part.
+export const CONTACTOR_PROFILE = moduleProfile({
+  nodeTypes: ['Contactor'],
+  commonIssues: [
+    { symptom: 'The contactor never pulls in.', cause: 'Its coil gets less than the 24 V it needs, or the relay or Power Switch channel wired to A1 and A2 is not the one chosen under Coil driven by.', fix: 'Check the coil supply gives 24 V and follow the coil wires in the connection list.' },
+    { symptom: 'It chatters or hums.', cause: 'The driving channel is dimmed, or the coil supply sags when the coil pulls in.', fix: 'Set the Power Switch Level to 1, and use a coil supply rated for at least the coil current.' },
+  ],
+  scopeTips: ['On the driving channel’s input, the level should step cleanly once per switch; a burst of pulses means a dimmed channel.'],
+  inputsOnly: true,
+  isolation: () => ['Leave the contactor’s load side disconnected and unpowered while you test, and judge it by its front indicator window.'],
+  steps: (ctx) => {
+    const coil = contactorSpec(ctx.node.data.properties.partId)
+    return [
+      { id: 'coil-supply', title: 'Coil supply', kind: 'volts', power: 'on', how: 'At the coil supply itself: black probe on its 0 V terminal, red probe on its + terminal.', expect: `about ${volts(coil?.coilVoltageV ?? 24)}` },
+      { id: 'pulls-in', title: 'Coil switching', kind: 'yesno', power: 'on', how: 'Run the project and switch the driving channel on and off.', question: 'Does the indicator in the contactor’s front window change each time?' },
+    ]
+  },
+  findings: (ctx, readings) => {
+    const coil = contactorSpec(ctx.node.data.properties.partId)
+    const supply = num(readings, 'coil-supply')
+    const findings: DebugFinding[] = []
+    if (coil && supply !== undefined && supply < coil.coilOperateMinV) {
+      findings.push({ id: 'coil-supply', tone: 'fault', title: 'The coil supply is too low', detail: `Based on your readings, the coil supply gives ${volts(supply)}; this coil needs at least ${volts(coil.coilOperateMinV)} to pull in.` })
+    }
+    if (yes(readings, 'pulls-in') === false) {
+      findings.push({ id: 'pulls-in', tone: 'fault', title: 'The contactor does not respond', detail: 'Based on your readings, its indicator never changes. Check the driving channel switches (its own LED or click), then the two coil wires on A1 and A2.' })
+    }
+    return findings
+  },
+})
+
 export const POWER_SWITCH_PROFILE = moduleProfile({
   nodeTypes: ['PowerSwitchOutput', 'DarlingtonDriverOutput'],
   commonIssues: [
@@ -482,6 +515,6 @@ export const MODULE_PROFILES = [
   TEMPERATURE_PROFILE, ULTRASONIC_PROFILE, KEYPAD_PROFILE, PRESENCE_PROFILE, TOUCH_SCREEN_PROFILE,
   MIC_PROFILE, LINE_IN_PROFILE, AMPLIFIER_PROFILE, POWER_AMPLIFIER_PROFILE, DFPLAYER_PROFILE,
   SD_CARD_PROFILE, SEGMENT_DISPLAY_PROFILE, SPI_DISPLAY_PROFILE,
-  RELAY_PROFILE, POWER_SWITCH_PROFILE, BUZZER_PROFILE, FAN_PROFILE,
+  RELAY_PROFILE, CONTACTOR_PROFILE, POWER_SWITCH_PROFILE, BUZZER_PROFILE, FAN_PROFILE,
   ETHERNET_PROFILE, DMX_PROFILE, MIDI_PROFILE, VU_METER_PROFILE,
 ]
