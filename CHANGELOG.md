@@ -9,6 +9,65 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+The online parts library is on, the hardware shelf is bigger, and 12 V LEDs
+have a rail of their own. Every hardware addition is experimental until a
+bench run is recorded for it.
+
+### Added
+
+- **Online parts library.** The Hardware shelf lists parts published on
+  `parts.designstudioforfastled.com` beside the bundled ones, in the category
+  each belongs to, with a **Download** button. A downloaded part is checked
+  against the project's signing keys, joins the shelf, and travels inside any
+  project that uses it, so the project opens offline and on another computer.
+  The first library part is the HUB75 panel, 64 × 32 P4. Versions 1.0.0 to
+  1.0.4 cannot download parts.
+- **12 V addressable LEDs.** The Build Diagram and power plan have a 12 V LED
+  rail. New products: WS2815 strip (60 LEDs/m), WS2811 12 V strip (60 LEDs/m)
+  and WS2811 12 mm bullet strings.
+- **LED products:** SK6812 RGBW strip (60 LEDs/m), WS2812B strips at 30 and
+  144 LEDs/m, WS2812B flexible matrices 8 × 32 and 8 × 8, Adafruit NeoPixel
+  Stick (8) and NeoPixel Jewel (7).
+- **Power supplies:** Mean Well LRS-350-5 and LRS-350-12 as exact catalogue
+  parts. A supply that names no part still uses your own figures.
+- **Level shifter:** SN74HCT245, with DIR tied high and unused inputs grounded
+  on the Build Diagram.
+- **Exact board profiles** written from the makers' pinouts, each drawn on the
+  Build Diagram with wires on its real pads:
+  - Arduino Uno R3 (DIP and SMD), Nano, Mega 2560, Leonardo, Micro, Nano
+    Every, Nano 33 IoT, Zero, UNO R4 Minima and UNO R4 WiFi;
+  - Espressif ESP32-DevKitC V4, ESP32-C3-DevKitM-1, ESP32-S2-DevKitC-1,
+    ESP32-C6-DevKitM-1 and ESP32-H2-DevKitM-1; ESP32-C6 and ESP32-H2 Super
+    Mini; LOLIN C3 Mini and S2 Mini; NodeMCU v2 and WEMOS D1 R2;
+  - Adafruit Feather ESP32 V2, ESP32-S2, ESP32-S3, HUZZAH ESP8266, M0
+    Express, M4 Express and nRF52840 Express; QT Py ESP32-S2 and QT Py
+    SAMD21; Grand Central M4;
+  - Raspberry Pi Pico, Pico 2 and Pico 2 W; Teensy LC, 3.2, 3.6 and 4.0;
+  - Seeed XIAO ESP32C3, ESP32C6 and nRF52840; SparkFun Pro Micro 5V; Nordic
+    nRF52840 DK; STM32 Blue Pill, WeAct Black Pill F411CE, Nucleo F429ZI and
+    F439ZI; and the ESP32-2432S028R (CYD).
+- The Adafruit Feather M0 Express is its own upload target.
+- A [hardware catalogue](docs/reference/hardware-catalogue.md) lists every
+  board, LED chipset and part by category.
+
+### Fixed
+
+- Searching the Hardware shelf for a size typed with the letter x, such as
+  `64x64`, found nothing, because the labels write it 64×64.
+- A level shifter carrying fewer than four outputs left its spare inputs
+  floating on the Build Diagram; each is now grounded.
+- Board pictures that drew pins in the wrong place or printed the wrong label
+  were rebuilt from the makers' pinouts. Among them, the QT Py SAMD21 and XIAO
+  nRF52840 pictures had their labels end to end, and the Mega 2560 and Feather
+  ESP32-S3 pictures had the wrong header layout. Every header pin on a board
+  picture is now a see-through hole.
+- The SparkFun Pro Micro 5V builds for its 16 MHz CPU.
+- Start shows the app's icon for the Microsoft Store package.
+
+Known limits: several board pictures draw a USB-C socket where the real board
+has Micro-USB or USB-B (each board's notes say so), and the nRF52840 DK's
+outline and header positions are estimates from Nordic's pinout diagram.
+
 ### Changed
 
 - QuinLED Dig-Quad v3.1: the board no longer offers SDA (GPIO21) and SCL

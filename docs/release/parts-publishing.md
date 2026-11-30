@@ -107,3 +107,6 @@ like any other part. The normal import leaves it out of the app's catalogue.
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
+Steve downloaded the part from the Hardware shelf of a desktop build of
+`main` and placed it on the bench on 2026-11-30. Not covered by that test:
+reopening the project offline, a share link, and a revision update.

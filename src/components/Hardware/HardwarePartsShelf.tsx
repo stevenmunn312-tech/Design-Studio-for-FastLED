@@ -237,7 +237,7 @@ export default function HardwarePartsShelf({
                         />
                       ))}
                     </ul>
-                )}
+                  )}
                 </div>
               )}
             </section>
