@@ -80,7 +80,7 @@ def main() -> int:
     text = build()
     if "--check" in sys.argv:
         current = OUT_TS.read_text(encoding="utf-8") if OUT_TS.is_file() else ""
-        if current != text:
+        if current.replace("\r\n", "\n") != text:  # Git may check it out with CRLF
             print(f"{OUT_TS.relative_to(REPO)} is stale: run scripts/assets/measure-board-holes.py")
             return 1
         print("board render holes are current")
