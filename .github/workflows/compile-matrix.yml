@@ -22,6 +22,9 @@ on:
       only:
         description: Build only legs whose name contains one of these space-separated texts (blank for all)
         default: ""
+      preset:
+        description: Run exactly the legs a preset lists, on both engines (prerelease); blank for none
+        default: ""
       every:
         description: Build every chosen leg, not only those that prove something no other leg does
         type: boolean
@@ -132,12 +135,13 @@ jobs:
           only=()
           for text in ${{ inputs.only }}; do only+=(--only "$text"); done
           if [ "${{ inputs.every }}" = "true" ]; then only+=(--every); fi
+          if [ -n "${{ inputs.preset }}" ]; then only+=(--preset "${{ inputs.preset }}"); fi
           python scripts/compile-fixtures/compile-matrix.py --engine "${{ inputs.engine || 'all' }}" --install-cores             --shard "${{ matrix.shard }}" "${only[@]}"
 
       # Saved by the first shard of a whole-matrix run, and only when no cache
       # of this key exists: a run of a few named legs saves only when asked to
       # with `save_cache`.
-      - if: ${{ always() && (inputs.only == '' || inputs.save_cache) && startsWith(matrix.shard, '1/') && steps.builds.outputs.cache-hit != 'true' }}
+      - if: ${{ always() && ((inputs.only == '' && inputs.preset == '') || inputs.save_cache) && startsWith(matrix.shard, '1/') && steps.builds.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: |
