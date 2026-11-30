@@ -23,6 +23,9 @@ python scripts/assets/import-board-assets.py
 ```
 
 Pass `--only <part-id>[,...]` to the part importer to re-encode just those parts.
+Pass `--library <out-dir>` to build the parts published to the online library
+instead ([parts publishing](../release/parts-publishing.md)); their overlays are
+in `src/build/parts/library/` and they are left out of the bundled catalogue.
 
 Each part's `part.json` holds only measured facts. Everything else a part
 manifest carries is a per-part overlay in the repository,

@@ -1,0 +1,40 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-hub75-panels"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "ledOutput"
+      ],
+      "ref": "https://www.waveshare.com/rgb-matrix-p4-64x32.htm (64 × 32, 4 mm pitch, 256 × 128 mm, 1/16 scan, 5 V, power up to 20 W)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2278 (1/16 scan, 5 V, about 4 A with all LEDs on, which is 1.95 mA a pixel over 2048 pixels; listed as 255 × 127 × 15 mm)"
+    },
+    {
+      "facts": [
+        "render"
+      ],
+      "ref": "Derived from this project's own 64 × 64 P4 panel model, cut to 32 rows"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "HUB75",
+    "supplyVolts": 5,
+    "fullWhiteMa": 1.95,
+    "scan": 16
+  },
+  "copy": {
+    "summary": "64 × 32, 4 mm pitch · HUB75 · 5 V"
+  }
+}

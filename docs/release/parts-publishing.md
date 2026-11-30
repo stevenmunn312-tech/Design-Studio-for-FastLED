@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, no parts published yet · Owner: release · Updated: 2026-11-29
+Status: host and keys set up, one part published · Owner: release · Updated: 2026-11-30
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -56,13 +56,26 @@ Apps learn the change on their next index fetch. Add the successor to
 
 Only manifests at `reviewed` or `bench` verification are published.
 
-1. Gather every published manifest (with its `.webp` beside it) and a copy of
-   `src/build/parts/overlays/categories.json` in one folder. Republishing
-   rebuilds the whole index, so the folder holds every part, not just the new one.
+A published part that is not bundled with the app keeps its overlay in
+`src/build/parts/library/<part-id>.json` (the bundled parts' overlays are in
+`overlays/`), and its model, render and `part.json` in the asset workspace
+like any other part. The normal import leaves it out of the app's catalogue.
+
+1. Build the folder of published manifests. It holds every library part, not
+   just the new one, because republishing rebuilds the whole index:
+
+   ```powershell
+   python scripts/assets/import-part-assets.py --library tmp/parts-library "C:/Users/User/Desktop/Blender Assets/Parts"
+   ```
+
+   This writes each part's manifest and `.webp` and a copy of
+   `categories.json`, and refuses a part that is not `reviewed` or `bench`.
+   A person sets `reviewed` in the overlay after checking the render and the
+   facts against their sources.
 2. Build and sign the site:
 
    ```powershell
-   node scripts/parts/sign.mjs index <manifests-dir> --out-dir tmp/parts-site --key "C:\Users\User\Documents\Design Studio signing keys\dsf-parts-1.pem" --key-id dsf-parts-1
+   node scripts/parts/sign.mjs index tmp/parts-library --out-dir tmp/parts-site --key "C:\Users\User\Documents\Design Studio signing keys\dsf-parts-1.pem" --key-id dsf-parts-1
    ```
 
 3. Upload packages and renders first, then the index, so the index never names
@@ -86,5 +99,11 @@ Only manifests at `reviewed` or `bench` verification are published.
    new index, and that the part shows under **Online parts library** in the
    Hardware shelf search.
 
-The live index on 2026-11-29 is signed by `dsf-parts-1` and carries the
-category tree but no parts.
+## Published parts
+
+| Part | Revision | Published | Notes |
+| --- | --- | --- | --- |
+| `hub75-panel-64x32-p4` | 1 | 2026-11-30 | HUB75 panel, 64 × 32 P4. The first part, published to test a download end to end. |
+
+The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
+files were fetched back and matched the signed site by SHA-256.
