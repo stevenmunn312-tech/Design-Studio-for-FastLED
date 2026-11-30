@@ -186,7 +186,9 @@ describe('HardwarePartsShelf search', () => {
     resetPartsLibraryForTests(library())
     render(<HardwarePartsShelf categories={categories} targetNodeType={null} onTargetHandled={vi.fn()} />)
     const download = await screen.findByRole('button', { name: 'Download Sig 64×32 monitor' })
-    expect(screen.getByRole('heading', { name: 'Online parts library' })).toBeTruthy()
+    // No heading of its own: the Download button and its tooltip say where it comes from.
+    expect(screen.queryByRole('heading', { name: 'Online parts library' })).toBeNull()
+    expect(download.closest('li')?.getAttribute('title')).toMatch(/online parts library/)
     // A search that matches it keeps it in the category and adds no second listing.
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '64x32' } })
     expect(screen.getAllByRole('button', { name: /Download Sig/ })).toHaveLength(1)

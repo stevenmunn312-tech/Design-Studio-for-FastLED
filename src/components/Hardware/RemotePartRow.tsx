@@ -88,7 +88,7 @@ export default function RemotePartRow({ part, library, tree, origin }: RemotePar
   }
 
   return (
-    <li className={styles.part}>
+    <li className={styles.part} title={state === 'installed' ? undefined : 'From the online parts library. Download to add it to the shelf.'}>
       <PartThumb part={part} library={library} />
       <span className={styles.copy}>
         <strong>{part.label}</strong>

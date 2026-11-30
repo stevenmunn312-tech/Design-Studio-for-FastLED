@@ -226,21 +226,18 @@ export default function HardwarePartsShelf({
                     </Fragment>
                   ))}
                   {remote.status === 'ready' && (online.byCategory.get(category.id)?.length ?? 0) > 0 && (
-                    <>
-                      <h3 className={styles.subcategoryHeader}>Online parts library</h3>
-                      <ul className={remoteStyles.list}>
-                        {online.byCategory.get(category.id)!.map((part) => (
-                          <RemotePartRow
-                            key={part.partId}
-                            part={part}
-                            library={library}
-                            tree={remote.tree}
-                            origin={shelfPlacementForCategories(category.id, part.categories)?.group || undefined}
-                          />
-                        ))}
-                      </ul>
-                    </>
-                  )}
+                    <ul className={remoteStyles.list}>
+                      {online.byCategory.get(category.id)!.map((part) => (
+                        <RemotePartRow
+                          key={part.partId}
+                          part={part}
+                          library={library}
+                          tree={remote.tree}
+                          origin={shelfPlacementForCategories(category.id, part.categories)?.group || undefined}
+                        />
+                      ))}
+                    </ul>
+                )}
                 </div>
               )}
             </section>
