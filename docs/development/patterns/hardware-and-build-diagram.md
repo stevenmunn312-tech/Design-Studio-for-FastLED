@@ -93,12 +93,16 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `establishesScale: false`.
 - Check the render's header layout against the maker's pinout before giving it
   a `CONTROLLER_SPECS` entry. The Mega 2560 and Feather ESP32-S3 models drew
-  headers the real boards do not have until they were rebuilt; the Feather
-  ESP32 V2 and Feather HUZZAH models still do (13 + 15 pads for Adafruit's
-  12 + 16), so their authored profiles stay on the generic schematic. The
-  ESP32-C6 and ESP32-H2 Super Mini packages draw 1.27 mm rails with interior
-  pads folded onto them; check a Super Mini's pitch and pad count against a
-  component-side photo. Derive `imageWidthMm` as 800 / (pad pitch in source
+  headers the real boards do not have until they were rebuilt, as did the
+  Feather ESP32 V2 and Feather HUZZAH (13 + 15 pads for Adafruit's 12 + 16)
+  and the ESP32-C6 and ESP32-H2 Super Minis (1.27 mm rails with the interior
+  pads folded onto them); check a clone's pitch and pad count against a
+  component-side photo. Interior pads are their own anchors (`inner-N` on the
+  Super Minis). In a Blender generator, name nothing after a USB receptacle
+  that is not part of it: the board rebuild groups every object whose name
+  starts with the receptacle's prefix, and a "USB-UART bridge" chip stretched
+  that group over the DevKitM-1 boards' lower left header and hid its labels
+  as if they lay under the USB-C. Derive `imageWidthMm` as 800 / (pad pitch in source
   px / pitch in mm); it matches the shipped entries, the S3 DevKitC-1's
   PCB-width figure to within 0.3 %. A board with more than two columns (the
   LOLIN S2 Mini) names its extra columns through `railAnchorPoints`' prefix

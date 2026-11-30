@@ -134,6 +134,7 @@ describe('reviewed controller profiles', () => {
     'seeed-xiao-esp32c6', 'arduino-uno-r4-minima', 'arduino-uno-r4-wifi', 'adafruit-feather-esp32-v2',
     'adafruit-feather-esp32-s2', 'adafruit-qt-py-esp32-s2', 'espressif-esp32-s2-devkitc-1', 'esp32-c6-devkitm-1',
     'esp32-h2-devkitm-1', 'lolin-s2-mini', 'esp8266-adafruit-feather-huzzah', 'esp8266-wemos-d1-r2',
+    'esp32-c6-super-mini', 'esp32-h2-super-mini',
   ]
 
   it.each(reviewed)('authors %s rather than taking the generated map', (id) => {
@@ -413,7 +414,8 @@ describe('reviewed controller profiles', () => {
     expect(boardPinForGpio(feather, 37)?.anchorId).toBe('right-1')
     expect(feather?.pins?.find((pin) => pin.anchorId === 'right-14')).toMatchObject({ label: 'NC', availability: 'unavailable' })
     expect(boardPinVerdict(feather, 0).standing).toBe('reserved')
-    expect(feather?.caveats.join(' ')).toMatch(/picture/)
+    // The model was rebuilt with these headers, so the picture needs no caveat.
+    expect(feather?.caveats).toEqual([])
   })
 
   it('maps all four LOLIN S2 Mini columns', () => {
@@ -448,7 +450,25 @@ describe('reviewed controller profiles', () => {
     expect(huzzah?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(16)
     expect(boardPinForGpio(huzzah, 4)?.anchorId).toBe('left-1')
     expect(huzzah?.pins?.filter((pin) => pin.label === 'NC')).toHaveLength(6)
-    expect(huzzah?.caveats.join(' ')).toMatch(/picture/)
+    // Only the Micro-USB socket drawn as USB-C is left to warn about.
+    expect(huzzah?.caveats).toEqual([expect.stringMatching(/USB-C/)])
+  })
+
+  /*
+   * The first Super Mini packages folded the interior through-holes onto the
+   * edge rails at a 1.27 mm pitch. Each is now its own `inner-N` pad.
+   */
+  it('keeps the C6 and H2 Super Mini interior pads off the edge rails', () => {
+    const c6 = boardProfileById('esp32-c6-super-mini')
+    const h2 = boardProfileById('esp32-h2-super-mini')
+    const inner = (profile: typeof c6) => profile?.pins?.filter((pin) => pin.anchorId.startsWith('inner-')).map((pin) => pin.gpio)
+    expect(inner(c6)).toEqual([13, 12, 22, 21, 23])
+    expect(inner(h2)).toEqual([27, 26, 25, 22])
+    expect(c6?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(10)
+    expect(h2?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(9)
+    // 5V, GND and 3V3 sit beside the USB-C on both.
+    expect(c6?.pins?.slice(7, 10).map((pin) => pin.label)).toEqual(['3V3', 'GND', '5V'])
+    expect(h2?.pins?.slice(6, 9).map((pin) => pin.label)).toEqual(['3V3', 'GND', '5V'])
   })
 
   it('maps the Feather ESP32-S2 headers level at the antenna end', () => {

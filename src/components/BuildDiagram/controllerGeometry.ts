@@ -196,6 +196,54 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     usbPoint: { x: 400, y: 1084.93 },
     shortLabel: 'ESP32-C3 Super Mini',
   },
+  // 10 + 10 castellations at 2.54 mm and five interior through-holes, each
+  // its own `inner-N` point. 5V, GND and 3V3 are the left pads beside USB-C.
+  'esp32-c6-super-mini': {
+    href: boardRenderSrc('esp32-c6-super-mini'),
+    sourceWidth: 800, sourceHeight: 1310, imageWidthMm: 18.2741,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 18.3, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 66.4134, [61.9206, 173.116, 284.312, 395.507, 506.703, 617.898, 729.094, 840.289, 951.485, 1062.68]),
+      ...railAnchorPoints('right', 733.587, [61.9206, 173.116, 284.312, 395.507, 506.703, 617.898, 729.094, 840.289, 951.485, 1062.68]),
+      // GPIO13
+      'inner-1': { x: 185.489, y: 61.9206, side: 'left' },
+      // GPIO12
+      'inner-2': { x: 185.489, y: 173.116, side: 'left' },
+      // GPIO22
+      'inner-3': { x: 329.956, y: 212.078, side: 'left' },
+      // GPIO21
+      'inner-4': { x: 303.689, y: 282.123, side: 'left' },
+      // GPIO23
+      'inner-5': { x: 634.211, y: 260.234, side: 'right' },
+    },
+    powerAnchors: { v3v3: 'left-8', ground: 'left-9' },
+    usbPoint: { x: 400, y: 1181.1 },
+    shortLabel: 'ESP32-C6 Super Mini',
+  },
+  // 9 + 9 castellations at 2.54 mm and four interior through-holes, each
+  // its own `inner-N` point. 5V, GND and 3V3 are the left pads beside USB-C.
+  'esp32-h2-super-mini': {
+    href: boardRenderSrc('esp32-h2-super-mini'),
+    sourceWidth: 800, sourceHeight: 1222, imageWidthMm: 18.2741,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 18.3, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 66.4133, [83.5872, 194.783, 305.978, 417.174, 528.37, 639.565, 750.761, 861.956, 973.152]),
+      ...railAnchorPoints('right', 733.587, [83.5872, 194.783, 305.978, 417.174, 528.37, 639.565, 750.761, 861.956, 973.152]),
+      // GPIO27
+      'inner-1': { x: 639.464, y: 83.5872, side: 'right' },
+      // GPIO26
+      'inner-2': { x: 639.464, y: 194.783, side: 'right' },
+      // GPIO25
+      'inner-3': { x: 407.88, y: 223.676, side: 'right' },
+      // GPIO22
+      'inner-4': { x: 334.333, y: 224.552, side: 'left' },
+    },
+    powerAnchors: { v3v3: 'left-7', ground: 'left-8' },
+    usbPoint: { x: 400, y: 1093.32 },
+    shortLabel: 'ESP32-H2 Super Mini',
+  },
   // Espressif's J1 and J3, 16 + 16 on a 78.8px pitch sharing rows.
   'esp32-c6-devkitc-1': {
     href: boardRenderSrc('esp32-c6-devkitc-1'),
@@ -739,6 +787,89 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     establishesScale: false,
     powerAnchors: { v3v3: 'right-14', ground: 'right-13' },
     shortLabel: 'Feather ESP32-S3',
+  },
+  // Rebuilt 2026-11-30 like the Feather ESP32-S3: Adafruit's 12 + 16 headers,
+  // the 12-pin row level with the 16-pin row's first twelve pads. Exact
+  // points projected from the model, each checked against its hole.
+  'adafruit-feather-esp32-v2': {
+    href: boardRenderSrc('adafruit-feather-esp32-v2'),
+    sourceWidth: 800, sourceHeight: 1936, imageWidthMm: 23.2792,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 16.8, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      'left-1': { x: 52.0497, y: 224.278, side: 'left' },
+      'left-2': { x: 52.0497, y: 311.566, side: 'left' },
+      'left-3': { x: 52.0497, y: 398.855, side: 'left' },
+      'left-4': { x: 52.0497, y: 486.143, side: 'left' },
+      'left-5': { x: 52.0497, y: 573.431, side: 'left' },
+      'left-6': { x: 52.0497, y: 660.72, side: 'left' },
+      'left-7': { x: 52.0497, y: 748.008, side: 'left' },
+      'left-8': { x: 52.0497, y: 835.296, side: 'left' },
+      'left-9': { x: 52.0497, y: 922.584, side: 'left' },
+      'left-10': { x: 52.0497, y: 1009.87, side: 'left' },
+      'left-11': { x: 52.0497, y: 1097.16, side: 'left' },
+      'left-12': { x: 52.0497, y: 1184.45, side: 'left' },
+      'right-1': { x: 750.356, y: 224.278, side: 'right' },
+      'right-2': { x: 750.356, y: 311.566, side: 'right' },
+      'right-3': { x: 750.356, y: 398.855, side: 'right' },
+      'right-4': { x: 750.356, y: 486.143, side: 'right' },
+      'right-5': { x: 750.356, y: 573.431, side: 'right' },
+      'right-6': { x: 750.356, y: 660.72, side: 'right' },
+      'right-7': { x: 750.356, y: 748.008, side: 'right' },
+      'right-8': { x: 750.356, y: 835.296, side: 'right' },
+      'right-9': { x: 750.356, y: 922.584, side: 'right' },
+      'right-10': { x: 750.356, y: 1009.87, side: 'right' },
+      'right-11': { x: 750.356, y: 1097.16, side: 'right' },
+      'right-12': { x: 750.356, y: 1184.45, side: 'right' },
+      'right-13': { x: 750.356, y: 1271.74, side: 'right' },
+      'right-14': { x: 750.356, y: 1359.03, side: 'right' },
+      'right-15': { x: 750.356, y: 1446.31, side: 'right' },
+      'right-16': { x: 750.356, y: 1533.6, side: 'right' },
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-15', ground: 'right-13' },
+    shortLabel: 'Feather ESP32 V2',
+  },
+  // Rebuilt 2026-11-30 with Adafruit's 12 + 16 headers. The side-entry JST
+  // hangs past the left edge, so the image is wider than the board.
+  'esp8266-adafruit-feather-huzzah': {
+    href: boardRenderSrc('esp8266-adafruit-feather-huzzah'),
+    sourceWidth: 800, sourceHeight: 1655, imageWidthMm: 27.8172,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 14.0, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      'left-1': { x: 173.09, y: 188.864, side: 'left' },
+      'left-2': { x: 173.09, y: 261.912, side: 'left' },
+      'left-3': { x: 173.09, y: 334.961, side: 'left' },
+      'left-4': { x: 173.09, y: 408.009, side: 'left' },
+      'left-5': { x: 173.09, y: 481.057, side: 'left' },
+      'left-6': { x: 173.09, y: 554.105, side: 'left' },
+      'left-7': { x: 173.09, y: 627.153, side: 'left' },
+      'left-8': { x: 173.09, y: 700.201, side: 'left' },
+      'left-9': { x: 173.09, y: 773.25, side: 'left' },
+      'left-10': { x: 173.09, y: 846.298, side: 'left' },
+      'left-11': { x: 173.09, y: 919.346, side: 'left' },
+      'left-12': { x: 173.09, y: 992.394, side: 'left' },
+      'right-1': { x: 757.476, y: 188.864, side: 'right' },
+      'right-2': { x: 757.476, y: 261.912, side: 'right' },
+      'right-3': { x: 757.476, y: 334.961, side: 'right' },
+      'right-4': { x: 757.476, y: 408.009, side: 'right' },
+      'right-5': { x: 757.476, y: 481.057, side: 'right' },
+      'right-6': { x: 757.476, y: 554.105, side: 'right' },
+      'right-7': { x: 757.476, y: 627.153, side: 'right' },
+      'right-8': { x: 757.476, y: 700.201, side: 'right' },
+      'right-9': { x: 757.476, y: 773.25, side: 'right' },
+      'right-10': { x: 757.476, y: 846.298, side: 'right' },
+      'right-11': { x: 757.476, y: 919.346, side: 'right' },
+      'right-12': { x: 757.476, y: 992.394, side: 'right' },
+      'right-13': { x: 757.476, y: 1065.44, side: 'right' },
+      'right-14': { x: 757.476, y: 1138.49, side: 'right' },
+      'right-15': { x: 757.476, y: 1211.54, side: 'right' },
+      'right-16': { x: 757.476, y: 1284.59, side: 'right' },
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-15', ground: 'right-13' },
+    shortLabel: 'Feather HUZZAH',
   },
   // Dig-Uno connections are terminal screws and scattered headers, not two
   // rails. Every point is projected from its Blender connection geometry.
