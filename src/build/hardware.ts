@@ -43,6 +43,8 @@ const HARDWARE_LIBRARY_HIDDEN_NODE_TYPES = new Set([
   // workspace and the player generator can keep scanning for them.
   'Amplifier', 'PowerAmplifier', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface',
   'PowerSupply', 'PowerConverter', 'PdTriggerSource', 'BatteryPack', 'BatteryModule',
+  // A contactor carries no signal: a relay or Power Switch channel drives its coil.
+  'Contactor',
 ])
 
 export function isHardwareManagedSignalNodeType(nodeType: string): boolean {

@@ -21,7 +21,8 @@
       "facts": [
         "dimensionsMm",
         "logicVoltage",
-        "relay"
+        "relay",
+        "mainsSwitch"
       ],
       "ref": "https://files.seeedstudio.com/wiki/Grove-Solid_State_Relay_V2/res/G3MC202p.pdf"
     }

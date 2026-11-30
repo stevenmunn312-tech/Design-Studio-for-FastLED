@@ -1,0 +1,56 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "RelayOutput"
+  ],
+  "categories": [
+    "switching-ssr"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "relay",
+        "mainsSwitch",
+        "render"
+      ],
+      "ref": "https://www.gavazziautomation.com/fileadmin/images/PIM/DATASHEET/ENG/RAM1A.pdf"
+    },
+    {
+      "facts": [
+        "label",
+        "manufacturer"
+      ],
+      "ref": "https://www.gavazziautomation.com/en-ca/product/RAM1A23D25"
+    },
+    {
+      "facts": [
+        "mainsSwitch"
+      ],
+      "ref": "Omron, Technical Guide for Solid State Relays (CSM_SSR_TG_E_4_1), Capacitive Load: limit the charge current to less than half the withstand surge current"
+    }
+  ],
+  "copy": {
+    "summary": "25 A zero-cross panel SSR, AC only, 3-32 VDC in",
+    "wiringNote": "Wire A1+ to a GPIO and A2- to GND. 1/L1 and 2/T1 switch the bank's mains feed: that wiring is for a licensed electrician, inside an enclosure, with an upstream breaker.",
+    "optionLabel": "Carlo Gavazzi RAM1A23D25 panel SSR",
+    "optionOrder": 6
+  },
+  "pads": [
+    {
+      "label": "A2-",
+      "xPx": 121.2,
+      "yPx": 606.7
+    },
+    {
+      "label": "A1+",
+      "xPx": 419.3,
+      "yPx": 606.7
+    }
+  ],
+  "padHoleRadiusPx": 7,
+  "supplyRail": "none"
+}

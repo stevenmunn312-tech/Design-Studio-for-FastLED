@@ -2,6 +2,7 @@ import { PD_TRIGGER_PART_ID, pdTriggerVoltageOptions } from '../../state/periphe
 import { CONVERTER_FEED_LABELS } from '../../state/peripherals/powerConverter'
 import { BATTERY_MODULE_USES } from '../../state/peripherals/battery'
 import { POWER_SUPPLY_CURRENT_A, POWER_SUPPLY_VOLTAGE } from '../../state/peripherals/powerSupply'
+import { BREAKER_CURVE_OPTIONS, BREAKER_RATING_A, MAINS_VOLTAGES } from '../../state/peripherals/contactor'
 /**
  * The settings a hardware-only part carries, beyond the module it is.
  *
@@ -25,6 +26,24 @@ export type PartField =
   }
   | { key: string; label: string; kind: 'number'; min: number; max: number }
   | { key: string; label: string; kind: 'toggle' }
+
+/** The upstream circuit of a mains switch, read by the AC plan (build/power/mainsBanks.ts). */
+const MAINS_CIRCUIT_FIELDS: readonly PartField[] = [
+  { key: 'mainsVac', label: 'Mains V', kind: 'select', options: MAINS_VOLTAGES },
+  { key: 'breakerA', label: 'Breaker A', kind: 'number', min: BREAKER_RATING_A.min, max: BREAKER_RATING_A.max },
+  { key: 'breakerCurve', label: 'Breaker curve', kind: 'select', options: BREAKER_CURVE_OPTIONS },
+]
+
+/**
+ * Settings a hardware-only part edits through a picker of its own, because
+ * the choices are the channels on the bench rather than a fixed list
+ * (`ChannelRefField` in HardwarePartBody). Listed so the reachability test
+ * knows they have an editor.
+ */
+export const CHANNEL_PICKER_FIELDS: Record<string, readonly string[]> = {
+  PowerSupply: ['switchedBy'],
+  Contactor: ['coilDriver'],
+}
 
 export const PART_FIELDS: Record<string, readonly PartField[]> = {
   // How the switch is wired is a fact about the bench, as it is for each
@@ -55,7 +74,11 @@ export const PART_FIELDS: Record<string, readonly PartField[]> = {
     { key: 'in6Pin', label: 'IN6', kind: 'pin' },
     { key: 'in7Pin', label: 'IN7', kind: 'pin' },
     { key: 'in8Pin', label: 'IN8', kind: 'pin' },
+    // Shown only while a supply names one of its channels under Switched by.
+    ...MAINS_CIRCUIT_FIELDS,
   ],
+  // Coil driven by is its own picker: its choices are the channels on the bench.
+  Contactor: MAINS_CIRCUIT_FIELDS,
   // PWM on the LR7843. A board that prints a letter per channel (the
   // Mosfetti's A to D) is labelled by its silkscreen before this is read.
   PowerSwitchOutput: [

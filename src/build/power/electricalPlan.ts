@@ -38,6 +38,7 @@ import { resolveLedProduct } from '../../state/output/ledProduct'
 import { sizingCurrentMa, supplyCeilingMa } from './supplyCeiling'
 import { CONTROLLER_DRAW_MA } from '../buildProfile'
 import { SUPPLY_CAP_FRACTION } from './powerCap'
+import type { MainsPlan } from './mainsBanks'
 
 const DEFAULT_LED_DENSITY_PER_METER = 60
 const DEFAULT_FEED_CABLE_LENGTH_MM = 500
@@ -232,6 +233,8 @@ export interface ElectricalPlanSummary {
   outputs: OutputElectricalPlan[]
   totals?: ElectricalPlanTotals
   battery?: BatteryPlan
+  /** The AC side, when a supply bank is switched or a contactor is on the bench. */
+  mains?: MainsPlan
   controllerPowerPath?: string
   controllerSupply?: ControllerSupplyPlan
   recommendations: string[]
@@ -1242,6 +1245,13 @@ export function calculateElectricalPlan(
   blockers.push(...batteryResult.blockers)
   warnings.push(...batteryResult.warnings)
 
+  // The AC side: switched supply banks and their breakers (mainsBanks.ts).
+  const mains = manifest.mains
+  for (const issue of mains?.issues ?? []) {
+    const planIssue: ElectricalPlanIssue = { id: issue.id, severity: issue.severity, title: issue.title, detail: `${issue.message} ${issue.fix}` }
+    ;(issue.severity === 'blocking' ? blockers : warnings).push(planIssue)
+  }
+
   const unresolved = outputPlans.flatMap((output) => [
     ...output.injections.flatMap((injection) => [
       injection.conductor ? undefined : `${output.title} ${injection.role} feed: no reviewed conductor size meets the generated branch load.`,
@@ -1325,6 +1335,7 @@ export function calculateElectricalPlan(
     'Reducing global brightness lowers operating power without changing the worst-case wiring recommendation.',
     'Trunks, fuses and branch wiring are sized for the most current that can flow: the full-white load, or the rating of your own supply when that is lower. A FastLED current limit lowers running power and heat; it never sizes hardware.',
     ...batteryResult.recommendations,
+    ...(mains?.recommendations ?? []),
   ]
   for (const output of outputPlans) {
     const item = outputItems.find((candidate) => candidate.id === output.itemId)
@@ -1362,6 +1373,7 @@ export function calculateElectricalPlan(
     `Each supply's trunk to its fuse block is ${DEFAULT_TRUNK_LENGTH_MM} mm one way, sized for the uncapped sum of its branches (or the supply's rating when lower) and a further ${MAX_TRUNK_VOLTAGE_DROP_V} V of drop.`,
     'Conductor ampacities are NFPA 70 (2023) Table 310.16, 90 C copper, 30 C ambient.',
     `The default power cap is ${Math.round(SUPPLY_CAP_FRACTION * 100)}% of your supplies' combined rating less the controller's own draw, taken as ${CONTROLLER_DRAW_MA[manifest.targetFamily]} mA for ${manifest.targetFamily === 'unknown' ? 'an unknown board' : `the ${manifest.targetFamily} family`} with any radio running; displays, amplifiers and other modules on the same rail are separate loads.`,
+    ...(mains?.assumptions ?? []),
   ]
 
   for (const trigger of manifest.primaryItems.filter((item) => item.kind === 'pd-trigger' && item.supported)) {
@@ -1389,6 +1401,7 @@ export function calculateElectricalPlan(
     outputs: outputPlans,
     totals,
     battery: batteryResult.battery,
+    ...(mains && mains.banks.length + mains.coils.length > 0 ? { mains } : {}),
     controllerPowerPath: !exactBoard
       ? undefined
       : controllerSupply

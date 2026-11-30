@@ -17,6 +17,7 @@ import {
 import { requireDefaultSpec } from '../../state/peripherals/partSpec'
 import { PCA9685_PART_ID, formatPwmDriverAddress, pwmDriverInputs, pwmDriverSpec } from '../../state/peripherals/pwmDriver'
 import { DEFAULT_RELAY_PART_ID, relayInputs } from '../../state/peripherals/relayModule'
+import { MAINS_CIRCUIT_DEFAULTS } from '../../state/peripherals/contactor'
 import { MASTER_SPEED_DEFAULT } from '../../state/player/masterSpeed'
 import {
   COOLING_FAN_PART_ID,
@@ -353,6 +354,9 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       in6Pin: 21,
       in7Pin: 22,
       in8Pin: 23,
+      // The branch circuit feeding the module's switched mains channels, read
+      // by the AC plan when a supply names one of its channels under Switched by.
+      ...MAINS_CIRCUIT_DEFAULTS,
     },
   },
   {

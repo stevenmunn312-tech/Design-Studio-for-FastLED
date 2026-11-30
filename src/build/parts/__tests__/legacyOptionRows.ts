@@ -376,5 +376,11 @@ export const LEGACY_OPTION_ROWS: Record<string, LegacyOptionRow[]> = {
       summary: 'Two AC phototriacs, 0.1-2 A, leak 1.5 mA off',
       note: 'Wire CTR1 and CTR2 to GPIOs and VCC to 5 V. The screw terminals switch the AC load and are not logic pins.',
     },
+    {
+      id: 'carlo-gavazzi-ram1a23d25',
+      label: 'Carlo Gavazzi RAM1A23D25 panel SSR',
+      summary: '25 A zero-cross panel SSR, AC only, 3-32 VDC in',
+      note: 'Wire A1+ to a GPIO and A2- to GND. 1/L1 and 2/T1 switch the bank\'s mains feed: that wiring is for a licensed electrician, inside an enclosure, with an upstream breaker.',
+    },
   ],
 }

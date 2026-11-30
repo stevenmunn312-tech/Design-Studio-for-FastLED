@@ -658,6 +658,97 @@ def analog_sensor_block(part_id: str, block) -> dict | None:
     return out
 
 
+def _positive(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+
+
+def _voltage_pairs(value, max_amps: float) -> bool:
+    return (isinstance(value, list) and 1 <= len(value) <= 4
+            and all(isinstance(pair, list) and len(pair) == 2 and all(_positive(v) for v in pair)
+                    and 50 <= pair[0] <= 480 and pair[1] <= max_amps for pair in value))
+
+
+def ac_input_block(block) -> dict | None:
+    """A supply's datasheet AC figures; mirrors `powerSupply.acInput` in blockSpecs.ts."""
+    if (not isinstance(block, dict) or not {"currentA", "inrushPeakA", "basis"} <= set(block) <= {"currentA", "inrushPeakA", "basis", "efficiency"}
+            or not _voltage_pairs(block["currentA"], 200) or not _voltage_pairs(block["inrushPeakA"], 2000)
+            or block["basis"] not in ("typical", "maximum")
+            or ("efficiency" in block and not (_positive(block["efficiency"]) and block["efficiency"] <= 1))):
+        return None
+    out = {"currentA": block["currentA"], "inrushPeakA": block["inrushPeakA"], "basis": block["basis"]}
+    if "efficiency" in block:
+        out["efficiency"] = block["efficiency"]
+    return out
+
+
+MAINS_SWITCH_KEYS = (
+    "kind", "maxLoadVac", "continuousA", "continuousAmbientC", "continuousBasis", "surgePeakA", "surgeBasis",
+    "turnOn", "snubber",
+)
+MAINS_SWITCH_OPTIONAL = ("heatsinkAt40C", "lampLedW", "terminals", "terminalPositions")
+
+
+def mains_switch_block(block) -> dict | None:
+    """An SSR's or contactor's mains ratings; mirrors `mainsSwitch` in blockSpecs.ts."""
+    if not isinstance(block, dict) or not set(MAINS_SWITCH_KEYS) <= set(block) <= set(MAINS_SWITCH_KEYS + MAINS_SWITCH_OPTIONAL):
+        return None
+    if (block["kind"] not in ("ssr", "contactor")
+            or not all(_positive(block[key]) for key in ("maxLoadVac", "continuousA", "surgePeakA"))
+            or not isinstance(block["continuousAmbientC"], (int, float))
+            or not isinstance(block["continuousBasis"], str) or not block["continuousBasis"]
+            or block["surgeBasis"] not in ("non-repetitive", "maximum-peak")
+            or block["turnOn"] not in ("zero-cross", "random")
+            or block["snubber"] not in ("integrated", "none", "not-applicable")):
+        return None
+    out = {key: block[key] for key in MAINS_SWITCH_KEYS}
+    rows = block.get("heatsinkAt40C")
+    if rows is not None:
+        if not (isinstance(rows, list) and rows and all(
+                isinstance(row, list) and len(row) == 2 and _positive(row[0]) and (row[1] is None or _positive(row[1]))
+                for row in rows)):
+            return None
+        out["heatsinkAt40C"] = rows
+    if block.get("lampLedW") is not None:
+        if not _positive(block["lampLedW"]):
+            return None
+        out["lampLedW"] = block["lampLedW"]
+    terminals = block.get("terminals")
+    positions = block.get("terminalPositions")
+    if terminals is not None:
+        if not (isinstance(terminals, list) and terminals and all(isinstance(t, str) and t for t in terminals)):
+            return None
+        out["terminals"] = terminals
+    if positions is not None:
+        if not (isinstance(terminals, list) and isinstance(positions, list) and len(positions) == len(terminals)
+                and all(isinstance(p, list) and len(p) == 2 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in p)
+                        for p in positions)):
+            return None
+        out["terminalPositions"] = positions
+    return out
+
+
+CONTACTOR_KEYS = (
+    "poles", "contacts", "coilVoltageV", "coilKind", "coilCurrentMa", "coilOperateMinV", "coilOperateMaxV",
+    "coilPowerW", "coilSuppression", "coilTerminals",
+)
+
+
+def contactor_block(block) -> dict | None:
+    """A contactor's coil; mirrors `contactor` in blockSpecs.ts."""
+    if not isinstance(block, dict) or set(block) != set(CONTACTOR_KEYS):
+        return None
+    terminals = block["coilTerminals"]
+    if (not (isinstance(block["poles"], int) and 1 <= block["poles"] <= 8)
+            or not isinstance(block["contacts"], str)
+            or not all(_positive(block[key]) for key in ("coilVoltageV", "coilCurrentMa", "coilOperateMinV", "coilOperateMaxV", "coilPowerW"))
+            or not block["coilOperateMinV"] <= block["coilVoltageV"] <= block["coilOperateMaxV"]
+            or block["coilKind"] not in ("ac", "dc", "ac-dc")
+            or block["coilSuppression"] not in ("varistor", "diode", "none")
+            or not (isinstance(terminals, list) and len(terminals) == 2 and all(isinstance(t, str) and t for t in terminals))):
+        return None
+    return {key: block[key] for key in CONTACTOR_KEYS}
+
+
 def read_part(part_dir: Path) -> dict | None:
     manifest = part_dir / "part.json"
     if not manifest.exists():
@@ -737,6 +828,22 @@ def read_part(part_dir: Path) -> dict | None:
                 sys.exit(f"{part_id}: relay channelInputLabels must be one name per channel")
             block["channelInputLabels"] = labels
         entry["relay"] = block
+    # A device rated to switch a supply bank's mains feed (an SSR or a
+    # contactor), and a contactor's coil. The AC plan checks banks against
+    # these, so a malformed block stops the import rather than dropping a
+    # rating the plan would then call unknown.
+    if data.get("mainsSwitch") is not None:
+        block = mains_switch_block(data["mainsSwitch"])
+        if block is None:
+            sys.exit(f"{part_id}: mainsSwitch block needs kind, maxLoadVac, continuousA, continuousAmbientC, "
+                     "continuousBasis, surgePeakA, surgeBasis, turnOn and snubber")
+        entry["mainsSwitch"] = block
+    if data.get("contactor") is not None:
+        block = contactor_block(data["contactor"])
+        if block is None:
+            sys.exit(f"{part_id}: contactor block needs poles, contacts, the coil's voltage, kind, current, "
+                     "operating range, power, suppression and its two terminals")
+        entry["contactor"] = block
     # A DC MOSFET switch's electrical identity. Carried through because the
     # app states these limits (load supply, continuous current, the missing
     # flyback diode) wherever the part is wired, and a number retyped in the
@@ -1129,6 +1236,14 @@ def read_part(part_dir: Path) -> dict | None:
             elif positions is not None:
                 print(f"  ! {part_id}: powerSupply terminalPositions must match terminals and contain [0-1, 0-1] points — dropped",
                       file=sys.stderr)
+            ac_input = supply.get("acInput")
+            if ac_input is not None:
+                block = ac_input_block(ac_input)
+                if block:
+                    entry["powerSupply"]["acInput"] = block
+                else:
+                    print(f"  ! {part_id}: powerSupply acInput needs [VAC, A] currentA and inrushPeakA pairs and a typical or maximum basis — dropped",
+                          file=sys.stderr)
         else:
             print(f"  ! {part_id}: powerSupply block needs output, rating, adjust range, mains ranges, the range switch and terminals — skipped",
                   file=sys.stderr)

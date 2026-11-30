@@ -12,6 +12,7 @@ import { levelShifterSpec } from '../state/peripherals/levelShifter'
 import { conductorCountWord, conductorPhrase } from '../state/peripherals/pixelDataExtender'
 import { uartPlayerSpec, uartPlayerSupplyLabel } from '../state/peripherals/dfPlayer'
 import { backupDataInput, injectionCapacitorFor, railNetLabel } from './power/ledRail'
+import { MAINS_WIRING_STATEMENT, formatAmps as formatMainsAmps, mainsCircuitStatement } from './power/mainsBanks'
 
 export interface BuildConnectionRow {
   from: string
@@ -97,6 +98,98 @@ function converterTerminals(terminals: string[]) {
 
 export function rowsToCsv(headers: string[], rows: string[][]): string {
   return [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
+}
+
+/**
+ * The AC side's rows: each contactor coil's low-voltage circuit terminal to
+ * terminal, then one row per switched bank naming its mains terminals, the
+ * supplies they feed and the currents, with the mains statement. Mains
+ * conductors are not routed: the row says who wires them, not how.
+ */
+function mainsConnectionRows(items: HardwareManifestItem[], plan: ElectricalPlanSummary): BuildConnectionRow[] {
+  const mains = plan.mains
+  if (!mains) return []
+  const included = new Set(items.map((item) => item.sourceNodeId))
+  // The plan names parts by their node labels; the rest of the list names a
+  // relay by its item title, so a channel's rows use that title too.
+  const itemTitle = (nodeId: string | undefined, planTitle: string) => {
+    const item = items.find((candidate) => candidate.sourceNodeId === nodeId)
+    const channel = / channel \S+$/.exec(planTitle)?.[0] ?? ''
+    return item ? `${item.title}${channel}` : planTitle
+  }
+  const rows: BuildConnectionRow[] = []
+  for (const coil of mains.coils) {
+    if (!included.has(coil.contactorId)) continue
+    const rename = (name: string) => name === coil.driverTitle ? itemTitle(coil.driverNodeId, name)
+      : name === coil.contactorTitle ? itemTitle(coil.contactorId, name) : name
+    for (const wire of coil.wiring) {
+      rows.push({ ...wire, from: rename(wire.from), to: rename(wire.to), purpose: `${wire.purpose}; low-voltage coil circuit` })
+    }
+  }
+  for (const circuit of mains.circuits) {
+    if (!included.has(circuit.nodeId)) continue
+    for (const bank of circuit.banks) {
+      rows.push({
+        from: itemTitle(bank.switchNodeId, bank.title),
+        fromTerminal: bank.spec?.terminals?.join(', ') ?? 'mains contacts',
+        to: bank.supplies.map((supply) => supply.name).join(', '),
+        toTerminal: 'mains input (not routed)',
+        purpose: `Switched mains feed, ${formatMainsAmps(bank.steadyA)} steady and ${formatMainsAmps(bank.inrushA)} inrush at ${bank.mainsVac} V. ${mainsCircuitStatement(circuit)}`,
+      })
+    }
+  }
+  return rows
+}
+
+/**
+ * The AC side's parts: each switch's upstream breaker as declared, an SSR's
+ * heatsink, a contactor's coil supply, and one line saying who does the
+ * mains wiring.
+ */
+function mainsBomRows(items: HardwareManifestItem[], plan: ElectricalPlanSummary): BuildBomRow[] {
+  const mains = plan.mains
+  if (!mains) return []
+  const included = new Set(items.map((item) => item.sourceNodeId))
+  const itemTitle = (nodeId: string, planTitle: string) => {
+    const item = items.find((candidate) => candidate.sourceNodeId === nodeId)
+    return item ? `${item.title}${/ channel \S+$/.exec(planTitle)?.[0] ?? ''}` : planTitle
+  }
+  const rows: BuildBomRow[] = []
+  const circuits = mains.circuits.filter((circuit) => included.has(circuit.nodeId))
+  for (const circuit of circuits) {
+    rows.push({
+      quantity: '1',
+      item: `Upstream breaker for ${itemTitle(circuit.nodeId, circuit.title)}`,
+      specification: circuit.breakerA === null
+        ? `Not declared. It must carry ${formatMainsAmps(circuit.steadyA)} continuously at ${circuit.mainsVac} V and suit ${formatMainsAmps(circuit.inrushA)} peak inrush; chosen and fitted by a licensed electrician`
+        : `${circuit.breakerA} A${circuit.breakerCurve ? ` ${circuit.breakerCurve} curve` : ', curve not declared'}, as declared; ${formatMainsAmps(circuit.steadyA)} steady and ${formatMainsAmps(circuit.inrushA)} peak inrush at ${circuit.mainsVac} V; fitted by a licensed electrician`,
+      status: circuit.breakerA === null ? 'unresolved' : 'configured',
+    })
+    for (const bank of circuit.banks) {
+      if (bank.heatsinkCPerW === undefined) continue
+      rows.push({
+        quantity: '1',
+        item: `Heatsink for ${itemTitle(bank.switchNodeId, bank.title)}`,
+        specification: bank.heatsinkCPerW === null
+          ? `None needed at ${formatMainsAmps(bank.steadyA)} and a 40 C enclosure; screw the relay to a metal surface`
+          : `${bank.heatsinkCPerW} C/W or better at a 40 C enclosure, with thermal compound, for ${formatMainsAmps(bank.steadyA)} (datasheet table)`,
+        status: 'calculated',
+      })
+    }
+  }
+  for (const coil of mains.coils) {
+    if (!included.has(coil.contactorId)) continue
+    rows.push({
+      quantity: '1',
+      item: `${coil.coilV} V DC coil supply for ${itemTitle(coil.contactorId, coil.contactorTitle)}`,
+      specification: `${coil.coilV} V DC, at least ${coil.coilMa} mA per coil, always on; not fed through any contactor it drives`,
+      status: 'calculated',
+    })
+  }
+  if (circuits.length > 0) {
+    rows.push({ quantity: '-', item: 'Mains wiring', specification: MAINS_WIRING_STATEMENT, status: 'unresolved' })
+  }
+  return rows
 }
 
 export function buildConnectionRows(
@@ -197,6 +290,8 @@ export function buildConnectionRows(
     // row to one would put the controller's GND on a converter's or BMS's
     // terminal by name, which is not where it joins.
     if (POWER_PATH_KINDS.has(item.kind)) continue
+    // A contactor joins no controller line: its coil rows come from the AC plan below.
+    if (item.kind === 'contactor') continue
     for (const pin of item.pins) {
       rows.push({
         from: controller,
@@ -251,13 +346,16 @@ export function buildConnectionRows(
         purpose: 'Module power',
       })
     }
-    rows.push({ from: controller, fromTerminal: 'GND', to: item.title, toTerminal: 'GND', purpose: 'Common ground reference' })
+    // A panel SSR's control ground is printed A2-, not GND.
+    const groundTerminal = typeof item.facts.groundTerminal === 'string' ? item.facts.groundTerminal : 'GND'
+    rows.push({ from: controller, fromTerminal: 'GND', to: item.title, toTerminal: groundTerminal, purpose: 'Common ground reference' })
     // A two-board part is wired from the controller to its left board; the
     // right board joins those same lines, or it never hears the bus.
     for (const pad of sharedPadsAcrossBoards(String(item.facts.partId ?? ''))) {
       rows.push({ from: item.title, fromTerminal: `L:${pad}`, to: item.title, toTerminal: `R:${pad}`, purpose: 'Right board shares this line' })
     }
   }
+  rows.push(...mainsConnectionRows(items, plan))
 
   outputs.forEach((item, outputIndex) => {
     const pin = item.pins[0]
@@ -395,6 +493,7 @@ export function buildBomRows(
       : ''
     rows.push({ quantity: '1', item: item.title, specification: `${item.subtitle}${limit}`, status: 'configured' })
   }
+  rows.push(...mainsBomRows(items, plan))
   if (plan.battery && items.some((item) => item.id === plan.battery!.packItemId)) {
     const battery = plan.battery
     rows.push({ quantity: String(battery.pack.cellCount), item: battery.pack.label, specification: `${battery.pack.series}S${battery.pack.parallel}P matched pack; ${battery.pack.nominalV} V nominal, ${battery.pack.capacityAh} Ah, ${battery.pack.energyWh} Wh`, status: 'configured' })

@@ -696,6 +696,17 @@
         "value"
       ]
     },
+    "Contactor": {
+      "inputs": [],
+      "outputs": [],
+      "properties": [
+        "breakerA",
+        "breakerCurve",
+        "coilDriver",
+        "mainsVac",
+        "partId"
+      ]
+    },
     "ControlMap": {
       "inputs": [
         "brightness",
@@ -2956,6 +2967,7 @@
       "outputs": [],
       "properties": [
         "ratedCurrentA",
+        "switchedBy",
         "voltage"
       ]
     },
@@ -3155,6 +3167,8 @@
       ],
       "outputs": [],
       "properties": [
+        "breakerA",
+        "breakerCurve",
         "in1Pin",
         "in2Pin",
         "in3Pin",
@@ -3163,6 +3177,7 @@
         "in6Pin",
         "in7Pin",
         "in8Pin",
+        "mainsVac",
         "partId"
       ]
     },

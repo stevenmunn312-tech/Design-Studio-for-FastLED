@@ -11,6 +11,7 @@ import { DEFAULT_RTC_MODULE_PART_ID, RTC_MODULE_NODE_TYPE } from '../../state/pe
 import { DMX_TRANSCEIVER_NODE_TYPE, DMX_TRANSCEIVER_PART_ID } from '../../state/peripherals/dmxTransceiver'
 import { MIDI_DIN_PART_ID, MIDI_INTERFACE_NODE_TYPE } from '../../state/peripherals/midiSource'
 import { POWER_SUPPLY_CURRENT_A, POWER_SUPPLY_NODE_TYPE, POWER_SUPPLY_VOLTAGE } from '../../state/peripherals/powerSupply'
+import { CONTACTOR_NODE_TYPE, DEFAULT_CONTACTOR_PART_ID, MAINS_CIRCUIT_DEFAULTS } from '../../state/peripherals/contactor'
 
 export const HARDWARE_DEFINITIONS: NodeDefinition[] = [
   {
@@ -113,6 +114,26 @@ export const HARDWARE_DEFINITIONS: NodeDefinition[] = [
     defaultProperties: {
       voltage: POWER_SUPPLY_VOLTAGE.default,
       ratedCurrentA: POWER_SUPPLY_CURRENT_A.default,
+      // The relay channel or contactor that switches its mains feed, as a
+      // channel reference; empty is always on. See build/power/mainsBanks.ts.
+      switchedBy: '',
+    },
+  },
+  {
+    // A contactor switching a bank of supplies' mains feed. It carries no
+    // signal and emits no firmware: a relay or Power Switch channel switches
+    // its coil (`coilDriver`), and that channel's firmware is the contactor's.
+    // Its breaker and mains voltage are the circuit the AC plan checks.
+    // See state/peripherals/contactor.ts and build/power/mainsBanks.ts.
+    type: CONTACTOR_NODE_TYPE,
+    label: 'Contactor',
+    category: 'hardware',
+    inputs: [],
+    outputs: [],
+    defaultProperties: {
+      partId: DEFAULT_CONTACTOR_PART_ID,
+      coilDriver: '',
+      ...MAINS_CIRCUIT_DEFAULTS,
     },
   },
   {
@@ -178,6 +199,7 @@ export const HARDWARE_DESCRIPTIONS: Record<string, string> = {
   MidiInterface: 'DIN MIDI jack for every MIDI node set to DIN; a bench part.',
   EthernetModule: 'Wired Ethernet for the board\'s whole network in place of Wi-Fi; a bench part.',
   PowerSupply: 'Your LED supply, rated from its label or a catalogue part.',
+  Contactor: 'Switches a bank of supplies\' mains; a relay or MOSFET channel drives its coil.',
   PowerConverter: 'Converts a DC source to 5 V for the controller or LED rail.',
   BatteryPack: 'Defines a lithium pack from an exact cell and its series-parallel count.',
   BatteryModule: 'Adds pack protection, balancing, charging, or an integrated 5 V output.',

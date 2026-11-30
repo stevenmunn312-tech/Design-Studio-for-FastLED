@@ -333,6 +333,42 @@ export const PART_BLOCK_SPECS = {
     inputRangeSwitch: bool(),
     terminals: arr(str({ maxLength: 40 }), 3, 16),
     terminalPositions: opt(arr(tuple(num({ min: 0, max: 1 }), num({ min: 0, max: 1 })), 3, 16)),
+    // The datasheet's mains-side figures at each voltage it names; absent means unknown.
+    acInput: opt(obj({
+      currentA: arr(tuple(num({ min: 50, max: 480 }), num({ min: 0.01, max: 200 })), 1, 4),
+      inrushPeakA: arr(tuple(num({ min: 50, max: 480 }), num({ min: 0.01, max: 2000 })), 1, 4),
+      basis: oneOf('typical', 'maximum'),
+      efficiency: opt(num({ min: 0.01, max: 1 })),
+    })),
+  }),
+  // A device rated to switch a supply bank's mains feed: an SSR filed as a relay, or a
+  // contactor. The AC plan (build/power/mainsBanks.ts) checks banks against these figures.
+  mainsSwitch: obj({
+    kind: oneOf('ssr', 'contactor'),
+    maxLoadVac: num({ min: 12, max: 1000 }),
+    continuousA: num({ min: 0.01, max: 1000 }),
+    continuousAmbientC: num({ min: -40, max: 100 }),
+    continuousBasis: str(),
+    surgePeakA: num({ min: 0.01, max: 100_000 }),
+    surgeBasis: oneOf('non-repetitive', 'maximum-peak'),
+    turnOn: oneOf('zero-cross', 'random'),
+    snubber: oneOf('integrated', 'none', 'not-applicable'),
+    heatsinkAt40C: opt(arr(tuple(num({ min: 0.01, max: 1000 }), nullable(num({ min: 0.01, max: 1000 }))), 1, 32)),
+    lampLedW: opt(num({ min: 1, max: 1_000_000 })),
+    terminals: opt(arr(str({ maxLength: 40 }), 1, 16)),
+    terminalPositions: opt(arr(tuple(num({ min: 0, max: 1 }), num({ min: 0, max: 1 })), 1, 16)),
+  }),
+  contactor: obj({
+    poles: int(1, 8),
+    contacts: str(),
+    coilVoltageV: num({ min: 1, max: 480 }),
+    coilKind: oneOf('ac', 'dc', 'ac-dc'),
+    coilCurrentMa: num({ min: 0.1, max: 10_000 }),
+    coilOperateMinV: positive(),
+    coilOperateMaxV: positive(),
+    coilPowerW: positive(),
+    coilSuppression: oneOf('varistor', 'diode', 'none'),
+    coilTerminals: tuple(str({ nonEmpty: true, maxLength: 40 }), str({ nonEmpty: true, maxLength: 40 })),
   }),
   batteryCell: obj({
     chemistry: oneOf('li-ion', 'lifepo4'),

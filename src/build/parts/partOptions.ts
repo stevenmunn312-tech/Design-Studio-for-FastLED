@@ -189,6 +189,7 @@ const BUNDLED_PART_OPTIONS: Record<string, PartOptionConfig> = {
     PowerSwitchOutput: {},
     BuzzerOutput: {},
     RelayOutput: {},
+    Contactor: {},
     MotionInput: {},
     KeypadInput: {},
     IRRemoteInput: {},
