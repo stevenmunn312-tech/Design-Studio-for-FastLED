@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, nineteen parts published · Owner: release · Updated: 2026-12-01
+Status: host and keys set up, twenty-three parts published · Owner: release · Updated: 2026-12-01
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -125,6 +125,10 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | `sk6812-rgbw-ring-12` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW ring, 12 pixels. |
 | `sk6812-rgbw-ring-16` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW ring, 16 pixels. |
 | `sk6812-rgbw-ring-24` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW ring, 24 pixels. |
+| `mean-well-lrs-50-5` | 1 | 2026-12-01 | Mean Well LRS-50-5, 5 V 10 A, full-range input. |
+| `mean-well-lrs-50-12` | 1 | 2026-12-01 | Mean Well LRS-50-12, 12 V 4.2 A, full-range input. |
+| `mean-well-lrs-75-5` | 1 | 2026-12-01 | Mean Well LRS-75-5, 5 V 14 A, full-range input. |
+| `mean-well-lrs-75-12` | 1 | 2026-12-01 | Mean Well LRS-75-12, 12 V 6 A, full-range input. |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
@@ -170,3 +174,14 @@ The header allowed four hours, and the parts client briefly reported those
 renders as unreachable. Here the 404s cleared within minutes, but the next
 one may not. Compare only files the live index already names, and fetch new
 files only after they are uploaded.
+
+The LRS-50 and LRS-75 supplies followed the same day, measured from Mean
+Well's specification sheets (cases 239A and 240A, rendered at 400 dpi) and
+rendered by `generate_lrs_mesh_supplies.py`; Steve reviewed them. They have a
+5-way block, with one terminal for each output polarity. The case drawings
+show no LED or V.ADJ trimmer, so both are placed beyond the last terminal, as
+the product photograph and the LRS-100 have them. Inrush is given at 230 VAC
+only and is repeated at 115 VAC, as for the LRS-100. Only the 19 parts already
+live were fetched for comparison, and all were byte-identical. The new files were
+fetched only after upload, and the app's parts client verified all
+twenty-three.

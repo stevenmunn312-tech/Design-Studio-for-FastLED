@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 13 LED chipsets, 110 parts bundled with the app, 19 in the online library.
+67 boards, 13 LED chipsets, 110 parts bundled with the app, 23 in the online library.
 
 ## Boards
 
@@ -419,3 +419,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later.
 - Mean Well LRS-150-12 power supply (12 V 12.5 A)
 - Mean Well LRS-200-12 power supply (12 V 17 A)
 - Mean Well LRS-200-5 power supply (5 V 40 A)
+- Mean Well LRS-50-12 power supply (12 V 4.2 A)
+- Mean Well LRS-50-5 power supply (5 V 10 A)
+- Mean Well LRS-75-12 power supply (12 V 6 A)
+- Mean Well LRS-75-5 power supply (5 V 14 A)

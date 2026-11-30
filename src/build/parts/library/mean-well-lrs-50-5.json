@@ -1,0 +1,39 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "powerSupply",
+        "render"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-50/LRS-50-SPEC.PDF"
+    },
+    {
+      "facts": [
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-50/LRS-50-SPEC.PDF (inrush is given at 230 VAC only; the 115 VAC entry repeats that figure so the AC plan never scales it down)"
+    },
+    {
+      "facts": [
+        "render"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-50/LRS-50-SPEC.PDF (the case drawing shows no LED or V.ADJ trimmer; the page 1 product photograph puts both beyond the last terminal, as on the LRS-100)"
+    }
+  ],
+  "copy": {
+    "optionLabel": "Mean Well LRS-50-5",
+    "summary": "5 V 10 A (50 W) · 85-264 VAC full range",
+    "optionOrder": 8
+  }
+}
