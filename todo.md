@@ -105,8 +105,10 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
   fbuild 2.5.56), six Windows runners, about three runner-hours in total.
   It proves the legs in `prerelease-legs.json`, not every board family's
   pattern code.
-- [ ] Smoke test the Store package on a new account with long paths off
-  ([clean-machine smoke test](docs/release/clean-machine-smoke-test.md)).
+- [x] Smoke test the Store package on a new account with long paths off
+  ([clean-machine smoke test](docs/release/clean-machine-smoke-test.md)):
+  pass (Steve, 2026-12-01): Juggle uploaded, the library part downloaded, and
+  search with x worked.
 - [ ] Publish: GitHub release, website links, Microsoft Store submission.
 
 ## Halted 2026-11-23: release blocker
