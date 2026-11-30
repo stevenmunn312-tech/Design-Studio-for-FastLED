@@ -6376,9 +6376,10 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "OUT"
     ],
     "notes": [
-      "Round 23 mm board: one 5050 pixel in the centre and six on an 8 mm circle around it, two 2.2 mm mounting holes.",
-      "Wiring order: the centre pixel first, then the top pixel and on clockwise round the ring (seen from the front).",
-      "IN, OUT, PWR and two GND pads are plated through-holes between the centre pixel and the ring; the pad names are placed from the board file's label positions."
+      "Round 23 mm board: one 5050 pixel in the centre and six on an 8.1 mm circle around it, two 2.2 mm mounting holes top and bottom.",
+      "Wiring order: the centre pixel first, then the ring clockwise from the right-hand pixel (seen from the front). Only the centre-first part is published; check the ring's start and direction on the bench by lighting one pixel at a time.",
+      "IN, OUT, PWR and two GND pads are 1 mm plated through-holes between the centre pixel and the ring, named as the front silkscreen and the back-side labels print them.",
+      "Pixel, passive, pad and hole positions are measured from Adafruit's straight-on product photograph; expect a few tenths of a millimetre of error."
     ],
     "render": {
       "file": "parts/neopixel-jewel-7.webp",
@@ -6402,14 +6403,26 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
           "notes",
           "ledOutput"
         ],
-        "ref": "https://github.com/adafruit/Adafruit-NeoPixel-Jewel-7 ('Adafruit NeoJewel 7 SK6812.brd': 11.5 mm outline radius; LED1 at the centre and LED2-LED7 at (0, 8), (6.9, 4), (6.9, -4), (0, -8.2), (-6.9, -4) and (-6.9, 4) mm; the DOUT-to-DIN nets chain LED1 to LED7 in that order, so the positions are 2 mm per canvas unit about (5, 5) with y down)"
+        "ref": "https://cdn-shop.adafruit.com/970x728/2226-07.jpg (Adafruit's straight-on front photograph, measured by pixel against the 23 mm outline: the centre LED and six on an 8.1 mm circle at the left, right and four diagonals, so the positions are 2 mm per canvas unit about (5, 5) with y down; five plated pads named PWR, IN, OUT and GND on the silkscreen; mounting holes top and bottom)"
+      },
+      {
+        "facts": [
+          "notes"
+        ],
+        "ref": "https://cdn-shop.adafruit.com/970x728/2226-06.jpg (Adafruit's back photograph: pads labelled GND, GND, Data Out, 5V DC Power and Data Input)"
+      },
+      {
+        "facts": [
+          "ledOutput"
+        ],
+        "ref": "https://github.com/Makuna/NeoPixelBus/wiki/Spiral-Topography (the Jewel's centre pixel is index 0 and its six-pixel ring follows; the ring's starting pixel and direction are not published and await a bench check)"
       },
       {
         "facts": [
           "logicVoltage",
           "ledOutput"
         ],
-        "ref": "https://www.adafruit.com/product/2226 (seven WS2812B or SKC6812 pixels, 5 VDC, 23 mm diameter, 2 mm thick, chainable)"
+        "ref": "https://www.adafruit.com/product/2226 (seven WS2812B or SKC6812 pixels, 5 VDC, 23 mm / 0.9 in diameter, 2 mm thick, chainable)"
       },
       {
         "facts": [
@@ -6429,7 +6442,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     },
     "ledOutput": {
       "form": "strip",
-      "pitchMm": 8.0,
+      "pitchMm": 8.1,
       "chipset": "WS2812B",
       "colorOrder": "GRB",
       "supplyVolts": 5,
@@ -6445,28 +6458,28 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
             5
           ],
           [
-            5,
-            1
+            9.05,
+            5
           ],
           [
-            8.45,
-            3
+            7.03,
+            8.51
           ],
           [
-            8.45,
-            7
+            2.98,
+            8.51
           ],
           [
-            5,
-            9.1
+            0.95,
+            5
           ],
           [
-            1.55,
-            7
+            2.98,
+            1.49
           ],
           [
-            1.55,
-            3
+            7.03,
+            1.49
           ]
         ]
       }
@@ -6489,8 +6502,9 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "GND"
     ],
     "notes": [
-      "Rigid 50.8 × 10.16 mm board, eight 5050 pixels at 6.35 mm pitch, two plated 2 mm mounting holes.",
-      "The solder pads are on the back: GND, 5VDC, DIN, GND at the input end (left, seen from the front) and GND, 5VDC, DOUT, GND at the output end."
+      "Rigid 2.0 × 0.4 in (50.8 × 10.16 mm) board, eight 5050 pixels about 6.4 mm apart, two plated 2 mm mounting holes.",
+      "The solder pads are on the back: GND, 5VDC, DIN, GND at the input end (left, seen from the front) and GND, 5VDC, DOUT, GND at the output end.",
+      "Pixel, passive, fiducial and hole positions are measured from Adafruit's straight-on product photograph; expect a few tenths of a millimetre of error."
     ],
     "render": {
       "file": "parts/neopixel-stick-8.webp",
@@ -6513,14 +6527,20 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
           "render",
           "notes"
         ],
-        "ref": "https://github.com/adafruit/NeoPixel-Sticks ('Adafruit NeoPixel 8 Stick v2.brd': 50.8 x 10.16 mm outline, eight LEDs at 6.35 mm pitch, passive and mounting-hole positions, back-side pads GND, 5VDC, DIN, GND at the input end and GND, 5VDC, DOUT, GND at the output end)"
+        "ref": "https://cdn-shop.adafruit.com/970x728/1426-06.jpg (Adafruit's straight-on front photograph, measured by pixel against the 2.0 x 0.4 in board: eight LEDs about 6.4 mm apart, passives, fiducials and two 2 mm plated mounting holes)"
+      },
+      {
+        "facts": [
+          "notes"
+        ],
+        "ref": "https://cdn-shop.adafruit.com/970x728/1426-07.jpg (Adafruit's back photograph: pads GND, DIN, 5VDC, GND at the input end and GND, DOUT, 5VDC, GND at the output end)"
       },
       {
         "facts": [
           "logicVoltage",
           "ledOutput"
         ],
-        "ref": "https://www.adafruit.com/product/1426 (eight WS2812B or SK6812 pixels, 5 VDC, 4-7 V works, chainable)"
+        "ref": "https://www.adafruit.com/product/1426 (51.10 mm / 2 in x 10.22 mm / 0.4 in x 3.19 mm; eight WS2812B or SK6812 pixels, 5 VDC, 4-7 V works, chainable)"
       },
       {
         "facts": [
@@ -6540,7 +6560,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     },
     "ledOutput": {
       "form": "strip",
-      "pitchMm": 6.35,
+      "pitchMm": 6.4,
       "chipset": "WS2812B",
       "colorOrder": "GRB",
       "supplyVolts": 5,

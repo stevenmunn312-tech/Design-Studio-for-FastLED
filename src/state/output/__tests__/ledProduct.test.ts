@@ -53,7 +53,7 @@ describe('LED products', () => {
     expect(lockedLedKeys(resolveLedProduct('ws2812b-ring-24')!.spec)).toContain('ledCount')
   })
 
-  it('stamp the Jewel as a positioned string: the centre pixel, then the ring clockwise from the top', () => {
+  it('stamp the Jewel as a positioned string: the centre pixel, then the ring clockwise from the right', () => {
     const stamped = stampLedProduct(base, 'neopixel-jewel-7')!
     expect(stamped).toMatchObject({
       partId: 'neopixel-jewel-7', form: 'strip', ledCount: 7, stripLayout: 'positions', positionsPreset: 'custom',
@@ -61,7 +61,7 @@ describe('LED products', () => {
     })
     const positions = stringPositions(stamped)!
     expect(positions.source).toBe('custom')
-    expect(positions.points).toEqual([[5, 5], [5, 1], [8.45, 3], [8.45, 7], [5, 9.1], [1.55, 7], [1.55, 3]])
+    expect(positions.points).toEqual([[5, 5], [9.05, 5], [7.03, 8.51], [2.98, 8.51], [0.95, 5], [2.98, 1.49], [7.03, 1.49]])
     // The layout is the part's: editing the list is refused, and a re-stamp restores it.
     expect(lockedLedKeys(resolveLedProduct('neopixel-jewel-7')!.spec)).toEqual(expect.arrayContaining(['ledCount', 'stripLayout', 'positions']))
     expect(reconcileLedProduct({ ...stamped, positions: '0,0', stripLayout: 'line' })).toMatchObject({ positions: stamped.positions, stripLayout: 'positions' })

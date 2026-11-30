@@ -37,7 +37,7 @@ bench row passes.
 - [x] Adafruit NeoPixel Stick (8).
 - [x] Adafruit NeoPixel Jewel (7): an `ledOutput` block may now carry fixed
   `positions`, stamped as a locked positioned string (centre pixel, then the
-  ring clockwise from the top, from Adafruit's board file).
+  ring clockwise from the right-hand pixel).
 - [x] SN74HCT245 level shifter. The level-shifter block gained optional
   `tieHighPads` and `tieLowPads` (DIR high, A5-A8 grounded).
 - [x] A chip carrying fewer than four outputs left its spare channel inputs
@@ -55,9 +55,13 @@ documents)**
   layouts, then measure them into the Build Diagram (2026-11-30: Arduino's
   A000067 dimension drawings and Adafruit's Feather specification; every pad
   projected from the model and checked against its hole).
-- [ ] Remake the NeoPixel Stick and Jewel models from published dimensions and
-  photographs: both were placed from Adafruit's Eagle board files, which the
-  project's no-third-party-CAD rule forbids.
+- [x] Remake the NeoPixel Stick and Jewel models from published dimensions and
+  photographs (2026-11-30: measured by pixel from Adafruit's straight-on product
+  photographs 1426-06 and 2226-07; the Jewel now sits as Adafruit pictures it,
+  mounting holes top and bottom).
+- [ ] Bench-check the NeoPixel Jewel's ring order: only "centre pixel first" is
+  published. The stamped layout runs the ring clockwise from the right-hand
+  pixel; light one pixel at a time and correct `positions` if it differs.
 
 **C. Code work**
 

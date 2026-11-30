@@ -15,14 +15,26 @@
         "notes",
         "ledOutput"
       ],
-      "ref": "https://github.com/adafruit/Adafruit-NeoPixel-Jewel-7 ('Adafruit NeoJewel 7 SK6812.brd': 11.5 mm outline radius; LED1 at the centre and LED2-LED7 at (0, 8), (6.9, 4), (6.9, -4), (0, -8.2), (-6.9, -4) and (-6.9, 4) mm; the DOUT-to-DIN nets chain LED1 to LED7 in that order, so the positions are 2 mm per canvas unit about (5, 5) with y down)"
+      "ref": "https://cdn-shop.adafruit.com/970x728/2226-07.jpg (Adafruit's straight-on front photograph, measured by pixel against the 23 mm outline: the centre LED and six on an 8.1 mm circle at the left, right and four diagonals, so the positions are 2 mm per canvas unit about (5, 5) with y down; five plated pads named PWR, IN, OUT and GND on the silkscreen; mounting holes top and bottom)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/2226-06.jpg (Adafruit's back photograph: pads labelled GND, GND, Data Out, 5V DC Power and Data Input)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://github.com/Makuna/NeoPixelBus/wiki/Spiral-Topography (the Jewel's centre pixel is index 0 and its six-pixel ring follows; the ring's starting pixel and direction are not published and await a bench check)"
     },
     {
       "facts": [
         "logicVoltage",
         "ledOutput"
       ],
-      "ref": "https://www.adafruit.com/product/2226 (seven WS2812B or SKC6812 pixels, 5 VDC, 23 mm diameter, 2 mm thick, chainable)"
+      "ref": "https://www.adafruit.com/product/2226 (seven WS2812B or SKC6812 pixels, 5 VDC, 23 mm / 0.9 in diameter, 2 mm thick, chainable)"
     },
     {
       "facts": [
@@ -47,7 +59,7 @@
       "canvasWidth": 10,
       "canvasHeight": 10,
       "mmPerUnit": 2,
-      "points": [[5, 5], [5, 1], [8.45, 3], [8.45, 7], [5, 9.1], [1.55, 7], [1.55, 3]]
+      "points": [[5, 5], [9.05, 5], [7.03, 8.51], [2.98, 8.51], [0.95, 5], [2.98, 1.49], [7.03, 1.49]]
     }
   },
   "copy": {
