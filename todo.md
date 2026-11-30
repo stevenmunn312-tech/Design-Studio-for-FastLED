@@ -103,9 +103,12 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
 - [x] Wrong-board check: Upload asks an Espressif board what chip it is
   before building (`/api/serial/chip`); answered ESP32-S3 in 1.6 s on Steve's
   board. The matrix result stands: no firmware generation changed.
-- [ ] Rebuild the packages from the moved `v1.0.5` tag, WACK on the new MSIX.
-- [ ] Smoke test the rebuilt Store package on a new account with long paths
-  off, including the wrong-board stop.
+- [x] Rebuilt from the moved `v1.0.5` tag (`da96529a7`): run 46461951889,
+  all four platforms, checksum-verified to `artifacts/release-1.0.5`. WACK on
+  the new MSIX: pass (Steve, 2026-12-01); SHA-256 `51af2b11…f7927d32`.
+- [x] Smoke test of the rebuilt Store package on a new account, long paths
+  off: pass (Steve, 2026-12-01). The wrong board was caught and named, and
+  after choosing the ESP32-S3 the upload succeeded.
 - [ ] Publish: GitHub release, website links, Microsoft Store submission.
 
 ## Halted 2026-11-23: release blocker
