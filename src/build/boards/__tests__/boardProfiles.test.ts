@@ -134,6 +134,9 @@ describe('reviewed controller profiles', () => {
     'seeed-xiao-esp32c6', 'arduino-uno-r4-minima', 'arduino-uno-r4-wifi', 'adafruit-feather-esp32-v2',
     'adafruit-feather-esp32-s2', 'adafruit-qt-py-esp32-s2', 'espressif-esp32-s2-devkitc-1', 'esp32-c6-devkitm-1',
     'esp32-h2-devkitm-1', 'lolin-s2-mini', 'esp8266-adafruit-feather-huzzah', 'esp8266-wemos-d1-r2',
+    'arduino-leonardo', 'arduino-micro', 'sparkfun-pro-micro-5v', 'arduino-nano-every', 'arduino-nano-33-iot',
+    'arduino-zero', 'adafruit-feather-m0-express', 'adafruit-feather-m4-express', 'adafruit-qt-py-m0',
+    'adafruit-grand-central-m4',
   ]
 
   it.each(reviewed)('authors %s rather than taking the generated map', (id) => {
@@ -471,6 +474,52 @@ describe('reviewed controller profiles', () => {
     expect(devkit?.pins?.filter((pin) => pin.role === 'power-in')).toHaveLength(1)
   })
 
+  it('maps the 32U4 boards with I2C on D2/D3 and A0 as pin 18', () => {
+    for (const id of ['arduino-leonardo', 'arduino-micro', 'sparkfun-pro-micro-5v']) {
+      const board = boardProfileById(id)
+      expect(boardPinForGpio(board, 2)?.label).toMatch(/SDA/)
+      expect(boardPinForGpio(board, 18)?.label).toBe('A0')
+    }
+    expect(boardProfileById('arduino-micro')?.pins).toHaveLength(34)
+    expect(boardPinForGpio(boardProfileById('arduino-micro'), 13)?.anchorId).toBe('right-17')
+    expect(boardProfileById('sparkfun-pro-micro-5v')?.pins?.find((pin) => pin.role === 'power-in'))
+      .toMatchObject({ label: 'RAW', anchorId: 'left-12', inputVoltage: { min: 6, max: 12 } })
+  })
+
+  it('maps the Nano Every I2C pair to core pins 22 and 23', () => {
+    const every = boardProfileById('arduino-nano-every')
+    expect(every?.pins?.find((pin) => pin.anchorId === 'right-8')?.gpio).toBe(22)
+    expect(every?.pins?.find((pin) => pin.anchorId === 'right-7')?.gpio).toBe(23)
+    expect(every?.pins?.find((pin) => pin.role === 'power-in')?.inputVoltage).toEqual({ min: 7, max: 21 })
+  })
+
+  it('marks the Nano 33 IoT 5V pin as unpowered', () => {
+    const iot = boardProfileById('arduino-nano-33-iot')
+    expect(iot?.pins?.find((pin) => pin.anchorId === 'right-4')).toMatchObject({ availability: 'unavailable' })
+  })
+
+  it('keeps the Zero I2C on its own pins, not A4 and A5', () => {
+    const zero = boardProfileById('arduino-zero')
+    expect(boardPinForGpio(zero, 20)?.anchorId).toBe('left-17')
+    expect(zero?.pins?.find((pin) => pin.anchorId === 'right-2')).toMatchObject({ label: 'A4', gpio: 18 })
+  })
+
+  it('maps the Grand Central M4 on the Mega anchors with its own numbering', () => {
+    const gc = boardProfileById('adafruit-grand-central-m4')
+    expect(gc?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(26)
+    expect(gc?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(24)
+    expect(gc?.pins?.filter((pin) => pin.anchorId.startsWith('top-'))).toHaveLength(36)
+    expect(gc?.pins?.find((pin) => pin.label === 'A0')?.gpio).toBe(67)
+    expect(gc?.pins?.find((pin) => pin.label === 'A8')?.gpio).toBe(54)
+  })
+
+  it.each(['adafruit-feather-m0-express', 'adafruit-feather-m4-express'])('maps the %s 16- and 12-pin headers', (id) => {
+    const feather = boardProfileById(id)
+    expect(feather?.pins?.filter((pin) => pin.anchorId.startsWith('left-'))).toHaveLength(12)
+    expect(feather?.pins?.filter((pin) => pin.anchorId.startsWith('right-'))).toHaveLength(16)
+    expect(feather?.pins?.find((pin) => pin.anchorId === 'right-12')?.gpio).toBe(14)
+  })
+
   it('maps the Dig-Quad four output terminals and exposed headers', () => {
     const quad = boardProfileById('quinled-dig-quad')
     expect(quad?.pins).toHaveLength(16)
@@ -547,9 +596,9 @@ describe('imported board profiles', () => {
   })
 
   it('keeps imported boards visible while leaving unresolved pins neutral', () => {
-    const feather = BOARD_PROFILES.find((p) => p.id === 'adafruit-feather-m4-express')
+    const feather = BOARD_PROFILES.find((p) => p.id === 'stm32-blue-pill-f103c8')
     expect(feather).toBeTruthy()
-    expect(feather?.render?.file).toBe('boards/adafruit-feather-m4-express.webp')
+    expect(feather?.render?.file).toBe('boards/stm32-blue-pill-f103c8.webp')
     expect(feather?.pins?.some((pin) => pin.role === 'gpio' && pin.gpio !== undefined)).toBe(true)
     expect(UNMAPPED_CAPABILITY_IDS).toEqual([])
   })

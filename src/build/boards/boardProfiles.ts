@@ -2100,6 +2100,144 @@ const ZERO_PINS: PhysicalBoardPinProfile[] = UNO_R3_PINS.map((entry) => {
   }
 })
 
+// The ATmega32U4 boards number A0-A5 as pins 18-23, put I2C on D2 and D3,
+// carry SPI on pins 14-16, and keep the USB serial off D0/D1 (Serial1).
+const LEONARDO_PINS: PhysicalBoardPinProfile[] = UNO_R3_PINS.map((entry) => {
+  switch (entry.id) {
+    case 'left-1': return pin('left-1', 'D0 / RX', 'gpio', 'left-1', undefined, 0, 'Serial1 RX; separate from the USB serial')
+    case 'left-2': return pin('left-2', 'D1 / TX', 'gpio', 'left-2', undefined, 1, 'Serial1 TX; separate from the USB serial')
+    case 'left-3': return pin('left-3', 'D2 / SDA', 'gpio', 'left-3', undefined, 2, 'Default I2C SDA')
+    case 'left-4': return pin('left-4', 'D3 / SCL', 'gpio', 'left-4', undefined, 3, 'PWM; default I2C SCL')
+    case 'left-5': return pin('left-5', 'D4 / A6', 'gpio', 'left-5', undefined, 4)
+    case 'left-7': return pin('left-7', 'D6 / A7', 'gpio', 'left-7', undefined, 6, 'PWM')
+    case 'left-9': return pin('left-9', 'D8 / A8', 'gpio', 'left-9', undefined, 8)
+    case 'left-10': return pin('left-10', 'D9 / A9', 'gpio', 'left-10', undefined, 9, 'PWM')
+    case 'left-11': return pin('left-11', 'D10 / A10', 'gpio', 'left-11', undefined, 10, 'PWM')
+    case 'left-12': return pin('left-12', 'D11', 'gpio', 'left-12', undefined, 11, 'PWM')
+    case 'left-13': return pin('left-13', 'D12 / A11', 'gpio', 'left-13', undefined, 12)
+    case 'left-14': return pin('left-14', 'D13', 'gpio', 'left-14', undefined, 13, 'PWM; drives the on-board L LED')
+    case 'left-17': return pin('left-17', 'SDA', 'gpio', 'left-17', undefined, 2, 'The same signal as D2')
+    case 'left-18': return pin('left-18', 'SCL', 'gpio', 'left-18', undefined, 3, 'The same signal as D3')
+    case 'right-1': return pin('right-1', 'A5', 'gpio', 'right-1', undefined, 23)
+    case 'right-2': return pin('right-2', 'A4', 'gpio', 'right-2', undefined, 22)
+    case 'right-3': return pin('right-3', 'A3', 'gpio', 'right-3', undefined, 21)
+    case 'right-4': return pin('right-4', 'A2', 'gpio', 'right-4', undefined, 20)
+    case 'right-5': return pin('right-5', 'A1', 'gpio', 'right-5', undefined, 19)
+    case 'right-6': return pin('right-6', 'A0', 'gpio', 'right-6', undefined, 18)
+    default: return entry
+  }
+})
+
+// Arduino's Micro turned so USB is at the bottom: J5 down the left (MOSI at
+// the far end, D12 by the USB) and J6 down the right (SCK at the far end, D13
+// by the USB). Arduino pin numbers.
+const MICRO_LEFT_LABELS = [
+  'D16', 'D17', 'D1', 'D0', 'RST', 'GND', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12',
+] as const
+const MICRO_RIGHT_LABELS = [
+  'D15', 'D14', 'VIN', 'GND', 'RST', '5V', 'NC', 'NC', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0', 'AREF', '3V3', 'D13',
+] as const
+
+const MICRO_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', MICRO_LEFT_LABELS, 30, 60, 16),
+  ...verticalAnchors('right', 'right', MICRO_RIGHT_LABELS, 330, 60, 16),
+]
+
+const MICRO_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'D16 / MOSI', 'gpio', 'left-1', undefined, 16, 'SPI MOSI'),
+  pin('left-2', 'D17 / SS', 'gpio', 'left-2', undefined, 17, 'SPI SS; also lights the RX LED with USB traffic'),
+  pin('left-3', 'D1 / TX', 'gpio', 'left-3', undefined, 1, 'Serial1 TX; separate from the USB serial'),
+  pin('left-4', 'D0 / RX', 'gpio', 'left-4', undefined, 0, 'Serial1 RX; separate from the USB serial'),
+  pin('left-5', 'RST', 'reserved', 'left-5', undefined, undefined, 'Board reset'),
+  pin('left-6', 'GND', 'ground', 'left-6'),
+  pin('left-7', 'D2 / SDA', 'gpio', 'left-7', undefined, 2, 'Default I2C SDA'),
+  pin('left-8', 'D3 / SCL', 'gpio', 'left-8', undefined, 3, 'PWM; default I2C SCL'),
+  pin('left-9', 'D4 / A6', 'gpio', 'left-9', undefined, 4),
+  pin('left-10', 'D5', 'gpio', 'left-10', undefined, 5, 'PWM'),
+  pin('left-11', 'D6 / A7', 'gpio', 'left-11', undefined, 6, 'PWM'),
+  pin('left-12', 'D7', 'gpio', 'left-12', undefined, 7),
+  pin('left-13', 'D8 / A8', 'gpio', 'left-13', undefined, 8),
+  pin('left-14', 'D9 / A9', 'gpio', 'left-14', undefined, 9, 'PWM'),
+  pin('left-15', 'D10 / A10', 'gpio', 'left-15', undefined, 10, 'PWM'),
+  pin('left-16', 'D11', 'gpio', 'left-16', undefined, 11, 'PWM'),
+  pin('left-17', 'D12 / A11', 'gpio', 'left-17', undefined, 12),
+  pin('right-1', 'D15 / SCK', 'gpio', 'right-1', undefined, 15, 'SPI SCK'),
+  pin('right-2', 'D14 / MISO', 'gpio', 'right-2', undefined, 14, 'SPI MISO'),
+  { ...pin('right-3', 'VIN', 'power-in', 'right-3', undefined, undefined, 'Into the on-board 5 V regulator; keep it within 7 to 9 V, the narrower of Arduino\'s figures'), inputVoltage: { min: 7, max: 9 } },
+  pin('right-4', 'GND', 'ground', 'right-4'),
+  pin('right-5', 'RST', 'reserved', 'right-5', undefined, undefined, 'Board reset'),
+  pin('right-6', '5V', 'power-out', 'right-6', undefined, undefined, 'Regulator output: power the board through USB or VIN'),
+  pin('right-7', 'NC', 'reserved', 'right-7', 'unavailable', undefined, 'Not connected'),
+  pin('right-8', 'NC', 'reserved', 'right-8', 'unavailable', undefined, 'Not connected'),
+  pin('right-9', 'A5', 'gpio', 'right-9', undefined, 23),
+  pin('right-10', 'A4', 'gpio', 'right-10', undefined, 22),
+  pin('right-11', 'A3', 'gpio', 'right-11', undefined, 21),
+  pin('right-12', 'A2', 'gpio', 'right-12', undefined, 20),
+  pin('right-13', 'A1', 'gpio', 'right-13', undefined, 19),
+  pin('right-14', 'A0', 'gpio', 'right-14', undefined, 18),
+  pin('right-15', 'AREF', 'reserved', 'right-15', undefined, undefined, 'Analog reference input'),
+  pin('right-16', '3V3', 'power-out', 'right-16', undefined, undefined, '50 mA maximum'),
+  pin('right-17', 'D13', 'gpio', 'right-17', undefined, 13, 'PWM; drives the on-board L LED'),
+]
+
+// SparkFun's Pro Micro turned so USB is at the bottom: D10 to RAW down the
+// left (RAW by the USB), D9 to TX down the right. Arduino pin numbers.
+const PRO_MICRO_LEFT_LABELS = ['D10', 'D16', 'D14', 'D15', 'A0', 'A1', 'A2', 'A3', 'VCC', 'RST', 'GND', 'RAW'] as const
+const PRO_MICRO_RIGHT_LABELS = ['D9', 'D8', 'D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'GND', 'GND', 'RX', 'TX'] as const
+
+const PRO_MICRO_PIN_ANCHORS = [
+  ...verticalAnchors('left', 'left', PRO_MICRO_LEFT_LABELS, 30, 88, 22),
+  ...verticalAnchors('right', 'right', PRO_MICRO_RIGHT_LABELS, 330, 88, 22),
+]
+
+const PRO_MICRO_PINS: PhysicalBoardPinProfile[] = [
+  pin('left-1', 'D10 / A10', 'gpio', 'left-1', undefined, 10, 'PWM'),
+  pin('left-2', 'D16 / MOSI', 'gpio', 'left-2', undefined, 16, 'SPI MOSI'),
+  pin('left-3', 'D14 / MISO', 'gpio', 'left-3', undefined, 14, 'SPI MISO'),
+  pin('left-4', 'D15 / SCK', 'gpio', 'left-4', undefined, 15, 'SPI SCK'),
+  pin('left-5', 'A0', 'gpio', 'left-5', undefined, 18),
+  pin('left-6', 'A1', 'gpio', 'left-6', undefined, 19),
+  pin('left-7', 'A2', 'gpio', 'left-7', undefined, 20),
+  pin('left-8', 'A3', 'gpio', 'left-8', undefined, 21),
+  pin('left-9', 'VCC', 'power-out', 'left-9', undefined, undefined, 'Regulated 5 V; feed it only from a clean, regulated 5 V supply'),
+  pin('left-10', 'RST', 'reserved', 'left-10', undefined, undefined, 'Board reset'),
+  pin('left-11', 'GND', 'ground', 'left-11'),
+  { ...pin('left-12', 'RAW', 'power-in', 'left-12', undefined, undefined, 'Into the on-board 5 V regulator; SparkFun advises 6 to 12 V'), inputVoltage: { min: 6, max: 12 } },
+  pin('right-1', 'D9 / A9', 'gpio', 'right-1', undefined, 9, 'PWM'),
+  pin('right-2', 'D8 / A8', 'gpio', 'right-2', undefined, 8),
+  pin('right-3', 'D7', 'gpio', 'right-3', undefined, 7),
+  pin('right-4', 'D6 / A7', 'gpio', 'right-4', undefined, 6, 'PWM'),
+  pin('right-5', 'D5', 'gpio', 'right-5', undefined, 5, 'PWM'),
+  pin('right-6', 'D4 / A6', 'gpio', 'right-6', undefined, 4),
+  pin('right-7', 'D3 / SCL', 'gpio', 'right-7', undefined, 3, 'PWM; default I2C SCL'),
+  pin('right-8', 'D2 / SDA', 'gpio', 'right-8', undefined, 2, 'Default I2C SDA'),
+  pin('right-9', 'GND', 'ground', 'right-9'),
+  pin('right-10', 'GND', 'ground', 'right-10'),
+  pin('right-11', 'D0 / RX', 'gpio', 'right-11', undefined, 0, 'Serial1 RX; printed RXI'),
+  pin('right-12', 'D1 / TX', 'gpio', 'right-12', undefined, 1, 'Serial1 TX; printed TXO'),
+]
+
+const ATMEGA32U4_PIN_SAFETY: BoardPinSafety = {
+  safeGeneralPurpose: [4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 19, 20, 21, 22, 23],
+  useWithCaution: {
+    0: 'Serial1 RX.',
+    1: 'Serial1 TX.',
+    2: 'Default I2C SDA.',
+    3: 'Default I2C SCL.',
+    13: 'Drives the on-board L LED.',
+    14: 'SPI MISO.',
+    15: 'SPI SCK.',
+    16: 'SPI MOSI.',
+    17: 'SPI SS; lights the RX LED.',
+  },
+  boardReservedOrNotExposed: {},
+}
+
+// Every Uno-shaped board picture draws the analog and power header two rows
+// nearer the USB than the real board and the D7-D8 gap at 5.08 mm, not 4.06.
+// Wires land on the pads drawn, so the Build Diagram stays usable.
+const UNO_PICTURE_OFFSET = 'The board picture draws the analog and power header two rows nearer the USB than the real board, and the D7-D8 gap a little wide; wires still land on the pads it draws.'
+
 const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
   {
     id: 'generic-esp32-s3-n16r8-44pin-dual-usbc',
@@ -2610,6 +2748,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Power it through USB, the barrel jack or VIN (7 to 12 V). The 5V pin is the regulator output.',
     ],
     caveats: [
+      UNO_PICTURE_OFFSET,
       'The board picture shows USB-C; the real board has a USB-B socket in the same place.',
     ],
     sourceSummary: "Arduino's A000066 datasheet, full pinout and the AVR core's standard variant.",
@@ -2635,6 +2774,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The same board and headers as the Uno R3; only the microcontroller package differs.',
     ],
     caveats: [
+      UNO_PICTURE_OFFSET,
       'The board picture shows USB-C; the real board has a USB-B socket in the same place.',
     ],
     sourceSummary: "Arduino's A000073 product page, the Uno R3 full pinout and the AVR core's standard variant.",
@@ -3152,7 +3292,9 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'SDA and SCL beside AREF are the same signals as A4 and A5.',
       'Power it through USB-C, the barrel jack or VIN (6 to 24 V).',
     ],
-    caveats: [],
+    caveats: [
+      UNO_PICTURE_OFFSET,
+    ],
     sourceSummary: "Arduino's ABX00080 datasheet and full pinout, and the Renesas core's MINIMA variant.",
     pinSafety: UNO_R4_PIN_SAFETY,
     peripheralPins: {
@@ -3179,7 +3321,9 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The 12x8 LED matrix and the ESP32-S3 use RA4M1 pins that are not on the headers.',
       'Power it through USB-C, the barrel jack or VIN (6 to 24 V).',
     ],
-    caveats: [],
+    caveats: [
+      UNO_PICTURE_OFFSET,
+    ],
     sourceSummary: "Arduino's ABX00087 datasheet and full pinout, and the Renesas core's UNOWIFIR4 variant.",
     pinSafety: {
       ...UNO_R4_PIN_SAFETY,
@@ -3632,6 +3776,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Signals are 3.3 V and are not 5 V tolerant.',
     ],
     caveats: [
+      UNO_PICTURE_OFFSET,
       'This is the board with Uno-style labels (D0/RX to D15). The black V2.x board labels its headers D0 to D8 in the D1 Mini manner and puts different GPIOs at some positions; check the silkscreen.',
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
@@ -3993,6 +4138,97 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     },
     pinAnchors: MEGA_PIN_ANCHORS,
     pins: GRAND_CENTRAL_PINS,
+  },
+  {
+    id: 'arduino-leonardo',
+    label: 'Arduino Leonardo',
+    manufacturer: 'Arduino',
+    model: 'Leonardo (A000057)',
+    revision: 'Rev3, ATmega32U4',
+    targetFamilies: ['avr'],
+    compatibleFqbns: ['arduino:avr:leonardo'],
+    dimensionsMm: { width: 53.3, height: 68.6 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATmega32U4',
+    previewSvg: boardSvg('Arduino Leonardo', '#4fc3c8', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 5 V. Each pin is rated 20 mA.',
+      'Unlike the Uno, I2C is D2 and D3 (repeated beside AREF), A0-A5 are pins 18-23, and SPI is on the ICSP header only.',
+      'D0 and D1 are Serial1; the USB serial is the chip\'s own USB.',
+      'Power it through USB, the barrel jack or VIN (7 to 12 V).',
+    ],
+    caveats: [
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+      UNO_PICTURE_OFFSET,
+    ],
+    sourceSummary: "Arduino's A000057 datasheet, full pinout and reference design, and the AVR core's leonardo variant.",
+    pinSafety: ATMEGA32U4_PIN_SAFETY,
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 7, 9, 10] },
+    },
+    pinAnchors: UNO_R3_PIN_ANCHORS,
+    pins: LEONARDO_PINS,
+  },
+  {
+    id: 'arduino-micro',
+    label: 'Arduino Micro',
+    manufacturer: 'Arduino',
+    model: 'Micro (A000053)',
+    revision: 'ATmega32U4',
+    targetFamilies: ['avr'],
+    compatibleFqbns: ['arduino:avr:micro'],
+    dimensionsMm: { width: 17.78, height: 48.26 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATmega32U4',
+    previewSvg: boardSvg('Arduino Micro', '#4fc3c8', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 5 V. Each pin is rated 20 mA.',
+      'I2C is D2 and D3, A0-A5 are pins 18-23, and SPI is D14-D16 on the far end of the headers.',
+      'D0 and D1 are Serial1; the USB serial is the chip\'s own USB.',
+    ],
+    caveats: [
+      "The board picture's pads are in the right places, but its printed labels mix the two headers. The Build Diagram uses the generic schematic until the model is corrected.",
+      'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
+    ],
+    sourceSummary: "Arduino's A000053 datasheet, pinout and reference design, and the AVR core's micro variant.",
+    pinSafety: ATMEGA32U4_PIN_SAFETY,
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 7, 9, 10] },
+    },
+    pinAnchors: MICRO_PIN_ANCHORS,
+    pins: MICRO_PINS,
+  },
+  {
+    id: 'sparkfun-pro-micro-5v',
+    label: 'SparkFun Pro Micro 5V',
+    manufacturer: 'SparkFun',
+    model: 'Pro Micro 5V/16MHz (DEV-12640)',
+    revision: 'ATmega32U4 at 16 MHz',
+    targetFamilies: ['avr'],
+    compatibleFqbns: ['SparkFun:avr:promicro'],
+    dimensionsMm: { width: 17.78, height: 33.02 },
+    confidence: 'manufacturer-verified',
+    moduleSilk: 'ATmega32U4',
+    previewSvg: boardSvg('Pro Micro 5V', '#e7473c', 'USB', 'Manufacturer verified'),
+    notes: [
+      'Signals are 5 V. I2C is D2 and D3, A0-A3 are pins 18-21, and SPI is D14-D16.',
+      'D11-D13, A4, A5 and the on-board LEDs are not broken out.',
+      'Studio builds it for the 16 MHz part; the 3.3 V, 8 MHz Pro Micro is a different board.',
+      'Power it through USB or RAW (6 to 12 V).',
+    ],
+    caveats: [
+      "The board picture's pads are in the right places, but it prints the left header upside down and swaps RX and TX. The Build Diagram uses the generic schematic until the model is corrected.",
+    ],
+    sourceSummary: "SparkFun's Pro Micro hookup guide, graphical datasheet and PCB files, and SparkFun's promicro variant.",
+    pinSafety: {
+      ...ATMEGA32U4_PIN_SAFETY,
+      safeGeneralPurpose: [4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21],
+    },
+    peripheralPins: {
+      fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 7, 9, 10] },
+    },
+    pinAnchors: PRO_MICRO_PIN_ANCHORS,
+    pins: PRO_MICRO_PINS,
   },
 ]
 

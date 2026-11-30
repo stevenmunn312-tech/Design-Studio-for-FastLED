@@ -636,6 +636,22 @@ Unless a future row says otherwise, treat the following as experimental:
   generic schematic. The D1 R2 profile describes the blue board with
   Uno-style labels; the black V2.x board differs. Graduating each needs the
   same dated row as the v1.0.5 profiles.
+- **The third post-v1.0.5 board profiles**: Arduino Leonardo
+  (`arduino-leonardo`), Micro (`arduino-micro`), Nano Every
+  (`arduino-nano-every`), Nano 33 IoT (`arduino-nano-33-iot`) and Zero
+  (`arduino-zero`), SparkFun Pro Micro 5V (`sparkfun-pro-micro-5v`), and
+  Adafruit Feather M0 Express (`adafruit-feather-m0-express`), Feather M4
+  Express (`adafruit-feather-m4-express`), QT Py SAMD21 (`adafruit-qt-py-m0`)
+  and Grand Central M4 (`adafruit-grand-central-m4`), authored 2026-11-30 from
+  the makers' pinouts, PCB files and core variants. No compile was run for
+  this batch, and none has run on a board here. Three draw measured renders;
+  the other seven use the generic schematic because their pictures print wrong
+  labels or, on the Grand Central, the wrong header layout. FastLED's own pin
+  table for the Zero (also used by the Feather M0 Express) maps D0/D1, D2/D4
+  and pins 26-30 differently from Arduino's core, so their profiles steer LED
+  data to other pins. The helper now builds the Pro Micro 5V for its 16 MHz
+  CPU on arduino-cli; before, it took SparkFun's first menu choice, the 3.3 V
+  8 MHz part. Graduating each needs the same dated row as the v1.0.5 profiles.
 - **Custom boards** (Hardware → Custom board). A user-defined header map on
   a reviewed ESP32 or ESP32-S3 build template is a schematic: its labels,
   pad positions and supply pads are the user's declarations, and no custom

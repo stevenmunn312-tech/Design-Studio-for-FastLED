@@ -104,6 +104,12 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   LOLIN S2 Mini) names its extra columns through `railAnchorPoints`' prefix
   argument. Sample the render's alpha at each pad centre: it must sit in a
   see-through hole, and the hole's area-equivalent radius is `holeRadiusPx`.
+- A picture whose pads are in place but whose printed labels are wrong (the
+  Arduino Micro, Pro Micro and Zero, the SAMD Feathers, the QT Py SAMD21)
+  stays on the generic schematic: a wire drawn to a pad the picture labels
+  differently misleads more than a schematic does. A picture whose labels are
+  right but whose header sits slightly off (every Uno-shaped picture's analog
+  header, two rows low) keeps its render, with a caveat.
 - Check a clone board's rail order against a photo of the component side.
   Pinout images are often of the underside with USB at the top, and copying
   one without turning it over reverses both rails; the ESP32-C3 Super Mini

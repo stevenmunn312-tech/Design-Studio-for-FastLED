@@ -46,6 +46,9 @@ describe('measured controller renders', () => {
       'esp32-h2-devkitm-1',
       'lolin-s2-mini',
       'esp8266-wemos-d1-r2',
+      'arduino-nano-every',
+      'arduino-nano-33-iot',
+      'arduino-leonardo',
     ]))
   })
 

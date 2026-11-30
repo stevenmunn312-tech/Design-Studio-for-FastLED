@@ -64,7 +64,7 @@ release; anything else needs code and a release.
 | 5 | Adafruit Sparkle Motion and Mini renders; Sparkle Motion Stick profile and render | Renders for two existing profiles; one new profile | Profiles were authored 2026-10-09 but draw the generic schematic. The Stick (ESP32 mini module, USB-A) is Adafruit's WLED stick. The full board's I2S mic and IR receiver are fitted hardware. |
 | 6 | Waveshare ESP32-S3-Matrix | Profile, render, and an 8x8 LED output plus QMI8658 IMU as fitted board hardware | About US$9, ESP32-S3 with an onboard 8x8 RGB matrix and a Dout pin. Needs `integratedBoardHardware.ts`, which only covers the CYD panel now, to materialise an LED output. |
 | 7 | Adafruit Feather RP2040 SCORPIO; Pimoroni Plasma 2040 (or Plasma 2350 W) | Profile and render each; depends on the Pico-family build path | Eight and two level-shifted PIO outputs. Both appear in Make:'s 2026 list. |
-| 8 | Exact profiles for already rendered boards | Profiles only | Two batches done 2026-11-30 (seventeen boards, below under Additional controller profiles); 24 rendered boards still use generated maps, listed there. |
+| 8 | Exact profiles for already rendered boards | Profiles only | Three batches done 2026-11-30 (twenty-seven boards, below under Additional controller profiles); 14 rendered boards still use generated maps, listed there. |
 | 9 | Closed-list chipset additions: WS2813, SK6822 / APA106 (5 mm and 8 mm through-hole), UCS1903 | Code: `CHIPSET_OPTIONS` entries, then product parts | Each has a FastLED controller class already. APA106 through-hole LEDs are common in costume and sign work. |
 | 10 | KY-040 encoder module, 10 kΩ potentiometer, SSD1306 0.91-inch 128x32 OLED | Encoder and pot likely data only; the 128x32 OLED needs panel geometry | The cheapest everyday controls and the most common small OLED are missing. |
 | 11 | QuinLED Dig-Octa Brainboard-32-8L | Profile, render, Ethernet as a board fact | Eight outputs, Ethernet and micro-SD; power boards are separate. Larger job: do after Dig-Next-2. |
@@ -183,8 +183,21 @@ measured pad.
   silkscreen off their last few left-hand pads, and the Feather S2 and QT Py
   renders simplify the component side; the pads are right in all four.
 
-**Profiles still to author** (generated maps only, 24 boards after the
-second batch). Each needs the maker's pinout checked against its render first.
+- Arduino Leonardo, Micro, Nano Every, Nano 33 IoT and Zero, SparkFun Pro
+  Micro 5V, Adafruit Feather M0 Express, Feather M4 Express, QT Py SAMD21 and
+  Grand Central M4: profiles authored 2026-11-30 (third batch). Three draw
+  measured renders (Leonardo, Nano Every, Nano 33 IoT). The Micro, Pro Micro,
+  Zero, both Feathers and the QT Py pictures put the pads in the right places
+  but print wrong labels, and the Grand Central picture has the wrong header
+  layout altogether, so those seven use the generic schematic. Every
+  Uno-shaped picture (Uno R3, UNO R4, Leonardo, Zero, D1 R2) draws the analog
+  and power header two rows nearer the USB than the real board (A0 should be
+  level with D5, VIN with D7) and the D7-D8 gap at 5.08 mm instead of 4.06 mm;
+  their profiles say so. The Mega model, rebuilt from Arduino's drawing, is
+  right and is the reference.
+
+**Profiles still to author** (generated maps only, 14 boards after the
+third batch). Each needs the maker's pinout checked against its render first.
 
 - Held for model rebuilds: the ESP32-C6 and ESP32-H2 Super Minis. Both
   packages draw their rails at 1.27 mm pitch with extra rail pads; a
@@ -193,10 +206,13 @@ second batch). Each needs the maker's pinout checked against its render first.
   for GPIO12, 13, 21, 22 and 23. Rebuild both from a board in hand, then
   author them with the interior pads as their own anchors.
 - Held for model rebuilds, profiles done: Feather ESP32 V2 and Feather HUZZAH
-  ESP8266 (wrong header counts, as above).
-- Batch 3, Arduino and SAMD: Leonardo, Micro, SparkFun Pro Micro 5V, Nano
-  Every, Nano 33 IoT, Zero, Feather M0 Express, Feather M4 Express, QT Py M0,
-  Grand Central M4, MatrixPortal M4 (no manifest pin map).
+  ESP8266 (wrong header counts, as above); Arduino Micro, SparkFun Pro Micro,
+  Arduino Zero, Feather M0 and M4 Express and QT Py SAMD21 (wrong printed
+  labels); Grand Central M4 (wrong header layout); and the Uno-shaped
+  pictures' analog-header offset.
+- Deferred: the MatrixPortal M4. Its job is driving a HUB75 panel, and the
+  app's HUB75 output is ESP32-only (`docs/design/hub75-output.md`); a SAMD51
+  driver (Adafruit Protomatter) and the board's fixed HUB75 pins come first.
 - Batch 4, the rest: Teensy LC, 3.2 and 3.6; STM32 Blue Pill, WeAct Black
   Pill F411CE, Nucleo F429ZI and F439ZI; nRF52840 DK, Feather nRF52840
   Express, XIAO nRF52840; and the ESP32-2432S028R (CYD), whose fitted panel

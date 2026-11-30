@@ -597,6 +597,29 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     usbPoint: { x: 400, y: 2027.837 },
     shortLabel: 'Arduino Nano 33 IoT',
   },
+  // The Leonardo model shares the Uno model's header geometry, its
+  // misplaced analog header included (see the profile's caveat).
+  'arduino-leonardo': {
+    href: boardRenderSrc('arduino-leonardo'),
+    sourceWidth: 800, sourceHeight: 1127, imageWidthMm: 54.1117,
+    leftPinX: 0, rightPinX: 0, firstPinY: 0, lastPinY: 1,
+    pinsPerRail: 2, holeRadiusPx: 7.4, leftPrefix: 'left', rightPrefix: 'right',
+    anchorPoints: {
+      ...railAnchorPoints('left', 43.6998, [
+        175.4292, 212.9812, 250.5332, 288.0851, 325.6371, 363.1891, 400.741, 438.293,
+        513.3969, 550.9489, 588.5009, 626.0529, 663.6048, 701.1568, 738.7088, 776.2607,
+        813.8127, 851.3647,
+      ]),
+      ...railAnchorPoints('right', 756.3002, [
+        250.5332, 288.0851, 325.6371, 363.1891, 400.741, 438.293, 513.3969, 550.9489,
+        588.5009, 626.0529, 663.6048, 701.1568, 738.7088, 776.2607,
+      ]),
+    },
+    establishesScale: false,
+    powerAnchors: { v3v3: 'right-11', ground: 'left-15' },
+    usbPoint: { x: 170.844, y: 1037.912 },
+    shortLabel: 'Arduino Leonardo',
+  },
   // Rebuilt 2026-11-30 from Arduino's A000067 dimension drawings: the shield
   // rails break between groups, and the 2x18 header crosses the far end, so
   // every pad is an exact point projected from the model through the final
