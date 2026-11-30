@@ -1,0 +1,51 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.superlightingled.com/ws2815-dual-data-wire-6000k-3000k-individually-addressable-white-led-strip-164ft-30ledsm-p-5397.html (10 mm PCB, 30 LEDs/m, cuttable at every LED, 33.33 mm; 150 LEDs per 5 m roll)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "notes"
+      ],
+      "ref": "https://www.derunledlights.com/ws2815-dc12v-30leds-m-addressable-rgb-led-strip-lights/ (10 mm PCB, every LED cuttable, 12V / DI / BI / GND connection)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.superlightingled.com/ws2815-individually-addressable-dream-color-rgb-led-strip-12v-p-2132.html (7.2 W/m maximum, 36 W per 5 m roll, the highest published figure found and matched by Derun; fullWhiteMa is planned at the app's WS2815 figure of 25 mA a pixel, 9 W/m, above every listing)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.ledyilighting.com/wp-content/uploads/2025/02/WS2815B-datasheet.pdf (WS2815B datasheet: 24-bit data sent green, red, blue)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "WS2815",
+    "colorOrder": "GRB",
+    "supplyVolts": 12,
+    "fullWhiteMa": 25,
+    "maxCount": 150,
+    "cutEvery": 1
+  },
+  "copy": {
+    "summary": "30 LEDs/m, cut to length · WS2815 · 12 V",
+    "wiringNote": "Runs from 12 V. Data goes to DI through the level shifter; tie BI to GND at the strip's first pixel."
+  }
+}

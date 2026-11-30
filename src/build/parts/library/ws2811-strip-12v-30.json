@@ -1,0 +1,46 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.derunledlights.com/manuals-files/DR-2811FX-12RGB.pdf (DR-2811FX30-12RGB: 30 LEDs and 10 ICs a metre on a 10 mm ribbon; each three-LED unit cuts as a segment)"
+    },
+    {
+      "facts": [
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://superlightingled.com/dc12v-ws2811-150leds-164ft-ip65-waterproof-arduino-addressable-dream-color-led-strip-p-4214.html (12 V, 30 LEDs and 10 ICs a metre, 150 LEDs on 5 m so 50 pixels, cut every 3 LEDs; 45 W per 5 m maximum, the highest published figure found: 0.75 A/m over 10 pixels is 75 mA a pixel. Derun gives 7.2 W/m, 60 mA a pixel)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://kno.wled.ge/basics/compatible-led-strips/ (12 V WS2811 strips address three-LED segments; the WS2811 IC's outputs take data in R, G, B order, and strip makers vary, so the colour order stays editable)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "WS2811",
+    "colorOrder": "RGB",
+    "supplyVolts": 12,
+    "fullWhiteMa": 75,
+    "maxCount": 50,
+    "cutEvery": 1,
+    "ledsPerPixel": 3
+  },
+  "copy": {
+    "summary": "30 LEDs/m, 3 a pixel · WS2811 · 12 V",
+    "wiringNote": "Runs from 12 V. One pixel is a 3-LED segment: set the LED count in pixels and cut only between segments."
+  }
+}

@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, fourteen parts published · Owner: release · Updated: 2026-12-01
+Status: host and keys set up, nineteen parts published · Owner: release · Updated: 2026-12-01
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -120,6 +120,11 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | `mean-well-lrs-150-12` | 1 | 2026-12-01 | Mean Well LRS-150-12, 12 V 12.5 A. |
 | `mean-well-lrs-200-5` | 2 | 2026-12-01 | Mean Well LRS-200-5, 5 V 40 A. Revision 1 had a 2226 px render and showed no picture; see below. |
 | `mean-well-lrs-200-12` | 2 | 2026-12-01 | Mean Well LRS-200-12, 12 V 17 A. As the LRS-200-5. |
+| `ws2815-strip-30` | 1 | 2026-12-01 | WS2815 strip, 30 LEDs/m, 12 V. |
+| `ws2811-strip-12v-30` | 1 | 2026-12-01 | WS2811 12 V strip, 30 LEDs/m, three LEDs a pixel. |
+| `sk6812-rgbw-ring-12` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW ring, 12 pixels. |
+| `sk6812-rgbw-ring-16` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW ring, 16 pixels. |
+| `sk6812-rgbw-ring-24` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW ring, 24 pixels. |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
@@ -147,3 +152,21 @@ drops a picture over 2048 px a side (`MAX_RENDER_PX`), so those parts loaded
 with none. They were re-rendered at 1104 × 2047 px and published as revision
 2 within minutes; the revision 1 files stay on the host, unnamed by the index.
 `sign.mjs` now refuses a render or package past the client's limits.
+
+The WS2815 and WS2811 30 LEDs/m strips and the three RGBW rings followed the
+same day. The strips were drafted from SuperLightingLED and Derun pages and a
+Derun datasheet, the rings from Adafruit's product pages. They were rendered by
+`generate_12v_led_outputs.py` and `generate_led_outputs.py`, with the rings
+passed through the even-lighting pass, and Steve reviewed them the same day.
+Sellers disagree on the WS2811 strip's current: Derun gives 7.2 W/m and
+SuperLightingLED 45 W per 5 m, so the manifest takes the higher figure, 75 mA a
+pixel. The fourteen earlier parts re-signed byte-identical and were not
+uploaded again. Every file was fetched back and matched by SHA-256, and the
+app's parts client verified all nineteen packages and renders.
+
+**Do not fetch a package or render before uploading it.** A hash check run
+before this batch's upload made Cloudflare cache a 404 for each new render.
+The header allowed four hours, and the parts client briefly reported those
+renders as unreachable. Here the 404s cleared within minutes, but the next
+one may not. Compare only files the live index already names, and fetch new
+files only after they are uploaded.

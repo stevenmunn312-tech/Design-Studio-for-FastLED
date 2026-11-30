@@ -1,0 +1,48 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-rings"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/2862 (NeoPixel Ring, 24 x 5050 RGBW LEDs, 65.5 mm outer, 52.2 mm inner, 3.25 mm thick; products 2861, 2862 and 2863 are the warm about 3000 K, natural about 4500 K and cool about 6000 K white variants)"
+    },
+    {
+      "facts": [
+        "render"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-neopixel-uberguide/neopixel-rings (ring construction shared with the RGB rings: one LED band, input and output pads for chaining)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2832 (maximum 5 V at 80 mA per SK6812 RGBW LED with all LEDs at full brightness)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit_NeoPixel/blob/master/examples/RGBWstrandtest/RGBWstrandtest.ino (Adafruit drives its RGBW products as NEO_GRBW, so colour order GRB with white last; the order stays editable)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "SK6812-RGBW",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 80
+  },
+  "copy": {
+    "summary": "24 LEDs · SK6812 RGBW · 5 V"
+  }
+}

@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 13 LED chipsets, 110 parts bundled with the app, 14 in the online library.
+67 boards, 13 LED chipsets, 110 parts bundled with the app, 19 in the online library.
 
 ## Boards
 
@@ -393,6 +393,14 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later.
 
 - SK6812 RGBW strip — 14 pixels at 144 LEDs/m
 - SK6812 RGBW strip — 3 pixels at 30 LEDs/m
+- WS2811 12 V strip — 1 pixel of 3 LEDs at 30 LEDs/m
+- WS2815 strip — 3 pixels at 30 LEDs/m, 12 V
+
+### LED outputs › Rings
+
+- SK6812 RGBW LED ring, 12 pixels
+- SK6812 RGBW LED ring, 16 pixels
+- SK6812 RGBW LED ring, 24 pixels
 
 ### LED outputs › HUB75 panels
 
