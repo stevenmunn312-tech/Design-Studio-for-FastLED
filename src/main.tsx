@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './themes/tokens.css'
 import App from './App'
 import { ErrorBoundary } from './components/Layout/ErrorBoundary'
+import { updateIsArriving } from './utils/appUpdate'
 
 // Dev-only: warn if any infinitely-animated element grows a CSS filter again
 // (an unbounded GPU-memory leak in Chromium). Tree-shaken out of production.
@@ -32,18 +33,47 @@ window.addEventListener('vite:preloadError', (event) => {
 
 // The same update, caught earlier. The first page load after an update is
 // still served from the old precache, and the new service worker takes over
-// a few seconds later. Reloading at that moment puts the new build on screen
+// some seconds later. Reloading at that moment puts the new build on screen
 // in the same launch, instead of leaving the old one running (old bundled
 // patterns included) until the app is opened a second time. A first install
 // has no previous controller and needs no reload.
-if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => { reloadOnce() })
+const serviceWorkers = 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
+if (serviceWorkers?.controller) {
+  serviceWorkers.addEventListener('controllerchange', () => { reloadOnce() })
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary label="Design Studio" root>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>
-)
+const root = document.getElementById('root')!
+
+function start(): void {
+  createRoot(root).render(
+    <StrictMode>
+      <ErrorBoundary label="Design Studio" root>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>
+  )
+}
+
+// How long the update notice may stand before the app opens anyway, on the
+// build it has. The reload above still follows if the update lands later.
+const UPDATE_HOLD_MS = 45_000
+
+// That reload used to arrive ten or more seconds after the project had opened,
+// blanking the window on someone already editing. When an update is on its way
+// in, wait for it behind a notice and open once, on the new build.
+void updateIsArriving(serviceWorkers).then((arriving) => {
+  if (!arriving) {
+    start()
+    return
+  }
+  const notice = document.createElement('p')
+  notice.setAttribute('role', 'status')
+  notice.textContent = 'Finishing an update…'
+  notice.style.cssText = 'margin:0;height:100vh;display:grid;place-items:center;'
+    + 'font:14px system-ui,sans-serif;color:var(--text-secondary,#9aa3ad);background:var(--bg-primary,#0d0f12)'
+  root.append(notice)
+  setTimeout(() => {
+    notice.remove()
+    start()
+  }, UPDATE_HOLD_MS)
+}, start)

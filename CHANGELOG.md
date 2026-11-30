@@ -61,6 +61,11 @@ bench run is recorded for it.
   nRF52840 pictures had their labels end to end, and the Mega 2560 and Feather
   ESP32-S3 pictures had the wrong header layout. Every header pin on a board
   picture is now a see-through hole.
+- After an app update, the first launch opened the project and then, ten or
+  more seconds later, went blank and reloaded onto the new version. The app
+  now waits for the update behind a short "Finishing an update…" notice and
+  opens once. The first launch after updating to this version still reloads
+  the old way, because the previous version is the one that starts it.
 - The SparkFun Pro Micro 5V builds for its 16 MHz CPU.
 - Start shows the app's icon for the Microsoft Store package.
 
