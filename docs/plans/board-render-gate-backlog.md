@@ -23,13 +23,12 @@ list, and both process gaps are closed. What a later reader should know:
   checked against its source, except the Arduino Due: its rails are still the
   centred placeholder, it has no profile or render in the app, and it stays
   refused until it is rebuilt on the Mega's geometry.
-- **Scripts ahead of their renders.** That check found wrong numbers, now
-  corrected in the scripts but not yet re-rendered: the four Picos (rows
-  18.24 mm, published 17.78), the Teensy 3.2, 4.0, 4.1 and LC (15.02 mm,
-  published 15.24), the Feather M0, M4 and nRF52840 (20.26 to 20.40 mm,
-  published 20.32) and the Leonardo, whose headers and holes were the centred
-  placeholder and now follow the Uno drawing. Regenerating any of them moves
-  its pads, so re-measure its `controllerGeometry.ts` entry in the same change.
+- **Numbers the source check corrected.** The four Picos drew their rows
+  18.24 mm apart (published 17.78), the Teensy 3.2, 4.0, 4.1 and LC 15.02 mm
+  (15.24), the Feather M0, M4 and nRF52840 20.26 to 20.40 mm (20.32), and the
+  Leonardo still had the centred placeholder headers and holes. All twelve
+  were regenerated from the corrected scripts and their `controllerGeometry.ts`
+  entries re-measured on 2026-11-30.
 - **Importer.** `import-board-assets.py` runs `measure-board-holes.py` itself.
 
 The rest of this document is the brief as it was written.

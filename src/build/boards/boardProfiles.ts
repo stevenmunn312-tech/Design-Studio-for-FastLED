@@ -5160,7 +5160,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     ],
     caveats: [
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
-      UNO_PICTURE_OFFSET,
     ],
     sourceSummary: "Arduino's A000057 datasheet, full pinout and reference design, and the AVR core's leonardo variant.",
     pinSafety: ATMEGA32U4_PIN_SAFETY,

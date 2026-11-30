@@ -121,7 +121,7 @@ export const BOARD_CAPABILITY_DATA: Record<string, BoardCapabilityData> = {
     render: {
       file: "boards/adafruit-feather-m0-express.webp",
       widthPx: 700,
-      heightPx: 1434,
+      heightPx: 1426,
     },
   },
   "adafruit-feather-m4-express": {
@@ -139,7 +139,7 @@ export const BOARD_CAPABILITY_DATA: Record<string, BoardCapabilityData> = {
     render: {
       file: "boards/adafruit-feather-m4-express.webp",
       widthPx: 700,
-      heightPx: 1434,
+      heightPx: 1426,
     },
   },
   "adafruit-feather-nrf52840-express": {
@@ -157,7 +157,7 @@ export const BOARD_CAPABILITY_DATA: Record<string, BoardCapabilityData> = {
     render: {
       file: "boards/adafruit-feather-nrf52840-express.webp",
       widthPx: 700,
-      heightPx: 1424,
+      heightPx: 1426,
     },
   },
   "adafruit-grand-central-m4": {
@@ -3166,8 +3166,8 @@ export const GENERATED_BOARD_PROFILES: GeneratedBoardProfile[] = [
       "adafruit:samd:adafruit_feather_m0",
     ],
     dimensionsMm: {
-      width: 22.8,
-      height: 51.0,
+      width: 22.86,
+      height: 50.8,
     },
     sourceSummary: "High for identity, mechanics, rail order, logic voltage and major component topology from manufacturer documentation. Fine passive placement is representative rather than fabrication data.",
     caveats: [
@@ -3546,8 +3546,8 @@ export const GENERATED_BOARD_PROFILES: GeneratedBoardProfile[] = [
       "adafruit:samd:adafruit_feather_m4",
     ],
     dimensionsMm: {
-      width: 22.8,
-      height: 51.0,
+      width: 22.86,
+      height: 50.8,
     },
     sourceSummary: "High for identity, mechanics, rail order, logic voltage and major component topology from manufacturer documentation. Fine passive placement is representative rather than fabrication data.",
     caveats: [
@@ -3927,8 +3927,8 @@ export const GENERATED_BOARD_PROFILES: GeneratedBoardProfile[] = [
       "adafruit:nrf52:feather52840",
     ],
     dimensionsMm: {
-      width: 23.0,
-      height: 51.0,
+      width: 22.86,
+      height: 50.8,
     },
     sourceSummary: "High for identity, mechanics, rail order, logic voltage and major component topology from manufacturer documentation. Fine passive placement is representative rather than fabrication data.",
     caveats: [
