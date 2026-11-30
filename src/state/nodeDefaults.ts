@@ -161,6 +161,8 @@ export function resolveDefaultProperties(
     : state.overrides[nodeType]
   const rtcPins = nodeType === 'RtcModule' || nodeType === 'PowerMonitorInput' || nodeType === 'EnvironmentInput'
     || nodeType === 'MotionVectorInput' || nodeType === 'TouchPadInput' || nodeType === 'PwmDriverOutput'
+    // A protected switch's rheostat joins the bus; a bare MOSFET board never reads the pair.
+    || nodeType === 'PowerSwitchOutput'
     ? profileI2cDefault(boardProfile)
     : undefined
   const sdSpiPins = nodeType === 'SDCard' ? sdSpiPinsForBoard(boardProfile, fqbn) : null

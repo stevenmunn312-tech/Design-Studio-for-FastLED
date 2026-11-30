@@ -72,10 +72,12 @@ import { relayActiveHigh, relayPinKeys } from '../../state/peripherals/relayModu
 import {
   POWER_SWITCH_PIN_FALLBACKS, POWER_SWITCH_RGB_COMPONENTS, POWER_SWITCH_RGB_SIGNAL_PORTS, powerSwitchActiveHigh,
   powerSwitchChannelDims, powerSwitchChannels, powerSwitchPwmHz, powerSwitchRgb, powerSwitchRgbColor,
-  powerSwitchSeparateChannels, type PowerSwitchChannel,
+  powerSwitchSeparateChannels, PROTECTED_SWITCH_FAULT_PIN_FALLBACK, PROTECTED_SWITCH_POWER_GOOD_PIN_FALLBACK,
+  protectedSwitchLimit, protectedSwitchSpec, type PowerSwitchChannel,
 } from '../../state/peripherals/powerSwitch'
 import {
-  type DimmedPowerSwitchChannel, powerSwitchPwmHelperCpp, powerSwitchPwmLoopCpp, powerSwitchPwmPlan, powerSwitchPwmSetupCpp,
+  type DimmedPowerSwitchChannel, PROTECTED_SWITCH_LIMIT_HELPER_CPP, powerSwitchPwmHelperCpp, powerSwitchPwmLoopCpp,
+  powerSwitchPwmPlan, powerSwitchPwmSetupCpp, protectedSwitchLoopCpp, protectedSwitchPinSetupCpp, protectedSwitchSetupCpp,
 } from '../../codegen/peripherals/powerSwitchCpp'
 import type { StudioNode } from '../../state/graphStore'
 import { stereoVuLoopCpp } from '../../codegen/audio/stereoVuMeterCpp'
@@ -292,7 +294,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       ln(`  digitalWrite(${pin}, ${boolExpr(node.id, `channel${index + 1}`)} ? ${energised} : ${idle});`)
     }
   },
-  PowerSwitchOutput({ node, id, p, ln, f, boolExpr, colorExpr, pinSetupLines, incoming, nodes, props, globalLines }) {
+  PowerSwitchOutput({ node, id, p, ln, f, v, boolExpr, colorExpr, pinSetupLines, setupLines, incoming, edges, nodes, props, globalLines }) {
     // Every channel is active-high: a HIGH pin turns its MOSFET on, through
     // the LR7843's optocoupler or straight into the Mosfetti's gate. Latch the
     // off level before enabling each output so no load pulses on during setup.
@@ -347,6 +349,36 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       const gateExpr = wired(channel.on) ? boolExpr(node.id, channel.on) : String(levelWired)
       for (const line of pwm(channel, hz, gateExpr, f(channel.level, channel.level, 1))) ln(line)
     }
+    // A protected switch: its current limit is written in setup, before the
+    // loop above can raise EN, and Fault and Power Good are read only while a
+    // wire takes them, so a switch nobody watches carries neither read.
+    const protection = protectedSwitchSpec(p.partId)
+    const limit = protectedSwitchLimit(p)
+    const read = (port: string) => edges.some((edge) => edge.source === node.id && edge.sourceHandle === port)
+    if (!protection || !limit) {
+      // A bare MOSFET board has no flags. A wire left on Fault or Power Good
+      // after a board swap still reaches its reader, so it reads false, as the
+      // preview's missing output does; validation refuses the upload and
+      // names the wire (`protectedSwitchValidationIssues`).
+      for (const port of ['fault', 'powerGood']) if (read(port)) ln(`  bool ${v(port)} = false;`)
+      return
+    }
+    if (!globalLines.includes(PROTECTED_SWITCH_LIMIT_HELPER_CPP[0])) globalLines.push(...PROTECTED_SWITCH_LIMIT_HELPER_CPP)
+    const emit = {
+      // A fixed word rather than the node's label: user text never reaches the sketch here.
+      label: 'Protected switch',
+      address: protection.currentLimit.i2cAddress,
+      code: limit.code,
+      nominalA: limit.nominalA,
+      faultPin: read('fault') ? sanitizePin(p.faultPin, PROTECTED_SWITCH_FAULT_PIN_FALLBACK) : null,
+      faultActiveLow: protection.faultActiveLow,
+      powerGoodPin: read('powerGood') ? sanitizePin(p.powerGoodPin, PROTECTED_SWITCH_POWER_GOOD_PIN_FALLBACK) : null,
+      faultVar: v('fault'),
+      powerGoodVar: v('powerGood'),
+    }
+    setupLines.push(protectedSwitchSetupCpp(emit))
+    for (const line of protectedSwitchPinSetupCpp(emit)) pinSetupLines.add(line)
+    for (const line of protectedSwitchLoopCpp(emit)) ln(line)
   },
   InfoDisplay({ node, id, p, ln, ledStatusEmit, bootTitle, bootDevice, incoming, nodeMap, intProp, boolExpr, setupLines, infoDisplays, boardLink }) {
     // One content input, and a normal sketch has exactly one source it can

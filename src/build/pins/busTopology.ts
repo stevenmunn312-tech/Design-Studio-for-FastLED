@@ -6,6 +6,7 @@ import { environmentAddress } from '../../state/peripherals/environmentSensor'
 import { lightSensorAddress } from '../../state/peripherals/lightSensor'
 import { distanceSensorAddress } from '../../state/peripherals/distanceSensor'
 import { rtcSpec } from '../../state/peripherals/rtcModule'
+import { protectedSwitchSpec } from '../../state/peripherals/powerSwitch'
 
 /**
  * Each I2C part that owns its address parsing. One table, so a part added
@@ -21,6 +22,8 @@ const PART_ADDRESS_RESOLVERS: Readonly<Record<string, (props: Record<string, unk
   DistanceInput: distanceSensorAddress,
   // The chip's own fixed address, from the part's rtc block.
   RtcModule: (props) => rtcSpec(props.partId)?.i2cAddress ?? null,
+  // A protected switch's current-limit rheostat, fixed by the board's strap.
+  PowerSwitchOutput: (props) => protectedSwitchSpec(props.partId)?.currentLimit.i2cAddress ?? null,
 }
 
 // What a claimed GPIO actually *is*, so validation can tell a shared bus from a
@@ -104,6 +107,11 @@ const BUS_ASSIGNMENTS: Record<string, Record<string, BusAssignment>> = {
     xshutPin: { kind: 'none', role: 'exclusive' },
   },
   PwmDriverOutput: {
+    sdaPin: { kind: 'i2c', role: 'sda' },
+    sclPin: { kind: 'i2c', role: 'scl' },
+  },
+  // Only a protected switch claims these: its rheostat joins the board's bus.
+  PowerSwitchOutput: {
     sdaPin: { kind: 'i2c', role: 'sda' },
     sclPin: { kind: 'i2c', role: 'scl' },
   },

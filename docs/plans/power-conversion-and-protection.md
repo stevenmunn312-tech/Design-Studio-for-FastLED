@@ -117,7 +117,12 @@ for the larger supplies in common use.
 
 The eFuse research (schematic, STEP, datasheets) is kept in the asset
 workspace in case a small protected load, such as a controller rail, wants
-one later.
+one later. That later came on 2026-11-30, as a switched load rather than as
+supply protection: the MikroE eFuse 5 Click is a protected Power Switch
+(`PowerSwitchOutput`), and the plan checks its stated load against its
+current limit (`build/power/protectedSwitchPlan.ts`); the main fuse and trunk
+above still protect the supply. See the
+[roadmap](hardware-expansion-roadmap.md), item 8.
 
 ## Order of work
 

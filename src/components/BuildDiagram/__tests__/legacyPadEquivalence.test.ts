@@ -35,6 +35,12 @@ const CORRECTED_NET: Record<string, 'v5'> = { 'hc-sr501-pir-sensor': 'v5' }
  * the record; only the points and hole radius are new.
  */
 const REMODELLED_FRAME = new Set(['adafruit-bme280-environment-sensor', 'max98357a-i2s-amplifier', 'max98357a-stereo-pair'])
+/*
+ * Parts added after the record was captured. There is no retired table to
+ * hold them to, so each is held to its own render by its own tests instead
+ * (the eFuse 5 Click: `state/peripherals/__tests__/protectedSwitch.test.ts`).
+ */
+const ADDED_AFTER_CAPTURE = new Set(['mikroe-efuse-5-click'])
 
 interface LegacyRecord {
   partId: string
@@ -69,7 +75,7 @@ describe('manifest-driven Build Diagram facts match the retired per-part tables'
     const covered = new Set(records.map((record) => record.partId))
     // A level shifter is drawn by its own graphic from its `levelShifter` block, not as a module header.
     const measured = Object.keys(PART_CATALOGUE).filter((partId) => modulePadGeometry(partId) && !PART_CATALOGUE[partId].levelShifter)
-    expect(measured.filter((partId) => !covered.has(partId))).toEqual([])
+    expect(measured.filter((partId) => !covered.has(partId) && !ADDED_AFTER_CAPTURE.has(partId))).toEqual([])
   })
 
   it.each(records.map((record) => [`${record.partId || '(uncatalogued)'} as ${record.kind}`, record] as const))(

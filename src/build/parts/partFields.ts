@@ -2,6 +2,8 @@ import { PD_TRIGGER_PART_ID, pdTriggerVoltageOptions } from '../../state/periphe
 import { CONVERTER_FEED_LABELS } from '../../state/peripherals/powerConverter'
 import { BATTERY_MODULE_USES } from '../../state/peripherals/battery'
 import { POWER_SUPPLY_CURRENT_A, POWER_SUPPLY_VOLTAGE } from '../../state/peripherals/powerSupply'
+import { PROTECTED_SWITCH_PART_ID, protectedSwitchLimitBoundsA } from '../../state/peripherals/powerSwitch'
+import { requireDefaultSpec } from '../../state/peripherals/partSpec'
 /**
  * The settings a hardware-only part carries, beyond the module it is.
  *
@@ -61,6 +63,15 @@ export const PART_FIELDS: Record<string, readonly PartField[]> = {
   PowerSwitchOutput: [
     { key: 'signalPin', label: 'PWM', kind: 'pin' },
     ...[2, 3, 4, 5, 6, 7, 8].map((n) => ({ key: `signal${n}Pin`, label: `IN${n}`, kind: 'pin' as const })),
+    // A protected switch's (the eFuse 5 Click's) lines and settings; shown
+    // only for one (`powerSwitchPropertyEnabled`).
+    { key: 'faultPin', label: 'FLT', kind: 'pin' },
+    { key: 'powerGoodPin', label: 'PGD', kind: 'pin' },
+    { key: 'sdaPin', label: 'SDA', kind: 'pin' },
+    { key: 'sclPin', label: 'SCL', kind: 'pin' },
+    { key: 'currentLimitA', label: 'Current limit (A)', kind: 'number', ...requireDefaultSpec(protectedSwitchLimitBoundsA(PROTECTED_SWITCH_PART_ID), 'protected switch limit') },
+    { key: 'loadCurrentA', label: 'Load current (A)', kind: 'number', min: 0, max: 5 },
+    { key: 'loadVoltage', label: 'Load rail (V)', kind: 'number', min: 0, max: 60 },
   ],
   MicInput: [
     { key: 'channel', label: 'Channel', kind: 'select', options: ['Left', 'Right'] },

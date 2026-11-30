@@ -146,6 +146,8 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
     .filter((field) => !(supplyPart && (field.key === 'voltage' || field.key === 'ratedCurrentA')))
     // A bare encoder's contacts float without the pull-up, so it is not a choice.
     .filter((field) => !(nodeType === 'EncoderInput' && field.key === 'pullup' && encoderIsBare(props)))
+    // A power switch's limit and load fields belong to a protected switch only.
+    .filter((field) => nodeType !== 'PowerSwitchOutput' || isPropertyEnabled(nodeType, field.key, props))
   const buttonEntries = nodeType === 'ButtonBank' ? normalizeButtonBankEntries(props.buttons) : []
   const updateButton = (entryId: string, patch: Record<string, unknown>) => {
     updateNodeProperty(nodeId, 'buttons', buttonEntries.map((entry) =>

@@ -13,6 +13,8 @@ import { BOARD_NETWORK_DEFAULTS } from '../../state/peripherals/boardNetwork'
 import {
   ALL_POWER_SWITCH_CHANNELS, DEFAULT_POWER_SWITCH_PART_ID, POWER_SWITCH_LEVEL_DEFAULT, POWER_SWITCH_PIN_FALLBACKS,
   POWER_SWITCH_RGB_BRIGHTNESS_DEFAULT, POWER_SWITCH_RGB_COLOR_DEFAULT, POWER_SWITCH_VARIANT_INPUTS, powerSwitchInputs,
+  PROTECTED_SWITCH_FAULT_PIN_FALLBACK, PROTECTED_SWITCH_LIMIT_DEFAULT_A, PROTECTED_SWITCH_LOAD_DEFAULT_A,
+  PROTECTED_SWITCH_LOAD_VOLTAGE_DEFAULT, PROTECTED_SWITCH_OUTPUTS, PROTECTED_SWITCH_POWER_GOOD_PIN_FALLBACK,
 } from '../../state/peripherals/powerSwitch'
 import { requireDefaultSpec } from '../../state/peripherals/partSpec'
 import { PCA9685_PART_ID, formatPwmDriverAddress, pwmDriverInputs, pwmDriverSpec } from '../../state/peripherals/pwmDriver'
@@ -364,12 +366,15 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
     // The selected board decides how many On/Level pairs there are, as it
     // does for a relay; `inputs` are the default one-channel board's. On a
     // board with three dimmable channels or more, Load can make the first
-    // three one RGB strip: On, Color and Brightness replace their ports.
+    // three one RGB strip: On, Color and Brightness replace their ports. A
+    // protected high-side switch (an eFuse) has one channel and no Level, and
+    // its outputs, Fault and Power Good, follow the part (`partDerivedOutputs`).
     type: 'PowerSwitchOutput',
     label: 'Power Switch',
     category: 'output',
     inputs: powerSwitchInputs(DEFAULT_POWER_SWITCH_PART_ID),
     variantInputs: POWER_SWITCH_VARIANT_INPUTS,
+    variantOutputs: PROTECTED_SWITCH_OUTPUTS,
     propertyInputs: {
       ...Object.fromEntries(ALL_POWER_SWITCH_CHANNELS.map((channel) => [channel.level, channel.level])),
       brightness: 'brightness',
@@ -384,6 +389,15 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
         [channel.pinKey, POWER_SWITCH_PIN_FALLBACKS[channel.index]],
         [channel.level, POWER_SWITCH_LEVEL_DEFAULT],
       ])),
+      // A protected switch's (the eFuse 5 Click's) own settings; the rest of
+      // the boards never read them (`powerSwitchPropertyEnabled`).
+      faultPin: PROTECTED_SWITCH_FAULT_PIN_FALLBACK,
+      powerGoodPin: PROTECTED_SWITCH_POWER_GOOD_PIN_FALLBACK,
+      sdaPin: 21,
+      sclPin: 22,
+      currentLimitA: PROTECTED_SWITCH_LIMIT_DEFAULT_A,
+      loadCurrentA: PROTECTED_SWITCH_LOAD_DEFAULT_A,
+      loadVoltage: PROTECTED_SWITCH_LOAD_VOLTAGE_DEFAULT,
     },
   },
   {

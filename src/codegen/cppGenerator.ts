@@ -16,6 +16,7 @@ import {
 import { networkSketchCpp, networkUsedIn } from './peripherals/networkCpp'
 import { powerLimitSetupCpp } from './output/powerLimitCpp'
 import { ds3231Clocks, rtcModuleIn } from '../state/peripherals/rtcModule'
+import { protectedSwitchSpec } from '../state/peripherals/powerSwitch'
 import { boardSyncGlobalsCpp, boardSyncServiceCallCpp, clockSyncRoleIn } from './peripherals/boardSyncCpp'
 import { boardLinkFirmware, boardLinkPlan, boardLinkSends } from './peripherals/espNowLinkCpp'
 import { boardLinkControlsSendExpr } from './peripherals/boardLinkControlsCpp'
@@ -640,9 +641,11 @@ export function generateCpp(
   const motionVectors = sorted.filter((n) => n.data.nodeType === 'MotionVectorInput')
   const touchPads = sorted.filter((n) => n.data.nodeType === 'TouchPadInput')
   const pwmDrivers = sorted.filter((n) => n.data.nodeType === 'PwmDriverOutput')
+  // A protected switch writes its current limit to a rheostat on the bus.
+  const protectedSwitches = sorted.filter((n) => n.data.nodeType === 'PowerSwitchOutput' && protectedSwitchSpec(props(n).partId) !== null)
   const needsWire = needsDs3231 || i2cOleds.length > 0 || powerMonitors.length > 0
     || digitalLightSensors.length > 0 || environmentSensors.length > 0 || motionVectors.length > 0 || touchPads.length > 0 || pwmDrivers.length > 0
-    || i2cDistanceSensors.length > 0
+    || i2cDistanceSensors.length > 0 || protectedSwitches.length > 0
   /*
    * The header follows the driver.
    *
@@ -838,6 +841,7 @@ export function generateCpp(
     // ports to be sorted by, and a Clock set to DS3231 is what reads it.
     const busNode = (needsDs3231 ? rtcModuleIn(nodes) : null)
       ?? i2cOleds[0] ?? powerMonitors[0] ?? digitalLightSensors[0] ?? environmentSensors[0] ?? motionVectors[0] ?? touchPads[0] ?? pwmDrivers[0] ?? i2cDistanceSensors[0]
+      ?? protectedSwitches[0]
     const busProps = busNode ? props(busNode) : {}
     const sdaPin = sanitizePin(busProps.sdaPin, boardPins?.sda.arduinoPin ?? 21)
     const sclPin = sanitizePin(busProps.sclPin, boardPins?.scl.arduinoPin ?? 22)

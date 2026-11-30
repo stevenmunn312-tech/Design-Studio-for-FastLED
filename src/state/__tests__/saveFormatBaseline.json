@@ -2980,10 +2980,15 @@
         "on7",
         "on8"
       ],
-      "outputs": [],
+      "outputs": [
+        "fault",
+        "powerGood"
+      ],
       "properties": [
         "brightness",
         "color",
+        "currentLimitA",
+        "faultPin",
         "level",
         "level2",
         "level3",
@@ -2992,8 +2997,13 @@
         "level6",
         "level7",
         "level8",
+        "loadCurrentA",
         "loadType",
+        "loadVoltage",
         "partId",
+        "powerGoodPin",
+        "sclPin",
+        "sdaPin",
         "signal2Pin",
         "signal3Pin",
         "signal4Pin",

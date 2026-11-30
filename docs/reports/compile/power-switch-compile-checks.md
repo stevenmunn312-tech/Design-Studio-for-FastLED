@@ -30,6 +30,18 @@ normal sketch.
 | `mixed-teensy` | the mixed graph on Teensy 4.1 pins | 3, all at the safe shared 500 Hz |
 | `mosfetti-avr` | Mosfetti A switched and B dimmed on Arduino Uno PWM pins | 1 |
 | `yynmos4` | YYNMOS-4 channel 1 switched; 2 wired Level; 3 field Level gated by On; 4 held off, at the board's 500 Hz | 2 |
+| `efuse` | eFuse 5 Click: Button → On; Fault → Not → LED output Enabled; Power Good → an LR7843 lamp's On; limit 2 A asked (code 12, 1.88 A nominal) | 0 |
+| `efuse-rp2040` | the same on Raspberry Pi Pico pins, Wire on GP4/GP5 | 0 |
+
+The two eFuse fixtures were added on 30 November 2026 and **have not been
+compiled yet**; their rows go in the results below once they are. The
+generator refuses either unless it writes the limit through exactly one
+`flsEfuseLimit` helper, reads both FLT and PGD, and never writes the AD5171's
+0x80 one-time-programming instruction. Compile them alone with:
+
+```powershell
+python scripts/compile-fixtures/compile-matrix.py --only power-switch/efuse@esp32 --only power-switch/efuse-rp2040@rp2040
+```
 
 The generator refuses a fixture whose count of `flsPwmBegin` calls or PWM
 shims differs from the table, so `plain` also proves Level 1 emits no PWM. It

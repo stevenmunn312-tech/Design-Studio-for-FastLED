@@ -401,7 +401,8 @@ export function benchPartActions({
           ...extraProperties,
         },
         inputs: partDerivedInputs(entry.nodeType, moduleId) ?? definition.inputs,
-        outputs: definition.outputs,
+        // A protected power switch's Fault and Power Good follow its part, as a keypad's keys do.
+        outputs: partDerivedOutputs(entry.nodeType, moduleId) ?? definition.outputs,
       },
     } as never)
     /*

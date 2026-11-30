@@ -1024,6 +1024,31 @@ Unless a future row says otherwise, treat the following as experimental:
   needed), one channel dimmed smoothly from Level, the MOSFET temperature
   after ten minutes at 50% duty and the recorded current, and the gate
   voltage at the lowest supply used.
+- **MikroE eFuse 5 Click protected power switch.** The eFuse 5 Click
+  (`PowerSwitchOutput`, `mikroe-efuse-5-click`, MIKROE-5599) is software and
+  generated-firmware coverage only; no load has been run on it and no
+  firmware has been compiled for it yet. It is a TI TPS16530 eFuse switching
+  the positive lead of one 4.5-58 V DC load, with a soft start (22 nF on
+  dVdT, about 8 ms), an open-drain fault flag (FLT) and a power-good line
+  (PGD), published to the graph as Fault and Power Good, and auto-retry after
+  a fault as the board ships (MODE SEL on GND). EN is active-high into SHDN,
+  pulled low on the board. The current limit is written by the sketch at
+  start to an AD5171 50 kΩ rheostat over I2C (0x2C, one board per bus);
+  because the rheostat's end-to-end resistance may be 30% off, Studio sets
+  0.8-2.8 A nominal and states the band each setting can trip in. Its logic is
+  3.3 V only, so 5 V boards are refused. Its model is from Mikroe's product
+  photographs, published L click size and the mikroBUS header standard. Its
+  fixtures, `efuse` (classic ESP32) and `efuse-rp2040`, are in
+  [power-switch compile checks](../reports/compile/power-switch-compile-checks.md)
+  and still to be compiled. Graduating it needs that compile record and a
+  dated row naming the board/FQBN, the EN, FLT, PGD, SDA and SCL GPIOs, the
+  load with its supply voltage and current, the limit set, and the build
+  engine. It must show the output held off through reset and setup, EN
+  switching the load with the soft start visible on VOUT, the limit written
+  (the rheostat read back, or a measured trip current within the stated
+  band), Fault going true on a deliberate overload and clearing after the
+  retry, Power Good following the output, and the board running cool at the
+  stated load.
 - **RGB strip load on a four-channel power switch.** With Load set to RGB
   strip, the Mosfetti or the YYNMOS-4 drives a plain common-anode RGB strip
   on channels 1 to 3 from one colour, at the board's own PWM rate and 8 bits,

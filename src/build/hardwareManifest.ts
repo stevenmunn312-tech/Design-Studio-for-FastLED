@@ -27,7 +27,7 @@ import { segmentControllerFor } from '../state/displays/segmentDisplay'
 import { OLED_TRANSPORT_PINS, asOledAddress, oledAddressLabel } from '../state/displays/oledSurface'
 import { isHardwareNodeType, ledPitchMm } from './hardware'
 import { closestLedSpacingMm, positionsMmPerUnit, stringPositions, stringSpanMm } from '../state/output/stringPositions'
-import { partById, partPinLabelForProperty } from './parts/partCatalogue'
+import { partById, partPinLabelForProperty, type PartMosfetProtectionSpec } from './parts/partCatalogue'
 import { PART_FIELDS } from './parts/partFields'
 import type { BusAssignment } from './pins/busTopology'
 import { sdSpiPinsForBoard } from './pins/sdPinDefaults'
@@ -42,8 +42,9 @@ import { chainEntry, matrixWiringApplies, matrixWiringFromProps } from '../state
 import { normalizeButtonBankEntries } from '../state/player/buttonBank'
 import { relayLoadLabel, relayPinKeys } from '../state/peripherals/relayModule'
 import {
-  DEFAULT_POWER_SWITCH_PART_ID, POWER_SWITCH_RGB_COMPONENTS, powerSwitchChannelDims, powerSwitchChannelInStrip,
-  powerSwitchChannels, powerSwitchPwmHz, powerSwitchRgb, powerSwitchRgbLeads,
+  DEFAULT_POWER_SWITCH_PART_ID, POWER_SWITCH_RGB_COMPONENTS, PROTECTED_SWITCH_INPUT_PIN_KEYS, formatAmps,
+  powerSwitchChannelDims, powerSwitchChannelInStrip, powerSwitchChannels, powerSwitchPwmHz, powerSwitchRgb,
+  powerSwitchRgbLeads, protectedSwitchLimit, protectedSwitchPowerOnLimit, protectedSwitchSpec,
 } from '../state/peripherals/powerSwitch'
 import { BUZZER_PART_ID, BUZZER_PITCH_MAX_HZ, BUZZER_PITCH_MIN_HZ, buzzerPitchHz, buzzerSpec } from '../state/peripherals/buzzer'
 import {
@@ -252,6 +253,37 @@ function pinPropertyLabel(partId: string, nodeType: string, key: string): string
   return partPinLabelForProperty(partId, key)
     ?? PART_FIELDS[nodeType]?.find((field) => field.key === key)?.label
     ?? key
+}
+
+/**
+ * A protected switch's facts for the sheet and the electrical plan: what it
+ * is, the limit the sketch sets and the range it can really trip in, and the
+ * load the user stated. The numbers travel as numbers so the plan can size
+ * against them; the strings are what the sheet prints.
+ */
+function protectedSwitchFacts(props: Record<string, unknown>, protection: PartMosfetProtectionSpec): Record<string, unknown> {
+  const limit = protectedSwitchLimit(props)
+  const powerOn = protectedSwitchPowerOnLimit(protection)
+  const loadCurrentA = Number(props.loadCurrentA)
+  const loadVoltage = Number(props.loadVoltage)
+  return {
+    protection: `${protection.device} eFuse, ${protection.side}-side, soft start about ${protection.softStartMs} ms, ${protection.faultResponse === 'auto-retry' ? 'retries after a fault' : 'latches off after a fault'}`,
+    logic: `${protection.logicVolts} V only`,
+    ...(limit ? {
+      currentLimit: `${formatAmps(limit.nominalA)} set; trips between ${formatAmps(limit.lowA)} and ${formatAmps(limit.highA)}`,
+      currentLimitCode: limit.code,
+      limitNominalA: Math.round(limit.nominalA * 100) / 100,
+      // Rounded outwards, so the plan never reads a narrower band than the part has.
+      limitLowA: Math.floor(limit.lowA * 100) / 100,
+      limitHighA: Math.ceil(limit.highA * 100) / 100,
+    } : {}),
+    powerOnLimit: `${formatAmps(powerOn.lowA)}-${formatAmps(powerOn.highA)} until the sketch writes the limit`,
+    loadSupplyMinV: protection.loadSupplyMinV,
+    loadSupplyMaxV: protection.loadSupplyMaxV,
+    loadCurrentA: Number.isFinite(loadCurrentA) && loadCurrentA > 0 ? loadCurrentA : 0,
+    loadVoltage: Number.isFinite(loadVoltage) ? loadVoltage : 0,
+    signals: `Fault from ${protection.faultLabel} (${protection.faultActiveLow ? 'low' : 'high'} in a fault), Power Good from ${protection.powerGoodLabel}`,
+  }
 }
 
 function matrixOutputLabel(node: StudioNode, ordinal: number, count: number): string {
@@ -586,6 +618,14 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
         // the Mosfetti, PWM1 to PWM4 on the YYNMOS-4.
         for (const channel of powerSwitchChannels(props.partId)) {
           push(node, `${baseLabel} ${channel.input}`, channel.pinKey, props[channel.pinKey])
+        }
+        // A protected switch reads its FLT and PGD lines and writes its
+        // current limit over the board's I2C bus.
+        if (protectedSwitchSpec(props.partId)) {
+          for (const key of PROTECTED_SWITCH_INPUT_PIN_KEYS) {
+            push(node, `${baseLabel} ${pinPropertyLabel(String(props.partId), 'PowerSwitchOutput', key)}`, key, props[key])
+          }
+          pushI2c(node, baseLabel, props)
         }
         break
       // Both join the board's one I2C bus, on the board's own Wire pair
@@ -1446,7 +1486,10 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const entry = partById(partId)
         const spec = entry?.mosfet
         const channels = powerSwitchChannels(partId)
+        const protection = protectedSwitchSpec(partId)
+        const protectedKeys = protection ? [...PROTECTED_SWITCH_INPUT_PIN_KEYS, 'sdaPin', 'sclPin'] : []
         const wired = channels.every((channel) => pins.some((pin) => pin.propertyKey === channel.pinKey))
+          && protectedKeys.every((key) => pins.some((pin) => pin.propertyKey === key))
         // A dimmed channel's pin carries PWM, which a wiring review needs to
         // know: the load sees the frequency, not only the on/off state.
         const pwmHz = powerSwitchPwmHz(partId)
@@ -1487,12 +1530,15 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
               stripLeads,
               stripCommon: 'strip + (common anode) to the load supply +; a common-cathode strip cannot be switched low-side',
             }),
+            ...(protection ? protectedSwitchFacts(props, protection) : {}),
           },
           reasons: wired
             ? undefined
-            : [channels.length === 1
-              ? 'This power switch does not have its PWM input pin configured.'
-              : 'This power switch does not have every channel input pin configured.'],
+            : [protection
+              ? 'This protected switch does not have its EN, FLT, PGD and I2C pins all configured.'
+              : channels.length === 1
+                ? 'This power switch does not have its PWM input pin configured.'
+                : 'This power switch does not have every channel input pin configured.'],
         }
       }
       case 'PowerMonitorInput': {

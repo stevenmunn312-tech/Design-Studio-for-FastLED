@@ -1,10 +1,10 @@
-/** Generate real normal sketches used by the Power Switch compile gate: LR7843 dimming, the four-channel Mosfetti and the YYNMOS-4. */
+/** Generate real normal sketches used by the Power Switch compile gate: LR7843 dimming, the four-channel Mosfetti, the YYNMOS-4 and the eFuse 5 Click. */
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { generateCpp } from '../../src/codegen/cppGenerator'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
-import { partDerivedInputs } from '../../src/build/parts/partPorts'
+import { partDerivedInputs, partDerivedOutputs } from '../../src/build/parts/partPorts'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
 import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../src/state/player/buttonBank'
 
@@ -21,7 +21,7 @@ function node(id: string, nodeType: string, properties: Record<string, unknown> 
       category: definition?.category ?? 'output',
       properties: merged,
       inputs: partDerivedInputs(nodeType, merged.partId, merged) ?? definition?.inputs ?? [],
-      outputs: definition?.outputs ?? [],
+      outputs: partDerivedOutputs(nodeType, merged.partId) ?? definition?.outputs ?? [],
     },
   } as StudioNode
 }
@@ -33,6 +33,32 @@ function edge(id: string, source: string, sourceHandle: string, target: string, 
 const PART = { partId: 'lr7843-mosfet-module' }
 const MOSFETTI = { partId: 'monkmakes-mosfetti' }
 const YYNMOS4 = { partId: 'yynmos-4-lr7843-mosfet-module' }
+const EFUSE = { partId: 'mikroe-efuse-5-click' }
+
+/**
+ * The eFuse 5 Click switched by the button, its Fault blacking out the LED
+ * output through Not, and its Power Good lighting an LR7843 lamp: every
+ * protected-switch line the sketch can read, beside the limit write.
+ */
+function efuse(buttonPin: number, pins: { en: number; flt: number; pgd: number; sda: number; scl: number }, lampPin: number, dataPin: number): string {
+  const [fill, out, frame] = leds(dataPin)
+  return generateCpp([
+    node('btn', 'ButtonBank', { buttons: singleButtonRow(buttonPin) }),
+    node('fuse', 'PowerSwitchOutput', {
+      ...EFUSE, signalPin: pins.en, faultPin: pins.flt, powerGoodPin: pins.pgd, sdaPin: pins.sda, sclPin: pins.scl,
+      currentLimitA: 2, loadCurrentA: 1.2, loadVoltage: 12,
+    }),
+    node('not', 'Not'),
+    node('lamp', 'PowerSwitchOutput', { ...PART, signalPin: lampPin }),
+    fill, out,
+  ], [
+    edge('on', 'btn', FIRST_BUTTON_HANDLE, 'fuse', 'on'),
+    edge('fault', 'fuse', 'fault', 'not', 'x'),
+    edge('blank', 'not', 'result', 'out', 'enabled'),
+    edge('good', 'fuse', 'powerGood', 'lamp', 'on'),
+    frame,
+  ])
+}
 
 /** One LED output so every fixture is a whole, ordinary sketch. */
 function leds(dataPin: number): [StudioNode, StudioNode, StudioEdge] {
@@ -213,6 +239,22 @@ const fixtures: Record<string, { source: string; pwm: number }> = {
     ], 7),
     pwm: 1,
   },
+  // The eFuse 5 Click on classic ESP32: EN 25, FLT 34, PGD 35, the board's
+  // Wire pair 21/22, an LR7843 lamp on 26 following Power Good.
+  efuse: { source: efuse(12, { en: 25, flt: 34, pgd: 35, sda: 21, scl: 22 }, 26, 5), pwm: 0 },
+  // The same on a Raspberry Pi Pico, the Wire pair on GP4/GP5.
+  'efuse-rp2040': { source: efuse(14, { en: 15, flt: 16, pgd: 17, sda: 4, scl: 5 }, 18, 2), pwm: 0 },
+}
+
+// The protected switch writes its limit once, through one helper, and reads
+// both flags; checked in the source rather than trusted.
+for (const name of ['efuse', 'efuse-rp2040']) {
+  const source = fixtures[name].source
+  if ((source.match(/static void flsEfuseLimit/g)?.length ?? 0) !== 1 || !source.includes('flsEfuseLimit(0x2C, 12);')
+    || !source.includes('bool n_fuse_fault = digitalRead(') || !source.includes('bool n_fuse_powerGood = digitalRead(')
+    || /Wire\.write\(\(uint8_t\)0x80\)/.test(source)) {
+    throw new Error(`${name}: the eFuse limit write or its flag reads are not the expected ones`)
+  }
 }
 
 // The frequency plan, checked in the source rather than trusted: the 1 kHz

@@ -150,3 +150,64 @@ export function powerSwitchPwmLoopCpp(emit: PowerSwitchPwmEmit): string[] {
     `  }`,
   ]
 }
+
+/*
+ * A protected high-side switch (an eFuse with an AD5171 rheostat on its
+ * current-limit pin).
+ *
+ * The limit is written once in setup, before the loop can raise EN: the
+ * channel pin is latched low ahead of `pinMode`, and the board's own
+ * pull-down holds SHDN low through reset. The write goes to the rheostat's
+ * volatile wiper only. Its instruction byte is 0x00; 0x80 would blow the
+ * AD5171's one-time-programming fuses and fix the limit for good, so the
+ * helper takes no instruction argument at all. A write that is never
+ * acknowledged leaves the power-up mid-scale code, which is a lower limit
+ * than any Studio sets, so a missing board fails towards less current.
+ */
+export const PROTECTED_SWITCH_LIMIT_HELPER_CPP = [
+  'static void flsEfuseLimit(uint8_t addr, uint8_t code) {',
+  '  for (uint8_t attempt = 0; attempt < 3; ++attempt) {',
+  '    Wire.beginTransmission(addr);',
+  '    Wire.write((uint8_t)0x00);  // RDAC write: never the 0x80 one-time-programming instruction',
+  '    Wire.write((uint8_t)(code & 0x3F));',
+  '    if (Wire.endTransmission() == 0) return;',
+  '    delay(2);',
+  '  }',
+  '}',
+]
+
+export interface ProtectedSwitchEmit {
+  label: string
+  address: number
+  code: number
+  nominalA: number
+  /** The GPIO wired to the fault flag, or null when nothing reads Fault. */
+  faultPin: number | null
+  faultActiveLow: boolean
+  /** The GPIO wired to the power-good line, or null when nothing reads Power Good. */
+  powerGoodPin: number | null
+  faultVar: string
+  powerGoodVar: string
+}
+
+/** The setup line writing the limit. */
+export function protectedSwitchSetupCpp(emit: ProtectedSwitchEmit): string {
+  const address = `0x${emit.address.toString(16).toUpperCase().padStart(2, '0')}`
+  return `  flsEfuseLimit(${address}, ${emit.code});  // ${emit.label}: current limit ${emit.nominalA.toFixed(2)} A nominal`
+}
+
+/**
+ * The pinMode lines for the flags a wire reads. The board pulls both up to
+ * its 3V3, so neither takes the controller's pull-up.
+ */
+export function protectedSwitchPinSetupCpp(emit: ProtectedSwitchEmit): string[] {
+  return [emit.faultPin, emit.powerGoodPin].flatMap((pin) => pin === null ? [] : [`  pinMode(${pin}, INPUT);`])
+}
+
+/** Loop lines publishing Fault and Power Good, only for the outputs a wire reads. */
+export function protectedSwitchLoopCpp(emit: ProtectedSwitchEmit): string[] {
+  return [
+    ...(emit.faultPin === null ? [] : [`  bool ${emit.faultVar} = digitalRead(${emit.faultPin}) == ${emit.faultActiveLow ? 'LOW' : 'HIGH'};`]),
+    ...(emit.powerGoodPin === null ? [] : [`  bool ${emit.powerGoodVar} = digitalRead(${emit.powerGoodPin}) == HIGH;`]),
+  ]
+}

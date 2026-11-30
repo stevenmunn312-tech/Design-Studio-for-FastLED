@@ -117,6 +117,12 @@ export const LEGACY_OPTION_ROWS: Record<string, LegacyOptionRow[]> = {
       note: 'DC loads only. No flyback diode on the board: add one across a motor, solenoid or coil.',
     },
     {
+      id: 'mikroe-efuse-5-click',
+      label: 'MikroE eFuse 5 Click (protected)',
+      summary: 'Protected high-side DC switch, 4.5-58 V',
+      note: '3.3 V logic only. EN, FLT and PGD on three GPIOs, SDA and SCL on the board\'s I2C bus, 3V3 and GND from the controller. Supply into VIN, the load across VOUT and the GND beside it.',
+    },
+    {
       id: 'monkmakes-mosfetti',
       label: 'MonkMakes Mosfetti',
       summary: 'Four DC switches or dimmers, A to D, 3-16 V',

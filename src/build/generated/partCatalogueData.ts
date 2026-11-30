@@ -6137,6 +6137,244 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "levelShifted": true
     }
   },
+  "mikroe-efuse-5-click": {
+    "manifestVersion": 1,
+    "partId": "mikroe-efuse-5-click",
+    "label": "MikroE eFuse 5 Click (TPS16530 protected high-side switch)",
+    "category": "switching-power",
+    "dimensionsMm": {
+      "width": 25.4,
+      "height": 57.15
+    },
+    "manufacturer": "MikroElektronika MIKROE-5599 (Texas Instruments TPS16530 eFuse, Analog Devices AD5171 current-limit rheostat)",
+    "logicVoltage": "3.3 V only. EN, FLT, PGD, SDA and SCL are pulled to the board's 3V3; EN is active-high into the eFuse's SHDN input and is pulled low on the board, so the load stays off until the controller drives it.",
+    "pinLabelsLeftToRight": [
+      "MON",
+      "EN",
+      "CS",
+      "NC",
+      "NC",
+      "NC",
+      "3V3",
+      "GND",
+      "PGD",
+      "FLT",
+      "NC",
+      "NC",
+      "SCL",
+      "SDA",
+      "NC",
+      "GND"
+    ],
+    "notes": [
+      "A protected high-side switch. The supply goes to VIN and the GND beside it; the load's positive lead goes to VOUT and its negative lead to the GND beside VOUT. The TPS16530 switches the positive side, so the load's negative stays on ground and the controller shares that ground through the header.",
+      "EN (the mikroBUS RST position) drives the eFuse's SHDN input: high turns the output on with a soft start of about 8 ms (22 nF on dVdT), low turns it off. A 4.7 kΩ pull-down holds the output off while the controller boots.",
+      "FLT (the INT position) is an open-drain fault flag pulled up to 3V3: it goes low during an overload held for more than about 1.3 ms, thermal shutdown or undervoltage, and the red FLT LED lights with it. PGD (the PWM position) is high while the FET is fully on.",
+      "The current limit is set by an AD5171 50 kΩ digital rheostat on ILIM, I2C address 0x2C (AD0 is tied low, so only one of these boards can share a bus): I = 18 / R in kΩ. The rheostat powers up at mid-scale, about 0.7 A, until the sketch writes it, and its end-to-end resistance may be 30% off, so a set limit is known only to a range. Studio keeps the setting between about 0.8 and 2.8 A so that the whole range stays inside the chip's specified 0.6-4.5 A.",
+      "The sketch writes only the AD5171's volatile wiper. Studio never sends its one-time-programming command, which would fix the limit for good, so the limit returns to mid-scale at every power-up and is written again at start.",
+      "MODE SEL is fitted to GND, so the eFuse retries about 0.65 s after an overcurrent or thermal shutdown. Moved to NC it latches the output off until EN goes low and high again.",
+      "UVLO SEL is fitted to OFF, which ties UVLO to VIN; the TPS16530 itself needs at least 4.5 V. ON selects a 100 kΩ / 33 kΩ divider that holds the output off below about 4.8 V rising (4.5 V falling), close to a 5 V rail's own value.",
+      "VIN has an SMCJ54A TVS diode; VOUT has a B260 2 A Schottky to ground for an inductive load's turn-off spike and a 100 µF capacitor. The header's 5V position is not connected: the board runs its logic from 3V3 only."
+    ],
+    "mosfet": {
+      "channels": 1,
+      "device": "Texas Instruments TPS16530 eFuse, 31 mΩ integrated FET, high-side",
+      "trigger": "active-high",
+      "loadSupply": "4.5-58 V DC",
+      "continuousCurrent": "Up to the current limit the sketch sets: 0.8-2.8 A nominal in Studio, inside the TPS16530's 0.6-4.5 A",
+      "optoIsolated": false,
+      "flybackDiode": true,
+      "channelInputLabels": [
+        "EN"
+      ],
+      "loadTerminals": [
+        "VIN",
+        "GND",
+        "GND",
+        "VOUT"
+      ],
+      "protection": {
+        "device": "TPS16530",
+        "side": "high",
+        "loadSupplyMinV": 4.5,
+        "loadSupplyMaxV": 58,
+        "logicVolts": 3.3,
+        "faultLabel": "FLT",
+        "faultActiveLow": true,
+        "powerGoodLabel": "PGD",
+        "softStartMs": 8.35,
+        "faultResponse": "auto-retry",
+        "retryDelayMs": 648,
+        "currentLimit": {
+          "rheostat": "AD5171",
+          "i2cAddress": 44,
+          "endToEndOhms": 50000,
+          "wiperOhms": 60,
+          "maxCode": 63,
+          "powerOnCode": 32,
+          "toleranceFraction": 0.3,
+          "ampKiloOhms": 18,
+          "accuracyFraction": 0.1,
+          "minAmps": 0.6,
+          "maxAmps": 4.5
+        }
+      }
+    },
+    "render": {
+      "file": "parts/mikroe-efuse-5-click.webp",
+      "widthPx": 400,
+      "heightPx": 875,
+      "pxPerMm": 14.961
+    },
+    "revision": 1,
+    "partTypes": [
+      "PowerSwitchOutput"
+    ],
+    "categories": [
+      "switching-mosfet"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "pinLabelsLeftToRight",
+          "logicVoltage",
+          "render",
+          "notes"
+        ],
+        "ref": "https://new.dizzy.co.za/?p=16244"
+      },
+      {
+        "facts": [
+          "pinLabelsLeftToRight",
+          "logicVoltage",
+          "mosfet",
+          "notes"
+        ],
+        "ref": "https://download.mikroe.com/documents/add-on-boards/click/eFuse_5_click/eFuse_5_click_v100_Schematic.pdf"
+      },
+      {
+        "facts": [
+          "dimensionsMm",
+          "pinLabelsLeftToRight",
+          "render"
+        ],
+        "ref": "https://www.mikroe.com/img/images/eFuse_5_Click_inneri2.jpg"
+      },
+      {
+        "facts": [
+          "mosfet",
+          "notes"
+        ],
+        "ref": "https://www.ti.com/lit/gpn/tps1653"
+      },
+      {
+        "facts": [
+          "mosfet",
+          "notes"
+        ],
+        "ref": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD5171.pdf"
+      },
+      {
+        "facts": [
+          "pinLabelsLeftToRight",
+          "mosfet"
+        ],
+        "ref": "https://github.com/MikroElektronika/mikrosdk_click_v2/tree/master/clicks/efuse5"
+      }
+    ],
+    "copy": {
+      "summary": "Protected high-side DC switch, 4.5-58 V",
+      "wiringNote": "3.3 V logic only. EN, FLT and PGD on three GPIOs, SDA and SCL on the board's I2C bus, 3V3 and GND from the controller. Supply into VIN, the load across VOUT and the GND beside it.",
+      "optionLabel": "MikroE eFuse 5 Click (protected)"
+    },
+    "pads": [
+      {
+        "label": "MON",
+        "xPx": 29.0,
+        "yPx": 542.0
+      },
+      {
+        "label": "EN",
+        "xPx": 29.0,
+        "yPx": 580.0
+      },
+      {
+        "label": "CS",
+        "xPx": 29.0,
+        "yPx": 618.0
+      },
+      {
+        "label": "NC",
+        "xPx": 29.0,
+        "yPx": 656.0
+      },
+      {
+        "label": "NC",
+        "xPx": 29.0,
+        "yPx": 694.0
+      },
+      {
+        "label": "NC",
+        "xPx": 29.0,
+        "yPx": 732.0
+      },
+      {
+        "label": "3V3",
+        "xPx": 29.0,
+        "yPx": 770.0
+      },
+      {
+        "label": "GND",
+        "xPx": 29.0,
+        "yPx": 808.0
+      },
+      {
+        "label": "PGD",
+        "xPx": 371.0,
+        "yPx": 542.0
+      },
+      {
+        "label": "FLT",
+        "xPx": 371.0,
+        "yPx": 580.0
+      },
+      {
+        "label": "NC",
+        "xPx": 371.0,
+        "yPx": 618.0
+      },
+      {
+        "label": "NC",
+        "xPx": 371.0,
+        "yPx": 656.0
+      },
+      {
+        "label": "SCL",
+        "xPx": 371.0,
+        "yPx": 694.0
+      },
+      {
+        "label": "SDA",
+        "xPx": 371.0,
+        "yPx": 732.0
+      },
+      {
+        "label": "NC",
+        "xPx": 371.0,
+        "yPx": 770.0
+      },
+      {
+        "label": "GND",
+        "xPx": 371.0,
+        "yPx": 808.0
+      }
+    ],
+    "padHoleRadiusPx": 6.28,
+    "supplyRail": "v3v3",
+    "powerPadLabel": "3V3"
+  },
   "monkmakes-mosfetti": {
     "manifestVersion": 1,
     "partId": "monkmakes-mosfetti",
