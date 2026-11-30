@@ -94,13 +94,17 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
 **Release**
 
 - [x] Changelog, support matrix rows, README module count, version 1.0.5.
-- [ ] Tag `v1.0.5`, build the packages with the Desktop Packages workflow
-  (Steve's go-ahead, 2026-11-30), WACK on the MSIX.
+- [x] Tag `v1.0.5` (`1a6d6b3f7`) and build the packages with the Desktop
+  Packages workflow (Steve's go-ahead, 2026-11-30): run 46437344032, all four
+  platforms; macOS Apple Silicon needed a rerun after GitHub had no runner.
+  Downloaded and checksum-verified to `artifacts/release-1.0.5`.
+- [x] WACK on the v1.0.5 MSIX: pass (Steve, 2026-12-01); SHA-256
+  `d489e109…c73657d5`.
+- [ ] Pre-release compile matrix on GitHub against `v1.0.5` (Steve's request,
+  2026-12-01): run 46441092923, 77 legs on 6 runners.
 - [ ] Smoke test the Store package on a new account with long paths off
   ([clean-machine smoke test](docs/release/clean-machine-smoke-test.md)).
 - [ ] Publish: GitHub release, website links, Microsoft Store submission.
-- Not run for 1.0.5: the pre-release compile matrix under Compile coverage
-  below. Three targeted compiles ran instead.
 
 ## Halted 2026-11-23: release blocker
 
