@@ -1002,8 +1002,9 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   generated profile) must name the authored pin a wire lands on, matched by
   position along the rail, since some profiles number a rail from the USB end.
   Holes come from `scripts/assets/measure-board-holes.py`, which writes
-  `src/build/generated/boardRenderHoles.ts` with each webp's SHA-256: re-run it
-  after any render import, or the hash test fails. Known gaps are listed with
+  `src/build/generated/boardRenderHoles.ts` with each webp's SHA-256;
+  `import-board-assets.py` runs it at the end of every import, and the hash
+  test fails if a render changes any other way. Known gaps are listed with
   a reason in the test; a list entry that is no longer needed fails too, so
   fix the board and delete its line. The generator does not write
   `board.json`'s rail labels: change both together.

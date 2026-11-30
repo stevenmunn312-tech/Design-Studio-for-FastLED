@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -685,7 +686,11 @@ def main() -> int:
         print(f"  {pid}: {len(p['pins'])} pins, {gpio} with a GPIO number{flag}")
     for line in skipped:
         print(f"  SKIPPED {line}")
-    return 0
+    # The render gates check every shipped webp against its recorded holes, so
+    # an import that rewrote a render refreshes that record in the same run.
+    # The measurement is a pure function of the webps: an import that rewrote
+    # none leaves the file byte-identical.
+    return subprocess.run([sys.executable, str(Path(__file__).with_name("measure-board-holes.py"))], check=False).returncode
 
 
 if __name__ == "__main__":

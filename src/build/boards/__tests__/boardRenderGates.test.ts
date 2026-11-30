@@ -21,11 +21,6 @@ import { controllerRender, renderTerminalPoint } from '../../../components/Build
 
 /** Boards with a render and pins but no measured Build Diagram entry yet. */
 const UNMEASURED: Record<string, string> = {
-  'adafruit-grand-central-m4': 'its 2x18 end header needs a top rail in the entry; not measured yet',
-  'stm32-nucleo-f429zi': 'CN7-CN10 Zio connectors need their own entry shape',
-  'stm32-nucleo-f439zi': 'CN7-CN10 Zio connectors need their own entry shape',
-  'esp32-2432s028r': 'JST connectors (CN1, P1, P3), not header rails; needs its own entry shape',
-  'nordic-nrf52840-dk': 'the source render omits P0.27 entirely; keep the schematic until it is remodelled',
 }
 
 /** Anchors that are not meant to land in a hole. */
@@ -36,6 +31,8 @@ const NOT_A_HOLE: Record<string, string> = {
     .map((anchor) => [`quinled-dig-uno:${anchor}`, 'screw terminal; the wire lands on its screw'])),
   ...Object.fromEntries(['bottom-1', 'bottom-2', 'bottom-3', 'bottom-4']
     .map((anchor) => [`seeed-xiao-esp32s3:${anchor}`, 'surface pad on the back of the board, not a through-hole'])),
+  ...Object.fromEntries(['cn1', 'p3', 'p1'].flatMap((socket) => [1, 2, 3, 4].map((pin) => `${socket}-${pin}`))
+    .map((anchor) => [`esp32-2432s028r:${anchor}`, 'contact inside a fitted JST socket; the wire plugs into the socket'])),
 }
 
 /** Boards whose render silkscreen does not yet match the authored pin labels. */

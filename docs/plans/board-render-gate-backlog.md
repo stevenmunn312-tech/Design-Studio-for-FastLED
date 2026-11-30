@@ -1,6 +1,30 @@
 # Board render gate backlog (handoff)
 
-Status: open · Written 2026-11-30 · Owner: whoever picks it up
+Status: done 2026-11-30 · Written 2026-11-30
+
+**Outcome.** All ten boards are rebuilt, measured and off the `UNMEASURED`
+list, and both process gaps are closed. What a later reader should know:
+
+- **nRF52840 DK.** Nordic publishes no dimensioned drawing, so the outline
+  (63.5 x 132 mm), the place of the shield headers along the board and the
+  mounting holes are measured on Nordic's pinout diagram against its own
+  header pitch. The header pattern itself is the Arduino Uno Rev3 grid. The
+  authored profile still says 63.5 x 101.6 mm; correct it when a published
+  figure turns up.
+- **CYD.** P3, CN1 and the microSD slot moved to the left edge and P1 was
+  added, placed from a photograph of the back of the board. Its USB socket is
+  still drawn centred and its buttons are not where the real board has them.
+- **Nucleo-144.** Positions come from the printed dimensions of UM1974
+  Figure 6 and the Arduino Uno V3 pattern; the manual is in the F429ZI
+  board's `References`.
+- **Pro Micro.** A board with no 3.3 V pad names no `v3v3` power anchor.
+- **Generators.** `board_family_generator_v2.py` now refuses a straight-rail
+  config with no `rail_source`. The eleven boards rebuilt on 2026-11-30 carry
+  one; every other v2 build script needs one, with its source checked, before
+  it will regenerate.
+- **Importer.** `import-board-assets.py` runs `measure-board-holes.py` itself.
+
+The rest of this document is the brief as it was written.
 
 The board render gates (`src/build/boards/__tests__/boardRenderGates.test.ts`,
 commit `e33d5c395`) list ten boards that still fail, each with a reason. This

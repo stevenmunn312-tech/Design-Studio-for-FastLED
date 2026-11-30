@@ -3830,9 +3830,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The 5V pin is the output of the DK\'s boost regulator. Power the DK through USB, its battery connector or VIN on P20.',
       'Plugging in a shield switches pull-ups onto SDA and SCL.',
     ],
-    caveats: [
-      'The board picture draws two 20-pad rails that match none of the DK\'s headers, so the Build Diagram shows a schematic instead.',
-    ],
+    caveats: [],
     sourceSummary: "Nordic's nRF52840 DK hardware user guide v1.0.0 and the Adafruit nRF52 core's pca10056 variant.",
     pinSafety: {
       safeGeneralPurpose: [3, 4, 28, 29, 30, 31, 35, 36, 37, 38, 39, 40, 42, 43, 44],
@@ -3992,7 +3990,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     ],
     caveats: [
       'A clone board, not a maker\'s product: revisions differ in USB sockets and panel driver.',
-      'The board picture does not show the connectors, so the Build Diagram shows a schematic.',
     ],
     sourceSummary: "The ESP32 Cheap Yellow Display community pin reference (PINS.md), the Arduino-ESP32 core's jczn_2432s028r variant, and bench measurements.",
     pinAnchors: CYD_PIN_ANCHORS,
@@ -4017,9 +4014,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The 5V and 3V3 pins are outputs. Power the board through USB, VIN (7 to 12 V) or E5V.',
       ...(variant === 'f439zi' ? ['The F439ZI is the F429ZI with a crypto and hash unit; the pins are the same.'] : []),
     ],
-    caveats: [
-      'The board picture draws 36 pads a side, leaving out 28 of the Zio pins, D0-D7 among them, so the Build Diagram shows a schematic instead.',
-    ],
+    caveats: [],
     sourceSummary: "ST's UM1974 Nucleo-144 user manual (Table 17) and STM32duino's NUCLEO_F4x9ZI variant.",
     pinSafety: NUCLEO_144_PIN_SAFETY,
     pinAnchors: NUCLEO_144_PIN_ANCHORS,
@@ -5105,7 +5100,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Power it through USB, the barrel jack (6 to 12 V) or VIN.',
     ],
     caveats: [
-      "The board picture's headers are wrong: it draws two even 18-pad rails and puts D22-D53 mid-board, where the real board has the Mega's grouped 26 + 24 rails and a 2 x 18 header across the far end. The profile follows the real board, so the Build Diagram uses the generic schematic until the model is rebuilt.",
       "The order of the power header's last two pads (NC, then IOREF) is read from Adafruit's photograph.",
     ],
     sourceSummary: "Adafruit's Grand Central M4 learn-guide pinout and photograph, and the Adafruit SAMD core's grand_central_m4 variant.",
@@ -5222,8 +5216,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Studio builds it for the 16 MHz part; the 3.3 V, 8 MHz Pro Micro is a different board.',
       'Power it through USB or RAW (6 to 12 V).',
     ],
-    caveats: [
-    ],
+    caveats: [],
     sourceSummary: "SparkFun's Pro Micro hookup guide, graphical datasheet and PCB files, and SparkFun's promicro variant.",
     pinSafety: {
       ...ATMEGA32U4_PIN_SAFETY,
