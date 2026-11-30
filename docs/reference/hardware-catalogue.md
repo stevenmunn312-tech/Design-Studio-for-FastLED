@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 13 LED chipsets, 107 parts bundled with the app, 1 in the online library.
+67 boards, 13 LED chipsets, 110 parts bundled with the app, 1 in the online library.
 
 ## Boards
 
@@ -359,11 +359,13 @@ What is supported and what is experimental is in the
 
 ### Power › Switching › Solid-state relays
 
+- Carlo Gavazzi RAM1A23D25 panel SSR, 25 A zero cross
 - Seeed Grove 2-Channel Solid State Relay
 
 ### Power › Switching › MOSFET switches
 
 - LR7843 opto-isolated MOSFET module
+- MikroE eFuse 5 Click (TPS16530 protected high-side switch)
 - MonkMakes Mosfetti 4-channel MOSFET switch
 - YYNMOS-4 four-channel LR7843 MOSFET module
 
@@ -374,6 +376,10 @@ What is supported and what is experimental is in the
 ### Power › Switching › Drivers › PWM drivers
 
 - Adafruit PCA9685 16-channel PWM driver
+
+### Power › Switching › Contactors
+
+- Finder 22.44 contactor, 40 A, 24 V coil (22.44.0.024.4310)
 
 ### Cooling
 

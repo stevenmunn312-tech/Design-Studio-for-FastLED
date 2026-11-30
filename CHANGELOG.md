@@ -30,6 +30,23 @@ bench run is recorded for it.
   Stick (8) and NeoPixel Jewel (7).
 - **Power supplies:** Mean Well LRS-350-5 and LRS-350-12 as exact catalogue
   parts. A supply that names no part still uses your own figures.
+- **Protected power switch:** the MikroE eFuse 5 Click as a Power Switch
+  part. One 4.5 to 58 V high-side DC channel with soft start, new **Fault**
+  and **Power Good** outputs read from the board, and a current limit (0.8 to
+  2.8 A) that the sketch writes to the board before the output can turn on.
+  The limit's real trip point varies by about a third either way; the Build
+  Diagram and Checks show the band and compare your stated load with it. For
+  3.3 V boards only.
+- **Switched supply banks.** A power supply can name the relay channel or
+  contactor on its mains feed. The Build Diagram, Checks and the exported
+  lists then compare the bank's input current and switch-on inrush, from the
+  supply datasheets, with the switch and with the upstream breaker you
+  declare. Mains terminals are labelled and never routed, and every mains row
+  says that mains wiring is for a licensed electrician. New parts: the Carlo
+  Gavazzi RAM1A23D25 panel solid-state relay (25 A, zero cross, driven from a
+  GPIO) and the Finder 22.44 contactor (40 A, 4 NO), whose 24 V coil a relay
+  or Power Switch channel switches. The Mean Well LRS-350 supplies carry
+  their datasheet AC input current, inrush and efficiency.
 - **Level shifter:** SN74HCT245, with DIR tied high and unused inputs grounded
   on the Build Diagram.
 - **Exact board profiles** written from the makers' pinouts, each drawn on the
