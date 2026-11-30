@@ -1,7 +1,7 @@
 # Hardware expansion roadmap
 
 Status: **candidate roadmap, not an implementation promise** · Owner: app ·
-Updated: 2026-10-10
+Updated: 2026-11-30
 
 This document records the next physical hardware families that would make
 Design Studio more useful for complete LED installations. It deliberately
@@ -42,6 +42,43 @@ build have passed the normal evidence gates.
 | P0 | W5500 Ethernet module | Network hardware fixture | Stable wired Art-Net, NTP and future streaming without depending on Wi-Fi. |
 | P0 | Differential pixel-data transmitter/receiver pair | LED-output accessory pair | Reliable addressable-LED data over long cable runs. |
 | P0 | LM2596 / MP1584 buck-converter module | Power-conversion fixture | Make 12/24 V supply to 5 V controller/LED conversion explicit in the power plan. |
+
+## Next batch after v1.0.5 (survey, 2026-11-30)
+
+A desk survey, not sales data: the WLED compatible-controllers list, the
+QuinLED site, Adafruit's learn guides, Make: "Best Boards for LEDs in 2026"
+(Vol. 95) and the pinned FastLED sources, checked against the 107 bundled
+parts, the 27 authored board profiles and `CHIPSET_OPTIONS`. Every row ships
+experimental until its bench row passes. "Data only" means a part manifest and
+an importer render, publishable through the parts library without an app
+release; anything else needs code and a release.
+
+**Ranked candidates**
+
+| Rank | Hardware | Work | Why |
+| --- | --- | --- | --- |
+| 1 | APA102 / SK9822 5 V strips, 60 and 144 LEDs/m | Data only, once a stamped product is shown to carry a clock pin through the Build Diagram | The second FastLED family. `APA102` is already in `CHIPSET_OPTIONS` and `ledHardwareCpp.ts` emits the clock pin, but no product uses it. Out of scope for 1.0.5. |
+| 2 | 24 V LED rail, then WS2814 RGBW COB and WS2811 24 V COB strips | Code: extend the 12 V rail to 24 V; WS2814 needs an RGBW mapping like `SK6812-RGBW` | Addressable COB strip is the main new strip type in vendor catalogues. FastLED has no WS2814 class; WLED and the vendors drive it as WS2811/SK6812-style RGBW. Confirm the W byte position on a bench. |
+| 3 | HUB75 64x32 panels (P4, P5) | Data only: the `hub75` form and `scan: 16` exist | Only the 64x64 P4 is bundled; 64x32 is the cheapest, most common panel. |
+| 4 | QuinLED Dig-Next-2 | Render, profile, and its microphone as fitted board hardware | QuinLED's 2026 flagship: ESP32 (8 MB flash, 2 MB PSRAM), two level-shifted outputs, 5-48 V, fused and relayed channels, built-in mic. Pinout guide: quinled.info/dig-next-2-pinout-guide/. |
+| 5 | Adafruit Sparkle Motion and Mini renders; Sparkle Motion Stick profile and render | Renders for two existing profiles; one new profile | Profiles were authored 2026-10-09 but draw the generic schematic. The Stick (ESP32 mini module, USB-A) is Adafruit's WLED stick. The full board's I2S mic and IR receiver are fitted hardware. |
+| 6 | Waveshare ESP32-S3-Matrix | Profile, render, and an 8x8 LED output plus QMI8658 IMU as fitted board hardware | About US$9, ESP32-S3 with an onboard 8x8 RGB matrix and a Dout pin. Needs `integratedBoardHardware.ts`, which only covers the CYD panel now, to materialise an LED output. |
+| 7 | Adafruit Feather RP2040 SCORPIO; Pimoroni Plasma 2040 (or Plasma 2350 W) | Profile and render each; depends on the Pico-family build path | Eight and two level-shifted PIO outputs. Both appear in Make:'s 2026 list. |
+| 8 | Exact profiles for already rendered boards | Profiles only | First: Pico 2 W, Uno R4 WiFi, Feather ESP32 V2, Lolin S2 Mini, ESP32-C6 SuperMini, XIAO ESP32-C6. About 37 rendered boards still use generated maps. |
+| 9 | Closed-list chipset additions: WS2813, SK6822 / APA106 (5 mm and 8 mm through-hole), UCS1903 | Code: `CHIPSET_OPTIONS` entries, then product parts | Each has a FastLED controller class already. APA106 through-hole LEDs are common in costume and sign work. |
+| 10 | KY-040 encoder module, 10 kΩ potentiometer, SSD1306 0.91-inch 128x32 OLED | Encoder and pot likely data only; the 128x32 OLED needs panel geometry | The cheapest everyday controls and the most common small OLED are missing. |
+| 11 | QuinLED Dig-Octa Brainboard-32-8L | Profile, render, Ethernet as a board fact | Eight outputs, Ethernet and micro-SD; power boards are separate. Larger job: do after Dig-Next-2. |
+
+**Deferred, with reasons**
+
+- WS2805 RGBCCT strips: five channels per pixel; no FastLED class.
+- UCS7604: in FastLED master, not yet checked against the pinned 3.10.9.
+- Gledopto and Athom controllers: no verified GPIO map found; Gledopto is not
+  on WLED's compatible list. Out of scope for 1.0.5 too.
+- Pixelblaze: closed firmware; it does not run Arduino sketches.
+- Analog microphones and MSGEQ7: FastLED audio needs I2S.
+- GC9A01 round and ST7735 TFTs, DHT22, LIS3DH, APDS-9960: each needs a new
+  driver; worth a later controls batch.
 
 ## Sensors and physical controls
 
