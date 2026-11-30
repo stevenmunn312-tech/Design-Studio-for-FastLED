@@ -115,17 +115,18 @@ describe('catalogue power supplies', () => {
     expect(direct.blockers.find((issue) => issue.id.endsWith(':supply-voltage'))?.detail).toMatch(/is a 12 V supply/)
   })
 
-  it('draw the part\'s own terminal block, its mains wiring and the mains-side notes', () => {
+  it('draw the part\'s own terminal block and the mains-side notes, and route no mains wire', () => {
     const svg = sheet([
       node('psu', 'PowerSupply', { partId: 'mean-well-lrs-350-5', voltage: 5, ratedCurrentA: 60 }),
       strip('a', 'WS2812B'),
     ])
     expect(svg).toContain('data-component-render="mean-well-lrs-350-5"')
     expect(svg).not.toContain('data-component-render="5v-psu"')
-    for (const terminal of ['L', 'N', 'FG']) expect(svg).toContain(`-mains-${terminal}"`)
+    for (const terminal of ['L', 'N', 'FG']) expect(svg).not.toContain(`-mains-${terminal}"`)
     expect(svg).toContain('MAINS SIDE · 90-132 / 180-264 VAC BY SWITCH')
     expect(svg).toContain('Set the 115/230 VAC switch')
-    expect(svg).toContain('earth FG (green) first')
+    expect(svg).toContain('L, N and FG are mains: for a licensed electrician')
+    expect(svg).not.toContain('earth FG (green) first')
     expect(svg).toContain('Set +V ADJ. to 5 V with a meter before connecting the LEDs (4.5-5.5 V).')
     expect(svg).toContain('MEAN WELL LRS-350-5 5 V')
   })

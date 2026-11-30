@@ -1026,8 +1026,8 @@ Unless a future row says otherwise, treat the following as experimental:
   voltage at the lowest supply used.
 - **MikroE eFuse 5 Click protected power switch.** The eFuse 5 Click
   (`PowerSwitchOutput`, `mikroe-efuse-5-click`, MIKROE-5599) is software and
-  generated-firmware coverage only; no load has been run on it and no
-  firmware has been compiled for it yet. It is a TI TPS16530 eFuse switching
+  generated-firmware coverage only; no load has been run on it. Its two
+  fixtures compile (classic ESP32 and Raspberry Pi Pico, 1 December 2026). It is a TI TPS16530 eFuse switching
   the positive lead of one 4.5-58 V DC load, with a soft start (22 nF on
   dVdT, about 8 ms), an open-drain fault flag (FLT) and a power-good line
   (PGD), published to the graph as Fault and Power Good, and auto-retry after
@@ -1093,7 +1093,7 @@ Unless a future row says otherwise, treat the following as experimental:
   snubber, 3-32 VDC control that picks up at 2.5 V, so A1+ takes a GPIO
   directly and A2- goes to ground. Firmware is the relay path, active-high;
   the [mains-switch fixture](../reports/compile/ssr-compile-checks.md) is
-  generated but not yet compiled. Graduating it needs a dated row naming the
+  compiled for classic ESP32 on 1 December 2026. Graduating it needs a dated row naming the
   board/FQBN and GPIO, the output held off through reset and setup, the LED
   following the channel, and a resistive test load switched by an
   electrician-wired bank, with the heatsink the plan names and the relay's

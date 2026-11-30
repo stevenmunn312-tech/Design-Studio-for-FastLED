@@ -131,7 +131,6 @@ function catalogueSupplyTerminals(supply: SupplyRecommendation, psuY: number) {
   const at = (index: number) => renderPoint(part.render, spec.terminalPositions?.[index], psuY)
   const outputPositive = at(spec.terminals.lastIndexOf('+V'))
   const outputGround = at(spec.terminals.lastIndexOf('-V'))
-  const mains = MAINS_TERMINALS.map((name) => ({ name, point: at(spec.terminals.indexOf(name)) }))
   if (!outputPositive || !outputGround) return null
   return {
     partId: part.partId,
@@ -139,7 +138,6 @@ function catalogueSupplyTerminals(supply: SupplyRecommendation, psuY: number) {
     spec,
     outputPositive,
     outputGround,
-    mains: mains.flatMap(({ name, point }) => point ? [{ name, point }] : []),
   }
 }
 
@@ -226,20 +224,6 @@ function switchedMainsFeed(plan: ElectricalPlanSummary, supply: SupplyRecommenda
   return undefined
 }
 
-/** The mains terminals of a catalogue supply, in the order they leave its block. */
-const MAINS_TERMINALS = ['L', 'N', 'FG'] as const
-
-/**
- * IEC mains colours (brown live, blue neutral, green earth), named in the
- * note. Each wire rises to its own level, the leftmost lowest, so none
- * crosses another, and ends at the sheet edge as the converter inputs do.
- */
-const MAINS_WIRES: Record<(typeof MAINS_TERMINALS)[number], { className: string; end: string; rise: number }> = {
-  L: { className: styles.mainsLiveWire, end: 'Mains live (L)', rise: 10 },
-  N: { className: styles.mainsNeutralWire, end: 'Mains neutral (N)', rise: 20 },
-  FG: { className: styles.mainsEarthWire, end: 'Protective earth (FG)', rise: 30 },
-}
-const MAINS_END_X = 26
 /**
  * The note sits between the zone header and the first fuse block's caption,
  * right of the supply's trunk risers and left of the rail stubs.
@@ -248,11 +232,17 @@ const MAINS_NOTE_X = 240
 const MAINS_NOTE_Y = 90
 const MAINS_NOTE_WIDTH = 500
 const MAINS_NOTE_LINE = 12
+/**
+ * Who wires L, N and FG. One line: the note has room for four, and a fifth
+ * would run into the fuse block's caption below it.
+ */
+const MAINS_SUPPLY_NOTE = 'L, N and FG are mains: for a licensed electrician, to local code, in an enclosure. No mains route is drawn.'
 
 /**
- * The mains side of an exact catalogue supply: L, N and FG leave its block up
- * and to the left, and a note beside it says what must be done before it is
- * first plugged in.
+ * The mains side of an exact catalogue supply. Its L, N and FG terminals are
+ * the ones printed on the part's picture; no mains conductor is drawn from
+ * them (Steve, 2026-12-01: the sheet gives no mains wiring routes). The note
+ * says who wires them, and the two settings made on the supply itself.
  */
 function CatalogueSupplyMains({ supplyId, supply, switchedBy }: {
   supplyId: string
@@ -266,24 +256,11 @@ function CatalogueSupplyMains({ supplyId, supply, switchedBy }: {
   // into the fuse block's caption below it.
   const lines = [
     `MAINS SIDE · ${ranges} VAC${spec.inputRangeSwitch ? ' BY SWITCH' : ''}${switchedBy ? ` · ${switchedBy.label}` : ''}`,
-    'Wire it unplugged: earth FG (green) first, then N (blue) and L (brown). Cover the terminals once live.',
+    MAINS_SUPPLY_NOTE,
     ...(spec.inputRangeSwitch ? ['Set the 115/230 VAC switch on its side to your mains before it is first plugged in.'] : []),
     `Set +V ADJ. to ${spec.outputV} V with a meter before connecting the LEDs (${spec.outputAdjustMinV}-${spec.outputAdjustMaxV} V).`,
   ]
   return <g data-catalogue-supply-mains={supplyId}>
-    {supply.mains.map(({ name, point }) => {
-      const wire = MAINS_WIRES[name]
-      const levelY = point.y - wire.rise
-      return <g key={name}>
-        <HoverWire
-          tip={`${wire.end} · terminal ${name}`}
-          data-wire={`${supplyId}-mains-${name}`}
-          d={`M${point.x} ${point.y}V${levelY}H${MAINS_END_X}`}
-          className={wire.className}
-        />
-        <circle cx={MAINS_END_X} cy={levelY} r="4" fill="#fffdf4" className={wire.className}><title>{wire.end}</title></circle>
-      </g>
-    })}
     <g data-mains-note={supplyId} transform={`translate(${MAINS_NOTE_X} ${MAINS_NOTE_Y})`}>
       <rect data-sheet="note" width={MAINS_NOTE_WIDTH} height={8 + (lines.length * MAINS_NOTE_LINE)} rx="5" fill="#fff6ef" stroke="#c98a5a" strokeWidth="1.5" />
       {lines.map((line, index) => (

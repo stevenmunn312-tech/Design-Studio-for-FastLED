@@ -179,8 +179,8 @@ chooses the supported combinations from whatever is on record at release.
   held off through setup, switched independently from 3.3 V GPIOs, one dimmed
   at 500 Hz with the MOSFET temperature at 50% duty, and the gate voltage at the
   lowest supply used; the row's requirements are in the support matrix.
-- **D-05 eFuse 5 Click:** compile its two fixtures first, then the protected
-  switch held off through reset and setup, EN switching a real DC load with the
+- **D-05 eFuse 5 Click:** its two fixtures compile (1 December 2026). Open: the
+  protected switch held off through reset and setup, EN switching a real DC load with the
   soft start on VOUT, the current limit written over I2C and checked (rheostat
   read back, or a measured trip within the stated band), Fault on a deliberate
   overload clearing after the retry, and Power Good following the output; the

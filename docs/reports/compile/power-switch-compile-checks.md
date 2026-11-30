@@ -33,11 +33,14 @@ normal sketch.
 | `efuse` | eFuse 5 Click: Button → On; Fault → Not → LED output Enabled; Power Good → an LR7843 lamp's On; limit 2 A asked (code 12, 1.88 A nominal) | 0 |
 | `efuse-rp2040` | the same on Raspberry Pi Pico pins, Wire on GP4/GP5 | 0 |
 
-The two eFuse fixtures were added on 30 November 2026 and **have not been
-compiled yet**; their rows go in the results below once they are. The
-generator refuses either unless it writes the limit through exactly one
+The two eFuse fixtures were added on 30 November 2026 and compiled on
+1 December 2026 with arduino-cli 1.5.1 (run
+`artifacts/compile-matrix/2026-12-01_0027`, commit `3eca54ed2`): `efuse` on
+`esp32:esp32:esp32` passed at 330,315 B flash and 26,480 B RAM, and
+`efuse-rp2040` on the Raspberry Pi Pico passed at 86,748 B flash and 12,500 B
+RAM. Neither has run on a board. The generator refuses either unless it writes the limit through exactly one
 `flsEfuseLimit` helper, reads both FLT and PGD, and never writes the AD5171's
-0x80 one-time-programming instruction. Compile them alone with:
+0x80 one-time-programming instruction. Compile them again with:
 
 ```powershell
 python scripts/compile-fixtures/compile-matrix.py --only power-switch/efuse@esp32 --only power-switch/efuse-rp2040@rp2040

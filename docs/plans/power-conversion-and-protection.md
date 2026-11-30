@@ -203,10 +203,12 @@ as declared. Every one of those carries this statement:
 > low-voltage control side only and gives no mains wiring routes.
 
 The existing SSR board set no other convention: the Grove relay's load
-terminals were never drawn. The exact LRS-350 supplies did: since they shipped
-the sheet draws their L, N and FG as short coloured leads to the sheet edge,
-with a note to earth FG first. That is left as it was and is for Steve to
-reconcile with this decision.
+terminals were never drawn. The exact LRS-350 supplies did at first: the sheet
+drew their L, N and FG as coloured leads to the sheet edge, with a note to
+earth FG first. They were brought in line on 2026-12-01 (Steve): no mains lead
+is drawn, and the supply's note says that L, N and FG are for a licensed
+electrician and keeps only the two settings made on the supply itself (the
+115/230 VAC switch and +V ADJ.).
 
 ### Parts
 
