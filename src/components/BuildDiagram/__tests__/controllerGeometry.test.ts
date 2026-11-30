@@ -94,7 +94,11 @@ describe('measured controller renders', () => {
 
   it.each(measured)('lands the %s rail stubs on its own 3V3 and ground pads', (_id, profile, render) => {
     const byAnchor = new Map((profile.pins ?? []).map((pin) => [pin.anchorId, pin]))
-    expect(byAnchor.get(render.powerAnchors.v3v3)).toMatchObject({ role: 'power-out', label: '3V3' })
+    // The 3V3 stub lands on the board's 3.3 V output, which the nRF52840 DK
+    // prints as VDD; only a board with no such pad may leave the anchor out.
+    const logicSupply = (profile.pins ?? []).filter((pin) => pin.role === 'power-out' && (pin.label === '3V3' || pin.label === 'VDD'))
+    if (render.powerAnchors.v3v3) expect(logicSupply.map((pin) => pin.anchorId)).toContain(render.powerAnchors.v3v3)
+    else expect(logicSupply).toEqual([])
     expect(byAnchor.get(render.powerAnchors.ground)?.role).toBe('ground')
   })
 

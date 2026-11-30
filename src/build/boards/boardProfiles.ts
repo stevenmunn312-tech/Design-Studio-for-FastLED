@@ -3686,7 +3686,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'The underside pads (40-57, A10, A11) and the interior pads are not drawn.',
     ],
     caveats: [
-      'The board picture draws 22 pads on the left rail where the board has 24, one row out of line, so the Build Diagram shows a schematic instead.',
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
     sourceSummary: "PJRC's Teensy 3.6 pinout cards, product page and technical specifications, and the core's pin definitions.",
@@ -3892,7 +3891,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     ],
     caveats: [
       'A clone board, not a maker\'s product: chips, USB pull-up resistor and flash size vary between sellers.',
-      'The board picture labels its pads as if the board were turned round, with PB12 at the far end from USB, so the Build Diagram shows a schematic instead.',
     ],
     sourceSummary: "The STM32-base Blue Pill pinout and STM32duino's PILL_F103Cx variant.",
     pinSafety: {
@@ -3941,9 +3939,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Pin numbers are STM32duino\'s Black Pill numbers: PA0 is 0 and PB0 is 16.',
       'PA13 and PA14 (SWD) are on the 4-pin header at the far end, not the rails.',
     ],
-    caveats: [
-      'The board picture labels the rails as seen from underneath, with PB12 on the wrong side, so the Build Diagram shows a schematic instead.',
-    ],
+    caveats: [],
     sourceSummary: "WeAct's STM32F4x1 v2.0+ pinout diagram and README, and STM32duino's BLACKPILL_F411CE variant.",
     pinSafety: {
       safeGeneralPurpose: [1, 2, 3, 8, 16, 17, 21, 24, 25, 26, 27, 28, 29, 30],
@@ -5198,7 +5194,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'D0 and D1 are Serial1; the USB serial is the chip\'s own USB.',
     ],
     caveats: [
-      "The board picture's pads are in the right places, but its printed labels mix the two headers. The Build Diagram uses the generic schematic until the model is corrected.",
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
     sourceSummary: "Arduino's A000053 datasheet, pinout and reference design, and the AVR core's micro variant.",
@@ -5228,7 +5223,6 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'Power it through USB or RAW (6 to 12 V).',
     ],
     caveats: [
-      "The board picture's pads are in the right places, but it prints the left header upside down and swaps RX and TX. The Build Diagram uses the generic schematic until the model is corrected.",
     ],
     sourceSummary: "SparkFun's Pro Micro hookup guide, graphical datasheet and PCB files, and SparkFun's promicro variant.",
     pinSafety: {

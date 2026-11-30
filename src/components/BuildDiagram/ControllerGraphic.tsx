@@ -257,9 +257,9 @@ export function ControllerGraphic({ boardProfile, connections, selected }: { boa
   }
   const render = controllerRender(boardProfile)
   if (render) {
-    // A measured render always carries its 3V3 and GND points, and its USB
-    // point unless the board has no USB.
-    const power3v3 = controllerPowerPoint('3v3', boardProfile)!
+    // A measured render always carries its GND point, its 3V3 point unless the
+    // board has no 3.3 V pad, and its USB point unless the board has no USB.
+    const power3v3 = controllerPowerPoint('3v3', boardProfile)
     const ground = controllerPowerPoint('ground', boardProfile)!
     const usb = controllerPowerPoint('usb', boardProfile)
     const padRadius = controllerTerminalRadius(render)
@@ -276,10 +276,12 @@ export function ControllerGraphic({ boardProfile, connections, selected }: { boa
           className={styles.physicalBoardRender}
         />
         <text x={render.x + (render.width / 2)} y={render.y + render.height + 24} textAnchor="middle" className={styles.physicalComponentLabel}>{render.shortLabel}</text>
-        <g data-terminal="controller-3v3">
-          <circle cx={power3v3.x} cy={power3v3.y} r={padFillRadius} className={styles.controllerPowerTerminal} />
-          <title>3V3</title>
-        </g>
+        {power3v3 && (
+          <g data-terminal="controller-3v3">
+            <circle cx={power3v3.x} cy={power3v3.y} r={padFillRadius} className={styles.controllerPowerTerminal} />
+            <title>3V3</title>
+          </g>
+        )}
         <SignalTerminals boardProfile={boardProfile} connections={connections} mappedRadius={padFillRadius} unmappedRadius={padRadius} />
         <g data-terminal="controller-gnd">
           <circle cx={ground.x} cy={ground.y} r={padFillRadius} className={styles.controllerGroundTerminal} />

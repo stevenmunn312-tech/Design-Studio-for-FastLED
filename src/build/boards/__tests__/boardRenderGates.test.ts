@@ -22,11 +22,6 @@ import { controllerRender, renderTerminalPoint } from '../../../components/Build
 /** Boards with a render and pins but no measured Build Diagram entry yet. */
 const UNMEASURED: Record<string, string> = {
   'adafruit-grand-central-m4': 'its 2x18 end header needs a top rail in the entry; not measured yet',
-  'arduino-micro': 'render rails disagree with the authored pinout; remodel first',
-  'sparkfun-pro-micro-5v': 'render rails disagree with the authored pinout, and it has no 3V3 pad for the rail stub; remodel first',
-  'stm32-blue-pill-f103c8': 'render rails disagree with the authored pinout; remodel first',
-  'weact-black-pill-f411ce': 'render rails disagree with the authored pinout; remodel first',
-  'teensy-3-6': 'render draws 22 of the 24 left-rail pads; remodel first',
   'stm32-nucleo-f429zi': 'CN7-CN10 Zio connectors need their own entry shape',
   'stm32-nucleo-f439zi': 'CN7-CN10 Zio connectors need their own entry shape',
   'esp32-2432s028r': 'JST connectors (CN1, P1, P3), not header rails; needs its own entry shape',
@@ -71,14 +66,16 @@ function tokens(label: string) {
 }
 
 const ALIASES: Record<string, string> = {
-  RESET: 'RST', MO: 'MOSI', MI: 'MISO', '3.3V': '3V3', '3V': '3V3', VBUS: 'USB', VBAT: 'BAT', ADC: 'A0', G: 'GND',
+  RESET: 'RST', MO: 'MOSI', MI: 'MISO', '3.3V': '3V3', '3V': '3V3', VBUS: 'USB', VBAT: 'BAT', VB: 'BAT', ADC: 'A0', G: 'GND',
 }
 
-/** A silkscreen token's readings: RX0 is RX, VBUS is USB, a bare 4 or D4 is GPIO4. */
+/** A silkscreen token's readings: RX0 is RX, VBUS is USB, a bare 4 or D4 is GPIO4, and an STM32 board prints PA0 as A0. */
 function readings(token: string) {
   const out = [ALIASES[token] ?? token]
   const number = /^D?(\d+)$/.exec(token)
   if (number) out.push(`IO${number[1]}`)
+  const port = /^P([A-K]\d+)$/.exec(token)
+  if (port) out.push(port[1])
   return out
 }
 
