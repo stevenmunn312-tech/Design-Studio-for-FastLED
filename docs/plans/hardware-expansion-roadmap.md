@@ -64,7 +64,7 @@ release; anything else needs code and a release.
 | 5 | Adafruit Sparkle Motion and Mini renders; Sparkle Motion Stick profile and render | Renders for two existing profiles; one new profile | Profiles were authored 2026-10-09 but draw the generic schematic. The Stick (ESP32 mini module, USB-A) is Adafruit's WLED stick. The full board's I2S mic and IR receiver are fitted hardware. |
 | 6 | Waveshare ESP32-S3-Matrix | Profile, render, and an 8x8 LED output plus QMI8658 IMU as fitted board hardware | About US$9, ESP32-S3 with an onboard 8x8 RGB matrix and a Dout pin. Needs `integratedBoardHardware.ts`, which only covers the CYD panel now, to materialise an LED output. |
 | 7 | Adafruit Feather RP2040 SCORPIO; Pimoroni Plasma 2040 (or Plasma 2350 W) | Profile and render each; depends on the Pico-family build path | Eight and two level-shifted PIO outputs. Both appear in Make:'s 2026 list. |
-| 8 | Exact profiles for already rendered boards | Profiles only | Four batches and the Super Mini rebuild done 2026-11-30 (forty-one boards, below under Additional controller profiles); only the deferred MatrixPortal M4 still uses a generated map. |
+| 8 | Exact profiles for already rendered boards | Profiles only | Four batches and the Super Mini rebuild done 2026-11-30 (forty-one boards, below under Additional controller profiles); only the deferred MatrixPortal M4 still uses a generated map. The fifteen boards held for model rebuilds were rebuilt and checked the same day and draw measured renders. |
 | 9 | Closed-list chipset additions: WS2813, SK6822 / APA106 (5 mm and 8 mm through-hole), UCS1903 | Code: `CHIPSET_OPTIONS` entries, then product parts | Each has a FastLED controller class already. APA106 through-hole LEDs are common in costume and sign work. |
 | 10 | KY-040 encoder module, 10 kΩ potentiometer, SSD1306 0.91-inch 128x32 OLED | Encoder and pot likely data only; the 128x32 OLED needs panel geometry | The cheapest everyday controls and the most common small OLED are missing. |
 | 11 | QuinLED Dig-Octa Brainboard-32-8L | Profile, render, Ethernet as a board fact | Eight outputs, Ethernet and micro-SD; power boards are separate. Larger job: do after Dig-Next-2. |
@@ -160,10 +160,9 @@ measured pad.
   found two renders wrong: the Mega model splits its top-edge digital headers
   across both rails and puts D22-D53 mid-board, and the Feather model has 14 +
   14 pads with a D4 that does not exist instead of Adafruit's 16 + 12. Both
-  profiles follow the real boards and use the generic schematic until the
-  models are rebuilt (root todo, v1.0.5 group B). The Uno model's D7-D8 gap
-  is drawn as 5.08 mm, where the real board's is about 4.06 mm (160 mil);
-  wires still land on the pads it draws.
+  models were rebuilt and draw measured renders. The Uno model drew the D7-D8
+  gap as 5.08 mm, where the real board's is 4.06 mm (160 mil); it was redrawn
+  on Arduino's shield drawing on 2026-11-30.
 - Raspberry Pi Pico 2 and Pico 2 W, Arduino Uno R3 SMD, UNO R4 Minima and UNO
   R4 WiFi, LOLIN C3 Mini, ESP32-C3-DevKitM-1, XIAO ESP32C6 and Feather ESP32
   V2: profiles authored 2026-11-30 (first post-v1.0.5 batch). All nine draw
@@ -197,16 +196,20 @@ measured pad.
 
 - Arduino Leonardo, Micro, Nano Every, Nano 33 IoT and Zero, SparkFun Pro
   Micro 5V, Adafruit Feather M0 Express, Feather M4 Express, QT Py SAMD21 and
-  Grand Central M4: profiles authored 2026-11-30 (third batch). Three draw
-  measured renders (Leonardo, Nano Every, Nano 33 IoT). The Micro, Pro Micro,
-  Zero, both Feathers and the QT Py pictures put the pads in the right places
-  but print wrong labels, and the Grand Central picture has the wrong header
-  layout altogether, so those seven use the generic schematic. Every
-  Uno-shaped picture (Uno R3, UNO R4, Leonardo, Zero, D1 R2) draws the analog
-  and power header two rows nearer the USB than the real board (A0 should be
-  level with D5, VIN with D7) and the D7-D8 gap at 5.08 mm instead of 4.06 mm;
-  their profiles say so. The Mega model, rebuilt from Arduino's drawing, is
-  right and is the reference.
+  Grand Central M4: profiles authored 2026-11-30 (third batch). The Micro,
+  Pro Micro, Zero, both Feathers and the QT Py pictures printed wrong labels
+  and the Grand Central picture had the wrong header layout; all were rebuilt
+  the same day and all ten draw measured renders. A check of the rebuilt
+  pictures found three still wrong, fixed on 2026-11-30: the QT Py's rails
+  ran end to end (5V and A0 printed at the far end from the USB, and its
+  Build Diagram entry measured to match, so wires landed on the wrong pins),
+  the Zero still printed D2/SDA and D3/SCL, and the QT Py's reset switch hid
+  one label. The Uno-shaped pictures drew the analog and power header two
+  rows nearer the USB than the real board and the D7-D8 gap at 5.08 mm. The
+  Uno R3, UNO R4, Leonardo, Zero and D1 R2 pictures now measure on Arduino's
+  shield drawing: A0 level with D5, VIN with D7, D7-D8 4.06 mm, rows 48.26 mm
+  apart. The D1 R2 picture draws no mounting holes.
+  The Mega model, rebuilt from Arduino's drawing, is the reference.
 
 - Teensy LC, 3.2 and 3.6; Adafruit Feather nRF52840 Express, Seeed XIAO
   nRF52840 and Nordic nRF52840 DK; STM32 Blue Pill, WeAct Black Pill F411CE
@@ -217,19 +220,27 @@ measured pad.
   turned round or from underneath, the DK's two 20-pad rails matched none of
   its headers, and the Nucleo left out 28 Zio pins, D0-D7 among them. The
   Teensy 3.6 map lacked the A21 and A22 pads and called the board 5 V
-  tolerant. Those renders print the same wrong labels, so those boards use
-  the generic schematic; the Teensy 3.6 render also draws 22 left pads.
+  tolerant. All eleven models were rebuilt on 2026-11-30 and draw measured
+  renders. The check that followed found the XIAO nRF52840 picture still
+  turned end to end, like the QT Py, with D2 and D3 printed as A4 and A5;
+  it was fixed the same day. The nRF52840 DK's outline (63.5 x 132 mm, the
+  profile still says 63.5 x 101.6), header position and mounting holes are
+  measured on Nordic's pinout diagram, which has no dimensions. The CYD's
+  connectors are placed from a photograph; its USB socket is drawn centred
+  and its buttons are not where the real board has them.
+
+- Board pictures draw USB-C on every board (the model rebuild's connector
+  rule). The third- and fourth-batch profiles, and the Uno R3's, whose real
+  board has Micro-USB or USB-B say so in a caveat (checked 2026-11-30); the
+  Zero's picture also shows one socket for two.
 
 **Profiles still to author** (generated maps only, the MatrixPortal M4
 after the fourth batch and the Super Mini rebuild). Each needs the maker's
 pinout checked against its render first.
 
-- Held for model rebuilds, profiles done: Arduino Micro, SparkFun Pro Micro,
-  Arduino Zero, Feather M0 and M4 Express and QT Py SAMD21 (wrong printed
-  labels); Grand Central M4 (wrong header layout); the Uno-shaped pictures'
-  analog-header offset; Teensy 3.6 (22 left pads for 24); Feather nRF52840,
-  XIAO nRF52840, Blue Pill and Black Pill (wrong printed labels); and the
-  nRF52840 DK and Nucleo-144 (wrong header layout).
+- Held for model rebuilds: none since 2026-11-30. Every authored profile
+  with a render draws it with each wire on a measured pad. The Sparkle Motion
+  and Sparkle Motion Mini have no render (ranked candidate 5).
 - Deferred: the MatrixPortal M4. Its job is driving a HUB75 panel, and the
   app's HUB75 output is ESP32-only (`docs/design/hub75-output.md`); a SAMD51
   driver (Adafruit Protomatter) and the board's fixed HUB75 pins come first.

@@ -603,10 +603,8 @@ Unless a future row says otherwise, treat the following as experimental:
   fixture was added, and none has run on a board here. On the Uno, Nano and
   Mega the power input is VIN (7-12 V), because Arduino advises against
   feeding the 5V pin, so the Build Diagram plans no 5 V converter for them.
-  The Build Diagram lands wires on measured pads for seven of them. The Mega
-  and Feather ESP32-S3 pictures show a header layout the real boards do not
-  have, so those two use the generic schematic until their models are
-  rebuilt. Graduating each needs a dated row that uploads from Studio, drives
+  The Build Diagram lands wires on measured pads for all nine; the Mega and
+  Feather ESP32-S3 models were rebuilt to their real headers. Graduating each needs a dated row that uploads from Studio, drives
   an LED output on the profile's default data pin, uses a part on the default
   I2C pair, and compares the Build Diagram with the board in hand.
 - **The first post-v1.0.5 board profiles**: Raspberry Pi Pico 2
@@ -642,9 +640,9 @@ Unless a future row says otherwise, treat the following as experimental:
   Express (`adafruit-feather-m4-express`), QT Py SAMD21 (`adafruit-qt-py-m0`)
   and Grand Central M4 (`adafruit-grand-central-m4`), authored 2026-11-30 from
   the makers' pinouts, PCB files and core variants. No compile was run for
-  this batch, and none has run on a board here. Three draw measured renders;
-  the other seven use the generic schematic because their pictures print wrong
-  labels or, on the Grand Central, the wrong header layout. FastLED's own pin
+  this batch, and none has run on a board here. All ten draw measured renders
+  (the seven pictures that printed wrong labels or headers were rebuilt on
+  2026-11-30). FastLED's own pin
   table for the Zero (also used by the Feather M0 Express) maps D0/D1, D2/D4
   and pins 26-30 differently from Arduino's core, so their profiles steer LED
   data to other pins. The helper now builds the Pro Micro 5V for its 16 MHz
@@ -663,9 +661,10 @@ Unless a future row says otherwise, treat the following as experimental:
   (`esp32-2432s028r`), authored 2026-11-30 from the makers' pinouts, user
   manuals and core variants. The Blue Pill and CYD are clone boards checked
   against community pinouts and their cores. No compile was run for this
-  batch, and none has run on a board here. The Teensy LC and 3.2 draw measured
-  renders; the rest use the generic schematic because their pictures print
-  wrong labels or the wrong header layout. Graduating each needs the same
+  batch, and none has run on a board here. All draw measured renders (the
+  pictures that printed wrong labels or headers were rebuilt on 2026-11-30);
+  the nRF52840 DK's header and hole positions and the CYD's connector places
+  are estimates from a diagram and a photograph. Graduating each needs the same
   dated row as the v1.0.5 profiles.
 - **ESP32-C6 and ESP32-H2 Super Mini** (`esp32-c6-super-mini`,
   `esp32-h2-super-mini`): clone-family profiles authored 2026-11-30 from
