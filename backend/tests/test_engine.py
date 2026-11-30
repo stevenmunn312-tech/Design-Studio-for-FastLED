@@ -193,6 +193,14 @@ def test_arduino_fqbn_builds_the_nano_esp32_with_gpio_numbers():
     )
 
 
+def test_arduino_fqbn_builds_the_pro_micro_5v_at_16_mhz():
+    # SparkFun's cpu menu lists the 3.3 V, 8 MHz part first, and arduino-cli
+    # takes the first value when none is given.
+    assert toolchain._arduino_fqbn("SparkFun:avr:promicro") == (
+        "SparkFun:avr:promicro:cpu=16MHzatmega32U4"
+    )
+
+
 def test_arduino_fqbn_gives_the_wt32_eth01_the_huge_app_partition():
     # Its board menu carries huge_app, like every classic ESP32 the helper knows.
     assert toolchain._arduino_fqbn("esp32:esp32:wt32-eth01") == (

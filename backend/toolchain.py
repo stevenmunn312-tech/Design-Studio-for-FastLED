@@ -737,7 +737,13 @@ _PIO_BOARDS: dict[str, dict] = {
     "adafruit:nrf52:feather52840": {"platform": "nordicnrf52", "board": "adafruit_feather_nrf52840"},
     # Built on fbuild since 2.5.52 (fbuild#2014).
     "rp2040:rp2040:rpipicow": {"platform": "raspberrypi", "board": "rpipicow"},
-    "SparkFun:avr:promicro": {"platform": "atmelavr", "board": "sparkfun_promicro16"},
+    # SparkFun's core lists the 3.3 V, 8 MHz CPU first, and arduino-cli takes
+    # the first menu value when none is given: the 5 V board would be built
+    # for half its clock, breaking LED timing and the USB serial.
+    "SparkFun:avr:promicro": {
+        "platform": "atmelavr", "board": "sparkfun_promicro16",
+        "arduino_options": {"cpu": "16MHzatmega32U4"},
+    },
 }
 
 # arduino-cli's FQBN "menu option" suffix (e.g. `PSRAM=opi`) -> our PSRAM id.
