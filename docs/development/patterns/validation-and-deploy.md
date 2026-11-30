@@ -131,6 +131,17 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   ([build diagram](../../architecture/build-diagram.md)), and the Board
   node's supply figure once disagreed with it, recommending a 3 A supply for
   an 18 A strip.
+- Mains supply banks (`build/power/mainsBanks.ts`) are Graph Health cards and
+  electrical-plan issues, never deploy gates: the firmware is only the relay
+  or Power Switch channel, and it compiles and runs whatever the mains side
+  holds. `mainsDiagnostics` maps the plan's `blocking` to `error` and keeps
+  the plan's ids (`mains:<ref>:<rule>`), so a card and its Build Diagram
+  blocker are the same problem. Red only for what would fail or damage
+  something (inrush or current over a rating, an AC-only switch on DC, a
+  coil driver too small, a channel used twice); a figure the catalogue lacks
+  is a warning that says unknown, never a pass. Each card's `propertyKey` is
+  the field that fixes it (`switchedBy`, `coilDriver`, `breakerA`,
+  `breakerCurve`, `mainsVac`).
 - A cable is read through `wiredNetworkIn` (the board's own Ethernet port or
   the bench's module) wherever it stands in for a radio — the Art-Net/NTP
   board gate, the Board's SSID check, the Web Remote and the sync gate alike —

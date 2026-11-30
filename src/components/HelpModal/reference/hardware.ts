@@ -1,4 +1,5 @@
 import { example } from './example'
+import { FIRST_BUTTON_HANDLE } from '../../../state/player/buttonBank'
 import type { NodeReferenceMap } from './types'
 
 const NO_PIXELS = 'The LED preview is unchanged: this part changes the wiring plan, power checks or firmware rather than the picture.'
@@ -213,6 +214,35 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
       },
       explanation: 'This Pack Electronics board, an IP5305T module, protects and charges a single-cell pack and makes the 5 V rail, so those jobs must not be repeated by other boards.',
       preview: 'The {output} is unchanged. The Build Diagram reads every function and terminal from the chosen board.',
+      workflow: true,
+    }),
+  },
+
+  Contactor: {
+    overview: [
+      'Contactor switches the mains feed of a bank of power supplies, so a large installation can turn its supplies off when the show is off. It carries no signal: a relay channel or a Power Switch channel switches its 24 V coil, and that channel\'s graph signal is what turns the bank on.',
+      'Each supply names the contactor under Switched by. The Build Diagram then adds up the bank\'s input current and switch-on surge from the supplies\' datasheets, checks them against the contactor and the breaker you declare, and lists the coil supply. It labels the mains terminals but draws no mains wiring: that is for a licensed electrician.',
+      'A Relay Module channel can switch a bank the same way. The Carlo Gavazzi RAM1A23D25 solid-state relay is the panel-mount option, driven straight from a GPIO.',
+    ],
+    steps: [
+      'Add the contactor from the Hardware tab, then choose the relay or Power Switch channel that drives it under Coil driven by.',
+      'On each supply it feeds, choose the contactor under Switched by.',
+      'Enter the mains voltage and the breaker that feeds the contactor, then read the bank\'s figures in the Build Diagram.',
+    ],
+    outcome: NO_PIXELS,
+    example: example({
+      featured: 'Contactor',
+      title: 'A button switches a bank of supplies',
+      nodes: {
+        button: ['ButtonBank'],
+        power: ['Trigger', { triggerOp: 'toggle', initialState: true }],
+        relay: ['RelayOutput', { in1Pin: 5 }],
+        contactor: ['Contactor', { partId: 'finder-22-44-0-024-4310' }],
+        glow: ['Pride2015', { speed: 0.35 }],
+      },
+      wires: [`button.${FIRST_BUTTON_HANDLE} > power.trigger`, 'power.out > relay.channel1', 'power.out > output.enabled', 'glow.frame > output.frame'],
+      explanation: 'The button toggles relay channel 1, which switches the Contactor\'s coil. Choose that channel under Coil driven by on the Contactor, and the Contactor under Switched by on each supply it feeds. The Contactor adds no firmware: the relay channel is its switch.',
+      preview: 'The {output} shows Pride 2015 while the bank is on. Press the Button node to switch the LEDs and the relay off together.',
       workflow: true,
     }),
   },

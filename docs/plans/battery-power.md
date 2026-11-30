@@ -14,7 +14,8 @@ issue; its one tightening and the cautions are in the
 [Build Diagram contract](../architecture/build-diagram.md#independent-electrical-review). It adds
 no graph signal and no firmware, so no compile is owed.
 
-Mains SSRs and contactors for switching supply banks are a later D-05 item.
+Mains SSRs and contactors for switching supply banks followed as D-05 item 3;
+see [power conversion](power-conversion-and-protection.md#ac-side-switched-supply-banks-experimental-2026-11-30).
 Large motor drivers were dropped on 2026-10-09: LED installations do not need
 them.
 
@@ -201,7 +202,6 @@ and a professional with high-power, low-voltage experience should check them.
   a BMS with a serial port.
 - Separate-port and positive-switched protection boards.
 - Commercial packs with a built-in BMS, modelled as one part.
-- Mains SSRs and contactors (D-05 item 3).
 
 ## Sources
 

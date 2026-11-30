@@ -99,7 +99,8 @@ release; anything else needs code and a release.
 | Hardware family | Proposed app role | Notes |
 | --- | --- | --- |
 | Protected high-side load switch / eFuse module | Protected `PowerSwitchOutput` | Soft start, current limiting and a fault signal are a better LED-rail primitive than a bare relay. |
-| Solid-state relay module | `RelayOutput` option, in and experimental: the Seeed Grove 2-channel board, two Omron G3MC-202P phototriacs. Load kind, leakage and isolation are catalogue facts. AC only, active-high, zero-cross, bench open. | Reuses `RelayOutput`. A DC load latches on. VCC is 5 V. |
+| Solid-state relay module | `RelayOutput` option, in and experimental: the Seeed Grove 2-channel board, two Omron G3MC-202P phototriacs. Load kind, leakage and isolation are catalogue facts. AC only, active-high, zero-cross, bench open. The Carlo Gavazzi RAM1A23D25 panel SSR joined it on 2026-11-30 for switching supply banks. | Reuses `RelayOutput`. A DC load latches on. VCC is 5 V. |
+| Contactor for a supply bank | `Contactor`, in and experimental: the Finder 22.44.0.024.4310, its 24 V coil switched by a relay or Power Switch channel, checked by the AC plan; bench open. | No firmware of its own. |
 | PCA9685 16-channel PWM module | `PwmDriverOutput`, in and experimental: sixteen 0 to 1 channels at one shared frequency, 0x40 to 0x6F, V+ not drawn, bench open. Multi-channel PWM output | Useful for analog dimming, indicators and servos; not an addressable-pixel output. |
 | ULN2803A driver board | `DarlingtonDriverOutput`, in and experimental: eight active-high channels on eight GPIOs, sink only, bench open. Eight-channel load driver | Low-side driver for relay coils, lamps and small inductive loads with explicit limits. |
 | Noctua NF-A4x10 5V PWM fan | `CoolingFanOutput`, in and experimental: a 0 to 1 speed input plus measured RPM and Running outputs, 25 kHz active-high PWM, ESP32-family normal sketch, bench open. | Enables enclosure cooling tied to temperature or power measurements. |
@@ -384,8 +385,16 @@ Build Diagram; it reviews what exists rather than gating development.
   it, and converters make the 5 V LED rail. Three physical bench rows and the
   HW-14 electrical review remain open. See the
   [battery power plan](battery-power.md).
-- **Mains SSRs and contactors** for switching supply banks come next. They need
-  an AC side in the power model (supply inrush, the upstream
-  breaker) and a decision on how far the Build Diagram draws mains wiring.
+- **Mains SSRs and contactors** for switching supply banks are implemented as
+  experimental Build Diagram guidance (2026-11-30). A supply names the relay
+  channel or contactor on its mains feed; the AC plan sums each bank's
+  datasheet input current and inrush and checks them against the switch and
+  the breaker the user declares. The parts are the Carlo Gavazzi RAM1A23D25
+  panel SSR (a `RelayOutput` part) and the Finder 22.44.0.024.4310 contactor
+  (a hardware-only `Contactor` whose coil a relay or MOSFET channel switches).
+  The sheet draws the low-voltage side and labels mains terminals without
+  routing them; that decision is for Steve to confirm. Bench rows and the
+  HW-14 review are open. See
+  [power conversion](power-conversion-and-protection.md#ac-side-switched-supply-banks-experimental-2026-11-30).
 - **Large motor drivers** were dropped on 2026-10-09: LED installations do
   not need them.

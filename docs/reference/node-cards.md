@@ -1396,6 +1396,12 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 
 ![Power Supply example graph](../../public/node-cards/graphs/power-supply.svg)
 
+### Contactor
+
+![Contactor node](../../public/node-cards/contactor.svg)
+
+![Contactor example graph](../../public/node-cards/graphs/contactor.svg)
+
 ### DC-DC Converter
 
 ![DC-DC Converter node](../../public/node-cards/power-converter.svg)

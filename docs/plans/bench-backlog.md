@@ -153,6 +153,21 @@ chooses the supported combinations from whatever is on record at release.
   each channel independent, the 1.5 mA off-state leakage observable or measured,
   VCC at 5 V, and a DC load confirmed not to turn off. The row's requirements
   are in the support matrix.
+- **D-05 panel SSR:** the Carlo Gavazzi RAM1A23D25 driven straight from a GPIO,
+  held off through reset and setup, its LED following the channel, then a
+  resistive test load through an electrician-wired bank on the heatsink the
+  plan names, with the case temperature after an hour; the row's requirements
+  are in the support matrix.
+- **D-05 contactor:** the Finder 22.44.0.024.4310 coil switched by a relay
+  channel and by a YYNMOS-4 channel, the coil supply measured at 24 V while
+  pulled in, and the front indicator following the channel; then, wired by an
+  electrician, the two-LRS-350 bank switched on and off without the breaker
+  tripping. The row's requirements are in the support matrix.
+- **D-05 switched supply banks:** the AC plan's figures (input current at
+  full load and switch-on inrush) checked against a clamp meter and, where one
+  is available, an inrush capture on one bank. The HW-14 electrical review
+  covers the AC plan, the mains-wiring decision and its statement as well as
+  the parts; it has not yet been done.
 - **D-05 power switch:** the LR7843 switching and dimming a real DC load,
   including the MOSFET temperature at 50% duty; the row's requirements are in
   the support matrix.
