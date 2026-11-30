@@ -89,7 +89,17 @@ function categoriesOf(partId: string | undefined, nodeType: string): string[] {
  * `Other parts`.
  */
 export function shelfPlacement(shelfId: string, partId: string | undefined, nodeType: string): ShelfPlacement {
-  for (const id of categoriesOf(partId, nodeType)) {
+  return shelfPlacementForCategories(shelfId, categoriesOf(partId, nodeType))
+    ?? { group: OTHER_PARTS_GROUP, order: Number.MAX_SAFE_INTEGER }
+}
+
+/**
+ * Where a part naming `categoryIds` sits inside the shelf tab `shelfId`, or
+ * null when none of them lies under that tab. An online library part is placed
+ * with this before it is downloaded, from the categories its index entry names.
+ */
+export function shelfPlacementForCategories(shelfId: string, categoryIds: readonly string[]): ShelfPlacement | null {
+  for (const id of categoryIds) {
     const node = TREE.get(id)
     if (!node) continue
     const at = node.path.indexOf(shelfId)
@@ -98,7 +108,7 @@ export function shelfPlacement(shelfId: string, partId: string | undefined, node
     if (below.length === 0) return { group: '', order: node.index }
     return { group: below.map((step) => TREE.get(step)?.category.label ?? step).join(PATH_SEPARATOR), order: node.index }
   }
-  return { group: OTHER_PARTS_GROUP, order: Number.MAX_SAFE_INTEGER }
+  return null
 }
 
 /** Whether the shelf tab `shelfId` is a category of the tree. */

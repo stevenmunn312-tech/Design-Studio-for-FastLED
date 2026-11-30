@@ -4,8 +4,15 @@ import styles from './HardwarePartsShelf.module.css'
 import { Icon, type IconName } from '../icons/Icon'
 import { partById } from '../../build/parts/partCatalogue'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
-import { tokenize } from '../../build/parts/remote/search'
-import RemotePartsSection from './RemotePartsSection'
+import { foldSearchText, searchParts, tokenize } from '../../build/parts/remote/search'
+import { offeredParts } from '../../build/parts/remote/indexSchema'
+import type { IndexPart } from '../../build/parts/remote'
+import { getPartsLibrary, installedState } from '../../build/parts/partsLibrary'
+import { RemotePartsList } from './RemotePartsSection'
+import RemotePartRow from './RemotePartRow'
+import remoteStyles from './RemotePartsSection.module.css'
+import { shelfPlacementForCategories } from './shelfGrouping'
+import { useRemoteParts } from './useRemoteParts'
 import InstalledPartsSection from './InstalledPartsSection'
 
 export { HARDWARE_SHELF_HOST_ID } from './hardwareShelfHost'
@@ -64,6 +71,27 @@ export default function HardwarePartsShelf({
   const normalizedQuery = query.trim().toLowerCase()
   // A downloaded part joins the shelf mid-session; its search text is read from the catalogue.
   const catalogueVersion = usePartCatalogueVersion()
+  // Online library parts not yet downloaded, each under the shelf category its
+  // index entry files it in, so a part is found by browsing as well as by
+  // searching. Downloading one registers it, and it becomes a bench row.
+  const library = getPartsLibrary()
+  const remote = useRemoteParts(library)
+  const online = useMemo(() => {
+    const byCategory = new Map<string, IndexPart[]>()
+    const placed = new Set<string>()
+    if (remote.status !== 'ready') return { byCategory, placed }
+    const offered = offeredParts(remote.index).filter((part) => installedState(part) === 'available')
+    const candidates = normalizedQuery === '' ? offered : searchParts(offered, normalizedQuery, remote.tree)
+    for (const part of candidates) {
+      const home = categories.find((category) => shelfPlacementForCategories(category.id, part.categories) !== null)
+      if (!home) continue
+      byCategory.set(home.id, [...(byCategory.get(home.id) ?? []), part])
+      placed.add(part.partId)
+    }
+    return { byCategory, placed }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- installedState reads the catalogue
+  }, [categories, normalizedQuery, remote, catalogueVersion])
+
   const visibleCategories = useMemo(() => {
     const tokens = tokenize(normalizedQuery)
     return categories
@@ -74,15 +102,15 @@ export default function HardwarePartsShelf({
           : category.items.filter((item) => {
               // Every word must match somewhere: name, summary, group, shelf, maker.
               const manufacturer = item.partId ? partById(item.partId)?.manufacturer : undefined
-              const haystack = [
+              const haystack = foldSearchText([
                 item.label, item.hint, item.subcategory, category.label, manufacturer, item.nodeType,
-              ].filter(Boolean).join(' ').toLowerCase()
+              ].filter(Boolean).join(' '))
               return tokens.every((token) => haystack.includes(token))
             }),
       }))
-      .filter((category) => category.items.length > 0)
+      .filter((category) => category.items.length > 0 || (online.byCategory.get(category.id)?.length ?? 0) > 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- partById reads the catalogue
-  }, [categories, normalizedQuery, catalogueVersion])
+  }, [categories, normalizedQuery, online, catalogueVersion])
 
   const total = categories.reduce((sum, category) => sum + category.items.length, 0)
   const available = categories.reduce(
@@ -197,6 +225,22 @@ export default function HardwarePartsShelf({
                       </button>
                     </Fragment>
                   ))}
+                  {remote.status === 'ready' && (online.byCategory.get(category.id)?.length ?? 0) > 0 && (
+                    <>
+                      <h3 className={styles.subcategoryHeader}>Online parts library</h3>
+                      <ul className={remoteStyles.list}>
+                        {online.byCategory.get(category.id)!.map((part) => (
+                          <RemotePartRow
+                            key={part.partId}
+                            part={part}
+                            library={library}
+                            tree={remote.tree}
+                            origin={shelfPlacementForCategories(category.id, part.categories)?.group || undefined}
+                          />
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </div>
               )}
             </section>
@@ -207,7 +251,7 @@ export default function HardwarePartsShelf({
           <p className={styles.empty}>No bench parts match “{query.trim()}”.</p>
         )}
 
-        <RemotePartsSection query={query} />
+        <RemotePartsList query={query} placed={online.placed} library={library} remote={remote} />
         <InstalledPartsSection />
       </div>
     </aside>

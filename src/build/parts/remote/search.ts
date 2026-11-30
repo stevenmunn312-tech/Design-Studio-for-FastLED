@@ -8,9 +8,16 @@
 import type { CategoryTree } from './categories'
 import type { IndexPart } from './indexSchema'
 
+/**
+ * Text as the search compares it: lower case, with the multiplication sign of
+ * a size ("64×32") read as the letter a person types for it ("64x32").
+ */
+export function foldSearchText(text: string): string {
+  return text.toLowerCase().replace(/×/g, 'x')
+}
+
 export function tokenize(query: string): string[] {
-  return query
-    .toLowerCase()
+  return foldSearchText(query)
     .split(/[^\p{L}\p{N}]+/u)
     .filter((t) => t.length > 0)
 }
@@ -36,7 +43,7 @@ function fields(part: IndexPart, tree: CategoryTree | null): Field[] {
       }
     }
   }
-  return out.map((f) => ({ text: f.text.toLowerCase(), weight: f.weight }))
+  return out.map((f) => ({ text: foldSearchText(f.text), weight: f.weight }))
 }
 
 /** Parts matching every token of `query`, best first. An empty query returns all, by label. */

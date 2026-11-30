@@ -98,4 +98,11 @@ describe('search', () => {
   it('works without a category tree', () => {
     expect(searchParts(parts, 'laser')).toEqual([])
   })
+
+  it('matches a size typed with x against a label written with the multiplication sign', () => {
+    const panels = [part('a', { label: 'HUB75 panel, 64×32 P4' }), part('b', { label: 'HUB75 panel, 64×64 P4' })]
+    expect(searchParts(panels, '64x32').map((p) => p.partId)).toEqual(['a'])
+    expect(searchParts(panels, '64×64').map((p) => p.partId)).toEqual(['b'])
+    expect(searchParts(panels, '64').map((p) => p.partId)).toEqual(['a', 'b'])
+  })
 })

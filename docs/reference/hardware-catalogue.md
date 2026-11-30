@@ -1,0 +1,388 @@
+# Hardware catalogue
+
+<!-- GENERATED FILE: node scripts/run-ts.mjs scripts/docs/hardware-catalogue.ts. Do not edit by hand. -->
+
+Every board, LED chipset and hardware part Design Studio offers, by category.
+What is supported and what is experimental is in the
+[support matrix](../release/beta-support-matrix.md).
+
+67 boards, 13 LED chipsets, 107 parts bundled with the app, 1 in the online library.
+
+## Boards
+
+### ESP32
+
+- Adafruit ESP32 Feather V2
+- Adafruit Sparkle Motion
+- Adafruit Sparkle Motion Mini
+- ESP32 DevKit v1, 30-pin (ESP-32D)
+- ESP32-2432S028R integrated touch display
+- Espressif ESP32-DevKitC V4
+- Generic ESP32 DevKit, 38-pin
+- QuinLED Dig-Quad v3.1
+- QuinLED Dig-Uno v3.1
+- WT32-ETH01
+
+### ESP32-S2
+
+- Adafruit Feather ESP32-S2
+- Adafruit QT Py ESP32-S2
+- Espressif ESP32-S2-DevKitC-1
+- LOLIN S2 Mini
+
+### ESP32-S3
+
+- Adafruit Feather ESP32-S3
+- Arduino Nano ESP32
+- Espressif ESP32-S3-DevKitC-1
+- Generic ESP32-S3 N16R8, 44-pin dual USB-C
+- LOLIN S3, 40-pin dual USB-C
+- Seeed Studio XIAO ESP32S3
+
+### ESP32-C3
+
+- ESP32-C3 Super Mini
+- Espressif ESP32-C3-DevKitM-1
+- LOLIN C3 Mini
+- Seeed Studio XIAO ESP32C3
+
+### ESP32-C6
+
+- ESP32-C6 Super Mini
+- Espressif ESP32-C6-DevKitC-1
+- Espressif ESP32-C6-DevKitM-1
+- Seeed Studio XIAO ESP32C6
+
+### ESP32-H2
+
+- ESP32-H2 Super Mini
+- Espressif ESP32-H2-DevKitM-1
+
+### ESP8266
+
+- Adafruit Feather HUZZAH ESP8266
+- ESP8266 LOLIN D1 Mini
+- ESP8266 NodeMCU v2 (Amica)
+- WEMOS D1 R2
+
+### Teensy
+
+- Teensy 3.2
+- Teensy 3.6
+- Teensy 4.0
+- Teensy 4.1
+- Teensy LC
+
+### RP2040 / RP2350
+
+- Raspberry Pi Pico / Pico H
+- Raspberry Pi Pico 2 / 2 H
+- Raspberry Pi Pico 2 W / 2 WH
+- Raspberry Pi Pico W / WH
+
+### SAMD
+
+- Adafruit Feather M0 Express
+- Adafruit Feather M4 Express
+- Adafruit Grand Central M4 Express
+- Adafruit MatrixPortal M4
+- Adafruit QT Py SAMD21
+- Arduino Nano 33 IoT
+- Arduino Zero
+
+### STM32
+
+- STM32 Nucleo F429ZI
+- STM32 Nucleo F439ZI
+- STM32F103C8T6 Blue Pill
+- WeAct Black Pill V2 STM32F411CEU6
+
+### Arduino AVR / megaAVR
+
+- Arduino Leonardo
+- Arduino Mega 2560 Rev3
+- Arduino Micro
+- Arduino Nano
+- Arduino Nano Every
+- Arduino Uno R3
+- Arduino Uno R3 SMD
+- SparkFun Pro Micro 5V
+
+### Arduino Renesas
+
+- Arduino UNO R4 Minima
+- Arduino UNO R4 WiFi
+
+### nRF52
+
+- Adafruit Feather nRF52840 Express
+- Nordic nRF52840 DK
+- Seeed Studio XIAO nRF52840
+
+## LED chipsets
+
+- WS2812B
+- WS2811
+- WS2815
+- SK6812
+- SK6812-RGBW
+- WS2816
+- SM16824E
+- NEOPIXEL
+- APA102
+- APA102HD
+- WS2801
+- HD108
+- HUB75
+
+## Parts bundled with the app
+
+### LED outputs › Strips
+
+- Adafruit NeoPixel Stick, 8 pixels
+- SK6812 RGBW strip — 6 pixels at 60 LEDs/m
+- WS2811 12 mm bullet pixel string, 12 V, IP68
+- WS2811 12 V strip — 2 pixels of 3 LEDs at 60 LEDs/m
+- WS2812B strip — 14 pixels at 144 LEDs/m
+- WS2812B strip — 3 pixels at 30 LEDs/m
+- WS2812B strip — 6 pixels at 60 LEDs/m
+- WS2815 strip — 6 pixels at 60 LEDs/m, 12 V
+
+### LED outputs › Rings
+
+- Adafruit NeoPixel Jewel, 7 pixels
+- WS2812B LED ring, 12 pixels
+- WS2812B LED ring, 16 pixels
+- WS2812B LED ring, 24 pixels
+- WS2812B LED ring, 60 pixels
+- WS2812B LED ring, 8 pixels
+
+### LED outputs › Matrices
+
+- WS2812B flexible matrix, 8×32
+- WS2812B flexible matrix, 8×8
+- WS2812B matrix panel, 16×16
+
+### LED outputs › HUB75 panels
+
+- HUB75 panel, 64×64 P4
+
+### LED outputs › Data links and level shifting
+
+- 74AHCT125 level shifter (DIP-14)
+- 74HCT245 level shifter (DIP-20)
+- NLED Pixel Data Extender TX/RX pair
+
+### Inputs › Buttons and touch
+
+- 4x4 matrix keypad
+- Adafruit MPR121 12-key touch sensor
+- Seeed Studio Grove Touch Sensor
+
+### Inputs › Knobs and joysticks
+
+- Jaycar SR1230 rotary encoder with push switch
+- KY-023 analog joystick module
+
+### Inputs › Remote receivers
+
+- Keyestudio KS0026 digital IR receiver module
+- KY-022 infrared receiver module
+- TSOP38238 38 kHz IR receiver
+
+### Inputs › DMX and MIDI
+
+- Adafruit MIDI FeatherWing (DIN-5, H11L1MS)
+- MAX485 RS-485 (DMX) transceiver module
+
+### Inputs › Motion and presence › Infrared (PIR)
+
+- HC-SR501 PIR motion sensor module
+
+### Inputs › Motion and presence › Radar (microwave and mmWave)
+
+- HLK-LD2410C mmWave presence sensor
+- RCWL-0516 microwave motion sensor
+
+### Inputs › Distance › Ultrasonic
+
+- HC-SR04 ultrasonic distance sensor
+
+### Inputs › Distance › Time-of-flight (laser)
+
+- Adafruit VL53L0X distance sensor
+- Adafruit VL53L1X distance sensor
+
+### Inputs › Accelerometers and gyros
+
+- GY-521 MPU-6050 accelerometer and gyroscope
+
+### Inputs › Light
+
+- Adafruit BH1750 ambient light sensor
+- Photosensitive LDR analog light-sensor module
+
+### Inputs › Temperature and environment
+
+- Adafruit BME280 environment sensor
+- Waterproof DS18B20 temperature probe
+
+### Inputs › Power monitoring
+
+- Adafruit INA219 current sensor
+- INA226 current and voltage monitor module
+
+### Inputs › Clocks
+
+- DS3231 RTC Clock Module for Raspberry Pi
+- DS3231 RTC module (ZS-042)
+
+### Storage
+
+- microSD breakout, 3.3 V bare
+- microSD module, 5 V
+
+### Network
+
+- WIZnet WIZ850io W5500 Ethernet module
+
+### Audio › Microphones
+
+- Generic I2S MEMS microphone
+- ICS-43434 I2S microphone
+- INMP441 I2S microphone
+- SPH0645LM4H I2S microphone
+
+### Audio › Line inputs
+
+- PCM1802 line-in ADC breakout
+
+### Audio › I2S amplifiers and DACs
+
+- Adafruit UDA1334A I2S stereo DAC breakout
+- MAX98357A I2S amplifier
+- MAX98357A stereo pair
+- PCM5102A I2S stereo DAC module
+
+### Audio › Power amplifiers
+
+- DX-0809 stereo power amplifier
+- PAM8403 2 x 3 W stereo amplifier module
+- PAM8610 2 x 15 W stereo amplifier
+
+### Audio › Players
+
+- DFPlayer Mini MP3 module
+
+### Audio › Buzzers
+
+- KY-006 passive buzzer module
+- KY-012 active buzzer module
+
+### Audio › Speakers
+
+- Speaker, 4 ohm 3 W
+
+### Displays › Segment displays
+
+- MAX7219 8-digit 7-segment display
+- TM1637 4-digit 7-segment display
+
+### Displays › OLED displays
+
+- SH1106 0.96-inch 128x64 OLED SPI
+- SH1106 1.3-inch 128x64 OLED
+- SH1106 1.3-inch 128x64 OLED I2C
+- SSD1306 0.96-inch 128x64 OLED
+- SSD1306 0.96-inch 128x64 OLED I2C (4-pin)
+
+### Displays › TFT and touch displays
+
+- ILI9341 2.8-inch 320x240 TFT with XPT2046 touch
+- ST7789 1.54-inch 240x240 TFT
+- ST7789V 2.4-inch 240x320 TFT with XPT2046 touch and SD
+- XC4630 2.8-inch 320x240 ILI9341 parallel TFT shield
+
+### Power › Supplies
+
+- Mean Well LRS-350-12 power supply (12 V 29 A)
+- Mean Well LRS-350-5 power supply (5 V 60 A)
+
+### Power › Batteries › Cells
+
+- Samsung INR18650-35E Li-ion cell
+
+### Power › Batteries › Protection and BMS
+
+- 1S 10 A Li-ion protection board
+- 4S 15 A enhanced Li-ion BMS
+- BM3451 4S 60 A BMS with active balancing
+- HX-4S-F30A 4S 30 A BMS with balancing
+
+### Power › Batteries › Balancers
+
+- 4S 5 A active cell balancer
+
+### Power › Batteries › Chargers and power modules
+
+- 16.8 V 2 A 4S Li-ion mains charger
+- IP2368 100 W bidirectional 4S charger
+- IP5305T 1S boost, charge and protection module
+- TP4056 USB-C 1S charge and protection module
+
+### Power › Power conversion › Step-down (buck)
+
+- 300 W adjustable buck module (9 A)
+- DGXBY 12/24 V to 5 V 20 A buck converter
+- LM2596 adjustable buck converter module
+- RCNUN 12/24 V to 5 V 60 A buck converter
+
+### Power › Power conversion › Step-up (boost)
+
+- TPS61023 1S 5 V boost module
+
+### Power › Power conversion › Chassis DC-DC converters
+
+- Mean Well SD-100A-5 DC-DC converter (12 V in, 5 V 18 A)
+- Mean Well SD-100B-5 DC-DC converter (24 V in, 5 V 20 A)
+
+### Power › Power conversion › USB-C PD triggers
+
+- ZY12PDN USB-C PD trigger module
+
+### Power › Switching › Relays
+
+- 1-channel 5 V relay module
+- 2-channel 5 V relay module
+- 4-channel 5 V relay module
+- 8-channel 5 V relay module
+
+### Power › Switching › Solid-state relays
+
+- Seeed Grove 2-Channel Solid State Relay
+
+### Power › Switching › MOSFET switches
+
+- LR7843 opto-isolated MOSFET module
+- MonkMakes Mosfetti 4-channel MOSFET switch
+- YYNMOS-4 four-channel LR7843 MOSFET module
+
+### Power › Switching › Drivers › Darlington drivers
+
+- ULN2803A eight-channel driver (DIP-18)
+
+### Power › Switching › Drivers › PWM drivers
+
+- Adafruit PCA9685 16-channel PWM driver
+
+### Cooling
+
+- Noctua NF-A4x10 5V PWM fan
+
+## Parts in the online library
+
+Downloaded from the Hardware shelf, in version 1.0.5 and later.
+
+### LED outputs › HUB75 panels
+
+- HUB75 panel, 64×32 P4

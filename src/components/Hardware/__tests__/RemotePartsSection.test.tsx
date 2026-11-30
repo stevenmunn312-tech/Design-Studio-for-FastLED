@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import RemotePartsSection from '../RemotePartsSection'
 import HardwarePartsShelf from '../HardwarePartsShelf'
 import { PART_CATALOGUE, partOrigin, registerParts, resetRegisteredPartsForTests, type PartCatalogueEntry } from '../../../build/parts/partCatalogue'
-import { createPartsLibrary, type PartsLibrary } from '../../../build/parts/partsLibrary'
+import { createPartsLibrary, resetPartsLibraryForTests, type PartsLibrary } from '../../../build/parts/partsLibrary'
 import { partTypeById } from '../../../build/parts/partTypes'
 import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
 import type { PartManifest } from '../../../build/parts/manifest/partManifest'
@@ -32,24 +32,28 @@ function manifest(partId: string, revision = 1, extra: Record<string, unknown> =
   } as PartManifest
 }
 
-interface Offer { partId: string; revision: number; body: unknown; label: string }
+interface Offer { partId: string; revision: number; body: unknown; label: string; categories?: string[] }
 
 /** Host a signed index offering these parts. */
 function hostIndex(host: Hosted, offers: Offer[]): void {
-  const parts = offers.map(({ partId, revision, body, label }) => {
+  const parts = offers.map(({ partId, revision, body, label, categories = ['monitors'] }) => {
     const bytes = encoder.encode(signEnvelope(JSON.stringify(body), [signer]))
     const url = `packages/${partId}@${revision}.json`
     host.files.set(`${BASE}${url}`, bytes)
     return {
       partId, revision, label, partTypes: ['PowerMonitorInput'], interfaces: ['i2c'], chips: ['INA999'],
-      categories: ['monitors'], verification: 'reviewed',
+      categories, verification: 'reviewed',
       package: { url, sha256: sha256Hex(bytes), bytes: bytes.length },
     }
   })
   const payload = JSON.stringify({
     indexVersion: 1,
     generatedAt: '2026-11-01T00:00:00Z',
-    categories: [{ id: 'monitors', label: 'Power monitors', order: 1, parent: null }],
+    categories: [
+      { id: 'monitors', label: 'Power monitors', order: 1, parent: null },
+      { id: 'inputs', label: 'Inputs', order: 2, parent: null },
+      { id: 'power-monitoring', label: 'Power monitoring', order: 1, parent: 'inputs' },
+    ],
     parts,
   })
   host.files.set(`${BASE}index.json`, encoder.encode(signEnvelope(payload, [signer])))
@@ -80,6 +84,7 @@ afterEach(() => {
   while (OPENED.length > 0) OPENED.pop()!()
   resetRegisteredPartsForTests()
   resetSignedPartsForTests()
+  resetPartsLibraryForTests()
 })
 
 describe('RemotePartsSection', () => {
@@ -163,5 +168,32 @@ describe('HardwarePartsShelf search', () => {
     expect(screen.getByRole('button', { name: 'Add Current sensor' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Add Button' })).toBeNull()
     expect(screen.queryByLabelText('Online parts library')).toBeNull()
+  })
+
+  it('reads a size typed with the letter x as the multiplication sign in a label', () => {
+    useUiStore.getState().setHardwareShelfCategory(null)
+    const panel = { key: 'p', nodeType: 'MatrixOutput', label: 'HUB75 panel, 64×64 P4', hint: 'HUB75, 5 V', disabled: false, disabledReason: null, onSelect: vi.fn() }
+    render(<HardwarePartsShelf categories={[{ id: 'led-outputs', label: 'LED outputs', hint: 'Lights', items: [panel] }]} targetNodeType={null} onTargetHandled={vi.fn()} />)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '64x64' } })
+    expect(screen.getByRole('button', { name: `Add ${panel.label}` })).toBeTruthy()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '64x32' } })
+    expect(screen.queryByRole('button', { name: `Add ${panel.label}` })).toBeNull()
+  })
+
+  it('lists an online library part in its own category without a search, and once only', async () => {
+    useUiStore.getState().setHardwareShelfCategory('inputs')
+    hostIndex(host, [{ partId: 'sig-monitor', revision: 1, body: manifest('sig-monitor', 1, { categories: ['power-monitoring'] }), label: 'Sig 64×32 monitor', categories: ['power-monitoring'] }])
+    resetPartsLibraryForTests(library())
+    render(<HardwarePartsShelf categories={categories} targetNodeType={null} onTargetHandled={vi.fn()} />)
+    const download = await screen.findByRole('button', { name: 'Download Sig 64×32 monitor' })
+    expect(screen.getByRole('heading', { name: 'Online parts library' })).toBeTruthy()
+    // A search that matches it keeps it in the category and adds no second listing.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '64x32' } })
+    expect(screen.getAllByRole('button', { name: /Download Sig/ })).toHaveLength(1)
+    expect(screen.queryByText(/No online parts match/)).toBeNull()
+    // Downloading it takes it out of the online rows.
+    fireEvent.click(download.isConnected ? download : screen.getByRole('button', { name: /Download Sig/ }))
+    await waitFor(() => expect(partOrigin('sig-monitor')).toBe('downloaded'))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Download Sig/ })).toBeNull())
   })
 })
