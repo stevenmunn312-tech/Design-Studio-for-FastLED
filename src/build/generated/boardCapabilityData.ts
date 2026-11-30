@@ -1508,7 +1508,7 @@ export const BOARD_CAPABILITY_DATA: Record<string, BoardCapabilityData> = {
     render: {
       file: "boards/quinled-dig-quad.webp",
       widthPx: 700,
-      heightPx: 338,
+      heightPx: 342,
     },
   },
   "quinled-dig-uno": {
