@@ -18,10 +18,18 @@ list, and both process gaps are closed. What a later reader should know:
   Figure 6 and the Arduino Uno V3 pattern; the manual is in the F429ZI
   board's `References`.
 - **Pro Micro.** A board with no 3.3 V pad names no `v3v3` power anchor.
-- **Generators.** `board_family_generator_v2.py` now refuses a straight-rail
-  config with no `rail_source`. The eleven boards rebuilt on 2026-11-30 carry
-  one; every other v2 build script needs one, with its source checked, before
-  it will regenerate.
+- **Generators.** `board_family_generator_v2.py` refuses a config that draws
+  rails or holes with no `rail_source`. Every v2 build script now names one,
+  checked against its source, except the Arduino Due: its rails are still the
+  centred placeholder, it has no profile or render in the app, and it stays
+  refused until it is rebuilt on the Mega's geometry.
+- **Scripts ahead of their renders.** That check found wrong numbers, now
+  corrected in the scripts but not yet re-rendered: the four Picos (rows
+  18.24 mm, published 17.78), the Teensy 3.2, 4.0, 4.1 and LC (15.02 mm,
+  published 15.24), the Feather M0, M4 and nRF52840 (20.26 to 20.40 mm,
+  published 20.32) and the Leonardo, whose headers and holes were the centred
+  placeholder and now follow the Uno drawing. Regenerating any of them moves
+  its pads, so re-measure its `controllerGeometry.ts` entry in the same change.
 - **Importer.** `import-board-assets.py` runs `measure-board-holes.py` itself.
 
 The rest of this document is the brief as it was written.
