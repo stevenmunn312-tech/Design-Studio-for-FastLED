@@ -125,19 +125,24 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    set in `components/BuildDiagram/netStubs.tsx` with a label made from the
    rail's volts, and remove every "above 5.5 V means 12 V" test
    (`PeripheralGraphics.tsx:418,448`, `PowerDistribution.tsx:357,526`,
-   `PhysicalAssemblyDiagram.tsx:568`, `CommonNetCallout`).
+   `PhysicalAssemblyDiagram.tsx:568`, `CommonNetCallout`). *(Diagram done:
+   LED rails are captioned by their own voltage. `v24` for peripherals is
+   still to add.)*
 2. **LED rail.** `LED_OUTPUT_SUPPLY_VOLTS = [5, 12, 24]`. `ledSupplyVolts`
    (`controllerSettings.ts:98-107`) reads the product's volts first; an
    uncatalogued output gets an explicit supply-voltage property (additive, so
-   saves need no migration).
-3. **Power cap per rail.** `powerCap.ts:66,72` drops supplies that are not at
-   the lowest voltage. Size each rail against its own supplies, then give
-   firmware the tightest rail's fraction as the single global limit
-   (`powerLimitCpp.ts`). Stays at 85 % of the supply rating.
+   saves need no migration). *(Products done, with a format-2 rule. The
+   property for an uncatalogued output is still to add.)*
+3. **Power cap across rails.** *(Done.)* `supplySegments` keeps a segment for
+   each rail's own supplies, and coverage reads them as power at the cap's
+   voltage. FastLED has one global limit, so the cap stays one figure over the
+   supplies' combined power, at 85 % of their rating, as it already was for
+   several supplies on one rail. Wiring and fuses are sized per zone, never
+   from the cap.
 4. **Electrical plan.** Replace the `twelveVoltRail` flag and its text
    (`electricalPlan.ts:855,1297,1333-1336`) with per-rail wording; choose bulk
    capacitors above 12.5 V (`ledRail.ts:57-60`); keep fuse classes (32 V
-   covers 24 V).
+   covers 24 V). *(Done: 1000 µF 50 V Panasonic EEU-FR1H102 up to 24 V.)*
 5. **Converters.** Let a rail converter output any `outputSetV` (24 to 12,
    24 to 5) and let the plan hold more than one converter model
    (`electricalPlan.ts:1314`).

@@ -413,10 +413,11 @@ export function OutputGraphic({ layout, connection, selected, plan, powerPlanBel
   const groundOffset = singleRow ? 18 : 34
   const powerOffset = singleRow ? 50 : 98
   const backupOffset = singleRow ? 66 : 114
-  // The LED rail: +5V, or +12V for a WS2811 or WS2815.
+  // The LED rail, named by its own voltage: +5V, +12V, +24V.
   const railVolts = Number(item.facts.nominalVoltage ?? 5)
   const railKind = railVolts > 5.5 ? 'v12' as const : 'v5' as const
   const railLabel = railNetLabel(railVolts)
+  const railId = `${Number(railVolts.toFixed(1))}v`
   // A WS2815's backup data input, tied to the card's GND at the first pixel.
   const backupData = typeof item.facts.backupDataInput === 'string' ? item.facts.backupDataInput : undefined
   const extender = outputHasDataExtender(item)
@@ -445,12 +446,12 @@ export function OutputGraphic({ layout, connection, selected, plan, powerPlanBel
           : <LedPixels x={x + ((width - 128) / 2)} y={y + 18} width={128} height={128} />}
       {!positioned && !singleRow && <MatrixDataEntry item={item} x={x + ((width - 128) / 2)} y={y + 18} color={presentation.color} />}
       <NetStub x={x} y={y + groundOffset} kind="gnd" direction="left" wireId={`${item.id}-led-ground-net`} />
-      <NetStub x={x} y={y + powerOffset} kind={railKind} direction="left" wireId={`${item.id}-led-${railKind === 'v12' ? '12v' : '5v'}-net`} />
+      <NetStub x={x} y={y + powerOffset} kind={railKind} direction="left" wireId={`${item.id}-led-${railId}-net`} label={railLabel} />
       <g data-terminal={`${item.id}-gnd`}>
         <circle cx={x} cy={y + groundOffset} r="5" fill="#202425" stroke="#f2c766" strokeWidth="2" />
         <title>LED GND · common ground</title>
       </g>
-      <g data-terminal={`${item.id}-${railKind === 'v12' ? '12v' : '5v'}`}>
+      <g data-terminal={`${item.id}-${railId}`}>
         <circle cx={x} cy={y + powerOffset} r="5" fill="#d84938" stroke="#ffd1d7" strokeWidth="2" />
         <title>{`LED ${railLabel} · fused supply`}</title>
       </g>

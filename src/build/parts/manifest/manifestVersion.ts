@@ -41,7 +41,14 @@ export interface RequiredManifestVersion {
   reason: string | null
 }
 
+/** The highest LED rail format-1 releases plan; they call a higher one a malformed part. */
+const FORMAT_1_MAX_LED_VOLTS = 12
+
 export function requiredManifestVersion(manifest: Record<string, unknown>): RequiredManifestVersion {
+  const led = manifest.ledOutput
+  if (isObject(led) && typeof led.supplyVolts === 'number' && led.supplyVolts > FORMAT_1_MAX_LED_VOLTS) {
+    return { version: 2, reason: `ledOutput.supplyVolts ${led.supplyVolts}: earlier versions plan 5 V and 12 V rails only` }
+  }
   const distance = manifest.distanceSensor
   if (isObject(distance) && distance.interface !== 'I2C'
     && typeof distance.echoVolts === 'number' && distance.echoVolts <= ECHO_DIVIDER_ABOVE_V) {

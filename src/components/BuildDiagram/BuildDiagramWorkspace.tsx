@@ -21,7 +21,7 @@ import { fuseBlockAllocations } from '../../build/power/powerDistribution'
 import { partById } from '../../build/parts/partCatalogue'
 import { levelShifterSpec } from '../../state/peripherals/levelShifter'
 import { conductorPhrase } from '../../state/peripherals/pixelDataExtender'
-import { supplyCoverage, supplyCoverageSentences, zoneSupplySegments } from '../../build/power/powerCap'
+import { supplyCoverage, supplyCoverageSentences, zoneFullWhite, zoneSupplySegments } from '../../build/power/powerCap'
 import { useBoardPartition, useGraphStore } from '../../state/graphStore'
 import { useProjectStore } from '../../state/projectStore'
 import { useUiStore } from '../../state/uiStore'
@@ -402,7 +402,10 @@ export default function BuildDiagramWorkspace() {
   // The user's own supplies against full white, when the LEDs are drawn on them.
   const supplySaid = useMemo(() => {
     const totals = electricalPlan.totals
-    const coverage = totals ? supplyCoverage(zoneSupplySegments(totals.supplies), totals.designCurrentMa, manifest.targetFamily) : null
+    const fullWhite = totals ? zoneFullWhite(totals.supplies, totals.designCurrentMa) : null
+    const coverage = totals && fullWhite
+      ? supplyCoverage(zoneSupplySegments(totals.supplies), fullWhite.fullWhiteMa, manifest.targetFamily, fullWhite.volts)
+      : null
     return coverage ? supplyCoverageSentences(coverage) : null
   }, [electricalPlan, manifest.targetFamily])
   const visibleElectricalPlan = useMemo(() => {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 import { CONTROLLER_DRAW_MA } from '../../buildProfile'
-import { defaultPowerCapMa, ledSupplyRatingMa, supplyPowerCapMa } from '../powerCap'
+import {
+  defaultPowerCapMa, ledSupplyRatingMa, supplyCoverage, supplyCoverageSentences, supplyPowerCapMa, supplySegments, zoneFullWhite,
+} from '../powerCap'
 import { generateCpp } from '../../../codegen/cppGenerator'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown>, category = 'output'): StudioNode {
@@ -62,6 +64,42 @@ describe('default power cap', () => {
 
   it('ignores a supply at another voltage than the LEDs', () => {
     expect(ledSupplyRatingMa([supply('p1', 12, 5), output('a')])).toBeNull()
+  })
+
+  it('counts a supply on each rail of a mixed build, as power at the cap voltage', () => {
+    const nodes = [
+      supply('five', 5, 10),
+      supply('twelve', 12, 5),
+      output('a', { poweredBy: 'five' }),
+      output('b', { chipset: 'WS2815', poweredBy: 'twelve', dataPin: 15 }),
+    ]
+    expect(supplySegments(nodes).map((segment) => [segment.nodeId, segment.voltage, segment.ratingMa, Math.round(segment.fullWhiteMa)]))
+      .toEqual([['five', 5, 10000, 15360], ['twelve', 12, 5000, 6400]])
+    // The cap is in milliamps at the lowest rail: 10 A at 5 V, plus 5 A at 12 V read as 12 A at 5 V.
+    expect(ledSupplyRatingMa(nodes)).toBe(22000)
+  })
+
+  it('reads mixed rails as watts, and one rail as amps', () => {
+    const mixed = [
+      { nodeId: 'five', name: '5 V PSU', voltage: 5, ratingMa: 10000, fullWhiteMa: 15360 },
+      { nodeId: 'day', name: '24 V PSU', voltage: 24, ratingMa: 5000, fullWhiteMa: 6000 },
+    ]
+    // Full white: 15.36 A at 5 V plus 6 A at 24 V (28.8 A at 5 V) is 44.16 A at 5 V.
+    const coverage = supplyCoverage(mixed, 44160, 'esp32', 5)!
+    // 10 A at 5 V plus 5 A at 24 V (24 A at 5 V).
+    expect(coverage).toMatchObject({ volts: 5, ratingMa: 34000, coversFullWhite: false })
+    const said = supplyCoverageSentences(coverage)
+    expect(said.needs).toBe('Full white needs 221 W.')
+    expect(said.allows).toMatch(/^Your 2 supplies \(170 W together\) allow about \d+% brightness\.$/)
+    const single = supplyCoverage([mixed[0]], 15360, 'esp32')!
+    expect(single).toMatchObject({ volts: 5, ratingMa: 10000 })
+    expect(supplyCoverageSentences(single).needs).toBe('Full white needs 15.4 A.')
+  })
+
+  it('totals plan zones at the lowest zone voltage only when rails differ', () => {
+    expect(zoneFullWhite([{ designCurrentMa: 3000, voltage: 12 }, { designCurrentMa: 2000, voltage: 12 }], 5000)).toEqual({ volts: 12, fullWhiteMa: 5000 })
+    expect(zoneFullWhite([{ designCurrentMa: 3000, voltage: 5 }, { designCurrentMa: 1000, voltage: 24 }], 4000)).toEqual({ volts: 5, fullWhiteMa: 7800 })
+    expect(zoneFullWhite([], 0)).toBeNull()
   })
 
   it('reaches the firmware unchanged through the Board', () => {

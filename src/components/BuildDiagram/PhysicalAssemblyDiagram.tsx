@@ -1,3 +1,4 @@
+import { ledHighRailLabel } from '../../build/power/ledRail'
 import { useId, useRef, type CSSProperties } from 'react'
 import type { ElectricalPlanSummary } from '../../build/power/electricalPlan'
 import type { PhysicalBoardProfile } from '../../build/boards/boardProfiles'
@@ -565,7 +566,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           powerBelow={showPowerDistribution}
           twelveVolt={usesTwelveVolt}
           // Only with no 5 V output: a 5 V zone then powers the shifter, as the connection list says.
-          ledTwelveVolt={outputLayouts.length > 0 && outputLayouts.every((layout) => Number(layout.item.facts.nominalVoltage ?? 5) > 5.5)}
+          ledHighRail={ledHighRailLabel(outputLayouts.map((layout) => Number(layout.item.facts.nominalVoltage ?? 5)))}
           battery={Boolean(plan.battery)}
         />
       )}

@@ -343,6 +343,8 @@ def test_an_ledoutput_block_names_only_known_keys(importer, vocabulary):
     # An address the node default cannot reach falls back to the part's own in every release.
     ({"lightSensor": {"i2cAddresses": [0x10], "defaultI2cAddress": 0x10}}, 1),
     ({"motionSensor": {"activeLevel": "high", "supplyVolts": 5}}, 1),
+    ({"ledOutput": {"form": "strip", "supplyVolts": 12}}, 1),
+    ({"ledOutput": {"form": "strip", "supplyVolts": 24}}, 2),
 ])
 def test_a_part_is_stamped_with_the_format_its_facts_need(importer, manifest, version):
     """Mirrors `requiredManifestVersion` in src/build/parts/manifest/manifestVersion.ts."""

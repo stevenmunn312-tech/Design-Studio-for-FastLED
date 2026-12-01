@@ -11,7 +11,7 @@ export const LED_OUTPUT_MAX_SIDE = 64
 export const LED_OUTPUT_MAX_RUN = LED_OUTPUT_MAX_SIDE * LED_OUTPUT_MAX_SIDE
 
 /** The supply rails the power plan sizes an LED strip from. */
-export const LED_OUTPUT_SUPPLY_VOLTS = [5, 12] as const
+export const LED_OUTPUT_SUPPLY_VOLTS = [5, 12, 24] as const
 
 /** Why an `ledOutput` block cannot be used, or null when it can. */
 export function ledOutputBlockIssue(block: unknown): string | null {
@@ -62,7 +62,7 @@ export function ledOutputBlockIssue(block: unknown): string | null {
     if (!points.every(inside)) return 'every position must lie on its canvas'
   }
   if (b.supplyVolts !== undefined && !(LED_OUTPUT_SUPPLY_VOLTS as readonly unknown[]).includes(b.supplyVolts)) {
-    return `supplyVolts must be ${LED_OUTPUT_SUPPLY_VOLTS.join(' or ')}`
+    return `supplyVolts must be one of ${LED_OUTPUT_SUPPLY_VOLTS.join(', ')}`
   }
   return null
 }

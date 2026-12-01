@@ -495,7 +495,7 @@ export function estimatePowerLoad(nodes: StudioNode[], fqbn?: string): PowerEsti
     requiredSupplyWattage: Number(((requiredSupplyMa / 1000) * controller.volts).toFixed(1)),
     supplyVolts: controller.volts,
     family,
-    supply: supplyCoverage(supplySegments(nodes), worstCaseMa, family),
+    supply: supplyCoverage(supplySegments(nodes), worstCaseMa, family, controller.volts),
     defaultCapMa: defaultPowerCapMa(nodes, family, recommendedMa),
     exceedsConfigured: configuredMa != null && configuredMa < worstCaseMa * POWER_CAP_MIN_COVERAGE,
   }

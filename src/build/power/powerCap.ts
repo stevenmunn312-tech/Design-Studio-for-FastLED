@@ -28,18 +28,18 @@ export function boardFamily(nodes: readonly StudioNode[], fqbn?: string): BuildT
  * runs). The one per-load figure the Board, Checks and the supply segments
  * read.
  */
-export function ledLoads(nodes: readonly StudioNode[]): Array<{ node: StudioNode; leds: number; fullWhiteMw: number }> {
+export function ledLoads(nodes: readonly StudioNode[]): Array<{ node: StudioNode; leds: number; volts: number; fullWhiteMw: number }> {
   return nodes.flatMap((node) => {
     const props = node.data.properties as Record<string, unknown>
     if (node.data.nodeType === 'MatrixOutput') {
       const leds = outputLedTotal(props)
       const draw = ledFullWhiteDraw(props.chipset ?? 'WS2812B', outputForm(props), props.partId)
-      return [{ node, leds, fullWhiteMw: leds * draw.maPerLed * draw.volts }]
+      return [{ node, leds, volts: draw.volts, fullWhiteMw: leds * draw.maPerLed * draw.volts }]
     }
     if (node.data.nodeType === 'StereoVuMeter' && props.enabled !== false) {
       const leds = stereoVuTotalLeds(props)
       const draw = ledFullWhiteDraw(props.chipset ?? 'WS2812B')
-      return [{ node, leds, fullWhiteMw: leds * draw.maPerLed * draw.volts }]
+      return [{ node, leds, volts: draw.volts, fullWhiteMw: leds * draw.maPerLed * draw.volts }]
     }
     return []
   })
@@ -57,19 +57,19 @@ export interface SupplySegment {
 
 /**
  * The supplies that feed this board's LEDs directly, each with its segment's
- * full-white load. A supply at another voltage than the LEDs sits upstream of
- * a converter (or is a blocked mismatch) and does not bound the LED rail, so
- * it is left out.
+ * full-white load. A supply at another voltage than the LEDs it feeds sits
+ * upstream of a converter (or is a blocked mismatch) and does not bound their
+ * rail, so it is left out. A build with 5 V, 12 V and 24 V outputs has a
+ * segment on each rail.
  */
 export function supplySegments(nodes: readonly StudioNode[]): SupplySegment[] {
   if (powerSupplies(nodes).length === 0) return []
-  const volts = controllerSettings(nodes as StudioNode[]).volts
   const segments = new Map<string, SupplySegment>()
   for (const load of ledLoads(nodes)) {
     const supply = supplyForLoad(nodes, load.node.data.properties as Record<string, unknown>)
     if (!supply) continue
     const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
-    if (rating.voltage !== volts) continue
+    if (rating.voltage !== load.volts) continue
     const segment = segments.get(supply.id) ?? {
       nodeId: supply.id,
       name: powerSupplyName(nodes, supply),
@@ -102,10 +102,43 @@ export function zoneSupplySegments(zones: ReadonlyArray<{
     : [])
 }
 
-/** The combined rating of the supplies that feed the LEDs directly, or null when none does. */
+/**
+ * The segments' combined rating read as current at `volts`. Segments on other
+ * rails are carried over as power: 5 A at 24 V is 24 A at 5 V. One rail, the
+ * usual build, is the plain sum.
+ */
+function combinedRatingMa(segments: readonly SupplySegment[], volts: number): number {
+  return Math.round(segments.reduce((sum, segment) => sum + (segment.ratingMa * segment.voltage) / volts, 0))
+}
+
+/**
+ * Full white of every zone of the electrical plan, as current at the lowest
+ * zone voltage: the figure `supplyCoverage` compares the zones' supplies with.
+ * `totalMa` is the plan's own total, which is already that figure when every
+ * zone is on one rail.
+ */
+export function zoneFullWhite(
+  zones: ReadonlyArray<{ designCurrentMa: number; voltage: number }>,
+  totalMa: number,
+): { volts: number; fullWhiteMa: number } | null {
+  if (zones.length === 0) return null
+  const volts = Math.min(...zones.map((zone) => zone.voltage))
+  if (zones.every((zone) => zone.voltage === volts)) return { volts, fullWhiteMa: totalMa }
+  return { volts, fullWhiteMa: Math.round(zones.reduce((sum, zone) => sum + (zone.designCurrentMa * zone.voltage) / volts, 0)) }
+}
+
+/** Whether the segments sit on more than one rail, so amps do not add. */
+function mixedRails(segments: readonly SupplySegment[]): boolean {
+  return new Set(segments.map((segment) => segment.voltage)).size > 1
+}
+
+/**
+ * The combined rating of the supplies that feed the LEDs directly, as current
+ * at the cap's voltage (the lowest LED rail), or null when none does.
+ */
 export function ledSupplyRatingMa(nodes: readonly StudioNode[]): number | null {
   const segments = supplySegments(nodes)
-  return segments.length > 0 ? segments.reduce((sum, segment) => sum + segment.ratingMa, 0) : null
+  return segments.length > 0 ? combinedRatingMa(segments, controllerSettings(nodes as StudioNode[]).volts) : null
 }
 
 /**
@@ -148,18 +181,23 @@ export interface SupplyCoverage {
   limitingSegments: SupplySegment[]
 }
 
+/**
+ * `fullWhiteMa` is current at `volts`, the cap's voltage; with every segment
+ * on one rail that is the rail, and the default reads it off the segments.
+ */
 export function supplyCoverage(
   segments: readonly SupplySegment[],
   fullWhiteMa: number,
   family: BuildTargetFamily,
+  volts: number = Math.min(...segments.map((segment) => segment.voltage)),
 ): SupplyCoverage | null {
   if (segments.length === 0) return null
-  const ratingMa = segments.reduce((sum, segment) => sum + segment.ratingMa, 0)
+  const ratingMa = combinedRatingMa(segments, volts)
   const capMa = supplyPowerCapMa(ratingMa, family)
   const coversFullWhite = capMa >= fullWhiteMa
   return {
     segments: [...segments],
-    volts: segments[0].voltage,
+    volts,
     ratingMa,
     fullWhiteMa,
     capMa,
@@ -186,12 +224,15 @@ export function formatAmps(valueMa: number): string {
  */
 export function supplyCoverageSentences(coverage: SupplyCoverage): { needs: string; allows: string; wired: string } {
   const several = coverage.segments.length > 1
+  // Supplies on different rails are added as power: their amps are not the same amps.
+  const mixed = mixedRails(coverage.segments)
+  const watts = (valueMa: number) => `${Math.round((valueMa * coverage.volts) / 1000)} W`
   const yours = several
-    ? `Your ${coverage.segments.length} supplies (${formatAmps(coverage.ratingMa)} together)`
+    ? `Your ${coverage.segments.length} supplies (${mixed ? watts(coverage.ratingMa) : formatAmps(coverage.ratingMa)} together)`
     : `Your ${formatAmps(coverage.ratingMa)} supply`
   const limiting = coverage.limitingSegments
   return {
-    needs: `Full white needs ${formatAmps(coverage.fullWhiteMa)}.`,
+    needs: `Full white needs ${mixed ? watts(coverage.fullWhiteMa) : formatAmps(coverage.fullWhiteMa)}.`,
     allows: coverage.coversFullWhite
       ? `${yours} ${several ? 'cover' : 'covers'} full white.`
       : `${yours} ${several ? 'allow' : 'allows'} about ${coverage.brightnessPercent}% brightness.`,

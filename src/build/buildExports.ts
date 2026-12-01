@@ -210,9 +210,11 @@ export function buildConnectionRows(
   const zoneVoltage = (supplyId: string | undefined) => plan.totals?.supplies.find((supply) => supply.id === supplyId)?.voltage ?? 5
   const logicSupplyId = includedPlanOutputs.flatMap((output) => output.injections)
     .find((injection) => injection.supplyId && zoneVoltage(injection.supplyId) <= 5.5)?.supplyId
-  const logicPower = logicSupplyId || includedPlanOutputs.every((output) => output.injections.every((injection) => !injection.supplyId))
+  const highRailText = [...new Set((plan.totals?.supplies ?? []).map((supply) => supply.voltage).filter((volts) => volts > 5.5))]
+    .sort((a, b) => a - b).map((volts) => `${volts} V`).join(' or ') || '12 V'
+  const logicPower = logicSupplyId ||includedPlanOutputs.every((output) => output.injections.every((injection) => !injection.supplyId))
     ? { from: `${supplyLabelFor(plan, logicSupplyId ?? 'supply-1')} fuse-block distribution`, terminal: '+5V bus', purpose: '' }
-    : { from: controller, terminal: '5V / VIN', purpose: "; from the controller's 5 V rail, never the 12 V LED rail" }
+    : { from: controller, terminal: '5V / VIN', purpose: `; from the controller's 5 V rail, never the ${highRailText} LED rail` }
   // The Board's one level shifter part, carried on its outputs. A part this version cannot read
   // never gets here: the manifest holds those outputs as unsupported, so no output row is drawn unshifted.
   const shifterSpec = levelShifterSpec(String(outputs[0]?.facts.levelShifterPartId ?? ''))

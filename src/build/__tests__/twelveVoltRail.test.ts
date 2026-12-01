@@ -203,6 +203,7 @@ describe('the 12 V connection list and parts list', () => {
   it('rates the bulk capacitor at twice the rail or more', () => {
     expect(injectionCapacitorFor(5)?.ratedVolts).toBe(6.3)
     expect(injectionCapacitorFor(12)?.ratedVolts).toBe(25)
-    expect(injectionCapacitorFor(24)).toBeUndefined()
+    expect(injectionCapacitorFor(24)?.ratedVolts).toBe(50)
+    expect(injectionCapacitorFor(36)).toBeUndefined()
   })
 })

@@ -352,7 +352,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
       const mainFuseText = supply.trunk.mainFuse.ratingMa ? formatAmps(supply.trunk.mainFuse.ratingMa) : 'RATED'
       const trunkWireText = supply.trunk.conductor ? `AWG ${supply.trunk.conductor.awg}` : 'WIRE TBD'
       const psuGround = terminals.outputGround
-      // The zone's LED rail: +5V, or +12V for a WS2811 or WS2815 zone.
+      // The zone's LED rail, named by its own voltage: +5V, +12V, +24V.
       const rail = railNetLabel(supply.voltage)
       const railKind = supply.voltage > 5.5 ? 'v12' as const : 'v5' as const
       const capacitor = zoneCapacitor(supply.voltage)
@@ -523,7 +523,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
         </g>}
 
         {/* Origin of the rails the level shifter and controller reach by shared-net symbol. */}
-        <NetStub x={RAIL_STUB_POSITIVE_X} y={RAIL_STUB_Y} kind={railKind} direction="up" wireId={`${supply.id}-rail-positive`} />
+        <NetStub x={RAIL_STUB_POSITIVE_X} y={RAIL_STUB_Y} kind={railKind} direction="up" wireId={`${supply.id}-rail-positive`} label={rail} />
         <NetStub x={RAIL_STUB_GROUND_X} y={RAIL_STUB_Y} kind="gnd" direction="up" wireId={`${supply.id}-rail-ground`} />
 
         <g data-fuse-value-schedule={`${supply.id}`}>

@@ -1294,7 +1294,8 @@ export function calculateElectricalPlan(
   // The LED rails the zones make, lowest first: what the capacitors and the
   // level shifter's supply are chosen from.
   const railVoltages = [...new Set((totals?.supplies ?? []).map((supply) => supply.voltage))].sort((a, b) => a - b)
-  const twelveVoltRail = railVoltages.some((volts) => volts > 5.5)
+  const highRails = railVoltages.filter((volts) => volts > 5.5)
+  const highRailText = highRails.map((volts) => `${volts} V`).join(' or ')
   const batteryProtection = batteryResult.battery?.protection
   const batteryOutput = batteryResult.battery?.output
   const batteryProtectedNegative = batteryProtection?.spec.protection
@@ -1330,10 +1331,10 @@ export function calculateElectricalPlan(
         ? `Install one good-quality, correctly polarized ${capacitor.rating.replace('µ', 'u')} low-ESR electrolytic capacitor across ${railNetLabel(volts)} and GND after every branch fuse${railVoltages.length > 1 ? ` on the ${volts} V zones` : ''}, before the feed or power-injection connection.`
         : `No reviewed bulk capacitor is rated for the ${volts} V rail; choose a 1000 uF low-ESR electrolytic rated for at least twice that voltage.`
     }),
-    ...(twelveVoltRail ? [
-      "Power the level shifter from a 5 V rail (the controller's 5 V pin, or a 5 V zone), never from the 12 V LED rail: its supply is 5 V logic. The LED data line stays 5 V logic on a 12 V strip.",
+    ...(highRails.length > 0 ? [
+      `Power the level shifter from a 5 V rail (the controller's 5 V pin, or a 5 V zone), never from the ${highRailText} LED rail: its supply is 5 V logic. The LED data line stays 5 V logic on a ${highRailText} strip.`,
       ...(!controllerSupply && !batteryResult.battery?.output && exactBoard?.custom == null
-        ? ["Power the controller over USB, or from the 12 V supply through a buck converter set to 5 V (Power Conversion on the Hardware shelf). Never connect 12 V to the controller's 5 V or VIN pin."]
+        ? [`Power the controller over USB, or from the ${highRailText} supply through a buck converter set to 5 V (Power Conversion on the Hardware shelf). Never connect ${highRailText} to the controller's 5 V or VIN pin.`]
         : []),
     ] : []),
     "Fit each supply's main fuse on its positive lead, as close to the supply terminal as the fuse holder allows, before the trunk reaches the fuse block.",

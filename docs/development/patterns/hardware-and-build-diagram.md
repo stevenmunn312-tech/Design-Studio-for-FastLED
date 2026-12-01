@@ -1111,16 +1111,24 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   G → OUT2- · B → OUT3-`); the strip has no node and no render of its own.
 - **An LED output's rail is its chipset's (or product's) voltage, read once.**
   The manifest item's `nominalVoltage` is `ledSupplyVolts(chipset, partId)`:
-  5 V, or 12 V for WS2811 and WS2815. The chipsets the planner draws are
+  5 V, 12 V for WS2811 and WS2815, or a product's own 5, 12 or 24 V
+  (`LED_OUTPUT_SUPPLY_VOLTS`). The chipsets the planner draws are
   `PLANNED_ONE_WIRE_CHIPSETS` in `src/build/power/ledRail.ts`, which also owns
   the other rail facts every view reads: `backupDataInput` (a WS2815's BI, tied
   to GND at the first pixel; a manifest fact, a connection row and a pad on the
-  output card), `injectionCapacitorFor` (6.3 V on 5 V, 25 V up to 12 V; the
-  sheet swaps the capacitor render with it) and `railNetLabel`. A supply zone
+  output card), `injectionCapacitorFor` (6.3 V on 5 V, 25 V up to 12 V, 50 V
+  up to 24 V; the sheet swaps the capacitor render with it), `railNetLabel` and
+  `ledHighRailLabel`. Name a rail from its voltage through those two, never
+  from a `> 5.5` test: the `v12` net stub is the symbol of any rail above 5 V
+  and takes the real name as its `label`. A supply zone
   has a `voltage` and never mixes rails, so a 5 V and a 12 V output on one
   build get separate zones and per-zone wattage. The level shifter and a data
   link's transmitter take 5 V logic power from a 5 V zone when there is one,
-  else the controller's 5V pin: never a 12 V bus. A controller buck whose
+  else the controller's 5V pin: never a 12 V or 24 V bus. Supplies on
+  different rails are compared as power: `supplySegments` keeps a segment per
+  rail, and `supplyCoverage` and `ledSupplyRatingMa` read them as current at
+  the cap's voltage (the lowest LED rail), so amps at 5 V and 24 V are never
+  added. A controller buck whose
   source voltage equals a zone's rail is fed from that supply
   (`controllerSupply.sourceSupplyId`): its rated input adds to the zone's
   recommendation, not its trunk. A rail converter makes one rail, so a 12 V

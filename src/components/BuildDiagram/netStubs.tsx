@@ -15,6 +15,11 @@ import { COMMON_NET_CALLOUT_HEIGHT } from './physicalDiagramLayout'
 export type NetStubDirection = 'up' | 'down' | 'left' | 'right'
 export type NetStubKind = 'gnd' | 'v5' | 'v3v3' | 'v12' | 'vbat'
 
+/**
+ * `v12` is the symbol of any LED or amplifier rail above 5 V. Its caption is the
+ * rail's own voltage, which the caller passes as `label`; `+12V` is only the default.
+ */
+
 /** Clockwise rotation that turns the canonical downward symbol toward `direction`. */
 const ROTATION: Record<NetStubDirection, number> = { down: 0, left: 90, up: 180, right: 270 }
 
@@ -124,7 +129,7 @@ export function NetStub({
  * imply the grounds are independent, which is the one misreading that damages
  * hardware.
  */
-export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = false, ledTwelveVolt = false, battery = false }: {
+export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = false, ledHighRail, battery = false }: {
   x: number
   y: number
   width: number
@@ -133,9 +138,9 @@ export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = 
    *  controller cannot provide, and reading it as a controller rail is how an
    *  ESP32 meets twelve volts. */
   twelveVolt?: boolean
-  /** The LEDs run from a 12 V rail. The level shifter's +5V then comes from
-   *  the controller, because no LED zone makes 5 V. */
-  ledTwelveVolt?: boolean
+  /** Every LED output runs above 5 V; the rail's own name (`+12V`, `+24V`). The
+   *  level shifter's +5V then comes from the controller, because no LED zone makes 5 V. */
+  ledHighRail?: string
   battery?: boolean
 }) {
   return (
@@ -144,11 +149,11 @@ export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = 
       <text x="16" y="22" className={styles.physicalLegendTitle}>SHARED NETS — SYMBOLS REPLACE DRAWN WIRES</text>
       <text className={styles.physicalLegendMeta}>
         <tspan x="16" y="42">Every GND symbol is one common net: bond controller, level shifter, peripheral and all PSU</tspan>
-        <tspan x="16" y="58">{ledTwelveVolt
+        <tspan x="16" y="58">{ledHighRail
           ? 'zone grounds together. +5V feeds the level shifter and low-current modules from the controller 5V rail;'
           : 'zone grounds together. +5V feeds low-current modules from the controller 5V rail; LED loads'}</tspan>
         <tspan x="16" y="74">
-          {ledTwelveVolt ? 'LED loads use the fused +12V bus ' : 'use the fused bus '}{powerBelow ? 'below' : 'on the power sheet'}. 3V3 draws from the controller regulator
+          {ledHighRail ? `LED loads use the fused ${ledHighRail} bus ` : 'use the fused bus '}{powerBelow ? 'below' : 'on the power sheet'}. 3V3 draws from the controller regulator
           {twelveVolt ? '; +12V is a separate supply for the amplifier' : ''}
           {battery ? '; +BATT is the fused battery bus.' : '.'}
         </tspan>

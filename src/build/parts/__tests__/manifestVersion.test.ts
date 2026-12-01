@@ -32,6 +32,8 @@ describe('the manifest format a part needs', () => {
     [{ environmentSensor: { i2cAddresses: [0x76, 0x77], defaultI2cAddress: 0x76 } }, 2],
     [{ lightSensor: { i2cAddresses: [0x10], defaultI2cAddress: 0x10 } }, 1],
     [{ motionSensor: { activeLevel: 'high', supplyVolts: 5 } }, 1],
+    [{ ledOutput: { form: 'strip', supplyVolts: 12 } }, 1],
+    [{ ledOutput: { form: 'strip', supplyVolts: 24 } }, 2],
   ])('%j needs format %i', (manifest, version) => {
     expect(requiredManifestVersion(manifest).version).toBe(version)
   })

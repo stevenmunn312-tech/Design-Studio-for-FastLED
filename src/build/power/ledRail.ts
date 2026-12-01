@@ -8,8 +8,8 @@
  */
 
 /**
- * One-wire chipsets the Build Diagram plans, by the rail they run from. The
- * 12 V pair runs from a 12 V LED rail, while their data line stays a 5 V
+ * One-wire chipsets the Build Diagram plans, by the rail they run from. A
+ * 12 V or 24 V strip runs from its own LED rail, while its data line stays a 5 V
  * logic signal: the IC regulates its own logic supply down, so the same
  * 5 V-powered level shifter conditions the data either way.
  */
@@ -34,9 +34,19 @@ export function backupDataInput(chipset: unknown): string | undefined {
   return BACKUP_DATA_CHIPSETS.has(String(chipset)) ? 'BI' : undefined
 }
 
-/** The net a rail is drawn and named as: `+5V`, `+12V`. */
+/** The net a rail is drawn and named as: `+5V`, `+12V`, `+24V`. */
 export function railNetLabel(volts: number): string {
   return `+${Number(volts.toFixed(1))}V`
+}
+
+/**
+ * The name of the LED rail when every output runs above 5 V, so no LED zone
+ * makes the 5 V the level shifter needs; undefined when any output is 5 V or
+ * there is none. Two high rails are named together: `+12V / +24V`.
+ */
+export function ledHighRailLabel(outputVolts: readonly number[]): string | undefined {
+  if (outputVolts.length === 0 || outputVolts.some((volts) => volts <= 5.5)) return undefined
+  return [...new Set(outputVolts)].sort((a, b) => a - b).map(railNetLabel).join(' / ')
 }
 
 export interface InjectionCapacitor {
@@ -51,11 +61,12 @@ export interface InjectionCapacitor {
 /**
  * The bulk capacitor fitted after each branch fuse. A 6.3 V part across a
  * 12 V rail fails short, so the rating follows the rail: 6.3 V on 5 V, 25 V on
- * anything up to 12 V (the common two-times margin). Above 12 V there is no
- * reviewed part, and the plan says so rather than naming one.
+ * anything up to 12 V and 50 V up to 24 V (the common two-times margin). Above
+ * 24 V there is no reviewed part, and the plan says so rather than naming one.
  */
 export function injectionCapacitorFor(railVolts: number): InjectionCapacitor | undefined {
   if (railVolts <= 5.5) return { partNumber: 'Panasonic EEU-FR0J102B', ratedVolts: 6.3, rating: '1000 µF, 6.3 V' }
   if (railVolts <= 12.5) return { partNumber: 'Panasonic EEU-FR1E102', ratedVolts: 25, rating: '1000 µF, 25 V' }
+  if (railVolts <= 25) return { partNumber: 'Panasonic EEU-FR1H102', ratedVolts: 50, rating: '1000 µF, 50 V' }
   return undefined
 }

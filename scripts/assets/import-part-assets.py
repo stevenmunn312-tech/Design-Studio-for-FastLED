@@ -131,10 +131,14 @@ FORMAT_1_NODE_ADDRESS = {
     "distanceSensor": 0x29,
 }
 ECHO_DIVIDER_ABOVE_V = 3.6
+FORMAT_1_MAX_LED_VOLTS = 12
 
 
 def required_manifest_version(manifest: dict) -> int:
     """The lowest manifest format whose readers honour every fact `manifest` depends on."""
+    led = manifest.get("ledOutput")
+    if isinstance(led, dict) and isinstance(led.get("supplyVolts"), (int, float)) and led["supplyVolts"] > FORMAT_1_MAX_LED_VOLTS:
+        return 2
     distance = manifest.get("distanceSensor")
     if isinstance(distance, dict) and distance.get("interface") != "I2C":
         echo = distance.get("echoVolts")
