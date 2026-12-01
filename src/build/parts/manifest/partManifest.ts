@@ -9,6 +9,7 @@
 //
 // The validator is the only door: nothing reads a manifest it has not passed.
 
+import { requiredManifestVersion } from './manifestVersion'
 import type { ConverterPadsMm, PartCatalogueEntry } from '../partCatalogue'
 import { partTypeById, partTypeDrivesDevice, type PartTypeDefinition } from '../partTypes'
 import { keypadBlockIssue } from './keypadBlock'
@@ -214,6 +215,10 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
     errors.push('manifestVersion: expected a whole number from 1')
   } else if (version > PART_MANIFEST_VERSION) {
     return { status: 'needs-newer-app', partId, reasons: [`manifest format ${version} is newer than ${PART_MANIFEST_VERSION}`] }
+  }
+  if (typeof version === 'number') {
+    const required = requiredManifestVersion(value)
+    if (required.version > version) errors.push(`manifestVersion: ${required.reason}, so this part needs format ${required.version}`)
   }
 
   for (const [key, field] of Object.entries(COMMON_FIELDS)) errors.push(...checkField(field, value[key], key))

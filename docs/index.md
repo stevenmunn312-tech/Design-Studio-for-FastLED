@@ -143,6 +143,7 @@ rollout steps or explicitly proposed work, not a second copy of the root checkli
 - [Deferred until after v1](plans/post-v1.md)
 - [Downloadable parts](plans/downloadable-parts.md)
 - [Hardware expansion roadmap](plans/hardware-expansion-roadmap.md)
+- [Library widening release](plans/library-widening-release.md)
 - [Pattern node expansion — tiling, warp, Turing and Fourier nodes](plans/pattern-node-expansion.md)
 - [Power conversion and supply protection](plans/power-conversion-and-protection.md)
 - [Size power to the supply the user has](plans/supply-based-power-sizing.md)

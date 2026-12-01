@@ -751,7 +751,9 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   SCK; SDO and CS remain unwired. The Build Diagram powers VIN from 3V3.
 - **Distance sensor (experimental):** `DistanceInput` is the HC-SR04. Trig is
   `digitalOutput`, Echo is `digitalInput`. VCC takes the 5 V rail, so Echo swings
-  to 5 V and gets the same 1 kΩ / 2 kΩ divider as the MAX485's RO:
+  to 5 V and gets the same 1 kΩ / 2 kΩ divider as the MAX485's RO. A part whose
+  `distanceSensor.echoVolts` is 3.6 or less gets none
+  (`distanceEchoNeedsDivider`), as a 3.3 V transceiver and IR receiver get none:
   `receiveDivider` looks up the property and pad per part kind in
   `SOURCES` in `src/build/pins/receiveDivider.ts`, read through
   `receiveDividerSource()`, so add a new 5 V output there rather than copying the

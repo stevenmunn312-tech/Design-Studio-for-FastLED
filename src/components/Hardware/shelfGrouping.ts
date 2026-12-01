@@ -61,7 +61,19 @@ function buildTree(categories: readonly PartCategoryDefinition[]): Map<string, T
   return nodes
 }
 
-const TREE = buildTree(PART_CATEGORIES_DATA)
+let TREE = buildTree(PART_CATEGORIES_DATA)
+
+/**
+ * Add the categories a verified parts index carries that this app was not
+ * built with, so a part filed under a category published later is grouped on
+ * the shelf like any other. A bundled category keeps its own label, order and
+ * parent: the index only adds.
+ */
+export function adoptIndexCategories(categories: readonly PartCategoryDefinition[]): void {
+  const bundled = new Set(PART_CATEGORIES_DATA.map((category) => category.id))
+  const added = categories.filter((category) => !bundled.has(category.id))
+  TREE = buildTree(added.length > 0 ? [...PART_CATEGORIES_DATA, ...added] : PART_CATEGORIES_DATA)
+}
 
 export interface ShelfPlacement {
   /** The group heading, or `Other parts`. */

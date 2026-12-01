@@ -3,7 +3,8 @@
 // ships, and the lists grow only by addition. A manifest that uses a word the
 // running app does not know is refused as "needs a newer app", never guessed.
 
-export const PART_MANIFEST_VERSION = 1
+/** The newest format this app reads. What each format added: ./manifestVersion.ts. */
+export const PART_MANIFEST_VERSION = 2
 
 /** How far a part has been checked. Only `reviewed` and `bench` are published. */
 export const VERIFICATION_LEVELS = ['drafted', 'reviewed', 'bench'] as const

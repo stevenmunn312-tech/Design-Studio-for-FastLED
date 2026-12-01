@@ -3,6 +3,7 @@ import { PART_CATALOGUE_DATA } from '../../../generated/partCatalogueData'
 import { PART_CATEGORIES_DATA } from '../../../generated/partCategoriesData'
 import { PART_OPTIONS } from '../../partOptions'
 import { PART_TYPES, partTypeById } from '../../partTypes'
+import { requiredManifestVersion } from '../manifestVersion'
 import { validatePartManifest, type PartManifest } from '../partManifest'
 import { PART_MANIFEST_VERSION } from '../vocabulary'
 
@@ -14,11 +15,12 @@ function variant(extra: Partial<PartManifest>, base: PartManifest = ina219): Par
 }
 
 describe('generated part manifests', () => {
-  it('are full v1 manifests, valid as bundled parts, usable for exactly the types they name', () => {
+  it('are full manifests stamped with the format their facts need, valid as bundled parts, usable for exactly the types they name', () => {
     const failures: string[] = []
     for (const [key, manifest] of Object.entries(PART_CATALOGUE_DATA)) {
       if (key !== manifest.partId) failures.push(`${key}: keyed by a different id than ${manifest.partId}`)
-      if (manifest.manifestVersion !== PART_MANIFEST_VERSION) failures.push(`${key}: manifestVersion ${manifest.manifestVersion}`)
+      const needed = requiredManifestVersion(manifest as unknown as Record<string, unknown>).version
+      if (manifest.manifestVersion !== needed || needed > PART_MANIFEST_VERSION) failures.push(`${key}: manifestVersion ${manifest.manifestVersion}, needs ${needed}`)
       const result = validatePartManifest(manifest, 'bundled')
       if (result.status !== 'ok') {
         failures.push(`${key}: ${result.status === 'invalid' ? result.errors.join('; ') : result.reasons.join('; ')}`)

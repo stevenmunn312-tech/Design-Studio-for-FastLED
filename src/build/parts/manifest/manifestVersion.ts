@@ -1,0 +1,59 @@
+// The manifest format a part must be stamped with.
+//
+// Format 1 is what releases 1.0.0 to 1.0.5 read. Those releases accept some
+// facts and then ignore them: a part that depends on one would load there and
+// be built wrongly, with no warning. Such a part is stamped with a later
+// format, which every release refuses as "needs a newer app".
+//
+// Each rule below names one fact an earlier release drops. A new part type or
+// chip needs no rule: the type registry already refuses it. The importer
+// (scripts/assets/import-part-assets.py, `required_manifest_version`) stamps by
+// the same rules, and `validatePartManifest` refuses a manifest stamped lower
+// than these say, so a mis-stamped part cannot be published.
+
+import type { PartBlockKey } from './blockSpecs'
+
+/**
+ * The address a node of each type starts on in format-1 releases, which keep it
+ * when a part is chosen. A part that lists this address but ships on another
+ * would be read at the wrong one there.
+ */
+const FORMAT_1_NODE_ADDRESS: Partial<Record<PartBlockKey, number>> = {
+  environmentSensor: 0x77,
+  lightSensor: 0x23,
+  motionVectorSensor: 0x68,
+  touchPad: 0x5a,
+  powerMonitor: 0x40,
+  pwmDriver: 0x40,
+  distanceSensor: 0x29,
+}
+
+/** Format-1 releases divide every Echo line; one at or below this must not be divided. */
+const ECHO_DIVIDER_ABOVE_V = 3.6
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export interface RequiredManifestVersion {
+  version: number
+  /** The first fact that needs `version`; null when format 1 is enough. */
+  reason: string | null
+}
+
+export function requiredManifestVersion(manifest: Record<string, unknown>): RequiredManifestVersion {
+  const distance = manifest.distanceSensor
+  if (isObject(distance) && distance.interface !== 'I2C'
+    && typeof distance.echoVolts === 'number' && distance.echoVolts <= ECHO_DIVIDER_ABOVE_V) {
+    return { version: 2, reason: `distanceSensor.echoVolts ${distance.echoVolts}: earlier versions divide every Echo line` }
+  }
+  for (const [block, nodeAddress] of Object.entries(FORMAT_1_NODE_ADDRESS)) {
+    const spec = manifest[block]
+    if (!isObject(spec) || typeof spec.defaultI2cAddress !== 'number') continue
+    if (spec.defaultI2cAddress === nodeAddress) continue
+    if (Array.isArray(spec.i2cAddresses) && spec.i2cAddresses.includes(nodeAddress)) {
+      return { version: 2, reason: `${block}.defaultI2cAddress: earlier versions keep the node's own address` }
+    }
+  }
+  return { version: 1, reason: null }
+}

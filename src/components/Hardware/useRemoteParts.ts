@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { getPartsLibrary, type PartsLibrary } from '../../build/parts/partsLibrary'
 import { buildCategoryTree, type CategoryTree, type PartsIndex } from '../../build/parts/remote'
+import { adoptIndexCategories } from './shelfGrouping'
 
 export type RemotePartsState =
   | { status: 'off' }
@@ -29,6 +30,7 @@ export function useRemoteParts(library: PartsLibrary = getPartsLibrary()): Remot
     void library.loadIndex({ refresh }).then((result) => {
       if (cancelled) return
       if (result.ok) {
+        adoptIndexCategories(result.index.categories)
         setState({
           status: 'ready',
           index: result.index,

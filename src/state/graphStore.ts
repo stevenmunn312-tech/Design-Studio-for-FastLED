@@ -156,6 +156,7 @@ import {
   matchesIntegratedTouchDisplay,
 } from '../build/boards/integratedBoardHardware'
 import { displayHasTouch } from '../build/parts/partCatalogue'
+import { i2cAddressAfterPartChange } from '../build/parts/partI2cAddress'
 import { DISPLAY_SOURCE_NODE_TYPES } from './displays/displaySignal'
 import { CUSTOM_DESIGN_LAYOUT, shownDesignId, asTransportDisplayLayout, transportLayoutForKind } from './displays/transportDisplay'
 import { designControlBundle } from './displays/designControlBundle'
@@ -5336,6 +5337,12 @@ function editNodePropertyAndSyncVu(
       && !Object.prototype.hasOwnProperty.call(updates, 'dataRateMhz') && current.dataRateMhz !== undefined) {
       properties.dataRateMhz = dataRateAfterChipsetChange(
         String(current.chipset ?? 'WS2812B'), String(properties.chipset ?? 'WS2812B'), current.dataRateMhz)
+    }
+    // A part ships strapped to its own address; one carried over from the last part can read the wrong chip.
+    if (target && Object.prototype.hasOwnProperty.call(updates, 'partId')
+      && !Object.prototype.hasOwnProperty.call(updates, 'i2cAddress') && current.partId !== properties.partId) {
+      const address = i2cAddressAfterPartChange(target.data.nodeType, current.partId, properties.partId, current.i2cAddress)
+      if (address !== undefined) properties.i2cAddress = address
     }
     if (target?.data.nodeType === 'Math' && Object.prototype.hasOwnProperty.call(updates, 'mathOp')) {
       return retargetMathOperands(current, properties)

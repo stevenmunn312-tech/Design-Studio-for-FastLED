@@ -138,33 +138,25 @@ already open.
 - [ ] Check every hardware node type against `PART_TYPES` for further gaps in
   the same release, starting with `TouchInput`, which has no part type of its
   own.
-- [ ] OLED panel size from the part, not the controller. The preview, the Info
-  Display firmware and the player displays take width and height from
-  `OLED_CONTROLLERS` in `src/state/displays/oledSurface.ts`, which fixes
-  SSD1306 at 128x64. So a downloaded 0.91-inch 128x32 SSD1306 would be
-  initialised as 128x64. The firmware's own init already derives its multiplex
-  and COM-pins commands from the height. Read `display.resolutionPx` instead,
-  add a 128x32 geometry to the display golden sweep, and then publish the
-  128x32 OLED.
-- [ ] Choosing a part must apply its default I2C address. A node keeps the
-  default part's `i2cAddress` (for example the BME280 node's 0x77, Adafruit's
-  default). Placing a part from the shelf (`hardwarePartActions.ts`) or picking
-  it on the node only sets `partId`. The firmware then uses the stored address
-  whenever the new part also lists it. A GY-BME280, which answers on 0x76 with
-  SDO low, would be read at 0x77, and validation would not warn because 0x77 is
-  one of its addresses. When `partId` changes, reset `i2cAddress` to the part's
-  `defaultI2cAddress` unless the user set it by hand. The GY-BME280 is drafted
-  and rendered (overlay held in `tmp/held-library-overlays/`, assets in the
-  asset workspace) and waits on this.
-- [ ] A Trig/Echo distance sensor gets an Echo divider only when its Echo is
-  above 3.3 V. `receiveDividerSource` (`src/build/pins/receiveDivider.ts`)
-  gives every pulse-ranging `DistanceInput` the 1 kOhm / 2 kOhm divider. It never
-  reads `distanceSensor.echoVolts`, which only reaches the manifest's
-  `echoLevel` text. A 3.3 V board would be divided to about 2.2 V, below an
-  ESP32's input-high threshold. Skip the divider when `echoVolts` is 3.3 or
-  less, as `irReceiverNeedsDivider` already does for IR receivers. SparkFun's
-  3.3 V HC-SR04 (SEN-24049) is drafted and rendered (overlay held in
-  `tmp/held-library-overlays/`) and waits on this.
+- [ ] 128x32 OLED: add a 128x32 geometry to the display golden sweep, then
+  publish the panel. The size itself is already read from the part:
+  `oledControllerForProps` (`src/state/nodeLibrary.ts`) takes
+  `display.resolutionPx`, and the preview, the Info Display firmware and the
+  player displays all go through it, in every release since 1.0.0
+  (`partFactsHonoured.test.ts`). So the part needs no newer manifest format.
+- [x] Choosing a part applies its default I2C address
+  (`src/build/parts/partI2cAddress.ts`): from the shelf, and when the part is
+  changed on the node unless the address was moved by hand to one the new part
+  also takes. Releases up to 1.0.5 do not, so such a part is stamped manifest
+  format 2 ([manifest formats](docs/release/parts-publishing.md#manifest-formats)).
+  The GY-BME280 (overlay held in `tmp/held-library-overlays/`) can be published
+  once this ships.
+- [x] A Trig/Echo distance sensor gets the Echo divider only when its
+  `echoVolts` is above 3.6 (`distanceEchoNeedsDivider`). Also format 2.
+  SparkFun's 3.3 V HC-SR04 (SEN-24049, overlay held in
+  `tmp/held-library-overlays/`) can be published once this ships.
+- [ ] The rest of the release is planned in
+  [library widening release](docs/plans/library-widening-release.md).
 
 ## Halted 2026-11-23: release blocker
 

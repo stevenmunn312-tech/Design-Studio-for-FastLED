@@ -1,5 +1,5 @@
 import { irReceiverNeedsDivider } from '../../state/peripherals/irModules'
-import { distanceSensorTransport } from '../../state/peripherals/distanceSensor'
+import { distanceEchoNeedsDivider, distanceSensorTransport } from '../../state/peripherals/distanceSensor'
 import { rs485NeedsReceiveDivider } from '../../state/peripherals/dmxTransceiver'
 
 /** Shared by the Build Diagram and Hardware pin captions. */
@@ -14,6 +14,8 @@ export function receiveDividerSource(kind: string, partId: unknown, transport?: 
   // A transceiver whose RO already swings to 3.3 V needs none.
   if (kind === 'dmx-input' && !rs485NeedsReceiveDivider(partId)) return null
   if (transport === 'i2c') return null
+  // A module whose Echo already swings to 3.3 V needs none either.
+  if (kind === 'distance-input' && !distanceEchoNeedsDivider(partId)) return null
   return SOURCES[kind] ?? null
 }
 

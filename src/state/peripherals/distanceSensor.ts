@@ -14,6 +14,19 @@ export function distanceSensorSpec(partId: unknown): PartDistanceSensorSpec | nu
   return partById(partIdOrDefault(partId, HCSR04_PART_ID))?.distanceSensor ?? null
 }
 
+/** An Echo line at or below this drives a 3.3 V input directly. */
+const ECHO_DIVIDER_ABOVE_V = 3.6
+
+/**
+ * Whether Echo must be divided before it reaches a 3.3 V GPIO. A module that
+ * declares no level is the classic 5 V HC-SR04. Dividing a 3.3 V Echo would
+ * leave about 2.2 V, below an ESP32's input-high threshold.
+ */
+export function distanceEchoNeedsDivider(partId: unknown): boolean {
+  const spec = distanceSensorSpec(partId)
+  return spec === null || (spec.echoVolts ?? 5) > ECHO_DIVIDER_ABOVE_V
+}
+
 /** The slider position (0-1) that stands for an object about half a metre away. */
 export function distancePreviewDefault(partId: unknown): number {
   const spec = distanceSensorSpec(partId)

@@ -117,7 +117,36 @@ LIBRARY_OVERLAYS_DIR = REPO / "src" / "build" / "parts" / "library"
 VOCABULARY_TS = REPO / "src" / "build" / "parts" / "manifest" / "vocabulary.ts"
 PART_TYPES_TS = REPO / "src" / "build" / "parts" / "partTypes.ts"
 
-PART_MANIFEST_VERSION = 1
+# Format 1 is what releases 1.0.0 to 1.0.5 read. A part that depends on a fact those
+# releases ignore is stamped with a later format, which they refuse as "needs a newer
+# app". The rules mirror src/build/parts/manifest/manifestVersion.ts, whose validator
+# refuses a manifest stamped lower than they say.
+FORMAT_1_NODE_ADDRESS = {
+    "environmentSensor": 0x77,
+    "lightSensor": 0x23,
+    "motionVectorSensor": 0x68,
+    "touchPad": 0x5A,
+    "powerMonitor": 0x40,
+    "pwmDriver": 0x40,
+    "distanceSensor": 0x29,
+}
+ECHO_DIVIDER_ABOVE_V = 3.6
+
+
+def required_manifest_version(manifest: dict) -> int:
+    """The lowest manifest format whose readers honour every fact `manifest` depends on."""
+    distance = manifest.get("distanceSensor")
+    if isinstance(distance, dict) and distance.get("interface") != "I2C":
+        echo = distance.get("echoVolts")
+        if isinstance(echo, (int, float)) and not isinstance(echo, bool) and echo <= ECHO_DIVIDER_ABOVE_V:
+            return 2
+    for block, node_address in FORMAT_1_NODE_ADDRESS.items():
+        spec = manifest.get(block)
+        if not isinstance(spec, dict) or not isinstance(spec.get("defaultI2cAddress"), int):
+            continue
+        if spec["defaultI2cAddress"] != node_address and node_address in (spec.get("i2cAddresses") or []):
+            return 2
+    return 1
 
 # What an overlay may carry. Everything else in a manifest is a measured fact
 # from the part's own part.json, and an overlay never overrides one.
@@ -355,7 +384,7 @@ def merge_overlay(entry: dict, overlay, category_ids: set[str], vocabulary: dict
         if "device" in keys and (not isinstance(value.get("device"), str) or not value["device"].strip()):
             raise OverlayError(f"{part_id}: {block}.device must name the chip")
 
-    merged = {"manifestVersion": PART_MANIFEST_VERSION}
+    merged = {"manifestVersion": 1}
     merged.update(entry)
     for key in OVERLAY_FIELDS:
         if key in overlay:
@@ -372,6 +401,7 @@ def merge_overlay(entry: dict, overlay, category_ids: set[str], vocabulary: dict
         # product fact: the overlay says how long the strip may be (`maxCount`).
         measured = {k: v for k, v in led_layout.items() if not (led_layout.get("form") == "strip" and k == "count")}
         merged["ledOutput"] = {**measured, **overlay["ledOutput"]}
+    merged["manifestVersion"] = required_manifest_version(merged)
     return merged
 
 

@@ -331,3 +331,19 @@ def test_a_strips_pictured_count_is_not_a_product_fact(importer, vocabulary):
 def test_an_ledoutput_block_names_only_known_keys(importer, vocabulary):
     with pytest.raises(importer.OverlayError, match="unknown field"):
         merge(importer, vocabulary, led_part(), led_overlay({"chipset": "WS2812B", "watts": 3}))
+
+
+@pytest.mark.parametrize("manifest, version", [
+    ({"distanceSensor": {"interface": "Trig/Echo", "echoVolts": 5}}, 1),
+    ({"distanceSensor": {"interface": "Trig/Echo"}}, 1),
+    ({"distanceSensor": {"interface": "Trig/Echo", "echoVolts": 3.3}}, 2),
+    ({"distanceSensor": {"interface": "I2C", "i2cAddresses": [0x29], "defaultI2cAddress": 0x29}}, 1),
+    ({"environmentSensor": {"i2cAddresses": [0x76, 0x77], "defaultI2cAddress": 0x77}}, 1),
+    ({"environmentSensor": {"i2cAddresses": [0x76, 0x77], "defaultI2cAddress": 0x76}}, 2),
+    # An address the node default cannot reach falls back to the part's own in every release.
+    ({"lightSensor": {"i2cAddresses": [0x10], "defaultI2cAddress": 0x10}}, 1),
+    ({"motionSensor": {"activeLevel": "high", "supplyVolts": 5}}, 1),
+])
+def test_a_part_is_stamped_with_the_format_its_facts_need(importer, manifest, version):
+    """Mirrors `requiredManifestVersion` in src/build/parts/manifest/manifestVersion.ts."""
+    assert importer.required_manifest_version(manifest) == version

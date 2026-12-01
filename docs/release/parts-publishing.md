@@ -12,8 +12,26 @@ published is in the [downloadable parts plan](../plans/downloadable-parts.md).
 1.0.0 to 1.0.4 shipped with no trusted key and no host
 (`TRUSTED_KEYS = []`, `PARTS_BASE_URL = ''`), with no runtime way to set
 either, so they can never download a part. The first release that can is the
-one after 1.0.4. The manifest format, envelope and client are unchanged since
-1.0.0, so from that release on every 1.x reads the same library.
+one after 1.0.4. The envelope and client are unchanged since 1.0.0.
+
+## Manifest formats
+
+Releases 1.0.0 to 1.0.5 read manifest format 1. They accept some facts and
+then ignore them, so a part that depends on one is stamped format 2 and those
+releases report it as "needs a newer app". The importer stamps the format from
+the part's own facts (`required_manifest_version` in
+`scripts/assets/import-part-assets.py`); nobody sets it by hand. The rules live
+in `src/build/parts/manifest/manifestVersion.ts`, and the app refuses a
+manifest stamped lower than they say. Format 2 so far means:
+
+- a Trig/Echo distance sensor whose `echoVolts` is 3.6 or less (format-1
+  releases divide every Echo line);
+- a part that ships on an I2C address other than the one a format-1 node
+  starts on, while also listing that address.
+
+A part that needs neither stays at format 1 and reaches every release that can
+download. A new part type or chip needs no rule: the type registry of an older
+release already refuses it.
 
 ## Host
 

@@ -20,6 +20,7 @@ import { useUploadStore } from '../../state/upload/uploadStore'
 import { sdSpiPinsForBoard } from '../../build/pins/sdPinDefaults'
 import { displayHasTouch } from '../../build/parts/partCatalogue'
 import { partOptionProperty } from '../../build/parts/partOptions'
+import { i2cAddressForNewPart } from '../../build/parts/partI2cAddress'
 import { isHardwareManagedSignalNodeType } from '../../build/hardware'
 import { outputForm, LED_OUTPUT_FORM_LABELS } from '../../state/output/ledOutputForm'
 import { automaticStereoVuLedCount, VU_LED_COUNT_CUSTOM_KEY } from '../../state/audio/stereoVuSizing'
@@ -38,6 +39,12 @@ import type { Connection } from '@xyflow/react'
 import type { NodeDefinition, StatusLevel } from '../../types'
 import type { PlacementBox } from './floatingPlacement'
 import type { BenchParts } from './useBenchParts'
+
+/** A part placed from the shelf answers on the address it ships strapped to, not the node default's. */
+function newPartAddress(nodeType: string, partId: unknown): { i2cAddress?: string } {
+  const i2cAddress = i2cAddressForNewPart(nodeType, partId)
+  return i2cAddress === undefined ? {} : { i2cAddress }
+}
 
 /** Input parts reached only through a library node: Audio's, the Clock's, DMX's and MIDI's providers. */
 const PROVIDER_PART_TYPES: ReadonlySet<string> = new Set([
@@ -147,6 +154,7 @@ export function inputPartActions({
           {
             ...resolveDefaultProperties(definition.type, definition.defaultProperties, boardProfile),
             ...(entry.properties ?? {}),
+            ...newPartAddress(entry.nodeType, entry.properties?.partId),
             ...bankRow,
           },
           assignedPins,
@@ -391,6 +399,7 @@ export function benchPartActions({
             boardProfile?.id ?? selectedFqbn,
           ),
           ...(moduleProperty && moduleId ? { [moduleProperty]: moduleId } : {}),
+          ...newPartAddress(entry.nodeType, moduleId),
           ...(entry.nodeType === 'PowerConverter' && moduleId
             ? { sourceVoltage: defaultSourceVoltageFor(moduleId) }
             : {}),

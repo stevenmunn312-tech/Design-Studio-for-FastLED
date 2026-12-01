@@ -81,7 +81,7 @@ import {
 } from '../state/peripherals/environmentSensor'
 import { DS18B20_PART_ID, formatPullUp, temperatureSensorSpec } from '../state/peripherals/temperatureSensor'
 import {
-  HCSR04_PART_ID, distanceSensorAddress, distanceSensorSpec, distanceSensorTransport, distanceSensorXshutPin, formatDistanceSensorAddress,
+  HCSR04_PART_ID, distanceEchoNeedsDivider, distanceSensorAddress, distanceSensorSpec, distanceSensorTransport, distanceSensorXshutPin, formatDistanceSensorAddress,
 } from '../state/peripherals/distanceSensor'
 import { KY023_PART_ID } from '../state/peripherals/joystick'
 import { KEYPAD_PART_ID, keypadColKeys, keypadColumnCount, keypadKeyCount, keypadRowCount, keypadRowKeys } from '../state/peripherals/keypad'
@@ -1760,7 +1760,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             transport,
             distanceRange: `${spec.minMm / 10} to ${spec.maxMm / 10} cm`,
             echoLevel: `${spec.echoVolts ?? 5} V`,
-            echoDivider: '1 kΩ / 2 kΩ',
+            ...(distanceEchoNeedsDivider(partId) ? { echoDivider: '1 kΩ / 2 kΩ' } : {}),
           },
           reasons: wired ? undefined : [`${physicalBoard?.label ?? 'The selected board'} does not have two free pins for Trig and Echo.`],
         }
