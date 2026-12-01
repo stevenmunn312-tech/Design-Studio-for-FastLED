@@ -120,6 +120,25 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
   ([Microsoft Store](docs/release/microsoft-store.md#submit)). Until then the
   Store still serves 1.0.4.
 
+## Next release: part types the library cannot reach yet
+
+Found 2026-12-01 while planning a library batch. Not scheduled: Steve does not
+want another release yet. Meanwhile the library adds parts of types that are
+already open.
+
+- [ ] `PotInput` and `ButtonBank` have no entry in
+  `src/build/parts/partTypes.ts`. Each draws one hard-coded generic module
+  (`POT_MODULE_FOOTPRINT_MM` and `BUTTON_MODULE_FOOTPRINT_MM` in
+  `src/build/hardware.ts`), so 1.0.0 to 1.0.5 report a downloaded pot or button
+  as "needs a newer version". Add both types, each with a manifest block (pot:
+  resistance, taper and ADC wiring; button: contact type, active level and
+  whether it needs a pull-up). Move today's generic modules into bundled
+  manifests, and extend `downloadableTypes.test.ts`. Pots and buttons can then
+  be published from that release on.
+- [ ] Check every hardware node type against `PART_TYPES` for further gaps in
+  the same release, starting with `TouchInput`, which has no part type of its
+  own.
+
 ## Halted 2026-11-23: release blocker
 
 **Do not submit or publish anything.** With Windows long-path support off

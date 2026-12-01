@@ -344,7 +344,8 @@ report "needs a newer version" for parts of a type they lack.
 | MOSFET power switch (`PowerSwitchOutput`) | in |
 | Darlington driver (`DarlingtonDriverOutput`) | in |
 | PWM driver, PCA9685 (`PwmDriverOutput`) | in |
-| Input controls (buttons, encoders, keypad, IR) | in |
+| Input controls (touch, encoders, joystick, keypad, IR) | in |
+| Push buttons (`ButtonBank`) and potentiometers (`PotInput`) | planned; see `todo.md` |
 | CAN (MCP2515 on SPI, transceiver on TWAI) | planned |
 | UART serial device | planned |
 | GPIO expander | planned |
