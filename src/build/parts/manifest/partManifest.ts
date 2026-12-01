@@ -10,6 +10,7 @@
 // The validator is the only door: nothing reads a manifest it has not passed.
 
 import { requiredManifestVersion } from './manifestVersion'
+import { pwmLedLoadBlockIssue } from './pwmLedLoadBlock'
 import { environmentSensorBlockIssue } from '../../../state/peripherals/environmentDevices'
 import type { ConverterPadsMm, PartCatalogueEntry } from '../partCatalogue'
 import { partTypeById, partTypeDrivesDevice, type PartTypeDefinition } from '../partTypes'
@@ -286,6 +287,10 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
   if (value.environmentSensor !== undefined && !errors.some((error) => error.startsWith('environmentSensor'))) {
     const issue = environmentSensorBlockIssue(value.environmentSensor)
     if (issue) errors.push(`environmentSensor: ${issue}`)
+  }
+  if (value.pwmLedLoad !== undefined && !errors.some((error) => error.startsWith('pwmLedLoad'))) {
+    const issue = pwmLedLoadBlockIssue(value.pwmLedLoad)
+    if (issue) errors.push(`pwmLedLoad: ${issue}`)
   }
   if (value.keypad !== undefined && !errors.some((error) => error.startsWith('keypad'))) {
     const issue = keypadBlockIssue(value.keypad)

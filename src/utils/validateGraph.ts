@@ -131,6 +131,9 @@ import {
 import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from '../state/peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import {
+  PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, powerSwitchLoad, pwmLoadIssues, pwmLoadPartId,
+} from '../state/peripherals/pwmLedLoad'
+import {
   environmentAddress, environmentAddressOptions, environmentMeasures, environmentSensorSpec, formatEnvironmentAddress,
 } from '../state/peripherals/environmentSensor'
 import { motionVectorAddress, motionVectorAddressOptions } from '../state/peripherals/motionVector'
@@ -2529,11 +2532,33 @@ function buzzerValidationIssues(nodes: StudioNode[], selectedFqbn: string): Grap
  * is told about against the band its limit can trip in. The electrical plan
  * reads the same limit band (`protectedSwitchLimit`), so the two never
  * disagree about whether a load fits.
+ *
+ * A plain LED strip the node names is judged here too, on any Power Switch:
+ * the same findings the plan reads (`pwmLoadIssues`).
  */
 export function protectedSwitchValidationIssues(nodes: StudioNode[], edges: StudioEdge[], selectedFqbn: string): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = []
   for (const node of nodes.filter((entry) => entry.data.nodeType === 'PowerSwitchOutput')) {
     const props = node.data.properties as Record<string, unknown>
+    // The plain LED strip the node names, against this board: the electrical plan's own findings.
+    const strip = powerSwitchLoad(props)
+    if (strip) {
+      for (const finding of pwmLoadIssues(props.partId, strip)) {
+        issues.push({
+          id: `${node.id}-strip-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
+          title: finding.title, message: finding.detail, fix: finding.fix,
+          nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: finding.id === 'board' ? PWM_LOAD_PART_PROPERTY : PWM_LOAD_LENGTH_PROPERTY,
+        })
+      }
+    } else if (pwmLoadPartId(props) !== '') {
+      issues.push({
+        id: `${node.id}-strip-unknown`, severity: 'warning', category: 'power',
+        title: 'The LED strip is a part this version does not have',
+        message: `${nodeLabel(node)} names the strip "${pwmLoadPartId(props)}", which is not in the parts library this version holds, so its voltage and current are not checked. The sketch is not affected.`,
+        fix: 'Download the strip from the parts library, or set LED strip to Not stated.',
+        nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_LOAD_PART_PROPERTY,
+      })
+    }
     const spec = protectedSwitchSpec(props.partId)
     const limit = protectedSwitchLimit(props)
     if (!spec || !limit) {

@@ -157,6 +157,7 @@ import {
 } from '../build/boards/integratedBoardHardware'
 import { displayHasTouch } from '../build/parts/partCatalogue'
 import { i2cAddressAfterPartChange } from '../build/parts/partI2cAddress'
+import { PWM_LOAD_PART_PROPERTY, pwmLedLoadSpec, pwmLoadType } from './peripherals/pwmLedLoad'
 import { DISPLAY_SOURCE_NODE_TYPES } from './displays/displaySignal'
 import { CUSTOM_DESIGN_LAYOUT, shownDesignId, asTransportDisplayLayout, transportLayoutForKind } from './displays/transportDisplay'
 import { designControlBundle } from './displays/designControlBundle'
@@ -5343,6 +5344,11 @@ function editNodePropertyAndSyncVu(
       && !Object.prototype.hasOwnProperty.call(updates, 'i2cAddress') && current.partId !== properties.partId) {
       const address = i2cAddressAfterPartChange(target.data.nodeType, current.partId, properties.partId, current.i2cAddress)
       if (address !== undefined) properties.i2cAddress = address
+    }
+    // A named strip decides the Power Switch's load type: a colour strip is an RGB strip load.
+    if (target?.data.nodeType === 'PowerSwitchOutput' && Object.prototype.hasOwnProperty.call(updates, PWM_LOAD_PART_PROPERTY)) {
+      const strip = pwmLedLoadSpec(properties[PWM_LOAD_PART_PROPERTY])
+      if (strip) properties.loadType = pwmLoadType(strip)
     }
     if (target?.data.nodeType === 'Math' && Object.prototype.hasOwnProperty.call(updates, 'mathOp')) {
       return retargetMathOperands(current, properties)

@@ -16,6 +16,7 @@ import {
   PROTECTED_SWITCH_FAULT_PIN_FALLBACK, PROTECTED_SWITCH_LIMIT_DEFAULT_A, PROTECTED_SWITCH_LOAD_DEFAULT_A,
   PROTECTED_SWITCH_LOAD_VOLTAGE_DEFAULT, PROTECTED_SWITCH_OUTPUTS, PROTECTED_SWITCH_POWER_GOOD_PIN_FALLBACK,
 } from '../../state/peripherals/powerSwitch'
+import { PWM_LOAD_LENGTH_DEFAULT_M } from '../../state/peripherals/pwmLedLoad'
 import { requireDefaultSpec } from '../../state/peripherals/partSpec'
 import { PCA9685_PART_ID, formatPwmDriverAddress, pwmDriverInputs, pwmDriverSpec } from '../../state/peripherals/pwmDriver'
 import { DEFAULT_RELAY_PART_ID, relayInputs } from '../../state/peripherals/relayModule'
@@ -392,6 +393,11 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
     defaultProperties: {
       partId: DEFAULT_POWER_SWITCH_PART_ID,
       loadType: 'channels',
+      // The plain LED strip on the channels, when it is a catalogue part, and how
+      // much of it is fitted (state/peripherals/pwmLedLoad.ts). Empty means the
+      // load is not stated, which is every node saved before the setting existed.
+      loadPartId: '',
+      loadLengthM: PWM_LOAD_LENGTH_DEFAULT_M,
       color: POWER_SWITCH_RGB_COLOR_DEFAULT,
       brightness: POWER_SWITCH_RGB_BRIGHTNESS_DEFAULT,
       ...Object.fromEntries(ALL_POWER_SWITCH_CHANNELS.flatMap((channel) => [

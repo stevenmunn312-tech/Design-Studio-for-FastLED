@@ -1344,6 +1344,14 @@ it and `partOrigin(id)` says where a part came from.
   `useBenchParts` never draws a node that names a part as another part: no entry, no picture.
   `partRenderForNodeType` follows the same rule; only the button bank, potentiometer and encoder
   module (no catalogue entry) keep a bundled picture.
+- **A load that is not a node is an accessory part with its own plan file.** A Power Switch's
+  plain LED strip is `loadPartId` plus `loadLengthM`, read through `powerSwitchLoad`; its
+  findings are `pwmLoadIssues`, read by both Graph Health and `planPwmLoads`, as the protected
+  switch's are by `protectedSwitchPlan.ts`. An accessory part is filed under its node's type
+  with `accessoryBlocks`, kept out of the board menu by `isOffered` in `partOptions.ts`, and
+  named in `ACCESSORY_PART_PROPERTIES` (`signedParts.ts`) so a save carries it. A module that
+  both `powerSwitch.ts` and the strip code need goes in `pwmLedLoad.ts`, which imports
+  `powerSwitch.ts` and never the reverse.
 - **`touch` is a pin capability, never assumed.** `boardPins({ touch })` lists the chip's own
   touch pads (ESP32, S2, S3 only); `pinSupports` and `pinCan` answer false for a pin with no
   capability list, unlike the digital roles. A Touch Button part carries `touchSensor` (a

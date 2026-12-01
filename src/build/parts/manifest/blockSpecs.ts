@@ -4,6 +4,7 @@
 // every bundled part against these, so a drift between the two fails there.
 
 import { KEYPAD_MAX_COLUMNS, KEYPAD_MAX_ROWS } from './keypadBlock'
+import { PWM_LED_LOAD_CHANNELS, PWM_LED_LOAD_SUPPLY_VOLTS } from './pwmLedLoadBlock'
 import { arr, bool, int, nullable, num, obj, oneOf, opt, record, str, tuple, type FieldSpec } from './fieldSpec'
 
 const positive = () => num({ min: 0 })
@@ -127,6 +128,16 @@ export const PART_BLOCK_SPECS = {
         maxAmps: num({ min: 0.001 }),
       }),
     })),
+  }),
+  // A plain (non-addressable) LED strip, the load a Power Switch dims. `wattsPerMeter` is with
+  // every channel fully on. `maxRunM` is the longest run one feed lights evenly. The order of
+  // `channels` is checked by `pwmLedLoadBlockIssue`.
+  pwmLedLoad: obj({
+    channels: arr(oneOf(...PWM_LED_LOAD_CHANNELS), 1, 5),
+    supplyVolts: oneOf(...PWM_LED_LOAD_SUPPLY_VOLTS),
+    wattsPerMeter: num({ min: 0.1, max: 200 }),
+    cutMm: opt(num({ min: 1, max: 2000 })),
+    maxRunM: opt(num({ min: 0.1, max: 50 })),
   }),
   pdTrigger: obj({
     protocols: str(),

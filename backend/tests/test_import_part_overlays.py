@@ -349,3 +349,9 @@ def test_an_ledoutput_block_names_only_known_keys(importer, vocabulary):
 def test_a_part_is_stamped_with_the_format_its_facts_need(importer, manifest, version):
     """Mirrors `requiredManifestVersion` in src/build/parts/manifest/manifestVersion.ts."""
     assert importer.required_manifest_version(manifest) == version
+
+
+def test_a_plain_led_strip_or_a_touch_electrode_is_format_two(importer):
+    assert importer.required_manifest_version({"pwmLedLoad": {"channels": ["r", "g", "b"], "supplyVolts": 12}}) == 2
+    assert importer.required_manifest_version({"touchElectrode": {"thresholdPercent": 20}}) == 2
+    assert "pwmLedLoad" in importer.OVERLAY_BLOCKS and "touchElectrode" in importer.OVERLAY_BLOCKS

@@ -19,6 +19,9 @@ share link, migrating it where a shape has changed.
   that names no product can be set to 5, 12 or 24 V.
 - LED chipsets WS2813, WS2814 (24 V RGBW), WS2818, UCS1903B and UCS2903.
 - A converter that makes a 12 V LED rail from a 24 V supply.
+- Power Switch can name the plain LED strip it drives and its length. The
+  Build Diagram checks the strip against the switch board and sizes its
+  supply, fuse and wire.
 - Environment Sensor reads a BMP280, AHT20 or AHT21, and the SHT3x and SHT4x
   families, as well as the BME280.
 - Light Sensor reads a VEML7700 or TSL2591, Power Monitor an INA260, and the
@@ -33,6 +36,8 @@ share link, migrating it where a shape has changed.
 ### Fixed
 
 - A distance sensor whose Echo is already 3.3 V no longer gets a divider.
+- A project keeps a downloaded data link or level shifter when it is saved or
+  shared; only a node's main part was carried before.
 - Power cover across supplies at different voltages is compared as power. It
   used to add their amps, and ignored supplies above the lowest LED voltage.
 

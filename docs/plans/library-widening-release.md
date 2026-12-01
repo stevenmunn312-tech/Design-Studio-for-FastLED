@@ -175,13 +175,38 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
 
 ### D. Non-addressable PWM strips
 
-Block `pwmLedLoad`: `channels` (roles from w, cw, ww, r, g, b), `supplyVolts`,
-`wattsPerMeter`, `cutMm`. Filed as an accessory block of `PowerSwitchOutput`
-(the way `levelShifter` is filed under `MatrixOutput`) and also selectable on
-`PwmDriverOutput` and `DarlingtonDriverOutput`. The node gains `loadPartId` and
-`loadLengthM`; `loadType` grows to mono, cct, rgb, rgbw, rgbcct. The load joins
-the supply, fuse and wire sizing of workstream C at its own voltage, and Graph
-Health checks it against the switch's continuous current.
+*(Done on the Power Switch.)* A plain LED strip is a part with a `pwmLedLoad`
+block: `channels` (r, g, b first, then w, or cw and ww), `supplyVolts`,
+`wattsPerMeter`, and optional `cutMm` and `maxRunM`. It is filed under
+`PowerSwitchOutput` as an accessory, the way `levelShifter` is under
+`MatrixOutput`, is never offered as a board, and is manifest format 2. The
+node names it in `loadPartId` with the length fitted in `loadLengthM`
+(`src/state/peripherals/pwmLedLoad.ts`).
+
+- The strip's leads take the board's channels in order, so no new load type
+  was needed: a colour strip puts the node on the existing RGB strip load and
+  its white follows on channel 4; a single white or a cool and warm pair are
+  plain channels. Choosing a strip sets the load type; it is the strip's
+  while one is named.
+- `pwmLoadIssues` is the one list Graph Health and the electrical plan read:
+  the board has a channel for each lead, the rail is inside the board's range,
+  one channel's share of the current is inside its rating (with the length
+  that would fit), and the run is not past `maxRunM`.
+- The plan says what the strip's own supply, fuse and feed wire must be
+  (`build/power/pwmLoadPlan.ts`). The sketch is unchanged.
+- Saves now carry a node's accessory parts (data link, level shifter, strip),
+  so a downloaded one opens on another machine.
+
+Not done:
+
+- The strip is advice beside the LED zones, not a zone. A supply the user
+  enters is not checked against it, and a strip sharing the LED supply is not
+  added to that supply's load.
+- A strip's current is split evenly between its channels. A strip whose white
+  draws more than a colour needs watts for each channel.
+- `PwmDriverOutput` (PCA9685) and `DarlingtonDriverOutput` cannot name a strip.
+- One strip to a node. Two strips on one four-channel board need two nodes.
+- No strip part is published: the first needs assets.
 
 ### E. Pin providers
 

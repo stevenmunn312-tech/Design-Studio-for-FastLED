@@ -1,0 +1,243 @@
+// A plain LED strip on a Power Switch: a library part the node names, checked
+// against the switch board and sized for its own supply. The sketch is untouched.
+import { afterEach, describe, expect, it } from 'vitest'
+import { boardProfileById } from '../../../build/boards/boardProfiles'
+import { ensureBuildProfile } from '../../../build/buildProfile'
+import { buildHardwareManifest } from '../../../build/hardwareManifest'
+import { pwmLedLoadBlockIssue } from '../../../build/parts/manifest/pwmLedLoadBlock'
+import { requiredManifestVersion } from '../../../build/parts/manifest/manifestVersion'
+import { validatePartManifest, type PartManifest } from '../../../build/parts/manifest/partManifest'
+import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
+import { registerParts, resetRegisteredPartsForTests } from '../../../build/parts/partCatalogue'
+import { partOptionsFor } from '../../../build/parts/partOptions'
+import { collectSavedParts } from '../../../build/parts/signedParts'
+import { calculateElectricalPlan } from '../../../build/power/electricalPlan'
+import { pwmLoadSizing } from '../../../build/power/pwmLoadPlan'
+import { generateCpp } from '../../../codegen/cppGenerator'
+import { protectedSwitchValidationIssues } from '../../../utils/validateGraph'
+import { useGraphStore, type StudioNode } from '../../graphStore'
+import { isPropertyEnabled, libraryDefaults, NODE_LIBRARY, propertyOptions, selectOptionLabel } from '../../nodeLibrary'
+import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../player/buttonBank'
+import { powerSwitchLoad, pwmLoadFitsSwitch, pwmLoadIssues, pwmLoadOptions, pwmLoadType } from '../pwmLedLoad'
+
+afterEach(() => resetRegisteredPartsForTests())
+
+const FOUR_CHANNEL = 'yynmos-4-lr7843-mosfet-module' // 7-28 V, 5 A a channel, dimmable
+const ONE_CHANNEL = 'lr7843-mosfet-module'           // 6-28 V, 15 A, dimmable
+const MOSFETTI = 'monkmakes-mosfetti'                // 3-16 V, 2 A a channel
+
+function strip(partId: string, channels: string[], supplyVolts: number, wattsPerMeter: number, extra: Record<string, number> = {}): PartManifest {
+  return {
+    manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId, label: `Test ${partId}`, partTypes: ['PowerSwitchOutput'],
+    categories: [], verification: 'reviewed', sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+    dimensionsMm: { width: 100, height: 10 }, supplyRail: 'none',
+    pwmLedLoad: { channels, supplyVolts, wattsPerMeter, ...extra },
+  } as unknown as PartManifest
+}
+
+const RGB12 = strip('test-rgb-strip-12v', ['r', 'g', 'b'], 12, 14.4, { maxRunM: 5 })
+const RGBW24 = strip('test-rgbw-strip-24v', ['r', 'g', 'b', 'w'], 24, 19.2)
+const WHITE24 = strip('test-white-strip-24v', ['w'], 24, 9.6)
+const CCT24 = strip('test-cct-strip-24v', ['cw', 'ww'], 24, 14.4)
+const ALL = [RGB12, RGBW24, WHITE24, CCT24]
+
+function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
+  const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
+  return {
+    id, type: 'studioNode', position: { x: 0, y: 0 },
+    data: {
+      label: definition.label, nodeType, category: definition.category,
+      properties: { ...libraryDefaults(nodeType), ...properties }, inputs: definition.inputs, outputs: definition.outputs,
+    },
+  } as unknown as StudioNode
+}
+const board = () => node('board', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' })
+const S3 = 'esp32:esp32:esp32s3'
+
+function planFor(nodes: StudioNode[]) {
+  const exactBoard = boardProfileById('espressif-esp32-s3-devkitc-1')
+  const manifest = buildHardwareManifest([board(), ...nodes], [], S3)
+  return { manifest, plan: calculateElectricalPlan(manifest, ensureBuildProfile({ version: 1 }), exactBoard) }
+}
+
+describe('a plain LED strip as a part', () => {
+  it('is filed under the Power Switch as its load, never as a board to choose', () => {
+    for (const manifest of ALL) expect(validatePartManifest(manifest, 'downloaded').status, manifest.partId).toBe('ok')
+    registerParts(ALL, 'downloaded')
+    const boards = partOptionsFor('PowerSwitchOutput').map((option) => option.id)
+    expect(boards).toContain(FOUR_CHANNEL)
+    for (const manifest of ALL) expect(boards).not.toContain(manifest.partId)
+  })
+
+  it('lists its leads colour first, then one white or a tunable pair', () => {
+    expect(pwmLedLoadBlockIssue(RGBW24.pwmLedLoad)).toBeNull()
+    expect(pwmLedLoadBlockIssue({ channels: ['g', 'r', 'b'] })).toMatch(/r, g, b first/)
+    expect(pwmLedLoadBlockIssue({ channels: ['r', 'g'] })).toMatch(/r, g, b first/)
+    expect(pwmLedLoadBlockIssue({ channels: ['w', 'r', 'g', 'b'] })).toMatch(/r, g, b first/)
+    expect(pwmLedLoadBlockIssue({ channels: ['r', 'g', 'b', 'w', 'cw'] })).toMatch(/w alone, or cw then ww/)
+    expect(pwmLedLoadBlockIssue({ channels: ['ww', 'cw'] })).toMatch(/cw then ww/)
+    expect(pwmLedLoadBlockIssue({ channels: ['w', 'w'] })).toMatch(/twice/)
+    expect(validatePartManifest(strip('test-bad', ['b', 'g', 'r'], 12, 10), 'downloaded').status).toBe('invalid')
+    expect(validatePartManifest(strip('test-36', ['w'], 36, 10), 'downloaded').status).toBe('invalid')
+  })
+
+  it('needs manifest format 2, and cannot also be a switch board', () => {
+    expect(requiredManifestVersion(RGB12 as unknown as Record<string, unknown>).version).toBe(2)
+    const low = validatePartManifest({ ...RGB12, manifestVersion: 1 }, 'downloaded')
+    expect(low.status === 'invalid' && low.errors.join('\n')).toContain('needs format 2')
+    registerParts(ALL, 'downloaded')
+    const both = { ...RGB12, mosfet: { channels: 1, device: 'X', trigger: 'active-high', loadSupply: '', continuousCurrent: '', optoIsolated: false, flybackDiode: false } }
+    expect(validatePartManifest(both, 'downloaded').status).toBe('invalid')
+  })
+})
+
+describe('naming a strip on the node', () => {
+  it('offers only the strips the board can carry', () => {
+    registerParts(ALL, 'downloaded')
+    expect(pwmLoadOptions(FOUR_CHANNEL)).toEqual(ALL.map((manifest) => manifest.partId))
+    // One channel: a single white, nothing with more leads.
+    expect(pwmLoadOptions(ONE_CHANNEL)).toEqual(['test-white-strip-24v'])
+    expect(pwmLoadFitsSwitch('mikroe-efuse-5-click', WHITE24.pwmLedLoad!)).toBe(false)
+    expect(propertyOptions('PowerSwitchOutput', 'loadPartId', { partId: ONE_CHANNEL })).toEqual(['', 'test-white-strip-24v'])
+    // A strip saved on a board that cannot carry it stays in the list, so the field shows it.
+    expect(propertyOptions('PowerSwitchOutput', 'loadPartId', { partId: ONE_CHANNEL, loadPartId: 'test-rgb-strip-12v' }))
+      .toEqual(['', 'test-white-strip-24v', 'test-rgb-strip-12v'])
+    expect(selectOptionLabel('PowerSwitchOutput', 'loadPartId', '')).toBe('Not stated')
+    expect(selectOptionLabel('PowerSwitchOutput', 'loadPartId', 'test-rgb-strip-12v')).toBe('Test test-rgb-strip-12v')
+  })
+
+  it('shows the length only with a strip, and lets the strip decide the load type', () => {
+    registerParts(ALL, 'downloaded')
+    const none = { partId: FOUR_CHANNEL }
+    expect(isPropertyEnabled('PowerSwitchOutput', 'loadPartId', none)).toBe(true)
+    expect(isPropertyEnabled('PowerSwitchOutput', 'loadLengthM', none)).toBe(false)
+    expect(isPropertyEnabled('PowerSwitchOutput', 'loadType', none)).toBe(true)
+    const named = { partId: FOUR_CHANNEL, loadPartId: 'test-rgb-strip-12v' }
+    expect(isPropertyEnabled('PowerSwitchOutput', 'loadLengthM', named)).toBe(true)
+    expect(isPropertyEnabled('PowerSwitchOutput', 'loadType', named)).toBe(false)
+    expect(isPropertyEnabled('PowerSwitchOutput', 'loadPartId', { partId: 'mikroe-efuse-5-click' })).toBe(false)
+    expect(pwmLoadType(RGBW24.pwmLedLoad!)).toBe('rgb')
+    expect(pwmLoadType(CCT24.pwmLedLoad!)).toBe('channels')
+  })
+
+  it('puts the node on an RGB strip load when a colour strip is chosen, and back for a white one', () => {
+    registerParts(ALL, 'downloaded')
+    useGraphStore.setState({ nodes: [node('sw', 'PowerSwitchOutput', { partId: FOUR_CHANNEL })], edges: [] })
+    const props = () => useGraphStore.getState().nodes[0].data.properties
+    expect(props().loadType).toBe('channels')
+    useGraphStore.getState().updateNodeProperty('sw', 'loadPartId', 'test-rgbw-strip-24v')
+    expect(props()).toMatchObject({ loadPartId: 'test-rgbw-strip-24v', loadType: 'rgb' })
+    useGraphStore.getState().updateNodeProperty('sw', 'loadPartId', 'test-cct-strip-24v')
+    expect(props().loadType).toBe('channels')
+    // Clearing the strip leaves the load type where it was: it is the user's again.
+    useGraphStore.getState().updateNodeProperty('sw', 'loadPartId', '')
+    expect(props().loadType).toBe('channels')
+  })
+
+  it('travels in the save with the node that names it', () => {
+    registerParts(ALL, 'downloaded')
+    const parts = collectSavedParts([node('sw', 'PowerSwitchOutput', { partId: FOUR_CHANNEL, loadPartId: 'test-rgb-strip-12v' })])
+    expect(Object.keys(parts).sort()).toEqual(['test-rgb-strip-12v', FOUR_CHANNEL].sort())
+    expect(Object.keys(collectSavedParts([node('sw', 'PowerSwitchOutput', { partId: FOUR_CHANNEL })]))).toEqual([FOUR_CHANNEL])
+  })
+})
+
+describe('the strip against its switch board', () => {
+  it('totals the draw from watts a metre and length, shared between the channels', () => {
+    registerParts(ALL, 'downloaded')
+    const load = powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!
+    expect(load).toMatchObject({ volts: 12, watts: 72, amps: 6, channelAmps: 2 })
+    expect(powerSwitchLoad({ loadPartId: '' })).toBeNull()
+    expect(powerSwitchLoad({ loadPartId: 'no-such-strip' })).toBeNull()
+    // Length is held to what the field allows.
+    expect(powerSwitchLoad({ loadPartId: 'test-white-strip-24v', loadLengthM: 900 })!.lengthM).toBe(50)
+  })
+
+  it('passes a strip inside the board\'s voltage and current', () => {
+    registerParts(ALL, 'downloaded')
+    expect(pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!)).toEqual([])
+  })
+
+  it('refuses a rail the board cannot switch', () => {
+    registerParts(ALL, 'downloaded')
+    // The Mosfetti switches 3 to 16 V.
+    const [issue] = pwmLoadIssues(MOSFETTI, powerSwitchLoad({ loadPartId: 'test-rgbw-strip-24v', loadLengthM: 1 })!)
+    expect(issue).toMatchObject({ id: 'voltage', blocking: true })
+    expect(issue.detail).toBe('Test test-rgbw-strip-24v runs from 24 V, and this board switches 3 to 16 V.')
+  })
+
+  it('refuses more current than a channel switches, and says how much strip fits', () => {
+    registerParts(ALL, 'downloaded')
+    // 30 m of 14.4 W/m at 12 V is 36 A, 12 A a channel; the board switches 5 A a channel.
+    const [issue] = pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 30 })!)
+      .filter((entry) => entry.id === 'current')
+    expect(issue).toMatchObject({ blocking: true })
+    expect(issue.detail).toContain('draws 12.0 A a channel at full brightness, and this board switches 5.0 A a channel')
+    // 5 A x 3 channels x 12 V / 14.4 W/m = 12.5 m.
+    expect(issue.fix).toBe('Fit 12.5 m or less on this board, or split the strip across two switch boards.')
+  })
+
+  it('warns past the run one feed lights evenly', () => {
+    registerParts(ALL, 'downloaded')
+    const issues = pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 8 })!)
+    expect(issues).toEqual([expect.objectContaining({ id: 'run', blocking: false })])
+  })
+
+  it('refuses a strip with more leads than the board has channels', () => {
+    registerParts(ALL, 'downloaded')
+    const [issue] = pwmLoadIssues(ONE_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 1 })!)
+    expect(issue).toMatchObject({ id: 'board', blocking: true })
+  })
+})
+
+describe('the plan and Graph Health for a strip', () => {
+  const switchNode = (extra: Record<string, unknown>) =>
+    node('sw', 'PowerSwitchOutput', { partId: FOUR_CHANNEL, signalPin: 4, signal2Pin: 5, signal3Pin: 6, signal4Pin: 7, ...extra })
+
+  it('lists the strip on the Build Diagram and sizes its supply, fuse and wire', () => {
+    registerParts(ALL, 'downloaded')
+    const { manifest, plan } = planFor([switchNode({ loadType: 'rgb', loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })])
+    const item = manifest.items.find((entry) => entry.kind === 'power-switch-output')!
+    expect(item.facts).toMatchObject({
+      loadPartId: 'test-rgb-strip-12v', loadLengthM: 5, strip: '5 m of Test test-rgb-strip-12v', stripRail: '12 V',
+      stripDraw: '6.0 A at full brightness (72 W), 2.0 A a channel',
+    })
+    expect(plan.blockers.filter((issue) => issue.id.includes(':strip-'))).toEqual([])
+    const advice = plan.recommendations.find((line) => line.includes('Test test-rgb-strip-12v'))!
+    // 6 A with 20% headroom; a fuse loaded to 75% at most.
+    expect(advice).toContain('draws 6 A at 12 V with every channel full (72 W)')
+    expect(advice).toMatch(/Give it a 12 V supply rated \d+(\.\d)? A or more, a \d+(\.\d)? A fuse on the strip's \+ lead, and AWG \d+ wire/)
+    expect(advice).toContain('is not counted with theirs')
+    expect(pwmLoadSizing('x', powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!)).toBe(advice.replace(/^[^:]+/, 'x'))
+  })
+
+  it('blocks the build and raises a Graph Health error for the same finding', () => {
+    registerParts(ALL, 'downloaded')
+    const over = switchNode({ loadType: 'rgb', loadPartId: 'test-rgb-strip-12v', loadLengthM: 30 })
+    const { plan } = planFor([over])
+    expect(plan.blockers.map((issue) => issue.id)).toContain('power-switch-output:sw:strip-current')
+    const health = protectedSwitchValidationIssues([board(), over], [], S3).filter((issue) => issue.id.startsWith('sw-strip-'))
+    expect(health.map((issue) => [issue.id, issue.severity, issue.propertyKey]))
+      .toEqual(expect.arrayContaining([['sw-strip-current', 'error', 'loadLengthM']]))
+  })
+
+  it('warns about a strip this version does not have, without holding the node', () => {
+    const health = protectedSwitchValidationIssues([board(), switchNode({ loadPartId: 'strip-from-a-newer-library' })], [], S3)
+    expect(health.find((issue) => issue.id === 'sw-strip-unknown')).toMatchObject({ severity: 'warning', propertyKey: 'loadPartId' })
+  })
+
+  it('says nothing for a node that names no strip', () => {
+    const { manifest, plan } = planFor([switchNode({})])
+    expect(manifest.items.find((entry) => entry.kind === 'power-switch-output')!.facts).not.toHaveProperty('strip')
+    expect(plan.recommendations.some((line) => line.includes('every channel full'))).toBe(false)
+  })
+
+  it('leaves the sketch exactly as it was', () => {
+    registerParts(ALL, 'downloaded')
+    const sketch = (extra: Record<string, unknown>) => generateCpp(
+      [board(), node('button', 'ButtonBank', { buttons: singleButtonRow(15) }), switchNode({ loadType: 'rgb', ...extra })],
+      [{ id: 'e', source: 'button', sourceHandle: FIRST_BUTTON_HANDLE, target: 'sw', targetHandle: 'on' }] as never,
+    )
+    expect(sketch({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })).toBe(sketch({}))
+  })
+})

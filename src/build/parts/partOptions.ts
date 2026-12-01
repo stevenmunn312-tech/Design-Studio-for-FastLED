@@ -235,7 +235,9 @@ const BUNDLED_PART_OPTIONS: Record<string, PartOptionConfig> = {
  * amplifier facts, so it is not an amplifier to choose.
  */
 function isOffered(nodeType: string, manifest: PartManifest): boolean {
-  const block = nodeType === 'PowerAmplifier' ? 'powerAmp' : nodeType === 'MatrixOutput' ? 'ledOutput' : undefined
+  const block = nodeType === 'PowerAmplifier' ? 'powerAmp' : nodeType === 'MatrixOutput' ? 'ledOutput'
+    // A plain LED strip is the switch's load, not a board to choose.
+    : nodeType === 'PowerSwitchOutput' ? 'mosfet' : undefined
   return block === undefined || manifest[block] !== undefined
 }
 

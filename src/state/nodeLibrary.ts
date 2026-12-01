@@ -27,6 +27,9 @@ import { MAX_PIN_NUMBER, NO_PIN, type GpioCapability } from '../build/boards/boa
 import { touchButtonTransport } from './peripherals/touchButton'
 import { CLOCKED_DATA_RATES_MHZ, dataRateOptionsMhz } from '../build/ledDrivers'
 import { ledRailOptionsVolts } from '../build/power/ledRail'
+import {
+  PWM_LOAD_LENGTH_M, PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, powerSwitchLoad, pwmLoadOptions, pwmLoadPartId,
+} from './peripherals/pwmLedLoad'
 import { ledOutputSupplyVolts } from '../build/controllerSettings'
 import { LED_OUTPUT_SUPPLY_VOLTS } from '../build/parts/manifest/ledOutputBlock'
 import { EASE_PICKER_TYPES, SWEEP_EASE_TYPES } from '../nodes/math/easing'
@@ -83,7 +86,7 @@ import { relayChannelPropertyEnabled, relayMaxPinKeys } from './peripherals/rela
 import {
   ALL_POWER_SWITCH_CHANNELS, POWER_SWITCH_LOAD_TYPES, POWER_SWITCH_LOAD_TYPE_LABELS, PROTECTED_SWITCH_I2C_PIN_KEYS,
   PROTECTED_SWITCH_INPUT_PIN_KEYS, PROTECTED_SWITCH_PART_ID, powerSwitchPropertyEnabled, powerSwitchPropertyLabel,
-  protectedSwitchLimitBoundsA,
+  protectedSwitchLimitBoundsA, protectedSwitchSpec,
 } from './peripherals/powerSwitch'
 import { PRESENCE_RX_PIN_KEY } from './peripherals/presenceSensor'
 import { BUZZER_PITCH_MAX_HZ, BUZZER_PITCH_MIN_HZ, buzzerIsPassive } from './peripherals/buzzer'
@@ -1428,6 +1431,9 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
   Contactor: MAINS_CIRCUIT_META,
   PowerSwitchOutput: {
     loadType: { control: 'select', options: [...POWER_SWITCH_LOAD_TYPES], labels: POWER_SWITCH_LOAD_TYPE_LABELS },
+    // Empty is "not stated"; `propertyOptions` lists the strips this board can carry.
+    loadPartId: { control: 'select', options: [''] },
+    loadLengthM: { control: 'slider', ...PWM_LOAD_LENGTH_M, entry: 'number' },
     brightness: N01,
     ...Object.fromEntries(ALL_POWER_SWITCH_CHANNELS.flatMap((channel) => [
       [channel.pinKey, { control: 'slider' as const, min: 0, max: MAX_PIN_NUMBER, step: 1 }],
@@ -1919,6 +1925,7 @@ export function selectOptionLabel(nodeType: string, key: string, option: string)
   // Accessory parts read as the part's own name; the empty link is ordinary wiring.
   if (nodeType === 'MatrixOutput' && key === 'dataLinkPartId') return option === '' ? 'Direct' : dataLinkLabel(option)
   if (nodeType === 'Board' && key === 'levelShifterPartId') return partById(option)?.label ?? option
+  if (nodeType === 'PowerSwitchOutput' && key === PWM_LOAD_PART_PROPERTY) return option === '' ? 'Not stated' : partById(option)?.label ?? option
   const bundled = BUNDLED_TITLES[nodeType]
   if (bundled?.prop === key && bundled.labels[option]) {
     const prefix = sharedTitlePrefix(nodeType)
@@ -2019,6 +2026,12 @@ export function propertyOptions(
   }
   if (nodeType === 'MatrixOutput' && key === 'dataRateMhz') {
     return dataRateOptionsMhz(String(properties.chipset ?? 'WS2812B')).map(String)
+  }
+  // A saved strip this board cannot carry, or this version lacks, stays listed so the field shows it.
+  if (nodeType === 'PowerSwitchOutput' && key === PWM_LOAD_PART_PROPERTY) {
+    const saved = pwmLoadPartId(properties)
+    const offered = pwmLoadOptions(properties.partId)
+    return ['', ...offered, ...(SELECT_ID_SHAPE.test(saved) && saved !== '' && !offered.includes(saved) ? [saved] : [])]
   }
   if (nodeType === 'MatrixOutput' && key === 'supplyVolts') {
     // A named product shows its own rail, whatever its chipset is usually sold at.
@@ -3558,6 +3571,8 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
   },
   PowerSwitchOutput: {
     loadType: 'Channels drives each channel as its own load. RGB strip drives a plain RGB strip on channels 1 to 3 from one colour; any later channel stays its own.',
+    loadPartId: 'The plain LED strip on the channels, from the parts library. The Build Diagram then checks its voltage and current against this board and sizes its supply, fuse and wire. A colour strip sets Load to RGB strip. It does not change the sketch.',
+    loadLengthM: 'How many metres of the strip are fitted. The strip\'s watts a metre times this is the load the plan sizes for.',
     color: 'The strip\'s colour while nothing is wired into Color.',
     brightness: 'Dims the whole strip, 0 off to 1 the colour at full.',
     signalPin: 'The GPIO wired to the module\'s PWM/SIG input for channel 1. High turns the load on.',
@@ -4361,6 +4376,8 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   },
   PowerSwitchOutput: {
     loadType: 'load',
+    loadPartId: 'LED strip',
+    loadLengthM: 'strip length (m)',
     faultPin: 'FLT',
     powerGoodPin: 'PGD',
     sdaPin: 'SDA',
@@ -5574,7 +5591,14 @@ export function isPropertyEnabled(
   if (nodeType === 'PatternMaster' && RADIO_GROUP_KEYS.has(key)) return properties.musicSource === 'Internet Radio'
   // A channel the selected board does not have has no pin to wire and no load to dim.
   // The load choice needs a board that can carry a strip; a strip channel keeps its pin but not its Level.
-  if (nodeType === 'PowerSwitchOutput') return powerSwitchPropertyEnabled(key, properties)
+  if (nodeType === 'PowerSwitchOutput') {
+    // A protected switch states its load in amps; every other board may name a strip.
+    if (key === PWM_LOAD_PART_PROPERTY) return protectedSwitchSpec(properties.partId) === null
+    if (key === PWM_LOAD_LENGTH_PROPERTY) return powerSwitchLoad(properties) !== null
+    // A named strip decides the load type: a colour strip is an RGB strip load.
+    if (key === 'loadType' && powerSwitchLoad(properties) !== null) return false
+    return powerSwitchPropertyEnabled(key, properties)
+  }
   if (nodeType === 'RelayOutput') return relayChannelPropertyEnabled(key, properties.partId)
   if (nodeType === 'KeypadInput') return keypadPinPropertyEnabled(key, properties.partId)
   // Only a passive buzzer has a pitch to set; an active one's is its own.

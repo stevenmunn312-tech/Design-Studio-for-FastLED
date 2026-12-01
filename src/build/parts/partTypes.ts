@@ -88,7 +88,9 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // A contactor carries no signal: a relay or Power Switch channel drives its coil, and the
   // AC plan reads its `contactor` coil and `mainsSwitch` ratings (build/power/mainsBanks.ts).
   type({ nodeType: 'Contactor', block: 'contactor', requiredBlocks: ['mainsSwitch'], downloadable: true }),
-  type({ nodeType: 'PowerSwitchOutput', block: 'mosfet', downloadable: true }),
+  // A plain LED strip (`pwmLedLoad`) is filed under the type as the switch's load, named by the
+  // node's `loadPartId`. It is an accessory: only a part with `mosfet` is offered as the board.
+  type({ nodeType: 'PowerSwitchOutput', block: 'mosfet', accessoryBlocks: ['pwmLedLoad'], downloadable: true }),
   type({ nodeType: 'DarlingtonDriverOutput', block: 'driverChip', deviceField: 'device', devices: ['ULN2803A'], downloadable: true }),
   type({ nodeType: 'PwmDriverOutput', block: 'pwmDriver', deviceField: 'device', devices: ['PCA9685'], downloadable: true }),
   type({ nodeType: 'CoolingFanOutput', block: 'fan', downloadable: true }),

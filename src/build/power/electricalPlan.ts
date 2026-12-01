@@ -26,6 +26,7 @@ import {
 import { batteryOutputConverterSpec, batteryModuleSpec, protectionPads } from '../../state/peripherals/battery'
 import { batterySourceFor, planBattery, type BatteryPlan } from './batteryPlan'
 import { planProtectedSwitches } from './protectedSwitchPlan'
+import { planPwmLoads } from './pwmLoadPlan'
 import {
   planSourceLabel,
   planSourceSizingVoltage,
@@ -1250,6 +1251,10 @@ export function calculateElectricalPlan(
   const protectedSwitchResult = planProtectedSwitches(manifest)
   blockers.push(...protectedSwitchResult.blockers)
   warnings.push(...protectedSwitchResult.warnings)
+  // A plain LED strip on a Power Switch against its board, and its own supply (build/power/pwmLoadPlan.ts).
+  const pwmLoadResult = planPwmLoads(manifest)
+  blockers.push(...pwmLoadResult.blockers)
+  warnings.push(...pwmLoadResult.warnings)
 
   // The AC side: switched supply banks and their breakers (mainsBanks.ts).
   const mains = manifest.mains
@@ -1343,6 +1348,7 @@ export function calculateElectricalPlan(
     'Trunks, fuses and branch wiring are sized for the most current that can flow: the full-white load, or the rating of your own supply when that is lower. A FastLED current limit lowers running power and heat; it never sizes hardware.',
     ...batteryResult.recommendations,
     ...protectedSwitchResult.recommendations,
+    ...pwmLoadResult.recommendations,
     ...(mains?.recommendations ?? []),
   ]
   for (const output of outputPlans) {

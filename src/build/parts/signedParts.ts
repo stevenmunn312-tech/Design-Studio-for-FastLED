@@ -138,6 +138,17 @@ export function embeddedPartFailure(partId: string): SignedPartFailure | undefin
 }
 
 /**
+ * Properties that name a second part on a node: an LED output's data link, a
+ * Board's level shifter, a Power Switch's LED strip. They are parts like any
+ * other, so a downloaded one travels in the save with the node that names it.
+ */
+const ACCESSORY_PART_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
+  MatrixOutput: ['dataLinkPartId'],
+  Board: ['levelShifterPartId'],
+  PowerSwitchOutput: ['loadPartId'],
+}
+
+/**
  * The `parts` map for a set of nodes: every part they use, with its revision,
  * and the signed envelope for a downloaded one. An id the app does not know is
  * carried only when the save it came from held an embedded copy that did not
@@ -145,22 +156,29 @@ export function embeddedPartFailure(partId: string): SignedPartFailure | undefin
  */
 export function collectSavedParts(nodes: readonly Pick<StudioNode, 'data'>[]): SavedParts {
   const parts: SavedParts = {}
-  for (const node of nodes) {
-    const nodeType = String(node.data?.nodeType ?? '')
-    const property = partTypeById(nodeType)?.property
-    if (!property) continue
-    const saved = (node.data.properties as Record<string, unknown> | undefined)?.[property]
-    if (saved === undefined || saved === null || String(saved).trim() === '') continue
-    const id = partOptionFor(nodeType, String(saved))?.id ?? String(saved)
-    if (parts[id]) continue
+  const carry = (id: string) => {
+    if (parts[id]) return
     const revision = revisionOf(id)
     if (revision !== undefined) {
       const envelope = signedEnvelopeFor(id)
       parts[id] = envelope ? { revision, envelope } : { revision }
-      continue
+      return
     }
     const carried = unverified.get(id)
     if (carried) parts[id] = { revision: carried.revision, envelope: carried.envelope }
+  }
+  const named = (value: unknown): string | null =>
+    value === undefined || value === null || String(value).trim() === '' ? null : String(value).trim()
+  for (const node of nodes) {
+    const nodeType = String(node.data?.nodeType ?? '')
+    const properties = node.data.properties as Record<string, unknown> | undefined
+    const property = partTypeById(nodeType)?.property
+    const main = property ? named(properties?.[property]) : null
+    if (main !== null) carry(partOptionFor(nodeType, main)?.id ?? main)
+    for (const accessory of ACCESSORY_PART_PROPERTIES[nodeType] ?? []) {
+      const id = named(properties?.[accessory])
+      if (id !== null) carry(id)
+    }
   }
   return parts
 }

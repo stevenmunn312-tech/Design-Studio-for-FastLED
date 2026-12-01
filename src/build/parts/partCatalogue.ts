@@ -175,6 +175,18 @@ export interface PartRelaySpec {
   channelInputLabels?: string[]
 }
 
+/** A plain (non-addressable) LED strip: the load a Power Switch dims. */
+export interface PartPwmLedLoadSpec {
+  /** The strip's leads, in the order a switch board's channels take them: r, g, b first, then w or cw, ww. */
+  channels: Array<'r' | 'g' | 'b' | 'w' | 'cw' | 'ww'>
+  supplyVolts: 5 | 12 | 24
+  /** With every channel fully on. */
+  wattsPerMeter: number
+  cutMm?: number
+  /** The longest run one feed lights evenly. */
+  maxRunM?: number
+}
+
 /** Electrical identity carried by an imported DC MOSFET switch module. */
 export interface PartMosfetSpec {
   channels: number
@@ -909,6 +921,8 @@ export interface PartCatalogueEntry {
   relay?: PartRelaySpec
   /** Present exactly on DC MOSFET switch modules. */
   mosfet?: PartMosfetSpec
+  /** Present exactly on plain LED strips, which are a Power Switch's load and never its board. */
+  pwmLedLoad?: PartPwmLedLoadSpec
   /** Present exactly on USB-C PD trigger modules. */
   pdTrigger?: PartPdTriggerSpec
   /** Present exactly on low-side driver arrays. */

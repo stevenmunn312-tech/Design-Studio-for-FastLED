@@ -67,6 +67,7 @@ import { touchButtonSpec, touchElectrodeSpec } from '../state/peripherals/touchB
 import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import { buttonRead } from '../state/peripherals/button'
+import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
 import {
   DEFAULT_LIGHT_SENSOR_PART_ID,
   formatLightSensorAddress,
@@ -1551,6 +1552,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         // colour leads to the first three channels' switched outputs, which
         // the sheet names on the part since no controller wire shows them.
         const rgb = powerSwitchRgb(nodeProps)
+        const strip = powerSwitchLoad(nodeProps)
         const stripLeads = rgb
           ? powerSwitchRgbLeads(partId).map((terminal, index) => `${POWER_SWITCH_RGB_COMPONENTS[index].toUpperCase()} → ${terminal}`).join(' · ')
           : undefined
@@ -1576,6 +1578,14 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
               stripCommon: 'strip + (common anode) to the load supply +; a common-cathode strip cannot be switched low-side',
             }),
             ...(protection ? protectedSwitchFacts(props, protection) : {}),
+            // The plain LED strip the node names, as the plan and the sheet read it.
+            ...(strip ? {
+              loadPartId: strip.partId,
+              loadLengthM: strip.lengthM,
+              strip: `${strip.lengthM} m of ${strip.label}`,
+              stripRail: `${strip.volts} V`,
+              stripDraw: `${strip.amps.toFixed(1)} A at full brightness (${Math.round(strip.watts)} W), ${strip.channelAmps.toFixed(1)} A a channel`,
+            } : {}),
           },
           reasons: wired
             ? undefined
