@@ -1,0 +1,58 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MotionInput"
+  ],
+  "categories": [
+    "motion-pir"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "logicVoltage",
+        "pinLabelsLeftToRight",
+        "notes",
+        "motionSensor"
+      ],
+      "ref": "https://www.adafruit.com/product/4871 (3-12 V with an onboard regulator; 3.3 V output, high on motion and for about 2 s after; pin 1 ground, 2 output, 3 power; 13.8 mm lens, 2-5 m, 100 degrees)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/4871-04.jpg (straight-on front view beside a US quarter, 13.85 px/mm: 10.5 x 7.8 mm board, lens 14.6 mm over the flange, 27.2 mm from dome to pin tips)"
+    }
+  ],
+  "copy": {
+    "summary": "Mini infrared motion sensor, 3.3 V out",
+    "wiringNote": "Power VIN from 3.3 V (3-12 V works). OUT is 3.3 V logic and goes high for about 2 seconds on motion. No adjustment pots.",
+    "optionLabel": "Adafruit mini PIR (4871)",
+    "optionOrder": 3
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 133.9,
+      "yPx": 645.1
+    },
+    {
+      "label": "OUT",
+      "xPx": 200.0,
+      "yPx": 645.1
+    },
+    {
+      "label": "VIN",
+      "xPx": 266.1,
+      "yPx": 645.1
+    }
+  ],
+  "padHoleRadiusPx": 13.0,
+  "supplyRail": "v3v3",
+  "motionSensor": {
+    "activeLevel": "high",
+    "holdSeconds": 2,
+    "supplyVolts": 3.3
+  }
+}

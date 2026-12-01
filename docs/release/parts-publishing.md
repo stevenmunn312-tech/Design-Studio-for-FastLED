@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, twenty-eight parts published · Owner: release · Updated: 2026-12-01
+Status: host and keys set up, twenty-nine parts published · Owner: release · Updated: 2026-12-01
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -134,6 +134,7 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | `gy-302-bh1750-light-sensor` | 1 | 2026-12-01 | GY-302 BH1750 light sensor module; pins ADDR, SDA, SCL, GND, VCC from the sensor side. |
 | `neopixel-stick-8-rgbw` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW Stick, 8 pixels (2867-2869). |
 | `neopixel-jewel-7-rgbw` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW Jewel, 7 pixels (2858-2860). |
+| `adafruit-mini-pir-4871` | 1 | 2026-12-01 | Adafruit mini PIR (AM312 class), 3.3 V output; pins GND, OUT, VIN. |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
@@ -216,3 +217,13 @@ boards' measured geometry and the Jewel's pixel positions were reused with
 SK6812 RGBW packages, and Steve reviewed them. As downloaded parts each stamped
 the LED output exactly as its RGB twin, apart from the chipset. The Jewel's
 ring order still awaits the bench check recorded for the RGB Jewel.
+
+Adafruit's mini PIR (4871) followed the same day. It was measured off Adafruit's
+straight-on photograph with a quarter for scale, rendered by
+`generate_library_motion_distance.py` and reviewed by Steve. SparkFun's 3.3 V
+HC-SR04 (SEN-24049) is drafted but held. The Build Diagram divides every
+Trig/Echo sensor's Echo and ignores the part's `echoVolts`, so a 3.3 V Echo
+would drop below an ESP32's input-high level (`todo.md`). The VS1838B, a
+0.56-inch TM1637 and a two-colour 0.96-inch OLED were left out. The
+VS1838B's pin order is documented both ways. The TM1637's size and pin order
+vary by maker. The OLED duplicates the bundled 4-pin SSD1306.
