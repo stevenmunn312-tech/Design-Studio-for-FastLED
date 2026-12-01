@@ -8,7 +8,8 @@ import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { networkUsedIn } from '../codegen/peripherals/networkCpp'
 import { boardNetworkCredentialsKey } from '../state/peripherals/boardNetwork'
 import { RTC_MODULE_NODE_TYPE, ds3231Clocks } from '../state/peripherals/rtcModule'
-import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs, dmxUsesTransceiver } from '../state/peripherals/dmxTransceiver'
+import { DMX_TRANSCEIVER_NODE_TYPE, dmxUsesTransceiver } from '../state/peripherals/dmxTransceiver'
+import { dmxLineUsers } from '../state/peripherals/dmxFixture'
 import { MIDI_INTERFACE_NODE_TYPE, dinMidiInputs } from '../state/peripherals/midiSource'
 import { displayKindOfSource, displaySlotFields, receiverDisplayFields } from './boardLinkDisplay'
 import { isLinkedControlsSource, touchControlsFields } from './boardLinkControls'
@@ -244,11 +245,11 @@ function membership(nodes: readonly StudioNode[], edges: readonly StudioEdge[]):
   // A Clock reading a DS3231 runs on the board that has the module, and a
   // reading another board shows crosses the link as a datetime. With a module
   // on several boards each board reads its own, so the Clock stays unanchored.
-  // A DMX512 input and the DIN MIDI nodes follow their transceiver and MIDI
-  // interface by the same rule.
+  // A DMX512 input, a DMX Fixture and the DIN MIDI nodes follow their
+  // transceiver and MIDI interface by the same rule.
   const providers: [partType: string, readers: StudioNode[]][] = [
     [RTC_MODULE_NODE_TYPE, ds3231Clocks(nodes)],
-    [DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs(nodes)],
+    [DMX_TRANSCEIVER_NODE_TYPE, dmxLineUsers(nodes)],
     [MIDI_INTERFACE_NODE_TYPE, dinMidiInputs(nodes)],
   ]
   for (const [partType, readers] of providers) {

@@ -68,6 +68,7 @@ import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import { buttonRead } from '../state/peripherals/button'
 import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
+import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
   DEFAULT_LIGHT_SENSOR_PART_ID,
   formatLightSensorAddress,
@@ -1009,9 +1010,9 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
   // Which UART each serial part opens: the same answer the firmware and the
   // validator read (pins/uartAssignment.ts).
   const uartAllocation = allocateUarts(nodes, selectedFqbn)
-  const uartFact = (device: UartDevice, reader: string, baud: string) => {
+  const uartFact = (device: UartDevice, reader: string, baud: string, direction: 'receive' | 'send' = 'receive') => {
     const port = uartAllocation.ports.get(device)
-    if (port) return `UART${port} receive at ${baud}, allocated automatically`
+    if (port) return `UART${port} ${direction} at ${baud}, allocated automatically`
     if (!uartAllocation.uarts) return 'Needs an ESP32-family board for its UART'
     if (uartAllocation.conflicts.some((conflict) => conflict.device === device)) return 'No UART left: every UART on this board is taken'
     return `A UART is allocated once a ${reader} reads it`
@@ -1799,6 +1800,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const entry = partById(partId)
         const spec = rs485Spec(partId)
         if (!spec) return unknownPartItem(node, 'dmx-input', pins)
+        const sendsDmx = dmxSentFixtures(nodes).length > 0
         const missing = (['dmxTxPin', 'dmxRxPin', 'dmxEnablePin'] as const)
           .filter((key) => !pins.some((pin) => pin.propertyKey === key))
         return {
@@ -1807,10 +1809,12 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           supported: missing.length === 0,
           facts: {
             partId,
-            uart: uartFact('dmx', 'DMX node set to DMX512', '250 kbaud'),
+            uart: uartFact('dmx', 'DMX node set to DMX512', '250 kbaud', sendsDmx ? 'send' : 'receive'),
             supply: `${spec.supplyVolts} V`,
             rxLevel: rs485RxLevelFact(spec),
-            enable: 'RE and DE bridged, on one GPIO',
+            enable: sendsDmx
+              ? 'RE and DE bridged, on one GPIO, held high: the board sends to the DMX Fixture nodes'
+              : 'RE and DE bridged, on one GPIO',
             dmxCable: 'XLR pin 1 to GND, pin 2 (Data-) to B, pin 3 (Data+) to A',
             termination: rs485TerminationFact(spec),
           },

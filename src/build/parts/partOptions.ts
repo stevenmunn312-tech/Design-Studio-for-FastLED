@@ -237,7 +237,9 @@ const BUNDLED_PART_OPTIONS: Record<string, PartOptionConfig> = {
 function isOffered(nodeType: string, manifest: PartManifest): boolean {
   const block = nodeType === 'PowerAmplifier' ? 'powerAmp' : nodeType === 'MatrixOutput' ? 'ledOutput'
     // A plain LED strip is the switch's load, not a board to choose.
-    : nodeType === 'PowerSwitchOutput' ? 'mosfet' : undefined
+    : nodeType === 'PowerSwitchOutput' ? 'mosfet'
+    // A DMX fixture hangs on the transceiver's line; it is not a transceiver to choose.
+    : nodeType === 'DmxTransceiver' ? 'rs485' : undefined
   return block === undefined || manifest[block] !== undefined
 }
 

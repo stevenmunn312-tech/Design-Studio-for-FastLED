@@ -35,6 +35,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
   DmxTransceiver: {
     overview: [
       'DMX Transceiver is the MAX485 RS-485 board a wired DMX512 line arrives through, from the XLR cable of a lighting desk.',
+      'The same board sends DMX512 instead when the graph has DMX Fixture nodes: it then drives the line to your lights and cannot read a desk as well.',
       'It has no outputs of its own: a DMX / Art-Net node set to DMX512 reads it, the way a Clock reads its DS3231, so the universe arrives in one place. Studio gives it three free pins and a UART no other part on the board reads, so there is no port to pick.',
       'The board runs on 5 V, so its RO pad reaches the controller through a 1 kΩ / 2 kΩ divider, and RE is bridged to DE so one pin holds it listening.',
     ],

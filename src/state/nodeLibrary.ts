@@ -31,6 +31,10 @@ import {
   PWM_LOAD_LENGTH_M, PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, powerSwitchLoad, pwmLoadOptions, pwmLoadPartId,
 } from './peripherals/pwmLedLoad'
 import { ledOutputSupplyVolts } from '../build/controllerSettings'
+import {
+  DMX_FIXTURE_COUNT, DMX_FIXTURE_COUNT_PROPERTY, DMX_FIXTURE_NODE_TYPE, DMX_FIXTURE_PART_PROPERTY, dmxFixturePartId, dmxFixturePartIds,
+} from './peripherals/dmxFixture'
+import { DMX_CHANNEL_COUNT } from './peripherals/dmx'
 import { LED_OUTPUT_SUPPLY_VOLTS } from '../build/parts/manifest/ledOutputBlock'
 import { EASE_PICKER_TYPES, SWEEP_EASE_TYPES } from '../nodes/math/easing'
 import { PALETTE_ENDS, SWEEP_MOTIONS } from '../nodes/color/paletteMotion'
@@ -748,6 +752,12 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
   },
   MasterSpeed: {
     speed: { control: 'slider', min: MASTER_SPEED_MIN, max: MASTER_SPEED_MAX, step: 0.01 },
+  },
+  DmxFixture: {
+    // Empty is a plain run of channels; `propertyOptions` lists the fixtures in the library.
+    fixturePartId: { control: 'select', options: [''] },
+    address: { control: 'slider', min: 1, max: DMX_CHANNEL_COUNT, step: 1, entry: 'number' },
+    channelCount: { control: 'slider', ...DMX_FIXTURE_COUNT, entry: 'number' },
   },
   StreamOutput: {
     streamProtocol: { control: 'select', options: [...STREAM_PROTOCOLS] },
@@ -1926,6 +1936,7 @@ export function selectOptionLabel(nodeType: string, key: string, option: string)
   if (nodeType === 'MatrixOutput' && key === 'dataLinkPartId') return option === '' ? 'Direct' : dataLinkLabel(option)
   if (nodeType === 'Board' && key === 'levelShifterPartId') return partById(option)?.label ?? option
   if (nodeType === 'PowerSwitchOutput' && key === PWM_LOAD_PART_PROPERTY) return option === '' ? 'Not stated' : partById(option)?.label ?? option
+  if (nodeType === DMX_FIXTURE_NODE_TYPE && key === DMX_FIXTURE_PART_PROPERTY) return option === '' ? 'Plain channels' : partById(option)?.label ?? option
   const bundled = BUNDLED_TITLES[nodeType]
   if (bundled?.prop === key && bundled.labels[option]) {
     const prefix = sharedTitlePrefix(nodeType)
@@ -2031,6 +2042,12 @@ export function propertyOptions(
   if (nodeType === 'PowerSwitchOutput' && key === PWM_LOAD_PART_PROPERTY) {
     const saved = pwmLoadPartId(properties)
     const offered = pwmLoadOptions(properties.partId)
+    return ['', ...offered, ...(SELECT_ID_SHAPE.test(saved) && saved !== '' && !offered.includes(saved) ? [saved] : [])]
+  }
+  // A saved fixture this version lacks stays listed so the field shows it.
+  if (nodeType === DMX_FIXTURE_NODE_TYPE && key === DMX_FIXTURE_PART_PROPERTY) {
+    const saved = dmxFixturePartId(properties)
+    const offered = dmxFixturePartIds()
     return ['', ...offered, ...(SELECT_ID_SHAPE.test(saved) && saved !== '' && !offered.includes(saved) ? [saved] : [])]
   }
   if (nodeType === 'MatrixOutput' && key === 'supplyVolts') {
@@ -2799,9 +2816,9 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
   },
   DmxTransceiver: {
     partId: 'Which RS-485 module this is. A DMX node set to DMX512 reads it, on a UART Studio allocates.',
-    dmxTxPin: 'GPIO to the transceiver DI pad. Receive-only sketches still need it assigned.',
+    dmxTxPin: 'GPIO to the transceiver DI pad, where the sketch sends DMX to DMX Fixture nodes. Receive-only sketches still need it assigned.',
     dmxRxPin: 'GPIO from the transceiver RO pad, where DMX data arrives, through the 1 kΩ / 2 kΩ divider.',
-    dmxEnablePin: 'GPIO to the bridged DE/RE pads; held low so the board only listens.',
+    dmxEnablePin: 'GPIO to the bridged DE/RE pads. The sketch holds it low to listen, or high to send when the graph has DMX Fixture nodes.',
   },
   MidiInterface: {
     partId: 'Which DIN MIDI interface this is. Every MIDI node set to DIN reads it, on a UART Studio allocates.',
@@ -3611,6 +3628,11 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
   MasterSpeed: {
     speed: 'Multiplies animation time for every node: 1 is normal, 2 is twice as fast, 0 freezes. Takes effect next frame.',
   },
+  DmxFixture: {
+    fixturePartId: 'The fixture and its mode, from the parts library: the node then has one input for each of its channels, named for what it controls. Plain channels is a run of numbered channels for a fixture the library does not have.',
+    address: 'The DMX address set on the fixture: the channel its first input is sent on. Each later input takes the next channel.',
+    channelCount: 'How many channels the fixture takes in the mode it is set to, from its manual.',
+  },
   StreamOutput: {
     streamProtocol: 'DDP sends UDP packets to a host on the network (WLED, xLights); Adalight writes frames to the USB serial (Prismatik, Hyperion).',
     host: 'IPv4 address of the device receiving DDP, for example 192.168.1.50.',
@@ -4373,6 +4395,11 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   },
   StreamOutput: {
     streamProtocol: 'protocol',
+  },
+  DmxFixture: {
+    fixturePartId: 'fixture',
+    address: 'DMX address',
+    channelCount: 'channels',
   },
   PowerSwitchOutput: {
     loadType: 'load',
@@ -5600,6 +5627,8 @@ export function isPropertyEnabled(
     return powerSwitchPropertyEnabled(key, properties)
   }
   if (nodeType === 'RelayOutput') return relayChannelPropertyEnabled(key, properties.partId)
+  // A named fixture brings its own channel list.
+  if (nodeType === DMX_FIXTURE_NODE_TYPE && key === DMX_FIXTURE_COUNT_PROPERTY) return dmxFixturePartId(properties) === ''
   if (nodeType === 'KeypadInput') return keypadPinPropertyEnabled(key, properties.partId)
   // Only a passive buzzer has a pitch to set; an active one's is its own.
   if (nodeType === 'BuzzerOutput' && key === 'pitchHz') return buzzerIsPassive(properties.partId)

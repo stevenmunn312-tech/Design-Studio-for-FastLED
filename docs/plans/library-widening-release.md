@@ -228,16 +228,49 @@ pin's capabilities there.
 
 ### F. DMX output and fixtures
 
-- `DMXOutput` node using the existing `DmxTransceiver` part (`rs485` block),
-  one universe per transceiver. It is a sink: check `HOT_NODE_TYPES` and
-  `TERMINAL_NODE_TYPES`. ESP32 family first; other families blocked with a
-  plain reason until built.
-- `DmxFixture` node and part type, block `dmxFixture`: ordered `channels`
-  (role, label, default) and `watts`. One part per fixture mode. Ports derive
-  from the block through `partDerivedInputs` (`partPorts.ts`). Validation:
-  address overlap and the 512 limit. Fixtures run from their own mains, so they
-  stay out of the DC plan.
+*(Done, as one node.)* `DmxFixture` is a sink in the output category
+(`src/state/peripherals/dmxFixture.ts`). Each input is one DMX channel from
+the node's `address`, sent through the `DmxTransceiver` on the bench, one
+universe per transceiver. ESP32 family only; other boards are refused with a
+plain reason.
+
+What changed from the first plan, and why:
+
+- **No separate `DMXOutput` node.** The transceiver is already the bench part,
+  so a second node would have been a connector with nothing to set. A
+  `DmxFixture` that names no part is the plain form: `channelCount` numbered
+  channels.
+- **The fixture is an accessory part, not a part type.** Block `dmxFixture`
+  (ordered `channels` of role, optional label, optional default byte; optional
+  `watts`) is filed under `DmxTransceiver` as an accessory block, the way a
+  plain LED strip is filed under the Power Switch, and named by the node's
+  `fixturePartId`. A fixture has no controller pins and no bench picture, so it
+  needs no Blender asset to publish. One part per fixture mode. Manifest
+  format 2.
+- Ports derive from the block through `partDerivedInputs`. A part this version
+  lacks keeps its saved ports (`keepsSavedPorts`) and is a Graph Health warning.
+- Firmware (`src/codegen/peripherals/dmxSenderCpp.ts`): `HardwareSerial` at
+  250 kbaud 8N2 on the allocated UART, the break made by one null byte at
+  90 kbaud, DE/RE held high, a packet at most every 25 ms, only as many slots
+  as the fixtures use (never fewer than 24).
+- Validation: no transceiver (repair adds one), reading and sending on one
+  transceiver, a non-ESP32 board, two fixtures on one channel, a fixture past
+  channel 512.
+- Fixtures run from their own mains, so they stay out of the DC plan. `watts`
+  is carried but not yet shown.
+
+Not done:
+
 - No Art-Net or sACN output.
+- No colour input: a colour reaches red, green and blue channels through a
+  colour-split node, one wire each.
+- A `DmxFixture` inside a pattern collected by a show emits nothing, silently
+  (the pattern cannot see the bench's transceiver). It should be refused the
+  way DIN MIDI is (`collectedDinMidiValidationIssues`).
+- The node body and the Build Diagram do not list the fixtures on the line or
+  their addresses.
+- No fixture part is published, and nothing is bench verified: break timing,
+  a real fixture following a channel, and the C25B module driving a line.
 
 ### G. More chips in existing types
 

@@ -139,13 +139,15 @@ export function embeddedPartFailure(partId: string): SignedPartFailure | undefin
 
 /**
  * Properties that name a second part on a node: an LED output's data link, a
- * Board's level shifter, a Power Switch's LED strip. They are parts like any
- * other, so a downloaded one travels in the save with the node that names it.
+ * Board's level shifter, a Power Switch's LED strip, a DMX Fixture's channel
+ * list. They are parts like any other, so a downloaded one travels in the save
+ * with the node that names it.
  */
 const ACCESSORY_PART_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   MatrixOutput: ['dataLinkPartId'],
   Board: ['levelShifterPartId'],
   PowerSwitchOutput: ['loadPartId'],
+  DmxFixture: ['fixturePartId'],
 }
 
 /**

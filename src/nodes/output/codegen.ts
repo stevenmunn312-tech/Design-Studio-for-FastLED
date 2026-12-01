@@ -8,6 +8,9 @@ import {
   DARLINGTON_PIN_FALLBACKS, darlingtonActiveHigh, darlingtonChannelId, darlingtonPinKeys,
 } from '../../state/peripherals/darlingtonDriver'
 import { PWM_DRIVER_HELPER_CPP } from '../../codegen/peripherals/pwmDriverCpp'
+import { dmxLevelCpp, dmxSlotCpp } from '../../codegen/peripherals/dmxSenderCpp'
+import { dmxFixtureAddress, dmxFixtureNodeChannels, dmxSentFixtures } from '../../state/peripherals/dmxFixture'
+import { DMX_CHANNEL_COUNT } from '../../state/peripherals/dmx'
 import {
   PWM_DRIVER_FULL_COUNT, formatPwmDriverAddress, pwmDriverAddress, pwmDriverChannelId, pwmDriverPrescale, pwmDriverSpec,
 } from '../../state/peripherals/pwmDriver'
@@ -278,6 +281,21 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     globalLines.push(...dfPlayerGlobalCpp(emit))
     setupLines.push(...dfPlayerSetupCpp(emit))
     for (const line of dfPlayerLoopCpp(emit)) ln(line)
+  },
+  // One DMX channel from each input, written into the one packet the sender
+  // holds (codegen/peripherals/dmxSenderCpp.ts). A channel nothing is wired
+  // into rests at the fixture part's default byte. With no transceiver to send
+  // through, or a DMX node reading the line, there is no packet to write.
+  DmxFixture({ node, p, ln, f, incoming, nodes }) {
+    if (!dmxSentFixtures(nodes).some((fixture) => fixture.id === node.id)) return
+    const address = dmxFixtureAddress(p)
+    for (const [index, channel] of dmxFixtureNodeChannels(node).entries()) {
+      const slot = address + index
+      if (slot > DMX_CHANNEL_COUNT) break
+      ln(incoming.has(`${node.id}:${channel.id}`)
+        ? `  ${dmxSlotCpp(slot)} = ${dmxLevelCpp(f(channel.id, channel.id, 0))};`
+        : `  ${dmxSlotCpp(slot)} = ${channel.defaultByte};`)
+    }
   },
   RelayOutput({ node, p, ln, boolExpr, pinSetupLines }) {
     // Idle level comes from the part. A mechanical module is active-low, so

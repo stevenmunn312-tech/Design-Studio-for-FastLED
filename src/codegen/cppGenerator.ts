@@ -42,6 +42,8 @@ import { type PlayerControlButtonEmit, PLAYER_CONTROLS_CPP, ledOutputLatchGlobal
 import { type IrRemoteProjectNode, irRemoteProjectEmission } from './peripherals/irRemoteCpp'
 import { type MidiDinReader, midiDinEmission } from './peripherals/midiDinCpp'
 import { firmwareUartPorts } from '../build/pins/uartAssignment'
+import { dmxSenderEmission } from './peripherals/dmxSenderCpp'
+import { dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
 import { midiInterfaceIn } from '../state/peripherals/midiSource'
 import { dmxTransceiverIn } from '../state/peripherals/dmxTransceiver'
 import { type MasterSpeedEmit, masterClockLoopCpp, masterSpeedUpdateCpp } from './player/masterSpeedCpp'
@@ -1228,6 +1230,17 @@ export function generateCpp(
     ports: firmwareUartPorts(nodes, 'midi'),
   })
   setupLines.push(...midiDin.setup)
+  // The DMX sender only where a fixture has the bench's transceiver to send through, and no DMX
+  // node reads the line; otherwise the fixtures emit nothing and the validator says why.
+  const dmxSendTransceiver = dmxSentFixtures(nodes).length ? dmxTransceiverIn(nodes) : null
+  const dmxWiring = dmxSendTransceiver?.data.properties as Record<string, unknown> | undefined
+  const dmxSender = dmxSenderEmission(dmxWiring ? {
+    txPin: sanitizePin(dmxWiring.dmxTxPin, 17),
+    enablePin: sanitizePin(dmxWiring.dmxEnablePin, 21),
+    ports: firmwareUartPorts(nodes, 'dmx'),
+    slots: dmxSentSlots(nodes),
+  } : null)
+  setupLines.push(...dmxSender.setup)
   loopLines.push(...customDisplayPublication)
 
   /*
@@ -1661,6 +1674,10 @@ export function generateCpp(
     lines.push(...midiDin.globals)
     lines.push('')
   }
+  if (dmxSender.globals.length) {
+    lines.push(...dmxSender.globals)
+    lines.push('')
+  }
 
   if (nativeMultiRender) {
     // One source render body, instantiated once per distinct shape. Template
@@ -1796,6 +1813,7 @@ export function generateCpp(
     lines.push(...loopLines)
     if (needsT.v) lines.push(...masterSpeedUpdateCpp(masterSpeedEmit))
   }
+  lines.push(...dmxSender.send)
   if (multipleOutputs || stereoVuMeters.length > 0) {
     lines.push(`  FastLED.show();`)
   }

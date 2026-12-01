@@ -55,6 +55,7 @@ const INTENT_TAGS: Record<string, string[]> = {
   MicInput: ['audio', 'hardware'],
   DMXInput: ['dmx', 'art-net', 'lighting console'],
   DMXChannel: ['dmx', 'decoder', 'channel'],
+  DmxFixture: ['dmx', 'stage light', 'par can', 'dimmer', 'fixture'],
   RTCInput: ['clock', 'schedule', 'time', 'rtc', 'ntp', 'ds3231', 'date'],
   ScheduleTrigger: ['schedule', 'time', 'trigger'],
   FFTAnalyzer: ['audio', 'reactive'],

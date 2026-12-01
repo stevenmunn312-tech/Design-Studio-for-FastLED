@@ -142,7 +142,7 @@ def required_manifest_version(manifest: dict) -> int:
     environment = manifest.get("environmentSensor")
     if isinstance(environment, dict) and ("humidityMinPercent" not in environment or "pressureMinHpa" not in environment):
         return 2
-    if "touchElectrode" in manifest or "pwmLedLoad" in manifest:
+    if "touchElectrode" in manifest or "pwmLedLoad" in manifest or "dmxFixture" in manifest:
         return 2
     distance = manifest.get("distanceSensor")
     if isinstance(distance, dict) and distance.get("interface") != "I2C":
@@ -168,7 +168,7 @@ OVERLAY_FIELDS = (
     # manifest test.
     *("microphone", "lineInput", "i2sAudio", "powerAmp", "sdCard", "rtc", "uartPlayer", "rs485", "midiDin",
       "motionSensor", "keypad", "irReceiver", "tftPanel", "levelShifter", "ledOutput", "button", "potentiometer",
-      "touchElectrode", "pwmLedLoad"),
+      "touchElectrode", "pwmLedLoad", "dmxFixture"),
 )
 # Each overlay-held block maps to the keys it may hold; the app's manifest
 # validator (blockSpecs.ts) checks the values. A part.json that also carries
@@ -189,6 +189,7 @@ OVERLAY_BLOCKS = {
     "button": ("contact", "output"),
     "touchElectrode": ("thresholdPercent",),
     "pwmLedLoad": ("channels", "supplyVolts", "wattsPerMeter", "cutMm", "maxRunM"),
+    "dmxFixture": ("channels", "watts"),
     "potentiometer": ("resistanceOhms", "taper", "travel"),
     "tftPanel": ("colorOrder", "mirroredColumns", "invert", "columnOffset", "rowOffset"),
     "levelShifter": ("device", "packageName", "channels", "supplyMinV", "supplyMaxV", "inputHighMinV",

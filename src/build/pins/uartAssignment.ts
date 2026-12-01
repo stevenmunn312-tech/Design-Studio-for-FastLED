@@ -2,7 +2,8 @@ import type { StudioNode } from '../../state/graphStore'
 import { targetFamilyFromFqbn } from '../buildProfile'
 import { PRESENCE_UART_PORT } from '../../state/peripherals/presenceSensor'
 import { dfPlayerUartPort } from '../../state/peripherals/dfPlayer'
-import { dmx512Inputs, dmxTransceiverIn } from '../../state/peripherals/dmxTransceiver'
+import { dmxTransceiverIn } from '../../state/peripherals/dmxTransceiver'
+import { dmxLineUsers } from '../../state/peripherals/dmxFixture'
 import { dinMidiInputs, midiInterfaceIn } from '../../state/peripherals/midiSource'
 
 // Which hardware UART each serial reader on a board opens.
@@ -62,7 +63,8 @@ export interface UartReader {
 
 /**
  * The devices on this board that open a UART. The transceiver and the MIDI
- * interface count only while a node reads them, because a part nothing reads
+ * interface count only while a node reads them (or, for the transceiver, a
+ * DMX Fixture is sent through it), because a part nothing reads
  * emits nothing: the sketch never opens its port. The first of each part is
  * the one read; a second is a count error of its own (validateGraph.ts).
  */
@@ -75,7 +77,7 @@ export function uartReaders(nodes: readonly StudioNode[], fqbn = ''): UartReader
     readers.push({ device: 'dfplayer', nodeIds: players.map((node) => node.id), fixed: dfPlayerUartPort(fqbn || TWO_UART_FQBN) })
   }
   const transceiver = dmxTransceiverIn(nodes)
-  const dmx = dmx512Inputs(nodes)
+  const dmx = dmxLineUsers(nodes)
   if (transceiver && dmx.length) readers.push({ device: 'dmx', nodeIds: [transceiver.id, ...dmx.map((node) => node.id)], fixed: null })
   const wing = midiInterfaceIn(nodes)
   const midi = dinMidiInputs(nodes)

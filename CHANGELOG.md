@@ -32,6 +32,11 @@ share link, migrating it where a shape has changed.
 - Choosing a part sets the I2C address it ships on.
 - Touch Button can read a bare electrode (wire, foil or painted pad) on an
   ESP32, S2 or S3's own touch pin, once a library part names one.
+- DMX Fixture: a new node that sends levels to a DMX light through the DMX
+  transceiver, on an ESP32. Each input is one channel from the fixture's
+  address. A fixture from the parts library names its own channels; without
+  one the node is a run of numbered channels. Experimental: no light has been
+  driven on the bench yet.
 
 ### Fixed
 

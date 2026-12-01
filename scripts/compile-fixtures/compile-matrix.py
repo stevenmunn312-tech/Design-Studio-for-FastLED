@@ -324,7 +324,10 @@ def dmx_legs() -> list[Leg]:
     manifest_names(sketch.parent, "dmx")
     targets = {"esp32": CLASSIC, "esp32s3": "esp32:esp32:esp32s3", "esp32c3": "esp32:esp32:esp32c3",
                "esp32c6": "esp32:esp32:esp32c6"}
-    return [Leg("dmx", "compile-presence-smoke.py", sketch, fqbn, tag, "dmx") for tag, fqbn in targets.items()]
+    # The sender is plain HardwareSerial, so one two-UART chip and one one-UART chip prove it.
+    send = sketch.with_name("dmx-send.ino")
+    return [*(Leg("dmx", "compile-presence-smoke.py", sketch, fqbn, tag, "dmx") for tag, fqbn in targets.items()),
+            *(Leg("dmx", "compile-presence-smoke.py", send, targets[tag], tag, "dmx") for tag in ("esp32", "esp32c3"))]
 
 
 def family_legs() -> list[Leg]:

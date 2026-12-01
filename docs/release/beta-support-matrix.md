@@ -784,6 +784,15 @@ Unless a future row says otherwise, treat the following as experimental:
   A/B/ground run). The firmware sends the same one-wire signal either way. No
   long-run bench pass has been recorded, so the manufacturer's 1000 ft
   (304.8 m) figure is a datasheet number here, not a validated one.
+- **DMX Fixture (DMX512 output).** ESP32 family only. Covered by unit and
+  codegen tests and by local compiles for the classic ESP32 and the ESP32-C3;
+  no fixture has been driven. The bench row needs the "C25B" MAX485 module on
+  5 V with DI on the assigned TX pin and DE/RE on the enable pin, one real
+  fixture at a known address on a terminated cable, and a scope or logic
+  analyser on the line to confirm the break (about 100 µs), the mark after it
+  and 250 kbaud 8N2 slots. Confirm the fixture follows a wired channel
+  smoothly, holds its level while a heavy pattern renders, and that an unwired
+  channel rests at its default. Record the board, FQBN, GPIOs and fixture.
 - **DMX / Art-Net input, in every mode.** No hardware pass has been recorded
   for either transport. Two separate runs are needed before any part of this
   graduates:

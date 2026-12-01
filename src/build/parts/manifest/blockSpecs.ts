@@ -5,6 +5,7 @@
 
 import { KEYPAD_MAX_COLUMNS, KEYPAD_MAX_ROWS } from './keypadBlock'
 import { PWM_LED_LOAD_CHANNELS, PWM_LED_LOAD_SUPPLY_VOLTS } from './pwmLedLoadBlock'
+import { DMX_FIXTURE_LABEL_MAX_LENGTH, DMX_FIXTURE_MAX_CHANNELS, DMX_FIXTURE_ROLES } from './dmxFixtureBlock'
 import { arr, bool, int, nullable, num, obj, oneOf, opt, record, str, tuple, type FieldSpec } from './fieldSpec'
 
 const positive = () => num({ min: 0 })
@@ -138,6 +139,17 @@ export const PART_BLOCK_SPECS = {
     wattsPerMeter: num({ min: 0.1, max: 200 }),
     cutMm: opt(num({ min: 1, max: 2000 })),
     maxRunM: opt(num({ min: 0.1, max: 50 })),
+  }),
+  // One mode of a DMX fixture: its channels in address order. `default` is the byte sent while
+  // nothing is wired into the channel (a shutter that must be open, a mode that must be 0).
+  // `watts` is the fixture's own mains draw, for the reader; the DC plan does not count it.
+  dmxFixture: obj({
+    channels: arr(obj({
+      role: oneOf(...DMX_FIXTURE_ROLES),
+      label: opt(str({ nonEmpty: true, maxLength: DMX_FIXTURE_LABEL_MAX_LENGTH })),
+      default: opt(int(0, 255)),
+    }), 1, DMX_FIXTURE_MAX_CHANNELS),
+    watts: opt(num({ min: 0, max: 5000 })),
   }),
   pdTrigger: obj({
     protocols: str(),

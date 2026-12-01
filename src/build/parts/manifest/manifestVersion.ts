@@ -57,6 +57,9 @@ export function requiredManifestVersion(manifest: Record<string, unknown>): Requ
   if (manifest.pwmLedLoad !== undefined) {
     return { version: 2, reason: 'pwmLedLoad: earlier versions read every Power Switch part as a switch board' }
   }
+  if (manifest.dmxFixture !== undefined) {
+    return { version: 2, reason: 'dmxFixture: earlier versions read every DMX part as a transceiver' }
+  }
   if (manifest.touchElectrode !== undefined) {
     return { version: 2, reason: 'touchElectrode: earlier versions read every touch part as a module with a digital output' }
   }

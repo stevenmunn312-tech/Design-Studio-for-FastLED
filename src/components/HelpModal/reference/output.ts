@@ -494,4 +494,37 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       preview: 'The {output} shows Pacifica as usual; the stream is invisible in the preview and only runs on the board.',
     }),
   },
+
+  DmxFixture: {
+    overview: [
+      'DMX Fixture sends levels to one DMX light on a cable: a par can, a bar, a dimmer pack, a fog machine. Each input is one DMX channel, 0 for off to 1 for full, starting at the fixture’s DMX address.',
+      'The board sends through the DMX transceiver on the bench, which then drives the line. One transceiver either sends or reads, so a graph with DMX Fixture nodes cannot also have a DMX / Art-Net node set to DMX512. Art-Net and sACN input still work beside it.',
+      'Set Fixture to a fixture from the parts library and the node has one input for each channel of that mode, named for what it controls. A channel nothing is wired into rests at the value the part gives it, such as a shutter held open. Plain channels is a run of numbered channels for a fixture the library does not have: set how many from its manual.',
+      'Add a DMX Fixture node for each light, each at its own address. Graph Health refuses two fixtures on the same channel and a fixture that runs past channel 512. The board sends about 40 packets a second. It needs an ESP32-family board.',
+      'A fixture is powered from its own mains lead, so it is not part of the Build Diagram’s power plan.',
+    ],
+    steps: [
+      'Add the MAX485 DMX transceiver from the Hardware tab’s DMX & MIDI shelf, and wire DI and DE as the Build Diagram shows.',
+      'Wire the XLR cable to A, B and GND, and fit a 120 Ω terminator at the last fixture on the line.',
+      'Set the same DMX address here and on the fixture, and choose the fixture or its channel count.',
+      'Wire a value into each channel you want to control.',
+    ],
+    inputs: {
+      ch1: 'The level sent on the fixture’s first channel, 0 to 1.',
+    },
+    outcome: 'The fixture follows the wired values on the board. The preview has no DMX line, so it shows nothing for this node.',
+    example: example({
+      featured: 'DmxFixture',
+      title: 'A stage light that breathes with the LEDs',
+      nodes: {
+        max485: ['DmxTransceiver'],
+        breath: ['Wave', { frequency: 0.2 }],
+        dimmer: ['DmxFixture', { address: 1, channelCount: 1 }],
+        glow: ['Breathe'],
+      },
+      wires: ['breath.result > dimmer.ch1', 'glow.frame > output.frame'],
+      explanation: 'A slow Wave is sent as DMX channel 1, the dimmer of a one-channel fixture set to address 1. The DMX Transceiver carries no wires: the DMX Fixture node sends through it.',
+      preview: 'The {output} shows Breathe. The fixture only runs on the board.',
+    }),
+  },
 }

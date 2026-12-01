@@ -16,6 +16,7 @@ import { PART_CATALOGUE_DATA } from '../generated/partCatalogueData'
 import type { RenderIndicator } from '../boards/boardCapabilities'
 import { validatePartManifest, type ManifestOrigin, type PartManifest } from './manifest/partManifest'
 import type { SupplyRail } from './manifest/vocabulary'
+import type { DmxFixtureRole } from './manifest/dmxFixtureBlock'
 
 /** One pad's point on the part's render, in render pixels from the top-left. */
 export interface PartPad {
@@ -351,6 +352,19 @@ export interface PartRs485Spec {
   terminationFitted: boolean
   /** The board's designator for the fitted terminator, when it prints one. */
   terminationRef?: string
+}
+
+/** One mode of a DMX fixture: the channels it takes from its address, in order. */
+export interface PartDmxFixtureSpec {
+  channels: Array<{
+    role: DmxFixtureRole
+    /** The channel's name on the node; its role's name without one. */
+    label?: string
+    /** The byte sent while nothing is wired into the channel; 0 without one. */
+    default?: number
+  }>
+  /** The fixture's own mains draw. */
+  watts?: number
 }
 
 /** A DIN-5 MIDI receiver on a UART RX pin. */
@@ -1016,6 +1030,8 @@ export interface PartCatalogueEntry {
   uartPlayer?: PartUartPlayerSpec
   /** Present exactly on RS-485 DMX transceiver modules. */
   rs485?: PartRs485Spec
+  /** Present exactly on DMX fixtures, which hang on a transceiver's line and are never the transceiver. */
+  dmxFixture?: PartDmxFixtureSpec
   /** Present exactly on DIN MIDI interface boards. */
   midiDin?: PartMidiDinSpec
   /** Present exactly on the auxiliary-display parts. */

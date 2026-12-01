@@ -855,6 +855,17 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   chosen for the point it climbs to. RE has no GPIO:
   `transceiverEnableBridgePads` finds it by name and the sheet draws a jumper to
   DE. See [DMX / Art-Net input](../../design/dmx-artnet-input.md#the-transceiver).
+- **DMX fixtures (experimental):** a `DmxFixture` node
+  (`src/state/peripherals/dmxFixture.ts`) is sent through the same transceiver,
+  which then drives the line (DE/RE held high) and cannot be read: fixtures
+  beside a `DMXInput` set to DMX512 are the `dmx-fixture-direction` error. Ask
+  `dmxLineUsers` for every node that makes the sketch open the transceiver's
+  UART, and `dmxSentFixtures` for the fixtures a sketch really sends to; do not
+  filter on `DMXInput` alone. The fixture is no bench part and has no pins: its
+  channel list is an accessory part (`dmxFixture` block, filed under
+  `DmxTransceiver`, named by `fixturePartId`), and its ports follow that part or
+  `channelCount` through `partDerivedInputs`, which needs the node's properties.
+  Fixtures are mains powered and stay out of the electrical plan.
 - **DIN MIDI interface (experimental):** Adafruit's MIDI FeatherWing is a
   bench part, `MidiInterface` (`MIDI_DIN_PART_ID` in
   `src/state/peripherals/midiSource.ts`), drawn as `midi-input`. It holds

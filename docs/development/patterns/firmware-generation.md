@@ -493,7 +493,12 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   only registers its note, CC and channel in `midiDinReaders`, the shared
   parser dispatches every complete message to all of them, and it is polled
   once per frame before the walk. A DMX512 or DIN node with no part on the bench
-  reads nothing and opens no UART. See
+  reads nothing and opens no UART. DMX output is the same shape the other way
+  (`dmxSenderCpp.ts`): each `DmxFixture` emitter only writes its slots of the
+  one `_dmxTx` packet, and `_dmxSend()` is called once per frame after the walk,
+  so a packet carries one frame's levels for every fixture. It sends from the
+  UART's transmit buffer and waits only for the break. With no transceiver, or a
+  DMX512 reader on the line, the fixtures emit nothing. See
   [hardware](hardware-and-build-diagram.md).
 
 ## Integer pattern kernels

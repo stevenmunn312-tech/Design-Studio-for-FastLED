@@ -1350,6 +1350,12 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 
 ![Frame Stream example graph](../../public/node-cards/graphs/stream-output.svg)
 
+### DMX Fixture
+
+![DMX Fixture node](../../public/node-cards/dmx-fixture.svg)
+
+![DMX Fixture example graph](../../public/node-cards/graphs/dmx-fixture.svg)
+
 ## Tools
 
 ### Comment

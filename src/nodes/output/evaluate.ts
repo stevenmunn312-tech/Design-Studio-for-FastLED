@@ -10,6 +10,7 @@ import { readDisplaySourceField } from '../../state/displays/displaySourceFields
 import { graphReadState } from '../../state/graphReader'
 import { normalizeButtonEdgeSettings, blankButtonEdgeState, buttonEdge } from '../../state/player/transportBridge'
 import { pressEdgeSettings } from '../../state/player/pressSource'
+import { dmxFixtureChannels, dmxLevelByte } from '../../state/peripherals/dmxFixture'
 import {
   segmentControllerFor,
   blankSegmentFrame,
@@ -574,6 +575,16 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       ...Object.fromEntries(strip.map((channel, index) => [channel.load, levels[index]])),
       stripColor: powerSwitchRgbShown(levels),
     }
+  },
+  // No line to drive in the browser, but the byte each channel would send is
+  // known exactly: the wired level, or the fixture part's default. Published
+  // by channel for the tests that hold the preview to the sketch; not ports.
+  DmxFixture({ num, incoming }, id, props) {
+    const channels = dmxFixtureChannels(props) ?? []
+    return Object.fromEntries(channels.map((channel) => [
+      `${channel.id}Byte`,
+      incoming.has(`${id}:${channel.id}`) ? dmxLevelByte(num(id, channel.id, props, channel.id, 0)) : channel.defaultByte,
+    ]))
   },
   RelayOutput({ input }, id, props) {
     // No contact load to simulate, but whether each coil is energised is

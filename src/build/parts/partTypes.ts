@@ -149,7 +149,9 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'EthernetModule', block: 'ethernet', deviceField: 'controller', devices: ['W5500'], downloadable: true }),
   // Half-duplex RS-485 transceivers with the MAX485's RO, RE, DE, DI pins (the 3.3 V ones say so in
   // `rxLogicVolts`), and the optocouplers a MIDI input is built round, which all pull RX low for a 0.
-  type({ nodeType: 'DmxTransceiver', block: 'rs485', deviceField: 'device', devices: ['MAX485', 'MAX3485', 'SP3485', 'SN75176'], downloadable: true }),
+  // A DMX fixture (`dmxFixture`) is filed under the transceiver as what hangs on its line, named
+  // by a DMX Fixture node's `fixturePartId`. It is an accessory: only a part with `rs485` is the board.
+  type({ nodeType: 'DmxTransceiver', block: 'rs485', accessoryBlocks: ['dmxFixture'], deviceField: 'device', devices: ['MAX485', 'MAX3485', 'SP3485', 'SN75176'], downloadable: true }),
   type({ nodeType: 'MidiInterface', block: 'midiDin', deviceField: 'device', devices: ['H11L1MS', 'H11L1', '6N138', '6N137'], downloadable: true }),
   type({ nodeType: 'SDCard', block: 'sdCard', downloadable: true }),
   type({ nodeType: 'RtcModule', block: 'rtc', deviceField: 'device', devices: ['DS3231'], downloadable: true }),

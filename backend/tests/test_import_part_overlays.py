@@ -355,3 +355,8 @@ def test_a_plain_led_strip_or_a_touch_electrode_is_format_two(importer):
     assert importer.required_manifest_version({"pwmLedLoad": {"channels": ["r", "g", "b"], "supplyVolts": 12}}) == 2
     assert importer.required_manifest_version({"touchElectrode": {"thresholdPercent": 20}}) == 2
     assert "pwmLedLoad" in importer.OVERLAY_BLOCKS and "touchElectrode" in importer.OVERLAY_BLOCKS
+
+
+def test_a_dmx_fixture_is_format_two(importer):
+    assert importer.required_manifest_version({"dmxFixture": {"channels": [{"role": "dimmer"}]}}) == 2
+    assert "dmxFixture" in importer.OVERLAY_BLOCKS

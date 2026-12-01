@@ -1,5 +1,6 @@
 import type { NodePort } from '../../types'
 import { buzzerInputs } from '../../state/peripherals/buzzer'
+import { DMX_FIXTURE_NODE_TYPE, dmxFixtureInputs, dmxFixturePartMissing } from '../../state/peripherals/dmxFixture'
 import { keypadOutputs } from '../../state/peripherals/keypad'
 import { powerSwitchInputs, powerSwitchOutputs } from '../../state/peripherals/powerSwitch'
 import { relayInputs } from '../../state/peripherals/relayModule'
@@ -25,6 +26,9 @@ export function partDerivedInputs(nodeType: string, partId: unknown, properties?
   if (nodeType === 'RelayOutput') return relayInputs(partId)
   if (nodeType === 'PowerSwitchOutput') return powerSwitchInputs(partId, properties)
   if (nodeType === 'BuzzerOutput') return buzzerInputs(partId)
+  // A DMX fixture's channels follow the fixture part it names, or its channel count. A caller
+  // with no properties cannot know either, and a part this version lacks keeps its saved ports.
+  if (nodeType === DMX_FIXTURE_NODE_TYPE) return properties ? dmxFixtureInputs(properties) : null
   return null
 }
 
@@ -47,6 +51,7 @@ export function partDerivedOutputs(nodeType: string, partId: unknown): NodePort[
  * ports are whatever the file saved rather than anything derived or looked up.
  */
 export function keepsSavedPorts(nodeType: string, properties: Record<string, unknown> | undefined): boolean {
+  if (nodeType === DMX_FIXTURE_NODE_TYPE) return properties !== undefined && dmxFixturePartMissing(properties)
   return PART_BACKED_PORT_TYPES.has(nodeType) && unknownPartId(nodeType, properties) !== null
 }
 

@@ -126,6 +126,9 @@ import { particleMode, particlePoolSize } from '../nodes/simulations/particleMod
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE, midiUsesUart } from '../state/peripherals/midiSource'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import {
+  DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineUsers,
+} from '../state/peripherals/dmxFixture'
+import {
   formatLightSensorAddress, lightSensorAddress, lightSensorAddressOptions, lightSensorDevice, lightSensorTransport,
 } from '../state/peripherals/lightSensor'
 import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from '../state/peripherals/analogSensor'
@@ -1894,6 +1897,7 @@ export function findDeployBlockingErrors(
     ...findAudioSourceSwitchIssues(nodes, edges, selectedFqbn).errors,
     ...findRtcModuleErrors(nodes, edges),
     ...findSerialPartErrors(nodes, edges),
+    ...findDmxFixtureErrors(nodes, selectedFqbn),
     ...findCollectedDinMidiErrors(nodes, edges, groups),
     ...findStereoVuMeterErrors(nodes, edges),
     ...findIrRemoteErrors(nodes, edges, selectedFqbn),
@@ -2893,6 +2897,8 @@ function serialPartValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
   for (const provider of SERIAL_PROVIDERS) {
     const parts = nodes.filter((node) => node.data.nodeType === provider.nodeType)
     const readers: StudioNode[] = provider.readers(nodes)
+    // A transceiver that only sends to DMX Fixture nodes is in use, though no node reads it.
+    const users = provider.nodeType === DMX_TRANSCEIVER_NODE_TYPE ? dmxLineUsers(nodes) : readers
     if (parts.length > 1) {
       issues.push({
         id: `${provider.id}-count`, severity: 'error', category: 'connection',
@@ -2914,7 +2920,7 @@ function serialPartValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
           repair: { kind: 'add-bench-part', nodeType: provider.nodeType, ...(boardId ? { boardId } : {}) },
         })
       }
-    } else if (readers.length === 0) {
+    } else if (users.length === 0) {
       issues.push({
         id: `${parts[0].id}-${provider.id}-unused`, severity: 'warning', category: 'board',
         title: `Nothing reads the ${provider.name}`,
@@ -2929,6 +2935,81 @@ function serialPartValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
 
 export function findSerialPartErrors(nodes: StudioNode[], edges: StudioEdge[]): string[] {
   return serialPartValidationIssues(nodes, edges)
+    .filter((issue) => issue.severity === 'error')
+    .map(validationIssueMessage)
+}
+
+/**
+ * DMX Fixture nodes against the line they are sent on, judged as one walk for
+ * the deploy gate and Graph Health.
+ *
+ * A fixture with no transceiver has nothing to send through, and the repair
+ * adds one. A transceiver drives the line or listens to it, so fixtures beside
+ * a DMX node set to DMX512 are refused. The sender is ESP32 firmware. Two
+ * fixtures on one channel, or one past channel 512, are address errors
+ * (state/peripherals/dmxFixture.ts). A fixture part this version lacks keeps
+ * its saved channels and is a warning.
+ */
+function dmxFixtureValidationIssues(nodes: StudioNode[], selectedFqbn: string): GraphDiagnostic[] {
+  const fixtures = dmxFixtures(nodes)
+  if (fixtures.length === 0) return []
+  const issues: GraphDiagnostic[] = []
+  const ids = fixtures.map((node) => node.id)
+  const boardId = nodes.find((node) => node.data.nodeType === 'Board')?.id
+  if (!nodes.some((node) => node.data.nodeType === DMX_TRANSCEIVER_NODE_TYPE)) {
+    issues.push({
+      id: 'dmx-fixture-transceiver', severity: 'error', category: 'connection',
+      title: fixtures.length === 1 ? `${nodeLabel(fixtures[0])} has no DMX transceiver to send through` : 'The DMX fixtures have no DMX transceiver to send through',
+      message: 'A fixture is sent on a DMX512 cable, and there is no DMX transceiver on the bench to drive it.',
+      fix: 'Add a MAX485 DMX transceiver, or remove the DMX Fixture nodes.',
+      nodeIds: ids, nodeLabel: nodeLabel(fixtures[0]),
+      action: 'add-bench-part',
+      repair: { kind: 'add-bench-part', nodeType: DMX_TRANSCEIVER_NODE_TYPE, ...(boardId ? { boardId } : {}) },
+    })
+  }
+  const readers = dmx512Inputs(nodes)
+  if (readers.length > 0) {
+    issues.push({
+      id: 'dmx-fixture-direction', severity: 'error', category: 'connection',
+      title: 'One DMX transceiver cannot both read and send',
+      message: `${readers.map(nodeLabel).join(', ')} reads the DMX512 line and ${fixtures.map(nodeLabel).join(', ')} would send on it. A transceiver drives the line or listens to it, never both.`,
+      fix: 'Switch the DMX node to Art-Net or sACN, or remove the DMX Fixture nodes.',
+      nodeIds: [...readers.map((node) => node.id), ...ids], nodeLabel: nodeLabel(readers[0]),
+    })
+  }
+  if (selectedFqbn && !selectedFqbn.startsWith('esp32:')) {
+    issues.push({
+      id: 'dmx-fixture-board', severity: 'error', category: 'board',
+      title: 'DMX Fixture is incompatible with the selected board',
+      message: 'The generated DMX512 sender writes an ESP32 UART.',
+      fix: 'Choose an ESP32-family board in Board & Port, or remove the DMX Fixture nodes.',
+      nodeIds: ids, nodeLabel: nodeLabel(fixtures[0]), action: 'choose-board',
+    })
+  }
+  for (const issue of dmxAddressIssues(nodes, nodeLabel)) {
+    issues.push({
+      id: `dmx-fixture-${issue.id}-${issue.nodeIds.join('-')}`, severity: 'error', category: 'connection',
+      title: issue.title, message: issue.detail, fix: issue.fix,
+      nodeIds: issue.nodeIds, nodeLabel: nodeLabel(nodes.find((node) => node.id === issue.nodeIds[0])!),
+      propertyKey: 'address',
+    })
+  }
+  for (const node of fixtures) {
+    const properties = node.data.properties as Record<string, unknown>
+    if (!dmxFixturePartMissing(properties)) continue
+    issues.push({
+      id: `${node.id}-dmx-fixture-part`, severity: 'warning', category: 'connection',
+      title: `${nodeLabel(node)} names a fixture this version does not have`,
+      message: `The fixture part ${dmxFixturePartId(properties)} is not installed, so its channels are the ones the project was saved with and each rests at 0 while unwired.`,
+      fix: 'Install the fixture from the parts library, or choose another fixture.',
+      nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: DMX_FIXTURE_PART_PROPERTY,
+    })
+  }
+  return issues
+}
+
+export function findDmxFixtureErrors(nodes: StudioNode[], selectedFqbn = ''): string[] {
+  return dmxFixtureValidationIssues(nodes, selectedFqbn)
     .filter((issue) => issue.severity === 'error')
     .map(validationIssueMessage)
 }
@@ -4727,6 +4808,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...ethernetValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...rtcModuleValidationIssues(nodes, edges))
   diagnostics.push(...serialPartValidationIssues(nodes, edges))
+  diagnostics.push(...dmxFixtureValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...collectedDinMidiValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))
@@ -5758,6 +5840,8 @@ export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selected
   warnings.push(...rtcModuleValidationIssues(nodes, edges)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
   warnings.push(...serialPartValidationIssues(nodes, edges)
+    .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
+  warnings.push(...dmxFixtureValidationIssues(nodes, selectedFqbn)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
   warnings.push(...webRemoteValidationIssues(nodes, selectedFqbn)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
