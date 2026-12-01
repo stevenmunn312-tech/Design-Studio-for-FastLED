@@ -1340,6 +1340,16 @@ it and `partOrigin(id)` says where a part came from.
   `useBenchParts` never draws a node that names a part as another part: no entry, no picture.
   `partRenderForNodeType` follows the same rule; only the button bank, potentiometer and encoder
   module (no catalogue entry) keep a bundled picture.
+- **`touch` is a pin capability, never assumed.** `boardPins({ touch })` lists the chip's own
+  touch pads (ESP32, S2, S3 only); `pinSupports` and `pinCan` answer false for a pin with no
+  capability list, unlike the digital roles. A Touch Button part carries `touchSensor` (a
+  module, any pin) or `touchElectrode` (a bare pad, a touch pin): `touchButtonTransport` is
+  the one question, and the shelf row, `PART_PIN_PLANS.requestsFor`, `gpioRequirementForProperty`
+  and the Build Diagram (one wire, no supply, no ground) all ask it. In a sketch, setup lines
+  are kept as a set and file-scope helpers are deduplicated by whole string, so
+  `nativeTouchCpp` emits one whole line per pad and one shared macro block; a bare `{` or
+  `#if` line would be dropped for the second pad. An input's `helpers` reach a normal sketch
+  only for the types `controlInput` names in `src/nodes/input/codegen.ts`.
 - A Button, Potentiometer or Encoder node names one part or none. None is the generic module
   (`uncataloguedDefault` in `partOptions.ts`, pads in `UNCATALOGUED_PADS`), and every reader
   must keep working with a `null` spec. A named part changes how the pin is read, never the

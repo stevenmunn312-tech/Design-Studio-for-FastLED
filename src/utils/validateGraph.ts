@@ -34,7 +34,7 @@ import { closestLedSpacingMm, positionsMmPerUnit, stringPositions, usesPositions
 import { asSdVideoClip } from '../state/evaluator/sdVideo'
 import { boardGpioInfo } from '../state/upload/uploadStore'
 import { boardPinTable } from '../build/boards/boardPinPolicy'
-import { MAX_PIN_NUMBER, pinSupports } from '../build/boards/boardGpio'
+import { capabilityLabel, MAX_PIN_NUMBER, pinSupports } from '../build/boards/boardGpio'
 import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
 import { collectPinUses } from '../build/hardwareManifest'
 import { boardSparePins } from '../build/parts/partPinAssignment'
@@ -1381,12 +1381,7 @@ export function findBoardPinCompatibility(nodes: StudioNode[], selectedFqbn: str
       continue
     }
     if (!pinSupports(pin, use.requirement.capability)) {
-      const capability = use.requirement.capability === 'analogInput'
-        ? 'analog input'
-        : use.requirement.capability === 'digitalInput'
-          ? 'digital input'
-          : 'digital output'
-      errors.push(`${use.label} uses pin ${use.pin}, which doesn't support ${capability} on the selected board`)
+      errors.push(`${use.label} uses pin ${use.pin}, which doesn't support ${capabilityLabel(use.requirement.capability)} on the selected board`)
       continue
     }
     if (use.requirement.pullup && !pinSupports(pin, 'pullup')) {

@@ -49,6 +49,9 @@ export function requiredManifestVersion(manifest: Record<string, unknown>): Requ
   if (isObject(led) && typeof led.supplyVolts === 'number' && led.supplyVolts > FORMAT_1_MAX_LED_VOLTS) {
     return { version: 2, reason: `ledOutput.supplyVolts ${led.supplyVolts}: earlier versions plan 5 V and 12 V rails only` }
   }
+  if (manifest.touchElectrode !== undefined) {
+    return { version: 2, reason: 'touchElectrode: earlier versions read every touch part as a module with a digital output' }
+  }
   const distance = manifest.distanceSensor
   if (isObject(distance) && distance.interface !== 'I2C'
     && typeof distance.echoVolts === 'number' && distance.echoVolts <= ECHO_DIVIDER_ABOVE_V) {

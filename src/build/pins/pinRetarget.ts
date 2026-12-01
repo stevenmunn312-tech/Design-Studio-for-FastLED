@@ -45,6 +45,7 @@ import {
 import { OLED_TRANSPORT_PINS } from '../../state/displays/oledSurface'
 import { sdSpiPinsForBoard, type SdSpiPins } from './sdPinDefaults'
 import { normalizeButtonBankEntries, type ButtonBankEntry } from '../../state/player/buttonBank'
+import { touchButtonTransport } from '../../state/peripherals/touchButton'
 import { integratedPinsFor } from '../boards/integratedBoardHardware'
 import { relayMaxPinKeys, relayPinKeys } from '../../state/peripherals/relayModule'
 import {
@@ -105,6 +106,8 @@ interface PartPinPlan {
   peripheralFields?: string[]
   /** Capability each key demands, when allocated from the general pool. */
   requests?: PartPinRequest[]
+  /** `requests` for a type whose part decides the capability (a touch electrode needs a touch pin). */
+  requestsFor?: (properties: Record<string, unknown>) => PartPinRequest[]
   /**
    * Pins to try first for each key, when allocated from the general pool.
    * Without it a movable pin lands on the pool's first free pad, so a part
@@ -259,7 +262,11 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
       ...PROTECTED_SWITCH_I2C_PIN_KEYS.map((key) => ({ key })),
     ],
   },
-  TouchButtonInput: { keys: ['pin'], requests: [{ key: 'pin' }] },
+  TouchButtonInput: {
+    keys: ['pin'],
+    requests: [{ key: 'pin' }],
+    requestsFor: (properties) => [touchButtonTransport(properties.partId) === 'native' ? { key: 'pin', capability: 'touch' } : { key: 'pin' }],
+  },
   PotInput: { keys: ['pin'], requests: [{ key: 'pin', capability: 'analogInput' }] },
   MotionInput: { keys: ['pin'], requests: [{ key: 'pin' }] },
   // One signal line each. The analog one needs an ADC pin; the digital one's
@@ -587,10 +594,11 @@ function planRequests(
   /** The pins this part last held on this board, tried before anything else. */
   previously: Record<string, number> = {},
 ): PartPinRequest[] | undefined {
-  if (!plan.requests) return undefined
+  const requests = plan.requestsFor?.(properties) ?? plan.requests
+  if (!requests) return undefined
   const keys = new Set(planKeys(plan, properties))
   const preferred = plan.preferred?.(profile, properties, arriving) ?? {}
-  return plan.requests
+  return requests
     .filter((request) => keys.has(request.key))
     .map((request) => {
       const pins = [

@@ -54,7 +54,7 @@ import RtcInputBody from './bodies/RtcInputBody'
 import LedMatchNote from './bodies/LedMatchNote'
 import { hasDebugProfile } from '../../state/debug/debugProfiles'
 import { DEBUG_DATA_TYPE, DEBUG_NODE_TYPE, DEBUG_SOURCE_HANDLE } from '../../state/debug/debugNode'
-import { pinSupports, pinWarningForCapability } from '../../build/boards/boardGpio'
+import { capabilityLabel, pinSupports, pinWarningForCapability } from '../../build/boards/boardGpio'
 import { buttonBankOutputs } from '../../state/player/buttonBank'
 import { webRemoteOutputs } from '../../state/peripherals/webRemote'
 import { drawnOutputs, foldedOutputCount } from '../../state/outputFolding'
@@ -678,7 +678,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
             : !gpioPin
               ? `Pin ${val} isn't listed for this board`
               : !pinSupports(gpioPin, gpioRequirement.capability)
-                ? `Pin ${val} doesn't support ${gpioRequirement.capability === 'analogInput' ? 'analog input' : gpioRequirement.capability === 'digitalInput' ? 'digital input' : 'digital output'}`
+                ? `Pin ${val} doesn't support ${capabilityLabel(gpioRequirement.capability)}`
                 : gpioRequirement.pullup && !pinSupports(gpioPin, 'pullup')
                   ? `Pin ${val} has no internal pull-up`
                   : pinWarningForCapability(gpioPin, gpioRequirement.capability) ?? gpioPin.note

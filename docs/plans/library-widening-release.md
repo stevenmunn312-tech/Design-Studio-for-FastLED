@@ -116,12 +116,16 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    follows the manifest's `supplyRail`, so a pot on a 5 V-logic board is drawn
    on 3V3 (as the generic module always was); it should follow the board's
    logic rail (A4).
-3. **Native touch.** Add a `touch` capability with channel numbers to
-   `boardGpio.ts` (ESP32 T0 to T9, S2 and S3 T1 to T14; none elsewhere).
-   `TouchButtonInput` gains a second transport, as `LightInput` has: a
-   `touchSensor` block with `interface: 'native'`. Firmware calibrates a
-   baseline at boot and compares by ratio; classic ESP32 falls on touch, S2 and
-   S3 rise. Boards without touch pins get a Graph Health offer of a TTP223.
+3. **Native touch.** *(Done in code; no part published yet.)* `touch` is a pin
+   capability in `boardGpio.ts`: ESP32 T0 to T9, S2 and S3 GPIO1 to GPIO14, no
+   other family. A Touch Button part is a module (`touchSensor`) or a bare
+   electrode (`touchElectrode { thresholdPercent }`, format 2), never both. An
+   electrode asks for a touch pin on the shelf, on a board change and in Graph
+   Health; a board with none says to use a touch module. The sketch
+   (`nativeTouchCpp` in `src/state/peripherals/touchButton.ts`) takes the
+   resting level at start-up and reads a move of `thresholdPercent` away from
+   it: down on the classic ESP32, up on the S2 and S3. The Build Diagram draws
+   one wire and no supply or ground. The first electrode part needs assets.
 4. **Generic modules become manifests.** Today's generic button, pot and KY-040
    pictures move to bundled manifests; delete `BUTTON_MODULE_FOOTPRINT_MM`,
    `POT_MODULE_FOOTPRINT_MM`, the `UNCATALOGUED_PADS` rows and the hand-written

@@ -106,7 +106,9 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // (`uncataloguedDefault`); one node reads one part, so every row of a Button is that part.
   type({ nodeType: 'ButtonBank', block: 'button', downloadable: true }),
   type({ nodeType: 'PotInput', block: 'potentiometer', downloadable: true }),
-  type({ nodeType: 'TouchButtonInput', block: 'touchSensor', downloadable: true }),
+  // A touch module carries `touchSensor`. A bare electrode on the controller's own touch pin
+  // carries `touchElectrode` instead, which is why the block is optional.
+  type({ nodeType: 'TouchButtonInput', block: 'touchSensor', blockOptional: true, downloadable: true }),
   type({ nodeType: 'TouchPadInput', block: 'touchPad', deviceField: 'device', devices: ['MPR121'], downloadable: true }),
   type({ nodeType: 'JoystickInput', block: 'joystick', downloadable: true }),
   type({ nodeType: 'EncoderInput', block: 'encoder', downloadable: true }),

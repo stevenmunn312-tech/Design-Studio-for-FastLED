@@ -7,6 +7,9 @@ import { generateShowSketch } from '../../src/codegen/showGenerator'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
 import { buildShowPlayer } from '../../src/utils/showUpload'
+import { registerParts } from '../../src/build/parts/partCatalogue'
+import type { PartManifest } from '../../src/build/parts/manifest/partManifest'
+import { PART_MANIFEST_VERSION } from '../../src/build/parts/manifest/vocabulary'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
@@ -90,8 +93,28 @@ const player = buildShowPlayer(playerNodes, playerEdges, groups, {
   patternSet: ['pattern'], bakedAudio: false, genericPlayer: true, preferredTrack: '',
 })
 
-const fixtures = { normal, slideshow, player, 'no-touch': noTouch }
-for (const [name, source] of Object.entries(fixtures)) {
+// A bare electrode on the chip's own touch pin. No such part is bundled yet, so the
+// fixture registers one as a downloaded part would be. GPIO4 is a touch pad on the
+// classic ESP32 (T0) and on the S2 and S3 (TOUCH4), so one sketch builds both branches.
+const NATIVE_PAD = 'fixture-copper-touch-pad'
+registerParts([{
+  manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId: NATIVE_PAD, label: 'Fixture copper touch pad',
+  partTypes: ['TouchButtonInput'], categories: [], verification: 'reviewed',
+  sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/fixture' }],
+  dimensionsMm: { width: 30, height: 30 }, pinLabelsLeftToRight: ['PAD'], supplyRail: 'none',
+  touchElectrode: { thresholdPercent: 20 },
+} as PartManifest], 'downloaded')
+const native = generateCpp(
+  [node('touch', 'TouchButtonInput', { partId: NATIVE_PAD, pin: 4 }), node('fill', 'SolidColor', { r: 50, g: 180, b: 255 }), output()],
+  normalEdges,
+)
+if ((native.match(/touchRead\(4\)/g)?.length ?? 0) !== 2 || native.includes('digitalRead(4)')) {
+  throw new Error('native: expected the start-up and loop touchRead(4) and no digital read')
+}
+
+const moduleFixtures = { normal, slideshow, player, 'no-touch': noTouch }
+const fixtures = { ...moduleFixtures, native }
+for (const [name, source] of Object.entries(moduleFixtures)) {
   const setupCount = source.match(/pinMode\(21, INPUT\);/g)?.length ?? 0
   const readCount = source.match(/digitalRead\(21\) == HIGH/g)?.length ?? 0
   const pullupCount = source.match(/pinMode\(21, INPUT_PULLUP\);/g)?.length ?? 0
@@ -109,7 +132,7 @@ for (const [name, source] of Object.entries(fixtures)) {
   manifest[name] = {
     bytes: Buffer.byteLength(source),
     sha256: createHash('sha256').update(source).digest('hex'),
-    touchButton: source.includes('digitalRead(21) == HIGH'),
+    touchButton: source.includes('digitalRead(21) == HIGH') || source.includes('touchRead(4)'),
   }
 }
 writeFileSync(resolve(outputDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')

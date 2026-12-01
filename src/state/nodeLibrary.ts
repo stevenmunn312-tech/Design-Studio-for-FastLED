@@ -24,6 +24,7 @@ import { SHIM_NAMES } from '../nodes/shared/fastledShims'
 import { MIC_MAX_GAIN, MIC_MAX_NOISE_GATE } from '../audio/micAnalysis'
 import { ANIMARTRIX_EFFECTS } from '../animartrix/catalog'
 import { MAX_PIN_NUMBER, NO_PIN, type GpioCapability } from '../build/boards/boardGpio'
+import { touchButtonTransport } from './peripherals/touchButton'
 import { CLOCKED_DATA_RATES_MHZ, dataRateOptionsMhz } from '../build/ledDrivers'
 import { EASE_PICKER_TYPES, SWEEP_EASE_TYPES } from '../nodes/math/easing'
 import { PALETTE_ENDS, SWEEP_MOTIONS } from '../nodes/color/paletteMotion'
@@ -5003,6 +5004,8 @@ export function gpioRequirementForProperty(
   // A receiver module drives the line both ways through its own open-collector
   // output stage and its module pull-up, the same as a PIR — a pull-up here
   // would fight it rather than hold the idle level.
+  // A bare electrode is sensed by the chip's own touch pad, which only some pins have.
+  if (nodeType === 'TouchButtonInput' && touchButtonTransport(props.partId) === 'native') return { capability: 'touch', pullup: false }
   if (nodeType === 'MotionInput' || nodeType === 'IRRemoteInput' || nodeType === 'PresenceInput'
     || nodeType === 'TouchButtonInput') {
     return { capability: 'digitalInput', pullup: false }

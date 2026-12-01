@@ -119,6 +119,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     overview: [
       'Touch Button reads a capacitive touch module, the Seeed Grove Touch Sensor. Touched is true while a finger is on, or very near, the pad.',
       'The module drives its SIG pin high itself, so the sketch reads the pin as a plain input with no pull-up — the opposite of a mechanical button, which is why this is its own node.',
+      'A touch pad from the parts library that is only a wire, foil or painted patch has no module: an ESP32, ESP32-S2 or ESP32-S3 senses it on one of its own touch pins, and the Hardware tab offers only those pins. The sketch learns the pad\'s resting level at power-up, so keep your hand off it while the board starts. Other boards need a touch module.',
       'Capacitive pads can usually sense through a thin layer of plastic, wood or glass, which makes the module a good hidden switch for a lamp or a sculpture — test your material first. In the preview, press the Touch control on the node to stand in for a finger.',
     ],
     steps: [

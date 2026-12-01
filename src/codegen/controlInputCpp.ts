@@ -7,7 +7,7 @@ import type { IrRemoteProjectNode } from './peripherals/irRemoteCpp'
 import { presenceSensorLoopCpp, presenceSensorSetupCpp, PRESENCE_SENSOR_HELPER_CPP } from './peripherals/presenceSensorCpp'
 import { LIGHT_SENSOR_HELPER_CPP, lightSensorLoopCpp, lightSensorSetupCpp } from './peripherals/lightSensorCpp'
 import { lightSensorTransport } from '../state/peripherals/lightSensor'
-import { touchButtonPressedLevel } from '../state/peripherals/touchButton'
+import { nativeTouchCpp, touchButtonPressedLevel, touchElectrodeSpec } from '../state/peripherals/touchButton'
 import { ENVIRONMENT_SENSOR_HELPER_CPP, environmentSensorLoopCpp } from './peripherals/environmentSensorCpp'
 import { TEMPERATURE_SENSOR_HELPER_CPP, temperatureSensorLoopCpp } from './peripherals/temperatureSensorCpp'
 import { MOTION_VECTOR_HELPER_CPP, motionVectorLoopCpp, motionVectorSetupCpp } from './peripherals/motionVectorCpp'
@@ -76,6 +76,15 @@ export function controlInputCpp(
   }
   switch (nodeType) {
     case 'TouchButtonInput': {
+      const electrode = touchElectrodeSpec(p.partId)
+      if (electrode) {
+        const native = nativeTouchCpp(id, sanitizePin(p.pin, 4), electrode.thresholdPercent, v('touched'))
+        helpers.push(...native.helpers)
+        setup.push(...native.setup)
+        loop.push(...native.loop)
+        outputs.touched = 'bool'
+        break
+      }
       const pressed = touchButtonPressedLevel(p.partId)
       if (pressed === null) break
       const pin = sanitizePin(p.pin, 4)

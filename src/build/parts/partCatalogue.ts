@@ -388,6 +388,16 @@ export interface PartPresenceSensorSpec {
   maxRangeMeters: number
 }
 
+/**
+ * A bare touch electrode (a wire, foil or painted pad) read by the controller's
+ * own touch pin. `thresholdPercent` is how far the reading must move from its
+ * resting level to count as a touch: a large pad behind glass moves it less
+ * than a fingertip on bare copper.
+ */
+export interface PartTouchElectrodeSpec {
+  thresholdPercent: number
+}
+
 /** Electrical contract carried by a digital capacitive-touch module. */
 export interface PartTouchSensorSpec {
   device: string
@@ -913,6 +923,8 @@ export interface PartCatalogueEntry {
   presenceSensor?: PartPresenceSensorSpec
   /** Present exactly on digital capacitive-touch sensors. */
   touchSensor?: PartTouchSensorSpec
+  /** Present exactly on bare touch electrodes, which carry no `touchSensor`. */
+  touchElectrode?: PartTouchElectrodeSpec
   /** Present exactly on calibrated digital ambient-light sensors. */
   lightSensor?: PartLightSensorSpec
   /** Present exactly on calibrated temperature / humidity / pressure sensors. */

@@ -296,6 +296,12 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
     if (issue) errors.push(`tftPanel: ${issue}`)
   }
 
+  // A Touch Button is a module or an electrode: one block says which, and neither says nothing.
+  if (Array.isArray(value.partTypes) && value.partTypes.includes('TouchButtonInput')
+    && (value.touchSensor === undefined) === (value.touchElectrode === undefined)) {
+    errors.push('touchSensor: a TouchButtonInput part carries touchSensor (a module) or touchElectrode (a bare pad), one of them')
+  }
+
   const typeIds = value.partTypes
   const usableTypes: PartTypeDefinition[] = []
   if (!Array.isArray(typeIds) || typeIds.length === 0 || typeIds.length > 8 || !typeIds.every((id) => typeof id === 'string')) {

@@ -63,7 +63,7 @@ import { partIdOrDefault } from '../state/peripherals/partSpec'
 import { MIDI_BAUD, MIDI_DIN_PART_ID, MIDI_INTERFACE_NODE_TYPE, midiCableFact, midiDinSpec } from '../state/peripherals/midiSource'
 import { allocateUarts, type UartDevice } from './pins/uartAssignment'
 import { DEFAULT_PRESENCE_PART_ID, PRESENCE_UART_PORT, presenceSensorSpec } from '../state/peripherals/presenceSensor'
-import { touchButtonSpec } from '../state/peripherals/touchButton'
+import { touchButtonSpec, touchElectrodeSpec } from '../state/peripherals/touchButton'
 import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import { buttonRead } from '../state/peripherals/button'
@@ -1072,6 +1072,14 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
       }
       case 'TouchButtonInput': {
         const props = node.data.properties as Record<string, unknown>
+        const electrode = touchElectrodeSpec(props.partId)
+        if (electrode) {
+          const pad = buildPeripheralItem(node, 'touch-button-input', 'Touch pad on a touch-sensing pin', pins)
+          return {
+            ...pad,
+            facts: { ...pad.facts, transport: 'native', device: 'Bare electrode', trigger: `${electrode.thresholdPercent}% change from rest` },
+          }
+        }
         const spec = touchButtonSpec(props.partId)
         if (!spec) return unknownPartItem(node, 'touch-button-input', pins)
         const item = buildPeripheralItem(node, 'touch-button-input', 'Capacitive touch button', pins)

@@ -199,6 +199,11 @@ export const PART_BLOCK_SPECS = {
     responseMinMs: positive(),
     responseMaxMs: positive(),
   }),
+  // A bare electrode on the controller's own touch pin. A Touch Button part carries this
+  // or `touchSensor`, never both (`validatePartManifest`).
+  touchElectrode: obj({
+    thresholdPercent: num({ min: 2, max: 80 }),
+  }),
   lightSensor: obj({
     device: str({ nonEmpty: true }),
     interface: str({ nonEmpty: true }),

@@ -17,6 +17,8 @@ share link, migrating it where a shape has changed.
 - 24 V LED products: the Build Diagram plans them on their own rail, with a
   50 V capacitor and 24 V named in every caption and instruction.
 - Choosing a part sets the I2C address it ships on.
+- Touch Button can read a bare electrode (wire, foil or painted pad) on an
+  ESP32, S2 or S3's own touch pin, once a library part names one.
 
 ### Fixed
 

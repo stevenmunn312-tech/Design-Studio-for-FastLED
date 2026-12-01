@@ -30,9 +30,10 @@ const wiredPorts = (nodeId: string, edges: readonly { source: string; sourceHand
 const controlInput: NodeEmitter = ({ node, id, p, ln, pinSetupLines, edges, globalLines }) => {
   const ports = wiredPorts(node.id, edges)
   const emit = controlInputCpp(node.data.nodeType, id, p, ports)!
-  // An encoder's decode function. The other inputs' helpers are the
-  // generator's own to place, so only this one is taken from the emission.
-  if (node.data.nodeType === 'EncoderInput') {
+  // An encoder's decode function, and a native touch pad's resting level. The
+  // other inputs' helpers are the generator's own to place, so only these are
+  // taken from the emission.
+  if (node.data.nodeType === 'EncoderInput' || node.data.nodeType === 'TouchButtonInput') {
     for (const helper of emit.helpers ?? []) if (!globalLines.includes(helper)) globalLines.push(helper)
   }
   for (const line of emit.setup) pinSetupLines.add(line)

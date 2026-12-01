@@ -3,6 +3,7 @@
 
 import { normalizeButtonBankEntries } from '../../player/buttonBank'
 import { buttonRead, buttonSpec } from '../../peripherals/button'
+import { touchButtonTransport } from '../../peripherals/touchButton'
 import type { DebugContext, DebugFinding, DebugProbe, DebugProfile, MeterReadings, MeterStep } from '../debugProfile'
 import { ANALOG_PROBE_KIND, generateAnalogProbeSketch } from '../../../codegen/sketches/debug/analogProbeSketch'
 import { digitalProbe, encoderProbe } from './probes'
@@ -128,6 +129,8 @@ export const BUTTON_PROFILE: DebugProfile = {
 
 export const TOUCH_BUTTON_PROFILE: DebugProfile = {
   nodeTypes: ['TouchButtonInput'],
+  // These checks are a module's: its supply and its digital output. A bare electrode has neither.
+  applies: (part) => touchButtonTransport((part.data.properties as Record<string, unknown>).partId) !== 'native',
   commonIssues: [
     {
       symptom: 'Never reads a touch.',

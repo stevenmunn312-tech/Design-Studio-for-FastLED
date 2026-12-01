@@ -563,7 +563,10 @@ const CATALOGUED_INPUT_TYPES: readonly CataloguedInputType[] = [
     signalPort: 'touched',
     dataType: 'bool',
     layoutId: 'touch-button',
-    pins: () => ({ pinRequests: [{ key: 'pin' }], pinFields: [{ key: 'pin', label: 'SIG' }] }),
+    // A module's digital output takes any pin; a bare electrode needs one of the chip's touch pads.
+    pins: (entry) => entry.touchElectrode
+      ? { pinRequests: [{ key: 'pin', capability: 'touch' }], pinFields: [{ key: 'pin', label: 'Touch pin' }] }
+      : { pinRequests: [{ key: 'pin' }], pinFields: [{ key: 'pin', label: 'SIG' }] },
   },
   { nodeType: 'PowerMonitorInput', signalPort: 'watts', dataType: 'float', layoutId: 'power-monitor', pins: () => I2C_PINS },
   {

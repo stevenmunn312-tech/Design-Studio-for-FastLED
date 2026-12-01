@@ -63,7 +63,7 @@ function pinNotesByNumber(profile: PhysicalBoardProfile | undefined, fqbn: strin
 function pinCan(notes: Map<number, PinNote>, pin: number, capability?: GpioCapability): boolean {
   if (!capability) return true
   const note = notes.get(pin)
-  if (!note) return capability !== 'analogInput'
+  if (!note) return capability !== 'analogInput' && capability !== 'touch'
   return pinSupports(note, capability)
 }
 
@@ -196,12 +196,17 @@ function noPinReason({ profile, pool, notes, reserved, uses, request, requestCou
     return `The ${profile.label} has no enabled general-purpose GPIO. Edit the custom board to expose one.`
   }
   if (!profile || !pool || pool.length === 0) {
+    if (request.capability === 'touch') return 'No free touch-sensing pin on this board'
     return analog ? 'No free analog-capable pin on this board' : 'No free GPIO on this board'
   }
   const board = `The ${profile.label}`
   const taken = new Set(uses.map((use) => use.pin))
   const usable = pool.filter((pin) => !reserved.has(pin) && pinCan(notes, pin, request.capability))
   if (analog && usable.length === 0) return `${board} has no pin listed as analog-capable`
+  // Only an ESP32, S2 or S3 senses touch on its own pins; any board reads a touch module.
+  if (request.capability === 'touch' && usable.length === 0) {
+    return `${board} has no touch-sensing pins. Use a touch module (such as a TTP223 board) instead.`
+  }
   const spare = usable.filter((pin) => !taken.has(pin))
   const inUse = usable.filter((pin) => taken.has(pin))
   if (spare.length === 0) {

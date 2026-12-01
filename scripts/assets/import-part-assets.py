@@ -139,6 +139,8 @@ def required_manifest_version(manifest: dict) -> int:
     led = manifest.get("ledOutput")
     if isinstance(led, dict) and isinstance(led.get("supplyVolts"), (int, float)) and led["supplyVolts"] > FORMAT_1_MAX_LED_VOLTS:
         return 2
+    if "touchElectrode" in manifest:
+        return 2
     distance = manifest.get("distanceSensor")
     if isinstance(distance, dict) and distance.get("interface") != "I2C":
         echo = distance.get("echoVolts")
@@ -162,7 +164,8 @@ OVERLAY_FIELDS = (
     # here, in the repository, and checked against the block spec by the
     # manifest test.
     *("microphone", "lineInput", "i2sAudio", "powerAmp", "sdCard", "rtc", "uartPlayer", "rs485", "midiDin",
-      "motionSensor", "keypad", "irReceiver", "tftPanel", "levelShifter", "ledOutput", "button", "potentiometer"),
+      "motionSensor", "keypad", "irReceiver", "tftPanel", "levelShifter", "ledOutput", "button", "potentiometer",
+      "touchElectrode"),
 )
 # Each overlay-held block maps to the keys it may hold; the app's manifest
 # validator (blockSpecs.ts) checks the values. A part.json that also carries
@@ -181,6 +184,7 @@ OVERLAY_BLOCKS = {
     "keypad": ("rows", "columns", "legends", "rowLabels", "columnLabels"),
     "irReceiver": ("supplyVolts", "carrierKHz"),
     "button": ("contact", "output"),
+    "touchElectrode": ("thresholdPercent",),
     "potentiometer": ("resistanceOhms", "taper", "travel"),
     "tftPanel": ("colorOrder", "mirroredColumns", "invert", "columnOffset", "rowOffset"),
     "levelShifter": ("device", "packageName", "channels", "supplyMinV", "supplyMaxV", "inputHighMinV",

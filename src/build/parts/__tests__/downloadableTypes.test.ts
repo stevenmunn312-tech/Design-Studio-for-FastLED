@@ -53,6 +53,7 @@ const OPEN_TYPES: PartTypeDefinition[] = PART_TYPES.filter((definition) => defin
 const OPTIONAL_BLOCK_JUSTIFICATION: Record<string, string> = {
   LightInput: 'an LDR module is read as a raw analog level and carries no lightSensor calibration',
   PowerAmplifier: 'the passive 4 ohm speaker is filed under the type for the shelf and has no amplifier facts',
+  TouchButtonInput: 'a bare electrode on the controller\'s own touch pin carries touchElectrode instead',
 }
 
 /**

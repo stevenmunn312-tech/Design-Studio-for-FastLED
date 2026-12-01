@@ -534,7 +534,13 @@ function padIndexByLabel(item: HardwareManifestItem, wanted: readonly string[], 
  */
 export function peripheralHasGround(item: HardwareManifestItem): boolean {
   // A contactor's coil returns to its own coil supply, never the controller ground.
+  if (isBareTouchPad(item)) return false
   return item.kind !== 'keypad-input' && item.kind !== 'contactor'
+}
+
+/** A bare touch electrode is one wire to a touch pin: no supply and no ground. */
+function isBareTouchPad(item: HardwareManifestItem): boolean {
+  return item.kind === 'touch-button-input' && item.facts.transport === 'native'
 }
 
 export function peripheralPowerPadIndex(item: HardwareManifestItem): number | null {
@@ -543,7 +549,7 @@ export function peripheralPowerPadIndex(item: HardwareManifestItem): number | nu
   // power switch lights its optocoupler from the signal itself, a buzzer runs
   // from its signal pin, a membrane keypad is a passive matrix, and a bare
   // encoder is three switch contacts.
-  if (entry?.supplyRail === 'none') return null
+  if (entry?.supplyRail === 'none' || isBareTouchPad(item)) return null
   // The part names its supply pad when the usual names would pick another: the
   // RCWL-0516 prints 3V3 as well as VIN, but 3V3 is its regulator's output.
   if (entry?.powerPadLabel) {
@@ -672,7 +678,7 @@ const SIGNAL_PAD_NAMES: Partial<Record<HardwareManifestItem['kind'], string[][]>
   // A button part is a module (SIG, S, OUT) or a bare contact, whose switched
   // terminal prints NO or NC; a potentiometer's wiper is its signal.
   'button-input': [['SIG', 'S', 'OUT', 'NO', 'NC']],
-  'touch-button-input': [['SIG']],
+  'touch-button-input': [['SIG', 'PAD', 'TOUCH']],
   'pot-input': [['SIG', 'S', 'OUT', 'WIPER', 'W']],
   'encoder-input': [['A'], ['B'], ['SW']],
   'relay-output': Array.from({ length: 8 }, (_, index) => [`IN${index + 1}`]),

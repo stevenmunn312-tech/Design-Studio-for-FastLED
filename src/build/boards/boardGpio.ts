@@ -1,4 +1,16 @@
-export type GpioCapability = 'digitalInput' | 'digitalOutput' | 'analogInput' | 'pullup'
+/**
+ * `touch` is the chip's own capacitive sensing: an ESP32, S2 or S3 pad read
+ * with `touchRead`, with nothing but a wire or a piece of foil on it. No other
+ * family has it, so a pin is touch-capable only where its table says so.
+ */
+export type GpioCapability = 'digitalInput' | 'digitalOutput' | 'analogInput' | 'pullup' | 'touch'
+
+/** How a message names the role a pin cannot take. */
+export function capabilityLabel(capability: GpioCapability): string {
+  if (capability === 'analogInput') return 'analog input'
+  if (capability === 'touch') return 'touch sensing'
+  return capability === 'digitalInput' ? 'digital input' : 'digital output'
+}
 export const MAX_PIN_NUMBER = 255
 
 /**
@@ -49,6 +61,8 @@ interface BoardPinsOptions {
   analogOnly?: readonly number[]
   inputOnly?: readonly number[]
   noPullup?: readonly number[]
+  /** Pads wired to the chip's capacitive touch sensor. */
+  touch?: readonly number[]
   labels?: Readonly<Record<number, string>>
   notes?: Readonly<Record<number, string>>
   warnings?: Readonly<Record<number, string>>
@@ -62,6 +76,7 @@ function boardPins({
   analogOnly = [],
   inputOnly = [],
   noPullup = [],
+  touch = [],
   labels = {},
   notes = {},
   warnings = {},
@@ -72,6 +87,7 @@ function boardPins({
   const analogOnlySet = new Set(analogOnly)
   const inputOnlySet = new Set(inputOnly)
   const noPullupSet = new Set(noPullup)
+  const touchSet = new Set(touch)
   const usable = [...new Set([...digital, ...analogOnly])].sort((a, b) => a - b)
   const recommended = usable.map((pin): PinNote => {
     let capabilities: readonly GpioCapability[]
@@ -89,6 +105,7 @@ function boardPins({
         ...(analogSet.has(pin) ? ['analogInput' as const] : []),
       ].filter((capability) => capability !== 'pullup' || !noPullupSet.has(pin))
     }
+    if (touchSet.has(pin) && !analogOnlySet.has(pin)) capabilities = [...capabilities, 'touch']
     return {
       pin,
       label: labels[pin],
@@ -121,9 +138,13 @@ export function pinWarningForCapability(pin: PinNote, capability?: GpioCapabilit
 }
 
 const ESP32_S3_ANALOG = range(1, 20)
+/** TOUCH1 to TOUCH14 are GPIO1 to GPIO14 on both the S2 and the S3. */
+const ESP32_S2_S3_TOUCH = range(1, 14)
+
 const ESP32_S3_GPIO = boardPins({
   digital: [...range(0, 21), ...range(33, 48)],
   analog: ESP32_S3_ANALOG,
+  touch: ESP32_S2_S3_TOUCH,
   inputOnly: [46],
   noPullup: [46],
   notes: {
@@ -153,6 +174,8 @@ const ESP32_S3_GPIO = boardPins({
 const ESP32_PINS: BoardPinsOptions = {
   digital: [0, 1, 2, 3, 4, 5, ...range(12, 19), 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39],
   analog: [0, 2, 4, ...range(12, 15), 25, 26, 27, ...range(32, 39)],
+  // T0 to T9, in GPIO order: T1 is GPIO0, T0 is GPIO4, T9 is GPIO32.
+  touch: [0, 2, 4, 12, 13, 14, 15, 27, 32, 33],
   inputOnly: [34, 35, 36, 39],
   noPullup: [34, 35, 36, 39],
   notes: {
@@ -260,6 +283,7 @@ const WT32_ETH01_GPIO = boardPins({
 const ESP32_S2_GPIO = boardPins({
   digital: [...range(0, 21), ...range(33, 46)],
   analog: range(1, 20),
+  touch: ESP32_S2_S3_TOUCH,
   inputOnly: [46],
   noPullup: [46],
   notes: { 46: 'Input-only; no internal pull resistor' },
@@ -701,7 +725,8 @@ export const BOARD_GPIO_BY_FQBN: Readonly<Record<string, BoardGpio>> = {
 export function pinSupports(pin: PinNote, capability: GpioCapability): boolean {
   // Custom-board tables saved before capability modeling only contained a
   // curated recommended list. Preserve that list's former permissive behavior.
-  return pin.capabilities?.includes(capability) ?? true
+  // Touch is never assumed: a pin with no capability list has no known touch pad.
+  return pin.capabilities?.includes(capability) ?? capability !== 'touch'
 }
 
 export function pinDisplayLabel(pin: PinNote): string {
