@@ -156,6 +156,15 @@ already open.
   `defaultI2cAddress` unless the user set it by hand. The GY-BME280 is drafted
   and rendered (overlay held in `tmp/held-library-overlays/`, assets in the
   asset workspace) and waits on this.
+- [ ] A Trig/Echo distance sensor gets an Echo divider only when its Echo is
+  above 3.3 V. `receiveDividerSource` (`src/build/pins/receiveDivider.ts`)
+  gives every pulse-ranging `DistanceInput` the 1 kOhm / 2 kOhm divider. It never
+  reads `distanceSensor.echoVolts`, which only reaches the manifest's
+  `echoLevel` text. A 3.3 V board would be divided to about 2.2 V, below an
+  ESP32's input-high threshold. Skip the divider when `echoVolts` is 3.3 or
+  less, as `irReceiverNeedsDivider` already does for IR receivers. SparkFun's
+  3.3 V HC-SR04 (SEN-24049) is drafted and rendered (overlay held in
+  `tmp/held-library-overlays/`) and waits on this.
 
 ## Halted 2026-11-23: release blocker
 
