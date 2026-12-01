@@ -1,4 +1,4 @@
-import { sanitizePin } from '../hardwarePins'
+import { digitalReadCpp, inputPinModeCpp } from '../hardwarePins'
 import { digitalSensorActiveLevelCpp, digitalSensorSpec } from '../../state/peripherals/digitalSensor'
 
 /** The part named by a node, as a C++ comment: never free text, only the id with unsafe characters removed. */
@@ -8,7 +8,8 @@ const partComment = (partId: unknown) => String(partId ?? '').replace(/[^a-zA-Z0
 export function digitalSensorSetupCpp(props: Record<string, unknown>): string[] {
   const spec = digitalSensorSpec(props.partId)
   if (!spec) return []
-  return [`  pinMode(${sanitizePin(props.pin, 5)}, ${spec.pullUp === 'internal' ? 'INPUT_PULLUP' : 'INPUT'});`]
+  const mode = inputPinModeCpp(props.pin, 5, spec.pullUp === 'internal')
+  return mode ? [`  ${mode}`] : []
 }
 
 /**
@@ -25,8 +26,7 @@ export function digitalSensorLoopCpp(
   const spec = digitalSensorSpec(props.partId)
   const out = local('active')
   if (!spec) return [`  bool ${out} = false;  // part ${partComment(props.partId)} is not in the catalogue`]
-  const pin = sanitizePin(props.pin, 5)
-  const read = `digitalRead(${pin}) == ${digitalSensorActiveLevelCpp(spec)}`
+  const read = `${digitalReadCpp(props.pin, 5)} == ${digitalSensorActiveLevelCpp(spec)}`
   if (spec.debounceMs === 0) return [`  bool ${out} = ${read};`]
   const id = nodeId.replace(/[^a-zA-Z0-9_]/g, '_')
   return [

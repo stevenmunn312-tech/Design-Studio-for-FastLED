@@ -5,6 +5,7 @@
 
 import { KEYPAD_MAX_COLUMNS, KEYPAD_MAX_ROWS } from './keypadBlock'
 import { PWM_LED_LOAD_CHANNELS, PWM_LED_LOAD_SUPPLY_VOLTS } from './pwmLedLoadBlock'
+import { GPIO_EXPANDER_DEVICES } from './gpioExpanderBlock'
 import { DMX_FIXTURE_LABEL_MAX_LENGTH, DMX_FIXTURE_MAX_CHANNELS, DMX_FIXTURE_ROLES } from './dmxFixtureBlock'
 import { arr, bool, int, nullable, num, obj, oneOf, opt, record, str, tuple, type FieldSpec } from './fieldSpec'
 
@@ -179,6 +180,13 @@ export const PART_BLOCK_SPECS = {
     minPwmHz: positive(),
     maxPwmHz: positive(),
     defaultPwmHz: positive(),
+  }),
+  // A GPIO expander: the chip its board carries and the addresses its straps reach. What the
+  // chip's pins can do is the driver's (`GPIO_EXPANDER_CHIPS`); `gpioExpanderBlockIssue`
+  // holds the addresses to the chip's own.
+  gpioExpander: obj({
+    device: oneOf(...GPIO_EXPANDER_DEVICES),
+    ...i2cAddresses,
   }),
   buzzer: obj({
     type: oneOf('active', 'passive'),

@@ -12,7 +12,11 @@ import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { lanePinIndex } from '../../state/output/dataLanes'
 import { boardIdOf, boardPartition, primaryBoardId } from '../../build/boardPartition'
 import { pinAssignmentBlockers } from '../../build/pins/pinAvailability'
-import { isPartPinRef } from '../../build/parts/partReferences'
+import { isPartPinRef, type PartPinRef } from '../../build/parts/partReferences'
+import {
+  expanderPinRequests, expanderPinUses, gpioExpanderChip, gpioExpanders,
+} from '../../state/peripherals/gpioExpander'
+import { partById } from '../../build/parts/partCatalogue'
 import styles from './BoardPinPicker.module.css'
 
 interface Props {
@@ -27,7 +31,8 @@ interface Props {
   max?: number
   disabled?: boolean
   ariaLabel?: string
-  onChange: (value: number) => void
+  /** A GPIO number, or a pin on a GPIO expander where the part may sit on one. */
+  onChange: (value: number | PartPinRef) => void
 }
 
 /**
@@ -38,18 +43,100 @@ interface Props {
  * escape hatch for custom boards and deliberate advanced wiring.
  */
 export default function BoardPinPicker(props: Props) {
-  // A pin on another part (a `{ part, pin }` reference a later version wrote)
-  // is not a GPIO this editor can show or change. Say so and leave it exactly
-  // as saved: editing it would replace it with a number.
   const saved = props.properties[props.propertyKey]
-  if (isPartPinRef(saved)) {
+  const rootNodes = useGraphStore(rootGraphNodes)
+  const rootEdges = useGraphStore(rootGraphEdges)
+  const selectedFqbn = useUploadStore((state) => state.selectedFqbn)
+  // The expanders on this part's own board, and the pins on them already taken.
+  const nodes = useMemo(() => {
+    const owner = rootNodes.find((node) => node.id === props.nodeId)
+    const boardId = owner ? boardIdOf(owner, primaryBoardId(rootNodes)) : primaryBoardId(rootNodes)
+    return boardPartition(rootNodes, rootEdges, boardId).nodes
+  }, [rootNodes, rootEdges, props.nodeId])
+  const request = expanderPinRequests(props.nodeType, props.properties).find((entry) => entry.key === props.propertyKey)
+  const expanders = useMemo(() => (request ? gpioExpanders(nodes) : [])
+    .flatMap((node) => {
+      const chip = gpioExpanderChip(node.data.properties as Record<string, unknown>)
+      return chip ? [{ id: node.id, chip, label: partById(String(node.data.properties.partId ?? ''))?.label ?? chip.device }] : []
+    }), [nodes, request])
+  const taken = useMemo(() => new Set(expanderPinUses(nodes)
+    .filter((use) => !(use.nodeId === props.nodeId && use.key === props.propertyKey))
+    .map((use) => `${use.expanderId}:${use.pin}`)), [nodes, props.nodeId, props.propertyKey])
+
+  const onExpander = isPartPinRef(saved) ? expanders.find((expander) => expander.id === saved.part) : undefined
+  // A pin on another part that is not an expander this part can sit on (a
+  // reference a later version wrote) is shown and left exactly as saved:
+  // editing it would replace it with a number.
+  if (isPartPinRef(saved) && !onExpander) {
     return (
       <div className={styles.field}>
         <span className={styles.warning}>On another part ({saved.part}, pin {saved.pin}); this version can’t wire it yet.</span>
       </div>
     )
   }
-  return <BoardGpioPicker {...props} />
+  if (!request || expanders.length === 0) return <BoardGpioPicker {...props} />
+
+  /** Whether this part's line may use a pin of an expander's chip. */
+  const usable = (expander: typeof expanders[number], pin: number) =>
+    !(request.mode === 'input' && expander.chip.outputOnly.includes(pin))
+  const firstFree = (expander: typeof expanders[number]) =>
+    expander.chip.pinLabels.findIndex((_, pin) => usable(expander, pin) && !taken.has(`${expander.id}:${pin}`))
+  const toBoard = () => {
+    // Back on the controller: the first pin this line can use that nothing holds.
+    const gpio = boardGpioInfo(selectedFqbn)
+    const blockers = pinAssignmentBlockers(nodes, [], props.nodeId, props.nodeType, props.pinUseKey ?? props.propertyKey, selectedFqbn)
+    const requirement = gpioRequirementForProperty(props.nodeType, props.propertyKey, props.properties)
+    const free = gpio?.recommended.find((pin) => !blockers.has(pin.pin)
+      && (!requirement || (pinSupports(pin, requirement.capability) && (!requirement.pullup || pinSupports(pin, 'pullup')))))
+    props.onChange(free?.pin ?? 0)
+  }
+  const sinkOnlyRefused = request.needsHighDrive
+  return (
+    <div className={styles.field}>
+      <select
+        className={styles.select}
+        disabled={props.disabled}
+        value={onExpander?.id ?? ''}
+        aria-label={`${props.ariaLabel ?? propertyLabel(props.nodeType, props.propertyKey, props.properties)} wired to`}
+        onChange={(event) => {
+          const expander = expanders.find((entry) => entry.id === event.target.value)
+          if (!expander) { toBoard(); return }
+          const pin = firstFree(expander)
+          if (pin >= 0) props.onChange({ part: expander.id, pin })
+        }}
+      >
+        <option value="">Controller pin</option>
+        {expanders.map((expander) => {
+          const refused = sinkOnlyRefused && !expander.chip.drivesHigh
+          const full = firstFree(expander) < 0
+          return (
+            <option key={expander.id} value={expander.id} disabled={refused || (full && expander.id !== onExpander?.id)}>
+              {expander.label}{refused ? ' (cannot drive this input high)' : full ? ' (no free pin)' : ''}
+            </option>
+          )
+        })}
+      </select>
+      {onExpander && isPartPinRef(saved) ? (
+        <select
+          className={styles.select}
+          disabled={props.disabled}
+          value={String(saved.pin)}
+          aria-label={props.ariaLabel ?? propertyLabel(props.nodeType, props.propertyKey, props.properties)}
+          onChange={(event) => props.onChange({ part: onExpander.id, pin: Number(event.target.value) })}
+        >
+          {onExpander.chip.pinLabels.map((label, pin) => {
+            const held = taken.has(`${onExpander.id}:${pin}`)
+            const blocked = !usable(onExpander, pin)
+            return (
+              <option key={label} value={pin} disabled={held || blocked}>
+                {label}{held ? ' (in use)' : blocked ? ' (output only)' : ''}
+              </option>
+            )
+          })}
+        </select>
+      ) : <BoardGpioPicker {...props} />}
+    </div>
+  )
 }
 
 function BoardGpioPicker({

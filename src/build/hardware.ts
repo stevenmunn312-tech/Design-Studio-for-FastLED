@@ -41,7 +41,7 @@ const HARDWARE_LIBRARY_HIDDEN_NODE_TYPES = new Set([
   // Carry no signal, so they have no business on the signal canvas at all —
   // they live as hidden nodes purely so their settings persist with the
   // workspace and the player generator can keep scanning for them.
-  'Amplifier', 'PowerAmplifier', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface',
+  'Amplifier', 'PowerAmplifier', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface', 'GpioExpander',
   'PowerSupply', 'PowerConverter', 'PdTriggerSource', 'BatteryPack', 'BatteryModule',
   // A contactor carries no signal: a relay or Power Switch channel drives its coil.
   'Contactor',

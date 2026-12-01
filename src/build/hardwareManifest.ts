@@ -70,6 +70,9 @@ import { buttonRead } from '../state/peripherals/button'
 import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
+  GPIO_EXPANDER_NODE_TYPE, expanderPinUses, formatGpioExpanderAddress, gpioExpanderAddress, gpioExpanderChip,
+} from '../state/peripherals/gpioExpander'
+import {
   DEFAULT_LIGHT_SENSOR_PART_ID,
   formatLightSensorAddress,
   lightSensorAddress,
@@ -153,7 +156,7 @@ export function boardPinLabelForUse(
 
 export interface HardwareManifestItem {
   id: string
-  kind: 'controller' | 'matrix-output' | 'mic-input' | 'line-input' | 'rtc-input' | 'sd-card' | 'amplifier' | 'button-input' | 'touch-button-input' | 'pot-input' | 'encoder-input' | 'motion-input' | 'digital-sensor-input' | 'analog-sensor-input' | 'light-input' | 'environment-input' | 'temperature-input' | 'distance-input' | 'joystick-input' | 'keypad-input' | 'motion-vector-input' | 'touch-pad-input' | 'ir-input' | 'relay-output' | 'power-switch-output' | 'contactor' | 'buzzer-output' | 'cooling-fan-output' | 'pwm-driver-output' | 'darlington-driver-output' | 'pd-trigger' | 'power-monitor-input' | 'presence-input' | 'dmx-input' | 'midi-input' | 'ethernet' | 'power-supply' | 'power-converter' | 'battery-pack' | 'battery-module' | 'segment-display' | 'info-display' | 'transport-display' | 'unsupported'
+  kind: 'controller' | 'matrix-output' | 'mic-input' | 'line-input' | 'rtc-input' | 'sd-card' | 'amplifier' | 'button-input' | 'touch-button-input' | 'pot-input' | 'encoder-input' | 'motion-input' | 'digital-sensor-input' | 'analog-sensor-input' | 'light-input' | 'environment-input' | 'temperature-input' | 'distance-input' | 'joystick-input' | 'keypad-input' | 'motion-vector-input' | 'touch-pad-input' | 'ir-input' | 'relay-output' | 'power-switch-output' | 'contactor' | 'buzzer-output' | 'cooling-fan-output' | 'pwm-driver-output' | 'gpio-expander' | 'darlington-driver-output' | 'pd-trigger' | 'power-monitor-input' | 'presence-input' | 'dmx-input' | 'midi-input' | 'ethernet' | 'power-supply' | 'power-converter' | 'battery-pack' | 'battery-module' | 'segment-display' | 'info-display' | 'transport-display' | 'unsupported'
   title: string
   subtitle: string
   sourceNodeId?: string
@@ -198,6 +201,7 @@ const BUILD_DIAGRAM_SUPPORTED_NODE_TYPES = new Set([
   'PotInput',
   'EncoderInput',
   'RtcModule',
+  'GpioExpander',
   'SDCard',
   'Amplifier',
   'PowerAmplifier',
@@ -643,6 +647,7 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
       // whether or not a Clock reads it yet.
       case 'PowerMonitorInput':
       case 'RtcModule':
+      case 'GpioExpander':
         pushI2c(node, baseLabel, props)
         break
       case 'SDCard':
@@ -1341,7 +1346,8 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const entry = partById(partId)
         const relay = entry?.relay
         const keys = relayPinKeys(partId)
-        const complete = keys.every((key) => pins.some((pin) => pin.propertyKey === key))
+        // A channel on a GPIO expander is wired, though it claims no controller pin.
+        const complete = keys.every((key) => isPartPinRef(props[key]) || pins.some((pin) => pin.propertyKey === key))
         return {
           ...buildPeripheralItem(node, 'relay-output', entry?.label ?? '5 V relay module', pins),
           title: entry?.label ?? nodeLabel(node),
@@ -1856,6 +1862,38 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           reasons: pins.length === 2
             ? undefined
             : [`${physicalBoard?.label ?? 'The selected board'} does not have complete RTC SDA/SCL properties.`],
+        }
+      }
+      case GPIO_EXPANDER_NODE_TYPE: {
+        // Two bus lines to the controller. The parts on its pins are listed as facts.
+        const props = node.data.properties as Record<string, unknown>
+        const partId = String(props.partId ?? '')
+        const chip = gpioExpanderChip(props)
+        if (!chip) return unknownPartItem(node, 'gpio-expander', pins)
+        const address = gpioExpanderAddress(props)
+        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin') && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const taken = expanderPinUses(nodes).filter((use) => use.expanderId === node.id)
+        const reasons = [
+          ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this expander.`]),
+          ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${chip.device} can be set to.`] : []),
+        ]
+        return {
+          ...buildPeripheralItem(node, 'gpio-expander', partById(partId)?.label ?? 'GPIO expander', pins),
+          title: partById(partId)?.label ?? nodeLabel(node),
+          supported: wired && address !== null,
+          facts: {
+            partId,
+            device: chip.device,
+            i2cAddress: address === null ? String(props.i2cAddress ?? '') : formatGpioExpanderAddress(address),
+            pins: `${taken.length} of ${chip.pins} in use`,
+            pullUps: chip.pullUp === 'switchable' ? 'set by the sketch for each input' : 'always on: every pin rests high',
+            ...(chip.drivesHigh ? {} : { outputs: 'sink only: wire a load between the supply and the pin' }),
+            ...Object.fromEntries(taken.map((use) => {
+              const user = nodes.find((entry) => entry.id === use.nodeId)
+              return [`pin${use.pin}`, `${chip.pinLabels[use.pin] ?? use.pin}: ${user ? nodeLabel(user) : use.nodeId} ${use.label}`]
+            })),
+          },
+          reasons: reasons.length > 0 ? reasons : undefined,
         }
       }
       case 'SegmentDisplay': {

@@ -14,6 +14,7 @@ import { CHIPSET_OPTIONS } from '../../state/output/chipsetOptions'
 import { LIGHT_SENSOR_DEVICES } from '../../state/peripherals/lightDevices'
 import { ENVIRONMENT_SENSOR_DEVICES } from '../../state/peripherals/environmentDevices'
 import type { PartBlockKey } from './manifest/blockSpecs'
+import { GPIO_EXPANDER_DEVICES } from './manifest/gpioExpanderBlock'
 
 export interface PartTypeDefinition {
   /** The node type that drives parts of this type. */
@@ -92,6 +93,9 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // node's `loadPartId`. It is an accessory: only a part with `mosfet` is offered as the board.
   type({ nodeType: 'PowerSwitchOutput', block: 'mosfet', accessoryBlocks: ['pwmLedLoad'], downloadable: true }),
   type({ nodeType: 'DarlingtonDriverOutput', block: 'driverChip', deviceField: 'device', devices: ['ULN2803A'], downloadable: true }),
+  // Pins for other parts (state/peripherals/gpioExpander.ts). No part is bundled: the first
+  // needs a verified render, so the type exists for the library to fill.
+  type({ nodeType: 'GpioExpander', block: 'gpioExpander', deviceField: 'device', devices: GPIO_EXPANDER_DEVICES, downloadable: true }),
   type({ nodeType: 'PwmDriverOutput', block: 'pwmDriver', deviceField: 'device', devices: ['PCA9685'], downloadable: true }),
   type({ nodeType: 'CoolingFanOutput', block: 'fan', downloadable: true }),
   type({ nodeType: 'BuzzerOutput', block: 'buzzer', downloadable: true }),

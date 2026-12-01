@@ -262,8 +262,10 @@ export default function MatrixOutputDeployPopup({
   )
   // Parts this version cannot build are named first and by their own words
   // (utils/uploadBlockReason.ts); they are also in `graphBlockers` above.
+  // Only an ordinary sketch reads a GPIO expander, so only there is a pin on one buildable.
+  const expanderPins = build.mode === 'sketch'
   // eslint-disable-next-line react-hooks/exhaustive-deps -- unresolvedPartSummaries reads the catalogue
-  const unresolvedParts = useMemo(() => unresolvedPartSummaries(nodes), [nodes, catalogueVersion])
+  const unresolvedParts = useMemo(() => unresolvedPartSummaries(nodes, { expanderPins }), [nodes, expanderPins, catalogueVersion])
   // Uneven parallel runs are worth saying and never worth blocking — a star
   // with half-length arms is a real build, not a misconfiguration.
   const mirrorNotes = useMemo(() => findMirroredOutputMismatches(nodes, edges), [nodes, edges])

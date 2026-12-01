@@ -360,3 +360,9 @@ def test_a_plain_led_strip_or_a_touch_electrode_is_format_two(importer):
 def test_a_dmx_fixture_is_format_two(importer):
     assert importer.required_manifest_version({"dmxFixture": {"channels": [{"role": "dimmer"}]}}) == 2
     assert "dmxFixture" in importer.OVERLAY_BLOCKS
+
+
+def test_a_gpio_expander_is_format_two(importer):
+    block = {"device": "MCP23017", "i2cAddresses": [32], "defaultI2cAddress": 32}
+    assert importer.required_manifest_version({"gpioExpander": block}) == 2
+    assert "gpioExpander" in importer.OVERLAY_BLOCKS

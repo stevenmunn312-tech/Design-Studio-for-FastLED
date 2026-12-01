@@ -43,6 +43,8 @@ import { type IrRemoteProjectNode, irRemoteProjectEmission } from './peripherals
 import { type MidiDinReader, midiDinEmission } from './peripherals/midiDinCpp'
 import { firmwareUartPorts } from '../build/pins/uartAssignment'
 import { dmxSenderEmission } from './peripherals/dmxSenderCpp'
+import { gpioExpanderSketchCpp, type GpioExpanderEmit } from './peripherals/gpioExpanderCpp'
+import { GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders } from '../state/peripherals/gpioExpander'
 import { dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
 import { midiInterfaceIn } from '../state/peripherals/midiSource'
 import { dmxTransceiverIn } from '../state/peripherals/dmxTransceiver'
@@ -359,7 +361,7 @@ export function generateCpp(
   // A node naming a part this version does not have, or wiring a pin or bus on
   // another part, is left out with its wires. Generating it from the default
   // part's spec would flash a guess (build/parts/partResolution.ts).
-  const buildable = withoutUnresolved(nodes, edges)
+  const buildable = withoutUnresolved(nodes, edges, { expanderPins: true })
   if (buildable.held.length > 0) {
     return unresolvedSketchNotice(buildable.held) + generateCpp(buildable.nodes, buildable.edges, groups, opts)
   }
@@ -643,11 +645,22 @@ export function generateCpp(
   const motionVectors = sorted.filter((n) => n.data.nodeType === 'MotionVectorInput')
   const touchPads = sorted.filter((n) => n.data.nodeType === 'TouchPadInput')
   const pwmDrivers = sorted.filter((n) => n.data.nodeType === 'PwmDriverOutput')
+  // A GPIO expander has no ports to be sorted by: it is found in the whole
+  // graph, and emitted only while a part's pin is on it.
+  const gpioExpanderEmits = gpioExpanders(nodes).flatMap((expander): (GpioExpanderEmit & { node: StudioNode })[] => {
+    const chip = gpioExpanderChip(props(expander))
+    const address = gpioExpanderAddress(props(expander))
+    // The parts the sketch keeps, beside the expanders themselves, which are never sorted.
+    const masks = expanderPinMasks([...gpioExpanders(nodes), ...sorted.filter((n) => n.data.nodeType !== GPIO_EXPANDER_NODE_TYPE)], expander.id)
+    if (!chip || address === null || (masks.inputMask | masks.outputMask) === 0) return []
+    return [{ node: expander, id: safeId(expander.id), device: chip.device, address, ...masks }]
+  })
+  const gpioExpanderCpp = gpioExpanderSketchCpp(gpioExpanderEmits)
   // A protected switch writes its current limit to a rheostat on the bus.
   const protectedSwitches = sorted.filter((n) => n.data.nodeType === 'PowerSwitchOutput' && protectedSwitchSpec(props(n).partId) !== null)
   const needsWire = needsDs3231 || i2cOleds.length > 0 || powerMonitors.length > 0
     || digitalLightSensors.length > 0 || environmentSensors.length > 0 || motionVectors.length > 0 || touchPads.length > 0 || pwmDrivers.length > 0
-    || i2cDistanceSensors.length > 0 || protectedSwitches.length > 0
+    || i2cDistanceSensors.length > 0 || protectedSwitches.length > 0 || gpioExpanderEmits.length > 0
   /*
    * The header follows the driver.
    *
@@ -843,7 +856,7 @@ export function generateCpp(
     // ports to be sorted by, and a Clock set to DS3231 is what reads it.
     const busNode = (needsDs3231 ? rtcModuleIn(nodes) : null)
       ?? i2cOleds[0] ?? powerMonitors[0] ?? digitalLightSensors[0] ?? environmentSensors[0] ?? motionVectors[0] ?? touchPads[0] ?? pwmDrivers[0] ?? i2cDistanceSensors[0]
-      ?? protectedSwitches[0]
+      ?? protectedSwitches[0] ?? gpioExpanderEmits[0]?.node
     const busProps = busNode ? props(busNode) : {}
     const sdaPin = sanitizePin(busProps.sdaPin, boardPins?.sda.arduinoPin ?? 21)
     const sclPin = sanitizePin(busProps.sclPin, boardPins?.scl.arduinoPin ?? 22)
@@ -1678,6 +1691,10 @@ export function generateCpp(
     lines.push(...dmxSender.globals)
     lines.push('')
   }
+  if (gpioExpanderCpp.globals.length) {
+    lines.push(...gpioExpanderCpp.globals)
+    lines.push('')
+  }
 
   if (nativeMultiRender) {
     // One source render body, instantiated once per distinct shape. Template
@@ -1803,6 +1820,7 @@ export function generateCpp(
   // function that reads these bools from file scope. One decode per pass.
   lines.push(...irEmission.sample)
   lines.push(...midiDin.poll)
+  lines.push(...gpioExpanderCpp.poll)
   if (nativeMultiRender) {
     renderPasses.forEach((pass, index) => {
       const call = `renderOutputPass<${index}, ${pass.width}, ${pass.height}>(${needsT.v ? 't' : '0.0f'})`
@@ -1814,6 +1832,7 @@ export function generateCpp(
     if (needsT.v) lines.push(...masterSpeedUpdateCpp(masterSpeedEmit))
   }
   lines.push(...dmxSender.send)
+  lines.push(...gpioExpanderCpp.flush)
   if (multipleOutputs || stereoVuMeters.length > 0) {
     lines.push(`  FastLED.show();`)
   }

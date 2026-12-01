@@ -43,6 +43,7 @@ import { COOLING_FAN_PART_ID } from '../../state/peripherals/coolingFan'
 import { DFPLAYER_PART_ID } from '../../state/peripherals/dfPlayer'
 import { DEFAULT_BATTERY_CELL_PART_ID } from '../../state/peripherals/battery'
 import { RTC_MODULE_NODE_TYPE } from '../../state/peripherals/rtcModule'
+import { GPIO_EXPANDER_NODE_TYPE } from '../../state/peripherals/gpioExpander'
 import { DMX_TRANSCEIVER_NODE_TYPE } from '../../state/peripherals/dmxTransceiver'
 import { MIDI_INTERFACE_NODE_TYPE } from '../../state/peripherals/midiSource'
 
@@ -752,6 +753,15 @@ const TRAILING_CATALOGUED_INPUT_TYPES: readonly CataloguedInputType[] = [
         { key: 'i2sDout', label: 'DOUT' },
       ],
     }),
+  },
+  {
+    // Pins for other parts; it has no signal of its own. Several may share the
+    // bus, each on its own address.
+    nodeType: GPIO_EXPANDER_NODE_TYPE,
+    signalPort: '',
+    layoutId: 'gpio-expander',
+    shelfLabel: (entry) => entry.copy?.optionLabel ?? entry.label,
+    pins: () => ({ ...I2C_PINS, connectionSummary: 'Default I2C bus' }),
   },
   {
     nodeType: RTC_MODULE_NODE_TYPE,

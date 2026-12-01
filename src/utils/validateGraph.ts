@@ -125,6 +125,7 @@ import { fqbnHasWifi, fqbnServesWebRemote } from '../state/peripherals/networkCa
 import { particleMode, particlePoolSize } from '../nodes/simulations/particleModes'
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE, midiUsesUart } from '../state/peripherals/midiSource'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
+import { expanderPinIssues, expanderPinUses, gpioExpanderChip, type ExpanderPinIssueId } from '../state/peripherals/gpioExpander'
 import {
   DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineUsers,
 } from '../state/peripherals/dmxFixture'
@@ -1873,9 +1874,9 @@ export function findDeployBlockingErrors(
   // A node this version cannot build is reported once, here, and left out of
   // every other rule: its spec would be a stand-in, so a pin or address error
   // computed from it would blame the wrong thing.
-  const unresolved = findUnresolvedPartErrors(nodes)
+  const unresolved = findUnresolvedPartErrors(nodes, edges)
   if (unresolved.length > 0) {
-    const live = withoutUnresolved(nodes, edges)
+    const live = withoutUnresolved(nodes, edges, { expanderPins: resolvesExpanderPins(nodes, edges) })
     return [...unresolved, ...findDeployBlockingErrors(live.nodes, live.edges, selectedFqbn, displayDocuments, groups)]
   }
   // Both walks can name the same problem; the display half is the more specific
@@ -3704,10 +3705,13 @@ export function findI2cBusErrors(nodes: StudioNode[]): string[] {
  * fine in a version that knows the part. `build/parts/partResolution.ts` is the
  * one rule every kind goes through.
  */
-export function unresolvedPartValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
-  const issues: GraphDiagnostic[] = []
+export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: StudioEdge[] = []): GraphDiagnostic[] {
+  const issues: GraphDiagnostic[] = [...expanderPinValidationIssues(nodes, edges)]
+  // A pin on a GPIO expander is judged above, with what is wrong with it.
+  const onExpander = new Set(expanderPinUses(nodes).map((use) => `${use.nodeId}:${use.key}`))
   for (const { node, reasons } of unresolvedNodes(nodes)) {
     for (const reason of reasons) {
+      if (reason.kind === 'pin' && onExpander.has(`${node.id}:${reason.key}`)) continue
       const { title, detail, fix } = describeUnresolved(reason)
       const label = unresolvedNodeLabel(node)
       const id = reason.kind === 'part'
@@ -3724,8 +3728,77 @@ export function unresolvedPartValidationIssues(nodes: StudioNode[]): GraphDiagno
   return issues
 }
 
-export function findUnresolvedPartErrors(nodes: StudioNode[]): string[] {
-  return unresolvedPartValidationIssues(nodes).map(validationIssueMessage)
+export function findUnresolvedPartErrors(nodes: StudioNode[], edges: StudioEdge[] = []): string[] {
+  return unresolvedPartValidationIssues(nodes, edges).map(validationIssueMessage)
+}
+
+/** Whether this graph's build reads a GPIO expander: only the ordinary sketch does. */
+function resolvesExpanderPins(nodes: StudioNode[], edges: StudioEdge[]): boolean {
+  return selectedGenerator(nodes, edges) === 'sketch'
+}
+
+/**
+ * The pins parts name on a GPIO expander, judged as one walk for the deploy
+ * gate and Graph Health (state/peripherals/gpioExpander.ts).
+ *
+ * Each is an error, because the part is left out of the sketch until it is
+ * put right. A show or a music-player build does not read an expander at all,
+ * and says so once for every part on one.
+ */
+function expanderPinValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+  const uses = expanderPinUses(nodes)
+  if (uses.length === 0) return []
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const name = (id: string) => { const node = byId.get(id); return node ? nodeLabel(node) : id }
+  if (!resolvesExpanderPins(nodes, edges)) {
+    const ids = [...new Set(uses.map((use) => use.nodeId))]
+    return [{
+      id: 'gpio-expander-generator', severity: 'error', category: 'pins',
+      title: 'A show or music-player build does not read a GPIO expander yet',
+      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} wired to a GPIO expander, which only an ordinary sketch reads.`,
+      fix: 'Move each to a controller pin in the Hardware tab, or build the graph as an ordinary sketch.',
+      nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: uses[0].key,
+    }]
+  }
+  return expanderPinIssues(nodes).map((issue): GraphDiagnostic => {
+    const expander = byId.get(issue.expanderId)
+    const chip = expander ? gpioExpanderChip(expander.data.properties as Record<string, unknown>) : null
+    const pin = chip?.pinLabels[issue.pin] ?? `pin ${issue.pin}`
+    const part = name(issue.nodeIds[issue.nodeIds.length - 1])
+    const text: Record<ExpanderPinIssueId, { title: string; message: string; fix: string }> = {
+      missing: {
+        title: `${part} is wired to a GPIO expander that is not on this board`,
+        message: expander
+          ? `${name(issue.expanderId)} names no expander part this version drives, so there is no chip to read.`
+          : 'The expander it was wired to has been removed, or is on another board.',
+        fix: 'Choose a controller pin or an expander on this board for it in the Hardware tab.',
+      },
+      range: {
+        title: `${part} is wired to a pin the expander does not have`,
+        message: `${name(issue.expanderId)} has ${chip?.pins ?? 0} pins, numbered from 0, and this is pin ${issue.pin}.`,
+        fix: 'Choose one of the expander’s own pins for it in the Hardware tab.',
+      },
+      'output-only': {
+        title: `${part} cannot be read on ${pin}`,
+        message: `${pin} of ${name(issue.expanderId)} is an output only on this chip, so an input wired to it always reads the same.`,
+        fix: 'Move it to another pin of the expander.',
+      },
+      'sink-only': {
+        title: `${part} needs more current than ${name(issue.expanderId)} gives at high`,
+        message: 'Its input is switched on by a high level, and this expander only pulls a pin low: high is a weak pull-up that cannot drive it.',
+        fix: 'Wire it to a controller pin or an MCP23017, or use an active-low module.',
+      },
+      shared: {
+        title: `${issue.nodeIds.map(name).join(' and ')} share ${pin}`,
+        message: `Both are wired to ${pin} of ${name(issue.expanderId)}. A pin carries one part.`,
+        fix: 'Move one of them to a free pin.',
+      },
+    }
+    return {
+      id: `${issue.nodeIds.join('-')}-gpio-expander-${issue.id}-${issue.key}`, severity: 'error', category: 'pins',
+      ...text[issue.id], nodeIds: issue.nodeIds, nodeLabel: part, propertyKey: issue.key,
+    }
+  })
 }
 
 /**
@@ -4796,7 +4869,7 @@ export function buildGraphDiagnostics(
   // The compact deploy errors and these rich drawer entries are projected
   // from the same structured findings. Keep this ahead of incidental pin and
   // disconnected-node warnings so the actual authored repair is prominent.
-  diagnostics.push(...unresolvedPartValidationIssues(nodes))
+  diagnostics.push(...unresolvedPartValidationIssues(nodes, edges))
   diagnostics.push(...irRemoteValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
   diagnostics.push(...presenceSensorValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...dfPlayerValidationIssues(nodes))

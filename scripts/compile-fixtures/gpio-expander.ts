@@ -1,0 +1,111 @@
+/**
+ * Generate the sketches used by the GPIO expander compile gate: a PIR and a
+ * relay on an MCP23017, the same pair on a PCF8574, and two MCP23017 boards on
+ * one bus.
+ *
+ * No expander part is bundled, so each sketch registers a test part for its
+ * run. The part carries only what the sketch reads: the chip and its addresses.
+ */
+import { createHash } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { generateCpp } from '../../src/codegen/cppGenerator'
+import { registerParts } from '../../src/build/parts/partCatalogue'
+import type { PartManifest } from '../../src/build/parts/manifest/partManifest'
+import { PART_MANIFEST_VERSION } from '../../src/build/parts/manifest/vocabulary'
+import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
+import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
+
+function expanderPart(partId: string, device: string, addresses: number[]): PartManifest {
+  return {
+    manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId, label: `Fixture ${device} board`,
+    partTypes: ['GpioExpander'], categories: [], verification: 'reviewed',
+    sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+    dimensionsMm: { width: 25, height: 30 }, pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'], supplyRail: 'v3v3',
+    gpioExpander: { device, i2cAddresses: addresses, defaultI2cAddress: addresses[0] },
+  } as PartManifest
+}
+
+registerParts([
+  expanderPart('fixture-mcp23017', 'MCP23017', [0x20, 0x21]),
+  expanderPart('fixture-pcf8574', 'PCF8574', [0x20, 0x21]),
+], 'downloaded')
+
+function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
+  const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
+  return {
+    id, type: 'studioNode', position: { x: 0, y: 0 },
+    data: {
+      label: nodeType, nodeType, category: definition?.category ?? 'output',
+      properties: { ...libraryDefaults(nodeType), ...properties },
+      inputs: definition?.inputs ?? [], outputs: definition?.outputs ?? [],
+    },
+  } as StudioNode
+}
+
+const edge = (id: string, source: string, sourceHandle: string, target: string, targetHandle: string) =>
+  ({ id, source, sourceHandle, target, targetHandle }) as StudioEdge
+
+function output(): StudioNode {
+  const out = node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 })
+  out.data.exposedInputs = ['enabled']
+  return out
+}
+
+const expander = (id: string, partId: string, i2cAddress = '') =>
+  node(id, 'GpioExpander', { partId, i2cAddress, sdaPin: 21, sclPin: 22 })
+
+/** A PIR on `gpx` pin 2 lights the LEDs and closes the relay on `relayOn` pin 4. */
+const scene = (relayOn = 'gpx') => ({
+  nodes: [
+    node('pir', 'MotionInput', { pin: { part: 'gpx', pin: 2 } }),
+    node('relay', 'RelayOutput', { in1Pin: { part: relayOn, pin: 4 } }),
+    node('fill', 'SolidColor', { r: 255, g: 200, b: 60 }), output(),
+  ],
+  edges: [
+    edge('lit', 'pir', 'motion', 'out', 'enabled'),
+    edge('lamp', 'pir', 'motion', 'relay', 'channel1'),
+    edge('frame', 'fill', 'frame', 'out', 'frame'),
+  ],
+})
+
+const build = (expanders: StudioNode[], relayOn?: string) => {
+  const { nodes, edges } = scene(relayOn)
+  return generateCpp([node('board', 'Board', { profileId: 'esp32-devkit-v1' }), ...expanders, ...nodes], edges)
+}
+
+const fixtures = {
+  mcp23017: build([expander('gpx', 'fixture-mcp23017')]),
+  pcf8574: build([expander('gpx', 'fixture-pcf8574')]),
+  // The sensor on one board and the relay on the other: one helper pair, two chips.
+  'two-boards': build([expander('gpx', 'fixture-mcp23017'), expander('gpy', 'fixture-mcp23017', '0x21')], 'gpy'),
+}
+
+const count = (source: string, text: string) => source.split(text).length - 1
+for (const [name, source] of Object.entries(fixtures)) {
+  for (const expected of ['_gpxRead_gpx(2) == HIGH', '  _gpxBegin_gpx();', 'Wire.begin(']) {
+    if (count(source, expected) !== 1) throw new Error(`${name}: expected ${expected} once`)
+  }
+  if (/digitalRead\(|pinMode\(\d+, INPUT/.test(source)) throw new Error(`${name}: an expander pin must not be read as a GPIO`)
+}
+if (count(fixtures.mcp23017, 'static bool _mcpWrite16(') !== 1 || !fixtures.mcp23017.includes('_gpxWrite_gpx(4, ')) {
+  throw new Error('mcp23017: expected the write helper once and the relay on pin 4')
+}
+if (fixtures.pcf8574.includes('_mcp') || !fixtures.pcf8574.includes('_pcfRead(0x20, &_gpxIn_gpx)')) {
+  throw new Error('pcf8574: expected the one-byte driver alone')
+}
+const two = fixtures['two-boards']
+if (count(two, 'static bool _mcpWrite16(') !== 1 || !two.includes('_gpxWrite_gpy(4, ') || !two.includes('_mcpWrite16(0x21, 0x14, _gpxOut_gpy)')
+  || two.includes('_gpxRead_gpy') || two.includes('_gpxWrite_gpx')) {
+  throw new Error('two-boards: expected one helper, the relay on the second chip, and only the half each chip uses')
+}
+
+const outputDir = resolve(process.argv[2] ?? 'backend/sketches/gpio-expander-fixtures')
+mkdirSync(outputDir, { recursive: true })
+const manifest: Record<string, { bytes: number; sha256: string }> = {}
+for (const [name, source] of Object.entries(fixtures)) {
+  writeFileSync(resolve(outputDir, `${name}.ino`), source, 'utf8')
+  manifest[name] = { bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') }
+}
+writeFileSync(resolve(outputDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+console.log(`wrote the GPIO expander compile fixtures to ${outputDir}`)

@@ -30,6 +30,7 @@ import { darlingtonPinKeys } from '../../state/peripherals/darlingtonDriver'
 import type { StudioNode } from '../../state/graphStore'
 import type { PhysicalBoardProfile } from '../boards/boardProfiles'
 import { assignPartPins, type PartPinRequest } from '../parts/partPinAssignment'
+import { isPartPinRef } from '../parts/partReferences'
 import { micPinDefaultsForBoard, micPinIsDefault } from './micPinDefaults'
 import { outputForm } from '../../state/output/ledOutputForm'
 import { KEYPAD_MAX_COL_KEYS, KEYPAD_MAX_ROW_KEYS, keypadColKeys, keypadRowKeys } from '../../state/peripherals/keypad'
@@ -359,6 +360,15 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
         : null
     },
   },
+  GpioExpander: {
+    keys: ['sdaPin', 'sclPin'],
+    fromProfile: (profile) => {
+      const defaults = profileI2cDefault(profile)
+      return defaults
+        ? { sdaPin: defaults.sda.arduinoPin, sclPin: defaults.scl.arduinoPin }
+        : null
+    },
+  },
   // Shares the one I2C bus with the RTC and any I2C display, so it follows the
   // board's own Wire pair exactly as they do.
   PowerMonitorInput: {
@@ -562,6 +572,9 @@ export function isPinAppOwned(
    *  stamp of its own — the board being left. */
   pinsBelongTo?: string,
 ): boolean {
+  // A pin on another part (a GPIO expander's) is on no board: a board change
+  // must leave it where it is, whatever board the node was stamped for.
+  if (isPartPinRef(properties[key])) return false
   const stampedFor = typeof properties[ASSIGNED_BOARD_KEY] === 'string'
     ? properties[ASSIGNED_BOARD_KEY] as string
     : pinsBelongTo

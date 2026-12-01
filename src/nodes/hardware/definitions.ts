@@ -8,6 +8,7 @@ import { PD_TRIGGER_PART_ID, pdTriggerSpec } from '../../state/peripherals/pdTri
 import { DEFAULT_POWER_CONVERTER_PART_ID, DEFAULT_SOURCE_VOLTAGE } from '../../state/peripherals/powerConverter'
 import { DEFAULT_BATTERY_CELL_PART_ID } from '../../state/peripherals/battery'
 import { DEFAULT_RTC_MODULE_PART_ID, RTC_MODULE_NODE_TYPE } from '../../state/peripherals/rtcModule'
+import { GPIO_EXPANDER_NODE_TYPE } from '../../state/peripherals/gpioExpander'
 import { DMX_TRANSCEIVER_NODE_TYPE, DMX_TRANSCEIVER_PART_ID } from '../../state/peripherals/dmxTransceiver'
 import { MIDI_DIN_PART_ID, MIDI_INTERFACE_NODE_TYPE } from '../../state/peripherals/midiSource'
 import { POWER_SUPPLY_CURRENT_A, POWER_SUPPLY_NODE_TYPE, POWER_SUPPLY_VOLTAGE } from '../../state/peripherals/powerSupply'
@@ -191,9 +192,30 @@ export const HARDWARE_DEFINITIONS: NodeDefinition[] = [
       requestedVoltage: String(requireDefaultSpec(pdTriggerSpec(PD_TRIGGER_PART_ID), 'PD trigger').defaultVoltageV),
     },
   },
+  {
+    // A GPIO expander on the board's I2C bus. Other parts name its pins in
+    // place of the controller's (state/peripherals/gpioExpander.ts). No part is
+    // bundled, so `partId` is always a library part's.
+    //
+    // Config only, like the DS3231: no ports, no evaluation, found by scanning.
+    type: GPIO_EXPANDER_NODE_TYPE,
+    label: 'GPIO Expander',
+    category: 'hardware',
+    inputs: [],
+    outputs: [],
+    defaultProperties: {
+      partId: '',
+      i2cAddress: '',
+      // Classic-ESP32 Wire defaults; adding the part and every board change
+      // move it to the selected board's own I2C pair.
+      sdaPin: 21,
+      sclPin: 22,
+    },
+  },
 ]
 
 export const HARDWARE_DESCRIPTIONS: Record<string, string> = {
+  GpioExpander: 'MCP23017 or PCF8574 I2C board whose pins carry sensors and relays; a bench part.',
   RtcModule: 'Battery-backed DS3231 clock for a Clock set to DS3231; a bench part.',
   DmxTransceiver: 'MAX485 RS-485 transceiver for a DMX node set to DMX512; a bench part.',
   MidiInterface: 'DIN MIDI jack for every MIDI node set to DIN; a bench part.',

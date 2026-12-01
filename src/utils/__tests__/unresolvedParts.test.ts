@@ -123,8 +123,10 @@ describe('a pin or bus on another part', () => {
   it('blocks the gate with the same kind of error, naming the node', () => {
     const pin = findDeployBlockingErrors([gpioNode()], [])
     expect(pin).toHaveLength(1)
-    expect(pin[0]).toContain("uses a pin on another part, which this version can't wire yet")
-    expect(pin[0]).toContain('in1Pin')
+    // A relay may sit on a GPIO expander, so it is told what is wrong with this one.
+    expect(pin[0]).toContain('is wired to a GPIO expander that is not on this board')
+    const strip = findDeployBlockingErrors([node('strip', 'MatrixOutput', { dataPin: { part: 'exp1', pin: 4 } })], [])
+    expect(strip.some((message) => message.includes("uses a pin on another part, which this version can't wire yet") && message.includes('dataPin'))).toBe(true)
     const bus = findDeployBlockingErrors([busNode()], [])
     expect(bus.some((message) => message.includes("uses an I2C bus on another part, which this version can't wire yet"))).toBe(true)
   })
@@ -141,7 +143,7 @@ describe('a pin or bus on another part', () => {
 
   it('explains it in Graph Health', () => {
     const cards = buildGraphDiagnostics([gpioNode(), busNode(), node('out', 'MatrixOutput')], [])
-    expect(cards.find((card) => card.id === 'relay-part-pin-in1Pin')).toMatchObject({ severity: 'error', category: 'pins', propertyKey: 'in1Pin' })
+    expect(cards.find((card) => card.id === 'relay-gpio-expander-missing-in1Pin')).toMatchObject({ severity: 'error', category: 'pins', propertyKey: 'in1Pin' })
     expect(cards.find((card) => card.id === 'temp-part-bus')).toMatchObject({ severity: 'error', nodeIds: ['temp'] })
   })
 

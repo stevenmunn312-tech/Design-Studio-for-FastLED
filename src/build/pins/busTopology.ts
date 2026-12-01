@@ -1,4 +1,5 @@
 import { pwmDriverAddress } from '../../state/peripherals/pwmDriver'
+import { gpioExpanderAddress } from '../../state/peripherals/gpioExpander'
 import { powerMonitorAddress } from '../../state/peripherals/powerMonitor'
 import { touchPadAddress } from '../../state/peripherals/touchPad'
 import { motionVectorAddress } from '../../state/peripherals/motionVector'
@@ -14,6 +15,7 @@ import { protectedSwitchSpec } from '../../state/peripherals/powerSwitch'
  */
 const PART_ADDRESS_RESOLVERS: Readonly<Record<string, (props: Record<string, unknown>) => number | null>> = {
   PwmDriverOutput: pwmDriverAddress,
+  GpioExpander: gpioExpanderAddress,
   PowerMonitorInput: powerMonitorAddress,
   TouchPadInput: touchPadAddress,
   MotionVectorInput: motionVectorAddress,
@@ -81,6 +83,10 @@ export interface BusAssignment {
  * here; nothing else in this module needs to change.
  */
 const BUS_ASSIGNMENTS: Record<string, Record<string, BusAssignment>> = {
+  GpioExpander: {
+    sdaPin: { kind: 'i2c', role: 'sda' },
+    sclPin: { kind: 'i2c', role: 'scl' },
+  },
   RtcModule: {
     sdaPin: { kind: 'i2c', role: 'sda' },
     sclPin: { kind: 'i2c', role: 'scl' },

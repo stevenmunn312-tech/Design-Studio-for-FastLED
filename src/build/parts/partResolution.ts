@@ -37,6 +37,7 @@
 
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { findPartReferences, type ReferenceFinding } from './partReferences'
+import { resolvesExpanderPin } from '../../state/peripherals/gpioExpander'
 import { partOptionFor, partOptionProperty } from './partOptions'
 import { embeddedPartFailure } from './signedParts'
 import { dataLinkPartId, dataLinkSpec } from '../../state/peripherals/pixelDataExtender'
@@ -125,11 +126,24 @@ export function unresolvedReasons(nodeType: string, properties: Record<string, u
   return reasons
 }
 
+/** What the caller can build beyond the plain case. */
+export interface ResolutionOptions {
+  /**
+   * A pin on a GPIO expander is one this build drives, where the reference is
+   * sound (state/peripherals/gpioExpander.ts). Only the ordinary sketch reads an
+   * expander, so only its generator and its checks ask for this; a show or a
+   * player build holds such a node as before.
+   */
+  expanderPins?: boolean
+}
+
 /** The nodes of a graph this version cannot build, with why, in graph order. */
-export function unresolvedNodes(nodes: readonly StudioNode[]): UnresolvedNode[] {
+export function unresolvedNodes(nodes: readonly StudioNode[], options: ResolutionOptions = {}): UnresolvedNode[] {
   const held: UnresolvedNode[] = []
   for (const node of nodes) {
     const reasons = unresolvedReasons(node.data.nodeType, propertiesOf(node))
+      .filter((reason) => !(options.expanderPins && reason.kind === 'pin'
+        && resolvesExpanderPin(nodes, node, reason.key, reason.ref)))
     if (reasons.length > 0) held.push({ node, reasons })
   }
   return held
@@ -142,9 +156,9 @@ export function unresolvedNodes(nodes: readonly StudioNode[]): UnresolvedNode[] 
  * touched.
  */
 export function withoutUnresolved<N extends StudioNode, E extends StudioEdge>(
-  nodes: readonly N[], edges: readonly E[],
+  nodes: readonly N[], edges: readonly E[], options: ResolutionOptions = {},
 ): { nodes: N[]; edges: E[]; held: UnresolvedNode[] } {
-  const held = unresolvedNodes(nodes)
+  const held = unresolvedNodes(nodes, options)
   if (held.length === 0) return { nodes: nodes as N[], edges: edges as E[], held }
   const heldIds = new Set(held.map((entry) => entry.node.id))
   return {
@@ -192,8 +206,8 @@ export function unresolvedMessage(node: StudioNode, reason: UnresolvedReason): s
 }
 
 /** One sentence per held node (its first reason), for the Upload tab's reason line. */
-export function unresolvedPartSummaries(nodes: readonly StudioNode[]): string[] {
-  return unresolvedNodes(nodes).map(({ node, reasons }) => {
+export function unresolvedPartSummaries(nodes: readonly StudioNode[], options: ResolutionOptions = {}): string[] {
+  return unresolvedNodes(nodes, options).map(({ node, reasons }) => {
     const { title, detail } = describeUnresolved(reasons[0])
     return `${title}: ${detail} (${unresolvedNodeLabel(node)}).`
   })

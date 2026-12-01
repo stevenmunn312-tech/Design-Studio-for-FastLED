@@ -79,6 +79,16 @@ function baseManifest(partId: string, partType: string, extra: Partial<PartManif
 }
 
 const UNBUNDLED_BASES: Record<string, PartManifest[]> = {
+  GpioExpander: [
+    baseManifest('base-mcp23017-board', 'GpioExpander', {
+      pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'],
+      gpioExpander: { device: 'MCP23017', i2cAddresses: [0x20, 0x21], defaultI2cAddress: 0x20 },
+    }),
+    baseManifest('base-pcf8574-board', 'GpioExpander', {
+      pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'],
+      gpioExpander: { device: 'PCF8574', i2cAddresses: [0x20], defaultI2cAddress: 0x20 },
+    }),
+  ],
   ButtonBank: [
     baseManifest('base-arcade-button', 'ButtonBank', {
       pinLabelsLeftToRight: ['NO', 'COM'], button: { contact: 'no', output: 'contact' },

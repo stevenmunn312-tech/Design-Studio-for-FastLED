@@ -855,6 +855,25 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   chosen for the point it climbs to. RE has no GPIO:
   `transceiverEnableBridgePads` finds it by name and the sheet draws a jumper to
   DE. See [DMX / Art-Net input](../../design/dmx-artnet-input.md#the-transceiver).
+- **GPIO expander (experimental):** a pin property may hold `{ part, pin }`
+  in place of a number: pin `pin` of the `GpioExpander` node `part`
+  (`src/state/peripherals/gpioExpander.ts`). Only the parts in
+  `EXPANDER_CONSUMERS` may, and only the ordinary sketch builds it. Rules that
+  follow:
+  - Never read a pin property with `Number(...)` or `sanitizePin` in a part an
+    expander may carry. Emit through `digitalReadCpp`, `inputPinModeCpp` and
+    `digitalWriteCpp` (`src/codegen/hardwarePins.ts`), which take the property
+    as saved.
+  - A reference claims no GPIO: `collectPinUses` skips it, so a "every pin is
+    configured" check must also accept `isPartPinRef` (the relay's does).
+  - `resolveNodeNumericProperties` and `isPinAppOwned` leave a reference as
+    saved. Any new pass that rewrites pin properties must do the same.
+  - `withoutUnresolved` and `unresolvedNodes` hold a node with a reference
+    unless the caller passes `{ expanderPins: true }`. Only the ordinary
+    sketch's generator and checks do.
+  - What a chip's pins can do is code (`GPIO_EXPANDER_CHIPS`), not manifest
+    data. The diagram lists used pins as facts on the expander; it draws no
+    wire from the part to the expander yet.
 - **DMX fixtures (experimental):** a `DmxFixture` node
   (`src/state/peripherals/dmxFixture.ts`) is sent through the same transceiver,
   which then drives the line (DE/RE held high) and cannot be read: fixtures

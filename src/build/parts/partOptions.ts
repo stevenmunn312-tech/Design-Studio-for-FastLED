@@ -178,6 +178,7 @@ const BUNDLED_PART_OPTIONS: Record<string, PartOptionConfig> = {
     DarlingtonDriverOutput: {},
     DFPlayerOutput: {},
     RtcModule: {},
+    GpioExpander: {},
     // One module each for DMX and MIDI today: named, not chosen. The DMX node and
     // the MIDI node keep the source choice; these say which board the wire runs through.
     DmxTransceiver: {},

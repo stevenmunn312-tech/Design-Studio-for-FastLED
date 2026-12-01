@@ -13,7 +13,7 @@ import { joystickLoopCpp, joystickSetupCpp } from '../../codegen/peripherals/joy
 import { keypadKeysRead, keypadLoopCpp, keypadSetupCpp } from '../../codegen/peripherals/keypadCpp'
 import { motionVectorLoopCpp } from '../../codegen/peripherals/motionVectorCpp'
 import { touchPadLoopCpp, touchPadPadsRead } from '../../codegen/peripherals/touchPadCpp'
-import { sanitizePin } from '../../codegen/hardwarePins'
+import { digitalReadCpp, inputPinModeCpp, sanitizePin } from '../../codegen/hardwarePins'
 import type { NodeEmitters, NodeEmitter } from '../../codegen/emitContext'
 import { rtcInputLoopCpp } from '../../codegen/peripherals/rtcInputCpp'
 import { webRemoteFirmware } from '../../codegen/peripherals/webRemoteCpp'
@@ -77,9 +77,9 @@ export const INPUT_EMITTERS: NodeEmitters = {
     // line both ways, so a pull-up would only fight it.
     const level = motionActiveLevel(p.partId)
     if (level === null) return
-    const pin = sanitizePin(p.pin, 5)
-    pinSetupLines.add(`  pinMode(${pin}, INPUT);`)
-    ln(`  bool ${v('motion')} = digitalRead(${pin}) == ${level === 'high' ? 'HIGH' : 'LOW'};`)
+    const mode = inputPinModeCpp(p.pin, 5, false)
+    if (mode) pinSetupLines.add(`  ${mode}`)
+    ln(`  bool ${v('motion')} = ${digitalReadCpp(p.pin, 5)} == ${level === 'high' ? 'HIGH' : 'LOW'};`)
   },
   LightInput({ id, p, ln, v }) {
     for (const line of lightSensorLoopCpp(p, id, v)) ln(line)

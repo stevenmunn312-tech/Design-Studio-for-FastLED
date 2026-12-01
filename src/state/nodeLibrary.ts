@@ -31,6 +31,8 @@ import {
   PWM_LOAD_LENGTH_M, PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, powerSwitchLoad, pwmLoadOptions, pwmLoadPartId,
 } from './peripherals/pwmLedLoad'
 import { ledOutputSupplyVolts } from '../build/controllerSettings'
+import { isPartPinRef } from '../build/parts/partReferences'
+import { gpioExpanderAddressOptions } from './peripherals/gpioExpander'
 import {
   DMX_FIXTURE_COUNT, DMX_FIXTURE_COUNT_PROPERTY, DMX_FIXTURE_NODE_TYPE, DMX_FIXTURE_PART_PROPERTY, dmxFixturePartId, dmxFixturePartIds,
 } from './peripherals/dmxFixture'
@@ -2001,6 +2003,7 @@ const PART_SELECT_OPTIONS: Record<string, Record<string, (partId: unknown) => re
   DistanceInput: { i2cAddress: distanceSensorAddressOptions },
   EnvironmentInput: { i2cAddress: environmentAddressOptions },
   PwmDriverOutput: { i2cAddress: pwmDriverAddressOptions },
+  GpioExpander: { i2cAddress: gpioExpanderAddressOptions },
   PowerMonitorInput: { i2cAddress: powerMonitorAddressOptions },
   PdTriggerSource: { requestedVoltage: pdTriggerVoltageOptions },
 }
@@ -3535,6 +3538,12 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     staticSubnet: 'Network mask, almost always 255.255.255.0.',
     staticDns: 'Name server address; leave empty to use the gateway.',
   },
+  GpioExpander: {
+    partId: 'Which expander board this is. Its chip decides how many pins it has and what each can do.',
+    i2cAddress: 'The address set by the address pads on the board. Give each expander on the bus its own.',
+    sdaPin: 'I2C data pin wired to the SDA pad, shared with every other I2C part. Studio fills it from the selected board’s Wire default.',
+    sclPin: 'I2C clock pin wired to the SCL pad, shared with every other I2C part. Studio fills it from the selected board’s Wire default.',
+  },
   RtcModule: {
     partId: 'Which DS3231 breakout this is. Both answer at I2C address 0x68.',
     sdaPin: 'I2C data pin wired to the module’s SDA pad, shared with every other I2C part. Studio fills it from the selected board’s Wire default.',
@@ -4151,6 +4160,11 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     sdaPin: 'SDA pin',
     sclPin: 'SCL pin',
   },
+  GpioExpander: {
+    i2cAddress: 'I2C address',
+    sdaPin: 'SDA pin',
+    sclPin: 'SCL pin',
+  },
   Board: {
     levelShifterPartId: 'level shifter',
     powerLimit: 'power cap',
@@ -4454,7 +4468,7 @@ const SCALAR_EXPRESSION_BLOCKED_TYPES = new Set([
   'MotionInput', 'LightInput', 'EnvironmentInput', 'TemperatureInput', 'DistanceInput', 'JoystickInput', 'KeypadInput', 'TouchPadInput', 'MotionVectorInput', 'IRRemoteInput', 'PresenceInput',
   'DigitalSensorInput', 'AnalogSensorInput',
   'DMXInput', 'DMXChannel', 'RTCInput', 'WebRemoteInput',
-  'MidiInput', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface',
+  'MidiInput', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface', 'GpioExpander',
   'PowerSupply', 'PowerConverter', 'PdTriggerSource', 'BatteryPack', 'BatteryModule', 'Contactor',
 ])
 
@@ -4532,6 +4546,8 @@ export function resolveNodeNumericProperties(
   const defaults = libraryDefaults(nodeType)
   for (const [key, value] of Object.entries(properties)) {
     if (typeof value === 'number' && Number.isFinite(value)) continue
+    // A pin on another part is not a number to resolve: it stays as saved (partReferences.ts).
+    if (isPartPinRef(value)) continue
     const expressionCapable = supportsScalarExpression(nodeType, key)
     const fallback = typeof defaults[key] === 'number'
       ? defaults[key]
@@ -5010,6 +5026,7 @@ const GPIO_PIN_PROPERTIES: Record<string, Set<string>> = {
   PwmDriverOutput: new Set(['sdaPin', 'sclPin']),
   DarlingtonDriverOutput: new Set(darlingtonPinKeys()),
   RtcModule: new Set(['sdaPin', 'sclPin']),
+  GpioExpander: new Set(['sdaPin', 'sclPin']),
   SegmentDisplay: new Set(['clkPin', 'dioPin', 'dinPin', 'csPin']),
   InfoDisplay: new Set(Object.values(OLED_TRANSPORT_PINS).flat()),
   // The panel node owns every pin; `Display` (the document) has none.
@@ -5050,7 +5067,7 @@ export function gpioRequirementForProperty(
   // below, which returns no GPIO capability for every other distance pin.
   if (nodeType === 'DistanceInput' && key === 'xshutPin') return { capability: 'digitalOutput', pullup: false }
   // An I2C bus pair is not an ordinary digital-output assignment.
-  if (nodeType === 'RtcModule' || nodeType === 'PowerMonitorInput' || nodeType === 'EnvironmentInput'
+  if (nodeType === 'RtcModule' || nodeType === 'GpioExpander' || nodeType === 'PowerMonitorInput' || nodeType === 'EnvironmentInput'
     || nodeType === 'MotionVectorInput' || nodeType === 'TouchPadInput' || nodeType === 'PwmDriverOutput'
     || (nodeType === 'LightInput' && lightSensorTransport(props.partId) === 'i2c')
     || (nodeType === 'DistanceInput' && distanceSensorTransport(props.partId) === 'i2c')

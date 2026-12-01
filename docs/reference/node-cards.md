@@ -1431,3 +1431,9 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 ![USB-C PD Trigger node](../../public/node-cards/pd-trigger-source.svg)
 
 ![USB-C PD Trigger example graph](../../public/node-cards/graphs/pd-trigger-source.svg)
+
+### GPIO Expander
+
+![GPIO Expander node](../../public/node-cards/gpio-expander.svg)
+
+![GPIO Expander example graph](../../public/node-cards/graphs/gpio-expander.svg)

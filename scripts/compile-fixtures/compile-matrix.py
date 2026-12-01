@@ -292,7 +292,7 @@ def peripheral_legs() -> list[Leg]:
     """One leg per sketch of each peripheral gate, on the board its compile record names."""
     folders = {"buzzer": "buzzer", "cooling-fan": "cooling-fan", "darlington": "darlington", "dfplayer": "dfplayer",
                "distance": "distance-sensor", "encoder": "encoder", "environment": "environment-sensor",
-               "ina226": "ina226", "joystick": "joystick", "keypad": "keypad", "light": "light-sensor",
+               "gpio-expander": "gpio-expander", "ina226": "ina226", "joystick": "joystick", "keypad": "keypad", "light": "light-sensor",
                "motion": "motion-sensor", "presence": "presence-sensor", "pwm-driver": "pwm-driver", "ssr": "ssr",
                "temperature": "temperature-sensor", "touch-button": "touch-button", "touchpad": "touchpad",
                "vl53l0x": "vl53l0x", "vl53l1x": "vl53l1x"}
@@ -484,7 +484,7 @@ GENERATORS = {"display": "display", "custom-board": "custom-board", "control-gra
               "pattern-node": "pattern-node", "samd51": "samd51", "dmx": "dmx", "families": "families", "boards": "families", "dead-code": "dead-code", "pattern-collections": "pattern-collections",
               "show-sequencing": "show-sequencing", "lanes": "lanes", "led-drivers": "led-drivers",
               **{family: family for family in (
-                  "buzzer", "cooling-fan", "darlington", "dfplayer", "distance", "encoder", "environment", "ina226",
+                  "buzzer", "cooling-fan", "darlington", "dfplayer", "distance", "encoder", "environment", "gpio-expander", "ina226",
                   "joystick", "keypad", "light", "motion", "presence", "pwm-driver", "ssr", "temperature",
                   "touch-button", "touchpad", "vl53l0x", "vl53l1x", "nano-esp32", "wt32-eth01")}}
 

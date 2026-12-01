@@ -226,6 +226,56 @@ pin's capabilities there.
 - The Build Diagram draws consumer wires to the provider's pads. Provider and
   consumers must sit on the same board partition.
 
+**E1, the GPIO expander: done for top-level digital pins.**
+
+- Part type `GpioExpander`, block `gpioExpander` (`device`, `i2cAddresses`,
+  `defaultI2cAddress`), chips MCP23017, PCF8574 and PCF8574A. What a chip's
+  pins can do is code (`GPIO_EXPANDER_CHIPS` in
+  `src/build/parts/manifest/gpioExpanderBlock.ts`): pin count and names,
+  switchable or permanent pull-ups, sink-only outputs, the MCP23017's two
+  output-only pins. Manifest format 2. No part is bundled: the first needs a
+  verified render, so the type exists for the library to fill.
+- The node is a portless bench part on the I2C bus, like the DS3231. Several
+  share the bus on their own addresses.
+- A part names an expander pin as `{ part, pin }` where it would hold a GPIO
+  number. `EXPANDER_CONSUMERS` in `src/state/peripherals/gpioExpander.ts` is
+  the one list of parts that may, with what each asks of its pin: Digital
+  Sensor, Motion Sensor and Relay Module so far. The resolver, the validator,
+  the diagram and the sketch all read it.
+- Firmware (`src/codegen/peripherals/gpioExpanderCpp.ts`): one read of every
+  input before the graph, one write of the outputs after it when one changed.
+  Direction, pull-ups and resting levels are constants set up in one go, the
+  output latch first. A part reads and writes through `digitalReadCpp` and
+  `digitalWriteCpp` (`src/codegen/hardwarePins.ts`).
+- The unresolved-node gate takes `{ expanderPins: true }` from the ordinary
+  sketch only. A show or music-player build holds the part as before, and
+  Graph Health says why.
+- The pin picker offers "Controller pin" or an expander on the same board,
+  then the chip's own pin names, with taken and output-only pins disabled.
+- A board change never moves a pin that is on an expander.
+
+Not done in E1:
+
+- Button rows. A row's `pin` is coerced to a number by
+  `normalizeButtonBankEntries`, and the row editor, `retargetButtonBankPins`
+  and the player's button bindings all assume a number. This is the most
+  wanted use and the next step.
+- Touch Button modules, keypads, IR receivers and every other digital part:
+  each joins by adding a line to `EXPANDER_CONSUMERS` and calling the two pin
+  helpers in its emitter.
+- The Build Diagram lists each used pin as a fact on the expander and draws
+  no wire from the part to it. No wire type ends on another item's pad yet;
+  the contactor's labelled coil lead is the pattern to copy.
+- The expander's interrupt pins are not used; inputs are polled each frame.
+- Show and music-player builds do not read an expander.
+- The power plan does not count the expander's own draw.
+- Nothing is bench verified.
+
+**E2 (ADS1115) and E3 (TCA9548A): not started.** The ADC follows the same
+shape with `analogLevelCpp` in place of the digital helpers. The multiplexer
+is the larger piece: `busTopology.ts` needs downstream buses with their own
+address space, and every I2C driver needs its channel selected first.
+
 ### F. DMX output and fixtures
 
 *(Done, as one node.)* `DmxFixture` is a sink in the output category

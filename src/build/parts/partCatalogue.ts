@@ -354,6 +354,14 @@ export interface PartRs485Spec {
   terminationRef?: string
 }
 
+/** A GPIO expander on the I2C bus: other parts are wired to its pins. */
+export interface PartGpioExpanderSpec {
+  device: string
+  /** Every address the board's straps can select, as numbers. */
+  i2cAddresses: number[]
+  defaultI2cAddress: number
+}
+
 /** One mode of a DMX fixture: the channels it takes from its address, in order. */
 export interface PartDmxFixtureSpec {
   channels: Array<{
@@ -943,6 +951,8 @@ export interface PartCatalogueEntry {
   driverChip?: PartDriverChipSpec
   /** Present exactly on I2C PWM driver modules. */
   pwmDriver?: PartPwmDriverSpec
+  /** Present exactly on GPIO expander boards. */
+  gpioExpander?: PartGpioExpanderSpec
   /** Present exactly on buzzer modules. */
   buzzer?: PartBuzzerSpec
   /** Present exactly on four-wire PWM fans. */

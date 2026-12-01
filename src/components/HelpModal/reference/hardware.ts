@@ -5,6 +5,34 @@ import type { NodeReferenceMap } from './types'
 const NO_PIXELS = 'The LED preview is unchanged: this part changes the wiring plan, power checks or firmware rather than the picture.'
 
 export const HARDWARE_REFERENCE: NodeReferenceMap = {
+  GpioExpander: {
+    overview: [
+      'GPIO Expander is an MCP23017 or PCF8574 board on the I2C bus that gives the controller more digital pins: sixteen or eight for two wires, and more again with a second board on another address.',
+      'It has no ports of its own. A part is wired to it in the Hardware tab: open the part, and under Pin assignments choose the expander in place of Controller pin, then the pin. Digital Sensor, Motion Sensor and Relay Module can sit on one. Anything timed stays on the controller: LED data, PWM, an encoder, an ultrasonic echo.',
+      'The sketch reads every expander input once a frame and writes its outputs once a frame, so a part on an expander reacts a frame later than one on a controller pin. That suits switches, sensors and relays.',
+      'The two chips differ. An MCP23017 has a pull-up the sketch turns on for each input that asks for one, and drives its outputs both ways; its GPA7 and GPB7 are outputs only. A PCF8574 holds every pin high through a weak pull-up and only pulls a pin low, so it suits active-low relay modules and switches to ground, and cannot drive an input that needs a firm high.',
+      'It runs in an ordinary sketch. A show or music-player build does not read an expander yet, and Graph Health says so.',
+    ],
+    steps: [
+      'Add the expander from the Hardware tab. It appears there once an expander part is installed from the parts library.',
+      'Wire VCC, GND, SDA and SCL as the Build Diagram shows; it shares SDA and SCL with any other I2C part.',
+      'Set Address to match the board’s address pads, different for each expander.',
+      'Open each part that should use it and move its pin from Controller pin to the expander.',
+    ],
+    outcome: 'The parts on the expander work as they would on controller pins. In the preview they are the same toggles and switches as ever.',
+    example: example({
+      featured: 'GpioExpander',
+      title: 'More pins for a sensor and a relay',
+      nodes: {
+        expander: ['GpioExpander'],
+        glow: ['Breathe'],
+      },
+      wires: ['glow.frame > output.frame'],
+      explanation: 'The GPIO Expander carries no wires on the canvas. A sensor or a relay is moved onto one of its pins in the Hardware tab, and its node is wired exactly as before.',
+      preview: 'The {output} shows Breathe. The expander changes only which pin a part is wired to.',
+    }),
+  },
+
   RtcModule: {
     overview: [
       'DS3231 RTC is a battery-backed real-time clock on the board’s I2C bus. It keeps the date and time through a power cut, so a schedule or a clock face is right the moment the board starts, with no network.',

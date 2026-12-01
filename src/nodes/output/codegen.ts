@@ -69,7 +69,8 @@ import { designControlBundle } from '../../state/displays/designControlBundle'
 import { resolveBoundWidgets, normalSketchSourceExpressions } from '../../codegen/displays/displaySourceExpressions'
 import { OLED_CONTROLLERS, asOledAddress, oledRotationCommands, asOledRotation } from '../../state/displays/oledSurface'
 import { displayHasTouch, partById } from '../../build/parts/partCatalogue'
-import { sanitizePin } from '../../codegen/hardwarePins'
+import { digitalWriteCpp, sanitizePin } from '../../codegen/hardwarePins'
+import { isPartPinRef } from '../../build/parts/partReferences'
 import { type TransportTouchAction, TRANSPORT_TOUCH_ACTION_TYPES, emittedTouchBounds } from '../../state/displays/transportTouch'
 import { relayActiveHigh, relayPinKeys } from '../../state/peripherals/relayModule'
 import {
@@ -306,10 +307,13 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     const [energised, idle] = activeHigh ? ['HIGH', 'LOW'] : ['LOW', 'HIGH']
     const fallbacks = [5, 16, 17, 18, 19, 21, 22, 23]
     for (const [index, key] of relayPinKeys(p.partId).entries()) {
-      const pin = sanitizePin(p[key], fallbacks[index])
-      pinSetupLines.add(`  digitalWrite(${pin}, ${idle});`)
-      pinSetupLines.add(`  pinMode(${pin}, OUTPUT);`)
-      ln(`  digitalWrite(${pin}, ${boolExpr(node.id, `channel${index + 1}`)} ? ${energised} : ${idle});`)
+      // A channel on a GPIO expander rests at idle in the expander's own setup.
+      if (!isPartPinRef(p[key])) {
+        const pin = sanitizePin(p[key], fallbacks[index])
+        pinSetupLines.add(`  digitalWrite(${pin}, ${idle});`)
+        pinSetupLines.add(`  pinMode(${pin}, OUTPUT);`)
+      }
+      ln(`  ${digitalWriteCpp(p[key], fallbacks[index], `${boolExpr(node.id, `channel${index + 1}`)} ? ${energised} : ${idle}`)}`)
     }
   },
   PowerSwitchOutput({ node, id, p, ln, f, v, boolExpr, colorExpr, pinSetupLines, setupLines, incoming, edges, nodes, props, globalLines }) {

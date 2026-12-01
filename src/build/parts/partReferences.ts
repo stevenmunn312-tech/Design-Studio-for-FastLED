@@ -16,8 +16,10 @@
 //   a pin       3 | { part: <nodeId>, pin: <number> }
 //   an I2C bus  (absent) | { part: <nodeId>, channel: <number> }
 //
-// v1.0.0 resolves neither object. It keeps them, reports them, and blocks
-// Upload on them.
+// v1.0.0 to 1.0.5 resolve neither object. They keep them, report them, and block
+// Upload on them. Since then a pin on a GPIO expander is resolved for the parts
+// an expander may carry (state/peripherals/gpioExpander.ts); every other pin
+// reference, and every bus reference, is still kept, reported and blocked.
 
 /** A pin on another node: an expander's port, not a controller GPIO. */
 export interface PartPinRef {
