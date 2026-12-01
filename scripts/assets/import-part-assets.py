@@ -162,7 +162,7 @@ OVERLAY_FIELDS = (
     # here, in the repository, and checked against the block spec by the
     # manifest test.
     *("microphone", "lineInput", "i2sAudio", "powerAmp", "sdCard", "rtc", "uartPlayer", "rs485", "midiDin",
-      "motionSensor", "keypad", "irReceiver", "tftPanel", "levelShifter", "ledOutput"),
+      "motionSensor", "keypad", "irReceiver", "tftPanel", "levelShifter", "ledOutput", "button", "potentiometer"),
 )
 # Each overlay-held block maps to the keys it may hold; the app's manifest
 # validator (blockSpecs.ts) checks the values. A part.json that also carries
@@ -180,6 +180,8 @@ OVERLAY_BLOCKS = {
     "motionSensor": ("activeLevel", "holdSeconds", "supplyVolts"),
     "keypad": ("rows", "columns", "legends", "rowLabels", "columnLabels"),
     "irReceiver": ("supplyVolts", "carrierKHz"),
+    "button": ("contact", "output"),
+    "potentiometer": ("resistanceOhms", "taper", "travel"),
     "tftPanel": ("colorOrder", "mirroredColumns", "invert", "columnOffset", "rowOffset"),
     "levelShifter": ("device", "packageName", "channels", "supplyMinV", "supplyMaxV", "inputHighMinV",
                      "channelPads", "vccPad", "gndPad", "tieHighPads", "tieLowPads"),

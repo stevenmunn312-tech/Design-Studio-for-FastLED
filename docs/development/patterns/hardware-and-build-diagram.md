@@ -1340,6 +1340,14 @@ it and `partOrigin(id)` says where a part came from.
   `useBenchParts` never draws a node that names a part as another part: no entry, no picture.
   `partRenderForNodeType` follows the same rule; only the button bank, potentiometer and encoder
   module (no catalogue entry) keep a bundled picture.
+- A Button, Potentiometer or Encoder node names one part or none. None is the generic module
+  (`uncataloguedDefault` in `partOptions.ts`, pads in `UNCATALOGUED_PADS`), and every reader
+  must keep working with a `null` spec. A named part changes how the pin is read, never the
+  node's ports: `buttonRead` (a normally closed contact inverts; a module output drops the
+  row's pull-up) and `potPositionCpp` (a log taper is undone, so the value stays the knob's
+  position and matches the preview slider). A Button's rows are all the node's one part. A
+  bare contact's manifest sets `supplyRail: none`; its ground wire lands on COM, which only a
+  `button-input` item reads as ground, because a relay's COM is a load terminal.
 - SDCard, RtcModule, DFPlayerOutput, DmxTransceiver and MidiInterface read their parts' facts
   from the `sdCard`, `rtc`, `uartPlayer`, `rs485` and `midiDin` blocks, through
   `sdCardSpec`, `rtcSpec`, `uartPlayerSpec`, `rs485Spec` and `midiDinSpec` (a missing id is the

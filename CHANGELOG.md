@@ -9,6 +9,21 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Added
+
+- Push buttons and potentiometers can come from the parts library. A Button
+  reads a normally closed contact or a module with its own resistor correctly,
+  and a Potentiometer with an audio (log) taper still reads as knob position.
+- 24 V LED products: the Build Diagram plans them on their own rail, with a
+  50 V capacitor and 24 V named in every caption and instruction.
+- Choosing a part sets the I2C address it ships on.
+
+### Fixed
+
+- A distance sensor whose Echo is already 3.3 V no longer gets a divider.
+- Power cover across supplies at different voltages is compared as power. It
+  used to add their amps, and ignored supplies above the lowest LED voltage.
+
 ## [1.0.5] - 2026-12-01
 
 The online parts library is on, the hardware shelf is bigger, and 12 V LEDs

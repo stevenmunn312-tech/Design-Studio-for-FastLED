@@ -25,6 +25,8 @@ import { digitalSensorLoopCpp, digitalSensorSetupCpp } from './peripherals/digit
 import { ANALOG_SENSOR_HELPER_CPP, analogSensorLoopCpp } from './peripherals/analogSensorCpp'
 import { ANALOG_SENSOR_NODE_TYPE } from '../state/peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE } from '../state/peripherals/digitalSensor'
+import { buttonRead } from '../state/peripherals/button'
+import { potPositionCpp } from '../state/peripherals/potentiometer'
 
 export interface ControlInputEmission {
   setup: string[]
@@ -91,12 +93,16 @@ export function controlInputCpp(
           loop.push(`  bool ${v(handle)} = false; // no GPIO assigned`)
           outputs[handle] = 'bool'
         } else {
-          button(handle, sanitizePin(b.pin, 0), b.pullup)
+          const pin = sanitizePin(b.pin, 0)
+          const read = buttonRead(p, b.pullup)
+          setup.push(`  pinMode(${pin}, ${read.pullup ? 'INPUT_PULLUP' : 'INPUT'});`)
+          loop.push(`  bool ${v(handle)} = digitalRead(${pin}) == ${read.pressedLevel === 'low' ? 'LOW' : 'HIGH'};`)
+          outputs[handle] = 'bool'
         }
       }
       break
     case 'PotInput':
-      loop.push(...ANALOG_FULL_SCALE_CPP, `  float ${v('value')} = ${analogLevelCpp(sanitizePin(p.pin, 4))};`)
+      loop.push(...ANALOG_FULL_SCALE_CPP, `  float ${v('value')} = ${potPositionCpp(p, analogLevelCpp(sanitizePin(p.pin, 4)))};`)
       outputs.value = 'float'
       break
     case 'EncoderInput': {

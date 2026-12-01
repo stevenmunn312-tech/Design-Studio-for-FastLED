@@ -96,17 +96,26 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
 
 ### B. Human inputs
 
-1. **`ButtonBank` part type**, block `button`: `action` (momentary, latching),
-   `contact` (no, nc), `pullUp` (internal, external, none), `debounceMs`,
-   optional `lamp { volts, ma }` (drawn and counted in the power plan; driving
-   the lamp is a Power Switch channel). `ButtonBankEntry`
-   (`src/state/player/buttonBank.ts`) gains an optional `partId` per row, so
-   one node can mix parts. Firmware (`src/codegen/controlInputCpp.ts:85-97`)
-   inverts for `nc`. The Build Diagram draws one part per row.
-2. **`PotInput` part type**, block `potentiometer`: `resistanceOhms`, `taper`
-   (linear, log, reverse-log), `travel` (rotary, slide), `travelDegrees` or
-   `travelMm`, optional `centreDetent`. Supply pad is always wired to the board
-   logic rail (A4), never 5 V on a 3.3 V board. Firmware linearises a log taper.
+1. **`ButtonBank` part type.** *(Done.)* One node names one part (decided
+   2026-12-01: part per node, not per row), so every row of a Button is that
+   part and two kinds of button take two nodes. A node that names no part is
+   still the generic module. Block `button`: `contact` (no, nc) and `output`
+   (contact, active-low, active-high). A normally closed contact reads the
+   other way round; a module with its own resistor is read plainly at the level
+   it drives and has no pull-up to choose. `buttonRead`
+   (`src/state/peripherals/button.ts`) is the one answer the firmware, the
+   player sketch, the pin request and the Debug node read. A bare contact's
+   manifest sets `supplyRail: none` and prints its terminals NO or NC and COM.
+   Not built: a lamp block for illuminated buttons, because nothing reads it
+   yet.
+2. **`PotInput` part type.** *(Done.)* Block `potentiometer`:
+   `resistanceOhms`, `taper` (linear, log, reverse-log), `travel` (rotary,
+   slide). The node's value is the knob's position, so the firmware undoes a
+   log taper (`potPositionCpp` in `src/state/peripherals/potentiometer.ts`);
+   the preview slider is already the position. Still open: the supply pad
+   follows the manifest's `supplyRail`, so a pot on a 5 V-logic board is drawn
+   on 3V3 (as the generic module always was); it should follow the board's
+   logic rail (A4).
 3. **Native touch.** Add a `touch` capability with channel numbers to
    `boardGpio.ts` (ESP32 T0 to T9, S2 and S3 T1 to T14; none elsewhere).
    `TouchButtonInput` gains a second transport, as `LightInput` has: a

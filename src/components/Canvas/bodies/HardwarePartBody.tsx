@@ -18,6 +18,7 @@ import PartIdentity from '../../Hardware/PartIdentity'
 import BoardPinPicker from '../../Hardware/BoardPinPicker'
 import DataLanesSection from './DataLanesSection'
 import { normalizeButtonBankEntries } from '../../../state/player/buttonBank'
+import { buttonRead, buttonRowPullupApplies } from '../../../state/peripherals/button'
 import { partPinLabelForProperty, partRenderSrc } from '../../../build/parts/partCatalogue'
 import { i2sAudioStage } from '../../../state/audio/audioOutput'
 import { resolvePartIdentity } from '../../../build/parts/partOptions'
@@ -268,20 +269,23 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
                   nodeType={nodeType}
                   propertyKey="pin"
                   pinUseKey={`buttons.${entry.id}.pin`}
-                  properties={{ pin: entry.pin, pullup: entry.pullup }}
+                  properties={{ pin: entry.pin, pullup: buttonRead(props, entry.pullup).pullup }}
                   value={entry.pin}
                   ariaLabel={`${entry.label} GPIO`}
                   onChange={(pin) => updateButton(entry.id, { pin })}
                 />
               </label>
-              <label className={styles.checkField}>
-                <input
-                  type="checkbox"
-                  checked={entry.pullup}
-                  onChange={(event) => updateButton(entry.id, { pullup: event.target.checked })}
-                />
-                Internal pull-up
-              </label>
+              {/* A module with its own resistor drives the pin; there is no pull-up to choose. */}
+              {buttonRowPullupApplies(props) && (
+                <label className={styles.checkField}>
+                  <input
+                    type="checkbox"
+                    checked={entry.pullup}
+                    onChange={(event) => updateButton(entry.id, { pullup: event.target.checked })}
+                  />
+                  Internal pull-up
+                </label>
+              )}
             </div>
           ))}
         </div>

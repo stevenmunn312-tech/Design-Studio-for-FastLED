@@ -78,6 +78,25 @@ function baseManifest(partId: string, partType: string, extra: Partial<PartManif
 }
 
 const UNBUNDLED_BASES: Record<string, PartManifest[]> = {
+  ButtonBank: [
+    baseManifest('base-arcade-button', 'ButtonBank', {
+      pinLabelsLeftToRight: ['NO', 'COM'], button: { contact: 'no', output: 'contact' },
+    }),
+    baseManifest('base-stop-button', 'ButtonBank', {
+      pinLabelsLeftToRight: ['NC', 'COM'], button: { contact: 'nc', output: 'contact' },
+    }),
+    baseManifest('base-button-module', 'ButtonBank', {
+      pinLabelsLeftToRight: ['GND', 'VCC', 'S'], button: { contact: 'no', output: 'active-low' },
+    }),
+  ],
+  PotInput: [
+    baseManifest('base-linear-pot', 'PotInput', {
+      pinLabelsLeftToRight: ['GND', 'SIG', 'VCC'], potentiometer: { resistanceOhms: 10000, taper: 'linear', travel: 'rotary' },
+    }),
+    baseManifest('base-audio-fader', 'PotInput', {
+      pinLabelsLeftToRight: ['GND', 'SIG', 'VCC'], potentiometer: { resistanceOhms: 10000, taper: 'log', travel: 'slide' },
+    }),
+  ],
   DigitalSensorInput: [
     baseManifest('base-reed-switch', 'DigitalSensorInput', {
       digitalSensor: { activeLevel: 'low', pullUp: 'internal', debounceMs: 20, activeLabel: 'Magnet near', idleLabel: 'Magnet away' },

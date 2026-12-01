@@ -458,6 +458,22 @@ export interface PartJoystickSpec {
   switchActive: 'low' | 'high'
 }
 
+/** Contract carried by a push button. */
+export interface PartButtonSpec {
+  /** Normally open, or normally closed (closed at rest, open when pressed). */
+  contact: 'no' | 'nc'
+  /** A bare contact, or a module that drives the pin low or high when pressed. */
+  output: 'contact' | 'active-low' | 'active-high'
+}
+
+/** Contract carried by a potentiometer. */
+export interface PartPotentiometerSpec {
+  /** Track resistance, end to end. */
+  resistanceOhms: number
+  taper: 'linear' | 'log' | 'reverse-log'
+  travel: 'rotary' | 'slide'
+}
+
 /** Contract carried by a quadrature rotary encoder. */
 export interface PartEncoderSpec {
   device: string
@@ -909,6 +925,10 @@ export interface PartCatalogueEntry {
   joystick?: PartJoystickSpec
   /** Present exactly on catalogued rotary encoders. */
   encoder?: PartEncoderSpec
+  /** Present exactly on push buttons. */
+  button?: PartButtonSpec
+  /** Present exactly on potentiometers. */
+  potentiometer?: PartPotentiometerSpec
   /** Present exactly on pulse-ranging distance sensors. */
   distanceSensor?: PartDistanceSensorSpec
   /** Present exactly on 1-Wire temperature probes. */

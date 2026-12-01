@@ -213,6 +213,9 @@ const BUNDLED_PART_OPTIONS: Record<string, PartOptionConfig> = {
     // it keeps its bundled render and VCC/A/B/SW/GND header, and an encoder
     // that names no part is still that module.
     EncoderInput: { uncataloguedDefault: true },
+    // The same holds for the button and potentiometer modules.
+    ButtonBank: { uncataloguedDefault: true },
+    PotInput: { uncataloguedDefault: true },
     // Screen size and bus are each independent facts about a module, not one
     // choice: `oledTransportFor` reads each part's catalogued interface, so a
     // module's pins, bus validation and retargeting follow from its manifest

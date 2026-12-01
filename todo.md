@@ -126,18 +126,15 @@ Found 2026-12-01 while planning a library batch. Not scheduled: Steve does not
 want another release yet. Meanwhile the library adds parts of types that are
 already open.
 
-- [ ] `PotInput` and `ButtonBank` have no entry in
-  `src/build/parts/partTypes.ts`. Each draws one hard-coded generic module
-  (`POT_MODULE_FOOTPRINT_MM` and `BUTTON_MODULE_FOOTPRINT_MM` in
-  `src/build/hardware.ts`), so 1.0.0 to 1.0.5 report a downloaded pot or button
-  as "needs a newer version". Add both types, each with a manifest block (pot:
-  resistance, taper and ADC wiring; button: contact type, active level and
-  whether it needs a pull-up). Move today's generic modules into bundled
-  manifests, and extend `downloadableTypes.test.ts`. Pots and buttons can then
-  be published from that release on.
-- [ ] Check every hardware node type against `PART_TYPES` for further gaps in
-  the same release, starting with `TouchInput`, which has no part type of its
-  own.
+- [x] `PotInput` and `ButtonBank` are part types
+  (`src/build/parts/partTypes.ts`), with `potentiometer` and `button` blocks.
+  A node names one part; one that names none is the generic module as before.
+  Pots and buttons can be published from the next release on. No bundled
+  manifest yet: the two generic modules keep their hard-coded picture until
+  they have importer-produced assets.
+- [x] Every hardware node type is checked against `PART_TYPES`
+  (`partTypeCoverage.test.ts`). `TouchInput` names no part by design: its chip
+  and pins belong to the display part.
 - [ ] 128x32 OLED: add a 128x32 geometry to the display golden sweep, then
   publish the panel. The size itself is already read from the part:
   `oledControllerForProps` (`src/state/nodeLibrary.ts`) takes

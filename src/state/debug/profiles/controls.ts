@@ -2,6 +2,7 @@
 // Encoder. Every meter step is low-voltage DC or done with power unplugged.
 
 import { normalizeButtonBankEntries } from '../../player/buttonBank'
+import { buttonRead, buttonSpec } from '../../peripherals/button'
 import type { DebugContext, DebugFinding, DebugProbe, DebugProfile, MeterReadings, MeterStep } from '../debugProfile'
 import { ANALOG_PROBE_KIND, generateAnalogProbeSketch } from '../../../codegen/sketches/debug/analogProbeSketch'
 import { digitalProbe, encoderProbe } from './probes'
@@ -11,8 +12,19 @@ const COMMON_GROUND = 'If anything is powered from a separate supply, its GND is
 
 // ── Button ──────────────────────────────────────────────────────────────────
 
+/**
+ * Each row with how its pin behaves for the node's part (`buttonRead`).
+ * `restHigh` is the released level; `bareNormallyOpen` is the plain switch the
+ * continuity step and the pull-up findings are written for. A normally closed
+ * contact or a module with its own resistor is checked by its levels alone.
+ */
 function buttonRows(ctx: DebugContext) {
-  return normalizeButtonBankEntries(ctx.props.buttons)
+  const spec = buttonSpec(ctx.props)
+  const bareNormallyOpen = spec === null || (spec.output === 'contact' && spec.contact === 'no')
+  return normalizeButtonBankEntries(ctx.props.buttons).map((row) => {
+    const read = buttonRead(ctx.props, row.pullup)
+    return { ...row, pullup: read.pullup, restHigh: read.pressedLevel === 'low', bareNormallyOpen }
+  })
 }
 
 export const BUTTON_PROFILE: DebugProfile = {
@@ -41,26 +53,30 @@ export const BUTTON_PROFILE: DebugProfile = {
   ],
   meterSteps: (ctx) => buttonRows(ctx).flatMap((row): MeterStep[] => {
     const name = buttonRows(ctx).length > 1 ? ` (${row.label})` : ''
+    const high = `about ${volts(ctx.logicVolts)}`
+    const released = row.bareNormallyOpen
+      ? (row.pullup ? `${high} (pulled up)` : 'about 0 V (external pull-down)')
+      : (row.restHigh ? high : 'about 0 V')
     return [
-      {
-        id: `switch-${row.id}`, title: `Switch closes${name}`, kind: 'yesno', power: 'off',
+      ...(row.bareNormallyOpen ? [{
+        id: `switch-${row.id}`, title: `Switch closes${name}`, kind: 'yesno' as const, power: 'off' as const,
         how: 'Meter on continuity. Probes on the two legs you wired.',
         question: 'Does it beep only while you hold the button down?',
-      },
+      }] : []),
       {
         id: `released-${row.id}`, title: `Pin, released${name}`, kind: 'volts', power: 'on',
         how: `Black probe on GND, red probe on ${pinLabel(row.pin)}. Do not press.`,
-        expect: row.pullup ? `about ${volts(ctx.logicVolts)} (pulled up)` : 'about 0 V (external pull-down)',
+        expect: released,
       },
       {
         id: `pressed-${row.id}`, title: `Pin, pressed${name}`, kind: 'volts', power: 'on',
         how: `Same probes. Hold the button down.`,
-        expect: row.pullup ? 'about 0 V' : `about ${volts(ctx.logicVolts)}`,
+        expect: row.restHigh ? 'about 0 V' : high,
       },
     ]
   }),
   probe: digitalProbe('Press each button a few times.', 'Press it', (ctx) => buttonRows(ctx).map((row) => ({
-    pin: row.pin, pullup: row.pullup, name: row.label, restLevel: row.pullup ? 1 : 0,
+    pin: row.pin, pullup: row.pullup, name: row.label, restLevel: row.restHigh ? 1 : 0,
   }))),
   scopeTips: [
     'Released, the pin sits flat at the logic level; pressed, it drops to 0 V.',
@@ -78,24 +94,24 @@ export const BUTTON_PROFILE: DebugProfile = {
         detail: 'Based on your readings, the two legs are not joined by a press. Try the diagonally opposite legs; if neither pair beeps, the switch is faulty.',
       })
     }
-    const idle = row.pullup ? ctx.logicVolts : 0
-    const active = row.pullup ? 0 : ctx.logicVolts
+    const idle = row.restHigh ? ctx.logicVolts : 0
+    const active = row.restHigh ? 0 : ctx.logicVolts
     if (released !== undefined && pressed !== undefined && near(released, idle) && near(pressed, active)) {
       findings.push({
         id: `levels-${row.id}`, tone: 'ok', title: `${name}the button wiring is good`,
         detail: `Based on your readings, ${pinLabel(row.pin)} moves from ${volts(released)} to ${volts(pressed)}. If the project still misses presses, check the pin number matches the label on the board.`,
       })
-    } else if (released !== undefined && row.pullup && released < 0.5 && pressed !== undefined && pressed < 0.5) {
+    } else if (row.bareNormallyOpen && released !== undefined && row.pullup && released < 0.5 && pressed !== undefined && pressed < 0.5) {
       findings.push({
         id: `levels-${row.id}`, tone: 'fault', title: `${name}the pin is held at 0 V`,
         detail: 'Based on your readings, the pin reads 0 V even when released. The wire is on legs that are always joined, or the pin is shorted to GND. Move to diagonal legs and check for solder bridges.',
       })
-    } else if (released !== undefined && !row.pullup && !near(released, 0)) {
+    } else if (row.bareNormallyOpen && released !== undefined && !row.pullup && !near(released, 0)) {
       findings.push({
         id: `levels-${row.id}`, tone: 'suspect', title: `${name}the pin floats`,
         detail: `Based on your readings, the released pin sits at ${volts(released)} with Pull-up off and nothing holding it down. Turn Pull-up on and wire the switch to GND.`,
         repair: { label: 'Turn Pull-up on', nodeId: ctx.node.id, properties: {
-          buttons: buttonRows(ctx).map((entry) => (entry.id === row.id ? { ...entry, pullup: true } : entry)),
+          buttons: normalizeButtonBankEntries(ctx.props.buttons).map((entry) => (entry.id === row.id ? { ...entry, pullup: true } : entry)),
         } },
       })
     } else if (released !== undefined && pressed !== undefined && near(released, pressed, 0.1)) {

@@ -66,6 +66,7 @@ import { DEFAULT_PRESENCE_PART_ID, PRESENCE_UART_PORT, presenceSensorSpec } from
 import { touchButtonSpec } from '../state/peripherals/touchButton'
 import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
+import { buttonRead } from '../state/peripherals/button'
 import {
   DEFAULT_LIGHT_SENSOR_PART_ID,
   formatLightSensorAddress,
@@ -515,7 +516,7 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
             nodeType: node.data.nodeType,
             propertyKey: `buttons.${button.id}.pin`,
             pin: button.pin,
-            requirement: { capability: 'digitalInput', pullup: button.pullup },
+            requirement: { capability: 'digitalInput', pullup: buttonRead(props, button.pullup).pullup },
           })
         }
         break

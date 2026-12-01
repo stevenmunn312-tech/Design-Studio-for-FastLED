@@ -473,6 +473,7 @@ export function analogAudioPads(item: HardwareManifestItem, direction: 'in' | 'o
 const POWER_PAD_LABELS = ['VIN', '+5V', '5V', 'VCC', 'VDD', 'VS', '3V3', '3V3D', '3.3V', '3V', 'V+', '+', '+12V']
 // A2- is a panel SSR's DC control-input negative, which joins the controller ground.
 const GROUND_PAD_LABELS = ['GND', 'G', '0V', '-', 'A2-']
+const BUTTON_COMMON_PAD_LABELS = ['COM', 'C']
 
 /**
  * The pad that picks which I2S slot a MEMS microphone talks in, tied low for
@@ -560,7 +561,12 @@ export function peripheralPowerPadIndex(item: HardwareManifestItem): number | nu
  */
 export function peripheralGroundPadIndex(item: HardwareManifestItem) {
   const pads = peripheralPads(item)
-  const firstGround = pads.findIndex(isGroundPad)
+  const printedGround = pads.findIndex(isGroundPad)
+  // A bare push button prints no GND: its common terminal is the one that goes to
+  // ground. Only a button's, because a relay's COM is a load terminal.
+  const firstGround = printedGround < 0 && item.kind === 'button-input'
+    ? pads.findIndex((label) => BUTTON_COMMON_PAD_LABELS.includes(padName(label)))
+    : printedGround
   const first = firstGround >= 0 ? firstGround : peripheralPadCount(item) - 1
   const measured = modulePadGeometry(String(item.facts.partId ?? ''))
   if (!measured) return first
@@ -663,9 +669,11 @@ const SIGNAL_PAD_NAMES: Partial<Record<HardwareManifestItem['kind'], string[][]>
   // A KY-022 prints S, a bare Vishay receiver's datasheet names it OUT.
   'ir-input': [['S', 'OUT', 'SIG', 'DAT']],
   'light-input': [['S', 'SIG', 'OUT', 'AO', 'DO']],
-  'button-input': [['SIG']],
+  // A button part is a module (SIG, S, OUT) or a bare contact, whose switched
+  // terminal prints NO or NC; a potentiometer's wiper is its signal.
+  'button-input': [['SIG', 'S', 'OUT', 'NO', 'NC']],
   'touch-button-input': [['SIG']],
-  'pot-input': [['SIG']],
+  'pot-input': [['SIG', 'S', 'OUT', 'WIPER', 'W']],
   'encoder-input': [['A'], ['B'], ['SW']],
   'relay-output': Array.from({ length: 8 }, (_, index) => [`IN${index + 1}`]),
   // The LR7843 board prints PWM for its one input; other builds print IN or

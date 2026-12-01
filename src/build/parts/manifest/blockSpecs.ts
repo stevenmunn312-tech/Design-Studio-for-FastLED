@@ -285,6 +285,20 @@ export const PART_BLOCK_SPECS = {
     holdSeconds: opt(positive()),
     supplyVolts: positive(),
   }),
+  // A push button. `contact` is the switch itself; `output` says whether the pin sees that
+  // contact directly (the user's pull-up or pull-down decides its level) or a module's own
+  // resistor network, which drives the pin at the level named.
+  button: obj({
+    contact: oneOf('no', 'nc'),
+    output: oneOf('contact', 'active-low', 'active-high'),
+  }),
+  // A potentiometer wired as a divider across the logic supply. `taper` is the track law the
+  // firmware undoes so the node reads position; `resistanceOhms` is end to end.
+  potentiometer: obj({
+    resistanceOhms: num({ min: 100, max: 10_000_000 }),
+    taper: oneOf('linear', 'log', 'reverse-log'),
+    travel: oneOf('rotary', 'slide'),
+  }),
   // Shapes only; `keypadBlockIssue` (./keypadBlock) checks that the legends and
   // labels match the row and column counts.
   keypad: obj({

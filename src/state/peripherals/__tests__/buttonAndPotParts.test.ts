@@ -1,0 +1,142 @@
+// A Button or Potentiometer node that names a library part is read the way
+// that part works; one that names none is the generic module, unchanged.
+import { afterEach, describe, expect, it } from 'vitest'
+import { buildHardwareManifest, collectPinUses } from '../../../build/hardwareManifest'
+import { peripheralGroundPadIndex, peripheralPowerPadIndex, peripheralSignalPadIndex } from '../../../components/BuildDiagram/physicalDiagramLayout'
+import { registerParts, resetRegisteredPartsForTests } from '../../../build/parts/partCatalogue'
+import { partOptionsFor } from '../../../build/parts/partOptions'
+import { validatePartManifest, type PartManifest } from '../../../build/parts/manifest/partManifest'
+import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
+import { controlInputCpp } from '../../../codegen/controlInputCpp'
+import { inputPartEntries } from '../../../components/Hardware/hardwarePartCatalog'
+import type { StudioNode } from '../../graphStore'
+import { libraryDefaults, NODE_LIBRARY } from '../../nodeLibrary'
+import { singleButtonRow } from '../../player/buttonBank'
+import { buttonRead, buttonRowPullupApplies, buttonSummary } from '../button'
+import { potPosition, potPositionCpp, potWiperLevel, potentiometerSummary } from '../potentiometer'
+
+afterEach(() => resetRegisteredPartsForTests())
+
+function part(partId: string, partType: string, extra: Partial<PartManifest>): PartManifest {
+  return {
+    manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId, label: `Test ${partId}`, partTypes: [partType],
+    categories: [], verification: 'reviewed', sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+    dimensionsMm: { width: 30, height: 30 }, pinLabelsLeftToRight: ['GND', 'SIG', 'VCC'], ...extra,
+  } as PartManifest
+}
+
+const NC = part('test-stop-button', 'ButtonBank', { pinLabelsLeftToRight: ['NC', 'COM'], button: { contact: 'nc', output: 'contact' } })
+const MODULE = part('test-button-module', 'ButtonBank', { button: { contact: 'no', output: 'active-high' } })
+const FADER = part('test-audio-fader', 'PotInput', { potentiometer: { resistanceOhms: 10000, taper: 'log', travel: 'slide' } })
+const REVERSE = part('test-reverse-pot', 'PotInput', { potentiometer: { resistanceOhms: 50000, taper: 'reverse-log', travel: 'rotary' } })
+
+function node(id: string, nodeType: string, properties: Record<string, unknown>): StudioNode {
+  const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
+  return {
+    id, type: 'studioNode', position: { x: 0, y: 0 },
+    data: {
+      label: definition.label, nodeType, category: definition.category,
+      properties: { ...libraryDefaults(nodeType), ...properties }, inputs: definition.inputs, outputs: definition.outputs,
+    },
+  } as unknown as StudioNode
+}
+
+describe('button and potentiometer parts', () => {
+  it('are accepted as downloaded parts and offered on the node and the shelf', () => {
+    for (const manifest of [NC, MODULE, FADER, REVERSE]) expect(validatePartManifest(manifest, 'downloaded').status).toBe('ok')
+    registerParts([NC, FADER], 'downloaded')
+    expect(partOptionsFor('ButtonBank').map((option) => option.id)).toContain('test-stop-button')
+    expect(partOptionsFor('PotInput').map((option) => option.id)).toContain('test-audio-fader')
+    const shelf = inputPartEntries()
+    expect(shelf.find((entry) => entry.partId === 'test-stop-button')).toMatchObject({ nodeType: 'ButtonBank', properties: { partId: 'test-stop-button' } })
+    expect(shelf.find((entry) => entry.partId === 'test-audio-fader')).toMatchObject({
+      nodeType: 'PotInput', properties: { partId: 'test-audio-fader' }, pinRequests: [{ key: 'pin', capability: 'analogInput' }],
+    })
+  })
+
+  it('refuses a block with a word it does not know', () => {
+    expect(validatePartManifest({ ...NC, button: { contact: 'changeover', output: 'contact' } }, 'downloaded').status).toBe('invalid')
+    expect(validatePartManifest({ ...FADER, potentiometer: { resistanceOhms: 10000, taper: 'w', travel: 'slide' } }, 'downloaded').status).toBe('invalid')
+  })
+})
+
+describe('how a button is read', () => {
+  it('reads the generic module as it always has', () => {
+    expect(buttonRead({}, true)).toEqual({ pullup: true, pressedLevel: 'low' })
+    expect(buttonRead({}, false)).toEqual({ pullup: false, pressedLevel: 'high' })
+    expect(buttonRowPullupApplies({})).toBe(true)
+    const emitted = controlInputCpp('ButtonBank', 'b', { buttons: singleButtonRow(4) })!
+    expect(emitted.setup).toEqual(['  pinMode(4, INPUT_PULLUP);'])
+    expect(emitted.loop).toEqual(['  bool n_b_button_1 = digitalRead(4) == LOW;'])
+  })
+
+  it('reads a normally closed contact the other way round', () => {
+    registerParts([NC], 'downloaded')
+    const props = { partId: 'test-stop-button' }
+    expect(buttonRead(props, true)).toEqual({ pullup: true, pressedLevel: 'high' })
+    expect(buttonRead(props, false)).toEqual({ pullup: false, pressedLevel: 'low' })
+    const emitted = controlInputCpp('ButtonBank', 'b', { ...props, buttons: singleButtonRow(4) })!
+    expect(emitted.setup).toEqual(['  pinMode(4, INPUT_PULLUP);'])
+    expect(emitted.loop).toEqual(['  bool n_b_button_1 = digitalRead(4) == HIGH;'])
+    expect(buttonSummary(NC.button!)).toBe('Normally closed contact')
+  })
+
+  it('reads a module at the level it drives, with no pull-up to choose', () => {
+    registerParts([MODULE], 'downloaded')
+    const props = { partId: 'test-button-module' }
+    expect(buttonRead(props, true)).toEqual({ pullup: false, pressedLevel: 'high' })
+    expect(buttonRowPullupApplies(props)).toBe(false)
+    const emitted = controlInputCpp('ButtonBank', 'b', { ...props, buttons: singleButtonRow(4) })!
+    expect(emitted.setup).toEqual(['  pinMode(4, INPUT);'])
+    expect(emitted.loop).toEqual(['  bool n_b_button_1 = digitalRead(4) == HIGH;'])
+    // The pin no longer needs a pull-up of its own, so an input-only pin will do.
+    const [use] = collectPinUses([node('b', 'ButtonBank', { ...props, buttons: singleButtonRow(34) })])
+    expect(use.requirement).toEqual({ capability: 'digitalInput', pullup: false })
+  })
+})
+
+describe('a bare push button on the Build Diagram', () => {
+  it('wires its switched terminal to the pin and its common to ground, with no supply', () => {
+    registerParts([{ ...NC, supplyRail: 'none' }], 'downloaded')
+    const bank = node('b', 'ButtonBank', { partId: 'test-stop-button', buttons: singleButtonRow(4) })
+    const item = buildHardwareManifest([bank], [], 'esp32:esp32:esp32').primaryItems.find((entry) => entry.kind === 'button-input')!
+    expect(item.facts.partId).toBe('test-stop-button')
+    expect(peripheralPowerPadIndex(item)).toBeNull()
+    expect(NC.pinLabelsLeftToRight![peripheralSignalPadIndex(item, 0)]).toBe('NC')
+    expect(NC.pinLabelsLeftToRight![peripheralGroundPadIndex(item)]).toBe('COM')
+  })
+
+  it('keeps the generic module on VCC, SIG and GND', () => {
+    const bank = node('b', 'ButtonBank', { buttons: singleButtonRow(4) })
+    const item = buildHardwareManifest([bank], [], 'esp32:esp32:esp32').primaryItems.find((entry) => entry.kind === 'button-input')!
+    expect([peripheralPowerPadIndex(item), peripheralSignalPadIndex(item, 0), peripheralGroundPadIndex(item)]).toEqual([0, 1, 2])
+  })
+})
+
+describe('how a potentiometer is read', () => {
+  it('reads a linear or uncatalogued pot as its level', () => {
+    expect(potPositionCpp({}, 'LEVEL')).toBe('LEVEL')
+    expect(potPosition('linear', 0.3)).toBe(0.3)
+    expect(controlInputCpp('PotInput', 'p', { pin: 4 })!.loop.at(-1)).toBe('  float n_p_value = analogRead(4) / DS_ANALOG_FULL_SCALE;')
+  })
+
+  it('turns an audio taper back into position', () => {
+    // A standard audio track is at 10% of its resistance at half travel.
+    expect(potWiperLevel('log', 0.5)).toBeCloseTo(0.1, 6)
+    expect(potWiperLevel('reverse-log', 0.5)).toBeCloseTo(0.9, 6)
+    for (const taper of ['linear', 'log', 'reverse-log'] as const) {
+      for (const position of [0, 0.1, 0.25, 0.5, 0.75, 1]) {
+        expect(potPosition(taper, potWiperLevel(taper, position))).toBeCloseTo(position, 6)
+      }
+    }
+  })
+
+  it('emits the same curve in the sketch', () => {
+    registerParts([FADER, REVERSE], 'downloaded')
+    expect(controlInputCpp('PotInput', 'p', { pin: 4, partId: 'test-audio-fader' })!.loop.at(-1))
+      .toBe('  float n_p_value = (logf(1.0f + (analogRead(4) / DS_ANALOG_FULL_SCALE) * 80.0f) / 4.394449f);')
+    expect(potPositionCpp({ partId: 'test-reverse-pot' }, 'L')).toBe('(1.0f - logf(1.0f + (1.0f - (L)) * 80.0f) / 4.394449f)')
+    expect(potentiometerSummary(FADER.potentiometer!)).toBe('10 kΩ audio (log) taper slider')
+    expect(potentiometerSummary(REVERSE.potentiometer!)).toBe('50 kΩ reverse-log taper knob')
+  })
+})

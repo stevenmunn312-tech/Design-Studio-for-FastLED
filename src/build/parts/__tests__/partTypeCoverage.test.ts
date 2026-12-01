@@ -11,9 +11,6 @@ const NO_PART_TYPE: Record<string, string> = {
   Board: 'a controller is a board profile, imported by import-board-assets.py, not a library part',
   StereoVuMeter: 'two LED columns driven as meters; the LEDs are an LED output product',
   TouchInput: 'the glass of a touch panel: its chip and pins belong to the display part',
-  // Open gaps, closed by docs/plans/library-widening-release.md workstream B.
-  ButtonBank: 'planned: draws one generic module until it gains a `button` block',
-  PotInput: 'planned: draws one generic module until it gains a `potentiometer` block',
 }
 
 describe('hardware node types and the part type registry', () => {

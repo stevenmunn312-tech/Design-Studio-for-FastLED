@@ -127,6 +127,8 @@ import { withLedDriver } from './output/ledDriverCpp'
 import { selectedLedDriver } from '../build/ledDriverSelection'
 import type { SelectableLedDriver } from '../build/ledDrivers'
 import { encoderCountScale, encoderUsesPullup } from '../state/peripherals/encoder'
+import { buttonRead } from '../state/peripherals/button'
+import { potPositionCpp } from '../state/peripherals/potentiometer'
 import { ANALOG_FULL_SCALE_CPP, analogLevelCpp } from './helpers/analogReadCpp'
 
 export interface PlayerConfig {
@@ -319,8 +321,13 @@ export type PlayerControlAction =
   | 'patternSelect' | 'patternPrevious' | 'patternNext'
 
 export type PlayerControlSource =
-  | { kind: 'button'; pin: number; pullup: boolean }
-  | { kind: 'pot'; pin: number }
+  /**
+   * `pressedLevel` is set only where the part makes it differ from the pull-up's own
+   * (`buttonRead`): a normally closed contact, or a module that drives the pin.
+   */
+  | { kind: 'button'; pin: number; pullup: boolean; pressedLevel?: 'low' | 'high' }
+  /** `partId` names the potentiometer, whose taper the read undoes (`potPositionCpp`). */
+  | { kind: 'pot'; pin: number; partId?: unknown }
   | { kind: 'encoderPosition'; pinA: number; pinB: number; pullup: boolean; scale: number; key: string }
   | { kind: 'encoderButton'; pin: number; pullup: boolean }
 
@@ -405,9 +412,16 @@ export function playerControlsFromGraph(
         const button = buttonBankEntryForHandle(props.buttons, edge.sourceHandle)
         // A row with no GPIO yet (-1) is never pressed, as in the normal
         // sketch; sanitised, it would have read GPIO0, a strapping pin.
-        if (button && button.pin >= 0) result[action] = { kind: 'button', pin: sanitizePin(button.pin, 0), pullup: button.pullup }
+        if (button && button.pin >= 0) {
+          const read = buttonRead(props, button.pullup)
+          const usual = read.pullup ? 'low' : 'high'
+          result[action] = {
+            kind: 'button', pin: sanitizePin(button.pin, 0), pullup: read.pullup,
+            ...(read.pressedLevel === usual ? {} : { pressedLevel: read.pressedLevel }),
+          }
+        }
       } else if (source.data.nodeType === 'PotInput' && edge.sourceHandle === 'value') {
-        result[action] = { kind: 'pot', pin: sanitizePin(props.pin, 4) }
+        result[action] = { kind: 'pot', pin: sanitizePin(props.pin, 4), partId: props.partId }
       } else if (source.data.nodeType === 'EncoderInput' && edge.sourceHandle === 'pressed') {
         result[action] = { kind: 'encoderButton', pin: sanitizePin(props.pinSW, 8), pullup: encoderUsesPullup(props) }
       } else if (source.data.nodeType === 'EncoderInput' && edge.sourceHandle === 'position') {
@@ -851,9 +865,11 @@ ${needsStereoLevels ? `        {
   const patternEncoder = controlEntries.find(([action, source]) =>
     action === 'patternSelect' && source.kind === 'encoderPosition')
   const digitalReadCpp = (source: PlayerControlSource): string =>
-    source.kind === 'button' || source.kind === 'encoderButton'
-      ? `digitalRead(${source.pin}) == ${source.pullup ? 'LOW' : 'HIGH'}`
-      : 'false'
+    source.kind === 'button'
+      ? `digitalRead(${source.pin}) == ${(source.pressedLevel ?? (source.pullup ? 'low' : 'high')) === 'low' ? 'LOW' : 'HIGH'}`
+      : source.kind === 'encoderButton'
+        ? `digitalRead(${source.pin}) == ${source.pullup ? 'LOW' : 'HIGH'}`
+        : 'false'
   const encoderReadCpp = (action: PlayerControlAction, source: PlayerControlSource): string =>
     source.kind === 'encoderPosition'
       ? `_encoder_${action}.update(digitalRead(${source.pinA}), digitalRead(${source.pinB}))${source.scale === 1 ? '' : ` * ${source.scale}`}`
@@ -886,7 +902,7 @@ ${needsStereoLevels ? `        {
     if ((action === 'volume' || action === 'brightness') && source.kind === 'pot') {
       const target = action === 'volume' ? 'playerVolume' : 'playerBrightness'
       const apply = action === 'volume' ? 'applyPlayerVolume();' : 'applyPlayerBrightness();'
-      return [...ANALOG_FULL_SCALE_CPP, `  { float value = constrain(${analogLevelCpp(source.pin)}, 0.0f, 1.0f); if (fabsf(value - ${target}) >= 0.01f) { ${target} = value; ${apply} } }`]
+      return [...ANALOG_FULL_SCALE_CPP, `  { float value = constrain(${potPositionCpp({ partId: source.partId }, analogLevelCpp(source.pin))}, 0.0f, 1.0f); if (fabsf(value - ${target}) >= 0.01f) { ${target} = value; ${apply} } }`]
     }
     if ((action === 'volume' || action === 'brightness') && source.kind === 'encoderPosition') {
       const target = action === 'volume' ? 'playerVolume' : 'playerBrightness'

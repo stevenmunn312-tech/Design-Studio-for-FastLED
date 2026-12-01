@@ -102,6 +102,10 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'DigitalSensorInput', block: 'digitalSensor', downloadable: true }),
   type({ nodeType: 'AnalogSensorInput', block: 'analogSensor', downloadable: true }),
   // Controls
+  // A Button or Potentiometer that names no part is the generic module the app has always drawn
+  // (`uncataloguedDefault`); one node reads one part, so every row of a Button is that part.
+  type({ nodeType: 'ButtonBank', block: 'button', downloadable: true }),
+  type({ nodeType: 'PotInput', block: 'potentiometer', downloadable: true }),
   type({ nodeType: 'TouchButtonInput', block: 'touchSensor', downloadable: true }),
   type({ nodeType: 'TouchPadInput', block: 'touchPad', deviceField: 'device', devices: ['MPR121'], downloadable: true }),
   type({ nodeType: 'JoystickInput', block: 'joystick', downloadable: true }),
