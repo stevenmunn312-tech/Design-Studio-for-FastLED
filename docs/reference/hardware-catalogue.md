@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 13 LED chipsets, 110 parts bundled with the app, 25 in the online library.
+67 boards, 13 LED chipsets, 110 parts bundled with the app, 26 in the online library.
 
 ## Boards
 
@@ -416,6 +416,10 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later.
 
 - Membrane 1x4 keypad
 - Membrane 3x4 matrix keypad
+
+### Inputs › Light
+
+- GY-302 BH1750 light sensor module
 
 ### Power › Supplies
 

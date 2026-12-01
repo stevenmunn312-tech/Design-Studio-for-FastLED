@@ -1,0 +1,73 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "LightInput"
+  ],
+  "categories": [
+    "light-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "render",
+        "notes",
+        "lightSensor"
+      ],
+      "ref": "https://www.handsontec.com/dataspecs/sensor/BH1750%20Light%20Sensor.pdf (18.5 x 13.5 mm; front and back photographs: pins printed VCC GND SCL SDA ADDR on the back; 1-65535 lx)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "lightSensor"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/1509/1638/files/GY-302_Licht_Sensor_Modul_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf (3.3-5 V supply; 0x23 with ADDR low, 0x5C with ADDR high)"
+    },
+    {
+      "facts": [
+        "logicVoltage"
+      ],
+      "ref": "https://iot-kmutnb.github.io/blogs/sensors/bh1750 (4.7 kOhm pull-ups on SDA and SCL to the regulated 3.3 V)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Ambient light in lux over I2C",
+    "wiringNote": "Power VCC from 3.3 V or 5 V; the board's regulator holds SCL and SDA at 3.3 V. Leave ADDR unwired for 0x23, or tie it high for 0x5C.",
+    "optionLabel": "GY-302 BH1750 module",
+    "optionOrder": 3
+  },
+  "pads": [
+    {
+      "label": "ADDR",
+      "xPx": 57.0,
+      "yPx": 496.8
+    },
+    {
+      "label": "SDA",
+      "xPx": 128.5,
+      "yPx": 496.8
+    },
+    {
+      "label": "SCL",
+      "xPx": 200.0,
+      "yPx": 496.8
+    },
+    {
+      "label": "GND",
+      "xPx": 271.5,
+      "yPx": 496.8
+    },
+    {
+      "label": "VCC",
+      "xPx": 343.0,
+      "yPx": 496.8
+    }
+  ],
+  "padHoleRadiusPx": 14.1,
+  "supplyRail": "v3v3"
+}

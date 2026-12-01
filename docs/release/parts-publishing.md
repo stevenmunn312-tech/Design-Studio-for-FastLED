@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, twenty-five parts published · Owner: release · Updated: 2026-12-01
+Status: host and keys set up, twenty-six parts published · Owner: release · Updated: 2026-12-01
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -131,6 +131,7 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | `mean-well-lrs-75-12` | 1 | 2026-12-01 | Mean Well LRS-75-12, 12 V 6 A, full-range input. |
 | `membrane-keypad-3x4` | 1 | 2026-12-01 | Adafruit 419 membrane keypad, 3 x 4. |
 | `membrane-keypad-1x4` | 1 | 2026-12-01 | Adafruit 1332 membrane keypad, 1 x 4; pins R1, C2, C1, C4, C3. |
+| `gy-302-bh1750-light-sensor` | 1 | 2026-12-01 | GY-302 BH1750 light sensor module; pins ADDR, SDA, SCL, GND, VCC from the sensor side. |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
@@ -197,3 +198,12 @@ offered it with its own row, column and key counts, and the firmware scanned its
 grid. A generic TTP223 touch module was dropped because sellers disagree on its
 size, pin order and jumpers. A potentiometer or push button cannot be published
 yet: neither node has a part type (`todo.md`).
+
+The GY-302 BH1750 module followed the same day. It was measured off the
+straight-on photographs in Handson Technology's datasheet, rendered by
+`generate_generic_i2c_modules.py` and reviewed by Steve. As a downloaded part
+it wired SCL and SDA to its own pads and was addressed at 0x23. The
+GY-BME280 is drafted but held. A placed node keeps the default part's I2C
+address (0x77), and that board answers on 0x76 (`todo.md`). The generic INA219
+was dropped as a copy of Adafruit's bundled board. A `vite-node` run of the
+live check once hung after printing; run it under `timeout`.
