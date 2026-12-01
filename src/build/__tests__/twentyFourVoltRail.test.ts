@@ -1,12 +1,15 @@
 // A 24 V LED product is planned on its own rail: supply, capacitor, fuse, wire
 // and every caption name 24 V, and nothing 5 V or 12 V is fed from it.
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
+import PhysicalAssemblyDiagram from '../../components/BuildDiagram/PhysicalAssemblyDiagram'
 import { boardProfileById } from '../boards/boardProfiles'
 import { buildBomRows, buildConnectionRows } from '../buildExports'
 import { ensureBuildProfile } from '../buildProfile'
 import { calculateElectricalPlan } from '../power/electricalPlan'
 import { injectionCapacitorFor, ledHighRailLabel } from '../power/ledRail'
-import { buildHardwareManifest } from '../hardwareManifest'
+import { boardPinForUse, boardPinLabelForUse, buildHardwareManifest } from '../hardwareManifest'
 import { PART_CATALOGUE, registerParts, resetRegisteredPartsForTests } from '../parts/partCatalogue'
 import { validatePartManifest, type PartManifest } from '../parts/manifest/partManifest'
 import { ledOutputBlockIssue } from '../parts/manifest/ledOutputBlock'
@@ -47,8 +50,17 @@ function planFor(nodes: StudioNode[]) {
   const manifest = buildHardwareManifest([board(), ...nodes], [], S3)
   const profile = ensureBuildProfile({ version: 1 })
   const plan = calculateElectricalPlan(manifest, profile, exactBoard)
+  const items = manifest.primaryItems
+  const connections = items.flatMap((item) => item.pins.map((pin) => ({
+    id: `${item.id}:${pin.propertyKey}`, itemId: item.id, pinLabel: boardPinLabelForUse(exactBoard, pin),
+    useLabel: pin.label, boardAnchorId: boardPinForUse(exactBoard, pin)?.anchorId,
+  })))
+  const sheet = () => renderToStaticMarkup(createElement(PhysicalAssemblyDiagram, {
+    boardProfile: exactBoard, items, plan, connections, selectedItemId: 'controller', onSelectItem: () => undefined,
+    exportScope: 'complete-build',
+  } as never))
   return {
-    manifest, plan,
+    manifest, plan, sheet,
     rows: buildConnectionRows(manifest.primaryItems, plan, exactBoard),
     bom: buildBomRows(manifest, plan, profile, exactBoard),
   }
@@ -108,6 +120,25 @@ describe('the planner on a 24 V rail', () => {
       node('five', 'MatrixOutput', { ...stampLedProduct({ form: 'strip', ledCount: 60 }, 'ws2812b-strip')!, dataPin: 16 }),
     ])
     expect(plan.totals!.supplies.map((supply) => supply.voltage).sort((a, b) => a - b)).toEqual([5, 12, 24])
+  })
+})
+
+describe('the Build Diagram on a 24 V rail', () => {
+  it('captions the LED rail +24V on the output card, the zone and the shared-nets note', () => {
+    registerParts([strip24()], 'downloaded')
+    const svg = planFor([output(60)]).sheet()
+    expect(svg).toContain('LED +24V · fused supply')
+    expect(svg).toContain('LED loads use the fused +24V bus')
+    expect(svg).toContain('-led-24v-net')
+    expect(svg).not.toContain('+12V')
+  })
+
+  it('still captions a 12 V rail +12V', () => {
+    const twelve = node('out', 'MatrixOutput', { ...stampLedProduct({ form: 'strip', ledCount: 60 }, 'ws2815-strip-60')!, dataPin: 14 })
+    const svg = planFor([twelve]).sheet()
+    expect(svg).toContain('LED +12V · fused supply')
+    expect(svg).toContain('-led-12v-net')
+    expect(svg).not.toContain('+24V')
   })
 })
 
