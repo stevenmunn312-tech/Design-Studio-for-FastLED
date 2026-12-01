@@ -50,9 +50,17 @@ export const OLED_CONTROLLERS: Record<string, OledController> = {
  * the lookup matches on the family rather than the exact string an asset
  * happens to print.
  */
+/**
+ * Chips driven as another one. The SSD1309 (the 2.42-inch panels) takes the
+ * SSD1306's command set and has the same 128-column RAM, so it is driven as
+ * one: it has no charge pump of its own and ignores that one command.
+ */
+const OLED_DRIVEN_AS: Readonly<Record<string, string>> = { SSD1309: 'SSD1306' }
+
 export function oledControllerFor(controller: string | undefined): OledController | null {
   if (!controller) return null
-  const upper = controller.toUpperCase()
+  const named = controller.toUpperCase()
+  const upper = Object.entries(OLED_DRIVEN_AS).find(([chip]) => named.startsWith(chip))?.[1] ?? named
   for (const key of Object.keys(OLED_CONTROLLERS)) {
     if (upper.startsWith(key)) return OLED_CONTROLLERS[key]
   }

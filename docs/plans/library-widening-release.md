@@ -223,15 +223,27 @@ One small driver per chip inside the existing node, added to that type's
 | --- | --- | --- |
 | `EnvironmentInput` | BMP280, AHT20, AHT21, SHT30, SHT31, SHT35, SHT40, SHT41, SHT45 | done |
 | `EnvironmentInput` | DHT22 (one-wire timing, new interface word `dht`) | not started |
-| `LightInput` | TSL2591, VEML7700 | not started |
+| `LightInput` | TSL2591, VEML7700 | done |
 | `MotionVectorInput` | LIS3DH, LSM6DS3 | not started |
-| `RtcModule` | DS1307, PCF8523, PCF8563 | not started |
-| `InfoDisplay` | SSD1309 | not started |
+| `RtcModule` | DS1307, PCF8523, PCF8563 | not started; see below |
+| `InfoDisplay` | SSD1309 | done: driven as an SSD1306 (`OLED_DRIVEN_AS`) |
 | `TransportDisplay` | ST7735, GC9A01 | not started |
 | `SegmentDisplay` | HT16K33 | not started |
-| `PowerMonitorInput` | INA260 | not started |
+| `PowerMonitorInput` | INA260 | done: the INA226 driver through its 2 mΩ shunt |
 | `TouchPadInput` | CAP1188 | not started |
 | `DistanceInput` | VL53L4CD | not started |
+
+Clocks are more than a driver. The Clock node's time source is named DS3231
+(`clockReadsDs3231`, `ds3231Clocks`, the `'DS3231'` option), and
+`src/codegen/peripherals/rtcCpp.ts` reads, sets and checks the lost-power flag
+of that chip by name. A second clock chip first needs the source renamed to
+"clock module" with the chip read from the part, kept compatible with saves
+that hold `DS3231`; then each chip's time registers and its own stopped-clock
+flag.
+
+The TSL2591 is set to medium gain (25x) and 100 ms, about 0.16 lux a count: it
+suits a room and clips near 6000 lux, where it reports the top of its range. A
+part that needs daylight range wants a gain choice in the block.
 
 How the environment family was done, as the pattern for the rest:
 

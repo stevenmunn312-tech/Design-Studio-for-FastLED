@@ -144,7 +144,7 @@ describe('part manifest v1', () => {
   })
 
   it('refuses a chip the type cannot drive', () => {
-    const manifest = variant({ powerMonitor: { ...ina219.powerMonitor!, device: 'INA260' } })
+    const manifest = variant({ powerMonitor: { ...ina219.powerMonitor!, device: 'INA3221' } })
     expect(validatePartManifest(manifest, 'bundled').status).toBe('needs-newer-app')
   })
 

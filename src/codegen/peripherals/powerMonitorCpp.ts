@@ -93,17 +93,18 @@ export const POWER_MONITOR_INA226_HELPER_CPP: readonly string[] = [
 // Only emitted when diagnostics are requested. Use Serial.print for boards
 // without printf, and keep all I/O in setup/loop (never in an interrupt).
 export const POWER_MONITOR_DEBUG_HELPER_CPP: readonly string[] = `
-static void _powerMonitorDebugPrefix(uint8_t addr, bool ina226) {
-  Serial.print(F("FLS_POWER_DEBUG device=")); Serial.print(ina226 ? F("INA226") : F("INA219"));
+// chip: 0 INA219, 1 INA226, 2 INA260 (an INA226 with a 2 milliohm shunt built in).
+static void _powerMonitorDebugPrefix(uint8_t addr, uint8_t chip) {
+  Serial.print(F("FLS_POWER_DEBUG device=")); Serial.print(chip == 2 ? F("INA260") : chip == 1 ? F("INA226") : F("INA219"));
   Serial.print(F(" addr=0x")); Serial.print(addr, HEX);
 }
-static bool _powerMonitorDebugRead(uint8_t addr, bool ina226, uint8_t reg, int16_t &value, bool log) {
+static bool _powerMonitorDebugRead(uint8_t addr, uint8_t chip, uint8_t reg, int16_t &value, bool log) {
   Wire.beginTransmission(addr);
   Wire.write(reg);
   uint8_t error = Wire.endTransmission();
   if (error != 0) {
     if (log) {
-      _powerMonitorDebugPrefix(addr, ina226);
+      _powerMonitorDebugPrefix(addr, chip);
       Serial.print(F(" read_failed reg=0x")); Serial.print(reg, HEX);
       Serial.print(F(" i2c_error=")); Serial.print(error);
       Serial.println(F(" (check power, ground, SDA/SCL and address jumpers)"));
@@ -114,7 +115,7 @@ static bool _powerMonitorDebugRead(uint8_t addr, bool ina226, uint8_t reg, int16
   if (received != 2) {
     while (Wire.available()) Wire.read();
     if (log) {
-      _powerMonitorDebugPrefix(addr, ina226);
+      _powerMonitorDebugPrefix(addr, chip);
       Serial.print(F(" short_read reg=0x")); Serial.print(reg, HEX);
       Serial.print(F(" bytes=")); Serial.print(received); Serial.println(F(" expected=2"));
     }
@@ -124,33 +125,33 @@ static bool _powerMonitorDebugRead(uint8_t addr, bool ina226, uint8_t reg, int16
   value = (int16_t)((hi << 8) | lo);
   return true;
 }
-static void _powerMonitorDebugBegin(uint8_t addr, bool ina226, float shuntOhms, float limit) {
-  uint16_t config = ina226 ? 0x4127 : 0x399F;
+static void _powerMonitorDebugBegin(uint8_t addr, uint8_t chip, float shuntOhms, float limit) {
+  uint16_t config = chip == 2 ? 0x6127 : chip == 1 ? 0x4127 : 0x399F;
   Wire.beginTransmission(addr);
   Wire.write((uint8_t)0x00);
   Wire.write((uint8_t)(config >> 8)); Wire.write((uint8_t)config);
   uint8_t error = Wire.endTransmission();
-  _powerMonitorDebugPrefix(addr, ina226);
+  _powerMonitorDebugPrefix(addr, chip);
   Serial.print(F(" setup i2c_error=")); Serial.print(error);
   Serial.print(F(" shunt_ohms=")); Serial.print(shuntOhms, 4);
   Serial.print(F(" limit_A=")); Serial.print(limit, 3);
   Serial.print(F(" config_expected=0x")); Serial.println(config, HEX);
   int16_t actual = 0;
-  if (_powerMonitorDebugRead(addr, ina226, 0x00, actual, true)) {
-    _powerMonitorDebugPrefix(addr, ina226);
+  if (_powerMonitorDebugRead(addr, chip, 0x00, actual, true)) {
+    _powerMonitorDebugPrefix(addr, chip);
     Serial.print(F(" config_actual=0x")); Serial.print((uint16_t)actual, HEX);
     Serial.print(F(" config_match=")); Serial.println((uint16_t)actual == config ? 1 : 0);
   }
 }
-static void _powerMonitorDebugMeasure(uint8_t addr, bool ina226, float shuntOhms, float limit, float &volts, float &amps, bool log) {
+static void _powerMonitorDebugMeasure(uint8_t addr, uint8_t chip, float shuntOhms, float limit, float &volts, float &amps, bool log) {
   int16_t bus = 0, shunt = 0;
-  bool busOk = _powerMonitorDebugRead(addr, ina226, 0x02, bus, log);
-  bool shuntOk = _powerMonitorDebugRead(addr, ina226, 0x01, shunt, log);
+  bool busOk = _powerMonitorDebugRead(addr, chip, 0x02, bus, log);
+  bool shuntOk = _powerMonitorDebugRead(addr, chip, 0x01, shunt, log);
   bool connected = busOk && shuntOk;
-  volts = connected ? (ina226 ? (float)((uint16_t)bus) * 0.00125f : (float)(((uint16_t)bus) >> 3) * 0.004f) : 0.0f;
-  amps = connected ? ((float)shunt * (ina226 ? 0.0000025f : 0.00001f)) / shuntOhms : 0.0f;
+  volts = connected ? (chip != 0 ? (float)((uint16_t)bus) * 0.00125f : (float)(((uint16_t)bus) >> 3) * 0.004f) : 0.0f;
+  amps = connected ? ((float)shunt * (chip != 0 ? 0.0000025f : 0.00001f)) / shuntOhms : 0.0f;
   if (log) {
-    _powerMonitorDebugPrefix(addr, ina226);
+    _powerMonitorDebugPrefix(addr, chip);
     Serial.print(F(" connected=")); Serial.print(connected ? 1 : 0);
     Serial.print(F(" bus_ok=")); Serial.print(busOk ? 1 : 0);
     Serial.print(F(" shunt_ok=")); Serial.print(shuntOk ? 1 : 0);
@@ -169,9 +170,23 @@ static void _powerMonitorDebugMeasure(uint8_t addr, bool ina226, float shuntOhms
 }
 `.trim().split('\n')
 
-/** True when this node's part is an INA226 rather than the INA219. */
+/**
+ * The INA260 is an INA226 with a 2 milliohm shunt inside the package: the same
+ * two registers at the same scales, so its "current" register is the INA226's
+ * shunt register read through that shunt (1.25 mA a bit). It shares the INA226
+ * read. Only its configuration word differs (0x6127: two reserved bits read 1).
+ */
+const INA260_CONFIG = 0x6127
+
+/** The debug helper's chip number: 0 INA219, 1 INA226, 2 INA260. */
+function powerMonitorChip(props: Record<string, unknown>): 0 | 1 | 2 {
+  const device = powerMonitorSpec(props.partId)?.device
+  return device === 'INA260' ? 2 : device === 'INA226' ? 1 : 0
+}
+
+/** True when this node's part is read with the INA226 driver rather than the INA219's. */
 export function powerMonitorIsIna226(props: Record<string, unknown>): boolean {
-  return powerMonitorSpec(props.partId)?.device === 'INA226'
+  return powerMonitorChip(props) !== 0
 }
 
 /** The helper for each device that appears, each once however many monitors use it. */
@@ -194,7 +209,12 @@ export function powerMonitorSetupCpp(props: Record<string, unknown>): string {
   const spec = powerMonitorSpec(props.partId)
   if (!spec) return ''
   if (props.debug === true) {
-    return `  _powerMonitorDebugBegin(${powerMonitorAddressCpp(props)}, ${powerMonitorIsIna226(props)}, ${spec.shuntOhms.toFixed(4)}f, ${powerMonitorLimitAmps(props.overcurrentAmps).toFixed(3)}f);`
+    return `  _powerMonitorDebugBegin(${powerMonitorAddressCpp(props)}, ${powerMonitorChip(props)}, ${spec.shuntOhms.toFixed(4)}f, ${powerMonitorLimitAmps(props.overcurrentAmps).toFixed(3)}f);`
+  }
+  if (powerMonitorChip(props) === 2) {
+    // Its power-up configuration, written whole on one line: continuous shunt and bus, no averaging.
+    const address = powerMonitorAddressCpp(props)
+    return `  Wire.beginTransmission(${address}); Wire.write((uint8_t)0x00); Wire.write((uint8_t)0x${(INA260_CONFIG >> 8).toString(16)}); Wire.write((uint8_t)0x${(INA260_CONFIG & 0xff).toString(16)}); Wire.endTransmission();  // INA260`
   }
   return `  ${powerMonitorIsIna226(props) ? '_ina226Begin' : '_ina219Begin'}(${powerMonitorAddressCpp(props)});`
 }
@@ -220,7 +240,7 @@ export function powerMonitorLoopCpp(
     ] : []),
     `  float ${local('volts')} = 0.0f, ${local('amps')} = 0.0f;`,
     debug
-      ? `  _powerMonitorDebugMeasure(${powerMonitorAddressCpp(props)}, ${powerMonitorIsIna226(props)}, ${ohms.toFixed(4)}f, ${powerMonitorLimitAmps(props.overcurrentAmps).toFixed(3)}f, ${local('volts')}, ${local('amps')}, ${due});`
+      ? `  _powerMonitorDebugMeasure(${powerMonitorAddressCpp(props)}, ${powerMonitorChip(props)}, ${ohms.toFixed(4)}f, ${powerMonitorLimitAmps(props.overcurrentAmps).toFixed(3)}f, ${local('volts')}, ${local('amps')}, ${due});`
       : `  ${powerMonitorIsIna226(props) ? '_ina226Measure' : '_ina219Measure'}(${powerMonitorAddressCpp(props)}, ${ohms.toFixed(4)}f, ${local('volts')}, ${local('amps')});`,
     `  float ${local('watts')} = ${local('volts')} * ${local('amps')};`,
     `  bool ${local('overcurrent')} = ${local('amps')} > ${powerMonitorLimitAmps(props.overcurrentAmps).toFixed(3)}f;`,

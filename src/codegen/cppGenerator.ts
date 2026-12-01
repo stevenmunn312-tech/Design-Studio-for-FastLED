@@ -128,7 +128,7 @@ import { ANALOG_SENSOR_NODE_TYPE } from '../state/peripherals/analogSensor'
 import { keypadHelpersFor } from './peripherals/keypadCpp'
 import { MOTION_VECTOR_HELPER_CPP } from './peripherals/motionVectorCpp'
 import { TOUCH_PAD_HELPER_CPP } from './peripherals/touchPadCpp'
-import { lightSensorSetupCpp, LIGHT_SENSOR_HELPER_CPP } from './peripherals/lightSensorCpp'
+import { lightSensorSetupCpp, lightSensorHelperBlocksCpp } from './peripherals/lightSensorCpp'
 import { environmentSensorForwardsCpp, environmentSensorHelperBlocksCpp } from './peripherals/environmentSensorCpp'
 import { lightSensorTransport } from '../state/peripherals/lightSensor'
 import { distanceSensorTransport, i2cDistanceBusPeers } from '../state/peripherals/distanceSensor'
@@ -1628,7 +1628,7 @@ export function generateCpp(
   if (powerMonitors.length > 0) lines.push(...powerMonitorHelperCpp(powerMonitors.map(props)))
   if (presenceSensors.length > 0) lines.push(...PRESENCE_SENSOR_HELPER_CPP)
   if (needsDmx512) lines.push(...DMX_RECEIVER_HELPER_CPP)
-  if (digitalLightSensors.length > 0) lines.push(...LIGHT_SENSOR_HELPER_CPP)
+  lines.push(...lightSensorHelperBlocksCpp(digitalLightSensors.map(props)).flatMap((block) => block.split('\n')))
   // Only the chips this sketch reads: a BMP280 alone carries no humidity code.
   lines.push(...environmentSensorHelperBlocksCpp(environmentSensors.map((n) => n.data.properties as Record<string, unknown>)).flatMap((block) => block.split('\n')))
   if (temperatureSensors.length > 0) lines.push(...TEMPERATURE_SENSOR_HELPER_CPP)

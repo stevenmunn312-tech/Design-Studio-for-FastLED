@@ -126,7 +126,7 @@ import { particleMode, particlePoolSize } from '../nodes/simulations/particleMod
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE, midiUsesUart } from '../state/peripherals/midiSource'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import {
-  formatLightSensorAddress, lightSensorAddress, lightSensorAddressOptions, lightSensorTransport,
+  formatLightSensorAddress, lightSensorAddress, lightSensorAddressOptions, lightSensorDevice, lightSensorTransport,
 } from '../state/peripherals/lightSensor'
 import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from '../state/peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorSpec } from '../state/peripherals/digitalSensor'
@@ -3457,9 +3457,13 @@ function i2cBusValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
     if (lightSensorTransport(props.partId) !== 'i2c' || lightSensorAddress(props) !== null) continue
     issues.push({
       id: `${sensor.id}-i2c-address`, severity: 'error', category: 'pins',
-      title: 'Light sensor address is not one its ADDR pin can select',
-      message: `${nodeLabel(sensor)} is set to ${String(props.i2cAddress)}, but this BH1750 answers only on ${lightSensorAddressOptions(props.partId).join(', ')}.`,
-      fix: `Choose ${formatLightSensorAddress(0x23)} with ADDR low, or ${formatLightSensorAddress(0x5c)} with ADDR tied high.`,
+      title: lightSensorDevice(props.partId) === 'BH1750FVI'
+        ? 'Light sensor address is not one its ADDR pin can select'
+        : 'Light sensor address is not one the part answers on',
+      message: `${nodeLabel(sensor)} is set to ${String(props.i2cAddress)}, but this ${lightSensorDevice(props.partId) === 'BH1750FVI' ? 'BH1750' : lightSensorDevice(props.partId) ?? 'sensor'} answers only on ${lightSensorAddressOptions(props.partId).join(', ')}.`,
+      fix: lightSensorDevice(props.partId) === 'BH1750FVI'
+        ? `Choose ${formatLightSensorAddress(0x23)} with ADDR low, or ${formatLightSensorAddress(0x5c)} with ADDR tied high.`
+        : `Choose ${lightSensorAddressOptions(props.partId).join(' or ')}: this chip has one fixed address.`,
       nodeIds: [sensor.id], nodeLabel: nodeLabel(sensor), propertyKey: 'i2cAddress',
     })
   }

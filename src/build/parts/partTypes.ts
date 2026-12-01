@@ -11,6 +11,7 @@
 // v1.0.0 ships. A rename keeps the old id in `aliases`.
 
 import { CHIPSET_OPTIONS } from '../../state/output/chipsetOptions'
+import { LIGHT_SENSOR_DEVICES } from '../../state/peripherals/lightDevices'
 import { ENVIRONMENT_SENSOR_DEVICES } from '../../state/peripherals/environmentDevices'
 import type { PartBlockKey } from './manifest/blockSpecs'
 
@@ -81,7 +82,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'BatteryPack', block: 'batteryCell', downloadable: true }),
   type({ nodeType: 'BatteryModule', block: 'batteryModule', downloadable: true }),
   type({ nodeType: 'PdTriggerSource', block: 'pdTrigger', downloadable: true }),
-  type({ nodeType: 'PowerMonitorInput', block: 'powerMonitor', deviceField: 'device', devices: ['INA219B', 'INA226'], downloadable: true }),
+  type({ nodeType: 'PowerMonitorInput', block: 'powerMonitor', deviceField: 'device', devices: ['INA219B', 'INA226', 'INA260'], downloadable: true }),
   // Switching
   type({ nodeType: 'RelayOutput', block: 'relay', downloadable: true }),
   // A contactor carries no signal: a relay or Power Switch channel drives its coil, and the
@@ -93,7 +94,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'CoolingFanOutput', block: 'fan', downloadable: true }),
   type({ nodeType: 'BuzzerOutput', block: 'buzzer', downloadable: true }),
   // Sensors
-  type({ nodeType: 'LightInput', block: 'lightSensor', blockOptional: true, deviceField: 'device', devices: ['BH1750FVI'], downloadable: true }),
+  type({ nodeType: 'LightInput', block: 'lightSensor', blockOptional: true, deviceField: 'device', devices: LIGHT_SENSOR_DEVICES, downloadable: true }),
   type({ nodeType: 'EnvironmentInput', block: 'environmentSensor', deviceField: 'device', devices: ENVIRONMENT_SENSOR_DEVICES, downloadable: true }),
   type({ nodeType: 'MotionVectorInput', block: 'motionVectorSensor', deviceField: 'device', devices: ['MPU-6050'], downloadable: true }),
   // A chip listed beside the one a driver was written for speaks the same protocol on the same
@@ -122,7 +123,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'KeypadInput', block: 'keypad', downloadable: true }),
   type({ nodeType: 'IRRemoteInput', block: 'irReceiver', downloadable: true }),
   // Displays
-  type({ nodeType: 'InfoDisplay', block: 'display', deviceField: 'controller', devices: ['SSD1306', 'SH1106G'], downloadable: true }),
+  type({ nodeType: 'InfoDisplay', block: 'display', deviceField: 'controller', devices: ['SSD1306', 'SH1106G', 'SSD1309'], downloadable: true }),
   // The chips are the ones with a register sequence in `tftInitSequence`; the module's colour order,
   // scan direction, inversion, window offsets and glass size are its `tftPanel` and `display` blocks.
   type({ nodeType: 'TransportDisplay', block: 'display', requiredBlocks: ['tftPanel'], deviceField: 'controller', devices: ['ST7789V', 'ILI9341'], downloadable: true }),

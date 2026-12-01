@@ -425,6 +425,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'Light Sensor reads how bright the room is. With an LDR module it reports a relative Level from 0 to 1; with a BH1750 it also reports calibrated Lux.',
       'The module you pick on the bench decides the wiring: an LDR needs one analogue pin, a BH1750 shares the I2C bus. For a BH1750, Max Lux sets which reading counts as a Level of 1, so the same graph suits a dim bedroom or a sunny window.',
       'Ambient light changes slowly, so it is ideal for automatic brightness: dim the LEDs at night, or let them glow brighter as the room darkens.',
+      'Lux sensor parts from the parts library work the same way as the BH1750. A VEML7700 reads up to about 30,000 lux. A TSL2591 is set for indoor light and reads up to about 6,000 lux, so in direct sun it reports the top of its range.',
       PREVIEW_STAND_IN,
     ],
     steps: [
@@ -792,7 +793,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
 
   PowerMonitorInput: {
     overview: [
-      'Power Monitor measures a supply rail with an INA219 or INA226 on the I2C bus: volts, amps, and the watts they make. Put it between the supply and a load — the supply on Vin+, the load on Vin−, and a shared ground.',
+      'Power Monitor measures a supply rail with an INA219, INA226 or INA260 on the I2C bus: volts, amps, and the watts they make. Put it between the supply and a load — the supply on Vin+, the load on Vin−, and a shared ground.',
       'Overcurrent goes true while the current is above your limit, which is a quick way to warn, dim or shut down. Display carries the whole reading to a 7-Segment Display, OLED Display or TFT Display over one wire.',
       'Turn on Debug for a once-a-second printout of the raw readings on the serial monitor.',
       PREVIEW_STAND_IN,

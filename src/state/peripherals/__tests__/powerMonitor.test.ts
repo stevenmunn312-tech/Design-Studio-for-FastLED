@@ -75,7 +75,7 @@ describe('the catalogued INA219', () => {
     expect(sketch.match(/Serial\.begin\(115200\)/g)).toHaveLength(1)
     expect(sketch.indexOf('Serial.begin(')).toBeLessThan(sketch.indexOf('  _powerMonitorDebugBegin('))
     expect(sketch.indexOf('Wire.begin(')).toBeLessThan(sketch.indexOf('  _powerMonitorDebugBegin('))
-    expect(sketch).toContain(`_powerMonitorDebugBegin(0x40, ${!!partId}, ${partId ? '0.0020' : '0.1000'}f, ${POWER_MONITOR_DEFAULT_LIMIT_AMPS.toFixed(3)}f)`)
+    expect(sketch).toContain(`_powerMonitorDebugBegin(0x40, ${partId ? 1 : 0}, ${partId ? '0.0020' : '0.1000'}f, ${POWER_MONITOR_DEFAULT_LIMIT_AMPS.toFixed(3)}f)`)
     const loop = sketch.slice(sketch.indexOf('void loop()'))
     expect(loop.match(/_powerMonitorDebugMeasure\(/g)).toHaveLength(1)
     expect(loop).toContain('(uint32_t)(millis() - n_debug_mon_volts_debugLast) >= 1000u')

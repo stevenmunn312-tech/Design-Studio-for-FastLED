@@ -905,6 +905,11 @@ function buildStereoVuMeterItems(
   })
 }
 
+/** A lux chip as people call it: the BH1750FVI is the BH1750. */
+function luxChipName(device: string | undefined): string {
+  return !device || device === 'BH1750FVI' ? 'BH1750' : device
+}
+
 function buildPeripheralItem(node: StudioNode, kind: HardwareManifestItem['kind'], subtitle: string, pinUses: HardwarePinUse[]): HardwareManifestItem {
   /*
    * Every peripheral names the exact module it is, resolved the same way both
@@ -1322,9 +1327,9 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             } : {}),
           },
           reasons: !wired
-            ? [`This ${transport === 'i2c' ? 'BH1750 does not have complete SDA/SCL pins' : 'LDR does not have an analog pin'} configured.`]
+            ? [`This ${transport === 'i2c' ? `${luxChipName(entry?.lightSensor?.device)} does not have complete SDA/SCL pins` : 'LDR does not have an analog pin'} configured.`]
             : transport === 'i2c' && address === null
-              ? [`${String(props.i2cAddress)} is not an address this BH1750 can select.`]
+              ? [`${String(props.i2cAddress)} is not an address this ${luxChipName(entry?.lightSensor?.device)} can select.`]
               : undefined,
         }
       }
@@ -1607,7 +1612,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             currentMax: `${spec.currentMaxA} A`,
             shuntOhms: spec.shuntOhms,
             senseSide: spec.senseSide,
-            senseTerminals: spec.device === 'INA226' ? 'IN+ from supply / IN- to load' : 'Vin+ from supply / Vin- to load',
+            senseTerminals: spec.device === 'INA219B' ? 'Vin+ from supply / Vin- to load' : 'IN+ from supply / IN- to load',
           },
           reasons: reasons.length > 0 ? reasons : undefined,
         }

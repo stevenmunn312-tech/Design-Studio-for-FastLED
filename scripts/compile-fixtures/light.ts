@@ -8,6 +8,9 @@ import { generateShowSketch } from '../../src/codegen/showGenerator'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
 import { buildShowPlayer } from '../../src/utils/showUpload'
+import { PART_CATALOGUE, registerParts } from '../../src/build/parts/partCatalogue'
+import type { PartManifest } from '../../src/build/parts/manifest/partManifest'
+import { PART_MANIFEST_VERSION } from '../../src/build/parts/manifest/vocabulary'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
@@ -110,8 +113,37 @@ const player = buildShowPlayer(playerNodes, playerEdges, groups, {
   patternSet: ['pattern'], bakedAudio: false, genericPlayer: true, preferredTrack: '',
 })
 
-const fixtures = { normal, slideshow, player, ldr, 'no-sensor': noSensor }
-for (const [name, source] of Object.entries(fixtures)) {
+// The other lux chips, none bundled yet, registered as downloaded parts would be. Both in one
+// normal sketch on their own fixed addresses, with a BH1750 beside them.
+const bh1750Part = PART_CATALOGUE['adafruit-bh1750-light-sensor'] as PartManifest
+const luxPart = (partId: string, device: string, address: number, maxLux: number): PartManifest => ({
+  ...(JSON.parse(JSON.stringify(bh1750Part)) as PartManifest),
+  partId, label: `Fixture ${device}`, manifestVersion: PART_MANIFEST_VERSION, revision: 1, categories: [],
+  verification: 'reviewed', sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/fixture' }],
+  copy: { summary: `Fixture ${device}` },
+  lightSensor: { device, interface: 'I2C', i2cAddresses: [address], defaultI2cAddress: address, maxLux },
+})
+registerParts([luxPart('fixture-veml7700', 'VEML7700', 0x10, 30000), luxPart('fixture-tsl2591', 'TSL2591', 0x29, 6000)], 'downloaded')
+const luxChips = generateCpp([
+  ...sensorControls(),
+  node('veml', 'LightInput', { partId: 'fixture-veml7700', sdaPin: 21, sclPin: 22, i2cAddress: '0x10', maxLux: 30000 }),
+  node('tsl', 'LightInput', { partId: 'fixture-tsl2591', sdaPin: 21, sclPin: 22, i2cAddress: '0x29', maxLux: 6000 }),
+  node('fill', 'SolidColor', { r: 255, g: 180, b: 60 }), output(),
+], [
+  luxEdge,
+  // Each further sensor feeds the first one's range, so all three are live.
+  edge('veml-lux', 'veml', 'lux', 'lux-map', 'inMax'),
+  edge('tsl-level', 'tsl', 'level', 'lux-map', 'outMax'),
+  edge('brightness', 'lux-map', 'result', 'out', 'brightness'),
+  edge('frame', 'fill', 'frame', 'out', 'frame'),
+])
+for (const text of ['static bool _vemlRead(', 'static bool _tslRead(', 'static bool _bh1750Read(', '_vemlBegin(0x10);', '_tslBegin(0x29);', '_bh1750Begin(0x23);']) {
+  if (luxChips.split(text).length - 1 !== 1) throw new Error(`lux-chips: expected ${text} once`)
+}
+
+const bh1750Fixtures = { normal, slideshow, player, ldr, 'no-sensor': noSensor }
+const fixtures = { ...bh1750Fixtures, 'lux-chips': luxChips }
+for (const [name, source] of Object.entries(bh1750Fixtures)) {
   const helperCount = source.match(/static void _bh1750Begin\(uint8_t addr\)/g)?.length ?? 0
   const beginCount = source.match(/_bh1750Begin\(0x23\);/g)?.length ?? 0
   const readCount = source.match(/_bh1750Read\(0x23, n_light_lux\);/g)?.length ?? 0

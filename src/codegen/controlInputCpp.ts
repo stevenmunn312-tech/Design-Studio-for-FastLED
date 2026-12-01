@@ -5,7 +5,8 @@ import { buttonBankHandle, normalizeButtonBankEntries } from '../state/player/bu
 import { irRemoteButtonHandle, normalizeIrRemoteButtons } from '../state/peripherals/irRemote'
 import type { IrRemoteProjectNode } from './peripherals/irRemoteCpp'
 import { presenceSensorLoopCpp, presenceSensorSetupCpp, PRESENCE_SENSOR_HELPER_CPP } from './peripherals/presenceSensorCpp'
-import { LIGHT_SENSOR_HELPER_CPP, lightSensorLoopCpp, lightSensorSetupCpp } from './peripherals/lightSensorCpp'
+import { lightSensorHelperBlocksCpp, lightSensorLoopCpp, lightSensorSetupCpp } from './peripherals/lightSensorCpp'
+import { lightSensorDevice } from '../state/peripherals/lightSensor'
 import { lightSensorTransport } from '../state/peripherals/lightSensor'
 import { nativeTouchCpp, touchButtonPressedLevel, touchElectrodeSpec } from '../state/peripherals/touchButton'
 import { environmentSensorHelperBlocksCpp, environmentSensorLoopCpp } from './peripherals/environmentSensorCpp'
@@ -193,7 +194,7 @@ export function controlInputCpp(
     case 'LightInput': {
       const digital = lightSensorTransport(p.partId) === 'i2c'
       if (digital) {
-        setup.push(`  Wire.begin(${sanitizePin(p.sdaPin, 21)}, ${sanitizePin(p.sclPin, 22)});  // BH1750 I2C bus`)
+        setup.push(`  Wire.begin(${sanitizePin(p.sdaPin, 21)}, ${sanitizePin(p.sclPin, 22)});  // ${lightSensorDevice(p.partId) === 'BH1750FVI' ? 'BH1750' : lightSensorDevice(p.partId) ?? 'BH1750'} I2C bus`)
         setup.push(...lightSensorSetupCpp(p))
       }
       loop.push(...lightSensorLoopCpp(p, id, (port) => v(port)))
@@ -281,7 +282,7 @@ export function controlInputCpp(
     ...(helpers.length ? { helpers } : {}),
     ...(nodeType === 'PresenceInput' ? { helpers: [PRESENCE_SENSOR_HELPER_CPP.join('\n')] } : {}),
     ...(nodeType === 'LightInput' && lightSensorTransport(p.partId) === 'i2c'
-      ? { helpers: [LIGHT_SENSOR_HELPER_CPP.join('\n')], includes: ['#include <Wire.h>'] }
+      ? { helpers: lightSensorHelperBlocksCpp([p]), includes: ['#include <Wire.h>'] }
       : {}),
     ...(nodeType === 'PowerMonitorInput'
       ? { helpers: [

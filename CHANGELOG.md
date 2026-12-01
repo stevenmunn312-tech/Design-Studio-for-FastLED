@@ -21,6 +21,8 @@ share link, migrating it where a shape has changed.
 - A converter that makes a 12 V LED rail from a 24 V supply.
 - Environment Sensor reads a BMP280, AHT20 or AHT21, and the SHT3x and SHT4x
   families, as well as the BME280.
+- Light Sensor reads a VEML7700 or TSL2591, Power Monitor an INA260, and the
+  OLED Display drives SSD1309 panels.
 - Parts built round compatible chips need no new release: 3.3 V and waterproof
   Trig/Echo rangers, the LD2410B radar, MAX3485 and SP3485 transceivers, and
   6N138 MIDI inputs.

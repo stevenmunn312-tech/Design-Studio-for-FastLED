@@ -7,7 +7,15 @@ export const BH1750_DEFAULT_ADDRESS = 0x23
 export const BH1750_ADDRESSES = [0x23, 0x5c] as const
 export const LIGHT_SENSOR_DEFAULT_MAX_LUX = 10_000
 
+export { LIGHT_DRIVER_BY_DEVICE, LIGHT_SENSOR_DEVICES, type LightDriver } from './lightDevices'
+
 export type LightSensorTransport = 'analog' | 'i2c'
+
+/** The lux chip a node's part carries; `null` for an LDR and for an unknown part. */
+export function lightSensorDevice(partId: unknown): string | null {
+  const module = lightSensorModule(partId)
+  return (module && partById(module.partId)?.lightSensor?.device) || null
+}
 
 export interface LightSensorModule {
   partId: string
