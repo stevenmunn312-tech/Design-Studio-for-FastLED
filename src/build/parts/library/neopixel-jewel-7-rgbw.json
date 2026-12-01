@@ -1,0 +1,107 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-rings"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/2859 (22.95 mm diameter; seven SK6812 RGBW pixels; products 2858, 2859 and 2860 are warm, natural and cool white)"
+    },
+    {
+      "facts": [
+        "render",
+        "dimensionsMm",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/2859-01.jpg (the same board as the RGB Jewel 2226 turned a quarter turn: holes midway between two outer pixels and the IN, PWR, OUT and GND pads around the centre, so its measured geometry and positions are reused)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/2226-07.jpg (Adafruit's straight-on front photograph, measured by pixel against the 23 mm outline: the centre LED and six on an 8.1 mm circle at the left, right and four diagonals, so the positions are 2 mm per canvas unit about (5, 5) with y down; five plated pads named PWR, IN, OUT and GND on the silkscreen; mounting holes top and bottom)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/2226-06.jpg (Adafruit's back photograph: pads labelled GND, GND, Data Out, 5V DC Power and Data Input)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://github.com/Makuna/NeoPixelBus/wiki/Spiral-Topography (the Jewel's centre pixel is index 0 and its six-pixel ring follows; the ring's starting pixel and direction are not published and await a bench check)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2832 (maximum 5 V at 80 mA per SK6812 RGBW LED with all channels at full brightness)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit_NeoPixel/blob/master/examples/RGBWstrandtest/RGBWstrandtest.ino (Adafruit drives its RGBW products as NEO_GRBW, so colour order GRB with white last; the order stays editable)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "SK6812-RGBW",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 80,
+    "count": 7,
+    "positions": {
+      "canvasWidth": 10,
+      "canvasHeight": 10,
+      "mmPerUnit": 2,
+      "points": [
+        [
+          5,
+          5
+        ],
+        [
+          9.05,
+          5
+        ],
+        [
+          7.03,
+          8.51
+        ],
+        [
+          2.98,
+          8.51
+        ],
+        [
+          0.95,
+          5
+        ],
+        [
+          2.98,
+          1.49
+        ],
+        [
+          7.03,
+          1.49
+        ]
+      ]
+    }
+  },
+  "copy": {
+    "summary": "7 LEDs: one centre, six round it · SK6812 RGBW · 5 V"
+  }
+}

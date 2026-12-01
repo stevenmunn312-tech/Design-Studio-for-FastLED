@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, twenty-six parts published · Owner: release · Updated: 2026-12-01
+Status: host and keys set up, twenty-eight parts published · Owner: release · Updated: 2026-12-01
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -132,6 +132,8 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | `membrane-keypad-3x4` | 1 | 2026-12-01 | Adafruit 419 membrane keypad, 3 x 4. |
 | `membrane-keypad-1x4` | 1 | 2026-12-01 | Adafruit 1332 membrane keypad, 1 x 4; pins R1, C2, C1, C4, C3. |
 | `gy-302-bh1750-light-sensor` | 1 | 2026-12-01 | GY-302 BH1750 light sensor module; pins ADDR, SDA, SCL, GND, VCC from the sensor side. |
+| `neopixel-stick-8-rgbw` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW Stick, 8 pixels (2867-2869). |
+| `neopixel-jewel-7-rgbw` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW Jewel, 7 pixels (2858-2860). |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
@@ -207,3 +209,10 @@ GY-BME280 is drafted but held. A placed node keeps the default part's I2C
 address (0x77), and that board answers on 0x76 (`todo.md`). The generic INA219
 was dropped as a copy of Adafruit's bundled board. A `vite-node` run of the
 live check once hung after printing; run it under `timeout`.
+
+Adafruit's RGBW NeoPixel Stick and Jewel followed the same day. Their product
+photographs show the RGB boards (the Jewel's turned a quarter turn), so the RGB
+boards' measured geometry and the Jewel's pixel positions were reused with
+SK6812 RGBW packages, and Steve reviewed them. As downloaded parts each stamped
+the LED output exactly as its RGB twin, apart from the chipset. The Jewel's
+ring order still awaits the bench check recorded for the RGB Jewel.

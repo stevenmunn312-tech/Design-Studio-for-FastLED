@@ -1,0 +1,65 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/2868 (10.2 x 51.1 x 3.2 mm; eight SK6812 RGBW pixels; 5 VDC, 4-7 V works; products 2867, 2868 and 2869 are warm, natural and cool white)"
+    },
+    {
+      "facts": [
+        "render",
+        "dimensionsMm",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/2868-08.jpg (the same board as the RGB Stick 1426: two plated holes, two fiducials and the passive row along the top edge, so its measured geometry is reused)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/1426-06.jpg (Adafruit's straight-on front photograph, measured by pixel against the 2.0 x 0.4 in board: eight LEDs about 6.4 mm apart, passives, fiducials and two 2 mm plated mounting holes)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/1426-07.jpg (Adafruit's back photograph: pads GND, DIN, 5VDC, GND at the input end and GND, DOUT, 5VDC, GND at the output end)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2832 (maximum 5 V at 80 mA per SK6812 RGBW LED with all channels at full brightness)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit_NeoPixel/blob/master/examples/RGBWstrandtest/RGBWstrandtest.ino (Adafruit drives its RGBW products as NEO_GRBW, so colour order GRB with white last; the order stays editable)"
+    }
+  ],
+  "ledOutput": {
+    "chipset": "SK6812-RGBW",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 80,
+    "count": 8
+  },
+  "copy": {
+    "summary": "8 LEDs on a rigid stick · SK6812 RGBW · 5 V"
+  }
+}
