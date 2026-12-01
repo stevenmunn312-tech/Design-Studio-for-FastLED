@@ -138,6 +138,14 @@ already open.
 - [ ] Check every hardware node type against `PART_TYPES` for further gaps in
   the same release, starting with `TouchInput`, which has no part type of its
   own.
+- [ ] OLED panel size from the part, not the controller. The preview, the Info
+  Display firmware and the player displays take width and height from
+  `OLED_CONTROLLERS` in `src/state/displays/oledSurface.ts`, which fixes
+  SSD1306 at 128x64. So a downloaded 0.91-inch 128x32 SSD1306 would be
+  initialised as 128x64. The firmware's own init already derives its multiplex
+  and COM-pins commands from the height. Read `display.resolutionPx` instead,
+  add a 128x32 geometry to the display golden sweep, and then publish the
+  128x32 OLED.
 
 ## Halted 2026-11-23: release blocker
 
