@@ -1124,6 +1124,54 @@ export function ratingTier(score: number): 'good' | 'ok' | 'bad' {
   return score >= 75 ? 'good' : score >= 50 ? 'ok' : 'bad'
 }
 
+export interface PatternAssessment {
+  score: PatternScore
+  judgedOn: PatternFormTag[]
+  /** The frames the score was judged on, from the matrix judging when there
+   *  was one: the source of a rating's thumbnails. */
+  frames: Frame[]
+}
+
+/** Render a pattern on every display it is judged on and score it. The whole
+ *  judgement and nothing else: no cache, store, trust prompt or render-weight
+ *  timing, so the community site's moderator score runs exactly this. The
+ *  caller has already settled `trusted`. Throws when the pattern cannot be
+ *  rendered or scored, and an AbortError when `signal` cancels it. */
+export async function assessPattern(
+  saved: SavedPattern,
+  groups: GroupRegistry,
+  trusted: boolean,
+  intent: PatternIntent = inferPatternIntent(saved.subgraph.nodes),
+  signal?: AbortSignal,
+): Promise<PatternAssessment> {
+  const audioReactive = isAudioReactiveSubgraph(saved.subgraph.nodes) || intent === 'audio-reactive'
+  const diagnostics = buildGraphDiagnostics(saved.subgraph.nodes, saved.subgraph.edges, { target: 'group', groups })
+  const judgedOn = judgedForms(saved)
+  const judgements: { form: PatternFormTag; frames: Frame[]; score: PatternScore }[] = []
+  for (const form of judgedOn) {
+    const display = judgingDisplay(form)
+    const capture = async (scenario: AudioScenario, runs: number) =>
+      (await captureWindows(saved, display.w, display.h, groups, trusted, scenario, runs, signal))
+        .map((window) => window.map((frame) => displayFrame(display, frame)))
+    const scenarios: Record<string, Frame[]> = {}
+    if (audioReactive) {
+      for (const scenario of ['silent', 'steady', 'pulse'] as const) {
+        scenarios[scenario] = (await capture(scenario, 1))[0] ?? []
+      }
+    } else {
+      scenarios.motion = (await capture('pulse', RATE_RUNS)).flat()
+    }
+    const frames = Object.values(scenarios).flat()
+    judgements.push({ form, frames, score: scorePattern(frames, diagnostics, saved.subgraph.nodes, saved.subgraph.edges, intent, scenarios) })
+  }
+  // Judge the whole run. Strong moments inform the thumbnail, but weak ones
+  // remain in every criterion instead of disappearing behind a best-window pick.
+  // A matrix shows its moments best at thumbnail size, so it supplies them
+  // when the pattern was judged on one.
+  const { frames } = judgements.find((judgement) => judgement.form === 'matrix') ?? judgements[0]
+  return { score: combineDisplayScores(judgements.map((judgement) => judgement.score)), judgedOn, frames }
+}
+
 /** Rate one saved pattern (rendered + analysed). Browser-only. Never throws —
  *  a pattern that can't be rendered or scored resolves to a `failed` rating so
  *  one bad entry can't stall the whole batch. */
@@ -1170,26 +1218,7 @@ export async function ratePattern(saved: SavedPattern, opts: RateOptions): Promi
     // pathological pattern hangs the tab, the last line in the console names it.
     console.debug(`[patternRating] rating "${saved.name}"`)
     const startedAt = performance.now()
-    const audioReactive = isAudioReactiveSubgraph(saved.subgraph.nodes) || intent === 'audio-reactive'
-    const diagnostics = buildGraphDiagnostics(saved.subgraph.nodes, saved.subgraph.edges, { target: 'group', groups: opts.groups })
-    const judgedOn = judgedForms(saved)
-    const judgements: { form: PatternFormTag; frames: Frame[]; score: PatternScore }[] = []
-    for (const form of judgedOn) {
-      const display = judgingDisplay(form)
-      const capture = async (scenario: AudioScenario, runs: number) =>
-        (await captureWindows(saved, display.w, display.h, opts.groups, trusted, scenario, runs, opts.signal))
-          .map((window) => window.map((frame) => displayFrame(display, frame)))
-      const scenarios: Record<string, Frame[]> = {}
-      if (audioReactive) {
-        for (const scenario of ['silent', 'steady', 'pulse'] as const) {
-          scenarios[scenario] = (await capture(scenario, 1))[0] ?? []
-        }
-      } else {
-        scenarios.motion = (await capture('pulse', RATE_RUNS)).flat()
-      }
-      const frames = Object.values(scenarios).flat()
-      judgements.push({ form, frames, score: scorePattern(frames, diagnostics, saved.subgraph.nodes, saved.subgraph.edges, intent, scenarios) })
-    }
+    const { score: scored, judgedOn, frames } = await assessPattern(saved, opts.groups, trusted, intent, opts.signal)
     const elapsed = performance.now() - startedAt
     if (elapsed > 3000) console.warn(`[patternRating] "${saved.name}" took ${Math.round(elapsed)}ms to render — consider simplifying it`)
     // The weight is timed apart from the render above, on its own grid. A
@@ -1201,12 +1230,6 @@ export async function ratePattern(saved: SavedPattern, opts: RateOptions): Promi
       if (err instanceof DOMException && err.name === 'AbortError') throw err
       return undefined
     })
-    // Judge the whole run. Strong moments inform the thumbnail, but weak ones
-    // remain in every criterion instead of disappearing behind a best-window pick.
-    const scored = combineDisplayScores(judgements.map((judgement) => judgement.score))
-    // A matrix shows its moments best at thumbnail size, so it supplies them
-    // when the pattern was judged on one.
-    const { frames } = judgements.find((judgement) => judgement.form === 'matrix') ?? judgements[0]
     const ordered = [...frames].sort((a, b) => frameThumbnailScore(a) - frameThumbnailScore(b))
     const weakest = ordered[0]
     const typical = ordered[Math.floor(ordered.length / 2)]
