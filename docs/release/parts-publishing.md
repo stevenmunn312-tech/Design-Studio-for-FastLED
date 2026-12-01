@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, twenty-three parts published · Owner: release · Updated: 2026-12-01
+Status: host and keys set up, twenty-five parts published · Owner: release · Updated: 2026-12-01
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -129,6 +129,8 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | `mean-well-lrs-50-12` | 1 | 2026-12-01 | Mean Well LRS-50-12, 12 V 4.2 A, full-range input. |
 | `mean-well-lrs-75-5` | 1 | 2026-12-01 | Mean Well LRS-75-5, 5 V 14 A, full-range input. |
 | `mean-well-lrs-75-12` | 1 | 2026-12-01 | Mean Well LRS-75-12, 12 V 6 A, full-range input. |
+| `membrane-keypad-3x4` | 1 | 2026-12-01 | Adafruit 419 membrane keypad, 3 x 4. |
+| `membrane-keypad-1x4` | 1 | 2026-12-01 | Adafruit 1332 membrane keypad, 1 x 4; pins R1, C2, C1, C4, C3. |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
@@ -185,3 +187,13 @@ only and is repeated at 115 VAC, as for the LRS-100. Only the 19 parts already
 live were fetched for comparison, and all were byte-identical. The new files were
 fetched only after upload, and the app's parts client verified all
 twenty-three.
+
+Adafruit's two membrane keypads followed the same day: the 3 x 4 (product 419)
+and the 1 x 4 (product 1332). Their pin orders were read off the pinout images in
+Adafruit's Matrix Keypad guide, and the 1 x 4's lines are not in key order. Both
+were rendered by `generate_membrane_keypads.py` and reviewed by Steve. Before
+publishing, each was registered as a downloaded part in a test: the keypad type
+offered it with its own row, column and key counts, and the firmware scanned its
+grid. A generic TTP223 touch module was dropped because sellers disagree on its
+size, pin order and jumpers. A potentiometer or push button cannot be published
+yet: neither node has a part type (`todo.md`).

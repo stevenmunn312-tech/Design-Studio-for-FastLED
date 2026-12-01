@@ -1,0 +1,103 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "KeypadInput"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "keypad"
+      ],
+      "ref": "https://www.adafruit.com/product/419 (70 x 77 x 1 mm membrane keypad, 85 mm cable and connector, 7-pin 0.1 inch connector; three columns and four rows on seven pins)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes",
+        "keypad"
+      ],
+      "ref": "https://learn.adafruit.com/matrix-keypad/pinouts (PID 419 pinout image: pins 1 to 7 are R1, R2, R3, R4, C1, C2, C3 with the keys upright and the tail below; red * and #, blue digits)"
+    }
+  ],
+  "copy": {
+    "summary": "Twelve keys on seven GPIOs",
+    "wiringNote": "Rows R1 to R4 go to pins with a pull-up and columns C1 to C3 to output pins. The keypad is passive and needs no power.",
+    "optionLabel": "Membrane 3x4 keypad (Adafruit 419)",
+    "optionOrder": 2
+  },
+  "pads": [
+    {
+      "label": "R1",
+      "xPx": 338.6,
+      "yPx": 1085.2
+    },
+    {
+      "label": "R2",
+      "xPx": 369.0,
+      "yPx": 1085.2
+    },
+    {
+      "label": "R3",
+      "xPx": 399.5,
+      "yPx": 1085.2
+    },
+    {
+      "label": "R4",
+      "xPx": 430.0,
+      "yPx": 1085.2
+    },
+    {
+      "label": "C1",
+      "xPx": 460.5,
+      "yPx": 1085.2
+    },
+    {
+      "label": "C2",
+      "xPx": 491.0,
+      "yPx": 1085.2
+    },
+    {
+      "label": "C3",
+      "xPx": 521.4,
+      "yPx": 1085.2
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "none",
+  "keypad": {
+    "rows": 4,
+    "columns": 3,
+    "legends": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "*",
+      "0",
+      "#"
+    ],
+    "rowLabels": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ],
+    "columnLabels": [
+      "C1",
+      "C2",
+      "C3"
+    ]
+  }
+}

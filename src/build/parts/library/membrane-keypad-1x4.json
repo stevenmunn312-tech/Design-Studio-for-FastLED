@@ -1,0 +1,83 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "KeypadInput"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "keypad"
+      ],
+      "ref": "https://www.adafruit.com/product/1332 (69.14 x 20.07 mm membrane keypad, 87.31 x 14.28 mm cable and connector, 5-pin 0.1 inch connector, one line per key)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes",
+        "keypad"
+      ],
+      "ref": "https://learn.adafruit.com/matrix-keypad/pinouts (PID 1332 pinout image: pins 1 to 5 are R1, C2, C1, C4, C3 with the keys upright and the tail above; keys 1 to 4 on C1 to C4)"
+    }
+  ],
+  "copy": {
+    "summary": "Four keys on five GPIOs",
+    "wiringNote": "R1, the common line, goes to a pin with a pull-up and C1 to C4 to output pins. The pins are not in key order, so wire by name. The keypad is passive and needs no power.",
+    "optionLabel": "Membrane 1x4 keypad (Adafruit 1332)",
+    "optionOrder": 3
+  },
+  "pads": [
+    {
+      "label": "R1",
+      "xPx": 364.0,
+      "yPx": 38.8
+    },
+    {
+      "label": "C2",
+      "xPx": 394.5,
+      "yPx": 38.8
+    },
+    {
+      "label": "C1",
+      "xPx": 425.0,
+      "yPx": 38.8
+    },
+    {
+      "label": "C4",
+      "xPx": 455.5,
+      "yPx": 38.8
+    },
+    {
+      "label": "C3",
+      "xPx": 486.0,
+      "yPx": 38.8
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "none",
+  "keypad": {
+    "rows": 1,
+    "columns": 4,
+    "legends": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "rowLabels": [
+      "R1"
+    ],
+    "columnLabels": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ]
+  }
+}
