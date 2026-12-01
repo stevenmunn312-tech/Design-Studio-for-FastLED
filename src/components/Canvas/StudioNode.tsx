@@ -105,6 +105,7 @@ import SegmentNetworkEditor from './SegmentNetworkEditor'
 import type { FloatingAnchor } from '../Hardware/FloatingMenu'
 import { formatSignalRange, isNormalizedOutput, signalRangeMismatch } from '../../nodes/shared/signalRange'
 import { effectiveDataRateMhz } from '../../build/ledDrivers'
+import { ledOutputSupplyVolts } from '../../build/controllerSettings'
 import { mirrorGlows } from '../../nodes/composite/mirror'
 import { nodeBodyLoadEnded, nodeBodyLoadStarted } from '../../utils/nodeBodyLoading'
 
@@ -720,7 +721,10 @@ const LivePropertyControls = memo(function LivePropertyControls({
               // 0 or a rate this chipset does not offer sends at FastLED's default.
               : nodeType === 'MatrixOutput' && key === 'dataRateMhz'
                 ? String(effectiveDataRateMhz(String(props.chipset ?? 'WS2812B'), val) ?? val)
-                : String(val)
+                // 0 or a voltage this chipset is not sold at is its usual rail; a product shows its own.
+                : nodeType === 'MatrixOutput' && key === 'supplyVolts'
+                  ? String(ledOutputSupplyVolts(props))
+                  : String(val)
         const connectionHint = propertyInput
           ? connectionTargetHint(nodeType, propertyInput, connectionDrag, { properties: props, driven: wired })
           : null

@@ -564,7 +564,7 @@ function planRailConverter(
       id: 'rail-converter-part-types',
       severity: 'blocking',
       title: 'LED rail conversion',
-      detail: 'The plan contains different rail-converter models. Use one model so every generated 5 V zone has the same input range and current rating.',
+      detail: 'The plan contains different rail-converter models. Use one model so every generated zone has the same output voltage, input range and current rating.',
     })
   }
   const item = items[0]
@@ -1055,7 +1055,7 @@ export function calculateElectricalPlan(
       // why in its own reasons (a missing pin, an unknown part, a voltage the
       // part cannot take).
       detail: item.kind === 'matrix-output' && !Array.isArray(item.facts.unknownParts)
-        ? `${item.subtitle}. Select a supported one-wire chipset (WS2812B, SK6812, WS2811 or WS2815) or add a reviewed physical profile before exporting a build reference.`
+        ? `${item.subtitle}. Select a supported one-wire chipset (such as WS2812B, SK6812, WS2811, WS2815 or WS2814) or add a reviewed physical profile before exporting a build reference.`
         : item.reasons?.join(' ') || `${item.subtitle}.`,
     })
   }
@@ -1068,7 +1068,8 @@ export function calculateElectricalPlan(
   for (const item of outputItems) {
     // The same chipset-aware figure the Board and Checks read, so all three
     // agree. A HUB75 form is a scan panel whatever chipset it still carries.
-    const draw = ledFullWhiteDraw(item.facts.chipset ?? 'WS2812B', item.facts.form, item.facts.ledPartId)
+    // The manifest's `nominalVoltage` is the output's resolved rail, a Custom output's choice included.
+    const draw = ledFullWhiteDraw(item.facts.chipset ?? 'WS2812B', item.facts.form, item.facts.ledPartId, item.facts.nominalVoltage)
     const nominalVoltage = draw.volts
     // A rail converter makes the LED rail itself; the supply then sits
     // upstream of it, so the output is not drawn on the supply directly.
@@ -1312,7 +1313,7 @@ export function calculateElectricalPlan(
       : boardPower?.recommendation ?? 'Power the controller through its USB-C connector; do not route LED load through the controller board.',
     ...(controllerSupply ? controllerSupplyRecommendations(controllerSupply, exactBoard?.hasUsb !== false) : []),
     ...(railConverter ? [
-      `Use one ${railConverter.module.label} per 5 V distribution zone; never parallel converter outputs.`,
+      `Use one ${railConverter.module.label} per ${railConverter.module.spec.outputSetV} V distribution zone; never parallel converter outputs.`,
       `At ${ENCLOSURE_AMBIENT_C} °C, plan each ${railConverter.module.label} for no more than ${formatRuleCurrent(railConverter.deratedCurrentMa)} continuous output.`,
       ...(railConverter.module.spec.isolated
         ? [batterySource

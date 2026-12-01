@@ -1111,8 +1111,12 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   G → OUT2- · B → OUT3-`); the strip has no node and no render of its own.
 - **An LED output's rail is its chipset's (or product's) voltage, read once.**
   The manifest item's `nominalVoltage` is `ledSupplyVolts(chipset, partId)`:
-  5 V, 12 V for WS2811 and WS2815, or a product's own 5, 12 or 24 V
-  (`LED_OUTPUT_SUPPLY_VOLTS`). The chipsets the planner draws are
+  a product's own 5, 12 or 24 V (`LED_OUTPUT_SUPPLY_VOLTS`), else a Custom
+  output's `supplyVolts` where its chipset is sold at that voltage, else the
+  chipset's usual rail (`ledRailOptionsVolts`, usual first: WS2811 12, 5 or 24;
+  WS2814 24 or 12). Pass `supplyVolts` wherever `chipset` and `partId` go, or
+  use `ledOutputSupplyVolts(props)`: a caller that drops it plans a 24 V strip
+  on 12 V. The chipsets the planner draws are
   `PLANNED_ONE_WIRE_CHIPSETS` in `src/build/power/ledRail.ts`, which also owns
   the other rail facts every view reads: `backupDataInput` (a WS2815's BI, tied
   to GND at the first pixel; a manifest fact, a connection row and a pad on the

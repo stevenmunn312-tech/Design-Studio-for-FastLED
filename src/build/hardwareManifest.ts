@@ -240,7 +240,8 @@ const BUILD_DIAGRAM_SUPPORTED_NODE_TYPES = new Set([
  * `PLANNED_ONE_WIRE_CHIPSETS`, 12 V included.
  */
 const STEREO_VU_ONE_WIRE_CHIPSETS = new Set(
-  [...PLANNED_ONE_WIRE_CHIPSETS].filter((chipset) => ledSupplyVolts(chipset) === 5),
+  // No backup data line either: the meter's two runs draw no BI tie.
+  [...PLANNED_ONE_WIRE_CHIPSETS].filter((chipset) => ledSupplyVolts(chipset) === 5 && backupDataInput(chipset) === undefined),
 )
 
 /** A pin count in words, for the few sentences that spell one out (a keypad's rows and columns). */
@@ -784,8 +785,8 @@ function buildMatrixOutputItem(node: StudioNode, ordinal: number, count: number,
         dataLinkMaxDistanceMeters: extender.maxDistanceMeters,
         dataLinkConductors: extender.pairConductors,
       } : {}),
-      // The LED rail: 5 V, or 12 V for a WS2811 or WS2815.
-      nominalVoltage: ledSupplyVolts(chipset, props.partId),
+      // The LED rail: the product's, else the Custom output's own choice, else the chipset's usual.
+      nominalVoltage: ledSupplyVolts(chipset, props.partId, props.supplyVolts),
       desiredCurrentCapMa: powerCapMa,
     },
     reasons: chipsetReasons.length + unknownAccessories.length > 0 ? [...chipsetReasons, ...unknownAccessories] : undefined,

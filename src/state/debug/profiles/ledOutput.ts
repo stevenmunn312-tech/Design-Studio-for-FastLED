@@ -10,7 +10,7 @@ import { LED_PROBE_KIND } from '../../../codegen/sketches/debug/ledProbeKind'
 import { num, pinLabel, volts, yes } from '../debugProfile'
 
 function stripVolts(props: Record<string, unknown>): number {
-  return ledSupplyVolts(props.chipset, props.partId)
+  return ledSupplyVolts(props.chipset, props.partId, props.supplyVolts)
 }
 
 const STEP_LABELS: Record<string, string> = {

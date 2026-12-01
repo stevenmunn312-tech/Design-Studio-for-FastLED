@@ -107,6 +107,17 @@ chipsets('chipsets-c6-rmt', C6, board('esp32-c6-devkitc-1', { ledDriver: 'RMT' }
   { chipset: 'SM16824E', pin: 7 }, { chipset: 'WS2816', pin: 10 },
 ])
 
+// The chipsets added for 12 V and 24 V strips: plain `addLeds`, then through the Board's LED
+// driver, which rebuilds every one but WS2814 (its controller sends four channels itself).
+chipsets('chipsets-rails-esp32', CLASSIC, board('esp32-generic-devkit-38pin'), [
+  { chipset: 'WS2813', pin: 4 }, { chipset: 'WS2814', pin: 13 }, { chipset: 'WS2818', pin: 14 },
+  { chipset: 'UCS1903B', pin: 16 }, { chipset: 'UCS2903', pin: 17 },
+])
+chipsets('chipsets-rails-c6-rmt', C6, board('esp32-c6-devkitc-1', { ledDriver: 'RMT' }), [
+  { chipset: 'WS2813', pin: 4 }, { chipset: 'WS2814', pin: 5 }, { chipset: 'WS2818', pin: 6 },
+  { chipset: 'UCS1903B', pin: 7 }, { chipset: 'UCS2903', pin: 10 },
+])
+
 // ── Live Stream receiver ────────────────────────────────────────────────────
 for (const [name, fqbn, profileId, pin] of [
   ['stream-receiver-s3', S3, 'espressif-esp32-s3-devkitc-1', 5],
@@ -271,6 +282,8 @@ const required: Record<string, string[]> = {
   'chipsets-esp32': ['.setRgbw(', 'WS2816', 'SM16824E', 'DATA_RATE_MHZ(12)', 'DATA_RATE_MHZ(40)'],
   'chipsets-uno': ['.setRgbw(', 'DATA_RATE_MHZ(24)'],
   'chipsets-c6-rmt': ['setExclusiveDriver', 'TypedChannel'],
+  'chipsets-rails-esp32': ['addLeds<WS2813,', 'addLeds<WS2814,', 'addLeds<WS2818,', 'addLeds<UCS1903B,', 'addLeds<UCS2903,'],
+  'chipsets-rails-c6-rmt': ['TIMING_WS2813', 'TIMING_WS2818', 'TIMING_UCS1903B_800KHZ', 'TIMING_UCS2903', 'addLeds<WS2814,'],
   'stream-receiver-s3': ['Serial.begin(921600);'],
   'stream-receiver-uno': ['Serial.begin(1000000);'],
   'stream-receiver-r4-oled': ['_oledText(', 'fl::max('],

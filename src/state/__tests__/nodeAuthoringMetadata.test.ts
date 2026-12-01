@@ -183,6 +183,8 @@ describe('default values', () => {
         // 0 asks the LED output for the chipset's own default data rate; the
         // canvas resolves it to the listed rate before it reaches the select.
         if (def.type === 'MatrixOutput' && key === 'dataRateMhz') continue
+        // Likewise 0 asks for the chipset's usual strip voltage.
+        if (def.type === 'MatrixOutput' && key === 'supplyVolts') continue
         expect(meta.options, `${def.type}.${key} = ${String(value)}`).toContain(String(value))
       }
     }

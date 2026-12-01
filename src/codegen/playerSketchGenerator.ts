@@ -282,7 +282,7 @@ export function playerConfigFromGraph(
     dither:      mo.dither !== false,
     overclock:   num(board.overclock, DEFAULTS.overclock),
     powerLimit:  board.powerLimit === true,
-    volts:       ledSupplyVolts(str(mo.chipset, DEFAULTS.chipset), mo.partId),
+    volts:       ledSupplyVolts(str(mo.chipset, DEFAULTS.chipset), mo.partId, mo.supplyVolts),
     milliamps:   num(board.milliamps, DEFAULTS.milliamps),
     ledMilliwatts: heaviestLedMilliwatts(nodes as StudioNode[]),
     i2cHz: i2cClockHz(controller.i2cSpeed),

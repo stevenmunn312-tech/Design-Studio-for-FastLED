@@ -119,7 +119,8 @@ function positionedFacts(positions: NonNullable<PartLedOutputSpec['positions']>)
  * because changing it detaches the part rather than being refused.
  */
 export function lockedLedKeys(spec: PartLedOutputSpec): readonly string[] {
-  const keys = ['chipset']
+  // The rail is the product's own (`ledSupplyVolts` reads it from the part), so the Custom choice is shut.
+  const keys = ['chipset', 'supplyVolts']
   if (isLinear(spec)) {
     if (!ledCountEditable(spec)) keys.push('ledCount')
     if (spec.positions) keys.push(...POSITIONED_KEYS)
@@ -145,6 +146,8 @@ export function ledProductFacts(spec: PartLedOutputSpec, props: Props): Props {
   const facts: Props = {
     form: ledFormFits(spec.form, props.form) ? props.form ?? spec.form : spec.form,
     chipset: spec.chipset,
+    // The product's own rail, so the node's field shows it and no Custom choice is left behind.
+    supplyVolts: spec.supplyVolts,
   }
   if (isLinear(spec)) {
     // A positioned layout derives its own count; leave what it stored.

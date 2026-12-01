@@ -145,6 +145,13 @@ export const CHIPSET_WIRE: Record<string, ChipsetWire> = {
   // 16 bits a channel, forwarded through the WS2812 controller.
   WS2816: { kind: 'clockless', bitNs: WS2812_BIT_NS, bitsPerLed: 48, resetUs: 280 },
   SM16824E: { kind: 'clockless', bitNs: 300 + 600 + 300, bitsPerLed: 24, resetUs: 200 },
+  // TIMING_WS2813, TIMING_WS2814 (RGBW, four bytes a pixel), TIMING_WS2818,
+  // TIMING_UCS1903B_800KHZ and TIMING_UCS2903 in the pinned `led_timing.h`.
+  WS2813: { kind: 'clockless', bitNs: 320 + 320 + 640, bitsPerLed: 24, resetUs: 300 },
+  WS2814: { kind: 'clockless', bitNs: 320 + 320 + 640, bitsPerLed: 32, resetUs: 300 },
+  WS2818: { kind: 'clockless', bitNs: 300 + 300 + 600, bitsPerLed: 24, resetUs: 300 },
+  UCS1903B: { kind: 'clockless', bitNs: 400 + 450 + 450, bitsPerLed: 24, resetUs: 0 },
+  UCS2903: { kind: 'clockless', bitNs: 250 + 750 + 250, bitsPerLed: 24, resetUs: 0 },
   APA102: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: (leds) => 32 + Math.max(32, Math.ceil(leds / 2)) },
   APA102HD: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: (leds) => 32 + Math.max(32, Math.ceil(leds / 2)) },
   HD108: { kind: 'clocked', defaultHz: 25_000_000, bitsPerLed: 64, frameBits: () => 128 },

@@ -9,5 +9,8 @@
 // protocol to pick for a strip (see nodeLibrary's ADDRESSABLE_CHIPSET_OPTIONS).
 export const CHIPSET_OPTIONS = [
   'WS2812B', 'WS2811', 'WS2815', 'SK6812', 'SK6812-RGBW', 'WS2816', 'SM16824E',
+  // FastLED's own controllers, each a literal template name. WS2814 is RGBW: its
+  // controller sends four channels itself, with no `.setRgbw()` to add.
+  'WS2813', 'WS2814', 'WS2818', 'UCS1903B', 'UCS2903',
   'NEOPIXEL', 'APA102', 'APA102HD', 'WS2801', 'HD108', 'HUB75',
 ] as const

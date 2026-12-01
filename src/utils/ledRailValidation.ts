@@ -41,7 +41,7 @@ export function ledRailDiagnostics(
   label: string,
 ): GraphDiagnostic[] {
   const props = node.data.properties as Record<string, unknown>
-  const needed = ledSupplyVolts(props.chipset ?? 'WS2812B', props.partId)
+  const needed = ledSupplyVolts(props.chipset ?? 'WS2812B', props.partId, props.supplyVolts)
   // A product says what it is; a Custom output is its chipset.
   const name = ledProductOf(props)?.label ?? `${label} (${String(props.chipset ?? 'WS2812B')})`
   const base = { nodeIds: [node.id], nodeLabel: label }

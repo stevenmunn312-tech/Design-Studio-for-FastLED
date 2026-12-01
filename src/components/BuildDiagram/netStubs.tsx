@@ -13,7 +13,7 @@ import { COMMON_NET_CALLOUT_HEIGHT } from './physicalDiagramLayout'
  */
 
 export type NetStubDirection = 'up' | 'down' | 'left' | 'right'
-export type NetStubKind = 'gnd' | 'v5' | 'v3v3' | 'v12' | 'vbat'
+export type NetStubKind = 'gnd' | 'v5' | 'v3v3' | 'v12' | 'v24' | 'vbat'
 
 /**
  * `v12` is the symbol of any LED or amplifier rail above 5 V. Its caption is the
@@ -25,13 +25,15 @@ const ROTATION: Record<NetStubDirection, number> = { down: 0, left: 90, up: 180,
 
 export const DEFAULT_STUB_LEAD = 9
 
-const NET_LABEL: Record<NetStubKind, string> = { gnd: 'GND', v5: '+5V', v3v3: '3V3', v12: '+12V', vbat: '+BATT' }
+const NET_LABEL: Record<NetStubKind, string> = { gnd: 'GND', v5: '+5V', v3v3: '3V3', v12: '+12V', v24: '+24V', vbat: '+BATT' }
 
 const NET_LEAD_CLASS: Record<NetStubKind, string> = {
   gnd: styles.groundStubLead,
   v5: styles.railStubLead5v,
   v3v3: styles.railStubLead3v3,
   v12: styles.railStubLead12v,
+  // A rail above 5 V shares one look; its caption carries the voltage.
+  v24: styles.railStubLead12v,
   vbat: styles.batteryStubLead,
 }
 
@@ -40,6 +42,7 @@ const NET_SYMBOL_CLASS: Record<NetStubKind, string> = {
   v5: styles.railStubSymbol5v,
   v3v3: styles.railStubSymbol3v3,
   v12: styles.railStubSymbol12v,
+  v24: styles.railStubSymbol12v,
   vbat: styles.batteryStubSymbol,
 }
 
@@ -129,7 +132,7 @@ export function NetStub({
  * imply the grounds are independent, which is the one misreading that damages
  * hardware.
  */
-export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = false, ledHighRail, battery = false }: {
+export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = false, twentyFourVolt = false, ledHighRail, battery = false }: {
   x: number
   y: number
   width: number
@@ -138,6 +141,8 @@ export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = 
    *  controller cannot provide, and reading it as a controller rail is how an
    *  ESP32 meets twelve volts. */
   twelveVolt?: boolean
+  /** A part on the sheet takes 24 V, which is likewise never the controller's to give. */
+  twentyFourVolt?: boolean
   /** Every LED output runs above 5 V; the rail's own name (`+12V`, `+24V`). The
    *  level shifter's +5V then comes from the controller, because no LED zone makes 5 V. */
   ledHighRail?: string
@@ -155,6 +160,7 @@ export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = 
         <tspan x="16" y="74">
           {ledHighRail ? `LED loads use the fused ${ledHighRail} bus ` : 'use the fused bus '}{powerBelow ? 'below' : 'on the power sheet'}. 3V3 draws from the controller regulator
           {twelveVolt ? '; +12V is a separate supply for the amplifier' : ''}
+          {twentyFourVolt ? '; +24V is a separate supply, never the controller' : ''}
           {battery ? '; +BATT is the fused battery bus.' : '.'}
         </tspan>
       </text>

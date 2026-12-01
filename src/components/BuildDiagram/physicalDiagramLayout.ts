@@ -741,7 +741,7 @@ const OLED_PAD_NAMES: Record<OledTransport, string[][]> = {
   i2c: [['SDA', 'DATA', 'DIN', 'D1'], ['SCL', 'CLK', 'SCK', 'D0']],
 }
 
-export function peripheralPowerNet(item: HardwareManifestItem): 'v3v3' | 'v5' | 'v12' | null {
+export function peripheralPowerNet(item: HardwareManifestItem): 'v3v3' | 'v5' | 'v12' | 'v24' | null {
   const powerPad = peripheralPowerPadIndex(item)
   if (powerPad === null) return null
   // The part says which rail feeds it. A module whose supply pad drives bus

@@ -37,6 +37,12 @@ export const LED_DRIVER_CHANNEL_TIMING: Readonly<Record<string, string>> = {
   WS2815: 'TIMING_WS2815',
   SK6812: 'TIMING_SK6812',
   SM16824E: 'TIMING_SM16824E',
+  WS2813: 'TIMING_WS2813',
+  WS2818: 'TIMING_WS2818',
+  UCS1903B: 'TIMING_UCS1903B_800KHZ',
+  UCS2903: 'TIMING_UCS2903',
+  // WS2814 is absent: its controller turns on four-channel output itself, which
+  // a rebuilt channel would not, so it keeps its `addLeds` line as WS2816 does.
 }
 
 /**

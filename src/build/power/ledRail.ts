@@ -20,14 +20,53 @@ export const PLANNED_ONE_WIRE_CHIPSETS: ReadonlySet<string> = new Set([
   'NEOPIXEL',
   'WS2811',
   'WS2815',
+  'WS2813',
+  'WS2814',
+  'WS2818',
+  'UCS1903B',
+  'UCS2903',
 ])
 
 /**
- * A WS2815 pixel has a backup data input (BI) beside DI, so one dead pixel
+ * The rails a chipset's strips are sold for, the usual one first. A WS2811 IC
+ * drives one LED at 5 V, three in series at 12 V and six at 24 V, so its rail
+ * is a fact about the strip in hand, which a Custom output states. Every other
+ * chipset has one rail. A named product carries its own voltage instead.
+ */
+const CHIPSET_RAIL_VOLTS: Readonly<Record<string, readonly number[]>> = {
+  WS2811: [12, 5, 24],
+  WS2815: [12],
+  // WS2814 is the 24 V RGBW strip IC, also sold at 12 V. WS2818 is the WS2811
+  // with a backup data line, and the UCS parts drive pixel modules and tubes.
+  WS2814: [24, 12],
+  WS2818: [12, 24],
+  UCS1903B: [12, 5, 24],
+  UCS2903: [12, 24],
+}
+const FIVE_VOLT_ONLY: readonly number[] = [5]
+
+/** The supply voltages a Custom output of this chipset may choose, the usual one first. */
+export function ledRailOptionsVolts(chipset: unknown): readonly number[] {
+  return CHIPSET_RAIL_VOLTS[String(chipset)] ?? FIVE_VOLT_ONLY
+}
+
+/**
+ * The rail a Custom output runs from: its `supplyVolts` when the chipset is
+ * sold at that voltage, else the chipset's usual rail. So 0, a missing value
+ * and a voltage left behind by another chipset all mean the usual one.
+ */
+export function customLedRailVolts(chipset: unknown, supplyVolts?: unknown): number {
+  const options = ledRailOptionsVolts(chipset)
+  const chosen = Number(supplyVolts)
+  return options.includes(chosen) ? chosen : options[0]
+}
+
+/**
+ * A WS2815, WS2813 or WS2818 pixel has a backup data input (BI) beside DI, so one dead pixel
  * does not darken the rest of the run. At the strip's first pixel there is no
  * earlier pixel to feed BI, and the maker ties it to ground there.
  */
-const BACKUP_DATA_CHIPSETS: ReadonlySet<string> = new Set(['WS2815'])
+const BACKUP_DATA_CHIPSETS: ReadonlySet<string> = new Set(['WS2815', 'WS2813', 'WS2818'])
 
 /** The backup data pad to tie to ground at the strip's input, or undefined. */
 export function backupDataInput(chipset: unknown): string | undefined {

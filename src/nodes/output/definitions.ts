@@ -179,6 +179,11 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       // chipset does not offer, means FastLED's own default for it, which is
       // what an output saved before the setting existed keeps sending at.
       dataRateMhz: 0,
+      // The rail a Custom output runs from, for a chipset sold at more than one
+      // voltage (`ledRailOptionsVolts` in src/build/power/ledRail.ts: a WS2811 at
+      // 5, 12 or 24 V). 0, or a voltage the chipset is not sold at, means its
+      // usual rail, which is what an output saved before the setting existed is.
+      supplyVolts: 0,
       // On by default, because the matrix people actually buy is serpentine —
       // the cheap flexible WS2812B panels almost all zig-zag alternate rows, so
       // defaulting off meant the common case shipped mirrored every other row

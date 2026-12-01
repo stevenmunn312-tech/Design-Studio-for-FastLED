@@ -26,6 +26,9 @@ import { ANIMARTRIX_EFFECTS } from '../animartrix/catalog'
 import { MAX_PIN_NUMBER, NO_PIN, type GpioCapability } from '../build/boards/boardGpio'
 import { touchButtonTransport } from './peripherals/touchButton'
 import { CLOCKED_DATA_RATES_MHZ, dataRateOptionsMhz } from '../build/ledDrivers'
+import { ledRailOptionsVolts } from '../build/power/ledRail'
+import { ledOutputSupplyVolts } from '../build/controllerSettings'
+import { LED_OUTPUT_SUPPLY_VOLTS } from '../build/parts/manifest/ledOutputBlock'
 import { EASE_PICKER_TYPES, SWEEP_EASE_TYPES } from '../nodes/math/easing'
 import { PALETTE_ENDS, SWEEP_MOTIONS } from '../nodes/color/paletteMotion'
 import { COLOR_TEMPERATURE_K } from '../nodes/color/colorTemperature'
@@ -908,6 +911,13 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
       control: 'select',
       numeric: true,
       options: [...new Set(Object.values(CLOCKED_DATA_RATES_MHZ).flat())].sort((a, b) => a - b).map(String),
+    },
+    // Every LED rail; `propertyOptions` narrows it to the ones the chosen chipset is sold at.
+    supplyVolts: {
+      control: 'select',
+      numeric: true,
+      options: LED_OUTPUT_SUPPLY_VOLTS.map(String),
+      labels: Object.fromEntries(LED_OUTPUT_SUPPLY_VOLTS.map((volts) => [String(volts), `${volts} V`])),
     },
     // Up to the largest matrix's LED count, too wide a range to drag.
     ledCount: { control: 'slider', min: 1, max: MAX_LED_RUN, step: 1, entry: 'number' },
@@ -2009,6 +2019,11 @@ export function propertyOptions(
   }
   if (nodeType === 'MatrixOutput' && key === 'dataRateMhz') {
     return dataRateOptionsMhz(String(properties.chipset ?? 'WS2812B')).map(String)
+  }
+  if (nodeType === 'MatrixOutput' && key === 'supplyVolts') {
+    // A named product shows its own rail, whatever its chipset is usually sold at.
+    const product = ledOutputSupplyVolts(properties)
+    return [...new Set([...ledRailOptionsVolts(properties.chipset ?? 'WS2812B'), product])].sort((a, b) => a - b).map(String)
   }
   if (nodeType === 'Truchet' && key === 'motif') {
     return properties.lattice === 'hex'
@@ -3507,6 +3522,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     dataPin: 'The GPIO wired to the strip\'s data-in.',
     dataLanes: 'How many equal lanes the chain is split into, each fed from its own data pin so the lanes are sent at once where the board can. Only counts that cut on whole rows or panels are offered.',
     lanePins: 'The data pins of lanes 2 onward, in chain order. Lane 1 stays on the data pin.',
+    supplyVolts: 'The voltage printed on the strip. Only a WS2811 offers a choice, because its strips are sold for 5 V, 12 V and 24 V; a named LED product sets its own. It decides the supply, fuse, capacitor and wiring the Build Diagram plans, so a wrong value plans the wrong parts.',
     dataRateMhz: 'Clocked chipsets only: the SPI clock in MHz, offering only rates this chipset supports. The default is FastLED\'s own (APA102 6, HD108 25, WS2801 1). Faster sends each frame sooner, but long APA102 runs lose data at high clock rates, so raise it a step at a time and back off if the far end glitches.',
     tilesX: 'How many panels sit side by side across the matrix.',
     tilesY: 'How many panels are stacked down the matrix.',
@@ -4157,6 +4173,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     dataLinkPartId: 'data link',
     colorOrder: 'color order',
     dataRateMhz: 'data rate (MHz)',
+    supplyVolts: 'strip voltage',
     ledCount: 'LED count',
     ringStartAngle: 'start angle (°)',
     ringDirection: 'direction',
@@ -4562,7 +4579,7 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
       'corkscrewTurns', 'corkscrewStartAngle', 'corkscrewDirection',
       'corkscrewDiameterMm', 'corkscrewHeightMm',
     ] },
-    { key: 'wiring', label: 'Wiring', keys: ['chipset', 'dataLinkPartId', 'colorOrder', 'dataPin', 'dataLanes', 'lanePins', 'clockPin', 'dataRateMhz', 'serpentine'] },
+    { key: 'wiring', label: 'Wiring', keys: ['chipset', 'dataLinkPartId', 'colorOrder', 'dataPin', 'dataLanes', 'lanePins', 'clockPin', 'dataRateMhz', 'supplyVolts', 'serpentine'] },
     { key: 'hub75', label: 'HUB75 Wiring', keys: [
       'hub75R1Pin', 'hub75G1Pin', 'hub75B1Pin', 'hub75R2Pin', 'hub75G2Pin', 'hub75B2Pin',
       'hub75APin', 'hub75BPin', 'hub75CPin', 'hub75DPin', 'hub75WideScan', 'hub75EPin',
@@ -5776,6 +5793,8 @@ export function isPropertyEnabled(
     if (key === 'startCorner' || key === 'firstRun') return matrixWiringApplies(properties)
     // The clock pin and its rate only exist on SPI chipsets.
     if (key === 'clockPin' || key === 'dataRateMhz') return spi
+    // A choice only where the chipset is sold at more than one voltage (a WS2811).
+    if (key === 'supplyVolts') return !hub75 && ledRailOptionsVolts(properties.chipset ?? 'WS2812B').length > 1
     if (key.startsWith('hub75')) {
       if (key === 'hub75EPin') return hub75 && properties.hub75WideScan === true
       return hub75

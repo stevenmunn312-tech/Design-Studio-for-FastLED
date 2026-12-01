@@ -203,7 +203,7 @@ export function InputGraphic({ layout, connections, selected }: { layout: ItemLa
       {powerPadIndex !== null && (
         <g data-terminal={`${item.id}-3v3`}>
           <circle cx={peripheralPadPoint(layout, powerPadIndex).x} cy={peripheralPadPoint(layout, powerPadIndex).y} r={padRadius} className={`${styles.peripheralPowerTerminal} ${styles.photoTerminalFill}`} />
-          <title>{powerNet === 'v12' ? 'VCC · 12V, from a separate amplifier supply' : powerNet === 'v5' ? 'VCC · 5V' : 'VCC · 3V3'}</title>
+          <title>{powerNet === 'v12' ? 'VCC · 12V, from a separate amplifier supply' : powerNet === 'v24' ? 'VCC · 24V, from a separate supply' : powerNet === 'v5' ? 'VCC · 5V' : 'VCC · 3V3'}</title>
         </g>
       )}
       {connections.map((connection, index) => {

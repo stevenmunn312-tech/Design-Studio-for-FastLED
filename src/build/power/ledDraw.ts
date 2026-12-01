@@ -55,15 +55,19 @@ const HUB75_5V_MA_PER_PIXEL = 1
  * one naming a part this version lacks (which is held, not guessed at), keep
  * the chipset figures below.
  */
-export function ledFullWhiteDraw(chipset: unknown, form?: unknown, partId?: unknown): LedFullWhiteDraw {
+export function ledFullWhiteDraw(chipset: unknown, form?: unknown, partId?: unknown, supplyVolts?: unknown): LedFullWhiteDraw {
   const product = resolveLedProduct(partId)
   if (product) return { volts: product.spec.supplyVolts, maPerLed: product.spec.fullWhiteMa }
   if (form === 'hub75' || chipset === 'HUB75') return { volts: 5, maPerLed: HUB75_5V_MA_PER_PIXEL }
-  const volts = ledSupplyVolts(chipset)
+  // A Custom WS2811 states its rail. Its pixel draws the same 60 mA on each: one
+  // LED at 5 V, three in series at 12 V, six at 24 V.
+  const volts = ledSupplyVolts(chipset, undefined, supplyVolts)
   switch (chipset) {
     case 'WS2811': return { volts, maPerLed: WS2811_12V_MA_PER_LED }
     case 'WS2815': return { volts, maPerLed: WS2815_12V_MA_PER_LED }
     case 'SK6812-RGBW': return { volts, maPerLed: RGBW_5V_MA_PER_LED }
+    // A WS2814 IC sinks four channels of about 20 mA through its LED group, whatever the rail.
+    case 'WS2814': return { volts, maPerLed: RGBW_5V_MA_PER_LED }
     default: return { volts, maPerLed: RGB_5V_MA_PER_LED }
   }
 }

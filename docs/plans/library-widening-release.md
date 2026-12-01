@@ -139,13 +139,14 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    rail's volts, and remove every "above 5.5 V means 12 V" test
    (`PeripheralGraphics.tsx:418,448`, `PowerDistribution.tsx:357,526`,
    `PhysicalAssemblyDiagram.tsx:568`, `CommonNetCallout`). *(Diagram done:
-   LED rails are captioned by their own voltage. `v24` for peripherals is
-   still to add.)*
+   LED rails are captioned by their own voltage, and `v24` is a supply rail
+   word for a peripheral, drawn as a separate +24V supply.)*
 2. **LED rail.** `LED_OUTPUT_SUPPLY_VOLTS = [5, 12, 24]`. `ledSupplyVolts`
    (`controllerSettings.ts:98-107`) reads the product's volts first; an
    uncatalogued output gets an explicit supply-voltage property (additive, so
-   saves need no migration). *(Products done, with a format-2 rule. The
-   property for an uncatalogued output is still to add.)*
+   saves need no migration). *(Done. A Custom output has `supplyVolts`, offered
+   where its chipset is sold at more than one voltage: `ledRailOptionsVolts`.
+   0 or a voltage the chipset is not sold at means its usual rail.)*
 3. **Power cap across rails.** *(Done.)* `supplySegments` keeps a segment for
    each rail's own supplies, and coverage reads them as power at the cap's
    voltage. FastLED has one global limit, so the cap stays one figure over the
@@ -156,15 +157,21 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    (`electricalPlan.ts:855,1297,1333-1336`) with per-rail wording; choose bulk
    capacitors above 12.5 V (`ledRail.ts:57-60`); keep fuse classes (32 V
    covers 24 V). *(Done: 1000 µF 50 V Panasonic EEU-FR1H102 up to 24 V.)*
-5. **Converters.** Let a rail converter output any `outputSetV` (24 to 12,
-   24 to 5) and let the plan hold more than one converter model
-   (`electricalPlan.ts:1314`).
-6. **Chipsets.** Add the FastLED-native ones to `CHIPSET_OPTIONS`: WS2813,
-   SK9822, UCS1903, UCS2903, GS8208 (WS2812 timing). Add WS2816 and SM16824E to
-   `PLANNED_ONE_WIRE_CHIPSETS` (`ledRail.ts:16`). WS2814 only if FastLED's RGBW
-   mode supports its white-first order; verify first.
+5. **Converters.** *(Output voltage done; several models not.)* The plan
+   already zoned on the converter's own `outputSetV`, so a 24 V to 12 V
+   converter works once its wording stopped saying 5 V. Still one converter
+   model for the whole build: a 24 V strip direct on the supply beside 5 V
+   pixels behind a buck is a blocker. Lifting that means choosing a zone's
+   source per output, a larger change to `groupSupplies`.
+6. **Chipsets.** *(Clockless ones done.)* WS2813, WS2814 (RGBW, FastLED's
+   controller sends four channels itself), WS2818, UCS1903B and UCS2903, each a
+   literal FastLED 3.10.9 controller, with wire timing from its
+   `led_timing.h`, rails in `CHIPSET_RAIL_VOLTS` and the BI tie for WS2813 and
+   WS2818. Not added: SK9822 (clocked; needs the data-rate table), GS8208 (no
+   FastLED controller of its own), TM1814, UCS2904 and FW1906. WS2816 and
+   SM16824E stay out of `PLANNED_ONE_WIRE_CHIPSETS`: unreviewed wiring.
 7. **`ledsPerPixel`** feeds physical length and preview density; draw already
-   uses per-pixel `fullWhiteMa`.
+   uses per-pixel `fullWhiteMa`. *(Not started.)*
 
 ### D. Non-addressable PWM strips
 

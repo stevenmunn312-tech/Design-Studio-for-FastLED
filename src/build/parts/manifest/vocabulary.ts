@@ -87,7 +87,9 @@ export type PinRole = (typeof PIN_ROLES)[number]
  * part that takes no supply from the controller (a passive matrix, a module
  * that runs from its signal pin or from a separate load supply).
  */
-export const SUPPLY_RAILS = ['v3v3', 'v5', 'v12', 'none'] as const
+// `v12` and `v24` are supplies the controller cannot give: the Build Diagram draws
+// them as a separate rail. `v24` came after 1.0.5, whose releases refuse the word.
+export const SUPPLY_RAILS = ['v3v3', 'v5', 'v12', 'v24', 'none'] as const
 export type SupplyRail = (typeof SUPPLY_RAILS)[number]
 
 const INTERFACE_SET: ReadonlySet<string> = new Set(INTERFACE_IDS)

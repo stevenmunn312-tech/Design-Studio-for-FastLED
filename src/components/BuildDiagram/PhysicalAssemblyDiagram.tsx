@@ -127,6 +127,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
   const showPowerDistribution = layers.powerDistribution && (outputLayouts.length > 0 || Boolean(batteryLayout))
   const usesThreeVolt = peripheralLayouts.some((layout) => peripheralPowerNet(layout.item) === 'v3v3')
   const usesTwelveVolt = peripheralLayouts.some((layout) => peripheralPowerNet(layout.item) === 'v12')
+  const usesTwentyFourVolt = peripheralLayouts.some((layout) => peripheralPowerNet(layout.item) === 'v24')
   const controlLanes = assignControlLanes(peripheralLayouts, connections)
   const detourBaseY = controllerDetourBaseY(controllerBox(boardProfile))
   const topBandY = controllerTopBandY(controllerBox(boardProfile))
@@ -565,6 +566,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           width={776}
           powerBelow={showPowerDistribution}
           twelveVolt={usesTwelveVolt}
+          twentyFourVolt={usesTwentyFourVolt}
           // Only with no 5 V output: a 5 V zone then powers the shifter, as the connection list says.
           ledHighRail={ledHighRailLabel(outputLayouts.map((layout) => Number(layout.item.facts.nominalVoltage ?? 5)))}
           battery={Boolean(plan.battery)}

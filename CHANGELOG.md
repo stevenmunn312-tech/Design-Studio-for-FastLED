@@ -14,8 +14,11 @@ share link, migrating it where a shape has changed.
 - Push buttons and potentiometers can come from the parts library. A Button
   reads a normally closed contact or a module with its own resistor correctly,
   and a Potentiometer with an audio (log) taper still reads as knob position.
-- 24 V LED products: the Build Diagram plans them on their own rail, with a
-  50 V capacitor and 24 V named in every caption and instruction.
+- 24 V LEDs: the Build Diagram plans them on their own rail, with a 50 V
+  capacitor and 24 V named in every caption and instruction. A WS2811 output
+  that names no product can be set to 5, 12 or 24 V.
+- LED chipsets WS2813, WS2814 (24 V RGBW), WS2818, UCS1903B and UCS2903.
+- A converter that makes a 12 V LED rail from a 24 V supply.
 - Choosing a part sets the I2C address it ships on.
 - Touch Button can read a bare electrode (wire, foil or painted pad) on an
   ESP32, S2 or S3's own touch pin, once a library part names one.
