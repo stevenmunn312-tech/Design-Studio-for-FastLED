@@ -146,6 +146,16 @@ already open.
   and COM-pins commands from the height. Read `display.resolutionPx` instead,
   add a 128x32 geometry to the display golden sweep, and then publish the
   128x32 OLED.
+- [ ] Choosing a part must apply its default I2C address. A node keeps the
+  default part's `i2cAddress` (for example the BME280 node's 0x77, Adafruit's
+  default). Placing a part from the shelf (`hardwarePartActions.ts`) or picking
+  it on the node only sets `partId`. The firmware then uses the stored address
+  whenever the new part also lists it. A GY-BME280, which answers on 0x76 with
+  SDO low, would be read at 0x77, and validation would not warn because 0x77 is
+  one of its addresses. When `partId` changes, reset `i2cAddress` to the part's
+  `defaultI2cAddress` unless the user set it by hand. The GY-BME280 is drafted
+  and rendered (overlay held in `tmp/held-library-overlays/`, assets in the
+  asset workspace) and waits on this.
 
 ## Halted 2026-11-23: release blocker
 
