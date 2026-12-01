@@ -44,6 +44,8 @@ import { type MidiDinReader, midiDinEmission } from './peripherals/midiDinCpp'
 import { firmwareUartPorts } from '../build/pins/uartAssignment'
 import { dmxSenderEmission } from './peripherals/dmxSenderCpp'
 import { gpioExpanderSketchCpp, type GpioExpanderEmit } from './peripherals/gpioExpanderCpp'
+import { adcExpanderSketchCpp, type AdcExpanderEmit } from './peripherals/adcExpanderCpp'
+import { ADC_EXPANDER_NODE_TYPE, adcConvertedChannels, adcExpanderAddress, adcExpanderChip, adcExpanders } from '../state/peripherals/adcExpander'
 import { GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders } from '../state/peripherals/gpioExpander'
 import { dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
 import { midiInterfaceIn } from '../state/peripherals/midiSource'
@@ -656,11 +658,20 @@ export function generateCpp(
     return [{ node: expander, id: safeId(expander.id), device: chip.device, address, ...masks }]
   })
   const gpioExpanderCpp = gpioExpanderSketchCpp(gpioExpanderEmits)
+  // An external ADC, likewise: found in the whole graph, emitted while a part's analog line is on it.
+  const adcExpanderEmits = adcExpanders(nodes).flatMap((adc): (AdcExpanderEmit & { node: StudioNode })[] => {
+    const chip = adcExpanderChip(props(adc))
+    const address = adcExpanderAddress(props(adc))
+    const channels = adcConvertedChannels([...adcExpanders(nodes), ...sorted.filter((n) => n.data.nodeType !== ADC_EXPANDER_NODE_TYPE)], adc.id)
+    if (!chip || address === null || channels.length === 0) return []
+    return [{ node: adc, id: safeId(adc.id), device: chip.device, address, channels }]
+  })
+  const adcExpanderCpp = adcExpanderSketchCpp(adcExpanderEmits)
   // A protected switch writes its current limit to a rheostat on the bus.
   const protectedSwitches = sorted.filter((n) => n.data.nodeType === 'PowerSwitchOutput' && protectedSwitchSpec(props(n).partId) !== null)
   const needsWire = needsDs3231 || i2cOleds.length > 0 || powerMonitors.length > 0
     || digitalLightSensors.length > 0 || environmentSensors.length > 0 || motionVectors.length > 0 || touchPads.length > 0 || pwmDrivers.length > 0
-    || i2cDistanceSensors.length > 0 || protectedSwitches.length > 0 || gpioExpanderEmits.length > 0
+    || i2cDistanceSensors.length > 0 || protectedSwitches.length > 0 || gpioExpanderEmits.length > 0 || adcExpanderEmits.length > 0
   /*
    * The header follows the driver.
    *
@@ -856,7 +867,7 @@ export function generateCpp(
     // ports to be sorted by, and a Clock set to DS3231 is what reads it.
     const busNode = (needsDs3231 ? rtcModuleIn(nodes) : null)
       ?? i2cOleds[0] ?? powerMonitors[0] ?? digitalLightSensors[0] ?? environmentSensors[0] ?? motionVectors[0] ?? touchPads[0] ?? pwmDrivers[0] ?? i2cDistanceSensors[0]
-      ?? protectedSwitches[0] ?? gpioExpanderEmits[0]?.node
+      ?? protectedSwitches[0] ?? gpioExpanderEmits[0]?.node ?? adcExpanderEmits[0]?.node
     const busProps = busNode ? props(busNode) : {}
     const sdaPin = sanitizePin(busProps.sdaPin, boardPins?.sda.arduinoPin ?? 21)
     const sclPin = sanitizePin(busProps.sclPin, boardPins?.scl.arduinoPin ?? 22)
@@ -1695,6 +1706,10 @@ export function generateCpp(
     lines.push(...gpioExpanderCpp.globals)
     lines.push('')
   }
+  if (adcExpanderCpp.globals.length) {
+    lines.push(...adcExpanderCpp.globals)
+    lines.push('')
+  }
 
   if (nativeMultiRender) {
     // One source render body, instantiated once per distinct shape. Template
@@ -1821,6 +1836,7 @@ export function generateCpp(
   lines.push(...irEmission.sample)
   lines.push(...midiDin.poll)
   lines.push(...gpioExpanderCpp.poll)
+  lines.push(...adcExpanderCpp.poll)
   if (nativeMultiRender) {
     renderPasses.forEach((pass, index) => {
       const call = `renderOutputPass<${index}, ${pass.width}, ${pass.height}>(${needsT.v ? 't' : '0.0f'})`

@@ -126,6 +126,7 @@ import { particleMode, particlePoolSize } from '../nodes/simulations/particleMod
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE, midiUsesUart } from '../state/peripherals/midiSource'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import { expanderPinIssues, expanderPinUses, gpioExpanderChip, type ExpanderPinIssueId } from '../state/peripherals/gpioExpander'
+import { adcChannelIssues, adcChannelUses, adcExpanderChip, type AdcChannelIssueId } from '../state/peripherals/adcExpander'
 import {
   DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineUsers,
 } from '../state/peripherals/dmxFixture'
@@ -3706,9 +3707,9 @@ export function findI2cBusErrors(nodes: StudioNode[]): string[] {
  * one rule every kind goes through.
  */
 export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: StudioEdge[] = []): GraphDiagnostic[] {
-  const issues: GraphDiagnostic[] = [...expanderPinValidationIssues(nodes, edges)]
-  // A pin on a GPIO expander is judged above, with what is wrong with it.
-  const onExpander = new Set(expanderPinUses(nodes).map((use) => `${use.nodeId}:${use.key}`))
+  const issues: GraphDiagnostic[] = [...expanderPinValidationIssues(nodes, edges), ...adcChannelValidationIssues(nodes, edges)]
+  // A pin on a GPIO expander or an external ADC is judged above, with what is wrong with it.
+  const onExpander = new Set([...expanderPinUses(nodes), ...adcChannelUses(nodes)].map((use) => `${use.nodeId}:${use.key}`))
   for (const { node, reasons } of unresolvedNodes(nodes)) {
     for (const reason of reasons) {
       if (reason.kind === 'pin' && onExpander.has(`${node.id}:${reason.key}`)) continue
@@ -3732,7 +3733,58 @@ export function findUnresolvedPartErrors(nodes: StudioNode[], edges: StudioEdge[
   return unresolvedPartValidationIssues(nodes, edges).map(validationIssueMessage)
 }
 
-/** Whether this graph's build reads a GPIO expander: only the ordinary sketch does. */
+/**
+ * The channels parts name on an external ADC, judged as one walk for the
+ * deploy gate and Graph Health (state/peripherals/adcExpander.ts), as the
+ * pins on a GPIO expander are below.
+ */
+function adcChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+  const uses = adcChannelUses(nodes)
+  if (uses.length === 0) return []
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const name = (id: string) => { const node = byId.get(id); return node ? nodeLabel(node) : id }
+  if (!resolvesExpanderPins(nodes, edges)) {
+    const ids = [...new Set(uses.map((use) => use.nodeId))]
+    return [{
+      id: 'adc-expander-generator', severity: 'error', category: 'pins',
+      title: 'A show or music-player build does not read an external ADC yet',
+      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} wired to an external ADC, which only an ordinary sketch reads.`,
+      fix: 'Move each to a controller analog pin in the Hardware tab, or build the graph as an ordinary sketch.',
+      nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: uses[0].key,
+    }]
+  }
+  return adcChannelIssues(nodes).map((issue): GraphDiagnostic => {
+    const adc = byId.get(issue.adcId)
+    const chip = adc ? adcExpanderChip(adc.data.properties as Record<string, unknown>) : null
+    const input = chip?.channelLabels[issue.channel] ?? `channel ${issue.channel}`
+    const part = name(issue.nodeIds[issue.nodeIds.length - 1])
+    const text: Record<AdcChannelIssueId, { title: string; message: string; fix: string }> = {
+      missing: {
+        title: `${part} is wired to an external ADC that is not on this board`,
+        message: adc
+          ? `${name(issue.adcId)} names no ADC part this version drives, so there is no chip to read.`
+          : 'The ADC it was wired to has been removed, or is on another board.',
+        fix: 'Choose a controller analog pin or an ADC on this board for it in the Hardware tab.',
+      },
+      range: {
+        title: `${part} is wired to an input the ADC does not have`,
+        message: `${name(issue.adcId)} has ${chip?.channels ?? 0} inputs, numbered from 0, and this is input ${issue.channel}.`,
+        fix: 'Choose one of the ADC’s own inputs for it in the Hardware tab.',
+      },
+      shared: {
+        title: `${issue.nodeIds.map(name).join(' and ')} share ${input}`,
+        message: `Both are wired to ${input} of ${name(issue.adcId)}. An input carries one part.`,
+        fix: 'Move one of them to a free input.',
+      },
+    }
+    return {
+      id: `${issue.nodeIds.join('-')}-adc-expander-${issue.id}-${issue.key}`, severity: 'error', category: 'pins',
+      ...text[issue.id], nodeIds: issue.nodeIds, nodeLabel: part, propertyKey: issue.key,
+    }
+  })
+}
+
+/** Whether this graph's build reads a GPIO expander or an external ADC: only the ordinary sketch does. */
 function resolvesExpanderPins(nodes: StudioNode[], edges: StudioEdge[]): boolean {
   return selectedGenerator(nodes, edges) === 'sketch'
 }

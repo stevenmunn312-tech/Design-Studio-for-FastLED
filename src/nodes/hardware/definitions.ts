@@ -9,6 +9,7 @@ import { DEFAULT_POWER_CONVERTER_PART_ID, DEFAULT_SOURCE_VOLTAGE } from '../../s
 import { DEFAULT_BATTERY_CELL_PART_ID } from '../../state/peripherals/battery'
 import { DEFAULT_RTC_MODULE_PART_ID, RTC_MODULE_NODE_TYPE } from '../../state/peripherals/rtcModule'
 import { GPIO_EXPANDER_NODE_TYPE } from '../../state/peripherals/gpioExpander'
+import { ADC_EXPANDER_NODE_TYPE } from '../../state/peripherals/adcExpander'
 import { DMX_TRANSCEIVER_NODE_TYPE, DMX_TRANSCEIVER_PART_ID } from '../../state/peripherals/dmxTransceiver'
 import { MIDI_DIN_PART_ID, MIDI_INTERFACE_NODE_TYPE } from '../../state/peripherals/midiSource'
 import { POWER_SUPPLY_CURRENT_A, POWER_SUPPLY_NODE_TYPE, POWER_SUPPLY_VOLTAGE } from '../../state/peripherals/powerSupply'
@@ -212,9 +213,28 @@ export const HARDWARE_DEFINITIONS: NodeDefinition[] = [
       sclPin: 22,
     },
   },
+  {
+    // An external ADC on the board's I2C bus. Analog parts name its inputs in
+    // place of the controller's analog pins (state/peripherals/adcExpander.ts).
+    // No part is bundled, so `partId` is always a library part's.
+    //
+    // Config only, like the GPIO expander: no ports, no evaluation, found by scanning.
+    type: ADC_EXPANDER_NODE_TYPE,
+    label: 'ADC Expander',
+    category: 'hardware',
+    inputs: [],
+    outputs: [],
+    defaultProperties: {
+      partId: '',
+      i2cAddress: '',
+      sdaPin: 21,
+      sclPin: 22,
+    },
+  },
 ]
 
 export const HARDWARE_DESCRIPTIONS: Record<string, string> = {
+  AdcExpander: 'ADS1115 I2C board whose inputs carry knobs and analog sensors; a bench part.',
   GpioExpander: 'I2C board whose extra pins carry buttons, sensors and relays; a bench part.',
   RtcModule: 'Battery-backed DS3231 clock for a Clock set to DS3231; a bench part.',
   DmxTransceiver: 'MAX485 RS-485 transceiver for a DMX node set to DMX512; a bench part.',

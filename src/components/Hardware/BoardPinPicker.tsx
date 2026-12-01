@@ -17,6 +17,9 @@ import {
   expanderPinRequests, expanderPinUses, gpioExpanderChip, gpioExpanders,
 } from '../../state/peripherals/gpioExpander'
 import { partById } from '../../build/parts/partCatalogue'
+import {
+  adcChannelRequests, adcChannelUses, adcExpanderChip, adcExpanders,
+} from '../../state/peripherals/adcExpander'
 import styles from './BoardPinPicker.module.css'
 
 interface Props {
@@ -47,46 +50,76 @@ interface Props {
  * so the control names known-good pins, explains cautions, and still leaves an
  * escape hatch for custom boards and deliberate advanced wiring.
  */
+/** A part whose pins a line may be wired to in place of the controller's. */
+interface PinProvider {
+  id: string
+  label: string
+  /** Why this part cannot take the line at all, or null. */
+  refused: string | null
+  pins: { label: string; held: boolean; blocked: string | null }[]
+}
+
 export default function BoardPinPicker(props: Props) {
   const saved = props.properties[props.propertyKey]
   const rootNodes = useGraphStore(rootGraphNodes)
   const rootEdges = useGraphStore(rootGraphEdges)
   const selectedFqbn = useUploadStore((state) => state.selectedFqbn)
-  // The expanders on this part's own board, and the pins on them already taken.
   const nodes = useMemo(() => {
     const owner = rootNodes.find((node) => node.id === props.nodeId)
     const boardId = owner ? boardIdOf(owner, primaryBoardId(rootNodes)) : primaryBoardId(rootNodes)
     return boardPartition(rootNodes, rootEdges, boardId).nodes
   }, [rootNodes, rootEdges, props.nodeId])
-  const expanderKey = props.expander?.key ?? props.propertyKey
-  const request = expanderPinRequests(props.nodeType, props.expander?.properties ?? props.properties).find((entry) => entry.key === expanderKey)
-  const expanders = useMemo(() => (request ? gpioExpanders(nodes) : [])
-    .flatMap((node) => {
-      const chip = gpioExpanderChip(node.data.properties as Record<string, unknown>)
-      return chip ? [{ id: node.id, chip, label: partById(String(node.data.properties.partId ?? ''))?.label ?? chip.device }] : []
-    }), [nodes, request])
-  const taken = useMemo(() => new Set(expanderPinUses(nodes)
-    .filter((use) => !(use.nodeId === props.nodeId && use.key === expanderKey))
-    .map((use) => `${use.expanderId}:${use.pin}`)), [nodes, props.nodeId, expanderKey])
+  const providerKey = props.expander?.key ?? props.propertyKey
+  const consumerProperties = props.expander?.properties ?? props.properties
+  // A digital line may sit on a GPIO expander and an analog one on an external
+  // ADC; no line is both. Each list is the parts on this part's own board.
+  const digital = expanderPinRequests(props.nodeType, consumerProperties).find((entry) => entry.key === providerKey)
+  const analog = adcChannelRequests(props.nodeType, consumerProperties).find((entry) => entry.key === providerKey)
+  const providers = useMemo((): PinProvider[] => {
+    const mine = (use: { nodeId: string; key: string }) => use.nodeId === props.nodeId && use.key === providerKey
+    const labelOf = (node: { data: { properties: Record<string, unknown> } }, fallback: string) =>
+      partById(String(node.data.properties.partId ?? ''))?.label ?? fallback
+    if (digital) {
+      const taken = new Set(expanderPinUses(nodes).filter((use) => !mine(use)).map((use) => `${use.expanderId}:${use.pin}`))
+      return gpioExpanders(nodes).flatMap((node) => {
+        const chip = gpioExpanderChip(node.data.properties as Record<string, unknown>)
+        return chip ? [{
+          id: node.id, label: labelOf(node, chip.device),
+          refused: digital.needsHighDrive && !chip.drivesHigh ? 'cannot drive this input high' : null,
+          pins: chip.pinLabels.map((label, pin) => ({
+            label, held: taken.has(`${node.id}:${pin}`),
+            blocked: digital.mode === 'input' && chip.outputOnly.includes(pin) ? 'output only' : null,
+          })),
+        }] : []
+      })
+    }
+    if (analog) {
+      const taken = new Set(adcChannelUses(nodes).filter((use) => !mine(use)).map((use) => `${use.adcId}:${use.channel}`))
+      return adcExpanders(nodes).flatMap((node) => {
+        const chip = adcExpanderChip(node.data.properties as Record<string, unknown>)
+        return chip ? [{
+          id: node.id, label: labelOf(node, chip.device), refused: null,
+          pins: chip.channelLabels.map((label, channel) => ({ label, held: taken.has(`${node.id}:${channel}`), blocked: null })),
+        }] : []
+      })
+    }
+    return []
+  }, [nodes, digital, analog, props.nodeId, providerKey])
 
-  const onExpander = isPartPinRef(saved) ? expanders.find((expander) => expander.id === saved.part) : undefined
-  // A pin on another part that is not an expander this part can sit on (a
-  // reference a later version wrote) is shown and left exactly as saved:
-  // editing it would replace it with a number.
-  if (isPartPinRef(saved) && !onExpander) {
+  const onProvider = isPartPinRef(saved) ? providers.find((provider) => provider.id === saved.part) : undefined
+  // A pin on another part that is not one this line can sit on (a reference a
+  // later version wrote) is shown and left exactly as saved: editing it would
+  // replace it with a number.
+  if (isPartPinRef(saved) && !onProvider) {
     return (
       <div className={styles.field}>
         <span className={styles.warning}>On another part ({saved.part}, pin {saved.pin}); this version can’t wire it yet.</span>
       </div>
     )
   }
-  if (!request || expanders.length === 0) return <BoardGpioPicker {...props} />
+  if (providers.length === 0) return <BoardGpioPicker {...props} />
 
-  /** Whether this part's line may use a pin of an expander's chip. */
-  const usable = (expander: typeof expanders[number], pin: number) =>
-    !(request.mode === 'input' && expander.chip.outputOnly.includes(pin))
-  const firstFree = (expander: typeof expanders[number]) =>
-    expander.chip.pinLabels.findIndex((_, pin) => usable(expander, pin) && !taken.has(`${expander.id}:${pin}`))
+  const firstFree = (provider: PinProvider) => provider.pins.findIndex((pin) => !pin.held && !pin.blocked)
   const toBoard = () => {
     // Back on the controller: the first pin this line can use that nothing holds.
     const gpio = boardGpioInfo(selectedFqbn)
@@ -96,49 +129,44 @@ export default function BoardPinPicker(props: Props) {
       && (!requirement || (pinSupports(pin, requirement.capability) && (!requirement.pullup || pinSupports(pin, 'pullup')))))
     props.onChange(free?.pin ?? 0)
   }
-  const sinkOnlyRefused = request.needsHighDrive
+  const name = props.ariaLabel ?? propertyLabel(props.nodeType, props.propertyKey, props.properties)
   return (
     <div className={styles.field}>
       <select
         className={styles.select}
         disabled={props.disabled}
-        value={onExpander?.id ?? ''}
-        aria-label={`${props.ariaLabel ?? propertyLabel(props.nodeType, props.propertyKey, props.properties)} wired to`}
+        value={onProvider?.id ?? ''}
+        aria-label={`${name} wired to`}
         onChange={(event) => {
-          const expander = expanders.find((entry) => entry.id === event.target.value)
-          if (!expander) { toBoard(); return }
-          const pin = firstFree(expander)
-          if (pin >= 0) props.onChange({ part: expander.id, pin })
+          const provider = providers.find((entry) => entry.id === event.target.value)
+          if (!provider) { toBoard(); return }
+          const pin = firstFree(provider)
+          if (pin >= 0) props.onChange({ part: provider.id, pin })
         }}
       >
         <option value="">Controller pin</option>
-        {expanders.map((expander) => {
-          const refused = sinkOnlyRefused && !expander.chip.drivesHigh
-          const full = firstFree(expander) < 0
+        {providers.map((provider) => {
+          const full = firstFree(provider) < 0
           return (
-            <option key={expander.id} value={expander.id} disabled={refused || (full && expander.id !== onExpander?.id)}>
-              {expander.label}{refused ? ' (cannot drive this input high)' : full ? ' (no free pin)' : ''}
+            <option key={provider.id} value={provider.id} disabled={!!provider.refused || (full && provider.id !== onProvider?.id)}>
+              {provider.label}{provider.refused ? ` (${provider.refused})` : full ? ' (no free pin)' : ''}
             </option>
           )
         })}
       </select>
-      {onExpander && isPartPinRef(saved) ? (
+      {onProvider && isPartPinRef(saved) ? (
         <select
           className={styles.select}
           disabled={props.disabled}
           value={String(saved.pin)}
-          aria-label={props.ariaLabel ?? propertyLabel(props.nodeType, props.propertyKey, props.properties)}
-          onChange={(event) => props.onChange({ part: onExpander.id, pin: Number(event.target.value) })}
+          aria-label={name}
+          onChange={(event) => props.onChange({ part: onProvider.id, pin: Number(event.target.value) })}
         >
-          {onExpander.chip.pinLabels.map((label, pin) => {
-            const held = taken.has(`${onExpander.id}:${pin}`)
-            const blocked = !usable(onExpander, pin)
-            return (
-              <option key={label} value={pin} disabled={held || blocked}>
-                {label}{held ? ' (in use)' : blocked ? ' (output only)' : ''}
-              </option>
-            )
-          })}
+          {onProvider.pins.map((pin, index) => (
+            <option key={pin.label} value={index} disabled={pin.held || !!pin.blocked}>
+              {pin.label}{pin.held ? ' (in use)' : pin.blocked ? ` (${pin.blocked})` : ''}
+            </option>
+          ))}
         </select>
       ) : <BoardGpioPicker {...props} />}
     </div>

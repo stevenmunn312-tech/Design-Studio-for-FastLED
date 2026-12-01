@@ -12,6 +12,7 @@
 import { requiredManifestVersion } from './manifestVersion'
 import { pwmLedLoadBlockIssue } from './pwmLedLoadBlock'
 import { gpioExpanderBlockIssue } from './gpioExpanderBlock'
+import { adcExpanderBlockIssue } from './adcExpanderBlock'
 import { environmentSensorBlockIssue } from '../../../state/peripherals/environmentDevices'
 import type { ConverterPadsMm, PartCatalogueEntry } from '../partCatalogue'
 import { partTypeById, partTypeDrivesDevice, type PartTypeDefinition } from '../partTypes'
@@ -288,6 +289,10 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
   if (value.environmentSensor !== undefined && !errors.some((error) => error.startsWith('environmentSensor'))) {
     const issue = environmentSensorBlockIssue(value.environmentSensor)
     if (issue) errors.push(`environmentSensor: ${issue}`)
+  }
+  if (value.adcExpander !== undefined && !errors.some((error) => error.startsWith('adcExpander'))) {
+    const issue = adcExpanderBlockIssue(value.adcExpander)
+    if (issue) errors.push(`adcExpander: ${issue}`)
   }
   if (value.gpioExpander !== undefined && !errors.some((error) => error.startsWith('gpioExpander'))) {
     const issue = gpioExpanderBlockIssue(value.gpioExpander)

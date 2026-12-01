@@ -1437,3 +1437,9 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 ![GPIO Expander node](../../public/node-cards/gpio-expander.svg)
 
 ![GPIO Expander example graph](../../public/node-cards/graphs/gpio-expander.svg)
+
+### ADC Expander
+
+![ADC Expander node](../../public/node-cards/adc-expander.svg)
+
+![ADC Expander example graph](../../public/node-cards/graphs/adc-expander.svg)

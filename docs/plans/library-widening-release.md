@@ -273,10 +273,39 @@ Not done in E1:
 - The power plan does not count the expander's own draw.
 - Nothing is bench verified.
 
-**E2 (ADS1115) and E3 (TCA9548A): not started.** The ADC follows the same
-shape with `analogLevelCpp` in place of the digital helpers. The multiplexer
-is the larger piece: `busTopology.ts` needs downstream buses with their own
-address space, and every I2C driver needs its channel selected first.
+**E2, the external ADC: done.**
+
+- Part type `AdcExpander`, block `adcExpander` (`device`, `i2cAddresses`,
+  `defaultI2cAddress`), chips ADS1115 and ADS1015
+  (`src/build/parts/manifest/adcExpanderBlock.ts`). Format 2. None bundled.
+- A portless bench part on the I2C bus, modelled in
+  `src/state/peripherals/adcExpander.ts` beside the GPIO expander and on
+  purpose not merged with it: a digital line and an analog one never share a
+  provider, and the two rule sets differ. `ADC_CONSUMERS` lists Potentiometer,
+  Analog Sensor and an analog Light Sensor.
+- Firmware (`src/codegen/peripherals/adcExpanderCpp.ts`): one single-shot
+  conversion a frame at the chip's fastest rate, collected the frame after and
+  never sooner than 2 ms, so the loop does not wait. With n channels in use
+  each is fresh every n frames. Range +/-4.096 V; the result is a level from
+  0 to 1 of 3.3 V, so a part reads as it would on an ESP32 pin and a sensor's
+  calibration in volts holds. A part reads through `analogPinLevelCpp`.
+- The gate, the checks and the pin picker treat it as they treat the GPIO
+  expander; the picker now builds one list of providers for either kind.
+
+Not done in E2:
+
+- The ADC and its parts are assumed to run from 3.3 V. Nothing checks the
+  part's supply rail, and a 5 V pot on a 5 V-powered ADC reads full scale
+  from two thirds of its travel.
+- Joystick axes, which also carry a digital switch.
+- Differential inputs, the programmable gain and the alert pin.
+- The Debug node's analog probe reads a controller pin only.
+- Show and music-player builds; a drawn wire in the Build Diagram.
+- Nothing is bench verified.
+
+**E3 (TCA9548A): not started.** The larger piece: `busTopology.ts` needs
+downstream buses with their own address space, and every I2C driver needs its
+channel selected first.
 
 ### F. DMX output and fixtures
 

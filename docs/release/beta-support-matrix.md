@@ -784,6 +784,14 @@ Unless a future row says otherwise, treat the following as experimental:
   A/B/ground run). The firmware sends the same one-wire signal either way. No
   long-run bench pass has been recorded, so the manufacturer's 1000 ft
   (304.8 m) figure is a datasheet number here, not a validated one.
+- **ADC Expander (ADS1115, ADS1015).** Ordinary sketches only. Covered by unit
+  and codegen tests and by a local ESP32 compile; no chip has been read. The
+  bench row needs an ADS1115 board on the I2C bus, powered from 3.3 V, with a
+  10 k pot between 3V3 and GND on A0 and a second on A3. Confirm each node
+  sweeps 0 to 1 across the pot's whole travel with no dead band at either
+  end, that the two do not disturb each other, and that the values hold, not
+  jump, when the ADC is unplugged. Compare one pot against the same pot on a
+  controller analog pin. Record the board, FQBN, ADC part and address.
 - **GPIO Expander (MCP23017, PCF8574, PCF8574A).** Ordinary sketches only.
   Covered by unit and codegen tests and by local ESP32 compiles; no chip has
   been driven. The bench row needs one MCP23017 and one PCF8574 board on the

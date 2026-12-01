@@ -362,6 +362,14 @@ export interface PartGpioExpanderSpec {
   defaultI2cAddress: number
 }
 
+/** An external ADC on the I2C bus: analog parts are wired to its inputs. */
+export interface PartAdcExpanderSpec {
+  device: string
+  /** Every address the board's strap can select, as numbers. */
+  i2cAddresses: number[]
+  defaultI2cAddress: number
+}
+
 /** One mode of a DMX fixture: the channels it takes from its address, in order. */
 export interface PartDmxFixtureSpec {
   channels: Array<{
@@ -953,6 +961,8 @@ export interface PartCatalogueEntry {
   pwmDriver?: PartPwmDriverSpec
   /** Present exactly on GPIO expander boards. */
   gpioExpander?: PartGpioExpanderSpec
+  /** Present exactly on external ADC boards. */
+  adcExpander?: PartAdcExpanderSpec
   /** Present exactly on buzzer modules. */
   buzzer?: PartBuzzerSpec
   /** Present exactly on four-wire PWM fans. */

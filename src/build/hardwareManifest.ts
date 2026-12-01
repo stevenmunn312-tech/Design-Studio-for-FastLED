@@ -70,6 +70,9 @@ import { buttonRead } from '../state/peripherals/button'
 import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
+  ADC_EXPANDER_NODE_TYPE, ADC_REFERENCE_VOLTS, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
+} from '../state/peripherals/adcExpander'
+import {
   GPIO_EXPANDER_NODE_TYPE, expanderPinUses, formatGpioExpanderAddress, gpioExpanderAddress, gpioExpanderChip,
 } from '../state/peripherals/gpioExpander'
 import {
@@ -156,7 +159,7 @@ export function boardPinLabelForUse(
 
 export interface HardwareManifestItem {
   id: string
-  kind: 'controller' | 'matrix-output' | 'mic-input' | 'line-input' | 'rtc-input' | 'sd-card' | 'amplifier' | 'button-input' | 'touch-button-input' | 'pot-input' | 'encoder-input' | 'motion-input' | 'digital-sensor-input' | 'analog-sensor-input' | 'light-input' | 'environment-input' | 'temperature-input' | 'distance-input' | 'joystick-input' | 'keypad-input' | 'motion-vector-input' | 'touch-pad-input' | 'ir-input' | 'relay-output' | 'power-switch-output' | 'contactor' | 'buzzer-output' | 'cooling-fan-output' | 'pwm-driver-output' | 'gpio-expander' | 'darlington-driver-output' | 'pd-trigger' | 'power-monitor-input' | 'presence-input' | 'dmx-input' | 'midi-input' | 'ethernet' | 'power-supply' | 'power-converter' | 'battery-pack' | 'battery-module' | 'segment-display' | 'info-display' | 'transport-display' | 'unsupported'
+  kind: 'controller' | 'matrix-output' | 'mic-input' | 'line-input' | 'rtc-input' | 'sd-card' | 'amplifier' | 'button-input' | 'touch-button-input' | 'pot-input' | 'encoder-input' | 'motion-input' | 'digital-sensor-input' | 'analog-sensor-input' | 'light-input' | 'environment-input' | 'temperature-input' | 'distance-input' | 'joystick-input' | 'keypad-input' | 'motion-vector-input' | 'touch-pad-input' | 'ir-input' | 'relay-output' | 'power-switch-output' | 'contactor' | 'buzzer-output' | 'cooling-fan-output' | 'pwm-driver-output' | 'gpio-expander' | 'adc-expander' | 'darlington-driver-output' | 'pd-trigger' | 'power-monitor-input' | 'presence-input' | 'dmx-input' | 'midi-input' | 'ethernet' | 'power-supply' | 'power-converter' | 'battery-pack' | 'battery-module' | 'segment-display' | 'info-display' | 'transport-display' | 'unsupported'
   title: string
   subtitle: string
   sourceNodeId?: string
@@ -202,6 +205,7 @@ const BUILD_DIAGRAM_SUPPORTED_NODE_TYPES = new Set([
   'EncoderInput',
   'RtcModule',
   'GpioExpander',
+  'AdcExpander',
   'SDCard',
   'Amplifier',
   'PowerAmplifier',
@@ -650,6 +654,7 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
       case 'PowerMonitorInput':
       case 'RtcModule':
       case 'GpioExpander':
+      case 'AdcExpander':
         pushI2c(node, baseLabel, props)
         break
       case 'SDCard':
@@ -1864,6 +1869,37 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           reasons: pins.length === 2
             ? undefined
             : [`${physicalBoard?.label ?? 'The selected board'} does not have complete RTC SDA/SCL properties.`],
+        }
+      }
+      case ADC_EXPANDER_NODE_TYPE: {
+        // Two bus lines to the controller. The parts on its inputs are listed as facts.
+        const props = node.data.properties as Record<string, unknown>
+        const partId = String(props.partId ?? '')
+        const chip = adcExpanderChip(props)
+        if (!chip) return unknownPartItem(node, 'adc-expander', pins)
+        const address = adcExpanderAddress(props)
+        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin') && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const taken = adcChannelUses(nodes).filter((use) => use.adcId === node.id)
+        const reasons = [
+          ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this ADC.`]),
+          ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${chip.device} can be set to.`] : []),
+        ]
+        return {
+          ...buildPeripheralItem(node, 'adc-expander', partById(partId)?.label ?? 'External ADC', pins),
+          title: partById(partId)?.label ?? nodeLabel(node),
+          supported: wired && address !== null,
+          facts: {
+            partId,
+            device: chip.device,
+            i2cAddress: address === null ? String(props.i2cAddress ?? '') : formatAdcExpanderAddress(address),
+            channels: `${taken.length} of ${chip.channels} in use`,
+            supply: `${ADC_REFERENCE_VOLTS} V, with every part on its inputs`,
+            ...Object.fromEntries(taken.map((use) => {
+              const user = nodes.find((entry) => entry.id === use.nodeId)
+              return [`channel${use.channel}`, `${chip.channelLabels[use.channel] ?? use.channel}: ${user ? nodeLabel(user) : use.nodeId} ${use.label}`]
+            })),
+          },
+          reasons: reasons.length > 0 ? reasons : undefined,
         }
       }
       case GPIO_EXPANDER_NODE_TYPE: {

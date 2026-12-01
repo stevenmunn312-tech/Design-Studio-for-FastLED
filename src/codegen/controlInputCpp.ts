@@ -1,6 +1,6 @@
 // GPIO controls shared by normal sketches and the fixed show controller.
 import { POWER_MONITOR_DEBUG_HELPER_CPP, powerMonitorHelperCpp, powerMonitorSetupCpp, powerMonitorLoopCpp } from './peripherals/powerMonitorCpp'
-import { digitalReadCpp, inputPinModeCpp, sanitizePin } from './hardwarePins'
+import { analogPinLevelCpp, digitalReadCpp, inputPinModeCpp, sanitizePin } from './hardwarePins'
 import { buttonBankHandle, normalizeButtonBankEntries } from '../state/player/buttonBank'
 import { irRemoteButtonHandle, normalizeIrRemoteButtons } from '../state/peripherals/irRemote'
 import type { IrRemoteProjectNode } from './peripherals/irRemoteCpp'
@@ -22,7 +22,6 @@ import { DISTANCE_SENSOR_HELPER_CPP, distanceSensorIncludes, distanceSensorLoopC
 import { distanceSensorTransport } from '../state/peripherals/distanceSensor'
 import { encoderCountScale, encoderLevelSpan, encoderLevelStartCount, encoderUsesPullup } from '../state/peripherals/encoder'
 import { ENCODER_COUNTS_PER_STEP } from '../state/patterns/patternSelection'
-import { ANALOG_FULL_SCALE_CPP, analogLevelCpp } from './helpers/analogReadCpp'
 import { digitalSensorLoopCpp, digitalSensorSetupCpp } from './peripherals/digitalSensorCpp'
 import { ANALOG_SENSOR_HELPER_CPP, analogSensorLoopCpp } from './peripherals/analogSensorCpp'
 import { ANALOG_SENSOR_NODE_TYPE } from '../state/peripherals/analogSensor'
@@ -113,10 +112,12 @@ export function controlInputCpp(
         }
       }
       break
-    case 'PotInput':
-      loop.push(...ANALOG_FULL_SCALE_CPP, `  float ${v('value')} = ${potPositionCpp(p, analogLevelCpp(sanitizePin(p.pin, 4)))};`)
+    case 'PotInput': {
+      const wiper = analogPinLevelCpp(p.pin, 4)
+      loop.push(...wiper.prelude, `  float ${v('value')} = ${potPositionCpp(p, wiper.level)};`)
       outputs.value = 'float'
       break
+    }
     case 'EncoderInput': {
       const pinA = sanitizePin(p.pinA, 6), pinB = sanitizePin(p.pinB, 7), pinSW = sanitizePin(p.pinSW, 8)
       const pullup = encoderUsesPullup(p)

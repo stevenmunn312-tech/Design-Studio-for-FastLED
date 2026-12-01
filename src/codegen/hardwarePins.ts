@@ -2,6 +2,8 @@ import { MAX_PIN_NUMBER } from '../build/boards/boardGpio'
 import { isPartPinRef } from '../build/parts/partReferences'
 import { safeId } from './cppLiterals'
 import { gpioExpanderReadCpp, gpioExpanderWriteCpp } from './peripherals/gpioExpanderCpp'
+import { adcExpanderLevelCpp } from './peripherals/adcExpanderCpp'
+import { ANALOG_FULL_SCALE_CPP, analogLevelCpp } from './helpers/analogReadCpp'
 
 // Every hardware-facing generator routes user-entered Arduino pin values
 // through this helper so fractional, non-finite, and wildly out-of-range
@@ -48,4 +50,18 @@ export function digitalWriteCpp(value: unknown, fallback: number, level: string)
   return isPartPinRef(value)
     ? gpioExpanderWriteCpp(safeId(value.part), value.pin, level)
     : `digitalWrite(${sanitizePin(value, fallback)}, ${level});`
+}
+
+/**
+ * An analog pin as a level from 0 to 1: the controller's own `analogRead`
+ * over its full scale, or the last level of an external ADC's channel
+ * (peripherals/adcExpanderCpp.ts). `prelude` is what must be emitted before the
+ * expression: the full-scale definition for a controller pin, nothing for an
+ * ADC channel. Only the parts an ADC may carry call this
+ * (state/peripherals/adcExpander.ts).
+ */
+export function analogPinLevelCpp(value: unknown, fallback: number): { prelude: readonly string[]; level: string } {
+  return isPartPinRef(value)
+    ? { prelude: [], level: adcExpanderLevelCpp(safeId(value.part), value.pin) }
+    : { prelude: ANALOG_FULL_SCALE_CPP, level: analogLevelCpp(sanitizePin(value, fallback)) }
 }

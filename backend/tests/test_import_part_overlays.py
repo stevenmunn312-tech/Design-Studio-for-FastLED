@@ -366,3 +366,9 @@ def test_a_gpio_expander_is_format_two(importer):
     block = {"device": "MCP23017", "i2cAddresses": [32], "defaultI2cAddress": 32}
     assert importer.required_manifest_version({"gpioExpander": block}) == 2
     assert "gpioExpander" in importer.OVERLAY_BLOCKS
+
+
+def test_an_external_adc_is_format_two(importer):
+    block = {"device": "ADS1115", "i2cAddresses": [72], "defaultI2cAddress": 72}
+    assert importer.required_manifest_version({"adcExpander": block}) == 2
+    assert "adcExpander" in importer.OVERLAY_BLOCKS

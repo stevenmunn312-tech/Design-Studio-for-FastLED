@@ -8,8 +8,7 @@ import {
   BH1750_DEFAULT_ADDRESS,
   type LightDriver,
 } from '../../state/peripherals/lightSensor'
-import { sanitizePin } from '../hardwarePins'
-import { ANALOG_FULL_SCALE_CPP, analogLevelCpp } from '../helpers/analogReadCpp'
+import { analogPinLevelCpp } from '../hardwarePins'
 
 /**
  * BH1750 support uses the chip's small command protocol directly. Continuous
@@ -116,9 +115,10 @@ export function lightSensorLoopCpp(
 ): string[] {
   const driver = lightSensorDriver(props)
   if (!driver) {
+    const pin = analogPinLevelCpp(props.pin, 4)
     return [
-      ...ANALOG_FULL_SCALE_CPP,
-      `  float ${local('level')} = ${analogLevelCpp(sanitizePin(props.pin, 4))};`,
+      ...pin.prelude,
+      `  float ${local('level')} = ${pin.level};`,
       `  float ${local('lux')} = 0.0f;`,
     ]
   }

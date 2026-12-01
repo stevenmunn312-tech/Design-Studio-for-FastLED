@@ -877,6 +877,15 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   - What a chip's pins can do is code (`GPIO_EXPANDER_CHIPS`), not manifest
     data. The diagram lists used pins as facts on the expander; it draws no
     wire from the part to the expander yet.
+- **External ADC (experimental):** the analog twin of the GPIO expander: an
+  `AdcExpander` node (`src/state/peripherals/adcExpander.ts`), named by the
+  same `{ part, pin }` in an analog pin property, with `pin` the channel. Only
+  the parts in `ADC_CONSUMERS` may. Emit an analog read through
+  `analogPinLevelCpp` (`src/codegen/hardwarePins.ts`), which returns the
+  expression and the prelude it needs; never `analogLevelCpp(sanitizePin(...))`
+  in a part an ADC may carry. Its level is a fraction of 3.3 V whatever the
+  board. The two providers are separate modules with separate consumer tables;
+  `{ expanderPins: true }` on the unresolved-node gate covers both.
 - **DMX fixtures (experimental):** a `DmxFixture` node
   (`src/state/peripherals/dmxFixture.ts`) is sent through the same transceiver,
   which then drives the line (DE/RE held high) and cannot be read: fixtures

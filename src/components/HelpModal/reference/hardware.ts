@@ -5,6 +5,34 @@ import type { NodeReferenceMap } from './types'
 const NO_PIXELS = 'The LED preview is unchanged: this part changes the wiring plan, power checks or firmware rather than the picture.'
 
 export const HARDWARE_REFERENCE: NodeReferenceMap = {
+  AdcExpander: {
+    overview: [
+      'ADC Expander is an ADS1115 or ADS1015 board on the I2C bus that gives the controller four more analog inputs. It is for boards short of them: an ESP8266 has one, and some of an ESP32’s stop working while Wi-Fi is on.',
+      'It has no ports of its own. A part is wired to it in the Hardware tab: open the part, and under Pin assignments choose the ADC in place of Controller pin, then the input, A0 to A3. Potentiometer, Analog Sensor and an analog Light Sensor can sit on one. A joystick stays on the controller.',
+      'The chip measures one input at a time, so the sketch reads one input each frame and never waits for it. With four inputs in use, each is read every fourth frame, which suits a knob or a slow sensor.',
+      'Power the ADC, and every part on its inputs, from 3.3 V. A reading is then the same 0 to 1 the controller’s own analog pin would give, and a sensor’s calibration still holds.',
+      'It runs in an ordinary sketch. A show or music-player build does not read an external ADC yet, and Graph Health says so.',
+    ],
+    steps: [
+      'Add the ADC from the Hardware tab. It appears there once an ADC part is installed from the parts library.',
+      'Wire VDD to 3V3, then GND, SDA and SCL as the Build Diagram shows; it shares SDA and SCL with any other I2C part.',
+      'Set Address to match the board’s ADDR pad, different for each ADC.',
+      'Open each part that should use it and move its pin from Controller pin to the ADC.',
+    ],
+    outcome: 'The parts on the ADC read as they would on controller pins. In the preview they are the same sliders as ever.',
+    example: example({
+      featured: 'AdcExpander',
+      title: 'More analog inputs for knobs',
+      nodes: {
+        adc: ['AdcExpander'],
+        glow: ['Plasma'],
+      },
+      wires: ['glow.frame > output.frame'],
+      explanation: 'The ADC Expander carries no wires on the canvas. A knob or an analog sensor is moved onto one of its inputs in the Hardware tab, and its node is wired exactly as before.',
+      preview: 'The {output} shows Plasma. The ADC changes only which pin a part is wired to.',
+    }),
+  },
+
   GpioExpander: {
     overview: [
       'GPIO Expander is an MCP23017 or PCF8574 board on the I2C bus that gives the controller more digital pins: sixteen or eight for two wires, and more again with a second board on another address.',

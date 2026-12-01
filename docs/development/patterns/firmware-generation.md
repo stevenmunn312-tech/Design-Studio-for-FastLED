@@ -503,7 +503,10 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   bits of `_gpxIn_<id>` and `_gpxOut_<id>`, the chip is read once before the
   walk and written once after it, and an expander nothing is wired to emits
   nothing. Helper blocks shared by two expanders are deduplicated whole, never
-  line by line: two helpers share lines such as a closing brace. See
+  line by line: two helpers share lines such as a closing brace. An external
+  ADC (`adcExpanderCpp.ts`) polls once before the walk too, but spreads its
+  work over frames: it collects the conversion started the frame before and
+  starts the next channel's, so no frame waits on the chip. See
   [hardware](hardware-and-build-diagram.md).
 
 ## Integer pattern kernels

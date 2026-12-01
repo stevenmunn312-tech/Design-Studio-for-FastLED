@@ -1,6 +1,5 @@
 import { floatLit } from '../cppLiterals'
-import { sanitizePin } from '../hardwarePins'
-import { ANALOG_FULL_SCALE_CPP, analogLevelCpp } from '../helpers/analogReadCpp'
+import { analogPinLevelCpp } from '../hardwarePins'
 import { analogSensorSpec } from '../../state/peripherals/analogSensor'
 import { CALIBRATION_CURVE_CPP } from '../../state/peripherals/calibrationCurve'
 
@@ -30,11 +29,12 @@ export function analogSensorLoopCpp(
   const id = nodeId.replace(/[^a-zA-Z0-9_]/g, '_')
   const count = spec.curve.length
   const { minVolts, maxVolts } = spec.adcRange
+  const pin = analogPinLevelCpp(props.pin, 4)
   return [
-    ...ANALOG_FULL_SCALE_CPP,
+    ...pin.prelude,
     `  static const float _asVolts_${id}[${count}] = { ${spec.curve.map((point) => lit(point.volts)).join(', ')} };`,
     `  static const float _asValues_${id}[${count}] = { ${spec.curve.map((point) => lit(point.value)).join(', ')} };`,
-    `  float _asPin_${id} = ${analogLevelCpp(sanitizePin(props.pin, 4))};`,
+    `  float _asPin_${id} = ${pin.level};`,
     `  float ${out} = constrain(_calCurve(_asVolts_${id}, _asValues_${id}, ${count}, ${lit(minVolts)} + _asPin_${id} * ${lit(maxVolts - minVolts)}), ${lit(spec.outputMin)}, ${lit(spec.outputMax)});`,
   ]
 }

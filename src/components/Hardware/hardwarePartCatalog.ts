@@ -44,6 +44,7 @@ import { DFPLAYER_PART_ID } from '../../state/peripherals/dfPlayer'
 import { DEFAULT_BATTERY_CELL_PART_ID } from '../../state/peripherals/battery'
 import { RTC_MODULE_NODE_TYPE } from '../../state/peripherals/rtcModule'
 import { GPIO_EXPANDER_NODE_TYPE } from '../../state/peripherals/gpioExpander'
+import { ADC_EXPANDER_NODE_TYPE } from '../../state/peripherals/adcExpander'
 import { DMX_TRANSCEIVER_NODE_TYPE } from '../../state/peripherals/dmxTransceiver'
 import { MIDI_INTERFACE_NODE_TYPE } from '../../state/peripherals/midiSource'
 
@@ -760,6 +761,14 @@ const TRAILING_CATALOGUED_INPUT_TYPES: readonly CataloguedInputType[] = [
     nodeType: GPIO_EXPANDER_NODE_TYPE,
     signalPort: '',
     layoutId: 'gpio-expander',
+    shelfLabel: (entry) => entry.copy?.optionLabel ?? entry.label,
+    pins: () => ({ ...I2C_PINS, connectionSummary: 'Default I2C bus' }),
+  },
+  {
+    // Analog inputs for other parts; no signal of its own.
+    nodeType: ADC_EXPANDER_NODE_TYPE,
+    signalPort: '',
+    layoutId: 'adc-expander',
     shelfLabel: (entry) => entry.copy?.optionLabel ?? entry.label,
     pins: () => ({ ...I2C_PINS, connectionSummary: 'Default I2C bus' }),
   },

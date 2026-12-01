@@ -32,6 +32,11 @@ share link, migrating it where a shape has changed.
 - Choosing a part sets the I2C address it ships on.
 - Touch Button can read a bare electrode (wire, foil or painted pad) on an
   ESP32, S2 or S3's own touch pin, once a library part names one.
+- ADC Expander: an ADS1115 or ADS1015 board on the I2C bus gives the
+  controller four more analog inputs. A Potentiometer, Analog Sensor or
+  analog Light Sensor can be moved onto one in the Hardware tab. It needs an
+  ADC part from the parts library, runs in an ordinary sketch, and is powered
+  from 3.3 V. Experimental: no ADC has been read on the bench yet.
 - GPIO Expander: an MCP23017 or PCF8574 board on the I2C bus gives the
   controller more digital pins. A Button, Digital Sensor, Motion Sensor or
   Relay Module can be moved onto one of its pins in the Hardware tab. It needs an

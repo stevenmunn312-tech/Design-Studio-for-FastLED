@@ -79,6 +79,16 @@ function baseManifest(partId: string, partType: string, extra: Partial<PartManif
 }
 
 const UNBUNDLED_BASES: Record<string, PartManifest[]> = {
+  AdcExpander: [
+    baseManifest('base-ads1115-board', 'AdcExpander', {
+      pinLabelsLeftToRight: ['VDD', 'GND', 'SCL', 'SDA'],
+      adcExpander: { device: 'ADS1115', i2cAddresses: [0x48, 0x49], defaultI2cAddress: 0x48 },
+    }),
+    baseManifest('base-ads1015-board', 'AdcExpander', {
+      pinLabelsLeftToRight: ['VDD', 'GND', 'SCL', 'SDA'],
+      adcExpander: { device: 'ADS1015', i2cAddresses: [0x48], defaultI2cAddress: 0x48 },
+    }),
+  ],
   GpioExpander: [
     baseManifest('base-mcp23017-board', 'GpioExpander', {
       pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'],

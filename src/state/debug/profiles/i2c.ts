@@ -105,7 +105,7 @@ const I2C_SCAN_PROBE: DebugProbe = {
 export const I2C_PROFILE: DebugProfile = {
   nodeTypes: [
     'InfoDisplay', 'RtcModule', 'EnvironmentInput', 'LightInput',
-    'DistanceInput', 'MotionVectorInput', 'TouchPadInput', 'PwmDriverOutput', 'GpioExpander',
+    'DistanceInput', 'MotionVectorInput', 'TouchPadInput', 'PwmDriverOutput', 'GpioExpander', 'AdcExpander',
   ],
   applies: onI2c,
   probe: I2C_SCAN_PROBE,

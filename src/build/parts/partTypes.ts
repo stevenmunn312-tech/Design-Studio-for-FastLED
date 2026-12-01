@@ -15,6 +15,7 @@ import { LIGHT_SENSOR_DEVICES } from '../../state/peripherals/lightDevices'
 import { ENVIRONMENT_SENSOR_DEVICES } from '../../state/peripherals/environmentDevices'
 import type { PartBlockKey } from './manifest/blockSpecs'
 import { GPIO_EXPANDER_DEVICES } from './manifest/gpioExpanderBlock'
+import { ADC_EXPANDER_DEVICES } from './manifest/adcExpanderBlock'
 
 export interface PartTypeDefinition {
   /** The node type that drives parts of this type. */
@@ -96,6 +97,8 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // Pins for other parts (state/peripherals/gpioExpander.ts). No part is bundled: the first
   // needs a verified render, so the type exists for the library to fill.
   type({ nodeType: 'GpioExpander', block: 'gpioExpander', deviceField: 'device', devices: GPIO_EXPANDER_DEVICES, downloadable: true }),
+  // Analog inputs for other parts (state/peripherals/adcExpander.ts). None bundled, as above.
+  type({ nodeType: 'AdcExpander', block: 'adcExpander', deviceField: 'device', devices: ADC_EXPANDER_DEVICES, downloadable: true }),
   type({ nodeType: 'PwmDriverOutput', block: 'pwmDriver', deviceField: 'device', devices: ['PCA9685'], downloadable: true }),
   type({ nodeType: 'CoolingFanOutput', block: 'fan', downloadable: true }),
   type({ nodeType: 'BuzzerOutput', block: 'buzzer', downloadable: true }),
