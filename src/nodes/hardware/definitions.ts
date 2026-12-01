@@ -215,7 +215,7 @@ export const HARDWARE_DEFINITIONS: NodeDefinition[] = [
 ]
 
 export const HARDWARE_DESCRIPTIONS: Record<string, string> = {
-  GpioExpander: 'MCP23017 or PCF8574 I2C board whose pins carry sensors and relays; a bench part.',
+  GpioExpander: 'I2C board whose extra pins carry buttons, sensors and relays; a bench part.',
   RtcModule: 'Battery-backed DS3231 clock for a Clock set to DS3231; a bench part.',
   DmxTransceiver: 'MAX485 RS-485 transceiver for a DMX node set to DMX512; a bench part.',
   MidiInterface: 'DIN MIDI jack for every MIDI node set to DIN; a bench part.',

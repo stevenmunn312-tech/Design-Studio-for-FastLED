@@ -239,8 +239,8 @@ pin's capabilities there.
   share the bus on their own addresses.
 - A part names an expander pin as `{ part, pin }` where it would hold a GPIO
   number. `EXPANDER_CONSUMERS` in `src/state/peripherals/gpioExpander.ts` is
-  the one list of parts that may, with what each asks of its pin: Digital
-  Sensor, Motion Sensor and Relay Module so far. The resolver, the validator,
+  the one list of parts that may, with what each asks of its pin: Button
+  rows, Digital Sensor, Motion Sensor and Relay Module so far. The resolver, the validator,
   the diagram and the sketch all read it.
 - Firmware (`src/codegen/peripherals/gpioExpanderCpp.ts`): one read of every
   input before the graph, one write of the outputs after it when one changed.
@@ -256,10 +256,12 @@ pin's capabilities there.
 
 Not done in E1:
 
-- Button rows. A row's `pin` is coerced to a number by
-  `normalizeButtonBankEntries`, and the row editor, `retargetButtonBankPins`
-  and the player's button bindings all assume a number. This is the most
-  wanted use and the next step.
+- *(Done since.)* Button rows. `ButtonBankEntry.pin` is a number or a
+  `{ part, pin }`, kept as saved by `normalizeButtonBankEntries`; read a GPIO
+  through `buttonBoardPin`. A row's expander key is its place in the saved
+  list (`buttons[2].pin`), the path `findPartReferences` writes. A row on an
+  expander claims no GPIO, stays put on a board change, and is left out of
+  the Debug node's pin probe.
 - Touch Button modules, keypads, IR receivers and every other digital part:
   each joins by adding a line to `EXPANDER_CONSUMERS` and calling the two pin
   helpers in its emitter.

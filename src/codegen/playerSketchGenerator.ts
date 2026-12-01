@@ -412,7 +412,8 @@ export function playerControlsFromGraph(
         const button = buttonBankEntryForHandle(props.buttons, edge.sourceHandle)
         // A row with no GPIO yet (-1) is never pressed, as in the normal
         // sketch; sanitised, it would have read GPIO0, a strapping pin.
-        if (button && button.pin >= 0) {
+        // Nor is a row on a GPIO expander, which a player build does not read (validation refuses it).
+        if (button && typeof button.pin === 'number' && button.pin >= 0) {
           const read = buttonRead(props, button.pullup)
           const usual = read.pullup ? 'low' : 'high'
           result[action] = {

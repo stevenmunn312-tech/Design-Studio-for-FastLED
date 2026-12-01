@@ -17,7 +17,8 @@ import styles from './BoardNodeBody.module.css'
 import PartIdentity from '../../Hardware/PartIdentity'
 import BoardPinPicker from '../../Hardware/BoardPinPicker'
 import DataLanesSection from './DataLanesSection'
-import { normalizeButtonBankEntries } from '../../../state/player/buttonBank'
+import { buttonBoardPin, normalizeButtonBankEntries } from '../../../state/player/buttonBank'
+import { buttonRowExpanderKey } from '../../../state/peripherals/gpioExpander'
 import { buttonRead, buttonRowPullupApplies } from '../../../state/peripherals/button'
 import { partPinLabelForProperty, partRenderSrc } from '../../../build/parts/partCatalogue'
 import { i2sAudioStage } from '../../../state/audio/audioOutput'
@@ -243,7 +244,7 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
           {buttonEntries.length === 0 && (
             <p className={styles.bankEmpty}>Connect Add button… on the graph to add the first button.</p>
           )}
-          {buttonEntries.map((entry) => (
+          {buttonEntries.map((entry, index) => (
             <div className={styles.bankEntry} key={entry.id}>
               <div className={styles.bankEntryHeader}>
                 <input
@@ -270,7 +271,8 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
                   propertyKey="pin"
                   pinUseKey={`buttons.${entry.id}.pin`}
                   properties={{ pin: entry.pin, pullup: buttonRead(props, entry.pullup).pullup }}
-                  value={entry.pin}
+                  expander={{ key: buttonRowExpanderKey(index), properties: props }}
+                  value={buttonBoardPin(entry)}
                   ariaLabel={`${entry.label} GPIO`}
                   onChange={(pin) => updateButton(entry.id, { pin })}
                 />

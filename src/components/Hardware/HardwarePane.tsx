@@ -261,8 +261,13 @@ export default function HardwarePane() {
     if (entry.nodeType === 'ButtonBank') {
       const buttons = normalizeButtonBankEntries(props.buttons)
       if (buttons.length === 0) return 'Connect outputs in the graph'
-      const pins = buttons.map((button) => button.pin).sort((left, right) => left - right)
-      return `${buttons.length} button${buttons.length === 1 ? '' : 's'} · GPIO ${pins.join(', ')}`
+      const pins = buttons.flatMap((button) => typeof button.pin === 'number' ? [button.pin] : []).sort((left, right) => left - right)
+      const onExpander = buttons.length - pins.length
+      const where = [
+        ...(pins.length ? [`GPIO ${pins.join(', ')}`] : []),
+        ...(onExpander ? [`${onExpander} on an expander`] : []),
+      ].join(' · ')
+      return `${buttons.length} button${buttons.length === 1 ? '' : 's'} · ${where}`
     }
     const summary = numericPinSummary(props, entry.pinFields, entry.nodeType, modulePartId)
     if (!summary && entry.connectionSummary) return entry.connectionSummary

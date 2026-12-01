@@ -1,7 +1,7 @@
 /**
  * Generate the sketches used by the GPIO expander compile gate: a PIR and a
- * relay on an MCP23017, the same pair on a PCF8574, and two MCP23017 boards on
- * one bus.
+ * relay on an MCP23017, the same pair on a PCF8574, two MCP23017 boards on one
+ * bus, and button rows on an MCP23017 beside one on a controller pin.
  *
  * No expander part is bundled, so each sketch registers a test part for its
  * run. The part carries only what the sketch reads: the chip and its addresses.
@@ -14,6 +14,7 @@ import { registerParts } from '../../src/build/parts/partCatalogue'
 import type { PartManifest } from '../../src/build/parts/manifest/partManifest'
 import { PART_MANIFEST_VERSION } from '../../src/build/parts/manifest/vocabulary'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
+import { buttonBankHandle, buttonBankOutputs } from '../../src/state/player/buttonBank'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
 
 function expanderPart(partId: string, device: string, addresses: number[]): PartManifest {
@@ -74,6 +75,28 @@ const build = (expanders: StudioNode[], relayOn?: string) => {
   return generateCpp([node('board', 'Board', { profileId: 'esp32-devkit-v1' }), ...expanders, ...nodes], edges)
 }
 
+// Two button rows on the expander and one on a controller pin, all into one Logic chain.
+const ROWS = [
+  { id: 'up', label: 'Up', pin: { part: 'gpx', pin: 0 }, pullup: true },
+  { id: 'down', label: 'Down', pin: 4, pullup: true },
+  { id: 'ok', label: 'OK', pin: { part: 'gpx', pin: 9 }, pullup: true },
+]
+const buttons = (() => {
+  const bank = node('bank', 'ButtonBank', { buttons: ROWS })
+  bank.data.outputs = buttonBankOutputs(ROWS)
+  return generateCpp([
+    node('board', 'Board', { profileId: 'esp32-devkit-v1' }), expander('gpx', 'fixture-mcp23017'), bank,
+    node('any', 'Logic'), node('both', 'Logic'), node('fill', 'SolidColor', { r: 255, g: 200, b: 60 }), output(),
+  ], [
+    edge('a', 'bank', buttonBankHandle('up'), 'any', 'a'), edge('b', 'bank', buttonBankHandle('down'), 'any', 'b'),
+    edge('c', 'any', 'result', 'both', 'a'), edge('d', 'bank', buttonBankHandle('ok'), 'both', 'b'),
+    edge('lit', 'both', 'result', 'out', 'enabled'), edge('frame', 'fill', 'frame', 'out', 'frame'),
+  ])
+})()
+for (const expected of ['_gpxRead_gpx(0) == LOW', '_gpxRead_gpx(9) == LOW', 'digitalRead(4) == LOW', '_mcpWrite16(0x20, 0x0C, 0x0201)']) {
+  if (!buttons.includes(expected)) throw new Error(`buttons: missing ${expected}`)
+}
+
 const fixtures = {
   mcp23017: build([expander('gpx', 'fixture-mcp23017')]),
   pcf8574: build([expander('gpx', 'fixture-pcf8574')]),
@@ -103,7 +126,7 @@ if (count(two, 'static bool _mcpWrite16(') !== 1 || !two.includes('_gpxWrite_gpy
 const outputDir = resolve(process.argv[2] ?? 'backend/sketches/gpio-expander-fixtures')
 mkdirSync(outputDir, { recursive: true })
 const manifest: Record<string, { bytes: number; sha256: string }> = {}
-for (const [name, source] of Object.entries(fixtures)) {
+for (const [name, source] of Object.entries({ ...fixtures, buttons })) {
   writeFileSync(resolve(outputDir, `${name}.ino`), source, 'utf8')
   manifest[name] = { bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') }
 }

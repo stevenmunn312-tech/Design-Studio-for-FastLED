@@ -348,7 +348,7 @@ report "needs a newer version" for parts of a type they lack.
 | Push buttons (`ButtonBank`) and potentiometers (`PotInput`) | in, from the release after 1.0.5 |
 | CAN (MCP2515 on SPI, transceiver on TWAI) | planned |
 | UART serial device | planned |
-| GPIO expander, MCP23017 and PCF8574 (`GpioExpander`) | in, from the release after 1.0.5; digital sensors, motion sensors and relays only |
+| GPIO expander, MCP23017 and PCF8574 (`GpioExpander`) | in, from the release after 1.0.5; buttons, digital sensors, motion sensors and relays only |
 | Radio (LoRa, nRF24) | planned |
 
 `NODE_LIBRARY` is authoritative for what is in; this table only shows the

@@ -2,6 +2,7 @@ import { partById, type PartGpioExpanderSpec } from '../../build/parts/partCatal
 import { GPIO_EXPANDER_CHIPS, type GpioExpanderChip, type GpioExpanderDevice } from '../../build/parts/manifest/gpioExpanderBlock'
 import { isPartPinRef, type PartPinRef } from '../../build/parts/partReferences'
 import type { StudioNode } from '../graphStore'
+import { buttonRead } from './button'
 import { digitalSensorSpec } from './digitalSensor'
 import { motionActiveLevel } from './motionSensor'
 import { relayActiveHigh, relayPinKeys } from './relayModule'
@@ -17,7 +18,7 @@ import { relayActiveHigh, relayPinKeys } from './relayModule'
  *
  * An expander is read once a frame and written once a frame, so it carries
  * only parts that are slow and level-driven: a switch, a sensor's digital
- * output, a relay. `EXPANDER_CONSUMERS` is that list, with what each asks of
+ * output, a relay, a button. `EXPANDER_CONSUMERS` is that list, with what each asks of
  * its pin. Anything timed (LED data, PWM, an encoder's quadrature, an echo
  * pulse) stays on the controller; a reference there is not resolved, and the
  * node is held as it was before expanders existed.
@@ -66,8 +67,13 @@ export function gpioExpanders<T extends Pick<StudioNode, 'data'>>(nodes: readonl
 
 /** What one part asks of one expander pin. */
 export interface ExpanderPinRequest {
-  /** The property that names the pin. */
+  /**
+   * Where the pin is named: a property, or for a pin inside one, its path as
+   * `findPartReferences` writes it (`buttons[2].pin`).
+   */
   key: string
+  /** The pin as saved, where `key` is a path and not a property of its own. */
+  value?: unknown
   /** The pad the wire leaves the part from, for messages. */
   label: string
   mode: 'input' | 'output'
@@ -88,6 +94,15 @@ const input = (key: string, label: string, pullUp: boolean): ExpanderPinRequest 
  * sketch, so a part cannot be offered an expander pin its firmware never reads.
  */
 const EXPANDER_CONSUMERS: Readonly<Record<string, (properties: Record<string, unknown>) => ExpanderPinRequest[]>> = {
+  // One request for each row, by its place in the saved list.
+  ButtonBank: (properties) => (Array.isArray(properties.buttons) ? properties.buttons : []).flatMap((row, index) => {
+    if (!row || typeof row !== 'object') return []
+    const entry = row as { pin?: unknown; pullup?: unknown; label?: unknown }
+    return [{
+      ...input(buttonRowExpanderKey(index), String(entry.label ?? `Button ${index + 1}`), buttonRead(properties, entry.pullup !== false).pullup),
+      value: entry.pin,
+    }]
+  }),
   DigitalSensorInput: (properties) => {
     const spec = digitalSensorSpec(properties.partId)
     return spec ? [input('pin', 'signal', spec.pullUp === 'internal')] : []
@@ -102,6 +117,11 @@ const EXPANDER_CONSUMERS: Readonly<Record<string, (properties: Record<string, un
       restHigh: !activeHigh, needsHighDrive: activeHigh,
     }))
   },
+}
+
+/** The key of a Button row's pin, by the row's place in the saved `buttons` list. */
+export function buttonRowExpanderKey(index: number): string {
+  return `buttons[${index}].pin`
 }
 
 /** Whether a node type may have pins on an expander at all. */
@@ -131,7 +151,7 @@ export function expanderPinUses(nodes: readonly Pick<StudioNode, 'id' | 'data'>[
   for (const node of nodes) {
     const properties = node.data.properties as Record<string, unknown>
     for (const request of expanderPinRequests(node.data.nodeType, properties)) {
-      const value = properties[request.key]
+      const value = 'value' in request ? request.value : properties[request.key]
       if (!isPartPinRef(value)) continue
       uses.push({ ...request, expanderId: value.part, pin: value.pin, nodeId: node.id, nodeType: node.data.nodeType })
     }

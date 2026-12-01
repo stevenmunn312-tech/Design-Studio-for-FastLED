@@ -693,6 +693,8 @@ function retargetButtonBankPins(
     let bankMoved = false
 
     for (const [index, entry] of original.entries()) {
+      // A row on a GPIO expander is on no board: a board change leaves it there.
+      if (typeof entry.pin !== 'number') { resolved.push(entry); continue }
       const leaving = entry.assignedBoard ?? previousBoard
       const memory = { ...(entry.userPinsByBoard ?? {}) }
       const wasAppAssigned = entry.assignedPin !== undefined && entry.pin === entry.assignedPin

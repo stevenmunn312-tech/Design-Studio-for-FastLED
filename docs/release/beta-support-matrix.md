@@ -787,8 +787,8 @@ Unless a future row says otherwise, treat the following as experimental:
 - **GPIO Expander (MCP23017, PCF8574, PCF8574A).** Ordinary sketches only.
   Covered by unit and codegen tests and by local ESP32 compiles; no chip has
   been driven. The bench row needs one MCP23017 and one PCF8574 board on the
-  I2C bus at 3.3 V. On each: a switch to ground on an input reads true when
-  closed and false when open; an active-low relay module on an output stays
+  I2C bus at 3.3 V. On each: a Button row on an input reads pressed only while
+  held, beside a second row on a controller pin; an active-low relay module on an output stays
   off through power-up and reset, then follows a wired signal; unplugging the
   expander and plugging it back restores both within a second or so. On the
   MCP23017, confirm an input on GPA7 is refused by Graph Health. Record the

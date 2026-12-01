@@ -1,3 +1,4 @@
+import { isPartPinRef, type PartPinRef } from '../../build/parts/partReferences'
 import type { NodePort } from '../../types'
 
 export const BUTTON_BANK_ADD_HANDLE = 'add-button'
@@ -9,12 +10,22 @@ export interface ButtonBankEntry {
   /** Stable identity: labels and ordering may change without breaking edges. */
   id: string
   label: string
-  pin: number
+  /**
+   * The controller GPIO the row is wired to, -1 while it has none, or a pin of
+   * a GPIO expander (state/peripherals/gpioExpander.ts). Read a GPIO through
+   * `buttonBoardPin`, never as a number.
+   */
+  pin: number | PartPinRef
   pullup: boolean
   /** Pin provenance mirrors hardware-node pin ownership, but per row. */
   assignedPin?: number
   assignedBoard?: string
   userPinsByBoard?: Record<string, number>
+}
+
+/** The controller GPIO a row is wired to: -1 for none, and for a row on a GPIO expander. */
+export function buttonBoardPin(entry: Pick<ButtonBankEntry, 'pin'>): number {
+  return typeof entry.pin === 'number' ? entry.pin : -1
 }
 
 function safeId(value: unknown, fallback: string): string {
@@ -42,7 +53,9 @@ export function normalizeButtonBankEntries(value: unknown): ButtonBankEntry[] {
     entries.push({
       id,
       label: String(raw.label ?? `Button ${index + 1}`).trim().slice(0, 64) || `Button ${index + 1}`,
-      pin: Number.isFinite(Number(raw.pin)) ? Math.round(Number(raw.pin)) : -1,
+      // A pin on another part is kept exactly as saved.
+      pin: isPartPinRef(raw.pin) ? { part: raw.pin.part, pin: raw.pin.pin }
+        : Number.isFinite(Number(raw.pin)) ? Math.round(Number(raw.pin)) : -1,
       pullup: raw.pullup !== false,
       ...(Number.isFinite(Number(raw.assignedPin)) ? { assignedPin: Math.round(Number(raw.assignedPin)) } : {}),
       ...(typeof raw.assignedBoard === 'string' && raw.assignedBoard ? { assignedBoard: raw.assignedBoard } : {}),

@@ -1,6 +1,6 @@
 // GPIO controls shared by normal sketches and the fixed show controller.
 import { POWER_MONITOR_DEBUG_HELPER_CPP, powerMonitorHelperCpp, powerMonitorSetupCpp, powerMonitorLoopCpp } from './peripherals/powerMonitorCpp'
-import { sanitizePin } from './hardwarePins'
+import { digitalReadCpp, inputPinModeCpp, sanitizePin } from './hardwarePins'
 import { buttonBankHandle, normalizeButtonBankEntries } from '../state/player/buttonBank'
 import { irRemoteButtonHandle, normalizeIrRemoteButtons } from '../state/peripherals/irRemote'
 import type { IrRemoteProjectNode } from './peripherals/irRemoteCpp'
@@ -100,14 +100,15 @@ export function controlInputCpp(
         const handle = buttonBankHandle(b.id)
         // A button with no GPIO yet (-1) is never pressed. Sanitised, it
         // would read GPIO0, a boot strapping pin, as the button.
-        if (b.pin < 0) {
+        if (typeof b.pin === 'number' && b.pin < 0) {
           loop.push(`  bool ${v(handle)} = false; // no GPIO assigned`)
           outputs[handle] = 'bool'
         } else {
-          const pin = sanitizePin(b.pin, 0)
+          // A controller GPIO, or a pin of a GPIO expander, whose mode the expander sets.
           const read = buttonRead(p, b.pullup)
-          setup.push(`  pinMode(${pin}, ${read.pullup ? 'INPUT_PULLUP' : 'INPUT'});`)
-          loop.push(`  bool ${v(handle)} = digitalRead(${pin}) == ${read.pressedLevel === 'low' ? 'LOW' : 'HIGH'};`)
+          const mode = inputPinModeCpp(b.pin, 0, read.pullup)
+          if (mode) setup.push(`  ${mode}`)
+          loop.push(`  bool ${v(handle)} = ${digitalReadCpp(b.pin, 0)} == ${read.pressedLevel === 'low' ? 'LOW' : 'HIGH'};`)
           outputs[handle] = 'bool'
         }
       }

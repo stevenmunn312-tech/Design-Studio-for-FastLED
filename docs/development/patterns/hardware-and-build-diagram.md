@@ -864,6 +864,9 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
     expander may carry. Emit through `digitalReadCpp`, `inputPinModeCpp` and
     `digitalWriteCpp` (`src/codegen/hardwarePins.ts`), which take the property
     as saved.
+  - A Button row's `pin` may be a reference too. Read a row's GPIO through
+    `buttonBoardPin` (-1 on an expander), never `entry.pin` as a number, and
+    keep the row as it is in any pass that reassigns pins.
   - A reference claims no GPIO: `collectPinUses` skips it, so a "every pin is
     configured" check must also accept `isPartPinRef` (the relay's does).
   - `resolveNodeNumericProperties` and `isPinAppOwned` leave a reference as

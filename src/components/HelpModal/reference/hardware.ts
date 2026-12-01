@@ -8,7 +8,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
   GpioExpander: {
     overview: [
       'GPIO Expander is an MCP23017 or PCF8574 board on the I2C bus that gives the controller more digital pins: sixteen or eight for two wires, and more again with a second board on another address.',
-      'It has no ports of its own. A part is wired to it in the Hardware tab: open the part, and under Pin assignments choose the expander in place of Controller pin, then the pin. Digital Sensor, Motion Sensor and Relay Module can sit on one. Anything timed stays on the controller: LED data, PWM, an encoder, an ultrasonic echo.',
+      'It has no ports of its own. A part is wired to it in the Hardware tab: open the part, and under Pin assignments choose the expander in place of Controller pin, then the pin. Button, Digital Sensor, Motion Sensor and Relay Module can sit on one; each button row chooses its own pin. Anything timed stays on the controller: LED data, PWM, an encoder, an ultrasonic echo.',
       'The sketch reads every expander input once a frame and writes its outputs once a frame, so a part on an expander reacts a frame later than one on a controller pin. That suits switches, sensors and relays.',
       'The two chips differ. An MCP23017 has a pull-up the sketch turns on for each input that asks for one, and drives its outputs both ways; its GPA7 and GPB7 are outputs only. A PCF8574 holds every pin high through a weak pull-up and only pulls a pin low, so it suits active-low relay modules and switches to ground, and cannot drive an input that needs a firm high.',
       'It runs in an ordinary sketch. A show or music-player build does not read an expander yet, and Graph Health says so.',

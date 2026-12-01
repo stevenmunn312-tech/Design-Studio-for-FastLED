@@ -22,9 +22,12 @@ const COMMON_GROUND = 'If anything is powered from a separate supply, its GND is
 function buttonRows(ctx: DebugContext) {
   const spec = buttonSpec(ctx.props)
   const bareNormallyOpen = spec === null || (spec.output === 'contact' && spec.contact === 'no')
-  return normalizeButtonBankEntries(ctx.props.buttons).map((row) => {
+  // Rows on the controller's own pins: the probe reads a GPIO, and a row on a
+  // GPIO expander has none.
+  return normalizeButtonBankEntries(ctx.props.buttons).flatMap((row) => {
+    if (typeof row.pin !== 'number') return []
     const read = buttonRead(ctx.props, row.pullup)
-    return { ...row, pullup: read.pullup, restHigh: read.pressedLevel === 'low', bareNormallyOpen }
+    return [{ ...row, pin: row.pin, pullup: read.pullup, restHigh: read.pressedLevel === 'low', bareNormallyOpen }]
   })
 }
 

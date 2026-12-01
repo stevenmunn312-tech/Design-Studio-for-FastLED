@@ -68,7 +68,7 @@ export default function ButtonBankBody({ nodeId }: { nodeId: string }) {
               <span />
             </button>
             <span className={styles.label} title={entry.label}>{entry.label}</span>
-            <span className={styles.pin}>{entry.pin >= 0 ? `GPIO ${entry.pin}` : 'UNASSIGNED'}</span>
+            <span className={styles.pin}>{typeof entry.pin !== 'number' ? `EXPANDER ${entry.pin.pin}` : entry.pin >= 0 ? `GPIO ${entry.pin}` : 'UNASSIGNED'}</span>
             <Handle
               type="source"
               position={Position.Right}

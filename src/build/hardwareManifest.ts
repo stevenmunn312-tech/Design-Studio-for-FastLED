@@ -518,6 +518,8 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
         break
       case 'ButtonBank':
         for (const button of normalizeButtonBankEntries(props.buttons)) {
+          // A row on a GPIO expander claims no controller pin.
+          if (typeof button.pin !== 'number') continue
           uses.push({
             label: `${button.label} pin`,
             nodeId: node.id,

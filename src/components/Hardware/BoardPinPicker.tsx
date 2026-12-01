@@ -31,6 +31,11 @@ interface Props {
   max?: number
   disabled?: boolean
   ariaLabel?: string
+  /**
+   * For a pin that is not a property of its own (a Button row's): the key the
+   * expander rules know it by, and the node's whole properties to read them from.
+   */
+  expander?: { key: string; properties: Record<string, unknown> }
   /** A GPIO number, or a pin on a GPIO expander where the part may sit on one. */
   onChange: (value: number | PartPinRef) => void
 }
@@ -53,15 +58,16 @@ export default function BoardPinPicker(props: Props) {
     const boardId = owner ? boardIdOf(owner, primaryBoardId(rootNodes)) : primaryBoardId(rootNodes)
     return boardPartition(rootNodes, rootEdges, boardId).nodes
   }, [rootNodes, rootEdges, props.nodeId])
-  const request = expanderPinRequests(props.nodeType, props.properties).find((entry) => entry.key === props.propertyKey)
+  const expanderKey = props.expander?.key ?? props.propertyKey
+  const request = expanderPinRequests(props.nodeType, props.expander?.properties ?? props.properties).find((entry) => entry.key === expanderKey)
   const expanders = useMemo(() => (request ? gpioExpanders(nodes) : [])
     .flatMap((node) => {
       const chip = gpioExpanderChip(node.data.properties as Record<string, unknown>)
       return chip ? [{ id: node.id, chip, label: partById(String(node.data.properties.partId ?? ''))?.label ?? chip.device }] : []
     }), [nodes, request])
   const taken = useMemo(() => new Set(expanderPinUses(nodes)
-    .filter((use) => !(use.nodeId === props.nodeId && use.key === props.propertyKey))
-    .map((use) => `${use.expanderId}:${use.pin}`)), [nodes, props.nodeId, props.propertyKey])
+    .filter((use) => !(use.nodeId === props.nodeId && use.key === expanderKey))
+    .map((use) => `${use.expanderId}:${use.pin}`)), [nodes, props.nodeId, expanderKey])
 
   const onExpander = isPartPinRef(saved) ? expanders.find((expander) => expander.id === saved.part) : undefined
   // A pin on another part that is not an expander this part can sit on (a

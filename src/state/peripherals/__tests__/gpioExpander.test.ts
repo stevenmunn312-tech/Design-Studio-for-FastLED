@@ -8,7 +8,9 @@ import { requiredManifestVersion } from '../../../build/parts/manifest/manifestV
 import { validatePartManifest, type PartManifest } from '../../../build/parts/manifest/partManifest'
 import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
 import { unresolvedNodes } from '../../../build/parts/partResolution'
-import { isPinAppOwned } from '../../../build/pins/pinRetarget'
+import { isPinAppOwned, retargetHardwarePins } from '../../../build/pins/pinRetarget'
+import { boardProfileById } from '../../../build/boards/boardProfiles'
+import { buttonBankHandle, buttonBankOutputs, buttonBoardPin, normalizeButtonBankEntries } from '../../player/buttonBank'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { gpioExpanderEmission } from '../../../codegen/peripherals/gpioExpanderCpp'
 import type { StudioEdge, StudioNode } from '../../graphStore'
@@ -259,5 +261,94 @@ describe('validation', () => {
     registerParts([mcpPart()], 'downloaded')
     const strip = node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: { part: 'gpx', pin: 4 } })
     expect(ids([board(), mcp(), node('fill', 'SolidColor', {}), strip], [ledWire])).toEqual(['out-part-pin-dataPin'])
+  })
+})
+
+describe('button rows on an expander', () => {
+  const rows = () => [
+    { id: 'up', label: 'Up', pin: { part: 'gpx', pin: 0 }, pullup: true },
+    { id: 'down', label: 'Down', pin: 4, pullup: true },
+    { id: 'ok', label: 'OK', pin: { part: 'gpx', pin: 9 }, pullup: true },
+  ]
+  const bank = (buttons: unknown[] = rows()) => {
+    const entries = normalizeButtonBankEntries(buttons)
+    const made = node('bank', 'ButtonBank', { buttons })
+    made.data.outputs = buttonBankOutputs(entries) as never
+    return made
+  }
+  const handle = (id: string) => buttonBankHandle(id)
+
+  it('keep the pin exactly as saved through normalising', () => {
+    const entries = normalizeButtonBankEntries(rows())
+    expect(entries.map((entry) => entry.pin)).toEqual([{ part: 'gpx', pin: 0 }, 4, { part: 'gpx', pin: 9 }])
+    expect(entries.map(buttonBoardPin)).toEqual([-1, 4, -1])
+    // Normalising what was normalised changes nothing, so an edit to one row keeps the others.
+    expect(normalizeButtonBankEntries(entries)).toEqual(entries)
+  })
+
+  it('claim only the controller pins they use', () => {
+    registerParts([mcpPart()], 'downloaded')
+    const uses = collectPinUses([board(), mcp(), bank()], ESP32).filter((use) => use.nodeId === 'bank')
+    expect(uses.map((use) => [use.propertyKey, use.pin])).toEqual([['buttons.down.pin', 4]])
+  })
+
+  it('are found by their place in the list, with the pull-up each asks for', () => {
+    registerParts([mcpPart()], 'downloaded')
+    const nodes = [board(), mcp(), bank()]
+    expect(expanderPinUses(nodes).map((use) => [use.key, use.pin, use.mode, use.pullUp, use.label])).toEqual([
+      ['buttons[0].pin', 0, 'input', true, 'Up'], ['buttons[2].pin', 9, 'input', true, 'OK'],
+    ])
+    expect(unresolvedNodes(nodes, { expanderPins: true })).toEqual([])
+    expect(unresolvedNodes(nodes).map((entry) => entry.node.id)).toEqual(['bank'])
+  })
+
+  it('share a pin with nothing, another row included', () => {
+    registerParts([mcpPart()], 'downloaded')
+    const doubled = [...rows().slice(0, 2), { id: 'ok', label: 'OK', pin: { part: 'gpx', pin: 0 }, pullup: true }]
+    expect(expanderPinIssues([mcp(), bank(doubled)]).map((issue) => [issue.id, issue.key])).toEqual([['shared', 'buttons[2].pin']])
+  })
+
+  it('stay on the expander through a board change', () => {
+    registerParts([mcpPart()], 'downloaded')
+    const profile = boardProfileById('esp32-s3-devkitc-1')!
+    const moved = retargetHardwarePins([board(), mcp(), bank()], profile, 'esp32:esp32:esp32s3', 'esp32-devkit-v1')
+    const after = normalizeButtonBankEntries(moved.nodes.find((entry) => entry.id === 'bank')!.data.properties.buttons)
+    expect(after[0].pin).toEqual({ part: 'gpx', pin: 0 })
+    expect(after[2].pin).toEqual({ part: 'gpx', pin: 9 })
+    expect(typeof after[1].pin).toBe('number')
+  })
+
+  it('are read through the expander in the sketch, beside a row on a GPIO', () => {
+    registerParts([mcpPart()], 'downloaded')
+    const out = node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 })
+    out.data.exposedInputs = ['enabled']
+    const nodes = [board(), mcp(), bank(), node('any', 'Logic', {}), node('both', 'Logic', {}), node('fill', 'SolidColor', {}), out]
+    const cpp = generateCpp(nodes, [
+      edge('bank', handle('up'), 'any', 'a'), edge('bank', handle('down'), 'any', 'b'),
+      edge('any', 'result', 'both', 'a'), edge('bank', handle('ok'), 'both', 'b'),
+      edge('both', 'result', 'out', 'enabled'), ledWire,
+    ])
+    expect(cpp).toContain('_gpxRead_gpx(0) == LOW')
+    expect(cpp).toContain('_gpxRead_gpx(9) == LOW')
+    expect(cpp).toContain('digitalRead(4) == LOW')
+    expect(cpp).toContain('pinMode(4, INPUT_PULLUP);')
+    // Pins 0 and 9 are inputs with their pull-ups on; nothing is driven.
+    expect(cpp).toContain('_mcpWrite16(0x20, 0x0C, 0x0201) && _mcpWrite16(0x20, 0x00, 0xFFFF)')
+    expect(cpp).not.toContain('_gpxWrite_gpx')
+  })
+
+  it('leave an unwired row out of the expander\'s setup', () => {
+    registerParts([mcpPart()], 'downloaded')
+    const out = node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 })
+    out.data.exposedInputs = ['enabled']
+    const cpp = generateCpp([board(), mcp(), bank(), node('fill', 'SolidColor', {}), out],
+      [edge('bank', handle('up'), 'out', 'enabled'), ledWire])
+    expect(cpp).toContain('_gpxRead_gpx(0) == LOW')
+  })
+
+  it('pass Graph Health in an ordinary sketch', () => {
+    registerParts([mcpPart()], 'downloaded')
+    const nodes = [board(), mcp(), bank(), ...led()]
+    expect(buildGraphDiagnostics(nodes, [ledWire], { selectedFqbn: ESP32 }).filter((issue) => issue.id.includes('gpio-expander'))).toEqual([])
   })
 })
