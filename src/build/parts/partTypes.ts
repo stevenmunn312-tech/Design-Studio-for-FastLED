@@ -11,6 +11,7 @@
 // v1.0.0 ships. A rename keeps the old id in `aliases`.
 
 import { CHIPSET_OPTIONS } from '../../state/output/chipsetOptions'
+import { ENVIRONMENT_SENSOR_DEVICES } from '../../state/peripherals/environmentDevices'
 import type { PartBlockKey } from './manifest/blockSpecs'
 
 export interface PartTypeDefinition {
@@ -93,10 +94,16 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'BuzzerOutput', block: 'buzzer', downloadable: true }),
   // Sensors
   type({ nodeType: 'LightInput', block: 'lightSensor', blockOptional: true, deviceField: 'device', devices: ['BH1750FVI'], downloadable: true }),
-  type({ nodeType: 'EnvironmentInput', block: 'environmentSensor', deviceField: 'device', devices: ['BME280'], downloadable: true }),
+  type({ nodeType: 'EnvironmentInput', block: 'environmentSensor', deviceField: 'device', devices: ENVIRONMENT_SENSOR_DEVICES, downloadable: true }),
   type({ nodeType: 'MotionVectorInput', block: 'motionVectorSensor', deviceField: 'device', devices: ['MPU-6050'], downloadable: true }),
-  type({ nodeType: 'PresenceInput', block: 'presenceSensor', deviceField: 'device', devices: ['HLK-LD2410C'], downloadable: true }),
-  type({ nodeType: 'DistanceInput', block: 'distanceSensor', deviceField: 'device', devices: ['HC-SR04', 'VL53L0X', 'VL53L1X'], downloadable: true }),
+  // A chip listed beside the one a driver was written for speaks the same protocol on the same
+  // pins, so its parts are data: the LD2410 family shares one UART frame, and every Trig/Echo
+  // ranger is timed the same way (its range, trigger pulse and Echo level are block facts).
+  type({ nodeType: 'PresenceInput', block: 'presenceSensor', deviceField: 'device', devices: ['HLK-LD2410C', 'HLK-LD2410B', 'HLK-LD2410'], downloadable: true }),
+  type({
+    nodeType: 'DistanceInput', block: 'distanceSensor', deviceField: 'device',
+    devices: ['HC-SR04', 'HC-SR04P', 'RCWL-1601', 'JSN-SR04T', 'AJ-SR04M', 'VL53L0X', 'VL53L1X'], downloadable: true,
+  }),
   type({ nodeType: 'TemperatureInput', block: 'temperatureSensor', deviceField: 'device', devices: ['DS18B20'], downloadable: true }),
   type({ nodeType: 'MotionInput', block: 'motionSensor', downloadable: true }),
   type({ nodeType: 'DigitalSensorInput', block: 'digitalSensor', downloadable: true }),
@@ -137,8 +144,10 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // chip family their code is written for; SDCard's firmware is the same for every module,
   // so its block carries only what may be fed to it and it has no `devices` list.
   type({ nodeType: 'EthernetModule', block: 'ethernet', deviceField: 'controller', devices: ['W5500'], downloadable: true }),
-  type({ nodeType: 'DmxTransceiver', block: 'rs485', deviceField: 'device', devices: ['MAX485'], downloadable: true }),
-  type({ nodeType: 'MidiInterface', block: 'midiDin', deviceField: 'device', devices: ['H11L1MS'], downloadable: true }),
+  // Half-duplex RS-485 transceivers with the MAX485's RO, RE, DE, DI pins (the 3.3 V ones say so in
+  // `rxLogicVolts`), and the optocouplers a MIDI input is built round, which all pull RX low for a 0.
+  type({ nodeType: 'DmxTransceiver', block: 'rs485', deviceField: 'device', devices: ['MAX485', 'MAX3485', 'SP3485', 'SN75176'], downloadable: true }),
+  type({ nodeType: 'MidiInterface', block: 'midiDin', deviceField: 'device', devices: ['H11L1MS', 'H11L1', '6N138', '6N137'], downloadable: true }),
   type({ nodeType: 'SDCard', block: 'sdCard', downloadable: true }),
   type({ nodeType: 'RtcModule', block: 'rtc', deviceField: 'device', devices: ['DS3231'], downloadable: true }),
 ]

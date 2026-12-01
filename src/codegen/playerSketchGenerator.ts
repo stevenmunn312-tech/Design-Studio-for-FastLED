@@ -121,7 +121,7 @@ import {
   STEREO_VU_CPP_FORWARD, STEREO_VU_CPP_HELPERS, stereoVuGlobalCpp,
   stereoVuLoopCpp, stereoVuRailSetupOptions, type StereoVuEmit,
 } from './audio/stereoVuMeterCpp'
-import { ENVIRONMENT_SENSOR_CPP_FORWARD } from './peripherals/environmentSensorCpp'
+import { environmentSensorForwardsForHelpersCpp } from './peripherals/environmentSensorCpp'
 import { SPI_BUS_CPP } from './helpers/spiBusCpp'
 import { withLedDriver } from './output/ledDriverCpp'
 import { selectedLedDriver } from '../build/ledDriverSelection'
@@ -736,10 +736,8 @@ export function generatePlayerSketch(
   const detVibe = bakedDet && bakedDetectors.vibe
   const detStructure = bakedDet && bakedDetectors.structure
   const detPitch = bakedDet && bakedDetectors.pitch
-  const environmentSensorForward = (compiledGraph?.helpers ?? []).some((block) =>
-    block.includes('struct _Bme280Calibration {'))
-    ? `${ENVIRONMENT_SENSOR_CPP_FORWARD}\n`
-    : ''
+  const environmentSensorForward = environmentSensorForwardsForHelpersCpp(compiledGraph?.helpers ?? [])
+    .map((line) => `${line}\n`).join('')
   const rtcForwards = compiledGraph?.forwards ?? []
   const rtcStructForward = rtcForwards.length ? `${rtcForwards.join('\n')}\n` : ''
   const customDisplays = graphRouting

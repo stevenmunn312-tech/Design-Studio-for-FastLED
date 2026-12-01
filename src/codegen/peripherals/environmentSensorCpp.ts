@@ -1,4 +1,6 @@
-import { environmentAddress, environmentSensorSpec, formatEnvironmentAddress } from '../../state/peripherals/environmentSensor'
+import {
+  ENVIRONMENT_DRIVER_BY_DEVICE, environmentAddress, environmentSensorSpec, formatEnvironmentAddress, type EnvironmentDriver,
+} from '../../state/peripherals/environmentSensor'
 
 /**
  * Ahead of the hoisted prototypes. The .ino preprocessor inserts a prototype
@@ -75,8 +77,216 @@ export const ENVIRONMENT_SENSOR_HELPER_CPP: readonly string[] = [
   '}',
 ]
 
-/** How often the BME280 is read: the standby time `_bmeBegin` sets it to convert at. */
+/**
+ * BMP280: the BME280's temperature and pressure halves with no humidity cell.
+ * Same registers and Bosch formulas, a different chip id, and six data bytes.
+ * Its own helper, so a sketch with only a BMP280 carries no humidity code.
+ */
+const BMP280_FORWARD_CPP = 'struct _Bmp280Calibration;'
+const BMP280_HELPER_CPP: readonly string[] = [
+  '// BMP280 temperature and pressure over the shared I2C bus.',
+  'struct _Bmp280Calibration {',
+  '  uint16_t t1, p1; int16_t t2, t3, p2, p3, p4, p5, p6, p7, p8, p9; float tFine;',
+  '};',
+  'static bool _bmpReadBytes(uint8_t addr, uint8_t reg, uint8_t *out, uint8_t count) {',
+  '  Wire.beginTransmission(addr); Wire.write(reg);',
+  '  if (Wire.endTransmission() != 0) return false;',
+  '  if (Wire.requestFrom((int)addr, (int)count) != count) return false;',
+  '  for (uint8_t i = 0; i < count; ++i) out[i] = Wire.read();',
+  '  return true;',
+  '}',
+  'static bool _bmpRead16LE(uint8_t addr, uint8_t reg, uint16_t &value) {',
+  '  uint8_t b[2]; if (!_bmpReadBytes(addr, reg, b, 2)) return false;',
+  '  value = (uint16_t)b[0] | ((uint16_t)b[1] << 8); return true;',
+  '}',
+  'static bool _bmpWrite8(uint8_t addr, uint8_t reg, uint8_t value) {',
+  '  Wire.beginTransmission(addr); Wire.write(reg); Wire.write(value); return Wire.endTransmission() == 0;',
+  '}',
+  'static bool _bmpBegin(uint8_t addr, _Bmp280Calibration &c) {',
+  '  // 0x58 is the production chip id; 0x56 and 0x57 are early samples.',
+  '  uint8_t chip = 0; if (!_bmpReadBytes(addr, 0xD0, &chip, 1) || (chip != 0x58 && chip != 0x56 && chip != 0x57)) return false;',
+  '  uint16_t u = 0;',
+  '  if (!_bmpRead16LE(addr, 0x88, c.t1) || !_bmpRead16LE(addr, 0x8A, u)) return false; c.t2 = (int16_t)u;',
+  '  if (!_bmpRead16LE(addr, 0x8C, u)) return false; c.t3 = (int16_t)u;',
+  '  if (!_bmpRead16LE(addr, 0x8E, c.p1)) return false;',
+  '  int16_t *p[] = { &c.p2, &c.p3, &c.p4, &c.p5, &c.p6, &c.p7, &c.p8, &c.p9 };',
+  '  for (uint8_t i = 0; i < 8; ++i) { if (!_bmpRead16LE(addr, 0x90 + i * 2, u)) return false; *p[i] = (int16_t)u; }',
+  '  // Temperature x1, pressure x1, normal mode; one-second standby.',
+  '  return _bmpWrite8(addr, 0xF5, 0xA0) && _bmpWrite8(addr, 0xF4, 0x27);',
+  '}',
+  'static bool _bmpMeasure(uint8_t addr, _Bmp280Calibration &c, float &temperature, float &pressureHpa) {',
+  '  uint8_t b[6]; if (!_bmpReadBytes(addr, 0xF7, b, 6)) return false;',
+  '  int32_t rawP = ((int32_t)b[0] << 12) | ((int32_t)b[1] << 4) | (b[2] >> 4);',
+  '  int32_t rawT = ((int32_t)b[3] << 12) | ((int32_t)b[4] << 4) | (b[5] >> 4);',
+  '  if (rawT == 0x80000 || rawP == 0x80000) return false;',
+  '  float v1 = ((float)rawT / 16384.0f - (float)c.t1 / 1024.0f) * (float)c.t2;',
+  '  float v2 = ((float)rawT / 131072.0f - (float)c.t1 / 8192.0f);',
+  '  v2 = v2 * v2 * (float)c.t3; c.tFine = v1 + v2; temperature = c.tFine / 5120.0f;',
+  '  v1 = c.tFine / 2.0f - 64000.0f;',
+  '  v2 = v1 * v1 * (float)c.p6 / 32768.0f + v1 * (float)c.p5 * 2.0f;',
+  '  v2 = v2 / 4.0f + (float)c.p4 * 65536.0f;',
+  '  v1 = ((float)c.p3 * v1 * v1 / 524288.0f + (float)c.p2 * v1) / 524288.0f;',
+  '  v1 = (1.0f + v1 / 32768.0f) * (float)c.p1; if (v1 == 0.0f) return false;',
+  '  float p = 1048576.0f - (float)rawP; p = (p - v2 / 4096.0f) * 6250.0f / v1;',
+  '  v1 = (float)c.p9 * p * p / 2147483648.0f; v2 = p * (float)c.p8 / 32768.0f;',
+  '  pressureHpa = (p + (v1 + v2 + (float)c.p7) / 16.0f) / 100.0f;',
+  '  return true;',
+  '}',
+]
+
+/**
+ * AHT20 and AHT21: one command starts a conversion (0xAC 0x33 0x00) and, 80 ms
+ * or more later, six bytes hold a status byte and two 20-bit readings.
+ */
+const AHT2X_HELPER_CPP: readonly string[] = [
+  '// AHT20 / AHT21 temperature and humidity over the shared I2C bus.',
+  'static bool _ahtBegin(uint8_t addr) {',
+  '  Wire.beginTransmission(addr); Wire.write(0xBE); Wire.write(0x08); Wire.write(0x00); return Wire.endTransmission() == 0;',
+  '}',
+  'static bool _ahtStart(uint8_t addr) {',
+  '  Wire.beginTransmission(addr); Wire.write(0xAC); Wire.write(0x33); Wire.write(0x00); return Wire.endTransmission() == 0;',
+  '}',
+  'static bool _ahtRead(uint8_t addr, float &temperature, float &humidity) {',
+  '  if (Wire.requestFrom((int)addr, 6) != 6) return false;',
+  '  uint8_t b[6]; for (uint8_t i = 0; i < 6; ++i) b[i] = Wire.read();',
+  '  if (b[0] & 0x80) return false;  // still converting',
+  '  uint32_t rawH = ((uint32_t)b[1] << 12) | ((uint32_t)b[2] << 4) | (b[3] >> 4);',
+  '  uint32_t rawT = ((uint32_t)(b[3] & 0x0F) << 16) | ((uint32_t)b[4] << 8) | b[5];',
+  '  humidity = (float)rawH * 100.0f / 1048576.0f;',
+  '  temperature = (float)rawT * 200.0f / 1048576.0f - 50.0f;',
+  '  return true;',
+  '}',
+]
+
+/** Sensirion's reply to every SHT3x and SHT4x read: two 16-bit words, each followed by its CRC-8. */
+const SHT_READ_HELPER_CPP: readonly string[] = [
+  '// Sensirion CRC-8: polynomial 0x31, start 0xFF, over each two-byte word.',
+  'static uint8_t _shtCrc(const uint8_t *data) {',
+  '  uint8_t crc = 0xFF;',
+  '  for (uint8_t i = 0; i < 2; ++i) {',
+  '    crc ^= data[i];',
+  '    for (uint8_t bit = 0; bit < 8; ++bit) crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x31) : (uint8_t)(crc << 1);',
+  '  }',
+  '  return crc;',
+  '}',
+  'static bool _shtReadWords(uint8_t addr, uint16_t &first, uint16_t &second) {',
+  '  if (Wire.requestFrom((int)addr, 6) != 6) return false;',
+  '  uint8_t b[6]; for (uint8_t i = 0; i < 6; ++i) b[i] = Wire.read();',
+  '  if (_shtCrc(b) != b[2] || _shtCrc(b + 3) != b[5]) return false;',
+  '  first = ((uint16_t)b[0] << 8) | b[1]; second = ((uint16_t)b[3] << 8) | b[4];',
+  '  return true;',
+  '}',
+]
+
+/** SHT30, SHT31 and SHT35: single shot, high repeatability, no clock stretching (0x2400), ready in 15 ms. */
+const SHT3X_HELPER_CPP: readonly string[] = [
+  '// SHT3x temperature and humidity over the shared I2C bus.',
+  'static bool _sht3Start(uint8_t addr) {',
+  '  Wire.beginTransmission(addr); Wire.write(0x24); Wire.write(0x00); return Wire.endTransmission() == 0;',
+  '}',
+  'static bool _sht3Read(uint8_t addr, float &temperature, float &humidity) {',
+  '  uint16_t rawT = 0, rawH = 0; if (!_shtReadWords(addr, rawT, rawH)) return false;',
+  '  temperature = -45.0f + 175.0f * (float)rawT / 65535.0f;',
+  '  humidity = 100.0f * (float)rawH / 65535.0f;',
+  '  return true;',
+  '}',
+]
+
+/** SHT40, SHT41 and SHT45: high-precision measurement (0xFD), ready in 10 ms. */
+const SHT4X_HELPER_CPP: readonly string[] = [
+  '// SHT4x temperature and humidity over the shared I2C bus.',
+  'static bool _sht4Start(uint8_t addr) {',
+  '  Wire.beginTransmission(addr); Wire.write(0xFD); return Wire.endTransmission() == 0;',
+  '}',
+  'static bool _sht4Read(uint8_t addr, float &temperature, float &humidity) {',
+  '  uint16_t rawT = 0, rawH = 0; if (!_shtReadWords(addr, rawT, rawH)) return false;',
+  '  temperature = -45.0f + 175.0f * (float)rawT / 65535.0f;',
+  '  humidity = constrain(-6.0f + 125.0f * (float)rawH / 65535.0f, 0.0f, 100.0f);',
+  '  return true;',
+  '}',
+]
+
+/** The driver a node's part is read with; null for an unknown part or chip. */
+export function environmentDriver(props: Record<string, unknown>): EnvironmentDriver | null {
+  const device = environmentSensorSpec(props.partId)?.device
+  return device ? ENVIRONMENT_DRIVER_BY_DEVICE[device] ?? null : null
+}
+
+function driversOf(sensors: readonly Record<string, unknown>[]): Set<EnvironmentDriver> {
+  return new Set(sensors.flatMap((props) => {
+    const driver = environmentDriver(props)
+    return driver ? [driver] : []
+  }))
+}
+
+/** Struct forward declarations for the sensors a sketch reads, ahead of the hoisted prototypes. */
+export function environmentSensorForwardsCpp(sensors: readonly Record<string, unknown>[]): string[] {
+  const drivers = driversOf(sensors)
+  return [
+    ...(drivers.has('bme280') ? [ENVIRONMENT_SENSOR_CPP_FORWARD] : []),
+    ...(drivers.has('bmp280') ? [BMP280_FORWARD_CPP] : []),
+  ]
+}
+
+/**
+ * The driver code for exactly the chips a sketch reads, as whole blocks. A
+ * generator that gathers helpers from each node keeps them as a set of
+ * blocks, so the Sensirion read the SHT3x and SHT4x share is a block of its
+ * own and is emitted once when a sketch has both.
+ */
+export function environmentSensorHelperBlocksCpp(sensors: readonly Record<string, unknown>[]): string[] {
+  const drivers = driversOf(sensors)
+  return [
+    ...(drivers.has('bme280') ? [ENVIRONMENT_SENSOR_HELPER_CPP] : []),
+    ...(drivers.has('bmp280') ? [BMP280_HELPER_CPP] : []),
+    ...(drivers.has('aht2x') ? [AHT2X_HELPER_CPP] : []),
+    ...(drivers.has('sht3x') || drivers.has('sht4x') ? [SHT_READ_HELPER_CPP] : []),
+    ...(drivers.has('sht3x') ? [SHT3X_HELPER_CPP] : []),
+    ...(drivers.has('sht4x') ? [SHT4X_HELPER_CPP] : []),
+  ].map((block) => block.join('\n'))
+}
+
+/** The struct forward declarations the given helper blocks need. */
+export function environmentSensorForwardsForHelpersCpp(helpers: readonly string[]): string[] {
+  return [
+    ...(helpers.some((block) => block.includes('struct _Bme280Calibration {')) ? [ENVIRONMENT_SENSOR_CPP_FORWARD] : []),
+    ...(helpers.some((block) => block.includes('struct _Bmp280Calibration {')) ? [BMP280_FORWARD_CPP] : []),
+  ]
+}
+
+/** How often the sensor is read: the BME280's and BMP280's standby time, and ample for a single-shot chip. */
 const ENVIRONMENT_READ_INTERVAL_MS = 1000
+
+/**
+ * A chip that converts on command: each pass reads the conversion the pass
+ * before started, then starts the next, so the sketch never waits on the chip.
+ */
+function singleShotLoopCpp(
+  id: string, address: string, prefix: '_aht' | '_sht3' | '_sht4', begin: string | null,
+  local: (port: 'temperature' | 'humidity' | 'pressure') => string,
+): string[] {
+  const started = `_envStarted_${id}`
+  return [
+    `  static bool _envRead_${id} = false;`,
+    ...(begin ? [`  static bool _envReady_${id} = false;`] : []),
+    `  static bool ${started} = false;`,
+    `  static uint32_t _envAt_${id} = 0;`,
+    `  static float _envT_${id} = 0.0f;`,
+    `  static float _envH_${id} = 0.0f;`,
+    `  if (!_envRead_${id} || (uint32_t)(millis() - _envAt_${id}) >= ${ENVIRONMENT_READ_INTERVAL_MS}u) {`,
+    `    _envRead_${id} = true; _envAt_${id} = millis();`,
+    `    if (${started} && !${prefix}Read(${address}, _envT_${id}, _envH_${id})) { _envT_${id} = 0.0f; _envH_${id} = 0.0f;${begin ? ` _envReady_${id} = false;` : ''} }`,
+    ...(begin
+      ? [
+          // A pass that initialises the chip leaves it 1 s to settle before the first conversion.
+          `    if (!_envReady_${id}) { _envReady_${id} = ${begin}(${address}); ${started} = false; }`,
+          `    else ${started} = ${prefix}Start(${address});`,
+        ]
+      : [`    ${started} = ${prefix}Start(${address});`]),
+    `  }`,
+    `  float ${local('temperature')} = _envT_${id}, ${local('humidity')} = _envH_${id}, ${local('pressure')} = 0.0f;`,
+  ]
+}
 
 export function environmentAddressCpp(props: Record<string, unknown>): string {
   const spec = environmentSensorSpec(props.partId)
@@ -90,6 +300,28 @@ export function environmentSensorLoopCpp(
   local: (port: 'temperature' | 'humidity' | 'pressure') => string,
 ): string[] {
   const address = environmentAddressCpp(props)
+  const driver = environmentDriver(props)
+  if (driver === 'aht2x') return singleShotLoopCpp(id, address, '_aht', '_ahtBegin', local)
+  if (driver === 'sht3x') return singleShotLoopCpp(id, address, '_sht3', null, local)
+  if (driver === 'sht4x') return singleShotLoopCpp(id, address, '_sht4', null, local)
+  if (driver === 'bmp280') {
+    return [
+      `  static _Bmp280Calibration _bmpCal_${id} = {};`,
+      `  static bool _bmpReady_${id} = false;`,
+      `  static bool _bmpRead_${id} = false;`,
+      `  static uint32_t _bmpAt_${id} = 0;`,
+      `  static float _bmpT_${id} = 0.0f;`,
+      `  static float _bmpP_${id} = 0.0f;`,
+      `  if (!_bmpRead_${id} || (uint32_t)(millis() - _bmpAt_${id}) >= ${ENVIRONMENT_READ_INTERVAL_MS}u) {`,
+      `    _bmpRead_${id} = true; _bmpAt_${id} = millis();`,
+      `    if (!_bmpReady_${id}) _bmpReady_${id} = _bmpBegin(${address}, _bmpCal_${id});`,
+      `    if (!_bmpReady_${id} || !_bmpMeasure(${address}, _bmpCal_${id}, _bmpT_${id}, _bmpP_${id})) {`,
+      `      _bmpReady_${id} = false; _bmpT_${id} = 0.0f; _bmpP_${id} = 0.0f;`,
+      `    }`,
+      `  }`,
+      `  float ${local('temperature')} = _bmpT_${id}, ${local('humidity')} = 0.0f, ${local('pressure')} = _bmpP_${id};`,
+    ]
+  }
   // The sensor is set to convert once a second (standby 1000 ms in
   // `_bmeBegin`), so reading it every frame fetched the same sample about
   // sixty times and ran the float compensation each time. Read at the rate it

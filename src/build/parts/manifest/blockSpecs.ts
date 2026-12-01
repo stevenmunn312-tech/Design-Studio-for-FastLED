@@ -216,10 +216,12 @@ export const PART_BLOCK_SPECS = {
     ...i2cAddresses,
     temperatureMinC: num(),
     temperatureMaxC: num(),
-    humidityMinPercent: num({ min: 0, max: 100 }),
-    humidityMaxPercent: num({ min: 0, max: 100 }),
-    pressureMinHpa: positive(),
-    pressureMaxHpa: positive(),
+    // A quantity the chip does not measure leaves both of its limits out
+    // (`environmentSensorBlockIssue` checks them against the chip).
+    humidityMinPercent: opt(num({ min: 0, max: 100 })),
+    humidityMaxPercent: opt(num({ min: 0, max: 100 })),
+    pressureMinHpa: opt(positive()),
+    pressureMaxHpa: opt(positive()),
   }),
   motionVectorSensor: obj({
     device: str({ nonEmpty: true }),

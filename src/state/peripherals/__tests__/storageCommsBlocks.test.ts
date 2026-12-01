@@ -70,8 +70,9 @@ describe('the five types are open to downloaded parts', () => {
   it('names the chip each type\'s code can drive, where code is chosen by chip', () => {
     expect(partTypeById('RtcModule')).toMatchObject({ deviceField: 'device', devices: ['DS3231'] })
     expect(partTypeById('DFPlayerOutput')).toMatchObject({ deviceField: 'device', devices: ['DFPlayer'] })
-    expect(partTypeById('DmxTransceiver')).toMatchObject({ deviceField: 'device', devices: ['MAX485'] })
-    expect(partTypeById('MidiInterface')).toMatchObject({ deviceField: 'device', devices: ['H11L1MS'] })
+    // The chip the driver was written for, then the ones that share its pins and protocol.
+    expect(partTypeById('DmxTransceiver')).toMatchObject({ deviceField: 'device', devices: ['MAX485', 'MAX3485', 'SP3485', 'SN75176'] })
+    expect(partTypeById('MidiInterface')).toMatchObject({ deviceField: 'device', devices: ['H11L1MS', 'H11L1', '6N138', '6N137'] })
     // The SD card's firmware is the same for every module: no chip to select.
     expect(partTypeById('SDCard')!.devices).toBeUndefined()
   })

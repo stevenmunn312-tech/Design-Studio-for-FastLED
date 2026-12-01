@@ -5,6 +5,18 @@ export const BME280_PART_ID = 'adafruit-bme280-environment-sensor'
 export const BME280_DEFAULT_ADDRESS = 0x77
 export const BME280_ADDRESSES = [0x76, 0x77] as const
 
+export {
+  ENVIRONMENT_DRIVER_BY_DEVICE, ENVIRONMENT_SENSOR_DEVICES, environmentSensorBlockIssue, type EnvironmentDriver,
+} from './environmentDevices'
+
+/** Which of the three quantities a block measures. Temperature always. */
+export function environmentMeasures(spec: PartEnvironmentSensorSpec | null): { humidity: boolean; pressure: boolean } {
+  return {
+    humidity: spec?.humidityMinPercent !== undefined && spec.humidityMaxPercent !== undefined,
+    pressure: spec?.pressureMinHpa !== undefined && spec.pressureMaxHpa !== undefined,
+  }
+}
+
 /** The part's environment block; `null` for an unknown part (a missing id is the default part). */
 export function environmentSensorSpec(partId: unknown): PartEnvironmentSensorSpec | null {
   return partById(partIdOrDefault(partId, BME280_PART_ID))?.environmentSensor ?? null
@@ -39,7 +51,9 @@ export function environmentPreviewDefaults(partId: unknown): EnvironmentReading 
   return {
     temperature: (22 - spec.temperatureMinC) / (spec.temperatureMaxC - spec.temperatureMinC),
     humidity: 0.5,
-    pressure: (1013.25 - spec.pressureMinHpa) / (spec.pressureMaxHpa - spec.pressureMinHpa),
+    pressure: spec.pressureMinHpa !== undefined && spec.pressureMaxHpa !== undefined
+      ? (1013.25 - spec.pressureMinHpa) / (spec.pressureMaxHpa - spec.pressureMinHpa)
+      : 0.5,
   }
 }
 
@@ -61,7 +75,10 @@ export function environmentPreviewReading(
   }
   return {
     temperature: scaled(temperature, spec.temperatureMinC, spec.temperatureMaxC),
-    humidity: scaled(humidity, spec.humidityMinPercent, spec.humidityMaxPercent),
-    pressure: scaled(pressure, spec.pressureMinHpa, spec.pressureMaxHpa),
+    // A quantity the chip does not measure reads 0, as it does in the sketch.
+    humidity: spec.humidityMinPercent !== undefined && spec.humidityMaxPercent !== undefined
+      ? scaled(humidity, spec.humidityMinPercent, spec.humidityMaxPercent) : 0,
+    pressure: spec.pressureMinHpa !== undefined && spec.pressureMaxHpa !== undefined
+      ? scaled(pressure, spec.pressureMinHpa, spec.pressureMaxHpa) : 0,
   }
 }

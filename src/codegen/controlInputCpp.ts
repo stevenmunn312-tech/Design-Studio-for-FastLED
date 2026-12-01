@@ -8,7 +8,8 @@ import { presenceSensorLoopCpp, presenceSensorSetupCpp, PRESENCE_SENSOR_HELPER_C
 import { LIGHT_SENSOR_HELPER_CPP, lightSensorLoopCpp, lightSensorSetupCpp } from './peripherals/lightSensorCpp'
 import { lightSensorTransport } from '../state/peripherals/lightSensor'
 import { nativeTouchCpp, touchButtonPressedLevel, touchElectrodeSpec } from '../state/peripherals/touchButton'
-import { ENVIRONMENT_SENSOR_HELPER_CPP, environmentSensorLoopCpp } from './peripherals/environmentSensorCpp'
+import { environmentSensorHelperBlocksCpp, environmentSensorLoopCpp } from './peripherals/environmentSensorCpp'
+import { environmentSensorSpec } from '../state/peripherals/environmentSensor'
 import { TEMPERATURE_SENSOR_HELPER_CPP, temperatureSensorLoopCpp } from './peripherals/temperatureSensorCpp'
 import { MOTION_VECTOR_HELPER_CPP, motionVectorLoopCpp, motionVectorSetupCpp } from './peripherals/motionVectorCpp'
 import { TOUCH_PAD_HELPER_CPP, touchPadLoopCpp, touchPadPadsRead, touchPadSetupCpp } from './peripherals/touchPadCpp'
@@ -201,7 +202,7 @@ export function controlInputCpp(
       break
     }
     case 'EnvironmentInput': {
-      setup.push(`  Wire.begin(${sanitizePin(p.sdaPin, 21)}, ${sanitizePin(p.sclPin, 22)});  // BME280 I2C bus`)
+      setup.push(`  Wire.begin(${sanitizePin(p.sdaPin, 21)}, ${sanitizePin(p.sclPin, 22)});  // ${environmentSensorSpec(p.partId)?.device ?? 'BME280'} I2C bus`)
       loop.push(...environmentSensorLoopCpp(p, id, (port) => v(port)))
       outputs.temperature = 'float'
       outputs.humidity = 'float'
@@ -290,7 +291,7 @@ export function controlInputCpp(
       : {}),
     ...(nodeType === 'EncoderInput' && p.debug === true ? { serialDebug: true } : {}),
     ...(nodeType === 'EnvironmentInput'
-      ? { helpers: [ENVIRONMENT_SENSOR_HELPER_CPP.join('\n')], includes: ['#include <Wire.h>'] }
+      ? { helpers: environmentSensorHelperBlocksCpp([p]), includes: ['#include <Wire.h>'] }
       : {}),
     ...(nodeType === ANALOG_SENSOR_NODE_TYPE ? { helpers: [ANALOG_SENSOR_HELPER_CPP.join('\n')] } : {}),
     ...(nodeType === 'TemperatureInput' ? { helpers: [TEMPERATURE_SENSOR_HELPER_CPP.join('\n')] } : {}),

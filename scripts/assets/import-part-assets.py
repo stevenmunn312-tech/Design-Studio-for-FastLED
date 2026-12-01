@@ -139,6 +139,9 @@ def required_manifest_version(manifest: dict) -> int:
     led = manifest.get("ledOutput")
     if isinstance(led, dict) and isinstance(led.get("supplyVolts"), (int, float)) and led["supplyVolts"] > FORMAT_1_MAX_LED_VOLTS:
         return 2
+    environment = manifest.get("environmentSensor")
+    if isinstance(environment, dict) and ("humidityMinPercent" not in environment or "pressureMinHpa" not in environment):
+        return 2
     if "touchElectrode" in manifest:
         return 2
     distance = manifest.get("distanceSensor")
@@ -1505,21 +1508,31 @@ def read_part(part_dir: Path) -> dict | None:
             default_address = int(str(environment.get("defaultI2cAddress") or ""), 16)
         except ValueError:
             addresses, default_address = [], None
-        range_keys = (
-            "temperatureMinC", "temperatureMaxC", "humidityMinPercent",
-            "humidityMaxPercent", "pressureMinHpa", "pressureMaxHpa",
+        # A chip measures temperature and one or both of humidity and pressure. A
+        # range it does not measure is left out whole (a BMP280 has no humidity, an
+        # AHT20 no pressure); the app checks the ranges against the chip
+        # (`environmentSensorBlockIssue`).
+        range_pairs = (
+            ("temperatureMinC", "temperatureMaxC"), ("humidityMinPercent", "humidityMaxPercent"),
+            ("pressureMinHpa", "pressureMaxHpa"),
         )
+
+        def range_ok(low: str, high: str, required: bool) -> bool:
+            if low not in environment and high not in environment:
+                return not required
+            return (isinstance(environment.get(low), (int, float)) and isinstance(environment.get(high), (int, float))
+                    and environment[high] > environment[low])
+
+        present = [key for pair in range_pairs for key in pair if key in environment]
         if (addresses and default_address in addresses
-                and all(isinstance(environment.get(key), (int, float)) for key in range_keys)
-                and environment["temperatureMaxC"] > environment["temperatureMinC"]
-                and environment["humidityMaxPercent"] > environment["humidityMinPercent"]
-                and environment["pressureMaxHpa"] > environment["pressureMinHpa"]):
+                and all(range_ok(low, high, low == "temperatureMinC") for low, high in range_pairs)
+                and ("humidityMinPercent" in environment or "pressureMinHpa" in environment)):
             entry["environmentSensor"] = {
                 "device": environment.get("device") or "",
                 "interface": environment.get("interface") or "I2C",
                 "i2cAddresses": addresses,
                 "defaultI2cAddress": default_address,
-                **{key: environment[key] for key in range_keys},
+                **{key: environment[key] for key in present},
             }
         else:
             print(f"  ! {part_id}: environmentSensor block needs addresses, a default among them and valid measurement ranges — skipped",

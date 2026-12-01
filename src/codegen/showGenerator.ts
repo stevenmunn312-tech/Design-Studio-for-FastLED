@@ -114,7 +114,7 @@ import {
   type ShowControlRouting,
 } from './player/showControlRouting'
 import { controlGraphCpp } from './controlGraph'
-import { ENVIRONMENT_SENSOR_CPP_FORWARD } from './peripherals/environmentSensorCpp'
+import { environmentSensorForwardsCpp } from './peripherals/environmentSensorCpp'
 import { networkSketchCpp } from './peripherals/networkCpp'
 import { wireBeginCpp, withI2cClock } from './peripherals/wireBeginCpp'
 import { powerLimitSetupCpp } from './output/powerLimitCpp'
@@ -1224,7 +1224,7 @@ export function generateShowSketch(
   if (renderers.helpers.includes(LATTICE_HELPER_CPP)) L.push(LATTICE_CPP_FORWARD)
   for (const decl of new Set([...displays.forwards, ...selectionCpp.forwards, ...customDisplays.forwards, ...controlGraph.forwards])) L.push(decl)
   if (stereoVuMeters.length > 0) L.push(STEREO_VU_CPP_FORWARD)
-  if (nodes.some((node) => nodeType(node) === 'EnvironmentInput')) L.push(ENVIRONMENT_SENSOR_CPP_FORWARD)
+  L.push(...environmentSensorForwardsCpp(nodes.filter((node) => nodeType(node) === 'EnvironmentInput').map((node) => node.data.properties as Record<string, unknown>)))
   L.push('')
   L.push(`#define WIDTH    ${width}`)
   L.push(`#define HEIGHT   ${height}`)

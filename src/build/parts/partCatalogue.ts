@@ -428,10 +428,12 @@ export interface PartEnvironmentSensorSpec {
   defaultI2cAddress: number
   temperatureMinC: number
   temperatureMaxC: number
-  humidityMinPercent: number
-  humidityMaxPercent: number
-  pressureMinHpa: number
-  pressureMaxHpa: number
+  /** Absent on a chip with no humidity cell (a BMP280): that output then reads 0. */
+  humidityMinPercent?: number
+  humidityMaxPercent?: number
+  /** Absent on a chip with no barometer (an AHT20, an SHT31): that output then reads 0. */
+  pressureMinHpa?: number
+  pressureMaxHpa?: number
 }
 
 /** Measuring contract carried by a six-axis accelerometer and gyroscope. */

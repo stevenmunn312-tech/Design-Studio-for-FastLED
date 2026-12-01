@@ -219,22 +219,38 @@ pin's capabilities there.
 One small driver per chip inside the existing node, added to that type's
 `devices` list:
 
-| Type | Chips added |
-| --- | --- |
-| `EnvironmentInput` | BMP280, AHT20, SHT31, SHT40, DHT22 (new interface word `dht`) |
-| `LightInput` | TSL2591, VEML7700 |
-| `MotionVectorInput` | LIS3DH, LSM6DS3 |
-| `RtcModule` | DS1307, PCF8523, PCF8563 |
-| `InfoDisplay` | SSD1309 |
-| `TransportDisplay` | ST7735, GC9A01 |
-| `SegmentDisplay` | HT16K33 |
-| `PowerMonitorInput` | INA260 |
-| `TouchPadInput` | CAP1188 |
-| `DistanceInput` | VL53L4CD |
+| Type | Chips | Status |
+| --- | --- | --- |
+| `EnvironmentInput` | BMP280, AHT20, AHT21, SHT30, SHT31, SHT35, SHT40, SHT41, SHT45 | done |
+| `EnvironmentInput` | DHT22 (one-wire timing, new interface word `dht`) | not started |
+| `LightInput` | TSL2591, VEML7700 | not started |
+| `MotionVectorInput` | LIS3DH, LSM6DS3 | not started |
+| `RtcModule` | DS1307, PCF8523, PCF8563 | not started |
+| `InfoDisplay` | SSD1309 | not started |
+| `TransportDisplay` | ST7735, GC9A01 | not started |
+| `SegmentDisplay` | HT16K33 | not started |
+| `PowerMonitorInput` | INA260 | not started |
+| `TouchPadInput` | CAP1188 | not started |
+| `DistanceInput` | VL53L4CD | not started |
 
-Where firmware is identical, list the compatible chip so clones are data only:
-MAX3485 and SP3485, 6N138, ULN2003, LD2410 and LD2410B, HC-SR04P, RCWL-1601,
-JSN-SR04T.
+How the environment family was done, as the pattern for the rest:
+
+- The chip map is a leaf module (`src/state/peripherals/environmentDevices.ts`)
+  that the type registry reads. Names sharing a driver share a protocol.
+- Each driver is its own helper block. A sketch carries only the blocks of the
+  chips it reads, and a block two drivers share (the Sensirion read) is a block
+  of its own, so the show and player generators emit it once.
+- A chip that converts on command reads the last conversion and starts the
+  next on each pass, so the sketch never waits on it.
+- A quantity a chip does not measure leaves its range out of the block. That
+  output reads 0, the node shows no slider for it, and Graph Health names a
+  wire taken from it. Such a block is manifest format 2.
+
+Where firmware is identical the compatible chip is listed, so its parts are
+data only. *(Done.)* Trig/Echo rangers HC-SR04P, RCWL-1601, JSN-SR04T and
+AJ-SR04M; the LD2410 and LD2410B radars; RS-485 transceivers MAX3485, SP3485
+and SN75176; MIDI optocouplers H11L1, 6N138 and 6N137. Not the ULN2003: the
+Darlington node is fixed at eight channels and it has seven.
 
 ## The per-type checklist (applies to B, D, E, F)
 

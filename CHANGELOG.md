@@ -19,6 +19,11 @@ share link, migrating it where a shape has changed.
   that names no product can be set to 5, 12 or 24 V.
 - LED chipsets WS2813, WS2814 (24 V RGBW), WS2818, UCS1903B and UCS2903.
 - A converter that makes a 12 V LED rail from a 24 V supply.
+- Environment Sensor reads a BMP280, AHT20 or AHT21, and the SHT3x and SHT4x
+  families, as well as the BME280.
+- Parts built round compatible chips need no new release: 3.3 V and waterproof
+  Trig/Echo rangers, the LD2410B radar, MAX3485 and SP3485 transceivers, and
+  6N138 MIDI inputs.
 - Choosing a part sets the I2C address it ships on.
 - Touch Button can read a bare electrode (wire, foil or painted pad) on an
   ESP32, S2 or S3's own touch pin, once a library part names one.

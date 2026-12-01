@@ -131,7 +131,7 @@ import {
 import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from '../state/peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import {
-  environmentAddress, environmentAddressOptions, formatEnvironmentAddress,
+  environmentAddress, environmentAddressOptions, environmentMeasures, environmentSensorSpec, formatEnvironmentAddress,
 } from '../state/peripherals/environmentSensor'
 import { motionVectorAddress, motionVectorAddressOptions } from '../state/peripherals/motionVector'
 import { touchPadAddress, touchPadAddressOptions } from '../state/peripherals/touchPad'
@@ -3360,6 +3360,31 @@ function directControlCollisionIssues(nodes: StudioNode[], edges: StudioEdge[]):
  * the bus, which was right while the RTC was the only other I2C part, and
  * stopped being right when a power monitor could sit beside it.
  */
+/**
+ * A wire from an Environment Sensor output its chip does not measure (humidity
+ * on a BMP280, pressure on an AHT20 or SHT31). That output reads 0 for ever,
+ * which looks like a dead sensor, so the wire is named.
+ */
+export function unmeasuredEnvironmentOutputIssues(nodes: readonly StudioNode[], edges: readonly StudioEdge[]): GraphDiagnostic[] {
+  const issues: GraphDiagnostic[] = []
+  for (const sensor of nodes.filter((node) => node.data.nodeType === 'EnvironmentInput')) {
+    const spec = environmentSensorSpec((sensor.data.properties as Record<string, unknown>).partId)
+    if (!spec) continue
+    const measured = environmentMeasures(spec)
+    for (const what of ['humidity', 'pressure'] as const) {
+      if (measured[what] || !edges.some((edge) => edge.source === sensor.id && edge.sourceHandle === what)) continue
+      issues.push({
+        id: `${sensor.id}-unmeasured-${what}`, severity: 'warning', category: 'connection',
+        title: `This sensor does not measure ${what}`,
+        message: `${nodeLabel(sensor)} is ${/^[AEIOU]/.test(spec.device) ? 'an' : 'a'} ${spec.device}, which has no ${what} sensor, so its ${what} output always reads 0.`,
+        fix: `Remove the wire from ${what}, or use a part that measures it (a BME280 measures all three).`,
+        nodeIds: [sensor.id], nodeLabel: nodeLabel(sensor),
+      })
+    }
+  }
+  return issues
+}
+
 function i2cBusValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = []
 
@@ -3441,12 +3466,16 @@ function i2cBusValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
 
   for (const sensor of nodes.filter((node) => node.data.nodeType === 'EnvironmentInput')) {
     const props = sensor.data.properties as Record<string, unknown>
+    const environmentSpec = environmentSensorSpec(props.partId)
     if (environmentAddress(props) !== null) continue
+    const selectable = environmentAddressOptions(props.partId)
     issues.push({
       id: `${sensor.id}-i2c-address`, severity: 'error', category: 'pins',
-      title: 'Environment sensor address is not one its SDO strap can select',
-      message: `${nodeLabel(sensor)} is set to ${String(props.i2cAddress)}, but this BME280 answers only on ${environmentAddressOptions(props.partId).join(', ')}.`,
-      fix: `Choose ${formatEnvironmentAddress(0x77)} with SDO high, or ${formatEnvironmentAddress(0x76)} with SDO tied low.`,
+      title: 'Environment sensor address is not one the part can be set to',
+      message: `${nodeLabel(sensor)} is set to ${String(props.i2cAddress)}, but this ${environmentSpec?.device ?? 'sensor'} answers only on ${selectable.join(', ')}.`,
+      fix: environmentSpec?.device === 'BME280'
+        ? `Choose ${formatEnvironmentAddress(0x77)} with SDO high, or ${formatEnvironmentAddress(0x76)} with SDO tied low.`
+        : `Choose ${selectable.join(' or ')}, whichever the board's address strap is set to.`,
       nodeIds: [sensor.id], nodeLabel: nodeLabel(sensor), propertyKey: 'i2cAddress',
     })
   }
@@ -4672,6 +4701,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...collectedDinMidiValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))
+  diagnostics.push(...unmeasuredEnvironmentOutputIssues(nodes, edges))
   diagnostics.push(...analogSensorRangeIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...stepValueValidationIssues(nodes))
   diagnostics.push(...audioChainValidationIssues(nodes))

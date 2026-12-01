@@ -77,6 +77,7 @@ import {
 import {
   BME280_PART_ID,
   environmentAddress,
+  environmentMeasures,
   environmentSensorSpec,
   formatEnvironmentAddress,
 } from '../state/peripherals/environmentSensor'
@@ -1622,7 +1623,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           && pins.some((pin) => pin.propertyKey === 'sclPin')
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this sensor.`]),
-          ...(address === null ? [`${String(props.i2cAddress)} is not an address this BME280 can select.`] : []),
+          ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${spec.device} can select.`] : []),
         ]
         return {
           ...buildPeripheralItem(node, 'environment-input', entry?.label ?? 'Environment sensor', pins),
@@ -1632,8 +1633,9 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             partId,
             i2cAddress: address === null ? String(props.i2cAddress ?? '') : formatEnvironmentAddress(address),
             temperatureRange: `${spec.temperatureMinC} to ${spec.temperatureMaxC} °C`,
-            humidityRange: `${spec.humidityMinPercent} to ${spec.humidityMaxPercent} % RH`,
-            pressureRange: `${spec.pressureMinHpa} to ${spec.pressureMaxHpa} hPa`,
+            // Only what the chip measures: a BMP280 has no humidity, an AHT20 no pressure.
+            ...(environmentMeasures(spec).humidity ? { humidityRange: `${spec.humidityMinPercent} to ${spec.humidityMaxPercent} % RH` } : {}),
+            ...(environmentMeasures(spec).pressure ? { pressureRange: `${spec.pressureMinHpa} to ${spec.pressureMaxHpa} hPa` } : {}),
           },
           reasons: reasons.length > 0 ? reasons : undefined,
         }

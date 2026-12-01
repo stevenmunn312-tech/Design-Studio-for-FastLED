@@ -601,7 +601,7 @@ export const INPUT_DESCRIPTIONS: Record<string, string> = {
   AnalogSensorInput: 'Reads a one-pin analog sensor in its own unit.',
   PresenceInput: 'Reads a radar presence sensor: someone there, moving or still, and how far away.',
   LightInput: 'Reads relative brightness from an LDR or calibrated lux from a BH1750.',
-  EnvironmentInput: 'Reads calibrated temperature, humidity and barometric pressure from a BME280.',
+  EnvironmentInput: 'Reads temperature, humidity and pressure from a BME280 or similar sensor.',
   TemperatureInput: 'Reads a waterproof DS18B20 probe in degrees Celsius, with a connected flag.',
   MotionVectorInput: 'Reads acceleration and rotation on three axes from an MPU-6050.',
   TouchPadInput: 'Reads twelve capacitive-touch electrodes from an MPR121.',

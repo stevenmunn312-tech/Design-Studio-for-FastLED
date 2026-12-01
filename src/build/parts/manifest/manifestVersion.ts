@@ -49,6 +49,11 @@ export function requiredManifestVersion(manifest: Record<string, unknown>): Requ
   if (isObject(led) && typeof led.supplyVolts === 'number' && led.supplyVolts > FORMAT_1_MAX_LED_VOLTS) {
     return { version: 2, reason: `ledOutput.supplyVolts ${led.supplyVolts}: earlier versions plan 5 V and 12 V rails only` }
   }
+  // Format-1 releases require all three ranges and call a block without one malformed.
+  const environment = manifest.environmentSensor
+  if (isObject(environment) && (environment.humidityMinPercent === undefined || environment.pressureMinHpa === undefined)) {
+    return { version: 2, reason: 'environmentSensor: earlier versions need a humidity and a pressure range' }
+  }
   if (manifest.touchElectrode !== undefined) {
     return { version: 2, reason: 'touchElectrode: earlier versions read every touch part as a module with a digital output' }
   }

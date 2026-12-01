@@ -10,7 +10,7 @@ import {
 } from '../../../state/peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorSpec } from '../../../state/peripherals/digitalSensor'
 import {
-  environmentPreviewDefaults, environmentPreviewKey, environmentPreviewReading,
+  environmentMeasures, environmentPreviewDefaults, environmentPreviewKey, environmentPreviewReading, environmentSensorSpec,
   type EnvironmentReading,
 } from '../../../state/peripherals/environmentSensor'
 import {
@@ -205,7 +205,9 @@ function EnvironmentInputWidget({ nodeId, partId }: { nodeId: string; partId: un
       }}
     />
   )
-  return <>{row('temperature', 1, '°C')}{row('humidity', 0, '%')}{row('pressure', 0, 'hPa')}</>
+  // A slider only for what the part measures; the other output reads 0, as in the sketch.
+  const measures = environmentMeasures(environmentSensorSpec(partId))
+  return <>{row('temperature', 1, '°C')}{measures.humidity && row('humidity', 0, '%')}{measures.pressure && row('pressure', 0, 'hPa')}</>
 }
 
 function MotionVectorInputWidget({ nodeId, partId }: { nodeId: string; partId: unknown }) {

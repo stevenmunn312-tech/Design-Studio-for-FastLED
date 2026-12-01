@@ -129,7 +129,7 @@ import { keypadHelpersFor } from './peripherals/keypadCpp'
 import { MOTION_VECTOR_HELPER_CPP } from './peripherals/motionVectorCpp'
 import { TOUCH_PAD_HELPER_CPP } from './peripherals/touchPadCpp'
 import { lightSensorSetupCpp, LIGHT_SENSOR_HELPER_CPP } from './peripherals/lightSensorCpp'
-import { ENVIRONMENT_SENSOR_CPP_FORWARD, ENVIRONMENT_SENSOR_HELPER_CPP } from './peripherals/environmentSensorCpp'
+import { environmentSensorForwardsCpp, environmentSensorHelperBlocksCpp } from './peripherals/environmentSensorCpp'
 import { lightSensorTransport } from '../state/peripherals/lightSensor'
 import { distanceSensorTransport, i2cDistanceBusPeers } from '../state/peripherals/distanceSensor'
 import { controllerSettings, i2cClockHz, ledPropsWithController } from '../build/controllerSettings'
@@ -1289,7 +1289,7 @@ export function generateCpp(
   if (customDisplays.length > 0) lines.push(CUSTOM_DISPLAY_LVGL_FORWARD)
   if (stereoVuMeters.length > 0) lines.push(STEREO_VU_CPP_FORWARD)
   if (emitRtcHelpers) lines.push(RTC_CPP_FORWARD)
-  if (environmentSensors.length > 0) lines.push(ENVIRONMENT_SENSOR_CPP_FORWARD)
+  lines.push(...environmentSensorForwardsCpp(environmentSensors.map((n) => n.data.properties as Record<string, unknown>)))
   lines.push(``)
   if (ss) {
     lines.push(`#define SS       ${supersample}          // supersample factor: render at SS×, downscale`)
@@ -1629,7 +1629,8 @@ export function generateCpp(
   if (presenceSensors.length > 0) lines.push(...PRESENCE_SENSOR_HELPER_CPP)
   if (needsDmx512) lines.push(...DMX_RECEIVER_HELPER_CPP)
   if (digitalLightSensors.length > 0) lines.push(...LIGHT_SENSOR_HELPER_CPP)
-  if (environmentSensors.length > 0) lines.push(...ENVIRONMENT_SENSOR_HELPER_CPP)
+  // Only the chips this sketch reads: a BMP280 alone carries no humidity code.
+  lines.push(...environmentSensorHelperBlocksCpp(environmentSensors.map((n) => n.data.properties as Record<string, unknown>)).flatMap((block) => block.split('\n')))
   if (temperatureSensors.length > 0) lines.push(...TEMPERATURE_SENSOR_HELPER_CPP)
   if (pulseDistanceSensors.length > 0) lines.push(...DISTANCE_SENSOR_HELPER_CPP)
   if (analogSensors.length > 0) lines.push(...ANALOG_SENSOR_HELPER_CPP)

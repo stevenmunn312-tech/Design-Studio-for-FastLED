@@ -338,8 +338,8 @@ def test_an_ledoutput_block_names_only_known_keys(importer, vocabulary):
     ({"distanceSensor": {"interface": "Trig/Echo"}}, 1),
     ({"distanceSensor": {"interface": "Trig/Echo", "echoVolts": 3.3}}, 2),
     ({"distanceSensor": {"interface": "I2C", "i2cAddresses": [0x29], "defaultI2cAddress": 0x29}}, 1),
-    ({"environmentSensor": {"i2cAddresses": [0x76, 0x77], "defaultI2cAddress": 0x77}}, 1),
-    ({"environmentSensor": {"i2cAddresses": [0x76, 0x77], "defaultI2cAddress": 0x76}}, 2),
+    ({"environmentSensor": {"i2cAddresses": [0x76, 0x77], "defaultI2cAddress": 0x77, "humidityMinPercent": 0, "pressureMinHpa": 300}}, 1),
+    ({"environmentSensor": {"i2cAddresses": [0x76, 0x77], "defaultI2cAddress": 0x76, "humidityMinPercent": 0, "pressureMinHpa": 300}}, 2),    # A chip with no barometer, or none for humidity: format-1 releases demand both ranges.    ({"environmentSensor": {"i2cAddresses": [0x38], "defaultI2cAddress": 0x38, "humidityMinPercent": 0}}, 2),    ({"environmentSensor": {"i2cAddresses": [0x77], "defaultI2cAddress": 0x77, "pressureMinHpa": 300}}, 2),
     # An address the node default cannot reach falls back to the part's own in every release.
     ({"lightSensor": {"i2cAddresses": [0x10], "defaultI2cAddress": 0x10}}, 1),
     ({"motionSensor": {"activeLevel": "high", "supplyVolts": 5}}, 1),
