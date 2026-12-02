@@ -20,6 +20,7 @@
 // than emitting a display that quietly shows nothing.
 
 import { controlReferenceCpp } from '../controlGraph'
+import { i2cBusBehind } from '../peripherals/pinProvidersCpp'
 import { infoLayoutForKind, type InfoDisplayLayout } from '../../state/displays/infoDisplay'
 import {
   DISPLAY_SOURCE_LABELS, DISPLAY_SOURCE_NODE_TYPES, type DisplaySignalKind,
@@ -36,7 +37,10 @@ import { shownDesignId,
   asTransportDisplayLayout, transportLayoutForKind, type TransportDisplayLayout,
 } from '../../state/displays/transportDisplay'
 import { asTftRotation, PARALLEL_TOUCH_ELECTRODES, type TftController, type TftRotation } from '../../state/displays/tftSurface'
-import { segmentModeForKind, segmentControllerFor, segmentControllerIsI2c, clampSegmentBrightness, type SegmentDisplayMode } from '../../state/displays/segmentDisplay'
+import {
+  segmentModeForKind, segmentControllerFor, segmentControllerIsI2c, segmentI2cAddress, SEGMENT_I2C_ADDRESSES, clampSegmentBrightness,
+  type SegmentDisplayMode,
+} from '../../state/displays/segmentDisplay'
 import { displayHasTouch, partById } from '../../build/parts/partCatalogue'
 import { emittedTouchBounds } from '../../state/displays/transportTouch'
 import type { PlayerControlDestination } from '../../state/player/playerControlAssignments'
@@ -68,10 +72,16 @@ export interface PlayerInfoDisplay {
   resetPin: number
   sckPin: number
   mosiPin: number
-  /** I2C only: the pins the sketch starts `Wire` on, and the module's strap. */
+  /**
+   * I2C only: the pins the sketch starts `Wire` on, and the module's strap.
+   * Behind an I2C multiplexer the pins are the multiplexer's: the panel keeps
+   * pin properties it does not use.
+   */
   sdaPin: number
   sclPin: number
   address: number
+  /** I2C only: the multiplexer channel the panel is behind, opened ahead of its lines. */
+  i2cBus?: { address: number; select: string }
   /** The glass this module has, which is what its layout resolves against. */
   width: number
   height: number
@@ -90,15 +100,31 @@ export interface PlayerInfoDisplay {
   sources: Record<string, string>
 }
 
+/**
+ * The displays that need the I2C bus started, with the pins to start it on:
+ * every I2C OLED, then every I2C segment module. The first one names the pins;
+ * validation refuses two that disagree.
+ */
+export function i2cDisplayBusPins(displays: Pick<PlayerDisplays, 'info' | 'segment'>): { sdaPin: number; sclPin: number }[] {
+  return [
+    ...displays.info.filter((display) => display.transport === 'i2c'),
+    ...displays.segment.filter((display) => display.controller === 'HT16K33'),
+  ].map((display) => ({ sdaPin: display.sdaPin ?? 21, sclPin: display.sclPin ?? 22 }))
+}
+
 export interface PlayerSegmentDisplay {
   id: string
   partId: string
-  controller: 'TM1637' | 'MAX7219'
+  controller: 'TM1637' | 'MAX7219' | 'HT16K33'
   digits: number
   mode: SegmentDisplayMode
   clkPin: number
+  /** DIO on a TM1637, DIN on a MAX7219, the I2C address on an HT16K33. */
   dataPin: number
   csPin: number
+  /** An I2C module only: the pins the sketch starts `Wire` on. */
+  sdaPin?: number
+  sclPin?: number
   brightness: number
   showColon: boolean
   enabled: boolean
@@ -447,20 +473,24 @@ export function playerDisplaysFromGraph(
           volume: expressions.volume,
         }
         : {}
+      const transport = oledTransportForProps(props)
+      const bus = transport === 'i2c' ? i2cBusBehind(nodes as never, node as never) : null
+      const busPins = bus ? bus.multiplexer.data.properties as Record<string, unknown> : props
       info.push({
         id: node.id,
         partId,
         controller: controller?.id ?? OLED_CONTROLLERS.SH1106.id,
         layout: kind ? infoLayoutForKind(kind) : 'Waiting',
-        transport: oledTransportForProps(props),
+        transport,
         csPin: intProp(props.csPin, 5),
         dcPin: intProp(props.dcPin, 16),
         resetPin: intProp(props.resetPin, 17),
         sckPin: intProp(props.sckPin, 18),
         mosiPin: intProp(props.mosiPin, 23),
-        sdaPin: intProp(props.sdaPin, 21),
-        sclPin: intProp(props.sclPin, 22),
+        sdaPin: intProp(busPins.sdaPin, 21),
+        sclPin: intProp(busPins.sclPin, 22),
         address: asOledAddress(props.i2cAddress),
+        ...(bus ? { i2cBus: { address: bus.address, select: bus.select } } : {}),
         width: controller?.width ?? OLED_CONTROLLERS.SH1106.width,
         height: controller?.height ?? OLED_CONTROLLERS.SH1106.height,
         columnOffset: controller?.columnOffset ?? 0,
@@ -574,8 +604,7 @@ export function playerDisplaysFromGraph(
     if (node.data.nodeType === 'SegmentDisplay') {
       const partId = String(props.partId ?? 'tm1637-4digit-display')
       const controller = segmentControllerFor(partById(partId)?.display?.controller)
-      // An I2C segment module is driven by the ordinary sketch only; validation says so.
-      if (segmentControllerIsI2c(controller)) continue
+      const isI2c = segmentControllerIsI2c(controller)
       const isMax = controller.id === 'MAX7219'
       const kind = resolveDisplayKind(node.id, edges, byId, unresolved, kinds, sourceIds, ledStatusFor, clockFor)
       // A segment module reads one number, and which number is the kind:
@@ -586,12 +615,15 @@ export function playerDisplaysFromGraph(
       segment.push({
         id: node.id,
         partId,
-        controller: isMax ? 'MAX7219' : 'TM1637',
+        controller: isI2c ? 'HT16K33' : isMax ? 'MAX7219' : 'TM1637',
         digits: controller.digits,
         mode: kind ? segmentModeForKind(kind) : 'Waiting',
         clkPin: intProp(props.clkPin, 18),
-        dataPin: isMax ? intProp(props.dinPin, 19) : intProp(props.dioPin, 19),
+        // An I2C module has no data pin: the field carries its address.
+        dataPin: isI2c ? segmentI2cAddress(props) ?? SEGMENT_I2C_ADDRESSES[0]
+          : isMax ? intProp(props.dinPin, 19) : intProp(props.dioPin, 19),
         csPin: intProp(props.csPin, 21),
+        ...(isI2c ? { sdaPin: intProp(props.sdaPin, 21), sclPin: intProp(props.sclPin, 22) } : {}),
         brightness: clampSegmentBrightness(props.brightness, controller),
         showColon: props.showColon !== false && controller.hasColon,
         enabled: props.enabled !== false,

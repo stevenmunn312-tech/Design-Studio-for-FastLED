@@ -413,7 +413,13 @@ export function controlGraphCpp(
     helpers: [...helpers],
     forwards,
     includes: [...includes],
-    globals: [...ir.globals, ...i2cMultiplexerGlobals, ...gpioExpanderCpp.globals, ...adcExpanderCpp.globals],
+    // Whole blocks, never lines: a caller that dedupes what it is handed
+    // would otherwise fold every closing brace into one.
+    globals: [
+      ...ir.globals,
+      ...[i2cMultiplexerGlobals, gpioExpanderCpp.globals, adcExpanderCpp.globals]
+        .filter((block) => block.length > 0).map((block) => block.join('\n')),
+    ],
     loop: [
       ...gpioExpanderCpp.poll, ...adcExpanderCpp.poll,
       ...ir.sample, ...(needsTime ? [`  float _controlTime = ${timeExpr};`] : []), ...loop,

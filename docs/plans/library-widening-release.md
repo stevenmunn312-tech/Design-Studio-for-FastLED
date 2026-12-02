@@ -249,8 +249,9 @@ pin's capabilities there.
   output latch first. A part reads and writes through `digitalReadCpp` and
   `digitalWriteCpp` (`src/codegen/hardwarePins.ts`).
 - The unresolved-node gate takes `{ expanderPins: true }` from the ordinary
-  sketch and from a show. A music-player build holds the part as before, and
-  Graph Health says why.
+  sketch and from a show. A music-player build does not go through the gate
+  for its controls at all: it reads them through the control graph, which
+  reads a provider.
 - The pin picker offers "Controller pin" or an expander on the same board,
   then the chip's own pin names, with taken and output-only pins disabled.
 - A board change never moves a pin that is on an expander.
@@ -278,11 +279,12 @@ Not done in E1:
   of the parts. The same pass fixed a part with only some lines on a provider
   drawing its remaining controller wires to the wrong pads.
 - The expander's interrupt pins are not used; inputs are polled each frame.
-- *(Done since, for a show.)* A show reads an expander's inputs, an ADC and
-  a part or OLED behind a multiplexer, through its control graph
-  (`controlGraphCpp`, `pinProvidersCpp.ts`). A music-player build reads none
-  of them: its control graph is the same code, but its transport controls
-  and displays read pins by other paths that take no reference yet.
+- *(Done since.)* A show and a music-player build read an expander's
+  inputs, an ADC and a part or OLED behind a multiplexer, through the control
+  graph they share (`controlGraphCpp`, `pinProvidersCpp.ts`). A resolved OLED
+  carries its channel (`PlayerInfoDisplay.i2cBus`), so each generator opens
+  it. The player's older direct bindings (`playerControlsFromGraph`, used
+  only without a control graph) still read controller pins only.
 - The power plan does not count the expander's own draw.
 - Nothing is bench verified.
 
@@ -315,7 +317,6 @@ Not done in E2:
   axes need not be on the same one. The switch is in `EXPANDER_CONSUMERS`.
 - Differential inputs, the programmable gain and the alert pin.
 - The Debug node's analog probe reads a controller pin only.
-- Music-player builds.
 - Nothing is bench verified.
 
 **E3, the I2C multiplexer: done.**
@@ -352,8 +353,7 @@ Not done in E3:
   poll before the walk, a flush after it, the clock's serial commands), so
   each needs its channel opened at those places too.
 - A multiplexer behind a multiplexer, and the chip's reset pin.
-- Music-player builds; a drawn wire in the Build Diagram from a part to its
-  channel's pads.
+- A drawn wire in the Build Diagram from a part to its channel's pads.
 - The Debug node's I2C scan sees the controller bus only.
 - Nothing is bench verified.
 
@@ -483,9 +483,10 @@ most of the work:
   controller in `SEGMENT_CONTROLLERS`, four digits and a colon like a TM1637,
   and reuses its glyph bytes.
 
-Not done: a show or music-player build does not drive an I2C segment display
-(Graph Health says so) and reads a DHT22 without having been compiled that
-way. The DHT11 (whole-degree bytes, 18 ms start) has no driver. The HT16K33's
+A show and a music-player build drive the HT16K33 too: `playerDisplaysFromGraph`
+resolves it with its address and bus pins, and `i2cDisplayBusPins` starts the
+bus for it. Not done: a show or music-player build reads a DHT22 without
+having been compiled that way. The DHT11 (whole-degree bytes, 18 ms start) has no driver. The HT16K33's
 blink rate and its 8-digit and 14-segment boards are not driven, and it cannot
 sit behind an I2C multiplexer, though it shares the multiplexer's address
 range. Nothing is bench verified.

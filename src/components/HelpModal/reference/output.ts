@@ -391,7 +391,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
   SegmentDisplay: {
     overview: [
       '7-Segment Display is a separate numeric readout: a TM1637 with four digits and a colon, or a MAX7219 with eight digits. Wire a Display output in and the source decides the digits.',
-      'An HT16K33 backpack from the parts library works here too: four digits and a colon on the I2C bus, with SDA, SCL and an address in place of its own two pins. It runs in an ordinary sketch.',
+      'An HT16K33 backpack from the parts library works here too: four digits and a colon on the I2C bus, with SDA, SCL and an address in place of its own two pins.',
       'Clock shows the time, Music Player the elapsed time, Pattern Slideshow the pattern number, an LED output its brightness in percent, and Power Monitor the amps (or amps and watts on eight digits). Unwired, it shows dashes.',
     ],
     steps: [

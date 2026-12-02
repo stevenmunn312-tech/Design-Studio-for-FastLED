@@ -43,7 +43,7 @@ share link, migrating it where a shape has changed.
 - Environment Sensor reads a DHT22 or AM2302 from the parts library, on one
   data pin in place of the I2C bus. 7-Segment Display drives an HT16K33
   four-digit I2C backpack. Experimental: neither has been run on the bench
-  yet, and the HT16K33 runs in an ordinary sketch only.
+  yet.
 - Clock reads more clock modules from the parts library: DS1307, PCF8523 and
   PCF8563 beside the DS3231. The time source that reads one is now called
   Clock module; projects saved with it set to DS3231 open unchanged.
@@ -59,9 +59,10 @@ share link, migrating it where a shape has changed.
   setting in the Hardware tab. It needs a multiplexer part from the parts
   library and runs in an ordinary sketch. Experimental: no multiplexer has
   been run on the bench yet.
-- A Pattern Slideshow build now reads parts on a GPIO Expander, an ADC
-  Expander or an I2C Multiplexer channel, the show's OLED included. A Music
-  Player build does not yet, and Graph Health says so.
+- Pattern Slideshow and Music Player builds now read parts on a GPIO
+  Expander, an ADC Expander or an I2C Multiplexer channel, their OLED
+  included, and drive an HT16K33 7-segment backpack. Before, only an
+  ordinary sketch did.
 - ADC Expander: an ADS1115 or ADS1015 board on the I2C bus gives the
   controller four more analog inputs. A Potentiometer, Analog Sensor or
   analog Light Sensor can be moved onto one in the Hardware tab. It needs an

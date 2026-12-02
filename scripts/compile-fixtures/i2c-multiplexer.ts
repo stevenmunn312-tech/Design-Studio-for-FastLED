@@ -10,6 +10,10 @@
  * multiplexer, a touch module on a GPIO expander steps the longest hold, and
  * a knob on an external ADC sets the shortest.
  *
+ * `player-providers`: a Music Player with a Brightness Down button on the
+ * expander, a brightness knob on the ADC, its OLED behind the multiplexer and
+ * an HT16K33 7-segment backpack showing the elapsed time on the same bus.
+ *
  * No provider part is bundled, so the sketches register test parts for their run.
  */
 import { createHash } from 'node:crypto'
@@ -17,6 +21,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { generateCpp } from '../../src/codegen/cppGenerator'
 import { generateShowSketch } from '../../src/codegen/showGenerator'
+import { buildShowPlayer } from '../../src/utils/showUpload'
+import { intervalControlFixture } from '../../src/test-utils/intervalControlFixture'
+import { singleButtonRow } from '../../src/state/player/buttonBank'
 import { registerParts } from '../../src/build/parts/partCatalogue'
 import type { PartManifest } from '../../src/build/parts/manifest/partManifest'
 import { PART_MANIFEST_VERSION } from '../../src/build/parts/manifest/vocabulary'
@@ -43,7 +50,13 @@ registerParts([{
   sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
   dimensionsMm: { width: 18, height: 28 }, pinLabelsLeftToRight: ['VDD', 'GND', 'SCL', 'SDA'], supplyRail: 'v3v3',
   adcExpander: { device: 'ADS1115', i2cAddresses: [0x48, 0x49], defaultI2cAddress: 0x48 },
-} as PartManifest], 'downloaded')
+} as PartManifest, {
+  manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId: 'fixture-ht16k33', label: 'Fixture HT16K33 backpack',
+  partTypes: ['SegmentDisplay'], categories: [], verification: 'reviewed',
+  sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+  dimensionsMm: { width: 27, height: 50 }, pinLabelsLeftToRight: ['VCC', 'GND', 'SDA', 'SCL'], supplyRail: 'v3v3',
+  display: { controller: 'HT16K33', resolutionPx: [4, 1], interface: 'I2C', touchController: null },
+} as unknown as PartManifest], 'downloaded')
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
@@ -116,12 +129,42 @@ for (const expected of [
 }
 if (show.includes('left out of this sketch')) throw new Error('show-providers: a part was held back')
 
+// A music player reading its controls and drawing its OLED through the same
+// three providers, all on the shared fixture's bus (GPIO 8 and 9).
+const playerFixture = intervalControlFixture('player')
+const setProperties = (id: string, properties: Record<string, unknown>) =>
+  Object.assign(playerFixture.nodes.find((entry) => entry.id === id)!.data.properties, properties)
+setProperties('button', { buttons: [{ ...singleButtonRow(5)[0], pin: { part: 'gpx', pin: 3 } }] })
+setProperties('controls', { controls: ['ledToggle', 'brightnessDown', 'brightness'] })
+setProperties('status', { i2cBus: { part: 'mux', channel: 5 } })
+playerFixture.nodes.push(
+  node('gpx', 'GpioExpander', { partId: 'fixture-mcp23017', sdaPin: 8, sclPin: 9 }),
+  node('adc', 'AdcExpander', { partId: 'fixture-ads1115', sdaPin: 8, sclPin: 9 }),
+  node('mux', 'I2cMultiplexer', { partId: 'fixture-tca9548a', sdaPin: 8, sclPin: 9 }),
+  node('knob', 'PotInput', { pin: { part: 'adc', pin: 1 } }),
+  node('digits', 'SegmentDisplay', { partId: 'fixture-ht16k33', i2cAddress: '0x71', sdaPin: 8, sclPin: 9 }),
+)
+playerFixture.edges.push(
+  edge('level', 'knob', 'value', 'controls', 'brightness'), edge('shown', 'player', 'display', 'status', 'display'),
+  edge('elapsed', 'player', 'display', 'digits', 'display'),
+)
+const player = buildShowPlayer(playerFixture.nodes, playerFixture.edges, playerFixture.groups, {
+  patternSet: ['pattern'], bakedAudio: false, genericPlayer: true, preferredTrack: '',
+})
+for (const expected of [
+  'static void _i2cBus(uint8_t addr, uint8_t channel) {', '_i2cBus(0x70, 5);', '_gpxRead_gpx(3) == LOW', '_adcLevel_adc(1)',
+  '  _gpxBegin_gpx();', '  _adcPoll_adc();', '  Wire.begin(8, 9);', '_segBegin(_seg_digits, SEG_KIND_HT16K33, 4, ', 'static void _htFlush(',
+]) {
+  if (!player.includes(expected)) throw new Error(`player-providers: missing ${expected}`)
+}
+
 const outputDir = resolve(process.argv[2] ?? 'backend/sketches/i2c-multiplexer-fixtures')
 mkdirSync(outputDir, { recursive: true })
 const digest = (text: string) => ({ bytes: Buffer.byteLength(text), sha256: createHash('sha256').update(text).digest('hex') })
 writeFileSync(resolve(outputDir, 'tca9548a.ino'), source, 'utf8')
 writeFileSync(resolve(outputDir, 'show-providers.ino'), show, 'utf8')
+writeFileSync(resolve(outputDir, 'player-providers.ino'), player, 'utf8')
 writeFileSync(resolve(outputDir, 'manifest.json'), `${JSON.stringify({
-  tca9548a: digest(source), 'show-providers': digest(show),
+  tca9548a: digest(source), 'show-providers': digest(show), 'player-providers': digest(player),
 }, null, 2)}\n`, 'utf8')
 console.log(`wrote the I2C multiplexer compile fixtures to ${outputDir}`)

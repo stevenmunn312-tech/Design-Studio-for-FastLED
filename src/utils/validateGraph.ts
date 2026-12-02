@@ -1887,7 +1887,8 @@ export function findDeployBlockingErrors(
   // computed from it would blame the wrong thing.
   const unresolved = findUnresolvedPartErrors(nodes, edges)
   if (unresolved.length > 0) {
-    const live = withoutUnresolved(nodes, edges, { expanderPins: resolvesExpanderPins(nodes, edges) })
+    // Every build reads a GPIO expander, an external ADC and an I2C multiplexer.
+    const live = withoutUnresolved(nodes, edges, { expanderPins: true })
     return [...unresolved, ...findDeployBlockingErrors(live.nodes, live.edges, selectedFqbn, displayDocuments, groups)]
   }
   // Both walks can name the same problem; the display half is the more specific
@@ -3739,8 +3740,8 @@ export function findI2cBusErrors(nodes: StudioNode[]): string[] {
  */
 export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: StudioEdge[] = []): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = [
-    ...expanderPinValidationIssues(nodes, edges), ...adcChannelValidationIssues(nodes, edges), ...muxChannelValidationIssues(nodes, edges),
-    ...i2cSegmentDisplayValidationIssues(nodes, edges),
+    ...expanderPinValidationIssues(nodes), ...adcChannelValidationIssues(nodes), ...muxChannelValidationIssues(nodes),
+    ...i2cSegmentDisplayValidationIssues(nodes),
     ...tftLayoutFitValidationIssues(nodes, edges),
   ]
   // A pin on a GPIO expander or an external ADC is judged above, with what is wrong with it.
@@ -3806,23 +3807,13 @@ export function tftLayoutFitValidationIssues(nodes: readonly StudioNode[], edges
 
 /**
  * A segment module on the I2C bus (an HT16K33 backpack): an address its pads
- * cannot select, and a show or music-player build, whose generators start no
- * I2C bus for a segment module and so leave it dark.
+ * cannot select.
  */
-function i2cSegmentDisplayValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+function i2cSegmentDisplayValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   const modules = nodes.filter((node) => node.data.nodeType === 'SegmentDisplay'
     && segmentControllerIsI2c(segmentControllerFor(partById(String((node.data.properties as Record<string, unknown>).partId ?? ''))?.display?.controller)))
   if (modules.length === 0) return []
   const issues: GraphDiagnostic[] = []
-  if (selectedGenerator(nodes, edges) !== 'sketch') {
-    issues.push({
-      id: 'segment-display-i2c-generator', severity: 'error', category: 'pins',
-      title: 'A show or music-player build does not drive an I2C 7-segment display yet',
-      message: `${modules.map(nodeLabel).join(', ')} ${modules.length === 1 ? 'is' : 'are'} on the I2C bus, which only an ordinary sketch drives for a segment display.`,
-      fix: 'Use a TM1637 or MAX7219 module here, or build the graph as an ordinary sketch.',
-      nodeIds: modules.map((node) => node.id), nodeLabel: nodeLabel(modules[0]), propertyKey: 'partId',
-    })
-  }
   for (const module of modules) {
     const props = module.data.properties as Record<string, unknown>
     if (segmentI2cAddress(props) !== null) continue
@@ -3846,21 +3837,11 @@ function i2cSegmentDisplayValidationIssues(nodes: StudioNode[], edges: StudioEdg
  * behind a multiplexer sharing an address with one in front of it, which is
  * heard whichever channel is open.
  */
-function muxChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+function muxChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   const uses = muxChannelUses(nodes)
   if (uses.length === 0) return []
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const name = (id: string) => { const node = byId.get(id); return node ? nodeLabel(node) : id }
-  if (!resolvesExpanderPins(nodes, edges)) {
-    const ids = uses.map((use) => use.nodeId)
-    return [{
-      id: 'i2c-multiplexer-generator', severity: 'error', category: 'pins',
-      title: 'A music-player build does not use an I2C multiplexer yet',
-      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} on an I2C multiplexer channel, which a music-player build does not open.`,
-      fix: 'Move each back to the controller bus in the Hardware tab.',
-      nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: 'i2cBus',
-    }]
-  }
   const faulty = muxChannelIssues(nodes)
   const issues = faulty.map((issue): GraphDiagnostic => {
     const mux = byId.get(issue.muxId)
@@ -3931,21 +3912,11 @@ function muxChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
  * deploy gate and Graph Health (state/peripherals/adcExpander.ts), as the
  * pins on a GPIO expander are below.
  */
-function adcChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+function adcChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   const uses = adcChannelUses(nodes)
   if (uses.length === 0) return []
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const name = (id: string) => { const node = byId.get(id); return node ? nodeLabel(node) : id }
-  if (!resolvesExpanderPins(nodes, edges)) {
-    const ids = [...new Set(uses.map((use) => use.nodeId))]
-    return [{
-      id: 'adc-expander-generator', severity: 'error', category: 'pins',
-      title: 'A music-player build does not read an external ADC yet',
-      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} wired to an external ADC, which a music-player build does not read.`,
-      fix: 'Move each to a controller analog pin in the Hardware tab.',
-      nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: uses[0].key,
-    }]
-  }
   return adcChannelIssues(nodes).map((issue): GraphDiagnostic => {
     const adc = byId.get(issue.adcId)
     const chip = adc ? adcExpanderChip(adc.data.properties as Record<string, unknown>) : null
@@ -3978,36 +3949,18 @@ function adcChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
 }
 
 /**
- * Whether this graph's build reads a GPIO expander, an external ADC or an I2C
- * multiplexer: the ordinary sketch and a show do, a music-player build does not.
- */
-function resolvesExpanderPins(nodes: StudioNode[], edges: StudioEdge[]): boolean {
-  return selectedGenerator(nodes, edges) !== 'player'
-}
-
-/**
  * The pins parts name on a GPIO expander, judged as one walk for the deploy
  * gate and Graph Health (state/peripherals/gpioExpander.ts).
  *
  * Each is an error, because the part is left out of the sketch until it is
- * put right. A show or a music-player build does not read an expander at all,
- * and says so once for every part on one.
+ * put right. Every build reads an expander: the ordinary sketch directly, a
+ * show and a music player through their control graph.
  */
-function expanderPinValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+function expanderPinValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   const uses = expanderPinUses(nodes)
   if (uses.length === 0) return []
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const name = (id: string) => { const node = byId.get(id); return node ? nodeLabel(node) : id }
-  if (!resolvesExpanderPins(nodes, edges)) {
-    const ids = [...new Set(uses.map((use) => use.nodeId))]
-    return [{
-      id: 'gpio-expander-generator', severity: 'error', category: 'pins',
-      title: 'A music-player build does not read a GPIO expander yet',
-      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} wired to a GPIO expander, which a music-player build does not read.`,
-      fix: 'Move each to a controller pin in the Hardware tab.',
-      nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: uses[0].key,
-    }]
-  }
   return expanderPinIssues(nodes).map((issue): GraphDiagnostic => {
     const expander = byId.get(issue.expanderId)
     const chip = expander ? gpioExpanderChip(expander.data.properties as Record<string, unknown>) : null

@@ -6,7 +6,7 @@
 // state when no runtime source exists.
 
 import type { StudioNode } from '../../state/graphStore'
-import { playerDisplaysFromGraph } from '../player/playerDisplays'
+import { i2cDisplayBusPins, playerDisplaysFromGraph } from '../player/playerDisplays'
 import { wireBeginCpp, withI2cClock } from '../peripherals/wireBeginCpp'
 import { controllerSettings, i2cClockHz } from '../../build/controllerSettings'
 import {
@@ -28,6 +28,8 @@ import {
   TFT_TOUCH_CPP_HELPERS, tftTouchGlobalCpp, tftTouchServiceCpp, tftTouchSetupCpp,
   type TftTouchEmit,
 } from './tftTouchCpp'
+
+import { i2cMultiplexerGlobalsCpp } from '../peripherals/i2cMultiplexerCpp'
 
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_]/g, '_')
 
@@ -58,6 +60,8 @@ export function standaloneDisplaysCpp(nodes: StudioNode[]): StandaloneDisplayEmi
 
   const info: InfoDisplayEmit[] = displays.info.map((display) => ({
     id: safeId(display.id), controller: display.controller, transport: display.transport,
+    // The multiplexer channel the panel is behind, if any.
+    ...(display.i2cBus ? { busSelect: display.i2cBus.select } : {}),
     csPin: display.csPin, dcPin: display.dcPin, resetPin: display.resetPin,
     sckPin: display.sckPin, mosiPin: display.mosiPin, address: display.address,
     columnOffset: display.columnOffset, segmentRemap: display.segmentRemap,
@@ -89,7 +93,8 @@ export function standaloneDisplaysCpp(nodes: StudioNode[]): StandaloneDisplayEmi
       id: safeId(display.id), controller: display.controller, rotation: display.rotation,
       layout: display.layout, enabledExpr: `_tftOn_${safeId(display.id)}`, touch: display.touch!,
     }))
-  const i2c = displays.info.filter((display) => display.transport === 'i2c')
+  const i2c = i2cDisplayBusPins(displays)
+  const i2cBuses = displays.info.flatMap((display) => display.i2cBus ? [display.i2cBus.address] : [])
 
   return {
     // The OLED helper contains a compiled Wire branch even for SPI panels.
@@ -103,6 +108,7 @@ export function standaloneDisplaysCpp(nodes: StudioNode[]): StandaloneDisplayEmi
       ...(hasTft ? [TFT_DISPLAY_CPP_FORWARD] : []),
     ],
     helpers: [
+      ...(i2cBuses.length > 0 ? [i2cMultiplexerGlobalsCpp(i2cBuses).join('\n')] : []),
       ...(hasInfo ? [infoDisplayHelpersCpp(infoDisplayHelperProfile(info)), info.map(infoDisplayGlobalCpp).join('\n')] : []),
       ...(hasSegment ? [segmentDisplayHelpersCpp(segmentDisplayHelperProfile(segment)), segment.map(segmentDisplayGlobalCpp).join('\n')] : []),
       ...(hasTft
@@ -119,7 +125,7 @@ export function standaloneDisplaysCpp(nodes: StudioNode[]): StandaloneDisplayEmi
     ],
     loop: [
       ...touch.flatMap((display) => tftTouchServiceCpp(display)),
-      ...info.flatMap(infoDisplayLoopCpp),
+      ...info.flatMap((display) => [...(display.busSelect ? [`  ${display.busSelect}`] : []), ...infoDisplayLoopCpp(display)]),
       ...segment.flatMap(segmentDisplayLoopCpp),
       ...tft.flatMap(tftDisplayLoopCpp),
     ],

@@ -77,7 +77,7 @@ import {
   TELEMETRY_GLOBALS_CPP, boardSupportsTelemetry, withTelemetryGlobals,
 } from './deviceTelemetryCpp'
 import { amplifierIdleCpp } from './audio/amplifierIdle'
-import { playerDisplaysFromGraph, SHOW_DISPLAY_EXPRESSIONS } from './player/playerDisplays'
+import { i2cDisplayBusPins, playerDisplaysFromGraph, SHOW_DISPLAY_EXPRESSIONS } from './player/playerDisplays'
 import { boardLinkFirmware } from './peripherals/espNowLinkCpp'
 import { getBoardLinkKey } from '../state/peripherals/boardLinkKey'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
@@ -115,7 +115,6 @@ import {
 } from './player/showControlRouting'
 import { controlGraphCpp } from './controlGraph'
 import { i2cBusBehind } from './peripherals/pinProvidersCpp'
-import { sanitizePin } from './hardwarePins'
 import { environmentSensorForwardsCpp } from './peripherals/environmentSensorCpp'
 import { networkSketchCpp } from './peripherals/networkCpp'
 import { wireBeginCpp, withI2cClock } from './peripherals/wireBeginCpp'
@@ -786,22 +785,6 @@ const NO_SHOW_DISPLAYS: ShowDisplayEmission = {
  * actions still require a player. Sampling is emitted before graph controls;
  * drawing stays after the LED frame has shipped.
  */
-/**
- * The one bus start for a show's I2C OLEDs. A panel behind a multiplexer keeps
- * pin properties it does not use, so the pair is read from a panel on the
- * controller's own bus, else from the multiplexer the panels are behind.
- */
-function i2cDisplayBusBeginCpp(
-  nodes: StudioNode[],
-  i2cDisplays: readonly { id: string; transport: string; sdaPin: number; sclPin: number }[],
-  displayBus: (display: { id: string; transport: string }) => ReturnType<typeof i2cBusBehind>,
-): string {
-  const direct = i2cDisplays.find((display) => !displayBus(display))
-  if (direct) return wireBeginCpp(nodes, direct.sdaPin, direct.sclPin, 'I2C displays')
-  const multiplexer = displayBus(i2cDisplays[0])!.multiplexer.data.properties as Record<string, unknown>
-  return wireBeginCpp(nodes, sanitizePin(multiplexer.sdaPin, 21), sanitizePin(multiplexer.sclPin, 22), 'I2C displays, behind the multiplexer')
-}
-
 function showDisplaysCpp(
   nodes: StudioNode[],
   displays: ResolvedShowDisplays,
@@ -824,14 +807,10 @@ function showDisplaysCpp(
   const bootTitle = opts.bootLabel?.trim() || 'FASTLED BUILD'
   const bootDevice = selectedPhysicalBoardProfile(nodes)?.label ?? 'FASTLED CONTROLLER'
 
-  // The multiplexer channel each I2C OLED is behind, if any.
-  const displayBus = (display: { id: string; transport: string }) => {
-    const node = display.transport === 'i2c' ? nodes.find((entry) => entry.id === display.id) : undefined
-    return node ? i2cBusBehind(nodes, node) : null
-  }
   const infoEmits: InfoDisplayEmit[] = displays.info.map((display) => ({
     id: safeId(display.id),
-    ...(displayBus(display) ? { busSelect: displayBus(display)!.select } : {}),
+    // The multiplexer channel the panel is behind, if any.
+    ...(display.i2cBus ? { busSelect: display.i2cBus.select } : {}),
     controller: display.controller,
     transport: display.transport,
     csPin: display.csPin,
@@ -943,7 +922,7 @@ function showDisplaysCpp(
   // compiles its Wire branch whichever bus the panel is on, so an SPI-only
   // build still has to declare it. Starting the bus stays gated on there
   // actually being an I2C device with pins to start it on.
-  const i2cDisplays = displays.info.filter((display) => display.transport === 'i2c')
+  const i2cDisplays = i2cDisplayBusPins(displays)
 
   return {
     includes: [
@@ -968,7 +947,9 @@ function showDisplaysCpp(
       hasTft ? tftEmits.map(tftDisplayGlobalCpp).join('\n') : '',
     ].filter(Boolean),
     setup: [
-      ...(i2cDisplays.length > 0 ? [i2cDisplayBusBeginCpp(nodes, i2cDisplays, displayBus)] : []),
+      ...(i2cDisplays.length > 0
+        ? [wireBeginCpp(nodes, i2cDisplays[0].sdaPin, i2cDisplays[0].sclPin, 'I2C displays')]
+        : []),
       ...infoEmits.flatMap(infoDisplaySetupCpp),
       ...segmentEmits.flatMap(segmentDisplaySetupCpp),
       ...tftEmits.flatMap(tftDisplaySetupCpp),

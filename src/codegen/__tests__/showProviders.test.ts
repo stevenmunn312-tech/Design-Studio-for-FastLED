@@ -1,6 +1,6 @@
 // A show build reads parts wired through another part: a pin of a GPIO
 // expander, a channel of an external ADC, and a part or an OLED behind an I2C
-// multiplexer. A music-player build still holds them.
+// multiplexer.
 import { afterEach, describe, expect, it } from 'vitest'
 import { registerParts, resetRegisteredPartsForTests } from '../../build/parts/partCatalogue'
 import type { PartManifest } from '../../build/parts/manifest/partManifest'
@@ -124,16 +124,16 @@ describe('a show with parts on a GPIO expander and an external ADC', () => {
     expect(cpp).not.toContain('_i2cBus')
   })
 
-  it('passes Graph Health, where a music-player build is refused', () => {
+  it('passes Graph Health, as the same parts do in a music-player build', () => {
     providers()
     const { nodes, edges } = onExpanderAndAdc()
     const ids = (list: StudioNode[], wires: StudioEdge[]) => buildGraphDiagnostics(list, wires, { selectedFqbn: ESP32 })
       .filter((issue) => /gpio-expander|adc-expander|i2c-multiplexer|part-pin/.test(issue.id)).map((issue) => issue.id)
     expect(ids(nodes, edges)).toEqual([])
-    // The same parts in a performance show from an SD card, which is a music-player build.
+    // A performance show from an SD card is a music-player build.
     const player = [...nodes.filter((entry) => entry.id !== 'show'), node('show', 'PerformanceGenerator'), node('card', 'SDCard')]
     expect(selectedGenerator(player, edges)).toBe('player')
-    expect(ids(player, edges)).toEqual(expect.arrayContaining(['gpio-expander-generator', 'adc-expander-generator']))
+    expect(ids(player, edges)).toEqual([])
   })
 })
 

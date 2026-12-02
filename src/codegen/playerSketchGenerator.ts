@@ -44,6 +44,7 @@ import { asSlideshowOrder, type PatternSlideshowOrder } from '../state/patterns/
 import { PALETTE_IDS, STUDIO_PALETTES, customPaletteDeclarationsCpp, paletteCppRef } from '../state/palettes/paletteCatalog'
 import { ledHardwareFromProps, overclockDefineCpp, fastledSetupCpp, hub75HardwareFromProps, hub75SetupCpp, hub75IncludesCpp, hub75GlobalsCpp, hub75BlitRowsCpp, psramBufferDecl, PSRAM_ALLOC_CPP } from './cppGenerator'
 import { sanitizePin } from './hardwarePins'
+import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { ledSupplyVolts } from '../build/controllerSettings'
 import { ledOutputGammaExpr, ledOutputManualExprs, ledOutputRuntimeCpp, withOutputGammaTables } from './output/ledOutputRuntimeCpp'
 import { LED_OUTPUT_GAMMA_OFF, ledOutputGamma, ledOutputManualRuntime } from '../state/output/ledOutputRuntime'
@@ -69,7 +70,7 @@ import {
 import { internetRadioFirmware, type InternetRadioOptions } from './player/internetRadioCpp'
 import type { NetworkSketchEmit } from './peripherals/networkCpp'
 import { heaviestLedMilliwatts, powerLimitLinesCpp } from './output/powerLimitCpp'
-import type { PlayerDisplays } from './player/playerDisplays'
+import { i2cDisplayBusPins, type PlayerDisplays } from './player/playerDisplays'
 import { LATTICE_HELPER_CPP, LATTICE_CPP_FORWARD } from './helpers/latticeHelperCpp'
 import {
   infoDisplayHelpersCpp, infoDisplayHelperProfile, INFO_DISPLAY_CPP_FORWARD, infoDisplayGlobalCpp,
@@ -412,7 +413,9 @@ export function playerControlsFromGraph(
         const button = buttonBankEntryForHandle(props.buttons, edge.sourceHandle)
         // A row with no GPIO yet (-1) is never pressed, as in the normal
         // sketch; sanitised, it would have read GPIO0, a strapping pin.
-        // Nor is a row on a GPIO expander, which a player build does not read (validation refuses it).
+        // Nor is a row on a GPIO expander: these bindings read controller pins
+        // only. A build made by the app reads its controls through the control
+        // graph, which does read an expander.
         if (button && typeof button.pin === 'number' && button.pin >= 0) {
           const read = buttonRead(props, button.pullup)
           const usual = read.pullup ? 'low' : 'high'
@@ -684,7 +687,12 @@ export function generatePlayerSketch(
   const timingExpression = (port: 'minTime' | 'maxTime' | 'transitionSec') =>
     graphRouting?.timingInputs[port] ?? `${patternTiming[port].toFixed(4)}f`
   if (graphRouting?.errors.length) throw new Error(graphRouting.errors.join('\n'))
-  const compiledGraph = graphRouting ? controlGraphCpp(graphRouting.graph) : null
+  // An OLED behind an I2C multiplexer opens its own channel; the one helper
+  // has to know that multiplexer too, and is emitted here when there is no
+  // control graph to carry it.
+  const displayI2cBuses = (opts.displays?.info ?? []).flatMap((display) => display.i2cBus ? [display.i2cBus.address] : [])
+  const compiledGraph = graphRouting ? controlGraphCpp(graphRouting.graph, undefined, displayI2cBuses) : null
+  const displayI2cBusGlobals = compiledGraph ? [] : i2cMultiplexerGlobalsCpp(displayI2cBuses)
   // The Audio node's Source switch: the decoder tap's analysis task feeds the
   // one Processor from whichever source is active. Only the SD, Bluetooth and
   // radio players host the tap, and only a wired value can switch it.
@@ -1374,6 +1382,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
   ].join('\n') : ''
   const infoEmits = displays.info.map((display) => ({
     id: safePlayerId(display.id),
+    ...(display.i2cBus ? { busSelect: display.i2cBus.select } : {}),
     controller: display.controller,
     transport: display.transport,
     csPin: display.csPin,
@@ -1490,6 +1499,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
 
   const displayHelpersCpp = [...new Set([
     ...(compiledGraph?.globals ?? []),
+    ...(displayI2cBusGlobals.length > 0 ? [displayI2cBusGlobals.join('\n')] : []),
     ...graphShared,
     ...(graphRouting ? [PLAYER_CONTROLS_CPP] : []),
     ...(customDisplays?.helpers ?? []),
@@ -1539,7 +1549,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
   // sketch has no other I2C part, so its pins are the display's own — and two
   // displays disagreeing about them is refused in validation rather than
   // leaving the second one dark.
-  const i2cDisplays = displays.info.filter((display) => display.transport === 'i2c')
+  const i2cDisplays = i2cDisplayBusPins(displays)
   // The header follows the driver: the OLED driver is emitted per transport
   // (infoDisplayHelperProfile), so only an I2C panel brings Wire calls and
   // needs it declared.
@@ -1570,7 +1580,8 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     : ''
 
   const displayLoopCpp = [
-    ...infoEmits.flatMap(infoDisplayLoopCpp),
+    // A panel behind a multiplexer has its channel opened ahead of its lines.
+    ...infoEmits.flatMap((display) => [...(display.busSelect ? [`  ${display.busSelect}`] : []), ...infoDisplayLoopCpp(display)]),
     ...segmentEmits.flatMap(segmentDisplayLoopCpp),
     ...tftEmits.flatMap(tftDisplayLoopCpp),
   ].join('\n')

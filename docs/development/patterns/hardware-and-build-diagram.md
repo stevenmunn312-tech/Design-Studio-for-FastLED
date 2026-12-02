@@ -858,8 +858,8 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
 - **GPIO expander (experimental):** a pin property may hold `{ part, pin }`
   in place of a number: pin `pin` of the `GpioExpander` node `part`
   (`src/state/peripherals/gpioExpander.ts`). Only the parts in
-  `EXPANDER_CONSUMERS` may. The ordinary sketch builds it, and a show reads
-  its inputs; a music-player build does not. Rules that follow:
+  `EXPANDER_CONSUMERS` may. The ordinary sketch builds it; a show and a
+  music-player build read its inputs. Rules that follow:
   - Never read a pin property with `Number(...)` or `sanitizePin` in a part an
     expander may carry. Emit through `digitalReadCpp`, `inputPinModeCpp` and
     `digitalWriteCpp` (`src/codegen/hardwarePins.ts`), which take the property
