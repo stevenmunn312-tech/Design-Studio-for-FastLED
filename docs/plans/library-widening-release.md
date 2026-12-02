@@ -267,11 +267,15 @@ Not done in E1:
 - *(Done since.)* Touch Button modules, an encoder's switch and a joystick's
   switch. Each joined by adding a line to `EXPANDER_CONSUMERS` and calling
   the pin helpers in its emitter.
-- Keypads and IR receivers, on purpose. A keypad scan drives a column and
-  reads the rows inside one frame, which the read-once, write-once model
-  cannot do, and an MCP23017 would need its pin direction changed each step.
-  An IR receiver is decoded from pulse timing. A keypad on a PCF8574 is a
-  common wiring and would need a scan of its own over several frames.
+- *(Done since.)* A matrix keypad, wholly on one expander
+  (`keypadExpanderId`; a split one is the `split` finding). Its scan cannot
+  use the frame's one read and one write, so an expander that carries one
+  gets `_gpxKeypad_<id>`: two transfers a column and one to put the port
+  back, every frame. A column is pulled low by making it an output for that
+  step on an MCP23017, and by writing its bit 0 on a PCF8574. Rows and
+  columns are inputs on pull-ups at rest, so a column cannot sit on the
+  MCP23017's GPA7 or GPB7.
+- IR receivers, on purpose: one is decoded from pulse timing.
 - *(Done since.)* The Build Diagram draws a wire from the part's pad to the
   expander's or ADC's, where the provider's part prints a pad with the chip's
   name for the pin; otherwise the expander's facts list the line as before.

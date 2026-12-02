@@ -12,7 +12,8 @@ import type { StudioEdge, StudioNode } from '../../graphStore'
 import { libraryDefaults, NODE_LIBRARY } from '../../nodeLibrary'
 import { buildGraphDiagnostics } from '../../../utils/validateGraph'
 import { adcChannelIssues, adcChannelRequests, adcChannelUses } from '../adcExpander'
-import { expanderPinIssues, expanderPinMasks, expanderPinRequests, expanderPinUses } from '../gpioExpander'
+import { expanderPinIssues, expanderPinMasks, expanderPinRequests, expanderPinUses, keypadExpanderId } from '../gpioExpander'
+import { gpioExpanderEmission } from '../../../codegen/peripherals/gpioExpanderCpp'
 
 afterEach(() => resetRegisteredPartsForTests())
 
@@ -27,7 +28,9 @@ const providerPart = (partId: string, partType: string, block: Record<string, un
   dimensionsMm: { width: 25, height: 30 }, pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'], supplyRail: 'v3v3',
   ...block,
 }) as unknown as PartManifest
+const PCF = 'test-pcf8574-module'
 const providers = () => registerParts([
+  providerPart(PCF, 'GpioExpander', { gpioExpander: { device: 'PCF8574', i2cAddresses: [0x20, 0x21], defaultI2cAddress: 0x21 } }),
   providerPart(MCP, 'GpioExpander', { gpioExpander: { device: 'MCP23017', i2cAddresses: [0x20], defaultI2cAddress: 0x20 } }),
   providerPart(ADS, 'AdcExpander', { adcExpander: { device: 'ADS1115', i2cAddresses: [0x48], defaultI2cAddress: 0x48 } }),
 ], 'downloaded')
@@ -85,8 +88,8 @@ describe('what each part may put on a provider', () => {
     expect(keys('EncoderInput')).toEqual({ digital: ['pinSW pull-up'], analog: [] })
     expect(keys('EncoderInput', { ...libraryDefaults('EncoderInput'), pullup: false }).digital).toEqual(['pinSW'])
     expect(keys('JoystickInput')).toEqual({ digital: ['swPin pull-up'], analog: ['xPin', 'yPin'] })
-    // Timed or scanned parts are offered nothing.
-    for (const nodeType of ['KeypadInput', 'IRRemoteInput', 'DistanceInput', 'TemperatureInput']) {
+    // Timed parts are offered nothing.
+    for (const nodeType of ['IRRemoteInput', 'DistanceInput', 'TemperatureInput']) {
       expect(keys(nodeType), nodeType).toEqual({ digital: [], analog: [] })
     }
   })
@@ -191,5 +194,100 @@ describe('the sketch', () => {
     expect(cpp).toMatch(/_joyAxis\(analogRead\(32\) \/ DS_ANALOG_FULL_SCALE, /)
     expect(cpp).not.toContain('_gpx')
     expect(cpp).not.toContain('_adc')
+  })
+})
+
+describe('a matrix keypad on a GPIO expander', () => {
+  // Rows on pins 0 to 3. Columns on 4 to 7 fill a PCF8574; on an MCP23017 they
+  // go to port B (8 to 11), because its pin 7 cannot be an input.
+  const lines = (columnsFrom = 8) => Object.fromEntries([
+    ...['row1Pin', 'row2Pin', 'row3Pin', 'row4Pin'].map((key, index) => [key, { part: 'gpx', pin: index }]),
+    ...['col1Pin', 'col2Pin', 'col3Pin', 'col4Pin'].map((key, index) => [key, { part: 'gpx', pin: columnsFrom + index }]),
+  ])
+  function keypad(expanderPart: string, properties: Record<string, unknown> = lines(), extra: StudioNode[] = []) {
+    const nodes = [
+      node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
+      node('gpx', 'GpioExpander', { partId: expanderPart }),
+      node('pad', 'KeypadInput', properties),
+      node('fill', 'SolidColor', {}), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+      ...extra,
+    ]
+    const edges = [edge('pad', 'key', 'fill', 'r'), edge('fill', 'frame', 'out', 'frame')]
+    return { nodes, edges }
+  }
+
+  it('offers every row and column line, each on a pull-up', () => {
+    const requests = expanderPinRequests('KeypadInput', libraryDefaults('KeypadInput'))
+    expect(requests.map((request) => request.key)).toEqual(['row1Pin', 'row2Pin', 'row3Pin', 'row4Pin', 'col1Pin', 'col2Pin', 'col3Pin', 'col4Pin'])
+    expect(requests.every((request) => request.mode === 'input' && request.pullUp)).toBe(true)
+  })
+
+  it('has to be wholly on one expander', () => {
+    providers()
+    expect(keypadExpanderId(lines())).toBe('gpx')
+    expect(keypadExpanderId(libraryDefaults('KeypadInput'))).toBeNull()
+    // One line left on the controller.
+    const mixed = keypad(MCP, { ...lines(), col4Pin: 4 })
+    expect(keypadExpanderId(mixed.nodes[2].data.properties as Record<string, unknown>)).toBeNull()
+    expect(expanderPinIssues(mixed.nodes).map((issue) => `${issue.id} ${issue.nodeIds.join()} ${issue.key}`)).toEqual(['split pad row1Pin'])
+    expect(unresolvedNodes(mixed.nodes, { expanderPins: true }).map((entry) => entry.node.id)).toEqual(['pad'])
+    const titles = buildGraphDiagnostics(mixed.nodes, mixed.edges, { selectedFqbn: ESP32 }).filter((issue) => issue.id.includes('gpio-expander')).map((issue) => issue.title)
+    expect(titles).toEqual([expect.stringContaining('has to be wholly on one GPIO expander')])
+    // Two expanders is the same fault.
+    const two = keypad(MCP, { ...lines(), ...Object.fromEntries(['col1Pin', 'col2Pin', 'col3Pin', 'col4Pin'].map((key, index) => [key, { part: 'gpy', pin: index }])) },
+      [node('gpy', 'GpioExpander', { partId: MCP })])
+    expect(expanderPinIssues(two.nodes).map((issue) => issue.id)).toEqual(['split'])
+    // A column on the MCP23017's pin 7 is refused: idle, a column is an input.
+    expect(expanderPinIssues(keypad(MCP, lines(4)).nodes).map((issue) => `${issue.id} ${issue.key}`)).toEqual(['output-only col4Pin'])
+    // Whole, it is sound, and claims no controller pin.
+    const whole = keypad(MCP)
+    expect(expanderPinIssues(whole.nodes)).toEqual([])
+    expect(unresolvedNodes(whole.nodes, { expanderPins: true })).toEqual([])
+    expect(collectPinUses(whole.nodes, ESP32).filter((use) => use.nodeId === 'pad')).toEqual([])
+    expect(buildHardwareManifest(whole.nodes, whole.edges, ESP32).items.find((entry) => entry.sourceNodeId === 'pad')?.supported).toBe(true)
+  })
+
+  it('is scanned by the expander on an MCP23017, a column made an output at a time', () => {
+    providers()
+    const { nodes, edges } = keypad(MCP)
+    const cpp = generateCpp(nodes, edges)
+    expect(cpp).toContain('static int8_t _gpxKeypad_gpx(const uint8_t *rows, const uint8_t *cols, uint8_t rowCount, uint8_t columnCount) {')
+    // All eight lines are inputs on pull-ups; nothing is an output at rest.
+    expect(cpp).toContain('_mcpWrite16(0x20, 0x0C, 0x0F0F) && _mcpWrite16(0x20, 0x00, 0xFFFF)')
+    expect(cpp).toContain('const uint16_t idle = 0xFFFF;')
+    expect(cpp).toContain('ok = _mcpWrite16(0x20, 0x00, (uint16_t)(idle & ~(1u << cols[c]))) && _mcpRead16(0x20, 0x12, &port);')
+    expect(cpp).toContain('ok = _mcpWrite16(0x20, 0x00, idle) && ok;')
+    // The keypad hands over the expander's pin numbers.
+    expect(cpp).toContain('_kpRows_pad[4] = {0, 1, 2, 3};')
+    expect(cpp).toContain('_kpCols_pad[4] = {8, 9, 10, 11};')
+    expect(cpp).toContain('int8_t _kpNow_pad = _gpxKeypad_gpx(_kpRows_pad, _kpCols_pad, 4, 4);')
+    // No controller scan, and no controller pin touched for it.
+    expect(cpp).not.toContain('_keypadScan')
+    expect(cpp).not.toMatch(/pinMode\(\d+, INPUT/)
+    expect(cpp.indexOf('static int8_t _gpxKeypad_gpx(')).toBeLessThan(cpp.indexOf('void loop()'))
+  })
+
+  it('is scanned on a PCF8574 by writing one column low', () => {
+    providers()
+    const { nodes, edges } = keypad(PCF, lines(4))
+    const cpp = generateCpp(nodes, edges)
+    expect(cpp).toContain('const uint8_t idle = (uint8_t)(_gpxOut_gpx | 0xFF);')
+    expect(cpp).toContain('ok = _pcfWrite(0x21, (uint8_t)(idle & ~(1u << cols[c]))) && _pcfRead(0x21, &port);')
+    expect(cpp).toContain('ok = _pcfWrite(0x21, idle) && ok;')
+    expect(cpp).not.toContain('_mcp')
+  })
+
+  it('brings the scan routine only to an expander that carries a keypad', () => {
+    const plain = gpioExpanderEmission({ id: 'x', device: 'MCP23017', address: 0x20, inputMask: 1, pullUpMask: 1, outputMask: 0, outputRestMask: 0 })
+    expect(plain.globals.join('\n')).not.toContain('_gpxKeypad_x')
+    providers()
+    // A keypad on the controller beside a button on the expander: the controller scan, and no expander scan.
+    const { nodes, edges } = keypad(MCP, libraryDefaults('KeypadInput'), [node('touch', 'TouchButtonInput', { pin: { part: 'gpx', pin: 12 } })])
+    const out = nodes.find((entry) => entry.id === 'out')!
+    out.data.exposedInputs = ['enabled']
+    const cpp = generateCpp(nodes, [...edges, edge('touch', 'touched', 'out', 'enabled')])
+    expect(cpp).toContain('_keypadScan(_kpRows_pad, _kpCols_pad)')
+    expect(cpp).toContain('_gpxRead_gpx(12)')
+    expect(cpp).not.toContain('_gpxKeypad_')
   })
 })

@@ -135,7 +135,7 @@ import { DISTANCE_SENSOR_HELPER_CPP, distanceSensorLibraryInclude } from './peri
 import { JOYSTICK_HELPER_CPP } from './peripherals/joystickCpp'
 import { ANALOG_SENSOR_HELPER_CPP } from './peripherals/analogSensorCpp'
 import { ANALOG_SENSOR_NODE_TYPE } from '../state/peripherals/analogSensor'
-import { keypadHelpersFor } from './peripherals/keypadCpp'
+import { keypadHelpersFor, keypadScansOnController } from './peripherals/keypadCpp'
 import { motionVectorHelperBlocksCpp } from './peripherals/motionVectorCpp'
 import { touchPadHelperBlocksCpp } from './peripherals/touchPadCpp'
 import { lightSensorSetupCpp, lightSensorHelperBlocksCpp } from './peripherals/lightSensorCpp'
@@ -1689,7 +1689,8 @@ export function generateCpp(
   if (pulseDistanceSensors.length > 0) lines.push(...DISTANCE_SENSOR_HELPER_CPP)
   if (analogSensors.length > 0) lines.push(...ANALOG_SENSOR_HELPER_CPP)
   if (joysticks.length > 0) lines.push(...JOYSTICK_HELPER_CPP)
-  if (keypads.length > 0) lines.push(...keypadHelpersFor(keypads.map((n) => props(n).partId)))
+  // A keypad on a GPIO expander is scanned by the expander's own routine.
+  lines.push(...keypadHelpersFor(keypads.filter((n) => keypadScansOnController(props(n))).map((n) => props(n).partId)))
   if (motionVectors.length > 0) lines.push(...motionVectorHelperBlocksCpp(motionVectors.map((sensor) => props(sensor))))
   if (touchPads.length > 0) lines.push(...touchPadHelperBlocksCpp(touchPads.map((sensor) => props(sensor))))
 

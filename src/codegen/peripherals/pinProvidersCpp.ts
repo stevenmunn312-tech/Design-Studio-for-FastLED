@@ -1,6 +1,8 @@
 import type { StudioNode } from '../../state/graphStore'
 import { ADC_EXPANDER_NODE_TYPE, adcConvertedChannels, adcExpanderAddress, adcExpanderChip, adcExpanders } from '../../state/peripherals/adcExpander'
-import { GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders } from '../../state/peripherals/gpioExpander'
+import {
+  GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders, keypadExpanderId,
+} from '../../state/peripherals/gpioExpander'
 import { i2cMultiplexerAddress, i2cMultiplexers, muxChannelRef } from '../../state/peripherals/i2cMultiplexer'
 import { safeId } from '../cppLiterals'
 import type { AdcExpanderEmit } from './adcExpanderCpp'
@@ -32,7 +34,9 @@ export function gpioExpanderEmitsFor(
     const address = gpioExpanderAddress(props(expander))
     const masks = expanderPinMasks(users, expander.id)
     if (!chip || address === null || (masks.inputMask | masks.outputMask) === 0) return []
-    return [{ node: expander, id: safeId(expander.id), device: chip.device, address, ...masks }]
+    // A keypad the sketch keeps is scanned through this expander.
+    const keypad = kept.some((node) => node.data.nodeType === 'KeypadInput' && keypadExpanderId(props(node)) === expander.id)
+    return [{ node: expander, id: safeId(expander.id), device: chip.device, address, ...masks, ...(keypad ? { keypad } : {}) }]
   })
 }
 

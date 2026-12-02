@@ -599,6 +599,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'Keypad reads a matrix keypad, with one GPIO per row and one per column. The keypad you pick sets how many: the largest is 4×4, which takes eight. Key is the last key pressed, numbered from 0 row by row from the top left, and Pressed is true while any key is down. The Parts list below shows each keypad layout and its legends.',
       'Key holds its value after release, so it works as a selector: pick a pattern, a palette or a level by number. Digit is the last number key pressed, read as the number printed on it, so the key marked 0 is 0 rather than 13 and the letter keys leave it alone. For one key on its own, choose more outputs on the node: each key has an output that is true while it is held.',
       'The keypad is passive — no power, no ground — and rows use the internal pull-up, so avoid input-only pins for them.',
+      'Short of pins? Move every row and column to a GPIO Expander in the Hardware tab: a PCF8574 has exactly the eight a 4×4 keypad needs. All of them have to be on the same expander.',
       'In the preview, click the keys drawn on the node.',
     ],
     steps: [

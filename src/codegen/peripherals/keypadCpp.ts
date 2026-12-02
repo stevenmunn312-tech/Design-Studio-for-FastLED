@@ -1,4 +1,8 @@
 import { sanitizePin } from '../hardwarePins'
+import { safeId } from '../cppLiterals'
+import { isPartPinRef } from '../../build/parts/partReferences'
+import { keypadExpanderId } from '../../state/peripherals/gpioExpander'
+import { gpioExpanderKeypadScanCpp } from './gpioExpanderCpp'
 import { libraryDefaults } from '../../state/nodeLibrary'
 import {
   keypadColKeys, keypadColumnCount, keypadDigits, keypadKeyCount, keypadKeyIndex, keypadKeyPort, keypadRowCount, keypadRowKeys,
@@ -11,6 +15,11 @@ import {
  * column in turn is driven LOW while the others float, and a row that reads LOW
  * is a closed key at that row and column. The index is row * columns + column,
  * in the order the keys are printed (a 4x4: 1 2 3 A, 4 5 6 B, 7 8 9 C, * 0 # D).
+ *
+ * A keypad wholly on a GPIO expander is scanned the same way through that
+ * expander's own routine (`_gpxKeypad_<id>`, gpioExpanderCpp.ts), which sets
+ * its pins up too; the arrays then hold the expander's pin numbers, and no
+ * controller scan helper is emitted for it.
  *
  * The matrix has no diodes, so two keys down can make a third read as closed;
  * the scan reports the first key it finds. A key counts once two reads in a row
@@ -51,6 +60,11 @@ export function keypadHelperCpp(rows: number, columns: number): readonly string[
   ]
 }
 
+/** Whether this keypad is scanned on controller pins, and so needs a controller scan helper. */
+export function keypadScansOnController(props: Record<string, unknown>): boolean {
+  return keypadExpanderId(props) === null
+}
+
 /**
  * The helpers for every distinct keypad geometry among `partIds`, 4x4 first
  * (as it always was) and the rest in size order; each is emitted once.
@@ -73,10 +87,13 @@ export function keypadHelpersFor(partIds: readonly unknown[]): string[] {
 // GPIOs, and a column driven low on its own row line reads key 0 every frame.
 const pins = (props: Record<string, unknown>, keys: readonly string[]) => {
   const defaults = libraryDefaults('KeypadInput')
-  return keys.map((key) => sanitizePin(props[key], Number(defaults[key])))
+  // On an expander the number is the expander's pin.
+  return keys.map((key) => { const value = props[key]; return isPartPinRef(value) ? value.pin : sanitizePin(value, Number(defaults[key])) })
 }
 
 export function keypadSetupCpp(props: Record<string, unknown>): string[] {
+  // An expander sets up its own pins, a keypad's among them.
+  if (!keypadScansOnController(props)) return []
   return [
     ...pins(props, keypadRowKeys(props.partId)).map((pin) => `  pinMode(${pin}, INPUT_PULLUP);`),
     ...pins(props, keypadColKeys(props.partId)).map((pin) => `  pinMode(${pin}, INPUT);`),
@@ -104,11 +121,15 @@ export function keypadLoopCpp(
   const rows = keypadRowCount(props.partId)
   const columns = keypadColumnCount(props.partId)
   const keyCount = keypadKeyCount(props.partId)
+  const expander = keypadExpanderId(props)
+  const scan = expander === null
+    ? `${scanFunction(rows, columns)}(_kpRows_${id}, _kpCols_${id})`
+    : gpioExpanderKeypadScanCpp(safeId(expander), `_kpRows_${id}`, `_kpCols_${id}`, rows, columns)
   return [
     `  static const uint8_t _kpRows_${id}[${rows}] = {${pins(props, keypadRowKeys(props.partId)).join(', ')}};`,
     `  static const uint8_t _kpCols_${id}[${columns}] = {${pins(props, keypadColKeys(props.partId)).join(', ')}};`,
     `  static int8_t _kpPrev_${id} = -1, _kpKey_${id} = -1; static float _kpLast_${id} = 0.0f;`,
-    `  int8_t _kpNow_${id} = ${scanFunction(rows, columns)}(_kpRows_${id}, _kpCols_${id});`,
+    `  int8_t _kpNow_${id} = ${scan};`,
     `  if (_kpNow_${id} == _kpPrev_${id}) _kpKey_${id} = _kpNow_${id};`,
     `  _kpPrev_${id} = _kpNow_${id};`,
     `  if (_kpKey_${id} >= 0) _kpLast_${id} = (float)_kpKey_${id};`,

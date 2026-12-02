@@ -5,6 +5,7 @@ import type { StudioNode } from '../graphStore'
 import { buttonRead } from './button'
 import { digitalSensorSpec } from './digitalSensor'
 import { encoderUsesPullup } from './encoder'
+import { keypadColKeys, keypadRowKeys, keypadSpec } from './keypad'
 import { motionActiveLevel } from './motionSensor'
 import { relayActiveHigh, relayPinKeys } from './relayModule'
 import { touchButtonTransport } from './touchButton'
@@ -22,10 +23,14 @@ import { touchButtonTransport } from './touchButton'
  * only parts that are slow and level-driven: a switch, a sensor's digital
  * output, a relay, a button. `EXPANDER_CONSUMERS` is that list, with what each asks of
  * its pin. Anything timed (LED data, PWM, an encoder's quadrature, an echo
- * pulse, an IR receiver's bursts) stays on the controller, and so does a
- * keypad, whose scan drives a column and reads the rows inside one frame; a
- * reference there is not resolved, and the node is held as it was before
- * expanders existed.
+ * pulse, an IR receiver's bursts) stays on the controller; a reference there
+ * is not resolved, and the node is held as it was before expanders existed.
+ *
+ * A matrix keypad is the one part that is not read from the frame's one read.
+ * Its scan drives a column and reads the rows, column by column, so the
+ * sketch talks to the expander itself for it each frame
+ * (`_gpxKeypad_<id>` in codegen/peripherals/gpioExpanderCpp.ts). For that the
+ * whole keypad has to be on one expander: `keypadExpanderId`.
  *
  * A part may have only some of its pins here. An encoder's switch can sit on
  * an expander while its two quadrature lines stay on the controller, and a
@@ -123,6 +128,16 @@ const EXPANDER_CONSUMERS: Readonly<Record<string, (properties: Record<string, un
   EncoderInput: (properties) => [input('pinSW', 'SW', encoderUsesPullup(properties))],
   // The push switch, which closes to ground; the axes are analog.
   JoystickInput: () => [input('swPin', 'SW', true)],
+  // Every row and column line. Each rests high on a pull-up; the scan pulls
+  // one column low at a time and reads the rows.
+  KeypadInput: (properties) => {
+    const spec = keypadSpec(properties.partId)
+    if (!spec) return []
+    return [
+      ...keypadRowKeys(properties.partId).map((key, index) => input(key, spec.rowLabels[index] ?? `R${index + 1}`, true)),
+      ...keypadColKeys(properties.partId).map((key, index) => input(key, spec.columnLabels[index] ?? `C${index + 1}`, true)),
+    ]
+  },
   // A PIR drives its output both ways, so no pull-up.
   MotionInput: (properties) => motionActiveLevel(properties.partId) === null ? [] : [input('pin', 'OUT', false)],
   RelayOutput: (properties) => {
@@ -133,6 +148,29 @@ const EXPANDER_CONSUMERS: Readonly<Record<string, (properties: Record<string, un
       restHigh: !activeHigh, needsHighDrive: activeHigh,
     }))
   },
+}
+
+/**
+ * The expander a keypad is scanned through: the one every one of its row and
+ * column lines is on. Null for a keypad on controller pins, and for one that
+ * is split (some lines on an expander and some not, or on two expanders),
+ * which `expanderPinIssues` refuses.
+ */
+export function keypadExpanderId(properties: Record<string, unknown>): string | null {
+  const lines = [...keypadRowKeys(properties.partId), ...keypadColKeys(properties.partId)].map((key) => properties[key])
+  const first = lines[0]
+  if (!isPartPinRef(first)) return null
+  return lines.every((line) => isPartPinRef(line) && line.part === first.part) ? first.part : null
+}
+
+/** A keypad with a line on an expander but not all of them on one: the first such line, or null. */
+function keypadSplitLine(properties: Record<string, unknown>): { key: string; ref: PartPinRef } | null {
+  if (keypadExpanderId(properties) !== null) return null
+  for (const key of [...keypadRowKeys(properties.partId), ...keypadColKeys(properties.partId)]) {
+    const value = properties[key]
+    if (isPartPinRef(value)) return { key, ref: value }
+  }
+  return null
 }
 
 /** The key of a Button row's pin, by the row's place in the saved `buttons` list. */
@@ -175,7 +213,7 @@ export function expanderPinUses(nodes: readonly Pick<StudioNode, 'id' | 'data'>[
   return uses
 }
 
-export type ExpanderPinIssueId = 'missing' | 'range' | 'output-only' | 'sink-only' | 'shared'
+export type ExpanderPinIssueId = 'missing' | 'range' | 'output-only' | 'sink-only' | 'shared' | 'split'
 
 export interface ExpanderPinIssue {
   id: ExpanderPinIssueId
@@ -190,7 +228,8 @@ export interface ExpanderPinIssue {
  * What is wrong with the expander pins the graph names: an expander that is
  * not there or has no chip this version drives, a pin the chip does not have,
  * an input on a pin that cannot be read, a load that needs current at high on
- * a port that only sinks, and two parts on one pin.
+ * a port that only sinks, two parts on one pin, and a keypad that is not
+ * wholly on one expander.
  */
 export function expanderPinIssues(nodes: readonly Pick<StudioNode, 'id' | 'data'>[]): ExpanderPinIssue[] {
   const issues: ExpanderPinIssue[] = []
@@ -208,6 +247,11 @@ export function expanderPinIssues(nodes: readonly Pick<StudioNode, 'id' | 'data'
     const first = taken.get(slot)
     if (first) issue('shared', [first.nodeId, use.nodeId])
     else taken.set(slot, use)
+  }
+  for (const node of nodes) {
+    if (node.data.nodeType !== 'KeypadInput') continue
+    const split = keypadSplitLine(node.data.properties as Record<string, unknown>)
+    if (split) issues.push({ id: 'split', nodeIds: [node.id], expanderId: split.ref.part, pin: split.ref.pin, key: split.key })
   }
   return issues
 }

@@ -3984,6 +3984,11 @@ function expanderPinValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
         message: `${pin} of ${name(issue.expanderId)} is an output only on this chip, so an input wired to it always reads the same.`,
         fix: 'Move it to another pin of the expander.',
       },
+      split: {
+        title: `${part} has to be wholly on one GPIO expander`,
+        message: 'A keypad is scanned a column at a time, so every row and column line has to be on the same expander, or every one on the controller.',
+        fix: 'Move the rest of its row and column pins to the same expander in the Hardware tab, or all of them back to controller pins.',
+      },
       'sink-only': {
         title: `${part} needs more current than ${name(issue.expanderId)} gives at high`,
         message: 'Its input is switched on by a high level, and this expander only pulls a pin low: high is a weak pull-up that cannot drive it.',

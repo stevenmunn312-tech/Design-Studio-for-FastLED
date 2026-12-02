@@ -14,7 +14,7 @@ import { environmentSensorSpec, environmentTransport } from '../state/peripheral
 import { TEMPERATURE_SENSOR_HELPER_CPP, temperatureSensorLoopCpp } from './peripherals/temperatureSensorCpp'
 import { motionVectorHelperBlocksCpp, motionVectorLoopCpp, motionVectorSetupCpp } from './peripherals/motionVectorCpp'
 import { touchPadHelperBlocksCpp, touchPadLoopCpp, touchPadPadsRead, touchPadSetupCpp } from './peripherals/touchPadCpp'
-import { keypadHelpersFor, keypadKeysRead, keypadLoopCpp, keypadSetupCpp } from './peripherals/keypadCpp'
+import { keypadHelpersFor, keypadKeysRead, keypadLoopCpp, keypadScansOnController, keypadSetupCpp } from './peripherals/keypadCpp'
 import { touchPadPadPort } from '../state/peripherals/touchPad'
 import { keypadKeyPort } from '../state/peripherals/keypad'
 import { JOYSTICK_HELPER_CPP, joystickLoopCpp, joystickSetupCpp } from './peripherals/joystickCpp'
@@ -307,7 +307,7 @@ export function controlInputCpp(
     ...(nodeType === 'MotionVectorInput'
       ? { helpers: motionVectorHelperBlocksCpp([p]), includes: ['#include <Wire.h>'] }
       : {}),
-    ...(nodeType === 'KeypadInput' ? { helpers: [keypadHelpersFor([p.partId]).join('\n')] } : {}),
+    ...(nodeType === 'KeypadInput' && keypadScansOnController(p) ? { helpers: [keypadHelpersFor([p.partId]).join('\n')] } : {}),
     ...(nodeType === 'JoystickInput' ? { helpers: [JOYSTICK_HELPER_CPP.join('\n')] } : {}),
     ...(nodeType === 'DistanceInput'
       ? (distanceSensorTransport(p.partId) === 'i2c'

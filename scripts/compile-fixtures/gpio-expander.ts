@@ -123,10 +123,35 @@ if (count(two, 'static bool _mcpWrite16(') !== 1 || !two.includes('_gpxWrite_gpy
   throw new Error('two-boards: expected one helper, the relay on the second chip, and only the half each chip uses')
 }
 
+// A 4x4 keypad wholly on an expander, scanned by the expander's own routine:
+// rows on pins 0 to 3, once for each chip. Columns fill a PCF8574 (4 to 7);
+// on an MCP23017 they go to port B (8 to 11), whose pin 7 cannot be an input.
+const keypadLines = (columnsFrom: number) => Object.fromEntries([
+  ...['row1Pin', 'row2Pin', 'row3Pin', 'row4Pin'].map((key, index) => [key, { part: 'gpx', pin: index }]),
+  ...['col1Pin', 'col2Pin', 'col3Pin', 'col4Pin'].map((key, index) => [key, { part: 'gpx', pin: columnsFrom + index }]),
+])
+const keypadOn = (name: string, expanderPart: string, columnsFrom: number, step: string) => {
+  const source = generateCpp([
+    node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
+    node('gpx', 'GpioExpander', { partId: expanderPart, sdaPin: 21, sclPin: 22 }),
+    node('pad', 'KeypadInput', keypadLines(columnsFrom)),
+    node('fill', 'SolidColor'), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+  ], [edge('key', 'pad', 'key', 'fill', 'r'), edge('digit', 'pad', 'digit', 'fill', 'g'), edge('frame', 'fill', 'frame', 'out', 'frame')])
+  for (const expected of ['static int8_t _gpxKeypad_gpx(', '_gpxKeypad_gpx(_kpRows_pad, _kpCols_pad, 4, 4)', step, '  _gpxBegin_gpx();']) {
+    if (!source.includes(expected)) throw new Error(`${name}: missing ${expected}`)
+  }
+  if (source.includes('_keypadScan') || /pinMode\(\d+, INPUT/.test(source)) throw new Error(`${name}: the keypad must not be scanned on controller pins`)
+  return source
+}
+const keypads = {
+  'keypad-mcp23017': keypadOn('keypad-mcp23017', 'fixture-mcp23017', 8, '_mcpWrite16(0x20, 0x00, (uint16_t)(idle & ~(1u << cols[c])))'),
+  'keypad-pcf8574': keypadOn('keypad-pcf8574', 'fixture-pcf8574', 4, '_pcfWrite(0x20, (uint8_t)(idle & ~(1u << cols[c])))'),
+}
+
 const outputDir = resolve(process.argv[2] ?? 'backend/sketches/gpio-expander-fixtures')
 mkdirSync(outputDir, { recursive: true })
 const manifest: Record<string, { bytes: number; sha256: string }> = {}
-for (const [name, source] of Object.entries({ ...fixtures, buttons })) {
+for (const [name, source] of Object.entries({ ...fixtures, buttons, ...keypads })) {
   writeFileSync(resolve(outputDir, `${name}.ino`), source, 'utf8')
   manifest[name] = { bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') }
 }

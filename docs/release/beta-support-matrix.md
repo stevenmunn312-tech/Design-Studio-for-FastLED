@@ -853,8 +853,11 @@ Unless a future row says otherwise, treat the following as experimental:
   MCP23017, confirm an input on GPA7 is refused by Graph Health. Also on one
   of them: a TTP223 touch module reads touched only while touched; a rotary
   encoder's switch reads pressed while its two turn lines stay on controller
-  pins and still count; a joystick's switch reads pressed. Record the
-  board, FQBN, expander part and address.
+  pins and still count; a joystick's switch reads pressed. A 4x4 keypad on
+  a PCF8574 (rows P0 to P3, columns P4 to P7) and on an MCP23017 (columns on
+  port B): each key reads its own number, held keys stay held, and nothing
+  reads with no key down. Time a frame with and without the keypad at 100 kHz
+  and at 400 kHz. Record the board, FQBN, expander part and address.
 - **DMX Fixture (DMX512 output).** ESP32 family only. Covered by unit and
   codegen tests and by local compiles for the classic ESP32 and the ESP32-C3;
   no fixture has been driven. The bench row needs the "C25B" MAX485 module on

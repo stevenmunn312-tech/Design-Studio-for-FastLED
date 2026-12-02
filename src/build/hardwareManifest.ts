@@ -1857,7 +1857,8 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const entry = partById(partId)
         const rows = keypadRowCount(partId)
         const columns = keypadColumnCount(partId)
-        const wired = [...keypadRowKeys(partId), ...keypadColKeys(partId)].every((key) => pins.some((pin) => pin.propertyKey === key))
+        // A line on a GPIO expander is wired, though it claims no controller pin.
+        const wired = [...keypadRowKeys(partId), ...keypadColKeys(partId)].every((key) => isPartPinRef(props[key]) || pins.some((pin) => pin.propertyKey === key))
         return {
           ...buildPeripheralItem(node, 'keypad-input', entry?.label ?? nodeLabel(node), pins),
           title: entry?.label ?? nodeLabel(node),

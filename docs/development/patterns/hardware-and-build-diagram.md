@@ -875,11 +875,19 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
     lines, and a joystick lists `swPin` here and `xPin`/`yPin` in
     `ADC_CONSUMERS`. A reference in a property a table does not list is held
     by the unresolved-node gate.
-  - Not candidates, by design: a keypad (its scan drives a column and reads
-    the rows inside one frame, and an MCP23017 would need its direction
-    changed each step), an IR receiver and anything else decoded from pulse
-    timing, and a bare touch electrode (read by the controller's own touch
-    hardware).
+  - Not candidates, by design: an IR receiver and anything else decoded from
+    pulse timing, and a bare touch electrode (read by the controller's own
+    touch hardware).
+  - A matrix keypad is the one part not read from the frame's read. It has to
+    be wholly on one expander (`keypadExpanderId`), which then carries
+    `_gpxKeypad_<id>` and is talked to directly each frame: the cost is nine
+    short transfers for a 4x4, so it is the reason to set the Board's I2C
+    speed to 400 kHz. `GpioExpanderEmit.keypad` asks for the routine, set by
+    `gpioExpanderEmitsFor` only for a keypad the sketch keeps, and
+    `keypadScansOnController` keeps the controller's scan helper out of a
+    sketch whose keypad is on an expander. A new part that needs more than
+    one read a frame follows this shape: a routine on the expander's side,
+    never a second copy of the chip's registers in the part.
   - `resolveNodeNumericProperties` and `isPinAppOwned` leave a reference as
     saved. Any new pass that rewrites pin properties must do the same.
   - `withoutUnresolved` and `unresolvedNodes` hold a node with a reference

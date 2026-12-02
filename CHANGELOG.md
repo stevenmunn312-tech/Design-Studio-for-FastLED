@@ -72,9 +72,10 @@ share link, migrating it where a shape has changed.
 - GPIO Expander: an MCP23017 or PCF8574 board on the I2C bus gives the
   controller more digital pins. A Button, Digital Sensor, Motion Sensor,
   Touch Button module or Relay Module can be moved onto one of its pins in the
-  Hardware tab, and so can the push switch of a Rotary Encoder or a Joystick.
-  It needs an expander part from the parts library, and runs in an ordinary
-  sketch. Experimental: no expander has been driven on the bench yet.
+  Hardware tab, and so can the push switch of a Rotary Encoder or a Joystick,
+  and a whole Keypad: a PCF8574 has exactly the eight pins a 4x4 needs.
+  It needs an expander part from the parts library. Experimental: no expander
+  has been driven on the bench yet.
 - The Build Diagram draws a wire from a part to the GPIO Expander pin or ADC
   Expander input it is on, and lists it in the connection table. A part with
   only some lines on an expander or ADC no longer shows its other wires on

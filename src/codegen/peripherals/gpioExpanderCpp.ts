@@ -24,6 +24,15 @@ import type { GpioExpanderDevice } from '../../build/parts/manifest/gpioExpander
  * PCF8574 and PCF8574A have no registers: one byte written is the port, and a
  * pin written high is an input resting on its weak pull-up. So every input bit
  * is always written 1, and one byte read is the port.
+ *
+ * A matrix keypad is the exception to "never talk to it". Its scan pulls one
+ * column low and reads the rows, column by column, which the frame's one read
+ * and one write cannot do. An expander that carries a keypad gets
+ * `_gpxKeypad_<id>`, which the keypad calls each frame in place of the
+ * controller's own scan: two transfers a column and one to put the port back.
+ * On an MCP23017 a column is pulled low by making it an output for that step
+ * (its latch bit is 0); on a PCF8574 by writing its bit 0. A failed transfer
+ * reads as no key and sends the expander back to be set up again.
  */
 
 /** One expander as the sketch drives it. Masks are by pin number, bit 0 for pin 0. */
@@ -40,6 +49,8 @@ export interface GpioExpanderEmit {
   outputMask: number
   /** The level each driven pin rests at before the graph first sets it. */
   outputRestMask: number
+  /** A matrix keypad is on this expander, so it needs `_gpxKeypad_<id>`. */
+  keypad?: boolean
 }
 
 export interface GpioExpanderEmission {
@@ -95,6 +106,15 @@ export function gpioExpanderReadCpp(id: string, pin: number): string {
   return `_gpxRead_${id}(${pin})`
 }
 
+/**
+ * `_gpxKeypad_<id>(rows, cols, 4, 4)`: the key a keypad on this expander has
+ * down, as row * columns + column, or -1. `rows` and `cols` are arrays of the
+ * expander's pin numbers.
+ */
+export function gpioExpanderKeypadScanCpp(id: string, rows: string, cols: string, rowCount: number, columnCount: number): string {
+  return `_gpxKeypad_${id}(${rows}, ${cols}, ${rowCount}, ${columnCount})`
+}
+
 /** `_gpxWrite_<id>(pin, level);`: sets an expander pin, sent to the chip after the graph. */
 export function gpioExpanderWriteCpp(id: string, pin: number, level: string): string {
   return `_gpxWrite_${id}(${pin}, ${level});`
@@ -113,6 +133,10 @@ function chipCpp(emit: GpioExpanderEmit, reads: boolean) {
       write: `_mcpWrite16(${address}, 0x14, _gpxOut_${id})`,
       rest: hex(emit.pullUpMask & emit.inputMask, 4),
       digits: 4,
+      // The directions at rest, and one column made an output: its latch bit is 0, so it pulls low.
+      scanIdle: hex(~emit.outputMask & 0xFFFF, 4),
+      scanStep: (idle: string, port: string) => `_mcpWrite16(${address}, 0x00, (uint16_t)(${idle} & ~(1u << cols[c]))) && _mcpRead16(${address}, 0x12, &${port})`,
+      scanRestore: (idle: string) => `_mcpWrite16(${address}, 0x00, ${idle})`,
     }
   }
   // Every pin that is not driven is written high, which is what makes it an input.
@@ -126,6 +150,10 @@ function chipCpp(emit: GpioExpanderEmit, reads: boolean) {
     // Every input rests on the chip's own pull-up.
     rest: hex(emit.inputMask & 0xFF, 2),
     digits: 2,
+    // The port at rest, and one column written 0, which pulls it low.
+    scanIdle: `(uint8_t)(_gpxOut_${id} | ${inputs})`,
+    scanStep: (idle: string, port: string) => `_pcfWrite(${address}, (uint8_t)(${idle} & ~(1u << cols[c]))) && _pcfRead(${address}, &${port})`,
+    scanRestore: (idle: string) => `_pcfWrite(${address}, ${idle})`,
   }
 }
 
@@ -166,6 +194,26 @@ export function gpioExpanderEmission(emit: GpioExpanderEmit): GpioExpanderEmissi
     ...(writes ? [`  _gpxSent_${id} = _gpxOut_${id};`] : []),
     '}',
   )
+  if (emit.keypad && reads) {
+    globals.push(
+      `static int8_t _gpxKeypad_${id}(const uint8_t *rows, const uint8_t *cols, uint8_t rowCount, uint8_t columnCount) {`,
+      `  if (!_gpxReady_${id}) return -1;`,
+      `  const ${chip.word} idle = ${chip.scanIdle};`,
+      '  int8_t found = -1;',
+      '  bool ok = true;',
+      '  for (uint8_t c = 0; ok && found < 0 && c < columnCount; ++c) {',
+      `    ${chip.word} port = 0;`,
+      `    ok = ${chip.scanStep('idle', 'port')};`,
+      '    for (uint8_t r = 0; ok && r < rowCount; ++r) {',
+      '      if (!((port >> rows[r]) & 1)) { found = (int8_t)(r * columnCount + c); break; }',
+      '    }',
+      '  }',
+      `  ok = ${chip.scanRestore('idle')} && ok;`,
+      `  if (!ok) { _gpxReady_${id} = false; return -1; }`,
+      '  return found;',
+      '}',
+    )
+  }
   const poll = [`  _gpxBegin_${id}();`]
   if (reads) poll.push(`  if (_gpxReady_${id} && !${chip.read}) { _gpxReady_${id} = false; _gpxIn_${id} = ${chip.rest}; }`)
   const flush = writes ? [
