@@ -438,13 +438,16 @@ offset in that memory, the subpixel order, the scan direction and inversion
 are the part's `tftPanel` and `display` blocks, as for every panel.
 
 What was not data is that the fixed layouts were composed for 240-pixel
-glass. All of them fit the GC9A01's 240x240; Now Playing and Show Status do
-not fit an ST7735's 128x160. `transportLayoutFits` checks a layout's boxes
-against the glass, and Graph Health refuses one that does not fit in place of
-drawing it off the edge. Not done: small-glass compositions of those two
-layouts; anything for the round glass's corners, where a layout's corner text
-is hidden by the bezel; the 0.96-inch 80x160 glass, where fewer layouts fit;
-and Screen Design templates, which are authored 240 wide. Nothing is bench
+glass. All of them fit the GC9A01's 240x240; Now Playing and Show Status did
+not fit an ST7735's 128x160, so each has a composition for small glass
+(`SMALL_METRICS` in `transportDisplay.ts`): the same blocks in the same
+order, rows of words at scale 1, the heading at 2 where a row holds ten
+characters of it, and the picture as large as the rows leave, down to 24
+pixels. `transportLayoutFits` checks a layout's boxes against the glass, and
+Graph Health refuses one that still does not fit (Now Playing on an 80x160
+glass turned on its side) in place of drawing it off the edge. Not done:
+anything for the round glass's corners, where a layout's corner text
+is hidden by the bezel; and Screen Design templates, which are authored 240 wide. Nothing is bench
 verified, and the GC9A01 sequence in particular is long, vendor-specific and
 unconfirmed on glass.
 

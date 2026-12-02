@@ -525,4 +525,10 @@ walks the layout's geometry and `tftLayoutFitValidationIssues` in
 `validateGraph.ts` refuses one whose boxes leave the glass. A new layout
 needs its geometry function in `LAYOUT_GEOMETRY` there, or it is never
 checked. To make a layout work on small glass, give its geometry function a
-composition for that size; the check then passes with no other change.
+composition for that size; the check then passes with no other change. Now
+Playing and Show Status have one, built from `SMALL_METRICS` when either side
+of the glass is under 200 pixels. The 240-pixel compositions are golden: a
+small-glass change must not move a box on a 240-pixel panel. The firmware
+draws from the same geometry, so a composition needs no firmware change, but
+the picture's line buffer is sized for the full 96-pixel square and a picture
+must not be made wider than that.

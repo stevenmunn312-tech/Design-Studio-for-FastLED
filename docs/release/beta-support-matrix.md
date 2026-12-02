@@ -791,7 +791,9 @@ Unless a future row says otherwise, treat the following as experimental:
   columns of noise show at any edge at each of the four rotations. A tint or
   a negative is the part's `colorOrder` or `invert`; an edge of noise is its
   offsets; a dark or dim panel is the init sequence. On the round glass note
-  which layouts lose text to the bezel. Record the board, FQBN, the exact
+  which layouts lose text to the bezel. On the ST7735, wire a Pattern
+  Slideshow and confirm the pattern name, count and the LEDs' picture are all
+  on the glass and readable. Record the board, FQBN, the exact
   module and its `tftPanel` values.
 - **Environment Sensor on a DHT22, and 7-Segment Display on an HT16K33.**
   Covered by unit and codegen tests and by a local ESP32 compile; neither has

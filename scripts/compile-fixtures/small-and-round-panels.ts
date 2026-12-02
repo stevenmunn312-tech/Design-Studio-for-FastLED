@@ -1,7 +1,8 @@
 /**
  * Generate the sketches used by the compile gate for the colour panels beside
  * the ST7789 and ILI9341: a 128x160 ST7735 and a round 240x240 GC9A01, each
- * showing a Clock.
+ * showing a Clock, and the small one showing a slideshow's Show Status, the
+ * layout with a picture that has a composition of its own for small glass.
  *
  * Neither part is bundled, so each sketch registers a test part for its run.
  */
@@ -9,6 +10,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { generateCpp } from '../../src/codegen/cppGenerator'
+import { generateShowSketch } from '../../src/codegen/showGenerator'
 import { registerParts } from '../../src/build/parts/partCatalogue'
 import type { PartManifest } from '../../src/build/parts/manifest/partManifest'
 import { PART_MANIFEST_VERSION } from '../../src/build/parts/manifest/vocabulary'
@@ -68,5 +70,32 @@ for (const panel of PANELS) {
   writeFileSync(resolve(outputDir, `${panel.name}.ino`), source, 'utf8')
   manifest[panel.name] = { bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') }
 }
+// Show Status on the 128x160 glass: three rows of words over the LEDs' picture.
+{
+  const source = generateShowSketch([
+    node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
+    node('collection', 'PatternCollection', { patternIds: ['pattern'] }),
+    node('show', 'PatternSlideshow'),
+    node('panel', 'TransportDisplay', {
+      partId: 'fixture-st7735', tftRotation: '0', sckPin: 18, mosiPin: 23, csPin: 15, dcPin: 2, resetPin: 4, backlightPin: 32,
+    }),
+    node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+  ], [
+    edge('set', 'collection', 'patternset', 'show', 'patternset'),
+    edge('shown', 'show', 'display', 'panel', 'display'),
+    edge('frame', 'show', 'frame', 'out', 'frame'),
+  ], {
+    pattern: {
+      nodes: [node('fill', 'SolidColor'), node('end', 'GroupOutput')],
+      edges: [edge('pattern-frame', 'fill', 'frame', 'end', 'frame')],
+    },
+  })
+  for (const expected of ['_tftBegin(_tft_panel, ', '128, 160, 2, 1, ', PANELS[0].first]) {
+    if (!source.includes(expected)) throw new Error(`st7735-show: missing ${expected}`)
+  }
+  writeFileSync(resolve(outputDir, 'st7735-show.ino'), source, 'utf8')
+  manifest['st7735-show'] = { bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') }
+}
+
 writeFileSync(resolve(outputDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
-console.log(`wrote ${PANELS.length} colour panel compile fixtures to ${outputDir}`)
+console.log(`wrote ${Object.keys(manifest).length} colour panel compile fixtures to ${outputDir}`)

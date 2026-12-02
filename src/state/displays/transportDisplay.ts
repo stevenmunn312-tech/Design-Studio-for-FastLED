@@ -144,6 +144,54 @@ export const TRANSPORT_METRICS = {
 } as const
 
 /**
+ * The same vocabulary for small glass (an ST7735's 128x160 or 128x128).
+ *
+ * At the scale every row uses on a 240-pixel panel, 128 pixels hold nine
+ * characters and the rows alone are taller than the glass. So the rows of
+ * words drop to scale 1, which a 1.8-inch panel is read at from closer than a
+ * 2.4-inch one is, and only the one line that names what is running stays at
+ * 2. Margins and gaps halve with them.
+ */
+const SMALL_METRICS = {
+  margin: 4,
+  rowGap: 4,
+  bodyScale: 1,
+  headingScale: 2,
+  barHeight: 8,
+  artGap: 4,
+} as const
+
+/**
+ * The heading's scale on small glass: 2 where a row holds at least ten
+ * characters of it, and 1 on a narrower strip (the 80-pixel glass), where 2
+ * would cut a name to six.
+ */
+function smallHeadingScale(inner: number): number {
+  return tftTextWidth('0123456789', SMALL_METRICS.headingScale) <= inner ? SMALL_METRICS.headingScale : SMALL_METRICS.bodyScale
+}
+
+/** A panel is small glass when either side is under this; the 240-pixel compositions need both. */
+const SMALL_GLASS_BELOW = 200
+
+function isSmallGlass(width: number, height: number): boolean {
+  return width < SMALL_GLASS_BELOW || height < SMALL_GLASS_BELOW
+}
+
+/** The smallest picture worth drawing: under this the LEDs are a smudge, and the layout does not fit. */
+const SMALL_PICTURE_MIN = 24
+
+/**
+ * The picture square on small glass: as large as the room left for it, up to
+ * the full-size square, and a whole multiple of 8 so an 8- or 16-wide matrix
+ * lands on whole pixels. Zero when there is no room, which is how the layout
+ * reports that it does not fit (`transportLayoutFits`).
+ */
+function smallPictureSize(roomW: number, roomH: number): number {
+  const size = Math.floor(Math.min(roomW, roomH, TRANSPORT_PICTURE_W) / 8) * 8
+  return size >= SMALL_PICTURE_MIN ? size : 0
+}
+
+/**
  * The picture square, in pixels: the frame the LEDs' own picture is drawn in.
  *
  * Square and fixed, so the text rows around it sit in the same place whatever
@@ -358,6 +406,7 @@ const VOLUME_LABEL = 'VOL'
  * for them.
  */
 export function nowPlayingGeometry(width: number, height: number): NowPlayingGeometry {
+  if (isSmallGlass(width, height)) return smallNowPlayingGeometry(width, height)
   const inner = width - (M.margin * 2)
   const bodyH = tftTextHeight(M.bodyScale)
   const headingH = tftTextHeight(M.headingScale)
@@ -408,6 +457,52 @@ export function nowPlayingGeometry(width: number, height: number): NowPlayingGeo
     // The volume bar is one body row tall rather than `barHeight`, so the
     // bottom margin stays a margin instead of being a pixel short of one.
     volume: { x: volumeX, y: stateY, w: width - M.margin - volumeX, h: bodyH },
+  }
+}
+
+/**
+ * Now Playing on small glass: the same blocks in the same order, at the small
+ * metrics. The transport block is anchored to the bottom as on a large panel;
+ * the picture takes what the rows leave and the group is centred in it.
+ */
+function smallNowPlayingGeometry(width: number, height: number): NowPlayingGeometry {
+  const S = SMALL_METRICS
+  const inner = width - (S.margin * 2)
+  const bodyH = tftTextHeight(S.bodyScale)
+  const headingScale = smallHeadingScale(inner)
+  const headingH = tftTextHeight(headingScale)
+
+  const stateY = height - S.margin - bodyH
+  const timesY = stateY - S.rowGap - bodyH
+  const progressY = timesY - S.rowGap - S.barHeight
+
+  const region = progressY - S.margin
+  const rows = headingH + S.rowGap + bodyH + S.rowGap + bodyH
+  const art = smallPictureSize(inner, region - S.rowGap - rows - S.artGap)
+  const groupH = art + S.artGap + rows
+  const topY = S.margin + Math.max(0, Math.floor((region - groupH - S.rowGap) / 2))
+
+  const titleY = topY + art + S.artGap
+  const artistY = titleY + headingH + S.rowGap
+  const patternY = artistY + bodyH + S.rowGap
+
+  const stateW = Math.max(...STATE_WORDS.map((word) => tftTextWidth(word, S.bodyScale)))
+  const volumeLabelX = S.margin + stateW + tftTextWidth(' ', S.bodyScale)
+  const volumeLabelW = tftTextWidth(VOLUME_LABEL, S.bodyScale)
+  const volumeX = volumeLabelX + volumeLabelW + S.rowGap
+  const halfTimes = Math.floor(inner / 2)
+
+  return {
+    picture: { x: S.margin + Math.floor((inner - art) / 2), y: topY, w: art, h: art },
+    title: field(S.margin, titleY, inner, headingScale, 'center'),
+    artist: field(S.margin, artistY, inner, S.bodyScale, 'center'),
+    pattern: field(S.margin, patternY, inner, S.bodyScale, 'center'),
+    progress: { x: S.margin, y: progressY, w: inner, h: S.barHeight },
+    elapsed: field(S.margin, timesY, halfTimes, S.bodyScale, 'left'),
+    duration: field(S.margin + halfTimes, timesY, inner - halfTimes, S.bodyScale, 'right'),
+    state: field(S.margin, stateY, stateW, S.bodyScale, 'left'),
+    volumeLabel: field(volumeLabelX, stateY, volumeLabelW, S.bodyScale, 'left'),
+    volume: { x: volumeX, y: stateY, w: width - S.margin - volumeX, h: bodyH },
   }
 }
 
@@ -594,6 +689,28 @@ const STATUS_PLAYING = 'PLAYING'
  * the fixed 96-pixel square with a clear gap either side.
  */
 export function showStatusGeometry(width: number, height: number): ShowStatusGeometry {
+  if (isSmallGlass(width, height)) {
+    // Small glass: the same three rows at the small metrics, and the picture as
+    // large as the band under them allows.
+    const S = SMALL_METRICS
+    const smallInner = width - (S.margin * 2)
+    const smallBodyH = tftTextHeight(S.bodyScale)
+    const smallHeading = smallHeadingScale(smallInner)
+    const smallOrdinalY = S.margin + tftTextHeight(smallHeading) + S.rowGap
+    const smallStatusY = smallOrdinalY + smallBodyH + S.rowGap
+    const top = smallStatusY + smallBodyH + S.artGap
+    const art = smallPictureSize(smallInner, height - S.margin - top)
+    return {
+      pattern: field(S.margin, S.margin, smallInner, smallHeading, 'left'),
+      ordinal: field(S.margin, smallOrdinalY, smallInner, S.bodyScale, 'left'),
+      status: field(S.margin, smallStatusY, smallInner, S.bodyScale, 'left'),
+      picture: {
+        x: S.margin + Math.floor((smallInner - art) / 2),
+        y: top + Math.max(0, Math.floor((height - S.margin - top - art) / 2)),
+        w: art, h: art,
+      },
+    }
+  }
   const inner = width - (M.margin * 2)
   const bodyH = tftTextHeight(M.bodyScale)
   const headingH = tftTextHeight(M.headingScale)

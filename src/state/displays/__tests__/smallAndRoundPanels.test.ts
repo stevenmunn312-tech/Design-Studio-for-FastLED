@@ -10,7 +10,7 @@ import type { StudioEdge, StudioNode } from '../../graphStore'
 import { libraryDefaults, NODE_LIBRARY, tftControllerForProps } from '../../nodeLibrary'
 import { tftLayoutFitValidationIssues } from '../../../utils/validateGraph'
 import { tftChipFor, tftRotatedSize, tftWindowOrigin } from '../tftSurface'
-import { TRANSPORT_DISPLAY_LAYOUTS, transportLayoutFits } from '../transportDisplay'
+import { TRANSPORT_DISPLAY_LAYOUTS, nowPlayingGeometry, showStatusGeometry, transportLayoutFits } from '../transportDisplay'
 
 afterEach(() => resetRegisteredPartsForTests())
 
@@ -27,6 +27,8 @@ function panelPart(partId: string, controller: string, resolutionPx: [number, nu
 const SMALL = 'test-st7735-128x160'
 const ROUND = 'test-gc9a01-round'
 const small = () => panelPart(SMALL, 'ST7735S', [128, 160], { colorOrder: 'RGB', mirroredColumns: false, invert: false, columnOffset: 2, rowOffset: 1 })
+const STRIP = 'test-st7735-80x160'
+const strip = () => panelPart(STRIP, 'ST7735S', [80, 160], { colorOrder: 'BGR', mirroredColumns: false, invert: true, columnOffset: 26, rowOffset: 1 })
 const round = () => panelPart(ROUND, 'GC9A01', [240, 240], { colorOrder: 'BGR', mirroredColumns: true, invert: true })
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
@@ -88,23 +90,52 @@ describe('the parts', () => {
 })
 
 describe('layouts on a small glass', () => {
-  it('all fit 240x240, and Now Playing and Show Status do not fit 128x160', () => {
+  it('all fit 240x240, and the picture layouts have a composition for small glass', () => {
     for (const layout of TRANSPORT_DISPLAY_LAYOUTS) expect(transportLayoutFits(layout, 240, 240), layout).toBe(true)
-    expect(transportLayoutFits('Clock', 128, 160)).toBe(true)
-    expect(transportLayoutFits('Power Monitor', 128, 160)).toBe(true)
-    expect(transportLayoutFits('LED Status', 128, 160)).toBe(true)
-    expect(transportLayoutFits('Now Playing', 128, 160)).toBe(false)
-    expect(transportLayoutFits('Show Status', 128, 160)).toBe(false)
+    for (const [width, height] of [[128, 160], [160, 128], [128, 128], [80, 160]]) {
+      for (const layout of ['Clock', 'Power Monitor', 'LED Status', 'Now Playing', 'Show Status'] as const) {
+        expect(transportLayoutFits(layout, width, height), `${layout} ${width}x${height}`).toBe(true)
+      }
+    }
+    // The 80x160 glass on its side has rows for the words and none for a picture.
+    expect(transportLayoutFits('Now Playing', 160, 80)).toBe(false)
+  })
+
+  it('keep the 240-pixel compositions exactly as they were', () => {
+    // Same blocks, same order, at the large metrics: 96-pixel picture, 8-pixel margin, scale 2 rows.
+    expect(nowPlayingGeometry(240, 320).picture).toMatchObject({ w: 96, h: 96 })
+    expect(nowPlayingGeometry(240, 240).title).toMatchObject({ x: 8, w: 224, scale: 2 })
+    expect(showStatusGeometry(240, 240).pattern).toMatchObject({ x: 8, y: 8, scale: 2 })
+    expect(showStatusGeometry(320, 240).picture).toMatchObject({ w: 96, h: 96 })
+  })
+
+  it('shrink the rows and the picture on small glass, in the same order', () => {
+    const now = nowPlayingGeometry(128, 160)
+    expect(now.picture).toMatchObject({ w: 72, h: 72 })
+    // The one line that names what is playing keeps scale 2; the rest are 1.
+    expect([now.title.scale, now.artist.scale, now.elapsed.scale, now.state.scale]).toEqual([2, 1, 1, 1])
+    const order = [now.picture.y, now.title.y, now.artist.y, now.pattern.y, now.progress.y, now.elapsed.y, now.state.y]
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(now.state.y + now.state.h).toBe(160 - 4)
+    // Less height, a smaller picture; the rows keep their size.
+    expect(nowPlayingGeometry(128, 128).picture.w).toBe(40)
+    // A strip too narrow for ten characters at scale 2 names the track at scale 1.
+    expect(nowPlayingGeometry(80, 160).title.scale).toBe(1)
+    expect(showStatusGeometry(80, 160).pattern.scale).toBe(1)
+    expect(showStatusGeometry(128, 160).picture).toMatchObject({ w: 96, h: 96 })
   })
 
   it('are refused by validation where they do not fit, and passed where they do', () => {
-    registerParts([small(), round()], 'downloaded')
-    const titles = (partId: string, source: string) => tftLayoutFitValidationIssues(
-      [node('src', source, {}), node('panel', 'TransportDisplay', { partId })], [edge('src', 'display', 'panel', 'display')],
+    registerParts([small(), strip(), round()], 'downloaded')
+    const ids = (partId: string, source: string, tftRotation = '0') => tftLayoutFitValidationIssues(
+      [node('src', source, {}), node('panel', 'TransportDisplay', { partId, tftRotation })], [edge('src', 'display', 'panel', 'display')],
     ).map((issue) => issue.id)
-    expect(titles(SMALL, 'RTCInput')).toEqual([])
-    expect(titles(SMALL, 'PatternSlideshow')).toEqual(['panel-tft-layout-fit'])
-    expect(titles(ROUND, 'PatternSlideshow')).toEqual([])
+    expect(ids(SMALL, 'RTCInput')).toEqual([])
+    expect(ids(SMALL, 'PatternSlideshow')).toEqual([])
+    expect(ids(SMALL, 'PatternMaster')).toEqual([])
+    expect(ids(ROUND, 'PatternSlideshow')).toEqual([])
+    expect(ids(STRIP, 'PatternMaster')).toEqual([])
+    expect(ids(STRIP, 'PatternMaster', '90')).toEqual(['panel-tft-layout-fit'])
   })
 })
 
