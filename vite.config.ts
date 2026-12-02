@@ -138,6 +138,12 @@ export default defineConfig(() => {
           globIgnores: [
             'node-cards/**', 'boards/**', 'display-assets/**',
           ],
+          // The startup entry passed workbox's 2 MiB default, and the build
+          // fails on a file it would leave out of the precache: without the
+          // entry the installed app does not open offline. The entry has to be
+          // precached whatever it weighs, so the limit follows it; the way to
+          // a smaller install is a smaller entry, not a lower limit.
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /\/node-cards\/.+\.svg$/,
