@@ -134,8 +134,8 @@ export interface ResolutionOptions {
    * A pin on a GPIO expander, a channel of an external ADC, or a bus behind
    * an I2C multiplexer is one this build drives, where the reference is sound
    * (state/peripherals/gpioExpander.ts, adcExpander.ts, i2cMultiplexer.ts).
-   * Only the ordinary sketch reads any of them, so only its generator and its
-   * checks ask for this; a show or a player build holds such a node as before.
+   * The ordinary sketch and a show read them, so their generators and their
+   * checks ask for this; a music-player build holds such a node as before.
    */
   expanderPins?: boolean
 }

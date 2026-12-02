@@ -46,12 +46,11 @@ import { type IrRemoteProjectNode, irRemoteProjectEmission } from './peripherals
 import { type MidiDinReader, midiDinEmission } from './peripherals/midiDinCpp'
 import { firmwareUartPorts } from '../build/pins/uartAssignment'
 import { dmxSenderEmission } from './peripherals/dmxSenderCpp'
-import { gpioExpanderSketchCpp, type GpioExpanderEmit } from './peripherals/gpioExpanderCpp'
-import { adcExpanderSketchCpp, type AdcExpanderEmit } from './peripherals/adcExpanderCpp'
-import { i2cBusSelectCpp, i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
-import { i2cMultiplexerAddress, i2cMultiplexers, muxChannelRef } from '../state/peripherals/i2cMultiplexer'
-import { ADC_EXPANDER_NODE_TYPE, adcConvertedChannels, adcExpanderAddress, adcExpanderChip, adcExpanders } from '../state/peripherals/adcExpander'
-import { GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders } from '../state/peripherals/gpioExpander'
+import { gpioExpanderSketchCpp } from './peripherals/gpioExpanderCpp'
+import { adcExpanderSketchCpp } from './peripherals/adcExpanderCpp'
+import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
+import { adcExpanderEmitsFor, gpioExpanderEmitsFor, i2cBusBehind } from './peripherals/pinProvidersCpp'
+import { i2cMultiplexers, muxChannelRef } from '../state/peripherals/i2cMultiplexer'
 import { dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
 import { midiInterfaceIn } from '../state/peripherals/midiSource'
 import { dmxTransceiverIn } from '../state/peripherals/dmxTransceiver'
@@ -659,23 +658,10 @@ export function generateCpp(
   const pwmDrivers = sorted.filter((n) => n.data.nodeType === 'PwmDriverOutput')
   // A GPIO expander has no ports to be sorted by: it is found in the whole
   // graph, and emitted only while a part's pin is on it.
-  const gpioExpanderEmits = gpioExpanders(nodes).flatMap((expander): (GpioExpanderEmit & { node: StudioNode })[] => {
-    const chip = gpioExpanderChip(props(expander))
-    const address = gpioExpanderAddress(props(expander))
-    // The parts the sketch keeps, beside the expanders themselves, which are never sorted.
-    const masks = expanderPinMasks([...gpioExpanders(nodes), ...sorted.filter((n) => n.data.nodeType !== GPIO_EXPANDER_NODE_TYPE)], expander.id)
-    if (!chip || address === null || (masks.inputMask | masks.outputMask) === 0) return []
-    return [{ node: expander, id: safeId(expander.id), device: chip.device, address, ...masks }]
-  })
+  const gpioExpanderEmits = gpioExpanderEmitsFor(nodes, sorted)
   const gpioExpanderCpp = gpioExpanderSketchCpp(gpioExpanderEmits)
   // An external ADC, likewise: found in the whole graph, emitted while a part's analog line is on it.
-  const adcExpanderEmits = adcExpanders(nodes).flatMap((adc): (AdcExpanderEmit & { node: StudioNode })[] => {
-    const chip = adcExpanderChip(props(adc))
-    const address = adcExpanderAddress(props(adc))
-    const channels = adcConvertedChannels([...adcExpanders(nodes), ...sorted.filter((n) => n.data.nodeType !== ADC_EXPANDER_NODE_TYPE)], adc.id)
-    if (!chip || address === null || channels.length === 0) return []
-    return [{ node: adc, id: safeId(adc.id), device: chip.device, address, channels }]
-  })
+  const adcExpanderEmits = adcExpanderEmitsFor(nodes, sorted)
   const adcExpanderCpp = adcExpanderSketchCpp(adcExpanderEmits)
   // An I2C multiplexer, likewise found in the whole graph. A part behind one
   // has its channel opened ahead of its setup lines and at the head of its
@@ -683,12 +669,10 @@ export function generateCpp(
   // multiplexer no emitted part is behind is never addressed.
   const i2cBusesOpened = new Set<number>()
   const i2cBusSelect = (node: StudioNode): string | null => {
-    const bus = muxChannelRef(props(node))
-    const mux = bus ? i2cMultiplexers(nodes).find((entry) => entry.id === bus.part) : undefined
-    const address = mux ? i2cMultiplexerAddress(props(mux)) : null
-    if (!bus || address === null) return null
-    i2cBusesOpened.add(address)
-    return i2cBusSelectCpp(address, bus.channel)
+    const bus = i2cBusBehind(nodes, node)
+    if (!bus) return null
+    i2cBusesOpened.add(bus.address)
+    return bus.select
   }
   // A protected switch writes its current limit to a rheostat on the bus.
   const protectedSwitches = sorted.filter((n) => n.data.nodeType === 'PowerSwitchOutput' && protectedSwitchSpec(props(n).partId) !== null)

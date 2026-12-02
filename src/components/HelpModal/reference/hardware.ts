@@ -11,7 +11,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
       'It has no ports of its own. A part is put on a channel in the Hardware tab: open the part, and under Pin assignments set I2C bus to the multiplexer and a channel in place of Controller bus. Its SDA and SCL then go to that channel’s pads on the multiplexer. An OLED, Environment Sensor, lux Light Sensor, laser Distance Sensor, Accel & Gyro, Touch Pad and Power Monitor can sit on one. A clock, PWM driver, GPIO expander and ADC stay on the controller bus.',
       'The sketch opens a part’s channel just before it talks to that part, and only one channel is open at a time. Two parts may share a channel when their addresses differ.',
       'A part on the controller bus is heard whichever channel is open. So no part behind the multiplexer may share an address with one in front of it; Graph Health names the pair, and the fix is to move both behind the multiplexer.',
-      'It runs in an ordinary sketch. A show or music-player build does not use a multiplexer yet, and Graph Health says so.',
+      'It runs in an ordinary sketch and in a show. A music-player build does not use a multiplexer yet, and Graph Health says so.',
     ],
     steps: [
       'Add the multiplexer from the Hardware tab. It appears there once a multiplexer part is installed from the parts library.',
@@ -39,7 +39,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
       'It has no ports of its own. A part is wired to it in the Hardware tab: open the part, and under Pin assignments choose the ADC in place of Controller pin, then the input, A0 to A3. Potentiometer, Analog Sensor, an analog Light Sensor and each axis of a Joystick can sit on one. A joystick’s push switch is digital: it stays on a controller pin or goes to a GPIO Expander.',
       'The chip measures one input at a time, so the sketch reads one input each frame and never waits for it. With four inputs in use, each is read every fourth frame, which suits a knob or a slow sensor.',
       'Power the ADC, and every part on its inputs, from 3.3 V. A reading is then the same 0 to 1 the controller’s own analog pin would give, and a sensor’s calibration still holds.',
-      'It runs in an ordinary sketch. A show or music-player build does not read an external ADC yet, and Graph Health says so.',
+      'It runs in an ordinary sketch and in a show. A music-player build does not read an external ADC yet, and Graph Health says so.',
     ],
     steps: [
       'Add the ADC from the Hardware tab. It appears there once an ADC part is installed from the parts library.',
@@ -67,7 +67,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
       'It has no ports of its own. A part is wired to it in the Hardware tab: open the part, and under Pin assignments choose the expander in place of Controller pin, then the pin. Button, Digital Sensor, Motion Sensor, a Touch Button module and Relay Module can sit on one; each button row chooses its own pin. So can the push switch of a Rotary Encoder or a Joystick. Anything timed stays on the controller: LED data, PWM, an encoder’s two turn lines, an ultrasonic echo, an IR receiver. A keypad stays there too, and so does a bare touch pad.',
       'The sketch reads every expander input once a frame and writes its outputs once a frame, so a part on an expander reacts a frame later than one on a controller pin. That suits switches, sensors and relays.',
       'The two chips differ. An MCP23017 has a pull-up the sketch turns on for each input that asks for one, and drives its outputs both ways; its GPA7 and GPB7 are outputs only. A PCF8574 holds every pin high through a weak pull-up and only pulls a pin low, so it suits active-low relay modules and switches to ground, and cannot drive an input that needs a firm high.',
-      'It runs in an ordinary sketch. A show or music-player build does not read an expander yet, and Graph Health says so.',
+      'It runs in an ordinary sketch and in a show, which reads its inputs. A music-player build does not read an expander yet, and Graph Health says so.',
     ],
     steps: [
       'Add the expander from the Hardware tab. It appears there once an expander part is installed from the parts library.',

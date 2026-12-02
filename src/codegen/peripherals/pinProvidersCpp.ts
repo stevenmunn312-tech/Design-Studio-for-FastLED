@@ -1,0 +1,70 @@
+import type { StudioNode } from '../../state/graphStore'
+import { ADC_EXPANDER_NODE_TYPE, adcConvertedChannels, adcExpanderAddress, adcExpanderChip, adcExpanders } from '../../state/peripherals/adcExpander'
+import { GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders } from '../../state/peripherals/gpioExpander'
+import { i2cMultiplexerAddress, i2cMultiplexers, muxChannelRef } from '../../state/peripherals/i2cMultiplexer'
+import { safeId } from '../cppLiterals'
+import type { AdcExpanderEmit } from './adcExpanderCpp'
+import type { GpioExpanderEmit } from './gpioExpanderCpp'
+import { i2cBusSelectCpp } from './i2cMultiplexerCpp'
+
+/*
+ * What a sketch emits for the parts other parts are wired through: a GPIO
+ * expander, an external ADC and an I2C multiplexer. None of them has ports,
+ * so none is reached by walking the graph: each is found in the whole node
+ * list and emitted only while a part the sketch keeps is wired to it. The
+ * ordinary sketch and the control graph of a show build both ask here, so the
+ * two cannot disagree about which provider a sketch carries.
+ */
+
+const props = (node: Pick<StudioNode, 'data'>) => node.data.properties as Record<string, unknown>
+
+/**
+ * The GPIO expanders a sketch drives: those with a pin taken by one of `kept`,
+ * the parts the sketch reads or writes. `nodes` is the whole graph.
+ */
+export function gpioExpanderEmitsFor(
+  nodes: readonly StudioNode[], kept: readonly StudioNode[],
+): (GpioExpanderEmit & { node: StudioNode })[] {
+  const expanders = gpioExpanders(nodes)
+  const users = [...expanders, ...kept.filter((node) => node.data.nodeType !== GPIO_EXPANDER_NODE_TYPE)]
+  return expanders.flatMap((expander) => {
+    const chip = gpioExpanderChip(props(expander))
+    const address = gpioExpanderAddress(props(expander))
+    const masks = expanderPinMasks(users, expander.id)
+    if (!chip || address === null || (masks.inputMask | masks.outputMask) === 0) return []
+    return [{ node: expander, id: safeId(expander.id), device: chip.device, address, ...masks }]
+  })
+}
+
+/** The external ADCs a sketch converts: those with a channel taken by one of `kept`. */
+export function adcExpanderEmitsFor(
+  nodes: readonly StudioNode[], kept: readonly StudioNode[],
+): (AdcExpanderEmit & { node: StudioNode })[] {
+  const adcs = adcExpanders(nodes)
+  const users = [...adcs, ...kept.filter((node) => node.data.nodeType !== ADC_EXPANDER_NODE_TYPE)]
+  return adcs.flatMap((adc) => {
+    const chip = adcExpanderChip(props(adc))
+    const address = adcExpanderAddress(props(adc))
+    const channels = adcConvertedChannels(users, adc.id)
+    if (!chip || address === null || channels.length === 0) return []
+    return [{ node: adc, id: safeId(adc.id), device: chip.device, address, channels }]
+  })
+}
+
+/** The multiplexer channel a part is behind, as the sketch opens it; null for a part on the controller's own bus. */
+export interface I2cBusBehind {
+  /** The multiplexer's address, for the helper that opens channels. */
+  address: number
+  /** `_i2cBus(0x70, 2);` */
+  select: string
+  /** The multiplexer itself, whose SDA and SCL are the bus's pins. */
+  multiplexer: StudioNode
+}
+
+export function i2cBusBehind(nodes: readonly StudioNode[], node: Pick<StudioNode, 'data'>): I2cBusBehind | null {
+  const bus = muxChannelRef(props(node))
+  const multiplexer = bus ? i2cMultiplexers(nodes).find((entry) => entry.id === bus.part) : undefined
+  const address = multiplexer ? i2cMultiplexerAddress(props(multiplexer)) : null
+  if (!bus || !multiplexer || address === null) return null
+  return { address, select: i2cBusSelectCpp(address, bus.channel), multiplexer }
+}

@@ -3814,7 +3814,7 @@ function i2cSegmentDisplayValidationIssues(nodes: StudioNode[], edges: StudioEdg
     && segmentControllerIsI2c(segmentControllerFor(partById(String((node.data.properties as Record<string, unknown>).partId ?? ''))?.display?.controller)))
   if (modules.length === 0) return []
   const issues: GraphDiagnostic[] = []
-  if (!resolvesExpanderPins(nodes, edges)) {
+  if (selectedGenerator(nodes, edges) !== 'sketch') {
     issues.push({
       id: 'segment-display-i2c-generator', severity: 'error', category: 'pins',
       title: 'A show or music-player build does not drive an I2C 7-segment display yet',
@@ -3855,9 +3855,9 @@ function muxChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
     const ids = uses.map((use) => use.nodeId)
     return [{
       id: 'i2c-multiplexer-generator', severity: 'error', category: 'pins',
-      title: 'A show or music-player build does not use an I2C multiplexer yet',
-      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} on an I2C multiplexer channel, which only an ordinary sketch opens.`,
-      fix: 'Move each back to the controller bus in the Hardware tab, or build the graph as an ordinary sketch.',
+      title: 'A music-player build does not use an I2C multiplexer yet',
+      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} on an I2C multiplexer channel, which a music-player build does not open.`,
+      fix: 'Move each back to the controller bus in the Hardware tab.',
       nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: 'i2cBus',
     }]
   }
@@ -3940,9 +3940,9 @@ function adcChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
     const ids = [...new Set(uses.map((use) => use.nodeId))]
     return [{
       id: 'adc-expander-generator', severity: 'error', category: 'pins',
-      title: 'A show or music-player build does not read an external ADC yet',
-      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} wired to an external ADC, which only an ordinary sketch reads.`,
-      fix: 'Move each to a controller analog pin in the Hardware tab, or build the graph as an ordinary sketch.',
+      title: 'A music-player build does not read an external ADC yet',
+      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} wired to an external ADC, which a music-player build does not read.`,
+      fix: 'Move each to a controller analog pin in the Hardware tab.',
       nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: uses[0].key,
     }]
   }
@@ -3977,9 +3977,12 @@ function adcChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
   })
 }
 
-/** Whether this graph's build reads a GPIO expander, an external ADC or an I2C multiplexer: only the ordinary sketch does. */
+/**
+ * Whether this graph's build reads a GPIO expander, an external ADC or an I2C
+ * multiplexer: the ordinary sketch and a show do, a music-player build does not.
+ */
 function resolvesExpanderPins(nodes: StudioNode[], edges: StudioEdge[]): boolean {
-  return selectedGenerator(nodes, edges) === 'sketch'
+  return selectedGenerator(nodes, edges) !== 'player'
 }
 
 /**
@@ -3999,9 +4002,9 @@ function expanderPinValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): 
     const ids = [...new Set(uses.map((use) => use.nodeId))]
     return [{
       id: 'gpio-expander-generator', severity: 'error', category: 'pins',
-      title: 'A show or music-player build does not read a GPIO expander yet',
-      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} wired to a GPIO expander, which only an ordinary sketch reads.`,
-      fix: 'Move each to a controller pin in the Hardware tab, or build the graph as an ordinary sketch.',
+      title: 'A music-player build does not read a GPIO expander yet',
+      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} wired to a GPIO expander, which a music-player build does not read.`,
+      fix: 'Move each to a controller pin in the Hardware tab.',
       nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: uses[0].key,
     }]
   }

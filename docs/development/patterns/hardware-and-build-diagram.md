@@ -858,8 +858,8 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
 - **GPIO expander (experimental):** a pin property may hold `{ part, pin }`
   in place of a number: pin `pin` of the `GpioExpander` node `part`
   (`src/state/peripherals/gpioExpander.ts`). Only the parts in
-  `EXPANDER_CONSUMERS` may, and only the ordinary sketch builds it. Rules that
-  follow:
+  `EXPANDER_CONSUMERS` may. The ordinary sketch builds it, and a show reads
+  its inputs; a music-player build does not. Rules that follow:
   - Never read a pin property with `Number(...)` or `sanitizePin` in a part an
     expander may carry. Emit through `digitalReadCpp`, `inputPinModeCpp` and
     `digitalWriteCpp` (`src/codegen/hardwarePins.ts`), which take the property
@@ -883,8 +883,19 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   - `resolveNodeNumericProperties` and `isPinAppOwned` leave a reference as
     saved. Any new pass that rewrites pin properties must do the same.
   - `withoutUnresolved` and `unresolvedNodes` hold a node with a reference
-    unless the caller passes `{ expanderPins: true }`. Only the ordinary
-    sketch's generator and checks do.
+    unless the caller passes `{ expanderPins: true }`. The ordinary sketch's
+    and the show's generators do, and the checks do for both
+    (`resolvesExpanderPins` in `validateGraph.ts`).
+  - Which providers a sketch carries is decided in one place,
+    `src/codegen/peripherals/pinProvidersCpp.ts`: the expanders and ADCs with
+    a line taken by a part the sketch keeps, and the multiplexer channel a
+    part is behind. The ordinary sketch passes its sorted nodes; a show's
+    control graph (`controlGraphCpp`) passes the parts it read. A new
+    generator that reads parts asks there too, polls each provider once
+    before the parts, and opens a part's channel ahead of its setup lines and
+    at the head of its loop lines. In the control graph a part's setup lines
+    are one entry with its channel select, because setup is a set of lines
+    and a shared select line would be emitted once.
   - What a chip's pins can do is code (`GPIO_EXPANDER_CHIPS`), not manifest
     data. The diagram lists used pins as facts on the expander and draws a
     wire from the part to it; see "Wires between two parts" under Build

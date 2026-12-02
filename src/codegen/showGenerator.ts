@@ -114,6 +114,8 @@ import {
   type ShowControlRouting,
 } from './player/showControlRouting'
 import { controlGraphCpp } from './controlGraph'
+import { i2cBusBehind } from './peripherals/pinProvidersCpp'
+import { sanitizePin } from './hardwarePins'
 import { environmentSensorForwardsCpp } from './peripherals/environmentSensorCpp'
 import { networkSketchCpp } from './peripherals/networkCpp'
 import { wireBeginCpp, withI2cClock } from './peripherals/wireBeginCpp'
@@ -784,6 +786,22 @@ const NO_SHOW_DISPLAYS: ShowDisplayEmission = {
  * actions still require a player. Sampling is emitted before graph controls;
  * drawing stays after the LED frame has shipped.
  */
+/**
+ * The one bus start for a show's I2C OLEDs. A panel behind a multiplexer keeps
+ * pin properties it does not use, so the pair is read from a panel on the
+ * controller's own bus, else from the multiplexer the panels are behind.
+ */
+function i2cDisplayBusBeginCpp(
+  nodes: StudioNode[],
+  i2cDisplays: readonly { id: string; transport: string; sdaPin: number; sclPin: number }[],
+  displayBus: (display: { id: string; transport: string }) => ReturnType<typeof i2cBusBehind>,
+): string {
+  const direct = i2cDisplays.find((display) => !displayBus(display))
+  if (direct) return wireBeginCpp(nodes, direct.sdaPin, direct.sclPin, 'I2C displays')
+  const multiplexer = displayBus(i2cDisplays[0])!.multiplexer.data.properties as Record<string, unknown>
+  return wireBeginCpp(nodes, sanitizePin(multiplexer.sdaPin, 21), sanitizePin(multiplexer.sclPin, 22), 'I2C displays, behind the multiplexer')
+}
+
 function showDisplaysCpp(
   nodes: StudioNode[],
   displays: ResolvedShowDisplays,
@@ -806,8 +824,14 @@ function showDisplaysCpp(
   const bootTitle = opts.bootLabel?.trim() || 'FASTLED BUILD'
   const bootDevice = selectedPhysicalBoardProfile(nodes)?.label ?? 'FASTLED CONTROLLER'
 
+  // The multiplexer channel each I2C OLED is behind, if any.
+  const displayBus = (display: { id: string; transport: string }) => {
+    const node = display.transport === 'i2c' ? nodes.find((entry) => entry.id === display.id) : undefined
+    return node ? i2cBusBehind(nodes, node) : null
+  }
   const infoEmits: InfoDisplayEmit[] = displays.info.map((display) => ({
     id: safeId(display.id),
+    ...(displayBus(display) ? { busSelect: displayBus(display)!.select } : {}),
     controller: display.controller,
     transport: display.transport,
     csPin: display.csPin,
@@ -944,16 +968,15 @@ function showDisplaysCpp(
       hasTft ? tftEmits.map(tftDisplayGlobalCpp).join('\n') : '',
     ].filter(Boolean),
     setup: [
-      ...(i2cDisplays.length > 0
-        ? [wireBeginCpp(nodes, i2cDisplays[0].sdaPin, i2cDisplays[0].sclPin, 'I2C displays')]
-        : []),
+      ...(i2cDisplays.length > 0 ? [i2cDisplayBusBeginCpp(nodes, i2cDisplays, displayBus)] : []),
       ...infoEmits.flatMap(infoDisplaySetupCpp),
       ...segmentEmits.flatMap(segmentDisplaySetupCpp),
       ...tftEmits.flatMap(tftDisplaySetupCpp),
       ...touchEmits.flatMap(tftTouchSetupCpp),
     ],
     loop: [
-      ...infoEmits.flatMap(infoDisplayLoopCpp),
+      // A panel behind a multiplexer has its channel opened ahead of its lines.
+      ...infoEmits.flatMap((display) => [...(display.busSelect ? [`  ${display.busSelect}`] : []), ...infoDisplayLoopCpp(display)]),
       ...segmentEmits.flatMap(segmentDisplayLoopCpp),
       ...tftEmits.flatMap(tftDisplayLoopCpp),
     ],
@@ -983,7 +1006,9 @@ export function generateShowSketch(
     customDisplayAssets?: CustomDisplayAssets
   } = {},
 ): string {
-  const live = withoutUnresolved(nodes, edges)
+  // A show reads a part on a GPIO expander, an external ADC or an I2C
+  // multiplexer channel, through its control graph and its OLEDs.
+  const live = withoutUnresolved(nodes, edges, { expanderPins: true })
   if (live.held.length > 0) {
     return unresolvedSketchNotice(live.held) + generateShowSketch(live.nodes, live.edges, groups, opts)
   }
@@ -1113,7 +1138,11 @@ export function generateShowSketch(
     ? buildPostFrame(controls.post.chain, controls.post.nodes, controls.post.edges, {}, controls.post.args, !!audio, !!audio)
     : null
   const speedNode = nodes.find((node) => nodeType(node) === 'MasterSpeed')
-  const controlGraph = controlGraphCpp(controls.graph, `${speedNode ? 'animNow' : 'now'} / 1000.0f`)
+  // An OLED behind an I2C multiplexer opens its own channel; the control
+  // graph's helper has to know that multiplexer too.
+  const displayI2cBuses = nodes.filter((node) => nodeType(node) === 'InfoDisplay')
+    .flatMap((node) => { const bus = i2cBusBehind(nodes, node); return bus ? [bus.address] : [] })
+  const controlGraph = controlGraphCpp(controls.graph, `${speedNode ? 'animNow' : 'now'} / 1000.0f`, displayI2cBuses)
   // Clock sync: the Board is a network user, so the connection comes up even
   // when no control in the graph asks for it. The same Board identity and text
   // as an NTP clock or Web Remote in the control graph would emit, so the

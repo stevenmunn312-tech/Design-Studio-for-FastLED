@@ -249,7 +249,7 @@ pin's capabilities there.
   output latch first. A part reads and writes through `digitalReadCpp` and
   `digitalWriteCpp` (`src/codegen/hardwarePins.ts`).
 - The unresolved-node gate takes `{ expanderPins: true }` from the ordinary
-  sketch only. A show or music-player build holds the part as before, and
+  sketch and from a show. A music-player build holds the part as before, and
   Graph Health says why.
 - The pin picker offers "Controller pin" or an expander on the same board,
   then the chip's own pin names, with taken and output-only pins disabled.
@@ -278,7 +278,11 @@ Not done in E1:
   of the parts. The same pass fixed a part with only some lines on a provider
   drawing its remaining controller wires to the wrong pads.
 - The expander's interrupt pins are not used; inputs are polled each frame.
-- Show and music-player builds do not read an expander.
+- *(Done since, for a show.)* A show reads an expander's inputs, an ADC and
+  a part or OLED behind a multiplexer, through its control graph
+  (`controlGraphCpp`, `pinProvidersCpp.ts`). A music-player build reads none
+  of them: its control graph is the same code, but its transport controls
+  and displays read pins by other paths that take no reference yet.
 - The power plan does not count the expander's own draw.
 - Nothing is bench verified.
 
@@ -311,7 +315,7 @@ Not done in E2:
   axes need not be on the same one. The switch is in `EXPANDER_CONSUMERS`.
 - Differential inputs, the programmable gain and the alert pin.
 - The Debug node's analog probe reads a controller pin only.
-- Show and music-player builds; a drawn wire in the Build Diagram.
+- Music-player builds.
 - Nothing is bench verified.
 
 **E3, the I2C multiplexer: done.**
@@ -348,8 +352,8 @@ Not done in E3:
   poll before the walk, a flush after it, the clock's serial commands), so
   each needs its channel opened at those places too.
 - A multiplexer behind a multiplexer, and the chip's reset pin.
-- Show and music-player builds; a drawn wire in the Build Diagram from a part
-  to its channel's pads.
+- Music-player builds; a drawn wire in the Build Diagram from a part to its
+  channel's pads.
 - The Debug node's I2C scan sees the controller bus only.
 - Nothing is bench verified.
 

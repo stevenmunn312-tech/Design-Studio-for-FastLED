@@ -5,6 +5,11 @@ import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { inputClampRange, resolveNodeNumericProperties } from '../state/nodeLibrary'
 import { compositionDims } from '../state/output/outputRouting'
 import { controlInputCpp, SERIAL_DEBUG_INPUT_TYPES, type ControlInputEmission } from './controlInputCpp'
+import { sanitizePin } from './hardwarePins'
+import { gpioExpanderSketchCpp } from './peripherals/gpioExpanderCpp'
+import { adcExpanderSketchCpp } from './peripherals/adcExpanderCpp'
+import { I2C_MULTIPLEXER_FORWARD_CPP, i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
+import { adcExpanderEmitsFor, gpioExpanderEmitsFor, i2cBusBehind } from './peripherals/pinProvidersCpp'
 import { i2cDistanceBusPeers } from '../state/peripherals/distanceSensor'
 import { irRemoteProjectEmission, type IrRemoteProjectNode } from './peripherals/irRemoteCpp'
 import { displayTextCppHelperBlocks } from './displays/displayTextCpp'
@@ -259,16 +264,37 @@ export function createControlGraph(nodes: StudioNode[], edges: StudioEdge[], sam
     instructions.push({ kind: 'gpio', nodeId: node.id, emission })
     done.add(node.id)
   }
-  return { instructions, errors, resolve, input, usedSamples, wirePins: boardTakesWirePins(nodes) }
+  return { instructions, errors, resolve, input, usedSamples, wirePins: boardTakesWirePins(nodes), nodes }
 }
 
 /** Emit each producer exactly once in dependency order. Values live for the
- * whole loop, so all downstream consumers observe the same GPIO sample. */
-export function controlGraphCpp(graph: ReturnType<typeof createControlGraph>, timeExpr = 'millis() / 1000.0f') {
+ * whole loop, so all downstream consumers observe the same GPIO sample.
+ *
+ * A part read here may be wired through another part, where the graph it was
+ * built from still holds such parts (a show build; a music-player build holds
+ * them back before this is reached). A pin on a GPIO expander or a channel of
+ * an external ADC is read from that provider, which is polled once ahead of
+ * every producer. A part behind an I2C multiplexer has its channel opened
+ * ahead of its setup lines and at the head of its lines in the loop.
+ *
+ * `otherI2cBuses` are the multiplexer addresses the rest of the sketch opens
+ * a channel on (a show's OLED), so the one helper closes those too.
+ */
+export function controlGraphCpp(
+  graph: ReturnType<typeof createControlGraph>, timeExpr = 'millis() / 1000.0f', otherI2cBuses: readonly number[] = [],
+) {
   if (graph.errors.size) throw new Error([...graph.errors].join('\n'))
   const setup = new Set<string>(), helpers = new Set<string>(), includes = new Set<string>(), loop: string[] = []
   const irNodes: IrRemoteProjectNode[] = []
   let needsTime = false
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]))
+  const read: StudioNode[] = []
+  const i2cBuses = new Set<number>(otherI2cBuses)
+  const isWireBegin = (line: string) => line.trimStart().startsWith('Wire.begin(')
+  const busPins = (node: StudioNode) => {
+    const properties = node.data.properties as Record<string, unknown>
+    return `${sanitizePin(properties.sdaPin, 21)}, ${sanitizePin(properties.sclPin, 22)}`
+  }
   for (const instruction of graph.instructions) {
     if (instruction.kind === 'time') {
       needsTime = true
@@ -280,7 +306,20 @@ export function controlGraphCpp(graph: ReturnType<typeof createControlGraph>, ti
         irNodes.push(instruction.emission.ir)
         continue
       }
-      instruction.emission.setup.forEach((line) => setup.add(line))
+      const node = byId.get(instruction.nodeId)
+      if (node) read.push(node)
+      const bus = node ? i2cBusBehind(graph.nodes, node) : null
+      if (bus) {
+        // The part's own pin properties are not the bus's: the multiplexer's are.
+        // Its setup lines are one entry, so the channel stays open across them.
+        i2cBuses.add(bus.address)
+        setup.add(`  Wire.begin(${busPins(bus.multiplexer)});  // I2C multiplexer bus`)
+        const own = instruction.emission.setup.filter((line) => !isWireBegin(line))
+        if (own.length > 0) setup.add([`  ${bus.select}`, ...own].join('\n'))
+        if (instruction.emission.loop.length > 0) loop.push(`  ${bus.select}`)
+      } else {
+        instruction.emission.setup.forEach((line) => setup.add(line))
+      }
       instruction.emission.helpers?.forEach((helper) => helpers.add(helper))
       instruction.emission.includes?.forEach((include) => includes.add(include))
       loop.push(...instruction.emission.loop)
@@ -341,13 +380,28 @@ export function controlGraphCpp(graph: ReturnType<typeof createControlGraph>, ti
   const ir = irRemoteProjectEmission(irNodes)
   for (const line of ir.setup) setup.add(line)
   for (const include of ir.includes) includes.add(include)
+  // The expanders and ADCs the parts read above are wired to, found in the
+  // whole graph. Inputs only: nothing here drives an output.
+  const gpioExpanders = gpioExpanderEmitsFor(graph.nodes, read)
+  const adcExpanders = adcExpanderEmitsFor(graph.nodes, read)
+  const gpioExpanderCpp = gpioExpanderSketchCpp(gpioExpanders)
+  const adcExpanderCpp = adcExpanderSketchCpp(adcExpanders)
+  for (const provider of [...gpioExpanders, ...adcExpanders]) {
+    setup.add(`  Wire.begin(${busPins(provider.node)});  // ${provider.device} I2C bus`)
+  }
+  const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBuses])
+  if (gpioExpanders.length > 0 || adcExpanders.length > 0 || i2cMultiplexerGlobals.length > 0) includes.add('#include <Wire.h>')
   // One bus start. A DS3231 names the pins the parts actually use; another
   // sensor's begin is the fallback when no RTC claimed the bus.
   const wireBegins = [...setup].filter((line) => line.trimStart().startsWith('Wire.begin('))
   // Each sensor names its pins; only the ESP cores' Wire.begin takes them.
   const wireBegin = wireBegins.length > 0 && !graph.wirePins ? WIRE_BEGIN_DEFAULT_CPP
     : wireBegins.find((line) => line.includes('I2C pins from the parts on the bus')) ?? wireBegins[0]
-  const forwards = [...helpers].some((block) => block.includes('struct _RtcDateTime {')) ? [RTC_CPP_FORWARD] : []
+  const forwards = [
+    ...([...helpers].some((block) => block.includes('struct _RtcDateTime {')) ? [RTC_CPP_FORWARD] : []),
+    // Declared ahead of every helper: a display's own code opens its channel too.
+    ...(i2cMultiplexerGlobals.length > 0 ? [I2C_MULTIPLEXER_FORWARD_CPP] : []),
+  ]
   return {
     irDebug: ir.debug,
     powerMonitorDebug: graph.instructions.some((instruction) => instruction.kind === 'gpio'
@@ -359,7 +413,10 @@ export function controlGraphCpp(graph: ReturnType<typeof createControlGraph>, ti
     helpers: [...helpers],
     forwards,
     includes: [...includes],
-    globals: ir.globals,
-    loop: [...ir.sample, ...(needsTime ? [`  float _controlTime = ${timeExpr};`] : []), ...loop],
+    globals: [...ir.globals, ...i2cMultiplexerGlobals, ...gpioExpanderCpp.globals, ...adcExpanderCpp.globals],
+    loop: [
+      ...gpioExpanderCpp.poll, ...adcExpanderCpp.poll,
+      ...ir.sample, ...(needsTime ? [`  float _controlTime = ${timeExpr};`] : []), ...loop,
+    ],
   }
 }

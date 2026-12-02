@@ -21,6 +21,9 @@
 
 const hex = (value: number) => `0x${value.toString(16).toUpperCase().padStart(2, '0')}`
 
+/** The helper's prototype, for a sketch whose own helpers call it before it is defined. */
+export const I2C_MULTIPLEXER_FORWARD_CPP = 'static void _i2cBus(uint8_t addr, uint8_t channel);'
+
 /** `_i2cBus(address, channel);`: the statement that opens one channel. */
 export function i2cBusSelectCpp(address: number, channel: number): string {
   return `_i2cBus(${hex(address)}, ${channel});`

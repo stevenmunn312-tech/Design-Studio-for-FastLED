@@ -59,6 +59,9 @@ share link, migrating it where a shape has changed.
   setting in the Hardware tab. It needs a multiplexer part from the parts
   library and runs in an ordinary sketch. Experimental: no multiplexer has
   been run on the bench yet.
+- A Pattern Slideshow build now reads parts on a GPIO Expander, an ADC
+  Expander or an I2C Multiplexer channel, the show's OLED included. A Music
+  Player build does not yet, and Graph Health says so.
 - ADC Expander: an ADS1115 or ADS1015 board on the I2C bus gives the
   controller four more analog inputs. A Potentiometer, Analog Sensor or
   analog Light Sensor can be moved onto one in the Hardware tab. It needs an

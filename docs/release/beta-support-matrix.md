@@ -823,7 +823,7 @@ Unless a future row says otherwise, treat the following as experimental:
   confirm that Gyro output moves and returns to 0 at rest. For the CAP1188:
   touch each of the eight electrodes and confirm its Pad output, its LED and
   Count, then two at once. Record the board, FQBN, part and address.
-- **I2C Multiplexer (TCA9548A, PCA9548A, TCA9546A).** Ordinary sketches only.
+- **I2C Multiplexer (TCA9548A, PCA9548A, TCA9546A).** Ordinary sketches and shows.
   Covered by unit and codegen tests and by a local ESP32 compile; no chip has
   been run. The bench row needs a TCA9548A board on the I2C bus with two
   VL53L0X sensors, both left at 0x29 with no shutdown pin wired, on channels 0
@@ -833,7 +833,7 @@ Unless a future row says otherwise, treat the following as experimental:
   and the OLED working. Then add a second OLED at the same address on channel
   3 and confirm each shows its own content. Record the board, FQBN,
   multiplexer part, its address and the I2C speed set on the Board.
-- **ADC Expander (ADS1115, ADS1015).** Ordinary sketches only. Covered by unit
+- **ADC Expander (ADS1115, ADS1015).** Ordinary sketches and shows. Covered by unit
   and codegen tests and by a local ESP32 compile; no chip has been read. The
   bench row needs an ADS1115 board on the I2C bus, powered from 3.3 V, with a
   10 k pot between 3V3 and GND on A0 and a second on A3. Confirm each node
@@ -843,7 +843,7 @@ Unless a future row says otherwise, treat the following as experimental:
   controller analog pin. Then move a joystick's two axes to A1 and A2, fed
   from 3.3 V: each should rest at 0 and reach -1 and 1 at the ends of its
   travel. Record the board, FQBN, ADC part and address.
-- **GPIO Expander (MCP23017, PCF8574, PCF8574A).** Ordinary sketches only.
+- **GPIO Expander (MCP23017, PCF8574, PCF8574A).** Ordinary sketches, and inputs in shows.
   Covered by unit and codegen tests and by local ESP32 compiles; no chip has
   been driven. The bench row needs one MCP23017 and one PCF8574 board on the
   I2C bus at 3.3 V. On each: a Button row on an input reads pressed only while
