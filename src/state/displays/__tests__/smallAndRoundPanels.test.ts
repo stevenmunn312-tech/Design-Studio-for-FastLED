@@ -9,8 +9,11 @@ import { tftInitSequence, tftInitStreamCpp } from '../../../codegen/displays/tft
 import type { StudioEdge, StudioNode } from '../../graphStore'
 import { libraryDefaults, NODE_LIBRARY, tftControllerForProps } from '../../nodeLibrary'
 import { tftLayoutFitValidationIssues } from '../../../utils/validateGraph'
-import { tftChipFor, tftRotatedSize, tftWindowOrigin } from '../tftSurface'
-import { TRANSPORT_DISPLAY_LAYOUTS, nowPlayingGeometry, showStatusGeometry, transportLayoutFits } from '../transportDisplay'
+import { TFT_SCROLL_HOLD_STEPS, TFT_SCROLL_STEP_MS, tftChipFor, tftRotatedSize, tftWindowOrigin } from '../tftSurface'
+import {
+  TRANSPORT_DISPLAY_LAYOUTS, nowPlayingGeometry, renderTransportDisplay, showStatusGeometry, transportLayoutFits, transportNameAges,
+  type TransportNameClock,
+} from '../transportDisplay'
 
 afterEach(() => resetRegisteredPartsForTests())
 
@@ -136,6 +139,33 @@ describe('layouts on a small glass', () => {
     expect(ids(ROUND, 'PatternSlideshow')).toEqual([])
     expect(ids(STRIP, 'PatternMaster')).toEqual([])
     expect(ids(STRIP, 'PatternMaster', '90')).toEqual(['panel-tft-layout-fit'])
+  })
+})
+
+describe('a long name on small glass', () => {
+  it('travels through its row in the preview, from its start each time it changes', () => {
+    registerParts([small()], 'downloaded')
+    const controller = tftControllerForProps({ partId: SMALL })!
+    const clock: TransportNameClock = new Map()
+    const frame = (patternName: string, nowMs: number) => renderTransportDisplay(controller, '0', {
+      layout: 'Show Status',
+      data: { patternName, patternIndex: 0, patternCount: 3, nameAges: transportNameAges(clock, { patternName }, nowMs) },
+    }).data
+    const long = 'Midnight Aurora Cascade'
+    const moving = (TFT_SCROLL_HOLD_STEPS + 4) * TFT_SCROLL_STEP_MS
+    const start = frame(long, 1000)
+    // Resting, then moved on; a still frame with no ages is the resting one.
+    expect(frame(long, 1000 + (TFT_SCROLL_STEP_MS * 2))).toEqual(start)
+    const later = frame(long, 1000 + moving)
+    expect(later).not.toEqual(start)
+    expect(renderTransportDisplay(controller, '0', {
+      layout: 'Show Status', data: { patternName: long, patternIndex: 0, patternCount: 3 },
+    }).data).toEqual(start)
+    // A new name starts from its own beginning; the first one, back again, does too.
+    frame('Another Very Long Pattern Name', 1000 + moving)
+    expect(frame(long, 1000 + moving + 10)).toEqual(start)
+    // A name that fits stands still however long it has been up.
+    expect(frame('Aurora', 5000)).toEqual(frame('Aurora', 5000 + moving))
   })
 })
 

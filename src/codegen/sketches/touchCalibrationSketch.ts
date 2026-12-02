@@ -139,7 +139,7 @@ export function generateTouchCalibrationSketch(target: TouchCalibrationSketchTar
     TFT_DISPLAY_CPP_FORWARD,
     '',
     tftDisplayHelpersCpp({
-      textSlots: 0, valueSlots: 0,
+      textSlots: 0, valueSlots: 0, scrollSlots: 0,
       spi: true, parallel: false,
       rect: true, bar: false, whole: false, time: false, picture: false,
     }),

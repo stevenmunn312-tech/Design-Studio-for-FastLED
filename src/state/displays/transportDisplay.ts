@@ -21,7 +21,7 @@ import { type PowerMonitorReading, POWER_MONITOR_FIELDS, POWER_MONITOR_UNITS, po
 // everywhere else in the app.
 
 import {
-  createTftSurfaceFor, clearTftSurface, drawTftField, drawTftBar,
+  createTftSurfaceFor, clearTftSurface, drawTftField, drawTftNameField, drawTftBar,
   drawTftRect, fillTftRect, rgb565, setTftPixel, tftTextHeight, tftTextWidth,
   type TftController, type TftField, type TftRect, type TftRotation, type TftSurface,
 } from './tftSurface'
@@ -360,6 +360,37 @@ export function drawTransportWaiting(surface: TftSurface): void {
 
 // ── Now Playing ─────────────────────────────────────────────────────────────
 
+/**
+ * How long each name has been on the glass, in milliseconds.
+ *
+ * A name too long for its row travels through it (`drawTftNameField`), from
+ * its start each time it changes. The device keeps that time per field; the
+ * preview hands it in here. Absent reads as just arrived: the start of the name.
+ */
+export type TransportNameAges = Partial<Record<'title' | 'artist' | 'patternName' | 'name', number>>
+
+/** What one panel's names last said and when each arrived: the preview's twin of the device's scroll state. */
+export type TransportNameClock = Map<string, { text: string; sinceMs: number }>
+
+/**
+ * The age of each name at `nowMs`, restarting any that changed since the last
+ * call. A clock that ran backwards is a restart, so the name arrives again.
+ */
+export function transportNameAges(
+  clock: TransportNameClock, names: Partial<Record<keyof TransportNameAges, string>>, nowMs: number,
+): TransportNameAges {
+  const ages: TransportNameAges = {}
+  for (const [field, text] of Object.entries(names) as [keyof TransportNameAges, string][]) {
+    let entry = clock.get(field)
+    if (!entry || entry.text !== text || nowMs < entry.sinceMs) {
+      entry = { text, sinceMs: nowMs }
+      clock.set(field, entry)
+    }
+    ages[field] = nowMs - entry.sinceMs
+  }
+  return ages
+}
+
 export interface TransportNowPlayingData {
   title: string
   artist: string
@@ -376,6 +407,7 @@ export interface TransportNowPlayingData {
    * empty frame then, so a missing picture does not read as a black one.
    */
   picture: TransportPictureFrame | null
+  nameAges?: TransportNameAges
 }
 
 export interface NowPlayingGeometry {
@@ -539,9 +571,9 @@ export function drawTransportNowPlaying(surface: TftSurface, data: TransportNowP
     drawTftRect(surface, g.picture.x, g.picture.y, g.picture.w, g.picture.h, c.artFrame)
   }
 
-  drawTftField(surface, g.title, displayString(data.title), c.text, c.background)
-  drawTftField(surface, g.artist, displayString(data.artist), c.dim, c.background)
-  drawTftField(surface, g.pattern, displayString(data.patternName), c.accent, c.background)
+  drawTftNameField(surface, g.title, displayString(data.title), c.text, c.background, data.nameAges?.title)
+  drawTftNameField(surface, g.artist, displayString(data.artist), c.dim, c.background, data.nameAges?.artist)
+  drawTftNameField(surface, g.pattern, displayString(data.patternName), c.accent, c.background, data.nameAges?.patternName)
 
   drawTftBar(surface, g.progress, data.progress, c.accent, c.track, c.outline)
 
@@ -561,6 +593,7 @@ export interface TransportFixedData {
   patternName: string
   playing: boolean
   volume: number
+  nameAges?: TransportNameAges
 }
 
 export interface TransportButtonGeometry {
@@ -627,8 +660,8 @@ function drawTransportButton(
 export function drawTransportFixed(surface: TftSurface, data: TransportFixedData): void {
   const g = fixedTransportGeometry(surface.width, surface.height)
   const c = TRANSPORT_COLORS
-  drawTftField(surface, g.title, displayString(data.title), c.text, c.background)
-  drawTftField(surface, g.pattern, displayString(data.patternName), c.accent, c.background)
+  drawTftNameField(surface, g.title, displayString(data.title), c.text, c.background, data.nameAges?.title)
+  drawTftNameField(surface, g.pattern, displayString(data.patternName), c.accent, c.background, data.nameAges?.patternName)
   drawTransportButton(surface, g.previous, 'PREV')
   drawTransportButton(surface, g.playPause, data.playing ? 'PAUSE' : 'PLAY', data.playing)
   drawTransportButton(surface, g.next, 'NEXT')
@@ -666,6 +699,7 @@ export interface TransportShowStatusData {
    * one is the text-only layout it always was.
    */
   picture?: TransportPictureFrame | null
+  nameAges?: TransportNameAges
 }
 
 export interface ShowStatusGeometry {
@@ -768,7 +802,7 @@ export function drawTransportShowStatus(surface: TftSurface, data: TransportShow
   const g = showStatusGeometry(surface.width, surface.height)
   const c = TRANSPORT_COLORS
 
-  drawTftField(surface, g.pattern, displayString(data.patternName), c.text, c.background)
+  drawTftNameField(surface, g.pattern, displayString(data.patternName), c.text, c.background, data.nameAges?.patternName)
   drawTftField(surface, g.ordinal, showStatusOrdinalText(data.patternIndex, data.patternCount), c.dim, c.background)
   drawTftField(surface, g.status, showStatusStateText(data.patternCount), c.dim, c.background)
 
@@ -805,6 +839,7 @@ export interface TransportLedStatusData {
   enabled: boolean
   /** Effective 0-1 level, after every factor. */
   brightness: number
+  nameAges?: TransportNameAges
 }
 
 export interface LedStatusGeometry {
@@ -849,7 +884,7 @@ export function drawTransportLedStatus(surface: TftSurface, data: TransportLedSt
   const g = ledStatusGeometry(surface.width, surface.height)
   const c = TRANSPORT_COLORS
 
-  drawTftField(surface, g.name, displayString(data.name), c.text, c.background)
+  drawTftNameField(surface, g.name, displayString(data.name), c.text, c.background, data.nameAges?.name)
   drawTftField(surface, g.fixture, ledStatusCountText(data.ledCount), c.dim, c.background)
   // Accent for lit and off-colour for dark, so the one row that says whether
   // anything is on at all reads before the words do.

@@ -793,7 +793,9 @@ Unless a future row says otherwise, treat the following as experimental:
   offsets; a dark or dim panel is the init sequence. On the round glass note
   which layouts lose text to the bezel. On the ST7735, wire a Pattern
   Slideshow and confirm the pattern name, count and the LEDs' picture are all
-  on the glass and readable. Record the board, FQBN, the exact
+  on the glass and readable. Give one pattern a name longer than the row and
+  confirm it scrolls a character at a time without tearing or leaving
+  pixels behind, and that the LEDs do not stutter while it does. Record the board, FQBN, the exact
   module and its `tftPanel` values.
 - **Environment Sensor on a DHT22, and 7-Segment Display on an HT16K33.**
   Covered by unit and codegen tests and by a local ESP32 compile; neither has

@@ -445,7 +445,9 @@ order, rows of words at scale 1, the heading at 2 where a row holds ten
 characters of it, and the picture as large as the rows leave, down to 24
 pixels. `transportLayoutFits` checks a layout's boxes against the glass, and
 Graph Health refuses one that still does not fit (Now Playing on an 80x160
-glass turned on its side) in place of drawing it off the edge. Not done:
+glass turned on its side) in place of drawing it off the edge. A name too
+long for its row scrolls through it, on every colour panel, in place of being
+cut with "..." (`drawTftNameField`, `_tftName`). Not done:
 anything for the round glass's corners, where a layout's corner text
 is hidden by the bezel; and Screen Design templates, which are authored 240 wide. Nothing is bench
 verified, and the GC9A01 sequence in particular is long, vendor-specific and

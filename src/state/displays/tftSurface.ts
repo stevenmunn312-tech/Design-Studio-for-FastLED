@@ -638,6 +638,70 @@ export function drawTftField(
   drawTftText(surface, tftFieldTextX(field, fitted, font), field.y, fitted, color, field.scale, font)
 }
 
+// ── Names longer than their row ─────────────────────────────────────────────
+//
+// A track, artist, pattern or fixture name is the one kind of text a layout
+// cannot size its row for, so a name too long for its row travels through it
+// instead of being cut. It moves a whole character at a time: the panel has no
+// framebuffer to clip a half-drawn glyph against, and a row repainted on
+// character boundaries is the same cell erased and redrawn that every other
+// field already is. The driver in tftDisplayCpp.ts emits these three numbers
+// and repeats the two functions below them.
+
+/** How long a scrolling name stands on each character. */
+export const TFT_SCROLL_STEP_MS = 300
+/** Steps a name rests at its start before it moves, and again each time round. */
+export const TFT_SCROLL_HOLD_STEPS = 5
+/** Blank characters between the end of a name and its start coming round again. */
+export const TFT_SCROLL_GAP = 3
+
+/**
+ * Which character of a name sits at the left of its row, `shownMs` after the
+ * name arrived. Zero for as long as it rests, and always for a name that fits.
+ */
+export function tftScrollOffset(length: number, capacity: number, shownMs: number): number {
+  if (capacity <= 0 || length <= capacity) return 0
+  const period = length + TFT_SCROLL_GAP
+  const elapsed = Number.isFinite(shownMs) ? Math.max(0, shownMs) : 0
+  const tick = Math.floor(elapsed / TFT_SCROLL_STEP_MS) % (period + TFT_SCROLL_HOLD_STEPS)
+  return tick < TFT_SCROLL_HOLD_STEPS ? 0 : tick - TFT_SCROLL_HOLD_STEPS
+}
+
+/** The `capacity` characters of a travelling name that show at `offset`. */
+export function tftScrollWindow(text: string, capacity: number, offset: number): string {
+  const looped = text + ' '.repeat(TFT_SCROLL_GAP)
+  let shown = ''
+  for (let i = 0; i < capacity; i++) shown += looped[(offset + i) % looped.length]
+  return shown
+}
+
+/**
+ * Repaint a field that holds a name: drawn like any other field while the name
+ * fits, and travelling through the row when it does not.
+ *
+ * `shownMs` is how long this name has been on the glass. A still picture (a
+ * thumbnail, a test) leaves it at zero and shows the start of the name.
+ */
+export function drawTftNameField(
+  surface: TftSurface,
+  field: TftField,
+  text: string,
+  color: number,
+  background: number,
+  shownMs = 0,
+  font: BitmapFont = DISPLAY_FONT,
+): void {
+  const folded = coerceGlyphs(text, font)
+  const capacity = tftTextCapacity(field.w, field.scale, font)
+  if (capacity <= 0 || folded.length <= capacity) {
+    drawTftField(surface, field, text, color, background, font)
+    return
+  }
+  const shown = tftScrollWindow(folded, capacity, tftScrollOffset(folded.length, capacity, shownMs))
+  fillTftRect(surface, field.x, field.y, field.w, field.h, background)
+  drawTftText(surface, tftFieldTextX(field, shown, font), field.y, shown, color, field.scale, font)
+}
+
 // ── Widgets ─────────────────────────────────────────────────────────────────
 
 /**

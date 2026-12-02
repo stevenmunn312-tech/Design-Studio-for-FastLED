@@ -36,7 +36,8 @@ import { displayFontTableCpp, displayGlyphFoldCpp } from './displayFontCpp'
 import { tftInitStreamCpp } from './tftInitSequence'
 import { cppStringLiteral, DISPLAY_TEXT_BUFFER_BYTES } from '../../state/displays/displayText'
 import {
-  TFT_LETTER_SPACING, tftMadctl, tftRotatedSize, tftWindowOrigin,
+  TFT_LETTER_SPACING, TFT_SCROLL_GAP, TFT_SCROLL_HOLD_STEPS, TFT_SCROLL_STEP_MS,
+  tftMadctl, tftRotatedSize, tftTextCapacity, tftWindowOrigin,
   type TftController, type TftField, type TftRect, type TftRotation,
 } from '../../state/displays/tftSurface'
 import {
@@ -102,6 +103,19 @@ const CLOCK_TEXT_SLOTS = { time: 0, date: 1, status: 2 } as const
 /** Clock draws no bars or indicators, so it caches no numeric fields. */
 const CLOCK_VALUE_SLOTS = {} as const
 
+/**
+ * The fields that hold a name, which travel through their row when the name is
+ * too long for it (`_tftName`). They are the lowest slots of every layout, so
+ * the scroll state is an array of this many and a name's slot indexes it.
+ */
+const NOW_PLAYING_NAME_SLOTS = 3
+const FIXED_TRANSPORT_NAME_SLOTS = 2
+const SHOW_STATUS_NAME_SLOTS = 1
+const LED_STATUS_NAME_SLOTS = 1
+const TFT_SCROLL_SLOTS = Math.max(
+  NOW_PLAYING_NAME_SLOTS, FIXED_TRANSPORT_NAME_SLOTS, SHOW_STATUS_NAME_SLOTS, LED_STATUS_NAME_SLOTS,
+)
+
 const TFT_TEXT_SLOTS = Math.max(
   Object.keys(NOW_PLAYING_TEXT_SLOTS).length,
   Object.keys(SHOW_STATUS_TEXT_SLOTS).length,
@@ -138,6 +152,8 @@ const TFT_MIN_INTERVAL_MS = 80
 export interface TftDisplayHelperProfile {
   textSlots: number
   valueSlots: number
+  /** Fields that hold a name and may have to scroll it; zero emits no scrolling at all. */
+  scrollSlots: number
   spi: boolean
   parallel: boolean
   rect: boolean
@@ -150,6 +166,7 @@ export interface TftDisplayHelperProfile {
 const FULL_TFT_HELPER_PROFILE: TftDisplayHelperProfile = {
   textSlots: TFT_TEXT_SLOTS,
   valueSlots: TFT_VALUE_SLOTS,
+  scrollSlots: TFT_SCROLL_SLOTS,
   spi: true,
   parallel: true,
   rect: true,
@@ -163,6 +180,7 @@ const FULL_TFT_HELPER_PROFILE: TftDisplayHelperProfile = {
 export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): TftDisplayHelperProfile {
   let textSlots = 0
   let valueSlots = 0
+  let scrollSlots = 0
   let bar = false
   let rect = false
   let whole = false
@@ -174,6 +192,7 @@ export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): Tf
       case 'Now Playing':
         textSlots = Math.max(textSlots, Object.keys(NOW_PLAYING_TEXT_SLOTS).length)
         valueSlots = Math.max(valueSlots, Object.keys(NOW_PLAYING_VALUE_SLOTS).length)
+        scrollSlots = Math.max(scrollSlots, NOW_PLAYING_NAME_SLOTS)
         bar = true
         rect = true
         time = true
@@ -181,6 +200,7 @@ export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): Tf
         break
       case 'Show Status':
         textSlots = Math.max(textSlots, Object.keys(SHOW_STATUS_TEXT_SLOTS).length)
+        scrollSlots = Math.max(scrollSlots, SHOW_STATUS_NAME_SLOTS)
         whole = true
         // The picture streamer exists only for a panel that draws one, so a
         // text-only Show Status build carries none of it.
@@ -191,10 +211,12 @@ export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): Tf
         break
       case 'LED Status':
         textSlots = Math.max(textSlots, Object.keys(LED_STATUS_TEXT_SLOTS).length)
+        if (ledStatusNameScrolls(display)) scrollSlots = Math.max(scrollSlots, LED_STATUS_NAME_SLOTS)
         break
       case 'Fixed Transport':
         textSlots = Math.max(textSlots, Object.keys(FIXED_TRANSPORT_TEXT_SLOTS).length)
         valueSlots = Math.max(valueSlots, Object.keys(FIXED_TRANSPORT_VALUE_SLOTS).length)
+        scrollSlots = Math.max(scrollSlots, FIXED_TRANSPORT_NAME_SLOTS)
         bar = true
         rect = true
         break
@@ -217,6 +239,7 @@ export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): Tf
   return {
     textSlots,
     valueSlots,
+    scrollSlots,
     spi: displays.some((display) => !display.parallel),
     parallel: displays.some((display) => !!display.parallel),
     rect,
@@ -254,7 +277,8 @@ export const TFT_PANEL_RAM_BYTES = (() => {
   const cache = TFT_TEXT_SLOTS * (TFT_SLOT_CHARS + 1)
   const values = TFT_VALUE_SLOTS * 4
   const clocks = 8                                 // lastPaintMs, lastFullMs
-  return alignTo4(pinsAndTransport + flags + dims + cache) + values + clocks
+  const scroll = alignTo4(TFT_SCROLL_SLOTS * (4 + 2)) // scrollMs, scrollAt
+  return alignTo4(pinsAndTransport + flags + dims + cache) + values + clocks + scroll
 })()
 
 /** A packed colour as the emitted source spells it. */
@@ -285,6 +309,60 @@ export function tftDisplayHelpersCpp(
     : ''
   const valueCacheField = profile.valueSlots > 0
     ? `  int32_t value[TFT_VALUE_SLOTS];`
+    : ''
+  const scrollFields = profile.scrollSlots > 0
+    ? `  // A name too long for its row: when it arrived, and the step last drawn.
+  uint32_t scrollMs[TFT_SCROLL_SLOTS];
+  uint16_t scrollAt[TFT_SCROLL_SLOTS];`
+    : ''
+  const scrollDefines = profile.scrollSlots > 0
+    ? `
+// A name too long for its row travels through it a character at a time. The
+// same three numbers as tftScrollOffset() in the preview.
+#define TFT_SCROLL_SLOTS ${profile.scrollSlots}
+#define TFT_SCROLL_STEP_MS ${TFT_SCROLL_STEP_MS}
+#define TFT_SCROLL_HOLD_STEPS ${TFT_SCROLL_HOLD_STEPS}
+#define TFT_SCROLL_GAP ${TFT_SCROLL_GAP}`
+    : ''
+  const nameHelper = profile.scrollSlots > 0
+    ? `
+// A field that holds a name. One that fits is an ordinary field, repainted
+// when it changes. One that does not travels through its row from its start,
+// resting there first, with a gap before it comes round again: tftScrollOffset()
+// and tftScrollWindow() in the preview. It moves whole characters because
+// there is no framebuffer to clip half a glyph against, and it reads the name
+// in place rather than from the cache, which holds only the first
+// TFT_SLOT_CHARS of it.
+static void _tftName(TftPanel &p, uint8_t slot, int x, int y, int w, int h, int scale, int align,
+                     const char *text, uint16_t color, uint16_t background, bool full) {
+  if (text == 0) text = "";
+  uint32_t now = millis();
+  bool changed = _tftTextDirty(p, slot, text);
+  if (changed) p.scrollMs[slot] = now;
+  int stride = (TFT_FONT_W + TFT_SPACING) * scale;
+  int capacity = w < (TFT_FONT_W * scale) ? 0 : (w + (TFT_SPACING * scale)) / stride;
+  int len = (int)strlen(text);
+  if (capacity <= 0 || len <= capacity) {
+    if (changed || full) _tftField(p, x, y, w, h, scale, align, text, color, background);
+    return;
+  }
+  int period = len + TFT_SCROLL_GAP;
+  int tick = (int)(((uint32_t)(now - p.scrollMs[slot]) / TFT_SCROLL_STEP_MS) % (uint32_t)(period + TFT_SCROLL_HOLD_STEPS));
+  int offset = tick < TFT_SCROLL_HOLD_STEPS ? 0 : tick - TFT_SCROLL_HOLD_STEPS;
+  if (!changed && !full && offset == (int)p.scrollAt[slot]) return;
+  p.scrollAt[slot] = (uint16_t)offset;
+  _tftFillRect(p, x, y, w, h, background);
+  // Aligned as the full row of characters it is, gap included.
+  int drawn = ((capacity * (TFT_FONT_W + TFT_SPACING)) - TFT_SPACING) * scale;
+  int at = x;
+  if (align == TFT_ALIGN_RIGHT) at = x + w - drawn;
+  else if (align == TFT_ALIGN_CENTER) at = x + ((w - drawn) / 2);
+  for (int i = 0; i < capacity; i++) {
+    int k = (offset + i) % period;
+    if (k < len) _tftGlyph(p, at + (i * stride), y, text[k], color, scale);
+  }
+}
+`
     : ''
   const busFunctions = mixedTransport
     ? `static inline void _tftTxnBegin(TftPanel &p) {
@@ -452,7 +530,7 @@ static void _tftPicture(TftPanel &p, int x, int y, int w, int h, const CRGB *src
 #define TFT_SPACING   ${TFT_LETTER_SPACING}
 #define TFT_SLOT_CHARS ${TFT_SLOT_CHARS}
 #define TFT_TEXT_SLOTS ${profile.textSlots}
-#define TFT_VALUE_SLOTS ${profile.valueSlots}
+#define TFT_VALUE_SLOTS ${profile.valueSlots}${scrollDefines}
 // Longest gap between field repaints when nothing changed, so a panel that was
 // unplugged and returned redraws itself without the loop polling it. The
 // background is not repainted on this deadline: a full-screen fill is over a
@@ -525,6 +603,7 @@ ${transportFields}
   // compare, a field repaints when the thing it says changes.
 ${textCacheField}
 ${valueCacheField}
+${scrollFields}
   uint32_t lastPaintMs, lastFullMs;
 };
 
@@ -715,23 +794,24 @@ static int _tftTextWidth(const char *text, int scale) {
 
 // One filled square per lit font pixel. Integer scaling only: a fractional
 // scale would need filtering, and a filtered bitmap font is mud.
-static void _tftText(TftPanel &p, int x, int y, const char *text, uint16_t color, int scale) {
-  int cursor = x;
-  for (int i = 0; text[i] != 0; i++) {
-    int glyph = _tftGlyphIndex(text[i]);
-    // Unsupported characters draw the fallback, matching coerceGlyphs().
-    if (glyph < 0) glyph = _tftGlyphIndex('?');
-    if (glyph >= 0) {
-      for (int col = 0; col < TFT_FONT_W; col++) {
-        uint8_t column = _tftFont[(glyph * TFT_FONT_W) + col];
-        for (int row = 0; row < TFT_FONT_H; row++) {
-          if (column & (1 << row)) {
-            _tftFillRect(p, cursor + (col * scale), y + (row * scale), scale, scale, color);
-          }
-        }
+static void _tftGlyph(TftPanel &p, int x, int y, char c, uint16_t color, int scale) {
+  int glyph = _tftGlyphIndex(c);
+  // Unsupported characters draw the fallback, matching coerceGlyphs().
+  if (glyph < 0) glyph = _tftGlyphIndex('?');
+  if (glyph < 0) return;
+  for (int col = 0; col < TFT_FONT_W; col++) {
+    uint8_t column = _tftFont[(glyph * TFT_FONT_W) + col];
+    for (int row = 0; row < TFT_FONT_H; row++) {
+      if (column & (1 << row)) {
+        _tftFillRect(p, x + (col * scale), y + (row * scale), scale, scale, color);
       }
     }
-    cursor += (TFT_FONT_W + TFT_SPACING) * scale;
+  }
+}
+
+static void _tftText(TftPanel &p, int x, int y, const char *text, uint16_t color, int scale) {
+  for (int i = 0; text[i] != 0; i++) {
+    _tftGlyph(p, x + (i * (TFT_FONT_W + TFT_SPACING) * scale), y, text[i], color, scale);
   }
 }
 
@@ -765,7 +845,7 @@ static void _tftField(TftPanel &p, int x, int y, int w, int h, int scale, int al
   else if (align == TFT_ALIGN_CENTER) at = x + ((w - drawn) / 2);
   _tftText(p, at, y, fitted, color, scale);
 }
-
+${nameHelper}
 // Matches tftBarFill(): the driver compares this integer rather than the float
 // behind it, because a progress value moves every frame and the drawn bar
 // does not.
@@ -925,6 +1005,30 @@ export function tftDisplaySetupCpp(display: TftDisplayEmit): string[] {
   ]
 }
 
+/**
+ * A field that holds a name: `_tftName` keeps its own cache slot and repaints
+ * when the name changes, on a full repaint, or when a long name moves on.
+ */
+function nameLines(
+  display: TftDisplayEmit, name: string, slot: number, field: TftField, text: string, color: string,
+): string[] {
+  const id = display.id
+  return [
+    `      const char *_tft${name}_${id} = ${text};`,
+    `      _tftName(_tft_${id}, ${slot}, ${fieldArgs(field)}, _tft${name}_${id}, ${color}, TFT_C_BG, _tftFull_${id});`,
+  ]
+}
+
+/**
+ * Whether LED Status has to scroll its fixture's name. The name is settled
+ * when the sketch is generated, so one that fits brings no scrolling with it.
+ */
+function ledStatusNameScrolls(display: TftDisplayEmit): boolean {
+  const size = tftRotatedSize(display.controller, display.rotation)
+  const field = ledStatusGeometry(size.width, size.height).name
+  return (display.ledStatus?.name.length ?? 0) > tftTextCapacity(field.w, field.scale)
+}
+
 /** A field's coordinates, exactly as the shared geometry resolved them. */
 function fieldArgs(field: TftField): string {
   return `${field.x}, ${field.y}, ${field.w}, ${field.h}, ${field.scale}, ${ALIGN_CPP[field.align]}`
@@ -980,15 +1084,9 @@ function nowPlayingLoop(display: TftDisplayEmit, width: number, height: number):
   }
 
   lines.push(
-    `      const char *_tftTitle_${id} = ${text(display.titleExpr)};`,
-    `      if (_tftTextDirty(${p}, ${s.title}, _tftTitle_${id}) || _tftFull_${id}) `
-      + `_tftField(${p}, ${fieldArgs(g.title)}, _tftTitle_${id}, TFT_C_TEXT, TFT_C_BG);`,
-    `      const char *_tftArtist_${id} = ${text(display.artistExpr)};`,
-    `      if (_tftTextDirty(${p}, ${s.artist}, _tftArtist_${id}) || _tftFull_${id}) `
-      + `_tftField(${p}, ${fieldArgs(g.artist)}, _tftArtist_${id}, TFT_C_DIM, TFT_C_BG);`,
-    `      const char *_tftPattern_${id} = ${text(display.patternNameExpr)};`,
-    `      if (_tftTextDirty(${p}, ${s.pattern}, _tftPattern_${id}) || _tftFull_${id}) `
-      + `_tftField(${p}, ${fieldArgs(g.pattern)}, _tftPattern_${id}, TFT_C_ACCENT, TFT_C_BG);`,
+    ...nameLines(display, 'Title', s.title, g.title, text(display.titleExpr), 'TFT_C_TEXT'),
+    ...nameLines(display, 'Artist', s.artist, g.artist, text(display.artistExpr), 'TFT_C_DIM'),
+    ...nameLines(display, 'Pattern', s.pattern, g.pattern, text(display.patternNameExpr), 'TFT_C_ACCENT'),
   )
 
   lines.push(
@@ -1046,9 +1144,7 @@ function showStatusLoop(display: TftDisplayEmit, width: number, height: number):
   const at = `_tftAt_${id}`
   const ordinal = `_tftOrd_${id}`
   lines.push(
-    `      const char *_tftPattern_${id} = ${text(patternName)};`,
-    `      if (_tftTextDirty(${p}, ${s.pattern}, _tftPattern_${id}) || _tftFull_${id}) `
-      + `_tftField(${p}, ${fieldArgs(g.pattern)}, _tftPattern_${id}, TFT_C_TEXT, TFT_C_BG);`,
+    ...nameLines(display, 'Pattern', s.pattern, g.pattern, text(patternName), 'TFT_C_TEXT'),
     `      long _tftCount_${id} = _tftWhole(${display.patternCountExpr});`,
     `      char ${ordinal}[16];`,
     `      long ${at} = _tftWhole(${display.patternIndexExpr});`,
@@ -1099,9 +1195,13 @@ function ledStatusLoop(display: TftDisplayEmit, width: number, height: number): 
   const status = display.ledStatus
   const fixture = status ? ledStatusCountText(status.ledCount) : ''
   const lines: string[] = [
-    `      const char *_tftName_${id} = ${cppStringLiteral(status?.name ?? '')};`,
-    `      if (_tftTextDirty(${p}, ${s.name}, _tftName_${id}) || _tftFull_${id}) `
-      + `_tftField(${p}, ${fieldArgs(g.name)}, _tftName_${id}, TFT_C_TEXT, TFT_C_BG);`,
+    ...(ledStatusNameScrolls(display)
+      ? nameLines(display, 'Name', s.name, g.name, cppStringLiteral(status?.name ?? ''), 'TFT_C_TEXT')
+      : [
+        `      const char *_tftName_${id} = ${cppStringLiteral(status?.name ?? '')};`,
+        `      if (_tftTextDirty(${p}, ${s.name}, _tftName_${id}) || _tftFull_${id}) `
+          + `_tftField(${p}, ${fieldArgs(g.name)}, _tftName_${id}, TFT_C_TEXT, TFT_C_BG);`,
+      ]),
     `      const char *_tftFixture_${id} = ${cppStringLiteral(fixture)};`,
     `      if (_tftTextDirty(${p}, ${s.fixture}, _tftFixture_${id}) || _tftFull_${id}) `
       + `_tftField(${p}, ${fieldArgs(g.fixture)}, _tftFixture_${id}, TFT_C_DIM, TFT_C_BG);`,
@@ -1154,12 +1254,8 @@ function fixedTransportLoop(display: TftDisplayEmit, width: number, height: numb
     `      }`,
   ]
   const lines = [
-    `      const char *_tftTitle_${id} = ${text(display.titleExpr)};`,
-    `      if (_tftTextDirty(${p}, ${s.title}, _tftTitle_${id}) || _tftFull_${id}) `
-      + `_tftField(${p}, ${fieldArgs(g.title)}, _tftTitle_${id}, TFT_C_TEXT, TFT_C_BG);`,
-    `      const char *_tftPattern_${id} = ${text(display.patternNameExpr)};`,
-    `      if (_tftTextDirty(${p}, ${s.pattern}, _tftPattern_${id}) || _tftFull_${id}) `
-      + `_tftField(${p}, ${fieldArgs(g.pattern)}, _tftPattern_${id}, TFT_C_ACCENT, TFT_C_BG);`,
+    ...nameLines(display, 'Title', s.title, g.title, text(display.titleExpr), 'TFT_C_TEXT'),
+    ...nameLines(display, 'Pattern', s.pattern, g.pattern, text(display.patternNameExpr), 'TFT_C_ACCENT'),
     ...button('prev', g.previous, '"PREV"'),
     ...button('next', g.next, '"NEXT"'),
     `      bool _tftPlaying_${id} = ${display.playingExpr};`,

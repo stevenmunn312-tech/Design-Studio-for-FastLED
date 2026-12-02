@@ -292,9 +292,48 @@ describe('the loop', () => {
   // repaint, and the next pass then reports a change that already happened.
   it('always evaluates change detection, even on a full repaint', () => {
     for (const src of [nowPlaying, fixedTransport, showStatus]) {
-      expect(src).toMatch(/_tftTextDirty\([^)]*\) \|\| _tftFull_/)
+      // A name's field checks its own cache inside _tftName, full repaint or not.
+      expect(src).toMatch(/_tftName\(_tft_tft1, \d+, [^;]*, _tftFull_tft1\);/)
       expect(src).not.toMatch(/_tftFull_\w+ \|\| _tft(Text|Value)Dirty/)
     }
+    for (const src of [nowPlaying, showStatus]) expect(src).toMatch(/_tftTextDirty\([^)]*\) \|\| _tftFull_/)
+  })
+
+  // A name too long for its row travels through it; nothing else on the glass does.
+  it('hands every name to the scrolling field, and only names', () => {
+    const names = (src: string) => [...src.matchAll(/_tftName\(_tft_tft1, (\d+), [^;]*?, (_tft\w+?)_tft1, /g)].map((m) => `${m[1]} ${m[2]}`)
+    expect(names(nowPlaying)).toEqual(['0 _tftTitle', '1 _tftArtist', '2 _tftPattern'])
+    expect(names(fixedTransport)).toEqual(['0 _tftTitle', '1 _tftPattern'])
+    expect(names(showStatus)).toEqual(['0 _tftPattern'])
+    expect(tftDisplayHelperProfile([emit({ layout: 'Now Playing' })]).scrollSlots).toBe(3)
+    expect(tftDisplayHelperProfile([emit({ layout: 'Fixed Transport' })]).scrollSlots).toBe(2)
+    expect(tftDisplayHelperProfile([emit({ layout: 'Show Status' })]).scrollSlots).toBe(1)
+  })
+
+  it('emits the scrolling field only for a sketch with a name to scroll', () => {
+    const clock = tftDisplayHelpersCpp(tftDisplayHelperProfile([emit({ layout: 'Clock' })]))
+    expect(clock).not.toContain('_tftName')
+    expect(clock).not.toContain('TFT_SCROLL')
+    expect(clock).not.toContain('scrollMs')
+    const show = tftDisplayHelpersCpp(tftDisplayHelperProfile([emit({ layout: 'Show Status' })]))
+    expect(show).toContain('static void _tftName(')
+    expect(show).toContain('#define TFT_SCROLL_SLOTS 1')
+    expect(show).toContain('#define TFT_SCROLL_STEP_MS 300')
+    expect(show).toContain('uint32_t scrollMs[TFT_SCROLL_SLOTS];')
+    // It reads the name in place, so nothing is cut at the cache's length.
+    expect(show).toMatch(/int k = \(offset \+ i\) % period;\s+if \(k < len\) _tftGlyph\(/)
+  })
+
+  it('scrolls a fixture name only when it is too long for its row', () => {
+    const status = (name: string) => emit({
+      layout: 'LED Status', ledStatus: { name, formLabel: 'LED String', ledCount: 144, enabledExpr: 'true', brightnessExpr: '1.0f' },
+    })
+    const short = status('LED String')
+    expect(tftDisplayHelperProfile([short]).scrollSlots).toBe(0)
+    expect(tftDisplayLoopCpp(short).join('\n')).not.toContain('_tftName(')
+    const long = status('Front of house chandelier ring')
+    expect(tftDisplayHelperProfile([long]).scrollSlots).toBe(1)
+    expect(tftDisplayLoopCpp(long).join('\n')).toContain('_tftName(_tft_tft1, 0, ')
   })
 
   // Two fields sharing a slot would each report the other dirty forever, and
@@ -304,7 +343,7 @@ describe('the loop', () => {
       const used = (pattern: RegExp) => [...src.matchAll(pattern)].map((m) => m[1])
       // Show Status draws no bars or indicators, so it caches no numeric
       // fields at all; an empty set is still a set with no collisions.
-      const text = used(/_tftTextDirty\(_tft_tft1, (\d+),/g)
+      const text = used(/_tft(?:TextDirty|Name)\(_tft_tft1, (\d+),/g)
       expect(text.length).toBeGreaterThan(0)
       for (const slots of [text, used(/_tftValueDirty\(_tft_tft1, (\d+),/g)]) {
         expect(new Set(slots).size).toBe(slots.length)

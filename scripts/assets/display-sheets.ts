@@ -27,9 +27,10 @@ import { deflateSync } from 'node:zlib'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
-  TFT_CONTROLLERS, TFT_ROTATIONS, clearTftSurface, createTftSurface, drawTftRect,
+  TFT_ROTATIONS, clearTftSurface, createTftSurface, drawTftRect,
   drawTftText, fillTftRect, rgb565, rgb565Components, tftRotatedSize, type TftSurface,
 } from '../../src/state/displays/tftSurface'
+import { TFT_CONTROLLERS } from '../../src/state/displays/__tests__/tftFixtures'
 import {
   displaySurfaceCases, type DisplaySurfaceCase, type RenderedSurface,
 } from '../../src/state/displays/__tests__/displaySurfaceCases'

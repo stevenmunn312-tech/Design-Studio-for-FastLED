@@ -37,6 +37,9 @@ share link, migrating it where a shape has changed.
   Show Status have a layout for small glass: the same rows, in smaller type,
   around a smaller picture. A panel still too small for its layout is named
   in Graph Health. Experimental: neither has been lit on the bench yet.
+- On every colour panel, a track, artist, pattern or fixture name too long
+  for its row now scrolls through it in place of being cut off with "...".
+  It rests at its start, moves a character at a time, and comes round again.
 - Environment Sensor reads a DHT22 or AM2302 from the parts library, on one
   data pin in place of the I2C bus. 7-Segment Display drives an HT16K33
   four-digit I2C backpack. Experimental: neither has been run on the bench

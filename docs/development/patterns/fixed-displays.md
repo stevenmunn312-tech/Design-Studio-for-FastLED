@@ -510,11 +510,10 @@ and touch transaction boundaries; physical coexistence still needs a bench run.
   `count <= 0 ? "" : ...` guard into firmware so the preview and the generated
   sketch cannot disagree. Separately, `transportWaitingGeometry`'s waiting
   message is the one fixed-text field allowed to pick its own type scale
-  (`waitingMessageScale`, floored at `bodyScale`): every other TransportDisplay
-  field truncates because its content is a stranger's title with no scale that
-  fits everything, but WAITING's string is fixed and known ahead of time, so
-  sizing it to fit is correct where sizing an artist name to fit would hide real
-  overflow.
+  (`waitingMessageScale`, floored at `bodyScale`): a name field cannot be sized
+  for a stranger's title, so it scrolls instead (see "Names longer than their
+  row"), but WAITING's string is fixed and known ahead of time, so sizing it to
+  fit is correct where sizing an artist name to fit would hide real overflow.
 
 ## Layouts and small glass
 
@@ -532,3 +531,31 @@ small-glass change must not move a box on a 240-pixel panel. The firmware
 draws from the same geometry, so a composition needs no firmware change, but
 the picture's line buffer is sized for the full 96-pixel square and a picture
 must not be made wider than that.
+
+## Names longer than their row
+
+A track, artist, pattern or fixture name on a colour panel is drawn by
+`drawTftNameField` (`tftSurface.ts`) in the preview and `_tftName`
+(`tftDisplayCpp.ts`) on the device. A name that fits is an ordinary field. One
+that does not travels through its row: it rests at its start for
+`TFT_SCROLL_HOLD_STEPS`, moves one character every `TFT_SCROLL_STEP_MS`, and
+comes round again after `TFT_SCROLL_GAP` blanks. `tftScrollOffset` and
+`tftScrollWindow` are the rule; the driver emits the same three numbers and
+repeats the arithmetic, so change both together.
+
+- It moves whole characters, not pixels. There is no framebuffer to clip half
+  a glyph against, and a row redrawn on character boundaries is the same cell
+  erased and repainted that every field already is.
+- A name restarts from its beginning when it changes. The device keeps that
+  time per name slot (`scrollMs`); the preview keeps a `TransportNameClock`
+  per panel and hands the ages in as `nameAges`. With no ages (a thumbnail, a
+  golden vector) a name shows its start and stands still.
+- Name slots are the lowest cache slots of each layout, because the scroll
+  state is an array indexed by slot (`*_NAME_SLOTS`). A new name field takes
+  the next low slot and raises that layout's count.
+- `scrollSlots` in the helper profile is zero for a sketch with no name to
+  scroll, and then none of it is emitted. LED Status's name is known when the
+  sketch is generated, so it brings scrolling only when it is too long.
+- Every other field (times, counts, state words) still cuts with "..." through
+  `_tftField`; none of them can outgrow its row in practice. The OLED layouts
+  are unchanged and still cut.

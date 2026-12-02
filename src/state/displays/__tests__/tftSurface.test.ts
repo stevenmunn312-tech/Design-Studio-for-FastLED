@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  TFT_ROTATIONS, TFT_BYTES_PER_PIXEL, asTftRotation, tftChipFor, tftMadctl, tftRotatedSize, tftWindowOrigin, rgb565, rgb565Components, createTftSurface, createTftSurfaceFor, clearTftSurface, clearTftDirty, markTftDirty, tftDirtyPixels, setTftPixel, getTftPixel, fillTftRect, drawTftRect, drawTftText, drawTftField, drawTftBar, tftBarFill, tftTextWidth, tftTextHeight, tftTextCapacity, tftFieldTextX, fitTftText, tftSurfaceBytes, tftSurfaceRows, type TftField, type TftRotation, type TftSurface,
+  TFT_ROTATIONS, TFT_BYTES_PER_PIXEL, asTftRotation, tftChipFor, tftMadctl, tftRotatedSize, tftWindowOrigin, rgb565, rgb565Components, createTftSurface, createTftSurfaceFor, clearTftSurface, clearTftDirty, markTftDirty, tftDirtyPixels, setTftPixel, getTftPixel, fillTftRect, drawTftRect, drawTftText, drawTftField, drawTftBar, tftBarFill, tftTextWidth, tftTextHeight, tftTextCapacity, tftFieldTextX, fitTftText, drawTftNameField, tftScrollOffset, tftScrollWindow, TFT_SCROLL_GAP, TFT_SCROLL_HOLD_STEPS, TFT_SCROLL_STEP_MS, tftSurfaceBytes, tftSurfaceRows, type TftField, type TftRotation, type TftSurface,
 } from '../tftSurface'
 import { TFT_CONTROLLERS } from './tftFixtures'
 import { DISPLAY_FONT } from '../displayFont'
@@ -389,5 +389,65 @@ describe('shipping', () => {
     const surface = createTftSurface(4, 2)
     setTftPixel(surface, 1, 0, WHITE)
     expect(tftSurfaceRows(surface)).toEqual(['.#..', '....'])
+  })
+})
+
+describe('a name longer than its row', () => {
+  const row: TftField = { x: 4, y: 4, w: 120, h: 14, scale: 2, align: 'center' }
+  const name = 'Nightdrive Over the Estuary'
+  const capacity = tftTextCapacity(row.w, row.scale)
+
+  it('rests at its start, then moves a character a step, and comes round after a gap', () => {
+    expect(capacity).toBe(10)
+    const at = (ms: number) => tftScrollOffset(name.length, capacity, ms)
+    const hold = TFT_SCROLL_HOLD_STEPS * TFT_SCROLL_STEP_MS
+    expect(at(0)).toBe(0)
+    expect(at(hold - 1)).toBe(0)
+    expect(at(hold + TFT_SCROLL_STEP_MS)).toBe(1)
+    expect(at(hold + (5 * TFT_SCROLL_STEP_MS) + 299)).toBe(5)
+    // One lap is the name, the gap and the rest.
+    const lap = (name.length + TFT_SCROLL_GAP + TFT_SCROLL_HOLD_STEPS) * TFT_SCROLL_STEP_MS
+    expect(at(lap - 1)).toBe(name.length + TFT_SCROLL_GAP - 1)
+    expect(at(lap)).toBe(0)
+    // A name that fits never moves, and nonsense time is the start.
+    expect(tftScrollOffset(10, 10, 99999)).toBe(0)
+    expect(at(Number.NaN)).toBe(0)
+    expect(at(-50)).toBe(0)
+  })
+
+  it('shows a full row of the name, never an ellipsis, wrapping through the gap', () => {
+    expect(tftScrollWindow(name, capacity, 0)).toBe('Nightdrive')
+    expect(tftScrollWindow(name, capacity, 11)).toBe('Over the E')
+    expect(tftScrollWindow(name, capacity, name.length - 4)).toBe('uary   Nig')
+    expect(tftScrollWindow(name, capacity, name.length + TFT_SCROLL_GAP - 1)).toBe(' Nightdriv')
+  })
+
+  it('draws the window the offset names, inside the row, and a short name as an ordinary field', () => {
+    const draw = (text: string, shownMs?: number) => {
+      const surface = createTftSurface(128, 24)
+      drawTftNameField(surface, row, text, 0xffff, 0x0000, shownMs)
+      return surface
+    }
+    const expected = (text: string) => {
+      const surface = createTftSurface(128, 24)
+      fillTftRect(surface, row.x, row.y, row.w, row.h, 0x0000)
+      drawTftText(surface, tftFieldTextX(row, text), row.y, text, 0xffff, row.scale)
+      return surface
+    }
+    expect(draw(name).data).toEqual(expected('Nightdrive').data)
+    const later = (TFT_SCROLL_HOLD_STEPS + 11) * TFT_SCROLL_STEP_MS
+    expect(draw(name, later).data).toEqual(expected('Over the E').data)
+    expect(draw(name, later).data).not.toEqual(draw(name).data)
+    // Nothing outside the row is touched.
+    const moved = draw(name, later)
+    for (let y = 0; y < 24; y++) {
+      for (let x = 0; x < 128; x++) {
+        const inside = x >= row.x && x < row.x + row.w && y >= row.y && y < row.y + row.h
+        if (!inside) expect(moved.data[(y * 128) + x]).toBe(0)
+      }
+    }
+    const short = createTftSurface(128, 24)
+    drawTftField(short, row, 'Aurora', 0xffff, 0x0000)
+    expect(draw('Aurora', later).data).toEqual(short.data)
   })
 })

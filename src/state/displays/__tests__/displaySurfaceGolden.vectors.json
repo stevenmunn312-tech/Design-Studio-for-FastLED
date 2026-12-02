@@ -31,22 +31,22 @@
     "width": 240,
     "height": 240,
     "colors": 247,
-    "coverage": 24.44,
-    "hash": "09ad99d5"
+    "coverage": 24.53,
+    "hash": "a38c6981"
   },
   "tft/240x240/Now Playing/paused": {
     "width": 240,
     "height": 240,
     "colors": 247,
-    "coverage": 24.63,
-    "hash": "1a616b7d"
+    "coverage": 24.72,
+    "hash": "cad16fe9"
   },
   "tft/240x240/Now Playing/no-picture": {
     "width": 240,
     "height": 240,
     "colors": 7,
-    "coverage": 13.33,
-    "hash": "5951ea15"
+    "coverage": 13.42,
+    "hash": "8d5999c1"
   },
   "tft/240x240/Now Playing/at-rest": {
     "width": 240,
@@ -59,22 +59,22 @@
     "width": 240,
     "height": 240,
     "colors": 6,
-    "coverage": 29.28,
-    "hash": "99e90519"
+    "coverage": 29.38,
+    "hash": "051aae35"
   },
   "tft/240x240/Fixed Transport/paused": {
     "width": 240,
     "height": 240,
     "colors": 6,
-    "coverage": 29.85,
-    "hash": "6accf205"
+    "coverage": 29.94,
+    "hash": "c8f37f91"
   },
   "tft/240x240/Fixed Transport/muted": {
     "width": 240,
     "height": 240,
     "colors": 6,
-    "coverage": 29.28,
-    "hash": "e2fd21f9"
+    "coverage": 29.38,
+    "hash": "236b85c5"
   },
   "tft/240x240/Fixed Transport/at-rest": {
     "width": 240,
@@ -199,22 +199,22 @@
     "width": 240,
     "height": 320,
     "colors": 247,
-    "coverage": 18.33,
-    "hash": "31141cd5"
+    "coverage": 18.4,
+    "hash": "4deec581"
   },
   "tft/240x320/Now Playing/paused": {
     "width": 240,
     "height": 320,
     "colors": 247,
-    "coverage": 18.47,
-    "hash": "41c7ee7d"
+    "coverage": 18.54,
+    "hash": "7533cbe9"
   },
   "tft/240x320/Now Playing/no-picture": {
     "width": 240,
     "height": 320,
     "colors": 7,
-    "coverage": 10,
-    "hash": "057f6f15"
+    "coverage": 10.07,
+    "hash": "375087c1"
   },
   "tft/240x320/Now Playing/at-rest": {
     "width": 240,
@@ -227,22 +227,22 @@
     "width": 240,
     "height": 320,
     "colors": 6,
-    "coverage": 21.96,
-    "hash": "d26c4119"
+    "coverage": 22.03,
+    "hash": "226aba35"
   },
   "tft/240x320/Fixed Transport/paused": {
     "width": 240,
     "height": 320,
     "colors": 6,
-    "coverage": 22.39,
-    "hash": "bac4e605"
+    "coverage": 22.45,
+    "hash": "7ecc6391"
   },
   "tft/240x320/Fixed Transport/muted": {
     "width": 240,
     "height": 320,
     "colors": 6,
-    "coverage": 21.96,
-    "hash": "1b805df9"
+    "coverage": 22.03,
+    "hash": "40bb91c5"
   },
   "tft/240x320/Fixed Transport/at-rest": {
     "width": 240,
@@ -367,22 +367,22 @@
     "width": 320,
     "height": 240,
     "colors": 247,
-    "coverage": 21.61,
-    "hash": "11dbd0b9"
+    "coverage": 21.74,
+    "hash": "c18b7f45"
   },
   "tft/320x240/Now Playing/paused": {
     "width": 320,
     "height": 240,
     "colors": 247,
-    "coverage": 21.75,
-    "hash": "7bf7a5a1"
+    "coverage": 21.88,
+    "hash": "fa7af06d"
   },
   "tft/320x240/Now Playing/no-picture": {
     "width": 320,
     "height": 240,
     "colors": 7,
-    "coverage": 13.28,
-    "hash": "32698279"
+    "coverage": 13.41,
+    "hash": "82af8605"
   },
   "tft/320x240/Now Playing/at-rest": {
     "width": 320,
@@ -395,22 +395,22 @@
     "width": 320,
     "height": 240,
     "colors": 6,
-    "coverage": 30.24,
-    "hash": "41ccd431"
+    "coverage": 30.38,
+    "hash": "287e83ad"
   },
   "tft/320x240/Fixed Transport/paused": {
     "width": 320,
     "height": 240,
     "colors": 6,
-    "coverage": 30.67,
-    "hash": "d249377d"
+    "coverage": 30.8,
+    "hash": "4e9ea239"
   },
   "tft/320x240/Fixed Transport/muted": {
     "width": 320,
     "height": 240,
     "colors": 6,
-    "coverage": 30.24,
-    "hash": "405cb189"
+    "coverage": 30.38,
+    "hash": "c43c8275"
   },
   "tft/320x240/Fixed Transport/at-rest": {
     "width": 320,

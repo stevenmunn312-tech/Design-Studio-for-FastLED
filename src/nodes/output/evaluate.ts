@@ -56,6 +56,9 @@ import {
   type TransportDisplayData,
   blankTransportData,
   type TransportClockData,
+  type TransportNameAges,
+  type TransportNameClock,
+  transportNameAges,
   renderTransportDisplay,
 } from '../../state/displays/transportDisplay'
 import { asTftRotation, tftLine } from '../../state/displays/tftSurface'
@@ -114,6 +117,12 @@ const patternThumbnailCache = instanceState('patternThumbnailCache', new Map<str
  */
 const ledOutputLatchState = instanceState('ledOutputLatchState', new Map<string, LedOutputLatch>())
 const stereoVuState = instanceState('stereoVuState', new Map<string, StereoVuState>())
+/**
+ * When each name on a colour panel last changed, so a name too long for its
+ * row travels from its start as the device's does. Keyed by panel, then field.
+ */
+const tftNameClocks = instanceState('tftNameClocks', new Map<string, TransportNameClock>())
+
 const segmentPowerState = instanceState('segmentPowerState', new Map<string, {
   sourceId: string
   amps: SegmentPowerSmoothingState
@@ -262,7 +271,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
 
     return { lit: true, layout, surface: renderInfoDisplay(controller, payload) }
   },
-  TransportDisplay({ input, incoming, nodes }, id, props, node) {
+  TransportDisplay({ input, incoming, nodes, elapsedT, stateKey }, id, props, node) {
     const out: Record<string, PortValue> = {}
     // A terminal like the OLED beside it, and it draws through
     // state/displays/transportDisplay.ts for the same reason: the node body, the
@@ -379,6 +388,13 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       return out
     }
 
+    // The wall clock, as the sketch's millis(): Master Speed scales `t`, not this.
+    const ages = (names: Partial<Record<keyof TransportNameAges, string>>) => {
+      const key = stateKey(id)
+      let clock = tftNameClocks.get(key)
+      if (!clock) { clock = new Map(); tftNameClocks.set(key, clock) }
+      return transportNameAges(clock, names, elapsedT * 1000)
+    }
     let payload: TransportDisplayData
     if (layout === 'Diagnostics') {
       payload = {
@@ -410,10 +426,12 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       }
     } else if (layout === 'Show Status') {
       const selection = signal.kind === 'slideshow' ? signal.selection : null
+      const patternName = tftLine(selection?.names[selection.activeIndex] ?? '')
       payload = {
         layout: 'Show Status',
         data: {
-          patternName: tftLine(selection?.names[selection.activeIndex] ?? ''),
+          patternName,
+          nameAges: ages({ patternName }),
           patternIndex: selection?.activeIndex ?? 0,
           patternCount: selection?.count ?? 0,
           // The LEDs as the slideshow composed them, as the device streams
@@ -429,10 +447,12 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       // null branch is a panel mid-rewire rather than a state to invent a
       // reading for.
       const status = signal.kind === 'ledOutput' ? signal.status : null
+      const name = tftLine(status?.name ?? '')
       payload = {
         layout: 'LED Status',
         data: {
-          name: tftLine(status?.name ?? ''),
+          name,
+          nameAges: ages({ name }),
           formLabel: status?.formLabel ?? '',
           ledCount: status?.ledCount ?? 0,
           enabled: status?.enabled === true,
@@ -442,11 +462,14 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
     } else if (layout === 'Fixed Transport') {
       const song = signal.kind === 'player' ? signal.song : null
       const selection = signal.kind === 'player' ? signal.selection : null
+      const title = tftLine(song?.title ?? '')
+      const patternName = tftLine(selection?.names[selection.activeIndex] ?? '')
       payload = {
         layout: 'Fixed Transport',
         data: {
-          title: tftLine(song?.title ?? ''),
-          patternName: tftLine(selection?.names[selection.activeIndex] ?? ''),
+          title,
+          patternName,
+          nameAges: ages({ title, patternName }),
           playing: song?.playing === true,
           volume: clamp01(song?.volume ?? 0),
         },
@@ -457,17 +480,21 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       // song from one wire and see the LEDs of another.
       const song = signal.kind === 'player' ? signal.song : null
       const selection = signal.kind === 'player' ? signal.selection : null
+      const title = tftLine(song?.title ?? '')
+      const artist = tftLine(song?.artist ?? '')
+      const patternName = tftLine(selection?.names[selection.activeIndex] ?? '')
       payload = {
         layout: 'Now Playing',
         data: {
-          title: tftLine(song?.title ?? ''),
-          artist: tftLine(song?.artist ?? ''),
+          title,
+          artist,
+          nameAges: ages({ title, artist, patternName }),
           elapsedSec: song?.elapsedSec ?? 0,
           durationSec: song?.durationSec ?? 0,
           progress: clamp01(song?.progress ?? 0),
           playing: song?.playing === true,
           volume: clamp01(song?.volume ?? 0),
-          patternName: tftLine(selection?.names[selection.activeIndex] ?? ''),
+          patternName,
           picture: signal.kind === 'player' ? signal.picture ?? null : null,
         },
       }
