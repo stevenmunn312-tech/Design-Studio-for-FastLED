@@ -57,7 +57,7 @@ on several boards the Clock stays unanchored and each board reads its own.
 
 Adding a DS3231 from the Clocks shelf adds a Clock set to DS3231 when the
 graph has none (`ensureRootClockNode`). A wired Clock set to DS3231 with no
-module on its board is a deploy-gate error whose repair, **Add a DS3231**,
+module on its board is a deploy-gate error whose repair, **Add a clock module**,
 puts the module on that board's I2C bus (`addRtcModuleToBoard`, also the
 node's own button); a module no Clock reads is a warning. Saves from before
 drop the Clock's old `partId`, `sdaPin`, `sclPin` and `boardId` on load,

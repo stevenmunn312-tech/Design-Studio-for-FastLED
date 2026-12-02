@@ -91,9 +91,9 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
 
   RtcModule: {
     overview: [
-      'DS3231 RTC is a battery-backed real-time clock on the board’s I2C bus. It keeps the date and time through a power cut, so a schedule or a clock face is right the moment the board starts, with no network.',
+      'Clock Module is a battery-backed real-time clock on the board’s I2C bus. The bundled one is a DS3231. It keeps the date and time through a power cut, so a schedule or a clock face is right the moment the board starts, with no network.',
       'It has no outputs of its own: a Clock node set to the Clock module time source reads it, the way the Audio node reads a microphone, so the time of day is read in one place. Every Clock on the board set to Clock module shares the one module.',
-      'Other clock modules from the parts library work in its place: a DS1307, a PCF8523 or a PCF8563. The sketch reads whichever chip the module carries. A DS1307 needs 5 V.',
+      'Other clock modules from the parts library work in place of the DS3231: a DS1307, a PCF8523 or a PCF8563. The sketch reads whichever chip the module carries. A DS1307 needs 5 V.',
     ],
     steps: [
       'Add a DS3231 from the Hardware tab’s Clocks shelf. If the graph has no Clock yet, one set to Clock module comes with it.',
@@ -112,7 +112,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
         fill: ['SolidColor'],
       },
       wires: ['clock.secondsOfDay > daylight.a', 'daylight.result > white.kelvin', 'white.color > fill.color'],
-      explanation: 'The DS3231 RTC carries no wires: the Clock set to DS3231 reads it. Expression turns the seconds since midnight into a colour temperature, warm at night and daylight-cool at noon, and the time is still right after the power has been off.',
+      explanation: 'The Clock Module carries no wires: the Clock set to Clock module reads it. Expression turns the seconds since midnight into a colour temperature, warm at night and daylight-cool at noon, and the time is still right after the power has been off.',
       preview: 'The {output} is filled with the white for the current time. The preview reads the browser clock in place of the module.',
     }),
   },

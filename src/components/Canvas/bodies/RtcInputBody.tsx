@@ -133,7 +133,7 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
             onClick={addModule}
             title="Put a DS3231 clock module on this board's bench, on its I2C pins"
           >
-            Add DS3231
+            Add clock module
           </button>
           <span>No clock module on the bench yet; the preview stands in for one.</span>
         </div>

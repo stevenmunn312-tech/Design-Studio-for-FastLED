@@ -57,6 +57,9 @@ share link, migrating it where a shape has changed.
   laser sensor, 1 mm to about 1.3 m. It uses Pololu's VL53L4CD library, which
   the build helper installs the first time a sketch needs it. Experimental:
   no reading has been taken on the bench yet.
+- The DS3231 RTC node is now named Clock Module, since it also takes a DS1307,
+  PCF8523 or PCF8563. Add DS3231 on the Clock reads Add clock module. Saved
+  projects are unchanged.
 - Environment Sensor reads a DHT22, AM2302 or DHT11 from the parts library, on
   one data pin in place of the I2C bus. 7-Segment Display drives an HT16K33
   four-digit I2C backpack. Experimental: neither has been run on the bench

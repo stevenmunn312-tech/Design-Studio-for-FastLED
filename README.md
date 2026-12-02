@@ -178,7 +178,7 @@ Built-in patterns are immutable examples. Your own patterns remain yours to rena
 - **Effects:** Blur 2D, Blend, Mask, Glitter, Frame Transform, Brightness, Hue Shift, Gamma, Saturation, Array, Invert, Mirror, Trails, Frame Warp, Tile Symmetry, Frame Feedback, Frame Switch, Zones
 - **Show:** Music Library, Pattern Collection, Transition Pool, Music Player, Pattern Slideshow, Player Controls, Player Particles, Song Info, Crossfade Cycle, Transition, Performance Generator, SD Card
 - **Output:** 7-Segment Display, Amplifier, Board, Buzzer, Cooling Fan, Darlington Driver, DFPlayer Mini, DMX Fixture, Frame Stream, LED Matrix, Master Speed, OLED Display, Power Amplifier, Power Switch, PWM Driver, Relay Module, Stereo VU Meter, TFT Display
-- **Hardware:** DS3231 RTC, Ethernet, DMX Transceiver, MIDI Interface, Power Supply, Contactor, DC-DC Converter, Battery Pack, Pack Electronics, USB-C PD Trigger, GPIO Expander, ADC Expander, I2C Multiplexer
+- **Hardware:** Clock Module, Ethernet, DMX Transceiver, MIDI Interface, Power Supply, Contactor, DC-DC Converter, Battery Pack, Pack Electronics, USB-C PD Trigger, GPIO Expander, ADC Expander, I2C Multiplexer
 - **Tools:** Comment, Debug
 
 </details>

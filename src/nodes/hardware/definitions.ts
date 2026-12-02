@@ -18,14 +18,15 @@ import { CONTACTOR_NODE_TYPE, DEFAULT_CONTACTOR_PART_ID, MAINS_CIRCUIT_DEFAULTS 
 
 export const HARDWARE_DEFINITIONS: NodeDefinition[] = [
   {
-    // The battery-backed DS3231 real-time clock. It carries no signal: a Clock
-    // set to DS3231 reads it, the way Audio reads a Microphone, so time is read
+    // A battery-backed real-time clock module: the bundled DS3231, or another
+    // chip from the parts library. It carries no signal: a Clock set to Clock
+    // module (saved as `DS3231`) reads it, the way Audio reads a Microphone, so time is read
     // in one place. Its I2C pins join the board's one Wire bus and come from
     // the board's default pair. See state/peripherals/rtcModule.ts.
     //
     // Config only, like SD Card: no ports, no evaluation, found by scanning.
     type: RTC_MODULE_NODE_TYPE,
-    label: 'DS3231 RTC',
+    label: 'Clock Module',
     category: 'hardware',
     inputs: [],
     outputs: [],
@@ -256,7 +257,7 @@ export const HARDWARE_DESCRIPTIONS: Record<string, string> = {
   I2cMultiplexer: 'TCA9548A board that gives same-address I2C parts a bus each; a bench part.',
   AdcExpander: 'ADS1115 I2C board whose inputs carry knobs and analog sensors; a bench part.',
   GpioExpander: 'I2C board whose extra pins carry buttons, sensors and relays; a bench part.',
-  RtcModule: 'Battery-backed DS3231 clock for a Clock set to DS3231; a bench part.',
+  RtcModule: 'Battery-backed clock for a Clock set to Clock module; a bench part.',
   DmxTransceiver: 'MAX485 RS-485 transceiver for a DMX node set to DMX512; a bench part.',
   MidiInterface: 'DIN MIDI jack for every MIDI node set to DIN; a bench part.',
   EthernetModule: 'Wired Ethernet for the board\'s whole network in place of Wi-Fi; a bench part.',

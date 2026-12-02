@@ -1372,11 +1372,11 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 
 ## Hardware
 
-### DS3231 RTC
+### Clock Module
 
-![DS3231 RTC node](../../public/node-cards/rtc-module.svg)
+![Clock Module node](../../public/node-cards/rtc-module.svg)
 
-![DS3231 RTC example graph](../../public/node-cards/graphs/rtc-module.svg)
+![Clock Module example graph](../../public/node-cards/graphs/rtc-module.svg)
 
 ### DMX Transceiver
 

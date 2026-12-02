@@ -62,7 +62,7 @@ categories are:
   Grove capacitive touch sensor, demodulating IR receiver, potentiometer,
   encoder module, bare SR1230 encoder, PIR motion sensor,
   HLK-LD2410C radar presence sensor, ambient-light sensor, INA219 power monitor,
-  DS3231 RTC module (a Clock set to DS3231 reads it; the first one adds a
+  DS3231 RTC module (a Clock set to Clock module reads it; the first one adds a
   Clock to the graph if there is none), MAX485 DMX transceiver (a DMX node set
   to DMX512 reads it) and MIDI FeatherWing (every MIDI node set to DIN reads
   it); each of the last two adds its node set to that source if there is none,
@@ -734,7 +734,7 @@ Some components appear in both views because they carry a signal:
 - microphone, line-in, and input/sensor parts produce graph data, the
   microphone and line-in through the library's Audio node;
 - a DS3231 RTC module is read through the library's Clock node, set to the
-  DS3231 time source; Compile Time, Manual and NTP clocks need no part;
+  Clock module time source; Compile Time, Manual and NTP clocks need no part;
 - a DMX transceiver is read through the library's DMX / Art-Net node set to
   DMX512, and a MIDI interface through MIDI nodes set to DIN; Art-Net, sACN and
   Web MIDI need no part; and

@@ -445,8 +445,12 @@ named for one chip. What was done:
   turns that on, so the first set is what makes it keep time unpowered.
 - An `rtc` block must name the chip's own address (0x51 for a PCF8563).
 
-Not done: the node is still labelled DS3231 RTC, and "Add DS3231" still adds
-the bundled DS3231. A DS1307 needs 5 V; nothing checks the part's supply rail
+The node is labelled Clock Module, and the Clock's button and the Graph Health
+repair read "Add clock module"; both still add the bundled DS3231, since that
+is the one part the app can add without a download. The node type
+(`RtcModule`) and the saved time source (`DS3231`) are unchanged.
+
+Not done: a DS1307 needs 5 V; nothing checks the part's supply rail
 against the board. A PCF8523 left in 12-hour mode by other software is read as
 24-hour until it is set here. Nothing is bench verified.
 

@@ -1761,7 +1761,7 @@ describe('StudioNode', () => {
     act(() => useGraphStore.setState((state) => ({
       nodes: [...state.nodes, { ...makeNode('Board', { profileId: 'esp32-generic-devkit-38pin' }), id: 'board' }],
     })))
-    act(() => { fireEvent.click(rtc.getByRole('button', { name: 'Add DS3231' })) })
+    act(() => { fireEvent.click(rtc.getByRole('button', { name: 'Add clock module' })) })
     const module = useGraphStore.getState().nodes.find((node) => node.data.nodeType === 'RtcModule')
     expect(module?.hidden).toBe(true)
     expect(rtc.getByText(/Preview simulates a healthy module/)).toBeTruthy()

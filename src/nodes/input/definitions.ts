@@ -614,6 +614,6 @@ export const INPUT_DESCRIPTIONS: Record<string, string> = {
   EncoderInput: 'Reads a rotary encoder — running position plus its push-button.',
   DMXInput: 'DMX from Art-Net or sACN over the network, or wired DMX512 on an ESP32.',
   PowerMonitorInput: 'Measures volts, amps and watts over I2C and reports them to displays.',
-  RTCInput: 'Time of day from the build stamp, a typed start, NTP, or a DS3231 module.',
+  RTCInput: 'Time of day from the build stamp, a typed start, NTP, or a clock module.',
   MidiInput: 'Note velocity, gate and a CC from Web MIDI, or the bench\'s DIN jack in firmware.',
 }

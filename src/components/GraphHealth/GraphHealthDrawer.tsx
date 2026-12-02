@@ -85,7 +85,7 @@ function actionLabel(action: GraphDiagnosticAction, fix?: Partial<GraphDiagnosti
   if (action === 'add-audio-node') return 'Add Audio node'
   if (action === 'connect-audio') return 'Connect Audio'
   if (action === 'renew-board-link-key') return 'Make a new key'
-  if (action === 'add-rtc-module') return 'Add a DS3231'
+  if (action === 'add-rtc-module') return 'Add a clock module'
   if (action === 'add-bench-part') return 'Add the part'
   if (action === 'add-power-supply') return 'Add Power Supply'
   if (action === 'dismiss-supply-prompt') return 'Not now'

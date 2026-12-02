@@ -103,7 +103,7 @@ describe('GraphHealthDrawer', () => {
     const { getByText, queryByText } = render(<GraphHealthDrawer />)
     const card = getByText('I2C parts are on more than one bus').closest('article')!
     expect(within(card).queryByRole('button', { name: /Locate.*node/ })).toBeNull()
-    for (const [id, label] of [['rtc', 'DS3231 RTC'], ['oled', 'OLED Display']]) {
+    for (const [id, label] of [['rtc', 'Clock Module'], ['oled', 'OLED Display']]) {
       fireEvent.click(within(card).getByRole('button', { name: `Show ${label} hardware` }))
       expect(useUiStore.getState().workspaceMode).toBe('hardware')
       expect(useUiStore.getState().hardwareInspectorNodeId).toBe(id)
@@ -130,7 +130,7 @@ describe('GraphHealthDrawer', () => {
     // The spoken summary names the worst issue too; the card is the one in an article.
     const card = getAllByText(/I2C parts are on more than one bus/)
       .map((element) => element.closest('article')).find(Boolean)!
-    fireEvent.click(within(card).getByRole('button', { name: 'Show DS3231 RTC hardware' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Show Clock Module hardware' }))
     expect(useUiStore.getState().activeBoardId).toBe('board-2')
     expect(useUiStore.getState().hardwareInspectorNodeId).toBe('rtc')
   })

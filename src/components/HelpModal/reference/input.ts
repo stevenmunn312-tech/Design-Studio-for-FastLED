@@ -837,7 +837,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'The preview runs the clock the chosen source will produce on the board, so a Manual time starts ticking from the moment you enter it.',
     ],
     steps: [
-      'Choose a time source. For NTP, choose the time zone here and set the Wi-Fi in the Board’s Network settings. A city zone changes its clocks on its daylight-saving dates; a fixed UTC offset never does. For Clock module, add a DS3231 or another clock module from the Hardware tab’s Clocks shelf, or with Add DS3231 on the node, and wire it to the I2C pins the Build Diagram shows.',
+      'Choose a time source. For NTP, choose the time zone here and set the Wi-Fi in the Board’s Network settings. A city zone changes its clocks on its daylight-saving dates; a fixed UTC offset never does. For Clock module, add a DS3231 or another clock module from the Hardware tab’s Clocks shelf, or with Add clock module on the node, and wire it to the I2C pins the Build Diagram shows.',
       'Wire DateTime to Clock Display, Format Date/Time or a Schedule Trigger, and Display to a panel.',
     ],
     outputs: {
