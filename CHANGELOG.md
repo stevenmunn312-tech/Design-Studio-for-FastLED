@@ -32,6 +32,10 @@ share link, migrating it where a shape has changed.
 - Choosing a part sets the I2C address it ships on.
 - Touch Button can read a bare electrode (wire, foil or painted pad) on an
   ESP32, S2 or S3's own touch pin, once a library part names one.
+- Environment Sensor reads a DHT22 or AM2302 from the parts library, on one
+  data pin in place of the I2C bus. 7-Segment Display drives an HT16K33
+  four-digit I2C backpack. Experimental: neither has been run on the bench
+  yet, and the HT16K33 runs in an ordinary sketch only.
 - Clock reads more clock modules from the parts library: DS1307, PCF8523 and
   PCF8563 beside the DS3231. The time source that reads one is now called
   Clock module; projects saved with it set to DS3231 open unchanged.

@@ -1,3 +1,4 @@
+import { sanitizePin } from '../hardwarePins'
 import {
   ENVIRONMENT_DRIVER_BY_DEVICE, environmentAddress, environmentSensorSpec, formatEnvironmentAddress, type EnvironmentDriver,
 } from '../../state/peripherals/environmentSensor'
@@ -206,6 +207,71 @@ const SHT4X_HELPER_CPP: readonly string[] = [
   '}',
 ]
 
+/*
+ * DHT22 / AM2302: temperature and humidity on one data pin, no bus.
+ *
+ * The controller holds the line low for a little over 1 ms and releases it.
+ * The sensor answers with 80 us low and 80 us high, then 40 bits, each 50 us
+ * low followed by a high of about 27 us for a 0 and 70 us for a 1: two bytes
+ * of humidity, two of temperature (tenths, the top bit of temperature its
+ * sign) and their sum. A read takes about 5 ms and is timed with `micros()`
+ * with interrupts left on, so the LED output is not disturbed; an interrupt
+ * that lands inside a bit spoils the sum, and that read is thrown away.
+ *
+ * The sensor converts no faster than once in 2 s, so it is read every 2.5 s
+ * and first after 2 s of power. The last good reading is held through two
+ * bad reads in a row and dropped to 0 at the third, which is a missing sensor.
+ */
+const DHT22_HELPER_CPP: readonly string[] = [
+  '// DHT22 / AM2302 temperature and humidity sensor on one data pin.',
+  'static bool _dhtHeld(uint8_t pin, uint8_t level, uint16_t timeoutUs, uint16_t &heldUs) {',
+  '  const uint32_t from = micros();',
+  '  while (digitalRead(pin) == level) {',
+  '    if ((uint32_t)(micros() - from) > timeoutUs) return false;',
+  '  }',
+  '  heldUs = (uint16_t)(micros() - from);',
+  '  return true;',
+  '}',
+  'static bool _dhtRead(uint8_t pin, float &temperature, float &humidity) {',
+  '  uint8_t data[5] = {0, 0, 0, 0, 0};',
+  '  uint16_t held = 0;',
+  '  pinMode(pin, OUTPUT); digitalWrite(pin, LOW); delayMicroseconds(1100);',
+  '  pinMode(pin, INPUT_PULLUP);',
+  '  // The line rises, then the sensor answers: low, high, and the first bit begins.',
+  '  if (!_dhtHeld(pin, HIGH, 200, held) || !_dhtHeld(pin, LOW, 200, held) || !_dhtHeld(pin, HIGH, 200, held)) return false;',
+  '  for (uint8_t i = 0; i < 40; ++i) {',
+  '    if (!_dhtHeld(pin, LOW, 150, held) || !_dhtHeld(pin, HIGH, 150, held)) return false;',
+  '    data[i / 8] = (uint8_t)((data[i / 8] << 1) | (held > 45 ? 1 : 0));',
+  '  }',
+  '  if ((uint8_t)(data[0] + data[1] + data[2] + data[3]) != data[4]) return false;',
+  '  humidity = constrain((float)(((uint16_t)data[0] << 8) | data[1]) * 0.1f, 0.0f, 100.0f);',
+  '  temperature = (float)(((uint16_t)(data[2] & 0x7F) << 8) | data[3]) * ((data[2] & 0x80) ? -0.1f : 0.1f);',
+  '  return true;',
+  '}',
+]
+
+/** The least time between reads of a DHT22, and the wait after power-up before the first. */
+const DHT22_READ_INTERVAL_MS = 2500
+const DHT22_POWER_UP_MS = 2000
+
+function dht22LoopCpp(
+  id: string, pin: number, local: (port: 'temperature' | 'humidity' | 'pressure') => string,
+): string[] {
+  return [
+    `  static bool _dhtRead_${id} = false;`,
+    `  static uint8_t _dhtMissed_${id} = 0;`,
+    `  static uint32_t _dhtAt_${id} = 0;`,
+    `  static float _dhtT_${id} = 0.0f;`,
+    `  static float _dhtH_${id} = 0.0f;`,
+    `  if (_dhtRead_${id} ? (uint32_t)(millis() - _dhtAt_${id}) >= ${DHT22_READ_INTERVAL_MS}u : millis() >= ${DHT22_POWER_UP_MS}u) {`,
+    `    _dhtRead_${id} = true; _dhtAt_${id} = millis();`,
+    `    if (_dhtRead(${pin}, _dhtT_${id}, _dhtH_${id})) _dhtMissed_${id} = 0;`,
+    `    else if (_dhtMissed_${id} < 3 && ++_dhtMissed_${id} == 3) { _dhtT_${id} = 0.0f; _dhtH_${id} = 0.0f; }`,
+    `  }`,
+    `  float ${local('temperature')} = _dhtT_${id}, ${local('humidity')} = _dhtH_${id}, ${local('pressure')} = 0.0f;`,
+  ]
+}
+
 /** The driver a node's part is read with; null for an unknown part or chip. */
 export function environmentDriver(props: Record<string, unknown>): EnvironmentDriver | null {
   const device = environmentSensorSpec(props.partId)?.device
@@ -243,6 +309,7 @@ export function environmentSensorHelperBlocksCpp(sensors: readonly Record<string
     ...(drivers.has('sht3x') || drivers.has('sht4x') ? [SHT_READ_HELPER_CPP] : []),
     ...(drivers.has('sht3x') ? [SHT3X_HELPER_CPP] : []),
     ...(drivers.has('sht4x') ? [SHT4X_HELPER_CPP] : []),
+    ...(drivers.has('dht22') ? [DHT22_HELPER_CPP] : []),
   ].map((block) => block.join('\n'))
 }
 
@@ -291,6 +358,8 @@ function singleShotLoopCpp(
 export function environmentAddressCpp(props: Record<string, unknown>): string {
   const spec = environmentSensorSpec(props.partId)
   if (!spec) return ''
+  // A chip on a pin of its own has no address.
+  if (spec.defaultI2cAddress === undefined) return ''
   return formatEnvironmentAddress(environmentAddress(props) ?? spec.defaultI2cAddress)
 }
 
@@ -301,6 +370,7 @@ export function environmentSensorLoopCpp(
 ): string[] {
   const address = environmentAddressCpp(props)
   const driver = environmentDriver(props)
+  if (driver === 'dht22') return dht22LoopCpp(id, sanitizePin(props.pin, 4), local)
   if (driver === 'aht2x') return singleShotLoopCpp(id, address, '_aht', '_ahtBegin', local)
   if (driver === 'sht3x') return singleShotLoopCpp(id, address, '_sht3', null, local)
   if (driver === 'sht4x') return singleShotLoopCpp(id, address, '_sht4', null, local)

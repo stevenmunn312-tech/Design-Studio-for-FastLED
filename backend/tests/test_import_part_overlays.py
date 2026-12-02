@@ -384,3 +384,9 @@ def test_an_accelerometer_with_no_gyroscope_is_format_two(importer):
     block = {"device": "LIS3DH", "i2cAddresses": [0x68], "defaultI2cAddress": 0x68, "accelRangeG": 2}
     assert importer.required_manifest_version({"motionVectorSensor": block}) == 2
     assert importer.required_manifest_version({"motionVectorSensor": {**block, "gyroRangeDps": 250}}) == 1
+
+
+def test_an_environment_sensor_off_the_i2c_bus_is_format_two(importer):
+    block = {"device": "DHT22", "interface": "GPIO", "temperatureMinC": -40, "temperatureMaxC": 80,
+             "humidityMinPercent": 0, "humidityMaxPercent": 100}
+    assert importer.required_manifest_version({"environmentSensor": block}) == 2

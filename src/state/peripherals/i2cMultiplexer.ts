@@ -6,6 +6,7 @@ import { I2C_BUS_PROPERTY, isPartBusRef, type PartBusRef } from '../../build/par
 import { oledTransportFor } from '../displays/oledSurface'
 import type { StudioNode } from '../graphStore'
 import { distanceSensorTransport } from './distanceSensor'
+import { environmentTransport } from './environmentSensor'
 import { lightSensorTransport } from './lightSensor'
 
 /**
@@ -77,7 +78,7 @@ export function i2cMultiplexers<T extends Pick<StudioNode, 'data'>>(nodes: reado
  */
 const MUX_CONSUMERS: Readonly<Record<string, (properties: Record<string, unknown>) => boolean>> = {
   InfoDisplay: (properties) => oledTransportFor(partById(String(properties.partId ?? ''))?.display?.interface) === 'i2c',
-  EnvironmentInput: () => true,
+  EnvironmentInput: (properties) => environmentTransport(properties.partId) === 'i2c',
   LightInput: (properties) => lightSensorTransport(properties.partId) === 'i2c',
   DistanceInput: (properties) => distanceSensorTransport(properties.partId) === 'i2c',
   MotionVectorInput: () => true,

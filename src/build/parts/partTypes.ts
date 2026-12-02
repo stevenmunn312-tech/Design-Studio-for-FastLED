@@ -142,7 +142,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // The chips are the ones with a register sequence in `tftInitSequence`; the module's colour order,
   // scan direction, inversion, window offsets and glass size are its `tftPanel` and `display` blocks.
   type({ nodeType: 'TransportDisplay', block: 'display', requiredBlocks: ['tftPanel'], deviceField: 'controller', devices: ['ST7789V', 'ILI9341'], downloadable: true }),
-  type({ nodeType: 'SegmentDisplay', block: 'display', deviceField: 'controller', devices: ['TM1637', 'MAX7219'], downloadable: true }),
+  type({ nodeType: 'SegmentDisplay', block: 'display', deviceField: 'controller', devices: ['TM1637', 'MAX7219', 'HT16K33'], downloadable: true }),
   // Audio. The chips are the ones the type's code can drive: the microphone's
   // FastLED factories and the app's SPH0645 adapter, the PCM1802 receive path, and the
   // I2S DACs and amplifiers (the amplifier property is `model`, kept for saves). A power

@@ -5,9 +5,28 @@ export const BME280_PART_ID = 'adafruit-bme280-environment-sensor'
 export const BME280_DEFAULT_ADDRESS = 0x77
 export const BME280_ADDRESSES = [0x76, 0x77] as const
 
+import { ENVIRONMENT_DRIVER_BY_DEVICE, environmentDriverIsGpio } from './environmentDevices'
+
 export {
   ENVIRONMENT_DRIVER_BY_DEVICE, ENVIRONMENT_SENSOR_DEVICES, environmentSensorBlockIssue, type EnvironmentDriver,
 } from './environmentDevices'
+
+export type EnvironmentTransport = 'i2c' | 'gpio'
+
+/**
+ * How a part's chip is wired: on the I2C bus, or (a DHT22) on one data pin of
+ * its own, named by the node's `pin`. Null for an unknown part.
+ */
+export function environmentTransport(partId: unknown): EnvironmentTransport | null {
+  const spec = environmentSensorSpec(partId)
+  if (!spec) return null
+  return environmentDriverIsGpio(ENVIRONMENT_DRIVER_BY_DEVICE[spec.device]) ? 'gpio' : 'i2c'
+}
+
+/** The pin properties the chosen part wires. */
+export function environmentPinKeys(partId: unknown): string[] {
+  return environmentTransport(partId) === 'gpio' ? ['pin'] : ['sdaPin', 'sclPin']
+}
 
 /** Which of the three quantities a block measures. Temperature always. */
 export function environmentMeasures(spec: PartEnvironmentSensorSpec | null): { humidity: boolean; pressure: boolean } {
@@ -27,12 +46,12 @@ export function formatEnvironmentAddress(address: number): string {
 }
 
 export function environmentAddressOptions(partId: unknown): string[] {
-  return environmentSensorSpec(partId)?.i2cAddresses.map(formatEnvironmentAddress) ?? []
+  return environmentSensorSpec(partId)?.i2cAddresses?.map(formatEnvironmentAddress) ?? []
 }
 
 export function environmentAddress(props: Record<string, unknown>): number | null {
   const spec = environmentSensorSpec(props.partId)
-  if (!spec) return null
+  if (!spec?.i2cAddresses) return null
   const raw = typeof props.i2cAddress === 'number'
     ? props.i2cAddress
     : Number.parseInt(String(props.i2cAddress ?? ''), 16)

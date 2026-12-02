@@ -656,6 +656,10 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       dioPin: 19,
       dinPin: 19,
       csPin: 21,
+      // An I2C module (HT16K33) only; the others never read these.
+      sdaPin: 21,
+      sclPin: 22,
+      i2cAddress: '0x70',
       showColon: true,
       brightness: 4,
       enabled: true,

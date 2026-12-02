@@ -23,7 +23,7 @@ import {
   type PhysicalBoardProfile,
 } from './boards/boardProfiles'
 import { rtcI2cPinsForProfile } from './pins/rtcPins'
-import { segmentControllerFor } from '../state/displays/segmentDisplay'
+import { segmentControllerFor, segmentControllerIsI2c } from '../state/displays/segmentDisplay'
 import { OLED_TRANSPORT_PINS, asOledAddress, oledAddressLabel } from '../state/displays/oledSurface'
 import { isHardwareNodeType, ledPitchMm } from './hardware'
 import { closestLedSpacingMm, positionsMmPerUnit, stringPositions, stringSpanMm } from '../state/output/stringPositions'
@@ -88,7 +88,7 @@ import {
 import {
   BME280_PART_ID,
   environmentAddress,
-  environmentMeasures,
+  environmentMeasures, environmentTransport,
   environmentSensorSpec,
   formatEnvironmentAddress,
 } from '../state/peripherals/environmentSensor'
@@ -513,7 +513,9 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
         // may share (`softspi`), so its roles are resolved here — the only walk that knows
         // which module the node is — and carried on the use itself.
         const segment = segmentControllerFor(partById(String(props.partId ?? ''))?.display?.controller)
-        if (segment.id === 'MAX7219') {
+        if (segmentControllerIsI2c(segment)) {
+          pushI2c(node, baseLabel, props)
+        } else if (segment.id === 'MAX7219') {
           pushBus(node, `${baseLabel} CLK`, 'clkPin', props.clkPin, { kind: 'softspi', role: 'sck' })
           pushBus(node, `${baseLabel} DIN`, 'dinPin', props.dinPin, { kind: 'softspi', role: 'mosi' })
           pushBus(node, `${baseLabel} LOAD/CS`, 'csPin', props.csPin, { kind: 'softspi', role: 'cs' })
@@ -583,7 +585,8 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
         else push(node, `${baseLabel} signal pin`, 'pin', props.pin)
         break
       case 'EnvironmentInput':
-        pushI2c(node, baseLabel, props)
+        if (environmentTransport(props.partId) === 'gpio') push(node, `${baseLabel} DATA pin`, 'pin', props.pin)
+        else pushI2c(node, baseLabel, props)
         break
       case 'TemperatureInput':
         push(node, `${baseLabel} DATA pin`, 'pin', props.pin)
@@ -1662,10 +1665,14 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const entry = partById(partId)
         const spec = environmentSensorSpec(partId)
         if (!spec) return unknownPartItem(node, 'environment-input', pins)
-        const address = environmentAddress(props)
-        const wired = hasI2cPair(pins, node)
+        // A sensor on a data pin of its own has one wire and no address.
+        const onPin = environmentTransport(partId) === 'gpio'
+        const address = onPin ? 0 : environmentAddress(props)
+        const wired = onPin ? pins.some((pin) => pin.propertyKey === 'pin') : hasI2cPair(pins, node)
         const reasons = [
-          ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this sensor.`]),
+          ...(wired ? [] : [onPin
+            ? 'This sensor has no DATA pin assigned.'
+            : `${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this sensor.`]),
           ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${spec.device} can select.`] : []),
         ]
         return {
@@ -1674,7 +1681,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           supported: wired && address !== null,
           facts: {
             partId,
-            i2cAddress: address === null ? String(props.i2cAddress ?? '') : formatEnvironmentAddress(address),
+            ...(onPin ? {} : { i2cAddress: address === null ? String(props.i2cAddress ?? '') : formatEnvironmentAddress(address) }),
             temperatureRange: `${spec.temperatureMinC} to ${spec.temperatureMaxC} °C`,
             // Only what the chip measures: a BMP280 has no humidity, an AHT20 no pressure.
             ...(environmentMeasures(spec).humidity ? { humidityRange: `${spec.humidityMinPercent} to ${spec.humidityMaxPercent} % RH` } : {}),
@@ -1984,7 +1991,10 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           ...buildPeripheralItem(node, 'segment-display',
             `${partById(partId)?.label ?? controller.id} 7-segment display`, pins),
           supported: controller.pins.every((key) => pins.some((pin) => pin.propertyKey === key)),
-          facts: { partId, controller: controller.id, digits: controller.digits },
+          facts: {
+            partId, controller: controller.id, digits: controller.digits,
+            ...(segmentControllerIsI2c(controller) ? { i2cAddress: String(props.i2cAddress ?? '') } : {}),
+          },
           reasons: controller.pins.every((key) => pins.some((pin) => pin.propertyKey === key))
             ? undefined
             : [`This ${controller.id} has no complete ${controller.pins.join('/')} pin set configured.`],

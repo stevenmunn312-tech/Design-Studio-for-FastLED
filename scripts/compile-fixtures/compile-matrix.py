@@ -290,7 +290,7 @@ def power_switch_legs() -> list[Leg]:
 
 def peripheral_legs() -> list[Leg]:
     """One leg per sketch of each peripheral gate, on the board its compile record names."""
-    folders = {"adc-expander": "adc-expander", "buzzer": "buzzer", "cooling-fan": "cooling-fan", "darlington": "darlington", "dfplayer": "dfplayer",
+    folders = {"adc-expander": "adc-expander", "bus-and-pin-chips": "bus-and-pin-chips", "buzzer": "buzzer", "cooling-fan": "cooling-fan", "darlington": "darlington", "dfplayer": "dfplayer",
                "distance": "distance-sensor", "encoder": "encoder", "environment": "environment-sensor",
                "gpio-expander": "gpio-expander", "i2c-multiplexer": "i2c-multiplexer", "ina226": "ina226", "joystick": "joystick", "keypad": "keypad", "light": "light-sensor", "more-chips": "more-chips",
                "motion": "motion-sensor", "presence": "presence-sensor", "pwm-driver": "pwm-driver", "rtc-chips": "rtc-chips", "ssr": "ssr",
@@ -484,7 +484,7 @@ GENERATORS = {"display": "display", "custom-board": "custom-board", "control-gra
               "pattern-node": "pattern-node", "samd51": "samd51", "dmx": "dmx", "families": "families", "boards": "families", "dead-code": "dead-code", "pattern-collections": "pattern-collections",
               "show-sequencing": "show-sequencing", "lanes": "lanes", "led-drivers": "led-drivers",
               **{family: family for family in (
-                  "adc-expander", "buzzer", "cooling-fan", "darlington", "dfplayer", "distance", "encoder", "environment", "gpio-expander", "i2c-multiplexer", "ina226",
+                  "adc-expander", "bus-and-pin-chips", "buzzer", "cooling-fan", "darlington", "dfplayer", "distance", "encoder", "environment", "gpio-expander", "i2c-multiplexer", "ina226",
                   "joystick", "keypad", "light", "more-chips", "motion", "presence", "pwm-driver", "rtc-chips", "ssr", "temperature",
                   "touch-button", "touchpad", "vl53l0x", "vl53l1x", "nano-esp32", "wt32-eth01")}}
 

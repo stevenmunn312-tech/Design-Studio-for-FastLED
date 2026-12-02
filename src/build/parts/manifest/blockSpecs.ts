@@ -256,7 +256,9 @@ export const PART_BLOCK_SPECS = {
   environmentSensor: obj({
     device: str({ nonEmpty: true }),
     interface: str({ nonEmpty: true }),
-    ...i2cAddresses,
+    // Absent on a chip read over one GPIO (a DHT22); `environmentSensorBlockIssue` checks it against the chip.
+    i2cAddresses: opt(arr(i2cAddress(), 1, 128)),
+    defaultI2cAddress: opt(i2cAddress()),
     temperatureMinC: num(),
     temperatureMaxC: num(),
     // A quantity the chip does not measure leaves both of its limits out

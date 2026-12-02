@@ -396,13 +396,13 @@ One small driver per chip inside the existing node, added to that type's
 | Type | Chips | Status |
 | --- | --- | --- |
 | `EnvironmentInput` | BMP280, AHT20, AHT21, SHT30, SHT31, SHT35, SHT40, SHT41, SHT45 | done |
-| `EnvironmentInput` | DHT22 (one-wire timing, new interface word `dht`) | not started |
+| `EnvironmentInput` | DHT22, AM2302 (one data pin, not I2C) | done; see below |
 | `LightInput` | TSL2591, VEML7700 | done |
 | `MotionVectorInput` | LSM6DS3, LSM6DS3TR-C, LSM6DSO, LSM6DSOX, LIS3DH, LIS2DH12 | done |
 | `RtcModule` | DS1307, PCF8523, PCF8563 | done; see below |
 | `InfoDisplay` | SSD1309 | done: driven as an SSD1306 (`OLED_DRIVEN_AS`) |
 | `TransportDisplay` | ST7735, GC9A01 | not started |
-| `SegmentDisplay` | HT16K33 | not started |
+| `SegmentDisplay` | HT16K33 (four-digit I2C backpack) | done; see below |
 | `PowerMonitorInput` | INA260 | done: the INA226 driver through its 2 mΩ shunt |
 | `TouchPadInput` | CAP1188 | done |
 | `DistanceInput` | VL53L4CD | not started |
@@ -430,6 +430,28 @@ Not done: the node is still labelled DS3231 RTC, and "Add DS3231" still adds
 the bundled DS3231. A DS1307 needs 5 V; nothing checks the part's supply rail
 against the board. A PCF8523 left in 12-hour mode by other software is read as
 24-hour until it is set here. Nothing is bench verified.
+
+The DHT22 and the HT16K33 each change how their part type is wired, which is
+most of the work:
+
+- A DHT22 takes an Environment Sensor off the I2C bus. Its block states no
+  addresses (format 2), `environmentTransport` says `gpio`, and the node's
+  new `pin` property is the data pin. The pin rows, the pin collector, the
+  retarget plan, the Wire start and the multiplexer's consumer list all ask
+  the transport. The driver times the 40 bits with `micros()` and interrupts
+  on, so LED output is not disturbed and a spoiled read fails its checksum;
+  it reads every 2.5 s and holds its reading through two bad reads.
+- An HT16K33 puts a 7-Segment Display on the I2C bus: `sdaPin`, `sclPin` and
+  `i2cAddress` on the node, shown only for an I2C module. It is a third
+  controller in `SEGMENT_CONTROLLERS`, four digits and a colon like a TM1637,
+  and reuses its glyph bytes.
+
+Not done: a show or music-player build does not drive an I2C segment display
+(Graph Health says so) and reads a DHT22 without having been compiled that
+way. The DHT11 (whole-degree bytes, 18 ms start) has no driver. The HT16K33's
+blink rate and its 8-digit and 14-segment boards are not driven, and it cannot
+sit behind an I2C multiplexer, though it shares the multiplexer's address
+range. Nothing is bench verified.
 
 The motion chips follow the environment pattern
 (`src/state/peripherals/motionVectorDevices.ts`,

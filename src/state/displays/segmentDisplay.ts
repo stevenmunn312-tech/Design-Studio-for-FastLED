@@ -40,6 +40,30 @@ export const SEGMENT_CONTROLLERS: Record<string, SegmentController> = {
     id: 'MAX7219', digits: 8, hasColon: false, brightnessMax: 15,
     pins: ['clkPin', 'dinPin', 'csPin'],
   },
+  // The four-digit I2C backpack: the same digits and centre colon as a
+  // TM1637, on the board's I2C bus at a strapped address.
+  HT16K33: {
+    id: 'HT16K33', digits: 4, hasColon: true, brightnessMax: 15,
+    pins: ['sdaPin', 'sclPin'],
+  },
+}
+
+/** Whether a segment controller is on the I2C bus, where it has an address and shares SDA and SCL. */
+export function segmentControllerIsI2c(controller: SegmentController): boolean {
+  return controller.pins.includes('sdaPin')
+}
+
+/** The addresses an HT16K33's three address pads select. */
+export const SEGMENT_I2C_ADDRESSES: readonly number[] = [0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77]
+export const formatSegmentI2cAddress = (address: number) => `0x${address.toString(16).toUpperCase().padStart(2, '0')}`
+
+/** The address an I2C segment module answers on, or null for one its pads cannot select. */
+export function segmentI2cAddress(properties: Record<string, unknown>): number | null {
+  const raw = properties.i2cAddress
+  if (raw === undefined || raw === null || raw === '') return SEGMENT_I2C_ADDRESSES[0]
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  const value = typeof raw === 'number' ? raw : /^(?:0x)?[0-9a-f]{2}$/i.test(text) ? Number.parseInt(text, 16) : NaN
+  return SEGMENT_I2C_ADDRESSES.includes(value) ? value : null
 }
 
 export const DEFAULT_SEGMENT_CONTROLLER = SEGMENT_CONTROLLERS.TM1637

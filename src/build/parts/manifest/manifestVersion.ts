@@ -51,6 +51,9 @@ export function requiredManifestVersion(manifest: Record<string, unknown>): Requ
   }
   // Format-1 releases require all three ranges and call a block without one malformed.
   const environment = manifest.environmentSensor
+  if (isObject(environment) && environment.i2cAddresses === undefined) {
+    return { version: 2, reason: 'environmentSensor: earlier versions read every environment sensor over I2C' }
+  }
   if (isObject(environment) && (environment.humidityMinPercent === undefined || environment.pressureMinHpa === undefined)) {
     return { version: 2, reason: 'environmentSensor: earlier versions need a humidity and a pressure range' }
   }

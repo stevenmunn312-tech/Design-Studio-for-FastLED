@@ -74,9 +74,11 @@ function sketch(sensors: StudioNode[], port = 'temperature'): string {
 
 describe('environment sensor chips as parts', () => {
   it('are accepted for every chip the type names, and refused for one it does not', () => {
-    expect(ENVIRONMENT_SENSOR_DEVICES).toEqual(['BME280', 'BMP280', 'AHT20', 'AHT21', 'SHT30', 'SHT31', 'SHT35', 'SHT40', 'SHT41', 'SHT45'])
+    expect(ENVIRONMENT_SENSOR_DEVICES).toEqual(['BME280', 'BMP280', 'AHT20', 'AHT21', 'SHT30', 'SHT31', 'SHT35', 'SHT40', 'SHT41', 'SHT45', 'DHT22', 'AM2302'])
     for (const manifest of ALL) expect(validatePartManifest(manifest, 'downloaded').status, manifest.partId).toBe('ok')
-    expect(validatePartManifest(part('test-dht', 'DHT22', [0x40], HUMIDITY), 'downloaded').status).toBe('needs-newer-app')
+    expect(validatePartManifest(part('test-hdc', 'HDC1080', [0x40], HUMIDITY), 'downloaded').status).toBe('needs-newer-app')
+    // A DHT22 is driven, on a data pin of its own: one that claims I2C addresses is malformed.
+    expect(validatePartManifest(part('test-dht', 'DHT22', [0x40], HUMIDITY), 'downloaded').status).toBe('invalid')
   })
 
   it('carry the ranges of exactly what the chip measures', () => {

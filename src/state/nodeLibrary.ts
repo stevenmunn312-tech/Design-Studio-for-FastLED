@@ -49,7 +49,9 @@ import { COMPARE_LABELS, COMPARE_OPS } from '../nodes/math/compare'
 import { WAVE_RATE_UNITS } from '../nodes/signal/wave'
 import { DATE_TIME_TEXT_MODES } from './displays/displayText'
 import { CUSTOM_DESIGN_LAYOUT, TRANSPORT_DISPLAY_LAYOUTS } from './displays/transportDisplay'
-import { SEGMENT_BRIGHTNESS_MIN, SEGMENT_BRIGHTNESS_MAX, segmentControllerFor } from './displays/segmentDisplay'
+import {
+  SEGMENT_BRIGHTNESS_MIN, SEGMENT_BRIGHTNESS_MAX, SEGMENT_I2C_ADDRESSES, formatSegmentI2cAddress, segmentControllerFor, segmentControllerIsI2c,
+} from './displays/segmentDisplay'
 import { partById, partPinLabelForProperty } from '../build/parts/partCatalogue'
 import { ANALOG_SENSOR_NODE_TYPE } from './peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorUsesPullup } from './peripherals/digitalSensor'
@@ -144,7 +146,7 @@ import {
   FOURIER_SPEED_MAX, FOURIER_THICKNESS_MAX, FOURIER_THICKNESS_MIN,
 } from '../nodes/shapes/fourierOutline'
 import { BH1750_PART_ID, lightSensorAddressOptions, lightSensorTransport } from './peripherals/lightSensor'
-import { BME280_PART_ID, environmentAddressOptions } from './peripherals/environmentSensor'
+import { BME280_PART_ID, environmentAddressOptions, environmentTransport } from './peripherals/environmentSensor'
 import { VL53L0X_PART_ID, distanceSensorAddressOptions, distanceSensorTransport } from './peripherals/distanceSensor'
 import { KEYPAD_MAX_COL_KEYS, KEYPAD_MAX_ROW_KEYS, keypadIsRowKey, keypadPinPropertyEnabled } from './peripherals/keypad'
 import { MPR121_PART_ID, touchPadAddressOptions, touchPadChip } from './peripherals/touchPad'
@@ -773,6 +775,9 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
     dioPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
     dinPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
     csPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
+    sdaPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
+    sclPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
+    i2cAddress: { control: 'select', options: SEGMENT_I2C_ADDRESSES.map(formatSegmentI2cAddress) },
     brightness: { control: 'slider', min: SEGMENT_BRIGHTNESS_MIN, max: SEGMENT_BRIGHTNESS_MAX, step: 1 },
   },
   DMXInput: {
@@ -1431,6 +1436,7 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
   },
   EnvironmentInput: {
     i2cAddress: { control: 'select', options: environmentAddressOptions(BME280_PART_ID) },
+    pin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
     sdaPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
     sclPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
   },
@@ -2445,6 +2451,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     pin: 'The GPIO wired to the probe’s yellow DATA wire. It needs a 4.7 kΩ pull-up to 3.3 V, which the Build Diagram shows. Use one probe per pin.',
   },
   EnvironmentInput: {
+    pin: 'The GPIO wired to the sensor’s DATA pad. A bare DHT22 needs a 10 kΩ resistor from DATA to its supply; a module has one fitted.',
     i2cAddress: 'The BME280 address: 0x77 normally, or 0x76 when SDO is tied low or the ADDR jumper is closed.',
     sdaPin: 'I2C data pin wired to the breakout SDI pad and shared with every other I2C part.',
     sclPin: 'I2C clock pin wired to the breakout SCK pad and shared with every other I2C part.',
@@ -3668,8 +3675,11 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
   },
   SegmentDisplay: {
     enabled: 'Off blanks the digits without removing the module from the build. A wired Enabled input overrides it.',
-    brightness: 'Digit brightness in the controller\'s own steps: 0 to 7 on a TM1637, 0 to 15 on a MAX7219.',
+    brightness: 'Digit brightness in the controller\'s own steps: 0 to 7 on a TM1637, 0 to 15 on a MAX7219 or an HT16K33.',
     csPin: 'MAX7219 load/CS line. One pin per SPI device.',
+    sdaPin: 'HT16K33 only. I2C data pin wired to the backpack\'s SDA (D) pad, shared with every other I2C part.',
+    sclPin: 'HT16K33 only. I2C clock pin wired to the backpack\'s SCL (C) pad, shared with every other I2C part.',
+    i2cAddress: 'HT16K33 only. The address set by the A0 to A2 solder pads: 0x70 with none bridged.',
   },
   Amplifier: {
     model: 'The exact I2S amplifier or DAC board on the bench. It decides the pin names and wiring advice.',
@@ -3852,6 +3862,9 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   },
   SegmentDisplay: {
     showColon: 'colon',
+    i2cAddress: 'I2C address',
+    sdaPin: 'SDA pin',
+    sclPin: 'SCL pin',
   },
   GradientField: {
     gradientType: 'type',
@@ -5033,7 +5046,7 @@ const GPIO_PIN_PROPERTIES: Record<string, Set<string>> = {
   AnalogSensorInput: new Set(['pin']),
   PresenceInput: new Set([PRESENCE_RX_PIN_KEY]),
   LightInput: new Set(['pin', 'sdaPin', 'sclPin']),
-  EnvironmentInput: new Set(['sdaPin', 'sclPin']),
+  EnvironmentInput: new Set(['pin', 'sdaPin', 'sclPin']),
   TemperatureInput: new Set(['pin']),
   DistanceInput: new Set(['trigPin', 'echoPin', 'sdaPin', 'sclPin', 'xshutPin']),
   JoystickInput: new Set(['xPin', 'yPin', 'swPin']),
@@ -5057,7 +5070,7 @@ const GPIO_PIN_PROPERTIES: Record<string, Set<string>> = {
   GpioExpander: new Set(['sdaPin', 'sclPin']),
   AdcExpander: new Set(['sdaPin', 'sclPin']),
   I2cMultiplexer: new Set(['sdaPin', 'sclPin']),
-  SegmentDisplay: new Set(['clkPin', 'dioPin', 'dinPin', 'csPin']),
+  SegmentDisplay: new Set(['clkPin', 'dioPin', 'dinPin', 'csPin', 'sdaPin', 'sclPin']),
   InfoDisplay: new Set(Object.values(OLED_TRANSPORT_PINS).flat()),
   // The panel node owns every pin; `Display` (the document) has none.
   // Both transports' lines, derived rather than restated: which of them a given
@@ -5097,8 +5110,9 @@ export function gpioRequirementForProperty(
   // below, which returns no GPIO capability for every other distance pin.
   if (nodeType === 'DistanceInput' && key === 'xshutPin') return { capability: 'digitalOutput', pullup: false }
   // An I2C bus pair is not an ordinary digital-output assignment.
-  if (nodeType === 'RtcModule' || nodeType === 'GpioExpander' || nodeType === 'AdcExpander' || nodeType === 'I2cMultiplexer' || nodeType === 'PowerMonitorInput' || nodeType === 'EnvironmentInput'
+  if (nodeType === 'RtcModule' || nodeType === 'GpioExpander' || nodeType === 'AdcExpander' || nodeType === 'I2cMultiplexer' || nodeType === 'PowerMonitorInput' || (nodeType === 'EnvironmentInput' && key !== 'pin')
     || nodeType === 'MotionVectorInput' || nodeType === 'TouchPadInput' || nodeType === 'PwmDriverOutput'
+    || (nodeType === 'SegmentDisplay' && (key === 'sdaPin' || key === 'sclPin'))
     || (nodeType === 'LightInput' && lightSensorTransport(props.partId) === 'i2c')
     || (nodeType === 'DistanceInput' && distanceSensorTransport(props.partId) === 'i2c')
     || (nodeType === 'PowerSwitchOutput' && (PROTECTED_SWITCH_I2C_PIN_KEYS as readonly string[]).includes(key))) return null
@@ -5106,6 +5120,8 @@ export function gpioRequirementForProperty(
   if (nodeType === 'PowerSwitchOutput' && (PROTECTED_SWITCH_INPUT_PIN_KEYS as readonly string[]).includes(key)) {
     return { capability: 'digitalInput', pullup: false }
   }
+  // A DHT22's data line is driven low and released, so the pin must be able to output; its pull-up idles it high.
+  if (nodeType === 'EnvironmentInput') return { capability: 'digitalOutput', pullup: true }
   if (nodeType === 'PotInput' || nodeType === 'LightInput' || nodeType === ANALOG_SENSOR_NODE_TYPE) return { capability: 'analogInput', pullup: false }
   // The part says whether the sketch enables the controller's pull-up; a module that drives the line itself gets none.
   if (nodeType === DIGITAL_SENSOR_NODE_TYPE) return { capability: 'digitalInput', pullup: digitalSensorUsesPullup(props.partId) }
@@ -5398,7 +5414,7 @@ const PARTICLE_BOUNCE_MODES = new Set(['drops', 'waterfall'])
  *  inapplicable to the current variant (e.g. Transition `direction` only applies
  *  to a wipe), in which case the editor is shown disabled but keeps its value. */
 /** Pin properties whose relevance depends on the chosen segment controller. */
-const SEGMENT_PIN_PROPERTIES = new Set(['clkPin', 'dioPin', 'dinPin', 'csPin'])
+const SEGMENT_PIN_PROPERTIES = new Set(['clkPin', 'dioPin', 'dinPin', 'csPin', 'sdaPin', 'sclPin'])
 
 /** The segment controller a node's chosen module uses. */
 export function segmentControllerForProps(properties: Record<string, unknown>) {
@@ -5688,6 +5704,10 @@ export function isPropertyEnabled(
       ? ['sdaPin', 'sclPin', 'i2cAddress', 'xshutPin'].includes(key)
       : ['trigPin', 'echoPin'].includes(key)
   }
+  // An environment sensor is on the I2C bus or (a DHT22) on one data pin, never both.
+  if (nodeType === 'EnvironmentInput' && ['pin', 'sdaPin', 'sclPin', 'i2cAddress'].includes(key)) {
+    return (environmentTransport(properties.partId) === 'gpio') === (key === 'pin')
+  }
   if (nodeType === 'LightInput' && ['pin', 'sdaPin', 'sclPin', 'i2cAddress', 'maxLux'].includes(key)) {
     const digital = lightSensorTransport(properties.partId) === 'i2c'
     return digital ? key !== 'pin' : key === 'pin'
@@ -5695,6 +5715,8 @@ export function isPropertyEnabled(
   // A segment module wires the pins its controller has and no others. Showing a
   // live DIO field beside a MAX7219 would invite wiring a pin the generated
   // sketch never drives.
+  // The address is an I2C module's; a TM1637 or MAX7219 has none.
+  if (nodeType === 'SegmentDisplay' && key === 'i2cAddress') return segmentControllerIsI2c(segmentControllerForProps(properties))
   if (nodeType === 'SegmentDisplay' && SEGMENT_PIN_PROPERTIES.has(key)) {
     return segmentControllerForProps(properties).pins.includes(key)
   }

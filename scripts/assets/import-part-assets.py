@@ -140,6 +140,8 @@ def required_manifest_version(manifest: dict) -> int:
     if isinstance(led, dict) and isinstance(led.get("supplyVolts"), (int, float)) and led["supplyVolts"] > FORMAT_1_MAX_LED_VOLTS:
         return 2
     environment = manifest.get("environmentSensor")
+    if isinstance(environment, dict) and "i2cAddresses" not in environment:
+        return 2
     if isinstance(environment, dict) and ("humidityMinPercent" not in environment or "pressureMinHpa" not in environment):
         return 2
     motion = manifest.get("motionVectorSensor")
@@ -1532,14 +1534,16 @@ def read_part(part_dir: Path) -> dict | None:
                     and environment[high] > environment[low])
 
         present = [key for pair in range_pairs for key in pair if key in environment]
-        if (addresses and default_address in addresses
+        # A chip on a data pin of its own (a DHT22) states no addresses; the app
+        # checks that against the chip too.
+        off_bus = "i2cAddresses" not in environment and "defaultI2cAddress" not in environment
+        if ((off_bus or (addresses and default_address in addresses))
                 and all(range_ok(low, high, low == "temperatureMinC") for low, high in range_pairs)
                 and ("humidityMinPercent" in environment or "pressureMinHpa" in environment)):
             entry["environmentSensor"] = {
                 "device": environment.get("device") or "",
-                "interface": environment.get("interface") or "I2C",
-                "i2cAddresses": addresses,
-                "defaultI2cAddress": default_address,
+                "interface": environment.get("interface") or ("GPIO" if off_bus else "I2C"),
+                **({} if off_bus else {"i2cAddresses": addresses, "defaultI2cAddress": default_address}),
                 **{key: environment[key] for key in present},
             }
         else:

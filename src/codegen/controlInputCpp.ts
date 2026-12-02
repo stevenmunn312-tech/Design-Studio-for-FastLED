@@ -10,7 +10,7 @@ import { lightSensorDevice } from '../state/peripherals/lightSensor'
 import { lightSensorTransport } from '../state/peripherals/lightSensor'
 import { nativeTouchCpp, touchButtonPressedLevel, touchElectrodeSpec } from '../state/peripherals/touchButton'
 import { environmentSensorHelperBlocksCpp, environmentSensorLoopCpp } from './peripherals/environmentSensorCpp'
-import { environmentSensorSpec } from '../state/peripherals/environmentSensor'
+import { environmentSensorSpec, environmentTransport } from '../state/peripherals/environmentSensor'
 import { TEMPERATURE_SENSOR_HELPER_CPP, temperatureSensorLoopCpp } from './peripherals/temperatureSensorCpp'
 import { motionVectorHelperBlocksCpp, motionVectorLoopCpp, motionVectorSetupCpp } from './peripherals/motionVectorCpp'
 import { touchPadHelperBlocksCpp, touchPadLoopCpp, touchPadPadsRead, touchPadSetupCpp } from './peripherals/touchPadCpp'
@@ -205,7 +205,8 @@ export function controlInputCpp(
       break
     }
     case 'EnvironmentInput': {
-      setup.push(`  Wire.begin(${sanitizePin(p.sdaPin, 21)}, ${sanitizePin(p.sclPin, 22)});  // ${environmentSensorSpec(p.partId)?.device ?? 'BME280'} I2C bus`)
+      // A DHT22 is on a data pin of its own and starts no bus.
+      if (environmentTransport(p.partId) !== 'gpio') setup.push(`  Wire.begin(${sanitizePin(p.sdaPin, 21)}, ${sanitizePin(p.sclPin, 22)});  // ${environmentSensorSpec(p.partId)?.device ?? 'BME280'} I2C bus`)
       loop.push(...environmentSensorLoopCpp(p, id, (port) => v(port)))
       outputs.temperature = 'float'
       outputs.humidity = 'float'
@@ -294,7 +295,7 @@ export function controlInputCpp(
       : {}),
     ...(nodeType === 'EncoderInput' && p.debug === true ? { serialDebug: true } : {}),
     ...(nodeType === 'EnvironmentInput'
-      ? { helpers: environmentSensorHelperBlocksCpp([p]), includes: ['#include <Wire.h>'] }
+      ? { helpers: environmentSensorHelperBlocksCpp([p]), includes: environmentTransport(p.partId) === 'gpio' ? [] : ['#include <Wire.h>'] }
       : {}),
     ...(nodeType === ANALOG_SENSOR_NODE_TYPE ? { helpers: [ANALOG_SENSOR_HELPER_CPP.join('\n')] } : {}),
     ...(nodeType === 'TemperatureInput' ? { helpers: [TEMPERATURE_SENSOR_HELPER_CPP.join('\n')] } : {}),

@@ -1,8 +1,9 @@
 // Segment-display drivers and digit rendering, emitted into the sketch.
 //
-// Two controllers behind one node contract. A TM1637 is a two-wire part with
+// Three controllers behind one node contract. A TM1637 is a two-wire part with
 // its own start/stop framing and a raw segment byte per digit; a MAX7219 is a
-// shift register clocked in 16-bit register/value frames. What they share is
+// shift register clocked in 16-bit register/value frames; an HT16K33 is on the
+// I2C bus and takes the same raw segment bytes as a TM1637 into its display RAM. What they share is
 // everything above the wire — the digits, the rounding, the refusal to show a
 // number that will not fit — so that lives in state/displays/segmentDisplay.ts and only
 // the transport differs here.
@@ -87,12 +88,46 @@ function align(bytes: number, to: number): number {
  * Which controllers a sketch's modules use. Each driver is emitted only for a
  * module that needs it, so a TM1637 build carries no MAX7219 code.
  */
-export interface SegmentDisplayHelperProfile { tm1637: boolean; max7219: boolean }
+/*
+ * HT16K33 four-digit backpack. Three one-byte commands start it: oscillator
+ * on (0x21), brightness (0xE0 | 0 to 15), and display on or off (0x81, 0x80).
+ * Its display RAM is written from address 0, two bytes a position with the
+ * second unused: digits at positions 0, 1, 3 and 4, and the centre colon as
+ * bit 1 of position 2. A digit's byte is the TM1637's: bit 0 the top bar
+ * through bit 6 the centre, bit 7 the point.
+ */
+const HT16K33_DRIVER_CPP = `// ── HT16K33 ─────────────────────────────────────────────────────────────────
+
+static void _htCommand(SegDisplay &d, uint8_t value) {
+  Wire.beginTransmission(d.data); Wire.write(value); Wire.endTransmission();
+}
+
+static void _htFlush(SegDisplay &d, const char *text, int decimalMask, bool colon, bool lit) {
+  Wire.beginTransmission(d.data); Wire.write((uint8_t)0x00);
+  for (uint8_t i = 0; i < 5; i++) {
+    uint8_t byte = 0x00;
+    if (i == 2) {
+      if (lit && colon) byte = 0x02;
+    } else if (lit) {
+      const uint8_t digit = i < 2 ? i : (uint8_t)(i - 1);
+      byte = _tmSegments(text[digit]);
+      if (decimalMask & (1 << digit)) byte |= 0x80;
+    }
+    Wire.write(byte); Wire.write((uint8_t)0x00);
+  }
+  Wire.endTransmission();
+  _htCommand(d, lit ? 0x81 : 0x80);
+}
+
+`
+
+export interface SegmentDisplayHelperProfile { tm1637: boolean; max7219: boolean; ht16k33?: boolean }
 
 export function segmentDisplayHelperProfile(displays: readonly { controller: string }[]): SegmentDisplayHelperProfile {
   return {
-    tm1637: displays.some((display) => display.controller !== 'MAX7219'),
+    tm1637: displays.some((display) => display.controller !== 'MAX7219' && display.controller !== 'HT16K33'),
     max7219: displays.some((display) => display.controller === 'MAX7219'),
+    ht16k33: displays.some((display) => display.controller === 'HT16K33'),
   }
 }
 
@@ -102,10 +137,10 @@ export function segmentDisplayHelpersCpp(profile: SegmentDisplayHelperProfile): 
 #define SEG_MAX_DIGITS ${MAX_DIGITS}
 #define SEG_KIND_TM1637 0
 #define SEG_KIND_MAX7219 1
-// The controllers this sketch has a module on. The other's driver is left out.
+${profile.ht16k33 ? '#define SEG_KIND_HT16K33 2\n' : ''}// The controllers this sketch has a module on. The other's driver is left out.
 #define SEG_HAS_TM1637 ${profile.tm1637 ? 1 : 0}
 #define SEG_HAS_MAX7219 ${profile.max7219 ? 1 : 0}
-#define SEG_FAULT_NONE 0
+${profile.ht16k33 ? '#define SEG_HAS_HT16K33 1\n' : ''}#define SEG_FAULT_NONE 0
 #define SEG_FAULT_SD_CARD ${SEGMENT_FAULT_CODES.NO_SD_CARD}
 #define SEG_FAULT_NO_TRACK ${SEGMENT_FAULT_CODES.NO_PLAYABLE_TRACK}
 // Longest gap between writes when nothing changed, so a module that was
@@ -167,7 +202,7 @@ static void _tmByte(SegDisplay &d, uint8_t value) {
   delayMicroseconds(3);
 }
 
-// Raw segment bytes, bit 0 = top bar through bit 6 = centre, bit 7 = point.
+${profile.ht16k33 ? '#endif\n\n#if SEG_HAS_TM1637 || SEG_HAS_HT16K33\n' : ''}// Raw segment bytes, bit 0 = top bar through bit 6 = centre, bit 7 = point.
 static uint8_t _tmSegments(char c) {
   if (c >= '0' && c <= '9') return _segDigitGlyph[c - '0'];
   if (c == '-') return _segDash;
@@ -175,7 +210,7 @@ static uint8_t _tmSegments(char c) {
   if (c == 'A') return 0x${SEGMENT_GLYPHS.A.toString(16)};
   return _segBlank;
 }
-
+${profile.ht16k33 ? '#endif\n\n#if SEG_HAS_TM1637\n' : ''}
 static void _tmFlush(SegDisplay &d, const char *text, int decimalMask, bool colon, bool lit) {
   _tmStart(d); _tmByte(d, 0x40); _tmStop(d);            // auto-increment write
   _tmStart(d); _tmByte(d, 0xC0);                         // from address 0
@@ -193,7 +228,7 @@ static void _tmFlush(SegDisplay &d, const char *text, int decimalMask, bool colo
 }
 #endif
 
-// ── MAX7219 ─────────────────────────────────────────────────────────────────
+${profile.ht16k33 ? HT16K33_DRIVER_CPP : ''}// ── MAX7219 ─────────────────────────────────────────────────────────────────
 
 #if SEG_HAS_MAX7219
 static void _maxSend(SegDisplay &d, uint8_t reg, uint8_t value) {
@@ -260,7 +295,13 @@ static void _segBegin(SegDisplay &d, uint8_t kind, uint8_t digits, uint8_t clk,
   d.written = false; d.lastWriteMs = 0; d.lastDecimal = -1; d.lastColon = false;
   for (uint8_t i = 0; i < SEG_MAX_DIGITS; i++) d.last[i] = 0;
 
-  pinMode(clk, OUTPUT); pinMode(data, OUTPUT);
+${profile.ht16k33 ? `  // An HT16K33 is on the I2C bus: \`data\` is its address, and it has no pins of its own to drive.
+  if (kind == SEG_KIND_HT16K33) {
+    _htCommand(d, 0x21);                                    // oscillator on
+    _htCommand(d, (uint8_t)(0xE0 | (brightness & 0x0F)));
+    return;
+  }
+` : ''}  pinMode(clk, OUTPUT); pinMode(data, OUTPUT);
 #if SEG_HAS_MAX7219
   if (kind == SEG_KIND_MAX7219) {
     pinMode(cs, OUTPUT);
@@ -360,7 +401,7 @@ static void _segWrite(SegDisplay &d, const char *text, int decimalMask, bool col
 #if SEG_HAS_TM1637
   if (d.kind == SEG_KIND_TM1637) _tmFlush(d, text, decimalMask, colon, lit);
 #endif
-}
+${profile.ht16k33 ? '  if (d.kind == SEG_KIND_HT16K33) _htFlush(d, text, decimalMask, colon, lit);\n' : ''}}
 
 // ── Rendering ───────────────────────────────────────────────────────────────
 // Mirrors renderSegmentClock / renderSegmentIndex. These
@@ -422,10 +463,10 @@ static void _segIndex(char *out, uint8_t digits, float value) {
 export interface SegmentDisplayEmit {
   /** Unique C identifier stem for this display's globals. */
   id: string
-  controller: 'TM1637' | 'MAX7219'
+  controller: 'TM1637' | 'MAX7219' | 'HT16K33'
   digits: number
   clkPin: number
-  /** DIO on a TM1637, DIN on a MAX7219. */
+  /** DIO on a TM1637, DIN on a MAX7219, the I2C address on an HT16K33. */
   dataPin: number
   /** Load/CS. Unused by the TM1637, which has no select line. */
   csPin: number
@@ -456,7 +497,7 @@ export function segmentDisplayGlobalCpp(display: SegmentDisplayEmit): string {
 }
 
 export function segmentDisplaySetupCpp(display: SegmentDisplayEmit): string[] {
-  const kind = display.controller === 'MAX7219' ? 'SEG_KIND_MAX7219' : 'SEG_KIND_TM1637'
+  const kind = `SEG_KIND_${display.controller}`
   return [
     `  _segBegin(_seg_${display.id}, ${kind}, ${display.digits}, ${display.clkPin}, ` +
       `${display.dataPin}, ${display.csPin}, ${display.brightness});`,
@@ -473,7 +514,7 @@ export function segmentDisplayLoopCpp(display: SegmentDisplayEmit): string[] {
   const digits = display.digits
   // The colon belongs to the clock renderer, as in the preview: lit only on a
   // branch that drew a time, never over an index, a level, dashes or a fault.
-  const colon = display.showColon && display.controller === 'TM1637'
+  const colon = display.showColon && SEGMENT_CONTROLLERS[display.controller].hasColon
   const lines = [
     `  { // Segment Display`,
     `    char ${v}[SEG_MAX_DIGITS + 1];`,

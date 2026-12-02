@@ -890,6 +890,11 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   every chip. Never branch on that string to mean the DS3231 chip: ask
   `rtcModuleDevice(nodes)` which chip the bench carries, and
   `clockReadsModule` whether a Clock reads it.
+- **A chip that changes a part type's wiring:** an Environment Sensor is on
+  the I2C bus or (a DHT22) on one data pin, and a 7-Segment Display has pins
+  of its own or (an HT16K33) is on the bus. Ask `environmentTransport` or
+  `segmentControllerIsI2c`; never assume either type's bus from its node type.
+  Each new reader of `sdaPin` on these two types needs the same question.
 - **A second chip in a part type:** follow `environmentDevices.ts`,
   `motionVectorDevices.ts` and `touchPadDevices.ts`: a leaf chip map the type
   registry reads, one helper block per driver, and a `...HelperBlocksCpp`

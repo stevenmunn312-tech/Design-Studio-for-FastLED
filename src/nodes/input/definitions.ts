@@ -294,6 +294,8 @@ export const INPUT_DEFINITIONS: NodeDefinition[] = [
     ],
     defaultProperties: {
       partId: BME280_PART_ID,
+      // A sensor on a data pin of its own (a DHT22) only; an I2C part never reads it.
+      pin: 4,
       sdaPin: 21,
       sclPin: 22,
       i2cAddress: formatEnvironmentAddress(BME280_DEFAULT_ADDRESS),

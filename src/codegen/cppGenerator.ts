@@ -15,6 +15,9 @@ import {
 } from './displays/segmentDisplayCpp'
 import { networkSketchCpp, networkUsedIn } from './peripherals/networkCpp'
 import { powerLimitSetupCpp } from './output/powerLimitCpp'
+import { environmentTransport } from '../state/peripherals/environmentSensor'
+import { segmentControllerFor, segmentControllerIsI2c } from '../state/displays/segmentDisplay'
+import { partById } from '../build/parts/partCatalogue'
 import { moduleClocks, rtcModuleDevice, rtcModuleIn } from '../state/peripherals/rtcModule'
 import { protectedSwitchSpec } from '../state/peripherals/powerSwitch'
 import { boardSyncGlobalsCpp, boardSyncServiceCallCpp, clockSyncRoleIn } from './peripherals/boardSyncCpp'
@@ -634,6 +637,9 @@ export function generateCpp(
   // by whichever part happens to be set up first.
   const i2cOleds = sorted.filter((n) => n.data.nodeType === 'InfoDisplay'
     && oledTransportForProps(props(n)) === 'i2c')
+  // A segment module on the bus (an HT16K33 backpack); the other controllers have pins of their own.
+  const i2cSegmentDisplays = sorted.filter((n) => n.data.nodeType === 'SegmentDisplay'
+    && segmentControllerIsI2c(segmentControllerFor(partById(String(props(n).partId ?? ''))?.display?.controller)))
   const powerMonitors = sorted.filter((n) => n.data.nodeType === 'PowerMonitorInput')
   const presenceSensors = sorted.filter((n) => n.data.nodeType === 'PresenceInput')
   const temperatureSensors = sorted.filter((n) => n.data.nodeType === 'TemperatureInput')
@@ -646,6 +652,8 @@ export function generateCpp(
   const digitalLightSensors = sorted.filter((n) => n.data.nodeType === 'LightInput'
     && lightSensorTransport(props(n).partId) === 'i2c')
   const environmentSensors = sorted.filter((n) => n.data.nodeType === 'EnvironmentInput')
+  // Those on the I2C bus; a DHT22 is on a data pin of its own.
+  const i2cEnvironmentSensors = environmentSensors.filter((n) => environmentTransport(props(n).partId) !== 'gpio')
   const motionVectors = sorted.filter((n) => n.data.nodeType === 'MotionVectorInput')
   const touchPads = sorted.filter((n) => n.data.nodeType === 'TouchPadInput')
   const pwmDrivers = sorted.filter((n) => n.data.nodeType === 'PwmDriverOutput')
@@ -684,8 +692,8 @@ export function generateCpp(
   }
   // A protected switch writes its current limit to a rheostat on the bus.
   const protectedSwitches = sorted.filter((n) => n.data.nodeType === 'PowerSwitchOutput' && protectedSwitchSpec(props(n).partId) !== null)
-  const needsWire = needsDs3231 || i2cOleds.length > 0 || powerMonitors.length > 0
-    || digitalLightSensors.length > 0 || environmentSensors.length > 0 || motionVectors.length > 0 || touchPads.length > 0 || pwmDrivers.length > 0
+  const needsWire = needsDs3231 || i2cOleds.length > 0 || i2cSegmentDisplays.length > 0 || powerMonitors.length > 0
+    || digitalLightSensors.length > 0 || i2cEnvironmentSensors.length > 0 || motionVectors.length > 0 || touchPads.length > 0 || pwmDrivers.length > 0
     || i2cDistanceSensors.length > 0 || protectedSwitches.length > 0 || gpioExpanderEmits.length > 0 || adcExpanderEmits.length > 0
   /*
    * The header follows the driver.
@@ -885,7 +893,7 @@ export function generateCpp(
     // multiplexer the parts are behind.
     const busNode = (needsDs3231 ? rtcModuleIn(nodes) : null)
       ?? [
-        ...i2cOleds, ...powerMonitors, ...digitalLightSensors, ...environmentSensors, ...motionVectors, ...touchPads, ...pwmDrivers,
+        ...i2cOleds, ...i2cSegmentDisplays, ...powerMonitors, ...digitalLightSensors, ...i2cEnvironmentSensors, ...motionVectors, ...touchPads, ...pwmDrivers,
         ...i2cDistanceSensors, ...protectedSwitches, ...gpioExpanderEmits.map((emit) => emit.node), ...adcExpanderEmits.map((emit) => emit.node),
       ].find((node) => !muxChannelRef(props(node)))
       ?? i2cMultiplexers(nodes).find((mux) => sorted.some((node) => muxChannelRef(props(node))?.part === mux.id))

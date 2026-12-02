@@ -784,6 +784,16 @@ Unless a future row says otherwise, treat the following as experimental:
   A/B/ground run). The firmware sends the same one-wire signal either way. No
   long-run bench pass has been recorded, so the manufacturer's 1000 ft
   (304.8 m) figure is a datasheet number here, not a validated one.
+- **Environment Sensor on a DHT22, and 7-Segment Display on an HT16K33.**
+  Covered by unit and codegen tests and by a local ESP32 compile; neither has
+  been run. DHT22: with a matrix of at least 256 LEDs animating, confirm
+  temperature and humidity appear within 5 s of power-up and track a warm
+  breath on the sensor, that the LEDs do not flicker at each 2.5 s read, and
+  that unplugging DATA drops both to 0 after about 8 s. Count the failed
+  reads if a debug build is to hand. HT16K33: wire a Clock to it and confirm
+  the four digits, the blinking colon, each brightness step from 0 to 15, and
+  that Enabled off blanks it. Then confirm a Power Monitor reading shows with
+  its point. Record the board, FQBN, part and address.
 - **Clock on a DS1307, PCF8523 or PCF8563 module.** Covered by unit and
   codegen tests and by local ESP32 compiles; no chip has been read or set. For
   each: with a fresh module and its coin cell fitted, confirm the Clock reads

@@ -474,8 +474,9 @@ export interface PartLightSensorSpec {
 export interface PartEnvironmentSensorSpec {
   device: string
   interface: string
-  i2cAddresses: number[]
-  defaultI2cAddress: number
+  /** Absent on a chip read over one GPIO (a DHT22). */
+  i2cAddresses?: number[]
+  defaultI2cAddress?: number
   temperatureMinC: number
   temperatureMaxC: number
   /** Absent on a chip with no humidity cell (a BMP280): that output then reads 0. */

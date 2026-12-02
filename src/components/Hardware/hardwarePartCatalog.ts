@@ -577,10 +577,13 @@ const CATALOGUED_INPUT_TYPES: readonly CataloguedInputType[] = [
     signalPort: 'temperature',
     dataType: 'float',
     layoutId: 'environment-sensor',
-    pins: () => ({
-      pinRequests: [],
-      pinFields: [{ key: 'sdaPin', label: 'SDA (SDI)' }, { key: 'sclPin', label: 'SCL (SCK)' }],
-    }),
+    // A sensor that states no I2C address (a DHT22) is on a data pin of its own.
+    pins: (entry) => entry.environmentSensor?.i2cAddresses
+      ? {
+          pinRequests: [],
+          pinFields: [{ key: 'sdaPin', label: 'SDA (SDI)' }, { key: 'sclPin', label: 'SCL (SCK)' }],
+        }
+      : { pinRequests: [{ key: 'pin', capability: 'digitalOutput' }], pinFields: [{ key: 'pin', label: 'DATA' }] },
   },
   { nodeType: 'MotionVectorInput', signalPort: 'accelX', dataType: 'float', layoutId: 'motion-vector', pins: () => I2C_PINS },
   { nodeType: 'TouchPadInput', signalPort: 'electrode', dataType: 'float', layoutId: 'touch-pad', pins: () => I2C_PINS },

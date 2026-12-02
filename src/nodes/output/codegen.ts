@@ -1,3 +1,4 @@
+import { SEGMENT_I2C_ADDRESSES, segmentControllerIsI2c, segmentI2cAddress } from '../../state/displays/segmentDisplay'
 import { type SegmentDisplayEmit, segmentDisplaySetupCpp, segmentDisplayLoopCpp } from '../../codegen/displays/segmentDisplayCpp'
 import { segmentControllerFor, clampSegmentBrightness, segmentModeForKind } from '../../state/displays/segmentDisplay'
 import { MAX_PIN_NUMBER, NO_PIN } from '../../build/boards/boardGpio'
@@ -875,12 +876,15 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     const segValue = linked ? linked.fields[segKind === 'slideshow' ? 'patternIndex' : 'elapsed'] : undefined
     const segCtl = segmentControllerFor(partById(String(p.partId ?? ''))?.display?.controller)
     const isMax = segCtl.id === 'MAX7219'
+    const isI2c = segmentControllerIsI2c(segCtl)
     const emit: SegmentDisplayEmit = {
       id,
-      controller: isMax ? 'MAX7219' : 'TM1637',
+      controller: isI2c ? 'HT16K33' : isMax ? 'MAX7219' : 'TM1637',
       digits: segCtl.digits,
       clkPin: intProp(p.clkPin, 18, 0, MAX_PIN_NUMBER),
-      dataPin: isMax ? intProp(p.dinPin, 19, 0, MAX_PIN_NUMBER) : intProp(p.dioPin, 19, 0, MAX_PIN_NUMBER),
+      // An I2C module has no data pin: the field carries its address.
+      dataPin: isI2c ? segmentI2cAddress(p) ?? SEGMENT_I2C_ADDRESSES[0]
+        : isMax ? intProp(p.dinPin, 19, 0, MAX_PIN_NUMBER) : intProp(p.dioPin, 19, 0, MAX_PIN_NUMBER),
       csPin: intProp(p.csPin, 21, 0, MAX_PIN_NUMBER),
       brightness: clampSegmentBrightness(p.brightness, segCtl),
       mode: segKind && segAnswerable ? segmentModeForKind(segKind) : 'Waiting',

@@ -36,7 +36,7 @@ import { shownDesignId,
   asTransportDisplayLayout, transportLayoutForKind, type TransportDisplayLayout,
 } from '../../state/displays/transportDisplay'
 import { asTftRotation, PARALLEL_TOUCH_ELECTRODES, type TftController, type TftRotation } from '../../state/displays/tftSurface'
-import { segmentModeForKind, segmentControllerFor, clampSegmentBrightness, type SegmentDisplayMode } from '../../state/displays/segmentDisplay'
+import { segmentModeForKind, segmentControllerFor, segmentControllerIsI2c, clampSegmentBrightness, type SegmentDisplayMode } from '../../state/displays/segmentDisplay'
 import { displayHasTouch, partById } from '../../build/parts/partCatalogue'
 import { emittedTouchBounds } from '../../state/displays/transportTouch'
 import type { PlayerControlDestination } from '../../state/player/playerControlAssignments'
@@ -574,6 +574,8 @@ export function playerDisplaysFromGraph(
     if (node.data.nodeType === 'SegmentDisplay') {
       const partId = String(props.partId ?? 'tm1637-4digit-display')
       const controller = segmentControllerFor(partById(partId)?.display?.controller)
+      // An I2C segment module is driven by the ordinary sketch only; validation says so.
+      if (segmentControllerIsI2c(controller)) continue
       const isMax = controller.id === 'MAX7219'
       const kind = resolveDisplayKind(node.id, edges, byId, unresolved, kinds, sourceIds, ledStatusFor, clockFor)
       // A segment module reads one number, and which number is the kind:

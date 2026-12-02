@@ -127,6 +127,9 @@ import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE, midiUsesUart } from '../state/
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import { expanderPinIssues, expanderPinUses, gpioExpanderChip, type ExpanderPinIssueId } from '../state/peripherals/gpioExpander'
 import { adcChannelIssues, adcChannelUses, adcExpanderChip, type AdcChannelIssueId } from '../state/peripherals/adcExpander'
+import {
+  SEGMENT_I2C_ADDRESSES, formatSegmentI2cAddress, segmentControllerFor, segmentControllerIsI2c, segmentI2cAddress,
+} from '../state/displays/segmentDisplay'
 import { i2cMultiplexerChip, muxChannelIssues, muxChannelUses, type MuxChannelIssueId } from '../state/peripherals/i2cMultiplexer'
 import {
   DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineUsers,
@@ -140,7 +143,7 @@ import {
   PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, powerSwitchLoad, pwmLoadIssues, pwmLoadPartId,
 } from '../state/peripherals/pwmLedLoad'
 import {
-  environmentAddress, environmentAddressOptions, environmentMeasures, environmentSensorSpec, formatEnvironmentAddress,
+  environmentAddress, environmentAddressOptions, environmentMeasures, environmentSensorSpec, environmentTransport, formatEnvironmentAddress,
 } from '../state/peripherals/environmentSensor'
 import { motionVectorAddress, motionVectorAddressOptions, motionVectorMeasuresGyro, motionVectorSpec } from '../state/peripherals/motionVector'
 import { touchPadAddress, touchPadAddressOptions, touchPadSpec } from '../state/peripherals/touchPad'
@@ -3601,7 +3604,7 @@ function i2cBusValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   for (const sensor of nodes.filter((node) => node.data.nodeType === 'EnvironmentInput')) {
     const props = sensor.data.properties as Record<string, unknown>
     const environmentSpec = environmentSensorSpec(props.partId)
-    if (environmentAddress(props) !== null) continue
+    if (environmentTransport(props.partId) === 'gpio' || environmentAddress(props) !== null) continue
     const selectable = environmentAddressOptions(props.partId)
     issues.push({
       id: `${sensor.id}-i2c-address`, severity: 'error', category: 'pins',
@@ -3731,6 +3734,7 @@ export function findI2cBusErrors(nodes: StudioNode[]): string[] {
 export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: StudioEdge[] = []): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = [
     ...expanderPinValidationIssues(nodes, edges), ...adcChannelValidationIssues(nodes, edges), ...muxChannelValidationIssues(nodes, edges),
+    ...i2cSegmentDisplayValidationIssues(nodes, edges),
   ]
   // A pin on a GPIO expander or an external ADC is judged above, with what is wrong with it.
   const onExpander = new Set([...expanderPinUses(nodes), ...adcChannelUses(nodes)].map((use) => `${use.nodeId}:${use.key}`))
@@ -3758,6 +3762,39 @@ export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: Studi
 
 export function findUnresolvedPartErrors(nodes: StudioNode[], edges: StudioEdge[] = []): string[] {
   return unresolvedPartValidationIssues(nodes, edges).map(validationIssueMessage)
+}
+
+/**
+ * A segment module on the I2C bus (an HT16K33 backpack): an address its pads
+ * cannot select, and a show or music-player build, whose generators start no
+ * I2C bus for a segment module and so leave it dark.
+ */
+function i2cSegmentDisplayValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+  const modules = nodes.filter((node) => node.data.nodeType === 'SegmentDisplay'
+    && segmentControllerIsI2c(segmentControllerFor(partById(String((node.data.properties as Record<string, unknown>).partId ?? ''))?.display?.controller)))
+  if (modules.length === 0) return []
+  const issues: GraphDiagnostic[] = []
+  if (!resolvesExpanderPins(nodes, edges)) {
+    issues.push({
+      id: 'segment-display-i2c-generator', severity: 'error', category: 'pins',
+      title: 'A show or music-player build does not drive an I2C 7-segment display yet',
+      message: `${modules.map(nodeLabel).join(', ')} ${modules.length === 1 ? 'is' : 'are'} on the I2C bus, which only an ordinary sketch drives for a segment display.`,
+      fix: 'Use a TM1637 or MAX7219 module here, or build the graph as an ordinary sketch.',
+      nodeIds: modules.map((node) => node.id), nodeLabel: nodeLabel(modules[0]), propertyKey: 'partId',
+    })
+  }
+  for (const module of modules) {
+    const props = module.data.properties as Record<string, unknown>
+    if (segmentI2cAddress(props) !== null) continue
+    issues.push({
+      id: `${module.id}-i2c-address`, severity: 'error', category: 'pins',
+      title: '7-segment display address is not one its pads can select',
+      message: `${nodeLabel(module)} is set to ${String(props.i2cAddress)}, but an HT16K33 answers only on ${SEGMENT_I2C_ADDRESSES.map(formatSegmentI2cAddress).join(', ')}.`,
+      fix: 'Choose the address matching the board’s A0 to A2 solder pads; 0x70 with none bridged.',
+      nodeIds: [module.id], nodeLabel: nodeLabel(module), propertyKey: 'i2cAddress',
+    })
+  }
+  return issues
 }
 
 /**

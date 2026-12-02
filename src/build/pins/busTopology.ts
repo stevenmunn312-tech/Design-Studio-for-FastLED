@@ -186,6 +186,9 @@ const BUS_ASSIGNMENTS: Record<string, Record<string, BusAssignment>> = {
     // carries its resolved role from collectPinUses for exactly this case.
     dinPin: { kind: 'softspi', role: 'mosi' },
     csPin: { kind: 'softspi', role: 'cs' },
+    // An HT16K33 backpack, on the board's I2C bus.
+    sdaPin: { kind: 'i2c', role: 'sda' },
+    sclPin: { kind: 'i2c', role: 'scl' },
   },
   SDCard: {
     sdCsPin: { kind: 'spi', role: 'cs' },

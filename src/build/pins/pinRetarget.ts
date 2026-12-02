@@ -26,6 +26,7 @@
 // build and wrong for one that already exists, and only the user knows which
 // they have. Remembering what they chose is how the app stops asking.
 
+import { environmentPinKeys, environmentTransport } from '../../state/peripherals/environmentSensor'
 import { darlingtonPinKeys } from '../../state/peripherals/darlingtonDriver'
 import type { StudioNode } from '../../state/graphStore'
 import type { PhysicalBoardProfile } from '../boards/boardProfiles'
@@ -426,13 +427,16 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
     },
   },
   EnvironmentInput: {
-    keys: ['sdaPin', 'sclPin'],
-    fromProfile: (profile) => {
+    keys: ['pin', 'sdaPin', 'sclPin'],
+    keysFor: (properties) => environmentPinKeys(properties.partId),
+    fromProfile: (profile, properties) => {
+      if (environmentTransport(properties.partId) === 'gpio') return null
       const defaults = profileI2cDefault(profile)
       return defaults
         ? { sdaPin: defaults.sda.arduinoPin, sclPin: defaults.scl.arduinoPin }
         : null
     },
+    requests: [{ key: 'pin', capability: 'digitalOutput' }, { key: 'sdaPin' }, { key: 'sclPin' }],
   },
   /*
    * Displays retarget like every other part, and the reason is worth stating:
@@ -443,8 +447,16 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
    * faults, and both look like wiring mistakes rather than software ones.
    */
   SegmentDisplay: {
-    keys: ['clkPin', 'dioPin', 'dinPin', 'csPin'],
+    keys: ['clkPin', 'dioPin', 'dinPin', 'csPin', 'sdaPin', 'sclPin'],
     keysFor: (properties) => [...segmentControllerForProps(properties).pins],
+    // An I2C module belongs on the board's I2C bus, as an I2C OLED does below.
+    fromProfile: (profile, properties) => {
+      if (!segmentControllerForProps(properties).pins.includes('sdaPin')) return null
+      const defaults = profileI2cDefault(profile)
+      return defaults
+        ? { sdaPin: defaults.sda.arduinoPin, sclPin: defaults.scl.arduinoPin }
+        : null
+    },
     requests: [{ key: 'clkPin' }, { key: 'dioPin' }, { key: 'dinPin' }, { key: 'csPin' }],
   },
   InfoDisplay: {
