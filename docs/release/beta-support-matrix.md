@@ -797,7 +797,9 @@ Unless a future row says otherwise, treat the following as experimental:
   Slideshow and confirm the pattern name, count and the LEDs' picture are all
   on the glass and readable. Give one pattern a name longer than the row and
   confirm it scrolls a character at a time without tearing or leaving
-  pixels behind, and that the LEDs do not stutter while it does. Record the board, FQBN, the exact
+  pixels behind, and that the LEDs do not stutter while it does. On each,
+  place a Screen Design template (Clock on both; Minimal Transport on the
+  round glass) and confirm every widget is on the glass and readable. Record the board, FQBN, the exact
   module and its `tftPanel` values.
 - **Environment Sensor on a DHT22, and 7-Segment Display on an HT16K33.**
   Covered by unit and codegen tests and by a local ESP32 compile; neither has

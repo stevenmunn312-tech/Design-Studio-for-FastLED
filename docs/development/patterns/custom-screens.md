@@ -576,3 +576,30 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   templates whose portrait layout overruns 240 rows declare `squareWidgets`; the
   other three deliberately don't, and `displayTemplateGolden.test.ts` asserts
   that correspondence so the absence stays a decision.
+- `templateComposition` takes the glass's `round` fact as its fourth argument
+  and may return `undefined`: this template has no layout for this glass.
+  `applyDisplayTemplate` then places nothing and
+  `displayTemplatesForSource(kind, glass)` does not offer it, so never clamp a
+  composition onto a glass it was not authored for. Two optional compositions
+  cover the other kinds of glass:
+  - `smallWidgets`, for a glass with a side under 200 pixels
+    (`isSmallTemplateGlass`). Authored inside a 128-pixel square
+    (`TEMPLATE_SMALL_BOX`) and centred by a whole number of grid lines, so one
+    composition serves 128x160 at every rotation and 128x128. Readings only:
+    three touch targets are wider than the glass. A template that is all
+    controls declares none.
+  - `roundWidgets`, for a round glass. Authored for the circle inscribed in a
+    240-pixel square; every corner of every box is at least `ROUND_GLASS_EDGE`
+    inside it, so a row is only as wide as the circle is at its height, and
+    every row is centred. It may leave out a widget the circle has no row for
+    (LED Performance has no heading).
+  Both use only widgets of the full template, in its order, so the label-keyed
+  bindings hold. `canonicalDisplayTemplateBounds` recognises a centred
+  composition wherever its glass put it, and returns nothing when the target
+  composition has a different widget count: the bounds pair by position, so
+  that screen takes the ordinary resize. The round fact is the panel part's,
+  not the drawing's: pass `geometry.controller.round` to
+  `resizeDisplayDocument` and `applyDisplayTemplate`.
+  `smallAndRoundTemplates.test.ts` holds all of it, and
+  `npm run gen:display-sheets` draws `templates-240x240-round.png` and the
+  three small sheets.

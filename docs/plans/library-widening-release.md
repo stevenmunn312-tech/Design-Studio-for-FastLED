@@ -470,9 +470,13 @@ cut with "..." (`drawTftNameField`, `_tftName`). A round glass is a fact
 the part states (`tftPanel.round`, format 2), and every fixed layout has a
 composition for it: the same blocks, order and type sizes as one centred
 block, each row as wide as the circle is at its height (`roundSpan`), the
-picture the largest the circle leaves. Not done: Screen Design templates,
-which are authored 240 wide and for a rectangle; a custom screen on a round
-glass is drawn to the square's corners. Nothing is bench
+picture the largest the circle leaves. Screen Design templates have a
+composition for each glass too (`roundWidgets`, `smallWidgets` in
+`displayTemplates.ts`): all ten on a round glass, and the five with readings
+on a small one, as readings only. A template with no composition for a glass
+is not offered on it. Not done: beyond a template, a custom screen on a
+round glass is free to put a widget behind the bezel, and nothing checks it;
+a glass narrower than 128 pixels is offered no template. Nothing is bench
 verified, and the GC9A01 sequence in particular is long, vendor-specific and
 unconfirmed on glass.
 

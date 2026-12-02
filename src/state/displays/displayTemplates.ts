@@ -55,6 +55,32 @@ export interface DisplayTemplate {
    * fits would be a second copy to keep in step for no gain.
    */
   squareWidgets?: readonly DisplayTemplateWidget[]
+  /**
+   * A composition for a small glass: either side under 200 pixels.
+   *
+   * Authored inside a 128-pixel square and centred on the glass, so one
+   * composition serves a 128x160 panel at every rotation and a 128x128 one.
+   * It holds the template's readings and none of its controls: three touch
+   * targets are wider than the glass, and no catalogued small panel has a
+   * touch layer. A template that is all controls declares none and is not
+   * offered there.
+   */
+  smallWidgets?: readonly DisplayTemplateWidget[]
+  /**
+   * A composition for a round glass, authored for the circle inscribed in a
+   * 240-pixel square. Every box is inside that circle less `ROUND_GLASS_EDGE`,
+   * so a row is only as wide as the circle is at its height. It may leave out
+   * a widget the circle has no row for.
+   */
+  roundWidgets?: readonly DisplayTemplateWidget[]
+}
+
+/** The glass a template is placed on. */
+export interface DisplayTemplateGlass {
+  width: number
+  height: number
+  /** The panel shows the circle inscribed in its square of pixels. */
+  round?: boolean
 }
 
 /**
@@ -98,12 +124,21 @@ export function templateMatchesSource(template: DisplayTemplate, kind: DisplaySi
   return fields.every((field) => offered.has(field))
 }
 
-export function displayTemplatesForSource(kind: DisplaySignalKind | null | undefined): {
+export function displayTemplatesForSource(
+  kind: DisplaySignalKind | null | undefined,
+  /** The glass the design is drawn for; every template when not given. */
+  glass?: DisplayTemplateGlass,
+): {
   mapped: readonly DisplayTemplate[]
   other: readonly DisplayTemplate[]
 } {
-  const mapped = kind ? DISPLAY_TEMPLATES.filter((template) => templateMatchesSource(template, kind)) : []
-  return { mapped, other: DISPLAY_TEMPLATES.filter((template) => !mapped.includes(template)) }
+  // The source promotes; the glass excludes. A template with no composition
+  // for this glass would land as a pile of clamped boxes, so it is not offered.
+  const offered = glass
+    ? DISPLAY_TEMPLATES.filter((template) => templateComposition(template, glass.width, glass.height, glass.round))
+    : DISPLAY_TEMPLATES
+  const mapped = kind ? offered.filter((template) => templateMatchesSource(template, kind)) : []
+  return { mapped, other: offered.filter((template) => !mapped.includes(template)) }
 }
 
 /** Templates are authored against the reference screen; a smaller document
@@ -219,6 +254,16 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Text', 'Date', [8, 128, 224, 32], { fontSize: 24, align: 'center' }),
       widget('Status Indicator', 'Clock set', [72, 176, 96, 40], { offLabel: 'NOT SET', onLabel: 'SET' }),
     ],
+    smallWidgets: [
+      widget('Text', 'Time', [8, 16, 112, 40], { fontSize: 32, align: 'center' }),
+      widget('Text', 'Date', [8, 64, 112, 24], { fontSize: 16, align: 'center' }),
+      widget('Status Indicator', 'Clock set', [24, 96, 80, 24], { offLabel: 'NOT SET', onLabel: 'SET' }),
+    ],
+    roundWidgets: [
+      widget('Text', 'Time', [24, 64, 192, 64], { fontSize: 48, align: 'center' }),
+      widget('Text', 'Date', [32, 136, 176, 32], { fontSize: 24, align: 'center' }),
+      widget('Status Indicator', 'Clock set', [72, 176, 96, 32], { offLabel: 'NOT SET', onLabel: 'SET' }),
+    ],
   },
   {
     id: 'power-monitor',
@@ -238,6 +283,17 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Numeric Readout', 'Volts', [16, 16, 208, 64], { showLabel: true, decimals: 2, suffix: ' V', min: 0, max: 1000000 }),
       widget('Numeric Readout', 'Amps', [16, 88, 208, 64], { showLabel: true, decimals: 2, suffix: ' A', min: 0, max: 1000000 }),
       widget('Numeric Readout', 'Watts', [16, 160, 208, 64], { showLabel: true, decimals: 2, suffix: ' W', min: 0, max: 1000000 }),
+    ],
+    // No caption here: a 32-row readout has room for the number and its unit.
+    smallWidgets: [
+      widget('Numeric Readout', 'Volts', [8, 8, 112, 32], { decimals: 2, suffix: ' V', min: 0, max: 1000000 }),
+      widget('Numeric Readout', 'Amps', [8, 48, 112, 32], { decimals: 2, suffix: ' A', min: 0, max: 1000000 }),
+      widget('Numeric Readout', 'Watts', [8, 88, 112, 32], { decimals: 2, suffix: ' W', min: 0, max: 1000000 }),
+    ],
+    roundWidgets: [
+      widget('Numeric Readout', 'Volts', [40, 40, 160, 48], { showLabel: true, decimals: 2, suffix: ' V', min: 0, max: 1000000 }),
+      widget('Numeric Readout', 'Amps', [16, 96, 208, 48], { showLabel: true, decimals: 2, suffix: ' A', min: 0, max: 1000000 }),
+      widget('Numeric Readout', 'Watts', [40, 152, 160, 48], { showLabel: true, decimals: 2, suffix: ' W', min: 0, max: 1000000 }),
     ],
   },
   {
@@ -264,6 +320,23 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Toggle', 'Play', [88, 160, 64, 64], { offLabel: 'Play', onLabel: 'Pause' }),
       widget('Button', 'Next', [168, 160, 64, 64], { text: 'Next' }),
     ],
+    // The readings only: three touch targets are wider than this glass.
+    smallWidgets: [
+      widget('Text', 'Title', [8, 8, 112, 24], { text: 'Title', scroll: true }),
+      widget('Text', 'Artist', [8, 32, 112, 24], { text: 'Artist' }),
+      widget('Timecode', 'Elapsed', [32, 56, 64, 32]),
+      widget('Progress', 'Position', [8, 96, 112, 16]),
+    ],
+    roundWidgets: [
+      widget('Text', 'Title', [48, 32, 144, 32], { text: 'Title', fontSize: 24, scroll: true }),
+      widget('Text', 'Artist', [24, 64, 192, 24], { text: 'Artist', align: 'center' }),
+      widget('Timecode', 'Elapsed', [16, 88, 80, 32]),
+      widget('Timecode', 'Duration', [144, 88, 80, 32]),
+      widget('Progress', 'Position', [16, 128, 208, 16]),
+      widget('Button', 'Previous', [40, 152, 48, 48], { text: 'Prev' }),
+      widget('Toggle', 'Play', [96, 152, 48, 48], { offLabel: 'Play', onLabel: 'Pause' }),
+      widget('Button', 'Next', [152, 152, 48, 48], { text: 'Next' }),
+    ],
   },
   {
     id: 'minimal-transport',
@@ -283,6 +356,13 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Button', 'Next', [160, 72, 64, 64], { text: 'Next' }),
       widget('Slider', 'Volume', [16, 168, 208, 48]),
     ],
+    roundWidgets: [
+      widget('Text', 'Track', [40, 40, 160, 32], { text: 'Track', align: 'center', fontSize: 24 }),
+      widget('Button', 'Previous', [16, 80, 64, 64], { text: 'Prev' }),
+      widget('Toggle', 'Play', [88, 80, 64, 64], { offLabel: 'Play', onLabel: 'Pause' }),
+      widget('Button', 'Next', [160, 80, 64, 64], { text: 'Next' }),
+      widget('Slider', 'Volume', [40, 152, 160, 48]),
+    ],
   },
   {
     id: 'pattern-deck',
@@ -301,6 +381,13 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Button', 'Next', [128, 88, 64, 64], { text: 'Next' }),
       widget('Toggle', 'Shuffle', [48, 176, 64, 64], { offLabel: 'In order', onLabel: 'Shuffle' }),
       widget('Toggle', 'Auto advance', [128, 176, 64, 64], { offLabel: 'Hold', onLabel: 'Advance' }),
+    ],
+    roundWidgets: [
+      widget('Pattern Browser', 'Collection', [48, 32, 144, 72]),
+      widget('Button', 'Previous', [64, 112, 48, 48], { text: 'Prev' }),
+      widget('Button', 'Next', [128, 112, 48, 48], { text: 'Next' }),
+      widget('Toggle', 'Shuffle', [64, 168, 48, 48], { offLabel: 'In order', onLabel: 'Shuffle' }),
+      widget('Toggle', 'Auto advance', [128, 168, 48, 48], { offLabel: 'Hold', onLabel: 'Advance' }),
     ],
   },
   {
@@ -350,6 +437,15 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       // sharing this row end on the same line — still the touch minimum.
       widget('Toggle', 'Blackout', [160, 160, 64, 48], { offLabel: 'Lit', onLabel: 'Blackout' }),
     ],
+    roundWidgets: [
+      widget('Pattern Browser', 'Collection', [64, 24, 112, 72]),
+      widget('Text', 'Section', [24, 96, 192, 24], { align: 'center' }),
+      widget('Numeric Readout', 'Tempo', [16, 120, 96, 32], { decimals: 0, suffix: ' BPM', min: 0, max: 300 }),
+      widget('Status Indicator', 'Beat', [128, 120, 96, 32], { offLabel: 'STEADY', onLabel: 'BEAT' }),
+      // The row sits as low as the circle is still wide enough for both.
+      widget('Slider', 'Brightness', [40, 152, 104, 48], { initial: 1 }),
+      widget('Toggle', 'Blackout', [152, 152, 48, 48], { offLabel: 'Lit', onLabel: 'Blackout' }),
+    ],
   },
   {
     id: 'led-performance',
@@ -386,6 +482,15 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Numeric Readout', 'Frame rate', [136, 160, 88, 32], { decimals: 0, suffix: ' fps', min: 0, max: 240 }),
       widget('Status Indicator', 'Output', [16, 208, 208, 24], { offLabel: 'IDLE', onLabel: 'LIVE' }),
     ],
+    // No heading: the circle has five rows, and the controls need four.
+    roundWidgets: [
+      widget('Slider', 'Brightness', [48, 32, 144, 48], { initial: 1 }),
+      widget('Slider', 'Speed', [16, 88, 208, 48], { min: 0, max: 4, step: 0.05 }),
+      widget('Toggle', 'Blackout', [32, 144, 48, 48], { offLabel: 'Lit', onLabel: 'Blackout' }),
+      widget('Toggle', 'Freeze', [88, 144, 48, 48], { offLabel: 'Run', onLabel: 'Freeze' }),
+      widget('Numeric Readout', 'Frame rate', [144, 152, 64, 32], { decimals: 0, suffix: ' fps', min: 0, max: 240 }),
+      widget('Status Indicator', 'Output', [80, 200, 80, 24], { offLabel: 'IDLE', onLabel: 'LIVE' }),
+    ],
   },
   {
     id: 'audio-reactor',
@@ -414,6 +519,21 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Numeric Readout', 'Tempo', [128, 72, 96, 32], { decimals: 1, suffix: ' BPM', min: 0, max: 300 }),
       widget('Slider', 'Sensitivity', [16, 112, 208, 48]),
       widget('Slider', 'Noise gate', [16, 168, 208, 48]),
+    ],
+    // The readings only: this glass has no touch layer for the two sliders.
+    smallWidgets: [
+      widget('Value Meter', 'Left level', [8, 8, 112, 16]),
+      widget('Value Meter', 'Right level', [8, 32, 112, 16]),
+      widget('Status Indicator', 'Beat', [8, 56, 112, 24], { offLabel: 'STEADY', onLabel: 'BEAT' }),
+      widget('Numeric Readout', 'Tempo', [8, 88, 112, 32], { decimals: 1, suffix: ' BPM', min: 0, max: 300 }),
+    ],
+    roundWidgets: [
+      widget('Value Meter', 'Left level', [64, 24, 112, 16]),
+      widget('Value Meter', 'Right level', [32, 48, 176, 16]),
+      widget('Status Indicator', 'Beat', [24, 72, 88, 32], { offLabel: 'STEADY', onLabel: 'BEAT' }),
+      widget('Numeric Readout', 'Tempo', [128, 72, 88, 32], { decimals: 1, suffix: ' BPM', min: 0, max: 300 }),
+      widget('Slider', 'Sensitivity', [16, 112, 208, 48]),
+      widget('Slider', 'Noise gate', [64, 168, 112, 48]),
     ],
   },
   {
@@ -453,6 +573,24 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Value Meter', 'Temperature', [16, 152, 208, 24]),
       widget('Text', 'Message', [16, 184, 208, 40], { text: 'Ready', maxLines: 2 }),
     ],
+    smallWidgets: [
+      widget('Numeric Readout', 'Free heap', [8, 8, 112, 32], { decimals: 0, suffix: ' kB', min: 0, max: 1000000 }),
+      widget('Numeric Readout', 'Frame rate', [8, 40, 112, 32], { decimals: 0, suffix: ' fps', min: 0, max: 240 }),
+      widget('Timecode', 'Uptime', [8, 72, 112, 32], { showHours: true }),
+      widget('Value Meter', 'Processor load', [8, 104, 112, 16]),
+    ],
+    // The message is the first row here and the two meters the last.
+    roundWidgets: [
+      widget('Numeric Readout', 'Free heap', [32, 48, 80, 32], { decimals: 0, suffix: ' kB', min: 0, max: 1000000 }),
+      widget('Numeric Readout', 'Frame rate', [128, 48, 80, 32], { decimals: 0, suffix: ' fps', min: 0, max: 240 }),
+      widget('Timecode', 'Uptime', [16, 88, 96, 32], { showHours: true }),
+      widget('Numeric Readout', 'Frames', [128, 88, 96, 32], { decimals: 0, min: 0, max: 1000000 }),
+      widget('Status Indicator', 'Link', [16, 128, 96, 24], { offLabel: 'OFFLINE', onLabel: 'ONLINE' }),
+      widget('Status Indicator', 'Card', [128, 128, 96, 24], { offLabel: 'NO CARD', onLabel: 'CARD' }),
+      widget('Value Meter', 'Processor load', [24, 160, 192, 16]),
+      widget('Value Meter', 'Temperature', [40, 184, 160, 16]),
+      widget('Text', 'Message', [64, 24, 112, 24], { text: 'Ready', align: 'center', maxLines: 1 }),
+    ],
   },
   {
     id: 'dmx-monitor',
@@ -488,6 +626,16 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Value Meter', 'Channel 3', [16, 160, 208, 24], { min: 0, max: 255, warningLow: 0, warningHigh: 204 }),
       widget('Value Meter', 'Channel 4', [16, 192, 208, 24], { min: 0, max: 255, warningLow: 0, warningHigh: 204 }),
     ],
+    roundWidgets: [
+      widget('Numeric Readout', 'Universe', [48, 32, 64, 32], { decimals: 0, prefix: 'U', min: 0, max: 32768 }),
+      widget('Numeric Readout', 'Frame rate', [128, 32, 64, 32], { decimals: 0, suffix: ' fps', min: 0, max: 240 }),
+      widget('Status Indicator', 'Signal', [24, 72, 88, 40], { offLabel: 'NO DATA', onLabel: 'DATA' }),
+      widget('Colour Swatch', 'Colour', [128, 72, 88, 40]),
+      widget('Value Meter', 'Channel 1', [16, 120, 208, 16], { min: 0, max: 255, warningLow: 0, warningHigh: 204 }),
+      widget('Value Meter', 'Channel 2', [16, 144, 208, 16], { min: 0, max: 255, warningLow: 0, warningHigh: 204 }),
+      widget('Value Meter', 'Channel 3', [32, 168, 176, 16], { min: 0, max: 255, warningLow: 0, warningHigh: 204 }),
+      widget('Value Meter', 'Channel 4', [48, 192, 144, 16], { min: 0, max: 255, warningLow: 0, warningHigh: 204 }),
+    ],
   },
 ]
 
@@ -510,15 +658,62 @@ export function templateComposition(
   template: DisplayTemplate,
   width: number,
   height: number,
-): readonly DisplayTemplateWidget[] {
+  round = false,
+): readonly DisplayTemplateWidget[] | undefined {
+  // Undefined is an answer: this template has no layout for this glass.
+  if (round) return centredComposition(template.roundWidgets, TEMPLATE_ROUND_BOX, width, height)
+  if (isSmallTemplateGlass(width, height)) return centredComposition(template.smallWidgets, TEMPLATE_SMALL_BOX, width, height)
   if (height > width) return template.portraitWidgets
   if (height === width) return template.squareWidgets ?? template.portraitWidgets
   return template.widgets
 }
 
-/** Every composition a template declares, for recognising a placed one. */
-function templateCompositions(template: DisplayTemplate): Array<readonly DisplayTemplateWidget[]> {
-  return [template.widgets, template.portraitWidgets, ...(template.squareWidgets ? [template.squareWidgets] : [])]
+/** The square a small composition is authored in. */
+export const TEMPLATE_SMALL_BOX = 128
+/** The square whose inscribed circle a round composition is authored for. */
+export const TEMPLATE_ROUND_BOX = 240
+/** Clear pixels between a round composition and the bezel. */
+export const ROUND_GLASS_EDGE = 6
+
+/** The small glass a library panel presents: an ST7735 at each rotation, and a 128-pixel square. */
+export const SMALL_TEMPLATE_SIZES: ReadonlyArray<{ width: number; height: number }> = [
+  { width: 128, height: 160 }, { width: 160, height: 128 }, { width: 128, height: 128 },
+]
+
+/** The same threshold the fixed layouts use for their small compositions. */
+export function isSmallTemplateGlass(width: number, height: number): boolean {
+  return Math.min(width, height) < 200
+}
+
+/**
+ * A composition authored in a square box, centred on a glass at least that
+ * large. The offset is a whole number of 8-pixel grid lines, so the placed
+ * bounds are the authored ones moved and never re-snapped.
+ */
+function centredComposition(
+  specs: readonly DisplayTemplateWidget[] | undefined,
+  box: number,
+  width: number,
+  height: number,
+): readonly DisplayTemplateWidget[] | undefined {
+  if (!specs || width < box || height < box) return undefined
+  const dx = Math.floor((width - box) / 16) * 8
+  const dy = Math.floor((height - box) / 16) * 8
+  if (dx === 0 && dy === 0) return specs
+  return specs.map((spec) => ({ ...spec, bounds: { ...spec.bounds, x: spec.bounds.x + dx, y: spec.bounds.y + dy } }))
+}
+
+/**
+ * Every composition a template declares, for recognising a placed one. A
+ * centred composition is recognised wherever its glass put it.
+ */
+function templateCompositions(template: DisplayTemplate): Array<{ layout: readonly DisplayTemplateWidget[]; centred: boolean }> {
+  return [
+    { layout: template.widgets, centred: false },
+    { layout: template.portraitWidgets, centred: false },
+    ...[template.squareWidgets].flatMap((layout) => (layout ? [{ layout, centred: false }] : [])),
+    ...[template.smallWidgets, template.roundWidgets].flatMap((layout) => (layout ? [{ layout, centred: true }] : [])),
+  ]
 }
 
 /**
@@ -533,20 +728,26 @@ export function canonicalDisplayTemplateBounds(
   widgets: readonly PlacedDisplayWidget[],
   width: number,
   height: number,
+  round = false,
 ): DisplayBounds[] | undefined {
   const template = DISPLAY_TEMPLATES.find((candidate) => (
-    templateCompositions(candidate).some((layout) => (
-      layout.length === widgets.length
-      && layout.every((spec, index) => (
+    templateCompositions(candidate).some(({ layout, centred }) => {
+      if (layout.length !== widgets.length || layout.length === 0) return false
+      const dx = centred ? widgets[0].bounds.x - layout[0].bounds.x : 0
+      const dy = centred ? widgets[0].bounds.y - layout[0].bounds.y : 0
+      return layout.every((spec, index) => (
         spec.type === widgets[index].type
         && spec.label === widgets[index].label
-        && sameDisplayBounds(spec.bounds, widgets[index].bounds)
+        && sameDisplayBounds({ ...spec.bounds, x: spec.bounds.x + dx, y: spec.bounds.y + dy }, widgets[index].bounds)
       ))
-    ))
+    })
   ))
-  const specs = template && templateComposition(template, width, height)
-
-  return specs?.map((spec) => ({ ...spec.bounds }))
+  const specs = template && templateComposition(template, width, height, round)
+  // A small or round composition may hold fewer widgets than the one it is
+  // resized to. The bounds are paired by position, so a different count has
+  // no pairing: the screen takes the ordinary resize.
+  if (!specs || specs.length !== widgets.length) return undefined
+  return specs.map((spec) => ({ ...spec.bounds }))
 }
 
 function sameDisplayBounds(a: DisplayBounds, b: DisplayBounds): boolean {
@@ -562,11 +763,15 @@ export function applyDisplayTemplate(
   controlThemeId?: string,
   /** The screen of the design it is laid out on; the first when omitted. */
   screenId?: string,
+  /** The design's panel is a round glass. */
+  round = false,
 ): DisplayDocument {
   const template = displayTemplate(id)
   if (!template) return document
   const screen = displayWidgetScreenId(document, { screenId })
-  const specs = templateComposition(template, document.designSize.width, document.designSize.height)
+  const specs = templateComposition(template, document.designSize.width, document.designSize.height, round)
+  // No layout for this glass: nothing is placed, and the shelf does not offer it.
+  if (!specs) return document
   let working = document
   for (const spec of specs) {
     const icon = TEMPLATE_CONTROL_ICONS[spec.label]

@@ -113,6 +113,8 @@ export function resizeDisplayDocument(
   document: DisplayDocument,
   designSize: { width: number; height: number },
   orientation: DisplayOrientation,
+  /** The glass it is resized for is round: a recognised template takes its round composition. */
+  round = false,
 ): DisplayDocument {
   const width = Math.max(1, Math.round(designSize.width))
   const height = Math.max(1, Math.round(designSize.height))
@@ -123,7 +125,7 @@ export function resizeDisplayDocument(
   // Each screen is its own composition: a template is recognised on the
   // screen it was placed on, and only widgets drawn together can be too close.
   for (const screen of displayScreens(document)) {
-    for (const widget of resizedScreenWidgets(document, screenWidgets(document, screen.id), target, scaleX, scaleY)) {
+    for (const widget of resizedScreenWidgets(document, screenWidgets(document, screen.id), target, scaleX, scaleY, round)) {
       settled.set(widget.id, widget)
     }
   }
@@ -143,9 +145,10 @@ function resizedScreenWidgets(
   target: Pick<DisplayDocument, 'designSize' | 'gridSize'>,
   scaleX: number,
   scaleY: number,
+  round: boolean,
 ): PlacedDisplayWidget[] {
   const { width, height } = target.designSize
-  const templateBounds = canonicalDisplayTemplateBounds(onScreen, width, height)
+  const templateBounds = canonicalDisplayTemplateBounds(onScreen, width, height, round)
   const scaled = onScreen.map((widget, index) => ({
     ...widget,
     bounds: (() => {

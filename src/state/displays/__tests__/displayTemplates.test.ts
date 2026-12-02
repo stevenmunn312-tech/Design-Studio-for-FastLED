@@ -265,11 +265,10 @@ describe('custom display templates', () => {
     expect(first.widgets.at(-1)!.properties.max).toBe(1)
   })
 
-  it('clamps a template authored for the reference screen onto a smaller display', () => {
-    const document = applyDisplayTemplate(createDisplayDocument('panel', 160, 128), 'pattern-deck')
-    for (const widget of document.widgets) {
-      expect(widget.bounds!.x + widget.bounds!.width).toBeLessThanOrEqual(160)
-      expect(widget.bounds!.y + widget.bounds!.height).toBeLessThanOrEqual(128)
-    }
+  it('places nothing on a glass a template has no composition for', () => {
+    // It used to clamp the 320-wide layout into a pile; a template that is
+    // all controls now has no layout for a small glass and says so.
+    const blank = createDisplayDocument('panel', 160, 128)
+    expect(applyDisplayTemplate(blank, 'pattern-deck')).toBe(blank)
   })
 })

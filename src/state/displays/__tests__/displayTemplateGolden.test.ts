@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { DISPLAY_TEMPLATES, applyDisplayTemplate, templateComposition } from '../displayTemplates'
+import { DISPLAY_TEMPLATES, SMALL_TEMPLATE_SIZES, applyDisplayTemplate, templateComposition } from '../displayTemplates'
 import { createDisplayDocument, displayLayoutIssues } from '../displayEditor'
 import { placedWidgets } from '../displayDocument'
 import { TFT_ROTATIONS, tftRotatedSize } from '../tftSurface'
@@ -40,13 +40,19 @@ interface RecordedTemplate {
 
 type RecordedVectors = Record<string, RecordedTemplate>
 
-/** Every size a catalogued colour panel presents, derived not listed. */
-const MOUNTED_SIZES = [...new Map(
-  Object.values(TFT_CONTROLLERS).flatMap((controller) => TFT_ROTATIONS.map((rotation) => {
+/**
+ * Every glass a catalogued colour panel presents, derived not listed, and the
+ * small ones a library part does. A round glass is a picture of its own at
+ * the same size. A template with no composition for a glass records no
+ * widgets there: it is not offered on it.
+ */
+const MOUNTED_SIZES = [...new Map<string, { width: number; height: number; round?: boolean }>([
+  ...Object.values(TFT_CONTROLLERS).flatMap((controller) => TFT_ROTATIONS.map((rotation) => {
     const size = tftRotatedSize(controller, rotation)
-    return [`${size.width}x${size.height}`, size] as const
+    return [`${size.width}x${size.height}${controller.round ? '-round' : ''}`, { ...size, round: controller.round }] as const
   })),
-).entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  ...SMALL_TEMPLATE_SIZES.map((size) => [`${size.width}x${size.height}`, size] as const),
+]).entries()].sort((a, b) => a[0].localeCompare(b[0]))
 
 const produced: RecordedVectors = {}
 for (const [key, size] of MOUNTED_SIZES) {
@@ -54,6 +60,9 @@ for (const [key, size] of MOUNTED_SIZES) {
     const document = applyDisplayTemplate(
       createDisplayDocument('panel', size.width, size.height),
       template.id,
+      undefined,
+      undefined,
+      size.round,
     )
     produced[`${key}/${template.id}`] = {
       widgets: placedWidgets(document).map((widget) => ({
@@ -114,7 +123,7 @@ describe('Template golden layouts across every mounted panel', () => {
     // templates that already fit in 240 rows, and why the five that do not
     // declare a square composition rather than a re-clamped landscape one.
     for (const template of DISPLAY_TEMPLATES) {
-      const square = templateComposition(template, 240, 240)
+      const square = templateComposition(template, 240, 240)!
       expect(square, template.id).toBe(template.squareWidgets ?? template.portraitWidgets)
       for (const spec of square) {
         expect(spec.bounds.x + spec.bounds.width, `${template.id}/${spec.label}`).toBeLessThanOrEqual(240)

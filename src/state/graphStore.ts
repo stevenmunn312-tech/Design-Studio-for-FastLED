@@ -831,6 +831,7 @@ function displayDocumentsForMountedPanel(
       document,
       { width: geometry.width, height: geometry.height },
       geometry.rotation,
+      geometry.controller.round,
     ),
   }
 }

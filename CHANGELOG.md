@@ -40,6 +40,12 @@ share link, migrating it where a shape has changed.
 - A round panel is laid out as a circle. Each fixed layout keeps its rows,
   order and type size, centred, with nothing behind the bezel; the picture is
   smaller where the circle leaves less room. The node shows the glass round.
+- Screen Design templates fit a round panel and a small one. On a round glass
+  every template has a layout inside the circle, and the editor shows the
+  glass round. On a small glass (a side under 200 pixels) the five templates
+  with readings to show are offered, as readings only, centred; the
+  all-control templates are not offered there, in place of landing as a pile
+  of overlapping boxes.
 - On every colour panel, a track, artist, pattern or fixture name too long
   for its row now scrolls through it in place of being cut off with "...".
   It rests at its start, moves a character at a time, and comes round again.

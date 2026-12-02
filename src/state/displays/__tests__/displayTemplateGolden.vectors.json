@@ -1,4 +1,571 @@
 {
+  "128x128/clock": {
+    "widgets": [
+      {
+        "label": "Time",
+        "type": "Text",
+        "x": 8,
+        "y": 16,
+        "width": 112,
+        "height": 40
+      },
+      {
+        "label": "Date",
+        "type": "Text",
+        "x": 8,
+        "y": 64,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Clock set",
+        "type": "Status Indicator",
+        "x": 24,
+        "y": 96,
+        "width": 80,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "128x128/power-monitor": {
+    "widgets": [
+      {
+        "label": "Volts",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 8,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Amps",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 48,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Watts",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 88,
+        "width": 112,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "128x128/now-playing": {
+    "widgets": [
+      {
+        "label": "Title",
+        "type": "Text",
+        "x": 8,
+        "y": 8,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Artist",
+        "type": "Text",
+        "x": 8,
+        "y": 32,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Elapsed",
+        "type": "Timecode",
+        "x": 32,
+        "y": 56,
+        "width": 64,
+        "height": 32
+      },
+      {
+        "label": "Position",
+        "type": "Progress",
+        "x": 8,
+        "y": 96,
+        "width": 112,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "128x128/minimal-transport": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x128/pattern-deck": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x128/show-status": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x128/led-performance": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x128/audio-reactor": {
+    "widgets": [
+      {
+        "label": "Left level",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 8,
+        "width": 112,
+        "height": 16
+      },
+      {
+        "label": "Right level",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 32,
+        "width": 112,
+        "height": 16
+      },
+      {
+        "label": "Beat",
+        "type": "Status Indicator",
+        "x": 8,
+        "y": 56,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Tempo",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 88,
+        "width": 112,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "128x128/diagnostics": {
+    "widgets": [
+      {
+        "label": "Free heap",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 8,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Frame rate",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 40,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Uptime",
+        "type": "Timecode",
+        "x": 8,
+        "y": 72,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Processor load",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 104,
+        "width": 112,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "128x128/dmx-monitor": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x160/clock": {
+    "widgets": [
+      {
+        "label": "Time",
+        "type": "Text",
+        "x": 8,
+        "y": 32,
+        "width": 112,
+        "height": 40
+      },
+      {
+        "label": "Date",
+        "type": "Text",
+        "x": 8,
+        "y": 80,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Clock set",
+        "type": "Status Indicator",
+        "x": 24,
+        "y": 112,
+        "width": 80,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "128x160/power-monitor": {
+    "widgets": [
+      {
+        "label": "Volts",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 24,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Amps",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 64,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Watts",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 104,
+        "width": 112,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "128x160/now-playing": {
+    "widgets": [
+      {
+        "label": "Title",
+        "type": "Text",
+        "x": 8,
+        "y": 24,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Artist",
+        "type": "Text",
+        "x": 8,
+        "y": 48,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Elapsed",
+        "type": "Timecode",
+        "x": 32,
+        "y": 72,
+        "width": 64,
+        "height": 32
+      },
+      {
+        "label": "Position",
+        "type": "Progress",
+        "x": 8,
+        "y": 112,
+        "width": 112,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "128x160/minimal-transport": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x160/pattern-deck": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x160/show-status": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x160/led-performance": {
+    "widgets": [],
+    "issues": []
+  },
+  "128x160/audio-reactor": {
+    "widgets": [
+      {
+        "label": "Left level",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 24,
+        "width": 112,
+        "height": 16
+      },
+      {
+        "label": "Right level",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 48,
+        "width": 112,
+        "height": 16
+      },
+      {
+        "label": "Beat",
+        "type": "Status Indicator",
+        "x": 8,
+        "y": 72,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Tempo",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 104,
+        "width": 112,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "128x160/diagnostics": {
+    "widgets": [
+      {
+        "label": "Free heap",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 24,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Frame rate",
+        "type": "Numeric Readout",
+        "x": 8,
+        "y": 56,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Uptime",
+        "type": "Timecode",
+        "x": 8,
+        "y": 88,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Processor load",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 120,
+        "width": 112,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "128x160/dmx-monitor": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x128/clock": {
+    "widgets": [
+      {
+        "label": "Time",
+        "type": "Text",
+        "x": 24,
+        "y": 16,
+        "width": 112,
+        "height": 40
+      },
+      {
+        "label": "Date",
+        "type": "Text",
+        "x": 24,
+        "y": 64,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Clock set",
+        "type": "Status Indicator",
+        "x": 40,
+        "y": 96,
+        "width": 80,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "160x128/power-monitor": {
+    "widgets": [
+      {
+        "label": "Volts",
+        "type": "Numeric Readout",
+        "x": 24,
+        "y": 8,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Amps",
+        "type": "Numeric Readout",
+        "x": 24,
+        "y": 48,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Watts",
+        "type": "Numeric Readout",
+        "x": 24,
+        "y": 88,
+        "width": 112,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "160x128/now-playing": {
+    "widgets": [
+      {
+        "label": "Title",
+        "type": "Text",
+        "x": 24,
+        "y": 8,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Artist",
+        "type": "Text",
+        "x": 24,
+        "y": 32,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Elapsed",
+        "type": "Timecode",
+        "x": 48,
+        "y": 56,
+        "width": 64,
+        "height": 32
+      },
+      {
+        "label": "Position",
+        "type": "Progress",
+        "x": 24,
+        "y": 96,
+        "width": 112,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "160x128/minimal-transport": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x128/pattern-deck": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x128/show-status": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x128/led-performance": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x128/audio-reactor": {
+    "widgets": [
+      {
+        "label": "Left level",
+        "type": "Value Meter",
+        "x": 24,
+        "y": 8,
+        "width": 112,
+        "height": 16
+      },
+      {
+        "label": "Right level",
+        "type": "Value Meter",
+        "x": 24,
+        "y": 32,
+        "width": 112,
+        "height": 16
+      },
+      {
+        "label": "Beat",
+        "type": "Status Indicator",
+        "x": 24,
+        "y": 56,
+        "width": 112,
+        "height": 24
+      },
+      {
+        "label": "Tempo",
+        "type": "Numeric Readout",
+        "x": 24,
+        "y": 88,
+        "width": 112,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "160x128/diagnostics": {
+    "widgets": [
+      {
+        "label": "Free heap",
+        "type": "Numeric Readout",
+        "x": 24,
+        "y": 8,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Frame rate",
+        "type": "Numeric Readout",
+        "x": 24,
+        "y": 40,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Uptime",
+        "type": "Timecode",
+        "x": 24,
+        "y": 72,
+        "width": 112,
+        "height": 32
+      },
+      {
+        "label": "Processor load",
+        "type": "Value Meter",
+        "x": 24,
+        "y": 104,
+        "width": 112,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "160x128/dmx-monitor": {
+    "widgets": [],
+    "issues": []
+  },
   "240x240/clock": {
     "widgets": [
       {
@@ -525,6 +1092,528 @@
         "y": 192,
         "width": 208,
         "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/clock": {
+    "widgets": [
+      {
+        "label": "Time",
+        "type": "Text",
+        "x": 24,
+        "y": 64,
+        "width": 192,
+        "height": 64
+      },
+      {
+        "label": "Date",
+        "type": "Text",
+        "x": 32,
+        "y": 136,
+        "width": 176,
+        "height": 32
+      },
+      {
+        "label": "Clock set",
+        "type": "Status Indicator",
+        "x": 72,
+        "y": 176,
+        "width": 96,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/power-monitor": {
+    "widgets": [
+      {
+        "label": "Volts",
+        "type": "Numeric Readout",
+        "x": 40,
+        "y": 40,
+        "width": 160,
+        "height": 48
+      },
+      {
+        "label": "Amps",
+        "type": "Numeric Readout",
+        "x": 16,
+        "y": 96,
+        "width": 208,
+        "height": 48
+      },
+      {
+        "label": "Watts",
+        "type": "Numeric Readout",
+        "x": 40,
+        "y": 152,
+        "width": 160,
+        "height": 48
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/now-playing": {
+    "widgets": [
+      {
+        "label": "Title",
+        "type": "Text",
+        "x": 48,
+        "y": 32,
+        "width": 144,
+        "height": 32
+      },
+      {
+        "label": "Artist",
+        "type": "Text",
+        "x": 24,
+        "y": 64,
+        "width": 192,
+        "height": 24
+      },
+      {
+        "label": "Elapsed",
+        "type": "Timecode",
+        "x": 16,
+        "y": 88,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Duration",
+        "type": "Timecode",
+        "x": 144,
+        "y": 88,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Position",
+        "type": "Progress",
+        "x": 16,
+        "y": 128,
+        "width": 208,
+        "height": 16
+      },
+      {
+        "label": "Previous",
+        "type": "Button",
+        "x": 40,
+        "y": 152,
+        "width": 48,
+        "height": 48
+      },
+      {
+        "label": "Play",
+        "type": "Toggle",
+        "x": 96,
+        "y": 152,
+        "width": 48,
+        "height": 48
+      },
+      {
+        "label": "Next",
+        "type": "Button",
+        "x": 152,
+        "y": 152,
+        "width": 48,
+        "height": 48
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/minimal-transport": {
+    "widgets": [
+      {
+        "label": "Track",
+        "type": "Text",
+        "x": 40,
+        "y": 40,
+        "width": 160,
+        "height": 32
+      },
+      {
+        "label": "Previous",
+        "type": "Button",
+        "x": 16,
+        "y": 80,
+        "width": 64,
+        "height": 64
+      },
+      {
+        "label": "Play",
+        "type": "Toggle",
+        "x": 88,
+        "y": 80,
+        "width": 64,
+        "height": 64
+      },
+      {
+        "label": "Next",
+        "type": "Button",
+        "x": 160,
+        "y": 80,
+        "width": 64,
+        "height": 64
+      },
+      {
+        "label": "Volume",
+        "type": "Slider",
+        "x": 40,
+        "y": 152,
+        "width": 160,
+        "height": 48
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/pattern-deck": {
+    "widgets": [
+      {
+        "label": "Collection",
+        "type": "Pattern Browser",
+        "x": 48,
+        "y": 32,
+        "width": 144,
+        "height": 72
+      },
+      {
+        "label": "Previous",
+        "type": "Button",
+        "x": 64,
+        "y": 112,
+        "width": 48,
+        "height": 48
+      },
+      {
+        "label": "Next",
+        "type": "Button",
+        "x": 128,
+        "y": 112,
+        "width": 48,
+        "height": 48
+      },
+      {
+        "label": "Shuffle",
+        "type": "Toggle",
+        "x": 64,
+        "y": 168,
+        "width": 48,
+        "height": 48
+      },
+      {
+        "label": "Auto advance",
+        "type": "Toggle",
+        "x": 128,
+        "y": 168,
+        "width": 48,
+        "height": 48
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/show-status": {
+    "widgets": [
+      {
+        "label": "Collection",
+        "type": "Pattern Browser",
+        "x": 64,
+        "y": 24,
+        "width": 112,
+        "height": 72
+      },
+      {
+        "label": "Section",
+        "type": "Text",
+        "x": 24,
+        "y": 96,
+        "width": 192,
+        "height": 24
+      },
+      {
+        "label": "Tempo",
+        "type": "Numeric Readout",
+        "x": 16,
+        "y": 120,
+        "width": 96,
+        "height": 32
+      },
+      {
+        "label": "Beat",
+        "type": "Status Indicator",
+        "x": 128,
+        "y": 120,
+        "width": 96,
+        "height": 32
+      },
+      {
+        "label": "Brightness",
+        "type": "Slider",
+        "x": 40,
+        "y": 152,
+        "width": 104,
+        "height": 48
+      },
+      {
+        "label": "Blackout",
+        "type": "Toggle",
+        "x": 152,
+        "y": 152,
+        "width": 48,
+        "height": 48
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/led-performance": {
+    "widgets": [
+      {
+        "label": "Brightness",
+        "type": "Slider",
+        "x": 48,
+        "y": 32,
+        "width": 144,
+        "height": 48
+      },
+      {
+        "label": "Speed",
+        "type": "Slider",
+        "x": 16,
+        "y": 88,
+        "width": 208,
+        "height": 48
+      },
+      {
+        "label": "Blackout",
+        "type": "Toggle",
+        "x": 32,
+        "y": 144,
+        "width": 48,
+        "height": 48
+      },
+      {
+        "label": "Freeze",
+        "type": "Toggle",
+        "x": 88,
+        "y": 144,
+        "width": 48,
+        "height": 48
+      },
+      {
+        "label": "Frame rate",
+        "type": "Numeric Readout",
+        "x": 144,
+        "y": 152,
+        "width": 64,
+        "height": 32
+      },
+      {
+        "label": "Output",
+        "type": "Status Indicator",
+        "x": 80,
+        "y": 200,
+        "width": 80,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/audio-reactor": {
+    "widgets": [
+      {
+        "label": "Left level",
+        "type": "Value Meter",
+        "x": 64,
+        "y": 24,
+        "width": 112,
+        "height": 16
+      },
+      {
+        "label": "Right level",
+        "type": "Value Meter",
+        "x": 32,
+        "y": 48,
+        "width": 176,
+        "height": 16
+      },
+      {
+        "label": "Beat",
+        "type": "Status Indicator",
+        "x": 24,
+        "y": 72,
+        "width": 88,
+        "height": 32
+      },
+      {
+        "label": "Tempo",
+        "type": "Numeric Readout",
+        "x": 128,
+        "y": 72,
+        "width": 88,
+        "height": 32
+      },
+      {
+        "label": "Sensitivity",
+        "type": "Slider",
+        "x": 16,
+        "y": 112,
+        "width": 208,
+        "height": 48
+      },
+      {
+        "label": "Noise gate",
+        "type": "Slider",
+        "x": 64,
+        "y": 168,
+        "width": 112,
+        "height": 48
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/diagnostics": {
+    "widgets": [
+      {
+        "label": "Free heap",
+        "type": "Numeric Readout",
+        "x": 32,
+        "y": 48,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Frame rate",
+        "type": "Numeric Readout",
+        "x": 128,
+        "y": 48,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Uptime",
+        "type": "Timecode",
+        "x": 16,
+        "y": 88,
+        "width": 96,
+        "height": 32
+      },
+      {
+        "label": "Frames",
+        "type": "Numeric Readout",
+        "x": 128,
+        "y": 88,
+        "width": 96,
+        "height": 32
+      },
+      {
+        "label": "Link",
+        "type": "Status Indicator",
+        "x": 16,
+        "y": 128,
+        "width": 96,
+        "height": 24
+      },
+      {
+        "label": "Card",
+        "type": "Status Indicator",
+        "x": 128,
+        "y": 128,
+        "width": 96,
+        "height": 24
+      },
+      {
+        "label": "Processor load",
+        "type": "Value Meter",
+        "x": 24,
+        "y": 160,
+        "width": 192,
+        "height": 16
+      },
+      {
+        "label": "Temperature",
+        "type": "Value Meter",
+        "x": 40,
+        "y": 184,
+        "width": 160,
+        "height": 16
+      },
+      {
+        "label": "Message",
+        "type": "Text",
+        "x": 64,
+        "y": 24,
+        "width": 112,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "240x240-round/dmx-monitor": {
+    "widgets": [
+      {
+        "label": "Universe",
+        "type": "Numeric Readout",
+        "x": 48,
+        "y": 32,
+        "width": 64,
+        "height": 32
+      },
+      {
+        "label": "Frame rate",
+        "type": "Numeric Readout",
+        "x": 128,
+        "y": 32,
+        "width": 64,
+        "height": 32
+      },
+      {
+        "label": "Signal",
+        "type": "Status Indicator",
+        "x": 24,
+        "y": 72,
+        "width": 88,
+        "height": 40
+      },
+      {
+        "label": "Colour",
+        "type": "Colour Swatch",
+        "x": 128,
+        "y": 72,
+        "width": 88,
+        "height": 40
+      },
+      {
+        "label": "Channel 1",
+        "type": "Value Meter",
+        "x": 16,
+        "y": 120,
+        "width": 208,
+        "height": 16
+      },
+      {
+        "label": "Channel 2",
+        "type": "Value Meter",
+        "x": 16,
+        "y": 144,
+        "width": 208,
+        "height": 16
+      },
+      {
+        "label": "Channel 3",
+        "type": "Value Meter",
+        "x": 32,
+        "y": 168,
+        "width": 176,
+        "height": 16
+      },
+      {
+        "label": "Channel 4",
+        "type": "Value Meter",
+        "x": 48,
+        "y": 192,
+        "width": 144,
+        "height": 16
       }
     ],
     "issues": []

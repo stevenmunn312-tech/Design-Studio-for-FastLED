@@ -560,7 +560,9 @@ addresses all of it; the fact changes only where a layout puts things.
 - `npm run gen:display-sheets` paints over what the bezel covers on a round
   sheet, so the sheet shows what is seen.
 - Not covered: touch regions (`transportTouchRegions` takes no `round`; no
-  round panel with a touch layer is catalogued) and custom screens.
+  round panel with a touch layer is catalogued). A custom screen has round
+  templates ([custom screens](custom-screens.md)), and nothing checks a
+  hand-placed widget against the circle.
 
 ## Names longer than their row
 

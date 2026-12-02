@@ -72,6 +72,7 @@ import {
 import {
   applyDisplayTemplate,
   displayTemplatesForSource,
+  templateComposition,
   type DisplayTemplate,
   displayTemplate,
   type DisplayTemplateId,
@@ -269,7 +270,14 @@ export default function DisplayEditor() {
   const sourceLabel = useGraphStore((state) => (displayId
     ? documentDisplaySourceLabel(displayId, rootGraphNodes(state), rootGraphEdges(state))
     : ''))
-  const templates = displayTemplatesForSource(sourceKind)
+  // A round glass is a fact of the panel's part, not of the drawing.
+  const roundGlass = useGraphStore((state) => {
+    const panel = displayId ? panelsShowingDocument(displayId, rootGraphNodes(state))[0] : undefined
+    return Boolean(panel && mountedPanelGeometry(panel.data.properties)?.controller.round)
+  })
+  const templates = displayTemplatesForSource(sourceKind, persisted
+    ? { ...persisted.designSize, round: roundGlass }
+    : undefined)
   const viewportRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const [draft, setDraft] = useState<DisplayDocument | null>(persisted ?? null)
@@ -496,7 +504,7 @@ export default function DisplayEditor() {
   const insertTemplate = (id: DisplayTemplateId) => {
     const template = displayTemplate(id)
     if (!template) return
-    const next = applyDisplayTemplate(document, id, controlThemeId, currentScreenId)
+    const next = applyDisplayTemplate(document, id, controlThemeId, currentScreenId, roundGlass)
     const added = next.widgets.slice(document.widgets.length)
     const placed = `${template.label} template inserted with ${added.length} widgets. ${validationAnnouncement(displayLayoutIssues(next, 'touch-tft', densityLimits))}`
     commit(next, placed)
@@ -570,7 +578,7 @@ export default function DisplayEditor() {
         />
       )}
       <span>{template.label}</span>
-      <small>{template.widgets.length} widgets</small>
+      <small>{(templateComposition(template, document.designSize.width, document.designSize.height, roundGlass) ?? template.widgets).length} widgets</small>
     </button>
   )
 
@@ -818,7 +826,7 @@ export default function DisplayEditor() {
       : orientation === '0'
         ? { width: shortEdge, height: longEdge }
         : { width: longEdge, height: shortEdge }
-    const resized = resizeDisplayDocument(document, designSize, orientation)
+    const resized = resizeDisplayDocument(document, designSize, orientation, mounted?.controller.round)
     const background = resized.theme.background
     const [category, themeId] = background.kind === 'image' ? background.assetId.split(':') : []
     const matchingBackground = category === 'background' && themeId
@@ -1317,6 +1325,8 @@ export default function DisplayEditor() {
                 ...editorVariables(document),
                 width: document.designSize.width,
                 height: document.designSize.height,
+                // What the bezel of a round glass leaves in view.
+                ...(roundGlass ? { borderRadius: '50%' } : {}),
                 transform: `scale(${zoom})`,
               }}
               onPointerDown={() => select(null)}
