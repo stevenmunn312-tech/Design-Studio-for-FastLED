@@ -402,7 +402,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     for (const line of protectedSwitchPinSetupCpp(emit)) pinSetupLines.add(line)
     for (const line of protectedSwitchLoopCpp(emit)) ln(line)
   },
-  InfoDisplay({ node, id, p, ln, ledStatusEmit, bootTitle, bootDevice, incoming, nodeMap, intProp, boolExpr, setupLines, infoDisplays, boardLink }) {
+  InfoDisplay({ node, id, p, ln, ledStatusEmit, bootTitle, bootDevice, incoming, nodeMap, intProp, boolExpr, setupLines, infoDisplays, boardLink, i2cBusSelect }) {
     // One content input, and a normal sketch has exactly one source it can
     // answer for: an RTC. A player or a slideshow plugged in here builds a
     // different generator, which validation reports before upload; the
@@ -455,6 +455,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       durationExpr: field('duration') ?? '0.0f',
       dateTimeExpr: clockExpr,
       boot: { project: bootTitle, device: bootDevice },
+      ...(transport === 'i2c' ? { busSelect: i2cBusSelect(node) ?? undefined } : {}),
     }
     infoDisplays.push(emit)
     for (const line of infoDisplaySetupCpp(emit)) setupLines.push(line)

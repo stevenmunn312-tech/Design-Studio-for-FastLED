@@ -362,6 +362,14 @@ export interface PartGpioExpanderSpec {
   defaultI2cAddress: number
 }
 
+/** An I2C multiplexer: other I2C parts are wired to its channels. */
+export interface PartI2cMultiplexerSpec {
+  device: string
+  /** Every address the board's strap can select, as numbers. */
+  i2cAddresses: number[]
+  defaultI2cAddress: number
+}
+
 /** An external ADC on the I2C bus: analog parts are wired to its inputs. */
 export interface PartAdcExpanderSpec {
   device: string
@@ -963,6 +971,8 @@ export interface PartCatalogueEntry {
   gpioExpander?: PartGpioExpanderSpec
   /** Present exactly on external ADC boards. */
   adcExpander?: PartAdcExpanderSpec
+  /** Present exactly on I2C multiplexer boards. */
+  i2cMultiplexer?: PartI2cMultiplexerSpec
   /** Present exactly on buzzer modules. */
   buzzer?: PartBuzzerSpec
   /** Present exactly on four-wire PWM fans. */

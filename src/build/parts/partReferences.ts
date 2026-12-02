@@ -1,7 +1,7 @@
 // Reserved shapes for a pin or an I2C bus that belongs to another part.
 //
-// A later release adds GPIO expanders (MCP23017, PCF8574) and I2C multiplexers
-// (TCA9548A), and a part wired to one names a pin or a bus on that part instead
+// GPIO expanders (MCP23017, PCF8574) and I2C multiplexers (TCA9548A) came
+// after 1.0.0, and a part wired to one names a pin or a bus on that part instead
 // of on the controller. The v1.0.0 save format has to carry those references
 // before the part that resolves them exists, so a project written by a later
 // version opens here unchanged and is refused cleanly rather than read as
@@ -17,10 +17,10 @@
 //   an I2C bus  (absent) | { part: <nodeId>, channel: <number> }
 //
 // v1.0.0 to 1.0.5 resolve neither object. They keep them, report them, and block
-// Upload on them. Since then a pin on a GPIO expander or an external ADC is
-// resolved for the parts each may carry (state/peripherals/gpioExpander.ts,
-// adcExpander.ts); every other pin
-// reference, and every bus reference, is still kept, reported and blocked.
+// Upload on them. Since then a pin on a GPIO expander or an external ADC, and
+// a bus behind an I2C multiplexer, is resolved for the parts each may carry
+// (state/peripherals/gpioExpander.ts, adcExpander.ts, i2cMultiplexer.ts); every
+// other reference is still kept, reported and blocked.
 
 /** A pin on another node: an expander's port, not a controller GPIO. */
 export interface PartPinRef {

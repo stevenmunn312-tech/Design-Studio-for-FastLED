@@ -784,6 +784,16 @@ Unless a future row says otherwise, treat the following as experimental:
   A/B/ground run). The firmware sends the same one-wire signal either way. No
   long-run bench pass has been recorded, so the manufacturer's 1000 ft
   (304.8 m) figure is a datasheet number here, not a validated one.
+- **I2C Multiplexer (TCA9548A, PCA9548A, TCA9546A).** Ordinary sketches only.
+  Covered by unit and codegen tests and by a local ESP32 compile; no chip has
+  been run. The bench row needs a TCA9548A board on the I2C bus with two
+  VL53L0X sensors, both left at 0x29 with no shutdown pin wired, on channels 0
+  and 1, and an SSD1306 OLED on channel 2. Confirm each Distance Sensor node
+  follows its own sensor and not the other, that the OLED draws its startup
+  cards and then its content, and that unplugging one sensor leaves the other
+  and the OLED working. Then add a second OLED at the same address on channel
+  3 and confirm each shows its own content. Record the board, FQBN,
+  multiplexer part, its address and the I2C speed set on the Board.
 - **ADC Expander (ADS1115, ADS1015).** Ordinary sketches only. Covered by unit
   and codegen tests and by a local ESP32 compile; no chip has been read. The
   bench row needs an ADS1115 board on the I2C bus, powered from 3.3 V, with a

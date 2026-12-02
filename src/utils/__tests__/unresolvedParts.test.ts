@@ -128,7 +128,11 @@ describe('a pin or bus on another part', () => {
     const strip = findDeployBlockingErrors([node('strip', 'MatrixOutput', { dataPin: { part: 'exp1', pin: 4 } })], [])
     expect(strip.some((message) => message.includes("uses a pin on another part, which this version can't wire yet") && message.includes('dataPin'))).toBe(true)
     const bus = findDeployBlockingErrors([busNode()], [])
-    expect(bus.some((message) => message.includes("uses an I2C bus on another part, which this version can't wire yet"))).toBe(true)
+    // A part a multiplexer may carry is told what is wrong with its channel.
+    expect(bus.some((message) => message.includes('is on an I2C multiplexer that is not on this board'))).toBe(true)
+    // Any other part naming a bus is one this version cannot wire.
+    const clock = findDeployBlockingErrors([node('clock', 'RtcModule', { i2cBus: { part: 'mux1', channel: 2 } })], [])
+    expect(clock.some((message) => message.includes("uses an I2C bus on another part, which this version can't wire yet"))).toBe(true)
   })
 
   it('disables Upload with the reason named first, before the general count', () => {
@@ -144,7 +148,9 @@ describe('a pin or bus on another part', () => {
   it('explains it in Graph Health', () => {
     const cards = buildGraphDiagnostics([gpioNode(), busNode(), node('out', 'MatrixOutput')], [])
     expect(cards.find((card) => card.id === 'relay-gpio-expander-missing-in1Pin')).toMatchObject({ severity: 'error', category: 'pins', propertyKey: 'in1Pin' })
-    expect(cards.find((card) => card.id === 'temp-part-bus')).toMatchObject({ severity: 'error', nodeIds: ['temp'] })
+    expect(cards.find((card) => card.id === 'temp-i2c-multiplexer-missing')).toMatchObject({ severity: 'error', nodeIds: ['temp'] })
+    const held = buildGraphDiagnostics([node('clock', 'RtcModule', { i2cBus: { part: 'mux1', channel: 2 } }), node('out', 'MatrixOutput')], [])
+    expect(held.find((card) => card.id === 'clock-part-bus')).toMatchObject({ severity: 'error', nodeIds: ['clock'] })
   })
 
   it('never claims the reference as a pin, nor the default I2C pair for a bus on a mux', () => {

@@ -372,3 +372,9 @@ def test_an_external_adc_is_format_two(importer):
     block = {"device": "ADS1115", "i2cAddresses": [72], "defaultI2cAddress": 72}
     assert importer.required_manifest_version({"adcExpander": block}) == 2
     assert "adcExpander" in importer.OVERLAY_BLOCKS
+
+
+def test_an_i2c_multiplexer_is_format_two(importer):
+    block = {"device": "TCA9548A", "i2cAddresses": [112], "defaultI2cAddress": 112}
+    assert importer.required_manifest_version({"i2cMultiplexer": block}) == 2
+    assert "i2cMultiplexer" in importer.OVERLAY_BLOCKS

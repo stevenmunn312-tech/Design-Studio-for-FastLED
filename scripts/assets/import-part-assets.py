@@ -142,7 +142,7 @@ def required_manifest_version(manifest: dict) -> int:
     environment = manifest.get("environmentSensor")
     if isinstance(environment, dict) and ("humidityMinPercent" not in environment or "pressureMinHpa" not in environment):
         return 2
-    if "touchElectrode" in manifest or "pwmLedLoad" in manifest or "dmxFixture" in manifest or "gpioExpander" in manifest or "adcExpander" in manifest:
+    if "touchElectrode" in manifest or "pwmLedLoad" in manifest or "dmxFixture" in manifest or "gpioExpander" in manifest or "adcExpander" in manifest or "i2cMultiplexer" in manifest:
         return 2
     distance = manifest.get("distanceSensor")
     if isinstance(distance, dict) and distance.get("interface") != "I2C":
@@ -168,7 +168,7 @@ OVERLAY_FIELDS = (
     # manifest test.
     *("microphone", "lineInput", "i2sAudio", "powerAmp", "sdCard", "rtc", "uartPlayer", "rs485", "midiDin",
       "motionSensor", "keypad", "irReceiver", "tftPanel", "levelShifter", "ledOutput", "button", "potentiometer",
-      "touchElectrode", "pwmLedLoad", "dmxFixture", "gpioExpander", "adcExpander"),
+      "touchElectrode", "pwmLedLoad", "dmxFixture", "gpioExpander", "adcExpander", "i2cMultiplexer"),
 )
 # Each overlay-held block maps to the keys it may hold; the app's manifest
 # validator (blockSpecs.ts) checks the values. A part.json that also carries
@@ -192,6 +192,7 @@ OVERLAY_BLOCKS = {
     "dmxFixture": ("channels", "watts"),
     "gpioExpander": ("device", "i2cAddresses", "defaultI2cAddress"),
     "adcExpander": ("device", "i2cAddresses", "defaultI2cAddress"),
+    "i2cMultiplexer": ("device", "i2cAddresses", "defaultI2cAddress"),
     "potentiometer": ("resistanceOhms", "taper", "travel"),
     "tftPanel": ("colorOrder", "mirroredColumns", "invert", "columnOffset", "rowOffset"),
     "levelShifter": ("device", "packageName", "channels", "supplyMinV", "supplyMaxV", "inputHighMinV",

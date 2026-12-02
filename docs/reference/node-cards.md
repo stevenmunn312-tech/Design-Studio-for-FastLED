@@ -1443,3 +1443,9 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 ![ADC Expander node](../../public/node-cards/adc-expander.svg)
 
 ![ADC Expander example graph](../../public/node-cards/graphs/adc-expander.svg)
+
+### I2C Multiplexer
+
+![I2C Multiplexer node](../../public/node-cards/i2c-multiplexer.svg)
+
+![I2C Multiplexer example graph](../../public/node-cards/graphs/i2c-multiplexer.svg)

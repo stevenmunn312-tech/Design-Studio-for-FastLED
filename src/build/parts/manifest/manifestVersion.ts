@@ -57,6 +57,9 @@ export function requiredManifestVersion(manifest: Record<string, unknown>): Requ
   if (manifest.pwmLedLoad !== undefined) {
     return { version: 2, reason: 'pwmLedLoad: earlier versions read every Power Switch part as a switch board' }
   }
+  if (manifest.i2cMultiplexer !== undefined) {
+    return { version: 2, reason: 'i2cMultiplexer: earlier versions have no part type for it' }
+  }
   if (manifest.adcExpander !== undefined) {
     return { version: 2, reason: 'adcExpander: earlier versions have no part type for it' }
   }

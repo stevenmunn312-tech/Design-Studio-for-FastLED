@@ -369,6 +369,15 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
         : null
     },
   },
+  I2cMultiplexer: {
+    keys: ['sdaPin', 'sclPin'],
+    fromProfile: (profile) => {
+      const defaults = profileI2cDefault(profile)
+      return defaults
+        ? { sdaPin: defaults.sda.arduinoPin, sclPin: defaults.scl.arduinoPin }
+        : null
+    },
+  },
   AdcExpander: {
     keys: ['sdaPin', 'sclPin'],
     fromProfile: (profile) => {

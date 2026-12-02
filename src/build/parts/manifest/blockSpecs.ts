@@ -7,6 +7,7 @@ import { KEYPAD_MAX_COLUMNS, KEYPAD_MAX_ROWS } from './keypadBlock'
 import { PWM_LED_LOAD_CHANNELS, PWM_LED_LOAD_SUPPLY_VOLTS } from './pwmLedLoadBlock'
 import { GPIO_EXPANDER_DEVICES } from './gpioExpanderBlock'
 import { ADC_EXPANDER_DEVICES } from './adcExpanderBlock'
+import { I2C_MULTIPLEXER_DEVICES } from './i2cMultiplexerBlock'
 import { DMX_FIXTURE_LABEL_MAX_LENGTH, DMX_FIXTURE_MAX_CHANNELS, DMX_FIXTURE_ROLES } from './dmxFixtureBlock'
 import { arr, bool, int, nullable, num, obj, oneOf, opt, record, str, tuple, type FieldSpec } from './fieldSpec'
 
@@ -192,6 +193,11 @@ export const PART_BLOCK_SPECS = {
   // An external ADC: the chip its board carries and the addresses its strap reaches.
   adcExpander: obj({
     device: oneOf(...ADC_EXPANDER_DEVICES),
+    ...i2cAddresses,
+  }),
+  // An I2C multiplexer: the chip its board carries and the addresses its strap reaches.
+  i2cMultiplexer: obj({
+    device: oneOf(...I2C_MULTIPLEXER_DEVICES),
     ...i2cAddresses,
   }),
   buzzer: obj({

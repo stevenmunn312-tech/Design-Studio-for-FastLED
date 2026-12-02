@@ -70,6 +70,9 @@ import { buttonRead } from '../state/peripherals/button'
 import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
+  I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelRef, muxChannelUses,
+} from '../state/peripherals/i2cMultiplexer'
+import {
   ADC_EXPANDER_NODE_TYPE, ADC_REFERENCE_VOLTS, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
 } from '../state/peripherals/adcExpander'
 import {
@@ -159,7 +162,7 @@ export function boardPinLabelForUse(
 
 export interface HardwareManifestItem {
   id: string
-  kind: 'controller' | 'matrix-output' | 'mic-input' | 'line-input' | 'rtc-input' | 'sd-card' | 'amplifier' | 'button-input' | 'touch-button-input' | 'pot-input' | 'encoder-input' | 'motion-input' | 'digital-sensor-input' | 'analog-sensor-input' | 'light-input' | 'environment-input' | 'temperature-input' | 'distance-input' | 'joystick-input' | 'keypad-input' | 'motion-vector-input' | 'touch-pad-input' | 'ir-input' | 'relay-output' | 'power-switch-output' | 'contactor' | 'buzzer-output' | 'cooling-fan-output' | 'pwm-driver-output' | 'gpio-expander' | 'adc-expander' | 'darlington-driver-output' | 'pd-trigger' | 'power-monitor-input' | 'presence-input' | 'dmx-input' | 'midi-input' | 'ethernet' | 'power-supply' | 'power-converter' | 'battery-pack' | 'battery-module' | 'segment-display' | 'info-display' | 'transport-display' | 'unsupported'
+  kind: 'controller' | 'matrix-output' | 'mic-input' | 'line-input' | 'rtc-input' | 'sd-card' | 'amplifier' | 'button-input' | 'touch-button-input' | 'pot-input' | 'encoder-input' | 'motion-input' | 'digital-sensor-input' | 'analog-sensor-input' | 'light-input' | 'environment-input' | 'temperature-input' | 'distance-input' | 'joystick-input' | 'keypad-input' | 'motion-vector-input' | 'touch-pad-input' | 'ir-input' | 'relay-output' | 'power-switch-output' | 'contactor' | 'buzzer-output' | 'cooling-fan-output' | 'pwm-driver-output' | 'gpio-expander' | 'adc-expander' | 'i2c-multiplexer' | 'darlington-driver-output' | 'pd-trigger' | 'power-monitor-input' | 'presence-input' | 'dmx-input' | 'midi-input' | 'ethernet' | 'power-supply' | 'power-converter' | 'battery-pack' | 'battery-module' | 'segment-display' | 'info-display' | 'transport-display' | 'unsupported'
   title: string
   subtitle: string
   sourceNodeId?: string
@@ -206,6 +209,7 @@ const BUILD_DIAGRAM_SUPPORTED_NODE_TYPES = new Set([
   'RtcModule',
   'GpioExpander',
   'AdcExpander',
+  'I2cMultiplexer',
   'SDCard',
   'Amplifier',
   'PowerAmplifier',
@@ -480,6 +484,8 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
         // none of the three. Reserving all seven would hold five pins the
         // sketch never drives and hand the next part a bus it should share.
         if (oledTransportForProps(props) === 'i2c') {
+          // On a multiplexer channel or another part's pins, it claims none of the controller's.
+          if (usesOffBoardI2cBus(props)) break
           push(node, `${baseLabel} SDA`, 'sdaPin', props.sdaPin)
           push(node, `${baseLabel} SCL`, 'sclPin', props.sclPin)
           break
@@ -655,6 +661,7 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
       case 'RtcModule':
       case 'GpioExpander':
       case 'AdcExpander':
+      case 'I2cMultiplexer':
         pushI2c(node, baseLabel, props)
         break
       case 'SDCard':
@@ -922,6 +929,16 @@ function buildStereoVuMeterItems(
 /** A lux chip as people call it: the BH1750FVI is the BH1750. */
 function luxChipName(device: string | undefined): string {
   return !device || device === 'BH1750FVI' ? 'BH1750' : device
+}
+
+/**
+ * Whether an I2C part has its bus: both lines on controller pins, or a channel
+ * of an I2C multiplexer, which claims no controller pin
+ * (state/peripherals/i2cMultiplexer.ts). Validation judges the channel itself.
+ */
+function hasI2cPair(pins: readonly HardwarePinUse[], node: StudioNode): boolean {
+  if (muxChannelRef(node.data.properties as Record<string, unknown>)) return true
+  return pins.some((pin) => pin.propertyKey === 'sdaPin') && pins.some((pin) => pin.propertyKey === 'sclPin')
 }
 
 function buildPeripheralItem(node: StudioNode, kind: HardwareManifestItem['kind'], subtitle: string, pinUses: HardwarePinUse[]): HardwareManifestItem {
@@ -1428,8 +1445,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const spec = pwmDriverSpec(partId)
         if (!spec) return unknownPartItem(node, 'pwm-driver-output', pins)
         const address = pwmDriverAddress(props)
-        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin')
-          && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const wired = hasI2cPair(pins, node)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this PWM driver.`]),
           ...(address === null ? [`${String(props.i2cAddress)} is not an address this PCA9685 can be set to.`] : []),
@@ -1619,8 +1635,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const spec = powerMonitorSpec(partId)
         if (!spec) return unknownPartItem(node, 'power-monitor-input', pins)
         const address = powerMonitorAddress(props)
-        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin')
-          && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const wired = hasI2cPair(pins, node)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this monitor.`]),
           ...(address === null ? [`${String(props.i2cAddress)} is not an address this board's jumpers can select.`] : []),
@@ -1648,8 +1663,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const spec = environmentSensorSpec(partId)
         if (!spec) return unknownPartItem(node, 'environment-input', pins)
         const address = environmentAddress(props)
-        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin')
-          && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const wired = hasI2cPair(pins, node)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this sensor.`]),
           ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${spec.device} can select.`] : []),
@@ -1695,8 +1709,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const spec = motionVectorSpec(partId)
         if (!spec) return unknownPartItem(node, 'motion-vector-input', pins)
         const address = motionVectorAddress(props)
-        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin')
-          && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const wired = hasI2cPair(pins, node)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this sensor.`]),
           ...(address === null ? [`${String(props.i2cAddress)} is not an address this MPU-6050 can select.`] : []),
@@ -1719,8 +1732,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const partId = String(props.partId ?? MPR121_PART_ID)
         const entry = partById(partId)
         const address = touchPadAddress(props)
-        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin')
-          && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const wired = hasI2cPair(pins, node)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this touch controller.`]),
           ...(address === null ? [`${String(props.i2cAddress)} is not an address this MPR121 can select.`] : []),
@@ -1774,7 +1786,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const transport = distanceSensorTransport(partId)
         if (transport === 'i2c') {
           const address = distanceSensorAddress(props)
-          const i2cWired = pins.some((pin) => pin.propertyKey === 'sdaPin') && pins.some((pin) => pin.propertyKey === 'sclPin')
+          const i2cWired = hasI2cPair(pins, node)
           return {
             ...buildPeripheralItem(node, 'distance-input', entry?.label ?? `${spec.device} distance sensor`, pins),
             title: entry?.label ?? nodeLabel(node),
@@ -1863,12 +1875,42 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         if (!spec) return unknownPartItem(node, 'rtc-input', pins)
         return {
           ...buildPeripheralItem(node, 'rtc-input', rtcSubtitle(spec), pins),
-          supported: pins.some((pin) => pin.propertyKey === 'sdaPin')
-            && pins.some((pin) => pin.propertyKey === 'sclPin'),
+          supported: hasI2cPair(pins, node),
           facts: { partId },
           reasons: pins.length === 2
             ? undefined
             : [`${physicalBoard?.label ?? 'The selected board'} does not have complete RTC SDA/SCL properties.`],
+        }
+      }
+      case I2C_MULTIPLEXER_NODE_TYPE: {
+        // Two bus lines to the controller. The parts on its channels are listed as facts.
+        const props = node.data.properties as Record<string, unknown>
+        const partId = String(props.partId ?? '')
+        const chip = i2cMultiplexerChip(props)
+        if (!chip) return unknownPartItem(node, 'i2c-multiplexer', pins)
+        const address = i2cMultiplexerAddress(props)
+        const wired = hasI2cPair(pins, node)
+        const behind = muxChannelUses(nodes).filter((use) => use.muxId === node.id)
+        const channels = [...new Set(behind.map((use) => use.channel))].sort((left, right) => left - right)
+        const reasons = [
+          ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this multiplexer.`]),
+          ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${chip.device} can be set to.`] : []),
+        ]
+        return {
+          ...buildPeripheralItem(node, 'i2c-multiplexer', partById(partId)?.label ?? 'I2C multiplexer', pins),
+          title: partById(partId)?.label ?? nodeLabel(node),
+          supported: wired && address !== null,
+          facts: {
+            partId,
+            device: chip.device,
+            i2cAddress: address === null ? String(props.i2cAddress ?? '') : formatI2cMultiplexerAddress(address),
+            channels: `${channels.length} of ${chip.channels} in use`,
+            ...Object.fromEntries(channels.map((channel) => [`channel${channel}`, behind
+              .filter((use) => use.channel === channel)
+              .map((use) => { const user = nodes.find((entry) => entry.id === use.nodeId); return user ? nodeLabel(user) : use.nodeId })
+              .join(', ')])),
+          },
+          reasons: reasons.length > 0 ? reasons : undefined,
         }
       }
       case ADC_EXPANDER_NODE_TYPE: {
@@ -1878,7 +1920,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const chip = adcExpanderChip(props)
         if (!chip) return unknownPartItem(node, 'adc-expander', pins)
         const address = adcExpanderAddress(props)
-        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin') && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const wired = hasI2cPair(pins, node)
         const taken = adcChannelUses(nodes).filter((use) => use.adcId === node.id)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this ADC.`]),
@@ -1909,7 +1951,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const chip = gpioExpanderChip(props)
         if (!chip) return unknownPartItem(node, 'gpio-expander', pins)
         const address = gpioExpanderAddress(props)
-        const wired = pins.some((pin) => pin.propertyKey === 'sdaPin') && pins.some((pin) => pin.propertyKey === 'sclPin')
+        const wired = hasI2cPair(pins, node)
         const taken = expanderPinUses(nodes).filter((use) => use.expanderId === node.id)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this expander.`]),

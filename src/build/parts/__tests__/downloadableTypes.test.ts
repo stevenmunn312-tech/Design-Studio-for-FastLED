@@ -89,6 +89,16 @@ const UNBUNDLED_BASES: Record<string, PartManifest[]> = {
       adcExpander: { device: 'ADS1015', i2cAddresses: [0x48], defaultI2cAddress: 0x48 },
     }),
   ],
+  I2cMultiplexer: [
+    baseManifest('base-tca9548a-board', 'I2cMultiplexer', {
+      pinLabelsLeftToRight: ['VIN', 'GND', 'SDA', 'SCL'],
+      i2cMultiplexer: { device: 'TCA9548A', i2cAddresses: [0x70, 0x71], defaultI2cAddress: 0x70 },
+    }),
+    baseManifest('base-tca9546a-board', 'I2cMultiplexer', {
+      pinLabelsLeftToRight: ['VIN', 'GND', 'SDA', 'SCL'],
+      i2cMultiplexer: { device: 'TCA9546A', i2cAddresses: [0x70], defaultI2cAddress: 0x70 },
+    }),
+  ],
   GpioExpander: [
     baseManifest('base-mcp23017-board', 'GpioExpander', {
       pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'],

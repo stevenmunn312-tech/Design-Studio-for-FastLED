@@ -134,6 +134,8 @@ export interface SketchEmitContext {
   customDisplaySamples: string[]
   customDisplayPublication: string[]
   pinSetupLines: Set<string>
+  /** The statement that opens a part's I2C multiplexer channel, or null for a part on the controller's own bus. */
+  i2cBusSelect: (node: StudioNode) => string | null
   irNodes: IrRemoteProjectNode[]
   /** The DIN-mode MIDI nodes the one jack reader serves, collected as each is emitted. */
   midiDinReaders: MidiDinReader[]

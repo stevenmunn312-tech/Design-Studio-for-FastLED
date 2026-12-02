@@ -2,6 +2,7 @@
 // environment, light and distance sensors, accel & gyro, touch pad and PWM
 // driver. The bus fails the same few ways whatever sits on it.
 
+import { usesOffBoardI2cBus } from '../../../build/parts/partReferences'
 import type { StudioNode } from '../../graphStore'
 import { collectPinUses } from '../../../build/hardwareManifest'
 import { i2cAddressFor, formatI2cAddress } from '../../../build/pins/busTopology'
@@ -22,8 +23,14 @@ function i2cPins(node: StudioNode, board?: StudioNode): { sda?: number; scl?: nu
   }
 }
 
-/** Whether the part, as configured, sits on the I2C bus. */
+/** A part behind an I2C multiplexer: on a bus the scan, which opens no channel, cannot reach. */
+function behindMultiplexer(part: DebugPart): boolean {
+  return usesOffBoardI2cBus(part.data.properties as Record<string, unknown> | undefined)
+}
+
+/** Whether the part, as configured, sits on the controller's I2C bus. */
 export function onI2c(part: DebugPart): boolean {
+  if (behindMultiplexer(part)) return false
   if (!SOMETIMES_I2C.has(part.data.nodeType)) return true
   return i2cPins(part as StudioNode).sda !== undefined
 }
@@ -31,7 +38,7 @@ export function onI2c(part: DebugPart): boolean {
 /** The opposite, for profiles that cover a node type's non-I2C modules: true
  *  for types that are never on I2C at all. */
 export function offI2c(part: DebugPart): boolean {
-  return !SOMETIMES_I2C.has(part.data.nodeType) || !onI2c(part)
+  return !SOMETIMES_I2C.has(part.data.nodeType) || (!onI2c(part) && !behindMultiplexer(part))
 }
 
 function addressLabel(ctx: DebugContext): string {
@@ -105,7 +112,7 @@ const I2C_SCAN_PROBE: DebugProbe = {
 export const I2C_PROFILE: DebugProfile = {
   nodeTypes: [
     'InfoDisplay', 'RtcModule', 'EnvironmentInput', 'LightInput',
-    'DistanceInput', 'MotionVectorInput', 'TouchPadInput', 'PwmDriverOutput', 'GpioExpander', 'AdcExpander',
+    'DistanceInput', 'MotionVectorInput', 'TouchPadInput', 'PwmDriverOutput', 'GpioExpander', 'AdcExpander', 'I2cMultiplexer',
   ],
   applies: onI2c,
   probe: I2C_SCAN_PROBE,

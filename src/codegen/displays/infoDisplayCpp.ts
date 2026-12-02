@@ -417,6 +417,12 @@ export interface InfoDisplayEmit {
   mosiPin: number
   /** I2C only. The pins are the sketch's shared bus, not this panel's. */
   address: number
+  /**
+   * I2C only: the statement that opens this panel's multiplexer channel
+   * (codegen/peripherals/i2cMultiplexerCpp.ts), run ahead of its begin and of
+   * each startup card. The sketch puts it ahead of the loop lines itself.
+   */
+  busSelect?: string
   columnOffset: number
   /** Segment-remap and COM-scan commands for the mounted rotation. */
   segmentRemap: number
@@ -529,7 +535,7 @@ export function infoDisplaySetupCpp(display: InfoDisplayEmit): string[] {
         `${display.columnOffset}, ${rotation});`,
     ]
 
-  return begin
+  return display.busSelect ? [`  ${display.busSelect}`, ...begin] : begin
 }
 
 export interface InfoDisplayStage {
@@ -561,6 +567,7 @@ export function infoDisplayStageCpp(display: InfoDisplayEmit, stage: InfoDisplay
   return [
     `  { // Info Display stage ${stage.step}/${stage.total}`,
     `    char _oledBuf_${display.id}[40];`,
+    ...(display.busSelect ? [`    ${display.busSelect}`] : []),
     `    _oledClear(_oled_${display.id});`,
     ...infoBootDrawCpp(
       display,

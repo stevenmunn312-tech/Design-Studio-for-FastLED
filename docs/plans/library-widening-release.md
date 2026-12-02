@@ -303,9 +303,44 @@ Not done in E2:
 - Show and music-player builds; a drawn wire in the Build Diagram.
 - Nothing is bench verified.
 
-**E3 (TCA9548A): not started.** The larger piece: `busTopology.ts` needs
-downstream buses with their own address space, and every I2C driver needs its
-channel selected first.
+**E3, the I2C multiplexer: done.**
+
+- Part type `I2cMultiplexer`, block `i2cMultiplexer` (`device`,
+  `i2cAddresses`, `defaultI2cAddress`), chips TCA9548A, PCA9548A and the
+  four-channel TCA9546A (`src/build/parts/manifest/i2cMultiplexerBlock.ts`).
+  Format 2. None bundled.
+- A portless bench part on the I2C bus
+  (`src/state/peripherals/i2cMultiplexer.ts`). A part on a channel names it as
+  `{ part, channel }` in `i2cBus`, the shape reserved in 1.0.0, and claims no
+  controller pin. `MUX_CONSUMERS` lists what may: an I2C OLED, Environment
+  Sensor, lux Light Sensor, laser Distance Sensor, Accel & Gyro, Touch Pad and
+  Power Monitor.
+- Firmware (`src/codegen/peripherals/i2cMultiplexerCpp.ts`): one helper,
+  `_i2cBus(address, channel)`, opens that channel and closes every channel of
+  every other multiplexer. The generator puts it ahead of a part's setup lines
+  and at the head of its loop lines, so no driver was changed. It remembers
+  each chip's state and writes only on a change.
+- The downstream buses are not in `busTopology.ts`: a part on a channel
+  claims no pin, so the pin-derived bus walk never sees it. The validator
+  judges channel addresses itself: two parts on one channel and address, and
+  a part behind a multiplexer sharing an address with one in front of it.
+  Laser distance sensors group by channel, so two on two channels need no
+  shutdown pin.
+- The Hardware tab shows an I2C bus row on a part that may sit on a channel
+  once the bench has a multiplexer (`I2cBusPicker.tsx`), and hides the part's
+  SDA and SCL rows while it is on one.
+
+Not done in E3:
+
+- A clock, PWM driver, GPIO expander, external ADC and a protected switch's
+  rheostat on a channel. Each talks to its chip outside its own loop lines (a
+  poll before the walk, a flush after it, the clock's serial commands), so
+  each needs its channel opened at those places too.
+- A multiplexer behind a multiplexer, and the chip's reset pin.
+- Show and music-player builds; a drawn wire in the Build Diagram from a part
+  to its channel's pads.
+- The Debug node's I2C scan sees the controller bus only.
+- Nothing is bench verified.
 
 ### F. DMX output and fixtures
 

@@ -1,4 +1,5 @@
 import { NO_PIN } from '../../build/boards/boardGpio'
+import { I2C_BUS_PROPERTY, isPartBusRef } from '../../build/parts/partReferences'
 import { partById, type PartDistanceSensorSpec } from '../../build/parts/partCatalogue'
 import { partIdOrDefault } from './partSpec'
 
@@ -134,7 +135,14 @@ interface DistanceBusNode {
   properties: Record<string, unknown>
 }
 
+/**
+ * The bus a sensor is on, as a key. One on a multiplexer channel
+ * (state/peripherals/i2cMultiplexer.ts) is on that channel's bus and shares it
+ * with nothing on another channel; any other is on the controller pins it names.
+ */
 function i2cBusKey(properties: Record<string, unknown>): string {
+  const bus = properties[I2C_BUS_PROPERTY]
+  if (isPartBusRef(bus)) return `${bus.part}#${bus.channel}`
   return `${Number(properties.sdaPin)}:${Number(properties.sclPin)}`
 }
 

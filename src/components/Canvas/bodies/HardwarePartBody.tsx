@@ -16,6 +16,9 @@ import ClampedNumberInput from '../ClampedNumberInput'
 import styles from './BoardNodeBody.module.css'
 import PartIdentity from '../../Hardware/PartIdentity'
 import BoardPinPicker from '../../Hardware/BoardPinPicker'
+import I2cBusPicker from '../../Hardware/I2cBusPicker'
+import { i2cMultiplexers, mayUseI2cMultiplexer } from '../../../state/peripherals/i2cMultiplexer'
+import { usesOffBoardI2cBus } from '../../../build/parts/partReferences'
 import DataLanesSection from './DataLanesSection'
 import { buttonBoardPin, normalizeButtonBankEntries } from '../../../state/player/buttonBank'
 import { buttonRowExpanderKey } from '../../../state/peripherals/gpioExpander'
@@ -205,6 +208,9 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
     ...Object.keys(props).filter((key) => isGpioPinProperty(nodeType, key)),
     ...declaredFields.filter((field) => field.kind === 'pin').map((field) => field.key),
   ])].filter((key) => isPropertyEnabled(nodeType, key, props))
+  // A part's bus is a choice once it may sit on a multiplexer, or already names another bus.
+  const hasMultiplexer = useGraphStore((s) => i2cMultiplexers(rootGraphNodes(s)).length > 0)
+  const choosesI2cBus = usesOffBoardI2cBus(props) || (hasMultiplexer && mayUseI2cMultiplexer(nodeType, props))
   // A power amplifier has no volume of its own: the decoder's is applied at
   // the DAC feeding it, the stage the board drives, and the panel says so.
   const volumeStageModel = useGraphStore((s) => nodeType === 'PowerAmplifier'
@@ -293,12 +299,18 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
         </div>
       )}
 
-      {pinKeys.length > 0 && (
+      {(pinKeys.length > 0 || choosesI2cBus) && (
         <div className={styles.settingsSection} aria-label={`${nodeLabel} pin assignments`}>
           <div className={styles.settingsHeader}>
             <strong>Pin assignments</strong>
             <span>Known-good GPIOs are filtered for this connection.</span>
           </div>
+          {choosesI2cBus && (
+            <label className={styles.settingField} title="The controller’s own SDA and SCL, or one channel of an I2C multiplexer.">
+              <span>I2C bus</span>
+              <I2cBusPicker nodeId={nodeId} nodeType={nodeType} properties={props} ariaLabel={`${nodeLabel} I2C bus`} />
+            </label>
+          )}
           {pinKeys.map((key) => {
             const field = declaredFields.find((candidate) => candidate.key === key)
             const meta = propertyMeta(nodeType, key)

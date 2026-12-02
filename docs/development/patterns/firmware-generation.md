@@ -506,7 +506,14 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   line by line: two helpers share lines such as a closing brace. An external
   ADC (`adcExpanderCpp.ts`) polls once before the walk too, but spreads its
   work over frames: it collects the conversion started the frame before and
-  starts the next channel's, so no frame waits on the chip. See
+  starts the next channel's, so no frame waits on the chip. An I2C
+  multiplexer (`i2cMultiplexerCpp.ts`) has no poll: `i2cBusSelect(node)` in
+  `cppGenerator.ts` gives the statement that opens a part's channel, and the
+  generator puts it at the head of the part's loop block and ahead of its
+  setup lines. A part that also talks to its chip anywhere else must open the
+  channel there, as the OLED does before each startup card through
+  `InfoDisplayEmit.busSelect`. The helper is built after the walk from the
+  multiplexers actually opened. See
   [hardware](hardware-and-build-diagram.md).
 
 ## Integer pattern kernels

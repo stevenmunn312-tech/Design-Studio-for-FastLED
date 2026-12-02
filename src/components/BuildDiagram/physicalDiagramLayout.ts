@@ -668,6 +668,7 @@ const SIGNAL_PAD_NAMES: Partial<Record<HardwareManifestItem['kind'], string[][]>
   'rtc-input': [['SDA'], ['SCL']],
   'gpio-expander': [['SDA', 'SDI'], ['SCL', 'SCK']],
   'adc-expander': [['SDA'], ['SCL']],
+  'i2c-multiplexer': [['SDA'], ['SCL']],
   'motion-input': [['OUT', 'SIG']],
   // The generic sensors are catalogue parts: the silkscreen word is whatever the part
   // prints, so match the usual ones. A part that prints another is matched by its

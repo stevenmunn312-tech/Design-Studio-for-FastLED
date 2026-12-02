@@ -45,6 +45,8 @@ import { firmwareUartPorts } from '../build/pins/uartAssignment'
 import { dmxSenderEmission } from './peripherals/dmxSenderCpp'
 import { gpioExpanderSketchCpp, type GpioExpanderEmit } from './peripherals/gpioExpanderCpp'
 import { adcExpanderSketchCpp, type AdcExpanderEmit } from './peripherals/adcExpanderCpp'
+import { i2cBusSelectCpp, i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
+import { i2cMultiplexerAddress, i2cMultiplexers, muxChannelRef } from '../state/peripherals/i2cMultiplexer'
 import { ADC_EXPANDER_NODE_TYPE, adcConvertedChannels, adcExpanderAddress, adcExpanderChip, adcExpanders } from '../state/peripherals/adcExpander'
 import { GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders } from '../state/peripherals/gpioExpander'
 import { dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
@@ -667,6 +669,19 @@ export function generateCpp(
     return [{ node: adc, id: safeId(adc.id), device: chip.device, address, channels }]
   })
   const adcExpanderCpp = adcExpanderSketchCpp(adcExpanderEmits)
+  // An I2C multiplexer, likewise found in the whole graph. A part behind one
+  // has its channel opened ahead of its setup lines and at the head of its
+  // loop lines; `i2cBusesOpened` is what the helper is then built from, so a
+  // multiplexer no emitted part is behind is never addressed.
+  const i2cBusesOpened = new Set<number>()
+  const i2cBusSelect = (node: StudioNode): string | null => {
+    const bus = muxChannelRef(props(node))
+    const mux = bus ? i2cMultiplexers(nodes).find((entry) => entry.id === bus.part) : undefined
+    const address = mux ? i2cMultiplexerAddress(props(mux)) : null
+    if (!bus || address === null) return null
+    i2cBusesOpened.add(address)
+    return i2cBusSelectCpp(address, bus.channel)
+  }
   // A protected switch writes its current limit to a rheostat on the bus.
   const protectedSwitches = sorted.filter((n) => n.data.nodeType === 'PowerSwitchOutput' && protectedSwitchSpec(props(n).partId) !== null)
   const needsWire = needsDs3231 || i2cOleds.length > 0 || powerMonitors.length > 0
@@ -865,9 +880,15 @@ export function generateCpp(
     const boardPins = rtcI2cPinsForProfile(i2cBoard)
     // The DS3231 is the bench's module, found in the whole graph: it has no
     // ports to be sorted by, and a Clock set to DS3231 is what reads it.
+    // A part behind a multiplexer keeps pin properties it does not use, so
+    // the pair is read from a part on the controller's own bus, or from the
+    // multiplexer the parts are behind.
     const busNode = (needsDs3231 ? rtcModuleIn(nodes) : null)
-      ?? i2cOleds[0] ?? powerMonitors[0] ?? digitalLightSensors[0] ?? environmentSensors[0] ?? motionVectors[0] ?? touchPads[0] ?? pwmDrivers[0] ?? i2cDistanceSensors[0]
-      ?? protectedSwitches[0] ?? gpioExpanderEmits[0]?.node ?? adcExpanderEmits[0]?.node
+      ?? [
+        ...i2cOleds, ...powerMonitors, ...digitalLightSensors, ...environmentSensors, ...motionVectors, ...touchPads, ...pwmDrivers,
+        ...i2cDistanceSensors, ...protectedSwitches, ...gpioExpanderEmits.map((emit) => emit.node), ...adcExpanderEmits.map((emit) => emit.node),
+      ].find((node) => !muxChannelRef(props(node)))
+      ?? i2cMultiplexers(nodes).find((mux) => sorted.some((node) => muxChannelRef(props(node))?.part === mux.id))
     const busProps = busNode ? props(busNode) : {}
     const sdaPin = sanitizePin(busProps.sdaPin, boardPins?.sda.arduinoPin ?? 21)
     const sclPin = sanitizePin(busProps.sclPin, boardPins?.scl.arduinoPin ?? 22)
@@ -879,8 +900,9 @@ export function generateCpp(
     if (needsDs3231) {
       setupLines.push(`  Serial.begin(115200);  // accepts deliberate FLS_RTC_SET commands from Studio`)
     }
-    for (const monitor of powerMonitors) setupLines.push(powerMonitorSetupCpp(props(monitor)))
-    for (const sensor of digitalLightSensors) setupLines.push(...lightSensorSetupCpp(props(sensor)))
+    const onItsBus = (node: StudioNode) => { const select = i2cBusSelect(node); return select ? [`  ${select}`] : [] }
+    for (const monitor of powerMonitors) setupLines.push(...onItsBus(monitor), powerMonitorSetupCpp(props(monitor)))
+    for (const sensor of digitalLightSensors) setupLines.push(...onItsBus(sensor), ...lightSensorSetupCpp(props(sensor)))
   }
   for (const sensor of presenceSensors) {
     setupLines.push(...presenceSensorSetupCpp(props(sensor), sanitizePin(props(sensor).rxPin, 18)))
@@ -979,7 +1001,7 @@ export function generateCpp(
     needsMapFloat, needsWorley, needsSimplex, need3d, needsKelvin, needsT, needsShims, needsPhi, needsSdf, needsLattice, needsTruchet, needsTuring, needsFluid, needsSdVideo, needsFourier, needsSymmetry, needsAtan16, needsLatticeQ, needsHueMix, needsHsv, needsWrapX, needsFrameSample, needsDisplayText,
     segmentDisplays, infoDisplays, tftDisplays, playerControlNodes, ledLatchOutputs, tftTouches,
     emitTelemetry, customDisplays, customDisplayPanels, needsXyMap, frameBufs, feedbackHistoryBufs,
-    customDisplayOwners, boardLink,
+    customDisplayOwners, boardLink, i2cBusSelect,
   }
 
   function emit(node: StudioNode): void {
@@ -1226,8 +1248,11 @@ export function generateCpp(
     const from = loopLines.length
     emit(node)
     const stem = safeId(node.id)
+    // A part behind an I2C multiplexer: its channel is opened ahead of its lines.
+    const block = loopLines.splice(from)
+    const bus = block.length > 0 ? i2cBusSelect(node) : null
     emitted.push({
-      node, id: node.id, nodeType: node.data.nodeType, block: loopLines.splice(from),
+      node, id: node.id, nodeType: node.data.nodeType, block: bus ? [`  ${bus}  // this part's I2C multiplexer channel`, ...block] : block,
       ownsBuffer: frameBufs.has(stem) || ownFieldsOf(stem).length > 0,
     })
   }
@@ -1700,6 +1725,11 @@ export function generateCpp(
   }
   if (dmxSender.globals.length) {
     lines.push(...dmxSender.globals)
+    lines.push('')
+  }
+  const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBusesOpened])
+  if (i2cMultiplexerGlobals.length) {
+    lines.push(...i2cMultiplexerGlobals)
     lines.push('')
   }
   if (gpioExpanderCpp.globals.length) {

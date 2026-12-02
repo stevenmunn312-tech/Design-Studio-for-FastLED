@@ -5,6 +5,34 @@ import type { NodeReferenceMap } from './types'
 const NO_PIXELS = 'The LED preview is unchanged: this part changes the wiring plan, power checks or firmware rather than the picture.'
 
 export const HARDWARE_REFERENCE: NodeReferenceMap = {
+  I2cMultiplexer: {
+    overview: [
+      'I2C Multiplexer is a TCA9548A board that splits the I2C bus into eight separate channels. It is for parts that answer on one fixed address: two OLEDs, two laser distance sensors, or more sensors of one kind than their address pads allow. Each goes on a channel of its own.',
+      'It has no ports of its own. A part is put on a channel in the Hardware tab: open the part, and under Pin assignments set I2C bus to the multiplexer and a channel in place of Controller bus. Its SDA and SCL then go to that channel’s pads on the multiplexer. An OLED, Environment Sensor, lux Light Sensor, laser Distance Sensor, Accel & Gyro, Touch Pad and Power Monitor can sit on one. A clock, PWM driver, GPIO expander and ADC stay on the controller bus.',
+      'The sketch opens a part’s channel just before it talks to that part, and only one channel is open at a time. Two parts may share a channel when their addresses differ.',
+      'A part on the controller bus is heard whichever channel is open. So no part behind the multiplexer may share an address with one in front of it; Graph Health names the pair, and the fix is to move both behind the multiplexer.',
+      'It runs in an ordinary sketch. A show or music-player build does not use a multiplexer yet, and Graph Health says so.',
+    ],
+    steps: [
+      'Add the multiplexer from the Hardware tab. It appears there once a multiplexer part is installed from the parts library.',
+      'Wire its power, GND, SDA and SCL as the Build Diagram shows; it shares SDA and SCL with any other I2C part on the controller bus.',
+      'Set Address to match the board’s A0 to A2 pads, different for each multiplexer.',
+      'Open each part that should use it and set I2C bus to one of its channels. Wire that part’s SDA and SCL to the channel’s SD and SC pads.',
+    ],
+    outcome: 'The parts behind the multiplexer read and draw as they would on the controller bus. In the preview nothing changes.',
+    example: example({
+      featured: 'I2cMultiplexer',
+      title: 'Two parts on one address',
+      nodes: {
+        mux: ['I2cMultiplexer'],
+        glow: ['Plasma'],
+      },
+      wires: ['glow.frame > output.frame'],
+      explanation: 'The I2C Multiplexer carries no wires on the canvas. A part is put on one of its channels in the Hardware tab, and its node is wired exactly as before.',
+      preview: 'The {output} shows Plasma. The multiplexer changes only which bus a part is wired to.',
+    }),
+  },
+
   AdcExpander: {
     overview: [
       'ADC Expander is an ADS1115 or ADS1015 board on the I2C bus that gives the controller four more analog inputs. It is for boards short of them: an ESP8266 has one, and some of an ESP32’s stop working while Wi-Fi is on.',

@@ -1,5 +1,6 @@
 import { gpioExpanderAddressOptions } from '../../state/peripherals/gpioExpander'
 import { adcExpanderAddressOptions } from '../../state/peripherals/adcExpander'
+import { i2cMultiplexerAddressOptions } from '../../state/peripherals/i2cMultiplexer'
 import { PD_TRIGGER_PART_ID, pdTriggerVoltageOptions } from '../../state/peripherals/pdTrigger'
 import { CONVERTER_FEED_LABELS } from '../../state/peripherals/powerConverter'
 import { BATTERY_MODULE_USES } from '../../state/peripherals/battery'
@@ -154,6 +155,11 @@ export const PART_FIELDS: Record<string, readonly PartField[]> = {
   RtcModule: [
     { key: 'sdaPin', label: 'SDA', kind: 'pin' },
     { key: 'sclPin', label: 'SCL', kind: 'pin' },
+  ],
+  I2cMultiplexer: [
+    { key: 'sdaPin', label: 'SDA', kind: 'pin' },
+    { key: 'sclPin', label: 'SCL', kind: 'pin' },
+    { key: 'i2cAddress', label: 'Address', kind: 'select', options: [], optionsFor: (properties) => i2cMultiplexerAddressOptions(properties.partId) },
   ],
   AdcExpander: [
     { key: 'sdaPin', label: 'SDA', kind: 'pin' },

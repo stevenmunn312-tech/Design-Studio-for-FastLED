@@ -160,7 +160,7 @@ export function resolveDefaultProperties(
     ? state.micOverridesByFqbn[fqbn]
     : state.overrides[nodeType]
   const rtcPins = nodeType === 'RtcModule' || nodeType === 'PowerMonitorInput' || nodeType === 'EnvironmentInput'
-    || nodeType === 'MotionVectorInput' || nodeType === 'TouchPadInput' || nodeType === 'PwmDriverOutput' || nodeType === 'GpioExpander' || nodeType === 'AdcExpander'
+    || nodeType === 'MotionVectorInput' || nodeType === 'TouchPadInput' || nodeType === 'PwmDriverOutput' || nodeType === 'GpioExpander' || nodeType === 'AdcExpander' || nodeType === 'I2cMultiplexer'
     // A protected switch's rheostat joins the bus; a bare MOSFET board never reads the pair.
     || nodeType === 'PowerSwitchOutput'
     ? profileI2cDefault(boardProfile)

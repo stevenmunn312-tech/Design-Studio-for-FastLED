@@ -39,6 +39,7 @@ import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { findPartReferences, type ReferenceFinding } from './partReferences'
 import { resolvesExpanderPin } from '../../state/peripherals/gpioExpander'
 import { resolvesAdcChannel } from '../../state/peripherals/adcExpander'
+import { resolvesMuxChannel } from '../../state/peripherals/i2cMultiplexer'
 import { partOptionFor, partOptionProperty } from './partOptions'
 import { embeddedPartFailure } from './signedParts'
 import { dataLinkPartId, dataLinkSpec } from '../../state/peripherals/pixelDataExtender'
@@ -130,11 +131,11 @@ export function unresolvedReasons(nodeType: string, properties: Record<string, u
 /** What the caller can build beyond the plain case. */
 export interface ResolutionOptions {
   /**
-   * A pin on a GPIO expander, or a channel of an external ADC, is one this
-   * build drives, where the reference is sound (state/peripherals/gpioExpander.ts,
-   * adcExpander.ts). Only the ordinary sketch reads an
-   * expander, so only its generator and its checks ask for this; a show or a
-   * player build holds such a node as before.
+   * A pin on a GPIO expander, a channel of an external ADC, or a bus behind
+   * an I2C multiplexer is one this build drives, where the reference is sound
+   * (state/peripherals/gpioExpander.ts, adcExpander.ts, i2cMultiplexer.ts).
+   * Only the ordinary sketch reads any of them, so only its generator and its
+   * checks ask for this; a show or a player build holds such a node as before.
    */
   expanderPins?: boolean
 }
@@ -146,6 +147,7 @@ export function unresolvedNodes(nodes: readonly StudioNode[], options: Resolutio
     const reasons = unresolvedReasons(node.data.nodeType, propertiesOf(node))
       .filter((reason) => !(options.expanderPins && reason.kind === 'pin'
         && (resolvesExpanderPin(nodes, node, reason.key, reason.ref) || resolvesAdcChannel(nodes, node, reason.key, reason.ref))))
+      .filter((reason) => !(options.expanderPins && reason.kind === 'bus' && resolvesMuxChannel(nodes, node)))
     if (reasons.length > 0) held.push({ node, reasons })
   }
   return held

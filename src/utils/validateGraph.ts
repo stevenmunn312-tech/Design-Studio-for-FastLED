@@ -67,7 +67,7 @@ import { engineFrameOutputs, musicPlayerHasMusic, musicPlayerSource, resolveBuil
 import {
   findPinCollisions, findI2cAddressCollisions, pinCollisionMessage,
   pinCollisionTitle, pinCollisionFix, addressCollisionMessage,
-  busAssignmentFor,
+  busAssignmentFor, formatI2cAddress, i2cAddressFor,
 } from '../build/pins/busTopology'
 import { boardPinVerdict, selectedBoardResolution, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { integratedPinsFor } from '../build/boards/integratedBoardHardware'
@@ -127,6 +127,7 @@ import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE, midiUsesUart } from '../state/
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import { expanderPinIssues, expanderPinUses, gpioExpanderChip, type ExpanderPinIssueId } from '../state/peripherals/gpioExpander'
 import { adcChannelIssues, adcChannelUses, adcExpanderChip, type AdcChannelIssueId } from '../state/peripherals/adcExpander'
+import { i2cMultiplexerChip, muxChannelIssues, muxChannelUses, type MuxChannelIssueId } from '../state/peripherals/i2cMultiplexer'
 import {
   DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineUsers,
 } from '../state/peripherals/dmxFixture'
@@ -3707,12 +3708,17 @@ export function findI2cBusErrors(nodes: StudioNode[]): string[] {
  * one rule every kind goes through.
  */
 export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: StudioEdge[] = []): GraphDiagnostic[] {
-  const issues: GraphDiagnostic[] = [...expanderPinValidationIssues(nodes, edges), ...adcChannelValidationIssues(nodes, edges)]
+  const issues: GraphDiagnostic[] = [
+    ...expanderPinValidationIssues(nodes, edges), ...adcChannelValidationIssues(nodes, edges), ...muxChannelValidationIssues(nodes, edges),
+  ]
   // A pin on a GPIO expander or an external ADC is judged above, with what is wrong with it.
   const onExpander = new Set([...expanderPinUses(nodes), ...adcChannelUses(nodes)].map((use) => `${use.nodeId}:${use.key}`))
+  // So is the bus of a part on an I2C multiplexer channel.
+  const onMultiplexer = new Set(muxChannelUses(nodes).map((use) => use.nodeId))
   for (const { node, reasons } of unresolvedNodes(nodes)) {
     for (const reason of reasons) {
       if (reason.kind === 'pin' && onExpander.has(`${node.id}:${reason.key}`)) continue
+      if (reason.kind === 'bus' && onMultiplexer.has(node.id)) continue
       const { title, detail, fix } = describeUnresolved(reason)
       const label = unresolvedNodeLabel(node)
       const id = reason.kind === 'part'
@@ -3731,6 +3737,95 @@ export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: Studi
 
 export function findUnresolvedPartErrors(nodes: StudioNode[], edges: StudioEdge[] = []): string[] {
   return unresolvedPartValidationIssues(nodes, edges).map(validationIssueMessage)
+}
+
+/**
+ * The parts on an I2C multiplexer channel, judged as one walk for the deploy
+ * gate and Graph Health (state/peripherals/i2cMultiplexer.ts).
+ *
+ * Beside a missing multiplexer and a channel the chip lacks, two address
+ * faults: two parts on one channel answering on one address, and a part
+ * behind a multiplexer sharing an address with one in front of it, which is
+ * heard whichever channel is open.
+ */
+function muxChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+  const uses = muxChannelUses(nodes)
+  if (uses.length === 0) return []
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const name = (id: string) => { const node = byId.get(id); return node ? nodeLabel(node) : id }
+  if (!resolvesExpanderPins(nodes, edges)) {
+    const ids = uses.map((use) => use.nodeId)
+    return [{
+      id: 'i2c-multiplexer-generator', severity: 'error', category: 'pins',
+      title: 'A show or music-player build does not use an I2C multiplexer yet',
+      message: `${ids.map(name).join(', ')} ${ids.length === 1 ? 'is' : 'are'} on an I2C multiplexer channel, which only an ordinary sketch opens.`,
+      fix: 'Move each back to the controller bus in the Hardware tab, or build the graph as an ordinary sketch.',
+      nodeIds: ids, nodeLabel: name(ids[0]), propertyKey: 'i2cBus',
+    }]
+  }
+  const faulty = muxChannelIssues(nodes)
+  const issues = faulty.map((issue): GraphDiagnostic => {
+    const mux = byId.get(issue.muxId)
+    const chip = mux ? i2cMultiplexerChip(mux.data.properties as Record<string, unknown>) : null
+    const part = name(issue.nodeId)
+    const text: Record<MuxChannelIssueId, { title: string; message: string; fix: string }> = {
+      missing: {
+        title: `${part} is on an I2C multiplexer that is not on this board`,
+        message: mux
+          ? `${name(issue.muxId)} names no multiplexer part this version drives, or an address its pads cannot select, so there is no channel to open.`
+          : 'The multiplexer it was wired to has been removed, or is on another board.',
+        fix: 'Choose the controller bus or a multiplexer on this board for it in the Hardware tab.',
+      },
+      range: {
+        title: `${part} is on a channel the multiplexer does not have`,
+        message: `${name(issue.muxId)} has ${chip?.channels ?? 0} channels, numbered from 0, and this is channel ${issue.channel}.`,
+        fix: 'Choose one of the multiplexer’s own channels for it in the Hardware tab.',
+      },
+    }
+    return {
+      id: `${issue.nodeId}-i2c-multiplexer-${issue.id}`, severity: 'error', category: 'pins',
+      ...text[issue.id], nodeIds: [issue.nodeId], nodeLabel: part, propertyKey: 'i2cBus',
+    }
+  })
+
+  const sound = uses.filter((use) => !faulty.some((issue) => issue.nodeId === use.nodeId))
+  const addressOf = (id: string) => {
+    const node = byId.get(id)
+    return node ? i2cAddressFor(node.data.nodeType, node.data.properties as Record<string, unknown>) : null
+  }
+  // Every part on the controller's own bus, the multiplexers among them.
+  const inFront = new Map<number, string>()
+  for (const device of i2cDevices(nodes)) {
+    const address = i2cAddressFor(device.nodeType, device.props)
+    if (address !== null && !inFront.has(address)) inFront.set(address, device.nodeId)
+  }
+  const onChannel = new Map<string, string>()
+  for (const use of sound) {
+    const address = addressOf(use.nodeId)
+    if (address === null) continue
+    const part = name(use.nodeId)
+    const front = inFront.get(address)
+    if (front !== undefined) {
+      issues.push({
+        id: `${use.nodeId}-i2c-multiplexer-address-in-front`, severity: 'error', category: 'pins',
+        title: `${part} shares ${formatI2cAddress(address)} with a part in front of the multiplexer`,
+        message: `${name(front)} is on the controller bus and answers on ${formatI2cAddress(address)} too. A part in front of a multiplexer is heard whichever channel is open, so the two would answer together.`,
+        fix: `Move ${name(front)} onto a channel of its own, or change the address of one of them.`,
+        nodeIds: [use.nodeId, front], nodeLabel: part, propertyKey: 'i2cBus',
+      })
+    }
+    const slot = `${use.muxId}#${use.channel}#${address}`
+    const first = onChannel.get(slot)
+    if (first === undefined) { onChannel.set(slot, use.nodeId); continue }
+    issues.push({
+      id: `${first}-${use.nodeId}-i2c-multiplexer-address-shared`, severity: 'error', category: 'pins',
+      title: `${name(first)} and ${part} share a channel and an address`,
+      message: `Both are on channel ${use.channel} of ${name(use.muxId)} and answer on ${formatI2cAddress(address)}.`,
+      fix: 'Move one of them to a free channel.',
+      nodeIds: [first, use.nodeId], nodeLabel: part, propertyKey: 'i2cBus',
+    })
+  }
+  return issues
 }
 
 /**
@@ -3784,7 +3879,7 @@ function adcChannelValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): G
   })
 }
 
-/** Whether this graph's build reads a GPIO expander or an external ADC: only the ordinary sketch does. */
+/** Whether this graph's build reads a GPIO expander, an external ADC or an I2C multiplexer: only the ordinary sketch does. */
 function resolvesExpanderPins(nodes: StudioNode[], edges: StudioEdge[]): boolean {
   return selectedGenerator(nodes, edges) === 'sketch'
 }

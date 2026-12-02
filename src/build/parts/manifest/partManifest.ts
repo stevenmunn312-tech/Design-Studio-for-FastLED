@@ -13,6 +13,7 @@ import { requiredManifestVersion } from './manifestVersion'
 import { pwmLedLoadBlockIssue } from './pwmLedLoadBlock'
 import { gpioExpanderBlockIssue } from './gpioExpanderBlock'
 import { adcExpanderBlockIssue } from './adcExpanderBlock'
+import { i2cMultiplexerBlockIssue } from './i2cMultiplexerBlock'
 import { environmentSensorBlockIssue } from '../../../state/peripherals/environmentDevices'
 import type { ConverterPadsMm, PartCatalogueEntry } from '../partCatalogue'
 import { partTypeById, partTypeDrivesDevice, type PartTypeDefinition } from '../partTypes'
@@ -289,6 +290,10 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
   if (value.environmentSensor !== undefined && !errors.some((error) => error.startsWith('environmentSensor'))) {
     const issue = environmentSensorBlockIssue(value.environmentSensor)
     if (issue) errors.push(`environmentSensor: ${issue}`)
+  }
+  if (value.i2cMultiplexer !== undefined && !errors.some((error) => error.startsWith('i2cMultiplexer'))) {
+    const issue = i2cMultiplexerBlockIssue(value.i2cMultiplexer)
+    if (issue) errors.push(`i2cMultiplexer: ${issue}`)
   }
   if (value.adcExpander !== undefined && !errors.some((error) => error.startsWith('adcExpander'))) {
     const issue = adcExpanderBlockIssue(value.adcExpander)

@@ -886,6 +886,19 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   in a part an ADC may carry. Its level is a fraction of 3.3 V whatever the
   board. The two providers are separate modules with separate consumer tables;
   `{ expanderPins: true }` on the unresolved-node gate covers both.
+- **I2C multiplexer (experimental):** an `I2cMultiplexer` node
+  (`src/state/peripherals/i2cMultiplexer.ts`) gives a part a bus of its own.
+  The part names it as `{ part, channel }` in `i2cBus` and then claims no
+  controller pin: `collectPinUses` skips its SDA and SCL, so nothing derived
+  from pin uses (`i2cDevices`, the address collision walk, the diagram's
+  wires) sees it. Ask `hasI2cPair` in `hardwareManifest.ts` whether an I2C
+  part has its bus, never the two pin uses directly, and read a part's bus
+  from `muxChannelRef`, never from the `sdaPin` it still carries. Only the
+  parts in `MUX_CONSUMERS` may sit on a channel: add one only when every
+  transfer it makes is in its own setup or loop lines, where the generator
+  opens the channel. Channel address faults are found in
+  `muxChannelValidationIssues`; `{ expanderPins: true }` on the
+  unresolved-node gate resolves a sound channel too.
 - **DMX fixtures (experimental):** a `DmxFixture` node
   (`src/state/peripherals/dmxFixture.ts`) is sent through the same transceiver,
   which then drives the line (DE/RE held high) and cannot be read: fixtures

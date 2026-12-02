@@ -31,9 +31,10 @@ import {
   PWM_LOAD_LENGTH_M, PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, powerSwitchLoad, pwmLoadOptions, pwmLoadPartId,
 } from './peripherals/pwmLedLoad'
 import { ledOutputSupplyVolts } from '../build/controllerSettings'
-import { isPartPinRef } from '../build/parts/partReferences'
+import { isPartPinRef, usesOffBoardI2cBus } from '../build/parts/partReferences'
 import { gpioExpanderAddressOptions } from './peripherals/gpioExpander'
 import { adcExpanderAddressOptions } from './peripherals/adcExpander'
+import { i2cMultiplexerAddressOptions } from './peripherals/i2cMultiplexer'
 import {
   DMX_FIXTURE_COUNT, DMX_FIXTURE_COUNT_PROPERTY, DMX_FIXTURE_NODE_TYPE, DMX_FIXTURE_PART_PROPERTY, dmxFixturePartId, dmxFixturePartIds,
 } from './peripherals/dmxFixture'
@@ -2006,6 +2007,7 @@ const PART_SELECT_OPTIONS: Record<string, Record<string, (partId: unknown) => re
   PwmDriverOutput: { i2cAddress: pwmDriverAddressOptions },
   GpioExpander: { i2cAddress: gpioExpanderAddressOptions },
   AdcExpander: { i2cAddress: adcExpanderAddressOptions },
+  I2cMultiplexer: { i2cAddress: i2cMultiplexerAddressOptions },
   PowerMonitorInput: { i2cAddress: powerMonitorAddressOptions },
   PdTriggerSource: { requestedVoltage: pdTriggerVoltageOptions },
 }
@@ -3540,6 +3542,12 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     staticSubnet: 'Network mask, almost always 255.255.255.0.',
     staticDns: 'Name server address; leave empty to use the gateway.',
   },
+  I2cMultiplexer: {
+    partId: 'Which multiplexer board this is. Its chip decides how many channels it has.',
+    i2cAddress: 'The address set by the A0 to A2 pads on the board. Give each multiplexer on the bus its own.',
+    sdaPin: 'I2C data pin wired to the SDA pad, shared with every other I2C part. Studio fills it from the selected board’s Wire default.',
+    sclPin: 'I2C clock pin wired to the SCL pad, shared with every other I2C part. Studio fills it from the selected board’s Wire default.',
+  },
   AdcExpander: {
     partId: 'Which ADC board this is. Its chip decides how many inputs it has.',
     i2cAddress: 'The address set by the ADDR pad on the board. Give each ADC on the bus its own.',
@@ -4173,6 +4181,11 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     sdaPin: 'SDA pin',
     sclPin: 'SCL pin',
   },
+  I2cMultiplexer: {
+    i2cAddress: 'I2C address',
+    sdaPin: 'SDA pin',
+    sclPin: 'SCL pin',
+  },
   AdcExpander: {
     i2cAddress: 'I2C address',
     sdaPin: 'SDA pin',
@@ -4481,7 +4494,7 @@ const SCALAR_EXPRESSION_BLOCKED_TYPES = new Set([
   'MotionInput', 'LightInput', 'EnvironmentInput', 'TemperatureInput', 'DistanceInput', 'JoystickInput', 'KeypadInput', 'TouchPadInput', 'MotionVectorInput', 'IRRemoteInput', 'PresenceInput',
   'DigitalSensorInput', 'AnalogSensorInput',
   'DMXInput', 'DMXChannel', 'RTCInput', 'WebRemoteInput',
-  'MidiInput', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface', 'GpioExpander', 'AdcExpander',
+  'MidiInput', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface', 'GpioExpander', 'AdcExpander', 'I2cMultiplexer',
   'PowerSupply', 'PowerConverter', 'PdTriggerSource', 'BatteryPack', 'BatteryModule', 'Contactor',
 ])
 
@@ -5041,6 +5054,7 @@ const GPIO_PIN_PROPERTIES: Record<string, Set<string>> = {
   RtcModule: new Set(['sdaPin', 'sclPin']),
   GpioExpander: new Set(['sdaPin', 'sclPin']),
   AdcExpander: new Set(['sdaPin', 'sclPin']),
+  I2cMultiplexer: new Set(['sdaPin', 'sclPin']),
   SegmentDisplay: new Set(['clkPin', 'dioPin', 'dinPin', 'csPin']),
   InfoDisplay: new Set(Object.values(OLED_TRANSPORT_PINS).flat()),
   // The panel node owns every pin; `Display` (the document) has none.
@@ -5081,7 +5095,7 @@ export function gpioRequirementForProperty(
   // below, which returns no GPIO capability for every other distance pin.
   if (nodeType === 'DistanceInput' && key === 'xshutPin') return { capability: 'digitalOutput', pullup: false }
   // An I2C bus pair is not an ordinary digital-output assignment.
-  if (nodeType === 'RtcModule' || nodeType === 'GpioExpander' || nodeType === 'AdcExpander' || nodeType === 'PowerMonitorInput' || nodeType === 'EnvironmentInput'
+  if (nodeType === 'RtcModule' || nodeType === 'GpioExpander' || nodeType === 'AdcExpander' || nodeType === 'I2cMultiplexer' || nodeType === 'PowerMonitorInput' || nodeType === 'EnvironmentInput'
     || nodeType === 'MotionVectorInput' || nodeType === 'TouchPadInput' || nodeType === 'PwmDriverOutput'
     || (nodeType === 'LightInput' && lightSensorTransport(props.partId) === 'i2c')
     || (nodeType === 'DistanceInput' && distanceSensorTransport(props.partId) === 'i2c')
@@ -5645,6 +5659,8 @@ export function isPropertyEnabled(
   nodeType: string, key: string, properties: Record<string, unknown>, wiredInputs?: ReadonlySet<string>,
 ): boolean {
   if (nodeType === 'ColorTrails') return colorTrailsPropertyEnabled(key, properties)
+  // A part on an I2C multiplexer channel is wired to that channel's pads, not to controller pins.
+  if ((key === 'sdaPin' || key === 'sclPin') && usesOffBoardI2cBus(properties)) return false
   if (nodeType === 'PatternMaster' && key === 'bluetoothName') return properties.musicSource === 'Bluetooth'
   if (nodeType === 'PatternMaster' && RADIO_GROUP_KEYS.has(key)) return properties.musicSource === 'Internet Radio'
   // A channel the selected board does not have has no pin to wire and no load to dim.

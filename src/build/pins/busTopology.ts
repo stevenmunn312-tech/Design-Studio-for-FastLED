@@ -1,6 +1,7 @@
 import { pwmDriverAddress } from '../../state/peripherals/pwmDriver'
 import { gpioExpanderAddress } from '../../state/peripherals/gpioExpander'
 import { adcExpanderAddress } from '../../state/peripherals/adcExpander'
+import { i2cMultiplexerAddress } from '../../state/peripherals/i2cMultiplexer'
 import { powerMonitorAddress } from '../../state/peripherals/powerMonitor'
 import { touchPadAddress } from '../../state/peripherals/touchPad'
 import { motionVectorAddress } from '../../state/peripherals/motionVector'
@@ -18,6 +19,7 @@ const PART_ADDRESS_RESOLVERS: Readonly<Record<string, (props: Record<string, unk
   PwmDriverOutput: pwmDriverAddress,
   GpioExpander: gpioExpanderAddress,
   AdcExpander: adcExpanderAddress,
+  I2cMultiplexer: i2cMultiplexerAddress,
   PowerMonitorInput: powerMonitorAddress,
   TouchPadInput: touchPadAddress,
   MotionVectorInput: motionVectorAddress,
@@ -90,6 +92,10 @@ const BUS_ASSIGNMENTS: Record<string, Record<string, BusAssignment>> = {
     sclPin: { kind: 'i2c', role: 'scl' },
   },
   AdcExpander: {
+    sdaPin: { kind: 'i2c', role: 'sda' },
+    sclPin: { kind: 'i2c', role: 'scl' },
+  },
+  I2cMultiplexer: {
     sdaPin: { kind: 'i2c', role: 'sda' },
     sclPin: { kind: 'i2c', role: 'scl' },
   },

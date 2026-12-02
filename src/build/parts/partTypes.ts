@@ -16,6 +16,7 @@ import { ENVIRONMENT_SENSOR_DEVICES } from '../../state/peripherals/environmentD
 import type { PartBlockKey } from './manifest/blockSpecs'
 import { GPIO_EXPANDER_DEVICES } from './manifest/gpioExpanderBlock'
 import { ADC_EXPANDER_DEVICES } from './manifest/adcExpanderBlock'
+import { I2C_MULTIPLEXER_DEVICES } from './manifest/i2cMultiplexerBlock'
 
 export interface PartTypeDefinition {
   /** The node type that drives parts of this type. */
@@ -99,6 +100,8 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'GpioExpander', block: 'gpioExpander', deviceField: 'device', devices: GPIO_EXPANDER_DEVICES, downloadable: true }),
   // Analog inputs for other parts (state/peripherals/adcExpander.ts). None bundled, as above.
   type({ nodeType: 'AdcExpander', block: 'adcExpander', deviceField: 'device', devices: ADC_EXPANDER_DEVICES, downloadable: true }),
+  // Downstream I2C buses for other parts (state/peripherals/i2cMultiplexer.ts). None bundled, as above.
+  type({ nodeType: 'I2cMultiplexer', block: 'i2cMultiplexer', deviceField: 'device', devices: I2C_MULTIPLEXER_DEVICES, downloadable: true }),
   type({ nodeType: 'PwmDriverOutput', block: 'pwmDriver', deviceField: 'device', devices: ['PCA9685'], downloadable: true }),
   type({ nodeType: 'CoolingFanOutput', block: 'fan', downloadable: true }),
   type({ nodeType: 'BuzzerOutput', block: 'buzzer', downloadable: true }),
