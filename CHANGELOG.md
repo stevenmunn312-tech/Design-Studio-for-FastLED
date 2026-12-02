@@ -40,6 +40,10 @@ share link, migrating it where a shape has changed.
 - On every colour panel, a track, artist, pattern or fixture name too long
   for its row now scrolls through it in place of being cut off with "...".
   It rests at its start, moves a character at a time, and comes round again.
+- Distance Sensor reads a VL53L4CD from the parts library: the short-range
+  laser sensor, 1 mm to about 1.3 m. It uses Pololu's VL53L4CD library, which
+  the build helper installs the first time a sketch needs it. Experimental:
+  no reading has been taken on the bench yet.
 - Environment Sensor reads a DHT22 or AM2302 from the parts library, on one
   data pin in place of the I2C bus. 7-Segment Display drives an HT16K33
   four-digit I2C backpack. Experimental: neither has been run on the bench

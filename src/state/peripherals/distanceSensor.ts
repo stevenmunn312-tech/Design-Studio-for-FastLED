@@ -65,7 +65,7 @@ export function distanceSensorDevice(partId: unknown): string | null {
 }
 
 /**
- * Every VL53L0X and VL53L1X wakes at this 7-bit address. Nothing in the
+ * Every VL53L0X, VL53L1X and VL53L4CD wakes at this 7-bit address. Nothing in the
  * catalogue changes it: the chip has no address jumper. A later `setAddress`
  * moves one sensor, and only while its peers are held in reset.
  */
@@ -151,7 +151,7 @@ function i2cBusKey(properties: Record<string, unknown>): string {
  *
  * A group of one produces nothing: a lone sensor may stay at `0x29` with
  * SHDN unwired, or take another address without a shutdown pin, because
- * nothing else occupies `0x29`. Mixed VL53L0X and VL53L1X parts are one group.
+ * nothing else occupies `0x29`. Mixed VL53 parts are one group.
  */
 export function distanceSensorBusIssues(nodes: readonly DistanceBusNode[]): DistanceSensorBusIssue[] {
   const groups = new Map<string, DistanceBusNode[]>()
@@ -172,7 +172,7 @@ export function distanceSensorBusIssues(nodes: readonly DistanceBusNode[]): Dist
         nodeIds: missing.map((node) => node.id),
         propertyKey: 'xshutPin',
         title: 'Time-of-flight sensors share a bus without a shutdown pin',
-        message: `${names} share SDA and SCL. Every VL53L0X and VL53L1X wakes on 0x29, so each one needs its own SHDN or XSHUT pin. The sketch holds the others in reset while it moves one off 0x29.`,
+        message: `${names} share SDA and SCL. Every VL53 laser sensor wakes on 0x29, so each one needs its own SHDN or XSHUT pin. The sketch holds the others in reset while it moves one off 0x29.`,
         fix: 'Wire a separate GPIO to each sensor\'s SHDN or XSHUT pin.',
       })
     }

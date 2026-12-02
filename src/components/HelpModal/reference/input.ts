@@ -661,7 +661,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
 
   DistanceInput: {
     overview: [
-      'Distance Sensor measures how far away something is, in millimetres. Pick the module on the bench: an HC-SR04 ultrasonic ranger, or a VL53L0X or VL53L1X laser time-of-flight sensor for tighter, quicker readings. The range of each module is listed under Parts for this node.',
+      'Distance Sensor measures how far away something is, in millimetres. Pick the module on the bench: an HC-SR04 ultrasonic ranger, or a VL53L0X, VL53L1X or VL53L4CD laser time-of-flight sensor for tighter, quicker readings. The VL53L4CD is the short-range one, from 1 mm to about 1.3 m. The range of each module is listed under Parts for this node.',
       'The ultrasonic module uses Trig and Echo pins, and its 5 V Echo needs the divider the Build Diagram draws. The laser sensors share the I2C bus; to fit two, give each its own SHDN pin and an address from 0x30 to 0x33.',
       'When nothing is in range, Distance holds the last thing it measured rather than jumping, so a mapped output does not flick on a missed reading. The two kinds of module report that moment differently. A laser sensor stays Connected, since it still answers on the bus. An HC-SR04 cannot tell an empty room from a missing module, because both return no echo, so Connected goes false in either case.',
       PREVIEW_STAND_IN,

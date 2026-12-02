@@ -609,7 +609,7 @@ export const INPUT_DESCRIPTIONS: Record<string, string> = {
   TouchPadInput: 'Reads twelve capacitive-touch electrodes from an MPR121.',
   KeypadInput: 'Reads a matrix keypad (up to 4x4) as the last key pressed and a pressed flag.',
   JoystickInput: 'Reads a thumb joystick: two signed axes and a push switch.',
-  DistanceInput: 'Measures distance in mm with an HC-SR04, VL53L0X or VL53L1X.',
+  DistanceInput: 'Measures distance in mm with an HC-SR04 or a VL53 laser sensor.',
   PotInput: 'Reads a potentiometer as a 0–1 value.',
   EncoderInput: 'Reads a rotary encoder — running position plus its push-button.',
   DMXInput: 'DMX from Art-Net or sACN over the network, or wired DMX512 on an ESP32.',

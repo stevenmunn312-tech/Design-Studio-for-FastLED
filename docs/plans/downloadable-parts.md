@@ -53,7 +53,7 @@ The model is already most of the way there. It is just compiled in.
   `interface` ([hardware model](../architecture/hardware-model.md)).
 - **One level below the node type sits the chip.** Codegen picks register-level
   helpers by the block's `device` string: INA219 or INA226 in
-  `src/codegen/peripherals/powerMonitorCpp.ts`, VL53L0X or VL53L1X in
+  `src/codegen/peripherals/powerMonitorCpp.ts`, VL53L0X, VL53L1X or VL53L4CD in
   `src/codegen/peripherals/distanceSensorCpp.ts`.
 - **The catalogue is a static import.** `scripts/assets/import-part-assets.py`
   turns each verified `part.json` into `src/build/generated/partCatalogueData.ts`

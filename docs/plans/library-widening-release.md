@@ -424,7 +424,7 @@ One small driver per chip inside the existing node, added to that type's
 | `SegmentDisplay` | HT16K33 (four-digit I2C backpack) | done; see below |
 | `PowerMonitorInput` | INA260 | done: the INA226 driver through its 2 mΩ shunt |
 | `TouchPadInput` | CAP1188 | done |
-| `DistanceInput` | VL53L4CD | not started |
+| `DistanceInput` | VL53L4CD | done: Pololu VL53L4CD 1.0.0, pinned in `distanceSensorCpp.ts` and `backend/toolchain.py`; no part bundled |
 
 Clocks were more than a driver, because the Clock node's time source was
 named for one chip. What was done:

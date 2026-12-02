@@ -118,7 +118,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'PresenceInput', block: 'presenceSensor', deviceField: 'device', devices: ['HLK-LD2410C', 'HLK-LD2410B', 'HLK-LD2410'], downloadable: true }),
   type({
     nodeType: 'DistanceInput', block: 'distanceSensor', deviceField: 'device',
-    devices: ['HC-SR04', 'HC-SR04P', 'RCWL-1601', 'JSN-SR04T', 'AJ-SR04M', 'VL53L0X', 'VL53L1X'], downloadable: true,
+    devices: ['HC-SR04', 'HC-SR04P', 'RCWL-1601', 'JSN-SR04T', 'AJ-SR04M', 'VL53L0X', 'VL53L1X', 'VL53L4CD'], downloadable: true,
   }),
   type({ nodeType: 'TemperatureInput', block: 'temperatureSensor', deviceField: 'device', devices: ['DS18B20'], downloadable: true }),
   type({ nodeType: 'MotionInput', block: 'motionSensor', downloadable: true }),

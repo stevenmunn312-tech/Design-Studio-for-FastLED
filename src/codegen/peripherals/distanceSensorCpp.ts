@@ -50,7 +50,7 @@ export function distanceSensorXshutSetupCpp(props: Record<string, unknown>): str
 export function distanceSensorSetupCpp(props: Record<string, unknown>): string[] {
   if (distanceSensorTransport(props.partId) === 'i2c') {
     return [
-      `  Wire.begin(${sanitizePin(props.sdaPin, 21)}, ${sanitizePin(props.sclPin, 22)});  // VL53L0X / VL53L1X I2C bus`,
+      `  Wire.begin(${sanitizePin(props.sdaPin, 21)}, ${sanitizePin(props.sclPin, 22)});  // VL53 laser sensor I2C bus`,
       ...distanceSensorXshutSetupCpp(props),
     ]
   }
@@ -70,7 +70,9 @@ export function distanceSensorLoopCpp(
   local: (port: 'distance' | 'connected') => string,
 ): string[] {
   if (distanceSensorTransport(props.partId) === 'i2c') {
-    return distanceSensorDevice(props.partId) === 'VL53L1X' ? vl53l1xLoopCpp(props, id, local) : vl53l0xLoopCpp(props, id, local)
+    const device = distanceSensorDevice(props.partId)
+    return device === 'VL53L4CD' ? vl53l4cdLoopCpp(props, id, local)
+      : device === 'VL53L1X' ? vl53l1xLoopCpp(props, id, local) : vl53l0xLoopCpp(props, id, local)
   }
   const trig = sanitizePin(props.trigPin, 27)
   const echo = sanitizePin(props.echoPin, 26)
@@ -108,10 +110,12 @@ export function distanceSensorLoopCpp(
  */
 export const VL53L0X_VERSION = '1.3.1'
 export const VL53L1X_VERSION = '1.3.1'
+export const VL53L4CD_VERSION = '1.0.0'
 
 /** The library header a sensor's chip needs. */
 export function distanceSensorLibraryInclude(partId: unknown): string {
-  return distanceSensorDevice(partId) === 'VL53L1X' ? '#include <VL53L1X.h>' : '#include <VL53L0X.h>'
+  const device = distanceSensorDevice(partId)
+  return device === 'VL53L4CD' ? '#include <VL53L4CD.h>' : device === 'VL53L1X' ? '#include <VL53L1X.h>' : '#include <VL53L0X.h>'
 }
 
 /** Wire and the chip's library, for the show and player compilers. */
@@ -134,7 +138,7 @@ export function distanceSensorIncludes(partId: unknown): string[] {
 function vl53Boot(
   props: Record<string, unknown>,
   id: string,
-  device: 'VL53L0X' | 'VL53L1X',
+  device: 'VL53L0X' | 'VL53L1X' | 'VL53L4CD',
 ): { release: string[]; assign: string; addressLine: string | null; park: string | null } | null {
   const xshut = distanceSensorXshutPin(props)
   const address = distanceSensorAddress(props) ?? VL53_BOOT_ADDRESS
@@ -252,5 +256,44 @@ function vl53l1xLoopCpp(props: Record<string, unknown>, id: string, local: (port
     `    }${boot.park ?? ''}`,
     '  }',
     ...tail,
+  ]
+}
+
+/*
+ * VL53L4CD ranging through Pololu's VL53L4CD library, pinned like the other
+ * two. It is the short-range chip of the family: 1 mm to about 1.3 m, with no
+ * distance mode to choose. It is given a 50 ms timing budget and ranges back
+ * to back, and is read as the VL53L1X is, without blocking: `dataReady` says a
+ * measurement is waiting, and a reading is kept only when the library reports
+ * range status 0, "no problems", so a poor reflection holds the last good
+ * distance. A timeout is set before `init` so an absent chip cannot hold the
+ * sketch; one that stops answering for a second is set up again. `connected`
+ * is false until the first measurement.
+ */
+function vl53l4cdLoopCpp(props: Record<string, unknown>, id: string, local: (port: 'distance' | 'connected') => string): string[] {
+  const boot = vl53Boot(props, id, 'VL53L4CD')
+  return [
+    `  static VL53L4CD _vl_${id}; static bool _vlReady_${id} = false, _vlTried_${id} = false, _vlOk_${id} = false;`,
+    `  static uint32_t _vlInit_${id} = 0, _vlSeen_${id} = 0; static float _vlMm_${id} = 0.0f;`,
+    `  if (!_vlReady_${id} && (!_vlTried_${id} || millis() - _vlInit_${id} >= 1000)) {`,
+    `    _vlTried_${id} = true; _vlInit_${id} = millis();`,
+    ...(boot ? [...boot.release, boot.assign] : []),
+    `    _vl_${id}.setTimeout(500);`,
+    `    _vlReady_${id} = _vl_${id}.init();`,
+    `    if (_vlReady_${id}) {`,
+    ...(boot?.addressLine ? [boot.addressLine] : []),
+    `      _vl_${id}.setRangeTiming(50, 0);`,
+    `      _vl_${id}.startContinuous(); _vlSeen_${id} = millis();`,
+    `    }${boot?.park ?? ''}`,
+    '  }',
+    `  if (_vlReady_${id} && _vl_${id}.dataReady()) {`,
+    `    uint16_t _vlRaw_${id} = _vl_${id}.read(false);`,
+    `    _vlSeen_${id} = millis(); _vlOk_${id} = true;`,
+    `    if (_vl_${id}.ranging_data.range_status == 0) _vlMm_${id} = (float)_vlRaw_${id};`,
+    '  }',
+    `  if (_vlReady_${id} && millis() - _vlSeen_${id} >= 1000) _vlReady_${id} = false;`,
+    `  if (!_vlReady_${id}) _vlOk_${id} = false;`,
+    `  float ${local('distance')} = _vlMm_${id};`,
+    `  bool ${local('connected')} = _vlOk_${id};`,
   ]
 }

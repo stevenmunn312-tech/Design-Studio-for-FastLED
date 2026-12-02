@@ -104,6 +104,8 @@ def _sketch_workspace(name: str, ino: str, files: dict[str, str] | None = None):
         ino = f"// FLS-VL53L0X: {toolchain._VL53L0X_VERSION}\n{ino}"
     if toolchain._VL53L1X_INCLUDE in ino:
         ino = f"// FLS-VL53L1X: {toolchain._VL53L1X_VERSION}\n{ino}"
+    if toolchain._VL53L4CD_INCLUDE in ino:
+        ino = f"// FLS-VL53L4CD: {toolchain._VL53L4CD_VERSION}\n{ino}"
     if toolchain._BLUETOOTH_A2DP_INCLUDE in ino:
         # Same reason: a pin bump must change the sketch bytes arduino-cli hashes.
         ino = (f"// FLS-BLUETOOTH-AUDIO: {toolchain._BLUETOOTH_A2DP_VERSION} "
@@ -314,6 +316,11 @@ def _arduino_compile(label, sketch_dir, fqbn, output_dir=None):
     uses_vl53l1x = any(toolchain._VL53L1X_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
     if uses_vl53l1x:
         rc = yield from toolchain._ensure_arduino_vl53l1x_lib()
+        if rc != 0:
+            return rc
+    uses_vl53l4cd = any(toolchain._VL53L4CD_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
+    if uses_vl53l4cd:
+        rc = yield from toolchain._ensure_arduino_vl53l4cd_lib()
         if rc != 0:
             return rc
     uses_bluetooth = any(toolchain._BLUETOOTH_A2DP_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
@@ -838,6 +845,8 @@ def _compile_upload_fbuild(
                 yield from toolchain._ensure_fbuild_vl53l0x_lib()
             if toolchain._VL53L1X_INCLUDE in ino:
                 yield from toolchain._ensure_fbuild_vl53l1x_lib()
+            if toolchain._VL53L4CD_INCLUDE in ino:
+                yield from toolchain._ensure_fbuild_vl53l4cd_lib()
             compile_lines = []
             if files:
                 toolchain._write_fbuild_main(ino, files)

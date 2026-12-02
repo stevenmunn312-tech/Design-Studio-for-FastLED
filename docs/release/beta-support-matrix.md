@@ -1354,6 +1354,19 @@ Unless a future row says otherwise, treat the following as experimental:
   needs a dated row naming the board/FQBN, the I2C pins and the build engine, with
   readings against a tape measure at two distances and Connected going false when
   the sensor is unplugged and recovering when it is replugged.
+- **VL53L4CD laser distance sensor (experimental).** A third chip in
+  `DistanceInput`, from the parts library: the short-range member of the
+  family, 1 mm to about 1.3 m, I2C at 0x29. It uses Pololu's VL53L4CD library,
+  pinned to 1.0.0 and installed or vendored like the other two. The firmware
+  sets a 50 ms timing budget with back-to-back ranging and reads without
+  blocking, keeping a reading only with range status 0. A 500 ms timeout is
+  set before start-up so an absent chip cannot hold the sketch. The normal,
+  slideshow and player sketches compile on classic ESP32 with arduino-cli;
+  the fbuild vendoring path is covered by tests only. No reading has been
+  taken. The bench row needs a VL53L4CD board at 3.3 V: readings against a
+  rule at 20 mm, 200 mm and 1 m, Connected going false when unplugged and
+  recovering, and two on one bus with their XSHUT pins wired. Record the
+  board, FQBN and module.
 - **VL53L1X laser distance sensor.** `DistanceInput` also offers the Adafruit
   VL53L1X, a longer-range sibling of the VL53L0X: I2C at 0x29, 3 cm to 4 m in long
   distance mode. It shares the node, preview and Build Diagram of the VL53L0X (VIN

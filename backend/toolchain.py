@@ -371,6 +371,10 @@ _VL53L0X_INCLUDE = "#include <VL53L0X.h>"
 _FBUILD_VL53L1X_LIB_DIR = _FBUILD_PROJECT_DIR / "lib" / "VL53L1X"
 _VL53L1X_VERSION = "1.3.1"
 _VL53L1X_INCLUDE = "#include <VL53L1X.h>"
+# Pololu VL53L4CD driver, pinned for the same reason. Its sources are under src/.
+_FBUILD_VL53L4CD_LIB_DIR = _FBUILD_PROJECT_DIR / "lib" / "VL53L4CD"
+_VL53L4CD_VERSION = "1.0.0"
+_VL53L4CD_INCLUDE = "#include <VL53L4CD.h>"
 _FBUILD_LV_CONF_PATH = _FBUILD_LVGL_LIB_DIR.parent / "lv_conf.h"
 
 # The custom Display emitter targets this API exactly. Do not float to a branch:
@@ -1718,6 +1722,51 @@ def _ensure_arduino_vl53l1x_lib():
         yield (
             f"[error] failed to install Pololu VL53L1X {_VL53L1X_VERSION}. Check the network connection or run "
             f"'arduino-cli lib install VL53L1X@{_VL53L1X_VERSION}' and try again.\n"
+        )
+        return rc
+    return 0
+
+
+def _vl53l4cd_checkout_matches_pin(path: Path) -> bool:
+    """True only for a complete checkout of the pinned Pololu VL53L4CD release."""
+    try:
+        versions = {
+            line.partition("=")[2].strip()
+            for line in (path / "library.properties").read_text(encoding="utf-8").splitlines()
+            if line.startswith("version=")
+        }
+    except (OSError, UnicodeDecodeError):
+        return False
+    return (path / "src" / "VL53L4CD.h").is_file() and versions == {_VL53L4CD_VERSION}
+
+
+def _ensure_fbuild_vl53l4cd_lib():
+    """Vendor the pinned Pololu VL53L4CD release the first time a sketch includes it."""
+    if _vl53l4cd_checkout_matches_pin(_FBUILD_VL53L4CD_LIB_DIR):
+        return
+    yield f"\n=== vendoring Pololu VL53L4CD {_VL53L4CD_VERSION} (first VL53L4CD build only) ===\n"
+    _FBUILD_VL53L4CD_LIB_DIR.parent.mkdir(parents=True, exist_ok=True)
+    if _FBUILD_VL53L4CD_LIB_DIR.exists():
+        _remove_build_cache_tree(_FBUILD_VL53L4CD_LIB_DIR)
+    rc = yield from _fetch_pinned_library(
+        "Pololu VL53L4CD", "https://github.com/pololu/vl53l4cd-arduino.git", _VL53L4CD_VERSION, _FBUILD_VL53L4CD_LIB_DIR)
+    if rc != 0 or not _vl53l4cd_checkout_matches_pin(_FBUILD_VL53L4CD_LIB_DIR):
+        yield (
+            f"[error] failed to vendor Pololu VL53L4CD {_VL53L4CD_VERSION}. "
+            "VL53L4CD sketches need that exact release.\n"
+        )
+
+
+def _ensure_arduino_vl53l4cd_lib():
+    """Ask arduino-cli for the same Pololu VL53L4CD release fbuild vendors."""
+    rc = yield from _run_phase(
+        f"install Pololu VL53L4CD {_VL53L4CD_VERSION}",
+        _ARDUINO_BASE + ["lib", "install", f"VL53L4CD@{_VL53L4CD_VERSION}", "--no-deps"],
+    )
+    if rc != 0:
+        yield (
+            f"[error] failed to install Pololu VL53L4CD {_VL53L4CD_VERSION}. Check the network connection or run "
+            f"'arduino-cli lib install VL53L4CD@{_VL53L4CD_VERSION}' and try again.\n"
         )
         return rc
     return 0

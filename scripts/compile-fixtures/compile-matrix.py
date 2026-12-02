@@ -295,7 +295,7 @@ def peripheral_legs() -> list[Leg]:
                "gpio-expander": "gpio-expander", "i2c-multiplexer": "i2c-multiplexer", "ina226": "ina226", "joystick": "joystick", "keypad": "keypad", "light": "light-sensor", "more-chips": "more-chips",
                "motion": "motion-sensor", "presence": "presence-sensor", "pwm-driver": "pwm-driver", "rtc-chips": "rtc-chips", "small-and-round-panels": "small-and-round-panels", "ssr": "ssr",
                "temperature": "temperature-sensor", "touch-button": "touch-button", "touchpad": "touchpad",
-               "vl53l0x": "vl53l0x", "vl53l1x": "vl53l1x"}
+               "vl53l0x": "vl53l0x", "vl53l1x": "vl53l1x", "vl53l4cd": "vl53l4cd"}
     uno = {"buzzer-passive-uno", "buzzer-passive-ir-uno"}
     legs = []
     for family, folder_name in folders.items():
@@ -486,7 +486,7 @@ GENERATORS = {"display": "display", "custom-board": "custom-board", "control-gra
               **{family: family for family in (
                   "adc-expander", "bus-and-pin-chips", "buzzer", "cooling-fan", "darlington", "dfplayer", "distance", "encoder", "environment", "gpio-expander", "i2c-multiplexer", "ina226",
                   "joystick", "keypad", "light", "more-chips", "motion", "presence", "pwm-driver", "rtc-chips", "small-and-round-panels", "ssr", "temperature",
-                  "touch-button", "touchpad", "vl53l0x", "vl53l1x", "nano-esp32", "wt32-eth01")}}
+                  "touch-button", "touchpad", "vl53l0x", "vl53l1x", "vl53l4cd", "nano-esp32", "wt32-eth01")}}
 
 # Kept on arduino-cli whatever else covers them: these legs exist to read RAM.
 MEASURED_FAMILIES = {"pattern-collections"}
@@ -674,7 +674,7 @@ def toolchain_fingerprint(leg: Leg, header: dict) -> str:
               else f"{header['arduino_cli']} | {header['arduino_cores']}")
     parts = [leg.engine, engine, toolchain._FASTLED_BUILD_FLAGS, toolchain._FASTLED_VERSION,
              toolchain._LVGL_VERSION, toolchain._PLAYER_AUDIO_VERSION, toolchain._IRREMOTE_VERSION,
-             toolchain._VL53L0X_VERSION, toolchain._VL53L1X_VERSION]
+             toolchain._VL53L0X_VERSION, toolchain._VL53L1X_VERSION, toolchain._VL53L4CD_VERSION]
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 

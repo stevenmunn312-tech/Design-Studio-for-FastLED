@@ -411,8 +411,8 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   and charger wires rise through the space above it; `BATTERY_MODULE_ROW_PITCH`
   leaves room for the second line.
 
-- **Two VL53 sensors on one I2C bus leave 0x29 free.** Every VL53L0X and VL53L1X
-  wakes at 0x29, and the catalogue address list stays that power-on address.
+- **Two VL53 sensors on one I2C bus leave 0x29 free.** Every VL53L0X, VL53L1X
+  and VL53L4CD wakes at 0x29, and the catalogue address list stays that power-on address.
   Assignable addresses 0x30 to 0x33 live in `distanceSensor.ts`. `distanceSensorBusIssues`
   refuses a shared SDA/SCL pair where any sensor stays on 0x29, repeats an assigned
   address, or lacks its own SHDN/XSHUT GPIO. `NO_PIN` on `xshutPin` means the line is
