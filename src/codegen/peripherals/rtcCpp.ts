@@ -1,5 +1,7 @@
 // Real-time clock support for generated sketches: the software clock and the
-// DS3231 driver.
+// clock chip drivers (DS3231, DS1307, PCF8523, PCF8563).
+
+import { DEFAULT_RTC_DEVICE, RTC_CHIPS } from '../../state/peripherals/rtcDevices'
 
 /*
  * Both RTC structs, ahead of the hoisted prototypes.
@@ -238,6 +240,13 @@ export function ds3231HelperCpp(): string[] {
     '  return Wire.endTransmission() == 0;',
     '}',
     '',
+    ...rtcSerialSetCpp('_rtcWriteDs3231'),
+  ]
+}
+
+/** The reader for Studio's deliberate FLS_RTC_SET command, writing through one chip's driver. */
+function rtcSerialSetCpp(writeFn: string): string[] {
+  return [
     'void _rtcHandleSerialSet() {',
     '  static char line[48]; static uint8_t length = 0;',
     '  while (Serial.available() > 0) {',
@@ -247,7 +256,7 @@ export function ds3231HelperCpp(): string[] {
     "    line[length] = '\\0'; length = 0;",
     '    int year, month, day, hour, minute, second;',
     '    if (sscanf(line, "FLS_RTC_SET %d-%d-%d %d:%d:%d", &year, &month, &day, &hour, &minute, &second) == 6',
-    '        && _rtcWriteDs3231((int16_t)year, (uint8_t)month, (uint8_t)day, (uint8_t)hour, (uint8_t)minute, (uint8_t)second)) {',
+    `        && ${writeFn}((int16_t)year, (uint8_t)month, (uint8_t)day, (uint8_t)hour, (uint8_t)minute, (uint8_t)second)) {`,
     '      Serial.println("RTC clock set successfully");',
     '      Serial.println("FLS_RTC_OK");',
     '    } else if (strncmp(line, "FLS_RTC_SET", 11) == 0) {',
@@ -258,4 +267,148 @@ export function ds3231HelperCpp(): string[] {
     '}',
     '',
   ]
+}
+
+/*
+ * The other clock chips. Each keeps seven BCD time registers in a row and a
+ * "the time cannot be trusted" flag in bit 7 of its seconds register, which
+ * writing the seconds clears. What differs is in this table.
+ */
+interface SimpleRtcDriver {
+  suffix: string
+  title: string
+  /** The seconds register, the first of the seven. */
+  timeRegister: number
+  /** `ds`: weekday then day of month, weekday 1 to 7. `pcf`: day then weekday, 0 to 6. */
+  order: 'ds' | 'pcf'
+  /** Whether the hour register can hold a 12-hour time (bit 6), as a DS3231's can. */
+  twelveHour: boolean
+  /** Whether bit 7 of the month register is a century. */
+  century: boolean
+  /** What bit 7 of the seconds register means, for the comment beside it. */
+  stoppedFlag: string
+  /** Control registers written from 0x00 before a set, so the chip runs and keeps time on its battery. */
+  control: readonly number[]
+  controlNote: string
+}
+
+const SIMPLE_RTC_DRIVERS: Readonly<Record<string, SimpleRtcDriver>> = {
+  DS1307: {
+    suffix: 'Ds1307', title: 'DS1307 hardware clock (I2C address 0x68)', timeRegister: 0x00, order: 'ds', twelveHour: true, century: false,
+    stoppedFlag: 'CH: the oscillator is halted, as it is until the chip is first set', control: [], controlNote: '',
+  },
+  PCF8523: {
+    suffix: 'Pcf8523', title: 'PCF8523 hardware clock (I2C address 0x68)', timeRegister: 0x03, order: 'pcf', twelveHour: false, century: false,
+    stoppedFlag: 'OS: the oscillator has stopped since the time was last set',
+    // Control_3 resets to "battery switch-over off": the chip would lose the time with the board's power.
+    control: [0x00, 0x00, 0x00], controlNote: 'run, 24-hour; clear flags; switch to the battery when power drops',
+  },
+  PCF8563: {
+    suffix: 'Pcf8563', title: 'PCF8563 hardware clock (I2C address 0x51)', timeRegister: 0x02, order: 'pcf', twelveHour: false, century: true,
+    stoppedFlag: 'VL: the supply fell too low to keep the time', control: [0x00], controlNote: 'run',
+  },
+}
+
+const hexByte = (value: number) => `0x${value.toString(16).padStart(2, '0')}`
+
+function simpleRtcHelperCpp(device: string, driver: SimpleRtcDriver): string[] {
+  const address = hexByte(RTC_CHIPS[device].address)
+  const lastYear = RTC_CHIPS[device].lastYear
+  const reg = hexByte(driver.timeRegister)
+  const s = driver.suffix
+  return [
+    `// ── ${driver.title} ──`,
+    'uint8_t _rtcBcdToDec(uint8_t value) {',
+    '  return (uint8_t)((value >> 4) * 10u + (value & 0x0fu));',
+    '}',
+    'uint8_t _rtcDecToBcd(uint8_t value) {',
+    '  return (uint8_t)(((value / 10u) << 4) | (value % 10u));',
+    '}',
+    '',
+    `bool _rtcRead${s}(_RtcDateTime &out, bool &oscillatorStopped) {`,
+    `  Wire.beginTransmission(${address});`,
+    `  Wire.write((uint8_t)${reg});`,
+    '  if (Wire.endTransmission() != 0) return false;',
+    `  if (Wire.requestFrom((uint8_t)${address}, (uint8_t)7) != 7) return false;`,
+    '  const uint8_t rawSecond = Wire.read();',
+    '  const uint8_t rawMinute = Wire.read();',
+    '  const uint8_t rawHour = Wire.read();',
+    ...(driver.order === 'ds'
+      ? ['  Wire.read();  // chip day-of-week; derive it from the validated date below', '  const uint8_t rawDay = Wire.read();']
+      : ['  const uint8_t rawDay = Wire.read();', '  Wire.read();  // chip day-of-week; derive it from the validated date below']),
+    '  const uint8_t rawMonth = Wire.read();',
+    '  const uint8_t rawYear = Wire.read();',
+    '',
+    ...(driver.twelveHour ? [
+      '  uint8_t hour;',
+      '  if (rawHour & 0x40u) {',
+      '    hour = _rtcBcdToDec(rawHour & 0x1fu);',
+      '    if (hour == 12u) hour = 0u;',
+      '    if (rawHour & 0x20u) hour = (uint8_t)(hour + 12u);',
+      '  } else {',
+      '    hour = _rtcBcdToDec(rawHour & 0x3fu);',
+      '  }',
+    ] : ['  const uint8_t hour = _rtcBcdToDec(rawHour & 0x3fu);']),
+    '  const uint8_t month = _rtcBcdToDec(rawMonth & 0x1fu);',
+    driver.century
+      ? '  const int16_t year = (int16_t)(2000 + _rtcBcdToDec(rawYear) + ((rawMonth & 0x80u) ? 100 : 0));'
+      : '  const int16_t year = (int16_t)(2000 + _rtcBcdToDec(rawYear));',
+    '  const uint8_t day = _rtcBcdToDec(rawDay & 0x3fu);',
+    '  const uint8_t minute = _rtcBcdToDec(rawMinute & 0x7fu);',
+    '  const uint8_t second = _rtcBcdToDec(rawSecond & 0x7fu);',
+    '  if (!_rtcValidDateTime(year, month, day, hour, minute, second)) return false;',
+    '',
+    '  out.year = year; out.month = month; out.day = day;',
+    '  out.hour = hour; out.minute = minute; out.second = second;',
+    '  out.weekday = _rtcWeekdayFromDays(_rtcDaysFromCivil(year, month, day));',
+    '  out.valid = true;',
+    `  // Seconds bit 7 is ${driver.stoppedFlag}.`,
+    '  oscillatorStopped = (rawSecond & 0x80u) != 0;',
+    '  return true;',
+    '}',
+    '',
+    `bool _rtcWrite${s}(int16_t year, uint8_t month, uint8_t day, uint8_t hour, uint8_t minute, uint8_t second) {`,
+    `  if (!_rtcValidDateTime(year, month, day, hour, minute, second) || year < 2000 || year > ${lastYear}) return false;`,
+    `  const uint8_t weekday = (uint8_t)(_rtcWeekdayFromDays(_rtcDaysFromCivil(year, month, day))${driver.order === 'ds' ? ' + 1u' : ''});`,
+    ...(driver.control.length ? [
+      `  Wire.beginTransmission(${address}); Wire.write((uint8_t)0x00);  // ${driver.controlNote}`,
+      `  ${driver.control.map((value) => `Wire.write((uint8_t)${hexByte(value)});`).join(' ')}`,
+      '  if (Wire.endTransmission() != 0) return false;',
+    ] : []),
+    `  Wire.beginTransmission(${address});`,
+    `  Wire.write((uint8_t)${reg});`,
+    '  // Seconds go in with bit 7 clear, which starts the clock and makes the reading trustworthy again.',
+    '  Wire.write(_rtcDecToBcd(second)); Wire.write(_rtcDecToBcd(minute)); Wire.write(_rtcDecToBcd(hour));',
+    driver.order === 'ds'
+      ? '  Wire.write(_rtcDecToBcd(weekday)); Wire.write(_rtcDecToBcd(day));'
+      : '  Wire.write(_rtcDecToBcd(day)); Wire.write(weekday);',
+    driver.century
+      ? '  Wire.write((uint8_t)(_rtcDecToBcd(month) | (year >= 2100 ? 0x80u : 0u)));'
+      : '  Wire.write(_rtcDecToBcd(month));',
+    '  Wire.write(_rtcDecToBcd((uint8_t)(year % 100)));',
+    '  return Wire.endTransmission() == 0;',
+    '}',
+    '',
+    ...rtcSerialSetCpp(`_rtcWrite${s}`),
+  ]
+}
+
+/** The chip a driver is emitted for: the one named, or the DS3231 for a name this version has no driver for. */
+function rtcDriverDevice(device: string): string {
+  return device === DEFAULT_RTC_DEVICE || SIMPLE_RTC_DRIVERS[device] ? device : DEFAULT_RTC_DEVICE
+}
+
+/** The read call for the bench's clock chip: `(_RtcDateTime &out, bool &oscillatorStopped)`. */
+export function rtcChipReadFn(device: string): string {
+  return `_rtcRead${SIMPLE_RTC_DRIVERS[rtcDriverDevice(device)]?.suffix ?? 'Ds3231'}`
+}
+
+/**
+ * The driver for the bench's clock chip: its read, its set, and the serial
+ * reader that sets it. A sketch has one clock module, so it carries one.
+ */
+export function rtcChipHelperCpp(device: string): string[] {
+  const driven = rtcDriverDevice(device)
+  const simple = SIMPLE_RTC_DRIVERS[driven]
+  return simple ? simpleRtcHelperCpp(driven, simple) : ds3231HelperCpp()
 }

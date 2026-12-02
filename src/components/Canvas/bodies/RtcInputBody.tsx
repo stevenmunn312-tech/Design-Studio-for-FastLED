@@ -1,3 +1,4 @@
+import { RTC_CHIPS } from '../../../state/peripherals/rtcDevices'
 import { useEffect, useMemo, useState } from 'react'
 import {
   formatRtcDate, formatRtcTime, rtcPreviewSnapshot, rtcTimeSource,
@@ -6,7 +7,7 @@ import {
 import { boardPartitionOf, useGraphStore } from '../../../state/graphStore'
 import { usePreviewStore } from '../../../state/previewStore'
 import { useUiStore } from '../../../state/uiStore'
-import { rtcModuleIn } from '../../../state/peripherals/rtcModule'
+import { rtcModuleDevice, rtcModuleIn } from '../../../state/peripherals/rtcModule'
 import { useNodeBoardId } from '../../Hardware/boardSelection'
 import { addRtcModuleToBoard } from '../../Hardware/hardwarePartActions'
 import { useUploadStore } from '../../../state/upload/uploadStore'
@@ -22,11 +23,11 @@ function localDateTimeCommandValue(now: Date): string {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}`
 }
 
-function sourceLabel(timeSource: string): string {
+function sourceLabel(timeSource: string, device: string): string {
   switch (timeSource) {
     case 'Manual': return 'MANUAL SEED'
     case 'NTP': return 'NTP / TIME ZONE'
-    case 'DS3231': return 'DS3231 / I2C'
+    case 'DS3231': return `${device} / I2C`
     default: return 'COMPILE TIME'
   }
 }
@@ -63,8 +64,9 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
   const stopSerial = useUploadStore((s) => s.stopSerial)
   const [setStatus, setSetStatus] = useState<'idle' | 'setting' | 'done' | 'error'>('idle')
   const [setMessage, setSetMessage] = useState('')
-  // The DS3231 this clock reads is the one on its own board's bench.
+  // The clock module this clock reads is the one on its own board's bench.
   const boardId = useNodeBoardId(nodeId)
+  const device = useGraphStore((s) => rtcModuleDevice(boardPartitionOf(s, boardId).nodes))
   const hasModule = useGraphStore((s) => rtcModuleIn(boardPartitionOf(s, boardId).nodes) !== null)
   const addModule = () => {
     const result = addRtcModuleToBoard(boardId)
@@ -114,7 +116,7 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
         <span>{snapshot.weekend ? 'weekend' : 'weekday'}</span>
       </div>
       <div className={styles.readout}>
-        <span>{sourceLabel(timeSource)}</span>
+        <span>{sourceLabel(timeSource, device)}</span>
         <span>{timeSource}</span>
       </div>
       {timeSource === 'Manual' && !snapshot.valid && (
@@ -129,11 +131,11 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
             type="button"
             className={`nodrag ${styles.setButton}`}
             onClick={addModule}
-            title="Put a DS3231 module on this board's bench, on its I2C pins"
+            title="Put a DS3231 clock module on this board's bench, on its I2C pins"
           >
             Add DS3231
           </button>
-          <span>No DS3231 on the bench yet; the preview stands in for one.</span>
+          <span>No clock module on the bench yet; the preview stands in for one.</span>
         </div>
       )}
       {timeSource === 'DS3231' && hasModule && (
@@ -144,7 +146,7 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
               className={`nodrag ${styles.setButton}`}
               disabled={!selectedPort || !helperReady || uploadBusy || setStatus === 'setting'}
               onClick={setFromComputer}
-              title={!helperReady ? 'Start the local upload helper first' : !selectedPort ? 'Select the board USB port first' : 'Write this computer’s local date and time to the DS3231'}
+              title={!helperReady ? 'Start the local upload helper first' : !selectedPort ? 'Select the board USB port first' : 'Write this computer’s local date and time to the clock module'}
             >
               {setStatus === 'setting' ? 'Setting…' : 'Set from computer'}
             </button>
@@ -153,8 +155,8 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
             </span>
           </div>
           <div className={styles.note}>
-            Preview simulates a healthy module with the browser clock. Firmware reads the DS3231
-            on the bench at address 0x68 over its SDA/SCL pins. Set from computer writes the
+            Preview simulates a healthy module with the browser clock. Firmware reads the {device}
+            on the bench at address 0x{(RTC_CHIPS[device]?.address ?? 0x68).toString(16).toUpperCase()} over its SDA/SCL pins. Set from computer writes the
             physical module through the selected USB port; it never runs automatically.
           </div>
         </>

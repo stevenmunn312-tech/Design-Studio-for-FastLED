@@ -8,9 +8,10 @@ import { cppStringLiteral } from '../cppLiterals'
 import { sanitizePin } from '../hardwarePins'
 import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { rtcI2cPinsForProfile } from '../../build/pins/rtcPins'
-import { ds3231HelperCpp, rtcHelperCpp } from './rtcCpp'
+import { DEFAULT_RTC_DEVICE } from '../../state/peripherals/rtcDevices'
+import { rtcChipHelperCpp, rtcChipReadFn, rtcHelperCpp } from './rtcCpp'
 import { networkSketchCpp } from './networkCpp'
-import { rtcModuleIn } from '../../state/peripherals/rtcModule'
+import { rtcModuleDevice, rtcModuleIn } from '../../state/peripherals/rtcModule'
 import {
   clockTimeZone, parsePosixTimeZone, posixTimeZoneFor, type PosixTimeZone,
 } from '../../state/peripherals/timeZones'
@@ -53,7 +54,11 @@ export function rtcDateTimeSymbol(id: string): string {
   return `n_${id}_dateTime`
 }
 
-export function rtcInputLoopCpp(id: string, p: Record<string, unknown>, v: (port: string) => string): string[] {
+export function rtcInputLoopCpp(
+  id: string, p: Record<string, unknown>, v: (port: string) => string,
+  /** The chip on the bench's clock module, for a Clock that reads it. */
+  device: string = DEFAULT_RTC_DEVICE,
+): string[] {
   const rawInt = (value: unknown, def: number) => {
     const n = Math.round(Number(value))
     return Number.isFinite(n) ? n : def
@@ -219,7 +224,7 @@ export function rtcInputLoopCpp(id: string, p: Record<string, unknown>, v: (port
     ln(`  uint32_t _rtcChipNow_${id} = millis();`)
     ln(`  if (!_rtcChipAttempted_${id} || (uint32_t)(_rtcChipNow_${id} - _rtcChipLastRead_${id}) >= 250u) {`)
     ln(`    _RtcDateTime _rtcCandidate_${id}; bool _rtcOscillatorStopped_${id} = true;`)
-    ln(`    if (_rtcReadDs3231(_rtcCandidate_${id}, _rtcOscillatorStopped_${id})) {`)
+    ln(`    if (${rtcChipReadFn(device)}(_rtcCandidate_${id}, _rtcOscillatorStopped_${id})) {`)
     ln(`      _rtcChip_${id} = _rtcCandidate_${id};`)
     ln(`      _rtcChipValid_${id} = true;`)
     ln(`      _rtcChipStale_${id} = _rtcOscillatorStopped_${id};`)
@@ -266,11 +271,12 @@ export function rtcControlEmission(
   const source = rtcTimeSource(properties)
   const ds3231 = source === 'DS3231'
   const v = (port: string) => `n_${id}_${port}`
-  const loop = rtcInputLoopCpp(id, properties, v)
+  const device = rtcModuleDevice(nodes)
+  const loop = rtcInputLoopCpp(id, properties, v, device)
   if (ds3231 && serialSet) loop.push('  _rtcHandleSerialSet();')
   const setup: string[] = []
   const includes: string[] = []
-  const helpers = [rtcHelperCpp().join('\n'), ...(ds3231 ? [ds3231HelperCpp().join('\n')] : [])]
+  const helpers = [rtcHelperCpp().join('\n'), ...(ds3231 ? [rtcChipHelperCpp(device).join('\n')] : [])]
   // This clock is itself a network user; the connection is the Board's.
   if (source === 'NTP') {
     const network = networkSketchCpp(nodes)

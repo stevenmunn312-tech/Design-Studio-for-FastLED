@@ -7,7 +7,7 @@ import { boardLinkSettings } from '../state/peripherals/boardLinkKey'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { networkUsedIn } from '../codegen/peripherals/networkCpp'
 import { boardNetworkCredentialsKey } from '../state/peripherals/boardNetwork'
-import { RTC_MODULE_NODE_TYPE, ds3231Clocks } from '../state/peripherals/rtcModule'
+import { RTC_MODULE_NODE_TYPE, moduleClocks } from '../state/peripherals/rtcModule'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmxUsesTransceiver } from '../state/peripherals/dmxTransceiver'
 import { dmxLineUsers } from '../state/peripherals/dmxFixture'
 import { MIDI_INTERFACE_NODE_TYPE, dinMidiInputs } from '../state/peripherals/midiSource'
@@ -248,7 +248,7 @@ function membership(nodes: readonly StudioNode[], edges: readonly StudioEdge[]):
   // A DMX512 input, a DMX Fixture and the DIN MIDI nodes follow their
   // transceiver and MIDI interface by the same rule.
   const providers: [partType: string, readers: StudioNode[]][] = [
-    [RTC_MODULE_NODE_TYPE, ds3231Clocks(nodes)],
+    [RTC_MODULE_NODE_TYPE, moduleClocks(nodes)],
     [DMX_TRANSCEIVER_NODE_TYPE, dmxLineUsers(nodes)],
     [MIDI_INTERFACE_NODE_TYPE, dinMidiInputs(nodes)],
   ]

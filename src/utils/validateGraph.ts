@@ -113,7 +113,7 @@ import { networkUsedIn, usesNetwork } from '../codegen/peripherals/networkCpp'
 import {
   boardHostnameProblem, boardNetworkCredentialsIn, boardNetworkIdentity, networkBoardIn,
 } from '../state/peripherals/boardNetwork'
-import { ds3231Clocks, rtcModuleIn } from '../state/peripherals/rtcModule'
+import { moduleClocks, rtcModuleIn } from '../state/peripherals/rtcModule'
 import { bluetoothNameProblem } from '../state/player/bluetoothSink'
 import {
   invalidRadioStations, normalizeRadioStations, radioAccessCodeProblem,
@@ -2437,7 +2437,7 @@ function findEthernetWarnings(nodes: StudioNode[], selectedFqbn = ''): string[] 
  */
 function rtcModuleValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
   const module = rtcModuleIn(nodes)
-  const readers = ds3231Clocks(nodes)
+  const readers = moduleClocks(nodes)
   const issues: GraphDiagnostic[] = []
   if (!module) {
     // The partition's Board, so the repair adds the module to this board.
@@ -2445,9 +2445,9 @@ function rtcModuleValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): Gr
     for (const clock of readers.filter((node) => edges.some((edge) => edge.source === node.id))) {
       issues.push({
         id: `${clock.id}-rtc-module`, severity: 'error', category: 'connection',
-        title: `${nodeLabel(clock)} has no DS3231 to read`,
-        message: 'Its time source is DS3231, and there is no DS3231 module on the bench.',
-        fix: 'Add a DS3231 module, or choose Compile Time, Manual or NTP as the time source.',
+        title: `${nodeLabel(clock)} has no clock module to read`,
+        message: 'Its time source is the clock module, and there is none on the bench.',
+        fix: 'Add a clock module such as a DS3231, or choose Compile Time, Manual or NTP as the time source.',
         nodeIds: [clock.id], nodeLabel: nodeLabel(clock), propertyKey: 'timeSource',
         action: 'add-rtc-module', repair: { kind: 'add-rtc-module', ...(boardId ? { boardId } : {}) },
       })
@@ -2455,9 +2455,9 @@ function rtcModuleValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): Gr
   } else if (readers.length === 0) {
     issues.push({
       id: `${module.id}-rtc-module-unused`, severity: 'warning', category: 'board',
-      title: 'Nothing reads the DS3231',
-      message: 'The DS3231 module is on the bench, but no Clock has DS3231 as its time source, so the sketch never reads it.',
-      fix: 'Set a Clock’s time source to DS3231, or remove the module from the Hardware tab.',
+      title: 'Nothing reads the clock module',
+      message: `${nodeLabel(module)} is on the bench, but no Clock has the clock module as its time source, so the sketch never reads it.`,
+      fix: 'Set a Clock’s time source to Clock module, or remove the module from the Hardware tab.',
       nodeIds: [module.id], nodeLabel: nodeLabel(module),
     })
   }

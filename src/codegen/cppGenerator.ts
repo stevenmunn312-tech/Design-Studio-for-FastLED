@@ -15,7 +15,7 @@ import {
 } from './displays/segmentDisplayCpp'
 import { networkSketchCpp, networkUsedIn } from './peripherals/networkCpp'
 import { powerLimitSetupCpp } from './output/powerLimitCpp'
-import { ds3231Clocks, rtcModuleIn } from '../state/peripherals/rtcModule'
+import { moduleClocks, rtcModuleDevice, rtcModuleIn } from '../state/peripherals/rtcModule'
 import { protectedSwitchSpec } from '../state/peripherals/powerSwitch'
 import { boardSyncGlobalsCpp, boardSyncServiceCallCpp, clockSyncRoleIn } from './peripherals/boardSyncCpp'
 import { boardLinkFirmware, boardLinkPlan, boardLinkSends } from './peripherals/espNowLinkCpp'
@@ -179,7 +179,7 @@ import {
   PSRAM_ALLOC_CPP,
   fastledSetupCpp,
 } from './output/ledHardwareCpp'
-import { RTC_CPP_FORWARD, rtcHelperCpp, ds3231HelperCpp } from './peripherals/rtcCpp'
+import { RTC_CPP_FORWARD, rtcHelperCpp, rtcChipHelperCpp } from './peripherals/rtcCpp'
 import { AUDIO_EMITTERS } from '../nodes/audio/codegen'
 import { AUDIO_REACTIVE_EMITTERS } from '../nodes/audioReactive/codegen'
 import { CODE_EMITTERS } from '../nodes/code/codegen'
@@ -628,7 +628,7 @@ export function generateCpp(
   // RTC writes, with the same calendar helpers.
   const emitRtcHelpers = sorted.some((n) => n.data.nodeType === 'RTCInput' || (n.data.nodeType === BOARD_LINK_IN_NODE_TYPE
     && (boardLinkPropertiesOf(n)?.dataType === 'datetime' || boardLinkPropertiesOf(n)?.displayKind === 'clock')))
-  const needsDs3231 = ds3231Clocks(sorted).length > 0
+  const needsDs3231 = moduleClocks(sorted).length > 0
   // Everything sharing the board's one `Wire` bus. A 4-pin OLED joins the
   // DS3231 on it, which is why `Wire.begin` is started once below rather than
   // by whichever part happens to be set up first.
@@ -1685,7 +1685,7 @@ export function generateCpp(
     lines.push(...rtcHelperCpp())
   }
   if (needsDs3231) {
-    lines.push(...ds3231HelperCpp())
+    lines.push(...rtcChipHelperCpp(rtcModuleDevice(nodes)))
   }
   if (powerMonitors.length > 0) lines.push(...powerMonitorHelperCpp(powerMonitors.map(props)))
   if (presenceSensors.length > 0) lines.push(...PRESENCE_SENSOR_HELPER_CPP)

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clockReadsDs3231, ds3231Clocks, rtcModuleIn } from '../rtcModule'
+import { clockReadsModule, moduleClocks, rtcModuleIn } from '../rtcModule'
 import { NODE_LIBRARY, libraryDefaults } from '../../nodeLibrary'
 import { ROOT_GRAPH_ID, ensureRootClockNode, rootGraphNodes, useGraphStore, type StudioEdge, type StudioNode } from '../../graphStore'
 import { buildGraphDiagnostics, findDeployBlockingErrors, validateGraph } from '../../../utils/validateGraph'
@@ -60,9 +60,9 @@ describe('the Clock and its DS3231 provider', () => {
   it('finds the module and the clocks that read it', () => {
     const { nodes } = clockGraph('DS3231', [node('ds3231', 'RtcModule')])
     expect(rtcModuleIn(nodes)?.id).toBe('ds3231')
-    expect(ds3231Clocks(nodes).map((entry) => entry.id)).toEqual(['clock'])
-    expect(clockReadsDs3231({ timeSource: 'NTP' })).toBe(false)
-    expect(clockReadsDs3231({})).toBe(false)
+    expect(moduleClocks(nodes).map((entry) => entry.id)).toEqual(['clock'])
+    expect(clockReadsModule({ timeSource: 'NTP' })).toBe(false)
+    expect(clockReadsModule({})).toBe(false)
   })
 
   it('needs no part for Compile Time, Manual or NTP', () => {
@@ -75,7 +75,7 @@ describe('the Clock and its DS3231 provider', () => {
   it('refuses a DS3231 clock with no module, offering to add one', () => {
     const { nodes, edges } = clockGraph('DS3231')
     expect(findDeployBlockingErrors(nodes, edges, 'esp32:esp32:esp32'))
-      .toContainEqual(expect.stringContaining('Clock has no DS3231 to read'))
+      .toContainEqual(expect.stringContaining('Clock has no clock module to read'))
     const card = buildGraphDiagnostics(nodes, edges, { selectedFqbn: 'esp32:esp32:esp32' })
       .find((issue) => issue.id === 'clock-rtc-module')
     expect(card).toMatchObject({
@@ -93,10 +93,10 @@ describe('the Clock and its DS3231 provider', () => {
   it('warns about a module no Clock reads', () => {
     const { nodes, edges } = clockGraph('NTP', [node('ds3231', 'RtcModule')])
     expect(validateGraph(nodes, edges, 'esp32:esp32:esp32').warnings)
-      .toContainEqual(expect.stringContaining('Nothing reads the DS3231'))
+      .toContainEqual(expect.stringContaining('Nothing reads the clock module'))
     const reading = clockGraph('DS3231', [node('ds3231', 'RtcModule')])
     expect(validateGraph(reading.nodes, reading.edges, 'esp32:esp32:esp32').warnings
-      .some((warning) => warning.includes('Nothing reads the DS3231'))).toBe(false)
+      .some((warning) => warning.includes('Nothing reads the clock module'))).toBe(false)
   })
 
   it('reads the module\'s pins in firmware, and nothing for an idle module', () => {

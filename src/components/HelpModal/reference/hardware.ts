@@ -92,10 +92,11 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
   RtcModule: {
     overview: [
       'DS3231 RTC is a battery-backed real-time clock on the board’s I2C bus. It keeps the date and time through a power cut, so a schedule or a clock face is right the moment the board starts, with no network.',
-      'It has no outputs of its own: a Clock node set to the DS3231 time source reads it, the way the Audio node reads a microphone, so the time of day is read in one place. Every Clock on the board set to DS3231 shares the one module.',
+      'It has no outputs of its own: a Clock node set to the Clock module time source reads it, the way the Audio node reads a microphone, so the time of day is read in one place. Every Clock on the board set to Clock module shares the one module.',
+      'Other clock modules from the parts library work in its place: a DS1307, a PCF8523 or a PCF8563. The sketch reads whichever chip the module carries. A DS1307 needs 5 V.',
     ],
     steps: [
-      'Add a DS3231 from the Hardware tab’s Clocks shelf. If the graph has no Clock yet, one set to DS3231 comes with it.',
+      'Add a DS3231 from the Hardware tab’s Clocks shelf. If the graph has no Clock yet, one set to Clock module comes with it.',
       'Wire 3V3, GND, SDA and SCL to the pins the Build Diagram shows; it shares SDA and SCL with any other I2C part.',
       'Upload, then use Set from computer on the Clock to write the date and time to the module once.',
     ],

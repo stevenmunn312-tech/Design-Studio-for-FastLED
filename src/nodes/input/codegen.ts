@@ -15,6 +15,7 @@ import { motionVectorLoopCpp } from '../../codegen/peripherals/motionVectorCpp'
 import { touchPadLoopCpp, touchPadPadsRead } from '../../codegen/peripherals/touchPadCpp'
 import { digitalReadCpp, inputPinModeCpp, sanitizePin } from '../../codegen/hardwarePins'
 import type { NodeEmitters, NodeEmitter } from '../../codegen/emitContext'
+import { rtcModuleDevice } from '../../state/peripherals/rtcModule'
 import { rtcInputLoopCpp } from '../../codegen/peripherals/rtcInputCpp'
 import { webRemoteFirmware } from '../../codegen/peripherals/webRemoteCpp'
 import { boardNetworkIdentity, networkBoardIn } from '../../state/peripherals/boardNetwork'
@@ -244,8 +245,8 @@ export const INPUT_EMITTERS: NodeEmitters = {
     }
     ln(`  bool ${v('live')} = _dmxLive_${id};`)
   },
-  RTCInput({ id, p, ln, v }) {
-    rtcInputLoopCpp(id, p, v).forEach(ln)
+  RTCInput({ id, p, ln, v, nodes }) {
+    rtcInputLoopCpp(id, p, v, rtcModuleDevice(nodes)).forEach(ln)
   },
   // Web MIDI has no embedded-hardware equivalent — preview-only, so
   // firmware just sees the idle default.

@@ -32,6 +32,10 @@ share link, migrating it where a shape has changed.
 - Choosing a part sets the I2C address it ships on.
 - Touch Button can read a bare electrode (wire, foil or painted pad) on an
   ESP32, S2 or S3's own touch pin, once a library part names one.
+- Clock reads more clock modules from the parts library: DS1307, PCF8523 and
+  PCF8563 beside the DS3231. The time source that reads one is now called
+  Clock module; projects saved with it set to DS3231 open unchanged.
+  Experimental: none of the three has been read or set on the bench yet.
 - Accel & Gyro reads more chips from the parts library: the LSM6DS3 family
   (LSM6DS3, LSM6DS3TR-C, LSM6DSO, LSM6DSOX) and the LIS3DH and LIS2DH12
   accelerometers, which have no gyroscope and leave the three gyro outputs at

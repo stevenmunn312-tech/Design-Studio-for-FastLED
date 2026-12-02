@@ -17,6 +17,7 @@ import { i2cMultiplexerBlockIssue } from './i2cMultiplexerBlock'
 import { environmentSensorBlockIssue } from '../../../state/peripherals/environmentDevices'
 import { motionVectorBlockIssue } from '../../../state/peripherals/motionVectorDevices'
 import { touchPadBlockIssue } from '../../../state/peripherals/touchPadDevices'
+import { rtcBlockIssue } from '../../../state/peripherals/rtcDevices'
 import type { ConverterPadsMm, PartCatalogueEntry } from '../partCatalogue'
 import { partTypeById, partTypeDrivesDevice, type PartTypeDefinition } from '../partTypes'
 import { keypadBlockIssue } from './keypadBlock'
@@ -292,6 +293,10 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
   if (value.environmentSensor !== undefined && !errors.some((error) => error.startsWith('environmentSensor'))) {
     const issue = environmentSensorBlockIssue(value.environmentSensor)
     if (issue) errors.push(`environmentSensor: ${issue}`)
+  }
+  if (value.rtc !== undefined && !errors.some((error) => error.startsWith('rtc'))) {
+    const issue = rtcBlockIssue(value.rtc)
+    if (issue) errors.push(`rtc: ${issue}`)
   }
   if (value.touchPad !== undefined && !errors.some((error) => error.startsWith('touchPad'))) {
     const issue = touchPadBlockIssue(value.touchPad)

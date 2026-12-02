@@ -15,6 +15,7 @@ import { LIGHT_SENSOR_DEVICES } from '../../state/peripherals/lightDevices'
 import { ENVIRONMENT_SENSOR_DEVICES } from '../../state/peripherals/environmentDevices'
 import { MOTION_VECTOR_DEVICES } from '../../state/peripherals/motionVectorDevices'
 import { TOUCH_PAD_DEVICES } from '../../state/peripherals/touchPadDevices'
+import { RTC_DEVICES } from '../../state/peripherals/rtcDevices'
 import type { PartBlockKey } from './manifest/blockSpecs'
 import { GPIO_EXPANDER_DEVICES } from './manifest/gpioExpanderBlock'
 import { ADC_EXPANDER_DEVICES } from './manifest/adcExpanderBlock'
@@ -166,7 +167,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'DmxTransceiver', block: 'rs485', accessoryBlocks: ['dmxFixture'], deviceField: 'device', devices: ['MAX485', 'MAX3485', 'SP3485', 'SN75176'], downloadable: true }),
   type({ nodeType: 'MidiInterface', block: 'midiDin', deviceField: 'device', devices: ['H11L1MS', 'H11L1', '6N138', '6N137'], downloadable: true }),
   type({ nodeType: 'SDCard', block: 'sdCard', downloadable: true }),
-  type({ nodeType: 'RtcModule', block: 'rtc', deviceField: 'device', devices: ['DS3231'], downloadable: true }),
+  type({ nodeType: 'RtcModule', block: 'rtc', deviceField: 'device', devices: RTC_DEVICES, downloadable: true }),
 ]
 
 const BY_ID = new Map<string, PartTypeDefinition>()

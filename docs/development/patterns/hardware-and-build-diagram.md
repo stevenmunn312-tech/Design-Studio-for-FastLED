@@ -886,6 +886,10 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   in a part an ADC may carry. Its level is a fraction of 3.3 V whatever the
   board. The two providers are separate modules with separate consumer tables;
   `{ expanderPins: true }` on the unresolved-node gate covers both.
+- **Clock module:** the Clock's module time source is saved as `DS3231` for
+  every chip. Never branch on that string to mean the DS3231 chip: ask
+  `rtcModuleDevice(nodes)` which chip the bench carries, and
+  `clockReadsModule` whether a Clock reads it.
 - **A second chip in a part type:** follow `environmentDevices.ts`,
   `motionVectorDevices.ts` and `touchPadDevices.ts`: a leaf chip map the type
   registry reads, one helper block per driver, and a `...HelperBlocksCpp`

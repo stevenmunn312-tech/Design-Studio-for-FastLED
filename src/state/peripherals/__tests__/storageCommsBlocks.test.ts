@@ -68,7 +68,7 @@ describe('the five types are open to downloaded parts', () => {
   })
 
   it('names the chip each type\'s code can drive, where code is chosen by chip', () => {
-    expect(partTypeById('RtcModule')).toMatchObject({ deviceField: 'device', devices: ['DS3231'] })
+    expect(partTypeById('RtcModule')).toMatchObject({ deviceField: 'device', devices: ['DS3231', 'DS1307', 'PCF8523', 'PCF8563'] })
     expect(partTypeById('DFPlayerOutput')).toMatchObject({ deviceField: 'device', devices: ['DFPlayer'] })
     // The chip the driver was written for, then the ones that share its pins and protocol.
     expect(partTypeById('DmxTransceiver')).toMatchObject({ deviceField: 'device', devices: ['MAX485', 'MAX3485', 'SP3485', 'SN75176'] })

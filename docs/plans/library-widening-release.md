@@ -399,7 +399,7 @@ One small driver per chip inside the existing node, added to that type's
 | `EnvironmentInput` | DHT22 (one-wire timing, new interface word `dht`) | not started |
 | `LightInput` | TSL2591, VEML7700 | done |
 | `MotionVectorInput` | LSM6DS3, LSM6DS3TR-C, LSM6DSO, LSM6DSOX, LIS3DH, LIS2DH12 | done |
-| `RtcModule` | DS1307, PCF8523, PCF8563 | not started; see below |
+| `RtcModule` | DS1307, PCF8523, PCF8563 | done; see below |
 | `InfoDisplay` | SSD1309 | done: driven as an SSD1306 (`OLED_DRIVEN_AS`) |
 | `TransportDisplay` | ST7735, GC9A01 | not started |
 | `SegmentDisplay` | HT16K33 | not started |
@@ -407,13 +407,29 @@ One small driver per chip inside the existing node, added to that type's
 | `TouchPadInput` | CAP1188 | done |
 | `DistanceInput` | VL53L4CD | not started |
 
-Clocks are more than a driver. The Clock node's time source is named DS3231
-(`clockReadsDs3231`, `ds3231Clocks`, the `'DS3231'` option), and
-`src/codegen/peripherals/rtcCpp.ts` reads, sets and checks the lost-power flag
-of that chip by name. A second clock chip first needs the source renamed to
-"clock module" with the chip read from the part, kept compatible with saves
-that hold `DS3231`; then each chip's time registers and its own stopped-clock
-flag.
+Clocks were more than a driver, because the Clock node's time source was
+named for one chip. What was done:
+
+- The source is still saved as `DS3231`: the save format is fixed, and a
+  migration would buy nothing. It is shown as "Clock module"
+  (`SELECT_OPTION_LABELS`), and in code it is `clockReadsModule` and
+  `moduleClocks`. The chip comes from the bench module's part
+  (`rtcModuleDevice`, `src/state/peripherals/rtcDevices.ts`).
+- `rtcChipHelperCpp(device)` in `src/codegen/peripherals/rtcCpp.ts` gives the
+  one driver a sketch carries: read, set, and the serial reader that sets it.
+  The DS3231's is unchanged. The other three come from one table: where the
+  seven time registers start, whether weekday or day comes first, a 12-hour
+  bit, a century bit, and the control registers written before a set. Each
+  keeps its "time cannot be trusted" flag in bit 7 of the seconds register,
+  which a set clears.
+- A PCF8523 resets with battery switch-over off. Setting it from the computer
+  turns that on, so the first set is what makes it keep time unpowered.
+- An `rtc` block must name the chip's own address (0x51 for a PCF8563).
+
+Not done: the node is still labelled DS3231 RTC, and "Add DS3231" still adds
+the bundled DS3231. A DS1307 needs 5 V; nothing checks the part's supply rail
+against the board. A PCF8523 left in 12-hour mode by other software is read as
+24-hour until it is set here. Nothing is bench verified.
 
 The motion chips follow the environment pattern
 (`src/state/peripherals/motionVectorDevices.ts`,

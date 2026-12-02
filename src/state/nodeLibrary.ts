@@ -1964,6 +1964,8 @@ function sharedTitlePrefix(nodeType: string): string {
  * with '*' for a key that reads the same on every node carrying it.
  */
 const SELECT_OPTION_LABELS: Record<string, Record<string, Record<string, string>>> = {
+  // Saved as DS3231, the only clock chip when the save format was fixed; the module's part names the chip now.
+  RTCInput: { timeSource: { DS3231: 'Clock module' } },
   '*': {
     mixMode: { rgb: 'RGB', hsvShort: 'Hue, short way', hsvLong: 'Hue, long way' },
   },
@@ -2448,7 +2450,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     sclPin: 'I2C clock pin wired to the breakout SCK pad and shared with every other I2C part.',
   },
   RTCInput: {
-    timeSource: 'Compile Time seeds from the sketch build stamp; Manual uses the fields below; NTP syncs over the Board’s network; DS3231 reads the battery-backed DS3231 module on the bench, which the Hardware tab adds.',
+    timeSource: 'Compile Time seeds from the sketch build stamp; Manual uses the fields below; NTP syncs over the Board’s network; Clock module reads the battery-backed clock module on the bench, which the Hardware tab adds.',
     startYear: 'Manual clock start year. Only used when Time source is Manual.',
     startMonth: 'Manual clock start month (1-12). Only used when Time source is Manual.',
     startDay: 'Manual clock start day of month. Only used when Time source is Manual.',
@@ -3561,7 +3563,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     sclPin: 'I2C clock pin wired to the SCL pad, shared with every other I2C part. Studio fills it from the selected board’s Wire default.',
   },
   RtcModule: {
-    partId: 'Which DS3231 breakout this is. Both answer at I2C address 0x68.',
+    partId: 'Which clock module this is. Its chip decides how the sketch reads and sets it.',
     sdaPin: 'I2C data pin wired to the module’s SDA pad, shared with every other I2C part. Studio fills it from the selected board’s Wire default.',
     sclPin: 'I2C clock pin wired to the module’s SCL pad, shared with every other I2C part. Studio fills it from the selected board’s Wire default.',
   },

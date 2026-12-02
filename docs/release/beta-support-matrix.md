@@ -784,6 +784,13 @@ Unless a future row says otherwise, treat the following as experimental:
   A/B/ground run). The firmware sends the same one-wire signal either way. No
   long-run bench pass has been recorded, so the manufacturer's 1000 ft
   (304.8 m) figure is a datasheet number here, not a validated one.
+- **Clock on a DS1307, PCF8523 or PCF8563 module.** Covered by unit and
+  codegen tests and by local ESP32 compiles; no chip has been read or set. For
+  each: with a fresh module and its coin cell fitted, confirm the Clock reads
+  stale, press Set from computer and confirm the time matches and stale
+  clears, then cut the board's power for a minute and confirm the time has
+  kept running. On a DS1307, power the module from 5 V. Record the board,
+  FQBN and part.
 - **Accel & Gyro on an LSM6DS3-family chip or a LIS3DH, and Touch Pad on a
   CAP1188.** Covered by unit and codegen tests and by a local ESP32 compile; no
   chip has been read. For each motion chip: lay the board flat and confirm

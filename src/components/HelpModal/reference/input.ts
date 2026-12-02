@@ -835,14 +835,14 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'The preview runs the clock the chosen source will produce on the board, so a Manual time starts ticking from the moment you enter it.',
     ],
     steps: [
-      'Choose a time source. For NTP, choose the time zone here and set the Wi-Fi in the Board’s Network settings. A city zone changes its clocks on its daylight-saving dates; a fixed UTC offset never does. For a DS3231, add the module from the Hardware tab’s Clocks shelf, or with Add DS3231 on the node, and wire it to the I2C pins the Build Diagram shows.',
+      'Choose a time source. For NTP, choose the time zone here and set the Wi-Fi in the Board’s Network settings. A city zone changes its clocks on its daylight-saving dates; a fixed UTC offset never does. For Clock module, add a DS3231 or another clock module from the Hardware tab’s Clocks shelf, or with Add DS3231 on the node, and wire it to the I2C pins the Build Diagram shows.',
       'Wire DateTime to Clock Display, Format Date/Time or a Schedule Trigger, and Display to a panel.',
     ],
     outputs: {
       display: 'The time for a 7-Segment Display, OLED Display or TFT Display, which then shows a clock.',
       dateTime: 'The complete reading — date, time and health — on one wire for Clock Display, Format Date/Time and Schedule Trigger.',
       valid: 'True once the clock holds a real time.',
-      synced: 'True when the time comes from an authority: NTP, or a healthy DS3231.',
+      synced: 'True when the time comes from an authority: NTP, or a healthy clock module.',
       stale: 'True when the time has nothing behind it that survives a power cut — a Compile Time or Manual seed.',
       hour: 'Hour of the day, 0 to 23.',
       minute: 'Minute, 0 to 59.',
@@ -854,7 +854,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       secondsOfDay: 'Seconds since midnight, 0 to 86399. Handy for smooth daily cycles.',
       weekend: 'True on Saturday and Sunday.',
     },
-    propertyNote: 'Only the fields for the chosen source are used: the server and time zone for NTP and the start fields for Manual. A DS3231’s pins are the module’s, on the Hardware tab.',
+    propertyNote: 'Only the fields for the chosen source are used: the server and time zone for NTP and the start fields for Manual. A clock module’s pins are its own, on the Hardware tab.',
     example: example({
       featured: 'RTCInput',
       title: 'White light that follows the sun',

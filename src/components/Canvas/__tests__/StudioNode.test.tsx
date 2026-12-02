@@ -1755,7 +1755,7 @@ describe('StudioNode', () => {
     const rtc = renderNode(makeNode('RTCInput', { timeSource: 'DS3231' }))
     // The module is the bench's: the Clock carries no pins, and offers to add one.
     expect(rtc.getByText('DS3231 / I2C')).toBeTruthy()
-    expect(rtc.getByText(/No DS3231 on the bench yet/)).toBeTruthy()
+    expect(rtc.getByText(/No clock module on the bench yet/)).toBeTruthy()
     expect(rtc.queryByLabelText('SDA pin value')).toBeNull()
     // The module joins the board's I2C bus, so the bench needs a board.
     act(() => useGraphStore.setState((state) => ({
