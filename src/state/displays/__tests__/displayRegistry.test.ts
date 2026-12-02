@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { DISPLAY_DOCUMENT_LIMITS, DISPLAY_WIDGET_TYPES, type DisplayWidget , PlacedDisplayWidget} from '../displayDocument'
 import {
   DISPLAY_CONTROL_TRACK_PX,
@@ -272,6 +272,13 @@ describe('display widget registry', () => {
 })
 
 describe('template controls on the Touch node', () => {
+  // The templates reach the editor and the theme; pay that cold transform
+  // here, with its own budget, not inside the test's five seconds.
+  beforeAll(async () => {
+    await import('../displayTemplates')
+    await import('../displayEditor')
+  }, 60_000)
+
   it('marks the controls a template gave a job, which the Controls wire carries', async () => {
     const { applyDisplayTemplate } = await import('../displayTemplates')
     const { createDisplayDocument } = await import('../displayEditor')

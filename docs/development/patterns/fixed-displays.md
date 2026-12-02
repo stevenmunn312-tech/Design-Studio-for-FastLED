@@ -561,8 +561,8 @@ addresses all of it; the fact changes only where a layout puts things.
   sheet, so the sheet shows what is seen.
 - Not covered: touch regions (`transportTouchRegions` takes no `round`; no
   round panel with a touch layer is catalogued). A custom screen has round
-  templates ([custom screens](custom-screens.md)), and nothing checks a
-  hand-placed widget against the circle.
+  templates and a `bezel` layout warning for a hand-placed widget
+  ([custom screens](custom-screens.md)).
 
 ## Names longer than their row
 

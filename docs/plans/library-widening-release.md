@@ -474,9 +474,11 @@ picture the largest the circle leaves. Screen Design templates have a
 composition for each glass too (`roundWidgets`, `smallWidgets` in
 `displayTemplates.ts`): all ten on a round glass, and the five with readings
 on a small one, as readings only. A template with no composition for a glass
-is not offered on it. Not done: beyond a template, a custom screen on a
-round glass is free to put a widget behind the bezel, and nothing checks it;
-a glass narrower than 128 pixels is offered no template. Nothing is bench
+is not offered on it. A widget placed by hand on a round glass gets a `bezel`
+layout warning in the editor when its box leaves the circle. Not done: the
+warning is the editor's only, not Graph Health's, and reads the box, not the
+drawn text; touch regions of the fixed layouts on a round glass; a glass
+narrower than 128 pixels is offered no template. Nothing is bench
 verified, and the GC9A01 sequence in particular is long, vendor-specific and
 unconfirmed on glass.
 

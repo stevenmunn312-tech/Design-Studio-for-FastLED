@@ -600,6 +600,15 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   that screen takes the ordinary resize. The round fact is the panel part's,
   not the drawing's: pass `geometry.controller.round` to
   `resizeDisplayDocument` and `applyDisplayTemplate`.
+  `displayLayoutIssues` takes the same fact as its fourth argument and adds a
+  `bezel` warning for a hand-placed widget with a corner outside the inscribed
+  circle (`roundGlassShows`). It measures against the glass edge itself, not
+  `ROUND_GLASS_EDGE` inside it: that margin is how the templates are authored,
+  not a limit on the author. Three widgets are not their box: a Container is
+  skipped, an Image/Icon covering the whole glass is a backdrop, and an Arc
+  Gauge is its ring from `displayGaugeGeometry`. A new widget that draws
+  something other than its box needs its own arm there.
+  `roundGlassWidgets.test.ts` holds it.
   `smallAndRoundTemplates.test.ts` holds all of it, and
   `npm run gen:display-sheets` draws `templates-240x240-round.png` and the
   three small sheets.

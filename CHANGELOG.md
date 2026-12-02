@@ -46,6 +46,10 @@ share link, migrating it where a shape has changed.
   with readings to show are offered, as readings only, centred; the
   all-control templates are not offered there, in place of landing as a pile
   of overlapping boxes.
+- On a round panel the Screen Design editor says when a widget placed by hand
+  is partly outside the glass. An Arc Gauge is measured as its ring, so one the
+  width of the glass fits; a Container, and an image as large as the glass,
+  are taken as a backdrop.
 - On every colour panel, a track, artist, pattern or fixture name too long
   for its row now scrolls through it in place of being cut off with "...".
   It rests at its start, moves a character at a time, and comes round again.

@@ -27,6 +27,7 @@ import {
   defaultDisplayWidgetBounds,
   defaultDisplayWidgetProperties,
   displayControlHitBounds,
+  displayGaugeGeometry,
   displayWidgetCaptionLayout,
   displayWidgetContentBounds,
   displayWidgetOnScreenCaption,
@@ -66,9 +67,10 @@ export interface DisplayLayoutIssue {
   /**
    * `reach` and `legibility` are measured against the panel's own glass
    * (`displayDensityLimits`): a control a finger will miss, text too small
-   * to read. Warnings only — the design builds and works as drawn.
+   * to read. `bezel` is a widget a round glass cuts off. Warnings only — the
+   * design builds and works as drawn.
    */
-  code: 'collision' | 'separation' | 'bounds' | 'widget' | 'reach' | 'legibility'
+  code: 'collision' | 'separation' | 'bounds' | 'widget' | 'reach' | 'legibility' | 'bezel'
   message: string
   otherWidgetId?: string
 }
@@ -510,6 +512,31 @@ function boundsContain(outer: DisplayBounds, inner: DisplayBounds): boolean {
     && inner.y + inner.height <= outer.y + outer.height
 }
 
+/**
+ * Whether a round glass shows all of a widget. The glass is the circle
+ * inscribed in the design, so a box is whole when its four corners are in it.
+ *
+ * Three widgets are not their box. A Container is a frame behind other
+ * widgets, each of which is asked for itself. An image as large as the glass
+ * is a backdrop, cut round on purpose. An Arc Gauge draws a ring, and a ring
+ * the width of the glass fits it exactly while its box's corners do not.
+ */
+function roundGlassShows(document: DisplayDocument, widget: PlacedDisplayWidget): boolean {
+  const { width, height } = document.designSize
+  const { bounds } = widget
+  const radius = Math.min(width, height) / 2
+  const fromCentre = (x: number, y: number) => Math.hypot(x - width / 2, y - height / 2)
+  if (widget.type === 'Container') return true
+  if (widget.type === 'Image/Icon' && boundsContain(bounds, { x: 0, y: 0, width, height })) return true
+  if (widget.type === 'Arc Gauge') {
+    const ring = displayGaugeGeometry(bounds.width, bounds.height, resolveDisplayThemeTokens(document.theme).borderWidth).size / 2
+    return fromCentre(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) + ring <= radius
+  }
+  return [bounds.x, bounds.x + bounds.width].every((x) => (
+    [bounds.y, bounds.y + bounds.height].every((y) => fromCentre(x, y) <= radius)
+  ))
+}
+
 /** A Container's children, in paint order. */
 export function displayContainerChildren(document: DisplayDocument, containerId: string): PlacedDisplayWidget[] {
   return placedWidgets(document).filter((widget) => displayWidgetParent(document, widget)?.id === containerId)
@@ -770,6 +797,8 @@ export function displayLayoutIssues(
   displayClass: DisplayClass = 'touch-tft',
   /** The panel's own limits; without them only the reference-screen rules apply. */
   limits: DisplayDensityLimits | null = null,
+  /** The panel's glass is round: a fact of its part, not of the drawing. */
+  round = false,
 ): DisplayLayoutIssue[] {
   const issues: DisplayLayoutIssue[] = []
   // Whether a widget suits this display is true of it whether or not it is on
@@ -787,6 +816,8 @@ export function displayLayoutIssues(
     if (x < 0 || y < 0 || width < 1 || height < 1
       || x + width > document.designSize.width || y + height > document.designSize.height) {
       issues.push({ widgetId: widget.id, code: 'bounds', message: `${widget.label} extends beyond the screen.` })
+    } else if (round && !roundGlassShows(document, widget)) {
+      issues.push({ widgetId: widget.id, code: 'bezel', message: `${widget.label} is partly outside the round glass, so its corners do not show.` })
     }
     /*
      * A caption is drawn *inside* the widget's own box, so it is charged to
