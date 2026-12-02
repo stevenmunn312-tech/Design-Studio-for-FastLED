@@ -124,6 +124,8 @@ export interface PartTftPanelSpec {
   columnOffset?: number
   /** First row of frame memory the glass shows at rotation 0; 0 when omitted. */
   rowOffset?: number
+  /** The glass is a circle (a GC9A01's 1.28-inch round panel); square when omitted. */
+  round?: boolean
 }
 
 export interface PartDisplaySpec {

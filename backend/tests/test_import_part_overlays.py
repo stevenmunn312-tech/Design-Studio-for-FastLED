@@ -354,6 +354,9 @@ def test_a_part_is_stamped_with_the_format_its_facts_need(importer, manifest, ve
 def test_a_plain_led_strip_or_a_touch_electrode_is_format_two(importer):
     assert importer.required_manifest_version({"pwmLedLoad": {"channels": ["r", "g", "b"], "supplyVolts": 12}}) == 2
     assert importer.required_manifest_version({"touchElectrode": {"thresholdPercent": 20}}) == 2
+    panel = {"colorOrder": "BGR", "mirroredColumns": True, "invert": True}
+    assert importer.required_manifest_version({"tftPanel": panel}) == 1
+    assert importer.required_manifest_version({"tftPanel": {**panel, "round": True}}) == 2
     assert "pwmLedLoad" in importer.OVERLAY_BLOCKS and "touchElectrode" in importer.OVERLAY_BLOCKS
 
 

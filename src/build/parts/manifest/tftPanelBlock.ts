@@ -17,7 +17,9 @@ export function tftPanelBlockIssue(display: unknown, tftPanel: unknown): string 
   // The catalogue states a resolution the way its render faces; the native width is the short side.
   const width = Math.min(a, b)
   const height = Math.max(a, b)
-  const { columnOffset = 0, rowOffset = 0 } = tftPanel as { columnOffset?: number; rowOffset?: number }
+  const { columnOffset = 0, rowOffset = 0, round } = tftPanel as { columnOffset?: number; rowOffset?: number; round?: boolean }
+  // A circle has one diameter.
+  if (round === true && width !== height) return `a round glass is as wide as it is tall, and this one is ${width}x${height}`
   if (columnOffset + width > chip.ramWidth || rowOffset + height > chip.ramHeight) {
     return `a ${width}x${height} glass at offset ${columnOffset},${rowOffset} does not fit the ${chip.id}'s ${chip.ramWidth}x${chip.ramHeight} frame memory`
   }

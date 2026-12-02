@@ -593,6 +593,7 @@ export const PART_BLOCK_SPECS = {
     invert: bool(),
     columnOffset: opt(int(0, 8192)),
     rowOffset: opt(int(0, 8192)),
+    round: opt(bool()),
   }),
   display: obj({
     controller: str({ nonEmpty: true }),

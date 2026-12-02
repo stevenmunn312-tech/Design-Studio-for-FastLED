@@ -167,6 +167,174 @@
     "coverage": 22.03,
     "hash": "6c6c5635"
   },
+  "tft/240x240-round/Waiting/unwired": {
+    "width": 240,
+    "height": 240,
+    "colors": 3,
+    "coverage": 3.27,
+    "hash": "cf6a7631"
+  },
+  "tft/240x240-round/Clock/synced": {
+    "width": 240,
+    "height": 240,
+    "colors": 4,
+    "coverage": 3.09,
+    "hash": "5ee05488"
+  },
+  "tft/240x240-round/Clock/free-running": {
+    "width": 240,
+    "height": 240,
+    "colors": 4,
+    "coverage": 3.4,
+    "hash": "528c1588"
+  },
+  "tft/240x240-round/Clock/at-rest": {
+    "width": 240,
+    "height": 240,
+    "colors": 3,
+    "coverage": 1.41,
+    "hash": "d7e31f5d"
+  },
+  "tft/240x240-round/Now Playing/playing": {
+    "width": 240,
+    "height": 240,
+    "colors": 247,
+    "coverage": 17.97,
+    "hash": "b78b9169"
+  },
+  "tft/240x240-round/Now Playing/paused": {
+    "width": 240,
+    "height": 240,
+    "colors": 247,
+    "coverage": 18.15,
+    "hash": "8c700859"
+  },
+  "tft/240x240-round/Now Playing/no-picture": {
+    "width": 240,
+    "height": 240,
+    "colors": 7,
+    "coverage": 10.85,
+    "hash": "da3be2a9"
+  },
+  "tft/240x240-round/Now Playing/at-rest": {
+    "width": 240,
+    "height": 240,
+    "colors": 6,
+    "coverage": 7.72,
+    "hash": "fba9505d"
+  },
+  "tft/240x240-round/Fixed Transport/playing": {
+    "width": 240,
+    "height": 240,
+    "colors": 6,
+    "coverage": 24.49,
+    "hash": "3a4cc2a9"
+  },
+  "tft/240x240-round/Fixed Transport/paused": {
+    "width": 240,
+    "height": 240,
+    "colors": 6,
+    "coverage": 25.06,
+    "hash": "a3304a4d"
+  },
+  "tft/240x240-round/Fixed Transport/muted": {
+    "width": 240,
+    "height": 240,
+    "colors": 6,
+    "coverage": 24.49,
+    "hash": "9f22a759"
+  },
+  "tft/240x240-round/Fixed Transport/at-rest": {
+    "width": 240,
+    "height": 240,
+    "colors": 5,
+    "coverage": 22.96,
+    "hash": "3ecafe6d"
+  },
+  "tft/240x240-round/Show Status/running": {
+    "width": 240,
+    "height": 240,
+    "colors": 3,
+    "coverage": 1.84,
+    "hash": "ccba261d"
+  },
+  "tft/240x240-round/Show Status/picture": {
+    "width": 240,
+    "height": 240,
+    "colors": 244,
+    "coverage": 13.61,
+    "hash": "d6ed7e45"
+  },
+  "tft/240x240-round/Show Status/at-rest": {
+    "width": 240,
+    "height": 240,
+    "colors": 2,
+    "coverage": 1.08,
+    "hash": "d775ebc5"
+  },
+  "tft/240x240-round/LED Status/lit": {
+    "width": 240,
+    "height": 240,
+    "colors": 4,
+    "coverage": 2.32,
+    "hash": "aec05c55"
+  },
+  "tft/240x240-round/LED Status/blackout": {
+    "width": 240,
+    "height": 240,
+    "colors": 4,
+    "coverage": 2.91,
+    "hash": "70890c61"
+  },
+  "tft/240x240-round/LED Status/full": {
+    "width": 240,
+    "height": 240,
+    "colors": 4,
+    "coverage": 2.68,
+    "hash": "67b949ca"
+  },
+  "tft/240x240-round/LED Status/at-rest": {
+    "width": 240,
+    "height": 240,
+    "colors": 3,
+    "coverage": 1.32,
+    "hash": "4b9d4ee5"
+  },
+  "tft/240x240-round/Power Monitor/nominal": {
+    "width": 240,
+    "height": 240,
+    "colors": 2,
+    "coverage": 1.57,
+    "hash": "9088ce9d"
+  },
+  "tft/240x240-round/Power Monitor/at-rest": {
+    "width": 240,
+    "height": 240,
+    "colors": 2,
+    "coverage": 0.54,
+    "hash": "6410282d"
+  },
+  "tft/240x240-round/Diagnostics/untouched": {
+    "width": 240,
+    "height": 240,
+    "colors": 8,
+    "coverage": 16.3,
+    "hash": "97caae85"
+  },
+  "tft/240x240-round/Diagnostics/pressed": {
+    "width": 240,
+    "height": 240,
+    "colors": 8,
+    "coverage": 16.06,
+    "hash": "e6ce5195"
+  },
+  "tft/240x240-round/Diagnostics/at-rest": {
+    "width": 240,
+    "height": 240,
+    "colors": 8,
+    "coverage": 16.53,
+    "hash": "81ef1a85"
+  },
   "tft/240x320/Waiting/unwired": {
     "width": 240,
     "height": 320,

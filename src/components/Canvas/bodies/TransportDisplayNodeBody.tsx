@@ -92,6 +92,8 @@ export default function TransportDisplayNodeBody({ nodeId }: { nodeId: string })
       ? tftRotatedSize(controller, asTftRotation((props as Record<string, unknown> | undefined)?.tftRotation))
       : { width: 0, height: 0 }
   }, [props])
+  // A round glass is shown as the circle it is: what lies outside is behind the bezel.
+  const roundGlass = useMemo(() => tftControllerForProps((props ?? {}) as Record<string, unknown>)?.round === true, [props])
   const width = picture?.width ?? fallbackSize.width
   const height = picture?.height ?? fallbackSize.height
 
@@ -248,6 +250,7 @@ export default function TransportDisplayNodeBody({ nodeId }: { nodeId: string })
         width={width}
         height={height}
         alt={`Transport display preview, ${width} by ${height} pixels`}
+        style={roundGlass ? { borderRadius: '50%' } : undefined}
         draggable={false}
         onPointerDown={(event) => {
           if (!touchCapable || !panelEnabled) return

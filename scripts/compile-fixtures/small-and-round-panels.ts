@@ -24,7 +24,7 @@ const PANELS = [
   },
   {
     name: 'gc9a01', controller: 'GC9A01', resolutionPx: [240, 240], first: '0xEF, 0x00, 0xEB, 0x01, 0x14, 0xFE, 0x00,',
-    tftPanel: { colorOrder: 'BGR', mirroredColumns: true, invert: true },
+    tftPanel: { colorOrder: 'BGR', mirroredColumns: true, invert: true, round: true },
   },
 ] as const
 

@@ -3793,7 +3793,7 @@ export function tftLayoutFitValidationIssues(nodes: readonly StudioNode[], edges
       ? 'Diagnostics'
       : (kind ? transportLayoutForKind(kind, props.tftLayout) : null) ?? 'Waiting'
     const size = tftRotatedSize(controller, asTftRotation(props.tftRotation))
-    if (transportLayoutFits(layout, size.width, size.height)) continue
+    if (transportLayoutFits(layout, size.width, size.height, controller.round)) continue
     issues.push({
       id: `${panel.id}-tft-layout-fit`, severity: 'error', category: 'connection',
       title: `${nodeLabel(panel)} is too small for ${layout}`,

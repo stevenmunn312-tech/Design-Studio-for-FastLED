@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { registerParts, resetRegisteredPartsForTests } from '../../../build/parts/partCatalogue'
 import { validatePartManifest, type PartManifest } from '../../../build/parts/manifest/partManifest'
+import { requiredManifestVersion } from '../../../build/parts/manifest/manifestVersion'
 import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { tftInitSequence, tftInitStreamCpp } from '../../../codegen/displays/tftInitSequence'
@@ -11,7 +12,8 @@ import { libraryDefaults, NODE_LIBRARY, tftControllerForProps } from '../../node
 import { tftLayoutFitValidationIssues } from '../../../utils/validateGraph'
 import { TFT_SCROLL_HOLD_STEPS, TFT_SCROLL_STEP_MS, tftChipFor, tftRotatedSize, tftWindowOrigin } from '../tftSurface'
 import {
-  TRANSPORT_DISPLAY_LAYOUTS, nowPlayingGeometry, renderTransportDisplay, showStatusGeometry, transportLayoutFits, transportNameAges,
+  TRANSPORT_DISPLAY_LAYOUTS, diagnosticsGeometry, fixedTransportGeometry, ledStatusGeometry, nowPlayingGeometry, renderTransportDisplay,
+  showStatusGeometry, transportClockGeometry, transportLayoutFits, transportNameAges, transportPowerGeometry, transportWaitingGeometry,
   type TransportNameClock,
 } from '../transportDisplay'
 
@@ -32,7 +34,7 @@ const ROUND = 'test-gc9a01-round'
 const small = () => panelPart(SMALL, 'ST7735S', [128, 160], { colorOrder: 'RGB', mirroredColumns: false, invert: false, columnOffset: 2, rowOffset: 1 })
 const STRIP = 'test-st7735-80x160'
 const strip = () => panelPart(STRIP, 'ST7735S', [80, 160], { colorOrder: 'BGR', mirroredColumns: false, invert: true, columnOffset: 26, rowOffset: 1 })
-const round = () => panelPart(ROUND, 'GC9A01', [240, 240], { colorOrder: 'BGR', mirroredColumns: true, invert: true })
+const round = () => panelPart(ROUND, 'GC9A01', [240, 240], { colorOrder: 'BGR', mirroredColumns: true, invert: true, round: true })
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
@@ -166,6 +168,102 @@ describe('a long name on small glass', () => {
     expect(frame(long, 1000 + moving + 10)).toEqual(start)
     // A name that fits stands still however long it has been up.
     expect(frame('Aurora', 5000)).toEqual(frame('Aurora', 5000 + moving))
+  })
+})
+
+describe('round glass', () => {
+  const D = 240
+  /** Every box of a geometry, however it is nested. */
+  const boxes = (value: unknown): Array<{ x: number; y: number; w: number; h: number }> => {
+    if (!value || typeof value !== 'object') return []
+    const box = value as { x?: unknown; y?: unknown; w?: unknown; h?: unknown }
+    const own = typeof box.x === 'number' && typeof box.y === 'number' && typeof box.w === 'number' && typeof box.h === 'number'
+      ? [box as { x: number; y: number; w: number; h: number }] : []
+    return [...own, ...Object.values(value).flatMap(boxes)]
+  }
+  const inCircle = (box: { x: number; y: number; w: number; h: number }) =>
+    [box.x, box.x + box.w].every((x) => [box.y, box.y + box.h].every((y) => Math.hypot(x - (D / 2), y - (D / 2)) <= D / 2))
+  const roundOf = {
+    Waiting: transportWaitingGeometry, Clock: transportClockGeometry, 'Now Playing': nowPlayingGeometry,
+    'Fixed Transport': fixedTransportGeometry, 'Show Status': showStatusGeometry, 'LED Status': ledStatusGeometry,
+    'Power Monitor': transportPowerGeometry, Diagnostics: diagnosticsGeometry,
+  } as const
+
+  it('is a fact the part states, for a square glass only, and needs format 2', () => {
+    expect(validatePartManifest(round(), 'downloaded').status).toBe('ok')
+    expect(requiredManifestVersion(round() as unknown as Record<string, unknown>).version).toBe(2)
+    expect(validatePartManifest(panelPart('oval', 'ST7789V', [240, 320], { colorOrder: 'RGB', mirroredColumns: false, invert: false, round: true }), 'downloaded').status).toBe('invalid')
+    registerParts([round(), small()], 'downloaded')
+    expect(tftControllerForProps({ partId: ROUND })?.round).toBe(true)
+    expect(tftControllerForProps({ partId: SMALL })?.round).toBeUndefined()
+  })
+
+  it('keeps every box of every layout inside the circle', () => {
+    for (const layout of TRANSPORT_DISPLAY_LAYOUTS) {
+      const all = boxes(roundOf[layout](D, D, true))
+      expect(all.length, layout).toBeGreaterThan(0)
+      for (const box of all) expect(inCircle(box), `${layout} ${JSON.stringify(box)}`).toBe(true)
+      expect(transportLayoutFits(layout, D, D, true), layout).toBe(true)
+    }
+  })
+
+  it('is where a rectangle\'s layouts do not fit: their corners are behind the bezel', () => {
+    // The same glass size laid out as a square leaves boxes outside the circle.
+    for (const layout of ['Now Playing', 'Fixed Transport', 'Show Status', 'LED Status', 'Power Monitor'] as const) {
+      expect(boxes(roundOf[layout](D, D)).every(inCircle), layout).toBe(false)
+    }
+  })
+
+  it('leaves the square compositions exactly as they were', () => {
+    for (const layout of TRANSPORT_DISPLAY_LAYOUTS) {
+      expect(roundOf[layout](D, D, false), layout).toEqual(roundOf[layout](D, D))
+    }
+    expect(nowPlayingGeometry(D, D).picture).toMatchObject({ x: 72, w: 96, h: 96 })
+  })
+
+  it('keeps the type sizes and the order of a 240-pixel panel, with a smaller picture', () => {
+    const now = nowPlayingGeometry(D, D, true)
+    const square = nowPlayingGeometry(D, D)
+    expect([now.title.scale, now.artist.scale, now.elapsed.scale, now.state.scale]).toEqual([square.title.scale, square.artist.scale, square.elapsed.scale, square.state.scale])
+    const order = [now.picture.y, now.title.y, now.artist.y, now.pattern.y, now.progress.y, now.elapsed.y, now.state.y]
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    // A square picture, a whole multiple of 8, smaller than the full 96.
+    expect(now.picture.w).toBe(now.picture.h)
+    expect(now.picture.w % 8).toBe(0)
+    expect(now.picture.w).toBeGreaterThanOrEqual(64)
+    expect(now.picture.w).toBeLessThan(96)
+    // Rows are centred, and narrower away from the middle of the glass.
+    expect(now.title.align).toBe('center')
+    expect(now.title.x + (now.title.w / 2)).toBe(D / 2)
+    expect(now.state.x).toBeGreaterThan(now.title.x)
+    // The transport row still holds PAUSE, VOL and a bar worth drawing.
+    expect(now.volume.w).toBeGreaterThanOrEqual(40)
+    // Show Status keeps its full picture.
+    expect(showStatusGeometry(D, D, true).picture).toMatchObject({ w: 96, h: 96 })
+  })
+
+  it('reaches the preview and the sketch through the part', () => {
+    registerParts([round()], 'downloaded')
+    const controller = tftControllerForProps({ partId: ROUND })!
+    const surface = renderTransportDisplay(controller, '0', {
+      layout: 'LED Status', data: { name: 'LED String', formLabel: 'LED String', ledCount: 144, enabled: true, brightness: 0.72 },
+    })
+    expect(surface.round).toBe(true)
+    // Nothing is drawn behind the bezel.
+    for (let y = 0; y < D; y++) {
+      for (let x = 0; x < D; x++) {
+        if (Math.hypot(x + 0.5 - (D / 2), y + 0.5 - (D / 2)) > D / 2) expect(surface.data[(y * D) + x], `${x},${y}`).toBe(0)
+      }
+    }
+    // The same panel stated as a square draws the same clock in other places.
+    const flat = panelPart('test-gc9a01-flat', 'GC9A01', [240, 240], { colorOrder: 'BGR', mirroredColumns: true, invert: true })
+    registerParts([flat], 'downloaded')
+    const sketch = (partId: string) => generateCpp([
+      node('clock', 'RTCInput', {}), node('panel', 'TransportDisplay', { partId, tftRotation: '0' }),
+      node('fill', 'SolidColor', {}), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+    ], [edge('clock', 'display', 'panel', 'display'), edge('fill', 'frame', 'out', 'frame')])
+    expect(transportClockGeometry(D, D, true).time.x).toBeGreaterThan(transportClockGeometry(D, D).time.x)
+    expect(sketch(ROUND)).not.toBe(sketch('test-gc9a01-flat'))
   })
 })
 

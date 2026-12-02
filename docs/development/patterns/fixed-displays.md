@@ -532,6 +532,36 @@ draws from the same geometry, so a composition needs no firmware change, but
 the picture's line buffer is sized for the full 96-pixel square and a picture
 must not be made wider than that.
 
+## Round glass
+
+A round panel is a part whose `tftPanel` block says `round: true` (a square
+glass only; format 2). The frame memory is still a square and the firmware
+addresses all of it; the fact changes only where a layout puts things.
+
+- Every geometry function in `transportDisplay.ts` takes `round` as its third
+  argument and hands over to a round composition. Pass it wherever a width
+  and height go: `surface.round` in a draw function, `display.controller.round`
+  in `tftDisplayCpp.ts`, `controller.round` in a check. A call that drops it
+  lays the panel out as a square, and its first and last rows are behind the
+  bezel.
+- A round composition is the square one's blocks, in the same order at the
+  same type sizes, stacked as one block about the centre. A row is built with
+  `roundField`, which centres it and makes it as wide as the circle is at its
+  height (`roundSpan`, less `ROUND_EDGE` each side). A row with several parts
+  (Now Playing's transport row) is laid out inside its own `roundSpan`.
+- Where a layout has one wide row, place that first and stack from it: Now
+  Playing puts its transport row as low as the circle is still wide enough,
+  then the rows above it, then the picture in what is left.
+- `transportLayoutFits(layout, w, h, round)` also requires every corner of
+  every box to be inside the circle, and `smallAndRoundPanels.test.ts` holds
+  each layout to that. The square compositions must not move: the same test
+  compares them with and without the argument, and the golden vectors gained
+  a `240x240-round` set beside the unchanged `240x240` one.
+- `npm run gen:display-sheets` paints over what the bezel covers on a round
+  sheet, so the sheet shows what is seen.
+- Not covered: touch regions (`transportTouchRegions` takes no `round`; no
+  round panel with a touch layer is catalogued) and custom screens.
+
 ## Names longer than their row
 
 A track, artist, pattern or fixture name on a colour panel is drawn by

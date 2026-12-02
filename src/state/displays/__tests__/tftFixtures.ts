@@ -22,4 +22,9 @@ export const TFT_CONTROLLERS: Record<string, TftController> = {
     id: 'ILI9341', width: 240, height: 320, ramWidth: 240, ramHeight: 320,
     columnOffset: 0, rowOffset: 0, colorOrder: 'BGR', mirroredColumns: true, invert: false,
   },
+  // A round 240x240 glass: the same frame memory, shown through a circle.
+  GC9A01: {
+    id: 'GC9A01', width: 240, height: 240, ramWidth: 240, ramHeight: 240,
+    columnOffset: 0, rowOffset: 0, colorOrder: 'BGR', mirroredColumns: true, invert: true, round: true,
+  },
 }

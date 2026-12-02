@@ -72,7 +72,7 @@ describe('Fixed display surface golden digests', () => {
   })
 
   it('pictures every distinct panel geometry', () => {
-    const sizes = new Set(cases.map((entry) => `${entry.width}x${entry.height}`))
+    const sizes = new Set(cases.map((entry) => `${entry.width}x${entry.height}${entry.round ? '-round' : ''}`))
     for (const geometry of tftGeometries()) expect(sizes.has(geometry.key)).toBe(true)
     for (const geometry of oledGeometries()) expect(sizes.has(geometry.key)).toBe(true)
   })
@@ -90,7 +90,7 @@ describe('Fixed display surface golden digests', () => {
     // exercising the difference, or a layout that is not showing it.
     const byLayout = new Map<string, Map<string, string>>()
     for (const entry of cases) {
-      const key = `${entry.family}/${entry.width}x${entry.height}/${entry.layout}`
+      const key = `${entry.family}/${entry.width}x${entry.height}${entry.round ? '-round' : ''}/${entry.layout}`
       const seen = byLayout.get(key) ?? new Map<string, string>()
       const hash = produced[entry.id].hash
       expect(seen.get(hash), `${entry.id} draws the same as ${key}/${seen.get(hash)}`).toBeUndefined()

@@ -1025,7 +1025,7 @@ function nameLines(
  */
 function ledStatusNameScrolls(display: TftDisplayEmit): boolean {
   const size = tftRotatedSize(display.controller, display.rotation)
-  const field = ledStatusGeometry(size.width, size.height).name
+  const field = ledStatusGeometry(size.width, size.height, display.controller.round).name
   return (display.ledStatus?.name.length ?? 0) > tftTextCapacity(field.w, field.scale)
 }
 
@@ -1065,7 +1065,7 @@ function pictureLines(
 function nowPlayingLoop(display: TftDisplayEmit, width: number, height: number): string[] {
   const p = `_tft_${display.id}`
   const id = display.id
-  const g = nowPlayingGeometry(width, height)
+  const g = nowPlayingGeometry(width, height, display.controller.round)
   const s = NOW_PLAYING_TEXT_SLOTS
   const v = NOW_PLAYING_VALUE_SLOTS
   const text = (expr: string | null) => expr ?? '""'
@@ -1124,7 +1124,7 @@ function nowPlayingLoop(display: TftDisplayEmit, width: number, height: number):
 function showStatusLoop(display: TftDisplayEmit, width: number, height: number): string[] {
   const p = `_tft_${display.id}`
   const id = display.id
-  const g = showStatusGeometry(width, height)
+  const g = showStatusGeometry(width, height, display.controller.round)
   const s = SHOW_STATUS_TEXT_SLOTS
   const text = (expr: string | null) => expr ?? '""'
   const lines: string[] = []
@@ -1190,7 +1190,7 @@ function showStatusLoop(display: TftDisplayEmit, width: number, height: number):
 function ledStatusLoop(display: TftDisplayEmit, width: number, height: number): string[] {
   const p = `_tft_${display.id}`
   const id = display.id
-  const g = ledStatusGeometry(width, height)
+  const g = ledStatusGeometry(width, height, display.controller.round)
   const s = LED_STATUS_TEXT_SLOTS
   const status = display.ledStatus
   const fixture = status ? ledStatusCountText(status.ledCount) : ''
@@ -1234,7 +1234,7 @@ function ledStatusLoop(display: TftDisplayEmit, width: number, height: number): 
 function fixedTransportLoop(display: TftDisplayEmit, width: number, height: number): string[] {
   const p = `_tft_${display.id}`
   const id = display.id
-  const g = fixedTransportGeometry(width, height)
+  const g = fixedTransportGeometry(width, height, display.controller.round)
   const s = FIXED_TRANSPORT_TEXT_SLOTS
   const v = FIXED_TRANSPORT_VALUE_SLOTS
   const text = (expr: string | null) => expr ?? '""'
@@ -1280,7 +1280,7 @@ function fixedTransportLoop(display: TftDisplayEmit, width: number, height: numb
 function clockLoop(display: TftDisplayEmit, width: number, height: number): string[] {
   const p = `_tft_${display.id}`
   const id = display.id
-  const g = transportClockGeometry(width, height)
+  const g = transportClockGeometry(width, height, display.controller.round)
   const s = CLOCK_TEXT_SLOTS
   const dt = display.dateTimeExpr
   return [
@@ -1320,7 +1320,7 @@ function clockLoop(display: TftDisplayEmit, width: number, height: number): stri
 function waitingLoop(display: TftDisplayEmit, width: number, height: number): string[] {
   const p = `_tft_${display.id}`
   const id = display.id
-  const g = transportWaitingGeometry(width, height)
+  const g = transportWaitingGeometry(width, height, display.controller.round)
   const lines = [
     `      if (_tftFull_${id}) _tftField(${p}, ${fieldArgs(g.message)}, `
       + `${cppStringLiteral(DISPLAY_WAITING_TEXT)}, TFT_C_TEXT, TFT_C_BG);`,
@@ -1337,7 +1337,7 @@ function waitingLoop(display: TftDisplayEmit, width: number, height: number): st
 function diagnosticsLoop(display: TftDisplayEmit, width: number, height: number): string[] {
   const p = `_tft_${display.id}`
   const id = display.id
-  const g = diagnosticsGeometry(width, height)
+  const g = diagnosticsGeometry(width, height, display.controller.round)
   const colors = ['0xf800', '0x07e0', '0x031f', '0xffff']
   const lines = [
     `      if (_tftFull_${id}) {`,
@@ -1447,7 +1447,7 @@ function tftWaitsAtRunTime(display: TftDisplayEmit): boolean {
 
 function powerMonitorLoop(display: TftDisplayEmit, width: number, height: number): string[] {
   const p = `_tft_${display.id}`
-  return transportPowerGeometry(width, height).flatMap((g, i) => {
+  return transportPowerGeometry(width, height, display.controller.round).flatMap((g, i) => {
     const value = display.powerMonitor?.[POWER_MONITOR_FIELDS[i]] ?? 'NAN'
     return [
       `      char _powerText_${display.id}_${i}[40];`,

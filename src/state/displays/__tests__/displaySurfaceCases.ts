@@ -56,6 +56,8 @@ export interface DisplaySurfaceCase {
   width: number
   height: number
   render: () => RenderedSurface
+  /** The glass is a circle; a sheet dims what the bezel covers. */
+  round?: boolean
 }
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -210,7 +212,8 @@ export function tftGeometries(): TftGeometry[] {
   for (const controller of Object.values(TFT_CONTROLLERS)) {
     for (const rotation of TFT_ROTATIONS) {
       const { width, height } = tftRotatedSize(controller, rotation)
-      const key = `${width}x${height}`
+      // A round glass is a picture of its own at the same size.
+      const key = `${width}x${height}${controller.round ? '-round' : ''}`
       if (!seen.has(key)) seen.set(key, { key, controller, rotation, width, height })
     }
   }
@@ -273,6 +276,7 @@ export function displaySurfaceCases(): DisplaySurfaceCase[] {
         cases.push({
           id: `tft/${geometry.key}/${layout}/${state}`,
           family: 'tft', layout, state, width: geometry.width, height: geometry.height,
+          ...(geometry.controller.round ? { round: true } : {}),
           render: () => fromTft(renderTransportDisplay(geometry.controller, geometry.rotation, data)),
         })
       }

@@ -37,6 +37,9 @@ share link, migrating it where a shape has changed.
   Show Status have a layout for small glass: the same rows, in smaller type,
   around a smaller picture. A panel still too small for its layout is named
   in Graph Health. Experimental: neither has been lit on the bench yet.
+- A round panel is laid out as a circle. Each fixed layout keeps its rows,
+  order and type size, centred, with nothing behind the bezel; the picture is
+  smaller where the circle leaves less room. The node shows the glass round.
 - On every colour panel, a track, artist, pattern or fixture name too long
   for its row now scrolls through it in place of being cut off with "...".
   It rests at its start, moves a character at a time, and comes round again.

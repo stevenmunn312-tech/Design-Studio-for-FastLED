@@ -65,6 +65,11 @@ export function requiredManifestVersion(manifest: Record<string, unknown>): Requ
   if (isObject(motion) && motion.gyroRangeDps === undefined) {
     return { version: 2, reason: 'motionVectorSensor: earlier versions need a gyroscope range' }
   }
+  // Format-1 releases draw every panel's layouts to its corners.
+  const panel = manifest.tftPanel
+  if (isObject(panel) && panel.round === true) {
+    return { version: 2, reason: 'tftPanel.round: earlier versions lay every panel out as a rectangle' }
+  }
   if (manifest.i2cMultiplexer !== undefined) {
     return { version: 2, reason: 'i2cMultiplexer: earlier versions have no part type for it' }
   }

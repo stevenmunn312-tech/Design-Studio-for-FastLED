@@ -466,9 +466,13 @@ pixels. `transportLayoutFits` checks a layout's boxes against the glass, and
 Graph Health refuses one that still does not fit (Now Playing on an 80x160
 glass turned on its side) in place of drawing it off the edge. A name too
 long for its row scrolls through it, on every colour panel, in place of being
-cut with "..." (`drawTftNameField`, `_tftName`). Not done:
-anything for the round glass's corners, where a layout's corner text
-is hidden by the bezel; and Screen Design templates, which are authored 240 wide. Nothing is bench
+cut with "..." (`drawTftNameField`, `_tftName`). A round glass is a fact
+the part states (`tftPanel.round`, format 2), and every fixed layout has a
+composition for it: the same blocks, order and type sizes as one centred
+block, each row as wide as the circle is at its height (`roundSpan`), the
+picture the largest the circle leaves. Not done: Screen Design templates,
+which are authored 240 wide and for a rectangle; a custom screen on a round
+glass is drawn to the square's corners. Nothing is bench
 verified, and the GC9A01 sequence in particular is long, vendor-specific and
 unconfirmed on glass.
 

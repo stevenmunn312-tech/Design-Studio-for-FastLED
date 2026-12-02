@@ -293,6 +293,57 @@ function field(x: number, y: number, w: number, scale: number, align: TftField['
   return { x, y, w, h: tftTextHeight(scale), scale, align }
 }
 
+// ── Round glass ─────────────────────────────────────────────────────────────
+//
+// A round panel (a GC9A01's 1.28-inch glass) has a square of frame memory and
+// shows the circle inscribed in it. A layout composed for a rectangle puts its
+// first and last rows in corners the bezel covers, so each layout has a
+// composition of its own for round glass: the same blocks in the same order at
+// the same type sizes, stacked as one block about the centre, each row centred
+// and only as wide as the circle is at its height. The picture shrinks to
+// what the circle leaves, as it does on small glass.
+//
+// Every geometry function takes `round` and hands over to its round twin, so
+// the preview, the firmware and the fit check all resolve the same boxes.
+
+/** Air between the end of a row and the edge of a round glass. */
+const ROUND_EDGE = 6
+
+/** The widest row a round glass of diameter `d` shows whole from `y` to `y + h`. */
+function roundSpan(d: number, y: number, h: number): { x: number; w: number } {
+  const r = d / 2
+  const reach = Math.max(Math.abs(y - r), Math.abs(y + h - r))
+  const half = reach >= r ? 0 : Math.max(0, Math.floor(Math.sqrt((r * r) - (reach * reach))) - ROUND_EDGE)
+  return { x: Math.round(r - half), w: half * 2 }
+}
+
+/** A row of text across a round glass at `y`: centred, and as wide as the glass is there. */
+function roundField(d: number, y: number, scale: number): TftField {
+  const span = roundSpan(d, y, tftTextHeight(scale))
+  return field(span.x, y, span.w, scale, 'center')
+}
+
+/** Where a block of this height starts so that it is centred on a round glass. */
+function roundTop(d: number, blockH: number): number {
+  return Math.max(0, Math.floor((d - blockH) / 2))
+}
+
+/** Whether every corner of a box is on a round glass of diameter `d`. */
+function onRoundGlass(box: TftRect, d: number): boolean {
+  const r = d / 2
+  return [box.x, box.x + box.w].every((x) => [box.y, box.y + box.h].every((y) => Math.hypot(x - r, y - r) <= r))
+}
+
+/** A square picture centred across a round glass with its top at `y`: the largest that fits, or none. */
+function roundPicture(d: number, bottomY: number, topLimit: number): TftRect {
+  for (let size = TRANSPORT_PICTURE_W; size >= SMALL_PICTURE_MIN; size -= 8) {
+    const box = { x: Math.floor((d - size) / 2), y: bottomY - size, w: size, h: size }
+    // Two pixels clear of the bezel, so the frame's own line is seen.
+    if (box.y >= topLimit && onRoundGlass({ x: box.x - 2, y: box.y - 2, w: size + 4, h: size + 4 }, d)) return box
+  }
+  return { x: Math.floor(d / 2), y: bottomY, w: 0, h: 0 }
+}
+
 // ── Waiting ─────────────────────────────────────────────────────────────────
 
 export interface TransportWaitingGeometry {
@@ -313,7 +364,8 @@ export interface TransportWaitingGeometry {
  * margin. A colour panel is large enough that a two-row message in the corner
  * reads as a rendering fault rather than as a message.
  */
-export function transportWaitingGeometry(width: number, height: number): TransportWaitingGeometry {
+export function transportWaitingGeometry(width: number, height: number, round = false): TransportWaitingGeometry {
+  if (round) return roundWaitingGeometry(Math.min(width, height))
   const inner = width - (M.margin * 2)
   // The one layout that sizes its own text. Everywhere else a field truncates
   // because the content is a stranger's ID3 tag and no scale would fit every
@@ -336,6 +388,22 @@ export function transportWaitingGeometry(width: number, height: number): Transpo
   }
 }
 
+/** Waiting on round glass: the same two rows, centred as a block. */
+function roundWaitingGeometry(d: number): TransportWaitingGeometry {
+  const hintH = tftTextHeight(M.bodyScale)
+  const at = (scale: number): TransportWaitingGeometry => {
+    const messageH = tftTextHeight(scale)
+    const top = roundTop(d, messageH + M.rowGap + hintH)
+    return { message: roundField(d, top, scale), hint: roundField(d, top + messageH + M.rowGap, M.bodyScale) }
+  }
+  // The largest scale that shows the message whole on the row it lands on.
+  for (let scale = M.headingScale; scale > M.bodyScale; scale -= 1) {
+    const geometry = at(scale)
+    if (tftTextWidth(DISPLAY_WAITING_TEXT, scale) <= geometry.message.w) return geometry
+  }
+  return at(M.bodyScale)
+}
+
 /**
  * The largest scale that shows the waiting message whole, down to body size.
  *
@@ -352,7 +420,7 @@ function waitingMessageScale(inner: number): number {
 }
 
 export function drawTransportWaiting(surface: TftSurface): void {
-  const g = transportWaitingGeometry(surface.width, surface.height)
+  const g = transportWaitingGeometry(surface.width, surface.height, surface.round)
   const c = TRANSPORT_COLORS
   drawTftField(surface, g.message, DISPLAY_WAITING_TEXT, c.text, c.background)
   if (g.hint) drawTftField(surface, g.hint, DISPLAY_WAITING_HINT, c.dim, c.background)
@@ -437,7 +505,8 @@ const VOLUME_LABEL = 'VOL'
  * the same place relative to the bottom edge — which is where the eye looks
  * for them.
  */
-export function nowPlayingGeometry(width: number, height: number): NowPlayingGeometry {
+export function nowPlayingGeometry(width: number, height: number, round = false): NowPlayingGeometry {
+  if (round) return roundNowPlayingGeometry(Math.min(width, height))
   if (isSmallGlass(width, height)) return smallNowPlayingGeometry(width, height)
   const inner = width - (M.margin * 2)
   const bodyH = tftTextHeight(M.bodyScale)
@@ -538,6 +607,47 @@ function smallNowPlayingGeometry(width: number, height: number): NowPlayingGeome
   }
 }
 
+/** The shortest volume bar worth drawing beside its label. */
+const ROUND_VOLUME_MIN = 40
+
+/**
+ * Now Playing on round glass. The transport row is the widest thing on the
+ * layout, so it sits as low as the circle is still wide enough for it; the
+ * rows stack upward from there, and the picture takes what is left above
+ * them, where the circle is narrow and a square is not.
+ */
+function roundNowPlayingGeometry(d: number): NowPlayingGeometry {
+  const bodyH = tftTextHeight(M.bodyScale)
+  const gap = M.rowGap
+  const stateW = Math.max(...STATE_WORDS.map((word) => tftTextWidth(word, M.bodyScale)))
+  const spaceW = tftTextWidth(' ', M.bodyScale)
+  const labelW = tftTextWidth(VOLUME_LABEL, M.bodyScale)
+  const fixedW = stateW + spaceW + labelW + gap
+  let stateY = Math.floor(d / 2)
+  while (stateY + 1 + bodyH <= d && roundSpan(d, stateY + 1, bodyH).w >= fixedW + ROUND_VOLUME_MIN) stateY += 1
+  const timesY = stateY - gap - bodyH
+  const progressY = timesY - gap - M.barHeight
+  const patternY = progressY - gap - bodyH
+  const artistY = patternY - gap - bodyH
+  const titleY = artistY - gap - tftTextHeight(M.headingScale)
+  const row = roundSpan(d, stateY, bodyH)
+  const times = roundSpan(d, timesY, bodyH)
+  const halfTimes = Math.floor(times.w / 2)
+  const bar = roundSpan(d, progressY, M.barHeight)
+  return {
+    picture: roundPicture(d, titleY - gap, 0),
+    title: roundField(d, titleY, M.headingScale),
+    artist: roundField(d, artistY, M.bodyScale),
+    pattern: roundField(d, patternY, M.bodyScale),
+    progress: { x: bar.x, y: progressY, w: bar.w, h: M.barHeight },
+    elapsed: field(times.x, timesY, halfTimes, M.bodyScale, 'left'),
+    duration: field(times.x + halfTimes, timesY, times.w - halfTimes, M.bodyScale, 'right'),
+    state: field(row.x, stateY, stateW, M.bodyScale, 'left'),
+    volumeLabel: field(row.x + stateW + spaceW, stateY, labelW, M.bodyScale, 'left'),
+    volume: { x: row.x + fixedW, y: stateY, w: row.w - fixedW, h: bodyH },
+  }
+}
+
 /** Elapsed and duration as the transport bridge writes them everywhere else. */
 export function nowPlayingTimes(data: TransportNowPlayingData): { elapsed: string; duration: string } {
   return {
@@ -559,7 +669,7 @@ export function nowPlayingStateText(playing: boolean): string {
  * at: the LEDs are running that pattern to that track.
  */
 export function drawTransportNowPlaying(surface: TftSurface, data: TransportNowPlayingData): void {
-  const g = nowPlayingGeometry(surface.width, surface.height)
+  const g = nowPlayingGeometry(surface.width, surface.height, surface.round)
   const c = TRANSPORT_COLORS
 
   // An empty frame where the picture goes, so no picture reads as missing
@@ -612,7 +722,8 @@ export interface FixedTransportGeometry {
 }
 
 /** Three finger-sized transport buttons and one absolute volume control. */
-export function fixedTransportGeometry(width: number, height: number): FixedTransportGeometry {
+export function fixedTransportGeometry(width: number, height: number, round = false): FixedTransportGeometry {
+  if (round) return roundFixedTransportGeometry(Math.min(width, height))
   const inner = width - (M.margin * 2)
   const headingH = tftTextHeight(M.headingScale)
   const bodyH = tftTextHeight(M.bodyScale)
@@ -645,6 +756,35 @@ export function fixedTransportGeometry(width: number, height: number): FixedTran
   }
 }
 
+/** Fixed Transport on round glass: the buttons across the middle, where the glass is widest. */
+function roundFixedTransportGeometry(d: number): FixedTransportGeometry {
+  const bodyH = tftTextHeight(M.bodyScale)
+  const headingH = tftTextHeight(M.headingScale)
+  const gap = M.rowGap
+  const buttonH = 56
+  const top = roundTop(d, headingH + gap + bodyH + (gap * 2) + buttonH + (gap * 2) + bodyH)
+  const patternY = top + headingH + gap
+  const buttonY = patternY + bodyH + (gap * 2)
+  const volumeY = buttonY + buttonH + (gap * 2)
+  const across = roundSpan(d, buttonY, buttonH)
+  const buttonW = Math.floor((across.w - (gap * 2)) / 3)
+  const widths = [buttonW, buttonW, across.w - (buttonW * 2) - (gap * 2)]
+  const xs = [across.x, across.x + buttonW + gap, across.x + (buttonW * 2) + (gap * 2)]
+  const button = (index: number): TransportButtonGeometry => {
+    const rect = { x: xs[index], y: buttonY, w: widths[index], h: buttonH }
+    return { rect, label: field(rect.x + 2, rect.y + Math.floor((rect.h - bodyH) / 2), rect.w - 4, M.bodyScale, 'center') }
+  }
+  const volumeRow = roundSpan(d, volumeY, bodyH)
+  const volumeLabelW = tftTextWidth(VOLUME_LABEL, M.bodyScale)
+  return {
+    title: roundField(d, top, M.headingScale),
+    pattern: roundField(d, patternY, M.bodyScale),
+    previous: button(0), playPause: button(1), next: button(2),
+    volumeLabel: field(volumeRow.x, volumeY, volumeLabelW, M.bodyScale, 'left'),
+    volume: { x: volumeRow.x + volumeLabelW + gap, y: volumeY + 1, w: volumeRow.w - volumeLabelW - gap, h: M.barHeight },
+  }
+}
+
 function drawTransportButton(
   surface: TftSurface,
   button: TransportButtonGeometry,
@@ -658,7 +798,7 @@ function drawTransportButton(
 }
 
 export function drawTransportFixed(surface: TftSurface, data: TransportFixedData): void {
-  const g = fixedTransportGeometry(surface.width, surface.height)
+  const g = fixedTransportGeometry(surface.width, surface.height, surface.round)
   const c = TRANSPORT_COLORS
   drawTftNameField(surface, g.title, displayString(data.title), c.text, c.background, data.nameAges?.title)
   drawTftNameField(surface, g.pattern, displayString(data.patternName), c.accent, c.background, data.nameAges?.patternName)
@@ -722,7 +862,8 @@ const STATUS_PLAYING = 'PLAYING'
  * catalogued mounting (240x240, 240x320, 320x240) leaves that band taller than
  * the fixed 96-pixel square with a clear gap either side.
  */
-export function showStatusGeometry(width: number, height: number): ShowStatusGeometry {
+export function showStatusGeometry(width: number, height: number, round = false): ShowStatusGeometry {
+  if (round) return roundShowStatusGeometry(Math.min(width, height))
   if (isSmallGlass(width, height)) {
     // Small glass: the same three rows at the small metrics, and the picture as
     // large as the band under them allows.
@@ -769,6 +910,29 @@ export function showStatusGeometry(width: number, height: number): ShowStatusGeo
 }
 
 /**
+ * Show Status on round glass: the three rows over the picture, as one block.
+ * The picture is the largest that leaves the block inside the circle.
+ */
+function roundShowStatusGeometry(d: number): ShowStatusGeometry {
+  const bodyH = tftTextHeight(M.bodyScale)
+  const headingH = tftTextHeight(M.headingScale)
+  const rows = headingH + M.rowGap + bodyH + M.rowGap + bodyH
+  for (let size = TRANSPORT_PICTURE_W; size >= SMALL_PICTURE_MIN; size -= 8) {
+    const top = roundTop(d, rows + M.artGap + size)
+    const picture = { x: Math.floor((d - size) / 2), y: top + rows + M.artGap, w: size, h: size }
+    if (size > SMALL_PICTURE_MIN && !onRoundGlass({ x: picture.x - 2, y: picture.y - 2, w: size + 4, h: size + 4 }, d)) continue
+    return {
+      pattern: roundField(d, top, M.headingScale),
+      ordinal: roundField(d, top + headingH + M.rowGap, M.bodyScale),
+      status: roundField(d, top + headingH + M.rowGap + bodyH + M.rowGap, M.bodyScale),
+      picture,
+    }
+  }
+  // Unreachable: the smallest size always returns. Kept so the function is total.
+  return { pattern: roundField(d, 0, M.headingScale), ordinal: roundField(d, 0, M.bodyScale), status: roundField(d, 0, M.bodyScale), picture: { x: 0, y: 0, w: 0, h: 0 } }
+}
+
+/**
  * The pattern's position as the panel states it.
  *
  * 1-based for a reader, and it refuses rather than guessing when there is no
@@ -799,7 +963,7 @@ export function showStatusStateText(count: number): string {
 
 /** Show Status: which pattern is running, and what it looks like. */
 export function drawTransportShowStatus(surface: TftSurface, data: TransportShowStatusData): void {
-  const g = showStatusGeometry(surface.width, surface.height)
+  const g = showStatusGeometry(surface.width, surface.height, surface.round)
   const c = TRANSPORT_COLORS
 
   drawTftNameField(surface, g.pattern, displayString(data.patternName), c.text, c.background, data.nameAges?.patternName)
@@ -861,7 +1025,22 @@ const LED_STATUS_OFF = 'BLACKOUT'
  * them: BLACKOUT with a level still showing is not a contradiction, it is what
  * the fixture returns to when the blackout is released.
  */
-export function ledStatusGeometry(width: number, height: number): LedStatusGeometry {
+export function ledStatusGeometry(width: number, height: number, round = false): LedStatusGeometry {
+  if (round) {
+    // Round glass: the fixture's two rows, a wider gap, then its state and level.
+    const d = Math.min(width, height)
+    const rowH = tftTextHeight(M.bodyScale)
+    const nameH = tftTextHeight(M.headingScale)
+    const between = M.rowGap * 3
+    const top = roundTop(d, nameH + M.rowGap + rowH + between + rowH + M.rowGap + tftTextHeight(M.numeralScale))
+    const stateTop = top + nameH + M.rowGap + rowH + between
+    return {
+      name: roundField(d, top, M.headingScale),
+      fixture: roundField(d, top + nameH + M.rowGap, M.bodyScale),
+      state: roundField(d, stateTop, M.bodyScale),
+      level: roundField(d, stateTop + rowH + M.rowGap, M.numeralScale),
+    }
+  }
   const inner = width - (M.margin * 2)
   const bodyH = tftTextHeight(M.bodyScale)
   const headingH = tftTextHeight(M.headingScale)
@@ -881,7 +1060,7 @@ export function ledStatusGeometry(width: number, height: number): LedStatusGeome
 
 /** LED Status: which fixture this is, and what it is actually doing. */
 export function drawTransportLedStatus(surface: TftSurface, data: TransportLedStatusData): void {
-  const g = ledStatusGeometry(surface.width, surface.height)
+  const g = ledStatusGeometry(surface.width, surface.height, surface.round)
   const c = TRANSPORT_COLORS
 
   drawTftNameField(surface, g.name, displayString(data.name), c.text, c.background, data.nameAges?.name)
@@ -919,7 +1098,28 @@ export interface DiagnosticsGeometry {
   swatches: TftRect[]
 }
 
-export function diagnosticsGeometry(width: number, height: number): DiagnosticsGeometry {
+export function diagnosticsGeometry(width: number, height: number, round = false): DiagnosticsGeometry {
+  if (round) {
+    // Round glass: the same rows as one centred block, the swatches as wide as the glass is at their height.
+    const d = Math.min(width, height)
+    const rowH = tftTextHeight(M.bodyScale)
+    const titleH = tftTextHeight(M.headingScale)
+    const gap = M.rowGap
+    const swatchTall = Math.max(28, Math.floor(d * 0.15))
+    const top = roundTop(d, titleH + (gap * 2) + swatchTall + (gap * 2) + rowH + gap + titleH + gap + rowH + gap + rowH)
+    const swatchTop = top + titleH + (gap * 2)
+    const across = roundSpan(d, swatchTop, swatchTall)
+    const each = Math.floor((across.w - (gap * 3)) / 4)
+    const panelY = swatchTop + swatchTall + (gap * 2)
+    return {
+      title: roundField(d, top, M.headingScale),
+      panel: roundField(d, panelY, M.bodyScale),
+      touch: roundField(d, panelY + rowH + gap, M.headingScale),
+      coordinates: roundField(d, panelY + rowH + gap + titleH + gap, M.bodyScale),
+      rawCoordinates: roundField(d, panelY + rowH + gap + titleH + (gap * 2) + rowH, M.bodyScale),
+      swatches: Array.from({ length: 4 }, (_, i) => ({ x: across.x + (i * (each + gap)), y: swatchTop, w: each, h: swatchTall })),
+    }
+  }
   const inner = width - (M.margin * 2)
   const headingH = tftTextHeight(M.headingScale)
   const bodyH = tftTextHeight(M.bodyScale)
@@ -959,7 +1159,7 @@ export function diagnosticsRawCoordinateText(data: TransportDiagnosticsData): st
 }
 
 export function drawTransportDiagnostics(surface: TftSurface, data: TransportDiagnosticsData): void {
-  const g = diagnosticsGeometry(surface.width, surface.height)
+  const g = diagnosticsGeometry(surface.width, surface.height, surface.round)
   const c = TRANSPORT_COLORS
   const swatches = [rgb565(255, 0, 0), rgb565(0, 255, 0), rgb565(0, 96, 255), rgb565(255, 255, 255)]
   drawTftField(surface, g.title, 'DISPLAY TEST', c.text, c.background)
@@ -1004,12 +1204,22 @@ export interface ClockGeometry {
  * clock face pinned to a corner of a 240-pixel panel reads as a rendering
  * fault, not as a clock.
  */
-export function transportClockGeometry(width: number, height: number): ClockGeometry {
+export function transportClockGeometry(width: number, height: number, round = false): ClockGeometry {
   const inner = width - (M.margin * 2)
   const timeH = tftTextHeight(M.numeralScale)
   const dateH = tftTextHeight(M.bodyScale)
   const statusH = tftTextHeight(M.bodyScale)
   const blockH = timeH + M.rowGap + dateH + M.rowGap + statusH
+  if (round) {
+    // Round glass: the same centred block, each row as wide as the glass is there.
+    const d = Math.min(width, height)
+    const start = roundTop(d, blockH)
+    return {
+      time: roundField(d, start, M.numeralScale),
+      date: roundField(d, start + timeH + M.rowGap, M.bodyScale),
+      status: roundField(d, start + timeH + M.rowGap + dateH + M.rowGap, M.bodyScale),
+    }
+  }
   const top = Math.max(M.margin, Math.floor((height - blockH) / 2))
   return {
     time: field(M.margin, top, inner, M.numeralScale, 'center'),
@@ -1031,7 +1241,7 @@ export function clockStatusText(data: TransportClockData): string {
 }
 
 export function drawTransportClock(surface: TftSurface, data: TransportClockData): void {
-  const g = transportClockGeometry(surface.width, surface.height)
+  const g = transportClockGeometry(surface.width, surface.height, surface.round)
   const c = TRANSPORT_COLORS
   drawTftField(surface, g.time, data.timeText, c.text, c.background)
   drawTftField(surface, g.date, data.dateText, c.dim, c.background)
@@ -1051,7 +1261,7 @@ export type TransportDisplayData =
   | { layout: 'Diagnostics'; data: TransportDiagnosticsData }
 
 /** The geometry of each layout whose boxes are fixed sizes, for `transportLayoutFits`. */
-const LAYOUT_GEOMETRY: Partial<Record<TransportDisplayLayout, (width: number, height: number) => unknown>> = {
+const LAYOUT_GEOMETRY: Partial<Record<TransportDisplayLayout, (width: number, height: number, round?: boolean) => unknown>> = {
   Waiting: transportWaitingGeometry,
   Clock: transportClockGeometry,
   'Now Playing': nowPlayingGeometry,
@@ -1072,8 +1282,8 @@ const LAYOUT_GEOMETRY: Partial<Record<TransportDisplayLayout, (width: number, he
  * have. Every box of the geometry is checked, so a layout that later gains a
  * small-panel composition passes with no change here.
  */
-export function transportLayoutFits(layout: TransportDisplayLayout, width: number, height: number): boolean {
-  const geometry = LAYOUT_GEOMETRY[layout]?.(width, height)
+export function transportLayoutFits(layout: TransportDisplayLayout, width: number, height: number, round = false): boolean {
+  const geometry = LAYOUT_GEOMETRY[layout]?.(width, height, round)
   let fits = true
   const walk = (value: unknown): void => {
     if (!fits || !value || typeof value !== 'object') return
@@ -1081,6 +1291,8 @@ export function transportLayoutFits(layout: TransportDisplayLayout, width: numbe
     if (typeof box.x === 'number' && typeof box.y === 'number' && typeof box.w === 'number') {
       const h = typeof box.h === 'number' ? box.h : 0
       if (box.x < 0 || box.y < 0 || box.w <= 0 || box.x + box.w > width || box.y + h > height) { fits = false; return }
+      // On round glass a box has to be inside the circle, not only the square around it.
+      if (round && !onRoundGlass({ x: box.x, y: box.y, w: box.w, h }, Math.min(width, height))) { fits = false; return }
     }
     for (const child of Object.values(value)) walk(child)
   }
@@ -1151,13 +1363,21 @@ export function blankTransportData(layout: TransportDisplayLayout): TransportDis
   }
 }
 
-export function transportPowerGeometry(width: number, height: number): TftField[] {
+export function transportPowerGeometry(width: number, height: number, round = false): TftField[] {
+  if (round) {
+    // Round glass: the three readings as one centred block.
+    const d = Math.min(width, height)
+    const rowH = tftTextHeight(M.headingScale)
+    const pitch = rowH + (M.rowGap * 3)
+    const top = roundTop(d, (pitch * 2) + rowH)
+    return POWER_MONITOR_FIELDS.map((_, i) => roundField(d, top + (i * pitch), M.headingScale))
+  }
   const scale = width >= 200 && height >= 100 ? M.headingScale : 1
   const pitch = Math.floor((height - 2 * M.margin) / 3)
   return POWER_MONITOR_FIELDS.map((_, i) => field(M.margin, M.margin + i * pitch, width - 2 * M.margin, scale, 'left'))
 }
 export function drawTransportPowerMonitor(surface: TftSurface, reading: PowerMonitorReading): void {
-  transportPowerGeometry(surface.width, surface.height).forEach((g, i) => {
+  transportPowerGeometry(surface.width, surface.height, surface.round).forEach((g, i) => {
     drawTftField(surface, g, powerMonitorText(reading[POWER_MONITOR_FIELDS[i]], POWER_MONITOR_UNITS[i]), TRANSPORT_COLORS.text, TRANSPORT_COLORS.background)
   })
 }

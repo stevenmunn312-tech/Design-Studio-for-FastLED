@@ -84,6 +84,13 @@ export interface TftController {
    * controller family. Bench testing decides this value for each module.
    */
   invert: boolean
+  /**
+   * Whether the glass is a circle, its diameter the panel's side. The frame
+   * memory is still a square; what lies outside the circle is behind the
+   * bezel, so a layout keeps everything it draws inside it
+   * (`transportDisplay.ts`, "Round glass").
+   */
+  round?: boolean
 }
 
 /**
@@ -131,6 +138,7 @@ export interface TftPanelFacts {
   invert: boolean
   columnOffset?: number
   rowOffset?: number
+  round?: boolean
 }
 
 /** How a panel's controller is wired to the board. */
@@ -263,6 +271,7 @@ export function tftControllerForPanel(
     colorOrder: panel.colorOrder,
     mirroredColumns: panel.mirroredColumns,
     invert: panel.invert,
+    ...(panel.round === true ? { round: true } : {}),
   }
 }
 
@@ -405,6 +414,8 @@ export interface TftSurface {
   data: Uint16Array
   /** Union of everything written since the last `clearTftDirty`, or null. */
   dirty: TftRect | null
+  /** The glass is a circle: a layout keeps what it draws inside it. */
+  round?: boolean
 }
 
 export function createTftSurface(width: number, height: number): TftSurface {
@@ -416,7 +427,8 @@ export function createTftSurface(width: number, height: number): TftSurface {
 /** A surface sized for `controller` as mounted at `rotation`. */
 export function createTftSurfaceFor(controller: TftController, rotation: TftRotation): TftSurface {
   const size = tftRotatedSize(controller, rotation)
-  return createTftSurface(size.width, size.height)
+  const surface = createTftSurface(size.width, size.height)
+  return controller.round ? { ...surface, round: true } : surface
 }
 
 /** Widen the dirty box to cover a rectangle, clipped to the panel. */

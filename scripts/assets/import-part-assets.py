@@ -147,6 +147,9 @@ def required_manifest_version(manifest: dict) -> int:
     motion = manifest.get("motionVectorSensor")
     if isinstance(motion, dict) and "gyroRangeDps" not in motion:
         return 2
+    panel = manifest.get("tftPanel")
+    if isinstance(panel, dict) and panel.get("round") is True:
+        return 2
     if "touchElectrode" in manifest or "pwmLedLoad" in manifest or "dmxFixture" in manifest or "gpioExpander" in manifest or "adcExpander" in manifest or "i2cMultiplexer" in manifest:
         return 2
     distance = manifest.get("distanceSensor")
@@ -199,7 +202,7 @@ OVERLAY_BLOCKS = {
     "adcExpander": ("device", "i2cAddresses", "defaultI2cAddress"),
     "i2cMultiplexer": ("device", "i2cAddresses", "defaultI2cAddress"),
     "potentiometer": ("resistanceOhms", "taper", "travel"),
-    "tftPanel": ("colorOrder", "mirroredColumns", "invert", "columnOffset", "rowOffset"),
+    "tftPanel": ("colorOrder", "mirroredColumns", "invert", "columnOffset", "rowOffset", "round"),
     "levelShifter": ("device", "packageName", "channels", "supplyMinV", "supplyMaxV", "inputHighMinV",
                      "channelPads", "vccPad", "gndPad", "tieHighPads", "tieLowPads"),
     # An LED product's facts. Its geometry (form, count, width, height, diameterMm,
@@ -520,9 +523,10 @@ def validate_overlay_blocks(part_id: str, overlay: dict) -> None:
         if (not isinstance(block, dict) or not {"colorOrder", "mirroredColumns", "invert"} <= set(block) <= set(OVERLAY_BLOCKS["tftPanel"])
                 or block["colorOrder"] not in ("RGB", "BGR")
                 or not isinstance(block["mirroredColumns"], bool) or not isinstance(block["invert"], bool)
+                or ("round" in block and not isinstance(block["round"], bool))
                 or any(key in block and (isinstance(block[key], bool) or not isinstance(block[key], int) or not 0 <= block[key] <= 8192)
                        for key in ("columnOffset", "rowOffset"))):
-            raise OverlayError(f"{part_id}: tftPanel needs colorOrder (RGB or BGR), mirroredColumns and invert, and optional whole-number columnOffset and rowOffset")
+            raise OverlayError(f"{part_id}: tftPanel needs colorOrder (RGB or BGR), mirroredColumns and invert, and optional whole-number columnOffset and rowOffset and a true-or-false round")
     block = overlay.get("levelShifter")
     if block is not None:
         channels = block.get("channels") if isinstance(block, dict) else None

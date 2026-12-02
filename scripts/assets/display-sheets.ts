@@ -147,6 +147,15 @@ function composeSheet(key: string, cases: DisplaySurfaceCase[], columns: number)
     label(sheet, x, y, `${entry.layout} / ${entry.state}`.toUpperCase(), SHEET_DIM)
     const tileY = y + LABEL_H + CAPTION_GAP
     blit(sheet, entry.render(), x, tileY)
+    // A round glass: paint over what the bezel covers, so the sheet shows what is seen.
+    if (entry.round) {
+      const r = Math.min(tileW, tileH) / 2
+      for (let py = 0; py < tileH; py += 1) {
+        for (let px = 0; px < tileW; px += 1) {
+          if (Math.hypot(px + 0.5 - r, py + 0.5 - r) > r) fillTftRect(sheet, x + px, tileY + py, 1, 1, TILE_EDGE)
+        }
+      }
+    }
     // An outline, because several layouts paint their own background right to
     // the edge and a black panel on a dark sheet has no boundary otherwise.
     drawTftRect(sheet, x - 1, tileY - 1, tileW + 2, tileH + 2, TILE_EDGE)
@@ -231,7 +240,7 @@ function generateDisplaySheets(): string[] {
   mkdirSync(OUT_DIR, { recursive: true })
   const byGeometry = new Map<string, DisplaySurfaceCase[]>()
   for (const entry of displaySurfaceCases()) {
-    const key = `${entry.family}-${entry.width}x${entry.height}`
+    const key = `${entry.family}-${entry.width}x${entry.height}${entry.round ? '-round' : ''}`
     byGeometry.set(key, [...(byGeometry.get(key) ?? []), entry])
   }
 

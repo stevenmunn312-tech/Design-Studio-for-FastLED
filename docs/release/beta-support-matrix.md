@@ -790,8 +790,10 @@ Unless a future row says otherwise, treat the following as experimental:
   tinted; red is red, not blue), nothing is mirrored, and no stray rows or
   columns of noise show at any edge at each of the four rotations. A tint or
   a negative is the part's `colorOrder` or `invert`; an edge of noise is its
-  offsets; a dark or dim panel is the init sequence. On the round glass note
-  which layouts lose text to the bezel. On the ST7735, wire a Pattern
+  offsets; a dark or dim panel is the init sequence. On the round glass confirm
+  that no layout loses a letter or a bar end to the bezel, with the part's
+  `tftPanel.round` set, and that the circle the layouts assume is centred on
+  the glass. On the ST7735, wire a Pattern
   Slideshow and confirm the pattern name, count and the LEDs' picture are all
   on the glass and readable. Give one pattern a name longer than the row and
   confirm it scrolls a character at a time without tearing or leaving
