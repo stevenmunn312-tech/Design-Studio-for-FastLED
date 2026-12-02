@@ -70,9 +70,11 @@ export function controlInputCpp(
   const outputs: ControlInputEmission['outputs'] = {}
   let ir: IrRemoteProjectNode | undefined
   const v = (port: string) => `n_${id}_${port.replace(/[^a-zA-Z0-9_]/g, '_')}`
-  const button = (port: string, pin: number, pullup: boolean) => {
-    setup.push(`  pinMode(${pin}, ${pullup ? 'INPUT_PULLUP' : 'INPUT'});`)
-    loop.push(`  bool ${v(port)} = digitalRead(${pin}) == ${pullup ? 'LOW' : 'HIGH'};`)
+  // A controller GPIO, or a pin of a GPIO expander, whose mode the expander sets.
+  const button = (port: string, pin: unknown, fallback: number, pullup: boolean) => {
+    const mode = inputPinModeCpp(pin, fallback, pullup)
+    if (mode) setup.push(`  ${mode}`)
+    loop.push(`  bool ${v(port)} = ${digitalReadCpp(pin, fallback)} == ${pullup ? 'LOW' : 'HIGH'};`)
     outputs[port] = 'bool'
   }
   switch (nodeType) {
@@ -88,9 +90,9 @@ export function controlInputCpp(
       }
       const pressed = touchButtonPressedLevel(p.partId)
       if (pressed === null) break
-      const pin = sanitizePin(p.pin, 4)
-      setup.push(`  pinMode(${pin}, INPUT);`)
-      loop.push(`  bool ${v('touched')} = digitalRead(${pin}) == ${pressed};`)
+      const mode = inputPinModeCpp(p.pin, 4, false)
+      if (mode) setup.push(`  ${mode}`)
+      loop.push(`  bool ${v('touched')} = ${digitalReadCpp(p.pin, 4)} == ${pressed};`)
       outputs.touched = 'bool'
       break
     }
@@ -119,7 +121,7 @@ export function controlInputCpp(
       break
     }
     case 'EncoderInput': {
-      const pinA = sanitizePin(p.pinA, 6), pinB = sanitizePin(p.pinB, 7), pinSW = sanitizePin(p.pinSW, 8)
+      const pinA = sanitizePin(p.pinA, 6), pinB = sanitizePin(p.pinB, 7)
       const pullup = encoderUsesPullup(p)
       const scale = encoderCountScale(p)
       for (const pin of [pinA, pinB]) setup.push(`  pinMode(${pin}, ${pullup ? 'INPUT_PULLUP' : 'INPUT'});`)
@@ -147,7 +149,7 @@ export function controlInputCpp(
         `}`,
       ].join('\n'))
       loop.push(`  ${ENCODER_POLL_PREFIX}${id}();`)
-      button('pressed', pinSW, pullup)
+      button('pressed', p.pinSW, 8, pullup)
       if (p.resetOnPress === true) {
         loop.push(`  static bool _encSwLast_${id} = false;`)
         loop.push(`  if (${v('pressed')} && !_encSwLast_${id}) { _encPos_${id} = 0;${level ? ` _encLvl_${id} = ${start};` : ''} }`)

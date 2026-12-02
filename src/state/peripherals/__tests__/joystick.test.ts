@@ -85,13 +85,13 @@ describe('joystick firmware', () => {
     const { nodes, edges } = stickGraph({ xPin: 32, yPin: 33, swPin: 25, deadzone: 0.1 })
     const sketch = generateCpp(nodes, edges)
     expect(sketch.match(/static float _joyAxis\(/g)).toHaveLength(1)
-    expect(sketch).toContain('float n_stick_x = _joyAxis(analogRead(32), 0.100f);')
+    expect(sketch).toContain('float n_stick_x = _joyAxis(analogRead(32) / DS_ANALOG_FULL_SCALE, 0.100f);')
     // Y is not wired, so its axis is not read at all.
     expect(sketch).not.toContain('n_stick_y')
     expect(sketch).not.toContain('analogRead(33)')
     expect(sketch).toContain('bool n_stick_pressed = digitalRead(25) == LOW;')
     expect(sketch).toContain('pinMode(25, INPUT_PULLUP);')
-    expect(sketch).toContain('float v = (float)raw / DS_ANALOG_FULL_SCALE * 2.0f - 1.0f;')
+    expect(sketch).toContain('float v = level * 2.0f - 1.0f;')
   })
 
   it('keeps a sketch without a joystick free of the helper', () => {
@@ -108,7 +108,7 @@ describe('joystick firmware', () => {
     const emitted = controlGraphCpp(graph)
     expect(emitted.helpers.join('\n')).toContain('static float _joyAxis(')
     expect(emitted.setup.join('\n')).toContain('pinMode(25, INPUT_PULLUP)')
-    expect(emitted.loop.join('\n')).toContain('_joyAxis(analogRead(32)')
+    expect(emitted.loop.join('\n')).toContain('_joyAxis(analogRead(32) / DS_ANALOG_FULL_SCALE')
   })
 })
 

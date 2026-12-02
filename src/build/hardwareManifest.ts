@@ -1775,7 +1775,8 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const props = node.data.properties as Record<string, unknown>
         const partId = String(props.partId ?? KY023_PART_ID)
         const entry = partById(partId)
-        const wired = ['xPin', 'yPin', 'swPin'].every((key) => pins.some((pin) => pin.propertyKey === key))
+        // A line on a GPIO expander or an external ADC is wired, though it claims no controller pin.
+        const wired = ['xPin', 'yPin', 'swPin'].every((key) => isPartPinRef(props[key]) || pins.some((pin) => pin.propertyKey === key))
         return {
           ...buildPeripheralItem(node, 'joystick-input', entry?.label ?? 'Joystick', pins),
           title: entry?.label ?? nodeLabel(node),

@@ -868,7 +868,18 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
     `buttonBoardPin` (-1 on an expander), never `entry.pin` as a number, and
     keep the row as it is in any pass that reassigns pins.
   - A reference claims no GPIO: `collectPinUses` skips it, so a "every pin is
-    configured" check must also accept `isPartPinRef` (the relay's does).
+    configured" check must also accept `isPartPinRef` (the relay's and the
+    joystick's do).
+  - A part may put only some of its pins on a provider. The consumer tables
+    are keyed by property, so an encoder lists `pinSW` and not its quadrature
+    lines, and a joystick lists `swPin` here and `xPin`/`yPin` in
+    `ADC_CONSUMERS`. A reference in a property a table does not list is held
+    by the unresolved-node gate.
+  - Not candidates, by design: a keypad (its scan drives a column and reads
+    the rows inside one frame, and an MCP23017 would need its direction
+    changed each step), an IR receiver and anything else decoded from pulse
+    timing, and a bare touch electrode (read by the controller's own touch
+    hardware).
   - `resolveNodeNumericProperties` and `isPinAppOwned` leave a reference as
     saved. Any new pass that rewrites pin properties must do the same.
   - `withoutUnresolved` and `unresolvedNodes` hold a node with a reference

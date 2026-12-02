@@ -1,18 +1,18 @@
-import { sanitizePin } from '../hardwarePins'
+import { analogPinLevelCpp, digitalReadCpp, inputPinModeCpp } from '../hardwarePins'
 import { joystickDeadzone } from '../../state/peripherals/joystick'
-import { ANALOG_FULL_SCALE, ANALOG_FULL_SCALE_CPP } from '../helpers/analogReadCpp'
 
 /**
- * Two potentiometer axes and a push switch. Each axis is read as an ADC
- * count against the board's full scale, like PotInput, centred on half scale so 0 is the stick at rest, with
- * the dead zone taken out and the rest rescaled to reach -1 and 1. The switch
- * pulls SW to ground, so it reads LOW when pressed.
+ * Two potentiometer axes and a push switch. Each axis is read as a level from
+ * 0 to 1, like PotInput: the controller's own analog pin over the board's full
+ * scale, or a channel of an external ADC. It is centred on half scale so 0 is
+ * the stick at rest, with the dead zone taken out and the rest rescaled to
+ * reach -1 and 1. The switch pulls SW to ground, so it reads LOW when pressed;
+ * it may sit on a GPIO expander, which sets its own pull-up.
  */
 export const JOYSTICK_HELPER_CPP: readonly string[] = [
-  ...ANALOG_FULL_SCALE_CPP,
-  '// Joystick axis: ADC count to -1..1 with a dead zone around the centre.',
-  'static float _joyAxis(int raw, float dead) {',
-  `  float v = (float)raw / ${ANALOG_FULL_SCALE} * 2.0f - 1.0f;`,
+  '// Joystick axis: a 0..1 level to -1..1 with a dead zone around the centre.',
+  'static float _joyAxis(float level, float dead) {',
+  '  float v = level * 2.0f - 1.0f;',
   '  float a = fabsf(v);',
   '  if (a <= dead) return 0.0f;',
   '  float s = (a - dead) / (1.0f - dead);',
@@ -22,7 +22,8 @@ export const JOYSTICK_HELPER_CPP: readonly string[] = [
 ]
 
 export function joystickSetupCpp(props: Record<string, unknown>): string[] {
-  return [`  pinMode(${sanitizePin(props.swPin, 25)}, INPUT_PULLUP);`]
+  const mode = inputPinModeCpp(props.swPin, 25, true)
+  return mode ? [`  ${mode}`] : []
 }
 
 export function joystickLoopCpp(
@@ -30,9 +31,13 @@ export function joystickLoopCpp(
   local: (port: 'x' | 'y' | 'pressed') => string,
 ): string[] {
   const dead = joystickDeadzone(props.deadzone).toFixed(3)
+  const x = analogPinLevelCpp(props.xPin, 32)
+  const y = analogPinLevelCpp(props.yPin, 33)
   return [
-    `  float ${local('x')} = _joyAxis(analogRead(${sanitizePin(props.xPin, 32)}), ${dead}f);`,
-    `  float ${local('y')} = _joyAxis(analogRead(${sanitizePin(props.yPin, 33)}), ${dead}f);`,
-    `  bool ${local('pressed')} = digitalRead(${sanitizePin(props.swPin, 25)}) == LOW;`,
+    // The board's full scale, once, when either axis is on the controller.
+    ...(x.prelude.length > 0 ? x.prelude : y.prelude),
+    `  float ${local('x')} = _joyAxis(${x.level}, ${dead}f);`,
+    `  float ${local('y')} = _joyAxis(${y.level}, ${dead}f);`,
+    `  bool ${local('pressed')} = ${digitalReadCpp(props.swPin, 25)} == LOW;`,
   ]
 }

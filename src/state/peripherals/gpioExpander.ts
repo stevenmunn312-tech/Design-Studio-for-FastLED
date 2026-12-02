@@ -4,8 +4,10 @@ import { isPartPinRef, type PartPinRef } from '../../build/parts/partReferences'
 import type { StudioNode } from '../graphStore'
 import { buttonRead } from './button'
 import { digitalSensorSpec } from './digitalSensor'
+import { encoderUsesPullup } from './encoder'
 import { motionActiveLevel } from './motionSensor'
 import { relayActiveHigh, relayPinKeys } from './relayModule'
+import { touchButtonTransport } from './touchButton'
 
 /**
  * A GPIO expander on the board's I2C bus (MCP23017, PCF8574): a bench part
@@ -20,8 +22,15 @@ import { relayActiveHigh, relayPinKeys } from './relayModule'
  * only parts that are slow and level-driven: a switch, a sensor's digital
  * output, a relay, a button. `EXPANDER_CONSUMERS` is that list, with what each asks of
  * its pin. Anything timed (LED data, PWM, an encoder's quadrature, an echo
- * pulse) stays on the controller; a reference there is not resolved, and the
- * node is held as it was before expanders existed.
+ * pulse, an IR receiver's bursts) stays on the controller, and so does a
+ * keypad, whose scan drives a column and reads the rows inside one frame; a
+ * reference there is not resolved, and the node is held as it was before
+ * expanders existed.
+ *
+ * A part may have only some of its pins here. An encoder's switch can sit on
+ * an expander while its two quadrature lines stay on the controller, and a
+ * joystick's switch while its axes go to the controller or an external ADC
+ * (adcExpander.ts).
  *
  * What a chip's pins can do is the chip's (`GPIO_EXPANDER_CHIPS`). The part
  * says which chip its board carries and which addresses its straps reach.
@@ -107,6 +116,13 @@ const EXPANDER_CONSUMERS: Readonly<Record<string, (properties: Record<string, un
     const spec = digitalSensorSpec(properties.partId)
     return spec ? [input('pin', 'signal', spec.pullUp === 'internal')] : []
   },
+  // A touch module drives its output both ways. A bare electrode is read by
+  // the controller's own touch hardware and cannot leave it.
+  TouchButtonInput: (properties) => touchButtonTransport(properties.partId) === 'module' ? [input('pin', 'SIG', false)] : [],
+  // The push switch only: quadrature is decoded faster than an expander is read.
+  EncoderInput: (properties) => [input('pinSW', 'SW', encoderUsesPullup(properties))],
+  // The push switch, which closes to ground; the axes are analog.
+  JoystickInput: () => [input('swPin', 'SW', true)],
   // A PIR drives its output both ways, so no pull-up.
   MotionInput: (properties) => motionActiveLevel(properties.partId) === null ? [] : [input('pin', 'OUT', false)],
   RelayOutput: (properties) => {

@@ -83,6 +83,8 @@ const ADC_CONSUMERS: Readonly<Record<string, (properties: Record<string, unknown
   AnalogSensorInput: (properties) => analogSensorSpec(properties.partId) ? [{ key: 'pin', label: 'signal' }] : [],
   // Only a sensor read as a voltage; a lux sensor is on the bus itself.
   LightInput: (properties) => lightSensorTransport(properties.partId) === 'i2c' ? [] : [{ key: 'pin', label: 'signal' }],
+  // Each axis on a channel of its own; the push switch is digital (gpioExpander.ts).
+  JoystickInput: () => [{ key: 'xPin', label: 'VRx' }, { key: 'yPin', label: 'VRy' }],
 }
 
 /** A node's analog lines, whether or not any is on an external ADC. */

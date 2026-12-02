@@ -240,8 +240,9 @@ pin's capabilities there.
 - A part names an expander pin as `{ part, pin }` where it would hold a GPIO
   number. `EXPANDER_CONSUMERS` in `src/state/peripherals/gpioExpander.ts` is
   the one list of parts that may, with what each asks of its pin: Button
-  rows, Digital Sensor, Motion Sensor and Relay Module so far. The resolver, the validator,
-  the diagram and the sketch all read it.
+  rows, Digital Sensor, Motion Sensor, a Touch Button module, the push switch
+  of a Rotary Encoder or a Joystick, and Relay Module. The resolver, the
+  validator, the diagram and the sketch all read it.
 - Firmware (`src/codegen/peripherals/gpioExpanderCpp.ts`): one read of every
   input before the graph, one write of the outputs after it when one changed.
   Direction, pull-ups and resting levels are constants set up in one go, the
@@ -262,9 +263,14 @@ Not done in E1:
   list (`buttons[2].pin`), the path `findPartReferences` writes. A row on an
   expander claims no GPIO, stays put on a board change, and is left out of
   the Debug node's pin probe.
-- Touch Button modules, keypads, IR receivers and every other digital part:
-  each joins by adding a line to `EXPANDER_CONSUMERS` and calling the two pin
-  helpers in its emitter.
+- *(Done since.)* Touch Button modules, an encoder's switch and a joystick's
+  switch. Each joined by adding a line to `EXPANDER_CONSUMERS` and calling
+  the pin helpers in its emitter.
+- Keypads and IR receivers, on purpose. A keypad scan drives a column and
+  reads the rows inside one frame, which the read-once, write-once model
+  cannot do, and an MCP23017 would need its pin direction changed each step.
+  An IR receiver is decoded from pulse timing. A keypad on a PCF8574 is a
+  common wiring and would need a scan of its own over several frames.
 - The Build Diagram lists each used pin as a fact on the expander and draws
   no wire from the part to it. No wire type ends on another item's pad yet;
   the contactor's labelled coil lead is the pattern to copy.
@@ -282,7 +288,7 @@ Not done in E1:
   `src/state/peripherals/adcExpander.ts` beside the GPIO expander and on
   purpose not merged with it: a digital line and an analog one never share a
   provider, and the two rule sets differ. `ADC_CONSUMERS` lists Potentiometer,
-  Analog Sensor and an analog Light Sensor.
+  Analog Sensor, an analog Light Sensor and the two axes of a Joystick.
 - Firmware (`src/codegen/peripherals/adcExpanderCpp.ts`): one single-shot
   conversion a frame at the chip's fastest rate, collected the frame after and
   never sooner than 2 ms, so the loop does not wait. With n channels in use
@@ -297,7 +303,9 @@ Not done in E2:
 - The ADC and its parts are assumed to run from 3.3 V. Nothing checks the
   part's supply rail, and a 5 V pot on a 5 V-powered ADC reads full scale
   from two thirds of its travel.
-- Joystick axes, which also carry a digital switch.
+- *(Done since.)* Joystick axes. `_joyAxis` takes a level from 0 to 1, so an
+  axis reads the same from a controller pin or an ADC channel, and the two
+  axes need not be on the same one. The switch is in `EXPANDER_CONSUMERS`.
 - Differential inputs, the programmable gain and the alert pin.
 - The Debug node's analog probe reads a controller pin only.
 - Show and music-player builds; a drawn wire in the Build Diagram.

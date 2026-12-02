@@ -840,7 +840,9 @@ Unless a future row says otherwise, treat the following as experimental:
   sweeps 0 to 1 across the pot's whole travel with no dead band at either
   end, that the two do not disturb each other, and that the values hold, not
   jump, when the ADC is unplugged. Compare one pot against the same pot on a
-  controller analog pin. Record the board, FQBN, ADC part and address.
+  controller analog pin. Then move a joystick's two axes to A1 and A2, fed
+  from 3.3 V: each should rest at 0 and reach -1 and 1 at the ends of its
+  travel. Record the board, FQBN, ADC part and address.
 - **GPIO Expander (MCP23017, PCF8574, PCF8574A).** Ordinary sketches only.
   Covered by unit and codegen tests and by local ESP32 compiles; no chip has
   been driven. The bench row needs one MCP23017 and one PCF8574 board on the
@@ -848,7 +850,10 @@ Unless a future row says otherwise, treat the following as experimental:
   held, beside a second row on a controller pin; an active-low relay module on an output stays
   off through power-up and reset, then follows a wired signal; unplugging the
   expander and plugging it back restores both within a second or so. On the
-  MCP23017, confirm an input on GPA7 is refused by Graph Health. Record the
+  MCP23017, confirm an input on GPA7 is refused by Graph Health. Also on one
+  of them: a TTP223 touch module reads touched only while touched; a rotary
+  encoder's switch reads pressed while its two turn lines stay on controller
+  pins and still count; a joystick's switch reads pressed. Record the
   board, FQBN, expander part and address.
 - **DMX Fixture (DMX512 output).** ESP32 family only. Covered by unit and
   codegen tests and by local compiles for the classic ESP32 and the ESP32-C3;

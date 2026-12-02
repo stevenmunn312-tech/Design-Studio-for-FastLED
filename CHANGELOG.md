@@ -63,12 +63,14 @@ share link, migrating it where a shape has changed.
   controller four more analog inputs. A Potentiometer, Analog Sensor or
   analog Light Sensor can be moved onto one in the Hardware tab. It needs an
   ADC part from the parts library, runs in an ordinary sketch, and is powered
-  from 3.3 V. Experimental: no ADC has been read on the bench yet.
+  from 3.3 V. Each axis of a Joystick can sit on one too. Experimental: no ADC
+  has been read on the bench yet.
 - GPIO Expander: an MCP23017 or PCF8574 board on the I2C bus gives the
-  controller more digital pins. A Button, Digital Sensor, Motion Sensor or
-  Relay Module can be moved onto one of its pins in the Hardware tab. It needs an
-  expander part from the parts library, and runs in an ordinary sketch.
-  Experimental: no expander has been driven on the bench yet.
+  controller more digital pins. A Button, Digital Sensor, Motion Sensor,
+  Touch Button module or Relay Module can be moved onto one of its pins in the
+  Hardware tab, and so can the push switch of a Rotary Encoder or a Joystick.
+  It needs an expander part from the parts library, and runs in an ordinary
+  sketch. Experimental: no expander has been driven on the bench yet.
 - DMX Fixture: a new node that sends levels to a DMX light through the DMX
   transceiver, on an ESP32. Each input is one channel from the fixture's
   address. A fixture from the parts library names its own channels; without

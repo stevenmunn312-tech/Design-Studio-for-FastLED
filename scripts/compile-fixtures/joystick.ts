@@ -81,7 +81,7 @@ const noSensor = generateCpp([
 const fixtures = { normal, slideshow, player, 'no-sensor': noSensor }
 for (const [name, source] of Object.entries(fixtures)) {
   const helperCount = source.match(/static float _joyAxis\(/g)?.length ?? 0
-  const readCount = source.match(/_joyAxis\(analogRead\(32\), 0\.080f\)/g)?.length ?? 0
+  const readCount = source.match(/_joyAxis\(analogRead\(32\) \/ DS_ANALOG_FULL_SCALE, 0\.080f\)/g)?.length ?? 0
   const expected = name === 'no-sensor' ? 0 : 1
   // Two ADC reads and a switch need no library and no I2C bus.
   const hasLibrary = /#include <(Wire|Joystick)\.h>/.test(source)
