@@ -486,7 +486,7 @@ export interface PartEnvironmentSensorSpec {
   pressureMaxHpa?: number
 }
 
-/** Measuring contract carried by a six-axis accelerometer and gyroscope. */
+/** Measuring contract carried by an accelerometer, with or without a gyroscope. */
 export interface PartMotionVectorSpec {
   device: string
   interface: string
@@ -494,8 +494,8 @@ export interface PartMotionVectorSpec {
   defaultI2cAddress: number
   /** Accelerometer full scale, in g. */
   accelRangeG: number
-  /** Gyroscope full scale, in degrees per second. */
-  gyroRangeDps: number
+  /** Gyroscope full scale, in degrees per second; absent on a chip with no gyroscope. */
+  gyroRangeDps?: number
 }
 
 /** Contract carried by a multi-electrode capacitive-touch controller. */

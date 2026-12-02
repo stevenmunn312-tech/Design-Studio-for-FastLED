@@ -13,6 +13,8 @@
 import { CHIPSET_OPTIONS } from '../../state/output/chipsetOptions'
 import { LIGHT_SENSOR_DEVICES } from '../../state/peripherals/lightDevices'
 import { ENVIRONMENT_SENSOR_DEVICES } from '../../state/peripherals/environmentDevices'
+import { MOTION_VECTOR_DEVICES } from '../../state/peripherals/motionVectorDevices'
+import { TOUCH_PAD_DEVICES } from '../../state/peripherals/touchPadDevices'
 import type { PartBlockKey } from './manifest/blockSpecs'
 import { GPIO_EXPANDER_DEVICES } from './manifest/gpioExpanderBlock'
 import { ADC_EXPANDER_DEVICES } from './manifest/adcExpanderBlock'
@@ -108,7 +110,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // Sensors
   type({ nodeType: 'LightInput', block: 'lightSensor', blockOptional: true, deviceField: 'device', devices: LIGHT_SENSOR_DEVICES, downloadable: true }),
   type({ nodeType: 'EnvironmentInput', block: 'environmentSensor', deviceField: 'device', devices: ENVIRONMENT_SENSOR_DEVICES, downloadable: true }),
-  type({ nodeType: 'MotionVectorInput', block: 'motionVectorSensor', deviceField: 'device', devices: ['MPU-6050'], downloadable: true }),
+  type({ nodeType: 'MotionVectorInput', block: 'motionVectorSensor', deviceField: 'device', devices: MOTION_VECTOR_DEVICES, downloadable: true }),
   // A chip listed beside the one a driver was written for speaks the same protocol on the same
   // pins, so its parts are data: the LD2410 family shares one UART frame, and every Trig/Echo
   // ranger is timed the same way (its range, trigger pulse and Echo level are block facts).
@@ -129,7 +131,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // A touch module carries `touchSensor`. A bare electrode on the controller's own touch pin
   // carries `touchElectrode` instead, which is why the block is optional.
   type({ nodeType: 'TouchButtonInput', block: 'touchSensor', blockOptional: true, downloadable: true }),
-  type({ nodeType: 'TouchPadInput', block: 'touchPad', deviceField: 'device', devices: ['MPR121'], downloadable: true }),
+  type({ nodeType: 'TouchPadInput', block: 'touchPad', deviceField: 'device', devices: TOUCH_PAD_DEVICES, downloadable: true }),
   type({ nodeType: 'JoystickInput', block: 'joystick', downloadable: true }),
   type({ nodeType: 'EncoderInput', block: 'encoder', downloadable: true }),
   type({ nodeType: 'KeypadInput', block: 'keypad', downloadable: true }),

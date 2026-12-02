@@ -518,6 +518,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
   MotionVectorInput: {
     overview: [
       'Accel & Gyro reads an MPU-6050: acceleration on three axes in g, and rotation rate on three axes in degrees per second.',
+      'Other motion parts from the parts library work here too: an LSM6DS3 reads all six axes, and a LIS3DH is an accelerometer only, so its three gyro outputs stay at 0 and the node shows no gyro sliders.',
       'Lying flat, gravity reads about +1 g on Z and 0 on X and Y, so tilting the board swings X and Y between −1 and +1. Rotation rates are 0 while the board is still and jump while it turns. The values keep their units, so a Map Range usually sits between this node and a control.',
       'Shake is how far the acceleration is from the 1 g of gravity at rest, so it reads 0 lying still in any position and rises as the board is shaken or knocked. Wired straight into a switch input such as Trigger it reads true from 0.5 g, a firm shake. The three gyro outputs are folded; choose more outputs on the node to wire them.',
       'The sensor shares the I2C bus. Its address is 0x68, the same as a DS3231 clock, so tie AD0 high and pick 0x69 when both are fitted. Connected goes false if the chip stops answering.',
@@ -558,6 +559,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
   TouchPadInput: {
     overview: [
       'Touch Pad reads an MPR121: twelve capacitive electrodes on one I2C chip. Wire foil, copper tape or conductive paint to the electrodes and anything can become a touch key.',
+      'A CAP1188 part from the parts library works here too. It has eight electrodes, so Pad 8 to Pad 11 stay false, its own LEDs light with each touch, and it has no Release Threshold to set.',
       'Electrode is the lowest pad currently touched, numbered 0 to 11, and it holds that number after release. Touched is true while any pad is down, and Count says how many are. For one pad on its own, choose more outputs on the node: Pad 0 to Pad 11 are true while that pad is touched, one wire each.',
       'Touch Threshold sets how far a pad’s reading must fall to count as a touch; Release Threshold how far it must recover. Lower the touch threshold for thin pads behind glass, and raise it if a pad triggers by itself.',
       PREVIEW_STAND_IN,

@@ -20,7 +20,7 @@ import { joystickAxis, joystickPreviewKey } from '../../../state/peripherals/joy
 import { keypadButtonKey, keypadColumnCount, keypadLastKey, keypadLegends } from '../../../state/peripherals/keypad'
 import { touchPadButtonKey, touchPadElectrodeCount, touchPadLastElectrode } from '../../../state/peripherals/touchPad'
 import {
-  MOTION_VECTOR_AXES, motionVectorPreviewDefault, motionVectorPreviewKey, motionVectorPreviewReading,
+  MOTION_VECTOR_AXES, motionVectorMeasuresGyro, motionVectorPreviewDefault, motionVectorPreviewKey, motionVectorPreviewReading, motionVectorSpec,
 } from '../../../state/peripherals/motionVector'
 import { distancePreviewDefault, distancePreviewKey, distancePreviewReading } from '../../../state/peripherals/distanceSensor'
 import { unpluggedPreviewKey } from '../../../state/peripherals/sensorPreview'
@@ -211,7 +211,9 @@ function EnvironmentInputWidget({ nodeId, partId }: { nodeId: string; partId: un
 }
 
 function MotionVectorInputWidget({ nodeId, partId }: { nodeId: string; partId: unknown }) {
-  return <>{MOTION_VECTOR_AXES.map((axis) => (
+  // A slider only for what the part measures; a chip with no gyroscope reads 0 there, as in the sketch.
+  const axes = motionVectorMeasuresGyro(motionVectorSpec(partId)) ? MOTION_VECTOR_AXES : MOTION_VECTOR_AXES.filter((axis) => axis.startsWith('accel'))
+  return <>{axes.map((axis) => (
     <PotInputWidget
       key={axis}
       nodeId={nodeId}

@@ -57,6 +57,11 @@ export function requiredManifestVersion(manifest: Record<string, unknown>): Requ
   if (manifest.pwmLedLoad !== undefined) {
     return { version: 2, reason: 'pwmLedLoad: earlier versions read every Power Switch part as a switch board' }
   }
+  // Format-1 releases require a gyroscope range and call a block without one malformed.
+  const motion = manifest.motionVectorSensor
+  if (isObject(motion) && motion.gyroRangeDps === undefined) {
+    return { version: 2, reason: 'motionVectorSensor: earlier versions need a gyroscope range' }
+  }
   if (manifest.i2cMultiplexer !== undefined) {
     return { version: 2, reason: 'i2cMultiplexer: earlier versions have no part type for it' }
   }

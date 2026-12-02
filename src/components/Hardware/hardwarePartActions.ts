@@ -21,6 +21,7 @@ import { sdSpiPinsForBoard } from '../../build/pins/sdPinDefaults'
 import { displayHasTouch } from '../../build/parts/partCatalogue'
 import { partOptionProperty } from '../../build/parts/partOptions'
 import { i2cAddressForNewPart } from '../../build/parts/partI2cAddress'
+import { touchPadPartThresholds } from '../../state/peripherals/touchPad'
 import { isHardwareManagedSignalNodeType } from '../../build/hardware'
 import { outputForm, LED_OUTPUT_FORM_LABELS } from '../../state/output/ledOutputForm'
 import { automaticStereoVuLedCount, VU_LED_COUNT_CUSTOM_KEY } from '../../state/audio/stereoVuSizing'
@@ -41,9 +42,11 @@ import type { PlacementBox } from './floatingPlacement'
 import type { BenchParts } from './useBenchParts'
 
 /** A part placed from the shelf answers on the address it ships strapped to, not the node default's. */
-function newPartAddress(nodeType: string, partId: unknown): { i2cAddress?: string } {
+function newPartAddress(nodeType: string, partId: unknown): Record<string, string | number> {
   const i2cAddress = i2cAddressForNewPart(nodeType, partId)
-  return i2cAddress === undefined ? {} : { i2cAddress }
+  // A touch part also starts on its own chip's thresholds, not the node default's.
+  const thresholds = nodeType === 'TouchPadInput' ? touchPadPartThresholds(partId) : {}
+  return { ...(i2cAddress === undefined ? {} : { i2cAddress }), ...thresholds }
 }
 
 /** Input parts reached only through a library node: Audio's, the Clock's, DMX's and MIDI's providers. */

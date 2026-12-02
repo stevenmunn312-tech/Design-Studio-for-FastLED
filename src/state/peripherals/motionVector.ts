@@ -1,11 +1,23 @@
 import { partById, type PartMotionVectorSpec } from '../../build/parts/partCatalogue'
 import { partIdOrDefault } from './partSpec'
+import { MOTION_VECTOR_DRIVER_BY_DEVICE, type MotionVectorDriver } from './motionVectorDevices'
 
 export const MPU6050_PART_ID = 'gy-521-mpu6050-module'
 
 /** The part's motion block; `null` for an unknown part (a missing id is the default part). */
 export function motionVectorSpec(partId: unknown): PartMotionVectorSpec | null {
   return partById(partIdOrDefault(partId, MPU6050_PART_ID))?.motionVectorSensor ?? null
+}
+
+/** The driver a part's chip is read with; null for an unknown part or an unknown chip. */
+export function motionVectorDriver(partId: unknown): MotionVectorDriver | null {
+  const device = motionVectorSpec(partId)?.device
+  return device ? MOTION_VECTOR_DRIVER_BY_DEVICE[device] ?? null : null
+}
+
+/** Whether the part's chip has a gyroscope: one that has states its range. */
+export function motionVectorMeasuresGyro(spec: PartMotionVectorSpec | null): boolean {
+  return spec?.gyroRangeDps !== undefined
 }
 
 export function formatMotionVectorAddress(address: number): string {
@@ -47,15 +59,11 @@ export function motionVectorPreviewReading(partId: unknown, axis: MotionVectorAx
   const spec = motionVectorSpec(partId)
   if (!spec) return 0
   const range = axis.startsWith('accel') ? spec.accelRangeG : spec.gyroRangeDps
+  // A chip with no gyroscope reads 0 there, as it does in the sketch.
+  if (range === undefined) return 0
   const clamped = Math.max(0, Math.min(1, Number(fraction) || 0))
   return -range + clamped * 2 * range
 }
-
-/** The MPU-6050's full-scale select codes (bits 4:3 of ACCEL_CONFIG and GYRO_CONFIG). */
-const ACCEL_FS_CODE: Record<number, number> = { 2: 0, 4: 1, 8: 2, 16: 3 }
-const GYRO_FS_CODE: Record<number, number> = { 250: 0, 500: 1, 1000: 2, 2000: 3 }
-export const motionVectorAccelCode = (rangeG: number) => ACCEL_FS_CODE[rangeG] ?? 0
-export const motionVectorGyroCode = (rangeDps: number) => GYRO_FS_CODE[rangeDps] ?? 0
 
 /**
  * How hard the sensor is being shaken, in g: how far the acceleration's size

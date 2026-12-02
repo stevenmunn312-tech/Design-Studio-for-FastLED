@@ -15,6 +15,8 @@ import { gpioExpanderBlockIssue } from './gpioExpanderBlock'
 import { adcExpanderBlockIssue } from './adcExpanderBlock'
 import { i2cMultiplexerBlockIssue } from './i2cMultiplexerBlock'
 import { environmentSensorBlockIssue } from '../../../state/peripherals/environmentDevices'
+import { motionVectorBlockIssue } from '../../../state/peripherals/motionVectorDevices'
+import { touchPadBlockIssue } from '../../../state/peripherals/touchPadDevices'
 import type { ConverterPadsMm, PartCatalogueEntry } from '../partCatalogue'
 import { partTypeById, partTypeDrivesDevice, type PartTypeDefinition } from '../partTypes'
 import { keypadBlockIssue } from './keypadBlock'
@@ -290,6 +292,14 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
   if (value.environmentSensor !== undefined && !errors.some((error) => error.startsWith('environmentSensor'))) {
     const issue = environmentSensorBlockIssue(value.environmentSensor)
     if (issue) errors.push(`environmentSensor: ${issue}`)
+  }
+  if (value.touchPad !== undefined && !errors.some((error) => error.startsWith('touchPad'))) {
+    const issue = touchPadBlockIssue(value.touchPad)
+    if (issue) errors.push(`touchPad: ${issue}`)
+  }
+  if (value.motionVectorSensor !== undefined && !errors.some((error) => error.startsWith('motionVectorSensor'))) {
+    const issue = motionVectorBlockIssue(value.motionVectorSensor)
+    if (issue) errors.push(`motionVectorSensor: ${issue}`)
   }
   if (value.i2cMultiplexer !== undefined && !errors.some((error) => error.startsWith('i2cMultiplexer'))) {
     const issue = i2cMultiplexerBlockIssue(value.i2cMultiplexer)

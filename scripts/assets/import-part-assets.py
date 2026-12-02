@@ -142,6 +142,9 @@ def required_manifest_version(manifest: dict) -> int:
     environment = manifest.get("environmentSensor")
     if isinstance(environment, dict) and ("humidityMinPercent" not in environment or "pressureMinHpa" not in environment):
         return 2
+    motion = manifest.get("motionVectorSensor")
+    if isinstance(motion, dict) and "gyroRangeDps" not in motion:
+        return 2
     if "touchElectrode" in manifest or "pwmLedLoad" in manifest or "dmxFixture" in manifest or "gpioExpander" in manifest or "adcExpander" in manifest or "i2cMultiplexer" in manifest:
         return 2
     distance = manifest.get("distanceSensor")
@@ -1554,17 +1557,19 @@ def read_part(part_dir: Path) -> dict | None:
             addresses, default_address = [], None
         if (addresses and default_address in addresses
                 and motion.get("accelRangeG") in (2, 4, 8, 16)
-                and motion.get("gyroRangeDps") in (250, 500, 1000, 2000)):
+                # A chip with no gyroscope leaves its range out; the app's manifest
+                # validator checks that against the chip (`motionVectorBlockIssue`).
+                and ("gyroRangeDps" not in motion or motion.get("gyroRangeDps") in (250, 500, 1000, 2000))):
             entry["motionVectorSensor"] = {
                 "device": motion.get("device") or "",
                 "interface": motion.get("interface") or "I2C",
                 "i2cAddresses": addresses,
                 "defaultI2cAddress": default_address,
                 "accelRangeG": motion["accelRangeG"],
-                "gyroRangeDps": motion["gyroRangeDps"],
+                **({"gyroRangeDps": motion["gyroRangeDps"]} if "gyroRangeDps" in motion else {}),
             }
         else:
-            print(f"  ! {part_id}: motionVectorSensor block needs addresses, a default among them and a valid accel and gyro range — skipped",
+            print(f"  ! {part_id}: motionVectorSensor block needs addresses, a default among them, a valid accel range and, if it has one, a valid gyro range — skipped",
                   file=sys.stderr)
     # A capacitive-touch controller. The address list, electrode count and the
     # chip's factory-sensible thresholds travel from the part so the firmware

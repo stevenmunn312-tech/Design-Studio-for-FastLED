@@ -12,8 +12,8 @@ import { nativeTouchCpp, touchButtonPressedLevel, touchElectrodeSpec } from '../
 import { environmentSensorHelperBlocksCpp, environmentSensorLoopCpp } from './peripherals/environmentSensorCpp'
 import { environmentSensorSpec } from '../state/peripherals/environmentSensor'
 import { TEMPERATURE_SENSOR_HELPER_CPP, temperatureSensorLoopCpp } from './peripherals/temperatureSensorCpp'
-import { MOTION_VECTOR_HELPER_CPP, motionVectorLoopCpp, motionVectorSetupCpp } from './peripherals/motionVectorCpp'
-import { TOUCH_PAD_HELPER_CPP, touchPadLoopCpp, touchPadPadsRead, touchPadSetupCpp } from './peripherals/touchPadCpp'
+import { motionVectorHelperBlocksCpp, motionVectorLoopCpp, motionVectorSetupCpp } from './peripherals/motionVectorCpp'
+import { touchPadHelperBlocksCpp, touchPadLoopCpp, touchPadPadsRead, touchPadSetupCpp } from './peripherals/touchPadCpp'
 import { keypadHelpersFor, keypadKeysRead, keypadLoopCpp, keypadSetupCpp } from './peripherals/keypadCpp'
 import { touchPadPadPort } from '../state/peripherals/touchPad'
 import { keypadKeyPort } from '../state/peripherals/keypad'
@@ -299,10 +299,10 @@ export function controlInputCpp(
     ...(nodeType === ANALOG_SENSOR_NODE_TYPE ? { helpers: [ANALOG_SENSOR_HELPER_CPP.join('\n')] } : {}),
     ...(nodeType === 'TemperatureInput' ? { helpers: [TEMPERATURE_SENSOR_HELPER_CPP.join('\n')] } : {}),
     ...(nodeType === 'TouchPadInput'
-      ? { helpers: [TOUCH_PAD_HELPER_CPP.join('\n')], includes: ['#include <Wire.h>'] }
+      ? { helpers: touchPadHelperBlocksCpp([p]), includes: ['#include <Wire.h>'] }
       : {}),
     ...(nodeType === 'MotionVectorInput'
-      ? { helpers: [MOTION_VECTOR_HELPER_CPP.join('\n')], includes: ['#include <Wire.h>'] }
+      ? { helpers: motionVectorHelperBlocksCpp([p]), includes: ['#include <Wire.h>'] }
       : {}),
     ...(nodeType === 'KeypadInput' ? { helpers: [keypadHelpersFor([p.partId]).join('\n')] } : {}),
     ...(nodeType === 'JoystickInput' ? { helpers: [JOYSTICK_HELPER_CPP.join('\n')] } : {}),

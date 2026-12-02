@@ -398,13 +398,13 @@ One small driver per chip inside the existing node, added to that type's
 | `EnvironmentInput` | BMP280, AHT20, AHT21, SHT30, SHT31, SHT35, SHT40, SHT41, SHT45 | done |
 | `EnvironmentInput` | DHT22 (one-wire timing, new interface word `dht`) | not started |
 | `LightInput` | TSL2591, VEML7700 | done |
-| `MotionVectorInput` | LIS3DH, LSM6DS3 | not started |
+| `MotionVectorInput` | LSM6DS3, LSM6DS3TR-C, LSM6DSO, LSM6DSOX, LIS3DH, LIS2DH12 | done |
 | `RtcModule` | DS1307, PCF8523, PCF8563 | not started; see below |
 | `InfoDisplay` | SSD1309 | done: driven as an SSD1306 (`OLED_DRIVEN_AS`) |
 | `TransportDisplay` | ST7735, GC9A01 | not started |
 | `SegmentDisplay` | HT16K33 | not started |
 | `PowerMonitorInput` | INA260 | done: the INA226 driver through its 2 mΩ shunt |
-| `TouchPadInput` | CAP1188 | not started |
+| `TouchPadInput` | CAP1188 | done |
 | `DistanceInput` | VL53L4CD | not started |
 
 Clocks are more than a driver. The Clock node's time source is named DS3231
@@ -414,6 +414,22 @@ of that chip by name. A second clock chip first needs the source renamed to
 "clock module" with the chip read from the part, kept compatible with saves
 that hold `DS3231`; then each chip's time registers and its own stopped-clock
 flag.
+
+The motion chips follow the environment pattern
+(`src/state/peripherals/motionVectorDevices.ts`,
+`src/codegen/peripherals/motionVectorCpp.ts`): one driver for the LSM6DS3
+family, one for the LIS3DH and LIS2DH12. Those two have no gyroscope, so their
+block leaves `gyroRangeDps` out (format 2), the three gyro outputs read 0, the
+node shows no gyro sliders and Graph Health names a wire taken from one. Not
+done: the chip's WHO_AM_I is not checked, and its interrupt pins (tap, free
+fall) are not read.
+
+The CAP1188 (`touchPadDevices.ts`, `touchPadCpp.ts`) has eight electrodes, a
+seven-bit touch threshold and no release threshold, so Release threshold is
+hidden for it. Its LEDs are linked to their electrodes. A touch part now brings
+its own thresholds when it is chosen, because they are in each chip's own
+counts. Not done: the sensitivity (gain) register stays at the chip's default,
+and the reset and interrupt pins are not wired.
 
 The TSL2591 is set to medium gain (25x) and 100 ms, about 0.16 lux a count: it
 suits a room and clips near 6000 lux, where it reports the top of its range. A

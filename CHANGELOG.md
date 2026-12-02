@@ -32,6 +32,11 @@ share link, migrating it where a shape has changed.
 - Choosing a part sets the I2C address it ships on.
 - Touch Button can read a bare electrode (wire, foil or painted pad) on an
   ESP32, S2 or S3's own touch pin, once a library part names one.
+- Accel & Gyro reads more chips from the parts library: the LSM6DS3 family
+  (LSM6DS3, LSM6DS3TR-C, LSM6DSO, LSM6DSOX) and the LIS3DH and LIS2DH12
+  accelerometers, which have no gyroscope and leave the three gyro outputs at
+  0. Touch Pad reads the eight-electrode CAP1188. Experimental: none has been
+  read on the bench yet.
 - I2C Multiplexer: a TCA9548A board splits the I2C bus into eight channels,
   so two parts on one fixed address (two OLEDs, two laser distance sensors)
   can each have a channel. A part is moved onto a channel with the new I2C bus

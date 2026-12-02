@@ -1,11 +1,18 @@
 import { partById, type PartTouchPadSpec } from '../../build/parts/partCatalogue'
 import { partIdOrDefault } from './partSpec'
+import { TOUCH_PAD_CHIPS, type TouchPadChip } from './touchPadDevices'
 
 export const MPR121_PART_ID = 'adafruit-mpr121-touch-sensor'
 
 /** The part's touch pad block; `null` for an unknown part (a missing id is the default part). */
 export function touchPadSpec(partId: unknown): PartTouchPadSpec | null {
   return partById(partIdOrDefault(partId, MPR121_PART_ID))?.touchPad ?? null
+}
+
+/** The chip a part carries, with its driver; null for an unknown part or an unknown chip. */
+export function touchPadChip(partId: unknown): TouchPadChip | null {
+  const device = touchPadSpec(partId)?.device
+  return device ? TOUCH_PAD_CHIPS[device] ?? null : null
 }
 
 export function formatTouchPadAddress(address: number): string {
@@ -35,9 +42,22 @@ export function touchPadThreshold(props: Record<string, unknown>, which: 'touch'
   if (!spec) return null
   const fallback = which === 'touch' ? spec.touchThreshold : spec.releaseThreshold
   const raw = props[which === 'touch' ? 'touchThreshold' : 'releaseThreshold']
-  if (raw === undefined || raw === null || raw === '') return fallback
+  // Held to what the chip's register takes: 7 bits on a CAP1188.
+  const top = touchPadChip(props.partId)?.maxThreshold ?? 255
+  if (raw === undefined || raw === null || raw === '') return Math.min(top, fallback)
   const value = Math.round(Number(raw))
-  return Number.isFinite(value) ? Math.max(1, Math.min(255, value)) : fallback
+  return Number.isFinite(value) ? Math.max(1, Math.min(top, value)) : Math.min(top, fallback)
+}
+
+/**
+ * The thresholds a part ships with, as node properties; empty for an unknown
+ * part. A threshold is in the chip's own counts, so one carried over from
+ * another chip means something else: an MPR121's 12 is a hair trigger on a
+ * CAP1188, which ships at 64.
+ */
+export function touchPadPartThresholds(partId: unknown): { touchThreshold?: number; releaseThreshold?: number } {
+  const spec = touchPadSpec(partId)
+  return spec ? { touchThreshold: spec.touchThreshold, releaseThreshold: spec.releaseThreshold } : {}
 }
 
 /** Preview run-state keys: one button per electrode, and the last one touched. */
@@ -48,7 +68,7 @@ export function touchPadElectrodeCount(partId: unknown): number {
   return touchPadSpec(partId)?.electrodes ?? 0
 }
 
-/** How many electrodes the node's per-pad outputs cover: the MPR121's twelve. */
+/** How many electrodes the node's per-pad outputs cover: the MPR121's twelve, the most any chip has. */
 export const TOUCH_PAD_PAD_COUNT = 12
 
 /** The per-electrode output for electrode `n`: true while that pad is touched. */

@@ -886,6 +886,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   in a part an ADC may carry. Its level is a fraction of 3.3 V whatever the
   board. The two providers are separate modules with separate consumer tables;
   `{ expanderPins: true }` on the unresolved-node gate covers both.
+- **A second chip in a part type:** follow `environmentDevices.ts`,
+  `motionVectorDevices.ts` and `touchPadDevices.ts`: a leaf chip map the type
+  registry reads, one helper block per driver, and a `...HelperBlocksCpp`
+  that emits only the blocks a sketch uses. Never name the first chip in a
+  message or a comment the user sees; read `spec.device`. A property in a
+  chip's own units (a touch threshold) is reset from the part when the part
+  changes, beside the I2C address in `graphStore.ts`.
 - **I2C multiplexer (experimental):** an `I2cMultiplexer` node
   (`src/state/peripherals/i2cMultiplexer.ts`) gives a part a bus of its own.
   The part names it as `{ part, channel }` in `i2cBus` and then claims no

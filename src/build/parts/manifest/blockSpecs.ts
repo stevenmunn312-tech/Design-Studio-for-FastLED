@@ -271,7 +271,8 @@ export const PART_BLOCK_SPECS = {
     interface: str({ nonEmpty: true }),
     ...i2cAddresses,
     accelRangeG: positive(),
-    gyroRangeDps: positive(),
+    // A chip with no gyroscope leaves this out (state/peripherals/motionVectorDevices.ts).
+    gyroRangeDps: opt(positive()),
   }),
   touchPad: obj({
     device: str({ nonEmpty: true }),

@@ -79,11 +79,11 @@ export const PREVIEW_NOTES: Record<string, { text: string; title: string }> = {
     title: 'The browser has no sensor to read, so the two sliders stand in for the measured volts and amps and watts is their product, as it is on the device. Generated firmware reads bus and shunt voltage from the monitor over I2C and derives amps from the fitted shunt.',
   },
   MotionVectorInput: {
-    text: 'preview axes come from the sliders; firmware reads the MPU-6050',
+    text: 'preview axes come from the sliders; firmware reads the sensor',
     title: 'The browser has no motion sensor, so six sliders stand in for acceleration (g) and rotation rate (degrees per second), starting with the board lying flat, and Connected is always true. Generated firmware reads all six from the MPU-6050 over I2C in one burst; Connected goes false when it stops answering.',
   },
   TouchPadInput: {
-    text: 'preview electrodes are the pads on the node; firmware reads the MPR121',
+    text: 'preview electrodes are the pads on the node; firmware reads the touch chip',
     title: 'The browser has no touch controller, so the twelve pads stand in for the electrodes and Connected is always true. Electrode holds the lowest one touched, as an index from 0 to 11, and keeps it after release; Touched is true while any pad is down and Count is how many. Generated firmware reads the touch status from the MPR121 over I2C; Connected goes false when it stops answering.',
   },
   KeypadInput: {

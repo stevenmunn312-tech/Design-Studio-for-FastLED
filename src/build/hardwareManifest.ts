@@ -102,7 +102,7 @@ import {
   MPU6050_PART_ID, formatMotionVectorAddress, motionVectorAddress, motionVectorSpec,
 } from '../state/peripherals/motionVector'
 import {
-  MPR121_PART_ID, formatTouchPadAddress, touchPadAddress, touchPadElectrodeCount,
+  MPR121_PART_ID, formatTouchPadAddress, touchPadAddress, touchPadElectrodeCount, touchPadSpec,
 } from '../state/peripherals/touchPad'
 import { DEFAULT_ETHERNET_PART_ID, ETHERNET_PIN_KEYS, ethernetSpec, ethernetSpiHostForFqbn } from '../state/peripherals/ethernetModule'
 import { converterRoleFor, DEFAULT_SOURCE_VOLTAGE, powerConverterModuleFor } from '../state/peripherals/powerConverter'
@@ -1712,7 +1712,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const wired = hasI2cPair(pins, node)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this sensor.`]),
-          ...(address === null ? [`${String(props.i2cAddress)} is not an address this MPU-6050 can select.`] : []),
+          ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${spec.device} can select.`] : []),
         ]
         return {
           ...buildPeripheralItem(node, 'motion-vector-input', entry?.label ?? 'Motion sensor', pins),
@@ -1722,7 +1722,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             partId,
             i2cAddress: address === null ? String(props.i2cAddress ?? '') : formatMotionVectorAddress(address),
             accelRange: `±${spec.accelRangeG} g`,
-            gyroRange: `±${spec.gyroRangeDps} °/s`,
+            ...(spec.gyroRangeDps === undefined ? {} : { gyroRange: `±${spec.gyroRangeDps} °/s` }),
           },
           reasons: reasons.length > 0 ? reasons : undefined,
         }
@@ -1735,7 +1735,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const wired = hasI2cPair(pins, node)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this touch controller.`]),
-          ...(address === null ? [`${String(props.i2cAddress)} is not an address this MPR121 can select.`] : []),
+          ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${touchPadSpec(partId)?.device ?? 'touch controller'} can select.`] : []),
         ]
         return {
           ...buildPeripheralItem(node, 'touch-pad-input', entry?.label ?? 'Touch pad', pins),

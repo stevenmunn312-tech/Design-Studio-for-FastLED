@@ -147,7 +147,7 @@ import { BH1750_PART_ID, lightSensorAddressOptions, lightSensorTransport } from 
 import { BME280_PART_ID, environmentAddressOptions } from './peripherals/environmentSensor'
 import { VL53L0X_PART_ID, distanceSensorAddressOptions, distanceSensorTransport } from './peripherals/distanceSensor'
 import { KEYPAD_MAX_COL_KEYS, KEYPAD_MAX_ROW_KEYS, keypadIsRowKey, keypadPinPropertyEnabled } from './peripherals/keypad'
-import { MPR121_PART_ID, touchPadAddressOptions } from './peripherals/touchPad'
+import { MPR121_PART_ID, touchPadAddressOptions, touchPadChip } from './peripherals/touchPad'
 import { MPU6050_PART_ID, motionVectorAddressOptions } from './peripherals/motionVector'
 import { BREATHE_BPM, BREATHE_CURVES, CHASE_DIRECTIONS, CHASE_SPACING, WIPE_DIRECTIONS } from '../nodes/generative/classics1d'
 import { GLITTER_MODES } from '../nodes/composite/glitter'
@@ -5661,6 +5661,8 @@ export function isPropertyEnabled(
   if (nodeType === 'ColorTrails') return colorTrailsPropertyEnabled(key, properties)
   // A part on an I2C multiplexer channel is wired to that channel's pads, not to controller pins.
   if ((key === 'sdaPin' || key === 'sclPin') && usesOffBoardI2cBus(properties)) return false
+  // A touch chip with no release threshold of its own (a CAP1188) has nothing to set.
+  if (nodeType === 'TouchPadInput' && key === 'releaseThreshold') return touchPadChip(properties.partId)?.releaseThreshold !== false
   if (nodeType === 'PatternMaster' && key === 'bluetoothName') return properties.musicSource === 'Bluetooth'
   if (nodeType === 'PatternMaster' && RADIO_GROUP_KEYS.has(key)) return properties.musicSource === 'Internet Radio'
   // A channel the selected board does not have has no pin to wire and no load to dim.

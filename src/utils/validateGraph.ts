@@ -142,8 +142,8 @@ import {
 import {
   environmentAddress, environmentAddressOptions, environmentMeasures, environmentSensorSpec, formatEnvironmentAddress,
 } from '../state/peripherals/environmentSensor'
-import { motionVectorAddress, motionVectorAddressOptions } from '../state/peripherals/motionVector'
-import { touchPadAddress, touchPadAddressOptions } from '../state/peripherals/touchPad'
+import { motionVectorAddress, motionVectorAddressOptions, motionVectorMeasuresGyro, motionVectorSpec } from '../state/peripherals/motionVector'
+import { touchPadAddress, touchPadAddressOptions, touchPadSpec } from '../state/peripherals/touchPad'
 import { findDataLaneErrors, findDataLaneIssuesInGraph } from './dataLaneValidation'
 import { withoutTransientNodes } from '../state/debug/debugNode'
 import {
@@ -3474,6 +3474,27 @@ function directControlCollisionIssues(nodes: StudioNode[], edges: StudioEdge[]):
  * on a BMP280, pressure on an AHT20 or SHT31). That output reads 0 for ever,
  * which looks like a dead sensor, so the wire is named.
  */
+/**
+ * A wire from a gyroscope output of an Accel & Gyro whose chip has none (a
+ * LIS3DH). That output reads 0 for ever, so the wire is named.
+ */
+export function unmeasuredGyroOutputIssues(nodes: readonly StudioNode[], edges: readonly StudioEdge[]): GraphDiagnostic[] {
+  const issues: GraphDiagnostic[] = []
+  for (const sensor of nodes.filter((node) => node.data.nodeType === 'MotionVectorInput')) {
+    const spec = motionVectorSpec((sensor.data.properties as Record<string, unknown>).partId)
+    if (!spec || motionVectorMeasuresGyro(spec)) continue
+    if (!edges.some((edge) => edge.source === sensor.id && /^gyro[XYZ]$/.test(String(edge.sourceHandle)))) continue
+    issues.push({
+      id: `${sensor.id}-unmeasured-gyro`, severity: 'warning', category: 'connection',
+      title: 'This sensor has no gyroscope',
+      message: `${nodeLabel(sensor)} is ${/^[AEIOU]/.test(spec.device) ? 'an' : 'a'} ${spec.device}, an accelerometer only, so its three Gyro outputs always read 0.`,
+      fix: 'Remove the wires from the Gyro outputs, or use a part with a gyroscope (an MPU-6050 or an LSM6DS3).',
+      nodeIds: [sensor.id], nodeLabel: nodeLabel(sensor),
+    })
+  }
+  return issues
+}
+
 export function unmeasuredEnvironmentOutputIssues(nodes: readonly StudioNode[], edges: readonly StudioEdge[]): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = []
   for (const sensor of nodes.filter((node) => node.data.nodeType === 'EnvironmentInput')) {
@@ -3598,9 +3619,9 @@ function i2cBusValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
     if (motionVectorAddress(props) !== null) continue
     issues.push({
       id: `${sensor.id}-i2c-address`, severity: 'error', category: 'pins',
-      title: 'Accel & Gyro address is not one its AD0 strap can select',
-      message: `${nodeLabel(sensor)} is set to ${String(props.i2cAddress)}, but this MPU-6050 answers only on ${motionVectorAddressOptions(props.partId).join(', ')}.`,
-      fix: 'Choose 0x68 with AD0 low, or 0x69 with AD0 tied high.',
+      title: 'Accel & Gyro address is not one its address strap can select',
+      message: `${nodeLabel(sensor)} is set to ${String(props.i2cAddress)}, but this ${motionVectorSpec(props.partId)?.device ?? 'sensor'} answers only on ${motionVectorAddressOptions(props.partId).join(', ')}.`,
+      fix: `Choose ${motionVectorAddressOptions(props.partId).join(' or ')}, to match the board's address pad.`,
       nodeIds: [sensor.id], nodeLabel: nodeLabel(sensor), propertyKey: 'i2cAddress',
     })
   }
@@ -3623,7 +3644,7 @@ function i2cBusValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
     issues.push({
       id: `${sensor.id}-i2c-address`, severity: 'error', category: 'pins',
       title: 'Touch Pad address is not one its ADDR strap can select',
-      message: `${nodeLabel(sensor)} is set to ${String(props.i2cAddress)}, but this MPR121 answers only on ${touchPadAddressOptions(props.partId).join(', ')}.`,
+      message: `${nodeLabel(sensor)} is set to ${String(props.i2cAddress)}, but this ${touchPadSpec(props.partId)?.device ?? 'touch controller'} answers only on ${touchPadAddressOptions(props.partId).join(', ')}.`,
       fix: 'Choose 0x5A with ADDR on GND, 0x5B on 3V, 0x5C on SDA or 0x5D on SCL.',
       nodeIds: [sensor.id], nodeLabel: nodeLabel(sensor), propertyKey: 'i2cAddress',
     })
@@ -5033,6 +5054,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))
   diagnostics.push(...unmeasuredEnvironmentOutputIssues(nodes, edges))
+  diagnostics.push(...unmeasuredGyroOutputIssues(nodes, edges))
   diagnostics.push(...analogSensorRangeIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...stepValueValidationIssues(nodes))
   diagnostics.push(...audioChainValidationIssues(nodes))

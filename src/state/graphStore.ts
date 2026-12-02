@@ -157,6 +157,7 @@ import {
 } from '../build/boards/integratedBoardHardware'
 import { displayHasTouch } from '../build/parts/partCatalogue'
 import { i2cAddressAfterPartChange } from '../build/parts/partI2cAddress'
+import { touchPadPartThresholds } from './peripherals/touchPad'
 import { PWM_LOAD_PART_PROPERTY, pwmLedLoadSpec, pwmLoadType } from './peripherals/pwmLedLoad'
 import { DISPLAY_SOURCE_NODE_TYPES } from './displays/displaySignal'
 import { CUSTOM_DESIGN_LAYOUT, shownDesignId, asTransportDisplayLayout, transportLayoutForKind } from './displays/transportDisplay'
@@ -5344,6 +5345,13 @@ function editNodePropertyAndSyncVu(
       && !Object.prototype.hasOwnProperty.call(updates, 'i2cAddress') && current.partId !== properties.partId) {
       const address = i2cAddressAfterPartChange(target.data.nodeType, current.partId, properties.partId, current.i2cAddress)
       if (address !== undefined) properties.i2cAddress = address
+    }
+    // A touch threshold is in the chip's own counts, so a new touch part brings its own.
+    if (target?.data.nodeType === 'TouchPadInput' && Object.prototype.hasOwnProperty.call(updates, 'partId')
+      && current.partId !== properties.partId) {
+      for (const [key, value] of Object.entries(touchPadPartThresholds(properties.partId))) {
+        if (!Object.prototype.hasOwnProperty.call(updates, key)) properties[key] = value
+      }
     }
     // A named strip decides the Power Switch's load type: a colour strip is an RGB strip load.
     if (target?.data.nodeType === 'PowerSwitchOutput' && Object.prototype.hasOwnProperty.call(updates, PWM_LOAD_PART_PROPERTY)) {

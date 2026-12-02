@@ -134,8 +134,8 @@ import { JOYSTICK_HELPER_CPP } from './peripherals/joystickCpp'
 import { ANALOG_SENSOR_HELPER_CPP } from './peripherals/analogSensorCpp'
 import { ANALOG_SENSOR_NODE_TYPE } from '../state/peripherals/analogSensor'
 import { keypadHelpersFor } from './peripherals/keypadCpp'
-import { MOTION_VECTOR_HELPER_CPP } from './peripherals/motionVectorCpp'
-import { TOUCH_PAD_HELPER_CPP } from './peripherals/touchPadCpp'
+import { motionVectorHelperBlocksCpp } from './peripherals/motionVectorCpp'
+import { touchPadHelperBlocksCpp } from './peripherals/touchPadCpp'
 import { lightSensorSetupCpp, lightSensorHelperBlocksCpp } from './peripherals/lightSensorCpp'
 import { environmentSensorForwardsCpp, environmentSensorHelperBlocksCpp } from './peripherals/environmentSensorCpp'
 import { lightSensorTransport } from '../state/peripherals/lightSensor'
@@ -1698,8 +1698,8 @@ export function generateCpp(
   if (analogSensors.length > 0) lines.push(...ANALOG_SENSOR_HELPER_CPP)
   if (joysticks.length > 0) lines.push(...JOYSTICK_HELPER_CPP)
   if (keypads.length > 0) lines.push(...keypadHelpersFor(keypads.map((n) => props(n).partId)))
-  if (motionVectors.length > 0) lines.push(...MOTION_VECTOR_HELPER_CPP)
-  if (touchPads.length > 0) lines.push(...TOUCH_PAD_HELPER_CPP)
+  if (motionVectors.length > 0) lines.push(...motionVectorHelperBlocksCpp(motionVectors.map((sensor) => props(sensor))))
+  if (touchPads.length > 0) lines.push(...touchPadHelperBlocksCpp(touchPads.map((sensor) => props(sensor))))
 
   if (network) lines.push(network.bootstrap)
   if (clockSync) { lines.push(boardSyncGlobalsCpp(clockSync, false)); lines.push(``) }

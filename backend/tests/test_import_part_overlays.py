@@ -378,3 +378,9 @@ def test_an_i2c_multiplexer_is_format_two(importer):
     block = {"device": "TCA9548A", "i2cAddresses": [112], "defaultI2cAddress": 112}
     assert importer.required_manifest_version({"i2cMultiplexer": block}) == 2
     assert "i2cMultiplexer" in importer.OVERLAY_BLOCKS
+
+
+def test_an_accelerometer_with_no_gyroscope_is_format_two(importer):
+    block = {"device": "LIS3DH", "i2cAddresses": [0x68], "defaultI2cAddress": 0x68, "accelRangeG": 2}
+    assert importer.required_manifest_version({"motionVectorSensor": block}) == 2
+    assert importer.required_manifest_version({"motionVectorSensor": {**block, "gyroRangeDps": 250}}) == 1

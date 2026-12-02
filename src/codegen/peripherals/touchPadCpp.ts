@@ -1,8 +1,9 @@
 import { sanitizePin } from '../hardwarePins'
 import {
-  TOUCH_PAD_PAD_COUNT, formatTouchPadAddress, touchPadAddress, touchPadPadIndex, touchPadPadPort, touchPadSpec,
+  TOUCH_PAD_PAD_COUNT, formatTouchPadAddress, touchPadAddress, touchPadChip, touchPadPadIndex, touchPadPadPort, touchPadSpec,
   touchPadThreshold,
 } from '../../state/peripherals/touchPad'
+import type { TouchPadDriver } from '../../state/peripherals/touchPadDevices'
 
 /** The per-electrode outputs to publish: those in `ports`, or every one when unknown. */
 export function touchPadPadsRead(ports?: ReadonlySet<string>): number[] {
@@ -58,6 +59,56 @@ export const TOUCH_PAD_HELPER_CPP: readonly string[] = [
   '}',
 ]
 
+/*
+ * CAP1188: eight electrodes, each with an LED output. Begin accepts the chip
+ * only if its product id (0xFD) reads 0x50. It then lets more than one
+ * electrode be touched at once (0x2A <- 0x00; the chip blocks a second touch
+ * by default), links each LED to its own electrode (0x72 <- 0xFF) and writes
+ * the touch threshold for every electrode (0x30 to 0x37, seven bits). The chip
+ * has no release threshold: an electrode releases at a fixed fraction of its
+ * touch threshold, so the second argument is not used.
+ *
+ * The touch status (0x03) holds bit n for electrode n, and a bit stays set
+ * until the interrupt flag in the main control register (0x00) is cleared. So
+ * each read is followed by that clear, and a bit is still set at the next read
+ * only while its electrode is still touched.
+ */
+export const TOUCH_PAD_CAP1188_HELPER_CPP: readonly string[] = [
+  '// CAP1188 capacitive touch controller over the shared I2C bus.',
+  'static bool _capWrite(uint8_t addr, uint8_t reg, uint8_t value) {',
+  '  Wire.beginTransmission(addr); Wire.write(reg); Wire.write(value);',
+  '  return Wire.endTransmission() == 0;',
+  '}',
+  'static bool _capBegin(uint8_t addr, uint8_t touch, uint8_t) {',
+  '  Wire.beginTransmission(addr); Wire.write((uint8_t)0xFD);',
+  '  if (Wire.endTransmission() != 0 || Wire.requestFrom((int)addr, 1) != 1 || Wire.read() != 0x50) return false;',
+  '  bool ok = _capWrite(addr, 0x2A, 0x00) && _capWrite(addr, 0x72, 0xFF);',
+  '  for (uint8_t i = 0; i < 8; ++i) ok = ok && _capWrite(addr, 0x30 + i, touch);',
+  '  return ok && _capWrite(addr, 0x00, 0x00);',
+  '}',
+  'static bool _capRead(uint8_t addr, uint16_t *touched) {',
+  '  Wire.beginTransmission(addr); Wire.write((uint8_t)0x03);',
+  '  if (Wire.endTransmission() != 0) return false;',
+  '  if (Wire.requestFrom((int)addr, 1) != 1) return false;',
+  '  *touched = (uint16_t)Wire.read();',
+  '  return _capWrite(addr, 0x00, 0x00);',
+  '}',
+]
+
+const DRIVERS: Readonly<Record<TouchPadDriver, { helper: readonly string[]; prefix: string }>> = {
+  mpr121: { helper: TOUCH_PAD_HELPER_CPP, prefix: '_mpr' },
+  cap1188: { helper: TOUCH_PAD_CAP1188_HELPER_CPP, prefix: '_cap' },
+}
+
+/** The driver code for exactly the touch controllers a sketch reads, each a whole block, each once. */
+export function touchPadHelperBlocksCpp(sensors: readonly Record<string, unknown>[]): string[] {
+  const used = new Set(sensors.flatMap((props) => {
+    const chip = touchPadChip(props.partId)
+    return chip ? [chip.driver] : []
+  }))
+  return (Object.keys(DRIVERS) as TouchPadDriver[]).filter((driver) => used.has(driver)).map((driver) => DRIVERS[driver].helper.join('\n'))
+}
+
 export function touchPadAddressCpp(props: Record<string, unknown>): string {
   const spec = touchPadSpec(props.partId)
   if (!spec) return ''
@@ -65,7 +116,7 @@ export function touchPadAddressCpp(props: Record<string, unknown>): string {
 }
 
 export function touchPadSetupCpp(props: Record<string, unknown>): string {
-  return `  Wire.begin(${sanitizePin(props.sdaPin, 21)}, ${sanitizePin(props.sclPin, 22)});  // MPR121 I2C bus`
+  return `  Wire.begin(${sanitizePin(props.sdaPin, 21)}, ${sanitizePin(props.sclPin, 22)});  // ${touchPadSpec(props.partId)?.device ?? 'Touch pad'} I2C bus`
 }
 
 /**
@@ -81,23 +132,25 @@ export function touchPadLoopCpp(
   const address = touchPadAddressCpp(props)
   const touch = touchPadThreshold(props, 'touch')
   const release = touchPadThreshold(props, 'release')
-  if (touch === null || release === null) return []
+  const chip = touchPadChip(props.partId)
+  if (touch === null || release === null || !chip) return []
+  const p = DRIVERS[chip.driver].prefix
   return [
-    `  static bool _mprReady_${id} = false, _mprTried_${id} = false; static uint32_t _mprT_${id} = 0;`,
-    `  static uint16_t _mprBits_${id} = 0; static float _mprLast_${id} = 0.0f;`,
-    `  if (!_mprReady_${id} && (!_mprTried_${id} || millis() - _mprT_${id} >= 1000)) {`,
-    `    _mprTried_${id} = true; _mprT_${id} = millis();`,
-    `    _mprReady_${id} = _mprBegin(${address}, ${touch}, ${release});`,
+    `  static bool ${p}Ready_${id} = false, ${p}Tried_${id} = false; static uint32_t ${p}T_${id} = 0;`,
+    `  static uint16_t ${p}Bits_${id} = 0; static float ${p}Last_${id} = 0.0f;`,
+    `  if (!${p}Ready_${id} && (!${p}Tried_${id} || millis() - ${p}T_${id} >= 1000)) {`,
+    `    ${p}Tried_${id} = true; ${p}T_${id} = millis();`,
+    `    ${p}Ready_${id} = ${p}Begin(${address}, ${touch}, ${release});`,
     '  }',
-    `  if (_mprReady_${id} && !_mprRead(${address}, &_mprBits_${id})) _mprReady_${id} = false;`,
-    `  if (!_mprReady_${id}) _mprBits_${id} = 0;`,
-    `  uint8_t _mprN_${id} = 0; int8_t _mprFirst_${id} = -1;`,
-    `  for (uint8_t i = 0; i < 12; ++i) if (_mprBits_${id} & (1u << i)) { if (_mprFirst_${id} < 0) _mprFirst_${id} = (int8_t)i; ++_mprN_${id}; }`,
-    `  if (_mprFirst_${id} >= 0) _mprLast_${id} = (float)_mprFirst_${id};`,
-    `  float ${local('electrode')} = _mprLast_${id};`,
-    `  bool ${local('touched')} = _mprN_${id} > 0;`,
-    `  float ${local('count')} = (float)_mprN_${id};`,
-    `  bool ${local('connected')} = _mprReady_${id};`,
-    ...pads.map((electrode) => `  bool ${local(touchPadPadPort(electrode))} = (_mprBits_${id} & (1u << ${electrode})) != 0;`),
+    `  if (${p}Ready_${id} && !${p}Read(${address}, &${p}Bits_${id})) ${p}Ready_${id} = false;`,
+    `  if (!${p}Ready_${id}) ${p}Bits_${id} = 0;`,
+    `  uint8_t ${p}N_${id} = 0; int8_t ${p}First_${id} = -1;`,
+    `  for (uint8_t i = 0; i < ${chip.electrodes}; ++i) if (${p}Bits_${id} & (1u << i)) { if (${p}First_${id} < 0) ${p}First_${id} = (int8_t)i; ++${p}N_${id}; }`,
+    `  if (${p}First_${id} >= 0) ${p}Last_${id} = (float)${p}First_${id};`,
+    `  float ${local('electrode')} = ${p}Last_${id};`,
+    `  bool ${local('touched')} = ${p}N_${id} > 0;`,
+    `  float ${local('count')} = (float)${p}N_${id};`,
+    `  bool ${local('connected')} = ${p}Ready_${id};`,
+    ...pads.map((electrode) => `  bool ${local(touchPadPadPort(electrode))} = (${p}Bits_${id} & (1u << ${electrode})) != 0;`),
   ]
 }
