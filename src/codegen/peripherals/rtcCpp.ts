@@ -406,9 +406,14 @@ export function rtcChipReadFn(device: string): string {
 /**
  * The driver for the bench's clock chip: its read, its set, and the serial
  * reader that sets it. A sketch has one clock module, so it carries one.
+ * `select` is `_i2cBus(0x70, 2);` for a module behind a multiplexer.
  */
-export function rtcChipHelperCpp(device: string): string[] {
+export function rtcChipHelperCpp(device: string, select?: string): string[] {
   const driven = rtcDriverDevice(device)
   const simple = SIMPLE_RTC_DRIVERS[driven]
-  return simple ? simpleRtcHelperCpp(driven, simple) : ds3231HelperCpp()
+  const lines = simple ? simpleRtcHelperCpp(driven, simple) : ds3231HelperCpp()
+  if (!select) return lines
+  // A module on an I2C multiplexer channel: the read and the set, its only
+  // transfers, each open the channel first (i2cMultiplexerCpp.ts).
+  return lines.flatMap((line) => /^bool _rtc(?:Read|Write)\w*\(/.test(line) ? [line, `  ${select}`] : [line])
 }

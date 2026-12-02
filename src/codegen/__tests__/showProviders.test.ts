@@ -162,6 +162,44 @@ describe('a show with parts behind an I2C multiplexer', () => {
     expect(loop).toMatch(/_i2cBus\(0x70, 2\);\n[^\n]*n_meter_|_i2cBus\(0x70, 2\);\n[^\n]*\n[^\n]*n_meter_/)
   })
 
+  it('opens the channel of an expander, an ADC and a clock module where each talks', () => {
+    providers()
+    const { nodes, edges } = show([
+      node('mux', 'I2cMultiplexer', { partId: 'test-tca', sdaPin: 25, sclPin: 26 }),
+      node('gpx', 'GpioExpander', { partId: 'test-mcp', i2cBus: { part: 'mux', channel: 1 } }),
+      node('adc', 'AdcExpander', { partId: 'test-ads', i2cBus: { part: 'mux', channel: 3 } }),
+      node('module', 'RtcModule', { i2cBus: { part: 'mux', channel: 6 } }),
+      node('touch', 'TouchButtonInput', { pin: { part: 'gpx', pin: 3 } }),
+      node('knob', 'PotInput', { pin: { part: 'adc', pin: 0 } }),
+      node('clock', 'RTCInput', { timeSource: 'DS3231' }),
+      node('step', 'StepValue'),
+    ], [
+      edge('touch', 'touched', 'step', 'increase'), edge('step', 'value', 'show', 'maxTime'),
+      edge('knob', 'value', 'show', 'minTime'), edge('clock', 'hour', 'show', 'transitionSec'),
+    ])
+    const cpp = generateShowSketch(nodes, edges, groups)
+    expect(cpp).not.toContain('left out of this sketch')
+    expect(cpp).toContain('static const uint8_t _muxAddr[1] = { 0x70 };')
+    // Declared ahead of the helpers that open a channel themselves.
+    const forward = cpp.indexOf('static void _i2cBus(uint8_t addr, uint8_t channel);')
+    expect(forward).toBeGreaterThan(0)
+    const inside = (head: string, select: string) => {
+      const from = cpp.indexOf(head)
+      expect(from, head).toBeGreaterThan(forward)
+      expect(cpp.slice(from, cpp.indexOf('\n}', from)), head).toContain(select)
+    }
+    inside('static void _gpxBegin_gpx()', '_i2cBus(0x70, 1);')
+    inside('static void _adcPoll_adc()', '_i2cBus(0x70, 3);')
+    inside('bool _rtcReadDs3231(', '_i2cBus(0x70, 6);')
+    // One bus start, on the multiplexer's pins.
+    const setup = cpp.slice(cpp.indexOf('void setup()'), cpp.indexOf('void loop()'))
+    expect(setup.split('Wire.begin(').length - 1).toBe(1)
+    expect(setup).toContain('Wire.begin(25, 26);')
+    const ids = buildGraphDiagnostics(nodes, edges, { selectedFqbn: ESP32 })
+      .filter((issue) => /i2c-multiplexer|part-/.test(issue.id)).map((issue) => issue.id)
+    expect(ids).toEqual([])
+  })
+
   it('passes Graph Health', () => {
     providers()
     const { nodes, edges } = behindMultiplexer()

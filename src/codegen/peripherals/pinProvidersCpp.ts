@@ -26,7 +26,7 @@ const props = (node: Pick<StudioNode, 'data'>) => node.data.properties as Record
  */
 export function gpioExpanderEmitsFor(
   nodes: readonly StudioNode[], kept: readonly StudioNode[],
-): (GpioExpanderEmit & { node: StudioNode })[] {
+): (GpioExpanderEmit & ProviderOnBus)[] {
   const expanders = gpioExpanders(nodes)
   const users = [...expanders, ...kept.filter((node) => node.data.nodeType !== GPIO_EXPANDER_NODE_TYPE)]
   return expanders.flatMap((expander) => {
@@ -36,14 +36,14 @@ export function gpioExpanderEmitsFor(
     if (!chip || address === null || (masks.inputMask | masks.outputMask) === 0) return []
     // A keypad the sketch keeps is scanned through this expander.
     const keypad = kept.some((node) => node.data.nodeType === 'KeypadInput' && keypadExpanderId(props(node)) === expander.id)
-    return [{ node: expander, id: safeId(expander.id), device: chip.device, address, ...masks, ...(keypad ? { keypad } : {}) }]
+    return [{ ...onBus(nodes, expander), id: safeId(expander.id), device: chip.device, address, ...masks, ...(keypad ? { keypad } : {}) }]
   })
 }
 
 /** The external ADCs a sketch converts: those with a channel taken by one of `kept`. */
 export function adcExpanderEmitsFor(
   nodes: readonly StudioNode[], kept: readonly StudioNode[],
-): (AdcExpanderEmit & { node: StudioNode })[] {
+): (AdcExpanderEmit & ProviderOnBus)[] {
   const adcs = adcExpanders(nodes)
   const users = [...adcs, ...kept.filter((node) => node.data.nodeType !== ADC_EXPANDER_NODE_TYPE)]
   return adcs.flatMap((adc) => {
@@ -51,8 +51,21 @@ export function adcExpanderEmitsFor(
     const address = adcExpanderAddress(props(adc))
     const channels = adcConvertedChannels(users, adc.id)
     if (!chip || address === null || channels.length === 0) return []
-    return [{ node: adc, id: safeId(adc.id), device: chip.device, address, channels }]
+    return [{ ...onBus(nodes, adc), id: safeId(adc.id), device: chip.device, address, channels }]
   })
+}
+
+/** A provider the sketch drives, with the multiplexer channel it is behind, if any. */
+export interface ProviderOnBus {
+  node: StudioNode
+  /** Null on the controller's own bus. */
+  bus: I2cBusBehind | null
+  select?: string
+}
+
+function onBus(nodes: readonly StudioNode[], node: StudioNode): ProviderOnBus {
+  const bus = i2cBusBehind(nodes, node)
+  return { node, bus, ...(bus ? { select: bus.select } : {}) }
 }
 
 /** The multiplexer channel a part is behind, as the sketch opens it; null for a part on the controller's own bus. */

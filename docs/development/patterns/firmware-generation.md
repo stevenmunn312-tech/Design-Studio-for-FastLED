@@ -512,8 +512,11 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   generator puts it at the head of the part's loop block and ahead of its
   setup lines. A part that also talks to its chip anywhere else must open the
   channel there, as the OLED does before each startup card through
-  `InfoDisplayEmit.busSelect`. The helper is built after the walk from the
-  multiplexers actually opened. See
+  `InfoDisplayEmit.busSelect`, a GPIO expander or ADC through its emit's
+  `select`, and the clock module inside its read and set
+  (`rtcChipHelperCpp(device, select)`). The helper is built after the walk
+  from the multiplexers actually opened, and emitted ahead of the clock
+  driver that calls it; a control graph declares it forward instead. See
   [hardware](hardware-and-build-diagram.md).
 
 ## Integer pattern kernels

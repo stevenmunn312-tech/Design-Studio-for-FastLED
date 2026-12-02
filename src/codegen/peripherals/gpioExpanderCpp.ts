@@ -51,6 +51,12 @@ export interface GpioExpanderEmit {
   outputRestMask: number
   /** A matrix keypad is on this expander, so it needs `_gpxKeypad_<id>`. */
   keypad?: boolean
+  /**
+   * `_i2cBus(0x70, 2);` for an expander on an I2C multiplexer channel: put
+   * ahead of each of its transfers, the chip's set-up, the frame's read, the
+   * frame's write and a keypad scan (codegen/peripherals/i2cMultiplexerCpp.ts).
+   */
+  select?: string
 }
 
 export interface GpioExpanderEmission {
@@ -190,6 +196,7 @@ export function gpioExpanderEmission(emit: GpioExpanderEmit): GpioExpanderEmissi
     `static void _gpxBegin_${id}() {`,
     `  if (_gpxReady_${id} || (_gpxTried_${id} && millis() - _gpxT_${id} < 1000)) return;`,
     `  _gpxTried_${id} = true; _gpxT_${id} = millis();`,
+    ...(emit.select ? [`  ${emit.select}`] : []),
     `  _gpxReady_${id} = ${chip.begin};`,
     ...(writes ? [`  _gpxSent_${id} = _gpxOut_${id};`] : []),
     '}',
@@ -198,6 +205,7 @@ export function gpioExpanderEmission(emit: GpioExpanderEmit): GpioExpanderEmissi
     globals.push(
       `static int8_t _gpxKeypad_${id}(const uint8_t *rows, const uint8_t *cols, uint8_t rowCount, uint8_t columnCount) {`,
       `  if (!_gpxReady_${id}) return -1;`,
+      ...(emit.select ? [`  ${emit.select}`] : []),
       `  const ${chip.word} idle = ${chip.scanIdle};`,
       '  int8_t found = -1;',
       '  bool ok = true;',
@@ -214,10 +222,18 @@ export function gpioExpanderEmission(emit: GpioExpanderEmit): GpioExpanderEmissi
       '}',
     )
   }
+  // Behind a multiplexer the channel is opened just ahead of each transfer,
+  // so an expander with nothing to read or send leaves the channel alone.
   const poll = [`  _gpxBegin_${id}();`]
-  if (reads) poll.push(`  if (_gpxReady_${id} && !${chip.read}) { _gpxReady_${id} = false; _gpxIn_${id} = ${chip.rest}; }`)
+  if (reads) {
+    poll.push(
+      ...(emit.select ? [`  if (_gpxReady_${id}) ${emit.select}`] : []),
+      `  if (_gpxReady_${id} && !${chip.read}) { _gpxReady_${id} = false; _gpxIn_${id} = ${chip.rest}; }`,
+    )
+  }
   const flush = writes ? [
     `  if (_gpxReady_${id} && _gpxOut_${id} != _gpxSent_${id}) {`,
+    ...(emit.select ? [`    ${emit.select}`] : []),
     `    if (${chip.write}) _gpxSent_${id} = _gpxOut_${id}; else _gpxReady_${id} = false;`,
     '  }',
   ] : []

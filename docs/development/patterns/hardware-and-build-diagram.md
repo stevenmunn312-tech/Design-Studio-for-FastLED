@@ -941,9 +941,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   wires) sees it. Ask `hasI2cPair` in `hardwareManifest.ts` whether an I2C
   part has its bus, never the two pin uses directly, and read a part's bus
   from `muxChannelRef`, never from the `sdaPin` it still carries. Only the
-  parts in `MUX_CONSUMERS` may sit on a channel: add one only when every
-  transfer it makes is in its own setup or loop lines, where the generator
-  opens the channel. Channel address faults are found in
+  parts in `MUX_CONSUMERS` may sit on a channel: add one only when the
+  sketch opens the channel ahead of every transfer it makes. A part whose
+  transfers are its own setup or loop lines gets that from the generator; a
+  part that talks elsewhere (a provider's poll or flush, a helper a Clock
+  calls, one setup write) goes in `OPENS_OWN_CHANNEL` too and opens it at
+  each of those places itself, so the generator does not prefix its loop
+  lines for nothing. Channel address faults are found in
   `muxChannelValidationIssues`; `{ expanderPins: true }` on the
   unresolved-node gate resolves a sound channel too.
 - **DMX fixtures (experimental):** a `DmxFixture` node

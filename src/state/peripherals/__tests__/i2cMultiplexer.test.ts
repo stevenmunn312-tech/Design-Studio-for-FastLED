@@ -8,6 +8,7 @@ import { validatePartManifest, type PartManifest } from '../../../build/parts/ma
 import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
 import { unresolvedNodes } from '../../../build/parts/partResolution'
 import { generateCpp } from '../../../codegen/cppGenerator'
+import { gpioExpanderEmission } from '../../../codegen/peripherals/gpioExpanderCpp'
 import { i2cBusSelectCpp, i2cMultiplexerGlobalsCpp } from '../../../codegen/peripherals/i2cMultiplexerCpp'
 import type { StudioEdge, StudioNode } from '../../graphStore'
 import { isPropertyEnabled, libraryDefaults, NODE_LIBRARY } from '../../nodeLibrary'
@@ -22,6 +23,7 @@ afterEach(() => resetRegisteredPartsForTests())
 
 const MUX = 'test-tca9548a-breakout'
 const OLED = 'ssd1306-oled-128x64'
+const EFUSE = 'mikroe-efuse-5-click'
 const ESP32 = 'esp32:esp32:esp32'
 
 function muxPart(partId: string, device: string, addresses: number[], extra: Partial<PartManifest> = {}): PartManifest {
@@ -147,10 +149,14 @@ describe('parts on a channel', () => {
     expect(mayUseI2cMultiplexer('DistanceInput', { partId: VL53L0X_PART_ID })).toBe(true)
     // An ultrasonic sensor is not on the bus at all.
     expect(mayUseI2cMultiplexer('DistanceInput', libraryDefaults('DistanceInput'))).toBe(false)
-    expect(mayUseI2cMultiplexer('RtcModule', {})).toBe(false)
-    // A multiplexer behind a multiplexer, and a clock on a channel, stay held.
+    // Parts that talk to their chip outside their own loop lines open the channel where they talk.
+    for (const type of ['RtcModule', 'PwmDriverOutput', 'GpioExpander', 'AdcExpander']) expect(mayUseI2cMultiplexer(type, {}), type).toBe(true)
+    expect(mayUseI2cMultiplexer('PowerSwitchOutput', { partId: EFUSE })).toBe(true)
+    // A bare MOSFET board has nothing on the bus.
+    expect(mayUseI2cMultiplexer('PowerSwitchOutput', { partId: 'lr7843-mosfet-module' })).toBe(false)
+    // A multiplexer behind a multiplexer stays held; a clock on a channel does not.
     const nodes = [mux(), mux({ i2cAddress: '0x71', ...on(0) }, 'second'), node('clock', 'RtcModule', on(1))]
-    expect(unresolvedNodes(nodes, { expanderPins: true }).map((entry) => entry.node.id)).toEqual(['second', 'clock'])
+    expect(unresolvedNodes(nodes, { expanderPins: true }).map((entry) => entry.node.id)).toEqual(['second'])
   })
 })
 
@@ -209,6 +215,116 @@ describe('the sketch', () => {
     const cpp = generateCpp([board(), mux(), laser('near'), fill(), out()], [edge('near', 'distance', 'fill', 'r'), ledWire])
     expect(cpp).not.toContain('_i2cBus')
     expect(cpp).not.toContain('_mux')
+  })
+})
+
+/**
+ * The parts that talk to their chip outside their own loop lines, each on a
+ * channel of its own: a GPIO expander read by a touch module and driving a
+ * relay (0), an ADC read by a knob (1), a PWM driver (2), a protected switch
+ * (3) and the clock module a Clock reads (4).
+ */
+function providersGraph() {
+  const providerPart = (partId: string, partType: string, block: Record<string, unknown>) => ({
+    manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId, label: `Test ${partId}`,
+    partTypes: [partType], categories: [], verification: 'reviewed',
+    sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+    dimensionsMm: { width: 25, height: 30 }, pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'], supplyRail: 'v3v3',
+    ...block,
+  }) as unknown as PartManifest
+  registerParts([
+    tca(),
+    providerPart('test-mcp', 'GpioExpander', { gpioExpander: { device: 'MCP23017', i2cAddresses: [0x20], defaultI2cAddress: 0x20 } }),
+    providerPart('test-ads', 'AdcExpander', { adcExpander: { device: 'ADS1115', i2cAddresses: [0x48], defaultI2cAddress: 0x48 } }),
+  ], 'downloaded')
+  const relay = node('relay', 'RelayOutput', { partId: 'relay-module-2ch-5v', in1Pin: { part: 'gpx', pin: 1 }, in2Pin: 16 })
+  relay.data.inputs = [
+    { id: 'channel1', label: 'Channel 1', dataType: 'bool' }, { id: 'channel2', label: 'Channel 2', dataType: 'bool' },
+  ] as never
+  const nodes = [
+    board(), mux(),
+    node('gpx', 'GpioExpander', { partId: 'test-mcp', ...on(0) }),
+    node('adc', 'AdcExpander', { partId: 'test-ads', ...on(1) }),
+    node('touch', 'TouchButtonInput', { pin: { part: 'gpx', pin: 3 } }),
+    node('knob', 'PotInput', { pin: { part: 'adc', pin: 0 } }),
+    relay,
+    node('pwm', 'PwmDriverOutput', on(2)),
+    node('fuse', 'PowerSwitchOutput', { partId: EFUSE, signalPin: 27, ...on(3) }),
+    node('module', 'RtcModule', on(4)),
+    node('clock', 'RTCInput', { timeSource: 'DS3231' }),
+    fill(), out(),
+  ]
+  const edges = [
+    edge('touch', 'touched', 'relay', 'channel1'), edge('touch', 'touched', 'fuse', 'on'),
+    edge('knob', 'value', 'pwm', 'channel0'), edge('clock', 'hour', 'fill', 'r'), ledWire,
+  ]
+  return { nodes, edges }
+}
+
+describe('a clock, PWM driver, expander, ADC and protected switch on a channel', () => {
+  const body = (cpp: string, head: string) => {
+    const from = cpp.indexOf(head)
+    expect(from, head).toBeGreaterThan(0)
+    return cpp.slice(from, cpp.indexOf('\n}', from))
+  }
+
+  it('are built, and pass Graph Health', () => {
+    const { nodes, edges } = providersGraph()
+    expect(unresolvedNodes(nodes, { expanderPins: true })).toEqual([])
+    const ids = buildGraphDiagnostics(nodes, edges, { selectedFqbn: ESP32 })
+      .filter((issue) => /i2c-multiplexer|part-bus|i2c-address/.test(issue.id)).map((issue) => issue.id)
+    expect(ids).toEqual([])
+    // None claims a controller pin for its bus.
+    const uses = collectPinUses(nodes, ESP32)
+    for (const id of ['gpx', 'adc', 'pwm', 'fuse', 'module']) {
+      expect(uses.filter((use) => use.nodeId === id && /sdaPin|sclPin/.test(use.propertyKey)), id).toEqual([])
+    }
+  })
+
+  it('open each channel ahead of each transfer, wherever it is', () => {
+    const { nodes, edges } = providersGraph()
+    const cpp = generateCpp(nodes, edges)
+    expect(cpp).not.toContain('left out of this sketch')
+    expect(cpp).toContain('static const uint8_t _muxAddr[1] = { 0x70 };')
+    expect(cpp).toContain('Wire.begin(25, 26);')
+    // The helper comes before the clock's driver, which calls it.
+    expect(cpp.indexOf('static void _i2cBus(')).toBeLessThan(cpp.indexOf('bool _rtcReadDs3231('))
+
+    // The expander: its set-up, its frame's read, its frame's write.
+    expect(body(cpp, 'static void _gpxBegin_gpx()')).toContain('_i2cBus(0x70, 0);')
+    const loop = cpp.slice(cpp.indexOf('void loop()'))
+    expect(loop).toMatch(/if \(_gpxReady_gpx\) _i2cBus\(0x70, 0\);\n\s*if \(_gpxReady_gpx && !_mcpRead16/)
+    expect(loop).toMatch(/_gpxOut_gpx != _gpxSent_gpx\) \{\n\s*_i2cBus\(0x70, 0\);\n\s*if \(_mcpWrite16/)
+    // The ADC: after its wait, ahead of the collect and the next start.
+    expect(body(cpp, 'static void _adcPoll_adc()')).toMatch(/return;\n\s*_i2cBus\(0x70, 1\);\n\s*if \(_adcBusy_adc\)/)
+    // The PWM driver: at the head of its own loop lines.
+    expect(loop.indexOf('_i2cBus(0x70, 2);')).toBeLessThan(loop.indexOf('_pcaBegin('))
+    // The protected switch: its one write in setup, and nothing in the loop.
+    const setup = cpp.slice(cpp.indexOf('void setup()'), cpp.indexOf('void loop()'))
+    expect(setup).toMatch(/_i2cBus\(0x70, 3\);\n\s*flsEfuseLimit\(/)
+    expect(loop).not.toContain('_i2cBus(0x70, 3);')
+    // The clock module: its read and its set, the serial command's included.
+    expect(body(cpp, 'bool _rtcReadDs3231(')).toContain('_i2cBus(0x70, 4);')
+    expect(body(cpp, 'bool _rtcWriteDs3231(')).toContain('_i2cBus(0x70, 4);')
+    expect(loop).not.toContain('_i2cBus(0x70, 4);')
+  })
+
+  it('open the channel for a keypad scanned through the expander', () => {
+    const emission = gpioExpanderEmission({
+      id: 'gpx', device: 'PCF8574', address: 0x20, inputMask: 0x0F, pullUpMask: 0x0F, outputMask: 0, outputRestMask: 0,
+      keypad: true, select: '_i2cBus(0x70, 5);',
+    })
+    const scan = emission.globals.join('\n')
+    expect(scan).toMatch(/_gpxKeypad_gpx\([^)]*\) \{\n\s*if \(!_gpxReady_gpx\) return -1;\n\s*_i2cBus\(0x70, 5\);/)
+    // With nothing to send, there is no flush to open it for.
+    expect(emission.flush).toEqual([])
+  })
+
+  it('leave the clock driver without a channel on the controller bus', () => {
+    const { nodes, edges } = providersGraph()
+    const plain = nodes.map((entry) => entry.id === 'module' ? node('module', 'RtcModule', { sdaPin: 25, sclPin: 26 }) : entry)
+    const cpp = generateCpp(plain, edges)
+    expect(body(cpp, 'bool _rtcReadDs3231(')).not.toContain('_i2cBus(')
   })
 })
 

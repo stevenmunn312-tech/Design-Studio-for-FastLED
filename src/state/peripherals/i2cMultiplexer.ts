@@ -8,6 +8,7 @@ import type { StudioNode } from '../graphStore'
 import { distanceSensorTransport } from './distanceSensor'
 import { environmentTransport } from './environmentSensor'
 import { lightSensorTransport } from './lightSensor'
+import { protectedSwitchSpec } from './powerSwitch'
 
 /**
  * An I2C multiplexer on the board's I2C bus (TCA9548A): a bench part whose
@@ -28,8 +29,10 @@ import { lightSensorTransport } from './lightSensor'
  * multiplexer may not share an address with one in front of it.
  *
  * `MUX_CONSUMERS` lists the parts whose every transfer the sketch can put a
- * channel in front of. Any other part naming a channel, a multiplexer behind
- * a multiplexer included, is held as it was before multiplexers existed.
+ * channel in front of: the clock module, PWM driver, GPIO expander, external
+ * ADC and protected switch among them. Any other part naming a channel, a
+ * multiplexer behind a multiplexer included, is held as it was before
+ * multiplexers existed.
  */
 export const I2C_MULTIPLEXER_NODE_TYPE = 'I2cMultiplexer'
 
@@ -73,8 +76,9 @@ export function i2cMultiplexers<T extends Pick<StudioNode, 'data'>>(nodes: reado
 /**
  * The parts a multiplexer channel may carry, and whether this one is on I2C
  * at all. One table, read by the resolver, the validator, the Hardware tab and
- * the sketch. Each is a part whose transfers all sit in its own setup and loop
- * lines, where the sketch can open its channel first.
+ * the sketch. Each is a part the sketch opens the channel for before every
+ * transfer: most at the head of their own setup and loop lines, the rest
+ * where they talk (`OPENS_OWN_CHANNEL`).
  */
 const MUX_CONSUMERS: Readonly<Record<string, (properties: Record<string, unknown>) => boolean>> = {
   InfoDisplay: (properties) => oledTransportFor(partById(String(properties.partId ?? ''))?.display?.interface) === 'i2c',
@@ -84,11 +88,31 @@ const MUX_CONSUMERS: Readonly<Record<string, (properties: Record<string, unknown
   MotionVectorInput: () => true,
   TouchPadInput: () => true,
   PowerMonitorInput: () => true,
+  PwmDriverOutput: () => true,
+  GpioExpander: () => true,
+  AdcExpander: () => true,
+  RtcModule: () => true,
+  // A bare MOSFET board has nothing on the bus; a protected switch has its rheostat.
+  PowerSwitchOutput: (properties) => protectedSwitchSpec(properties.partId) !== null,
 }
+
+/**
+ * The parts whose transfers are not their own loop lines, so each opens its
+ * channel where it talks: an expander's poll before the graph and its flush
+ * after it, a keypad scan through an expander, an ADC's poll, the clock
+ * module's read and set (called from a Clock and from the serial set
+ * command), and a protected switch's limit, written once in setup.
+ */
+const OPENS_OWN_CHANNEL: ReadonlySet<string> = new Set(['GpioExpander', 'AdcExpander', 'RtcModule', 'PowerSwitchOutput'])
 
 /** Whether this part may sit on a multiplexer channel. */
 export function mayUseI2cMultiplexer(nodeType: string, properties: Record<string, unknown>): boolean {
   return MUX_CONSUMERS[nodeType]?.(properties) ?? false
+}
+
+/** Whether the sketch opens this part's channel at the head of its loop lines (not where the part opens it itself). */
+export function opensChannelAtLoopLines(nodeType: string): boolean {
+  return !OPENS_OWN_CHANNEL.has(nodeType)
 }
 
 /** One part on one channel of one multiplexer. */

@@ -317,7 +317,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       ln(`  ${digitalWriteCpp(p[key], fallbacks[index], `${boolExpr(node.id, `channel${index + 1}`)} ? ${energised} : ${idle}`)}`)
     }
   },
-  PowerSwitchOutput({ node, id, p, ln, f, v, boolExpr, colorExpr, pinSetupLines, setupLines, incoming, edges, nodes, props, globalLines }) {
+  PowerSwitchOutput({ node, id, p, ln, f, v, boolExpr, colorExpr, pinSetupLines, setupLines, incoming, edges, nodes, props, globalLines, i2cBusSelect }) {
     // Every channel is active-high: a HIGH pin turns its MOSFET on, through
     // the LR7843's optocoupler or straight into the Mosfetti's gate. Latch the
     // off level before enabling each output so no load pulses on during setup.
@@ -399,7 +399,9 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       faultVar: v('fault'),
       powerGoodVar: v('powerGood'),
     }
-    setupLines.push(protectedSwitchSetupCpp(emit))
+    // Behind an I2C multiplexer, the limit's one write opens the channel first.
+    const bus = i2cBusSelect(node)
+    setupLines.push(...(bus ? [`  ${bus}`] : []), protectedSwitchSetupCpp(emit))
     for (const line of protectedSwitchPinSetupCpp(emit)) pinSetupLines.add(line)
     for (const line of protectedSwitchLoopCpp(emit)) ln(line)
   },

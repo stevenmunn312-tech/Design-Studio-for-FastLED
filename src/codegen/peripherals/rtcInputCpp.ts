@@ -11,6 +11,7 @@ import { rtcI2cPinsForProfile } from '../../build/pins/rtcPins'
 import { DEFAULT_RTC_DEVICE } from '../../state/peripherals/rtcDevices'
 import { rtcChipHelperCpp, rtcChipReadFn, rtcHelperCpp } from './rtcCpp'
 import { networkSketchCpp } from './networkCpp'
+import { i2cBusBehind } from './pinProvidersCpp'
 import { rtcModuleDevice, rtcModuleIn } from '../../state/peripherals/rtcModule'
 import {
   clockTimeZone, parsePosixTimeZone, posixTimeZoneFor, type PosixTimeZone,
@@ -276,7 +277,10 @@ export function rtcControlEmission(
   if (ds3231 && serialSet) loop.push('  _rtcHandleSerialSet();')
   const setup: string[] = []
   const includes: string[] = []
-  const helpers = [rtcHelperCpp().join('\n'), ...(ds3231 ? [rtcChipHelperCpp(device).join('\n')] : [])]
+  // A module behind an I2C multiplexer opens its channel in its own read and set.
+  const moduleNode = ds3231 ? rtcModuleIn(nodes) : null
+  const bus = moduleNode ? i2cBusBehind(nodes, moduleNode) : null
+  const helpers = [rtcHelperCpp().join('\n'), ...(ds3231 ? [rtcChipHelperCpp(device, bus?.select).join('\n')] : [])]
   // This clock is itself a network user; the connection is the Board's.
   if (source === 'NTP') {
     const network = networkSketchCpp(nodes)
@@ -287,7 +291,8 @@ export function rtcControlEmission(
   if (ds3231) {
     // The pins are the DS3231 module's, the provider on the bench; with none
     // (which validation refuses) the board's own Wire pair stands in.
-    const module = rtcModuleIn(nodes)?.data.properties as Record<string, unknown> | undefined
+    // Behind a multiplexer, the bus is the multiplexer's.
+    const module = (bus?.multiplexer ?? moduleNode)?.data.properties as Record<string, unknown> | undefined
     const board = selectedPhysicalBoardProfile(nodes)
     const boardPins = rtcI2cPinsForProfile(board ?? undefined)
     const sda = sanitizePin(module?.sdaPin, boardPins?.sda.arduinoPin ?? 21)
@@ -298,5 +303,5 @@ export function rtcControlEmission(
       : '  Wire.begin();  // I2C parts on the board\'s default SDA/SCL pins')
     includes.push('#include <Wire.h>')
   }
-  return { setup, loop, outputs: { ...RTC_CONTROL_OUTPUTS }, helpers, includes }
+  return { setup, loop, outputs: { ...RTC_CONTROL_OUTPUTS }, helpers, includes, ...(bus ? { i2cMultiplexers: [bus.address] } : {}) }
 }

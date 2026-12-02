@@ -14,6 +14,13 @@
  * expander, a brightness knob on the ADC, its OLED behind the multiplexer and
  * an HT16K33 7-segment backpack showing the elapsed time on the same bus.
  *
+ * `channel-providers`: the parts that open their channel where they talk,
+ * each on a channel: a keypad and a relay on a GPIO expander, a knob on an
+ * external ADC, a PWM driver, a protected switch and a clock module.
+ *
+ * `show-channel-providers`: a Pattern Slideshow reading an expander, an ADC
+ * and a clock module, each behind the multiplexer.
+ *
  * No provider part is bundled, so the sketches register test parts for their run.
  */
 import { createHash } from 'node:crypto'
@@ -158,13 +165,77 @@ for (const expected of [
   if (!player.includes(expected)) throw new Error(`player-providers: missing ${expected}`)
 }
 
+// The parts that open their channel where they talk, each on a channel of its
+// own: a keypad scanned and a relay driven through a GPIO expander, a knob on
+// an external ADC, a PWM driver, a protected switch and the clock module a
+// Clock reads.
+const channelProviders = generateCpp([
+  node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
+  node('mux', 'I2cMultiplexer', { partId: 'fixture-tca9548a', sdaPin: 21, sclPin: 22 }),
+  node('gpx', 'GpioExpander', { partId: 'fixture-mcp23017', ...on(0) }),
+  node('adc', 'AdcExpander', { partId: 'fixture-ads1115', ...on(1) }),
+  node('pwm', 'PwmDriverOutput', on(2)),
+  node('fuse', 'PowerSwitchOutput', { partId: 'mikroe-efuse-5-click', signalPin: 27, ...on(3) }),
+  node('module', 'RtcModule', on(4)),
+  node('pad', 'KeypadInput', Object.fromEntries([
+    ...['row1Pin', 'row2Pin', 'row3Pin', 'row4Pin'].map((key, index) => [key, { part: 'gpx', pin: index }]),
+    ...['col1Pin', 'col2Pin', 'col3Pin', 'col4Pin'].map((key, index) => [key, { part: 'gpx', pin: 8 + index }]),
+  ])),
+  node('relay', 'RelayOutput', { partId: 'relay-module-2ch-5v', in1Pin: { part: 'gpx', pin: 12 }, in2Pin: 16 }),
+  node('knob', 'PotInput', { pin: { part: 'adc', pin: 0 } }),
+  node('clock', 'RTCInput', { timeSource: 'DS3231' }),
+  node('fill', 'SolidColor'), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+], [
+  edge('key', 'pad', 'pressed', 'relay', 'channel1'), edge('on', 'pad', 'pressed', 'fuse', 'on'),
+  edge('duty', 'knob', 'value', 'pwm', 'channel0'), edge('r', 'clock', 'hour', 'fill', 'r'), edge('g', 'pad', 'digit', 'fill', 'g'),
+  edge('frame', 'fill', 'frame', 'out', 'frame'),
+])
+for (const expected of [
+  'static const uint8_t _muxAddr[1] = { 0x70 };', '_gpxKeypad_gpx(_kpRows_pad, _kpCols_pad, 4, 4)',
+  '_i2cBus(0x70, 0);', '_i2cBus(0x70, 1);', '_i2cBus(0x70, 2);', '_i2cBus(0x70, 3);', '_i2cBus(0x70, 4);',
+  '_gpxWrite_gpx(12, ', 'flsEfuseLimit(0x2C, ', '_pcaBegin(0x40, ', '_rtcReadDs3231(', 'Wire.begin(',
+]) {
+  if (!channelProviders.includes(expected)) throw new Error(`channel-providers: missing ${expected}`)
+}
+if (channelProviders.includes('left out of this sketch')) throw new Error('channel-providers: a part was held back')
+
+// A show reading an expander, an ADC and a clock module, each behind the multiplexer.
+const showChannelProviders = generateShowSketch([
+  node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
+  node('collection', 'PatternCollection', { patternIds: ['first', 'second'] }),
+  node('show', 'PatternSlideshow'),
+  node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+  node('mux', 'I2cMultiplexer', { partId: 'fixture-tca9548a', sdaPin: 21, sclPin: 22 }),
+  node('gpx', 'GpioExpander', { partId: 'fixture-mcp23017', ...on(1) }),
+  node('adc', 'AdcExpander', { partId: 'fixture-ads1115', ...on(3) }),
+  node('module', 'RtcModule', on(6)),
+  node('touch', 'TouchButtonInput', { pin: { part: 'gpx', pin: 3 } }),
+  node('step', 'StepValue'),
+  node('knob', 'PotInput', { pin: { part: 'adc', pin: 0 } }),
+  node('clock', 'RTCInput', { timeSource: 'DS3231' }),
+], [
+  edge('set', 'collection', 'patternset', 'show', 'patternset'), edge('frame', 'show', 'frame', 'out', 'frame'),
+  edge('up', 'touch', 'touched', 'step', 'increase'), edge('longest', 'step', 'value', 'show', 'maxTime'),
+  edge('shortest', 'knob', 'value', 'show', 'minTime'), edge('fade', 'clock', 'hour', 'show', 'transitionSec'),
+], { first: pattern(), second: pattern() })
+for (const expected of [
+  'static void _i2cBus(uint8_t addr, uint8_t channel);', '_i2cBus(0x70, 1);', '_i2cBus(0x70, 3);', '_i2cBus(0x70, 6);',
+  '_gpxRead_gpx(3) == HIGH', '_adcLevel_adc(0)', '_rtcReadDs3231(', 'Wire.begin(',
+]) {
+  if (!showChannelProviders.includes(expected)) throw new Error(`show-channel-providers: missing ${expected}`)
+}
+if (showChannelProviders.includes('left out of this sketch')) throw new Error('show-channel-providers: a part was held back')
+
 const outputDir = resolve(process.argv[2] ?? 'backend/sketches/i2c-multiplexer-fixtures')
 mkdirSync(outputDir, { recursive: true })
 const digest = (text: string) => ({ bytes: Buffer.byteLength(text), sha256: createHash('sha256').update(text).digest('hex') })
 writeFileSync(resolve(outputDir, 'tca9548a.ino'), source, 'utf8')
 writeFileSync(resolve(outputDir, 'show-providers.ino'), show, 'utf8')
 writeFileSync(resolve(outputDir, 'player-providers.ino'), player, 'utf8')
+writeFileSync(resolve(outputDir, 'channel-providers.ino'), channelProviders, 'utf8')
+writeFileSync(resolve(outputDir, 'show-channel-providers.ino'), showChannelProviders, 'utf8')
 writeFileSync(resolve(outputDir, 'manifest.json'), `${JSON.stringify({
   tca9548a: digest(source), 'show-providers': digest(show), 'player-providers': digest(player),
+  'channel-providers': digest(channelProviders), 'show-channel-providers': digest(showChannelProviders),
 }, null, 2)}\n`, 'utf8')
 console.log(`wrote the I2C multiplexer compile fixtures to ${outputDir}`)

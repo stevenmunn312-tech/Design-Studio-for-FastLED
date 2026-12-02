@@ -44,6 +44,12 @@ export interface ControlInputEmission {
   /** This input needs the shared diagnostic serial port started. */
   serialDebug?: boolean
   /**
+   * The addresses of the I2C multiplexers this input's helpers open a channel
+   * on themselves (a Clock reading a clock module behind one), so the caller
+   * emits the helper that opens it.
+   */
+  i2cMultiplexers?: number[]
+  /**
    * Set for an IR receiver. The poll itself is not in `loop`: one decode
    * serves every key, so the caller aggregates these and emits it once.
    */

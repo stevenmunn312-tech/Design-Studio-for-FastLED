@@ -838,6 +838,13 @@ Unless a future row says otherwise, treat the following as experimental:
   and the OLED working. Then add a second OLED at the same address on channel
   3 and confirm each shows its own content. Record the board, FQBN,
   multiplexer part, its address and the I2C speed set on the Board.
+  A second row, for the parts that open their channel where they talk: a
+  DS3231 clock module on channel 4 read by a Clock, an MCP23017 on channel 0
+  with a button on one pin and an LED on another, and an ADS1115 on channel 1
+  with a pot on A0. Confirm the Clock keeps time and can be set from Studio,
+  the button and LED respond, and the pot sweeps 0 to 1, each with the OLED
+  on channel 2 still drawing. Covered by local ESP32 compiles
+  (`channel-providers`, `show-channel-providers`).
 - **ADC Expander (ADS1115, ADS1015).** Every build. Covered by unit
   and codegen tests and by a local ESP32 compile; no chip has been read. The
   bench row needs an ADS1115 board on the I2C bus, powered from 3.3 V, with a

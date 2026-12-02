@@ -41,6 +41,11 @@ export interface AdcExpanderEmit {
   address: number
   /** The channels converted, in order; never empty. */
   channels: readonly number[]
+  /**
+   * `_i2cBus(0x70, 2);` for an ADC on an I2C multiplexer channel, opened in
+   * the poll ahead of its transfers (codegen/peripherals/i2cMultiplexerCpp.ts).
+   */
+  select?: string
 }
 
 export interface AdcExpanderEmission {
@@ -95,8 +100,9 @@ export function adcExpanderEmission(emit: AdcExpanderEmit): AdcExpanderEmission 
       `static uint32_t _adcT_${id} = 0;`,
       `static inline float _adcLevel_${id}(uint8_t channel) { return _adcLevels_${id}[channel]; }`,
       `static void _adcPoll_${id}() {`,
+      `  if (_adcBusy_${id} && millis() - _adcT_${id} < ${CONVERSION_MS}u) return;`,
+      ...(emit.select ? [`  ${emit.select}`] : []),
       `  if (_adcBusy_${id}) {`,
-      `    if (millis() - _adcT_${id} < ${CONVERSION_MS}u) return;`,
       '    int16_t counts = 0;',
       `    if (_adsRead(${address}, &counts)) {`,
       `      _adcLevels_${id}[_adcChannels_${id}[_adcAt_${id}]] = constrain((float)counts * ${scale}, 0.0f, 1.0f);`,

@@ -322,6 +322,7 @@ export function controlGraphCpp(
       }
       instruction.emission.helpers?.forEach((helper) => helpers.add(helper))
       instruction.emission.includes?.forEach((include) => includes.add(include))
+      instruction.emission.i2cMultiplexers?.forEach((address) => i2cBuses.add(address))
       loop.push(...instruction.emission.loop)
       continue
     }
@@ -387,7 +388,13 @@ export function controlGraphCpp(
   const gpioExpanderCpp = gpioExpanderSketchCpp(gpioExpanders)
   const adcExpanderCpp = adcExpanderSketchCpp(adcExpanders)
   for (const provider of [...gpioExpanders, ...adcExpanders]) {
-    setup.add(`  Wire.begin(${busPins(provider.node)});  // ${provider.device} I2C bus`)
+    // Behind a multiplexer, its poll opens the channel and the bus is the multiplexer's.
+    if (provider.bus) {
+      i2cBuses.add(provider.bus.address)
+      setup.add(`  Wire.begin(${busPins(provider.bus.multiplexer)});  // I2C multiplexer bus`)
+    } else {
+      setup.add(`  Wire.begin(${busPins(provider.node)});  // ${provider.device} I2C bus`)
+    }
   }
   const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBuses])
   if (gpioExpanders.length > 0 || adcExpanders.length > 0 || i2cMultiplexerGlobals.length > 0) includes.add('#include <Wire.h>')

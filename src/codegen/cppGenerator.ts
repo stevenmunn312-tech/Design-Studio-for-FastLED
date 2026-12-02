@@ -50,7 +50,7 @@ import { gpioExpanderSketchCpp } from './peripherals/gpioExpanderCpp'
 import { adcExpanderSketchCpp } from './peripherals/adcExpanderCpp'
 import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { adcExpanderEmitsFor, gpioExpanderEmitsFor, i2cBusBehind } from './peripherals/pinProvidersCpp'
-import { i2cMultiplexers, muxChannelRef } from '../state/peripherals/i2cMultiplexer'
+import { i2cMultiplexers, muxChannelRef, opensChannelAtLoopLines } from '../state/peripherals/i2cMultiplexer'
 import { dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
 import { midiInterfaceIn } from '../state/peripherals/midiSource'
 import { dmxTransceiverIn } from '../state/peripherals/dmxTransceiver'
@@ -674,6 +674,11 @@ export function generateCpp(
     i2cBusesOpened.add(bus.address)
     return bus.select
   }
+  // An expander or ADC behind one opens its channel in its own poll and flush.
+  for (const provider of [...gpioExpanderEmits, ...adcExpanderEmits]) if (provider.bus) i2cBusesOpened.add(provider.bus.address)
+  // So does the clock module, in its read and set.
+  const rtcModuleNode = needsDs3231 ? rtcModuleIn(nodes) : null
+  const rtcSelect = rtcModuleNode ? i2cBusSelect(rtcModuleNode) ?? undefined : undefined
   // A protected switch writes its current limit to a rheostat on the bus.
   const protectedSwitches = sorted.filter((n) => n.data.nodeType === 'PowerSwitchOutput' && protectedSwitchSpec(props(n).partId) !== null)
   const needsWire = needsDs3231 || i2cOleds.length > 0 || i2cSegmentDisplays.length > 0 || powerMonitors.length > 0
@@ -875,12 +880,13 @@ export function generateCpp(
     // A part behind a multiplexer keeps pin properties it does not use, so
     // the pair is read from a part on the controller's own bus, or from the
     // multiplexer the parts are behind.
-    const busNode = (needsDs3231 ? rtcModuleIn(nodes) : null)
-      ?? [
-        ...i2cOleds, ...i2cSegmentDisplays, ...powerMonitors, ...digitalLightSensors, ...i2cEnvironmentSensors, ...motionVectors, ...touchPads, ...pwmDrivers,
-        ...i2cDistanceSensors, ...protectedSwitches, ...gpioExpanderEmits.map((emit) => emit.node), ...adcExpanderEmits.map((emit) => emit.node),
-      ].find((node) => !muxChannelRef(props(node)))
-      ?? i2cMultiplexers(nodes).find((mux) => sorted.some((node) => muxChannelRef(props(node))?.part === mux.id))
+    const i2cParts = [
+      ...(rtcModuleNode ? [rtcModuleNode] : []),
+      ...i2cOleds, ...i2cSegmentDisplays, ...powerMonitors, ...digitalLightSensors, ...i2cEnvironmentSensors, ...motionVectors, ...touchPads, ...pwmDrivers,
+      ...i2cDistanceSensors, ...protectedSwitches, ...gpioExpanderEmits.map((emit) => emit.node), ...adcExpanderEmits.map((emit) => emit.node),
+    ]
+    const busNode = i2cParts.find((node) => !muxChannelRef(props(node)))
+      ?? i2cMultiplexers(nodes).find((mux) => [...i2cParts, ...sorted].some((node) => muxChannelRef(props(node))?.part === mux.id))
     const busProps = busNode ? props(busNode) : {}
     const sdaPin = sanitizePin(busProps.sdaPin, boardPins?.sda.arduinoPin ?? 21)
     const sclPin = sanitizePin(busProps.sclPin, boardPins?.scl.arduinoPin ?? 22)
@@ -1240,9 +1246,10 @@ export function generateCpp(
     const from = loopLines.length
     emit(node)
     const stem = safeId(node.id)
-    // A part behind an I2C multiplexer: its channel is opened ahead of its lines.
+    // A part behind an I2C multiplexer: its channel is opened ahead of its
+    // lines, unless the part opens it itself where it talks.
     const block = loopLines.splice(from)
-    const bus = block.length > 0 ? i2cBusSelect(node) : null
+    const bus = block.length > 0 && opensChannelAtLoopLines(node.data.nodeType) ? i2cBusSelect(node) : null
     emitted.push({
       node, id: node.id, nodeType: node.data.nodeType, block: bus ? [`  ${bus}  // this part's I2C multiplexer channel`, ...block] : block,
       ownsBuffer: frameBufs.has(stem) || ownFieldsOf(stem).length > 0,
@@ -1673,11 +1680,17 @@ export function generateCpp(
 
   for (const meter of stereoVuMeters) usedPalettes.add(stereoVuPaletteId(meter.properties))
 
+  // Ahead of every helper that opens a multiplexer channel: the clock's among them.
+  const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBusesOpened])
+  if (i2cMultiplexerGlobals.length) {
+    lines.push(...i2cMultiplexerGlobals)
+    lines.push('')
+  }
   if (emitRtcHelpers) {
     lines.push(...rtcHelperCpp())
   }
   if (needsDs3231) {
-    lines.push(...rtcChipHelperCpp(rtcModuleDevice(nodes)))
+    lines.push(...rtcChipHelperCpp(rtcModuleDevice(nodes), rtcSelect))
   }
   if (powerMonitors.length > 0) lines.push(...powerMonitorHelperCpp(powerMonitors.map(props)))
   if (presenceSensors.length > 0) lines.push(...PRESENCE_SENSOR_HELPER_CPP)
@@ -1718,11 +1731,6 @@ export function generateCpp(
   }
   if (dmxSender.globals.length) {
     lines.push(...dmxSender.globals)
-    lines.push('')
-  }
-  const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBusesOpened])
-  if (i2cMultiplexerGlobals.length) {
-    lines.push(...i2cMultiplexerGlobals)
     lines.push('')
   }
   if (gpioExpanderCpp.globals.length) {

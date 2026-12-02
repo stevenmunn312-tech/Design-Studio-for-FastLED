@@ -79,6 +79,9 @@ share link, migrating it where a shape has changed.
   setting in the Hardware tab. It needs a multiplexer part from the parts
   library and runs in an ordinary sketch. Experimental: no multiplexer has
   been run on the bench yet.
+- A Clock Module, PWM Driver, GPIO Expander, ADC Expander and the current
+  limit of a protected Power Switch can each sit on an I2C Multiplexer
+  channel too. Experimental: not run on the bench yet.
 - Pattern Slideshow and Music Player builds now read parts on a GPIO
   Expander, an ADC Expander or an I2C Multiplexer channel, their OLED
   included, and drive an HT16K33 7-segment backpack. Before, only an

@@ -350,12 +350,20 @@ Not done in E2:
   once the bench has a multiplexer (`I2cBusPicker.tsx`), and hides the part's
   SDA and SCL rows while it is on one.
 
+- *(Done since.)* A clock module, PWM driver, GPIO expander, external ADC
+  and protected switch on a channel. Each opens its channel where it talks
+  (`OPENS_OWN_CHANNEL`, `opensChannelAtLoopLines`): the expander ahead of its
+  set-up, its frame's read, its frame's write and a keypad scan; the ADC in
+  its poll after the conversion wait; the clock module inside its read and
+  set, so a Clock and the serial set command need nothing; the protected
+  switch ahead of its one limit write in setup. The PWM driver's transfers
+  are its own loop lines, so it takes the ordinary prefix. A show build does
+  the same through the control graph (`ControlInputEmission.i2cMultiplexers`
+  for a Clock). The sketch's `_i2cBus` helper now sits ahead of the clock
+  driver. Compile fixtures `channel-providers` and `show-channel-providers`.
+
 Not done in E3:
 
-- A clock, PWM driver, GPIO expander, external ADC and a protected switch's
-  rheostat on a channel. Each talks to its chip outside its own loop lines (a
-  poll before the walk, a flush after it, the clock's serial commands), so
-  each needs its channel opened at those places too.
 - A multiplexer behind a multiplexer, and the chip's reset pin.
 - A drawn wire in the Build Diagram from a part to its channel's pads.
 - The Debug node's I2C scan sees the controller bus only.
