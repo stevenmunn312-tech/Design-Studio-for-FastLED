@@ -2451,7 +2451,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     pin: 'The GPIO wired to the probe’s yellow DATA wire. It needs a 4.7 kΩ pull-up to 3.3 V, which the Build Diagram shows. Use one probe per pin.',
   },
   EnvironmentInput: {
-    pin: 'The GPIO wired to the sensor’s DATA pad. A bare DHT22 needs a 10 kΩ resistor from DATA to its supply; a module has one fitted.',
+    pin: 'The GPIO wired to the sensor’s DATA pad. A bare DHT22 or DHT11 needs a 10 kΩ resistor from DATA to its supply; a module has one fitted.',
     i2cAddress: 'The BME280 address: 0x77 normally, or 0x76 when SDO is tied low or the ADDR jumper is closed.',
     sdaPin: 'I2C data pin wired to the breakout SDI pad and shared with every other I2C part.',
     sclPin: 'I2C clock pin wired to the breakout SCK pad and shared with every other I2C part.',

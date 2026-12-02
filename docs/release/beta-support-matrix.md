@@ -807,7 +807,8 @@ Unless a future row says otherwise, treat the following as experimental:
   temperature and humidity appear within 5 s of power-up and track a warm
   breath on the sensor, that the LEDs do not flicker at each 2.5 s read, and
   that unplugging DATA drops both to 0 after about 8 s. Count the failed
-  reads if a debug build is to hand. HT16K33: wire a Clock to it and confirm
+  reads if a debug build is to hand. DHT11: the same three checks; it reads
+  whole degrees, 0 to 50 °C. HT16K33: wire a Clock to it and confirm
   the four digits, the blinking colon, each brightness step from 0 to 15, and
   that Enabled off blanks it. Then confirm a Power Monitor reading shows with
   its point. Record the board, FQBN, part and address.

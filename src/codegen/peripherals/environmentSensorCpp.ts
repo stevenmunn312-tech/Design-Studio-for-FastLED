@@ -221,9 +221,15 @@ const SHT4X_HELPER_CPP: readonly string[] = [
  * The sensor converts no faster than once in 2 s, so it is read every 2.5 s
  * and first after 2 s of power. The last good reading is held through two
  * bad reads in a row and dropped to 0 at the third, which is a missing sensor.
+ *
+ * A DHT11 sends the same 40 bits after a start low of at least 18 ms, too
+ * long to wait out in a frame. Its loop drives the line low on one pass and
+ * reads on the first pass 20 ms or more later, so `_dhtReceive` starts at the
+ * release and is shared. Its bytes are a whole number and a tenths digit, not
+ * a 16-bit count of tenths.
  */
-const DHT22_HELPER_CPP: readonly string[] = [
-  '// DHT22 / AM2302 temperature and humidity sensor on one data pin.',
+const DHT_RECEIVE_HELPER_CPP: readonly string[] = [
+  '// The 40 bits a DHT sensor answers with once its data line is released.',
   'static bool _dhtHeld(uint8_t pin, uint8_t level, uint16_t timeoutUs, uint16_t &heldUs) {',
   '  const uint32_t from = micros();',
   '  while (digitalRead(pin) == level) {',
@@ -232,10 +238,9 @@ const DHT22_HELPER_CPP: readonly string[] = [
   '  heldUs = (uint16_t)(micros() - from);',
   '  return true;',
   '}',
-  'static bool _dhtRead(uint8_t pin, float &temperature, float &humidity) {',
-  '  uint8_t data[5] = {0, 0, 0, 0, 0};',
+  'static bool _dhtReceive(uint8_t pin, uint8_t data[5]) {',
   '  uint16_t held = 0;',
-  '  pinMode(pin, OUTPUT); digitalWrite(pin, LOW); delayMicroseconds(1100);',
+  '  for (uint8_t i = 0; i < 5; ++i) data[i] = 0;',
   '  pinMode(pin, INPUT_PULLUP);',
   '  // The line rises, then the sensor answers: low, high, and the first bit begins.',
   '  if (!_dhtHeld(pin, HIGH, 200, held) || !_dhtHeld(pin, LOW, 200, held) || !_dhtHeld(pin, HIGH, 200, held)) return false;',
@@ -243,9 +248,30 @@ const DHT22_HELPER_CPP: readonly string[] = [
   '    if (!_dhtHeld(pin, LOW, 150, held) || !_dhtHeld(pin, HIGH, 150, held)) return false;',
   '    data[i / 8] = (uint8_t)((data[i / 8] << 1) | (held > 45 ? 1 : 0));',
   '  }',
-  '  if ((uint8_t)(data[0] + data[1] + data[2] + data[3]) != data[4]) return false;',
+  '  return (uint8_t)(data[0] + data[1] + data[2] + data[3]) == data[4];',
+  '}',
+]
+
+const DHT22_HELPER_CPP: readonly string[] = [
+  '// DHT22 / AM2302 temperature and humidity sensor on one data pin.',
+  'static bool _dhtRead(uint8_t pin, float &temperature, float &humidity) {',
+  '  uint8_t data[5];',
+  '  pinMode(pin, OUTPUT); digitalWrite(pin, LOW); delayMicroseconds(1100);',
+  '  if (!_dhtReceive(pin, data)) return false;',
   '  humidity = constrain((float)(((uint16_t)data[0] << 8) | data[1]) * 0.1f, 0.0f, 100.0f);',
   '  temperature = (float)(((uint16_t)(data[2] & 0x7F) << 8) | data[3]) * ((data[2] & 0x80) ? -0.1f : 0.1f);',
+  '  return true;',
+  '}',
+]
+
+const DHT11_HELPER_CPP: readonly string[] = [
+  '// DHT11 temperature and humidity sensor on one data pin; the caller has held the line low.',
+  'static bool _dht11Read(uint8_t pin, float &temperature, float &humidity) {',
+  '  uint8_t data[5];',
+  '  if (!_dhtReceive(pin, data)) return false;',
+  '  humidity = constrain((float)data[0] + (float)data[1] * 0.1f, 0.0f, 100.0f);',
+  '  // Below zero the top bit of the tenths byte is set and the whole number counts down from -1.',
+  '  temperature = ((data[3] & 0x80) ? -1.0f - (float)data[2] : (float)data[2]) + (float)(data[3] & 0x0F) * 0.1f;',
   '  return true;',
   '}',
 ]
@@ -267,6 +293,33 @@ function dht22LoopCpp(
     `    _dhtRead_${id} = true; _dhtAt_${id} = millis();`,
     `    if (_dhtRead(${pin}, _dhtT_${id}, _dhtH_${id})) _dhtMissed_${id} = 0;`,
     `    else if (_dhtMissed_${id} < 3 && ++_dhtMissed_${id} == 3) { _dhtT_${id} = 0.0f; _dhtH_${id} = 0.0f; }`,
+    `  }`,
+    `  float ${local('temperature')} = _dhtT_${id}, ${local('humidity')} = _dhtH_${id}, ${local('pressure')} = 0.0f;`,
+  ]
+}
+
+/** How long a DHT11's start signal is held low before it is released and read. */
+const DHT11_START_LOW_MS = 20
+
+function dht11LoopCpp(
+  id: string, pin: number, local: (port: 'temperature' | 'humidity' | 'pressure') => string,
+): string[] {
+  return [
+    `  static bool _dhtRead_${id} = false;`,
+    `  static bool _dhtLow_${id} = false;`,
+    `  static uint8_t _dhtMissed_${id} = 0;`,
+    `  static uint32_t _dhtAt_${id} = 0;`,
+    `  static float _dhtT_${id} = 0.0f;`,
+    `  static float _dhtH_${id} = 0.0f;`,
+    `  if (_dhtLow_${id}) {`,
+    `    if ((uint32_t)(millis() - _dhtAt_${id}) >= ${DHT11_START_LOW_MS}u) {`,
+    `      _dhtLow_${id} = false;`,
+    `      if (_dht11Read(${pin}, _dhtT_${id}, _dhtH_${id})) _dhtMissed_${id} = 0;`,
+    `      else if (_dhtMissed_${id} < 3 && ++_dhtMissed_${id} == 3) { _dhtT_${id} = 0.0f; _dhtH_${id} = 0.0f; }`,
+    `    }`,
+    `  } else if (_dhtRead_${id} ? (uint32_t)(millis() - _dhtAt_${id}) >= ${DHT22_READ_INTERVAL_MS}u : millis() >= ${DHT22_POWER_UP_MS}u) {`,
+    `    _dhtRead_${id} = true; _dhtLow_${id} = true; _dhtAt_${id} = millis();`,
+    `    pinMode(${pin}, OUTPUT); digitalWrite(${pin}, LOW);`,
     `  }`,
     `  float ${local('temperature')} = _dhtT_${id}, ${local('humidity')} = _dhtH_${id}, ${local('pressure')} = 0.0f;`,
   ]
@@ -309,7 +362,9 @@ export function environmentSensorHelperBlocksCpp(sensors: readonly Record<string
     ...(drivers.has('sht3x') || drivers.has('sht4x') ? [SHT_READ_HELPER_CPP] : []),
     ...(drivers.has('sht3x') ? [SHT3X_HELPER_CPP] : []),
     ...(drivers.has('sht4x') ? [SHT4X_HELPER_CPP] : []),
+    ...(drivers.has('dht22') || drivers.has('dht11') ? [DHT_RECEIVE_HELPER_CPP] : []),
     ...(drivers.has('dht22') ? [DHT22_HELPER_CPP] : []),
+    ...(drivers.has('dht11') ? [DHT11_HELPER_CPP] : []),
   ].map((block) => block.join('\n'))
 }
 
@@ -371,6 +426,7 @@ export function environmentSensorLoopCpp(
   const address = environmentAddressCpp(props)
   const driver = environmentDriver(props)
   if (driver === 'dht22') return dht22LoopCpp(id, sanitizePin(props.pin, 4), local)
+  if (driver === 'dht11') return dht11LoopCpp(id, sanitizePin(props.pin, 4), local)
   if (driver === 'aht2x') return singleShotLoopCpp(id, address, '_aht', '_ahtBegin', local)
   if (driver === 'sht3x') return singleShotLoopCpp(id, address, '_sht3', null, local)
   if (driver === 'sht4x') return singleShotLoopCpp(id, address, '_sht4', null, local)

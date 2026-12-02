@@ -415,7 +415,7 @@ One small driver per chip inside the existing node, added to that type's
 | Type | Chips | Status |
 | --- | --- | --- |
 | `EnvironmentInput` | BMP280, AHT20, AHT21, SHT30, SHT31, SHT35, SHT40, SHT41, SHT45 | done |
-| `EnvironmentInput` | DHT22, AM2302 (one data pin, not I2C) | done; see below |
+| `EnvironmentInput` | DHT22, AM2302, DHT11 (one data pin, not I2C) | done; see below |
 | `LightInput` | TSL2591, VEML7700 | done |
 | `MotionVectorInput` | LSM6DS3, LSM6DS3TR-C, LSM6DSO, LSM6DSOX, LIS3DH, LIS2DH12 | done |
 | `RtcModule` | DS1307, PCF8523, PCF8563 | done; see below |
@@ -500,7 +500,10 @@ most of the work:
 A show and a music-player build drive the HT16K33 too: `playerDisplaysFromGraph`
 resolves it with its address and bus pins, and `i2cDisplayBusPins` starts the
 bus for it. Not done: a show or music-player build reads a DHT22 without
-having been compiled that way. The DHT11 (whole-degree bytes, 18 ms start) has no driver. The HT16K33's
+having been compiled that way. A DHT11 has a driver of its own beside it
+(`dht11`): the same 40 bits through the shared `_dhtReceive`, whole-number
+bytes, and a start low of 18 ms that its loop holds across passes, so no
+frame waits on it. The HT16K33's
 blink rate and its 8-digit and 14-segment boards are not driven, and it cannot
 sit behind an I2C multiplexer, though it shares the multiplexer's address
 range. Nothing is bench verified.

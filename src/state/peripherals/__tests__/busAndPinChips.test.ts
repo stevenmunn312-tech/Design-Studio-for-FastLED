@@ -1,6 +1,6 @@
 // Two chips that change how their part type is wired: an HT16K33 puts a
-// 7-segment display on the I2C bus, and a DHT22 takes an environment sensor
-// off it, onto one data pin.
+// 7-segment display on the I2C bus, and a DHT22 or DHT11 takes an environment
+// sensor off it, onto one data pin.
 import { afterEach, describe, expect, it } from 'vitest'
 import { collectPinUses } from '../../../build/hardwareManifest'
 import { registerParts, resetRegisteredPartsForTests } from '../../../build/parts/partCatalogue'
@@ -142,5 +142,61 @@ describe('a DHT22 environment sensor', () => {
       .filter((issue) => /unmeasured|i2c-address/.test(issue.id)).map((issue) => issue.id)
     expect(ids('pressure')).toEqual(['air-unmeasured-pressure'])
     expect(ids('humidity')).toEqual([])
+  })
+})
+
+describe('a DHT11 environment sensor', () => {
+  const DHT11 = 'test-dht11-module'
+  const dht11 = () => ({
+    ...dht({ device: 'DHT11', temperatureMinC: 0, temperatureMaxC: 50, humidityMinPercent: 20, humidityMaxPercent: 90 }),
+    partId: DHT11,
+  }) as unknown as PartManifest
+
+  it('is a one-pin part like a DHT22: no addresses, format 2, no pressure', () => {
+    expect(validatePartManifest(dht11(), 'downloaded').status).toBe('ok')
+    expect(requiredManifestVersion(dht11() as unknown as Record<string, unknown>).version).toBe(2)
+    registerParts([dht11()], 'downloaded')
+    expect(environmentTransport(DHT11)).toBe('gpio')
+    expect(environmentPinKeys(DHT11)).toEqual(['pin'])
+    expect(i2cAddressFor('EnvironmentInput', { partId: DHT11 })).toBeNull()
+    expect(mayUseI2cMultiplexer('EnvironmentInput', { partId: DHT11 })).toBe(false)
+  })
+
+  it('holds its start low across passes, so no frame waits 18 ms on it', () => {
+    registerParts([dht11()], 'downloaded')
+    const lines = environmentSensorLoopCpp({ partId: DHT11, pin: 26 }, 'room', (port) => `n_room_${port}`).join('\n')
+    // One pass drives the line low and returns; a pass 20 ms or more later reads.
+    expect(lines).toContain('} else if (_dhtRead_room ? (uint32_t)(millis() - _dhtAt_room) >= 2500u : millis() >= 2000u) {')
+    expect(lines).toContain('_dhtRead_room = true; _dhtLow_room = true; _dhtAt_room = millis();')
+    expect(lines).toContain('pinMode(26, OUTPUT); digitalWrite(26, LOW);')
+    expect(lines).toContain('if ((uint32_t)(millis() - _dhtAt_room) >= 20u) {')
+    expect(lines).toContain('if (_dht11Read(26, _dhtT_room, _dhtH_room)) _dhtMissed_room = 0;')
+    expect(lines).toContain('else if (_dhtMissed_room < 3 && ++_dhtMissed_room == 3) { _dhtT_room = 0.0f; _dhtH_room = 0.0f; }')
+    expect(lines).not.toMatch(/delay\(|delayMicroseconds/)
+  })
+
+  it('carries its own decode and the shared receive, and not the DHT22 read', () => {
+    registerParts([dht11()], 'downloaded')
+    const nodes = [node('room', 'EnvironmentInput', { partId: DHT11, pin: 26 }), ...tail()]
+    const cpp = generateCpp(nodes, [edge('room', 'temperature', 'fill', 'r'), ledWire])
+    expect(cpp.split('static bool _dhtReceive(').length - 1).toBe(1)
+    expect(cpp.split('static bool _dht11Read(').length - 1).toBe(1)
+    expect(cpp).not.toContain('static bool _dhtRead(')
+    expect(cpp).not.toContain('Wire')
+    // Whole number plus a tenths digit; below zero the whole number counts down from -1.
+    expect(cpp).toContain('humidity = constrain((float)data[0] + (float)data[1] * 0.1f, 0.0f, 100.0f);')
+    expect(cpp).toContain('temperature = ((data[3] & 0x80) ? -1.0f - (float)data[2] : (float)data[2]) + (float)(data[3] & 0x0F) * 0.1f;')
+  })
+
+  it('shares one receive with a DHT22 in the same sketch', () => {
+    registerParts([dht(), dht11()], 'downloaded')
+    const nodes = [node('air', 'EnvironmentInput', { partId: DHT, pin: 27 }), node('room', 'EnvironmentInput', { partId: DHT11, pin: 26 }), ...tail()]
+    const cpp = generateCpp(nodes, [edge('air', 'humidity', 'fill', 'r'), edge('room', 'temperature', 'fill', 'g'), ledWire])
+    expect(cpp.split('static bool _dhtReceive(').length - 1).toBe(1)
+    expect(cpp.split('static bool _dhtHeld(').length - 1).toBe(1)
+    expect(cpp.indexOf('static bool _dhtReceive(')).toBeLessThan(cpp.indexOf('static bool _dhtRead('))
+    expect(cpp.indexOf('static bool _dhtReceive(')).toBeLessThan(cpp.indexOf('static bool _dht11Read('))
+    expect(cpp).toContain('_dhtRead(27, _dhtT_air, _dhtH_air)')
+    expect(cpp).toContain('_dht11Read(26, _dhtT_room, _dhtH_room)')
   })
 })

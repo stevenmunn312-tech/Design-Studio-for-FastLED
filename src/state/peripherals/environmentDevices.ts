@@ -5,7 +5,7 @@
 // Names sharing a driver share a protocol, so a part naming any of them is
 // data. The drivers are in src/codegen/peripherals/environmentSensorCpp.ts.
 
-export type EnvironmentDriver = 'bme280' | 'bmp280' | 'aht2x' | 'sht3x' | 'sht4x' | 'dht22'
+export type EnvironmentDriver = 'bme280' | 'bmp280' | 'aht2x' | 'sht3x' | 'sht4x' | 'dht22' | 'dht11'
 
 export const ENVIRONMENT_DRIVER_BY_DEVICE: Readonly<Record<string, EnvironmentDriver>> = {
   BME280: 'bme280',
@@ -15,11 +15,13 @@ export const ENVIRONMENT_DRIVER_BY_DEVICE: Readonly<Record<string, EnvironmentDr
   SHT40: 'sht4x', SHT41: 'sht4x', SHT45: 'sht4x',
   // One data pin, not the I2C bus. The AM2302 is the same sensor in a case.
   DHT22: 'dht22', AM2302: 'dht22',
+  // The same 40 bits, but a start low of 18 ms and whole-number bytes.
+  DHT11: 'dht11',
 }
 
 /** The drivers read over one GPIO with their own timing, where every other is on the I2C bus. */
 export function environmentDriverIsGpio(driver: EnvironmentDriver | null | undefined): boolean {
-  return driver === 'dht22'
+  return driver === 'dht22' || driver === 'dht11'
 }
 
 /** The chip names an Environment Sensor part may carry (the type's devices list in partTypes.ts). */

@@ -456,7 +456,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'Environment Sensor reads a BME280: temperature in °C, relative humidity in percent, and barometric pressure in hectopascals, all calibrated by the chip.',
       'The readings keep their real units, so put a Map Range between them and any 0–1 input. That is where you decide what “hot” or “humid” means for this build.',
       'The BME280 shares the I2C bus with other parts. Its address is 0x77, or 0x76 with SDO tied low.',
-      'A DHT22 or AM2302 from the parts library works here as well. It is not on the I2C bus: it has one DATA wire to a GPIO of its own, it measures temperature and humidity, and it gives a new reading every 2.5 seconds.',
+      'A DHT22, AM2302 or DHT11 from the parts library works here as well. It is not on the I2C bus: it has one DATA wire to a GPIO of its own, it measures temperature and humidity, and it gives a new reading every 2.5 seconds. A DHT11 is the coarser of them: 0 to 50 °C and 20 to 90 % humidity.',
       'Other sensor parts from the parts library work here too, each measuring what its chip can: a BMP280 has no humidity sensor, and an AHT20, AHT21 or any SHT3x or SHT4x has no barometer. An output the part does not measure reads 0, the node shows no slider for it, and Graph Health names any wire taken from it.',
       PREVIEW_STAND_IN,
     ],
