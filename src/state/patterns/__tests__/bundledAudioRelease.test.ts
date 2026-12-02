@@ -74,7 +74,9 @@ describe('audio release candidates', () => {
         expect(cpp, pattern.name).toContain('n_pattern__buildup_result')
       }
     }
-  })
+    // Twenty-eight validations and firmware emissions: 1.2 s alone, past the
+    // default five seconds when the whole suite shares the machine.
+  }, 30_000)
 
   it('holds the detected drop impact for the envelope and gives stronger drops a larger gesture', () => {
     const gentle = renderReleaseScenario(fresh[0], 'drop', 16, 16, 0.15)

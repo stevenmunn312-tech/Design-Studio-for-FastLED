@@ -91,6 +91,11 @@ patterns here, not in `CLAUDE.md`.
   at 396 seconds and failures in files that pass on a quiet rerun. A failure
   from a loaded run proves nothing until the file is rerun alone, and then
   the suite is rerun on a quiet machine.
+- A test that loops real work over a whole set (validate and emit firmware for
+  every bundled pattern) has no cold import to move: its time is the work, and
+  a full run stretches it about five times. Give it its own timeout as the
+  third argument to `it`. `bundledAudioRelease.test.ts` took 1.2 s alone and
+  5.8 s in the wide run before it had one.
 
 ## Backend tests on Linux CI
 
