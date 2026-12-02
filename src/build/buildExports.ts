@@ -303,6 +303,12 @@ export function buildConnectionRows(
         purpose: 'Signal',
       })
     }
+    // A line on a GPIO expander or an external ADC runs to that part, not the controller.
+    for (const line of item.providerLines ?? []) {
+      const provider = items.find((entry) => entry.id === line.providerItemId)
+      if (!provider) continue
+      rows.push({ from: provider.title, fromTerminal: line.pinLabel, to: item.title, toTerminal: line.label, purpose: 'Signal' })
+    }
     if (item.kind === 'mic-input' || item.kind === 'pot-input' || item.kind === 'rtc-input') {
       rows.push({ from: controller, fromTerminal: '3V3', to: item.title, toTerminal: item.kind === 'mic-input' ? 'VDD' : '3V3', purpose: 'Logic power' })
     } else if (item.kind === 'amplifier' && item.facts.stage === 'power') {

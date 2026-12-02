@@ -49,6 +49,8 @@ import {
   diagramContentBottom,
   powerZoneBands,
   batteryBand,
+  providerLinks,
+  type ProviderLink,
 } from './physicalDiagramLayout'
 import {
   CONTROLLER_SLOT_CENTER_X,
@@ -74,7 +76,10 @@ import {
   routeToControlPad,
   levelShifterPinLeadPath,
   physicalDiagramFrame,
+  assignProviderLanes,
+  routeProviderWire,
 } from './wireRouting'
+import { withWireJumps } from './wireJumps'
 
 interface PhysicalAssemblyDiagramProps {
   boardProfile: PhysicalBoardProfile
@@ -151,7 +156,13 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
       .map(({ connection }, rank) => [connection.id, rank] as const)
   )
   const leftLaneSlots = laneSlots('left')
-  const frame = physicalDiagramFrame(layers.signalWires ? leftLaneSlots.size : 0)
+  // Wires between two parts: a part's line to the GPIO expander pin or ADC
+  // channel that carries it.
+  const providerLanes = layers.signalWires
+    ? assignProviderLanes(peripheralLayouts, connections, providerLinks(items))
+    : new Map<string, never>()
+  const providerCorridors = [...providerLanes.values()].filter((wire) => wire.corridorX !== null).length
+  const frame = physicalDiagramFrame(layers.signalWires ? leftLaneSlots.size : 0, providerCorridors)
   // Every output route eventually descends on the controller's right, even
   // when its pad is on the left rail, so the bus family ranks together here.
   // Right-rail control wires descend on the same side and take their slots
@@ -169,6 +180,27 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
   const rightLaneSlot = (connection: PhysicalDiagramConnection, fallback: number) =>
     rightLaneSlots.get(connection.id) ?? fallback
   const controlCorridors = assignControlCorridors(peripheralLayouts, controllerConnections, boardProfile, leftLaneSlots, rightLaneSlots.size)
+  // Every control wire's path, by connection. Drawn below; a part-to-part wire
+  // hops each one it crosses.
+  const controlPaths = new Map<string, string>()
+  for (const layout of peripheralLayouts) {
+    connections.filter((connection) => connection.itemId === layout.item.id).forEach((connection, index) => {
+      const lane = controlLanes.get(connection.id)
+      const corridorSlot = controlCorridors.get(connection.id)
+      if (!lane || corridorSlot === undefined) return
+      const controllerPoint = controllerConnectionPoint(connection, controllerConnections.indexOf(connection), controllerConnections.length, boardProfile)
+      controlPaths.set(connection.id, routeToControlPad(
+        controllerPoint, peripheralSignalEndPoint(layout, index), lane.y, corridorSlot, peripheralApproach(layout, index)))
+    })
+  }
+  const providerWires: Array<{ link: ProviderLink; path: string }> = []
+  for (const link of providerLinks(items)) {
+    const wire = providerLanes.get(link.id)
+    if (!wire) continue
+    const path = routeProviderWire(wire)
+    // It hops the control wires and the part-to-part wires drawn before it.
+    providerWires.push({ link, path: withWireJumps(path, [...controlPaths.values(), ...providerWires.map((earlier) => routeProviderWire(providerLanes.get(earlier.link.id)!))]) })
+  }
   const canvasHeight = physicalAssemblyDiagramHeight(items, plan, layers)
   const viewTop = crop?.y ?? 0
   const viewHeight = crop?.height ?? canvasHeight
@@ -273,11 +305,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
               />
             )}
             {layers.signalWires && peripheralConnections.map((connection, index) => {
-              const controllerIndex = controllerConnections.indexOf(connection)
-              const controllerPoint = controllerConnectionPoint(connection, controllerIndex, controllerConnections.length, boardProfile)
               const padIndex = peripheralSignalPadIndex(layout.item, index)
-              // Usually the pad itself; a receiver's RX wire ends on its divider.
-              const end = peripheralSignalEndPoint(layout, index)
               const viaDivider = divider?.signalIndex === index
               // Name the pad the wire lands on, as printed on the part. The use
               // label speaks for the controller, so an amplifier's data line
@@ -285,7 +313,8 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
               const padName = peripheralPadLabel(layout.item, padIndex)
               const lane = controlLanes.get(connection.id)
               const corridorSlot = controlCorridors.get(connection.id)
-              if (!lane || corridorSlot === undefined) return null
+              const path = controlPaths.get(connection.id)
+              if (!lane || corridorSlot === undefined || !path) return null
               const presentation = signalPresentation(connection)
               const active = selectedItemId === 'controller' || selectedItemId === layout.item.id
               return <HoverWire
@@ -297,7 +326,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
                 data-signal-role={presentation.role}
                 data-control-lane={lane.index}
                 data-control-corridor={corridorSlot}
-                d={routeToControlPad(controllerPoint, end, lane.y, corridorSlot, peripheralApproach(layout, index))}
+                d={path}
                 className={active ? styles.signalWire : styles.dimWire}
                 style={active ? { stroke: presentation.color } : undefined}
               />
@@ -400,6 +429,20 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
               </g>
             )}
           </g>
+        })}
+        {providerWires.map(({ link, path }) => {
+          const active = selectedItemId === 'controller' || selectedItemId === link.consumer.id || selectedItemId === link.provider.id
+          const color = signalPresentation({ id: link.id, itemId: link.consumer.id, pinLabel: '', useLabel: '' }).color
+          const from = peripheralPadLabel(link.consumer, link.consumerPad)
+          return <HoverWire
+            key={link.id}
+            tip={`${link.consumer.title} ${from} · ${link.provider.title} ${link.line.pinLabel}`}
+            data-wire={link.id}
+            data-provider-wire={link.provider.id}
+            d={path}
+            className={active ? styles.signalWire : styles.dimWire}
+            style={active ? { stroke: color } : undefined}
+          />
         })}
         {layers.levelShifter && shifter && Array.from({ length: levelShifterChipCount(outputLayouts.length, shifter) }, (_, chipIndex) => {
           const usedChannels = Math.min(shifter.channels, outputLayouts.length - (chipIndex * shifter.channels))

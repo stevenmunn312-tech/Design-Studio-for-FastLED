@@ -271,9 +271,12 @@ Not done in E1:
   cannot do, and an MCP23017 would need its pin direction changed each step.
   An IR receiver is decoded from pulse timing. A keypad on a PCF8574 is a
   common wiring and would need a scan of its own over several frames.
-- The Build Diagram lists each used pin as a fact on the expander and draws
-  no wire from the part to it. No wire type ends on another item's pad yet;
-  the contactor's labelled coil lead is the pattern to copy.
+- *(Done since.)* The Build Diagram draws a wire from the part's pad to the
+  expander's or ADC's, where the provider's part prints a pad with the chip's
+  name for the pin; otherwise the expander's facts list the line as before.
+  Wires hop the control wires they cross and change rows in corridors right
+  of the parts. The same pass fixed a part with only some lines on a provider
+  drawing its remaining controller wires to the wrong pads.
 - The expander's interrupt pins are not used; inputs are polled each frame.
 - Show and music-player builds do not read an expander.
 - The power plan does not count the expander's own draw.

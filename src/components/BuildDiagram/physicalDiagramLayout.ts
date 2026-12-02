@@ -1,5 +1,5 @@
 import type { ElectricalPlanSummary } from '../../build/power/electricalPlan'
-import { POWER_PATH_KINDS, type HardwareManifestItem } from '../../build/hardwareManifest'
+import { POWER_PATH_KINDS, type HardwareManifestItem, type HardwareProviderLine } from '../../build/hardwareManifest'
 import { fuseBlockAllocations, type FuseBlockCircuitCount } from '../../build/power/powerDistribution'
 import { partById, partPinLabelForProperty, sharedPadsAcrossBoards } from '../../build/parts/partCatalogue'
 import { levelShifterFor, type LevelShifter } from '../../state/peripherals/levelShifter'
@@ -636,9 +636,19 @@ export function peripheralSignalPadIndex(item: HardwareManifestItem, signalIndex
    * DO/DI where the module prints MISO/MOSI, an OLED prints CLK where the
    * property is called sckPin.
    */
+  const pin = item.pins[signalIndex]
+  return padIndexForLine(item, pin?.propertyKey, pin?.signalOrder ?? signalIndex)
+}
+
+/**
+ * The pad one line of a part lands on: by the part's own name for the
+ * property, else by the line's place among all the part's lines. That place
+ * is not always its index in `item.pins`: a line on a GPIO expander or an
+ * external ADC is not in `pins` at all (`HardwarePinUse.signalOrder`).
+ */
+function padIndexForLine(item: HardwareManifestItem, propertyKey: string | undefined, order: number) {
   const pads = peripheralPads(item).map((label) => label.toUpperCase())
   const partId = String(item.facts.partId ?? '')
-  const propertyKey = item.pins[signalIndex]?.propertyKey
   const cataloguedLabel = propertyKey
     ? partPinLabelForProperty(partId, propertyKey)?.toUpperCase()
     : null
@@ -646,15 +656,62 @@ export function peripheralSignalPadIndex(item: HardwareManifestItem, signalIndex
     const index = pads.indexOf(cataloguedLabel)
     if (index >= 0) return index
   }
-  const wanted = signalPadNames(item)?.[signalIndex]
+  const wanted = signalPadNames(item)?.[order]
   if (wanted) {
     const index = pads.findIndex((label) => wanted.includes(label))
     if (index >= 0) return index
   }
   // No name matched: step past the supply pad rather than landing on it.
   const power = peripheralPowerPadIndex(item)
-  const guess = signalIndex + (power === 0 ? 1 : 0)
+  const guess = order + (power === 0 ? 1 : 0)
   return Math.min(Math.max(guess, 0), pads.length - 1)
+}
+
+/**
+ * A wire between two parts: one line of a part to the pin of the GPIO expander
+ * or the ADC channel that carries it.
+ */
+export interface ProviderLink {
+  id: string
+  consumer: HardwareManifestItem
+  provider: HardwareManifestItem
+  consumerPad: number
+  providerPad: number
+  line: HardwareProviderLine
+}
+
+/**
+ * The part-to-part wires among `items`. A wire is drawn only where both parts
+ * are on the sheet and the provider's part prints a pad with the chip's own
+ * name for the pin (GPA3, P5, A0); without one there is nowhere to land it,
+ * and the expander's facts still list the line.
+ */
+export function providerLinks(items: readonly HardwareManifestItem[]): ProviderLink[] {
+  return items.flatMap((consumer) => (consumer.providerLines ?? []).flatMap((line): ProviderLink[] => {
+    const provider = items.find((item) => item.id === line.providerItemId)
+    if (!provider) return []
+    const providerPad = peripheralPads(provider).map((label) => label.toUpperCase()).indexOf(line.pinLabel.toUpperCase())
+    if (providerPad < 0) return []
+    return [{
+      id: `${consumer.id}:${line.propertyKey}`, consumer, provider,
+      consumerPad: padIndexForLine(consumer, line.propertyKey, line.order), providerPad, line,
+    }]
+  }))
+}
+
+/**
+ * Where a part-to-part wire runs between two rows of parts: the first of a fan
+ * of vertical corridors to the right of the third column, clear of the widest
+ * title a part there can carry. The sheet grows to the right to hold them
+ * (`physicalDiagramFrame`).
+ */
+export const PROVIDER_CORRIDOR_X = 1110
+export const PROVIDER_CORRIDOR_SPACING = 6
+
+/** How many part-to-part wires change rows, each needing a corridor of its own. */
+export function providerCorridorCount(items: HardwareManifestItem[]): number {
+  const rowOf = new Map(itemLayouts(items).map((layout) => [layout.item.id, layout.y]))
+  return providerLinks(items).filter((link) => rowOf.get(link.consumer.id) !== rowOf.get(link.provider.id)).length
 }
 
 /**
@@ -950,11 +1007,16 @@ export function peripheralSignalEndPoint(layout: ItemLayout, signalIndex: number
 export function peripheralApproach(layout: ItemLayout, signalIndex: number): { x: number; jogY: number } | null {
   if (receiveDivider(layout)?.signalIndex === signalIndex) return null
   if (dataPullUp(layout)?.signalIndex === signalIndex) return null
+  return padApproach(layout, peripheralSignalPadIndex(layout.item, signalIndex))
+}
+
+/** `peripheralApproach` for a pad by its index: a wire that ends on the pad itself. */
+export function padApproach(layout: ItemLayout, padIndex: number): { x: number; jogY: number } | null {
   // A leg under the part's own body is reached around the back instead: the
   // climb runs beside the picture and the jog crosses over its top.
-  const rear = peripheralRearRoute(layout, peripheralSignalPadIndex(layout.item, signalIndex))
+  const rear = peripheralRearRoute(layout, padIndex)
   if (rear) return { x: rear.x, jogY: rear.overY }
-  const end = peripheralSignalEndPoint(layout, signalIndex)
+  const end = peripheralPadPoint(layout, padIndex)
   const pads = Array.from({ length: peripheralPadCount(layout.item) }, (_, index) => peripheralPadPoint(layout, index))
   const below = pads
     .filter((pad) => Math.abs(pad.x - end.x) < 1.5 && pad.y > end.y + 1.5)
@@ -1430,6 +1492,13 @@ export function itemLayouts(items: HardwareManifestItem[]): ItemLayout[] {
     rowSignalCounts[row] = (rowSignalCounts[row] ?? 0) + item.pins.length + lineOutputs
     rowItems[row] = [...(rowItems[row] ?? []), item]
   })
+  // A part-to-part wire takes a lane under each row it has an end in.
+  const rowOfItem = new Map(slots.flatMap((item, index) => item ? [[item.id, Math.floor(index / PERIPHERALS_PER_ROW)] as const] : []))
+  for (const link of providerLinks(items)) {
+    const ends = new Set([rowOfItem.get(link.consumer.id), rowOfItem.get(link.provider.id)])
+    if (ends.has(undefined)) continue
+    for (const row of ends) rowSignalCounts[row as number] = (rowSignalCounts[row as number] ?? 0) + 1
+  }
   const rowHeights = rowSignalCounts.map((count, row) =>
     PERIPHERAL_RENDER_H + peripheralClearance(count, rowItems[row] ?? []))
   const rowOverhang = rowItems.map((row) => Math.max(

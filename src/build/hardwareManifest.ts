@@ -73,10 +73,10 @@ import {
   I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelRef, muxChannelUses,
 } from '../state/peripherals/i2cMultiplexer'
 import {
-  ADC_EXPANDER_NODE_TYPE, ADC_REFERENCE_VOLTS, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
+  ADC_EXPANDER_NODE_TYPE, ADC_REFERENCE_VOLTS, adcChannelIssues, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
 } from '../state/peripherals/adcExpander'
 import {
-  GPIO_EXPANDER_NODE_TYPE, expanderPinUses, formatGpioExpanderAddress, gpioExpanderAddress, gpioExpanderChip,
+  GPIO_EXPANDER_NODE_TYPE, expanderPinIssues, expanderPinUses, formatGpioExpanderAddress, gpioExpanderAddress, gpioExpanderChip,
 } from '../state/peripherals/gpioExpander'
 import {
   DEFAULT_LIGHT_SENSOR_PART_ID,
@@ -138,6 +138,34 @@ export interface HardwarePinUse {
   boardDefault?: boolean
   /** Reviewed physical alias when a rendered pad is not present in the map. */
   boardPinLabel?: string
+  /**
+   * This line's place among all of its part's lines, set only where it is not
+   * the line's place in the item's `pins`: an earlier line of the part is on a
+   * GPIO expander or an external ADC and so claims no controller pin. A pad
+   * found by position reads this, or a joystick with VRx on an ADC drew its
+   * VRy wire to the VRx pad.
+   */
+  signalOrder?: number
+}
+
+/**
+ * One line of a part that is wired to another part in place of the controller:
+ * a pin of a GPIO expander or a channel of an external ADC
+ * (state/peripherals/gpioExpander.ts, adcExpander.ts). The Build Diagram draws
+ * a wire for it between the two parts.
+ */
+export interface HardwareProviderLine {
+  /** The property that names the pin, as the consumer tables key it. */
+  propertyKey: string
+  /** The line's place among all of its part's lines; see `HardwarePinUse.signalOrder`. */
+  order: number
+  /** The pad the wire leaves the part from, in the part's own words. */
+  label: string
+  /** The diagram item of the expander or ADC. */
+  providerItemId: string
+  pin: number
+  /** The chip's name for that pin or channel: GPA3, P5, A0. */
+  pinLabel: string
 }
 
 export function boardPinForUse(
@@ -169,6 +197,8 @@ export interface HardwareManifestItem {
   sourceNodeType?: string
   supported: boolean
   pins: HardwarePinUse[]
+  /** This part's lines that are wired to a GPIO expander or an external ADC. */
+  providerLines?: HardwareProviderLine[]
   facts: Record<string, unknown>
   reasons?: string[]
 }
@@ -942,6 +972,71 @@ function luxChipName(device: string | undefined): string {
 function hasI2cPair(pins: readonly HardwarePinUse[], node: StudioNode): boolean {
   if (muxChannelRef(node.data.properties as Record<string, unknown>)) return true
   return pins.some((pin) => pin.propertyKey === 'sdaPin') && pins.some((pin) => pin.propertyKey === 'sclPin')
+}
+
+/**
+ * Where each of a part's lines sits among all its lines, by property, counting
+ * the ones on a provider. `collectPinUses` skips a line that names a pin on
+ * another part, so the part is walked once more with every such line standing
+ * on a controller pin; only the order of what comes back is read.
+ */
+function partLineOrders(node: StudioNode, selectedFqbn: string): Map<string, number> {
+  const properties = node.data.properties as Record<string, unknown>
+  const placed = Object.fromEntries(Object.entries(properties).map(([key, value]) => [key, isPartPinRef(value) ? 0 : value]))
+  if (Array.isArray(properties.buttons)) {
+    placed.buttons = properties.buttons.map((row) =>
+      row && typeof row === 'object' && isPartPinRef((row as { pin?: unknown }).pin) ? { ...row, pin: 0 } : row)
+  }
+  const walked = collectPinUses([{ ...node, data: { ...node.data, properties: placed } }], selectedFqbn)
+  return new Map(walked.filter((use) => use.nodeId === node.id).map((use, index) => [use.propertyKey, index]))
+}
+
+/**
+ * Record on each item the lines it has on a GPIO expander or an external ADC,
+ * and the true place of the lines it still has on the controller. Only sound
+ * references are recorded: one with a finding against it is drawn as nothing.
+ */
+function attachProviderLines(items: HardwareManifestItem[], nodes: StudioNode[], selectedFqbn: string): void {
+  const faulty = new Set([
+    ...expanderPinIssues(nodes).flatMap((issue) => issue.nodeIds.map((nodeId) => `${nodeId}:${issue.key}`)),
+    ...adcChannelIssues(nodes).flatMap((issue) => issue.nodeIds.map((nodeId) => `${nodeId}:${issue.key}`)),
+  ])
+  const chipLabels = new Map<string, readonly string[]>()
+  for (const node of nodes) {
+    const properties = node.data.properties as Record<string, unknown>
+    if (node.data.nodeType === GPIO_EXPANDER_NODE_TYPE) chipLabels.set(node.id, gpioExpanderChip(properties)?.pinLabels ?? [])
+    if (node.data.nodeType === ADC_EXPANDER_NODE_TYPE) chipLabels.set(node.id, adcExpanderChip(properties)?.channelLabels ?? [])
+  }
+  const uses = [
+    ...expanderPinUses(nodes).map((use) => ({ ...use, providerId: use.expanderId, providerKind: 'gpio-expander' })),
+    ...adcChannelUses(nodes).map((use) => ({ ...use, providerId: use.adcId, pin: use.channel, providerKind: 'adc-expander' })),
+  ].filter((use) => !faulty.has(`${use.nodeId}:${use.key}`))
+  for (const item of items) {
+    const node = nodes.find((entry) => entry.id === item.sourceNodeId)
+    const own = uses.filter((use) => use.nodeId === item.sourceNodeId)
+    if (!node || own.length === 0) continue
+    const orders = partLineOrders(node, selectedFqbn)
+    // A Button row is keyed by its place in the saved list on the provider's
+    // side and by its own id on the controller's.
+    const rows = node.data.nodeType === 'ButtonBank' ? normalizeButtonBankEntries(node.data.properties.buttons) : []
+    const orderOf = (key: string) => {
+      const row = /^buttons\[(\d+)\]\.pin$/.exec(key)
+      return orders.get(row ? `buttons.${rows[Number(row[1])]?.id}.pin` : key)
+    }
+    item.providerLines = own.flatMap((use): HardwareProviderLine[] => {
+      const order = orderOf(use.key)
+      const pinLabel = chipLabels.get(use.providerId)?.[use.pin]
+      if (order === undefined || pinLabel === undefined) return []
+      return [{
+        propertyKey: use.key, order, label: use.label,
+        providerItemId: `${use.providerKind}:${use.providerId}`, pin: use.pin, pinLabel,
+      }]
+    })
+    item.pins = item.pins.map((pin, index) => {
+      const order = orders.get(pin.propertyKey)
+      return order === undefined || order === index ? pin : { ...pin, signalOrder: order }
+    })
+  }
 }
 
 function buildPeripheralItem(node: StudioNode, kind: HardwareManifestItem['kind'], subtitle: string, pinUses: HardwarePinUse[]): HardwareManifestItem {
@@ -2129,6 +2224,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         return buildUnsupportedItem(node, pins)
     }
   }).flat()
+  attachProviderLines(items, nodes, selectedFqbn)
   // The AC side. Each switch and supply carries its bank's figures as facts,
   // so the sheet, the inspector rows and the exports quote the plan.
   const mains = planMainsBanks(nodes)

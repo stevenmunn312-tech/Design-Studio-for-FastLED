@@ -886,8 +886,9 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
     unless the caller passes `{ expanderPins: true }`. Only the ordinary
     sketch's generator and checks do.
   - What a chip's pins can do is code (`GPIO_EXPANDER_CHIPS`), not manifest
-    data. The diagram lists used pins as facts on the expander; it draws no
-    wire from the part to the expander yet.
+    data. The diagram lists used pins as facts on the expander and draws a
+    wire from the part to it; see "Wires between two parts" under Build
+    Diagram.
 - **External ADC (experimental):** the analog twin of the GPIO expander: an
   `AdcExpander` node (`src/state/peripherals/adcExpander.ts`), named by the
   same `{ part, pin }` in an analog pin property, with `pin` the channel. Only
@@ -1300,6 +1301,39 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   every part with `pads` must also have a `padHoleRadiusPx`
   entry (`peripheralPadRadius` must not fall back to the default), or a small
   board's rings get painted over.
+- **Wires between two parts.** A part's line on a GPIO expander or an external
+  ADC is drawn as a wire from the part's pad to the provider's.
+  - `buildHardwareManifest` records each such line on the part's item as
+    `providerLines` (`attachProviderLines`): the property, the chip pin and
+    its name, and the line's `order` among all the part's lines. Only a sound
+    reference is recorded. The same pass sets `signalOrder` on the lines the
+    part still has on the controller. A pad found by position must read it
+    (`padIndexForLine`), never the index in `item.pins`: a line on a provider
+    is not in `pins`, so a joystick with VRx on an ADC drew its VRy wire to
+    the VRx pad.
+  - `providerLinks` (`physicalDiagramLayout.ts`) turns them into wires. The
+    provider's pad is the one its part prints with the chip's own name for the
+    pin (GPA3, P5, A0), matched without case. A provider part that prints no
+    such pad gets no wire, and its facts still list the line: write those
+    names in `pinLabelsLeftToRight` when adding an expander or ADC part.
+  - `assignProviderLanes` (`wireRouting.ts`) gives each wire a lane below its
+    row's control lanes, counted into the row's height by `itemLayouts`. Its
+    horizontal run crosses no control wire; where it climbs to a pad it hops
+    the control lanes passing under that pad, and earlier wires of its own
+    kind (`withWireJumps`). Some crossing is topological: both ends are pads
+    on a row's bottom edge and a pad between them may be wired to the
+    controller.
+  - A wire whose parts are in different rows changes rows in a corridor of
+    its own right of the third column (`PROVIDER_CORRIDOR_X`), and
+    `physicalDiagramFrame` widens the sheet for them. The lane order within a
+    row (wires that stay, then those leaving upwards inner corridor first,
+    then those leaving downwards outer corridor first) is what keeps two of
+    these wires from crossing at the corridors; `providerWires.test.ts` holds
+    it.
+  - Each wire is also a row in the connection table, from the provider.
+  - There is no local SVG rasteriser. To see the sheet, drive the dev server
+    with the repo's Playwright: register test provider parts in the page, set
+    the graph, open Build Diagram, and screenshot the sheet's SVG at 2x.
 - A Build Diagram wire's hover tooltip names the pad printed on the *part*, not
   the controller's use label for that pin: `connection.useLabel` speaks for the
   controller (the ESP32 drives I2S data *out*), so an amplifier's data wire read

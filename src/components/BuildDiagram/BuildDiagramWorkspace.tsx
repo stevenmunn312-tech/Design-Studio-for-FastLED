@@ -45,6 +45,7 @@ import {
   DIAGRAM_LEGEND_BAND,
   diagramContentBottom,
   physicalAssemblyDiagramHeight,
+  providerCorridorCount,
 } from './physicalDiagramLayout'
 import { appendSafetyBand, inlineSvgImages } from './svgExport'
 import { panOffsetForPointerZoom } from './viewportZoom'
@@ -621,7 +622,7 @@ export default function BuildDiagramWorkspace() {
       pinLabel: boardPinLabelForUse(exactBoard, pin), useLabel: pin.label,
       boardAnchorId: boardPinForUse(exactBoard, pin)?.anchorId,
     }, index, pins.length, exactBoard).side === 'left').length
-    return physicalDiagramFrame(leftCount)
+    return physicalDiagramFrame(leftCount, providerCorridorCount(visiblePrimaryItems))
   }, [activeSection.layers.signalWires, exactBoard, visiblePrimaryItems])
   const allBounds = useMemo(() => {
     const bounds = boundsForLayouts(controllerBox, allDeviceLayouts)

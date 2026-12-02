@@ -8,6 +8,11 @@ import {
   LEVEL_SHIFTER_X,
   levelShifterChipY,
   type ItemLayout,
+  type ProviderLink,
+  PROVIDER_CORRIDOR_X,
+  PROVIDER_CORRIDOR_SPACING,
+  padApproach,
+  peripheralPadPoint,
   peripheralApproach,
   peripheralSignalEndPoint,
   peripheralLaneBase,
@@ -41,10 +46,19 @@ const RIGHT_CONTROLLER_LANE_X = 266
 const LEFT_CONTROLLER_LANE_X = CONTROLLER_SLOT_X - 8
 const CONTROLLER_LANE_SPACING = 6
 
-/** Expand the sheet to include every left-hand corridor and its hover stroke. */
-export function physicalDiagramFrame(leftLaneCount: number) {
+/** Room right of the last part-to-part corridor for its hover stroke. */
+const PROVIDER_CORRIDOR_MARGIN = 14
+
+/**
+ * Expand the sheet to include every left-hand corridor and its hover stroke,
+ * and to the right every corridor a part-to-part wire changes rows in.
+ */
+export function physicalDiagramFrame(leftLaneCount: number, providerCorridors = 0) {
   const x = Math.min(0, LEFT_CONTROLLER_LANE_X - Math.max(0, leftLaneCount - 1) * CONTROLLER_LANE_SPACING - 24)
-  return { x, width: 1120 - x }
+  const right = providerCorridors > 0
+    ? Math.max(1120, PROVIDER_CORRIDOR_X + ((providerCorridors - 1) * PROVIDER_CORRIDOR_SPACING) + PROVIDER_CORRIDOR_MARGIN)
+    : 1120
+  return { x, width: right - x }
 }
 
 /**
@@ -221,6 +235,123 @@ export function assignControlLanes(
       })
   })
   return lanes
+}
+
+/** One part-to-part wire, placed: its two ends and the lanes and corridor it runs in. */
+export interface ProviderWirePlacement {
+  consumerPad: { x: number; y: number }
+  providerPad: { x: number; y: number }
+  consumerApproach: { x: number; jogY: number } | null
+  providerApproach: { x: number; jogY: number } | null
+  consumerLaneY: number
+  /** Equal to `consumerLaneY` when both parts are in one row. */
+  providerLaneY: number
+  /** The corridor the wire changes rows in, or null when it stays in one row. */
+  corridorX: number | null
+}
+
+/**
+ * Lanes for the wires between two parts (a part's line to a GPIO expander pin
+ * or an ADC channel).
+ *
+ * They run below the row's control lanes, one lane each, so a wire's
+ * horizontal run crosses no control wire; where it climbs to a pad it crosses
+ * the control lanes that pass under that pad, and hops them (`withWireJumps`
+ * in the diagram). Some crossing is topological: both ends are pads on the
+ * bottom edge of a row, and a pad between them may be wired to the controller.
+ *
+ * A wire whose parts are in different rows takes a lane under each and joins
+ * them through a corridor right of the last column. Corridors are ranked
+ * nearest rows first, so a wire passing a row runs outside the wires that end
+ * in it, then rightmost provider pad first, so the wires fanning into one
+ * expander nest.
+ *
+ * Within a row the wires that stay in it come first, narrowest span on top so
+ * they nest. Then the wires that leave upwards, inner corridor on top; then
+ * those that leave downwards, outer corridor on top. In that order no two
+ * part-to-part wires cross where they turn into the corridors: a wire's
+ * vertical run only ever passes the ends of the lanes above or below it.
+ */
+export function assignProviderLanes(
+  peripheralLayouts: ItemLayout[],
+  connections: PhysicalDiagramConnection[],
+  links: readonly ProviderLink[],
+) {
+  const layoutOf = new Map(peripheralLayouts.map((layout) => [layout.item.id, layout]))
+  const rowItems = new Map<number, HardwareManifestItem[]>()
+  const controlCount = new Map<number, number>()
+  for (const layout of peripheralLayouts) {
+    rowItems.set(layout.y, [...(rowItems.get(layout.y) ?? []), layout.item])
+    controlCount.set(layout.y, (controlCount.get(layout.y) ?? 0)
+      + connections.filter((connection) => connection.itemId === layout.item.id).length)
+  }
+  const placed = links.flatMap((link) => {
+    const consumer = layoutOf.get(link.consumer.id)
+    const provider = layoutOf.get(link.provider.id)
+    if (!consumer || !provider) return []
+    const consumerPad = peripheralPadPoint(consumer, link.consumerPad)
+    const providerPad = peripheralPadPoint(provider, link.providerPad)
+    const consumerApproach = padApproach(consumer, link.consumerPad)
+    const providerApproach = padApproach(provider, link.providerPad)
+    return [{
+      link, consumer, provider, consumerPad, providerPad, consumerApproach, providerApproach,
+      consumerX: consumerApproach?.x ?? consumerPad.x, providerX: providerApproach?.x ?? providerPad.x,
+    }]
+  })
+  // A corridor for each wire that changes rows.
+  const corridorOf = new Map(placed
+    .filter((wire) => wire.consumer.y !== wire.provider.y)
+    .sort((a, b) => Math.abs(a.consumer.y - a.provider.y) - Math.abs(b.consumer.y - b.provider.y) || b.providerX - a.providerX)
+    .map((wire, index) => [wire.link.id, index] as const))
+  // Each row's wires with their place in its lane order: group, then key.
+  const rows = new Map<number, Array<{ id: string; group: number; key: number }>>()
+  const request = (rowTop: number, id: string, group: number, key: number) =>
+    rows.set(rowTop, [...(rows.get(rowTop) ?? []), { id, group, key }])
+  for (const wire of placed) {
+    const corridor = corridorOf.get(wire.link.id)
+    if (corridor === undefined) {
+      request(wire.consumer.y, wire.link.id, 0, Math.abs(wire.consumerX - wire.providerX))
+      continue
+    }
+    // In its lower row a wire leaves upwards; in its upper row, downwards.
+    for (const [rowTop, otherTop] of [[wire.consumer.y, wire.provider.y], [wire.provider.y, wire.consumer.y]]) {
+      if (otherTop < rowTop) request(rowTop, wire.link.id, 1, corridor)
+      else request(rowTop, wire.link.id, 2, -corridor)
+    }
+  }
+  const laneY = new Map<string, number>()
+  rows.forEach((entries, rowTop) => {
+    const first = rowTop + PERIPHERAL_RENDER_H + peripheralLaneBase(rowItems.get(rowTop) ?? [])
+      + ((controlCount.get(rowTop) ?? 0) * PERIPHERAL_LANE_SPACING)
+    entries
+      .slice()
+      .sort((a, b) => a.group - b.group || a.key - b.key)
+      .forEach((entry, index) => laneY.set(`${rowTop}:${entry.id}`, first + (index * PERIPHERAL_LANE_SPACING)))
+  })
+  const placements = new Map<string, ProviderWirePlacement>()
+  for (const wire of placed) {
+    const corridor = corridorOf.get(wire.link.id)
+    placements.set(wire.link.id, {
+      consumerPad: wire.consumerPad, providerPad: wire.providerPad,
+      consumerApproach: wire.consumerApproach, providerApproach: wire.providerApproach,
+      consumerLaneY: laneY.get(`${wire.consumer.y}:${wire.link.id}`) ?? wire.consumer.y,
+      providerLaneY: laneY.get(`${wire.provider.y}:${wire.link.id}`) ?? wire.provider.y,
+      corridorX: corridor === undefined ? null : PROVIDER_CORRIDOR_X + (corridor * PROVIDER_CORRIDOR_SPACING),
+    })
+  }
+  return placements
+}
+
+/** The path of a part-to-part wire, from the part's pad to the provider's. */
+export function routeProviderWire(wire: ProviderWirePlacement) {
+  const leave = wire.consumerApproach
+    ? `V${wire.consumerApproach.jogY}H${wire.consumerApproach.x}V${wire.consumerLaneY}`
+    : `V${wire.consumerLaneY}`
+  const across = wire.corridorX === null ? '' : `H${wire.corridorX}V${wire.providerLaneY}`
+  const arrive = wire.providerApproach
+    ? `H${wire.providerApproach.x}V${wire.providerApproach.jogY}H${wire.providerPad.x}V${wire.providerPad.y}`
+    : `H${wire.providerPad.x}V${wire.providerPad.y}`
+  return `M${wire.consumerPad.x} ${wire.consumerPad.y}${leave}${across}${arrive}`
 }
 
 /**

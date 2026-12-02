@@ -71,6 +71,10 @@ share link, migrating it where a shape has changed.
   Hardware tab, and so can the push switch of a Rotary Encoder or a Joystick.
   It needs an expander part from the parts library, and runs in an ordinary
   sketch. Experimental: no expander has been driven on the bench yet.
+- The Build Diagram draws a wire from a part to the GPIO Expander pin or ADC
+  Expander input it is on, and lists it in the connection table. A part with
+  only some lines on an expander or ADC no longer shows its other wires on
+  the wrong pads.
 - DMX Fixture: a new node that sends levels to a DMX light through the DMX
   transceiver, on an ESP32. Each input is one channel from the fixture's
   address. A fixture from the parts library names its own channels; without
