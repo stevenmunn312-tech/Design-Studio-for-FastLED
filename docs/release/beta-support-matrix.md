@@ -784,6 +784,15 @@ Unless a future row says otherwise, treat the following as experimental:
   A/B/ground run). The firmware sends the same one-wire signal either way. No
   long-run bench pass has been recorded, so the manufacturer's 1000 ft
   (304.8 m) figure is a datasheet number here, not a validated one.
+- **Colour panel on an ST7735 or a GC9A01.** Covered by unit and codegen
+  tests and by local ESP32 compiles; neither has been lit. For each: wire a
+  Clock and confirm the panel lights, colours are right (white text, not
+  tinted; red is red, not blue), nothing is mirrored, and no stray rows or
+  columns of noise show at any edge at each of the four rotations. A tint or
+  a negative is the part's `colorOrder` or `invert`; an edge of noise is its
+  offsets; a dark or dim panel is the init sequence. On the round glass note
+  which layouts lose text to the bezel. Record the board, FQBN, the exact
+  module and its `tftPanel` values.
 - **Environment Sensor on a DHT22, and 7-Segment Display on an HT16K33.**
   Covered by unit and codegen tests and by a local ESP32 compile; neither has
   been run. DHT22: with a matrix of at least 256 LEDs animating, confirm

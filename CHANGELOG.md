@@ -32,6 +32,11 @@ share link, migrating it where a shape has changed.
 - Choosing a part sets the I2C address it ships on.
 - Touch Button can read a bare electrode (wire, foil or painted pad) on an
   ESP32, S2 or S3's own touch pin, once a library part names one.
+- Colour panels on an ST7735 (the small 128x160 and 128x128 modules) or a
+  GC9A01 (the round 240x240 one) work from the parts library. A panel too
+  small for the layout its source draws is named in Graph Health; Clock, Power
+  Monitor and LED Status fit the small glass. Experimental: neither has been
+  lit on the bench yet.
 - Environment Sensor reads a DHT22 or AM2302 from the parts library, on one
   data pin in place of the I2C bus. 7-Segment Display drives an HT16K33
   four-digit I2C backpack. Experimental: neither has been run on the bench

@@ -108,6 +108,11 @@ export interface TftChip {
 export const TFT_CHIPS: Record<string, TftChip> = {
   ST7789V: { id: 'ST7789V', ramWidth: 240, ramHeight: 320 },
   ILI9341: { id: 'ILI9341', ramWidth: 240, ramHeight: 320 },
+  // The small panels: 128x160, 128x128 and 80x160 glass, each at its own
+  // offset inside this memory. Covers the ST7735S and ST7735R.
+  ST7735: { id: 'ST7735', ramWidth: 132, ramHeight: 162 },
+  // The round 240x240 panel. Covers the GC9A01A.
+  GC9A01: { id: 'GC9A01', ramWidth: 240, ramHeight: 240 },
 }
 
 /**

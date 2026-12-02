@@ -293,7 +293,7 @@ def peripheral_legs() -> list[Leg]:
     folders = {"adc-expander": "adc-expander", "bus-and-pin-chips": "bus-and-pin-chips", "buzzer": "buzzer", "cooling-fan": "cooling-fan", "darlington": "darlington", "dfplayer": "dfplayer",
                "distance": "distance-sensor", "encoder": "encoder", "environment": "environment-sensor",
                "gpio-expander": "gpio-expander", "i2c-multiplexer": "i2c-multiplexer", "ina226": "ina226", "joystick": "joystick", "keypad": "keypad", "light": "light-sensor", "more-chips": "more-chips",
-               "motion": "motion-sensor", "presence": "presence-sensor", "pwm-driver": "pwm-driver", "rtc-chips": "rtc-chips", "ssr": "ssr",
+               "motion": "motion-sensor", "presence": "presence-sensor", "pwm-driver": "pwm-driver", "rtc-chips": "rtc-chips", "small-and-round-panels": "small-and-round-panels", "ssr": "ssr",
                "temperature": "temperature-sensor", "touch-button": "touch-button", "touchpad": "touchpad",
                "vl53l0x": "vl53l0x", "vl53l1x": "vl53l1x"}
     uno = {"buzzer-passive-uno", "buzzer-passive-ir-uno"}
@@ -485,7 +485,7 @@ GENERATORS = {"display": "display", "custom-board": "custom-board", "control-gra
               "show-sequencing": "show-sequencing", "lanes": "lanes", "led-drivers": "led-drivers",
               **{family: family for family in (
                   "adc-expander", "bus-and-pin-chips", "buzzer", "cooling-fan", "darlington", "dfplayer", "distance", "encoder", "environment", "gpio-expander", "i2c-multiplexer", "ina226",
-                  "joystick", "keypad", "light", "more-chips", "motion", "presence", "pwm-driver", "rtc-chips", "ssr", "temperature",
+                  "joystick", "keypad", "light", "more-chips", "motion", "presence", "pwm-driver", "rtc-chips", "small-and-round-panels", "ssr", "temperature",
                   "touch-button", "touchpad", "vl53l0x", "vl53l1x", "nano-esp32", "wt32-eth01")}}
 
 # Kept on arduino-cli whatever else covers them: these legs exist to read RAM.

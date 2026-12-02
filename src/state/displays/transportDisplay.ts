@@ -898,6 +898,44 @@ export type TransportDisplayData =
   | { layout: 'LED Status'; data: TransportLedStatusData }
   | { layout: 'Diagnostics'; data: TransportDiagnosticsData }
 
+/** The geometry of each layout whose boxes are fixed sizes, for `transportLayoutFits`. */
+const LAYOUT_GEOMETRY: Partial<Record<TransportDisplayLayout, (width: number, height: number) => unknown>> = {
+  Waiting: transportWaitingGeometry,
+  Clock: transportClockGeometry,
+  'Now Playing': nowPlayingGeometry,
+  'Fixed Transport': fixedTransportGeometry,
+  'Show Status': showStatusGeometry,
+  'LED Status': ledStatusGeometry,
+  'Power Monitor': transportPowerGeometry,
+  Diagnostics: diagnosticsGeometry,
+}
+
+/**
+ * Whether a layout's boxes all sit on a glass of this size.
+ *
+ * The layouts were composed for 240-pixel panels, and two of them (Now
+ * Playing, Show Status) carry a picture and rows that a 128x160 or 80x160
+ * glass has no room for. One that does not fit is refused by validation, not
+ * drawn off the edge: the firmware would address rows the window does not
+ * have. Every box of the geometry is checked, so a layout that later gains a
+ * small-panel composition passes with no change here.
+ */
+export function transportLayoutFits(layout: TransportDisplayLayout, width: number, height: number): boolean {
+  const geometry = LAYOUT_GEOMETRY[layout]?.(width, height)
+  let fits = true
+  const walk = (value: unknown): void => {
+    if (!fits || !value || typeof value !== 'object') return
+    const box = value as { x?: unknown; y?: unknown; w?: unknown; h?: unknown }
+    if (typeof box.x === 'number' && typeof box.y === 'number' && typeof box.w === 'number') {
+      const h = typeof box.h === 'number' ? box.h : 0
+      if (box.x < 0 || box.y < 0 || box.w <= 0 || box.x + box.w > width || box.y + h > height) { fits = false; return }
+    }
+    for (const child of Object.values(value)) walk(child)
+  }
+  walk(geometry)
+  return fits
+}
+
 /** Render any layout onto a fresh surface for `controller` mounted at `rotation`. */
 export function renderTransportDisplay(
   controller: TftController,

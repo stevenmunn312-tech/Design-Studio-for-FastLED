@@ -401,7 +401,7 @@ One small driver per chip inside the existing node, added to that type's
 | `MotionVectorInput` | LSM6DS3, LSM6DS3TR-C, LSM6DSO, LSM6DSOX, LIS3DH, LIS2DH12 | done |
 | `RtcModule` | DS1307, PCF8523, PCF8563 | done; see below |
 | `InfoDisplay` | SSD1309 | done: driven as an SSD1306 (`OLED_DRIVEN_AS`) |
-| `TransportDisplay` | ST7735, GC9A01 | not started |
+| `TransportDisplay` | ST7735S, ST7735R, GC9A01, GC9A01A | done; see below |
 | `SegmentDisplay` | HT16K33 (four-digit I2C backpack) | done; see below |
 | `PowerMonitorInput` | INA260 | done: the INA226 driver through its 2 mΩ shunt |
 | `TouchPadInput` | CAP1188 | done |
@@ -430,6 +430,23 @@ Not done: the node is still labelled DS3231 RTC, and "Add DS3231" still adds
 the bundled DS3231. A DS1307 needs 5 V; nothing checks the part's supply rail
 against the board. A PCF8523 left in 12-hour mode by other software is read as
 24-hour until it is set here. Nothing is bench verified.
+
+The colour panels were mostly data: a chip in `TFT_CHIPS`
+(`src/state/displays/tftSurface.ts`) with its frame memory, and its power-on
+sequence in `src/codegen/displays/tftInitSequence.ts`. The glass size, its
+offset in that memory, the subpixel order, the scan direction and inversion
+are the part's `tftPanel` and `display` blocks, as for every panel.
+
+What was not data is that the fixed layouts were composed for 240-pixel
+glass. All of them fit the GC9A01's 240x240; Now Playing and Show Status do
+not fit an ST7735's 128x160. `transportLayoutFits` checks a layout's boxes
+against the glass, and Graph Health refuses one that does not fit in place of
+drawing it off the edge. Not done: small-glass compositions of those two
+layouts; anything for the round glass's corners, where a layout's corner text
+is hidden by the bezel; the 0.96-inch 80x160 glass, where fewer layouts fit;
+and Screen Design templates, which are authored 240 wide. Nothing is bench
+verified, and the GC9A01 sequence in particular is long, vendor-specific and
+unconfirmed on glass.
 
 The DHT22 and the HT16K33 each change how their part type is wired, which is
 most of the work:

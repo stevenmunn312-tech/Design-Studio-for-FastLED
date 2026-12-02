@@ -130,6 +130,12 @@ import { adcChannelIssues, adcChannelUses, adcExpanderChip, type AdcChannelIssue
 import {
   SEGMENT_I2C_ADDRESSES, formatSegmentI2cAddress, segmentControllerFor, segmentControllerIsI2c, segmentI2cAddress,
 } from '../state/displays/segmentDisplay'
+import {
+  asTransportDisplayLayout, transportLayoutFits, transportLayoutForKind, type TransportDisplayLayout,
+} from '../state/displays/transportDisplay'
+import { asTftRotation, tftRotatedSize } from '../state/displays/tftSurface'
+import { DISPLAY_SOURCE_NODE_TYPES } from '../state/displays/displaySignal'
+import { tftControllerForProps } from '../state/nodeLibrary'
 import { i2cMultiplexerChip, muxChannelIssues, muxChannelUses, type MuxChannelIssueId } from '../state/peripherals/i2cMultiplexer'
 import {
   DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineUsers,
@@ -3735,6 +3741,7 @@ export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: Studi
   const issues: GraphDiagnostic[] = [
     ...expanderPinValidationIssues(nodes, edges), ...adcChannelValidationIssues(nodes, edges), ...muxChannelValidationIssues(nodes, edges),
     ...i2cSegmentDisplayValidationIssues(nodes, edges),
+    ...tftLayoutFitValidationIssues(nodes, edges),
   ]
   // A pin on a GPIO expander or an external ADC is judged above, with what is wrong with it.
   const onExpander = new Set([...expanderPinUses(nodes), ...adcChannelUses(nodes)].map((use) => `${use.nodeId}:${use.key}`))
@@ -3762,6 +3769,39 @@ export function unresolvedPartValidationIssues(nodes: StudioNode[], edges: Studi
 
 export function findUnresolvedPartErrors(nodes: StudioNode[], edges: StudioEdge[] = []): string[] {
   return unresolvedPartValidationIssues(nodes, edges).map(validationIssueMessage)
+}
+
+/**
+ * A colour panel whose glass is too small for the layout its source draws. The
+ * fixed layouts were composed for 240-pixel panels; Now Playing and Show
+ * Status do not fit a 128x160 or 80x160 glass, and drawing one anyway would
+ * address rows the panel does not have. A panel showing a Screen Design draws
+ * that instead and is not judged here.
+ */
+export function tftLayoutFitValidationIssues(nodes: readonly StudioNode[], edges: readonly StudioEdge[]): GraphDiagnostic[] {
+  const issues: GraphDiagnostic[] = []
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  for (const panel of nodes.filter((node) => node.data.nodeType === 'TransportDisplay')) {
+    const props = panel.data.properties as Record<string, unknown>
+    const controller = tftControllerForProps(props)
+    if (!controller || shownDesignId(props) !== '') continue
+    const wire = edges.find((edge) => edge.target === panel.id && edge.targetHandle === 'display')
+    const source = wire ? byId.get(wire.source) : undefined
+    const kind = source ? DISPLAY_SOURCE_NODE_TYPES[source.data.nodeType] : undefined
+    const layout: TransportDisplayLayout = asTransportDisplayLayout(props.tftLayout) === 'Diagnostics'
+      ? 'Diagnostics'
+      : (kind ? transportLayoutForKind(kind, props.tftLayout) : null) ?? 'Waiting'
+    const size = tftRotatedSize(controller, asTftRotation(props.tftRotation))
+    if (transportLayoutFits(layout, size.width, size.height)) continue
+    issues.push({
+      id: `${panel.id}-tft-layout-fit`, severity: 'error', category: 'connection',
+      title: `${nodeLabel(panel)} is too small for ${layout}`,
+      message: `${layout} needs more room than this ${size.width}x${size.height} panel has, so part of it would be drawn off the glass.`,
+      fix: 'Wire a Clock, a Power Monitor or an LED output to it, turn the panel the other way, or draw a Screen Design made for its size.',
+      nodeIds: [panel.id], nodeLabel: nodeLabel(panel), propertyKey: 'tftLayout',
+    })
+  }
+  return issues
 }
 
 /**

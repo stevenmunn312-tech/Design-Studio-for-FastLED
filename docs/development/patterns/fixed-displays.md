@@ -515,3 +515,14 @@ and touch transaction boundaries; physical coexistence still needs a bench run.
   fits everything, but WAITING's string is fixed and known ahead of time, so
   sizing it to fit is correct where sizing an artist name to fit would hide real
   overflow.
+
+## Layouts and small glass
+
+The colour layouts in `src/state/displays/transportDisplay.ts` were composed
+for 240-pixel panels. A panel may now be smaller (an ST7735 is 128x160), so a
+layout is not assumed to fit: `transportLayoutFits(layout, width, height)`
+walks the layout's geometry and `tftLayoutFitValidationIssues` in
+`validateGraph.ts` refuses one whose boxes leave the glass. A new layout
+needs its geometry function in `LAYOUT_GEOMETRY` there, or it is never
+checked. To make a layout work on small glass, give its geometry function a
+composition for that size; the check then passes with no other change.

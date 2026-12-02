@@ -141,7 +141,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   type({ nodeType: 'InfoDisplay', block: 'display', deviceField: 'controller', devices: ['SSD1306', 'SH1106G', 'SSD1309'], downloadable: true }),
   // The chips are the ones with a register sequence in `tftInitSequence`; the module's colour order,
   // scan direction, inversion, window offsets and glass size are its `tftPanel` and `display` blocks.
-  type({ nodeType: 'TransportDisplay', block: 'display', requiredBlocks: ['tftPanel'], deviceField: 'controller', devices: ['ST7789V', 'ILI9341'], downloadable: true }),
+  type({ nodeType: 'TransportDisplay', block: 'display', requiredBlocks: ['tftPanel'], deviceField: 'controller', devices: ['ST7789V', 'ILI9341', 'ST7735S', 'ST7735R', 'GC9A01', 'GC9A01A'], downloadable: true }),
   type({ nodeType: 'SegmentDisplay', block: 'display', deviceField: 'controller', devices: ['TM1637', 'MAX7219', 'HT16K33'], downloadable: true }),
   // Audio. The chips are the ones the type's code can drive: the microphone's
   // FastLED factories and the app's SPH0645 adapter, the PCM1802 receive path, and the
