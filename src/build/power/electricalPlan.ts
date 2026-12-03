@@ -27,7 +27,7 @@ import {
 import { batteryOutputConverterSpec, batteryModuleSpec, protectionPads } from '../../state/peripherals/battery'
 import { batterySourceFor, planBattery, type BatteryPlan } from './batteryPlan'
 import { planProtectedSwitches } from './protectedSwitchPlan'
-import { planPwmLoads } from './pwmLoadPlan'
+import { planPwmLoads, stripDrawsBySupply } from './pwmLoadPlan'
 import { buttonLampRecommendations } from './buttonLampPlan'
 import {
   planSourceLabel,
@@ -166,6 +166,12 @@ export interface SupplyRecommendation {
    * supply's recommendation but not to the trunk.
    */
   controllerInputMa?: number
+  /**
+   * Plain LED strips on this zone's own supply (a Power Switch's, by Powered
+   * by), every channel full. Each takes its own fused lead at the supply
+   * terminal, so it is not on the trunk; the LEDs' cap leaves room for it.
+   */
+  stripLoadMa?: number
   /**
    * The user's own supply for this zone. A zone never mixes supplies: two
    * supplies on one zone would be paralleled through its trunk.
@@ -1285,10 +1291,21 @@ export function calculateElectricalPlan(
   const directOnSource = source?.ownedSupply
     ? (totals?.supplies ?? []).filter((supply) => !supply.converter && supply.ownedSupply?.itemId === source.ownedSupply!.itemId)
     : []
-  const sourceDrawMa = (source?.designCurrentMa ?? 0) + directOnSource.reduce((sum, supply) => sum + supply.designCurrentMa, 0)
+  // Plain strips named on a bench supply (pwmLoadPlan.ts): on one of its LED
+  // zones, and on the converters' source when it is that supply.
+  const stripDraws = stripDrawsBySupply(manifest)
+  for (const [supplyItemId, strips] of stripDraws) {
+    const zone = (totals?.supplies ?? []).find((supply) => !supply.converter && supply.ownedSupply?.itemId === supplyItemId)
+    if (zone) zone.stripLoadMa = strips.drawMa
+  }
+  const stripsOnSource = source?.ownedSupply ? stripDraws.get(source.ownedSupply.itemId) : undefined
+  const sourceDrawMa = (source?.designCurrentMa ?? 0)
+    + directOnSource.reduce((sum, supply) => sum + supply.designCurrentMa, 0)
+    + (stripsOnSource?.drawMa ?? 0)
   if (source?.ownedSupply && source.ownedSupply.voltage === source.voltage && sourceDrawMa > source.ownedSupply.ratedCurrentMa) {
-    const loads = directOnSource.length > 0
-      ? `The converters and ${directOnSource.flatMap((supply) => supply.outputTitles).join(', ')} draw`
+    const beside = [...directOnSource.flatMap((supply) => supply.outputTitles), ...(stripsOnSource?.titles.map((title) => `${title}'s strip`) ?? [])]
+    const loads = beside.length > 0
+      ? `The converters and ${beside.join(', ')} draw`
       : 'The converters draw'
     warnings.push({
       id: `${source.ownedSupply.itemId}:source-undersized`,

@@ -11,6 +11,10 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- A Power Switch's plain LED strip can share a supply on the bench: choose it
+  under Strip powered by. The Build Diagram and Graph Health check the strip
+  against that supply, and the LEDs' default power cap leaves room for the
+  strip on it. Left at Its own supply, nothing changes.
 - A build can mix LED rails around converters. Each LED output runs from the
   converter that makes its voltage, or straight from its own supply when none
   does: a 24 V strip on a 24 V supply beside 5 V pixels behind a 24 V to 5 V

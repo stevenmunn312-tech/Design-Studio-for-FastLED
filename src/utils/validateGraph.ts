@@ -146,8 +146,9 @@ import {
 import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from '../state/peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import {
-  PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, powerSwitchLoad, pwmLoadIssues, pwmLoadPartId,
+  PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, PWM_LOAD_SUPPLY_PROPERTY, powerSwitchLoad, pwmLoadIssues, pwmLoadPartId, pwmLoadSupplyIssues,
 } from '../state/peripherals/pwmLedLoad'
+import { powerSupplyName, powerSupplyRating, stripSupplyFor } from '../state/peripherals/powerSupply'
 import {
   environmentAddress, environmentAddressOptions, environmentMeasures, environmentSensorSpec, environmentTransport, formatEnvironmentAddress,
 } from '../state/peripherals/environmentSensor'
@@ -2566,6 +2567,19 @@ export function protectedSwitchValidationIssues(nodes: StudioNode[], edges: Stud
           title: finding.title, message: finding.detail, fix: finding.fix,
           nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: finding.id === 'board' ? PWM_LOAD_PART_PROPERTY : PWM_LOAD_LENGTH_PROPERTY,
         })
+      }
+      // The bench supply it shares, when it names one (Powered by).
+      const supply = stripSupplyFor(nodes, props)
+      if (supply) {
+        const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
+        const shared = { name: powerSupplyName(nodes, supply), voltage: rating.voltage, ratedCurrentMa: Math.round(rating.ratedCurrentA * 1000) }
+        for (const finding of pwmLoadSupplyIssues(strip, shared)) {
+          issues.push({
+            id: `${node.id}-strip-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
+            title: finding.title, message: finding.detail, fix: finding.fix,
+            nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_LOAD_SUPPLY_PROPERTY,
+          })
+        }
       }
     } else if (pwmLoadPartId(props) !== '') {
       issues.push({

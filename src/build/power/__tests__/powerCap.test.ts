@@ -81,8 +81,8 @@ describe('default power cap', () => {
 
   it('reads mixed rails as watts, and one rail as amps', () => {
     const mixed = [
-      { nodeId: 'five', name: '5 V PSU', voltage: 5, ratingMa: 10000, fullWhiteMa: 15360 },
-      { nodeId: 'day', name: '24 V PSU', voltage: 24, ratingMa: 5000, fullWhiteMa: 6000 },
+      { nodeId: 'five', name: '5 V PSU', voltage: 5, ratingMa: 10000, fullWhiteMa: 15360, stripMa: 0 },
+      { nodeId: 'day', name: '24 V PSU', voltage: 24, ratingMa: 5000, fullWhiteMa: 6000, stripMa: 0 },
     ]
     // Full white: 15.36 A at 5 V plus 6 A at 24 V (28.8 A at 5 V) is 44.16 A at 5 V.
     const coverage = supplyCoverage(mixed, 44160, 'esp32', 5)!

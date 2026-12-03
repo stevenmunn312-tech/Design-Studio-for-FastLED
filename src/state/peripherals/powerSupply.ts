@@ -108,3 +108,16 @@ export function supplyForLoad<T extends NodeLike>(
   const supplies = powerSupplies(nodes)
   return supplies.find((supply) => supply.id === loadProps.poweredBy) ?? supplies[0]
 }
+
+/**
+ * The bench supply a plain LED strip on a Power Switch runs from: only the one
+ * its `poweredBy` names. Unlike an LED output it has no default: a strip that
+ * names none has its own supply, off the bench, as it always had.
+ */
+export function stripSupplyFor<T extends NodeLike>(
+  nodes: readonly T[],
+  switchProps: Record<string, unknown>,
+): T | undefined {
+  const id = typeof switchProps.poweredBy === 'string' ? switchProps.poweredBy : ''
+  return id ? powerSupplies(nodes).find((supply) => supply.id === id) : undefined
+}

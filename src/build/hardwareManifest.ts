@@ -54,7 +54,7 @@ import {
 } from '../state/peripherals/pwmDriver'
 import { DARLINGTON_PART_ID, darlingtonPinKeys, darlingtonSpec } from '../state/peripherals/darlingtonDriver'
 import { PD_TRIGGER_PART_ID, converterSourceFor, pdTriggerSpec, pdTriggerVoltage } from '../state/peripherals/pdTrigger'
-import { POWER_SUPPLY_NODE_TYPE, powerSupplyName, powerSupplyRating, powerSupplyRatingLabel, supplyForLoad } from '../state/peripherals/powerSupply'
+import { POWER_SUPPLY_NODE_TYPE, powerSupplyName, powerSupplyRating, powerSupplyRatingLabel, stripSupplyFor, supplyForLoad } from '../state/peripherals/powerSupply'
 import { CONTACTOR_NODE_TYPE, DEFAULT_CONTACTOR_PART_ID } from '../state/peripherals/contactor'
 import { formatAmps as formatMainsAmps, mainsCircuitStatement, planMainsBanks, type MainsBank, type MainsPlan } from './power/mainsBanks'
 import { DEFAULT_POWER_MONITOR_PART_ID, formatI2cAddress, powerMonitorAddress, powerMonitorSpec } from '../state/peripherals/powerMonitor'
@@ -1772,6 +1772,11 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
               strip: `${strip.lengthM} m of ${strip.label}`,
               stripRail: `${strip.volts} V`,
               stripDraw: `${strip.amps.toFixed(1)} A at full brightness (${Math.round(strip.watts)} W), ${strip.channelAmps.toFixed(1)} A a channel`,
+              // The bench supply it shares (Powered by); none means its own supply.
+              ...((() => {
+                const supply = stripSupplyFor(nodes, props)
+                return supply ? { stripSupplyItemId: `power-supply:${supply.id}` } : {}
+              })()),
             } : {}),
           },
           reasons: wired

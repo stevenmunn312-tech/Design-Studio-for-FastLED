@@ -207,9 +207,10 @@ node names it in `loadPartId` with the length fitted in `loadLengthM`
 
 Not done:
 
-- The strip is advice beside the LED zones, not a zone. A supply the user
-  enters is not checked against it, and a strip sharing the LED supply is not
-  added to that supply's load.
+- *(Done.)* The strip is still advice beside the LED zones, not a zone, but
+  it can share a bench supply: Strip powered by (`poweredBy`, empty is its
+  own supply) checks it against that supply and takes its draw off what the
+  LEDs' cap gets there.
 - A strip's current is split evenly between its channels. A strip whose white
   draws more than a colour needs watts for each channel.
 - `PwmDriverOutput` (PCA9685) and `DarlingtonDriverOutput` cannot name a strip.

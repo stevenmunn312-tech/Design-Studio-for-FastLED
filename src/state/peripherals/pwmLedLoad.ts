@@ -19,6 +19,8 @@ import { powerSwitchChannelCount, powerSwitchOffersRgb, powerSwitchSpec, protect
 export const PWM_LOAD_PART_PROPERTY = 'loadPartId'
 export const PWM_LOAD_LENGTH_PROPERTY = 'loadLengthM'
 export const PWM_LOAD_LENGTH_DEFAULT_M = 1
+/** The bench supply the strip shares; empty is its own supply (`stripSupplyFor`). */
+export const PWM_LOAD_SUPPLY_PROPERTY = 'poweredBy'
 export const PWM_LOAD_LENGTH_M = { min: 0.1, max: 50, step: 0.1 } as const
 
 /** The facts of a strip part, or null for a part that carries no such block. */
@@ -94,7 +96,7 @@ export function powerSwitchLoad(properties: Record<string, unknown>): PwmLedLoad
 }
 
 export interface PwmLoadIssue {
-  id: 'board' | 'voltage' | 'current' | 'run'
+  id: 'board' | 'voltage' | 'current' | 'run' | 'supply-voltage' | 'supply-current'
   blocking: boolean
   title: string
   detail: string
@@ -102,6 +104,39 @@ export interface PwmLoadIssue {
 }
 
 const amps = (value: number) => `${(Math.round(value * 10) / 10).toFixed(1)} A`
+
+/** A bench supply as the strip checks see it. */
+export interface PwmLoadSupply {
+  name: string
+  voltage: number
+  ratedCurrentMa: number
+}
+
+/**
+ * What is wrong with a strip on the bench supply it names (Powered by): the
+ * supply's voltage against the strip's, and the strip alone against the
+ * supply's rating. LEDs sharing that supply are the power cap's to keep
+ * inside what the strip leaves (`supplySegments`). One list for Graph Health
+ * and the electrical plan.
+ */
+export function pwmLoadSupplyIssues(load: PwmLedLoad, supply: PwmLoadSupply): PwmLoadIssue[] {
+  if (supply.voltage !== load.volts) {
+    return [{
+      id: 'supply-voltage', blocking: true,
+      title: `The strip cannot run from ${supply.name}`,
+      detail: `${load.label} runs from ${load.volts} V, and ${supply.name} is a ${Number(supply.voltage.toFixed(2))} V supply. ${load.volts > supply.voltage ? 'The strip will not light.' : 'That voltage can damage the strip.'}`,
+      fix: `Power the strip from a ${load.volts} V supply under Powered by, or give it its own supply.`,
+    }]
+  }
+  const drawMa = load.amps * 1000
+  if (drawMa <= supply.ratedCurrentMa) return []
+  return [{
+    id: 'supply-current', blocking: false,
+    title: `The strip draws more than ${supply.name} supplies`,
+    detail: `${load.lengthM} m of ${load.label} draws ${amps(load.amps)} with every channel full, and ${supply.name} is rated ${amps(supply.ratedCurrentMa / 1000)}. Nothing limits the strip's current, so the supply is overloaded whenever the strip is bright.`,
+    fix: `Use a ${load.volts} V supply rated for the strip, fit a shorter strip, or give it its own supply.`,
+  }]
+}
 
 /**
  * What is wrong with a strip on this switch board. One list, read by Graph

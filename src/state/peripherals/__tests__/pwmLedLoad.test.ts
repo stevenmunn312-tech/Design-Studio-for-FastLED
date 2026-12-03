@@ -18,7 +18,9 @@ import { protectedSwitchValidationIssues } from '../../../utils/validateGraph'
 import { useGraphStore, type StudioNode } from '../../graphStore'
 import { isPropertyEnabled, libraryDefaults, NODE_LIBRARY, propertyOptions, selectOptionLabel } from '../../nodeLibrary'
 import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../player/buttonBank'
-import { powerSwitchLoad, pwmLoadFitsSwitch, pwmLoadIssues, pwmLoadOptions, pwmLoadType } from '../pwmLedLoad'
+import { powerSwitchLoad, pwmLoadFitsSwitch, pwmLoadIssues, pwmLoadOptions, pwmLoadSupplyIssues, pwmLoadType } from '../pwmLedLoad'
+import { stripSupplyFor } from '../powerSupply'
+import { ledSupplyRatingMa, supplyCoverage, supplyCoverageSentences, supplySegments } from '../../../build/power/powerCap'
 
 afterEach(() => resetRegisteredPartsForTests())
 
@@ -239,5 +241,73 @@ describe('the plan and Graph Health for a strip', () => {
       [{ id: 'e', source: 'button', sourceHandle: FIRST_BUTTON_HANDLE, target: 'sw', targetHandle: 'on' }] as never,
     )
     expect(sketch({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })).toBe(sketch({}))
+  })
+})
+
+describe('a strip on a bench supply', () => {
+  const switchNode = (extra: Record<string, unknown>) =>
+    node('sw', 'PowerSwitchOutput', { partId: FOUR_CHANNEL, signalPin: 4, signal2Pin: 5, signal3Pin: 6, signal4Pin: 7, loadType: 'rgb', loadPartId: 'test-rgb-strip-12v', loadLengthM: 5, ...extra })
+  const supply = (voltage: number, ratedCurrentA: number) => node('psu', 'PowerSupply', { voltage, ratedCurrentA })
+  /** 60 WS2815 pixels on the same 12 V supply: 1.5 A at full white. */
+  const leds = () => node('out', 'MatrixOutput', { form: 'strip', ledCount: 60, chipset: 'WS2815', dataPin: 14, poweredBy: 'psu' })
+
+  it('keeps its own supply unless it names one, as it always had', () => {
+    registerParts(ALL, 'downloaded')
+    const own = switchNode({})
+    const nodes = [board(), supply(12, 20), leds(), own]
+    expect(stripSupplyFor(nodes, own.data.properties)).toBeUndefined()
+    expect(supplySegments(nodes).map((segment) => segment.stripMa)).toEqual([0])
+    const { manifest, plan } = planFor(nodes.slice(1))
+    expect(manifest.items.find((entry) => entry.kind === 'power-switch-output')!.facts).not.toHaveProperty('stripSupplyItemId')
+    expect(plan.recommendations.join('\n')).toContain('is not counted with theirs')
+  })
+
+  it('shares a supply it names: checked against it, and the LEDs\' cap leaves its draw spare', () => {
+    registerParts(ALL, 'downloaded')
+    const nodes = [board(), supply(12, 20), leds(), switchNode({ poweredBy: 'psu' })]
+    const { manifest, plan } = planFor(nodes.slice(1))
+    expect(manifest.items.find((entry) => entry.kind === 'power-switch-output')!.facts).toMatchObject({ stripSupplyItemId: 'power-supply:psu' })
+    expect(plan.blockers.filter((issue) => issue.id.includes(':strip-'))).toEqual([])
+    expect(plan.warnings.filter((issue) => issue.id.includes(':strip-'))).toEqual([])
+    expect(plan.recommendations.join('\n')).toMatch(/draws 6 A at 12 V with every channel full \(72 W\)\. Take it from Power Supply at the supply terminal, through a \d+ A fuse/)
+    expect(plan.totals!.supplies.find((zone) => zone.ownedSupply?.itemId === 'power-supply:psu')?.stripLoadMa).toBe(6000)
+    // 20 A less the strip's 6 A is what the LEDs and their default cap get.
+    expect(supplySegments(nodes)).toEqual([expect.objectContaining({ ratingMa: 20000, stripMa: 6000 })])
+    expect(ledSupplyRatingMa(nodes)).toBe(14000)
+    const coverage = supplyCoverage(supplySegments(nodes), 1500, 'esp32', 12)!
+    expect(supplyCoverageSentences(coverage).allows).toBe('Your 20 A supply, less 6 A for the LED strip on it, covers full white.')
+  })
+
+  it('refuses a supply at another voltage, in the plan and Graph Health', () => {
+    registerParts(ALL, 'downloaded')
+    const strip = switchNode({ poweredBy: 'psu' })
+    const nodes = [board(), supply(24, 20), strip]
+    const { plan } = planFor(nodes.slice(1))
+    expect(plan.blockers.map((issue) => issue.id)).toContain('power-switch-output:sw:strip-supply-voltage')
+    const health = protectedSwitchValidationIssues(nodes, [], S3).find((issue) => issue.id === 'sw-strip-supply-voltage')
+    expect(health).toMatchObject({ severity: 'error', propertyKey: 'poweredBy' })
+    expect(health?.message).toContain('That voltage can damage the strip')
+  })
+
+  it('warns when the strip alone draws more than the supply it names', () => {
+    registerParts(ALL, 'downloaded')
+    const nodes = [board(), supply(12, 5), switchNode({ poweredBy: 'psu' })]
+    expect(planFor(nodes.slice(1)).plan.warnings.map((issue) => issue.id)).toContain('power-switch-output:sw:strip-supply-current')
+    expect(protectedSwitchValidationIssues(nodes, [], S3).find((issue) => issue.id === 'sw-strip-supply-current'))
+      .toMatchObject({ severity: 'warning', propertyKey: 'poweredBy' })
+    const load = powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!
+    expect(pwmLoadSupplyIssues(load, { name: 'psu', voltage: 12, ratedCurrentMa: 6000 })).toEqual([])
+  })
+
+  it('counts a strip on the converters\' source with them', () => {
+    registerParts(ALL, 'downloaded')
+    const { plan } = planFor([
+      supply(24, 5),
+      node('buck', 'PowerConverter', { partId: 'mean-well-sd-100b-5', sourceVoltage: 24 }),
+      node('out', 'MatrixOutput', { form: 'matrix', width: 8, height: 8, chipset: 'WS2812B', dataPin: 14, poweredBy: 'psu' }),
+      switchNode({ loadType: 'channels', loadPartId: 'test-rgbw-strip-24v', poweredBy: 'psu' }),
+    ])
+    const warning = plan.warnings.find((issue) => issue.id === 'power-supply:psu:source-undersized')
+    expect(warning?.detail).toMatch(/^The converters and .*'s strip draw up to /)
   })
 })

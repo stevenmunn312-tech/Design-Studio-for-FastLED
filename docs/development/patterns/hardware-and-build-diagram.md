@@ -1532,6 +1532,14 @@ it and `partOrigin(id)` says where a part came from.
   named in `ACCESSORY_PART_PROPERTIES` (`signedParts.ts`) so a save carries it. A module that
   both `powerSwitch.ts` and the strip code need goes in `pwmLedLoad.ts`, which imports
   `powerSwitch.ts` and never the reverse.
+  A strip has its own off-bench supply unless its `poweredBy` names a bench
+  supply (`stripSupplyFor`, no fallback to the first supply, unlike an LED
+  output's `supplyForLoad`). A named supply is checked by `pwmLoadSupplyIssues`
+  (voltage blocks; the strip alone over the rating warns), and its draw is
+  carried: `SupplySegment.stripMa` takes it off the rating the LEDs and their
+  default cap get, the plan's owned zone gets `stripLoadMa` (not on the trunk:
+  the strip has its own fused lead at the supply terminal) and the converters'
+  source check adds it (`stripDrawsBySupply`).
 - **`touch` is a pin capability, never assumed.** `boardPins({ touch })` lists the chip's own
   touch pads (ESP32, S2, S3 only); `pinSupports` and `pinCan` answer false for a pin with no
   capability list, unlike the digital roles. A Touch Button part carries `touchSensor` (a

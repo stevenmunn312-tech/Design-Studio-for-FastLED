@@ -332,6 +332,26 @@ describe('HardwarePartBody', () => {
     expect(useGraphStore.getState().nodes[0].data.properties.poweredBy).toBe('p2')
   })
 
+  it('asks which supply a Power Switch strip runs from once it names a strip, starting from its own', () => {
+    const studio = (id: string, nodeType: string, properties: Record<string, unknown>, label: string) => ({
+      id, type: 'studioNode', position: { x: 0, y: 0 },
+      data: { label, nodeType, category: 'output', properties, inputs: [], outputs: [] },
+    })
+    const psu = studio('p1', 'PowerSupply', { voltage: 12, ratedCurrentA: 10 }, 'Desk PSU')
+    useGraphStore.setState({ nodes: [studio('sw', 'PowerSwitchOutput', {}, 'Power Switch'), psu] as never[], edges: [] as never[] })
+    const bare = render(<HardwarePartBody nodeId="sw" nodeType="PowerSwitchOutput" />)
+    expect(bare.queryByLabelText('Strip powered by')).toBeNull()
+    bare.unmount()
+
+    useGraphStore.setState({ nodes: [studio('sw', 'PowerSwitchOutput', { loadPartId: 'some-strip' }, 'Power Switch'), psu] as never[] })
+    const view = render(<HardwarePartBody nodeId="sw" nodeType="PowerSwitchOutput" />)
+    const picker = view.getByLabelText('Strip powered by') as HTMLSelectElement
+    expect(picker.value).toBe('')
+    expect(view.getByText('Its own supply')).toBeTruthy()
+    fireEvent.change(picker, { target: { value: 'p1' } })
+    expect(useGraphStore.getState().nodes[0].data.properties.poweredBy).toBe('p1')
+  })
+
   it('states the wattage of a supply beside its typed rating', () => {
     setPart('PowerSupply')
     const view = render(<HardwarePartBody nodeId="part" nodeType="PowerSupply" />)
