@@ -188,7 +188,7 @@ block: `channels` (r, g, b first, then w, or cw and ww), `supplyVolts`,
 `wattsPerMeter`, and optional `channelWattsPerMeter`, `cutMm` and `maxRunM`. It is filed under
 `PowerSwitchOutput` as an accessory, the way `levelShifter` is under
 `MatrixOutput`, is never offered as a board, and is manifest format 2. The
-node names it in `loadPartId` with the length fitted in `loadLengthM`
+node lists it in `strips` with the length fitted
 (`src/state/peripherals/pwmLedLoad.ts`).
 
 - The strip's leads take the board's channels in order, so no new load type
@@ -217,13 +217,17 @@ Not done:
   check and the length that fits read the heaviest lead; the supply still
   sees `wattsPerMeter`, every channel on.
 - *(Done on the PWM Driver.)* A PCA9685 names a strip the same way, plus the
-  channel its first lead takes (`loadFirstChannel`). Its outputs are logic
+  channel its first lead takes (`firstChannel`). Its outputs are logic
   level, so the plan names a logic-level N-MOSFET a lead, rated twice the
   heaviest lead's current and the rail, with a gate pull-down and a heatsink
   past 5 A; the check is only that the leads fit the channels. It shares a
   bench supply like a Power Switch strip. `DarlingtonDriverOutput` (ULN2803,
   on/off, 500 mA) is left out on purpose: it cannot dim.
-- One strip to a node. Two strips on one four-channel board need two nodes.
+- *(Done.)* A node carries a list of strips. A Power Switch's fill its
+  channels in order, a colour strip first, on one rail and one `poweredBy`;
+  leads past the last channel block. A PCA9685's each name their first
+  channel and their own supply, and no two may share a channel. A bench
+  supply's current is checked once across every strip on it.
 - No strip part is published: the first needs assets.
 
 ### E. Pin providers

@@ -6,7 +6,8 @@ import { useGraphStore } from '../../../../state/graphStore'
 import { NODE_LIBRARY } from '../../../../state/nodeLibrary'
 import { isHardwareOnlyNodeType } from '../../../../build/hardware'
 import { partOptionProperty } from '../../../../build/parts/partOptions'
-import { PART_CATALOGUE } from '../../../../build/parts/partCatalogue'
+import { PART_CATALOGUE, registerParts, resetRegisteredPartsForTests } from '../../../../build/parts/partCatalogue'
+import { PART_MANIFEST_VERSION } from '../../../../build/parts/manifest/vocabulary'
 import { useUploadStore } from '../../../../state/upload/uploadStore'
 
 function setPart(nodeType: string) {
@@ -332,31 +333,51 @@ describe('HardwarePartBody', () => {
     expect(useGraphStore.getState().nodes[0].data.properties.poweredBy).toBe('p2')
   })
 
-  it('asks which supply a Power Switch strip runs from once it names a strip, starting from its own', () => {
+  it('edits a switch or driver\'s strips as a list, with the supplies they run from', () => {
+    registerParts([{
+      manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId: 'test-white-12v', label: 'Test white', partTypes: ['PowerSwitchOutput'],
+      categories: [], verification: 'reviewed', sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+      dimensionsMm: { width: 100, height: 10 }, supplyRail: 'none', pwmLedLoad: { channels: ['w'], supplyVolts: 12, wattsPerMeter: 9.6 },
+    } as never], 'downloaded')
     const studio = (id: string, nodeType: string, properties: Record<string, unknown>, label: string) => ({
       id, type: 'studioNode', position: { x: 0, y: 0 },
       data: { label, nodeType, category: 'output', properties, inputs: [], outputs: [] },
     })
     const psu = studio('p1', 'PowerSupply', { voltage: 12, ratedCurrentA: 10 }, 'Desk PSU')
-    useGraphStore.setState({ nodes: [studio('sw', 'PowerSwitchOutput', {}, 'Power Switch'), psu] as never[], edges: [] as never[] })
-    const bare = render(<HardwarePartBody nodeId="sw" nodeType="PowerSwitchOutput" />)
-    expect(bare.queryByLabelText('Strip powered by')).toBeNull()
-    bare.unmount()
+    const props = () => useGraphStore.getState().nodes[0].data.properties
+    try {
+      useGraphStore.setState({ nodes: [studio('sw', 'PowerSwitchOutput', {}, 'Power Switch'), psu] as never[], edges: [] as never[] })
+      const view = render(<HardwarePartBody nodeId="sw" nodeType="PowerSwitchOutput" />)
+      expect(view.getByText('No strip is stated.')).toBeTruthy()
+      // The board's one supply is asked once there is a strip.
+      expect(view.queryByLabelText('Strips powered by')).toBeNull()
+      fireEvent.click(view.getByText('Add strip'))
+      expect(props().strips).toEqual([{ partId: 'test-white-12v', lengthM: 1 }])
+      expect(view.getByText('On channel 1.')).toBeTruthy()
+      const picker = view.getByLabelText('Strips powered by') as HTMLSelectElement
+      expect(picker.value).toBe('')
+      fireEvent.change(picker, { target: { value: 'p1' } })
+      expect(props().poweredBy).toBe('p1')
+      fireEvent.click(view.getByLabelText('Remove Strip 1'))
+      expect(props().strips).toEqual([])
+      view.unmount()
 
-    useGraphStore.setState({ nodes: [studio('sw', 'PowerSwitchOutput', { loadPartId: 'some-strip' }, 'Power Switch'), psu] as never[] })
-    const view = render(<HardwarePartBody nodeId="sw" nodeType="PowerSwitchOutput" />)
-    const picker = view.getByLabelText('Strip powered by') as HTMLSelectElement
-    expect(picker.value).toBe('')
-    expect(view.getByText('Its own supply')).toBeTruthy()
-    fireEvent.change(picker, { target: { value: 'p1' } })
-    expect(useGraphStore.getState().nodes[0].data.properties.poweredBy).toBe('p1')
-    view.unmount()
-
-    // A PWM Driver's strip asks the same.
-    useGraphStore.setState({ nodes: [studio('drv', 'PwmDriverOutput', { loadPartId: 'some-strip' }, 'PWM Driver'), psu] as never[] })
-    const driver = render(<HardwarePartBody nodeId="drv" nodeType="PwmDriverOutput" />)
-    fireEvent.change(driver.getByLabelText('Strip powered by'), { target: { value: 'p1' } })
-    expect(useGraphStore.getState().nodes[0].data.properties.poweredBy).toBe('p1')
+      // A driver's strips each name their first channel and supply; a new one starts after the last.
+      useGraphStore.setState({ nodes: [studio('drv', 'PwmDriverOutput', {}, 'PWM Driver'), psu] as never[] })
+      const driver = render(<HardwarePartBody nodeId="drv" nodeType="PwmDriverOutput" />)
+      fireEvent.click(driver.getByText('Add strip'))
+      fireEvent.click(driver.getByText('Add strip'))
+      expect(props().strips).toEqual([
+        { partId: 'test-white-12v', lengthM: 1, firstChannel: 0, poweredBy: '' },
+        { partId: 'test-white-12v', lengthM: 1, firstChannel: 1, poweredBy: '' },
+      ])
+      expect(driver.getByText('On channel 1.')).toBeTruthy()
+      fireEvent.change(driver.getByLabelText('Strip 2 powered by'), { target: { value: 'p1' } })
+      expect((props().strips as Array<Record<string, unknown>>)[1].poweredBy).toBe('p1')
+      expect(driver.queryByLabelText('Strips powered by')).toBeNull()
+    } finally {
+      resetRegisteredPartsForTests()
+    }
   })
 
   it('states the wattage of a supply beside its typed rating', () => {

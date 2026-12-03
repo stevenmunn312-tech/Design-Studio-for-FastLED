@@ -158,7 +158,7 @@ import {
 import { displayHasTouch } from '../build/parts/partCatalogue'
 import { i2cAddressAfterPartChange } from '../build/parts/partI2cAddress'
 import { touchPadPartThresholds } from './peripherals/touchPad'
-import { PWM_LOAD_PART_PROPERTY, pwmLedLoadSpec, pwmLoadType } from './peripherals/pwmLedLoad'
+import { PWM_STRIPS_PROPERTY, pwmLoadType, pwmStripSettings } from './peripherals/pwmLedLoad'
 import { DISPLAY_SOURCE_NODE_TYPES } from './displays/displaySignal'
 import { CUSTOM_DESIGN_LAYOUT, shownDesignId, asTransportDisplayLayout, transportLayoutForKind } from './displays/transportDisplay'
 import { designControlBundle } from './displays/designControlBundle'
@@ -5354,10 +5354,10 @@ function editNodePropertyAndSyncVu(
         if (!Object.prototype.hasOwnProperty.call(updates, key)) properties[key] = value
       }
     }
-    // A named strip decides the Power Switch's load type: a colour strip is an RGB strip load.
-    if (target?.data.nodeType === 'PowerSwitchOutput' && Object.prototype.hasOwnProperty.call(updates, PWM_LOAD_PART_PROPERTY)) {
-      const strip = pwmLedLoadSpec(properties[PWM_LOAD_PART_PROPERTY])
-      if (strip) properties.loadType = pwmLoadType(strip)
+    // The first strip decides the Power Switch's load type: a colour strip is an RGB strip load.
+    if (target?.data.nodeType === 'PowerSwitchOutput' && Object.prototype.hasOwnProperty.call(updates, PWM_STRIPS_PROPERTY)) {
+      const loadType = pwmLoadType(pwmStripSettings(properties))
+      if (loadType) properties.loadType = loadType
     }
     if (target?.data.nodeType === 'Math' && Object.prototype.hasOwnProperty.call(updates, 'mathOp')) {
       return retargetMathOperands(current, properties)

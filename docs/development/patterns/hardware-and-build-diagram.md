@@ -1525,28 +1525,37 @@ it and `partOrigin(id)` says where a part came from.
   `partRenderForNodeType` follows the same rule; only the button bank, potentiometer and encoder
   module (no catalogue entry) keep a bundled picture.
 - **A load that is not a node is an accessory part with its own plan file.** A Power Switch's
-  plain LED strip is `loadPartId` plus `loadLengthM`, read through `pwmStripLoad`; its
-  findings are `pwmStripIssues` (`pwmLoadIssues` on a Power Switch, `pwmDriverLoadIssues` on
-  a PWM Driver), read by both Graph Health (`pwmStripValidationIssues`) and `planPwmLoads`, as
-  the protected switch's are by `protectedSwitchPlan.ts`. `PWM_STRIP_NODE_TYPES` is the one
-  list of nodes that can name a strip; a manifest kind maps back to its node type in
-  `pwmLoadPlan.ts`, which rebuilds the node's properties from the item's facts. A PWM
-  Driver's outputs are logic level, so its strip has no board current or voltage limit: its
-  leads take the channels from `loadFirstChannel` on (`pwmDriverStripChannels`), the plan
-  names a MOSFET a lead (`pwmDriverMosfetAdvice`, twice the heaviest lead's current and the
-  rail), and the sheet caption (`stripLeadsCaption`) stays one line for five leads. An accessory part is filed under its node's type
+  or PWM Driver's plain LED strips are the `strips` list (`PwmStripSetting`: `partId`,
+  `lengthM`, and on a driver only `firstChannel` and `poweredBy`), normalised by
+  `pwmStripSettings` and placed on channels by `pwmStrips`: a switch's strips fill its
+  channels in list order, a driver's each start at their own `firstChannel`. Their findings
+  are `pwmStripIssues` (one list, each issue numbered by strip), read by both Graph Health
+  (`pwmStripValidationIssues`) and `planPwmLoads`, as the protected switch's are by
+  `protectedSwitchPlan.ts`. On a switch a colour strip must come first (the RGB load is
+  channels 1 to 3) and every strip shares one rail; on a driver no two strips may share a
+  channel. `PWM_STRIP_NODE_TYPES` is the one list of nodes that can name a strip; a manifest
+  kind maps back to its node type in `pwmLoadPlan.ts`, which rebuilds the node's properties
+  from the item's parallel `strip*` facts. A PWM Driver's outputs are logic level, so its
+  strips have no board current or voltage limit: the plan names a MOSFET a lead per strip
+  (`pwmDriverMosfetAdvice`, twice the heaviest lead's current and the rail), and the sheet
+  caption (`stripLeads`) stays one line for five leads, then counts strips and gates. The list
+  is edited in `PwmStripsField`; `LIST_EDITOR_FIELDS` (`partFields.ts`) keeps it out of the
+  generic canvas rows. An accessory part is filed under its node's type
   with `accessoryBlocks`, kept out of the board menu by `isOffered` in `partOptions.ts`, and
   named in `ACCESSORY_PART_PROPERTIES` (`signedParts.ts`) so a save carries it. A module that
   both `powerSwitch.ts` and the strip code need goes in `pwmLedLoad.ts`, which imports
   `powerSwitch.ts` and never the reverse.
-  A strip has its own off-bench supply unless its `poweredBy` names a bench
-  supply (`stripSupplyFor`, no fallback to the first supply, unlike an LED
-  output's `supplyForLoad`). A named supply is checked by `pwmLoadSupplyIssues`
-  (voltage blocks; the strip alone over the rating warns), and its draw is
-  carried: `SupplySegment.stripMa` takes it off the rating the LEDs and their
-  default cap get, the plan's owned zone gets `stripLoadMa` (not on the trunk:
-  the strip has its own fused lead at the supply terminal) and the converters'
-  source check adds it (`stripDrawsBySupply`). Per-lead draw comes from
+  A strip has its own off-bench supply unless a bench supply is named
+  (`pwmStripSupplyId`: the node's `poweredBy` on a switch, the strip's own on a
+  driver; `stripSupplyFor`, no fallback to the first supply, unlike an LED
+  output's `supplyForLoad`). A named supply's voltage is checked per strip
+  (`pwmStripSupplyVoltageIssue`, blocks); its current once per supply across
+  the bench (`benchStripDraws`, `pwmStripsSupplyCurrentIssue`, warns when the
+  strips alone pass the rating). The draw is carried: `SupplySegment.stripMa`
+  takes it off the rating the LEDs and their default cap get, the plan's owned
+  zone gets `stripLoadMa` (not on the trunk: each strip has its own fused lead
+  at the supply terminal) and the converters' source check adds it
+  (`stripDrawsBySupply`). Per-lead draw comes from
   `pwmLedLoadChannelWatts` (the part's `channelWattsPerMeter`, else an even
   share); `channelAmps` is the heaviest lead, the supply reads `wattsPerMeter`.
 - **`touch` is a pin capability, never assumed.** `boardPins({ touch })` lists the chip's own

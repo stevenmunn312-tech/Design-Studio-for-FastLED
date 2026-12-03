@@ -139,15 +139,16 @@ export function embeddedPartFailure(partId: string): SignedPartFailure | undefin
 
 /**
  * Properties that name a second part on a node: an LED output's data link, a
- * Board's level shifter, a Power Switch's or PWM Driver's LED strip, a DMX Fixture's channel
- * list. They are parts like any other, so a downloaded one travels in the save
- * with the node that names it.
+ * Board's level shifter, a Power Switch's or PWM Driver's LED strips, a DMX
+ * Fixture's channel list. They are parts like any other, so a downloaded one
+ * travels in the save with the node that names it. A property holding a list
+ * names a part in each entry's `partId`.
  */
 const ACCESSORY_PART_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   MatrixOutput: ['dataLinkPartId'],
   Board: ['levelShifterPartId'],
-  PowerSwitchOutput: ['loadPartId'],
-  PwmDriverOutput: ['loadPartId'],
+  PowerSwitchOutput: ['strips'],
+  PwmDriverOutput: ['strips'],
   DmxFixture: ['fixturePartId'],
 }
 
@@ -179,8 +180,11 @@ export function collectSavedParts(nodes: readonly Pick<StudioNode, 'data'>[]): S
     const main = property ? named(properties?.[property]) : null
     if (main !== null) carry(partOptionFor(nodeType, main)?.id ?? main)
     for (const accessory of ACCESSORY_PART_PROPERTIES[nodeType] ?? []) {
-      const id = named(properties?.[accessory])
-      if (id !== null) carry(id)
+      const value = properties?.[accessory]
+      const ids = Array.isArray(value)
+        ? value.map((entry) => named(entry && typeof entry === 'object' ? (entry as Record<string, unknown>).partId : undefined))
+        : [named(value)]
+      for (const id of ids) if (id !== null) carry(id)
     }
   }
   return parts

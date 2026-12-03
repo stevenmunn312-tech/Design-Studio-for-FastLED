@@ -1,6 +1,6 @@
 import type { StudioNode } from '../../state/graphStore'
-import { powerSupplies, powerSupplyName, powerSupplyRating, stripSupplyFor, supplyForLoad } from '../../state/peripherals/powerSupply'
-import { PWM_STRIP_NODE_TYPES, pwmStripLoad } from '../../state/peripherals/pwmLedLoad'
+import { powerSupplies, powerSupplyName, powerSupplyRating, supplyForLoad } from '../../state/peripherals/powerSupply'
+import { benchStripDraws } from '../../state/peripherals/pwmLedLoad'
 import { outputForm, outputLedTotal } from '../../state/output/ledOutputForm'
 import { stereoVuTotalLeds } from '../../state/audio/stereoVuSizing'
 import { CONTROLLER_DRAW_MA, targetFamilyFromFqbn, type BuildTargetFamily } from '../buildProfile'
@@ -55,7 +55,7 @@ export interface SupplySegment {
   /** Full white of the LEDs on this supply, in mA at its voltage. */
   fullWhiteMa: number
   /**
-   * Plain LED strips on this supply (a Power Switch's, by Powered by), every
+   * Plain LED strips on this supply (a Power Switch's or PWM Driver's, by Powered by), every
    * channel full, in mA at its voltage. Nothing limits them, so the LEDs and
    * their cap get only the rest of the rating.
    */
@@ -67,21 +67,6 @@ function ledRatingMa(segment: SupplySegment): number {
   return Math.max(0, segment.ratingMa - segment.stripMa)
 }
 
-/** Each bench supply's plain-strip draw, in mA, for strips at its own voltage. */
-function stripDrawBySupply(nodes: readonly StudioNode[]): Map<string, number> {
-  const draws = new Map<string, number>()
-  for (const node of nodes) {
-    if (!PWM_STRIP_NODE_TYPES.has(node.data.nodeType)) continue
-    const props = node.data.properties as Record<string, unknown>
-    const load = pwmStripLoad(props)
-    const supply = load ? stripSupplyFor(nodes, props) : undefined
-    if (!load || !supply) continue
-    if (powerSupplyRating(supply.data.properties as Record<string, unknown>).voltage !== load.volts) continue
-    draws.set(supply.id, (draws.get(supply.id) ?? 0) + load.amps * 1000)
-  }
-  return draws
-}
-
 /**
  * The supplies that feed this board's LEDs directly, each with its segment's
  * full-white load. A supply at another voltage than the LEDs it feeds sits
@@ -91,7 +76,7 @@ function stripDrawBySupply(nodes: readonly StudioNode[]): Map<string, number> {
  */
 export function supplySegments(nodes: readonly StudioNode[]): SupplySegment[] {
   if (powerSupplies(nodes).length === 0) return []
-  const strips = stripDrawBySupply(nodes)
+  const strips = benchStripDraws(nodes)
   const segments = new Map<string, SupplySegment>()
   for (const load of ledLoads(nodes)) {
     const supply = supplyForLoad(nodes, load.node.data.properties as Record<string, unknown>)
@@ -104,7 +89,7 @@ export function supplySegments(nodes: readonly StudioNode[]): SupplySegment[] {
       voltage: rating.voltage,
       ratingMa: Math.round(rating.ratedCurrentA * 1000),
       fullWhiteMa: 0,
-      stripMa: Math.round(strips.get(supply.id) ?? 0),
+      stripMa: Math.round(strips.get(supply.id)?.drawMa ?? 0),
     }
     segment.fullWhiteMa += load.fullWhiteMw / rating.voltage
     segments.set(supply.id, segment)
@@ -265,7 +250,7 @@ export function supplyCoverageSentences(coverage: SupplyCoverage): { needs: stri
   const watts = (valueMa: number) => `${Math.round((valueMa * coverage.volts) / 1000)} W`
   const amount = (valueMa: number) => (mixed ? watts(valueMa) : formatAmps(valueMa))
   // A strip sharing a supply is fed first; the LEDs get what it leaves.
-  const strip = coverage.stripMa > 0 ? `, less ${amount(coverage.stripMa)} for the LED strip on ${several ? 'them' : 'it'},` : ''
+  const strip = coverage.stripMa > 0 ? `, less ${amount(coverage.stripMa)} for LED strips on ${several ? 'them' : 'it'},` : ''
   const totalMa = coverage.ratingMa + coverage.stripMa
   const yours = several
     ? `Your ${coverage.segments.length} supplies (${amount(totalMa)} together)${strip}`

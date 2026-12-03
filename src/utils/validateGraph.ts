@@ -146,7 +146,8 @@ import {
 import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from '../state/peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import {
-  PWM_LOAD_FIRST_CHANNEL_PROPERTY, PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, PWM_LOAD_SUPPLY_PROPERTY, PWM_STRIP_NODE_TYPES, pwmLoadPartId, pwmLoadSupplyIssues, pwmStripIssues, pwmStripLoad,
+  PWM_LOAD_SUPPLY_PROPERTY, PWM_STRIPS_PROPERTY, PWM_STRIP_NODE_TYPES, benchPwmStrips, benchStripDraws, pwmStripIssues, pwmStrips,
+  pwmStripsSupplyCurrentIssue, pwmStripSupplyId, pwmStripSupplyVoltageIssue,
 } from '../state/peripherals/pwmLedLoad'
 import { powerSupplyName, powerSupplyRating, stripSupplyFor } from '../state/peripherals/powerSupply'
 import {
@@ -2638,47 +2639,63 @@ export function protectedSwitchValidationIssues(nodes: StudioNode[], edges: Stud
 }
 
 /**
- * The plain LED strip a Power Switch or PWM Driver names, against its board
- * and the bench supply it shares: the same findings the electrical plan reads
- * (`pwmStripIssues`, `pwmLoadSupplyIssues`).
+ * The plain LED strips a Power Switch or PWM Driver lists, against its board
+ * and the bench supplies they share: the same findings the electrical plan
+ * reads (`pwmStripIssues`, `pwmStripSupplyVoltageIssue`,
+ * `pwmStripsSupplyCurrentIssue`). The strips on one supply are judged
+ * together, every board's, once for the supply.
  */
 export function pwmStripValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = []
+  const benchSupply = (supply: StudioNode) => {
+    const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
+    return { name: powerSupplyName(nodes, supply), voltage: rating.voltage, ratedCurrentMa: Math.round(rating.ratedCurrentA * 1000) }
+  }
   for (const node of nodes.filter((entry) => PWM_STRIP_NODE_TYPES.has(entry.data.nodeType))) {
     const props = node.data.properties as Record<string, unknown>
-    const boardKey = node.data.nodeType === 'PwmDriverOutput' ? PWM_LOAD_FIRST_CHANNEL_PROPERTY : PWM_LOAD_PART_PROPERTY
-    // The plain LED strip the node names, against this board: the electrical plan's own findings.
-    const strip = pwmStripLoad(props)
-    if (strip) {
-      for (const finding of pwmStripIssues(node.data.nodeType, props, strip)) {
-        issues.push({
-          id: `${node.id}-strip-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
-          title: finding.title, message: finding.detail, fix: finding.fix,
-          nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: finding.id === 'board' ? boardKey : PWM_LOAD_LENGTH_PROPERTY,
-        })
-      }
-      // The bench supply it shares, when it names one (Powered by).
-      const supply = stripSupplyFor(nodes, props)
-      if (supply) {
-        const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
-        const shared = { name: powerSupplyName(nodes, supply), voltage: rating.voltage, ratedCurrentMa: Math.round(rating.ratedCurrentA * 1000) }
-        for (const finding of pwmLoadSupplyIssues(strip, shared)) {
-          issues.push({
-            id: `${node.id}-strip-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
-            title: finding.title, message: finding.detail, fix: finding.fix,
-            nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_LOAD_SUPPLY_PROPERTY,
-          })
-        }
-      }
-    } else if (pwmLoadPartId(props) !== '') {
+    const nodeType = node.data.nodeType
+    // The strips against this board: the electrical plan's own findings.
+    for (const finding of pwmStripIssues(nodeType, props)) {
       issues.push({
-        id: `${node.id}-strip-unknown`, severity: 'warning', category: 'power',
-        title: 'The LED strip is a part this version does not have',
-        message: `${nodeLabel(node)} names the strip "${pwmLoadPartId(props)}", which is not in the parts library this version holds, so its voltage and current are not checked. The sketch is not affected.`,
-        fix: 'Download the strip from the parts library, or set LED strip to Not stated.',
-        nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_LOAD_PART_PROPERTY,
+        id: `${node.id}-strip${finding.strip}-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
+        title: finding.title, message: finding.detail, fix: finding.fix,
+        nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_STRIPS_PROPERTY,
       })
     }
+    for (const strip of pwmStrips(nodeType, props)) {
+      if (!strip.load) {
+        issues.push({
+          id: `${node.id}-strip${strip.number}-unknown`, severity: 'warning', category: 'power',
+          title: 'An LED strip is a part this version does not have',
+          message: `${nodeLabel(node)} lists the strip "${strip.setting.partId}", which is not in the parts library this version holds, so its voltage and current are not checked${nodeType === 'PowerSwitchOutput' ? ', and the strips after it are placed as if it took no channels' : ''}. The sketch is not affected.`,
+          fix: 'Download the strip from the parts library, or remove it from the list.',
+          nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_STRIPS_PROPERTY,
+        })
+        continue
+      }
+      // The bench supply it shares, when it names one (Powered by).
+      const supply = stripSupplyFor(nodes, { poweredBy: pwmStripSupplyId(nodeType, props, strip) })
+      const finding = supply ? pwmStripSupplyVoltageIssue(strip.load, benchSupply(supply)) : null
+      if (finding) {
+        issues.push({
+          id: `${node.id}-strip${strip.number}-${finding.id}`, severity: 'error', category: 'power',
+          title: finding.title, message: finding.detail, fix: finding.fix,
+          nodeIds: [node.id], nodeLabel: nodeLabel(node),
+          propertyKey: nodeType === 'PwmDriverOutput' ? PWM_STRIPS_PROPERTY : PWM_LOAD_SUPPLY_PROPERTY,
+        })
+      }
+    }
+  }
+  for (const [supplyId, draw] of benchStripDraws(nodes)) {
+    const supply = nodes.find((node) => node.id === supplyId)!
+    const finding = pwmStripsSupplyCurrentIssue(benchSupply(supply), draw.drawMa, draw.strips)
+    if (!finding) continue
+    const carriers = [...new Set(benchPwmStrips(nodes).filter((entry) => entry.supply?.id === supplyId).map((entry) => entry.node.id))]
+    issues.push({
+      id: `${supplyId}-strips-${finding.id}`, severity: 'warning', category: 'power',
+      title: finding.title, message: finding.detail, fix: finding.fix,
+      nodeIds: [supplyId, ...carriers], nodeLabel: nodeLabel(supply),
+    })
   }
   return issues
 }

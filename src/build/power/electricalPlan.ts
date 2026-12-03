@@ -1303,7 +1303,7 @@ export function calculateElectricalPlan(
     + directOnSource.reduce((sum, supply) => sum + supply.designCurrentMa, 0)
     + (stripsOnSource?.drawMa ?? 0)
   if (source?.ownedSupply && source.ownedSupply.voltage === source.voltage && sourceDrawMa > source.ownedSupply.ratedCurrentMa) {
-    const beside = [...directOnSource.flatMap((supply) => supply.outputTitles), ...(stripsOnSource?.titles.map((title) => `${title}'s strip`) ?? [])]
+    const beside = [...directOnSource.flatMap((supply) => supply.outputTitles), ...(stripsOnSource?.titles ?? [])]
     const loads = beside.length > 0
       ? `The converters and ${beside.join(', ')} draw`
       : 'The converters draw'

@@ -50,6 +50,15 @@ export const CHANNEL_PICKER_FIELDS: Record<string, readonly string[]> = {
   Contactor: ['coilDriver'],
 }
 
+/**
+ * Lists a part's popup edits in a section of its own (`PwmStripsField` in
+ * HardwarePartBody): the plain LED strips a switch or driver carries.
+ */
+export const LIST_EDITOR_FIELDS: Record<string, readonly string[]> = {
+  PowerSwitchOutput: ['strips'],
+  PwmDriverOutput: ['strips'],
+}
+
 export const PART_FIELDS: Record<string, readonly PartField[]> = {
   // How the switch is wired is a fact about the bench, as it is for each
   // Button row.
@@ -244,5 +253,6 @@ export function partFieldOptions(
 
 /** Non-pin settings whose single editing surface is the hardware popup. */
 export function isHardwarePartField(nodeType: string, key: string): boolean {
-  return PART_FIELDS[nodeType]?.some((field) => field.key === key) ?? false
+  return (PART_FIELDS[nodeType]?.some((field) => field.key === key) ?? false)
+    || (LIST_EDITOR_FIELDS[nodeType]?.includes(key) ?? false)
 }

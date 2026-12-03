@@ -16,7 +16,6 @@ import {
   PROTECTED_SWITCH_FAULT_PIN_FALLBACK, PROTECTED_SWITCH_LIMIT_DEFAULT_A, PROTECTED_SWITCH_LOAD_DEFAULT_A,
   PROTECTED_SWITCH_LOAD_VOLTAGE_DEFAULT, PROTECTED_SWITCH_OUTPUTS, PROTECTED_SWITCH_POWER_GOOD_PIN_FALLBACK,
 } from '../../state/peripherals/powerSwitch'
-import { PWM_LOAD_LENGTH_DEFAULT_M } from '../../state/peripherals/pwmLedLoad'
 import { DMX_FIXTURE_NODE_TYPE, dmxFixtureInputs } from '../../state/peripherals/dmxFixture'
 import { requireDefaultSpec } from '../../state/peripherals/partSpec'
 import { PCA9685_PART_ID, formatPwmDriverAddress, pwmDriverInputs, pwmDriverSpec } from '../../state/peripherals/pwmDriver'
@@ -394,11 +393,10 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
     defaultProperties: {
       partId: DEFAULT_POWER_SWITCH_PART_ID,
       loadType: 'channels',
-      // The plain LED strip on the channels, when it is a catalogue part, and how
-      // much of it is fitted (state/peripherals/pwmLedLoad.ts). Empty means the
-      // load is not stated, which is every node saved before the setting existed.
-      loadPartId: '',
-      loadLengthM: PWM_LOAD_LENGTH_DEFAULT_M,
+      // The plain LED strips on the channels, catalogue parts each with the
+      // length fitted, filling the channels in order
+      // (state/peripherals/pwmLedLoad.ts). Empty means no load is stated.
+      strips: [],
       color: POWER_SWITCH_RGB_COLOR_DEFAULT,
       brightness: POWER_SWITCH_RGB_BRIGHTNESS_DEFAULT,
       ...Object.fromEntries(ALL_POWER_SWITCH_CHANNELS.flatMap((channel) => [
@@ -431,12 +429,10 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       sclPin: 22,
       i2cAddress: formatPwmDriverAddress(requireDefaultSpec(pwmDriverSpec(PCA9685_PART_ID), 'PWM driver').defaultI2cAddress),
       pwmHz: requireDefaultSpec(pwmDriverSpec(PCA9685_PART_ID), 'PWM driver').defaultPwmHz,
-      // A plain LED strip the channels dim through a MOSFET a lead, how much of
-      // it is fitted and the channel its first lead takes
-      // (state/peripherals/pwmLedLoad.ts). Empty means no strip is stated.
-      loadPartId: '',
-      loadLengthM: PWM_LOAD_LENGTH_DEFAULT_M,
-      loadFirstChannel: 0,
+      // The plain LED strips the channels dim through a MOSFET a lead, each with
+      // its length, first channel and supply (state/peripherals/pwmLedLoad.ts).
+      // Empty means no strip is stated.
+      strips: [],
     },
   },
   {

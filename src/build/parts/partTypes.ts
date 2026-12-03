@@ -95,7 +95,7 @@ export const PART_TYPES: readonly PartTypeDefinition[] = [
   // AC plan reads its `contactor` coil and `mainsSwitch` ratings (build/power/mainsBanks.ts).
   type({ nodeType: 'Contactor', block: 'contactor', requiredBlocks: ['mainsSwitch'], downloadable: true }),
   // A plain LED strip (`pwmLedLoad`) is filed under the type as the switch's load, named by the
-  // node's `loadPartId`. It is an accessory: only a part with `mosfet` is offered as the board.
+  // node's `strips` list. It is an accessory: only a part with `mosfet` is offered as the board.
   type({ nodeType: 'PowerSwitchOutput', block: 'mosfet', accessoryBlocks: ['pwmLedLoad'], downloadable: true }),
   type({ nodeType: 'DarlingtonDriverOutput', block: 'driverChip', deviceField: 'device', devices: ['ULN2803A'], downloadable: true }),
   // Pins for other parts (state/peripherals/gpioExpander.ts). No part is bundled: the first

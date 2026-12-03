@@ -70,7 +70,7 @@ import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import { buttonLamp, buttonRead } from '../state/peripherals/button'
 import { receiveDividerFitted, receiveDividerSource } from './pins/receiveDivider'
-import { pwmChannelName, pwmDriverStripChannels, pwmLoadFirstChannel, pwmStripLoad } from '../state/peripherals/pwmLedLoad'
+import { pwmChannelName, pwmStrips, pwmStripSupplyId, type PwmStrip } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
   I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelIssues, muxChannelRef,
@@ -1117,34 +1117,51 @@ function unknownPartItem(node: StudioNode, kind: HardwareManifestItem['kind'], p
 }
 
 /**
- * The plain LED strip a Power Switch or PWM Driver names, as the plan and the
- * sheet read it; nothing when it names none. A PWM Driver's strip also says
- * which channel gates each lead's MOSFET, which no controller wire shows.
+ * The plain LED strips a Power Switch or PWM Driver lists, as the plan and the
+ * sheet read them; nothing when it lists none. Each strip is one line of
+ * `strips`, and the parallel `strip…` lists carry what the plan rebuilds the
+ * strips from. A PWM Driver's caption says which channels gate the MOSFETs,
+ * which no controller wire shows.
  */
-function pwmStripFacts(nodes: readonly StudioNode[], props: Record<string, unknown>, driver = false): Record<string, unknown> {
-  const strip = pwmStripLoad(props)
-  if (!strip) return {}
-  // The bench supply it shares (Powered by); none means its own supply.
-  const supply = stripSupplyFor(nodes, props)
+function pwmStripFacts(nodes: readonly StudioNode[], nodeType: string, props: Record<string, unknown>): Record<string, unknown> {
+  const strips = pwmStrips(nodeType, props)
+  if (strips.length === 0) return {}
+  const driver = nodeType === 'PwmDriverOutput'
+  // A Power Switch's channels are printed from 1; a PCA9685's from 0.
+  const shown = (channel: number) => (driver ? channel : channel + 1)
+  const line = (strip: PwmStrip): string => {
+    const load = strip.load
+    if (!load) return `${strip.setting.lengthM} m of ${strip.setting.partId}, a part this version does not have`
+    const first = shown(strip.leads[0].channel)
+    const last = shown(strip.leads[strip.leads.length - 1].channel)
+    return `${load.lengthM} m of ${load.label} on ${first === last ? `channel ${first}` : `channels ${first}–${last}`}, ${load.volts} V, `
+      + `${load.amps.toFixed(1)} A at full brightness (${Math.round(load.watts)} W), ${load.heaviestChannel
+        ? `${load.channelAmps.toFixed(1)} A on its ${pwmChannelName(load.heaviestChannel)} lead`
+        : `${load.channelAmps.toFixed(1)} A a channel`}`
+  }
+  // The bench supply each shares (Powered by); empty means its own supply.
+  const supplyItem = (strip: PwmStrip) => {
+    const supply = stripSupplyFor(nodes, { poweredBy: pwmStripSupplyId(nodeType, props, strip) })
+    return supply ? `power-supply:${supply.id}` : ''
+  }
+  const known = strips.filter((strip) => strip.load)
+  const gates = known.flatMap((strip) => strip.leads)
   return {
-    loadPartId: strip.partId,
-    loadLengthM: strip.lengthM,
-    strip: `${strip.lengthM} m of ${strip.label}`,
-    stripRail: `${strip.volts} V`,
-    stripDraw: `${strip.amps.toFixed(1)} A at full brightness (${Math.round(strip.watts)} W), ${strip.heaviestChannel
-      ? `${strip.channelAmps.toFixed(1)} A on its ${pwmChannelName(strip.heaviestChannel)} lead`
-      : `${strip.channelAmps.toFixed(1)} A a channel`}`,
-    ...(supply ? { stripSupplyItemId: `power-supply:${supply.id}` } : {}),
+    strips: strips.map(line),
+    stripParts: strips.map((strip) => strip.setting.partId),
+    stripLengthsM: strips.map((strip) => strip.setting.lengthM),
+    stripSupplies: strips.map(supplyItem),
     ...(driver ? {
-      loadFirstChannel: pwmLoadFirstChannel(props),
-      // Short enough for one caption line over the board, five leads included.
-      stripLeads: (() => {
-        const gates = pwmDriverStripChannels(props, strip.spec)
-        const leads = gates.map(({ lead }) => lead.toUpperCase()).join(' ')
-        return gates.length === 1
-          ? `FET GATE ${leads} → CH${gates[0].channel}`
-          : `FET GATES ${leads} → CH${gates[0].channel}–${gates[gates.length - 1].channel}`
-      })(),
+      stripFirstChannels: strips.map((strip) => strip.setting.firstChannel),
+      // Short enough for one caption line over the board: one strip names its
+      // leads, several only how many channels gate MOSFETs.
+      ...(gates.length === 0 ? {} : {
+        stripLeads: known.length > 1
+          ? `${known.length} STRIPS · ${gates.length} FET GATES`
+          : gates.length === 1
+            ? `FET GATE ${gates[0].lead.toUpperCase()} → CH${gates[0].channel}`
+            : `FET GATES ${gates.map(({ lead }) => lead.toUpperCase()).join(' ')} → CH${gates[0].channel}–${gates[gates.length - 1].channel}`,
+      }),
     } : {}),
   }
 }
@@ -1648,7 +1665,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             channels: String(spec.channels),
             pwmHz: `${pwmDriverHz(props)} Hz`,
             outputSupply: 'V+ on the module, separate from the controller',
-            ...pwmStripFacts(nodes, { ...props, partId }, true),
+            ...pwmStripFacts(nodes, 'PwmDriverOutput', { ...props, partId }),
           },
           reasons: reasons.length > 0 ? reasons : undefined,
         }
@@ -1798,7 +1815,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
               stripCommon: 'strip + (common anode) to the load supply +; a common-cathode strip cannot be switched low-side',
             }),
             ...(protection ? protectedSwitchFacts(props, protection) : {}),
-            ...pwmStripFacts(nodes, nodeProps),
+            ...pwmStripFacts(nodes, 'PowerSwitchOutput', nodeProps),
           },
           reasons: wired
             ? undefined

@@ -11,17 +11,23 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- A Power Switch or PWM Driver can carry several plain LED strips, listed
+  under LED strips in the Hardware inspector. A Power Switch's strips fill its
+  channels in order, a colour strip first, and share one voltage and one
+  supply (Strips powered by). A PWM Driver's strips each name their first
+  channel and their own supply, and may not share a channel. A bench supply's
+  current is checked once for every strip on it.
 - A PWM Driver (PCA9685) can name a plain LED strip, its length and the
   channel its first lead takes. The Build Diagram checks the leads fit the
   driver's channels, names a logic-level MOSFET for each lead sized from the
   heaviest lead, sizes the strip's supply, fuse and wire, and captions which
-  channels gate the MOSFETs. Strip powered by can put it on a bench supply.
+  channels gate the MOSFETs. Powered by can put it on a bench supply.
 
 - A plain LED strip part can give each lead's own watts, so a strip whose
   white draws more than a colour is checked on that lead: the switch board's
   channel rating and the length that fits read the heaviest lead.
 - A Power Switch's plain LED strip can share a supply on the bench: choose it
-  under Strip powered by. The Build Diagram and Graph Health check the strip
+  under Strips powered by. The Build Diagram and Graph Health check the strip
   against that supply, and the LEDs' default power cap leaves room for the
   strip on it. Left at Its own supply, nothing changes.
 - A build can mix LED rails around converters. Each LED output runs from the

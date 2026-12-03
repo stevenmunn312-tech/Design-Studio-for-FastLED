@@ -38,10 +38,9 @@ import {
   powerSupplyPart,
   powerSupplyRating,
   powerSupplyRatingLabel,
-  stripSupplyFor,
   supplyForLoad,
 } from '../../../state/peripherals/powerSupply'
-import { PWM_LOAD_SUPPLY_PROPERTY, pwmLoadPartId } from '../../../state/peripherals/pwmLedLoad'
+import PwmStripsField from './PwmStripsField'
 import { batteryModuleCanChargeOnly, batteryModuleSpec } from '../../../state/peripherals/battery'
 import { CONTACTOR_NODE_TYPE, MAINS_CIRCUIT_KEYS, parseChannelRef } from '../../../state/peripherals/contactor'
 import {
@@ -87,36 +86,6 @@ function PoweredByField({ nodeId, properties }: { nodeId: string; properties: Re
         value={chosen}
         onChange={(event) => updateNodeProperty(nodeId, 'poweredBy', event.target.value)}
       >
-        {supplies.map((supply) => (
-          <option key={supply.id} value={supply.id}>
-            {powerSupplyName(supplies, supply)} · {powerSupplyRatingLabel(powerSupplyRating(supply.data.properties as Record<string, unknown>))}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-/**
- * Which supply a Power Switch's or PWM Driver's plain LED strip runs from: its own (the
- * default, off the bench) or a bench supply it shares, whose rating then has
- * to carry it beside the LEDs. Shown once a strip is named and a supply is on
- * the bench.
- */
-function StripPoweredByField({ nodeId, properties }: { nodeId: string; properties: Record<string, unknown> }) {
-  const updateNodeProperty = useGraphStore((s) => s.updateNodeProperty)
-  const supplies = useGraphStore(useShallow((s) => powerSupplies(rootGraphNodes(s))))
-  if (supplies.length === 0 || pwmLoadPartId(properties) === '') return null
-  const chosen = stripSupplyFor(supplies, properties)?.id ?? ''
-  return (
-    <label className={styles.row} title="The supply the LED strip's + lead goes to. Its own supply is not on the bench; a bench supply carries the strip beside the LEDs, and their power cap leaves room for it.">
-      <span className={styles.key}>Strip powered by</span>
-      <select
-        className={`nodrag ${styles.picker}`}
-        value={chosen}
-        onChange={(event) => updateNodeProperty(nodeId, PWM_LOAD_SUPPLY_PROPERTY, event.target.value)}
-      >
-        <option value="">Its own supply</option>
         {supplies.map((supply) => (
           <option key={supply.id} value={supply.id}>
             {powerSupplyName(supplies, supply)} · {powerSupplyRatingLabel(powerSupplyRating(supply.data.properties as Record<string, unknown>))}
@@ -418,7 +387,7 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
       )}
 
       {SUPPLY_POWERED_NODE_TYPES.has(nodeType) && <PoweredByField nodeId={nodeId} properties={props} />}
-      {(nodeType === 'PowerSwitchOutput' || nodeType === 'PwmDriverOutput') && <StripPoweredByField nodeId={nodeId} properties={props} />}
+      {(nodeType === 'PowerSwitchOutput' || nodeType === 'PwmDriverOutput') && <PwmStripsField nodeId={nodeId} nodeType={nodeType} properties={props} />}
 
       {nodeType === POWER_SUPPLY_NODE_TYPE && <SwitchedByField nodeId={nodeId} properties={props} />}
       {nodeType === CONTACTOR_NODE_TYPE && <CoilDriverField nodeId={nodeId} properties={props} />}
