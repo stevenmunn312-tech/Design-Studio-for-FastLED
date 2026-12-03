@@ -101,10 +101,10 @@ describe('a ranging module whose Echo is already 3.3 V', () => {
     expect(distanceEchoNeedsDivider(LOW)).toBe(false)
     expect(receiveDividerSource('distance-input', HCSR04_PART_ID, 'pulse')?.propertyKey).toBe('echoPin')
     expect(receiveDividerSource('distance-input', LOW, 'pulse')).toBeNull()
-    expect(dividedInputPinKey('DistanceInput', { partId: LOW })).toBeNull()
+    expect(dividedInputPinKey('DistanceInput', { partId: LOW }, 3.3)).toBeNull()
     const [item] = buildHardwareManifest([node('ranger', 'DistanceInput', { partId: LOW, trigPin: 27, echoPin: 26 })], [], 'esp32:esp32:esp32').primaryItems
     expect(item.facts).toMatchObject({ echoLevel: '3.3 V' })
-    expect(item.facts).not.toHaveProperty('echoDivider')
+    expect(item.facts).not.toHaveProperty('receiveDivider')
   })
 })
 

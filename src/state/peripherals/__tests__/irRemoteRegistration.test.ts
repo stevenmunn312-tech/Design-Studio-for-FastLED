@@ -284,7 +284,9 @@ describe('the offered IR receivers', () => {
   })
 
   it('powers the KS0026 at its specified 5 V and routes S through the divider', () => {
-    const item = itemFor('keyestudio-ks0026-ir-receiver-module')
+    // The manifest fits the divider on a 3.3 V board (`receiveDividerFitted`).
+    const bare = itemFor('keyestudio-ks0026-ir-receiver-module')
+    const item: HardwareManifestItem = { ...bare, facts: { ...bare.facts, receiveDivider: '1 kΩ / 2 kΩ' } }
     expect(partById(item.facts.partId as string)?.pinLabelsLeftToRight).toEqual(['-', '+', 'S'])
     expect(peripheralPowerNet(item)).toBe('v5')
     const layout = { item, x: 400, y: 300, width: 200, height: 200 }

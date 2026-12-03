@@ -118,6 +118,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- On an Arduino Uno or another 5 V board, an HC-SR04's Echo, a MAX485's RO and
+  a 5 V IR receiver's output are wired straight to the pin. The 1 kΩ / 2 kΩ
+  divider they need on a 3.3 V board left too little margin there.
 - On an Arduino Uno or another 5 V board, the Build Diagram and the
   connection table power a Potentiometer and a Joystick from 5 V, so the knob
   reaches the whole analog range. On an external ADC they take that ADC's

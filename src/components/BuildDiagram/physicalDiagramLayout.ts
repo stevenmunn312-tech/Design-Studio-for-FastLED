@@ -978,8 +978,10 @@ export interface ReceiveDivider {
  * Which 5 V outputs get the divider: the wire's property, and the pad it leaves.
  * A MAX485's RO and an HC-SR04's Echo both swing to 5 V into a 3.3 V pin.
  */
+/** The manifest fits it only on a 3.3 V-logic board (`receiveDividerFitted`). */
 function hasReceiveDivider(item: HardwareManifestItem) {
-  return receiveDividerSource(item.kind, item.facts.partId, item.facts.transport) !== null
+  return item.facts.receiveDivider !== undefined
+    && receiveDividerSource(item.kind, item.facts.partId, item.facts.transport) !== null
 }
 
 export function receiveDivider(layout: ItemLayout): ReceiveDivider | null {

@@ -241,7 +241,9 @@ describe('the DMX512 transceiver', () => {
   })
 
   describe('receive divider', () => {
-    const layout = () => ({ x: 400, y: 300, item: dmx() }) as unknown as Parameters<typeof receiveDivider>[0]
+    // The manifest fits it on a 3.3 V board (`receiveDividerFitted`).
+    const fitted = () => ({ ...dmx(), facts: { ...dmx().facts, receiveDivider: '1 kΩ / 2 kΩ' } })
+    const layout = () => ({ x: 400, y: 300, item: fitted() }) as unknown as Parameters<typeof receiveDivider>[0]
 
     it('ends the RX wire on the divider junction, and every other wire on its pad', () => {
       const l = layout()

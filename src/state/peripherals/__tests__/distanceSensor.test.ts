@@ -115,7 +115,7 @@ describe('distance wiring and the echo divider', () => {
 
     const [item] = buildHardwareManifest([ranger], [], 'esp32:esp32:esp32').primaryItems
     const pads = partById(HCSR04_PART_ID)!.pinLabelsLeftToRight!
-    expect(item).toMatchObject({ kind: 'distance-input', supported: true, facts: { echoLevel: '5 V', echoDivider: '1 kΩ / 2 kΩ' } })
+    expect(item).toMatchObject({ kind: 'distance-input', supported: true, facts: { echoLevel: '5 V', receiveDivider: '1 kΩ / 2 kΩ' } })
     expect(peripheralPowerNet(item)).toBe('v5')
     expect(pads[peripheralPowerPadIndex(item)!]).toBe('VCC')
     expect(pads[peripheralGroundPadIndex(item)]).toBe('GND')

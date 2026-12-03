@@ -662,14 +662,14 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
   DistanceInput: {
     overview: [
       'Distance Sensor measures how far away something is, in millimetres. Pick the module on the bench: an HC-SR04 ultrasonic ranger, or a VL53L0X, VL53L1X or VL53L4CD laser time-of-flight sensor for tighter, quicker readings. The VL53L4CD is the short-range one, from 1 mm to about 1.3 m. The range of each module is listed under Parts for this node.',
-      'The ultrasonic module uses Trig and Echo pins, and its 5 V Echo needs the divider the Build Diagram draws. The laser sensors share the I2C bus; to fit two, give each its own SHDN pin and an address from 0x30 to 0x33.',
+      'The ultrasonic module uses Trig and Echo pins, and on a 3.3 V board such as an ESP32 its 5 V Echo needs the divider the Build Diagram draws; a 5 V board such as an Uno takes Echo directly. The laser sensors share the I2C bus; to fit two, give each its own SHDN pin and an address from 0x30 to 0x33.',
       'When nothing is in range, Distance holds the last thing it measured rather than jumping, so a mapped output does not flick on a missed reading. The two kinds of module report that moment differently. A laser sensor stays Connected, since it still answers on the bus. An HC-SR04 cannot tell an empty room from a missing module, because both return no echo, so Connected goes false in either case.',
       PREVIEW_STAND_IN,
       UNPLUG_STAND_IN,
     ],
     steps: [
       'Add the distance module from the Hardware tab.',
-      'For the HC-SR04, wire VCC to 5 V, Trig directly, and Echo through the 1 kΩ / 2 kΩ divider. For a laser sensor, wire VIN, GND, SDA and SCL.',
+      'For the HC-SR04, wire VCC to 5 V, Trig directly, and Echo as the Build Diagram shows: through the 1 kΩ / 2 kΩ divider on a 3.3 V board, straight to the pin on a 5 V board. For a laser sensor, wire VIN, GND, SDA and SCL.',
     ],
     outputs: {
       distance: 'Distance to the nearest object in millimetres. It holds the last reading while nothing is in range.',

@@ -69,6 +69,7 @@ import { touchButtonSpec, touchElectrodeSpec } from '../state/peripherals/touchB
 import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import { buttonLamp, buttonRead } from '../state/peripherals/button'
+import { receiveDividerFitted, receiveDividerSource } from './pins/receiveDivider'
 import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
@@ -97,7 +98,7 @@ import {
 } from '../state/peripherals/environmentSensor'
 import { DS18B20_PART_ID, formatPullUp, temperatureSensorSpec } from '../state/peripherals/temperatureSensor'
 import {
-  HCSR04_PART_ID, distanceEchoNeedsDivider, distanceSensorAddress, distanceSensorSpec, distanceSensorTransport, distanceSensorXshutPin, formatDistanceSensorAddress,
+  HCSR04_PART_ID, distanceSensorAddress, distanceSensorSpec, distanceSensorTransport, distanceSensorXshutPin, formatDistanceSensorAddress,
 } from '../state/peripherals/distanceSensor'
 import { KY023_PART_ID } from '../state/peripherals/joystick'
 import { KEYPAD_PART_ID, keypadColKeys, keypadColumnCount, keypadKeyCount, keypadRowCount, keypadRowKeys } from '../state/peripherals/keypad'
@@ -1972,7 +1973,6 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             transport,
             distanceRange: `${spec.minMm / 10} to ${spec.maxMm / 10} cm`,
             echoLevel: `${spec.echoVolts ?? 5} V`,
-            ...(distanceEchoNeedsDivider(partId) ? { echoDivider: '1 kΩ / 2 kΩ' } : {}),
           },
           reasons: wired ? undefined : [`${physicalBoard?.label ?? 'The selected board'} does not have two free pins for Trig and Echo.`],
         }
@@ -1995,7 +1995,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             partId,
             uart: uartFact('dmx', 'DMX node set to DMX512', '250 kbaud', sendsDmx ? 'send' : 'receive'),
             supply: `${spec.supplyVolts} V`,
-            rxLevel: rs485RxLevelFact(spec),
+            rxLevel: rs485RxLevelFact(spec, receiveDividerFitted(logicVolts)),
             enable: sendsDmx
               ? 'RE and DE bridged, on one GPIO, held high: the board sends to the DMX Fixture nodes'
               : 'RE and DE bridged, on one GPIO',
@@ -2281,6 +2281,13 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         return buildUnsupportedItem(node, pins)
     }
   }).flat()
+  // A part driving a 5 V line into a 3.3 V board's pin gets the receive divider
+  // (src/build/pins/receiveDivider.ts); the diagram and inspector read this fact.
+  if (receiveDividerFitted(logicVolts)) {
+    for (const item of items) {
+      if (item.supported && receiveDividerSource(item.kind, item.facts.partId, item.facts.transport)) item.facts.receiveDivider = '1 kΩ / 2 kΩ'
+    }
+  }
   attachProviderLines(items, nodes, selectedFqbn)
   // The AC side. Each switch and supply carries its bank's figures as facts,
   // so the sheet, the inspector rows and the exports quote the plan.

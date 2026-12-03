@@ -978,14 +978,19 @@ export const inputPartEntries: () => readonly InputPartEntry[] = memoByCatalogue
   return [...base, ...registered, ...registeredInputPartEntries([...base, ...registered])]
 })
 
-/** Format assigned pins in the same left-to-right order as the physical header. */
+/**
+ * Format assigned pins in the same left-to-right order as the physical header.
+ * `logicVolts` is the board's (`boardLogicVolts`): a 5 V line takes a divider
+ * only into a 3.3 V board, and that pin's caption points at the diagram.
+ */
 export function numericPinSummary(
   properties: Record<string, unknown>,
   fields: readonly { key: string; label: string }[],
+  logicVolts: number,
   nodeType?: string,
   partId?: string | null,
 ): string {
-  const dividedPin = nodeType ? dividedInputPinKey(nodeType, properties) : null
+  const dividedPin = nodeType ? dividedInputPinKey(nodeType, properties, logicVolts) : null
   const pads = partId ? (partById(partId)?.pinLabelsLeftToRight ?? []) : []
   const padIndex = (key: string, fallbackLabel: string): number => {
     const label = partId ? (partPinLabelForProperty(partId, key) ?? fallbackLabel) : fallbackLabel

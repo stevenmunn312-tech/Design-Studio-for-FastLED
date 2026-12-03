@@ -520,6 +520,12 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   and the Hardware captions. `numericPinSummary` adds “See build diagram” to
   the affected assigned input pin (KS0026 S, HC-SR04 Echo, MAX485 RO/RX), rather
   than presenting it as a direct connection.
+  The part decides whether its line swings to 5 V (`receiveDividerSource`); the
+  board decides whether that needs the divider (`receiveDividerFitted`, from
+  `boardLogicVolts`). A 5 V-logic board takes the line directly, because the
+  divider's 3.3 V sits barely above its 0.6 × VCC input-high threshold. The
+  manifest writes the decision as the item's `receiveDivider` fact, which the
+  layout reads, so a hand-built test item needs that fact to get a divider.
   Its
   outputs are the keys someone has learned, derived from `buttons` the way a
   Button derives its own: an IR key is an identity in a saved mapping

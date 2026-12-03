@@ -25,7 +25,7 @@ import { stereoVuRailCounts } from '../../state/audio/stereoVuSizing'
 import { fixtureLinkDataType, fixtureLinkLabel } from './fixtureLink'
 import PartIdentity from './PartIdentity'
 import { useUploadStore } from '../../state/upload/uploadStore'
-import { selectedBoardResolution } from '../../build/boards/boardProfiles'
+import { boardLogicVolts, selectedBoardResolution } from '../../build/boards/boardProfiles'
 import {
   ROOT_BOARD_NODE_ID,
   WS2812B_PITCH_MM,
@@ -269,7 +269,7 @@ export default function HardwarePane() {
       ].join(' · ')
       return `${buttons.length} button${buttons.length === 1 ? '' : 's'} · ${where}`
     }
-    const summary = numericPinSummary(props, entry.pinFields, entry.nodeType, modulePartId)
+    const summary = numericPinSummary(props, entry.pinFields, boardLogicVolts(boardProfile ?? undefined, selectedFqbn), entry.nodeType, modulePartId)
     if (!summary && entry.connectionSummary) return entry.connectionSummary
     if (!summary) return 'Mirrored in the graph'
     return summary

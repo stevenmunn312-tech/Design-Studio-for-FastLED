@@ -43,10 +43,11 @@ export function rs485NeedsReceiveDivider(partId: unknown): boolean {
 }
 
 /** The Build Diagram's wording for how RO reaches the controller. */
-export function rs485RxLevelFact(spec: PartRs485Spec): string {
-  return spec.rxLogicVolts > RX_DIVIDER_ABOVE_V
-    ? `RO to RX through 1 kΩ, RX to GND through 2 kΩ (${spec.rxLogicVolts} V down to 3.3 V)`
-    : `RO to RX directly (${spec.rxLogicVolts} V logic)`
+export function rs485RxLevelFact(spec: PartRs485Spec, dividerFitted: boolean): string {
+  if (spec.rxLogicVolts > RX_DIVIDER_ABOVE_V && dividerFitted) {
+    return `RO to RX through 1 kΩ, RX to GND through 2 kΩ (${spec.rxLogicVolts} V down to 3.3 V)`
+  }
+  return `RO to RX directly (${spec.rxLogicVolts} V logic${spec.rxLogicVolts > RX_DIVIDER_ABOVE_V ? ', a 5 V board input' : ''})`
 }
 
 /** The Build Diagram's wording for the bus terminator. */

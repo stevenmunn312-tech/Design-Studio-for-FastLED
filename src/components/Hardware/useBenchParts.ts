@@ -9,7 +9,7 @@ import { resolvePartIdentity } from '../../build/parts/partOptions'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
 import { INTEGRATED_BOARD_PROFILE_KEY } from '../../build/boards/integratedBoardHardware'
 import { boardScreensFor } from './benchScreenGeometry'
-import { boardProfileById, type PhysicalBoardProfile } from '../../build/boards/boardProfiles'
+import { boardLogicVolts, boardProfileById, type PhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { UNRESOLVED_CUSTOM_BOARD_PROFILE } from '../../build/boards/customBoardProfile'
 import { ledPitchMm, DEFAULT_BOARD_PROFILE_ID, WS2812B_PITCH_MM } from '../../build/hardware'
 import {
@@ -238,7 +238,7 @@ export function useBenchParts({ nodes, edges, selectedBoard, boardUnresolved = f
         label: partPinLabelForProperty(identity?.option.id ?? '', field.key) ?? field.label,
       }))
     const props = node.data.properties as Record<string, unknown>
-    const pinSummary = numericPinSummary(props, pinFields, entry.nodeType, chosen?.partId)
+    const pinSummary = numericPinSummary(props, pinFields, boardLogicVolts(boardProfile), entry.nodeType, chosen?.partId)
     // The pair's box is as tall as its longer rail; a shorter rail is drawn
     // short inside it (`HardwarePane`), so unequal rails read as unequal.
     const vuLedCount = entry.nodeType === 'StereoVuMeter'
@@ -270,7 +270,7 @@ export function useBenchParts({ nodes, edges, selectedBoard, boardUnresolved = f
     }]
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `catalogue` is the registry version: the memo reads the registry, not a prop
-  }, [boardPanels, nodes, catalogue])
+  }, [boardPanels, boardProfile, nodes, catalogue])
 
   return { inputParts, ledOutputs, boardProfile, nextLedPin, fixtureParts, boardPanels }
 }

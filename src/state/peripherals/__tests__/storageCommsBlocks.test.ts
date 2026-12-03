@@ -179,7 +179,7 @@ describe('a downloaded RS-485 transceiver', () => {
       termination: 'none fitted: add 120 Ω across A and B on the last device in the chain',
     })
     expect(receiveDividerSource('dmx-input', 'dl-max3485-3v3')).toBeNull()
-    expect(dividedInputPinKey('DmxTransceiver', { partId: 'dl-max3485-3v3' })).toBeNull()
+    expect(dividedInputPinKey('DmxTransceiver', { partId: 'dl-max3485-3v3' }, 3.3)).toBeNull()
   })
 
   it('keeps the bundled module\'s text, and the divider its 5 V receive output needs', () => {
@@ -190,7 +190,7 @@ describe('a downloaded RS-485 transceiver', () => {
       rxLevel: 'RO to RX through 1 kΩ, RX to GND through 2 kΩ (5 V down to 3.3 V)',
       termination: '120 Ω fitted (R7): keep only on the last device in the chain',
     })
-    expect(dividedInputPinKey('DmxTransceiver', { partId: DMX_TRANSCEIVER_PART_ID })).toBe('dmxRxPin')
+    expect(dividedInputPinKey('DmxTransceiver', { partId: DMX_TRANSCEIVER_PART_ID }, 3.3)).toBe('dmxRxPin')
   })
 })
 

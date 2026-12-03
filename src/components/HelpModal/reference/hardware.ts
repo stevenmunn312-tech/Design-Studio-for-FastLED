@@ -122,11 +122,11 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
       'DMX Transceiver is the MAX485 RS-485 board a wired DMX512 line arrives through, from the XLR cable of a lighting desk.',
       'The same board sends DMX512 instead when the graph has DMX Fixture nodes: it then drives the line to your lights and cannot read a desk as well.',
       'It has no outputs of its own: a DMX / Art-Net node set to DMX512 reads it, the way a Clock reads its DS3231, so the universe arrives in one place. Studio gives it three free pins and a UART no other part on the board reads, so there is no port to pick.',
-      'The board runs on 5 V, so its RO pad reaches the controller through a 1 kΩ / 2 kΩ divider, and RE is bridged to DE so one pin holds it listening.',
+      'The board runs on 5 V, so on a 3.3 V controller such as an ESP32 its RO pad reaches the controller through a 1 kΩ / 2 kΩ divider; a 5 V controller such as an Uno takes RO directly. RE is bridged to DE so one pin holds it listening.',
     ],
     steps: [
       'Add the MAX485 DMX transceiver from the Hardware tab’s DMX & MIDI shelf. If the graph has no DMX node yet, one set to DMX512 comes with it.',
-      'Wire RO, DI and DE as the Build Diagram shows, with the divider on RO and the RE–DE jumper, and the XLR cable to A, B and GND.',
+      'Wire RO, DI and DE as the Build Diagram shows, with the divider on RO where it shows one and the RE–DE jumper, and the XLR cable to A, B and GND.',
       'Keep the fitted 120 Ω terminator only if this is the last device on the DMX line.',
     ],
     outcome: 'The board reads the desk’s universe over the cable. In the preview the DMX node still listens for Art-Net, since the browser cannot hear the wire.',
