@@ -16,6 +16,7 @@ import { controllerSettings, ledSupplyVolts } from './controllerSettings'
 import { PLANNED_ONE_WIRE_CHIPSETS, backupDataInput } from './power/ledRail'
 import { targetFamilyFromFqbn, type BuildTargetFamily } from './buildProfile'
 import {
+  boardLogicVolts,
   boardPinForGpio,
   exactBoardLabel,
   selectedPhysicalBoardProfile,
@@ -1084,6 +1085,27 @@ function buildPeripheralItem(node: StudioNode, kind: HardwareManifestItem['kind'
   }
 }
 
+/**
+ * The supply a potentiometer takes, in volts. A pot is a divider read against
+ * the reference of whatever reads its wiper, so it takes that reader's rail:
+ * an external ADC's own supply when every wiper is on one ADC, otherwise the
+ * controller's logic rail. On the wrong rail it reads only part of its travel
+ * (3.3 V into a 5 V ADC) or drives the input past its supply (5 V into a
+ * 3.3 V one). A joystick's axes are two pots and follow the same rule.
+ */
+function potSupplyVolts(nodes: readonly StudioNode[], node: StudioNode, wiperKeys: readonly string[], logicVolts: number): number {
+  const props = node.data.properties as Record<string, unknown>
+  const wipers = wiperKeys.map((key) => props[key])
+  const first = wipers[0]
+  if (isPartPinRef(first) && wipers.every((wiper) => isPartPinRef(wiper) && wiper.part === first.part)) {
+    const adc = nodes.find((candidate) => candidate.id === first.part && candidate.data.nodeType === ADC_EXPANDER_NODE_TYPE)
+    const rail = adc ? partById(String((adc.data.properties as Record<string, unknown>).partId ?? ''))?.supplyRail : undefined
+    if (rail === 'v5') return 5
+    if (rail === 'v3v3') return 3.3
+  }
+  return logicVolts
+}
+
 /** A node whose saved part this version does not have: listed, unsupported, and carrying no other part's facts. */
 function unknownPartItem(node: StudioNode, kind: HardwareManifestItem['kind'], pinUses: HardwarePinUse[]): HardwareManifestItem {
   return {
@@ -1112,6 +1134,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
   const targetFamily = targetFamilyFromFqbn(selectedFqbn)
   const board = boardByFqbn(selectedFqbn)
   const physicalBoard = selectedPhysicalBoardProfile(nodes)
+  const logicVolts = boardLogicVolts(physicalBoard?.targetFamilies ?? [targetFamily])
   const pinUses = collectPinUses(nodes, selectedFqbn)
   const pinUsesByNodeId = new Map<string, HardwarePinUse[]>()
   for (const pinUse of pinUses) {
@@ -1255,8 +1278,10 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
       }
       case 'ButtonBank':
         return buildPeripheralItem(node, 'button-input', 'Momentary button input', pins)
-      case 'PotInput':
-        return buildPeripheralItem(node, 'pot-input', 'Analog potentiometer input', pins)
+      case 'PotInput': {
+        const item = buildPeripheralItem(node, 'pot-input', 'Analog potentiometer input', pins)
+        return { ...item, facts: { ...item.facts, supplyVoltage: potSupplyVolts(nodes, node, ['pin'], logicVolts) } }
+      }
       case 'EncoderInput':
         return buildPeripheralItem(node, 'encoder-input', 'Rotary encoder input', pins)
       case 'MotionInput': {
@@ -1901,7 +1926,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           ...buildPeripheralItem(node, 'joystick-input', entry?.label ?? 'Joystick', pins),
           title: entry?.label ?? nodeLabel(node),
           supported: wired,
-          facts: { partId, supply: '3.3 V', axes: '2 analog + switch' },
+          facts: { partId, supplyVoltage: potSupplyVolts(nodes, node, ['xPin', 'yPin'], logicVolts), axes: '2 analog + switch' },
           reasons: wired ? undefined : [`${physicalBoard?.label ?? 'The selected board'} does not have three free pins for VRx, VRy and SW.`],
         }
       }

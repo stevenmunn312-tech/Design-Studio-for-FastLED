@@ -112,10 +112,9 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    `resistanceOhms`, `taper` (linear, log, reverse-log), `travel` (rotary,
    slide). The node's value is the knob's position, so the firmware undoes a
    log taper (`potPositionCpp` in `src/state/peripherals/potentiometer.ts`);
-   the preview slider is already the position. Still open: the supply pad
-   follows the manifest's `supplyRail`, so a pot on a 5 V-logic board is drawn
-   on 3V3 (as the generic module always was); it should follow the board's
-   logic rail (A4).
+   the preview slider is already the position. *(Done since.)* The supply pad
+   follows what reads the wiper: the board's logic rail (5 V on AVR) or an
+   external ADC's own rail (`potSupplyVolts`). A joystick's axes do the same.
 3. **Native touch.** *(Done in code; no part published yet.)* `touch` is a pin
    capability in `boardGpio.ts`: ESP32 T0 to T9, S2 and S3 GPIO1 to GPIO14, no
    other family. A Touch Button part is a module (`touchSensor`) or a bare

@@ -5462,6 +5462,15 @@ export function selectedBoardResolution(nodes: readonly {
   return resolveBoardSelection(properties as Record<string, unknown>)
 }
 
+/**
+ * The voltage a board's GPIO and ADC work at: 5 V on the AVR boards (every
+ * AVR profile here is a 5 V part), 3.3 V on everything else. A part read
+ * against that level, a potentiometer, is powered from the same rail.
+ */
+export function boardLogicVolts(families: readonly BuildTargetFamily[]): 5 | 3.3 {
+  return families.includes('avr') ? 5 : 3.3
+}
+
 /** The board chosen on the active graph: a stock profile or the project's
  *  custom board, resolved. Stable for unchanged Board properties, so it is
  *  safe inside store selectors. */

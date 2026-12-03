@@ -1311,6 +1311,12 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   means no supply pad is drawn. With no `supplyRail`, a declared
   `facts.supplyVoltage` (4.5 V and up is 5 V) and then the printed pad label
   decide, so a part must not rely on a per-kind or per-id rule in code.
+  The one exception is a divider read against its reader's reference: a
+  Potentiometer and a Joystick's axes take the rail of whatever reads the wiper
+  (`potSupplyVolts` in `hardwareManifest.ts`: an external ADC's own rail, else
+  `boardLogicVolts`, 5 V on AVR), ahead of their manifest's `supplyRail`, which
+  is written for a 3.3 V controller. The connection table's power row follows
+  the same fact.
   `legacyPadEquivalence.test.ts` holds every bundled part to the numbers the
   retired tables produced; do not regenerate its fixture from current code.
 - A pad on the Build Diagram is coloured at its drilled hole, not at a fixed

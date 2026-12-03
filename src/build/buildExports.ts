@@ -309,7 +309,11 @@ export function buildConnectionRows(
       if (!provider) continue
       rows.push({ from: provider.title, fromTerminal: line.pinLabel, to: item.title, toTerminal: line.label, purpose: 'Signal' })
     }
-    if (item.kind === 'mic-input' || item.kind === 'pot-input' || item.kind === 'rtc-input') {
+    if (item.kind === 'pot-input') {
+      // A pot takes the rail of whatever reads it: 5 V on a 5 V-logic board.
+      const rail = Number(item.facts.supplyVoltage) >= 4.5 ? '5V' : '3V3'
+      rows.push({ from: controller, fromTerminal: rail, to: item.title, toTerminal: rail, purpose: 'Logic power' })
+    } else if (item.kind === 'mic-input' || item.kind === 'rtc-input') {
       rows.push({ from: controller, fromTerminal: '3V3', to: item.title, toTerminal: item.kind === 'mic-input' ? 'VDD' : '3V3', purpose: 'Logic power' })
     } else if (item.kind === 'amplifier' && item.facts.stage === 'power') {
       // A power amplifier's supply is read off the terminal it prints. A 12 V

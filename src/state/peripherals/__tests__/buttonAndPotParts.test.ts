@@ -2,7 +2,11 @@
 // that part works; one that names none is the generic module, unchanged.
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildHardwareManifest, collectPinUses } from '../../../build/hardwareManifest'
-import { peripheralGroundPadIndex, peripheralPowerPadIndex, peripheralSignalPadIndex } from '../../../components/BuildDiagram/physicalDiagramLayout'
+import { peripheralGroundPadIndex, peripheralPowerNet, peripheralPowerPadIndex, peripheralSignalPadIndex } from '../../../components/BuildDiagram/physicalDiagramLayout'
+import { buildConnectionRows } from '../../../build/buildExports'
+import { ensureBuildProfile } from '../../../build/buildProfile'
+import { boardProfileById } from '../../../build/boards/boardProfiles'
+import { calculateElectricalPlan } from '../../../build/power/electricalPlan'
 import { registerParts, resetRegisteredPartsForTests } from '../../../build/parts/partCatalogue'
 import { partOptionsFor } from '../../../build/parts/partOptions'
 import { validatePartManifest, type PartManifest } from '../../../build/parts/manifest/partManifest'
@@ -110,6 +114,44 @@ describe('a bare push button on the Build Diagram', () => {
     const bank = node('b', 'ButtonBank', { buttons: singleButtonRow(4) })
     const item = buildHardwareManifest([bank], [], 'esp32:esp32:esp32').primaryItems.find((entry) => entry.kind === 'button-input')!
     expect([peripheralPowerPadIndex(item), peripheralSignalPadIndex(item, 0), peripheralGroundPadIndex(item)]).toEqual([0, 1, 2])
+  })
+})
+
+describe('a potentiometer’s supply on the Build Diagram', () => {
+  const ESP32 = { fqbn: 'esp32:esp32:esp32', board: node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }) }
+  const UNO = { fqbn: 'arduino:avr:uno', board: node('board', 'Board', { profileId: 'arduino-uno-r3-dip' }) }
+  const potOn = (target: typeof ESP32, properties: Record<string, unknown>, extra: StudioNode[] = []) => {
+    const manifest = buildHardwareManifest([target.board, node('pot', 'PotInput', properties), ...extra], [], target.fqbn)
+    return { manifest, item: manifest.primaryItems.find((entry) => entry.kind === 'pot-input')! }
+  }
+
+  it('follows the board’s logic rail, so the wiper spans the whole ADC range', () => {
+    expect(peripheralPowerNet(potOn(ESP32, { pin: 34 }).item)).toBe('v3v3')
+    expect(peripheralPowerNet(potOn(UNO, { pin: 14 }).item)).toBe('v5')
+    // A library pot names 3V3, written for a 3.3 V controller; the board still decides.
+    registerParts([{ ...FADER, supplyRail: 'v3v3' }], 'downloaded')
+    expect(peripheralPowerNet(potOn(ESP32, { partId: 'test-audio-fader', pin: 34 }).item)).toBe('v3v3')
+    expect(peripheralPowerNet(potOn(UNO, { partId: 'test-audio-fader', pin: 14 }).item)).toBe('v5')
+  })
+
+  it('follows an external ADC’s rail when the wiper is on one', () => {
+    registerParts([part('test-ads1115', 'AdcExpander', {
+      pinLabelsLeftToRight: ['VDD', 'GND', 'SCL', 'SDA', 'A0', 'A1', 'A2', 'A3'], supplyRail: 'v3v3',
+      adcExpander: { device: 'ADS1115', i2cAddresses: [0x48], defaultI2cAddress: 0x48 },
+    } as Partial<PartManifest>)], 'downloaded')
+    const adc = node('adc', 'AdcExpander', { partId: 'test-ads1115', sdaPin: 18, sclPin: 19 })
+    const { item } = potOn(UNO, { pin: { part: 'adc', pin: 0 } }, [adc])
+    expect(item.facts.supplyVoltage).toBe(3.3)
+    expect(peripheralPowerNet(item)).toBe('v3v3')
+  })
+
+  it('names the same rail in the connection table', () => {
+    const { manifest } = potOn(UNO, { pin: 14 })
+    const profile = boardProfileById('arduino-uno-r3-dip')!
+    const plan = calculateElectricalPlan(manifest, ensureBuildProfile({ version: 1 }), profile)
+    expect(buildConnectionRows(manifest.primaryItems, plan, profile)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fromTerminal: '5V', to: manifest.primaryItems.find((entry) => entry.kind === 'pot-input')!.title, purpose: 'Logic power' }),
+    ]))
   })
 })
 

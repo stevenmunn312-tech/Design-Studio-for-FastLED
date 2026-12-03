@@ -804,6 +804,12 @@ const OLED_PAD_NAMES: Record<OledTransport, string[][]> = {
 export function peripheralPowerNet(item: HardwareManifestItem): 'v3v3' | 'v5' | 'v12' | 'v24' | null {
   const powerPad = peripheralPowerPadIndex(item)
   if (powerPad === null) return null
+  const volts = item.facts.supplyVoltage
+  // A pot and a joystick's axes are dividers: they take the rail of whatever
+  // reads them (potSupplyVolts in hardwareManifest.ts), ahead of the rail their
+  // manifest names. That rail is written for a 3.3 V controller; on an Uno the
+  // ADC reads 0 to 5 V, and a pot on 3.3 V would stop at two thirds.
+  if ((item.kind === 'pot-input' || item.kind === 'joystick-input') && typeof volts === 'number') return volts >= 4.5 ? 'v5' : 'v3v3'
   // The part says which rail feeds it. A module whose supply pad drives bus
   // pull-ups (an INA219, a BH1750, a PCA9685) is held to the logic rail by its
   // own manifest rather than by a rule per kind here.
@@ -811,7 +817,6 @@ export function peripheralPowerNet(item: HardwareManifestItem): 'v3v3' | 'v5' | 
   if (rail && rail !== 'none') return rail
   // A part with no rail but a declared supply voltage (a generic sensor): 4.5 V
   // and over takes the 5 V rail; anything lower keeps its signal at logic level.
-  const volts = item.facts.supplyVoltage
   if (typeof volts === 'number') return volts >= 4.5 ? 'v5' : 'v3v3'
   // A part that does not say: a supply pad printed 3V3 or 3V is asking for that
   // rail; one printed VIN or 5V is asking for the other. The bare 3.3 V microSD

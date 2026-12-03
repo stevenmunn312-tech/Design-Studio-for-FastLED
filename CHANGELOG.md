@@ -115,6 +115,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- On an Arduino Uno or another 5 V board, the Build Diagram and the
+  connection table power a Potentiometer and a Joystick from 5 V, so the knob
+  reaches the whole analog range. On an external ADC they take that ADC's
+  supply.
 - A pin moved back from a GPIO Expander to the controller takes one of the
   board's safe pins. It used to take GPIO 0 on an ESP32, a boot pin.
 - A distance sensor whose Echo is already 3.3 V no longer gets a divider.

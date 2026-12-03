@@ -122,9 +122,15 @@ describe('joystick wiring', () => {
 
     const [item] = buildHardwareManifest([stick], [], 'esp32:esp32:esp32').primaryItems
     const pads = partById(KY023_PART_ID)!.pinLabelsLeftToRight!
-    expect(item).toMatchObject({ kind: 'joystick-input', supported: true, facts: { supply: '3.3 V' } })
+    expect(item).toMatchObject({ kind: 'joystick-input', supported: true, facts: { supplyVoltage: 3.3 } })
     // The board prints +5V, but 3.3 V keeps both axes inside the ADC range.
     expect(peripheralPowerNet(item)).toBe('v3v3')
+    // An Uno's ADC reads 0 to 5 V, so there the axes span its range on 5 V.
+    const uno = node('board', 'Board', { profileId: 'arduino-uno-r3-dip' })
+    const onUno = buildHardwareManifest([uno, node('stick', 'JoystickInput', { xPin: 14, yPin: 15, swPin: 2 })], [], 'arduino:avr:uno')
+      .primaryItems.find((entry) => entry.kind === 'joystick-input')!
+    expect(onUno.facts.supplyVoltage).toBe(5)
+    expect(peripheralPowerNet(onUno)).toBe('v5')
     expect(pads[peripheralPowerPadIndex(item)!]).toBe('+5V')
     expect(pads[peripheralGroundPadIndex(item)]).toBe('GND')
     expect(pads[peripheralSignalPadIndex(item, 0)]).toBe('VRx')

@@ -7,7 +7,7 @@
 
 import type { StudioNode } from '../graphStore'
 import type { DebugFields } from './debugProtocol'
-import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
+import { boardLogicVolts, selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { ROOT_BOARD_NODE_ID } from '../../build/hardware'
 
 /** How sure a finding is. `fault` only when a reading confirms the problem. */
@@ -137,13 +137,12 @@ function boardNodeFor(node: StudioNode, rootNodes: readonly StudioNode[]): Studi
 export function debugContextFor(node: StudioNode, rootNodes: readonly StudioNode[]): DebugContext {
   const board = boardNodeFor(node, rootNodes)
   const profile = board ? selectedPhysicalBoardProfile([board]) : undefined
-  const avr = profile?.targetFamilies.includes('avr') ?? false
   return {
     node,
     props: node.data.properties as Record<string, unknown>,
     ...(board ? { board } : {}),
     boardLabel: profile?.label ?? 'your board',
-    logicVolts: avr ? 5 : 3.3,
+    logicVolts: boardLogicVolts(profile?.targetFamilies ?? []),
   }
 }
 
