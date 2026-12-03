@@ -64,6 +64,14 @@ export interface DebugContext {
 }
 
 /**
+ * A probe sketch whose generator is loaded only when a run starts
+ * (`debugSketchSource` in debugRunStore.ts). A probe built from the project's
+ * own code, or from the LED wiring test, needs the whole firmware generator,
+ * which has no place in the startup bundle that draws the Debug node.
+ */
+export type DeferredSketch = () => Promise<string | null>
+
+/**
  * A diagnostic sketch for the part: uploaded in place of the project, it
  * prints `FLS_DBG` lines (debugProtocol.ts) that the node reads live. The
  * sketch initialises only the board and this part, which isolates the part in
@@ -74,8 +82,11 @@ export interface DebugProbe {
   kind: string
   /** What the user does while it runs. */
   instruction: string
-  /** The sketch, or null when the part has no usable pin to probe. */
-  sketch: (ctx: DebugContext) => string | null
+  /**
+   * The sketch's source, or a function that generates it on demand; null when
+   * the part has no usable pin to probe.
+   */
+  sketch: (ctx: DebugContext) => string | DeferredSketch | null
   /** Why this board cannot run the probe at all, or null when it can. */
   unavailable?: (ctx: DebugContext) => string | null
   /** Live values to show from the latest line. */

@@ -6,7 +6,7 @@ import { NODE_LIBRARY, libraryDefaults } from '../../nodeLibrary'
 import { debugContextFor } from '../debugProfile'
 import { debugProfileFor } from '../debugProfiles'
 import { actualColorOrder } from '../profiles/ledOutput'
-import { useDebugRunStore } from '../debugRunStore'
+import { debugSketchSource, useDebugRunStore } from '../debugRunStore'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
@@ -55,8 +55,8 @@ describe('LED probe', () => {
   const ctx = debugContextFor(output, [ESP32])
   const probe = debugProfileFor(output)!.probe!
 
-  it('marks each stage of the wiring test, in the cycle’s own order', () => {
-    const sketch = probe.sketch(ctx)!
+  it('marks each stage of the wiring test, in the cycle’s own order', async () => {
+    const sketch = await debugSketchSource(probe.sketch(ctx)!)
     expect(sketch).toContain('static const char* const DIAG_STEPS[] = { "red", "green", "blue", "brightness", "orientation", "panels", "chase", "physical-chase" };')
     expect(sketch).toContain('% 8);')
     expect(sketch).toContain('FLS_DBG v=1 probe=led step=')
@@ -80,8 +80,8 @@ describe('LED probe', () => {
 describe('Audio probe', () => {
   const mic = node('mic', 'MicInput', { channel: 'Left' })
 
-  it('is the project’s own audio path with its debug line on, and nothing driving LEDs', () => {
-    const sketch = debugProfileFor(mic)!.probe!.sketch(debugContextFor(mic, [S3]))!
+  it('is the project’s own audio path with its debug line on, and nothing driving LEDs', async () => {
+    const sketch = await debugSketchSource(debugProfileFor(mic)!.probe!.sketch(debugContextFor(mic, [S3]))!)
     expect(sketch).toContain('#define MIC_DEBUG 1')
     expect(sketch).toContain('FLS_DBG v=1 probe=audio left=')
     expect(sketch).not.toContain('addLeds')
@@ -127,8 +127,8 @@ describe('SD card probe', () => {
 describe('Power monitor probe', () => {
   const monitor = node('pm', 'PowerMonitorInput')
 
-  it('is the project’s power monitor code with debug on', () => {
-    const sketch = debugProfileFor(monitor)!.probe!.sketch(debugContextFor(monitor, [ESP32]))!
+  it('is the project’s power monitor code with debug on', async () => {
+    const sketch = await debugSketchSource(debugProfileFor(monitor)!.probe!.sketch(debugContextFor(monitor, [ESP32]))!)
     expect(sketch).toContain('FLS_DBG v=1 probe=power connected=')
   })
 

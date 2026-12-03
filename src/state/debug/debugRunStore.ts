@@ -13,7 +13,7 @@ import { useUiStore } from '../uiStore'
 import { useProjectStore } from '../projectStore'
 import { boardIdOf, boardNodesIn, primaryBoardId } from '../../build/boardPartition'
 import { debugProfileFor, debugTargetOf } from './debugProfiles'
-import { debugContextFor } from './debugProfile'
+import { debugContextFor, type DeferredSketch } from './debugProfile'
 import { parseDebugLine, type DebugFields } from './debugProtocol'
 
 /** The baud every probe sketch prints at. */
@@ -39,6 +39,14 @@ interface DebugRunState {
   /** Upload the project's last sketch again, replacing the probe. */
   restoreProject: () => Promise<void>
   dismiss: () => void
+}
+
+/**
+ * A probe's sketch as source, generating a deferred one: the Debug node is
+ * drawn at startup, and the firmware generator is not needed until Run.
+ */
+export async function debugSketchSource(sketch: string | DeferredSketch): Promise<string | null> {
+  return typeof sketch === 'string' ? sketch : sketch()
 }
 
 /**
@@ -85,8 +93,13 @@ export const useDebugRunStore = create<DebugRunState>((set, get) => ({
       return
     }
     set({ run: { debugNodeId, probeKind: probe.kind, phase: 'uploading', fields: null, lines: 0, error: null } })
-    const upload = useUploadStore.getState()
-    await upload.runUpload(sketch, undefined, { cache: false })
+    const source = await debugSketchSource(sketch)
+    if (get().run?.debugNodeId !== debugNodeId || get().run?.phase !== 'uploading') return
+    if (!source) {
+      set({ run: { debugNodeId, probeKind: probe.kind, phase: 'failed', fields: null, lines: 0, error: 'Nothing to run.' } })
+      return
+    }
+    await useUploadStore.getState().runUpload(source, undefined, { cache: false })
     const current = get().run
     // Stopped or replaced while the flash was in flight.
     if (!current || current.debugNodeId !== debugNodeId || current.phase !== 'uploading') return

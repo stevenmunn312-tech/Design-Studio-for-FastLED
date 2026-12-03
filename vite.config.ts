@@ -142,7 +142,9 @@ export default defineConfig(() => {
           // fails on a file it would leave out of the precache: without the
           // entry the installed app does not open offline. The entry has to be
           // precached whatever it weighs, so the limit follows it; the way to
-          // a smaller install is a smaller entry, not a lower limit.
+          // a smaller install is a smaller entry, not a lower limit. The
+          // firmware generator is a chunk of its own, imported only by lazy
+          // code; src/__tests__/startupBundle.test.ts keeps it out of the entry.
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {

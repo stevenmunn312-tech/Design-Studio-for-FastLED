@@ -12,6 +12,7 @@ import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
 import type { StudioNode } from '../../src/state/graphStore'
 import { debugProfileFor } from '../../src/state/debug/debugProfiles'
 import { debugContextFor } from '../../src/state/debug/debugProfile'
+import { debugSketchSource } from '../../src/state/debug/debugRunStore'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
@@ -60,7 +61,9 @@ for (const part of PARTS) {
     const target = node('part', part.nodeType, { ...part.properties, ...pinProps })
     const ctx = debugContextFor(target, [node('board-root', 'Board', { profileId: board.profileId })])
     const probe = debugProfileFor(target)?.probe
-    const source = probe?.sketch(ctx)
+    // Resolved as a run resolves it: some probes load their generator on demand.
+    const sketch = probe?.sketch(ctx)
+    const source = sketch ? await debugSketchSource(sketch) : null
     if (!probe || !source) throw new Error(`${part.name}: no probe sketch`)
     if (!source.includes(`FLS_DBG v=1 probe=${probe.kind}`)) throw new Error(`${part.name}: sketch does not print its probe lines`)
     fixtures[`${part.name}-${boardKey}`] = { fqbn: board.fqbn, source }

@@ -2,10 +2,9 @@
 // the I2C bus scan. Each pairs a sketch from src/codegen/sketches/debug/ with
 // how to read its FLS_DBG lines.
 
-import type { DebugContext, DebugFinding, DebugProbe } from '../debugProfile'
+import type { DebugContext, DebugFinding, DebugProbe, DeferredSketch } from '../debugProfile'
 import type { StudioNode } from '../../graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../nodeLibrary'
-import { generateCpp } from '../../../codegen/cppGenerator'
 import { selectedPhysicalBoardProfile } from '../../../build/boards/boardProfiles'
 import type { DebugFields } from '../debugProtocol'
 import { pinLabel } from '../debugProfile'
@@ -23,9 +22,10 @@ export function needsEsp32(what: string): (ctx: DebugContext) => string | null {
 }
 
 /** A part probed with the project's own generated code, its debug output on. */
-export function projectSketch(ctx: DebugContext, overrides: Record<string, unknown>, extra: StudioNode[] = []): string {
+export function projectSketch(ctx: DebugContext, overrides: Record<string, unknown>, extra: StudioNode[] = []): DeferredSketch {
   const part = { ...ctx.node, data: { ...ctx.node.data, properties: { ...ctx.props, ...overrides } } } as StudioNode
-  return generateCpp([...(ctx.board ? [ctx.board] : []), part, ...extra], [])
+  const nodes = [...(ctx.board ? [ctx.board] : []), part, ...extra]
+  return async () => (await import('../../../codegen/cppGenerator')).generateCpp(nodes, [])
 }
 
 function pct(value: unknown): string {

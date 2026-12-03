@@ -5,7 +5,6 @@ import { HUB75_CHIPSET } from '../../nodeLibrary'
 import { ledSupplyVolts } from '../../../build/controllerSettings'
 import type { DebugContext, DebugFinding, DebugProbe, DebugProfile, MeterReadings } from '../debugProfile'
 import type { StudioNode } from '../../graphStore'
-import { generateWiringDiagnosticSketch } from '../../../codegen/sketches/wiringDiagnosticGenerator'
 import { LED_PROBE_KIND } from '../../../codegen/sketches/debug/ledProbeKind'
 import { num, pinLabel, volts, yes } from '../debugProfile'
 
@@ -87,7 +86,8 @@ function ledFindings(ctx: DebugContext, answers: MeterReadings = {}): DebugFindi
 const LED_PROBE: DebugProbe = {
   kind: LED_PROBE_KIND,
   instruction: 'Watch the LEDs: the test cycles through solid colours, bars, a map and a running dot, about 3 seconds each.',
-  sketch: (ctx) => generateWiringDiagnosticSketch(
+  // The wiring test is built on the firmware generator, loaded when the run starts.
+  sketch: (ctx) => async () => (await import('../../../codegen/sketches/wiringDiagnosticGenerator')).generateWiringDiagnosticSketch(
     [...(ctx.board ? [ctx.board] : []), ctx.node] as StudioNode[], ctx.node.id, 'cycle', { stageMarkers: true },
   ),
   readout: (fields) => [
