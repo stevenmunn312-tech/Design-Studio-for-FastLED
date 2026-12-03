@@ -12,6 +12,7 @@ import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { lanePinIndex } from '../../state/output/dataLanes'
 import { boardIdOf, boardPartition, primaryBoardId } from '../../build/boardPartition'
 import { pinAssignmentBlockers } from '../../build/pins/pinAvailability'
+import { assignPartPins } from '../../build/parts/partPinAssignment'
 import { isPartPinRef, type PartPinRef } from '../../build/parts/partReferences'
 import {
   expanderPinRequests, expanderPinUses, gpioExpanderChip, gpioExpanders,
@@ -121,13 +122,12 @@ export default function BoardPinPicker(props: Props) {
 
   const firstFree = (provider: PinProvider) => provider.pins.findIndex((pin) => !pin.held && !pin.blocked)
   const toBoard = () => {
-    // Back on the controller: the first pin this line can use that nothing holds.
-    const gpio = boardGpioInfo(selectedFqbn)
-    const blockers = pinAssignmentBlockers(nodes, [], props.nodeId, props.nodeType, props.pinUseKey ?? props.propertyKey, selectedFqbn)
+    // Back on the controller: a pin chosen the way a new part's are, from the
+    // board's own safe pool, that can do what this line does and nothing holds.
     const requirement = gpioRequirementForProperty(props.nodeType, props.propertyKey, props.properties)
-    const free = gpio?.recommended.find((pin) => !blockers.has(pin.pin)
-      && (!requirement || (pinSupports(pin, requirement.capability) && (!requirement.pullup || pinSupports(pin, 'pullup')))))
-    props.onChange(free?.pin ?? 0)
+    const capability = requirement?.pullup ? 'pullup' : requirement?.capability
+    const assigned = assignPartPins(selectedPhysicalBoardProfile(nodes), selectedFqbn, nodes, [{ key: 'pin', capability }])
+    props.onChange(assigned.ok ? assigned.pins.pin : 0)
   }
   const name = props.ariaLabel ?? propertyLabel(props.nodeType, props.propertyKey, props.properties)
   return (

@@ -888,6 +888,15 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
     sketch whose keypad is on an expander. A new part that needs more than
     one read a frame follows this shape: a routine on the expander's side,
     never a second copy of the chip's registers in the part.
+  - A part whose lines must all share one carrier is moved as a whole, in one
+    `updateNodeProperties` edit: `keypadPinsOnExpander` and
+    `keypadPinsOnBoard` (`src/build/pins/keypadWiring.ts`) return every
+    line's new value or null, and the panel greys out a carrier that returns
+    null. A line already on the target keeps its pin.
+  - A line coming back to the controller is placed with `assignPartPins`, the
+    same choice as a new part's pins, never the first entry of the board's
+    GPIO table: that table lists strapping and UART pins (GPIO 0 to 3 on an
+    ESP32) ahead of the profile's safe pool.
   - `resolveNodeNumericProperties` and `isPinAppOwned` leave a reference as
     saved. Any new pass that rewrites pin properties must do the same.
   - `withoutUnresolved` and `unresolvedNodes` hold a node with a reference

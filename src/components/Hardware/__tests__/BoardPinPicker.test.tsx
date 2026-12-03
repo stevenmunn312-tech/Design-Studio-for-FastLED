@@ -195,3 +195,43 @@ describe('occupied GPIOs in the pin picker', () => {
     expect(screen.queryByText(/Also assigned/)).toBeNull()
   })
 })
+
+describe('a line coming back from a GPIO expander', () => {
+  it('lands on a pin from the board’s safe pool, never a strapping pin or the UART', async () => {
+    const { registerParts, resetRegisteredPartsForTests } = await import('../../../build/parts/partCatalogue')
+    const { PART_MANIFEST_VERSION } = await import('../../../build/parts/manifest/vocabulary')
+    const { boardProfileById } = await import('../../../build/boards/boardProfiles')
+    registerParts([{
+      manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId: 'test-pcf', label: 'Test PCF board',
+      partTypes: ['GpioExpander'], categories: [], verification: 'reviewed',
+      sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+      dimensionsMm: { width: 25, height: 30 }, pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'], supplyRail: 'v3v3',
+      gpioExpander: { device: 'PCF8574', i2cAddresses: [0x20], defaultI2cAddress: 0x20 },
+    } as never], 'downloaded')
+    try {
+      const touch = node('touch', 'TouchButtonInput', { pin: { part: 'gpx', pin: 3 } })
+      useGraphStore.setState({
+        nodes: [node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }), node('gpx', 'GpioExpander', { partId: 'test-pcf' }), touch],
+        edges: [], activeGraphId: ROOT_GRAPH_ID,
+      })
+      useUploadStore.setState({ selectedFqbn: 'esp32:esp32:esp32' })
+      const onChange = vi.fn()
+      render(
+        <BoardPinPicker
+          nodeId="touch"
+          nodeType="TouchButtonInput"
+          propertyKey="pin"
+          properties={touch.data.properties as Record<string, unknown>}
+          value={0}
+          ariaLabel="SIG"
+          onChange={onChange}
+        />,
+      )
+      fireEvent.change(screen.getByRole('combobox', { name: 'SIG wired to' }), { target: { value: '' } })
+      const pin = onChange.mock.calls[0][0]
+      expect(boardProfileById('esp32-generic-devkit-38pin')!.pinSafety!.safeGeneralPurpose).toContain(pin)
+    } finally {
+      resetRegisteredPartsForTests()
+    }
+  })
+})

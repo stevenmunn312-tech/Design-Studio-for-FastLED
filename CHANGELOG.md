@@ -99,6 +99,8 @@ share link, migrating it where a shape has changed.
   Touch Button module or Relay Module can be moved onto one of its pins in the
   Hardware tab, and so can the push switch of a Rotary Encoder or a Joystick,
   and a whole Keypad: a PCF8574 has exactly the eight pins a 4x4 needs.
+  The Keypad's "Keypad wired to" choice moves all its rows and columns onto
+  an expander, or back to the controller, in one step.
   It needs an expander part from the parts library. Experimental: no expander
   has been driven on the bench yet.
 - The Build Diagram draws a wire from a part to the GPIO Expander pin or ADC
@@ -113,6 +115,8 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A pin moved back from a GPIO Expander to the controller takes one of the
+  board's safe pins. It used to take GPIO 0 on an ESP32, a boot pin.
 - A distance sensor whose Echo is already 3.3 V no longer gets a divider.
 - A project keeps a downloaded data link or level shifter when it is saved or
   shared; only a node's main part was carried before.

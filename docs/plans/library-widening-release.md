@@ -275,6 +275,12 @@ Not done in E1:
   step on an MCP23017, and by writing its bit 0 on a PCF8574. Rows and
   columns are inputs on pull-ups at rest, so a column cannot sit on the
   MCP23017's GPA7 or GPB7.
+- *(Done since.)* The keypad's hardware panel has a "Keypad wired to" choice
+  that moves every row and column at once, onto an expander or back to the
+  controller (`src/build/pins/keypadWiring.ts`), so moving one never passes
+  through a split keypad. The same work made a single line coming back from
+  an expander take a pin from the board's safe pool (`assignPartPins`), not
+  the first pin of the chip table, which was GPIO 0 on an ESP32.
 - IR receivers, on purpose: one is decoded from pulse timing.
 - *(Done since.)* The Build Diagram draws a wire from the part's pad to the
   expander's or ADC's, where the provider's part prints a pad with the chip's

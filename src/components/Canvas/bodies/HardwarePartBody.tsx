@@ -17,6 +17,7 @@ import styles from './BoardNodeBody.module.css'
 import PartIdentity from '../../Hardware/PartIdentity'
 import BoardPinPicker from '../../Hardware/BoardPinPicker'
 import I2cBusPicker from '../../Hardware/I2cBusPicker'
+import KeypadWiringPicker from '../../Hardware/KeypadWiringPicker'
 import { i2cMultiplexers, mayUseI2cMultiplexer } from '../../../state/peripherals/i2cMultiplexer'
 import { usesOffBoardI2cBus } from '../../../build/parts/partReferences'
 import DataLanesSection from './DataLanesSection'
@@ -310,6 +311,15 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
               <span>I2C bus</span>
               <I2cBusPicker nodeId={nodeId} nodeType={nodeType} properties={props} ariaLabel={`${nodeLabel} I2C bus`} />
             </label>
+          )}
+          {nodeType === 'KeypadInput' && (
+            <KeypadWiringPicker
+              nodeId={nodeId}
+              properties={props}
+              label="Keypad wired to"
+              rowClassName={styles.settingField}
+              ariaLabel={`${nodeLabel} all lines wired to`}
+            />
           )}
           {pinKeys.map((key) => {
             const field = declaredFields.find((candidate) => candidate.key === key)
