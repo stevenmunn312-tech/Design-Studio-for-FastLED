@@ -9,14 +9,17 @@ import { partOptionsFor } from '../../../build/parts/partOptions'
 import { keepsSavedPorts, partDerivedInputs } from '../../../build/parts/partPorts'
 import { collectSavedParts } from '../../../build/parts/signedParts'
 import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
+import { buildHardwareManifest } from '../../../build/hardwareManifest'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { evaluateGraphFull } from '../../graphEvaluator'
 import type { StudioEdge, StudioNode } from '../../graphStore'
 import { isPropertyEnabled, isSinkDefinition, libraryDefaults, NODE_LIBRARY, propertyOptions } from '../../nodeLibrary'
 import { buildGraphDiagnostics, validateGraph } from '../../../utils/validateGraph'
 import {
-  dmxAddressIssues, dmxFixtureChannels, dmxFixtureInputs, dmxLevelByte, dmxSentFixtures, dmxSentSlots,
+  dmxAddressIssues, dmxFixtureChannels, dmxFixtureInputs, dmxFixtureUniverse, dmxLevelByte, dmxLineFixtures, dmxNetworkSlots,
+  dmxNetworkUniverses, dmxSentFixtures, dmxSentSlots,
 } from '../dmxFixture'
+import { sacnCid } from '../../../codegen/peripherals/dmxNetworkSenderCpp'
 
 afterEach(() => resetRegisteredPartsForTests())
 
@@ -102,8 +105,10 @@ describe('the DMX Fixture node', () => {
     const channels = dmxFixtureChannels({ fixturePartId: PAR, channelCount: 2 })!
     expect(channels.map((channel) => channel.label)).toEqual(['Dimmer', 'Red', 'Green', 'Blue', 'White', 'Strobe', 'Program'])
     expect(channels.map((channel) => channel.defaultByte)).toEqual([255, 0, 0, 0, 0, 0, 0])
+    // Red, green and blue together give it a Colour input, ahead of the channels.
     expect(partDerivedInputs('DmxFixture', undefined, { fixturePartId: PAR })?.map((port) => port.id))
-      .toEqual(['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7'])
+      .toEqual(['color', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7'])
+    expect(channels.map((channel) => channel.colour)).toEqual([undefined, 'r', 'g', 'b', undefined, undefined, undefined])
     expect(isPropertyEnabled('DmxFixture', 'channelCount', { fixturePartId: PAR })).toBe(false)
     expect(propertyOptions('DmxFixture', 'fixturePartId', { fixturePartId: '' })).toEqual(['', PAR])
   })
@@ -111,6 +116,31 @@ describe('the DMX Fixture node', () => {
   it('numbers channels that would otherwise share a name', () => {
     registerParts([par({ dmxFixture: { channels: [{ role: 'red' }, { role: 'other' }, { role: 'red' }, { role: 'other' }] } } as never)], 'downloaded')
     expect(dmxFixtureChannels({ fixturePartId: PAR })!.map((channel) => channel.label)).toEqual(['Red 1', 'Channel 1', 'Red 2', 'Channel 2'])
+    // Red alone is no colour: no Colour input.
+    expect(dmxFixtureInputs({ fixturePartId: PAR })!.map((port) => port.id)).toEqual(['ch1', 'ch2', 'ch3', 'ch4'])
+    expect(dmxFixtureInputs({ fixturePartId: '', channelCount: 3 })!.map((port) => port.id)).toEqual(['ch1', 'ch2', 'ch3'])
+  })
+
+  it('fills every red, green and blue channel from its Colour, and a channel wired on its own wins', () => {
+    registerParts([par({ dmxFixture: { channels: [
+      { role: 'red' }, { role: 'green' }, { role: 'blue' }, { role: 'red' }, { role: 'green' }, { role: 'blue' }, { role: 'white', default: 9 },
+    ] } } as never)], 'downloaded')
+    const nodes = [
+      board(), transceiver(), node('pick', 'Color', { color: '#ff8000' }), node('half', 'Constant', { value: 0.5 }),
+      node('bar', 'DmxFixture', { address: 1, fixturePartId: PAR }), ...led(),
+    ]
+    const edges = [edge('pick', 'color', 'bar', 'color'), edge('half', 'value', 'bar', 'ch4'), ledWire]
+    expect(evaluateGraphFull(nodes, edges, 0).outputs.get('bar')).toMatchObject({
+      ch1Byte: 255, ch2Byte: 128, ch3Byte: 0, ch4Byte: 128, ch5Byte: 128, ch6Byte: 0, ch7Byte: 9,
+    })
+    const cpp = generateCpp(nodes, edges)
+    expect(cpp).toMatch(/ {2}_dmxTx\[1\] = n_pick_color\.r;/)
+    expect(cpp).toMatch(/ {2}_dmxTx\[3\] = n_pick_color\.b;/)
+    expect(cpp).toContain('  _dmxTx[4] = _dmxLevel(')
+    expect(cpp).toMatch(/ {2}_dmxTx\[5\] = n_pick_color\.g;/)
+    expect(cpp).toContain('  _dmxTx[7] = 9;')
+    // No Colour wired: the channels rest at their own bytes.
+    expect(generateCpp(nodes, [ledWire])).toContain('  _dmxTx[1] = 0;')
   })
 
   it('keeps its saved ports for a part this version does not have, and still lists it', () => {
@@ -193,6 +223,17 @@ describe('the sketch', () => {
     expect(generateCpp(reading, edges)).not.toContain('_dmxTx')
   })
 
+  it('lists each fixture on the line, and its channels, on the transceiver', () => {
+    const nodes = [
+      board(), transceiver(), node('par', 'DmxFixture', { address: 5, channelCount: 3 }), node('dim', 'DmxFixture', { address: 9 }),
+      node('wash', 'DmxFixture', { sendOver: 'Art-Net' }), ...led(),
+    ]
+    const item = buildHardwareManifest(nodes, [], ESP32).items.find((entry) => entry.sourceNodeId === 'max485')!
+    expect(item.facts.fixtures).toBe('DMX Fixture par: DMX 5–7; DMX Fixture dim: DMX 9')
+    expect(buildHardwareManifest([board(), transceiver(), ...led()], [], ESP32).items
+      .find((entry) => entry.sourceNodeId === 'max485')!.facts.fixtures).toBeUndefined()
+  })
+
   it('gives the sending transceiver a UART of its own', () => {
     const { nodes } = graph()
     expect(allocateUarts(nodes, ESP32).ports.get('dmx')).toBe(1)
@@ -242,5 +283,77 @@ describe('validation', () => {
     ])
     expect(found).toContain('dmx-fixture-overlap-a-b')
     expect(found).toContain('c-dmx-fixture-part')
+  })
+})
+
+describe('over the network', () => {
+  const art = (id: string, properties: Record<string, unknown> = {}) => node(id, 'DmxFixture', { sendOver: 'Art-Net', ...properties })
+  const sacn = (id: string, properties: Record<string, unknown> = {}) => node(id, 'DmxFixture', { sendOver: 'sACN', ...properties })
+  const ids = (nodes: StudioNode[], fqbn = ESP32) =>
+    buildGraphDiagnostics(nodes, [ledWire], { selectedFqbn: fqbn }).filter((issue) => issue.id.includes('dmx')).map((issue) => issue.id)
+
+  it('groups fixtures by protocol and universe, and sends an even count of Art-Net slots', () => {
+    expect(dmxFixtureUniverse({ sendOver: 'sACN', universe: 0 })).toBe(1)
+    expect(dmxFixtureUniverse({ sendOver: 'Art-Net', universe: 40000 })).toBe(32767)
+    expect(dmxFixtureUniverse({ sendOver: 'sACN', universe: 70000 })).toBe(63999)
+    const universes = dmxNetworkUniverses([
+      sacn('s'), art('a', { universe: 2, address: 1, channelCount: 3 }), art('b', { universe: 2, address: 10 }), art('c'), node('line', 'DmxFixture'),
+    ])
+    expect(universes.map((universe) => [universe.protocol, universe.universe, universe.fixtures.map((entry) => entry.id), dmxNetworkSlots(universe)]))
+      .toEqual([['Art-Net', 0, ['c'], 2], ['Art-Net', 2, ['a', 'b'], 10], ['sACN', 1, ['s'], 1]])
+    expect(dmxLineFixtures([art('a'), node('line', 'DmxFixture')]).map((entry) => entry.id)).toEqual(['line'])
+  })
+
+  it('sends Art-Net on the board\'s network, with no transceiver and no line sender', () => {
+    const nodes = [board(), node('wave', 'Wave'), art('par', { universe: 3, address: 2, channelCount: 3 }), ...led()]
+    const cpp = generateCpp(nodes, [edge('wave', 'result', 'par', 'ch1'), ledWire])
+    expect(cpp).toContain('static uint8_t _dmxArt_3[4] = {0};')
+    expect(cpp).toContain('  _dmxArt_3[1] = _dmxLevel(')
+    expect(cpp).toContain('  _dmxArt_3[2] = 0;')
+    expect(cpp).toContain('  _dmxArtSend(3, &_dmxArt_3Seq, _dmxArt_3, 4);')
+    expect(cpp).toContain('_dmxNetUdp.beginPacket(IPAddress(255, 255, 255, 255), 6454);')
+    expect(cpp).toContain('_netEnsureConnected()')
+    expect(cpp.split('  _dmxNetSend();').length - 1).toBe(1)
+    expect(cpp.split('static inline uint8_t _dmxLevel(').length - 1).toBe(1)
+    // Only the protocol in use is emitted, and nothing of the line.
+    expect(cpp).not.toContain('_dmxSacnSend')
+    expect(cpp).not.toContain('_dmxTx')
+    expect(cpp).not.toContain('_dmxOut')
+  })
+
+  it('multicasts sACN from a fixed source, and the line sender keeps its own fixtures', () => {
+    const nodes = [
+      board(), transceiver(), node('wave', 'Wave'), sacn('wash', { address: 1, channelCount: 2 }), node('par', 'DmxFixture', { address: 1 }), ...led(),
+    ]
+    const cpp = generateCpp(nodes, [edge('wave', 'result', 'wash', 'ch2'), ledWire])
+    expect(cpp).toContain('  _dmxSacnSend(1, &_dmxSacn_1Seq, _dmxSacn_1, 2);')
+    expect(cpp).toContain('IPAddress(239, 255, universe >> 8, universe & 0xff), 5568')
+    expect(cpp).toContain('memcpy(head + 4, "ASC-E1.17\\0\\0\\0", 12);')
+    expect(cpp).toContain('strncpy((char *)head + 44, "fastled-board", 63);')
+    expect(cpp).toMatch(/static const uint8_t _dmxSacnCid\[16\] = \{ (0x[0-9a-f]{2}, ){15}0x[0-9a-f]{2} \};/)
+    expect(cpp).not.toContain('_dmxArtSend')
+    expect(cpp).toContain('static uint8_t _dmxTx[25] = {0};')
+    expect(cpp).toContain('  _dmxTx[1] = 0;')
+    expect(cpp).toContain('  _dmxSacn_1[0] = 0;')
+    expect(cpp).toContain('  _dmxSacn_1[1] = _dmxLevel(')
+    // Both senders share the one level helper.
+    expect(cpp.split('static inline uint8_t _dmxLevel(').length - 1).toBe(1)
+    const cid = sacnCid('board:fastled-board')
+    expect(cid).toEqual(sacnCid('board:fastled-board'))
+    expect(cid).not.toEqual(sacnCid('board-2:fastled-board-2'))
+    expect([cid[6] >> 4, cid[8] >> 6]).toEqual([4, 2])
+  })
+
+  it('needs no transceiver or ESP32, only a board with a network, and checks addresses per universe', () => {
+    expect(ids([board(), art('par'), ...led()])).toEqual([])
+    expect(ids([board(), art('par'), ...led()], 'arduino:avr:uno')).toEqual([])
+    expect(buildGraphDiagnostics([board(), art('par'), ...led()], [ledWire], { selectedFqbn: 'arduino:avr:uno' })
+      .map((issue) => issue.id)).toContain('par-board-network')
+    // A network fixture beside a line reader leaves the transceiver to it.
+    expect(ids([board(), transceiver(), node('dmx', 'DMXInput', { inputMode: 'DMX512' }), art('par'), ...led()]))
+      .not.toContain('dmx-fixture-direction')
+    // One address on two universes is two channels; on one universe, one.
+    expect(ids([board(), transceiver(), art('a'), art('b', { universe: 1 }), node('c', 'DmxFixture'), ...led()])).toEqual([])
+    expect(ids([board(), art('a', { channelCount: 2 }), art('b', { address: 2 }), ...led()])).toContain('dmx-fixture-overlap-a-b')
   })
 })

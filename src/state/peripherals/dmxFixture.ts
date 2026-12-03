@@ -2,15 +2,16 @@ import type { NodePort } from '../../types'
 import { PART_CATALOGUE, memoByCatalogue, partById, type PartDmxFixtureSpec } from '../../build/parts/partCatalogue'
 import { DMX_FIXTURE_MAX_CHANNELS, DMX_FIXTURE_ROLE_LABELS } from '../../build/parts/manifest/dmxFixtureBlock'
 import type { StudioNode } from '../graphStore'
-import { DMX_CHANNEL_COUNT } from './dmx'
+import { DMX_CHANNEL_COUNT, clampDmxUniverse } from './dmx'
 import { dmx512Inputs, dmxTransceiverIn } from './dmxTransceiver'
 
 /**
- * A DMX fixture on the board's DMX512 line: a par can, a bar, a dimmer pack.
+ * A DMX fixture: a par can, a bar, a dimmer pack.
  *
  * The `DmxFixture` node is a sink. It sends each of its inputs as one DMX
- * channel, starting at the fixture's address, through the DMX transceiver on
- * the bench, which then drives the line instead of listening to it.
+ * channel, starting at the fixture's address, on the DMX512 line through the
+ * DMX transceiver on the bench, which then drives the line instead of
+ * listening to it, or over the network by Art-Net or sACN (`sendOver`).
  *
  * Which channels a fixture has is a library part with a `dmxFixture` block,
  * named by the node's `fixturePartId`: one part for each mode of a fixture,
@@ -50,7 +51,18 @@ export interface DmxFixtureChannel {
   id: string
   label: string
   defaultByte: number
+  /**
+   * The part of the fixture's Colour input this channel takes while its own
+   * input is not wired: set on every red, green and blue channel of a part
+   * that has all three (`dmxFixtureHasColour`).
+   */
+  colour?: 'r' | 'g' | 'b'
 }
+
+/** The input a colour reaches a fixture's red, green and blue channels through. */
+export const DMX_FIXTURE_COLOUR_PORT = 'color'
+
+const COLOUR_ROLES = { red: 'r', green: 'g', blue: 'b' } as const
 
 /** The input a fixture's channel `index` (from 0) is wired into. */
 export function dmxFixtureChannelId(index: number): string {
@@ -80,20 +92,43 @@ export function dmxFixtureChannels(properties: Record<string, unknown>): DmxFixt
   const spec = dmxFixtureSpec(partId)
   if (!spec) return null
   const names = spec.channels.map((channel) => channel.label ?? DMX_FIXTURE_ROLE_LABELS[channel.role])
+  const roles = new Set(spec.channels.map((channel) => channel.role))
+  const coloured = Object.keys(COLOUR_ROLES).every((role) => roles.has(role as keyof typeof COLOUR_ROLES))
   return spec.channels.map((channel, index) => {
     const repeated = names.filter((name) => name === names[index]).length > 1
     const ordinal = names.slice(0, index + 1).filter((name) => name === names[index]).length
+    const colour = coloured && channel.role in COLOUR_ROLES ? COLOUR_ROLES[channel.role as keyof typeof COLOUR_ROLES] : undefined
     return {
       id: dmxFixtureChannelId(index),
       label: repeated ? `${names[index]} ${ordinal}` : names[index],
       defaultByte: channel.default ?? 0,
+      ...(colour ? { colour } : {}),
     }
   })
 }
 
-/** The node's inputs, or null where they are whatever the file saved. */
+/**
+ * Whether a fixture takes a Colour input: its part has red, green and blue
+ * channels. The colour fills every one of them (each cell of a multi-cell
+ * bar); a channel wired on its own overrides its part of the colour.
+ */
+export function dmxFixtureHasColour(channels: readonly DmxFixtureChannel[]): boolean {
+  return channels.some((channel) => channel.colour)
+}
+
+/** The node's inputs, or null where they are whatever the file saved. A Colour input comes first where the part has one. */
 export function dmxFixtureInputs(properties: Record<string, unknown>): NodePort[] | null {
-  return dmxFixtureChannels(properties)?.map(({ id, label }) => ({ id, label, dataType: 'float' })) ?? null
+  const channels = dmxFixtureChannels(properties)
+  if (!channels) return null
+  return [
+    ...(dmxFixtureHasColour(channels) ? [{ id: DMX_FIXTURE_COLOUR_PORT, label: 'Colour', dataType: 'color' } as NodePort] : []),
+    ...channels.map(({ id, label }): NodePort => ({ id, label, dataType: 'float' })),
+  ]
+}
+
+/** The byte a colour's part is sent as: the colour is held to 0 to 255 and rounded, as the sketch's CRGB holds it. */
+export function dmxColourByte(value: number): number {
+  return value > 0 ? (value < 255 ? Math.round(value) : 255) : 0
 }
 
 /**
@@ -103,7 +138,10 @@ export function dmxFixtureInputs(properties: Record<string, unknown>): NodePort[
 export function dmxFixtureNodeChannels(node: Pick<StudioNode, 'data'>): DmxFixtureChannel[] {
   const known = dmxFixtureChannels(node.data.properties as Record<string, unknown>)
   if (known) return known
-  const saved = Array.isArray(node.data.inputs) ? node.data.inputs as { id: string; label?: string }[] : []
+  // A saved Colour input is no channel: with the part unknown, nothing says which channels it fills.
+  const saved = Array.isArray(node.data.inputs)
+    ? (node.data.inputs as { id: string; label?: string }[]).filter((port) => port.id !== DMX_FIXTURE_COLOUR_PORT)
+    : []
   return saved.map((port, index) => ({ id: String(port.id), label: String(port.label ?? `Channel ${index + 1}`), defaultByte: 0 }))
 }
 
@@ -119,21 +157,89 @@ export function dmxFixtures<T extends Pick<StudioNode, 'data'>>(nodes: readonly 
 }
 
 /**
+ * How a fixture is reached: the DMX512 cable from the transceiver on the
+ * bench, or a network node by Art-Net or sACN (E1.31) over the board's Wi-Fi
+ * or Ethernet. Art-Net is broadcast on the local network and sACN multicast
+ * to the universe's group, so there is no address to type.
+ */
+export const DMX_FIXTURE_SEND_PROPERTY = 'sendOver'
+export const DMX_FIXTURE_SEND_MODES = ['DMX line', 'Art-Net', 'sACN'] as const
+export type DmxFixtureSendMode = typeof DMX_FIXTURE_SEND_MODES[number]
+export type DmxNetworkProtocol = Exclude<DmxFixtureSendMode, 'DMX line'>
+
+export function dmxFixtureSendMode(properties: Record<string, unknown>): DmxFixtureSendMode {
+  const mode = properties[DMX_FIXTURE_SEND_PROPERTY]
+  return (DMX_FIXTURE_SEND_MODES as readonly unknown[]).includes(mode) ? mode as DmxFixtureSendMode : 'DMX line'
+}
+
+/** The highest sACN universe; Art-Net's port-address reaches 32767. */
+export const SACN_MAX_UNIVERSE = 63999
+
+/**
+ * The universe a network fixture is sent on. Art-Net numbers from 0; sACN
+ * from 1, so 0 is sent on 1 there, as a DMX node set to sACN listens.
+ */
+export function dmxFixtureUniverse(properties: Record<string, unknown>): number {
+  const raw = Math.round(Number(properties.universe ?? 0))
+  if (dmxFixtureSendMode(properties) !== 'sACN') return clampDmxUniverse(raw)
+  return Number.isFinite(raw) ? Math.max(1, Math.min(SACN_MAX_UNIVERSE, raw)) : 1
+}
+
+/** The fixtures on the DMX512 cable. */
+export function dmxLineFixtures<T extends Pick<StudioNode, 'data'>>(nodes: readonly T[]): T[] {
+  return dmxFixtures(nodes).filter((node) => dmxFixtureSendMode(node.data.properties as Record<string, unknown>) === 'DMX line')
+}
+
+/** Whether a node is a fixture sent over the network, which the board's network then carries. */
+export function dmxFixtureUsesNetwork(node: Pick<StudioNode, 'data'>): boolean {
+  return node.data.nodeType === DMX_FIXTURE_NODE_TYPE
+    && dmxFixtureSendMode(node.data.properties as Record<string, unknown>) !== 'DMX line'
+}
+
+/** One universe the sketch sends over the network: its protocol, number and fixtures. */
+export interface DmxNetworkUniverse<T> {
+  protocol: DmxNetworkProtocol
+  universe: number
+  fixtures: T[]
+}
+
+/** The network universes the fixtures in `nodes` are sent on, Art-Net first, each in number order. */
+export function dmxNetworkUniverses<T extends Pick<StudioNode, 'data'>>(nodes: readonly T[]): DmxNetworkUniverse<T>[] {
+  const byKey = new Map<string, DmxNetworkUniverse<T>>()
+  for (const node of dmxFixtures(nodes).filter(dmxFixtureUsesNetwork)) {
+    const properties = node.data.properties as Record<string, unknown>
+    const protocol = dmxFixtureSendMode(properties) as DmxNetworkProtocol
+    const universe = dmxFixtureUniverse(properties)
+    const key = `${protocol}:${universe}`
+    const entry = byKey.get(key) ?? { protocol, universe, fixtures: [] }
+    entry.fixtures.push(node)
+    byKey.set(key, entry)
+  }
+  return [...byKey.values()].sort((a, b) => (a.protocol === b.protocol ? a.universe - b.universe : a.protocol === 'Art-Net' ? -1 : 1))
+}
+
+/** The universe a fixture is on, said for a message: the DMX line, or "Art-Net universe 0". */
+export function dmxFixtureLineLabel(properties: Record<string, unknown>): string {
+  const mode = dmxFixtureSendMode(properties)
+  return mode === 'DMX line' ? 'the DMX line' : `${mode} universe ${dmxFixtureUniverse(properties)}`
+}
+
+/**
  * Every node that uses the board's DMX512 line: the DMX nodes that read it and
  * the fixtures sent on it. Any of them makes the sketch open the transceiver's
  * UART.
  */
 export function dmxLineUsers<T extends Pick<StudioNode, 'data'>>(nodes: readonly T[]): T[] {
-  return [...dmx512Inputs(nodes), ...dmxFixtures(nodes)]
+  return [...dmx512Inputs(nodes), ...dmxLineFixtures(nodes)]
 }
 
 /**
- * The fixtures the sketch sends to. A transceiver drives the line or listens
- * to it, never both, so there are none without a transceiver and none while a
- * DMX node reads the line (validation refuses that build).
+ * The fixtures the sketch sends on the DMX line. A transceiver drives the line
+ * or listens to it, never both, so there are none without a transceiver and
+ * none while a DMX node reads the line (validation refuses that build).
  */
 export function dmxSentFixtures<T extends Pick<StudioNode, 'data'>>(nodes: readonly T[]): T[] {
-  return dmxTransceiverIn(nodes) !== null && dmx512Inputs(nodes).length === 0 ? dmxFixtures(nodes) : []
+  return dmxTransceiverIn(nodes) !== null && dmx512Inputs(nodes).length === 0 ? dmxLineFixtures(nodes) : []
 }
 
 /** The byte a level from 0 to 1 is sent as. Anything else, NaN included, is held to the range. */
@@ -146,13 +252,30 @@ export function dmxFixtureLastChannel(node: Pick<StudioNode, 'data'>): number {
   return dmxFixtureAddress(node.data.properties as Record<string, unknown>) + dmxFixtureNodeChannels(node).length - 1
 }
 
+/** The channels a fixture takes, said for the node body and the Build Diagram: "DMX 5–11". */
+export function dmxFixtureChannelsLabel(node: Pick<StudioNode, 'data'>): string {
+  const first = dmxFixtureAddress(node.data.properties as Record<string, unknown>)
+  const last = dmxFixtureLastChannel(node)
+  return `DMX ${last > first ? `${first}–${last}` : first}`
+}
+
 /** Fewer slots than this and the packet is shorter than DMX512 allows between two breaks. */
 const MIN_PACKET_SLOTS = 24
 
-/** How many slots the sketch sends: up to the last channel any fixture takes. */
+/** How many slots the sketch sends on the line: up to the last channel any fixture on it takes. */
 export function dmxSentSlots(nodes: readonly Pick<StudioNode, 'data'>[]): number {
-  const last = Math.max(0, ...dmxFixtures(nodes).map(dmxFixtureLastChannel))
+  const last = Math.max(0, ...dmxLineFixtures(nodes).map(dmxFixtureLastChannel))
   return Math.max(MIN_PACKET_SLOTS, Math.min(DMX_CHANNEL_COUNT, last))
+}
+
+/**
+ * How many slots a network universe's packet carries: up to the last channel
+ * any fixture on it takes. Art-Net wants an even count of at least 2; sACN
+ * takes any count from 1.
+ */
+export function dmxNetworkSlots(universe: DmxNetworkUniverse<Pick<StudioNode, 'data'>>): number {
+  const last = Math.min(DMX_CHANNEL_COUNT, Math.max(1, ...universe.fixtures.map(dmxFixtureLastChannel)))
+  return universe.protocol === 'Art-Net' ? Math.max(2, last + (last % 2)) : last
 }
 
 export interface DmxAddressIssue {
@@ -164,9 +287,10 @@ export interface DmxAddressIssue {
 }
 
 /**
- * What is wrong with the fixtures' addresses on one line: a fixture that runs
- * past channel 512, and two fixtures on the same channel, which would each
- * overwrite what the other sends. `label` names a node in the messages.
+ * What is wrong with the fixtures' addresses: a fixture that runs past channel
+ * 512, and two fixtures on the same channel of one universe (the DMX line, or
+ * one Art-Net or sACN universe), which would each overwrite what the other
+ * sends. `label` names a node in the messages.
  */
 export function dmxAddressIssues<T extends Pick<StudioNode, 'data' | 'id'>>(
   nodes: readonly T[],
@@ -188,15 +312,16 @@ export function dmxAddressIssues<T extends Pick<StudioNode, 'data' | 'id'>>(
       fix: `Set its address to ${DMX_CHANNEL_COUNT - count + 1} or lower.`,
     })
   }
+  const line = (node: T) => dmxFixtureLineLabel(node.data.properties as Record<string, unknown>)
   for (const [index, a] of fixtures.entries()) {
     for (const b of fixtures.slice(index + 1)) {
-      if (a.first > b.last || b.first > a.last) continue
+      if (line(a.node) !== line(b.node) || a.first > b.last || b.first > a.last) continue
       const from = Math.max(a.first, b.first)
       const to = Math.min(a.last, b.last, DMX_CHANNEL_COUNT)
       issues.push({
         id: 'overlap', nodeIds: [a.node.id, b.node.id],
         title: `${label(a.node)} and ${label(b.node)} share DMX channels`,
-        detail: `Both send on ${from === to ? `channel ${from}` : `channels ${from} to ${to}`}, so each overwrites the other.`,
+        detail: `Both send on ${from === to ? `channel ${from}` : `channels ${from} to ${to}`} of ${line(a.node)}, so each overwrites the other.`,
         fix: `Give ${label(b.node)} address ${a.last + 1} or higher, and set the same address on the fixture itself.`,
       })
     }

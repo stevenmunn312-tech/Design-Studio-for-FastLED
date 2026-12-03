@@ -10,7 +10,11 @@ import {
 } from '../../state/peripherals/darlingtonDriver'
 import { PWM_DRIVER_HELPER_CPP } from '../../codegen/peripherals/pwmDriverCpp'
 import { dmxLevelCpp, dmxSlotCpp } from '../../codegen/peripherals/dmxSenderCpp'
-import { dmxFixtureAddress, dmxFixtureNodeChannels, dmxSentFixtures } from '../../state/peripherals/dmxFixture'
+import {
+  DMX_FIXTURE_COLOUR_PORT, dmxFixtureAddress, dmxFixtureNodeChannels, dmxFixtureSendMode, dmxFixtureUniverse, dmxSentFixtures,
+  type DmxNetworkProtocol,
+} from '../../state/peripherals/dmxFixture'
+import { dmxNetworkSlotCpp } from '../../codegen/peripherals/dmxNetworkSenderCpp'
 import { DMX_CHANNEL_COUNT } from '../../state/peripherals/dmx'
 import {
   PWM_DRIVER_FULL_COUNT, formatPwmDriverAddress, pwmDriverAddress, pwmDriverChannelId, pwmDriverPrescale, pwmDriverSpec,
@@ -284,19 +288,27 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     setupLines.push(...dfPlayerSetupCpp(emit))
     for (const line of dfPlayerLoopCpp(emit)) ln(line)
   },
-  // One DMX channel from each input, written into the one packet the sender
-  // holds (codegen/peripherals/dmxSenderCpp.ts). A channel nothing is wired
-  // into rests at the fixture part's default byte. With no transceiver to send
-  // through, or a DMX node reading the line, there is no packet to write.
-  DmxFixture({ node, p, ln, f, incoming, nodes }) {
-    if (!dmxSentFixtures(nodes).some((fixture) => fixture.id === node.id)) return
+  // One DMX channel from each input, written into the packet of the line or
+  // network universe it is sent on (codegen/peripherals/dmxSenderCpp.ts and
+  // dmxNetworkSenderCpp.ts). A red, green or blue channel nothing is wired
+  // into takes its part of a wired Colour; any other rests at the fixture
+  // part's default byte. On the line with no transceiver to send through, or a
+  // DMX node reading it, there is no packet to write.
+  DmxFixture({ node, p, ln, f, incoming, nodes, colorExpr }) {
+    const mode = dmxFixtureSendMode(p)
+    if (mode === 'DMX line' && !dmxSentFixtures(nodes).some((fixture) => fixture.id === node.id)) return
+    const universe = mode === 'DMX line' ? null : { protocol: mode as DmxNetworkProtocol, universe: dmxFixtureUniverse(p) }
+    const slotCpp = (channel: number) => (universe ? dmxNetworkSlotCpp(universe, channel) : dmxSlotCpp(channel))
     const address = dmxFixtureAddress(p)
+    const colour = incoming.has(`${node.id}:${DMX_FIXTURE_COLOUR_PORT}`) ? colorExpr(node.id, DMX_FIXTURE_COLOUR_PORT) : null
     for (const [index, channel] of dmxFixtureNodeChannels(node).entries()) {
       const slot = address + index
       if (slot > DMX_CHANNEL_COUNT) break
       ln(incoming.has(`${node.id}:${channel.id}`)
-        ? `  ${dmxSlotCpp(slot)} = ${dmxLevelCpp(f(channel.id, channel.id, 0))};`
-        : `  ${dmxSlotCpp(slot)} = ${channel.defaultByte};`)
+        ? `  ${slotCpp(slot)} = ${dmxLevelCpp(f(channel.id, channel.id, 0))};`
+        : colour && channel.colour
+          ? `  ${slotCpp(slot)} = ${colour}.${channel.colour};`
+          : `  ${slotCpp(slot)} = ${channel.defaultByte};`)
     }
   },
   RelayOutput({ node, p, ln, boolExpr, pinSetupLines }) {

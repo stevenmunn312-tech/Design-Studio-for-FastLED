@@ -736,9 +736,10 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
     },
   },
   {
-    // One fixture on the board's DMX512 line, sent through the DMX transceiver
-    // on the bench (state/peripherals/dmxFixture.ts). A terminal: each input is
-    // one DMX channel from `address`. The ports follow `fixturePartId`, or
+    // One DMX fixture, on the board's DMX512 line through the DMX transceiver
+    // on the bench or over the network by Art-Net or sACN (`sendOver`,
+    // state/peripherals/dmxFixture.ts). A terminal: each input is one DMX
+    // channel from `address`. The ports follow `fixturePartId`, or
     // `channelCount` while it names none; graph load re-derives them.
     type: DMX_FIXTURE_NODE_TYPE,
     label: 'DMX Fixture',
@@ -749,13 +750,15 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       fixturePartId: '',
       address: 1,
       channelCount: 1,
+      sendOver: 'DMX line',
+      universe: 0,
     },
   },
 ]
 
 export const OUTPUT_DESCRIPTIONS: Record<string, string> = {
   StreamOutput: 'Sends the frame to another device by DDP over the network or Adalight serial.',
-  DmxFixture: 'Sends levels to one DMX fixture through the DMX transceiver on an ESP32.',
+  DmxFixture: 'Sends levels to one DMX fixture, on a DMX512 cable or by Art-Net or sACN.',
   // output
   Board: 'The controller board — exact model, its pins, and what it supports.',
   MatrixOutput: 'An LED output for strings, matrices, rings, corkscrews, and HUB75 panels.',

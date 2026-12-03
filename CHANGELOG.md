@@ -11,6 +11,17 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- A DMX Fixture can be sent by Art-Net or sACN over the board's Wi-Fi or
+  Ethernet instead of the DMX line: choose Sent over and a universe. Art-Net
+  is broadcast and sACN multicast, so there is no address to set, and
+  addresses are checked per universe.
+- A DMX fixture with red, green and blue channels has a Colour input that
+  fills them; a channel wired on its own still wins.
+- Each DMX Fixture node shows the channels it takes and its line or universe,
+  and the DMX transceiver's details in the Build Diagram list the fixtures on
+  the line.
+- Graph Health refuses a DMX Fixture inside a pattern collected by a show or
+  Music Player, which would send nothing on the board.
 - An external ADC runs from the controller's logic rail unless its part names
   one, and reads a level of that rail, so a potentiometer on a 5 V ADC reads
   its whole travel. Graph Health warns when the ADC's rail differs from the

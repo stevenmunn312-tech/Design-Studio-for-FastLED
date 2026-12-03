@@ -71,7 +71,7 @@ import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import { buttonLamp, buttonRead } from '../state/peripherals/button'
 import { receiveDividerFitted, receiveDividerSource } from './pins/receiveDivider'
 import { pwmChannelName, pwmStrips, pwmStripSupplyId, type PwmStrip } from '../state/peripherals/pwmLedLoad'
-import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
+import { dmxFixtureChannelsLabel, dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
   I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelIssues, muxChannelRef,
   muxChannelUses,
@@ -2028,7 +2028,8 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const entry = partById(partId)
         const spec = rs485Spec(partId)
         if (!spec) return unknownPartItem(node, 'dmx-input', pins)
-        const sendsDmx = dmxSentFixtures(nodes).length > 0
+        const sent = dmxSentFixtures(nodes)
+        const sendsDmx = sent.length > 0
         const missing = (['dmxTxPin', 'dmxRxPin', 'dmxEnablePin'] as const)
           .filter((key) => !pins.some((pin) => pin.propertyKey === key))
         return {
@@ -2045,6 +2046,8 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
               : 'RE and DE bridged, on one GPIO',
             dmxCable: 'XLR pin 1 to GND, pin 2 (Data-) to B, pin 3 (Data+) to A',
             termination: rs485TerminationFact(spec),
+            // Each fixture on the line and the channels it takes, to set on the fixture itself.
+            ...(sendsDmx ? { fixtures: sent.map((fixture) => `${nodeLabel(fixture)}: ${dmxFixtureChannelsLabel(fixture)}`).join('; ') } : {}),
           },
           reasons: missing.length === 0
             ? undefined

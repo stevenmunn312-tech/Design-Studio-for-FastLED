@@ -72,12 +72,37 @@ for (const expected of [
 if (send.split('  _dmxSend();').length - 1 !== 1) throw new Error('dmx-send: expected one send a frame')
 if (send.includes('_dmxIsr')) throw new Error('dmx-send: a sending board must not carry the receiver')
 
+// Sent over the network: a three-channel fixture by Art-Net on universe 2 and a
+// one-channel dimmer by sACN, with no transceiver, on the board's Wi-Fi.
+const net = generateCpp([
+  node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
+  node('wave', 'Wave'),
+  node('par', 'DmxFixture', { address: 1, channelCount: 3, sendOver: 'Art-Net', universe: 2 }),
+  node('dimmer', 'DmxFixture', { address: 1, sendOver: 'sACN', universe: 7 }),
+  node('fill', 'SolidColor', { r: 255, g: 180, b: 60 }),
+  node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+], [
+  edge('red', 'wave', 'result', 'par', 'ch1'),
+  edge('dim', 'wave', 'result', 'dimmer', 'ch1'),
+  edge('frame', 'fill', 'frame', 'out', 'frame'),
+])
+
+for (const expected of [
+  'static uint8_t _dmxArt_2[4] = {0};', 'static uint8_t _dmxSacn_7[1] = {0};', '_dmxArt_2[0] = _dmxLevel(',
+  '  _dmxArtSend(2, &_dmxArt_2Seq, _dmxArt_2, 4);', '  _dmxSacnSend(7, &_dmxSacn_7Seq, _dmxSacn_7, 1);', '  _dmxNetSend();',
+]) {
+  if (!net.includes(expected)) throw new Error(`dmx-net: missing ${expected}`)
+}
+if (net.includes('_dmxTx') || net.includes('_dmxOut')) throw new Error('dmx-net: a network-only board must not carry the line sender')
+
 const outputDir = resolve(process.argv[2] ?? 'backend/sketches/dmx-fixtures')
 mkdirSync(outputDir, { recursive: true })
 writeFileSync(resolve(outputDir, 'dmx512.ino'), source, 'utf8')
 writeFileSync(resolve(outputDir, 'dmx-send.ino'), send, 'utf8')
+writeFileSync(resolve(outputDir, 'dmx-net.ino'), net, 'utf8')
 writeFileSync(resolve(outputDir, 'manifest.json'), `${JSON.stringify({
   dmx512: { bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') },
   'dmx-send': { bytes: Buffer.byteLength(send), sha256: createHash('sha256').update(send).digest('hex') },
+  'dmx-net': { bytes: Buffer.byteLength(net), sha256: createHash('sha256').update(net).digest('hex') },
 }, null, 2)}\n`, 'utf8')
 console.log(`wrote the DMX512 compile fixtures to ${outputDir}`)

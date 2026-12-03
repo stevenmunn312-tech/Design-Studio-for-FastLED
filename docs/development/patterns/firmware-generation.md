@@ -498,7 +498,11 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   one `_dmxTx` packet, and `_dmxSend()` is called once per frame after the walk,
   so a packet carries one frame's levels for every fixture. It sends from the
   UART's transmit buffer and waits only for the break. With no transceiver, or a
-  DMX512 reader on the line, the fixtures emit nothing. A GPIO expander is the
+  DMX512 reader on the line, the fixtures on it emit nothing. A fixture sent by
+  Art-Net or sACN writes its universe's buffer instead
+  (`dmxNetworkSenderCpp.ts`, `dmxNetworkSlotCpp`), and `_dmxNetSend()` sends
+  every universe once per frame after the walk on the board's one connection;
+  only the protocols in use emit their packet builder. A GPIO expander is the
   same shape again (`gpioExpanderCpp.ts`): the parts on it only read and write
   bits of `_gpxIn_<id>` and `_gpxOut_<id>`, the chip is read once before the
   walk and written once after it, and an expander nothing is wired to emits

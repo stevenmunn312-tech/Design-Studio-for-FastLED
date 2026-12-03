@@ -10,7 +10,7 @@ import { readDisplaySourceField } from '../../state/displays/displaySourceFields
 import { graphReadState } from '../../state/graphReader'
 import { normalizeButtonEdgeSettings, blankButtonEdgeState, buttonEdge } from '../../state/player/transportBridge'
 import { pressEdgeSettings } from '../../state/player/pressSource'
-import { dmxFixtureChannels, dmxLevelByte } from '../../state/peripherals/dmxFixture'
+import { DMX_FIXTURE_COLOUR_PORT, dmxColourByte, dmxFixtureChannels, dmxLevelByte } from '../../state/peripherals/dmxFixture'
 import {
   segmentControllerFor,
   blankSegmentFrame,
@@ -604,13 +604,17 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
     }
   },
   // No line to drive in the browser, but the byte each channel would send is
-  // known exactly: the wired level, or the fixture part's default. Published
-  // by channel for the tests that hold the preview to the sketch; not ports.
-  DmxFixture({ num, incoming }, id, props) {
+  // known exactly: the wired level, else the wired Colour's part for a red,
+  // green or blue channel, else the fixture part's default. Published by
+  // channel for the tests that hold the preview to the sketch; not ports.
+  DmxFixture({ num, input, incoming }, id, props) {
     const channels = dmxFixtureChannels(props) ?? []
+    const colour = incoming.has(`${id}:${DMX_FIXTURE_COLOUR_PORT}`) ? input(id, DMX_FIXTURE_COLOUR_PORT, null) as RGB | null : null
     return Object.fromEntries(channels.map((channel) => [
       `${channel.id}Byte`,
-      incoming.has(`${id}:${channel.id}`) ? dmxLevelByte(num(id, channel.id, props, channel.id, 0)) : channel.defaultByte,
+      incoming.has(`${id}:${channel.id}`) ? dmxLevelByte(num(id, channel.id, props, channel.id, 0))
+        : colour && channel.colour ? dmxColourByte(colour[channel.colour])
+          : channel.defaultByte,
     ]))
   },
   RelayOutput({ input }, id, props) {

@@ -141,7 +141,7 @@ import { DISPLAY_SOURCE_NODE_TYPES } from '../state/displays/displaySignal'
 import { tftControllerForProps } from '../state/nodeLibrary'
 import { i2cMultiplexerChip, muxChannelIssues, muxChannelUses, type MuxChannelIssueId } from '../state/peripherals/i2cMultiplexer'
 import {
-  DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineUsers,
+  DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineFixtures, dmxLineUsers,
 } from '../state/peripherals/dmxFixture'
 import {
   formatLightSensorAddress, lightSensorAddress, lightSensorAddressOptions, lightSensorDevice, lightSensorTransport,
@@ -1916,7 +1916,7 @@ export function findDeployBlockingErrors(
     ...findRtcModuleErrors(nodes, edges),
     ...findSerialPartErrors(nodes, edges),
     ...findDmxFixtureErrors(nodes, selectedFqbn),
-    ...findCollectedDinMidiErrors(nodes, edges, groups),
+    ...findCollectedPatternErrors(nodes, edges, groups),
     ...findStereoVuMeterErrors(nodes, edges),
     ...findIrRemoteErrors(nodes, edges, selectedFqbn),
     ...findPresenceSensorErrors(nodes, selectedFqbn),
@@ -3017,36 +3017,39 @@ function dmxFixtureValidationIssues(nodes: StudioNode[], selectedFqbn: string): 
   const fixtures = dmxFixtures(nodes)
   if (fixtures.length === 0) return []
   const issues: GraphDiagnostic[] = []
-  const ids = fixtures.map((node) => node.id)
+  // A fixture sent over the network needs no transceiver and no UART: the
+  // board's network carries it, and the network gate judges the board.
+  const onLine = dmxLineFixtures(nodes)
+  const ids = onLine.map((node) => node.id)
   const boardId = nodes.find((node) => node.data.nodeType === 'Board')?.id
-  if (!nodes.some((node) => node.data.nodeType === DMX_TRANSCEIVER_NODE_TYPE)) {
+  if (onLine.length > 0 && !nodes.some((node) => node.data.nodeType === DMX_TRANSCEIVER_NODE_TYPE)) {
     issues.push({
       id: 'dmx-fixture-transceiver', severity: 'error', category: 'connection',
-      title: fixtures.length === 1 ? `${nodeLabel(fixtures[0])} has no DMX transceiver to send through` : 'The DMX fixtures have no DMX transceiver to send through',
-      message: 'A fixture is sent on a DMX512 cable, and there is no DMX transceiver on the bench to drive it.',
-      fix: 'Add a MAX485 DMX transceiver, or remove the DMX Fixture nodes.',
-      nodeIds: ids, nodeLabel: nodeLabel(fixtures[0]),
+      title: onLine.length === 1 ? `${nodeLabel(onLine[0])} has no DMX transceiver to send through` : 'The DMX fixtures have no DMX transceiver to send through',
+      message: 'A fixture set to DMX line is sent on a DMX512 cable, and there is no DMX transceiver on the bench to drive it.',
+      fix: 'Add a MAX485 DMX transceiver, set the fixture to Art-Net or sACN, or remove it.',
+      nodeIds: ids, nodeLabel: nodeLabel(onLine[0]),
       action: 'add-bench-part',
       repair: { kind: 'add-bench-part', nodeType: DMX_TRANSCEIVER_NODE_TYPE, ...(boardId ? { boardId } : {}) },
     })
   }
   const readers = dmx512Inputs(nodes)
-  if (readers.length > 0) {
+  if (onLine.length > 0 && readers.length > 0) {
     issues.push({
       id: 'dmx-fixture-direction', severity: 'error', category: 'connection',
       title: 'One DMX transceiver cannot both read and send',
-      message: `${readers.map(nodeLabel).join(', ')} reads the DMX512 line and ${fixtures.map(nodeLabel).join(', ')} would send on it. A transceiver drives the line or listens to it, never both.`,
-      fix: 'Switch the DMX node to Art-Net or sACN, or remove the DMX Fixture nodes.',
+      message: `${readers.map(nodeLabel).join(', ')} reads the DMX512 line and ${onLine.map(nodeLabel).join(', ')} would send on it. A transceiver drives the line or listens to it, never both.`,
+      fix: 'Switch the DMX node or the fixtures to Art-Net or sACN, or remove the fixtures.',
       nodeIds: [...readers.map((node) => node.id), ...ids], nodeLabel: nodeLabel(readers[0]),
     })
   }
-  if (selectedFqbn && !selectedFqbn.startsWith('esp32:')) {
+  if (onLine.length > 0 && selectedFqbn && !selectedFqbn.startsWith('esp32:')) {
     issues.push({
       id: 'dmx-fixture-board', severity: 'error', category: 'board',
       title: 'DMX Fixture is incompatible with the selected board',
       message: 'The generated DMX512 sender writes an ESP32 UART.',
-      fix: 'Choose an ESP32-family board in Board & Port, or remove the DMX Fixture nodes.',
-      nodeIds: ids, nodeLabel: nodeLabel(fixtures[0]), action: 'choose-board',
+      fix: 'Choose an ESP32-family board in Board & Port, or set the fixtures to Art-Net or sACN.',
+      nodeIds: ids, nodeLabel: nodeLabel(onLine[0]), action: 'choose-board',
     })
   }
   for (const issue of dmxAddressIssues(nodes, nodeLabel)) {
@@ -3078,41 +3081,70 @@ export function findDmxFixtureErrors(nodes: StudioNode[], selectedFqbn = ''): st
 }
 
 /**
- * A wired MIDI node set to DIN inside a collected pattern.
+ * What a collected pattern cannot do on the board. A show or Music Player
+ * compiles each collected pattern on its own, as a render function that
+ * returns a frame: it cannot see the bench's parts, and the host sketch hands
+ * it none, so these would rest idle on the board while the preview played.
+ * Refused rather than built silent.
  *
- * A show or Music Player compiles each collected pattern on its own, as a
- * render function: the pattern cannot see the bench's MIDI interface, and the
- * host sketch has no jack reader to hand it, so the node would rest idle on
- * the board while the preview played. Refused rather than built silent. Only
- * a wired collection counts, as only that one is compiled.
+ * - A wired MIDI node set to DIN: no jack reader reaches it.
+ * - A DMX fixture: nothing sends what it is given, on the line or the network.
  */
-function collectedDinMidiValidationIssues(nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry = {}): GraphDiagnostic[] {
+const COLLECTED_PATTERN_RULES: readonly {
+  id: string
+  /** Whether one pattern, its groups expanded, has the thing. */
+  has: (flat: { nodes: StudioNode[]; edges: StudioEdge[] }) => boolean
+  title: string
+  /** `subject` is "One pattern in X" or "2 patterns in X"; `one` whether it is a single pattern. */
+  message: (subject: string, one: boolean) => string
+  fix: string
+}[] = [
+  {
+    id: 'midi-din',
+    has: (flat) => dinMidiInputs(flat.nodes).some((node) => flat.edges.some((edge) => edge.source === node.id)),
+    title: 'DIN MIDI cannot be read inside a collected pattern',
+    message: (subject, one) => `${subject} ${one ? 'reads' : 'read'} a MIDI node set to DIN. `
+      + 'A show or Music Player draws each collected pattern on its own, out of reach of the MIDI interface, so the node would read nothing on the board.',
+    fix: 'Open the pattern and set its MIDI node to Web MIDI, or take the pattern out of the collection.',
+  },
+  {
+    id: 'dmx-fixture',
+    has: (flat) => dmxFixtures(flat.nodes).length > 0,
+    title: 'A DMX fixture cannot be sent from inside a collected pattern',
+    message: (subject, one) => `${subject} ${one ? 'holds' : 'hold'} a DMX Fixture. `
+      + 'A show or Music Player draws each collected pattern on its own and keeps only its frame, so the fixture would be sent nothing on the board.',
+    fix: 'Move the DMX Fixture out of the pattern onto the main canvas, or take the pattern out of the collection.',
+  },
+]
+
+/** Only a wired collection counts, as only that one is compiled. */
+function collectedPatternValidationIssues(nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry = {}): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = []
   for (const collection of nodes) {
     if (collection.data.nodeType !== 'PatternCollection' || !edges.some((edge) => edge.source === collection.id)) continue
     const ids = (collection.data.properties as Record<string, unknown>).patternIds
     if (!Array.isArray(ids)) continue
-    const reading = ids.filter((id) => {
+    const patterns = ids.flatMap((id) => {
       const group = typeof id === 'string' ? groups[id] : undefined
-      if (!group) return false
-      const flat = expandGroups(group.nodes, group.edges, groups)
-      return dinMidiInputs(flat.nodes).some((node) => flat.edges.some((edge) => edge.source === node.id))
-    }).length
-    if (reading === 0) continue
-    issues.push({
-      id: `${collection.id}-pattern-midi-din`, severity: 'error', category: 'show',
-      title: 'DIN MIDI cannot be read inside a collected pattern',
-      message: `${reading === 1 ? 'One pattern' : `${reading} patterns`} in ${nodeLabel(collection)} ${reading === 1 ? 'reads' : 'read'} a MIDI node set to DIN. `
-        + 'A show or Music Player draws each collected pattern on its own, out of reach of the MIDI interface, so the node would read nothing on the board.',
-      fix: 'Open the pattern and set its MIDI node to Web MIDI, or take the pattern out of the collection.',
-      nodeIds: [collection.id], nodeLabel: nodeLabel(collection),
+      return group ? [expandGroups(group.nodes, group.edges, groups)] : []
     })
+    for (const rule of COLLECTED_PATTERN_RULES) {
+      const count = patterns.filter(rule.has).length
+      if (count === 0) continue
+      issues.push({
+        id: `${collection.id}-pattern-${rule.id}`, severity: 'error', category: 'show',
+        title: rule.title,
+        message: rule.message(`${count === 1 ? 'One pattern' : `${count} patterns`} in ${nodeLabel(collection)}`, count === 1),
+        fix: rule.fix,
+        nodeIds: [collection.id], nodeLabel: nodeLabel(collection),
+      })
+    }
   }
   return issues
 }
 
-export function findCollectedDinMidiErrors(nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry = {}): string[] {
-  return collectedDinMidiValidationIssues(nodes, edges, groups).map(validationIssueMessage)
+export function findCollectedPatternErrors(nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry = {}): string[] {
+  return collectedPatternValidationIssues(nodes, edges, groups).map(validationIssueMessage)
 }
 
 /**
@@ -5180,7 +5212,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...rtcModuleValidationIssues(nodes, edges))
   diagnostics.push(...serialPartValidationIssues(nodes, edges))
   diagnostics.push(...dmxFixtureValidationIssues(nodes, options.selectedFqbn ?? ''))
-  diagnostics.push(...collectedDinMidiValidationIssues(nodes, edges, options.groups))
+  diagnostics.push(...collectedPatternValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))
   diagnostics.push(...unmeasuredEnvironmentOutputIssues(nodes, edges))
@@ -5746,7 +5778,7 @@ export function buildGraphDiagnostics(
       diagnostics.push({
         id: `${node.id}-board-network`, severity: 'error', category: 'board',
         title: 'Network sync is incompatible with the selected board',
-        message: 'Art-Net, sACN or DDP receive and NTP time sync need a Wi-Fi-capable ESP32-family board, ESP8266 or Arduino UNO R4 WiFi target.',
+        message: 'Art-Net, sACN, DDP and NTP time sync need a Wi-Fi-capable ESP32-family board, ESP8266 or Arduino UNO R4 WiFi target.',
         fix: 'Choose an ESP32-family board, an ESP8266 or the Arduino UNO R4 WiFi in Board & Port, or switch the node back to a non-network mode.',
         nodeIds: [node.id], nodeLabel: nodeLabel(node), action: 'choose-board',
       })

@@ -502,15 +502,18 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
 
   DmxFixture: {
     overview: [
-      'DMX Fixture sends levels to one DMX light on a cable: a par can, a bar, a dimmer pack, a fog machine. Each input is one DMX channel, 0 for off to 1 for full, starting at the fixture’s DMX address.',
-      'The board sends through the DMX transceiver on the bench, which then drives the line. One transceiver either sends or reads, so a graph with DMX Fixture nodes cannot also have a DMX / Art-Net node set to DMX512. Art-Net and sACN input still work beside it.',
+      'DMX Fixture sends levels to one DMX light: a par can, a bar, a dimmer pack, a fog machine. Each input is one DMX channel, 0 for off to 1 for full, starting at the fixture’s DMX address. The node says which channels it takes, and on which line or universe.',
+      'Sent over DMX line, the board sends through the DMX transceiver on the bench, which then drives the cable. One transceiver either sends or reads, so a fixture on the line cannot sit beside a DMX / Art-Net node set to DMX512. Art-Net and sACN input still work beside it.',
+      'Sent over Art-Net or sACN, the board sends the fixture’s universe over its Wi-Fi or Ethernet instead, to a network node or a fixture that takes it; no transceiver is needed. Art-Net is broadcast on the local network and sACN multicast, so there is no address to set: set the same universe here and on the receiver. Fixtures on one universe share its packet. The board joins the network set in its own Network settings.',
+      'A fixture with red, green and blue channels also has a Colour input that fills them all. A channel wired on its own overrides its part of the colour; white, amber and the rest are untouched.',
       'Set Fixture to a fixture from the parts library and the node has one input for each channel of that mode, named for what it controls. A channel nothing is wired into rests at the value the part gives it, such as a shutter held open. Plain channels is a run of numbered channels for a fixture the library does not have: set how many from its manual.',
-      'Add a DMX Fixture node for each light, each at its own address. Graph Health refuses two fixtures on the same channel and a fixture that runs past channel 512. The board sends about 40 packets a second. It needs an ESP32-family board.',
+      'Add a DMX Fixture node for each light, each at its own address. Graph Health refuses two fixtures on the same channel of one universe and a fixture that runs past channel 512. The board sends about 40 packets a second. The line needs an ESP32-family board; Art-Net and sACN need a board with Wi-Fi or Ethernet. A fixture inside a pattern collected by a show is refused: only the main canvas can send.',
       'A fixture is powered from its own mains lead, so it is not part of the Build Diagram’s power plan.',
     ],
     steps: [
-      'Add the MAX485 DMX transceiver from the Hardware tab’s DMX & MIDI shelf, and wire DI and DE as the Build Diagram shows.',
+      'For the cable, add the MAX485 DMX transceiver from the Hardware tab’s DMX & MIDI shelf, and wire DI and DE as the Build Diagram shows; its details list each fixture on the line and its channels.',
       'Wire the XLR cable to A, B and GND, and fit a 120 Ω terminator at the last fixture on the line.',
+      'For the network, set Sent over to Art-Net or sACN and choose the universe, and give the Board its network in its Network settings.',
       'Set the same DMX address here and on the fixture, and choose the fixture or its channel count.',
       'Wire a value into each channel you want to control.',
     ],

@@ -45,13 +45,15 @@ import { type PlayerControlButtonEmit, PLAYER_CONTROLS_CPP, ledOutputLatchGlobal
 import { type IrRemoteProjectNode, irRemoteProjectEmission } from './peripherals/irRemoteCpp'
 import { type MidiDinReader, midiDinEmission } from './peripherals/midiDinCpp'
 import { firmwareUartPorts } from '../build/pins/uartAssignment'
-import { dmxSenderEmission } from './peripherals/dmxSenderCpp'
+import { DMX_LEVEL_CPP, dmxSenderEmission } from './peripherals/dmxSenderCpp'
+import { dmxNetworkSenderEmission } from './peripherals/dmxNetworkSenderCpp'
+import { boardNetworkIdentity, networkBoardIn } from '../state/peripherals/boardNetwork'
 import { gpioExpanderSketchCpp } from './peripherals/gpioExpanderCpp'
 import { adcExpanderSketchCpp } from './peripherals/adcExpanderCpp'
 import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { adcExpanderEmitsFor, gpioExpanderEmitsFor, i2cBusBehind } from './peripherals/pinProvidersCpp'
 import { i2cMultiplexers, muxChannelRef, opensChannelAtLoopLines } from '../state/peripherals/i2cMultiplexer'
-import { dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
+import { dmxNetworkSlots, dmxNetworkUniverses, dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
 import { midiInterfaceIn } from '../state/peripherals/midiSource'
 import { dmxTransceiverIn } from '../state/peripherals/dmxTransceiver'
 import { type MasterSpeedEmit, masterClockLoopCpp, masterSpeedUpdateCpp } from './player/masterSpeedCpp'
@@ -1289,6 +1291,12 @@ export function generateCpp(
     slots: dmxSentSlots(nodes),
   } : null)
   setupLines.push(...dmxSender.setup)
+  // The fixtures sent over the network, by universe, on the board's one connection.
+  const dmxNetworkBoard = networkBoardIn(nodes)
+  const dmxNetSender = dmxNetworkSenderEmission(
+    dmxNetworkUniverses(nodes).map((universe) => ({ protocol: universe.protocol, universe: universe.universe, slots: dmxNetworkSlots(universe) })),
+    { name: boardNetworkIdentity(dmxNetworkBoard).hostname, seed: `${dmxNetworkBoard?.id ?? ''}:${boardNetworkIdentity(dmxNetworkBoard).hostname}` },
+  )
   loopLines.push(...customDisplayPublication)
 
   /*
@@ -1729,8 +1737,13 @@ export function generateCpp(
     lines.push(...midiDin.globals)
     lines.push('')
   }
+  if (dmxSender.globals.length || dmxNetSender.globals.length) lines.push(...DMX_LEVEL_CPP)
   if (dmxSender.globals.length) {
     lines.push(...dmxSender.globals)
+    lines.push('')
+  }
+  if (dmxNetSender.globals.length) {
+    lines.push(...dmxNetSender.globals)
     lines.push('')
   }
   if (gpioExpanderCpp.globals.length) {
@@ -1879,6 +1892,7 @@ export function generateCpp(
     if (needsT.v) lines.push(...masterSpeedUpdateCpp(masterSpeedEmit))
   }
   lines.push(...dmxSender.send)
+  lines.push(...dmxNetSender.send)
   lines.push(...gpioExpanderCpp.flush)
   if (multipleOutputs || stereoVuMeters.length > 0) {
     lines.push(`  FastLED.show();`)

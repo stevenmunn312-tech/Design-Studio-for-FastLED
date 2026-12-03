@@ -440,18 +440,29 @@ What changed from the first plan, and why:
 - Fixtures run from their own mains, so they stay out of the DC plan. `watts`
   is carried but not yet shown.
 
+Done since:
+
+- *(Done.)* Art-Net and sACN output. A fixture's Sent over (`sendOver`) is DMX
+  line, Art-Net or sACN, with a `universe`. Art-Net is broadcast to
+  255.255.255.255 and sACN multicast to the universe's group, so there is no
+  address to type; fixtures on one universe share its packet, and addresses
+  are checked per universe. A network fixture needs no transceiver and no
+  ESP32, only a board with Wi-Fi or Ethernet (`dmxNetworkSenderCpp.ts`).
+- *(Done.)* A Colour input on a fixture part with red, green and blue
+  channels. It fills every one of them; a channel wired on its own wins, and
+  white, amber and the rest are untouched.
+- *(Done.)* A `DmxFixture` inside a pattern collected by a show is refused on
+  the collection, as DIN MIDI is (`COLLECTED_PATTERN_RULES`).
+- *(Done.)* The fixtures and their channels are listed: on each node's body
+  (with the line or universe) and as the transceiver's `fixtures` fact in the
+  Build Diagram.
+
 Not done:
 
-- No Art-Net or sACN output.
-- No colour input: a colour reaches red, green and blue channels through a
-  colour-split node, one wire each.
-- A `DmxFixture` inside a pattern collected by a show emits nothing, silently
-  (the pattern cannot see the bench's transceiver). It should be refused the
-  way DIN MIDI is (`collectedDinMidiValidationIssues`).
-- The node body and the Build Diagram do not list the fixtures on the line or
-  their addresses.
+- No unicast destination for Art-Net, and no RDM or ArtPoll reply.
 - No fixture part is published, and nothing is bench verified: break timing,
-  a real fixture following a channel, and the C25B module driving a line.
+  a real fixture following a channel, the C25B module driving a line, and an
+  Art-Net or sACN node receiving the board's packets.
 
 ### G. More chips in existing types
 

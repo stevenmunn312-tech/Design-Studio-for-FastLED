@@ -327,7 +327,9 @@ def dmx_legs() -> list[Leg]:
     # The sender is plain HardwareSerial, so one two-UART chip and one one-UART chip prove it.
     send = sketch.with_name("dmx-send.ino")
     return [*(Leg("dmx", "compile-presence-smoke.py", sketch, fqbn, tag, "dmx") for tag, fqbn in targets.items()),
-            *(Leg("dmx", "compile-presence-smoke.py", send, targets[tag], tag, "dmx") for tag in ("esp32", "esp32c3"))]
+            *(Leg("dmx", "compile-presence-smoke.py", send, targets[tag], tag, "dmx") for tag in ("esp32", "esp32c3")),
+            # Art-Net and sACN over the board's Wi-Fi: plain WiFiUDP, the same on every ESP32.
+            Leg("dmx", "compile-presence-smoke.py", sketch.with_name("dmx-net.ino"), CLASSIC, "esp32", "dmx")]
 
 
 def family_legs() -> list[Leg]:

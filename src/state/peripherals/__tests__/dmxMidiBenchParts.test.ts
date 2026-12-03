@@ -159,6 +159,28 @@ describe('the DMX transceiver and MIDI interface as bench parts', () => {
     expect(refused(['din'], [])).toEqual([])
   })
 
+  it('refuses a DMX fixture inside a collected pattern, which nothing sends', () => {
+    const groups = {
+      par: {
+        nodes: [node('fill', 'SolidColor'), node('par', 'DmxFixture'), node('end', 'GroupOutput')],
+        edges: [edge('fill', 'frame', 'end', 'frame')],
+      },
+      plain: { nodes: [node('fill', 'SolidColor'), node('end', 'GroupOutput')], edges: [edge('fill', 'frame', 'end', 'frame')] },
+    }
+    const show = (patternIds: string[]) => [
+      node('board-root', 'Board', { profileId: DEVKIT }), node('max485', 'DmxTransceiver'),
+      node('pc', 'PatternCollection', { patternIds }), node('master', 'PatternMaster'),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+    ]
+    const wires = [edge('pc', 'patterns', 'master', 'patterns'), edge('master', 'frame', 'out', 'frame')]
+    const refused = (patternIds: string[]) => findDeployBlockingErrors(show(patternIds), wires, CLASSIC, undefined, groups)
+      .filter((error) => error.includes('A DMX fixture cannot be sent from inside a collected pattern'))
+    expect(refused(['par', 'plain'])).toEqual([expect.stringContaining('One pattern in')])
+    expect(refused(['plain'])).toEqual([])
+    expect(buildGraphDiagnostics(show(['par']), wires, { selectedFqbn: CLASSIC, groups })
+      .find((issue) => issue.id === 'pc-pattern-dmx-fixture')).toMatchObject({ severity: 'error', nodeIds: ['pc'] })
+  })
+
   it('warns about a part nothing reads, and refuses a second one', () => {
     const idle = dmxGraph([node('max485', 'DmxTransceiver'), node('wing', 'MidiInterface')])
     const art = idle.nodes.map((entry) => entry.id === 'dmx' ? node('dmx', 'DMXInput', { inputMode: 'Art-Net' }) : entry)

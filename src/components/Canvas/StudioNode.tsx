@@ -49,6 +49,7 @@ import IRRemoteBody from './bodies/IRRemoteBody'
 import PlayerControlsBody from './bodies/PlayerControlsBody'
 import MidiInputBody from './bodies/MidiInputBody'
 import DmxInputBody from './bodies/DmxInputBody'
+import DmxFixtureBody from './bodies/DmxFixtureBody'
 import DdpInputBody from './bodies/DdpInputBody'
 import RtcInputBody from './bodies/RtcInputBody'
 import LedMatchNote from './bodies/LedMatchNote'
@@ -1769,6 +1770,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
         {d.nodeType === 'WebRemoteInput' && <WebRemoteBody nodeId={id} />}
         {d.nodeType === 'ControlMap' && <PlayerControlsBody nodeId={id} />}
         {d.nodeType === 'DMXInput' && <DmxInputBody nodeId={id} />}
+        {d.nodeType === 'DmxFixture' && <DmxFixtureBody nodeId={id} />}
         {d.nodeType === 'DdpInput' && <DdpInputBody nodeId={id} />}
         {d.nodeType === 'RTCInput' && <RtcInputBody nodeId={id} />}
         {(d.nodeType === 'NetworkRipple' || d.nodeType === 'StringParticles') && props.ledSource === 'match' && <LedMatchNote nodeId={id} />}

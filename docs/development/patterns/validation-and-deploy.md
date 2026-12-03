@@ -82,10 +82,11 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   answer the firmware and Build Diagram read. Those walks see the board's own
   graph, not a collected pattern's: a show or Music Player compiles each
   pattern alone, as a render function with no setup and no globals of its
-  own, so a part reader inside one has nothing to read. A wired MIDI node set
-  to DIN in a wired collection's pattern is therefore an error on the
-  collection (`collectedDinMidiValidationIssues`), where it used to build and
-  rest idle on the board.
+  own, so a part reader inside one has nothing to read, and a sender inside
+  one sends nothing. A wired MIDI node set to DIN, or any DMX Fixture, in a
+  wired collection's pattern is therefore an error on the collection
+  (`COLLECTED_PATTERN_RULES`, one rule each), where it used to build and rest
+  idle on the board. Add a rule there for the next such part.
 
 - The RAM budget (`estimateFirmwareRam`, `findFirmwareRamBudgetIssue`) prices
   a show's collected patterns only when it is given the group registry. Pass

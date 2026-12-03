@@ -56,6 +56,16 @@ export function dmxLevelCpp(expr: string): string {
   return `_dmxLevel(${expr})`
 }
 
+/**
+ * `_dmxLevel`, shared by the line and the network senders: the generator emits
+ * it once while either sends.
+ */
+export const DMX_LEVEL_CPP: readonly string[] = [
+  'static inline uint8_t _dmxLevel(float level) {',
+  '  return level > 0.0f ? (level < 1.0f ? (uint8_t)(level * 255.0f + 0.5f) : 255) : 0;',
+  '}',
+]
+
 export function dmxSenderEmission(wiring: DmxSenderWiring | null): DmxSenderEmission {
   if (!wiring) return { globals: [], setup: [], send: [] }
   return {
@@ -66,9 +76,6 @@ export function dmxSenderEmission(wiring: DmxSenderWiring | null): DmxSenderEmis
       '#endif',
       `static uint8_t _dmxTx[${wiring.slots + 1}] = {0};  // the start code, then ${wiring.slots} slots`,
       'static uint32_t _dmxTxLastMs = 0;',
-      'static inline uint8_t _dmxLevel(float level) {',
-      '  return level > 0.0f ? (level < 1.0f ? (uint8_t)(level * 255.0f + 0.5f) : 255) : 0;',
-      '}',
       'static void _dmxSend() {',
       '#if defined(ESP32)',
       '  uint32_t now = millis();',

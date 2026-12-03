@@ -20,6 +20,7 @@ import {
 } from '../../state/peripherals/boardNetwork'
 import { DEFAULT_ETHERNET_PART_ID, wiredNetworkIn, type WiredNetwork } from '../../state/peripherals/ethernetModule'
 import { dmxUsesNetwork } from '../../state/peripherals/dmxTransceiver'
+import { dmxFixtureUsesNetwork } from '../../state/peripherals/dmxFixture'
 import { streamUsesNetwork } from '../../nodes/output/frameStream'
 import { partById } from '../../build/parts/partCatalogue'
 import { cppStringLiteral } from '../cppLiterals'
@@ -44,13 +45,14 @@ export interface NetworkSketchEmit {
 }
 
 /**
- * Art-Net or sACN receive, DDP, a network Frame Stream, NTP time sync, the
- * Web Remote's page, a Music Player streaming internet radio and a Board
- * whose clock sync is on are the users of the network.
+ * Art-Net or sACN receive or send, DDP, a network Frame Stream, NTP time
+ * sync, the Web Remote's page, a Music Player streaming internet radio and a
+ * Board whose clock sync is on are the users of the network.
  */
 export function usesNetwork(node: Pick<StudioNode, 'data'>): boolean {
   const props = node.data.properties as Record<string, unknown>
   return (node.data.nodeType === 'DMXInput' && dmxUsesNetwork(props))
+    || dmxFixtureUsesNetwork(node)
     || node.data.nodeType === 'WebRemoteInput'
     || node.data.nodeType === 'DdpInput'
     || (node.data.nodeType === 'PatternMaster' && musicPlayerSource(node) === 'Internet Radio')

@@ -969,12 +969,19 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `muxChannelValidationIssues`; `{ expanderPins: true }` on the
   unresolved-node gate resolves a sound channel too.
 - **DMX fixtures (experimental):** a `DmxFixture` node
-  (`src/state/peripherals/dmxFixture.ts`) is sent through the same transceiver,
-  which then drives the line (DE/RE held high) and cannot be read: fixtures
-  beside a `DMXInput` set to DMX512 are the `dmx-fixture-direction` error. Ask
-  `dmxLineUsers` for every node that makes the sketch open the transceiver's
-  UART, and `dmxSentFixtures` for the fixtures a sketch really sends to; do not
-  filter on `DMXInput` alone. The fixture is no bench part and has no pins: its
+  (`src/state/peripherals/dmxFixture.ts`) set to DMX line (`sendOver`) is sent
+  through the same transceiver, which then drives the line (DE/RE held high)
+  and cannot be read: line fixtures beside a `DMXInput` set to DMX512 are the
+  `dmx-fixture-direction` error. Ask `dmxLineUsers` for every node that makes
+  the sketch open the transceiver's UART, and `dmxSentFixtures` for the line
+  fixtures a sketch really sends to; do not filter on `DMXInput` or on
+  `dmxFixtures` alone. A fixture set to Art-Net or sACN needs no transceiver:
+  it is a network user (`dmxFixtureUsesNetwork` in `usesNetwork`), grouped by
+  `dmxNetworkUniverses`, and address overlaps are judged per universe. A part
+  with red, green and blue channels adds a `color` input
+  (`DMX_FIXTURE_COLOUR_PORT`) that fills them where their own input is not
+  wired. The transceiver's `fixtures` fact and the node body
+  (`DmxFixtureBody`) say each fixture's channels. The fixture is no bench part and has no pins: its
   channel list is an accessory part (`dmxFixture` block, filed under
   `DmxTransceiver`, named by `fixturePartId`), and its ports follow that part or
   `channelCount` through `partDerivedInputs`, which needs the node's properties.
