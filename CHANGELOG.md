@@ -96,11 +96,16 @@ share link, migrating it where a shape has changed.
   glass round. On a small glass (a side under 200 pixels) the five templates
   with readings to show are offered, as readings only, centred; the
   all-control templates are not offered there, in place of landing as a pile
-  of overlapping boxes.
-- On a round panel the Screen Design editor says when a widget placed by hand
-  is partly outside the glass. An Arc Gauge is measured as its ring, so one the
-  width of the glass fits; a Container, and an image as large as the glass,
-  are taken as a backdrop.
+  of overlapping boxes. A narrower glass, such as the 0.96-inch 80x160
+  module, is offered the same five with their two or three main readings.
+- On a round panel the Screen Design editor, and Graph Health, say when a
+  widget placed by hand shows part of what it says behind the bezel. Text and
+  readings are measured as the panel draws them, so a short centred word in a
+  wide box fits; a Dial or Arc Gauge is measured as its ring; a box keeps its
+  rounded corners. A Container, and an image as large as the glass, are taken
+  as a backdrop.
+- A round touch panel showing a fixed layout takes each press on the control
+  drawn there.
 - On every colour panel, a track, artist, pattern or fixture name too long
   for its row now scrolls through it in place of being cut off with "...".
   It rests at its start, moves a character at a time, and comes round again.

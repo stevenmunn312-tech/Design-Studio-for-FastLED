@@ -50,6 +50,7 @@ import { customDisplayRamBytes } from '../codegen/displays/customDisplayRam'
 import { PERSISTENT_FRAME_NODE_TYPES } from '../codegen/renderBuffers'
 import { COSTLY_INVARIANT_NODE_TYPES, frameInvariantNodeIds } from '../codegen/frameInvariance'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
+import { displayLayoutIssues, displayLiveTextWidgets } from '../state/displays/displayEditor'
 import { displayControlEdges, displayControlInertReason } from '../state/player/wireFirstControls'
 import { powerMonitorAddress, powerMonitorAddressOptions } from '../state/peripherals/powerMonitor'
 import { pwmDriverAddress } from '../state/peripherals/pwmDriver'
@@ -2497,6 +2498,32 @@ function rtcRailValidationIssues(nodes: StudioNode[], fqbn: string): GraphDiagno
     fix: 'Remove the module’s SDA and SCL pull-up resistors and pull both lines up to 3.3 V instead (the chip reads 3.3 V as high), or fit an I2C level shifter.',
     nodeIds: [module.id], nodeLabel: nodeLabel(module), propertyKey: 'partId',
   }]
+}
+
+/**
+ * Widgets of a screen design that a round glass cuts off, one warning a panel.
+ * The editor says the same thing beside each widget (`displayLayoutIssues`,
+ * code `bezel`); this is where it is seen without opening the design. A
+ * shared design is judged on each panel that shows it.
+ */
+function roundGlassValidationIssues(nodes: StudioNode[], edges: StudioEdge[], documents?: DisplayDocumentRegistry): GraphDiagnostic[] {
+  return mountedCustomDisplays(nodes).flatMap(({ panel, documentId, geometry }): GraphDiagnostic[] => {
+    const document = documents?.[documentId]
+    if (!geometry.controller.round || !document) return []
+    const wired = edges.flatMap((edge) => (edge.target === panel.id && edge.targetHandle ? [edge.targetHandle] : []))
+    const cut = displayLayoutIssues(document, 'touch-tft', null, true, displayLiveTextWidgets(document, wired))
+      .filter((issue) => issue.code === 'bezel')
+    if (cut.length === 0) return []
+    const labels = cut.map((issue) => document.widgets.find((widget) => widget.id === issue.widgetId)?.label || issue.widgetId)
+    const named = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
+    return [{
+      id: `${panel.id}-round-glass`, severity: 'warning', category: 'board',
+      title: `${labels.length === 1 ? 'A widget is' : 'Widgets are'} cut off by ${nodeLabel(panel)}’s round glass`,
+      message: `${named} on ${nodeLabel(panel)}’s screen ${labels.length === 1 ? 'reaches' : 'reach'} past the circle the glass shows, so part of ${labels.length === 1 ? 'it' : 'them'} is behind the bezel.`,
+      fix: 'Open the screen design and move them toward the middle, or make them smaller.',
+      nodeIds: [panel.id], nodeLabel: nodeLabel(panel), screenDesignId: documentId,
+    }]
+  })
 }
 
 export function findRtcModuleErrors(nodes: StudioNode[], edges: StudioEdge[]): string[] {
@@ -5239,6 +5266,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...analogSensorRangeIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...adcRailValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...rtcRailValidationIssues(nodes, options.selectedFqbn ?? ''))
+  diagnostics.push(...roundGlassValidationIssues(nodes, edges, options.displayDocuments))
   diagnostics.push(...stepValueValidationIssues(nodes))
   diagnostics.push(...audioChainValidationIssues(nodes))
   diagnostics.push(...powerAmplifierFeedIssues(nodes, edges))

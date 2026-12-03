@@ -343,7 +343,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       'For your own screen, choose Create screen design on the panel and draw it with widgets. The design belongs to this panel; it keeps its Display wire for widgets to read, and its controls appear as outputs on the companion Touch Screen node.',
       'Show Status names the pattern a Pattern Slideshow is running and its place in the show, and, like Now Playing, pictures what the LEDs are showing, live and for a collection of any size.',
       'Choose the module on the Hardware shelf: its resolution and whether it has touch come with it, and are listed under Parts for this node. Diagnostics shows a self-test and the touch coordinates.',
-      'A round panel is laid out as a circle: the same rows, centred, with nothing behind the bezel. A screen design of your own is still a square, so keep its widgets away from the corners.',
+      'A round panel is laid out as a circle: the same rows, centred, with nothing behind the bezel. A screen design of your own is still a square: the editor and Graph Health say when a widget’s text, ring or box reaches behind the bezel.',
     ],
     steps: [
       'Add TFT Display from Displays on the Hardware shelf. Choose its exact module and wire it, including the touch header if it has one.',

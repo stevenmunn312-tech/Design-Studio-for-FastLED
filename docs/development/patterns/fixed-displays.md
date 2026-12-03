@@ -559,10 +559,11 @@ addresses all of it; the fact changes only where a layout puts things.
   a `240x240-round` set beside the unchanged `240x240` one.
 - `npm run gen:display-sheets` paints over what the bezel covers on a round
   sheet, so the sheet shows what is seen.
-- Not covered: touch regions (`transportTouchRegions` takes no `round`; no
-  round panel with a touch layer is catalogued). A custom screen has round
-  templates and a `bezel` layout warning for a hand-placed widget
-  ([custom screens](custom-screens.md)).
+- `transportTouchRegions` reads `controller.round` and places each touch
+  region on the control the round composition draws, so a round panel with a
+  touch layer is pressed where it is drawn. A custom screen has round
+  templates and a `bezel` warning for a hand-placed widget, in the editor and
+  in Graph Health ([custom screens](custom-screens.md)).
 
 ## Names longer than their row
 

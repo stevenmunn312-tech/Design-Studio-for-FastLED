@@ -28,17 +28,22 @@ import {
   defaultDisplayWidgetProperties,
   displayControlHitBounds,
   displayGaugeGeometry,
+  displayWidgetBodyFallback,
   displayWidgetCaptionLayout,
   displayWidgetContentBounds,
   displayWidgetOnScreenCaption,
+  displayWidgetIsBound,
   displayWidgetValidationIssues,
   isDisplayTouchTarget,
+  parseDisplayWidgetPortId,
   type DisplayClass,
 } from './displayRegistry'
 import { displayWidgetTextTokens, resolveDisplayThemeTokens } from './displayTheme'
 import { canonicalDisplayTemplateBounds } from './displayTemplates'
 import { displayPxToMm, type DisplayDensityLimits } from './displayDensity'
 import { displayWidgetTextSizes } from './customDisplayResources'
+import { formatNumberText, normalizeNumberFormat } from './displayText'
+import { displayTextExtent, montserratFace, montserratTextWidth, montserratWidestDigit } from './displayTextExtent'
 
 /**
  * Run a geometry pass over the screen, leaving anything not on it untouched.
@@ -513,28 +518,94 @@ function boundsContain(outer: DisplayBounds, inner: DisplayBounds): boolean {
 }
 
 /**
- * Whether a round glass shows all of a widget. The glass is the circle
- * inscribed in the design, so a box is whole when its four corners are in it.
+ * Whether a round glass shows all of what a widget says. The glass is the
+ * circle inscribed in the design. Every widget fills its box, so the fill's
+ * corners are cut on any widget near the edge; what is judged is what carries
+ * meaning:
  *
- * Three widgets are not their box. A Container is a frame behind other
- * widgets, each of which is asked for itself. An image as large as the glass
- * is a backdrop, cut round on purpose. An Arc Gauge draws a ring, and a ring
- * the width of the glass fits it exactly while its box's corners do not.
+ * - Text, a Numeric Readout and a Timecode: their lines of text, measured as
+ *   the firmware draws them (`displayTextExtent`). A Text whose words come
+ *   from the graph (`liveText`) cannot be measured, and is judged by its box.
+ * - A Dial and an Arc Gauge: their ring. A ring the width of the glass fits
+ *   it exactly while its box's corners do not.
+ * - A caption: its own line of text above the widget.
+ * - Anything else: its box, with the theme's rounded corners.
+ *
+ * A Container is a frame behind other widgets, each of which is asked for
+ * itself, and an image as large as the glass is a backdrop, cut round on
+ * purpose.
  */
-function roundGlassShows(document: DisplayDocument, widget: PlacedDisplayWidget): boolean {
+function roundGlassShows(document: DisplayDocument, widget: PlacedDisplayWidget, liveText: boolean): boolean {
   const { width, height } = document.designSize
   const { bounds } = widget
   const radius = Math.min(width, height) / 2
   const fromCentre = (x: number, y: number) => Math.hypot(x - width / 2, y - height / 2)
+  // A box with rounded corners is whole when each corner's arc is: its centre, plus its radius.
+  const inGlass = (box: DisplayBounds, cornerRadius = 0) => {
+    const r = Math.max(0, Math.min(cornerRadius, box.width / 2, box.height / 2))
+    return [box.x + r, box.x + box.width - r].every((x) => (
+      [box.y + r, box.y + box.height - r].every((y) => fromCentre(x, y) + r <= radius)
+    ))
+  }
   if (widget.type === 'Container') return true
   if (widget.type === 'Image/Icon' && boundsContain(bounds, { x: 0, y: 0, width, height })) return true
-  if (widget.type === 'Arc Gauge') {
-    const ring = displayGaugeGeometry(bounds.width, bounds.height, resolveDisplayThemeTokens(document.theme).borderWidth).size / 2
-    return fromCentre(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) + ring <= radius
+  const theme = resolveDisplayThemeTokens(document.theme)
+  const tokens = displayWidgetTextTokens(widget, document.theme)
+  const caption = displayWidgetCaptionLayout(widget, tokens.fontSize, bounds.height)
+  if (caption) {
+    const line = displayTextExtent(
+      { x: bounds.x, y: bounds.y, width: bounds.width, height: caption.height },
+      { text: caption.text, fontPx: caption.fontSize, align: 'center', wrap: false, lineSpace: 0 },
+    )
+    if (line && !inGlass(line)) return false
   }
-  return [bounds.x, bounds.x + bounds.width].every((x) => (
-    [bounds.y, bounds.y + bounds.height].every((y) => fromCentre(x, y) <= radius)
-  ))
+  const content = displayWidgetContentBounds(widget, tokens.fontSize)
+  if (widget.type === 'Arc Gauge' || widget.type === 'Dial') {
+    // The gauge's ring is inset by its border and padding; the Dial's arc fills its shorter side.
+    const size = widget.type === 'Arc Gauge'
+      ? displayGaugeGeometry(content.width, content.height, theme.borderWidth).size
+      : Math.min(content.width, content.height)
+    return fromCentre(content.x + content.width / 2, content.y + content.height / 2) + size / 2 <= radius
+  }
+  const text = drawnText(widget, liveText, montserratFace(tokens.fontSize))
+  if (text === null) return inGlass(content, theme.cornerRadius)
+  // A label's lines start inside its border; the emitter gives it no padding.
+  const border = Math.max(0, theme.borderWidth)
+  const area = {
+    x: content.x + border, y: content.y + border,
+    width: Math.max(0, content.width - 2 * border), height: Math.max(0, content.height - 2 * border),
+  }
+  const lines = displayTextExtent(area, {
+    text, fontPx: tokens.fontSize, align: tokens.align, wrap: tokens.wrap, lineSpace: tokens.lineHeight - tokens.fontSize,
+  })
+  return !lines || inGlass(lines)
+}
+
+/**
+ * The widest text a label widget draws, or null when it is not a label or its
+ * words cannot be known before it runs. A reading's digits change, so each is
+ * taken as the face's widest digit.
+ */
+function drawnText(widget: PlacedDisplayWidget, liveText: boolean, face: ReturnType<typeof montserratFace>): string | null {
+  const widest = montserratWidestDigit(face)
+  const asWidest = (text: string) => text.replace(/[0-9]/g, widest)
+  if (widget.type === 'Text') {
+    if (liveText) return null
+    const text = widget.properties.text
+    return (typeof text === 'string' && text) || displayWidgetBodyFallback(widget)
+  }
+  if (widget.type === 'Numeric Readout') {
+    const format = normalizeNumberFormat(widget.properties)
+    const readings = [0, Number(widget.properties.min ?? 0), Number(widget.properties.max ?? 100)]
+      .filter(Number.isFinite)
+      .map((value) => asWidest(formatNumberText(value, format)))
+    return readings.reduce((longest, reading) => (
+      montserratTextWidth(reading, face) > montserratTextWidth(longest, face) ? reading : longest
+    ), '')
+  }
+  // Minutes and seconds, or hours too where the widget always shows them.
+  if (widget.type === 'Timecode') return asWidest(widget.properties.showHours === true ? '0:00:00' : '00:00')
+  return null
 }
 
 /** A Container's children, in paint order. */
@@ -792,6 +863,19 @@ export function distributeDisplayWidgets(
   })
 }
 
+/**
+ * The Text widgets whose words come from the graph, so cannot be measured
+ * before the panel runs: those reading a source field, and those whose input
+ * is wired. `wiredHandles` are the target handles of the wires into the
+ * panels showing the design.
+ */
+export function displayLiveTextWidgets(document: DisplayDocument, wiredHandles: Iterable<string>): Set<string> {
+  const wired = new Set([...wiredHandles].map((handle) => parseDisplayWidgetPortId(handle)?.widgetId).filter(Boolean))
+  return new Set(document.widgets
+    .filter((widget) => widget.type === 'Text' && (displayWidgetIsBound(widget) || wired.has(widget.id)))
+    .map((widget) => widget.id))
+}
+
 export function displayLayoutIssues(
   document: DisplayDocument,
   displayClass: DisplayClass = 'touch-tft',
@@ -799,6 +883,8 @@ export function displayLayoutIssues(
   limits: DisplayDensityLimits | null = null,
   /** The panel's glass is round: a fact of its part, not of the drawing. */
   round = false,
+  /** Text widgets whose words come from the graph (`displayLiveTextWidgets`), so cannot be measured. */
+  liveTextWidgetIds: ReadonlySet<string> = new Set(),
 ): DisplayLayoutIssue[] {
   const issues: DisplayLayoutIssue[] = []
   // Whether a widget suits this display is true of it whether or not it is on
@@ -816,7 +902,7 @@ export function displayLayoutIssues(
     if (x < 0 || y < 0 || width < 1 || height < 1
       || x + width > document.designSize.width || y + height > document.designSize.height) {
       issues.push({ widgetId: widget.id, code: 'bounds', message: `${widget.label} extends beyond the screen.` })
-    } else if (round && !roundGlassShows(document, widget)) {
+    } else if (round && !roundGlassShows(document, widget, liveTextWidgetIds.has(widget.id))) {
       issues.push({ widgetId: widget.id, code: 'bezel', message: `${widget.label} is partly outside the round glass, so its corners do not show.` })
     }
     /*

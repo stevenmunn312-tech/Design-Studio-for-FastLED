@@ -67,6 +67,16 @@ export interface DisplayTemplate {
    */
   smallWidgets?: readonly DisplayTemplateWidget[]
   /**
+   * A composition for a glass narrower than the small one: either side under
+   * 128 pixels, such as the 0.96-inch 80x160 ST7735.
+   *
+   * Authored inside an 80-pixel square and centred, so one composition serves
+   * the panel at every rotation, like `smallWidgets`. A reading needs 32 rows
+   * and a meter 16, so it holds the two or three readings that say most, at
+   * sizes the firmware's font draws inside an 80-pixel row.
+   */
+  narrowWidgets?: readonly DisplayTemplateWidget[]
+  /**
    * A composition for a round glass, authored for the circle inscribed in a
    * 240-pixel square. Every box is inside that circle less `ROUND_GLASS_EDGE`,
    * so a row is only as wide as the circle is at its height. It may leave out
@@ -255,9 +265,14 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Status Indicator', 'Clock set', [72, 176, 96, 40], { offLabel: 'NOT SET', onLabel: 'SET' }),
     ],
     smallWidgets: [
-      widget('Text', 'Time', [8, 16, 112, 40], { fontSize: 32, align: 'center' }),
+      widget('Text', 'Time', [8, 16, 112, 40], { fontSize: 24, align: 'center' }),
       widget('Text', 'Date', [8, 64, 112, 24], { fontSize: 16, align: 'center' }),
       widget('Status Indicator', 'Clock set', [24, 96, 80, 24], { offLabel: 'NOT SET', onLabel: 'SET' }),
+    ],
+    narrowWidgets: [
+      widget('Text', 'Time', [0, 0, 80, 32], { fontSize: 16, align: 'center' }),
+      widget('Text', 'Date', [0, 32, 80, 24], { fontSize: 12, align: 'center' }),
+      widget('Status Indicator', 'Clock set', [0, 56, 80, 24], { offLabel: 'NOT SET', onLabel: 'SET' }),
     ],
     roundWidgets: [
       widget('Text', 'Time', [24, 64, 192, 64], { fontSize: 48, align: 'center' }),
@@ -289,6 +304,12 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Numeric Readout', 'Volts', [8, 8, 112, 32], { decimals: 2, suffix: ' V', min: 0, max: 1000000 }),
       widget('Numeric Readout', 'Amps', [8, 48, 112, 32], { decimals: 2, suffix: ' A', min: 0, max: 1000000 }),
       widget('Numeric Readout', 'Watts', [8, 88, 112, 32], { decimals: 2, suffix: ' W', min: 0, max: 1000000 }),
+    ],
+    // Amps and watts, which an LED budget is read in; the supply's volts barely
+    // move. One decimal place, so a three-digit reading still fits the row.
+    narrowWidgets: [
+      widget('Numeric Readout', 'Amps', [0, 8, 80, 32], { decimals: 1, suffix: ' A', min: 0, max: 1000000 }),
+      widget('Numeric Readout', 'Watts', [0, 40, 80, 32], { decimals: 1, suffix: ' W', min: 0, max: 1000000 }),
     ],
     roundWidgets: [
       widget('Numeric Readout', 'Volts', [40, 40, 160, 48], { showLabel: true, decimals: 2, suffix: ' V', min: 0, max: 1000000 }),
@@ -326,6 +347,12 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Text', 'Artist', [8, 32, 112, 24], { text: 'Artist' }),
       widget('Timecode', 'Elapsed', [32, 56, 64, 32]),
       widget('Progress', 'Position', [8, 96, 112, 16]),
+    ],
+    // What is playing and how far through it: the position stands for the times.
+    narrowWidgets: [
+      widget('Text', 'Title', [0, 8, 80, 24], { text: 'Title', scroll: true }),
+      widget('Text', 'Artist', [0, 32, 80, 24], { text: 'Artist' }),
+      widget('Progress', 'Position', [8, 64, 64, 16]),
     ],
     roundWidgets: [
       widget('Text', 'Title', [48, 32, 144, 32], { text: 'Title', fontSize: 24, scroll: true }),
@@ -527,6 +554,12 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Status Indicator', 'Beat', [8, 56, 112, 24], { offLabel: 'STEADY', onLabel: 'BEAT' }),
       widget('Numeric Readout', 'Tempo', [8, 88, 112, 32], { decimals: 1, suffix: ' BPM', min: 0, max: 300 }),
     ],
+    // The tempo with its unit is wider than the glass; the beat says the same at a glance.
+    narrowWidgets: [
+      widget('Value Meter', 'Left level', [8, 8, 64, 16]),
+      widget('Value Meter', 'Right level', [8, 32, 64, 16]),
+      widget('Status Indicator', 'Beat', [0, 56, 80, 24], { offLabel: 'STEADY', onLabel: 'BEAT' }),
+    ],
     roundWidgets: [
       widget('Value Meter', 'Left level', [64, 24, 112, 16]),
       widget('Value Meter', 'Right level', [32, 48, 176, 16]),
@@ -578,6 +611,11 @@ export const DISPLAY_TEMPLATES: readonly DisplayTemplate[] = [
       widget('Numeric Readout', 'Frame rate', [8, 40, 112, 32], { decimals: 0, suffix: ' fps', min: 0, max: 240 }),
       widget('Timecode', 'Uptime', [8, 72, 112, 32], { showHours: true }),
       widget('Value Meter', 'Processor load', [8, 104, 112, 16]),
+    ],
+    narrowWidgets: [
+      widget('Numeric Readout', 'Free heap', [0, 0, 80, 32], { decimals: 0, suffix: ' kB', min: 0, max: 1000000 }),
+      widget('Numeric Readout', 'Frame rate', [0, 32, 80, 32], { decimals: 0, suffix: ' fps', min: 0, max: 240 }),
+      widget('Value Meter', 'Processor load', [8, 64, 64, 16]),
     ],
     // The message is the first row here and the two meters the last.
     roundWidgets: [
@@ -662,6 +700,7 @@ export function templateComposition(
 ): readonly DisplayTemplateWidget[] | undefined {
   // Undefined is an answer: this template has no layout for this glass.
   if (round) return centredComposition(template.roundWidgets, TEMPLATE_ROUND_BOX, width, height)
+  if (Math.min(width, height) < TEMPLATE_SMALL_BOX) return centredComposition(template.narrowWidgets, TEMPLATE_NARROW_BOX, width, height)
   if (isSmallTemplateGlass(width, height)) return centredComposition(template.smallWidgets, TEMPLATE_SMALL_BOX, width, height)
   if (height > width) return template.portraitWidgets
   if (height === width) return template.squareWidgets ?? template.portraitWidgets
@@ -670,6 +709,8 @@ export function templateComposition(
 
 /** The square a small composition is authored in. */
 export const TEMPLATE_SMALL_BOX = 128
+/** The square a narrow composition is authored in. */
+export const TEMPLATE_NARROW_BOX = 80
 /** The square whose inscribed circle a round composition is authored for. */
 export const TEMPLATE_ROUND_BOX = 240
 /** Clear pixels between a round composition and the bezel. */
@@ -678,6 +719,11 @@ export const ROUND_GLASS_EDGE = 6
 /** The small glass a library panel presents: an ST7735 at each rotation, and a 128-pixel square. */
 export const SMALL_TEMPLATE_SIZES: ReadonlyArray<{ width: number; height: number }> = [
   { width: 128, height: 160 }, { width: 160, height: 128 }, { width: 128, height: 128 },
+]
+
+/** The narrow glass of the 0.96-inch 80x160 ST7735 module, at each rotation. */
+export const NARROW_TEMPLATE_SIZES: ReadonlyArray<{ width: number; height: number }> = [
+  { width: 80, height: 160 }, { width: 160, height: 80 },
 ]
 
 /** The same threshold the fixed layouts use for their small compositions. */
@@ -712,7 +758,7 @@ function templateCompositions(template: DisplayTemplate): Array<{ layout: readon
     { layout: template.widgets, centred: false },
     { layout: template.portraitWidgets, centred: false },
     ...[template.squareWidgets].flatMap((layout) => (layout ? [{ layout, centred: false }] : [])),
-    ...[template.smallWidgets, template.roundWidgets].flatMap((layout) => (layout ? [{ layout, centred: true }] : [])),
+    ...[template.smallWidgets, template.narrowWidgets, template.roundWidgets].flatMap((layout) => (layout ? [{ layout, centred: true }] : [])),
   ]
 }
 

@@ -580,14 +580,22 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   and may return `undefined`: this template has no layout for this glass.
   `applyDisplayTemplate` then places nothing and
   `displayTemplatesForSource(kind, glass)` does not offer it, so never clamp a
-  composition onto a glass it was not authored for. Two optional compositions
-  cover the other kinds of glass:
+  composition onto a glass it was not authored for. Three optional
+  compositions cover the other kinds of glass:
   - `smallWidgets`, for a glass with a side under 200 pixels
     (`isSmallTemplateGlass`). Authored inside a 128-pixel square
     (`TEMPLATE_SMALL_BOX`) and centred by a whole number of grid lines, so one
     composition serves 128x160 at every rotation and 128x128. Readings only:
     three touch targets are wider than the glass. A template that is all
     controls declares none.
+  - `narrowWidgets`, for a glass with a side under 128 pixels, such as the
+    0.96-inch 80x160 ST7735. Authored inside an 80-pixel square
+    (`TEMPLATE_NARROW_BOX`) and centred the same way. A reading needs 32 rows,
+    so each holds the two or three readings that say most.
+  `smallAndRoundTemplates.test.ts` measures every small and narrow reading at
+  its widest (each digit the font's widest, a clock at HH:MM:SS) in the
+  pinned Montserrat against its box less the border, so a reading that would
+  wrap out of sight fails there.
   - `roundWidgets`, for a round glass. Authored for the circle inscribed in a
     240-pixel square; every corner of every box is at least `ROUND_GLASS_EDGE`
     inside it, so a row is only as wide as the circle is at its height, and
@@ -601,13 +609,32 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   not the drawing's: pass `geometry.controller.round` to
   `resizeDisplayDocument` and `applyDisplayTemplate`.
   `displayLayoutIssues` takes the same fact as its fourth argument and adds a
-  `bezel` warning for a hand-placed widget with a corner outside the inscribed
+  `bezel` warning for a hand-placed widget whose content leaves the inscribed
   circle (`roundGlassShows`). It measures against the glass edge itself, not
   `ROUND_GLASS_EDGE` inside it: that margin is how the templates are authored,
-  not a limit on the author. Three widgets are not their box: a Container is
-  skipped, an Image/Icon covering the whole glass is a backdrop, and an Arc
-  Gauge is its ring from `displayGaugeGeometry`. A new widget that draws
-  something other than its box needs its own arm there.
+  not a limit on the author. Every widget fills its box, so a fill corner cut
+  by the glass is not warned; what carries meaning is judged:
+  - Text, Numeric Readout and Timecode by their lines of text, measured by
+    `displayTextExtent` (`displayTextExtent.ts`) with Montserrat's advance
+    widths from `montserratMetrics.ts`, LVGL's break characters and the
+    widget's alignment, inside its border (the emitter gives a label no
+    padding). A reading is its widest: each digit the face's widest, a
+    Numeric Readout at 0, min and max, a Timecode as M:SS or H:MM:SS. A Text
+    whose words come from the graph (bound, or its input wired:
+    `displayLiveTextWidgets`) is judged by its box.
+  - A Dial and an Arc Gauge by their ring (`displayGaugeGeometry` for the
+    gauge, the shorter side for the Dial).
+  - A caption by its own line.
+  - Anything else by its box with the theme's rounded corners.
+  - A Container is skipped, and an Image/Icon covering the whole glass is a
+    backdrop.
+  A new widget that draws something other than its box needs its own arm
+  there. Graph Health raises the same finding once per round panel showing
+  the design (`roundGlassValidationIssues` in `validateGraph.ts`, id
+  `<panel>-round-glass`), naming the widgets and carrying `screenDesignId`.
+  `montserratMetrics.ts` is generated from the pinned LVGL's font sources by
+  `scripts/displays/generate-montserrat-metrics.py`, which refuses a library
+  of another version; regenerate it when `_LVGL_VERSION` moves.
   `roundGlassWidgets.test.ts` holds it.
   `smallAndRoundTemplates.test.ts` holds all of it, and
   `npm run gen:display-sheets` draws `templates-240x240-round.png` and the

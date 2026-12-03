@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DISPLAY_TEMPLATES, ROUND_GLASS_EDGE, SMALL_TEMPLATE_SIZES, TEMPLATE_ROUND_BOX, TEMPLATE_SMALL_BOX,
-  applyDisplayTemplate, canonicalDisplayTemplateBounds, displayTemplate, displayTemplatesForSource, templateComposition,
+  DISPLAY_TEMPLATES, NARROW_TEMPLATE_SIZES, ROUND_GLASS_EDGE, SMALL_TEMPLATE_SIZES, TEMPLATE_NARROW_BOX, TEMPLATE_ROUND_BOX,
+  TEMPLATE_SMALL_BOX, applyDisplayTemplate, canonicalDisplayTemplateBounds, displayTemplate, displayTemplatesForSource,
+  templateComposition, type DisplayTemplateWidget,
 } from '../displayTemplates'
 import { createDisplayDocument, displayLayoutIssues, resizeDisplayDocument } from '../displayEditor'
-import { placedWidgets } from '../displayDocument'
+import { DEFAULT_DISPLAY_THEME, placedWidgets } from '../displayDocument'
 import { isDisplayTouchTarget } from '../displayRegistry'
+import { formatNumberText, normalizeNumberFormat } from '../displayText'
+import { montserratFace, montserratTextWidth, montserratWidestDigit } from '../displayTextExtent'
 
 /**
  * Screen Design templates on the two kinds of glass the 240-wide compositions
@@ -63,11 +66,6 @@ describe('templates on a small glass', () => {
     expect(landscape.map((widget) => widget.bounds)).toEqual(authored.map((spec) => ({ ...spec.bounds, x: spec.bounds.x + 16 })))
   })
 
-  it('offers nothing on a glass narrower than the composition', () => {
-    expect(displayTemplatesForSource(null, { width: 80, height: 160 }).other).toEqual([])
-    expect(templateComposition(displayTemplate('clock')!, 80, 160)).toBeUndefined()
-  })
-
   it('re-centres a recognised template when the panel is turned', () => {
     const portrait = applyDisplayTemplate(createDisplayDocument('panel', 128, 160), 'now-playing')
     const landscape = resizeDisplayDocument(portrait, { width: 160, height: 128 }, '90')
@@ -83,6 +81,86 @@ describe('templates on a small glass', () => {
         if (!variant) continue
         const own = variant.map((spec) => `${spec.type}/${spec.label}/${String(spec.properties?.source ?? '')}`)
         expect(full.filter((entry) => own.includes(entry)), template.id).toEqual(own)
+      }
+    }
+  })
+})
+
+describe('templates on a narrow glass', () => {
+  const NARROW = ['clock', 'power-monitor', 'now-playing', 'audio-reactor', 'diagnostics']
+
+  it('offers the same templates as a small glass', () => {
+    for (const size of NARROW_TEMPLATE_SIZES) {
+      expect(ids(displayTemplatesForSource(null, size).other), `${size.width}x${size.height}`).toEqual(NARROW)
+    }
+    expect(ids(DISPLAY_TEMPLATES.filter((template) => template.narrowWidgets))).toEqual(NARROW)
+  })
+
+  it('places each one cleanly, whole, with no control on it, centred on the glass', () => {
+    for (const size of NARROW_TEMPLATE_SIZES) {
+      for (const id of NARROW) {
+        const template = displayTemplate(id as never)!
+        const document = applyDisplayTemplate(createDisplayDocument('panel', size.width, size.height), template.id)
+        const key = `${size.width}x${size.height}/${id}`
+        expect(displayLayoutIssues(document), key).toEqual([])
+        expect(document.widgets.some((widget) => isDisplayTouchTarget(widget.type)), key).toBe(false)
+        const dx = (size.width - TEMPLATE_NARROW_BOX) / 2
+        const dy = (size.height - TEMPLATE_NARROW_BOX) / 2
+        expect(placedWidgets(document).map((widget) => widget.bounds), key)
+          .toEqual(template.narrowWidgets!.map((spec) => ({ ...spec.bounds, x: spec.bounds.x + dx, y: spec.bounds.y + dy })))
+      }
+    }
+    for (const template of DISPLAY_TEMPLATES) {
+      for (const spec of template.narrowWidgets ?? []) {
+        expect(spec.bounds.x + spec.bounds.width, `${template.id}/${spec.label}`).toBeLessThanOrEqual(TEMPLATE_NARROW_BOX)
+        expect(spec.bounds.y + spec.bounds.height, `${template.id}/${spec.label}`).toBeLessThanOrEqual(TEMPLATE_NARROW_BOX)
+      }
+    }
+  })
+
+  it('re-centres a recognised template when the panel is turned', () => {
+    const portrait = applyDisplayTemplate(createDisplayDocument('panel', 80, 160), 'clock')
+    const landscape = resizeDisplayDocument(portrait, { width: 160, height: 80 }, '90')
+    expect(placedWidgets(landscape).map((widget) => widget.bounds))
+      .toEqual(templateComposition(displayTemplate('clock')!, 160, 80)!.map((spec) => spec.bounds))
+  })
+
+  it('offers nothing on a glass narrower than the composition', () => {
+    expect(displayTemplatesForSource(null, { width: 64, height: 160 }).other).toEqual([])
+    expect(templateComposition(displayTemplate('clock')!, 64, 160)).toBeUndefined()
+  })
+})
+
+/**
+ * The widest text a small or narrow template's reading draws, as the firmware's
+ * font measures it: a clock reading at its longest, three-digit readings, and
+ * a Timecode as it always shows. Each digit is the face's widest.
+ */
+function widestReading(spec: DisplayTemplateWidget): string | null {
+  const properties = spec.properties ?? {}
+  if (spec.type === 'Text') {
+    if (properties.source === 'time') return '88:88:88'
+    if (properties.source === 'date') return '8888-88-88'
+    return typeof properties.text === 'string' && !properties.scroll ? properties.text : null
+  }
+  if (spec.type === 'Numeric Readout') {
+    return formatNumberText(Math.min(888, Number(properties.max ?? 100)), normalizeNumberFormat(properties)).replace(/[0-9]/g, '8')
+  }
+  if (spec.type === 'Timecode') return properties.showHours === true ? '8:88:88' : '88:88'
+  return null
+}
+
+describe('readings on a small or narrow glass', () => {
+  it('fit across their box in the font the firmware draws', () => {
+    const border = DEFAULT_DISPLAY_THEME.borderWidth
+    for (const template of DISPLAY_TEMPLATES) {
+      for (const spec of [...template.smallWidgets ?? [], ...template.narrowWidgets ?? []]) {
+        const text = widestReading(spec)
+        if (text === null) continue
+        const fontPx = Number(spec.properties?.fontSize ?? DEFAULT_DISPLAY_THEME.fontSize)
+        const face = montserratFace(fontPx)
+        expect(montserratTextWidth(text.replace(/8/g, montserratWidestDigit(face)), face), `${template.id}/${spec.label}`)
+          .toBeLessThanOrEqual(spec.bounds.width - 2 * border)
       }
     }
   })

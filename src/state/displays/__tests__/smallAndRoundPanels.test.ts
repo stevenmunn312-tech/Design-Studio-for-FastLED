@@ -16,6 +16,7 @@ import {
   showStatusGeometry, transportClockGeometry, transportLayoutFits, transportNameAges, transportPowerGeometry, transportWaitingGeometry,
   type TransportNameClock,
 } from '../transportDisplay'
+import { transportTouchRegions } from '../transportTouch'
 
 afterEach(() => resetRegisteredPartsForTests())
 
@@ -240,6 +241,29 @@ describe('round glass', () => {
     expect(now.volume.w).toBeGreaterThanOrEqual(40)
     // Show Status keeps its full picture.
     expect(showStatusGeometry(D, D, true).picture).toMatchObject({ w: 96, h: 96 })
+  })
+
+  it('puts each touch region on the control the round composition draws', () => {
+    registerParts([round()], 'downloaded')
+    const controller = tftControllerForProps({ partId: ROUND })!
+    const fixed = fixedTransportGeometry(D, D, true)
+    expect(transportTouchRegions(controller, '0', 'Fixed Transport')).toEqual([
+      { action: 'previous', rect: fixed.previous.rect },
+      { action: 'playPause', rect: fixed.playPause.rect },
+      { action: 'next', rect: fixed.next.rect },
+      { action: 'volume', rect: fixed.volume, valueAxis: 'x' },
+    ])
+    const now = nowPlayingGeometry(D, D, true)
+    expect(transportTouchRegions(controller, '0', 'Now Playing')).toEqual([
+      { action: 'playPause', rect: now.state },
+      { action: 'volume', rect: now.volume, valueAxis: 'x' },
+    ])
+    // Every region is on the glass, and differs from where the square composition would put it.
+    for (const layout of ['Fixed Transport', 'Now Playing'] as const) {
+      const regions = transportTouchRegions(controller, '0', layout)
+      for (const region of regions) expect(inCircle(region.rect), `${layout} ${region.action}`).toBe(true)
+      expect(regions.map((region) => region.rect)).not.toEqual(transportTouchRegions({ ...controller, round: undefined }, '0', layout).map((region) => region.rect))
+    }
   })
 
   it('reaches the preview and the sketch through the part', () => {

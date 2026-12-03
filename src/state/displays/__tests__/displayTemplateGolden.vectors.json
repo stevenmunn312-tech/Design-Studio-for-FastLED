@@ -566,6 +566,163 @@
     "widgets": [],
     "issues": []
   },
+  "160x80/clock": {
+    "widgets": [
+      {
+        "label": "Time",
+        "type": "Text",
+        "x": 40,
+        "y": 0,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Date",
+        "type": "Text",
+        "x": 40,
+        "y": 32,
+        "width": 80,
+        "height": 24
+      },
+      {
+        "label": "Clock set",
+        "type": "Status Indicator",
+        "x": 40,
+        "y": 56,
+        "width": 80,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "160x80/power-monitor": {
+    "widgets": [
+      {
+        "label": "Amps",
+        "type": "Numeric Readout",
+        "x": 40,
+        "y": 8,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Watts",
+        "type": "Numeric Readout",
+        "x": 40,
+        "y": 40,
+        "width": 80,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "160x80/now-playing": {
+    "widgets": [
+      {
+        "label": "Title",
+        "type": "Text",
+        "x": 40,
+        "y": 8,
+        "width": 80,
+        "height": 24
+      },
+      {
+        "label": "Artist",
+        "type": "Text",
+        "x": 40,
+        "y": 32,
+        "width": 80,
+        "height": 24
+      },
+      {
+        "label": "Position",
+        "type": "Progress",
+        "x": 48,
+        "y": 64,
+        "width": 64,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "160x80/minimal-transport": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x80/pattern-deck": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x80/show-status": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x80/led-performance": {
+    "widgets": [],
+    "issues": []
+  },
+  "160x80/audio-reactor": {
+    "widgets": [
+      {
+        "label": "Left level",
+        "type": "Value Meter",
+        "x": 48,
+        "y": 8,
+        "width": 64,
+        "height": 16
+      },
+      {
+        "label": "Right level",
+        "type": "Value Meter",
+        "x": 48,
+        "y": 32,
+        "width": 64,
+        "height": 16
+      },
+      {
+        "label": "Beat",
+        "type": "Status Indicator",
+        "x": 40,
+        "y": 56,
+        "width": 80,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "160x80/diagnostics": {
+    "widgets": [
+      {
+        "label": "Free heap",
+        "type": "Numeric Readout",
+        "x": 40,
+        "y": 0,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Frame rate",
+        "type": "Numeric Readout",
+        "x": 40,
+        "y": 32,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Processor load",
+        "type": "Value Meter",
+        "x": 48,
+        "y": 64,
+        "width": 64,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "160x80/dmx-monitor": {
+    "widgets": [],
+    "issues": []
+  },
   "240x240/clock": {
     "widgets": [
       {
@@ -2676,6 +2833,163 @@
         "height": 24
       }
     ],
+    "issues": []
+  },
+  "80x160/clock": {
+    "widgets": [
+      {
+        "label": "Time",
+        "type": "Text",
+        "x": 0,
+        "y": 40,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Date",
+        "type": "Text",
+        "x": 0,
+        "y": 72,
+        "width": 80,
+        "height": 24
+      },
+      {
+        "label": "Clock set",
+        "type": "Status Indicator",
+        "x": 0,
+        "y": 96,
+        "width": 80,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "80x160/power-monitor": {
+    "widgets": [
+      {
+        "label": "Amps",
+        "type": "Numeric Readout",
+        "x": 0,
+        "y": 48,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Watts",
+        "type": "Numeric Readout",
+        "x": 0,
+        "y": 80,
+        "width": 80,
+        "height": 32
+      }
+    ],
+    "issues": []
+  },
+  "80x160/now-playing": {
+    "widgets": [
+      {
+        "label": "Title",
+        "type": "Text",
+        "x": 0,
+        "y": 48,
+        "width": 80,
+        "height": 24
+      },
+      {
+        "label": "Artist",
+        "type": "Text",
+        "x": 0,
+        "y": 72,
+        "width": 80,
+        "height": 24
+      },
+      {
+        "label": "Position",
+        "type": "Progress",
+        "x": 8,
+        "y": 104,
+        "width": 64,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "80x160/minimal-transport": {
+    "widgets": [],
+    "issues": []
+  },
+  "80x160/pattern-deck": {
+    "widgets": [],
+    "issues": []
+  },
+  "80x160/show-status": {
+    "widgets": [],
+    "issues": []
+  },
+  "80x160/led-performance": {
+    "widgets": [],
+    "issues": []
+  },
+  "80x160/audio-reactor": {
+    "widgets": [
+      {
+        "label": "Left level",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 48,
+        "width": 64,
+        "height": 16
+      },
+      {
+        "label": "Right level",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 72,
+        "width": 64,
+        "height": 16
+      },
+      {
+        "label": "Beat",
+        "type": "Status Indicator",
+        "x": 0,
+        "y": 96,
+        "width": 80,
+        "height": 24
+      }
+    ],
+    "issues": []
+  },
+  "80x160/diagnostics": {
+    "widgets": [
+      {
+        "label": "Free heap",
+        "type": "Numeric Readout",
+        "x": 0,
+        "y": 40,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Frame rate",
+        "type": "Numeric Readout",
+        "x": 0,
+        "y": 72,
+        "width": 80,
+        "height": 32
+      },
+      {
+        "label": "Processor load",
+        "type": "Value Meter",
+        "x": 8,
+        "y": 104,
+        "width": 64,
+        "height": 16
+      }
+    ],
+    "issues": []
+  },
+  "80x160/dmx-monitor": {
+    "widgets": [],
     "issues": []
   }
 }

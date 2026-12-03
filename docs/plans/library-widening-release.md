@@ -538,14 +538,15 @@ block, each row as wide as the circle is at its height (`roundSpan`), the
 picture the largest the circle leaves. Screen Design templates have a
 composition for each glass too (`roundWidgets`, `smallWidgets` in
 `displayTemplates.ts`): all ten on a round glass, and the five with readings
-on a small one, as readings only. A template with no composition for a glass
-is not offered on it. A widget placed by hand on a round glass gets a `bezel`
-layout warning in the editor when its box leaves the circle. Not done: the
-warning is the editor's only, not Graph Health's, and reads the box, not the
-drawn text; touch regions of the fixed layouts on a round glass; a glass
-narrower than 128 pixels is offered no template. Nothing is bench
-verified, and the GC9A01 sequence in particular is long, vendor-specific and
-unconfirmed on glass.
+on a small one, as readings only, and on a glass narrower than 128 pixels
+(`narrowWidgets`, the 0.96-inch 80x160), two or three readings each. A
+template with no composition for a glass is not offered on it. A widget
+placed by hand on a round glass gets a `bezel` warning, in the editor and in
+Graph Health, when what it shows leaves the circle: its drawn text, measured
+in the pinned Montserrat, a Dial's or gauge's ring, or its rounded box. The
+fixed layouts' touch regions follow the round composition. Not done: nothing
+is bench verified, and the GC9A01 sequence in particular is long,
+vendor-specific and unconfirmed on glass.
 
 The DHT22 and the HT16K33 each change how their part type is wired, which is
 most of the work:

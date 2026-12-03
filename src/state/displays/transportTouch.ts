@@ -330,6 +330,8 @@ export function transportTouchRegions(
   layout: TransportDisplayLayout,
 ): TransportTouchRegion[] {
   const { width, height } = tftRotatedSize(controller, rotation)
+  // A round glass has a composition of its own, so its controls are elsewhere.
+  const round = controller.round === true
   /*
    * Named, never defaulted.
    *
@@ -355,7 +357,7 @@ export function transportTouchRegions(
    * nothing, not to a display that publishes none.
    */
   if (layout === 'Fixed Transport') {
-    const g = fixedTransportGeometry(width, height)
+    const g = fixedTransportGeometry(width, height, round)
     return [
       { action: 'previous', rect: g.previous.rect },
       { action: 'playPause', rect: g.playPause.rect },
@@ -364,7 +366,7 @@ export function transportTouchRegions(
     ]
   }
   if (layout === 'Now Playing') {
-    const g = nowPlayingGeometry(width, height)
+    const g = nowPlayingGeometry(width, height, round)
     return [
       { action: 'playPause', rect: g.state },
       { action: 'volume', rect: g.volume, valueAxis: 'x' },

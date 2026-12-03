@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { DISPLAY_TEMPLATES, SMALL_TEMPLATE_SIZES, applyDisplayTemplate, templateComposition } from '../displayTemplates'
+import { DISPLAY_TEMPLATES, NARROW_TEMPLATE_SIZES, SMALL_TEMPLATE_SIZES, applyDisplayTemplate, templateComposition } from '../displayTemplates'
 import { createDisplayDocument, displayLayoutIssues } from '../displayEditor'
 import { placedWidgets } from '../displayDocument'
 import { TFT_ROTATIONS, tftRotatedSize } from '../tftSurface'
@@ -51,7 +51,7 @@ const MOUNTED_SIZES = [...new Map<string, { width: number; height: number; round
     const size = tftRotatedSize(controller, rotation)
     return [`${size.width}x${size.height}${controller.round ? '-round' : ''}`, { ...size, round: controller.round }] as const
   })),
-  ...SMALL_TEMPLATE_SIZES.map((size) => [`${size.width}x${size.height}`, size] as const),
+  ...[...SMALL_TEMPLATE_SIZES, ...NARROW_TEMPLATE_SIZES].map((size) => [`${size.width}x${size.height}`, size] as const),
 ]).entries()].sort((a, b) => a[0].localeCompare(b[0]))
 
 const produced: RecordedVectors = {}
