@@ -85,6 +85,12 @@ function fullDocument(id: string, bindings: Readonly<Record<string, string>> = {
     const widget = document.widgets.find((entry) => entry.type === type)!
     widget.properties = { ...widget.properties, showLabel: true }
   }
+  // The second Text is two lines tall, so the reading the graph puts in it
+  // brings `_cdFitText`, which centres changing wrapped text on the glass.
+  // It grows into the empty rows below it, so no box moves.
+  const second = document.widgets.filter((entry) => entry.type === 'Text')[1]
+  second.bounds = { ...second.bounds!, height: 56 }
+  second.properties = { ...second.properties, maxLines: 2 }
   for (const [widgetId, field] of Object.entries(bindings)) {
     const widget = document.widgets.find((entry) => entry.id === widgetId)
     if (!widget) throw new Error(`${id}: no widget ${widgetId} to bind to ${field}`)
@@ -908,13 +914,13 @@ const requiredSymbols: Record<string, readonly string[]> = {
   // has one — the flash table the reading needs. They are named per generator
   // because what a build can answer is a fact about the generator.
   normal: ['lv_display_set_default(_cdDisp_custom_tft)', 'n_custom_tft_touch_widget_slider_out', '_cdSetText(_cd_screen[4]', '_tftClockValid_fixed_tft',
-    '_cdSetText(_cd_screen[13], _rtcClockText(', '_cdSetChecked(_cd_screen[2], (bool)((n_rtc_dateTime).valid))', '_cdSetInteger(_cd_screen[8], _cdScaled((float)(((float)(n_rtc_dateTime).second))'],
+    '_cdSetText(_cd_screen[13], _rtcClockText(', '_cdFitText(_cd_screen[13].object', '_cdSetChecked(_cd_screen[2], (bool)((n_rtc_dateTime).valid))', '_cdSetInteger(_cd_screen[8], _cdScaled((float)(((float)(n_rtc_dateTime).second))'],
   show: ['lv_display_set_default(_cdDisp_custom_tft)', '_pcE_controls_patternNext.update', '_selUpdate(_sel_show', '_tftNameActive_fixed_tft',
     // Master Speed takes its knob on its own Speed input, for the next pass.
     '_showAnimSpeed = constrain(n_math_result, 0.0f, 4.0f);',
     // Show Status pictures the LEDs: the show's own canvas, streamed live.
     'static void _tftPicture(', '_tftPicture(_tft_fixed_tft, ',
-    '_cdSetText(_cd_screen[13], _patNameStr_show(_sel_show.active))', 'static char _patNameStr_show_buf['],
+    '_cdSetText(_cd_screen[13], _patNameStr_show(_sel_show.active))', '_cdFitText(_cd_screen[13].object', 'static char _patNameStr_show_buf['],
   player: ['lv_display_set_default(_cdDisp_custom_tft)', 'char n_song_title[64]', '_cdSetText(_cd_screen[4], n_song_title)', 'audio.loop();',
     // Now Playing pictures the player's LED canvas, on the bus the card uses.
     'static void _tftPicture(', '_tftPicture(_tft_np_tft, ',

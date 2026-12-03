@@ -87,6 +87,7 @@ import {
   CUSTOM_DISPLAY_LVGL_NAVIGATION_CPP,
   CUSTOM_DISPLAY_LVGL_TEXT_ENTRY_CPP,
   CUSTOM_DISPLAY_LVGL_CHART_CPP,
+  CUSTOM_DISPLAY_LVGL_TEXT_FIT_CPP,
   CUSTOM_DISPLAY_LVGL_SPECTRUM_CPP,
   CUSTOM_DISPLAY_LVGL_TIMING_CPP,
   customDisplayLvglGlobalCpp,
@@ -1515,6 +1516,7 @@ export function generateCpp(
     if (customDisplays.some((display) => customDisplayNeedsNavigation(display.document))) lines.push(CUSTOM_DISPLAY_LVGL_NAVIGATION_CPP)
     if (customDisplays.some((display) => customDisplayNeedsKeyboard(display.document))) lines.push(CUSTOM_DISPLAY_LVGL_TEXT_ENTRY_CPP)
     // Called only from a reading's update, so only where one is bound.
+    if (customDisplayPublication.some((line) => line.includes('_cdFitText('))) lines.push(CUSTOM_DISPLAY_LVGL_TEXT_FIT_CPP)
     if (customDisplayPublication.some((line) => line.includes('_cdChartSample('))) lines.push(CUSTOM_DISPLAY_LVGL_CHART_CPP)
     if (customDisplayPublication.some((line) => line.includes('_cdSpectrumSample('))) lines.push(CUSTOM_DISPLAY_LVGL_SPECTRUM_CPP)
     lines.push(CUSTOM_DISPLAY_LVGL_TIMING_CPP)

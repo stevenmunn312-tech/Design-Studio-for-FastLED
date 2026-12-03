@@ -38,12 +38,12 @@ import {
   parseDisplayWidgetPortId,
   type DisplayClass,
 } from './displayRegistry'
-import { displayWidgetTextTokens, resolveDisplayThemeTokens } from './displayTheme'
+import { DISPLAY_WIDGET_TEXT_INSET_PX, displayWidgetTextTokens, resolveDisplayThemeTokens } from './displayTheme'
 import { canonicalDisplayTemplateBounds } from './displayTemplates'
 import { displayPxToMm, type DisplayDensityLimits } from './displayDensity'
 import { displayWidgetTextSizes } from './customDisplayResources'
 import { formatNumberText, normalizeNumberFormat } from './displayText'
-import { displayTextExtent, montserratFace, montserratTextWidth, montserratWidestDigit } from './displayTextExtent'
+import { displayLabelLayout, displayTextExtent, montserratFace, montserratTextWidth, montserratWidestDigit } from './displayTextExtent'
 
 /**
  * Run a geometry pass over the screen, leaving anything not on it untouched.
@@ -523,8 +523,8 @@ function boundsContain(outer: DisplayBounds, inner: DisplayBounds): boolean {
  * corners are cut on any widget near the edge; what is judged is what carries
  * meaning:
  *
- * - Text, a Numeric Readout and a Timecode: their lines of text, measured as
- *   the firmware draws them (`displayTextExtent`). A Text whose words come
+ * - Text, a Numeric Readout and a Timecode: their lines of text, placed as
+ *   the firmware draws them (`displayLabelLayout`). A Text whose words come
  *   from the graph (`liveText`) cannot be measured, and is judged by its box.
  * - A Dial and an Arc Gauge: their ring. A ring the width of the glass fits
  *   it exactly while its box's corners do not.
@@ -569,16 +569,11 @@ function roundGlassShows(document: DisplayDocument, widget: PlacedDisplayWidget,
   }
   const text = drawnText(widget, liveText, montserratFace(tokens.fontSize))
   if (text === null) return inGlass(content, theme.cornerRadius)
-  // A label's lines start inside its border; the emitter gives it no padding.
-  const border = Math.max(0, theme.borderWidth)
-  const area = {
-    x: content.x + border, y: content.y + border,
-    width: Math.max(0, content.width - 2 * border), height: Math.max(0, content.height - 2 * border),
-  }
-  const lines = displayTextExtent(area, {
-    text, fontPx: tokens.fontSize, align: tokens.align, wrap: tokens.wrap, lineSpace: tokens.lineHeight - tokens.fontSize,
+  const { extent } = displayLabelLayout(content, theme.borderWidth, DISPLAY_WIDGET_TEXT_INSET_PX, {
+    text, fontPx: tokens.fontSize, align: tokens.align, wrap: tokens.wrap,
+    lineSpace: tokens.lineHeight - tokens.fontSize, maxLines: tokens.maxLines,
   })
-  return !lines || inGlass(lines)
+  return !extent || inGlass(extent)
 }
 
 /**

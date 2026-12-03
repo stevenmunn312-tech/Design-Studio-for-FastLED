@@ -74,6 +74,55 @@ export interface DisplayTextBlock {
   lineSpace: number
 }
 
+/** A label widget's text: its block and how many lines it may show (`maxLines`). */
+export interface DisplayLabelBlock extends DisplayTextBlock {
+  maxLines: number
+}
+
+/** Where a label widget's lines sit inside its border, on the glass and in the editor. */
+export interface DisplayLabelLayout {
+  /** LVGL padding inside the border: left and right, then above and below the lines. */
+  inset: number
+  top: number
+  bottom: number
+  /** The lines shown, at most `maxLines`; the last ends in dots when more follow. */
+  lines: string[]
+  /** The box the shown lines cover, placed by alignment; null for no text. */
+  extent: DisplayBounds | null
+}
+
+/**
+ * The layout of a Text, Numeric Readout or Timecode, as the editor draws it
+ * and the firmware copies it: `inset` pixels inside the border on each side,
+ * the lines wrapped in what is left, at most `maxLines` of them, and that
+ * block centred top to bottom. LVGL has no vertical alignment for a label, so
+ * the firmware sets the label's top and bottom padding to these values: fixed
+ * where the text is, and recomputed by `_cdFitText` for wrapped text that the
+ * graph changes, with the same arithmetic (integer division toward zero).
+ *
+ * `box` is the widget's content box, border included.
+ */
+export function displayLabelLayout(box: DisplayBounds, border: number, inset: number, block: DisplayLabelBlock): DisplayLabelLayout {
+  const face = montserratFace(block.fontPx)
+  const space = Math.max(0, block.lineSpace)
+  const edge = Math.max(0, border)
+  const inner = { x: box.x + edge, y: box.y + edge, width: Math.max(0, box.width - 2 * edge), height: Math.max(0, box.height - 2 * edge) }
+  const width = Math.max(0, inner.width - 2 * inset)
+  const all = montserratLines(block.text, face, width, block.wrap)
+  const lines = all.slice(0, Math.max(1, Math.min(all.length, block.maxLines)))
+  const tall = lines.length * (face.lineHeight + space) - space
+  const top = Math.max(0, inset + Math.trunc((inner.height - 2 * inset - tall) / 2))
+  const bottom = Math.max(0, inner.height - tall - top)
+  const widest = Math.min(width, Math.max(0, ...lines.map((line) => montserratTextWidth(line, face))))
+  const x = block.align === 'left' ? inner.x + inset
+    : block.align === 'right' ? inner.x + inset + width - widest
+      : inner.x + inset + ((width - widest) / 2)
+  const extent = widest > 0
+    ? { x, y: inner.y + top, width: widest, height: Math.max(0, inner.height - top - bottom) }
+    : null
+  return { inset, top, bottom, lines, extent }
+}
+
 /**
  * The box the text's visible lines cover inside `area`: as wide as the widest
  * line, placed by its alignment, and as tall as the area. The height is the

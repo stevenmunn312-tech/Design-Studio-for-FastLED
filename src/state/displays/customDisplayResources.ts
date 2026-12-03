@@ -80,6 +80,7 @@ export function displayWidgetTextSizes(
     || widget.type === 'Marquee'
     || widget.type === 'Numeric Readout'
     || widget.type === 'Timecode'
+    || widget.type === 'Status Indicator'
     || widget.type === 'Pattern Browser'
     || widget.type === 'Button'
     || widget.type === 'Toggle'

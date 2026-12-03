@@ -13,5 +13,7 @@
   align-items: stretch;
   justify-content: stretch;
   color: var(--widget-state-text);
+  font-family: var(--font-panel);
+  font-weight: 500;
   opacity: var(--widget-state-opacity, 1);
 }

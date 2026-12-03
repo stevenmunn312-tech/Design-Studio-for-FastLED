@@ -27,10 +27,10 @@ describe('scrolling Text', () => {
     expect(cpp).toContain('LV_LABEL_LONG_MODE_SCROLL_CIRCULAR')
   })
 
-  it('leaves a Text that does not scroll as it was', () => {
+  it('clamps a Text that does not scroll, ending its last line in dots', () => {
     const cpp = customDisplayLvglSetupCpp({ id: 'screen', document: textDocument({}), bindings: {} }).join('\n')
     expect(cpp).not.toContain('SCROLL_CIRCULAR')
-    expect(cpp).toContain('LV_LABEL_LONG_MODE_WRAP')
+    expect(cpp).toContain('LV_LABEL_LONG_MODE_DOTS')
   })
 
   it('gives Now Playing a scrolling title and the track length', () => {

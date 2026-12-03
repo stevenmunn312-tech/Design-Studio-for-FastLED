@@ -22,7 +22,7 @@ describe('bundled UI fonts', () => {
     expect(viteConfig).not.toMatch(/https:\/\/fonts\./)
   })
 
-  it('serves Inter, JetBrains Mono, and Audiowide from public/fonts', () => {
+  it('serves Inter, JetBrains Mono, Audiowide and Montserrat from public/fonts', () => {
     expect(indexHtml).toContain('href="/fonts/Inter-latin.woff2"')
     expect(indexHtml).toContain('href="/fonts/JetBrainsMono-latin.woff2"')
     const urls = [...tokens.matchAll(/url\('(\/fonts\/[^']+)'\)/g)].map((match) => match[1])
@@ -30,6 +30,7 @@ describe('bundled UI fonts', () => {
       '/fonts/Audiowide-Regular.ttf',
       '/fonts/Inter-latin.woff2',
       '/fonts/JetBrainsMono-latin.woff2',
+      '/fonts/Montserrat-Medium-ascii.woff2',
     ]))
     for (const url of urls) {
       expect(existsSync(resolve(root, 'public', url.slice(1))), url).toBe(true)
@@ -37,6 +38,7 @@ describe('bundled UI fonts', () => {
     expect(existsSync(resolve(root, 'public/fonts/Inter-OFL.txt'))).toBe(true)
     expect(existsSync(resolve(root, 'public/fonts/JetBrainsMono-OFL.txt'))).toBe(true)
     expect(existsSync(resolve(root, 'public/fonts/Audiowide-OFL.txt'))).toBe(true)
+    expect(existsSync(resolve(root, 'public/fonts/Montserrat-OFL.txt'))).toBe(true)
   })
 
   it('precaches the self-hosted font files', () => {

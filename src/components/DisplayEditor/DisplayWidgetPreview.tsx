@@ -236,7 +236,8 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
   const typography = displayWidgetTextTokens(widget, theme)
   const textStyle = {
     '--widget-text-align': typography.align,
-    '--widget-text-font': typography.font === 'mono' ? 'var(--font-code)' : 'var(--font-body)',
+    // The glass has one face for every widget, so the editor draws that one.
+    '--widget-text-font': 'var(--font-panel)',
     '--widget-text-size': `${typography.fontSize}px`,
     // The pitch the line budget was computed against. Left to the browser's
     // default the two disagree, and a clamp measured in rows the renderer
@@ -274,7 +275,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
     case 'meter':
       return <span className={`${styles.track} ${stringProperty(widget, 'orientation') === 'vertical' ? styles.vertical : ''}`} style={fillStyle}><span className={styles.fill} /></span>
     case 'status':
-      return <span className={`${styles.status} ${active ? styles.active : ''}`}><span />{active ? stringProperty(widget, 'onLabel', 'ON') : stringProperty(widget, 'offLabel', 'OFF')}</span>
+      return <span className={`${styles.status} ${active ? styles.active : ''}`} style={textStyle}><span />{active ? stringProperty(widget, 'onLabel', 'ON') : stringProperty(widget, 'offLabel', 'OFF')}</span>
     case 'swatch': {
       const color = colorValue(value)
       return <span className={styles.swatch} style={{ background: color }}>{boolProperty(widget, 'showHex', true) ? color.toUpperCase() : ''}</span>
@@ -328,7 +329,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
     case 'toggle': {
       const { icon, showText } = controlIcon(widget)
       return (
-        <span className={`${styles.toggle} ${active ? styles.active : ''} ${icon && !showText ? styles.iconOnly : ''}`}>
+        <span className={`${styles.toggle} ${active ? styles.active : ''} ${icon && !showText ? styles.iconOnly : ''}`} style={textStyle}>
           <span />{icon}
           {showText ? (active ? stringProperty(widget, 'onLabel', 'On') : stringProperty(widget, 'offLabel', 'Off')) : null}
         </span>

@@ -171,6 +171,14 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Text on a custom screen sits on the panel where the Screen Design editor
+  shows it. The editor draws the panel's own font (Montserrat), so a line
+  that fits in the editor fits on the glass. On the panel, Text and readings
+  are inset from the border and centred top to bottom, a reading is centred
+  across, a Text keeps to its maximum lines and ends the last in "...", and
+  the editor now honours a Text's Left and Right alignment. A Status
+  Indicator shows its On or Off label beside its light on the panel, as it
+  does in the editor.
 - A PCF8523 clock module left in 12-hour mode by other software is read at
   the right hour, not as a 24-hour time, before it is set from the computer.
 - The Build Diagram's power sheet names each zone's own rail: a converter

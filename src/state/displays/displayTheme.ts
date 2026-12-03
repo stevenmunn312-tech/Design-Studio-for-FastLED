@@ -229,7 +229,8 @@ export function displayWidgetTextTokens(
     : 1
   const scroll = textWidget && boolProperty(widget, 'scroll') === true
   return {
-    align: align === 'center' || align === 'right' ? align : 'left',
+    // A reading has no alignment of its own and sits in the middle of its box.
+    align: align === 'center' || align === 'right' || align === 'left' ? align : numeric ? 'center' : 'left',
     font: numeric ? 'mono' : theme.font,
     fontSize,
     lineHeight,

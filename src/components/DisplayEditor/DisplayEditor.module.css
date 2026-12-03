@@ -420,6 +420,9 @@
   color: var(--widget-state-text);
   cursor: grab;
   font: inherit;
+  /* Everything on the glass is drawn in its face, captions and keys too. */
+  font-family: var(--font-panel);
+  font-weight: 500;
   text-align: left;
   touch-action: none;
   opacity: var(--widget-state-opacity);

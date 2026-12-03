@@ -4,7 +4,7 @@ import {
   CUSTOM_DISPLAY_LVGL_INCLUDE, CUSTOM_DISPLAY_LVGL_FORWARD, CUSTOM_DISPLAY_LVGL_HELPERS,
   CUSTOM_DISPLAY_LVGL_HUE_COLOR_CPP, CUSTOM_DISPLAY_LVGL_NAVIGATION_CPP, customDisplayNeedsNavigation,
   CUSTOM_DISPLAY_LVGL_TEXT_ENTRY_CPP, customDisplayNeedsKeyboard,
-  CUSTOM_DISPLAY_LVGL_CHART_CPP, CUSTOM_DISPLAY_LVGL_SPECTRUM_CPP,
+  CUSTOM_DISPLAY_LVGL_CHART_CPP, CUSTOM_DISPLAY_LVGL_SPECTRUM_CPP, CUSTOM_DISPLAY_LVGL_TEXT_FIT_CPP,
   CUSTOM_DISPLAY_LVGL_TIMING_CPP, customDisplayLvglInitCpp, customDisplayLvglTimingSetupCpp,
   customDisplayLvglGlobalCpp, customDisplayLvglSetupCpp, customDisplayLvglLoopCpp,
 } from './customDisplayLvglCpp'
@@ -80,6 +80,7 @@ export function customDisplayShowCpp(
   // Only a log-scale Slider or Dial travels its range logarithmically.
   if ([...sample, ...loop].some((line) => line.includes('_rsLog'))) helpers.push(RANGE_SCALE_LOG_CPP)
   // Called only from a reading's update, so only where one is bound.
+  if (loop.some((line) => line.includes('_cdFitText('))) helpers.push(CUSTOM_DISPLAY_LVGL_TEXT_FIT_CPP)
   if (loop.some((line) => line.includes('_cdChartSample('))) helpers.push(CUSTOM_DISPLAY_LVGL_CHART_CPP)
   if (loop.some((line) => line.includes('_cdSpectrumSample('))) helpers.push(CUSTOM_DISPLAY_LVGL_SPECTRUM_CPP)
   if (displays.length) loop.push('  _cdServiceLvgl();')

@@ -14,6 +14,7 @@ import {
   displayWidgetParent,
   displayWidgetScreenId,
   placedWidgets,
+  type DisplayBounds,
   type DisplayDocument,
   type DisplayWidget,
   type DisplayWidgetProperty,
@@ -48,8 +49,11 @@ import {
   type DisplayWidgetPortRoleId,
 } from '../../state/displays/displayRegistry'
 import { rangePosition } from '../../state/rangeScale'
-import { resolveDisplayThemeTokens, displayWidgetTextTokens, type DisplayWidgetStateTokens } from '../../state/displays/displayTheme'
-import { DISPLAY_TEXT_BUFFER_BYTES, cppStringLiteral, displayString, normalizeNumberFormat } from '../../state/displays/displayText'
+import {
+  DISPLAY_WIDGET_TEXT_INSET_PX, resolveDisplayThemeTokens, displayWidgetTextTokens, type DisplayWidgetStateTokens,
+} from '../../state/displays/displayTheme'
+import { DISPLAY_TEXT_BUFFER_BYTES, cppStringLiteral, displayString, formatNumberText, normalizeNumberFormat } from '../../state/displays/displayText'
+import { displayLabelLayout, type DisplayLabelBlock } from '../../state/displays/displayTextExtent'
 import {
   customDisplayAssetRequests,
   customDisplayFontSize,
@@ -293,7 +297,8 @@ function lvglWidgetClass(widget: DisplayWidget): string {
     // circular label scroll leaves text that fits standing still.
     case 'marquee': return 'lv_obj'
     case 'bar': return 'lv_bar'
-    case 'led': return 'lv_led'
+    // A box holding a dot and the on or off label, laid out by `_cdSetStatus`.
+    case 'status': return 'lv_obj'
     case 'button': return 'lv_button'
     case 'switch': return 'lv_switch'
     case 'slider': return 'lv_slider'
@@ -386,7 +391,9 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
       `  lv_obj_set_style_text_align(${obj}, ${alignCpp(text.align)}, LV_PART_MAIN);`,
       // Circular scroll moves only text too wide to fit, which is also the
       // only text the preview animates.
-      `  lv_label_set_long_mode(${obj}, ${text.overflow === 'scroll' ? 'LV_LABEL_LONG_MODE_SCROLL_CIRCULAR' : text.wrap ? 'LV_LABEL_LONG_MODE_WRAP' : 'LV_LABEL_LONG_MODE_DOTS'});`,
+      // A Text, reading or Timecode shows at most its lines (`displayLabelLayout`)
+      // and ends the last in dots when more follow, as the editor clamps it.
+      `  lv_label_set_long_mode(${obj}, ${text.overflow === 'scroll' ? 'LV_LABEL_LONG_MODE_SCROLL_CIRCULAR' : text.wrap && !isLabelWidget(widget) ? 'LV_LABEL_LONG_MODE_WRAP' : 'LV_LABEL_LONG_MODE_DOTS'});`,
       // The gap between wrapped rows, so the glass breaks its lines where the
       // preview does. LVGL measures the space *between* lines while the
       // tokens carry the pitch, and the Montserrat faces are close enough to
@@ -505,16 +512,21 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
   }
 
   if (widget.type === 'Text') {
-    const fallbackText = stringProperty(widget, 'text') || displayWidgetBodyFallback(widget)
-    lines.push(`  _cdSetText(${rt}, ${cppStringLiteral(displayString(fallbackText))});`)
+    const fallbackText = displayString(stringProperty(widget, 'text') || displayWidgetBodyFallback(widget))
+    lines.push(`  _cdSetText(${rt}, ${cppStringLiteral(fallbackText)});`)
+    lines.push(...labelPaddingLines(obj, widget, emit.document.theme, box, fallbackText))
   } else if (widget.type === 'Numeric Readout') {
     const format = normalizeNumberFormat(widget.properties)
     lines.push(`  _dsFormatNumber(${rt}.nextText, 0.0, ${format.decimals}, ${format.padWidth}, `
       + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppStringLiteral(format.prefix)}, ${cppStringLiteral(format.suffix)});`)
     lines.push(`  _cdSetText(${rt}, ${rt}.nextText);`)
+    lines.push(...labelPaddingLines(obj, widget, emit.document.theme, box, formatNumberText(0, format)))
   } else if (widget.type === 'Timecode') {
     lines.push(`  _cdFormatTime(${rt}.nextText, 0.0f, ${boolProperty(widget, 'showHours', false) ? 'true' : 'false'});`)
     lines.push(`  _cdSetText(${rt}, ${rt}.nextText);`)
+    lines.push(...labelPaddingLines(obj, widget, emit.document.theme, box, boolProperty(widget, 'showHours', false) ? '0:00:00' : '0:00'))
+  } else if (widget.type === 'Status Indicator') {
+    lines.push(...statusLines(emit, widget, index, obj, rt, text.fontSize))
   } else if (widget.type === 'Pattern Browser') {
     lines.push(`  _cdSetText(${rt}, "NO PATTERN");`)
   } else if (widget.type === 'Image/Icon') {
@@ -890,6 +902,90 @@ function keyboardLines(emit: CustomDisplayLvglEmit): string[] {
   ]
 }
 
+/** A Text, Numeric Readout or Timecode: a label laid out by `displayLabelLayout`. */
+function isLabelWidget(widget: DisplayWidget): boolean {
+  return widget.type === 'Text' || widget.type === 'Numeric Readout' || widget.type === 'Timecode'
+}
+
+function labelBlock(widget: DisplayWidget, theme: DisplayDocument['theme'], text: string): DisplayLabelBlock {
+  const tokens = displayWidgetTextTokens(widget, theme)
+  return {
+    text, fontPx: tokens.fontSize, align: tokens.align, wrap: tokens.wrap,
+    lineSpace: tokens.lineHeight - tokens.fontSize, maxLines: tokens.maxLines,
+  }
+}
+
+/**
+ * The padding that places a label's text where the editor draws it: inset
+ * across, and its lines centred top to bottom. `box` is its content box.
+ */
+function labelPaddingLines(obj: string, widget: DisplayWidget, theme: DisplayDocument['theme'], box: DisplayBounds, text: string): string[] {
+  const layout = displayLabelLayout(box, resolveDisplayThemeTokens(theme).borderWidth, DISPLAY_WIDGET_TEXT_INSET_PX, labelBlock(widget, theme, text))
+  return [
+    `  lv_obj_set_style_pad_hor(${obj}, ${layout.inset}, LV_PART_MAIN);`,
+    `  lv_obj_set_style_pad_top(${obj}, ${layout.top}, LV_PART_MAIN);`,
+    `  lv_obj_set_style_pad_bottom(${obj}, ${layout.bottom}, LV_PART_MAIN);`,
+  ]
+}
+
+/**
+ * `_cdFitText`'s width, height, inset and line limit for a Text that wraps
+ * onto more than one line, or null when its lines are fixed at one.
+ */
+function labelFitArguments(widget: DisplayWidget, theme: DisplayDocument['theme'], box: DisplayBounds): string | null {
+  const tokens = displayWidgetTextTokens(widget, theme)
+  if (!tokens.wrap || tokens.maxLines < 2) return null
+  const border = Math.max(0, resolveDisplayThemeTokens(theme).borderWidth)
+  const inset = DISPLAY_WIDGET_TEXT_INSET_PX
+  const width = Math.max(0, box.width - 2 * border - 2 * inset)
+  const height = Math.max(0, box.height - 2 * border)
+  return `${width}, ${height}, ${inset}, ${tokens.maxLines}`
+}
+
+/** `_cdSetStatus`'s width and labels after its on argument. */
+function statusArguments(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidget): string {
+  const tokens = displayWidgetTextTokens(widget, emit.document.theme)
+  const box = displayWidgetContentBounds(widget, tokens.fontSize)
+  const width = Math.max(0, box.width - 2 * Math.max(0, resolveDisplayThemeTokens(emit.document.theme).borderWidth))
+  const on = displayString(stringProperty(widget, 'onLabel', 'ON'))
+  const off = displayString(stringProperty(widget, 'offLabel', 'OFF'))
+  return `${width}, ${cppStringLiteral(on)}, ${cppStringLiteral(off)}`
+}
+
+/**
+ * A Status Indicator's dot and label, styled from the theme's inactive state
+ * and checked into its active one, then placed off by `_cdSetStatus`.
+ */
+function statusLines(
+  emit: CustomDisplayLvglEmit,
+  widget: PlacedDisplayWidget,
+  index: number,
+  obj: string,
+  rt: string,
+  fontSize: number,
+): string[] {
+  const theme = resolveDisplayThemeTokens(emit.document.theme)
+  const dot = `_cdDot_${safeId(emit.id)}_${index}`
+  const label = `_cdLabel_${safeId(emit.id)}_${index}`
+  return [
+    `  lv_obj_remove_flag(${obj}, LV_OBJ_FLAG_SCROLLABLE);`,
+    `  lv_obj_set_style_pad_all(${obj}, 0, LV_PART_MAIN);`,
+    ...stateStyleLines(obj, theme.states.active, 'CHECKED'),
+    `  lv_obj_t *${dot} = lv_obj_create(${obj});`,
+    `  lv_obj_remove_flag(${dot}, LV_OBJ_FLAG_CLICKABLE);`,
+    `  lv_obj_remove_flag(${dot}, LV_OBJ_FLAG_SCROLLABLE);`,
+    `  lv_obj_set_size(${dot}, 9, 9);`,
+    `  lv_obj_set_style_radius(${dot}, LV_RADIUS_CIRCLE, LV_PART_MAIN);`,
+    `  lv_obj_set_style_border_width(${dot}, 0, LV_PART_MAIN);`,
+    `  lv_obj_set_style_bg_opa(${dot}, LV_OPA_COVER, LV_PART_MAIN);`,
+    `  lv_obj_set_style_bg_color(${dot}, lv_color_hex(${colorHex(theme.states.inactive.indicatorColor)}), LV_PART_MAIN);`,
+    `  lv_obj_set_style_bg_color(${dot}, lv_color_hex(${colorHex(theme.states.active.indicatorColor)}), _cdSel(LV_PART_MAIN, LV_STATE_CHECKED));`,
+    `  lv_obj_t *${label} = lv_label_create(${obj});`,
+    `  lv_obj_set_style_text_font(${label}, &lv_font_montserrat_${customDisplayFontSize(fontSize)}, LV_PART_MAIN);`,
+    `  _cdSetStatus(${rt}, false, ${statusArguments(emit, widget)});`,
+  ]
+}
+
 function controlContentsLines(
   emit: CustomDisplayLvglEmit,
   widget: DisplayWidget,
@@ -1097,12 +1193,25 @@ static float _cdColorHue(uint32_t rgb) {
   return fmodf(roundf(sector * 60.0f), 360.0f);
 }
 
-static bool _cdSetLed(CustomDisplayWidgetRuntime &runtime, bool on) {
+// A Status Indicator is a box holding a dot (child 0) and a label (child 1),
+// centred together across its width, both checked while it is on, as the
+// editor draws it: a 9-pixel dot, 6 pixels, then the label.
+static bool _cdSetStatus(CustomDisplayWidgetRuntime &runtime, bool on, int32_t width, const char *onText, const char *offText) {
   int32_t value = on ? 1 : 0;
   if (runtime.lastInteger == value) return false;
   runtime.lastInteger = value;
-  if (on) lv_led_on(runtime.object);
-  else lv_led_off(runtime.object);
+  lv_obj_t *dot = lv_obj_get_child(runtime.object, 0);
+  lv_obj_t *label = lv_obj_get_child(runtime.object, 1);
+  if (on) { lv_obj_add_state(runtime.object, LV_STATE_CHECKED); lv_obj_add_state(dot, LV_STATE_CHECKED); }
+  else { lv_obj_remove_state(runtime.object, LV_STATE_CHECKED); lv_obj_remove_state(dot, LV_STATE_CHECKED); }
+  const char *text = on ? onText : offText;
+  lv_label_set_text(label, text);
+  lv_point_t size;
+  lv_text_get_size(&size, text, lv_obj_get_style_text_font(label, LV_PART_MAIN), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  int32_t left = (width - (9 + 6 + size.x)) / 2;
+  if (left < 0) left = 0;
+  lv_obj_align(dot, LV_ALIGN_LEFT_MID, left, 0);
+  lv_obj_align(label, LV_ALIGN_LEFT_MID, left + 15, 0);
   return true;
 }
 
@@ -1348,6 +1457,31 @@ static bool _cdSetEntry(CustomDisplayWidgetRuntime &runtime, const char *value) 
  * no colour of its own to cache, so `lastColor` holds the time of its last
  * reading, UINT32_MAX until the first, which is taken at once.
  */
+/**
+ * Centres a wrapped label's lines top to bottom, showing at most `maxLines`,
+ * when the graph changes its text. The arithmetic is `displayLabelLayout`'s,
+ * which gives the same padding for text known when the sketch is built.
+ * Emitted only where a wired or bound wrapping Text calls it.
+ */
+export const CUSTOM_DISPLAY_LVGL_TEXT_FIT_CPP = `// Text: wrapped lines centred in the box, at most maxLines of them.
+static void _cdFitText(lv_obj_t *label, int32_t width, int32_t height, int32_t inset, int32_t maxLines) {
+  const lv_font_t *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+  int32_t space = lv_obj_get_style_text_line_space(label, LV_PART_MAIN);
+  lv_point_t size;
+  lv_text_get_size(&size, lv_label_get_text(label), font, 0, space, width, LV_TEXT_FLAG_NONE);
+  int32_t pitch = lv_font_get_line_height(font) + space;
+  int32_t lines = (size.y + space) / pitch;
+  if (lines < 1) lines = 1;
+  if (lines > maxLines) lines = maxLines;
+  int32_t tall = lines * pitch - space;
+  int32_t top = inset + (height - 2 * inset - tall) / 2;
+  if (top < 0) top = 0;
+  int32_t bottom = height - tall - top;
+  lv_obj_set_style_pad_top(label, top, LV_PART_MAIN);
+  lv_obj_set_style_pad_bottom(label, bottom < 0 ? 0 : bottom, LV_PART_MAIN);
+}
+`
+
 export const CUSTOM_DISPLAY_LVGL_CHART_CPP = `// Chart: one reading per interval, newest on the right.
 static bool _cdChartSample(CustomDisplayWidgetRuntime &runtime, float value, float minimum, float maximum, uint32_t intervalMs) {
   uint32_t now = millis();
@@ -1522,13 +1656,17 @@ export function customDisplayLvglSetupCpp(emit: CustomDisplayLvglEmit): string[]
   return lines
 }
 
-function passiveUpdateLines(emit: CustomDisplayLvglEmit, widget: DisplayWidget, index: number): string[] {
+function passiveUpdateLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidget, index: number): string[] {
   const expr = binding(emit, widget.id, 'value')
   if (!expr) return []
   const rt = runtime(emit, index)
   switch (widget.type) {
-    case 'Text':
-      return [`  _cdSetText(${rt}, ${expr});`]
+    case 'Text': {
+      // Wrapped text the graph changes takes a new number of lines, so its
+      // lines are centred again each time it changes.
+      const fit = labelFitArguments(widget, emit.document.theme, displayWidgetContentBounds(widget, displayWidgetTextTokens(widget, emit.document.theme).fontSize))
+      return [fit ? `  if (_cdSetText(${rt}, ${expr})) _cdFitText(${rt}.object, ${fit});` : `  _cdSetText(${rt}, ${expr});`]
+    }
     case 'Marquee':
       return [`  _cdSetMarquee(${rt}, ${expr}, ${displayMarqueeSpeed(widget)});`]
     case 'Numeric Readout': {
@@ -1551,7 +1689,7 @@ function passiveUpdateLines(emit: CustomDisplayLvglEmit, widget: DisplayWidget, 
       return [`  _cdSetInteger(${rt}, _cdScaled((float)(${expr}), ${floatLiteral(min)}, ${floatLiteral(max)}));`]
     }
     case 'Status Indicator':
-      return [`  _cdSetLed(${rt}, (bool)(${expr}));`]
+      return [`  _cdSetStatus(${rt}, (bool)(${expr}), ${statusArguments(emit, widget)});`]
     case 'Colour Swatch':
       return [`  _cdSetColor(${rt}, (uint32_t)(${expr}));`]
     case 'Arc Gauge': {

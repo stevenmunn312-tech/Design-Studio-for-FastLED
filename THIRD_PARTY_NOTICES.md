@@ -28,7 +28,7 @@ set. Refresh this file when the lockfile changes in a release-significant way.
 
 ## Fonts
 
-`src/themes/tokens.css` bundles three families under the SIL Open Font License 1.1.
+`src/themes/tokens.css` bundles four families under the SIL Open Font License 1.1.
 Each license is shipped next to its files.
 
 - Audiowide (display) is Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic
@@ -46,6 +46,13 @@ Each license is shipped next to its files.
   cyrillic, cyrillic-ext, greek, and vietnamese subsets at
   `public/fonts/JetBrainsMono-*.woff2`. The license is
   `public/fonts/JetBrainsMono-OFL.txt`.
+- Montserrat (custom screen widgets) is Copyright 2011 The Montserrat
+  Project Authors (https://github.com/JulietaUla/Montserrat). The bundled
+  file is the printable ASCII subset of Montserrat Medium 7.200, the file
+  LVGL 9.5.0 builds its built-in fonts from
+  (`scripts/built_in_font/Montserrat-Medium.ttf`), at
+  `public/fonts/Montserrat-Medium-ascii.woff2`. The license is
+  `public/fonts/Montserrat-OFL.txt`.
 - Characters outside those subsets fall back to the generic family in the
   stack (`sans-serif` or `monospace`).
 - The LED bitmap fonts Text and Clock Display draw with (3×5, 4×6, 5×8 and

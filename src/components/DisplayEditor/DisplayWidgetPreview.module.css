@@ -30,9 +30,12 @@
   max-height: 100%;
 }
 
+/* Full width, so Left, Center and Right place the line as the panel does,
+   rather than the widget's centring placing a short one in the middle. */
 .text,
 .numeric {
   display: block;
+  width: 100%;
   max-width: 100%;
   overflow: hidden;
   font-family: var(--widget-text-font, inherit);
@@ -59,10 +62,6 @@
   white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--widget-text-lines, 2);
-}
-
-.numeric {
-  font-variant-numeric: tabular-nums;
 }
 
 .track,
@@ -101,7 +100,8 @@
   display: inline-flex;
   align-items: center;
   gap: calc(var(--space-0) * 1.5);
-  font-size: 0.8em;
+  font-family: var(--widget-text-font, inherit);
+  font-size: var(--widget-text-size, 0.8em);
 }
 
 .status > span {

@@ -428,6 +428,25 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   the `MALLOC_CAP_INTERNAL` placement (the RAM estimate prices the pool as
   internal) and `CUSTOM_DISPLAY_LVGL_HEAP_BYTES` in step; the contract tests in
   `customDisplayRam.test.ts` read all three.
+- **Text on the glass is where the editor draws it.** The editor draws every
+  widget in `--font-panel`, LVGL's own Montserrat Medium (ASCII subset of the
+  file LVGL generates its built-in fonts from), so a line measures the same in
+  both. A Text, Numeric Readout or Timecode is laid out by one function,
+  `displayLabelLayout` (`displayTextExtent.ts`): `DISPLAY_WIDGET_TEXT_INSET_PX`
+  inside the border on each side, its lines wrapped in what is left, at most
+  `maxLines` of them, the last ending in dots (`LV_LABEL_LONG_MODE_DOTS`), and
+  that block centred top to bottom. LVGL has no vertical alignment for a
+  label, so the emitter sets its top and bottom padding from that layout; a
+  wrapping Text whose words come from the graph recomputes them on each change
+  in `_cdFitText` (`CUSTOM_DISPLAY_LVGL_TEXT_FIT_CPP`, emitted only where such a
+  Text is wired), with the same integer arithmetic. A reading is centred
+  across unless it states an alignment; the editor's `.text` and `.numeric`
+  are full width so Left, Center and Right place a short line as the panel
+  does. A Status Indicator is a box holding a 9-pixel dot and its on or off
+  label, 6 pixels apart and centred together by `_cdSetStatus`, both checked
+  into the theme's active state while on. A widget's own text, captions,
+  Status labels and Toggle labels draw at the widget's text size on both
+  sides.
 
 ## Assets and themes
 
@@ -614,11 +633,10 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `ROUND_GLASS_EDGE` inside it: that margin is how the templates are authored,
   not a limit on the author. Every widget fills its box, so a fill corner cut
   by the glass is not warned; what carries meaning is judged:
-  - Text, Numeric Readout and Timecode by their lines of text, measured by
-    `displayTextExtent` (`displayTextExtent.ts`) with Montserrat's advance
-    widths from `montserratMetrics.ts`, LVGL's break characters and the
-    widget's alignment, inside its border (the emitter gives a label no
-    padding). A reading is its widest: each digit the face's widest, a
+  - Text, Numeric Readout and Timecode by their lines of text, placed by
+    `displayLabelLayout` with Montserrat's advance widths from
+    `montserratMetrics.ts`, LVGL's break characters and the widget's
+    alignment: the same layout the emitter pads the label to. A reading is its widest: each digit the face's widest, a
     Numeric Readout at 0, min and max, a Timecode as M:SS or H:MM:SS. A Text
     whose words come from the graph (bound, or its input wired:
     `displayLiveTextWidgets`) is judged by its box.

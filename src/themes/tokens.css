@@ -97,6 +97,17 @@
   src: url('/fonts/JetBrainsMono-vietnamese.woff2') format('woff2');
   unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
 }
+/* The face a custom screen's glass draws: LVGL's built-in fonts are
+   Montserrat Medium, ASCII only, so the editor draws the same file's ASCII
+   subset and a widget measures in the editor what it measures on the panel. */
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Montserrat-Medium-ascii.woff2') format('woff2');
+  unicode-range: U+0020-007E;
+}
 @font-face {
   font-family: 'JetBrains Mono';
   font-style: normal;
@@ -433,6 +444,7 @@
   --font-body: 'Inter', sans-serif;
   --font-ui: var(--font-body);
   --font-code: 'JetBrains Mono', monospace;
+  --font-panel: 'Montserrat', sans-serif;
   --fs-display: 20px;
   --fs-body: 14px;
   --fs-code: 13px;

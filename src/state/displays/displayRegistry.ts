@@ -107,7 +107,7 @@ export type DisplayPreviewRenderer =
   | 'choice' | 'stepper' | 'colour-picker' | 'gauge' | 'container' | 'text-entry' | 'chart' | 'spectrum'
 
 export type DisplayLvglEmitter =
-  | 'label' | 'marquee' | 'bar' | 'led' | 'swatch' | 'pattern-browser' | 'image'
+  | 'label' | 'marquee' | 'bar' | 'status' | 'swatch' | 'pattern-browser' | 'image'
   | 'button' | 'switch' | 'slider' | 'arc' | 'choice' | 'stepper' | 'colour-picker' | 'gauge' | 'container'
   | 'text-entry' | 'chart' | 'spectrum'
 
@@ -616,7 +616,7 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
     type: 'Status Indicator', label: 'Status Indicator', description: 'An on/off light or short status badge.',
     portRoles: input('bool'), defaultProperties: { offLabel: 'OFF', onLabel: 'ON' },
     minimumVisualSize: { width: 40, height: 24 }, allowedDisplayClasses: TOUCH_TFT,
-    previewRenderer: 'status', lvglEmitter: 'led',
+    previewRenderer: 'status', lvglEmitter: 'status',
     propertyInspector: [text('offLabel', 'Off label', 16), text('onLabel', 'On label', 16)],
     states: VALUE_STATES, assetSlots: NO_ASSETS, validateProperties: noPropertyIssues,
   },
