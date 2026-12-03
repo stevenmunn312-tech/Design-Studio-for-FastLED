@@ -24,6 +24,15 @@ export const I2C_MULTIPLEXER_CHIPS = {
   TCA9546A: { channels: 4, addresses: ADDRESSES },
 } as const satisfies Record<string, I2cMultiplexerChip>
 
+/**
+ * The chip's own names for one channel's two lines, SD0 and SC0 for channel
+ * 0, the same on all three chips. A multiplexer part prints them on its
+ * pads, which is where the Build Diagram lands the wires of a part behind it.
+ */
+export function i2cMultiplexerChannelPinLabels(channel: number): { sda: string; scl: string } {
+  return { sda: `SD${channel}`, scl: `SC${channel}` }
+}
+
 export type I2cMultiplexerDevice = keyof typeof I2C_MULTIPLEXER_CHIPS
 export const I2C_MULTIPLEXER_DEVICES = Object.keys(I2C_MULTIPLEXER_CHIPS) as I2cMultiplexerDevice[]
 

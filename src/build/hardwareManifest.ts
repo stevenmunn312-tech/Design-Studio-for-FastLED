@@ -32,7 +32,8 @@ import { PART_FIELDS } from './parts/partFields'
 import type { BusAssignment } from './pins/busTopology'
 import { sdSpiPinsForBoard } from './pins/sdPinDefaults'
 import { resolvePartIdentity } from './parts/partOptions'
-import { isPartPinRef, usesOffBoardI2cBus } from './parts/partReferences'
+import { I2C_BUS_PROPERTY, isPartPinRef, usesOffBoardI2cBus } from './parts/partReferences'
+import { i2cMultiplexerChannelPinLabels } from './parts/manifest/i2cMultiplexerBlock'
 import { boardHasInternalDac, hasAudioOutputStage, powerAmplifierFeed, powerAmplifierSource } from '../state/audio/audioOutput'
 import { micModuleFor } from '../state/peripherals/micModules'
 import { LED_OUTPUT_FORM_LABELS, outputForm, outputGridDims, outputLedTotal } from '../state/output/ledOutputForm'
@@ -70,7 +71,8 @@ import { buttonRead } from '../state/peripherals/button'
 import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
-  I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelRef, muxChannelUses,
+  I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelIssues, muxChannelRef,
+  muxChannelUses,
 } from '../state/peripherals/i2cMultiplexer'
 import {
   ADC_EXPANDER_NODE_TYPE, ADC_REFERENCE_VOLTS, adcChannelIssues, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
@@ -150,9 +152,10 @@ export interface HardwarePinUse {
 
 /**
  * One line of a part that is wired to another part in place of the controller:
- * a pin of a GPIO expander or a channel of an external ADC
- * (state/peripherals/gpioExpander.ts, adcExpander.ts). The Build Diagram draws
- * a wire for it between the two parts.
+ * a pin of a GPIO expander, a channel of an external ADC, or the SDA or SCL
+ * of an I2C multiplexer channel (state/peripherals/gpioExpander.ts,
+ * adcExpander.ts, i2cMultiplexer.ts). The Build Diagram draws a wire for it
+ * between the two parts.
  */
 export interface HardwareProviderLine {
   /** The property that names the pin, as the consumer tables key it. */
@@ -161,10 +164,11 @@ export interface HardwareProviderLine {
   order: number
   /** The pad the wire leaves the part from, in the part's own words. */
   label: string
-  /** The diagram item of the expander or ADC. */
+  /** The diagram item of the expander, ADC or multiplexer. */
   providerItemId: string
+  /** The pin, or the ADC's or multiplexer's channel. */
   pin: number
-  /** The chip's name for that pin or channel: GPA3, P5, A0. */
+  /** The chip's name for that pin or line: GPA3, P5, A0, SD2. */
   pinLabel: string
 }
 
@@ -982,7 +986,10 @@ function hasI2cPair(pins: readonly HardwarePinUse[], node: StudioNode): boolean 
  */
 function partLineOrders(node: StudioNode, selectedFqbn: string): Map<string, number> {
   const properties = node.data.properties as Record<string, unknown>
-  const placed = Object.fromEntries(Object.entries(properties).map(([key, value]) => [key, isPartPinRef(value) ? 0 : value]))
+  // A part on a multiplexer channel is walked as if on the controller's bus, so its SDA and SCL come back too.
+  const placed = Object.fromEntries(Object.entries(properties)
+    .filter(([key]) => key !== I2C_BUS_PROPERTY)
+    .map(([key, value]) => [key, isPartPinRef(value) ? 0 : value]))
   if (Array.isArray(properties.buttons)) {
     placed.buttons = properties.buttons.map((row) =>
       row && typeof row === 'object' && isPartPinRef((row as { pin?: unknown }).pin) ? { ...row, pin: 0 } : row)
@@ -992,15 +999,17 @@ function partLineOrders(node: StudioNode, selectedFqbn: string): Map<string, num
 }
 
 /**
- * Record on each item the lines it has on a GPIO expander or an external ADC,
- * and the true place of the lines it still has on the controller. Only sound
- * references are recorded: one with a finding against it is drawn as nothing.
+ * Record on each item the lines it has on a GPIO expander, an external ADC
+ * or an I2C multiplexer channel, and the true place of the lines it still has
+ * on the controller. Only sound references are recorded: one with a finding
+ * against it is drawn as nothing.
  */
 function attachProviderLines(items: HardwareManifestItem[], nodes: StudioNode[], selectedFqbn: string): void {
   const faulty = new Set([
     ...expanderPinIssues(nodes).flatMap((issue) => issue.nodeIds.map((nodeId) => `${nodeId}:${issue.key}`)),
     ...adcChannelIssues(nodes).flatMap((issue) => issue.nodeIds.map((nodeId) => `${nodeId}:${issue.key}`)),
   ])
+  const faultyBus = new Set(muxChannelIssues(nodes).map((issue) => issue.nodeId))
   const chipLabels = new Map<string, readonly string[]>()
   for (const node of nodes) {
     const properties = node.data.properties as Record<string, unknown>
@@ -1008,9 +1017,22 @@ function attachProviderLines(items: HardwareManifestItem[], nodes: StudioNode[],
     if (node.data.nodeType === ADC_EXPANDER_NODE_TYPE) chipLabels.set(node.id, adcExpanderChip(properties)?.channelLabels ?? [])
   }
   const uses = [
-    ...expanderPinUses(nodes).map((use) => ({ ...use, providerId: use.expanderId, providerKind: 'gpio-expander' })),
-    ...adcChannelUses(nodes).map((use) => ({ ...use, providerId: use.adcId, pin: use.channel, providerKind: 'adc-expander' })),
+    ...expanderPinUses(nodes).map((use) => ({
+      nodeId: use.nodeId, key: use.key, label: use.label, providerId: use.expanderId, providerKind: 'gpio-expander',
+      pin: use.pin, pinLabel: chipLabels.get(use.expanderId)?.[use.pin],
+    })),
+    ...adcChannelUses(nodes).map((use) => ({
+      nodeId: use.nodeId, key: use.key, label: use.label, providerId: use.adcId, providerKind: 'adc-expander',
+      pin: use.channel, pinLabel: chipLabels.get(use.adcId)?.[use.channel],
+    })),
   ].filter((use) => !faulty.has(`${use.nodeId}:${use.key}`))
+  // A part on a multiplexer channel: its SDA and SCL each run to that channel's pads.
+  for (const use of muxChannelUses(nodes)) {
+    if (faultyBus.has(use.nodeId)) continue
+    const labels = i2cMultiplexerChannelPinLabels(use.channel)
+    const line = { nodeId: use.nodeId, providerId: use.muxId, providerKind: 'i2c-multiplexer', pin: use.channel }
+    uses.push({ ...line, key: 'sdaPin', label: 'SDA', pinLabel: labels.sda }, { ...line, key: 'sclPin', label: 'SCL', pinLabel: labels.scl })
+  }
   for (const item of items) {
     const node = nodes.find((entry) => entry.id === item.sourceNodeId)
     const own = uses.filter((use) => use.nodeId === item.sourceNodeId)
@@ -1025,7 +1047,7 @@ function attachProviderLines(items: HardwareManifestItem[], nodes: StudioNode[],
     }
     item.providerLines = own.flatMap((use): HardwareProviderLine[] => {
       const order = orderOf(use.key)
-      const pinLabel = chipLabels.get(use.providerId)?.[use.pin]
+      const { pinLabel } = use
       if (order === undefined || pinLabel === undefined) return []
       return [{
         propertyKey: use.key, order, label: use.label,
@@ -1661,9 +1683,11 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const spec = entry?.mosfet
         const channels = powerSwitchChannels(partId)
         const protection = protectedSwitchSpec(partId)
-        const protectedKeys = protection ? [...PROTECTED_SWITCH_INPUT_PIN_KEYS, 'sdaPin', 'sclPin'] : []
+        const protectedKeys = protection ? PROTECTED_SWITCH_INPUT_PIN_KEYS : []
+        // The rheostat's bus may be a multiplexer channel, which claims no controller pin.
         const wired = channels.every((channel) => pins.some((pin) => pin.propertyKey === channel.pinKey))
           && protectedKeys.every((key) => pins.some((pin) => pin.propertyKey === key))
+          && (!protection || hasI2cPair(pins, node))
         // A dimmed channel's pin carries PWM, which a wiring review needs to
         // know: the load sees the frequency, not only the on/off state.
         const pwmHz = powerSwitchPwmHz(partId)
@@ -2103,7 +2127,8 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const entry = partById(partId)
         const transport = oledTransportForProps(props)
         const keys = OLED_TRANSPORT_PINS[transport]
-        const complete = keys.every((key) => pins.some((pin) => pin.propertyKey === key))
+        // An I2C panel may be on a multiplexer channel, which claims no controller pin.
+        const complete = transport === 'i2c' ? hasI2cPair(pins, node) : keys.every((key) => pins.some((pin) => pin.propertyKey === key))
         const labels = transport === 'i2c' ? 'SDA/SCL' : 'CS/DC/RESET/CLK/MOSI'
         return {
           ...buildPeripheralItem(node, 'info-display',

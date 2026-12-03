@@ -117,7 +117,7 @@ describe('the multiplexer on the bench', () => {
     expect(item.facts).toMatchObject({ device: 'TCA9548A', i2cAddress: '0x70', channels: '4 of 8 in use' })
     expect(String(item.facts.channel0)).toContain('near')
     // A part behind it has its bus, with no SDA or SCL of its own to show.
-    for (const id of ['near', 'power']) expect(items.find((entry) => entry.sourceNodeId === id)?.supported, id).toBe(true)
+    for (const id of ['near', 'power', 'screen']) expect(items.find((entry) => entry.sourceNodeId === id)?.supported, id).toBe(true)
   })
 
   it('hides the pin pair of a part on a channel', () => {

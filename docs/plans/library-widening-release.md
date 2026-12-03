@@ -364,8 +364,14 @@ Not done in E2:
 
 Not done in E3:
 
+- *(Done since.)* The Build Diagram draws a part's SDA and SCL to its
+  channel's pads (SD2 and SC2), as it draws a line to an expander pin, where
+  the multiplexer's part prints them. The same pass fixed an I2C OLED and a
+  protected switch on a channel being listed as not wired.
+
+Not done in E3, still:
+
 - A multiplexer behind a multiplexer, and the chip's reset pin.
-- A drawn wire in the Build Diagram from a part to its channel's pads.
 - The Debug node's I2C scan sees the controller bus only.
 - Nothing is bench verified.
 

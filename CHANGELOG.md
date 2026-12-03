@@ -82,6 +82,8 @@ share link, migrating it where a shape has changed.
 - A Clock Module, PWM Driver, GPIO Expander, ADC Expander and the current
   limit of a protected Power Switch can each sit on an I2C Multiplexer
   channel too. Experimental: not run on the bench yet.
+- The Build Diagram draws a wire from a part on an I2C Multiplexer channel to
+  that channel's SD and SC pads, and lists it in the connection table.
 - Pattern Slideshow and Music Player builds now read parts on a GPIO
   Expander, an ADC Expander or an I2C Multiplexer channel, their OLED
   included, and drive an HT16K33 7-segment backpack. Before, only an

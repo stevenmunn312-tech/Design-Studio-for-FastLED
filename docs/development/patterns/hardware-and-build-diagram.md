@@ -1325,7 +1325,12 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   entry (`peripheralPadRadius` must not fall back to the default), or a small
   board's rings get painted over.
 - **Wires between two parts.** A part's line on a GPIO expander or an external
-  ADC is drawn as a wire from the part's pad to the provider's.
+  ADC is drawn as a wire from the part's pad to the provider's. So are the SDA
+  and SCL of a part on an I2C multiplexer channel, to the pads the chip names
+  SD<n> and SC<n> (`i2cMultiplexerChannelPinLabels`): `partLineOrders` walks
+  the part with its `i2cBus` dropped so the pair has its place. An I2C part's
+  `supported` asks `hasI2cPair`, never for the two pin uses, or a part on a
+  channel is listed as not wired.
   - `buildHardwareManifest` records each such line on the part's item as
     `providerLines` (`attachProviderLines`): the property, the chip pin and
     its name, and the line's `order` among all the part's lines. Only a sound

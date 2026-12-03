@@ -161,6 +161,63 @@ describe('where a wire lands', () => {
   })
 })
 
+describe('a part behind an I2C multiplexer', () => {
+  const MUX_PADS = ['VIN', 'GND', 'SCL', 'SDA', 'RST', 'A0', 'A1', 'A2', ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((channel) => [`SD${channel}`, `SC${channel}`])]
+  const muxParts = () => registerParts([
+    part('test-tca', 'I2cMultiplexer', MUX_PADS, { i2cMultiplexer: { device: 'TCA9548A', i2cAddresses: [0x70], defaultI2cAddress: 0x70 } }),
+    part('test-tca-bare', 'I2cMultiplexer', ['VIN', 'GND', 'SCL', 'SDA'], { i2cMultiplexer: { device: 'TCA9548A', i2cAddresses: [0x70], defaultI2cAddress: 0x70 } }),
+  ], 'downloaded')
+  const on = (channel: number) => ({ i2cBus: { part: 'mux', channel } })
+  /** An OLED on channel 2 and a protected switch on channel 5, its EN line still on the controller. */
+  const behind = (muxPart = 'test-tca', oledChannel = 2) => [
+    ...base(),
+    node('mux', 'I2cMultiplexer', { partId: muxPart, sdaPin: 21, sclPin: 22 }),
+    node('oled', 'InfoDisplay', { partId: 'ssd1306-oled-128x64', ...on(oledChannel) }),
+    node('fuse', 'PowerSwitchOutput', { partId: 'mikroe-efuse-5-click', signalPin: 27, ...on(5) }),
+  ]
+
+  it('records its SDA and SCL as lines to the channel\'s pads', () => {
+    muxParts()
+    const { items } = sheet(behind())
+    expect(item(items, 'oled').providerLines?.map((line) => [line.propertyKey, line.label, line.providerItemId, line.pin, line.pinLabel])).toEqual([
+      ['sdaPin', 'SDA', 'i2c-multiplexer:mux', 2, 'SD2'], ['sclPin', 'SCL', 'i2c-multiplexer:mux', 2, 'SC2'],
+    ])
+    // The multiplexer itself is on the controller's bus.
+    expect(item(items, 'mux').providerLines).toBeUndefined()
+  })
+
+  it('draws each from the part\'s own pad to the channel\'s, and keeps its other wires on their pads', () => {
+    muxParts()
+    const { links, items } = sheet(behind())
+    const ends = links.map((link) => `${link.consumer.sourceNodeId} ${peripheralPadLabel(link.consumer, link.consumerPad)} > ${peripheralPadLabel(link.provider, link.providerPad)}`)
+    // The OLED's part prints its I2C pads as DATA and CLK.
+    expect(ends).toEqual(['oled DATA > SD2', 'oled CLK > SC2', 'fuse SDA > SD5', 'fuse SCL > SC5'])
+    // The same pads its controller wires take when it is on the controller's bus.
+    const direct = item(sheet([...base(), node('oled', 'InfoDisplay', { partId: 'ssd1306-oled-128x64', sdaPin: 21, sclPin: 22 })]).items, 'oled')
+    expect(links.filter((link) => link.consumer.sourceNodeId === 'oled').map((link) => link.consumerPad))
+      .toEqual(direct.pins.map((_, index) => peripheralSignalPadIndex(direct, index)))
+    const fuse = item(items, 'fuse')
+    expect(fuse.pins.map((_, index) => peripheralPadLabel(fuse, peripheralSignalPadIndex(fuse, index)))).toContain('EN')
+  })
+
+  it('adds the two rows to the connection table from the multiplexer', () => {
+    muxParts()
+    const { manifest, board, items } = sheet(behind())
+    const rows = buildConnectionRows(items, calculateElectricalPlan(manifest, ensureBuildProfile(undefined), board), board)
+    const oled = item(items, 'oled').title
+    expect(rows).toContainEqual({ from: 'Test test-tca', fromTerminal: 'SD2', to: oled, toTerminal: 'SDA', purpose: 'Signal' })
+    expect(rows).toContainEqual({ from: 'Test test-tca', fromTerminal: 'SC2', to: oled, toTerminal: 'SCL', purpose: 'Signal' })
+  })
+
+  it('draws none to a channel the chip lacks, nor to a part that prints no channel pads', () => {
+    muxParts()
+    expect(item(sheet(behind('test-tca', 9)).items, 'oled').providerLines).toBeUndefined()
+    const bare = sheet(behind('test-tca-bare'))
+    expect(bare.links).toEqual([])
+    expect(item(bare.items, 'oled').providerLines).toHaveLength(2)
+  })
+})
+
 describe('how a wire runs', () => {
   it('takes a lane below its row\'s control lanes, and its row grows to hold it', () => {
     providers()
