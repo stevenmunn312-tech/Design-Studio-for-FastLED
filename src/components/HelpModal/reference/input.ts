@@ -425,7 +425,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'Light Sensor reads how bright the room is. With an LDR module it reports a relative Level from 0 to 1; with a BH1750 it also reports calibrated Lux.',
       'The module you pick on the bench decides the wiring: an LDR needs one analogue pin, a BH1750 shares the I2C bus. For a BH1750, Max Lux sets which reading counts as a Level of 1, so the same graph suits a dim bedroom or a sunny window.',
       'Ambient light changes slowly, so it is ideal for automatic brightness: dim the LEDs at night, or let them glow brighter as the room darkens.',
-      'Lux sensor parts from the parts library work the same way as the BH1750. A VEML7700 reads up to about 30,000 lux. A TSL2591 is set for indoor light and reads up to about 6,000 lux, so in direct sun it reports the top of its range.',
+      'Lux sensor parts from the parts library work the same way as the BH1750. A VEML7700 reads up to about 30,000 lux. A TSL2591 steps its own gain to the light, so one sensor reads from a dark room to direct sun, up to about 88,000 lux; a jump from dark to bright settles over a few readings.',
       PREVIEW_STAND_IN,
     ],
     steps: [
@@ -560,7 +560,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
   TouchPadInput: {
     overview: [
       'Touch Pad reads an MPR121: twelve capacitive electrodes on one I2C chip. Wire foil, copper tape or conductive paint to the electrodes and anything can become a touch key.',
-      'A CAP1188 part from the parts library works here too. It has eight electrodes, so Pad 8 to Pad 11 stay false, its own LEDs light with each touch, and it has no Release Threshold to set.',
+      'A CAP1188 part from the parts library works here too. It has eight electrodes, so Pad 8 to Pad 11 stay false, its own LEDs light with each touch, and it has no Release Threshold to set. Its Sensitivity, 1x to 8x, raises the chip’s gain for a light touch or a pad behind a thicker cover.',
       'Electrode is the lowest pad currently touched, numbered 0 to 11, and it holds that number after release. Touched is true while any pad is down, and Count says how many are. For one pad on its own, choose more outputs on the node: Pad 0 to Pad 11 are true while that pad is touched, one wire each.',
       'Touch Threshold sets how far a pad’s reading must fall to count as a touch; Release Threshold how far it must recover. Lower the touch threshold for thin pads behind glass, and raise it if a pad triggers by itself.',
       PREVIEW_STAND_IN,

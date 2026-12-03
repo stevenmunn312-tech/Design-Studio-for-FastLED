@@ -49,6 +49,15 @@ export function touchPadThreshold(props: Record<string, unknown>, which: 'touch'
   return Number.isFinite(value) ? Math.max(1, Math.min(top, value)) : Math.min(top, fallback)
 }
 
+/** The Sensitivity choices, as saved: a chip takes those of them in its `gains`. */
+export const TOUCH_PAD_SENSITIVITIES = ['1x', '2x', '4x', '8x'] as const
+
+/** The node's Sensitivity as the place of its gain in the chip's list: 0, the lowest, for anything else. */
+export function touchPadGainIndex(props: Record<string, unknown>): number {
+  const gains = touchPadChip(props.partId)?.gains ?? []
+  return Math.max(0, gains.indexOf(Number.parseInt(String(props.sensitivity ?? ''), 10)))
+}
+
 /**
  * The thresholds a part ships with, as node properties; empty for an unknown
  * part. A threshold is in the chip's own counts, so one carried over from

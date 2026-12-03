@@ -70,19 +70,33 @@ describe('lux sensor chips', () => {
     expect(loop).toContain('float v_level = constrain(v_lux / 30000.0f, 0.0f, 1.0f);')
   })
 
-  it('read a TSL2591 on both channels at medium gain, and report the top of the range when it clips', () => {
+  it('read a TSL2591 on both channels, stepping its gain to the light', () => {
     registerParts([TSL], 'downloaded')
     const props = { partId: 'test-tsl2591', i2cAddress: '0x29' }
     expect(lightSensorSetupCpp(props)).toEqual(['  _tslBegin(0x29);'])
     const helper = lightSensorHelperBlocksCpp([props])[0]
-    // Command 0xA0 | register: control (0x01) = 25x gain and 100 ms, enable (0x00) = power and ALS on.
-    expect(helper).toContain('Wire.write((uint8_t)0xA1); Wire.write((uint8_t)0x10);')
+    // Command 0xA0 | register: control (0x01) = gain in bits 5:4 and 100 ms, enable (0x00) = power and ALS on.
+    expect(helper).toContain('Wire.write((uint8_t)0xA1); Wire.write((uint8_t)(gain << 4));')
+    expect(helper).toContain('Wire.write((uint8_t)0xA0); Wire.write((uint8_t)0x01);')
     expect(helper).toContain('Wire.write((uint8_t)0xA0); Wire.write((uint8_t)0x03);')
+    expect(helper).toContain('  _tslSetGain(addr, 1);')
     expect(helper).toContain('Wire.write((uint8_t)0xB4);')
-    // Counts per lux = 100 ms x 25 / 408.
-    expect(100 * 25 / 408).toBeCloseTo(6.1275, 4)
-    expect(helper).toContain('/ 6.1275f;')
-    expect(helper).toContain('if (full >= 36863) { lux = 6000.0f; return true; }')
+    // Counts per lux = 100 ms x gain / 408, for 1x, 25x, 428x and 9876x.
+    const cpl = [1, 25, 428, 9876].map((gain) => (100 * gain / 408).toFixed(4))
+    expect(helper).toContain(`{${cpl.map((value) => `${value}f`).join(', ')}}`)
+    expect(helper).toContain('/ _tslCountsPerLux[gain];')
+    // Clipped: held, except at 1x, where it is the top of the range.
+    expect(helper).toContain('  if (full < 36863) {')
+    expect(helper).toContain('  } else if (gain == 0) {\n    lux = 88000.0f;')
+    expect(helper).toContain('if (full >= 33000 && gain > 0) _tslSetGain(addr, --gain);')
+    expect(helper).toContain('< 22000.0f) _tslSetGain(addr, ++gain);')
+    // No flapping: a step down by ratio r leaves at least 33000 / r counts, above
+    // the 22000 / r that would step that gain back up.
+    expect(33000).toBeGreaterThan(22000)
+    // Each sensor keeps its own gain.
+    const loop = lightSensorLoopCpp(props, 'n', (port) => `v_${port}`).join('\n')
+    expect(loop).toContain('static uint8_t _tslGain_n = 1;')
+    expect(loop).toContain('_tslRead(0x29, v_lux, _tslGain_n);')
   })
 
   it('leave the BH1750 sketch as it was', () => {

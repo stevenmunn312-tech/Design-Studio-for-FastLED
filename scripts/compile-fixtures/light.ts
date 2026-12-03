@@ -137,7 +137,7 @@ const luxChips = generateCpp([
   edge('brightness', 'lux-map', 'result', 'out', 'brightness'),
   edge('frame', 'fill', 'frame', 'out', 'frame'),
 ])
-for (const text of ['static bool _vemlRead(', 'static bool _tslRead(', 'static bool _bh1750Read(', '_vemlBegin(0x10);', '_tslBegin(0x29);', '_bh1750Begin(0x23);']) {
+for (const text of ['static bool _vemlRead(', 'static bool _tslRead(', 'static bool _bh1750Read(', '_vemlBegin(0x10);', '_tslBegin(0x29);', '_bh1750Begin(0x23);', 'static uint8_t _tslGain_tsl = 1;']) {
   if (luxChips.split(text).length - 1 !== 1) throw new Error(`lux-chips: expected ${text} once`)
 }
 

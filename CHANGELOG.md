@@ -11,6 +11,13 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- A TSL2591 light sensor steps its own gain to the light, so it reads from a
+  dark room to direct sun (about 88,000 lux) instead of clipping near 6,000.
+- A Touch Pad on a CAP1188 has a Sensitivity, 1x to 8x, for a light touch or
+  a pad behind a thicker cover.
+- Graph Health warns when a 5 V clock module, such as a DS1307, sits on a
+  3.3 V board, whose I2C lines its pull-ups lift to 5 V. A DS1307 part must
+  name the 5 V rail.
 - A DMX Fixture can be sent by Art-Net or sACN over the board's Wi-Fi or
   Ethernet instead of the DMX line: choose Sent over and a universe. Art-Net
   is broadcast and sACN multicast, so there is no address to set, and
@@ -159,6 +166,8 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A PCF8523 clock module left in 12-hour mode by other software is read at
+  the right hour, not as a 24-hour time, before it is set from the computer.
 - The Build Diagram's power sheet names each zone's own rail: a converter
   zone's output voltage, a recommended supply's voltage and the wire legend
   no longer read 5 V on a 12 V or 24 V zone, and the parts list rates each

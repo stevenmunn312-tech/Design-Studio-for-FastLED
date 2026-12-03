@@ -25,7 +25,7 @@ function clockPart(partId: string, device: string, address: number, extra: Parti
     ...extra,
   } as PartManifest
 }
-const PARTS = [clockPart('test-ds1307', 'DS1307', 0x68), clockPart('test-pcf8523', 'PCF8523', 0x68), clockPart('test-pcf8563', 'PCF8563', 0x51)]
+const PARTS = [clockPart('test-ds1307', 'DS1307', 0x68, { supplyRail: 'v5' }), clockPart('test-pcf8523', 'PCF8523', 0x68), clockPart('test-pcf8563', 'PCF8563', 0x51)]
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
@@ -54,6 +54,12 @@ describe('clock chip parts', () => {
     for (const part of PARTS) expect(validatePartManifest(part, 'downloaded').status, part.partId).toBe('ok')
     expect(validatePartManifest(clockPart('wrong', 'PCF8563', 0x68), 'downloaded').status).toBe('invalid')
     expect(validatePartManifest(clockPart('other', 'RV3028', 0x52), 'downloaded').status).not.toBe('ok')
+  })
+
+  it('make a DS1307 name the 5 V rail, which it needs to keep time', () => {
+    const result = validatePartManifest(clockPart('low', 'DS1307', 0x68), 'downloaded')
+    expect(result.status).toBe('invalid')
+    expect(JSON.stringify(result)).toContain('needs 4.5 to 5.5 V')
   })
 
   it('answer for the bus on their own address', () => {
@@ -101,9 +107,17 @@ describe('the drivers', () => {
 
   it('read a PCF8523 from register 3, day before weekday, and turn its battery switch-over on when set', () => {
     const text = rtcChipHelperCpp('PCF8523').join('\n')
-    expect(text).toContain('Wire.beginTransmission(0x68);\n  Wire.write((uint8_t)0x03);')
+    // The time from register 3, behind the three control registers it is read with.
+    expect(text).toContain('Wire.beginTransmission(0x68);\n  Wire.write((uint8_t)0x00);\n  if (Wire.endTransmission() != 0) return false;')
+    expect(text).toContain('Wire.requestFrom((uint8_t)0x68, (uint8_t)10) != 10')
     expect(text).toContain('const uint8_t rawDay = Wire.read();\n  Wire.read();  // chip day-of-week')
-    expect(text).toContain('const uint8_t hour = _rtcBcdToDec(rawHour & 0x3fu);')
+    // Left in 12-hour mode by other software, Control_1 bit 3: 1 to 12 and a PM bit.
+    expect(text).toContain('const bool twelveHour = (Wire.read() & 0x08u) != 0;  // Control_1 12_24\n  Wire.read(); Wire.read();')
+    expect(text).toContain('  if (twelveHour) {\n    hour = _rtcBcdToDec(rawHour & 0x1fu);')
+    expect(text).toContain('if (rawHour & 0x20u) hour = (uint8_t)(hour + 12u);')
+    expect(text).not.toContain('rawHour & 0x40u')
+    // The set still writes the time from register 3.
+    expect(text).toContain('Wire.beginTransmission(0x68);\n  Wire.write((uint8_t)0x03);')
     expect(text).toContain('Wire.write((uint8_t)0x00); Wire.write((uint8_t)0x00); Wire.write((uint8_t)0x00);')
     expect(text).toContain('Wire.write(_rtcDecToBcd(day)); Wire.write(weekday);')
     // Weekday 0 to 6 on this family: no +1.
@@ -115,6 +129,7 @@ describe('the drivers', () => {
     expect(text).toContain('Wire.beginTransmission(0x51);\n  Wire.write((uint8_t)0x02);')
     expect(text).toContain('Wire.requestFrom((uint8_t)0x51, (uint8_t)7)')
     expect(text).toContain('((rawMonth & 0x80u) ? 100 : 0)')
+    expect(text).toContain('const uint8_t hour = _rtcBcdToDec(rawHour & 0x3fu);')
     expect(text).toContain('year > 2199) return false;')
     expect(text).not.toContain('0x68')
   })
@@ -134,6 +149,22 @@ describe('the sketch', () => {
     expect(cpp).toContain('  _rtcHandleSerialSet();')
     expect(cpp).not.toContain('Ds3231')
     expect(cpp).not.toContain('0x68')
+  })
+
+  it('warns when a 5 V clock module sits on a 3.3 V controller, and not on a 5 V one', () => {
+    registerParts(PARTS, 'downloaded')
+    const { nodes, edges } = graph('test-ds1307')
+    const esp = buildGraphDiagnostics([node('board', 'Board', { profileId: 'esp32-devkit-v1' }), ...nodes], edges)
+    const card = esp.find((entry) => entry.id === 'module-rtc-rail')
+    expect(card?.severity).toBe('warning')
+    expect(card?.title).toContain("runs from 5 V but the controller's I2C lines are 3.3 V")
+    expect(card?.message).toContain('A DS1307 keeps time only on 4.5 to 5.5 V')
+    const uno = buildGraphDiagnostics([node('board', 'Board', { profileId: 'arduino-uno-r3-dip' }), ...nodes], edges)
+    expect(uno.some((entry) => entry.id === 'module-rtc-rail')).toBe(false)
+    // A 3.3 V module on a 3.3 V controller is fine.
+    const pcf = graph('test-pcf8523')
+    const fine = buildGraphDiagnostics([node('board', 'Board', { profileId: 'esp32-devkit-v1' }), ...pcf.nodes], pcf.edges)
+    expect(fine.some((entry) => entry.id === 'module-rtc-rail')).toBe(false)
   })
 
   it('names the module, not a chip, when a Clock has none to read', () => {

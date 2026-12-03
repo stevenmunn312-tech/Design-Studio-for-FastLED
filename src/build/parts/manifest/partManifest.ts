@@ -296,7 +296,7 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
     if (issue) errors.push(`environmentSensor: ${issue}`)
   }
   if (value.rtc !== undefined && !errors.some((error) => error.startsWith('rtc'))) {
-    const issue = rtcBlockIssue(value.rtc)
+    const issue = rtcBlockIssue(value.rtc, value.supplyRail)
     if (issue) errors.push(`rtc: ${issue}`)
   }
   if (value.touchPad !== undefined && !errors.some((error) => error.startsWith('touchPad'))) {

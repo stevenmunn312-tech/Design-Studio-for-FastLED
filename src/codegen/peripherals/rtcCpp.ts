@@ -281,8 +281,14 @@ interface SimpleRtcDriver {
   timeRegister: number
   /** `ds`: weekday then day of month, weekday 1 to 7. `pcf`: day then weekday, 0 to 6. */
   order: 'ds' | 'pcf'
-  /** Whether the hour register can hold a 12-hour time (bit 6), as a DS3231's can. */
-  twelveHour: boolean
+  /**
+   * Where a 12-hour time is flagged, if the chip can keep one: `hour` is bit 6
+   * of the hour register, as on a DS3231; `control` is bit 3 of Control_1
+   * (register 0x00), read with the time. Either way the hour then holds 1 to
+   * 12 in bits 4 to 0 and PM in bit 5. Software other than this app may have
+   * left the chip in 12-hour mode; a set here puts it back to 24-hour.
+   */
+  twelveHour: 'hour' | 'control' | null
   /** Whether bit 7 of the month register is a century. */
   century: boolean
   /** What bit 7 of the seconds register means, for the comment beside it. */
@@ -294,17 +300,17 @@ interface SimpleRtcDriver {
 
 const SIMPLE_RTC_DRIVERS: Readonly<Record<string, SimpleRtcDriver>> = {
   DS1307: {
-    suffix: 'Ds1307', title: 'DS1307 hardware clock (I2C address 0x68)', timeRegister: 0x00, order: 'ds', twelveHour: true, century: false,
+    suffix: 'Ds1307', title: 'DS1307 hardware clock (I2C address 0x68)', timeRegister: 0x00, order: 'ds', twelveHour: 'hour', century: false,
     stoppedFlag: 'CH: the oscillator is halted, as it is until the chip is first set', control: [], controlNote: '',
   },
   PCF8523: {
-    suffix: 'Pcf8523', title: 'PCF8523 hardware clock (I2C address 0x68)', timeRegister: 0x03, order: 'pcf', twelveHour: false, century: false,
+    suffix: 'Pcf8523', title: 'PCF8523 hardware clock (I2C address 0x68)', timeRegister: 0x03, order: 'pcf', twelveHour: 'control', century: false,
     stoppedFlag: 'OS: the oscillator has stopped since the time was last set',
     // Control_3 resets to "battery switch-over off": the chip would lose the time with the board's power.
     control: [0x00, 0x00, 0x00], controlNote: 'run, 24-hour; clear flags; switch to the battery when power drops',
   },
   PCF8563: {
-    suffix: 'Pcf8563', title: 'PCF8563 hardware clock (I2C address 0x51)', timeRegister: 0x02, order: 'pcf', twelveHour: false, century: true,
+    suffix: 'Pcf8563', title: 'PCF8563 hardware clock (I2C address 0x51)', timeRegister: 0x02, order: 'pcf', twelveHour: null, century: true,
     stoppedFlag: 'VL: the supply fell too low to keep the time', control: [0x00], controlNote: 'run',
   },
 }
@@ -315,6 +321,9 @@ function simpleRtcHelperCpp(device: string, driver: SimpleRtcDriver): string[] {
   const address = hexByte(RTC_CHIPS[device].address)
   const lastYear = RTC_CHIPS[device].lastYear
   const reg = hexByte(driver.timeRegister)
+  // A 12-hour flag in Control_1 is read in the same transfer: from 0x00, the
+  // control registers, then the time.
+  const readFrom = driver.twelveHour === 'control' ? 0 : driver.timeRegister
   const s = driver.suffix
   return [
     `// ── ${driver.title} ──`,
@@ -327,9 +336,13 @@ function simpleRtcHelperCpp(device: string, driver: SimpleRtcDriver): string[] {
     '',
     `bool _rtcRead${s}(_RtcDateTime &out, bool &oscillatorStopped) {`,
     `  Wire.beginTransmission(${address});`,
-    `  Wire.write((uint8_t)${reg});`,
+    `  Wire.write((uint8_t)${hexByte(readFrom)});`,
     '  if (Wire.endTransmission() != 0) return false;',
-    `  if (Wire.requestFrom((uint8_t)${address}, (uint8_t)7) != 7) return false;`,
+    `  if (Wire.requestFrom((uint8_t)${address}, (uint8_t)${7 + driver.timeRegister - readFrom}) != ${7 + driver.timeRegister - readFrom}) return false;`,
+    ...(driver.twelveHour === 'control' ? [
+      '  const bool twelveHour = (Wire.read() & 0x08u) != 0;  // Control_1 12_24',
+      `  ${Array.from({ length: driver.timeRegister - 1 }, () => 'Wire.read();').join(' ')}  // the other control registers`,
+    ] : []),
     '  const uint8_t rawSecond = Wire.read();',
     '  const uint8_t rawMinute = Wire.read();',
     '  const uint8_t rawHour = Wire.read();',
@@ -341,7 +354,7 @@ function simpleRtcHelperCpp(device: string, driver: SimpleRtcDriver): string[] {
     '',
     ...(driver.twelveHour ? [
       '  uint8_t hour;',
-      '  if (rawHour & 0x40u) {',
+      `  if (${driver.twelveHour === 'hour' ? 'rawHour & 0x40u' : 'twelveHour'}) {`,
       '    hour = _rtcBcdToDec(rawHour & 0x1fu);',
       '    if (hour == 12u) hour = 0u;',
       '    if (rawHour & 0x20u) hour = (uint8_t)(hour + 12u);',

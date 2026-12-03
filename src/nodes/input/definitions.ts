@@ -369,6 +369,7 @@ export const INPUT_DEFINITIONS: NodeDefinition[] = [
       i2cAddress: formatTouchPadAddress(requireDefaultSpec(touchPadSpec(MPR121_PART_ID), 'touch pad').defaultI2cAddress),
       touchThreshold: requireDefaultSpec(touchPadSpec(MPR121_PART_ID), 'touch pad').touchThreshold,
       releaseThreshold: requireDefaultSpec(touchPadSpec(MPR121_PART_ID), 'touch pad').releaseThreshold,
+      sensitivity: '1x',
     },
   },
   {

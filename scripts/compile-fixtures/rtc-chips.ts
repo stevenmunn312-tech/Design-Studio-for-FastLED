@@ -24,7 +24,8 @@ registerParts(CHIPS.map((chip) => ({
   manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId: `fixture-${chip.device.toLowerCase()}`, label: `Fixture ${chip.device} module`,
   partTypes: ['RtcModule'], categories: [], verification: 'reviewed',
   sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
-  dimensionsMm: { width: 22, height: 26 }, pinLabelsLeftToRight: ['GND', 'VCC', 'SDA', 'SCL'], supplyRail: 'v3v3',
+  // A DS1307 keeps time only on 5 V, and its part must say so.
+  dimensionsMm: { width: 22, height: 26 }, pinLabelsLeftToRight: ['GND', 'VCC', 'SDA', 'SCL'], supplyRail: chip.device === 'DS1307' ? 'v5' : 'v3v3',
   rtc: { device: chip.device, i2cAddress: chip.address },
 } as PartManifest)), 'downloaded')
 
@@ -61,6 +62,9 @@ for (const chip of CHIPS) {
     if (!source.includes(expected)) throw new Error(`${name}: missing ${expected}`)
   }
   if (source.includes('Ds3231')) throw new Error(`${name}: carries the DS3231 driver, which no part in it uses`)
+  if (chip.device === 'PCF8523' && !source.includes('const bool twelveHour = (Wire.read() & 0x08u) != 0;')) {
+    throw new Error(`${name}: does not read the Control_1 12-hour flag`)
+  }
   writeFileSync(resolve(outputDir, `${name}.ino`), source, 'utf8')
   manifest[name] = { bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') }
 }

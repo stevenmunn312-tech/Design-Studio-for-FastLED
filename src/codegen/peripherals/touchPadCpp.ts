@@ -1,7 +1,7 @@
 import { sanitizePin } from '../hardwarePins'
 import {
   TOUCH_PAD_PAD_COUNT, formatTouchPadAddress, touchPadAddress, touchPadChip, touchPadPadIndex, touchPadPadPort, touchPadSpec,
-  touchPadThreshold,
+  touchPadGainIndex, touchPadThreshold,
 } from '../../state/peripherals/touchPad'
 import type { TouchPadDriver } from '../../state/peripherals/touchPadDevices'
 
@@ -66,12 +66,14 @@ export const TOUCH_PAD_HELPER_CPP: readonly string[] = [
  * by default), links each LED to its own electrode (0x72 <- 0xFF) and writes
  * the touch threshold for every electrode (0x30 to 0x37, seven bits). The chip
  * has no release threshold: an electrode releases at a fixed fraction of its
- * touch threshold, so the second argument is not used.
+ * touch threshold, so its slot carries the main control value instead: the
+ * gain (the node's Sensitivity) in bits 7:6, 1x to 8x.
  *
  * The touch status (0x03) holds bit n for electrode n, and a bit stays set
  * until the interrupt flag in the main control register (0x00) is cleared. So
- * each read is followed by that clear, and a bit is still set at the next read
- * only while its electrode is still touched.
+ * each read is followed by that clear, written with the same gain so it holds,
+ * and a bit is still set at the next read only while its electrode is still
+ * touched.
  */
 export const TOUCH_PAD_CAP1188_HELPER_CPP: readonly string[] = [
   '// CAP1188 capacitive touch controller over the shared I2C bus.',
@@ -79,19 +81,19 @@ export const TOUCH_PAD_CAP1188_HELPER_CPP: readonly string[] = [
   '  Wire.beginTransmission(addr); Wire.write(reg); Wire.write(value);',
   '  return Wire.endTransmission() == 0;',
   '}',
-  'static bool _capBegin(uint8_t addr, uint8_t touch, uint8_t) {',
+  'static bool _capBegin(uint8_t addr, uint8_t touch, uint8_t control) {',
   '  Wire.beginTransmission(addr); Wire.write((uint8_t)0xFD);',
   '  if (Wire.endTransmission() != 0 || Wire.requestFrom((int)addr, 1) != 1 || Wire.read() != 0x50) return false;',
   '  bool ok = _capWrite(addr, 0x2A, 0x00) && _capWrite(addr, 0x72, 0xFF);',
   '  for (uint8_t i = 0; i < 8; ++i) ok = ok && _capWrite(addr, 0x30 + i, touch);',
-  '  return ok && _capWrite(addr, 0x00, 0x00);',
+  '  return ok && _capWrite(addr, 0x00, control);',
   '}',
-  'static bool _capRead(uint8_t addr, uint16_t *touched) {',
+  'static bool _capRead(uint8_t addr, uint16_t *touched, uint8_t control) {',
   '  Wire.beginTransmission(addr); Wire.write((uint8_t)0x03);',
   '  if (Wire.endTransmission() != 0) return false;',
   '  if (Wire.requestFrom((int)addr, 1) != 1) return false;',
   '  *touched = (uint16_t)Wire.read();',
-  '  return _capWrite(addr, 0x00, 0x00);',
+  '  return _capWrite(addr, 0x00, control);',
   '}',
 ]
 
@@ -135,14 +137,18 @@ export function touchPadLoopCpp(
   const chip = touchPadChip(props.partId)
   if (touch === null || release === null || !chip) return []
   const p = DRIVERS[chip.driver].prefix
+  // A CAP1188 takes its main control value (gain in bits 7:6) where an MPR121 takes its release threshold.
+  const control = `0x${(touchPadGainIndex(props) << 6).toString(16).padStart(2, '0').toUpperCase()}`
+  const second = chip.driver === 'cap1188' ? control : String(release)
+  const readExtra = chip.driver === 'cap1188' ? `, ${control}` : ''
   return [
     `  static bool ${p}Ready_${id} = false, ${p}Tried_${id} = false; static uint32_t ${p}T_${id} = 0;`,
     `  static uint16_t ${p}Bits_${id} = 0; static float ${p}Last_${id} = 0.0f;`,
     `  if (!${p}Ready_${id} && (!${p}Tried_${id} || millis() - ${p}T_${id} >= 1000)) {`,
     `    ${p}Tried_${id} = true; ${p}T_${id} = millis();`,
-    `    ${p}Ready_${id} = ${p}Begin(${address}, ${touch}, ${release});`,
+    `    ${p}Ready_${id} = ${p}Begin(${address}, ${touch}, ${second});`,
     '  }',
-    `  if (${p}Ready_${id} && !${p}Read(${address}, &${p}Bits_${id})) ${p}Ready_${id} = false;`,
+    `  if (${p}Ready_${id} && !${p}Read(${address}, &${p}Bits_${id}${readExtra})) ${p}Ready_${id} = false;`,
     `  if (!${p}Ready_${id}) ${p}Bits_${id} = 0;`,
     `  uint8_t ${p}N_${id} = 0; int8_t ${p}First_${id} = -1;`,
     `  for (uint8_t i = 0; i < ${chip.electrodes}; ++i) if (${p}Bits_${id} & (1u << i)) { if (${p}First_${id} < 0) ${p}First_${id} = (int8_t)i; ++${p}N_${id}; }`,

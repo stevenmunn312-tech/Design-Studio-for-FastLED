@@ -12,7 +12,7 @@ import { ROOT_GRAPH_ID, useGraphStore } from '../../graphStore'
 import { isPropertyEnabled, libraryDefaults, NODE_LIBRARY } from '../../nodeLibrary'
 import { buildGraphDiagnostics } from '../../../utils/validateGraph'
 import { MPU6050_PART_ID, motionVectorDriver, motionVectorMeasuresGyro, motionVectorPreviewReading, motionVectorSpec } from '../motionVector'
-import { MPR121_PART_ID, touchPadChip, touchPadThreshold } from '../touchPad'
+import { MPR121_PART_ID, touchPadChip, touchPadGainIndex, touchPadThreshold } from '../touchPad'
 
 afterEach(() => resetRegisteredPartsForTests())
 
@@ -138,10 +138,32 @@ describe('the CAP1188', () => {
       [node('pads', 'TouchPadInput', { partId: CAP, i2cAddress: '0x28', touchThreshold: 64 }), ...tail()],
       [edge('pads', 'count', 'fill', 'r'), edge('pads', 'pad7', 'out', 'enabled'), ledWire])
     expect(cpp.split('static bool _capRead(').length - 1).toBe(1)
-    expect(cpp).toContain('_capReady_pads = _capBegin(0x28, 64, ')
+    // Sensitivity 1x by default: gain bits 7:6 clear.
+    expect(cpp).toContain('_capReady_pads = _capBegin(0x28, 64, 0x00);')
+    expect(cpp).toContain('_capRead(0x28, &_capBits_pads, 0x00)')
     expect(cpp).toContain('for (uint8_t i = 0; i < 8; ++i) if (_capBits_pads & (1u << i))')
     expect(cpp).toContain('(_capBits_pads & (1u << 7)) != 0')
     expect(cpp).not.toContain('_mpr')
+  })
+
+  it('takes a Sensitivity, its gain, and keeps it through each read', () => {
+    registerParts([cap()], 'downloaded')
+    expect(isPropertyEnabled('TouchPadInput', 'sensitivity', { partId: CAP })).toBe(true)
+    expect(isPropertyEnabled('TouchPadInput', 'sensitivity', { partId: MPR121_PART_ID })).toBe(false)
+    expect(touchPadGainIndex({ partId: CAP, sensitivity: '8x' })).toBe(3)
+    expect(touchPadGainIndex({ partId: CAP, sensitivity: '3x' })).toBe(0)
+    expect(touchPadGainIndex({ partId: CAP })).toBe(0)
+    const cpp = generateCpp(
+      [node('pads', 'TouchPadInput', { partId: CAP, i2cAddress: '0x28', touchThreshold: 64, sensitivity: '4x' }), ...tail()],
+      [edge('pads', 'count', 'fill', 'r'), ledWire])
+    // 4x is gain 10 in bits 7:6 of the main control register, written at start and with every clear.
+    expect(cpp).toContain('_capReady_pads = _capBegin(0x28, 64, 0x80);')
+    expect(cpp).toContain('_capRead(0x28, &_capBits_pads, 0x80)')
+    expect(cpp).toContain('  return _capWrite(addr, 0x00, control);')
+    expect(cpp).not.toContain('_capWrite(addr, 0x00, 0x00)')
+    // An MPR121 still takes its release threshold in that place.
+    const mpr = generateCpp([node('pads', 'TouchPadInput', { sensitivity: '8x' }), ...tail()], [edge('pads', 'count', 'fill', 'r'), ledWire])
+    expect(mpr).toContain('_mprBegin(0x5A, 12, 6);')
   })
 
   it('brings its own thresholds when it replaces another touch chip', () => {

@@ -94,7 +94,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
     overview: [
       'Clock Module is a battery-backed real-time clock on the board’s I2C bus. The bundled one is a DS3231. It keeps the date and time through a power cut, so a schedule or a clock face is right the moment the board starts, with no network.',
       'It has no outputs of its own: a Clock node set to the Clock module time source reads it, the way the Audio node reads a microphone, so the time of day is read in one place. Every Clock on the board set to Clock module shares the one module.',
-      'Other clock modules from the parts library work in place of the DS3231: a DS1307, a PCF8523 or a PCF8563. The sketch reads whichever chip the module carries. A DS1307 needs 5 V.',
+      'Other clock modules from the parts library work in place of the DS3231: a DS1307, a PCF8523 or a PCF8563. The sketch reads whichever chip the module carries, and a PCF8523 left in 12-hour mode by other software still reads the right time. A DS1307 needs 5 V: on a 3.3 V board such as an ESP32, Graph Health warns that the module’s pull-ups lift SDA and SCL to 5 V.',
     ],
     steps: [
       'Add a DS3231 from the Hardware tab’s Clocks shelf. If the graph has no Clock yet, one set to Clock module comes with it.',

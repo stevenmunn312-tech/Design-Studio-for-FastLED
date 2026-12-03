@@ -148,7 +148,7 @@ import { BH1750_PART_ID, lightSensorAddressOptions, lightSensorTransport } from 
 import { BME280_PART_ID, environmentAddressOptions, environmentTransport } from './peripherals/environmentSensor'
 import { VL53L0X_PART_ID, distanceSensorAddressOptions, distanceSensorTransport } from './peripherals/distanceSensor'
 import { KEYPAD_MAX_COL_KEYS, KEYPAD_MAX_ROW_KEYS, keypadIsRowKey, keypadPinPropertyEnabled } from './peripherals/keypad'
-import { MPR121_PART_ID, touchPadAddressOptions, touchPadChip } from './peripherals/touchPad'
+import { MPR121_PART_ID, TOUCH_PAD_SENSITIVITIES, touchPadAddressOptions, touchPadChip } from './peripherals/touchPad'
 import { MPU6050_PART_ID, motionVectorAddressOptions } from './peripherals/motionVector'
 import { BREATHE_BPM, BREATHE_CURVES, CHASE_DIRECTIONS, CHASE_SPACING, WIPE_DIRECTIONS } from '../nodes/generative/classics1d'
 import { GLITTER_MODES } from '../nodes/composite/glitter'
@@ -1417,6 +1417,7 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
     sclPin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
     touchThreshold: { control: 'slider', min: 1, max: 255, step: 1 },
     releaseThreshold: { control: 'slider', min: 1, max: 255, step: 1 },
+    sensitivity: { control: 'select', options: [...TOUCH_PAD_SENSITIVITIES] },
   },
   KeypadInput: Object.fromEntries([...KEYPAD_MAX_ROW_KEYS, ...KEYPAD_MAX_COL_KEYS].map((key) => [
     key, { control: 'slider' as const, min: 0, max: MAX_PIN_NUMBER, step: 1 },
@@ -2414,6 +2415,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     sclPin: 'I2C clock pin wired to the breakout SCL pad and shared with every other I2C part.',
     touchThreshold: 'How far an electrode must fall below its baseline to count as touched. Lower is more sensitive; raise it if a pad triggers by itself.',
     releaseThreshold: 'How far an electrode must recover before it counts as released. Keep it below the touch threshold so a touch does not flicker.',
+    sensitivity: 'The chip’s gain. A higher gain counts a lighter touch, or one through a thicker cover, and picks up more noise; raise the touch threshold with it if pads trigger by themselves.',
   },
   KeypadInput: {
     row1Pin: 'The GPIO wired to R1, the first row line. Rows use the internal pull-up, so avoid GPIO 34 to 39.',
@@ -4152,6 +4154,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     i2cAddress: 'I2C address',
     touchThreshold: 'touch threshold',
     releaseThreshold: 'release threshold',
+    sensitivity: 'sensitivity',
   },
   EncoderInput: { resetOnPress: 'reset on press', levelStart: 'level start', levelClicks: 'clicks 0 to 1' },
   PowerMonitorInput: {
@@ -5673,6 +5676,8 @@ export function isPropertyEnabled(
   if ((key === 'sdaPin' || key === 'sclPin') && usesOffBoardI2cBus(properties)) return false
   // A touch chip with no release threshold of its own (a CAP1188) has nothing to set.
   if (nodeType === 'TouchPadInput' && key === 'releaseThreshold') return touchPadChip(properties.partId)?.releaseThreshold !== false
+  // Only a chip with a choice of gain (a CAP1188) has a Sensitivity to set.
+  if (nodeType === 'TouchPadInput' && key === 'sensitivity') return touchPadChip(properties.partId)?.gains !== undefined
   if (nodeType === 'PatternMaster' && key === 'bluetoothName') return properties.musicSource === 'Bluetooth'
   if (nodeType === 'PatternMaster' && RADIO_GROUP_KEYS.has(key)) return properties.musicSource === 'Internet Radio'
   // A channel the selected board does not have has no pin to wire and no load to dim.

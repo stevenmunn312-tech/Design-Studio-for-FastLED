@@ -507,9 +507,13 @@ repair read "Add clock module"; both still add the bundled DS3231, since that
 is the one part the app can add without a download. The node type
 (`RtcModule`) and the saved time source (`DS3231`) are unchanged.
 
-Not done: a DS1307 needs 5 V; nothing checks the part's supply rail
-against the board. A PCF8523 left in 12-hour mode by other software is read as
-24-hour until it is set here. Nothing is bench verified.
+A DS1307 keeps time only on 4.5 to 5.5 V, so its part must name the 5 V rail
+(`rtcBlockIssue`), and Graph Health warns when a 5 V clock module sits on a
+3.3 V controller, whose bus its pull-ups lift to 5 V
+(`rtcModuleOverVoltage`). A PCF8523 left in 12-hour mode by other software
+is read right: its driver reads Control_1 with the time and decodes a 12-hour
+hour (`twelveHour: 'control'` in `rtcCpp.ts`). Not done: nothing is bench
+verified.
 
 The colour panels were mostly data: a chip in `TFT_CHIPS`
 (`src/state/displays/tftSurface.ts`) with its frame memory, and its power-on
@@ -582,12 +586,16 @@ The CAP1188 (`touchPadDevices.ts`, `touchPadCpp.ts`) has eight electrodes, a
 seven-bit touch threshold and no release threshold, so Release threshold is
 hidden for it. Its LEDs are linked to their electrodes. A touch part now brings
 its own thresholds when it is chosen, because they are in each chip's own
-counts. Not done: the sensitivity (gain) register stays at the chip's default,
-and the reset and interrupt pins are not wired.
+counts. Its Sensitivity (`sensitivity`, 1x to 8x) is the gain in bits 7:6
+of the main control register, written at start and with every interrupt
+clear so it holds; the MPR121 has no such choice and hides it. Not done, by
+choice: the reset and interrupt pins are not wired; RESET stays tied low on
+the module and the chip is polled.
 
-The TSL2591 is set to medium gain (25x) and 100 ms, about 0.16 lux a count: it
-suits a room and clips near 6000 lux, where it reports the top of its range. A
-part that needs daylight range wants a gain choice in the block.
+The TSL2591 steps its own gain (1x, 25x, 428x, 9876x) at 100 ms: down a step
+at 33000 counts, up a step while the count at the next gain would stay under
+22000, with each sensor's gain kept apart. It reads from a dark room to about
+88000 lux, the top of its range at 1x, so a part needs no gain in its block.
 
 How the environment family was done, as the pattern for the rest:
 

@@ -817,8 +817,11 @@ Unless a future row says otherwise, treat the following as experimental:
   each: with a fresh module and its coin cell fitted, confirm the Clock reads
   stale, press Set from computer and confirm the time matches and stale
   clears, then cut the board's power for a minute and confirm the time has
-  kept running. On a DS1307, power the module from 5 V. Record the board,
-  FQBN and part.
+  kept running. On a DS1307, power the module from 5 V; on a 3.3 V board,
+  confirm Graph Health warns, and pull SDA and SCL up to 3.3 V instead of the
+  module's own pull-ups. On a PCF8523, set it to 12-hour mode with another
+  library first and confirm the Clock still reads the right afternoon hour
+  before it is set here. Record the board, FQBN and part.
 - **Accel & Gyro on an LSM6DS3-family chip or a LIS3DH, and Touch Pad on a
   CAP1188.** Covered by unit and codegen tests and by a local ESP32 compile; no
   chip has been read. For each motion chip: lay the board flat and confirm
@@ -827,7 +830,9 @@ Unless a future row says otherwise, treat the following as experimental:
   rises when it is knocked. On an LSM6DS3, turn the board about each axis and
   confirm that Gyro output moves and returns to 0 at rest. For the CAP1188:
   touch each of the eight electrodes and confirm its Pad output, its LED and
-  Count, then two at once. Record the board, FQBN, part and address.
+  Count, then two at once; then, through about 3 mm of plastic, confirm a pad
+  that does not count at Sensitivity 1x counts at 8x. Record the board, FQBN,
+  part and address.
 - **I2C Multiplexer (TCA9548A, PCA9548A, TCA9546A).** Every build.
   Covered by unit and codegen tests and by a local ESP32 compile; no chip has
   been run. The bench row needs a TCA9548A board on the I2C bus with two

@@ -113,7 +113,7 @@ import { networkUsedIn, usesNetwork } from '../codegen/peripherals/networkCpp'
 import {
   boardHostnameProblem, boardNetworkCredentialsIn, boardNetworkIdentity, networkBoardIn,
 } from '../state/peripherals/boardNetwork'
-import { moduleClocks, rtcModuleIn } from '../state/peripherals/rtcModule'
+import { moduleClocks, rtcModuleIn, rtcModuleOverVoltage } from '../state/peripherals/rtcModule'
 import { bluetoothNameProblem } from '../state/player/bluetoothSink'
 import {
   invalidRadioStations, normalizeRadioStations, radioAccessCodeProblem,
@@ -2478,6 +2478,25 @@ function rtcModuleValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): Gr
     })
   }
   return issues
+}
+
+/**
+ * A clock module powered from 5 V on a 3.3 V controller: its pull-ups lift
+ * the bus past the controller's supply. A warning with a plain fix, as for an
+ * ADC on another rail (`adcRailValidationIssues`).
+ */
+function rtcRailValidationIssues(nodes: StudioNode[], fqbn: string): GraphDiagnostic[] {
+  const found = rtcModuleOverVoltage(nodes, fqbn)
+  const module = found ? nodes.find((node) => node.id === found.moduleId) : undefined
+  if (!found || !module) return []
+  const chip = found.device === 'DS1307' ? ' A DS1307 keeps time only on 4.5 to 5.5 V, so it cannot simply move to 3.3 V.' : ''
+  return [{
+    id: `${module.id}-rtc-rail`, severity: 'warning', category: 'power',
+    title: `${nodeLabel(module)} runs from 5 V but the controller's I2C lines are 3.3 V`,
+    message: `${nodeLabel(module)} takes the board's 5 V pin, and the pull-ups on most such modules sit on that supply, so SDA and SCL are pulled to 5 V, past the controller's 3.3 V.${chip}`,
+    fix: 'Remove the module’s SDA and SCL pull-up resistors and pull both lines up to 3.3 V instead (the chip reads 3.3 V as high), or fit an I2C level shifter.',
+    nodeIds: [module.id], nodeLabel: nodeLabel(module), propertyKey: 'partId',
+  }]
 }
 
 export function findRtcModuleErrors(nodes: StudioNode[], edges: StudioEdge[]): string[] {
@@ -5219,6 +5238,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...unmeasuredGyroOutputIssues(nodes, edges))
   diagnostics.push(...analogSensorRangeIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...adcRailValidationIssues(nodes, options.selectedFqbn ?? ''))
+  diagnostics.push(...rtcRailValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...stepValueValidationIssues(nodes))
   diagnostics.push(...audioChainValidationIssues(nodes))
   diagnostics.push(...powerAmplifierFeedIssues(nodes, edges))

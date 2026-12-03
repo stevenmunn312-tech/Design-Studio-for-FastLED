@@ -18,11 +18,17 @@ export interface TouchPadChip {
    * threshold is not used.
    */
   releaseThreshold: boolean
+  /**
+   * The gains the chip's sensitivity takes, lowest first, when it has a choice:
+   * the node's Sensitivity. A higher gain counts a lighter touch, or one
+   * through a thicker panel, and also picks up more noise.
+   */
+  gains?: readonly number[]
 }
 
 export const TOUCH_PAD_CHIPS: Readonly<Record<string, TouchPadChip>> = {
   MPR121: { driver: 'mpr121', electrodes: 12, maxThreshold: 255, releaseThreshold: true },
-  CAP1188: { driver: 'cap1188', electrodes: 8, maxThreshold: 127, releaseThreshold: false },
+  CAP1188: { driver: 'cap1188', electrodes: 8, maxThreshold: 127, releaseThreshold: false, gains: [1, 2, 4, 8] },
 }
 
 /** The chip names a Touch Pad part may carry (the type's devices list in partTypes.ts). */

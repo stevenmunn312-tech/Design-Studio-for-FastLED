@@ -1,3 +1,4 @@
+import { boardLogicVolts, selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { partById } from '../../build/parts/partCatalogue'
 import type { PartRtcSpec } from '../../build/parts/partCatalogue'
 import type { StudioNode } from '../graphStore'
@@ -41,6 +42,22 @@ export function rtcModuleIn<T extends Pick<StudioNode, 'data'>>(nodes: readonly 
 export function rtcModuleDevice(nodes: readonly Pick<StudioNode, 'data'>[]): string {
   const module = rtcModuleIn(nodes)
   return (module ? rtcSpec((module.data.properties as Record<string, unknown>).partId)?.device : undefined) ?? DEFAULT_RTC_DEVICE
+}
+
+/**
+ * The clock module when it runs from 5 V on a controller with 3.3 V I2C
+ * lines: a DS1307, which keeps time only on 4.5 to 5.5 V, or any module whose
+ * part names the 5 V rail. Its pull-ups then sit at 5 V on the controller's
+ * bus pins. A 3.3 V module on a 5 V controller is not reported: its highs
+ * clear a 5 V controller's input threshold, and the DS3231 parts say so.
+ */
+export function rtcModuleOverVoltage(nodes: readonly Pick<StudioNode, 'id' | 'data'>[], fqbn = ''): { moduleId: string; device: string } | null {
+  const module = rtcModuleIn(nodes)
+  if (!module) return null
+  const partId = partIdOrDefault((module.data.properties as Record<string, unknown>).partId, DEFAULT_RTC_MODULE_PART_ID)
+  if (partById(partId)?.supplyRail !== 'v5') return null
+  if (boardLogicVolts(selectedPhysicalBoardProfile(nodes), fqbn) !== 3.3) return null
+  return { moduleId: module.id, device: rtcModuleDevice(nodes) }
 }
 
 /** Whether a Clock reads the clock module. */
