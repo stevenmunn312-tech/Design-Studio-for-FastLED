@@ -1,6 +1,5 @@
 import type { AdcExpanderDevice } from '../../build/parts/manifest/adcExpanderBlock'
 import { ADC_EXPANDER_CHIPS } from '../../build/parts/manifest/adcExpanderBlock'
-import { ADC_REFERENCE_VOLTS } from '../../state/peripherals/adcExpander'
 import { floatLit } from '../cppLiterals'
 
 /*
@@ -17,19 +16,24 @@ import { floatLit } from '../cppLiterals'
  * ADS1115), and its result is collected no sooner than 2 ms after it began, so
  * a loop faster than that never reads a conversion still running.
  *
- * The input is measured against ground with the +/-4.096 V range, which takes
- * the whole 3.3 V rail. The result is 16 signed bits, 32768 counts for 4.096 V;
- * the 12-bit ADS1015 left-aligns its result in the same 16, so one sum serves
- * both. It is reported as a level from 0 to 1 of 3.3 V, held to that range.
+ * The input is measured against ground with the narrowest range that takes
+ * the ADC's whole rail (`ADS_RANGES`): +/-4.096 V on 3.3 V, +/-6.144 V on 5 V.
+ * The result is 16 signed bits, 32768 counts for the range's top; the 12-bit
+ * ADS1015 left-aligns its result in the same 16, so one sum serves both. It is
+ * reported as a level from 0 to 1 of the rail, held to that range, as a
+ * controller's own pin reports one of its logic rail.
  *
- * Config register (0x01): start a conversion, AINn against GND, +/-4.096 V,
+ * Config register (0x01): start a conversion, AINn against GND, the range,
  * single-shot; then the data rate and the comparator off. Conversion register
  * (0x00): the result. A transfer that fails changes nothing: the level holds,
  * and the next frame starts again.
  */
 
-/** Volts for one count: 4.096 V over 32768 counts. */
-const VOLTS_PER_COUNT = 4.096 / 32768
+/** The full-scale range for each rail, and its PGA bits in the config register. */
+const ADS_RANGES: Readonly<Record<AdcExpanderEmit['railVolts'], { volts: number; pgaBits: number }>> = {
+  3.3: { volts: 4.096, pgaBits: 1 },
+  5: { volts: 6.144, pgaBits: 0 },
+}
 /** The least time between starting a conversion and collecting it. */
 const CONVERSION_MS = 2
 
@@ -39,6 +43,8 @@ export interface AdcExpanderEmit {
   id: string
   device: AdcExpanderDevice
   address: number
+  /** The rail the ADC runs from, which a level of 1 stands for (state/peripherals/adcExpander.ts). */
+  railVolts: 5 | 3.3
   /** The channels converted, in order; never empty. */
   channels: readonly number[]
   /**
@@ -58,9 +64,9 @@ export interface AdcExpanderEmission {
 
 const ADS_HELPER_CPP: readonly string[] = [
   '// ADS1115 / ADS1015 ADC over the shared I2C bus.',
-  'static bool _adsStart(uint8_t addr, uint8_t channel, uint8_t rateBits) {',
+  'static bool _adsStart(uint8_t addr, uint8_t channel, uint8_t pgaBits, uint8_t rateBits) {',
   '  Wire.beginTransmission(addr); Wire.write((uint8_t)0x01);',
-  '  Wire.write((uint8_t)(0xC3 | (channel << 4)));  // start, AINn to GND, +/-4.096 V, single-shot',
+  '  Wire.write((uint8_t)(0xC1 | (channel << 4) | (pgaBits << 1)));  // start, AINn to GND, range, single-shot',
   '  Wire.write((uint8_t)((rateBits << 5) | 0x03));  // data rate, comparator off',
   '  return Wire.endTransmission() == 0;',
   '}',
@@ -74,7 +80,7 @@ const ADS_HELPER_CPP: readonly string[] = [
   '}',
 ]
 
-/** `_adcLevel_<id>(channel)`: the last level of an ADC channel, 0 to 1 of 3.3 V. */
+/** `_adcLevel_<id>(channel)`: the last level of an ADC channel, 0 to 1 of the ADC's rail. */
 export function adcExpanderLevelCpp(id: string, channel: number): string {
   return `_adcLevel_${id}(${channel})`
 }
@@ -88,8 +94,9 @@ export function adcExpanderEmission(emit: AdcExpanderEmit): AdcExpanderEmission 
   const address = hex(emit.address)
   const rate = ADC_EXPANDER_CHIPS[emit.device].fastestRateBits
   const count = emit.channels.length
-  // Counts to a level: volts over the 3.3 V reference.
-  const scale = floatLit(VOLTS_PER_COUNT / ADC_REFERENCE_VOLTS, 9)
+  // Counts to a level: volts a count, over the rail.
+  const range = ADS_RANGES[emit.railVolts]
+  const scale = floatLit(range.volts / 32768 / emit.railVolts, 9)
   return {
     helpers: [ADS_HELPER_CPP.join('\n')],
     globals: [
@@ -109,7 +116,7 @@ export function adcExpanderEmission(emit: AdcExpanderEmit): AdcExpanderEmission 
       ...(count > 1 ? [`      _adcAt_${id} = (uint8_t)((_adcAt_${id} + 1) % ${count});`] : []),
       '    }',
       '  }',
-      `  _adcBusy_${id} = _adsStart(${address}, _adcChannels_${id}[_adcAt_${id}], ${rate});`,
+      `  _adcBusy_${id} = _adsStart(${address}, _adcChannels_${id}[_adcAt_${id}], ${range.pgaBits}, ${rate});`,
       `  _adcT_${id} = millis();`,
       '}',
     ],

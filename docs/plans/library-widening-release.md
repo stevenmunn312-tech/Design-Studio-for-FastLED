@@ -334,16 +334,20 @@ Not done in E1:
   conversion a frame at the chip's fastest rate, collected the frame after and
   never sooner than 2 ms, so the loop does not wait. With n channels in use
   each is fresh every n frames. Range +/-4.096 V; the result is a level from
-  0 to 1 of 3.3 V, so a part reads as it would on an ESP32 pin and a sensor's
-  calibration in volts holds. A part reads through `analogPinLevelCpp`.
+  0 to 1 of the ADC's rail, so a part reads as it would on a controller pin
+  and a sensor's calibration in volts holds. A part reads through `analogPinLevelCpp`.
 - The gate, the checks and the pin picker treat it as they treat the GPIO
   expander; the picker now builds one list of providers for either kind.
 
 Not done in E2:
 
-- The ADC and its parts are assumed to run from 3.3 V. Nothing checks the
-  part's supply rail, and a 5 V pot on a 5 V-powered ADC reads full scale
-  from two thirds of its travel.
+- *(Done since.)* The ADC's rail. It runs from its part's `supplyRail`, else
+  the controller's logic rail (`adcExpanderRailVolts`), and a level of 1 is
+  that rail: the sketch takes +/-4.096 V on 3.3 V and +/-6.144 V on 5 V, so a
+  pot on a 5 V ADC reads its whole travel. Graph Health warns
+  (`adcRailIssues`) when the ADC's rail is not the controller's I2C level,
+  when an analog sensor on it can output more than its rail, and when a
+  joystick's axes are read against different rails.
 - *(Done since.)* Joystick axes. `_joyAxis` takes a level from 0 to 1, so an
   axis reads the same from a controller pin or an ADC channel, and the two
   axes need not be on the same one. The switch is in `EXPANDER_CONSUMERS`.

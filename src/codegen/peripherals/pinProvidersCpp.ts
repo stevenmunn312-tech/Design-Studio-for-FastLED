@@ -1,5 +1,7 @@
 import type { StudioNode } from '../../state/graphStore'
-import { ADC_EXPANDER_NODE_TYPE, adcConvertedChannels, adcExpanderAddress, adcExpanderChip, adcExpanders } from '../../state/peripherals/adcExpander'
+import {
+  ADC_EXPANDER_NODE_TYPE, adcConvertedChannels, adcExpanderAddress, adcExpanderChip, adcExpanderRailVolts, adcExpanders,
+} from '../../state/peripherals/adcExpander'
 import {
   GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders, keypadExpanderId,
 } from '../../state/peripherals/gpioExpander'
@@ -51,7 +53,7 @@ export function adcExpanderEmitsFor(
     const address = adcExpanderAddress(props(adc))
     const channels = adcConvertedChannels(users, adc.id)
     if (!chip || address === null || channels.length === 0) return []
-    return [{ ...onBus(nodes, adc), id: safeId(adc.id), device: chip.device, address, channels }]
+    return [{ ...onBus(nodes, adc), id: safeId(adc.id), device: chip.device, address, railVolts: adcExpanderRailVolts(nodes, adc), channels }]
   })
 }
 

@@ -1,3 +1,4 @@
+import { boardLogicVolts, selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { partById, type PartAdcExpanderSpec } from '../../build/parts/partCatalogue'
 import { ADC_EXPANDER_CHIPS, type AdcExpanderChip, type AdcExpanderDevice } from '../../build/parts/manifest/adcExpanderBlock'
 import { isPartPinRef, type PartPinRef } from '../../build/parts/partReferences'
@@ -19,15 +20,25 @@ import { lightSensorTransport } from './lightSensor'
  * every fourth frame. That suits a knob or a slow sensor, and `ADC_CONSUMERS`
  * lists only those. A joystick stays on the controller.
  *
- * A reading is reported as a level from 0 to 1 of `ADC_REFERENCE_VOLTS`, the
- * full scale an ESP32's own analog pin has, so a part reads the same on either
- * and its calibration in volts still holds. The ADC and the parts on it are
- * powered from 3.3 V.
+ * A reading is reported as a level from 0 to 1 of the rail the ADC runs from
+ * (`adcExpanderRailVolts`), as a controller's own analog pin reports one of
+ * its logic rail, so a part reads the same on either and its calibration in
+ * volts still holds. A potentiometer on it is powered from that rail too.
  */
 export const ADC_EXPANDER_NODE_TYPE = 'AdcExpander'
 
-/** The voltage a level of 1 stands for: the 3.3 V rail the ADC and its parts run from. */
-export const ADC_REFERENCE_VOLTS = 3.3
+/**
+ * The rail an ADC runs from, in volts, and so the voltage a level of 1 stands
+ * for: the rail its part names, else the controller's logic rail. The chip
+ * takes 2 to 5.5 V, but its bus lines see the controller's level, so on the
+ * logic rail no level shifter is needed (`adcRailIssues` warns otherwise).
+ */
+export function adcExpanderRailVolts(nodes: readonly Pick<StudioNode, 'data'>[], adc: Pick<StudioNode, 'data'>, fqbn = ''): 5 | 3.3 {
+  const rail = partById(String((adc.data.properties as Record<string, unknown>).partId ?? ''))?.supplyRail
+  if (rail === 'v5') return 5
+  if (rail === 'v3v3') return 3.3
+  return boardLogicVolts(selectedPhysicalBoardProfile(nodes), fqbn)
+}
 
 /** The part's ADC block; null for no part or one this version lacks. */
 export function adcExpanderSpec(partId: unknown): PartAdcExpanderSpec | null {
@@ -170,4 +181,64 @@ export function adcConvertedChannels(nodes: readonly Pick<StudioNode, 'id' | 'da
   return [...new Set(adcChannelUses(nodes)
     .filter((use) => use.adcId === adcId && !faulty.has(use.channel))
     .map((use) => use.channel))].sort((left, right) => left - right)
+}
+
+export type AdcRailIssueId = 'logic' | 'sensor' | 'axes'
+
+export interface AdcRailIssue {
+  id: AdcRailIssueId
+  /** The ADC the issue is about; for `axes`, the first ADC an axis is on. */
+  adcId: string
+  /** The ADC first, then the part, where both are concerned. */
+  nodeIds: string[]
+  /** The ADC's rail. */
+  railVolts: 5 | 3.3
+  /** The controller's logic rail. */
+  logicVolts: 5 | 3.3
+  /** For `sensor`: the most the part can put on the input. */
+  maxVolts?: number
+}
+
+/**
+ * Where an ADC's rail does not suit what is wired to it. Warnings, never
+ * blockers: the part may already be wired round it, and each has a plain fix.
+ *
+ * - `logic`: the ADC's part names a rail other than the controller's logic
+ *   rail, so its SDA and SCL work at another level than the controller's.
+ * - `sensor`: an analog sensor on one of its inputs can output more than the
+ *   ADC's rail; the reading clips there, and an input past its supply can
+ *   damage the chip.
+ * - `axes`: a joystick's two axes are read against different rails (one on
+ *   the ADC, one on the controller or another ADC). The stick has one supply,
+ *   so one axis stops short of full scale or overdrives its input.
+ *
+ * A potentiometer alone needs no check: it takes the rail of what reads it.
+ */
+export function adcRailIssues(nodes: readonly Pick<StudioNode, 'id' | 'data'>[], fqbn = ''): AdcRailIssue[] {
+  const logicVolts = boardLogicVolts(selectedPhysicalBoardProfile(nodes), fqbn)
+  const rails = new Map(adcExpanders(nodes).map((adc) => [adc.id, adcExpanderRailVolts(nodes, adc, fqbn)]))
+  const issues: AdcRailIssue[] = []
+  for (const [adcId, railVolts] of rails) {
+    if (railVolts !== logicVolts) issues.push({ id: 'logic', adcId, nodeIds: [adcId], railVolts, logicVolts })
+  }
+  for (const node of nodes) {
+    const properties = node.data.properties as Record<string, unknown>
+    if (node.data.nodeType === 'AnalogSensorInput' && isPartPinRef(properties.pin)) {
+      const railVolts = rails.get(properties.pin.part)
+      const maxVolts = analogSensorSpec(properties.partId)?.adcRange.maxVolts
+      if (railVolts !== undefined && maxVolts !== undefined && maxVolts > railVolts) {
+        issues.push({ id: 'sensor', adcId: properties.pin.part, nodeIds: [properties.pin.part, node.id], railVolts, logicVolts, maxVolts })
+      }
+    }
+    if (node.data.nodeType === 'JoystickInput') {
+      // What reads each axis: an ADC on the bench, else the controller.
+      const adcIds = [properties.xPin, properties.yPin].map((wiper) => (isPartPinRef(wiper) && rails.has(wiper.part) ? wiper.part : null))
+      const [x, y] = adcIds.map((adcId) => (adcId === null ? logicVolts : rails.get(adcId) ?? logicVolts))
+      const adcId = adcIds.find((id) => id !== null)
+      if (adcId && x !== y) {
+        issues.push({ id: 'axes', adcId, nodeIds: [adcId, node.id], railVolts: rails.get(adcId) ?? logicVolts, logicVolts })
+      }
+    }
+  }
+  return issues
 }

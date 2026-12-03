@@ -2,18 +2,19 @@
 // analog parts take on it, what the sketch reads and what refuses a build.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildHardwareManifest, collectPinUses } from '../../../build/hardwareManifest'
-import { registerParts, resetRegisteredPartsForTests } from '../../../build/parts/partCatalogue'
+import { PART_CATALOGUE, registerParts, resetRegisteredPartsForTests } from '../../../build/parts/partCatalogue'
 import { requiredManifestVersion } from '../../../build/parts/manifest/manifestVersion'
 import { validatePartManifest, type PartManifest } from '../../../build/parts/manifest/partManifest'
 import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
 import { unresolvedNodes } from '../../../build/parts/partResolution'
 import { generateCpp } from '../../../codegen/cppGenerator'
+import { peripheralPowerNet } from '../../../components/BuildDiagram/physicalDiagramLayout'
 import { adcExpanderEmission } from '../../../codegen/peripherals/adcExpanderCpp'
 import type { StudioEdge, StudioNode } from '../../graphStore'
 import { libraryDefaults, NODE_LIBRARY } from '../../nodeLibrary'
 import { buildGraphDiagnostics, validateGraph } from '../../../utils/validateGraph'
 import {
-  adcChannelIssues, adcChannelUses, adcConvertedChannels, adcExpanderAddress, adcExpanderAddressOptions,
+  adcChannelIssues, adcChannelUses, adcConvertedChannels, adcExpanderAddress, adcExpanderAddressOptions, adcExpanderRailVolts, adcRailIssues,
 } from '../adcExpander'
 import { TEST_SOIL_ID, registerSensorFixtures, unregisterSensorFixtures } from './sensorFixtures'
 
@@ -135,7 +136,8 @@ describe('the sketch', () => {
     const cpp = generateCpp(nodes, edges)
     expect(cpp).toContain('#include <Wire.h>')
     expect(cpp).toContain('static const uint8_t _adcChannels_adc[2] = { 0, 2 };')
-    expect(cpp).toContain('_adsStart(0x48, _adcChannels_adc[_adcAt_adc], 7)')
+    // +/-4.096 V (PGA bits 1) takes the 3.3 V rail.
+    expect(cpp).toContain('_adsStart(0x48, _adcChannels_adc[_adcAt_adc], 1, 7)')
     expect(cpp).toContain('_adcAt_adc = (uint8_t)((_adcAt_adc + 1) % 2);')
     expect(cpp).toContain('_adcLevel_adc(0)')
     expect(cpp).toContain('float _asPin_soil = _adcLevel_adc(2);')
@@ -147,14 +149,18 @@ describe('the sketch', () => {
     expect(cpp.split('static bool _adsStart(').length - 1).toBe(1)
   })
 
-  it('reports counts as a level of 3.3 V, held to 0 to 1', () => {
-    const { globals } = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x49, channels: [3] })
+  it('reports counts as a level of the rail, held to 0 to 1', () => {
+    const { globals } = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x49, railVolts: 3.3, channels: [3] })
     const text = globals.join('\n')
     // 4.096 V over 32768 counts, over 3.3 V.
     expect(text).toContain('constrain((float)counts * 0.000037879f, 0.0f, 1.0f)')
     expect(text).toContain('_adsRead(0x49, &counts)')
     // One channel never steps on.
     expect(text).not.toContain('% 1')
+    // On 5 V: +/-6.144 V (PGA bits 0), 6.144 V over 32768 counts, over 5 V.
+    const five = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x49, railVolts: 5, channels: [3] }).globals.join('\n')
+    expect(five).toContain('constrain((float)counts * 0.0000375f, 0.0f, 1.0f)')
+    expect(five).toContain('_adsStart(0x49, _adcChannels_x[_adcAt_x], 0, ')
   })
 
   it('carries no ADC code while nothing is wired to one', () => {
@@ -176,5 +182,58 @@ describe('validation', () => {
     const gone = nodes.filter((entry) => entry.id !== 'adc')
     expect(ids(gone, edges)).toEqual(['knob-adc-expander-missing-pin', 'soil-adc-expander-missing-pin'])
     expect(validateGraph(gone, edges, ESP32).errors.join('\n')).toContain('external ADC that is not on this board')
+  })
+})
+
+describe('the ADC rail', () => {
+  const UNO = 'arduino:avr:uno'
+  const uno = () => node('board', 'Board', { profileId: 'arduino-uno-r3-dip' })
+  const probe5v = 'test-5v-probe'
+  beforeEach(() => {
+    PART_CATALOGUE[probe5v] = {
+      partId: probe5v, label: 'Test 5 V probe', dimensionsMm: { width: 20, height: 40 },
+      analogSensor: {
+        unit: '%', supplyVolts: 5, adcRange: { minVolts: 0, maxVolts: 5 },
+        curve: [{ volts: 0, value: 0 }, { volts: 5, value: 100 }], outputMin: 0, outputMax: 100,
+      },
+    }
+  })
+  afterEach(() => { delete PART_CATALOGUE[probe5v] })
+  const rail = (nodes: StudioNode[], fqbn: string) => buildGraphDiagnostics(nodes, [], { selectedFqbn: fqbn })
+    .filter((issue) => issue.id.includes('adc-rail') || issue.id.includes('adc-range')).map((issue) => issue.id)
+
+  it('is the part\'s own rail, else the controller\'s, and the sketch, the knob and the facts follow it', () => {
+    registerParts([adsPart({ supplyRail: undefined })], 'downloaded')
+    const nodes = [
+      uno(), adc(), node('knob', 'PotInput', { pin: { part: 'adc', pin: 0 } }),
+      node('fill', 'SolidColor', {}), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+    ]
+    expect(adcExpanderRailVolts(nodes, nodes[1])).toBe(5)
+    expect(adcExpanderRailVolts([board(), adc()], adc())).toBe(3.3)
+    const items = buildHardwareManifest(nodes, [], UNO).items
+    const adcItem = items.find((entry) => entry.sourceNodeId === 'adc')!
+    expect(adcItem.facts).toMatchObject({ supplyVoltage: 5, supply: '5 V, with every part on its inputs' })
+    expect(peripheralPowerNet(adcItem)).toBe('v5')
+    expect(items.find((entry) => entry.sourceNodeId === 'knob')!.facts.supplyVoltage).toBe(5)
+    const cpp = generateCpp(nodes, [edge('knob', 'value', 'fill', 'r'), ledWire])
+    expect(cpp).toContain('_adsStart(0x48, _adcChannels_adc[_adcAt_adc], 0, ')
+    expect(adcRailIssues(nodes, UNO)).toEqual([])
+  })
+
+  it('warns of a rail the I2C lines, a sensor or a joystick\'s other axis does not suit', () => {
+    registerParts([adsPart({ supplyRail: 'v5' })], 'downloaded')
+    const stick = (yPin: unknown) => node('stick', 'JoystickInput', { xPin: { part: 'adc', pin: 1 }, yPin })
+    const nodes = [board(), adc(), node('probe', 'AnalogSensorInput', { partId: probe5v, pin: { part: 'adc', pin: 0 } }), stick(33)]
+    // A 5 V probe suits a 5 V ADC, and the board-pin check leaves it to the ADC.
+    expect(rail(nodes, ESP32)).toEqual(['adc-adc-rail-logic', 'adc-stick-adc-rail-axes'])
+    // Both axes on the ADC are read against one rail.
+    expect(rail([...nodes.slice(0, 3), stick({ part: 'adc', pin: 2 })], ESP32)).toEqual(['adc-adc-rail-logic'])
+    // On 3.3 V the ADC suits the bus and the other axis, but not the probe.
+    resetRegisteredPartsForTests()
+    registerParts([adsPart()], 'downloaded')
+    expect(rail(nodes, ESP32)).toEqual(['adc-probe-adc-rail-sensor'])
+    const sensor = buildGraphDiagnostics(nodes, [], { selectedFqbn: ESP32 }).find((issue) => issue.id === 'adc-probe-adc-rail-sensor')!
+    expect(sensor).toMatchObject({ severity: 'warning', propertyKey: 'pin' })
+    expect(sensor.message).toContain('up to 5 V, but')
   })
 })

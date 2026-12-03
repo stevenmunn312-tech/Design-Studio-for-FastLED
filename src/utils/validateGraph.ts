@@ -126,7 +126,10 @@ import { particleMode, particlePoolSize } from '../nodes/simulations/particleMod
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE, midiUsesUart } from '../state/peripherals/midiSource'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import { expanderPinIssues, expanderPinUses, gpioExpanderChip, type ExpanderPinIssueId } from '../state/peripherals/gpioExpander'
-import { adcChannelIssues, adcChannelUses, adcExpanderChip, type AdcChannelIssueId } from '../state/peripherals/adcExpander'
+import {
+  adcChannelIssues, adcChannelUses, adcExpanderChip, adcRailIssues, type AdcChannelIssueId, type AdcRailIssue,
+} from '../state/peripherals/adcExpander'
+import { isPartPinRef } from '../build/parts/partReferences'
 import {
   SEGMENT_I2C_ADDRESSES, formatSegmentI2cAddress, segmentControllerFor, segmentControllerIsI2c, segmentI2cAddress,
 } from '../state/displays/segmentDisplay'
@@ -3752,6 +3755,8 @@ const ADC_REFERENCE_VOLTS_3V3 = 3.3
  * A warning, not a blocker: a divider or a 3.3 V supply fixes it, and the part
  * may already be wired that way. 5 V families (AVR, Uno R4) and an unknown
  * board are left alone, since the reference there is not known to be lower.
+ * A sensor on an external ADC's input is judged against that ADC's rail
+ * instead (`adcRailValidationIssues`).
  */
 function analogSensorRangeIssues(nodes: StudioNode[], fqbn: string): GraphDiagnostic[] {
   const family = boardFamily(nodes, fqbn)
@@ -3760,7 +3765,7 @@ function analogSensorRangeIssues(nodes: StudioNode[], fqbn: string): GraphDiagno
   for (const sensor of nodes.filter((node) => node.data.nodeType === ANALOG_SENSOR_NODE_TYPE)) {
     const props = sensor.data.properties as Record<string, unknown>
     const spec = analogSensorSpec(props.partId)
-    if (!spec || spec.adcRange.maxVolts <= ADC_REFERENCE_VOLTS_3V3) continue
+    if (!spec || isPartPinRef(props.pin) || spec.adcRange.maxVolts <= ADC_REFERENCE_VOLTS_3V3) continue
     issues.push({
       id: `${sensor.id}-adc-range`, severity: 'warning', category: 'pins',
       title: 'Analog sensor can output more than the pin accepts',
@@ -3770,6 +3775,45 @@ function analogSensorRangeIssues(nodes: StudioNode[], fqbn: string): GraphDiagno
     })
   }
   return issues
+}
+
+/**
+ * Where an external ADC's rail does not suit the controller or the parts on its
+ * inputs (state/peripherals/adcExpander.ts). Warnings with a plain fix.
+ */
+function adcRailValidationIssues(nodes: StudioNode[], fqbn: string): GraphDiagnostic[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const name = (id: string) => { const node = byId.get(id); return node ? nodeLabel(node) : id }
+  return adcRailIssues(nodes, fqbn).map((issue): GraphDiagnostic => {
+    const adc = name(issue.adcId)
+    const part = name(issue.nodeIds[issue.nodeIds.length - 1])
+    const text: Record<AdcRailIssue['id'], { title: string; message: string; fix: string; propertyKey: string }> = {
+      logic: {
+        title: `${adc} runs from ${issue.railVolts} V but the controller's I2C lines are ${issue.logicVolts} V`,
+        message: `${adc}'s part is powered from ${issue.railVolts} V, so its SDA and SCL work at ${issue.railVolts} V. ${issue.railVolts > issue.logicVolts
+          ? `Its pull-ups lift the controller's ${issue.logicVolts} V bus pins past their supply.`
+          : `It may not read the controller's ${issue.logicVolts} V highs reliably.`}`,
+        fix: `Use an ADC board powered from ${issue.logicVolts} V, or fit an I2C level shifter on SDA and SCL.`,
+        propertyKey: 'partId',
+      },
+      sensor: {
+        title: `${part} can output more than ${adc} accepts`,
+        message: `${part} can output up to ${issue.maxVolts} V, but ${adc} runs from ${issue.railVolts} V and reads ${issue.railVolts} V at most. A reading above that clips, and an input past the ADC's supply can damage it.`,
+        fix: `Power the sensor from ${issue.railVolts} V if it allows it, or put a voltage divider between its output and the ADC input.`,
+        propertyKey: 'pin',
+      },
+      axes: {
+        title: `${part}'s axes are read against different rails`,
+        message: `One axis is on ${adc}, which runs from ${issue.railVolts} V, and the other is read at ${issue.railVolts === issue.logicVolts ? 'another rail' : `the controller's ${issue.logicVolts} V`}. The stick has one supply, so one axis stops short of full travel or drives its input past its supply.`,
+        fix: 'Put both axes on the same ADC, or both on controller pins.',
+        propertyKey: 'xPin',
+      },
+    }
+    return {
+      id: `${issue.nodeIds.join('-')}-adc-rail-${issue.id}`, severity: 'warning', category: 'power',
+      ...text[issue.id], nodeIds: issue.nodeIds, nodeLabel: issue.id === 'logic' ? adc : part,
+    }
+  })
 }
 
 export function findI2cBusErrors(nodes: StudioNode[]): string[] {
@@ -5142,6 +5186,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...unmeasuredEnvironmentOutputIssues(nodes, edges))
   diagnostics.push(...unmeasuredGyroOutputIssues(nodes, edges))
   diagnostics.push(...analogSensorRangeIssues(nodes, options.selectedFqbn ?? ''))
+  diagnostics.push(...adcRailValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...stepValueValidationIssues(nodes))
   diagnostics.push(...audioChainValidationIssues(nodes))
   diagnostics.push(...powerAmplifierFeedIssues(nodes, edges))

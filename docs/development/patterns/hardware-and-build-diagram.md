@@ -929,8 +929,11 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   the parts in `ADC_CONSUMERS` may. Emit an analog read through
   `analogPinLevelCpp` (`src/codegen/hardwarePins.ts`), which returns the
   expression and the prelude it needs; never `analogLevelCpp(sanitizePin(...))`
-  in a part an ADC may carry. Its level is a fraction of 3.3 V whatever the
-  board. The two providers are separate modules with separate consumer tables;
+  in a part an ADC may carry. Its level is a fraction of the ADC's rail
+  (`adcExpanderRailVolts`: the part's `supplyRail`, else the controller's logic
+  rail), as a controller pin's is of its logic rail; the sketch picks the gain
+  that spans it, and `adcRailIssues` warns where the rail does not suit the
+  bus, a sensor on it or a joystick's other axis. The two providers are separate modules with separate consumer tables;
   `{ expanderPins: true }` on the unresolved-node gate covers both.
 - **Clock module:** the Clock's module time source is saved as `DS3231` for
   every chip. Never branch on that string to mean the DS3231 chip: ask
@@ -1334,7 +1337,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   decide, so a part must not rely on a per-kind or per-id rule in code.
   The one exception is a divider read against its reader's reference: a
   Potentiometer and a Joystick's axes take the rail of whatever reads the wiper
-  (`potSupplyVolts` in `hardwareManifest.ts`: an external ADC's own rail, else
+  (`potSupplyVolts` in `hardwareManifest.ts`: an external ADC's rail, else
   `boardLogicVolts`, 5 V on AVR), ahead of their manifest's `supplyRail`, which
   is written for a 3.3 V controller. The connection table's power row follows
   the same fact.

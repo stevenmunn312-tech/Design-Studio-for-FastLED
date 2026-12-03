@@ -11,6 +11,11 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- An external ADC runs from the controller's logic rail unless its part names
+  one, and reads a level of that rail, so a potentiometer on a 5 V ADC reads
+  its whole travel. Graph Health warns when the ADC's rail differs from the
+  controller's I2C lines, when an analog sensor on it can output more than its
+  rail, and when a joystick's two axes are read against different rails.
 - A Power Switch or PWM Driver can carry several plain LED strips, listed
   under LED strips in the Hardware inspector. A Power Switch's strips fill its
   channels in order, a colour strip first, and share one voltage and one

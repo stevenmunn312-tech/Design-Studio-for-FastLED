@@ -77,7 +77,7 @@ import {
   muxChannelUses,
 } from '../state/peripherals/i2cMultiplexer'
 import {
-  ADC_EXPANDER_NODE_TYPE, ADC_REFERENCE_VOLTS, adcChannelIssues, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
+  ADC_EXPANDER_NODE_TYPE, adcExpanderRailVolts, adcChannelIssues, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
 } from '../state/peripherals/adcExpander'
 import {
   GPIO_EXPANDER_NODE_TYPE, expanderPinIssues, expanderPinUses, formatGpioExpanderAddress, gpioExpanderAddress, gpioExpanderChip,
@@ -1094,15 +1094,13 @@ function buildPeripheralItem(node: StudioNode, kind: HardwareManifestItem['kind'
  * (3.3 V into a 5 V ADC) or drives the input past its supply (5 V into a
  * 3.3 V one). A joystick's axes are two pots and follow the same rule.
  */
-function potSupplyVolts(nodes: readonly StudioNode[], node: StudioNode, wiperKeys: readonly string[], logicVolts: number): number {
+function potSupplyVolts(nodes: readonly StudioNode[], node: StudioNode, wiperKeys: readonly string[], logicVolts: number, fqbn: string): number {
   const props = node.data.properties as Record<string, unknown>
   const wipers = wiperKeys.map((key) => props[key])
   const first = wipers[0]
   if (isPartPinRef(first) && wipers.every((wiper) => isPartPinRef(wiper) && wiper.part === first.part)) {
     const adc = nodes.find((candidate) => candidate.id === first.part && candidate.data.nodeType === ADC_EXPANDER_NODE_TYPE)
-    const rail = adc ? partById(String((adc.data.properties as Record<string, unknown>).partId ?? ''))?.supplyRail : undefined
-    if (rail === 'v5') return 5
-    if (rail === 'v3v3') return 3.3
+    if (adc) return adcExpanderRailVolts(nodes, adc, fqbn)
   }
   return logicVolts
 }
@@ -1340,7 +1338,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
       }
       case 'PotInput': {
         const item = buildPeripheralItem(node, 'pot-input', 'Analog potentiometer input', pins)
-        return { ...item, facts: { ...item.facts, supplyVoltage: potSupplyVolts(nodes, node, ['pin'], logicVolts) } }
+        return { ...item, facts: { ...item.facts, supplyVoltage: potSupplyVolts(nodes, node, ['pin'], logicVolts, selectedFqbn) } }
       }
       case 'EncoderInput':
         return buildPeripheralItem(node, 'encoder-input', 'Rotary encoder input', pins)
@@ -1979,7 +1977,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           ...buildPeripheralItem(node, 'joystick-input', entry?.label ?? 'Joystick', pins),
           title: entry?.label ?? nodeLabel(node),
           supported: wired,
-          facts: { partId, supplyVoltage: potSupplyVolts(nodes, node, ['xPin', 'yPin'], logicVolts), axes: '2 analog + switch' },
+          facts: { partId, supplyVoltage: potSupplyVolts(nodes, node, ['xPin', 'yPin'], logicVolts, selectedFqbn), axes: '2 analog + switch' },
           reasons: wired ? undefined : [`${physicalBoard?.label ?? 'The selected board'} does not have three free pins for VRx, VRy and SW.`],
         }
       }
@@ -2127,6 +2125,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         const address = adcExpanderAddress(props)
         const wired = hasI2cPair(pins, node)
         const taken = adcChannelUses(nodes).filter((use) => use.adcId === node.id)
+        const railVolts = adcExpanderRailVolts(nodes, node, selectedFqbn)
         const reasons = [
           ...(wired ? [] : [`${physicalBoard?.label ?? 'The selected board'} does not have complete SDA/SCL properties for this ADC.`]),
           ...(address === null ? [`${String(props.i2cAddress)} is not an address this ${chip.device} can be set to.`] : []),
@@ -2140,7 +2139,8 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             device: chip.device,
             i2cAddress: address === null ? String(props.i2cAddress ?? '') : formatAdcExpanderAddress(address),
             channels: `${taken.length} of ${chip.channels} in use`,
-            supply: `${ADC_REFERENCE_VOLTS} V, with every part on its inputs`,
+            supplyVoltage: railVolts,
+            supply: `${railVolts} V, with every part on its inputs`,
             ...Object.fromEntries(taken.map((use) => {
               const user = nodes.find((entry) => entry.id === use.nodeId)
               return [`channel${use.channel}`, `${chip.channelLabels[use.channel] ?? use.channel}: ${user ? nodeLabel(user) : use.nodeId} ${use.label}`]
