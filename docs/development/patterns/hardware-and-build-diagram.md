@@ -1027,6 +1027,11 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   the panel. The firmware never reads either accessory. Parts of other shapes
   (a different pinout) need verified Blender assets; a data-only part reusing a
   known pinout does not.
+  A 5 V-logic board (`boardNeedsLevelShifter`, from `boardLogicVolts`) gets no
+  shifter: its outputs carry `facts.dataLine` instead of
+  `facts.levelShifterPartId`, and `outputDataDirect` routes pin, 330 Ω resistor,
+  DIN. The connection rows, BOM, plan sentences and shared-net callout read the
+  same facts, so none of them names a chip the sheet does not draw.
 - **Data link part (experimental):** an LED output's `dataLinkPartId`
   property (empty is Direct, otherwise any catalogue part carrying a
   `pixelDataExtender` block; `src/state/peripherals/pixelDataExtender.ts`)

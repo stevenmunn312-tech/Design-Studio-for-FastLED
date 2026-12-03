@@ -132,7 +132,7 @@ export function NetStub({
  * imply the grounds are independent, which is the one misreading that damages
  * hardware.
  */
-export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = false, twentyFourVolt = false, ledHighRail, battery = false }: {
+export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = false, twentyFourVolt = false, ledHighRail, battery = false, levelShifter = true }: {
   x: number
   y: number
   width: number
@@ -147,15 +147,18 @@ export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = 
    *  level shifter's +5V then comes from the controller, because no LED zone makes 5 V. */
   ledHighRail?: string
   battery?: boolean
+  /** The sheet draws a level shifter; a 5 V-logic board drives LED data without one. */
+  levelShifter?: boolean
 }) {
+  const shifter = levelShifter ? 'level shifter, ' : ''
   return (
     <g data-common-net-callout="true" transform={`translate(${x} ${y})`}>
       <rect data-sheet="note" width={width} height={COMMON_NET_CALLOUT_HEIGHT} rx="8" fill="#fffdf4" stroke="#c9bb86" strokeWidth="2" />
       <text x="16" y="22" className={styles.physicalLegendTitle}>SHARED NETS — SYMBOLS REPLACE DRAWN WIRES</text>
       <text className={styles.physicalLegendMeta}>
-        <tspan x="16" y="42">Every GND symbol is one common net: bond controller, level shifter, peripheral and all PSU</tspan>
+        <tspan x="16" y="42">{`Every GND symbol is one common net: bond controller, ${shifter}peripheral and all PSU`}</tspan>
         <tspan x="16" y="58">{ledHighRail
-          ? 'zone grounds together. +5V feeds the level shifter and low-current modules from the controller 5V rail;'
+          ? `zone grounds together. +5V feeds the ${levelShifter ? 'level shifter and ' : ''}low-current modules from the controller 5V rail;`
           : 'zone grounds together. +5V feeds low-current modules from the controller 5V rail; LED loads'}</tspan>
         <tspan x="16" y="74">
           {ledHighRail ? `LED loads use the fused ${ledHighRail} bus ` : 'use the fused bus '}{powerBelow ? 'below' : 'on the power sheet'}. 3V3 draws from the controller regulator

@@ -43,6 +43,7 @@ import {
   levelShifterChipY,
   levelShifterChipCount,
   levelShifterForItems,
+  outputDataDirect,
   levelShifterPinLabel,
   LEVEL_SHIFTER_X,
   LEVEL_SHIFTER_WIDTH,
@@ -267,6 +268,15 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           const signalTip = `${connection.pinLabel} · ${connection.useLabel}`
           const shifterName = `Level shifter ${shifter ? Math.floor(index / shifter.channels) + 1 : 1}`
           const channelPads = shifter?.spec.channelPads[index % shifter.channels]
+          // A 5 V-logic board drives the data itself: pin, 330 Ω resistor, DIN.
+          if (layers.levelShifter && outputDataDirect(layout.item)) {
+            const resistorX = dataResistorX(layout.x)
+            const terminalY = outputDataTerminalY(layout)
+            return <g key={layout.item.id}>
+              <HoverWire tip={`${signalTip} · 5 V data to 330Ω resistor`} data-wire={`${layout.item.id}-data-in`} data-signal-role={presentation.role} d={routeFromController(controllerPoint, resistorX, terminalY, rightLaneSlot(connection, controllerIndex), leftLaneSlot(connection, controllerIndex), leftLaneSlots.size, detourBaseY, topBandY)} className={wireClass} style={wireStyle} />
+              <HoverWire tip={`330Ω resistor · ${layout.item.title} DIN`} data-wire={`${layout.item.id}-led-data`} data-signal-role={presentation.role} d={`M${resistorX + DATA_RESISTOR_WIDTH} ${terminalY}H${layout.x}`} className={wireClass} style={wireStyle} />
+            </g>
+          }
           // Without the shifter layer there is nothing to route through, so the
           // data run goes straight from the controller pin to the panel.
           if (!layers.levelShifter || !shifter || !channelPads) {
@@ -525,7 +535,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
         {usesThreeVolt && controller3v3 && <NetStub x={controller3v3.x} y={controller3v3.y} kind="v3v3" direction={controller3v3.side} lead={26} wireId="controller-3v3-rail" />}
       </g>
 
-      {layers.levelShifter && shifter && outputLayouts.length > 0 && <g filter={shadowFilter}>
+      {layers.levelShifter && (shifter || outputLayouts.some((layout) => outputDataDirect(layout.item))) && outputLayouts.length > 0 && <g filter={shadowFilter}>
         {outputLayouts.map((layout) => (
           <g key={`${layout.item.id}-resistor`} data-data-resistor-for={layout.item.id} transform={`translate(${dataResistorX(layout.x)} ${outputDataTerminalY(layout) - (DATA_RESISTOR_HEIGHT / 2)})`}>
             {/* On the incoming data wire, clear of the strip's GND stub label that
@@ -543,7 +553,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
             />
           </g>
         ))}
-        {Array.from({ length: levelShifterChipCount(outputLayouts.length, shifter) }, (_, chipIndex) => {
+        {shifter && Array.from({ length: levelShifterChipCount(outputLayouts.length, shifter) }, (_, chipIndex) => {
           const chipY = levelShifterChipY(shifter, chipIndex * shifter.channels)
           const usedChannels = Math.min(shifter.channels, outputLayouts.length - (chipIndex * shifter.channels))
           const vccPoint = levelShifterSupplyPoint(shifter, chipIndex, 'vcc')
@@ -641,6 +651,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           powerBelow={showPowerDistribution}
           twelveVolt={usesTwelveVolt}
           twentyFourVolt={usesTwentyFourVolt}
+          levelShifter={shifter !== null}
           // Only with no 5 V output: a 5 V zone then powers the shifter, as the connection list says.
           ledHighRail={ledHighRailLabel(outputLayouts.map((layout) => Number(layout.item.facts.nominalVoltage ?? 5)))}
           battery={Boolean(plan.battery)}

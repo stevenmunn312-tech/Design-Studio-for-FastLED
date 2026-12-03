@@ -77,6 +77,29 @@ describe('buildExports', () => {
       .toContain('Draft - unresolved,rules-v1,Mains wiring can kill.')
   })
 
+  it('drives LED data from a 5 V-logic board through the resistor alone, with no level shifter', () => {
+    const uno = node('board', 'Board', { profileId: 'arduino-uno-r3-dip' })
+    const manifest = buildHardwareManifest([uno, outputNode({ dataPin: 6 })], [], 'arduino:avr:uno')
+    const output = manifest.primaryItems.find((item) => item.kind === 'matrix-output')!
+    expect(output.facts).not.toHaveProperty('levelShifterPartId')
+    expect(output.facts.dataLine).toBe('5 V logic from the controller pin, no level shifter')
+    const board = boardProfileById('arduino-uno-r3-dip')
+    const profile = ensureBuildProfile({ version: 1 })
+    const plan = calculateElectricalPlan(manifest, profile, board)
+    const connectionRows = buildConnectionRows(manifest.primaryItems, plan, board)
+    expect(connectionRows).toContainEqual(expect.objectContaining({ to: 'LED Matrix 330 ohm data resistor', toTerminal: 'Input', purpose: '5 V LED data' }))
+    expect(connectionRows.some((row) => /level shifter/.test(`${row.from} ${row.to}`))).toBe(false)
+    expect(buildBomRows(manifest, plan, profile, board).some((row) => /level shifter/.test(row.item))).toBe(false)
+    expect(plan.recommendations.filter((line) => /level.shifter/.test(line) && !/no level shifter/.test(line))).toEqual([])
+    expect(plan.recommendations).toContain("Use one 330 ohm series resistor for each LED data route. The controller's 5 V pins drive the LED data directly, with no level shifter.")
+
+    // The same output on a 3.3 V board keeps its shifter.
+    const esp = buildHardwareManifest([node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }), outputNode()], [], 'esp32:esp32:esp32')
+    const espOutput = esp.primaryItems.find((item) => item.kind === 'matrix-output')!
+    expect(espOutput.facts.levelShifterPartId).toBe('sn74ahct125n-dip14')
+    expect(espOutput.facts).not.toHaveProperty('dataLine')
+  })
+
   it('routes each supply through a main fuse and lists the fuse and trunk', () => {
     const manifest = buildHardwareManifest([outputNode({ width: 32, height: 34 })], [], 'esp32:esp32:esp32s3')
     const board = boardProfileById('espressif-esp32-s3-devkitc-1')

@@ -118,6 +118,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- On an Arduino Uno or another 5 V board, the Build Diagram no longer adds a
+  level shifter to the LED data line: the board's own pins drive 5 V data,
+  through the 330 Ω resistor alone. The connection list, BOM and power plan
+  follow.
 - On an Arduino Uno or another 5 V board, an HC-SR04's Echo, a MAX485's RO and
   a 5 V IR receiver's output are wired straight to the pin. The 1 kΩ / 2 kΩ
   divider they need on a 3.3 V board left too little margin there.

@@ -17,6 +17,16 @@ export function levelShifterPartIdFor(boardProperties: Record<string, unknown> |
   return partIdOrDefault(boardProperties?.levelShifterPartId, DEFAULT_LEVEL_SHIFTER_PART_ID)
 }
 
+/**
+ * Whether LED data from this board needs the level shifter. A 3.3 V pin's high
+ * is under a 5 V pixel's 0.7 × VDD input threshold; a 5 V-logic board (AVR,
+ * Uno R4) drives the line at the pixels' own logic level, through only the
+ * 330 Ω series resistor. `logicVolts` is `boardLogicVolts`.
+ */
+export function boardNeedsLevelShifter(logicVolts: number): boolean {
+  return logicVolts < 4.5
+}
+
 /** The facts of a level shifter part, or null for a part that carries no such block. */
 export function levelShifterSpec(partId: string): PartLevelShifterSpec | null {
   return partById(partId)?.levelShifter ?? null

@@ -112,7 +112,7 @@ import { DEFAULT_ETHERNET_PART_ID, ETHERNET_PIN_KEYS, ethernetSpec, ethernetSpiH
 import { converterRoleFor, DEFAULT_SOURCE_VOLTAGE, powerConverterModuleFor } from '../state/peripherals/powerConverter'
 import { batteryCellSpec, batteryFunctions, batteryModuleSpecFor, packFacts } from '../state/peripherals/battery'
 import { dataLinkPartId, dataLinkSpec } from '../state/peripherals/pixelDataExtender'
-import { levelShifterPartIdFor, levelShifterSpec } from '../state/peripherals/levelShifter'
+import { boardNeedsLevelShifter, levelShifterPartIdFor, levelShifterSpec } from '../state/peripherals/levelShifter'
 import { unknownAccessoryParts } from './parts/partResolution'
 import {
   COOLING_FAN_PART_ID,
@@ -1191,9 +1191,11 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
     return `A UART is allocated once a ${reader} reads it`
   }
 
-  // One level shifter part for the whole board, chosen on the Board node; every LED data route runs through it.
-  const levelShifterPartId = levelShifterPartIdFor(
-    nodes.find((node) => node.data.nodeType === 'Board')?.data.properties as Record<string, unknown> | undefined)
+  // One level shifter part for the whole board, chosen on the Board node; every LED data route runs
+  // through it. A 5 V-logic board has none: its pins already drive 5 V data.
+  const levelShifterPartId = boardNeedsLevelShifter(logicVolts)
+    ? levelShifterPartIdFor(nodes.find((node) => node.data.nodeType === 'Board')?.data.properties as Record<string, unknown> | undefined)
+    : null
   const items = hardwareNodes.map((node) => {
     const pins = pinUsesByNodeId.get(node.id) ?? []
     if (!BUILD_DIAGRAM_SUPPORTED_NODE_TYPES.has(node.data.nodeType) && node.data.nodeType !== 'MatrixOutput') {
@@ -1210,6 +1212,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             ? null
             : Math.round(capMaPerLed * outputLedTotal(node.data.properties as Record<string, unknown>)),
         ).map((item): HardwareManifestItem => {
+          if (levelShifterPartId === null) return { ...item, facts: { ...item.facts, dataLine: '5 V logic from the controller pin, no level shifter' } }
           const withShifter = { ...item, facts: { ...item.facts, levelShifterPartId } }
           if (levelShifterSpec(levelShifterPartId)) return withShifter
           // The Board names a level shifter this version lacks: the chip is not

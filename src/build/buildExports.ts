@@ -413,7 +413,8 @@ export function buildConnectionRows(
       rows.push({ from: controller, fromTerminal: boardTerminal(pin), to: shifter, toTerminal: channelPads.in, purpose: '3.3 V LED data' })
       rows.push({ from: shifter, fromTerminal: channelPads.out, to: resistor, toTerminal: 'Input', purpose: '5 V conditioned LED data' })
     } else {
-      rows.push({ from: controller, fromTerminal: boardTerminal(pin), to: resistor, toTerminal: 'Input', purpose: '3.3 V LED data' })
+      // A 5 V-logic board drives the data at the pixels' level, with no shifter between.
+      rows.push({ from: controller, fromTerminal: boardTerminal(pin), to: resistor, toTerminal: 'Input', purpose: item.facts.dataLine !== undefined ? '5 V LED data' : '3.3 V LED data' })
     }
     if (extenderPartId) {
       rows.push({ from: resistor, fromTerminal: 'Output', to: `${item.title} ${extenderLabel} TX`, toTerminal: 'DATA', purpose: 'Series-protected pixel data into transmitter' })

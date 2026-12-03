@@ -1297,6 +1297,14 @@ export function levelShifterForItems(items: readonly HardwareManifestItem[]): Le
   return typeof partId === 'string' ? levelShifterGeometry(levelShifterFor(partId)) : null
 }
 
+/**
+ * An LED output whose data runs from a 5 V-logic controller pin straight to
+ * its 330 Ω series resistor, with no level shifter (`boardNeedsLevelShifter`).
+ */
+export function outputDataDirect(item: HardwareManifestItem): boolean {
+  return item.kind === 'matrix-output' && item.facts.dataLine !== undefined && item.facts.levelShifterPartId === undefined
+}
+
 /** How many chips `outputs` LED outputs need: one channel per output. */
 export function levelShifterChipCount(outputs: number, geometry: LevelShifterGeometry | null): number {
   return geometry && outputs > 0 ? Math.ceil(outputs / geometry.channels) : 0

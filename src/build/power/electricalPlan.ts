@@ -1303,6 +1303,8 @@ export function calculateElectricalPlan(
   const railVoltages = [...new Set((totals?.supplies ?? []).map((supply) => supply.voltage))].sort((a, b) => a - b)
   const highRails = railVoltages.filter((volts) => volts > 5.5)
   const highRailText = highRails.map((volts) => `${volts} V`).join(' or ')
+  // A 5 V-logic board has no level shifter: its outputs say so in `dataLine` (hardwareManifest.ts).
+  const levelShifted = !outputItems.some((item) => item.facts.dataLine !== undefined)
   const batteryProtection = batteryResult.battery?.protection
   const batteryOutput = batteryResult.battery?.output
   const batteryProtectedNegative = batteryProtection?.spec.protection
@@ -1330,8 +1332,13 @@ export function calculateElectricalPlan(
             : 'Join each converter IN- and OUT- to the supply negative and the common LED ground.']),
       `Set each converter to ${railConverter.module.spec.outputSetV} V with a meter before connecting LEDs, and keep its perforated case uncovered with airflow.`,
     ] : []),
-    'Join controller, microphone, level shifter, supply, and LED grounds at the common distribution ground.',
-    'Use one level-shifter channel and one 330 ohm series resistor for each LED data route.',
+    ...(levelShifted ? [
+      'Join controller, microphone, level shifter, supply, and LED grounds at the common distribution ground.',
+      'Use one level-shifter channel and one 330 ohm series resistor for each LED data route.',
+    ] : [
+      'Join controller, microphone, supply, and LED grounds at the common distribution ground.',
+      "Use one 330 ohm series resistor for each LED data route. The controller's 5 V pins drive the LED data directly, with no level shifter.",
+    ]),
     ...railVoltages.map((volts) => {
       const capacitor = injectionCapacitorFor(volts)
       return capacitor
@@ -1339,7 +1346,7 @@ export function calculateElectricalPlan(
         : `No reviewed bulk capacitor is rated for the ${volts} V rail; choose a 1000 uF low-ESR electrolytic rated for at least twice that voltage.`
     }),
     ...(highRails.length > 0 ? [
-      `Power the level shifter from a 5 V rail (the controller's 5 V pin, or a 5 V zone), never from the ${highRailText} LED rail: its supply is 5 V logic. The LED data line stays 5 V logic on a ${highRailText} strip.`,
+      ...(levelShifted ? [`Power the level shifter from a 5 V rail (the controller's 5 V pin, or a 5 V zone), never from the ${highRailText} LED rail: its supply is 5 V logic. The LED data line stays 5 V logic on a ${highRailText} strip.`] : []),
       ...(!controllerSupply && !batteryResult.battery?.output && exactBoard?.custom == null
         ? [`Power the controller over USB, or from the ${highRailText} supply through a buck converter set to 5 V (Power Conversion on the Hardware shelf). Never connect ${highRailText} to the controller's 5 V or VIN pin.`]
         : []),
