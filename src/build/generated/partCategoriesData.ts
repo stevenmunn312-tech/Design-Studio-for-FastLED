@@ -68,4 +68,5 @@ export const PART_CATEGORIES_DATA: readonly PartCategoryDefinition[] = [
   {"id": "switching-darlington-drivers", "label": "Darlington drivers", "order": 1, "parent": "switching-drivers"},
   {"id": "switching-pwm-drivers", "label": "PWM drivers", "order": 2, "parent": "switching-drivers"},
   {"id": "cooling", "label": "Cooling", "order": 8, "parent": null},
+  {"id": "io-expansion", "label": "I/O expansion", "order": 9, "parent": null},
 ]

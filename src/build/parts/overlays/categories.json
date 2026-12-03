@@ -352,5 +352,11 @@
     "label": "Cooling",
     "order": 8,
     "parent": null
+  },
+  {
+    "id": "io-expansion",
+    "label": "I/O expansion",
+    "order": 9,
+    "parent": null
   }
 ]
