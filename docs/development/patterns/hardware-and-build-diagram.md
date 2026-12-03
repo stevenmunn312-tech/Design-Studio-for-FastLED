@@ -1261,10 +1261,20 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   added. A controller buck whose
   source voltage equals a zone's rail is fed from that supply
   (`controllerSupply.sourceSupplyId`): its rated input adds to the zone's
-  recommendation, not its trunk. A rail converter makes one rail, so a 12 V
-  output beside an SD-100 is a plan blocker (`:rail-voltage`) and a Graph Health
-  error (`ledRailValidation.ts`, which also judges every output's supply voltage,
-  Custom included, and skips only LED-rail converters, never a controller buck).
+  recommendation, not its trunk. A rail converter makes one rail, and each
+  output chooses its source with `railConverterFor` (`build/power/ledRailSource.ts`),
+  the one rule the plan and Graph Health (`ledRailValidation.ts`) share: the
+  converter that makes its voltage, else its own supply directly, which then
+  has to be at its rail (`:supply-voltage`). A supply named at the output's
+  rail that is not that converter's source wins over the converter. Zones
+  never mix converters (`groupSupplies` keys a zone on its converter too);
+  converters share one source voltage, two models of one rail are refused
+  (`rail-converter-part-types`), and one no output takes is a `:rail-unused`
+  warning. LEDs straight on the converters' own supply count against it with
+  them (`:source-undersized`). Only a battery build blocks an output no
+  converter makes the rail for (`:rail-voltage`): it has no supply to sit on.
+  Name a zone's voltage from `supply.voltage` or `converter.outputVoltage`,
+  never a literal 5 V.
   The Stereo VU Meter stays 5 V-only.
 - Power-zone headers own three rows: zone name, electrical rating, then main
   fuse and trunk. Part artwork, fuse-block captions and shared-net symbols

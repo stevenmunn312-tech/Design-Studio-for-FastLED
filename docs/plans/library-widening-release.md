@@ -164,12 +164,13 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    (`electricalPlan.ts:855,1297,1333-1336`) with per-rail wording; choose bulk
    capacitors above 12.5 V (`ledRail.ts:57-60`); keep fuse classes (32 V
    covers 24 V). *(Done: 1000 µF 50 V Panasonic EEU-FR1H102 up to 24 V.)*
-5. **Converters.** *(Output voltage done; several models not.)* The plan
-   already zoned on the converter's own `outputSetV`, so a 24 V to 12 V
-   converter works once its wording stopped saying 5 V. Still one converter
-   model for the whole build: a 24 V strip direct on the supply beside 5 V
-   pixels behind a buck is a blocker. Lifting that means choosing a zone's
-   source per output, a larger change to `groupSupplies`.
+5. **Converters.** *(Done.)* The plan zones on each converter's own
+   `outputSetV`. Each output chooses its source (`railConverterFor` in
+   `build/power/ledRailSource.ts`, shared with Graph Health): the converter
+   that makes its rail, else its own supply directly. So a 24 V strip on the
+   supply sits beside 5 V pixels behind a buck, and converter models of
+   different rails share a build; two models of one rail are still refused,
+   and all share one source voltage.
 6. **Chipsets.** *(Clockless ones done.)* WS2813, WS2814 (RGBW, FastLED's
    controller sends four channels itself), WS2818, UCS1903B and UCS2903, each a
    literal FastLED 3.10.9 controller, with wire timing from its

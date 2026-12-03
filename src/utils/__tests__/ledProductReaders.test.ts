@@ -196,15 +196,20 @@ describe('validation of a named LED output', () => {
     expect(diag([node('b', 'Board'), ws2812b, supply(12)], 'out-led-supply-voltage')?.message).toContain('damage')
   })
 
-  it('refuses a 12 V strip on a 5 V rail converter, and leaves a controller buck out of it', () => {
+  it('runs a strip from its own supply beside a rail converter that cannot make its rail, and leaves a controller buck out of it', () => {
     const supply = node('psu', 'PowerSupply', { voltage: 12, ratedCurrentA: 10 })
     const ws2815 = node('out', 'MatrixOutput', { form: 'strip', ledCount: 30, chipset: 'WS2815' })
     const sd100 = node('conv', 'PowerConverter', { partId: 'mean-well-sd-100a-5', sourceVoltage: 12 })
-    const card = diag([node('b', 'Board'), ws2815, supply, sd100], 'out-led-rail-converter')
-    expect(card).toMatchObject({ severity: 'error', category: 'power' })
-    expect(card?.message).toContain('5 V LED rail')
-    // The 12 V supply sits upstream of the converter: no second card about it.
+    // The 12 V strip runs straight from the 12 V supply that also feeds the 5 V converter.
+    expect(diag([node('b', 'Board'), ws2815, supply, sd100], 'out-led-rail-converter')).toBeUndefined()
     expect(diag([node('b', 'Board'), ws2815, supply, sd100], 'out-led-supply-voltage')).toBeUndefined()
+    // A 24 V strip has neither: the supply is 12 V and the converter makes 5 V.
+    const ws2814 = node('out', 'MatrixOutput', { form: 'strip', ledCount: 30, chipset: 'WS2814' })
+    const card = diag([node('b', 'Board'), ws2814, supply, sd100], 'out-led-rail-converter')
+    expect(card).toMatchObject({ severity: 'error', category: 'power', propertyKey: 'poweredBy' })
+    expect(card?.message).toContain('the converters on the bench make 5 V')
+    expect(card?.message).toContain('will not light')
+    expect(diag([node('b', 'Board'), ws2814, supply, sd100], 'out-led-supply-voltage')).toBeUndefined()
     // An LM2596 powering the board makes no LED rail: the supply is still judged.
     const buck = node('buck', 'PowerConverter', { partId: 'lm2596-buck-module', sourceVoltage: 12 })
     expect(diag([node('b', 'Board'), ws2815, supply, buck], 'out-led-rail-converter')).toBeUndefined()

@@ -101,13 +101,16 @@ describe('the planner on a 12 V rail', () => {
     expect(plan.totals!.recommendedSupplyWattage).toBe(Number(supplies.reduce((sum, supply) => sum + supply.recommendedWattage, 0).toFixed(1)))
   })
 
-  it('blocks a 12 V strip on a 5 V rail converter', () => {
+  it('gives a 12 V strip its own 12 V supply beside a 5 V rail converter, and says the converter feeds nothing', () => {
     const { plan } = planFor([
       product('out', 'ws2815-strip-60', 60),
       node('sd', 'PowerConverter', { partId: 'mean-well-sd-100a-5', sourceVoltage: 12 }),
     ])
-    expect(plan.blockers).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'output:out:rail-voltage', detail: expect.stringMatching(/makes a 5 V LED rail. The LEDs will not light/) }),
+    expect(plan.blockers.map((issue) => issue.id)).not.toContain('output:out:rail-voltage')
+    expect(plan.totals!.supplies.map((supply) => [supply.voltage, Boolean(supply.converter)])).toEqual([[12, false]])
+    expect(plan.totals!.source).toBeUndefined()
+    expect(plan.warnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'power-converter:sd:rail-unused', detail: expect.stringMatching(/makes a 5 V LED rail, and no LED output runs from 5 V/) }),
     ]))
   })
 

@@ -18,6 +18,7 @@ import { customBoardEndpointFingerprint, customBoardGeometry, customBoardPowerPa
 import { bomCsv, buildBomRows, buildConnectionRows, connectionsCsv } from '../../build/buildExports'
 import { boardPinForUse, boardPinLabelForUse, buildHardwareManifest, type HardwareManifestItem, type HardwarePinUse } from '../../build/hardwareManifest'
 import { fuseBlockAllocations } from '../../build/power/powerDistribution'
+import { injectionCapacitorFor } from '../../build/power/ledRail'
 import { partById } from '../../build/parts/partCatalogue'
 import { levelShifterSpec } from '../../state/peripherals/levelShifter'
 import { conductorPhrase } from '../../state/peripherals/pixelDataExtender'
@@ -440,7 +441,18 @@ export default function BuildDiagramWorkspace() {
       const feedCount = electricalPlan.outputs.reduce((sum, output) => sum + output.recommendedFeedCount, 0)
       const fuseRatings = [...new Set(electricalPlan.outputs.flatMap((output) => output.injections.map((injection) => injection.fuse.ratingMa)).filter((value): value is number => !!value))]
       lines.push({ id: 'fuses', quantity: String(feedCount), label: `${fuseRatings.map(formatCurrentMa).join(' / ') || 'Rated'} branch fuse` })
-      lines.push({ id: 'power-output-capacitors', quantity: String(feedCount), label: '1000uF 6.3 V low-ESR electrolytic capacitor' })
+      // One bulk capacitor per feed, rated for that output's own rail.
+      const feedsByRail = new Map<number, number>()
+      for (const output of electricalPlan.outputs) feedsByRail.set(output.nominalVoltage, (feedsByRail.get(output.nominalVoltage) ?? 0) + output.recommendedFeedCount)
+      for (const [volts, count] of [...feedsByRail].sort(([a], [b]) => a - b)) {
+        const capacitor = injectionCapacitorFor(volts)
+        lines.push({
+          id: feedsByRail.size > 1 ? `power-output-capacitors-${volts}v` : 'power-output-capacitors',
+          quantity: String(count),
+          label: capacitor ? `${capacitor.rating.replace('µ', 'u')} low-ESR electrolytic capacitor` : `1000uF low-ESR electrolytic capacitor rated for at least ${volts * 2} V`,
+          ...(capacitor ? {} : { pending: true }),
+        })
+      }
       for (const [linkPartId, count] of linkCounts) {
         const link = partById(linkPartId)
         if (!link?.pixelDataExtender) continue
@@ -463,7 +475,7 @@ export default function BuildDiagramWorkspace() {
           quantity: '1',
           label: supply.converter
             ? `${supply.converter.label} · ${formatCurrentMa(supply.converter.deratedCurrentMa)} at 40 °C`
-            : `5 V · ${formatCurrentMa(supply.recommendedCurrentMa)} / ${formatWattage(supply.recommendedWattage)} PSU`,
+            : `${supply.voltage} V · ${formatCurrentMa(supply.recommendedCurrentMa)} / ${formatWattage(supply.recommendedWattage)} PSU`,
         })
         fuseBlockAllocations(supply.injectionIds.length).forEach((block, index) => {
           lines.push({
@@ -1168,11 +1180,11 @@ export default function BuildDiagramWorkspace() {
                     )}
                     {electricalPlan.totals.supplies.map((supply, index) => (
                       <li key={supply.id}>
-                        {supply.converter ? `Converter ${index + 1}: ${supply.converter.label}, ${formatCurrentMa(supply.converter.deratedCurrentMa)} at 40 °C` : `PSU ${index + 1}: ${electricalPlan.totals?.nominalVoltage} V, at least ${formatCurrentMa(supply.recommendedCurrentMa)} / ${formatWattage(supply.recommendedWattage)} continuous`}
+                        {supply.converter ? `Converter ${index + 1}: ${supply.converter.label}, ${formatCurrentMa(supply.converter.deratedCurrentMa)} at 40 °C` : `PSU ${index + 1}: ${supply.voltage} V, at least ${formatCurrentMa(supply.recommendedCurrentMa)} / ${formatWattage(supply.recommendedWattage)} continuous`}
                         {' '}for {supply.outputTitles.join(', ')} ({electricalPlan.totals?.headroomPercent}% headroom)
                       </li>
                     ))}
-                    {electricalPlan.totals.supplies.length > 1 && <li>Keep separate {electricalPlan.totals.supplies.some((supply) => supply.converter) ? 'converter' : 'PSU'} +5 V zones isolated; join grounds for the shared controller data reference.</li>}
+                    {electricalPlan.totals.supplies.length > 1 && <li>Keep the positive rails of separate {electricalPlan.totals.supplies.every((supply) => supply.converter) ? 'converter' : electricalPlan.totals.supplies.some((supply) => supply.converter) ? 'supply' : 'PSU'} zones isolated; join grounds for the shared controller data reference.</li>}
                     {electricalPlan.controllerPowerPath && <li>Controller branch: {electricalPlan.controllerPowerPath}</li>}
                   </ul>
                 )}
@@ -1188,13 +1200,13 @@ export default function BuildDiagramWorkspace() {
                       </div>
                       <ul className={styles.flatList}>
                         {output.operatingCurrentCapMa != null && <li>Configured FastLED running limit: {formatCurrentMa(output.operatingCurrentCapMa)} (does not reduce the hardware)</li>}
-                        <li>Power feeds: {output.recommendedFeedCount} individually fused feeds from the assigned {electricalPlan.totals?.supplies.some((supply) => supply.converter) ? 'converter distribution zone' : 'PSU distribution zone'}</li>
+                        <li>Power feeds: {output.recommendedFeedCount} individually fused feeds from the assigned {electricalPlan.totals?.supplies.some((supply) => supply.converter && supply.outputIds.includes(output.itemId)) ? 'converter distribution zone' : 'PSU distribution zone'}</li>
                         {output.injections.map((injection) => (
                           <li key={injection.id}>
                             {injection.role} @ {injectionLocation(injection)}: {formatCurrentMa(injection.designCurrentMa)} / {injection.pixelCount} px,
                             {' '}{injection.conductor ? `AWG ${injection.conductor.awg}` : 'wire unresolved'},
                             {' '}{injection.fuse.ratingMa ? `${formatCurrentMa(injection.fuse.ratingMa)} fuse` : 'fuse unresolved'},
-                            {' '}{injection.supplyId?.replace('supply-', electricalPlan.totals?.supplies.some((supply) => supply.converter) ? 'Converter ' : 'PSU ') ?? `${electricalPlan.totals?.supplies.some((supply) => supply.converter) ? 'Converter' : 'PSU'} unresolved`}
+                            {' '}{injection.supplyId?.replace('supply-', electricalPlan.totals?.supplies.find((supply) => supply.id === injection.supplyId)?.converter ? 'Converter ' : 'PSU ') ?? 'Supply zone unresolved'}
                           </li>
                         ))}
                         <li>Output supply budget: {formatCurrentMa(output.recommendedSupplyCurrentMa)} @ {output.nominalVoltage} V ({formatWattage(output.recommendedSupplyWattage)})</li>
@@ -1477,7 +1489,7 @@ export default function BuildDiagramWorkspace() {
                 ? `${supply.converter.label} · ${formatCurrentMa(supply.converter.deratedCurrentMa)} at 40 °C · ${supply.outputTitles.join(', ')}`
                 : supply.ownedSupply
                   ? `${supply.ownedSupply.title} · ${supply.ownedSupply.voltage} V ${formatCurrentMa(supply.ownedSupply.ratedCurrentMa)} · ${supply.outputTitles.join(', ')}`
-                  : `5 V · ${formatCurrentMa(supply.recommendedCurrentMa)} / ${formatWattage(supply.recommendedWattage)} · ${supply.outputTitles.join(', ')}`,
+                  : `${supply.voltage} V · ${formatCurrentMa(supply.recommendedCurrentMa)} / ${formatWattage(supply.recommendedWattage)} · ${supply.outputTitles.join(', ')}`,
             })),
             ] : []),
           ] : []}

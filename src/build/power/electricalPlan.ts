@@ -1,6 +1,7 @@
 import type { PhysicalBoardProfile } from '../boards/boardProfiles'
 import type { BuildProfile } from '../buildProfile'
-import type { HardwareManifest } from '../hardwareManifest'
+import type { HardwareManifest, HardwareManifestItem } from '../hardwareManifest'
+import { railConverterFor } from './ledRailSource'
 import {
   DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT,
   ELECTRICAL_RULESET_VERSION,
@@ -545,12 +546,19 @@ function pdTriggerWarnings(
   return issues
 }
 
-function planRailConverter(
+/**
+ * The LED-rail converters on the bench, one context for each model. Each makes
+ * one rail, and an output takes the one that makes its voltage
+ * (`railConverterFor`), so a 5 V and a 12 V converter can share a build. Two
+ * models that make the same voltage are refused: the zones on that rail would
+ * not share one input range and current rating.
+ */
+function planRailConverters(
   manifest: HardwareManifest,
   blockers: ElectricalPlanIssue[],
   warnings: ElectricalPlanIssue[],
   batterySource?: Extract<PlanSource, { kind: 'battery' }>,
-): RailConverterContext | undefined {
+): RailConverterContext[] {
   const explicitItems = manifest.primaryItems.filter((item) =>
     item.kind === 'power-converter' && item.facts.role === 'led-rail')
   const batteryOutput = manifest.primaryItems.find((item) => {
@@ -558,19 +566,9 @@ function planRailConverter(
     return Boolean(batteryModuleSpec(item.facts.partId)?.output)
   })
   const items = explicitItems.length > 0 ? explicitItems : batteryOutput ? [batteryOutput] : []
-  if (items.length === 0) return undefined
+  if (items.length === 0) return []
 
-  const partIds = [...new Set(items.map((item) => String(item.facts.partId ?? '')))]
-  if (partIds.length > 1) {
-    blockers.push({
-      id: 'rail-converter-part-types',
-      severity: 'blocking',
-      title: 'LED rail conversion',
-      detail: 'The plan contains different rail-converter models. Use one model so every generated zone has the same output voltage, input range and current rating.',
-    })
-  }
-  const item = items[0]
-  const module = item.kind === 'battery-module'
+  const moduleFor = (item: HardwareManifestItem) => item.kind === 'battery-module'
     ? (() => {
         const partId = String(item.facts.partId ?? '')
         const spec = batteryModuleSpec(partId)
@@ -578,7 +576,26 @@ function planRailConverter(
         return converter ? { partId, label: partById(partId)?.label ?? item.title, spec: converter } : undefined
       })()
     : powerConverterModuleFor(item.facts.partId)
-  if (!module || module.spec.role !== 'led-rail') return undefined
+  // The first item of each model stands for it.
+  const models = new Map<string, { item: HardwareManifestItem; module: PowerConverterModule }>()
+  for (const item of items) {
+    const module = moduleFor(item)
+    if (!module || module.spec.role !== 'led-rail' || models.has(module.partId)) continue
+    models.set(module.partId, { item, module })
+  }
+  const byRail = new Map<number, PowerConverterModule[]>()
+  for (const { module } of models.values()) {
+    byRail.set(module.spec.outputSetV, [...(byRail.get(module.spec.outputSetV) ?? []), module])
+  }
+  for (const [volts, modules] of byRail) {
+    if (modules.length < 2) continue
+    blockers.push({
+      id: 'rail-converter-part-types',
+      severity: 'blocking',
+      title: 'LED rail conversion',
+      detail: `${modules.map((module) => module.label).join(' and ')} both make the ${volts} V LED rail. Use one model for each rail so every zone on it has the same input range and current rating.`,
+    })
+  }
   const sourceVoltages = [...new Set(items.map((candidate) => Number(candidate.facts.sourceVoltage)))]
   if (!batterySource && sourceVoltages.length > 1) {
     blockers.push({
@@ -589,7 +606,7 @@ function planRailConverter(
     })
   }
   for (const candidate of items) {
-    const candidateModule = candidate.kind === 'battery-module' ? module : powerConverterModuleFor(candidate.facts.partId)
+    const candidateModule = moduleFor(candidate)
     if (!candidateModule) continue
     if (batterySource) {
       for (const issue of sourceWindowIssues(candidate.id, candidateModule.label, candidateModule.spec, batterySource)) {
@@ -607,15 +624,17 @@ function planRailConverter(
       })
     }
   }
-  const source: PlanSource = batterySource ?? { kind: 'fixed', voltage: Number(item.facts.sourceVoltage) }
-  return {
-    itemId: item.id,
-    module,
-    sourceVoltage: planSourceSizingVoltage(source),
-    deratedCurrentMa: deratedCurrentMa(module.spec),
-    source,
-    integrated: item.kind === 'battery-module',
-  }
+  return [...models.values()].map(({ item, module }) => {
+    const source: PlanSource = batterySource ?? { kind: 'fixed', voltage: Number(item.facts.sourceVoltage) }
+    return {
+      itemId: item.id,
+      module,
+      sourceVoltage: planSourceSizingVoltage(source),
+      deratedCurrentMa: deratedCurrentMa(module.spec),
+      source,
+      integrated: item.kind === 'battery-module',
+    }
+  })
 }
 
 /** A rail converter's own output limit, the ceiling of every zone it makes. */
@@ -672,11 +691,14 @@ function groupSupplies(
   outputs: OutputElectricalPlan[],
   blockers: ElectricalPlanIssue[],
   warnings: ElectricalPlanIssue[],
-  railConverter: RailConverterContext | undefined,
+  converterFor: (output: OutputElectricalPlan) => RailConverterContext | undefined,
   ownedSupplies: ReadonlyMap<string, OwnedSupplyPlan>,
 ): SupplyRecommendation[] {
   const supplies: SupplyRecommendation[] = []
+  // The converter making each zone, or none for a zone on a supply directly.
+  const zoneConverters = new Map<SupplyRecommendation, RailConverterContext | undefined>()
   const newZone = (output: OutputElectricalPlan): SupplyRecommendation => {
+    const railConverter = converterFor(output)
     const ownedSupply = output.supplyItemId ? ownedSupplies.get(output.supplyItemId) : undefined
     const ceilingMa = railConverter ? railConverterCeilingMa(railConverter) : supplyCeilingMa({ ownedSupply })
     const supply: SupplyRecommendation = {
@@ -693,9 +715,11 @@ function groupSupplies(
       trunk: { designCurrentMa: 0, sizingCurrentMa: 0, oneWayLengthMm: DEFAULT_TRUNK_LENGTH_MM, mainFuse: { minimumLoadRatingMa: 0, maximumProtectiveRatingMa: 0 } },
     }
     supplies.push(supply)
+    zoneConverters.set(supply, railConverter)
     return supply
   }
   const assign = (supply: SupplyRecommendation, output: OutputElectricalPlan, injection: PowerInjectionPlan) => {
+    const railConverter = zoneConverters.get(supply)
     supply.designCurrentMa += injection.designCurrentMa
     supply.recommendedCurrentMa = railConverter
       ? railConverter.deratedCurrentMa
@@ -707,6 +731,7 @@ function groupSupplies(
     injection.supplyId = supply.id
   }
   for (const output of outputs) {
+    const railConverter = converterFor(output)
     // A converter zone is packed to the converter's derated output and a
     // recommended zone to the largest common supply. The user's own supply is
     // one physical zone, whatever it carries.
@@ -718,6 +743,7 @@ function groupSupplies(
     const zoneVoltage = railConverter ? railConverter.module.spec.outputSetV : output.nominalVoltage
     const ownZone = (candidate: SupplyRecommendation) => candidate.ownedSupply?.itemId === output.supplyItemId
       && candidate.voltage === zoneVoltage
+      && zoneConverters.get(candidate)?.itemId === railConverter?.itemId
     const whole = supplies.find((candidate) => ownZone(candidate) && zoneAccepts(candidate.designCurrentMa, outputMa, groupCeilingMa))
       ?? (zoneAccepts(0, outputMa, groupCeilingMa) ? newZone(output) : undefined)
     if (whole) {
@@ -773,6 +799,7 @@ function groupSupplies(
   for (const supply of supplies) {
     const ceilingMa = supply.ceilingMa ?? null
     supply.trunk = planTrunk(supply.designCurrentMa, sizingCurrentMa(supply.designCurrentMa, ceilingMa), supply.voltage)
+    const railConverter = zoneConverters.get(supply)
     if (railConverter) {
       // Size the input from the headroom-adjusted load, held to the
       // converter's own output limit when it has one: a limited converter
@@ -1062,9 +1089,10 @@ export function calculateElectricalPlan(
     })
   }
 
-  const railConverter = planRailConverter(manifest, blockers, warnings, batterySource)
+  const railConverters = planRailConverters(manifest, blockers, warnings, batterySource)
   const outputItems = manifest.primaryItems.filter((item) => item.kind === 'matrix-output')
   const outputPlans: OutputElectricalPlan[] = []
+  const outputConverters = new Map<string, RailConverterContext>()
   const ownedSupplies = ownedSupplyPlans(manifest)
 
   for (const item of outputItems) {
@@ -1073,18 +1101,27 @@ export function calculateElectricalPlan(
     // The manifest's `nominalVoltage` is the output's resolved rail, a Custom output's choice included.
     const draw = ledFullWhiteDraw(item.facts.chipset ?? 'WS2812B', item.facts.form, item.facts.ledPartId, item.facts.nominalVoltage)
     const nominalVoltage = draw.volts
-    // A rail converter makes the LED rail itself; the supply then sits
-    // upstream of it, so the output is not drawn on the supply directly.
-    const ownedSupply = railConverter ? undefined : ownedSupplies.get(String(item.facts.supplyItemId ?? ''))
-    // The rail converter makes one rail. A 12 V strip on its 5 V output stays
-    // dark; a 5 V strip on a 12 V output burns out.
-    const railVolts = railConverter?.module.spec.outputSetV
-    if (railConverter && railVolts !== nominalVoltage) {
+    // The converter that makes this output's rail, or none: then the output
+    // sits on its own supply directly (ledRailSource.ts). Behind a converter
+    // the supply sits upstream of it, so the output is not drawn on it.
+    const namedSupply = ownedSupplies.get(String(item.facts.supplyItemId ?? ''))
+    const railConverter = railConverterFor(
+      nominalVoltage,
+      railConverters.map((converter) => ({ converter, outputV: converter.module.spec.outputSetV, sourceV: converter.sourceVoltage })),
+      batterySource ? undefined : namedSupply?.voltage,
+    )?.converter
+    if (railConverter) outputConverters.set(item.id, railConverter)
+    const ownedSupply = railConverter ? undefined : namedSupply
+    // A battery build has no supply to put an output on directly, so an
+    // output no converter makes the rail for has nothing to run from.
+    if (!railConverter && batterySource && railConverters.length > 0) {
+      const rails = [...new Set(railConverters.map((converter) => converter.module.spec.outputSetV))]
+      const railVolts = Math.max(...rails)
       blockers.push({
         id: `${item.id}:rail-voltage`,
         severity: 'blocking',
         title: item.title,
-        detail: `${item.title} runs from ${nominalVoltage} V, and the ${railConverter.module.label} makes a ${railVolts} V LED rail. ${nominalVoltage > (railVolts ?? 0) ? 'The LEDs will not light.' : 'That voltage can damage the LEDs.'} Power it from a ${nominalVoltage} V supply without the converter, or use LEDs made for ${railVolts} V.`,
+        detail: `${item.title} runs from ${nominalVoltage} V, and the converters on the battery make ${rails.map((volts) => `${volts} V`).join(' and ')}. ${nominalVoltage > railVolts ? 'The LEDs will not light.' : 'That voltage can damage the LEDs.'} Add a converter that makes ${nominalVoltage} V, or use LEDs made for ${rails.map((volts) => `${volts} V`).join(' or ')}.`,
       })
     }
     if (ownedSupply && ownedSupply.voltage !== nominalVoltage) {
@@ -1154,6 +1191,20 @@ export function calculateElectricalPlan(
     })
   }
 
+  // A converter no output takes makes a rail nothing runs from.
+  for (const converter of railConverters) {
+    if (outputPlans.length === 0 || [...outputConverters.values()].includes(converter)) continue
+    warnings.push({
+      id: `${converter.itemId}:rail-unused`,
+      severity: 'warning',
+      title: converter.module.label,
+      detail: `The ${converter.module.label} makes a ${converter.module.spec.outputSetV} V LED rail, and no LED output runs from ${converter.module.spec.outputSetV} V. Remove it, or check each output's LED voltage.`,
+    })
+  }
+  // Rail converters share one upstream source (a blocker says so otherwise),
+  // so the first stands for it in the checks against that source.
+  const railConverter = railConverters[0]
+
   const controllerSupply = planControllerSupply(manifest, exactBoard, blockers, warnings, batterySource)
   if (!batterySource && controllerSupply && railConverter && controllerSupply.sourceVoltage !== railConverter.sourceVoltage) {
     blockers.push({
@@ -1168,7 +1219,7 @@ export function calculateElectricalPlan(
   // DC source. Each converter zone's ceiling is the converter; the supply is
   // checked against the source voltage and the converters' combined draw.
   const upstreamSupplies = railConverter && !batterySource
-    ? [...new Set(outputItems.map((item) => String(item.facts.supplyItemId ?? '')))]
+    ? [...new Set(outputItems.filter((item) => outputConverters.has(item.id)).map((item) => String(item.facts.supplyItemId ?? '')))]
         .map((id) => ownedSupplies.get(id))
         .filter((supply): supply is OwnedSupplyPlan => Boolean(supply))
     : []
@@ -1187,7 +1238,7 @@ export function calculateElectricalPlan(
     ? (() => {
       const nominalVoltage = outputPlans[0].nominalVoltage
       const designCurrentMa = outputPlans.reduce((sum, plan) => sum + plan.designCurrentMa, 0)
-      const supplies = groupSupplies(outputPlans, blockers, warnings, railConverter, ownedSupplies)
+      const supplies = groupSupplies(outputPlans, blockers, warnings, (output) => outputConverters.get(output.itemId), ownedSupplies)
       if (controllerSupply && !railConverter && !batterySource) {
         shareLedSupplyWithController(controllerSupply, supplies, warnings)
       }
@@ -1203,7 +1254,7 @@ export function calculateElectricalPlan(
         + (railConverter && controllerSupply && controllerSupply.sourceVoltage === railConverter.sourceVoltage
           ? controllerSupply.inputCurrentMa
           : 0)
-      const source = railConverter && !batterySource
+      const source = railConverter && !batterySource && supplies.some((supply) => supply.converter)
         ? {
             voltage: railConverter.sourceVoltage,
             designCurrentMa: sourceInputCurrentMa,
@@ -1229,12 +1280,21 @@ export function calculateElectricalPlan(
     : undefined
 
   const source = totals?.source
-  if (source?.ownedSupply && source.ownedSupply.voltage === source.voltage && source.designCurrentMa > source.ownedSupply.ratedCurrentMa) {
+  // LEDs straight on the converters' own supply draw from it beside them: a
+  // 24 V strip on the supply that also feeds a 24 V to 5 V converter.
+  const directOnSource = source?.ownedSupply
+    ? (totals?.supplies ?? []).filter((supply) => !supply.converter && supply.ownedSupply?.itemId === source.ownedSupply!.itemId)
+    : []
+  const sourceDrawMa = (source?.designCurrentMa ?? 0) + directOnSource.reduce((sum, supply) => sum + supply.designCurrentMa, 0)
+  if (source?.ownedSupply && source.ownedSupply.voltage === source.voltage && sourceDrawMa > source.ownedSupply.ratedCurrentMa) {
+    const loads = directOnSource.length > 0
+      ? `The converters and ${directOnSource.flatMap((supply) => supply.outputTitles).join(', ')} draw`
+      : 'The converters draw'
     warnings.push({
       id: `${source.ownedSupply.itemId}:source-undersized`,
       severity: 'warning',
       title: source.ownedSupply.title,
-      detail: `The converters draw up to ${formatRuleCurrent(source.designCurrentMa)} from ${source.ownedSupply.title}, which is rated ${formatRuleCurrent(source.ownedSupply.ratedCurrentMa)}. Use a ${source.voltage} V ${formatRuleCurrent(source.recommendedCurrentMa)} supply, or lower the power cap so the converters stay inside it.`,
+      detail: `${loads} up to ${formatRuleCurrent(sourceDrawMa)} from ${source.ownedSupply.title}, which is rated ${formatRuleCurrent(source.ownedSupply.ratedCurrentMa)}. Use a ${source.voltage} V ${formatRuleCurrent(recommendedSupplyCurrentMaForSource(sourceDrawMa))} supply, or lower the power cap so the LEDs stay inside it.`,
     })
   }
 
@@ -1313,6 +1373,11 @@ export function calculateElectricalPlan(
       batteryOutput && batteryOutput.itemId === batteryProtection.itemId ? batteryOutput.spec.output?.terminals ?? [] : [],
     ).protectedNegative ?? 'P-'
     : 'P-'
+  // The converters the zones are made from: every one on the bench before any
+  // output exists, so the advice is there while the build is laid out.
+  const zoneConverters = outputPlans.length > 0
+    ? railConverters.filter((converter) => [...outputConverters.values()].includes(converter))
+    : railConverters
   const recommendations = [
     controllerSupply
       ? `Power the controller from the ${controllerSupply.label} into its ${controllerSupply.powerInPinLabel ?? '5 V input'} pin; do not route LED load through the controller board.`
@@ -1320,18 +1385,22 @@ export function calculateElectricalPlan(
         ? `Power the controller from the ${batteryResult.battery.output.label}'s 5 V output; do not route LED load through the controller board.`
       : boardPower?.recommendation ?? 'Power the controller through its USB-C connector; do not route LED load through the controller board.',
     ...(controllerSupply ? controllerSupplyRecommendations(controllerSupply, exactBoard?.hasUsb !== false) : []),
-    ...(railConverter ? [
-      `Use one ${railConverter.module.label} per ${railConverter.module.spec.outputSetV} V distribution zone; never parallel converter outputs.`,
-      `At ${ENCLOSURE_AMBIENT_C} °C, plan each ${railConverter.module.label} for no more than ${formatRuleCurrent(railConverter.deratedCurrentMa)} continuous output.`,
-      ...(railConverter.module.spec.isolated
-        ? [batterySource
-            ? 'Bond each isolated converter output -V to common ground at its fuse block. Bond FG to a metal enclosure; battery power has no protective earth.'
-            : 'Bond every isolated converter output -V to the common ground at its fuse-block distribution point; connect FG to protective earth or the metal enclosure.']
-        : [batterySource
-            ? `Connect every converter input and output negative to the protected ${batteryProtectedNegative} common-negative net.`
-            : 'Join each converter IN- and OUT- to the supply negative and the common LED ground.']),
-      `Set each converter to ${railConverter.module.spec.outputSetV} V with a meter before connecting LEDs, and keep its perforated case uncovered with airflow.`,
-    ] : []),
+    ...zoneConverters.flatMap((converter) => [
+      `Use one ${converter.module.label} per ${converter.module.spec.outputSetV} V distribution zone; never parallel converter outputs.`,
+      `At ${ENCLOSURE_AMBIENT_C} °C, plan each ${converter.module.label} for no more than ${formatRuleCurrent(converter.deratedCurrentMa)} continuous output.`,
+    ]),
+    ...(zoneConverters.some((converter) => converter.module.spec.isolated)
+      ? [batterySource
+          ? 'Bond each isolated converter output -V to common ground at its fuse block. Bond FG to a metal enclosure; battery power has no protective earth.'
+          : 'Bond every isolated converter output -V to the common ground at its fuse-block distribution point; connect FG to protective earth or the metal enclosure.']
+      : []),
+    ...(zoneConverters.some((converter) => !converter.module.spec.isolated)
+      ? [batterySource
+          ? `Connect every converter input and output negative to the protected ${batteryProtectedNegative} common-negative net.`
+          : 'Join each converter IN- and OUT- to the supply negative and the common LED ground.']
+      : []),
+    ...zoneConverters.map((converter) =>
+      `Set each ${zoneConverters.length > 1 ? converter.module.label : 'converter'} to ${converter.module.spec.outputSetV} V with a meter before connecting LEDs, and keep its perforated case uncovered with airflow.`),
     ...(levelShifted ? [
       'Join controller, microphone, level shifter, supply, and LED grounds at the common distribution ground.',
       'Use one level-shifter channel and one 330 ohm series resistor for each LED data route.',
@@ -1388,8 +1457,8 @@ export function calculateElectricalPlan(
     "Full-white load per LED follows its chipset (60 mA for a 5 V RGB LED, 25 mA for a 12 V WS2815 pixel, 60 mA for a 12 V WS2811 pixel of three LEDs) or a named product's own datasheet maximum. Wiring and protection carry that load, or the rating of the supply or current-limited converter feeding it when that is lower; a configured firmware cap does not reduce any recommendation.",
     `${DEFAULT_LED_DENSITY_PER_METER} LEDs/m is assumed when an output names no LED product; ${DEFAULT_FEED_CABLE_LENGTH_MM} mm one-way copper feeds are used throughout.`,
     `Start and end feeds are limited to ${formatRuleCurrent(MAX_END_FEED_CURRENT_MA)}; centre feeds may carry up to ${formatRuleCurrent(MAX_CENTER_FEED_CURRENT_MA)} before splitting in both directions.`,
-    railConverter
-      ? `Supply groups are packed from uncapped full-white loads into ${railConverter.module.label} converters at ${ENCLOSURE_AMBIENT_C} °C with ${DEFAULT_SUPPLY_HEADROOM_PERCENT}% headroom; a feed larger than one zone is split across isolated converters, and separate converter outputs must not be paralleled.`
+    zoneConverters.length > 0
+      ? `Supply groups are packed from uncapped full-white loads into ${zoneConverters.map((converter) => converter.module.label).join(' and ')} converters at ${ENCLOSURE_AMBIENT_C} °C with ${DEFAULT_SUPPLY_HEADROOM_PERCENT}% headroom; a feed larger than one zone is split across isolated converters, and separate converter outputs must not be paralleled.`
       : `Supply groups are packed from uncapped full-white loads, up to approximately ${formatRuleCurrent(MAX_RECOMMENDED_SUPPLY_CURRENT_MA)} continuous each; a supply you entered is one zone whatever it carries; positive rails from separate PSU zones must not be paralleled.`,
     `Supply sizing targets ${DEFAULT_SUPPLY_HEADROOM_PERCENT}% headroom, then rounds up to whole-amp sizes up to 10 A and 10 A sizes above that.`,
     `Branch conductor voltage drop is limited to ${DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT}% of the rail (${(railVoltages.length > 0 ? railVoltages : [5]).map((volts) => `${(volts * DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT) / 100} V at ${volts} V`).join(', ')}) over the complete ${DEFAULT_FEED_CABLE_LENGTH_MM} mm one-way feed circuit.`,

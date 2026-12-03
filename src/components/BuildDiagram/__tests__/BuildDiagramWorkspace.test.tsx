@@ -1506,7 +1506,7 @@ describe('BuildDiagramWorkspace', () => {
     expect(getByText('Power feeds: 26 individually fused feeds from the assigned PSU distribution zone')).toBeTruthy()
     expect(getByText((_, node) => node?.tagName === 'LI' && (node.textContent?.startsWith('PSU 4: 5 V, at least') ?? false))).toBeTruthy()
     expect(getAllByText((_, node) => node?.textContent?.includes('PSU ZONE 4') ?? false).length).toBeGreaterThan(0)
-    expect(getByText('Keep separate PSU +5 V zones isolated; join grounds for the shared controller data reference.')).toBeTruthy()
+    expect(getByText('Keep the positive rails of separate PSU zones isolated; join grounds for the shared controller data reference.')).toBeTruthy()
   })
 
   it('uses additional fixed fuse blocks and one electrolytic per feed when a PSU zone exceeds twelve circuits', () => {

@@ -20,7 +20,7 @@ export function fixtureLinkLabel(
   if (nodeType === 'PowerConverter') {
     const module = powerConverterModuleFor(properties.partId)
     return module && converterRoleFor(module.spec, properties.feeds) === 'led-rail'
-      ? `DC source through the ${partLabel} to the 5 V LED rail`
+      ? `DC source through the ${partLabel} to the ${module.spec.outputSetV} V LED rail`
       : `5 V from the ${partLabel} into the board`
   }
   return `Board ${fixtureBus(nodeType, properties)} out to the ${partLabel}`

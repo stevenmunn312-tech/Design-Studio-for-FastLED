@@ -306,13 +306,12 @@ describe('an LED rail converter that does not make 5 V', () => {
     expect(advice).not.toMatch(/5 V distribution zone/)
   })
 
-  it('blocks a 5 V strip on its 12 V rail', () => {
+  it('never puts a 5 V strip on its 12 V rail', () => {
     registerParts([converter()], 'downloaded')
     const five = node('out', 'MatrixOutput', { ...stampLedProduct({ form: 'strip', ledCount: 60 }, 'ws2812b-strip')!, dataPin: 14 })
     const { plan } = planFor([five, node('dc', 'PowerConverter', { partId: CONVERTER, sourceVoltage: 24 })])
-    expect(plan.blockers).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'output:out:rail-voltage', detail: expect.stringMatching(/makes a 12 V LED rail. That voltage can damage the LEDs/) }),
-    ]))
+    expect(plan.totals!.supplies.map((supply) => [supply.voltage, Boolean(supply.converter)])).toEqual([[5, false]])
+    expect(plan.warnings.map((issue) => issue.id)).toContain('power-converter:dc:rail-unused')
   })
 })
 

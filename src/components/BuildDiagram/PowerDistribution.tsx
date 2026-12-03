@@ -427,7 +427,7 @@ export function PowerDistributionSections({ plan, bands, shadowFilter }: {
         <text x="42" y="32" className={styles.physicalPowerLabel}>{supply.converter?.integrated ? 'PACK OUTPUT' : supply.converter ? 'CONVERTER' : 'PSU'} ZONE {supplyIndex + 1} · {supply.converter ? supply.converter.label : supply.ownedSupply ? supply.ownedSupply.title.toUpperCase() : 'RECOMMENDED POWER SUPPLY'}</text>
         <text data-psu-recommendation={supply.recommendedCurrentMa} data-owned-supply={supply.ownedSupply?.itemId} x="42" y="58" className={styles.physicalPowerValue}>
           {supply.converter
-            ? `${supply.converter.source.kind === 'battery' ? `${supply.converter.source.minV}-${supply.converter.source.ceilingV} V BATT` : `${supply.converter.sourceVoltage} V IN`} · 5 V OUT · ${formatAmps(supply.converter.deratedCurrentMa)} AT 40 °C`
+            ? `${supply.converter.source.kind === 'battery' ? `${supply.converter.source.minV}-${supply.converter.source.ceilingV} V BATT` : `${supply.converter.sourceVoltage} V IN`} · ${supply.converter.outputVoltage} V OUT · ${formatAmps(supply.converter.deratedCurrentMa)} AT 40 °C`
             : supply.ownedSupply
               ? `${catalogueSupply ? catalogueSupply.label.toUpperCase() : 'YOUR SUPPLY'} ${supply.ownedSupply.voltage} V · ${formatAmps(supply.ownedSupply.ratedCurrentMa)} · ${supply.ownedSupply.wattage} W · FULL WHITE ${formatAmps(supply.designCurrentMa)}`
               : `${supply.voltage} V · ${formatAmps(supply.recommendedCurrentMa)} · ${supply.recommendedWattage} W${supply.controllerInputMa ? ' · INCLUDES CONTROLLER BUCK' : ''}`}

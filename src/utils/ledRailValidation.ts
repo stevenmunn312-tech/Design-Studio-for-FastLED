@@ -6,7 +6,9 @@
 
 import type { StudioNode } from '../state/graphStore'
 import { powerSupplies, powerSupplyName, powerSupplyRating, supplyForLoad } from '../state/peripherals/powerSupply'
-import { converterRoleFor, powerConverterModuleFor } from '../state/peripherals/powerConverter'
+import { DEFAULT_SOURCE_VOLTAGE, converterRoleFor, powerConverterModuleFor } from '../state/peripherals/powerConverter'
+import { converterSourceFor } from '../state/peripherals/pdTrigger'
+import { railConverterFor } from '../build/power/ledRailSource'
 import { ledProductOf } from '../state/output/ledProduct'
 import { ledSupplyVolts } from '../build/controllerSettings'
 import type { GraphDiagnostic } from './validateGraph'
@@ -22,16 +24,24 @@ function consequence(needed: number, given: number): string {
 
 /**
  * The converters on the bench that make an LED rail, with the voltage they
- * make. A controller buck (an LM2596 powering the board) makes no LED rail.
+ * make and the source they take: a single PD trigger's, else the typed one, as
+ * the manifest reads it. A controller buck (an LM2596 powering the board)
+ * makes no LED rail.
  */
-function ledRailConverters(nodes: readonly StudioNode[]): Array<{ node: StudioNode; label: string; outputV: number }> {
+function ledRailConverters(nodes: readonly StudioNode[]): Array<{ node: StudioNode; label: string; outputV: number; sourceV: number }> {
+  const upstream = converterSourceFor(nodes)
   return nodes.flatMap((node) => {
     if (node.data.nodeType !== 'PowerConverter') return []
     const props = node.data.properties as Record<string, unknown>
     const module = powerConverterModuleFor(props.partId)
     if (!module || converterRoleFor(module.spec, props.feeds) !== 'led-rail') return []
-    return [{ node, label: module.label, outputV: module.spec.outputSetV }]
+    const sourceV = upstream.kind === 'pd-trigger' ? upstream.voltage : Number(props.sourceVoltage ?? DEFAULT_SOURCE_VOLTAGE)
+    return [{ node, label: module.label, outputV: module.spec.outputSetV, sourceV }]
   })
+}
+
+function railList(converters: ReadonlyArray<{ outputV: number }>, join: string): string {
+  return [...new Set(converters.map((converter) => volts(converter.outputV)))].join(join)
 }
 
 /** The rail diagnostics for one LED output node, given every node. */
@@ -46,28 +56,43 @@ export function ledRailDiagnostics(
   const name = ledProductOf(props)?.label ?? `${label} (${String(props.chipset ?? 'WS2812B')})`
   const base = { nodeIds: [node.id], nodeLabel: label }
 
-  // A rail converter makes the LED rail itself; the user's supply then sits
-  // upstream of it, so the converter's output is what the LEDs meet.
+  // A rail converter that makes this output's voltage makes its rail, and the
+  // user's supply then sits upstream of it. Without one the output runs from
+  // its own supply directly (build/power/ledRailSource.ts).
   const converters = ledRailConverters(nodes)
-  if (converters.length > 0) {
-    const wrong = converters.find((converter) => converter.outputV !== needed)
-    if (!wrong) return []
+  const supply = powerSupplies(nodes).length > 0 ? supplyForLoad(nodes, props) : undefined
+  const rating = supply ? powerSupplyRating(supply.data.properties as Record<string, unknown>) : undefined
+  const battery = nodes.some((candidate) => candidate.data.nodeType === 'BatteryPack')
+  if (railConverterFor(needed, converters, battery ? undefined : rating?.voltage)) return []
+
+  // A battery build has no supply to run from directly: only a converter
+  // making this voltage would light these LEDs.
+  if (converters.length > 0 && battery) {
+    const nearest = converters[0]
     return [{
       ...base,
       id: `${node.id}-led-rail-converter`, severity: 'error', category: 'power',
-      title: `${name} cannot run from the ${wrong.label}`,
-      message: `${name} needs ${volts(needed)}, and the ${wrong.label} makes a ${volts(wrong.outputV)} LED rail. ${consequence(needed, wrong.outputV)}`,
-      fix: needed > wrong.outputV
-        ? `Remove the ${wrong.label} and power ${label} straight from a ${volts(needed)} supply, or choose LEDs made for ${volts(wrong.outputV)}.`
-        : `Choose LEDs made for ${volts(wrong.outputV)}, or power ${label} from a ${volts(needed)} rail.`,
+      title: `${name} cannot run from the ${nearest.label}`,
+      message: `${name} needs ${volts(needed)}, and the converters on the battery make ${railList(converters, ' and ')}. ${consequence(needed, nearest.outputV)}`,
+      fix: `Add a converter that makes ${volts(needed)}, or choose LEDs made for ${railList(converters, ' or ')}.`,
     }]
   }
 
-  const supply = powerSupplies(nodes).length > 0 ? supplyForLoad(nodes, props) : undefined
-  if (!supply) return []
-  const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
+  if (!supply || !rating) return []
   if (rating.voltage === needed) return []
   const supplyName = powerSupplyName(nodes, supply)
+  // The user may have meant a converter to make this rail: say which rails
+  // the converters do make.
+  if (converters.length > 0) {
+    return [{
+      ...base,
+      id: `${node.id}-led-rail-converter`, severity: 'error', category: 'power',
+      title: `${name} cannot run from ${supplyName}`,
+      message: `${name} needs ${volts(needed)}. ${supplyName} is a ${volts(rating.voltage)} supply, and the converters on the bench make ${railList(converters, ' and ')}. ${consequence(needed, rating.voltage)}`,
+      fix: `Power ${label} from a ${volts(needed)} supply under Powered by, add a converter that makes ${volts(needed)}, or choose LEDs made for ${railList(converters, ' or ')}.`,
+      propertyKey: 'poweredBy',
+    }]
+  }
   return [{
     ...base,
     id: `${node.id}-led-supply-voltage`, severity: 'error', category: 'power',

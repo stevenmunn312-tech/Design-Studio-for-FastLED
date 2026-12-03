@@ -1,4 +1,4 @@
-import { ledHighRailLabel } from '../../build/power/ledRail'
+import { ledHighRailLabel, railNetLabel } from '../../build/power/ledRail'
 import { useId, useRef, type CSSProperties } from 'react'
 import type { ElectricalPlanSummary } from '../../build/power/electricalPlan'
 import type { PhysicalBoardProfile } from '../../build/boards/boardProfiles'
@@ -208,6 +208,11 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
     providerWires.push({ link, path: withWireJumps(path, [...controlPaths.values(), ...providerWires.map((earlier) => routeProviderWire(providerLanes.get(earlier.link.id)!))]) })
   }
   const canvasHeight = physicalAssemblyDiagramHeight(items, plan, layers)
+  // The red power wires carry each zone's own rail: +5V, or +5V / +24V beside a 24 V zone.
+  const railLegend = [...new Set((plan.totals?.supplies ?? []).map((supply) => supply.voltage))]
+    .sort((a, b) => a - b).map(railNetLabel).join(' / ') || '+5V'
+  // Room past the 3-character '+5V' the legend was laid out for.
+  const legendShift = Math.max(0, (railLegend.length - 3) * 7)
   const viewTop = crop?.y ?? 0
   const viewHeight = crop?.height ?? canvasHeight
   const wireTooltip = useRef<WireTooltipHandle>(null)
@@ -718,8 +723,9 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
         <text x="16" y="45" className={styles.physicalLegendMeta}>{items.length + 1} graph devices · {connections.length} GPIO routes</text>
         <text x="16" y="60" className={styles.physicalLegendMeta}>{plan.ruleSetVersion}</text>
       </g>
-      <g transform={`translate(620 ${canvasHeight - 22})`}>
-        <line x1="0" y1="0" x2="28" y2="0" className={styles.powerWire} /><WireLabel x={36} y={4}>+5V</WireLabel>
+      <g transform={`translate(${620 - legendShift} ${canvasHeight - 22})`}>
+        <line x1="0" y1="0" x2="28" y2="0" className={styles.powerWire} /><WireLabel x={36} y={4}>{railLegend}</WireLabel>
+        <g transform={`translate(${legendShift} 0)`}>
         <line x1="80" y1="0" x2="108" y2="0" className={styles.groundWire} /><WireLabel x={116} y={4}>GND</WireLabel>
         <line x1="166" y1="0" x2="194" y2="0" className={styles.signalWire} /><WireLabel x={202} y={4}>SIGNAL</WireLabel>
         <g transform="translate(292 -8)">
@@ -728,6 +734,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           </g>
         </g>
         <WireLabel x={306} y={4}>SHARED NET — SEE CALLOUT</WireLabel>
+        </g>
       </g>
       </g>
       <WireTooltip ref={wireTooltip} />

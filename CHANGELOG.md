@@ -11,6 +11,12 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- A build can mix LED rails around converters. Each LED output runs from the
+  converter that makes its voltage, or straight from its own supply when none
+  does: a 24 V strip on a 24 V supply beside 5 V pixels behind a 24 V to 5 V
+  converter, or a 5 V and a 12 V converter on one 24 V source. The power plan,
+  Graph Health, BOM and Build Diagram follow, and a converter no output uses
+  is flagged.
 - Push buttons and potentiometers can come from the parts library. A Button
   reads a normally closed contact or a module with its own resistor correctly,
   and a Potentiometer with an audio (log) taper still reads as knob position.
@@ -118,6 +124,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The Build Diagram's power sheet names each zone's own rail: a converter
+  zone's output voltage, a recommended supply's voltage and the wire legend
+  no longer read 5 V on a 12 V or 24 V zone, and the parts list rates each
+  bulk capacitor for its rail instead of listing 6.3 V parts for every feed.
 - On an Arduino Uno or another 5 V board, the Build Diagram no longer adds a
   level shifter to the LED data line: the board's own pins drive 5 V data,
   through the 330 Ω resistor alone. The connection list, BOM and power plan
