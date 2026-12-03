@@ -175,7 +175,7 @@ OVERLAY_FIELDS = (
     # here, in the repository, and checked against the block spec by the
     # manifest test.
     *("microphone", "lineInput", "i2sAudio", "powerAmp", "sdCard", "rtc", "uartPlayer", "rs485", "midiDin",
-      "motionSensor", "keypad", "irReceiver", "tftPanel", "levelShifter", "ledOutput", "button", "potentiometer",
+      "motionSensor", "keypad", "irReceiver", "tftPanel", "levelShifter", "ledOutput", "button", "lamp", "potentiometer",
       "touchElectrode", "pwmLedLoad", "dmxFixture", "gpioExpander", "adcExpander", "i2cMultiplexer"),
 )
 # Each overlay-held block maps to the keys it may hold; the app's manifest
@@ -195,6 +195,9 @@ OVERLAY_BLOCKS = {
     "keypad": ("rows", "columns", "legends", "rowLabels", "columnLabels"),
     "irReceiver": ("supplyVolts", "carrierKHz"),
     "button": ("contact", "output"),
+    # A lit button's lamp. It only ever sits beside a bare-contact `button` on a
+    # ButtonBank part, a type older apps already refuse, so it needs no format bump.
+    "lamp": ("kind", "volts", "currentMa", "positivePad", "negativePad"),
     "touchElectrode": ("thresholdPercent",),
     "pwmLedLoad": ("channels", "supplyVolts", "wattsPerMeter", "channelWattsPerMeter", "cutMm", "maxRunM"),
     "dmxFixture": ("channels", "watts"),

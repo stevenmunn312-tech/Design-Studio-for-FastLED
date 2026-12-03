@@ -362,6 +362,14 @@ def test_a_plain_led_strip_or_a_touch_electrode_is_format_two(importer):
     assert "channelWattsPerMeter" in importer.OVERLAY_BLOCKS["pwmLedLoad"]
 
 
+def test_a_lit_buttons_lamp_is_carried_by_the_overlay(importer):
+    lamp = {"kind": "rated", "volts": 5, "currentMa": 5, "positivePad": "LED+", "negativePad": "LED-"}
+    assert importer.OVERLAY_BLOCKS["lamp"] == tuple(lamp)
+    assert "lamp" in importer.OVERLAY_FIELDS
+    # ButtonBank is a part type older apps already refuse, so the lamp adds no format.
+    assert importer.required_manifest_version({"button": {"contact": "no", "output": "contact"}, "lamp": lamp}) == 1
+
+
 def test_a_dmx_fixture_is_format_two(importer):
     assert importer.required_manifest_version({"dmxFixture": {"channels": [{"role": "dimmer"}]}}) == 2
     assert "dmxFixture" in importer.OVERLAY_BLOCKS
