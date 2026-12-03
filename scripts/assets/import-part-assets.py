@@ -196,7 +196,7 @@ OVERLAY_BLOCKS = {
     "irReceiver": ("supplyVolts", "carrierKHz"),
     "button": ("contact", "output"),
     "touchElectrode": ("thresholdPercent",),
-    "pwmLedLoad": ("channels", "supplyVolts", "wattsPerMeter", "cutMm", "maxRunM"),
+    "pwmLedLoad": ("channels", "supplyVolts", "wattsPerMeter", "channelWattsPerMeter", "cutMm", "maxRunM"),
     "dmxFixture": ("channels", "watts"),
     "gpioExpander": ("device", "i2cAddresses", "defaultI2cAddress"),
     "adcExpander": ("device", "i2cAddresses", "defaultI2cAddress"),

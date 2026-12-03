@@ -1,5 +1,5 @@
 import { PART_CATALOGUE, memoByCatalogue, partById, type PartPwmLedLoadSpec } from '../../build/parts/partCatalogue'
-import { pwmLedLoadIsColour } from '../../build/parts/manifest/pwmLedLoadBlock'
+import { pwmLedLoadChannelWatts, pwmLedLoadIsColour } from '../../build/parts/manifest/pwmLedLoadBlock'
 import { mosfetLoadRating } from '../../build/power/mainsBanks'
 import { powerSwitchChannelCount, powerSwitchOffersRgb, powerSwitchSpec, protectedSwitchSpec } from './powerSwitch'
 
@@ -75,10 +75,14 @@ export interface PwmLedLoad {
   /** Every channel fully on. */
   amps: number
   /**
-   * The most one channel carries. The strip's watts a metre is with every
-   * channel on, shared between them, so one channel is its share of the total.
+   * The most one channel carries: the heaviest lead's own draw when the part
+   * gives each lead's watts, else an even share of every channel on.
    */
   channelAmps: number
+  /** The lead that carries `channelAmps`, when the part gives each lead's watts and they differ. */
+  heaviestChannel: string | null
+  /** That lead's watts a metre, what a length that fits one channel is worked from. */
+  heaviestWattsPerMeter: number
 }
 
 /** The strip a Power Switch node drives, or null when it names none or one this version lacks. */
@@ -89,10 +93,22 @@ export function powerSwitchLoad(properties: Record<string, unknown>): PwmLedLoad
   const lengthM = pwmLoadLengthM(properties)
   const watts = spec.wattsPerMeter * lengthM
   const amps = watts / spec.supplyVolts
+  const each = pwmLedLoadChannelWatts(spec)
+  const heaviestWattsPerMeter = Math.max(...each)
+  const uneven = each.some((value) => value !== each[0])
   return {
     partId, label: partById(partId)?.label ?? partId, spec, lengthM,
-    volts: spec.supplyVolts, watts, amps, channelAmps: amps / spec.channels.length,
+    volts: spec.supplyVolts, watts, amps,
+    channelAmps: (heaviestWattsPerMeter * lengthM) / spec.supplyVolts,
+    heaviestChannel: uneven ? spec.channels[each.indexOf(heaviestWattsPerMeter)] : null,
+    heaviestWattsPerMeter,
   }
+}
+
+/** How a lead is named in a sentence: "its white (w) lead". */
+const CHANNEL_NAMES: Record<string, string> = { r: 'red', g: 'green', b: 'blue', w: 'white', cw: 'cool white', ww: 'warm white' }
+export function pwmChannelName(channel: string): string {
+  return `${CHANNEL_NAMES[channel] ?? channel} (${channel})`
 }
 
 export interface PwmLoadIssue {
@@ -164,11 +180,14 @@ export function pwmLoadIssues(switchPartId: unknown, load: PwmLedLoad): PwmLoadI
     })
   }
   if (rating && load.channelAmps > rating.amps) {
-    const metres = Math.floor((rating.amps * load.spec.channels.length * load.volts) / load.spec.wattsPerMeter * 10) / 10
+    const metres = Math.floor((rating.amps * load.volts) / load.heaviestWattsPerMeter * 10) / 10
+    const drawn = load.heaviestChannel
+      ? `draws ${amps(load.channelAmps)} on its ${pwmChannelName(load.heaviestChannel)} lead`
+      : `draws ${amps(load.channelAmps)} a channel`
     issues.push({
       id: 'current', blocking: true,
       title: 'The strip draws more than a channel can switch',
-      detail: `${load.lengthM} m of ${load.label} draws ${amps(load.channelAmps)} a channel at full brightness, and this board switches ${amps(rating.amps)} a channel.`,
+      detail: `${load.lengthM} m of ${load.label} ${drawn} at full brightness, and this board switches ${amps(rating.amps)} a channel.`,
       fix: `Fit ${metres} m or less on this board, or split the strip across two switch boards.`,
     })
   }

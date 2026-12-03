@@ -185,7 +185,7 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
 
 *(Done on the Power Switch.)* A plain LED strip is a part with a `pwmLedLoad`
 block: `channels` (r, g, b first, then w, or cw and ww), `supplyVolts`,
-`wattsPerMeter`, and optional `cutMm` and `maxRunM`. It is filed under
+`wattsPerMeter`, and optional `channelWattsPerMeter`, `cutMm` and `maxRunM`. It is filed under
 `PowerSwitchOutput` as an accessory, the way `levelShifter` is under
 `MatrixOutput`, is never offered as a board, and is manifest format 2. The
 node names it in `loadPartId` with the length fitted in `loadLengthM`
@@ -211,8 +211,11 @@ Not done:
   it can share a bench supply: Strip powered by (`poweredBy`, empty is its
   own supply) checks it against that supply and takes its draw off what the
   LEDs' cap gets there.
-- A strip's current is split evenly between its channels. A strip whose white
-  draws more than a colour needs watts for each channel.
+- *(Done.)* A strip's current is split evenly between its channels unless
+  the part gives `channelWattsPerMeter`: each lead's own watts, in channel
+  order, none above `wattsPerMeter` and adding up to at least it. The channel
+  check and the length that fits read the heaviest lead; the supply still
+  sees `wattsPerMeter`, every channel on.
 - `PwmDriverOutput` (PCA9685) and `DarlingtonDriverOutput` cannot name a strip.
 - One strip to a node. Two strips on one four-channel board need two nodes.
 - No strip part is published: the first needs assets.

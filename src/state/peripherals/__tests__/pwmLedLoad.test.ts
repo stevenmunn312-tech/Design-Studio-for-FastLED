@@ -179,6 +179,37 @@ describe('the strip against its switch board', () => {
     expect(issue.fix).toBe('Fit 12.5 m or less on this board, or split the strip across two switch boards.')
   })
 
+  it('judges each lead by its own watts when the part gives them', () => {
+    // A 24 V RGBW strip whose white draws 12 W/m and each colour 3.6 W/m; 19.2 W/m every channel on.
+    const uneven = strip('test-rgbw-uneven-24v', ['r', 'g', 'b', 'w'], 24, 19.2, {})
+    uneven.pwmLedLoad!.channelWattsPerMeter = [3.6, 3.6, 3.6, 12]
+    expect(validatePartManifest(uneven, 'downloaded').status).toBe('ok')
+    expect(requiredManifestVersion(uneven as unknown as Record<string, unknown>).version).toBe(2)
+    registerParts([uneven], 'downloaded')
+
+    const fits = powerSwitchLoad({ loadPartId: 'test-rgbw-uneven-24v', loadLengthM: 10 })!
+    // The supply still sees every channel on: 19.2 W/m x 10 m at 24 V.
+    expect(fits).toMatchObject({ watts: 192, amps: 8, channelAmps: 5, heaviestChannel: 'w' })
+    expect(pwmLoadIssues(FOUR_CHANNEL, fits)).toEqual([])
+
+    // 12 m: an even share would be 2.4 A a lead, but the white lead carries 6 A.
+    const [issue] = pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgbw-uneven-24v', loadLengthM: 12 })!)
+      .filter((entry) => entry.id === 'current')
+    expect(issue.detail).toContain('draws 6.0 A on its white (w) lead at full brightness')
+    // 5 A x 24 V / 12 W/m = 10 m.
+    expect(issue.fix).toBe('Fit 10 m or less on this board, or split the strip across two switch boards.')
+  })
+
+  it('refuses per-lead watts that do not agree with the strip\'s total', () => {
+    expect(pwmLedLoadBlockIssue({ channels: ['r', 'g', 'b'], wattsPerMeter: 14.4, channelWattsPerMeter: [4.8, 4.8] }))
+      .toMatch(/one figure for each channel/)
+    expect(pwmLedLoadBlockIssue({ channels: ['w'], wattsPerMeter: 5, channelWattsPerMeter: [6] }))
+      .toMatch(/no channel draws more than wattsPerMeter/)
+    expect(pwmLedLoadBlockIssue({ channels: ['cw', 'ww'], wattsPerMeter: 20, channelWattsPerMeter: [9.6, 9.6] }))
+      .toMatch(/no more than channelWattsPerMeter added up/)
+    expect(pwmLedLoadBlockIssue({ channels: ['cw', 'ww'], wattsPerMeter: 14.4, channelWattsPerMeter: [9.6, 9.6] })).toBeNull()
+  })
+
   it('warns past the run one feed lights evenly', () => {
     registerParts(ALL, 'downloaded')
     const issues = pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 8 })!)

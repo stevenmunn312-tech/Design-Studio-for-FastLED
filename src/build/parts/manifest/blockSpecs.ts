@@ -134,12 +134,15 @@ export const PART_BLOCK_SPECS = {
     })),
   }),
   // A plain (non-addressable) LED strip, the load a Power Switch dims. `wattsPerMeter` is with
-  // every channel fully on. `maxRunM` is the longest run one feed lights evenly. The order of
-  // `channels` is checked by `pwmLedLoadBlockIssue`.
+  // every channel fully on. `channelWattsPerMeter`, when the datasheet gives it, is each lead's
+  // own full draw in `channels` order, for a strip whose white draws more than a colour.
+  // `maxRunM` is the longest run one feed lights evenly. The order of `channels`, and how the
+  // two watt figures agree, are checked by `pwmLedLoadBlockIssue`.
   pwmLedLoad: obj({
     channels: arr(oneOf(...PWM_LED_LOAD_CHANNELS), 1, 5),
     supplyVolts: oneOf(...PWM_LED_LOAD_SUPPLY_VOLTS),
     wattsPerMeter: num({ min: 0.1, max: 200 }),
+    channelWattsPerMeter: opt(arr(num({ min: 0.1, max: 200 }), 1, 5)),
     cutMm: opt(num({ min: 1, max: 2000 })),
     maxRunM: opt(num({ min: 0.1, max: 50 })),
   }),

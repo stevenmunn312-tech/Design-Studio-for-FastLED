@@ -11,6 +11,9 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- A plain LED strip part can give each lead's own watts, so a strip whose
+  white draws more than a colour is checked on that lead: the switch board's
+  channel rating and the length that fits read the heaviest lead.
 - A Power Switch's plain LED strip can share a supply on the bench: choose it
   under Strip powered by. The Build Diagram and Graph Health check the strip
   against that supply, and the LEDs' default power cap leaves room for the

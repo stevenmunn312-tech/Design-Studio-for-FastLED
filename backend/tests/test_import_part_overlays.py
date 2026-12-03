@@ -358,6 +358,8 @@ def test_a_plain_led_strip_or_a_touch_electrode_is_format_two(importer):
     assert importer.required_manifest_version({"tftPanel": panel}) == 1
     assert importer.required_manifest_version({"tftPanel": {**panel, "round": True}}) == 2
     assert "pwmLedLoad" in importer.OVERLAY_BLOCKS and "touchElectrode" in importer.OVERLAY_BLOCKS
+    # A strip may give each lead its own watts; the overlay carries them through.
+    assert "channelWattsPerMeter" in importer.OVERLAY_BLOCKS["pwmLedLoad"]
 
 
 def test_a_dmx_fixture_is_format_two(importer):

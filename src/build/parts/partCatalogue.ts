@@ -185,6 +185,8 @@ export interface PartPwmLedLoadSpec {
   supplyVolts: 5 | 12 | 24
   /** With every channel fully on. */
   wattsPerMeter: number
+  /** Each lead's own full draw, in `channels` order; absent shares `wattsPerMeter` evenly. */
+  channelWattsPerMeter?: number[]
   cutMm?: number
   /** The longest run one feed lights evenly. */
   maxRunM?: number

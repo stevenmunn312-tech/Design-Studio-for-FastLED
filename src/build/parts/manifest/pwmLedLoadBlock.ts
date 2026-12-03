@@ -31,5 +31,24 @@ export function pwmLedLoadBlockIssue(block: unknown): string | null {
   if (whites.join() !== '' && whites.join() !== 'w' && whites.join() !== 'cw,ww') {
     return 'after any colour channels, the whites are w alone, or cw then ww'
   }
+  // Each lead's own watts: one for each channel, none above every channel on,
+  // and every channel on no more than all of them together.
+  if (Array.isArray(b.channelWattsPerMeter)) {
+    const each = b.channelWattsPerMeter.map(Number)
+    const total = Number(b.wattsPerMeter)
+    if (each.length !== channels.length) return 'channelWattsPerMeter gives one figure for each channel'
+    if (each.some((watts) => watts > total)) return 'no channel draws more than wattsPerMeter, every channel on'
+    if (total > each.reduce((sum, watts) => sum + watts, 0) + 1e-9) return 'wattsPerMeter is no more than channelWattsPerMeter added up'
+  }
   return null
+}
+
+/**
+ * Each lead's watts a metre at full: the datasheet's own figures when the part
+ * gives them, else every channel on shared evenly between the leads.
+ */
+export function pwmLedLoadChannelWatts(spec: { channels: readonly string[]; wattsPerMeter: number; channelWattsPerMeter?: readonly number[] }): number[] {
+  return spec.channelWattsPerMeter && spec.channelWattsPerMeter.length === spec.channels.length
+    ? [...spec.channelWattsPerMeter]
+    : spec.channels.map(() => spec.wattsPerMeter / spec.channels.length)
 }

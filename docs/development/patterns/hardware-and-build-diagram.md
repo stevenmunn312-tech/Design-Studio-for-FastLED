@@ -1539,7 +1539,9 @@ it and `partOrigin(id)` says where a part came from.
   carried: `SupplySegment.stripMa` takes it off the rating the LEDs and their
   default cap get, the plan's owned zone gets `stripLoadMa` (not on the trunk:
   the strip has its own fused lead at the supply terminal) and the converters'
-  source check adds it (`stripDrawsBySupply`).
+  source check adds it (`stripDrawsBySupply`). Per-lead draw comes from
+  `pwmLedLoadChannelWatts` (the part's `channelWattsPerMeter`, else an even
+  share); `channelAmps` is the heaviest lead, the supply reads `wattsPerMeter`.
 - **`touch` is a pin capability, never assumed.** `boardPins({ touch })` lists the chip's own
   touch pads (ESP32, S2, S3 only); `pinSupports` and `pinCan` answer false for a pin with no
   capability list, unlike the digital roles. A Touch Button part carries `touchSensor` (a

@@ -70,7 +70,7 @@ import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import { buttonLamp, buttonRead } from '../state/peripherals/button'
 import { receiveDividerFitted, receiveDividerSource } from './pins/receiveDivider'
-import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
+import { powerSwitchLoad, pwmChannelName } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
   I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelIssues, muxChannelRef,
@@ -1771,7 +1771,9 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
               loadLengthM: strip.lengthM,
               strip: `${strip.lengthM} m of ${strip.label}`,
               stripRail: `${strip.volts} V`,
-              stripDraw: `${strip.amps.toFixed(1)} A at full brightness (${Math.round(strip.watts)} W), ${strip.channelAmps.toFixed(1)} A a channel`,
+              stripDraw: `${strip.amps.toFixed(1)} A at full brightness (${Math.round(strip.watts)} W), ${strip.heaviestChannel
+                ? `${strip.channelAmps.toFixed(1)} A on its ${pwmChannelName(strip.heaviestChannel)} lead`
+                : `${strip.channelAmps.toFixed(1)} A a channel`}`,
               // The bench supply it shares (Powered by); none means its own supply.
               ...((() => {
                 const supply = stripSupplyFor(nodes, props)
