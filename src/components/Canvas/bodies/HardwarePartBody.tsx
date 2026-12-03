@@ -98,7 +98,7 @@ function PoweredByField({ nodeId, properties }: { nodeId: string; properties: Re
 }
 
 /**
- * Which supply a Power Switch's plain LED strip runs from: its own (the
+ * Which supply a Power Switch's or PWM Driver's plain LED strip runs from: its own (the
  * default, off the bench) or a bench supply it shares, whose rating then has
  * to carry it beside the LEDs. Shown once a strip is named and a supply is on
  * the bench.
@@ -418,7 +418,7 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
       )}
 
       {SUPPLY_POWERED_NODE_TYPES.has(nodeType) && <PoweredByField nodeId={nodeId} properties={props} />}
-      {nodeType === 'PowerSwitchOutput' && <StripPoweredByField nodeId={nodeId} properties={props} />}
+      {(nodeType === 'PowerSwitchOutput' || nodeType === 'PwmDriverOutput') && <StripPoweredByField nodeId={nodeId} properties={props} />}
 
       {nodeType === POWER_SUPPLY_NODE_TYPE && <SwitchedByField nodeId={nodeId} properties={props} />}
       {nodeType === CONTACTOR_NODE_TYPE && <CoilDriverField nodeId={nodeId} properties={props} />}

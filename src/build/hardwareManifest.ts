@@ -70,7 +70,7 @@ import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import { buttonLamp, buttonRead } from '../state/peripherals/button'
 import { receiveDividerFitted, receiveDividerSource } from './pins/receiveDivider'
-import { powerSwitchLoad, pwmChannelName } from '../state/peripherals/pwmLedLoad'
+import { pwmChannelName, pwmDriverStripChannels, pwmLoadFirstChannel, pwmStripLoad } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
   I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelIssues, muxChannelRef,
@@ -1116,6 +1116,39 @@ function unknownPartItem(node: StudioNode, kind: HardwareManifestItem['kind'], p
   }
 }
 
+/**
+ * The plain LED strip a Power Switch or PWM Driver names, as the plan and the
+ * sheet read it; nothing when it names none. A PWM Driver's strip also says
+ * which channel gates each lead's MOSFET, which no controller wire shows.
+ */
+function pwmStripFacts(nodes: readonly StudioNode[], props: Record<string, unknown>, driver = false): Record<string, unknown> {
+  const strip = pwmStripLoad(props)
+  if (!strip) return {}
+  // The bench supply it shares (Powered by); none means its own supply.
+  const supply = stripSupplyFor(nodes, props)
+  return {
+    loadPartId: strip.partId,
+    loadLengthM: strip.lengthM,
+    strip: `${strip.lengthM} m of ${strip.label}`,
+    stripRail: `${strip.volts} V`,
+    stripDraw: `${strip.amps.toFixed(1)} A at full brightness (${Math.round(strip.watts)} W), ${strip.heaviestChannel
+      ? `${strip.channelAmps.toFixed(1)} A on its ${pwmChannelName(strip.heaviestChannel)} lead`
+      : `${strip.channelAmps.toFixed(1)} A a channel`}`,
+    ...(supply ? { stripSupplyItemId: `power-supply:${supply.id}` } : {}),
+    ...(driver ? {
+      loadFirstChannel: pwmLoadFirstChannel(props),
+      // Short enough for one caption line over the board, five leads included.
+      stripLeads: (() => {
+        const gates = pwmDriverStripChannels(props, strip.spec)
+        const leads = gates.map(({ lead }) => lead.toUpperCase()).join(' ')
+        return gates.length === 1
+          ? `FET GATE ${leads} → CH${gates[0].channel}`
+          : `FET GATES ${leads} → CH${gates[0].channel}–${gates[gates.length - 1].channel}`
+      })(),
+    } : {}),
+  }
+}
+
 function buildUnsupportedItem(node: StudioNode, pinUses: HardwarePinUse[]): HardwareManifestItem {
   return {
     id: `unsupported:${node.id}`,
@@ -1615,6 +1648,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             channels: String(spec.channels),
             pwmHz: `${pwmDriverHz(props)} Hz`,
             outputSupply: 'V+ on the module, separate from the controller',
+            ...pwmStripFacts(nodes, { ...props, partId }, true),
           },
           reasons: reasons.length > 0 ? reasons : undefined,
         }
@@ -1739,7 +1773,6 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         // colour leads to the first three channels' switched outputs, which
         // the sheet names on the part since no controller wire shows them.
         const rgb = powerSwitchRgb(nodeProps)
-        const strip = powerSwitchLoad(nodeProps)
         const stripLeads = rgb
           ? powerSwitchRgbLeads(partId).map((terminal, index) => `${POWER_SWITCH_RGB_COMPONENTS[index].toUpperCase()} → ${terminal}`).join(' · ')
           : undefined
@@ -1765,21 +1798,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
               stripCommon: 'strip + (common anode) to the load supply +; a common-cathode strip cannot be switched low-side',
             }),
             ...(protection ? protectedSwitchFacts(props, protection) : {}),
-            // The plain LED strip the node names, as the plan and the sheet read it.
-            ...(strip ? {
-              loadPartId: strip.partId,
-              loadLengthM: strip.lengthM,
-              strip: `${strip.lengthM} m of ${strip.label}`,
-              stripRail: `${strip.volts} V`,
-              stripDraw: `${strip.amps.toFixed(1)} A at full brightness (${Math.round(strip.watts)} W), ${strip.heaviestChannel
-                ? `${strip.channelAmps.toFixed(1)} A on its ${pwmChannelName(strip.heaviestChannel)} lead`
-                : `${strip.channelAmps.toFixed(1)} A a channel`}`,
-              // The bench supply it shares (Powered by); none means its own supply.
-              ...((() => {
-                const supply = stripSupplyFor(nodes, props)
-                return supply ? { stripSupplyItemId: `power-supply:${supply.id}` } : {}
-              })()),
-            } : {}),
+            ...pwmStripFacts(nodes, nodeProps),
           },
           reasons: wired
             ? undefined

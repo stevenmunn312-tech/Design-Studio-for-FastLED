@@ -1,6 +1,6 @@
 import type { StudioNode } from '../../state/graphStore'
 import { powerSupplies, powerSupplyName, powerSupplyRating, stripSupplyFor, supplyForLoad } from '../../state/peripherals/powerSupply'
-import { powerSwitchLoad } from '../../state/peripherals/pwmLedLoad'
+import { PWM_STRIP_NODE_TYPES, pwmStripLoad } from '../../state/peripherals/pwmLedLoad'
 import { outputForm, outputLedTotal } from '../../state/output/ledOutputForm'
 import { stereoVuTotalLeds } from '../../state/audio/stereoVuSizing'
 import { CONTROLLER_DRAW_MA, targetFamilyFromFqbn, type BuildTargetFamily } from '../buildProfile'
@@ -71,9 +71,9 @@ function ledRatingMa(segment: SupplySegment): number {
 function stripDrawBySupply(nodes: readonly StudioNode[]): Map<string, number> {
   const draws = new Map<string, number>()
   for (const node of nodes) {
-    if (node.data.nodeType !== 'PowerSwitchOutput') continue
+    if (!PWM_STRIP_NODE_TYPES.has(node.data.nodeType)) continue
     const props = node.data.properties as Record<string, unknown>
-    const load = powerSwitchLoad(props)
+    const load = pwmStripLoad(props)
     const supply = load ? stripSupplyFor(nodes, props) : undefined
     if (!load || !supply) continue
     if (powerSupplyRating(supply.data.properties as Record<string, unknown>).voltage !== load.volts) continue

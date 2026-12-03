@@ -1467,7 +1467,7 @@ export function peripheralTitleBoxes(layout: ItemLayout): PartTitleBox[] {
 
 function peripheralHasCaption(item: HardwareManifestItem): boolean {
   if (item.kind === 'dmx-input') return true
-  if (powerSwitchStripLeads(item) !== null) return true
+  if (stripLeadsCaption(item) !== null) return true
   if (mainsSwitchCaption(item) !== null) return true
   if (item.facts.stage === 'power' && (item.facts.feed === 'dac' || item.facts.feed === 'dfPlayer')) return true
   const partId = item.facts.partId
@@ -1476,10 +1476,11 @@ function peripheralHasCaption(item: HardwareManifestItem): boolean {
 
 /**
  * Where an RGB strip's colour leads land on a power switch carrying one, as
- * the manifest names them (R → OUT1- · G → OUT2- · B → OUT3-), or null.
+ * the manifest names them (R → OUT1- · G → OUT2- · B → OUT3-), or which PWM
+ * Driver channels gate the leads' MOSFETs (FET GATES R G B → CH0–2); else null.
  */
-export function powerSwitchStripLeads(item: HardwareManifestItem): string | null {
-  return item.kind === 'power-switch-output' && typeof item.facts.stripLeads === 'string' ? item.facts.stripLeads : null
+export function stripLeadsCaption(item: HardwareManifestItem): string | null {
+  return (item.kind === 'power-switch-output' || item.kind === 'pwm-driver-output') && typeof item.facts.stripLeads === 'string' ? item.facts.stripLeads : null
 }
 
 /**
@@ -1489,7 +1490,7 @@ export function powerSwitchStripLeads(item: HardwareManifestItem): string | null
  */
 export function mainsSwitchCaption(item: HardwareManifestItem): string | null {
   if (typeof item.facts.mainsCaption === 'string') return item.facts.mainsCaption
-  if (typeof item.facts.coilCaption === 'string' && powerSwitchStripLeads(item) === null) return item.facts.coilCaption
+  if (typeof item.facts.coilCaption === 'string' && stripLeadsCaption(item) === null) return item.facts.coilCaption
   return null
 }
 

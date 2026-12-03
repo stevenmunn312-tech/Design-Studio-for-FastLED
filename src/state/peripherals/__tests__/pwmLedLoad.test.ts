@@ -1,5 +1,5 @@
-// A plain LED strip on a Power Switch: a library part the node names, checked
-// against the switch board and sized for its own supply. The sketch is untouched.
+// A plain LED strip on a Power Switch or a PWM Driver: a library part the node
+// names, checked against the board and sized for its supply. The sketch is untouched.
 import { afterEach, describe, expect, it } from 'vitest'
 import { boardProfileById } from '../../../build/boards/boardProfiles'
 import { ensureBuildProfile } from '../../../build/buildProfile'
@@ -14,13 +14,17 @@ import { collectSavedParts } from '../../../build/parts/signedParts'
 import { calculateElectricalPlan } from '../../../build/power/electricalPlan'
 import { pwmLoadSizing } from '../../../build/power/pwmLoadPlan'
 import { generateCpp } from '../../../codegen/cppGenerator'
-import { protectedSwitchValidationIssues } from '../../../utils/validateGraph'
+import { pwmStripValidationIssues } from '../../../utils/validateGraph'
 import { useGraphStore, type StudioNode } from '../../graphStore'
 import { isPropertyEnabled, libraryDefaults, NODE_LIBRARY, propertyOptions, selectOptionLabel } from '../../nodeLibrary'
 import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../player/buttonBank'
-import { powerSwitchLoad, pwmLoadFitsSwitch, pwmLoadIssues, pwmLoadOptions, pwmLoadSupplyIssues, pwmLoadType } from '../pwmLedLoad'
+import {
+  pwmDriverLoadIssues, pwmDriverLoadOptions, pwmDriverStripChannels, pwmStripLoad, pwmLoadFitsSwitch, pwmLoadIssues, pwmLoadOptions,
+  pwmLoadSupplyIssues, pwmLoadType,
+} from '../pwmLedLoad'
 import { stripSupplyFor } from '../powerSupply'
 import { ledSupplyRatingMa, supplyCoverage, supplyCoverageSentences, supplySegments } from '../../../build/power/powerCap'
+import { partTitleWidth, peripheralTitleBudget, stripLeadsCaption } from '../../../components/BuildDiagram/physicalDiagramLayout'
 
 afterEach(() => resetRegisteredPartsForTests())
 
@@ -147,23 +151,23 @@ describe('naming a strip on the node', () => {
 describe('the strip against its switch board', () => {
   it('totals the draw from watts a metre and length, shared between the channels', () => {
     registerParts(ALL, 'downloaded')
-    const load = powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!
+    const load = pwmStripLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!
     expect(load).toMatchObject({ volts: 12, watts: 72, amps: 6, channelAmps: 2 })
-    expect(powerSwitchLoad({ loadPartId: '' })).toBeNull()
-    expect(powerSwitchLoad({ loadPartId: 'no-such-strip' })).toBeNull()
+    expect(pwmStripLoad({ loadPartId: '' })).toBeNull()
+    expect(pwmStripLoad({ loadPartId: 'no-such-strip' })).toBeNull()
     // Length is held to what the field allows.
-    expect(powerSwitchLoad({ loadPartId: 'test-white-strip-24v', loadLengthM: 900 })!.lengthM).toBe(50)
+    expect(pwmStripLoad({ loadPartId: 'test-white-strip-24v', loadLengthM: 900 })!.lengthM).toBe(50)
   })
 
   it('passes a strip inside the board\'s voltage and current', () => {
     registerParts(ALL, 'downloaded')
-    expect(pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!)).toEqual([])
+    expect(pwmLoadIssues(FOUR_CHANNEL, pwmStripLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!)).toEqual([])
   })
 
   it('refuses a rail the board cannot switch', () => {
     registerParts(ALL, 'downloaded')
     // The Mosfetti switches 3 to 16 V.
-    const [issue] = pwmLoadIssues(MOSFETTI, powerSwitchLoad({ loadPartId: 'test-rgbw-strip-24v', loadLengthM: 1 })!)
+    const [issue] = pwmLoadIssues(MOSFETTI, pwmStripLoad({ loadPartId: 'test-rgbw-strip-24v', loadLengthM: 1 })!)
     expect(issue).toMatchObject({ id: 'voltage', blocking: true })
     expect(issue.detail).toBe('Test test-rgbw-strip-24v runs from 24 V, and this board switches 3 to 16 V.')
   })
@@ -171,7 +175,7 @@ describe('the strip against its switch board', () => {
   it('refuses more current than a channel switches, and says how much strip fits', () => {
     registerParts(ALL, 'downloaded')
     // 30 m of 14.4 W/m at 12 V is 36 A, 12 A a channel; the board switches 5 A a channel.
-    const [issue] = pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 30 })!)
+    const [issue] = pwmLoadIssues(FOUR_CHANNEL, pwmStripLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 30 })!)
       .filter((entry) => entry.id === 'current')
     expect(issue).toMatchObject({ blocking: true })
     expect(issue.detail).toContain('draws 12.0 A a channel at full brightness, and this board switches 5.0 A a channel')
@@ -187,13 +191,13 @@ describe('the strip against its switch board', () => {
     expect(requiredManifestVersion(uneven as unknown as Record<string, unknown>).version).toBe(2)
     registerParts([uneven], 'downloaded')
 
-    const fits = powerSwitchLoad({ loadPartId: 'test-rgbw-uneven-24v', loadLengthM: 10 })!
+    const fits = pwmStripLoad({ loadPartId: 'test-rgbw-uneven-24v', loadLengthM: 10 })!
     // The supply still sees every channel on: 19.2 W/m x 10 m at 24 V.
     expect(fits).toMatchObject({ watts: 192, amps: 8, channelAmps: 5, heaviestChannel: 'w' })
     expect(pwmLoadIssues(FOUR_CHANNEL, fits)).toEqual([])
 
     // 12 m: an even share would be 2.4 A a lead, but the white lead carries 6 A.
-    const [issue] = pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgbw-uneven-24v', loadLengthM: 12 })!)
+    const [issue] = pwmLoadIssues(FOUR_CHANNEL, pwmStripLoad({ loadPartId: 'test-rgbw-uneven-24v', loadLengthM: 12 })!)
       .filter((entry) => entry.id === 'current')
     expect(issue.detail).toContain('draws 6.0 A on its white (w) lead at full brightness')
     // 5 A x 24 V / 12 W/m = 10 m.
@@ -212,13 +216,13 @@ describe('the strip against its switch board', () => {
 
   it('warns past the run one feed lights evenly', () => {
     registerParts(ALL, 'downloaded')
-    const issues = pwmLoadIssues(FOUR_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 8 })!)
+    const issues = pwmLoadIssues(FOUR_CHANNEL, pwmStripLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 8 })!)
     expect(issues).toEqual([expect.objectContaining({ id: 'run', blocking: false })])
   })
 
   it('refuses a strip with more leads than the board has channels', () => {
     registerParts(ALL, 'downloaded')
-    const [issue] = pwmLoadIssues(ONE_CHANNEL, powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 1 })!)
+    const [issue] = pwmLoadIssues(ONE_CHANNEL, pwmStripLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 1 })!)
     expect(issue).toMatchObject({ id: 'board', blocking: true })
   })
 })
@@ -241,7 +245,7 @@ describe('the plan and Graph Health for a strip', () => {
     expect(advice).toContain('draws 6 A at 12 V with every channel full (72 W)')
     expect(advice).toMatch(/Give it a 12 V supply rated \d+(\.\d)? A or more, a \d+(\.\d)? A fuse on the strip's \+ lead, and AWG \d+ wire/)
     expect(advice).toContain('is not counted with theirs')
-    expect(pwmLoadSizing('x', powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!)).toBe(advice.replace(/^[^:]+/, 'x'))
+    expect(pwmLoadSizing('x', pwmStripLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!)).toBe(advice.replace(/^[^:]+/, 'x'))
   })
 
   it('blocks the build and raises a Graph Health error for the same finding', () => {
@@ -249,13 +253,13 @@ describe('the plan and Graph Health for a strip', () => {
     const over = switchNode({ loadType: 'rgb', loadPartId: 'test-rgb-strip-12v', loadLengthM: 30 })
     const { plan } = planFor([over])
     expect(plan.blockers.map((issue) => issue.id)).toContain('power-switch-output:sw:strip-current')
-    const health = protectedSwitchValidationIssues([board(), over], [], S3).filter((issue) => issue.id.startsWith('sw-strip-'))
+    const health = pwmStripValidationIssues([board(), over]).filter((issue) => issue.id.startsWith('sw-strip-'))
     expect(health.map((issue) => [issue.id, issue.severity, issue.propertyKey]))
       .toEqual(expect.arrayContaining([['sw-strip-current', 'error', 'loadLengthM']]))
   })
 
   it('warns about a strip this version does not have, without holding the node', () => {
-    const health = protectedSwitchValidationIssues([board(), switchNode({ loadPartId: 'strip-from-a-newer-library' })], [], S3)
+    const health = pwmStripValidationIssues([board(), switchNode({ loadPartId: 'strip-from-a-newer-library' })])
     expect(health.find((issue) => issue.id === 'sw-strip-unknown')).toMatchObject({ severity: 'warning', propertyKey: 'loadPartId' })
   })
 
@@ -315,7 +319,7 @@ describe('a strip on a bench supply', () => {
     const nodes = [board(), supply(24, 20), strip]
     const { plan } = planFor(nodes.slice(1))
     expect(plan.blockers.map((issue) => issue.id)).toContain('power-switch-output:sw:strip-supply-voltage')
-    const health = protectedSwitchValidationIssues(nodes, [], S3).find((issue) => issue.id === 'sw-strip-supply-voltage')
+    const health = pwmStripValidationIssues(nodes).find((issue) => issue.id === 'sw-strip-supply-voltage')
     expect(health).toMatchObject({ severity: 'error', propertyKey: 'poweredBy' })
     expect(health?.message).toContain('That voltage can damage the strip')
   })
@@ -324,9 +328,9 @@ describe('a strip on a bench supply', () => {
     registerParts(ALL, 'downloaded')
     const nodes = [board(), supply(12, 5), switchNode({ poweredBy: 'psu' })]
     expect(planFor(nodes.slice(1)).plan.warnings.map((issue) => issue.id)).toContain('power-switch-output:sw:strip-supply-current')
-    expect(protectedSwitchValidationIssues(nodes, [], S3).find((issue) => issue.id === 'sw-strip-supply-current'))
+    expect(pwmStripValidationIssues(nodes).find((issue) => issue.id === 'sw-strip-supply-current'))
       .toMatchObject({ severity: 'warning', propertyKey: 'poweredBy' })
-    const load = powerSwitchLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!
+    const load = pwmStripLoad({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5 })!
     expect(pwmLoadSupplyIssues(load, { name: 'psu', voltage: 12, ratedCurrentMa: 6000 })).toEqual([])
   })
 
@@ -340,5 +344,104 @@ describe('a strip on a bench supply', () => {
     ])
     const warning = plan.warnings.find((issue) => issue.id === 'power-supply:psu:source-undersized')
     expect(warning?.detail).toMatch(/^The converters and .*'s strip draw up to /)
+  })
+})
+
+describe('a strip on a PWM Driver', () => {
+  const driver = (extra: Record<string, unknown> = {}) => node('drv', 'PwmDriverOutput', { loadPartId: 'test-rgb-strip-12v', loadLengthM: 5, ...extra })
+  const itemOf = (nodes: StudioNode[]) => planFor(nodes).manifest.items.find((entry) => entry.kind === 'pwm-driver-output')!
+
+  it('offers every strip the driver has channels for, and shows its settings only once one is named', () => {
+    registerParts(ALL, 'downloaded')
+    expect(pwmDriverLoadOptions(undefined)).toEqual(ALL.map((manifest) => manifest.partId))
+    expect(propertyOptions('PwmDriverOutput', 'loadPartId', {})).toEqual(['', ...ALL.map((manifest) => manifest.partId)])
+    expect(selectOptionLabel('PwmDriverOutput', 'loadPartId', '')).toBe('Not stated')
+    expect(isPropertyEnabled('PwmDriverOutput', 'loadLengthM', {})).toBe(false)
+    expect(isPropertyEnabled('PwmDriverOutput', 'loadFirstChannel', {})).toBe(false)
+    expect(isPropertyEnabled('PwmDriverOutput', 'loadFirstChannel', { loadPartId: 'test-rgb-strip-12v' })).toBe(true)
+    const parts = collectSavedParts([driver()])
+    expect(Object.keys(parts)).toContain('test-rgb-strip-12v')
+  })
+
+  it('gives each lead the channels from the first one on', () => {
+    registerParts(ALL, 'downloaded')
+    expect(pwmDriverStripChannels({ loadFirstChannel: 4 }, RGBW24.pwmLedLoad!))
+      .toEqual([{ lead: 'r', channel: 4 }, { lead: 'g', channel: 5 }, { lead: 'b', channel: 6 }, { lead: 'w', channel: 7 }])
+    const item = itemOf([driver({ loadFirstChannel: 4 })])
+    expect(item.facts).toMatchObject({
+      loadPartId: 'test-rgb-strip-12v', loadLengthM: 5, loadFirstChannel: 4, stripRail: '12 V',
+      stripDraw: '6.0 A at full brightness (72 W), 2.0 A a channel', stripLeads: 'FET GATES R G B → CH4–6',
+    })
+    expect(stripLeadsCaption(item)).toBe('FET GATES R G B → CH4–6')
+    expect(itemOf([driver({ loadPartId: 'test-white-strip-24v' })]).facts.stripLeads).toBe('FET GATE W → CH0')
+  })
+
+  it('fits a five-lead caption on one line over the board', () => {
+    const rgbcct = strip('test-rgbcct-strip-24v', ['r', 'g', 'b', 'cw', 'ww'], 24, 24)
+    registerParts([rgbcct], 'downloaded')
+    const caption = stripLeadsCaption(itemOf([driver({ loadPartId: 'test-rgbcct-strip-24v', loadFirstChannel: 10 })]))
+    expect(caption).toBe('FET GATES R G B CW WW → CH10–14')
+    expect(partTitleWidth(`STRIP ${caption}`) * (11 / 16)).toBeLessThanOrEqual(peripheralTitleBudget())
+  })
+
+  it('refuses leads past the last channel, in the plan and Graph Health', () => {
+    registerParts(ALL, 'downloaded')
+    const over = driver({ loadFirstChannel: 14 })
+    const [issue] = pwmDriverLoadIssues(over.data.properties, pwmStripLoad(over.data.properties)!)
+    expect(issue).toMatchObject({ id: 'board', blocking: true })
+    expect(issue.detail).toBe('Test test-rgb-strip-12v has 3 leads, which would take channels 14 to 16, and this driver\'s channels are 0 to 15.')
+    expect(issue.fix).toBe('Start the strip at channel 13 or lower.')
+    const { plan } = planFor([over])
+    expect(plan.blockers.map((entry) => entry.id)).toContain('pwm-driver-output:drv:strip-board')
+    // Leads that do not fit get no MOSFET advice.
+    expect(plan.recommendations.some((line) => line.includes('logic-level N-MOSFET'))).toBe(false)
+    expect(pwmStripValidationIssues([board(), over]).find((entry) => entry.id === 'drv-strip-board'))
+      .toMatchObject({ severity: 'error', propertyKey: 'loadFirstChannel' })
+  })
+
+  it('names a MOSFET for each lead, sized from the heaviest lead with a margin', () => {
+    registerParts(ALL, 'downloaded')
+    const { plan } = planFor([driver({ loadFirstChannel: 4 })])
+    const advice = plan.recommendations.find((line) => line.includes('logic-level N-MOSFET'))!
+    expect(advice).toContain('(R on channel 4, G on channel 5, B on channel 6)')
+    // 2 A a lead at 12 V: twice each.
+    expect(advice).toContain('Choose one rated 24 V and 4 A or more')
+    expect(advice).not.toContain('heatsink')
+    expect(plan.recommendations.join('\n')).toContain('draws 6 A at 12 V with every channel full (72 W)')
+    expect(plan.blockers.filter((entry) => entry.id.includes(':strip-'))).toEqual([])
+  })
+
+  it('has no channel current limit of its own, but asks for a heatsink on a heavy lead', () => {
+    registerParts(ALL, 'downloaded')
+    // 30 m: 12 A a lead, which a Power Switch board would refuse.
+    const long = driver({ loadLengthM: 30 })
+    const issues = pwmDriverLoadIssues(long.data.properties, pwmStripLoad(long.data.properties)!)
+    expect(issues.map((entry) => entry.id)).toEqual(['run'])
+    expect(issues[0].fix).toContain('the same MOSFETs\' drains')
+    const advice = planFor([long]).plan.recommendations.find((line) => line.includes('logic-level N-MOSFET'))!
+    expect(advice).toContain('rated 24 V and 24 A or more, with its on-resistance given at a gate voltage of 2.5 V')
+    expect(advice).toContain('fit it to a heatsink: a lead carries 12.0 A')
+  })
+
+  it('shares a bench supply it names, like a Power Switch strip', () => {
+    registerParts(ALL, 'downloaded')
+    const supply = node('psu', 'PowerSupply', { voltage: 12, ratedCurrentA: 20 })
+    const leds = node('out', 'MatrixOutput', { form: 'strip', ledCount: 60, chipset: 'WS2815', dataPin: 14, poweredBy: 'psu' })
+    const nodes = [board(), supply, leds, driver({ poweredBy: 'psu' })]
+    expect(supplySegments(nodes)).toEqual([expect.objectContaining({ ratingMa: 20000, stripMa: 6000 })])
+    expect(itemOf(nodes.slice(1)).facts).toMatchObject({ stripSupplyItemId: 'power-supply:psu' })
+    const wrong = [board(), node('psu', 'PowerSupply', { voltage: 24, ratedCurrentA: 20 }), driver({ poweredBy: 'psu' })]
+    expect(pwmStripValidationIssues(wrong).find((entry) => entry.id === 'drv-strip-supply-voltage'))
+      .toMatchObject({ severity: 'error', propertyKey: 'poweredBy' })
+  })
+
+  it('leaves the sketch exactly as it was', () => {
+    registerParts(ALL, 'downloaded')
+    const sketch = (extra: Record<string, unknown>) => generateCpp(
+      [board(), node('wave', 'Wave', { frequency: 0.2 }), node('drv', 'PwmDriverOutput', extra)],
+      [{ id: 'e', source: 'wave', sourceHandle: 'result', target: 'drv', targetHandle: 'channel0' }] as never,
+    )
+    expect(sketch({ loadPartId: 'test-rgb-strip-12v', loadLengthM: 5, loadFirstChannel: 0 })).toBe(sketch({}))
+    expect(sketch({})).toContain('_pcaSet(')
   })
 })

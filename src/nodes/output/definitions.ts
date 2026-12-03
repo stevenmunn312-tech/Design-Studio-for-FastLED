@@ -431,6 +431,12 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       sclPin: 22,
       i2cAddress: formatPwmDriverAddress(requireDefaultSpec(pwmDriverSpec(PCA9685_PART_ID), 'PWM driver').defaultI2cAddress),
       pwmHz: requireDefaultSpec(pwmDriverSpec(PCA9685_PART_ID), 'PWM driver').defaultPwmHz,
+      // A plain LED strip the channels dim through a MOSFET a lead, how much of
+      // it is fitted and the channel its first lead takes
+      // (state/peripherals/pwmLedLoad.ts). Empty means no strip is stated.
+      loadPartId: '',
+      loadLengthM: PWM_LOAD_LENGTH_DEFAULT_M,
+      loadFirstChannel: 0,
     },
   },
   {

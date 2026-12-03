@@ -146,7 +146,7 @@ import {
 import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from '../state/peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import {
-  PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, PWM_LOAD_SUPPLY_PROPERTY, powerSwitchLoad, pwmLoadIssues, pwmLoadPartId, pwmLoadSupplyIssues,
+  PWM_LOAD_FIRST_CHANNEL_PROPERTY, PWM_LOAD_LENGTH_PROPERTY, PWM_LOAD_PART_PROPERTY, PWM_LOAD_SUPPLY_PROPERTY, PWM_STRIP_NODE_TYPES, pwmLoadPartId, pwmLoadSupplyIssues, pwmStripIssues, pwmStripLoad,
 } from '../state/peripherals/pwmLedLoad'
 import { powerSupplyName, powerSupplyRating, stripSupplyFor } from '../state/peripherals/powerSupply'
 import {
@@ -1918,6 +1918,7 @@ export function findDeployBlockingErrors(
     ...findPresenceSensorErrors(nodes, selectedFqbn),
     ...findDfPlayerErrors(nodes),
     ...findProtectedSwitchErrors(nodes, edges, selectedFqbn),
+    ...findPwmStripErrors(nodes),
     ...findUartErrors(nodes, selectedFqbn),
     ...findBluetoothPlayerErrors(nodes, edges, selectedFqbn),
     ...findRadioPlayerErrors(nodes, edges, selectedFqbn),
@@ -2550,46 +2551,11 @@ function buzzerValidationIssues(nodes: StudioNode[], selectedFqbn: string): Grap
  * is told about against the band its limit can trip in. The electrical plan
  * reads the same limit band (`protectedSwitchLimit`), so the two never
  * disagree about whether a load fits.
- *
- * A plain LED strip the node names is judged here too, on any Power Switch:
- * the same findings the plan reads (`pwmLoadIssues`).
  */
 export function protectedSwitchValidationIssues(nodes: StudioNode[], edges: StudioEdge[], selectedFqbn: string): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = []
   for (const node of nodes.filter((entry) => entry.data.nodeType === 'PowerSwitchOutput')) {
     const props = node.data.properties as Record<string, unknown>
-    // The plain LED strip the node names, against this board: the electrical plan's own findings.
-    const strip = powerSwitchLoad(props)
-    if (strip) {
-      for (const finding of pwmLoadIssues(props.partId, strip)) {
-        issues.push({
-          id: `${node.id}-strip-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
-          title: finding.title, message: finding.detail, fix: finding.fix,
-          nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: finding.id === 'board' ? PWM_LOAD_PART_PROPERTY : PWM_LOAD_LENGTH_PROPERTY,
-        })
-      }
-      // The bench supply it shares, when it names one (Powered by).
-      const supply = stripSupplyFor(nodes, props)
-      if (supply) {
-        const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
-        const shared = { name: powerSupplyName(nodes, supply), voltage: rating.voltage, ratedCurrentMa: Math.round(rating.ratedCurrentA * 1000) }
-        for (const finding of pwmLoadSupplyIssues(strip, shared)) {
-          issues.push({
-            id: `${node.id}-strip-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
-            title: finding.title, message: finding.detail, fix: finding.fix,
-            nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_LOAD_SUPPLY_PROPERTY,
-          })
-        }
-      }
-    } else if (pwmLoadPartId(props) !== '') {
-      issues.push({
-        id: `${node.id}-strip-unknown`, severity: 'warning', category: 'power',
-        title: 'The LED strip is a part this version does not have',
-        message: `${nodeLabel(node)} names the strip "${pwmLoadPartId(props)}", which is not in the parts library this version holds, so its voltage and current are not checked. The sketch is not affected.`,
-        fix: 'Download the strip from the parts library, or set LED strip to Not stated.',
-        nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_LOAD_PART_PROPERTY,
-      })
-    }
     const spec = protectedSwitchSpec(props.partId)
     const limit = protectedSwitchLimit(props)
     if (!spec || !limit) {
@@ -2669,6 +2635,56 @@ export function protectedSwitchValidationIssues(nodes: StudioNode[], edges: Stud
     }
   }
   return issues
+}
+
+/**
+ * The plain LED strip a Power Switch or PWM Driver names, against its board
+ * and the bench supply it shares: the same findings the electrical plan reads
+ * (`pwmStripIssues`, `pwmLoadSupplyIssues`).
+ */
+export function pwmStripValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
+  const issues: GraphDiagnostic[] = []
+  for (const node of nodes.filter((entry) => PWM_STRIP_NODE_TYPES.has(entry.data.nodeType))) {
+    const props = node.data.properties as Record<string, unknown>
+    const boardKey = node.data.nodeType === 'PwmDriverOutput' ? PWM_LOAD_FIRST_CHANNEL_PROPERTY : PWM_LOAD_PART_PROPERTY
+    // The plain LED strip the node names, against this board: the electrical plan's own findings.
+    const strip = pwmStripLoad(props)
+    if (strip) {
+      for (const finding of pwmStripIssues(node.data.nodeType, props, strip)) {
+        issues.push({
+          id: `${node.id}-strip-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
+          title: finding.title, message: finding.detail, fix: finding.fix,
+          nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: finding.id === 'board' ? boardKey : PWM_LOAD_LENGTH_PROPERTY,
+        })
+      }
+      // The bench supply it shares, when it names one (Powered by).
+      const supply = stripSupplyFor(nodes, props)
+      if (supply) {
+        const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
+        const shared = { name: powerSupplyName(nodes, supply), voltage: rating.voltage, ratedCurrentMa: Math.round(rating.ratedCurrentA * 1000) }
+        for (const finding of pwmLoadSupplyIssues(strip, shared)) {
+          issues.push({
+            id: `${node.id}-strip-${finding.id}`, severity: finding.blocking ? 'error' : 'warning', category: 'power',
+            title: finding.title, message: finding.detail, fix: finding.fix,
+            nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_LOAD_SUPPLY_PROPERTY,
+          })
+        }
+      }
+    } else if (pwmLoadPartId(props) !== '') {
+      issues.push({
+        id: `${node.id}-strip-unknown`, severity: 'warning', category: 'power',
+        title: 'The LED strip is a part this version does not have',
+        message: `${nodeLabel(node)} names the strip "${pwmLoadPartId(props)}", which is not in the parts library this version holds, so its voltage and current are not checked. The sketch is not affected.`,
+        fix: 'Download the strip from the parts library, or set LED strip to Not stated.',
+        nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: PWM_LOAD_PART_PROPERTY,
+      })
+    }
+  }
+  return issues
+}
+
+export function findPwmStripErrors(nodes: StudioNode[]): string[] {
+  return pwmStripValidationIssues(nodes).filter((issue) => issue.severity === 'error').map(validationIssueMessage)
 }
 
 export function findProtectedSwitchErrors(nodes: StudioNode[], edges: StudioEdge[], selectedFqbn = ''): string[] {
@@ -5094,6 +5110,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...presenceSensorValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...dfPlayerValidationIssues(nodes))
   diagnostics.push(...protectedSwitchValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
+  diagnostics.push(...pwmStripValidationIssues(nodes))
   diagnostics.push(...uartValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...bluetoothPlayerValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
   diagnostics.push(...radioPlayerValidationIssues(nodes, edges, options.selectedFqbn ?? ''))

@@ -1,17 +1,18 @@
 import type { HardwareManifest, HardwareManifestItem } from '../hardwareManifest'
-import { pwmLoadIssues, pwmLoadSupplyIssues, powerSwitchLoad, type PwmLedLoad, type PwmLoadSupply } from '../../state/peripherals/pwmLedLoad'
+import { pwmDriverMosfetAdvice, pwmLoadSupplyIssues, pwmStripIssues, pwmStripLoad, type PwmLedLoad, type PwmLoadSupply } from '../../state/peripherals/pwmLedLoad'
 import type { ElectricalPlanIssue } from './electricalPlan'
 import { DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT, recommendConductor, standardFuseRatingFor } from './electricalRules'
 import { recommendedSupplyCurrentMa } from './powerSupplySizing'
 
 /**
- * The electrical plan's part for a plain LED strip on a Power Switch.
+ * The electrical plan's part for a plain LED strip on a Power Switch or a PWM
+ * Driver.
  *
  * The strip is not a node, so the plan works from what the manifest carries
  * for it: the part the node names and the length fitted. From those it checks
- * the strip against the switch board (the same findings Graph Health shows,
- * `pwmLoadIssues`) and says what the strip's own supply, fuse and wire must
- * be. That is advice beside the LED outputs' zones, not a zone of its own: a
+ * the strip against the board (the same findings Graph Health shows,
+ * `pwmStripIssues`) and says what the strip's own supply, fuse and wire must
+ * be, and on a PWM Driver the MOSFET each lead switches through. That is advice beside the LED outputs' zones, not a zone of its own: a
  * plain strip has no data line, no injection points and no firmware cap.
  *
  * A strip that names a bench supply (Powered by) is checked against it
@@ -56,10 +57,24 @@ export function stripDrawsBySupply(manifest: HardwareManifest): Map<string, { dr
   return draws
 }
 
-/** The strip a power switch item carries, rebuilt from its facts; null for any other item. */
+/** The node type behind each manifest kind that can carry a strip. */
+const STRIP_ITEM_NODE_TYPES: Readonly<Record<string, string>> = {
+  'power-switch-output': 'PowerSwitchOutput',
+  'pwm-driver-output': 'PwmDriverOutput',
+}
+
+/** The node properties a strip item's checks read, rebuilt from its facts. */
+function stripProperties(item: HardwareManifestItem): Record<string, unknown> {
+  return {
+    partId: item.facts.partId, loadPartId: item.facts.loadPartId,
+    loadLengthM: item.facts.loadLengthM, loadFirstChannel: item.facts.loadFirstChannel,
+  }
+}
+
+/** The strip a power switch or PWM driver item carries, rebuilt from its facts; null for any other item. */
 export function pwmLoadOf(item: HardwareManifestItem): PwmLedLoad | null {
-  if (item.kind !== 'power-switch-output') return null
-  return powerSwitchLoad({ loadPartId: item.facts.loadPartId, loadLengthM: item.facts.loadLengthM })
+  if (!STRIP_ITEM_NODE_TYPES[item.kind]) return null
+  return pwmStripLoad(stripProperties(item))
 }
 
 const amps = (milliamps: number) => `${Number((milliamps / 1000).toFixed(milliamps < 10000 ? 1 : 0))} A`
@@ -98,7 +113,9 @@ export function planPwmLoads(manifest: HardwareManifest): PwmLoadPlan {
   for (const item of manifest.items) {
     const load = pwmLoadOf(item)
     if (!load) continue
-    for (const issue of pwmLoadIssues(item.facts.partId, load)) {
+    const properties = stripProperties(item)
+    const issues = pwmStripIssues(STRIP_ITEM_NODE_TYPES[item.kind], properties, load)
+    for (const issue of issues) {
       (issue.blocking ? blockers : warnings).push({
         id: `${item.id}:strip-${issue.id}`,
         severity: issue.blocking ? 'blocking' : 'warning',
@@ -116,6 +133,10 @@ export function planPwmLoads(manifest: HardwareManifest): PwmLoadPlan {
       })
     }
     recommendations.push(pwmLoadSizing(item.title, load, shared))
+    // A driver's outputs are logic level: each lead needs its own MOSFET, unless the leads do not fit.
+    if (item.kind === 'pwm-driver-output' && !issues.some((issue) => issue.id === 'board')) {
+      recommendations.push(`${item.title}: ${pwmDriverMosfetAdvice(properties, load)}`)
+    }
   }
   return { blockers, warnings, recommendations }
 }

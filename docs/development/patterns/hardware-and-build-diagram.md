@@ -1525,9 +1525,16 @@ it and `partOrigin(id)` says where a part came from.
   `partRenderForNodeType` follows the same rule; only the button bank, potentiometer and encoder
   module (no catalogue entry) keep a bundled picture.
 - **A load that is not a node is an accessory part with its own plan file.** A Power Switch's
-  plain LED strip is `loadPartId` plus `loadLengthM`, read through `powerSwitchLoad`; its
-  findings are `pwmLoadIssues`, read by both Graph Health and `planPwmLoads`, as the protected
-  switch's are by `protectedSwitchPlan.ts`. An accessory part is filed under its node's type
+  plain LED strip is `loadPartId` plus `loadLengthM`, read through `pwmStripLoad`; its
+  findings are `pwmStripIssues` (`pwmLoadIssues` on a Power Switch, `pwmDriverLoadIssues` on
+  a PWM Driver), read by both Graph Health (`pwmStripValidationIssues`) and `planPwmLoads`, as
+  the protected switch's are by `protectedSwitchPlan.ts`. `PWM_STRIP_NODE_TYPES` is the one
+  list of nodes that can name a strip; a manifest kind maps back to its node type in
+  `pwmLoadPlan.ts`, which rebuilds the node's properties from the item's facts. A PWM
+  Driver's outputs are logic level, so its strip has no board current or voltage limit: its
+  leads take the channels from `loadFirstChannel` on (`pwmDriverStripChannels`), the plan
+  names a MOSFET a lead (`pwmDriverMosfetAdvice`, twice the heaviest lead's current and the
+  rail), and the sheet caption (`stripLeadsCaption`) stays one line for five leads. An accessory part is filed under its node's type
   with `accessoryBlocks`, kept out of the board menu by `isOffered` in `partOptions.ts`, and
   named in `ACCESSORY_PART_PROPERTIES` (`signedParts.ts`) so a save carries it. A module that
   both `powerSwitch.ts` and the strip code need goes in `pwmLedLoad.ts`, which imports

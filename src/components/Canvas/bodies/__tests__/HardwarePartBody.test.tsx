@@ -350,6 +350,13 @@ describe('HardwarePartBody', () => {
     expect(view.getByText('Its own supply')).toBeTruthy()
     fireEvent.change(picker, { target: { value: 'p1' } })
     expect(useGraphStore.getState().nodes[0].data.properties.poweredBy).toBe('p1')
+    view.unmount()
+
+    // A PWM Driver's strip asks the same.
+    useGraphStore.setState({ nodes: [studio('drv', 'PwmDriverOutput', { loadPartId: 'some-strip' }, 'PWM Driver'), psu] as never[] })
+    const driver = render(<HardwarePartBody nodeId="drv" nodeType="PwmDriverOutput" />)
+    fireEvent.change(driver.getByLabelText('Strip powered by'), { target: { value: 'p1' } })
+    expect(useGraphStore.getState().nodes[0].data.properties.poweredBy).toBe('p1')
   })
 
   it('states the wattage of a supply beside its typed rating', () => {

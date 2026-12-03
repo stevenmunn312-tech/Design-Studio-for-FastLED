@@ -216,7 +216,13 @@ Not done:
   order, none above `wattsPerMeter` and adding up to at least it. The channel
   check and the length that fits read the heaviest lead; the supply still
   sees `wattsPerMeter`, every channel on.
-- `PwmDriverOutput` (PCA9685) and `DarlingtonDriverOutput` cannot name a strip.
+- *(Done on the PWM Driver.)* A PCA9685 names a strip the same way, plus the
+  channel its first lead takes (`loadFirstChannel`). Its outputs are logic
+  level, so the plan names a logic-level N-MOSFET a lead, rated twice the
+  heaviest lead's current and the rail, with a gate pull-down and a heatsink
+  past 5 A; the check is only that the leads fit the channels. It shares a
+  bench supply like a Power Switch strip. `DarlingtonDriverOutput` (ULN2803,
+  on/off, 500 mA) is left out on purpose: it cannot dim.
 - One strip to a node. Two strips on one four-channel board need two nodes.
 - No strip part is published: the first needs assets.
 

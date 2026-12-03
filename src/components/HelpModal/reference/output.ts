@@ -167,10 +167,12 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       'PWM Driver sets sixteen PWM levels from one PCA9685 chip over I2C — for single-colour LEDs, dimmable lamps through MOSFETs, or hobby servos.',
       'Wire a 0–1 level into any channel: 0 is off, 1 fully on. Only wired channels are written, and the chip keeps each waveform running between updates. Every channel shares one frequency: about 1000 Hz for LEDs, about 50 Hz for servos.',
       'Give each PCA9685 on the bus its own address with the A0–A5 jumpers.',
+      'To dim a plain LED strip, pick it under LED strip, set the length fitted, and set the channel its first lead takes; the other leads take the channels after it. The chip’s outputs are logic level, so the Build Diagram names a MOSFET for each lead, checks the leads fit the channels, and sizes the strip’s supply, fuse and wire. Strip powered by puts it on a bench supply instead of its own. The sketch is unchanged: wire a level into each lead’s channel.',
     ],
     steps: [
       'Add the PCA9685 board from the Hardware tab.',
       'Wire VCC, GND, SDA and SCL to the controller, and V+ to the supply for the loads.',
+      'For a strip, wire each lead through the MOSFET the Build Diagram names, gate to its channel’s output.',
     ],
     example: example({
       featured: 'PwmDriverOutput',

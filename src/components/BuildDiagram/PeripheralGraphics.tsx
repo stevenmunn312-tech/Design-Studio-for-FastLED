@@ -28,7 +28,7 @@ import {
   lampResistor,
   peripheralSignalPadIndex,
   peripheralPowerNet,
-  powerSwitchStripLeads,
+  stripLeadsCaption,
   mainsSwitchCaption,
   mainsTerminalPoints,
   peripheralPadRadius,
@@ -111,7 +111,7 @@ export function InputGraphic({ layout, connections, selected }: { layout: ItemLa
     : undefined
   const powerNet = peripheralPowerNet(item)
   const sharedPads = sharedPadsAcrossBoards(String(item.facts.partId ?? ''))
-  const stripLeads = powerSwitchStripLeads(item)
+  const stripLeads = stripLeadsCaption(item)
   const mainsCaption = mainsSwitchCaption(item)
   const mainsTerminals = mainsTerminalPoints(layout)
   const coilLabels = Array.isArray(item.facts.coilPadLabels) ? item.facts.coilPadLabels as string[] : null

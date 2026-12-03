@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { buildHardwareManifest } from '../../../build/hardwareManifest'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { partDerivedInputs } from '../../../build/parts/partPorts'
-import { partTitleWidth, peripheralTitleBudget, powerSwitchStripLeads } from '../../../components/BuildDiagram/physicalDiagramLayout'
+import { partTitleWidth, peripheralTitleBudget, stripLeadsCaption } from '../../../components/BuildDiagram/physicalDiagramLayout'
 import type { StudioEdge, StudioNode } from '../../graphStore'
 import { evaluateGraphFull } from '../../graphEvaluator'
 import { useHardwareInputStore } from '../hardwareInputStore'
@@ -180,15 +180,15 @@ describe('the RGB strip on the Build Diagram', () => {
   it('names where each colour lead lands, for the caption over the board', () => {
     const [item] = buildHardwareManifest([strip({ partId: MOSFETTI })], [], 'esp32:esp32:esp32').primaryItems
     expect(item.facts.drive).toBe('A (R) PWM 1000 Hz, B (G) PWM 1000 Hz, C (B) PWM 1000 Hz, D on/off')
-    expect(powerSwitchStripLeads(item)).toBe('R → A- · G → B- · B → C-')
+    expect(stripLeadsCaption(item)).toBe('R → A- · G → B- · B → C-')
     // The caption is one line in the column a part title may use. Measured
     // with the bold 16 px title metrics (arrows and dots as the widest glyph)
     // and scaled to the 11 px caption type, the longest board's leads fit it.
     const [yynmos] = buildHardwareManifest([strip()], [], 'esp32:esp32:esp32').primaryItems
-    expect(partTitleWidth(`STRIP ${powerSwitchStripLeads(yynmos)}`) * (11 / 16)).toBeLessThanOrEqual(peripheralTitleBudget())
+    expect(partTitleWidth(`STRIP ${stripLeadsCaption(yynmos)}`) * (11 / 16)).toBeLessThanOrEqual(peripheralTitleBudget())
 
     const [channels] = buildHardwareManifest([strip({ loadType: 'channels' })], [], 'esp32:esp32:esp32').primaryItems
     expect(channels.facts.load).toBeUndefined()
-    expect(powerSwitchStripLeads(channels)).toBeNull()
+    expect(stripLeadsCaption(channels)).toBeNull()
   })
 })
