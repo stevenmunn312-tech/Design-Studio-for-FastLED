@@ -1134,7 +1134,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
   const targetFamily = targetFamilyFromFqbn(selectedFqbn)
   const board = boardByFqbn(selectedFqbn)
   const physicalBoard = selectedPhysicalBoardProfile(nodes)
-  const logicVolts = boardLogicVolts(physicalBoard?.targetFamilies ?? [targetFamily])
+  const logicVolts = boardLogicVolts(physicalBoard, selectedFqbn)
   const pinUses = collectPinUses(nodes, selectedFqbn)
   const pinUsesByNodeId = new Map<string, HardwarePinUse[]>()
   for (const pinUse of pinUses) {

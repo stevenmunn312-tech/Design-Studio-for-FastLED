@@ -69,7 +69,7 @@ import {
   pinCollisionTitle, pinCollisionFix, addressCollisionMessage,
   busAssignmentFor, formatI2cAddress, i2cAddressFor,
 } from '../build/pins/busTopology'
-import { boardPinVerdict, selectedBoardResolution, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
+import { boardPinVerdict, fqbnHasFiveVoltLogic, selectedBoardResolution, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { integratedPinsFor } from '../build/boards/integratedBoardHardware'
 import type { PhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { recommendedSupplyCurrentMa } from '../build/power/powerSupplySizing'
@@ -90,7 +90,7 @@ import { mainsDiagnostics } from './mainsValidation'
 import { describeUnresolved, unknownPartId, unresolvedNodeLabel, unresolvedNodes, withoutUnresolved } from '../build/parts/partResolution'
 import { displayHasTouch, mosfetChannelPinKey, partById, partPinLabelForProperty } from '../build/parts/partCatalogue'
 import {
-  PROTECTED_SWITCH_I2C_PIN_KEYS, PROTECTED_SWITCH_INPUT_PIN_KEYS, PROTECTED_SWITCH_OUTPUTS, formatAmps, fqbnHasFiveVoltLogic,
+  PROTECTED_SWITCH_I2C_PIN_KEYS, PROTECTED_SWITCH_INPUT_PIN_KEYS, PROTECTED_SWITCH_OUTPUTS, formatAmps,
   protectedSwitchLimit, protectedSwitchLimitBoundsA, protectedSwitchSpec,
 } from '../state/peripherals/powerSwitch'
 import { designControlBundle } from '../state/displays/designControlBundle'

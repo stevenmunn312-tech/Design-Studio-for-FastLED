@@ -142,7 +142,7 @@ export function debugContextFor(node: StudioNode, rootNodes: readonly StudioNode
     props: node.data.properties as Record<string, unknown>,
     ...(board ? { board } : {}),
     boardLabel: profile?.label ?? 'your board',
-    logicVolts: boardLogicVolts(profile?.targetFamilies ?? []),
+    logicVolts: boardLogicVolts(profile),
   }
 }
 

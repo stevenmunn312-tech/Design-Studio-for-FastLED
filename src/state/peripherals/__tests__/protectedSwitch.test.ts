@@ -10,12 +10,13 @@ import type { StudioEdge, StudioNode } from '../../graphStore'
 import { evaluateGraphFull } from '../../graphEvaluator'
 import { gpioRequirementForProperty, isPropertyEnabled, libraryDefaults, NODE_LIBRARY, propertyLabel } from '../../nodeLibrary'
 import { partById, partPinLabelForProperty } from '../../../build/parts/partCatalogue'
+import { boardLogicVolts, boardProfileById, fqbnHasFiveVoltLogic } from '../../../build/boards/boardProfiles'
 import { partDerivedInputs, partDerivedOutputs } from '../../../build/parts/partPorts'
 import { collectPinUses } from '../../../build/hardwareManifest'
 import { planProtectedSwitches, protectedSwitchFacts } from '../../../build/power/protectedSwitchPlan'
 import { findDeployBlockingErrors, findPinConflicts, protectedSwitchValidationIssues } from '../../../utils/validateGraph'
 import {
-  fqbnHasFiveVoltLogic, powerSwitchActiveHigh, powerSwitchInputs, powerSwitchOutputs, powerSwitchPinKeys,
+  powerSwitchActiveHigh, powerSwitchInputs, powerSwitchOutputs, powerSwitchPinKeys,
   powerSwitchPwmHz, protectedSwitchCodeRange, protectedSwitchLimit, protectedSwitchLimitAt, protectedSwitchLimitBoundsA,
   protectedSwitchLimitCode, protectedSwitchPowerOnLimit, protectedSwitchPreview, protectedSwitchSpec,
 } from '../powerSwitch'
@@ -274,6 +275,12 @@ describe('the electrical plan and Graph Health', () => {
   it('refuses a 5 V board and reports missing lines and an unwired On', () => {
     expect(fqbnHasFiveVoltLogic('arduino:avr:uno')).toBe(true)
     expect(fqbnHasFiveVoltLogic(ESP32)).toBe(false)
+    // The same rule decides a board's logic rail, from its profile or its FQBN.
+    expect(boardLogicVolts(boardProfileById('arduino-uno-r4-minima'))).toBe(5)
+    expect(boardLogicVolts(boardProfileById('arduino-uno-r3-dip'))).toBe(5)
+    expect(boardLogicVolts(boardProfileById('esp32-generic-devkit-38pin'))).toBe(3.3)
+    expect(boardLogicVolts(undefined, 'arduino:megaavr:nona4809')).toBe(5)
+    expect(boardLogicVolts(undefined, ESP32)).toBe(3.3)
     const { nodes, edges } = sketchGraph()
     expect(protectedSwitchValidationIssues(nodes, edges, 'arduino:avr:uno').map((issue) => issue.id)).toContain('fuse-protected-switch-logic')
     nodes[1] = efuse({ faultPin: '' })

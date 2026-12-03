@@ -89,7 +89,11 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    in `shelfGrouping.ts` so a category added later gets a tab without a release.
 4. **Board logic voltage.** Add `logicVolts` to the board profile (promote
    `fqbnHasFiveVoltLogic` in `powerSwitch.ts:390`). `receiveDivider.ts` and the
-   new pot and touch code read it. No per-pin tolerance model.
+   new pot and touch code read it. No per-pin tolerance model. *(Partly done.)*
+   `boardLogicVolts` and `fqbnHasFiveVoltLogic` live in `boardProfiles.ts`,
+   derived from the profile's FQBNs rather than a stored field; the pot, the
+   protected switch check and the Debug node read them. Still open:
+   `receiveDivider.ts` draws a divider on a 5 V board too.
 5. **Coverage test.** Every hardware node type is either in `PART_TYPES` or in
    an explicit no-part list with a reason (`TouchInput`: its pins belong to the
    display part). Extends `downloadableTypes.test.ts`.

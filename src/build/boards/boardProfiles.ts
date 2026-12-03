@@ -5463,12 +5463,22 @@ export function selectedBoardResolution(nodes: readonly {
 }
 
 /**
- * The voltage a board's GPIO and ADC work at: 5 V on the AVR boards (every
- * AVR profile here is a 5 V part), 3.3 V on everything else. A part read
- * against that level, a potentiometer, is powered from the same rail.
+ * Whether a board drives its pins at 5 V: the AVR Arduinos and the UNO R4.
+ * Every other family here is 3.3 V.
  */
-export function boardLogicVolts(families: readonly BuildTargetFamily[]): 5 | 3.3 {
-  return families.includes('avr') ? 5 : 3.3
+export function fqbnHasFiveVoltLogic(fqbn: string): boolean {
+  return fqbn.includes(':avr:') || fqbn.includes(':megaavr:') || fqbn.startsWith('arduino:renesas_uno:')
+}
+
+/**
+ * The voltage a board's GPIO and ADC work at, from its profile when there is
+ * one and otherwise from the selected FQBN. A part read against that level, a
+ * potentiometer, is powered from the same rail; a 3.3 V-only part cannot take
+ * a line from a 5 V board.
+ */
+export function boardLogicVolts(profile: Pick<PhysicalBoardProfile, 'compatibleFqbns'> | undefined, fqbn = ''): 5 | 3.3 {
+  const fqbns = profile?.compatibleFqbns.length ? profile.compatibleFqbns : [fqbn]
+  return fqbns.some(fqbnHasFiveVoltLogic) ? 5 : 3.3
 }
 
 /** The board chosen on the active graph: a stock profile or the project's

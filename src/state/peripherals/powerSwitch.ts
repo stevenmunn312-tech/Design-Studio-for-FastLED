@@ -383,14 +383,6 @@ export function protectedSwitchLimitBoundsA(partId: unknown): { min: number; max
   }
 }
 
-/**
- * Whether a board drives its pins at 5 V: the AVR Arduinos and the UNO R4.
- * A protected switch's lines are pulled to its own 3V3 and are 3.3 V only.
- */
-export function fqbnHasFiveVoltLogic(fqbn: string): boolean {
-  return fqbn.includes(':avr:') || fqbn.includes(':megaavr:') || fqbn.startsWith('arduino:renesas_uno:')
-}
-
 /** Amps to one decimal place, as every view of the limit prints them. */
 export function formatAmps(amps: number): string {
   return `${(Math.round(amps * 10) / 10).toFixed(1)} A`
