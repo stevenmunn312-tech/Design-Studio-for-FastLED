@@ -68,7 +68,7 @@ import { DEFAULT_PRESENCE_PART_ID, PRESENCE_UART_PORT, presenceSensorSpec } from
 import { touchButtonSpec, touchElectrodeSpec } from '../state/peripherals/touchButton'
 import { analogSensorSpec } from '../state/peripherals/analogSensor'
 import { digitalSensorSpec } from '../state/peripherals/digitalSensor'
-import { buttonRead } from '../state/peripherals/button'
+import { buttonLamp, buttonRead } from '../state/peripherals/button'
 import { powerSwitchLoad } from '../state/peripherals/pwmLedLoad'
 import { dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
@@ -1276,8 +1276,14 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           },
         }
       }
-      case 'ButtonBank':
-        return buildPeripheralItem(node, 'button-input', 'Momentary button input', pins)
+      case 'ButtonBank': {
+        const item = buildPeripheralItem(node, 'button-input', 'Momentary button input', pins)
+        // A lit button's lamp is always on, one per row: the diagram, the
+        // lists and the electrical plan read how it is fed off the part.
+        return buttonLamp(item.facts.partId)
+          ? { ...item, facts: { ...item.facts, lampCount: normalizeButtonBankEntries(node.data.properties.buttons).length } }
+          : item
+      }
       case 'PotInput': {
         const item = buildPeripheralItem(node, 'pot-input', 'Analog potentiometer input', pins)
         return { ...item, facts: { ...item.facts, supplyVoltage: potSupplyVolts(nodes, node, ['pin'], logicVolts) } }

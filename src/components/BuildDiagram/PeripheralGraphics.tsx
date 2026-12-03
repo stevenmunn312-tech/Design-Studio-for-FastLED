@@ -8,6 +8,8 @@ import encoderModuleRender from '../../assets/components/encoder-module.webp'
 import resistor1kRender from '../../assets/components/1kohm-blue-axial-resistor.webp'
 import resistor2kRender from '../../assets/components/2kohm-blue-axial-resistor.webp'
 import resistor4k7Render from '../../assets/components/4k7ohm-blue-axial-resistor.webp'
+import resistor330Render from '../../assets/components/330ohm-blue-axial-resistor.webp'
+import { ohmsLabel } from '../../build/parts/manifest/lampBlock'
 import styles from './BuildDiagramWorkspace.module.css'
 import { NetStub } from './netStubs'
 import { railNetLabel } from '../../build/power/ledRail'
@@ -23,6 +25,7 @@ import {
   transceiverEnableBridgePads,
   receiveDivider,
   dataPullUp,
+  lampResistor,
   peripheralSignalPadIndex,
   peripheralPowerNet,
   powerSwitchStripLeads,
@@ -83,6 +86,14 @@ function peripheralRender(item: HardwareManifestItem): { href: string; id: strin
   return BUNDLED_RENDERS[item.sourceNodeType ?? ''] ?? null
 }
 
+/** The series resistor a bare-LED lamp takes, by value (`LAMP_SERIES_OHMS`), as pictured. */
+const LAMP_RESISTOR_PICTURES: Readonly<Record<number, { href: string; id: string }>> = {
+  330: { href: resistor330Render, id: '330ohm-blue-axial-resistor' },
+  1000: { href: resistor1kRender, id: '1kohm-blue-axial-resistor' },
+  2000: { href: resistor2kRender, id: '2kohm-blue-axial-resistor' },
+  4700: { href: resistor4k7Render, id: '4k7ohm-blue-axial-resistor' },
+}
+
 export function InputGraphic({ layout, connections, selected }: { layout: ItemLayout; connections: PhysicalDiagramConnection[]; selected: boolean }) {
   const { x, y, item } = layout
   const render = peripheralRender(item)
@@ -93,6 +104,8 @@ export function InputGraphic({ layout, connections, selected }: { layout: ItemLa
   const enableBridge = transceiverEnableBridgePads(item)
   const divider = receiveDivider(layout)
   const pullUp = dataPullUp(layout)
+  const lampSeries = lampResistor(layout)
+  const lampSeriesPicture = lampSeries ? LAMP_RESISTOR_PICTURES[lampSeries.ohms] : undefined
   const enableConnection = enableBridge
     ? connections.find((_, index) => peripheralSignalPadIndex(item, index) === enableBridge[1])
     : undefined
@@ -179,6 +192,22 @@ export function InputGraphic({ layout, connections, selected }: { layout: ItemLa
             href={resistor4k7Render}
             x={pullUp.resistorX}
             y={pullUp.y - (DIVIDER_RESISTOR_H / 2)}
+            width={DIVIDER_RESISTOR_W}
+            height={DIVIDER_RESISTOR_H}
+            preserveAspectRatio="xMidYMid meet"
+            className={styles.physicalBoardRender}
+          />
+        </g>
+      )}
+      {lampSeries && lampSeriesPicture && (
+        <g data-lamp-resistor={lampSeries.ohms}>
+          {/* Below the resistor: above it sit the pads' ground captions. */}
+          <text x={lampSeries.resistorX + (DIVIDER_RESISTOR_W / 2)} y={lampSeries.y + (DIVIDER_RESISTOR_H / 2) + 12} textAnchor="middle" className={styles.physicalComponentLabel}>{ohmsLabel(lampSeries.ohms)}</text>
+          <image
+            data-component-render={lampSeriesPicture.id}
+            href={lampSeriesPicture.href}
+            x={lampSeries.resistorX}
+            y={lampSeries.y - (DIVIDER_RESISTOR_H / 2)}
             width={DIVIDER_RESISTOR_W}
             height={DIVIDER_RESISTOR_H}
             preserveAspectRatio="xMidYMid meet"

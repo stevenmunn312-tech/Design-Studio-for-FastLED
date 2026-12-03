@@ -8,6 +8,8 @@ import { keypadSpec } from '../../state/peripherals/keypad'
 import { CONVERTER_SHEET_WIDTH } from './controllerGeometry'
 import { oledTransportFor, type OledTransport } from '../../state/displays/oledSurface'
 import { receiveDividerSource } from '../../build/pins/receiveDivider'
+import { buttonLamp } from '../../state/peripherals/button'
+import type { LampFeed } from '../../build/parts/manifest/lampBlock'
 
 export type ItemLayout = {
   item: HardwareManifestItem
@@ -309,7 +311,7 @@ export const RECEIVE_DIVIDER_DROP = 16
 export function peripheralLaneBase(rowItems: readonly HardwareManifestItem[]) {
   return PERIPHERAL_LANE_BASE
     + (rowHasChannelSelect(rowItems) ? CHANNEL_SELECT_STUB_DROP : 0)
-    + (rowItems.some((item) => hasReceiveDivider(item) || hasDataPullUp(item)) ? RECEIVE_DIVIDER_DROP : 0)
+    + (rowItems.some((item) => hasReceiveDivider(item) || hasDataPullUp(item) || lampTerminals(item) !== null) ? RECEIVE_DIVIDER_DROP : 0)
 }
 
 /** Clear of the deepest lane, with room for the downward GND/VCC stub labels. */
@@ -567,7 +569,10 @@ export function peripheralPowerPadIndex(item: HardwareManifestItem): number | nu
  */
 export function peripheralGroundPadIndex(item: HardwareManifestItem) {
   const pads = peripheralPads(item)
-  const printedGround = pads.findIndex(isGroundPad)
+  // A lit button's lamp prints its own minus; that return is the lamp's, drawn
+  // by `lampTerminals`, and the contact's common still needs its ground.
+  const lampNegative = lampTerminals(item)?.negative ?? -1
+  const printedGround = pads.findIndex((label, index) => index !== lampNegative && isGroundPad(label))
   // A bare push button prints no GND: its common terminal is the one that goes to
   // ground. Only a button's, because a relay's COM is a load terminal.
   const firstGround = printedGround < 0 && item.kind === 'button-input'
@@ -577,10 +582,71 @@ export function peripheralGroundPadIndex(item: HardwareManifestItem) {
   const measured = modulePadGeometry(String(item.facts.partId ?? ''))
   if (!measured) return first
   const grounds = pads
-    .map((label, index) => ({ index, ground: isGroundPad(label) }))
+    .map((label, index) => ({ index, ground: index !== lampNegative && isGroundPad(label) }))
     .filter((pad) => pad.ground && measured[pad.index])
   return grounds.reduce((lowest, pad) =>
     measured[pad.index][1] > measured[lowest][1] ? pad.index : lowest, first)
+}
+
+/** A lit button's lamp: how it is fed and the pads it is fed through. */
+export interface LampTerminals {
+  feed: LampFeed
+  positive: number
+  negative: number
+}
+
+/**
+ * The lamp of a lit button on the sheet, or null. Its plus pad takes the
+ * lamp's rail (through its series resistor when it is a bare LED, see
+ * `lampResistor`) and its minus pad takes ground. The contact is wired as on
+ * any bare button.
+ */
+export function lampTerminals(item: HardwareManifestItem): LampTerminals | null {
+  if (item.kind !== 'button-input' || item.facts.lampCount === undefined) return null
+  const feed = buttonLamp(item.facts.partId)
+  if (!feed) return null
+  const positive = padIndexByLabel(item, [padName(feed.positivePad)], -1)
+  const negative = padIndexByLabel(item, [padName(feed.negativePad)], -1)
+  return positive >= 0 && negative >= 0 ? { feed, positive, negative } : null
+}
+
+/** A bare LED's series resistor, run under the part from its plus pad to the 5 V symbol. */
+export interface LampResistor {
+  ohms: number
+  positivePad: { x: number; y: number }
+  /** The height the resistor runs at, just below the part's box. */
+  y: number
+  /** Left edge of the resistor picture. */
+  resistorX: number
+  supply: { x: number; y: number }
+  /** Plus pad down to the resistor, and the resistor's far end to the supply symbol. */
+  padLead: string
+  supplyLead: string
+}
+
+export function lampResistor(layout: ItemLayout): LampResistor | null {
+  const lamp = lampTerminals(layout.item)
+  if (!lamp?.feed.seriesOhms) return null
+  const positivePad = peripheralPadPoint(layout, lamp.positive)
+  const y = layout.y + PERIPHERAL_RENDER_H + 10
+  // Away from the contact: its wire drops from the switched pad to the lanes
+  // below, and a lead run under it would cross it. Under the lamp's own minus
+  // pad the run passes below that pad's ground symbol and caption.
+  const rightward = peripheralSignalPadIndex(layout.item, 0) < lamp.positive
+  const resistorX = rightward ? positivePad.x + DIVIDER_GAP : positivePad.x - DIVIDER_GAP - DIVIDER_RESISTOR_W
+  const [nearEnd, farEnd] = rightward ? [resistorX, resistorX + DIVIDER_RESISTOR_W] : [resistorX + DIVIDER_RESISTOR_W, resistorX]
+  // Two gaps out, so the value printed under the resistor clears the supply lead.
+  const supply = { x: rightward ? farEnd + (2 * DIVIDER_GAP) : farEnd - (2 * DIVIDER_GAP), y }
+  // Each lead stops at a resistor end, so no wire crosses the resistor body.
+  return {
+    ohms: lamp.feed.seriesOhms,
+    positivePad,
+    y,
+    resistorX,
+    supply,
+    padLead: `M${positivePad.x} ${positivePad.y}V${y}H${nearEnd}`,
+    supplyLead: `M${farEnd} ${y}H${supply.x}`,
+  }
 }
 
 /** A numbered ground (GND1) is one channel's own return, not the board's shared ground. */

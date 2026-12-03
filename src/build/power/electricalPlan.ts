@@ -27,6 +27,7 @@ import { batteryOutputConverterSpec, batteryModuleSpec, protectionPads } from '.
 import { batterySourceFor, planBattery, type BatteryPlan } from './batteryPlan'
 import { planProtectedSwitches } from './protectedSwitchPlan'
 import { planPwmLoads } from './pwmLoadPlan'
+import { buttonLampRecommendations } from './buttonLampPlan'
 import {
   planSourceLabel,
   planSourceSizingVoltage,
@@ -1349,6 +1350,7 @@ export function calculateElectricalPlan(
     ...batteryResult.recommendations,
     ...protectedSwitchResult.recommendations,
     ...pwmLoadResult.recommendations,
+    ...buttonLampRecommendations(manifest.items),
     ...(mains?.recommendations ?? []),
   ]
   for (const output of outputPlans) {

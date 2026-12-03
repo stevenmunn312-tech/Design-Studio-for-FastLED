@@ -1529,6 +1529,17 @@ it and `partOrigin(id)` says where a part came from.
   position and matches the preview slider). A Button's rows are all the node's one part. A
   bare contact's manifest sets `supplyRail: none`; its ground wire lands on COM, which only a
   `button-input` item reads as ground, because a relay's COM is a load terminal.
+- A lit button carries a `lamp` block beside its `button` block, only on a bare contact with
+  `supplyRail: none`, so the part still has one supply wire: the lamp's. The lamp is always on
+  and no pin drives it. `lampFeed` (`src/build/parts/manifest/lampBlock.ts`) is the one rule
+  for how it is fed, and the validator refuses a lamp it cannot feed. A `rated` lamp takes the
+  highest rail not above its rating, so a 6 V lamp runs dim on 5 V rather than burning on
+  12 V. A `bare-led` runs from 5 V through the smallest resistor in `LAMP_SERIES_OHMS`, the
+  values the diagram has a picture of, so the drawn colour bands are the value to fit. The
+  item's `lampCount` fact (one lamp per row) is what the diagram (`lampTerminals`,
+  `lampResistor`), the connection table, the BOM and the plan's sentence
+  (`buttonLampPlan.ts`) read. The lamp's minus pad is never the contact's ground pad. Lamp
+  current is not in the power cap, like any other module's draw; the plan states it.
 - SDCard, RtcModule, DFPlayerOutput, DmxTransceiver and MidiInterface read their parts' facts
   from the `sdCard`, `rtc`, `uartPlayer`, `rs485` and `midiDin` blocks, through
   `sdCardSpec`, `rtcSpec`, `uartPlayerSpec`, `rs485Spec` and `midiDinSpec` (a missing id is the

@@ -137,9 +137,9 @@ export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = 
   y: number
   width: number
   powerBelow?: boolean
-  /** A 12 V power amplifier is on the sheet. Its +12V is a separate supply the
-   *  controller cannot provide, and reading it as a controller rail is how an
-   *  ESP32 meets twelve volts. */
+  /** A part on the sheet takes 12 V (a power amplifier, a lit button's lamp).
+   *  Its +12V is a separate supply the controller cannot provide, and reading
+   *  it as a controller rail is how an ESP32 meets twelve volts. */
   twelveVolt?: boolean
   /** A part on the sheet takes 24 V, which is likewise never the controller's to give. */
   twentyFourVolt?: boolean
@@ -159,7 +159,7 @@ export function CommonNetCallout({ x, y, width, powerBelow = true, twelveVolt = 
           : 'zone grounds together. +5V feeds low-current modules from the controller 5V rail; LED loads'}</tspan>
         <tspan x="16" y="74">
           {ledHighRail ? `LED loads use the fused ${ledHighRail} bus ` : 'use the fused bus '}{powerBelow ? 'below' : 'on the power sheet'}. 3V3 draws from the controller regulator
-          {twelveVolt ? '; +12V is a separate supply for the amplifier' : ''}
+          {twelveVolt ? '; +12V is a separate supply, never the controller' : ''}
           {twentyFourVolt ? '; +24V is a separate supply, never the controller' : ''}
           {battery ? '; +BATT is the fused battery bus.' : '.'}
         </tspan>

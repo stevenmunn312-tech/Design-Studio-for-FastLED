@@ -345,6 +345,16 @@ export const PART_BLOCK_SPECS = {
     contact: oneOf('no', 'nc'),
     output: oneOf('contact', 'active-low', 'active-high'),
   }),
+  // The lamp in a lit button, always on. `rated`: it runs straight from a supply of `volts`
+  // (an LED with its own resistor, or a bulb). `bare-led`: `volts` is its forward voltage and
+  // the build adds the series resistor. The rules across fields are `lampBlockIssue`.
+  lamp: obj({
+    kind: oneOf('rated', 'bare-led'),
+    volts: num({ min: 1.5, max: 24 }),
+    currentMa: num({ min: 1, max: 100 }),
+    positivePad: str({ nonEmpty: true, maxLength: 12 }),
+    negativePad: str({ nonEmpty: true, maxLength: 12 }),
+  }),
   // A potentiometer wired as a divider across the logic supply. `taper` is the track law the
   // firmware undoes so the node reads position; `resistanceOhms` is end to end.
   potentiometer: obj({

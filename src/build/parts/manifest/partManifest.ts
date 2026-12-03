@@ -21,6 +21,7 @@ import { rtcBlockIssue } from '../../../state/peripherals/rtcDevices'
 import type { ConverterPadsMm, PartCatalogueEntry } from '../partCatalogue'
 import { partTypeById, partTypeDrivesDevice, type PartTypeDefinition } from '../partTypes'
 import { keypadBlockIssue } from './keypadBlock'
+import { lampBlockIssue, type LampBlock } from './lampBlock'
 import { levelShifterBlockIssue } from './levelShifterBlock'
 import { ledOutputBlockIssue } from './ledOutputBlock'
 import { tftPanelBlockIssue } from './tftPanelBlock'
@@ -325,6 +326,10 @@ export function validatePartManifest(value: unknown, origin: ManifestOrigin): Pa
   if (value.keypad !== undefined && !errors.some((error) => error.startsWith('keypad'))) {
     const issue = keypadBlockIssue(value.keypad)
     if (issue) errors.push(`keypad: ${issue}`)
+  }
+  if (value.lamp !== undefined && !errors.some((error) => error.startsWith('lamp') || error.startsWith('button'))) {
+    const issue = lampBlockIssue(value.lamp as LampBlock, value)
+    if (issue) errors.push(`lamp: ${issue}`)
   }
   if (value.levelShifter !== undefined && !errors.some((error) => error.startsWith('levelShifter') || error.startsWith('pads'))) {
     const issue = levelShifterBlockIssue(value.levelShifter, value.pads, value.render)

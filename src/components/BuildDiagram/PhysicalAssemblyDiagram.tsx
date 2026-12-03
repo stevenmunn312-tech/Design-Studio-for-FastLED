@@ -4,6 +4,7 @@ import type { ElectricalPlanSummary } from '../../build/power/electricalPlan'
 import type { PhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { POWER_PATH_KINDS, type HardwareManifestItem } from '../../build/hardwareManifest'
 import { partRenderSrc } from '../../build/parts/partCatalogue'
+import { ohmsLabel } from '../../build/parts/manifest/lampBlock'
 import resistorRender from '../../assets/components/330ohm-blue-axial-resistor.webp'
 import styles from './BuildDiagramWorkspace.module.css'
 import { NetStub, CommonNetCallout } from './netStubs'
@@ -28,6 +29,8 @@ import {
   micChannelSelectPadIndex,
   receiveDivider,
   dataPullUp,
+  lampTerminals,
+  lampResistor,
   PERIPHERAL_STUB_LEAD,
   peripheralSignalPadIndex,
   peripheralSignalEndPoint,
@@ -130,9 +133,11 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
   const powerSectionY = powerSectionStartY(items, layers, plan)
   const batteryLayout = batteryBand(items, plan, layers)
   const showPowerDistribution = layers.powerDistribution && (outputLayouts.length > 0 || Boolean(batteryLayout))
-  const usesThreeVolt = peripheralLayouts.some((layout) => peripheralPowerNet(layout.item) === 'v3v3')
-  const usesTwelveVolt = peripheralLayouts.some((layout) => peripheralPowerNet(layout.item) === 'v12')
-  const usesTwentyFourVolt = peripheralLayouts.some((layout) => peripheralPowerNet(layout.item) === 'v24')
+  // Every rail a peripheral takes: its own supply, and a lit button's lamp.
+  const peripheralRails = new Set(peripheralLayouts.flatMap((layout) => [peripheralPowerNet(layout.item), lampTerminals(layout.item)?.feed.rail]))
+  const usesThreeVolt = peripheralRails.has('v3v3')
+  const usesTwelveVolt = peripheralRails.has('v12')
+  const usesTwentyFourVolt = peripheralRails.has('v24')
   const controlLanes = assignControlLanes(peripheralLayouts, connections)
   const detourBaseY = controllerDetourBaseY(controllerBox(boardProfile))
   const topBandY = controllerTopBandY(controllerBox(boardProfile))
@@ -292,6 +297,8 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           const dividerActive = selectedItemId === 'controller' || selectedItemId === layout.item.id
           const dividerColor = dividerConnection ? signalPresentation(dividerConnection).color : undefined
           const pullUpConnection = pullUp ? peripheralConnections[pullUp.signalIndex] : undefined
+          const lamp = lampTerminals(layout.item)
+          const lampFeedResistor = lampResistor(layout)
           const pullUpColor = pullUpConnection ? signalPresentation(pullUpConnection).color : undefined
           return <g key={layout.item.id}>
             {vccPad && vccNet && (
@@ -354,6 +361,30 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
               }
               return <NetStub key={padIndex} x={pad.x} y={pad.y} kind="gnd" direction="down" lead={PERIPHERAL_STUB_LEAD} wireId={`${layout.item.id}-ground-${name}`} />
             })}
+            {/*
+              A lit button's lamp is always on: its minus pad to ground, its
+              plus pad to its rail, or for a bare LED through the series
+              resistor drawn with the part (PeripheralGraphics).
+            */}
+            {lamp && (
+              <g data-button-lamp={layout.item.id}>
+                <NetStub {...peripheralPadPoint(layout, lamp.negative)} kind="gnd" direction="down" lead={PERIPHERAL_STUB_LEAD} wireId={`${layout.item.id}-lamp-ground`} />
+                {lampFeedResistor ? (
+                  <>
+                    {([
+                      [`${layout.item.title} ${lamp.feed.positivePad} · to the ${ohmsLabel(lampFeedResistor.ohms)} lamp resistor`, lampFeedResistor.padLead, 'in'],
+                      [`${ohmsLabel(lampFeedResistor.ohms)} lamp resistor · to +5V`, lampFeedResistor.supplyLead, 'out'],
+                    ] as const).map(([tip, d, part]) => (
+                      <HoverWire key={part} tip={tip} data-wire={`${layout.item.id}-lamp-${part}`} d={d} className={styles.powerWire} />
+                    ))}
+                    <NetStub {...lampFeedResistor.supply} kind={lamp.feed.rail} direction="down" lead={PERIPHERAL_STUB_LEAD} wireId={`${layout.item.id}-lamp-supply`} />
+                  </>
+                ) : (
+                  // One step deeper than its neighbours, so its caption clears theirs.
+                  <NetStub {...peripheralPadPoint(layout, lamp.positive)} kind={lamp.feed.rail} direction="down" lead={PERIPHERAL_STUB_LEAD + CHANNEL_SELECT_STUB_DROP} wireId={`${layout.item.id}-lamp-supply`} />
+                )}
+              </g>
+            )}
             {/*
               A microphone's channel-select pad picks its I2S slot by being tied
               to ground, so it carries the same ground symbol as the GND pad

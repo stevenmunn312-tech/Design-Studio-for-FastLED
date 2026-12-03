@@ -531,6 +531,22 @@ export interface PartButtonSpec {
   output: 'contact' | 'active-low' | 'active-high'
 }
 
+/**
+ * The lamp in a lit push button. It is always on: the Build Diagram wires it
+ * to a rail and ground, and no pin drives it (`lampFeed`).
+ */
+export interface PartLampSpec {
+  /** Runs straight from a supply of `volts`, or is a bare LED the build adds a resistor to. */
+  kind: 'rated' | 'bare-led'
+  /** The rated supply, or a bare LED's forward voltage. */
+  volts: number
+  /** The rated current, in mA. */
+  currentMa: number
+  /** The lamp's terminals, as `pinLabelsLeftToRight` prints them. */
+  positivePad: string
+  negativePad: string
+}
+
 /** Contract carried by a potentiometer. */
 export interface PartPotentiometerSpec {
   /** Track resistance, end to end. */
@@ -1002,6 +1018,8 @@ export interface PartCatalogueEntry {
   encoder?: PartEncoderSpec
   /** Present exactly on push buttons. */
   button?: PartButtonSpec
+  /** Present on a lit push button: the lamp behind its cap. */
+  lamp?: PartLampSpec
   /** Present exactly on potentiometers. */
   potentiometer?: PartPotentiometerSpec
   /** Present exactly on pulse-ranging distance sensors. */

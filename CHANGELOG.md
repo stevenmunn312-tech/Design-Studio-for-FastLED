@@ -14,6 +14,9 @@ share link, migrating it where a shape has changed.
 - Push buttons and potentiometers can come from the parts library. A Button
   reads a normally closed contact or a module with its own resistor correctly,
   and a Potentiometer with an audio (log) taper still reads as knob position.
+- A lit push button's lamp is wired on the Build Diagram: to a 5 V, 12 V or
+  24 V rail, through a series resistor when the lamp is a bare LED. The
+  connection list and BOM include it, and the power plan states its draw.
 - 24 V LEDs: the Build Diagram plans them on their own rail, with a 50 V
   capacitor and 24 V named in every caption and instruction. A WS2811 output
   that names no product can be set to 5, 12 or 24 V.

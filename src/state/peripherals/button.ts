@@ -1,4 +1,5 @@
 import { partById, type PartButtonSpec } from '../../build/parts/partCatalogue'
+import { lampFeed, type LampFeed } from '../../build/parts/manifest/lampBlock'
 
 /**
  * Which push button a Button node is.
@@ -45,4 +46,13 @@ export function buttonRowPullupApplies(props: Record<string, unknown>): boolean 
 export function buttonSummary(spec: PartButtonSpec): string {
   if (spec.output === 'contact') return spec.contact === 'nc' ? 'Normally closed contact' : 'Normally open contact'
   return `Module output, ${spec.output === 'active-low' ? 'low' : 'high'} when pressed`
+}
+
+/**
+ * How a lit button's lamp is fed, or null for a button with no lamp. One per
+ * row: every row of a Button node is the part it names.
+ */
+export function buttonLamp(partId: unknown): LampFeed | null {
+  const lamp = partById(String(partId ?? ''))?.lamp
+  return lamp ? lampFeed(lamp) : null
 }

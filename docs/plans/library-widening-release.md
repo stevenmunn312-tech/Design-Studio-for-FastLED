@@ -110,8 +110,11 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    (`src/state/peripherals/button.ts`) is the one answer the firmware, the
    player sketch, the pin request and the Debug node read. A bare contact's
    manifest sets `supplyRail: none` and prints its terminals NO or NC and COM.
-   Not built: a lamp block for illuminated buttons, because nothing reads it
-   yet.
+   *(Done since.)* A lit button carries a `lamp` block (decided 2026-12-03:
+   always on, wired only; the block leaves room for a driven lamp later). The
+   Build Diagram wires it to its rail and ground, adding the series resistor a
+   bare LED needs, and the connection table, the BOM and the electrical plan
+   state it (`lampFeed` in `src/build/parts/manifest/lampBlock.ts`).
 2. **`PotInput` part type.** *(Done.)* Block `potentiometer`:
    `resistanceOhms`, `taper` (linear, log, reverse-log), `travel` (rotary,
    slide). The node's value is the knob's position, so the firmware undoes a

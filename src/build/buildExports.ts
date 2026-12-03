@@ -7,6 +7,7 @@ import { partById, sharedPadsAcrossBoards } from './parts/partCatalogue'
 import { levelShifterChipTies } from './parts/manifest/levelShifterBlock'
 import { planSourceLabel, planSourceVoltageLabel } from './power/planSource'
 import { standardFuseRatingFor } from './power/electricalRules'
+import { buttonLampLoads } from './power/buttonLampPlan'
 import { chargerUsesCellPads, protectionPads } from '../state/peripherals/battery'
 import { levelShifterSpec } from '../state/peripherals/levelShifter'
 import { conductorCountWord, conductorPhrase } from '../state/peripherals/pixelDataExtender'
@@ -192,6 +193,33 @@ function mainsBomRows(items: HardwareManifestItem[], plan: ElectricalPlanSummary
   return rows
 }
 
+/**
+ * A lit button's lamp, always on: its plus terminal to its rail (through the
+ * series resistor a bare LED takes) and its minus to ground. A 12 V or 24 V
+ * lamp is fed from its own supply; a row naming the controller would say it
+ * could give that.
+ */
+function lampConnectionRows(item: HardwareManifestItem, controller: string): BuildConnectionRow[] {
+  const load = buttonLampLoads([item])[0]
+  if (!load) return []
+  const { feed, count } = load
+  const each = count > 1 ? `, one per button (${count})` : ''
+  const rows: BuildConnectionRow[] = []
+  const railTerminal = feed.rail === 'v3v3' ? '3V3' : '5V / VIN'
+  const source = feed.rail === 'v12' || feed.rail === 'v24'
+    ? { from: `Lamp ${feed.railVolts} V supply`, fromTerminal: `+${feed.railVolts}V`, purpose: `Lamp power — not from the controller${each}` }
+    : { from: controller, fromTerminal: railTerminal, purpose: `Lamp power, always on${each}` }
+  if (feed.seriesOhms) {
+    const resistor = `${item.title} ${feed.seriesOhms} ohm lamp resistor`
+    rows.push({ ...source, to: resistor, toTerminal: 'Input' })
+    rows.push({ from: resistor, fromTerminal: 'Output', to: item.title, toTerminal: feed.positivePad, purpose: 'Lamp current limit' })
+  } else {
+    rows.push({ ...source, to: item.title, toTerminal: feed.positivePad })
+  }
+  rows.push({ from: controller, fromTerminal: 'GND', to: item.title, toTerminal: feed.negativePad, purpose: `Lamp return${each}` })
+  return rows
+}
+
 export function buildConnectionRows(
   items: HardwareManifestItem[],
   plan: ElectricalPlanSummary,
@@ -358,6 +386,7 @@ export function buildConnectionRows(
         purpose: 'Module power',
       })
     }
+    rows.push(...lampConnectionRows(item, controller))
     // A panel SSR's control ground is printed A2-, not GND.
     const groundTerminal = typeof item.facts.groundTerminal === 'string' ? item.facts.groundTerminal : 'GND'
     rows.push({ from: controller, fromTerminal: 'GND', to: item.title, toTerminal: groundTerminal, purpose: 'Common ground reference' })
@@ -506,6 +535,10 @@ export function buildBomRows(
     rows.push({ quantity: '1', item: item.title, specification: `${item.subtitle}${limit}`, status: 'configured' })
   }
   rows.push(...mainsBomRows(items, plan))
+  for (const { item, feed, count } of buttonLampLoads(items)) {
+    if (!feed.seriesOhms) continue
+    rows.push({ quantity: String(count), item: 'Lamp resistor', specification: `${feed.seriesOhms} ohm, 1/4 W, in series with each ${item.title} lamp's ${feed.positivePad}`, status: 'calculated' })
+  }
   if (plan.battery && items.some((item) => item.id === plan.battery!.packItemId)) {
     const battery = plan.battery
     rows.push({ quantity: String(battery.pack.cellCount), item: battery.pack.label, specification: `${battery.pack.series}S${battery.pack.parallel}P matched pack; ${battery.pack.nominalV} V nominal, ${battery.pack.capacityAh} Ah, ${battery.pack.energyWh} Wh`, status: 'configured' })
