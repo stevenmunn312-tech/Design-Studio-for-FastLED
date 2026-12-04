@@ -628,9 +628,18 @@ hidden for it. Its LEDs are linked to their electrodes. A touch part now brings
 its own thresholds when it is chosen, because they are in each chip's own
 counts. Its Sensitivity (`sensitivity`, 1x to 8x) is the gain in bits 7:6
 of the main control register, written at start and with every interrupt
-clear so it holds; the MPR121 has no such choice and hides it. Not done, by
-choice: the reset and interrupt pins are not wired; RESET stays tied low on
-the module and the chip is polled.
+clear so it holds; the MPR121 has no such choice and hides it.
+
+*(Not planned.)* The CAP1188's RESET and ALERT pins, looked at again on
+2026-12-04. ALERT signals a touch, but the sketch reads the touch status
+every frame anyway, so it would learn of a touch no sooner. RESET would
+recover a chip in a bad state, but the sketch already does: a failed read
+marks the pad not connected, and begin runs again every second, rewriting
+every register it sets (multi-touch, LED links, threshold, and the main
+control register, which also wakes the chip from sleep). The one case left,
+a part holding SDA low, stops the whole bus, so it wants a bus-wide clear
+rather than a pin on one chip. RESET stays tied low on the module, as the
+module ships.
 
 The TSL2591 steps its own gain (1x, 25x, 428x, 9876x) at 100 ms: down a step
 at 33000 counts, up a step while the count at the next gain would stay under
