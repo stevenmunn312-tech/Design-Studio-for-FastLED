@@ -58,6 +58,21 @@ export const SUNRISE_STOPS: readonly (readonly [number, number, number, number])
 ]
 export const SUNRISE_GAMMA = 1.6
 
+/**
+ * A timed Sunrise's running seconds: from its first frame, or from the last
+ * rising Trigger. It adds only forward steps of `t`, so a clock that moves
+ * backward (the sketch's wrap every few hours, ANIM_WRAP_MS in
+ * codegen/player/masterSpeedCpp.ts) neither replays nor darkens the ramp.
+ */
+export interface SunriseState { elapsed: number; last: number; prev: boolean }
+export function stepSunrise(s: SunriseState, t: number, trigger: boolean): number {
+  s.elapsed = s.last === -Infinity ? t : s.elapsed + Math.max(0, t - s.last)
+  s.last = t
+  if (trigger && !s.prev) s.elapsed = 0
+  s.prev = trigger
+  return s.elapsed
+}
+
 export function sunriseProgress(mode: 'timed' | 'manual', t: number, start: number, duration: number, manual: number): number {
   const p = mode === 'manual' ? manual : (t - start) / Math.max(0.001, duration)
   return Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0

@@ -83,9 +83,10 @@ export const SIGNAL_REFERENCE: NodeReferenceMap = {
       'Time reports how long the preview — or the board — has been running, in seconds, and dt, the seconds since the previous frame.',
       'Time is a steadily rising number: feed it to a formula, a function or a format to make your own motion. It follows Master Speed, so slowing the master clock slows every patch built on it.',
       'dt is for anything you integrate yourself, so motion stays the same speed whatever the frame rate.',
+      'On the board, time starts again from zero every 2 hours 20 minutes, so a board left running for weeks animates as smoothly as on its first day. Each restart is one jump in whatever follows time. To count longer than that, use a Timer; for the time of day, use Clock.',
     ],
     outputs: {
-      time: 'Seconds since start-up, rising steadily.',
+      time: 'Seconds since start-up, rising steadily. On the board it starts again from zero every 2 hours 20 minutes.',
       dt: 'Seconds since the previous frame.',
     },
     example: example({

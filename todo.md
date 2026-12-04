@@ -280,9 +280,10 @@ is called fixed. The animation clock is left as it is, your decision.
   a frame is skipped while a key is held. A long strip still blinds the
   receiver for the length of its send (about 30 microseconds an LED).
   Bench: an UNO, a remote, 64 LEDs.
-- [ ] **Animation clock on long runs** (arithmetic). `float t = millis()/1000.0f`
-  is coarser than a frame after about 1.5 days (`player/masterSpeedCpp.ts:42`).
-  Left as it is (Steve, 2026-11-26).
+- [x] **Animation clock on long runs** (arithmetic). `float t = millis()/1000.0f`
+  was coarser than a frame after about 1.5 days. The clock now wraps every
+  2^23 ms (`ANIM_WRAP_MS`); see
+  [firmware generation](docs/development/patterns/firmware-generation.md#the-animation-clock-wraps).
 - [x] **SD Video** (emitted, bench). The card mounts before the other chip
   selects on its bus are high, and never retries (`nodes/shapes/codegen.ts:99`).
 - [x] **Touch calibration on ILI9341** (emitted, bench). The sketch skips the

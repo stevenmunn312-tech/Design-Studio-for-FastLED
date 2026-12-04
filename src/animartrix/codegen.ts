@@ -32,6 +32,8 @@ export function animartrixCppLines(p: AnimartrixCppParams): string[] {
     `  { // AnimARTrix ${e} — Stefan Petrick; Studio audio-reactive adaptation`,
     `    // CC BY-NC-SA 4.0 — https://github.com/StefanPetrick/animartrix`,
     `    static float ${q}Last=-1.0f,${q}Phase=0.0f,${q}Bass=0.0f,${q}Mids=0.0f,${q}Treble=0.0f,${q}Kick=0.0f,${q}Snare=0.0f,${q}Hihat=0.0f,${q}Beat=0.0f;`,
+    // `t` moving backward (the clock's wrap) starts the phase again, as the preview does.
+    `    if(t<${q}Last) ${q}Phase=0.0f;`,
     `    float ${q}Dt=${q}Last<0.0f?0.0f:constrain(t-${q}Last,0.0f,0.1f); ${q}Last=t;`,
     `    auto ${q}Smooth=[&](float _cur,float _target){ _target=constrain(_target,0.0f,1.0f); float _rate=_target>_cur?18.0f:5.0f; return _cur+(_target-_cur)*(1.0f-expf(-_rate*${q}Dt)); };`,
     `    ${q}Bass=${q}Smooth(${q}Bass,${p.bass}); ${q}Mids=${q}Smooth(${q}Mids,${p.mids}); ${q}Treble=${q}Smooth(${q}Treble,${p.treble});`,

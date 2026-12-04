@@ -3,6 +3,7 @@ import { BOIDS_VISUAL_RANGE, FLOW_FIELD_COUNT, REACTION_DIFFUSION_MAX_STEPS, STA
 import { lifeGenerationCpp } from '../shared/lifeStepCpp'
 import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
 import { survivesCpp, trailFadeCpp, trailKeepCpp } from '../shared/trailFadeCpp'
+import { animSecondsCpp } from '../../codegen/player/masterSpeedCpp'
 import { keepOverCpp, passFramesCpp, passStepFramesCpp, passStepsCpp } from '../shared/passClockCpp'
 import { PASS_FPS } from '../shared/passClock'
 import { CURL_EPS, CURL_GAIN } from '../../state/evaluator/curl'
@@ -862,7 +863,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`      _gt_${id}=millis(); }`)
     // Game of Life keeps time by millis(), as its generations do, so its
     // trail ignores Master Speed too.
-    const keep = trailKeepCpp(ln, phaseTag(id), f('trail', 'trail', 0.37), '    ', '(millis()*0.001f)')
+    const keep = trailKeepCpp(ln, phaseTag(id), f('trail', 'trail', 0.37), '    ', animSecondsCpp('millis()'))
     ln(`    for (int _i=0;_i<NUM_LEDS;_i++){ ${br}[_i]=${c}[_i]?1.0f:${br}[_i]*${keep}; ${ob}[_i]=ColorFromPalette(${pal},(uint8_t)(${br}[_i]*255)); ${ob}[_i].nscale8((uint8_t)(${br}[_i]*255)); } }`)
   },
 }

@@ -40,7 +40,7 @@ export function waveCpp(
   return [
     `  float ${output};`,
     `  static float ${cycles} = 0.0f, ${cycles}T = -1.0f;`,
-    `  ${cycles} = (${cycles}T < 0.0f) ? ${time} * (${frequency}) : ${cycles} + (${time} - ${cycles}T) * (${frequency}); ${cycles}T = ${time};`,
+    `  ${cycles} = (${cycles}T < 0.0f || ${time} < ${cycles}T) ? ${time} * (${frequency}) : ${cycles} + (${time} - ${cycles}T) * (${frequency}); ${cycles}T = ${time};`,
     `  { float _arg = ${arg}, _ph = fmodf(fmodf(_arg, 1.0f) + 1.0f, 1.0f); ${output} = ${wave}; }`,
   ]
 }

@@ -33,7 +33,7 @@ describe('nested typed controls', () => {
     expect(source).toContain('64 LEDS')
     expect(findOutputRuntimeIssues(nodes, edges, undefined, groups).errors).toEqual([])
     expect(findDisplayGeneratorIssues(nodes, edges, undefined, groups).errors).toEqual([])
-    if (mode === 'player') expect(source).toContain('float t = posMs / 1000.0f;')
+    if (mode === 'player') expect(source).toContain('float t = (float)((posMs) & 0x7FFFFFu) / 1000.0f;')
   })
 
   it('evaluates shared timer outputs once and isolates repeated instances', () => {

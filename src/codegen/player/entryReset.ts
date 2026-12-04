@@ -21,6 +21,8 @@
 // fl::memset, so an unqualified call on a CRGB buffer finds both through
 // argument-dependent lookup and fails to compile as ambiguous.
 
+import { animSecondsCpp } from './masterSpeedCpp'
+
 export interface EntryResetResult {
   fn: string
   /** True when the signature gained `, bool entry`. */
@@ -146,7 +148,7 @@ export function playerEntryClockCpp(restart: readonly boolean[]): string {
     '  s.seen = s.gen;',
     '  bool restarting = index < sizeof(patternRestart) && pgm_read_byte(&patternRestart[index]);',
     '  uint32_t ms = restarting ? now - s.epoch : now;',
-    '  return ms / 1000.0f;',
+    `  return ${animSecondsCpp('ms')};`,
     '}',
     'static void commitEntrySlot() { entrySlot[0] = entrySlot[1]; }',
   ].join('\n')

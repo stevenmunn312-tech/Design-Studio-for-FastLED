@@ -30,7 +30,7 @@ function scaledMsClock(startMs: number, frames: number, dtMs: number, speed: num
 describe('masterClockLoopCpp', () => {
   it('keeps the plain millis() clock when there is no knob', () => {
     expect(masterClockLoopCpp({ speedExpr: null, initial: 1, present: false, min: 0, max: 4 }))
-      .toEqual(['  float t = millis() / 1000.0f;'])
+      .toEqual(['  float t = (float)((millis()) & 0x7FFFFFu) / 1000.0f;'])
   })
 
   it('accumulates scaled milliseconds as an exact integer, not float seconds', () => {
@@ -40,7 +40,7 @@ describe('masterClockLoopCpp', () => {
     expect(cpp).toContain('const float _tSpeed = 0.5000f;')
     expect(cpp).toContain('uint32_t _tNowMs = millis();')
     expect(cpp).toContain('if (_tLastMs) { float _step = (_tNowMs - _tLastMs) * _tSpeed + _tAnimFrac; uint32_t _whole = (uint32_t)_step; _tAnimMs += _whole; _tAnimFrac = _step - _whole; }')
-    expect(cpp).toContain('float t = _tAnimMs / 1000.0f;')
+    expect(cpp).toContain('float t = (float)((_tAnimMs) & 0x7FFFFFu) / 1000.0f;')
     expect(cpp).not.toContain('static float _tAnim =')
     expect(cpp).not.toContain('/ 1000.0f) * _tSpeed')
   })

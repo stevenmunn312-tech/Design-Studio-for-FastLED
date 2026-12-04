@@ -115,7 +115,7 @@ describe('reading the knob back out of a pass', () => {
 describe('the emitted sketch', () => {
   it('keeps the plain clock for a graph with no knob', () => {
     const src = generateCpp([plasma, output], [frameEdge])
-    expect(src).toContain('float t = millis() / 1000.0f;')
+    expect(src).toContain('float t = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
     expect(src).not.toContain('_tAnim')
   })
 
@@ -130,8 +130,8 @@ describe('the emitted sketch', () => {
     // Exact scaled milliseconds plus a sub-millisecond remainder: float seconds
     // stop taking a 16 ms frame once the clock passes about three days.
     expect(src).toContain('if (_tLastMs) { float _step = (_tNowMs - _tLastMs) * _tSpeed + _tAnimFrac; uint32_t _whole = (uint32_t)_step; _tAnimMs += _whole; _tAnimFrac = _step - _whole; }')
-    expect(src).toContain('float t = _tAnimMs / 1000.0f;')
-    expect(src).not.toContain('millis() / 1000.0f * ')
+    expect(src).toContain('float t = (float)((_tAnimMs) & 0x7FFFFFu) / 1000.0f;')
+    expect(src).not.toContain('(millis()) & 0x7FFFFFu) / 1000.0f * ')
   })
 
   // An unwired slider is a constant: no static, no feedback, nothing to carry
@@ -155,7 +155,7 @@ describe('the emitted sketch', () => {
     const src = generateCpp([plasma, output, knob, pot], [frameEdge, edge('es', 'p', 'value', 'spd', 'speed')])
     expect(src).toContain('static float _tSpeed = 1.0000f;')
     expect(src).toContain('for the next pass')
-    expect(src.indexOf('float t = _tAnimMs / 1000.0f;')).toBeLessThan(src.indexOf('for the next pass'))
+    expect(src.indexOf('float t = (float)((_tAnimMs) & 0x7FFFFFu) / 1000.0f;')).toBeLessThan(src.indexOf('for the next pass'))
   })
 
   it('clamps the wired speed to the knob\'s own travel', () => {

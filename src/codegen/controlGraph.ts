@@ -15,6 +15,7 @@ import { i2cDistanceBusPeers } from '../state/peripherals/distanceSensor'
 import { irRemoteProjectEmission, type IrRemoteProjectNode } from './peripherals/irRemoteCpp'
 import { displayTextCppHelperBlocks } from './displays/displayTextCpp'
 import { TIME_CONTROL_OUTPUTS, timeNodeCpp } from './signalTimeCpp'
+import { animSecondsCpp } from './player/masterSpeedCpp'
 import { MAP_FLOAT_CPP, SCALAR_CONTROL_NODES, scalarControlCpp, scalarControlInputDefaults, scalarControlInputType, type ControlDataType } from './scalarControlCpp'
 import { COLOR_CONTROL_NODES, colorControlCpp } from './colorControlCpp'
 import { TIMED_CONTROL_NODES, timedControlCpp } from './signalControlCpp'
@@ -282,7 +283,7 @@ export function createControlGraph(nodes: StudioNode[], edges: StudioEdge[], sam
  * a channel on (a show's OLED), so the one helper closes those too.
  */
 export function controlGraphCpp(
-  graph: ReturnType<typeof createControlGraph>, timeExpr = 'millis() / 1000.0f', otherI2cBuses: readonly number[] = [],
+  graph: ReturnType<typeof createControlGraph>, timeExpr = animSecondsCpp('millis()'), otherI2cBuses: readonly number[] = [],
 ) {
   if (graph.errors.size) throw new Error([...graph.errors].join('\n'))
   const setup = new Set<string>(), helpers = new Set<string>(), includes = new Set<string>(), loop: string[] = []

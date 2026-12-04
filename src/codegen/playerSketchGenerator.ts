@@ -50,6 +50,7 @@ import { ledOutputGammaExpr, ledOutputManualExprs, ledOutputRuntimeCpp, withOutp
 import { LED_OUTPUT_GAMMA_OFF, ledOutputGamma, ledOutputManualRuntime } from '../state/output/ledOutputRuntime'
 import { decodedLoudnessCpp, vuNormalizedLevelCpp } from './audio/stereoLevelCpp'
 import { motionClockCpp } from './player/motionClockCpp'
+import { animSecondsCpp } from './player/masterSpeedCpp'
 import {
   audioFeatureGlobalsCpp, audioFeatureHelpersCpp, audioFeatureResetCpp, audioFeatureSetupCpp,
   audioFeatureEdgesCpp, audioFeatureReadCpp, audioFeaturesInCode,
@@ -3084,7 +3085,7 @@ ${fadesAudio && reactiveAudio ? `  // Fade the player down during genuine silenc
   float audioFadeRate = audioFadeTarget < audioFade ? ${SILENCE_RELEASE_RATE}f : ${SILENCE_ATTACK_RATE}f;
   audioFade += (audioFadeTarget - audioFade) * audioFadeRate;
 ` : ''}
-${motionClock ? `${motionClockCpp('posMs', '_audioLoudness', showTempo ? 'showBpm' : '_audioBpm').join('\n')}\n  float t = motionMs / 1000.0f;` : '  float t = posMs / 1000.0f;'}
+${motionClock ? `${motionClockCpp('posMs', '_audioLoudness', showTempo ? 'showBpm' : '_audioBpm').join('\n')}\n  float t = ${animSecondsCpp('motionMs')};` : `  float t = ${animSecondsCpp('posMs')};`}
 ${rampSample}
 ${patternDraw}${!genericPlayer ? `  // Beat flash overlay
   if (flashLevel > 0.01f) {

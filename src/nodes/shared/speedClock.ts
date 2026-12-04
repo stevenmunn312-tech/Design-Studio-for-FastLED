@@ -15,7 +15,10 @@ import { instanceState } from '../../state/evaluator/memory'
  * The phase is seeded at `t * rate` the first time a node is seen and `dt` is
  * never clamped, so a constant rate reproduces `t * rate` exactly, frame for
  * frame: unwired nodes, golden frames and sparse offline renders are
- * unchanged. The firmware twin (`speedClockCpp.ts`) seeds the same way.
+ * unchanged. `t` moving backward seeds it again: the sketch's clock wraps
+ * every few hours (ANIM_WRAP_MS in codegen/player/masterSpeedCpp.ts), and a
+ * phase that kept counting would lose the precision the wrap protects. The
+ * firmware twin (`speedClockCpp.ts`) seeds the same way.
  *
  * Keyed by the node's `stateKey(id)` so the idle sweep in
  * `state/evaluator/memory.ts` reclaims it; a node that integrates several
@@ -29,7 +32,7 @@ export function speedPhase(key: string, t: number, rate: number, term = ''): num
   let terms = speedClocks.get(key)
   if (!terms) speedClocks.set(key, (terms = new Map()))
   const entry = terms.get(term)
-  if (!entry) {
+  if (!entry || t < entry.lastT) {
     terms.set(term, { phase: t * rate, lastT: t })
     return t * rate
   }
@@ -50,7 +53,7 @@ export function speedPhaseFloat(key: string, t: number, rate: number, term = '')
   let terms = speedClocks.get(key)
   if (!terms) speedClocks.set(key, (terms = new Map()))
   const entry = terms.get(term)
-  if (!entry) {
+  if (!entry || now < entry.lastT) {
     const phase = f(now * r)
     terms.set(term, { phase, lastT: now })
     return phase

@@ -24,17 +24,17 @@ describe('Time and Wave controls', () => {
     expect(loop).toContain('n_controls_controls.brightness = constrain(n_level_result, 0.0f, 1.0f);')
     if (mode === 'normal') {
       expect(loop).toContain('float n_time_time = t;')
-      expect(loop.indexOf('float t = _tAnimMs / 1000.0f;')).toBeLessThan(loop.indexOf('float n_time_time'))
+      expect(loop.indexOf('float t = (float)((_tAnimMs) & 0x7FFFFFu) / 1000.0f;')).toBeLessThan(loop.indexOf('float n_time_time'))
       expect(loop.indexOf('_tSpeed = constrain(n_level_result')).toBeGreaterThan(loop.indexOf('float n_level_result'))
     } else if (mode === 'show') {
-      expect(loop).toContain('float _controlTime = animNow / 1000.0f;')
+      expect(loop).toContain('float _controlTime = (float)((animNow) & 0x7FFFFFu) / 1000.0f;')
       expect(loop.indexOf('uint32_t animNow =')).toBeLessThan(loop.indexOf('float _controlTime'))
       expect(loop.indexOf('_showAnimSpeed = constrain(n_level_result')).toBeGreaterThan(loop.indexOf('float n_level_result'))
       expect(loop).toContain('render_p0(animNow)')
     } else {
-      expect(loop).toContain('float _controlTime = millis() / 1000.0f;')
+      expect(loop).toContain('float _controlTime = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
       expect(loop.indexOf('float _controlTime')).toBeLessThan(loop.indexOf('audio.loop();'))
-      expect(loop).toContain('float t = posMs / 1000.0f;')
+      expect(loop).toContain('float t = (float)((posMs) & 0x7FFFFFu) / 1000.0f;')
       expect(loop).not.toContain('_showAnimSpeed')
     }
   })
@@ -43,7 +43,7 @@ describe('Time and Wave controls', () => {
     const fixture = timeControlFixture('show')
     const source = generateShowSketch(fixture.nodes.filter((node) => node.id !== 'speed'),
       fixture.edges.filter((edge) => edge.target !== 'speed'), fixture.groups)
-    expect(source).toContain('float _controlTime = now / 1000.0f;')
+    expect(source).toContain('float _controlTime = (float)((now) & 0x7FFFFFu) / 1000.0f;')
     expect(source).not.toContain('uint32_t animNow')
   })
 

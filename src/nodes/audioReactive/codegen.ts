@@ -3,7 +3,7 @@ import { animartrixCppLines } from '../../animartrix/codegen'
 import type { EmitContext, NodeEmitters } from '../../codegen/emitContext'
 import { spectrumThirdBounds } from '../../state/evaluator/signals'
 import { cppComment, floatLit, seedProp } from '../../codegen/cppLiterals'
-import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
+import { driftPhasesCpp, phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
 import { audioSpeedRateCpp } from './audioSpeed'
 import {
   auroraFrameCpp, auroraPixelCpp, auroraRowCpp, cascadeFrameCpp, cascadePixelCpp, prismFrameCpp, prismPixelCpp,
@@ -125,8 +125,9 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     const dist = origin === 'end' ? '_span-1.0f-_c' : origin === 'center' ? 'fabsf(_c-(_span-1.0f)/2.0f)*2.0f' : '_c'
     ln(`  { // Level Meter`)
     ln(`    float _lv=constrain(${f('level', 'level', 0.5)},0.0f,1.0f),_span=${horizontal ? 'WIDTH' : 'HEIGHT'}; int _fill=(int)floorf(_lv*_span+0.5f);`)
-    ln(`    static float _pk_${id}=0.0f,_pkS_${id}=0.0f,_pkT_${id}=-1.0f; float _now=millis()/1000.0f,_dt=_pkT_${id}<0.0f?0.0f:_now-_pkT_${id}; _pkT_${id}=_now;`)
-    ln(`    if(_lv>=_pk_${id}){ _pk_${id}=_lv; _pkS_${id}=_now; } else if(_now-_pkS_${id}>${floatLit(hold)}) _pk_${id}=fmaxf(_lv,_pk_${id}-${floatLit(METER_PEAK_FALL)}*_dt);`)
+    // Whole milliseconds: float seconds since power-on lose resolution within a day.
+    ln(`    static float _pk_${id}=0.0f; static uint32_t _pkS_${id}=0,_pkT_${id}=0; static bool _pkI_${id}=false; uint32_t _now=millis(); float _dt=_pkI_${id}?(_now-_pkT_${id})/1000.0f:0.0f; _pkT_${id}=_now; _pkI_${id}=true;`)
+    ln(`    if(_lv>=_pk_${id}){ _pk_${id}=_lv; _pkS_${id}=_now; } else if((_now-_pkS_${id})/1000.0f>${floatLit(hold)}) _pk_${id}=fmaxf(_lv,_pk_${id}-${floatLit(METER_PEAK_FALL)}*_dt);`)
     ln(`    int _pc=${hold > 0 ? `(int)floorf(_pk_${id}*_span+0.5f)-1` : '-1'}; CRGB _pkc=ColorFromPalette(${pal},255,255,LINEARBLEND_NOWRAP);`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){ float _c=${horizontal ? '(float)_x' : '(float)_y'},_d=${dist}; CRGB _px;`)
     ln(`      if(_pc>=0&&(int)floorf(_d)==_pc) _px=_pkc; else if(_d>=_fill) _px=CRGB::Black; else _px=ColorFromPalette(${pal},(uint8_t)((_span>1.0f?_d/(_span-1.0f):0.0f)*255.0f),255,LINEARBLEND_NOWRAP);`)
@@ -538,6 +539,8 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    if(_kickHit && !_ksPrevKick_${id}){ _ksX_${id}[_ksNext_${id}]=_ksCx+(random8()/255.0f*_tileW-_ksCx)*${spreadF}; _ksY_${id}[_ksNext_${id}]=_ksCy+(random8()/255.0f*_tileH-_ksCy)*${spreadF}; _ksBorn_${id}[_ksNext_${id}]=t; _ksKind_${id}[_ksNext_${id}]=0; _ksAlive_${id}[_ksNext_${id}]=true; _ksNext_${id}=(uint8_t)((_ksNext_${id}+1)%${CAP}); }`)
     ln(`    if(_snareHit && !_ksPrevSnare_${id}){ _ksX_${id}[_ksNext_${id}]=_ksCx+(random8()/255.0f*_tileW-_ksCx)*${spreadF}; _ksY_${id}[_ksNext_${id}]=_ksCy+(random8()/255.0f*_tileH-_ksCy)*${spreadF}; _ksBorn_${id}[_ksNext_${id}]=t; _ksKind_${id}[_ksNext_${id}]=1; _ksAlive_${id}[_ksNext_${id}]=true; _ksNext_${id}=(uint8_t)((_ksNext_${id}+1)%${CAP}); }`)
     ln(`    _ksPrevKick_${id}=_kickHit; _ksPrevSnare_${id}=_snareHit;`)
+    // A ring born after now predates the clock's wrap: it is gone, as the preview's dropUnborn.
+    ln(`    for(int _i=0;_i<${CAP};_i++) if(_ksBorn_${id}[_i]>t) _ksAlive_${id}[_i]=false;`)
     // Divide by lifeMult so total travel (speed*life) stays constant
     // regardless of decay — mirrors the evaluator (see evalKickShock).
     ln(`    float _spdK=(0.35f+_strength*0.5f)*max(0.2f,_spd)/_ksLife, _spdS=_spdK*1.8f;`)
@@ -575,9 +578,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     // Integrated drift phase — mirrors evalVocalAurora: the rate depends on
     // the live vocals level, so scaling absolute t would jump the phase on
     // every level change.
-    ln(`    static float _vaPhase_${id}=0.0f,_vaLast_${id}=-1.0f;`)
-    ln(`    float _vaDt_${id}=(_vaLast_${id}<0.0f)?0.0f:min(0.25f,max(0.0f,t-_vaLast_${id})); _vaLast_${id}=t;`)
-    ln(`    _vaPhase_${id}+=_vaDt_${id}*${speed}*(0.15f+_level*0.35f);`)
+    driftPhasesCpp(ln, `_vaLast_${id}`, `_vaDt_${id}`, [[`_vaPhase_${id}`, `${speed}*(0.15f+_level*0.35f)`]])
     ln(`    float _drift=_vaPhase_${id};`)
     // Integer kernel (shared/integerPatterns.ts): the bands' sines run once a row.
     for (const line of auroraFrameCpp('min(1.0f,(0.12f+_strength*0.35f+_level*0.65f)*_gate)', id)) ln(`    ${line}`)
@@ -610,9 +611,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     // Integrated rotation phase — mirrors evalBeatKaleidoscope: the rate
     // depends on the live energy level, so scaling absolute t would jump
     // the phase on every level change.
-    ln(`    static float _bkPhase_${id}=0.0f,_bkLast_${id}=-1.0f;`)
-    ln(`    float _bkDt_${id}=(_bkLast_${id}<0.0f)?0.0f:min(0.25f,max(0.0f,t-_bkLast_${id})); _bkLast_${id}=t;`)
-    ln(`    _bkPhase_${id}+=_bkDt_${id}*${speed}*(0.15f+_strength*0.35f);`)
+    driftPhasesCpp(ln, `_bkLast_${id}`, `_bkDt_${id}`, [[`_bkPhase_${id}`, `${speed}*(0.15f+_strength*0.35f)`]])
     ln(`    float _rot=_bkPhase_${id}+_bkPunch_${id}*0.8f;`)
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
     ln(`    float _cx=(WIDTH-1)/2.0f,_cy=(HEIGHT-1)/2.0f,_maxD=max(1e-6f,sqrtf(_cx*_cx+_cy*_cy));`)
@@ -641,9 +640,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    float _b=${bass},_m=${mids},_tr=${treble},_strength=min(1.0f,max(0.0f,${energy}));`)
     ln(`    int _n=(int)max(2.0f,min(8.0f,roundf(${tiles})));`)
     // Integrated sweep phase — mirrors evalSpectraMosaic (see BeatKaleidoscope).
-    ln(`    static float _smPhase_${id}=0.0f,_smLast_${id}=-1.0f;`)
-    ln(`    float _smDt_${id}=(_smLast_${id}<0.0f)?0.0f:min(0.25f,max(0.0f,t-_smLast_${id})); _smLast_${id}=t;`)
-    ln(`    _smPhase_${id}+=_smDt_${id}*${speed}*(0.4f+_strength*0.8f);`)
+    driftPhasesCpp(ln, `_smLast_${id}`, `_smDt_${id}`, [[`_smPhase_${id}`, `${speed}*(0.4f+_strength*0.8f)`]])
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
     // One colour a cell, worked out once a frame (shared/integerPatterns.ts).
     ln(`    CRGB _smCol[64]; int _smN=_n;`)
@@ -693,6 +690,8 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    if(_snareHit && !_pbPrevSnare_${id}){ _pbx_${id}[_pbNext_${id}]=_pbCx+(random8()/255.0f*WIDTH-_pbCx)*${spreadF}; _pby_${id}[_pbNext_${id}]=_pbCy+(random8()/255.0f*HEIGHT-_pbCy)*${spreadF}; _pbt_${id}[_pbNext_${id}]=t; _pbk_${id}[_pbNext_${id}]=1; _pbAlive_${id}[_pbNext_${id}]=true; _pbNext_${id}=(uint8_t)((_pbNext_${id}+1)%${CAP}); }`)
     ln(`    if(_hihatHit && !_pbPrevHihat_${id}){ _pbx_${id}[_pbNext_${id}]=_pbCx+(random8()/255.0f*WIDTH-_pbCx)*${spreadF}; _pby_${id}[_pbNext_${id}]=_pbCy+(random8()/255.0f*HEIGHT-_pbCy)*${spreadF}; _pbt_${id}[_pbNext_${id}]=t; _pbk_${id}[_pbNext_${id}]=2; _pbAlive_${id}[_pbNext_${id}]=true; _pbNext_${id}=(uint8_t)((_pbNext_${id}+1)%${CAP}); }`)
     ln(`    _pbPrevKick_${id}=_kickHit; _pbPrevSnare_${id}=_snareHit; _pbPrevHihat_${id}=_hihatHit;`)
+    // A ring born after now predates the clock's wrap: it is gone, as the preview's dropUnborn.
+    ln(`    for(int _i=0;_i<${CAP};_i++) if(_pbt_${id}[_i]>t) _pbAlive_${id}[_i]=false;`)
     ln(`    const float _pr[3]={${pr[0]},${pr[1]},${pr[2]}}, _pl[3]={${pl[0]},${pl[1]},${pl[2]}};`)
     ln(`    float _minDim=min((float)WIDTH,(float)HEIGHT);`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
@@ -759,9 +758,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    float _b=${bass},_m=${mids},_tr=${treble},_strength=min(1.0f,max(0.0f,${energy}));`)
     ln(`    float _trebleAmp=0.15f+_tr*0.6f,_midsAmp=0.3f+_m*0.9f,_bassPulse=0.5f+sqrtf(constrain(_b,0.0f,1.0f))*0.5f;`)
     // Two integrated warp phases — mirrors evalTurbulentBloom (see BeatKaleidoscope).
-    ln(`    static float _tbFast_${id}=0.0f,_tbSlow_${id}=0.0f,_tbLast_${id}=-1.0f;`)
-    ln(`    float _tbDt_${id}=(_tbLast_${id}<0.0f)?0.0f:min(0.25f,max(0.0f,t-_tbLast_${id})); _tbLast_${id}=t;`)
-    ln(`    _tbFast_${id}+=_tbDt_${id}*${speed}*(1.5f+_tr*2.0f); _tbSlow_${id}+=_tbDt_${id}*${speed}*(0.3f+_m*0.6f);`)
+    driftPhasesCpp(ln, `_tbLast_${id}`, `_tbDt_${id}`, [[`_tbFast_${id}`, `${speed}*(1.5f+_tr*2.0f)`], [`_tbSlow_${id}`, `${speed}*(0.3f+_m*0.6f)`]])
     ln(`    float _tFast=_tbFast_${id},_tSlow=_tbSlow_${id};`)
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
     // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
@@ -839,6 +836,8 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    float _rrCx=WIDTH/2.0f,_rrCy=HEIGHT/2.0f;`)
     ln(`    if(_trig && !_rrPrevTrig_${id}){ _rrx_${id}[_rrNext_${id}]=_rrCx+(random8()/255.0f*WIDTH-_rrCx)*${spreadF}; _rry_${id}[_rrNext_${id}]=_rrCy+(random8()/255.0f*HEIGHT-_rrCy)*${spreadF}; _rrt_${id}[_rrNext_${id}]=t; _rrAlive_${id}[_rrNext_${id}]=true; _rrNext_${id}=(uint8_t)((_rrNext_${id}+1)%${CAP}); }`)
     ln(`    _rrPrevTrig_${id}=_trig;`)
+    // A ring born after now predates the clock's wrap: it is gone, as the preview's dropUnborn.
+    ln(`    for(int _i=0;_i<${CAP};_i++) if(_rrt_${id}[_i]>t) _rrAlive_${id}[_i]=false;`)
     ln(`    float _strength=min(1.0f,max(0.0f,${energy})); float _spd=max(0.2f,${speed});`)
     ln(`    float _life=(1.6f/_spd)*_rrLife; float _speedPx=max((float)WIDTH,(float)HEIGHT)*0.9f/_life;`)
     ln(`    float _band=(0.9f+(1.0f-_strength)*0.6f)*_rrBand;`)
@@ -877,9 +876,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    _psPrevAbove_${id}=_above;`)
     ln(`    float _strength=min(1.0f,max(0.0f,${energy}));`)
     // Integrated orientation drift — mirrors evalPrismStorm (see BeatKaleidoscope).
-    ln(`    static float _psPhase_${id}=0.0f,_psLast_${id}=-1.0f;`)
-    ln(`    float _psDt_${id}=(_psLast_${id}<0.0f)?0.0f:min(0.25f,max(0.0f,t-_psLast_${id})); _psLast_${id}=t;`)
-    ln(`    _psPhase_${id}+=_psDt_${id}*${speed}*(4.0f+${mids}*8.0f);`)
+    driftPhasesCpp(ln, `_psLast_${id}`, `_psDt_${id}`, [[`_psPhase_${id}`, `${speed}*(4.0f+${mids}*8.0f)`]])
     ln(`    float _drift=_psPhase_${id};`)
     ln(`    float _omega=(_psOri_${id}+_drift)*0.01745329f;`)
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
@@ -903,9 +900,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     const pal = paletteExpr(node.id, 'paletteIn', p)
     ln(`  { float _b=${bass},_m=${mids},_tr=${treble},_spd=${speed},_sc=${scale};`)
     // Integrated flow phase — mirrors evalAudioFlow (see BeatKaleidoscope).
-    ln(`    static float _afPhase_${id}=0.0f,_afLast_${id}=-1.0f;`)
-    ln(`    float _afDt_${id}=(_afLast_${id}<0.0f)?0.0f:min(0.25f,max(0.0f,t-_afLast_${id})); _afLast_${id}=t;`)
-    ln(`    _afPhase_${id}+=_afDt_${id}*_spd*(0.2f+_m*1.5f);`)
+    driftPhasesCpp(ln, `_afLast_${id}`, `_afDt_${id}`, [[`_afPhase_${id}`, `_spd*(0.2f+_m*1.5f)`]])
     ln(`    float _flow=_afPhase_${id}; uint8_t _bright=(uint8_t)((0.25f+sqrtf(constrain(_b,0.0f,1.0f))*0.75f)*255);`)
     ln(`    float _vamp=0.2f+_tr*0.7f+_b*0.3f;`)
     const ph = speedPhaseCpp(ln, phaseTag(id, 'vflow'), '_spd')

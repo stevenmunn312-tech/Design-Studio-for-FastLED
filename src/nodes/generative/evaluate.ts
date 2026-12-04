@@ -33,8 +33,8 @@ import { allocField, instanceState } from '../../state/evaluator/memory'
 import { RAIN_FLICKER_HZ, RAIN_SPAWN, RAIN_STEP, rainDirection, rainGeometry, rainIndex } from '../../state/evaluator/digitalRain'
 import { hexToRgb } from '../../state/palettes/customPalette'
 import {
-  candleColor, candleMode, classicHash, stepLightning, sunriseColor, sunriseMode, sunriseProgress,
-  tvColor, tvLayout, type LightningState,
+  candleColor, candleMode, classicHash, stepLightning, stepSunrise, sunriseColor, sunriseMode, sunriseProgress,
+  tvColor, tvLayout, type LightningState, type SunriseState,
 } from '../../state/evaluator/classics'
 import { noiseContrast, noiseContrastOf, noiseShape, shapeNoise, worleyMode } from '../../state/evaluator/noiseShape'
 import {
@@ -474,7 +474,7 @@ const CORE_GENERATIVE_EVALUATORS: NodeEvaluators = {
 
 // ── Classics: Candle, Lightning, Sunrise, TV Simulator ─────────────────────────
 const lightningState = instanceState('lightningState', new Map<string, LightningState>())
-const sunriseState = instanceState('sunriseState', new Map<string, { origin: number; prev: boolean }>())
+const sunriseState = instanceState('sunriseState', new Map<string, SunriseState>())
 interface RainState { w: number; h: number; dir: string; seed: number; head: Float32Array; spd: Float32Array; len: Float32Array }
 const rainState = instanceState('rainState', new Map<string, RainState>())
 
@@ -541,12 +541,10 @@ const CLASSIC_EVALUATORS: NodeEvaluators = {
     const mode = sunriseMode(props.mode)
     // A rising Trigger restarts the timed ramp: it counts from that moment.
     const key = stateKey(id)
-    const s = sunriseState.get(key) ?? { origin: 0, prev: false }
-    const trigger = Boolean(input(id, 'trigger', false))
-    if (trigger && !s.prev) s.origin = t
-    s.prev = trigger
+    const s = sunriseState.get(key) ?? { elapsed: 0, last: -Infinity, prev: false }
+    const elapsed = stepSunrise(s, t, Boolean(input(id, 'trigger', false)))
     sunriseState.set(key, s)
-    const p = sunriseProgress(mode, t - s.origin, num(id, 'start', props, 'start', 0), num(id, 'duration', props, 'duration', 30), num(id, 'progress', props, 'progress', 0))
+    const p = sunriseProgress(mode, elapsed, num(id, 'start', props, 'start', 0), num(id, 'duration', props, 'duration', 30), num(id, 'progress', props, 'progress', 0))
     const c = sunriseColor(p)
     return { frame: buildFrame(W, H, () => c) }
   },

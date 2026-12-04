@@ -64,6 +64,8 @@ function updateState(key: string, p: AnimartrixParams, t: number): AnimartrixSta
     s = { bass: 0, mids: 0, treble: 0, kick: 0, snare: 0, hihat: 0, beatPulse: 0, phase: 0, lastT: t }
     states.set(key, s)
   }
+  // `t` moving backward starts the phase again, as the sketch does when its clock wraps.
+  if (t < s.lastT) s.phase = 0
   const dt = Math.max(0, Math.min(0.1, t - s.lastT))
   s.lastT = t
   s.bass = smooth(s.bass, clamp01(p.bass), dt)

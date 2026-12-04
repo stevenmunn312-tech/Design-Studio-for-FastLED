@@ -222,7 +222,7 @@ describe('typed control graph', () => {
     const hue = createControlGraph([node('cycle', 'HueCycle')], [])
     hue.resolve('cycle', 'color', 'color')
     const loop = controlGraphCpp(hue).loop.join('\n')
-    expect(loop).toContain('float _controlTime = millis() / 1000.0f;')
+    expect(loop).toContain('float _controlTime = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
     expect(loop).toContain('fmodf(_controlTime * (0.1), 1.0f)')
   })
 })

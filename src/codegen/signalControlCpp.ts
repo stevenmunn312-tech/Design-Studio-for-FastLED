@@ -8,6 +8,7 @@ import { seedProp, floatLit } from './cppLiterals'
 import { SCHEDULE_DEFAULT_END, SCHEDULE_DEFAULT_START, scheduleTimeSeconds } from '../nodes/signal/schedule'
 import { rateCpp, SPEED_MAX } from '../nodes/shared/speedRange'
 import { phaseTag, speedPhaseCpp } from '../nodes/shared/speedClockCpp'
+import { animSecondsCpp } from './player/masterSpeedCpp'
 import { seedOffset } from '../state/evaluator/random'
 import type { ControlDataType } from './scalarControlCpp'
 import { CLOCK_TIMER_MAX_SEC } from '../nodes/shapes/clockTimer'
@@ -92,7 +93,7 @@ export function noiseSignalCpp(id: string, v: Value, expr: Expr, props: Record<s
     `  float ${lo} = ${expr.min};`,
     `  float ${v('value')};`,
     // Wall clock, bound as `t` so the integrated phase seeds the same way.
-    `  { float t = millis() / 1000.0f;`,
+    `  { float t = ${animSecondsCpp('millis()')};`,
   ]
   const ph = speedPhaseCpp((line) => lines.push(line), phaseTag(id), speed)
   lines.push(

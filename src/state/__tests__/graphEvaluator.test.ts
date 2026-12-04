@@ -289,6 +289,9 @@ describe('evaluateGraph', () => {
     expect(run(37, { seed: 5 })).toBe(run(37, { seed: 5 }))
     expect(run(37, { seed: 5 })).not.toBe(run(37, { seed: 6 }))
     expect(run(37, { octaves: 3 })).not.toBe(run(37, { octaves: 1 }))
+    // Speed 0 ignores time. Fresh state: a backward step of t reseeds the
+    // integrated phase, so phase left by the runs above would not be held.
+    pruneEvaluatorState(0, Number.POSITIVE_INFINITY)
     expect(run(90, { speed: 0 })).toBe(run(10, { speed: 0 }))
   })
 

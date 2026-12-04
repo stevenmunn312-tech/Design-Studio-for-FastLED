@@ -867,7 +867,7 @@ describe('generateCpp', () => {
   it('includes float t when a time-dependent node is present', () => {
     const plasma = node('p', 'Plasma', 'pattern', { speed: 1 })
     const cpp = generateCpp([plasma, outputNode], [edge('e1', 'p', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('float t = millis()')
+    expect(cpp).toContain('float t = (float)((millis())')
   })
 
   it('normalizes a 0–1 speed slider onto the node’s internal rate', () => {
@@ -934,7 +934,7 @@ describe('generateCpp', () => {
     // Cycle is time-driven, so it pulls in the `t` clock, wrapped before the
     // byte cast; radial builds a centre-distance ramp with pre-loop constants.
     expect(mk('cycle')).toContain('fmodf(t*0.1f,1.0f)*255.0f')
-    expect(mk('cycle')).toContain('float t = millis()')
+    expect(mk('cycle')).toContain('float t = (float)((millis())')
     expect(mk('radial')).toContain('float _bcx=WIDTH/2.0f,_bcy=HEIGHT/2.0f')
     expect(mk('radial')).toContain('/_bmr)*255.0f')
     // Solid keeps the single base-colour path and reads no palette.
@@ -1071,7 +1071,7 @@ describe('generateCpp', () => {
         edge('e2', 'sc', 'out', 'frame', 'frame'),
       ],
     )
-    expect(cpp).toContain('float t = millis() / 1000.0f;')
+    expect(cpp).toContain('float t = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
     expect(cpp).toContain('t * (0.25)')
     expect(cpp).toContain('fmodf(fmodf(_phase_hc, 1.0f) + 1.0f, 1.0f)')
     expect(cpp).toContain('n_hc_color = _hsv(_huePhase * 360.0f, 0.8, 0.7);')
@@ -1159,7 +1159,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('t * (0.5)')
     expect(cpp).toContain('_arg = (_phase_n_w_result + (0.25))')
     expect(cpp).toContain('sinf(6.2831853f * _arg)')
-    expect(cpp).toContain('float t = millis()') // needs the time variable
+    expect(cpp).toContain('float t = (float)((millis())') // needs the time variable
   })
 
   it('emits each Wave waveform shape', () => {
@@ -1642,7 +1642,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('static CRGB* const _seq_s[] = { buf_a, buf_b };')
     expect(cpp).toContain('::memmove(buf_s, _seq_s[_idx], sizeof(CRGB) * NUM_LEDS)')
     expect(cpp).toContain('nblend(buf_s, _seq_s[(_idx + 1) % 2], NUM_LEDS, _m)')
-    expect(cpp).toContain('float t = millis()')
+    expect(cpp).toContain('float t = (float)((millis())')
   })
 
   it('a single-input Sequencer just copies that buffer', () => {
@@ -1817,21 +1817,21 @@ describe('generateCpp', () => {
     const capped = (tag: string) => `float _psf_${tag}O = _psf_${tag}C + _pf_n; int _psf_${tag} = (int)floorf(_psf_${tag}O + 0.001f); _psf_${tag}C = _psf_${tag}O - _psf_${tag}; if (_psf_${tag} > 4) _psf_${tag} = 4;`
     for (const props of [{}, { fireStyle: 'smoke' }]) {
       const fire = gen('Fire', props)
-      expect(fire).toContain('float t = millis()')
+      expect(fire).toContain('float t = (float)((millis())')
       expect(fire).toContain(capped('n_heat'))
       expect(fire).toContain('for (int _fs = 0; _fs < _psf_n_heat; _fs++) {')
     }
     const fire2012 = gen('Fire', { fireStyle: 'fire2012' })
-    expect(fire2012).toContain('float t = millis()')
+    expect(fire2012).toContain('float t = (float)((millis())')
     expect(fire2012).toContain('for(int _fs=0;_fs<_psf_n_heat;_fs++){')
     const boids = gen('Boids', { colorMode: 'solid' })
-    expect(boids).toContain('float t = millis()')
+    expect(boids).toContain('float t = (float)((millis())')
     expect(boids).toContain(capped('n_steps'))
     expect(boids).toContain('for(int _st=0;_st<_psf_n_steps;_st++){')
     // The steered velocities persist, so a frame owing no step draws from them.
     expect(boids).toContain('static float _bnx_n[80], _bny_n[80];')
     const rd = gen('ReactionDiffusion')
-    expect(rd).toContain('float t = millis()')
+    expect(rd).toContain('float t = (float)((millis())')
     expect(rd).toContain('(int)floorf(8)))*_psf_n_steps; _it<_iters; _it++) {')
   })
 
@@ -1866,13 +1866,15 @@ describe('generateCpp', () => {
     expect(beat).toContain('fl::min(1.0f,expf(-(((_p)-0.05f)/0.04f)*(((_p)-0.05f)/0.04f))+0.7f*expf(-(((_p)-0.3f)/0.05f)*(((_p)-0.3f)/0.05f)))')
     expect(beat).toContain('_phase_n')
     const timed = gen('Sunrise')
-    expect(timed).toContain('(t-0)/fmaxf(0.001f,30)')
+    // stepSunrise: running seconds that add only forward steps of t.
+    expect(timed).toContain('_srE_n=_srL_n<0.0f?t:_srE_n+fmaxf(0.0f,t-_srL_n); _srL_n=t;')
+    expect(timed).toContain('float _p=(_srE_n-0)/fmaxf(0.001f,30);')
     // Unwired, there is nothing to restart the ramp, so no restart is emitted.
-    expect(timed).not.toContain('_srO_n')
+    expect(timed).not.toContain('_srP_n')
     const restarting = gen('Sunrise', {}, true)
-    expect(restarting).toContain('if(_tr&&!_srP_n) _srO_n=t; _srP_n=_tr;')
-    expect(restarting).toContain('float _p=(t-_srO_n-0)/fmaxf(0.001f,30);')
-    expect(gen('Sunrise', { mode: 'manual' }, true)).not.toContain('_srO_n')
+    expect(restarting).toContain('if(_tr&&!_srP_n) _srE_n=0.0f; _srP_n=_tr;')
+    expect(restarting).toContain('float _p=(_srE_n-0)/fmaxf(0.001f,30);')
+    expect(gen('Sunrise', { mode: 'manual' }, true)).not.toContain('_srE_n')
     expect(timed).toContain('powf(_p,1.6f)')
     expect(gen('Sunrise', { mode: 'manual', progress: 0.5 })).not.toContain('(t-')
     const tv = gen('TVSimulator')
@@ -2056,7 +2058,7 @@ describe('generateCpp', () => {
     const smoke = fire({ fireStyle: 'smoke' })
     expect(smoke).toContain('_h=(uint8_t)(_h*(1.0f-0.65f*(inoise8((uint16_t)(_s*90),(uint16_t)((')
     expect(smoke).toContain('-1-_p)*77+t*205.0f))/255.0f)));')
-    expect(smoke).toContain('float t = millis()')
+    expect(smoke).toContain('float t = (float)((millis())')
   })
 
   it('emits Particles luminova with a pool for its trails', () => {
@@ -2328,7 +2330,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('ColorFromPalette(paldef_mojito,(uint8_t)(_gb_g[_i]*255))')
     // Dead cells dim on the shared trail, timed by millis() like the steps.
     expect(cpp).toContain('static float _tkeep_gT = -1.0f;')
-    expect(cpp).toContain('float _tkeep_gNow = (millis()*0.001f);')
+    expect(cpp).toContain('float _tkeep_gNow = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
     expect(cpp).toContain('_gb_g[_i]=_gc_g[_i]?1.0f:_gb_g[_i]*_tkeep_g;')
   })
 
@@ -2445,7 +2447,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('_fn+=_amp*_snoise2(_x*_fr+_phase_pf*0.1f,_y*_fr);')
     expect(cpp.match(/^float _snoise2\(float x, float y\) \{$/gm)).toHaveLength(1)
     expect(cpp).toContain('ColorFromPalette(paldef_rainbow')
-    expect(cpp).toContain('float t = millis()')
+    expect(cpp).toContain('float t = (float)((millis())')
   })
 
   it('emits an AudioFlow with flow advection scaled by bass brightness', () => {
@@ -2914,7 +2916,7 @@ describe('generateCpp', () => {
     // Cube: 8 vertices, 12 edges.
     expect(cpp).toContain('for (int _i = 0; _i < 8; _i++)')
     expect(cpp).toContain('for (int _e = 0; _e < 12; _e++)')
-    expect(cpp).toContain('float t = millis() / 1000.0f;')
+    expect(cpp).toContain('float t = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
     expect(cpp).toContain('CRGB(0, 200, 255)')
     const opens = (cpp.match(/\{/g) ?? []).length
     const closes = (cpp.match(/\}/g) ?? []).length
@@ -2972,7 +2974,7 @@ describe('generateCpp', () => {
   it('emits a scrolling Text node that uses millis()', () => {
     const txt = node('t', 'Text', 'pattern', { text: 'GO', x: 0.5, y: 0.5, scroll: 4 })
     const cpp = generateCpp([txt, outputNode], [edge('e', 't', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('float t = millis()')
+    expect(cpp).toContain('float t = (float)((millis())')
     expect(cpp).toContain('_offX =')
   })
 
@@ -3892,7 +3894,7 @@ describe('Float Field — Phase 3 codegen', () => {
     ])
     expect(cpp).toContain('/* Field Transform: clamp, bilinear */')
     expect(cpp).toContain('float _ftSpin=45;')     // spin baked in, integrated into _phase_fr
-    expect(cpp).toContain('float t = millis()')   // needsT triggered
+    expect(cpp).toContain('float t = (float)((millis())')   // needsT triggered
     expect(cpp).toContain('field_fr[_i]=_val;')
   })
 
@@ -3936,7 +3938,7 @@ describe('Geometry Field codegen', () => {
     expect(cpp).toContain('/* Geometry Field: fibonacciSpiral */')
     expect(cpp).toContain('float _turns=fmaxf(1.0f,4);')
     expect(cpp).toContain('field_ff[_y*WIDTH+_x]=constrain(1.0f-_delta/_bw,0.0f,1.0f);}}')
-    expect(cpp).toContain('float t = millis()')   // needsT triggered
+    expect(cpp).toContain('float t = (float)((millis())')   // needsT triggered
   })
 
   it('draws the spiral for a formulaType it does not know, as the preview does', () => {
@@ -4160,7 +4162,7 @@ describe('generateCpp — Particles modes', () => {
 
   it('comet is time-driven (needs t), laying each dot owed at its own moment', () => {
     const cpp = gen('comet')
-    expect(cpp).toContain('float t = millis()')
+    expect(cpp).toContain('float t = (float)((millis())')
     expect(cpp).toContain('for(int _age=_ps_pp_dots-1;_age>=0;_age--){ float _at=t-_age/60.0f;')
     expect(cpp).toContain('sin(_at*0.9f)')
     expect(cpp).toContain('_pa_ppl[i]=powf(_paLife,_age+1.0f);')
@@ -4190,7 +4192,7 @@ describe('generateCpp — Particles modes', () => {
 
   it('time-driven displays emit the shared animation clock', () => {
     for (const mode of ['embers', 'bubbles', 'fireflies', 'meteor', 'tornado', 'chase']) {
-      expect(gen(mode)).toContain('float t = millis()')
+      expect(gen(mode)).toContain('float t = (float)((millis())')
     }
   })
 
@@ -4282,14 +4284,14 @@ describe('Formula Points codegen', () => {
 
   it('phyllotaxis is time-driven and bakes the golden angle', () => {
     const cpp = gen('phyllotaxis')
-    expect(cpp).toContain('float t = millis()')
+    expect(cpp).toContain('float t = (float)((millis())')
     expect(cpp).toContain('(uint32_t)_i*6408326u') // golden angle as a 16-bit angle in 1/256ths
   })
 
   it('logisticMap iterates on the clock and reads chaos through its port', () => {
     const cpp = gen('logisticMap', { chaos: 3.9 })
     // `count` iterations a 60th of a second, the fraction carried over.
-    expect(cpp).toContain('float t = millis()')
+    expect(cpp).toContain('float t = (float)((millis())')
     expect(cpp).toContain('float _ps_fp_itO = _ps_fp_itC + fmaxf(0.0f, (float)_fp_fpN) * _pf_fp;')
     expect(cpp).toContain('for(int _i=0;_i<_ps_fp_it-_fp_fpN;_i++) _fp_fpx=_r*_fp_fpx*(1.0f-_fp_fpx);')
     expect(cpp).toContain('for(int _i=fl::max(0,_fp_fpN-_ps_fp_it);_i<_fp_fpN;_i++){')

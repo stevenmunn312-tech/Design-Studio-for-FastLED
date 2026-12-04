@@ -392,8 +392,10 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     const A = `_lt_${id}`
     ln(`  { // Lightning`)
     ln(`    ${CLASSIC_HASH_CPP}`)
-    ln(`    static float ${A}nx=-1.0f,${A}st=-1000000000.0f; static uint32_t ${A}id=0; static bool ${A}pv=false;`)
+    ln(`    static float ${A}nx=-1.0f,${A}st=-1000000000.0f,${A}ls=-1000000000.0f; static uint32_t ${A}id=0; static bool ${A}pv=false;`)
     ln(`    bool _tr=(${boolExpr(node.id, 'trigger')});`)
+    // `t` moving backward (the clock's wrap) restarts the schedule, as stepLightning does.
+    ln(`    if(t<${A}ls-0.001f){ ${A}nx=-1.0f; ${A}st=-1000000000.0f; ${A}id=0; ${A}pv=_tr; } ${A}ls=t;`)
     ln(`    float _iv=60.0f/fmaxf(0.1f,${f('rate', 'rate', 6)});`)
     ln(`    if(${A}nx<0) ${A}nx=t+_iv;`)
     ln(`    if((_tr&&!${A}pv)||t>=${A}nx){ ${A}id++; ${A}st=t; ${A}nx=t+_iv*(0.5f+_h(${A}id*17U+5U)); }`)
@@ -415,13 +417,19 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     const at = SUNRISE_STOPS.map((s) => lit(s[0])).join(',')
     ln(`  { // Sunrise`)
     ln(`    static const float _sa[${SUNRISE_STOPS.length}]={${at}},_sr[${SUNRISE_STOPS.length}]={${stops(1)}},_sg[${SUNRISE_STOPS.length}]={${stops(2)}},_sb[${SUNRISE_STOPS.length}]={${stops(3)}};`)
+    if (!manual) {
+      // stepSunrise: running seconds from the first frame, adding only forward
+      // steps of t, so the clock's wrap neither replays nor darkens the ramp.
+      ln(`    static float _srE_${id}=0.0f,_srL_${id}=-1.0f;`)
+      ln(`    _srE_${id}=_srL_${id}<0.0f?t:_srE_${id}+fmaxf(0.0f,t-_srL_${id}); _srL_${id}=t;`)
+    }
     if (restarts) {
-      ln(`    static float _srO_${id}=0.0f; static bool _srP_${id}=false; bool _tr=(${boolExpr(node.id, 'trigger')});`)
-      ln(`    if(_tr&&!_srP_${id}) _srO_${id}=t; _srP_${id}=_tr;`)
+      ln(`    static bool _srP_${id}=false; bool _tr=(${boolExpr(node.id, 'trigger')});`)
+      ln(`    if(_tr&&!_srP_${id}) _srE_${id}=0.0f; _srP_${id}=_tr;`)
     }
     ln(manual
       ? `    float _p=${f('progress', 'progress', 0)};`
-      : `    float _p=(t-${restarts ? `_srO_${id}-` : ''}${f('start', 'start', 0)})/fmaxf(0.001f,${f('duration', 'duration', 30)});`)
+      : `    float _p=(_srE_${id}-${f('start', 'start', 0)})/fmaxf(0.001f,${f('duration', 'duration', 30)});`)
     ln(`    _p=isfinite(_p)?constrain(_p,0.0f,1.0f):0.0f;`)
     ln(`    int _k=0; while(_k<${SUNRISE_STOPS.length - 2}&&_p>_sa[_k+1]) _k++;`)
     ln(`    float _u=constrain((_p-_sa[_k])/(_sa[_k+1]-_sa[_k]),0.0f,1.0f),_v=powf(_p,${lit(SUNRISE_GAMMA)});`)

@@ -1,7 +1,8 @@
 // The firmware half of `src/state/player/masterSpeed.ts`.
 //
 // The sketch's one shared time value is `float t`, and without a Master Speed
-// node it stays what it always was: `millis() / 1000.0f`, one line, no state.
+// node it stays what it always was, `millis()` in seconds (wrapped, see
+// ANIM_WRAP_MS), one line, no state.
 // A graph that has one swaps that for an accumulator, because a knob has to
 // change how fast time runs from now on rather than where time is. Multiplying
 // `millis()` would make every animation in the build jump the instant the knob
@@ -33,13 +34,34 @@ export interface MasterSpeedEmit {
 }
 
 /**
+ * Milliseconds after which the sketch's animation seconds start again from
+ * zero: 2^23, about 2 hours 20 minutes.
+ *
+ * A `float` has 24 bits, so seconds counted from power-on lose a millisecond
+ * of resolution every time the count doubles: 7.8 ms steps after a day,
+ * 16 ms after two days, 125 ms after two weeks, and a 60 fps animation
+ * stutters long before that. Below 2^23 ms every value is within half a
+ * millisecond. A power of two also divides the 2^32 ms at which `millis()`
+ * itself wraps, so that wrap lands on one of these and is no extra jump.
+ *
+ * What restarts with it, and what carries on, is in
+ * docs/development/patterns/firmware-generation.md ("The animation clock wraps").
+ */
+export const ANIM_WRAP_MS = 0x800000
+
+/** C++ float seconds of the animation clock from a `uint32_t` millisecond expression. */
+export function animSecondsCpp(msExpr: string): string {
+  return `(float)((${msExpr}) & 0x${(ANIM_WRAP_MS - 1).toString(16).toUpperCase()}u) / 1000.0f`
+}
+
+/**
  * The `float t` line, or the accumulator that replaces it. With clock sync on
  * the wall clock is `_syncNowMs()` (peripherals/boardSyncCpp.ts), the one
  * animation clock every synced board reads; otherwise `millis()`.
  */
 export function masterClockLoopCpp(emit: MasterSpeedEmit, synced = false): string[] {
   const clock = synced ? SYNC_NOW_MS : 'millis()'
-  if (!emit.present) return [`  float t = ${clock} / 1000.0f;`]
+  if (!emit.present) return [`  float t = ${animSecondsCpp(clock)};`]
 
   const lines = [
     '  // Master Speed: accumulate, never multiply — scaling millis() directly',
@@ -57,7 +79,7 @@ export function masterClockLoopCpp(emit: MasterSpeedEmit, synced = false): strin
     // Zero on the first pass: there is no previous frame to have taken time.
     `  if (_tLastMs) ${scaledClockStepCpp('_tAnim', '_tNowMs - _tLastMs', '_tSpeed')}`,
     '  _tLastMs = _tNowMs;',
-    '  float t = _tAnimMs / 1000.0f;',
+    `  float t = ${animSecondsCpp('_tAnimMs')};`,
   )
   return lines
 }

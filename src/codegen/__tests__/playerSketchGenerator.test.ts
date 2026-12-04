@@ -42,7 +42,7 @@ describe('playerSketchGenerator', () => {
     expect(listening).toContain('showBpm = (float)(header[5] | (header[6] << 8)) / 10.0f;')
     expect(listening).toContain('    float bpm = showBpm;')
     expect(listening).toContain('fmaxf(_audioLoudness, 0.0f)')
-    expect(listening).toContain('  float t = motionMs / 1000.0f;')
+    expect(listening).toContain('  float t = (float)((motionMs) & 0x7FFFFFu) / 1000.0f;')
     const loop = listening.slice(listening.indexOf('void loop() {'))
     expect(loop.indexOf('updateShowAudio(posMs);')).toBeLessThan(loop.indexOf('float audioEnergy'))
     expect(loop.indexOf('float audioEnergy')).toBeLessThan(loop.indexOf('static uint32_t motionPos'))
@@ -55,7 +55,7 @@ describe('playerSketchGenerator', () => {
       expect(plain).not.toContain('audioFade')
       expect(plain).not.toContain('motionMs')
       expect(plain).not.toContain('showBpm')
-      expect(plain).toContain('  float t = posMs / 1000.0f;')
+      expect(plain).toContain('  float t = (float)((posMs) & 0x7FFFFFu) / 1000.0f;')
     }
   })
 
@@ -233,12 +233,12 @@ describe('playerSketchGenerator', () => {
       functions: ['void render_p0(uint32_t ms) { float v = _audioBass; Serial.println(v); (void)ms; }'],
     }
     const sketch = generatePlayerSketch({}, listening, { genericPlayer: true, decoderTap: true })
-    expect(sketch).toContain('  float t = motionMs / 1000.0f;')
+    expect(sketch).toContain('  float t = (float)((motionMs) & 0x7FFFFFu) / 1000.0f;')
     // The clock reads the loudness meter, so the tap measures it.
     expect(sketch).toContain('float     _audioLoudness = 0;')
-    expect(sketch.indexOf('const uint32_t motionMs')).toBeLessThan(sketch.indexOf('float t = motionMs'))
+    expect(sketch.indexOf('const uint32_t motionMs')).toBeLessThan(sketch.indexOf('float t = (float)((motionMs)'))
     const deaf = generatePlayerSketch({}, { ...listening, functions: ['void render_p0(uint32_t ms) { (void)ms; }'] }, { genericPlayer: true })
-    expect(deaf).toContain('  float t = posMs / 1000.0f;')
+    expect(deaf).toContain('  float t = (float)((posMs) & 0x7FFFFFu) / 1000.0f;')
     expect(deaf).not.toContain('motionMs')
   })
 

@@ -36,7 +36,7 @@ describe('speedPhaseCpp', () => {
     expect(name).toBe('_phase_n_1_tex')
     expect(lines).toEqual([
       '    static float _phase_n_1_tex = 0.0f, _phase_n_1_texT = -1.0f;',
-      '    _phase_n_1_tex = (_phase_n_1_texT < 0.0f) ? t * (_spd) : _phase_n_1_tex + (t - _phase_n_1_texT) * (_spd); _phase_n_1_texT = t;',
+      '    _phase_n_1_tex = (_phase_n_1_texT < 0.0f || t < _phase_n_1_texT) ? t * (_spd) : _phase_n_1_tex + (t - _phase_n_1_texT) * (_spd); _phase_n_1_texT = t;',
     ])
   })
 })

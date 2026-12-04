@@ -765,6 +765,39 @@ same pruning and the same `min`/`max` qualification on ArduinoCore-API boards.
   (`ledDriverCpp.test.ts` holds the shapes). The classic ESP32's I2S driver is
   a define before the include instead, never a `Bus`.
 
+## The animation clock wraps
+
+- Every `float` seconds value the sketch animates by comes from
+  `animSecondsCpp(ms)` (`codegen/player/masterSpeedCpp.ts`), which masks the
+  milliseconds to `ANIM_WRAP_MS` (2^23, about 2 h 20 min). That covers `t` in
+  the normal sketch, the show's unit clocks and control-graph time, the
+  player's song and motion clocks and its entry clock, Noise Signal and the
+  Game of Life trail. Never write `millis() / 1000.0f`: a float of seconds
+  since power-on steps in 16 ms quanta by day two. The power of two divides
+  2^32, so `millis()` rolling over at 49.7 days lands on a wrap.
+- `t` therefore moves backward once per wrap, as it already did when a player
+  track starts. A reader that keeps state across frames must say what that
+  does to it:
+  - Phases restart. `speedPhaseCpp` reseeds at `t * rate`, `driftPhasesCpp`
+    returns to zero, the AnimARTrix phase returns to zero. The jump lands on
+    the same frame as every stateless `sin(t)`, and keeps each phase as small,
+    and as precise, as `t`.
+  - Timers carry on. Sunrise counts its running seconds from forward steps of
+    `t` only (`stepSunrise`), so the ramp neither replays nor goes dark.
+    Lightning, Dance Flash and the gauge peak restart their schedules; ring
+    pools drop rings born after `t` (`dropUnborn`), which would otherwise
+    reappear when `t` caught up with them.
+  - Clamped steps (`max(0, t - last)`: pass clocks, trail fades, Frame
+    Feedback, simulations) lose one frame and need nothing.
+  - Anything timed by `millis()` itself (slideshow dwell, Timer, Metronome,
+    Tempo Clock, envelopes) never sees the wrap. Time a hold or a peak in
+    whole `uint32_t` milliseconds, not float seconds.
+- The preview never wraps, but its twins (`speedPhase`, `advanceDrift`, the
+  AnimARTrix preview, `stepSunrise`, `stepLightning`, `dropUnborn`) follow
+  the same rules on a backward `t`, so a player track change matches.
+  `animClockNative.test.ts` runs the emitted clock, phases, Sunrise and
+  Lightning across the first wrap, day 40 and the `millis()` rollover.
+
 ## Clock sync
 
 - A Board whose `clockSync` is `leader` or `follower` is a network user

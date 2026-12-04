@@ -393,8 +393,8 @@ describe('the performance player without a collection', () => {
       bakedAudio: false, preferredTrack: 'Track', shows: [simplex],
     })
     const body = (i: number) => sketch.slice(sketch.indexOf(`void render_p${i}(uint32_t ms, float speed, const CRGBPalette16& palette) {`)).split('\n}\n')[0]
-    expect(body(0)).toContain('  float t = ms / 1000.0f;\n')
-    expect(body(1)).toContain('  float t = ms / 1000.0f * 2.5f;\n')
+    expect(body(0)).toContain('  float t = (float)((ms) & 0x7FFFFFu) / 1000.0f;\n')
+    expect(body(1)).toContain('  float t = (float)((ms) & 0x7FFFFFu) / 1000.0f * 2.5f;\n')
     expect(body(1)).toContain('// Fractal noise (fBm of simplex octaves)')
   })
 

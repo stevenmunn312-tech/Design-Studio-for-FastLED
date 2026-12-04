@@ -85,6 +85,13 @@ const waveformState = instanceState('waveformState', new Map<string, WaveformSta
 const threeBandLevels = instanceState('threeBandLevels', new Map<string, { levels: number[]; lastT: number }>())
 
 // ── New audio-reactive pattern state ──────────────────────────────────────
+/** Empty the slots born after `t`: `t` moved backward (the sketch's clock
+ *  wraps every few hours), and they would otherwise wait unseen and come
+ *  back when `t` caught up with them. */
+function dropUnborn(pool: ({ born: number } | null)[], t: number): void {
+  for (let i = 0; i < pool.length; i++) if (pool[i] && pool[i]!.born > t) pool[i] = null
+}
+
 // KickShock — pool of expanding shockwave rings, spawned on kick/snare edges.
 interface ShockRing { born: number; kind: 0 | 1; x: number; y: number }
 interface KickShockState { rings: (ShockRing | null)[]; next: number; prevKick: boolean; prevSnare: boolean }
@@ -112,11 +119,14 @@ const prismOrientation = instanceState('prismOrientation', new Map<string, { v: 
 // integrated frame by frame: multiplying absolute t by the rate would
 // re-scale all accumulated time on every level fluctuation, jumping the
 // phase by t·Δrate (worse the longer the app runs). Terms that multiply t by
-// constants/props alone don't jump and stay un-integrated.
+// constants/props alone don't jump and stay un-integrated. `t` moving
+// backward starts the phases again from zero, as the sketch's do when its
+// clock wraps (driftPhasesCpp in shared/speedClockCpp.ts).
 interface DriftPhase { a: number; b: number; lastT: number }
 const driftPhase = instanceState('driftPhase', new Map<string, DriftPhase>())
 function advanceDrift(key: string, t: number, rateA: number, rateB = 0): DriftPhase {
   const state = driftPhase.get(key) ?? { a: 0, b: 0, lastT: t }
+  if (t < state.lastT) { state.a = 0; state.b = 0 }
   const dt = Math.min(0.25, Math.max(0, t - state.lastT))
   state.a += dt * rateA
   state.b += dt * rateB
@@ -616,6 +626,7 @@ function evalKickShock(
   if (kickHit && !state.prevKick) { const o = spawnAt(); state.rings[state.next] = { born: t, kind: 0, ...o }; state.next = (state.next + 1) % CAP }
   if (snareHit && !state.prevSnare) { const o = spawnAt(); state.rings[state.next] = { born: t, kind: 1, ...o }; state.next = (state.next + 1) % CAP }
   state.prevKick = kickHit; state.prevSnare = snareHit
+  dropUnborn(state.rings, t)
 
   const strength = clamp01(energy)
   const spd = Math.max(0.2, speed)
@@ -751,6 +762,7 @@ function evalPercussionBlobs(
   if (snareHit && !state.prevSnare) spawn(1)
   if (hihatHit && !state.prevHihat) spawn(2)
   state.prevKick = kickHit; state.prevSnare = snareHit; state.prevHihat = hihatHit
+  dropUnborn(state.blobs, t)
 
   const sizeMult = Math.max(0.1, size), lifeMult = Math.max(0.05, decay)
   const PARAMS = {
@@ -883,6 +895,7 @@ function evalRainRipples(
     state.next = (state.next + 1) % CAP
   }
   state.prevTrig = trigger
+  dropUnborn(state.ripples, t)
 
   const strength = clamp01(energy)
   const spd = Math.max(0.2, speed)

@@ -24,6 +24,24 @@ export function speedPhaseCpp(ln: (line: string) => void, tag: string, rateExpr:
   const v = `_phase_${tag}`
   const seedTime = offset ? `(t + ${offset})` : 't'
   ln(`${indent}static float ${v} = 0.0f, ${v}T = -1.0f;`)
-  ln(`${indent}${v} = (${v}T < 0.0f) ? ${seedTime} * (${rateExpr}) : ${v} + (t - ${v}T) * (${rateExpr}); ${v}T = t;`)
+  // `t` moving backward (the clock's wrap, or a player track starting) seeds
+  // the phase again, so it stays as small as `t` itself and keeps its precision.
+  ln(`${indent}${v} = (${v}T < 0.0f || t < ${v}T) ? ${seedTime} * (${rateExpr}) : ${v} + (t - ${v}T) * (${rateExpr}); ${v}T = t;`)
   return v
+}
+
+/**
+ * Firmware twin of `advanceDrift` (audioReactive/evaluate.ts): audio-driven
+ * drift phases that start at zero, advance by `rate` times each frame's step
+ * of `t` (at most 0.25 s), and start again from zero when `t` moves backward.
+ * `phases` pairs each phase variable with its rate; `last` and `dt` name the
+ * shared previous time and step. The caller must have set `needsT`.
+ */
+export function driftPhasesCpp(
+  ln: (line: string) => void, last: string, dt: string, phases: readonly (readonly [string, string])[], indent = '    ',
+): void {
+  ln(`${indent}static float ${phases.map(([name]) => `${name}=0.0f`).join(',')},${last}=-1.0f;`)
+  ln(`${indent}if(t<${last}){ ${phases.map(([name]) => `${name}=0.0f;`).join(' ')} }`)
+  ln(`${indent}float ${dt}=(${last}<0.0f)?0.0f:min(0.25f,max(0.0f,t-${last})); ${last}=t;`)
+  ln(`${indent}${phases.map(([name, rate]) => `${name}+=${dt}*${rate};`).join(' ')}`)
 }

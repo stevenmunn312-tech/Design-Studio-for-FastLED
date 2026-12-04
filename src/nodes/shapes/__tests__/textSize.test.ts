@@ -225,4 +225,4 @@ describe('Text and Clock Display at size 1', () => {
 })
 
 const PREVIEW_HASHES = '9285c90d ea9668fd de52a05d cbe369cd 077f6a4d c22913fd 75e37b9b e79b0e47 e79b0e47 67e9992c ba711729 5071ccff 5071ccff'
-const SKETCH_HASHES = '90c8c058 1f80010e 8069850c cace44df f3b771ee 8f97646a aa125f57 1105757d 1105757d 9d1e5860 8a50848f dad1ded5 dad1ded5'
+const SKETCH_HASHES = '90c8c058 1f80010e 56c8667c c90570dd f3b771ee d9f6e7ce aa125f57 1105757d 1105757d 9d1e5860 8a50848f dad1ded5 dad1ded5'

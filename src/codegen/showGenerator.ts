@@ -108,7 +108,7 @@ import {
   STEREO_VU_CPP_FORWARD, stereoVuEmitsFromGraph, stereoVuHelpersCpp, stereoVuNeeds,
   stereoVuGlobalCpp, stereoVuLoopCpp, stereoVuRailSetupOptions,
 } from './audio/stereoVuMeterCpp'
-import { masterShowClockLoopCpp, masterShowSpeedUpdateCpp, type MasterSpeedEmit } from './player/masterSpeedCpp'
+import { animSecondsCpp, masterShowClockLoopCpp, masterShowSpeedUpdateCpp, type MasterSpeedEmit } from './player/masterSpeedCpp'
 import {
   controlBundleVariable, showControlRouting, SHOW_PATTERN_INDEX, SHOW_SELECTION_STEM,
   type ShowControlRouting,
@@ -333,7 +333,7 @@ interface PatternUnitNaming {
  * time, as the preview's elapsed tick does.
  */
 function unitClockCpp(clock: number): string {
-  return clock === 1 ? 'ms / 1000.0f' : `ms / 1000.0f * ${floatLit(clock)}`
+  return clock === 1 ? animSecondsCpp('ms') : `${animSecondsCpp('ms')} * ${floatLit(clock)}`
 }
 
 function buildPattern(
@@ -491,7 +491,7 @@ function buildPattern(
       for (i++; i < lines.length && lines[i] !== '}'; i++) {
         const l = lines[i]
         if (l.includes('FastLED.show();') || isLoopPacing(l)) continue
-        body.push(pfx(l).replace('millis() / 1000.0f', unitClockCpp(clock)))
+        body.push(pfx(l).replace(animSecondsCpp('millis()'), unitClockCpp(clock)))
       }
       break
     }
@@ -1125,7 +1125,7 @@ export function generateShowSketch(
   // graph's helper has to know that multiplexer too.
   const displayI2cBuses = nodes.filter((node) => nodeType(node) === 'InfoDisplay')
     .flatMap((node) => { const bus = i2cBusBehind(nodes, node); return bus ? [bus.address] : [] })
-  const controlGraph = controlGraphCpp(controls.graph, `${speedNode ? 'animNow' : 'now'} / 1000.0f`, displayI2cBuses)
+  const controlGraph = controlGraphCpp(controls.graph, animSecondsCpp(speedNode ? 'animNow' : 'now'), displayI2cBuses)
   // Clock sync: the Board is a network user, so the connection comes up even
   // when no control in the graph asks for it. The same Board identity and text
   // as an NTP clock or Web Remote in the control graph would emit, so the

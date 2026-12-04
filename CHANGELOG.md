@@ -213,6 +213,16 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Animations on a board that runs for days stay smooth. The sketch's
+  animation time counted seconds since power-on in a `float`, which steps in
+  8 ms quanta after a day, 16 ms after two days and an eighth of a second
+  after two weeks, so motion stuttered and then moved in jumps. It now starts
+  again from zero every 2 hours 20 minutes; each step stays within a
+  millisecond, at the cost of one jump in the animations at each restart.
+  Timers carry on across it: a Sunrise keeps its ramp, Lightning keeps
+  striking, and slideshow timing, Timer, Metronome and Tempo Clock run on
+  `millis()` as before. A Level Meter's peak hold now times itself in whole
+  milliseconds for the same reason.
 - A Stereo VU Meter set to one mode (Manual) builds only that mode into the
   board. A meter that never shows History Trail no longer keeps its history,
   which frees 8 bytes of RAM for every LED on its rails, and a meter that

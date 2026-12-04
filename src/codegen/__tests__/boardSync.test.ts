@@ -123,7 +123,7 @@ describe('board clock sync', () => {
   it('leaves a sketch byte for byte unchanged when sync is off', () => {
     expect(normalSketch('off')).toBe(normalSketch())
     expect(normalSketch()).not.toContain('_sync')
-    expect(normalSketch()).toContain('float t = millis() / 1000.0f;')
+    expect(normalSketch()).toContain('float t = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
     expect(showSketch('off')).toBe(showSketch())
     expect(showSketch()).not.toContain('_sync')
     expect(showSketch()).toContain('uint32_t now = millis();')
@@ -144,8 +144,8 @@ describe('board clock sync', () => {
   it('reads the animation clock through _syncNowMs() on both roles', () => {
     for (const role of ['leader', 'follower'] as const) {
       const cpp = normalSketch(role)
-      expect(cpp).toContain('float t = _syncNowMs() / 1000.0f;')
-      expect(cpp).not.toContain('float t = millis()')
+      expect(cpp).toContain('float t = (float)((_syncNowMs()) & 0x7FFFFFu) / 1000.0f;')
+      expect(cpp).not.toContain('float t = (float)((millis())')
       expect(cpp.indexOf('float t = _syncNowMs()')).toBeLessThan(cpp.indexOf('  _syncService();'))
       expect(lines(cpp, '  _syncService();')).toHaveLength(1)
     }
@@ -156,7 +156,7 @@ describe('board clock sync', () => {
   it('keeps _syncNowMs() as the Master Speed accumulator clock', () => {
     const cpp = normalSketch('follower', [node('speed', 'MasterSpeed', { speed: 1 })])
     expect(cpp).toContain('uint32_t _tNowMs = _syncNowMs();')
-    expect(cpp).toContain('float t = _tAnimMs / 1000.0f;')
+    expect(cpp).toContain('float t = (float)((_tAnimMs) & 0x7FFFFFu) / 1000.0f;')
   })
 
   it('broadcasts from the leader twice a second and receives on the follower', () => {
