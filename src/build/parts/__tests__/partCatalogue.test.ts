@@ -9,8 +9,11 @@ import {
   partDimensionsMm,
   partPinLabelForProperty,
   partRenderSrc,
+  registerParts,
+  resetRegisteredPartsForTests,
   ringDiameterMm,
 } from '../partCatalogue'
+import type { PartManifest } from '../manifest/partManifest'
 
 describe('part catalogue', () => {
   it('carries the modelled parts', () => {
@@ -61,6 +64,30 @@ describe('part catalogue', () => {
     expect(plain.controller.startsWith('ST7789')).toBe(true)
     expect(touch.touchController).toBe('XPT2046')
     expect(plain.touchController).toBeNull()
+  })
+
+  it('reads the shorter names some boards print for a line', () => {
+    // Only the printed labels matter here; any part type the registry accepts will carry them.
+    const labelled = (partId: string, pinLabelsLeftToRight: string[]) => ({
+      manifestVersion: 1, revision: 1, partId, label: partId, partTypes: ['PotInput'], categories: [],
+      verification: 'reviewed', sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/' }],
+      dimensionsMm: { width: 20, height: 20 }, pinLabelsLeftToRight,
+      potentiometer: { resistanceOhms: 10000, taper: 'linear', travel: 'rotary' },
+    }) as unknown as PartManifest
+    try {
+      registerParts([
+        labelled('test-ht16k33', ['+', '-', 'D', 'C']),
+        labelled('test-st7735', ['VCC', 'GND', 'CS', 'RESET', 'A0', 'SDA', 'SCK', 'LED']),
+        labelled('test-ssd1309', ['GND', 'VCC', 'SCL', 'SDA', 'RES', 'D/C', 'CS']),
+        labelled('test-dht11', ['GND', 'DATA', 'VCC']),
+      ], 'downloaded')
+      expect(['sdaPin', 'sclPin'].map((key) => partPinLabelForProperty('test-ht16k33', key))).toEqual(['D', 'C'])
+      expect(partPinLabelForProperty('test-st7735', 'dcPin')).toBe('A0')
+      expect(partPinLabelForProperty('test-ssd1309', 'dcPin')).toBe('D/C')
+      expect(partPinLabelForProperty('test-dht11', 'pin')).toBe('DATA')
+    } finally {
+      resetRegisteredPartsForTests()
+    }
   })
 
   it('resolves each TFT property to the label printed on that exact module', () => {

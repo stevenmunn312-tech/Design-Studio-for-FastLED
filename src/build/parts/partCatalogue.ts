@@ -1364,7 +1364,8 @@ const PART_PIN_PROPERTY_ALIASES: Record<string, readonly string[]> = {
   csPin: ['CS', 'LOAD', 'LCD_CS', 'SCNN'],
   // A parallel board silkscreens register-select as RS; it is the same signal
   // an SPI board prints DC, so one property carries both names.
-  dcPin: ['DC', 'RS', 'LCD_RS'],
+  // The red ST7735 boards print it A0, the SSD1309 boards D/C.
+  dcPin: ['DC', 'RS', 'LCD_RS', 'A0', 'D/C'],
   resetPin: ['RST', 'RESET', 'RES', 'LCD_RST', 'RSTN'],
   intPin: ['INT', 'INTN', 'IRQ'],
   wrPin: ['WR', 'LCD_WR'],
@@ -1379,8 +1380,9 @@ const PART_PIN_PROPERTY_ALIASES: Record<string, readonly string[]> = {
   backlightPin: ['BL', 'LED', 'LITE', 'BACKLIGHT'],
   // An I2C OLED is not always silkscreened SDA/SCL: Adafruit's SSD1306 breakout
   // prints the SPI names DATA and CLK on the same two lines it answers I2C on.
-  sdaPin: ['SDA', 'SDI', 'DATA', 'DIN', 'D1'],
-  sclPin: ['SCL', 'CLK', 'SCK', 'D0'],
+  // Adafruit's HT16K33 backpacks print the bare letters D and C.
+  sdaPin: ['SDA', 'SDI', 'DATA', 'DIN', 'D1', 'D'],
+  sclPin: ['SCL', 'CLK', 'SCK', 'D0', 'C'],
   xshutPin: ['SHDN', 'XSHUT'],
   sigPin: ['SIG', 'S', 'SIGNAL'],
   pwmPin: ['PWM'],
@@ -1395,8 +1397,8 @@ const PART_PIN_PROPERTY_ALIASES: Record<string, readonly string[]> = {
   i2sWs: ['WS', 'LRCL', 'LRCLK', 'LRC'],
   i2sSck: ['SCK', 'BCLK', 'BCK', 'CLK'],
   i2sSd: ['SD', 'DOUT', 'DATA', 'DO'],
-  // Grove digital sensors print SIG for their one controller line.
-  pin: ['SIG', 'S', 'OUT', 'DAT'],
+  // Grove digital sensors print SIG for their one controller line; a DHT11 board prints DATA.
+  pin: ['SIG', 'S', 'OUT', 'DAT', 'DATA'],
   // DFRobot prints the digitiser's select and pen interrupt as TOUCH_CS and INT.
   touchCsPin: ['T_CS', 'TOUCH_CS'],
   touchIrqPin: ['T_IRQ', 'INT'],

@@ -179,6 +179,11 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The Build Diagram lands each wire on the right pad of boards that print
+  short names: a KY-040 encoder's CLK and DT, an ST7735's A0, an SSD1309's
+  D/C, an HT16K33 backpack's D and C, and a DHT11 module's DATA. A bare
+  potentiometer's numbered lugs take ground on 1 and the supply on 3, so
+  turning it clockwise raises the reading.
 - Text on a custom screen sits on the panel where the Screen Design editor
   shows it. The editor draws the panel's own font (Montserrat), so a line
   that fits in the editor fits on the glass. On the panel, Text and readings

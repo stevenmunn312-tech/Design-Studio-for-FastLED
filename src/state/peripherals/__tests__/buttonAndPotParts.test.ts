@@ -117,6 +117,19 @@ describe('a bare push button on the Build Diagram', () => {
   })
 })
 
+describe('an encoder module on the Build Diagram', () => {
+  it('lands A and B on a KY-040’s CLK and DT', () => {
+    registerParts([part('test-ky040', 'EncoderInput', {
+      pinLabelsLeftToRight: ['GND', '+', 'SW', 'DT', 'CLK'], supplyRail: 'v3v3',
+      encoder: { device: 'KY-040', pulsesPerRevolution: 20, detents: 20, switchActive: 'low', onboardPullUps: true },
+    } as Partial<PartManifest>)], 'downloaded')
+    const encoder = node('e', 'EncoderInput', { partId: 'test-ky040', pinA: 4, pinB: 5, pinSW: 13 })
+    const item = buildHardwareManifest([encoder], [], 'esp32:esp32:esp32').primaryItems.find((entry) => entry.kind === 'encoder-input')!
+    expect([0, 1, 2].map((signal) => peripheralSignalPadIndex(item, signal))).toEqual([4, 3, 2])
+    expect([peripheralPowerPadIndex(item), peripheralGroundPadIndex(item)]).toEqual([1, 0])
+  })
+})
+
 describe('a potentiometer’s supply on the Build Diagram', () => {
   const ESP32 = { fqbn: 'esp32:esp32:esp32', board: node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }) }
   const UNO = { fqbn: 'arduino:avr:uno', board: node('board', 'Board', { profileId: 'arduino-uno-r3-dip' }) }
@@ -143,6 +156,15 @@ describe('a potentiometer’s supply on the Build Diagram', () => {
     const { item } = potOn(UNO, { pin: { part: 'adc', pin: 0 } }, [adc])
     expect(item.facts.supplyVoltage).toBe(3.3)
     expect(peripheralPowerNet(item)).toBe('v3v3')
+  })
+
+  it('wires a bare pot’s numbered lugs: 3 to the supply, 2 the wiper, 1 to ground', () => {
+    registerParts([part('test-b10k', 'PotInput', {
+      pinLabelsLeftToRight: ['1', '2', '3'], supplyRail: 'v3v3',
+      potentiometer: { resistanceOhms: 10000, taper: 'linear', travel: 'rotary' },
+    })], 'downloaded')
+    const { item } = potOn(ESP32, { partId: 'test-b10k', pin: 34 })
+    expect([peripheralPowerPadIndex(item), peripheralSignalPadIndex(item, 0), peripheralGroundPadIndex(item)]).toEqual([2, 1, 0])
   })
 
   it('names the same rail in the connection table', () => {

@@ -476,6 +476,9 @@ const POWER_PAD_LABELS = ['VIN', '+5V', '5V', 'VCC', 'VDD', 'VS', '3V3', '3V3D',
 // A2- is a panel SSR's DC control-input negative, which joins the controller ground.
 const GROUND_PAD_LABELS = ['GND', 'G', '0V', '-', 'A2-']
 const BUTTON_COMMON_PAD_LABELS = ['COM', 'C']
+// A bare potentiometer's lugs, numbered as its datasheet does: 1 and 3 are the track ends.
+const POT_ANTICLOCKWISE_LUG = '1'
+const POT_CLOCKWISE_LUG = '3'
 
 /**
  * The pad that picks which I2S slot a MEMS microphone talks in, tied low for
@@ -558,6 +561,11 @@ export function peripheralPowerPadIndex(item: HardwareManifestItem): number | nu
     const named = padIndexByLabel(item, [entry.powerPadLabel.toUpperCase()], -1)
     if (named >= 0) return named
   }
+  // A bare pot's lug 3 is its clockwise end: on the supply, turning clockwise raises the reading.
+  if (item.kind === 'pot-input') {
+    const clockwise = padIndexByLabel(item, [POT_CLOCKWISE_LUG], -1)
+    if (clockwise >= 0) return clockwise
+  }
   return padIndexByLabel(item, POWER_PAD_LABELS, 0)
 }
 
@@ -575,9 +583,12 @@ export function peripheralGroundPadIndex(item: HardwareManifestItem) {
   const printedGround = pads.findIndex((label, index) => index !== lampNegative && isGroundPad(label))
   // A bare push button prints no GND: its common terminal is the one that goes to
   // ground. Only a button's, because a relay's COM is a load terminal.
+  // A bare pot prints no GND either: its lug 1, the anticlockwise end, goes to ground.
   const firstGround = printedGround < 0 && item.kind === 'button-input'
     ? pads.findIndex((label) => BUTTON_COMMON_PAD_LABELS.includes(padName(label)))
-    : printedGround
+    : printedGround < 0 && item.kind === 'pot-input'
+      ? pads.findIndex((label) => padName(label) === POT_ANTICLOCKWISE_LUG)
+      : printedGround
   const first = firstGround >= 0 ? firstGround : peripheralPadCount(item) - 1
   const measured = modulePadGeometry(String(item.facts.partId ?? ''))
   if (!measured) return first
@@ -805,8 +816,10 @@ const SIGNAL_PAD_NAMES: Partial<Record<HardwareManifestItem['kind'], string[][]>
   // terminal prints NO or NC; a potentiometer's wiper is its signal.
   'button-input': [['SIG', 'S', 'OUT', 'NO', 'NC']],
   'touch-button-input': [['SIG', 'PAD', 'TOUCH']],
-  'pot-input': [['SIG', 'S', 'OUT', 'WIPER', 'W']],
-  'encoder-input': [['A'], ['B'], ['SW']],
+  // A bare pot's lugs print 1, 2, 3; lug 2 is the wiper.
+  'pot-input': [['SIG', 'S', 'OUT', 'WIPER', 'W', '2']],
+  // A KY-040 prints its A and B outputs CLK and DT.
+  'encoder-input': [['A', 'CLK'], ['B', 'DT'], ['SW']],
   'relay-output': Array.from({ length: 8 }, (_, index) => [`IN${index + 1}`]),
   // The LR7843 board prints PWM for its one input; other builds print IN or
   // SIG. A board with printed channel letters (the Mosfetti's A to D) is

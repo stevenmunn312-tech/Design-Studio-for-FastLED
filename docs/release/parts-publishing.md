@@ -217,8 +217,8 @@ were rendered by `generate_membrane_keypads.py` and reviewed by Steve. Before
 publishing, each was registered as a downloaded part in a test: the keypad type
 offered it with its own row, column and key counts, and the firmware scanned its
 grid. A generic TTP223 touch module was dropped because sellers disagree on its
-size, pin order and jumpers. A potentiometer or push button cannot be published
-yet: neither node has a part type (`todo.md`).
+size, pin order and jumpers. A potentiometer or push button could not be
+published then: neither node had a part type.
 
 The GY-302 BH1750 module followed the same day. It was measured off the
 straight-on photographs in Handson Technology's datasheet, rendered by
@@ -245,3 +245,15 @@ would drop below an ESP32's input-high level (`todo.md`). The VS1838B, a
 0.56-inch TM1637 and a two-colour 0.96-inch OLED were left out. The
 VS1838B's pin order is documented both ways. The TM1637's size and pin order
 vary by maker. The OLED duplicates the bundled 4-pin SSD1306.
+
+The asset workspace's 2026-12-03 batch of 36 parts is drafted, none reviewed.
+Every part goes to this library; none is bundled. Pads were measured off each
+render's drilled holes. Buttons, the slide pot and the strips have none, so
+their pads sit on the tab or lug terminals by eye. The Mean Well LRS-150-24's
+overlay is in `src/build/parts/library/`. The other 35 are held in
+`tmp/held-library-overlays/` until the next release. Sixteen are format 2.
+The rest are format 1, but 1.0.5 cannot drive their part type or chip, or its
+Build Diagram lands their wires on the wrong pads (KY-040 CLK and DT, ST7735
+A0, SSD1309 D/C, HT16K33 D and C, DHT11 DATA, numbered pot lugs). The 0.91-inch
+128x32 SSD1306 also waits for a 128x32 geometry in the display golden sweep
+(`todo.md`).

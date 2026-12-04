@@ -1254,6 +1254,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `SIGNAL_PAD_NAMES` when it has no catalogued part, and a
   `peripheralPowerPadIndex` rule when the controller feeds it nothing (MOSFET
   gates, like the ULN2803A).
+- **Check a new part's printed pad names before publishing it.** A wire finds
+  its pad by name: `PART_PIN_PROPERTY_ALIASES` for the property, then
+  `SIGNAL_PAD_NAMES` for the kind, then a positional guess that lands on the
+  wrong pad without any warning. A part that prints a short name (A0 for DC,
+  D and C for SDA and SCL, CLK and DT for an encoder) needs that name in one
+  of the two lists. A bare pot's numbered lugs are a rule in
+  `peripheralPowerPadIndex` and `peripheralGroundPadIndex`.
 - A load on a part's output side is not a diagram item: no controller wire
   reaches it. Say where it lands as a caption over the part, budgeted in
   `peripheralHasCaption`, and as item facts. A Power Switch carrying an RGB

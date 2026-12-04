@@ -1,0 +1,31 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "drafted",
+  "sources": [
+    {
+      "facts": [
+        "powerSupply",
+        "notes"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-150/LRS-150-SPEC.PDF (Case 241A, 159 x 97 x 30 mm; 7-way block, 9.5 mm pitch, terminal 1 centre 15.7 mm from the case's top edge as drawn, screws 6.6 mm in from the terminal end; SVR1 and LED below terminal 7; two M3 top holes 24 and 102 mm from the terminal end, 32 mm from the lower edge; a 3.5 mm hole 4.5 mm from the terminal end; the end flange 6.5 mm deep. Terminal pin assignment 1 AC/L, 2 AC/N, 3 FG, 4-5 output -V, 6-7 output +V. LRS-150-24: 24 V...)"
+    },
+    {
+      "facts": [
+        "powerSupply",
+        "notes"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-150/LRS-150-SPEC.PDF (Zinc-plated steel case with a honeycomb mesh top; a solid band beside the terminals carrying the label; black barrier terminal block with screws facing up; LED and trimmer beside the last terminal)"
+    }
+  ],
+  "copy": {
+    "summary": "24 V 6.5 A (156 W) · 100-240 VAC by switch",
+    "optionLabel": "Mean Well LRS-150-24",
+    "optionOrder": 12
+  }
+}
