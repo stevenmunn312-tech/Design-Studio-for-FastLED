@@ -12,6 +12,9 @@ import { NODE_LIBRARY, CATEGORIES, HARDWARE_CATEGORY } from '../nodeLibrary'
 // add a node, and they fail until the README names it.
 
 const README = readFileSync(resolve(__dirname, '../../../README.md'), 'utf8')
+// The banner names the release line, major.minor, from package.json.
+const RELEASE_LINE = (JSON.parse(readFileSync(resolve(__dirname, '../../../package.json'), 'utf8')) as { version: string })
+  .version.split('.').slice(0, 2).join('.')
 
 /** README heading → NODE_LIBRARY category id. */
 const README_HEADINGS: Record<string, string> = {
@@ -49,7 +52,7 @@ describe('README module list', () => {
 
   it('states the current module count everywhere it is advertised', () => {
     const total = NODE_LIBRARY.length
-    expect(README).toContain(`**Version 1.0 · ${total} modules`)
+    expect(README).toContain(`**Version ${RELEASE_LINE} · ${total} modules`)
     expect(README).toContain(`Choose from ${total} modules`)
     expect(README).toContain(`Show all ${total} modules by category`)
   })
