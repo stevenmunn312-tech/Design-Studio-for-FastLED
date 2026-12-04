@@ -359,7 +359,12 @@ Not done in E2:
   must read: the whole rail for a pot, a joystick or a light sensor, the
   part's span for an analog sensor, so a 20 mV bridge reads at +/-0.256 V.
   There is no gain setting.
-- The alert pin: the sketch polls, so it has no use for one.
+- *(Not planned.)* The ALERT/RDY pin. Looked at again on 2026-12-04: the
+  sketch polls once a frame, so a conversion-ready signal would collect
+  sooner only in a loop faster than 2 ms, and then by under a millisecond,
+  for a GPIO, a pull-up and a wire. The same look found the 2 ms wait timed
+  with `millis()`, which could end after little more than 1 ms and read the
+  previous channel's conversion; it is timed with `micros()` now.
 - The Debug node's analog probe reads a controller pin only.
 - Nothing is bench verified.
 

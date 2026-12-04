@@ -158,6 +158,16 @@ describe('the sketch', () => {
 
   const grounded = (channel: number, needVolts: number): AdcConversion => ({ channel, negChannel: null, needVolts, span: null })
 
+  it('waits 2 ms for a conversion, timed in microseconds', () => {
+    // A wait in millis() can end after little more than 1 ms, before an
+    // ADS1115 conversion (up to about 1.3 ms) is done, and the read would
+    // return the previous channel's result.
+    const text = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x48, railVolts: 3.3, conversions: [grounded(0, 3.3)] }).globals.join('\n')
+    expect(text).toContain('if (_adcBusy_x && micros() - _adcT_x < 2000u) return;')
+    expect(text).toContain('_adcT_x = micros();')
+    expect(text).not.toContain('millis()')
+  })
+
   it('reports counts as a level of the rail, held to 0 to 1', () => {
     const { globals } = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x49, railVolts: 3.3, conversions: [grounded(3, 3.3)] })
     const text = globals.join('\n')

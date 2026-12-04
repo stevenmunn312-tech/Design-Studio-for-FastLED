@@ -14,8 +14,15 @@ import { floatLit } from '../cppLiterals'
  * fresh every n frames.
  *
  * A conversion is single-shot at the chip's fastest rate (about 1.2 ms on an
- * ADS1115), and its result is collected no sooner than 2 ms after it began, so
- * a loop faster than that never reads a conversion still running.
+ * ADS1115, 1.3 ms at the slow end of its rate tolerance), and its result is
+ * collected no sooner than 2 ms after it began, timed in microseconds, so a
+ * loop faster than that never reads a conversion still running. A wait timed
+ * in milliseconds could end after little more than 1 ms, and the read would
+ * then return the conversion before it, another channel's level.
+ *
+ * The ALERT/RDY pad is left unwired. The sketch polls once a frame, so a
+ * ready signal would collect sooner only in a loop faster than 2 ms, and then
+ * by less than a millisecond.
  *
  * Each conversion (state/peripherals/adcExpander.ts `adcConversions`) reads
  * an input against ground or, for a differential sensor, one input against
@@ -39,8 +46,8 @@ import { floatLit } from '../cppLiterals'
  * starts again.
  */
 
-/** The least time between starting a conversion and collecting it. */
-const CONVERSION_MS = 2
+/** The least time between starting a conversion and collecting it, in microseconds. */
+const CONVERSION_US = 2000
 
 /** One ADC as the sketch drives it. */
 export interface AdcExpanderEmit {
@@ -140,10 +147,10 @@ export function adcExpanderEmission(emit: AdcExpanderEmit): AdcExpanderEmission 
       `static float _adcLevels_${id}[4] = { 0.0f, 0.0f, 0.0f, 0.0f };`,
       `static uint8_t _adcAt_${id} = 0;`,
       `static bool _adcBusy_${id} = false;`,
-      `static uint32_t _adcT_${id} = 0;`,
+      `static uint32_t _adcT_${id} = 0;  // micros() when the conversion began`,
       `static inline float _adcLevel_${id}(uint8_t channel) { return _adcLevels_${id}[channel]; }`,
       `static void _adcPoll_${id}() {`,
-      `  if (_adcBusy_${id} && millis() - _adcT_${id} < ${CONVERSION_MS}u) return;`,
+      `  if (_adcBusy_${id} && micros() - _adcT_${id} < ${CONVERSION_US}u) return;`,
       ...(emit.select ? [`  ${emit.select}`] : []),
       `  if (_adcBusy_${id}) {`,
       '    int16_t counts = 0;',
@@ -153,7 +160,7 @@ export function adcExpanderEmission(emit: AdcExpanderEmit): AdcExpanderEmission 
       '    }',
       '  }',
       `  _adcBusy_${id} = _adsStart(${address}, ${config}, ${chip.fastestRateBits});`,
-      `  _adcT_${id} = millis();`,
+      `  _adcT_${id} = micros();`,
       '}',
     ],
     poll: [`  _adcPoll_${id}();`],

@@ -213,6 +213,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- An ADS1115 or ADS1015 reading several inputs in a fast sketch could, now
+  and then, give one input another input's reading: the sketch's wait for a
+  conversion could end before the chip had finished. It now waits the full
+  2 ms.
 - The Build Diagram lands each wire on the right pad of boards that print
   short names: a KY-040 encoder's CLK and DT, an ST7735's A0, an SSD1309's
   D/C, an HT16K33 backpack's D and C, and a DHT11 module's DATA. A bare
