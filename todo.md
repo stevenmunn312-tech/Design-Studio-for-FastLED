@@ -135,12 +135,10 @@ already open.
 - [x] Every hardware node type is checked against `PART_TYPES`
   (`partTypeCoverage.test.ts`). `TouchInput` names no part by design: its chip
   and pins belong to the display part.
-- [ ] 128x32 OLED: add a 128x32 geometry to the display golden sweep, then
-  publish the panel. The size itself is already read from the part:
-  `oledControllerForProps` (`src/state/nodeLibrary.ts`) takes
-  `display.resolutionPx`, and the preview, the Info Display firmware and the
-  player displays all go through it, in every release since 1.0.0
-  (`partFactsHonoured.test.ts`). So the part needs no newer manifest format.
+- [x] 128x32 OLED: the display golden sweep pictures 128x32 glass
+  (`OLED_MODULE_GLASS` in `displaySurfaceCases.ts`). It found the Clock
+  dropping its synced line there; the line now takes the rule's row. The
+  0.91-inch SSD1306 is held with the 2026-12-03 batch for the next release.
 - [x] Choosing a part applies its default I2C address
   (`src/build/parts/partI2cAddress.ts`): from the shelf, and when the part is
   changed on the node unless the address was moved by hand to one the new part

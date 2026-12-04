@@ -227,14 +227,26 @@ export interface OledGeometry {
   height: number
 }
 
+/**
+ * Glass smaller than its controller's ceiling, as modules sell it. The size is
+ * the part's (`display.resolutionPx`); `oledControllerForProps` narrows the
+ * controller to it, and so does this, so the 0.91-inch 128x32 SSD1306 is
+ * pictured on the same surface the app draws for it.
+ */
+const OLED_MODULE_GLASS: ReadonlyArray<{ controller: string, width: number, height: number }> = [
+  { controller: 'SSD1306', width: 128, height: 32 },
+]
+
 /** Each distinct monochrome surface, once. Rotation on these panels is a
  *  scan-order command rather than a different picture, so it is not a case. */
 export function oledGeometries(): OledGeometry[] {
   const seen = new Map<string, OledGeometry>()
-  for (const controller of Object.values(OLED_CONTROLLERS)) {
+  const add = (controller: OledController) => {
     const key = `${controller.width}x${controller.height}`
     if (!seen.has(key)) seen.set(key, { key, controller, width: controller.width, height: controller.height })
   }
+  for (const controller of Object.values(OLED_CONTROLLERS)) add(controller)
+  for (const glass of OLED_MODULE_GLASS) add({ ...OLED_CONTROLLERS[glass.controller], width: glass.width, height: glass.height })
   return [...seen.values()].sort((a, b) => a.key.localeCompare(b.key))
 }
 

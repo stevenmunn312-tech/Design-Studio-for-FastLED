@@ -139,6 +139,16 @@ describe('rows resolved from the panel', () => {
     expect(nowPlayingGeometry(128, 64).volume).not.toBeNull()
   })
 
+  it('keeps the clock’s health on a half-height panel, in place of its rule', () => {
+    const short = clockGeometry(128, SHORT)
+    expect(short.rule).toBeNull()
+    expect(short.health?.y).toBeGreaterThan(short.date.y)
+    // A full-height panel is laid out as before: rule, then health under it.
+    const full = clockGeometry(128, 64)
+    expect(full.rule).not.toBeNull()
+    expect(full.health?.y).toBeGreaterThan(full.rule!.y)
+  })
+
   it('resolves the text column against the panel it is on', () => {
     expect(browserGeometry(128, 64).name.w).toBeLessThan(browserGeometry(160, 64).name.w)
     expect(nowPlayingGeometry(128, 64).title.w).toBe(128 - (INFO_LAYOUT.margin * 2))

@@ -485,7 +485,10 @@ and touch transaction boundaries; physical coexistence still needs a bench run.
   enumerates every catalogued panel geometry x fixed layout x reading —
   including the at-rest reading a disabled panel draws — as one list derived
   from the controller/rotation tables rather than hand-listed, so a new module
-  joins the sweep on its own and a new layout fails to compile until every
+  joins the sweep on its own. One exception: monochrome glass smaller than
+  its controller (the 128x32 SSD1306) comes from the part, not the
+  controller, so it is listed in `OLED_MODULE_GLASS`. Add a row there for a
+  new size. A new layout fails to compile until every
   reading is supplied. Two consumers read that one list rather than each
   declaring its own: `displaySurfaceGolden.test.ts` records a digest per case
   (size, distinct-colour count, ink coverage, and a hash) instead of a bare

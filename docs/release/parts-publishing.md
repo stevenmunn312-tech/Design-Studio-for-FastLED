@@ -254,6 +254,6 @@ overlay is in `src/build/parts/library/`. The other 35 are held in
 `tmp/held-library-overlays/` until the next release. Sixteen are format 2.
 The rest are format 1, but 1.0.5 cannot drive their part type or chip, or its
 Build Diagram lands their wires on the wrong pads (KY-040 CLK and DT, ST7735
-A0, SSD1309 D/C, HT16K33 D and C, DHT11 DATA, numbered pot lugs). The 0.91-inch
-128x32 SSD1306 also waits for a 128x32 geometry in the display golden sweep
-(`todo.md`).
+A0, SSD1309 D/C, HT16K33 D and C, DHT11 DATA, numbered pot lugs). On the
+0.91-inch 128x32 SSD1306, 1.0.5's Clock layout drops the line saying whether
+the time is synced; the next release keeps it.

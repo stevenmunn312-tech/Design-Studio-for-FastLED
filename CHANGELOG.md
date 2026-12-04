@@ -184,6 +184,8 @@ share link, migrating it where a shape has changed.
   D/C, an HT16K33 backpack's D and C, and a DHT11 module's DATA. A bare
   potentiometer's numbered lugs take ground on 1 and the supply on 3, so
   turning it clockwise raises the reading.
+- On a 128x32 OLED, the Clock layout still says whether the time is synced:
+  the line moves up where the divider was, instead of being dropped.
 - Text on a custom screen sits on the panel where the Screen Design editor
   shows it. The editor draws the panel's own font (Montserrat), so a line
   that fits in the editor fits on the glass. On the panel, Text and readings

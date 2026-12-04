@@ -408,13 +408,16 @@ export function clockGeometry(width: number, height: number): ClockGeometry {
   const inner = width - (margin * 2)
   const pitch = infoRowPitch(height, 4)
   const row = (index: number) => margin + (index * pitch)
-  const healthY = row(3)
-  const shown = fits(healthY, height)
+  const ruled = fits(row(3), height)
+  // The health row outranks the rule: on a short panel it moves up into the
+  // rule's row, because a time with nothing saying whether to trust it is the
+  // failure this layout exists to prevent.
+  const healthY = ruled ? row(3) : row(2)
   return {
     time: { x: margin, y: row(0), w: inner },
     date: { x: margin, y: row(1), w: inner },
-    rule: shown ? { x: margin, y: row(2) + 1, w: inner, h: 1 } : null,
-    health: shown ? { x: margin, y: healthY, w: inner } : null,
+    rule: ruled ? { x: margin, y: row(2) + 1, w: inner, h: 1 } : null,
+    health: fits(healthY, height) ? { x: margin, y: healthY, w: inner } : null,
   }
 }
 

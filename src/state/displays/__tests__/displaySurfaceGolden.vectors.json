@@ -671,6 +671,118 @@
     "coverage": 21.53,
     "hash": "0bc4ca55"
   },
+  "oled/128x32/Waiting/unwired": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 5.88,
+    "hash": "524258e6"
+  },
+  "oled/128x32/Clock/synced": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 6.71,
+    "hash": "c07e5c84"
+  },
+  "oled/128x32/Clock/free-running": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 7.79,
+    "hash": "386bb014"
+  },
+  "oled/128x32/Clock/at-rest": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 3.13,
+    "hash": "eb216327"
+  },
+  "oled/128x32/Now Playing/playing": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 20.43,
+    "hash": "f83d9c96"
+  },
+  "oled/128x32/Now Playing/paused": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 21.07,
+    "hash": "7753cd0e"
+  },
+  "oled/128x32/Now Playing/at-rest": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 11.57,
+    "hash": "7948a4f1"
+  },
+  "oled/128x32/Pattern Browser/playing": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 13.4,
+    "hash": "4e98ba86"
+  },
+  "oled/128x32/Pattern Browser/no-thumbnail": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 10.35,
+    "hash": "686f2303"
+  },
+  "oled/128x32/Pattern Browser/at-rest": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 3.81,
+    "hash": "8a425db7"
+  },
+  "oled/128x32/LED Status/lit": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 6.98,
+    "hash": "9181545b"
+  },
+  "oled/128x32/LED Status/blackout": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 9.06,
+    "hash": "9be1bbd4"
+  },
+  "oled/128x32/LED Status/full": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 7.54,
+    "hash": "17e5b174"
+  },
+  "oled/128x32/LED Status/at-rest": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 3.66,
+    "hash": "3ec9af6f"
+  },
+  "oled/128x32/Power Monitor/nominal": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 5.52,
+    "hash": "8dc5dbef"
+  },
+  "oled/128x32/Power Monitor/at-rest": {
+    "width": 128,
+    "height": 32,
+    "colors": 2,
+    "coverage": 1.9,
+    "hash": "60cb1675"
+  },
   "oled/128x64/Waiting/unwired": {
     "width": 128,
     "height": 64,
