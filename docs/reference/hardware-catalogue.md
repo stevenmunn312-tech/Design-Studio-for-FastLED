@@ -392,7 +392,7 @@ What is supported and what is experimental is in the
 
 ## Parts in the online library
 
-Downloaded from the Hardware shelf, in version 1.0.5 and later.
+Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, expanders, I2C multiplexers, 24 V LEDs and DMX parts need 1.1.0 or later.
 
 ### LED outputs › Strips
 

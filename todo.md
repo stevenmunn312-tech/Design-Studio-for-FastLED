@@ -155,10 +155,18 @@ Steve's request of 2026-12-05 ("make the releases on github"). The plan is in
   drawn for every Button row, overprinted supply and ground symbols, the level
   shifter's pin labels, and a downloaded part lost to the shelf search.
 - [x] Changelog, version 1.1.0.
-- [ ] Tag `v1.1.0`, build the packages with the Desktop Packages workflow
-  (Steve's request, 2026-12-05), WACK on the MSIX.
-- [ ] Publish: GitHub release, website links. The Microsoft Store submission
-  waits for Steve.
+- [x] Tag `v1.1.0` at 1014e3061; Desktop Packages run 47393777293 built the
+  four archives and the MSIX (SHA-256 `3470233a…5521779`). WACK passed
+  (2026-12-05); its optional Blocked executables check flags the process-launch
+  APIs the helper and its tools need, as before.
+- [x] GitHub release
+  [v1.1.0](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases/tag/v1.1.0),
+  marked latest, with `SHA256SUMS.txt`.
+- [ ] Website offers 1.1.0.
+- [ ] Steve runs `C:\Users\Public\Downloads\STORE TEST 1.1.0 - STEPS.txt` on
+  the unpacked MSIX: first upload, an expander and a button downloaded and
+  added, the Build Diagram.
+- [ ] The Microsoft Store submission waits for Steve.
 - Not run for 1.1.0: any compile (Steve, 2026-12-05: "no compiles").
 
 ## Halted 2026-11-23: release blocker

@@ -345,12 +345,12 @@ report "needs a newer version" for parts of a type they lack.
 | Darlington driver (`DarlingtonDriverOutput`) | in |
 | PWM driver, PCA9685 (`PwmDriverOutput`) | in |
 | Input controls (touch, encoders, joystick, keypad, IR) | in |
-| Push buttons (`ButtonBank`) and potentiometers (`PotInput`) | in, from the release after 1.0.5 |
+| Push buttons (`ButtonBank`) and potentiometers (`PotInput`) | in, from 1.1.0 |
 | CAN (MCP2515 on SPI, transceiver on TWAI) | planned |
 | UART serial device | planned |
-| I2C multiplexer, TCA9548A, PCA9548A and TCA9546A (`I2cMultiplexer`) | in, from the release after 1.0.5; OLEDs and I2C sensors only |
-| External ADC, ADS1115 and ADS1015 (`AdcExpander`) | in, from the release after 1.0.5; pots, analog sensors and analog light sensors only |
-| GPIO expander, MCP23017 and PCF8574 (`GpioExpander`) | in, from the release after 1.0.5; buttons, digital sensors, motion sensors and relays only |
+| I2C multiplexer, TCA9548A, PCA9548A and TCA9546A (`I2cMultiplexer`) | in, from 1.1.0; OLEDs and I2C sensors only |
+| External ADC, ADS1115 and ADS1015 (`AdcExpander`) | in, from 1.1.0; pots, analog sensors and analog light sensors only |
+| GPIO expander, MCP23017 and PCF8574 (`GpioExpander`) | in, from 1.1.0; buttons, digital sensors, motion sensors and relays only |
 | Radio (LoRa, nRF24) | planned |
 
 `NODE_LIBRARY` is authoritative for what is in; this table only shows the

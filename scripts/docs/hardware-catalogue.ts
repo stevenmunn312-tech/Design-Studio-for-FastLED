@@ -95,7 +95,7 @@ for (const family of BOARD_PROFILE_FAMILIES) {
 }
 out.push('## LED chipsets', '', ...CHIPSET_OPTIONS.map((chipset) => `- ${chipset}`), '')
 out.push('## Parts bundled with the app', '', ...partTables(bundled, PART_CATEGORIES_DATA as readonly Category[]))
-out.push('## Parts in the online library', '', 'Downloaded from the Hardware shelf, in version 1.0.5 and later.', '')
+out.push('## Parts in the online library', '', 'Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, expanders, I2C multiplexers, 24 V LEDs and DMX parts need 1.1.0 or later.', '')
 if (!library) out.push('Not read: this file was generated offline.', '')
 else if (!library.parts.length) out.push('None published yet.', '')
 else out.push(...partTables(library.parts, library.categories))
