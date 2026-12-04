@@ -72,6 +72,18 @@ describe('withLedDriver', () => {
     expect(out.filter((line) => line.includes('setExclusiveDriver'))).toHaveLength(1)
   })
 
+  it('carries an RGBW mode onto the rebuilt channel as written', () => {
+    const source = [
+      '#include <FastLED.h>',
+      'void setup() {',
+      '  FastLED.addLeds<SK6812, DATA_PIN, GRB>(leds, NUM_LEDS).setRgbw(Rgbw(kRGBWDefaultColorTemp, kRGBWBoostedWhite));',
+      '}',
+    ].join('\n')
+    const out = withLedDriver(source, lcd).split('\n')
+    expect(out).toContain('  _ledChannel0->setRgbw(Rgbw(kRGBWDefaultColorTemp, kRGBWBoostedWhite));')
+    expect(out.join('\n')).not.toContain('FastLED.addLeds<')
+  })
+
   it('rebuilds every data lane, selecting the bus before the first lane', () => {
     const lanes = [
       '#include <FastLED.h>',

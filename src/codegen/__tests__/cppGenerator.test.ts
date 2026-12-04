@@ -736,6 +736,19 @@ describe('generateCpp', () => {
     expect(cpp).toContain('FastLED.addLeds<SK6812, DATA_PIN, GRB>(leds, NUM_LEDS).setRgbw(RgbwDefault());')
   })
 
+  it('fills the RGBW white LED in the output\'s mode, and only on an RGBW strip', () => {
+    const rgbw = (rgbwMode: unknown) =>
+      generateCpp([node('out', 'MatrixOutput', 'output', { chipset: 'SK6812-RGBW', rgbwMode })], [])
+    expect(rgbw('exact')).toContain('(leds, NUM_LEDS).setRgbw(RgbwDefault());')
+    expect(rgbw('boosted')).toContain('(leds, NUM_LEDS).setRgbw(Rgbw(kRGBWDefaultColorTemp, kRGBWBoostedWhite));')
+    expect(rgbw('max')).toContain('(leds, NUM_LEDS).setRgbw(Rgbw(kRGBWDefaultColorTemp, kRGBWMaxBrightness));')
+    expect(rgbw('off')).toContain('(leds, NUM_LEDS).setRgbw(RgbwWhiteIsOff());')
+    // A mode this version does not know falls back to exact colours, never into C++.
+    expect(rgbw('kRGBWUserFunction); system("rm")')).toContain('(leds, NUM_LEDS).setRgbw(RgbwDefault());')
+    const rgb = generateCpp([node('out', 'MatrixOutput', 'output', { chipset: 'SK6812', rgbwMode: 'boosted' })], [])
+    expect(rgb).not.toContain('setRgbw')
+  })
+
   it('sanitises a garbage chipset/correction so C++ template args stay valid', () => {
     const out = node('out', 'MatrixOutput', 'output', {
       chipset: 'WS9999; system("rm")', correction: 'Bogus', brightness: 'loud',

@@ -250,6 +250,9 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       correction: 'none',
       // FastLED.setTemperature white point ('none' = uncorrected).
       whitePoint: 'none',
+      // SK6812-RGBW only: how the white diode is filled from each RGB pixel
+      // (src/state/output/chipsetOptions.ts RGBW_MODE_OPTIONS).
+      rgbwMode: 'exact',
       // FastLED temporal dithering (recovers colour depth at low brightness);
       // on is FastLED's own default, off emits setDither(DISABLE_DITHER).
       dither: true,

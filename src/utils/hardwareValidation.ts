@@ -8,6 +8,7 @@ import { sdSpiPinsForBoard } from '../build/pins/sdPinDefaults'
 import { micModuleFor, micModules } from '../state/peripherals/micModules'
 import { isLinearForm, LED_OUTPUT_FORM_LABELS, outputForm, outputGridDims, type LedOutputForm } from '../state/output/ledOutputForm'
 import { renderScaleHalf, wantsSupersample } from '../state/output/renderScale'
+import { DEFAULT_RGBW_MODE, RGBW_CHIPSET } from '../state/output/chipsetOptions'
 import { matrixWiringApplies, matrixWiringFromProps, type MatrixFirstRun, type MatrixStartCorner } from '../state/output/xyLayout'
 import { engineFrameOutputs } from '../state/upload/buildMode'
 
@@ -71,6 +72,8 @@ export interface HardwareValidationProfile {
     brightness: number
     correction: string
     whitePoint?: string
+    /** Present only for an RGBW strip off its default mode, so unset configuration keys hold. */
+    rgbwMode?: string
     /** Present only for a half-resolution render, so unset configuration keys hold. */
     renderScale?: string
     dither: boolean
@@ -612,6 +615,7 @@ export function buildHardwareValidationProfile(options: {
       // Omitted when unset so existing configuration keys stay valid.
       ...(renderScaleHalf(p) ? { renderScale: '1/2' } : {}),
       ...(p.whitePoint && p.whitePoint !== 'none' ? { whitePoint: String(p.whitePoint) } : {}),
+      ...(chipset === RGBW_CHIPSET && p.rgbwMode && p.rgbwMode !== DEFAULT_RGBW_MODE ? { rgbwMode: String(p.rgbwMode) } : {}),
       dither: p.dither !== false,
       overclock: controllerSettingsValue.overclock,
       powerLimit: controllerSettingsValue.powerLimit,
@@ -688,7 +692,7 @@ export function formatHardwareValidationReport(submission: HardwareValidationSub
     ['LED target', `${LED_OUTPUT_FORM_LABELS[m.form]} · ${m.chipset} · ${m.colorOrder} · ${m.width}×${m.height}`],
     ['Layout', `${m.layout} · pixel serpentine: ${m.serpentine ? 'yes' : 'no'}${m.startCorner === undefined && m.firstRun === undefined ? '' : ` · LED 0 ${m.startCorner ?? 'top-left'} · first run ${m.firstRun ?? 'horizontal'}`}`],
     ['Pins', `data ${m.dataPin}${m.clockPin == null ? '' : ` · clock ${m.clockPin}`}`],
-    ['Output settings', `brightness ${m.brightness} · correction ${m.correction}${m.whitePoint === undefined ? '' : ` · white point ${m.whitePoint}`} · dither ${m.dither ? 'on' : 'off'} · overclock ${m.overclock}×`],
+    ['Output settings', `brightness ${m.brightness} · correction ${m.correction}${m.whitePoint === undefined ? '' : ` · white point ${m.whitePoint}`}${m.rgbwMode === undefined ? '' : ` · RGBW ${m.rgbwMode}`} · dither ${m.dither ? 'on' : 'off'} · overclock ${m.overclock}×`],
     ['Power cap', m.powerLimit ? `${m.volts} V / ${m.milliamps} mA` : 'disabled'],
     ['Panels', m.tilesX == null ? 'n/a' : `${m.tilesX}×${m.tilesY} · chain serpentine ${m.tileSerpentine ? 'yes' : 'no'} · rotations ${m.tileRotations || 'all 0'}`],
     ['Custom XY map', m.customMap ?? 'n/a'],

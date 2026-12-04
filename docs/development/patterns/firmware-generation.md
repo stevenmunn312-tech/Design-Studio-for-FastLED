@@ -755,7 +755,8 @@ same pruning and the same `min`/`max` qualification on ArduinoCore-API boards.
   (`src/codegen/output/ledDriverCpp.ts`), a text pass every generator runs last
   on its finished sketch: it adds B's `bus_traits.h` after the FastLED include,
   the exclusive call before the first `addLeds`, and rebuilds each recognised
-  clockless `addLeds` line (named controller, offset form, RGBW tail) as a
+  clockless `addLeds` line (named controller, offset form, RGBW tail with any
+  `Rgbw` value `rgbwSetupCpp` writes, one level of parentheses deep) as a
   `TypedChannel<B, ClocklessChipset, N>` with `ChannelOptions::mBus` and
   `mBusWhich`. 3.10.9's `fl::Bus` holds only portable selectors, so a
   parallel engine is `FLEX_IO` plus an instance, never its own name. A new

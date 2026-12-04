@@ -49,11 +49,11 @@ export const LED_DRIVER_CHANNEL_TIMING: Readonly<Record<string, string>> = {
  * One clockless `addLeds` line as `fastledSetupCpp` writes it: an optional
  * named controller, chipset, data pin, optional colour order (NEOPIXEL has
  * none), the array, a count or an offset and a count (a data lane's offset is
- * an expression such as `2 * (NUM_LEDS / 4)`), the RGBW tail and a trailing
- * comment (`// lane 2`). A clocked chipset's line carries a clock pin and
- * never matches.
+ * an expression such as `2 * (NUM_LEDS / 4)`), the RGBW tail's `Rgbw` value
+ * (rgbwSetupCpp, carried onto the channel as written) and a trailing comment
+ * (`// lane 2`). A clocked chipset's line carries a clock pin and never matches.
  */
-const ADD_LEDS = /^(\s*)(?:CLEDController& (\w+) = )?FastLED\.addLeds<(\w+), (\w+)(?:, (\w+))?>\((\w+), ((?:[^,()]|\([^()]*\))+?)(?:, ((?:[^,()]|\([^()]*\))+?))?\)(\.setRgbw\(RgbwDefault\(\)\))?;(\s*\/\/.*)?\s*$/
+const ADD_LEDS = /^(\s*)(?:CLEDController& (\w+) = )?FastLED\.addLeds<(\w+), (\w+)(?:, (\w+))?>\((\w+), ((?:[^,()]|\([^()]*\))+?)(?:, ((?:[^,()]|\([^()]*\))+?))?\)(?:\.setRgbw\(((?:[^()]|\([^()]*\))+)\))?;(\s*\/\/.*)?\s*$/
 
 function channelLines(match: RegExpMatchArray, driver: SelectableLedDriver, index: number): string[] | null {
   const [, indent, controller, chipset, pin, order, leds, first, second, rgbw, comment] = match
@@ -66,7 +66,7 @@ function channelLines(match: RegExpMatchArray, driver: SelectableLedDriver, inde
   return [
     `${indent}fl::ChannelPtr ${name} = fl::TypedChannel<${busTemplateArgs(driver, 'fl::ClocklessChipset')}>::create(fl::ChannelConfig(fl::makeClockless<fl::${timing}>(${pin}), fl::span<CRGB>(${span}), ${colorOrder}, _ledDriverOptions));${comment?.trimEnd() ?? ''}`,
     `${indent}FastLED.add(${name});`,
-    ...(rgbw ? [`${indent}${name}->setRgbw(RgbwDefault());`] : []),
+    ...(rgbw ? [`${indent}${name}->setRgbw(${rgbw});`] : []),
     ...(controller ? [`${indent}CLEDController& ${controller} = *${name};`] : []),
   ]
 }

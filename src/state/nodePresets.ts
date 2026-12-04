@@ -108,6 +108,7 @@ const BLOCKED_KEYS = new Set([
   'serialRoute',
   'i2cSpeed',
   'whitePoint',
+  'rgbwMode',
 ])
 
 const BLOCKED_KEY_PARTS = ['pin', 'port', 'fqbn', 'board', 'toolchain']

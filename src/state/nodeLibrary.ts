@@ -1,4 +1,4 @@
-import { CHIPSET_OPTIONS } from './output/chipsetOptions'
+import { CHIPSET_OPTIONS, RGBW_CHIPSET, RGBW_MODE_LABELS, RGBW_MODE_OPTIONS } from './output/chipsetOptions'
 import { ledPropertyLocked } from './output/ledProduct'
 import type { NodeDefinition } from '../types'
 import { INPUT_DEFINITIONS, INPUT_DESCRIPTIONS } from '../nodes/input/definitions'
@@ -418,8 +418,9 @@ export const PALETTES = STUDIO_PALETTES
 // Single source for the chipset/correction dropdowns AND the codegen's
 // sanitisation (chipset strings are interpolated into C++ template args, so
 // cppGenerator only emits values from these lists). 'SK6812-RGBW' is the one
-// non-literal entry: codegen maps it to `SK6812` + `.setRgbw(RgbwDefault())`.
-export { CHIPSET_OPTIONS }
+// non-literal entry: codegen maps it to `SK6812` + `.setRgbw(...)` in the
+// output's RGBW mode (RGBW_MODE_OPTIONS).
+export { CHIPSET_OPTIONS, RGBW_MODE_OPTIONS }
 
 /**
  * The chipsets the dropdown offers — every addressable part, and not HUB75.
@@ -555,6 +556,7 @@ export const PROPERTY_META: Record<string, PropertyControl> = {
   colorOrder: { control: 'select', options: COLOR_ORDER_OPTIONS },
   correction: { control: 'select', options: CORRECTION_OPTIONS },
   whitePoint: { control: 'select', options: WHITE_POINT_OPTIONS },
+  rgbwMode:   { control: 'select', options: RGBW_MODE_OPTIONS, labels: RGBW_MODE_LABELS },
   renderResolution: { control: 'select', options: RENDER_RESOLUTIONS },
   overclock:  { control: 'slider', min: 1, max: 1.7, step: 0.05 },
   hub75R1Pin: { control: 'slider', min: 0, max: MAX_PIN_NUMBER, step: 1 },
@@ -2122,6 +2124,7 @@ export const PROPERTY_DESCRIPTIONS: Record<string, string> = {
   positions: 'One x,y pair per LED in wire order, in canvas pixels, for example 2,3 4.5,3.5 7,4. Separate with commas, spaces or new lines. Needs a pair for every LED, otherwise the LEDs fall back to a straight row across the middle.',
   renderResolution: 'The resolution the graph renders at. Full renders one pixel per LED. Half renders at half the panel resolution and upscales smoothly onto the LEDs: a quarter of the render cost and memory on a large panel, and a softer picture. 2x smooth renders at twice the size and averages 2x2 blocks per LED for smoother motion, at about 4x the cost.',
   whitePoint: "The colour temperature the LEDs treat as white (FastLED.setTemperature), for example Tungsten100W for a warmer white. It scales the red, green and blue channels, so it lowers brightness, and it doesn't change the live preview. Dimming stays linear in light output.",
+  rgbwMode: "SK6812 RGBW strips only: how the fourth, white LED in each pixel is lit. Every colour in the graph is red, green and blue; the strip turns the grey part of each pixel (the smallest of the three) into white. Exact colours lights white with that grey part and takes it off red, green and blue, so colours stay true and pure white lights the white LED alone. Boosted white runs the white LED at three times that, for brighter whites and pastels. Brightest keeps red, green and blue whole and adds white on top: the most light, but colours turn paler. RGB only leaves the white LED dark. The white LED's own tint (warm, neutral or cool) is the strip's, so whites follow it. It doesn't change the live preview.",
   dither: 'FastLED temporal dithering for smoother low-brightness gradients. Off is steadier under a camera but can band on the LEDs themselves.',
   correction: "Colour-temperature compensation for the physical LEDs (FastLED.setCorrection) — doesn't change the live preview.",
   powerLimit: 'Caps current draw via FastLED.setMaxPowerInVoltsAndMilliamps, auto-dimming to stay under the mA budget below at the LEDs\' supply voltage. Firmware only: the live preview is not dimmed.',
@@ -4293,6 +4296,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     whitePoint: 'white point',
     hub75WideScan: 'wide scan',
     hub75ColorDepthBits: 'color depth',
+    rgbwMode: 'white LED',
   },
   TransportDisplay: {
     tftLayout: 'layout',
@@ -4687,7 +4691,7 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
     ] },
     { key: 'layout', label: 'Layout', keys: ['layout', 'startCorner', 'firstRun', 'tilesX', 'tilesY', 'tileSerpentine', 'tileRotations', 'customXYMap'] },
     { key: 'positions', label: 'String Layout', keys: ['stripLayout', 'positionsPreset', 'networkPreset', 'ledsPerEdge', 'positionsWidth', 'positionsHeight', 'positionsMmPerUnit', 'positions', 'network'] },
-    { key: 'rendering', label: 'Rendering', keys: ['renderResolution', 'correction', 'whitePoint', 'outputGamma', 'dither'] },
+    { key: 'rendering', label: 'Rendering', keys: ['renderResolution', 'correction', 'whitePoint', 'rgbwMode', 'outputGamma', 'dither'] },
     // The least-used group last: a crop offset into a larger frame.
     { key: 'routing', label: 'Frame Route', keys: ['routeMode', 'routeX', 'routeY'] },
     // No 'brightness' or power group here: master brightness, the power cap
@@ -5923,6 +5927,8 @@ export function isPropertyEnabled(
     if (key.startsWith('hub75')) {
       if (key === 'hub75EPin') return hub75 && properties.hub75WideScan === true
       return hub75
+    // Only an RGBW strip has a white diode to fill.
+    if (key === 'rgbwMode') return !hub75 && properties.chipset === RGBW_CHIPSET
     }
     // Render resolution is a matrix-panel choice: a chain has no 2 x 2 block to
     // average down or second axis to save on, and HUB75 resamples neither way.

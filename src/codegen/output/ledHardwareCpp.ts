@@ -6,6 +6,7 @@ import {
   WHITE_POINT_OPTIONS,
   SPI_CHIPSETS,
 } from '../../state/nodeLibrary'
+import { DEFAULT_RGBW_MODE, RGBW_CHIPSET, RGBW_MODE_OPTIONS, type RgbwMode } from '../../state/output/chipsetOptions'
 import { outputForm } from '../../state/output/ledOutputForm'
 import { DEFAULT_CONTROLLER_SETTINGS } from '../../build/controllerSettings'
 import { sanitizePin } from '../hardwarePins'
@@ -75,6 +76,7 @@ export interface LedHardware {
   correction: string   // 'none' | a CORRECTION_OPTIONS constant
   whitePoint: string   // 'none' | a WHITE_POINT_OPTIONS ColorTemperature
   dither: boolean      // false → setDither(DISABLE_DITHER)
+  rgbwMode: RgbwMode   // SK6812-RGBW only: the `.setRgbw()` conversion (rgbwSetupCpp)
   overclock: number    // 1 = stock; >1 → #define FASTLED_OVERCLOCK (clockless only)
   clockPin: number     // SPI chipsets only
   /** Data pins of lanes 2..N when the chain is split across pins
@@ -112,6 +114,7 @@ export function ledHardwareFromProps(p: Record<string, unknown>): LedHardware {
     correction: pick(p.correction, CORRECTION_OPTIONS, 'none'),
     whitePoint: pick(p.whitePoint, WHITE_POINT_OPTIONS, 'none'),
     dither:     p.dither !== false,
+    rgbwMode:   pick(p.rgbwMode, RGBW_MODE_OPTIONS, DEFAULT_RGBW_MODE) as RgbwMode,
     overclock:  num(p.overclock, 1, 1, 2),
     clockPin:   sanitizePin(p.clockPin, 6),
     lanePins:   dataLanePlan(p).lanePins.map((pin) => sanitizePin(pin, 0)),
@@ -130,8 +133,24 @@ export function overclockDefineCpp(hw: LedHardware): string[] {
   ]
 }
 
+/**
+ * The `Rgbw` value an SK6812-RGBW controller converts each pixel with, in the
+ * output's mode (FastLED 3.10 `rgbw.h`; the bare names are its global
+ * compatibility aliases, as `RgbwDefault` is). Exact colours stays the
+ * `RgbwDefault()` every RGBW sketch has always carried.
+ */
+export function rgbwSetupCpp(mode: RgbwMode): string {
+  switch (mode) {
+    case 'exact': return 'RgbwDefault()'
+    case 'boosted': return 'Rgbw(kRGBWDefaultColorTemp, kRGBWBoostedWhite)'
+    case 'max': return 'Rgbw(kRGBWDefaultColorTemp, kRGBWMaxBrightness)'
+    case 'off': return 'RgbwWhiteIsOff()'
+  }
+}
+
 /** setup() lines initialising the strip: addLeds (SPI chipsets get the clock
- *  pin and any non-default data rate, SK6812-RGBW gets `.setRgbw()`),
+ *  pin and any non-default data rate, SK6812-RGBW gets `.setRgbw()` in its
+ *  RGBW mode),
  *  brightness, correction, dithering.
  *  Pass `brightness: null` to skip the setBrightness line (the music-sync
  *  player drives brightness from show events instead).
@@ -150,8 +169,8 @@ export function fastledSetupCpp(
   // sketch supersamples (renders large, then downscales into `leds`).
   const count = opts.ledCountMacro ?? 'NUM_LEDS'
   const ledsName = opts.ledsName ?? 'leds'
-  const chip = hw.chipset === 'SK6812-RGBW' ? 'SK6812' : hw.chipset
-  const rgbw = hw.chipset === 'SK6812-RGBW' ? '.setRgbw(RgbwDefault())' : ''
+  const chip = hw.chipset === RGBW_CHIPSET ? 'SK6812' : hw.chipset
+  const rgbw = hw.chipset === RGBW_CHIPSET ? `.setRgbw(${rgbwSetupCpp(hw.rgbwMode)})` : ''
   // One addLeds call; `range` is everything after the array in its arguments.
   const addLedsCpp = (dataPin: string, range: string) => {
     const pins = SPI_CHIPSETS.has(hw.chipset) ? `${dataPin}, ${clock}` : dataPin

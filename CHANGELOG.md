@@ -11,6 +11,12 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- An SK6812 RGBW LED output has a White LED setting under Rendering. It
+  chooses how the white LED in each pixel is lit from the graph's colours:
+  Exact colours (the default, and what earlier versions did), Boosted white,
+  Brightest, or RGB only. The LED output's help page explains how the white
+  LED is used. Experimental: the new modes have not been run on a strip yet.
+
 - An Analog Sensor part can be differential, such as a load cell's bridge or
   a current shunt: its S+ and S- pads go to one of an ADS1115's input pairs,
   and its reading may go below zero. The Hardware tab offers S+ only the
