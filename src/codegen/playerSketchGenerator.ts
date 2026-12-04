@@ -120,7 +120,7 @@ import { resolveBoardSelection } from '../build/boards/boardProfiles'
 import { sdSpiPinsForBoard } from '../build/pins/sdPinDefaults'
 import { buttonBankEntryForHandle } from '../state/player/buttonBank'
 import {
-  STEREO_VU_CPP_FORWARD, STEREO_VU_CPP_HELPERS, stereoVuGlobalCpp,
+  STEREO_VU_CPP_FORWARD, stereoVuGlobalCpp, stereoVuHelpersCpp, stereoVuNeeds,
   stereoVuLoopCpp, stereoVuRailSetupOptions, type StereoVuEmit,
 } from './audio/stereoVuMeterCpp'
 import { environmentSensorForwardsForHelpersCpp } from './peripherals/environmentSensorCpp'
@@ -580,6 +580,7 @@ export function generatePlayerSketch(
   const collection = patternCount > 0
   const stereoVuMeters = opts.stereoVuMeters ?? []
   const hasStereoVu = stereoVuMeters.length > 0
+  const vuNeeds = stereoVuNeeds(stereoVuMeters)
   const patternTiming = musicPlayerTiming(opts.patternTiming ?? {})
   const patternProfiles = opts.patternProfiles
   const hasEnergyTags = patternProfiles?.energy.some((tags) => tags.length > 0) ?? false
@@ -1507,8 +1508,8 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     ...graphShared,
     ...(graphRouting ? [PLAYER_CONTROLS_CPP] : []),
     ...(customDisplays?.helpers ?? []),
-    hasStereoVu ? STEREO_VU_CPP_HELPERS : '',
-    hasStereoVu ? stereoVuMeters.map(stereoVuGlobalCpp).join('\n') : '',
+    hasStereoVu ? stereoVuHelpersCpp(vuNeeds) : '',
+    hasStereoVu ? stereoVuMeters.map((meter) => stereoVuGlobalCpp(meter, vuNeeds)).join('\n') : '',
     hasDisplays ? playerSongInfoCpp(bluetooth ? 'Bluetooth' : radio ? 'Internet Radio' : 'SD Card') : '',
     hasDisplays && bluetooth ? BLUETOOTH_SONG_POLL_CPP : '',
     hasInfoDisplays ? infoDisplayHelpersCpp(infoDisplayHelperProfile(infoEmits)) : '',
@@ -3226,7 +3227,7 @@ ${transitions ? `    float patternFade = tp < 1.0f
   }
 ` : ''}
 ${postFrame ? postFrameCallCpp(postFrame, 'millis()') + '\n' : ''}${physicalCopyLines.map((line) => line + '\n').join('')}${outputGammaLines}${outputRuntimeLines}
-${stereoVuMeters.map(stereoVuLoopCpp).join('\n')}
+${stereoVuMeters.map((meter) => stereoVuLoopCpp(meter, vuNeeds)).join('\n')}
   ${isHub75 ? hub75BlitRowsCpp(hub75Hw!).map((line) => line.replace(/^ {2}/, '')).join('\n  ') : ''}
   ${!isHub75 || hasStereoVu ? 'FastLED.show();' : ''}
 ${publishDisplaysCpp}

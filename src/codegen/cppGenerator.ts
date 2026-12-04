@@ -168,9 +168,10 @@ import { SYMMETRY_HELPER_CPP } from './helpers/symmetryHelperCpp'
 import {
   type StereoVuEmit,
   STEREO_VU_CPP_FORWARD,
-  STEREO_VU_CPP_HELPERS,
-  stereoVuPaletteId,
+  stereoVuBuiltInPaletteId,
   stereoVuGlobalCpp,
+  stereoVuHelpersCpp,
+  stereoVuNeeds,
   stereoVuPins,
   stereoVuRailSetupOptions,
 } from './audio/stereoVuMeterCpp'
@@ -831,8 +832,12 @@ export function generateCpp(
     return fastledPalette(String(nodeProps.palette ?? 'rainbow'))
   }
 
-  const stereoVuMeters: StereoVuEmit[] = sorted
+  const stereoVuNodes = sorted
     .filter((node) => node.data.nodeType === 'StereoVuMeter' && hasExplicitAudioInput(node.id))
+  // What the meters' modes and policies reach, shared by their one renderer.
+  // Read first, so a palette is resolved (and declared) only when a mode draws one.
+  const vuNeeds = stereoVuNeeds(stereoVuNodes.map((node) => ({ properties: props(node) })))
+  const stereoVuMeters: StereoVuEmit[] = stereoVuNodes
     .map((node) => {
       const p = props(node)
       return {
@@ -848,7 +853,7 @@ export function generateCpp(
         leftExpr: '_audioLeftLevel',
         rightExpr: '_audioRightLevel',
         beatExpr: '_audioBeat',
-        paletteExpr: paletteExpr(node.id, 'paletteIn', p),
+        paletteExpr: vuNeeds.palette ? paletteExpr(node.id, 'paletteIn', p) : undefined,
       }
     })
 
@@ -1541,7 +1546,7 @@ export function generateCpp(
   }
 
   if (stereoVuMeters.length > 0) {
-    lines.push(STEREO_VU_CPP_HELPERS)
+    lines.push(stereoVuHelpersCpp(vuNeeds))
     lines.push(``)
   }
 
@@ -1691,7 +1696,10 @@ export function generateCpp(
     lines.push(``)
   }
 
-  for (const meter of stereoVuMeters) usedPalettes.add(stereoVuPaletteId(meter.properties))
+  for (const meter of stereoVuMeters) {
+    const id = stereoVuBuiltInPaletteId(meter, vuNeeds)
+    if (id) usedPalettes.add(id)
+  }
 
   // Ahead of every helper that opens a multiplexer channel: the clock's among them.
   const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBusesOpened], i2cMultiplexerLinks(nodes))
@@ -1727,7 +1735,7 @@ export function generateCpp(
   lines.push(...customPaletteDeclarationsCpp(usedPalettes))
   lines.push(``)
 
-  for (const meter of stereoVuMeters) lines.push(stereoVuGlobalCpp(meter))
+  for (const meter of stereoVuMeters) lines.push(stereoVuGlobalCpp(meter, vuNeeds))
   if (stereoVuMeters.length > 0) lines.push(``)
 
   // File-scope code from Code nodes (helpers, persistent vars, palettes).

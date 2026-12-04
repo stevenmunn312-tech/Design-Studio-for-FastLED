@@ -85,9 +85,24 @@ controllers by the fixture id, and the player and show sketches iterate
 fixtures on a board read the same stereo levels, because the board has one
 audio source; a second pair is a second place to show the same music.
 
-Resources per extra fixture: two rails of pixels and history (8 bytes per
-LED), 48 bytes of state, two or four GPIOs, and one more output in the LED
-output scheduler.
+Resources per extra fixture: two rails of pixels, a history (8 bytes per LED)
+only when it can show History Trail, about 48 bytes of state, two or four
+GPIOs, and one more output in the LED output scheduler.
+
+## What the sketch carries
+
+The fixtures on a board share one renderer, `_stereoVuRender`, built for the
+union of what they can show (`stereoVuNeeds`). A fixture on Manual reaches its
+one mode; a cycling policy reaches all twelve. Only the reached modes get an
+arm in `_vuPixel`, and a renderer for one mode has no switch at all. The
+history arrays, the palette, the peak hold, the beat glow and the shuffle
+table are carried only when a reached mode or policy reads them. In a sketch
+where one fixture shows History Trail and another does not, the other passes
+`nullptr` for its history and keeps no arrays.
+
+The history steps at 30 a second, as the preview does. The elapsed
+milliseconds are counted in thirtieths, so no remainder is lost; a 33 ms
+period stepped about 1% fast.
 
 ## Stereo FFT (after v1)
 

@@ -89,7 +89,7 @@ import {
   powerSwitchPwmPlan, powerSwitchPwmSetupCpp, protectedSwitchLoopCpp, protectedSwitchPinSetupCpp, protectedSwitchSetupCpp,
 } from '../../codegen/peripherals/powerSwitchCpp'
 import type { StudioNode } from '../../state/graphStore'
-import { stereoVuLoopCpp } from '../../codegen/audio/stereoVuMeterCpp'
+import { stereoVuLoopCpp, stereoVuNeeds } from '../../codegen/audio/stereoVuMeterCpp'
 import type { NodeEmitters } from '../../codegen/emitContext'
 import { safeId, cppComment } from '../../codegen/cppLiterals'
 import { hub75BlitRowsCpp } from '../../codegen/output/hub75Cpp'
@@ -1064,7 +1064,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
   },
   StereoVuMeter({ id, ln, stereoVuMeters }) {
     const meter = stereoVuMeters.find((candidate) => candidate.id === id)
-    if (meter) ln(stereoVuLoopCpp(meter))
+    if (meter) ln(stereoVuLoopCpp(meter, stereoVuNeeds(stereoVuMeters)))
     else ln(`  // Stereo VU Meter omitted: no reachable, resolved Audio connection.`)
   },
   // DDP: the frame in 480-pixel packets, each a 10-byte header (flags with

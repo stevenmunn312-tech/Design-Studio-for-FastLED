@@ -105,7 +105,7 @@ import { boundDisplaySourceFields } from './displays/customDisplayControlGraph'
 import type { BrowserThumbnails } from '../utils/browserThumbnails'
 import type { PatternNames } from '../utils/patternNames'
 import {
-  STEREO_VU_CPP_FORWARD, STEREO_VU_CPP_HELPERS, stereoVuEmitsFromGraph,
+  STEREO_VU_CPP_FORWARD, stereoVuEmitsFromGraph, stereoVuHelpersCpp, stereoVuNeeds,
   stereoVuGlobalCpp, stereoVuLoopCpp, stereoVuRailSetupOptions,
 } from './audio/stereoVuMeterCpp'
 import { masterShowClockLoopCpp, masterShowSpeedUpdateCpp, type MasterSpeedEmit } from './player/masterSpeedCpp'
@@ -1079,6 +1079,8 @@ export function generateShowSketch(
       brightness: (Number(meter.properties.brightness ?? 0.65) || 0) * controller.brightness / 255,
     },
   } : meter)
+  // What the meters' modes and policies reach, shared by their one renderer.
+  const vuNeeds = stereoVuNeeds(stereoVuMeters)
   const renderers = buildPatternRenderers(info.patternIds, groups, [], !!audio, !!audio, info.entry)
   const sequenceActive = info.order === 'Sequence' && info.steps.length > 0
   // A collection of one never transitions — the dwell simply never ends — so
@@ -1293,9 +1295,9 @@ export function generateShowSketch(
   L.push('')
   if (audio) { for (const line of audio.code) L.push(line); L.push('') }
   if (stereoVuMeters.length > 0) {
-    L.push(STEREO_VU_CPP_HELPERS)
+    L.push(stereoVuHelpersCpp(vuNeeds))
     L.push('')
-    for (const meter of stereoVuMeters) L.push(stereoVuGlobalCpp(meter))
+    for (const meter of stereoVuMeters) L.push(stereoVuGlobalCpp(meter, vuNeeds))
     L.push('')
   }
   // A pattern and a root control chain may both need mapFloat; the shared
@@ -1783,7 +1785,7 @@ export function generateShowSketch(
     }
     L.push(...outputRuntime(out.id, physical.array, physical.count, outputGamma(out.id)))
   }
-  for (const meter of stereoVuMeters) L.push(stereoVuLoopCpp(meter))
+  for (const meter of stereoVuMeters) L.push(stereoVuLoopCpp(meter, vuNeeds))
   if (isHub75) {
     if (out) L.push(...hub75OutputRuntimeCpp(outputRuntimeExpressions(out.id), hw.brightness))
     L.push(...hub75BlitRowsCpp(hub75Hw!))

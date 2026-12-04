@@ -107,7 +107,7 @@ describe('normal sketch Stereo VU Meter generation', () => {
 
   it('bakes disabled fixtures as an always-black renderer input', () => {
     // Enabled is a constant false, folded into the renderer rather than passed.
-    expect(sketch({ enabled: false })).toContain('paldef_party, _audioLeftLevel')
+    expect(sketch({ enabled: false })).toContain('_vuRight_side_vu, _audioLeftLevel')
     expect(sketch({ enabled: false })).not.toMatch(/bool enabled[,)]/)
   })
 
@@ -125,7 +125,7 @@ describe('normal sketch Stereo VU Meter generation', () => {
     ['Top', 'Top', 'true, true'],
   ])('bakes %s/%s physical data direction independently', (leftDirection, rightDirection, flags) => {
     const cpp = sketch({ leftDirection, rightDirection })
-    expect(cpp).toContain(`${flags}, false,`)
+    expect(cpp).toContain(`${flags}, false\n};`)
     expect(cpp).toContain('leftPixels[c.reverseLeft ? c.leftCount - 1 - i : i] = lp;')
     expect(cpp).toContain('rightPixels[c.reverseRight ? c.rightCount - 1 - i : i] = rp;')
   })
@@ -133,7 +133,7 @@ describe('normal sketch Stereo VU Meter generation', () => {
   it('emits elapsed-time ballistics, deterministic shuffle, and per-instance history', () => {
     const cpp = sketch({ visualizationPolicy: 'Shuffle' })
     expect(cpp).toContain('float dt = fl::min(0.25f, (now - s.lastMs) / 1000.0f)')
-    expect(cpp).toContain('mode = c.policy == 1 ? (c.mode + steps) % 12 : c.shuffle[steps % 12]')
+    expect(cpp).toContain('mode = c.shuffle[steps % 12]')
     expect(cpp).toContain('float _vuLeftHistory_side_vu[VU_LEFT_LEDS_side_vu]')
     expect(cpp).toContain('float _vuRightHistory_side_vu[VU_RIGHT_LEDS_side_vu]')
     expect(cpp).toContain('StereoVuState _vuState_side_vu = {}')
@@ -162,12 +162,12 @@ describe('Stereo VU Meter expansion (docs/design/stereo-vu-expansion.md)', () =>
   })
 
   it('sizes each rail, its history and its loops from its own length', () => {
-    const cpp = sketch({ leftLedCount: 40, rightLedCount: 32 })
+    const cpp = sketch({ leftLedCount: 40, rightLedCount: 32, visualizationMode: 'History Trail' })
     expect(cpp).toContain('#define VU_LEFT_LEDS_side_vu 40')
     expect(cpp).toContain('#define VU_RIGHT_LEDS_side_vu 32')
     expect(cpp).toContain('CRGB _vuLeft_side_vu[VU_LEFT_LEDS_side_vu];')
     expect(cpp).toContain('CRGB _vuRight_side_vu[VU_RIGHT_LEDS_side_vu];')
-    expect(cpp).toContain('VU_LEFT_LEDS_side_vu, VU_RIGHT_LEDS_side_vu, 0, 0, 8.0f')
+    expect(cpp).toContain('VU_LEFT_LEDS_side_vu, VU_RIGHT_LEDS_side_vu, 9, 0, 8.0f')
     expect(cpp).toContain('uint16_t leftCount, rightCount;')
     expect(cpp).toContain('for (uint16_t i = 0; i < c.leftCount; ++i)')
     expect(cpp).toContain('for (uint16_t i = 0; i < c.rightCount; ++i)')
@@ -202,6 +202,57 @@ describe('Stereo VU Meter expansion (docs/design/stereo-vu-expansion.md)', () =>
     const defines = cpp.match(/^#define VU_[A-Z_]+_(?:side|door)_vu /gm) ?? []
     expect(new Set(defines).size).toBe(defines.length)
     expect(cpp.match(/^ {2}FastLED\.show\(\);/gm)).toHaveLength(1)
+  })
+})
+
+describe('the renderer carries only what its fixtures reach', () => {
+  it('draws one mode on Manual, with no history, palette, peak, beat or shuffle', () => {
+    const cpp = sketch({ visualizationMode: 'Classic Ladder', visualizationPolicy: 'Manual' })
+    expect(cpp).toContain('return _vuScale(_vuLadder(position), coverage);')
+    expect(cpp).not.toContain('switch (mode)')
+    for (const absent of ['History_side_vu', '_vuShiftHistory', 'float* leftHistory', 'CRGBPalette16& palette', 'paldef_', '_vuPeak', 's.beatGlow', 'beatEdge', 'shuffle', '_vuAdd', '_vuByte']) {
+      expect(cpp).not.toContain(absent)
+    }
+  })
+
+  it('keeps the history and palette for History Trail, and nothing for the ladder', () => {
+    const cpp = sketch({ visualizationMode: 'History Trail', visualizationPolicy: 'Manual' })
+    expect(cpp).toContain('float _vuLeftHistory_side_vu[VU_LEFT_LEDS_side_vu] = {};')
+    expect(cpp).toContain('const CRGBPalette16& palette')
+    expect(cpp).not.toContain('_vuLadder')
+    expect(cpp).not.toContain('_vuPeak')
+  })
+
+  it('steps the history at 30 a second, as the preview does, with no remainder lost', () => {
+    const cpp = sketch({ visualizationMode: 'History Trail', visualizationPolicy: 'Manual' })
+    expect(cpp).toContain('s.historyAcc += (now - s.historyMs) * 30u; s.historyMs = now;')
+    expect(cpp).toContain('s.historyAcc -= steps * 1000u;')
+    expect(cpp).not.toContain('1000u / 30u')
+  })
+
+  it('carries every mode while a policy cycles them', () => {
+    const cpp = sketch({ visualizationPolicy: 'Timed cycle' })
+    expect(cpp).toContain('switch (mode) {')
+    for (let mode = 1; mode < STEREO_VU_MODES.length; mode += 1) expect(cpp).toContain(`    case ${mode}: `)
+    expect(cpp).toContain('    default: return _vuScale(_vuLadder(position), coverage);')
+    expect(cpp).toContain('mode = (c.mode + steps) % 12;')
+    expect(cpp).not.toContain('c.shuffle')
+  })
+
+  it('shares one renderer for the union of two fixtures, and gives history only to the one that shows it', () => {
+    const trail = node('door-vu', 'StereoVuMeter', 'output', {
+      ...(meter().data.properties as Record<string, unknown>),
+      leftLedCount: 12, rightLedCount: 10, leftDataPin: 7, rightDataPin: 8, visualizationMode: 'History Trail',
+    })
+    const cpp = generateCpp(
+      [board, lineIn, audio, output, meter({ visualizationMode: 'Peak Cap' }), trail],
+      [audioWire, edge('audio-vu-2', 'audio', 'door-vu', 'audio', 'audio')],
+    )
+    expect(cpp).toContain('    case 4: {')
+    expect(cpp).toContain('    default: {')
+    expect(cpp).toContain('float _vuLeftHistory_door_vu[')
+    expect(cpp).not.toContain('_vuLeftHistory_side_vu')
+    expect(cpp).toMatch(/_stereoVuRender\(_vuState_side_vu, _vuConfig_side_vu,\s+nullptr, nullptr,/)
   })
 })
 

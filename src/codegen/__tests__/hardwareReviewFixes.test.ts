@@ -3,7 +3,7 @@ import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
 import { generateCpp } from '../cppGenerator'
 import { boardCppFacts } from '../cppSpecialize'
-import { stereoVuGlobalCpp } from '../audio/stereoVuMeterCpp'
+import { stereoVuGlobalCpp, stereoVuNeeds } from '../audio/stereoVuMeterCpp'
 import { blankStereoVuState, stereoVuSettings } from '../../state/audio/stereoVuMeter'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
@@ -89,10 +89,11 @@ describe('faults found by the 2026-11-26 firmware review', () => {
   // default (Shuffle) fixture cycled its modes in a different order on the board.
   it('shuffles Stereo VU modes in the same order in the preview and on the board', () => {
     const properties = { ...libraryDefaults('StereoVuMeter'), leftDataPin: 16, rightDataPin: 17 }
-    const emitted = stereoVuGlobalCpp({
+    const meter = {
       id: 'side_vu', properties, leftPin: 16, rightPin: 17, leftClockPin: 0, rightClockPin: 0, clocked: false,
       activeExpr: 'true', leftExpr: '0.0f', rightExpr: '0.0f', beatExpr: 'false',
-    })
+    }
+    const emitted = stereoVuGlobalCpp(meter, stereoVuNeeds([meter]))
     const table = /\{ ((?:\d+, )+\d+) \}\n\};/.exec(emitted)![1].split(', ').map(Number)
     // What the evaluator passes for a meter whose id is `side-vu`, fed by `audio`.
     const preview = blankStereoVuState(stereoVuSettings(properties, 'side-vu:audio', 'side_vu'))

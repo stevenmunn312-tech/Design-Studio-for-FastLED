@@ -418,9 +418,11 @@ day; a ticked item says what was done. None ran on hardware. Reviewer sketches a
 - [x] Board-link waiting screen: no second full-screen fill at boot, and a
   lost link says "CHECK SENDER BOARD". Left: the fill on each link change,
   and touch buttons that stay live under "WAITING".
-- [ ] Stereo VU: a Manual fixture still carries all twelve modes, both
-  history arrays and the shuffle table (8 bytes of RAM a LED); the history
-  tick is 33 ms against the preview's 33.3.
+- [x] Stereo VU: a Manual fixture carried all twelve modes, both history
+  arrays and the shuffle table (8 bytes of RAM a LED). The renderer now
+  carries only what its fixtures reach, and the history steps at exactly 30
+  a second, as the preview does (`stereoVuNeeds`, fixtures `vu-manual` and
+  `vu-mixed`).
 - [x] The provisioner sketch was dead source: removed, with its tests, and
   the helper's comment now names the receiver in the player sketch.
 - [x] Legs added (`review-gaps`): the stream receiver and the wiring test

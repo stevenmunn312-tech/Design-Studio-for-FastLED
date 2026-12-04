@@ -230,6 +230,30 @@ fixtures['sd-pin-probe'] = { fqbn: CLASSIC, source: generateSdPinProbeSketch({ c
   checked('vu-normal', CLASSIC, normalNodes, normalEdges)
   fixtures['vu-normal'] = { fqbn: CLASSIC, source: generateCpp(normalNodes, normalEdges) }
 
+  // One mode on Manual: the renderer carries that mode alone, with no history,
+  // palette, peak or shuffle. Then two fixtures on one board, Peak Cap beside
+  // History Trail: one renderer for both, history arrays for the second only.
+  const manualNodes = [board('esp32-generic-devkit-38pin'), ...mic(), node('scanner', 'Scanner'), out(),
+    node('vu', 'StereoVuMeter', {
+      ...(meter().data.properties as Record<string, unknown>), visualizationMode: 'Classic Ladder', visualizationPolicy: 'Manual',
+    })]
+  checked('vu-manual', CLASSIC, manualNodes, normalEdges)
+  const manual = generateCpp(manualNodes, normalEdges)
+  const renderer = manual.slice(manual.indexOf('Stereo VU Meter renderer'), manual.indexOf('// Stereo VU Meter vu:'))
+  if (/History|CRGBPalette16& palette|_vuPeak|shuffle/.test(renderer)) {
+    throw new Error('vu-manual: the renderer carries code its one mode never reaches')
+  }
+  fixtures['vu-manual'] = { fqbn: CLASSIC, source: manual }
+  const mixedNodes = [board('esp32-generic-devkit-38pin'), ...mic(), node('scanner', 'Scanner'), out(),
+    node('vu', 'StereoVuMeter', { ...(meter().data.properties as Record<string, unknown>), visualizationMode: 'Peak Cap', visualizationPolicy: 'Manual' }),
+    node('vu2', 'StereoVuMeter', {
+      ...(meter().data.properties as Record<string, unknown>), leftDataPin: 18, rightDataPin: 19,
+      visualizationMode: 'History Trail', visualizationPolicy: 'Manual',
+    })]
+  const mixedEdges = [...normalEdges, edge('audio', 'audio', 'vu2', 'audio')]
+  checked('vu-mixed', CLASSIC, mixedNodes, mixedEdges)
+  fixtures['vu-mixed'] = { fqbn: CLASSIC, source: generateCpp(mixedNodes, mixedEdges) }
+
   const groups = {
     pattern: { nodes: [node('fill', 'SolidColor'), node('end', 'GroupOutput')], edges: [edge('fill', 'frame', 'end', 'frame')] },
   } as unknown as GroupRegistry

@@ -213,6 +213,12 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A Stereo VU Meter set to one mode (Manual) builds only that mode into the
+  board. A meter that never shows History Trail no longer keeps its history,
+  which frees 8 bytes of RAM for every LED on its rails, and a meter that
+  never draws from a palette no longer declares one. History Trail now
+  scrolls at 30 steps a second on the board, as in the preview; it ran about
+  1% fast.
 - An ADS1115 or ADS1015 reading several inputs in a fast sketch could, now
   and then, give one input another input's reading: the sketch's wait for a
   conversion could end before the chip had finished. It now waits the full
