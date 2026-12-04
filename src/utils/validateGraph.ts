@@ -140,7 +140,9 @@ import {
 import { asTftRotation, tftRotatedSize } from '../state/displays/tftSurface'
 import { DISPLAY_SOURCE_NODE_TYPES } from '../state/displays/displaySignal'
 import { tftControllerForProps } from '../state/nodeLibrary'
-import { i2cMultiplexerChip, muxChannelIssues, muxChannelUses, type MuxChannelIssueId } from '../state/peripherals/i2cMultiplexer'
+import {
+  i2cMultiplexerAddress, i2cMultiplexerChip, i2cMultiplexers, muxChannelIssues, muxChannelPath, muxChannelUses, type MuxChannelIssueId,
+} from '../state/peripherals/i2cMultiplexer'
 import {
   DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineFixtures, dmxLineUsers,
 } from '../state/peripherals/dmxFixture'
@@ -4013,10 +4015,12 @@ function i2cSegmentDisplayValidationIssues(nodes: StudioNode[]): GraphDiagnostic
  * The parts on an I2C multiplexer channel, judged as one walk for the deploy
  * gate and Graph Health (state/peripherals/i2cMultiplexer.ts).
  *
- * Beside a missing multiplexer and a channel the chip lacks, two address
- * faults: two parts on one channel answering on one address, and a part
- * behind a multiplexer sharing an address with one in front of it, which is
- * heard whichever channel is open.
+ * Beside a missing multiplexer, a channel the chip lacks, a multiplexer loop
+ * and one that cannot be reached, three address faults: two parts on one
+ * channel answering on one address; a part behind a multiplexer sharing an
+ * address with one in front of it (on the controller bus or a channel on the
+ * way), which is heard whichever channel is open; and two multiplexers on
+ * separate branches sharing an address, which the sketch cannot tell apart.
  */
 function muxChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   const uses = muxChannelUses(nodes)
@@ -4041,6 +4045,16 @@ function muxChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
         message: `${name(issue.muxId)} has ${chip?.channels ?? 0} channels, numbered from 0, and this is channel ${issue.channel}.`,
         fix: 'Choose one of the multiplexer’s own channels for it in the Hardware tab.',
       },
+      loop: {
+        title: `${part} is on a multiplexer loop`,
+        message: `${name(issue.muxId)} sits, through its own channels, behind ${part}, so no channel on the way can be opened first.`,
+        fix: 'Put the outermost multiplexer on the controller bus in the Hardware tab.',
+      },
+      upstream: {
+        title: `${part} is behind a multiplexer that cannot be reached`,
+        message: `${name(issue.muxId)} is itself on a channel that cannot be opened, so nothing behind it is heard.`,
+        fix: `Fix the I2C bus of ${name(issue.muxId)} first.`,
+      },
     }
     return {
       id: `${issue.nodeId}-i2c-multiplexer-${issue.id}`, severity: 'error', category: 'pins',
@@ -4053,28 +4067,51 @@ function muxChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
     const node = byId.get(id)
     return node ? i2cAddressFor(node.data.nodeType, node.data.properties as Record<string, unknown>) : null
   }
-  // Every part on the controller's own bus, the multiplexers among them.
-  const inFront = new Map<number, string>()
+  // Each sound part by the channels opened to reach it, outermost first:
+  // '' is the controller's own bus, the multiplexers on it among its parts.
+  const keyOf = (hops: readonly { muxId: string; channel: number }[]) => hops.map((hop) => `${hop.muxId}#${hop.channel}`).join('/')
+  const paths = new Map(sound.map((use) => {
+    const node = byId.get(use.nodeId)
+    return [use.nodeId, node ? muxChannelPath(nodes, node) ?? [] : []] as const
+  }))
+  const heard = new Map<string, Map<number, string>>([['', new Map()]])
+  const hear = (key: string, address: number, nodeId: string) => {
+    const at = heard.get(key) ?? new Map<number, string>()
+    heard.set(key, at)
+    if (!at.has(address)) at.set(address, nodeId)
+  }
   for (const device of i2cDevices(nodes)) {
     const address = i2cAddressFor(device.nodeType, device.props)
-    if (address !== null && !inFront.has(address)) inFront.set(address, device.nodeId)
+    if (address !== null) hear('', address, device.nodeId)
+  }
+  for (const use of sound) {
+    const address = addressOf(use.nodeId)
+    if (address !== null) hear(keyOf(paths.get(use.nodeId) ?? []), address, use.nodeId)
   }
   const onChannel = new Map<string, string>()
   for (const use of sound) {
     const address = addressOf(use.nodeId)
     if (address === null) continue
     const part = name(use.nodeId)
-    const front = inFront.get(address)
-    if (front !== undefined) {
+    const path = paths.get(use.nodeId) ?? []
+    // In front: the controller's bus, then each channel on the way. A part
+    // there answers whichever channel further in is open.
+    for (let depth = 0; depth < path.length; depth++) {
+      const front = heard.get(keyOf(path.slice(0, depth)))?.get(address)
+      if (front === undefined || front === use.nodeId) continue
+      const where = depth === 0
+        ? 'is on the controller bus'
+        : `is on channel ${path[depth - 1].channel} of ${name(path[depth - 1].muxId)}, on the way to this one,`
       issues.push({
         id: `${use.nodeId}-i2c-multiplexer-address-in-front`, severity: 'error', category: 'pins',
         title: `${part} shares ${formatI2cAddress(address)} with a part in front of the multiplexer`,
-        message: `${name(front)} is on the controller bus and answers on ${formatI2cAddress(address)} too. A part in front of a multiplexer is heard whichever channel is open, so the two would answer together.`,
+        message: `${name(front)} ${where} and answers on ${formatI2cAddress(address)} too. A part in front of a multiplexer is heard whichever channel is open, so the two would answer together.`,
         fix: `Move ${name(front)} onto a channel of its own, or change the address of one of them.`,
         nodeIds: [use.nodeId, front], nodeLabel: part, propertyKey: 'i2cBus',
       })
+      break
     }
-    const slot = `${use.muxId}#${use.channel}#${address}`
+    const slot = `${keyOf(path)}#${address}`
     const first = onChannel.get(slot)
     if (first === undefined) { onChannel.set(slot, use.nodeId); continue }
     issues.push({
@@ -4083,6 +4120,29 @@ function muxChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
       message: `Both are on channel ${use.channel} of ${name(use.muxId)} and answer on ${formatI2cAddress(address)}.`,
       fix: 'Move one of them to a free channel.',
       nodeIds: [first, use.nodeId], nodeLabel: part, propertyKey: 'i2cBus',
+    })
+  }
+
+  // The sketch names each multiplexer by its address, so two on separate
+  // branches may not share one either. Two on one way in are the findings
+  // above, and two on the controller's bus the general address clash.
+  const muxKeys = new Map<number, { id: string; key: string }>()
+  for (const mux of i2cMultiplexers(nodes)) {
+    if (faulty.some((issue) => issue.nodeId === mux.id)) continue
+    const address = i2cMultiplexerAddress(mux.data.properties as Record<string, unknown>)
+    if (address === null) continue
+    const key = keyOf(paths.get(mux.id) ?? [])
+    const first = muxKeys.get(address)
+    if (!first) { muxKeys.set(address, { id: mux.id, key }); continue }
+    const related = (outer: string, inner: string) => outer === '' || inner === outer || inner.startsWith(`${outer}/`)
+    if (related(first.key, key) || related(key, first.key)) continue
+    const part = nodeLabel(mux)
+    issues.push({
+      id: `${first.id}-${mux.id}-i2c-multiplexer-address-reused`, severity: 'error', category: 'pins',
+      title: `${name(first.id)} and ${part} are multiplexers on one address`,
+      message: `Both answer on ${formatI2cAddress(address)}. They sit on separate channels, but the sketch tells each multiplexer which channel to open by its address.`,
+      fix: 'Bridge a different address on one of them.',
+      nodeIds: [first.id, mux.id], nodeLabel: part, propertyKey: 'i2cAddress',
     })
   }
   return issues

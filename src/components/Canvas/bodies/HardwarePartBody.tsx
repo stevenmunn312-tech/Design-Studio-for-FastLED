@@ -216,7 +216,8 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
     ...(nodeType === ANALOG_SENSOR_NODE_TYPE && analogSensorIsDifferential(props.partId) ? [ADC_NEGATIVE_PIN_KEY] : []),
   ])].filter((key) => isPropertyEnabled(nodeType, key, props))
   // A part's bus is a choice once it may sit on a multiplexer, or already names another bus.
-  const hasMultiplexer = useGraphStore((s) => i2cMultiplexers(rootGraphNodes(s)).length > 0)
+  // A multiplexer counts the others only.
+  const hasMultiplexer = useGraphStore((s) => i2cMultiplexers(rootGraphNodes(s)).some((mux) => mux.id !== nodeId))
   const choosesI2cBus = usesOffBoardI2cBus(props) || (hasMultiplexer && mayUseI2cMultiplexer(nodeType, props))
   // A power amplifier has no volume of its own: the decoder's is applied at
   // the DAC feeding it, the stage the board drives, and the panel says so.

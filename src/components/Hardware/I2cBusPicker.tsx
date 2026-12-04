@@ -3,7 +3,9 @@ import { rootGraphEdges, rootGraphNodes, useGraphStore } from '../../state/graph
 import { boardIdOf, boardPartition, primaryBoardId } from '../../build/boardPartition'
 import { partById } from '../../build/parts/partCatalogue'
 import { I2C_BUS_PROPERTY, usesOffBoardI2cBus } from '../../build/parts/partReferences'
-import { i2cMultiplexerChip, i2cMultiplexers, mayUseI2cMultiplexer, muxChannelRef } from '../../state/peripherals/i2cMultiplexer'
+import {
+  formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, i2cMultiplexers, mayUseI2cMultiplexer, muxChannelRef, sitsBehindMux,
+} from '../../state/peripherals/i2cMultiplexer'
 import styles from './BoardPinPicker.module.css'
 
 interface Props {
@@ -21,6 +23,9 @@ interface Props {
  * One list, a channel per row, because two parts may share a channel as long
  * as their addresses differ. A bus this version cannot open (one a later
  * version wrote) is shown and kept until the user picks another.
+ *
+ * A multiplexer may go on another's channel, but not on its own or on one
+ * behind it. With more than one on the board each is named with its address.
  */
 export default function I2cBusPicker({ nodeId, nodeType, properties, ariaLabel }: Props) {
   const rootNodes = useGraphStore(rootGraphNodes)
@@ -29,10 +34,14 @@ export default function I2cBusPicker({ nodeId, nodeType, properties, ariaLabel }
   const multiplexers = useMemo(() => {
     const owner = rootNodes.find((node) => node.id === nodeId)
     const boardId = owner ? boardIdOf(owner, primaryBoardId(rootNodes)) : primaryBoardId(rootNodes)
-    return i2cMultiplexers(boardPartition(rootNodes, rootEdges, boardId).nodes).flatMap((node) => {
+    const onBoard = i2cMultiplexers(boardPartition(rootNodes, rootEdges, boardId).nodes)
+    return onBoard.filter((node) => node.id !== nodeId && !sitsBehindMux(rootNodes, node.id, nodeId)).flatMap((node) => {
       const nodeProperties = node.data.properties as Record<string, unknown>
       const chip = i2cMultiplexerChip(nodeProperties)
-      return chip ? [{ id: node.id, label: partById(String(nodeProperties.partId ?? ''))?.label ?? chip.device, channels: chip.channels }] : []
+      const label = partById(String(nodeProperties.partId ?? ''))?.label ?? chip?.device
+      const address = i2cMultiplexerAddress(nodeProperties)
+      const named = onBoard.length > 1 && address !== null ? `${label} ${formatI2cMultiplexerAddress(address)}` : label
+      return chip ? [{ id: node.id, label: named, channels: chip.channels }] : []
     })
   }, [rootNodes, rootEdges, nodeId])
 

@@ -8,9 +8,10 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
   I2cMultiplexer: {
     overview: [
       'I2C Multiplexer is a TCA9548A board that splits the I2C bus into eight separate channels. It is for parts that answer on one fixed address: two OLEDs, two laser distance sensors, or more sensors of one kind than their address pads allow. Each goes on a channel of its own.',
-      'It has no ports of its own. A part is put on a channel in the Hardware tab: open the part, and under Pin assignments set I2C bus to the multiplexer and a channel in place of Controller bus. Its SDA and SCL then go to that channel’s pads on the multiplexer. An OLED, Environment Sensor, lux Light Sensor, laser Distance Sensor, Accel & Gyro, Touch Pad, Power Monitor, Clock Module, PWM Driver, GPIO Expander, ADC Expander and a protected Power Switch can sit on one.',
+      'It has no ports of its own. A part is put on a channel in the Hardware tab: open the part, and under Pin assignments set I2C bus to the multiplexer and a channel in place of Controller bus. Its SDA and SCL then go to that channel’s pads on the multiplexer. An OLED, Environment Sensor, lux Light Sensor, laser Distance Sensor, Accel & Gyro, Touch Pad, Power Monitor, Clock Module, PWM Driver, GPIO Expander, ADC Expander and a protected Power Switch can sit on one, and so can another I2C Multiplexer.',
       'The sketch opens a part’s channel just before it talks to that part, and only one channel is open at a time. Two parts may share a channel when their addresses differ.',
       'A part on the controller bus is heard whichever channel is open. So no part behind the multiplexer may share an address with one in front of it; Graph Health names the pair, and the fix is to move both behind the multiplexer.',
+      'For more channels, a second multiplexer can sit on a channel of the first: set its own I2C bus to that channel and strap it to another address. The sketch opens the outer channel before the inner one. Every multiplexer needs an address of its own.',
       'It runs in every build: an ordinary sketch, a show and a music player.',
     ],
     steps: [

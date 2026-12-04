@@ -161,6 +161,14 @@ share link, migrating it where a shape has changed.
   the module is wired to the board's own SDA and SCL instead of the channel's
   pads. Debugging the multiplexer itself lists what answers on each channel.
   Experimental: not run on a board yet.
+- An I2C Multiplexer can sit on a channel of another, for more channels
+  than one chip has. The sketch opens the outer channel before the inner
+  one, the Build Diagram wires the inner chip to the outer chip's channel
+  pads, and the Debug node's I2C scan opens every channel on the way. Graph
+  Health refuses a multiplexer behind itself, a part whose way in cannot be
+  opened, a part sharing an address with one on a channel on the way, and
+  two multiplexers on one address anywhere on the bus. Experimental: not run
+  on a board yet.
 - The Build Diagram draws a wire from a part on an I2C Multiplexer channel to
   that channel's SD and SC pads, and lists it in the connection table.
 - Pattern Slideshow and Music Player builds now read parts on a GPIO

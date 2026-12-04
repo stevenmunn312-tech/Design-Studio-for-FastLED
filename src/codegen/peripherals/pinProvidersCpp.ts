@@ -5,7 +5,9 @@ import {
 import {
   GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders, keypadExpanderId,
 } from '../../state/peripherals/gpioExpander'
-import { i2cMultiplexerAddress, i2cMultiplexerResetPin, i2cMultiplexers, muxChannelRef } from '../../state/peripherals/i2cMultiplexer'
+import {
+  i2cMultiplexerAddress, i2cMultiplexerLinks, i2cMultiplexers, muxChannelPath, muxChannelRef, type I2cMuxLink,
+} from '../../state/peripherals/i2cMultiplexer'
 import { safeId } from '../cppLiterals'
 import type { AdcExpanderEmit } from './adcExpanderCpp'
 import type { GpioExpanderEmit } from './gpioExpanderCpp'
@@ -77,16 +79,22 @@ export interface I2cBusBehind {
   address: number
   /** `_i2cBus(0x70, 2);` */
   select: string
-  /** The multiplexer itself, whose SDA and SCL are the bus's pins. */
+  /**
+   * The multiplexer whose SDA and SCL are the bus's pins: the outermost on
+   * the way, which for a multiplexer on the controller's bus is its own.
+   */
   multiplexer: StudioNode
-  /** The GPIO wired to the multiplexer's RESET pad, or null. */
-  resetPin: number | null
+  /** Every multiplexer the sketch can address, for its helper (`i2cMultiplexerGlobalsCpp`). */
+  links: ReadonlyMap<number, I2cMuxLink>
 }
 
-export function i2cBusBehind(nodes: readonly StudioNode[], node: Pick<StudioNode, 'data'>): I2cBusBehind | null {
+export function i2cBusBehind(nodes: readonly StudioNode[], node: Pick<StudioNode, 'id' | 'data'>): I2cBusBehind | null {
   const bus = muxChannelRef(props(node))
-  const multiplexer = bus ? i2cMultiplexers(nodes).find((entry) => entry.id === bus.part) : undefined
-  const address = multiplexer ? i2cMultiplexerAddress(props(multiplexer)) : null
-  if (!bus || !multiplexer || address === null) return null
-  return { address, select: i2cBusSelectCpp(address, bus.channel), multiplexer, resetPin: i2cMultiplexerResetPin(props(multiplexer)) }
+  const muxes = i2cMultiplexers(nodes)
+  const own = bus ? muxes.find((entry) => entry.id === bus.part) : undefined
+  const address = own ? i2cMultiplexerAddress(props(own)) : null
+  if (!bus || !own || address === null) return null
+  const outermost = muxChannelPath(nodes, node)?.[0]?.muxId
+  const multiplexer = muxes.find((entry) => entry.id === outermost) ?? own
+  return { address, select: i2cBusSelectCpp(address, bus.channel), multiplexer, links: i2cMultiplexerLinks(nodes) }
 }

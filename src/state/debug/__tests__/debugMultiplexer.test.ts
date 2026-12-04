@@ -155,3 +155,72 @@ describe('The multiplexer itself', () => {
     ]))
   })
 })
+
+describe('Behind a multiplexer on another’s channel', () => {
+  // The outer chip at 0x70 on the controller; the inner at 0x71 on its channel 2; the laser on the inner's channel 1.
+  const inner = () => node('inner', 'I2cMultiplexer', { partId: MUX, i2cAddress: '0x71', sdaPin: 32, sclPin: 33, i2cBus: { part: 'mux', channel: 2 } })
+  const nested = (part: StudioNode) => [board(), mux(), inner(), part]
+  const deepLaser = () => node('laser', 'DistanceInput', { partId: VL53L0X_PART_ID, i2cBus: { part: 'inner', channel: 1 } })
+
+  it('opens the way at the head of each pass, on the outer chip’s pins', () => {
+    const part = deepLaser()
+    const ctx = debugContextFor(part, nested(part))
+    expect(ctx.i2cChannel).toMatchObject({ muxAddress: 0x71, channel: 1, way: [{ muxAddress: 0x70, channel: 2 }] })
+    const sketch = debugProfileFor(part)!.probe!.sketch(ctx) as string
+    expect(sketch).toContain('Wire.begin(25, 26);')
+    expect(sketch).toContain('MUX_ADDR = 0x71;')
+    const way = sketch.indexOf('bool wayOk = muxWay();'), shut = sketch.indexOf('bool muxOk = muxSelect(0);'), open = sketch.indexOf('muxSelect((uint8_t)(1 << 1))')
+    expect([way > -1, way < shut, shut < open]).toEqual([true, true, true])
+    expect(sketch).toMatch(/Wire\.beginTransmission\(0x70\);\n\s+Wire\.write\(\(uint8_t\)\(1 << 2\)\);/)
+    expect(sketch).toContain('wayOk=')
+    // A part one channel in has no way to open.
+    const flat = laser(2)
+    expect(debugProfileFor(flat)!.probe!.sketch(debugContextFor(flat, [board(), mux(), flat])) as string).not.toMatch(/muxWay|wayOk/)
+  })
+
+  it('reads a refused way, a part ahead of its channel and a found part', () => {
+    const part = deepLaser()
+    const ctx = debugContextFor(part, nested(part))
+    const probe = debugProfileFor(part)!.probe!
+    const refused = probe.interpret(ctx, fields('trunk="70" found="" count=0 wayOk=0 muxOk=0'))
+    expect(titles(refused)).toEqual(['fault: A multiplexer on the way does not answer'])
+    expect(refused[0].detail).toContain('channel 2 of the multiplexer at 0x70')
+    const ahead = probe.interpret(ctx, fields('trunk="29,70,71" found="" count=0 wayOk=1 muxOk=1'))
+    expect(titles(ahead)).toEqual(['fault: The part answers without channel 1 open'])
+    expect(ahead[0].detail).toMatch(/SD1 pad and SCL to SC1/)
+    expect(titles(probe.interpret(ctx, fields('trunk="70,71" found="29" count=1 wayOk=1 muxOk=1')))).toEqual(['ok: The part answers at 0x29'])
+  })
+
+  it('tells the wiring of each multiplexer on the way', () => {
+    const part = deepLaser()
+    const ctx = debugContextFor(part, nested(part))
+    const steps = debugProfileFor(part)!.isolation(ctx).join(' ')
+    expect(steps).toContain('Multiplexer at 0x70: SDA to')
+    expect(steps).toContain('Multiplexer at 0x71: SDA to the 0x70 multiplexer’s SD2 pad and SCL to SC2.')
+    expect(steps).toContain('Module SDA to the 0x71 multiplexer’s SD1 pad and SCL to SC1.')
+  })
+
+  it('scans the inner multiplexer’s channels with the way to it open', () => {
+    const part = inner()
+    const ctx = debugContextFor(part, [board(), mux(), part])
+    const probe = debugProfileFor(part)!.probe!
+    const sketch = probe.sketch(ctx) as string
+    expect(sketch).toContain('Wire.begin(25, 26);')
+    expect(sketch).toContain('MUX_ADDR = 0x71;')
+    expect(sketch).toContain('channel < 8')
+    expect(sketch).toContain('bool wayOk = muxWay();')
+    expect(sketch).not.toContain(' trunk=')
+    expect(titles(probe.interpret(ctx, fields('found="70" count=1 ch0="" ch1="" ch2="" ch3="" ch4="" ch5="" ch6="" ch7="" wayOk=1 muxOk=0'))))
+      .toEqual(['fault: The multiplexer does not answer on channel 2 of 0x70'])
+    expect(titles(probe.interpret(ctx, fields('found="70,71" count=2 ch0="" ch1="29" ch2="" ch3="" ch4="" ch5="" ch6="" ch7="" wayOk=1 muxOk=1'))))
+      .toEqual(['ok: The part answers at 0x71'])
+  })
+
+  it('brings every multiplexer on the way into the project probe', async () => {
+    const monitor = node('power', 'PowerMonitorInput', { i2cBus: { part: 'inner', channel: 4 } })
+    const ctx = debugContextFor(monitor, nested(monitor))
+    const sketch = await (debugProfileFor(monitor)!.probe!.sketch(ctx) as DeferredSketch)()
+    expect(sketch).toContain('_i2cBus(0x71, 4);')
+    expect(sketch).toContain('static const uint8_t _muxUp[2] = { 0xFF, 0 };')
+  })
+})

@@ -130,9 +130,12 @@ describe('a pin or bus on another part', () => {
     const bus = findDeployBlockingErrors([busNode()], [])
     // A part a multiplexer may carry is told what is wrong with its channel.
     expect(bus.some((message) => message.includes('is on an I2C multiplexer that is not on this board'))).toBe(true)
-    // Any other part naming a bus, a multiplexer behind a multiplexer among them, is one this version cannot wire.
+    // So is a multiplexer behind a multiplexer.
     const nested = findDeployBlockingErrors([node('inner', 'I2cMultiplexer', { i2cBus: { part: 'mux1', channel: 2 } })], [])
-    expect(nested.some((message) => message.includes("uses an I2C bus on another part, which this version can't wire yet"))).toBe(true)
+    expect(nested.some((message) => message.includes('is on an I2C multiplexer that is not on this board'))).toBe(true)
+    // Any other part naming a bus, an ultrasonic sensor not on I2C at all, is one this version cannot wire.
+    const sonar = findDeployBlockingErrors([node('sonar', 'DistanceInput', { i2cBus: { part: 'mux1', channel: 2 } })], [])
+    expect(sonar.some((message) => message.includes("uses an I2C bus on another part, which this version can't wire yet"))).toBe(true)
   })
 
   it('disables Upload with the reason named first, before the general count', () => {
@@ -149,8 +152,8 @@ describe('a pin or bus on another part', () => {
     const cards = buildGraphDiagnostics([gpioNode(), busNode(), node('out', 'MatrixOutput')], [])
     expect(cards.find((card) => card.id === 'relay-gpio-expander-missing-in1Pin')).toMatchObject({ severity: 'error', category: 'pins', propertyKey: 'in1Pin' })
     expect(cards.find((card) => card.id === 'temp-i2c-multiplexer-missing')).toMatchObject({ severity: 'error', nodeIds: ['temp'] })
-    const held = buildGraphDiagnostics([node('inner', 'I2cMultiplexer', { i2cBus: { part: 'mux1', channel: 2 } }), node('out', 'MatrixOutput')], [])
-    expect(held.find((card) => card.id === 'inner-part-bus')).toMatchObject({ severity: 'error', nodeIds: ['inner'] })
+    const held = buildGraphDiagnostics([node('sonar', 'DistanceInput', { i2cBus: { part: 'mux1', channel: 2 } }), node('out', 'MatrixOutput')], [])
+    expect(held.find((card) => card.id === 'sonar-part-bus')).toMatchObject({ severity: 'error', nodeIds: ['sonar'] })
   })
 
   it('never claims the reference as a pin, nor the default I2C pair for a bus on a mux', () => {

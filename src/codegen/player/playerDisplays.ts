@@ -21,6 +21,7 @@
 
 import { controlReferenceCpp } from '../controlGraph'
 import { i2cBusBehind } from '../peripherals/pinProvidersCpp'
+import type { I2cMuxLink } from '../../state/peripherals/i2cMultiplexer'
 import { infoLayoutForKind, type InfoDisplayLayout } from '../../state/displays/infoDisplay'
 import {
   DISPLAY_SOURCE_LABELS, DISPLAY_SOURCE_NODE_TYPES, type DisplaySignalKind,
@@ -81,7 +82,7 @@ export interface PlayerInfoDisplay {
   sclPin: number
   address: number
   /** I2C only: the multiplexer channel the panel is behind, opened ahead of its lines. */
-  i2cBus?: { address: number; select: string; resetPin?: number }
+  i2cBus?: { address: number; select: string; links: ReadonlyMap<number, I2cMuxLink> }
   /** The glass this module has, which is what its layout resolves against. */
   width: number
   height: number
@@ -490,7 +491,7 @@ export function playerDisplaysFromGraph(
         sdaPin: intProp(busPins.sdaPin, 21),
         sclPin: intProp(busPins.sclPin, 22),
         address: asOledAddress(props.i2cAddress),
-        ...(bus ? { i2cBus: { address: bus.address, select: bus.select, ...(bus.resetPin === null ? {} : { resetPin: bus.resetPin }) } } : {}),
+        ...(bus ? { i2cBus: { address: bus.address, select: bus.select, links: bus.links } } : {}),
         width: controller?.width ?? OLED_CONTROLLERS.SH1106.width,
         height: controller?.height ?? OLED_CONTROLLERS.SH1106.height,
         columnOffset: controller?.columnOffset ?? 0,

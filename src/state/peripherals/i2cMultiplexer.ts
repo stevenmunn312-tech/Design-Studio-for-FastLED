@@ -31,9 +31,16 @@ import { protectedSwitchSpec } from './powerSwitch'
  *
  * `MUX_CONSUMERS` lists the parts whose every transfer the sketch can put a
  * channel in front of: the clock module, PWM driver, GPIO expander, external
- * ADC and protected switch among them. Any other part naming a channel, a
- * multiplexer behind a multiplexer included, is held as it was before
- * multiplexers existed.
+ * ADC and protected switch among them. Any other part naming a channel is
+ * held as it was before multiplexers existed.
+ *
+ * A multiplexer may itself sit on another's channel. The sketch then opens
+ * the outer channel before it tells the inner chip anything, and the bus
+ * pins are the outermost multiplexer's (`muxChannelPath`). A multiplexer
+ * behind itself, through any number of others, is the `loop` finding, and a
+ * part behind a multiplexer that cannot be reached is the `upstream` one.
+ * Every multiplexer needs an address of its own, wherever it sits, because
+ * the sketch names each chip by its address.
  */
 export const I2C_MULTIPLEXER_NODE_TYPE = 'I2cMultiplexer'
 
@@ -81,18 +88,6 @@ export function i2cMultiplexerResetPin(properties: Record<string, unknown>): num
   return Number.isInteger(value) && value >= 0 && value < NO_PIN ? value : null
 }
 
-/** Each multiplexer's reset GPIO, by the address it answers on; those with none are left out. */
-export function i2cMultiplexerResetPins(nodes: readonly Pick<StudioNode, 'data'>[]): Map<number, number> {
-  const pins = new Map<number, number>()
-  for (const node of i2cMultiplexers(nodes)) {
-    const properties = node.data.properties as Record<string, unknown>
-    const address = i2cMultiplexerAddress(properties)
-    const pin = i2cMultiplexerResetPin(properties)
-    if (address !== null && pin !== null) pins.set(address, pin)
-  }
-  return pins
-}
-
 /** The multiplexers in `nodes`. */
 export function i2cMultiplexers<T extends Pick<StudioNode, 'data'>>(nodes: readonly T[]): T[] {
   return nodes.filter((node) => node.data.nodeType === I2C_MULTIPLEXER_NODE_TYPE)
@@ -119,6 +114,8 @@ const MUX_CONSUMERS: Readonly<Record<string, (properties: Record<string, unknown
   RtcModule: () => true,
   // A bare MOSFET board has nothing on the bus; a protected switch has its rheostat.
   PowerSwitchOutput: (properties) => protectedSwitchSpec(properties.partId) !== null,
+  // Its only transfers are the channel writes, which open the way to it first.
+  I2cMultiplexer: () => true,
 }
 
 /**
@@ -128,7 +125,7 @@ const MUX_CONSUMERS: Readonly<Record<string, (properties: Record<string, unknown
  * module's read and set (called from a Clock and from the serial set
  * command), and a protected switch's limit, written once in setup.
  */
-const OPENS_OWN_CHANNEL: ReadonlySet<string> = new Set(['GpioExpander', 'AdcExpander', 'RtcModule', 'PowerSwitchOutput'])
+const OPENS_OWN_CHANNEL: ReadonlySet<string> = new Set(['GpioExpander', 'AdcExpander', 'RtcModule', 'PowerSwitchOutput', 'I2cMultiplexer'])
 
 /** Whether this part may sit on a multiplexer channel. */
 export function mayUseI2cMultiplexer(nodeType: string, properties: Record<string, unknown>): boolean {
@@ -166,7 +163,7 @@ export function muxChannelUses(nodes: readonly Pick<StudioNode, 'id' | 'data'>[]
   return uses
 }
 
-export type MuxChannelIssueId = 'missing' | 'range'
+export type MuxChannelIssueId = 'missing' | 'range' | 'loop' | 'upstream'
 
 export interface MuxChannelIssue {
   id: MuxChannelIssueId
@@ -177,23 +174,116 @@ export interface MuxChannelIssue {
 
 /**
  * What is wrong with the channels the graph names: a multiplexer that is not
- * there, has no chip this version drives or no address its straps reach, and
- * a channel the chip does not have. Addresses that clash are the validator's
- * finding, with every other I2C address (utils/validateGraph.ts).
+ * there, has no chip this version drives or no address its straps reach; a
+ * channel the chip does not have; a multiplexer behind itself (`loop`); and a
+ * multiplexer that is itself behind a channel that cannot be opened
+ * (`upstream`). Addresses that clash are the validator's finding, with every
+ * other I2C address (utils/validateGraph.ts).
  */
 export function muxChannelIssues(nodes: readonly Pick<StudioNode, 'id' | 'data'>[]): MuxChannelIssue[] {
   const issues: MuxChannelIssue[] = []
+  const byId = new Map(nodes.map((node) => [node.id, node]))
   const chips = new Map(i2cMultiplexers(nodes).map((node) => {
     const properties = node.data.properties as Record<string, unknown>
     return [node.id, i2cMultiplexerAddress(properties) === null ? null : i2cMultiplexerChip(properties)]
   }))
+  const linkFault = (muxId: string, channel: number): 'missing' | 'range' | null => {
+    const chip = chips.get(muxId)
+    if (!chip) return 'missing'
+    return Number.isInteger(channel) && channel >= 0 && channel < chip.channels ? null : 'range'
+  }
+  // What stops `muxId` being reached from the controller's bus, walking
+  // outwards: a way back to the part the walk started from, or a link
+  // further out that is broken or loops without it.
+  const reach = (muxId: string, start: string, seen: Set<string>): 'loop' | 'upstream' | null => {
+    if (muxId === start) return 'loop'
+    if (seen.has(muxId)) return 'upstream'
+    seen.add(muxId)
+    const mux = byId.get(muxId)
+    const ref = mux ? muxChannelRef(mux.data.properties as Record<string, unknown>) : null
+    if (!ref) return null
+    return linkFault(ref.part, ref.channel) ? 'upstream' : reach(ref.part, start, seen)
+  }
   for (const use of muxChannelUses(nodes)) {
-    const chip = chips.get(use.muxId)
-    const issue = (id: MuxChannelIssueId) => issues.push({ id, nodeId: use.nodeId, muxId: use.muxId, channel: use.channel })
-    if (!chip) issue('missing')
-    else if (!Number.isInteger(use.channel) || use.channel < 0 || use.channel >= chip.channels) issue('range')
+    const id = linkFault(use.muxId, use.channel) ?? reach(use.muxId, use.nodeId, new Set())
+    if (id) issues.push({ id, nodeId: use.nodeId, muxId: use.muxId, channel: use.channel })
   }
   return issues
+}
+
+/** One channel on the way to a part: open `channel` of the multiplexer `muxId`. */
+export interface MuxHop {
+  muxId: string
+  channel: number
+}
+
+/**
+ * The channels the sketch opens to reach a node, outermost first: one for a
+ * part on a multiplexer on the controller's bus, more behind a multiplexer
+ * that is itself on a channel. Null on the controller's own bus, and for a
+ * channel that cannot be opened (`muxChannelIssues`).
+ */
+export function muxChannelPath(nodes: readonly Pick<StudioNode, 'id' | 'data'>[], node: Pick<StudioNode, 'id' | 'data'>): MuxHop[] | null {
+  if (!resolvesMuxChannel(nodes, node)) return null
+  const byId = new Map(nodes.map((entry) => [entry.id, entry]))
+  const path: MuxHop[] = []
+  let current: Pick<StudioNode, 'id' | 'data'> | undefined = node
+  // Resolved, so the walk ends; the bound only guards a graph changed under it.
+  for (let step = 0; current && step <= nodes.length; step++) {
+    const ref = muxChannelRef(current.data.properties as Record<string, unknown>)
+    if (!ref) break
+    path.unshift({ muxId: ref.part, channel: ref.channel })
+    current = byId.get(ref.part)
+  }
+  return path
+}
+
+/**
+ * Whether `nodeId` sits behind the multiplexer `muxId`, through any number of
+ * channels. A multiplexer may not go on a channel of itself or of one behind
+ * it: the Hardware tab leaves those channels out.
+ */
+export function sitsBehindMux(nodes: readonly Pick<StudioNode, 'id' | 'data'>[], nodeId: string, muxId: string): boolean {
+  const byId = new Map(nodes.map((entry) => [entry.id, entry]))
+  const seen = new Set<string>()
+  for (let at = byId.get(nodeId); at && !seen.has(at.id);) {
+    seen.add(at.id)
+    const ref = muxChannelRef(at.data.properties as Record<string, unknown>)
+    if (!ref) return false
+    if (ref.part === muxId) return true
+    at = byId.get(ref.part)
+  }
+  return false
+}
+
+/** Where a multiplexer sits, for the sketch: its RESET GPIO and the channel it is behind. */
+export interface I2cMuxLink {
+  resetPin: number | null
+  /** The multiplexer and channel it is on; null on the controller's own bus. */
+  parent: { address: number; channel: number } | null
+}
+
+/**
+ * Every multiplexer the sketch can address, by its address: those with an
+ * address their pads reach, on the controller's bus or a channel that opens.
+ */
+export function i2cMultiplexerLinks(nodes: readonly Pick<StudioNode, 'id' | 'data'>[]): Map<number, I2cMuxLink> {
+  const links = new Map<number, I2cMuxLink>()
+  const byId = new Map(nodes.map((entry) => [entry.id, entry]))
+  const faulty = new Set(muxChannelIssues(nodes).map((issue) => issue.nodeId))
+  for (const node of i2cMultiplexers(nodes)) {
+    const properties = node.data.properties as Record<string, unknown>
+    const address = i2cMultiplexerAddress(properties)
+    if (address === null || faulty.has(node.id)) continue
+    const ref = muxChannelRef(properties)
+    const parentNode = ref ? byId.get(ref.part) : undefined
+    const parentAddress = parentNode ? i2cMultiplexerAddress(parentNode.data.properties as Record<string, unknown>) : null
+    links.set(address, {
+      resetPin: i2cMultiplexerResetPin(properties),
+      parent: ref && parentAddress !== null ? { address: parentAddress, channel: ref.channel } : null,
+    })
+  }
+  return links
 }
 
 /**

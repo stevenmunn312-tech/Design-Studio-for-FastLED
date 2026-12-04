@@ -64,6 +64,26 @@ describe('the I2C bus of a part', () => {
     expect(screen.getByRole('combobox', { name: 'SDA' })).toBeTruthy()
   })
 
+  it('offers a multiplexer the others\' channels, never its own nor those of one behind it', () => {
+    registerParts([{ ...MUX_PART, i2cMultiplexer: { device: 'TCA9546A', i2cAddresses: [0x70, 0x71, 0x72], defaultI2cAddress: 0x70 } } as PartManifest], 'downloaded')
+    const nodes = [
+      node('outer', 'I2cMultiplexer', { partId: 'test-tca9546a' }),
+      node('inner', 'I2cMultiplexer', { partId: 'test-tca9546a', i2cAddress: '0x71', i2cBus: { part: 'outer', channel: 1 } }),
+      node('spare', 'I2cMultiplexer', { partId: 'test-tca9546a', i2cAddress: '0x72' }),
+    ]
+    show(nodes, 'outer')
+    const bus = screen.getByRole('combobox', { name: /I2C bus/ }) as HTMLSelectElement
+    // Named with their addresses, there being more than one on the board.
+    expect([...bus.options].map((option) => option.textContent)).toEqual([
+      'Controller bus', ...[0, 1, 2, 3].map((channel) => `Test multiplexer 0x72, channel ${channel}`),
+    ])
+    cleanup()
+    show(nodes, 'inner')
+    expect([...(screen.getByRole('combobox', { name: /I2C bus/ }) as HTMLSelectElement).options].map((option) => option.value))
+      .toEqual(['', 'outer#0', 'outer#1', 'outer#2', 'outer#3', 'spare#0', 'spare#1', 'spare#2', 'spare#3'])
+    expect(screen.getByRole('option', { name: 'Test multiplexer 0x70, channel 1' })).toBeTruthy()
+  })
+
   it('is not offered to a part that is not on the bus, and keeps a bus it cannot open', () => {
     registerParts([MUX_PART], 'downloaded')
     const mux = node('mux', 'I2cMultiplexer', { partId: 'test-tca9546a' })

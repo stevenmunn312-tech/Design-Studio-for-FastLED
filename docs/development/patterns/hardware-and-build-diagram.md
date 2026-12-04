@@ -984,11 +984,23 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   unresolved-node gate resolves a sound channel too.
   - **RESET:** `resetPin` is optional and `NO_PIN` by default
     (`pinPropertyMayBeUnwired`), claimed only when wired. Read it with
-    `i2cMultiplexerResetPin`; generators pass `i2cMultiplexerResetPins(nodes)`
-    (or, for a player with no control graph, the display's
-    `i2cBus.resetPin`) to `i2cMultiplexerGlobalsCpp`, which pulses it in
-    `_i2cBus` before a chip's first write and after a refused one. A sketch
-    with no wired RESET is byte-identical to one without the property.
+    `i2cMultiplexerResetPin`; generators pass `i2cMultiplexerLinks(nodes)`
+    (or, for a player with no control graph, the display's `i2cBus.links`)
+    to `i2cMultiplexerGlobalsCpp`, which pulses it in `_i2cBus` before a
+    chip's first write and after a refused one. A sketch with no wired RESET
+    is byte-identical to one without the property.
+  - **Nested:** a multiplexer is itself a `MUX_CONSUMERS` part, so it may
+    sit on another's channel. Walk a part's way in with `muxChannelPath`
+    (outermost first, null unless sound), never by reading one `i2cBus`; the
+    bus pins are the outermost chip's (`i2cBusBehind(...).multiplexer`). The
+    `loop` and `upstream` issues of `muxChannelIssues` refuse a chip behind
+    itself and anything behind a channel that cannot open. Every multiplexer
+    needs its own address across the whole bus, because the helper's tables
+    key chips by address (`i2cMultiplexerLinks`). With no chip behind
+    another, the helper is the flat one, byte for byte; nested, it adds
+    `_muxUp`/`_muxUpCh` and opens each channel on the way outermost first.
+    The Hardware tab keeps a multiplexer off its own channels and off those
+    of a chip behind it (`sitsBehindMux`).
 - **DMX fixtures (experimental):** a `DmxFixture` node
   (`src/state/peripherals/dmxFixture.ts`) set to DMX line (`sendOver`) is sent
   through the same transceiver, which then drives the line (DE/RE held high)

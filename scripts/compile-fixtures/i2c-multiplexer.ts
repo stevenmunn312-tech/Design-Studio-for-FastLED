@@ -21,6 +21,10 @@
  * `show-channel-providers`: a Pattern Slideshow reading an expander, an ADC
  * and a clock module, each behind the multiplexer.
  *
+ * `nested`: a second multiplexer on a channel of the first, with a laser
+ * sensor, a power monitor and the OLED that shows it behind it, and a laser
+ * on the first; both chips have RESET wired.
+ *
  * No provider part is bundled, so the sketches register test parts for their run.
  */
 import { createHash } from 'node:crypto'
@@ -105,6 +109,31 @@ for (const expected of [
 ]) {
   if (!source.includes(expected)) throw new Error(`tca9548a: missing ${expected}`)
 }
+
+// A multiplexer on another's channel: a laser one channel in, a second laser
+// and an OLED behind the inner chip, each chip's RESET wired.
+const nestedOn = (part: string, channel: number) => ({ i2cBus: { part, channel } })
+const nested = generateCpp([
+  node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
+  node('mux', 'I2cMultiplexer', { partId: 'fixture-tca9548a', sdaPin: 21, sclPin: 22, resetPin: 27 }),
+  node('inner', 'I2cMultiplexer', { partId: 'fixture-tca9548a', i2cAddress: '0x71', sdaPin: 32, sclPin: 33, resetPin: 4, ...nestedOn('mux', 3) }),
+  node('near', 'DistanceInput', { partId: VL53L0X_PART_ID, ...nestedOn('mux', 0) }),
+  node('far', 'DistanceInput', { partId: VL53L0X_PART_ID, ...nestedOn('inner', 1) }),
+  node('power', 'PowerMonitorInput', nestedOn('inner', 5)),
+  node('screen', 'InfoDisplay', { partId: 'ssd1306-oled-128x64', ...nestedOn('inner', 2) }),
+  node('fill', 'SolidColor'), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+], [
+  edge('r', 'near', 'distance', 'fill', 'r'), edge('g', 'far', 'distance', 'fill', 'g'),
+  edge('shown', 'power', 'display', 'screen', 'display'), edge('frame', 'fill', 'frame', 'out', 'frame'),
+])
+for (const expected of [
+  'static const uint8_t _muxAddr[2] = { 0x70, 0x71 };', 'static const uint8_t _muxUp[2] = { 0xFF, 0 };',
+  'static const uint8_t _muxUpCh[2] = { 0, 3 };', 'static const uint8_t _muxReset[2] = { 27, 4 };',
+  '_i2cBus(0x70, 0);', '_i2cBus(0x71, 1);', '_i2cBus(0x71, 2);', '_i2cBus(0x71, 5);', 'Wire.begin(',
+]) {
+  if (!nested.includes(expected)) throw new Error(`nested: missing ${expected}`)
+}
+if (nested.includes('left out of this sketch')) throw new Error('nested: a part was held back')
 
 // A show reading its parts through all three providers.
 const pattern = () => ({
@@ -237,8 +266,10 @@ writeFileSync(resolve(outputDir, 'show-providers.ino'), show, 'utf8')
 writeFileSync(resolve(outputDir, 'player-providers.ino'), player, 'utf8')
 writeFileSync(resolve(outputDir, 'channel-providers.ino'), channelProviders, 'utf8')
 writeFileSync(resolve(outputDir, 'show-channel-providers.ino'), showChannelProviders, 'utf8')
+writeFileSync(resolve(outputDir, 'nested.ino'), nested, 'utf8')
 writeFileSync(resolve(outputDir, 'manifest.json'), `${JSON.stringify({
   tca9548a: digest(source), 'show-providers': digest(show), 'player-providers': digest(player),
   'channel-providers': digest(channelProviders), 'show-channel-providers': digest(showChannelProviders),
+  nested: digest(nested),
 }, null, 2)}\n`, 'utf8')
 console.log(`wrote the I2C multiplexer compile fixtures to ${outputDir}`)

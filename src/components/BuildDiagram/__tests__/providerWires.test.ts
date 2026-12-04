@@ -217,6 +217,21 @@ describe('a part behind an I2C multiplexer', () => {
       .toEqual([['sdaPin', 'SDA'], ['sclPin', 'SCL'], ['resetPin', 'RST']])
   })
 
+  it('wires a multiplexer on another\'s channel from its own SDA and SCL, and the part behind it to its pads', () => {
+    registerParts([part('test-tca-71', 'I2cMultiplexer', MUX_PADS, { i2cMultiplexer: { device: 'TCA9548A', i2cAddresses: [0x70, 0x71], defaultI2cAddress: 0x70 } })], 'downloaded')
+    muxParts()
+    const { links, items } = sheet([
+      ...base(),
+      node('mux', 'I2cMultiplexer', { partId: 'test-tca', sdaPin: 21, sclPin: 22 }),
+      node('inner', 'I2cMultiplexer', { partId: 'test-tca-71', i2cAddress: '0x71', ...on(3) }),
+      node('oled', 'InfoDisplay', { partId: 'ssd1306-oled-128x64', i2cBus: { part: 'inner', channel: 1 } }),
+    ])
+    // The inner chip claims no controller pin.
+    expect(item(items, 'inner').pins.map((pin) => pin.propertyKey)).not.toContain('sdaPin')
+    const ends = links.map((link) => `${link.consumer.sourceNodeId} ${peripheralPadLabel(link.consumer, link.consumerPad)} > ${link.provider.sourceNodeId} ${peripheralPadLabel(link.provider, link.providerPad)}`)
+    expect(ends).toEqual(['inner SDA > mux SD3', 'inner SCL > mux SC3', 'oled DATA > inner SD1', 'oled CLK > inner SC1'])
+  })
+
   it('draws none to a channel the chip lacks, nor to a part that prints no channel pads', () => {
     muxParts()
     expect(item(sheet(behind('test-tca', 9)).items, 'oled').providerLines).toBeUndefined()

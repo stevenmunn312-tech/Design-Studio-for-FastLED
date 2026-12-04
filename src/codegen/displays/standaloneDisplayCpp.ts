@@ -30,7 +30,7 @@ import {
 } from './tftTouchCpp'
 
 import { i2cMultiplexerGlobalsCpp } from '../peripherals/i2cMultiplexerCpp'
-import { i2cMultiplexerResetPins } from '../../state/peripherals/i2cMultiplexer'
+import { i2cMultiplexerLinks } from '../../state/peripherals/i2cMultiplexer'
 
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_]/g, '_')
 
@@ -109,7 +109,7 @@ export function standaloneDisplaysCpp(nodes: StudioNode[]): StandaloneDisplayEmi
       ...(hasTft ? [TFT_DISPLAY_CPP_FORWARD] : []),
     ],
     helpers: [
-      ...(i2cBuses.length > 0 ? [i2cMultiplexerGlobalsCpp(i2cBuses, i2cMultiplexerResetPins(nodes)).join('\n')] : []),
+      ...(i2cBuses.length > 0 ? [i2cMultiplexerGlobalsCpp(i2cBuses, i2cMultiplexerLinks(nodes)).join('\n')] : []),
       ...(hasInfo ? [infoDisplayHelpersCpp(infoDisplayHelperProfile(info)), info.map(infoDisplayGlobalCpp).join('\n')] : []),
       ...(hasSegment ? [segmentDisplayHelpersCpp(segmentDisplayHelperProfile(segment)), segment.map(segmentDisplayGlobalCpp).join('\n')] : []),
       ...(hasTft

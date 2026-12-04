@@ -26,9 +26,17 @@ function i2cPins(node: StudioNode, board?: StudioNode): { sda?: number; scl?: nu
   }
 }
 
-/** The controller pins of the part's bus: the multiplexer's, for a part on one of its channels. */
+/**
+ * The controller pins of the part's bus: for a part on a multiplexer channel,
+ * the outermost multiplexer's.
+ */
 function busPins(ctx: DebugContext): { sda?: number; scl?: number } {
-  return i2cPins(ctx.i2cChannel?.mux ?? ctx.node, ctx.board)
+  return i2cPins(ctx.i2cChannel?.way[0]?.mux ?? ctx.i2cChannel?.mux ?? ctx.node, ctx.board)
+}
+
+/** The channels opened on the way, for a finding: "channel 2 of the multiplexer at 0x70". */
+function wayList(ctx: DebugContext): string {
+  return (ctx.i2cChannel?.way ?? []).map((hop) => `channel ${hop.channel} of the multiplexer at ${hex(hop.muxAddress)}`).join(', then ')
 }
 
 /** A part that names a multiplexer channel: its SDA and SCL go to that channel's pads. */
@@ -116,18 +124,24 @@ const I2C_SCAN_PROBE: DebugProbe = {
     const boardNodes = ctx.board ? [ctx.board] : []
     const takesPins = boardTakesWirePins(boardNodes)
     const channels = multiplexerUnderTest(ctx)
+    const hop = (entry: { muxAddress: number; channel: number }) => ({ muxAddress: entry.muxAddress, channel: entry.channel })
+    const route = ctx.i2cChannel ? [...ctx.i2cChannel.way, ctx.i2cChannel].map(hop) : []
+    // A multiplexer under test has every channel to it on its way; a part, all but its own.
+    const way = channels ? route : route.slice(0, -1)
     return generateI2cScanSketch({
       wireBegin: wireBeginCpp(boardNodes, pins.sda, pins.scl, 'I2C bus under test'),
       sda: takesPins ? pins.sda : 'SDA',
       scl: takesPins ? pins.scl : 'SCL',
-      ...(ctx.i2cChannel ? { channel: { muxAddress: ctx.i2cChannel.muxAddress, channel: ctx.i2cChannel.channel } } : {}),
+      ...(ctx.i2cChannel && !channels ? { channel: hop(ctx.i2cChannel) } : {}),
       ...(channels ? { channels } : {}),
+      ...(way.length > 0 ? { way } : {}),
     })
   },
   readout: (fields) => [
     ...(fields.trunk !== undefined ? [{ label: 'Main bus', value: String(fields.trunk || 'nothing') }] : []),
     { label: fields.trunk !== undefined ? 'On the channel' : 'Answering', value: String(fields.found || 'nothing') },
     ...channelFinds(fields).map((row) => ({ label: `Channel ${row.channel}`, value: row.found.join(', ') || 'nothing' })),
+    ...(fields.wayOk !== undefined ? [{ label: 'Channels on the way', value: fields.wayOk === 1 ? 'open' : 'refused' }] : []),
     ...(fields.muxOk !== undefined ? [{ label: 'Multiplexer', value: fields.muxOk === 1 ? 'answers' : 'does not answer' }] : []),
     { label: 'Idle SDA / SCL', value: `${fields.sdaIdle === 1 ? 'high' : 'low'} / ${fields.sclIdle === 1 ? 'high' : 'low'}` },
   ],
@@ -137,7 +151,20 @@ const I2C_SCAN_PROBE: DebugProbe = {
     const pads = channelPads(ctx)
     const found = addresses(fields.found)
     const expected = i2cAddressFor(ctx.node.data.nodeType, ctx.props)
-    if (channel && pads) {
+    const multiplexer = multiplexerUnderTest(ctx)
+    if (channel && fields.wayOk === 0) {
+      return [{
+        id: 'probe-scan', tone: 'fault', title: 'A multiplexer on the way does not answer',
+        detail: `Based on the test, opening ${wayList(ctx)} got no reply, so nothing behind it is heard. Check that multiplexer first: its SDA, SCL, power and address jumpers, and the wires on to the next one.`,
+      }]
+    }
+    if (channel && pads && multiplexer && expected !== null && !found.includes(expected)) {
+      return [{
+        id: 'probe-scan', tone: 'fault', title: `The multiplexer does not answer on channel ${channel.channel} of ${hex(channel.muxAddress)}`,
+        detail: `Based on the test, the channel opens but nothing replies at ${hex(expected)}. Check its SDA is on the ${pads.sda} pad and SCL on ${pads.scl}, that it has power, and its address jumpers.`,
+      }]
+    }
+    if (channel && pads && !multiplexer) {
       if (fields.muxOk === 0) {
         return [{
           id: 'probe-scan', tone: 'fault', title: `The multiplexer does not answer at ${hex(channel.muxAddress)}`,
@@ -146,21 +173,23 @@ const I2C_SCAN_PROBE: DebugProbe = {
       }
       if (expected !== null && !found.includes(expected) && addresses(fields.trunk).includes(expected)) {
         return [{
-          id: 'probe-scan', tone: 'fault', title: `The part answers on the main bus, not channel ${channel.channel}`,
-          detail: `Based on the test, ${hex(expected)} answers with every channel shut, so the module is wired to the board’s SDA and SCL. Move its SDA to the multiplexer’s ${pads.sda} pad and SCL to ${pads.scl}.`,
+          id: 'probe-scan', tone: 'fault',
+          title: channel.way.length === 0 ? `The part answers on the main bus, not channel ${channel.channel}` : `The part answers without channel ${channel.channel} open`,
+          detail: channel.way.length === 0
+            ? `Based on the test, ${hex(expected)} answers with every channel shut, so the module is wired to the board’s SDA and SCL. Move its SDA to the multiplexer’s ${pads.sda} pad and SCL to ${pads.scl}.`
+            : `Based on the test, ${hex(expected)} answers with channel ${channel.channel} of ${hex(channel.muxAddress)} shut, so the module is wired ahead of it: to the board’s SDA and SCL, or to a channel on the way. Move its SDA to that multiplexer’s ${pads.sda} pad and SCL to ${pads.scl}.`,
         }]
       }
     }
     if (expected !== null && found.includes(expected)) {
-      const multiplexer = multiplexerUnderTest(ctx)
       return [{
         id: 'probe-scan', tone: 'ok', title: `The part answers at ${hex(expected)}`,
-        detail: channel
+        detail: channel && !multiplexer
           ? `Based on the test, the multiplexer opens channel ${channel.channel} and the part answers there.`
           : `Based on the test, the bus works and the part is where the project looks for it.${multiplexer ? ` ${behindSummary(fields)}` : ''}`,
       }]
     }
-    if (found.length === 0 && channel && pads) {
+    if (found.length === 0 && channel && pads && !multiplexer) {
       return [{
         id: 'probe-scan', tone: 'fault', title: `Nothing answers on channel ${channel.channel}`,
         detail: `Based on the test, the multiplexer opens the channel but no device replies on it. Check the module’s SDA is on the ${pads.sda} pad and SCL on ${pads.scl}, not swapped, and that the module has power.`,
@@ -222,9 +251,21 @@ export const I2C_PROFILE: DebugProfile = {
     const pins = busPins(ctx)
     const pads = channelPads(ctx)
     if (ctx.i2cChannel && pads) {
+      const { way } = ctx.i2cChannel
+      // Each multiplexer from the controller in, then the module on the last one's channel.
+      const chain = [...way, ctx.i2cChannel]
+      const hops = chain.slice(1).map((hop, index) => {
+        const into = i2cMultiplexerChannelPinLabels(chain[index].channel)
+        return `Multiplexer at ${hex(hop.muxAddress)}: SDA to the ${hex(chain[index].muxAddress)} multiplexer’s ${into.sda} pad and SCL to ${into.scl}.`
+      })
+      if (way.length === 0) {
+        hops.unshift(`Multiplexer SDA to ${pinLabel(pins.sda)} and SCL to ${pinLabel(pins.scl)}.`)
+      } else {
+        hops.unshift(`Multiplexer at ${hex(chain[0].muxAddress)}: SDA to ${pinLabel(pins.sda)} and SCL to ${pinLabel(pins.scl)}.`)
+      }
       return [
-        'Unplug power. Disconnect every other I2C module, leaving the multiplexer and this part.',
-        `Multiplexer SDA to ${pinLabel(pins.sda)} and SCL to ${pinLabel(pins.scl)}. Module SDA to the multiplexer’s ${pads.sda} pad and SCL to ${pads.scl}.`,
+        `Unplug power. Disconnect every other I2C module, leaving ${way.length === 0 ? 'the multiplexer' : 'the multiplexers'} and this part.`,
+        `${hops.join(' ')} Module SDA to the ${way.length === 0 ? '' : `${hex(ctx.i2cChannel.muxAddress)} `}multiplexer’s ${pads.sda} pad and SCL to ${pads.scl}.`,
         'Module VCC to the supply the module’s label asks for, GND to GND.',
         `The project opens channel ${ctx.i2cChannel.channel} and expects this part at ${addressLabel(ctx)}.`,
       ]

@@ -9,7 +9,7 @@ import type { StudioNode } from '../graphStore'
 import type { DebugFields } from './debugProtocol'
 import { boardLogicVolts, selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { ROOT_BOARD_NODE_ID } from '../../build/hardware'
-import { i2cMultiplexerAddress, muxChannelRef, resolvesMuxChannel } from '../peripherals/i2cMultiplexer'
+import { i2cMultiplexerAddress, muxChannelPath } from '../peripherals/i2cMultiplexer'
 
 /** How sure a finding is. `fault` only when a reading confirms the problem. */
 export type DebugTone = 'ok' | 'suspect' | 'fault'
@@ -66,11 +66,19 @@ export interface DebugContext {
   i2cChannel?: DebugI2cChannel
 }
 
-/** A part's multiplexer channel: the multiplexer node, its address and the channel. */
-export interface DebugI2cChannel {
+/** One channel of one multiplexer: the multiplexer node, its address and the channel. */
+export interface DebugI2cHop {
   mux: StudioNode
   muxAddress: number
   channel: number
+}
+
+/**
+ * A part's multiplexer channel, and `way`: the channels opened before it,
+ * outermost first, when its multiplexer is itself on another's channel.
+ */
+export interface DebugI2cChannel extends DebugI2cHop {
+  way: DebugI2cHop[]
 }
 
 /**
@@ -146,11 +154,14 @@ function boardNodeFor(node: StudioNode, rootNodes: readonly StudioNode[]): Studi
 
 /** The channel the part is on, when it names one the project's sketch opens. */
 function i2cChannelFor(node: StudioNode, rootNodes: readonly StudioNode[]): DebugI2cChannel | undefined {
-  const ref = muxChannelRef(node.data.properties as Record<string, unknown>)
-  if (!ref || !resolvesMuxChannel(rootNodes, node)) return undefined
-  const mux = rootNodes.find((entry) => entry.id === ref.part)
-  const muxAddress = mux ? i2cMultiplexerAddress(mux.data.properties as Record<string, unknown>) : null
-  return mux && muxAddress !== null ? { mux, muxAddress, channel: ref.channel } : undefined
+  const hops = (muxChannelPath(rootNodes, node) ?? []).map((hop): DebugI2cHop | null => {
+    const mux = rootNodes.find((entry) => entry.id === hop.muxId)
+    const muxAddress = mux ? i2cMultiplexerAddress(mux.data.properties as Record<string, unknown>) : null
+    return mux && muxAddress !== null ? { mux, muxAddress, channel: hop.channel } : null
+  })
+  const own = hops.at(-1)
+  if (!own || hops.some((hop) => hop === null)) return undefined
+  return { ...own, way: hops.slice(0, -1) as DebugI2cHop[] }
 }
 
 export function debugContextFor(node: StudioNode, rootNodes: readonly StudioNode[]): DebugContext {

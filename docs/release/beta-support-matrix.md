@@ -854,6 +854,13 @@ Unless a future row says otherwise, treat the following as experimental:
   the button and LED respond, and the pot sweeps 0 to 1, each with the OLED
   on channel 2 still drawing. Covered by local ESP32 compiles
   (`channel-providers`, `show-channel-providers`).
+  A third row, for a multiplexer behind a multiplexer: a second TCA9548A
+  strapped to 0x71 with its SDA and SCL on the first board's SD3 and SC3,
+  one VL53L0X on the first board's channel 0, another and the OLED on the
+  second board's channels 1 and 2. Confirm both sensors and the OLED work
+  together, and that the Debug node's I2C scan of each sensor and of the
+  second multiplexer reports what is wired. Covered by a local ESP32 compile
+  (`nested`).
 - **ADC Expander (ADS1115, ADS1015).** Every build. Covered by unit
   and codegen tests and by a local ESP32 compile; no chip has been read. The
   bench row needs an ADS1115 board on the I2C bus, powered from 3.3 V, with a

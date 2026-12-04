@@ -16,7 +16,8 @@ import { buildGraphDiagnostics, validateGraph } from '../../../utils/validateGra
 import { VL53L0X_PART_ID } from '../distanceSensor'
 import { BH1750_PART_ID } from '../lightSensor'
 import {
-  i2cMultiplexerAddress, i2cMultiplexerAddressOptions, mayUseI2cMultiplexer, muxChannelIssues, muxChannelUses,
+  i2cMultiplexerAddress, i2cMultiplexerAddressOptions, i2cMultiplexerLinks, mayUseI2cMultiplexer, muxChannelIssues, muxChannelPath,
+  muxChannelUses, sitsBehindMux,
 } from '../i2cMultiplexer'
 
 afterEach(() => resetRegisteredPartsForTests())
@@ -154,9 +155,10 @@ describe('parts on a channel', () => {
     expect(mayUseI2cMultiplexer('PowerSwitchOutput', { partId: EFUSE })).toBe(true)
     // A bare MOSFET board has nothing on the bus.
     expect(mayUseI2cMultiplexer('PowerSwitchOutput', { partId: 'lr7843-mosfet-module' })).toBe(false)
-    // A multiplexer behind a multiplexer stays held; a clock on a channel does not.
+    // A multiplexer behind a multiplexer, and a clock on a channel.
     const nodes = [mux(), mux({ i2cAddress: '0x71', ...on(0) }, 'second'), node('clock', 'RtcModule', on(1))]
-    expect(unresolvedNodes(nodes, { expanderPins: true }).map((entry) => entry.node.id)).toEqual(['second'])
+    expect(mayUseI2cMultiplexer('I2cMultiplexer', {})).toBe(true)
+    expect(unresolvedNodes(nodes, { expanderPins: true })).toEqual([])
   })
 })
 
@@ -208,14 +210,14 @@ describe('the sketch', () => {
   })
 
   it('pulses a wired RESET before the first write and after a refused one', () => {
-    const text = i2cMultiplexerGlobalsCpp([0x70], new Map([[0x70, 27]])).join('\n')
+    const text = i2cMultiplexerGlobalsCpp([0x70], new Map([[0x70, { resetPin: 27, parent: null }]])).join('\n')
     expect(text).toContain('static const uint8_t _muxReset[1] = { 27 };')
     expect(text).toMatch(/digitalWrite\(_muxReset\[i\], LOW\);\s+delayMicroseconds\(2\);\s+digitalWrite\(_muxReset\[i\], HIGH\);\s+_muxOpen\[i\] = 0;/)
     expect(text).toContain('if (_muxOpen[i] == 0xFF) _i2cMuxReset(i);')
     expect(text).toContain('if (Wire.endTransmission() == 0) _muxOpen[i] = want; else _i2cMuxReset(i);')
     // Every chip is wired, so there is no arm for one that is not.
     expect(text).not.toContain('== 0xFF) return;')
-    const mixed = i2cMultiplexerGlobalsCpp([0x71, 0x70], new Map([[0x71, 4]])).join('\n')
+    const mixed = i2cMultiplexerGlobalsCpp([0x71, 0x70], new Map([[0x71, { resetPin: 4, parent: null }]])).join('\n')
     expect(mixed).toContain('static const uint8_t _muxReset[2] = { 0xFF, 4 };')
     expect(mixed).toContain('if (_muxReset[i] == 0xFF) return;')
   })
@@ -388,5 +390,112 @@ describe('validation', () => {
       .filter((issue) => issue.id.includes('i2c-multiplexer'))
     // Whichever generator this graph selects, the finding is the one for it.
     expect(only.map((issue) => issue.id)).toEqual(only.length === 1 ? [only[0].id] : [])
+  })
+})
+
+/**
+ * A multiplexer on channel 2 of the one on the controller's bus, at 0x71 and
+ * naming a pin pair of its own the sketch never reads; a laser on its channel 1.
+ */
+function nestedGraph() {
+  registerParts([tca()], 'downloaded')
+  const nodes = [
+    board(), mux(), mux({ i2cAddress: '0x71', sdaPin: 32, sclPin: 33, ...on(2) }, 'inner'),
+    laser('near', on(1, 'inner')), fill(), out(),
+  ]
+  return { nodes, edges: [edge('near', 'distance', 'fill', 'r'), ledWire] }
+}
+
+describe('a multiplexer behind another', () => {
+  const ids = (nodes: StudioNode[], edges: StudioEdge[]) =>
+    buildGraphDiagnostics(nodes, edges, { selectedFqbn: ESP32 })
+      .filter((issue) => /i2c-multiplexer|part-bus|distance-bus|i2c-address/.test(issue.id)).map((issue) => issue.id)
+
+  it('resolves, with the channels to its parts outermost first', () => {
+    const { nodes, edges } = nestedGraph()
+    expect(muxChannelIssues(nodes)).toEqual([])
+    expect(unresolvedNodes(nodes, { expanderPins: true })).toEqual([])
+    expect(ids(nodes, edges)).toEqual([])
+    const near = nodes.find((entry) => entry.id === 'near')!
+    expect(muxChannelPath(nodes, near)).toEqual([{ muxId: 'mux', channel: 2 }, { muxId: 'inner', channel: 1 }])
+    expect(muxChannelPath(nodes, nodes.find((entry) => entry.id === 'mux')!)).toBeNull()
+    expect(i2cMultiplexerLinks(nodes)).toEqual(new Map([
+      [0x70, { resetPin: null, parent: null }], [0x71, { resetPin: null, parent: { address: 0x70, channel: 2 } }],
+    ]))
+    // The inner chip claims no controller pin.
+    expect(collectPinUses(nodes, ESP32).filter((use) => use.nodeId === 'inner')).toEqual([])
+  })
+
+  it('refuses a loop, and every part behind it', () => {
+    registerParts([tca()], 'downloaded')
+    const nodes = [mux(on(0, 'b'), 'a'), mux({ i2cAddress: '0x71', ...on(0, 'a') }, 'b'), laser('near', on(1, 'a'))]
+    expect(muxChannelIssues(nodes).map((issue) => [issue.id, issue.nodeId])).toEqual([['loop', 'a'], ['loop', 'b'], ['upstream', 'near']])
+    expect(muxChannelIssues([mux(on(0, 'a'), 'a')]).map((issue) => issue.id)).toEqual(['loop'])
+    // Behind a multiplexer whose own channel is gone.
+    const cut = [mux(on(0, 'gone')), laser('near', on(1))]
+    expect(muxChannelIssues(cut).map((issue) => [issue.id, issue.nodeId])).toEqual([['missing', 'mux'], ['upstream', 'near']])
+    expect(ids([board(), ...nodes, fill(), out()], [edge('near', 'distance', 'fill', 'r'), ledWire]))
+      .toEqual(['a-i2c-multiplexer-loop', 'b-i2c-multiplexer-loop', 'near-i2c-multiplexer-upstream'])
+    expect(i2cMultiplexerLinks(nodes).size).toBe(0)
+  })
+
+  it('knows what sits behind a multiplexer, for the Hardware tab', () => {
+    const { nodes } = nestedGraph()
+    expect(sitsBehindMux(nodes, 'inner', 'mux')).toBe(true)
+    expect(sitsBehindMux(nodes, 'near', 'mux')).toBe(true)
+    expect(sitsBehindMux(nodes, 'mux', 'inner')).toBe(false)
+    expect(sitsBehindMux([mux(on(0, 'b'), 'a'), mux(on(0, 'a'), 'b')], 'a', 'c')).toBe(false)
+  })
+
+  it('refuses an address heard on a channel on the way, and two multiplexers on one address', () => {
+    registerParts([muxPart(MUX, 'TCA9548A', [0x70, 0x71, 0x72])], 'downloaded')
+    const wires = [edge('near', 'distance', 'fill', 'r'), edge('way', 'distance', 'fill', 'g'), ledWire]
+    // A laser on channel 2 of the outer chip answers whichever inner channel is open.
+    const onTheWay = [board(), mux(), mux({ i2cAddress: '0x71', ...on(2) }, 'inner'), laser('near', on(1, 'inner')), laser('way', on(2)), fill(), out()]
+    expect(ids(onTheWay, wires)).toEqual(['near-i2c-multiplexer-address-in-front'])
+    expect(buildGraphDiagnostics(onTheWay, wires, { selectedFqbn: ESP32 }).find((issue) => issue.id === 'near-i2c-multiplexer-address-in-front')?.message)
+      .toContain('is on channel 2 of')
+    // On separate branches two lasers are fine, but two multiplexers on 0x71 are not.
+    const branches = [
+      board(), mux(), mux({ i2cAddress: '0x71', ...on(0) }, 'x'), mux({ i2cAddress: '0x71', ...on(1) }, 'y'),
+      laser('near', on(0, 'x')), laser('way', on(0, 'y')), fill(), out(),
+    ]
+    expect(ids(branches, wires)).toEqual(['x-y-i2c-multiplexer-address-reused'])
+    const apart = branches.map((entry) => entry.id === 'y' ? mux({ i2cAddress: '0x72', ...on(1) }, 'y') : entry)
+    expect(ids(apart, wires)).toEqual([])
+    // An inner chip on its parent's own address is heard in front of itself.
+    const same = [board(), mux(), mux(on(2), 'inner'), laser('near', on(1, 'inner')), fill(), out()]
+    expect(ids(same, wires)).toContain('inner-i2c-multiplexer-address-in-front')
+  })
+
+  it('opens the outer channel before the inner chip, on the outer chip\'s pins', () => {
+    const { nodes, edges } = nestedGraph()
+    const cpp = generateCpp(nodes, edges)
+    expect(cpp).toContain('static const uint8_t _muxAddr[2] = { 0x70, 0x71 };')
+    expect(cpp).toContain('static const uint8_t _muxUp[2] = { 0xFF, 0 };')
+    expect(cpp).toContain('static const uint8_t _muxUpCh[2] = { 0, 2 };')
+    expect(cpp).toContain('Wire.begin(25, 26);')
+    expect(cpp).not.toContain('Wire.begin(32, 33);')
+    const loop = cpp.slice(cpp.indexOf('void loop()'))
+    expect(loop.indexOf('_i2cBus(0x71, 1);')).toBeLessThan(loop.indexOf('_vl_near'))
+    // The inner chip is reached through the helper, never opened on its own.
+    expect(cpp).not.toContain('_i2cBus(0x70, 2);')
+  })
+
+  it('walks each chip\'s way in, outermost first, and leaves the flat helper as it was', () => {
+    const links = new Map([
+      [0x72, { resetPin: null, parent: { address: 0x70, channel: 3 } }],
+      [0x70, { resetPin: null, parent: { address: 0x71, channel: 1 } }],
+      [0x71, { resetPin: null, parent: null }],
+    ])
+    const text = i2cMultiplexerGlobalsCpp([0x72], links).join('\n')
+    expect(text).toContain('static const uint8_t _muxAddr[3] = { 0x71, 0x70, 0x72 };')
+    expect(text).toContain('static const uint8_t _muxUp[3] = { 0xFF, 0, 1 };')
+    expect(text).toContain('static const uint8_t _muxUpCh[3] = { 0, 1, 3 };')
+    expect(text).toContain('for (uint8_t at = i, ch = channel; at != 0xFF; ch = _muxUpCh[at], at = _muxUp[at]) wants[at] = (uint8_t)(1 << ch);')
+    expect(text).toContain('if (_muxUp[i] != 0xFF && wants[_muxUp[i]] != (uint8_t)(1 << _muxUpCh[i])) continue;')
+    const flat = i2cMultiplexerGlobalsCpp([0x70, 0x71], new Map([[0x70, { resetPin: null, parent: null }]])).join('\n')
+    expect(flat).not.toMatch(/_muxUp|wants/)
+    expect(flat).toBe(i2cMultiplexerGlobalsCpp([0x70, 0x71]).join('\n'))
   })
 })

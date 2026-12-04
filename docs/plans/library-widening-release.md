@@ -411,7 +411,12 @@ Not done in E3:
 
 Not done in E3, still:
 
-- A multiplexer behind a multiplexer.
+- *(Done since.)* A multiplexer behind a multiplexer. The sketch opens the
+  outer channel first; validation refuses a loop, a part whose way in
+  cannot open, an address heard on a channel on the way, and two
+  multiplexers on one address. The Hardware tab, Build Diagram and Debug
+  scan follow the whole way in. Compile fixture `nested`. Built for ESP32,
+  not run on a board.
 - *(Done since.)* The chip's RESET pad: an optional RESET pin, pulsed
   before the first channel write and after a refused one. Built for ESP32,
   not run on a board.
