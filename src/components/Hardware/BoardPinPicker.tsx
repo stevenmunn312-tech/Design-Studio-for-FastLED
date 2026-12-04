@@ -19,7 +19,7 @@ import {
 } from '../../state/peripherals/gpioExpander'
 import { partById } from '../../build/parts/partCatalogue'
 import {
-  adcChannelRequests, adcChannelUses, adcExpanderChip, adcExpanders,
+  adcChannelRequests, adcChannelUses, adcControllerPinRefusal, adcExpanderChip, adcExpanders, adcInputRefusal,
 } from '../../state/peripherals/adcExpander'
 import styles from './BoardPinPicker.module.css'
 
@@ -95,17 +95,24 @@ export default function BoardPinPicker(props: Props) {
       })
     }
     if (analog) {
-      const taken = new Set(adcChannelUses(nodes).filter((use) => !mine(use)).map((use) => `${use.adcId}:${use.channel}`))
+      // A differential sensor's own other side is not "in use" to it: S+ and S- move together.
+      const taken = new Set(adcChannelUses(nodes).filter((use) => use.nodeId !== props.nodeId || (!mine(use) && !analog.pair))
+        .map((use) => `${use.adcId}:${use.channel}`))
       return adcExpanders(nodes).flatMap((node) => {
         const chip = adcExpanderChip(node.data.properties as Record<string, unknown>)
         return chip ? [{
           id: node.id, label: labelOf(node, chip.device), refused: null,
-          pins: chip.channelLabels.map((label, channel) => ({ label, held: taken.has(`${node.id}:${channel}`), blocked: null })),
+          pins: chip.channelLabels.map((label, channel) => ({
+            label, held: taken.has(`${node.id}:${channel}`),
+            blocked: adcInputRefusal(props.nodeType, consumerProperties, providerKey, node.id, chip, channel, taken),
+          })),
         }] : []
       })
     }
     return []
-  }, [nodes, digital, analog, props.nodeId, providerKey])
+  }, [nodes, digital, analog, props.nodeId, props.nodeType, consumerProperties, providerKey])
+  // A line only an ADC pair reads (a differential sensor's S+ and S-) has no controller pin to fall back to.
+  const controllerRefused = adcControllerPinRefusal(props.nodeType, consumerProperties, providerKey)
 
   const onProvider = isPartPinRef(saved) ? providers.find((provider) => provider.id === saved.part) : undefined
   // A pin on another part that is not one this line can sit on (a reference a
@@ -118,7 +125,11 @@ export default function BoardPinPicker(props: Props) {
       </div>
     )
   }
-  if (providers.length === 0) return <BoardGpioPicker {...props} />
+  if (providers.length === 0) {
+    return controllerRefused
+      ? <div className={styles.field}><span className={styles.warning}>Reads across two inputs of an ADC board: add one (an ADS1115) to this board.</span></div>
+      : <BoardGpioPicker {...props} />
+  }
 
   const firstFree = (provider: PinProvider) => provider.pins.findIndex((pin) => !pin.held && !pin.blocked)
   const toBoard = () => {
@@ -144,7 +155,7 @@ export default function BoardPinPicker(props: Props) {
           if (pin >= 0) props.onChange({ part: provider.id, pin })
         }}
       >
-        <option value="">Controller pin</option>
+        <option value="" disabled={!!controllerRefused}>Controller pin{controllerRefused ? ` (${controllerRefused})` : ''}</option>
         {providers.map((provider) => {
           const full = firstFree(provider) < 0
           return (
@@ -168,7 +179,7 @@ export default function BoardPinPicker(props: Props) {
             </option>
           ))}
         </select>
-      ) : <BoardGpioPicker {...props} />}
+      ) : controllerRefused ? null : <BoardGpioPicker {...props} />}
     </div>
   )
 }

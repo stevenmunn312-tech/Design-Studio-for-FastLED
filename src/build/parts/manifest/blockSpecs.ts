@@ -330,11 +330,13 @@ export const PART_BLOCK_SPECS = {
   analogSensor: obj({
     unit: str({ nonEmpty: true, maxLength: 8 }),
     supplyVolts: positive(),
-    adcRange: obj({ minVolts: num({ min: 0 }), maxVolts: num({ min: 0, max: 5.5 }) }),
-    curve: arr(obj({ volts: num({ min: 0, max: 5.5 }), value: num() }), 2, 16),
+    // Below 0 only for a differential part; `analogSensorSpecIssue` holds the rest.
+    adcRange: obj({ minVolts: num({ min: -5.5, max: 5.5 }), maxVolts: num({ min: -5.5, max: 5.5 }) }),
+    curve: arr(obj({ volts: num({ min: -5.5, max: 5.5 }), value: num() }), 2, 16),
     outputMin: num(),
     outputMax: num(),
     decimals: opt(int(0, 4)),
+    differential: opt(bool()),
   }),
   motionSensor: obj({
     activeLevel: oneOf('high', 'low'),

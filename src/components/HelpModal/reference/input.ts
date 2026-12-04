@@ -405,7 +405,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     outputs: {
       value: 'The reading in the part’s unit, run through its calibration curve and held between its minimum and maximum.',
     },
-    propertyNote: 'Pin must be analogue-capable. Everything else (supply, voltage range, curve, unit) comes from the part. The preview slider stands in for the pin voltage across the part’s range.',
+    propertyNote: 'Pin must be analogue-capable. Everything else (supply, voltage range, curve, unit) comes from the part. The preview slider stands in for the pin voltage across the part’s range. A differential part (a load cell’s bridge, a current shunt) has two signal pads, S+ and S-, and its voltage can go below zero: it needs an ADC board such as an ADS1115, with S+ and S- on one of its input pairs (A0 and A1, A0 and A3, A1 and A3, or A2 and A3). The ADC picks the gain that suits the part.',
     example: example({
       featured: 'AnalogSensorInput',
       title: 'A glow that follows the sensor',

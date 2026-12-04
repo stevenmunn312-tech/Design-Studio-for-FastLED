@@ -148,6 +148,7 @@ import {
   formatLightSensorAddress, lightSensorAddress, lightSensorAddressOptions, lightSensorDevice, lightSensorTransport,
 } from '../state/peripherals/lightSensor'
 import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from '../state/peripherals/analogSensor'
+import type { AdcExpanderChip } from '../build/parts/manifest/adcExpanderBlock'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorSpec } from '../state/peripherals/digitalSensor'
 import {
   PWM_LOAD_SUPPLY_PROPERTY, PWM_STRIPS_PROPERTY, PWM_STRIP_NODE_TYPES, benchPwmStrips, benchStripDraws, pwmStripIssues, pwmStrips,
@@ -3708,7 +3709,18 @@ function i2cBusValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
     || node.data.nodeType === ANALOG_SENSOR_NODE_TYPE)) {
     const props = sensor.data.properties as Record<string, unknown>
     const digital = sensor.data.nodeType === DIGITAL_SENSOR_NODE_TYPE
-    if ((digital ? digitalSensorSpec(props.partId) : analogSensorSpec(props.partId)) !== null) continue
+    const spec = digital ? digitalSensorSpec(props.partId) : analogSensorSpec(props.partId)
+    // A differential sensor is read across two ADC inputs; a controller pin reads one against ground.
+    if (spec && !digital && analogSensorSpec(props.partId)?.differential && !isPartPinRef(props.pin)) {
+      issues.push({
+        id: `${sensor.id}-differential-pin`, severity: 'error', category: 'pins',
+        title: `${nodeLabel(sensor)} needs an external ADC`,
+        message: `${nodeLabel(sensor)} puts out the voltage between its S+ and S- pads, which can go below zero. A controller's analog pin reads one pad against ground, so it cannot read this part.`,
+        fix: 'Add an ADC board (an ADS1115) and wire S+ and S- to one of its input pairs in the Hardware tab.',
+        nodeIds: [sensor.id], nodeLabel: nodeLabel(sensor), propertyKey: 'pin',
+      })
+    }
+    if (spec !== null) continue
     // A named id this version lacks is reported once, by the unknown-part rule.
     if (unknownPartId(sensor.data.nodeType, props) !== null) continue
     issues.push({
@@ -3843,7 +3855,7 @@ function analogSensorRangeIssues(nodes: StudioNode[], fqbn: string): GraphDiagno
   for (const sensor of nodes.filter((node) => node.data.nodeType === ANALOG_SENSOR_NODE_TYPE)) {
     const props = sensor.data.properties as Record<string, unknown>
     const spec = analogSensorSpec(props.partId)
-    if (!spec || isPartPinRef(props.pin) || spec.adcRange.maxVolts <= ADC_REFERENCE_VOLTS_3V3) continue
+    if (!spec || spec.differential || isPartPinRef(props.pin) || spec.adcRange.maxVolts <= ADC_REFERENCE_VOLTS_3V3) continue
     issues.push({
       id: `${sensor.id}-adc-range`, severity: 'warning', category: 'pins',
       title: 'Analog sensor can output more than the pin accepts',
@@ -4081,6 +4093,12 @@ function muxChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
  * deploy gate and Graph Health (state/peripherals/adcExpander.ts), as the
  * pins on a GPIO expander are below.
  */
+/** An ADC's input pairs for a message: "A0 and A1, A0 and A3, ..." (S+ first). */
+function pairList(chip: AdcExpanderChip | null): string {
+  if (!chip) return 'none this version knows'
+  return chip.differentialPairs.map(([positive, negative]) => `${chip.channelLabels[positive]} and ${chip.channelLabels[negative]}`).join(', ')
+}
+
 function adcChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   const uses = adcChannelUses(nodes)
   if (uses.length === 0) return []
@@ -4108,6 +4126,11 @@ function adcChannelValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
         title: `${issue.nodeIds.map(name).join(' and ')} share ${input}`,
         message: `Both are wired to ${input} of ${name(issue.adcId)}. An input carries one part.`,
         fix: 'Move one of them to a free input.',
+      },
+      pair: {
+        title: `${part}'s S+ and S- are not an input pair`,
+        message: `${part} reads the voltage between its S+ and S- pads, which ${name(issue.adcId)} measures only across one of its input pairs: ${pairList(chip)}.`,
+        fix: 'Choose S+ and S- from one of those pairs in the Hardware tab.',
       },
     }
     return {

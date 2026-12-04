@@ -1,6 +1,6 @@
 import type { StudioNode } from '../../state/graphStore'
 import {
-  ADC_EXPANDER_NODE_TYPE, adcConvertedChannels, adcExpanderAddress, adcExpanderChip, adcExpanderRailVolts, adcExpanders,
+  ADC_EXPANDER_NODE_TYPE, adcConversions, adcExpanderAddress, adcExpanderChip, adcExpanderRailVolts, adcExpanders,
 } from '../../state/peripherals/adcExpander'
 import {
   GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders, keypadExpanderId,
@@ -51,9 +51,10 @@ export function adcExpanderEmitsFor(
   return adcs.flatMap((adc) => {
     const chip = adcExpanderChip(props(adc))
     const address = adcExpanderAddress(props(adc))
-    const channels = adcConvertedChannels(users, adc.id)
-    if (!chip || address === null || channels.length === 0) return []
-    return [{ ...onBus(nodes, adc), id: safeId(adc.id), device: chip.device, address, railVolts: adcExpanderRailVolts(nodes, adc), channels }]
+    const railVolts = adcExpanderRailVolts(nodes, adc)
+    const conversions = adcConversions(users, adc.id, railVolts)
+    if (!chip || address === null || conversions.length === 0) return []
+    return [{ ...onBus(nodes, adc), id: safeId(adc.id), device: chip.device, address, railVolts, conversions }]
   })
 }
 

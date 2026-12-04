@@ -351,7 +351,15 @@ Not done in E2:
 - *(Done since.)* Joystick axes. `_joyAxis` takes a level from 0 to 1, so an
   axis reads the same from a controller pin or an ADC channel, and the two
   axes need not be on the same one. The switch is in `EXPANDER_CONSUMERS`.
-- Differential inputs, the programmable gain and the alert pin.
+- *(Done since.)* Differential inputs and the programmable gain. A part
+  whose `analogSensor` block says `differential` (format 2) has S+ and S-
+  pads, read across one of the chip's input pairs (A0-A1, A0-A3, A1-A3,
+  A2-A3) and never by a controller pin; its range and curve may go below
+  0 V. Every conversion takes the narrowest gain that holds what its input
+  must read: the whole rail for a pot, a joystick or a light sensor, the
+  part's span for an analog sensor, so a 20 mV bridge reads at +/-0.256 V.
+  There is no gain setting.
+- The alert pin: the sketch polls, so it has no use for one.
 - The Debug node's analog probe reads a controller pin only.
 - Nothing is bench verified.
 

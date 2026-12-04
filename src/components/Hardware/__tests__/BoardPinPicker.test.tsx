@@ -235,3 +235,47 @@ describe('a line coming back from a GPIO expander', () => {
     }
   })
 })
+
+describe('a differential sensor on an ADC board', () => {
+  it('offers S+ only inputs with a free partner, S- only partners, and no controller pin', async () => {
+    const { PART_CATALOGUE, registerParts, resetRegisteredPartsForTests } = await import('../../../build/parts/partCatalogue')
+    const { PART_MANIFEST_VERSION } = await import('../../../build/parts/manifest/vocabulary')
+    registerParts([{
+      manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId: 'test-ads', label: 'Test ADS board',
+      partTypes: ['AdcExpander'], categories: [], verification: 'reviewed',
+      sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+      dimensionsMm: { width: 18, height: 28 }, pinLabelsLeftToRight: ['VDD', 'GND', 'SCL', 'SDA'], supplyRail: 'v3v3',
+      adcExpander: { device: 'ADS1115', i2cAddresses: [0x48], defaultI2cAddress: 0x48 },
+    } as never], 'downloaded')
+    PART_CATALOGUE['test-bridge'] = {
+      partId: 'test-bridge', label: 'Test bridge', dimensionsMm: { width: 20, height: 40 },
+      analogSensor: {
+        unit: 'kg', supplyVolts: 3.3, adcRange: { minVolts: -0.02, maxVolts: 0.02 },
+        curve: [{ volts: -0.02, value: -10 }, { volts: 0.02, value: 10 }], outputMin: -10, outputMax: 10, differential: true,
+      },
+    }
+    try {
+      const cell = node('cell', 'AnalogSensorInput', { partId: 'test-bridge', pin: { part: 'adc', pin: 0 }, negPin: { part: 'adc', pin: 1 } })
+      useGraphStore.setState({
+        nodes: [node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }), node('adc', 'AdcExpander', { partId: 'test-ads' }), cell],
+        edges: [], activeGraphId: ROOT_GRAPH_ID,
+      })
+      useUploadStore.setState({ selectedFqbn: 'esp32:esp32:esp32' })
+      render(<HardwarePartBody nodeId="cell" nodeType="AnalogSensorInput" />)
+      const plus = screen.getByRole('combobox', { name: 'S+ input' })
+      expect([...plus.querySelectorAll('option')].map((option) => [option.textContent, option.disabled]))
+        .toEqual([['A0', false], ['A1', false], ['A2', false], ['A3 (no free S- input pairs with it)', true]])
+      const minus = screen.getByRole('combobox', { name: 'S- input' })
+      expect([...minus.querySelectorAll('option')].filter((option) => !option.disabled).map((option) => option.textContent)).toEqual(['A1', 'A3'])
+      const wiredTo = screen.getByRole('combobox', { name: 'S+ input wired to' })
+      expect(wiredTo.querySelector('option[value=""]')).toMatchObject({ disabled: true, textContent: 'Controller pin (needs an ADC input pair)' })
+      // S+ to A2 takes S- to A3, A2's only partner.
+      act(() => { fireEvent.change(plus, { target: { value: '2' } }) })
+      const saved = useGraphStore.getState().nodes.find((entry) => entry.id === 'cell')!.data.properties
+      expect(saved).toMatchObject({ pin: { part: 'adc', pin: 2 }, negPin: { part: 'adc', pin: 3 } })
+    } finally {
+      delete PART_CATALOGUE['test-bridge']
+      resetRegisteredPartsForTests()
+    }
+  })
+})

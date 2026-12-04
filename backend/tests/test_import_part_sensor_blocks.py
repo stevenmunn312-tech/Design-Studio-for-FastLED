@@ -79,7 +79,20 @@ def test_a_valid_analog_block_is_carried_through(importer):
     {"curve": [{"volts": 0, "value": 0}, {"volts": 1, "value": 1e12}]},
     {"outputMax": 0},
     {"decimals": 9},
+    {"differential": "yes"},
+    # Below 0 V only for a differential part.
+    {"adcRange": {"minVolts": -1, "maxVolts": 1}},
+    {"curve": [{"volts": -1, "value": 0}, {"volts": 1, "value": 5}]},
+    {"differential": True, "adcRange": {"minVolts": -6, "maxVolts": 1}},
 ])
 def test_an_analog_block_that_breaks_a_rule_is_refused(importer, change, capsys):
     assert importer.analog_sensor_block("p", {**ANALOG, **change}) is None
     assert "analogSensor block" in capsys.readouterr().err
+
+
+def test_a_differential_block_may_go_below_zero_and_needs_format_2(importer):
+    bridge = {**ANALOG, "differential": True, "adcRange": {"minVolts": -0.02, "maxVolts": 0.02},
+              "curve": [{"volts": -0.02, "value": -10}, {"volts": 0.02, "value": 10}], "outputMin": -10, "outputMax": 10}
+    assert importer.analog_sensor_block("p", bridge) == bridge
+    assert importer.required_manifest_version({"analogSensor": bridge}) == 2
+    assert importer.required_manifest_version({"analogSensor": {**bridge, "differential": False}}) == 1

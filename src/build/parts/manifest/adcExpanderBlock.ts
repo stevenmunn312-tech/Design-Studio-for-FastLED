@@ -15,16 +15,27 @@ export interface AdcExpanderChip {
    * rate: a conversion is then over well inside one frame.
    */
   fastestRateBits: number
+  /**
+   * The inputs the chip can read one against another, as [positive,
+   * negative], in the order of their MUX codes (config register bits 14:12).
+   */
+  differentialPairs: readonly (readonly [number, number])[]
+  /** Each gain's full-scale range in volts, by its PGA bits (config register bits 11:9). */
+  fullScaleVolts: readonly number[]
 }
 
 const INPUTS = ['A0', 'A1', 'A2', 'A3'] as const
 const ADDRESSES = [0x48, 0x49, 0x4a, 0x4b] as const
+// MUX 000 to 011: A0-A1, A0-A3, A1-A3, A2-A3. 100 to 111 are A0 to A3 against GND.
+const ADS_PAIRS = [[0, 1], [0, 3], [1, 3], [2, 3]] as const
+// PGA 000 to 101: +/-6.144 V down to +/-0.256 V.
+const ADS_FULL_SCALE = [6.144, 4.096, 2.048, 1.024, 0.512, 0.256] as const
 
 export const ADC_EXPANDER_CHIPS = {
   // 16 bits, 860 samples a second at most.
-  ADS1115: { channels: 4, channelLabels: INPUTS, addresses: ADDRESSES, fastestRateBits: 7 },
+  ADS1115: { channels: 4, channelLabels: INPUTS, addresses: ADDRESSES, fastestRateBits: 7, differentialPairs: ADS_PAIRS, fullScaleVolts: ADS_FULL_SCALE },
   // The 12-bit part: the same registers, its result left-aligned in the same 16 bits.
-  ADS1015: { channels: 4, channelLabels: INPUTS, addresses: ADDRESSES, fastestRateBits: 7 },
+  ADS1015: { channels: 4, channelLabels: INPUTS, addresses: ADDRESSES, fastestRateBits: 7, differentialPairs: ADS_PAIRS, fullScaleVolts: ADS_FULL_SCALE },
 } as const satisfies Record<string, AdcExpanderChip>
 
 export type AdcExpanderDevice = keyof typeof ADC_EXPANDER_CHIPS

@@ -23,6 +23,8 @@ import { usesOffBoardI2cBus } from '../../../build/parts/partReferences'
 import DataLanesSection from './DataLanesSection'
 import { buttonBoardPin, normalizeButtonBankEntries } from '../../../state/player/buttonBank'
 import { buttonRowExpanderKey } from '../../../state/peripherals/gpioExpander'
+import { ADC_NEGATIVE_PIN_KEY, adcPinUpdates } from '../../../state/peripherals/adcExpander'
+import { ANALOG_SENSOR_NODE_TYPE, analogSensorIsDifferential } from '../../../state/peripherals/analogSensor'
 import { buttonRead, buttonRowPullupApplies } from '../../../state/peripherals/button'
 import { partPinLabelForProperty, partRenderSrc } from '../../../build/parts/partCatalogue'
 import { i2sAudioStage } from '../../../state/audio/audioOutput'
@@ -169,7 +171,7 @@ function hardwareFieldLabel(
   const printed = partPinLabelForProperty(String(properties.partId ?? ''), key)
   if (printed) return printed
   if (declared) return declared
-  const known = propertyLabel(nodeType, key)
+  const known = propertyLabel(nodeType, key, properties)
   if (known !== key) return known
   const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
   return words.charAt(0).toUpperCase() + words.slice(1)
@@ -183,6 +185,7 @@ function sliderStep(nodeType: string, key: string): number {
 
 export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Props) {
   const updateNodeProperty = useGraphStore((s) => s.updateNodeProperty)
+  const updateNodeProperties = useGraphStore((s) => s.updateNodeProperties)
   const removeButtonBankEntry = useGraphStore((s) => s.removeButtonBankEntry)
   const savedProps = useNodeProperties(nodeId, 'root')
   usePartCatalogueVersion()
@@ -209,6 +212,8 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
   const pinKeys = [...new Set([
     ...Object.keys(props).filter((key) => isGpioPinProperty(nodeType, key)),
     ...declaredFields.filter((field) => field.kind === 'pin').map((field) => field.key),
+    // A differential sensor's S- is an ADC input, never a GPIO property.
+    ...(nodeType === ANALOG_SENSOR_NODE_TYPE && analogSensorIsDifferential(props.partId) ? [ADC_NEGATIVE_PIN_KEY] : []),
   ])].filter((key) => isPropertyEnabled(nodeType, key, props))
   // A part's bus is a choice once it may sit on a multiplexer, or already names another bus.
   const hasMultiplexer = useGraphStore((s) => i2cMultiplexers(rootGraphNodes(s)).length > 0)
@@ -339,7 +344,12 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
                   min={meta?.control === 'slider' ? meta.min : 0}
                   max={meta?.control === 'slider' ? meta.max : 255}
                   ariaLabel={label}
-                  onChange={(next) => updateNodeProperty(nodeId, key, next)}
+                  onChange={(next) => {
+                    // S+ moved onto an ADC takes its S- along (adcPinUpdates).
+                    const nodes = rootGraphNodes(useGraphStore.getState())
+                    const self = nodes.find((entry) => entry.id === nodeId)
+                    if (self) updateNodeProperties(nodeId, adcPinUpdates(nodes, self, key, next))
+                  }}
                 />
               </label>
             )

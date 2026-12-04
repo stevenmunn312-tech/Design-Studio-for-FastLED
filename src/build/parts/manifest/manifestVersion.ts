@@ -70,6 +70,10 @@ export function requiredManifestVersion(manifest: Record<string, unknown>): Requ
   if (isObject(panel) && panel.round === true) {
     return { version: 2, reason: 'tftPanel.round: earlier versions lay every panel out as a rectangle' }
   }
+  const analog = manifest.analogSensor
+  if (isObject(analog) && analog.differential === true) {
+    return { version: 2, reason: 'analogSensor.differential: earlier versions read every analog sensor against ground' }
+  }
   if (manifest.i2cMultiplexer !== undefined) {
     return { version: 2, reason: 'i2cMultiplexer: earlier versions have no part type for it' }
   }

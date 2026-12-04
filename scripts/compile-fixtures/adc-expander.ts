@@ -1,6 +1,7 @@
 /**
- * Generate the sketches used by the external ADC compile gate: two knobs on an
- * ADS1115 beside one on a controller pin, and a joystick with its axes on the
+ * Generate the sketches used by the external ADC compile gate: a knob, a
+ * low-output sensor and a differential bridge on an ADS1115, each at its own
+ * gain, beside a knob on a controller pin; and a joystick with its axes on the
  * ADC and its switch on an MCP23017, beside a touch module and an encoder's
  * switch on the same expander.
  *
@@ -29,6 +30,26 @@ registerParts([{
   sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
   dimensionsMm: { width: 25, height: 30 }, pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'], supplyRail: 'v3v3',
   gpioExpander: { device: 'MCP23017', i2cAddresses: [0x20, 0x21], defaultI2cAddress: 0x20 },
+} as PartManifest, {
+  // Tops out at 1 V, so it reads at +/-1.024 V.
+  manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId: 'fixture-low-sensor', label: 'Fixture low-output sensor',
+  partTypes: ['AnalogSensorInput'], categories: [], verification: 'reviewed',
+  sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+  dimensionsMm: { width: 20, height: 20 }, pinLabelsLeftToRight: ['VCC', 'GND', 'OUT'],
+  analogSensor: {
+    unit: 'C', supplyVolts: 3.3, adcRange: { minVolts: 0, maxVolts: 3.3 },
+    curve: [{ volts: 0.1, value: -40 }, { volts: 1, value: 50 }], outputMin: -40, outputMax: 50,
+  },
+} as PartManifest, {
+  // A +/-20 mV bridge across S+ and S-, read at +/-0.256 V.
+  manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId: 'fixture-bridge', label: 'Fixture load cell bridge',
+  partTypes: ['AnalogSensorInput'], categories: [], verification: 'reviewed',
+  sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+  dimensionsMm: { width: 20, height: 40 }, pinLabelsLeftToRight: ['E+', 'E-', 'S+', 'S-'],
+  analogSensor: {
+    unit: 'kg', supplyVolts: 3.3, adcRange: { minVolts: -0.02, maxVolts: 0.02 },
+    curve: [{ volts: -0.02, value: -10 }, { volts: 0.02, value: 10 }], outputMin: -10, outputMax: 10, differential: true,
+  },
 } as PartManifest], 'downloaded')
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
@@ -46,20 +67,27 @@ function node(id: string, nodeType: string, properties: Record<string, unknown> 
 const edge = (id: string, source: string, sourceHandle: string, target: string, targetHandle: string) =>
   ({ id, source, sourceHandle, target, targetHandle }) as StudioEdge
 
+const lit = node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 })
+lit.data.exposedInputs = ['brightness']
 const source = generateCpp([
   node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
   node('adc', 'AdcExpander', { partId: 'fixture-ads1115', i2cAddress: '0x49', sdaPin: 21, sclPin: 22 }),
   node('red', 'PotInput', { pin: { part: 'adc', pin: 0 } }),
-  node('green', 'PotInput', { pin: { part: 'adc', pin: 3 } }),
+  node('warm', 'AnalogSensorInput', { partId: 'fixture-low-sensor', pin: { part: 'adc', pin: 1 } }),
+  node('cell', 'AnalogSensorInput', { partId: 'fixture-bridge', pin: { part: 'adc', pin: 2 }, negPin: { part: 'adc', pin: 3 } }),
   node('blue', 'PotInput', { pin: 34 }),
-  node('fill', 'SolidColor'), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+  node('fill', 'SolidColor'), lit,
 ], [
-  edge('r', 'red', 'value', 'fill', 'r'), edge('g', 'green', 'value', 'fill', 'g'), edge('b', 'blue', 'value', 'fill', 'b'),
-  edge('frame', 'fill', 'frame', 'out', 'frame'),
+  edge('r', 'red', 'value', 'fill', 'r'), edge('g', 'cell', 'value', 'fill', 'g'), edge('b', 'blue', 'value', 'fill', 'b'),
+  edge('w', 'warm', 'value', 'out', 'brightness'), edge('frame', 'fill', 'frame', 'out', 'frame'),
 ])
 
 for (const expected of [
-  'static const uint8_t _adcChannels_adc[2] = { 0, 3 };', '_adsStart(0x49, ', '_adcLevel_adc(0)', '_adcLevel_adc(3)',
+  'static const uint8_t _adcChannels_adc[3] = { 0, 1, 2 };',
+  // A0 and A1 against GND at +/-4.096 and +/-1.024 V; A2 against A3 at +/-0.256 V.
+  'static const uint8_t _adcConfig_adc[3] = { 0xC3, 0xD7, 0xBB };',
+  'static const float _adcOffset_adc[3] = { 0.0f, 0.0f, 0.5f };',
+  '_adsStart(0x49, _adcConfig_adc[_adcAt_adc], 7)', '_adcLevel_adc(0)', '_adcLevel_adc(1)', '_adcLevel_adc(2)',
   'analogRead(34)', '  _adcPoll_adc();', 'Wire.begin(',
 ]) {
   if (!source.includes(expected)) throw new Error(`ads1115: missing ${expected}`)

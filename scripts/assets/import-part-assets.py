@@ -150,6 +150,9 @@ def required_manifest_version(manifest: dict) -> int:
     panel = manifest.get("tftPanel")
     if isinstance(panel, dict) and panel.get("round") is True:
         return 2
+    analog = manifest.get("analogSensor")
+    if isinstance(analog, dict) and analog.get("differential") is True:
+        return 2
     if "touchElectrode" in manifest or "pwmLedLoad" in manifest or "dmxFixture" in manifest or "gpioExpander" in manifest or "adcExpander" in manifest or "i2cMultiplexer" in manifest:
         return 2
     distance = manifest.get("distanceSensor")
@@ -757,13 +760,20 @@ def analog_sensor_issue(block) -> str | None:
     supply = block.get("supplyVolts")
     if not (_is_number(supply) and 0 < supply <= 12):
         return "supplyVolts must be above 0 and at most 12"
+    differential = block.get("differential")
+    if differential is not None and not isinstance(differential, bool):
+        return "differential must be true or false"
+    # A differential signal is one pad against another, so it may go negative.
+    lowest = -5.5 if differential else 0
     adc = block.get("adcRange")
     if (not isinstance(adc, dict) or not _is_number(adc.get("minVolts")) or not _is_number(adc.get("maxVolts"))
-            or adc["minVolts"] < 0 or not adc["maxVolts"] > adc["minVolts"] or adc["maxVolts"] > 5.5):
-        return "adcRange needs 0 <= minVolts < maxVolts <= 5.5"
+            or adc["minVolts"] < lowest or not adc["maxVolts"] > adc["minVolts"] or adc["maxVolts"] > 5.5):
+        return f"adcRange needs {lowest:g} <= minVolts < maxVolts <= 5.5"
     curve = calibration_curve_issue(block.get("curve"))
     if curve:
         return f"curve {curve}"
+    if any(point["volts"] < lowest or point["volts"] > 5.5 for point in block["curve"]):
+        return f"curve volts must lie from {lowest:g} to 5.5"
     low, high = block.get("outputMin"), block.get("outputMax")
     if not (_is_number(low) and _is_number(high) and high > low and abs(low) <= 1_000_000 and abs(high) <= 1_000_000):
         return "outputMin and outputMax must be finite with outputMin below outputMax"
@@ -788,6 +798,8 @@ def analog_sensor_block(part_id: str, block) -> dict | None:
     }
     if block.get("decimals") is not None:
         out["decimals"] = block["decimals"]
+    if block.get("differential") is True:
+        out["differential"] = True
     return out
 
 

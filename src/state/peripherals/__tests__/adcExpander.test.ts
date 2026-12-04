@@ -9,13 +9,16 @@ import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
 import { unresolvedNodes } from '../../../build/parts/partResolution'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { peripheralPowerNet } from '../../../components/BuildDiagram/physicalDiagramLayout'
-import { adcExpanderEmission } from '../../../codegen/peripherals/adcExpanderCpp'
+import { adcExpanderEmission, gainFor } from '../../../codegen/peripherals/adcExpanderCpp'
 import type { StudioEdge, StudioNode } from '../../graphStore'
 import { libraryDefaults, NODE_LIBRARY } from '../../nodeLibrary'
 import { buildGraphDiagnostics, validateGraph } from '../../../utils/validateGraph'
 import {
-  adcChannelIssues, adcChannelUses, adcConvertedChannels, adcExpanderAddress, adcExpanderAddressOptions, adcExpanderRailVolts, adcRailIssues,
+  adcChannelIssues, adcChannelUses, adcControllerPinRefusal, adcConversions, adcExpanderAddress, adcExpanderAddressOptions,
+  adcExpanderRailVolts, adcInputRefusal, adcPinUpdates, adcRailIssues, type AdcConversion,
 } from '../adcExpander'
+import { ADC_EXPANDER_CHIPS } from '../../../build/parts/manifest/adcExpanderBlock'
+import { analogSensorSpecIssue } from '../analogSensor'
 import { TEST_SOIL_ID, registerSensorFixtures, unregisterSensorFixtures } from './sensorFixtures'
 
 beforeEach(() => registerSensorFixtures())
@@ -108,7 +111,7 @@ describe('channels on an ADC', () => {
     registerParts([adsPart()], 'downloaded')
     const { nodes } = graph()
     expect(adcChannelUses(nodes).map((use) => [use.nodeId, use.key, use.channel])).toEqual([['knob', 'pin', 0], ['soil', 'pin', 2]])
-    expect(adcConvertedChannels(nodes, 'adc')).toEqual([0, 2])
+    expect(adcConversions(nodes, 'adc', 3.3).map((conversion) => conversion.channel)).toEqual([0, 2])
     expect(adcChannelIssues(nodes)).toEqual([])
     expect(unresolvedNodes(nodes, { expanderPins: true })).toEqual([])
     expect(unresolvedNodes(nodes).map((entry) => entry.node.id)).toEqual(['knob', 'soil'])
@@ -136,8 +139,12 @@ describe('the sketch', () => {
     const cpp = generateCpp(nodes, edges)
     expect(cpp).toContain('#include <Wire.h>')
     expect(cpp).toContain('static const uint8_t _adcChannels_adc[2] = { 0, 2 };')
-    // +/-4.096 V (PGA bits 1) takes the 3.3 V rail.
-    expect(cpp).toContain('_adsStart(0x48, _adcChannels_adc[_adcAt_adc], 1, 7)')
+    // +/-4.096 V (PGA bits 1) takes the 3.3 V rail, and the probe's 2.8 V top:
+    // A0 against GND is MUX 100, A2 is MUX 110.
+    expect(cpp).toContain('static const uint8_t _adcConfig_adc[2] = { 0xC3, 0xE3 };')
+    expect(cpp).toContain('_adsStart(0x48, _adcConfig_adc[_adcAt_adc], 7)')
+    // One gain for both, so one scale, written once.
+    expect(cpp).not.toContain('_adcScale_adc')
     expect(cpp).toContain('_adcAt_adc = (uint8_t)((_adcAt_adc + 1) % 2);')
     expect(cpp).toContain('_adcLevel_adc(0)')
     expect(cpp).toContain('float _asPin_soil = _adcLevel_adc(2);')
@@ -149,8 +156,10 @@ describe('the sketch', () => {
     expect(cpp.split('static bool _adsStart(').length - 1).toBe(1)
   })
 
+  const grounded = (channel: number, needVolts: number): AdcConversion => ({ channel, negChannel: null, needVolts, span: null })
+
   it('reports counts as a level of the rail, held to 0 to 1', () => {
-    const { globals } = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x49, railVolts: 3.3, channels: [3] })
+    const { globals } = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x49, railVolts: 3.3, conversions: [grounded(3, 3.3)] })
     const text = globals.join('\n')
     // 4.096 V over 32768 counts, over 3.3 V.
     expect(text).toContain('constrain((float)counts * 0.000037879f, 0.0f, 1.0f)')
@@ -158,9 +167,22 @@ describe('the sketch', () => {
     // One channel never steps on.
     expect(text).not.toContain('% 1')
     // On 5 V: +/-6.144 V (PGA bits 0), 6.144 V over 32768 counts, over 5 V.
-    const five = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x49, railVolts: 5, channels: [3] }).globals.join('\n')
+    const five = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x49, railVolts: 5, conversions: [grounded(3, 5)] }).globals.join('\n')
     expect(five).toContain('constrain((float)counts * 0.0000375f, 0.0f, 1.0f)')
-    expect(five).toContain('_adsStart(0x49, _adcChannels_x[_adcAt_x], 0, ')
+    // A3 against GND (MUX 111), PGA 000, single-shot: one conversion, so a literal.
+    expect(five).toContain('_adsStart(0x49, 0xF1, 7)')
+    expect(five).not.toContain('_adcConfig_x')
+  })
+
+  it('takes the narrowest gain that holds what an input must read', () => {
+    const ranges = ADC_EXPANDER_CHIPS.ADS1115.fullScaleVolts
+    expect([5, 3.3, 2.8, 2, 1.024, 0.3, 0.02, 9].map((volts) => gainFor(ranges, volts).pgaBits)).toEqual([0, 1, 1, 2, 3, 4, 5, 0])
+    // A sensor topping out at 1 V reads at +/-1.024 V, four times finer than the rail's range,
+    // and still reports a level of the rail.
+    const fine = adcExpanderEmission({ id: 'x', device: 'ADS1115', address: 0x48, railVolts: 3.3, conversions: [grounded(0, 3.3), grounded(1, 1)] }).globals.join('\n')
+    expect(fine).toContain('static const uint8_t _adcConfig_x[2] = { 0xC3, 0xD7 };')
+    expect(fine).toContain('static const float _adcScale_x[2] = { 0.000037879f, 0.00000947f };')
+    expect(fine).toContain('constrain((float)counts * _adcScale_x[_adcAt_x], 0.0f, 1.0f)')
   })
 
   it('carries no ADC code while nothing is wired to one', () => {
@@ -216,7 +238,8 @@ describe('the ADC rail', () => {
     expect(peripheralPowerNet(adcItem)).toBe('v5')
     expect(items.find((entry) => entry.sourceNodeId === 'knob')!.facts.supplyVoltage).toBe(5)
     const cpp = generateCpp(nodes, [edge('knob', 'value', 'fill', 'r'), ledWire])
-    expect(cpp).toContain('_adsStart(0x48, _adcChannels_adc[_adcAt_adc], 0, ')
+    // A0 against GND at +/-6.144 V (PGA 000) takes the 5 V rail.
+    expect(cpp).toContain('_adsStart(0x48, 0xC1, 7)')
     expect(adcRailIssues(nodes, UNO)).toEqual([])
   })
 
@@ -235,5 +258,90 @@ describe('the ADC rail', () => {
     const sensor = buildGraphDiagnostics(nodes, [], { selectedFqbn: ESP32 }).find((issue) => issue.id === 'adc-probe-adc-rail-sensor')!
     expect(sensor).toMatchObject({ severity: 'warning', propertyKey: 'pin' })
     expect(sensor.message).toContain('up to 5 V, but')
+  })
+})
+
+describe('a differential sensor', () => {
+  const BRIDGE = 'test-load-cell-bridge'
+  // A bridge's +/-20 mV across S+ and S-, read as -10 to 10 kg.
+  const bridge = {
+    unit: 'kg', supplyVolts: 3.3, adcRange: { minVolts: -0.02, maxVolts: 0.02 },
+    curve: [{ volts: -0.02, value: -10 }, { volts: 0.02, value: 10 }], outputMin: -10, outputMax: 10, differential: true,
+  }
+  beforeEach(() => {
+    PART_CATALOGUE[BRIDGE] = { partId: BRIDGE, label: 'Test bridge', dimensionsMm: { width: 20, height: 40 }, analogSensor: bridge }
+  })
+  afterEach(() => { delete PART_CATALOGUE[BRIDGE] })
+  const sensor = (pin: unknown, negPin?: unknown) =>
+    node('cell', 'AnalogSensorInput', { partId: BRIDGE, pin, ...(negPin === undefined ? {} : { negPin }) })
+  const wired = (cell: StudioNode) => {
+    const nodes = [board(), adc(), cell, node('fill', 'SolidColor', {}), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 })]
+    return { nodes, edges: [edge('cell', 'value', 'fill', 'r'), ledWire] }
+  }
+
+  it('may go below 0 V only when it says it is differential, and needs format 2', () => {
+    expect(analogSensorSpecIssue(bridge)).toBeNull()
+    expect(analogSensorSpecIssue({ ...bridge, differential: undefined })).toContain('adcRange needs 0 <= minVolts')
+    expect(analogSensorSpecIssue({ ...bridge, curve: [{ volts: -6, value: -10 }, { volts: 0.02, value: 10 }] })).toContain('curve volts must lie from -5.5')
+    expect(requiredManifestVersion({ analogSensor: bridge }).version).toBe(2)
+    expect(requiredManifestVersion({ analogSensor: { ...bridge, differential: false } }).version).toBe(1)
+  })
+
+  it('takes S+ and S- on an input pair, and only there', () => {
+    registerParts([adsPart()], 'downloaded')
+    const { nodes } = wired(sensor({ part: 'adc', pin: 0 }, { part: 'adc', pin: 1 }))
+    expect(adcChannelUses(nodes).map((use) => [use.key, use.channel, use.label])).toEqual([['pin', 0, 'S+'], ['negPin', 1, 'S-']])
+    expect(adcChannelIssues(nodes)).toEqual([])
+    expect(adcConversions(nodes, 'adc', 3.3)).toEqual([{ channel: 0, negChannel: 1, needVolts: 0.02, span: { minVolts: -0.02, maxVolts: 0.02 } }])
+    expect(unresolvedNodes(nodes, { expanderPins: true })).toEqual([])
+    // A1 against A2 is no pair the chip has; nor is S- on another ADC, or missing.
+    for (const negPin of [{ part: 'adc', pin: 2 }, { part: 'other', pin: 1 }, undefined]) {
+      const { nodes: bad } = wired(sensor({ part: 'adc', pin: 1 }, negPin))
+      expect(adcChannelIssues(bad).filter((issue) => issue.id === 'pair').map((issue) => issue.key)).toContain('pin')
+      expect(adcConversions(bad, 'adc', 3.3)).toEqual([])
+      expect(unresolvedNodes(bad, { expanderPins: true }).map((entry) => entry.node.id)).toEqual(['cell'])
+    }
+  })
+
+  it('reads the pair with the narrowest gain, and reports the volts across it', () => {
+    registerParts([adsPart()], 'downloaded')
+    const { nodes, edges } = wired(sensor({ part: 'adc', pin: 2 }, { part: 'adc', pin: 3 }))
+    const cpp = generateCpp(nodes, edges)
+    // A2 against A3 is MUX 011; 20 mV fits +/-0.256 V, PGA 101.
+    expect(cpp).toContain('_adsStart(0x48, 0xBB, 7)')
+    // 0.256 V over 32768 counts over the 40 mV span, plus 0.02 / 0.04 so -20 mV is level 0.
+    expect(cpp).toContain('constrain((float)counts * 0.000195313f + 0.5f, 0.0f, 1.0f)')
+    expect(cpp).toContain('float _asPin_cell = _adcLevel_adc(2);')
+    expect(cpp).toContain('-0.02f + _asPin_cell * 0.04f')
+  })
+
+  it('refuses a controller pin, and offers only pairs in the Hardware tab', () => {
+    registerParts([adsPart()], 'downloaded')
+    const { nodes, edges } = wired(sensor(34))
+    const error = buildGraphDiagnostics(nodes, edges, { selectedFqbn: ESP32 }).find((issue) => issue.id === 'cell-differential-pin')!
+    expect(error).toMatchObject({ severity: 'error', propertyKey: 'pin' })
+    expect(error.message).toContain('between its S+ and S- pads')
+    const properties = nodes[2].data.properties as Record<string, unknown>
+    expect(adcControllerPinRefusal('AnalogSensorInput', properties, 'pin')).toBe('needs an ADC input pair')
+    expect(adcControllerPinRefusal('PotInput', {}, 'pin')).toBeNull()
+    const chip = ADC_EXPANDER_CHIPS.ADS1115
+    // S+ on A3 has no partner; A1's only partner, A3, is taken.
+    expect(adcInputRefusal('AnalogSensorInput', properties, 'pin', 'adc', chip, 3, new Set())).toBe('no free S- input pairs with it')
+    expect(adcInputRefusal('AnalogSensorInput', properties, 'pin', 'adc', chip, 1, new Set(['adc:3']))).toBe('no free S- input pairs with it')
+    const onA0 = { ...properties, pin: { part: 'adc', pin: 0 } }
+    expect([0, 1, 2, 3].map((channel) => adcInputRefusal('AnalogSensorInput', onA0, 'negPin', 'adc', chip, channel, new Set())))
+      .toEqual(['does not pair with S+', null, 'does not pair with S+', null])
+    // Moving S+ onto an ADC takes S- along to its first free partner.
+    const knob = node('knob', 'PotInput', { pin: { part: 'adc', pin: 1 } })
+    expect(adcPinUpdates([...nodes, knob], nodes[2], 'pin', { part: 'adc', pin: 0 })).toEqual({ pin: { part: 'adc', pin: 0 }, negPin: { part: 'adc', pin: 3 } })
+    expect(adcPinUpdates(nodes, nodes[2], 'pin', 5)).toEqual({ pin: 5, negPin: undefined })
+    expect(adcPinUpdates(nodes, knob, 'pin', 5)).toEqual({ pin: 5 })
+  })
+
+  it('draws S- to its input on the Build Diagram', () => {
+    registerParts([adsPart()], 'downloaded')
+    const { nodes } = wired(sensor({ part: 'adc', pin: 0 }, { part: 'adc', pin: 1 }))
+    const item = buildHardwareManifest(nodes, [], ESP32).items.find((entry) => entry.sourceNodeId === 'cell')!
+    expect(item.providerLines?.map((line) => [line.propertyKey, line.label, line.pinLabel])).toEqual([['pin', 'S+', 'A0'], ['negPin', 'S-', 'A1']])
   })
 })

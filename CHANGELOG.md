@@ -11,6 +11,14 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- An Analog Sensor part can be differential, such as a load cell's bridge or
+  a current shunt: its S+ and S- pads go to one of an ADS1115's input pairs,
+  and its reading may go below zero. The Hardware tab offers S+ only the
+  inputs that pair and S- only the partners, and Graph Health refuses a
+  controller pin for one.
+- An ADC board reads each input with the narrowest gain that holds its part,
+  so a sensor whose output stays low reads in finer steps. A potentiometer or
+  a joystick still reads the whole rail.
 - A TSL2591 light sensor steps its own gain to the light, so it reads from a
   dark room to direct sun (about 88,000 lux) instead of clipping near 6,000.
 - A Touch Pad on a CAP1188 has a Sensitivity, 1x to 8x, for a light touch or

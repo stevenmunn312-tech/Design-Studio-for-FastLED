@@ -931,10 +931,24 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   expression and the prelude it needs; never `analogLevelCpp(sanitizePin(...))`
   in a part an ADC may carry. Its level is a fraction of the ADC's rail
   (`adcExpanderRailVolts`: the part's `supplyRail`, else the controller's logic
-  rail), as a controller pin's is of its logic rail; the sketch picks the gain
-  that spans it, and `adcRailIssues` warns where the rail does not suit the
-  bus, a sensor on it or a joystick's other axis. The two providers are separate modules with separate consumer tables;
+  rail), as a controller pin's is of its logic rail. Each conversion takes
+  the narrowest gain that holds what its input must read (`adcConversions`,
+  `gainFor`): the rail for a pot, a joystick or a light sensor, less for an
+  analog sensor whose curve tops out lower. `adcRailIssues` warns where the
+  rail does not suit the bus, a sensor on it or a joystick's other axis. The
+  two providers are separate modules with separate consumer tables;
   `{ expanderPins: true }` on the unresolved-node gate covers both.
+- **Differential analog sensor:** a part whose `analogSensor.differential` is
+  true (manifest format 2) has S+ in `pin` and S- in `negPin`, both
+  `{ part, pin }` on one ADC and one of its chip's `differentialPairs`. Its
+  `adcRange` and curve may be below 0 V. `negPin` is never a GPIO property:
+  `collectPinUses` walks it only so the Build Diagram has its place, and a
+  number there claims nothing the gate accepts. A controller pin for S+ is an
+  error (`-differential-pin`); a pair the chip cannot read is `pair` in
+  `adcChannelIssues`, on both sides. Its level is the part's own range, 0 at
+  `minVolts` and 1 at `maxVolts`, so the analog sensor's sketch is unchanged.
+  Moving S+ in the Hardware tab goes through `adcPinUpdates`, which takes S-
+  along to the first free partner.
 - **Clock module:** the Clock's module time source is saved as `DS3231` for
   every chip. Never branch on that string to mean the DS3231 chip: ask
   `rtcModuleDevice(nodes)` which chip the bench carries, and

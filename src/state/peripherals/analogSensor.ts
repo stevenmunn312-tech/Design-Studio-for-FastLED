@@ -34,13 +34,19 @@ export function analogSensorSpecIssue(spec: unknown): string | null {
   if (!isNumber(block.supplyVolts) || !(block.supplyVolts > 0) || block.supplyVolts > ANALOG_SENSOR_MAX_SUPPLY_VOLTS) {
     return `supplyVolts must be above 0 and at most ${ANALOG_SENSOR_MAX_SUPPLY_VOLTS}`
   }
+  if (block.differential !== undefined && typeof block.differential !== 'boolean') return 'differential must be true or false'
+  // A differential signal is one pad against another, so it may go negative.
+  const lowest = block.differential ? -ANALOG_SENSOR_MAX_ADC_VOLTS : 0
   const range = block.adcRange
   if (!range || !isNumber(range.minVolts) || !isNumber(range.maxVolts)
-    || range.minVolts < 0 || !(range.maxVolts > range.minVolts) || range.maxVolts > ANALOG_SENSOR_MAX_ADC_VOLTS) {
-    return `adcRange needs 0 <= minVolts < maxVolts <= ${ANALOG_SENSOR_MAX_ADC_VOLTS}`
+    || range.minVolts < lowest || !(range.maxVolts > range.minVolts) || range.maxVolts > ANALOG_SENSOR_MAX_ADC_VOLTS) {
+    return `adcRange needs ${lowest} <= minVolts < maxVolts <= ${ANALOG_SENSOR_MAX_ADC_VOLTS}`
   }
   const curve = calibrationCurveIssue(block.curve)
   if (curve) return `curve ${curve}`
+  if (block.curve!.some((point) => point.volts < lowest || point.volts > ANALOG_SENSOR_MAX_ADC_VOLTS)) {
+    return `curve volts must lie from ${lowest} to ${ANALOG_SENSOR_MAX_ADC_VOLTS}`
+  }
   if (!isNumber(block.outputMin) || !isNumber(block.outputMax) || !(block.outputMax > block.outputMin)
     || Math.abs(block.outputMin) > MAX_CURVE_MAGNITUDE || Math.abs(block.outputMax) > MAX_CURVE_MAGNITUDE) {
     return 'outputMin and outputMax must be finite with outputMin below outputMax'
@@ -49,6 +55,11 @@ export function analogSensorSpecIssue(spec: unknown): string | null {
     return 'decimals must be a whole number from 0 to 4'
   }
   return null
+}
+
+/** Whether the part's signal is read across two inputs (S+ and S-) rather than against ground. */
+export function analogSensorIsDifferential(partId: unknown): boolean {
+  return analogSensorSpec(partId)?.differential === true
 }
 
 /** The part's analog sensor block, or `null` for an unknown part or one without a usable block. */

@@ -3,7 +3,7 @@ import { partById, type PartAdcExpanderSpec } from '../../build/parts/partCatalo
 import { ADC_EXPANDER_CHIPS, type AdcExpanderChip, type AdcExpanderDevice } from '../../build/parts/manifest/adcExpanderBlock'
 import { isPartPinRef, type PartPinRef } from '../../build/parts/partReferences'
 import type { StudioNode } from '../graphStore'
-import { analogSensorSpec } from './analogSensor'
+import { ANALOG_SENSOR_NODE_TYPE, analogSensorSpec } from './analogSensor'
 import { lightSensorTransport } from './lightSensor'
 
 /**
@@ -24,6 +24,12 @@ import { lightSensorTransport } from './lightSensor'
  * (`adcExpanderRailVolts`), as a controller's own analog pin reports one of
  * its logic rail, so a part reads the same on either and its calibration in
  * volts still holds. A potentiometer on it is powered from that rail too.
+ *
+ * A differential analog sensor (its part's `analogSensor.differential`) has
+ * two signal pads, S+ and S-, in `pin` and `negPin`. Only an ADC reads it,
+ * across one of the chip's input pairs (`differentialPairs`), so `negPin` is
+ * never a controller pin. Its level is the part's own `adcRange`, 0 at
+ * `minVolts` and 1 at `maxVolts`, which may be negative (`adcConversions`).
  */
 export const ADC_EXPANDER_NODE_TYPE = 'AdcExpander'
 
@@ -83,7 +89,15 @@ export interface AdcChannelRequest {
   key: string
   /** The pad the wire leaves the part from, for messages. */
   label: string
+  /**
+   * A differential pair's side: `positive` is read against `negative`, never
+   * against ground, so neither is a controller pin.
+   */
+  pair?: 'positive' | 'negative'
 }
+
+/** The property that holds a differential sensor's S- input. */
+export const ADC_NEGATIVE_PIN_KEY = 'negPin'
 
 /**
  * The parts an external ADC may carry, and which of their pins. One table,
@@ -91,7 +105,13 @@ export interface AdcChannelRequest {
  */
 const ADC_CONSUMERS: Readonly<Record<string, (properties: Record<string, unknown>) => AdcChannelRequest[]>> = {
   PotInput: () => [{ key: 'pin', label: 'wiper' }],
-  AnalogSensorInput: (properties) => analogSensorSpec(properties.partId) ? [{ key: 'pin', label: 'signal' }] : [],
+  AnalogSensorInput: (properties) => {
+    const spec = analogSensorSpec(properties.partId)
+    if (!spec) return []
+    return spec.differential
+      ? [{ key: 'pin', label: 'S+', pair: 'positive' }, { key: ADC_NEGATIVE_PIN_KEY, label: 'S-', pair: 'negative' }]
+      : [{ key: 'pin', label: 'signal' }]
+  },
   // Only a sensor read as a voltage; a lux sensor is on the bus itself.
   LightInput: (properties) => lightSensorTransport(properties.partId) === 'i2c' ? [] : [{ key: 'pin', label: 'signal' }],
   // Each axis on a channel of its own; the push switch is digital (gpioExpander.ts).
@@ -125,7 +145,7 @@ export function adcChannelUses(nodes: readonly Pick<StudioNode, 'id' | 'data'>[]
   return uses
 }
 
-export type AdcChannelIssueId = 'missing' | 'range' | 'shared'
+export type AdcChannelIssueId = 'missing' | 'range' | 'shared' | 'pair'
 
 export interface AdcChannelIssue {
   id: AdcChannelIssueId
@@ -135,16 +155,28 @@ export interface AdcChannelIssue {
   key: string
 }
 
+/** The negative inputs `chip` can read `positive` against, in MUX order. */
+export function adcPairPartners(chip: Pick<AdcExpanderChip, 'differentialPairs'>, positive: number): number[] {
+  return chip.differentialPairs.filter(([p]) => p === positive).map(([, negative]) => negative)
+}
+
+/** The MUX code of a pair, or -1 when `chip` cannot read `positive` against `negative`. */
+export function adcPairIndex(chip: Pick<AdcExpanderChip, 'differentialPairs'>, positive: number, negative: number): number {
+  return chip.differentialPairs.findIndex(([p, n]) => p === positive && n === negative)
+}
+
 /**
  * What is wrong with the ADC channels the graph names: an ADC that is not
  * there or has no chip this version drives, a channel the chip does not have,
- * and two parts on one channel.
+ * two parts on one channel, and a differential sensor whose S+ and S- are not
+ * one of the chip's pairs (each side is then faulty).
  */
 export function adcChannelIssues(nodes: readonly Pick<StudioNode, 'id' | 'data'>[]): AdcChannelIssue[] {
   const issues: AdcChannelIssue[] = []
   const chips = new Map(adcExpanders(nodes).map((node) => [node.id, adcExpanderChip(node.data.properties as Record<string, unknown>)]))
   const taken = new Map<string, AdcChannelUse>()
-  for (const use of adcChannelUses(nodes)) {
+  const uses = adcChannelUses(nodes)
+  for (const use of uses) {
     const issue = (id: AdcChannelIssueId, nodeIds = [use.nodeId]) =>
       issues.push({ id, nodeIds, adcId: use.adcId, channel: use.channel, key: use.key })
     const chip = chips.get(use.adcId)
@@ -155,7 +187,68 @@ export function adcChannelIssues(nodes: readonly Pick<StudioNode, 'id' | 'data'>
     if (first) issue('shared', [first.nodeId, use.nodeId])
     else taken.set(slot, use)
   }
+  for (const use of uses) {
+    if (use.pair === undefined || issues.some((issue) => issue.nodeIds.includes(use.nodeId) && issue.key === use.key)) continue
+    const node = nodes.find((entry) => entry.id === use.nodeId)
+    const properties = (node?.data.properties ?? {}) as Record<string, unknown>
+    const positive = use.pair === 'positive' ? { part: use.adcId, pin: use.channel } : properties.pin
+    const negative = use.pair === 'negative' ? { part: use.adcId, pin: use.channel } : properties[ADC_NEGATIVE_PIN_KEY]
+    const chip = chips.get(use.adcId)
+    const paired = chip && isPartPinRef(positive) && isPartPinRef(negative) && positive.part === negative.part
+      && adcPairIndex(chip, positive.pin, negative.pin) >= 0
+    if (!paired) issues.push({ id: 'pair', nodeIds: [use.nodeId], adcId: use.adcId, channel: use.channel, key: use.key })
+  }
   return issues
+}
+
+/**
+ * Why a node's analog line cannot be a controller pin, or null when it can:
+ * a differential sensor reads S+ against S-, which only an ADC pair does.
+ */
+export function adcControllerPinRefusal(nodeType: string, properties: Record<string, unknown>, key: string): string | null {
+  const request = adcChannelRequests(nodeType, properties).find((entry) => entry.key === key)
+  return request?.pair ? 'needs an ADC input pair' : null
+}
+
+/**
+ * Why an input of an ADC cannot take this line, or null when it can. S+ needs
+ * an input with a partner the chip pairs it with, free of other parts; S- must
+ * be a partner of S+, on S+'s ADC. `taken` holds `adcId:channel` of the inputs
+ * other parts use.
+ */
+export function adcInputRefusal(
+  nodeType: string, properties: Record<string, unknown>, key: string,
+  adcId: string, chip: Pick<AdcExpanderChip, 'differentialPairs'>, channel: number, taken: ReadonlySet<string>,
+): string | null {
+  const request = adcChannelRequests(nodeType, properties).find((entry) => entry.key === key)
+  if (request?.pair === 'positive') {
+    return adcPairPartners(chip, channel).some((negative) => !taken.has(`${adcId}:${negative}`)) ? null : 'no free S- input pairs with it'
+  }
+  if (request?.pair === 'negative') {
+    const positive = properties.pin
+    if (!isPartPinRef(positive) || positive.part !== adcId) return 'S+ is on another part'
+    return adcPairPartners(chip, positive.pin).includes(channel) ? null : `does not pair with S+`
+  }
+  return null
+}
+
+/**
+ * The properties to write when S+ of a differential sensor moves to `value`:
+ * on an ADC, S- moves to the first free input that pairs with it there;
+ * anywhere else S- is cleared. For any other line, the value alone.
+ */
+export function adcPinUpdates(
+  nodes: readonly Pick<StudioNode, 'id' | 'data'>[], node: Pick<StudioNode, 'id' | 'data'>, key: string, value: unknown,
+): Record<string, unknown> {
+  const properties = node.data.properties as Record<string, unknown>
+  const request = adcChannelRequests(node.data.nodeType, properties).find((entry) => entry.key === key)
+  if (request?.pair !== 'positive') return { [key]: value }
+  const adc = isPartPinRef(value) ? nodes.find((entry) => entry.id === value.part) : undefined
+  const chip = adc ? adcExpanderChip(adc.data.properties as Record<string, unknown>) : null
+  if (!isPartPinRef(value) || !chip) return { [key]: value, [ADC_NEGATIVE_PIN_KEY]: undefined }
+  const taken = new Set(adcChannelUses(nodes).filter((use) => use.nodeId !== node.id).map((use) => `${use.adcId}:${use.channel}`))
+  const negative = adcPairPartners(chip, value.pin).find((channel) => !taken.has(`${value.part}:${channel}`))
+  return { [key]: value, [ADC_NEGATIVE_PIN_KEY]: negative === undefined ? undefined : { part: value.part, pin: negative } }
 }
 
 /**
@@ -175,12 +268,66 @@ export function resolvesAdcChannel(
     issue.nodeIds.includes(node.id) && issue.key === key && issue.adcId === ref.part && issue.channel === ref.pin)
 }
 
-/** The channels of one ADC the sketch converts, in order: the sound uses on it. */
-export function adcConvertedChannels(nodes: readonly Pick<StudioNode, 'id' | 'data'>[], adcId: string): number[] {
+/** One conversion the sketch runs on an ADC: an input against ground, or a pair. */
+export interface AdcConversion {
+  /** The input a part reads the level of: the input itself, or a pair's positive one. */
+  channel: number
+  /** A pair's negative input; null for an input read against ground. */
+  negChannel: number | null
+  /**
+   * The most the input must read, in volts either way of zero. The sketch
+   * takes the narrowest gain whose range holds it, for the finest steps.
+   */
+  needVolts: number
+  /**
+   * For a pair: the volts a level of 0 and of 1 stand for, the part's
+   * `adcRange`. Null for an input against ground, whose level is its volts
+   * over the ADC's rail.
+   */
+  span: { minVolts: number; maxVolts: number } | null
+}
+
+/**
+ * The volts an input against ground must read. A potentiometer, a joystick
+ * axis or a light sensor may reach the whole rail. An analog sensor's reading
+ * stops changing at the top of its calibration curve or of its range, so the
+ * input need read no higher than the voltage that maps there.
+ */
+function groundedNeedVolts(nodeType: string, properties: Record<string, unknown>, railVolts: number): number {
+  const spec = nodeType === ANALOG_SENSOR_NODE_TYPE ? analogSensorSpec(properties.partId) : null
+  if (!spec) return railVolts
+  const { minVolts, maxVolts } = spec.adcRange
+  const top = Math.min(maxVolts, spec.curve[spec.curve.length - 1].volts)
+  return railVolts * Math.min(1, Math.max(0, (top - minVolts) / (maxVolts - minVolts)))
+}
+
+/**
+ * The conversions the sketch runs on one ADC, in input order: each sound use,
+ * and each sound pair once. An input with anything wrong with it is not read,
+ * nor a pair either of whose inputs is.
+ */
+export function adcConversions(nodes: readonly Pick<StudioNode, 'id' | 'data'>[], adcId: string, railVolts: number): AdcConversion[] {
   const faulty = new Set(adcChannelIssues(nodes).filter((issue) => issue.adcId === adcId).map((issue) => issue.channel))
-  return [...new Set(adcChannelUses(nodes)
-    .filter((use) => use.adcId === adcId && !faulty.has(use.channel))
-    .map((use) => use.channel))].sort((left, right) => left - right)
+  const conversions = new Map<number, AdcConversion>()
+  for (const use of adcChannelUses(nodes)) {
+    if (use.adcId !== adcId || use.pair === 'negative' || faulty.has(use.channel) || conversions.has(use.channel)) continue
+    const properties = (nodes.find((node) => node.id === use.nodeId)?.data.properties ?? {}) as Record<string, unknown>
+    if (use.pair === 'positive') {
+      const negative = properties[ADC_NEGATIVE_PIN_KEY]
+      const spec = analogSensorSpec(properties.partId)
+      if (!isPartPinRef(negative) || faulty.has(negative.pin) || !spec) continue
+      const { minVolts, maxVolts } = spec.adcRange
+      conversions.set(use.channel, {
+        channel: use.channel, negChannel: negative.pin,
+        needVolts: Math.max(Math.abs(minVolts), Math.abs(maxVolts)), span: { minVolts, maxVolts },
+      })
+    } else {
+      conversions.set(use.channel, {
+        channel: use.channel, negChannel: null, needVolts: groundedNeedVolts(use.nodeType, properties, railVolts), span: null,
+      })
+    }
+  }
+  return [...conversions.values()].sort((left, right) => left.channel - right.channel)
 }
 
 export type AdcRailIssueId = 'logic' | 'sensor' | 'axes'
@@ -225,7 +372,9 @@ export function adcRailIssues(nodes: readonly Pick<StudioNode, 'id' | 'data'>[],
     const properties = node.data.properties as Record<string, unknown>
     if (node.data.nodeType === 'AnalogSensorInput' && isPartPinRef(properties.pin)) {
       const railVolts = rails.get(properties.pin.part)
-      const maxVolts = analogSensorSpec(properties.partId)?.adcRange.maxVolts
+      const range = analogSensorSpec(properties.partId)?.adcRange
+      // A pair's signal may swing either way; its size is what the inputs see.
+      const maxVolts = range && Math.max(Math.abs(range.minVolts), range.maxVolts)
       if (railVolts !== undefined && maxVolts !== undefined && maxVolts > railVolts) {
         issues.push({ id: 'sensor', adcId: properties.pin.part, nodeIds: [properties.pin.part, node.id], railVolts, logicVolts, maxVolts })
       }

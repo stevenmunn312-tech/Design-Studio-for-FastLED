@@ -682,6 +682,13 @@ export interface PartAnalogSensorSpec {
   outputMax: number
   /** Decimal places a readout shows; defaults to two. */
   decimals?: number
+  /**
+   * The signal is the voltage between two pads, S+ and S-, not one pad
+   * against ground, and may go negative: a load cell's bridge, a shunt. Its
+   * `adcRange` and curve volts may then be below 0. Only a pair of an external
+   * ADC's inputs reads it (state/peripherals/adcExpander.ts). Manifest format 2.
+   */
+  differential?: boolean
 }
 
 /** Network contract carried by a wired-Ethernet controller module. */

@@ -52,7 +52,7 @@ import {
   SEGMENT_BRIGHTNESS_MIN, SEGMENT_BRIGHTNESS_MAX, SEGMENT_I2C_ADDRESSES, formatSegmentI2cAddress, segmentControllerFor, segmentControllerIsI2c,
 } from './displays/segmentDisplay'
 import { partById, partPinLabelForProperty } from '../build/parts/partCatalogue'
-import { ANALOG_SENSOR_NODE_TYPE } from './peripherals/analogSensor'
+import { ANALOG_SENSOR_NODE_TYPE, analogSensorIsDifferential } from './peripherals/analogSensor'
 import { DIGITAL_SENSOR_NODE_TYPE, digitalSensorUsesPullup } from './peripherals/digitalSensor'
 import { PATTERN_SLIDESHOW_ORDERS } from './patterns/patternSlideshow'
 import { MUSIC_PLAYER_SOURCES } from './upload/buildMode'
@@ -2806,7 +2806,8 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     pin: 'GPIO wired to the sensor\'s signal line. Whether it reads high or low when actuated, and whether the controller\'s pull-up is enabled on it, come from the part.',
   },
   AnalogSensorInput: {
-    pin: 'Analog-capable GPIO wired to the sensor\'s output. On a classic ESP32 use ADC1 (32 to 39) when Wi-Fi is on.',
+    pin: 'Analog-capable GPIO wired to the sensor\'s output. On a classic ESP32 use ADC1 (32 to 39) when Wi-Fi is on. A differential sensor\'s S+ goes to an ADC board input instead.',
+    negPin: 'The ADC board input wired to a differential sensor\'s S- pad. It pairs with S+ on the same board: A0 with A1 or A3, A1 with A3, or A2 with A3.',
   },
   PotInput: {
     pin: 'Analog-capable GPIO wired to the wiper. On a classic ESP32 use ADC1 (32 to 39) when Wi-Fi is on.',
@@ -4492,6 +4493,9 @@ export function propertyLabel(nodeType: string, key: string, properties?: Record
     const printed = partPinLabelForProperty(String(properties.partId ?? ''), key)
     if (printed) return printed
   }
+  // A differential sensor's two signal pads are S+ and S-, both on an ADC.
+  if (nodeType === ANALOG_SENSOR_NODE_TYPE && key === 'pin' && properties && analogSensorIsDifferential(properties.partId)) return 'S+ input'
+  if (nodeType === ANALOG_SENSOR_NODE_TYPE && key === 'negPin') return 'S- input'
   return PROPERTY_LABELS[nodeType]?.[key] ?? key
 }
 

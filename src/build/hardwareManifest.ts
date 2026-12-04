@@ -77,7 +77,7 @@ import {
   muxChannelUses,
 } from '../state/peripherals/i2cMultiplexer'
 import {
-  ADC_EXPANDER_NODE_TYPE, adcExpanderRailVolts, adcChannelIssues, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
+  ADC_EXPANDER_NODE_TYPE, ADC_NEGATIVE_PIN_KEY, adcExpanderRailVolts, adcChannelIssues, adcChannelUses, adcExpanderAddress, adcExpanderChip, formatAdcExpanderAddress,
 } from '../state/peripherals/adcExpander'
 import {
   GPIO_EXPANDER_NODE_TYPE, expanderPinIssues, expanderPinUses, formatGpioExpanderAddress, gpioExpanderAddress, gpioExpanderChip,
@@ -587,8 +587,13 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
       // One signal line; the requirement (analog, or digital with the part's
       // pull-up) is read from the part by `gpioRequirementForProperty`.
       case 'DigitalSensorInput':
+        push(node, `${baseLabel} signal pin`, 'pin', props.pin)
+        break
+      // A differential part's S- is always an ADC input, never a GPIO: it is
+      // walked only so the Build Diagram knows its place among the part's lines.
       case 'AnalogSensorInput':
         push(node, `${baseLabel} signal pin`, 'pin', props.pin)
+        if (analogSensorSpec(props.partId)?.differential) push(node, `${baseLabel} S- pin`, ADC_NEGATIVE_PIN_KEY, props[ADC_NEGATIVE_PIN_KEY])
         break
       // One UART receive line, from the sensor's TX pad.
       case 'PresenceInput':

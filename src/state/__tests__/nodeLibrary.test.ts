@@ -199,7 +199,8 @@ describe('nodeLibrary', () => {
       const known = new Set([...Object.keys(node.defaultProperties ?? {}), ...node.inputs.map((port) => port.id)])
       // Edited on the node body and stored only when they differ from the
       // default, so they are absent from defaultProperties.
-      const bodyEdited = new Set(['patternWeights', 'patternEnergy', 'patternEntry', 'sequence'])
+      // A differential sensor's S- (`negPin`) is written only when its part has one.
+      const bodyEdited = new Set(['patternWeights', 'patternEnergy', 'patternEntry', 'sequence', 'negPin'])
       for (const key of Object.keys(overrides)) {
         if (!known.has(key) && !bodyEdited.has(key)) stale.push(`${nodeType}.${key}`)
       }
