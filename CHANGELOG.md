@@ -213,6 +213,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Online library parts sit under their own group on the Hardware shelf. They
+  were listed at the end of their tab, so the Mean Well supplies read as if
+  they were contactors, the last group in the Power tab. Each now appears
+  under its own heading, such as Power › Supplies, in category order.
 - Animations on a board that runs for days stay smooth. The sketch's
   animation time counted seconds since power-on in a `float`, which steps in
   8 ms quanta after a day, 16 ms after two days and an eighth of a second

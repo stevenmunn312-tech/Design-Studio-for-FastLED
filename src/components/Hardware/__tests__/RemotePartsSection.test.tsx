@@ -180,6 +180,19 @@ describe('HardwarePartsShelf search', () => {
     expect(screen.queryByRole('button', { name: `Add ${panel.label}` })).toBeNull()
   })
 
+  it('files an online part under its own group heading, not under the last bundled group', async () => {
+    useUiStore.getState().setHardwareShelfCategory('power')
+    hostIndex(host, [{ partId: 'sig-supply', revision: 1, body: manifest('sig-supply', 1, { categories: ['power-supplies'] }), label: 'Sig 24 V supply', categories: ['power-supplies'] }])
+    resetPartsLibraryForTests(library())
+    const contactor = { key: 'c', nodeType: 'Contactor', label: 'Contactor', hint: 'A big switch', subcategory: 'Switching › Contactors', disabled: false, disabledReason: null, onSelect: vi.fn() }
+    render(<HardwarePartsShelf categories={[{ id: 'power', label: 'Power', hint: 'Supplies and switching', items: [contactor] }]} targetNodeType={null} onTargetHandled={vi.fn()} />)
+    const download = await screen.findByRole('button', { name: 'Download Sig 24 V supply' })
+    const headings = screen.getAllByRole('heading', { level: 3 })
+    expect(headings.map((heading) => heading.textContent)).toEqual(['Supplies', 'Switching › Contactors'])
+    const precedes = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(precedes(headings[0], download) && precedes(download, headings[1])).toBe(true)
+  })
+
   it('lists an online library part in its own category without a search, and once only', async () => {
     useUiStore.getState().setHardwareShelfCategory('inputs')
     hostIndex(host, [{ partId: 'sig-monitor', revision: 1, body: manifest('sig-monitor', 1, { categories: ['power-monitoring'] }), label: 'Sig 64×32 monitor', categories: ['power-monitoring'] }])

@@ -11,7 +11,7 @@ import { getPartsLibrary, installedState } from '../../build/parts/partsLibrary'
 import { RemotePartsList } from './RemotePartsSection'
 import RemotePartRow from './RemotePartRow'
 import remoteStyles from './RemotePartsSection.module.css'
-import { shelfPlacementForCategories } from './shelfGrouping'
+import { isShelfCategory, shelfPlacement, shelfPlacementForCategories } from './shelfGrouping'
 import { useRemoteParts } from './useRemoteParts'
 import InstalledPartsSection from './InstalledPartsSection'
 
@@ -43,6 +43,40 @@ interface HardwarePartsShelfProps {
   categories: HardwareShelfCategory[]
   targetNodeType: string | null
   onTargetHandled: () => void
+}
+
+type ShelfRow =
+  | { kind: 'item'; item: HardwareShelfItem; group: string }
+  | { kind: 'online'; parts: IndexPart[]; group: string }
+
+/**
+ * A tab's bundled cards with its online parts filed in category-tree order,
+ * each under its own group heading, so a supply never sits under the heading
+ * of the last bundled group. A flat tab (LED outputs) keeps them at the end.
+ */
+function shelfRows(category: HardwareShelfCategory, onlineParts: readonly IndexPart[]): ShelfRow[] {
+  const grouped = category.id !== 'led-outputs' && isShelfCategory(category.id)
+  const entries: { order: number; row: ShelfRow }[] = [
+    ...category.items.map((item) => ({
+      order: grouped ? shelfPlacement(category.id, item.partId, item.nodeType).order : -1,
+      row: { kind: 'item', item, group: item.subcategory ?? '' } as ShelfRow,
+    })),
+    ...onlineParts.map((part) => {
+      const placement = shelfPlacementForCategories(category.id, part.categories)
+      return {
+        order: grouped && placement ? placement.order : Number.MAX_SAFE_INTEGER,
+        row: { kind: 'online', parts: [part], group: grouped ? placement?.group ?? '' : '' } as ShelfRow,
+      }
+    }),
+  ]
+  entries.sort((a, b) => a.order - b.order)
+  const rows: ShelfRow[] = []
+  for (const { row } of entries) {
+    const last = rows[rows.length - 1]
+    if (row.kind === 'online' && last?.kind === 'online' && last.group === row.group) last.parts.push(...row.parts)
+    else rows.push(row)
+  }
+  return rows
 }
 
 function visualIcon(visual: string | undefined): IconName {
@@ -193,11 +227,33 @@ export default function HardwarePartsShelf({
 
               {expanded && (
                 <div id={`hardware-shelf-${category.id}`} className={styles.items}>
-                  {category.items.map((item, index) => (
+                  {shelfRows(category, online.byCategory.get(category.id) ?? []).map((row, index, rows) => {
+                    const heading = row.group && row.group !== rows[index - 1]?.group
+                      ? <h3 className={styles.subcategoryHeader}>{row.group}</h3>
+                      : null
+                    if (row.kind === 'online') {
+                      if (remote.status !== 'ready') return null
+                      return (
+                        <Fragment key={`online:${row.parts[0].partId}`}>
+                          {heading}
+                          <ul className={remoteStyles.list}>
+                            {row.parts.map((part) => (
+                              <RemotePartRow
+                                key={part.partId}
+                                part={part}
+                                library={library}
+                                tree={remote.tree}
+                                origin={shelfPlacementForCategories(category.id, part.categories)?.group || undefined}
+                              />
+                            ))}
+                          </ul>
+                        </Fragment>
+                      )
+                    }
+                    const item = row.item
+                    return (
                     <Fragment key={item.key}>
-                      {item.subcategory && item.subcategory !== category.items[index - 1]?.subcategory && (
-                        <h3 className={styles.subcategoryHeader}>{item.subcategory}</h3>
-                      )}
+                      {heading}
                       <button
                         ref={(element) => {
                           if (element) itemRefs.current.set(item.key, element)
@@ -224,20 +280,8 @@ export default function HardwarePartsShelf({
                         {!item.disabled && <span className={styles.addMark} aria-hidden="true">+</span>}
                       </button>
                     </Fragment>
-                  ))}
-                  {remote.status === 'ready' && (online.byCategory.get(category.id)?.length ?? 0) > 0 && (
-                    <ul className={remoteStyles.list}>
-                      {online.byCategory.get(category.id)!.map((part) => (
-                        <RemotePartRow
-                          key={part.partId}
-                          part={part}
-                          library={library}
-                          tree={remote.tree}
-                          origin={shelfPlacementForCategories(category.id, part.categories)?.group || undefined}
-                        />
-                      ))}
-                    </ul>
-                  )}
+                    )
+                  })}
                 </div>
               )}
             </section>
