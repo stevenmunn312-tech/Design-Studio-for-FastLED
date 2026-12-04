@@ -42,6 +42,11 @@ share link, migrating it where a shape has changed.
   different nodes each get the same packet. Graph Health refuses an address
   that is not one, and warns when a fixture left on broadcast makes the
   whole universe broadcast. Experimental: not run on a network node yet.
+- A board that receives Art-Net answers a lighting console's ArtPoll, so it
+  appears in the console's node list with its hostname, address and the
+  universe it listens on. Each Art-Net DMX / Art-Net node on a board answers
+  as its own port. Only a node listening on port 6454 hears the poll.
+  Experimental: not yet seen in a real console.
 - A DMX fixture with red, green and blue channels has a Colour input that
   fills them; a channel wired on its own still wins.
 - Each DMX Fixture node shows the channels it takes and its line or universe,

@@ -68,7 +68,7 @@ sending."
 |---|---|---|---|
 | Transport | helper UDP listener, polled | `WiFiUDP` on the sketch's Wi-Fi (`WiFi.h`, `ESP8266WiFi.h` or `WiFiS3.h`) | the sketch's own UART receiver on an RS-485 transceiver |
 | Where | `backend/streaming.py` + `dmxStore.ts` | generated `loop()` | generated `loop()` |
-| Filter | universe must match the node's | opcode `0x5000` + universe match | null start code only |
+| Filter | universe must match the node's | opcode `0x5000` + universe match; `0x2000` (ArtPoll) is answered | null start code only |
 | Goes stale after | helper's own liveness check | 2000 ms without a packet | 1000 ms without a packet |
 | Boards | any | ESP32 / ESP8266 / Arduino UNO R4 WiFi | ESP32 only |
 
@@ -77,6 +77,15 @@ socket and a per-universe snapshot cache, exactly like the live-stream serial
 port: the browser can't hold the socket, and reopening one per poll would drop
 packets. `dmxStore.ts` polls status + snapshot every 350 ms and normalizes
 whatever comes back through `normalizeDmxChannels`.
+
+Firmware answers a console's ArtPoll with an Art-Net 4 ArtPollReply
+(`codegen/peripherals/artPollReplyCpp.ts`), sent back to the poller on port
+6454 from the node's own socket. Each Art-Net input is one output port: its
+Port-Address is the node's universe, its BindIndex its place among the board's
+Art-Net inputs from 1, and its short name the Board's hostname. A targeted
+poll outside the universe gets no answer. Only an input on port 6454 hears a
+poll; a board that only sends Art-Net does not answer. The preview helper
+does not answer polls: the console would find the computer, not the board.
 
 **Preview is Art-Net only, in both modes.** A node set to `DMX512` still shows
 the helper's Art-Net feed if one is running, and its body says so outright

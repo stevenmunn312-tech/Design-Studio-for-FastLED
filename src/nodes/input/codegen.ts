@@ -23,6 +23,7 @@ import { dmxListenPort, dmxListenUniverse, dmxTransceiverIn, sacnMulticastGroup 
 import { midiChannel, midiInterfaceIn, midiUsesUart } from '../../state/peripherals/midiSource'
 import { firmwareUartPorts } from '../../build/pins/uartAssignment'
 import { uartPortDeclarationCpp } from '../../codegen/peripherals/uartPortCpp'
+import { artPollBindIndex, artPollReplyCpp } from '../../codegen/peripherals/artPollReplyCpp'
 
 /** The outputs of this node something reads. */
 const wiredPorts = (nodeId: string, edges: readonly { source: string; sourceHandle?: string | null }[]): Set<string> =>
@@ -211,6 +212,8 @@ export const INPUT_EMITTERS: NodeEmitters = {
       globalLines.push(`#if FLS_NET_SUPPORTED`)
       globalLines.push(`WiFiUDP _artnetUdp_${id};`)
       globalLines.push(`#endif`)
+      const reply = artPollReplyCpp(nodes)
+      if (!globalLines.includes(reply)) globalLines.push(reply)
       setupLines.push(`#if FLS_NET_SUPPORTED`)
       setupLines.push(`  _artnetUdp_${id}.begin(${port});`)
       setupLines.push(`#endif`)
@@ -221,11 +224,17 @@ export const INPUT_EMITTERS: NodeEmitters = {
       ln(`    while (_artPkt_${id} > 0) {`)
       ln(`      uint8_t _artBuf_${id}[530] = {0};`)
       ln(`      int _artLen_${id} = _artnetUdp_${id}.read(_artBuf_${id}, sizeof(_artBuf_${id}));`)
-      ln(`      if (_artLen_${id} >= 18 && memcmp(_artBuf_${id}, "Art-Net\\0", 8) == 0) {`)
+      ln(`      if (_artLen_${id} >= 14 && memcmp(_artBuf_${id}, "Art-Net\\0", 8) == 0) {`)
       ln(`        uint16_t _artOp_${id} = (uint16_t)_artBuf_${id}[8] | ((uint16_t)_artBuf_${id}[9] << 8);`)
       ln(`        uint16_t _artUni_${id} = (uint16_t)_artBuf_${id}[14] | ((uint16_t)_artBuf_${id}[15] << 8);`)
       ln(`        uint16_t _artCount_${id} = ((uint16_t)_artBuf_${id}[16] << 8) | (uint16_t)_artBuf_${id}[17];`)
-      ln(`        if (_artOp_${id} == 0x5000u && _artUni_${id} == ${universe}) {`)
+      ln(`        // ArtPoll: answer, unless a targeted poll names a range without this universe.`)
+      ln(`        bool _artAsked_${id} = !(_artBuf_${id}[12] & 0x20) || (_artLen_${id} >= 18`)
+      ln(`            && ${universe} <= (((uint16_t)_artBuf_${id}[14] << 8) | _artBuf_${id}[15])`)
+      ln(`            && ${universe} >= (((uint16_t)_artBuf_${id}[16] << 8) | _artBuf_${id}[17]));`)
+      ln(`        if (_artOp_${id} == 0x2000u && _artAsked_${id}) {`)
+      ln(`          _artPollReply(_artnetUdp_${id}, _artnetUdp_${id}.remoteIP(), ${universe}, ${artPollBindIndex(nodes, id)}, _dmxLive_${id});`)
+      ln(`        } else if (_artOp_${id} == 0x5000u && _artLen_${id} >= 18 && _artUni_${id} == ${universe}) {`)
       ln(`          uint16_t _artSlots_${id} = min<uint16_t>(_artCount_${id}, 512u);`)
       ln(`          if (18 + (int)_artSlots_${id} <= _artLen_${id}) {`)
       ln(`            memset(_dmxData_${id}, 0, 512);`)

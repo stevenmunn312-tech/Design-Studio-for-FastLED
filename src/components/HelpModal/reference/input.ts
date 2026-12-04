@@ -772,7 +772,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       dmx: 'The latest universe of 512 channel values. Feed it to DMX Channel nodes.',
       live: 'True while the desk is sending, and false once it has been quiet for a moment (one second on a DMX512 line, two on the network). Wire it to a Frame Switch to fall back to your own show when the desk goes quiet.',
     },
-    propertyNote: 'Universe and port must match the sender. sACN numbers its universes from 1, so universe 0 listens to universe 1 in sACN mode. The UDP port applies to Art-Net and sACN; DMX512’s wiring belongs to the DMX Transceiver on the bench.',
+    propertyNote: 'Universe and port must match the sender. sACN numbers its universes from 1, so universe 0 listens to universe 1 in sACN mode. The UDP port applies to Art-Net and sACN; DMX512’s wiring belongs to the DMX Transceiver on the bench. In Art-Net mode on port 6454 the board answers a console’s ArtPoll, so it shows in the console’s node list under the Board’s hostname.',
     example: example({
       featured: 'DMXInput',
       title: 'Patch the matrix as a two-channel fixture',

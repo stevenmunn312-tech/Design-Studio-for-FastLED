@@ -482,7 +482,12 @@ Not done:
   name, with one sequence number a frame, and is broadcast if any of them
   names none (a warning). An address that is not one is refused. Compiled
   for ESP32 as `dmx-net`; not run against a node.
-- No RDM or ArtPoll reply.
+- *(Done since.)* ArtPoll reply: a board receiving Art-Net answers ArtPoll
+  with an Art-Net 4 ArtPollReply, one port per Art-Net input (BindIndex from
+  1), targeted polls honoured (`artPollReplyCpp.ts`). The byte layout is
+  checked natively; compiled for ESP32 on Wi-Fi and W5500 and for the UNO R4
+  WiFi. A sender-only board does not answer. Not yet seen in a console.
+- No RDM.
 - No fixture part is published, and nothing is bench verified: break timing,
   a real fixture following a channel, the C25B module driving a line, and an
   Art-Net or sACN node receiving the board's packets.

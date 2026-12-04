@@ -907,7 +907,9 @@ Unless a future row says otherwise, treat the following as experimental:
   - **Art-Net firmware** (ESP32 / ESP8266, and the Arduino UNO R4 WiFi
     through `WiFiS3`, which is generated but not yet compiled): a generated
     sketch joins Wi-Fi, receives a universe from a real controller or desk,
-    and drives the matrix.
+    and drives the matrix. The same run checks that the board appears in the
+    console's node list (ArtPoll reply) with its hostname, address and
+    universe, and that its data indicator follows the stream.
   - **DMX512 firmware** (ESP32 only): a generated sketch reads a real DMX line
     through the DMX transceiver bench part, on its assigned pins and a UART the
     allocator picks. The Build Diagram draws that transceiver as the common
