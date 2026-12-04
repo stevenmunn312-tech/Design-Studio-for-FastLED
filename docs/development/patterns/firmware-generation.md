@@ -241,6 +241,19 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   terminal keeps its own buffer and is copied over. `estimateFirmwareRam`
   cannot run an emitter, so it refuses the alias by node type through
   `PERSISTENT_FRAME_NODE_TYPES`; the same test derives that list.
+  A show's or player's collected pattern aliases its terminal too, because
+  every pattern renders whole into `leds` and the show copies `leds` out
+  (`showA`, `showB`) before the next one draws. `buildPattern` keeps the
+  alias under the pattern's prefix (`CRGB* const p0_buf_<id> = leds;`) rather
+  than renaming it to `leds`, because a Code node declares a local `leds`
+  from its buffer's name. The post-chain does not alias: it reads `leds`.
+  `patternAllocations` prices the alias with the same rule.
+- The half-resolution upscale stays in float. An integer form is identical on
+  even panel sides, where the weights are quarters, but on odd sides the
+  exact value can be a whole level and a half, which the float rounds down.
+  `renderScaleUpscaleNative.test.ts` runs every width to 64 and every colour
+  pair; a one-off scan of all four-colour cases at every even-side weight
+  pair (38.6 billion) found no difference.
 - The Arduino preprocessor hoists a prototype of every function that returns
   `CRGB` to a point above `#include <FastLED.h>` unless an explicit prototype
   already exists after that include. Show `fastLedDecls` scans pattern helpers

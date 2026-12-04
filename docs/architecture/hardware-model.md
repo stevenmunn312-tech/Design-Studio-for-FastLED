@@ -156,7 +156,12 @@ The prescale is `clamp(round(osc / (4096 * hz)) - 1, 3, 255)`, computed in
 `pwmDriverPrescale`. Firmware
 configures the chip on first contact and again after any failed write, retried once a
 second while it is absent without stalling the loop, writes only the channels that have
-a wire and only when the quantised level changes, and sets the full-off and full-on bits
+a wire, and only when the quantised level moves past ADC flicker (`_pcaChanged` in
+`pwmDriverCpp.ts`): a count that carries on in the direction of the channel's last write
+goes out at once, however small the step, and one that turns back goes out once it is
+more than 16 counts away or has held for 100 ms. A knob's flicker therefore stops
+rewriting the chip, a fade stays smooth, and a small reversal lands at most 100 ms late.
+The firmware sets the full-off and full-on bits
 at the ends so 0 and 1 are true 0% and 100%. Initialization writes ALL_LED_OFF_H before
 sleep, clearing retained outputs after a controller-only reboot; unwired channels stay
 off even when the chip remains powered. Address validation and bus collision detection

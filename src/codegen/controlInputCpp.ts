@@ -1,5 +1,5 @@
 // GPIO controls shared by normal sketches and the fixed show controller.
-import { POWER_MONITOR_DEBUG_HELPER_CPP, powerMonitorHelperCpp, powerMonitorSetupCpp, powerMonitorLoopCpp } from './peripherals/powerMonitorCpp'
+import { powerMonitorHelperBlocksCpp, powerMonitorSetupCpp, powerMonitorLoopCpp } from './peripherals/powerMonitorCpp'
 import { analogPinLevelCpp, digitalReadCpp, inputPinModeCpp, sanitizePin } from './hardwarePins'
 import { buttonBankHandle, normalizeButtonBankEntries } from '../state/player/buttonBank'
 import { irRemoteButtonHandle, normalizeIrRemoteButtons } from '../state/peripherals/irRemote'
@@ -296,10 +296,8 @@ export function controlInputCpp(
       ? { helpers: lightSensorHelperBlocksCpp([p]), includes: ['#include <Wire.h>'] }
       : {}),
     ...(nodeType === 'PowerMonitorInput'
-      ? { helpers: [
-        powerMonitorHelperCpp([{ ...p, debug: false }]).join('\n'),
-        ...(p.debug === true ? [POWER_MONITOR_DEBUG_HELPER_CPP.join('\n')] : []),
-      ], includes: ['#include <Wire.h>'], serialDebug: p.debug === true }
+      ? { helpers: powerMonitorHelperBlocksCpp([p]).map((block) => block.join('\n')),
+        includes: ['#include <Wire.h>'], serialDebug: p.debug === true }
       : {}),
     ...(nodeType === 'EncoderInput' && p.debug === true ? { serialDebug: true } : {}),
     ...(nodeType === 'EnvironmentInput'

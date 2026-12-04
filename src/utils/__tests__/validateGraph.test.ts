@@ -1860,8 +1860,9 @@ describe('validateGraph', () => {
         const { nodes, edges } = show(['trails', 'feedback'])
         const bare = estimateFirmwareRam(nodes, edges)!
         const priced = estimateFirmwareRam(nodes, edges, undefined, groups)!
-        // Trails' own frame, the larger scratch set (two frames), showA and showB.
-        expect(priced.frameBufferBytes - bare.frameBufferBytes).toBe(48 + 2 * 48 + 2 * 48)
+        // Trails' own frame, the larger scratch set (one frame: Frame Feedback
+        // draws into leds), showA and showB.
+        expect(priced.frameBufferBytes - bare.frameBufferBytes).toBe(48 + 48 + 2 * 48)
         // The ring stays internal without PSRAM: (delay + current slot) frames.
         expect(priced.statefulBytes - bare.statefulBytes).toBe(4 * 48)
       })
@@ -1880,7 +1881,7 @@ describe('validateGraph', () => {
         }
         // Trails keeps its own frame and borrows one; the ring is all kept.
         expect(estimatePatternFirmwareRam(groups.trails, { w: 4, h: 4 })).toMatchObject({ keptBytes: 48, scratchBytes: 48, totalBytes: 96 })
-        expect(estimatePatternFirmwareRam(groups.feedback, { w: 4, h: 4 })).toMatchObject({ keptBytes: 4 * 48, scratchBytes: 2 * 48, totalBytes: 6 * 48 })
+        expect(estimatePatternFirmwareRam(groups.feedback, { w: 4, h: 4 })).toMatchObject({ keptBytes: 4 * 48, scratchBytes: 48, totalBytes: 5 * 48 })
       })
 
       it('keeps a Field Formula that reads prev per pattern and pools the fields that do not', () => {
@@ -1908,7 +1909,7 @@ describe('validateGraph', () => {
         const bare = estimateFirmwareRam(nodes, edges)!
         const priced = estimateFirmwareRam(nodes, edges, undefined, groups)!
         expect(priced.internalBytes).toBe(bare.internalBytes)
-        expect(priced.psramBytes - bare.psramBytes).toBe(48 + 2 * 48 + 2 * 48 + 4 * 48)
+        expect(priced.psramBytes - bare.psramBytes).toBe(48 + 48 + 2 * 48 + 4 * 48)
       })
 
       it('refuses a show whose patterns overflow the board before the toolchain runs', () => {

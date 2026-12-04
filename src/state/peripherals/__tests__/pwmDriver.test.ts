@@ -134,7 +134,7 @@ describe('PWM driver firmware', () => {
     expect(sketch.match(/Wire\.begin\(/g)).toHaveLength(1)
     expect(sketch).toContain('_pcaBegin(0x40, 5)')
     expect(sketch).toContain('_pcaBegin(0x41, 121)')
-    expect(sketch).toContain('_pwmLast_pwm2[15]')
+    expect(sketch).toContain('_pwmLast_pwm2_15')
     expect(sketch).toContain('_pcaSet(0x41, 15, _pwmDuty_pwm2_15)')
     expect(sketch).not.toContain('_pcaSet(0x41, 0,')
   })

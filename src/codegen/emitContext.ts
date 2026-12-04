@@ -33,10 +33,10 @@ import type { CustomDisplayPanelEmit } from './displays/customDisplayPanelCpp'
  * toggle can't emit ESP32-only allocation calls into an AVR/RP2040 sketch.
  * `aliasTerminalBuffer`: let the node feeding the single LED output render
  * straight into `leds` instead of into its own buffer that is then copied
- * over wholesale. Safe only when this sketch is the sole writer of `leds` —
- * a pattern-show body is not (every pattern renders through the same `leds`,
- * and a persistent-buffer node such as Trails would be clobbered by the other
- * pattern mid-transition), so showGenerator passes false.
+ * over wholesale. On by default; a persistent terminal is never aliased. A
+ * show's collected patterns alias too, since the show copies `leds` out
+ * before the next pattern draws; its post-chain passes false, because it
+ * reads the finished `leds`.
  * `displayDocuments`: the screen design a panel names (widgets, bounds,
  * theme) is not on the node — the node carries only its persisted ports and
  * physical/pin properties — so it has to be handed in, keyed by displayId, the

@@ -2,6 +2,13 @@
 // half-resolution render buffer into the physical LED array. Same tap rule as
 // the preview's `routeFrame` (pixel centres aligned, edges clamped), so both
 // sample the same source pixels with the same weights.
+//
+// The upscale stays in float on purpose. An integer form (weights over twice
+// the panel side, rounded half up) gives the same bytes on every even panel
+// side, where the weights are quarters, but not on an odd side: there the
+// exact value can be a whole level and a half, the float lands just under it
+// and rounds down, and the two differ by one level. Switching would change
+// what odd panels show. `renderScaleUpscaleNative.test.ts` holds the proof.
 
 export interface UpscaleEmit {
   /** The render buffer, `srcW` x `srcH`, row-major. */

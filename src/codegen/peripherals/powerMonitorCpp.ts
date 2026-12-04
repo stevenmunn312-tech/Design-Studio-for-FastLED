@@ -1,6 +1,24 @@
 import { formatI2cAddress, powerMonitorAddress, powerMonitorLimitAmps, powerMonitorSpec } from '../../state/peripherals/powerMonitor'
 
 /*
+ * One 16-bit register, high byte first, as all three chips send it. The
+ * INA219 and INA226 drivers both read through it.
+ */
+const POWER_MONITOR_READ_HELPER_CPP: readonly string[] = [
+  '// INA2xx register read over the shared I2C bus.',
+  'static bool _inaRead(uint8_t addr, uint8_t reg, int16_t &value) {',
+  '  Wire.beginTransmission(addr);',
+  '  Wire.write(reg);',
+  '  if (Wire.endTransmission() != 0) return false;',
+  '  if (Wire.requestFrom((int)addr, 2) != 2) return false;',
+  '  uint8_t hi = Wire.read();',
+  '  uint8_t lo = Wire.read();',
+  '  value = (int16_t)((hi << 8) | lo);',
+  '  return true;',
+  '}',
+]
+
+/*
  * INA219 reads, straight off the registers over the shared `Wire` bus.
  *
  * No library: the two registers needed are read-only and need no calibration.
@@ -18,16 +36,6 @@ import { formatI2cAddress, powerMonitorAddress, powerMonitorLimitAmps, powerMoni
  */
 export const POWER_MONITOR_HELPER_CPP: readonly string[] = [
   '// INA219 power monitor: bus and shunt voltage over the shared I2C bus.',
-  'static bool _ina219Read(uint8_t addr, uint8_t reg, int16_t &value) {',
-  '  Wire.beginTransmission(addr);',
-  '  Wire.write(reg);',
-  '  if (Wire.endTransmission() != 0) return false;',
-  '  if (Wire.requestFrom((int)addr, 2) != 2) return false;',
-  '  uint8_t hi = Wire.read();',
-  '  uint8_t lo = Wire.read();',
-  '  value = (int16_t)((hi << 8) | lo);',
-  '  return true;',
-  '}',
   'static void _ina219Begin(uint8_t addr) {',
   '  // 32 V bus range, /8 PGA (+/-320 mV shunt), 12-bit, shunt and bus continuous.',
   '  Wire.beginTransmission(addr);',
@@ -38,7 +46,7 @@ export const POWER_MONITOR_HELPER_CPP: readonly string[] = [
   '}',
   'static void _ina219Measure(uint8_t addr, float shuntOhms, float &volts, float &amps) {',
   '  int16_t bus = 0, shunt = 0;',
-  '  if (!_ina219Read(addr, 0x02, bus) || !_ina219Read(addr, 0x01, shunt)) {',
+  '  if (!_inaRead(addr, 0x02, bus) || !_inaRead(addr, 0x01, shunt)) {',
   '    volts = 0.0f;',
   '    amps = 0.0f;',
   '    return;',
@@ -60,16 +68,6 @@ export const POWER_MONITOR_HELPER_CPP: readonly string[] = [
  */
 export const POWER_MONITOR_INA226_HELPER_CPP: readonly string[] = [
   '// INA226 power monitor: bus and shunt voltage over the shared I2C bus.',
-  'static bool _ina226Read(uint8_t addr, uint8_t reg, int16_t &value) {',
-  '  Wire.beginTransmission(addr);',
-  '  Wire.write(reg);',
-  '  if (Wire.endTransmission() != 0) return false;',
-  '  if (Wire.requestFrom((int)addr, 2) != 2) return false;',
-  '  uint8_t hi = Wire.read();',
-  '  uint8_t lo = Wire.read();',
-  '  value = (int16_t)((hi << 8) | lo);',
-  '  return true;',
-  '}',
   'static void _ina226Begin(uint8_t addr) {',
   '  // Continuous shunt and bus conversion, no averaging (the power-up value).',
   '  Wire.beginTransmission(addr);',
@@ -80,7 +78,7 @@ export const POWER_MONITOR_INA226_HELPER_CPP: readonly string[] = [
   '}',
   'static void _ina226Measure(uint8_t addr, float shuntOhms, float &volts, float &amps) {',
   '  int16_t bus = 0, shunt = 0;',
-  '  if (!_ina226Read(addr, 0x02, bus) || !_ina226Read(addr, 0x01, shunt)) {',
+  '  if (!_inaRead(addr, 0x02, bus) || !_inaRead(addr, 0x01, shunt)) {',
   '    volts = 0.0f;',
   '    amps = 0.0f;',
   '    return;',
@@ -189,13 +187,26 @@ export function powerMonitorIsIna226(props: Record<string, unknown>): boolean {
   return powerMonitorChip(props) !== 0
 }
 
-/** The helper for each device that appears, each once however many monitors use it. */
-export function powerMonitorHelperCpp(monitors: readonly Record<string, unknown>[]): string[] {
+/**
+ * The helper blocks for each device that appears, each once however many
+ * monitors use it, and the shared register read with them. Separate blocks,
+ * so a control graph that dedupes whole blocks holds the read once when an
+ * INA219 and an INA226 are both in the sketch.
+ */
+export function powerMonitorHelperBlocksCpp(monitors: readonly Record<string, unknown>[]): (readonly string[])[] {
+  const ina219 = monitors.some((props) => !powerMonitorIsIna226(props))
+  const ina226 = monitors.some(powerMonitorIsIna226)
   return [
-    ...(monitors.some((props) => !powerMonitorIsIna226(props)) ? POWER_MONITOR_HELPER_CPP : []),
-    ...(monitors.some(powerMonitorIsIna226) ? POWER_MONITOR_INA226_HELPER_CPP : []),
-    ...(monitors.some((props) => props.debug === true) ? POWER_MONITOR_DEBUG_HELPER_CPP : []),
+    ...(ina219 || ina226 ? [POWER_MONITOR_READ_HELPER_CPP] : []),
+    ...(ina219 ? [POWER_MONITOR_HELPER_CPP] : []),
+    ...(ina226 ? [POWER_MONITOR_INA226_HELPER_CPP] : []),
+    ...(monitors.some((props) => props.debug === true) ? [POWER_MONITOR_DEBUG_HELPER_CPP] : []),
   ]
+}
+
+/** The same blocks as one run of lines. */
+export function powerMonitorHelperCpp(monitors: readonly Record<string, unknown>[]): string[] {
+  return powerMonitorHelperBlocksCpp(monitors).flat()
 }
 
 /** The address the generated sketch talks to, as a C literal. */

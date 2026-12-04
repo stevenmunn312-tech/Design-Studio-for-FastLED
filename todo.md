@@ -304,7 +304,7 @@ Four were done on 2026-11-26 ([changelog](CHANGELOG.md)); the byte figures
 below them are compiled, the time figures are still estimates and no frame
 rate was measured. Two more followed later that day: the I2C speed and the
 microphone detectors. TFT and LVGL bulk SPI followed on 2026-12-05, waiting
-on a bench run.
+on a bench run, and the smaller items the same day.
 
 - [x] **Output gamma as a baked table.** Default gamma 2.2 ran a fixed-point
   `pow` three times per LED per frame. Now a 256-byte table built at
@@ -335,10 +335,21 @@ on a bench run.
   only as bare calls. What it saves a frame was not measured.
 - [x] BME280 was read every frame against a 1 s standby; now once a second,
   and a missing sensor is retried at that rate.
-- [ ] Deferred (Steve, 2026-11-26). Smaller: PCA9685 rewritten on ADC noise; half-resolution upscale in
-  float (the integer form is claimed identical, unproven); show patterns
-  copied into `leds` (3 x NUM_LEDS bytes); the two INA read helpers are
-  identical.
+- [x] **The smaller items.** Deferred on 2026-11-26, done 2026-12-05 after
+  you asked for them ([changelog](CHANGELOG.md)):
+  - PCA9685: a channel moving on in the direction of its last write is
+    written at once; one turning back waits until it is over 16 counts away
+    or has held 100 ms, so a knob's flicker stops rewriting the chip. Host
+    test only; not on a bench.
+  - Half-resolution upscale stays in float. The integer form is identical
+    on even panel sides but not on odd ones, where it rounds a level-and-a-half
+    value up and the float rounds it down. Proof in
+    `renderScaleUpscaleNative.test.ts`.
+  - A show's or player's pattern draws its last node straight into `leds`:
+    no copy per pattern per frame, and in most shows one pooled frame
+    buffer less (3 x NUM_LEDS bytes, 768 at 16x16). Compiled; not run on a
+    bench.
+  - The INA219 and INA226 drivers read through one `_inaRead`.
 
 ### Code the sketch cannot reach
 

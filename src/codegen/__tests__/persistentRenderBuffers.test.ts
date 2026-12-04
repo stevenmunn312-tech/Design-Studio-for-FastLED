@@ -216,14 +216,17 @@ describe('show scratch-buffer pool', () => {
     })
     const decls = cpp.split('\n').map(parseBufferDecl).filter((d) => d !== null)
     const scratch = cpp.split('\n').filter((line) => /^CRGB _pool_buf_\d+\[NUM_LEDS\];/.test(line))
-    // Pattern a: one scratch frame, which Blur2D and Invert work on in place.
-    // Pattern b: Plasma is scratch, Trails persists. Pattern c: Blend works on
-    // A in place while B holds its own.
-    expect(scratch).toHaveLength(2)
+    // Pattern a: Plasma, Blur2D and Invert all work in place in `leds`.
+    // Pattern b: Plasma is scratch, Trails persists and is copied out.
+    // Pattern c: Blend works on A in place in `leds` while B holds a slot.
+    expect(scratch).toHaveLength(1)
     expect(decls.filter((d) => d!.persists).map((d) => d!.name)).toEqual(['p1_buf_b_1'])
-    expect(cpp).not.toMatch(/\bp[02]_buf_/)
+    // Patterns a and c own no storage: their names only point at `leds`.
+    expect(cpp).not.toMatch(/^CRGB p[02]_buf_\w+\[/m)
     expect(cpp).toContain('fadeToBlackBy(p1_buf_b_1, NUM_LEDS, _by);')
-    expect(cpp).toContain('CRGB _a=_pool_buf_0[_i], _b=_pool_buf_1[_i];')
+    expect(cpp).toContain('CRGB _a=p2_buf_c_2[_i], _b=_pool_buf_0[_i];')
+    expect(cpp).toContain('CRGB* const p2_buf_c_2 = leds;')
+    expect(cpp).toContain('::memmove(leds, p1_buf_b_1, sizeof(CRGB) * NUM_LEDS);')
   })
 
   it('keeps every stateful pattern\'s state its own across a transition', () => {

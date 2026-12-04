@@ -46,7 +46,7 @@ import { DEFAULT_FONT_ID, TEXT_FONT_IDS } from '../nodes/shared/font'
 import { buildXYTable } from '../state/output/xyLayout'
 import { SHAPE_COUNT_MACRO, shapeCopyCpp, shapeCountDefineCpp, shapeMapFor, shapeTableCpp, shapeTableName } from './output/shapeMapCpp'
 import { cppComment, floatLit } from './cppLiterals'
-import { parseBufferAlias, parseBufferDecl, type RenderBufferType } from './renderBuffers'
+import { bufferAliasCpp, parseBufferAlias, parseBufferDecl, type RenderBufferType } from './renderBuffers'
 import { applyEntryReset, entrySlotCpp, persistentBuffer, type PersistentBuffer } from './player/entryReset'
 import { patternPickCpp } from './player/patternPickCpp'
 import {
@@ -381,11 +381,16 @@ function buildPattern(
 
   // `externalAudio` lets the pattern's FFTAnalyzer/BeatDetect reference the
   // controller-hosted audio globals (the controller emits the engine once).
-  // `aliasTerminalBuffer: false`: in a show every pattern renders through the
-  // same `leds`, so a pattern whose terminal node aliased it would be clobbered
-  // by the other pattern mid-transition (and a persistent-buffer node such as
-  // Trails would lose its accumulated frame entirely).
-  const sketch = generateCpp(nodes, retainedEdges, groups, { externalAudio, nativeFastLedAudio, groupInputExprs, aliasTerminalBuffer: false, deferPruning: true })
+  // A collected pattern's last node draws straight into `leds`, as in a
+  // normal sketch, instead of into a pool buffer copied over. Every pattern
+  // renders through `leds` in turn, which is safe because a scratch buffer is
+  // rewritten whole each frame and the show copies `leds` out (showA, showB)
+  // before the next pattern draws; a persistent terminal such as Trails keeps
+  // its own buffer (`aliasedTerminalId`). The post-chain does not alias: it
+  // reads the finished `leds` through its Engine Frame.
+  const sketch = generateCpp(nodes, retainedEdges, groups, {
+    externalAudio, nativeFastLedAudio, groupInputExprs, aliasTerminalBuffer: naming.pooled, deferPruning: true,
+  })
   let lines = sketch.split('\n')
   // FrameFeedback history and baked image palettes are per-node globals too.
   // Prefix them alongside buf_/field_ so two collected patterns cloned from
@@ -403,10 +408,14 @@ function buildPattern(
     if (decl && !decl.persists) scratchTypes.set(decl.name, decl.type)
   }
   // A buffer sharing another's storage within the pattern takes that one's
-  // pool slot.
+  // pool slot, and one drawing into `leds` is `leds`.
   const sharedWith = new Map<string, string>()
   for (const alias of lines.map(parseBufferAlias)) {
     if (alias) sharedWith.set(alias.name, alias.target)
+  }
+  const ownerOf = (name: string): string => {
+    const target = sharedWith.get(name)
+    return target === undefined ? name : ownerOf(target)
   }
   const scratch: Record<RenderBufferType, number> = { CRGB: 0, float: 0 }
   const pooled = new Map<string, string>()
@@ -416,7 +425,10 @@ function buildPattern(
   }
   const pfx = (source: string) => {
     let result = source.replace(/\b(?:buf|field)_[A-Za-z0-9_]+\b|\b_fb_[A-Za-z0-9_]+\b|\b_bitsB?_[A-Za-z0-9_]+\b/g, (m) => {
-      const owner = sharedWith.get(m) ?? m
+      const owner = ownerOf(m)
+      // Kept under its own name and pointed at `leds` (below): a Code node
+      // shadows `leds` with a local initialised from its buffer's name.
+      if (owner === 'leds') return `${naming.prefix}_${m}`
       const type = naming.pooled ? scratchTypes.get(owner) : undefined
       return type ? poolSlot(owner, type) : `${naming.prefix}_${naming.pooled ? m : owner}`
     })
@@ -452,7 +464,11 @@ function buildPattern(
     const decl = parseBufferDecl(line)
     // Unpooled, a unit keeps its scratch too, but never the host's own canvas.
     if (decl) { if (decl.persists || (!naming.pooled && decl.name !== 'leds')) buffers.push(pfx(line)); continue }
-    if (parseBufferAlias(line)) continue
+    const alias = parseBufferAlias(line)
+    if (alias) {
+      if (ownerOf(alias.name) === 'leds') buffers.push(bufferAliasCpp('CRGB', pfx(alias.name), 'leds', false))
+      continue
+    }
     const sliceBits = line.match(/^static const uint8_t (_bitsB?_[A-Za-z0-9_]+)\[8\]=/)
     if (sliceBits) { helpers.set(`sliceBits:${naming.prefix}:${sliceBits[1]}`, pfx(line)); continue }
     // FrameFeedback's history ring buffer: `CRGB _fb_<id>[<capacity>][NUM_LEDS];`.

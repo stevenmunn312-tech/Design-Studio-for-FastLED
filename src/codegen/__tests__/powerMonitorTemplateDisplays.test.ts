@@ -111,6 +111,9 @@ describe('Power Monitor displays in template builds', () => {
       expect(cpp.match(new RegExp(`static void _${chip}Measure\\(`, 'g'))).toHaveLength(1)
       expect(cpp.indexOf('Wire.begin(')).toBeLessThan(cpp.indexOf(`  _${chip}Begin(`))
     }
+    // Both drivers read through the one register helper.
+    expect(cpp.match(/static bool _inaRead\(/g)).toHaveLength(1)
+    expect(cpp).not.toMatch(/_ina2(?:19|26)Read/)
     const loop = cpp.slice(cpp.indexOf('void loop()'))
     expect(loop.match(/_ina219Measure\(/g)).toHaveLength(1)
     expect(loop.match(/_ina226Measure\(/g)).toHaveLength(1)

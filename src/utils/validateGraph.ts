@@ -840,13 +840,31 @@ function graphAllocations(
   return { frameBufferBytes, persistentFrameBytes, fieldBufferBytes, persistentFieldBytes, statefulBytes, feedbackBytes, namedPalettes, builderPalettes }
 }
 
-/** One pattern subgraph priced on its own: what feeds its Group Output. */
+/**
+ * The node a frame wire feeds into `leds` without a buffer of its own, as
+ * cppGenerator's terminal alias decides it: the wire's only reader, and not a
+ * type that can keep its pixels.
+ */
+function terminalAliasSource(
+  feed: StudioEdge | undefined, byId: ReadonlyMap<string, StudioNode>, edges: readonly StudioEdge[],
+): string | null {
+  if (!feed || feed.sourceHandle !== 'frame') return null
+  if (PERSISTENT_FRAME_NODE_TYPES.has(String(byId.get(feed.source)?.data.nodeType))) return null
+  const consumers = edges.filter((e) => e.source === feed.source && e.sourceHandle === 'frame')
+  return consumers.length === 1 ? feed.source : null
+}
+
+/** One pattern subgraph priced on its own: what feeds its Group Output. Its
+ *  last node draws into `leds` in a show, as it does alone in a sketch. */
 function patternAllocations(
   group: { nodes: readonly StudioNode[]; edges: readonly StudioEdge[] },
   dims: { w: number; h: number },
 ): GraphAllocations {
   const terminals = group.nodes.filter((n) => n.data.nodeType === 'GroupOutput').map((n) => n.id)
-  return graphAllocations(group.nodes, group.edges, reachableFrom(terminals, group.edges), dims, null)
+  const byId = new Map(group.nodes.map((n) => [n.id, n]))
+  const feed = group.edges.find((e) => terminals.includes(e.target) && e.targetHandle === 'frame')
+  return graphAllocations(group.nodes, group.edges, reachableFrom(terminals, group.edges), dims,
+    terminals.length === 1 ? terminalAliasSource(feed, byId, group.edges) : null)
 }
 
 /** What one pattern asks of firmware RAM at a canvas size, split the way a
@@ -1015,16 +1033,14 @@ export function estimateFirmwareRam(
     if (outputForm(p) === 'ring' || outputForm(p) === 'corkscrew' || wantsSupersample(p) || renderScaleHalf(p) || usesPositions(p)) return null
     if (outputForm(p) === 'hub75') return null
     if (buildXYTable(w, h, p)) return null
-    const feed = (incomingByTarget.get(output.id) ?? []).find((e) => e.targetHandle === 'frame')
-    if (!feed || feed.sourceHandle !== 'frame') return null
-    if (PERSISTENT_FRAME_NODE_TYPES.has(String(byId.get(feed.source)?.data.nodeType))) return null
+    const source = terminalAliasSource((incomingByTarget.get(output.id) ?? []).find((e) => e.targetHandle === 'frame'), byId, edges)
     // A costly node drawing the same pixels every frame is drawn once into a
     // buffer of its own (frameInvariance.ts); the graph rule can only
     // over-count, since codegen also requires its text to read nothing varying.
-    if (COSTLY_INVARIANT_NODE_TYPES.has(String(byId.get(feed.source)?.data.nodeType))
-      && frameInvariantNodeIds(nodes, edges).has(feed.source)) return null
-    const consumers = edges.filter((e) => e.source === feed.source && e.sourceHandle === 'frame')
-    return consumers.length === 1 ? feed.source : null
+    // A show's patterns freeze nothing, so their alias skips this.
+    if (source && COSTLY_INVARIANT_NODE_TYPES.has(String(byId.get(source)?.data.nodeType))
+      && frameInvariantNodeIds(nodes, edges).has(source)) return null
+    return source
   })()
 
   const dims = { w, h }

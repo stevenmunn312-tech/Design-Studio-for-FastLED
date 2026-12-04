@@ -192,28 +192,34 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     }
   },
   PwmDriverOutput({ node, id, p, ln, f, incoming, globalLines }) {
-    // Only a wired channel is written, and only when its level changes, so a
-    // quiet graph leaves the bus quiet. The chip is configured on first contact
-    // and again after any failed write, retried once a second while it is absent.
+    // Only a wired channel is written, and only when its count moves past
+    // ADC flicker (`_pcaChanged`), so a quiet graph leaves the bus quiet. The
+    // chip is configured on first contact and again after any failed write,
+    // retried once a second while it is absent.
     if (!globalLines.includes(PWM_DRIVER_HELPER_CPP[0])) globalLines.push(...PWM_DRIVER_HELPER_CPP)
     const spec = pwmDriverSpec(p.partId)
     const prescale = pwmDriverPrescale(p)
     if (!spec || prescale === null) return
     const address = formatPwmDriverAddress(pwmDriverAddress(p) ?? spec.defaultI2cAddress)
+    const channels = Array.from({ length: spec.channels }, (_, channel) => channel)
+      .filter((channel) => incoming.has(`${node.id}:${pwmDriverChannelId(channel)}`))
     ln(`  static bool _pwmReady_${id} = false, _pwmTried_${id} = false; static uint32_t _pwmT_${id} = 0;`)
-    ln(`  static uint16_t _pwmLast_${id}[16];`)
+    for (const channel of channels) {
+      const c = `${id}_${channel}`
+      ln(`  static uint16_t _pwmLast_${c} = 0xFFFF, _pwmHeld_${c} = 0xFFFF, _pwmSince_${c} = 0; static int8_t _pwmDir_${c} = 0;`)
+    }
     ln(`  if (!_pwmReady_${id} && (!_pwmTried_${id} || millis() - _pwmT_${id} >= 1000)) {`)
     ln(`    _pwmTried_${id} = true; _pwmT_${id} = millis();`)
     ln(`    _pwmReady_${id} = _pcaBegin(${address}, ${prescale});`)
-    ln(`    for (uint8_t i = 0; i < 16; ++i) _pwmLast_${id}[i] = 0xFFFF;`)
+    if (channels.length) ln(`    ${channels.map((channel) => `_pwmLast_${id}_${channel} = 0xFFFF;`).join(' ')}`)
     ln('  }')
-    for (let channel = 0; channel < spec.channels; channel += 1) {
+    for (const channel of channels) {
       const port = pwmDriverChannelId(channel)
-      if (!incoming.has(`${node.id}:${port}`)) continue
-      const duty = `_pwmDuty_${id}_${channel}`
+      const c = `${id}_${channel}`
+      const duty = `_pwmDuty_${c}`
       ln(`  if (_pwmReady_${id}) {`)
       ln(`    uint16_t ${duty} = (uint16_t)(constrain(${f(port, port, 0)}, 0.0f, 1.0f) * ${PWM_DRIVER_FULL_COUNT}.0f + 0.5f);`)
-      ln(`    if (${duty} != _pwmLast_${id}[${channel}]) { if (_pcaSet(${address}, ${channel}, ${duty})) _pwmLast_${id}[${channel}] = ${duty}; else _pwmReady_${id} = false; }`)
+      ln(`    if (_pcaChanged(${duty}, _pwmLast_${c}, _pwmHeld_${c}, _pwmSince_${c}, _pwmDir_${c})) { if (_pcaSet(${address}, ${channel}, ${duty})) _pwmLast_${c} = ${duty}; else _pwmReady_${id} = false; }`)
       ln('  }')
     }
   },

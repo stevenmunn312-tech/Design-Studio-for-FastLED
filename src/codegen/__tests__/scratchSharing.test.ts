@@ -141,7 +141,12 @@ describe('shared render buffers in the generated corpus', () => {
     let shared = 0
     for (const [name, sketch] of Object.entries(deadCodeCorpus())) {
       const lines = sketch.split('\n')
-      const render = new Set([...body(lines, 'void loop() {'), ...body(lines, 'float renderOutputPass(float t) {')])
+      // A show's or player's collected pattern renders in its own render_pN.
+      const patternRenders = lines.filter((line) => /^void render_p\d+\(.*\) \{$/.test(line))
+      const render = new Set([
+        ...body(lines, 'void loop() {'), ...body(lines, 'float renderOutputPass(float t) {'),
+        ...patternRenders.flatMap((header) => [...body(lines, header)]),
+      ])
       for (const alias of lines.map(parseBufferAlias)) {
         if (!alias) continue
         shared++

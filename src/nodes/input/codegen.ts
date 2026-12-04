@@ -62,7 +62,8 @@ export const INPUT_EMITTERS: NodeEmitters = {
   AnalogSensorInput: controlInput,
   EncoderInput: controlInput,
   IRRemoteInput({ id, p, opts, irNodes }) {
-    if (opts.aliasTerminalBuffer !== false) irNodes.push({ id, pin: sanitizePin(p.pin, 13), buttons: p.buttons, debug: p.debug === true })
+    // A pattern extracted into a show (`deferPruning`) leaves the receiver to the show.
+    if (!opts.deferPruning) irNodes.push({ id, pin: sanitizePin(p.pin, 13), buttons: p.buttons, debug: p.debug === true })
   },
   // The phone page, its state and the server. The shared network itself is
   // emitted once by generateCpp, since this node is one of its users.

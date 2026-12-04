@@ -416,7 +416,13 @@ describe('showGenerator', () => {
   it('moves show + pattern buffers to PSRAM when Board policy is on', () => {
     const psNodes = [node('board', 'Board', { psramPolicy: 'on' }), nodes[0], nodes[1],
       node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 })]
-    const cpp = generateShowSketch(psNodes, edges, groups)
+    // A blend keeps one source in the pool; the rest draw into `leds`.
+    const blendGroups = {
+      ...groups,
+      g1: { nodes: [node('pl', 'Plasma'), node('rb', 'Rainbow'), node('bl', 'Blend'), node('go', 'GroupOutput')],
+            edges: [edge('ea', 'pl', 'frame', 'bl', 'a'), edge('eb', 'rb', 'frame', 'bl', 'b'), edge('e', 'bl', 'frame', 'go', 'frame')] },
+    }
+    const cpp = generateShowSketch(psNodes, edges, blendGroups)
     expect(cpp).toContain('CRGB leds[NUM_LEDS];')            // stays internal
     expect(cpp).toContain('CRGB* showA = nullptr;')
     expect(cpp).toContain('CRGB* _pool_buf_0 = nullptr;')
@@ -426,9 +432,26 @@ describe('showGenerator', () => {
     expect(cpp).not.toContain('_pool_buf_1')
     expect(cpp).toContain('void* _psAlloc(size_t n)')
     // The stale-toggle gate (board without PSRAM) falls back to static arrays.
-    const noPs = generateShowSketch(psNodes, edges, groups, { psramAllowed: false })
+    const noPs = generateShowSketch(psNodes, edges, blendGroups, { psramAllowed: false })
     expect(noPs).toContain('CRGB _pool_buf_0[NUM_LEDS];')
     expect(noPs).not.toContain('_psAlloc')
+  })
+
+  it('draws a pattern\'s last node into leds, keeping its own name for a Code node\'s local', () => {
+    const codeGroups: GroupRegistry = {
+      g0: { nodes: [node('sc', 'SolidColor', { r: 0, g: 0, b: 255 }), node('cd', 'Code', { code: 'fadeToBlackBy(leds, NUM_LEDS, 8);' }), node('go', 'GroupOutput')],
+            edges: [edge('e1', 'sc', 'frame', 'cd', 'frame'), edge('e2', 'cd', 'frame', 'go', 'frame')] },
+      g1: groups.g1,
+    }
+    const cpp = generateShowSketch(nodes, edges, codeGroups)
+    // The Code node's buffer points at leds under its own name, so its local
+    // `leds` is initialised from that name, never from itself.
+    expect(cpp).toContain('CRGB* const p0_buf_cd = leds;')
+    expect(cpp).toContain('CRGB* leds = p0_buf_cd;')
+    expect(cpp).not.toMatch(/CRGB\* leds = leds;/)
+    // No pattern copies its frame into leds.
+    const renders = cpp.slice(cpp.indexOf('void render_p0('), cpp.indexOf('void renderPattern('))
+    expect(renders).not.toContain('::memmove(leds,')
   })
 
   it('hoists the Blur2D XYMap declaration out of pattern bodies (deduped)', () => {
@@ -439,8 +462,10 @@ describe('showGenerator', () => {
             edges: [edge('e', 'bl', 'frame', 'go', 'frame')] },
     }
     const cpp = generateShowSketch(nodes, edges, blurGroups)
-    expect(cpp).toContain('blur2d(_pool_buf_0, WIDTH, HEIGHT, (uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f), _xyMap)')
-    expect(cpp).toContain('blur2d(_pool_buf_0, WIDTH, HEIGHT, (uint8_t)(constrain(0.25,0.0f,1.0f)*255.0f), _xyMap)')
+    // Each pattern's last node draws straight into `leds`.
+    expect(cpp).toContain('CRGB* const p0_buf_bl = leds;')
+    expect(cpp).toContain('blur2d(p0_buf_bl, WIDTH, HEIGHT, (uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f), _xyMap)')
+    expect(cpp).toContain('blur2d(p1_buf_bl, WIDTH, HEIGHT, (uint8_t)(constrain(0.25,0.0f,1.0f)*255.0f), _xyMap)')
     // Declared once at file scope, not per pattern.
     expect(cpp.match(/fl::XYMap _xyMap =/g)).toHaveLength(1)
   })
@@ -1599,6 +1624,8 @@ describe('pattern code lifted into a show', () => {
     /^(?:static\s+)?(?:inline\s+)?(?:const\s+)?[A-Za-z_][\w:<>]*[\s*&]+([A-Za-z_]\w*)\s*[([=;]/gm,
     /^struct\s+([A-Za-z_]\w*)/gm,
     /^#define\s+([A-Za-z_]\w*)/gm,
+    // A buffer drawing into `leds`: `CRGB* const buf_n = leds;`.
+    /^[A-Za-z_]\w*\*\s*const\s+([A-Za-z_]\w*)\s*=/gm,
   ]
   const fileScopeNames = (cpp: string) => new Set(FILE_SCOPE.flatMap((re) => [...cpp.matchAll(re)].map((m) => m[1])))
 

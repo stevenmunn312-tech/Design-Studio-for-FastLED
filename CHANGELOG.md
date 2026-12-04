@@ -281,6 +281,18 @@ share link, migrating it where a shape has changed.
   sends each band LVGL draws as one block instead of a byte at a time, and an
   SPI panel's build no longer carries the code for a parallel panel. What
   the panel shows is the same. Not yet checked on a panel.
+- A show or Music Player draws each pattern straight into the LED buffer. Each
+  pattern used to draw into a buffer of its own and copy it over every frame.
+  Most shows now need one frame buffer less (768 bytes for a 16x16 panel) and
+  skip that copy; what the LEDs show is the same. The RAM estimate counts it
+  the same way. Not yet run on a board.
+- A PCA9685 PWM Driver no longer rewrites a channel for every flicker of a
+  knob. A level that keeps moving the way it last moved is still sent at
+  once, however small the step, so fades stay smooth. A level that turns back
+  is sent once it is more than 16 steps (of 4096) away or has held for a
+  tenth of a second. Not yet checked on a board.
+- The INA219 and INA226 power monitors share one register read, so a sketch
+  with both carries it once.
 
 ## [1.0.5] - 2026-12-01
 
