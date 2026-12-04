@@ -1,0 +1,113 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "AdcExpander"
+  ],
+  "categories": [
+    "io-expansion",
+    "analog-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.adafruit.com/product/1085 (25.4 x 17.8 x 4.6 mm size, 2-5 V, 8-860 SPS, addresses 0x48-0x4B; photographs 1085-14 (straight-on top view, source of all hole and component positions, 24.46 px/mm from the header pitch), 1085-09/10 and 1085-12 (rear))"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "adcExpander"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-4-channel-adc-breakouts/pinouts (VIN, GND, SCL, SDA, ADDR, ALRT, A0-A3 functions; A+ and A- are the ADC supply and ground outputs, not inputs; address options)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Four 16-bit analog inputs over I2C",
+    "optionLabel": "Adafruit ADS1115 16-bit ADC",
+    "optionOrder": 1,
+    "wiringNote": "Power VIN from the logic supply: no input may go above it. ADDR unwired gives 0x48. Leave ALRT unwired."
+  },
+  "adcExpander": {
+    "device": "ADS1115",
+    "i2cAddresses": [
+      72,
+      73,
+      74,
+      75
+    ],
+    "defaultI2cAddress": 72
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 104.5,
+      "yPx": 237.5
+    },
+    {
+      "label": "GND",
+      "xPx": 142.4,
+      "yPx": 237.5
+    },
+    {
+      "label": "SCL",
+      "xPx": 180.5,
+      "yPx": 237.5
+    },
+    {
+      "label": "SDA",
+      "xPx": 218.4,
+      "yPx": 237.5
+    },
+    {
+      "label": "ADDR",
+      "xPx": 256.5,
+      "yPx": 237.5
+    },
+    {
+      "label": "ALRT",
+      "xPx": 294.5,
+      "yPx": 237.4
+    },
+    {
+      "label": "A+",
+      "xPx": 104.4,
+      "yPx": 47.5
+    },
+    {
+      "label": "A3",
+      "xPx": 142.5,
+      "yPx": 47.5
+    },
+    {
+      "label": "A2",
+      "xPx": 180.5,
+      "yPx": 47.4
+    },
+    {
+      "label": "A1",
+      "xPx": 218.5,
+      "yPx": 47.5
+    },
+    {
+      "label": "A0",
+      "xPx": 256.5,
+      "yPx": 47.4
+    },
+    {
+      "label": "A-",
+      "xPx": 294.5,
+      "yPx": 47.5
+    }
+  ],
+  "padHoleRadiusPx": 8.2,
+  "supplyRail": "v3v3"
+}

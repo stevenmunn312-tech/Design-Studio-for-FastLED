@@ -1,0 +1,62 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://signliteled.com/products/flexible-led-strip/smd2835-60led-8mm (12 V, 60 LEDs/m, 8 mm wide, 50 mm / 3-LED cut unit, 6 W/m (this maker; other makers publish 4.8 to 12 W/m for 60 LEDs/m 2835); product photographs and the dimension drawing (reference/signlite-RQX062A.png, signlite-RQX062A_size.png))"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "pwmLedLoad"
+      ],
+      "ref": "https://www.signliteled.com/wp-content/uploads/2022/11/LED-strip_RQX062A_size_1.png (Positions along the 50 mm section: LEDs at 8.3, 25.0 and 41.7 mm, resistor between the first two, + / - pads at each cut with the DC12V legend)"
+    },
+    {
+      "facts": [
+        "pwmLedLoad",
+        "notes"
+      ],
+      "ref": "https://www.derunledlights.com/manuals-files/DR-3528FX60-12X.pdf (12 V, 60 LEDs/m, 8 mm ribbon, 4.8 W/m, 3-LED cut units, 0.25 mm PCB; solder only on the pads marked +/-)"
+    },
+    {
+      "facts": [
+        "pwmLedLoad",
+        "notes"
+      ],
+      "ref": "https://www.ledyilighting.com/wp-content/uploads/2021/10/2835smd-60leds-8mm-specification.pdf (5000 x 8 x 1.2 mm, 16.7 mm LED pitch, 50 mm step on 12 V, series run not above 5 m; states 1 A/m and 12 W/m for its own strip)"
+    }
+  ],
+  "interfaces": [
+    "pwm"
+  ],
+  "copy": {
+    "summary": "12 V single-colour strip, 60 LEDs/m, 6 W/m",
+    "optionLabel": "12 V white 2835 strip, 60 LEDs/m",
+    "optionOrder": 1,
+    "wiringNote": "No data line: + goes to 12 V and - to a Power Switch channel, which dims it. Cut only at the marks every 50 mm. Feed runs over 5 m at both ends. Power varies by maker (4.8 to 12 W/m): check your strip's rating."
+  },
+  "pwmLedLoad": {
+    "channels": [
+      "w"
+    ],
+    "supplyVolts": 12,
+    "wattsPerMeter": 6,
+    "cutMm": 50,
+    "maxRunM": 5
+  },
+  "supplyRail": "none"
+}

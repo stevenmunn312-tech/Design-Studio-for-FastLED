@@ -1,0 +1,49 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "pwmLedLoad",
+        "notes"
+      ],
+      "ref": "https://www.derunledlights.com/manuals-files/DR-5050FX30-12X.pdf (12 V, 30 LEDs/m, 33.3 mm LED spacing, 10 mm ribbon, 7.2 W/m, units of three LEDs cut as a segment. The datasheet drawing (reference/DR-5050FX30-12X_p1.png) gives the RGB layout: 16.7 mm to the first LED, resistors beside the LEDs, four-lead connection)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "pwmLedLoad"
+      ],
+      "ref": "https://www.ledsupply.com/led-strips/non-waterproof-12v-led-strips-rgb (10 mm width, 30 LEDs/m, 3 LEDs every 4 in. cut mark (search result, not downloaded))"
+    }
+  ],
+  "interfaces": [
+    "pwm"
+  ],
+  "copy": {
+    "summary": "12 V RGB strip, 30 LEDs/m, 7.2 W/m",
+    "optionLabel": "12 V RGB 5050 strip, 30 LEDs/m",
+    "optionOrder": 2,
+    "wiringNote": "Common anode, no data line: +12V goes to 12 V and R, G and B to three Power Switch channels in that order. Cut only at the marks every 100 mm. Pad order varies by maker: use the letters printed on your strip."
+  },
+  "pwmLedLoad": {
+    "channels": [
+      "r",
+      "g",
+      "b"
+    ],
+    "supplyVolts": 12,
+    "wattsPerMeter": 7.2,
+    "cutMm": 100
+  },
+  "supplyRail": "none"
+}

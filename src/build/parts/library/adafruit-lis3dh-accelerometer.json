@@ -1,0 +1,108 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MotionVectorInput"
+  ],
+  "categories": [
+    "inertial-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "motionVectorSensor"
+      ],
+      "ref": "https://www.adafruit.com/product/2809 (Three-axis sensing, 10-bit, +-2/4/8/16 g, I2C with two addresses and SPI, 3.3 V regulator and level shifting, STEMMA QT connectors, four mounting holes, off-white or black JST)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "motionVectorSensor"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-lis3dh-triple-axis-accelerometer-breakout/pinouts (Address 0x18, or 0x19 when SDO is tied to 3.3 V; pin functions)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/2809-08.jpg (22.56 px/mm against the 25.4 mm width: four mounting holes, two six-hole rows and their labels, sockets, ICs, passives and silkscreen)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/2809-07.jpg (Board measured against the quarter: about 25.6 x 17.5 mm, so the 1.0 x 0.7 in size shared with the 4503 board; reverse legends 'I2C addr 0x18', +-2/4/8 g)"
+    },
+    {
+      "facts": [
+        "motionVectorSensor",
+        "notes"
+      ],
+      "ref": "https://www.st.com/resource/en/datasheet/lis3dh.pdf (Full scale +-2/4/8/16 g, I2C addresses 0x18/0x19, LGA-16 3 x 3 mm package)"
+    },
+    {
+      "facts": [
+        "dimensionsMm"
+      ],
+      "ref": "https://gotronic.fr/download-product-page/37767 (French retailer sheet for Adafruit 2809 lists 25.7 x 17.7 x 4.6 mm, 1.5 g, address 0x18 or 0x19 via solder jumper; Adafruit publishes no size, so 25.4 x 17.8 mm is kept as the photo-measured figure)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-lis3dh-triple-axis-accelerometer-breakout/pinouts (SDO GND or open = 0x18, 3.3 V = 0x19 or close the back jumper; 3Vo 100 mA; 10K pull-ups on SCL and SDA; INT and I2 3.3 V outputs; A1-A3 analog inputs)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Three-axis accelerometer over I2C, no gyroscope",
+    "optionLabel": "Adafruit LIS3DH (2809)",
+    "optionOrder": 2,
+    "wiringNote": "Power VIN from 3.3 V. Answers on 0x18; tie SDO high for 0x19. Leave 3Vo, INT and the top header unwired. Board size is about 25.4 x 17.8 mm; a retailer lists 25.7 x 17.7, so check your module."
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 104.5,
+      "yPx": 238.7
+    },
+    {
+      "label": "3Vo",
+      "xPx": 142.4,
+      "yPx": 238.6
+    },
+    {
+      "label": "GND",
+      "xPx": 180.5,
+      "yPx": 238.7
+    },
+    {
+      "label": "SCL",
+      "xPx": 218.6,
+      "yPx": 238.7
+    },
+    {
+      "label": "SDA",
+      "xPx": 256.4,
+      "yPx": 238.7
+    },
+    {
+      "label": "INT",
+      "xPx": 294.5,
+      "yPx": 238.7
+    }
+  ],
+  "padHoleRadiusPx": 8.3,
+  "supplyRail": "v3v3"
+}

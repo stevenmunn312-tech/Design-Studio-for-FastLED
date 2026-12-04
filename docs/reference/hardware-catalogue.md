@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 13 LED chipsets, 110 parts bundled with the app, 29 in the online library.
+67 boards, 18 LED chipsets, 110 parts bundled with the app, 67 in the online library.
 
 ## Boards
 
@@ -128,6 +128,11 @@ What is supported and what is experimental is in the
 - SK6812-RGBW
 - WS2816
 - SM16824E
+- WS2813
+- WS2814
+- WS2818
+- UCS1903B
+- UCS2903
 - NEOPIXEL
 - APA102
 - APA102HD
@@ -391,10 +396,14 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later.
 
 ### LED outputs › Strips
 
+- 12 V RGB 5050 strip — 3 LEDs at 30 LEDs/m
+- 12 V single-colour 2835 strip — 3 LEDs at 60 LEDs/m
 - Adafruit NeoPixel RGBW Stick, 8 pixels
 - SK6812 RGBW strip — 14 pixels at 144 LEDs/m
 - SK6812 RGBW strip — 3 pixels at 30 LEDs/m
 - WS2811 12 V strip — 1 pixel of 3 LEDs at 30 LEDs/m
+- WS2811 24 V COB strip — 1 pixel at 10 pixels/m
+- WS2814 24 V RGBW COB strip — 1 pixel at 14 pixels/m
 - WS2815 strip — 3 pixels at 30 LEDs/m, 12 V
 
 ### LED outputs › Rings
@@ -416,25 +425,92 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later.
 
 ### Inputs › Buttons and touch
 
+- 12 mm tactile push switch (Adafruit 1119)
+- 30 mm arcade button with LED, red (Adafruit 3489)
+- Adafruit 16 mm illuminated pushbutton, red (1439)
+- Adafruit CAP1188 8-key touch sensor
 - Membrane 1x4 keypad
 - Membrane 3x4 matrix keypad
+
+### Inputs › Knobs and joysticks
+
+- 10 kOhm linear panel-mount potentiometer (Adafruit 562)
+- 10 kOhm linear slide potentiometer, 75 mm (Adafruit 4219)
+- KY-040 rotary encoder module
 
 ### Inputs › Motion and presence › Infrared (PIR)
 
 - Adafruit mini PIR motion sensor (4871)
 
+### Inputs › Distance › Ultrasonic
+
+- SparkFun 3.3 V ultrasonic distance sensor (HC-SR04-33)
+
+### Inputs › Distance › Time-of-flight (laser)
+
+- Adafruit VL53L4CD distance sensor
+
+### Inputs › Accelerometers and gyros
+
+- Adafruit LIS3DH triple-axis accelerometer (2809)
+- Adafruit LSM6DS3TR-C 6-DoF IMU (4503)
+
 ### Inputs › Light
 
+- Adafruit TSL2591 light sensor breakout (STEMMA QT)
+- Adafruit VEML7700 lux sensor breakout (STEMMA QT)
 - GY-302 BH1750 light sensor module
+
+### Inputs › Temperature and environment
+
+- Adafruit AHT20 temperature and humidity sensor breakout (STEMMA QT)
+- Adafruit BMP280 pressure sensor breakout (STEMMA QT)
+- Adafruit SHT31-D temperature and humidity sensor breakout (STEMMA QT)
+- Adafruit SHT40 temperature and humidity sensor breakout (STEMMA QT)
+- DHT11 temperature and humidity module (3-pin, blue)
+- DHT22 / AM2302 temperature and humidity module (3-pin)
+- GY-BME280 environment sensor module
+
+### Inputs › Power monitoring
+
+- Adafruit INA260 power monitor
+
+### Inputs › Clocks
+
+- Adafruit DS1307 real-time clock (3296)
+- Adafruit PCF8523 real-time clock (3295)
+- PCF8563 RTC module (CR1220)
+
+### Displays › Segment displays
+
+- Adafruit 0.56" 4-digit 7-segment display with HT16K33 I2C backpack (878)
+
+### Displays › OLED displays
+
+- SSD1306 0.91-inch 128x32 OLED I2C (4-pin)
+- SSD1309 2.42-inch 128x64 OLED (7-pin SPI)
+
+### Displays › TFT and touch displays
+
+- GC9A01 1.28-inch 240x240 round TFT
+- ST7735S 1.8-inch 128x160 TFT (red PCB, SD slot)
 
 ### Power › Supplies
 
 - Mean Well LRS-100-12 power supply (12 V 8.5 A)
 - Mean Well LRS-100-5 power supply (5 V 18 A)
 - Mean Well LRS-150-12 power supply (12 V 12.5 A)
+- Mean Well LRS-150-24 power supply (24 V 6.5 A)
 - Mean Well LRS-200-12 power supply (12 V 17 A)
 - Mean Well LRS-200-5 power supply (5 V 40 A)
 - Mean Well LRS-50-12 power supply (12 V 4.2 A)
 - Mean Well LRS-50-5 power supply (5 V 10 A)
 - Mean Well LRS-75-12 power supply (12 V 6 A)
 - Mean Well LRS-75-5 power supply (5 V 14 A)
+
+### I/O expansion
+
+- Adafruit ADS1115 16-bit ADC breakout (STEMMA QT)
+- Adafruit MCP23017 I2C GPIO expander breakout (STEMMA QT)
+- Adafruit TCA9548A 1-to-8 I2C multiplexer breakout
+- PCF8574 IO expansion board (generic blue, 48 x 16 mm)

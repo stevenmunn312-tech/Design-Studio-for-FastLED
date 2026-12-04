@@ -1,0 +1,67 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DistanceInput"
+  ],
+  "categories": [
+    "distance-ultrasonic"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "distanceSensor"
+      ],
+      "ref": "https://www.sparkfun.com/ultrasonic-distance-sensor-3-3v-hc-sr04.html (SEN-24049: 3.3-5 V, 15 mA, 2 cm to 4 m, 15 degrees, 10 us trigger, 45 x 20 x 15 mm; runs at 3.3 V where SEN-15569 needs 5 V)"
+    },
+    {
+      "facts": [
+        "distanceSensor"
+      ],
+      "ref": "https://cdn.sparkfun.com/assets/a/8/9/c/a/HC-SR04-33_Datasheet.pdf (HC-SR04-33 datasheet: supply, range and trigger pulse)"
+    },
+    {
+      "facts": [
+        "render"
+      ],
+      "ref": "https://www.sparkfun.com/media/catalog/product/2/4/24049_Ultrasonic_Distance_Sensor-Front.jpg (front photograph, 9.11 px/mm: can centres, corner holes, header and silkscreen)"
+    }
+  ],
+  "interfaces": [
+    "pulse-ranging"
+  ],
+  "copy": {
+    "summary": "Ultrasonic distance at 3.3 V, no divider",
+    "wiringNote": "Power VCC from 3.3 V; Trig and Echo are TTL, so at 3.3 V Echo goes straight to a GPIO. Pulse Trig for 10 us and time Echo.",
+    "optionLabel": "SparkFun HC-SR04 3.3 V (24049)",
+    "optionOrder": 4
+  },
+  "pads": [
+    {
+      "label": "VCC",
+      "xPx": 231.9,
+      "yPx": 233.2
+    },
+    {
+      "label": "Trig",
+      "xPx": 262.4,
+      "yPx": 233.2
+    },
+    {
+      "label": "Echo",
+      "xPx": 292.8,
+      "yPx": 233.2
+    },
+    {
+      "label": "GND",
+      "xPx": 323.3,
+      "yPx": 233.2
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

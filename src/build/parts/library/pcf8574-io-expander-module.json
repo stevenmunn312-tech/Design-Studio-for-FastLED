@@ -1,0 +1,133 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "GpioExpander"
+  ],
+  "categories": [
+    "io-expansion"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.electronicscomp.com/pcf8574t-i2c-io-extension-board-module (48 x 16 x 15 mm, 3-5 V, I2C, 8-bit parallel port, pin header on one side and connector on the opposite side for cascading; product photograph (angled) used for the layout: nine-pin port header along one long edge, SO-16 chip beside it, 3 x 3 address header with shunts, I2C pin header and socket at the two short ends)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://forum.fritzing.org/t/looking-for-model-pcf8574-io-expansion-board/14635 (Second angled photograph of the same Waveshare-pattern board (VCC, GND, SDA, SCL silkscreen at each end, A0 beside the address header, 9-pin port header); Fritzing symbol shows the A2/A1/A0 three-pin rows and INT, O7-O0 port pins)"
+    },
+    {
+      "facts": [
+        "gpioExpander",
+        "notes"
+      ],
+      "ref": "https://www.nxp.com/docs/en/data-sheet/PCF8574_PCF8574A.pdf (Pins P0-P7, INT, A0-A2, SCL, SDA; quasi-bidirectional I/O; 2.5-6 V; addresses 0x20-0x27 (0x38-0x3F for the A part); SO-16 package)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes"
+      ],
+      "ref": "https://www.electronicscomp.com/pcf8574t-i2c-io-extension-board-module and https://forum.fritzing.org/t/looking-for-model-pcf8574-io-expansion-board/14635 (photographs: a VCC, GND, SDA, SCL header at each short end, VCC nearest the port header; two SMD resistors by the I2C header. Pads are the four holes at the render's right-hand end. P0-P7 and INT order is unconfirmed)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Eight I/O pins over I2C",
+    "optionLabel": "PCF8574 IO expansion board",
+    "optionOrder": 2,
+    "wiringNote": "Power VCC from the logic supply. The three shunts at the low side give 0x20. Two small resistors sit beside the I2C header; whether they are pull-ups is unconfirmed, so check your module. Outputs sink firmly; high is a weak pull-up."
+  },
+  "gpioExpander": {
+    "device": "PCF8574",
+    "i2cAddresses": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ],
+    "defaultI2cAddress": 32
+  },
+  "pads": [
+    {
+      "label": "P0",
+      "xPx": 175.6,
+      "yPx": 182.3
+    },
+    {
+      "label": "P1",
+      "xPx": 206.0,
+      "yPx": 182.2
+    },
+    {
+      "label": "P2",
+      "xPx": 236.6,
+      "yPx": 182.3
+    },
+    {
+      "label": "P3",
+      "xPx": 267.0,
+      "yPx": 182.2
+    },
+    {
+      "label": "P4",
+      "xPx": 297.5,
+      "yPx": 182.4
+    },
+    {
+      "label": "P5",
+      "xPx": 328.0,
+      "yPx": 182.3
+    },
+    {
+      "label": "P6",
+      "xPx": 358.5,
+      "yPx": 182.3
+    },
+    {
+      "label": "P7",
+      "xPx": 388.9,
+      "yPx": 182.2
+    },
+    {
+      "label": "INT",
+      "xPx": 419.4,
+      "yPx": 182.2
+    },
+    {
+      "label": "VCC",
+      "xPx": 563.9,
+      "yPx": 151.1
+    },
+    {
+      "label": "GND",
+      "xPx": 563.9,
+      "yPx": 120.8
+    },
+    {
+      "label": "SDA",
+      "xPx": 563.9,
+      "yPx": 90.2
+    },
+    {
+      "label": "SCL",
+      "xPx": 563.9,
+      "yPx": 59.8
+    }
+  ],
+  "padHoleRadiusPx": 6.8,
+  "supplyRail": "v3v3"
+}

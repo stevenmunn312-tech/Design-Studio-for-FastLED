@@ -1,0 +1,76 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DistanceInput"
+  ],
+  "categories": [
+    "distance-time-of-flight"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.adafruit.com/product/5396 (Product identity and the 25.5 x 17.7 x 4.6 mm listed dimensions. Photograph 5396-06 (straight-on top view, header beside the board) and 5396-00 (angled) in reference/ give the header order, mounting holes, STEMMA QT sockets, label text and component positions, measured against the 2.54 mm header pitch (about 23.5 px/mm) and the board width)"
+    },
+    {
+      "facts": [
+        "distanceSensor",
+        "notes"
+      ],
+      "ref": "https://www.st.com/en/imaging-and-photonics-solutions/vl53l4cd.html (4.4 x 2.4 x 1.0 mm module, 1 mm to 1200 mm ranging, 100 Hz, 18 degree field of view, default device address 0x52 in 8-bit form (7-bit 0x29))"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-vl53l4cd-time-of-flight-distance-sensor/pinouts (10K pull-ups on SCL and SDA; GPIO interrupt at 2.8 V; XSHUT active low and level shifted; default address 0x29). https://www.adafruit.com/product/5396 (needs 2.8 V, breakout has regulator and level shifting for 3-5 V, 25.5 x 17.7 x 4.6 mm, 18 degree diagonal FoV, 0 to 1200 mm)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Laser time-of-flight, 1 mm to 1.2 m, over I2C",
+    "optionLabel": "Adafruit VL53L4CD (5396)",
+    "optionOrder": 4,
+    "wiringNote": "Power VIN from 3.3 V. Answers on 0x29; leave GPIO unwired. XSHUT holds the sensor off when low, so leave it unwired unless sensors share the bus."
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 104.8,
+      "yPx": 234.7
+    },
+    {
+      "label": "GND",
+      "xPx": 142.6,
+      "yPx": 234.7
+    },
+    {
+      "label": "SCL",
+      "xPx": 180.6,
+      "yPx": 234.8
+    },
+    {
+      "label": "SDA",
+      "xPx": 218.4,
+      "yPx": 234.8
+    },
+    {
+      "label": "GPIO",
+      "xPx": 256.3,
+      "yPx": 234.8
+    },
+    {
+      "label": "XSHUT",
+      "xPx": 294.2,
+      "yPx": 234.7
+    }
+  ],
+  "padHoleRadiusPx": 8.1,
+  "supplyRail": "v3v3"
+}

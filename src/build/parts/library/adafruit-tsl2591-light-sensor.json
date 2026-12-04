@@ -1,0 +1,76 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "LightInput"
+  ],
+  "categories": [
+    "light-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.adafruit.com/product/1980 (product identity, supply range, pin functions, I2C address and the STEMMA QT revision history. Adafruit's TSL2591 page (product 1980) states the 0.7 x 1.0 in (17.78 x 25.4 mm) STEMMA QT sensor standard with four mounting holes and two STEMMA QT connectors; this board follows it. The sensor's own page lists an older size, so the 25.4 x 17.78 mm envelope is confirmed from the photographs below: the board spans 25.4 mm on its 2.54 mm header pitch (about...)"
+    },
+    {
+      "facts": [
+        "lightSensor",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/1980 (Up to 88,000 lux, 188 microlux sensitivity, 3.3-5 V into onboard regulator, 2.0 x 2.4 mm FN package; the product page text 'both 0x29 and 0x28' is contradicted by Adafruit's guide, so only 0x29 is listed)"
+    },
+    {
+      "facts": [
+        "lightSensor",
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-tsl2591/pinouts (the I2C address is 0x29 and you cannot change it; Vin 3-5 V regulator; 3Vo 3.3 V output 100 mA; INT interrupt pin)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Wide-range light in lux over I2C, to 88,000 lx",
+    "optionLabel": "Adafruit TSL2591 (1980)",
+    "optionOrder": 5,
+    "wiringNote": "Power VIN from 3.3 V or 5 V. Answers on 0x29. Leave 3Vo and INT unwired."
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 104.5,
+      "yPx": 237.5
+    },
+    {
+      "label": "3Vo",
+      "xPx": 142.4,
+      "yPx": 237.5
+    },
+    {
+      "label": "GND",
+      "xPx": 180.5,
+      "yPx": 237.5
+    },
+    {
+      "label": "SCL",
+      "xPx": 218.4,
+      "yPx": 237.5
+    },
+    {
+      "label": "SDA",
+      "xPx": 256.5,
+      "yPx": 237.5
+    },
+    {
+      "label": "INT",
+      "xPx": 294.5,
+      "yPx": 237.4
+    }
+  ],
+  "padHoleRadiusPx": 8.2,
+  "supplyRail": "v3v3"
+}

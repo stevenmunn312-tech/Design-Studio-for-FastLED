@@ -1,0 +1,61 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://www.superlightingled.com/PDF/FSLCOB-ARGBW-784W12.pdf (WS2814F IC, 24 V, 18 W/m, 784 LEDs/m, 10 mm wide (IP20), cut every 71.4 mm. Saved as reference/FSLCOB-ARGBW-784W12.pdf)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://openelab.io/products/openelab-btf-lighting-ws2814-cob-rgbw (24 V, 784 COB LEDs/m, 10 mm wide; seen through search results only (the page returned HTTP 429 when fetched))"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.superlightingled.com/highefficiency-24v-rgbic-420chipsm-cob-addressable-led-strip-p-7187.html (No WS2814 COB close-up was found, so the pad, legend and IC placement follow this same-maker COB strip's drawing (reference/slled-24v-fcob-rgbic_2.jpg). Approximated)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.btf-lighting.com/products/fcob-ws2814-rgbw-addressable-led-strip-784leds (search results only; page returned HTTP 429: lists 14 ICs per metre, each IC driving 56 LEDs over 71.42 mm, 24 V, and a W R G B channel order or WLED BRG with W and G swapped; sellers disagree and no COB pad layout is published, so the colour order stays unconfirmed)"
+    }
+  ],
+  "interfaces": [
+    "led-clockless"
+  ],
+  "copy": {
+    "summary": "14 pixels/m RGBW COB strip · WS2814 · 24 V",
+    "optionLabel": "WS2814 24 V RGBW COB strip",
+    "wiringNote": "Runs from 24 V, never 12 V or 5 V. DIN wants 5 V logic, so a 3.3 V board needs a level shifter. One pixel is 71.4 mm: cut only at the marks. Colour order and the pad layout are unconfirmed (sellers differ): test red, green, blue and white, and read the pad legends on your strip."
+  },
+  "ledOutput": {
+    "chipset": "WS2814",
+    "colorOrder": "RGB",
+    "supplyVolts": 24,
+    "fullWhiteMa": 54,
+    "maxCount": 70,
+    "cutEvery": 1
+  }
+}

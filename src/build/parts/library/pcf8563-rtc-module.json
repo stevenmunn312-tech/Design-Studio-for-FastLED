@@ -1,0 +1,80 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "RtcModule"
+  ],
+  "categories": [
+    "clocks"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://easyelecmodule.com/product/pcf8563-pcf8563t-8563-module-rtc-breakout-board-for-arduino-arm/ (Product identity, pin order VCC, GND, SDA, SCL, COT, INT, and the 43 x 17.5 mm listed size. Seller photograph (reference/e22.png) gives the holder, crystal, diodes, capacitor, SOIC-8 and passive positions, scaled to the listed board length; the header holes are set on the 2.54 mm grid)"
+    },
+    {
+      "facts": [
+        "rtc",
+        "notes"
+      ],
+      "ref": "https://www.nxp.com/docs/en/data-sheet/PCF8563.pdf (checked: I2C target address read A3h, write A2h (7-bit 0x51); clock runs from 1.0 V, I2C 400 kHz at VDD 1.8-5.5 V; SO8 body width 3.9 mm; INT and CLKOUT outputs)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes"
+      ],
+      "ref": "https://easyelecmodule.com/product/pcf8563-pcf8563t-8563-module-rtc-breakout-board-for-arduino-arm/ (seller: 43 x 17.5 mm, 1.0-5.5 V, CR1220, text says SCL/SDA 'pulled up to VCC via 1k resistors' but its photo reference/e22.png shows only capacitors C10, C16, C22 by the I2C pins, so the claim is unconfirmed; the page does not mention HW-689 or battery charging)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "PCF8563 clock with coin cell, I2C",
+    "optionLabel": "PCF8563 RTC module (HW-689)",
+    "optionOrder": 3,
+    "wiringNote": "Power VCC from 3.3 V. Its photo shows no resistors on SDA or SCL (the seller text claims 1 kilohm pull-ups), so pull-ups are unconfirmed: check your module and add them to the bus if missing. Leave INT and COT unwired. Answers on 0x51."
+  },
+  "rtc": {
+    "device": "PCF8563",
+    "i2cAddress": 81
+  },
+  "pads": [
+    {
+      "label": "INT",
+      "xPx": 61.6,
+      "yPx": 914.1
+    },
+    {
+      "label": "COT",
+      "xPx": 116.7,
+      "yPx": 914.1
+    },
+    {
+      "label": "SCL",
+      "xPx": 171.8,
+      "yPx": 914.1
+    },
+    {
+      "label": "SDA",
+      "xPx": 227.1,
+      "yPx": 914.0
+    },
+    {
+      "label": "GND",
+      "xPx": 282.2,
+      "yPx": 914.1
+    },
+    {
+      "label": "VCC",
+      "xPx": 337.3,
+      "yPx": 914.1
+    }
+  ],
+  "padHoleRadiusPx": 11.3,
+  "supplyRail": "v3v3"
+}

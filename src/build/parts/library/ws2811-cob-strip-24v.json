@@ -1,0 +1,51 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.superlightingled.com/highefficiency-24v-rgbic-420chipsm-cob-addressable-led-strip-p-7187.html (24 V, 10 mm PCB, 2.5 mm height, 420 COB chips/m, 10 ICs/m, cut every 100 mm, 10 W/m. The product drawing (reference/slled-24v-fcob-rgbic_2.jpg) gives the pad positions and labels (24V+ along the lower edge, GND and DIN/DO pairs along the upper edge), the IC, R1, C1 and arrow positions and the COB cross-section)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.superlightingled.com/highefficiency-24v-rgbic-420chipsm-cob-addressable-led-strip-p-7187.html (Soft white silicone-coated COB line, copper-orange cut pads and printed legends on the white flexible PCB)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.superlightingled.com/highefficiency-24v-rgbic-420chipsm-cob-addressable-led-strip-p-7187.html (page text re-read: states WS2811-compatible protocol, 24 V, 10 W/m, 420 LEDs/m, 10 IC pixels per metre, 100 mm per cut (so about 42 COB chips share one IC); no colour order, data voltage or current is published; BTF-LIGHTING WS2811 COB listings are reported as B R G or G R B for some strips)"
+    }
+  ],
+  "interfaces": [
+    "led-clockless"
+  ],
+  "copy": {
+    "summary": "10 pixels/m RGB COB strip · WS2811 · 24 V",
+    "optionLabel": "WS2811 24 V COB strip",
+    "wiringNote": "Runs from 24 V, never 12 V or 5 V. DIN wants 5 V logic, so a 3.3 V board needs a level shifter. One pixel is 100 mm: cut only at the marks. Colour order (RGB here) is not published by the maker: if colours are wrong, set the order that matches a red, green and blue test."
+  },
+  "ledOutput": {
+    "chipset": "WS2811",
+    "colorOrder": "RGB",
+    "supplyVolts": 24,
+    "fullWhiteMa": 42,
+    "maxCount": 50,
+    "cutEvery": 1
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "EnvironmentInput"
+  ],
+  "categories": [
+    "environment-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "environmentSensor"
+      ],
+      "ref": "https://protosupplies.com/product/gy-bme280-pressure-humidity-temperature-sensor-module/ (15.5 x 11.5 mm; VCC GND SCL SDA CSB SDO; 1.7-3.6 V, no regulator; 10 kOhm pull-ups; 0x76 default, 0x77 with SDO high; top-view photograph for placement)"
+    },
+    {
+      "facts": [
+        "environmentSensor"
+      ],
+      "ref": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf (-40 to 85 C, 0 to 100 % RH, 300 to 1100 hPa)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://protosupplies.com/product/gy-bme280-pressure-humidity-temperature-sensor-module/ (re-checked: 15.5 x 11.5 mm; no regulator; 10K pull-ups on the I2C lines to Vcc; CSB 10K pull-up; SDO weak pull-down so 0x76, SDO to Vcc 0x77). Other GY-BME280 boards vary by seller; the wiring note says so."
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Temperature, humidity and pressure over I2C, 3.3 V only",
+    "wiringNote": "Power VCC from 3.3 V only. SCL and SDA go to the I2C pins; leave CSB and SDO unwired for the default 0x76 address. Generic GY boards vary (some add a regulator or default to 0x77), so check your module.",
+    "optionLabel": "GY-BME280 module",
+    "optionOrder": 2
+  },
+  "pads": [
+    {
+      "label": "VCC",
+      "xPx": 44.3,
+      "yPx": 254.9
+    },
+    {
+      "label": "GND",
+      "xPx": 106.6,
+      "yPx": 254.9
+    },
+    {
+      "label": "SCL",
+      "xPx": 168.9,
+      "yPx": 254.9
+    },
+    {
+      "label": "SDA",
+      "xPx": 231.1,
+      "yPx": 254.9
+    },
+    {
+      "label": "CSB",
+      "xPx": 293.4,
+      "yPx": 254.9
+    },
+    {
+      "label": "SDO",
+      "xPx": 355.7,
+      "yPx": 254.9
+    }
+  ],
+  "padHoleRadiusPx": 12.3,
+  "supplyRail": "v3v3"
+}

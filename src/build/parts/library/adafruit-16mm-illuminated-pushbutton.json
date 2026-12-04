@@ -1,0 +1,90 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "ButtonBank"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "button"
+      ],
+      "ref": "https://www.adafruit.com/product/1439 (Momentary, normally open; two switch contacts and two LED contacts marked + and -; LED forward voltage about 2.2 V, 220-1000 ohm series resistor from 3 V or more; 18.06 x 18 x 29.4 mm maximum, shaft 14.89 x 15.56 x 18.7 mm)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "button"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/datasheets/R16diagram.jpg (18 mm square flange with R3 corners, 16 mm mounting hole, 11.8 mm pin carrier, 5 mm pin spacing, 2.0 mm pin width, 5.5 mm pin length. Saved as reference/R16diagram.jpg)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/1439-01.jpg (Rear view: finely knurled black nut on a threaded collar, round black pin carrier, two wide switch blades beside two narrower lamp blades, moulded dimples and marks, square flange. Blade positions follow the R16 rear-view diagram (switch pair 5 mm apart, lamp pair outboard and lower), turned half a turn so the lamp pair is on top)"
+    },
+    {
+      "facts": [
+        "lamp",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/1439 (page text re-read: gives LED forward voltage and the 220-1000 ohm resistor advice but no LED current, no built-in resistor, and no statement of which contacts are which beyond the + and - marks; the wiring diagram is an image. The 10 mA lamp current is the app's choice, and the COM/NO names for the two switch blades are labels only, the contacts being interchangeable.)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "16 mm lit pushbutton, red bare-LED lamp",
+    "optionLabel": "16 mm illuminated pushbutton (Adafruit 1439)",
+    "optionOrder": 2,
+    "wiringNote": "COM to ground and NO to a pin with a pull-up: the pin reads low while pressed. The lamp is a bare LED: the build adds its series resistor from 5 V. Adafruit gives no lamp current (10 mA here is an assumption) and the switch pair has no COM/NO marking: check your button with a meter and the + and - marks."
+  },
+  "button": {
+    "contact": "no",
+    "output": "contact"
+  },
+  "lamp": {
+    "kind": "bare-led",
+    "volts": 2.2,
+    "currentMa": 10,
+    "positivePad": "LED+",
+    "negativePad": "LED-"
+  },
+  "pads": [
+    {
+      "label": "COM",
+      "xPx": 147.0,
+      "yPx": 193.0
+    },
+    {
+      "label": "NO",
+      "xPx": 252.0,
+      "yPx": 193.0
+    },
+    {
+      "label": "LED-",
+      "xPx": 102.0,
+      "yPx": 135.0
+    },
+    {
+      "label": "LED+",
+      "xPx": 298.0,
+      "yPx": 135.0
+    }
+  ],
+  "padHoleRadiusPx": 5.0,
+  "supplyRail": "none"
+}

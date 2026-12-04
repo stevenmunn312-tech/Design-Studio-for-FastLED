@@ -1,6 +1,6 @@
 # Parts publishing
 
-Status: host and keys set up, twenty-nine parts published · Owner: release · Updated: 2026-12-01
+Status: host and keys set up, sixty-seven parts published · Owner: release · Updated: 2026-12-05
 
 How the online parts library is hosted, who holds its signing keys, and how a
 part is published. The transport contract (envelope, index payload, key
@@ -91,8 +91,11 @@ like any other part. The normal import leaves it out of the app's catalogue.
    A render must be at most 2048 px a side and 2 MiB, a package at most
    1 MiB: released apps cannot change those limits, and `sign.mjs` refuses
    anything past them.
-   A person sets `reviewed` in the overlay after checking the render and the
-   facts against their sources.
+   `reviewed` means every fact and the render were checked against the
+   maker's pages and datasheets. Steve does not own most library parts, so
+   that is a desk check, done by an agent reading the sources independently
+   of the drafter (Steve's decision, 2026-12-05). A fact no source settles
+   keeps its best-supported value and the part's wiring note says so.
 2. Build and sign the site:
 
    ```powershell
@@ -153,6 +156,44 @@ like any other part. The normal import leaves it out of the app's catalogue.
 | `neopixel-stick-8-rgbw` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW Stick, 8 pixels (2867-2869). |
 | `neopixel-jewel-7-rgbw` | 1 | 2026-12-01 | Adafruit NeoPixel RGBW Jewel, 7 pixels (2858-2860). |
 | `adafruit-mini-pir-4871` | 1 | 2026-12-01 | Adafruit mini PIR (AM312 class), 3.3 V output; pins GND, OUT, VIN. |
+| `adafruit-16mm-illuminated-pushbutton` | 1 | 2026-12-05 | Adafruit 16 mm illuminated pushbutton, red (1439). Needs the next release. |
+| `adafruit-ads1115-adc` | 1 | 2026-12-05 | Adafruit ADS1115 16-bit ADC breakout (STEMMA QT). Needs the next release. |
+| `adafruit-aht20-environment-sensor` | 1 | 2026-12-05 | Adafruit AHT20 temperature and humidity sensor breakout (STEMMA QT). Needs the next release. |
+| `adafruit-bmp280-pressure-sensor` | 1 | 2026-12-05 | Adafruit BMP280 pressure sensor breakout (STEMMA QT). Needs the next release. |
+| `adafruit-cap1188-touch-sensor` | 1 | 2026-12-05 | Adafruit CAP1188 8-key touch sensor. Needs the next release. |
+| `adafruit-ds1307-rtc` | 1 | 2026-12-05 | Adafruit DS1307 real-time clock (3296). Needs the next release. |
+| `adafruit-ht16k33-7segment-056` | 1 | 2026-12-05 | Adafruit 0.56" 4-digit 7-segment display with HT16K33 I2C backpack (878). Needs the next release. |
+| `adafruit-ina260-power-monitor` | 1 | 2026-12-05 | Adafruit INA260 power monitor. Needs the next release. |
+| `adafruit-lis3dh-accelerometer` | 1 | 2026-12-05 | Adafruit LIS3DH triple-axis accelerometer (2809). Needs the next release. |
+| `adafruit-lsm6ds3trc-imu` | 1 | 2026-12-05 | Adafruit LSM6DS3TR-C 6-DoF IMU (4503). Needs the next release. |
+| `adafruit-mcp23017-gpio-expander` | 1 | 2026-12-05 | Adafruit MCP23017 I2C GPIO expander breakout (STEMMA QT). Needs the next release. |
+| `adafruit-pcf8523-rtc` | 1 | 2026-12-05 | Adafruit PCF8523 real-time clock (3295). Needs the next release. |
+| `adafruit-sht31d-environment-sensor` | 1 | 2026-12-05 | Adafruit SHT31-D temperature and humidity sensor breakout (STEMMA QT). Needs the next release. |
+| `adafruit-sht40-environment-sensor` | 1 | 2026-12-05 | Adafruit SHT40 temperature and humidity sensor breakout (STEMMA QT). Needs the next release. |
+| `adafruit-tca9548a-i2c-multiplexer` | 1 | 2026-12-05 | Adafruit TCA9548A 1-to-8 I2C multiplexer breakout. Needs the next release. |
+| `adafruit-tsl2591-light-sensor` | 1 | 2026-12-05 | Adafruit TSL2591 light sensor breakout (STEMMA QT). Needs the next release. |
+| `adafruit-veml7700-light-sensor` | 1 | 2026-12-05 | Adafruit VEML7700 lux sensor breakout (STEMMA QT). Needs the next release. |
+| `adafruit-vl53l4cd-distance-sensor` | 1 | 2026-12-05 | Adafruit VL53L4CD distance sensor. Needs the next release. |
+| `arcade-button-30mm` | 1 | 2026-12-05 | 30 mm arcade button with LED, red (Adafruit 3489). Needs the next release. |
+| `dht11-module` | 1 | 2026-12-05 | DHT11 temperature and humidity module (3-pin, blue). Needs the next release. |
+| `dht22-am2302-module` | 1 | 2026-12-05 | DHT22 / AM2302 temperature and humidity module (3-pin). Needs the next release. |
+| `gc9a01-tft-128-240x240-round` | 1 | 2026-12-05 | GC9A01 1.28-inch 240x240 round TFT. Needs the next release. |
+| `gy-bme280-environment-sensor` | 1 | 2026-12-05 | GY-BME280 environment sensor module. Needs the next release. |
+| `ky-040-rotary-encoder-module` | 1 | 2026-12-05 | KY-040 rotary encoder module. |
+| `mean-well-lrs-150-24` | 1 | 2026-12-05 | Mean Well LRS-150-24 power supply (24 V 6.5 A). |
+| `panel-potentiometer-10k-linear` | 1 | 2026-12-05 | 10 kOhm linear panel-mount potentiometer (Adafruit 562). Needs the next release. |
+| `pcf8563-rtc-module` | 1 | 2026-12-05 | PCF8563 RTC module (CR1220). Needs the next release. |
+| `pcf8574-io-expander-module` | 1 | 2026-12-05 | PCF8574 IO expansion board (generic blue, 48 x 16 mm). Needs the next release. |
+| `pwm-strip-12v-rgb-5050-30` | 1 | 2026-12-05 | 12 V RGB 5050 strip — 3 LEDs at 30 LEDs/m. Needs the next release. |
+| `pwm-strip-12v-white-2835-60` | 1 | 2026-12-05 | 12 V single-colour 2835 strip — 3 LEDs at 60 LEDs/m. Needs the next release. |
+| `slide-potentiometer-10k` | 1 | 2026-12-05 | 10 kOhm linear slide potentiometer, 75 mm (Adafruit 4219). Needs the next release. |
+| `sparkfun-hc-sr04-33` | 1 | 2026-12-05 | SparkFun 3.3 V ultrasonic distance sensor (HC-SR04-33). Needs the next release. |
+| `ssd1306-oled-091-128x32-i2c` | 1 | 2026-12-05 | SSD1306 0.91-inch 128x32 OLED I2C (4-pin). |
+| `ssd1309-oled-242-128x64` | 1 | 2026-12-05 | SSD1309 2.42-inch 128x64 OLED (7-pin SPI). Needs the next release. |
+| `st7735-tft-18-128x160` | 1 | 2026-12-05 | ST7735S 1.8-inch 128x160 TFT (red PCB, SD slot). Needs the next release. |
+| `tactile-switch-12mm` | 1 | 2026-12-05 | 12 mm tactile push switch (Adafruit 1119). Needs the next release. |
+| `ws2811-cob-strip-24v` | 1 | 2026-12-05 | WS2811 24 V COB strip — 1 pixel at 10 pixels/m. Needs the next release. |
+| `ws2814-cob-strip-24v-rgbw` | 1 | 2026-12-05 | WS2814 24 V RGBW COB strip — 1 pixel at 14 pixels/m. Needs the next release. |
 
 The live index on 2026-11-30 is signed by `dsf-parts-1`; the three uploaded
 files were fetched back and matched the signed site by SHA-256.
@@ -246,14 +287,30 @@ would drop below an ESP32's input-high level (`todo.md`). The VS1838B, a
 VS1838B's pin order is documented both ways. The TM1637's size and pin order
 vary by maker. The OLED duplicates the bundled 4-pin SSD1306.
 
-The asset workspace's 2026-12-03 batch of 36 parts is drafted, none reviewed.
-Every part goes to this library; none is bundled. Pads were measured off each
-render's drilled holes. Buttons, the slide pot and the strips have none, so
-their pads sit on the tab or lug terminals by eye. The Mean Well LRS-150-24's
-overlay is in `src/build/parts/library/`. The other 35 are held in
-`tmp/held-library-overlays/` until the next release. Sixteen are format 2.
-The rest are format 1, but 1.0.5 cannot drive their part type or chip, or its
-Build Diagram lands their wires on the wrong pads (KY-040 CLK and DT, ST7735
-A0, SSD1309 D/C, HT16K33 D and C, DHT11 DATA, numbered pot lugs). On the
-0.91-inch 128x32 SSD1306, 1.0.5's Clock layout drops the line saying whether
-the time is synced; the next release keeps it.
+The asset workspace's 2026-12-03 batch of 36 parts, with the GY-BME280 and
+SparkFun's 3.3 V HC-SR04, was published on 2026-12-05 as revision 1: 38 parts,
+67 in all. Every part went to this library; none is bundled. Pads were
+measured off each render's drilled holes. Buttons, the slide pot and the
+strips have none, so their pads sit on the tab or lug terminals by eye.
+
+Four agents checked every fact against the makers' pages and datasheets
+before Steve's go. They corrected, among others: the AHT20 and SHT31-D have
+no regulator; the TSL2591 has one address, 0x29; the TCA9548A's channel lines
+have no pull-ups; the slide pot's two lugs are at the left end; the Omron
+B3F joins legs 4-2 and 3-1; the PCF8563 needs 1.8 V for I2C. The PCF8574
+module gained VCC, GND, SDA and SCL pads at its male end, so its I2C wires
+can be drawn. Facts no source settles keep their best-supported value, and
+the wiring note says so: lamp current and tab roles of both lit buttons, pot
+lug direction, ST7735 tab variant, both 24 V COB strips' colour order and the
+WS2814 COB pad layout, the PCF8574 port order and pull-ups, the PCF8563 and
+DS1307 pull-ups, the DHT11 and DHT22 pull-up values, and GY-BME280 clones.
+The PCF8574 render probably draws its A2/A1/A0 address labels in the wrong
+order; no pad depends on them.
+
+The app on `main` verified all 67 packages and renders from the live host,
+and every uploaded file was fetched back and matched the signed site by
+SHA-256. The 29 earlier parts re-signed byte-identical. Release 1.0.5 installs
+the KY-040, the 0.91-inch SSD1306 and the LRS-150-24, and reports the other 35
+as "needs a newer Design Studio". On 1.0.5 the KY-040's CLK and DT wires
+land on the wrong pads, and the SSD1306's Clock layout drops its synced line;
+the next release fixes both.

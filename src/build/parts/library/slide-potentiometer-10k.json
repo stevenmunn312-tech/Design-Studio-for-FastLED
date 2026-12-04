@@ -1,0 +1,69 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PotInput"
+  ],
+  "categories": [
+    "knobs-joysticks"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "potentiometer"
+      ],
+      "ref": "https://www.adafruit.com/product/4219 (75 x 9.5 x 6.5 mm, shank 15 x 4 mm, nub 11.2 x 7 x 9.3 mm, three legs, 10K linear)"
+    },
+    {
+      "facts": [
+        "potentiometer",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/product-files/4219/4219_C11375.pdf (Drawing: 75 mm body, 71 mm between the M2 holes, 60 mm travel, 6.5 mm body height, 62.8 and 65.2 mm lug hole spans, circuit 1-2-3 (end, wiper, end); hole pattern: three 1.2 mm lug holes, two at the left end of the drawing (one each side of the centre line) and one at the right end, level with the upper left one; electrical: B taper, 10 kOhm, 0.1 W. Saved as reference/4219_C11375.pdf and ds0.png to ds3.png)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/4219-03.jpg (Steel shell, black top plate with slot, lever, grey knob with white stripe, lug positions at the ends (9.2 px/mm against the 75 mm body))"
+    }
+  ],
+  "interfaces": [
+    "analog"
+  ],
+  "copy": {
+    "summary": "75 mm 10 kOhm linear slider, 60 mm travel",
+    "optionLabel": "75 mm 10 kOhm slide pot (Adafruit 4219)",
+    "optionOrder": 2,
+    "wiringNote": "The track ends go to ground and the logic supply, the wiper to an analog input. Check which lug is the wiper with a meter before wiring."
+  },
+  "potentiometer": {
+    "resistanceOhms": 10000,
+    "taper": "linear",
+    "travel": "slide"
+  },
+  "pads": [
+    {
+      "label": "1",
+      "xPx": 19.0,
+      "yPx": 57.0
+    },
+    {
+      "label": "2",
+      "xPx": 19.0,
+      "yPx": 97.0
+    },
+    {
+      "label": "3",
+      "xPx": 901.0,
+      "yPx": 57.0
+    }
+  ],
+  "padHoleRadiusPx": 7.2,
+  "supplyRail": "v3v3"
+}

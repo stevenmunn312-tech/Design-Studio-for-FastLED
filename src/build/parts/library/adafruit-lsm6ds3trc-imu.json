@@ -1,0 +1,121 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MotionVectorInput"
+  ],
+  "categories": [
+    "inertial-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "motionVectorSensor"
+      ],
+      "ref": "https://www.adafruit.com/product/4503 (Dimensions 25.3 x 17.8 x 4.6 mm, ST LSM6DS3TR-C, regulator and level shifting for 3-5 V, I2C and SPI, four mounting holes, two STEMMA QT connectors, no magnetometer, and the October 2022 Pinguin silkscreen revision)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/4503-16.jpg (26.45 px/mm against the 25.3 mm width: hole positions, pin order and labels, the STEMMA QT sockets, the six small ICs, passives and silkscreen, all measured in pixels)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/4503-14.jpg (Reverse side: 'I2C Addr 0x6A', AD0 jumper, Aux. I2C row, accelerometer +-2/4/8/16 g and gyro +-125 to 2000 dps legends)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/4503-15.jpg (Height and form of the STEMMA QT sockets)"
+    },
+    {
+      "facts": [
+        "motionVectorSensor",
+        "notes"
+      ],
+      "ref": "https://www.st.com/resource/en/datasheet/lsm6ds3tr-c.pdf (Accelerometer full scale +-2/4/8/16 g, gyroscope +-125/250/500/1000/2000 dps, I2C addresses 0x6A and 0x6B, LGA-14 2.5 x 3 mm package)"
+    },
+    {
+      "facts": [
+        "notes",
+        "motionVectorSensor"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-lsm6ds3tr-c-6-dof-accel-gyro-imu/pinouts (default 0x6A; D0 (AD0) pulled high or the back jumper closed gives 0x6B; 10K pull-ups on SCL and SDA; 3Vo 100 mA; INT1/INT2 interrupt outputs; SCX/SDX aux I2C)"
+    },
+    {
+      "facts": [
+        "dimensionsMm"
+      ],
+      "ref": "https://www.adafruit.com/product/4503 (25.3 x 17.8 x 4.6 mm; I2C address 0x6A or 0x6B by back solder jumper)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Accelerometer and gyroscope over I2C",
+    "optionLabel": "Adafruit LSM6DS3TR-C (4503)",
+    "optionOrder": 3,
+    "wiringNote": "Power VIN from 3.3 V. Answers on 0x6A; tie DO high for 0x6B. Leave 3Vo, CS, I1, I2 and the top header unwired."
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 46.9,
+      "yPx": 239.2
+    },
+    {
+      "label": "3Vo",
+      "xPx": 85.1,
+      "yPx": 239.1
+    },
+    {
+      "label": "GND",
+      "xPx": 123.3,
+      "yPx": 239.2
+    },
+    {
+      "label": "SCL",
+      "xPx": 161.3,
+      "yPx": 239.1
+    },
+    {
+      "label": "SDA",
+      "xPx": 199.6,
+      "yPx": 239.2
+    },
+    {
+      "label": "DO",
+      "xPx": 237.6,
+      "yPx": 239.1
+    },
+    {
+      "label": "CS",
+      "xPx": 275.8,
+      "yPx": 239.2
+    },
+    {
+      "label": "I1",
+      "xPx": 314.0,
+      "yPx": 239.1
+    },
+    {
+      "label": "I2",
+      "xPx": 352.2,
+      "yPx": 239.1
+    }
+  ],
+  "padHoleRadiusPx": 8.3,
+  "supplyRail": "v3v3"
+}

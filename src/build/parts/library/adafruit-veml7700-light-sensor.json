@@ -1,0 +1,71 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "LightInput"
+  ],
+  "categories": [
+    "light-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.adafruit.com/product/4162 (product identity, supply range, pin functions, I2C address and the STEMMA QT revision history. Adafruit's TSL2591 page (product 1980) states the 0.7 x 1.0 in (17.78 x 25.4 mm) STEMMA QT sensor standard with four mounting holes and two STEMMA QT connectors; this board follows it. The sensor's own page lists an older size, so the 25.4 x 17.78 mm envelope is confirmed from the photographs below: the board spans 25.4 mm on its 2.54 mm header pitch (about...)"
+    },
+    {
+      "facts": [
+        "lightSensor",
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-veml7700 (Address 0x10, 0 to about 120 klux range, clear surface-mount body (footprint approximated from the photograph))"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/4162 (3.3 V regulator and logic level shifter; 4.7K I2C pull-ups since 18 Dec 2019; 0 lux to about 120 klux, 0.0036 lx/ct). https://raw.githubusercontent.com/adafruit/Adafruit_VEML7700/master/Adafruit_VEML7700.h (VEML7700_I2CADDR_DEFAULT 0x10)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Ambient light in lux over I2C, to 120,000 lx",
+    "optionLabel": "Adafruit VEML7700 (4162)",
+    "optionOrder": 4,
+    "wiringNote": "Power VIN from 3.3 V or 5 V. Answers on 0x10, which no strap changes. Leave 3Vo unwired."
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 123.5,
+      "yPx": 237.5
+    },
+    {
+      "label": "3Vo",
+      "xPx": 161.4,
+      "yPx": 237.5
+    },
+    {
+      "label": "GND",
+      "xPx": 199.6,
+      "yPx": 237.5
+    },
+    {
+      "label": "SCL",
+      "xPx": 237.5,
+      "yPx": 237.5
+    },
+    {
+      "label": "SDA",
+      "xPx": 275.5,
+      "yPx": 237.5
+    }
+  ],
+  "padHoleRadiusPx": 8.2,
+  "supplyRail": "v3v3"
+}

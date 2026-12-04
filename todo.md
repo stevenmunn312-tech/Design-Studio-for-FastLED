@@ -138,18 +138,17 @@ already open.
 - [x] 128x32 OLED: the display golden sweep pictures 128x32 glass
   (`OLED_MODULE_GLASS` in `displaySurfaceCases.ts`). It found the Clock
   dropping its synced line there; the line now takes the rule's row. The
-  0.91-inch SSD1306 is held with the 2026-12-03 batch for the next release.
+  0.91-inch SSD1306 was published with the 2026-12-03 batch on 2026-12-05.
 - [x] Choosing a part applies its default I2C address
   (`src/build/parts/partI2cAddress.ts`): from the shelf, and when the part is
   changed on the node unless the address was moved by hand to one the new part
   also takes. Releases up to 1.0.5 do not, so such a part is stamped manifest
   format 2 ([manifest formats](docs/release/parts-publishing.md#manifest-formats)).
-  The GY-BME280 (overlay held in `tmp/held-library-overlays/`) can be published
-  once this ships.
+  The GY-BME280 was published on 2026-12-05; 1.0.5 reports it as needing a
+  newer app.
 - [x] A Trig/Echo distance sensor gets the Echo divider only when its
   `echoVolts` is above 3.6 (`distanceEchoNeedsDivider`). Also format 2.
-  SparkFun's 3.3 V HC-SR04 (SEN-24049, overlay held in
-  `tmp/held-library-overlays/`) can be published once this ships.
+  SparkFun's 3.3 V HC-SR04 (SEN-24049) was published on 2026-12-05.
 - [ ] The rest of the release is planned in
   [library widening release](docs/plans/library-widening-release.md).
 

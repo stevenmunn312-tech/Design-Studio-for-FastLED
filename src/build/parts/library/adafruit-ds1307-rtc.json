@@ -1,0 +1,93 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "RtcModule"
+  ],
+  "categories": [
+    "clocks"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "rtc"
+      ],
+      "ref": "https://www.adafruit.com/product/3296 (Dimensions 25.8 x 21.7 x 5 mm, mounting holes 2.2 mm diameter and 25 mm apart, I2C address 0x68, DS1307 needs 5 V (works with 5 V power and 3.3 V logic), CR1220 cell not included, 2 s per day accuracy)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/3296-07.jpg (23.26 px/mm against the 25.8 mm length: header pins and labels, SO-8 chip, crystal and its footprint, holder outline, windows, contact springs and solder tabs, mounting holes and board notch)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/3296-05.jpg (Back legends (Use CR1220 coin batt., Disable Pullup SDA/SCL jumpers) and the holder's height)"
+    },
+    {
+      "facts": [
+        "rtc",
+        "notes"
+      ],
+      "ref": "https://www.analog.com/media/en/technical-documentation/data-sheets/DS1307.pdf (I2C address 0x68, 5 V supply, SO-8 package, square-wave output)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes",
+        "rtc"
+      ],
+      "ref": "https://www.adafruit.com/product/3296 (checked: 'requires 5V power', 5 V power with 3.3 V logic reported to work, 0x68, +/-2 s a day) and https://learn.adafruit.com/ds1307-real-time-clock-breakout-board-kit (2.2K I2C pull-ups on the kit board, skip them on a 3.3 V Pi); rear photo 3296-05 prints 'Disable Pullup' over two pads, SDA and SCL; pull-up target voltage on the assembled board is not stated by Adafruit"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "DS1307 clock with coin cell, 5 V, I2C",
+    "optionLabel": "Adafruit DS1307 RTC (3296)",
+    "optionOrder": 5,
+    "wiringNote": "Power 5V from 5 V: the DS1307 needs 5 V. Its pull-ups follow the 5 V supply (Adafruit's kit guide fits 2.2 kilohm ones), so a 3.3 V board needs the Disable Pullup pads cut or a level shifter. Check your module."
+  },
+  "rtc": {
+    "device": "DS1307",
+    "i2cAddress": 104
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 72.7,
+      "yPx": 414.3
+    },
+    {
+      "label": "5V",
+      "xPx": 117.1,
+      "yPx": 414.4
+    },
+    {
+      "label": "SDA",
+      "xPx": 161.7,
+      "yPx": 414.3
+    },
+    {
+      "label": "SCL",
+      "xPx": 206.1,
+      "yPx": 414.2
+    },
+    {
+      "label": "SQW",
+      "xPx": 250.5,
+      "yPx": 414.3
+    }
+  ],
+  "padHoleRadiusPx": 9.5,
+  "supplyRail": "v5"
+}

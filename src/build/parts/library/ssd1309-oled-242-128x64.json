@@ -1,0 +1,84 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "InfoDisplay"
+  ],
+  "categories": [
+    "display-oled"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "display",
+        "notes"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED24-630_Datasheet.pdf (SSD1309 identity, 128 x 64, 4-wire SPI, 55.01 x 27.49 mm active area, 57.01 x 29.49 mm viewing area, 60.5 mm panel, 72.00 x 43.00 mm module; module pins GND, VCC, SCL, SDA, RES, D/C, CS; module drawing: 2.50 mm pin offset, 13.88 mm pin-1 height, 4 holes 2 mm from the edges (2.8 mm bore, 3.5 mm land), 7.50 mm viewing-area offset)"
+    },
+    {
+      "facts": [
+        "display",
+        "notes"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-OLED24-630_Datasheet.pdf (Blue PCB, header column down the left edge, corner holes with plain lands, glass with a dark face)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "display"
+      ],
+      "ref": "https://www.waveshare.com/2.42inch-oled-module.htm (Independent confirmation of SSD1309 128 x 64, 55.01 x 27.49 mm display area (module size differs: 61.50 x 39.50 mm with a GH1.25 connector; not the form modelled))"
+    }
+  ],
+  "interfaces": [
+    "spi"
+  ],
+  "copy": {
+    "summary": "2.42-inch 128x64 OLED over SPI",
+    "optionLabel": "SSD1309 2.42-inch OLED",
+    "optionOrder": 6,
+    "wiringNote": "Power VCC from 3.3 V. SCL is the SPI clock and SDA is SPI MOSI. RES, D/C and CS go to GPIOs."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 39.6,
+      "yPx": 358.9
+    },
+    {
+      "label": "VCC",
+      "xPx": 39.5,
+      "yPx": 328.5
+    },
+    {
+      "label": "SCL",
+      "xPx": 39.6,
+      "yPx": 298.0
+    },
+    {
+      "label": "SDA",
+      "xPx": 39.5,
+      "yPx": 267.5
+    },
+    {
+      "label": "RES",
+      "xPx": 39.5,
+      "yPx": 237.0
+    },
+    {
+      "label": "D/C",
+      "xPx": 39.5,
+      "yPx": 206.6
+    },
+    {
+      "label": "CS",
+      "xPx": 39.5,
+      "yPx": 176.0
+    }
+  ],
+  "padHoleRadiusPx": 6.9,
+  "supplyRail": "v3v3"
+}

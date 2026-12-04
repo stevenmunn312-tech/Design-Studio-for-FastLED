@@ -1,0 +1,114 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "TouchPadInput"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.adafruit.com/product/1602 (Product identity, 42 x 18 mm listed size, two 13-hole headers and four mounting holes. Photograph 1602-04 (straight-on top view, headers beside the board) and 1602-03 (angled) in reference/ give the label text, the eight LED outlines, chip and passive positions, measured against the 2.54 mm hole pitch (about 16 px/mm))"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "touchPad"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-cap1188-breakout/pinouts (I2C address options on the wiring page (0x28-0x2C, default 0x29). Pin functions: Vin power, 3Vo regulator output, SCK/SCL and SDA I2C pins (5 V safe), SPI pins, AD address/interface select, IRQ, C1-C8 electrodes, L1-L8 LED outputs)"
+    },
+    {
+      "facts": [
+        "touchPad",
+        "notes"
+      ],
+      "ref": "https://www.microchip.com/en-us/product/CAP1188 (24-pin 4 x 4 mm QFN package, 0.5 mm pitch; eight capacitive inputs and eight LED drivers)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Eight capacitive-touch electrodes over I2C",
+    "optionLabel": "Adafruit CAP1188 (1602)",
+    "optionOrder": 2,
+    "wiringNote": "Power VIN from 3.3 V or 5 V. SCK is I2C SCL. AD unwired gives 0x29. Touch wires go to C1 to C8 on the top header; L1 to L8 light while touched."
+  },
+  "pads": [
+    {
+      "label": "SDA",
+      "xPx": 78.7,
+      "yPx": 209.0
+    },
+    {
+      "label": "SCK",
+      "xPx": 109.1,
+      "yPx": 208.9
+    },
+    {
+      "label": "VIN",
+      "xPx": 139.7,
+      "yPx": 209.0
+    },
+    {
+      "label": "GND",
+      "xPx": 170.0,
+      "yPx": 208.9
+    },
+    {
+      "label": "L1",
+      "xPx": 200.5,
+      "yPx": 208.9
+    },
+    {
+      "label": "L2",
+      "xPx": 231.0,
+      "yPx": 208.8
+    },
+    {
+      "label": "L3",
+      "xPx": 261.5,
+      "yPx": 209.0
+    },
+    {
+      "label": "L4",
+      "xPx": 292.0,
+      "yPx": 208.9
+    },
+    {
+      "label": "L5",
+      "xPx": 322.4,
+      "yPx": 209.0
+    },
+    {
+      "label": "L6",
+      "xPx": 352.9,
+      "yPx": 208.9
+    },
+    {
+      "label": "L7",
+      "xPx": 383.5,
+      "yPx": 208.9
+    },
+    {
+      "label": "L8",
+      "xPx": 413.9,
+      "yPx": 209.0
+    },
+    {
+      "label": "IRQ",
+      "xPx": 444.4,
+      "yPx": 209.0
+    }
+  ],
+  "padHoleRadiusPx": 6.7,
+  "supplyRail": "v3v3"
+}

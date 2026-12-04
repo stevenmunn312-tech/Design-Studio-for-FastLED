@@ -1,0 +1,74 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "EnvironmentInput"
+  ],
+  "categories": [
+    "environment-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "environmentSensor",
+        "notes"
+      ],
+      "ref": "https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf (Mechanical drawing, page 4: housing 15.1 mm wide, 20.0 mm body plus tab to 25.1 mm, 3.0 mm tab hole, 7.7 mm thick, grille slot rows (three open slots at the tab end, five rows of three small slots with a long slot each side, 2.5 mm pitch), 2.54 mm leads. Also 3.3-6 V supply, -40 to 80 C, 0-100 %RH, and the 4-pin VDD, DATA, NULL, GND order. Saved as reference/dht22-datasheet.pdf and reference/dht22-drawing-front.png)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://protosupplies.com/product/dht22-humidity-and-temp-sensor-module/ (The modelled product: the black 3-pin carrier, 37 x 16 mm overall, pins +, OUT, -. Photographs reference/DHT22-Humidity-Temperature-Module.jpg (front) and reference/DHT22-Humidity-Temperature-Module-Back.jpg (back, near top-down))"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "environmentSensor"
+      ],
+      "ref": "https://www.siliconchip.com/Issue/2017/February/El+Cheapo+Modules+from+Asia+-+Part+4 (4.7 kOhm data pull-up and 100 nF bypass on the common module)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "environmentSensor"
+      ],
+      "ref": "https://shillehtek.com/blogs/shillehtek-product-manuals/dht22-digital-temperature-and-humidity-sensor-module-with-cable (10 kOhm pull-up on another seller's carrier, and its quoted 22 x 28 mm size: carrier sizes differ by seller)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "Temperature and humidity on one GPIO, -40-80 C",
+    "optionLabel": "DHT22 (AM2302) module",
+    "optionOrder": 5,
+    "wiringNote": "Power + from 3.3 V or 5 V and out to any GPIO; the board pulls it up. Read it no more than once every two seconds."
+  },
+  "pads": [
+    {
+      "label": "+",
+      "xPx": 148.2,
+      "yPx": 890.3
+    },
+    {
+      "label": "out",
+      "xPx": 212.1,
+      "yPx": 890.3
+    },
+    {
+      "label": "-",
+      "xPx": 276.0,
+      "yPx": 890.2
+    }
+  ],
+  "padHoleRadiusPx": 12.9,
+  "supplyRail": "v3v3"
+}

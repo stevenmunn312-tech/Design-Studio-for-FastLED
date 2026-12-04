@@ -1,0 +1,61 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "EnvironmentInput"
+  ],
+  "categories": [
+    "environment-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://protosupplies.com/product/dht11-humidity-and-temp-sensor-module/ (The modelled product: 31 x 14 mm blue PCB with power LED, 3-pin header VCC, DATA, GND. Photographs reference/DHT11-Humidity-Temperature-Module-Connections.jpg (near top-down, used for placement: scale 14.2 px/mm against the 31 mm board, sensor top corrected for its height) and reference/DHT11-Humidity-Temperature-Module-with-Cable.jpg)"
+    },
+    {
+      "facts": [
+        "environmentSensor",
+        "notes"
+      ],
+      "ref": "https://components101.com/sensors/dht11-temperature-sensor (Sensor body 12 x 15.5 x 5.5 mm, 8 mm leads at 2.54 mm pitch and the grille slot layout, from reference/components101-dht11-dimensions.jpg; 0-50 C, 20-90 %RH, 3.5-5.5 V)"
+    },
+    {
+      "facts": [
+        "environmentSensor",
+        "notes"
+      ],
+      "ref": "https://components101.com/sites/default/files/component_datasheet/DFR0067%20DHT11%20Datasheet.pdf (Saved as reference/dht11-datasheet-dfr0067.pdf; ranges and the module's three-pin order)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "Temperature and humidity on one GPIO, 0-50 C",
+    "optionLabel": "DHT11 module",
+    "optionOrder": 4,
+    "wiringNote": "Power VCC from 3.3 V or 5 V and DATA to any GPIO; the board pulls DATA up. Read it no more than once a second."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 130.6,
+      "yPx": 774.7
+    },
+    {
+      "label": "DATA",
+      "xPx": 199.5,
+      "yPx": 774.6
+    },
+    {
+      "label": "VCC",
+      "xPx": 268.4,
+      "yPx": 774.7
+    }
+  ],
+  "padHoleRadiusPx": 13.8,
+  "supplyRail": "v3v3"
+}

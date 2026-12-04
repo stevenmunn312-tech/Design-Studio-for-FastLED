@@ -1,0 +1,194 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "GpioExpander"
+  ],
+  "categories": [
+    "io-expansion"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.adafruit.com/product/5346 (43.0 x 18.0 x 5.0 mm size; product photographs 5346-06 (straight-on top view, source of every hole and component position, 14.28 px/mm from the 2.54 mm header pitch) and 5346-05/07 (angled view, rear))"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "gpioExpander"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-mcp23017-i2c-gpio-expander/pinouts (Pin functions: VIN, GND, SCL, SDA, A0-A7/B0-B7 (A7 and B7 output-only advice), IA/IB interrupts, D0-D2 address pins (base 0x20), Rst, 3-5 V logic; the front-view pinout diagram)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes",
+        "gpioExpander"
+      ],
+      "ref": "https://www.adafruit.com/product/5346 (checked: 43.0 x 18.0 x 5.0 mm, runs from 3 V or 5 V) and https://learn.adafruit.com/adafruit-mcp23017-i2c-gpio-expander/pinouts (checked: D0-D2 address pins +1/+2/+4 on 0x20, default 0x20; SCL/SDA level shifted with 10K pull-ups; A7/B7 'should only be used as outputs'; Rst to ground resets)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Sixteen I/O pins over I2C",
+    "optionLabel": "Adafruit MCP23017 GPIO expander (5346)",
+    "optionOrder": 1,
+    "wiringNote": "Power VIN from the logic supply. Address straps unwired give 0x20. Adafruit advises using GPA7 and GPB7 as outputs only. Leave Rst, IA and IB unwired."
+  },
+  "gpioExpander": {
+    "device": "MCP23017",
+    "i2cAddresses": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ],
+    "defaultI2cAddress": 32
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 84.6,
+      "yPx": 193.7
+    },
+    {
+      "label": "GND",
+      "xPx": 115.2,
+      "yPx": 193.7
+    },
+    {
+      "label": "SCL",
+      "xPx": 145.6,
+      "yPx": 193.8
+    },
+    {
+      "label": "SDA",
+      "xPx": 176.0,
+      "yPx": 193.7
+    },
+    {
+      "label": "Rst",
+      "xPx": 206.6,
+      "yPx": 193.8
+    },
+    {
+      "label": "GPA0",
+      "xPx": 237.1,
+      "yPx": 193.7
+    },
+    {
+      "label": "GPA1",
+      "xPx": 267.6,
+      "yPx": 193.7
+    },
+    {
+      "label": "GPA2",
+      "xPx": 298.0,
+      "yPx": 193.8
+    },
+    {
+      "label": "GPA3",
+      "xPx": 328.6,
+      "yPx": 193.7
+    },
+    {
+      "label": "GPA4",
+      "xPx": 359.0,
+      "yPx": 193.7
+    },
+    {
+      "label": "GPA5",
+      "xPx": 389.2,
+      "yPx": 193.8
+    },
+    {
+      "label": "GPA6",
+      "xPx": 420.0,
+      "yPx": 193.8
+    },
+    {
+      "label": "GPA7",
+      "xPx": 450.3,
+      "yPx": 193.7
+    },
+    {
+      "label": "IA",
+      "xPx": 84.7,
+      "yPx": 41.3
+    },
+    {
+      "label": "IB",
+      "xPx": 115.1,
+      "yPx": 41.2
+    },
+    {
+      "label": "D0",
+      "xPx": 145.6,
+      "yPx": 41.5
+    },
+    {
+      "label": "D1",
+      "xPx": 176.1,
+      "yPx": 41.2
+    },
+    {
+      "label": "D2",
+      "xPx": 206.6,
+      "yPx": 41.3
+    },
+    {
+      "label": "GPB7",
+      "xPx": 237.0,
+      "yPx": 41.2
+    },
+    {
+      "label": "GPB6",
+      "xPx": 267.4,
+      "yPx": 41.2
+    },
+    {
+      "label": "GPB5",
+      "xPx": 298.0,
+      "yPx": 41.2
+    },
+    {
+      "label": "GPB4",
+      "xPx": 328.4,
+      "yPx": 41.2
+    },
+    {
+      "label": "GPB3",
+      "xPx": 358.9,
+      "yPx": 41.1
+    },
+    {
+      "label": "GPB2",
+      "xPx": 389.4,
+      "yPx": 41.3
+    },
+    {
+      "label": "GPB1",
+      "xPx": 419.9,
+      "yPx": 41.2
+    },
+    {
+      "label": "GPB0",
+      "xPx": 450.4,
+      "yPx": 41.2
+    }
+  ],
+  "padHoleRadiusPx": 6.7,
+  "supplyRail": "v3v3"
+}

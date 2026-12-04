@@ -1,0 +1,174 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "I2cMultiplexer"
+  ],
+  "categories": [
+    "io-expansion"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.adafruit.com/product/2717 (30.6 x 17.6 x 2.7 mm size, selectable address 0x70-0x77, 1.8-5 V; photographs 2717-06 (straight-on top view, source of all hole and component positions, 14.19 px/mm from the header pitch), 2717-05 (angled) and 2717-07 (rear, 'VIN: 1.8-5V', A0/A1/A2 jumpers, cut-to-disable-pullups))"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes",
+        "i2cMultiplexer"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-tca9548a-1-to-8-i2c-multiplexer-breakout/pinouts (channel pins SD0/SC0 to SD7/SC7 'do not have any pullups installed'; A0-A2 low by default, +1/+2/+4 on 0x70; RST pulled high, to ground resets; learn text says 3-5 V while the board's rear silkscreen in photo 2717-07 prints 'VIN: 1.8-5V' and 'Cut to disable pullups' over two pads)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Eight switched I2C channels from one bus",
+    "optionLabel": "Adafruit TCA9548A I2C multiplexer (2717)",
+    "optionOrder": 1,
+    "wiringNote": "Power VIN from the logic supply. A0 to A2 unwired give 0x70. Each channel (SDn, SCn) carries one part with an address another channel also uses. Channel lines have no pull-ups; add them if the downstream part has none."
+  },
+  "i2cMultiplexer": {
+    "device": "TCA9548A",
+    "i2cAddresses": [
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119
+    ],
+    "defaultI2cAddress": 112
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 25.9,
+      "yPx": 213.7
+    },
+    {
+      "label": "GND",
+      "xPx": 57.6,
+      "yPx": 213.6
+    },
+    {
+      "label": "SDA",
+      "xPx": 89.1,
+      "yPx": 213.6
+    },
+    {
+      "label": "SCL",
+      "xPx": 120.5,
+      "yPx": 213.5
+    },
+    {
+      "label": "RST",
+      "xPx": 152.2,
+      "yPx": 213.6
+    },
+    {
+      "label": "A0",
+      "xPx": 183.8,
+      "yPx": 213.6
+    },
+    {
+      "label": "A1",
+      "xPx": 215.4,
+      "yPx": 213.6
+    },
+    {
+      "label": "A2",
+      "xPx": 246.8,
+      "yPx": 213.6
+    },
+    {
+      "label": "SD0",
+      "xPx": 278.4,
+      "yPx": 213.7
+    },
+    {
+      "label": "SC0",
+      "xPx": 309.8,
+      "yPx": 213.5
+    },
+    {
+      "label": "SD1",
+      "xPx": 341.5,
+      "yPx": 213.5
+    },
+    {
+      "label": "SC1",
+      "xPx": 373.2,
+      "yPx": 213.8
+    },
+    {
+      "label": "SC7",
+      "xPx": 25.8,
+      "yPx": 24.3
+    },
+    {
+      "label": "SD7",
+      "xPx": 57.5,
+      "yPx": 24.4
+    },
+    {
+      "label": "SC6",
+      "xPx": 89.1,
+      "yPx": 24.4
+    },
+    {
+      "label": "SD6",
+      "xPx": 120.6,
+      "yPx": 24.5
+    },
+    {
+      "label": "SC5",
+      "xPx": 152.2,
+      "yPx": 24.3
+    },
+    {
+      "label": "SD5",
+      "xPx": 183.7,
+      "yPx": 24.4
+    },
+    {
+      "label": "SC4",
+      "xPx": 215.2,
+      "yPx": 24.4
+    },
+    {
+      "label": "SD4",
+      "xPx": 246.8,
+      "yPx": 24.4
+    },
+    {
+      "label": "SC3",
+      "xPx": 278.4,
+      "yPx": 24.4
+    },
+    {
+      "label": "SD3",
+      "xPx": 309.9,
+      "yPx": 24.4
+    },
+    {
+      "label": "SC2",
+      "xPx": 341.4,
+      "yPx": 24.4
+    },
+    {
+      "label": "SD2",
+      "xPx": 373.1,
+      "yPx": 24.4
+    }
+  ],
+  "padHoleRadiusPx": 7.0,
+  "supplyRail": "v3v3"
+}

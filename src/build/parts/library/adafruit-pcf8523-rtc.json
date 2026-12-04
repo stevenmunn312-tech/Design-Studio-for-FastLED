@@ -1,0 +1,93 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "RtcModule"
+  ],
+  "categories": [
+    "clocks"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "rtc"
+      ],
+      "ref": "https://www.adafruit.com/product/3295 (Dimensions 25.5 x 21.7 x 4.8 mm, 3.3 V or 5 V power and logic, I2C, CR1220 cell not included, HVSON or SOIC-8 package since March 2022, 2.2 mm mounting holes)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/3295-10.jpg (17.84 px/mm against the 25.5 mm length: header, HVSON chip with bare SOIC-8 pads, crystal, passives, holder, tabs, holes and notch)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/3295-04.jpg (Older SOIC-8 build, back legends and the Disable Pullup jumpers, and the holder's side view)"
+    },
+    {
+      "facts": [
+        "rtc",
+        "notes"
+      ],
+      "ref": "https://www.nxp.com/docs/en/data-sheet/PCF8523.pdf (I2C address 0x68, 1.0-5.5 V supply, HVSON10 / SO8 packages)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes",
+        "rtc"
+      ],
+      "ref": "https://www.adafruit.com/product/3295 (checked: 25.5 x 21.7 x 4.8 mm, 3.3 V or 5 V power and logic, 0x68, +/-2 s a day, HVSON or SOIC-8 since March 2022) and https://learn.adafruit.com/adafruit-pcf8523-real-time-clock/pinouts (VCC 3-5 V, no regulator; 0x68 fixed; 10K pull-ups on SDA and SCL to VCC); rear photos 3295-05/08 print 'Disable Pullup' over the SDA and SCL pads"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "PCF8523 clock with coin cell, I2C",
+    "optionLabel": "Adafruit PCF8523 RTC (3295)",
+    "optionOrder": 4,
+    "wiringNote": "Power VCC from 3.3 V or 5 V. Leave SQW unwired. Answers on 0x68, the same address as a DS3231 or DS1307."
+  },
+  "rtc": {
+    "device": "PCF8523",
+    "i2cAddress": 104
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 77.8,
+      "yPx": 410.6
+    },
+    {
+      "label": "VCC",
+      "xPx": 122.2,
+      "yPx": 410.7
+    },
+    {
+      "label": "SDA",
+      "xPx": 166.8,
+      "yPx": 410.7
+    },
+    {
+      "label": "SCL",
+      "xPx": 211.3,
+      "yPx": 410.6
+    },
+    {
+      "label": "SQW",
+      "xPx": 255.8,
+      "yPx": 410.7
+    }
+  ],
+  "padHoleRadiusPx": 9.5,
+  "supplyRail": "v3v3"
+}

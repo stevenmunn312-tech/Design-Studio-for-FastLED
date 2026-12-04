@@ -1,0 +1,98 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "EncoderInput"
+  ],
+  "categories": [
+    "knobs-joysticks"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "encoder"
+      ],
+      "ref": "https://www.joy-it.net/en/products/COM-KY040RE (Product identity, 18 x 31 x 30 mm overall (31 mm is the board plus the pin tips), M7 x 0.75 bushing, 3.3-5 V)"
+    },
+    {
+      "facts": [
+        "encoder",
+        "notes"
+      ],
+      "ref": "https://www.joy-it.net/files/files/Produkte/COM-KY040RE/COM-KY040RE-Datasheet20201026.pdf (Pin order CLK, DT, SW, +, GND. Saved as reference/joyit-COM-KY040RE-Datasheet.pdf (page image ds0.png))"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.joy-it.net/files/files/Produkte/COM-KY040RE/KY-040-2.png (Black board with a steel-framed encoder, D-flat shaft, two corner holes and right-angle header. Saved as reference/joyit-KY-040-2.png)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://components101.com/modules/KY-04-rotary-encoder-pinout-features-datasheet-working-application-alternative (Board 26.2 x 18.63 mm with the encoder, header column and both mounting holes placed on it (reference/c101-KY-040-Rotary-Encoder-Dimensions_0.jpg, about 39 px/mm); pin order CLK to GND down the edge; photographs c101-KY-04-Rotary-Encoder-Pinout.jpg and c101-KY-040-Rotary-Encoder-Module.jpg)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "encoder"
+      ],
+      "ref": "https://tinkered.ai/components/rotary-encoder-ky-040 (Pull-ups on CLK and DT; 20 pulses per turn with detents (also Botland / Wokwi))"
+    },
+    {
+      "facts": [
+        "encoder",
+        "copy"
+      ],
+      "ref": "https://github.com/codingabi/ky040 (Module schematic: three 10 kOhm resistors R1 (CLK), R2 (DT), R3 (SW) pull each up to Vcc (the + pin). Wokwi docs list only CLK and DT, so some clones may omit the SW pull-up)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "Encoder module with push switch and pull-ups",
+    "optionLabel": "KY-040 rotary encoder module",
+    "optionOrder": 2,
+    "wiringNote": "Power + from 3.3 V: the board pulls CLK, DT and SW up to it. CLK is output A, DT is output B and SW goes low when the knob is pressed. Some clones omit the SW pull-up: if SW floats, enable the MCU input pull-up."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 141.0,
+      "yPx": 490.8
+    },
+    {
+      "label": "+",
+      "xPx": 192.9,
+      "yPx": 490.7
+    },
+    {
+      "label": "SW",
+      "xPx": 244.7,
+      "yPx": 490.7
+    },
+    {
+      "label": "DT",
+      "xPx": 296.5,
+      "yPx": 490.7
+    },
+    {
+      "label": "CLK",
+      "xPx": 348.3,
+      "yPx": 490.7
+    }
+  ],
+  "padHoleRadiusPx": 10.7,
+  "supplyRail": "v3v3"
+}

@@ -1,0 +1,86 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "InfoDisplay"
+  ],
+  "categories": [
+    "display-oled"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "display"
+      ],
+      "ref": "https://lcdwiki.com/0.91inch_IIC_OLED_Module_SSD1306_SKU:MC091GX (38.00 x 12.00 mm PCB, SSD1306, 128 x 32, GND/VCC/SCL/SDA order, 22.384 x 5.584 mm active area)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "display"
+      ],
+      "ref": "https://www.lcdwiki.com/images/4/4f/0.91_size.png (Dimensioned drawing: 30.00 mm glass starting 5.00 mm from the left edge, 22.38 x 5.58 mm active area 2.43 mm below the top edge and 7.1 mm from the left, 2.54 mm pin pitch, pins 1.50 mm from the left and 2.19 mm from top and bottom, 3.00 mm flex strip at the right)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.lcdwiki.com/images/4/45/0.91-OLED-main.jpg (Blue PCB, white silkscreen pin labels, blank-glass appearance and the flex at the far end)"
+    },
+    {
+      "facts": [
+        "display",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf (Controller identity, 128 x 64 RAM driving 128 x 32 panels, I2C interface)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "copy"
+      ],
+      "ref": "https://lcdwiki.com/0.91inch_IIC_OLED_Module_SSD1306_SKU:MC091GX (supply 3.3-5 V, module compatible with 3.3 V and 5 V logic, no level shifter needed; the page lists no I2C address or pull-up)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "0.91-inch 128x32 OLED over I2C",
+    "optionLabel": "SSD1306 0.91-inch OLED (128x32)",
+    "optionOrder": 7,
+    "wiringNote": "Power VCC from 3.3 V or 5 V. Usually answers on 0x3C; some modules are set to 0x3D, so check yours."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 27.6,
+      "yPx": 127.2
+    },
+    {
+      "label": "VCC",
+      "xPx": 27.5,
+      "yPx": 96.8
+    },
+    {
+      "label": "SCL",
+      "xPx": 27.5,
+      "yPx": 66.2
+    },
+    {
+      "label": "SDA",
+      "xPx": 27.5,
+      "yPx": 35.7
+    }
+  ],
+  "padHoleRadiusPx": 7.0,
+  "supplyRail": "v3v3"
+}

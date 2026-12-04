@@ -6,14 +6,14 @@
   "categories": [
     "power-supplies"
   ],
-  "verification": "drafted",
+  "verification": "reviewed",
   "sources": [
     {
       "facts": [
         "powerSupply",
         "notes"
       ],
-      "ref": "https://www.meanwell.com/Upload/PDF/LRS-150/LRS-150-SPEC.PDF (Case 241A, 159 x 97 x 30 mm; 7-way block, 9.5 mm pitch, terminal 1 centre 15.7 mm from the case's top edge as drawn, screws 6.6 mm in from the terminal end; SVR1 and LED below terminal 7; two M3 top holes 24 and 102 mm from the terminal end, 32 mm from the lower edge; a 3.5 mm hole 4.5 mm from the terminal end; the end flange 6.5 mm deep. Terminal pin assignment 1 AC/L, 2 AC/N, 3 FG, 4-5 output -V, 6-7 output +V. LRS-150-24: 24 V...)"
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-150/LRS-150-SPEC.PDF (Case 241A, 159 x 97 x 30 mm; 7-way block at 9.5 mm pitch: 1 AC/L, 2 AC/N, 3 FG, 4-5 -V, 6-7 +V; LRS-150-24: 24 V 6.5 A 156 W, 21.6-28.8 V adjust, 89% efficiency, 3 A input at 115 VAC and 1.7 A at 230 VAC, 60 A cold-start inrush at 230 VAC. Case drawing as for the published LRS-150-12)"
     },
     {
       "facts": [

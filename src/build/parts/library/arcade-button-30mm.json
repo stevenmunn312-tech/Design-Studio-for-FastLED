@@ -1,0 +1,90 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "ButtonBank"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "button"
+      ],
+      "ref": "https://www.adafruit.com/product/3489 (Pre-installed gold-plated microswitch; two LEDs in series with a 200 ohm resistor, 5 V at about 5 mA (Technical Details: 5 V at 10 mA); needs a 30 mm hole; mounts up to 20 mm thick)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "button"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/product-files/3489/3489_diagram_v2.jpeg (33.3 mm flange, 22.65 mm cap, M28 x 2 thread, 28.6 mm thread length, 2.8 mm quick-connect tabs. Saved as reference/3489_diagram_v2.jpeg)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/3489-01.jpg (Rear view at 10.66 px/mm against the 33.3 mm flange: microswitch housing 16.2 x 13.0 mm, two lamp tabs at the top and two switch tabs at the bottom (positions measured to about 0.5 mm))"
+    },
+    {
+      "facts": [
+        "lamp",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/3489 (page text re-read: body text says the lamp draws 5 mA, Technical Details says 5 V at 10 mA, the app plans for the larger 10 mA; the page and the diagram 3489_diagram_v2.jpeg show four tabs but do not name any tab or the lamp polarity)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "30 mm lit arcade button, 5 V lamp",
+    "optionLabel": "30 mm arcade button with LED (Adafruit 3489)",
+    "optionOrder": 1,
+    "wiringNote": "COM to ground and NO to a pin with a pull-up: the pin reads low while pressed. The lamp has its own resistor and runs from 5 V; it stays lit. Adafruit does not say which switch tab is common or which lamp tab is positive: check your button with a meter."
+  },
+  "button": {
+    "contact": "no",
+    "output": "contact"
+  },
+  "lamp": {
+    "kind": "rated",
+    "volts": 5,
+    "currentMa": 10,
+    "positivePad": "LED+",
+    "negativePad": "LED-"
+  },
+  "pads": [
+    {
+      "label": "COM",
+      "xPx": 145.0,
+      "yPx": 265.0
+    },
+    {
+      "label": "NO",
+      "xPx": 220.0,
+      "yPx": 275.0
+    },
+    {
+      "label": "LED-",
+      "xPx": 168.0,
+      "yPx": 107.0
+    },
+    {
+      "label": "LED+",
+      "xPx": 247.0,
+      "yPx": 107.0
+    }
+  ],
+  "padHoleRadiusPx": 5.0,
+  "supplyRail": "none"
+}

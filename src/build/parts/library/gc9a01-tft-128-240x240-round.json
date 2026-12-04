@@ -1,0 +1,105 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "TransportDisplay"
+  ],
+  "categories": [
+    "display-tft"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "display",
+        "notes"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/1509/1638/files/1_28inchTFT_datasheet.pdf (GC9A01, 240 x 240, 4-line SPI, 3.3 V, 32.4 mm round active area, 38 x 45.5 x 4.5 mm; pins VCC, GND, SCL, SDA, DC, CS, RST)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://protosupplies.com/?p=15523 (38 x 45.5 mm PCB, 7-pin header; front and back photographs (reference/protosupplies-front.jpg, protosupplies-back.jpg) used for the tab width, mounting-hole and header positions, and the silkscreen order)"
+    },
+    {
+      "facts": [
+        "display",
+        "notes"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/0264/7629/files/DM-TFTR128-446_Datasheet.pdf (GC9A01 1.28 inch glass: 35.2 mm round LCD outline, 32.40 mm active area, 10.24 mm FPC width)"
+    },
+    {
+      "facts": [
+        "tftPanel"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit_GC9A01A/blob/main/Adafruit_GC9A01A.cpp (Adafruit_GC9A01A init sends INVON and MADCTL MX|BGR (0x48); every rotation keeps the BGR flag, so colour order BGR with inversion on)"
+    },
+    {
+      "facts": [
+        "tftPanel"
+      ],
+      "ref": "https://github.com/Bodmer/TFT_eSPI/blob/master/TFT_Drivers/GC9A01_Rotation.h (TFT_eSPI GC9A01 rotation table: BGR flag set in every rotation; 240 x 240 portrait square frame)"
+    },
+    {
+      "facts": [
+        "tftPanel"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/1509/1638/files/1_28inchTFT_datasheet.pdf (round 32.4 mm active area on a 240 x 240 controller frame, so round is true)"
+    }
+  ],
+  "interfaces": [
+    "spi"
+  ],
+  "copy": {
+    "summary": "1.28-inch round 240x240 colour TFT over SPI",
+    "optionLabel": "GC9A01 1.28-inch round TFT",
+    "optionOrder": 4,
+    "wiringNote": "Power VCC from 3.3 V. SDA is SPI MOSI and SCL is SPI clock; the panel sends nothing back. RST, CS and DC go to GPIOs."
+  },
+  "tftPanel": {
+    "colorOrder": "BGR",
+    "mirroredColumns": false,
+    "invert": true,
+    "round": true
+  },
+  "pads": [
+    {
+      "label": "RST",
+      "xPx": 146.0,
+      "yPx": 535.1
+    },
+    {
+      "label": "CS",
+      "xPx": 176.6,
+      "yPx": 535.1
+    },
+    {
+      "label": "DC",
+      "xPx": 207.0,
+      "yPx": 535.0
+    },
+    {
+      "label": "SDA",
+      "xPx": 237.5,
+      "yPx": 535.1
+    },
+    {
+      "label": "SCL",
+      "xPx": 268.0,
+      "yPx": 535.0
+    },
+    {
+      "label": "GND",
+      "xPx": 298.5,
+      "yPx": 535.1
+    },
+    {
+      "label": "VCC",
+      "xPx": 329.0,
+      "yPx": 535.0
+    }
+  ],
+  "padHoleRadiusPx": 6.9,
+  "supplyRail": "v3v3"
+}

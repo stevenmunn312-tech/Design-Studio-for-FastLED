@@ -1,0 +1,89 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerMonitorInput"
+  ],
+  "categories": [
+    "power-monitoring"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.adafruit.com/product/4226 (Product identity, 22.9 x 22.8 x 2.7 mm listed dimensions, fitted screw terminal, 0-36 V / 15 A. Photographs 4226-04 (angled), 4226-09 (top, header beside the board), 4226-10 (back, with a US quarter for scale) and 4226-12 (top) in reference/ give the component, silkscreen, mounting-hole and terminal positions, measured against the 2.54 mm header pitch (about 24 px/mm) and the board width. The terminal overhang past the board edge (about 1.2 mm) is read...)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "powerMonitor"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-ina260-current-voltage-power-sensor-breakout/pinouts (Pin functions, the VB jumper, VBus default, 2.7-5.5 V supply, 10 kilohm I2C pull-ups, and the A0/A1 jumper address table (0x40, 0x41, 0x44, 0x45))"
+    },
+    {
+      "facts": [
+        "powerMonitor",
+        "notes"
+      ],
+      "ref": "https://www.ti.com/product/INA260 (TSSOP-16 package (5.0 x 4.4 mm body, 0.65 mm pitch, 6.4 mm over the leads), 2 milliohm integrated shunt, 2 milliohm current-sense resistance, 15 A continuous limit, 1.25 mA and 1.25 mV resolution)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Volts, amps, watts: 36 V, 15 A, I2C",
+    "optionLabel": "Adafruit INA260 (4226)",
+    "optionOrder": 3,
+    "wiringNote": "High-side: the supply goes to Vin+ and the load to Vin-, through the screw terminal. Vcc from 3.3 V. Address straps open give 0x40. Leave Alert unwired."
+  },
+  "pads": [
+    {
+      "label": "Vcc",
+      "xPx": 52.0,
+      "yPx": 365.5
+    },
+    {
+      "label": "GND",
+      "xPx": 94.2,
+      "yPx": 365.4
+    },
+    {
+      "label": "SCL",
+      "xPx": 136.3,
+      "yPx": 365.4
+    },
+    {
+      "label": "SDA",
+      "xPx": 178.4,
+      "yPx": 365.5
+    },
+    {
+      "label": "Alert",
+      "xPx": 220.5,
+      "yPx": 365.5
+    },
+    {
+      "label": "VBus",
+      "xPx": 262.8,
+      "yPx": 365.5
+    },
+    {
+      "label": "Vin+",
+      "xPx": 304.8,
+      "yPx": 365.4
+    },
+    {
+      "label": "Vin-",
+      "xPx": 347.0,
+      "yPx": 365.5
+    }
+  ],
+  "padHoleRadiusPx": 8.9,
+  "supplyRail": "v3v3"
+}

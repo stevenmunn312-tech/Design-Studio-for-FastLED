@@ -1,0 +1,123 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "TransportDisplay"
+  ],
+  "categories": [
+    "display-tft"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "display"
+      ],
+      "ref": "https://lcdwiki.com/1.8inch_SPI_Module_ST7735S_SKU:MSP1803 (34.5 x 58.0 mm module, ST7735S, 128 x 160, 28.03 x 35.04 mm active area, 8-pin order VCC GND CS RESET A0 SDA SCK LED)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "display"
+      ],
+      "ref": "https://www.lcdwiki.com/images/8/87/MSP1803-005.png (Dimensioned drawing: 34.50 x 58.00 mm, four 3.2 mm holes 3.00 mm from each edge (28.50 x 52.00 mm centres), 2.54 mm pitch headers J2 (8 pins) and J4 (SD_CS, SD_MOSI, SD_MISO, SD_SCK), glass block 6 mm in from the top and bottom edges)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.lcdwiki.com/images/c/c4/MSP1803-001.jpg (Red PCB, light backlight frame, black window and the lit area's offset inside it (window 1.0 mm and active area 2.7 mm below the frame's top edge), J2 and J4 silkscreen)"
+    },
+    {
+      "facts": [
+        "display",
+        "notes"
+      ],
+      "ref": "https://www.crystalfontz.com/controllers/Sitronix/ST7735S/ (Controller identity and 132 x 162 frame memory behind the 128 x 160 glass)"
+    },
+    {
+      "facts": [
+        "tftPanel"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit-ST7735-Library/blob/master/Adafruit_ST7735.cpp (initR: INITR_BLACKTAB writes RGB MADCTL with offsets 0, GREENTAB writes BGR with offsets 2,1, REDTAB writes BGR with offsets 0; no tab sends INVON for 128x160 (Rcmd1 sends INVOFF). Tab variants differ, so colour order and offsets are the likeliest-fit, not certain)"
+    },
+    {
+      "facts": [
+        "tftPanel"
+      ],
+      "ref": "https://github.com/Bodmer/TFT_eSPI/blob/master/TFT_Drivers/ST7735_Rotation.h (TFT_eSPI ST7735 per-tab MADCTL (colour-order flag in every tab) and offsets: BLACKTAB none, GREENTAB2 2,1, GREENTAB3 2,3)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "copy"
+      ],
+      "ref": "https://lcdwiki.com/1.8inch_SPI_Module_ST7735S_SKU:MSP1803 (VCC 3.3 V or 5 V, 3.3 V logic, LED backlight active high: tie to 3.3 V if not controlled)"
+    }
+  ],
+  "interfaces": [
+    "spi"
+  ],
+  "copy": {
+    "summary": "1.8-inch 128x160 colour TFT over SPI",
+    "optionLabel": "ST7735S 1.8-inch TFT (red board)",
+    "optionOrder": 5,
+    "wiringNote": "Power VCC from 3.3 V or 5 V. A0 is data/command, SDA is SPI MOSI and SCK the SPI clock. LED is the backlight: tie it to 3.3 V. Leave the SD-card header unwired. Colour order and offsets vary by module tab: if red and blue swap or the image shifts, check your module."
+  },
+  "tftPanel": {
+    "colorOrder": "BGR",
+    "mirroredColumns": false,
+    "invert": false
+  },
+  "pads": [
+    {
+      "label": "VCC",
+      "xPx": 109.8,
+      "yPx": 683.9
+    },
+    {
+      "label": "GND",
+      "xPx": 140.3,
+      "yPx": 683.9
+    },
+    {
+      "label": "CS",
+      "xPx": 170.7,
+      "yPx": 684.0
+    },
+    {
+      "label": "RESET",
+      "xPx": 201.3,
+      "yPx": 683.9
+    },
+    {
+      "label": "A0",
+      "xPx": 231.8,
+      "yPx": 683.9
+    },
+    {
+      "label": "SDA",
+      "xPx": 262.0,
+      "yPx": 683.9
+    },
+    {
+      "label": "SCK",
+      "xPx": 292.7,
+      "yPx": 683.9
+    },
+    {
+      "label": "LED",
+      "xPx": 323.2,
+      "yPx": 683.9
+    }
+  ],
+  "padHoleRadiusPx": 6.9,
+  "supplyRail": "v3v3"
+}

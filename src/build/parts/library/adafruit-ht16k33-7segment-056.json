@@ -1,0 +1,90 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "SegmentDisplay"
+  ],
+  "categories": [
+    "display-segment"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "display"
+      ],
+      "ref": "https://www.adafruit.com/product/878 (50.0 x 26.7 x 6.0 mm backpack, 0.56 inch digits, 19 x 50 mm display, HT16K33, I2C address 0x70-0x77 by jumpers, STEMMA QT)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/878-05.jpg (Assembled backpack from the display side: housing, window, slanted digit shape, colon, decimal points, header holes labelled + - D C, mounting holes and the bottom silkscreen line)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/878-04.jpg (Straight-on bare display-side board beside a US quarter: board outline, header and mounting-hole positions)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/878-03.jpeg (Chip side of the current revision: SCL SDA - + labels, STEMMA QT sockets, address jumpers)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "copy"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-led-backpack/pinouts (Backpack power 3-5 V on VCC, SCL/SDA level shifted for 3-5 V logic, 10 kOhm pull-ups on SCL and SDA, default address 0x70 with A0/A1/A2 jumpers)"
+    },
+    {
+      "facts": [
+        "display",
+        "copy"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-led-backpack/changing-i2c-address (A0 adds 1, A1 adds 2, A2 adds 4 to 0x70: the 4-digit 7-segment backpack covers 0x70-0x77)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Four 0.56-inch digits and a colon over I2C",
+    "optionLabel": "Adafruit 0.56-inch 7-segment backpack (HT16K33)",
+    "optionOrder": 3,
+    "wiringNote": "Power + from 3.3 V or 5 V; the I2C lines are level shifted and pulled up (10 kOhm) on the board. D is SDA and C is SCL. Answers on 0x70; the solder jumpers on the back move it up to 0x77."
+  },
+  "pads": [
+    {
+      "label": "+",
+      "xPx": 259.1,
+      "yPx": 35.1
+    },
+    {
+      "label": "-",
+      "xPx": 289.5,
+      "yPx": 35.0
+    },
+    {
+      "label": "D",
+      "xPx": 319.9,
+      "yPx": 35.0
+    },
+    {
+      "label": "C",
+      "xPx": 350.4,
+      "yPx": 35.0
+    }
+  ],
+  "padHoleRadiusPx": 6.9,
+  "supplyRail": "v3v3"
+}

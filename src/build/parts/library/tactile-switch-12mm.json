@@ -1,0 +1,60 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "ButtonBank"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "button",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/1119 (12 mm square, 6 mm tall, momentary normally open; page cites the Omron B3F-1000 datasheet and the EAGLE package switch-omron:B3F-40XX)"
+    },
+    {
+      "facts": [
+        "button",
+        "notes"
+      ],
+      "ref": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf (12 x 12 body, 4.3 mm body height, 7.1 dia plunger, legs 12.5 x 5.0 mm apart, 13.8 mm over the legs, top-view terminals 4 and 2 on the left side joined, 3 and 1 on the right side joined, the switch between the two sides. Saved as reference/B3F-1000.pdf and ds_12mm_dims.png)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/1119-03.jpg (Round black plunger on a steel cover plate with four black corner dimples, legs leaving the two side faces)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "12 mm tactile switch, normally open",
+    "optionLabel": "12 mm tactile switch",
+    "optionOrder": 3,
+    "wiringNote": "One side to ground, the other to a pin with a pull-up: the pin reads low while pressed. The two legs on each side are joined inside."
+  },
+  "button": {
+    "contact": "no",
+    "output": "contact"
+  },
+  "pads": [
+    {
+      "label": "COM",
+      "xPx": 19.0,
+      "yPx": 245.0
+    },
+    {
+      "label": "NO",
+      "xPx": 380.0,
+      "yPx": 245.0
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "none"
+}

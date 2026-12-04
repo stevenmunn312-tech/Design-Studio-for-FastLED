@@ -1,0 +1,73 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PotInput"
+  ],
+  "categories": [
+    "knobs-joysticks"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "potentiometer",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/562 (10K linear, 16 mm body, 300 degrees, three legs 0.2 in (5.08 mm) apart; datasheet P160KN-0QC15B10K)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/562-04.jpg (Housing, bushing, knurled slotted shaft, phenolic board, eyelets, lugs and B10K marking positioned at 39.67 px/mm taken from the 5.08 mm lug pitch; rotated 180 degrees for the bottom-edge lug rule. The 17.4 x 25.6 mm overall size is therefore derived from the published lug pitch, not a published envelope)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/562-05.jpg (Lug and eyelet layout seen from the back, next to a US quarter)"
+    },
+    {
+      "facts": [
+        "potentiometer",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/product-files/562/p160.pdf (BI Technologies P160 datasheet: outline drawing seen from the shaft side numbers the solder lugs 1, 2, 3 left to right, 5 mm apart; circuit diagram CCW end, wiper S, CW end; 300 degree travel; B taper 0.2 W; the lug-to-end mapping is not printed)"
+    }
+  ],
+  "interfaces": [
+    "analog"
+  ],
+  "copy": {
+    "summary": "10 kOhm linear knob, 16 mm body",
+    "optionLabel": "16 mm 10 kOhm linear pot (B10K)",
+    "optionOrder": 1,
+    "wiringNote": "Lug 1 to ground, lug 3 to the logic supply and lug 2, the wiper, to an analog input. Seen from the shaft with the lugs down, turning clockwise raises the reading. Which end is lug 1 is inferred from the datasheet circuit (CCW, wiper, CW): if the reading falls as you turn clockwise, swap lugs 1 and 3."
+  },
+  "potentiometer": {
+    "resistanceOhms": 10000,
+    "taper": "linear",
+    "travel": "rotary"
+  },
+  "pads": [
+    {
+      "label": "1",
+      "xPx": 88.2,
+      "yPx": 391.9
+    },
+    {
+      "label": "2",
+      "xPx": 199.5,
+      "yPx": 391.9
+    },
+    {
+      "label": "3",
+      "xPx": 309.6,
+      "yPx": 391.9
+    }
+  ],
+  "padHoleRadiusPx": 16.8,
+  "supplyRail": "v3v3"
+}
