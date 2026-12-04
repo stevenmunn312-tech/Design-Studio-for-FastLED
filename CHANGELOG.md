@@ -36,6 +36,12 @@ share link, migrating it where a shape has changed.
   Ethernet instead of the DMX line: choose Sent over and a universe. Art-Net
   is broadcast and sACN multicast, so there is no address to set, and
   addresses are checked per universe.
+- An Art-Net DMX Fixture has a Send to setting: type the address of the
+  Art-Net node that drives it and the universe is sent there alone, instead
+  of broadcast to the whole network. Fixtures on one universe that name
+  different nodes each get the same packet. Graph Health refuses an address
+  that is not one, and warns when a fixture left on broadcast makes the
+  whole universe broadcast. Experimental: not run on a network node yet.
 - A DMX fixture with red, green and blue channels has a Colour input that
   fills them; a channel wired on its own still wins.
 - Each DMX Fixture node shows the channels it takes and its line or universe,

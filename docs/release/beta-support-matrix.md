@@ -895,6 +895,12 @@ Unless a future row says otherwise, treat the following as experimental:
   and 250 kbaud 8N2 slots. Confirm the fixture follows a wired channel
   smoothly, holds its level while a heavy pattern renders, and that an unwired
   channel rests at its default. Record the board, FQBN, GPIOs and fixture.
+  Over the network (Art-Net or sACN, any board with Wi-Fi or Ethernet;
+  compiled for the classic ESP32 as `dmx-net`): confirm an Art-Net node
+  follows a fixture on its universe when broadcast, then with Send to set to
+  the node's address, and that a second node on the same universe stops
+  hearing it once both fixtures name the first node. Repeat with an sACN
+  receiver. Record the board, network and receiver.
 - **DMX / Art-Net input, in every mode.** No hardware pass has been recorded
   for either transport. Two separate runs are needed before any part of this
   graduates:

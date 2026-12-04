@@ -35,7 +35,7 @@ import { adcExpanderAddressOptions } from './peripherals/adcExpander'
 import { i2cMultiplexerAddressOptions } from './peripherals/i2cMultiplexer'
 import {
   DMX_FIXTURE_COUNT, DMX_FIXTURE_COUNT_PROPERTY, DMX_FIXTURE_NODE_TYPE, DMX_FIXTURE_PART_PROPERTY, DMX_FIXTURE_SEND_MODES,
-  SACN_MAX_UNIVERSE, dmxFixturePartId, dmxFixturePartIds, dmxFixtureSendMode,
+  DMX_FIXTURE_TARGET_PROPERTY, SACN_MAX_UNIVERSE, dmxFixturePartId, dmxFixturePartIds, dmxFixtureSendMode,
 } from './peripherals/dmxFixture'
 import { DMX_CHANNEL_COUNT } from './peripherals/dmx'
 import { LED_OUTPUT_SUPPLY_VOLTS } from '../build/parts/manifest/ledOutputBlock'
@@ -3664,8 +3664,9 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     fixturePartId: 'The fixture and its mode, from the parts library: the node then has one input for each of its channels, named for what it controls. Plain channels is a run of numbered channels for a fixture the library does not have.',
     address: 'The DMX address set on the fixture: the channel its first input is sent on. Each later input takes the next channel.',
     channelCount: 'How many channels the fixture takes in the mode it is set to, from its manual.',
-    sendOver: 'DMX line sends on the DMX512 cable from the DMX transceiver on the bench. Art-Net and sACN send over the board\'s Wi-Fi or Ethernet to a network node or a fixture that takes them: Art-Net is broadcast on the local network and sACN multicast, so there is no address to set.',
+    sendOver: 'DMX line sends on the DMX512 cable from the DMX transceiver on the bench. Art-Net and sACN send over the board\'s Wi-Fi or Ethernet to a network node or a fixture that takes them: Art-Net is broadcast on the local network unless Send to names a node, and sACN is multicast, so it has no address to set.',
     universe: 'The universe the network node or fixture listens to: Art-Net 0 to 32767, sACN 1 to 63999 (0 is sent on 1). Fixtures on one universe share its packet, so their channels must not overlap.',
+    sendTo: 'Art-Net only. Leave empty to broadcast the universe to every node on the local network, or type the IPv4 address of the one node that drives this fixture, for example 192.168.1.60, to send it there alone. Fixtures on one universe share its packet: it goes to each address they name, and is broadcast if any of them is left empty.',
   },
   StreamOutput: {
     streamProtocol: 'DDP sends UDP packets to a host on the network (WLED, xLights); Adalight writes frames to the USB serial (Prismatik, Hyperion).',
@@ -4459,6 +4460,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     address: 'DMX address',
     channelCount: 'channels',
     sendOver: 'sent over',
+    sendTo: 'send to',
   },
   PowerSwitchOutput: {
     loadType: 'load',
@@ -5704,6 +5706,7 @@ export function isPropertyEnabled(
   // A named fixture brings its own channel list.
   if (nodeType === DMX_FIXTURE_NODE_TYPE && key === DMX_FIXTURE_COUNT_PROPERTY) return dmxFixturePartId(properties) === ''
   if (nodeType === DMX_FIXTURE_NODE_TYPE && key === 'universe') return dmxFixtureSendMode(properties) !== 'DMX line'
+  if (nodeType === DMX_FIXTURE_NODE_TYPE && key === DMX_FIXTURE_TARGET_PROPERTY) return dmxFixtureSendMode(properties) === 'Art-Net'
   if (nodeType === 'KeypadInput') return keypadPinPropertyEnabled(key, properties.partId)
   // Only a passive buzzer has a pitch to set; an active one's is its own.
   if (nodeType === 'BuzzerOutput' && key === 'pitchHz') return buzzerIsPassive(properties.partId)

@@ -462,8 +462,8 @@ Done since:
 
 - *(Done.)* Art-Net and sACN output. A fixture's Sent over (`sendOver`) is DMX
   line, Art-Net or sACN, with a `universe`. Art-Net is broadcast to
-  255.255.255.255 and sACN multicast to the universe's group, so there is no
-  address to type; fixtures on one universe share its packet, and addresses
+  255.255.255.255 unless the fixture names a node (Send to, below) and sACN
+  multicast to the universe's group; fixtures on one universe share its packet, and addresses
   are checked per universe. A network fixture needs no transceiver and no
   ESP32, only a board with Wi-Fi or Ethernet (`dmxNetworkSenderCpp.ts`).
 - *(Done.)* A Colour input on a fixture part with red, green and blue
@@ -477,7 +477,12 @@ Done since:
 
 Not done:
 
-- No unicast destination for Art-Net, and no RDM or ArtPoll reply.
+- *(Done since.)* Art-Net unicast: a fixture's Send to (`sendTo`) names the
+  node's IPv4 address. A universe goes once to each address its fixtures
+  name, with one sequence number a frame, and is broadcast if any of them
+  names none (a warning). An address that is not one is refused. Compiled
+  for ESP32 as `dmx-net`; not run against a node.
+- No RDM or ArtPoll reply.
 - No fixture part is published, and nothing is bench verified: break timing,
   a real fixture following a channel, the C25B module driving a line, and an
   Art-Net or sACN node receiving the board's packets.

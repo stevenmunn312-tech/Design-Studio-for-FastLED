@@ -72,24 +72,31 @@ for (const expected of [
 if (send.split('  _dmxSend();').length - 1 !== 1) throw new Error('dmx-send: expected one send a frame')
 if (send.includes('_dmxIsr')) throw new Error('dmx-send: a sending board must not carry the receiver')
 
-// Sent over the network: a three-channel fixture by Art-Net on universe 2 and a
-// one-channel dimmer by sACN, with no transceiver, on the board's Wi-Fi.
+// Sent over the network: a three-channel fixture by Art-Net on universe 2,
+// broadcast; two fixtures on Art-Net universe 3, each sent to its own node;
+// and a one-channel dimmer by sACN, with no transceiver, on the board's Wi-Fi.
 const net = generateCpp([
   node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
   node('wave', 'Wave'),
   node('par', 'DmxFixture', { address: 1, channelCount: 3, sendOver: 'Art-Net', universe: 2 }),
   node('dimmer', 'DmxFixture', { address: 1, sendOver: 'sACN', universe: 7 }),
+  node('left', 'DmxFixture', { address: 1, sendOver: 'Art-Net', universe: 3, sendTo: '192.168.1.60' }),
+  node('right', 'DmxFixture', { address: 2, sendOver: 'Art-Net', universe: 3, sendTo: '192.168.1.61' }),
   node('fill', 'SolidColor', { r: 255, g: 180, b: 60 }),
   node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
 ], [
   edge('red', 'wave', 'result', 'par', 'ch1'),
   edge('dim', 'wave', 'result', 'dimmer', 'ch1'),
+  edge('left', 'wave', 'result', 'left', 'ch1'),
   edge('frame', 'fill', 'frame', 'out', 'frame'),
 ])
 
 for (const expected of [
   'static uint8_t _dmxArt_2[4] = {0};', 'static uint8_t _dmxSacn_7[1] = {0};', '_dmxArt_2[0] = _dmxLevel(',
-  '  _dmxArtSend(2, &_dmxArt_2Seq, _dmxArt_2, 4);', '  _dmxSacnSend(7, &_dmxSacn_7Seq, _dmxSacn_7, 1);', '  _dmxNetSend();',
+  '  _dmxArtSend(IPAddress(255, 255, 255, 255), 2, _dmxArtNext(&_dmxArt_2Seq), _dmxArt_2, 4);',
+  '    uint8_t seq = _dmxArtNext(&_dmxArt_3Seq);',
+  '    _dmxArtSend(IPAddress(192, 168, 1, 60), 3, seq, _dmxArt_3, 2);',
+  '    _dmxArtSend(IPAddress(192, 168, 1, 61), 3, seq, _dmxArt_3, 2);', '  _dmxSacnSend(7, &_dmxSacn_7Seq, _dmxSacn_7, 1);', '  _dmxNetSend();',
 ]) {
   if (!net.includes(expected)) throw new Error(`dmx-net: missing ${expected}`)
 }

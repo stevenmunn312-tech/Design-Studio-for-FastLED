@@ -12,8 +12,9 @@ import type { DmxNetworkProtocol } from '../../state/peripherals/dmxFixture'
  * line), and only while the network is up; until then the levels wait in the
  * buffers.
  *
- * Art-Net is broadcast to 255.255.255.255 on port 6454, so every node on the
- * local network hears it and there is no address to type. Only as many slots
+ * Art-Net goes to port 6454: broadcast to 255.255.255.255, so every node on
+ * the local network hears it, unless the universe's fixtures name the nodes
+ * to send it to (`dmxArtNetDestinations`), when each gets it alone. Only as many slots
  * as the fixtures use are sent, an even count as Art-Net asks, never fewer
  * than 2. sACN goes to the universe's multicast group, 239.255.<hi>.<lo>, port
  * 5568, at the default priority of 100. Its source is named for the board's
@@ -34,6 +35,8 @@ export interface DmxNetworkUniverseEmit {
   universe: number
   /** How many slots the packet carries, from channel 1 (`dmxNetworkSlots`). */
   slots: number
+  /** Art-Net only: where the packet goes (`dmxArtNetDestinations`); broadcast when absent. */
+  destinations?: readonly (readonly number[])[]
 }
 
 /** Who the sketch sends sACN as: the board's hostname, and a seed for its CID. */
@@ -79,23 +82,46 @@ export function sacnCid(seed: string): number[] {
 const hex = (value: number) => `0x${value.toString(16).padStart(2, '0')}`
 
 const ART_SEND_CPP: readonly string[] = [
-  '// Art-Net ArtDmx, broadcast on the local network.',
-  'static void _dmxArtSend(uint16_t universe, uint8_t *seq, const uint8_t *data, uint16_t count) {',
+  '// Art-Net ArtDmx, broadcast on the local network or sent to one node.',
+  'static uint8_t _dmxArtNext(uint8_t *seq) {',
   '  if (++*seq == 0) *seq = 1;  // 0 would turn the receiver\'s reordering off',
+  '  return *seq;',
+  '}',
+  'static void _dmxArtSend(IPAddress to, uint16_t universe, uint8_t seq, const uint8_t *data, uint16_t count) {',
   '  uint8_t head[18] = {',
   '    \'A\', \'r\', \'t\', \'-\', \'N\', \'e\', \'t\', 0,',
   '    0x00, 0x50,  // OpDmx, low byte first',
   '    0, 14,       // protocol version 14',
-  '    *seq, 0,     // sequence, physical port',
+  '    seq, 0,      // sequence, physical port',
   '    (uint8_t)(universe & 0xff), (uint8_t)(universe >> 8),',
   '    (uint8_t)(count >> 8), (uint8_t)(count & 0xff),',
   '  };',
-  '  _dmxNetUdp.beginPacket(IPAddress(255, 255, 255, 255), 6454);',
+  '  _dmxNetUdp.beginPacket(to, 6454);',
   '  _dmxNetUdp.write(head, sizeof(head));',
   '  _dmxNetUdp.write(data, count);',
   '  _dmxNetUdp.endPacket();',
   '}',
 ]
+
+/**
+ * One universe's send. An Art-Net universe takes one sequence number a
+ * frame, and its packet goes to each destination with it, so a node sent to
+ * twice still sees one frame.
+ */
+function universeSendCpp(universe: DmxNetworkUniverseEmit): string[] {
+  const name = bufferName(universe)
+  if (universe.protocol !== 'Art-Net') return [`  _dmxSacnSend(${universe.universe}, &${name}Seq, ${name}, ${universe.slots});`]
+  const destinations = universe.destinations?.length ? universe.destinations : [[255, 255, 255, 255]]
+  const send = (to: readonly number[], seq: string) =>
+    `_dmxArtSend(IPAddress(${to.join(', ')}), ${universe.universe}, ${seq}, ${name}, ${universe.slots});`
+  if (destinations.length === 1) return [`  ${send(destinations[0], `_dmxArtNext(&${name}Seq)`)}`]
+  return [
+    '  {',
+    `    uint8_t seq = _dmxArtNext(&${name}Seq);`,
+    ...destinations.map((to) => `    ${send(to, 'seq')}`),
+    '  }',
+  ]
+}
 
 function sacnSendCpp(source: DmxNetworkSource): string[] {
   return [
@@ -157,11 +183,7 @@ export function dmxNetworkSenderEmission(
       `  if (now - _dmxNetLastMs < ${SEND_PERIOD_MS}u) return;`,
       '  _dmxNetLastMs = now;',
       '  if (!_dmxNetBegun) { _dmxNetUdp.begin(0); _dmxNetBegun = true; }',
-      ...universes.map((universe) => {
-        const name = bufferName(universe)
-        const send = universe.protocol === 'Art-Net' ? '_dmxArtSend' : '_dmxSacnSend'
-        return `  ${send}(${universe.universe}, &${name}Seq, ${name}, ${universe.slots});`
-      }),
+      ...universes.flatMap(universeSendCpp),
       '#endif',
       '}',
     ],

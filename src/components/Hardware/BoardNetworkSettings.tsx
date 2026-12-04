@@ -4,7 +4,8 @@ import { wiredNetworkIn, wiredNetworkPhrase } from '../../state/peripherals/ethe
 import {
   BOARD_HOSTNAME_MAX, boardHostnameProblem, boardNetworkCredentialsKey, defaultBoardHostname,
 } from '../../state/peripherals/boardNetwork'
-import { networkUsedIn, parseIpv4Literal } from '../../codegen/peripherals/networkCpp'
+import { networkUsedIn } from '../../codegen/peripherals/networkCpp'
+import { parseIpv4 } from '../../utils/ipv4'
 import { propertyDescription } from '../../state/nodeLibrary'
 import WifiPasswordInput from '../Canvas/WifiPasswordInput'
 import styles from './BoardNetworkSettings.module.css'
@@ -109,8 +110,8 @@ export default function BoardNetworkSettings({ boardNodeId }: { boardNodeId: str
         const value = typeof props?.[field.key] === 'string' ? String(props[field.key]) : ''
         // DNS may stay empty; the other three must each be an address.
         const invalid = field.key === 'staticDns'
-          ? value.trim() !== '' && parseIpv4Literal(value) === null
-          : parseIpv4Literal(value) === null
+          ? value.trim() !== '' && parseIpv4(value) === null
+          : parseIpv4(value) === null
         return (
           <div className={styles.field} key={field.key}>
             <label className={styles.fieldLabel} htmlFor={id(field.key)}>{field.label}</label>

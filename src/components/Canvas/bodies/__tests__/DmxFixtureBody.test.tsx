@@ -39,4 +39,14 @@ describe('DmxFixtureBody', () => {
     expect(screen.getByText('DMX 1 on sACN universe 1')).toBeTruthy()
     expect(screen.getByText(/Joins|Wi-Fi/)).toBeTruthy()
   })
+
+  it('says whether an Art-Net fixture is broadcast or sent to one node', () => {
+    load({ address: 3, channelCount: 1, sendOver: 'Art-Net', universe: 2 })
+    const first = render(<DmxFixtureBody nodeId="par" />)
+    expect(screen.getByText('DMX 3 on Art-Net universe 2, broadcast')).toBeTruthy()
+    first.unmount()
+    load({ address: 3, channelCount: 1, sendOver: 'Art-Net', universe: 2, sendTo: ' 192.168.1.60 ' })
+    render(<DmxFixtureBody nodeId="par" />)
+    expect(screen.getByText('DMX 3 on Art-Net universe 2, to 192.168.1.60')).toBeTruthy()
+  })
 })

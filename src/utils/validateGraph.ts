@@ -39,6 +39,7 @@ import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
 import { collectPinUses } from '../build/hardwareManifest'
 import { boardSparePins } from '../build/parts/partPinAssignment'
 import { browserThumbnailIssues } from './browserThumbnails'
+import { formatIpv4, parseIpv4 } from './ipv4'
 import {
   controlChainDestinations, controlChainSinks, playerDisplaysFromGraph, SHOW_DISPLAY_EXPRESSIONS,
 } from '../codegen/player/playerDisplays'
@@ -144,7 +145,8 @@ import {
   i2cMultiplexerAddress, i2cMultiplexerChip, i2cMultiplexers, muxChannelIssues, muxChannelPath, muxChannelUses, type MuxChannelIssueId,
 } from '../state/peripherals/i2cMultiplexer'
 import {
-  DMX_FIXTURE_PART_PROPERTY, dmxAddressIssues, dmxFixturePartId, dmxFixturePartMissing, dmxFixtures, dmxLineFixtures, dmxLineUsers,
+  DMX_FIXTURE_PART_PROPERTY, DMX_FIXTURE_TARGET_PROPERTY, dmxAddressIssues, dmxFixtureArtNetTarget, dmxFixturePartId, dmxFixturePartMissing,
+  dmxFixtures, dmxFixtureTargetInvalid, dmxLineFixtures, dmxLineUsers, dmxNetworkUniverses,
 } from '../state/peripherals/dmxFixture'
 import {
   formatLightSensorAddress, lightSensorAddress, lightSensorAddressOptions, lightSensorDevice, lightSensorTransport,
@@ -361,15 +363,7 @@ function findRtcWarnings(nodes: StudioNode[]): string[] {
 }
 
 function isIpv4(value: unknown): boolean {
-  const text = String(value ?? '').trim()
-  if (!text) return false
-  const parts = text.split('.')
-  if (parts.length !== 4) return false
-  return parts.every((part) => {
-    if (!/^\d+$/.test(part)) return false
-    const n = Number(part)
-    return n >= 0 && n <= 255
-  })
+  return parseIpv4(value) !== null
 }
 
 /**
@@ -3059,8 +3053,10 @@ export function findSerialPartErrors(nodes: StudioNode[], edges: StudioEdge[]): 
  * adds one. A transceiver drives the line or listens to it, so fixtures beside
  * a DMX node set to DMX512 are refused. The sender is ESP32 firmware. Two
  * fixtures on one channel, or one past channel 512, are address errors
- * (state/peripherals/dmxFixture.ts). A fixture part this version lacks keeps
- * its saved channels and is a warning.
+ * (state/peripherals/dmxFixture.ts). An Art-Net Send to that is no address is
+ * an error; an Art-Net universe some fixtures send to a node and others
+ * broadcast is a warning, since it is then broadcast. A fixture part this
+ * version lacks keeps its saved channels and is a warning.
  */
 function dmxFixtureValidationIssues(nodes: StudioNode[], selectedFqbn: string): GraphDiagnostic[] {
   const fixtures = dmxFixtures(nodes)
@@ -3107,6 +3103,32 @@ function dmxFixtureValidationIssues(nodes: StudioNode[], selectedFqbn: string): 
       title: issue.title, message: issue.detail, fix: issue.fix,
       nodeIds: issue.nodeIds, nodeLabel: nodeLabel(nodes.find((node) => node.id === issue.nodeIds[0])!),
       propertyKey: 'address',
+    })
+  }
+  for (const node of fixtures) {
+    const properties = node.data.properties as Record<string, unknown>
+    if (!dmxFixtureTargetInvalid(properties)) continue
+    issues.push({
+      id: `${node.id}-dmx-fixture-target`, severity: 'error', category: 'connection',
+      title: `${nodeLabel(node)} sends to an address that is not one`,
+      message: `Send to is “${String(properties[DMX_FIXTURE_TARGET_PROPERTY]).trim()}”, which is not an IPv4 address a node can have, such as 192.168.1.60.`,
+      fix: 'Type the Art-Net node’s address, or leave Send to empty to broadcast.',
+      nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: DMX_FIXTURE_TARGET_PROPERTY,
+    })
+  }
+  // One packet a universe: a fixture left on broadcast sends it to every node, the named ones included.
+  for (const universe of dmxNetworkUniverses(nodes)) {
+    if (universe.protocol !== 'Art-Net') continue
+    const named = universe.fixtures.filter((node) => dmxFixtureArtNetTarget(node.data.properties as Record<string, unknown>))
+    const open = universe.fixtures.filter((node) => !named.includes(node) && !dmxFixtureTargetInvalid(node.data.properties as Record<string, unknown>))
+    if (named.length === 0 || open.length === 0) continue
+    const addresses = [...new Set(named.map((node) => formatIpv4(dmxFixtureArtNetTarget(node.data.properties as Record<string, unknown>)!)))]
+    issues.push({
+      id: `dmx-fixture-broadcast-${universe.universe}`, severity: 'warning', category: 'connection',
+      title: `Art-Net universe ${universe.universe} is broadcast`,
+      message: `${open.map(nodeLabel).join(', ')} ${open.length === 1 ? 'has' : 'have'} no Send to address, and fixtures on one universe share its packet, so it is broadcast to every node on the network instead of sent to ${addresses.join(' and ')} alone.`,
+      fix: `Type the node’s address in Send to on ${open.length === 1 ? nodeLabel(open[0]) : 'each of them'}, or clear it on ${named.length === 1 ? nodeLabel(named[0]) : 'the others'}.`,
+      nodeIds: [...open, ...named].map((node) => node.id), nodeLabel: nodeLabel(open[0]), propertyKey: DMX_FIXTURE_TARGET_PROPERTY,
     })
   }
   for (const node of fixtures) {

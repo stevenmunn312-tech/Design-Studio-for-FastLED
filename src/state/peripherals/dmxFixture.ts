@@ -2,6 +2,7 @@ import type { NodePort } from '../../types'
 import { PART_CATALOGUE, memoByCatalogue, partById, type PartDmxFixtureSpec } from '../../build/parts/partCatalogue'
 import { DMX_FIXTURE_MAX_CHANNELS, DMX_FIXTURE_ROLE_LABELS } from '../../build/parts/manifest/dmxFixtureBlock'
 import type { StudioNode } from '../graphStore'
+import { parseIpv4, type Ipv4 } from '../../utils/ipv4'
 import { DMX_CHANNEL_COUNT, clampDmxUniverse } from './dmx'
 import { dmx512Inputs, dmxTransceiverIn } from './dmxTransceiver'
 
@@ -159,8 +160,9 @@ export function dmxFixtures<T extends Pick<StudioNode, 'data'>>(nodes: readonly 
 /**
  * How a fixture is reached: the DMX512 cable from the transceiver on the
  * bench, or a network node by Art-Net or sACN (E1.31) over the board's Wi-Fi
- * or Ethernet. Art-Net is broadcast on the local network and sACN multicast
- * to the universe's group, so there is no address to type.
+ * or Ethernet. Art-Net is broadcast on the local network unless the fixture
+ * names a node's address (`sendTo`); sACN is multicast to the universe's
+ * group, so it has no address to type.
  */
 export const DMX_FIXTURE_SEND_PROPERTY = 'sendOver'
 export const DMX_FIXTURE_SEND_MODES = ['DMX line', 'Art-Net', 'sACN'] as const
@@ -216,6 +218,53 @@ export function dmxNetworkUniverses<T extends Pick<StudioNode, 'data'>>(nodes: r
     byKey.set(key, entry)
   }
   return [...byKey.values()].sort((a, b) => (a.protocol === b.protocol ? a.universe - b.universe : a.protocol === 'Art-Net' ? -1 : 1))
+}
+
+/**
+ * Where an Art-Net fixture's universe is sent: empty broadcasts it to
+ * 255.255.255.255, or an IPv4 address names the one node to send it to
+ * (unicast, which Art-Net 4 prefers). sACN has no target: it is multicast.
+ */
+export const DMX_FIXTURE_TARGET_PROPERTY = 'sendTo'
+
+/** The address a fixture names, or null when it broadcasts or names nothing an address can be. */
+export function dmxFixtureArtNetTarget(properties: Record<string, unknown>): Ipv4 | null {
+  const ip = parseIpv4(properties[DMX_FIXTURE_TARGET_PROPERTY])
+  return ip && ip.some((part) => part !== 0) ? ip : null
+}
+
+/** Whether an Art-Net fixture names a target that is no address (validation refuses it). */
+export function dmxFixtureTargetInvalid(properties: Record<string, unknown>): boolean {
+  if (dmxFixtureSendMode(properties) !== 'Art-Net') return false
+  const text = String(properties[DMX_FIXTURE_TARGET_PROPERTY] ?? '').trim()
+  return text !== '' && dmxFixtureArtNetTarget(properties) === null
+}
+
+/** Where an Art-Net fixture is sent, said on its node: "broadcast" or "to 192.168.1.60"; empty for any other. */
+export function dmxFixtureTargetLabel(properties: Record<string, unknown>): string {
+  if (dmxFixtureSendMode(properties) !== 'Art-Net') return ''
+  const target = dmxFixtureArtNetTarget(properties)
+  return target ? `to ${target.join('.')}` : 'broadcast'
+}
+
+export const ART_NET_BROADCAST: Ipv4 = [255, 255, 255, 255]
+
+/**
+ * Where the sketch sends an Art-Net universe's packet. Every fixture on it
+ * shares one packet, so it goes once to each address they name; if any of
+ * them broadcasts, it is broadcast only, which every node on the network
+ * hears already.
+ */
+export function dmxArtNetDestinations(universe: DmxNetworkUniverse<Pick<StudioNode, 'data'>>): Ipv4[] {
+  const targets = universe.fixtures.map((node) => dmxFixtureArtNetTarget(node.data.properties as Record<string, unknown>))
+  if (targets.some((target) => target === null)) return [ART_NET_BROADCAST]
+  const seen = new Set<string>()
+  return (targets as Ipv4[]).filter((target) => {
+    const key = target.join('.')
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 /** The universe a fixture is on, said for a message: the DMX line, or "Art-Net universe 0". */

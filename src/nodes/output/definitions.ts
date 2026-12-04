@@ -755,6 +755,7 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       channelCount: 1,
       sendOver: 'DMX line',
       universe: 0,
+      sendTo: '',
     },
   },
 ]

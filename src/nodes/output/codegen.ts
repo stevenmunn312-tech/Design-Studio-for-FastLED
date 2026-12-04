@@ -100,7 +100,7 @@ import {
   coolingFanSpec,
 } from '../../state/peripherals/coolingFan'
 import { dfPlayerGlobalCpp, dfPlayerLoopCpp, dfPlayerSetupCpp, DFPLAYER_HELPER_CPP } from '../../codegen/peripherals/dfPlayerCpp'
-import { parseIpv4Literal } from '../../codegen/peripherals/networkCpp'
+import { parseIpv4 } from '../../utils/ipv4'
 import { DDP_CHUNK_PIXELS, DDP_DATA_TYPE_RGB8, DDP_PORT, adalightBaud, streamProtocol } from './frameStream'
 import {
   DFPLAYER_BUSY_PIN_FALLBACK,
@@ -1082,7 +1082,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       ln(`    Serial.write(_hdr,6); Serial.write((const uint8_t*)${src},NUM_LEDS*3); }`)
       return
     }
-    const host = parseIpv4Literal(p.host) ?? [192, 168, 1, 50]
+    const host = parseIpv4(p.host) ?? [192, 168, 1, 50]
     const port = intProp(p.port, DDP_PORT, 1, 65535)
     globalLines.push(`#if FLS_NET_SUPPORTED`)
     globalLines.push(`WiFiUDP _streamUdp_${id};`)

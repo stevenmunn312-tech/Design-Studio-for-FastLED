@@ -53,7 +53,7 @@ import { adcExpanderSketchCpp } from './peripherals/adcExpanderCpp'
 import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { adcExpanderEmitsFor, gpioExpanderEmitsFor, i2cBusBehind } from './peripherals/pinProvidersCpp'
 import { i2cMultiplexerLinks, muxChannelRef, opensChannelAtLoopLines } from '../state/peripherals/i2cMultiplexer'
-import { dmxNetworkSlots, dmxNetworkUniverses, dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
+import { dmxArtNetDestinations, dmxNetworkSlots, dmxNetworkUniverses, dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
 import { midiInterfaceIn } from '../state/peripherals/midiSource'
 import { dmxTransceiverIn } from '../state/peripherals/dmxTransceiver'
 import { type MasterSpeedEmit, masterClockLoopCpp, masterSpeedUpdateCpp } from './player/masterSpeedCpp'
@@ -1295,7 +1295,10 @@ export function generateCpp(
   // The fixtures sent over the network, by universe, on the board's one connection.
   const dmxNetworkBoard = networkBoardIn(nodes)
   const dmxNetSender = dmxNetworkSenderEmission(
-    dmxNetworkUniverses(nodes).map((universe) => ({ protocol: universe.protocol, universe: universe.universe, slots: dmxNetworkSlots(universe) })),
+    dmxNetworkUniverses(nodes).map((universe) => ({
+      protocol: universe.protocol, universe: universe.universe, slots: dmxNetworkSlots(universe),
+      ...(universe.protocol === 'Art-Net' ? { destinations: dmxArtNetDestinations(universe) } : {}),
+    })),
     { name: boardNetworkIdentity(dmxNetworkBoard).hostname, seed: `${dmxNetworkBoard?.id ?? ''}:${boardNetworkIdentity(dmxNetworkBoard).hostname}` },
   )
   loopLines.push(...customDisplayPublication)

@@ -16,8 +16,8 @@ import type { StudioEdge, StudioNode } from '../../graphStore'
 import { isPropertyEnabled, isSinkDefinition, libraryDefaults, NODE_LIBRARY, propertyOptions } from '../../nodeLibrary'
 import { buildGraphDiagnostics, validateGraph } from '../../../utils/validateGraph'
 import {
-  dmxAddressIssues, dmxFixtureChannels, dmxFixtureInputs, dmxFixtureUniverse, dmxLevelByte, dmxLineFixtures, dmxNetworkSlots,
-  dmxNetworkUniverses, dmxSentFixtures, dmxSentSlots,
+  dmxAddressIssues, dmxArtNetDestinations, dmxFixtureArtNetTarget, dmxFixtureChannels, dmxFixtureInputs, dmxFixtureTargetInvalid,
+  dmxFixtureUniverse, dmxLevelByte, dmxLineFixtures, dmxNetworkSlots, dmxNetworkUniverses, dmxSentFixtures, dmxSentSlots,
 } from '../dmxFixture'
 import { sacnCid } from '../../../codegen/peripherals/dmxNetworkSenderCpp'
 
@@ -310,8 +310,8 @@ describe('over the network', () => {
     expect(cpp).toContain('static uint8_t _dmxArt_3[4] = {0};')
     expect(cpp).toContain('  _dmxArt_3[1] = _dmxLevel(')
     expect(cpp).toContain('  _dmxArt_3[2] = 0;')
-    expect(cpp).toContain('  _dmxArtSend(3, &_dmxArt_3Seq, _dmxArt_3, 4);')
-    expect(cpp).toContain('_dmxNetUdp.beginPacket(IPAddress(255, 255, 255, 255), 6454);')
+    expect(cpp).toContain('  _dmxArtSend(IPAddress(255, 255, 255, 255), 3, _dmxArtNext(&_dmxArt_3Seq), _dmxArt_3, 4);')
+    expect(cpp).toContain('_dmxNetUdp.beginPacket(to, 6454);')
     expect(cpp).toContain('_netEnsureConnected()')
     expect(cpp.split('  _dmxNetSend();').length - 1).toBe(1)
     expect(cpp.split('static inline uint8_t _dmxLevel(').length - 1).toBe(1)
@@ -355,5 +355,59 @@ describe('over the network', () => {
     // One address on two universes is two channels; on one universe, one.
     expect(ids([board(), transceiver(), art('a'), art('b', { universe: 1 }), node('c', 'DmxFixture'), ...led()])).toEqual([])
     expect(ids([board(), art('a', { channelCount: 2 }), art('b', { address: 2 }), ...led()])).toContain('dmx-fixture-overlap-a-b')
+  })
+})
+
+describe('Art-Net sent to one node', () => {
+  const art = (id: string, properties: Record<string, unknown> = {}) => node(id, 'DmxFixture', { sendOver: 'Art-Net', ...properties })
+  const ids = (nodes: StudioNode[]) =>
+    buildGraphDiagnostics(nodes, [ledWire], { selectedFqbn: ESP32 }).filter((issue) => issue.id.includes('dmx')).map((issue) => issue.id)
+
+  it('reads Send to as an address, and offers it for Art-Net only', () => {
+    expect(dmxFixtureArtNetTarget({ sendTo: ' 192.168.1.60 ' })).toEqual([192, 168, 1, 60])
+    for (const sendTo of ['', '0.0.0.0', '192.168.1', '192.168.1.256', '192.168..1', 'node.local']) {
+      expect(dmxFixtureArtNetTarget({ sendTo }), sendTo).toBeNull()
+    }
+    expect(dmxFixtureTargetInvalid({ sendOver: 'Art-Net', sendTo: '' })).toBe(false)
+    expect(dmxFixtureTargetInvalid({ sendOver: 'Art-Net', sendTo: '0.0.0.0' })).toBe(true)
+    expect(dmxFixtureTargetInvalid({ sendOver: 'Art-Net', sendTo: 'node.local' })).toBe(true)
+    // Kept, and never read, on a fixture sent any other way.
+    expect(dmxFixtureTargetInvalid({ sendOver: 'sACN', sendTo: 'node.local' })).toBe(false)
+    expect(libraryDefaults('DmxFixture').sendTo).toBe('')
+    expect(isPropertyEnabled('DmxFixture', 'sendTo', { sendOver: 'Art-Net' })).toBe(true)
+    expect(isPropertyEnabled('DmxFixture', 'sendTo', { sendOver: 'sACN' })).toBe(false)
+    expect(isPropertyEnabled('DmxFixture', 'sendTo', { sendOver: 'DMX line' })).toBe(false)
+  })
+
+  it('sends a universe to each node its fixtures name, or broadcasts it if any names none', () => {
+    const universe = (nodes: StudioNode[]) => dmxNetworkUniverses(nodes)[0]
+    const named = [art('a', { sendTo: '10.0.0.5' }), art('b', { address: 5, sendTo: '10.0.0.6' }), art('c', { address: 9, sendTo: '10.0.0.5' })]
+    expect(dmxArtNetDestinations(universe(named))).toEqual([[10, 0, 0, 5], [10, 0, 0, 6]])
+    expect(dmxArtNetDestinations(universe([...named, art('d', { address: 12 })]))).toEqual([[255, 255, 255, 255]])
+  })
+
+  it('sends one sequence number a frame to every node', () => {
+    const one = generateCpp([board(), art('par', { universe: 1, sendTo: '192.168.1.60' }), ...led()], [ledWire])
+    expect(one).toContain('  _dmxArtSend(IPAddress(192, 168, 1, 60), 1, _dmxArtNext(&_dmxArt_1Seq), _dmxArt_1, 2);')
+    expect(one).not.toContain('IPAddress(255, 255, 255, 255)')
+    const two = generateCpp([board(), art('a', { sendTo: '10.0.0.5' }), art('b', { address: 2, sendTo: '10.0.0.6' }), ...led()], [ledWire])
+    expect(two).toContain([
+      '    uint8_t seq = _dmxArtNext(&_dmxArt_0Seq);',
+      '    _dmxArtSend(IPAddress(10, 0, 0, 5), 0, seq, _dmxArt_0, 2);',
+      '    _dmxArtSend(IPAddress(10, 0, 0, 6), 0, seq, _dmxArt_0, 2);',
+    ].join('\n'))
+  })
+
+  it('refuses a Send to that is no address, and warns of a universe broadcast past the named nodes', () => {
+    expect(ids([board(), art('par', { sendTo: '192.168.1.60' }), ...led()])).toEqual([])
+    expect(ids([board(), art('par', { sendTo: 'node.local' }), ...led()])).toEqual(['par-dmx-fixture-target'])
+    expect(validateGraph([board(), art('par', { sendTo: '300.1.1.1' }), ...led()], [ledWire], ESP32).errors.join('\n'))
+      .toContain('sends to an address that is not one')
+    const mixed = buildGraphDiagnostics([board(), art('a', { sendTo: '10.0.0.5' }), art('b', { address: 2 }), ...led()], [ledWire], { selectedFqbn: ESP32 })
+      .find((issue) => issue.id === 'dmx-fixture-broadcast-0')
+    expect(mixed?.severity).toBe('warning')
+    expect(mixed?.message).toContain('instead of sent to 10.0.0.5 alone')
+    // Fixtures on separate universes do not share a packet.
+    expect(ids([board(), art('a', { sendTo: '10.0.0.5' }), art('b', { universe: 1 }), ...led()])).toEqual([])
   })
 })

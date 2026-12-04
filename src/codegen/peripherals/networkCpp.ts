@@ -24,6 +24,7 @@ import { dmxFixtureUsesNetwork } from '../../state/peripherals/dmxFixture'
 import { streamUsesNetwork } from '../../nodes/output/frameStream'
 import { partById } from '../../build/parts/partCatalogue'
 import { cppStringLiteral } from '../cppLiterals'
+import { parseIpv4 } from '../../utils/ipv4'
 import { sanitizePin } from '../hardwarePins'
 import { boardSyncsClock } from './boardSyncCpp'
 import { musicPlayerSource } from '../../state/upload/buildMode'
@@ -68,14 +69,6 @@ export function usesNetwork(node: Pick<StudioNode, 'data'>): boolean {
  */
 export function networkUsedIn(nodes: readonly Pick<StudioNode, 'data'>[]): boolean {
   return nodes.some(usesNetwork)
-}
-
-export function parseIpv4Literal(value: unknown): [number, number, number, number] | null {
-  const parts = String(value ?? '').trim().split('.')
-  if (parts.length !== 4) return null
-  const nums = parts.map((part) => Number(part))
-  if (nums.some((num) => !Number.isInteger(num) || num < 0 || num > 255)) return null
-  return nums as [number, number, number, number]
 }
 
 export function ipAddressExpr(value: [number, number, number, number] | null): string {
@@ -223,15 +216,15 @@ export function networkSketchCpp(nodes: readonly StudioNode[]): NetworkSketchEmi
   // Escaped like every user string; validation separately asks for a name
   // the network can carry (`boardHostnameProblem`).
   const hostname = cppStringLiteral(identity.hostname)
-  const staticIp = parseIpv4Literal(identity.staticIp)
-  const staticGateway = parseIpv4Literal(identity.staticGateway)
-  const staticSubnet = parseIpv4Literal(identity.staticSubnet)
+  const staticIp = parseIpv4(identity.staticIp)
+  const staticGateway = parseIpv4(identity.staticGateway)
+  const staticSubnet = parseIpv4(identity.staticSubnet)
   const staticConfig = !identity.useDhcp && staticIp && staticGateway && staticSubnet
     ? {
         ip: ipAddressExpr(staticIp),
         gateway: ipAddressExpr(staticGateway),
         subnet: ipAddressExpr(staticSubnet),
-        dns: ipAddressExpr(parseIpv4Literal(identity.staticDns)),
+        dns: ipAddressExpr(parseIpv4(identity.staticDns)),
       }
     : null
   const wired = wiredNetworkIn(nodes)
