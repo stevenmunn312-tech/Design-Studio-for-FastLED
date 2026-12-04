@@ -81,7 +81,7 @@ export interface PlayerInfoDisplay {
   sclPin: number
   address: number
   /** I2C only: the multiplexer channel the panel is behind, opened ahead of its lines. */
-  i2cBus?: { address: number; select: string }
+  i2cBus?: { address: number; select: string; resetPin?: number }
   /** The glass this module has, which is what its layout resolves against. */
   width: number
   height: number
@@ -490,7 +490,7 @@ export function playerDisplaysFromGraph(
         sdaPin: intProp(busPins.sdaPin, 21),
         sclPin: intProp(busPins.sclPin, 22),
         address: asOledAddress(props.i2cAddress),
-        ...(bus ? { i2cBus: { address: bus.address, select: bus.select } } : {}),
+        ...(bus ? { i2cBus: { address: bus.address, select: bus.select, ...(bus.resetPin === null ? {} : { resetPin: bus.resetPin }) } } : {}),
         width: controller?.width ?? OLED_CONTROLLERS.SH1106.width,
         height: controller?.height ?? OLED_CONTROLLERS.SH1106.height,
         columnOffset: controller?.columnOffset ?? 0,

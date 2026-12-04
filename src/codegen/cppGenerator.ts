@@ -52,7 +52,7 @@ import { gpioExpanderSketchCpp } from './peripherals/gpioExpanderCpp'
 import { adcExpanderSketchCpp } from './peripherals/adcExpanderCpp'
 import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { adcExpanderEmitsFor, gpioExpanderEmitsFor, i2cBusBehind } from './peripherals/pinProvidersCpp'
-import { i2cMultiplexers, muxChannelRef, opensChannelAtLoopLines } from '../state/peripherals/i2cMultiplexer'
+import { i2cMultiplexerResetPins, i2cMultiplexers, muxChannelRef, opensChannelAtLoopLines } from '../state/peripherals/i2cMultiplexer'
 import { dmxNetworkSlots, dmxNetworkUniverses, dmxSentFixtures, dmxSentSlots } from '../state/peripherals/dmxFixture'
 import { midiInterfaceIn } from '../state/peripherals/midiSource'
 import { dmxTransceiverIn } from '../state/peripherals/dmxTransceiver'
@@ -1691,7 +1691,7 @@ export function generateCpp(
   for (const meter of stereoVuMeters) usedPalettes.add(stereoVuPaletteId(meter.properties))
 
   // Ahead of every helper that opens a multiplexer channel: the clock's among them.
-  const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBusesOpened])
+  const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBusesOpened], i2cMultiplexerResetPins(nodes))
   if (i2cMultiplexerGlobals.length) {
     lines.push(...i2cMultiplexerGlobals)
     lines.push('')

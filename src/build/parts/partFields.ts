@@ -168,6 +168,7 @@ export const PART_FIELDS: Record<string, readonly PartField[]> = {
   I2cMultiplexer: [
     { key: 'sdaPin', label: 'SDA', kind: 'pin' },
     { key: 'sclPin', label: 'SCL', kind: 'pin' },
+    { key: 'resetPin', label: 'RESET', kind: 'pin' },
     { key: 'i2cAddress', label: 'Address', kind: 'select', options: [], optionsFor: (properties) => i2cMultiplexerAddressOptions(properties.partId) },
   ],
   AdcExpander: [

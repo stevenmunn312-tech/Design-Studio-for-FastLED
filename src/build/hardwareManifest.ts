@@ -73,7 +73,7 @@ import { receiveDividerFitted, receiveDividerSource } from './pins/receiveDivide
 import { pwmChannelName, pwmStrips, pwmStripSupplyId, type PwmStrip } from '../state/peripherals/pwmLedLoad'
 import { dmxFixtureChannelsLabel, dmxSentFixtures } from '../state/peripherals/dmxFixture'
 import {
-  I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, muxChannelIssues, muxChannelRef,
+  I2C_MULTIPLEXER_NODE_TYPE, formatI2cMultiplexerAddress, i2cMultiplexerAddress, i2cMultiplexerChip, i2cMultiplexerResetPin, muxChannelIssues, muxChannelRef,
   muxChannelUses,
 } from '../state/peripherals/i2cMultiplexer'
 import {
@@ -705,9 +705,14 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
       case 'RtcModule':
       case 'GpioExpander':
       case 'AdcExpander':
-      case 'I2cMultiplexer':
         pushI2c(node, baseLabel, props)
         break
+      case 'I2cMultiplexer': {
+        pushI2c(node, baseLabel, props)
+        const reset = i2cMultiplexerResetPin(props)
+        if (reset !== null) push(node, `${baseLabel} RESET`, 'resetPin', reset)
+        break
+      }
       case 'SDCard':
         for (const [propertyKey, label, fallback] of [
           ['sdCsPin', `${baseLabel} CS pin`, sdSpiPins?.cs],

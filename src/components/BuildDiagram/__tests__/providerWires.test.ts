@@ -209,6 +209,14 @@ describe('a part behind an I2C multiplexer', () => {
     expect(rows).toContainEqual({ from: 'Test test-tca', fromTerminal: 'SC2', to: oled, toTerminal: 'SCL', purpose: 'Signal' })
   })
 
+  it('wires a RESET line to the multiplexer\'s RST pad', () => {
+    muxParts()
+    const nodes = behind().map((entry) => entry.id === 'mux' ? node('mux', 'I2cMultiplexer', { partId: 'test-tca', sdaPin: 21, sclPin: 22, resetPin: 27 }) : entry)
+    const mux = item(sheet(nodes).items, 'mux')
+    expect(mux.pins.map((pin, index) => [pin.propertyKey, peripheralPadLabel(mux, peripheralSignalPadIndex(mux, index))]))
+      .toEqual([['sdaPin', 'SDA'], ['sclPin', 'SCL'], ['resetPin', 'RST']])
+  })
+
   it('draws none to a channel the chip lacks, nor to a part that prints no channel pads', () => {
     muxParts()
     expect(item(sheet(behind('test-tca', 9)).items, 'oled').providerLines).toBeUndefined()

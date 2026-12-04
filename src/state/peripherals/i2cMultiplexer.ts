@@ -1,3 +1,4 @@
+import { NO_PIN } from '../../build/boards/boardGpio'
 import { partById, type PartI2cMultiplexerSpec } from '../../build/parts/partCatalogue'
 import {
   I2C_MULTIPLEXER_CHIPS, type I2cMultiplexerChip, type I2cMultiplexerDevice,
@@ -66,6 +67,30 @@ export function i2cMultiplexerAddress(properties: Record<string, unknown>): numb
   const value = typeof raw === 'number' ? raw
     : /^(?:0x)?[0-9a-f]{2}$/i.test(text) ? Number.parseInt(text, 16) : NaN
   return Number.isInteger(value) && spec.i2cAddresses.includes(value) ? value : null
+}
+
+/**
+ * The GPIO wired to the board's RESET pad, or null when it is left on No GPIO
+ * (`NO_PIN`). The pad is active low and the boards pull it up, so an
+ * unwired one never resets the chip.
+ */
+export function i2cMultiplexerResetPin(properties: Record<string, unknown>): number | null {
+  const raw = properties.resetPin
+  if (raw === undefined || raw === null || raw === '' || raw === NO_PIN) return null
+  const value = typeof raw === 'number' ? raw : Number.parseInt(String(raw), 10)
+  return Number.isInteger(value) && value >= 0 && value < NO_PIN ? value : null
+}
+
+/** Each multiplexer's reset GPIO, by the address it answers on; those with none are left out. */
+export function i2cMultiplexerResetPins(nodes: readonly Pick<StudioNode, 'data'>[]): Map<number, number> {
+  const pins = new Map<number, number>()
+  for (const node of i2cMultiplexers(nodes)) {
+    const properties = node.data.properties as Record<string, unknown>
+    const address = i2cMultiplexerAddress(properties)
+    const pin = i2cMultiplexerResetPin(properties)
+    if (address !== null && pin !== null) pins.set(address, pin)
+  }
+  return pins
 }
 
 /** The multiplexers in `nodes`. */

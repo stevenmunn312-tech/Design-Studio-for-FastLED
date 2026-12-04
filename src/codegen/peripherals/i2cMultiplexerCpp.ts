@@ -31,24 +31,49 @@ export function i2cBusSelectCpp(address: number, channel: number): string {
 
 /**
  * The helper for a sketch, given the address of each multiplexer it opens a
- * channel on. None emits nothing: a multiplexer no part is behind is never
- * addressed, and powers up with every channel closed.
+ * channel on, and the GPIO wired to the RESET pad of those that have one.
+ * None emits nothing: a multiplexer no part is behind is never addressed,
+ * and powers up with every channel closed.
+ *
+ * A wired RESET is pulsed low before the chip is first written, and again
+ * whenever it refuses a write. Reset shuts every channel, which frees the
+ * controller bus from a part on a channel that holds a line low, so the next
+ * call can open the channel afresh.
  */
-export function i2cMultiplexerGlobalsCpp(addresses: readonly number[]): string[] {
+export function i2cMultiplexerGlobalsCpp(addresses: readonly number[], resetPins: ReadonlyMap<number, number> = new Map()): string[] {
   const unique = [...new Set(addresses)].sort((left, right) => left - right)
   if (unique.length === 0) return []
   const count = unique.length
+  const resets = unique.map((address) => resetPins.get(address))
+  const wired = resets.some((pin) => pin !== undefined)
+  const unwired = resets.some((pin) => pin === undefined)
+  const reset = !wired ? [] : [
+    // 0xFF: this chip's RESET is not wired.
+    `static const uint8_t _muxReset[${count}] = { ${resets.map((pin) => pin === undefined ? '0xFF' : String(pin)).join(', ')} };`,
+    'static void _i2cMuxReset(uint8_t i) {',
+    ...(unwired ? ['  if (_muxReset[i] == 0xFF) return;'] : []),
+    '  pinMode(_muxReset[i], OUTPUT);',
+    '  digitalWrite(_muxReset[i], LOW);',
+    '  delayMicroseconds(2);',
+    '  digitalWrite(_muxReset[i], HIGH);',
+    '  _muxOpen[i] = 0;',
+    '}',
+  ]
   return [
     '// I2C multiplexers: one channel open at a time across them all.',
     `static const uint8_t _muxAddr[${count}] = { ${unique.map(hex).join(', ')} };`,
     // 0xFF is no state a chip is ever given: at most one bit is set.
     `static uint8_t _muxOpen[${count}] = { ${unique.map(() => '0xFF').join(', ')} };`,
+    ...reset,
     'static void _i2cBus(uint8_t addr, uint8_t channel) {',
     `  for (uint8_t i = 0; i < ${count}; i++) {`,
+    ...(wired ? ['    if (_muxOpen[i] == 0xFF) _i2cMuxReset(i);'] : []),
     '    uint8_t want = _muxAddr[i] == addr ? (uint8_t)(1 << channel) : (uint8_t)0;',
     '    if (_muxOpen[i] == want) continue;',
     '    Wire.beginTransmission(_muxAddr[i]); Wire.write(want);',
-    '    if (Wire.endTransmission() == 0) _muxOpen[i] = want;',
+    wired
+      ? '    if (Wire.endTransmission() == 0) _muxOpen[i] = want; else _i2cMuxReset(i);'
+      : '    if (Wire.endTransmission() == 0) _muxOpen[i] = want;',
     '  }',
     '}',
   ]

@@ -11,7 +11,7 @@ import { generateCpp } from '../../../codegen/cppGenerator'
 import { gpioExpanderEmission } from '../../../codegen/peripherals/gpioExpanderCpp'
 import { i2cBusSelectCpp, i2cMultiplexerGlobalsCpp } from '../../../codegen/peripherals/i2cMultiplexerCpp'
 import type { StudioEdge, StudioNode } from '../../graphStore'
-import { isPropertyEnabled, libraryDefaults, NODE_LIBRARY } from '../../nodeLibrary'
+import { isPropertyEnabled, libraryDefaults, NODE_LIBRARY, pinPropertyMayBeUnwired } from '../../nodeLibrary'
 import { buildGraphDiagnostics, validateGraph } from '../../../utils/validateGraph'
 import { VL53L0X_PART_ID } from '../distanceSensor'
 import { BH1750_PART_ID } from '../lightSensor'
@@ -201,6 +201,36 @@ describe('the sketch', () => {
     expect(text).toContain('if (Wire.endTransmission() == 0) _muxOpen[i] = want;')
     expect(i2cBusSelectCpp(0x77, 5)).toBe('_i2cBus(0x77, 5);')
     expect(i2cMultiplexerGlobalsCpp([])).toEqual([])
+  })
+
+  it('carries no reset code for a chip whose RESET is not wired', () => {
+    expect(i2cMultiplexerGlobalsCpp([0x70]).join('\n')).not.toMatch(/_muxReset|_i2cMuxReset/)
+  })
+
+  it('pulses a wired RESET before the first write and after a refused one', () => {
+    const text = i2cMultiplexerGlobalsCpp([0x70], new Map([[0x70, 27]])).join('\n')
+    expect(text).toContain('static const uint8_t _muxReset[1] = { 27 };')
+    expect(text).toMatch(/digitalWrite\(_muxReset\[i\], LOW\);\s+delayMicroseconds\(2\);\s+digitalWrite\(_muxReset\[i\], HIGH\);\s+_muxOpen\[i\] = 0;/)
+    expect(text).toContain('if (_muxOpen[i] == 0xFF) _i2cMuxReset(i);')
+    expect(text).toContain('if (Wire.endTransmission() == 0) _muxOpen[i] = want; else _i2cMuxReset(i);')
+    // Every chip is wired, so there is no arm for one that is not.
+    expect(text).not.toContain('== 0xFF) return;')
+    const mixed = i2cMultiplexerGlobalsCpp([0x71, 0x70], new Map([[0x71, 4]])).join('\n')
+    expect(mixed).toContain('static const uint8_t _muxReset[2] = { 0xFF, 4 };')
+    expect(mixed).toContain('if (_muxReset[i] == 0xFF) return;')
+  })
+
+  it('claims RESET only when it is wired, and the sketch drives it', () => {
+    registerParts([tca()], 'downloaded')
+    const { nodes, edges } = graph()
+    const plain = collectPinUses(nodes, ESP32).filter((use) => use.nodeId === 'mux').map((use) => use.propertyKey)
+    expect(plain).toEqual(['sdaPin', 'sclPin'])
+    expect(generateCpp(nodes, edges)).not.toContain('_muxReset')
+    const wired = nodes.map((entry) => entry.id === 'mux' ? mux({ resetPin: 27 }) : entry)
+    expect(collectPinUses(wired, ESP32).filter((use) => use.nodeId === 'mux').map((use) => [use.propertyKey, use.pin]))
+      .toEqual([['sdaPin', 25], ['sclPin', 26], ['resetPin', 27]])
+    expect(generateCpp(wired, edges)).toContain('static const uint8_t _muxReset[1] = { 27 };')
+    expect(pinPropertyMayBeUnwired('I2cMultiplexer', 'resetPin')).toBe(true)
   })
 
   it('starts the bus on the multiplexer\'s pins when every part is behind it', () => {

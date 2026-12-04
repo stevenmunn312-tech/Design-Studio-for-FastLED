@@ -55,6 +55,7 @@ import {
 } from '../../state/peripherals/powerSwitch'
 import { lightSensorPinKeys, lightSensorTransport } from '../../state/peripherals/lightSensor'
 import { distanceSensorPinKeys, distanceSensorTransport } from '../../state/peripherals/distanceSensor'
+import { i2cMultiplexerResetPin } from '../../state/peripherals/i2cMultiplexer'
 
 /** Property holding the values the app last assigned, keyed by pin property. */
 export const ASSIGNED_PINS_KEY = 'assignedPins'
@@ -370,14 +371,17 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
         : null
     },
   },
+  // RESET moves only when it is wired; left on No GPIO it claims nothing.
   I2cMultiplexer: {
-    keys: ['sdaPin', 'sclPin'],
+    keys: ['sdaPin', 'sclPin', 'resetPin'],
+    keysFor: (properties) => i2cMultiplexerResetPin(properties) === null ? ['sdaPin', 'sclPin'] : ['sdaPin', 'sclPin', 'resetPin'],
     fromProfile: (profile) => {
       const defaults = profileI2cDefault(profile)
       return defaults
         ? { sdaPin: defaults.sda.arduinoPin, sclPin: defaults.scl.arduinoPin }
         : null
     },
+    requests: [{ key: 'sdaPin' }, { key: 'sclPin' }, { key: 'resetPin', capability: 'digitalOutput' }],
   },
   AdcExpander: {
     keys: ['sdaPin', 'sclPin'],

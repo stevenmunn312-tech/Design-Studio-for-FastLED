@@ -695,7 +695,9 @@ export function generatePlayerSketch(
   // control graph to carry it.
   const displayI2cBuses = (opts.displays?.info ?? []).flatMap((display) => display.i2cBus ? [display.i2cBus.address] : [])
   const compiledGraph = graphRouting ? controlGraphCpp(graphRouting.graph, undefined, displayI2cBuses) : null
-  const displayI2cBusGlobals = compiledGraph ? [] : i2cMultiplexerGlobalsCpp(displayI2cBuses)
+  const displayI2cResets = new Map((opts.displays?.info ?? []).flatMap((display) =>
+    display.i2cBus?.resetPin === undefined ? [] : [[display.i2cBus.address, display.i2cBus.resetPin] as const]))
+  const displayI2cBusGlobals = compiledGraph ? [] : i2cMultiplexerGlobalsCpp(displayI2cBuses, displayI2cResets)
   // The Audio node's Source switch: the decoder tap's analysis task feeds the
   // one Processor from whichever source is active. Only the SD, Bluetooth and
   // radio players host the tap, and only a wired value can switch it.

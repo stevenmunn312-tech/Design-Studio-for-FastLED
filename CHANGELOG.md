@@ -152,6 +152,10 @@ share link, migrating it where a shape has changed.
 - A Clock Module, PWM Driver, GPIO Expander, ADC Expander and the current
   limit of a protected Power Switch can each sit on an I2C Multiplexer
   channel too. Experimental: not run on the bench yet.
+- An I2C Multiplexer can have its RESET pad wired to a GPIO. The sketch
+  then resets the chip before it first opens a channel and whenever the
+  chip stops answering, so a part that holds its channel's lines low cannot
+  hang the bus. Experimental: not run on a board yet.
 - The Debug node tests a part on an I2C Multiplexer channel: its I2C scan
   opens the part's channel, and says when the multiplexer does not answer or
   the module is wired to the board's own SDA and SCL instead of the channel's

@@ -843,6 +843,10 @@ Unless a future row says otherwise, treat the following as experimental:
   and the OLED working. Then add a second OLED at the same address on channel
   3 and confirm each shows its own content. Record the board, FQBN,
   multiplexer part, its address and the I2C speed set on the Board.
+  For RESET, wire the board's RESET pad to a spare GPIO and set RESET pin:
+  confirm everything above still works, then hold SD0 to GND for a second
+  while it runs and confirm the OLED and the other sensor carry on once it
+  is released.
   A second row, for the parts that open their channel where they talk: a
   DS3231 clock module on channel 4 read by a Clock, an MCP23017 on channel 0
   with a button on one pin and an LED on another, and an ADS1115 on channel 1

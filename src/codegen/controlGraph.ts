@@ -9,6 +9,7 @@ import { sanitizePin } from './hardwarePins'
 import { gpioExpanderSketchCpp } from './peripherals/gpioExpanderCpp'
 import { adcExpanderSketchCpp } from './peripherals/adcExpanderCpp'
 import { I2C_MULTIPLEXER_FORWARD_CPP, i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
+import { i2cMultiplexerResetPins } from '../state/peripherals/i2cMultiplexer'
 import { adcExpanderEmitsFor, gpioExpanderEmitsFor, i2cBusBehind } from './peripherals/pinProvidersCpp'
 import { i2cDistanceBusPeers } from '../state/peripherals/distanceSensor'
 import { irRemoteProjectEmission, type IrRemoteProjectNode } from './peripherals/irRemoteCpp'
@@ -396,7 +397,7 @@ export function controlGraphCpp(
       setup.add(`  Wire.begin(${busPins(provider.node)});  // ${provider.device} I2C bus`)
     }
   }
-  const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBuses])
+  const i2cMultiplexerGlobals = i2cMultiplexerGlobalsCpp([...i2cBuses], i2cMultiplexerResetPins(graph.nodes))
   if (gpioExpanders.length > 0 || adcExpanders.length > 0 || i2cMultiplexerGlobals.length > 0) includes.add('#include <Wire.h>')
   // One bus start. A DS3231 names the pins the parts actually use; another
   // sensor's begin is the fallback when no RTC claimed the bus.

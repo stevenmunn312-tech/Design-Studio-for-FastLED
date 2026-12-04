@@ -411,7 +411,10 @@ Not done in E3:
 
 Not done in E3, still:
 
-- A multiplexer behind a multiplexer, and the chip's reset pin.
+- A multiplexer behind a multiplexer.
+- *(Done since.)* The chip's RESET pad: an optional RESET pin, pulsed
+  before the first channel write and after a refused one. Built for ESP32,
+  not run on a board.
 - *(Done since.)* The Debug node's I2C scan opens a part's channel, names a
   part wired to the main bus instead, and lists each channel when the
   multiplexer itself is tested. Built for ESP32 and Uno, not run on a board.

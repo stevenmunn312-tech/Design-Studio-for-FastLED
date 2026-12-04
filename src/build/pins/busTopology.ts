@@ -98,6 +98,7 @@ const BUS_ASSIGNMENTS: Record<string, Record<string, BusAssignment>> = {
   I2cMultiplexer: {
     sdaPin: { kind: 'i2c', role: 'sda' },
     sclPin: { kind: 'i2c', role: 'scl' },
+    resetPin: { kind: 'none', role: 'exclusive' },
   },
   RtcModule: {
     sdaPin: { kind: 'i2c', role: 'sda' },

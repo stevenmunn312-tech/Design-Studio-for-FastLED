@@ -5,7 +5,7 @@ import {
 import {
   GPIO_EXPANDER_NODE_TYPE, expanderPinMasks, gpioExpanderAddress, gpioExpanderChip, gpioExpanders, keypadExpanderId,
 } from '../../state/peripherals/gpioExpander'
-import { i2cMultiplexerAddress, i2cMultiplexers, muxChannelRef } from '../../state/peripherals/i2cMultiplexer'
+import { i2cMultiplexerAddress, i2cMultiplexerResetPin, i2cMultiplexers, muxChannelRef } from '../../state/peripherals/i2cMultiplexer'
 import { safeId } from '../cppLiterals'
 import type { AdcExpanderEmit } from './adcExpanderCpp'
 import type { GpioExpanderEmit } from './gpioExpanderCpp'
@@ -79,6 +79,8 @@ export interface I2cBusBehind {
   select: string
   /** The multiplexer itself, whose SDA and SCL are the bus's pins. */
   multiplexer: StudioNode
+  /** The GPIO wired to the multiplexer's RESET pad, or null. */
+  resetPin: number | null
 }
 
 export function i2cBusBehind(nodes: readonly StudioNode[], node: Pick<StudioNode, 'data'>): I2cBusBehind | null {
@@ -86,5 +88,5 @@ export function i2cBusBehind(nodes: readonly StudioNode[], node: Pick<StudioNode
   const multiplexer = bus ? i2cMultiplexers(nodes).find((entry) => entry.id === bus.part) : undefined
   const address = multiplexer ? i2cMultiplexerAddress(props(multiplexer)) : null
   if (!bus || !multiplexer || address === null) return null
-  return { address, select: i2cBusSelectCpp(address, bus.channel), multiplexer }
+  return { address, select: i2cBusSelectCpp(address, bus.channel), multiplexer, resetPin: i2cMultiplexerResetPin(props(multiplexer)) }
 }

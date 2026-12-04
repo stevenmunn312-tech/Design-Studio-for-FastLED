@@ -982,6 +982,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   lines for nothing. Channel address faults are found in
   `muxChannelValidationIssues`; `{ expanderPins: true }` on the
   unresolved-node gate resolves a sound channel too.
+  - **RESET:** `resetPin` is optional and `NO_PIN` by default
+    (`pinPropertyMayBeUnwired`), claimed only when wired. Read it with
+    `i2cMultiplexerResetPin`; generators pass `i2cMultiplexerResetPins(nodes)`
+    (or, for a player with no control graph, the display's
+    `i2cBus.resetPin`) to `i2cMultiplexerGlobalsCpp`, which pulses it in
+    `_i2cBus` before a chip's first write and after a refused one. A sketch
+    with no wired RESET is byte-identical to one without the property.
 - **DMX fixtures (experimental):** a `DmxFixture` node
   (`src/state/peripherals/dmxFixture.ts`) set to DMX line (`sendOver`) is sent
   through the same transceiver, which then drives the line (DE/RE held high)

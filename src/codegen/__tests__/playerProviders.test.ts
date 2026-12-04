@@ -100,6 +100,15 @@ describe('a music-player build with parts on providers', () => {
     expect(cpp).toContain('Wire.begin(8, 9);')
   })
 
+  it('pulses the multiplexer’s RESET when it is wired', () => {
+    providers()
+    const fixture = player()
+    Object.assign(fixture.nodes.find((entry) => entry.id === 'mux')!.data.properties, { resetPin: 27 })
+    const cpp = build(fixture)
+    expect(cpp.split('static const uint8_t _muxReset[1] = { 27 };').length - 1).toBe(1)
+    expect(build(player())).not.toContain('_muxReset')
+  })
+
   it('carries no provider code while nothing is wired to one', () => {
     providers()
     const fixture = intervalControlFixture('player')
@@ -128,6 +137,11 @@ describe('a sketch that only shows its displays', () => {
     expect(displays.helpers[0]).toContain('static void _i2cBus(uint8_t addr, uint8_t channel) {')
     expect(displays.setup.join('\n')).toMatch(/Wire\.begin\(25, 26\);[^]*_i2cBus\(0x70, 4\);/)
     expect(displays.loop[0]).toBe('  _i2cBus(0x70, 4);')
+    const reset = standaloneDisplaysCpp([
+      node('mux', 'I2cMultiplexer', { partId: 'test-tca', sdaPin: 25, sclPin: 26, resetPin: 33 }),
+      node('status', 'InfoDisplay', { partId: 'ssd1306-oled-128x64', i2cBus: { part: 'mux', channel: 4 } }),
+    ])
+    expect(reset.helpers[0]).toContain('static const uint8_t _muxReset[1] = { 33 };')
     // A panel on the controller's own bus brings none of it.
     const direct = standaloneDisplaysCpp([node('status', 'InfoDisplay', { partId: 'ssd1306-oled-128x64' })])
     expect([...direct.helpers, ...direct.setup, ...direct.loop].join('\n')).not.toContain('_i2cBus')

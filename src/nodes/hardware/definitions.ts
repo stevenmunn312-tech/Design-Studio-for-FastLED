@@ -3,6 +3,7 @@
 // carry no signal, live only in the hardware view and never in the sidebar
 // (see isHardwareLibraryHiddenNodeType), and are found by scanning the graph.
 import type { NodeDefinition } from '../../types'
+import { NO_PIN } from '../../build/boards/boardGpio'
 import { requireDefaultSpec } from '../../state/peripherals/partSpec'
 import { PD_TRIGGER_PART_ID, pdTriggerSpec } from '../../state/peripherals/pdTrigger'
 import { DEFAULT_POWER_CONVERTER_PART_ID, DEFAULT_SOURCE_VOLTAGE } from '../../state/peripherals/powerConverter'
@@ -249,6 +250,8 @@ export const HARDWARE_DEFINITIONS: NodeDefinition[] = [
       i2cAddress: '',
       sdaPin: 21,
       sclPin: 22,
+      // RESET is optional: the boards pull it up, so most leave it unwired.
+      resetPin: NO_PIN,
     },
   },
 ]

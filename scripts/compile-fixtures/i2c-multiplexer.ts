@@ -84,7 +84,8 @@ const on = (channel: number) => ({ i2cBus: { part: 'mux', channel } })
 
 const source = generateCpp([
   node('board', 'Board', { profileId: 'esp32-devkit-v1' }),
-  node('mux', 'I2cMultiplexer', { partId: 'fixture-tca9548a', i2cAddress: '0x71', sdaPin: 21, sclPin: 22 }),
+  // RESET wired, so the sketch pulses it before the first write and after a refused one.
+  node('mux', 'I2cMultiplexer', { partId: 'fixture-tca9548a', i2cAddress: '0x71', sdaPin: 21, sclPin: 22, resetPin: 27 }),
   node('near', 'DistanceInput', { partId: VL53L0X_PART_ID, ...on(0) }),
   node('far', 'DistanceInput', { partId: VL53L0X_PART_ID, ...on(1) }),
   node('power', 'PowerMonitorInput', on(7)),
@@ -98,6 +99,7 @@ const source = generateCpp([
 
 for (const expected of [
   'static const uint8_t _muxAddr[1] = { 0x71 };', 'static void _i2cBus(uint8_t addr, uint8_t channel) {',
+  'static const uint8_t _muxReset[1] = { 27 };', 'else _i2cMuxReset(i);',
   '_i2cBus(0x71, 0);', '_i2cBus(0x71, 1);', '_i2cBus(0x71, 2);', '_i2cBus(0x71, 7);',
   '_vl_near', '_vl_far', '_oled_screen', 'Wire.begin(',
 ]) {
@@ -114,7 +116,7 @@ const show = generateShowSketch([
   node('collection', 'PatternCollection', { patternIds: ['first', 'second'] }),
   node('show', 'PatternSlideshow'),
   node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
-  node('mux', 'I2cMultiplexer', { partId: 'fixture-tca9548a', sdaPin: 21, sclPin: 22 }),
+  node('mux', 'I2cMultiplexer', { partId: 'fixture-tca9548a', sdaPin: 21, sclPin: 22, resetPin: 33 }),
   node('gpx', 'GpioExpander', { partId: 'fixture-mcp23017', sdaPin: 21, sclPin: 22 }),
   node('adc', 'AdcExpander', { partId: 'fixture-ads1115', sdaPin: 21, sclPin: 22 }),
   node('power', 'PowerMonitorInput', { i2cBus: { part: 'mux', channel: 2 } }),
@@ -130,6 +132,7 @@ const show = generateShowSketch([
 ], { first: pattern(), second: pattern() })
 for (const expected of [
   'static void _i2cBus(uint8_t addr, uint8_t channel) {', '_i2cBus(0x70, 2);', '_i2cBus(0x70, 5);',
+  'static const uint8_t _muxReset[1] = { 33 };',
   '_gpxRead_gpx(3) == HIGH', '_adcLevel_adc(0)', '  _gpxBegin_gpx();', '  _adcPoll_adc();', '_oled_screen', 'Wire.begin(',
 ]) {
   if (!show.includes(expected)) throw new Error(`show-providers: missing ${expected}`)
