@@ -213,6 +213,19 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The Build Diagram draws each row of a Button as its own switch. A Button of
+  three rows was one picture with all three signal wires landing on one pad,
+  which read as three GPIOs joined at one button.
+- Supply and ground symbols on the Build Diagram no longer overprint. Two
+  close pads, such as VIN and GND on an I2C module, hang their symbols one
+  below the other; pads up a module's side, as on the PCF8574 board, hang
+  theirs beside it instead of across the wires climbing to that side; and a
+  pot's legs no longer cover its GND and 3V3 labels. The level shifter's pin
+  labels drop the "P" so a row's two labels fit between the chip's pins, and
+  a +24V rail caption clears the GND beside it.
+- A part found on the Hardware shelf by its online name (for example
+  "STEMMA QT") is still found after it is downloaded. The search hid the new
+  card, because the card's shorter label did not hold those words.
 - Online library parts sit under their own group on the Hardware shelf. They
   were listed at the end of their tab, so the Mean Well supplies read as if
   they were contactors, the last group in the Power tab. Each now appears

@@ -74,7 +74,8 @@ const PSU_POSITIVE_TRUNK_X = 212
 const MAIN_FUSE_X = 180
 const PSU_GROUND_TRUNK_X = 196
 const RAIL_STUB_POSITIVE_X = 760
-const RAIL_STUB_GROUND_X = 780
+// Far enough apart that a wide rail caption (+24V) clears the GND beside it.
+const RAIL_STUB_GROUND_X = 792
 const RAIL_STUB_Y = 96
 const SUPPLY_RENDER_X = 42
 const SUPPLY_RENDER_WIDTH = 123

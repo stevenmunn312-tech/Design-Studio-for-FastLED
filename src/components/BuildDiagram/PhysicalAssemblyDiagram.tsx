@@ -25,7 +25,6 @@ import {
   peripheralPadPoint,
   peripheralChannelGroundPadIndexes,
   peripheralGroundPadIndex,
-  peripheralHasGround,
   micChannelSelectPadIndex,
   receiveDivider,
   dataPullUp,
@@ -37,6 +36,7 @@ import {
   peripheralPadLabel,
   peripheralApproach,
   peripheralRearRoute,
+  peripheralStubPlaces,
   CHANNEL_SELECT_STUB_DROP,
   DIVIDER_RESISTOR_W,
   levelShifterSupplyPoint,
@@ -84,6 +84,7 @@ import {
   routeProviderWire,
 } from './wireRouting'
 import { withWireJumps } from './wireJumps'
+import { splitButtonRows } from './buttonRows'
 
 interface PhysicalAssemblyDiagramProps {
   boardProfile: PhysicalBoardProfile
@@ -114,7 +115,11 @@ function dataResistorX(outputX: number) {
   return outputX - DATA_RESISTOR_WIDTH - DATA_RESISTOR_LEAD
 }
 
-export default function PhysicalAssemblyDiagram({ boardProfile, items, connections, plan, selectedItemId, onSelectItem, exportScope = 'current-view', layers = ALL_LAYERS, crop }: PhysicalAssemblyDiagramProps) {
+export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestItems, connections: manifestConnections, plan, selectedItemId, onSelectItem: onSelectManifestItem, exportScope = 'current-view', layers = ALL_LAYERS, crop }: PhysicalAssemblyDiagramProps) {
+  // Each row of a Button is its own switch here; selecting one selects the Button.
+  const { items, connections, sourceOf } = splitButtonRows(manifestItems, manifestConnections)
+  const isSelected = (itemId: string | undefined) => itemId !== undefined && (itemId === selectedItemId || sourceOf.get(itemId) === selectedItemId)
+  const onSelectItem = (itemId: string) => onSelectManifestItem(sourceOf.get(itemId) ?? itemId)
   const boardLabel = boardProfile.label
   const layouts = itemLayouts(items)
   const outputLayouts = layouts.filter((layout) => layout.item.kind === 'matrix-output')
@@ -267,7 +272,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           const controllerIndex = controllerConnections.indexOf(connection)
           const controllerPoint = controllerConnectionPoint(connection, controllerIndex, controllerConnections.length, boardProfile)
           const presentation = signalPresentation(connection)
-          const active = selectedItemId === 'controller' || selectedItemId === layout.item.id
+          const active = selectedItemId === 'controller' || isSelected(layout.item.id)
           const wireClass = active ? styles.signalWire : styles.dimWire
           const wireStyle = active ? { stroke: presentation.color } : undefined
           const signalTip = `${connection.pinLabel} · ${connection.useLabel}`
@@ -302,27 +307,28 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           const peripheralConnections = connections.filter((connection) => connection.itemId === layout.item.id)
           const vccIndex = peripheralPowerPadIndex(layout.item)
           const vccNet = peripheralPowerNet(layout.item)
-          const vccPad = vccIndex === null ? null : peripheralPadPoint(layout, vccIndex)
-          const groundPad = peripheralPadPoint(layout, peripheralGroundPadIndex(layout.item))
+          const stubPlaces = peripheralStubPlaces(layout)
+          const vccPlace = vccIndex === null ? undefined : stubPlaces.get(vccIndex)
+          const groundIndex = peripheralGroundPadIndex(layout.item)
+          const groundPad = peripheralPadPoint(layout, groundIndex)
+          const groundPlace = stubPlaces.get(groundIndex)
           const channelSelectIndex = micChannelSelectPadIndex(layout.item)
           const channelSelectPad = channelSelectIndex === null ? null : peripheralPadPoint(layout, channelSelectIndex)
           const divider = receiveDivider(layout)
           const pullUp = dataPullUp(layout)
           const dividerConnection = divider ? peripheralConnections[divider.signalIndex] : undefined
-          const dividerActive = selectedItemId === 'controller' || selectedItemId === layout.item.id
+          const dividerActive = selectedItemId === 'controller' || isSelected(layout.item.id)
           const dividerColor = dividerConnection ? signalPresentation(dividerConnection).color : undefined
           const pullUpConnection = pullUp ? peripheralConnections[pullUp.signalIndex] : undefined
           const lamp = lampTerminals(layout.item)
           const lampFeedResistor = lampResistor(layout)
           const pullUpColor = pullUpConnection ? signalPresentation(pullUpConnection).color : undefined
           return <g key={layout.item.id}>
-            {vccPad && vccNet && (
+            {vccPlace && vccNet && (
               <NetStub
-                x={vccPad.x}
-                y={vccPad.y}
+                {...vccPlace}
                 kind={vccNet}
                 direction="down"
-                lead={PERIPHERAL_STUB_LEAD}
                 wireId={`${layout.item.id}-${layout.item.kind === 'sd-card' ? 'power' : '3v3'}`}
               />
             )}
@@ -338,7 +344,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
               const path = controlPaths.get(connection.id)
               if (!lane || corridorSlot === undefined || !path) return null
               const presentation = signalPresentation(connection)
-              const active = selectedItemId === 'controller' || selectedItemId === layout.item.id
+              const active = selectedItemId === 'controller' || isSelected(layout.item.id)
               return <HoverWire
                 key={connection.id}
                 tip={viaDivider
@@ -353,8 +359,8 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
                 style={active ? { stroke: presentation.color } : undefined}
               />
             })}
-            {peripheralHasGround(layout.item) && (
-              <NetStub x={groundPad.x} y={groundPad.y} kind="gnd" direction="down" lead={PERIPHERAL_STUB_LEAD} wireId={`${layout.item.id}-ground`} />
+            {groundPlace && (
+              <NetStub {...groundPlace} kind="gnd" direction="down" wireId={`${layout.item.id}-ground`} />
             )}
             {peripheralChannelGroundPadIndexes(layout.item).map((padIndex) => {
               const pad = peripheralPadPoint(layout, padIndex)
@@ -374,7 +380,8 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
                   wireId={`${layout.item.id}-ground-${name}`}
                 />
               }
-              return <NetStub key={padIndex} x={pad.x} y={pad.y} kind="gnd" direction="down" lead={PERIPHERAL_STUB_LEAD} wireId={`${layout.item.id}-ground-${name}`} />
+              const place = stubPlaces.get(padIndex) ?? { ...pad, lead: PERIPHERAL_STUB_LEAD }
+              return <NetStub key={padIndex} {...place} kind="gnd" direction="down" wireId={`${layout.item.id}-ground-${name}`} />
             })}
             {/*
               A lit button's lamp is always on: its minus pad to ground, its
@@ -477,7 +484,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
           </g>
         })}
         {providerWires.map(({ link, path }) => {
-          const active = selectedItemId === 'controller' || selectedItemId === link.consumer.id || selectedItemId === link.provider.id
+          const active = selectedItemId === 'controller' || isSelected(link.consumer.id) || isSelected(link.provider.id)
           const color = signalPresentation({ id: link.id, itemId: link.consumer.id, pinLabel: '', useLabel: '' }).color
           const from = peripheralPadLabel(link.consumer, link.consumerPad)
           return <HoverWire
@@ -603,7 +610,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
               const outputLayout = outputLayouts[outputIndex]
               const connection = outputLayout && outputConnections.find((entry) => entry.itemId === outputLayout.item.id)
               const presentation = connection && signalPresentation(connection)
-              const active = selectedItemId === 'controller' || selectedItemId === outputLayout?.item.id
+              const active = selectedItemId === 'controller' || isSelected(outputLayout?.item.id)
               const signalLeadClass = active ? styles.signalWire : styles.dimWire
               const signalLeadStyle = active && presentation ? { stroke: presentation.color } : undefined
               const terminal = (point: LevelShifterTerminalPoint, label: string) => {
@@ -688,8 +695,8 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
             header strip carries only the terminals that sheet actually uses. */}
         <ControllerGraphic boardProfile={boardProfile} connections={layers.signalWires ? controllerConnections : []} selected={selectedItemId === 'controller'} />
       </g>
-      {outputLayouts.map((layout) => <g key={layout.item.id} role="button" tabIndex={0} aria-label={`Select ${layout.item.title}`} onClick={() => onSelectItem(layout.item.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onSelectItem(layout.item.id) }} className={styles.physicalClickable}><OutputGraphic layout={layout} connection={outputConnections.find((entry) => entry.itemId === layout.item.id)} selected={selectedItemId === layout.item.id} plan={plan.outputs.find((entry) => entry.itemId === layout.item.id)} powerPlanBelow={showPowerDistribution} /></g>)}
-      {peripheralLayouts.map((layout) => <g key={layout.item.id} role="button" tabIndex={0} aria-label={`Select ${layout.item.title}`} onClick={() => onSelectItem(layout.item.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onSelectItem(layout.item.id) }} className={styles.physicalClickable}><InputGraphic layout={layout} connections={connections.filter((connection) => connection.itemId === layout.item.id)} selected={selectedItemId === layout.item.id} /></g>)}
+      {outputLayouts.map((layout) => <g key={layout.item.id} role="button" tabIndex={0} aria-label={`Select ${layout.item.title}`} onClick={() => onSelectItem(layout.item.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onSelectItem(layout.item.id) }} className={styles.physicalClickable}><OutputGraphic layout={layout} connection={outputConnections.find((entry) => entry.itemId === layout.item.id)} selected={isSelected(layout.item.id)} plan={plan.outputs.find((entry) => entry.itemId === layout.item.id)} powerPlanBelow={showPowerDistribution} /></g>)}
+      {peripheralLayouts.map((layout) => <g key={layout.item.id} role="button" tabIndex={0} aria-label={`Select ${layout.item.title}`} onClick={() => onSelectItem(layout.item.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onSelectItem(layout.item.id) }} className={styles.physicalClickable}><InputGraphic layout={layout} connections={connections.filter((connection) => connection.itemId === layout.item.id)} selected={isSelected(layout.item.id)} /></g>)}
 
       {layers.signalWires && peripheralLayouts.map((target) => {
         const sourceItem = amplifierSourceItem(target.item, items)
@@ -698,7 +705,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
         const outputPads = analogAudioPads(source.item, 'out')
         const inputPads = analogAudioPads(target.item, 'in')
         if (!outputPads || !inputPads) return null
-        const active = selectedItemId === 'controller' || [source.item.id, target.item.id].includes(selectedItemId)
+        const active = selectedItemId === 'controller' || isSelected(source.item.id) || isSelected(target.item.id)
         return <g key={target.item.id} data-audio-chain={target.item.id} className={styles.physicalWires}>
           {outputPads.map((padIndex, index) => {
             const start = peripheralPadPoint(source, padIndex)
@@ -720,7 +727,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items, connectio
       <g transform="translate(30 28)">
         <rect data-sheet="panel" width="272" height="68" rx="8" fill="#ffffff" stroke="#d2d4d1" />
         <text x="16" y="24" className={styles.physicalLegendTitle}>GENERATED WIRING PLAN</text>
-        <text x="16" y="45" className={styles.physicalLegendMeta}>{items.length + 1} graph devices · {connections.length} GPIO routes</text>
+        <text x="16" y="45" className={styles.physicalLegendMeta}>{manifestItems.length + 1} graph devices · {connections.length} GPIO routes</text>
         <text x="16" y="60" className={styles.physicalLegendMeta}>{plan.ruleSetVersion}</text>
       </g>
       <g transform={`translate(${620 - legendShift} ${canvasHeight - 22})`}>

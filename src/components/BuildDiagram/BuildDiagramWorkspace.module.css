@@ -1265,7 +1265,7 @@
 .physicalChipLabel {
   fill: var(--paint-f4f6f2);
   font-family: var(--font-body);
-  font-size: var(--fs-ui);
+  font-size: var(--fs-caption);
   font-weight: 700;
   paint-order: stroke fill;
   stroke: var(--paint-10161a);

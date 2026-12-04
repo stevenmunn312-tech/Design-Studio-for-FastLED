@@ -135,9 +135,12 @@ export default function HardwarePartsShelf({
           ? category.items
           : category.items.filter((item) => {
               // Every word must match somewhere: name, summary, group, shelf, maker.
-              const manufacturer = item.partId ? partById(item.partId)?.manufacturer : undefined
+              // The part's full catalogue name counts too, so a part found
+              // online by it is still found once downloaded, under its
+              // shorter shelf label.
+              const part = item.partId ? partById(item.partId) : undefined
               const haystack = foldSearchText([
-                item.label, item.hint, item.subcategory, category.label, manufacturer, item.nodeType,
+                item.label, part?.label, item.hint, item.subcategory, category.label, part?.manufacturer, item.nodeType,
               ].filter(Boolean).join(' '))
               return tokens.every((token) => haystack.includes(token))
             }),

@@ -32,6 +32,7 @@ import { boardOrdinalLabel, useBoardNodes } from '../Hardware/boardSelection'
 import PhysicalAssemblyDiagram from './PhysicalAssemblyDiagram'
 import { controllerConnectionPoint } from './controllerGeometry'
 import { physicalDiagramFrame } from './wireRouting'
+import { splitButtonRows } from './buttonRows'
 import BuildPrintSheets from './BuildPrintSheets'
 import {
   availableSections,
@@ -625,7 +626,9 @@ export default function BuildDiagramWorkspace() {
       return layout
     })
   }, [controllerBox.width, controllerBox.x, primaryItems])
-  const canvasHeight = physicalAssemblyDiagramHeight(visiblePrimaryItems, visibleElectricalPlan, activeSection.layers)
+  // The sheet draws each row of a Button as its own switch, so it is sized from the split items.
+  const diagramItems = useMemo(() => splitButtonRows(visiblePrimaryItems, []).items, [visiblePrimaryItems])
+  const canvasHeight = physicalAssemblyDiagramHeight(diagramItems, visibleElectricalPlan, activeSection.layers)
   const canvasFrame = useMemo(() => {
     if (!exactBoard || !activeSection.layers.signalWires) return physicalDiagramFrame(0)
     const pins = visiblePrimaryItems.flatMap((item) => item.pins)
@@ -634,8 +637,8 @@ export default function BuildDiagramWorkspace() {
       pinLabel: boardPinLabelForUse(exactBoard, pin), useLabel: pin.label,
       boardAnchorId: boardPinForUse(exactBoard, pin)?.anchorId,
     }, index, pins.length, exactBoard).side === 'left').length
-    return physicalDiagramFrame(leftCount, providerCorridorCount(visiblePrimaryItems))
-  }, [activeSection.layers.signalWires, exactBoard, visiblePrimaryItems])
+    return physicalDiagramFrame(leftCount, providerCorridorCount(diagramItems))
+  }, [activeSection.layers.signalWires, diagramItems, exactBoard, visiblePrimaryItems])
   const allBounds = useMemo(() => {
     const bounds = boundsForLayouts(controllerBox, allDeviceLayouts)
     return { ...bounds, width: canvasFrame.width, height: Math.max(bounds.height, canvasHeight - bounds.y) }
@@ -650,7 +653,7 @@ export default function BuildDiagramWorkspace() {
     if (activeSection.layers.powerDistribution && !activeSection.layers.signalWires) {
       return { x: 0, y: 0, width: canvasFrame.width, height: canvasHeight }
     }
-    const bottom = diagramContentBottom(visiblePrimaryItems, activeSection.layers)
+    const bottom = diagramContentBottom(diagramItems, activeSection.layers)
     return {
       x: 0,
       y: 0,
@@ -658,7 +661,7 @@ export default function BuildDiagramWorkspace() {
       height: Math.max(400, bottom
         + COMMON_NET_CALLOUT_GAP + COMMON_NET_CALLOUT_HEIGHT + DIAGRAM_LEGEND_BAND),
     }
-  }, [activeSection.layers, canvasFrame.width, canvasHeight, visiblePrimaryItems])
+  }, [activeSection.layers, canvasFrame.width, canvasHeight, diagramItems])
 
   const boardAnchorsById = useMemo(() => new Map((exactBoard?.pinAnchors ?? []).map((anchor) => [anchor.id, anchor])), [exactBoard])
   const canRenderControllerPins = !!exactBoard && boardAnchorsById.size > 0 && (exactBoard.pins?.length ?? 0) > 0

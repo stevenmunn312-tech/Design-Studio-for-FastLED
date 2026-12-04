@@ -1340,6 +1340,18 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   mismatch wording covers only the render between a board change and that
   snap, so it needs no action of its own. The draft / reference copy above
   the buttons is about signal and power review and never names the board.
+- A peripheral's supply and ground stubs are placed by `peripheralStubPlaces`
+  (`physicalDiagramLayout.ts`), never at a fixed lead from the pad. Every
+  symbol hangs below the picture, stubs closer than a caption's width step
+  down `STUB_STAGGER` one below the next, and a pad in a side column hangs its
+  stub beside the part through a `route`, lowest pad innermost, clear of the
+  wires that climb to that side. `peripheralStubDrop` charges the deeper stubs
+  to the row's lane base. Channel-select, lamp, divider and pull-up stubs keep
+  their own drops.
+- A Button of several rows is drawn as one switch per row: `splitButtonRows`
+  (`buttonRows.ts`) splits it inside `PhysicalAssemblyDiagram` and wherever
+  the workspace sizes the sheet, and maps a row back to its Button for
+  selection. The manifest, pin tables and device count keep the one item.
 - A peripheral title is centred on its picture and has to stay inside the
   column slot (`PERIPHERAL_RENDER_W` + `PERIPHERAL_GAP`). Catalogue labels run
   past that on one line, so `fitPartTitle` wraps them to two lines at the

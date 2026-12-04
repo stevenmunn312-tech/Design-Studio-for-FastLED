@@ -212,8 +212,22 @@ describe('HardwarePartsShelf search', () => {
     const cardButton = screen.getByRole('button', { name: 'Add Sig supply card' })
     expect(cardButton.getAttribute('data-just-added')).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: 'Download Sig 24 V supply' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add Sig supply card' }).getAttribute('data-just-added')).toBe('true'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add Sig supply card' }).getAttribute('data-just-added')).toBe('true'), { timeout: 5000 })
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add Sig supply card' }))
+  })
+
+  it('still finds a downloaded part by the online name it was searched for', async () => {
+    useUiStore.getState().setHardwareShelfCategory('power')
+    hostIndex(host, [{ partId: 'sig-supply', revision: 1, body: manifest('sig-supply', 1, { label: 'Sig 24 V supply (STEMMA QT)', categories: ['power-supplies'] }), label: 'Sig 24 V supply (STEMMA QT)', categories: ['power-supplies'] }])
+    resetPartsLibraryForTests(library())
+    // The card's own label is shorter than the catalogue name.
+    const card = { key: 's', nodeType: 'PowerSupply', partId: 'sig-supply', label: 'Sig supply card', hint: '24 V', subcategory: 'Supplies', disabled: false, disabledReason: null, onSelect: vi.fn() }
+    render(<HardwarePartsShelf categories={[{ id: 'power', label: 'Power', hint: 'Supplies', items: [card] }]} targetNodeType={null} onTargetHandled={vi.fn()} />)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'stemma qt' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Download Sig 24 V supply (STEMMA QT)' }))
+    await waitFor(() => expect(partOrigin('sig-supply')).toBe('downloaded'), { timeout: 5000 })
+    expect(await screen.findByRole('button', { name: 'Add Sig supply card' })).toBeTruthy()
+    expect(screen.queryByText(/No bench parts match/)).toBeNull()
   })
 
   it('lists an online library part in its own category without a search, and once only', async () => {

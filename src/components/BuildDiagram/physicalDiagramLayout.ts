@@ -312,6 +312,7 @@ export function peripheralLaneBase(rowItems: readonly HardwareManifestItem[]) {
   return PERIPHERAL_LANE_BASE
     + (rowHasChannelSelect(rowItems) ? CHANNEL_SELECT_STUB_DROP : 0)
     + (rowItems.some((item) => hasReceiveDivider(item) || hasDataPullUp(item) || lampTerminals(item) !== null) ? RECEIVE_DIVIDER_DROP : 0)
+    + Math.max(0, ...rowItems.map(peripheralStubDrop))
 }
 
 /** Clear of the deepest lane, with room for the downward GND/VCC stub labels. */
@@ -1147,6 +1148,92 @@ export function peripheralRearRoute(layout: ItemLayout, padIndex: number): { x: 
   }
 }
 
+/** Closer than this, two stubs' captions overprint when they hang level. */
+const STUB_CAPTION_PITCH = 26
+/** How much deeper each further stub of a close run hangs than the one before. */
+export const STUB_STAGGER = 16
+/** Air between a part's side edge and the first stub hung beside it. */
+const STUB_SIDE_OFFSET = 12
+/** A pad this near a side edge, and this far above the bottom, is in a side column. */
+const SIDE_PAD_BAND = 16
+/** Air between the bottom of a part's picture and a stub's symbol. */
+const STUB_BELOW_PICTURE = 8
+
+/** Where one of a part's supply or ground stubs hangs. */
+export interface PeripheralStubPlace {
+  x: number
+  y: number
+  lead: number
+  /** From the pad out to (x, y), for a stub hung beside the part. */
+  route?: string
+}
+
+/** The pads a part draws a shared-net stub on: supply, ground, and each channel ground not reached around the back. */
+function peripheralStubPads(layout: ItemLayout): number[] {
+  const item = layout.item
+  const pads: number[] = []
+  const supply = peripheralPowerPadIndex(item)
+  if (supply !== null && peripheralPowerNet(item) !== null) pads.push(supply)
+  if (peripheralHasGround(item)) pads.push(peripheralGroundPadIndex(item))
+  for (const index of peripheralChannelGroundPadIndexes(item)) {
+    if (!peripheralRearRoute(layout, index)) pads.push(index)
+  }
+  return [...new Set(pads)]
+}
+
+/**
+ * Where each supply and ground stub of a part hangs, by pad index.
+ *
+ * Every symbol sits below the picture, so a leg running on past its pad never
+ * covers it. Stubs closer than a caption's width step down one below the next,
+ * so neither the symbols nor the captions overprint. A pad in a side column
+ * hangs its stub beside the part, the lowest pad innermost: dropped straight
+ * down it would run over the pads beneath it and the wires climbing to them.
+ */
+export function peripheralStubPlaces(layout: ItemLayout): Map<number, PeripheralStubPlace> {
+  const places = new Map<number, PeripheralStubPlace>()
+  const pads = peripheralStubPads(layout).map((padIndex) => ({ padIndex, ...peripheralPadPoint(layout, padIndex) }))
+  const box = fittedRenderBox(String(layout.item.facts.partId ?? ''))
+  const left = box ? layout.x + box.offsetX : -Infinity
+  const right = box ? left + box.width : Infinity
+  const bottom = box ? layout.y + box.offsetY + box.height : -Infinity
+  const leadFrom = (y: number) => Math.max(PERIPHERAL_STUB_LEAD, bottom + STUB_BELOW_PICTURE - y)
+  const side = (pad: { x: number; y: number }) => {
+    if (!box || pad.y > bottom - SIDE_PAD_BAND) return null
+    if (pad.x - left < SIDE_PAD_BAND) return 'left'
+    if (right - pad.x < SIDE_PAD_BAND) return 'right'
+    return null
+  }
+  for (const edge of ['left', 'right'] as const) {
+    pads.filter((pad) => side(pad) === edge)
+      .sort((a, b) => b.y - a.y)
+      .forEach((pad, rank) => {
+        const offset = STUB_SIDE_OFFSET + (rank * STUB_CAPTION_PITCH)
+        const x = edge === 'right' ? right + offset : left - offset
+        places.set(pad.padIndex, { x, y: pad.y, lead: leadFrom(pad.y), route: `M${pad.x} ${pad.y}H${x}` })
+      })
+  }
+  let rank = 0
+  pads.filter((pad) => side(pad) === null)
+    .sort((a, b) => a.x - b.x)
+    .forEach((pad, index, row) => {
+      rank = index > 0 && pad.x - row[index - 1].x < STUB_CAPTION_PITCH ? rank + 1 : 0
+      places.set(pad.padIndex, { x: pad.x, y: pad.y, lead: leadFrom(pad.y) + (rank * STUB_STAGGER) })
+    })
+  return places
+}
+
+/**
+ * How far a part's deepest stub hangs past the ordinary depth, a symbol just
+ * under a picture that fills its slot, which the lane base is measured
+ * against; zero for a part whose stubs all hang level.
+ */
+export function peripheralStubDrop(item: HardwareManifestItem): number {
+  const ordinaryEnd = PERIPHERAL_RENDER_H + STUB_BELOW_PICTURE
+  const ends = [...peripheralStubPlaces({ item, x: 0, y: 0, width: 0, height: 0 }).values()].map((place) => place.y + place.lead)
+  return Math.max(0, ...ends.map((end) => end - ordinaryEnd))
+}
+
 export function peripheralPadPoint(layout: ItemLayout, padIndex: number) {
   // Any module with measured geometry uses it, whatever kind it is. Gating this
   // on the audio kinds is why every other part's wires met its picture wherever
@@ -1377,9 +1464,13 @@ export function levelShifterTiePoints(
   ]
 }
 
-/** The pin number and printed name of a pad, as a terminal label reads: "P2 A1". */
+/**
+ * The pin number and printed name of a pad, as a terminal label reads: "2 A1".
+ * Both columns of labels sit between the rows of a DIP's pins, 300 mil apart,
+ * so a "P" before each number ran the two labels of a row into each other.
+ */
 export function levelShifterPinLabel(geometry: LevelShifterGeometry, padLabel: string): string {
-  return `P${geometry.pinNumbers.get(padLabel)} ${padLabel}`
+  return `${geometry.pinNumbers.get(padLabel)} ${padLabel}`
 }
 
 /**
