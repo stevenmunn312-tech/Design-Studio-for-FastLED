@@ -960,7 +960,16 @@ def main() -> int:
     failures = 0
     with KeepAwake():
         if not args.no_generate:
-            for family in dict.fromkeys(leg.family for leg in wanted):
+            # The cover is judged over every candidate, so a run that picks
+            # its legs by cover regenerates every family. --every or a preset
+            # skips the cover, and --only then needs only its own families:
+            # about eight minutes saved on a two-leg run. A name that matches
+            # nothing on disk yet (a fixture not generated before) falls back
+            # to every family.
+            sources = wanted
+            if args.only and (args.every or args.preset):
+                sources = [leg for leg in wanted if chosen(leg)] or wanted
+            for family in dict.fromkeys(leg.family for leg in sources):
                 say(f"Generating {family} fixtures")
                 result = subprocess.run(f"npm run gen:compile-fixtures -- {GENERATORS[family]}", shell=True, cwd=ROOT,
                                         capture_output=True, text=True, check=False)
