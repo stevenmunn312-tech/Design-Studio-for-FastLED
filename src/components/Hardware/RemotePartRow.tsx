@@ -67,6 +67,8 @@ interface RemotePartRowProps {
   tree: CategoryTree
   /** Said first in the small print, where the row sits among bench parts. */
   origin?: string
+  /** Told the part's id once it is installed, so the shelf can show where its card went. */
+  onInstalled?: (partId: string) => void
 }
 
 /**
@@ -74,7 +76,7 @@ interface RemotePartRowProps {
  * far it was checked, and the button that downloads or updates it. The caller
  * re-renders on a catalogue change, which flips the row to Installed.
  */
-export default function RemotePartRow({ part, library, tree, origin }: RemotePartRowProps) {
+export default function RemotePartRow({ part, library, tree, origin, onInstalled }: RemotePartRowProps) {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const state = installedState(part)
@@ -85,6 +87,7 @@ export default function RemotePartRow({ part, library, tree, origin }: RemotePar
     const outcome = await library.install(part)
     setWorking(false)
     if (!outcome.ok) setError(installFailureMessage(outcome))
+    else onInstalled?.(outcome.partId)
   }
 
   return (

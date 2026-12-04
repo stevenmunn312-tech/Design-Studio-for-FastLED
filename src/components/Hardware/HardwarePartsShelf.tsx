@@ -180,6 +180,20 @@ export default function HardwarePartsShelf({
     onTargetHandled()
   }, [categories, expandedId, onTargetHandled, targetNodeType])
 
+  // A download takes the part's online row away and adds its card to the
+  // shelf; show the user where that card is, so the part does not seem lost.
+  const [justAdded, setJustAdded] = useState<string | null>(null)
+  useEffect(() => {
+    if (!justAdded) return
+    const item = categories.flatMap((category) => category.items).find((candidate) => candidate.partId === justAdded)
+    const element = item ? itemRefs.current.get(item.key) : undefined
+    if (!element) return
+    element.focus({ preventScroll: true })
+    element.scrollIntoView?.({ block: 'nearest' })
+    const timer = setTimeout(() => setJustAdded(null), 4000)
+    return () => clearTimeout(timer)
+  }, [categories, justAdded])
+
   return (
     <aside className={styles.shelf} aria-label="Hardware parts shelf">
       <header className={styles.header}>
@@ -244,6 +258,7 @@ export default function HardwarePartsShelf({
                                 library={library}
                                 tree={remote.tree}
                                 origin={shelfPlacementForCategories(category.id, part.categories)?.group || undefined}
+                                onInstalled={setJustAdded}
                               />
                             ))}
                           </ul>
@@ -261,6 +276,7 @@ export default function HardwarePartsShelf({
                         }}
                         type="button"
                         className={styles.item}
+                        data-just-added={item.partId !== undefined && item.partId === justAdded ? 'true' : undefined}
                         disabled={item.disabled}
                         aria-label={`Add ${item.label}`}
                         title={item.disabledReason ?? `Add ${item.label} to the bench`}

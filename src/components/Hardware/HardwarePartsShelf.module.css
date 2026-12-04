@@ -213,7 +213,8 @@
 }
 
 .item:hover:not(:disabled),
-.item:focus-visible {
+.item:focus-visible,
+.item[data-just-added] {
   border-color: color-mix(in srgb, var(--accent-ui) 52%, var(--line));
   background: color-mix(in srgb, var(--accent-ui) 10%, var(--bg-primary));
   outline: none;

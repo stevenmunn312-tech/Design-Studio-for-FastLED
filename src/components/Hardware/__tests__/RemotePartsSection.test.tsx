@@ -193,6 +193,20 @@ describe('HardwarePartsShelf search', () => {
     expect(precedes(headings[0], download) && precedes(download, headings[1])).toBe(true)
   })
 
+  it('points at the card a download adds, so the part does not seem to vanish', async () => {
+    useUiStore.getState().setHardwareShelfCategory('power')
+    hostIndex(host, [{ partId: 'sig-supply', revision: 1, body: manifest('sig-supply', 1, { categories: ['power-supplies'] }), label: 'Sig 24 V supply', categories: ['power-supplies'] }])
+    resetPartsLibraryForTests(library())
+    // The card the parent builds once the part is in the catalogue.
+    const card = { key: 's', nodeType: 'PowerSupply', partId: 'sig-supply', label: 'Sig supply card', hint: '24 V', subcategory: 'Supplies', disabled: false, disabledReason: null, onSelect: vi.fn() }
+    render(<HardwarePartsShelf categories={[{ id: 'power', label: 'Power', hint: 'Supplies', items: [card] }]} targetNodeType={null} onTargetHandled={vi.fn()} />)
+    const cardButton = screen.getByRole('button', { name: 'Add Sig supply card' })
+    expect(cardButton.getAttribute('data-just-added')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download Sig 24 V supply' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add Sig supply card' }).getAttribute('data-just-added')).toBe('true'))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add Sig supply card' }))
+  })
+
   it('lists an online library part in its own category without a search, and once only', async () => {
     useUiStore.getState().setHardwareShelfCategory('inputs')
     hostIndex(host, [{ partId: 'sig-monitor', revision: 1, body: manifest('sig-monitor', 1, { categories: ['power-monitoring'] }), label: 'Sig 64×32 monitor', categories: ['power-monitoring'] }])
