@@ -4296,9 +4296,9 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     customXYMap: 'custom map',
     renderResolution: 'render resolution',
     whitePoint: 'white point',
+    rgbwMode: 'white LED',
     hub75WideScan: 'wide scan',
     hub75ColorDepthBits: 'color depth',
-    rgbwMode: 'white LED',
   },
   TransportDisplay: {
     tftLayout: 'layout',
@@ -5927,13 +5927,13 @@ export function isPropertyEnabled(
     if (key === 'startCorner' || key === 'firstRun') return matrixWiringApplies(properties)
     // The clock pin and its rate only exist on SPI chipsets.
     if (key === 'clockPin' || key === 'dataRateMhz') return spi
+    // Only an RGBW strip has a white diode to fill.
+    if (key === 'rgbwMode') return !hub75 && properties.chipset === RGBW_CHIPSET
     // A choice only where the chipset is sold at more than one voltage (a WS2811).
     if (key === 'supplyVolts') return !hub75 && ledRailOptionsVolts(properties.chipset ?? 'WS2812B').length > 1
     if (key.startsWith('hub75')) {
       if (key === 'hub75EPin') return hub75 && properties.hub75WideScan === true
       return hub75
-    // Only an RGBW strip has a white diode to fill.
-    if (key === 'rgbwMode') return !hub75 && properties.chipset === RGBW_CHIPSET
     }
     // Render resolution is a matrix-panel choice: a chain has no 2 x 2 block to
     // average down or second axis to save on, and HUB75 resamples neither way.
