@@ -114,11 +114,10 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
   ([v1.0.5](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases/tag/v1.0.5)).
 - [x] Website offers 1.0.5 (community-site `ec35b6e`, deployed 2026-12-01);
   the live page links the four 1.0.5 archives.
-- [ ] Microsoft Store (Steve): upload
-  `artifacts/release-1.0.5/msix-store-upload-windows-x86_64/DesignStudioForFastLED-1.0.5-windows-x86_64.msix`
-  (SHA-256 `51af2b11…f7927d32`), submit, and publish once certified
-  ([Microsoft Store](docs/release/microsoft-store.md#submit)). Until then the
-  Store still serves 1.0.4.
+- [x] Microsoft Store: 1.0.5 is not submitted (Steve, 2026-12-05). It cannot
+  use most of the online library or the fixes since, and the next release
+  replaces it soon. The Store keeps 1.0.4 and moves straight to the next
+  tagged release ([Microsoft Store](docs/release/microsoft-store.md#submit)).
 
 ## Next release: part types the library cannot reach yet
 
