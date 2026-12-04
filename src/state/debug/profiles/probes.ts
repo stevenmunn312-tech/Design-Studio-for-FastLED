@@ -21,10 +21,14 @@ export function needsEsp32(what: string): (ctx: DebugContext) => string | null {
   }
 }
 
-/** A part probed with the project's own generated code, its debug output on. */
+/**
+ * A part probed with the project's own generated code, its debug output on.
+ * A part on a multiplexer channel brings the multiplexer, so the sketch opens
+ * the channel before talking to it.
+ */
 export function projectSketch(ctx: DebugContext, overrides: Record<string, unknown>, extra: StudioNode[] = []): DeferredSketch {
   const part = { ...ctx.node, data: { ...ctx.node.data, properties: { ...ctx.props, ...overrides } } } as StudioNode
-  const nodes = [...(ctx.board ? [ctx.board] : []), part, ...extra]
+  const nodes = [...(ctx.board ? [ctx.board] : []), ...(ctx.i2cChannel ? [ctx.i2cChannel.mux] : []), part, ...extra]
   return async () => (await import('../../../codegen/cppGenerator')).generateCpp(nodes, [])
 }
 

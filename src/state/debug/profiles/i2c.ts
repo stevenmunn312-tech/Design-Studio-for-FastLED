@@ -10,6 +10,9 @@ import type { DebugContext, DebugFinding, DebugPart, DebugProbe, DebugProfile } 
 import { generateI2cScanSketch, I2C_SCAN_PROBE_KIND } from '../../../codegen/sketches/debug/i2cScanSketch'
 import { boardTakesWirePins, wireBeginCpp } from '../../../codegen/peripherals/wireBeginCpp'
 import { near, num, pinLabel, volts, yes } from '../debugProfile'
+import type { DebugFields } from '../debugProtocol'
+import { i2cMultiplexerAddress, i2cMultiplexerChip, mayUseI2cMultiplexer } from '../../peripherals/i2cMultiplexer'
+import { i2cMultiplexerChannelPinLabels } from '../../../build/parts/manifest/i2cMultiplexerBlock'
 import { projectSketch } from './probes'
 
 /** Parts that are on I2C only with some modules (a BH1750 but not an LDR). */
@@ -23,14 +26,20 @@ function i2cPins(node: StudioNode, board?: StudioNode): { sda?: number; scl?: nu
   }
 }
 
-/** A part behind an I2C multiplexer: on a bus the scan, which opens no channel, cannot reach. */
+/** The controller pins of the part's bus: the multiplexer's, for a part on one of its channels. */
+function busPins(ctx: DebugContext): { sda?: number; scl?: number } {
+  return i2cPins(ctx.i2cChannel?.mux ?? ctx.node, ctx.board)
+}
+
+/** A part that names a multiplexer channel: its SDA and SCL go to that channel's pads. */
 function behindMultiplexer(part: DebugPart): boolean {
   return usesOffBoardI2cBus(part.data.properties as Record<string, unknown> | undefined)
 }
 
-/** Whether the part, as configured, sits on the controller's I2C bus. */
+/** Whether the part, as configured, is an I2C part: on the controller's bus or a multiplexer channel. */
 export function onI2c(part: DebugPart): boolean {
-  if (behindMultiplexer(part)) return false
+  const props = part.data.properties as Record<string, unknown>
+  if (behindMultiplexer(part)) return mayUseI2cMultiplexer(part.data.nodeType, props)
   if (!SOMETIMES_I2C.has(part.data.nodeType)) return true
   return i2cPins(part as StudioNode).sda !== undefined
 }
@@ -38,7 +47,23 @@ export function onI2c(part: DebugPart): boolean {
 /** The opposite, for profiles that cover a node type's non-I2C modules: true
  *  for types that are never on I2C at all. */
 export function offI2c(part: DebugPart): boolean {
-  return !SOMETIMES_I2C.has(part.data.nodeType) || (!onI2c(part) && !behindMultiplexer(part))
+  return !SOMETIMES_I2C.has(part.data.nodeType) || !onI2c(part)
+}
+
+/** The channel's pad names on the multiplexer, such as SD2 and SC2. */
+function channelPads(ctx: DebugContext): { sda: string; scl: string } | null {
+  return ctx.i2cChannel ? i2cMultiplexerChannelPinLabels(ctx.i2cChannel.channel) : null
+}
+
+/** What the multiplexer under test scanned on each channel, for its own scan. */
+function channelFinds(fields: DebugFields): { channel: number; found: string[] }[] {
+  const rows: { channel: number; found: string[] }[] = []
+  for (let channel = 0; channel < 8; channel++) {
+    const value = fields[`ch${channel}`]
+    if (value === undefined) continue
+    rows.push({ channel, found: String(value).split(',').filter(Boolean) })
+  }
+  return rows
 }
 
 function addressLabel(ctx: DebugContext): string {
@@ -61,30 +86,85 @@ function addressRepair(ctx: DebugContext, address: number): Record<string, unkno
   return null
 }
 
+/** The multiplexer node under test: its address and channel count, when its part names a chip. */
+function multiplexerUnderTest(ctx: DebugContext): { muxAddress: number; count: number } | null {
+  if (ctx.node.data.nodeType !== 'I2cMultiplexer') return null
+  const muxAddress = i2cMultiplexerAddress(ctx.props)
+  const chip = i2cMultiplexerChip(ctx.props)
+  return muxAddress !== null && chip ? { muxAddress, count: chip.channels } : null
+}
+
+const addresses = (value: unknown) => String(value ?? '').split(',').filter(Boolean).map((entry) => parseInt(entry, 16)).filter(Number.isFinite)
+
+/** What answered on the multiplexer's channels, as one line for a finding. */
+function behindSummary(fields: DebugFields): string {
+  const rows = channelFinds(fields).filter((row) => row.found.length > 0)
+  if (rows.length === 0) return 'Nothing answers on its channels.'
+  return `Behind it: ${rows.map((row) => `channel ${row.channel} answers at ${row.found.map((entry) => hex(parseInt(entry, 16))).join(', ')}`).join('; ')}.`
+}
+
 const I2C_SCAN_PROBE: DebugProbe = {
   kind: I2C_SCAN_PROBE_KIND,
   instruction: 'Leave the part connected and powered; the board scans the bus every second.',
+  unavailable: (ctx) => behindMultiplexer(ctx.node) && !ctx.i2cChannel
+    ? 'The part names a multiplexer channel the project cannot open. Choose its multiplexer and channel first.'
+    : null,
   sketch: (ctx) => {
-    const pins = i2cPins(ctx.node, ctx.board)
+    if (behindMultiplexer(ctx.node) && !ctx.i2cChannel) return null
+    const pins = busPins(ctx)
     if (pins.sda === undefined || pins.scl === undefined) return null
     const boardNodes = ctx.board ? [ctx.board] : []
     const takesPins = boardTakesWirePins(boardNodes)
+    const channels = multiplexerUnderTest(ctx)
     return generateI2cScanSketch({
       wireBegin: wireBeginCpp(boardNodes, pins.sda, pins.scl, 'I2C bus under test'),
       sda: takesPins ? pins.sda : 'SDA',
       scl: takesPins ? pins.scl : 'SCL',
+      ...(ctx.i2cChannel ? { channel: { muxAddress: ctx.i2cChannel.muxAddress, channel: ctx.i2cChannel.channel } } : {}),
+      ...(channels ? { channels } : {}),
     })
   },
   readout: (fields) => [
-    { label: 'Answering', value: String(fields.found || 'nothing') },
+    ...(fields.trunk !== undefined ? [{ label: 'Main bus', value: String(fields.trunk || 'nothing') }] : []),
+    { label: fields.trunk !== undefined ? 'On the channel' : 'Answering', value: String(fields.found || 'nothing') },
+    ...channelFinds(fields).map((row) => ({ label: `Channel ${row.channel}`, value: row.found.join(', ') || 'nothing' })),
+    ...(fields.muxOk !== undefined ? [{ label: 'Multiplexer', value: fields.muxOk === 1 ? 'answers' : 'does not answer' }] : []),
     { label: 'Idle SDA / SCL', value: `${fields.sdaIdle === 1 ? 'high' : 'low'} / ${fields.sclIdle === 1 ? 'high' : 'low'}` },
   ],
   interpret: (ctx, fields) => {
     if (typeof fields.count !== 'number') return []
-    const found = String(fields.found ?? '').split(',').filter(Boolean).map((entry) => parseInt(entry, 16)).filter(Number.isFinite)
+    const channel = ctx.i2cChannel
+    const pads = channelPads(ctx)
+    const found = addresses(fields.found)
     const expected = i2cAddressFor(ctx.node.data.nodeType, ctx.props)
+    if (channel && pads) {
+      if (fields.muxOk === 0) {
+        return [{
+          id: 'probe-scan', tone: 'fault', title: `The multiplexer does not answer at ${hex(channel.muxAddress)}`,
+          detail: 'Based on the test, the command that opens the channel got no reply, so the channel stays shut. Check the multiplexer first: its SDA, SCL, power and address jumpers.',
+        }]
+      }
+      if (expected !== null && !found.includes(expected) && addresses(fields.trunk).includes(expected)) {
+        return [{
+          id: 'probe-scan', tone: 'fault', title: `The part answers on the main bus, not channel ${channel.channel}`,
+          detail: `Based on the test, ${hex(expected)} answers with every channel shut, so the module is wired to the board’s SDA and SCL. Move its SDA to the multiplexer’s ${pads.sda} pad and SCL to ${pads.scl}.`,
+        }]
+      }
+    }
     if (expected !== null && found.includes(expected)) {
-      return [{ id: 'probe-scan', tone: 'ok', title: `The part answers at ${hex(expected)}`, detail: 'Based on the test, the bus works and the part is where the project looks for it.' }]
+      const multiplexer = multiplexerUnderTest(ctx)
+      return [{
+        id: 'probe-scan', tone: 'ok', title: `The part answers at ${hex(expected)}`,
+        detail: channel
+          ? `Based on the test, the multiplexer opens channel ${channel.channel} and the part answers there.`
+          : `Based on the test, the bus works and the part is where the project looks for it.${multiplexer ? ` ${behindSummary(fields)}` : ''}`,
+      }]
+    }
+    if (found.length === 0 && channel && pads) {
+      return [{
+        id: 'probe-scan', tone: 'fault', title: `Nothing answers on channel ${channel.channel}`,
+        detail: `Based on the test, the multiplexer opens the channel but no device replies on it. Check the module’s SDA is on the ${pads.sda} pad and SCL on ${pads.scl}, not swapped, and that the module has power.`,
+      }]
     }
     if (found.length === 0) {
       const lowLine = fields.sdaIdle === 0 || fields.sclIdle === 0
@@ -139,7 +219,16 @@ export const I2C_PROFILE: DebugProfile = {
     },
   ],
   isolation: (ctx) => {
-    const pins = i2cPins(ctx.node, ctx.board)
+    const pins = busPins(ctx)
+    const pads = channelPads(ctx)
+    if (ctx.i2cChannel && pads) {
+      return [
+        'Unplug power. Disconnect every other I2C module, leaving the multiplexer and this part.',
+        `Multiplexer SDA to ${pinLabel(pins.sda)} and SCL to ${pinLabel(pins.scl)}. Module SDA to the multiplexer’s ${pads.sda} pad and SCL to ${pads.scl}.`,
+        'Module VCC to the supply the module’s label asks for, GND to GND.',
+        `The project opens channel ${ctx.i2cChannel.channel} and expects this part at ${addressLabel(ctx)}.`,
+      ]
+    }
     return [
       'Unplug power. Disconnect every other I2C module so this one is alone on the bus.',
       `Module SDA to ${pinLabel(pins.sda)}, SCL to ${pinLabel(pins.scl)}, VCC to the supply the module’s label asks for, GND to GND.`,
@@ -147,16 +236,21 @@ export const I2C_PROFILE: DebugProfile = {
     ]
   },
   meterSteps: (ctx) => {
-    const pins = i2cPins(ctx.node, ctx.board)
+    const pins = busPins(ctx)
+    const pads = channelPads(ctx)
+    // Behind a multiplexer the part's wires end at the channel's pads, and the
+    // channel's own pull-ups are on the module, so both are checked at that end.
+    const sdaEnd = pads ? `the multiplexer’s ${pads.sda} pad` : pinLabel(pins.sda)
+    const sclEnd = pads ? `the multiplexer’s ${pads.scl} pad` : pinLabel(pins.scl)
     return [
       {
         id: 'sda-wire', title: 'SDA wire', kind: 'yesno', power: 'off',
-        how: `Meter on continuity. One probe on ${pinLabel(pins.sda)}, the other on the module’s SDA pad.`,
+        how: `Meter on continuity. One probe on ${sdaEnd}, the other on the module’s SDA pad.`,
         question: 'Does it beep?',
       },
       {
         id: 'scl-wire', title: 'SCL wire', kind: 'yesno', power: 'off',
-        how: `One probe on ${pinLabel(pins.scl)}, the other on the module’s SCL pad.`,
+        how: `One probe on ${sclEnd}, the other on the module’s SCL pad.`,
         question: 'Does it beep?',
       },
       {
@@ -166,12 +260,12 @@ export const I2C_PROFILE: DebugProfile = {
       },
       {
         id: 'sda-idle', title: 'SDA at rest', kind: 'volts', power: 'on',
-        how: `Black probe on GND, red probe on ${pinLabel(pins.sda)}.`,
+        how: `Black probe on GND, red probe on ${pads ? 'the module’s SDA pad' : pinLabel(pins.sda)}.`,
         expect: `about ${volts(ctx.logicVolts)}: the pull-ups hold an idle bus high`,
       },
       {
         id: 'scl-idle', title: 'SCL at rest', kind: 'volts', power: 'on',
-        how: `Red probe on ${pinLabel(pins.scl)}.`,
+        how: `Red probe on ${pads ? 'the module’s SCL pad' : pinLabel(pins.scl)}.`,
         expect: `about ${volts(ctx.logicVolts)}`,
       },
     ]

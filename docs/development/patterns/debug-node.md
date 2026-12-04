@@ -20,7 +20,7 @@ The Debug node helps users bench-test one hardware part on their own. It shows c
 - Profiles live in `src/state/debug/profiles/` and are registered in `debugProfiles.ts`.
 - A part has a profile when `debugProfileFor(part)` finds one. That lookup decides whether the part draws a debug socket and shows "Debug this part".
 - A node type whose modules fail differently gets one profile per kind of module, each with an `applies(part)` test. Examples: an I2C light sensor versus an LDR, an SPI OLED versus an I2C one, HUB75 versus addressable LEDs.
-- An I2C profile decides "on the bus" from `collectPinUses`, the same walk the wiring diagram draws from.
+- An I2C profile decides "on the bus" from `collectPinUses`, the same walk the wiring diagram draws from. A part on an I2C multiplexer channel is on I2C when `mayUseI2cMultiplexer` lists it.
 - The socket is drawn by `StudioNode`, never added to `data.outputs`.
 - Most parts are built with `moduleProfile` (`profiles/moduleProfile.ts`). It produces one continuity check per wire the part really uses, a supply check and a 5 V-on-3.3 V warning, and each family adds its own steps on top.
   - The wires come from `collectPinUses` with a board present.
@@ -46,7 +46,11 @@ The Debug node helps users bench-test one hardware part on their own. It shows c
   - Probes can ask `questions`; the answers are stored in the node's readings as `probe-<id>`.
   - Probes can refuse a board through `unavailable`. The SD and audio probes are ESP32-only, like the code they test.
   - `interpret` receives `max_<key>` for every number in the readings, so a brief event between lines (a clap, for example) still counts.
-- **Compile fixtures:** each probe has a fixture in the `debug-probes` family (`scripts/compile-fixtures/debug-probes.ts`), built from the same profile on ESP32 and Uno. Run `compile-matrix.py --only debug-probes/ --every`: without `--every` the coverage step skips fixtures it judges covered.
+- **I2C scan behind a multiplexer:** `debugContextFor` resolves a part's channel into `ctx.i2cChannel` (the multiplexer node, its address, the channel) only when `resolvesMuxChannel` passes; otherwise the probe is `unavailable`. The scan starts the bus on the multiplexer's controller pins.
+  - Every scan first shuts all channels (`muxSelect(0)`) and lists the controller bus, then opens channels and lists only addresses the controller bus did not answer. A part on the controller bus answers whichever channel is open, so without that step it would show on every channel.
+  - For a part on a channel the line carries `trunk` (the controller bus) and `found` (its channel), so a module wired to the board's SDA and SCL instead of the channel's pads is named. For the multiplexer itself, `found` is the controller bus and `ch0`… each channel. `muxOk` is 0 when the multiplexer refused a command.
+  - `projectSketch` adds `ctx.i2cChannel.mux` to its nodes, so a probe built from project code (the power monitor) opens the channel too.
+- **Compile fixtures:** each probe has a fixture in the `debug-probes` family (`scripts/compile-fixtures/debug-probes.ts`), built from the same profile on ESP32 and Uno. The fixture registers a TCA9548A part for the `i2c-scan-channel` and `i2c-scan-mux` scans, because no bundled part carries a multiplexer chip. Run `compile-matrix.py --only debug-probes/ --every`: without `--every` the coverage step skips fixtures it judges covered.
 
 ## Adding a new transient node type
 

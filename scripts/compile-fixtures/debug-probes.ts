@@ -13,6 +13,18 @@ import type { StudioNode } from '../../src/state/graphStore'
 import { debugProfileFor } from '../../src/state/debug/debugProfiles'
 import { debugContextFor } from '../../src/state/debug/debugProfile'
 import { debugSketchSource } from '../../src/state/debug/debugRunStore'
+import { registerParts } from '../../src/build/parts/partCatalogue'
+
+// No bundled part carries a multiplexer chip, so the scans behind one use a
+// TCA9548A breakout registered here, as a downloaded part would be.
+const MUX_PART_ID = 'fixture-tca9548a-breakout'
+registerParts([{
+  manifestVersion: 2, revision: 1, partId: MUX_PART_ID, label: 'Fixture TCA9548A board',
+  partTypes: ['I2cMultiplexer'], categories: [], verification: 'reviewed',
+  sources: [{ facts: ['dimensionsMm'], ref: 'https://www.ti.com/lit/ds/symlink/tca9548a.pdf' }],
+  dimensionsMm: { width: 18, height: 28 }, pinLabelsLeftToRight: ['VIN', 'GND', 'SDA', 'SCL'], supplyRail: 'v3v3',
+  i2cMultiplexer: { device: 'TCA9548A', i2cAddresses: [0x70, 0x71], defaultI2cAddress: 0x70 },
+}], 'downloaded')
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
@@ -33,8 +45,14 @@ const BOARDS = {
   uno: { fqbn: 'arduino:avr:uno', profileId: 'arduino-uno-r3-dip' },
 } as const
 
-/** Probe fixtures: a name, the part as configured, and the boards to build it on. */
-const PARTS: { name: string; nodeType: string; properties: Record<string, unknown>; boards: Partial<Record<keyof typeof BOARDS, Record<string, unknown>>> }[] = [
+type BoardProps = Partial<Record<keyof typeof BOARDS, Record<string, unknown>>>
+
+/**
+ * Probe fixtures: a name, the part as configured, and the boards to build it
+ * on. `mux` puts a multiplexer node (id `mux`) on the board too, with these
+ * properties for each board.
+ */
+const PARTS: { name: string; nodeType: string; properties: Record<string, unknown>; boards: BoardProps; mux?: BoardProps }[] = [
   {
     name: 'led', nodeType: 'MatrixOutput', properties: { chipset: 'WS2812B', colorOrder: 'GRB', width: 8, height: 8 },
     boards: { esp32: { dataPin: 5 }, uno: { dataPin: 6 } },
@@ -52,6 +70,11 @@ const PARTS: { name: string; nodeType: string; properties: Record<string, unknow
   },
   { name: 'encoder', nodeType: 'EncoderInput', properties: {}, boards: { esp32: { pinA: 25, pinB: 26, pinSW: 27 }, uno: { pinA: 2, pinB: 3, pinSW: 4 } } },
   { name: 'i2c-scan', nodeType: 'EnvironmentInput', properties: {}, boards: { esp32: { sdaPin: 21, sclPin: 22 }, uno: {} } },
+  {
+    name: 'i2c-scan-channel', nodeType: 'EnvironmentInput', properties: { i2cBus: { part: 'mux', channel: 3 } },
+    boards: { esp32: {}, uno: {} }, mux: { esp32: { sdaPin: 21, sclPin: 22 }, uno: {} },
+  },
+  { name: 'i2c-scan-mux', nodeType: 'I2cMultiplexer', properties: { partId: MUX_PART_ID }, boards: { esp32: { sdaPin: 21, sclPin: 22 }, uno: {} } },
 ]
 
 const fixtures: Record<string, { fqbn: string; source: string }> = {}
@@ -59,7 +82,10 @@ for (const part of PARTS) {
   for (const [boardKey, pinProps] of Object.entries(part.boards) as [keyof typeof BOARDS, Record<string, unknown>][]) {
     const board = BOARDS[boardKey]
     const target = node('part', part.nodeType, { ...part.properties, ...pinProps })
-    const ctx = debugContextFor(target, [node('board-root', 'Board', { profileId: board.profileId })])
+    const muxProps = part.mux?.[boardKey]
+    const mux = muxProps ? [node('mux', 'I2cMultiplexer', { partId: MUX_PART_ID, ...muxProps })] : []
+    const ctx = debugContextFor(target, [node('board-root', 'Board', { profileId: board.profileId }), ...mux, target])
+    if (muxProps && !ctx.i2cChannel) throw new Error(`${part.name}: the multiplexer channel does not resolve`)
     const probe = debugProfileFor(target)?.probe
     // Resolved as a run resolves it: some probes load their generator on demand.
     const sketch = probe?.sketch(ctx)

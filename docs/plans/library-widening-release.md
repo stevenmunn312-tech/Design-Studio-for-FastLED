@@ -412,7 +412,9 @@ Not done in E3:
 Not done in E3, still:
 
 - A multiplexer behind a multiplexer, and the chip's reset pin.
-- The Debug node's I2C scan sees the controller bus only.
+- *(Done since.)* The Debug node's I2C scan opens a part's channel, names a
+  part wired to the main bus instead, and lists each channel when the
+  multiplexer itself is tested. Built for ESP32 and Uno, not run on a board.
 - Nothing is bench verified.
 
 ### F. DMX output and fixtures

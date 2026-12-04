@@ -9,6 +9,7 @@ import type { StudioNode } from '../graphStore'
 import type { DebugFields } from './debugProtocol'
 import { boardLogicVolts, selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { ROOT_BOARD_NODE_ID } from '../../build/hardware'
+import { i2cMultiplexerAddress, muxChannelRef, resolvesMuxChannel } from '../peripherals/i2cMultiplexer'
 
 /** How sure a finding is. `fault` only when a reading confirms the problem. */
 export type DebugTone = 'ok' | 'suspect' | 'fault'
@@ -61,6 +62,15 @@ export interface DebugContext {
   boardLabel: string
   /** GPIO logic level: 5 V on classic AVR, 3.3 V on everything else. */
   logicVolts: number
+  /** The multiplexer channel the part is on, when the project can open it. */
+  i2cChannel?: DebugI2cChannel
+}
+
+/** A part's multiplexer channel: the multiplexer node, its address and the channel. */
+export interface DebugI2cChannel {
+  mux: StudioNode
+  muxAddress: number
+  channel: number
 }
 
 /**
@@ -134,15 +144,26 @@ function boardNodeFor(node: StudioNode, rootNodes: readonly StudioNode[]): Studi
   return boards.find((entry) => entry.id === boardId) ?? boards[0]
 }
 
+/** The channel the part is on, when it names one the project's sketch opens. */
+function i2cChannelFor(node: StudioNode, rootNodes: readonly StudioNode[]): DebugI2cChannel | undefined {
+  const ref = muxChannelRef(node.data.properties as Record<string, unknown>)
+  if (!ref || !resolvesMuxChannel(rootNodes, node)) return undefined
+  const mux = rootNodes.find((entry) => entry.id === ref.part)
+  const muxAddress = mux ? i2cMultiplexerAddress(mux.data.properties as Record<string, unknown>) : null
+  return mux && muxAddress !== null ? { mux, muxAddress, channel: ref.channel } : undefined
+}
+
 export function debugContextFor(node: StudioNode, rootNodes: readonly StudioNode[]): DebugContext {
   const board = boardNodeFor(node, rootNodes)
   const profile = board ? selectedPhysicalBoardProfile([board]) : undefined
+  const i2cChannel = i2cChannelFor(node, rootNodes)
   return {
     node,
     props: node.data.properties as Record<string, unknown>,
     ...(board ? { board } : {}),
     boardLabel: profile?.label ?? 'your board',
     logicVolts: boardLogicVolts(profile),
+    ...(i2cChannel ? { i2cChannel } : {}),
   }
 }
 

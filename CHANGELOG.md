@@ -146,6 +146,11 @@ share link, migrating it where a shape has changed.
 - A Clock Module, PWM Driver, GPIO Expander, ADC Expander and the current
   limit of a protected Power Switch can each sit on an I2C Multiplexer
   channel too. Experimental: not run on the bench yet.
+- The Debug node tests a part on an I2C Multiplexer channel: its I2C scan
+  opens the part's channel, and says when the multiplexer does not answer or
+  the module is wired to the board's own SDA and SCL instead of the channel's
+  pads. Debugging the multiplexer itself lists what answers on each channel.
+  Experimental: not run on a board yet.
 - The Build Diagram draws a wire from a part on an I2C Multiplexer channel to
   that channel's SD and SC pads, and lists it in the connection table.
 - Pattern Slideshow and Music Player builds now read parts on a GPIO
