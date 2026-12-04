@@ -669,3 +669,18 @@ and firmware beside each other in `src/nodes/<category>/` · `validateGraph.ts`
   part from the shelf, and check the node widget, Graph Health and the diagram.
 - Bench (Steve): 24 V strip, button, pot, touch pad, MCP23017, one DMX fixture.
   Until then those rows stay experimental.
+
+## Parts held for the release
+
+Steve decided on 2026-12-04 that the 2026-12-03 Blender batch waits for this
+release. Its 35 held overlays live in `tmp/held-library-overlays/`, at
+`verification: drafted`. Do these on release day, in this order:
+
+1. Steve reviews the renders and facts and sets `reviewed`. The open
+   questions are in `docs/release/parts-publishing.md`.
+2. Move the reviewed overlays into `src/build/parts/library/`.
+3. Sign and upload them, on Steve's go.
+4. Update the Published parts table.
+
+Publish the GY-BME280 and the 3.3 V HC-SR04 the same way. Their overlays are
+held in the same folder.
