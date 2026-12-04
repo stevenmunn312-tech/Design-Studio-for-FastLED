@@ -900,13 +900,17 @@ Unless a future row says otherwise, treat the following as experimental:
   follows a fixture on its universe when broadcast, then with Send to set to
   the node's address, and that a second node on the same universe stops
   hearing it once both fixtures name the first node. Repeat with an sACN
-  receiver. Record the board, network and receiver.
+  receiver. Record the board, network and receiver. A PC running Wireshark
+  or sACNView, or a second ESP32 receiving, counts as the node; the steps are
+  in the [network DMX bench](../development/testing/dmx-network-bench.md).
 - **DMX / Art-Net input, in every mode.** No hardware pass has been recorded
   for either transport. Two separate runs are needed before any part of this
   graduates:
   - **Art-Net firmware** (ESP32 / ESP8266, and the Arduino UNO R4 WiFi
-    through `WiFiS3`, which is generated but not yet compiled): a generated
-    sketch joins Wi-Fi, receives a universe from a real controller or desk,
+    through `WiFiS3`, which compiles but has not run): a generated
+    sketch joins Wi-Fi, receives a universe from a real controller, a desk
+    or console software such as QLC+
+    ([network DMX bench](../development/testing/dmx-network-bench.md)),
     and drives the matrix. The same run checks that the board appears in the
     console's node list (ArtPoll reply) with its hostname, address and
     universe, and that its data indicator follows the stream.

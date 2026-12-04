@@ -243,10 +243,10 @@ Each has a repair line in the Graph Health drawer.
 
 ## Deliberately out of v1
 
-- **sACN / E1.31.** Art-Net first because it is what small controllers and
-  desks default to; the snapshot type is transport-agnostic, so adding sACN is a
-  listener plus a mode, not a data-model change.
-- **DMX output / transmit and RDM.** Studio drives LEDs, not fixtures.
+- **RDM.** Not planned: nobody here owns DMX hardware to test it against.
+  sACN receive and DMX output (the DMX Fixture node, over the line, Art-Net
+  or sACN) were out of v1 at first and have since landed; see plan F of the
+  [library widening release](../plans/library-widening-release.md).
 - **Multiple simultaneous universes.** Firmware gives each `DMXInput` its own
   buffer and socket, but **preview holds exactly one live universe**:
   `dmxStore` is a singleton, the last-mounted node's universe wins, and any

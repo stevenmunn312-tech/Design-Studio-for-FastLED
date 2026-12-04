@@ -309,6 +309,10 @@ chooses the supported combinations from whatever is on record at release.
 - **D-05 wired Ethernet:** the WIZ850io on a real network: link-up, DHCP and
   static addressing, Art-Net over the cable, NTP sync, and cable pull/replug
   recovery; the row's requirements are in the support matrix.
+- **Network DMX:** Art-Net receive and the ArtPoll reply, DMX Fixture output
+  over Art-Net (broadcast and Send to) and sACN, and sACN receive, on an
+  ESP32 with QLC+, sACNView and Wireshark. Needs no DMX hardware; the steps
+  are in the [network DMX bench](../development/testing/dmx-network-bench.md).
 - **D-05 DMX transceiver:** the C25B MAX485 module on 5 V, with its RO divider,
   receiving a real DMX512 line through the sketch's own receiver (2026-11-11,
   compiled and host-tested only: check channel 1 lands on channel 1, a desk

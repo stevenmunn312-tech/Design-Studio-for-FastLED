@@ -487,10 +487,16 @@ Not done:
   1), targeted polls honoured (`artPollReplyCpp.ts`). The byte layout is
   checked natively; compiled for ESP32 on Wi-Fi and W5500 and for the UNO R4
   WiFi. A sender-only board does not answer. Not yet seen in a console.
-- No RDM.
-- No fixture part is published, and nothing is bench verified: break timing,
-  a real fixture following a channel, the C25B module driving a line, and an
-  Art-Net or sACN node receiving the board's packets.
+- *(Not planned.)* RDM. Nobody here owns DMX hardware, and RDM (turning the
+  line around to hear fixtures, discovery, RDM over Art-Net) cannot be
+  trusted without a real fixture answering it. It reopens only on a user
+  request from someone who can test it.
+- No fixture part is published, and nothing is bench verified. The network
+  half (Art-Net and sACN out, Art-Net in, ArtPoll) needs no DMX hardware:
+  [the network DMX bench](../development/testing/dmx-network-bench.md) runs
+  it with an ESP32 and free PC software. The line half (break timing, a real
+  fixture following a channel, the C25B module driving a line) waits for a
+  community report.
 
 ### G. More chips in existing types
 
