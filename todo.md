@@ -330,7 +330,8 @@ on the CYD for the fixed layout, and the smaller items the same day.
   repaint erased a field and then drew it. Fixed the same day by painting each
   field in one pass; Steve saw no flicker on the CYD at 636be719a (60 fps,
   longest loop 12.2 ms, [bench notes](docs/development/testing/display-budget-bench.md)).
-  Still to do: a screen design on the CYD.
+  A screen design drew correctly on the CYD at 4931c0efb and ran at 60 fps.
+  Touch latency on the new flush is not measured yet.
 - [x] `TftPanel::scratch` was unused: 64 bytes of RAM a panel, removed.
 - [x] **Microphone detectors on demand.** Beat, bass, mid, treble and BPM were
   always registered and polled, so FastLED ran analysers nothing read. A

@@ -345,6 +345,38 @@ only when something is actually touched.
 both captures and every press. LVGL is not allocating per touch, which is the
 single most useful thing this run says about a long soak.
 
+**Rerun 2026-12-05, after the bulk LVGL flush.** Same board on COM8. The
+fixtures were regenerated at commit 4931c0efb, so the flush reorders each band
+in place and sends it in one `SPI.writeBytes` block. `cyd-custom.ino` went on
+first, and Steve checked the design by eye: it drew correctly, colours
+included. Then `cyd-custom-telemetry.ino` (compile 52 s, upload 17.3 s), with a
+12-second capture and no touches.
+
+| Figure | 2026-09-22 | 2026-12-05 |
+| --- | --- | --- |
+| Flash | 630,943 | 579,919 (18% of `huge_app`) |
+| Static RAM | 105,420 | 38,752 |
+| Free heap at rest | 240,112 B | **236,780 B**, flat after boot |
+| Lowest heap | 212,672 B | 214,540 B, a boot dip |
+| Draw buffer | 9,600 B | 9,600 B |
+| Frames/sec, idle | 50.0 | **60.0** (60.2 at most) |
+| Longest loop pass, idle | 2.0 ms | **9.1–9.6 ms** |
+| First `loopmax` (LVGL start) | 299 ms | 159.8 ms |
+
+```
+FLS_STAT uptime=10 heap=236780 minheap=214540 fps=60.2 loopmax=9.1 psram=0 psramtotal=0 renderms=7.3 sendms=2.0 drawbuf=9600 top=0:0.09,1:0.02
+```
+
+The two builds are not like for like. Static RAM fell by 66,668 bytes and
+flash by 51,024 between the runs, so the generated sketch changed in more than
+the flush. Free heap barely moved, which suggests the LVGL memory moved out of
+static RAM rather than went away. The frame rate now sits at the 60 fps that
+the pacing allows. The longest idle pass is longer than in September, at
+about 7.5 ms of `renderms` and 2 ms of `sendms`; the September telemetry had no
+`renderms`, so the earlier 2.0 ms cannot be split the same way. It is still
+well inside the 16 ms frame. Touch latency was not measured: it needs presses
+on the glass.
+
 ### 2. Generative show
 
 Same rig, the show controller. Adds pattern rendering and transitions.
