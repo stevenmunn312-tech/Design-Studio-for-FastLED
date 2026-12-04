@@ -162,7 +162,8 @@ Steve's request of 2026-12-05 ("make the releases on github"). The plan is in
 - [x] GitHub release
   [v1.1.0](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases/tag/v1.1.0),
   marked latest, with `SHA256SUMS.txt`.
-- [ ] Website offers 1.1.0.
+- [x] Website offers 1.1.0 (2026-12-05). Its Windows download is the portable
+  zip until `STORE_VERSION` in the site's `src/lib/app-release.ts` matches.
 - [ ] Steve runs `C:\Users\Public\Downloads\STORE TEST 1.1.0 - STEPS.txt` on
   the unpacked MSIX: first upload, an expander and a button downloaded and
   added, the Build Diagram.
