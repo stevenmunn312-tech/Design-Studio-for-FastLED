@@ -161,6 +161,8 @@ export interface TftDisplayHelperProfile {
   spi: boolean
   parallel: boolean
   rect: boolean
+  /** A fill around a hole: a button around its label, a picture frame around its picture. */
+  around: boolean
   bar: boolean
   whole: boolean
   time: boolean
@@ -174,6 +176,7 @@ const FULL_TFT_HELPER_PROFILE: TftDisplayHelperProfile = {
   spi: true,
   parallel: true,
   rect: true,
+  around: true,
   bar: true,
   whole: true,
   time: true,
@@ -187,6 +190,7 @@ export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): Tf
   let scrollSlots = 0
   let bar = false
   let rect = false
+  let around = false
   let whole = false
   let time = false
   let picture = false
@@ -223,6 +227,7 @@ export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): Tf
         scrollSlots = Math.max(scrollSlots, FIXED_TRANSPORT_NAME_SLOTS)
         bar = true
         rect = true
+        around = true
         break
       case 'Clock':
         textSlots = Math.max(textSlots, Object.keys(CLOCK_TEXT_SLOTS).length)
@@ -238,7 +243,7 @@ export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): Tf
 
   // pictureLines() outlines the picture's frame with _tftRect on every layout
   // that streams one, so a picture always brings the rectangle helper with it.
-  if (picture) rect = true
+  if (picture) { rect = true; around = true }
 
   return {
     textSlots,
@@ -247,6 +252,7 @@ export function tftDisplayHelperProfile(displays: readonly TftDisplayEmit[]): Tf
     spi: displays.some((display) => !display.parallel),
     parallel: displays.some((display) => !!display.parallel),
     rect,
+    around,
     bar,
     whole,
     time,
@@ -355,16 +361,12 @@ static void _tftName(TftPanel &p, uint8_t slot, int x, int y, int w, int h, int 
   int offset = tick < TFT_SCROLL_HOLD_STEPS ? 0 : tick - TFT_SCROLL_HOLD_STEPS;
   if (!changed && !full && offset == (int)p.scrollAt[slot]) return;
   p.scrollAt[slot] = (uint16_t)offset;
-  _tftFillRect(p, x, y, w, h, background);
   // Aligned as the full row of characters it is, gap included.
   int drawn = ((capacity * (TFT_FONT_W + TFT_SPACING)) - TFT_SPACING) * scale;
   int at = x;
   if (align == TFT_ALIGN_RIGHT) at = x + w - drawn;
   else if (align == TFT_ALIGN_CENTER) at = x + ((w - drawn) / 2);
-  for (int i = 0; i < capacity; i++) {
-    int k = (offset + i) % period;
-    if (k < len) _tftGlyph(p, at + (i * stride), y, text[k], color, background, scale);
-  }
+  _tftCell(p, x, y, w, h, at, text, capacity, offset, period, scale, color, background);
 }
 `
     : ''
@@ -459,6 +461,25 @@ ${writeBytesBody}
   _tftFillRect(p, x, y + h - 1, w, 1, color);
   _tftFillRect(p, x, y, 1, h, color);
   _tftFillRect(p, x + w - 1, y, 1, h, color);
+}`
+    : ''
+  // Painting a button and then its label, or a frame and then its picture,
+  // blanks the label or picture between the two writes, and the panel shows
+  // that blank as a flicker on each full repaint. So the ground goes only
+  // around the hole, and the hole is painted once by whatever fills it.
+  const aroundHelper = profile.around
+    ? `static void _tftFillAround(TftPanel &p, int x, int y, int w, int h,
+                           int hx, int hy, int hw, int hh, uint16_t color) {
+  // The hole, clipped to the rectangle it sits in.
+  int left = hx < x ? x : hx;
+  int top = hy < y ? y : hy;
+  int right = hx + hw > x + w ? x + w : hx + hw;
+  int bottom = hy + hh > y + h ? y + h : hy + hh;
+  if (left >= right || top >= bottom) { _tftFillRect(p, x, y, w, h, color); return; }
+  _tftFillRect(p, x, y, w, top - y, color);
+  _tftFillRect(p, x, bottom, w, y + h - bottom, color);
+  _tftFillRect(p, x, top, left - x, bottom - top, color);
+  _tftFillRect(p, right, top, x + w - right, bottom - top, color);
 }`
     : ''
   const barHelpers = profile.bar
@@ -701,6 +722,8 @@ static void _tftFillRect(TftPanel &p, int x, int y, int w, int h, uint16_t color
 
 ${rectHelper}
 
+${aroundHelper}
+
 // ── Setup ───────────────────────────────────────────────────────────────────
 
 static void _tftBacklight(TftPanel &p, bool on) {
@@ -811,34 +834,66 @@ static int _tftTextWidth(const char *text, int scale) {
   return n == 0 ? 0 : ((n * (TFT_FONT_W + TFT_SPACING)) - TFT_SPACING) * scale;
 }
 
-// One window per glyph, its whole cell sent in blocks: lit pixels in the
-// ink, the rest in the background. Every caller has just painted the cell
-// that background (a field erases its rectangle, and fitting keeps each glyph
-// inside it), so this draws what one fill per lit pixel drew, without three
-// bus transactions a pixel. drawTftText() in the preview paints the same
-// cells. Integer scaling only: a fractional scale would need filtering, and a
-// filtered bitmap font is mud.
-static void _tftGlyph(TftPanel &p, int x, int y, char c, uint16_t color, uint16_t background, int scale) {
-  int glyph = _tftGlyphIndex(c);
-  // Unsupported characters draw the fallback, matching coerceGlyphs().
-  if (glyph < 0) glyph = _tftGlyphIndex('?');
-  if (glyph < 0) return;
-  // Clipped to the panel, as each fill was.
+/*
+ * A text cell painted in one pass: one window over the cell, every pixel sent
+ * once in its final colour, the text's lit pixels in the ink and the rest in
+ * the background, in _tftWriteBytes blocks.
+ *
+ * One pass is what stops a repaint flickering. Erasing the cell and then
+ * drawing the text over it left the cell blank between the two writes, and
+ * the panel's own scan showed that blank now and then, on every repaint of
+ * text that had not even changed. Here a pixel whose colour is the same is
+ * rewritten with the same value, so an unchanged field does not move at all.
+ *
+ * The text starts at x = at on the cell's top row. Character i is text[k],
+ * k = (offset + i) % period, for i below count: a plain field passes
+ * offset 0 and period count, and a scrolling name its window, with k past
+ * the name's end drawn as a gap. Nothing outside the cell is touched, so a
+ * glyph is clipped to its field; drawTftField() clips the same way.
+ * Integer scaling only: a fractional scale would need filtering, and a
+ * filtered bitmap font is mud.
+ */
+static void _tftCell(TftPanel &p, int x, int y, int w, int h, int at, const char *text,
+                     int count, int offset, int period, int scale, uint16_t color, uint16_t background) {
+  // Clipped to the panel, as a fill is.
   int x0 = x < 0 ? 0 : x;
   int y0 = y < 0 ? 0 : y;
-  int x1 = x + (TFT_FONT_W * scale);
-  int y1 = y + (TFT_FONT_H * scale);
-  if (x1 > p.w) x1 = p.w;
-  if (y1 > p.h) y1 = p.h;
-  if (x0 >= x1 || y0 >= y1) return;
-  const uint8_t *columns = &_tftFont[glyph * TFT_FONT_W];
+  int x1 = x + w > p.w ? p.w : x + w;
+  int y1 = y + h > p.h ? p.h : y + h;
+  if (x0 >= x1 || y0 >= y1 || scale <= 0) return;
+  int len = (int)strlen(text);
+  int stride = (TFT_FONT_W + TFT_SPACING) * scale;
   uint8_t block[TFT_BLOCK_BYTES];
   uint8_t used = 0;
   _tftPixelsBegin(p, x0, y0, x1 - x0, y1 - y0);
   for (int py = y0; py < y1; py++) {
-    uint8_t row = (uint8_t)(1 << ((py - y) / scale));
+    int row = (py - y) / scale;
+    uint8_t bit = row < TFT_FONT_H ? (uint8_t)(1 << row) : 0;
+    // One glyph lookup per character per row, not one per pixel.
+    int cached = -1;
+    const uint8_t *columns = 0;
     for (int px = x0; px < x1; px++) {
-      uint16_t v = (columns[(px - x) / scale] & row) ? color : background;
+      bool lit = false;
+      int rel = px - at;
+      if (bit != 0 && rel >= 0) {
+        int i = rel / stride;
+        int col = (rel % stride) / scale;
+        if (i < count && col < TFT_FONT_W) {
+          if (i != cached) {
+            cached = i;
+            int k = (offset + i) % period;
+            int glyph = -1;
+            if (k < len) {
+              glyph = _tftGlyphIndex(text[k]);
+              // Unsupported characters draw the fallback, matching coerceGlyphs().
+              if (glyph < 0) glyph = _tftGlyphIndex('?');
+            }
+            columns = glyph < 0 ? 0 : &_tftFont[glyph * TFT_FONT_W];
+          }
+          lit = columns != 0 && (columns[col] & bit) != 0;
+        }
+      }
+      uint16_t v = lit ? color : background;
       block[used++] = (uint8_t)(v >> 8);
       block[used++] = (uint8_t)(v & 0xFF);
       if (used == TFT_BLOCK_BYTES) { _tftWriteBytes(p, block, used); used = 0; }
@@ -846,12 +901,6 @@ static void _tftGlyph(TftPanel &p, int x, int y, char c, uint16_t color, uint16_
   }
   if (used > 0) _tftWriteBytes(p, block, used);
   _tftPixelsEnd(p);
-}
-
-static void _tftText(TftPanel &p, int x, int y, const char *text, uint16_t color, uint16_t background, int scale) {
-  for (int i = 0; text[i] != 0; i++) {
-    _tftGlyph(p, x + (i * (TFT_FONT_W + TFT_SPACING) * scale), y, text[i], color, background, scale);
-  }
 }
 
 // Fits in characters against real metrics, so a cut ends at a glyph boundary
@@ -869,20 +918,19 @@ static void _tftFit(char *dst, size_t dstSize, const char *text, int pixels, int
   dst[capacity] = 0;
 }
 
-// A field erases its own cell before drawing. Without that, a shorter string
-// leaves the tail of the one before it on the panel, and with no framebuffer
-// there is nothing to notice that it did.
+// A field repaints its whole cell, background included. Without that, a
+// shorter string leaves the tail of the one before it on the panel, and with
+// no framebuffer there is nothing to notice that it did.
 static void _tftField(TftPanel &p, int x, int y, int w, int h, int scale, int align,
                       const char *text, uint16_t color, uint16_t background) {
-  _tftFillRect(p, x, y, w, h, background);
   char fitted[TFT_SLOT_CHARS + 1];
   _tftFit(fitted, sizeof(fitted), text == 0 ? "" : text, w, scale);
-  if (fitted[0] == 0) return;
+  int count = (int)strlen(fitted);
   int drawn = _tftTextWidth(fitted, scale);
   int at = x;
   if (align == TFT_ALIGN_RIGHT) at = x + w - drawn;
   else if (align == TFT_ALIGN_CENTER) at = x + ((w - drawn) / 2);
-  _tftText(p, at, y, fitted, color, background, scale);
+  _tftCell(p, x, y, w, h, at, fitted, count, 0, count > 0 ? count : 1, scale, color, background);
 }
 ${nameHelper}
 // Matches tftBarFill(): the driver compares this integer rather than the float
@@ -1077,6 +1125,11 @@ function rectArgs(rect: TftRect): string {
   return `${rect.x}, ${rect.y}, ${rect.w}, ${rect.h}`
 }
 
+/** The inside of a 1-pixel outline. */
+function insideOutline(rect: TftRect): TftRect {
+  return { x: rect.x + 1, y: rect.y + 1, w: Math.max(0, rect.w - 2), h: Math.max(0, rect.h - 2) }
+}
+
 /**
  * The LEDs' picture: its frame on a full repaint, then the canvas streamed
  * into the box `transportPictureBox` gives the preview, every
@@ -1089,10 +1142,14 @@ function pictureLines(
   const p = `_tft_${display.id}`
   const id = display.id
   const box = transportPictureBox(picture.width, picture.height, frame)
+  // What _tftPicture actually covers: it streams at most TRANSPORT_PICTURE_W columns.
+  const drawn = { ...box, w: Math.min(box.w, TRANSPORT_PICTURE_W) }
   return [
+    // The outline, then the ground around the picture: never under it, or the
+    // picture blanks for a moment on every full repaint.
     `      if (_tftFull_${id}) {`,
-    `        _tftFillRect(${p}, ${rectArgs(frame)}, TFT_C_BG);`,
     `        _tftRect(${p}, ${rectArgs(frame)}, TFT_C_FRAME);`,
+    `        _tftFillAround(${p}, ${rectArgs(insideOutline(frame))}, ${rectArgs(drawn)}, TFT_C_BG);`,
     `      }`,
     `      if (_tftFull_${id} || (uint32_t)(millis() - _tftPictureMs_${id}) >= ${TRANSPORT_PICTURE_INTERVAL_MS}u) {`,
     `        _tftPictureMs_${id} = millis();`,
@@ -1115,8 +1172,9 @@ function nowPlayingLoop(display: TftDisplayEmit, width: number, height: number):
     lines.push(...pictureLines(display, display.picture, g.picture))
   } else {
     lines.push(
+      // Inside, then outline: no pixel takes a passing colour on a repaint.
       `      if (_tftFull_${id}) {`,
-      `        _tftFillRect(${p}, ${rectArgs(g.picture)}, TFT_C_BG);`,
+      `        _tftFillRect(${p}, ${rectArgs(insideOutline(g.picture))}, TFT_C_BG);`,
       `        _tftRect(${p}, ${rectArgs(g.picture)}, TFT_C_FRAME);`,
       `      }`,
     )
@@ -1286,8 +1344,11 @@ function fixedTransportLoop(display: TftDisplayEmit, width: number, height: numb
   ) => [
     `      if (${condition}) {`,
     `        bool _tftActive_${name}_${id} = ${activeExpr};`,
-    `        _tftFillRect(${p}, ${rectArgs(geometry.rect)}, _tftActive_${name}_${id} ? TFT_C_ACCENT : TFT_C_TRACK);`,
+    // Outline, then the face around the label, then the label: each pixel is
+    // written once, so the label does not blank on a repaint.
     `        _tftRect(${p}, ${rectArgs(geometry.rect)}, _tftActive_${name}_${id} ? TFT_C_TEXT : TFT_C_OUTLINE);`,
+    `        _tftFillAround(${p}, ${rectArgs(insideOutline(geometry.rect))}, ${rectArgs(geometry.label)}, `
+      + `_tftActive_${name}_${id} ? TFT_C_ACCENT : TFT_C_TRACK);`,
     `        _tftField(${p}, ${fieldArgs(geometry.label)}, ${labelExpr}, `
       + `_tftActive_${name}_${id} ? TFT_C_BG : TFT_C_TEXT, _tftActive_${name}_${id} ? TFT_C_ACCENT : TFT_C_TRACK);`,
     `      }`,

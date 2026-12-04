@@ -87,7 +87,7 @@ describe('the colour driver speaks through one bus abstraction', () => {
         .map(({ fn }) => fn)
         .filter((fn) => !PRIMITIVES.includes(fn)),
     )
-    for (const required of ['_tftRun', '_tftGlyph', '_tftPicture']) {
+    for (const required of ['_tftRun', '_tftCell', '_tftPicture']) {
       expect(blockWriters, `${required} must write pixels through _tftWriteBytes`).toContain(required)
     }
   })

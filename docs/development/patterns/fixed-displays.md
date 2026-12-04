@@ -323,7 +323,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   bus abstraction in `tftDisplayCpp.ts`: `_tftTxnBegin`, `_tftTxnEnd`,
   `_tftWrite8` and `_tftWriteBytes` are the only
   functions permitted to name `SPI.*`. Every writer above them — `_tftCommand`,
-  `_tftCommandData`, and the pixel writers `_tftRun`, `_tftGlyph` and
+  `_tftCommandData`, and the pixel writers `_tftRun`, `_tftCell` and
   `_tftPicture`, which open with `_tftPixelsBegin` and close with
   `_tftPixelsEnd` — reduces to the same
   open/command-byte-DC-low/data-bytes-DC-high/close shape and calls through
@@ -338,14 +338,9 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
 - **Pixels go out in blocks.** A pixel writer stages up to `TFT_BLOCK_BYTES`
   on the stack and sends them with one `_tftWriteBytes`, which is
   `SPI.writeBytes` on the ESP cores (`spiWriteBytesCpp`); a byte per
-  `SPI.transfer` left a 40 MHz bus idle between bytes. Text is the trap here:
-  `_tftGlyph` sets one window per glyph and sends its whole 5x8 cell, unlit
-  pixels in the field's background, where it used to send one fill per lit
-  pixel. That draws the same pixels only because every glyph lies inside a
-  field that was just erased to that background, so `drawTftText` in the
-  preview paints the same cells when given a background, and the golden
-  digests hold the equivalence across the catalogue. A new caller of
-  `_tftText` must pass the colour already under the text. The LVGL flush in
+  `SPI.transfer` left a 40 MHz bus idle between bytes. Text goes through
+  `_tftCell`: one window over the whole field and every pixel sent once, ink or
+  background, where it used to send one fill per lit pixel. The LVGL flush in
   `customDisplayPanelCpp.ts` reorders its band to high byte first in place and
   sends it as one block; it emits only its own panel's transport arm, as the
   fixed driver's helper profile does. `tftBulkWriteNative.test.ts` runs both
@@ -360,6 +355,20 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   lines back and every write collides with its own output — this presents as a
   dead panel, not a bus fault; data lines idle low and WR idles high so the
   first strobe is a real edge.
+- **Never erase and then draw.** A fixed layout repaints a field when its text
+  changes and every field on the 2 s full repaint, changed or not. Filling the
+  field and then drawing the text left it blank between the two writes, and
+  the panel's own scan showed that blank as flicker (Steve saw it on the CYD,
+  2026-12-05). So `_tftField` and `_tftName` paint their cell in one pass, and
+  a background under something else is filled around it, never under it:
+  `_tftFillAround` paints a button's face around its label and a picture
+  frame's ground around the picture. A new repaint must write each pixel
+  only in its final colour. `tftBulkWriteNative.test.ts` repaints unchanged
+  fields and a button on the emulated controller and fails on any write that
+  changes a pixel. `_tftCell` touches nothing outside its field, so a glyph
+  taller or wider than its field is clipped; `drawTftField` and
+  `drawTftNameField` clip the same way, and the golden digests show no
+  catalogued layout relies on text spilling out.
 - A parallel colour panel's own module declares its wiring, and a bare resistive
   touch sheet on it borrows four of those same lines rather than claiming a
   second set. Only Y+ (csPin) and X- (dcPin) are ever `analogRead`, so only

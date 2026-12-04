@@ -46,8 +46,8 @@ describe('the touch calibration sketch', () => {
   // The rest are pruned, as in every other sketch.
   it('carries only the display helpers it calls', () => {
     const sketch = sketchFor(CYD)
-    for (const unused of ['_tftPaint', '_tftField', '_tftFit']) expect(sketch).not.toContain(unused)
-    for (const used of ['_tftBegin(', '_tftText(', '_tftFillRect(', '_xptPoint(']) expect(sketch).toContain(used)
+    for (const unused of ['_tftPaint', '_tftName', '_tftFillAround', '_tftBar']) expect(sketch).not.toContain(unused)
+    for (const used of ['_tftBegin(', '_tftField(', '_tftFillRect(', '_xptPoint(']) expect(sketch).toContain(used)
   })
 
   // GPIO34-39 are input-only on a classic ESP32 and the core logs
@@ -112,7 +112,7 @@ describe('the touch calibration sketch', () => {
   // sketch calling something that no longer exists.
   it('declares every helper it calls', () => {
     const sketch = sketchFor(CYD)
-    for (const symbol of ['_tftBegin', '_tftBacklight', '_tftRect', '_tftFillRect', '_tftText', '_xptPoint']) {
+    for (const symbol of ['_tftBegin', '_tftBacklight', '_tftRect', '_tftFillRect', '_tftField', '_tftCell', '_xptPoint']) {
       expect(sketch, symbol).toContain(`static `)
       expect(sketch.indexOf(`${symbol}(`), symbol).toBeGreaterThan(-1)
       // The definition, not just a call.
@@ -143,7 +143,7 @@ describe('the touch calibration sketch', () => {
    */
   it('sizes its own instruction to the glass', () => {
     const sketch = sketchFor(CYD)
-    const scales = [...sketch.matchAll(/"(?:TOUCH THE|NUMBERED BOX)", TFT_C_DIM, TFT_C_BG, (\d+)\)/g)]
+    const scales = [...sketch.matchAll(/, (\d+), TFT_ALIGN_LEFT, "(?:TOUCH THE|NUMBERED BOX)", TFT_C_DIM, TFT_C_BG\)/g)]
       .map((match) => Number(match[1]))
     expect(scales).toHaveLength(2)
     expect(scales[0]).toBeGreaterThan(1)

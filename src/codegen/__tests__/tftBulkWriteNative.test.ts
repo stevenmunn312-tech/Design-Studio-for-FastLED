@@ -8,7 +8,7 @@ import {
   customDisplayPanelGlobalCpp, customDisplayPanelHelpersCpp, type CustomDisplayPanelEmit,
 } from '../displays/customDisplayPanelCpp'
 import {
-  createTftSurface, drawTftField, drawTftNameField, drawTftText, fillTftRect, fitTftText,
+  createTftSurface, drawTftField, drawTftNameField, drawTftRect, drawTftText, fillTftRect, fitTftText,
   tftFieldTextX, tftScrollWindow, tftTextCapacity,
   type TftAlign, type TftField, type TftSurface,
 } from '../../state/displays/tftSurface'
@@ -21,13 +21,15 @@ import { TFT_CONTROLLERS } from '../../state/displays/__tests__/tftFixtures'
  * controller and compared with the preview.
  *
  * Text used to go out as one fill per lit font pixel and every fill a byte per
- * SPI transfer; a glyph is now one window and its whole cell in blocks, and
+ * SPI transfer; a field is now one window and its whole cell in blocks, and
  * the LVGL flush reorders its band in place and sends it in one block. What
  * the glass shows must not change, so the emitted C++ is compiled with a mock
  * bus that decodes CASET, RASET and RAMWR into a frame, the same fields are
  * drawn in the preview, and the two frames must be identical. The old
  * ink-only rule is drawn as well, to show these fields read the same either
- * way. Needs a host g++ (WSL's on Windows) and skips without one.
+ * way. The fields are then repainted unchanged, and no write may change a
+ * pixel on the way: that is the flicker an erase-then-draw repaint showed.
+ * Needs a host g++ (WSL's on Windows) and skips without one.
  */
 
 const nativeGpp = spawnSync('g++', ['--version']).status === 0
@@ -62,6 +64,11 @@ const FIELDS: FieldCase[] = [
   { field: field(0, 76, 150, 16, 2, 'left'), text: 'A VERY LONG TRACK NAME', color: 0xffff, background: CELL, name: true },
 ]
 const FILL = { x: 100, y: 94, w: 70, h: 40, color: 0x1234 }
+/** A Fixed Transport style button: outline, face, and its label as a field. */
+const BUTTON = {
+  rect: { x: 4, y: 94, w: 60, h: 22 }, outline: 0xffff, face: 0x4208,
+  label: { field: field(8, 97, 52, 16, 2, 'center'), text: 'PREV', color: 0xffff },
+}
 
 const ALIGN = { left: 'TFT_ALIGN_LEFT', center: 'TFT_ALIGN_CENTER', right: 'TFT_ALIGN_RIGHT' } as const
 const hex = (value: number) => `0x${value.toString(16)}`
@@ -84,13 +91,17 @@ function previewFrame(inkOnly: boolean): number[] {
       : fitTftText(c.text, c.field.w, c.field.scale)
     drawTftText(surface, tftFieldTextX(c.field, shown), c.field.y, shown, c.color, c.field.scale)
   }
+  const { rect, label } = BUTTON
+  drawTftRect(surface, rect.x, rect.y, rect.w, rect.h, BUTTON.outline)
+  fillTftRect(surface, rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2, BUTTON.face)
+  drawTftField(surface, label.field, label.text, label.color, BUTTON.face)
   fillTftRect(surface, FILL.x, FILL.y, FILL.w, FILL.h, FILL.color)
   return Array.from(surface.data)
 }
 
 const PROFILE = (parallel: boolean): TftDisplayHelperProfile => ({
   textSlots: 2, valueSlots: 0, scrollSlots: 1, spi: !parallel, parallel,
-  rect: false, bar: false, whole: false, time: false, picture: true,
+  rect: true, around: true, bar: false, whole: false, time: false, picture: true,
 })
 
 function panelEmit(parallel: boolean): CustomDisplayPanelEmit {
@@ -109,6 +120,14 @@ function program(parallel: boolean): string {
       ? `  _tftName(p, 0, ${f.x}, ${f.y}, ${f.w}, ${f.h}, ${f.scale}, ${ALIGN[f.align]}, "${c.text}", ${hex(c.color)}, ${hex(c.background)}, true);`
       : `  _tftField(p, ${f.x}, ${f.y}, ${f.w}, ${f.h}, ${f.scale}, ${ALIGN[f.align]}, "${c.text}", ${hex(c.color)}, ${hex(c.background)}); // ${slot}`
   }).join('\n')
+  const { rect, label } = BUTTON
+  const button = [
+    `  _tftRect(p, ${rect.x}, ${rect.y}, ${rect.w}, ${rect.h}, ${hex(BUTTON.outline)});`,
+    `  _tftFillAround(p, ${rect.x + 1}, ${rect.y + 1}, ${rect.w - 2}, ${rect.h - 2}, `
+      + `${label.field.x}, ${label.field.y}, ${label.field.w}, ${label.field.h}, ${hex(BUTTON.face)});`,
+    `  _tftField(p, ${label.field.x}, ${label.field.y}, ${label.field.w}, ${label.field.h}, ${label.field.scale}, `
+      + `${ALIGN[label.field.align]}, "${label.text}", ${hex(label.color)}, ${hex(BUTTON.face)});`,
+  ].join('\n')
   return `#include <cstdint>
 #include <cstring>
 #include <cstdio>
@@ -132,6 +151,11 @@ static uint8_t command = 0, args[4], high = 0;
 static int argument = 0, left = 0, right = 0, top = 0, bottom = 0, cx = 0, cy = 0;
 static bool second = false;
 static long pixelBytes = 0;
+// While watching, a write that changes a pixel is counted. Repainting what is
+// already on the glass must change nothing at any moment: a pixel that passes
+// through another colour on the way is the flicker the panel shows.
+static bool watching = false;
+static long changes = 0;
 static void controller(bool data, uint8_t value) {
   if (!data) {
     command = value; argument = 0;
@@ -151,7 +175,9 @@ static void controller(bool data, uint8_t value) {
   if (!second) { high = value; second = true; return; }
   second = false;
   assert(cy <= bottom && cx >= 0 && cx < ${W} && cy >= 0 && cy < ${H});
-  ram[cy * ${W} + cx] = (uint16_t)((high << 8) | value);
+  uint16_t pixel = (uint16_t)((high << 8) | value);
+  if (watching && ram[cy * ${W} + cx] != pixel) ++changes;
+  ram[cy * ${W} + cx] = pixel;
   if (++cx > right) { cx = left; ++cy; }
 }
 
@@ -216,6 +242,13 @@ ${parallel ? `  for (uint8_t b = 0; b < 8; b++) _cdPanel_cd.d[b] = dataPins[b];
   static TftPanel p;
   _tftBegin(p, ${CS}, ${DC}, 255, 18, 23, 255, ${W}, ${H}, 0, 0, 0, false, ${hex(GROUND)}${parallel ? `, dataPins, ${WR}, 13` : ''});
 ${draw}
+${button}
+  // The 2 s full repaint of fields that have not changed.
+  watching = true;
+${draw}
+${button}
+  watching = false;
+  printf("%lx\\n", changes);
   _tftFillRect(p, ${FILL.x}, ${FILL.y}, ${FILL.w}, ${FILL.h}, ${hex(FILL.color)});
   ${parallel ? '' : 'assert(SPI.pixelTransfers == 0 && !SPI.transaction);'}
   for (int i = 0; i < ${W * H}; i++) printf("%x\\n", ram[i]);
@@ -250,7 +283,8 @@ describe.skipIf(!nativeGpp && !wslGpp)('colour panel block writes on the host', 
   })
 
   it.each([['SPI', false], ['8-bit parallel', true]])('puts the preview\'s pixels on %s glass', (_, parallel) => {
-    const frame = runNative(parallel ? 'parallel' : 'spi', program(parallel))
+    const [changes, ...frame] = runNative(parallel ? 'parallel' : 'spi', program(parallel))
+    expect(changes, 'pixels that changed while repainting unchanged fields').toBe(0)
     expect(frame).toHaveLength(W * H)
     const wrong = frame.findIndex((value, i) => value !== preview[i])
     expect(wrong, wrong < 0 ? '' : `pixel (${wrong % W}, ${Math.floor(wrong / W)})`).toBe(-1)

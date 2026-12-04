@@ -321,7 +321,7 @@ describe('the loop', () => {
     expect(show).toContain('#define TFT_SCROLL_STEP_MS 300')
     expect(show).toContain('uint32_t scrollMs[TFT_SCROLL_SLOTS];')
     // It reads the name in place, so nothing is cut at the cache's length.
-    expect(show).toMatch(/int k = \(offset \+ i\) % period;\s+if \(k < len\) _tftGlyph\(/)
+    expect(show).toContain('_tftCell(p, x, y, w, h, at, text, capacity, offset, period, scale, color, background);')
   })
 
   it('scrolls a fixture name only when it is too long for its row', () => {
@@ -423,17 +423,41 @@ describe('the loop', () => {
       expect(start, name).toBeGreaterThan(-1)
       return source.slice(start, source.indexOf('\n}\n', start))
     }
-    // One window per glyph, never one fill per lit pixel.
-    const glyph = body('_tftGlyph')
-    expect(glyph).not.toContain('_tftFillRect')
-    expect(glyph.match(/_tftPixelsBegin\(/g)).toHaveLength(1)
-    expect(glyph).toContain('? color : background')
-    expect(glyph).toContain('_tftWriteBytes(p, block, used);')
+    // One window per text cell, never one fill per lit pixel.
+    const cell = body('_tftCell')
+    expect(cell).not.toContain('_tftFillRect')
+    expect(cell.match(/_tftPixelsBegin\(/g)).toHaveLength(1)
+    expect(cell).toContain('lit ? color : background')
+    expect(cell).toContain('_tftWriteBytes(p, block, used);')
     const run = body('_tftRun')
     expect(run).not.toContain('_tftWrite8')
     expect(run).toContain('_tftWriteBytes(p, block, pixels * 2);')
     // The SPI block write folds to writeBytes on the ESP cores.
     expect(source).toContain('#if defined(ESP32) || defined(ESP8266)\n  SPI.writeBytes(data, count);')
+  })
+
+  /*
+   * Erasing a cell and then drawing over it left the cell blank between the
+   * two writes, and the panel's scan caught that blank as flicker on every
+   * repaint, changed or not. Each pixel now goes out once, in its final colour.
+   */
+  it('writes no pixel twice on a repaint, so text does not flicker', () => {
+    const profile = tftDisplayHelperProfile([emit({ layout: 'Show Status' }), emit({ layout: 'Fixed Transport' })])
+    const source = tftDisplayHelpersCpp(profile)
+    const body = (name: string) => {
+      const start = source.indexOf(`static void ${name}(`)
+      expect(start, name).toBeGreaterThan(-1)
+      return source.slice(start, source.indexOf('\n}\n', start))
+    }
+    // A field and a scrolling name paint their whole cell in one pass, no fill first.
+    for (const name of ['_tftField', '_tftName']) {
+      expect(body(name), name).not.toContain('_tftFillRect')
+      expect(body(name), name).toContain('_tftCell(')
+    }
+    // A button's face is filled around its label, never under it.
+    const buttons = fixedTransport.split('\n').filter((line) => /_tftFillRect|_tftFillAround/.test(line))
+    expect(buttons.some((line) => line.includes('_tftFillAround('))).toBe(true)
+    expect(buttons.filter((line) => line.includes('_tftFillRect('))).toEqual([])
   })
 
   it('keeps the parallel arm out of an SPI-only build', () => {

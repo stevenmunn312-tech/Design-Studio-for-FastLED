@@ -141,7 +141,7 @@ export function generateTouchCalibrationSketch(target: TouchCalibrationSketchTar
     tftDisplayHelpersCpp({
       textSlots: 0, valueSlots: 0, scrollSlots: 0,
       spi: true, parallel: false,
-      rect: true, bar: false, whole: false, time: false, picture: false,
+      rect: true, around: false, bar: false, whole: false, time: false, picture: false,
     }),
     TFT_TOUCH_CPP_HELPERS,
     '',
@@ -164,12 +164,15 @@ export function generateTouchCalibrationSketch(target: TouchCalibrationSketchTar
     '  _tftBacklight(_calPanel, true);',
     ...corners.flatMap(([x, y, label]) => [
       `  _tftRect(_calPanel, ${x}, ${y}, ${TARGET}, ${TARGET}, TFT_C_ACCENT);`,
-      `  _tftText(_calPanel, ${x + digitX}, ${y + digitY}, "${label}", TFT_C_TEXT, TFT_C_BG, ${digitScale});`,
+      // A field the size of its text: the cell is painted in one pass.
+      `  _tftField(_calPanel, ${x + digitX}, ${y + digitY}, ${textWidth(label, digitScale)}, ${FONT_H * digitScale}, `
+        + `${digitScale}, TFT_ALIGN_LEFT, "${label}", TFT_C_TEXT, TFT_C_BG);`,
     ]),
     ...lines.map((line, index) => {
       const y = middle - Math.round((lines.length * lineHeight) / 2) + index * lineHeight
-      return `  _tftText(_calPanel, ${Math.round((size.width - textWidth(line, messageScale)) / 2)}, `
-        + `${y}, "${line}", TFT_C_DIM, TFT_C_BG, ${messageScale});`
+      return `  _tftField(_calPanel, ${Math.round((size.width - textWidth(line, messageScale)) / 2)}, `
+        + `${y}, ${textWidth(line, messageScale)}, ${FONT_H * messageScale}, ${messageScale}, TFT_ALIGN_LEFT, `
+        + `"${line}", TFT_C_DIM, TFT_C_BG);`
     }),
     '}',
     '',

@@ -272,15 +272,23 @@ share link, migrating it where a shape has changed.
   shared; only a node's main part was carried before.
 - Power cover across supplies at different voltages is compared as power. It
   used to add their amps, and ignored supplies above the lowest LED voltage.
+- Text on a colour TFT fixed layout no longer flickers. Every repaint, even of
+  text that had not changed, cleared the text's box and then drew the letters
+  over it, and the panel sometimes showed the empty box in between. Each box
+  is now drawn in one pass, every pixel in its final colour, and Fixed
+  Transport buttons and the picture frame are filled around their label and
+  picture rather than under them. Text that ran past the bottom of its box
+  now stops at the box's edge. Not yet checked on a panel.
 
 ### Changed
 
 - A colour TFT draws text and screen designs faster. A fixed layout sent each
   lit pixel of a letter as its own small fill, a byte at a time; it now sends
-  each letter as one block, and fills go out in blocks too. A screen design
-  sends each band LVGL draws as one block instead of a byte at a time, and an
-  SPI panel's build no longer carries the code for a parallel panel. What
-  the panel shows is the same. Not yet checked on a panel.
+  each line of text as one block, and fills go out in blocks too. A screen
+  design sends each band LVGL draws as one block instead of a byte at a time,
+  and an SPI panel's build no longer carries the code for a parallel panel.
+  What the panel shows is the same. On a CYD the Clock layout reads correctly
+  and runs at 60 frames a second, up from 55.
 - A show or Music Player draws each pattern straight into the LED buffer. Each
   pattern used to draw into a buffer of its own and copy it over every frame.
   Most shows now need one frame buffer less (768 bytes for a 16x16 panel) and

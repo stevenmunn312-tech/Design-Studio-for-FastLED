@@ -582,12 +582,9 @@ export function fitTftText(
  * generated C++ use, so the glyph set and spacing cannot drift between an LED
  * matrix, an OLED and a colour panel.
  *
- * With a `background`, each glyph's whole cell is painted first, the unlit
- * pixels in that colour: the firmware sends a glyph as one block that way
- * (`_tftGlyph`), not as a fill per lit pixel. A field passes the colour it has
- * just erased its cell to, so the two rules draw the same pixels while every
- * glyph stays inside its field; the golden sheets hold that across the
- * catalogue.
+ * With a `clip`, nothing outside that rectangle is drawn. A field clips its
+ * text to itself, because the firmware paints a field's cell in one pass
+ * (`_tftCell`) and touches no pixel outside it.
  *
  * Returns the drawn width, spacing after the last glyph excluded.
  */
@@ -599,21 +596,26 @@ export function drawTftText(
   color: number,
   scale: TftTextScale = 1,
   font: BitmapFont = DISPLAY_FONT,
-  background: number | null = null,
+  clip: TftRect | null = null,
 ): number {
   const s = Math.max(1, Math.round(scale))
   const columns = textColumns(coerceGlyphs(text, font), font, TFT_LETTER_SPACING)
-  if (background !== null) {
-    const stride = font.w + TFT_LETTER_SPACING
-    for (let c = 0; c < columns.length; c += stride) {
-      fillTftRect(surface, x + (c * s), y, font.w * s, font.h * s, background)
+  const pixel = (px: number, py: number) => {
+    if (clip === null) {
+      fillTftRect(surface, px, py, s, s, color)
+      return
     }
+    const left = Math.max(px, clip.x)
+    const top = Math.max(py, clip.y)
+    const right = Math.min(px + s, clip.x + clip.w)
+    const bottom = Math.min(py + s, clip.y + clip.h)
+    fillTftRect(surface, left, top, right - left, bottom - top, color)
   }
   for (let c = 0; c < columns.length; c++) {
     const column = columns[c]
     if (column === 0) continue
     for (let r = 0; r < font.h; r++) {
-      if (column & (1 << r)) fillTftRect(surface, x + (c * s), y + (r * s), s, s, color)
+      if (column & (1 << r)) pixel(x + (c * s), y + (r * s))
     }
   }
   return Math.max(0, (columns.length - TFT_LETTER_SPACING) * s)
@@ -661,7 +663,7 @@ export function drawTftField(
   if (background !== null) fillTftRect(surface, field.x, field.y, field.w, field.h, background)
   const fitted = fitTftText(text, field.w, field.scale, font)
   if (fitted.length === 0) return
-  drawTftText(surface, tftFieldTextX(field, fitted, font), field.y, fitted, color, field.scale, font, background)
+  drawTftText(surface, tftFieldTextX(field, fitted, font), field.y, fitted, color, field.scale, font, field)
 }
 
 // ── Names longer than their row ─────────────────────────────────────────────
@@ -725,7 +727,7 @@ export function drawTftNameField(
   }
   const shown = tftScrollWindow(folded, capacity, tftScrollOffset(folded.length, capacity, shownMs))
   fillTftRect(surface, field.x, field.y, field.w, field.h, background)
-  drawTftText(surface, tftFieldTextX(field, shown, font), field.y, shown, color, field.scale, font, background)
+  drawTftText(surface, tftFieldTextX(field, shown, font), field.y, shown, color, field.scale, font, field)
 }
 
 // ── Widgets ─────────────────────────────────────────────────────────────────

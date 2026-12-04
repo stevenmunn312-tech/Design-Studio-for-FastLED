@@ -323,11 +323,14 @@ on a bench run, and the smaller items the same day.
   OLED flush drops from about 110 ms to about 30, and each sensor read by
   0.7 to 1.1 ms. Not done: the OLED still resends every page each second.
 - [x] **TFT text and LVGL flush in bulk SPI.** Done 2026-12-05, after Steve
-  asked for it. A glyph is one window and its whole cell in `_tftWriteBytes`
-  blocks, fills are blocks, and the LVGL flush reorders its band in place and
-  sends one block; an SPI screen design no longer carries the parallel arm.
-  Host test and goldens show the same pixels. Still to do: a CYD bench run to
-  see the text and a screen design draw correctly.
+  asked for it. A text field is one window and its whole cell in
+  `_tftWriteBytes` blocks, fills are blocks, and the LVGL flush reorders its
+  band in place and sends one block; an SPI screen design no longer carries
+  the parallel arm. Host test and goldens show the same pixels. The CYD ran
+  cyd-run1 at 60 fps and the text read cleanly, but some text flickered: every
+  repaint erased a field and then drew it. Fixed the same day by painting each
+  field in one pass. Still to do: a CYD run to confirm the flicker is gone, and
+  a screen design on the CYD.
 - [x] `TftPanel::scratch` was unused: 64 bytes of RAM a panel, removed.
 - [x] **Microphone detectors on demand.** Beat, bass, mid, treble and BPM were
   always registered and polled, so FastLED ran analysers nothing read. A

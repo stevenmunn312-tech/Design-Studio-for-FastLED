@@ -431,7 +431,9 @@ describe('a name longer than its row', () => {
     const expected = (text: string) => {
       const surface = createTftSurface(128, 24)
       fillTftRect(surface, row.x, row.y, row.w, row.h, 0x0000)
-      drawTftText(surface, tftFieldTextX(row, text), row.y, text, 0xffff, row.scale)
+      // Clipped to the row, as the firmware's one-pass cell is: the row is
+      // shorter than a scale-2 glyph, so a descender stops at its edge.
+      drawTftText(surface, tftFieldTextX(row, text), row.y, text, 0xffff, row.scale, DISPLAY_FONT, row)
       return surface
     }
     expect(draw(name).data).toEqual(expected('Nightdrive').data)
