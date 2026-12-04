@@ -341,9 +341,10 @@ on a bench run, and the smaller items the same day.
     written at once; one turning back waits until it is over 16 counts away
     or has held 100 ms, so a knob's flicker stops rewriting the chip. Host
     test only; not on a bench.
-  - Half-resolution upscale stays in float. The integer form is identical
-    on even panel sides but not on odd ones, where it rounds a level-and-a-half
-    value up and the float rounds it down. Proof in
+  - Half-resolution upscale: the integer form is identical on even panel
+    sides but not on odd ones, where it rounds a level-and-a-half value up
+    and the float rounds it down. Even panels now upscale in integer
+    quarters; odd panels keep float. Proof in
     `renderScaleUpscaleNative.test.ts`.
   - A show's or player's pattern draws its last node straight into `leds`:
     no copy per pattern per frame, and in most shows one pooled frame

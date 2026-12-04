@@ -3,12 +3,13 @@
 // the preview's `routeFrame` (pixel centres aligned, edges clamped), so both
 // sample the same source pixels with the same weights.
 //
-// The upscale stays in float on purpose. An integer form (weights over twice
-// the panel side, rounded half up) gives the same bytes on every even panel
-// side, where the weights are quarters, but not on an odd side: there the
-// exact value can be a whole level and a half, the float lands just under it
-// and rounds down, and the two differ by one level. Switching would change
-// what odd panels show. `renderScaleUpscaleNative.test.ts` holds the proof.
+// An even panel side is exactly twice its render side, so every tap weight is
+// 0, 1/4 or 3/4 and the upscale runs in integers: quarter weights, a sum of at
+// most 16 x 255, rounded half up. That gives the same bytes as the float form
+// there. An odd side keeps the float form: its weights are fifths, sevenths
+// and so on, and where the exact value is a whole level and a half the float
+// lands just under it and rounds down, one level below an integer form.
+// `renderScaleUpscaleNative.test.ts` holds both proofs.
 
 export interface UpscaleEmit {
   /** The render buffer, `srcW` x `srcH`, row-major. */
@@ -24,6 +25,14 @@ export interface UpscaleEmit {
   /** Statement run on the finished `_c` before it is stored, or null. */
   post?: string | null
   indent?: string
+  /** Panel exactly twice the render on both axes: emit the integer form. */
+  quarter?: boolean
+}
+
+/** Whether a half-resolution upscale can use the integer quarter-weight form:
+ *  the panel is exactly twice the render on both axes. */
+export function upscaleIsQuarter(srcW: number, srcH: number, dstW: number, dstH: number): boolean {
+  return dstW === 2 * srcW && dstH === 2 * srcH
 }
 
 /**
@@ -62,15 +71,25 @@ export function positionReadCpp(e: {
 
 export function renderScaleUpscaleCpp(e: UpscaleEmit): string[] {
   const i = e.indent ?? '  '
-  const mix = (ch: 'r' | 'g' | 'b') =>
-    `(uint8_t)lroundf((_a.${ch} * (1.0f - _fx) + _b.${ch} * _fx) * (1.0f - _fy) + (_c0.${ch} * (1.0f - _fx) + _d.${ch} * _fx) * _fy)`
+  // Quarter form: the tap is s = (2 * x - 1) / 4, so 4s is an integer, its
+  // high bits the source pixel and its low two the weight in quarters.
+  const tap = (v: string, src: string, dst: string, axis: 'x' | 'y') => (e.quarter
+    ? [
+      `int _s${axis}4 = constrain(2 * _${axis} - 1, 0, 4 * (${src} - 1));`,
+      `int _${axis}0 = _s${axis}4 >> 2, _${axis}1 = min(_${axis}0 + 1, (int)(${src}) - 1), _f${axis} = _s${axis}4 & 3;`,
+    ]
+    : [
+      `float _s${axis} = constrain((_${axis} + 0.5f) * ${src} / ${dst} - 0.5f, 0.0f, (float)(${src} - 1));`,
+      `int _${axis}0 = (int)_s${axis}, _${axis}1 = min(_${axis}0 + 1, (int)(${src}) - 1); float _f${axis} = _s${axis} - _${axis}0;`,
+    ]).map((line) => `${v}${line}`)
+  const mix = (ch: 'r' | 'g' | 'b') => e.quarter
+    ? `(uint8_t)(((_a.${ch} * (4 - _fx) + _b.${ch} * _fx) * (4 - _fy) + (_c0.${ch} * (4 - _fx) + _d.${ch} * _fx) * _fy + 8) >> 4)`
+    : `(uint8_t)lroundf((_a.${ch} * (1.0f - _fx) + _b.${ch} * _fx) * (1.0f - _fy) + (_c0.${ch} * (1.0f - _fx) + _d.${ch} * _fx) * _fy)`
   return [
     `${i}for (int _y = 0; _y < ${e.dstH}; _y++) {`,
-    `${i}  float _sy = constrain((_y + 0.5f) * ${e.srcH} / ${e.dstH} - 0.5f, 0.0f, (float)(${e.srcH} - 1));`,
-    `${i}  int _y0 = (int)_sy, _y1 = min(_y0 + 1, (int)(${e.srcH}) - 1); float _fy = _sy - _y0;`,
+    ...tap(`${i}  `, e.srcH, e.dstH, 'y'),
     `${i}  for (int _x = 0; _x < ${e.dstW}; _x++) {`,
-    `${i}    float _sx = constrain((_x + 0.5f) * ${e.srcW} / ${e.dstW} - 0.5f, 0.0f, (float)(${e.srcW} - 1));`,
-    `${i}    int _x0 = (int)_sx, _x1 = min(_x0 + 1, (int)(${e.srcW}) - 1); float _fx = _sx - _x0;`,
+    ...tap(`${i}    `, e.srcW, e.dstW, 'x'),
     `${i}    CRGB _a = ${e.src}[_y0 * ${e.srcW} + _x0], _b = ${e.src}[_y0 * ${e.srcW} + _x1];`,
     `${i}    CRGB _c0 = ${e.src}[_y1 * ${e.srcW} + _x0], _d = ${e.src}[_y1 * ${e.srcW} + _x1];`,
     `${i}    CRGB _c(${mix('r')}, ${mix('g')}, ${mix('b')});`,

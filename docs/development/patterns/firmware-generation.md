@@ -248,11 +248,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   than renaming it to `leds`, because a Code node declares a local `leds`
   from its buffer's name. The post-chain does not alias: it reads `leds`.
   `patternAllocations` prices the alias with the same rule.
-- The half-resolution upscale stays in float. An integer form is identical on
-  even panel sides, where the weights are quarters, but on odd sides the
-  exact value can be a whole level and a half, which the float rounds down.
-  `renderScaleUpscaleNative.test.ts` runs every width to 64 and every colour
-  pair; a one-off scan of all four-colour cases at every even-side weight
+- The half-resolution upscale runs in integer quarters when the panel is
+  exactly twice the render on both axes (every even panel), and in float
+  otherwise (`upscaleIsQuarter`). The two give the same bytes on even sides.
+  On an odd side an integer form would differ: the exact value can be a whole
+  level and a half, which the float rounds down, so odd panels keep float to
+  show what they always showed. `renderScaleUpscaleNative.test.ts` holds both
+  proofs; a one-off scan of all four-colour cases at every even-side weight
   pair (38.6 billion) found no difference.
 - The Arduino preprocessor hoists a prototype of every function that returns
   `CRGB` to a point above `#include <FastLED.h>` unless an explicit prototype

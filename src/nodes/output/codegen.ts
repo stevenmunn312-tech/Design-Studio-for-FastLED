@@ -30,7 +30,8 @@ import {
 import {
   hub75OutputRuntimeCpp, ledOutputGammaExpr, ledOutputGammaPixelCpp, ledOutputRuntimeCpp,
 } from '../../codegen/output/ledOutputRuntimeCpp'
-import { renderScaleUpscaleCpp } from '../../codegen/output/renderScaleCpp'
+import { renderScaleUpscaleCpp, upscaleIsQuarter } from '../../codegen/output/renderScaleCpp'
+import { halfDim } from '../../state/output/renderScale'
 import { SHAPE_COUNT_MACRO, shapeCopyCpp, shapeTableName } from '../../codegen/output/shapeMapCpp'
 import { playerControlsServiceCpp, designControlBundleEmit, ledOutputLatchCpp } from '../../codegen/player/playerControlsCpp'
 import { normalizeButtonEdgeSettings } from '../../state/player/transportBridge'
@@ -923,7 +924,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     for (const line of segmentDisplaySetupCpp(emit)) setupLines.push(line)
     for (const line of segmentDisplayLoopCpp(emit)) ln(line)
   },
-  MatrixOutput({ node, id, ln, srcBuf, outputRuntimeEmit, incoming, nodeMap, isMirrorOf, multipleOutputs, nativeMultiRender, hw, isHub75, hub75Hw, xyTable, ss, rs, shape, physLeds, outputConfigs, aliasedTerminalId, pressButton, stereoVuMeters, playerControlNodes, ledLatchOutputs }) {
+  MatrixOutput({ node, id, ln, srcBuf, outputRuntimeEmit, incoming, nodeMap, isMirrorOf, multipleOutputs, nativeMultiRender, width, height, hw, isHub75, hub75Hw, xyTable, ss, rs, shape, physLeds, outputConfigs, aliasedTerminalId, pressButton, stereoVuMeters, playerControlNodes, ledLatchOutputs }) {
     const mirrorOf = isMirrorOf(node)
     if (mirrorOf) {
       const leader = nodeMap.get(mirrorOf)
@@ -999,6 +1000,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
         for (const line of renderScaleUpscaleCpp({
           src, srcW: 'WIDTH', srcH: 'HEIGHT', dstW: String(route.width), dstH: String(route.height),
           leds, dstIndex: xy, post,
+          quarter: upscaleIsQuarter(route.renderWidth, route.renderHeight, route.width, route.height),
         })) ln(line)
       } else if (route.routeMode === 'native' && route.supersample > 1) {
         const ssFactor = route.supersample
@@ -1046,6 +1048,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       for (const line of renderScaleUpscaleCpp({
         src, srcW: 'WIDTH', srcH: 'HEIGHT', dstW: 'PANEL_W', dstH: 'PANEL_H',
         leds: 'leds', dstIndex: xyTable ? 'XY(_x, _y)' : '_y * PANEL_W + _x',
+        quarter: upscaleIsQuarter(halfDim(width), halfDim(height), width, height),
       })) ln(line)
     } else if (ss) {
       // Average each SS×SS block of the render buffer into one physical LED.

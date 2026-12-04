@@ -293,6 +293,11 @@ share link, migrating it where a shape has changed.
   tenth of a second. Not yet checked on a board.
 - The INA219 and INA226 power monitors share one register read, so a sketch
   with both carries it once.
+- A half-resolution panel with an even width and height upscales in whole
+  numbers instead of floating point, so a board without a floating-point
+  unit no longer emulates it there. The LEDs show exactly the same colours.
+  A panel with an odd side keeps the floating-point upscale. Not yet run on
+  a board.
 
 ## [1.0.5] - 2026-12-01
 

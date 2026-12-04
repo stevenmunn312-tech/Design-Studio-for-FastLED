@@ -371,6 +371,19 @@ describe('generateCpp', () => {
     expect(cpp).toContain('for (int _y = 0; _y < PANEL_H; _y++) {')
     expect(cpp).toContain('leds[_y * PANEL_W + _x] = _c;')
     expect(cpp).not.toContain('#define SS ')
+    // An odd side keeps the float upscale.
+    expect(cpp).toContain('lroundf(')
+    expect(cpp).not.toContain('_sx4')
+  })
+
+  it('upscales an even half-resolution panel in integer quarters', () => {
+    const out = node('out', 'MatrixOutput', 'output', { form: 'matrix', width: 16, height: 10, renderResolution: 'Half' })
+    const sc = node('sc', 'SolidColor', 'pattern', {})
+    const cpp = generateCpp([sc, out], [edge('e1', 'sc', 'out', 'frame', 'frame')])
+    expect(cpp).toContain('#define WIDTH    8')
+    expect(cpp).toContain('int _sx4 = constrain(2 * _x - 1, 0, 4 * (WIDTH - 1));')
+    expect(cpp).toContain('int _sy4 = constrain(2 * _y - 1, 0, 4 * (HEIGHT - 1));')
+    expect(cpp).not.toContain('float _sx')
   })
 
   // One Render resolution select replaced a Supersample switch and a Render
