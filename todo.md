@@ -1,4 +1,4 @@
-# Shipping v1.0.5
+# Shipping v1.1.0
 
 v1.0.0 and v1.0.1 were tagged on 2026-11-22, v1.0.2 on 2026-11-26 and v1.0.3 on
 2026-11-28, and none was published; v1.0.4 (2026-11-28) replaces them. Only the steps that ship v1.0.4 are here; tick a step when its outcome is recorded where it belongs, and empty
@@ -119,11 +119,11 @@ Out of scope for 1.0.5: APA102/SK9822 clocked strips, analog microphones
   replaces it soon. The Store keeps 1.0.4 and moves straight to the next
   tagged release ([Microsoft Store](docs/release/microsoft-store.md#submit)).
 
-## Next release: part types the library cannot reach yet
+## v1.1.0: part types the library could not reach
 
-Found 2026-12-01 while planning a library batch. Not scheduled: Steve does not
-want another release yet. Meanwhile the library adds parts of types that are
-already open.
+Found 2026-12-01 while planning a library batch, and released as 1.1.0 on
+Steve's request of 2026-12-05 ("make the releases on github"). The plan is in
+[library widening release](docs/plans/library-widening-release.md).
 
 - [x] `PotInput` and `ButtonBank` are part types
   (`src/build/parts/partTypes.ts`), with `potentiometer` and `button` blocks.
@@ -148,8 +148,18 @@ already open.
 - [x] A Trig/Echo distance sensor gets the Echo divider only when its
   `echoVolts` is above 3.6 (`distanceEchoNeedsDivider`). Also format 2.
   SparkFun's 3.3 V HC-SR04 (SEN-24049) was published on 2026-12-05.
-- [ ] The rest of the release is planned in
-  [library widening release](docs/plans/library-widening-release.md).
+- [x] Build Diagram and preview check of the new library parts through the
+  Hardware shelf on the dev preview, no compiles (2026-12-05): a 24 V COB strip
+  on an LRS-150-24 with an LM2596, a three-row button bank, a panel and a slide
+  pot, and buttons on an MCP23017 and a PCF8574. It found and fixed one switch
+  drawn for every Button row, overprinted supply and ground symbols, the level
+  shifter's pin labels, and a downloaded part lost to the shelf search.
+- [x] Changelog, version 1.1.0.
+- [ ] Tag `v1.1.0`, build the packages with the Desktop Packages workflow
+  (Steve's request, 2026-12-05), WACK on the MSIX.
+- [ ] Publish: GitHub release, website links. The Microsoft Store submission
+  waits for Steve.
+- Not run for 1.1.0: any compile (Steve, 2026-12-05: "no compiles").
 
 ## Halted 2026-11-23: release blocker
 

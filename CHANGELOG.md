@@ -9,6 +9,13 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
+The parts library reaches new kinds of hardware: push buttons, potentiometers,
+GPIO and ADC expanders, I2C multiplexers, more clock modules and sensors, and
+24 V LEDs on a rail of their own, with a DMX Fixture node for lights. Every
+hardware addition is experimental until a bench run is recorded for it.
+
 ### Added
 
 - An SK6812 RGBW LED output has a White LED setting under Rendering. It

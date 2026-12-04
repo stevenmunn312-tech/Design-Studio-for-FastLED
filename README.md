@@ -4,7 +4,7 @@
 
 Design Studio for FastLED is a live, node-based creative environment for LED strings, matrices, rings, corkscrew installations, and tiled panels. Connect patterns, palettes, signals, effects, audio analysis, and hardware output; watch the result move instantly; then generate or upload the same design as FastLED C++.
 
-**Version 1.0 · 237 modules · included patterns · Windows, macOS, and Linux packaging · MIT core**
+**Version 1.1 · 237 modules · included patterns · Windows, macOS, and Linux packaging · MIT core**
 
 [Releases](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases) · [Run from source](#run-from-source) · [Help test hardware](#help-test-hardware)
 
