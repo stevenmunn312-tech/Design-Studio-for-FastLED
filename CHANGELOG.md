@@ -219,6 +219,10 @@ share link, migrating it where a shape has changed.
   under its own heading, such as Power › Supplies, in category order. After a
   download the shelf scrolls to the part's new card and marks it for a few
   seconds, instead of the row just disappearing.
+- The Hardware shelf no longer says the online parts library is unavailable
+  on a fresh install when the shelf opens twice before the first download of
+  the list finishes. Every opening now waits for that one download, and a
+  failed one is tried again the next time the shelf opens.
 - Animations on a board that runs for days stay smooth. The sketch's
   animation time counted seconds since power-on in a `float`, which steps in
   8 ms quanta after a day, 16 ms after two days and an eighth of a second

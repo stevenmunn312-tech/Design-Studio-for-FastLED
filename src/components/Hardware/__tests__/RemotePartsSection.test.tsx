@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import RemotePartsSection from '../RemotePartsSection'
 import HardwarePartsShelf from '../HardwarePartsShelf'
@@ -191,6 +192,14 @@ describe('HardwarePartsShelf search', () => {
     expect(headings.map((heading) => heading.textContent)).toEqual(['Supplies', 'Switching › Contactors'])
     const precedes = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(precedes(headings[0], download) && precedes(download, headings[1])).toBe(true)
+  })
+
+  it('loads the index under StrictMode, where the shelf mounts twice on a fresh install', async () => {
+    useUiStore.getState().setHardwareShelfCategory('power')
+    hostIndex(host, [{ partId: 'sig-supply', revision: 1, body: manifest('sig-supply', 1, { categories: ['power-supplies'] }), label: 'Sig 24 V supply', categories: ['power-supplies'] }])
+    resetPartsLibraryForTests(library())
+    render(<StrictMode><HardwarePartsShelf categories={[{ id: 'power', label: 'Power', hint: 'Supplies', items: [] }]} targetNodeType={null} onTargetHandled={vi.fn()} /></StrictMode>)
+    expect(await screen.findByRole('button', { name: 'Download Sig 24 V supply' })).toBeTruthy()
   })
 
   it('points at the card a download adds, so the part does not seem to vanish', async () => {

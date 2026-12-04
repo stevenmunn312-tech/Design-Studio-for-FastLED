@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { getPartsLibrary, type PartsLibrary } from '../../build/parts/partsLibrary'
-import { buildCategoryTree, type CategoryTree, type PartsIndex } from '../../build/parts/remote'
+import { buildCategoryTree, type CategoryTree, type IndexLoadResult, type PartsIndex } from '../../build/parts/remote'
 import { adoptIndexCategories } from './shelfGrouping'
 
 export type RemotePartsState =
@@ -14,8 +14,28 @@ export type RemotePartsState =
   | { status: 'ready'; index: PartsIndex; tree: CategoryTree; offline: boolean }
   | { status: 'unavailable'; reason: 'offline' | 'needs-newer-app' | 'cannot-verify' | 'invalid' }
 
-/** Libraries whose index this session has already refreshed from the network. */
-const refreshed = new WeakSet<PartsLibrary>()
+/**
+ * Each library's one network refresh this session, shared by every mount. A
+ * second mount while the first is still loading (React's StrictMode, or a
+ * quick tab switch on a fresh install) waits for it instead of reading an
+ * empty cache. A failed refresh is forgotten, so the next mount tries again.
+ */
+const sessionLoads = new WeakMap<PartsLibrary, Promise<IndexLoadResult>>()
+
+function sessionIndex(library: PartsLibrary): Promise<IndexLoadResult> {
+  let load = sessionLoads.get(library)
+  if (!load) {
+    load = library.loadIndex({ refresh: true })
+    sessionLoads.set(library, load)
+    const settled = load
+    void settled.then((result) => {
+      if (!result.ok && sessionLoads.get(library) === settled) sessionLoads.delete(library)
+    }, () => {
+      if (sessionLoads.get(library) === settled) sessionLoads.delete(library)
+    })
+  }
+  return load
+}
 
 export function useRemoteParts(library: PartsLibrary = getPartsLibrary()): RemotePartsState {
   const [state, setState] = useState<RemotePartsState>(
@@ -25,9 +45,7 @@ export function useRemoteParts(library: PartsLibrary = getPartsLibrary()): Remot
   useEffect(() => {
     if (!library.configured) return
     let cancelled = false
-    const refresh = !refreshed.has(library)
-    refreshed.add(library)
-    void library.loadIndex({ refresh }).then((result) => {
+    void sessionIndex(library).then((result) => {
       if (cancelled) return
       if (result.ok) {
         adoptIndexCategories(result.index.categories)
