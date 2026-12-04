@@ -278,7 +278,7 @@ share link, migrating it where a shape has changed.
   is now drawn in one pass, every pixel in its final colour, and Fixed
   Transport buttons and the picture frame are filled around their label and
   picture rather than under them. Text that ran past the bottom of its box
-  now stops at the box's edge. Not yet checked on a panel.
+  now stops at the box's edge. Checked on a CYD: no flicker.
 
 ### Changed
 

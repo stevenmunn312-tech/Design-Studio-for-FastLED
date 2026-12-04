@@ -303,8 +303,8 @@ is called fixed. The animation clock is left as it is, your decision.
 Four were done on 2026-11-26 ([changelog](CHANGELOG.md)); the byte figures
 below them are compiled, the time figures are still estimates and no frame
 rate was measured. Two more followed later that day: the I2C speed and the
-microphone detectors. TFT and LVGL bulk SPI followed on 2026-12-05, waiting
-on a bench run, and the smaller items the same day.
+microphone detectors. TFT and LVGL bulk SPI followed on 2026-12-05, benched
+on the CYD for the fixed layout, and the smaller items the same day.
 
 - [x] **Output gamma as a baked table.** Default gamma 2.2 ran a fixed-point
   `pow` three times per LED per frame. Now a 256-byte table built at
@@ -329,8 +329,9 @@ on a bench run, and the smaller items the same day.
   the parallel arm. Host test and goldens show the same pixels. The CYD ran
   cyd-run1 at 60 fps and the text read cleanly, but some text flickered: every
   repaint erased a field and then drew it. Fixed the same day by painting each
-  field in one pass. Still to do: a CYD run to confirm the flicker is gone, and
-  a screen design on the CYD.
+  field in one pass; Steve saw no flicker on the CYD at 636be719a (60 fps,
+  longest loop 12.2 ms, [bench notes](docs/development/testing/display-budget-bench.md)).
+  Still to do: a screen design on the CYD.
 - [x] `TftPanel::scratch` was unused: 64 bytes of RAM a panel, removed.
 - [x] **Microphone detectors on demand.** Beat, bass, mid, treble and BPM were
   always registered and polled, so FastLED ran analysers nothing read. A

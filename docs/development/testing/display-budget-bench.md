@@ -245,6 +245,29 @@ is the `classic-esp32-fixed` compile fixture at **31,396 bytes** of static RAM
 under Arduino CLI; a device figure far from that wants explaining before the
 later runs are trusted.
 
+**Rerun 2026-12-05, after bulk SPI and the one-pass field.** Same board on
+COM8, same `cyd-run1.ino` fixture, built at commit 636be719a. Text and fills now
+go out in `SPI.writeBytes` blocks, and each text field is painted in one pass
+instead of being erased and then drawn.
+
+| Measure | 2026-09-22 | 2026-12-05 |
+|---|---|---|
+| Frames/sec | 55.3–55.6 | **60.0** (60.9 in the first sample) |
+| Longest loop pass | 32.4–32.8 ms | **12.1–12.2 ms** (13.2 ms in the first sample) |
+| Flicker by eye | not recorded | **none** |
+
+```
+FLS_STAT uptime=6 heap=320732 minheap=293284 fps=60.0 loopmax=12.2 psram=0 psramtotal=0 renderms=10.5 sendms=1.7 top=1:0.14,2:0.05,3:0.01
+```
+
+The frame rate now sits at the 60 fps that the `FastLED.delay` pacing allows.
+The bulk SPI build at 628478c53 already ran at 60 fps with a 13.4 ms longest
+pass. On that build Steve saw the time, date and status lines flicker one or
+two at a time. The cause was the full repaint every 2 s, which erased every
+field before drawing it, changed or not. The panel showed that blank whenever
+its scan reached the field in time. On 636be719a Steve watched the panel and
+saw no flicker.
+
 ### 1b. Custom screen, with telemetry
 
 The run that answers HW-25. Run 0 proved a custom screen *links* on this board;
