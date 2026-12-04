@@ -15,7 +15,8 @@
 import { describe, it, expect } from 'vitest'
 import { tftDisplayHelpersCpp } from '../displays/tftDisplayCpp'
 import {
-  customDisplayPanelFromProps, customDisplayPanelHelpersCpp, customDisplayPanelSetupCpp,
+  customDisplayPanelFromProps, customDisplayPanelGlobalCpp, customDisplayPanelHelpersCpp,
+  customDisplayPanelSetupCpp,
 } from '../displays/customDisplayPanelCpp'
 
 const cpp = tftDisplayHelpersCpp()
@@ -37,9 +38,9 @@ const parallelEmit = customDisplayPanelFromProps('panel', {
 })
 const parallelPanel = customDisplayPanelHelpersCpp(parallelEmit)
 const parallelSetup = customDisplayPanelSetupCpp(parallelEmit).join('\n')
-const CD_PRIMITIVES = ['_cdTxnBegin_panel', '_cdTxnEnd_panel', '_cdWrite8_panel']
+const CD_PRIMITIVES = ['_cdTxnBegin_panel', '_cdTxnEnd_panel', '_cdWrite8_panel', '_cdWriteBytes_panel']
 
-/** The bodies of the four functions allowed to name SPI. */
+/** The four functions allowed to name SPI. */
 const PRIMITIVES = ['_tftTxnBegin', '_tftTxnEnd', '_tftWrite8', '_tftWriteBytes']
 
 /** Every emitted line, paired with the function it sits inside. */
@@ -55,9 +56,9 @@ function linesByFunction(source: string): { fn: string; line: string; n: number 
 }
 
 describe('the colour driver speaks through one bus abstraction', () => {
-  it('names SPI only inside the three bus primitives', () => {
+  it('names SPI only inside the four bus primitives', () => {
     const offenders = linesByFunction(cpp)
-      .filter(({ line }) => /\bSPI\.(transfer|beginTransaction|endTransaction)\b/.test(line))
+      .filter(({ line }) => /\bSPI\.(transfer|writeBytes|beginTransaction|endTransaction)\b/.test(line))
       .filter(({ fn }) => !PRIMITIVES.includes(fn))
       .map(({ fn, n }) => `${fn} (line ${n})`)
 
@@ -74,10 +75,20 @@ describe('the colour driver speaks through one bus abstraction', () => {
         .map(({ fn }) => fn)
         .filter((fn) => !PRIMITIVES.includes(fn)),
     )
-    // Command, command+data, colour run, and the picture's command byte.
-    expect(callers.size).toBeGreaterThanOrEqual(4)
-    for (const required of ['_tftCommand', '_tftCommandData', '_tftRun', '_tftPicture']) {
+    // Command, command+data, and the command byte that opens a pixel write.
+    expect(callers.size).toBeGreaterThanOrEqual(3)
+    for (const required of ['_tftCommand', '_tftCommandData', '_tftPixelsBegin']) {
       expect(callers, `${required} must write through _tftWrite8`).toContain(required)
+    }
+    // And every pixel writer sends its pixels through the block primitive.
+    const blockWriters = new Set(
+      linesByFunction(cpp)
+        .filter(({ line }) => /_tftWriteBytes\(/.test(line))
+        .map(({ fn }) => fn)
+        .filter((fn) => !PRIMITIVES.includes(fn)),
+    )
+    for (const required of ['_tftRun', '_tftGlyph', '_tftPicture']) {
+      expect(blockWriters, `${required} must write pixels through _tftWriteBytes`).toContain(required)
     }
   })
 
@@ -96,7 +107,7 @@ describe('the colour driver speaks through one bus abstraction', () => {
 
   it('holds the screen-design driver to the same rule', () => {
     const offenders = linesByFunction(parallelPanel)
-      .filter(({ line }) => /\bSPI\.(transfer|beginTransaction|endTransaction)\b/.test(line))
+      .filter(({ line }) => /\bSPI\.(transfer|writeBytes|beginTransaction|endTransaction)\b/.test(line))
       .filter(({ fn }) => !CD_PRIMITIVES.includes(fn))
       .map(({ fn, n }) => `${fn} (line ${n})`)
     expect(offenders, 'these bypass _cdWrite8_/_cdTxn*').toEqual([])
@@ -110,10 +121,11 @@ describe('the colour driver speaks through one bus abstraction', () => {
         .map(({ fn }) => fn)
         .filter((fn) => !CD_PRIMITIVES.includes(fn)),
     )
-    // Command, command+data, and the pixel flush.
+    // Command, command+data, and the pixel flush's command byte.
     for (const required of ['_cdPanelCmd_panel', '_cdPanelCmdData_panel', '_cdFlush_panel']) {
       expect(callers, `${required} must write through _cdWrite8_panel`).toContain(required)
     }
+    expect(parallelPanel).toContain('_cdWriteBytes_panel(px_map, bytes);')
   })
 
   it('starts no serial bus for a screen design on a parallel panel', () => {
@@ -122,7 +134,7 @@ describe('the colour driver speaks through one bus abstraction', () => {
     // data lines or absent from the board, which is a dead sketch rather than
     // just a dark screen.
     expect(parallelSetup).not.toContain('SPI.begin')
-    expect(parallelSetup).toContain('_cdPanel_panel.parallel = true;')
+    expect(parallelSetup).not.toContain('_spiBusBegin')
     expect(parallelSetup).toContain('_cdPanel_panel.wr = 10; _cdPanel_panel.rd = 11;')
     // Data low and WR high at rest, so the first strobe is a real edge, and RD
     // driven high so the controller never drives the bus back.
@@ -162,7 +174,19 @@ describe('the colour driver speaks through one bus abstraction', () => {
       partId: 'st7789v-xpt2046-touch-240x320',
     })).join('\n')
     expect(spi).toContain('_spiBusBegin(')
-    expect(spi).toContain('_cdPanel_panel.parallel = false;')
+    expect(spi).not.toContain('.parallel')
+  })
+
+  it('emits only the panel\'s own transport for a screen design', () => {
+    // The bus is known at generation, so neither panel carries the other's arm:
+    // an SPI build has no data-line strobe, and a parallel one no SPI call.
+    const spiEmit = customDisplayPanelFromProps('panel', { partId: 'st7789v-xpt2046-touch-240x320' })
+    const spi = [customDisplayPanelGlobalCpp(spiEmit), customDisplayPanelHelpersCpp(spiEmit)].join('\n')
+    expect(spi).not.toMatch(/\.parallel\b|\.d\[b\]|\.wr\b|uint8_t d\[8\]/)
+    expect(spi).toContain('static SPISettings _cdPanelSpi_panel(')
+    const parallel = [customDisplayPanelGlobalCpp(parallelEmit), parallelPanel].join('\n')
+    expect(parallel).not.toMatch(/\bSPI\.|SPISettings|\.parallel\b/)
+    expect(parallel).toContain('uint8_t d[8], wr, rd;')
   })
 
   it('holds RD high so the panel never drives the bus back', () => {

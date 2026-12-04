@@ -143,7 +143,7 @@ describe('the touch calibration sketch', () => {
    */
   it('sizes its own instruction to the glass', () => {
     const sketch = sketchFor(CYD)
-    const scales = [...sketch.matchAll(/"(?:TOUCH THE|NUMBERED BOX)", TFT_C_DIM, (\d+)\)/g)]
+    const scales = [...sketch.matchAll(/"(?:TOUCH THE|NUMBERED BOX)", TFT_C_DIM, TFT_C_BG, (\d+)\)/g)]
       .map((match) => Number(match[1]))
     expect(scales).toHaveLength(2)
     expect(scales[0]).toBeGreaterThan(1)

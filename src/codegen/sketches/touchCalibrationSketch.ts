@@ -164,12 +164,12 @@ export function generateTouchCalibrationSketch(target: TouchCalibrationSketchTar
     '  _tftBacklight(_calPanel, true);',
     ...corners.flatMap(([x, y, label]) => [
       `  _tftRect(_calPanel, ${x}, ${y}, ${TARGET}, ${TARGET}, TFT_C_ACCENT);`,
-      `  _tftText(_calPanel, ${x + digitX}, ${y + digitY}, "${label}", TFT_C_TEXT, ${digitScale});`,
+      `  _tftText(_calPanel, ${x + digitX}, ${y + digitY}, "${label}", TFT_C_TEXT, TFT_C_BG, ${digitScale});`,
     ]),
     ...lines.map((line, index) => {
       const y = middle - Math.round((lines.length * lineHeight) / 2) + index * lineHeight
       return `  _tftText(_calPanel, ${Math.round((size.width - textWidth(line, messageScale)) / 2)}, `
-        + `${y}, "${line}", TFT_C_DIM, ${messageScale});`
+        + `${y}, "${line}", TFT_C_DIM, TFT_C_BG, ${messageScale});`
     }),
     '}',
     '',

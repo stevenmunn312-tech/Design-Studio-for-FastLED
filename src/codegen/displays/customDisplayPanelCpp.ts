@@ -30,7 +30,7 @@ import { customDisplayId } from './customDisplayId'
 import { tftInitSequence } from './tftInitSequence'
 import { TELEMETRY_TOUCH_PRESS_CPP, telemetryTouchSampleCpp } from '../deviceTelemetryCpp'
 import { xptPointPinArgs, xptTouchSetupCpp } from './tftTouchCpp'
-import { SPI_BUS_CPP } from '../helpers/spiBusCpp'
+import { SPI_BUS_CPP, spiWriteBytesCpp } from '../helpers/spiBusCpp'
 
 export const CUSTOM_DISPLAY_PANEL_CPP_INCLUDES = '#include <SPI.h>'
 
@@ -164,17 +164,18 @@ function hex2(value: number): string {
 export function customDisplayPanelGlobalCpp(emit: CustomDisplayPanelEmit): string {
   const id = emit.id
   const bufPixels = customDisplayPanelBufferPixels(emit.controller, emit.rotation)
+  // Each panel carries only its own bus. The transport is known here, so an
+  // SPI panel holds no data lines and a parallel one no SPI settings.
   const lines = [
     // Guarded, so one copy survives however many panels and SPI clients carry it.
     ...(emit.parallel ? [] : [SPI_BUS_CPP]),
     `struct CustomDisplayPanel_${id} {`,
-    `  uint8_t cs, dc, rst, sck, mosi, bl;`,
+    emit.parallel ? `  uint8_t cs, dc, rst, bl;` : `  uint8_t cs, dc, rst, sck, mosi, bl;`,
     `  uint16_t colStart, rowStart;`,
-    `  bool parallel;`,
-    `  uint8_t d[8], wr, rd;`,
+    ...(emit.parallel ? [`  uint8_t d[8], wr, rd;`] : []),
     `};`,
     `static CustomDisplayPanel_${id} _cdPanel_${id};`,
-    `static SPISettings _cdPanelSpi_${id}(40000000, MSBFIRST, SPI_MODE0);`,
+    ...(emit.parallel ? [] : [`static SPISettings _cdPanelSpi_${id}(40000000, MSBFIRST, SPI_MODE0);`]),
     `static lv_display_t *_cdDisp_${id} = nullptr;`,
     `static uint8_t _cdPanelBuf_${id}[${bufPixels} * 2];`,
     // File scope, not a loop local: touch sampling and widget-output snapshots
@@ -191,29 +192,35 @@ export function customDisplayPanelGlobalCpp(emit: CustomDisplayPanelEmit): strin
   return lines.join('\n')
 }
 
-/** ST7789 command/data primitives, one pair of static functions per panel
+/** ST7789 command/data primitives, one set of static functions per panel
  * rather than shared with tftDisplayCpp.ts's — the two drivers never draw the
  * same physical panel, and sharing state across two independently-pinned
- * SPISettings would only add a coupling neither side needs. */
+ * SPISettings would only add a coupling neither side needs.
+ *
+ * Only the panel's own transport is emitted. The bus is known at generation,
+ * so an SPI panel carries no parallel strobe and a parallel one no SPI call. */
 function panelBusCpp(emit: CustomDisplayPanelEmit): string {
   const id = emit.id
-  return `static inline void _cdTxnBegin_${id}() {
-  if (!_cdPanel_${id}.parallel) SPI.beginTransaction(_cdPanelSpi_${id});
-}
-static inline void _cdTxnEnd_${id}() {
-  if (!_cdPanel_${id}.parallel) SPI.endTransaction();
-}
+  const primitives = emit.parallel
+    ? `static inline void _cdTxnBegin_${id}() {}
+static inline void _cdTxnEnd_${id}() {}
 static inline void _cdWrite8_${id}(uint8_t value) {
-  if (_cdPanel_${id}.parallel) {
-    for (uint8_t b = 0; b < 8; b++) digitalWrite(_cdPanel_${id}.d[b], (value >> b) & 1);
-    // The controller latches on WR's rising edge, so the low pulse comes first
-    // and the line is left high ready for the next byte.
-    digitalWrite(_cdPanel_${id}.wr, LOW);
-    digitalWrite(_cdPanel_${id}.wr, HIGH);
-  } else {
-    SPI.transfer(value);
-  }
+  for (uint8_t b = 0; b < 8; b++) digitalWrite(_cdPanel_${id}.d[b], (value >> b) & 1);
+  // The controller latches on WR's rising edge, so the low pulse comes first
+  // and the line is left high ready for the next byte.
+  digitalWrite(_cdPanel_${id}.wr, LOW);
+  digitalWrite(_cdPanel_${id}.wr, HIGH);
 }
+static inline void _cdWriteBytes_${id}(const uint8_t *data, uint32_t count) {
+  for (uint32_t i = 0; i < count; i++) _cdWrite8_${id}(data[i]);
+}`
+    : `static inline void _cdTxnBegin_${id}() { SPI.beginTransaction(_cdPanelSpi_${id}); }
+static inline void _cdTxnEnd_${id}() { SPI.endTransaction(); }
+static inline void _cdWrite8_${id}(uint8_t value) { SPI.transfer(value); }
+static inline void _cdWriteBytes_${id}(const uint8_t *data, uint32_t count) {
+${spiWriteBytesCpp('data', 'count')}
+}`
+  return `${primitives}
 static void _cdPanelCmd_${id}(uint8_t value) {
   _cdTxnBegin_${id}();
   digitalWrite(_cdPanel_${id}.dc, LOW);
@@ -246,33 +253,34 @@ static void _cdPanelWindow_${id}(int32_t x, int32_t y, int32_t w, int32_t h) {
 
 /** The flush callback LVGL calls with a finished band of pixels.
  *
- * `SPI.transfer16` sends its argument's bits MSB-first regardless of the
- * host's own byte order, matching what the ST7789 expects over the wire — the
- * same big-endian byte pair tftDisplayCpp.ts's `_tftRun` writes by hand for a
- * solid fill. Reading `px_map` through a `uint16_t*` likewise recovers each
- * pixel's logical RGB565 value regardless of host endianness, so there is no
- * dependency on how LVGL happened to lay the buffer out in memory.
+ * LVGL renders RGB565 in the host's byte order; the controller reads each
+ * pixel high byte first, whichever bus it is on. The band is put into wire
+ * order in place and then sent as one block, rather than a byte per transfer.
+ * Rewriting `px_map` is allowed: the buffer is the driver's until
+ * `lv_display_flush_ready`, and LVGL renders the next band from scratch (its
+ * own `lv_draw_sw_rgb565_swap` exists for exactly this). Each pixel is read
+ * whole with `memcpy`, so the order comes out right on a host of either
+ * endianness and the buffer needs no 16-bit alignment.
  */
 function panelFlushCpp(emit: CustomDisplayPanelEmit): string {
   const id = emit.id
   return `static void _cdFlush_${id}(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
   int32_t w = area->x2 - area->x1 + 1;
   int32_t h = area->y2 - area->y1 + 1;
+  uint32_t bytes = (uint32_t)w * (uint32_t)h * 2;
+  for (uint32_t i = 0; i < bytes; i += 2) {
+    uint16_t pixel;
+    memcpy(&pixel, px_map + i, 2);
+    px_map[i] = (uint8_t)(pixel >> 8);
+    px_map[i + 1] = (uint8_t)(pixel & 0xFF);
+  }
   _cdPanelWindow_${id}(area->x1, area->y1, w, h);
-  uint32_t count = (uint32_t)w * (uint32_t)h;
-  const uint16_t *pixels = (const uint16_t *)px_map;
   _cdTxnBegin_${id}();
   digitalWrite(_cdPanel_${id}.dc, LOW);
   digitalWrite(_cdPanel_${id}.cs, LOW);
   _cdWrite8_${id}((uint8_t)0x2C);
   digitalWrite(_cdPanel_${id}.dc, HIGH);
-  // High byte first: the order the controller reads a pixel in, and what the
-  // serial path sent as one 16-bit word. A transport changes how a byte
-  // leaves, never the order the panel expects them in.
-  for (uint32_t i = 0; i < count; i++) {
-    _cdWrite8_${id}((uint8_t)(pixels[i] >> 8));
-    _cdWrite8_${id}((uint8_t)pixels[i]);
-  }
+  _cdWriteBytes_${id}(px_map, bytes);
   digitalWrite(_cdPanel_${id}.cs, HIGH);
   _cdTxnEnd_${id}();
   lv_display_flush_ready(disp);
@@ -364,9 +372,10 @@ export function customDisplayPanelSetupCpp(emit: CustomDisplayPanelEmit): string
   const madctl = tftMadctl(emit.controller, emit.rotation)
   const lines = [
     `  _cdPanel_${id}.cs = ${emit.csPin}; _cdPanel_${id}.dc = ${emit.dcPin}; _cdPanel_${id}.rst = ${emit.resetPin};`,
-    `  _cdPanel_${id}.sck = ${emit.sckPin}; _cdPanel_${id}.mosi = ${emit.mosiPin}; _cdPanel_${id}.bl = ${emit.backlightPin};`,
+    ...(emit.parallel
+      ? [`  _cdPanel_${id}.bl = ${emit.backlightPin};`]
+      : [`  _cdPanel_${id}.sck = ${emit.sckPin}; _cdPanel_${id}.mosi = ${emit.mosiPin}; _cdPanel_${id}.bl = ${emit.backlightPin};`]),
     `  _cdPanel_${id}.colStart = ${origin.col}; _cdPanel_${id}.rowStart = ${origin.row};`,
-    `  _cdPanel_${id}.parallel = ${emit.parallel ? 'true' : 'false'};`,
     ...(emit.parallel
       ? [
         `  _cdPanel_${id}.wr = ${emit.parallel.wrPin}; _cdPanel_${id}.rd = ${emit.parallel.rdPin};`,

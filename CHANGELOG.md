@@ -273,6 +273,15 @@ share link, migrating it where a shape has changed.
 - Power cover across supplies at different voltages is compared as power. It
   used to add their amps, and ignored supplies above the lowest LED voltage.
 
+### Changed
+
+- A colour TFT draws text and screen designs faster. A fixed layout sent each
+  lit pixel of a letter as its own small fill, a byte at a time; it now sends
+  each letter as one block, and fills go out in blocks too. A screen design
+  sends each band LVGL draws as one block instead of a byte at a time, and an
+  SPI panel's build no longer carries the code for a parallel panel. What
+  the panel shows is the same. Not yet checked on a panel.
+
 ## [1.0.5] - 2026-12-01
 
 The online parts library is on, the hardware shelf is bigger, and 12 V LEDs

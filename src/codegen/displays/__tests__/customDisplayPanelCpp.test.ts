@@ -105,18 +105,20 @@ describe('custom display panel driver', () => {
     expect(customDisplayPanelHelpersCpp(touchEmit())).not.toContain('touchx=%u')
   })
 
-  it('flushes a band by reading logical RGB565 values, high byte first', () => {
+  it('flushes a band in wire order as one block write', () => {
     const helpers = customDisplayPanelHelpersCpp(emit())
-    // Reading through a uint16_t* recovers each pixel's logical value whatever
-    // the host's byte order, so nothing here depends on how LVGL laid the
-    // buffer out in memory.
-    expect(helpers).toContain('const uint16_t *pixels = (const uint16_t *)px_map;')
-    // The pair is written explicitly rather than as one 16-bit transfer,
-    // because the byte is what the bus primitive knows how to send on either
-    // transport. High byte first is the order the controller reads a pixel in.
-    expect(helpers).toContain('_cdWrite8_screen((uint8_t)(pixels[i] >> 8));')
-    expect(helpers).toContain('_cdWrite8_screen((uint8_t)pixels[i]);')
-    expect(helpers).toContain('lv_display_flush_ready(disp);')
+    const start = helpers.indexOf('static void _cdFlush_screen(')
+    const flush = helpers.slice(start, helpers.indexOf('\n}\n', start))
+    // Each pixel is read whole, so the high byte goes first on a host of
+    // either endianness, and the band is put in that order in place.
+    expect(flush).toContain('memcpy(&pixel, px_map + i, 2);')
+    expect(flush).toContain('px_map[i] = (uint8_t)(pixel >> 8);')
+    expect(flush).toContain('px_map[i + 1] = (uint8_t)(pixel & 0xFF);')
+    // Then sent as one block, never a transfer per byte.
+    expect(flush).toContain('_cdWriteBytes_screen(px_map, bytes);')
+    expect(flush.match(/_cdWrite8_screen\(/g)).toHaveLength(1)
+    expect(helpers).toContain('SPI.writeBytes(data, count);')
+    expect(flush).toContain('lv_display_flush_ready(disp);')
   })
 
   it('sends ILI9341 silicon its own power-on sequence, not the ST7789 one', () => {

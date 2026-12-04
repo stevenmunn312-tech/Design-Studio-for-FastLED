@@ -49,3 +49,21 @@ static void _spiBusBegin(int8_t sck, int8_t miso, int8_t mosi) {
   _spiBusSck = sck; _spiBusMiso = miso; _spiBusMosi = mosi;
 }
 #endif`
+
+/**
+ * The body of a panel driver's block write: `count` bytes from `data` down the
+ * default `SPI` host, inside a transaction the caller has already opened.
+ *
+ * One call per block rather than one `SPI.transfer` per byte. A per-byte
+ * transfer pays the core's whole call and FIFO round trip for eight bits, so a
+ * 40 MHz bus spent most of its time idle between bytes. The ESP32 and ESP8266
+ * cores both have `writeBytes`, which fills the FIFO and waits once. Other
+ * cores fall back to the byte loop the drivers used before.
+ */
+export function spiWriteBytesCpp(data: string, count: string): string {
+  return `#if defined(ESP32) || defined(ESP8266)
+  SPI.writeBytes(${data}, ${count});
+#else
+  for (uint32_t i = 0; i < ${count}; i++) SPI.transfer(${data}[i]);
+#endif`
+}

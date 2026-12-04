@@ -303,8 +303,8 @@ is called fixed. The animation clock is left as it is, your decision.
 Four were done on 2026-11-26 ([changelog](CHANGELOG.md)); the byte figures
 below them are compiled, the time figures are still estimates and no frame
 rate was measured. Two more followed later that day: the I2C speed and the
-microphone detectors. TFT and LVGL bulk SPI is skipped and the smaller items
-are deferred, both your decisions.
+microphone detectors. TFT and LVGL bulk SPI followed on 2026-12-05, waiting
+on a bench run.
 
 - [x] **Output gamma as a baked table.** Default gamma 2.2 ran a fixed-point
   `pow` three times per LED per frame. Now a 256-byte table built at
@@ -322,11 +322,12 @@ are deferred, both your decisions.
   existing project moves to 400 kHz on its next build. Estimated: an I2C
   OLED flush drops from about 110 ms to about 30, and each sensor read by
   0.7 to 1.1 ms. Not done: the OLED still resends every page each second.
-- [ ] **TFT text and LVGL flush in bulk SPI.** Skipped (Steve, 2026-11-26). Fixed layouts draw one fill per
-  lit font pixel, a byte per transfer (`tftDisplayCpp.ts:729-747`); the LVGL
-  flush is a byte per transfer and keeps the parallel arm in SPI builds
-  (`customDisplayPanelCpp.ts:173,201-215`). Needs a panel on the bench to
-  check what is drawn.
+- [x] **TFT text and LVGL flush in bulk SPI.** Done 2026-12-05, after Steve
+  asked for it. A glyph is one window and its whole cell in `_tftWriteBytes`
+  blocks, fills are blocks, and the LVGL flush reorders its band in place and
+  sends one block; an SPI screen design no longer carries the parallel arm.
+  Host test and goldens show the same pixels. Still to do: a CYD bench run to
+  see the text and a screen design draw correctly.
 - [x] `TftPanel::scratch` was unused: 64 bytes of RAM a panel, removed.
 - [x] **Microphone detectors on demand.** Beat, bass, mid, treble and BPM were
   always registered and polled, so FastLED ran analysers nothing read. A

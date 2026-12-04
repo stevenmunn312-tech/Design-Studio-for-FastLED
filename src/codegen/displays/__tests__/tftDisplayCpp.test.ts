@@ -410,8 +410,40 @@ describe('the loop', () => {
     expect(profile).toMatchObject({ picture: false, valueSlots: 0 })
     const source = tftDisplayHelpersCpp(profile)
     expect(source).not.toContain('static void _tftPicture(')
-    expect(source).not.toContain('_tftWriteBytes')
+    expect(source).not.toContain('static uint8_t line[')
     expect(source).not.toContain('_tftValueDirty')
+  })
+
+  // Text and fills were a byte per SPI transfer, and text one window and
+  // three transactions per lit font pixel. Both now go out in blocks.
+  it('sends fills and glyph cells as block writes', () => {
+    const source = tftDisplayHelpersCpp(tftDisplayHelperProfile([emit({ layout: 'Show Status' })]))
+    const body = (name: string) => {
+      const start = source.indexOf(`static void ${name}(`)
+      expect(start, name).toBeGreaterThan(-1)
+      return source.slice(start, source.indexOf('\n}\n', start))
+    }
+    // One window per glyph, never one fill per lit pixel.
+    const glyph = body('_tftGlyph')
+    expect(glyph).not.toContain('_tftFillRect')
+    expect(glyph.match(/_tftPixelsBegin\(/g)).toHaveLength(1)
+    expect(glyph).toContain('? color : background')
+    expect(glyph).toContain('_tftWriteBytes(p, block, used);')
+    const run = body('_tftRun')
+    expect(run).not.toContain('_tftWrite8')
+    expect(run).toContain('_tftWriteBytes(p, block, pixels * 2);')
+    // The SPI block write folds to writeBytes on the ESP cores.
+    expect(source).toContain('#if defined(ESP32) || defined(ESP8266)\n  SPI.writeBytes(data, count);')
+  })
+
+  it('keeps the parallel arm out of an SPI-only build', () => {
+    const spiOnly = tftDisplayHelpersCpp(tftDisplayHelperProfile([emit({ layout: 'Show Status' })]))
+    expect(spiOnly).not.toMatch(/p\.parallel|p\.d\[b\]|p\.wr\b/)
+    const parallelOnly = tftDisplayHelpersCpp(tftDisplayHelperProfile([emit({
+      layout: 'Show Status', parallel: { dataPins: [1, 2, 3, 4, 5, 6, 7, 8], wrPin: 9, rdPin: 10 },
+    })]))
+    expect(parallelOnly).not.toMatch(/\bSPI\./)
+    expect(parallelOnly).toContain('for (uint32_t i = 0; i < count; i++) _tftWrite8(p, data[i]);')
   })
 
   // Neither the picture nor a static label changes while the sketch runs, so

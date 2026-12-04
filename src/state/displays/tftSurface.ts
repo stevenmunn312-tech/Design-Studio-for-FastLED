@@ -582,6 +582,13 @@ export function fitTftText(
  * generated C++ use, so the glyph set and spacing cannot drift between an LED
  * matrix, an OLED and a colour panel.
  *
+ * With a `background`, each glyph's whole cell is painted first, the unlit
+ * pixels in that colour: the firmware sends a glyph as one block that way
+ * (`_tftGlyph`), not as a fill per lit pixel. A field passes the colour it has
+ * just erased its cell to, so the two rules draw the same pixels while every
+ * glyph stays inside its field; the golden sheets hold that across the
+ * catalogue.
+ *
  * Returns the drawn width, spacing after the last glyph excluded.
  */
 export function drawTftText(
@@ -592,9 +599,16 @@ export function drawTftText(
   color: number,
   scale: TftTextScale = 1,
   font: BitmapFont = DISPLAY_FONT,
+  background: number | null = null,
 ): number {
   const s = Math.max(1, Math.round(scale))
   const columns = textColumns(coerceGlyphs(text, font), font, TFT_LETTER_SPACING)
+  if (background !== null) {
+    const stride = font.w + TFT_LETTER_SPACING
+    for (let c = 0; c < columns.length; c += stride) {
+      fillTftRect(surface, x + (c * s), y, font.w * s, font.h * s, background)
+    }
+  }
   for (let c = 0; c < columns.length; c++) {
     const column = columns[c]
     if (column === 0) continue
@@ -647,7 +661,7 @@ export function drawTftField(
   if (background !== null) fillTftRect(surface, field.x, field.y, field.w, field.h, background)
   const fitted = fitTftText(text, field.w, field.scale, font)
   if (fitted.length === 0) return
-  drawTftText(surface, tftFieldTextX(field, fitted, font), field.y, fitted, color, field.scale, font)
+  drawTftText(surface, tftFieldTextX(field, fitted, font), field.y, fitted, color, field.scale, font, background)
 }
 
 // ── Names longer than their row ─────────────────────────────────────────────
@@ -711,7 +725,7 @@ export function drawTftNameField(
   }
   const shown = tftScrollWindow(folded, capacity, tftScrollOffset(folded.length, capacity, shownMs))
   fillTftRect(surface, field.x, field.y, field.w, field.h, background)
-  drawTftText(surface, tftFieldTextX(field, shown, font), field.y, shown, color, field.scale, font)
+  drawTftText(surface, tftFieldTextX(field, shown, font), field.y, shown, color, field.scale, font, background)
 }
 
 // ── Widgets ─────────────────────────────────────────────────────────────────

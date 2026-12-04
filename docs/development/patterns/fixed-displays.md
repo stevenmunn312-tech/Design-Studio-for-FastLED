@@ -218,7 +218,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `transportPictureBox` is the one placement, handed to the device as numbers,
   and `drawTransportPicture`/`_tftPicture` the one nearest-LED rule, so the
   preview and the glass cannot place or scale it differently. `_tftPicture`
-  and its `_tftWriteBytes` primitive are emitted only for a panel with a
+  and its line buffer are emitted only for a panel with a
   `picture`, and the picture is paced by its own timestamp
   (`TRANSPORT_PICTURE_INTERVAL_MS`), not by the fixed fields' dirty cache.
   Show Status without a picture is the text layout, not Now Playing's empty
@@ -321,18 +321,36 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   the player already has one for SD.
 - The colour TFT driver's two transports (SPI and 8-bit parallel) sit behind one
   bus abstraction in `tftDisplayCpp.ts`: `_tftTxnBegin`, `_tftTxnEnd`,
-  `_tftWrite8` and, where a picture is drawn, `_tftWriteBytes` are the only
+  `_tftWrite8` and `_tftWriteBytes` are the only
   functions permitted to name `SPI.*`. Every writer above them — `_tftCommand`,
-  `_tftCommandData`, `_tftRun`, and the picture streamer `_tftPicture` —
-  reduces to the same
+  `_tftCommandData`, and the pixel writers `_tftRun`, `_tftGlyph` and
+  `_tftPicture`, which open with `_tftPixelsBegin` and close with
+  `_tftPixelsEnd` — reduces to the same
   open/command-byte-DC-low/data-bytes-DC-high/close shape and calls through
   those primitives; a writer that names SPI directly still compiles and still works
   on every SPI panel, failing only (and silently) on a parallel one.
   `src/codegen/__tests__/tftBusTransport.test.ts` derives this rule from the
   emitted C++ text — it attributes each line to its enclosing function and flags
-  any `SPI.transfer`/`beginTransaction`/`endTransaction` outside the three
-  primitives — rather than hand-listing writers, plus an inverse check that all
-  four writers do call `_tftWrite8` so the rule can't pass by matching nothing.
+  any `SPI.transfer`/`writeBytes`/`beginTransaction`/`endTransaction` outside the four
+  primitives — rather than hand-listing writers, plus an inverse check that the
+  command writers call `_tftWrite8` and the pixel writers `_tftWriteBytes`, so
+  the rule can't pass by matching nothing.
+- **Pixels go out in blocks.** A pixel writer stages up to `TFT_BLOCK_BYTES`
+  on the stack and sends them with one `_tftWriteBytes`, which is
+  `SPI.writeBytes` on the ESP cores (`spiWriteBytesCpp`); a byte per
+  `SPI.transfer` left a 40 MHz bus idle between bytes. Text is the trap here:
+  `_tftGlyph` sets one window per glyph and sends its whole 5x8 cell, unlit
+  pixels in the field's background, where it used to send one fill per lit
+  pixel. That draws the same pixels only because every glyph lies inside a
+  field that was just erased to that background, so `drawTftText` in the
+  preview paints the same cells when given a background, and the golden
+  digests hold the equivalence across the catalogue. A new caller of
+  `_tftText` must pass the colour already under the text. The LVGL flush in
+  `customDisplayPanelCpp.ts` reorders its band to high byte first in place and
+  sends it as one block; it emits only its own panel's transport arm, as the
+  fixed driver's helper profile does. `tftBulkWriteNative.test.ts` runs both
+  drivers on the host against an emulated controller, on SPI and parallel,
+  and compares the frame with the preview.
   `_tftBegin` picks the transport from a `dataPins` argument (`nullptr` default,
   so every existing SPI emitter is unchanged); a parallel panel also skips
   `SPI.begin`, which would otherwise claim an SCK/MOSI it never uses. Hardware

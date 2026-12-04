@@ -48,7 +48,7 @@ import {
 } from '../../state/displays/transportDisplay'
 import { ledStatusCountText } from '../../state/output/ledOutputRuntime'
 import { DISPLAY_LINK_LOST_HINT, DISPLAY_WAITING_HINT, DISPLAY_WAITING_TEXT } from '../../state/displays/displaySignal'
-import { SPI_BUS_CPP } from '../helpers/spiBusCpp'
+import { SPI_BUS_CPP, spiWriteBytesCpp } from '../helpers/spiBusCpp'
 
 /**
  * Forward declaration for the top of a sketch, above the includes' first
@@ -148,6 +148,10 @@ const TFT_REFRESH_MS = 2000
  * transport readout needs and leaves the loop alone the rest of the time.
  */
 const TFT_MIN_INTERVAL_MS = 80
+
+/** Stack bytes a pixel writer fills before one block write. Even, so a pixel
+ * never splits across two writes; small, because it is on the loop's stack. */
+const TFT_BLOCK_BYTES = 64
 
 export interface TftDisplayHelperProfile {
   textSlots: number
@@ -359,7 +363,7 @@ static void _tftName(TftPanel &p, uint8_t slot, int x, int y, int w, int h, int 
   else if (align == TFT_ALIGN_CENTER) at = x + ((w - drawn) / 2);
   for (int i = 0; i < capacity; i++) {
     int k = (offset + i) % period;
-    if (k < len) _tftGlyph(p, at + (i * stride), y, text[k], color, scale);
+    if (k < len) _tftGlyph(p, at + (i * stride), y, text[k], color, background, scale);
   }
 }
 `
@@ -394,6 +398,18 @@ static inline void _tftWrite8(TftPanel &p, uint8_t value) {
 static inline void _tftTxnEnd(TftPanel &) { SPI.endTransaction(); }
 
 static inline void _tftWrite8(TftPanel &, uint8_t value) { SPI.transfer(value); }`
+  // The fourth bus primitive: a block of bytes. Every pixel writer sends
+  // through it, so SPI ships a colour run, a glyph cell or a picture row as
+  // one burst. A parallel panel is still strobed a byte at a time.
+  const writeBytesBody = mixedTransport
+    ? `  if (p.parallel) { for (uint32_t i = 0; i < count; i++) _tftWrite8(p, data[i]); return; }
+${spiWriteBytesCpp('data', 'count')}`
+    : profile.parallel
+      ? '  for (uint32_t i = 0; i < count; i++) _tftWrite8(p, data[i]);'
+      : spiWriteBytesCpp('data', 'count')
+  const writeBytes = `static inline void _tftWriteBytes(TftPanel &${profile.parallel ? 'p' : ''}, const uint8_t *data, uint32_t count) {
+${writeBytesBody}
+}`
   const transportAssignments = mixedTransport
     ? `  p.parallel = (dataPins != nullptr);
   p.wr = wr;
@@ -485,29 +501,11 @@ static void _tftTime(char *dst, size_t dstSize, float seconds) {
   snprintf(dst, dstSize, "%ld:%02ld", total / 60, total % 60);
 }`
     : ''
-  // The fourth bus primitive, beside _tftTxnBegin/_tftTxnEnd/_tftWrite8 and
-  // emitted only with the picture that uses it: a row goes to the bus as one
-  // burst on SPI, while a parallel panel is strobed a byte at a time.
-  const writeBytesBody = profile.spi && profile.parallel
-    ? `  if (p.parallel) { for (uint32_t i = 0; i < count; i++) _tftWrite8(p, data[i]); return; }
-  SPI.writeBytes(data, count);`
-    : profile.spi
-      ? '  SPI.writeBytes(data, count);'
-      : '  for (uint32_t i = 0; i < count; i++) _tftWrite8(p, data[i]);'
   const pictureHelper = profile.picture
-    ? `static inline void _tftWriteBytes(TftPanel &${profile.spi && !profile.parallel ? '' : 'p'}, const uint8_t *data, uint32_t count) {
-${writeBytesBody}
-}
-
-static void _tftPicture(TftPanel &p, int x, int y, int w, int h, const CRGB *src, int srcW, int srcH) {
+    ? `static void _tftPicture(TftPanel &p, int x, int y, int w, int h, const CRGB *src, int srcW, int srcH) {
   static uint8_t line[${TRANSPORT_PICTURE_W * 2}];
   if (w > ${TRANSPORT_PICTURE_W}) w = ${TRANSPORT_PICTURE_W};
-  _tftWindow(p, x, y, w, h);
-  _tftTxnBegin(p);
-  digitalWrite(p.dc, LOW);
-  digitalWrite(p.cs, LOW);
-  _tftWrite8(p, TFT_RAMWR);
-  digitalWrite(p.dc, HIGH);
+  _tftPixelsBegin(p, x, y, w, h);
   for (int py = 0; py < h; py++) {
     const CRGB *row = src + (long)(py * srcH / h) * srcW;
     for (int px = 0; px < w; px++) {
@@ -518,8 +516,7 @@ static void _tftPicture(TftPanel &p, int x, int y, int w, int h, const CRGB *src
     }
     _tftWriteBytes(p, line, (uint32_t)w * 2);
   }
-  digitalWrite(p.cs, HIGH);
-  _tftTxnEnd(p);
+  _tftPixelsEnd(p);
 }`
     : ''
   return `// ── Colour TFT (ST7789 / ST7789V) ───────────────────────────────────────────
@@ -540,6 +537,8 @@ static void _tftPicture(TftPanel &p, int x, int y, int w, int h, const CRGB *src
 // LED loop's rate depends on the strip length, so pacing on frames would make
 // the panel run at a different speed on every build.
 #define TFT_MIN_INTERVAL_MS ${TFT_MIN_INTERVAL_MS}
+// Bytes a pixel writer stages on the stack before one block write: 32 pixels.
+#define TFT_BLOCK_BYTES ${TFT_BLOCK_BYTES}
 
 #define TFT_ALIGN_LEFT   ${ALIGN_CPP.left}
 #define TFT_ALIGN_CENTER ${ALIGN_CPP.center}
@@ -612,12 +611,14 @@ ${scrollFields}
 /*
  * Every write below is the same shape whichever bus is fitted: open, put a
  * command byte out with DC low, put data bytes out with DC high, close. Only
- * these three know which transport is underneath, which is why the command,
- * command+data, colour-run and artwork writers that follow are identical for
- * an SPI breakout and a parallel shield.
+ * these four know which transport is underneath, which is why the command,
+ * command+data and pixel writers that follow are identical for an SPI
+ * breakout and a parallel shield.
  */
 
 ${busFunctions}
+
+${writeBytes}
 
 static void _tftCommand(TftPanel &p, uint8_t value) {
   _tftTxnBegin(p);
@@ -655,18 +656,35 @@ static void _tftWindow(TftPanel &p, int x, int y, int w, int h) {
   _tftCommandData(p, TFT_RASET, rows, 4);
 }
 
-/** A run of one colour into the window just addressed. */
-static void _tftRun(TftPanel &p, uint16_t color, uint32_t count) {
-  uint8_t hi = (uint8_t)(color >> 8);
-  uint8_t lo = (uint8_t)(color & 0xFF);
+// Address a rectangle and open the write of its pixels, which follow in
+// _tftWriteBytes blocks, row by row, high byte of each pixel first. Every
+// pixel writer starts here and ends with _tftPixelsEnd.
+static void _tftPixelsBegin(TftPanel &p, int x, int y, int w, int h) {
+  _tftWindow(p, x, y, w, h);
   _tftTxnBegin(p);
   digitalWrite(p.dc, LOW);
   digitalWrite(p.cs, LOW);
   _tftWrite8(p, TFT_RAMWR);
   digitalWrite(p.dc, HIGH);
-  while (count--) { _tftWrite8(p, hi); _tftWrite8(p, lo); }
+}
+
+static void _tftPixelsEnd(TftPanel &p) {
   digitalWrite(p.cs, HIGH);
   _tftTxnEnd(p);
+}
+
+/** A run of one colour into the pixel write just opened, a block at a time. */
+static void _tftRun(TftPanel &p, uint16_t color, uint32_t count) {
+  uint8_t block[TFT_BLOCK_BYTES];
+  for (uint8_t i = 0; i < TFT_BLOCK_BYTES; i += 2) {
+    block[i] = (uint8_t)(color >> 8);
+    block[i + 1] = (uint8_t)(color & 0xFF);
+  }
+  while (count > 0) {
+    uint32_t pixels = count < (TFT_BLOCK_BYTES / 2) ? count : (TFT_BLOCK_BYTES / 2);
+    _tftWriteBytes(p, block, pixels * 2);
+    count -= pixels;
+  }
 }
 
 static void _tftFillRect(TftPanel &p, int x, int y, int w, int h, uint16_t color) {
@@ -676,8 +694,9 @@ static void _tftFillRect(TftPanel &p, int x, int y, int w, int h, uint16_t color
   if (x + w > p.w) w = p.w - x;
   if (y + h > p.h) h = p.h - y;
   if (w <= 0 || h <= 0) return;
-  _tftWindow(p, x, y, w, h);
+  _tftPixelsBegin(p, x, y, w, h);
   _tftRun(p, color, (uint32_t)w * (uint32_t)h);
+  _tftPixelsEnd(p);
 }
 
 ${rectHelper}
@@ -792,26 +811,46 @@ static int _tftTextWidth(const char *text, int scale) {
   return n == 0 ? 0 : ((n * (TFT_FONT_W + TFT_SPACING)) - TFT_SPACING) * scale;
 }
 
-// One filled square per lit font pixel. Integer scaling only: a fractional
-// scale would need filtering, and a filtered bitmap font is mud.
-static void _tftGlyph(TftPanel &p, int x, int y, char c, uint16_t color, int scale) {
+// One window per glyph, its whole cell sent in blocks: lit pixels in the
+// ink, the rest in the background. Every caller has just painted the cell
+// that background (a field erases its rectangle, and fitting keeps each glyph
+// inside it), so this draws what one fill per lit pixel drew, without three
+// bus transactions a pixel. drawTftText() in the preview paints the same
+// cells. Integer scaling only: a fractional scale would need filtering, and a
+// filtered bitmap font is mud.
+static void _tftGlyph(TftPanel &p, int x, int y, char c, uint16_t color, uint16_t background, int scale) {
   int glyph = _tftGlyphIndex(c);
   // Unsupported characters draw the fallback, matching coerceGlyphs().
   if (glyph < 0) glyph = _tftGlyphIndex('?');
   if (glyph < 0) return;
-  for (int col = 0; col < TFT_FONT_W; col++) {
-    uint8_t column = _tftFont[(glyph * TFT_FONT_W) + col];
-    for (int row = 0; row < TFT_FONT_H; row++) {
-      if (column & (1 << row)) {
-        _tftFillRect(p, x + (col * scale), y + (row * scale), scale, scale, color);
-      }
+  // Clipped to the panel, as each fill was.
+  int x0 = x < 0 ? 0 : x;
+  int y0 = y < 0 ? 0 : y;
+  int x1 = x + (TFT_FONT_W * scale);
+  int y1 = y + (TFT_FONT_H * scale);
+  if (x1 > p.w) x1 = p.w;
+  if (y1 > p.h) y1 = p.h;
+  if (x0 >= x1 || y0 >= y1) return;
+  const uint8_t *columns = &_tftFont[glyph * TFT_FONT_W];
+  uint8_t block[TFT_BLOCK_BYTES];
+  uint8_t used = 0;
+  _tftPixelsBegin(p, x0, y0, x1 - x0, y1 - y0);
+  for (int py = y0; py < y1; py++) {
+    uint8_t row = (uint8_t)(1 << ((py - y) / scale));
+    for (int px = x0; px < x1; px++) {
+      uint16_t v = (columns[(px - x) / scale] & row) ? color : background;
+      block[used++] = (uint8_t)(v >> 8);
+      block[used++] = (uint8_t)(v & 0xFF);
+      if (used == TFT_BLOCK_BYTES) { _tftWriteBytes(p, block, used); used = 0; }
     }
   }
+  if (used > 0) _tftWriteBytes(p, block, used);
+  _tftPixelsEnd(p);
 }
 
-static void _tftText(TftPanel &p, int x, int y, const char *text, uint16_t color, int scale) {
+static void _tftText(TftPanel &p, int x, int y, const char *text, uint16_t color, uint16_t background, int scale) {
   for (int i = 0; text[i] != 0; i++) {
-    _tftGlyph(p, x + (i * (TFT_FONT_W + TFT_SPACING) * scale), y, text[i], color, scale);
+    _tftGlyph(p, x + (i * (TFT_FONT_W + TFT_SPACING) * scale), y, text[i], color, background, scale);
   }
 }
 
@@ -843,7 +882,7 @@ static void _tftField(TftPanel &p, int x, int y, int w, int h, int scale, int al
   int at = x;
   if (align == TFT_ALIGN_RIGHT) at = x + w - drawn;
   else if (align == TFT_ALIGN_CENTER) at = x + ((w - drawn) / 2);
-  _tftText(p, at, y, fitted, color, scale);
+  _tftText(p, at, y, fitted, color, background, scale);
 }
 ${nameHelper}
 // Matches tftBarFill(): the driver compares this integer rather than the float
