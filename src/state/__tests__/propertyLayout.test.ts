@@ -5,10 +5,11 @@ import {
 import { editableProperties } from '../../components/Canvas/studioNodeChrome'
 
 /*
- * The node lock-in (todo D-08.7): once a node's labels, groups and layout
- * are frozen, the Help reference can describe them once. These tests hold
- * the rules the sweep established so a new property or node cannot quietly
- * fall back to a raw key or a flat thirty-row list.
+ * The node lock-in (D-08, October 2026): once a node's labels, groups and
+ * layout are frozen, the Help reference can describe them once. These tests
+ * hold the rules the sweep established so a new property or node cannot
+ * quietly fall back to a raw key or a flat thirty-row list. The rules are in
+ * "Layout and input traps" in docs/development/patterns/workspace-ui.md.
  */
 
 /** The rows a node draws at its library defaults, as the canvas does. */
