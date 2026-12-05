@@ -175,10 +175,9 @@ Steve's request of 2026-12-05 ("make the releases on github"). The plan is in
 - [x] Store submission 3 sent for certification (2026-12-05), with the 1.1.0
   "What's new" text. Chrome kept Submit for certification disabled; Edge
   submitted it.
-- [ ] Certification passes, then Steve clicks **Publish now** (manual publish
-  is set).
-- [ ] Once the Store serves 1.1.0: set `STORE_VERSION` to `"1.1.0"` in the
-  site's `src/lib/app-release.ts` and redeploy.
+- [x] 1.1.0 passed Store certification (2026-12-05).
+- [x] Website: `STORE_VERSION` set to `"1.1.0"` (community-site 7e756fb), so
+  its Windows download is the Microsoft Store again.
 - Not run for 1.1.0 by the release session: any compile (Steve, 2026-12-05:
   "no compiles"). The White only change was compile-checked on
   arduino:avr:uno by its own session.
