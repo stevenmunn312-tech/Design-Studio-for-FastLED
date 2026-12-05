@@ -75,6 +75,26 @@ describe('HardwarePartsShelf', () => {
     expect(screen.queryByRole('button', { name: 'Add Button' })).toBeNull()
   })
 
+  it('shows the hidden text a search matched on, so no result looks unrelated', () => {
+    const ssr: HardwareShelfCategory = {
+      id: 'power',
+      label: 'Power',
+      hint: 'Supplies and switching',
+      items: [{
+        key: 'ssr', nodeType: 'RelayOutput', label: 'Seeed Grove 2-channel SSR', hint: 'Two AC phototriacs',
+        partId: 'seeed-grove-2ch-ssr', disabled: false, disabledReason: null, onSelect: vi.fn(),
+      }],
+    }
+    render(<HardwarePartsShelf categories={[...categories, ssr]} targetNodeType={null} onTargetHandled={vi.fn()} />)
+    const search = screen.getByRole('searchbox', { name: 'Find part' })
+    // "mc" is in the relay chip's name, which the card does not otherwise show.
+    fireEvent.change(search, { target: { value: 'mc' } })
+    expect(screen.getByRole('button', { name: 'Add Seeed Grove 2-channel SSR' }).textContent).toMatch(/^Seeed Grove 2-channel SSR.*Matched: Omron G3MC-202P/)
+    // A match on what the card already shows adds nothing.
+    fireEvent.change(search, { target: { value: 'phototriac' } })
+    expect(screen.getByRole('button', { name: 'Add Seeed Grove 2-channel SSR' }).textContent).not.toMatch(/Matched/)
+  })
+
   it('opens and focuses a part requested by Graph search', () => {
     const handled = vi.fn()
     render(

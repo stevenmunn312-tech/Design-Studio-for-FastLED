@@ -11,7 +11,7 @@ import { getPartsLibrary, installedState } from '../../build/parts/partsLibrary'
 import { RemotePartsList } from './RemotePartsSection'
 import RemotePartRow from './RemotePartRow'
 import remoteStyles from './RemotePartsSection.module.css'
-import { isShelfCategory, shelfPlacement, shelfPlacementForCategories } from './shelfGrouping'
+import { isShelfCategory, shelfPlacement, shelfPlacementForCategories, shelfTabForCategories } from './shelfGrouping'
 import { useRemoteParts } from './useRemoteParts'
 import InstalledPartsSection from './InstalledPartsSection'
 
@@ -89,6 +89,36 @@ function visualIcon(visual: string | undefined): IconName {
   return 'field'
 }
 
+/** The text a shelf card shows, as the search reads it. */
+function shownText(item: HardwareShelfItem, categoryLabel: string): string {
+  return [item.label, item.disabledReason ?? item.hint, item.hint, item.subcategory, categoryLabel].filter(Boolean).join(' ')
+}
+
+/**
+ * Text a card is also found by but does not show: its part's full catalogue
+ * name (so a part found online by it is still found once downloaded, under
+ * its shorter shelf label) and its maker and chip ("... / Omron G3MC-202P").
+ */
+function cardSearchExtras(item: HardwareShelfItem): string[] {
+  const part = item.partId ? partById(item.partId) : undefined
+  return [part?.label !== item.label ? part?.label : undefined, part?.manufacturer]
+    .filter((text): text is string => Boolean(text))
+}
+
+/**
+ * The hidden text a search matched on, for the card to show, so no result
+ * reads as unrelated to what was typed. Null when the shown text matches.
+ */
+function searchExtra(item: HardwareShelfItem, categoryLabel: string, tokens: readonly string[]): string | null {
+  const shown = foldSearchText(shownText(item, categoryLabel))
+  const unshown = tokens.filter((token) => !shown.includes(token))
+  if (unshown.length === 0) return null
+  // A maker line reads "maker / chip": show only the piece that matched.
+  const hits = (text: string) => unshown.some((token) => foldSearchText(text).includes(token))
+  const matched = cardSearchExtras(item).flatMap((text) => text.split(' / ')).filter(hits)
+  return matched.length > 0 ? [...new Set(matched)].join(' · ') : null
+}
+
 export default function HardwarePartsShelf({
   categories,
   targetNodeType,
@@ -116,8 +146,9 @@ export default function HardwarePartsShelf({
     if (remote.status !== 'ready') return { byCategory, placed }
     const offered = offeredParts(remote.index).filter((part) => installedState(part) === 'available')
     const candidates = normalizedQuery === '' ? offered : searchParts(offered, normalizedQuery, remote.tree)
+    const tabIds = categories.map((category) => category.id)
     for (const part of candidates) {
-      const home = categories.find((category) => shelfPlacementForCategories(category.id, part.categories) !== null)
+      const home = categories.find((category) => category.id === shelfTabForCategories(tabIds, part.categories))
       if (!home) continue
       byCategory.set(home.id, [...(byCategory.get(home.id) ?? []), part])
       placed.add(part.partId)
@@ -126,6 +157,7 @@ export default function HardwarePartsShelf({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- installedState reads the catalogue
   }, [categories, normalizedQuery, remote, catalogueVersion])
 
+  const queryTokens = useMemo(() => tokenize(normalizedQuery), [normalizedQuery])
   const visibleCategories = useMemo(() => {
     const tokens = tokenize(normalizedQuery)
     return categories
@@ -134,14 +166,9 @@ export default function HardwarePartsShelf({
         items: tokens.length === 0
           ? category.items
           : category.items.filter((item) => {
-              // Every word must match somewhere: name, summary, group, shelf, maker.
-              // The part's full catalogue name counts too, so a part found
-              // online by it is still found once downloaded, under its
-              // shorter shelf label.
-              const part = item.partId ? partById(item.partId) : undefined
-              const haystack = foldSearchText([
-                item.label, part?.label, item.hint, item.subcategory, category.label, part?.manufacturer, item.nodeType,
-              ].filter(Boolean).join(' '))
+              // Every word must match somewhere: name, summary, group, shelf, or
+              // the text `searchExtra` shows on the card when it matched.
+              const haystack = foldSearchText([shownText(item, category.label), ...cardSearchExtras(item)].join(' '))
               return tokens.every((token) => haystack.includes(token))
             }),
       }))
@@ -238,7 +265,7 @@ export default function HardwarePartsShelf({
                   <strong>{category.label}</strong>
                   <small>{category.hint}</small>
                 </span>
-                <span className={styles.categoryCount}>{category.items.length}</span>
+                <span className={styles.categoryCount}>{category.items.length + (online.byCategory.get(category.id)?.length ?? 0)}</span>
                 <span className={styles.chevron} aria-hidden="true">{expanded ? '−' : '+'}</span>
               </button>
 
@@ -269,6 +296,7 @@ export default function HardwarePartsShelf({
                       )
                     }
                     const item = row.item
+                    const matchedOn = searchExtra(item, category.label, queryTokens)
                     return (
                     <Fragment key={item.key}>
                       {heading}
@@ -293,6 +321,7 @@ export default function HardwarePartsShelf({
                         <span className={styles.itemCopy}>
                           <strong>{item.label}</strong>
                           <small>{item.disabledReason ?? item.hint}</small>
+                          {matchedOn && <small className={styles.matchedOn}>Matched: {matchedOn}</small>}
                         </span>
                         {/* Every card adds a part; the mark says so, so a card
                             does not read as a choice between options. */}

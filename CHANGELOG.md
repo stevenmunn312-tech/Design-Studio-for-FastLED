@@ -233,6 +233,21 @@ hardware addition is experimental until a bench run is recorded for it.
 - A part found on the Hardware shelf by its online name (for example
   "STEMMA QT") is still found after it is downloaded. The search hid the new
   card, because the card's shorter label did not hold those words.
+- Every online library part has a place on the Hardware shelf before it is
+  downloaded, and keeps it after. A new I/O expansion tab holds the GPIO
+  expanders (MCP23017, PCF8574), the ADS1115 ADC board and the TCA9548A I2C
+  multiplexer: before, they were found only by searching and then landed
+  under Inputs › Other parts. A plain LED strip now has a card under LED
+  outputs › Strips that adds a Power Switch carrying it, instead of
+  disappearing from the shelf once downloaded.
+- A Hardware shelf search result that matched on text its card does not
+  show, such as the relay chip of the Seeed Grove SSR ("Omron G3MC-202P" for
+  a search of "mc"), now shows that text on the card, so no result looks
+  unrelated to the search.
+- A downloaded part can be uninstalled once its nodes are deleted from the
+  project. Uninstall counted the undo history and the copy buffer as use and
+  kept refusing; it now also clears those, so undo cannot bring back a node
+  without its part.
 - Online library parts sit under their own group on the Hardware shelf. They
   were listed at the end of their tab, so the Mean Well supplies read as if
   they were contactors, the last group in the Power tab. Each now appears

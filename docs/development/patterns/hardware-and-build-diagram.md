@@ -64,6 +64,14 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   with. Claiming them on every board held a Pico W's GPIO26 against a pot for
   a DAC that board does not have.
 
+- A shelf card's tab comes from its part's categories (`shelfTabFor` in
+  `shelfGrouping.ts`): the tab above the first of them that lies under a tab,
+  else the tab its node type is listed in. The shelf files an online part by
+  the same rule before download (`shelfTabForCategories`), so a part never
+  changes tab on arrival. Every top category of the tree needs a tab; a tree
+  tab is kept while empty, since online parts may fill it. `shelfTabs.test.ts`
+  holds both. A plain strip (`pwmLedLoad`) is not a node: its card adds the
+  first Power Switch board that carries it, with the strip on it.
 - Hardware shelf availability and creation both use `assignHardwarePartPins`.
   It reads the configured transport through `collectPinUses`: I2C inputs and
   fixtures share the selected board's SDA/SCL pair, while exclusive signals

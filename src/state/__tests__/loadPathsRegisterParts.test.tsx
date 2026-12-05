@@ -14,7 +14,7 @@ import {
   registerSignedParts,
   resetSignedPartsForTests,
 } from '../../build/parts/signedParts'
-import { loadWorkspaceAfterParts, partIdsInUse, useGraphStore, type StudioNode } from '../graphStore'
+import { loadWorkspaceAfterParts, partIdsInProject, useGraphStore, type StudioNode } from '../graphStore'
 import { useProjectStore } from '../projectStore'
 import { useUiStore } from '../uiStore'
 import { collectSavedParts } from '../../build/parts/signedParts'
@@ -141,24 +141,35 @@ describe('every load path registers embedded parts before the graph loads', () =
   })
 })
 
-describe('partIdsInUse and uninstalling from the shelf', () => {
+describe('partIdsInProject and uninstalling from the shelf', () => {
   const library = () => createPartsLibrary({ baseUrl: 'https://parts.example.test/v1/', cache: createMemoryCache() })
 
   async function register(partId: string): Promise<void> {
     await registerSignedParts([sign(manifest(partId))], { keys: [signer.trusted] })
   }
 
-  it('counts the graph, undo history and the copy clipboard', async () => {
+  it('counts the open project, not the undo history or the copy clipboard', async () => {
     await register('hist-monitor')
     await register('clip-monitor')
     await register('live-monitor')
-    expect(partIdsInUse().has('live-monitor')).toBe(false)
+    expect(partIdsInProject().has('live-monitor')).toBe(false)
     useGraphStore.setState({ nodes: [node('live-monitor')] })
-    expect(partIdsInUse().has('live-monitor')).toBe(true)
+    expect(partIdsInProject().has('live-monitor')).toBe(true)
     useGraphStore.setState({ clipboard: { nodes: [node('clip-monitor')], edges: [] } })
-    expect(partIdsInUse().has('clip-monitor')).toBe(true)
     useGraphStore.temporal.setState({ pastStates: [{ nodes: [node('hist-monitor')] } as never], futureStates: [] })
-    expect(partIdsInUse().has('hist-monitor')).toBe(true)
+    expect(partIdsInProject().has('clip-monitor')).toBe(false)
+    expect(partIdsInProject().has('hist-monitor')).toBe(false)
+  })
+
+  it('uninstalls a part whose node was deleted, and forgets the undo steps and copy that held it', async () => {
+    await register('deleted-monitor')
+    useGraphStore.setState({ nodes: [], clipboard: { nodes: [node('deleted-monitor')], edges: [] } })
+    useGraphStore.temporal.setState({ pastStates: [{ nodes: [node('deleted-monitor')] } as never], futureStates: [] })
+    const { getByLabelText } = render(<InstalledPartsSection library={library()} />)
+    fireEvent.click(getByLabelText('Uninstall Test deleted-monitor'))
+    await waitFor(() => expect(partOrigin('deleted-monitor')).toBeUndefined())
+    expect(useGraphStore.temporal.getState().pastStates).toHaveLength(0)
+    expect(useGraphStore.getState().clipboard).toBeNull()
   })
 
   it('refuses to uninstall a part the open project uses, then allows it once the node is gone', async () => {
@@ -170,7 +181,6 @@ describe('partIdsInUse and uninstalling from the shelf', () => {
     expect(partOrigin('shelf-monitor')).toBe('downloaded')
 
     useGraphStore.setState({ nodes: [] })
-    useGraphStore.temporal.getState().clear()
     fireEvent.click(getByLabelText('Uninstall Test shelf-monitor'))
     await waitFor(() => expect(partOrigin('shelf-monitor')).toBeUndefined())
     await waitFor(() => expect(queryByLabelText('Uninstall Test shelf-monitor')).toBeNull())

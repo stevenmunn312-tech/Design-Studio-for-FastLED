@@ -3936,19 +3936,31 @@ export async function loadWorkspaceAfterParts(
 }
 
 /**
- * Every part id a node in this session still names: the open project's graphs,
- * the undo and redo history, and the copy clipboard. Uninstalling one of these
- * would leave a held node behind on undo or paste.
+ * Every part id a node of the open project names, in any of its graphs.
+ * Uninstalling one of these is refused: it would leave a held node behind.
  */
-export function partIdsInUse(): Set<string> {
+export function partIdsInProject(): Set<string> {
   const s = useGraphStore.getState()
-  const lists: StudioNode[][] = [
-    s.nodes,
-    ...Object.values(s.graphData ?? {}).map((graph) => graph.nodes),
-    ...historyNodeLists(),
-  ]
-  if (s.clipboard) lists.push(s.clipboard.nodes)
+  const lists: StudioNode[][] = [s.nodes, ...Object.values(s.graphData ?? {}).map((graph) => graph.nodes)]
   return new Set(Object.keys(collectSavedParts(lists.flat())))
+}
+
+/**
+ * Before a part the project no longer uses is uninstalled, forget the undo
+ * steps and the copy buffer that still name it, so neither undo nor paste can
+ * bring back a node without its part. The user has no other way to clear
+ * them. The whole history goes: its steps are snapshots in a chain, and one
+ * cannot be cut out of the middle. Call while the part is still registered,
+ * which is how its nodes are recognised.
+ */
+export function forgetPartOutsideProject(partId: string): void {
+  const names = (nodes: readonly StudioNode[]) => Object.hasOwn(collectSavedParts(nodes), partId)
+  if (historyNodeLists().some(names)) {
+    useGraphStore.temporal.getState().clear()
+    clearStashedGraphHistory()
+  }
+  const { clipboard } = useGraphStore.getState()
+  if (clipboard && names(clipboard.nodes)) useGraphStore.setState({ clipboard: null })
 }
 
 /** Recovery replaces a workspace, but retains one explicit, complete undo step. */

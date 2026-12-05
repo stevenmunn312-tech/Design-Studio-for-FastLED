@@ -2,7 +2,7 @@
 // shelf, with whether the board can take one more and why not.
 import { assignHardwarePartPins } from '../../build/pins/i2cPinAssignment'
 import { assignPartPins } from '../../build/parts/partPinAssignment'
-import { partRenderSrc } from '../../build/parts/partCatalogue'
+import { partById, partRenderSrc } from '../../build/parts/partCatalogue'
 import { partRenderForNodeType } from '../../build/parts/partRenders'
 import { partOptionProperty, partOptionsFor } from '../../build/parts/partOptions'
 import { LED_OUTPUT_FORM_LABELS } from '../../state/output/ledOutputForm'
@@ -14,8 +14,11 @@ import {
 import {
   BATTERY_MODULE_CHARGE_ONLY, batteryFunctions, batteryModuleCanChargeOnly, batteryModuleSpec, batteryModuleSpecFor,
 } from '../../state/peripherals/battery'
-import { isShelfCategory, shelfPlacement } from './shelfGrouping'
+import { isShelfCategory, shelfPlacement, shelfTabFor } from './shelfGrouping'
 import { ledProducts } from '../../state/output/ledProductCatalogue'
+import {
+  PWM_LOAD_LENGTH_DEFAULT_M, PWM_STRIPS_PROPERTY, pwmLedLoadPartIds, pwmLedLoadSpec, pwmStripOptions,
+} from '../../state/peripherals/pwmLedLoad'
 import type { StudioNode } from '../../state/graphStore'
 import type { PhysicalBoardProfile } from '../../build/boards/boardProfiles'
 
@@ -191,6 +194,38 @@ export function hardwareShelfCategories({
       }
     })
 
+  // A plain LED strip is not a node: it is a load a Power Switch carries
+  // (state/peripherals/pwmLedLoad.ts). Its card adds the first switch board
+  // that can carry it, with the strip already on it, so a downloaded strip
+  // sits among the strips rather than vanishing into a switch's picker.
+  const powerSwitchItems = moduleItems('PowerSwitchOutput', powerSwitchFixture)
+  const plainStripItems: HardwareShelfItem[] = pwmLedLoadPartIds()
+    .map((partId, position) => ({ partId, position, placement: shelfPlacement('led-outputs', partId, 'PowerSwitchOutput') }))
+    .sort((a, b) => a.placement.order - b.placement.order || a.position - b.position)
+    .map(({ partId, placement }) => {
+      const spec = pwmLedLoadSpec(partId)!
+      const board = powerSwitchItems.find((item) => item.partId && pwmStripOptions('PowerSwitchOutput', item.partId).includes(partId))
+      const facts = `${spec.supplyVolts} V plain strip, ${spec.wattsPerMeter} W/m`
+      return {
+        key: `${PWM_STRIPS_PROPERTY}:${partId}`,
+        nodeType: 'PowerSwitchOutput',
+        label: partById(partId)?.label ?? partId,
+        hint: board ? `${facts}, on a ${board.label}` : facts,
+        renderSrc: partRenderSrc(partId),
+        visual: partId,
+        partId,
+        subcategory: placement.group || undefined,
+        disabled: !board || board.disabled,
+        disabledReason: board ? board.disabledReason : 'No Power Switch board here can carry it',
+        onSelect: () => {
+          if (!board?.partId || !powerSwitchFixture) return
+          addFixturePart(powerSwitchFixture, board.partId, {
+            [PWM_STRIPS_PROPERTY]: [{ partId, lengthM: PWM_LOAD_LENGTH_DEFAULT_M }],
+          })
+        },
+      }
+    })
+
   const shelfCategories: HardwareShelfCategory[] = [
     // First, and open on a blank bench: what the patterns light up is the
     // first part a bench needs after its board, so it is not eighth of eight.
@@ -223,7 +258,11 @@ export function hardwareShelfCategories({
           onSelect: () => addLedOutput(entry),
         }
         }),
-        ...ledProductItems,
+        // Products and plain strips share the tree's groups: one Strips heading.
+        ...[...ledProductItems, ...plainStripItems]
+          .map((item, position) => ({ item, position, order: shelfPlacement('led-outputs', item.partId, item.nodeType).order }))
+          .sort((a, b) => a.order - b.order || a.position - b.position)
+          .map(({ item }) => item),
       ],
     },
     {
@@ -231,6 +270,14 @@ export function hardwareShelfCategories({
       label: 'Inputs',
       hint: 'Controls and sensors that feed the graph',
       items: inputItems.filter((item) => !AUDIO_INPUT_TYPES.has(item.nodeType)),
+    },
+    {
+      // No bundled part yet: the expanders, ADC boards and I2C multiplexers
+      // come from the online library and are moved here by their categories.
+      id: 'io-expansion',
+      label: 'I/O expansion',
+      hint: 'Boards that give the controller more pins, analog inputs and I2C buses',
+      items: [],
     },
     {
       id: 'storage',
@@ -294,7 +341,7 @@ export function hardwareShelfCategories({
         ...moduleItems('PdTriggerSource', pdTriggerFixture),
         ...moduleItems('RelayOutput', relayFixture),
         ...moduleItems('Contactor', contactorFixture),
-        ...moduleItems('PowerSwitchOutput', powerSwitchFixture),
+        ...powerSwitchItems,
         ...moduleItems('PwmDriverOutput', pwmDriverFixture),
         ...moduleItems('DarlingtonDriverOutput', darlingtonFixture),
       ],
@@ -305,12 +352,26 @@ export function hardwareShelfCategories({
       hint: 'Fans that cool an enclosure and report speed',
       items: moduleItems('CoolingFanOutput', coolingFanFixture),
     },
-  ].filter((category) => category.items.length > 0)
+  ]
+
+  // A part's tab, like its group, comes from its own categories when one of
+  // them lies under a tab, and only otherwise from where its node type is
+  // listed above: the rule the shelf uses to file an online part before it is
+  // downloaded (shelfGrouping.ts), so a part never changes tab on arrival.
+  const tabIds = shelfCategories.map((category) => category.id).filter(isShelfCategory)
+  const rehomed = shelfCategories.map((category) => ({ ...category, items: [] as HardwareShelfItem[] }))
+  for (const category of shelfCategories) {
+    for (const item of category.items) {
+      const tab = item.partId ? shelfTabFor(tabIds, item.partId, item.nodeType) : null
+      ;(rehomed.find((candidate) => candidate.id === tab) ?? rehomed.find((candidate) => candidate.id === category.id)!).items.push(item)
+    }
+  }
 
   // Browsing groups come from each part's own categories and the category
   // tree (shelfGrouping.ts), not from a table of node types. The LED outputs
-  // are forms rather than catalogued parts and stay flat.
-  return shelfCategories.map((category) => {
+  // are forms rather than catalogued parts and stay flat. A tab of the tree is
+  // kept while it is empty, since online parts may be filed in it.
+  return rehomed.filter((category) => category.items.length > 0 || isShelfCategory(category.id)).map((category) => {
     if (category.id === 'led-outputs' || !isShelfCategory(category.id)) return category
     const placed = category.items.map((item, position) => ({
       item, position, placement: shelfPlacement(category.id, item.partId, item.nodeType),

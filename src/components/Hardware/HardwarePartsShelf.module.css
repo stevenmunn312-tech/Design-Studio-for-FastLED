@@ -290,3 +290,9 @@
   font-size: 11px;
   line-height: 1.5;
 }
+
+/* Hidden text a search matched on (a maker or chip), so the card shows why it is listed. */
+.itemCopy small.matchedOn {
+  color: var(--text-muted);
+  -webkit-line-clamp: 1;
+}

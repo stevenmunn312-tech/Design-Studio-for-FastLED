@@ -123,6 +123,26 @@ export function shelfPlacementForCategories(shelfId: string, categoryIds: readon
   return null
 }
 
+/**
+ * The shelf tab a part naming `categoryIds` lives in: the tab above the first
+ * of its categories that lies under one of `tabIds`, or null when none does.
+ * The part's own first category wins, so an ADC board filed under I/O
+ * expansion and analog sensors sits with the expanders. A part is placed by
+ * this before it is downloaded and after, so it never changes tab on arrival.
+ */
+export function shelfTabForCategories(tabIds: readonly string[], categoryIds: readonly string[]): string | null {
+  for (const id of categoryIds) {
+    const tab = TREE.get(id)?.path.find((step) => tabIds.includes(step))
+    if (tab) return tab
+  }
+  return null
+}
+
+/** `shelfTabForCategories` for a shelf entry: its catalogue part's categories, or its node type's. */
+export function shelfTabFor(tabIds: readonly string[], partId: string | undefined, nodeType: string): string | null {
+  return shelfTabForCategories(tabIds, categoriesOf(partId, nodeType))
+}
+
 /** Whether the shelf tab `shelfId` is a category of the tree. */
 export function isShelfCategory(shelfId: string): boolean {
   return TREE.has(shelfId)
