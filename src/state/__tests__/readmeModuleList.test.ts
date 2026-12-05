@@ -4,12 +4,11 @@ import { resolve } from 'node:path'
 import { NODE_LIBRARY, CATEGORIES, HARDWARE_CATEGORY } from '../nodeLibrary'
 
 // The README advertises a module count in three separate places and lists
-// every module by category. That list drifted silently twice — it sat at 151
-// while the library had grown to 153 (Formula Points and Formula Field were
-// both missing), and the stale figure had been copied into CLAUDE.md and
-// todo.md as well. Nothing connected the prose to the library, so adding a
-// node never surfaced the docs as needing an edit. These tests are that link:
-// add a node, and they fail until the README names it.
+// every module by category. That list once drifted silently: the README said
+// 151 while the library had 153 nodes, and other docs had copied the stale
+// figure. Nothing connected the prose to the library, so adding a node never
+// showed that the docs needed an edit. These tests are that link: add a
+// node, and they fail until the README names it.
 
 const README = readFileSync(resolve(__dirname, '../../../README.md'), 'utf8')
 // The banner names the release line, major.minor, from package.json.
