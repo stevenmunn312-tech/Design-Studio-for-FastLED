@@ -101,7 +101,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
     // Runs a sequential or random show from a Pattern Collection: holds a pattern for
     // a random dwell (minTime…maxTime), then transitions (a random style from
     // the chosen pool) into another. Beat Transitions waits for a fresh beat
-    // after that dwell. See docs/design/generative-pattern-show.md.
+    // after that dwell. See docs/design/pattern-shows.md.
     type: 'PatternMaster',
     label: 'Music Player',
     category: 'show',
@@ -191,7 +191,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
     // Holds a chosen subset of pattern groups for a show. Wire a Group node's
     // frame output here and confirm to *absorb* it into the collection's list
     // (it leaves the canvas). Outputs a `patternset` for the Show Engine.
-    // See docs/design/generative-pattern-show.md.
+    // See docs/design/pattern-shows.md.
     type: 'PatternCollection',
     label: 'Pattern Collection',
     category: 'show',
@@ -229,7 +229,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
      * slideshow actually needs: transitions that default to a fade without
      * requiring a TransitionPool, and reactivity off unless asked for — the
      * point of the mode is slow patterns that do not twitch at room noise.
-     * See docs/design/generative-pattern-show.md#pattern-slideshow.
+     * See docs/design/pattern-shows.md#pattern-slideshow.
      */
     type: 'PatternSlideshow',
     label: 'Pattern Slideshow',

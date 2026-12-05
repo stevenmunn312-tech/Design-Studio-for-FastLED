@@ -7,7 +7,7 @@
 // elsewhere re-verifies it. An unsigned manifest never loads from a save: the
 // only embedded form is an envelope.
 //
-// Bundled parts are never embedded. See docs/plans/downloadable-parts.md
+// Bundled parts are never embedded. See docs/design/parts-library.md
 // ("Saves", "Trust and safety").
 
 import type { StudioNode } from '../../state/graphStore'

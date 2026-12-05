@@ -1590,7 +1590,7 @@ export function stripLeadsCaption(item: HardwareManifestItem): string | null {
 /**
  * The caption over a mains switch or a coil driver: the bank's currents and
  * breaker on a switch feeding supplies, else the coil a channel drives. The
- * mains side itself is never routed on the sheet (docs/plans/power-conversion-and-protection.md).
+ * mains side itself is never routed on the sheet (docs/design/power-model.md#power-converters).
  */
 export function mainsSwitchCaption(item: HardwareManifestItem): string | null {
   if (typeof item.facts.mainsCaption === 'string') return item.facts.mainsCaption

@@ -9,7 +9,7 @@
 // Figures come from the catalogue only. A supply with no `acInput` block, a
 // relay with no `mainsSwitch` block, or a driver whose rating the catalogue
 // does not state is reported as unknown with a warning, never passed. See
-// docs/plans/power-conversion-and-protection.md, "AC side: switched supply banks".
+// docs/design/power-model.md#power-converters, "AC side: switched supply banks".
 
 import { partById, type PartMainsSwitchSpec, type PartPowerSupplyAcInput } from '../parts/partCatalogue'
 import { powerSupplies, powerSupplyName, powerSupplyPart } from '../../state/peripherals/powerSupply'

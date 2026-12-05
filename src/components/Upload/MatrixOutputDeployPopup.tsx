@@ -271,7 +271,7 @@ export default function MatrixOutputDeployPopup({
   const mirrorNotes = useMemo(() => findMirroredOutputMismatches(nodes, edges), [nodes, edges])
   // Linked boards flashed with an older link drop this board's frames until
   // they are uploaded too: said here, never a blocker, since order does not
-  // matter (docs/design/board-links.md, "Upload").
+  // matter (docs/design/multi-board.md#board-links, "Upload").
   const linkNotes = useMemo(
     () => boardLinkUploadNotes(rootNodes, rootEdges, uploadTargets, activeBoardId),
     [rootNodes, rootEdges, uploadTargets, activeBoardId],

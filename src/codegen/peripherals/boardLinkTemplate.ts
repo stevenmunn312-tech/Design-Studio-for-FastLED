@@ -7,7 +7,7 @@
  * value or the generator's own field table: a Music Player's track and
  * pattern, a slideshow's pattern. Validation, the asset hook and the sketch
  * all go through the same routing walk, so a value the template cannot send
- * is reported once, by name, everywhere. See docs/design/board-links.md.
+ * is reported once, by name, everywhere. See docs/design/multi-board.md#board-links.
  */
 
 import type { StudioNode } from '../../state/graphStore'

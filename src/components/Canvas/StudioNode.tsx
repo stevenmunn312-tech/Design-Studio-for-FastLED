@@ -409,7 +409,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
   const revealGraphNodes = useUiStore((s) => s.revealGraphNodes)
   const flashNode = useUiStore((s) => s.flashNode)
   const [inputMenu, setInputMenu] = useState<{ anchor: FloatingAnchor; propertyKey?: string } | null>(null)
-  // The segment network's layout editor (docs/design/segment-networks.md).
+  // The segment network's layout editor (docs/design/pattern-nodes.md#segment-networks-and-millimetre-string-positions).
   const [networkEditorOpen, setNetworkEditorOpen] = useState(false)
   const closeInputMenu = useCallback(() => setInputMenu(null), [])
   const updateNodeInternals = useUpdateNodeInternals()

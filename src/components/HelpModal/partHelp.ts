@@ -4,7 +4,7 @@
 // behaviour, and it changes only with an app release. Which parts a node can
 // drive, and the facts about each, are data. They are read from every catalogue
 // manifest whose `partTypes` name the node, so a part shows in help the day it
-// is registered. See docs/plans/downloadable-parts.md, "Help".
+// is registered. See docs/design/parts-library.md, "Help".
 //
 // Everything here is plain text. A manifest's copy fields are never markup, so
 // the view renders them as text nodes and this module only tidies whitespace

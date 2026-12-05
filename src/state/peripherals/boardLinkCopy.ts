@@ -4,7 +4,7 @@
 // renewing the key in one would silently cut off the boards of the other. A
 // copy whose original already has a link therefore takes a fresh id here; its
 // key is made when the copy is committed, and its boards need uploading again
-// (the Upload tab's note says so). See docs/design/board-links.md.
+// (the Upload tab's note says so). See docs/design/multi-board.md#board-links.
 import { boardNodesIn } from '../../build/boardPartition'
 import { ROOT_GRAPH_ID, type StudioNode } from '../graphStore'
 import type { PersistedWorkspace } from '../workspacePersistence'

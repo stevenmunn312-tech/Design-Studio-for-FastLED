@@ -45,7 +45,7 @@ export const TELEMETRY_TOP_ENTRY_SEPARATOR = ','
 export const TELEMETRY_TOP_FIELD_SEPARATOR = ':'
 
 /**
- * Board link keys (docs/design/board-links.md), sent only by a board that
+ * Board link keys (docs/design/multi-board.md#board-links), sent only by a board that
  * receives over one: valid frames applied since boot, frames dropped by
  * reason since boot (wrong link id, wrong schema hash, bad tag or framing, a
  * counter not above the last one, a full receive ring), and milliseconds since

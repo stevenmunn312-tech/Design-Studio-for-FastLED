@@ -2548,7 +2548,7 @@ unsupported nodes.
   rails independently; mono sources mirror one measured channel to both rather
   than pretending to separation they do not have. Works in normal sketches,
   generative shows and the SD Music Player, and validated end to end on
-  hardware: see the [bench record](docs/reports/bench/stereo-vu-bench.md).
+  hardware: see the [bench record](docs/reports/bench/peripheral-bench.md#stereo-vu-meter).
 
 - Uploads report how long they took. Each phase's exit line carries its own
   duration and the run ends with one total, so a build that felt slow can be

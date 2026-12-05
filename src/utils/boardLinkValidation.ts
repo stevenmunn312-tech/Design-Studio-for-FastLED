@@ -4,7 +4,7 @@
 // them can: a radio on both ends, one Wi-Fi channel, a frame that fits, a key
 // to sign it with. A wire no link can carry is not here: that is the
 // cross-board card in `multiBoardValidation.ts`. See
-// docs/design/board-links.md, "Validation".
+// docs/design/multi-board.md#board-links, "Validation".
 import type { StudioEdge, StudioNode } from '../state/graphStore'
 import {
   boardLinkSchema,

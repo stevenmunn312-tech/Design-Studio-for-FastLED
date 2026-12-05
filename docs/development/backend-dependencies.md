@@ -1,14 +1,14 @@
 # Backend Python Dependencies
 
-The Design Studio for FastLED helper now has two layers of dependency control:
+The helper's Python dependencies have two layers of control:
 
-- [requirements.txt](../../backend/requirements.txt) and
-  [requirements-dev.txt](../../backend/requirements-dev.txt): direct runtime and
-  test dependencies.
-- [requirements-packaging.txt](../../backend/requirements-packaging.txt):
-  desktop packaging dependencies.
+- Direct pins, readable for review: [requirements.txt](../../backend/requirements.txt)
+  (runtime, including `fbuild` and `esptool`),
+  [requirements-dev.txt](../../backend/requirements-dev.txt) (tests) and
+  [requirements-packaging.txt](../../backend/requirements-packaging.txt) (desktop packaging).
 - [constraints.txt](../../backend/constraints.txt): the pinned transitive
-  resolution verified in CI.
+  resolution verified in CI, so fresh Windows, macOS and Linux installs resolve to the
+  same tested versions.
 
 Run the commands below from the repository root. For a first installation,
 follow [upload-helper setup](../getting-started/upload-helper.md).
@@ -61,12 +61,6 @@ tmp/venv-backend-check/bin/pip install -r backend/requirements.txt -r backend/re
 tmp/venv-backend-check/bin/pytest backend/tests
 ```
 
-On Windows, use the matching `Scripts\\pip.exe` / `Scripts\\pytest.exe` paths.
+On Windows, use the matching `Scripts/pip.exe` and `Scripts/pytest.exe` paths.
 
 5. Confirm CI passes, especially the cross-platform `install` job in `backend-dependencies.yml`.
-
-## Why Both Files Exist
-
-The direct requirement files stay readable for humans and code review, while
-`constraints.txt` locks the whole graph so fresh Windows, macOS, and Linux
-installs all resolve to the same tested versions.

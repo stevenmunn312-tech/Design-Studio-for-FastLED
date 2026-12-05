@@ -30,7 +30,7 @@ running, it reuses it. Missing Python dependencies do not prevent browser
 authoring. If using a Python virtual environment, activate it in the shell
 that starts Vite so the child helper uses that interpreter.
 
-For an existing checkout, inspect local changes before switching branches.
+For an existing checkout, inspect local changes before pulling `main`.
 Follow [the contribution workflow](../../CONTRIBUTING.md#pull-requests).
 
 The included launchers are another way to start the app:

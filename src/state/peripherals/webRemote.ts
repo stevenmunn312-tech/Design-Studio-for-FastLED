@@ -12,7 +12,7 @@
  * same value and report the same thing.
  *
  * Port ids derive from the control's stable id, never its label, so renaming a
- * control keeps its wires. See docs/design/web-remote.md.
+ * control keeps its wires. See docs/design/networking.md#web-remote.
  */
 
 import type { NodePort } from '../../types'

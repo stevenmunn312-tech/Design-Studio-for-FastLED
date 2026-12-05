@@ -4,7 +4,7 @@
 // passwords it never travels with the project: it lives browser-local, keyed
 // by the link id. A project opened on another machine has the id but no key,
 // which validation reports with a fix that makes a new one (and so means
-// reflashing every linked board). See docs/design/board-links.md.
+// reflashing every linked board). See docs/design/multi-board.md#board-links.
 import { create } from 'zustand'
 
 export const BOARD_LINK_KEY_BYTES = 16

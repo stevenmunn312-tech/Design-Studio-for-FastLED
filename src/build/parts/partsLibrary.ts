@@ -16,7 +16,7 @@
 // signed data, not the user's work, so they do not belong in the helper's
 // Projects folder (which the browser build cannot reach, and which holds
 // projects), and they can be large (up to 256 KB each), which rules out
-// localStorage. See docs/plans/downloadable-parts.md ("Saves").
+// localStorage. See docs/design/parts-library.md ("Saves").
 //
 // Nothing runs at import time. With no `PARTS_BASE_URL` the library is
 // `configured: false`: it makes no request and `loadIndex` says so.

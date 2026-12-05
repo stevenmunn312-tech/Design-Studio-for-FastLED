@@ -159,7 +159,7 @@ function GlowEdge({
    * A link wire: the value crosses boards over ESP-NOW rather than a cable,
    * so it is drawn dashed with a radio mark at its midpoint, and hovering the
    * mark names the boards. Static: nothing here animates, and nothing here
-   * carries a CSS filter. See docs/design/board-links.md.
+   * carries a CSS filter. See docs/design/multi-board.md#board-links.
    */
   const linkMark = boardLink && (
     <g

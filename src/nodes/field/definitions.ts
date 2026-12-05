@@ -8,7 +8,7 @@ export const FIELD_DEFINITIONS: NodeDefinition[] = [
   // ── Float Field (ANIMartRIX-style coordinate → scalar pipeline) ─────────
   // FieldFormula emits a per-pixel scalar `field` (0–1); FieldToFrame maps a
   // field through a palette to a frame. See
-  // docs/design/animartrix-float-field.md.
+  // docs/design/field-pipeline.md.
   {
     type: 'FieldFormula',
     label: 'Field Formula',
@@ -100,7 +100,7 @@ export const FIELD_DEFINITIONS: NodeDefinition[] = [
     // Three closed-form geometry fields — a Fibonacci spiral, golden-ratio
     // rings and a Lissajous curve — picked from a dropdown instead of typed
     // as a FieldFormula expression. The rose and the superformula it used to
-    // draw are Shape Field kinds. See docs/design/formula-pattern-nodes.md.
+    // draw are Shape Field kinds. See docs/design/field-pipeline.md#nodes.
     type: 'GeometryField',
     label: 'Geometry Field',
     category: 'field',

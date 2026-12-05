@@ -1,5 +1,5 @@
 // Downloads, verifies, caches and serves the official parts index and part
-// packages. No UI; the shelf calls this. See docs/design/part-packages.md.
+// packages. No UI; the shelf calls this. See docs/design/parts-library.md#transport.
 //
 // Nothing here runs at import time. Nothing is fetched unless a base URL is
 // configured. Anything that does not verify is dropped, never partly loaded:

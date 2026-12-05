@@ -1,35 +1,32 @@
-# Multi-output routing
+# LED output routing
 
-The rendering strategy and its rationale are documented separately in
-[per-output native rendering](per-output-native-render.md).
+Each `MatrixOutput` node (the LED output) is an explicit hardware route. Its incoming `frame` cable selects the frame-producing branch for that controller. The node owns the controller's pins, chipset, color order, physical dimensions, XY layout and brightness. Several routes render in one firmware loop and present with one synchronized `FastLED.show()`. `src/state/output/outputRouting.ts` owns the pass plan.
 
-Each `MatrixOutput` node is an explicit hardware route. Its incoming `frame`
-cable selects the frame-producing branch for that controller; the node owns the
-controller's pins, chipset, color order, physical dimensions, XY layout, and
-brightness. Multiple routes render in one firmware loop and are presented by
-one synchronized `FastLED.show()`.
+## Route modes
 
-Firmware evaluates frame branches on one logical **composition canvas**. Its
-size is the largest configured output dimension on each axis (including a 2×
-supersampled route). Each output then maps its branch into its physical grid:
+| `routeMode` | Meaning |
+| --- | --- |
+| `native` (default, also for missing or unknown values) | The output renders the graph at its own dimensions. |
+| `fit` | The output box-filters the shared composition canvas into its grid. |
+| `crop` | The output takes a wrapping, output-sized viewport of the canvas from `routeX`, `routeY`. |
 
-- `fit` box-filters the complete composition into the output dimensions;
-- `crop` selects an output-sized, wrapping viewport from `routeX`, `routeY`.
+- The **composition canvas** is the largest configured size on each axis among the `fit` and `crop` routes, including a 2x supersampled route. Native routes do not vote on it. An output with nothing wired into its Frame input does not vote either.
+- A 60-LED strip and a 16x16 matrix on one graph each render at their own size (60x1 and 16x16). A single shared canvas would distort one of them: fit squeezes, crop shows only a window. Use `fit` or `crop` only when several outputs are windows onto one picture, such as a video wall.
+- Two devices daisy-chained on one pin are one output with a `custom` or `panels` layout, not two outputs. This note covers outputs on separate pins.
 
-The preview uses the same composition and mapping rules. When more than one
-output exists, its Route selector chooses which physical result is displayed;
-node thumbnails continue to be produced by the shared evaluation pass.
+## Preview and firmware share the plan
 
-All GPIO consumers remain in one resource namespace. Graph Health and deploy
-validation therefore reject reuse between outputs and between an output and
-microphone, SD, button, potentiometer, or encoder pins. Layout validation runs
-for every output. Power estimates sum physical LEDs and configured caps; RAM
-estimates include every physical LED array plus the union of frame branches on
-the shared composition canvas.
+Preview and firmware must agree, so both read the same pass plan.
 
-Existing projects need no migration: a single `MatrixOutput` retains its prior
-dimensions, layout, preview, and generated-sketch path. Missing routing
-properties default to `fit` with origin `(0, 0)`.
+- Native routes group by supersampled render dimensions. Outputs of identical dimensions share one pass.
+- The preview runs one `evaluateGraphFull` per pass under stable, shape-keyed state namespaces. It publishes node thumbnails from the focused output's pass and each output's physical preview from its own pass. With more than one output, the Route selector chooses which result the panel shows.
+- A normal generated sketch emits one templated render body and instantiates it once per distinct shape. Each instance namespaces its function-local static evaluator state. The global `buf_` and `field_` arrays are declared once at the largest pass's pixel count, and the loop runs each pass in turn before one `FastLED.show()`. A second shape therefore adds frame time, not flash or intermediate buffers.
+- Stateful nodes (`Fire`, `Particles`, `Trails`) key state by node id. A pass must not advance one simulation twice or share a buffer sized for another shape. The per-pass `instancePrefix` used by record/capture applies here too.
+
+## Shared validation
+
+- All GPIO consumers share one resource namespace. Graph Health and deploy validation reject reuse between outputs, and between an output and microphone, SD, button, potentiometer or encoder pins. Layout validation runs per output.
+- Power estimates sum physical LEDs and configured caps. RAM estimates count every physical LED array plus the union of frame branches on the canvas.
 
 ## Data lanes (experimental)
 

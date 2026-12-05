@@ -4,7 +4,7 @@
 // tables, so the preview and the firmware make the same choice at every node
 // by construction and the sketch carries no trigonometry. Only the `random`
 // behaviour diverges (the preview's seeded LCG against `random16`), the same
-// documented gap as String Particles. See docs/design/segment-networks.md.
+// documented gap as String Particles. See docs/design/pattern-nodes.md#segment-networks-and-millimetre-string-positions.
 
 import {
   fitNetworkToCanvas, networkLedsPerEdge, networkPositions, parseSegmentNetwork, presetNetwork, type SegmentNetwork,

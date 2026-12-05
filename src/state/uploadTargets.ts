@@ -9,7 +9,7 @@ export interface ProjectUploadTarget {
    * the project firmware last flashed onto this board: the slot table's hash
    * with the link id and key it was signed with, so the Upload tab can say
    * which linked boards run an older link or an old key. Absent until the
-   * board's first project upload. See docs/design/board-links.md, "Upload".
+   * board's first project upload. See docs/design/multi-board.md#board-links, "Upload".
    */
   flashedLink?: number
 }

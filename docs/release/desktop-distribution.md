@@ -201,7 +201,7 @@ The profile folder is not redirected, so uninstalling leaves the build root
 behind; everything in it is rebuildable. On Windows the helper also copies the
 bundled `esptool.exe` into `<build root>\tools` at start-up and gives fbuild
 that copy: started from the packaged app, fbuild cannot launch it from the
-install folder ([long-paths blocker](long-paths-blocker.md#the-packaged-app-could-not-run-esptool-found-and-fixed-2026-11-26)).
+install folder ([long paths off](clean-machine-smoke-test.md#long-paths-off)).
 fbuild's own package cache stays in `%USERPROFILE%\.fbuild`, or with long
 paths off in a short folder such as `C:\fbuild-cache`. Projects and patterns are kept apart in Documents because they
 are the person's own work: an MSIX (Store) install redirects AppData into the
@@ -224,101 +224,24 @@ unrelated process on that port produces an actionable startup error.
 
 ## Validation status
 
-On 2026-07-17, a Windows x86-64 bundle was built and launch-smoked locally:
+Automated packaging and launch smoke is not a support promise. It does not
+cover signing, a clean end-user account, default-browser behavior, physical
+serial ports or hardware upload; the
+[clean-machine smoke test](clean-machine-smoke-test.md) does.
 
-- packaged Design Studio for FastLED shell returned HTTP 200;
-- `/api/desktop/status` identified the frozen launcher;
-- bundled `fbuild 2.5.0` and `esptool 5.3.1` executed successfully in the
-  original packaging smoke; the current dependency set pins `fbuild 2.5.56`
-  (relicensed AGPL-3.0-only on 2026-08-18; see `THIRD_PARTY_NOTICES.md`)
-  and `esptool 5.3.1`, and the package workflow repeats this check;
-- output was a 61 MB ZIP / 168 MB unpacked one-folder bundle.
+| Target | Evidence |
+| --- | --- |
+| Windows x86-64 | Packaged and launch-smoked on CI runners and locally. Passed the clean-machine smoke test on fresh standard accounts, including long paths off (see its results). |
+| Linux x86-64 | Packaged on CI. A bundle built and launched under WSL2 (Ubuntu 22.04, WSLg on X11, Chrome 158, 2026-11-24): Chrome app window of class `design-studio-for-fastled`, desktop entry written, second launch, close, quick relaunch, no-browser fallback window and port-in-use alert all worked. Unverified: a real Linux desktop (the entry's menu item and icon), Wayland, other browsers and distributions. |
+| macOS ARM64 and Intel | Packaged on CI. On both, `codesign --verify --deep --strict` passes on the re-signed bundle, the headless smoke passes and the app keeps running with its window. Nobody has opened a downloaded bundle on a real Mac: Gatekeeper's handling of the ad hoc signature and the window's look are unchecked. |
+| Offline PWA | Relaunched from a clean Chromium profile with the network off (2026-11-14): the service worker served the shell, fonts loaded and a starter opened with a running preview. Help and the runtime-cached images were not opened. |
 
-This validates the packaging mechanism, not a public support promise. Before a
-release artifact is promoted, repeat the smoke on a clean Windows account and
-build/test the macOS and Linux bundles on those hosts.
+Every CI archive has a SHA-256 file and a GitHub provenance attestation.
+macOS bundles carry the pinned wheel's own `fbuild` and `fbuild-daemon`.
 
-On 2026-08-02, the v0.4.0 release candidate repeated the automated packaging
-and launcher smoke on clean GitHub-hosted runners for Windows x86-64, Linux
-x86-64, macOS ARM64, and macOS x86-64. Every target produced an archive, wrote
-its SHA-256 checksum, and uploaded the pair as workflow artifacts. The run is
-recorded at
-[`30746475347`](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/30746475347).
-This closes the cross-platform build/launch-smoke check, but it is not a
-substitute for signing/notarization, a clean end-user account launch, default
-browser behavior, physical serial-port discovery, or a hardware upload.
-
-On 2026-11-14, at `93a464f8`, all four targets were packaged and
-launch-smoked again on GitHub-hosted runners (run [`43616796120`](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/43616796120)).
-The macOS bundles now carry the pinned wheel's own `fbuild` and
-`fbuild-daemon` (2.5.51, `arm64` on the Apple Silicon runner and `x86_64` on
-the Intel one) instead of 2.5.4 built from source. Each archive has a SHA-256
-file and a GitHub provenance attestation; the Linux archive's checksum and
-attestation were checked after download.
-
-On 2026-11-18, at `0bef337b`, the first macOS app bundles were packaged on
-both Mac runners, with Windows and Linux rebuilt alongside (run
-[`44145244928`](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/44145244928)).
-On both Macs `codesign --verify --deep --strict` passed on the re-signed
-bundle, the headless smoke passed, and the app kept running with its window
-after its server answered. The downloaded Apple Silicon zip (83 MB) holds the
-bundle with its tools in `Contents/MacOS/tools`, the notices in
-`Contents/Resources`, and an `Info.plist` carrying the identifier, version
-0.8.0 and the developer-tools category. Nobody has yet opened it on a real
-Mac: Gatekeeper's handling of the ad hoc signature on a downloaded copy, and
-the window's look, are still unchecked.
-
-On 2026-11-22 the Windows package passed the
-[clean-machine smoke test](clean-machine-smoke-test.md) on a fresh standard
-account (run [`44968147471`](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/44968147471),
-`35d4d8af`): launch in its own window, microphone, COM port with no driver,
-first upload to an ESP32-S3, save, second launch, recovery after a forced
-end, an offline rebuild and upload, and a clean exit. The first two runs
-found that the helper needed git and uv and that a downloaded ZIP fell back
-to the browser; both are fixed.
-
-On 2026-11-24 the Chromium app window was added for macOS and Linux. Checked
-so far, on Windows 11 with Chrome only: the helper's unit tests, and the
-process model the launcher relies on (the first `--app` process on a profile
-stays up until stopped, and a second start on that profile hands over and
-exits within a second).
-
-The same day a Linux x86-64 bundle was built and launched under WSL2
-(Ubuntu 22.04, WSLg forced to X11, Python 3.10 rather than the workflow's
-3.11, Google Chrome 158):
-
-- the packaging smoke passed and wrote an 86 MB `.tar.gz`;
-- the Studio opened in a Chrome app window of class
-  `design-studio-for-fastled`, rendered its intro and raised Chrome's Web MIDI
-  prompt;
-- the launcher wrote its desktop entry;
-- a second launch opened a second window and exited;
-- closing the window ended the browser, the helper and the launcher, and a
-  launch two seconds later came up;
-- with a browser that exits at once and no terminal, the control window
-  appeared and closing it stopped the helper; with a terminal the launcher
-  printed the address and stopped on Ctrl+C;
-- with the port taken and no terminal, the error alert appeared.
-
-That run found one fault, since fixed: the launcher's port check bound
-without `SO_REUSEADDR`, so Linux refused the port for about a minute after
-the Studio closed and a quick relaunch reported port 8008 in use.
-
-Still unverified: a real Linux desktop (WSLg has no application menu or
-taskbar, so the entry's menu item and icon match were not seen), Wayland,
-other browsers and distributions, and everything on macOS, where no bundle
-has been built or launched with the app window and the Dock behaviour is
-untested.
-
-On 2026-11-14 the offline PWA was relaunched from a clean browser profile: a
-production build served on localhost, one online load in a new Chromium
-profile, the browser closed and the server stopped, then the browser started
-again on that profile with the network off. The service worker served the
-shell and controlled the page, Inter and Audiowide loaded, and the Field
-Transform Demo starter opened with its graph and a running LED preview. The
-only failed requests were the helper's, which was absent on purpose; the page
-logged no errors. Help and the runtime-cached images (node cards, board
-renders, display assets) were not opened.
+A launcher fault the Linux run found, now fixed: the port check bound without
+`SO_REUSEADDR`, so a quick relaunch reported port 8008 in use. Keep it in mind
+for any new port probe.
 
 ## Signing and publishing
 
@@ -327,10 +250,10 @@ as supported it still needs:
 
 - Authenticode signing for the Windows launcher and bundled executables;
 - macOS signing with a Developer ID, hardened runtime, and notarization (the
-  application layout is in place since 2026-11-18; the bundle is signed ad
-  hoc until then);
-- checksums for every archive and an artifact provenance record (in place
-  since 2026-11-14: the workflow writes both);
+  bundle is signed ad hoc until then; Apple Developer Program membership was
+  decided 2026-11-22);
+- checksums for every archive and an artifact provenance record (the workflow
+  writes both);
 - a clean-machine launch/upload smoke per published platform; and
 - publication through the normal tagged-release process.
 
@@ -361,13 +284,9 @@ Each package job attests its archives with
 runner produced each file. Check one with
 `gh attestation verify <file> --repo <owner>/<repo>`.
 
-The `fbuild 2.5.4` wheel carried unusable macOS executables (the ARM binary
-was rejected by `dyld`, and the Intel host received the wrong CPU slice), so
-the macOS jobs built both tools from the `v2.5.4` source tag and bundled those
-in place of the pinned release. The 2.5.51 wheel's tools run on both Mac
-runners, so since 2026-11-14 the jobs print each tool's architecture and
-version and bundle the wheel's own. If a later pin's tools stop running, that
-step or the launch smoke fails.
+The macOS jobs print each bundled tool's architecture and version and bundle the
+pinned wheel's own `fbuild` and `fbuild-daemon`. If a later pin's tools stop
+running on a Mac runner, that step or the launch smoke fails.
 
 ## UI test and macOS app test
 

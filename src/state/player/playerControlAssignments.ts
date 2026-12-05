@@ -7,7 +7,7 @@
 // Music Player and Performance Generator short: a panel's worth of buttons
 // lands here, and one Controls wire carries them on.
 //
-// See docs/design/large-displays-and-control-routing.md.
+// See docs/design/displays.md#panel-ownership.
 
 import type { NodePort } from '../../types'
 

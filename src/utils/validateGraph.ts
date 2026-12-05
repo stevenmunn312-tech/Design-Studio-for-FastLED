@@ -210,7 +210,7 @@ const HUB75_SUPPORTED_FQBNS = new Set([...CLASSIC_ESP32_FQBNS, 'esp32:esp32:esp3
  *
  * The release also declares mbed, mbed_nano, mbed_rp2040, riscv, nRF5 and
  * STM32F1. Studio offers no board on any of them and FastLED builds on none it
- * can reach (docs/reports/compile/ir-compile-checks.md), so they are refused.
+ * can reach (docs/reports/compile/boards-and-links.md#ir-remote-firmware-compile-checks), so they are refused.
  */
 const IR_REMOTE_SUPPORTED_ARCHITECTURES: ReadonlySet<string> = new Set([
   'avr', 'megaavr', 'samd', 'esp8266', 'esp32', 'stm32', 'rp2040', 'renesas_uno',
@@ -627,7 +627,7 @@ export const DISPLAY_RAM_BYTES_BY_NODE_TYPE: Record<string, number> = {
  *
  * `Display` (the document node) is added explicitly rather than derived: the
  * panel/document split (see
- * docs/design/large-displays-and-control-routing.md) left it
+ * docs/design/displays.md#panel-ownership) left it
  * selecting no catalogued module of its own, so the same derivation that
  * finds InfoDisplay/SegmentDisplay/TransportDisplay can no longer see it —
  * but it still costs RAM when wired to a panel and still needs the same
@@ -1090,7 +1090,7 @@ export function estimateFirmwareRam(
  * fall in free heap on `WiFi.mode(WIFI_STA)`. The top of that range, because a
  * budget errs high. The figure awaits the board-link bench row
  * (docs/plans/bench-backlog.md), which records what a linked render board really pays; replace
- * it with that measurement. See docs/design/board-links.md, "Limits".
+ * it with that measurement. See docs/design/multi-board.md#board-links, "Limits".
  */
 export const BOARD_LINK_WIFI_DRIVER_RAM_BYTES = 50 * 1024
 

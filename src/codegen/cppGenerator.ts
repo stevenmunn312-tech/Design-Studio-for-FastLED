@@ -310,7 +310,7 @@ function reachableFromOutputs(nodes: StudioNode[], edges: StudioEdge[]): StudioN
     ...nodes.filter((n) => TERMINAL_NODE_TYPES.has(n.data.nodeType)),
     // No explicit root for the custom Display document node: it has no
     // physical existence of its own any more (see the panel/document split in
-    // docs/design/large-displays-and-control-routing.md), so an
+    // docs/design/displays.md#panel-ownership), so an
     // unwired one correctly has nothing to draw with. A screen design is the
     // panel's own property now rather than a node wired into it, so there is
     // no mount edge to follow: the panel is already a root above, and its
@@ -399,7 +399,7 @@ export function generateCpp(
 
   const nodeMap = new Map(nodes.map((n) => [n.id, n]))
   // The board link, when this partition receives or sends over one
-  // (docs/design/board-links.md). Null for a one-board project.
+  // (docs/design/multi-board.md#board-links). Null for a one-board project.
   const boardLink = boardLinkPlan(nodes)
 
   const allOutputNodes = nodes.filter((n) => n.data.nodeType === 'MatrixOutput')

@@ -119,19 +119,12 @@ board is left running the measuring sketch, so upload your project again
 afterwards.
 
 The run also measures **which way the digitiser counts**, saved as **Touch Flip
-X** and **Touch Flip Y**. A range cannot carry that — the same two numbers
-describe an axis read in either direction — so a reversed panel used to map
-every press to the mirror of where it happened while the calibration itself
-looked correct. The wizard names the finding before you save.
-
-The dots are drawn through whatever calibration is currently saved, so they are
-the check as well as the feedback: before a run on a reversed panel they land on
-the opposite side to your finger, and after saving and reopening the wizard they
-land under it. The readings sent over serial are always the raw ones, so a
-re-run measures the hardware rather than its own previous answer.
-
-Diagnostics still shows mapped pixels, not raw samples, and browser touches
-cannot calibrate the physical controller.
+X** and **Touch Flip Y**; a range alone cannot say. The wizard names the finding
+before you save. Its dots are drawn through the saved calibration, so they are
+also the check: on a reversed panel they land opposite your finger before a run
+and under it after. Raw serial readings are always uncalibrated, so a re-run
+measures the hardware. Diagnostics shows mapped pixels, not raw samples, and
+browser touches cannot calibrate the controller.
 
 ## Touch Screen
 
@@ -441,18 +434,12 @@ evaluate every wire connected to it.
 | Asset preparation or trust issue | Choose an installed asset and complete the project's trust review before building. |
 | Pin conflict | Check exact module identity, shared bus pins, and separate chip-select lines in Hardware and Graph Health. |
 
-### Known integration gaps
+### Evidence limits
 
-The software repairs from the 2026-09-08 review are implemented: slideshow
-controls and TFT-only Show Status share selection state, panels own their
-geometry and Enabled, RAM estimates use the mount plan, and Run readouts
-repaint. Panels can share a design through `displayId`. Fresh compile runs and
-physical validation remain separate gates; see [the active checklist](../../todo.md).
-
-The [compile record](../reports/compile/display-compile-checks.md) preserves historical
-normal/show/player builds through both toolchains; it is not a fresh validation
-of the panel/document split. Calibration, rotation on real modules, bus sharing
-under load, LED rate and runtime memory still require physical checks. The
-browser calibration wizard and its raw-sample firmware emitter are implemented,
-but on-device verification remains separate work; default numeric bounds are not
-a measured calibration for your module.
+The [compile record](../reports/compile/displays.md) holds build
+results through both toolchains. It is not hardware validation. Calibration,
+rotation on real modules, bus sharing under load, LED rate and runtime memory
+still need physical checks; see the [bench backlog](../plans/bench-backlog.md)
+and [bench procedure](../development/testing/display-budget-bench.md). Default
+touch bounds are not a measured calibration for your module. Design background:
+[displays](../design/displays.md) and [touch controls](../design/touch-controls.md).

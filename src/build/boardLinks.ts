@@ -17,7 +17,7 @@ import {
  * replaces such a wire with a synthetic `BoardLinkIn` on the receiving board
  * and a `BoardLinkOut` on the sending one, so every one-board consumer sees a
  * plain source and a plain sink. Neither type is in the node library or ever
- * saved: they exist only in the partition. See docs/design/board-links.md.
+ * saved: they exist only in the partition. See docs/design/multi-board.md#board-links.
  */
 
 export const BOARD_LINK_IN_NODE_TYPE = 'BoardLinkIn'
@@ -91,7 +91,7 @@ export function outputPortDataType(node: StudioNode, handle: string | null | und
 /**
  * How one value is written into a frame. A held bool is one byte, a press a
  * counter and the level, a string its length and up to 63 bytes; see "What a
- * link carries" in docs/design/board-links.md.
+ * link carries" in docs/design/multi-board.md#board-links.
  */
 export type BoardLinkWireKind = 'float' | 'bool' | 'press' | 'color' | 'text' | 'datetime'
 

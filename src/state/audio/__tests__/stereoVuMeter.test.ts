@@ -79,7 +79,7 @@ describe('Stereo VU Meter hardware contract', () => {
     expect(findPinCollisions(collectPinUses([meter({ leftDataPin: 12, rightDataPin: 12 })]))).toHaveLength(1)
   })
 
-  it('reserves a clock pin per rail only on a clocked chipset (docs/design/stereo-vu-expansion.md)', () => {
+  it('reserves a clock pin per rail only on a clocked chipset (docs/user/stereo-vu-meter.md#implementation-rules)', () => {
     // Clockless: the clock properties exist but are not wires.
     expect(collectPinUses([meter({ leftDataPin: 12, rightDataPin: 13, leftClockPin: 12, rightClockPin: 13 })])
       .map((use) => use.propertyKey)).toEqual(['leftDataPin', 'rightDataPin'])

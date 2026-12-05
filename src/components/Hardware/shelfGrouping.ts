@@ -4,7 +4,7 @@
 // type, so ultrasonic and laser distance sensors can sit in different groups
 // although one node type drives both. The tree (ids, labels, order, parents)
 // is the same shape the signed parts index carries; see
-// docs/plans/downloadable-parts.md, "Shelf categories".
+// docs/design/parts-library.md, "Shelf categories".
 import { PART_CATEGORIES_DATA } from '../../build/generated/partCategoriesData'
 import type { PartCategoryDefinition } from '../../build/parts/manifest/partManifest'
 import { PART_CATALOGUE } from '../../build/parts/partCatalogue'

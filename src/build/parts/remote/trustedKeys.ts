@@ -1,5 +1,5 @@
 // The Ed25519 public keys the app trusts to sign the parts index and part
-// packages. See docs/design/part-packages.md.
+// packages. See docs/design/parts-library.md#transport.
 //
 // Two keys, generated 2026-11-29 with `node scripts/parts/sign.mjs keygen`:
 // `dsf-parts-1` signs everything published, and `dsf-parts-2` is a cold backup

@@ -5,7 +5,7 @@
 // direction (from → to), so the edge list is the wiring order an installer
 // solders. A network is a generator of positions: once its LEDs are placed,
 // the string is a positioned string and nothing downstream learns a new
-// layout. See docs/design/segment-networks.md.
+// layout. See docs/design/pattern-nodes.md#segment-networks-and-millimetre-string-positions.
 //
 // Import-free on purpose, like stringPositions.ts, which reads it.
 

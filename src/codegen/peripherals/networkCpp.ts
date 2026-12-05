@@ -9,8 +9,8 @@
  * (state/peripherals/boardNetwork.ts), never a network node's. The normal
  * sketch, the generative show and the SD player all emit the same three
  * pieces, so a Clock synced by NTP keeps real time in whichever firmware it is
- * built into. See docs/design/wired-ethernet.md and
- * docs/design/dmx-artnet-input.md for the one-connection rule.
+ * built into. See docs/design/networking.md#wired-ethernet and
+ * docs/design/networking.md#dmx--art-net-input for the one-connection rule.
  */
 
 import type { StudioNode } from '../../state/graphStore'

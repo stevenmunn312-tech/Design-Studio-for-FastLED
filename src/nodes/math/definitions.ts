@@ -274,7 +274,7 @@ export const MATH_DEFINITIONS: NodeDefinition[] = [
   },
   // ── Text ────────────────────────────────────────────────────────────────
   // The three nodes that produce a `string`. Auxiliary displays are the
-  // consumer (see docs/design/auxiliary-displays.md); formatting
+  // consumer (see docs/design/displays.md); formatting
   // is a node rather than something a display does privately, so the decision
   // about how a number reads is visible on the canvas instead of buried in a
   // display's properties.

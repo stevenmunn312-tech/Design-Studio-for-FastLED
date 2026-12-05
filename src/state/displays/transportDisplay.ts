@@ -820,8 +820,9 @@ export function drawTransportFixed(surface: TftSurface, data: TransportFixedData
  * output rather than to the show. They only ever resolved in a normal sketch,
  * wired from arbitrary graph nodes — which is the custom-UI capability, and
  * it moves there wholesale rather than surviving as five fields that a
- * template build reports unresolved. Exactly what simple-displays.md did to
- * the OLED's `Status` layout, for the same reason.
+ * template build reports unresolved. The fixed-display design
+ * (docs/design/displays.md) did the same to the OLED's `Status` layout, for
+ * the same reason.
  *
  * What is left is `PatternSelectValue` drawn large: which pattern is running,
  * where it sits in the collection, and what it looks like.

@@ -5,7 +5,7 @@ import { boardOrdinalLabel } from '../Hardware/boardSelection'
 
 /**
  * The canvas side of a board link: which root wires a link carries, and the
- * sentence each one's tooltip says. See docs/design/board-links.md.
+ * sentence each one's tooltip says. See docs/design/multi-board.md#board-links.
  */
 
 /** "Board 2", "Board 2 and Board 3", "Board 2, Board 3 and Board 4". */

@@ -1,11 +1,6 @@
 # Hardware and the Build Diagram
 
-Pins, buses and boards, the peripheral parts and how each is chosen, and how the
-Build Diagram draws them.
-
-Moved out of the always-loaded `CLAUDE.md` so a session reads it only when
-working in this area; record new patterns for this area here, not there. History
-of the entries before the move: `git log -p -- CLAUDE.md`.
+Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram. Per-part behaviour contracts live in [hardware model](../../architecture/hardware-model.md); Build Diagram design is in [build diagram](../../architecture/build-diagram.md); parts-system rules are in [parts library](../../design/parts-library.md). Record implementation traps here, not product description.
 
 ## Pins and boards
 
@@ -15,7 +10,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `{ part, channel }` for a multiplexer channel. The shapes and guards live in
   `src/build/parts/partReferences.ts`; v1.0.0 resolves neither, so a later release
   adds expanders and muxes without a save migration
-  ([plan](../../plans/downloadable-parts.md#pins-and-buses-on-other-parts)).
+  ([plan](../../design/parts-library.md#pins-and-buses-on-other-parts)).
   `collectPinUses` skips an object pin and an off-board bus (never claiming the
   default SDA/SCL pair for one), `sanitizePin` reads one as unset, the pin
   editors show it read-only, and the node is blocked like an unknown part
@@ -99,45 +94,10 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   Straight rails with uneven gaps, like the Uno's shield headers, use
   `railAnchorPoints` with the package's per-pad Y list; the Uno also sets
   `establishesScale: false`.
-- Check the render's header layout against the maker's pinout before giving it
-  a `CONTROLLER_SPECS` entry. The Mega 2560 and Feather ESP32-S3 models drew
-  headers the real boards do not have until they were rebuilt, as did the
-  Feather ESP32 V2 and Feather HUZZAH (13 + 15 pads for Adafruit's 12 + 16)
-  and the ESP32-C6 and ESP32-H2 Super Minis (1.27 mm rails with the interior
-  pads folded onto them); check a clone's pitch and pad count against a
-  component-side photo. Interior pads are their own anchors (`inner-N` on the
-  Super Minis). In a Blender generator, name nothing after a USB receptacle
-  that is not part of it: the board rebuild groups every object whose name
-  starts with the receptacle's prefix, and a "USB-UART bridge" chip stretched
-  that group over the DevKitM-1 boards' lower left header and hid its labels
-  as if they lay under the USB-C. Derive `imageWidthMm` as 800 / (pad pitch in source
-  px / pitch in mm); it matches the shipped entries, the S3 DevKitC-1's
-  PCB-width figure to within 0.3 %. A board with more than two columns (the
-  LOLIN S2 Mini) names its extra columns through `railAnchorPoints`' prefix
-  argument. Sample the render's alpha at each pad centre: it must sit in a
-  see-through hole, and the hole's area-equivalent radius is `holeRadiusPx`.
-- A picture whose pads are in place but whose printed labels are wrong stays
-  on the generic schematic: a wire drawn to a pad the picture labels
-  differently misleads more than a schematic does. A picture whose labels are
-  right but whose header sits slightly off keeps its render, with a caveat.
-  No board is in either state since the 2026-11-30 rebuilds (the Micro, Pro
-  Micro and Uno-shaped boards were the last); the render gates name any board
-  that falls back into the first.
-- Check a clone board's rail order against a photo of the component side.
-  Pinout images are often of the underside with USB at the top, and copying
-  one without turning it over reverses both rails; the ESP32-C3 Super Mini
-  shipped that way until 2026-10-08. Supply pads sit beside the USB connector
-  on every board in the catalogue, which makes the mistake easy to spot. Read
-  a mechanical drawing's dimensions against what they point at, too: the D1
-  Mini's 20.4 mm is its mounting holes, and its rails are 22.86 mm apart.
-- Number a board's pins the way its own core does, and give each core its own
-  `boardGpio.ts` table. The nRF52840 DK core uses port numbers (P1.01 is 33)
-  while the Feather and XIAO cores use D numbers (the Feather's SDA is 22), so
-  one shared table marked the Feather's I2C pins as QSPI flash. `analogLabels`
-  names pins in list order, so list analog pins in A-number order: the Teensy
-  3.2 and 3.6 tables once called pin 31 A10. The Blue Pill and Black Pill
-  generated maps were copied turned round and from underneath; on the
-  component side with USB at the bottom, PB12 is beside the USB on the right.
+- Check the render's header layout against the maker's pinout before giving it a `CONTROLLER_SPECS` entry, and a clone's pitch and pad count against a component-side photo. Interior pads are their own anchors (`inner-N`); a board with more than two columns names extra columns through `railAnchorPoints`' prefix argument. Derive `imageWidthMm` as 800 / (pad pitch in source px / pitch in mm). Sample the render's alpha at each pad centre: it must sit in a see-through hole, whose area-equivalent radius is `holeRadiusPx`. In a Blender generator, name nothing after a USB receptacle that is not part of it: the rebuild groups every object whose name starts with the receptacle's prefix.
+- A picture whose pads are in place but whose labels are wrong stays on the generic schematic (a wire to a mislabelled pad misleads). A picture with right labels but a slightly offset header keeps its render with a caveat. The render gates name any board that falls back into the first state.
+- Check a clone's rail order against a component-side photo; pinout images are often of the underside, which reverses both rails. Supply pads sit beside the USB connector on every catalogue board. Read a mechanical drawing's dimension against what it points at (the D1 Mini's 20.4 mm is its mounting holes; the rails are 22.86 mm apart).
+- Number a board's pins the way its own core does, with a `boardGpio.ts` table per core (nRF52840 DK uses port numbers; Feather and XIAO use D numbers). List analog pins in A-number order for `analogLabels`. Generate pin maps from the component side, USB at the bottom.
 - A part that only feeds a library node is a provider, not a signal node: the
   Microphone and Line In for **Audio**, the DS3231 (`RtcModule`) for the
   **Clock** (`RTCInput`) set to DS3231, the MAX485 (`DmxTransceiver`) for a
@@ -159,30 +119,8 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   cable carries the network: the board's port wins, and a module beside it is
   idle. A board with no USB sets `hasUsb: false` and omits `usbPoint`; the
   power plan, sheet and connection export then name its power-in pin.
-- Adafruit Sparkle Motion (`adafruit-sparkle-motion`, PID 6100) and Sparkle
-  Motion Mini (`adafruit-sparkle-motion-mini`, PID 6160) are ESP32-MINI-1
-  boards on `esp32:esp32:esp32`. The full board's STEMMA QT bus is SDA GPIO14
-  and SCL GPIO13, because GPIO21 and GPIO22 are its level-shifted LED outputs;
-  the Mini's bus is SDA GPIO19 and SCL GPIO22. SIG pads are 74LVC2G34 outputs
-  at 5 V. The full board's GPIO9 and GPIO10 are Serial1 pads: the generic
-  ESP32 table calls GPIO6-11 flash pins, which is true of a WROOM module, so
-  `boardPinTable` keeps a pin the profile exposes and does not reserve.
-  Neither board has a Blender render, so the Build Diagram stays on the
-  generic schematic. The onboard ICS-43434, and the full board's IR receiver,
-  are soldered down and reserved.
-
-- A DFPlayer Mini is one UART-controlled player, not a second music-sync
-  decoder. `DFPlayerOutput` owns controller RX, controller TX and an
-  active-low BUSY input. Preview Playing follows the requested Play level;
-  firmware replaces it with the BUSY pin. Commands go out one at a time,
-  100 ms apart, after a 1 s card start. Classic ESP32 and S3 open UART2 so
-  a presence sensor can keep UART1; S2, C3, C6 and H2 have only UART1, and
-  the UART allocator refuses a presence sensor there. That port comes from
-  `targetFamilyFromFqbn`, not a search for
-  `esp32s2` in the FQBN: `lolin_s2_mini` is an S2 and shares UART1 with a
-  presence sensor. Speaker mode uses SPK1/SPK2. Line Out is the wiring choice that
-  lets DAC_L/DAC_R feed a power amplifier. The normal sketch is the only
-  generator that emits it.
+- Sparkle Motion (`adafruit-sparkle-motion`) and Mini (`adafruit-sparkle-motion-mini`) are ESP32-MINI-1 boards on `esp32:esp32:esp32`. STEMMA QT is SDA 14 / SCL 13 on the full board (21 and 22 are LED outputs) and SDA 19 / SCL 22 on the Mini. The full board's GPIO9 and GPIO10 are Serial1 pads, so `boardPinTable` keeps a pin the profile exposes even where the generic table calls GPIO6-11 flash. Neither has a render (generic schematic). The onboard ICS-43434 and the full board's IR receiver are reserved.
+- A DFPlayer Mini is one UART-controlled player, not a second music-sync decoder. `DFPlayerOutput` owns controller RX, controller TX and an active-low BUSY input. Preview Playing follows the requested Play level; firmware replaces it with the BUSY pin. Commands go out one at a time, 100 ms apart, after a 1 s card start. Classic ESP32 and S3 open UART2 so a presence sensor can keep UART1; S2, C3, C6 and H2 have only UART1, and the UART allocator refuses a presence sensor there. Find the family with `targetFamilyFromFqbn`, not a search for `esp32s2` in the FQBN (`lolin_s2_mini` is an S2 and shares UART1 with a presence sensor). Speaker mode uses SPK1/SPK2; Line Out lets DAC_L/DAC_R feed a power amplifier. Only the normal sketch generator emits it.
 - **A UART is allocated, never picked.** `src/build/pins/uartAssignment.ts`
   is the one answer to which hardware UART each serial reader opens, read by
   validation (`uartValidationIssues`), the Build Diagram's `uart` fact and the
@@ -197,47 +135,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   the one-UART branch and `uartPortDeclarationCpp` picks between them with
   `CONFIG_IDF_TARGET_*`, as the DFPlayer driver does; validation, run against
   the selected FQBN, refuses the branch that has no port.
-- A relay module's load kind, off-state leakage and isolation live on the
-  catalogue `relay` block and are shown as Build Diagram facts and as Load,
-  Leakage and Isolation rows in the part inspector. They are not a graph-health
-  error: the switched load is not a node. Mechanical Songle-class modules are
-  `ac-dc` dry contacts with no leakage. The Seeed Grove 2-channel board
-  (`seeed-grove-2ch-ssr`) is two Omron G3MC-202P phototriacs: AC only, 1.5 mA
-  leakage at 200 VAC, 2,500 VAC input-to-output, active-high, zero-cross.
-  Firmware takes the idle level from `relay.trigger`: HIGH before `pinMode` for
-  active-low, LOW before `pinMode` for active-high. Signal pads use
-  `channelInputLabels` (CTR1, CTR2), not the left-to-right header order and not
-  IN1/IN2. Channel pins the module does not have are hidden by
-  `relayChannelPropertyEnabled`.
-- **Mains supply banks (experimental):** a `PowerSupply`'s `switchedBy` names
-  the switch on its mains feed as a channel reference (`<nodeId>#<n>` for a
-  `RelayOutput` channel, a `Contactor`'s bare id; `channelRef` and
-  `parseChannelRef` in `state/peripherals/contactor.ts`). A `Contactor` is
-  hardware-only with no firmware; its `coilDriver` names a relay or Power
-  Switch channel the same way. Every rule is `build/power/mainsBanks.ts`
-  (`planMainsBanks`): Graph Health, the plan, the sheet and the exports read
-  it, so add a rule there, never in one view. Its figures come only from the
-  catalogue: `powerSupply.acInput`, `mainsSwitch` (on an SSR relay part or a
-  contactor) and `contactor`; a missing figure is `null`, shown as unknown and
-  warned, never treated as a pass. The manifest carries the plan as
-  `manifest.mains` and copies each switch's caption and statement into its
-  item facts. The sheet labels a switch's mains terminals
-  (`mainsTerminalPoints`, from `mainsSwitch.terminalPositions`) and draws no
-  conductor from them; a contactor's A1 and A2 get short labelled leads and no
-  controller ground (`peripheralHasGround`). Every mains row or caption
-  carries `MAINS_WIRING_STATEMENT`. A relay module's `mainsVac`, `breakerA`
-  and `breakerCurve` are shown only once a supply names one of its channels.
-  A panel SSR's control ground prints `A2-`, which is in the ground pad names
-  and is the relay item's `groundTerminal` fact for the connection list. See
-  [power conversion](../../plans/power-conversion-and-protection.md#ac-side-switched-supply-banks-experimental-2026-11-30).
-- A four-wire PWM fan is one bidirectional graph device, not separate output
-  and sensor fixtures. `CoolingFanOutput` owns an active-high PWM GPIO and an
-  open-collector tachometer GPIO with pull-up. Its exact part metadata carries
-  PWM frequency and pulses per revolution so preview, firmware, manifest and
-  Build Diagram do not restate those values. Generated ESP32 firmware latches
-  PWM low before output mode, counts falling tach edges in an ISR and publishes
-  RPM from a timed pulse window. Keep board gating beside both deploy validation
-  and Graph Health, and keep the browser RPM explicitly an estimate.
+- A relay's load kind, leakage and isolation (the `relay` block) are Build Diagram facts and inspector rows, never a graph-health error, because the switched load is not a node. Contract: [hardware model](../../architecture/hardware-model.md#switching-outputs). Signal pads use `channelInputLabels` (CTR1, CTR2 on the Seeed Grove `seeed-grove-2ch-ssr`), not left-to-right header order and not IN1/IN2. Channels the module lacks are hidden by `relayChannelPropertyEnabled`.
+- **Mains supply banks (experimental):** every rule lives in `build/power/mainsBanks.ts` (`planMainsBanks`); Graph Health, the plan, the sheet and the exports read it, so add a rule there, never in one view. Rules and figures: [switched supply banks](../../design/power-model.md#ac-side-switched-supply-banks). Traps:
+  - `switchedBy` is a channel reference (`<nodeId>#<n>`, or a `Contactor`'s bare id; `channelRef` and `parseChannelRef` in `state/peripherals/contactor.ts`). A `Contactor` is hardware-only with no firmware; its `coilDriver` names a relay or Power Switch channel the same way.
+  - Figures come only from the catalogue (`powerSupply.acInput`, `mainsSwitch`, `contactor`). A missing figure is `null`, shown as unknown and warned, never a pass.
+  - The manifest carries the plan as `manifest.mains` and copies each switch's caption into item facts. The sheet labels a switch's mains terminals (`mainsTerminalPoints`, from `mainsSwitch.terminalPositions`) and draws no conductor from them. A contactor's A1 and A2 get short labelled leads and no controller ground (`peripheralHasGround`). Every mains row or caption carries `MAINS_WIRING_STATEMENT`.
+  - A relay module's `mainsVac`, `breakerA` and `breakerCurve` show only once a supply names one of its channels. A panel SSR's control ground prints `A2-`, which is in the ground pad names and is the relay item's `groundTerminal` fact.
+- A four-wire PWM fan is one bidirectional device, not an output plus a sensor. `CoolingFanOutput` owns an active-high PWM GPIO and an open-collector tachometer GPIO with pull-up. Its part metadata carries PWM frequency and pulses per revolution, so preview, firmware, manifest and diagram restate neither. ESP32 firmware latches PWM low before output mode, counts falling tach edges in an ISR and publishes RPM from a timed pulse window. Keep board gating beside both deploy validation and Graph Health, and keep the browser RPM an estimate.
 
 - Pin collision checking is bus-aware, not a flat duplicate-claim check:
   `src/build/pins/busTopology.ts` declares each pin's kind and role and derives the
@@ -267,70 +171,8 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `boardSparePins`, so a part stranded on a reserved pin after a board change is
   told the board is full and to free a pad. See
   [hardware nodes](../../architecture/hardware-model.md).
-- Hardware soldered to the controller board is stated once, in
-  `src/build/boards/integratedBoardHardware.ts`, and read twice:
-  `graphStore.selectBoardProfile` (the one action board choice goes through —
-  the Hardware tab's `BoardNodeBody` owns both the select and the side-by-side
-  `BoardPinoutPicker`, Build Diagram only reports the board) materializes a
-  CYD's fitted panel and Touch node when that profile is chosen — idempotent,
-  scoped to the board being changed (on Board 2 both nodes carry its
-  `boardId`, and only Board 2's own panels are adopted), and adopting a panel
-  already wired to the same fixed pinout, or failing that a touch screen
-  already on that board (a shield cannot stay wired beside the board's own
-  glass), rather than duplicating it — and `pinRetarget`'s `ownedNow` answers with those pins ahead
-  of every other rule, so they are claimed (everything else routes around them)
-  and never moved (there is nowhere to move them to). A line the board ties
-  off-GPIO, like that panel's reset on `EN`, is `NO_PIN` (255) — the value the
-  firmware already guards on — and `pinPropertyIsUnwired` in `nodeLibrary.ts`
-  names the only properties allowed to carry it, exactly the ones a sketch
-  guards; `collectPinUses` exempts it there, since every pin claim derives from
-  that one walk and a tied reset otherwise reads as a part on GPIO 255 and
-  refuses the build. An OLED's reset is driven unconditionally and has no
-  exemption. That module is now read a third time, by
-  `src/build/boards/boardPinSafetyOverrides.ts`, which supplies `pinSafety` for a board
-  whose asset package carries no `pinSafetySummary` (only the CYD) the way
-  `boardI2cDefaults.ts` supplies a bus the manifests cannot see, and wins over
-  imported data for the same reason a hand-authored profile does: the *reserved*
-  half is derived from the fitted wiring rather than restated, and `NO_PIN`
-  reserves nothing. Two consequences a first attempt got wrong.
-  `safeGeneralPurpose` is the allowlist `assignPartPins` draws from, so stating
-  it is what stops the chip-level fallback offering GPIO1 — and on this board it
-  leaves a two-pin pool, small enough that an ordinary graph exhausts it and the
-  unplaced part keeps the pin it arrived on. And a pin reserved *for* fitted
-  hardware must not be denied *to* it: `findExactBoardPinIssues` turns reserved
-  into a build blocker, so it asks `integratedPinsFor` — `ownedNow`'s own
-  question — or every CYD graph reports eleven errors about wiring nobody can
-  change. `UNLISTED_SAFETY_IDS` (via `lacksPinAdvice`) counts a profile with *no*
-  `pinSafety` as a gap as well as one with an empty allowlist; asking only the
-  second let the sole board with no data read as complete. See
-  [hardware nodes](../../architecture/hardware-model.md#boards-with-hardware-already-on-them).
-- `Board` is a hardware-only node type and is `hidden` on the graph canvas, so
-  the grouped property controls `PROPERTY_GROUPS` declares for it (its "Bench"
-  group included) never render anywhere — that generic renderer only draws for
-  visible canvas nodes. `src/components/Canvas/bodies/BoardNodeBody.tsx`, rendered from
-  the Hardware tab, stands in for the hidden node but does not read
-  `PROPERTY_GROUPS`; a Board property needing a UI control must be added there
-  by hand. `reportTelemetry`'s checkbox has been added, reverted and restored,
-  and the reason it is back is the whole of its scope: it was removed once touch
-  calibration got its own generated instrument sketch
-  (`src/codegen/sketches/touchCalibrationSketch.ts`) and stopped needing telemetry, which
-  left no *user* needing the word — but HW-11's display-budget bench reads this
-  switch and nothing else, and an instrument that cannot be switched on is not
-  an instrument. So it is a bench control, not a feature: off by default,
-  ESP-only, and the note under it says to leave it off for a finished build and
-  that calibration does not need it. `DeviceTelemetryCard` is mounted beside the
-  Output console rather than in the deploy `controls`, and travels with the
-  console into the docked branch too — that branch renders the console alone, so
-  a card attached to the workbench body would be absent from the Upload tab,
-  which is the one place anyone looks for it (`MatrixOutputDeployPopup.test.tsx`
-  holds this). The invariant this bullet exists to record still holds: adding a
-  property to `PROPERTY_GROUPS` alone does nothing for `Board`, since
-  `BoardNodeBody.tsx` doesn't read that registry — any future control for a
-  Board property needs to be hand-added there, gated on the same predicate the
-  generator gates emission on (`boardSupportsTelemetry` for this one), and read
-  straight off the node rather than through `controllerSettings` (durable
-  controller *policy*) for a per-session instrument like this.
-
+- Hardware soldered to the controller is stated once in `integratedBoardHardware.ts` and read by `selectBoardProfile` (materializes the fitted panel and Touch node; idempotent, scoped to the board being changed, adopts a panel already wired to the same fixed pinout instead of duplicating it) and `pinRetarget`'s `ownedNow` (claimed, never moved). A line tied off-GPIO is `NO_PIN` (255); `pinPropertyIsUnwired` names the only properties that may carry it, and `collectPinUses` exempts it. An OLED reset has no exemption. `boardPinSafetyOverrides.ts` supplies `pinSafety` for a board whose package has no `pinSafetySummary` (only the CYD), deriving the reserved half from the fitted wiring. `findExactBoardPinIssues` must ask `integratedPinsFor`, so a pin reserved for fitted hardware is not denied to it. `UNLISTED_SAFETY_IDS` (via `lacksPinAdvice`) counts a profile with no `pinSafety` as a gap, as well as one with an empty allowlist. Detail: [boards with hardware already on them](../../architecture/hardware-model.md#boards-with-hardware-already-on-them).
+- `Board` is hidden on the graph canvas, so `PROPERTY_GROUPS` never renders for it. `BoardNodeBody.tsx` (Hardware tab) stands in and does not read that registry: add a Board property control there by hand, gated on the predicate the generator uses (`boardSupportsTelemetry` for telemetry) and read straight off the node, not through `controllerSettings` (durable policy). `reportTelemetry` is a bench control (off by default, ESP-only) because HW-11's display-budget bench reads it. `DeviceTelemetryCard` mounts beside the Output console so it travels into the docked Upload tab (`MatrixOutputDeployPopup.test.tsx`).
 - **Read the selected board through the resolver, never by `profileId`.**
   `profileId` may be `custom`, which no catalogue lookup knows.
   `selectedPhysicalBoardProfile` (or `resolveBoardSelection` for a bare Board
@@ -371,7 +213,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   its data pin first and its clock pin second (the physical sheet draws an
   output's first pin as its data run), and the fixture is no longer a
   singleton anywhere: not in the catalogue, not in `SINGLETON_NODE_TYPES`.
-  Design: [stereo-vu-expansion](../../design/stereo-vu-expansion.md).
+  Design: [stereo-vu-expansion](../../user/stereo-vu-meter.md#implementation-rules).
 - Audio output chains follow the resolved physical source. The Hardware view
   places the power amplifier below its DAC or line-output player, then draws
   separate L/R speaker renders below the amplifier. These speakers are layout
@@ -395,83 +237,10 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   width and fit bounds in sync through `physicalDiagramFrame`. Preserve the
   print sheet's CSS sizing so the wider viewBox still fits a printed page.
 
-- Battery protection wiring distinguishes cell terminals from protected output
-  terminals. Resolve those pads from `powerTerminals` by role. Cell positive is
-  `B+`, `+BAT` or `BAT+`. Protected positive is `P+` or `OUT+` when the board
-  prints one, otherwise the cell positive (the 1S 10 A board has only `B+`,
-  `B-` and `C-`, where `C-` is the protected negative). A regulated `5V+` output is not that
-  pad. Pack positive lands on the cell positive. The main fuse leaves the
-  protected positive and feeds the +BATT bus, and it is sized for the greater
-  of full-white discharge and charge current, because the charger sits on the
-  load side of the fuse. Cell negative is `B-`, `-BAT`, `BAT-` or `B0`. System
-  ground is `P-` or `OUT-`, or the regulated output negative when that is the
-  board's only protected return. A combined power-and-balance pad on the
-  protection board gets one drawn conductor. A separate balancer still draws
-  its own `B-` and `B+`. A charger whose battery terminals are those cell pads
-  is not wired again from +BATT. An integrated 5 V output is drawn on the
-  assembly; its converter zone joins that output by net stub. The battery pack
-  graphic draws each series junction through every parallel row, and routes
-  board conductors below the pack so labels never obscure connection paths.
-  The Samsung cell reference render faces positive-left; `BatteryAssembly`
-  mirrors each copy so the schematic reads B- on the left and B+ on the right.
-  Pack board titles wrap to two lines (`moduleTitleLines`) and are drawn last
-  over a halo, because catalogue names are wider than a board box and the bus
-  and charger wires rise through the space above it; `BATTERY_MODULE_ROW_PITCH`
-  leaves room for the second line.
-
-- **Two VL53 sensors on one I2C bus leave 0x29 free.** Every VL53L0X, VL53L1X
-  and VL53L4CD wakes at 0x29, and the catalogue address list stays that power-on address.
-  Assignable addresses 0x30 to 0x33 live in `distanceSensor.ts`. `distanceSensorBusIssues`
-  refuses a shared SDA/SCL pair where any sensor stays on 0x29, repeats an assigned
-  address, or lacks its own SHDN/XSHUT GPIO. `NO_PIN` on `xshutPin` means the line is
-  not driven and is not a pin claim. The sketch holds every wired shutdown pin low,
-  releases one sensor, calls `init` at 0x29, then `setAddress` before any further
-  register write, and drives that pin low again if `init` fails. A fresh object
-  assignment points the driver back at 0x29, because the library stores the address
-  privately. `i2cDistanceBusPeers` pulls an unwired peer into the normal sketch and
-  the show/player control graph when another sensor on the same pins is emitted.
-  A single sensor may stay at 0x29 with SHDN unwired, and that sketch keeps the
-  original Pololu sequence.
-- **An actively driven touch module is not a mechanical button.**
-  `TouchButtonInput` represents the exact Seeed Grove Touch Sensor
-  (TTP223-BA6): one exclusive digital-input GPIO, no pull-up, active-high
-  momentary output, and a 3V3 supply in the Build Diagram so its SIG level stays
-  in the controller's logic domain. Its polarity and electrical facts come from
-  the catalogue `touchSensor` block through `touchButtonSpec`, rather than being
-  restated in each generator. Normal codegen and the show/player control graph
-  both use `controlInputCpp`, so all three paths emit the same plain `INPUT` and
-  part-derived pressed level. The render faces the touch side and its catalogue
-  pin order is deliberately locked as `SIG, NC, VCC, GND`; this is the
-  left-to-right result of rotating the reference board's photographed right
-  edge clockwise, not mirroring the board.
-- A hardware option the generator cannot honestly build is not offered:
-  `MIC_MODULES` in `src/state/peripherals/micModules.ts` is the one list of I2S MEMS
-  microphones the app may present, and a module earns a row when it names
-  exactly one way to be captured, either an app-owned `capture` adapter or
-  FastLED's factory and profile. The one adapter today is the SPH0645LM4H:
-  FastLED's ESP32 driver ignores `mCommFormat` and cannot express its timing, so
-  `StudioSph0645Input` in `audioEngineCpp.ts` applies the published classic-ESP32
-  register fix. `micSupportedForBoard(fqbn, partId)` limits it to classic ESP32
-  at every check, because the S3 has no documented equivalent. Otherwise a
-  module needs both the `fl::audio::Config` factory it needs (`CreateInmp441`,
-  `CreateIcs43434`, `CreateGenericMEMS`) and the matching
-  `fl::audio::MicProfile` member — not every module that happens to wire the
-  same way (an analog electret board has no I2S `Config` variant at all, so it
-  stays off the list). `partOptions.ts`'s `MicInput` options map over
-  `MIC_MODULES` rather than restating them, and `audioEngineCpp.ts` resolves
-  `micModuleFor(p.partId)` in `audioEngineForGraph` and threads the chosen
-  `MicModule` into `audioEngineCpp`, which calls
-  `Config::${micModule.factory}`/`MicProfile::${micModule.profile}` — a fourth
-  module can't reach the Add Hardware menu without the generator also being able
-  to build it. Only the FastLED-native ESP32 and Teensy backends actually apply
-  a `MicProfile`; the hand-written `StudioI2sMicInput` adapter used on
-  Pico/SAMD51/STM32 is plain I2S with no profile hook, so on those backends the
-  generated sketch says in a comment that the module choice changed only the
-  name and wiring picture, not the captured signal. `partCatalogue.ts`'s
-  `PART_PIN_PROPERTY_ALIASES` gained `i2sWs`/`i2sSck`/`i2sSd` (each module
-  silkscreens the same three signals under different names — WS/SCK/SD vs
-  LRCL/BCLK/DOUT) so pin fields and the Build Diagram resolve pads by name per
-  board rather than needing a per-module pin list.
+- Battery protection wiring separates cell terminals from protected output terminals, resolved from `powerTerminals` by role. Cell positive is `B+`, `+BAT` or `BAT+`; protected positive is `P+` or `OUT+` (else the cell positive: the 1S 10 A board has only `B+`, `B-`, `C-`, where `C-` is protected negative). A regulated `5V+` is not that pad. Cell negative is `B-`, `-BAT`, `BAT-` or `B0`; system ground is `P-` or `OUT-`. A combined power-and-balance pad gets one conductor, a separate balancer its own `B-` and `B+`, and a charger on the cell pads is not wired again from +BATT. `BatteryAssembly` mirrors the Samsung cell render (positive-left). Pack board titles wrap (`moduleTitleLines`), draw last over a halo, and `BATTERY_MODULE_ROW_PITCH` leaves room. Topology rules: [battery ground and fuses](../../design/power-model.md#lithium-battery-source).
+- **Two VL53 sensors on one I2C bus leave 0x29 free.** All VL53L0X, VL53L1X and VL53L4CD wake at 0x29; assignable addresses 0x30 to 0x33 live in `distanceSensor.ts`. `distanceSensorBusIssues` refuses a shared pair where a sensor stays on 0x29, repeats an address, or lacks its own SHDN/XSHUT GPIO. `NO_PIN` on `xshutPin` is not a pin claim. The sketch holds every shutdown pin low, releases one, `init` at 0x29, `setAddress` before any other write, and re-drives the pin low if `init` fails. A fresh object assignment resets the driver to 0x29. `i2cDistanceBusPeers` pulls an unwired peer into the sketch. A single sensor keeps the original sequence.
+- **An actively driven touch module is not a mechanical button.** `TouchButtonInput` (Seeed Grove, TTP223-BA6) is one exclusive digital input with no pull-up, powered from 3V3. Polarity comes from the `touchSensor` block through `touchButtonSpec`; normal codegen and the control graph both emit through `controlInputCpp`. Its pin order `SIG, NC, VCC, GND` is locked (rotate the photographed edge, do not mirror).
+- A hardware option the generator cannot honestly build is not offered. `micModules()` (`micModules.ts`, a thin read of the catalogue) is the one list of I2S MEMS microphones, and a module earns a row only with exactly one capture path: an app-owned `captureAdapter` or a FastLED `Config` factory plus `MicProfile`. The SPH0645LM4H uses `StudioSph0645Input` and is limited to classic ESP32 by `micSupportedForBoard`. The FastLED factory and profile are closed lists in `blockSpecs.ts` because they reach the sketch. Only the FastLED-native ESP32 and Teensy backends apply a `MicProfile`; the plain-I2S adapter on Pico/SAMD51/STM32 changes only the name and wiring picture, and the sketch says so in a comment. `PART_PIN_PROPERTY_ALIASES` maps `i2sWs`/`i2sSck`/`i2sSd` across each module's silkscreen names.
 - **Audio output is a two-role chain, resolved by role, never by
   `nodes.find('Amplifier')`.** `Amplifier` is the I2S stage on the board's pins
   (MAX98357A, PCM5102A, UDA1334A; each option states
@@ -484,7 +253,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   feeding a power amp is one structured issue in both the gate and Graph Health.
   A DAC alone is deliberately not warned about, since powered speakers are a
   correct build. See
-  [audio part expansion](../../design/audio-hardware.md#phases).
+  [audio part expansion](../../design/audio-detectors-and-hardware.md#hardware-microphones-and-amplifiers).
 - **The four audio types read their parts' blocks and are open to downloads.**
   `microphone` (`device`, `fastledFactory`, `fastledProfile`, optional
   `captureAdapter`), `lineInput` (`device`, `channels`), `i2sAudio` (`device`,
@@ -497,222 +266,26 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   every earlier save holds that value. The passive 4 ohm speaker is filed under
   `PowerAmplifier` for the shelf and is never offered as an amplifier (a type row
   needs the `powerAmp` block).
-- **IR receiver (D-05a):** `IRRemoteInput` has a saved `debug` checkbox
-  (off by default). Enabling it adds
-  serial diagnostics to the normal project, slideshow, or SD-player upload;
-  upload again after changing it and open the serial monitor at 115200 baud.
-  `FLS_IR_DEBUG` reports the effective protocol/address/command/repeat and
-  `FLS_IR_MATCH` names the output pulses. On ESP32-S3, `FLS_IR_CAPTURE` reports
-  cumulative captured/dropped/invalid counts once a second; `FLS_IR_RAW` shows
-  uncorrected header/first-bit/stop timings in microseconds; `FLS_IR_TIMINGS`
-  lists every captured mark and space in microseconds, starting with the header
-  mark and excluding the initial gap and trailing idle, before normalization.
-  A full NEC command requires `len=68`; `len=64` is missing two bit pairs and
-  must remain rejected rather than guessing a key from its following repeat.
-  `FLS_IR_DECODE` shows the
-  decoder result, including rejected UNKNOWN captures. Only counters run in
-  the ISR; all serial output runs in the main loop. Disabled diagnostics emit
-  no logging or counter overhead. Debug also captures before any keys are
-  learned or wired, enabling the supported decoder families for inspection.
-  It is a hardware-managed, root-owned
-  signal node (`HARDWARE_MANAGED_SIGNAL_NODE_TYPES` and
-  `HARDWARE_LIBRARY_HIDDEN_NODE_TYPES` in `hardware.ts`) claiming one exclusive
-  digital-input pin with no pull-up — the receiver module drives the line
-  itself, the way a PIR does, so a pull-up would fight its output stage.
-  The Keyestudio KS0026 option in `irModules.ts` declares
-  `supplyVoltage: 5` from its manufacturer specification; the Build Diagram
-  uses that fact for both its supply rail and its conservative signal divider.
-  Other IR options use the logic rail and a direct signal connection. The
-  KS0026's `-, +, S` header geometry comes from its own imported Blender render.
-  `build/pins/receiveDivider.ts` owns the divider source rules shared by the diagram
-  and the Hardware captions. `numericPinSummary` adds “See build diagram” to
-  the affected assigned input pin (KS0026 S, HC-SR04 Echo, MAX485 RO/RX), rather
-  than presenting it as a direct connection.
-  The part decides whether its line swings to 5 V (`receiveDividerSource`); the
-  board decides whether that needs the divider (`receiveDividerFitted`, from
-  `boardLogicVolts`). A 5 V-logic board takes the line directly, because the
-  divider's 3.3 V sits barely above its 0.6 × VCC input-high threshold. The
-  manifest writes the decision as the item's `receiveDivider` fact, which the
-  layout reads, so a hand-built test item needs that fact to get a divider.
-  Its
-  outputs are the keys someone has learned, derived from `buttons` the way a
-  Button derives its own: an IR key is an identity in a saved mapping
-  rather than a pin, so the node grows one output port per key
-  (`irRemoteOutputs` in `irRemote.ts`) but still costs exactly one GPIO however
-  many keys exist — `collectPinUses` (`src/build/hardwareManifest.ts`) pushes a
-  single `pin` use regardless of button count, and `buildHardwareManifest`
-  reports it as its own peripheral kind, `'ir-input'`. Load normalization
-  (`normalizeLoadedGraph` in `graphStore.ts`) unions the stored `buttons`
-  mapping with the handles its edges already leave from
-  (`irRemoteHandlesFromEdges`), so a damaged or truncated save can't take a live
-  wire down with it — the retained row keeps an empty `protocol`, which is what
-  makes it visibly invalid to validation rather than a plausible mapping nobody
-  authored, and the wire survives to be repaired. The trailing
-  `IR_REMOTE_LEARN_HANDLE` socket is an invitation, not a signal, and mints no
-  button from a wire dropped on it. Saving a learned key transfers all pending
-  wires from Learn to that new key, retaining edge identities and destinations
-  in the same undo step as the mapping (`learnIrRemoteButton`). A canceled or
-  rejected save leaves those wires alone. `liveExamples.test.ts` keeps
-  that socket, and a Button's Add button… socket, out of every live
-  example. Registration touches
-  `nodeLibrary.ts` (pin property, `gpioRequirementForProperty`),
-  `pinRetarget.ts` (`PART_PIN_PLANS.IRRemoteInput`) and `performanceDeck.ts`
-  (`WIRING_KEYS`), but deliberately **not** `busTopology.ts`:
-  `busAssignmentFor`'s default is already `{ kind: 'none', role: 'exclusive' }`,
-  which is exactly what a line nothing shares means, so a `BUS_ASSIGNMENTS` row
-  would only restate it — the same registration-point list
-  [the displays bullet](fixed-displays.md#registering-a-display) documents,
-  minus the ones a plain GPIO input doesn't need (bus assignments beyond
-  `exclusive`, controller descriptors). The node body (`IRRemoteBody`) presses
-  and holds through `hardwareInputStore`; the evaluator turns that into the same
-  once/held pulses as `reduceIrRemoteFrame`, and its held-key simulator spaces
-  frames at 100 ms with false passes between them — without those idle passes a
-  downstream rising-edge `StepValue` advances only once. Add, rename and remove
-  are one undo step each (`addIrRemoteButton`, `updateIrRemoteButton`,
-  `removeIrRemoteButton`), a rename keeps the entry id, and removing a wired key
-  asks first. Learning (`useIrLearnStore`) uploads `generateIrLearnSketch` with
-  `cache: false` once per mapping session. **Map IR remote buttons** shows build
-  progress, captures a non-repeat `FLS_IR v=1` line from shared serial ingest,
-  then asks for its name. Saving through `learnIrRemoteButton` is one undo step
-  per key and returns to listening without uploading again. Done releases the
-  port and retains saved keys; an unnamed capture is discarded. Duplicate codes
-  remain available to retry, and listening stops accepting keys at the 32-key
-  limit. An untrusted workspace is refused before any flash.
-  Arduino-IRremote is pinned at 4.7.1 (`IR_REMOTE_VERSION` /
-  `_IRREMOTE_VERSION`). `irRemoteHeader` emits only the `DECODE_*` families a
-  sketch's keys use, and emits nothing when there are none, so an IR-free sketch
-  does not acquire the library. fbuild vendors tag `v4.7.1` lazily and hides
-  that checkout from other sketches; arduino-cli installs `IRremote@4.7.1`;
-  `// FLS-IRREMOTE:` changes the sketch bytes when the pin changes. Project
-  sketches poll through `irRemoteProjectEmission` (`irRemoteCpp.ts`): one
-  `FLS_IR_RECEIVER.decode()` in the `sample-ir` input phase, after the control
-  snapshot and before destination apply, shared by `cppGenerator.ts` and the
-  show and player control graphs. Held repeats inherit the last complete
-  frame's protocol/address/command for
-  up to 250 ms between frames, so NEC keys still match when the decoder labels
-  their full repeats NEC2. Explicit repeat codes must match the remembered
-  address and command. Firmware defers the next decode for one false graph pass
-  after a pulse, so consecutive captures still create separate rising edges for
-  Step Value and other event consumers. A key bool is named like any other GPIO
-  output
-  (`n_<id>_button_<key>`), so a direct action or Player Controls resolves it; `once`
-  drops repeat frames and `held` keeps them. A key with no protocol stays false
-  and does not pull in the library. `irRemoteWorkflow.test.ts` holds the
-  first-release Power → Toggle and Up/Down/Reset → Step Value workflow across
-  preview, save/reload, undo/redo, normal, slideshow, and SD/player generation;
-  the player route goes through Player Controls because direct LED-output runtime
-  controls are unsupported there. Validation is one structured issue walk
-  projected into both `findDeployBlockingErrors` and Graph Health: it blocks a
-  second receiver, empty/invalid/duplicate/missing mappings, unsupported
-  selected FQBNs, and bad Step Value domains, while the existing shared
-  pin-collision and signal-range walks remain authoritative for those concerns.
-  Board support follows the pinned release's architecture declaration; S3 uses
-  the native RMT adapter in `irRmtReceiverCpp.ts`, not the unsupported timer
-  receiver. `FLS_IR_RECEIVER` selects that adapter at compile time for both the
-  learner and all project generators, and otherwise aliases `IrReceiver`.
-  RMT captures active-low timings at 1 MHz with a 12 ms idle timeout (NEC's
-  leading mark alone is 9 ms). The ISR copies timings and completion time into
-  a four-frame queue and immediately re-arms capture, independently of LED
-  rendering. ESP-IDF permits `rmt_receive` in ISR context. Queue saturation
-  drops the newest frame without stopping capture. The main loop alone loads
-  IRremote's reserved-entry-zero raw buffer and copies both rawlen/gap fields
-  into decodedIRData; `resume()` resets only the decoder, never active RMT RX.
-  Gap measurement uses capture time, not the time the loop
-  resumes after LED output. The S3 raw buffer covers the saved protocol list's
-  maximum 48 bits. Its RMT API requires Arduino-ESP32 3.x / ESP-IDF 5 or newer.
-  The adapter seeds repeat identity from the last recognized capture for at
-  most 250 ms; UNKNOWN noise is discarded instead of poisoning IRremote's
-  previous decoded identity. A damaged full NEC header invalidates that key.
-  For a recent NEC-family key only, a canonical 9 ms/2.25 ms repeat prefix uses
-  IRremote's bounded greater-range stop-mark matcher before normalizing the
-  stop mark and trimming trailing glitches. Full commands keep the library's
-  ordinary decoder checks. This accommodates stretched 750–800 µs repeat marks
-  without broadening every decoder's tolerance or replaying stale buttons.
-  Keep the full IR header as one includes entry: the show/player control
-  graphs deduplicate entries, so splitting conditional blocks into lines
-  silently removes repeated preprocessor directives. The capture class belongs
-  in globals after all library includes. Putting it beside IRremote's early
-  include in the player makes fbuild insert its CRGB-typed function prototypes
-  before FastLED.h; IRremote itself must still precede Audio.h. A custom board on a
-  supported core is not rejected merely for having an unknown board id. The shelf fixture and verified
-  receiver renders followed: `IR_RECEIVER_MODULES` in `src/state/peripherals/irModules.ts`
-  is the one list of demodulating receivers an `IRRemoteInput` can be, the same
-  shape `MIC_MODULES` already has — the deciding fact here is *pin order* rather
-  than existence, since a KY-022 breakout puts its supply on the centre pin and
-  a bare TSOP38238 puts ground there, so treating them as interchangeable would
-  put the supply rail on a GPIO for half of users. `irReceiverModuleFor(partId)`
-  falls back to the shelf's first entry for an unset or stale `partId`,
-  mirroring `micModuleFor`'s same rule; `partOptions.ts`'s `IRRemoteInput` options and
-  `hardwarePartCatalog.ts`'s `IR_INPUT_PARTS` shelf rows both map over the list rather
-  than restating it. A KY-022 clone's documented outer-pin swap is carried as a
-  per-entry `note` rather than averaged away. User-facing operation and repairs
-  live in `docs/user/hardware-workbench.md#add-an-ir-remote-receiver`;
-  `docs/release/beta-support-matrix.md` keeps all IR combinations experimental
-  until an exact bench row exists. IRremote must be included before `Audio.h`:
-  ESP32-audioI2S's public header pulls in `using namespace std`, after which
-  IRremote 4.7.1's global `void_t` alias collides with `std::void_t`; the player
-  generator emits graph includes ahead of `Audio.h` for this reason, asserted by
-  `irRemoteGenerators.test.ts`. Firmware compile evidence across
-  generators/toolchains/boards — including the still-open fbuild legs (RP2040
-  fails on a boot2 assembler issue that isn't a Studio bug;
-  SAMD/Renesas/Teensy/STM32 unexercised) — is tracked in
-  [IR compile checks](../../reports/compile/ir-compile-checks.md), reproduced with
-  `npm run gen:compile-fixtures -- ir` and `scripts/compile-fixtures/compile-ir-smoke.py`.
-- **Power switch (experimental):** `PowerSwitchOutput`
-  (`src/state/peripherals/powerSwitch.ts`) is the relay's DC counterpart: active-high
-  MOSFET channels, one GPIO each, load-side limits read from the catalogue's
-  `mosfet` block. The board decides the channel count (LR7843 one, Mosfetti
-  and YYNMOS-4 four), and every view gets the ports from `partDerivedInputs`
-  (`src/build/parts/partPorts.ts`), as for a relay; a new part-derived node joins
-  that helper rather than adding its own ternary at each call site. It takes no
-  supply from the controller, so `peripheralPowerPadIndex` returns `null` for
-  it and `peripheralPowerNet` follows; a module with no supply pad must say so
-  rather than fall back to pad 0, which on the LR7843 is GND and drew a VCC
-  wire onto it. Channel pins are found on the sheet by the board's printed
-  letters (`mosfet.channelLabels` through `partPinLabelForProperty`), not by
-  position; a board whose inputs print something else names them in
-  `mosfet.channelInputLabels` (the YYNMOS-4's PWM1 to PWM4), which wins for
-  pins and pads while ports keep the channel label. A pad printed `GND1`,
-  `GND2` and so on is one channel's own return: the diagram draws a ground on
-  each (`peripheralChannelGroundPadIndexes`), where a repeated plain `GND` is
-  one net the board joins and gets one stub. A PWM choice made per node can collide across nodes: channels share
-  LEDC timers on ESP32 core 2 and one frequency on ESP8266 and RP2040, so
-  `powerSwitchPwmPlan` plans every dimmed channel in the sketch together. Dimming reads
-  its PWM frequency from the part (`mosfet.pwmHz`), because a module's gate
-  drive decides how fast it can switch; a module without one only switches.
-  When a new field decides which firmware a node emits, a node saved before
-  the field existed must read the default the evaluator and emitter fall back
-  to: `powerSwitchDims` first read a missing Level as 0 and turned every
-  existing switch into PWM. A property that changes the ports (`loadType`'s
-  RGB strip trades channels 1 to 3 for On, Color and Brightness) needs the
-  node's properties at every `partDerivedInputs` call, not just its part, and
-  every per-channel reader goes through `powerSwitchSeparateChannels` and
-  `powerSwitchChannelDims` so a strip channel is never also emitted as a
-  switch. See [hardware nodes](../../architecture/hardware-model.md).
-- **Protected power switch (experimental):** an eFuse is a Power Switch part,
-  not a node type: its `mosfet` block carries a `protection` block
-  (`protectedSwitchSpec`), and the bare MOSFET boards are unchanged. A
-  protected part has one channel and no `pwmHz`, so Level is neither a port
-  nor a property (`channelPorts` drops Level on any board that cannot dim).
-  Its outputs come from the part, Fault and Power Good through
-  `partDerivedOutputs`, and are listed as the definition's `variantOutputs`
-  so the save baseline holds their ids. Every creation path must take
-  outputs from `partDerivedOutputs` as well as inputs from `partDerivedInputs`
-  (the shelf's module path once left a new eFuse with no outputs in its
-  data). The sketch reads FLT and PGD only while a wire takes them, and a
-  wire left on them after a swap to a bare board reads `false`, which the
-  generator folds away; validation names that wire. The current limit is a
-  code for the board's AD5171 rheostat, written in setup with instruction
-  byte 0x00 only (0x80 would blow its OTP fuses for good), before the loop
-  can raise EN. The rheostat's ±30% end-to-end tolerance makes every setting
-  a band (`protectedSwitchLimitAt`): Studio offers only codes whose whole band
-  keeps the eFuse inside the resistance its datasheet specifies, rounds a
-  request down to the step at or below it, and the electrical plan sizes from
-  the top of the band and warns from the bottom. The I2C pair joins the
-  board's bus as a BH1750's does (`fromProfile` in its pin plan); a plan whose
-  fixed answer covers only some keys now allocates the rest, where it used to
-  write `undefined` to them. Its lines are 3.3 V only, so a 5 V board
-  (`fqbnHasFiveVoltLogic`) is refused.
+- **IR receiver:** `IRRemoteInput` is a hardware-managed, root-owned signal node (`HARDWARE_MANAGED_SIGNAL_NODE_TYPES`, `HARDWARE_LIBRARY_HIDDEN_NODE_TYPES`) claiming one exclusive digital-input pin with no pull-up, because the module drives the line. User steps: [hardware workbench](../../user/hardware-workbench.md#add-an-ir-remote-receiver). Every IR combination is experimental in `docs/release/beta-support-matrix.md`.
+  - **Modules.** The part's `irReceiver` block, read through `irReceiverSpec` (`irModules.ts`), is the one source; pin order decides (a KY-022 puts supply on the centre pin, a bare TSOP38238 puts ground there). An unset `partId` is `DEFAULT_IR_RECEIVER_PART_ID`; an unknown one is `null` and the node is held. A clone's outer-pin swap is a per-part `note`. KS0026 declares `supplyVoltage: 5`; `receiveDividerSource` (part) and `receiveDividerFitted` (board, from `boardLogicVolts`) decide the divider, written as the item's `receiveDivider` fact, which a hand-built test item must carry. A 5 V-logic board takes the line directly.
+  - **Keys.** Outputs derive from `buttons` (`irRemoteOutputs`): one port per key, one GPIO, one `pin` use of kind `'ir-input'`. `normalizeLoadedGraph` unions stored `buttons` with handles its edges leave from (`irRemoteHandlesFromEdges`); a retained row keeps an empty `protocol`, which validation reports. `IR_REMOTE_LEARN_HANDLE` is an invitation and mints no key. Add, rename, remove and learn are one undo step each (`learnIrRemoteButton` moves pending Learn wires to the new key). Key bools are `n_<id>_button_<key>`; `once` drops repeat frames, `held` keeps them. The limit is 32 keys. `liveExamples.test.ts` keeps Learn and Add button sockets out of live examples.
+  - **Registration** touches `nodeLibrary.ts`, `pinRetarget.ts` (`PART_PIN_PLANS.IRRemoteInput`) and `performanceDeck.ts` (`WIRING_KEYS`), deliberately not `busTopology.ts` (the default is already exclusive). See [registering a display](fixed-displays.md#registering-a-display).
+  - **Preview.** `IRRemoteBody` presses through `hardwareInputStore`. The held-key simulator spaces frames 100 ms apart with false passes between, or a downstream rising-edge `StepValue` advances once.
+  - **Learning** (`useIrLearnStore`) uploads `generateIrLearnSketch` with `cache: false`, captures a non-repeat `FLS_IR v=1` line and refuses an untrusted workspace before any flash.
+  - **Library.** Arduino-IRremote is pinned at 4.7.1 (`IR_REMOTE_VERSION` / `_IRREMOTE_VERSION`); fbuild vendors tag `v4.7.1`, arduino-cli installs it, and `// FLS-IRREMOTE:` changes sketch bytes on a pin change. `irRemoteHeader` emits only the `DECODE_*` families the keys use. IRremote must precede `Audio.h` (ESP32-audioI2S pulls in `using namespace std`, which collides with IRremote's `void_t`); `irRemoteGenerators.test.ts` asserts it. Keep the IR header one includes entry (control graphs deduplicate by line) and put the capture class in globals after all library includes.
+  - **Polling.** `irRemoteProjectEmission` (`irRemoteCpp.ts`) does one `FLS_IR_RECEIVER.decode()` in the `sample-ir` phase, shared by `cppGenerator.ts` and the show and player control graphs. Held repeats inherit the last frame's protocol/address/command for up to 250 ms. Firmware defers the next decode one false pass after a pulse so consecutive captures make separate rising edges. A full NEC command needs `len=68`; reject `len=64` rather than guess.
+  - **ESP32-S3** uses the native RMT adapter (`irRmtReceiverCpp.ts`, Arduino-ESP32 3.x), selected by `FLS_IR_RECEIVER`: 1 MHz capture, 12 ms idle timeout, a four-frame ISR queue that drops the newest, a 48-bit raw buffer, repeat identity seeded for at most 250 ms, UNKNOWN noise discarded.
+  - **Debug.** The saved `debug` checkbox adds `FLS_IR_DEBUG`, `FLS_IR_MATCH`, `FLS_IR_DECODE` and, on S3, `FLS_IR_CAPTURE`, `FLS_IR_RAW`, `FLS_IR_TIMINGS` at 115200 baud. Only counters run in the ISR.
+  - **Validation** is one issue walk projected into `findDeployBlockingErrors` and Graph Health: second receiver, empty/invalid/duplicate/missing mappings, unsupported FQBN, bad Step Value domains. `irRemoteWorkflow.test.ts` holds the Power to Toggle and Up/Down/Reset to Step Value flows across all generators (the player route goes through Player Controls).
+  - Compile evidence: [IR compile checks](../../reports/compile/boards-and-links.md#ir-remote-firmware-compile-checks) (`npm run gen:compile-fixtures -- ir`); the fbuild RP2040 leg fails on a boot2 assembler issue that is not a Studio bug.
+- **Power switch and protected switch (experimental):** contracts in [hardware model](../../architecture/hardware-model.md#power-switch-powerswitchoutput). Traps:
+  - Every view takes ports from `partDerivedInputs` (`src/build/parts/partPorts.ts`) and outputs from `partDerivedOutputs`. Every creation path must use both (the shelf once left a new eFuse with no outputs). A new part-derived node joins that helper rather than adding a ternary at each call site.
+  - A property that changes ports (`loadType` RGB) needs the node's properties at every `partDerivedInputs` call. Per-channel readers go through `powerSwitchSeparateChannels` and `powerSwitchChannelDims`.
+  - The switch takes no controller supply, so `peripheralPowerPadIndex` returns `null`. A module with no supply pad must say so rather than fall back to pad 0 (GND on the LR7843).
+  - Find channel pins by printed letter (`mosfet.channelLabels` through `partPinLabelForProperty`). `mosfet.channelInputLabels` wins for pins and pads while ports keep the channel label. `GND1`, `GND2` pads are per-channel returns (`peripheralChannelGroundPadIndexes`); a repeated plain `GND` is one net.
+  - A new field that decides emitted firmware must default, for older saves, to what the evaluator and emitter fall back to (`powerSwitchDims` once read a missing Level as 0 and turned every saved switch into PWM).
+  - `powerSwitchPwmPlan` plans every dimmed channel in the sketch together; PWM frequency comes from `mosfet.pwmHz`.
+  - eFuse: Level is neither port nor property on a part that cannot dim (`channelPorts`). Write the AD5171 with instruction byte 0x00 only: 0x80 blows its OTP fuses. Every rheostat code is a tolerance band (`protectedSwitchLimitAt`). A wire left on Fault or Power Good after a swap to a bare board reads `false`, and validation names it. A plan whose fixed pin answer covers only some keys must allocate the rest. 5 V boards (`fqbnHasFiveVoltLogic`) are refused.
 - **Generic sensors (data-only parts, experimental):** `DigitalSensorInput` and
   `AnalogSensorInput` are the first part types with no row of code per part.
   Behaviour is fixed in code; every per-part fact is the catalogue entry's
@@ -740,63 +313,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `src/state/peripherals/__tests__/sensorFixtures.ts`, never a real part id.
   No bundled part carries either block yet, so both shelves are empty and the
   help examples show an unavailable reading until one lands.
-- **Light sensor (experimental):** `LightInput` picks its module from
-  `LIGHT_SENSOR_MODULES` (`src/state/peripherals/lightSensor.ts`), the same one-list shape
-  as `MIC_MODULES`: an LDR on one ADC pin or the Adafruit BH1750 on the shared
-  I2C bus. The module's transport decides the claimed pins
-  (`lightSensorPinKeys`) and the shown fields (`isPropertyEnabled`). An LDR's
-  Lux is a flat zero rather than an invented conversion, since a bare divider
-  has no calibration. The BH1750's breakout pulls the controller side of SDA/SCL
-  up to VIN, so `peripheralPowerNet` powers it from 3V3 despite the VIN
-  silkscreen, the same trap as the INA219. See
-  [hardware nodes](../../architecture/hardware-model.md). Firmware compile evidence
-  (BH1750 normal/slideshow/player, the LDR path, and a no-sensor guard, all
-  classic ESP32) is tracked in
-  [light-sensor compile checks](../../reports/compile/light-sensor-compile-checks.md), reproduced
-  with `npm run gen:compile-fixtures -- light` and
-  `scripts/compile-fixtures/compile-presence-smoke.py` (shared with the presence-sensor checks
-  via `--label light`).
-- **Environment sensor (experimental):** `EnvironmentInput` is the exact
-  Adafruit product-2652 BME280. It publishes temperature (°C), humidity (% RH)
-  and pressure (hPa) as physical values. The imported `environmentSensor`
-  block owns 0x76/0x77 and the three measurement ranges; preview controls,
-  validation, manifest facts and direct compensated firmware all read that
-  contract. On the I2C route, SDA lands on the breakout's SDI pad and SCL on
-  SCK; SDO and CS remain unwired. The Build Diagram powers VIN from 3V3.
-- **Distance sensor (experimental):** `DistanceInput` is the HC-SR04. Trig is
-  `digitalOutput`, Echo is `digitalInput`. VCC takes the 5 V rail, so Echo swings
-  to 5 V and gets the same 1 kΩ / 2 kΩ divider as the MAX485's RO. A part whose
-  `distanceSensor.echoVolts` is 3.6 or less gets none
-  (`distanceEchoNeedsDivider`), as a 3.3 V transceiver and IR receiver get none:
-  `receiveDivider` looks up the property and pad per part kind in
-  `SOURCES` in `src/build/pins/receiveDivider.ts`, read through
-  `receiveDividerSource()`, so add a new 5 V output there rather than copying the
-  drawing. The render shows the transducer face; its pad row was computed from
-  the model's own coordinates (12 px/mm), so re-measure if the render is replaced.
-- **Temperature probe (experimental):** `TemperatureInput` is the waterproof
-  DS18B20 (Adafruit product 381). One GPIO, requested as `digitalOutput`
-  because 1-Wire is driven low and released. The bare probe has no pull-up, so
-  the diagram draws a 4.7 kΩ resistor from DATA to 3V3 under the probe
-  (`dataPullUp` in `physicalDiagramLayout.ts`). Wire order VCC, GND, DATA puts
-  DATA last so that resistor crosses no supply stub; keep that order if the
-  render is replaced. VCC comes from 3V3, never 5 V, since the pull-up would
-  hold the pin at the supply. Firmware is library-free and CRC-checked; see
-  [hardware nodes](../../architecture/hardware-model.md).
-- **Power monitor (experimental):** `PowerMonitorInput` reads an INA219 or INA226
-  over I2C.
-  INA219 and INA226 both have an opt-in `debug` checkbox. Keep unwired debug
-  monitors in normal and template builds, deduplicate the shared diagnostic
-  helper separately from each chip helper, and initialize Serial at 115200
-  before sensor setup (shared with RTC, IR and telemetry). Per-node wrap-safe
-  timers limit reads' diagnostic output to once a second; measurement still
-  runs every loop, and failed reads still zero the graph outputs. See the
-  [user guide](../../user/hardware-workbench.md#measure-a-dc-load).
-  The INA219 board's VIN has no regulator and sets the chip's I2C pull-up level, so the
-  Build Diagram powers it from 3V3 via `peripheralPowerNet` even though the pad
-  silkscreens VIN. The one-I2C-bus check moved out of display-specific code into
-  `i2cBusValidationIssues` in `validateGraph.ts` (deploy gate + Graph Health),
-  so it now refuses any two I2C parts on different SDA/SCL pairs, not only when
-  a display is among them. See [hardware nodes](../../architecture/hardware-model.md).
+- **Light, environment, distance, temperature and power-monitor sensors (experimental):** the per-part contracts are in [hardware model](../../architecture/hardware-model.md#sensors-and-inputs). Traps:
+  - Choose a module from its one list or catalogue block (`lightSensorModules()`, `environmentSensor`, `distanceSensor`, `temperatureSensor`, `powerMonitor`); the transport decides claimed pins and shown fields (`lightSensorPinKeys`, `isPropertyEnabled`). Never branch on a node type for the bus.
+  - A breakout that level-shifts or pulls its I2C lines up to VIN (BH1750, INA219, BME280) is powered from 3V3 by `peripheralPowerNet` despite the VIN silkscreen. A 1-Wire probe's pull-up would hold the pin at the supply, so it also takes 3V3, and its wire order VCC, GND, DATA must survive a render replacement (`dataPullUp` crosses no stub).
+  - A 5 V Echo or receiver output gets the divider through `receiveDividerSource()` and the `SOURCES` table in `receiveDivider.ts`. Add a new 5 V output there; a part with `echoVolts` of 3.6 or less gets none. Re-measure the pad row if the render is replaced.
+  - `i2cBusValidationIssues` (`validateGraph.ts`) refuses any two I2C parts on different SDA/SCL pairs.
+  - Power-monitor `debug` keeps unwired monitors in normal and template builds, deduplicates the shared diagnostic helper apart from each chip helper, initializes Serial at 115200 before sensor setup, and limits diagnostic output to once a second per node ([user guide](../../user/hardware-workbench.md#measure-a-dc-load)).
+  - Compile evidence: [light-sensor compile checks](../../reports/compile/sensors-and-inputs.md#light-sensor-firmware-compile-checks) (`npm run gen:compile-fixtures -- light`).
 - An I2C part with its own address resolver must use it in `i2cAddressFor` as
   well as firmware and validation: register it in `PART_ADDRESS_RESOLVERS`
   (`busTopology.ts`), one table for every such part, rather than a per-type
@@ -806,56 +329,12 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   invisible to the walk the same way (`Number('5A')` is NaN) until the table
   covered every resolver. Reject partial address parses; `parseInt` alone
   accepts trailing text that the configuration did not offer.
-- **Power converters (hardware-only):** `src/state/peripherals/powerConverter.ts` resolves
-  ratings from the catalogue's `powerConverter` block (never restated);
-  `sourceVoltageIssue`'s minimum is `max(inputMinV, outputSetV + minHeadroomV)`.
-  For the LM2596 controller buck, `ratedInputCurrentMa` sizes the input
-  fuse/wire for the converter's full rated output, not an estimated load, and
-  the electrical plan (`controllerSupply`, not the deploy gate: firmware is
-  unchanged) blocks a board whose onboard power path is unverified, a board with
-  no `power-in` pin, an out-of-range source voltage, and a second controller
-  converter. For the isolated Mean Well SD-100A/B-5 LED-rail converters,
-  `deratedCurrentMa` reads the imported temperature curve at
-  `ENCLOSURE_AMBIENT_C` (40 °C), `groupSupplies` packs each 5 V zone only while
-  it retains the ordinary 20% headroom, and each zone gets its own source-side
-  fuse/conductor plus output main fuse/trunk. That ceiling applies to a new
-  zone as well as one already open. A feed larger than the budget is split
-  into smaller feeds on separate isolated zones; a load that still cannot fit
-  (one pixel exceeds the zone) blocks the plan. Input current follows each
-  zone's headroom-adjusted load and is not capped at the converter rating.
-  A controller buck joins the same
-  upstream-source budget; different source voltages, mixed rail models and
-  out-of-range sources block the electrical plan. The Build Diagram follows
-  terminals 1 V+, 2 V-, 3 FG, 4-5 -V and 6-7 +V, including the isolated-output
-  ground bond; converter outputs are never paralleled. A converter's role
-  is read from its manifest item (`facts.role`) or `converterRoleFor(spec,
-  properties.feeds)`, never `spec.role` alone: a module whose catalogue block
-  lists `roles` (the TPS61023 boost) is an LED-rail or a controller converter
-  per node, and `spec.role` is only its default. See
-  [hardware nodes](../../architecture/hardware-model.md#converting-a-12-v-or-24-v-source-to-5-v).
-- **Lithium battery source (hardware-only):** `BatteryPack` selects the exact
-  cell plus series/parallel counts, while each `BatteryModule` selects one board
-  whose catalogue `batteryModule` block declares its protection, balance,
-  charger and output functions. Keep converters in `POWER_PATH_KINDS`: they
-  belong in the battery-to-rail path, not controller-ground or peripheral rows.
-  Derive minimum, full and ceiling pack voltages from cell and module data.
-  Size input current, fuses and wire at minimum voltage; block converter
-  overvoltage at ceiling and warn for low-end dropout. Read converter terminal
-  names and isolation from `powerConverter.terminals`, never from model-specific
-  branches. Size hardware for uncapped full white, held to the converter's
-  output limit when it has one (`supplyCeilingMa`); a FastLED limit affects only
-  running current and runtime. Any power wording (Board, Readiness, Build
-  Diagram, wizard) goes through `supplyCoverageSentences`, so the surfaces
-  never disagree about what a supply allows. The board's protected-negative pad is the sole 0 V net, B- is internal to the
-  protected pack, and intermediate balance taps are sense leads. One board can
-  provide several functions, so validate required functions across selected
-  boards without requiring one node per function. Read a bench board's
-  functions through `batteryModuleSpecFor(partId, use)`, never
-  `batteryModuleSpec` alone: a charge-and-protect board set to Charging only
-  provides no protection, and the manifest, the plan and the shelf must agree
-  on that. `batteryModuleSpec` is the catalogue's answer, for asking what a
-  board could do. See
-  [battery power](../../plans/battery-power.md).
+- **Power converters and battery (hardware-only):** ratings come from the catalogue's `powerConverter`, `batteryModule` and cell blocks, never from code. Contracts and sizing rules are in the [power model](../../design/power-model.md) ([converters](../../design/power-model.md#power-converters), [battery](../../design/power-model.md#lithium-battery-source)). Traps:
+  - Read a converter's role from the manifest item (`facts.role`) or `converterRoleFor(spec, properties.feeds)`, never `spec.role` alone: a module with `roles` is a rail or controller converter per node.
+  - Read converter terminal names and isolation from `powerConverter.terminals`, never model-specific branches. Keep converters in `POWER_PATH_KINDS`.
+  - Controller-supply checks live in the electrical plan (`controllerSupply`), not the deploy gate, because firmware is unchanged.
+  - Read a bench board's battery functions through `batteryModuleSpecFor(partId, use)`, not `batteryModuleSpec` (a charge-and-protect board set to Charging provides no protection). Validate required functions across all selected boards, not one node per function.
+  - Power wording on any surface goes through `supplyCoverageSentences` so surfaces never disagree.
 - **DMX transceiver (experimental):** the "C25B" MAX485 module is a bench part,
   `DmxTransceiver` (`src/state/peripherals/dmxTransceiver.ts`), drawn as
   `dmx-input`. It holds the three GPIOs (`dmxTxPin`, `dmxRxPin`,
@@ -868,69 +347,18 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   junction for both the lane allocator and the router, so the wire's lane is
   chosen for the point it climbs to. RE has no GPIO:
   `transceiverEnableBridgePads` finds it by name and the sheet draws a jumper to
-  DE. See [DMX / Art-Net input](../../design/dmx-artnet-input.md#the-transceiver).
-- **GPIO expander (experimental):** a pin property may hold `{ part, pin }`
-  in place of a number: pin `pin` of the `GpioExpander` node `part`
-  (`src/state/peripherals/gpioExpander.ts`). Only the parts in
-  `EXPANDER_CONSUMERS` may. The ordinary sketch builds it; a show and a
-  music-player build read its inputs. Rules that follow:
-  - Never read a pin property with `Number(...)` or `sanitizePin` in a part an
-    expander may carry. Emit through `digitalReadCpp`, `inputPinModeCpp` and
-    `digitalWriteCpp` (`src/codegen/hardwarePins.ts`), which take the property
-    as saved.
-  - A Button row's `pin` may be a reference too. Read a row's GPIO through
-    `buttonBoardPin` (-1 on an expander), never `entry.pin` as a number, and
-    keep the row as it is in any pass that reassigns pins.
-  - A reference claims no GPIO: `collectPinUses` skips it, so a "every pin is
-    configured" check must also accept `isPartPinRef` (the relay's and the
-    joystick's do).
-  - A part may put only some of its pins on a provider. The consumer tables
-    are keyed by property, so an encoder lists `pinSW` and not its quadrature
-    lines, and a joystick lists `swPin` here and `xPin`/`yPin` in
-    `ADC_CONSUMERS`. A reference in a property a table does not list is held
-    by the unresolved-node gate.
-  - Not candidates, by design: an IR receiver and anything else decoded from
-    pulse timing, and a bare touch electrode (read by the controller's own
-    touch hardware).
-  - A matrix keypad is the one part not read from the frame's read. It has to
-    be wholly on one expander (`keypadExpanderId`), which then carries
-    `_gpxKeypad_<id>` and is talked to directly each frame: the cost is nine
-    short transfers for a 4x4, so it is the reason to set the Board's I2C
-    speed to 400 kHz. `GpioExpanderEmit.keypad` asks for the routine, set by
-    `gpioExpanderEmitsFor` only for a keypad the sketch keeps, and
-    `keypadScansOnController` keeps the controller's scan helper out of a
-    sketch whose keypad is on an expander. A new part that needs more than
-    one read a frame follows this shape: a routine on the expander's side,
-    never a second copy of the chip's registers in the part.
-  - A part whose lines must all share one carrier is moved as a whole, in one
-    `updateNodeProperties` edit: `keypadPinsOnExpander` and
-    `keypadPinsOnBoard` (`src/build/pins/keypadWiring.ts`) return every
-    line's new value or null, and the panel greys out a carrier that returns
-    null. A line already on the target keeps its pin.
-  - A line coming back to the controller is placed with `assignPartPins`, the
-    same choice as a new part's pins, never the first entry of the board's
-    GPIO table: that table lists strapping and UART pins (GPIO 0 to 3 on an
-    ESP32) ahead of the profile's safe pool.
-  - `resolveNodeNumericProperties` and `isPinAppOwned` leave a reference as
-    saved. Any new pass that rewrites pin properties must do the same.
-  - `withoutUnresolved` and `unresolvedNodes` hold a node with a reference
-    unless the caller passes `{ expanderPins: true }`. The ordinary sketch's
-    and the show's generators do, and the checks do for both
-    (`resolvesExpanderPins` in `validateGraph.ts`).
-  - Which providers a sketch carries is decided in one place,
-    `src/codegen/peripherals/pinProvidersCpp.ts`: the expanders and ADCs with
-    a line taken by a part the sketch keeps, and the multiplexer channel a
-    part is behind. The ordinary sketch passes its sorted nodes; a show's
-    control graph (`controlGraphCpp`) passes the parts it read. A new
-    generator that reads parts asks there too, polls each provider once
-    before the parts, and opens a part's channel ahead of its setup lines and
-    at the head of its loop lines. In the control graph a part's setup lines
-    are one entry with its channel select, because setup is a set of lines
-    and a shared select line would be emitted once.
-  - What a chip's pins can do is code (`GPIO_EXPANDER_CHIPS`), not manifest
-    data. The diagram lists used pins as facts on the expander and draws a
-    wire from the part to it; see "Wires between two parts" under Build
-    Diagram.
+  DE. See [DMX / Art-Net input](../../design/networking.md#the-transceiver).
+- **GPIO expander (experimental):** a pin property may hold `{ part, pin }` instead of a number: pin `pin` of the `GpioExpander` node `part` (`state/peripherals/gpioExpander.ts`). Only parts in `EXPANDER_CONSUMERS` may. The ordinary sketch builds it; a show and a music-player build read its inputs.
+  - Never read a pin property with `Number(...)` or `sanitizePin` in a part an expander may carry. Emit through `digitalReadCpp`, `inputPinModeCpp` and `digitalWriteCpp` (`codegen/hardwarePins.ts`), which take the property as saved. Read a Button row's GPIO through `buttonBoardPin` (-1 on an expander), never `entry.pin`, and keep the row as it is in any pass that reassigns pins.
+  - A reference claims no GPIO: `collectPinUses` skips it, so an "every pin is configured" check must also accept `isPartPinRef` (relay and joystick do).
+  - A part may put only some pins on a provider. Consumer tables are keyed by property: an encoder lists `pinSW` but not its quadrature lines; a joystick lists `swPin` here and `xPin`/`yPin` in `ADC_CONSUMERS`. A reference in a property no table lists is held by the unresolved-node gate.
+  - Not candidates: an IR receiver and anything decoded from pulse timing, and a bare touch electrode (read by the controller's own touch hardware).
+  - A matrix keypad is the one part not read from the frame's read. It must be wholly on one expander (`keypadExpanderId`), which carries `_gpxKeypad_<id>` and is talked to directly each frame (nine short transfers for a 4x4, so set the Board's I2C speed to 400 kHz). `GpioExpanderEmit.keypad` asks for the routine, set by `gpioExpanderEmitsFor` only for a keypad the sketch keeps; `keypadScansOnController` keeps the controller's scan helper out of such a sketch. A new part needing more than one read a frame follows this shape: a routine on the expander's side, never a second copy of the chip's registers in the part.
+  - A part whose lines share one carrier moves as a whole in one `updateNodeProperties` edit: `keypadPinsOnExpander` and `keypadPinsOnBoard` (`build/pins/keypadWiring.ts`) return every line's new value or null, and the panel greys a carrier that returns null. A line already on the target keeps its pin.
+  - A line returning to the controller is placed with `assignPartPins`, never the first entry of the board's GPIO table (which lists strapping and UART pins, GPIO 0 to 3 on an ESP32, ahead of the safe pool).
+  - `resolveNodeNumericProperties` and `isPinAppOwned` leave a reference as saved; any new pin-rewriting pass must too. `withoutUnresolved` and `unresolvedNodes` hold a node with a reference unless the caller passes `{ expanderPins: true }` (the ordinary sketch's and show's generators do, and the checks through `resolvesExpanderPins` in `validateGraph.ts`).
+  - Which providers a sketch carries is decided in one place, `codegen/peripherals/pinProvidersCpp.ts`: expanders and ADCs with a line taken by a kept part, and the mux channel a part is behind. The ordinary sketch passes its sorted nodes; a show's control graph (`controlGraphCpp`) passes the parts it read. A new generator that reads parts asks there, polls each provider once before the parts, and opens a part's channel ahead of its setup lines and at the head of its loop lines. In the control graph a part's setup lines are one entry with its channel select (setup is a set of lines, so a shared select would be emitted once).
+  - What a chip's pins can do is code (`GPIO_EXPANDER_CHIPS`), not manifest data. The diagram lists used pins as facts on the expander and draws a wire from the part to it; see "Wires between two parts" under Build Diagram.
 - **External ADC (experimental):** the analog twin of the GPIO expander: an
   `AdcExpander` node (`src/state/peripherals/adcExpander.ts`), named by the
   same `{ part, pin }` in an analog pin property, with `pin` the channel. Only
@@ -973,42 +401,10 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   message or a comment the user sees; read `spec.device`. A property in a
   chip's own units (a touch threshold) is reset from the part when the part
   changes, beside the I2C address in `graphStore.ts`.
-- **I2C multiplexer (experimental):** an `I2cMultiplexer` node
-  (`src/state/peripherals/i2cMultiplexer.ts`) gives a part a bus of its own.
-  The part names it as `{ part, channel }` in `i2cBus` and then claims no
-  controller pin: `collectPinUses` skips its SDA and SCL, so nothing derived
-  from pin uses (`i2cDevices`, the address collision walk, the diagram's
-  wires) sees it. Ask `hasI2cPair` in `hardwareManifest.ts` whether an I2C
-  part has its bus, never the two pin uses directly, and read a part's bus
-  from `muxChannelRef`, never from the `sdaPin` it still carries. Only the
-  parts in `MUX_CONSUMERS` may sit on a channel: add one only when the
-  sketch opens the channel ahead of every transfer it makes. A part whose
-  transfers are its own setup or loop lines gets that from the generator; a
-  part that talks elsewhere (a provider's poll or flush, a helper a Clock
-  calls, one setup write) goes in `OPENS_OWN_CHANNEL` too and opens it at
-  each of those places itself, so the generator does not prefix its loop
-  lines for nothing. Channel address faults are found in
-  `muxChannelValidationIssues`; `{ expanderPins: true }` on the
-  unresolved-node gate resolves a sound channel too.
-  - **RESET:** `resetPin` is optional and `NO_PIN` by default
-    (`pinPropertyMayBeUnwired`), claimed only when wired. Read it with
-    `i2cMultiplexerResetPin`; generators pass `i2cMultiplexerLinks(nodes)`
-    (or, for a player with no control graph, the display's `i2cBus.links`)
-    to `i2cMultiplexerGlobalsCpp`, which pulses it in `_i2cBus` before a
-    chip's first write and after a refused one. A sketch with no wired RESET
-    is byte-identical to one without the property.
-  - **Nested:** a multiplexer is itself a `MUX_CONSUMERS` part, so it may
-    sit on another's channel. Walk a part's way in with `muxChannelPath`
-    (outermost first, null unless sound), never by reading one `i2cBus`; the
-    bus pins are the outermost chip's (`i2cBusBehind(...).multiplexer`). The
-    `loop` and `upstream` issues of `muxChannelIssues` refuse a chip behind
-    itself and anything behind a channel that cannot open. Every multiplexer
-    needs its own address across the whole bus, because the helper's tables
-    key chips by address (`i2cMultiplexerLinks`). With no chip behind
-    another, the helper is the flat one, byte for byte; nested, it adds
-    `_muxUp`/`_muxUpCh` and opens each channel on the way outermost first.
-    The Hardware tab keeps a multiplexer off its own channels and off those
-    of a chip behind it (`sitsBehindMux`).
+- **I2C multiplexer (experimental):** an `I2cMultiplexer` node (`state/peripherals/i2cMultiplexer.ts`) gives a part a bus of its own. The part names it `{ part, channel }` in `i2cBus` and claims no controller pin: `collectPinUses` skips its SDA and SCL, so nothing derived from pin uses (`i2cDevices`, the address collision walk, the diagram wires) sees it. Ask `hasI2cPair` (`hardwareManifest.ts`) whether an I2C part has its bus, never the two pin uses, and read a part's bus from `muxChannelRef`, never the `sdaPin` it still carries.
+  - Only parts in `MUX_CONSUMERS` may sit on a channel: add one only when the sketch opens the channel ahead of every transfer. A part whose transfers are its own setup or loop lines gets that from the generator; a part that talks elsewhere (a provider's poll or flush, a helper a Clock calls, one setup write) goes in `OPENS_OWN_CHANNEL` too and opens it at each place itself. Channel address faults are found in `muxChannelValidationIssues`; `{ expanderPins: true }` resolves a sound channel too.
+  - **RESET:** `resetPin` is optional and `NO_PIN` by default (`pinPropertyMayBeUnwired`), claimed only when wired; read it with `i2cMultiplexerResetPin`. Generators pass `i2cMultiplexerLinks(nodes)` (a player with no control graph passes the display's `i2cBus.links`) to `i2cMultiplexerGlobalsCpp`, which pulses it in `_i2cBus` before a chip's first write and after a refused one. A sketch with no wired RESET is byte-identical to one without the property.
+  - **Nested:** a multiplexer is itself a `MUX_CONSUMERS` part. Walk a part's way in with `muxChannelPath` (outermost first, null unless sound), never by reading one `i2cBus`; bus pins are the outermost chip's (`i2cBusBehind(...).multiplexer`). The `loop` and `upstream` issues of `muxChannelIssues` refuse a chip behind itself and anything behind a channel that cannot open. Every multiplexer needs its own address across the whole bus (the helper keys chips by address, `i2cMultiplexerLinks`). With none nested the helper is the flat one, byte for byte; nested, it adds `_muxUp`/`_muxUpCh` and opens each channel outermost first. The Hardware tab keeps a multiplexer off its own channels and those of a chip behind it (`sitsBehindMux`).
 - **DMX fixtures (experimental):** a `DmxFixture` node
   (`src/state/peripherals/dmxFixture.ts`) set to DMX line (`sendOver`) is sent
   through the same transceiver, which then drives the line (DE/RE held high)
@@ -1049,20 +445,10 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   given; on the one-host C3/C6 it shares `SPI` and validation requires the
   panel's SCLK/MOSI. Its two-row header is why `peripheralApproach` exists: a
   wire to a top-row pad climbs between the bottom-row pads rather than through
-  one. See [wired Ethernet](../../design/wired-ethernet.md); firmware compile
+  one. See [wired Ethernet](../../design/networking.md#wired-ethernet); firmware compile
   evidence is tracked in
-  [Ethernet compile checks](../../reports/compile/ethernet-compile-checks.md).
-- **Data lanes (experimental):** an LED output split across data pins
-  (`dataLanes`, `lanePins`; `src/state/output/dataLanes.ts`) claims each lane
-  pin as `lanePins.<i>` in `collectPinUses`, with an explicit digital-output
-  requirement since the key is not a property. `BoardPinPicker` reads a lane
-  key's requirement from `dataPin` and counts lane pins (its own output's
-  included) as conflicts. The manifest emits one `matrix-output` item per lane
-  (lane 1 keeps `output:<id>`), so wires, level-shifter channels and extender
-  pairs need no lane logic of their own. `movePartPinToFree` and board
-  retargeting do not move lane pins: the hardware panel's Data lanes section
-  (`DataLanesSection.tsx`) re-assigns them. Contract in
-  [multi-output routing](../../architecture/multi-output-routing.md#data-lanes-experimental).
+  [Ethernet compile checks](../../reports/compile/boards-and-links.md#wired-ethernet-firmware-compile-checks).
+- **Data lanes (experimental):** each lane pin is claimed as `lanePins.<i>` in `collectPinUses` with an explicit digital-output requirement (the key is not a property). `BoardPinPicker` reads a lane key's requirement from `dataPin`. The manifest emits one `matrix-output` item per lane, so wires, shifter channels and extender pairs need no lane logic. `movePartPinToFree` and board retargeting never move lane pins; `DataLanesSection.tsx` re-assigns them. Contract: [data lanes](../../architecture/multi-output-routing.md#data-lanes-experimental).
 - **Level shifter part (Board property `levelShifterPartId`, default
   `sn74ahct125n-dip14`):** one part per board, carried on every output's
   manifest item as `facts.levelShifterPartId`. Its `levelShifter` block names
@@ -1083,31 +469,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `facts.levelShifterPartId`, and `outputDataDirect` routes pin, 330 Ω resistor,
   DIN. The connection rows, BOM, plan sentences and shared-net callout read the
   same facts, so none of them names a chip the sheet does not draw.
-- **Data link part (experimental):** an LED output's `dataLinkPartId`
-  property (empty is Direct, otherwise any catalogue part carrying a
-  `pixelDataExtender` block; `src/state/peripherals/pixelDataExtender.ts`)
-  is a physical-route fact only — firmware
-  emits the identical one-wire signal either way, so the evaluator and
-  generators need no teaching. Choosing a link records
-  `dataLinkPartId` on the manifest item; from
-  that, `itemLayouts` (`physicalDiagramLayout.ts`) grows the card by
-  `OUTPUT_DATA_EXTENDER_HEIGHT` to draw the TX/RX pair below the fixture, and
-  `buildConnectionRows`/`buildBomRows` (`buildExports.ts`) route through TX, the
-  twisted A/B/GND run, and RX into DIN instead of wiring the output straight to
-  DIN. Distance and conductor facts (`pairConductors`, `maxDistanceMeters`) come
-  from the part's own `pixelDataExtender` block
-  (`dataLinkSpec(props)`), and the BOM and sheet wording (pair name, supply
-  range, conductor list, distance in feet) is built from it too: no id and no
-  NLED string lives in code. A part this version does not hold reads as Direct. The pair carries
-  one asynchronous line, so a clocked chipset or a HUB75 ribbon can't use it —
-  `findPixelDataExtenderErrors` (via `pixelDataExtenderSupports`) blocks deploy,
-  and `isPropertyEnabled` disables `dataLinkPartId` on SPI/HUB75 outputs, but the
-  field stays editable while it already names the extender, so a chipset change
-  that invalidated the choice can be undone from the field itself rather than
-  getting stuck disabled. See
-  [hardware nodes](../../architecture/hardware-model.md#long-data-runs); marked
-  experimental (unvalidated long-run distance) in
-  `docs/release/beta-support-matrix.md`.
+- **Data link part (experimental):** `dataLinkPartId` is a physical-route fact only; firmware is identical. The manifest item records it, and `itemLayouts`, `buildConnectionRows` and `buildBomRows` read the part's `pixelDataExtender` block (`dataLinkSpec(props)`) for every figure and string: no id or vendor string lives in code. An unknown part reads as Direct. `findPixelDataExtenderErrors` blocks clocked and HUB75 outputs, and `isPropertyEnabled` keeps the field editable while it names the extender so the choice can be undone. Contract: [long data runs](../../architecture/hardware-model.md#long-data-runs).
 
 ## Hardware workbench
 
@@ -1147,19 +509,8 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   place for hardware *writes* and for the board list itself
   (`useBoardNodes` in `boardSelection.ts`). See
   [multi-board](../../design/multi-board.md).
-- `BoardSelector` (`src/components/Hardware/BoardSelector.tsx`) is the one
-  strip all three tabs share; it draws nothing with one board, so a surface
-  that includes it needs no `boards.length > 1` guard of its own. Labels come
-  from `boardOrdinalLabel` ("Board 2") and `boardProfileLabel` in
-  `boardSelection.ts`, so headings and sheets name a board the way its tab
-  does.
-- Network endpoints (`isNetworkEndpointNodeType`: Web Remote, DMX, DDP,
-  Stream Output) carry `boardId` like parts, but only as root nodes: the
-  "BOARD 2" pill and the "Runs on" picker (`RunsOnBoardPicker`) show only
-  in the root graph, `stampActiveBoard` stamps them only when they land
-  there, and choosing the primary clears the property. `removeBoard` moves
-  them to the primary instead of deleting them, clearing the id so a re-added
-  `board-2` does not reclaim them.
+- `BoardSelector` (`src/components/Hardware/BoardSelector.tsx`) is the one strip all three tabs share; it draws nothing with one board, so a surface needs no `boards.length > 1` guard. Labels come from `boardOrdinalLabel` and `boardProfileLabel` (`boardSelection.ts`).
+- Network endpoints (`isNetworkEndpointNodeType`: Web Remote, DMX, DDP, Stream Output) carry `boardId` only as root nodes: the "BOARD 2" pill and `RunsOnBoardPicker` show only in the root graph, `stampActiveBoard` stamps them only there, and choosing the primary clears the property. `removeBoard` moves them to the primary, clearing the id so a re-added `board-2` does not reclaim them.
 - The board link's `linkId` and its key are made by one `graphStore`
   subscription on the edit that takes the root graph from no link to one,
   never on `loadGraph` (which raises `loadingWorkspace` around its set) and
@@ -1168,45 +519,13 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   own undo step. The canvas draws link wires from `boardLinkWireLabels`
   (`src/components/Canvas/boardLinkWireLabels.ts`), which skips drag frames
   by comparing node data identity (`sameNodeData`). See
-  [board links](../../design/board-links.md).
+  [board links](../../design/multi-board.md#board-links).
 
 ## Indicator LEDs on the bench
 
-- A part's or board's indicator LEDs are measured from its model by
-  `Blender Assets/Scripts/measure_part_indicators.py` into the manifest's
-  `indicators`. The importers carry them onto the render they were measured
-  on (`render.indicators`); `scripts/assets/render_indicators.py` validates them for
-  both importers and scales a board's with its downsized render.
-  `BenchIndicators` draws them only when that render is the picture on screen
-  (`indicatorRenderFor`).
-- Indicator measurement must also check camera visibility: a projected lens
-  rectangle can belong to an LED buried under another component. The measurement
-  script samples camera rays through the lens and excludes fully occluded LEDs,
-  ignoring objects hidden from the render. An occluded LED requires correcting
-  its source model placement against the board references, re-rendering and
-  remeasuring; excluding its overlay alone does not repair the asset. The generic
-  ESP32-S3 N16R8 power/TX/RX row sits below BOOT on exposed PCB. Its source repair
-  script is `Blender Assets/Scripts/fix_n16r8_status_led_seats.py`; staged renders
-  pass `relight_qa.py` before promotion with `relight_promote.py`.
-- The board rebuild names each LED `LED n` with `LED n lens` and `LED n die`,
-  and a die material ending " lit" was rendered emitting. A lit LED is a power
-  LED: the render already shows it on, so the bench adds only its glow. An
-  unlit LED is recorded only under an explicit rule in that script, and a rule
-  never targets a rendered-lit LED, because baked light cannot be turned off.
-  A board that renders more than one LED lit records none, since which one is
-  power is not in the model. The generators had lit the Arduino Nano's TX, RX
-  and L, the Uno's L, the R4s' TX/RX, SCK and matrix, the nRF52840 DK's user
-  LEDs and the Nucleo-144's LD1-LD3, which an idle board has dark.
-  `board_rebuild/relight.py` turned those off and re-rendered them; it names
-  each LED from the generator's object names in the pre-rebuild backups. Run
-  `relight_qa.py` before `relight_promote.py` when relighting a board. QA
-  allows only light to be removed: glossy leads and gold rings reflect an LED
-  from across the board, so a fixed radius around it is the wrong test. The
-  same script recolours LEDs (the Arduino power LEDs are green) and reseats
-  one the generator put on another part (the Uno R3's L). Those render twice:
-  first with the LED off, so QA can check the first step only removed light
-  and the second only added it. Boards whose single lit LED may be a user or
-  charge LED are skipped by name until checked against the board.
+- Indicator LEDs are measured from the model by `Blender Assets/Scripts/measure_part_indicators.py` into the manifest's `indicators`. Importers carry them onto the render they were measured on (`render.indicators`), `scripts/assets/render_indicators.py` validates them and scales a board's with its downsized render, and `BenchIndicators` draws them only when that render is on screen (`indicatorRenderFor`).
+- Measurement checks camera visibility: it samples rays through the lens and excludes fully occluded LEDs. An occluded LED means fixing the source model placement, re-rendering and remeasuring; excluding the overlay does not repair the asset. Staged renders pass `relight_qa.py` before `relight_promote.py`.
+- The board rebuild names each LED `LED n` with `LED n lens` and `LED n die`; a die material ending " lit" renders emitting. A lit LED is a power LED: the render shows it on and the bench adds only glow. Record an unlit LED only under an explicit rule that never targets a rendered-lit LED, because baked light cannot be turned off. A board that renders more than one LED lit records none. `board_rebuild/relight.py` turns user/status LEDs off (QA allows only light to be removed), recolours and reseats LEDs, rendering twice (off, then on) so QA can check each step. Boards whose single lit LED may be a user or charge LED are skipped by name until checked.
 - What lights a state-driven LED is read from the same evaluated values the
   firmware acts on (`indicatorGlow`): a relay publishes each coil as
   `relayEnergisedKey(n)`, a Power Switch its per-channel `load` (so a dimmed
@@ -1293,47 +612,10 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `peripheralHasCaption`, and as item facts. A Power Switch carrying an RGB
   strip is the worked example (`powerSwitchStripLeads`: `STRIP R → OUT1- ·
   G → OUT2- · B → OUT3-`); the strip has no node and no render of its own.
-- **An LED output's rail is its chipset's (or product's) voltage, read once.**
-  The manifest item's `nominalVoltage` is `ledSupplyVolts(chipset, partId)`:
-  a product's own 5, 12 or 24 V (`LED_OUTPUT_SUPPLY_VOLTS`), else a Custom
-  output's `supplyVolts` where its chipset is sold at that voltage, else the
-  chipset's usual rail (`ledRailOptionsVolts`, usual first: WS2811 12, 5 or 24;
-  WS2814 24 or 12). Pass `supplyVolts` wherever `chipset` and `partId` go, or
-  use `ledOutputSupplyVolts(props)`: a caller that drops it plans a 24 V strip
-  on 12 V. The chipsets the planner draws are
-  `PLANNED_ONE_WIRE_CHIPSETS` in `src/build/power/ledRail.ts`, which also owns
-  the other rail facts every view reads: `backupDataInput` (a WS2815's BI, tied
-  to GND at the first pixel; a manifest fact, a connection row and a pad on the
-  output card), `injectionCapacitorFor` (6.3 V on 5 V, 25 V up to 12 V, 50 V
-  up to 24 V; the sheet swaps the capacitor render with it), `railNetLabel` and
-  `ledHighRailLabel`. Name a rail from its voltage through those two, never
-  from a `> 5.5` test: the `v12` net stub is the symbol of any rail above 5 V
-  and takes the real name as its `label`. A supply zone
-  has a `voltage` and never mixes rails, so a 5 V and a 12 V output on one
-  build get separate zones and per-zone wattage. The level shifter and a data
-  link's transmitter take 5 V logic power from a 5 V zone when there is one,
-  else the controller's 5V pin: never a 12 V or 24 V bus. Supplies on
-  different rails are compared as power: `supplySegments` keeps a segment per
-  rail, and `supplyCoverage` and `ledSupplyRatingMa` read them as current at
-  the cap's voltage (the lowest LED rail), so amps at 5 V and 24 V are never
-  added. A controller buck whose
-  source voltage equals a zone's rail is fed from that supply
-  (`controllerSupply.sourceSupplyId`): its rated input adds to the zone's
-  recommendation, not its trunk. A rail converter makes one rail, and each
-  output chooses its source with `railConverterFor` (`build/power/ledRailSource.ts`),
-  the one rule the plan and Graph Health (`ledRailValidation.ts`) share: the
-  converter that makes its voltage, else its own supply directly, which then
-  has to be at its rail (`:supply-voltage`). A supply named at the output's
-  rail that is not that converter's source wins over the converter. Zones
-  never mix converters (`groupSupplies` keys a zone on its converter too);
-  converters share one source voltage, two models of one rail are refused
-  (`rail-converter-part-types`), and one no output takes is a `:rail-unused`
-  warning. LEDs straight on the converters' own supply count against it with
-  them (`:source-undersized`). Only a battery build blocks an output no
-  converter makes the rail for (`:rail-voltage`): it has no supply to sit on.
-  Name a zone's voltage from `supply.voltage` or `converter.outputVoltage`,
-  never a literal 5 V.
-  The Stereo VU Meter stays 5 V-only.
+- **An LED output's rail is its chipset's (or product's) voltage, read once.** The manifest item's `nominalVoltage` is `ledSupplyVolts(chipset, partId)`: a product's own 5, 12 or 24 V (`LED_OUTPUT_SUPPLY_VOLTS`), else a Custom output's `supplyVolts` where its chipset is sold at that voltage, else the chipset's usual rail (`ledRailOptionsVolts`, usual first: WS2811 12, 5 or 24; WS2814 24 or 12). Pass `supplyVolts` wherever `chipset` and `partId` go, or use `ledOutputSupplyVolts(props)`: a caller that drops it plans a 24 V strip on 12 V.
+  - `PLANNED_ONE_WIRE_CHIPSETS` in `build/power/ledRail.ts` also owns the other rail facts every view reads: `backupDataInput` (a WS2815's BI, tied to GND at the first pixel; manifest fact, connection row and output-card pad), `injectionCapacitorFor` (6.3 V on 5 V, 25 V up to 12 V, 50 V up to 24 V; the sheet swaps the capacitor render), `railNetLabel` and `ledHighRailLabel`. Name a rail from its voltage through those two, never from a `> 5.5` test: the `v12` net stub is the symbol of any rail above 5 V and takes the real name as its `label`. Name a zone's voltage from `supply.voltage` or `converter.outputVoltage`, never a literal 5 V.
+  - A supply zone has a `voltage` and never mixes rails, so 5 V and 12 V outputs get separate zones and wattages. The level shifter and a data link's transmitter take 5 V logic power from a 5 V zone if there is one, else the controller's 5V pin, never a 12 V or 24 V bus. `supplySegments` keeps a segment per rail; `supplyCoverage` and `ledSupplyRatingMa` compare current at the cap's voltage (the lowest LED rail), so amps at 5 V and 24 V are never added. A controller buck whose source voltage equals a zone's rail is fed from that supply (`controllerSupply.sourceSupplyId`): its rated input adds to the zone's recommendation, not its trunk. The Stereo VU Meter stays 5 V-only.
+  - A rail converter makes one rail, and each output chooses its source with `railConverterFor` (`build/power/ledRailSource.ts`), the one rule the plan and Graph Health (`ledRailValidation.ts`) share: the converter that makes its voltage, else its own supply directly (which must be at its rail, `:supply-voltage`). A supply named at the output's rail that is not that converter's source wins over the converter. Zones never mix converters (`groupSupplies` keys a zone on its converter); converters share one source voltage; two models of one rail are refused (`rail-converter-part-types`); one no output takes is a `:rail-unused` warning; LEDs straight on the converters' own supply count against it (`:source-undersized`). Only a battery build blocks an output no converter makes the rail for (`:rail-voltage`), since it has no supply to sit on.
 - Power-zone headers own three rows: zone name, electrical rating, then main
   fuse and trunk. Part artwork, fuse-block captions and shared-net symbols
   start below those rows. Four-terminal converters keep catalogue order
@@ -1369,32 +651,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   the same fitter against the card width, with the subtitle left under the
   title. `physicalDiagramLayout.test.ts` places the longest catalogue labels
   in adjacent columns and refuses an overlap.
-- On the Build Diagram, a microphone is an ordinary peripheral row item, not a
-  bespoke top-of-sheet slot: `itemLayouts` (`physicalDiagramLayout.ts`) dropped
-  the `mic-input` carve-out and the
-  `MicrophoneGraphic`/`microphoneTerminalPoint`/`MICROPHONE_PAD_*` machinery in
-  `PhysicalAssemblyDiagram.tsx` is gone, because all three catalogued mics
-  (INMP441, ICS-43434, generic I2S MEMS) are six-pad rows along the bottom edge
-  like every other module — the bespoke slot only ever bought a pad *column* for
-  free routing, and reading pads from the manifest's measured `pads`
-  makes that unnecessary. A microphone's channel-select pad (`L/R`/`LR`/`SEL`,
-  tied to ground to pick the left channel, which is the app's default) carries
-  no GPIO, so it isn't one of the item's connections: `micChannelSelectPadIndex`
-  finds it by label the same way `POWER_PAD_LABELS`/`GROUND_PAD_LABELS` find
-  supply/ground, and it draws with the plain GND symbol (one net, one symbol,
-  per the common-net rule) but a longer stub — `CHANNEL_SELECT_STUB_DROP` — so
-  its "GND (LEFT)" caption doesn't overprint the plain GND label beside it.
-  Because that stub sits deeper than the ordinary VCC/GND ones,
-  `peripheralLaneBase(rowItems)` replaces the old flat `PERIPHERAL_LANE_BASE`
-  constant wherever a row's first control lane is placed — a row is deepened
-  only when one of its own items actually carries a channel-select pad, priced
-  per row rather than sheet-wide. Right-side control wires no longer interleave
-  with the bus (output) wires in `rightLaneSlots`/`assignControlCorridors`: they
-  now rank strictly after every bus wire, offset by at least
-  `CONTROL_CORRIDOR_MIN_SLOT` (5), because a bus wire's corridor stops around
-  y~520 while a control wire keeps descending through the module lanes and
-  through the USB block's x=291 boundary — interleaved, a right-rail control pin
-  sitting above every output pin could take slot 0 and cut straight through it.
+- A microphone is an ordinary peripheral row item. Its channel-select pad (`L/R`, `LR`, `SEL`) carries no GPIO and is found by `micChannelSelectPadIndex`. It draws the plain GND symbol with a longer stub (`CHANNEL_SELECT_STUB_DROP`), and `peripheralLaneBase(rowItems)` deepens only a row that carries one. Right-side control wires rank after every bus wire (`CONTROL_CORRIDOR_MIN_SLOT`), or a control wire could cut through an output wire.
 - The Build Diagram draws a part from its manifest alone: pad points
   (`pads`), hole radius (`padHoleRadiusPx`) and supply (`supplyRail`, plus
   `powerPadLabel` when the usual supply names pick the wrong pad) are written in
@@ -1410,26 +667,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   the same fact.
   `legacyPadEquivalence.test.ts` holds every bundled part to the numbers the
   retired tables produced; do not regenerate its fixture from current code.
-- A pad on the Build Diagram is coloured at its drilled hole, not at a fixed
-  dot: `peripheralPadRadius` (`physicalDiagramLayout.ts`) looks up
-  the manifest's `padHoleRadiusPx` — each part's hole radius measured in its own
-  render's pixels, from the hole's transparency — and scales it by the same
-  `fittedRenderBox` factor `peripheralPadPoint` already uses to place the pad,
-  so the colour fills the hole without painting over the plated ring around it;
-  a part with no measured hole falls back to `DEFAULT_PAD_HOLE_RADIUS`.
-  `fittedRenderBox` itself was factored out of `peripheralPadPoint` so both
-  functions derive one `preserveAspectRatio="meet"` fitted box from a part's
-  render instead of two. The old hand-guessed
-  `PAD_X_RATIOS_SD_5V`/`PAD_X_RATIOS_SD_3V3` spreads (assuming every SD card was
-  a 400x690 picture) are gone; both microSD boards now have real
-  `pads` measured from their drilled holes, and the UDA1334A
-  and `st7789v-xpt2046-touch-240x320` rows were re-measured after their renders
-  changed shape (504x324 and 651x1169 respectively) — the old tables assumed the
-  prior render's dimensions and put every pad tens of pixels off.
-  `src/components/BuildDiagram/__tests__/padGeometry.test.ts` is the invariant:
-  every part with `pads` must also have a `padHoleRadiusPx`
-  entry (`peripheralPadRadius` must not fall back to the default), or a small
-  board's rings get painted over.
+- A pad is coloured at its drilled hole: `peripheralPadRadius` scales the manifest's `padHoleRadiusPx` by the same `fittedRenderBox` factor `peripheralPadPoint` uses, falling back to `DEFAULT_PAD_HOLE_RADIUS`. `padGeometry.test.ts` requires every part with `pads` to also have `padHoleRadiusPx`. Re-measure `pads` whenever a render changes shape.
 - **Wires between two parts.** A part's line on a GPIO expander or an external
   ADC is drawn as a wire from the part's pad to the provider's. So are the SDA
   and SCL of a part on an I2C multiplexer channel, to the pads the chip names
@@ -1479,34 +717,8 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   `BuildDiagramWorkspace.test.tsx` asserts both that a wire's tip matches the
   part's pad name exactly (`^GPIO\s?4 · Button SIG$`) and that the amplifier
   case never reads DOUT.
-- A chip photo on the Build Diagram must be scaled and placed *from the same
-  measured leg pitch the wiring terminals are cut to*, never fitted into an
-  independently hand-typed box. The level shifter's render and pad positions
-  come from its catalogue part (`levelShifterFor`: manifest `render` and `pads`),
-  so the photographed leg pitch and the terminal rows share one source, the same
-  discipline manifest `pads` apply to module pads.
-- Put each LED data resistor after the 74AHCT125 output and next to the LED
-  DIN terminal. The short resistor-to-DIN lead represents required physical
-  placement; putting the resistor beside the controller or shifter can leave
-  the long cable unterminated and reduce its damping effect.
-- Show local GND and +5V net symbols on every LED output card. These identify
-  the panel power terminals while the detailed fused feed routes remain in the
-  power section.
-- Build Diagram wire hover (`src/components/BuildDiagram/wireHover.tsx`) blooms
-  a wire's visible stroke and names its connection without a React re-render on
-  every pointer move. A drawn wire is 3-10 units wide and usually viewed zoomed
-  out, so `HoverWire` pairs the visible `path` with a wider transparent twin
-  (`wireHitArea`, marked `data-pan-background` so dragging it still pans the
-  sheet) inside one `<g>`, and CSS `:hover` on that group alone drives the glow
-  — no state, no listener. `WireBloomFilter`'s region is declared in
-  `userSpaceOnUse` units rather than the default bounding-box units, because
-  most wires are straight horizontal/vertical runs whose bbox has zero height or
-  width, which would make a bbox-relative filter region collapse to nothing and
-  the hovered wire disappear instead of glow. `WireTooltip` is portalled to
-  `document.body` rather than drawn inside the diagram's own SVG coordinates,
-  since that surface is pan/zoom-transformed and an in-place tooltip would
-  shrink with zoom and clip at the viewport edge.
-
+- Scale and place a chip photo from the same measured leg pitch the wiring terminals use. The level shifter's render and pads come from its catalogue part (`levelShifterFor`), never a hand-typed box.
+- Wire hover (`wireHover.tsx`) uses a wider transparent twin path (`wireHitArea`, `data-pan-background`) and CSS `:hover` on its group, with no React state. `WireBloomFilter` uses `userSpaceOnUse` units, because a straight wire's bounding box has zero width or height and a bbox-relative filter would erase it. `WireTooltip` is portalled to `document.body` so zoom does not scale or clip it.
 ## Matrix wiring order
 
 - One rule says which LED a grid cell is: `matrixLedIndex(x, y, width, height,
@@ -1558,7 +770,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
 - The catenary's millimetre scale comes from the tape (`ledCount × pitchMm`
   over the arc), so `positionsMmPerUnit` is ignored for it; a custom list uses
   the property. Keep the scale beside the points in `stringPositions.ts`,
-  which stays import-free. See [segment networks](../../design/segment-networks.md).
+  which stays import-free. See [segment networks](../../design/pattern-nodes.md#segment-networks-and-millimetre-string-positions).
 
 ## Runtime part catalogue
 
@@ -1732,24 +944,13 @@ it and `partOrigin(id)` says where a part came from.
   any /OE no used channel shares. `levelShifterChipTies` lists a chip's tied pads; the sheet draws
   a stub and the connection list a row for each, and channels that share one /OE get one enable
   stub and row. Never branch on the device name for wiring.
-- **A supply part is read, and stamped only as a fallback.** A `PowerSupply` with a `partId`
-  naming a `powerSupply` block is rated by the block (`powerSupplyRating`), not by its
-  `voltage`/`ratedCurrentA`; the shelf stamps the same figures so a part later missing still
-  plans sanely. An empty `partId` is the user's own supply (`uncataloguedDefault`), never the
-  first option. The Build Diagram's supply drawing keys on `ownedSupply.partId` and the block's
-  `terminalPositions`; a supply part without them falls back to the generic drawing.
+- **A supply part is read, and stamped only as a fallback.** A `PowerSupply` with a `partId` is rated by its block (`powerSupplyRating`), not by `voltage`/`ratedCurrentA`. An empty `partId` is the user's own supply (`uncataloguedDefault`), never the first option. The diagram keys on `ownedSupply.partId` and `terminalPositions`; a part without them falls back to the generic drawing. Contract: [supply and PD trigger nodes](../../design/power-model.md#supply-and-pd-trigger-nodes).
 - **A downloaded part never borrows a bundled render.** `partRenderSrc` returns the verified
   bytes for the revision registered now, or `null` and the placeholder. Never fall back to the
   type's default part's picture, and never draw a node that names a part as another part.
-- **Load a workspace with `loadWorkspaceAfterParts`**, never bare `loadGraph`, from every entry
-  point that has a save's `parts`: it registers
-  embedded envelopes first and drops a superseded load. A share link too long for envelopes
-  carries `{ revision }` only; resolve with `PartsLibrary.resolveReferenced` before loading.
-- **Uninstall is refused while a part is in use.** `PartsLibrary.uninstall(partId, { inUse })`
-  takes `partIdsInUse()` (`graphStore`): every open project's graphs, undo/redo history and the
-  copy clipboard. Extend that function when a new place can hold a node; do not delete a part a
-  node still names. See [part packages](../../design/part-packages.md#uninstall).
+- **Load a workspace with `loadWorkspaceAfterParts`**, never bare `loadGraph`, from every entry point that has a save's `parts`: it registers embedded envelopes first and drops a superseded load. A share link too long for envelopes carries `{ revision }` only; resolve with `PartsLibrary.resolveReferenced` before loading.
+- **Uninstall is refused while a part is in use.** Extend `partIdsInUse()` (`graphStore`: open graphs, undo/redo history, copy clipboard) when a new place can hold a node. See [uninstall](../../design/parts-library.md#uninstall).
 
 ## Saves carry their parts
 
-A workspace has an optional `parts` map (`src/build/parts/savedParts.ts`): `{ [partId]: { revision, envelope? } }`, written by `captureWorkspace`. Only a downloaded part carries its signed envelope; bundled parts list a revision only. On load, `registerEmbeddedParts` (`signedParts.ts`) verifies each envelope against the trusted keys and registers it as `downloaded` before the graph loads; an unsigned, tampered, unknown-key or wrong-id copy never registers and its node stays held. Pattern files carry no part nodes (hardware nodes are group-excluded). `SAVE_FORMAT_VERSION` stays 1: the field is optional and an older app ignores it.
+The workspace `parts` map and its trust rules are in [parts library: saves](../../design/parts-library.md#saves). `registerEmbeddedParts` (`signedParts.ts`) runs before the graph loads; a copy that is unsigned, tampered, unknown-key or wrong-id never registers and its node stays held. Pattern files carry no part nodes (hardware nodes are group-excluded). `SAVE_FORMAT_VERSION` stays 1: the field is optional.

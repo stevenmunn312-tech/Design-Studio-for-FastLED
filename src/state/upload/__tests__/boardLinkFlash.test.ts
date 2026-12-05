@@ -7,7 +7,7 @@ import type { StudioEdge, StudioNode } from '../../graphStore'
 /*
  * The Upload tab's note that a linked board runs an older link: every linked
  * sketch drops frames carrying another schema hash, link id or key, so a
- * change to any of them means flashing every linked board. See docs/design/board-links.md, "Upload".
+ * change to any of them means flashing every linked board. See docs/design/multi-board.md#board-links, "Upload".
  */
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {

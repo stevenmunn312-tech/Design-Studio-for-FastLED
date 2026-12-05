@@ -8,7 +8,7 @@
  * receiving board rebuilds a bundle from them with the same service a Player
  * Controls node uses (`playerControlsServiceCpp`), so whatever reads Controls
  * there, in a normal sketch or a template, is handed an ordinary bundle
- * variable. See docs/design/board-links.md.
+ * variable. See docs/design/multi-board.md#board-links.
  */
 
 import { boardLinkPropertiesOf } from '../../build/boardLinks'

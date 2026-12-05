@@ -187,7 +187,7 @@ function evalFieldFormula(key: string, formula: string, a: number, b: number, fi
 }
 
 // ── Geometry Field (closed-form spiral, rings and Lissajous — see
-// docs/design/formula-pattern-nodes.md) ────────────────────────
+// docs/design/field-pipeline.md#nodes) ────────────────────────
 // Each `formulaType` is exact closed-form math, so the evaluator and codegen
 // share the identical formula with no approximation gap (unlike inoise8-backed
 // fields) — the same property FieldFormula's shim table and Pride2015/Pacifica/
@@ -722,7 +722,7 @@ export const FIELD_EVALUATORS: NodeEvaluators = {
   },
   // Closed-form geometry fields (spiral/tiling/lissajous) selected by a
   // dropdown instead of free text — see
-  // docs/design/formula-pattern-nodes.md. Every knob is a
+  // docs/design/field-pipeline.md#nodes. Every knob is a
   // property input; only the chosen variant's are read, so a wire into a
   // knob another formulaType owns is inert rather than wrong.
   GeometryField({ num, t, W, H, stateKey }, id, props) {

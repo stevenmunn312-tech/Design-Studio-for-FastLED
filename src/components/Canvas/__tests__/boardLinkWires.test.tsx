@@ -8,7 +8,7 @@ import { useUiStore } from '../../../state/uiStore'
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 
 // A root wire a board link carries is drawn as a link wire: dashed, with a
-// radio mark that names the two boards. See docs/design/board-links.md.
+// radio mark that names the two boards. See docs/design/multi-board.md#board-links.
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   return {

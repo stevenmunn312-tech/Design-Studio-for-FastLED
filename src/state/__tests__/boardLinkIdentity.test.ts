@@ -9,7 +9,7 @@ import { ROOT_BOARD_NODE_ID } from '../../build/hardware'
 /*
  * The board link's id and key: made together by the edit that first links two
  * boards, never by a load, kept out of undo history, and remade on request by
- * `renewBoardLinkKey`. See docs/design/board-links.md.
+ * `renewBoardLinkKey`. See docs/design/multi-board.md#board-links.
  */
 
 function node(id: string, nodeType: string, props: Record<string, unknown> = {}): StudioNode {

@@ -18,7 +18,7 @@ import { displayWidgetSources } from '../../../state/displays/displayRegistry'
 import { CUSTOM_DESIGN_LAYOUT } from '../../../state/displays/transportDisplay'
 
 /*
- * Board links in the three generators (docs/design/board-links.md): a
+ * Board links in the three generators (docs/design/multi-board.md#board-links): a
  * partition with no link node emits nothing of the link, a board that only
  * sends has no receive path, text and press code only where a slot needs it,
  * one platform branch survives specialisation, and no user text reaches the

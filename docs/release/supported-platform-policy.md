@@ -1,7 +1,7 @@
 # Supported Platform Policy
 
-This document explains what Design Studio for FastLED v1.0.0 supports
-versus what is best-effort or explicitly experimental.
+What Design Studio for FastLED supports, versus what is best-effort or
+experimental. The [support matrix](beta-support-matrix.md) holds the rows.
 
 ## Support tiers
 
@@ -39,15 +39,15 @@ the UI exposes it or codegen exists for it.
   projects and patterns in the user's Documents folder, and keep build data in
   the native per-user application-data folder.
   A platform bundle remains experimental until its signed artifact has a
-  clean-machine smoke record; see `desktop-distribution.md` and the
-  [clean-machine smoke test](clean-machine-smoke-test.md). On Windows the
+  clean-machine smoke record; see [desktop distribution](desktop-distribution.md)
+  and the [clean-machine smoke test](clean-machine-smoke-test.md). On Windows the
   Microsoft Store signs the MSIX; the portable ZIP stays unsigned.
 
 ## Hardware/upload policy
 
 - The supported end-to-end hardware combinations and exercised workflows are
   exactly the rows listed in the support matrix, with its
-  [known limitations](beta-support-matrix.md#known-limitations-in-v100).
+  [known limitations](beta-support-matrix.md#known-limitations).
 - Other boards, chipsets, layouts, upload engines, and advanced show/audio
   paths may work, but they are still experimental until recorded validation
   exists.
@@ -56,7 +56,7 @@ the UI exposes it or codegen exists for it.
 
 ## Issue triage expectations
 
-- Regressions in supported rows should be treated as release blockers.
+- Regressions in supported rows are release blockers.
 - Bugs in CI-covered but unsupported environments should still be fixed when
   practical, but they do not block a release by themselves.
 - A change that would break opening a v1 save is a release blocker unless it

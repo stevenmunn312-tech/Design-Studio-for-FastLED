@@ -5,7 +5,7 @@
  * Arduino UNO R4 WiFi has a radio and its `WiFiS3` core library offers
  * `WiFiUDP`, which is all Art-Net, sACN, DDP, the network Frame Stream and
  * the SNTP exchange need. It has no `WebServer`/`ESP8266WebServer`, so the Web
- * Remote's page stays on the ESP cores. See docs/design/dmx-artnet-input.md
+ * Remote's page stays on the ESP cores. See docs/design/networking.md#dmx--art-net-input
  * and docs/design/rtc-clock-and-schedule.md.
  */
 
@@ -40,7 +40,7 @@ export function fqbnServesWebRemote(fqbn: string): boolean {
  * Whether a board target can join a board link: ESP-NOW is an Espressif
  * radio protocol, so every ESP8266 and every ESP32 with a radio, and not the
  * UNO R4 WiFi, whose radio is an ESP32-S3 behind a serial bridge the sketch
- * cannot drive directly. See docs/design/board-links.md.
+ * cannot drive directly. See docs/design/multi-board.md#board-links.
  */
 export function fqbnHasEspNow(fqbn: string): boolean {
   return espWithRadio(fqbn)

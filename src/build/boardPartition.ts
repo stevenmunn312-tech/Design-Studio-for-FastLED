@@ -48,7 +48,7 @@ import {
  *
  * A wire whose value one board computes and another consumes is cut as close
  * to its source as a link can carry it, and the partition stands a synthetic
- * `BoardLinkIn` and `BoardLinkOut` in for it. See docs/design/board-links.md.
+ * `BoardLinkIn` and `BoardLinkOut` in for it. See docs/design/multi-board.md#board-links.
  */
 
 export interface BoardPartition {
