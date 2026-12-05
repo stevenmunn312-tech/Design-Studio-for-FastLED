@@ -15,7 +15,8 @@ online library. Its tag was moved once before anything was published, from
 `1a6d6b3f7` to `da96529a7`, to take the wrong-board check; a tag may move only
 while no release is published and no package is submitted to the Store.
 `v1.1.0` (2026-12-05) opens the library to part types 1.0.5 refuses: buttons,
-pots, pin providers, 24 V LEDs and DMX output. On 2026-11-09 `main` was
+pots, pin providers, 24 V LEDs and DMX output; it is on the Microsoft Store
+and a GitHub release. On 2026-11-09 `main` was
 pointed at the former `Hardware` breaking-development branch, which is now
 retired; the last state of the 0.7 public-beta line is the `beta-final` tag.
 `v0.8.0` (2026-11-16) is the first public release cut from `main`; it does not

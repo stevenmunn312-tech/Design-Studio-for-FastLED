@@ -66,7 +66,16 @@ Design LED effects visually, preview them live, and upload them to your microcon
 Limit 1,500 characters.
 
 ```text
-First Microsoft Store release, version 1.0. Design Studio for FastLED now installs from the Store and updates through it. Projects and patterns are kept in Documents\Design Studio for FastLED, so they survive uninstalling and reinstalling.
+Version 1.1.0. Design Studio now downloads parts from an online parts library, and the library reaches new kinds of hardware:
+- Push buttons and potentiometers as exact parts, including lit buttons whose lamp is wired on the Build Diagram.
+- GPIO expanders (MCP23017, PCF8574), ADC expanders (ADS1115, ADS1015) and I2C multiplexers (TCA9548A), on a new I/O expansion shelf tab.
+- 12 V and 24 V LEDs on rails of their own, converters between rails, and new chipsets: WS2813, WS2814, WS2815, WS2818, UCS1903B and UCS2903.
+- Plain LED strips on a Power Switch or PWM Driver, sized in the power plan.
+- A DMX Fixture node that drives a DMX light from an ESP32, over a DMX line or by Art-Net or sACN.
+- An SK6812 RGBW output can choose how its white LED is lit, including white only.
+- More clock modules, sensors, power monitors, and colour and round display panels.
+Also: smoother animations on boards that run for days, faster TFT text, a clearer Build Diagram, and fixes to shelf search and part uninstall.
+New hardware support is experimental until it has been tested on real hardware.
 ```
 
 ## Product features

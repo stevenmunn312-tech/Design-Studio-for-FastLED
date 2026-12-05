@@ -134,4 +134,8 @@ the last, so an interim package forces a version bump to replace it.
    (see `THIRD_PARTY_NOTICES.md`).
 
 Certification usually takes a few days. Updates are new submissions with a
-higher version.
+higher version. The Store has 1.1.0, certified on 2026-12-05.
+
+If **Submit for certification** stays disabled while every section shows
+Updated or Complete, try another browser. For 1.1.0 Chrome kept it disabled,
+its validation never leaving "Running", and Edge submitted at once.

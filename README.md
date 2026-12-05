@@ -61,6 +61,10 @@ Press **Stage View** or **F10** to turn the workspace into a clean operator view
 
 ## Get started
 
+### Microsoft Store (Windows)
+
+Install [Design Studio for FastLED from the Microsoft Store](https://apps.microsoft.com/detail/9NS90B1TWTC9). The Store has version 1.1.0, signs the package, and installs updates itself.
+
 ### Portable desktop packages
 
 Check [GitHub Releases](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases) for an archive for your operating system. Extract it and launch **Design Studio for FastLED** (`Design Studio for FastLED.exe` on Windows).
