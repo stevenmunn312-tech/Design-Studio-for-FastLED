@@ -172,7 +172,13 @@ Steve's request of 2026-12-05 ("make the releases on github"). The plan is in
   zip until `STORE_VERSION` in the site's `src/lib/app-release.ts` matches.
 - [x] Steve's Store test on the first package passed (2026-12-05). He chose
   not to repeat it on the rebuild.
-- [ ] The Microsoft Store submission waits for Steve.
+- [x] Store submission 3 sent for certification (2026-12-05), with the 1.1.0
+  "What's new" text. Chrome kept Submit for certification disabled; Edge
+  submitted it.
+- [ ] Certification passes, then Steve clicks **Publish now** (manual publish
+  is set).
+- [ ] Once the Store serves 1.1.0: set `STORE_VERSION` to `"1.1.0"` in the
+  site's `src/lib/app-release.ts` and redeploy.
 - Not run for 1.1.0 by the release session: any compile (Steve, 2026-12-05:
   "no compiles"). The White only change was compile-checked on
   arduino:avr:uno by its own session.
