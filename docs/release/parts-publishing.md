@@ -266,7 +266,8 @@ straight-on photographs in Handson Technology's datasheet, rendered by
 `generate_generic_i2c_modules.py` and reviewed by Steve. As a downloaded part
 it wired SCL and SDA to its own pads and was addressed at 0x23. The
 GY-BME280 is drafted but held. A placed node keeps the default part's I2C
-address (0x77), and that board answers on 0x76 (`todo.md`). The generic INA219
+address (0x77), and that board answers on 0x76 (fixed in 1.1.0; see
+[manifest formats](#manifest-formats)). The generic INA219
 was dropped as a copy of Adafruit's bundled board. A `vite-node` run of the
 live check once hung after printing; run it under `timeout`.
 
@@ -282,7 +283,8 @@ straight-on photograph with a quarter for scale, rendered by
 `generate_library_motion_distance.py` and reviewed by Steve. SparkFun's 3.3 V
 HC-SR04 (SEN-24049) is drafted but held. The Build Diagram divides every
 Trig/Echo sensor's Echo and ignores the part's `echoVolts`, so a 3.3 V Echo
-would drop below an ESP32's input-high level (`todo.md`). The VS1838B, a
+would drop below an ESP32's input-high level (fixed in 1.1.0; see
+[manifest formats](#manifest-formats)). The VS1838B, a
 0.56-inch TM1637 and a two-colour 0.96-inch OLED were left out. The
 VS1838B's pin order is documented both ways. The TM1637's size and pin order
 vary by maker. The OLED duplicates the bundled 4-pin SSD1306.

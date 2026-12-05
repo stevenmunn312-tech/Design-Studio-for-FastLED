@@ -7,7 +7,7 @@ fixes the RP2040, Teensy and STM32 boards too (FastLED/fbuild#2188), and
 family's pattern sketch built on it
 ([retest](#retest-on-fbuild-2556-2026-11-28)). The 1.0.3 Store package passed its smoke test on a new account; 1.0.4 adds a
 retry for the first ESP32 download that broke there and waits for its own
-package checks ([todo](../../todo.md)). Read this
+package checks, which it passed and shipped on 2026-11-28. Read this
 before touching the release, the Store submission or the fbuild pin.
 
 ## The problem in one paragraph
@@ -161,7 +161,8 @@ account, fbuild 2.5.55 from a clean virtual environment (not the app),
 Not covered: the app (the Store package or portable ZIP built with 2.5.55), a
 standard account with a long username, any ESP32 board other than the S3 (the
 RISC-V toolchain for C3, C6 and H2 was not installed), and upload. Those are
-the clean-machine smoke test under Publish in `todo.md`.
+the [clean-machine smoke test](clean-machine-smoke-test.md), which 1.0.3
+and 1.0.4 passed on 2026-11-28.
 
 ### The packaged app could not run esptool (found and fixed 2026-11-26)
 

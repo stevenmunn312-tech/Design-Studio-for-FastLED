@@ -611,8 +611,7 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   pattern's tick and keeps elapsed time unscaled; `buildPatternRenderers`'
   `clocks` emits `t = ms / 1000.0f * 2.5f` in that `render_pN` alone, and
   timers on raw `millis()` keep real time there too. Scaling the clock, not
-  fbm's range, leaves every other fbm use as it is. The open inventory of
-  what is still emitted but unreachable is in the root `todo.md`.
+  fbm's range, leaves every other fbm use as it is.
 - **A pattern on both sides of a transition renders once.** Rendering it as
   both would step its state twice a frame (a Trails fade, a simulation), on
   the preview and on the device. A transition runs from the pattern playing

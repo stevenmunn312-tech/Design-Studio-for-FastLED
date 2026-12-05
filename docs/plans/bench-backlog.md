@@ -2,9 +2,7 @@
 
 Moved out of the [root todo](../../todo.md) on 2026-11-12, when that list was
 cut down to the steps that release v1. None of these rows holds up the
-release: they are gathered in parallel, and
-[HW-18](../../todo.md#6-hw-18--v1-scope-and-format-baseline) chooses the
-supported combinations from whatever is on record then.
+release: they are gathered in parallel.
 
 Hardware nobody here owns is not a blocker. A feature ships marked
 **experimental** in the [support matrix](../release/beta-support-matrix.md) and
@@ -17,8 +15,7 @@ until its row here. Remove an entry once its outcome is recorded in a report
 and the support matrix.
 
 Each entry is a support-matrix row waiting for evidence. The feature is already
-in the app and marked experimental; nothing here holds up development. HW-18
-chooses the supported combinations from whatever is on record at release.
+in the app and marked experimental; nothing here holds up development.
 
 ## Controls, displays and boards
 
@@ -125,6 +122,30 @@ chooses the supported combinations from whatever is on record at release.
   ESP8266 node-share bench, each under 10 ms a 256-pixel frame, and FastLED's
   own `inoise8` checked against the sketch's copy on the device
   ([node-share bench](../reports/bench/node-share-bench.md#converted-for-d-12)).
+- **Firmware review fixes (2026-11-26 to 2026-12-05):** compiled, never run
+  on a board ([changelog](../../CHANGELOG.md)). Each needs one bench check:
+  - the rotary encoder polled from the frame wait: turn it fast and count
+    detents. An encoder wired straight to a Music Player control is still
+    read once a frame;
+  - IR receive on AVR with frames sent only while the receiver is idle: an
+    UNO, a remote and 64 LEDs;
+  - the clock-sync follower's windowed offset: two boards, one show (with
+    D-03 multi-board sync below);
+  - Live Stream to an UNO at 1,000,000 baud while it sends LEDs, and the
+    receiver beside an OLED or TFT with its 4096-byte serial buffer;
+  - SD Video mounting after every other chip select on its bus is high;
+  - touch calibration on an ILI9341 with the controller init stream;
+  - wired Ethernet on an ESP32-C3 or C6 with a W5500;
+  - VU rails and Loudness against a kick drum on the SD and radio players;
+  - Internet Radio Pause pressed while a dead station connects;
+  - the PCA9685 write hysteresis under a flickering knob;
+  - touch latency on the bulk-SPI TFT flush (the CYD runs it at 60 fps;
+    [bench notes](../development/testing/display-budget-bench.md)).
+- **Firmware questions only a bench settles** (from the same review): SD
+  player audio dropouts beside TFT repaints; microphone adapters on RP2040,
+  SAMD51 and STM32 blocking 11.6 ms a read; PCM1802 sample alignment (it
+  compiles on the S3); DS18B20 slot timing on core 3; joystick centre bias on
+  the classic ESP32.
 - **Deploy gate on accreted graphs:** anyone with a graph that uploaded before
   2026-09-11 and is refused now should report it as a gate bug, not rewire the
   graph. Shipped starters are covered by `deployGates.test.ts`.
@@ -148,6 +169,11 @@ chooses the supported combinations from whatever is on record at release.
 
 ## Power and outputs
 
+- **NeoPixel Jewel ring order:** only "centre pixel first" is published. The
+  stamped layout runs the ring clockwise from the right-hand pixel. Light one
+  pixel at a time and correct `positions` if it differs, in
+  `src/build/parts/overlays/neopixel-jewel-7.json` and the RGBW library part
+  `src/build/parts/library/neopixel-jewel-7-rgbw.json` (republish it).
 - **D-05 solid-state relay:** the Seeed Grove 2-channel board switching a real
   AC load within 0.1 to 2 A, both channels held off through reset and setup,
   each channel independent, the 1.5 mA off-state leakage observable or measured,

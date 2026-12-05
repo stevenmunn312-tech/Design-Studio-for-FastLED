@@ -1,8 +1,7 @@
 # Documentation index
 
-This checkout documents `main`, the active development line. `v1.0.2` was
-tagged on 2026-11-26 and is not published yet ([root todo](../todo.md)); the
-current public release is `v0.8.0`, cut from `main` on 2026-11-16. See
+This checkout documents `main`, the active development line. The current
+release is `v1.1.0` (2026-12-05), on GitHub and the Microsoft Store. See
 [versioning and releases](release/versioning-and-releases.md) for the history. [README](../README.md) introduces the product and
 [CONTRIBUTING](../CONTRIBUTING.md) explains the contribution workflow.
 
@@ -134,7 +133,7 @@ and known traps; [CLAUDE.md](../CLAUDE.md) routes agents to the same files.
 
 ## Active plans
 
-[Root todo](../todo.md) owns the ordered steps that release v1. These documents own detailed
+[Root todo](../todo.md) owns the active release steps. These documents own detailed
 rollout steps or explicitly proposed work, not a second copy of the root checklist.
 
 - [App review — 24 September 2026](plans/2026-09-24-app-review.md)

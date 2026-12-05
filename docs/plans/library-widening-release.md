@@ -37,7 +37,7 @@ classes.
   assumptions sit in about 15 places (list in workstream C).
 - No 24 V supply is catalogued. Every rail converter outputs 5 V.
 - Known manifest facts that no code reads: default I2C address on part choice,
-  `distanceSensor.echoVolts`, OLED resolution (`todo.md:141-167`).
+  `distanceSensor.echoVolts`, OLED resolution.
 - Released apps ignore unknown blocks and unknown fields in known blocks. That
   is a hazard: a part can depend on a fact an old app silently drops.
 - Shelf placement uses the bundled category tree (`shelfGrouping.ts:64`), so a
@@ -78,7 +78,7 @@ Order: A, C, B, G, D, F, E. E is last because it reaches furthest.
    `requiredManifestVersion` (`manifest/manifestVersion.ts`); the validator
    refuses a manifest stamped lower, so a mis-stamped part cannot be published.
    *(Done for the two facts above; each later workstream adds its own rule.)*
-2. **Read the facts parts already carry** (`todo.md:141-167`): reset
+2. **Read the facts parts already carry**: reset
    `i2cAddress` to `defaultI2cAddress` when `partId` changes
    (`hardwarePartActions.ts`, node part picker); skip the Echo divider when
    `echoVolts <= 3.3` (`src/build/pins/receiveDivider.ts`, as

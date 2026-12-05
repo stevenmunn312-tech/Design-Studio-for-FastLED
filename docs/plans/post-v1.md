@@ -35,6 +35,17 @@ and an Upload information shelf in
   `fl::TrueType` (stb_truetype). Not planned: the preview would need the
   same rasteriser in TypeScript, and the flash and RAM cost is unmeasured.
   Revisit only if large panels make the bitmap fonts look coarse.
+- [ ] **macOS and Linux out of experimental (M).** Join the Apple Developer
+  Program (decided 2026-11-22), then sign the macOS app with a Developer ID
+  and the hardened runtime, notarize and staple it
+  ([signing and publishing](../release/desktop-distribution.md#signing-and-publishing)).
+  Run the macOS package on clean Apple Silicon and Intel machines and the
+  Linux package on a clean machine
+  ([clean-machine smoke test](../release/clean-machine-smoke-test.md#macos-and-linux)).
+  Both ship unsigned and experimental until then.
+- [ ] **Compile legs never built (S).** Clocked VU rails, and a board-link
+  waiting screen on a segment module or an SPI TFT. Add them to
+  `scripts/compile-fixtures/review-gaps.ts`.
 - [ ] **fbuild faults left on arduino-cli (S).** v1 shipped on fbuild 2.5.52
   and waited for no later release (decided 2026-11-20); 1.0.2 moved to
   2.5.55 on 2026-11-26 for the Windows long-paths fix only, and `main` to
