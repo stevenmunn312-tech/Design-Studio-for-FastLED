@@ -257,7 +257,8 @@ export default function App() {
           if (!shared) throw new Error('unreadable share link')
           const workspace = shared.workspace
           // Never trust a share link's own `trusted` claim — force it false
-          // regardless of what the payload says (see todo.md's P0 trust item).
+          // regardless of what the payload says (see the
+          // trust rule in docs/development/patterns/graph-and-nodes.md).
           // Signed parts the link carries are verified and registered first.
           // A link too long to carry envelopes names its parts by id and
           // revision; fetch those from the signed index first.

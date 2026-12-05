@@ -1,5 +1,5 @@
-// What this machine already knows it can run (todo.md's P0 trust-boundary
-// item).
+// What this machine already knows it can run (see the trust rule in
+// docs/development/patterns/graph-and-nodes.md).
 //
 // Trust follows *where content came from*, not which file it arrived in.
 // Anything shipped with Studio, and anything made or edited in a trusted
@@ -202,7 +202,7 @@ export interface WorkspaceTrustHolds {
  * untrusted state is costing the user nothing they can see — a workspace of
  * ordinary pattern/effect/audio nodes renders and behaves identically either
  * way, so warning about it only trains people to dismiss the banner
- * (todo.md, 2026-08-14).
+ * (decided 2026-08-14).
  *
  * Every graph in the workspace counts, not just the active one: a Group's
  * subgraph lives in `graphData`, `enterGraph` swaps which one is top-level,

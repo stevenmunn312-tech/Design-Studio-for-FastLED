@@ -1099,14 +1099,14 @@ describe('evaluateGraph', () => {
   // Code-node compile/execute/persistence/error-recovery coverage now lives in
   // src/state/__tests__/codeSandbox.worker.test.ts, against handleRunRequest
   // directly — the Code node's preview execution moved into a sandboxed Web
-  // Worker (codeSandbox.worker.ts) for security (see todo.md's P0 sandboxing
-  // item), so evaluateGraph's per-tick result for a Code node is no longer
+  // Worker (codeSandbox.worker.ts) for security (see docs/design/code-node.md),
+  // so evaluateGraph's per-tick result for a Code node is no longer
   // synchronous with the compile/run itself; codeSandboxRuntime.test.ts covers
   // the async decoupled-cadence contract, timeout/respawn, and fail-closed
   // behavior at that integration point instead.
 
-  // todo.md's P0 trust-boundary item: an untrusted graph's FormulaPattern/
-  // FieldFormula/Code nodes must not run their preview logic. `evaluateGraph`/
+  // The trust rule (docs/development/patterns/graph-and-nodes.md): an
+  // untrusted graph's FormulaPattern/FieldFormula/Code nodes must not run their preview logic. `evaluateGraph`/
   // `evaluateGraphFull` take `trusted` as their final parameter (default
   // `true`, so every other test above — none of which pass it — is
   // unaffected); these three cover the `trusted=false` fallback explicitly.

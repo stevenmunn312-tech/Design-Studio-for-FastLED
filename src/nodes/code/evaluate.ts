@@ -39,7 +39,8 @@ export const CODE_EVALUATORS: NodeEvaluators = {
     const formula = String(props.formula ?? 'sin(x*6+t)*0.5+0.5')
     const palette = pal(id, 'paletteIn', props, 'palette', 'rainbow')
     // Untrusted content doesn't get to run its formula — same blank-frame
-    // fallback a compile failure already uses (todo.md's P0 trust item).
+    // fallback a compile failure already uses (see the trust rule in
+    // docs/development/patterns/graph-and-nodes.md).
     return { frame: trusted ? evalCustomFormula(formula, a, b, palette, t, W, H) : blankFrame(W, H) }
   },
   Code({ input, num, t, W, H, stateKey, trusted }, id, props) {
@@ -50,7 +51,8 @@ export const CODE_EVALUATORS: NodeEvaluators = {
     const a = num(id, 'a', props, 'a', 0)
     const b = num(id, 'b', props, 'b', 0)
     // Untrusted content doesn't get to run its code — same blank-frame
-    // fallback a compile failure already uses (todo.md's P0 trust item).
+    // fallback a compile failure already uses (see the trust rule in
+    // docs/development/patterns/graph-and-nodes.md).
     return { frame: trusted ? evalCodeAsync(stateKey(id), globalCode, code, seed, t, W, H, a, b) : blankFrame(W, H) }
   },
 }

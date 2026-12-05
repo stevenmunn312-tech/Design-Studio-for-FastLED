@@ -239,7 +239,7 @@ interface GraphState {
    *  `nodes`/`edges` above). */
   graphData: Record<string, GraphContent>
 
-  // ── Trust boundary (todo.md P0) ─────────────────────────────────────────
+  // ── Trust boundary (docs/development/patterns/graph-and-nodes.md) ───────
   /** Whether the active workspace's FormulaPattern/FieldFormula/Code nodes may
    *  evaluate their preview logic. Load paths start content from elsewhere
    *  (share link, import, project file) at `false` whatever it claims; the

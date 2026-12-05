@@ -110,8 +110,9 @@ function createEvalNode(
   // graph (e.g. sampling a scope across a tick series) — see buildEvalMaps.
   shared: EvalMaps | null = null,
   // Whether FormulaPattern/FieldFormula/Code nodes may evaluate their preview
-  // logic (todo.md's P0 trust-boundary item) — appended last so every existing
-  // positional call site keeps working unchanged, defaulting to trusted.
+  // logic (see the trust rule in docs/development/patterns/graph-and-nodes.md) —
+  // appended last so every existing positional call site keeps working
+  // unchanged, defaulting to trusted.
   trusted = true,
   // Root hardware remains authoritative while evaluating nested groups.
   capabilityNodes: readonly StudioNode[] = nodes,
@@ -253,7 +254,8 @@ export function evaluateGraph(
   audioOverride: AudioOverride | null = null,
   // Whether FormulaPattern/FieldFormula/Code nodes may evaluate their preview
   // logic — appended last so existing positional callers keep working
-  // unchanged, defaulting to trusted (todo.md's P0 trust-boundary item).
+  // unchanged, defaulting to trusted (see the trust rule in
+  // docs/development/patterns/graph-and-nodes.md).
   trusted = true,
   // Root physical sources used by Audio capability nodes in nested groups.
   capabilityNodes: readonly StudioNode[] = nodes,
@@ -426,7 +428,8 @@ export function evaluateGraphFull(
   auxNodes = true,
   // Whether FormulaPattern/FieldFormula/Code nodes may evaluate their preview
   // logic — appended last so existing positional callers keep working
-  // unchanged, defaulting to trusted (todo.md's P0 trust-boundary item).
+  // unchanged, defaulting to trusted (see the trust rule in
+  // docs/development/patterns/graph-and-nodes.md).
   trusted = true,
   // An offline render needs both of these and needs the outputs map too — it
   // reads Master Speed from the same pass rather than running a second one,

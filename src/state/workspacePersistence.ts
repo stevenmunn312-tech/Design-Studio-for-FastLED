@@ -18,9 +18,8 @@ export interface PersistedWorkspace {
   activeGraphId?: string
   buildProfile?: BuildProfile
   /** Whether this workspace's FormulaPattern/FieldFormula/Code nodes are
-   *  allowed to evaluate their preview logic (see todo.md's P0 trust-boundary
-   *  item). `graphStore.loadGraph` believes it as given, so every path a
-   *  workspace arrives by forces it false unless the content was made here;
+   *  allowed to evaluate their preview logic. `graphStore.loadGraph`
+   *  believes it as given, so every path a workspace arrives by forces it false unless the content was made here;
    *  see the trust rule in docs/development/patterns/graph-and-nodes.md. */
   trusted?: boolean
   /** Performance Control Deck: pinned controls, parameter scenes, and

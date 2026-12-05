@@ -1904,7 +1904,8 @@ describe('graphStore — custom display documents', () => {
   })
 })
 
-// todo.md's P0 trust-boundary item: imported/shared/pattern-dropped content
+// The trust rule (docs/development/patterns/graph-and-nodes.md): imported,
+// shared or pattern-dropped content
 // must not run FormulaPattern/FieldFormula/Code preview logic until the user
 // explicitly trusts it. `loadGraph` itself just honours whatever `trusted`
 // value its caller passes (the load paths in App.tsx/MenuBar.tsx are the ones

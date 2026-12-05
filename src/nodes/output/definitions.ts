@@ -260,7 +260,7 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       // docs/design/hub75-output.md). ESP32-HUB75-MatrixPanel-DMA's
       // own documented default pinout (R1=25/G1=26/B1=27/A=23/...) is tuned for
       // the classic ESP32 — hardware-tested-false on ESP32-S3 (2026-08-09,
-      // GitHub issue tracker N/A, see todo.md): G1(26)/B1(27) collide with the
+      // see docs/design/hub75-output.md): G1(26)/B1(27) collide with the
       // S3's flash/PSRAM pins and A(23) isn't present as GPIO on the S3 at all,
       // producing an ESP-IDF "GPIO number error" boot failure. `HUB75_SUPPORTED_FQBNS`
       // (validateGraph.ts) allows the classic ESP32, ESP32-S2, and ESP32-S3, and

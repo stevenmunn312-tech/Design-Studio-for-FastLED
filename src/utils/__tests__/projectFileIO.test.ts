@@ -8,8 +8,8 @@ function projectText(workspace: Record<string, unknown>, extra: Record<string, u
   return JSON.stringify({ id: 'proj-1', name: 'Rig', createdAt: 0, updatedAt: 0, workspace, ...extra })
 }
 
-// todo.md's P0 trust-boundary item: a project file must never be able to
-// self-declare its way past the trust gate by setting `trusted: true` in its
+// The trust rule (docs/development/patterns/graph-and-nodes.md): a project
+// file must never be able to self-declare its way past the trust gate by setting `trusted: true` in its
 // own JSON — parseProjectFile forces `trusted: false` unconditionally on
 // every project file it parses, regardless of what the file claims.
 describe('parseProjectFile — trust boundary', () => {
