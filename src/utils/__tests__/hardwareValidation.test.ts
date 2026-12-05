@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import {
   buildHardwareValidationProfile,
@@ -7,6 +7,9 @@ import {
   suggestedValidationAction,
   type HardwareValidationSubmission,
 } from '../hardwareValidation'
+import { registerParts, resetRegisteredPartsForTests } from '../../build/parts/partCatalogue'
+import type { PartManifest } from '../../build/parts/manifest/partManifest'
+import { PART_MANIFEST_VERSION } from '../../build/parts/manifest/vocabulary'
 
 const RECORDED_RUNTIME = {
   hostOs: 'Windows 11 Home build 10.0.26200',
@@ -342,5 +345,59 @@ describe('hardware validation profiles', () => {
     expect(report).not.toContain('My Secret Project')
     const issueUrl = new URL(hardwareValidationIssueUrl(report, profile))
     expect(issueUrl.searchParams.get('title')).toContain('[Hardware report] ESP32-S3')
+  })
+
+  describe('untested 1.1.0 hardware', () => {
+    afterEach(() => resetRegisteredPartsForTests())
+
+    const expander = (partId: string, verification: string): PartManifest => ({
+      manifestVersion: PART_MANIFEST_VERSION, revision: 1, partId, label: `Test expander ${partId}`,
+      partTypes: ['GpioExpander'], categories: ['io-expansion'], verification,
+      sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+      dimensionsMm: { width: 25, height: 30 }, pinLabelsLeftToRight: ['VCC', 'GND', 'SCL', 'SDA'], supplyRail: 'v3v3',
+      gpioExpander: { device: 'MCP23017', i2cAddresses: [0x20], defaultI2cAddress: 0x20 },
+    }) as unknown as PartManifest
+
+    const profileFor = (nodes: StudioNode[]) => buildHardwareValidationProfile({
+      nodes, edges: [], selectedFqbn: 'esp32:esp32:esp32s3', helper: fbuild, action: 'normal-upload', runtime: RECORDED_RUNTIME,
+    })
+
+    // The recorded 16x16 target stays tested; what sits beside it on the bench
+    // is what makes the upload untested.
+    it('flags the 1.1.0 nodes, rails above 5 V, plain strips and RGBW White modes beside a recorded target', () => {
+      const profile = profileFor([
+        baselineMatrix,
+        node('expander', 'GpioExpander'),
+        node('adc', 'AdcExpander'),
+        node('mux', 'I2cMultiplexer'),
+        node('dmx', 'DmxFixture'),
+        node('rail24', 'MatrixOutput', { chipset: 'WS2814', width: 60, height: 1 }),
+        node('rgbw', 'MatrixOutput', { chipset: 'SK6812-RGBW', rgbwMode: 'white', width: 60, height: 1 }),
+        node('switch', 'PowerSwitchOutput', { strips: [{ partId: 'any-strip', lengthM: 1 }] }),
+      ])
+      expect(profile.gaps.map((gap) => gap.label)).toEqual([
+        'GPIO expander', 'ADC expander', 'I2C multiplexer', 'DMX Fixture output',
+        '24 V LED rail', 'RGBW White LED: White only', 'Plain LED strips',
+      ])
+      expect(profile.gaps.every((gap) => gap.reason.length > 0)).toBe(true)
+    })
+
+    it('flags a downloaded library part unless the library publishes it as bench-tested', () => {
+      registerParts([expander('test-untested', 'reviewed'), expander('test-benched', 'bench')], 'downloaded')
+      const profile = profileFor([
+        baselineMatrix,
+        node('a', 'GpioExpander', { partId: 'test-untested' }),
+        node('b', 'GpioExpander', { partId: 'test-benched' }),
+      ])
+      expect(profile.features).toContain('Library part: Test expander test-untested')
+      expect(profile.features).not.toContain('Library part: Test expander test-benched')
+      expect(profile.gaps.find((gap) => gap.label === 'Library part: Test expander test-untested')?.reason)
+        .toMatch(/online parts library/)
+    })
+
+    it('adds nothing to the recorded target on its own', () => {
+      const profile = profileFor([baselineMatrix])
+      expect(profile.features).toEqual([])
+    })
   })
 })

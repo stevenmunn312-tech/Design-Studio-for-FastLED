@@ -9,6 +9,15 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Changed
+
+- An upload that uses hardware with no bench run counts as untested, so its
+  hardware report lists it: GPIO and ADC expanders, I2C multiplexers, DMX
+  Fixtures, LED outputs above 5 V, plain LED strips on a Power Switch or PWM
+  Driver, the RGBW White LED modes other than Exact colours, and parts from
+  the online library that are not bench-tested. Such an upload ends with the
+  invitation to share a report, even on a board and LED setup already tested.
+
 ## [1.1.0] - 2026-12-05
 
 The parts library reaches new kinds of hardware: push buttons, potentiometers,

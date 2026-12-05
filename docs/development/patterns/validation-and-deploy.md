@@ -318,7 +318,12 @@ of the entries before the move: `git log -p -- CLAUDE.md`.
   tested builds live in the README and `docs/release/beta-support-matrix.md`
   (mirrored for the report form by the recorded rows in
   `hardwareValidation.ts`), and the report form opens only from **Share a
-  report…**, never by itself after an upload. The tools expander is **Build
+  report…**, never by itself after an upload. Untested hardware beside a
+  recorded target is a gap too: `untestedHardwareFeatures` names the 1.1.0
+  nodes (expanders, multiplexer, DMX Fixture), LED rails above 5 V, plain
+  strips on a switch or driver, RGBW White modes, and every online library
+  part not published as `bench`, so a new library part is untested without an
+  edit. The tools expander is **Build
   tools & port** with a plain Ready badge, never "Ready to upload". This follows
   the tone rules in `docs/plans/2026-09-24-app-review.md` item 8: red only for what blocks the
   action being taken, a repair button wherever the fix is knowable, each issue

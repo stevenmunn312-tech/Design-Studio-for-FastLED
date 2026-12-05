@@ -2,13 +2,16 @@ import type { StudioEdge, StudioNode } from '../state/graphStore'
 import { engineVersionNumber, type BackendHealth, type CompileCheckResult } from './backendClient'
 import { boardByFqbn } from '../state/upload/uploadStore'
 import { MIC_SAMPLE_RATE } from '../audio/micAnalysis'
-import { controllerSettings } from '../build/controllerSettings'
+import { controllerSettings, ledOutputSupplyVolts } from '../build/controllerSettings'
 import { selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { sdSpiPinsForBoard } from '../build/pins/sdPinDefaults'
 import { micModuleFor, micModules } from '../state/peripherals/micModules'
 import { isLinearForm, LED_OUTPUT_FORM_LABELS, outputForm, outputGridDims, type LedOutputForm } from '../state/output/ledOutputForm'
 import { renderScaleHalf, wantsSupersample } from '../state/output/renderScale'
-import { DEFAULT_RGBW_MODE, RGBW_CHIPSET } from '../state/output/chipsetOptions'
+import { DEFAULT_RGBW_MODE, RGBW_CHIPSET, RGBW_MODE_LABELS, type RgbwMode } from '../state/output/chipsetOptions'
+import { partById, partOrigin } from '../build/parts/partCatalogue'
+import { collectSavedParts } from '../build/parts/signedParts'
+import { PWM_STRIPS_PROPERTY } from '../state/peripherals/pwmLedLoad'
 import { matrixWiringApplies, matrixWiringFromProps, type MatrixFirstRun, type MatrixStartCorner } from '../state/output/xyLayout'
 import { engineFrameOutputs } from '../state/upload/buildMode'
 
@@ -336,7 +339,76 @@ function featureList(nodes: StudioNode[], edges: StudioEdge[], matrixProps: Reco
     if (props(performance).useGroupInputs === true) features.push('Group-input modulation')
   }
   if (sdShowDrives(nodes, edges, output)) features.push('SD show provisioning/player')
+  features.push(...untestedHardwareFeatures(nodes))
   return features
+}
+
+/** Library parts are named in reports as `Library part: <label>`. */
+const LIBRARY_PART_FEATURE_PREFIX = 'Library part: '
+
+/**
+ * Node types that came with 1.1.0 and have no bench run yet, by the feature
+ * label a report names them with. The support matrix lists each under
+ * "Experimental until validated"; a recorded row naming the label retires it.
+ */
+const UNTESTED_NODE_FEATURES: Readonly<Record<string, string>> = {
+  GpioExpander: 'GPIO expander',
+  AdcExpander: 'ADC expander',
+  I2cMultiplexer: 'I2C multiplexer',
+  DmxFixture: 'DMX Fixture output',
+}
+
+/**
+ * Hardware the bench has not run: the 1.1.0 nodes, LED rails above 5 V, plain
+ * LED strips on a switch or driver, an RGBW output's White LED modes, and every
+ * part from the online library that has no bench record. Library parts are
+ * derived from the catalogue, like the microphones, so a newly published part
+ * is untested on its own and a part published as `bench` is not.
+ */
+function untestedHardwareFeatures(nodes: StudioNode[]): string[] {
+  const features: string[] = []
+  for (const [type, label] of Object.entries(UNTESTED_NODE_FEATURES)) {
+    if (nodes.some((node) => nodeType(node) === type)) features.push(label)
+  }
+  const outputs = nodes.filter((node) => nodeType(node) === 'MatrixOutput')
+  const railVolts = [...new Set(outputs.map((node) => ledOutputSupplyVolts(props(node))).filter((volts) => volts > 5))]
+  for (const volts of railVolts.sort((a, b) => a - b)) features.push(`${volts} V LED rail`)
+  const rgbwModes = new Set(outputs
+    .filter((node) => props(node).chipset === RGBW_CHIPSET)
+    .map((node) => String(props(node).rgbwMode ?? DEFAULT_RGBW_MODE))
+    .filter((mode) => mode !== DEFAULT_RGBW_MODE))
+  for (const mode of [...rgbwModes].sort()) {
+    features.push(`RGBW White LED: ${RGBW_MODE_LABELS[mode as RgbwMode] ?? mode}`)
+  }
+  const carriesStrips = nodes.some((node) => (nodeType(node) === 'PowerSwitchOutput' || nodeType(node) === 'PwmDriverOutput')
+    && Array.isArray(props(node)[PWM_STRIPS_PROPERTY]) && (props(node)[PWM_STRIPS_PROPERTY] as unknown[]).length > 0)
+  if (carriesStrips) features.push('Plain LED strips')
+  const libraryParts = Object.keys(collectSavedParts(nodes))
+    .filter((partId) => partOrigin(partId) === 'downloaded')
+    .map((partId) => partById(partId) as { label?: string; verification?: string } | undefined)
+    .filter((part) => part && part.verification !== 'bench')
+    .map((part) => `${LIBRARY_PART_FEATURE_PREFIX}${part!.label}`)
+  features.push(...[...new Set(libraryParts)].sort())
+  return features
+}
+
+function untestedHardwareReason(feature: string): string | undefined {
+  if (feature.startsWith(LIBRARY_PART_FEATURE_PREFIX)) {
+    return 'This part comes from the online parts library and has no dated hardware record.'
+  }
+  if (Object.values(UNTESTED_NODE_FEATURES).includes(feature)) {
+    return 'This node is experimental: built from the makers\' documents, with no dated hardware record.'
+  }
+  if (/^\d+(\.\d+)? V LED rail$/.test(feature)) {
+    return 'No LED output above 5 V has run on a bench through the planned wiring.'
+  }
+  if (feature.startsWith('RGBW White LED: ')) {
+    return 'The RGBW White LED modes other than Exact colours have not run on a strip.'
+  }
+  if (feature === 'Plain LED strips') {
+    return 'Plain LED strips on a Power Switch or PWM Driver have no dated hardware record.'
+  }
+  return undefined
 }
 
 interface RecordedHardwareTarget {
@@ -496,7 +568,7 @@ function findGaps(profile: Omit<HardwareValidationProfile, 'gaps' | 'checks'>): 
       gaps.push({ id: 'feature-psram', label: feature, reason: 'PSRAM modes are still experimental and need a dated hardware record.' })
       continue
     }
-    const reason = advanced.get(feature)
+    const reason = advanced.get(feature) ?? untestedHardwareReason(feature)
     if (reason) gaps.push({ id: `feature-${feature.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, label: feature, reason })
   }
   return gaps.filter((gap, index, all) => all.findIndex((candidate) => candidate.id === gap.id) === index)
