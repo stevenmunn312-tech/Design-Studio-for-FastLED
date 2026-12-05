@@ -155,20 +155,27 @@ Steve's request of 2026-12-05 ("make the releases on github"). The plan is in
   drawn for every Button row, overprinted supply and ground symbols, the level
   shifter's pin labels, and a downloaded part lost to the shelf search.
 - [x] Changelog, version 1.1.0.
-- [x] Tag `v1.1.0` at 1014e3061; Desktop Packages run 47393777293 built the
-  four archives and the MSIX (SHA-256 `3470233a…5521779`). WACK passed
-  (2026-12-05); its optional Blocked executables check flags the process-launch
-  APIs the helper and its tools need, as before.
+- [x] Fixed after the first upload, before anyone used it (Steve, 2026-12-05):
+  an I/O expansion tab so every online part has a shelf tab before and after
+  download, a card for downloaded plain strips, a shown reason for a search
+  match on hidden text, and uninstall after a part's nodes are deleted. The
+  RGBW White only mode joined the same release.
+- [x] Tag `v1.1.0` moved to 6317102a7 (first at 1014e3061, Steve's call to
+  ship the fix as 1.1.0); Desktop Packages run 47470553226 rebuilt the four
+  archives and the MSIX (SHA-256 `c9c8215a…ad05f1435`). WACK passed
+  (2026-12-05); its optional Blocked executables check flags the
+  process-launch APIs the helper and its tools need, as before.
 - [x] GitHub release
   [v1.1.0](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases/tag/v1.1.0),
-  marked latest, with `SHA256SUMS.txt`.
+  marked latest, assets and `SHA256SUMS.txt` replaced with the rebuild.
 - [x] Website offers 1.1.0 (2026-12-05). Its Windows download is the portable
   zip until `STORE_VERSION` in the site's `src/lib/app-release.ts` matches.
-- [ ] Steve runs `C:\Users\Public\Downloads\STORE TEST 1.1.0 - STEPS.txt` on
-  the unpacked MSIX: first upload, an expander and a button downloaded and
-  added, the Build Diagram.
+- [x] Steve's Store test on the first package passed (2026-12-05). He chose
+  not to repeat it on the rebuild.
 - [ ] The Microsoft Store submission waits for Steve.
-- Not run for 1.1.0: any compile (Steve, 2026-12-05: "no compiles").
+- Not run for 1.1.0 by the release session: any compile (Steve, 2026-12-05:
+  "no compiles"). The White only change was compile-checked on
+  arduino:avr:uno by its own session.
 
 ## Halted 2026-11-23: release blocker
 
