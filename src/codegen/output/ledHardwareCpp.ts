@@ -6,7 +6,7 @@ import {
   WHITE_POINT_OPTIONS,
   SPI_CHIPSETS,
 } from '../../state/nodeLibrary'
-import { DEFAULT_RGBW_MODE, RGBW_CHIPSET, RGBW_MODE_OPTIONS, type RgbwMode } from '../../state/output/chipsetOptions'
+import { DEFAULT_RGBW_MODE, RGBW_CHIPSET, RGBW_MODE_OPTIONS, RGBW_WHITE_LUMA, type RgbwMode } from '../../state/output/chipsetOptions'
 import { outputForm } from '../../state/output/ledOutputForm'
 import { DEFAULT_CONTROLLER_SETTINGS } from '../../build/controllerSettings'
 import { sanitizePin } from '../hardwarePins'
@@ -137,15 +137,40 @@ export function overclockDefineCpp(hw: LedHardware): string[] {
  * The `Rgbw` value an SK6812-RGBW controller converts each pixel with, in the
  * output's mode (FastLED 3.10 `rgbw.h`; the bare names are its global
  * compatibility aliases, as `RgbwDefault` is). Exact colours stays the
- * `RgbwDefault()` every RGBW sketch has always carried.
+ * `RgbwDefault()` every RGBW sketch has always carried. White only is FastLED's
+ * user-function mode, installed by `rgbwWhiteOnlyCpp`.
  */
 export function rgbwSetupCpp(mode: RgbwMode): string {
   switch (mode) {
     case 'exact': return 'RgbwDefault()'
+    case 'white': return 'Rgbw(kRGBWDefaultColorTemp, kRGBWUserFunction)'
     case 'boosted': return 'Rgbw(kRGBWDefaultColorTemp, kRGBWBoostedWhite)'
     case 'max': return 'Rgbw(kRGBWDefaultColorTemp, kRGBWMaxBrightness)'
     case 'off': return 'RgbwWhiteIsOff()'
   }
+}
+
+/**
+ * setup() lines installing White only's conversion: the white LED takes each
+ * pixel's brightness (RGBW_WHITE_LUMA, the weights the preview uses) and red,
+ * green and blue stay dark. FastLED passes the raw pixel and each channel's
+ * scale (brightness times correction and white point); the brightest of the
+ * three scales is the brightness alone, so correction and white point, which
+ * balance the colour LEDs, leave the white LED as it is. The weights sum to
+ * 256, so the sum fits AVR's 16-bit unsigned int.
+ */
+export function rgbwWhiteOnlyCpp(): string[] {
+  const { r, g, b } = RGBW_WHITE_LUMA
+  return [
+    '  // White only: the white LED shows each pixel\'s brightness; red, green and blue stay dark.',
+    '  fl::set_rgb_2_rgbw_function([](fl::u16, fl::u8 r, fl::u8 g, fl::u8 b, fl::u8 rScale, fl::u8 gScale, fl::u8 bScale,',
+    '                                 fl::u8* outR, fl::u8* outG, fl::u8* outB, fl::u8* outW) {',
+    `    const fl::u8 luma = (${r}u * r + ${g}u * g + ${b}u * b) >> 8;`,
+    '    const fl::u8 scale = rScale > gScale ? (rScale > bScale ? rScale : bScale) : (gScale > bScale ? gScale : bScale);',
+    '    *outR = 0; *outG = 0; *outB = 0;',
+    '    *outW = scale8(luma, scale);',
+    '  });',
+  ]
 }
 
 /** setup() lines initialising the strip: addLeds (SPI chipsets get the clock
@@ -183,12 +208,15 @@ export function fastledSetupCpp(
   }
   const ranges = laneRanges(count, hw.lanePins.length + 1)
   const split = ranges.length > 1
-  const lines: string[] = split
-    ? [
-      `  // One chain split across ${ranges.length} data pins: each lane is its own`,
-      `  // controller over ${ledsName}, sent at once where the board's driver can.`,
-    ]
-    : []
+  const lines: string[] = [
+    ...(hw.chipset === RGBW_CHIPSET && hw.rgbwMode === 'white' ? rgbwWhiteOnlyCpp() : []),
+    ...(split
+      ? [
+        `  // One chain split across ${ranges.length} data pins: each lane is its own`,
+        `  // controller over ${ledsName}, sent at once where the board's driver can.`,
+      ]
+      : []),
+  ]
   const controllers: string[] = []
   ranges.forEach((range, index) => {
     const add = addLedsCpp(index === 0 ? data : String(hw.lanePins[index - 1]), range)

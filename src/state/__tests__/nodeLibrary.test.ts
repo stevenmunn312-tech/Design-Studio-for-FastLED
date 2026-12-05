@@ -952,7 +952,7 @@ describe('nodeLibrary', () => {
     expect(isPropertyEnabled('MatrixOutput', 'rgbwMode', { form: 'strip', chipset: 'SK6812-RGBW' })).toBe(true)
     expect(isPropertyEnabled('MatrixOutput', 'rgbwMode', { form: 'strip', chipset: 'SK6812' })).toBe(false)
     expect(isPropertyEnabled('MatrixOutput', 'rgbwMode', { form: 'hub75', chipset: 'SK6812-RGBW' })).toBe(false)
-    expect(propertyOptions('MatrixOutput', 'rgbwMode', { chipset: 'SK6812-RGBW' })).toEqual(['exact', 'boosted', 'max', 'off'])
+    expect(propertyOptions('MatrixOutput', 'rgbwMode', { chipset: 'SK6812-RGBW' })).toEqual(['exact', 'white', 'boosted', 'max', 'off'])
     expect(selectOptionLabel('MatrixOutput', 'rgbwMode', 'off')).toBe('RGB only')
     expect(propertyLabel('MatrixOutput', 'rgbwMode')).toBe('white LED')
     expect(PROPERTY_GROUPS.MatrixOutput.find((group) => group.key === 'rendering')?.keys).toContain('rgbwMode')

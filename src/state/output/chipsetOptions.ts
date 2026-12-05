@@ -24,16 +24,26 @@ export const RGBW_CHIPSET = 'SK6812-RGBW'
  * FastLED's RGBW modes (`fl/gfx/rgbw.h`). The graph works in RGB throughout;
  * the strip's controller converts each pixel as it sends it.
  * - exact: W takes the grey part, min(R, G, B), and leaves the colour.
+ * - white: only W lights, at each pixel's brightness (RGBW_WHITE_LUMA); the
+ *   frame is shown as a black-and-white picture on the white LEDs.
  * - boosted: W runs at three times the grey part, for brighter whites and pastels.
  * - max: RGB stays whole and W adds the grey part on top: brightest, paler.
  * - off: W stays dark, so the strip lights like an RGB one.
  */
-export const RGBW_MODE_OPTIONS = ['exact', 'boosted', 'max', 'off'] as const
+export const RGBW_MODE_OPTIONS = ['exact', 'white', 'boosted', 'max', 'off'] as const
 export type RgbwMode = typeof RGBW_MODE_OPTIONS[number]
 export const DEFAULT_RGBW_MODE: RgbwMode = 'exact'
 export const RGBW_MODE_LABELS: Readonly<Record<RgbwMode, string>> = {
   exact: 'Exact colours',
+  white: 'White only',
   boosted: 'Boosted white',
   max: 'Brightest',
   off: 'RGB only',
 }
+
+/**
+ * White only's brightness weights for red, green and blue, out of 256: Rec. 709
+ * luma, rounded so they sum to 256 and full white stays full. The firmware's
+ * conversion (rgbwSetupCpp) and the preview (whiteOnlyFrame) both read these.
+ */
+export const RGBW_WHITE_LUMA = { r: 54, g: 183, b: 19 } as const

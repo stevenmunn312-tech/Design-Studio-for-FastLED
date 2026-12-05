@@ -588,3 +588,33 @@ describe('the emitted sketch, for a bundle', () => {
     expect(src).toMatch(/_pcE_ctl_brightnessUp\.update\([^)]*, true,/)
   })
 })
+
+describe('White only on an RGBW strip', () => {
+  const red = node('c', 'SolidColor', { r: 255, g: 0, b: 0 })
+  const rgbw = (rgbwMode: string, props: Record<string, unknown> = {}) =>
+    output({ chipset: 'SK6812-RGBW', rgbwMode, outputGamma: 1, ...props })
+
+  it('previews each pixel as the grey of its brightness, by the firmware weights', () => {
+    resetEvaluatorState()
+    const frame = renderedFrame([red, rgbw('white')], [frameEdge])
+    expect(frame?.[0][0]).toEqual({ r: 255 * 54 / 256, g: 255 * 54 / 256, b: 255 * 54 / 256 })
+    resetEvaluatorState()
+    expect(renderedFrame([white, rgbw('white')], [frameEdge])?.[0][0]).toEqual({ r: 255, g: 255, b: 255 })
+  })
+
+  it('leaves the colours alone in every other mode and on other chipsets', () => {
+    resetEvaluatorState()
+    expect(renderedFrame([red, rgbw('exact')], [frameEdge])?.[0][0]).toEqual({ r: 255, g: 0, b: 0 })
+    resetEvaluatorState()
+    expect(renderedFrame([red, output({ chipset: 'SK6812', rgbwMode: 'white', outputGamma: 1 })], [frameEdge])?.[0][0])
+      .toEqual({ r: 255, g: 0, b: 0 })
+  })
+
+  it('installs the matching conversion in the sketch, once per white-only output', () => {
+    const src = generateCpp([red, rgbw('white')], [frameEdge])
+    expect(src).toContain('.setRgbw(Rgbw(kRGBWDefaultColorTemp, kRGBWUserFunction));')
+    expect(src).toContain('const fl::u8 luma = (54u * r + 183u * g + 19u * b) >> 8;')
+    expect(src.match(/fl::set_rgb_2_rgbw_function/g)).toHaveLength(1)
+    expect(generateCpp([red, rgbw('exact')], [frameEdge])).not.toContain('set_rgb_2_rgbw_function')
+  })
+})

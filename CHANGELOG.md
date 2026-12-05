@@ -9,6 +9,14 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Added
+
+- White only, a new choice in an SK6812 RGBW LED output's White LED setting,
+  lights only the white LED in each pixel. Any graph can drive it: each
+  pixel's brightness sets the white LED and red, green and blue stay dark,
+  whatever the colour, correction or white point. The preview shows the
+  output in black and white to match. Experimental: not run on a strip yet.
+
 ## [1.1.0] - 2026-12-05
 
 The parts library reaches new kinds of hardware: push buttons, potentiometers,

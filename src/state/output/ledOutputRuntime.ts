@@ -29,6 +29,7 @@
 import type { Frame } from '../palettes/ledColor'
 import { gammaVideoTable } from '../../nodes/composite/gamma'
 import { LED_OUTPUT_FORM_LABELS, outputForm, outputLedTotal, type LedOutputForm } from './ledOutputForm'
+import { RGBW_CHIPSET, RGBW_WHITE_LUMA } from './chipsetOptions'
 
 /** What a Frame is worth once the output's own wires have had their say. */
 export interface LedOutputRuntime {
@@ -337,4 +338,24 @@ export function applyLedOutputRuntime(frame: Frame, runtime: LedOutputRuntime, g
     return value < floor ? 0 : table[value]
   }
   return frame.map((row) => row.map((px) => ({ r: curve(px.r) * scale, g: curve(px.g) * scale, b: curve(px.b) * scale })))
+}
+
+/** True when an LED output lights only the white LED of an RGBW strip. */
+export function rgbwWhiteOnly(props: Record<string, unknown>): boolean {
+  return props.chipset === RGBW_CHIPSET && props.rgbwMode === 'white' && outputForm(props) !== 'hub75'
+}
+
+/**
+ * White only, as the preview shows it: each pixel becomes the grey of its
+ * brightness, by the weights the firmware's conversion uses (rgbwWhiteOnlyCpp).
+ * The strip shows that grey on its white LED, in the LED's own tint. Applied
+ * after `applyLedOutputRuntime`, as the strip converts after the sketch dims;
+ * the weights are linear, so the order and the routes' averaging do not change it.
+ */
+export function whiteOnlyFrame(frame: Frame): Frame {
+  const { r, g, b } = RGBW_WHITE_LUMA
+  return frame.map((row) => row.map((px) => {
+    const level = (r * px.r + g * px.g + b * px.b) / 256
+    return { r: level, g: level, b: level }
+  }))
 }
