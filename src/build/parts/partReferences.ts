@@ -5,7 +5,7 @@
 // of on the controller. The v1.0.0 save format has to carry those references
 // before the part that resolves them exists, so a project written by a later
 // version opens here unchanged and is refused cleanly rather than read as
-// garbage. docs/plans/downloadable-parts.md ("Pins and buses on other parts")
+// garbage. docs/design/parts-library.md ("Pins and buses on other parts")
 // has the reasoning.
 //
 // This file is deliberately a leaf: no imports, so the pin collector, the code

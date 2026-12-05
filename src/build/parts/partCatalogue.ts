@@ -46,7 +46,7 @@ export interface PartRenderAsset {
 
 /**
  * An LED product: the facts an LED output takes from a named part
- * (docs/design/led-output-parts.md). The node stays the evaluated truth; these
+ * (docs/design/parts-library.md#led-output-parts). The node stays the evaluated truth; these
  * are stamped into its properties by state/output/ledProduct.ts.
  */
 export interface PartLedOutputSpec {

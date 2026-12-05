@@ -1,9 +1,10 @@
 # Beta Hardware Validation
 
-Design Studio for FastLED's public beta can use opt-in community reports to expand the
-list of tested builds. The Upload tab's **Share a report...** button prepares
-a report for the current board, engine, LED target, layout, and graph
-features, and says what the report would add to the tested list.
+Opt-in community reports expand the list of tested builds. The Upload tab's
+**Share a report...** button prepares a report for the current board, engine,
+LED target, layout, and graph features, and says what the report would add to
+the tested list. The [support matrix](beta-support-matrix.md) records what the
+reports prove.
 
 ## Tester flow
 
@@ -50,29 +51,29 @@ For each received report:
    have a dated passing record. Repeated independent reports raise confidence
    but do not silently broaden the row beyond what was tested.
 
-## SD-show validation run
+## SD-show validation checklist
 
-The first planned pre-beta SD-show test should use the **Music-synced SD Show**
-starter and record the following as separate observations:
+The ESP32-S3 SD show has a supported row. Use this checklist for the classic
+ESP32 and any other board or card setup, with the **Music-synced SD Show**
+starter. Record each item as its own observation:
 
-- Player sketch compiles and flashes once.
-- Music and `.show` files transfer to the SD card without truncation or path
-  errors through the player's built-in receiver.
-- The player mounts the SD card after reboot and starts the intended track.
-- I2S audio is clean at a conservative volume and uses the reported BCLK/LRC/
-  DOUT pins.
-- LEDs render the intended pattern set and baked energy/beat changes.
-- Audio/visual synchronization remains acceptable at the beginning, middle,
-  and end of at least one full song.
-- Reboot, USB reconnect, and a second complete upload all work.
-- Any collection-driven group-input modulation is tested separately and called
-  out explicitly; do not bundle an untested modulation claim into the basic SD
-  row.
-- Firmware flash/RAM readings, host/browser versions, board/module, SD-card
-  capacity/filesystem, LED power supply, and observed result are retained in
-  the report notes.
+- The player sketch compiles and flashes once.
+- Music and `.show` files reach the SD card without truncation or path errors
+  through the player's built-in receiver.
+- The player mounts the card after reboot and starts the intended track.
+- I2S audio is clean at a conservative volume on the reported BCLK/LRC/DOUT
+  pins.
+- LEDs render the intended pattern set and the baked energy and beat changes.
+- Audio and visuals stay in sync at the start, middle and end of one full song.
+- Reboot, USB reconnect and a second complete upload work.
+- Collection-driven group-input modulation is tested separately and called out;
+  never bundle it into the basic SD row.
+- Record firmware flash/RAM, host/browser versions, board/module, card
+  capacity and filesystem, LED power supply and the observed result.
 
-Use a short test track first, keep LED brightness conservative, and confirm the
-SD and LED power/wiring before starting a long run. A successful SD-show report
-should move that exact combination out of the experimental list; it does not
-validate every SD card, amplifier/DAC, song format, board, or layout.
+Use a short test track and conservative LED brightness first, and confirm SD and
+LED power and wiring before a long run. A passing report moves that exact
+combination out of the experimental list; it does not validate every card,
+amplifier or DAC, song format, board or layout. The classic ESP32 run on
+2026-07-28 failed; its four defects (acknowledgement timeout, partition table,
+`ESP32-audioI2S` buffer size, DAC/time APIs) were fixed with no confirming pass.

@@ -1,10 +1,7 @@
 # Touch, LVGL and heap budgets: the bench procedure
 
-> **Budgets set from evidence.** HW-11 asked for acceptance budgets set *from
-> evidence*, so the figures went in after the runs below, not before them — a
-> budget invented at a desk is a number that gets argued with rather than
-> measured against. The runs are recorded and the budgets were set on
-> 2026-09-22 (see [Turning measurements into budgets](#turning-measurements-into-budgets)).
+> Budgets were set on 2026-09-22 from the runs below (see
+> [Turning measurements into budgets](#turning-measurements-into-budgets)).
 > Only the shared-bus run (TFT, SD and touch on one bus with audio playing)
 > remains, and it needs a rig other than the CYD.
 
@@ -41,7 +38,7 @@ FLS_STAT uptime=3600 heap=142112 minheap=138904 fps=58.9 loopmax=21 psram=419430
 | `psram` / `psramtotal` | Free and fitted PSRAM; both zero on a board without any |
 | `touchms` | Worst press-to-painted-frame in the interval. **Absent when nothing was touched**, which is not the same as zero |
 | `drawbuf` | Bytes of display draw buffer the build allocated, from `sizeof` rather than from an estimate |
-| `top` | The interval's three costliest nodes as `index:ms,index:ms,index:ms`, costliest first: each node's mean ms per frame with its LED sends taken out. The index counts the sketch's timed nodes in loop order, and the sketch names them in one `// FLS_STAT nodes [...]` comment the telemetry card reads back from the uploaded sketch to show labels. **Normal sketches only**, and **absent when no node was timed** (a native multi-output render, or nothing that cost a microsecond). Readings for every node on an ESP8266 are in the [node-share bench](../../reports/bench/node-share-bench.md) |
+| `top` | The interval's three costliest nodes as `index:ms,index:ms,index:ms`, costliest first: each node's mean ms per frame with its LED sends taken out. The index counts the sketch's timed nodes in loop order, and the sketch names them in one `// FLS_STAT nodes [...]` comment the telemetry card reads back from the uploaded sketch to show labels. **Normal sketches only**, and **absent when no node was timed** (a native multi-output render, or nothing that cost a microsecond). Readings for every node on an ESP8266 are in the [node-share bench](../../reports/bench/network-and-performance-bench.md#node-shares-on-a-board-without-an-fpu) |
 
 Only ESP32 and ESP8266 boards emit it — `Serial.printf` and the heap accessors
 are ESP-family API, so on any other target the property is ignored rather than
@@ -132,13 +129,10 @@ four are constrained by this board rather than by the software under test.
   about 64 KiB lower than the figures here. Free heap after `lv_init()` should
   be unchanged, and the estimate still prices the pool. A CYD re-measure is
   owed before these runs describe current firmware
-  ([custom-board compile record](../../reports/compile/custom-board-compile-checks.md)).
+  ([custom-board compile record](../../reports/compile/boards-and-links.md#custom-board-compile-checks)).
 
-  **The 22,496-byte overflow could not be reproduced, and no record of it
-  exists.** It appears only in HW-25's own prose, referring to "the overflow
-  above"; there is no build log, fixture or report behind it in this repository.
-  It may have been a larger graph or a different board. Do not quote it as a
-  measured figure again until something produces it.
+  The earlier 22,496-byte overflow prediction has no log or fixture behind it.
+  Do not quote it as a measured figure.
 
   **Linking is not running, and this row must not be read as a promotion.** It
   says the image fits. The remaining 222 KB still has to cover LVGL's runtime
@@ -151,23 +145,14 @@ four are constrained by this board rather than by the software under test.
   refused a build that fits with 222 KB to spare — so the gap was held open
   until this run existed, and **the budget was then raised to 96 KiB from these
   measurements** rather than the gap being closed at a wrong number. The CYD now
-  declares it too. See `src/build/ramBudgets.ts` and HW-25 in the [archived backlog](../../archive/hardware-todo-to-2026-09-24.md).
+  declares it too. See `src/build/ramBudgets.ts`.
 
-- **Run 3 cannot be done on this board, and now for a measured reason.** The
-  slot's pins were found on 2026-09-22 (CS 5 / SCK 18 / MISO 19 / MOSI 23) and
-  they are the second SPI host, where the panel is on SCK 14 / MOSI 13 /
-  MISO 12 — so card and display never share a bus and there is no contention
-  here to measure. Audio is separately unreachable: the onboard amplifier is
-  analog and the internal-DAC path does not work on this core, while GPIO22 and
-  GPIO27 leave no room for an external I2S one. The original reasoning follows.
-
-- **Run 3 cannot be done on this board at all.** It wants TFT, SD and touch
-  sharing one bus with audio playing. This board's onboard microSD and speaker
-  amplifier are exactly the pins left unrecorded rather than taken from
-  family documentation, and the two-pin pool cannot reach external ones. Run 3
-  needs either those pins measured first or a different rig. Leave its table
-  empty rather than filling it from a different board — a figure from one
-  generator says nothing about another, and the same is true of one board.
+- **Run 3 cannot be done on this board.** The microSD slot (CS 5 / SCK 18 /
+  MISO 19 / MOSI 23, found 2026-09-22) is on the second SPI host while the panel
+  is on SCK 14 / MOSI 13 / MISO 12, so card and display never share a bus. Audio
+  is unreachable too: the onboard amplifier is analog, the internal-DAC path
+  does not work on this core, and GPIO22/GPIO27 leave no room for external I2S.
+  Leave its table empty rather than filling it from another board.
 
 Runs 1 (fixed layout), 2 and 4 are within this rig. Record on each row which
 board produced it, so a later S3 run is a second column rather than an
@@ -507,28 +492,15 @@ The board's behaviour is not in question: the heap took exactly *one* value for
 nearly an hour, and the frame rate at the end matched the beginning to within
 0.04%, so neither a leak nor a wall-clock timing regression is present.
 
-**Two flaws were in the capture, not the board, and both are now fixed in
-`soak-capture.py`.**
-
-*A reset was reported that did not happen.* The first script called any fall in
-`uptime` a reset, and during a burst of raw touch samples it read a stale
-buffered line whose uptime stepped back 104 seconds of a 3,914-second run.
-Three things prove it was not a reboot: `minheap` is byte-identical either side,
-which a fresh boot cannot produce; `uptime` never approached zero, its minimum
-for the whole run being the 749 it started at; and it continued climbing
-afterwards. The check now requires a fall to near zero, and logs an out-of-order
-line as exactly that.
-
-*Six minutes came off the end.* The script flushed to disk on every line, and a
-touched panel emits raw `touchx`/`touchy` far faster than the two-second stats
-line — 6,590 raw lines against 1,113 stats. Under sustained pressing the host
-fell behind the OS serial buffer, which cost 460 truncated lines and left the
-last 373 seconds unreadable. It now flushes on a timer rather than per line.
-
-Whether to re-run for the full hour is a judgement call: the criteria all pass
-on 90% of the intended window with a heap that never moved, so a second run is
-unlikely to say anything new — but it would be the hour the procedure asks for,
-and the fixed script would capture it cleanly.
+**Two capture flaws were fixed in `soak-capture.py`.** It once called any fall
+in `uptime` a reset; a stale buffered line during a burst of raw touch samples
+stepped back 104 s. `minheap` was byte-identical either side and uptime never
+approached zero, so it was not a reboot. The check now requires a fall to near
+zero and logs out-of-order lines as such. It also flushed to disk per line; a
+touched panel emits raw `touchx`/`touchy` far faster than the stats line (6,590
+raw against 1,113 stats), the host fell behind the serial buffer and lost the
+last 373 s. It now flushes on a timer. All criteria pass on 90% of the window
+with a heap that never moved; a full-hour re-run is optional.
 
 A wall-clock timing regression counts as a failure even if the heap is flat:
 the LED loop is wall-clock driven, and a show that drifts slower over an hour

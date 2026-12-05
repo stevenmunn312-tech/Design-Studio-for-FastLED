@@ -10,7 +10,7 @@ import styles from './RunsOnBoardPicker.module.css'
  * physical board, so a project with several boards says which. Drawn only
  * then; a one-board project keeps its endpoints `boardId`-free. Choosing the
  * primary clears the property rather than naming it, so the save reads as it
- * would have without a second board. See docs/design/board-links.md.
+ * would have without a second board. See docs/design/multi-board.md#board-links.
  */
 export default function RunsOnBoardPicker({ nodeId }: { nodeId: string }) {
   const boards = useBoardNodes()

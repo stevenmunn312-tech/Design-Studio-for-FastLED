@@ -1,27 +1,24 @@
-# Deferred until after v1
+# Deferred work
 
-Moved out of the [root todo](../../todo.md) on 2026-11-12. Nothing here is
-needed to release v1.
-
-Scope set item by item on 2026-10-21. Items dropped then are recorded in
-their design notes: free drawing, XY Pad, Launch Pad and TFT video in
-[auxiliary displays](../design/auxiliary-displays.md#deferred-dropped-and-why);
+Open items deferred past v1. None blocks a release. Items dropped on purpose
+are recorded in their design notes: free drawing, XY Pad, Launch Pad and TFT
+video in [auxiliary displays](../design/displays.md#deferred-and-dropped);
 per-input modulation from song analysis in
-[collection-driven performance](../design/collection-driven-performance.md);
+[collection-driven performance](../design/pattern-shows.md#collection-driven-performance-generator);
 colour profile in
-[pattern node expansion](pattern-node-expansion.md#phase-11--output-layout-and-media-follow-ons);
+[pattern node expansion](../design/pattern-nodes.md#segment-networks-and-millimetre-string-positions);
 and an Upload information shelf in
-[workspace shelves](workspace-shelves.md#order).
+[workspace shelves](../design/workspace-layout.md#one-sidebar-that-follows-the-workspace).
 
 - [ ] **D-02 · Large display panels.** Parallel-RGB LCD panels and HDMI output
   as display targets. Each is a different runtime class, with new board
   profiles, a display driver and its own LVGL memory budget
-  ([auxiliary displays](../design/auxiliary-displays.md#deferred-dropped-and-why)).
+  ([auxiliary displays](../design/displays.md#deferred-and-dropped)).
 - [ ] **D-03 · Linux backend and show-side Art-Net.** A Raspberry Pi/Linux
   code-generation backend beside the C++ firmware path. Art-Net in the show and
   SD-player generators is an open question, because a show already owns its
   LEDs: take the LEDs over while packets arrive, or act only as remote control.
-  NTP in those generators shipped with D-03.
+  NTP in those generators has shipped.
 - [ ] **User font import for LED text (M).** Import a bitmap font (BDF, or a
   pasted glyph sheet) as a `BitmapFont` saved with the project, validated
   before any glyph byte reaches generated C++. Follows the built-in Font
@@ -46,15 +43,12 @@ and an Upload information shelf in
 - [ ] **Compile legs never built (S).** Clocked VU rails, and a board-link
   waiting screen on a segment module or an SPI TFT. Add them to
   `scripts/compile-fixtures/review-gaps.ts`.
-- [ ] **fbuild faults left on arduino-cli (S).** v1 shipped on fbuild 2.5.52
-  and waited for no later release (decided 2026-11-20); 1.0.2 moved to
-  2.5.55 on 2026-11-26 for the Windows long-paths fix only, and `main` to
-  2.5.56 on 2026-11-28 for the same fix on Pico, Teensy and STM32. A board fbuild
-  cannot build has no `_PIO_BOARDS` entry, so `_engine_for_board` builds it
-  with arduino-cli: today the UNO R4 Minima
-  ([runbook §18](../runbooks/fbuild-workarounds.md#18-uno-r4-minima-a-fastled-sketch-compiles-the-cores-wifis3-library))
-  and the XIAO nRF52840 (`__wrap_realloc` at link). After v1, draft the
-  §18 report (a FastLED sketch for the Minima compiles the core's `WiFiS3`
-  library and fails on `D24`), and post it with the drafted XIAO PR comment
-  and bare-version-pin report in `tmp/fbuild-main/drafts/` once Steve has
-  read them. Map each board back to fbuild when a release passes its probe.
+- [ ] **fbuild faults left on arduino-cli (S).** A board fbuild cannot build has
+  no `_PIO_BOARDS` entry in `backend/toolchain.py`, so `_engine_for_board`
+  builds it with arduino-cli. Today that is the UNO R4 Minima (a FastLED sketch
+  compiles the core's `WiFiS3` library and fails on `D24`;
+  [runbook §18](../runbooks/fbuild-workarounds.md#18-uno-r4-minima-a-fastled-sketch-compiles-the-cores-wifis3-library))
+  and the XIAO nRF52840 (`__wrap_realloc` at link). Draft the §18 report and
+  post it with the drafted XIAO PR comment and bare-version-pin report in
+  `tmp/fbuild-main/drafts/` once Steve has read them. Map each board back to
+  fbuild when a release passes its probe.

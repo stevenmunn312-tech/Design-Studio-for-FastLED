@@ -7,7 +7,7 @@
 // keeps a fingerprint of all three for each board's last flash on its upload
 // target (`ProjectUploadTarget.flashedLink`, written by `uploadStore` when a
 // project upload succeeds), and the Upload tab says which other boards are
-// behind. See docs/design/board-links.md, "Upload".
+// behind. See docs/design/multi-board.md#board-links, "Upload".
 import type { StudioEdge, StudioNode } from '../graphStore'
 import { boardLinkSchema, boardNodesIn } from '../../build/boardPartition'
 import { fnv1a32 } from '../../build/boardLinks'

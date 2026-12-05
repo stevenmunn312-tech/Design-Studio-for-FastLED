@@ -6,7 +6,7 @@ import type { PersistedWorkspace } from '../../workspacePersistence'
 
 /*
  * A copied project gets its own board link id, so its boards and the
- * original's never accept each other's frames. See docs/design/board-links.md.
+ * original's never accept each other's frames. See docs/design/multi-board.md#board-links.
  */
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {

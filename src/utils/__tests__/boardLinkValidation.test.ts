@@ -21,7 +21,7 @@ import type { StudioEdge, StudioNode } from '../../state/graphStore'
 /*
  * What a board link needs of its boards: ESP-NOW on both ends, one Wi-Fi
  * channel, a frame that fits, a key, and no LED picture expected on a remote
- * panel. See docs/design/board-links.md, "Validation".
+ * panel. See docs/design/multi-board.md#board-links, "Validation".
  */
 
 type Port = { id: string; dataType: string }

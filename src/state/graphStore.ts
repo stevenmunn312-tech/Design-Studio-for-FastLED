@@ -382,7 +382,7 @@ interface GraphState {
    * the primary Board first when it has none, then a new key for that id.
    * Every linked board must be flashed again afterwards. Returns the link id,
    * or null with no Board to keep it on. Validation's repair for "no link
-   * key on this machine". See docs/design/board-links.md.
+   * key on this machine". See docs/design/multi-board.md#board-links.
    */
   renewBoardLinkKey: () => string | null
   /**
@@ -528,7 +528,7 @@ export function isGroupExcludedNodeType(nodeType: string): boolean {
  *  preserves the one-per-canvas invariant. */
 // A Stereo VU Meter is deliberately not here: a board can carry several
 // fixtures, each its own pair of rails reading the board's one audio source
-// (docs/design/stereo-vu-expansion.md).
+// (docs/user/stereo-vu-meter.md#implementation-rules).
 export const SINGLETON_NODE_TYPES = new Set(['Audio', 'MicInput', 'LineInput', 'DMXInput'])
 
 export function canAddNodeType(nodes: StudioNode[], nodeType: string): boolean {
@@ -974,7 +974,7 @@ function v1BoardProperties(properties: Record<string, unknown>): Record<string, 
  * is dropped (the repair, or the next first link, assigns one) and a
  * `linkChannel` that is not a channel reads as the default. Absent stays
  * absent, so a project that never linked saves exactly as before. See
- * docs/design/board-links.md.
+ * docs/design/multi-board.md#board-links.
  */
 function withBoardLinkSettingsNormalized(properties: Record<string, unknown>): Record<string, unknown> {
   if (!('linkId' in properties) && !('linkChannel' in properties)) return properties
@@ -4049,7 +4049,7 @@ useGraphStore.subscribe((state, previous) => {
  * Kept out of undo history: the write rides along with the edit that made
  * the link, so undoing that edit takes the id with it, and redrawing the wire
  * in the same session reuses the id (and the key already made for it) rather
- * than minting another. See docs/design/board-links.md.
+ * than minting another. See docs/design/multi-board.md#board-links.
  */
 let loadingWorkspace = false
 /** The wiring the last check saw, so an edit elsewhere costs one compare. */
@@ -4429,7 +4429,7 @@ export type TouchControlOutcome =
  * The widget normally arrives with **no bounds**: it exists, it has a port,
  * the edge is real, and it waits in the designer's Connected group until
  * someone says where it goes. See
- * docs/design/wire-first-touch-controls.md.
+ * docs/design/touch-controls.md#wire-first-controls.
  *
  * `placeOnVisibleScreen` is the one exception, and it is doubly gated on
  * purpose. Placing uninvited was rejected because six wires would drop six

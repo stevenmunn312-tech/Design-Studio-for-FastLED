@@ -5,7 +5,7 @@
 // parts of that type from the part's manifest block. A manifest names its part
 // types; the app loads a downloaded part only when it knows at least one of
 // them and the part's chip is one that type's code can drive. See
-// docs/plans/downloadable-parts.md, "Model" and "Part type registry".
+// docs/design/parts-library.md, "Model" and "Part type registry".
 //
 // Type ids are node type ids and, like every vocabulary word, permanent once
 // v1.0.0 ships. A rename keeps the old id in `aliases`.

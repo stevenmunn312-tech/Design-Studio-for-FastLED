@@ -24,7 +24,7 @@
 //       <manifests-dir>/categories.json unless --categories is given; that file
 //       is not itself a manifest.
 //
-// Contract: docs/design/part-packages.md. Never commit a private key.
+// Contract: docs/design/parts-library.md#transport. Never commit a private key.
 
 import {
   createHash,

@@ -1,13 +1,13 @@
 # Upload-helper API
 
-Scope: the `Hardware` checkout. The helper defaults to `http://localhost:8008`.
+The helper defaults to `http://localhost:8008`.
 [Setup](../../getting-started/upload-helper.md) covers starting it.
 
 Routes and manually validated request fields are implemented in the helper's
 router modules: [`toolchain.py`](../../../backend/toolchain.py) (engine choice and
 arduino-cli setup), [`firmware.py`](../../../backend/firmware.py) (compile, upload
-and serial), [`streaming.py`](../../../backend/streaming.py) (Adalight and
-Art-Net), [`sd_card.py`](../../../backend/sd_card.py) and
+and serial), [`streaming.py`](../../../backend/streaming.py) (Adalight, Art-Net
+and DDP), [`radio.py`](../../../backend/radio.py) (internet-radio relay), [`sd_card.py`](../../../backend/sd_card.py) and
 [`storage.py`](../../../backend/storage.py) (patterns and projects).
 [`app.py`](../../../backend/app.py) applies the local-only trust checks to all of
 them. The browser client in
@@ -37,6 +37,8 @@ CORS allows matching local origins to read responses.
 | GET | `/api/serial/chip` | Ask the Espressif ROM bootloader on a port which chip it is (`chip`: `ESP32-S3`, or `null` when the board does not answer). Opens the port and resets the board. |
 | GET | `/api/serial/monitor` | Read a bounded serial-monitor sample from a selected port. |
 | POST | `/api/rtc/set` | Write the computer's local date/time to a DS3231 through the selected board's serial command channel. |
+| GET | `/api/radio/stream` | Relay one internet-radio station's audio to the preview (`url` query; follows a playlist once). |
+| GET | `/api/radio/now` | The title the station last announced for `url`. |
 | POST | `/api/stream/start` | Open a serial port for live Adalight frame streaming. |
 | POST | `/api/stream/frame` | Send one packed live-preview frame to the open stream. |
 | POST | `/api/stream/stop` | Close the live-stream serial session. |
@@ -57,6 +59,7 @@ CORS allows matching local origins to read responses.
 | POST | `/api/upload` | Compile a generated sketch and optionally upload it; streams logs. |
 | POST | `/api/build/cancel` | Cancel the active compile/upload process tree before it continues. |
 | POST | `/api/compile-check` | Compile without flashing and return flash/RAM capacity data. |
+| POST | `/api/compile-check/cancel` | Stop the capacity check in progress, if any; never touches an upload. |
 | POST | `/api/upload-show` | Flash the player once, then transfer SD content through its built-in receiver. |
 | GET | `/api/removable-drives` | List candidate removable drives for direct SD-show copying. |
 | POST | `/api/sd-copy` | Copy packaged music/show content to a selected removable drive. |

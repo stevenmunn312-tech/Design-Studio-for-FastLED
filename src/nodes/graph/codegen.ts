@@ -31,7 +31,7 @@ export const GRAPH_EMITTERS: NodeEmitters = {
     // Workshop instrument: diagnostics upload their own sketch, never this one.
   },
   /*
-   * A value another board sends over the board link (docs/design/board-links.md).
+   * A value another board sends over the board link (docs/design/multi-board.md#board-links).
    * The frame was applied before the graph, so this pass reads it like any
    * other source. A display carries no value of its own: the panel it feeds
    * reads the fields straight off the link, and only a clock is declared, as

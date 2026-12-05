@@ -12,7 +12,7 @@
 // the RTC preview from rtc.ts — so a panel and the node feeding it cannot
 // disagree about what the value is, only about how to draw it.
 //
-// See docs/design/simple-displays.md.
+// See docs/design/displays.md#content-the-wire-chooses.
 
 import type { PowerMonitorReading } from '../peripherals/powerMonitor'
 import type { LedOutputStatus } from '../output/ledOutputRuntime'
@@ -126,7 +126,7 @@ export const SKETCH_DISPLAY_SOURCE_KINDS: readonly DisplaySignalKind[] = ['clock
 
 /**
  * The sources a normal sketch can fill a display from when the signal arrives
- * over a board link (docs/design/board-links.md).
+ * over a board link (docs/design/multi-board.md#board-links).
  *
  * A player and a slideshow join the list here because their values arrive
  * rather than being computed: the board running the player sends the fields

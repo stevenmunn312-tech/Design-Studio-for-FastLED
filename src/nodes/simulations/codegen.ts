@@ -402,7 +402,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
      * emitted as `constrain`/`fmaxf` so they still hold on a wired value.
      * Leaving the bakes in place while declaring the ports would be the
      * exact parity break the registry forbids — preview follows the wire,
-     * firmware ignores it. See docs/design/formula-pattern-nodes.md.
+     * firmware ignores it. See docs/design/field-pipeline.md#nodes.
      */
   FormulaPoints({ node, id, p, ln, f, ownBuf, width, height, paletteExpr, needsT }) {
     const formulaType = String(p.formulaType ?? 'phyllotaxis')

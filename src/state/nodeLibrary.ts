@@ -1886,7 +1886,7 @@ export const INTERNAL_PROPERTY_KEYS: ReadonlySet<string> = new Set([
   // The board link's project id and radio channel, on the primary Board. The
   // id is generated with the first link and names the key in this browser's
   // credentials store; the channel is set in the board options.
-  // See docs/design/board-links.md.
+  // See docs/design/multi-board.md#board-links.
   'linkId',
   'linkChannel',
   // The bench-only part a Debug node tests, set by "Debug this part"; the node

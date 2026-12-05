@@ -50,7 +50,7 @@ export const STEREO_VU_GOLDEN_PROPERTIES: Record<string, unknown> = {
 }
 
 /**
- * The same fixture with unequal rails (docs/design/stereo-vu-expansion.md):
+ * The same fixture with unequal rails (docs/user/stereo-vu-meter.md#implementation-rules):
  * each rail renders at its own resolution from its own level, so the equal
  * vectors above stay untouched and this pair proves the per-rail path.
  */

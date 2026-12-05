@@ -81,7 +81,7 @@ export const SIMULATIONS_DEFINITIONS: NodeDefinition[] = [
     // Curated stateful point/trajectory generators, selected by a dropdown —
     // the pattern-category, self-contained-frame-generator sibling of
     // GeometryField (field category). See
-    // docs/design/formula-pattern-nodes.md.
+    // docs/design/field-pipeline.md#nodes.
     type: 'FormulaPoints',
     label: 'Formula Points',
     category: 'pattern',
@@ -182,7 +182,7 @@ export const SIMULATIONS_DEFINITIONS: NodeDefinition[] = [
   },
   {
     // Ripples travelling the edges of a segment network, choosing a turn at
-    // every node: the Chromancer model (docs/design/segment-networks.md).
+    // every node: the Chromancer model (docs/design/pattern-nodes.md#segment-networks-and-millimetre-string-positions).
     // Matches the LED output's network by default (ledSource, resolved in
     // state/output/ledOutputMatch.ts), as String Particles matches a ring's
     // LED count; its own network fields are the Custom override and the

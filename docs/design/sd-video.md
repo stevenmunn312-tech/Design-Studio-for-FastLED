@@ -1,7 +1,7 @@
 # SD Video
 
 `SDVideo` plays a video clip from the SD card on a normal sketch. It is Phase 11
-of the [pattern node expansion plan](../plans/pattern-node-expansion.md).
+of the [pattern node expansion plan](pattern-nodes.md).
 
 ## Why not FastLED's video path
 

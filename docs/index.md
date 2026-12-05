@@ -1,9 +1,15 @@
 # Documentation index
 
-This checkout documents `main`, the active development line. The current
-release is `v1.1.0` (2026-12-05), on GitHub and the Microsoft Store. See
-[versioning and releases](release/versioning-and-releases.md) for the history. [README](../README.md) introduces the product and
-[CONTRIBUTING](../CONTRIBUTING.md) explains the contribution workflow.
+This checkout documents `main`, the only development line. The current release
+is `v1.1.0` (2026-12-05), on GitHub and the Microsoft Store; see
+[versioning and releases](release/versioning-and-releases.md). The
+[README](../README.md) introduces the product and
+[CONTRIBUTING](../CONTRIBUTING.md) explains how to contribute.
+
+Code is the authority. Each document owns one subject; others link to it
+instead of repeating it. History lives in [CHANGELOG.md](../CHANGELOG.md) and
+Git, not here. [Maintaining documentation](development/documentation.md) says
+where new material goes.
 
 ## Getting started
 
@@ -13,237 +19,172 @@ release is `v1.1.0` (2026-12-05), on GitHub and the Microsoft Store. See
 
 ## User guides
 
-- [Hardware workbench guide](user/hardware-workbench.md)
+- [Hardware workbench](user/hardware-workbench.md): parts, wiring, power and
+  the Build Diagram
 - [Stereo VU Meter](user/stereo-vu-meter.md)
 - [Switching audio sources on the board](user/switching-audio-sources.md)
 - [Audio pattern release candidates](user/audio-pattern-candidates.md)
 
-## Architecture and decisions
+## Architecture
 
-- [Board node and hardware capability model](architecture/board-capabilities.md)
-- [Build Diagram Architecture](architecture/build-diagram.md)
-- [Desktop Viewport Contract](architecture/desktop-viewport-contract.md)
-- [Hardware model](architecture/hardware-model.md)
-- [Multi-output routing](architecture/multi-output-routing.md)
-- [Per-output native rendering](architecture/per-output-native-render.md)
-- [1. Pattern node-group architecture (two-tier dataflow)](architecture/decisions/0001-pattern-node-group-architecture.md)
+- [Hardware model](architecture/hardware-model.md): boards, parts, peripherals
+  and their capabilities
+- [Board capabilities](architecture/board-capabilities.md): the Board node,
+  LED drivers and project custom boards
+- [Build Diagram](architecture/build-diagram.md): the wiring sheet and its
+  generated electrical defaults
+- [LED output routing](architecture/multi-output-routing.md): route modes and
+  data lanes
+- [ADR 1: pattern node-group architecture](architecture/decisions/0001-pattern-node-group-architecture.md)
 
 ## Feature design
 
-Feature contracts and rationale live here. Task ordering belongs in
-[root todo](../todo.md); compile results and physical validation belong in reports.
+Behaviour and rationale for each feature.
 
 ### Patterns and rendering
 
-- [ANIMartRIX patterns — Float Field design note](design/animartrix-float-field.md)
+- [Pattern nodes](design/pattern-nodes.md): contracts, parity rules and RAM
+  costs for tiling, symmetry, Turing, Fourier, simulations, strings and segment
+  networks
+- [Field pipeline](design/field-pipeline.md): Float Field, formula nodes and
+  transform nodes
 - [Code node](design/code-node.md)
-- [Formula-driven pattern nodes](design/formula-pattern-nodes.md)
-- [Fourier Epicycles](design/fourier-epicycles.md)
-- [Part packages: signed index, packages and client](design/part-packages.md)
-- [Frame Warp, Frame Transform and Field Transform](design/frame-warp.md)
-- [SD Video](design/sd-video.md)
-- [Simulations, fractals and classics](design/simulation-fields.md)
-- [Slice Tiling](design/slice-tiling.md)
-- [Strings and rings: the track contract](design/strings-and-rings.md)
-- [Segment networks and millimetre string positions](design/segment-networks.md)
-- [Wallpaper symmetry groups](design/symmetry-groups.md)
 - [Transition catalogue](design/transition-catalogue.md)
-- [Truchet Tiles](design/truchet-tiles.md)
-- [Turing Field and Reaction Diffusion companions](design/turing-field.md)
-- [Preview worker: evaluating the graph off the main thread](design/preview-worker.md)
+- [Preview worker](design/preview-worker.md)
+- [SD Video](design/sd-video.md)
 
 ### Audio and shows
 
-- [Audio detectors from FastLED's processor](design/audio-detectors.md)
-- [Audio hardware — microphones and amplifiers](design/audio-hardware.md)
-- [Stereo VU Meter expansion](design/stereo-vu-expansion.md)
-- [Collection-driven performance](design/collection-driven-performance.md)
-- [Generative pattern show](design/generative-pattern-show.md)
-- [Show sequencing](design/show-sequencing.md)
+- [Audio detectors and audio hardware](design/audio-detectors-and-hardware.md)
+- [Pattern shows](design/pattern-shows.md): slideshow, collections, show
+  sequencing and the Performance Generator
+- [Internet radio on the Music Player](design/internet-radio.md)
 
-### Hardware and interfaces
+### Hardware, power and parts
 
-- [Generic custom board with configurable pin headers](design/custom-board-pin-layouts.md)
-- [DMX / Art-Net input](design/dmx-artnet-input.md)
+- [Parts library](design/parts-library.md): part types, manifests, signed
+  packages, LED output parts
+- [Power model](design/power-model.md): supplies, converters, batteries and
+  switched banks
 - [HUB75 output](design/hub75-output.md)
-- [IR remote controls for graph properties](design/ir-remote-controls.md)
-- [LED output parts: opening `MatrixOutput` to downloaded parts](design/led-output-parts.md) (built)
-- [Multi-board projects](design/multi-board.md)
-- [Board links: controls between boards over ESP-NOW](design/board-links.md)
+- [IR remote controls](design/ir-remote-controls.md)
+
+### Boards and networks
+
+- [Multi-board projects and board links](design/multi-board.md)
+- [Networking](design/networking.md): Wi-Fi identity, wired Ethernet, DMX /
+  Art-Net input and Web Remote
 - [RTC clock and scheduled triggers](design/rtc-clock-and-schedule.md)
-- [Wired Ethernet](design/wired-ethernet.md)
 
 ### Displays and controls
 
-- [Auxiliary displays](design/auxiliary-displays.md)
-- [Direct controls and LED output status](design/direct-controls-and-output-status.md)
-- [Large displays and control routing](design/large-displays-and-control-routing.md)
-- [The live touch screen](design/live-touch-screen.md)
-- [On-glass widget labels](design/on-glass-widget-labels.md)
-- [Simple displays](design/simple-displays.md)
-- [Internet radio on the Music Player](design/internet-radio.md)
-- [Web Remote: a phone control page over Wi-Fi](design/web-remote.md)
-- [Wire-first touch controls](design/wire-first-touch-controls.md)
+- [Displays](design/displays.md): parts, content sources, panel ownership and
+  firmware
+- [Touch controls](design/touch-controls.md): direct inputs, wire-first
+  controls, the live touch screen and LED output status
 
-### Workspace and reference design
+### Workspace
 
-- [Embed mode: a live demo in an iframe](design/embed-mode.md)
-- [Library sharing: patterns, palettes and collections](design/library-sharing.md)
-- [Node reference layout and upkeep](design/node-reference-layout.md)
-- [One canvas, four workspaces](design/workspace-tabs.md)
+- [Workspace layout](design/workspace-layout.md): four tabs, one sidebar, the
+  viewport contract
+- [Library sharing](design/library-sharing.md)
+- [Embed mode](design/embed-mode.md)
+- [Node reference layout](design/node-reference-layout.md)
 
-## Reference and API
+## Reference
 
 - [Display node reference](reference/displays.md)
-- [Node cards](reference/node-cards.md)
-- [Hardware catalogue](reference/hardware-catalogue.md): every board, LED chipset and part by category, generated
+- [Node cards](reference/node-cards.md) (generated)
+- [Hardware catalogue](reference/hardware-catalogue.md) (generated)
 - [Upload-helper API](reference/api/upload-helper.md)
-
-Node cards are generated from the node registry. The
-[property-input audit](reports/reviews/property-input-audit.md) is a historical
-snapshot and is indexed with reports.
 
 ## Development
 
-- [Backend Python Dependencies](development/backend-dependencies.md)
-- [Maintaining documentation](development/documentation.md)
-- [Hardware asset import contract](development/hardware-asset-import.md)
+Read the matching patterns file before changing an area: these hold the
+implementation rules and known traps. [CLAUDE.md](../CLAUDE.md) routes agents
+to the same files.
 
-### Subsystem patterns
-
-Read the matching file before changing an area. These are implementation rules
-and known traps; [CLAUDE.md](../CLAUDE.md) routes agents to the same files.
-
-- [Build helper](development/patterns/build-helper.md)
-- [Custom screens](development/patterns/custom-screens.md)
-- [Firmware generation](development/patterns/firmware-generation.md)
-- [Fixed displays](development/patterns/fixed-displays.md)
 - [Graph and nodes](development/patterns/graph-and-nodes.md)
+- [Validation and deploy](development/patterns/validation-and-deploy.md)
 - [Hardware and the Build Diagram](development/patterns/hardware-and-build-diagram.md)
 - [Player, shows and controls](development/patterns/player-shows-and-controls.md)
-- [Testing](development/patterns/testing.md)
-- [Validation and deploy](development/patterns/validation-and-deploy.md)
+- [Fixed displays](development/patterns/fixed-displays.md)
+- [Custom screens](development/patterns/custom-screens.md)
+- [Firmware generation](development/patterns/firmware-generation.md)
+- [Build helper](development/patterns/build-helper.md)
+- [Debug node](development/patterns/debug-node.md)
 - [Workspace UI](development/patterns/workspace-ui.md)
+- [Testing](development/patterns/testing.md)
 
-### Repeatable testing
+Other development notes:
 
-- [Touch, LVGL and heap budgets: the bench procedure](development/testing/display-budget-bench.md)
-- [Network DMX bench: Art-Net and sACN without DMX hardware](development/testing/dmx-network-bench.md)
-- [Performance profile: frame rate and main-thread spikes](development/testing/performance-profile.md)
+- [Maintaining documentation](development/documentation.md)
+- [Hardware asset import](development/hardware-asset-import.md)
+- [Backend Python dependencies](development/backend-dependencies.md)
+- [fbuild workarounds](runbooks/fbuild-workarounds.md): the pinned engine and
+  what the helper compensates for
 
-## Active plans
+Repeatable test procedures:
 
-[Root todo](../todo.md) owns the active release steps. These documents own detailed
-rollout steps or explicitly proposed work, not a second copy of the root checklist.
+- [Display budget bench](development/testing/display-budget-bench.md): touch,
+  LVGL and heap on a panel
+- [Network DMX bench](development/testing/dmx-network-bench.md): Art-Net and
+  sACN without DMX hardware
+- [Performance profile](development/testing/performance-profile.md): frame rate
+  and main-thread spikes
 
-- [App review — 24 September 2026](plans/2026-09-24-app-review.md)
-- [Battery power](plans/battery-power.md)
+## Plans
+
+The [root todo](../todo.md) holds active release steps. These hold open work
+that is not scheduled yet.
+
 - [Bench and community testing backlog](plans/bench-backlog.md)
-- [Board render gate backlog](plans/board-render-gate-backlog.md)
-- [Deferred until after v1](plans/post-v1.md)
-- [Downloadable parts](plans/downloadable-parts.md)
+- [Deferred work](plans/post-v1.md)
 - [Hardware expansion roadmap](plans/hardware-expansion-roadmap.md)
-- [Library widening release](plans/library-widening-release.md)
-- [Pattern node expansion — tiling, warp, Turing and Fourier nodes](plans/pattern-node-expansion.md)
-- [Power conversion and supply protection](plans/power-conversion-and-protection.md)
-- [Size power to the supply the user has](plans/supply-based-power-sizing.md)
-- [Plan — Workspace-owned sidebars, and a preview that never leaves](plans/workspace-shelves.md)
-
-## Runbooks
-
-- [fbuild workarounds in the upload helper](runbooks/fbuild-workarounds.md)
-
-## Reports and evidence
-
-Reports preserve what was observed in a particular configuration. A successful
-compile does not establish physical validation or change a support promise.
-
-### Compile checks
-
-`scripts/compile-fixtures/compile-matrix.py` runs every fixture family on
-record, one at a time, and writes a log and summary to
-`artifacts/compile-matrix/`. It keeps only the legs that build a library,
-configuration or FastLED, core or library name no other leg builds on that
-engine and board, and orders them so each build cache fills once. Run it with `--list --engine all` to see the plan.
-`scripts/compile-fixtures/run-fbuild.cmd` runs the fbuild half unattended; add
-`--retry-failed` afterwards to rebuild only what failed or did not run.
-Development compiles on Arduino CLI alone for now; `--engine fbuild` or
-`--engine all` adds the fbuild legs.
-
-- [Board-link compile checks](reports/compile/board-link-compile-checks.md)
-- [Buzzer compile checks](reports/compile/buzzer-compile-checks.md)
-- [Controller-board compile checks](reports/compile/controller-board-compile-checks.md)
-- [Control graph compile checks](reports/compile/control-graph-compile-checks.md)
-- [Custom-board compile checks](reports/compile/custom-board-compile-checks.md)
-- [Cooling-fan compile checks](reports/compile/cooling-fan-compile-checks.md)
-- [Darlington-driver compile checks](reports/compile/darlington-compile-checks.md)
-- [DFPlayer Mini compile checks](reports/compile/dfplayer-compile-checks.md)
-- [Display firmware compile checks](reports/compile/display-compile-checks.md)
-- [Distance-sensor compile checks](reports/compile/distance-sensor-compile-checks.md)
-- [BME280 environment-sensor compile checks](reports/compile/environment-sensor-compile-checks.md)
-- [SR1230 bare-encoder compile checks](reports/compile/encoder-compile-checks.md)
-- [Wired-Ethernet firmware compile checks](reports/compile/ethernet-compile-checks.md)
-- [INA226 compile checks](reports/compile/ina226-compile-checks.md)
-- [IR remote firmware compile checks](reports/compile/ir-compile-checks.md)
-- [Joystick compile checks](reports/compile/joystick-compile-checks.md)
-- [Keypad compile checks](reports/compile/keypad-compile-checks.md)
-- [Light-sensor firmware compile checks](reports/compile/light-sensor-compile-checks.md)
-- [Motion-sensor compile checks](reports/compile/motion-sensor-compile-checks.md)
-- [Pattern-node firmware compile checks](reports/compile/pattern-node-compile-checks.md)
-- [Power-switch compile checks](reports/compile/power-switch-compile-checks.md)
-- [HLK-LD2410C firmware compile checks](reports/compile/presence-sensor-compile-checks.md)
-- [PWM-driver compile checks](reports/compile/pwm-driver-compile-checks.md)
-- [Render-buffer RAM compile checks](reports/compile/render-buffer-ram-compile-checks.md)
-- [Show-sequencing compile checks](reports/compile/show-sequencing-compile-checks.md)
-- [Solid-state relay compile checks](reports/compile/ssr-compile-checks.md)
-- [Temperature-probe compile checks](reports/compile/temperature-sensor-compile-checks.md)
-- [Grove Touch Sensor firmware compile checks](reports/compile/touch-button-compile-checks.md)
-- [Touch-pad compile checks](reports/compile/touch-pad-compile-checks.md)
-- [VL53L0X compile checks](reports/compile/vl53l0x-compile-checks.md)
-- [VL53L1X compile checks](reports/compile/vl53l1x-compile-checks.md)
-- [v1 targeted compile pass](reports/compile/v1-targeted-pass-compile-checks.md)
-
-### Physical bench and bring-up
-
-- [Board links over ESP-NOW — bench record](reports/bench/board-link-bench.md)
-- [Input Peripheral Bench Records](reports/bench/input-peripheral-bench.md)
-- [Node shares on a board without an FPU](reports/bench/node-share-bench.md)
-- [Stereo VU Meter — physical validation](reports/bench/stereo-vu-bench.md)
-- [XC4630 parallel touch panel — bring-up state](reports/bench/xc4630-bring-up.md)
-
-### Reviews and audits
-
-- [Hardware branch review — 2026-09-08](reports/reviews/2026-09-08-hardware-branch-review.md)
-- [App review baseline — 24 September 2026](reports/reviews/2026-09-24-app-review-baseline.md)
-- [Property input audit](reports/reviews/property-input-audit.md)
 
 ## Release and support
 
-The [beta support matrix](release/beta-support-matrix.md) is the authority for
-supported versus experimental hardware. Policy, reporting procedure and release
-gates are separate documents.
+The [support matrix](release/beta-support-matrix.md) is the authority for
+supported versus experimental hardware.
 
-- [Clean-Machine Smoke Test](release/clean-machine-smoke-test.md)
-- [Keyboard and Screen-Reader Smoke Test](release/accessibility-smoke-test.md)
-- [Beta Hardware Validation](release/beta-hardware-validation.md)
-- [Beta Support Matrix](release/beta-support-matrix.md)
-- [Desktop Distribution](release/desktop-distribution.md)
-- [Microsoft Store](release/microsoft-store.md)
+- [Support matrix](release/beta-support-matrix.md)
+- [Supported platform policy](release/supported-platform-policy.md)
+- [Hardware validation guide](release/beta-hardware-validation.md): how to
+  report a bench result
+- [Versioning and releases](release/versioning-and-releases.md)
+- [Desktop distribution](release/desktop-distribution.md)
+- [Clean-machine smoke test](release/clean-machine-smoke-test.md)
+- [Keyboard and screen-reader smoke test](release/accessibility-smoke-test.md)
+- [Microsoft Store](release/microsoft-store.md) and its
+  [listing copy](release/store-listing.md)
 - [Parts publishing](release/parts-publishing.md)
-- [Store listing copy](release/store-listing.md)
-- [Supported Platform Policy](release/supported-platform-policy.md)
-- [Versioning and Releases](release/versioning-and-releases.md)
 
-## Archive
+## Reports and evidence
 
-Historical context, not current task status.
+Dated results from a stated configuration. A compile proves the sketch builds,
+not that it works on hardware.
 
-- [> **Archived 2026-09-24.** This is the backlog as it stood before it was](archive/hardware-todo-to-2026-09-24.md)
-- [v1.0.0 backlog: completed items to 2026-11-12](archive/todo-completed-to-2026-11-12.md)
-- [Brief: evaluate the graph off the main thread (done 2026-11-25)](archive/evaluator-worker-brief-to-2026-11-25.md)
-- [App review — 3 November 2026 (all items done)](archive/2026-11-03-app-review.md)
+Compile checks:
 
-## Maintaining these docs
+- [Sensors and inputs](reports/compile/sensors-and-inputs.md)
+- [Actuators and power](reports/compile/actuators-and-power.md)
+- [Boards and links](reports/compile/boards-and-links.md): controller and
+  custom boards, board links, Ethernet, IR
+- [Displays](reports/compile/displays.md)
+- [Patterns and shows](reports/compile/patterns-and-shows.md)
+- [v1 targeted pass](reports/compile/v1-targeted-pass.md)
 
-Follow [documentation maintenance](development/documentation.md) for document
-ownership, naming, lifecycle, generated references and move/link checks.
+`scripts/compile-fixtures/compile-matrix.py` builds the fixture families one at
+a time and writes a log and summary to `artifacts/compile-matrix/`; run it with
+`--list --engine all` to see the plan. Compile locally only.
+
+Bench records:
+
+- [Peripheral bench](reports/bench/peripheral-bench.md): inputs, Stereo VU,
+  XC4630 bring-up
+- [Network and performance bench](reports/bench/network-and-performance-bench.md):
+  board links, node shares
+
+Audits:
+
+- [Property input audit](reports/reviews/property-input-audit.md)

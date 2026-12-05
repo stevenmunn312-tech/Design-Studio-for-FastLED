@@ -11,7 +11,7 @@
 // make: a wire no board link can carry, what a board link needs of its boards
 // (`boardLinkValidation.ts`), a board with nothing to drive, and the network
 // and collection rules clock sync needs. See docs/design/multi-board.md and
-// docs/design/board-links.md, "Validation".
+// docs/design/multi-board.md#board-links, "Validation".
 //
 // With one board the merged result is the one-board result, unchanged: the
 // partition is the whole root graph and nothing is prefixed.

@@ -187,7 +187,7 @@ export const INPUT_DEFINITIONS: NodeDefinition[] = [
      * so dragging the socket onto a property row mints the same control a
      * Touch node would. It is a network user like Art-Net, so it joins the
      * Board's network and shares the one connection.
-     * See docs/design/web-remote.md.
+     * See docs/design/networking.md#web-remote.
      */
     type: 'WebRemoteInput',
     label: 'Web Remote',

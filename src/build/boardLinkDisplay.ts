@@ -16,7 +16,7 @@ import type { BoardLinkWireKind } from './boardLinks'
  * rows, a screen design's bound widgets, a Song Info node's wired outputs —
  * so a panel showing a title and a position costs two values on the wire. The
  * picture is never a field. See "What a link carries" in
- * docs/design/board-links.md.
+ * docs/design/multi-board.md#board-links.
  */
 
 /** A clock is sent whole, as Unix seconds: every clock field is read off it. */

@@ -788,7 +788,7 @@ export const SHAPES_EVALUATORS: NodeEvaluators = {
     return { frame }
   },
   // Discrete Fourier epicycles of an outline — see
-  // docs/design/fourier-epicycles.md.
+  // docs/design/pattern-nodes.md#fourier-epicycles.
   FourierEpicycles({ input, num, t, W, H, stateKey }, id, props) {
     const colorIn = input(id, 'color', null) as RGB | null
     const color = colorIn ?? {

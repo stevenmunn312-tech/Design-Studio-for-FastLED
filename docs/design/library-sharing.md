@@ -1,10 +1,8 @@
-# Library sharing: patterns, palettes and collections — design note
+# Library sharing: patterns, palettes and collections
 
-Status: implemented · Owner: app · Date: 2026-10-22
-
-How a pattern, a palette or a whole Pattern Collection moves from one Studio
-to another without copying files out of the helper's `My Patterns` folder or
-going through the community site, and how trust is handled when it arrives.
+How a pattern, a palette or a whole Pattern Collection moves from one Studio to
+another without copying files out of the helper's `My Patterns` folder or going
+through the community site, and how trust is handled when it arrives.
 
 ## The bundle
 
@@ -67,8 +65,8 @@ stays unknown on this machine; trust is decided when its content reaches the
 canvas, as for a dropped pattern. The library row shows an "Imported" badge,
 and `SavedPattern.origin`/`importedAt` record where it came from.
 
-Nested groups make this slightly more involved. The graph store only clones a
-pattern's top-level subgraph, so `withRegisteredGroups` (`patternLibrary.ts`)
+Nested groups need extra care. The graph store only clones a pattern's top-level
+subgraph, so `withRegisteredGroups` (`patternLibrary.ts`)
 installs the pattern's `groups` into the workspace first, under fresh ids
 whenever the originals are taken, and lowers `trusted` in that same store
 update when any nested content is unknown — the store's trust subscription

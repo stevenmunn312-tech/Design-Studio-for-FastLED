@@ -5,7 +5,7 @@ import { NETWORK_MAX_EDGES, NETWORK_MAX_NODES, fitNetworkToCanvas, presetNetwork
 import { CANVAS_H, CANVAS_W, networkFromProperties, networkToJson } from './segmentNetworkEditorModel'
 import styles from './SegmentNetworkEditor.module.css'
 
-// The one place a segment network is edited (docs/design/segment-networks.md):
+// The one place a segment network is edited (docs/design/pattern-nodes.md#segment-networks-and-millimetre-string-positions):
 // nodes as draggable dots, edges as lines in wiring order, with the edge list
 // beside the canvas. The JSON property stays the saved form, so a project
 // file carries it and a share link works; this dialog only spares the typing.

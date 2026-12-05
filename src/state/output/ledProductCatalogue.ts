@@ -1,6 +1,6 @@
 // The LED products the catalogue holds, for the places that offer a choice of
 // them: the node's picker, the setup wizard and the parts shelf. Reads only
-// (docs/design/led-output-parts.md); choosing one is `setLedOutputPart`.
+// (docs/design/parts-library.md#led-output-parts); choosing one is `setLedOutputPart`.
 
 import { PART_CATALOGUE, memoByCatalogue } from '../../build/parts/partCatalogue'
 import { ledCountBounds, ledCountEditable, resolveLedProduct, type LedProduct } from './ledProduct'

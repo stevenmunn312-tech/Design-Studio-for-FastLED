@@ -515,7 +515,7 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
     // plugged into `Display` decides what it shows, one layout per source. The
     // port set is therefore stable by construction rather than by discipline,
     // and a panel wired to nothing says so rather than sitting blank.
-    // See docs/design/simple-displays.md.
+    // See docs/design/displays.md#content-the-wire-chooses.
     type: 'InfoDisplay',
     // Labelled after the part people buy; the type id stays, so saves load.
     label: 'OLED Display',
@@ -644,7 +644,7 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
     // takes one `Display` input and shows what the source implies: an RTC's
     // time, a player's elapsed position, a slideshow's ordinal. A raw number
     // from anywhere in the graph is a custom-UI capability, not this.
-    // See docs/design/simple-displays.md.
+    // See docs/design/displays.md#content-the-wire-chooses.
     type: 'SegmentDisplay',
     label: '7-Segment Display',
     category: 'output',

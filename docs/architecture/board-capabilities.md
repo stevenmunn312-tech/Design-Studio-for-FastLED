@@ -1,45 +1,20 @@
 # Board node and hardware capability model
 
-Status: board/profile architecture plus microphone, PCM1802 line-in, and
-player-decoder Audio and Storage capabilities implemented on `Hardware`; project
-custom boards implemented · Owner: app · Updated: 2026-10-06
+The Board node is the authority for the controller a build targets. This document is the built contract; open work is at the end.
 
-The Board node is the root authority for the controller a project targets. The
-original proposal has now shipped far enough that this document describes the
-built contract and calls out the remaining capability work explicitly.
+## Boards and physical profiles
 
-## One board, selected by physical profile
+A project has one primary Board node (`board-root`) and may add more for a multi-controller build (see [multi-board design](../design/multi-board.md)). A board compiles the partition of the root graph that reaches its own parts (`src/build/boardPartition.ts`). Inside a partition there is exactly one Board, so every capability question below is asked per board.
 
-Exactly one Board node belongs to the root graph. This matches code generation:
-one project produces one sketch running on one controller, even when it drives
-several LED outputs.
+The Board selects a physical profile, not merely an FQBN, because one FQBN can cover boards with different headers (classic ESP32 DevKits with 30 and 38 pins). The profile gives pin advice, rendering, memory facts and peripheral starting points, and carries one or more compatible FQBNs. The profile picker opens from the board in the Hardware workbench; the pinout button shows the reviewed header map and its confidence.
 
-The Board selects a physical profile, not merely an FQBN. An FQBN can be shared
-by boards with different headers—for example, classic ESP32 DevKits with 30 and
-38 pins. The profile provides the physical identity needed for pin advice,
-rendering, memory facts, and peripheral starting points; it carries one or more
-compatible FQBNs for compilation.
-
-The family/profile picker is available by clicking the board in the Hardware
-workbench. The pinout button shows the profile's reviewed header map and
-confidence information.
-
-## Root-graph authority
-
-Hardware exists only in the root graph. All hardware reads use root-graph
-selectors, and all hardware writes target the root even while a pattern group
-is open. Board, physical parts, and outputs therefore cannot be accidentally
-captured inside a reusable pattern.
-
-Creating a hardware part uses the selected profile to choose starting pins.
-Changing profiles retargets Studio-owned assignments while preserving and
-remembering user-owned choices per board.
+Hardware lives only in the root graph. Reads use root-graph selectors, writes target the root even while a pattern group is open, and a part can never be captured inside a reusable pattern. Creating a part takes starting pins from the profile. Changing profiles retargets Studio-owned assignments and remembers user-owned choices per board. Attachment to a board is the part's `boardId` property (absent means the primary board), not a graph edge, because the signal graph is shared design.
 
 ## What the Board owns
 
 The Board owns values that one firmware image can apply only once:
 
-- `profileId` — exact physical board, or `custom` for the project's own board;
+- `profileId`: exact physical board, or `custom` for the project's own board;
 - `customBoard` — that board's definition, retained while a stock board is
   selected;
 - `brightness` — global FastLED master brightness;
@@ -78,8 +53,7 @@ is intentionally not the chip's headline SRAM capacity, because
 `estimateFirmwareRam` counts only design-owned LED, render, simulation,
 palette, and display allocations.
 
-The profiled classic ESP32 boards currently allow 96 KiB of those allocations;
-the profiled ESP32-S3 boards allow 192 KiB. When an estimate exceeds the
+Profiled classic ESP32 boards allow 96 KiB of those allocations and profiled ESP32-S3 boards 192 KiB. When an estimate exceeds the
 selected profile's allowance, Graph Health reports an error and Upload and the
 compile-capacity check are disabled before a toolchain build begins. The error
 names the largest internal allocation category so the first useful reduction
@@ -159,8 +133,20 @@ The schematic is drawn from one geometry (`customBoardGeometry.ts`) by one SVG
 renderer (`customBoardSvg.ts`) for the workbench, pinout, editor preview and
 Build Diagram, where terminals and power stubs come from the same pads. The
 electrical plan states the declared power method, plans no converter into a
-user-declared input and leaves an unchosen method unresolved. See the
-[plan](../design/custom-board-pin-layouts.md).
+user-declared input and leaves an unchosen method unresolved.
+
+Rules for any change here:
+
+- **Three identities stay separate:** the picker entry (`profileId: 'custom'`), the persistent definition (`customBoard`) and the stock build template. Never register a mutable global custom profile or put the definition in Upload's machine-local `customBoards`. A custom board and its stock reference never share `assignedPinsBoard` or `userPinsByBoard` entries.
+- **Bounds:** 0 to 40 positions per side, at least one overall. Counts derive from the slot arrays. Labels render as escaped SVG text; never accept user SVG, URLs or compiler expressions.
+- **Empty means empty:** a custom board's pin pool is always explicit (`boardHasExplicitPinPool`); an exhausted or empty pool never falls back to the chip table. GPIO 255 is the unwired sentinel, not a custom GPIO. Duplicate GPIO slots are rejected; repeated GND and supply pads are allowed.
+- **Pins come from Arduino numbers, never aliases or row indices.** Aliases are display text. The default I2C pair comes from `defaultI2c`; fixed buses of the template are located by canonical Arduino number, and a missing required pad is reported rather than remapped.
+- **Edits keep wiring:** removing an in-use GPIO keeps the assignment, reports it unresolved and blocks the affected build. A pad move changes only the affected wiring-completion fingerprint. A default I2C change previews and updates app-placed defaults atomically; explicit pin choices stay.
+- **Power is declared, not inferred:** a label such as VIN claims no 5 V input, regulator or backfeed protection, and the plan never invents USB-C.
+- **One geometry:** `customBoardGeometry.ts` yields pads and wire endpoints for the workbench, pinout, editor, Build Diagram, print and exports. Output is labelled "User-defined pinout, schematic", never manufacturer verified. The nominal footprint is schematic, not evidence of clearances.
+- **Tests:** `customBoard.test.ts`, `customBoardPins.test.ts`, `customBoardPersistence.test.ts`, `customBoardFirmware.test.ts`, `customBoardDiagram.test.ts`, `CustomBoardEditor.test.tsx`. Normal, show and SD-player sketches for a 15/15 ESP32 and a 22/22 ESP32-S3 custom board compiled on 7 October 2026 ([compile record](../reports/compile/boards-and-links.md#custom-board-compile-checks)).
+- **Open:** a real custom layout has not been compared with its documented pinout or bench-tested, so custom boards stay experimental in the [support matrix](../release/beta-support-matrix.md).
+- **Later extensions:** several named custom boards and import/export, more target families, duplicate pads as one net, top/bottom headers, verified custom power paths, photographic artwork.
 
 ## Pin capability model
 
@@ -173,55 +159,18 @@ Profiles without pin-safety data fall back to chip-level validation and say so
 in the UI. This distinction avoids presenting an unreviewed pin map as exact
 board knowledge.
 
-## Outputs and attachment
-
-LED outputs do not draw attachment edges to Board on the signal graph. The
-Hardware workbench displays attachment automatically; the graph retains only
-the frame edge into each LED output.
-
-A project may drive several controllers. Each is its own hidden root Board
-node, and every LED output and hardware part belongs to one of them through
-its `boardId` property (absent means the primary board, so earlier saves read
-unchanged). Attachment is a property rather than an edge because the signal
-graph is shared design: a board compiles the partition of the root graph that
-reaches its own parts (`src/build/boardPartition.ts`), and inside that
-partition there is one Board, so every capability question above is asked per
-board exactly as it was. See the
-[multi-board design note](../design/multi-board.md).
-
 ## Deployment state
 
-The project owns facts that should travel with the design: physical profile,
-hardware parts, GPIO assignments, and controller policies. The Upload tab owns
-facts true only on the current computer: helper availability, build engine,
-installed toolchain/core, selected port, compile capacity result, and running
-job/log state.
+The project owns what travels with the design: physical profile, parts, GPIO assignments and controller policies. The Hardware pane's Upload tab (with its Output/Serial console) owns facts true only on this computer: helper availability, build engine, installed toolchain and core, selected port, compile-capacity result and job state.
 
-Deployment now lives in the Hardware pane's Upload tab, including the embedded
-Output/Serial console. It is no longer owned by an LED-output popup.
+## Capability sources
 
-## Implemented capability sources
+The Board and its profile give enough authority for:
 
-The Board/profile model currently provides enough authority for:
-
-- a singleton `Audio` graph capability that discovers attached microphone and
-  PCM1802 line-in hardware plus the SD player's decoded-PCM tap, defaults to
-  Microphone, and keeps all three selectable source kinds visible with setup
-  guidance whenever the chosen Hardware provider is absent;
-- explicit Audio payloads through FFT, beat, percussion, feature, spectrum,
-  group, recording, preview, and firmware paths;
-- decoded player PCM through FastLED's on-device analysis before I2S/DAC output,
-  with the baked show envelope retained as a fallback;
-- PCM1802 line-level ADC capture on ESP32-S3 through MCLK, BCLK, LRCLK, and
-  DOUT, including left, right, and stereo-downmix channel selection;
-- output-capable and input-capable GPIO selection;
-- board-specific LED, INMP441, MAX98357A, SD SPI, and default I²C assignments
-  where reviewed, plus board-aware allocation for the PCM1802's four pins;
-- Wi-Fi and USB-CDC gating;
-- a `Storage` graph capability that resolves SD, onboard flash, and USB
-  providers from root hardware;
-- flash/internal-RAM/PSRAM reporting; and
-- board-aware validation, Build Diagram manifests, and code generation.
+- the `Audio` capability, which discovers microphone and PCM1802 line-in hardware plus the SD player's decoded-PCM tap, defaults to Microphone, and keeps all three kinds selectable with setup guidance when the provider is absent (PCM1802 capture is ESP32-S3 only, with left, right and stereo-downmix selection);
+- the `Storage` capability, which resolves SD, onboard flash and USB providers from root hardware;
+- output-capable and input-capable GPIO selection, with board-specific LED, INMP441, MAX98357A, SD SPI and default I2C assignments where reviewed;
+- Wi-Fi and USB-CDC gating, flash/internal-RAM/PSRAM reporting, and board-aware validation, manifests and codegen.
 
 ## LED drivers
 
@@ -318,13 +267,6 @@ driver's `parallelOutputs`, and `suggestParallelLedDriver` adds the LCD_CAM
 fix when an S3 graph on `auto` has more clockless outputs than RMT sends at
 once.
 
-## Deferred capability abstractions
+## Open work
 
-The following proposal slices remain open and must not be described as shipped:
-
-- timed-sequence authoring beyond the existing RTC/ScheduleTrigger graph tools;
-- a Raspberry Pi/Linux code-generation backend.
-
-These items are tracked in
-[root todo, D-03](../../todo.md). The current two-view
-component contract is documented in [`hardware-model.md`](hardware-model.md).
+Not shipped: timed-sequence authoring beyond the RTC/ScheduleTrigger tools, and a Raspberry Pi/Linux code-generation backend ([root todo, D-03](../../todo.md)). The two-view component contract is in [hardware model](hardware-model.md).

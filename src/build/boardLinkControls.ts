@@ -15,7 +15,7 @@ import type { BoardLinkWireKind } from './boardLinks'
  * Pattern Slideshow, LED output or Player Controls node on another board reads
  * it exactly as it would from a Touch Screen of its own. Only the fields this
  * panel can produce are sent. See "What a link carries" in
- * docs/design/board-links.md.
+ * docs/design/multi-board.md#board-links.
  *
  * A Controls wire can only start at a Touch Screen: a Player Controls node is
  * computed on the board that reads it, from inputs a link carries, so it never

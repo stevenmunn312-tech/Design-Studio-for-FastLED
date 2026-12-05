@@ -3,7 +3,8 @@
 This checklist is the release evidence for the accessibility exit criterion in
 `todo.md`. Automated component tests and browser accessibility-tree inspection
 reduce regressions, but the criterion is complete only after the core workflow
-passes with a real screen reader.
+passes with a real screen reader. Rerun both scenarios after changes to workspace
+navigation, ports, dialogs or announcements.
 
 ## Supported test environment
 
@@ -67,112 +68,55 @@ Record the exact wording of confusing or duplicated announcements. Add a
 focused component regression for every defect that can be represented in the
 DOM, then repeat the affected manual step.
 
-## Browser-assisted preflight — 2026-07-26
-
-The local Vite app was inspected with the Codex in-app Chromium browser before
-the NVDA pass:
-
-- normal `Tab` no longer opened node search;
-- `Ctrl+K` opened node search and focused its search field;
-- the graph exposed the accessible name `Node graph editor`;
-- all 8 nodes and 7 edges in the loaded test project had descriptive names;
-- all 31 visible ports had `role="button"`, a descriptive accessible name, and
-  keyboard focus;
-- Enter on a source port started React Flow's click-to-connect state;
-- all 16 visible non-file controls inside graph nodes had a programmatic label;
-- no browser console warnings or errors were emitted during the pass.
-
-Automated coverage also verifies the node-search shortcut, node/edge names,
-port keyboard activation, common property labels, and modal focus
-entry/trapping/Escape/restoration. The complete repository gates passed after
-the change: lint, 1,478 tests across 93 files, and the production build.
-
 ## Completion record
 
 Status: **Passed on the v1 candidate** (keyboard 2026-11-21, NVDA 2026-11-22).
 
-The 2026-07-26 pass predated the workspace tabs and shelves, so both
-scenarios were repeated on the v1 candidate.
+The 2026-07-26 pass predated the workspace tabs and shelves, so the v1
+candidate repeated both scenarios.
 
 | Date | Tester | Windows | Chrome | NVDA | Build | Keyboard | Screen reader | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-07-26 | User-confirmed | Version not supplied | Version not supplied | Version not supplied | Local Vite app | Pass | Pass | NVDA pass confirmed by the user; exact environment versions were not supplied. |
-| 2026-11-21 | Claude Code, keys only | 11 (10.0.26300) | Chromium 156.0.8078.100 (Claude desktop browser pane) | Not run | Local Vite app, helper blocked | Pass after fixes | Pending | See the v1 candidate keyboard pass below. |
-| 2026-11-22 | Claude Code (speech log) and user (browse mode) | 11 (10.0.26300) | Google Chrome | 2026.3.1 | Local Vite app, helper blocked | — | Pass after fixes | See the v1 candidate NVDA pass below. |
+| 2026-07-26 | User-confirmed | Not supplied | Not supplied | Not supplied | Local Vite app | Pass | Pass | Predates the workspace tabs and shelves. |
+| 2026-11-21 | Claude Code, keys only | 11 (10.0.26300) | Chromium 156.0.8078.100 (Claude desktop browser pane) | Not run | Local Vite app, helper blocked | Pass after fixes | Pending | See the keyboard pass below. |
+| 2026-11-22 | Claude Code (speech log) and user (browse mode) | 11 (10.0.26300) | Google Chrome | 2026.3.1 | Local Vite app, helper blocked | — | Pass after fixes | See the NVDA pass below. |
 
-## v1 candidate keyboard pass — 2026-11-21
+## What the v1 passes covered
 
-Run with keys only, in the Claude desktop app's browser pane, against the
-local Vite app with the helper blocked, so step 8 read the readiness result
-and opened the generated sketch but selected no port and uploaded nothing.
-Steps 1 to 4 and 9 passed as written. The first run failed on:
+**Keyboard, 2026-11-21.** Keys only, in the Claude desktop app's browser pane,
+against the local Vite app with the helper blocked: step 8 read the readiness
+result and opened the generated sketch but selected no port and uploaded
+nothing. Every step passed after fixes. Rules those fixes left in place:
 
-- **Ports unreachable (step 5).** Since 2026-11-04 every port handle carried
-  `tabIndex={-1}`, so a connection needed the pointer. Each node's first port
-  is now a Tab stop and the arrow keys walk the rest.
-- **No focus ring on a node or connection.** React Flow's stylesheet removes
-  the outline; `NodeGraphCanvas.module.css` puts the app's ring back.
-- **Untrapped modals (step 7).** The generated-code viewer and 15 other
-  overlay dialogs did not move focus in or trap Tab; they now use
-  `useModalFocus`. The Live Touch Screen window and the hardware inspector are
-  popovers and stay unblocking.
-- **Focus dropped to the page** after adding a node from search, deleting a
-  node or connection, and Escape on a node (`canvasFocus.ts`).
-- **Smaller:** Ctrl+Z did nothing while a slider had focus; a node's label
-  could still say "selected" after the selection moved; the code viewer's
-  close button was named "×".
+- Each node's first port is a Tab stop; the arrow keys walk the rest.
+- Every overlay dialog uses `useModalFocus` to move focus in and trap Tab. The
+  Live Touch Screen window and the hardware inspector are popovers and stay
+  unblocking.
+- `NodeGraphCanvas.module.css` restores the focus ring on nodes and connections
+  that React Flow's stylesheet removes, and `canvasFocus.ts` returns focus to
+  the graph after adding, deleting or Escape.
+- Node search still moves through its results with Tab, not the arrow keys.
 
-After the fixes, every step above passed on a second run. Node search still
-moves through its results with Tab rather than the arrow keys.
+**NVDA 2026.3.1, 2026-11-22.** NVDA ran with its log at input/output level,
+which records every utterance, while Claude drove the nine steps in Chrome and
+read the log. That covers what NVDA says as focus moves and live regions change.
+It cannot press NVDA's own commands, so the user did the browse-mode checks.
+Dialogs, menus, tabs, toggles, nodes, connections, ports, sliders and "Saved
+project" were announced correctly. The fixes added spoken text that a regression
+must keep: a keyboard connection says "Choose a destination port for ..." and
+"Connected ... to ...", a deletion says "Deleted ...", the Checks summary speaks
+one sentence, the idle "Ready" is not announced, wizard steps read "Step 1:
+Controller, current step", and decorative glyphs such as `</>` are hidden.
 
-## v1 candidate NVDA pass — 2026-11-22
-
-NVDA 2026.3.1 ran with its log at the input/output level, which records every
-utterance. Claude drove the nine steps in Chrome (with Chrome in the
-foreground) and read the log. That covers what NVDA says as focus moves and
-live regions change. It cannot press NVDA's own commands, so the browse-mode
-checks below were not run.
-
-Heard correctly from the start: the dialog titles with focus inside and
-restored on close; menu items with their positions ("New Project, 1 of 13");
-workspace tabs ("Graph, tab, selected, 2 of 4"); toggle buttons with their
-state; nodes with their input and output counts and selection; connections
-with both ends; ports with direction, node, port and type; slider values,
-including after undo; React Flow's move announcement; and "Saved project".
-
-Defects found and fixed:
-
-- **Keyboard connections were silent.** Enter on a port now says "Choose a
-  destination port for Juggle Frame", and completing it says "Connected
-  Juggle Frame to LED String Frame". A mouse drag stays quiet.
-- **Deletions were silent.** Now "Deleted Field Blur" or "Deleted a
-  connection".
-- **The Checks summary ran together** as "1 blocks upload1 suggestionESP32⌄".
-  It now speaks one sentence: "Checks: 1 problem blocks upload, 1
-  suggestion. LED output has no input."
-- **The status bar said "Ready"** after every message as it reset; the idle
-  text is no longer announced.
-- **"Tracing LED Matrix"** used the library label; it now names the node as
-  the canvas does ("Tracing LED String").
-- **Wizard steps read "1Controller"**; now "Step 1: Controller, current step".
-- **Start Gallery cards ran their text together** ("FireEasyShape the
-  classic…"); now "Fire, Easy. Shape the classic…".
-- **View Code read its `</>` glyph**; the glyph is hidden from speech.
+Browse mode, by the user (NVDA's landmark key D stands in for the elements list
+on a keyboard without Insert; use Caps Lock as the NVDA key there): landmarks
+found (the workspace is a `<main>`); collapsed node property groups and the
+closed Checks drawer read only as collapsed buttons; the LED preview was quiet.
 
 Known and left:
 
-- Moving onto a connection first says "graphic": React Flow wraps each edge
-  in its own unnamed `<svg>`, which the app does not render.
-- After a deletion, NVDA can briefly announce a Pattern Library button before
+- Moving onto a connection first says "graphic": React Flow wraps each edge in
+  its own unnamed `<svg>`.
+- After a deletion NVDA can briefly announce a Pattern Library button before
   focus settles on the graph editor.
 - Node search announces neither its result count nor that it is a search.
-
-Browse-mode checks, done by the user with NVDA in Chrome (NVDA's landmark
-key D stands in for the elements list on a keyboard without Insert; use
-Caps Lock as the NVDA key there):
-
-1. Landmarks: banner, navigation, complementary and content info were
-   found. There was no main landmark; the workspace is now a `<main>`.
-2. Collapsed node property groups read as collapsed buttons and the closed
-   Checks drawer read only its summary: their contents were not read.
-3. The LED preview was quiet: no run of unnamed graphics.

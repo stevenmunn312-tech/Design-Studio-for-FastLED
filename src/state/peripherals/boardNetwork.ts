@@ -14,7 +14,7 @@ import { getNetworkCredentials, type NetworkCredentials } from './networkCredent
  * project compiles its own partition, which holds its own Board, so each board
  * joins the network as itself. An Ethernet cable replaces the radio, not the
  * identity: the addressing applies to the wired interface too. See
- * docs/design/wired-ethernet.md and docs/design/multi-board.md.
+ * docs/design/networking.md#wired-ethernet and docs/design/multi-board.md.
  */
 
 /** The Board properties that make up its network identity, in panel order. */

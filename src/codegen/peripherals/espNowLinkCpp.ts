@@ -8,7 +8,7 @@
  * nodes of one partition into firmware, emitted only when the partition holds
  * one and holding only what it uses: a board that only sends has no receive
  * path, a board with no text slot no text code, a board with no press no
- * counters. See docs/design/board-links.md, "The protocol" and "Firmware".
+ * counters. See docs/design/multi-board.md#board-links, "The protocol" and "Firmware".
  *
  * The frame, little-endian and written byte by byte as the clock-sync datagram
  * is: "FLLK", version, sender board index, flags, link id, schema hash, the
@@ -461,7 +461,7 @@ export function boardLinkCodecCpp(plan: BoardLinkPlan, sends: readonly LinkSend[
   const kindsRead = new Set(plan.receivers.flatMap((receiver) => [...receiver.storage.values()].map((store) => store.kind)))
   const floats = kindsSent.has('float') || kindsRead.has('float')
 
-  push(`// ── Board link (ESP-NOW) ── see docs/design/board-links.md`)
+  push(`// ── Board link (ESP-NOW) ── see docs/design/multi-board.md#board-links`)
   if (sendsAny) {
     push(
       `static void _lnkPut32(uint8_t *p, uint32_t v) {`,

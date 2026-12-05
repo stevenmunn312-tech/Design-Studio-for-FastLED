@@ -204,7 +204,7 @@ def _stage_outside_install(tool: Path) -> str:
     ("Access is denied") when it launches the esptool in the app's `tools`
     folder, so every ESP32 build stopped at `elf2image`. The same file runs
     from the user's profile, and from the install folder whenever fbuild is
-    not started by the app (2026-11-26, docs/release/long-paths-blocker.md).
+    not started by the app (2026-11-26, docs/release/clean-machine-smoke-test.md#long-paths-off).
 
     The copy is refreshed when its size or modification time differs from the
     bundled tool, so an app update replaces it. On any failure the bundled

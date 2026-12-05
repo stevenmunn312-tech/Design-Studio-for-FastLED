@@ -76,6 +76,25 @@ categories are:
   and a custom touch display; and
 - **LED outputs** — LED String, LED Matrix, LED Ring, LED Corkscrew, and HUB75 Panel.
 
+Hardware entries are absent from the Node Library on purpose: creating a part
+from the workbench means Studio knows which board owns it and can assign
+board-appropriate starting pins. Some parts also appear in the graph because
+they carry a signal:
+
+- microphone, line-in and input/sensor parts produce graph data, the microphone
+  and line-in through the library's Audio node;
+- a DS3231 RTC module is read through the Clock node set to Clock module
+  (Compile Time, Manual and NTP clocks need no part);
+- a DMX transceiver is read through the DMX / Art-Net node set to DMX512, and a
+  MIDI interface through MIDI nodes set to DIN (Art-Net, sACN and Web MIDI need
+  no part);
+- an LED output consumes a frame; and
+- auxiliary displays have graph nodes (fixed panels consume display data, touch
+  panels can publish controls) and do not consume the LED output's pixels.
+
+Board, SD Card and amplifier/DAC parts are workbench-only. They persist with the
+project and affect validation or code generation but carry no graph signal.
+
 A **Button Bank** starts with one hollow graph socket. Connect it to a named
 input such as **Next** or **Brightness Up**: the bank creates a button with that
 name, assigns a free GPIO, and leaves another empty socket ready. Use the
@@ -184,13 +203,7 @@ protection board, it is set that way for you. Wire its `B+` and `B-` to the
 fused `+BATT` bus and the protection board's `C-`, and leave its `OUT+` and
 `OUT-` pads unconnected.
 
-Build Diagram calculates the protected minimum, full-charge and worst-case
-ceiling voltages. It sizes pack current, the main fuse and battery wire for
-uncapped full white at minimum voltage, then checks every converter at the
-ceiling. A FastLED current limit appears separately as a running limit and
-runtime; it never permits smaller power hardware. Runtime below two hours at
-full white warns. Pack current above 30 A recommends review by a professional
-experienced with high-power, low-voltage systems.
+Build Diagram sizes pack current, the main fuse and battery wire for uncapped full white at the pack's protected minimum voltage, then checks every converter at the ceiling voltage. A FastLED current limit shows separately as a running limit and runtime and never permits smaller hardware. Runtime below two hours at full white warns, and pack current above 30 A recommends review by a professional experienced with high-power, low-voltage systems. The rules are in the [power model](../design/power-model.md#lithium-battery-source).
 
 Follow the Battery Assembly sheet exactly. The protection board's protected
 negative (**P-**, or **OUT-** when the board prints that) is the only 0 V
@@ -206,8 +219,7 @@ packs can supply destructive fault current; use cell holders, insulation,
 strain relief and an enclosure suited to the planned current.
 
 Battery power is experimental until the reference builds have physical bench
-evidence and the independent HW-14 electrical review is complete. These nodes
-change only the diagram, parts list and exports. They add no firmware.
+evidence. These nodes change only the diagram, parts list and exports. They add no firmware.
 
 ### Switch loads to ground with a ULN2803A
 
@@ -724,29 +736,6 @@ IR receive remains experimental until a row in the beta support matrix records
 the exact receiver, remote, board, pin and press/hold behavior under active LED
 output. A minimal learner succeeding is not evidence that long, interrupt-
 blocking LED writes will preserve every repeat frame.
-
-Hardware entries are intentionally absent from the Node Library. Creating the
-part from the workbench means Studio knows which board owns it and can assign
-board-appropriate starting pins.
-
-Some components appear in both views because they carry a signal:
-
-- microphone, line-in, and input/sensor parts produce graph data, the
-  microphone and line-in through the library's Audio node;
-- a DS3231 RTC module is read through the library's Clock node, set to the
-  Clock module time source; Compile Time, Manual and NTP clocks need no part;
-- a DMX transceiver is read through the library's DMX / Art-Net node set to
-  DMX512, and a MIDI interface through MIDI nodes set to DIN; Art-Net, sACN and
-  Web MIDI need no part; and
-- an LED output consumes a frame.
-
-Auxiliary displays also have graph nodes: fixed panels consume display data,
-while touch panels can publish controls as well. They are separate screens and
-do not consume any of the LED output's pixels.
-
-Board, SD Card, and amplifier/DAC parts are workbench-only. They persist as part
-of the project and affect validation or code generation, but they do not carry
-a graph signal.
 
 ## Configure wiring
 

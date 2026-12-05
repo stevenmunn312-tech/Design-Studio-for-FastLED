@@ -3,7 +3,7 @@
  * setting that landed between 2026-11-09 and 2026-11-11 and that no other
  * fixture reaches, because the other gates build each node at its defaults.
  * See root todo, step 2, and
- * docs/reports/compile/v1-targeted-pass-compile-checks.md.
+ * docs/reports/compile/v1-targeted-pass.md#v1-targeted-compile-pass.
  *
  * Every sketch is checked by the deploy gate for its board before it is
  * written, and the manifest names the board each one builds on.

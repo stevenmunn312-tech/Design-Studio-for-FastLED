@@ -41,25 +41,11 @@ with no overlay, an overlay naming an unknown field or word, and an overlay
 that tries to override a measured field. `sources` cite each part's `Sources.md`
 in the asset workspace; `verification` is `bench` only where the
 [support matrix](../release/beta-support-matrix.md) or a bench report records a
-run of that exact part. See [downloadable parts](../plans/downloadable-parts.md#publishing).
+run of that exact part. See [downloadable parts](../design/parts-library.md#where-each-fact-is-written).
 
-Every controller board, and every part module with its own circuit board, is a
-full 3D rebuild made by `Scripts/board_rebuild/` in the asset workspace (see its
-README): components sit on solder at the PCB surface, so the models also hold
-up at an angle. A part module keeps its approved finishes (ink, mask, plated
-rings and square pads, including the LM2596 pads `CONVERTER_PAD_MM` reads) and
-gains plated barrels. Parts without a board (the probe, speaker, keypad, IR
-receiver and ULN2803A), sealed supplies, the NLED STEP models and the HUB75 face
-keep their original models and renders. The SN74AHCT125N keeps its model but
-gains the lead drops its generator left out. A rebuild keeps the camera,
-plated-hole centres, hole radius and pin labels pixel-identical, and
-`qa_finals.py` checks that against the previous render. It accepts only these
-deviations: mounting holes the rebuild drilled where the generator had painted
-a dark disc, the holes in its `REOPENED` list, which a misplaced passive had
-half covered, and image-edge contact that the model already had when the
-rebuild left its footprint unchanged. It can move a USB-C receptacle that overhung the edge, so update
-`usbPoint` in `src/components/BuildDiagram/controllerGeometry.ts` from the
-rebuild report.
+Every controller board and every part module with its own circuit board is a full 3D rebuild made by `Scripts/board_rebuild/` in the asset workspace (see its README); components sit on solder at the PCB surface. A part module keeps its approved finishes (ink, mask, plated rings and square pads, including the LM2596 pads `CONVERTER_PAD_MM` reads) and gains plated barrels. Parts without a board (probe, speaker, keypad, IR receiver, ULN2803A), sealed supplies, the NLED STEP models and the HUB75 face keep their original models. The SN74AHCT125N keeps its model and gains its missing lead drops.
+
+A rebuild keeps the camera, plated-hole centres, hole radius and pin labels pixel-identical, and `qa_finals.py` checks that against the previous render. It accepts only: mounting holes the rebuild drilled where the generator painted a dark disc, holes in its `REOPENED` list, and image-edge contact the model already had. A rebuild can move a USB-C receptacle that overhung the edge, so update `usbPoint` in `src/components/BuildDiagram/controllerGeometry.ts` from the rebuild report.
 
 The board importer uses the configured Blender source workspace; inspect its
 source configuration before targeting another asset folder. Review catalogue,

@@ -486,7 +486,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
   TransportDisplay({ node, id, p, ln, ledStatusEmit, nodes, edges, opts, incoming, nodeMap, intProp, nativeMultiRender, boolExpr, customDisplaySamples, customDisplayPublication, setupLines, globalLines, needsDisplayText, tftDisplays, playerControlNodes, tftTouches, emitTelemetry, customDisplays, customDisplayPanels, customDisplayOwners, hasExplicitAudioInput, boardLink }) {
     // A panel draws its screen design when it has one, and one of the
     // fixed layouts otherwise (see
-    // docs/design/large-displays-and-control-routing.md).
+    // docs/design/displays.md#panel-ownership).
     // The design is named by the panel's `displayId`. Widget ports stay on
     // this panel. The LVGL screen and widget objects use the document id
     // while one panel shows the design, and this panel's id when another

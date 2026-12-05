@@ -1,17 +1,25 @@
 # Embed mode: a live demo in an iframe
 
-Status: pilot. Checked in a cross-origin iframe, both on a development machine
-and from the container image running on Render's free plan (2026-11-24).
+Status: pilot. Checked in a cross-origin iframe on a development machine and from the
+container image on Render's free plan (2026-11-24).
 
 Embed mode runs the Studio's web app as a live demo inside another site's
 page. A visitor gets the real editor and the real preview, opened on one
 starter, with nothing installed.
 
-## Live demo
+## Live demo and the link
 
-The pilot runs at <https://design-studio-demo-u0i3.onrender.com/?iframe=true>. It is
-on a free instance that sleeps when idle, so the first visit after a quiet
-spell waits about a minute on the host's loading page. To frame it:
+The pilot runs at <https://design-studio-demo-u0i3.onrender.com/?iframe=true> on a free
+instance that sleeps when idle, so the first visit after a quiet spell waits about a
+minute on the host's loading page.
+
+| Address | Opens |
+| --- | --- |
+| `/?iframe=true` | the intro (first-launch showcase). Play runs its show; Skip opens Field Transform Demo, the patch in the README's overview picture |
+| `/?iframe=true&starter=<starter id>` | that Start Gallery starter (`juggle`, `fire`, `audio-spectrum`, ...), with no intro |
+
+An id that names no starter opens the default, Field Transform Demo, with no intro. Ids
+are the `id` fields of `STARTER_TEMPLATES` (`src/state/patterns/starterTemplates.ts`).
 
 ```html
 <iframe
@@ -22,31 +30,10 @@ spell waits about a minute on the host's loading page. To frame it:
 ></iframe>
 ```
 
-## The link
-
-| Address | Opens |
-| --- | --- |
-| `/?iframe=true` | the intro (the first-launch showcase). Play runs its show; Skip opens Field Transform Demo, the patch in the README's overview picture |
-| `/?iframe=true&starter=<starter id>` | that Start Gallery starter (`juggle`, `fire`, `audio-spectrum`, …), with no intro |
-
-An id that names no starter opens the default, Field Transform Demo, with no
-intro. Ids are the `id` fields of
-`STARTER_TEMPLATES` (`src/state/patterns/starterTemplates.ts`).
-
-```html
-<iframe
-  src="https://your-host.example/?iframe=true"
-  title="Design Studio for FastLED demo"
-  width="100%" height="760"
-  allow="fullscreen; microphone"
-></iframe>
-```
-
-`allow="fullscreen"` is for Stage; `microphone` only matters for a starter
-that listens (`audio-spectrum`). Without `midi` in the list the browser logs a
-permissions-policy error as the Control Deck looks for controllers; nothing
-else is affected. The layout is the desktop one, so give the
-frame at least 1200 px of width.
+`fullscreen` is for Stage; `microphone` matters only for a starter that listens
+(`audio-spectrum`). Without `midi` the browser logs a permissions-policy error as the
+Control Deck looks for controllers; nothing else is affected. The layout is the desktop
+one, so give the frame at least 1200 px of width.
 
 ## What an embedded session is
 

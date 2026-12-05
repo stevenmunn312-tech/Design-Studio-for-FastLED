@@ -1,4 +1,4 @@
-// An LED output that names a product (docs/design/led-output-parts.md).
+// An LED output that names a product (docs/design/parts-library.md#led-output-parts).
 //
 // `partId` on a MatrixOutput is optional. Empty is Custom: today's node, with
 // its own form, chipset and size. Naming a part *stamps* the part's facts into

@@ -47,23 +47,22 @@ shows the active engine.
 
 - **fbuild** is the default, installed with the Python requirements. It
   downloads toolchains on first use and builds in a persistent scaffold. The
-  helper vendors required libraries and hides unused optional libraries for
-  unrelated builds.
+  helper vendors the libraries a build needs and builds a board fbuild has no
+  environment for (and the Bluetooth Music Player) with Arduino CLI where it is
+  installed.
 - **Arduino CLI** is an explicit choice. Install it on `PATH`, set
   `ARDUINO_CLI` to its executable, or use the detected Arduino IDE installation.
   Install the matching board core and FastLED library. Custom-screen builds
   arrange the pinned LVGL library and generated `lv_conf.h` through the helper.
   Adding a custom board by URL and checking for core updates need it.
 
-The old ESP32 no-op delay was fixed upstream and was re-measured on fbuild
-2.5.26 in the [workaround record](../runbooks/fbuild-workarounds.md).
-That historical issue is not the current reason to reject a build. Consult the
-same record for remaining engine limitations and the
-[support matrix](../release/beta-support-matrix.md) for exact validated rigs.
+The [fbuild workaround record](../runbooks/fbuild-workarounds.md) lists the
+pin and the remaining engine limitations. The
+[support matrix](../release/beta-support-matrix.md) lists exact validated rigs.
 
 On Windows, fbuild's toolchain paths exceed the legacy 260-character limit.
 Long-path support is not required: with it off (the Windows default), fbuild
-2.5.55 and later install into a short folder such as `C:\fbuild-cache` and
+2.5.55 and later (2.5.56 for the Pico, Teensy and STM32 cores) install into a short folder such as `C:\fbuild-cache` and
 say so with a warning on each build. Turning it on is still fine and keeps the
 packages under `%USERPROFILE%\.fbuild`.
 

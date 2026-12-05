@@ -1,5 +1,5 @@
 // The words a part manifest may use. This file is the compatibility contract
-// of docs/plans/downloadable-parts.md: an id here is permanent once v1.0.0
+// of docs/design/parts-library.md: an id here is permanent once v1.0.0
 // ships, and the lists grow only by addition. A manifest that uses a word the
 // running app does not know is refused as "needs a newer app", never guessed.
 

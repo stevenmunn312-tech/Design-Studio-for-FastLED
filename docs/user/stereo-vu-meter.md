@@ -135,25 +135,21 @@ audio-reactive rails together.
 
 ## Baked envelope
 
-Show files append a tagged `AENV` version-3 trailer. Each frame contains the
-bass, mids, and treble bytes followed by left and right level bytes, and the
-trailer states an explicit mono/stereo channel count. A second block follows
-with 16 equalizer bytes per frame, which feed the FFT bins of patterns that
-read them. The player reads only this format; a show file without it plays
-with no baked audio. Re-export any
-show written before this format so its envelope is rebuilt.
+Show files append a tagged `AENV` version-3 trailer. Each frame holds bass, mids and
+treble bytes, then left and right level bytes, and the trailer states a mono/stereo
+channel count. A second block adds 16 equalizer bytes per frame for patterns that read
+FFT bins. The player reads only this format; a show without it plays with no baked
+audio. Re-export any older show so its envelope is rebuilt.
 
-A song analysed since the detectors were baked also carries an `ADET`
-trailer after `AENV`: version 1, a flags byte, the frame count and then the
-per-frame Vibe (7 bytes), Song Structure (7) and Pitch Detect (8) records
-that let those nodes read the song in a show. The player loads only the
-blocks its patterns read and ignores the trailer otherwise; see
-[audio detectors](../design/audio-detectors.md#shows-and-the-sd-player) for
-the layouts.
+A song analysed since the detectors were baked also carries an `ADET` trailer after
+`AENV` (Vibe, Song Structure and Pitch Detect records). The player loads only the
+blocks its patterns read; see
+[audio detectors](../design/audio-detectors-and-hardware.md#payload-and-baked-shows)
+for the layouts.
 
 When the live decoder tap resumes, the same per-fixture attack/release state
-continues; track changes clear capture values but do not reset VU peaks, trails,
-or mode-cycle state.
+continues. Track changes clear capture values but not VU peaks, trails or mode-cycle
+state.
 
 ## Bench acceptance record
 
@@ -173,3 +169,41 @@ data-in ends, supply rating, browser, and firmware toolchain. Then verify:
 
 Until that completed record exists for a hardware combination, its status is
 experimental even when generation and compile tests pass.
+
+## Not built
+
+- **Stereo FFT.** The device runs one FastLED processor over the mono mix. A
+  per-channel spectrum needs a second 512-point FFT per chunk (about 1.5 ms per 11.6 ms
+  chunk on an ESP32-S3, plus 2 KB of bins) and two 16-byte equalizer frames per baked
+  envelope frame, with a channel count in the `AENV` spectrum block. `FFTAnalyzer`,
+  `SpectrumVisualizer` and Beat could take a `channel` property (Mix, Left, Right). No
+  VU mode reads a spectrum, so this waits for a node that wants one.
+- **Rails over Live Stream.** The Adalight receiver is pixel-only on purpose (the
+  smallest sketch the app makes). Rails would need two level bytes after each Adalight
+  frame's pixels (0-255, with a header flag so a plain receiver ignores them) and the
+  receiver rendering them with the player's `_stereoVuRender`. Nobody has asked.
+
+## Implementation rules
+
+- Both sides render with the same code: `stereoVuMeter.ts` in the preview and
+  `stereoVuMeterCpp.ts` in the sketch, with levels from `stereoLevels.ts`.
+- Clocked chipsets use `leftClockPin` and `rightClockPin`, read only when the chipset is
+  in `SPI_CHIPSETS`. The catalogue, manifest, retargeting and bus topology list them as
+  LED-exclusive uses conditional on the chipset. Codegen emits
+  `VU_LEFT_CLOCK_PIN_<id>`/`VU_RIGHT_CLOCK_PIN_<id>` and passes `clockPinMacro` to
+  `fastledSetupCpp` per rail.
+- Rails are independent: `leftLedCount` and `rightLedCount`, per-rail history and
+  loops. Modes that read both levels on one rail (Stereo Balance, Center Burst) do so
+  at that rail's resolution. The golden vectors keep an equal-length fixture, plus one
+  unequal-pair step.
+- Several fixtures per board: validation runs per node, pins collide per rail through
+  the bus model, RAM and power sum over fixtures, and codegen keys state and
+  controllers by fixture id. Every fixture reads the same stereo levels. Cost per extra
+  fixture: two rails of pixels, a history (8 bytes per LED, only when it can show
+  History Trail), about 48 bytes of state, two or four GPIOs, one more scheduled output.
+- The fixtures on a board share one renderer, `_stereoVuRender`, built for the union of
+  modes they can reach (`stereoVuNeeds`). Only reached modes get an arm in `_vuPixel`;
+  history arrays, palette, peak hold, beat glow and the shuffle table are carried only
+  when a reached mode or policy reads them.
+- History steps at 30 a second as in the preview; elapsed milliseconds are counted in
+  thirtieths so no remainder is lost (a 33 ms period ran about 1% fast).

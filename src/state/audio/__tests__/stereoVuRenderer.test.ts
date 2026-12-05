@@ -83,7 +83,7 @@ describe('stereo VU renderer', () => {
   })
 
   it('renders unequal rails each at its own resolution from its own level', () => {
-    // A 40-LED left and a 32-LED right (docs/design/stereo-vu-expansion.md).
+    // A 40-LED left and a 32-LED right (docs/user/stereo-vu-meter.md#implementation-rules).
     const unequal = settings({ leftLedCount: 40, rightLedCount: 32 })
     const rendered = renderAt(unequal, 0.5, 0.5)
     expect(rendered.frame.left).toHaveLength(40)

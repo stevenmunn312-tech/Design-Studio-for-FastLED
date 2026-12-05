@@ -152,7 +152,7 @@ describe('normal sketch Stereo VU Meter generation', () => {
   })
 })
 
-describe('Stereo VU Meter expansion (docs/design/stereo-vu-expansion.md)', () => {
+describe('Stereo VU Meter expansion (docs/user/stereo-vu-meter.md#implementation-rules)', () => {
   it('registers a clocked chipset with a clock pin per rail', () => {
     const cpp = sketch({ chipset: 'APA102', colorOrder: 'BGR', leftClockPin: 18, rightClockPin: 19 })
     expect(cpp).toContain('#define VU_LEFT_CLOCK_PIN_side_vu 18')
