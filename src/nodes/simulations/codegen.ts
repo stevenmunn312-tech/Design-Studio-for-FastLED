@@ -1,3 +1,4 @@
+import { paletteBlendCpp } from '../shared/paletteLookup'
 import { FORMULA_POINTS_SPEED_MAX, rateCpp, SPEED_MAX, SCALE_MAX } from '../shared/speedRange'
 import { BOIDS_VISUAL_RANGE, FLOW_FIELD_COUNT, REACTION_DIFFUSION_MAX_STEPS, STARFIELD_COUNT } from './limits'
 import { lifeGenerationCpp } from '../shared/lifeStepCpp'
@@ -131,7 +132,7 @@ function fire2012Cpp(ctx: EmitContext): void {
   ln(`    }`)
   ln(`    for (int _p = 0; _p < ${P}; _p++) for (int _s = 0; _s < ${S}; _s++) {`)
   const { x: fx, y: fy } = fireXYExpr(direction, '_p', '_s')
-  ln(`      ${ob}[(${fy})*WIDTH+(${fx})] = ColorFromPalette(${pal}, ${HB}[_p][_s]);`)
+  ln(`      ${ob}[(${fy})*WIDTH+(${fx})] = ColorFromPalette(${pal}, ${HB}[_p][_s], 255, ${paletteBlendCpp('amount')});`)
   ln(`    }`)
   if (mirrorP) fireMirrorCpp(ln, direction, ob)
   ln(`  }`)
@@ -192,8 +193,8 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
       const u = (v: number) => Math.round(v * INOISE_UNIT)
       ln(`      uint8_t _h=${HB}[_p][_s];`)
       ln(`      _h=(uint8_t)(_h*(1.0f-${floatLit(FIRE_SMOKE_DEPTH)}*(inoise8((uint16_t)(_s*${u(FIRE_SMOKE_SCALE_ACROSS)}),(uint16_t)((${P}-1-_p)*${u(FIRE_SMOKE_SCALE_ALONG)}+t*${floatLit(u(FIRE_SMOKE_SPEED))}))/255.0f)));`)
-      ln(`      CRGB _c=ColorFromPalette(${pal}, _h);`)
-    } else ln(`      uint8_t _h=${HB}[_p][_s]; CRGB _c=ColorFromPalette(${pal}, _h);`)
+      ln(`      CRGB _c=ColorFromPalette(${pal}, _h, 255, ${paletteBlendCpp('amount')});`)
+    } else ln(`      uint8_t _h=${HB}[_p][_s]; CRGB _c=ColorFromPalette(${pal}, _h, 255, ${paletteBlendCpp('amount')});`)
     ln(`      ${ob}[(${fy})*WIDTH+(${fx})] = _c;`)
     ln(`    }`)
     if (mirrorP) fireMirrorCpp(ln, direction, ob)
@@ -383,7 +384,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`    for(int i=0;i<_PN;i++){ if(${A}l[i]<=0.04f) continue; float _k=min(1.0f,${A}l[i]), _sx=${A}x[i], _sy=${A}y[i];`)
     ln(`      int _x0=max(0,(int)floorf(_sx-${Rf}-1.0f)), _x1=min(WIDTH-1,(int)ceilf(_sx+${Rf}+1.0f));`)
     ln(`      int _y0=max(0,(int)floorf(_sy-${Rf}-1.0f)), _y1=min(HEIGHT-1,(int)ceilf(_sy+${Rf}+1.0f));`)
-    ln(`      CRGB _pcol=ColorFromPalette(${pal},(uint8_t)(_k*255)); _pcol.nscale8((uint8_t)(_k*255));`)
+    ln(`      CRGB _pcol=ColorFromPalette(${pal},(uint8_t)(_k*255), 255, ${paletteBlendCpp('amount')}); _pcol.nscale8((uint8_t)(_k*255));`)
     ln(`      for(int _y=_y0;_y<=_y1;_y++) for(int _x=_x0;_x<=_x1;_x++){`)
     ln(`        float _dx=(_x+0.5f)-_sx,_dy=(_y+0.5f)-_sy; float _cov=constrain(${Rf}+0.5f-sqrtf(_dx*_dx+_dy*_dy),0.0f,1.0f);`)
     ln(`        if(_cov<=0.0f) continue; CRGB _add=_pcol; _add.nscale8((uint8_t)(_cov*255.0f)); ${ob}[_y*WIDTH+_x]+=_add; } } }`)
@@ -452,7 +453,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
         ln(`    for(int _i=max(0,${count}-${steps});_i<${count};_i++){`)
         ln(`      ${A}x=_r*${A}x*(1.0f-${A}x);`)
         ln(`      float _ang=((float)_i/${count})*6.2831853f, _rad=0.5f*${A}x;`)
-        splat(`(0.5f+_rad*cosf(_ang))*(WIDTH-1)`, `(0.5f+_rad*sinf(_ang))*(HEIGHT-1)`, `ColorFromPalette(${pal},(uint8_t)(${A}x*255.0f))`, ob)
+        splat(`(0.5f+_rad*cosf(_ang))*(WIDTH-1)`, `(0.5f+_rad*sinf(_ang))*(HEIGHT-1)`, `ColorFromPalette(${pal},(uint8_t)(${A}x*255.0f), 255, ${paletteBlendCpp('amount')})`, ob)
         ln(`    }`)
         ln(`  }`)
         break
@@ -476,7 +477,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
         ln(`      float _nx=sinf(${floatLit(pa)}*${A}ay)-cosf(${floatLit(pb)}*${A}ax);`)
         ln(`      float _ny=sinf(${floatLit(pc)}*${A}ax)-cosf(${floatLit(pd)}*${A}ay);`)
         ln(`      ${A}ax=_nx; ${A}ay=_ny;`)
-        splat(`(${A}ax*${floatLit(mapX.scale)}+${floatLit(mapX.offset)})*(WIDTH-1)`, `(${A}ay*${floatLit(mapY.scale)}+${floatLit(mapY.offset)})*(HEIGHT-1)`, `ColorFromPalette(${pal},(uint8_t)(((float)(_i%${count})/${count})*255.0f))`, ob)
+        splat(`(${A}ax*${floatLit(mapX.scale)}+${floatLit(mapX.offset)})*(WIDTH-1)`, `(${A}ay*${floatLit(mapY.scale)}+${floatLit(mapY.offset)})*(HEIGHT-1)`, `ColorFromPalette(${pal},(uint8_t)(((float)(_i%${count})/${count})*255.0f), 255, ${paletteBlendCpp('position')})`, ob)
         ln(`    }`)
         ln(`  }`)
         break
@@ -505,7 +506,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
           ln(`    float _cx=sinf(fmaxf(1.0f, ${f('freqA', 'freqA', 3)})*_phase), _cy=sinf(fmaxf(1.0f, ${f('freqB', 'freqB', 2)})*_phase);`)
         }
         ln(`    float _hue=fmodf(_phase/6.2831853f,1.0f); if(_hue<0.0f)_hue+=1.0f;`)
-        ln(`    CRGB _dc=ColorFromPalette(${pal},(uint8_t)(_hue*255.0f)); if(_age>0) _dc.nscale8((uint8_t)(powf(_dk,(float)_age)*255.0f));`)
+        ln(`    CRGB _dc=ColorFromPalette(${pal},(uint8_t)(_hue*255.0f), 255, ${paletteBlendCpp('position')}); if(_age>0) _dc.nscale8((uint8_t)(powf(_dk,(float)_age)*255.0f));`)
         splat(`(_cx+1.0f)/2.0f*(WIDTH-1)`, `(_cy+1.0f)/2.0f*(HEIGHT-1)`, '_dc', ob)
         ln(`    }`)
         ln(`  }`)
@@ -521,7 +522,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
         ln(`    fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
         ln(`    for(int _i=0;_i<${count};_i++){`)
         for (const line of phyllotaxisPointCpp(count)) ln(`      ${line}`)
-        splatQ8('_phx', '_phy', `ColorFromPalette(${pal},_phi)`, ob)
+        splatQ8('_phx', '_phy', `ColorFromPalette(${pal},_phi, 255, ${paletteBlendCpp('position')})`, ob)
         ln(`    }`)
         ln(`  }`)
         break
@@ -561,7 +562,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     }
     ln(`      ${px}[_i]=fmodf(fmodf(${px}[_i]+_dx*_spd*0.6f*${pf},WIDTH)+WIDTH,WIDTH); ${py}[_i]=fmodf(fmodf(${py}[_i]+_dy*_spd*0.6f*${pf},HEIGHT)+HEIGHT,HEIGHT);`)
     ln(`      int _xi=(int)${px}[_i],_yi=(int)${py}[_i]; if(_xi>=0&&_xi<WIDTH&&_yi>=0&&_yi<HEIGHT){ int _id=_yi*WIDTH+_xi; ${tr}[_id]=min(1.0f,${tr}[_id]+0.5f*${pf}); } }`)
-    ln(`    for(int _i=0;_i<NUM_LEDS;_i++) ${ob}[_i]=ColorFromPalette(${pal},(uint8_t)(${tr}[_i]*255)); }`)
+    ln(`    for(int _i=0;_i<NUM_LEDS;_i++) ${ob}[_i]=ColorFromPalette(${pal},(uint8_t)(${tr}[_i]*255), 255, ${paletteBlendCpp('amount')}); }`)
   },
   // Ripple: the turning rule runs here once per (edge, end) and is baked as
   // tables, so the sketch makes the same choice at every node as the preview
@@ -638,7 +639,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`        _ei=_v>>1; _dd=_v&1; _of=_carry; }`)
     ln(`      ${A}e[_i]=_ei; ${A}d[_i]=_dd; ${A}o[_i]=_of; }`)
     trailFadeCpp(ln, phaseTag(id), '_tl', ob)
-    ln(`    for(int _i=0;_i<${M};_i++){ if(!${A}l[_i]) continue; float _lf=1.0f-${A}a[_i]/_life; CRGB _c=ColorFromPalette(${pal},(uint8_t)(${A}h[_i]*255.0f));`)
+    ln(`    for(int _i=0;_i<${M};_i++){ if(!${A}l[_i]) continue; float _lf=1.0f-${A}a[_i]/_life; CRGB _c=ColorFromPalette(${pal},(uint8_t)(${A}h[_i]*255.0f), 255, ${paletteBlendCpp('position')});`)
     ln(`      for(int _k=0;_k<${width};_k++){ float _of=${A}o[_i]-_k; if(_of<0) break; int _li=constrain((int)floorf(_of),0,${N}-1); if(!${A}d[_i]) _li=${N}-1-_li;`)
     ln(`        uint16_t _p=${A}px[${A}e[_i]*${N}+_li]; uint8_t _q=(uint8_t)(constrain(_lf*(1.0f-(float)_k/${width}),0.0f,1.0f)*255.0f);`)
     ln(`        ${ob}[_p].r=max(${ob}[_p].r,scale8(_c.r,_q)); ${ob}[_p].g=max(${ob}[_p].g,scale8(_c.g,_q)); ${ob}[_p].b=max(${ob}[_p].b,scale8(_c.b,_q)); } }`)
@@ -705,7 +706,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`      float _mv=${A}k[_i]==0?${A}v[_i]*_step*${A}l[_i]*${pf}:${A}v[_i]*${pf};`)
     ln(`      ${A}p[_i]=fmodf(fmodf(${A}p[_i]+_mv,(float)_len)+_len,(float)_len); if(${A}k[_i]==3) ${A}v[_i]*=_drag;`)
     ln(`      float _dc=${A}dec[${A}k[_i]]; ${A}l[_i]-=_dc*${pf};`)
-    ln(`      CRGB _b=ColorFromPalette(${pal},(uint8_t)(constrain(${A}h[_i],0.0f,1.0f)*255.0f));`)
+    ln(`      CRGB _b=ColorFromPalette(${pal},(uint8_t)(constrain(${A}h[_i],0.0f,1.0f)*255.0f), 255, ${paletteBlendCpp('position')});`)
     // A deposit for each frame owed, the oldest first, back along this
     // frame's move at the life it had then, faded for the frames since.
     ln(`      for(int _age=${owed}-1;_age>=0;_age--){ float _ago=fminf((float)_age,${pf}), _ll=_age==0?${A}l[_i]:${A}l[_i]+_dc*_ago; if(_ll<=0) continue;`)
@@ -719,7 +720,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`    fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
     ln(`    for(int _k=0;_k<_len;_k++){ uint8_t _r=${A}tr[_k].r,_g=${A}tr[_k].g,_bl=${A}tr[_k].b;`)
     if (meteors && bedLevel > 0) {
-      ln(`      float _nv=inoise8((uint16_t)(_k*90),(uint16_t)(t*102.0f))/255.0f; CRGB _nc=ColorFromPalette(${pal},(uint8_t)(_nv*255.0f)); uint8_t _nq=(uint8_t)(constrain(_nv*${bed},0.0f,1.0f)*255.0f);`)
+      ln(`      float _nv=inoise8((uint16_t)(_k*90),(uint16_t)(t*102.0f))/255.0f; CRGB _nc=ColorFromPalette(${pal},(uint8_t)(_nv*255.0f), 255, ${paletteBlendCpp('amount')}); uint8_t _nq=(uint8_t)(constrain(_nv*${bed},0.0f,1.0f)*255.0f);`)
       ln(`      _r=qadd8(_r,scale8(_nc.r,_nq)); _g=qadd8(_g,scale8(_nc.g,_nq)); _bl=qadd8(_bl,scale8(_nc.b,_nq));`)
     }
     ln(`      ${ob}[${at}]=CRGB(_r,_g,_bl); } }`)
@@ -741,7 +742,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`    for(int _i=0;_i<_count;_i++){ ${sz}[_i]-=_spd*0.015f*${pf};`)
     ln(`      if(${sz}[_i]<=0.02f){ ${sx}[_i]=random8()/127.5f-1; ${sy}[_i]=random8()/127.5f-1; ${sz}[_i]=1; }`)
     ln(`      int _px=(int)(WIDTH/2.0f+(${sx}[_i]/${sz}[_i])*WIDTH*0.35f), _py=(int)(HEIGHT/2.0f+(${sy}[_i]/${sz}[_i])*HEIGHT*0.35f);`)
-    ln(`      if(_px>=0&&_px<WIDTH&&_py>=0&&_py<HEIGHT){ float _db=min(1.0f,1-${sz}[_i]); ${ob}[_py*WIDTH+_px]=ColorFromPalette(${pal},(uint8_t)(_db*255)); ${ob}[_py*WIDTH+_px].nscale8((uint8_t)(_db*255)); } } }`)
+    ln(`      if(_px>=0&&_px<WIDTH&&_py>=0&&_py<HEIGHT){ float _db=min(1.0f,1-${sz}[_i]); ${ob}[_py*WIDTH+_px]=ColorFromPalette(${pal},(uint8_t)(_db*255), 255, ${paletteBlendCpp('amount')}); ${ob}[_py*WIDTH+_px].nscale8((uint8_t)(_db*255)); } } }`)
   },
   Boids({ node, id, p, ln, f, channelColor, ownBuf, paletteExpr, needsT }) {
     const ob = ownBuf()
@@ -798,7 +799,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
       : colorMode === 'cycle' ? `fmodf(t*0.1f,1.0f)`
       : colorMode === 'radial' ? `(sqrtf((${bx}[_i]-_bcx)*(${bx}[_i]-_bcx)+(${by}[_i]-_bcy)*(${by}[_i]-_bcy))/_bmr)`
       : null
-    const boidColor = at === null ? `CRGB _bc=_bc0;` : `CRGB _bc=ColorFromPalette(${pal},(uint8_t)(${at}*255.0f));`
+    const boidColor = at === null ? `CRGB _bc=_bc0;` : `CRGB _bc=ColorFromPalette(${pal},(uint8_t)(${at}*255.0f), 255, ${paletteBlendCpp('position')});`
     ln(`    for(int _i=0;_i<_count;_i++){`)
     ln(`      float _sp=sqrtf(${nvx}[_i]*${nvx}[_i]+${nvy}[_i]*${nvy}[_i]); if(_sp<=0)_sp=1; float _dirx=${nvx}[_i]/_sp,_diry=${nvy}[_i]/_sp;`)
     ln(`      ${boidColor} CRGB _bt=_bc; _bt.nscale8(64);`)
@@ -843,7 +844,7 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`          ${un}[_i]=constrain(${u}[_i]+0.16f*_lu-_uvv+_f*(1-${u}[_i]),0.0f,1.0f);`)
     ln(`          ${vn}[_i]=constrain(${v}[_i]+0.08f*_lv+_uvv-(_k+_f)*${v}[_i],0.0f,1.0f); } }`)
     ln(`      ::memcpy(${u},${un},sizeof(${u})); ::memcpy(${v},${vn},NUM_LEDS*sizeof(float)); }`)
-    ln(`    for (int _i=0; _i<NUM_LEDS; _i++) ${ob}[_i]=ColorFromPalette(${pal},(uint8_t)(${v}[_i]*255)); }`)
+    ln(`    for (int _i=0; _i<NUM_LEDS; _i++) ${ob}[_i]=ColorFromPalette(${pal},(uint8_t)(${v}[_i]*255), 255, ${paletteBlendCpp('amount')}); }`)
   },
   GameOfLife({ node, id, p, ln, f, ownBuf, paletteExpr }) {
     const ob = ownBuf()
@@ -864,6 +865,6 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     // Game of Life keeps time by millis(), as its generations do, so its
     // trail ignores Master Speed too.
     const keep = trailKeepCpp(ln, phaseTag(id), f('trail', 'trail', 0.37), '    ', animSecondsCpp('millis()'))
-    ln(`    for (int _i=0;_i<NUM_LEDS;_i++){ ${br}[_i]=${c}[_i]?1.0f:${br}[_i]*${keep}; ${ob}[_i]=ColorFromPalette(${pal},(uint8_t)(${br}[_i]*255)); ${ob}[_i].nscale8((uint8_t)(${br}[_i]*255)); } }`)
+    ln(`    for (int _i=0;_i<NUM_LEDS;_i++){ ${br}[_i]=${c}[_i]?1.0f:${br}[_i]*${keep}; ${ob}[_i]=ColorFromPalette(${pal},(uint8_t)(${br}[_i]*255), 255, ${paletteBlendCpp('amount')}); ${ob}[_i].nscale8((uint8_t)(${br}[_i]*255)); } }`)
   },
 }

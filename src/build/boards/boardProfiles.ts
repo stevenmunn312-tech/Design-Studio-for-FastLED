@@ -82,6 +82,12 @@ export interface PhysicalBoardProfile {
    *  way to power it, and it is flashed through a USB-to-serial adapter. */
   hasUsb?: boolean
   onboardEthernet?: BoardOnboardEthernet
+  /**
+   * GPIOs the board itself drives out at 5 V logic through its own buffer
+   * (QuinLED's LED terminals, Sparkle Motion's SIG pads). LED data on these
+   * needs no external level shifter.
+   */
+  levelShiftedOutputs?: readonly number[]
   processor?: string
   memory?: { flashMb: number; psramMb: number }
   /** Graph-owned internal-RAM allowance after board/core runtime overhead. */
@@ -3199,6 +3205,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'This profile covers the base pre-assembled v3.1 board with a standard QuinLED-ESP32, not the AE+ expansion or Ethernet variant.',
     ],
     sourceSummary: "QuinLED's v3/v3.1 pinout, dimension drawing, pre-assembled specifications and firmware profile.",
+    levelShiftedOutputs: [16, 3],
     pinAnchors: QUINLED_DIG_UNO_PIN_ANCHORS,
     pins: QUINLED_DIG_UNO_PINS,
   },
@@ -3225,6 +3232,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       'This profile covers the base pre-assembled v3.1 board with a standard QuinLED-ESP32, not an Ethernet or antenna expansion variant.',
     ],
     sourceSummary: "QuinLED's v3/v3.1 pinout, dimension drawing, pre-assembled specifications and front render.",
+    levelShiftedOutputs: [16, 3, 1, 4],
     pinAnchors: QUINLED_DIG_QUAD_PIN_ANCHORS,
     pins: QUINLED_DIG_QUAD_PINS,
   },
@@ -3265,6 +3273,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
         selectionNote: 'SIG1 to SIG4 are the four 5 V level-shifted LED outputs: GPIO21, GPIO22, GPIO19 and GPIO23.',
       },
     },
+    levelShiftedOutputs: [21, 22, 19, 23],
     pinAnchors: SPARKLE_MOTION_PIN_ANCHORS,
     pins: SPARKLE_MOTION_PINS,
   },
@@ -3304,6 +3313,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
         selectionNote: 'GPIO32 and GPIO33 are the two 5 V level-shifted LED pads.',
       },
     },
+    levelShiftedOutputs: [32, 33],
     pinAnchors: SPARKLE_MOTION_MINI_PIN_ANCHORS,
     pins: SPARKLE_MOTION_MINI_PINS,
   },

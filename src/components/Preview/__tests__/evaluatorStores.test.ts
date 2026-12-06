@@ -1,8 +1,18 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
-import { build, type Metafile } from 'esbuild'
+import { build, type Metafile, type Plugin } from 'esbuild'
 import { describe, expect, it } from 'vitest'
 import { EVALUATOR_STORES } from '../evaluatorStores'
+
+// Vite's `?worker&url` (the audio hop worklet) builds a separate bundle and
+// imports only its URL; it adds no module to this one.
+const viteWorkerUrls: Plugin = {
+  name: 'vite-worker-url',
+  setup(probe) {
+    probe.onResolve({ filter: /\?worker&url$/ }, (args) => ({ path: args.path, namespace: 'vite-worker-url' }))
+    probe.onLoad({ filter: /.*/, namespace: 'vite-worker-url' }, () => ({ contents: 'export default ""', loader: 'js' }))
+  },
+}
 
 async function bundleInputs(entry: string): Promise<string[]> {
   const result = await build({
@@ -15,6 +25,7 @@ async function bundleInputs(entry: string): Promise<string[]> {
     outfile: 'worker-probe.js',
     loader: { '.css': 'empty', '.png': 'empty', '.svg': 'empty', '.webp': 'empty' },
     logLevel: 'silent',
+    plugins: [viteWorkerUrls],
   })
   return Object.keys((result.metafile as Metafile).inputs)
 }

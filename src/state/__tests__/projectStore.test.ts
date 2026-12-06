@@ -119,6 +119,31 @@ describe('projectStore', () => {
     expect(useProjectStore.getState().recentProjectIds).toEqual([])
   })
 
+  it('opens a project file whose id is already here as a copy, leaving the original alone', async () => {
+    const { useProjectStore } = await freshStore()
+    const alpha = useProjectStore.getState().createProject('Alpha', workspace(['edited-since']))
+    const fromFile = { ...alpha, workspace: workspace(['from-file']) }
+
+    const opened = useProjectStore.getState().addOpenedProject(fromFile)
+
+    expect(opened.id).not.toBe(alpha.id)
+    expect(opened.name).toBe('Alpha 2')
+    expect(useProjectStore.getState().currentProjectId).toBe(opened.id)
+    const original = useProjectStore.getState().projects.find((project) => project.id === alpha.id)
+    expect(original?.workspace.nodes.map((entry) => entry.id)).toEqual(['edited-since'])
+    expect(opened.workspace.nodes.map((entry) => entry.id)).toEqual(['from-file'])
+  })
+
+  it('opens a project file with a new id under its own id', async () => {
+    const { useProjectStore } = await freshStore()
+    useProjectStore.getState().createProject('Alpha', workspace(['a']))
+    const opened = useProjectStore.getState().addOpenedProject({
+      id: 'proj-from-elsewhere', name: 'Beta', createdAt: 1, updatedAt: 2, workspace: workspace(['b']),
+    })
+    expect(opened.id).toBe('proj-from-elsewhere')
+    expect(opened.name).toBe('Beta')
+  })
+
   it('deleting the last project leaves the workspace empty instead of minting a replacement', async () => {
     const { useProjectStore } = await freshStore()
     const only = useProjectStore.getState().createProject('Only', workspace(['x']))

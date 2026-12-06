@@ -4,6 +4,8 @@ import type { PersistedWorkspace } from './workspacePersistence'
 import { blankWorkspace, cloneWorkspace, ownedWorkspace } from './workspacePersistence'
 import { useUiStore } from './uiStore'
 import { readableSaves } from './saveFormat'
+import { clearSnapshots } from './snapshotHistory'
+import { sanitizeProject } from '../utils/projectFileIO'
 import {
   normalizeProjectUploadTargets,
   normalizeUploadTarget,
@@ -77,6 +79,11 @@ interface ProjectState {
     },
   ) => SavedProject
   upsertProject: (project: SavedProject) => SavedProject
+  /**
+   * Add a project opened from a file and make it current. A file whose id
+   * this browser already holds opens as a copy beside it, never over it.
+   */
+  addOpenedProject: (project: SavedProject) => SavedProject
   renameProject: (id: string, name: string, options?: { draft?: boolean }) => void
   deleteProject: (id: string) => SavedProject | null
   /** Delete a project left with Continue without saving, if it is a draft. */
@@ -393,15 +400,19 @@ function loadCurrentWorkspaceSnapshot(): SavedProject | null {
 const workspaceJsonCache = new WeakMap<PersistedWorkspace, string>()
 const projectJsonCache = new WeakMap<SavedProject, string>()
 
+function workspaceJson(workspace: PersistedWorkspace): string {
+  let json = workspaceJsonCache.get(workspace)
+  if (json === undefined) {
+    json = JSON.stringify(workspace) ?? 'null'
+    workspaceJsonCache.set(workspace, json)
+  }
+  return json
+}
+
 /** `JSON.stringify({ ...fields, workspace })`, reusing the workspace's text. */
 function jsonWithWorkspace(fields: Record<string, unknown>, workspace: PersistedWorkspace): string {
-  let workspaceJson = workspaceJsonCache.get(workspace)
-  if (workspaceJson === undefined) {
-    workspaceJson = JSON.stringify(workspace) ?? 'null'
-    workspaceJsonCache.set(workspace, workspaceJson)
-  }
   const head = JSON.stringify(fields)
-  return `${head.slice(0, -1)}${head.length > 2 ? ',' : ''}"workspace":${workspaceJson}}`
+  return `${head.slice(0, -1)}${head.length > 2 ? ',' : ''}"workspace":${workspaceJson(workspace)}}`
 }
 
 function projectJson(project: SavedProject): string {
@@ -672,15 +683,99 @@ function load(): PersistedState {
   }
 }
 
-function persist(state: PersistedState) {
+/** Write the project list and the open project's copy; false when either did not fit. */
+function writeProjects(state: PersistedState): boolean {
   persistCurrentProjectHint(state.currentProjectId)
-  persistCurrentWorkspaceSnapshot(state.projects.find((project) => project.id === state.currentProjectId))
+  const current = state.projects.find((project) => project.id === state.currentProjectId)
+  persistCurrentWorkspaceSnapshot(current)
   try {
     localStorage.setItem(KEY, `{"currentProjectId":${JSON.stringify(state.currentProjectId)},"projects":[${
       state.projects.map(projectJson).join(',')
     }],"recentProjectIds":${JSON.stringify(state.recentProjectIds)}}`)
   } catch {
-    // Keep the in-memory copy when storage is unavailable or full.
+    return false
+  }
+  return !current || browserCopySaved
+}
+
+let lastStorageFullWarningMs = 0
+
+function persist(state: PersistedState) {
+  if (writeProjects(state)) return
+  // Storage is full. The recovery snapshots (up to five whole workspaces) are
+  // the one large thing kept there that projects can do without.
+  clearSnapshots()
+  if (writeProjects(state)) {
+    useUiStore.getState().setStatus('Browser storage was full: cleared the recovery snapshots to keep saving projects.', 'info')
+    return
+  }
+  // Keep the in-memory copy, and say so: until now this failed in silence.
+  if (Date.now() - lastStorageFullWarningMs < 30_000) return
+  lastStorageFullWarningMs = Date.now()
+  useUiStore.getState().setStatus(
+    'Browser storage is full, so this browser’s copy of your projects is out of date. Keep the upload helper running, or save the project to a file, so nothing is lost.',
+    'error',
+  )
+}
+
+/**
+ * Fold another tab's write of the project list into this tab's. Each project
+ * keeps whichever copy is newer; one the other tab no longer lists was deleted
+ * there, unless it is the project open here, which is kept so this tab's work
+ * is not lost under it. The open project stays open.
+ */
+export function mergeOtherTabProjects(
+  mine: SavedProject[],
+  theirs: SavedProject[],
+  currentProjectId: string,
+): { projects: SavedProject[]; currentChangedElsewhere: boolean; differsFromTheirs: boolean } {
+  const mineById = new Map(mine.map((project) => [project.id, project]))
+  const theirIds = new Set(theirs.map((project) => project.id))
+  let currentChangedElsewhere = false
+  let differsFromTheirs = false
+  const merged = theirs.map((their) => {
+    const own = mineById.get(their.id)
+    if (!own || their.updatedAt >= own.updatedAt) {
+      if (own && their.id === currentProjectId && their.updatedAt > own.updatedAt) currentChangedElsewhere = true
+      return their
+    }
+    differsFromTheirs = true
+    return own
+  })
+  const keptOpen = mine.find((project) => project.id === currentProjectId && !theirIds.has(project.id))
+  if (keptOpen) {
+    merged.push(keptOpen)
+    differsFromTheirs = true
+  }
+  return { projects: sortProjects(merged), currentChangedElsewhere, differsFromTheirs }
+}
+
+/** Another tab wrote the project list: take its changes rather than overwrite them on our next save. */
+function adoptOtherTabWrite(raw: string) {
+  let theirs: PersistedState
+  try {
+    theirs = normalizeState(JSON.parse(raw) as Partial<PersistedState>)
+  } catch {
+    return
+  }
+  const state = useProjectStore.getState()
+  const { projects, currentChangedElsewhere, differsFromTheirs } = mergeOtherTabProjects(
+    state.projects, theirs.projects, state.currentProjectId,
+  )
+  const currentProjectId = projects.some((project) => project.id === state.currentProjectId)
+    ? state.currentProjectId
+    : (projects[0]?.id ?? '')
+  const next = buildState(projects, currentProjectId, state.recentProjectIds)
+  useProjectStore.setState(next)
+  // Only when this tab holds something newer, so two tabs settle rather than
+  // answering each other's writes for ever.
+  if (differsFromTheirs) persist(next)
+  if (currentChangedElsewhere) {
+    const name = projects.find((project) => project.id === currentProjectId)?.name ?? 'This project'
+    useUiStore.getState().setStatus(
+      `"${name}" was changed in another tab. Reload this tab to see those changes; editing here replaces them.`,
+      'info',
+    )
   }
 }
 
@@ -712,6 +807,21 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (replaced) queueProjectDelete(replaced.id)
     queueProjectUpsert(project)
     return project
+  },
+
+  addOpenedProject: (project) => {
+    const existing = get().projects
+    if (!existing.some((entry) => entry.id === project.id)) return get().upsertProject(project)
+    // The file carries the id of a project this browser already has (it was
+    // saved from here, or opened before). Replacing by id would overwrite that
+    // project with the file, including edits made since; open it beside it.
+    const fresh = makeProject(project.name)
+    return get().upsertProject({
+      ...project,
+      id: fresh.id,
+      name: uniqueProjectName(existing, project.name),
+      createdAt: fresh.createdAt,
+    })
   },
 
   upsertProject: (project) => {
@@ -789,6 +899,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const state = get()
     const now = Date.now()
     const snapshot = ownedWorkspace(workspace)
+    const open = state.projects.find((project) => project.id === state.currentProjectId)
+    if (open && !options?.userSave) {
+      // An autosave or tab-hide flush of an unchanged graph writes nothing: a
+      // rewrite would bump `updatedAt` and win over another tab's newer save.
+      // A save the person asked for always writes (and retries the disk).
+      const json = JSON.stringify(snapshot) ?? 'null'
+      workspaceJsonCache.set(snapshot, json)
+      if (json === workspaceJson(open.workspace)) return
+    }
     const projects = state.projects.map((project) => {
       if (project.id !== state.currentProjectId) return project
       const saved: SavedProject = { ...project, workspace: snapshot, updatedAt: now }
@@ -839,7 +958,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (!listed) return []  // helper offline — keep the localStorage copy as-is
     // A file a newer version wrote is left out, as if absent: loading it
     // would drop what this version does not know (saveFormat.ts).
-    const { readable: disk, newer } = readableSaves(listed)
+    const { readable, newer } = readableSaves(listed)
+    // The helper's listing is file contents, not something this app wrote
+    // just now: give it the same shape check as an opened file. An entry with
+    // no id or no workspace is left on disk and out of the list.
+    const disk = readable.flatMap((entry) => {
+      const id = (entry as Partial<SavedProject> | null)?.id
+      if (typeof id !== 'string' || !id.trim()) return []
+      const sanitized = sanitizeProject(entry, 'Untitled Project')
+      return sanitized ? [sanitized.project] : []
+    })
     if (newer > 0) {
       useUiStore.getState().setStatus(
         `${newer} project${newer === 1 ? ' was' : 's were'} saved by a newer Design Studio and ${newer === 1 ? 'is' : 'are'} not shown. Update Design Studio to open ${newer === 1 ? 'it' : 'them'}.`,
@@ -913,3 +1041,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     return keptCopies.map((copy) => copy.name)
   },
 }))
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== KEY || event.newValue === null) return
+    adoptOtherTabWrite(event.newValue)
+  })
+}

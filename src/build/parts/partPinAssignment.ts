@@ -81,11 +81,37 @@ function pinCan(notes: Map<number, PinNote>, pin: number, capability?: GpioCapab
  * half-added, because a part with a silently missing pin is worse than an
  * action that explains why it is unavailable.
  */
+export interface PartPinOptions {
+  /**
+   * Whether the graph brings the Wi-Fi radio up, which takes ADC2 away from
+   * analog reads. Only a caller holding the whole graph knows; left out, an
+   * ADC2 pad is offered last for an analog role, as if the radio might be on.
+   */
+  wifiRadio?: boolean
+}
+
+/**
+ * Input-only pads the board brings out with a caveat rather than in its pool:
+ * a classic ESP32's GPIO34-39. The pool is general-purpose pins, which these
+ * are not, since they cannot drive anything; but they are ADC1, the one ADC
+ * the radio leaves alone, so an analog role is exactly what they are for.
+ */
+function inputOnlyCautionPins(profile: PhysicalBoardProfile | undefined, notes: Map<number, PinNote>): number[] {
+  return Object.keys(profile?.pinSafety?.useWithCaution ?? {})
+    .map((key) => Number(key))
+    .filter((pin) => {
+      const note = notes.get(pin)
+      return !!note && pinSupports(note, 'analogInput') && !pinSupports(note, 'digitalOutput')
+    })
+    .sort((a, b) => a - b)
+}
+
 export function assignPartPins(
   profile: PhysicalBoardProfile | undefined,
   fqbn: string,
   nodes: StudioNode[],
   requests: readonly PartPinRequest[],
+  options: PartPinOptions = {},
 ): PartPinAssignment {
   const uses = collectPinUses(nodes)
   const taken = new Set(uses.map((use) => use.pin))
@@ -119,20 +145,27 @@ export function assignPartPins(
     Number(left.capability === 'analogInput' ? 0 : 1)
     - Number(right.capability === 'analogInput' ? 0 : 1)
   ))
+  const inputOnly = boardHasExplicitPinPool(profile)
+    ? inputOnlyCautionPins(profile, notes).filter((pin) => !candidates.includes(pin))
+    : []
+  const context = { wifiRadio: options.wifiRadio }
   for (const request of ordered) {
+    // An analog input may also take the input-only ADC1 pads the pool leaves
+    // out, after the pool's own pins.
+    const pinsFor = request.capability === 'analogInput' ? [...candidates, ...inputOnly] : candidates
     // A caveat is role-specific. ADC2 is a poor automatic choice for an
     // analog input while Wi-Fi is active, but it is an ordinary GPIO for I2S,
     // SPI, and LED data. Keep applicable caveats last without penalising a
     // perfectly safe digital use of the same pad.
-    const clean = candidates.filter((pin) => {
+    const clean = pinsFor.filter((pin) => {
       const note = notes.get(pin)
-      return !note || !pinWarningForCapability(note, request.capability)
+      return !note || !pinWarningForCapability(note, request.capability, context)
     })
-    const warned = candidates.filter((pin) => {
+    const warned = pinsFor.filter((pin) => {
       const note = notes.get(pin)
-      return Boolean(note && pinWarningForCapability(note, request.capability))
+      return Boolean(note && pinWarningForCapability(note, request.capability, context))
     })
-    const preferred = (request.preferred ?? []).filter((pin) => candidates.includes(pin))
+    const preferred = (request.preferred ?? []).filter((pin) => pinsFor.includes(pin))
     const ordered = [...preferred, ...clean, ...warned]
     const pin = ordered.find((candidate) =>
       Number.isFinite(candidate)

@@ -88,7 +88,9 @@ describe('typed control graph', () => {
       [...nodes, node('out', 'MatrixOutput')],
       edges,
       {},
-      { displayDocuments: { screen: document } },
+      // Raw emitter text: the finished sketch specialises _dsFormatNumber to
+      // its one call's decimals and width, as the show's finish does too.
+      { displayDocuments: { screen: document }, deferPruning: true },
     )
     for (const line of emitted.loop) expect(normal).toContain(line)
     for (const helper of emitted.helpers) expect(normal).toContain(helper)
@@ -141,7 +143,7 @@ describe('typed control graph', () => {
     for (const [nodes, id, port, type] of [
       [[node('button', 'ButtonBank', { buttons: singleButtonRow(0) })], 'button', FIRST_BUTTON_HANDLE, 'float'],
       [[node('math', 'Math')], 'math', 'value', 'float'],
-      [[node('smooth', 'Smooth')], 'smooth', 'result', 'float'],
+      [[node('sample', 'PaletteSampler')], 'sample', 'color', 'color'],
       [[], 'missing', 'value', 'float'],
     ] as const) {
       const graph = createControlGraph([...nodes], [])
@@ -223,6 +225,8 @@ describe('typed control graph', () => {
     hue.resolve('cycle', 'color', 'color')
     const loop = controlGraphCpp(hue).loop.join('\n')
     expect(loop).toContain('float _controlTime = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
-    expect(loop).toContain('fmodf(_controlTime * (0.1), 1.0f)')
+    // Integrated (speedPhase), so a wired rate that moves changes speed.
+    expect(loop).toContain('_phase_cycle + (_controlTime - _phase_cycleT) * (0.1)')
+    expect(loop).toContain('fmodf(fmodf(_phase_cycle, 1.0f) + 1.0f, 1.0f)')
   })
 })

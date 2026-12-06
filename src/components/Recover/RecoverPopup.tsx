@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useUiStore } from '../../state/uiStore'
 import { restoreWorkspaceSnapshotAfterParts } from '../../state/graphStore'
 import { loadSnapshots } from '../../state/snapshotHistory'
+import { useProjectStore } from '../../state/projectStore'
 import styles from './RecoverPopup.module.css'
 import { useModalFocus } from '../../hooks/useModalFocus'
 
@@ -25,7 +26,8 @@ export default function RecoverPopup() {
   const dialogRef = useModalFocus<HTMLDivElement>(closeRecover)
   const requestConfirm = useUiStore((s) => s.requestConfirm)
   const setStatus = useUiStore((s) => s.setStatus)
-  const [snapshots] = useState(() => loadSnapshots())
+  const currentProjectId = useProjectStore((s) => s.currentProjectId)
+  const [snapshots] = useState(() => loadSnapshots(currentProjectId))
 
   const restore = async (id: string) => {
     const snap = snapshots.find((s) => s.id === id)

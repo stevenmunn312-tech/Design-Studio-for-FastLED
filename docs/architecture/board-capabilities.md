@@ -60,9 +60,12 @@ names the largest internal allocation category so the first useful reduction
 is visible immediately. PSRAM-backed render and field buffers are excluded
 from that internal contributor list.
 
-Profiles with no declared allowance retain the historical 40,000-byte warning
-and may still run a compile-capacity check. This fallback is deliberate: an
-unknown or custom board should not receive a guessed hard ceiling.
+Profiles with no declared allowance get an advisory warning only
+(`advisoryRamBudget` in `src/build/ramBudgets.ts`): 60% of the chip's SRAM
+when the chip is known, never more than 40,000 bytes, and 40,000 bytes for an
+unknown chip. They may still run a compile-capacity check. This fallback is
+deliberate: an unknown or custom board should not receive a guessed hard
+ceiling.
 
 ## Serial route policy
 

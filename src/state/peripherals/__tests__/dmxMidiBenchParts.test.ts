@@ -181,6 +181,26 @@ describe('the DMX transceiver and MIDI interface as bench parts', () => {
       .find((issue) => issue.id === 'pc-pattern-dmx-fixture')).toMatchObject({ severity: 'error', nodeIds: ['pc'] })
   })
 
+  it('refuses a DDP Input inside a collected pattern, whose listener never starts', () => {
+    const groups = {
+      ddp: {
+        nodes: [node('rx', 'DdpInput'), node('end', 'GroupOutput')],
+        edges: [edge('rx', 'frame', 'end', 'frame')],
+      },
+      plain: { nodes: [node('fill', 'SolidColor'), node('end', 'GroupOutput')], edges: [edge('fill', 'frame', 'end', 'frame')] },
+    }
+    const show = (patternIds: string[]) => [
+      node('board-root', 'Board', { profileId: DEVKIT }),
+      node('pc', 'PatternCollection', { patternIds }), node('master', 'PatternMaster'),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+    ]
+    const wires = [edge('pc', 'patterns', 'master', 'patterns'), edge('master', 'frame', 'out', 'frame')]
+    expect(buildGraphDiagnostics(show(['ddp', 'plain']), wires, { selectedFqbn: CLASSIC, groups })
+      .find((issue) => issue.id === 'pc-pattern-ddp-input')).toMatchObject({ severity: 'error', nodeIds: ['pc'] })
+    expect(buildGraphDiagnostics(show(['plain']), wires, { selectedFqbn: CLASSIC, groups })
+      .some((issue) => issue.id === 'pc-pattern-ddp-input')).toBe(false)
+  })
+
   it('warns about a part nothing reads, and refuses a second one', () => {
     const idle = dmxGraph([node('max485', 'DmxTransceiver'), node('wing', 'MidiInterface')])
     const art = idle.nodes.map((entry) => entry.id === 'dmx' ? node('dmx', 'DMXInput', { inputMode: 'Art-Net' }) : entry)

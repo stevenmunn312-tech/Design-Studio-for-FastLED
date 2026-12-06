@@ -36,10 +36,24 @@ window.addEventListener('vite:preloadError', (event) => {
 // some seconds later. Reloading at that moment puts the new build on screen
 // in the same launch, instead of leaving the old one running (old bundled
 // patterns included) until the app is opened a second time. A first install
-// has no previous controller and needs no reload.
+// has no previous controller and needs no reload. Once the person has started
+// working the reload would pull the page from under them (an upload under
+// way, a dialog half filled in), so from then on it is only offered.
 const serviceWorkers = 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
 if (serviceWorkers?.controller) {
-  serviceWorkers.addEventListener('controllerchange', () => { reloadOnce() })
+  let working = false
+  const startWorking = () => { working = true }
+  window.addEventListener('pointerdown', startWorking, { capture: true, once: true })
+  window.addEventListener('keydown', startWorking, { capture: true, once: true })
+  serviceWorkers.addEventListener('controllerchange', () => {
+    if (!working) {
+      reloadOnce()
+      return
+    }
+    void import('./state/uiStore').then(({ useUiStore }) => {
+      useUiStore.getState().setStatus('An update is installed. Reload the app to use it.', 'info')
+    })
+  })
 }
 
 const root = document.getElementById('root')!

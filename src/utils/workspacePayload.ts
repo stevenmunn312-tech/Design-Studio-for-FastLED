@@ -7,9 +7,32 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function isWorkspaceNode(value: unknown): value is StudioNode {
-  if (!isPlainObject(value) || typeof value.id !== 'string') return false
+  if (!isPlainObject(value) || typeof value.id !== 'string' || !value.id) return false
   if (!isPlainObject(value.data)) return false
   return typeof value.data.nodeType === 'string'
+}
+
+function finite(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+/**
+ * A node the canvas can draw. Identity and type are required (without them
+ * the node is dropped); a missing or broken position, or properties that are
+ * not an object, are repaired: React Flow throws on a node with no position,
+ * which took the whole canvas down after the project was made current.
+ */
+function loadableNode(value: StudioNode): StudioNode {
+  const position: Record<string, unknown> = isPlainObject(value.position) ? value.position : {}
+  const data = value.data as unknown as Record<string, unknown>
+  const repairedPosition = { x: finite(position.x), y: finite(position.y) }
+  const propertiesOk = data.properties === undefined || isPlainObject(data.properties)
+  if (repairedPosition.x === position.x && repairedPosition.y === position.y && propertiesOk) return value
+  return {
+    ...value,
+    position: repairedPosition,
+    data: (propertiesOk ? data : { ...data, properties: {} }) as unknown as StudioNode['data'],
+  }
 }
 
 /** An edge the evaluator can wire: all four endpoints present. The evaluator
@@ -36,7 +59,7 @@ export interface SanitizedWorkspacePayload {
 }
 
 function keepLists(nodes: unknown[], edges: unknown[]): { nodes: StudioNode[]; edges: StudioEdge[]; dropped: number } {
-  const keptNodes = nodes.filter(isWorkspaceNode)
+  const keptNodes = nodes.filter(isWorkspaceNode).map(loadableNode)
   const keptEdges = edges.filter(isWorkspaceEdge)
   return {
     nodes: keptNodes,

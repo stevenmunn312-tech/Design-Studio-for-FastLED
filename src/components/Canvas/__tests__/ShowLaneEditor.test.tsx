@@ -106,6 +106,34 @@ describe('ShowLaneEditor', () => {
     expect(nudged.events.find((event) => event.cmd === 'SET_BRIGHTNESS')?.t).toBe(2010)
   })
 
+  it('puts a cancelled drag back and drops a drag the editor closes under', () => {
+    const { view, onCommit } = open()
+    fireEvent.change(view.getByLabelText('Snap'), { target: { value: 'none' } })
+    const point = (type: string, target: EventTarget, clientX: number) => {
+      target.dispatchEvent(new PointerEvent(type, { clientX, bubbles: true, cancelable: true }))
+    }
+    const commits = onCommit.mock.calls.length
+    act(() => {
+      point('pointerdown', view.getByRole('button', { name: 'Brightness at 1000 ms' }), 100)
+      point('pointermove', window, 172)
+    })
+    expect(view.getByRole('button', { name: 'Brightness at 2000 ms' })).toBeTruthy()
+    act(() => {
+      point('pointercancel', window, 172)
+      point('pointerup', window, 172)
+    })
+    expect(view.getByRole('button', { name: 'Brightness at 1000 ms' })).toBeTruthy()
+    expect(onCommit.mock.calls.length).toBe(commits)
+
+    act(() => {
+      point('pointerdown', view.getByRole('button', { name: 'Brightness at 1000 ms' }), 100)
+      point('pointermove', window, 172)
+    })
+    view.unmount()
+    act(() => point('pointerup', window, 172))
+    expect(onCommit.mock.calls.length).toBe(commits)
+  })
+
   it('zooms the visible window so the scroll range opens', () => {
     const { view } = open()
     const scroll = view.getByLabelText('Timeline scroll') as HTMLInputElement

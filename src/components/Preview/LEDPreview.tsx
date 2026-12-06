@@ -56,7 +56,7 @@ import { frameGate } from './frameGate'
 import { publishOutputStreamFrame, publishStreamFrame, useStreamStore } from '../../state/output/streamStore'
 import { outputRoutes } from '../../state/output/outputRouting'
 import { evaluatePreviewPasses, selectPreviewRoute, type PreviewPassResult } from './previewEvaluation'
-import { snapshotLiveState, unpackFrame, unpackPorts, type PreviewWorkerResponse } from './previewWorker'
+import { pruneNodePorts, snapshotLiveState, unpackFrame, unpackNodePorts, type PortFrameCache, type PreviewWorkerResponse } from './previewWorker'
 import { PreviewWorkerClient } from './previewWorkerClient'
 import { workerEvaluable } from './workerGate'
 import { LED_OUTPUT_FORM_LABELS, outputSizeLabelFor, type LedOutputForm } from '../../state/output/ledOutputForm'
@@ -185,6 +185,8 @@ export default function LEDPreview() {
   const workerClientRef = useRef<PreviewWorkerClient | null>(null)
   const workerFrameRef = useRef<PreviewWorkerResponse | null>(null)
   const workerTerminalRef = useRef<Frame | null>(null)
+  // Node preview frames from the worker, unpacked into the same frames each answer.
+  const workerPortFramesRef = useRef<PortFrameCache>(new Map())
   // Set when this browser cannot start a module worker.
   const workerUnavailableRef = useRef(false)
   const glRef       = useRef<WebGLLEDRenderer | null>(null)
@@ -215,6 +217,9 @@ export default function LEDPreview() {
   // node-preview throttle above.
   const lastVuPreviewPublish = useRef(0)
   const reportedPreviewErrors = useRef(new Set<string>())
+  // Why the preview stopped moving, on either thread, until a pass succeeds.
+  const [frameError, setFrameError] = useState<string | null>(null)
+  const frameErrorRef = useRef<string | null>(null)
   const lastFrameNow = useRef(0)
   const pauseStartedAt = useRef(0)
   const clearedPreviewStore = useRef(false)
@@ -654,10 +659,12 @@ export default function LEDPreview() {
       const terminalFrame = needTerminal ? unpackTerminal() : null
       if (needTerminal) terminalFrameTap.frame = terminalFrame
       else tapTerminalFrameLazily(unpackTerminal)
+      const portFrames = workerPortFramesRef.current
       const outputs = new Map<string, Record<string, unknown>>(
-        fresh && response.outputs ? response.outputs.map(([id, ports]) => [id, unpackPorts(ports)]) : [],
+        fresh && response.outputs ? response.outputs.map(([id, ports]) => [id, unpackNodePorts(portFrames, id, ports)]) : [],
       )
-      for (const [id, ports] of response.liveOutputs) outputs.set(id, unpackPorts(ports))
+      for (const [id, ports] of response.liveOutputs) outputs.set(id, unpackNodePorts(portFrames, id, ports))
+      if (fresh && response.outputs) pruneNodePorts(portFrames, new Set(outputs.keys()))
       return {
         outputs, terminalFrame, routedByOutput,
         sawBeat: fresh && response.sawBeat,
@@ -1019,6 +1026,13 @@ export default function LEDPreview() {
           if (workerFrame) consumeLiveBeats()
         }
 
+        // The worker answers a pass that threw with its message and no frame.
+        const workerError = workerGate && workerClient ? workerClient.error : null
+        if (frameErrorRef.current !== workerError) {
+          frameErrorRef.current = workerError
+          setFrameError(workerError)
+        }
+
         frameCount.current++
         if (now - lastFpsTime.current >= 1000) {
           const count = frameCount.current
@@ -1042,6 +1056,10 @@ export default function LEDPreview() {
           if (reportedPreviewErrors.current.size >= 20) reportedPreviewErrors.current.clear()
           reportedPreviewErrors.current.add(message)
           console.error(`LED preview frame failed: ${message}`)
+        }
+        if (frameErrorRef.current !== message) {
+          frameErrorRef.current = message
+          setFrameError(message)
         }
       }
 
@@ -1208,7 +1226,9 @@ export default function LEDPreview() {
   const toggleMusicPlayback = () => {
     const player = playerRef.current
     if (!player || !currentTrack) return
-    if (musicPlaying) {
+    // The element, not this render's `musicPlaying`: two queued presses run
+    // in one effect, and the second must see what the first did.
+    if (!player.paused) {
       player.pause()
       return
     }
@@ -1409,12 +1429,14 @@ export default function LEDPreview() {
   // consumed once even though the preview renderer runs continuously.
   useEffect(() => {
     if (controlSerial === 0) return
-    const command = usePlayerTransport.getState().controlCommand
-    if (!command) return
-    if (command.volume != null) setVolume(command.volume)
-    if (command.previous) onPrev()
-    if (command.next) onNext()
-    if (command.playPause) onTogglePlay()
+    // Every command since the last run: React renders once for several
+    // dispatches in one frame, and the latest alone dropped the others.
+    for (const command of usePlayerTransport.getState().takeControls()) {
+      if (command.volume != null) setVolume(command.volume)
+      if (command.previous) onPrev()
+      if (command.next) onNext()
+      if (command.playPause) onTogglePlay()
+    }
   // The serial is the event boundary; the callbacks intentionally use the
   // current transport/local-player state captured by this render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1618,7 +1640,13 @@ export default function LEDPreview() {
             </div>
           )}
         </div>
-        {!hasFrameSignal && !combinedVuId && (
+        {frameError && (
+          <div className={styles.frameErrorHud} role="alert">
+            <span>Preview stopped</span>
+            <small>{frameError}</small>
+          </div>
+        )}
+        {!frameError && !hasFrameSignal && !combinedVuId && (
           <div className={styles.standbyHud} aria-live="polite">
             <span><i aria-hidden="true" /> Signal standby</span>
             <small>Patch a frame into output</small>

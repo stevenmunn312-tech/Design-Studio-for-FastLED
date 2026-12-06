@@ -598,6 +598,38 @@
   opacity: 0.64;
 }
 
+.frameErrorHud {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 9px;
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--space-0) * 2.25);
+  max-width: calc(100% - var(--space-2));
+  padding: calc(var(--space-0) * 1.25) var(--space-1);
+  border: 1px solid color-mix(in srgb, var(--error) 40%, transparent);
+  border-radius: var(--radius-control);
+  background: rgba(3, 6, 10, 0.82);
+  color: var(--preview-instrument-muted);
+  font-family: var(--font-body);
+  font-size: var(--fs-label);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.frameErrorHud span {
+  flex: none;
+  color: var(--error);
+}
+
+.frameErrorHud small {
+  overflow: hidden;
+  font-size: var(--fs-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @keyframes standbyBlink {
   50% { opacity: 0.34; }
 }

@@ -72,7 +72,7 @@ Record new patterns for this area here.
   `network-config-*` cards carry the Board's id and `open-board-settings`,
   which the drawer opens on that board. There is no per-node network setting
   left to disagree, so there is no "disagree" warning.
-- Several boards: the root graph is validated one board at a time. `src/utils/multiBoardValidation.ts` runs `validateGraph` / `buildGraphDiagnostics` on each partition (`boardPartition.ts`) with that board's FQBN (its `uploadTargets` entry, else the primary's, else the caller's default) and merges: diagnostics by `id` (first board wins), messages by text. A finding several boards report is said once, unprefixed; one a single board reports gets a "Board N:" prefix once there are two or more boards. With one board the result equals the one-board result (`multiBoardValidation.test.ts` holds this against every starter). The Graph Health drawer calls `buildBoardDiagnostics` for the root graph.
+- Several boards: the root graph is validated one board at a time. `src/utils/multiBoardValidation.ts` runs `validateGraph` / `buildGraphDiagnostics` on each partition (`boardPartition.ts`) with that board's FQBN (its `uploadTargets` entry, else the primary's, else the caller's default) and merges: diagnostics by finding (`id`, title, message and nodes; the first board wins a repeat), messages by text. Two boards' different findings that share an id (each board's first `board-pin-error-0`) both stay, the later one's id suffixed with its board id. A finding several boards report is said once, unprefixed; one a single board reports gets a "Board N:" prefix once there are two or more boards. With one board the result equals the one-board result (`multiBoardValidation.test.ts` holds this against every starter). The Graph Health drawer calls `buildBoardDiagnostics` for the root graph.
   - Whole-graph findings appended: `cross-board-<source>-<target>` (error; a wire no board link can carry, from `findCrossBoardIssues`, with `edgeIds`), `board-drives-nothing-<boardId>` (warning; replaces the per-board "LED output is missing" while another board has an output), and with `clockSync` on `board-sync-network-<boardId>`, `board-sync-credentials-<boardId>` (errors) and `board-sync-collection-<boardId>` (warning: follower's first Pattern Collection has a different `patternIds` order). `saidOfSyncingBoard` drops the one-board network messages from a syncing board's run so each fault is said once. `network-config-*` card ids are keyed by message, not index.
   - A cross-board error belongs to both boards' deploy gates: the Upload tab gates on `findDeployBlockingErrorsForBoard(nodes, edges, boardId, fqbn, ...)`, not the partition alone. `readinessLayers` and `uploadBlockReason` stay pure counts fed by that list.
 - Board links (`src/utils/boardLinkValidation.ts`, appended by `multiBoardFindings`; [board links](../../design/multi-board.md#board-links)) are checked from `boardLinkSchema`. Errors: `board-link-radio-<boardId>` (FQBN fails `fqbnHasEspNow`; skipped while the FQBN is unknown), `board-link-network-<boardId>` (linked Wi-Fi boards with different SSIDs; never a password), `board-link-slots-` / `board-link-text-<boardId>` (over 64 slots or 8 text slots; sender's gate only), `board-link-key` (no `linkId` on the primary or no key on this machine; repair `renew-board-link-key` re-checks first, since a second key strands boards flashed with the first). Warnings: `board-link-channel-<boardId>` and `board-link-picture-<panelId>`. `estimateFirmwareRam`'s `radioBytes` adds `BOARD_LINK_WIFI_DRIVER_RAM_BYTES` (a placeholder until a bench row measures it). The Upload tab notes, never blocks, a board whose `linkSchemaHash` differs (`boardLinkUploadNotes` in `src/state/upload/boardLinkFlash.ts`).
@@ -103,3 +103,37 @@ Record new patterns for this area here.
   collected patterns. An unused collection does not block a normal sketch.
 - Wire time is one estimate, `estimateWireTime(rootNodes, rootEdges)` in `src/utils/wireTime.ts`, read by Graph Health and the readiness **Frame** chip; every figure comes from `src/build/ledDrivers.ts` ([board capabilities](../../architecture/board-capabilities.md#led-drivers)). Each leading LED output (mirrors share a pin), each `dataLanes` lane (`ceil(leds / lanes)`) and both rails of a wired Stereo VU Meter is one output; HUB75 is left out. Clockless outputs are list-scheduled longest first over `ledOutputConcurrency(...)` slots, because FastLED's RMT5 engine queues every output. On RMT chips the slots are every channel that fits single-buffered with no network, and `rmtOutputsThatFit` (at least one) once `networkUsedIn` finds a Wi-Fi or Ethernet user. The IR receiver's RX symbols (`IR_RMT_RX_SYMBOLS`) come out of the pool only where RX shares TX memory (zero today; the S3's RX memory is separate). Clocked outputs send at `effectiveDataRateMhz`, added one after another. A chosen Board `ledDriver`'s `parallelOutputs` sets concurrency; `auto` uses the family default.
 - When wire time exceeds the frame period, `wireTimeAdvice` gives a `warning` (never an error or gate) naming the reachable frame rate. Fixes come only from `wireTimeFixes`, in order: **Lower to N fps** (`setBoardFrameRate`), **Clock at N MHz** per faster clocked output (`setOutputDataRate`), **Split across N pins** per clockless output (`splitOutputAcrossPins`; only where the driver sends several outputs at once and `splitAcrossPinsForGraph` can give free pins; lane count capped at driver concurrency). The first is the card's `action`; the rest are `moreFixes`. Each re-checks the root graph and reports "already changed". With a network up on an RMT board, `wire-time-rmt-network` says outputs take turns for lack of RMT memory.
+- A card names its node from a structured finding, never by matching message
+  text: the board pin checks return `BoardPinFinding`s (`boardPinCompatibilityFindings`,
+  `exactBoardPinFindings`) carrying `nodeId`, `propertyKey` and the pin, and
+  both the card's `nodeIds` and its `move-pin` repair read them. The string
+  forms (`findBoardPinCompatibility`) are maps over the same findings.
+- Held nodes do not take the checks down. `buildGraphDiagnostics` and
+  `validateGraph` run every rule except the graph-shape ones on
+  `withoutUnresolved(...)`; the held node's own card comes first, and the
+  shape cards (missing output, disconnected, empty) still read the whole
+  graph. A rule that resolves a part (a TFT controller, a module spec) may
+  throw on a held part, so it must never see one. The Checks drawer also sits
+  in its own `ErrorBoundary`, reset by the next graph change.
+- An I2C address clash is repaired on its own bus: `set-i2c-address` moves one
+  device (a later one first) to a strap address its part lists
+  (`partI2cAddressFacts`) that nothing else on that SDA/SCL pair answers to;
+  the drawer rechecks with `i2cStrapAddressAvailable` before writing. Without
+  a free strap the advice is an I2C Multiplexer channel, never "a second bus",
+  which the split-I2C rule rejects.
+- One SPI host: firmware drives every SPI client through the one `SPI` object,
+  which keeps the first SCK/MOSI it starts on. `spiBusValidationIssues`
+  (`spi-split-bus`, error, in the gate as `findSpiBusErrors`) groups SPI
+  panels and a mounted SD card (a player build, or any SDVideo) by SCK/MOSI
+  and fails on two groups. Ethernet keeps its own rule. On a CYD the card slot
+  and panel are soldered to separate buses, so the card says to leave one out
+  instead of moving pins.
+- The advisory RAM warning on a board with no measured
+  `internalRamBudgetBytes` is `advisoryRamBudgetFor`: 60 % of the chip's own
+  SRAM where the FQBN names the chip (`chipSramForFqbn` in
+  `src/build/ramBudgets.ts`), never more than the flat 40,000 bytes, which
+  stays for unknown chips.
+- The ADC2 caveat is about the radio: `pinWarningForCapability` drops it when
+  the caller says the radio is off (`{ wifiRadio: false }`), and the graph
+  checks pass `wifiRadioUsedIn(nodes)` (a network user with no cable, or a
+  board link).

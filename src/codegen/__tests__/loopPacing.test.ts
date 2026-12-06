@@ -76,8 +76,11 @@ describe('loop pacing', () => {
       expect(helperAt).toBeGreaterThan(-1)
       expect(helperAt).toBeLessThan(loopAt)
       expect(lines.filter((line) => line === 'void _paceFrame(uint32_t periodUs) {')).toHaveLength(1)
-      // A sketch that sends keeps the dither refreshes that fit.
-      expect(lines).toContain('static uint32_t _paceSendUs = 0;  // one measured FastLED.show(), 0 until measured')
+      // The wait sleeps: a dither refresh cannot dither in FastLED 3.10.9,
+      // which turns dithering off at the first show under 100 Hz.
+      const helper = lines.slice(helperAt, lines.indexOf('}', helperAt)).join('\n')
+      expect(helper).not.toContain('FastLED')
+      expect(lines.join('\n')).not.toContain('_paceSendUs')
     })
   }
 
@@ -87,9 +90,10 @@ describe('loop pacing', () => {
     expect(source).not.toContain('FastLED')
   })
 
-  it('does not count a send that is only mentioned in a comment', () => {
-    const source = withLoopPacing([' * calls FastLED.show();', 'void loop() {', '  // FastLED.show();', loopPacingCpp(60), '}'].join('\n'))
-    expect(source).not.toContain('_paceSendUs')
+  it('never re-sends the frame while it waits', () => {
+    const source = withLoopPacing(['void loop() {', '  FastLED.show();', loopPacingCpp(60), '}'].join('\n'))
+    expect(source.match(/FastLED\.show\(\);/g)).toHaveLength(1)
+    expect(source).toContain('    delay((uint32_t)left / 1000ul);')
   })
 
   it('leaves a sketch without the pacing call alone', () => {
@@ -104,17 +108,16 @@ describe('loop pacing', () => {
 
   // Sampled once a frame, a detent whose middle state was shorter than a frame
   // read as no movement. The wait polls the encoder about once a millisecond.
-  it('polls a rotary encoder through the wait, in both forms', () => {
+  it('polls a rotary encoder through the wait, sending or not', () => {
     const body = ['static void _encPoll_knob() {', '}', 'void loop() {', '  _encPoll_knob();']
     const sending = withLoopPacing([...body, '  FastLED.show();', loopPacingCpp(60), '}'].join('\n'))
-    expect(sending).toContain('    _encPoll_knob();')
     expect(sending).toContain('while ((left = (int32_t)(_paceDeadlineUs - micros())) > 1000) { _encPoll_knob(); delay(1); }')
     const sleeping = withLoopPacing([...body, loopPacingCpp(60), '}'].join('\n'))
     expect(sleeping).toContain('{ _encPoll_knob(); delay(1); }')
     // Without one the wait is the single sleep it always was.
     const plain = withLoopPacing(['void loop() {', '  FastLED.show();', loopPacingCpp(60), '}'].join('\n'))
     expect(plain).not.toContain('while ((left')
-    expect(plain).toContain('      delay((uint32_t)left / 1000ul);')
+    expect(plain).toContain('    delay((uint32_t)left / 1000ul);')
   })
 
   // An AVR sends LEDs with interrupts off, and IRremote samples from a timer
@@ -126,15 +129,12 @@ describe('loop pacing', () => {
       const quiet = withLoopPacing(sketch, { sendsBlockInterrupts: true })
       expect(quiet).toContain('  if (IrReceiver.isIdle()) FastLED.show();')
       expect(quiet.match(/FastLED\.show\(\);/g)).toHaveLength(1)
-      expect(quiet).not.toContain('_paceSendUs')
     })
 
     it('leaves every other board and an IR-free sketch as they were', () => {
-      expect(withLoopPacing(sketch)).toContain('_paceSendUs')
       expect(withLoopPacing(sketch)).not.toContain('isIdle')
       const noIr = withLoopPacing(sketch.replace('#include <IRremote.hpp>\n', ''), { sendsBlockInterrupts: true })
       expect(noIr).not.toContain('isIdle')
-      expect(noIr).toContain('_paceSendUs')
     })
   })
 })

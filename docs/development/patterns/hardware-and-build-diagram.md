@@ -171,6 +171,16 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   `boardSparePins`, so a part stranded on a reserved pin after a board change is
   told the board is full and to free a pad. See
   [hardware nodes](../../architecture/hardware-model.md).
+- An analog request in `assignPartPins` may also take the input-only ADC1
+  pads (`useWithCaution` pins that read analog but cannot drive: a classic
+  ESP32's GPIO34-39) after the pool, since the pool lists general-purpose
+  pins only. ADC2 pads rank last for analog only while the radio may be on;
+  pass `{ wifiRadio }` when the caller knows (`wifiRadioUsedIn`).
+- A board's own SD slot is integrated hardware: `integratedPinsFor('SDCard', …)`
+  recognises a card on all four slot pins (`CYD_SD_PINS`) and
+  `integratedSdSlotForBoard` names them. The CYD wires the slot and the panel
+  to separate SPI buses, and the generated sketch drives one, so they cannot
+  run together yet (`spi-split-bus`).
 - Hardware soldered to the controller is stated once in `integratedBoardHardware.ts` and read by `selectBoardProfile` (materializes the fitted panel and Touch node; idempotent, scoped to the board being changed, adopts a panel already wired to the same fixed pinout instead of duplicating it) and `pinRetarget`'s `ownedNow` (claimed, never moved). A line tied off-GPIO is `NO_PIN` (255); `pinPropertyIsUnwired` names the only properties that may carry it, and `collectPinUses` exempts it. An OLED reset has no exemption. `boardPinSafetyOverrides.ts` supplies `pinSafety` for a board whose package has no `pinSafetySummary` (only the CYD), deriving the reserved half from the fitted wiring. `findExactBoardPinIssues` must ask `integratedPinsFor`, so a pin reserved for fitted hardware is not denied to it. `UNLISTED_SAFETY_IDS` (via `lacksPinAdvice`) counts a profile with no `pinSafety` as a gap, as well as one with an empty allowlist. Detail: [boards with hardware already on them](../../architecture/hardware-model.md#boards-with-hardware-already-on-them).
 - `Board` is hidden on the graph canvas, so `PROPERTY_GROUPS` never renders for it. `BoardNodeBody.tsx` (Hardware tab) stands in and does not read that registry: add a Board property control there by hand, gated on the predicate the generator uses (`boardSupportsTelemetry` for telemetry) and read straight off the node, not through `controllerSettings` (durable policy). `reportTelemetry` is a bench control (off by default, ESP-only) because HW-11's display-budget bench reads it. `DeviceTelemetryCard` mounts beside the Output console so it travels into the docked Upload tab (`MatrixOutputDeployPopup.test.tsx`).
 - **Read the selected board through the resolver, never by `profileId`.**
@@ -469,6 +479,16 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   `facts.levelShifterPartId`, and `outputDataDirect` routes pin, 330 Ω resistor,
   DIN. The connection rows, BOM, plan sentences and shared-net callout read the
   same facts, so none of them names a chip the sheet does not draw.
+  A board whose own 5 V buffers drive its LED outputs lists those pads in
+  `PhysicalBoardProfile.levelShiftedOutputs` (QuinLED Dig-Uno and Dig-Quad,
+  Sparkle Motion and Sparkle Motion Mini). When every LED output sits on one
+  (`outputNeedsLevelShifter`), the manifest fits no shifter and `dataLine`
+  says the board shifts it. One output off those pads keeps the chip for all
+  of them, so each output still has one channel on the sheet.
+  The shifter's output lanes share a corridor ending at
+  `LS_OUTPUT_CORRIDOR_MAX_X`, short of the resistor column; past eight
+  outputs `levelShifterOutputX(index, count)` narrows the 13-unit spacing to
+  fit, so pass the output count.
 - **Data link part (experimental):** `dataLinkPartId` is a physical-route fact only; firmware is identical. The manifest item records it, and `itemLayouts`, `buildConnectionRows` and `buildBomRows` read the part's `pixelDataExtender` block (`dataLinkSpec(props)`) for every figure and string: no id or vendor string lives in code. An unknown part reads as Direct. `findPixelDataExtenderErrors` blocks clocked and HUB75 outputs, and `isPropertyEnabled` keeps the field editable while it names the extender so the choice can be undone. Contract: [long data runs](../../architecture/hardware-model.md#long-data-runs).
 
 ## Hardware workbench

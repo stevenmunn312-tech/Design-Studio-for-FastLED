@@ -1,5 +1,6 @@
 // The Hardware workspace's parts shelf: every part it offers, grouped by
 // shelf, with whether the board can take one more and why not.
+import { wifiRadioUsedIn } from '../../build/wifiRadio'
 import { assignHardwarePartPins } from '../../build/pins/i2cPinAssignment'
 import { assignPartPins } from '../../build/parts/partPinAssignment'
 import { partById, partRenderSrc } from '../../build/parts/partCatalogue'
@@ -134,6 +135,7 @@ export function hardwareShelfCategories({
           selectedFqbn,
           nodes,
           stereoVuFixture.pinRequests ?? [],
+          { wifiRadio: wifiRadioUsedIn(nodes) },
         )
         return assigned.ok ? null : assigned.reason
       })()

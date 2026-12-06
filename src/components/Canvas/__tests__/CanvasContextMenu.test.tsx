@@ -343,4 +343,31 @@ describe('CanvasContextMenu — drag-to-empty picker', () => {
     expect(getByRole('button', { name: 'Tidy Graph' }).hasAttribute('disabled')).toBe(true)
     expect(getByRole('button', { name: 'Paste' }).hasAttribute('disabled')).toBe(false)
   })
+
+  it('searches node types and descriptions, and adds the best match on Enter', () => {
+    seedEmptyGraphWithClipboard()
+    const onClose = vi.fn()
+    const view = render(
+      <CanvasContextMenu
+        x={0} y={0} flowPosition={{ x: 100, y: 100 }}
+        startInPicker
+        onClose={onClose}
+      />
+    )
+    const search = view.getByRole('textbox', { name: 'Search nodes' })
+    expect(document.activeElement).toBe(search)
+
+    // "solidcolor" is the type, not the label ("Solid Color").
+    fireEvent.change(search, { target: { value: 'solidcolor' } })
+    const solid = NODE_LIBRARY.find((n) => n.type === 'SolidColor')!
+    expect(view.getByRole('button', { name: solid.label })).toBeTruthy()
+
+    // The arrow keys walk from the field into the list.
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(document.activeElement?.textContent).toBe(solid.label)
+
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(useGraphStore.getState().nodes.some((node) => node.data.nodeType === 'SolidColor')).toBe(true)
+    expect(onClose).toHaveBeenCalled()
+  })
 })

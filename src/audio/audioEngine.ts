@@ -7,7 +7,9 @@ import {
   MIC_SAMPLE_RATE,
   MIC_SPECTRUM_BARS,
 } from './micAnalysis'
-import { levelsFromSampleChannels } from './stereoLevels'
+import { foldBeat, hopPlanes, type BeatFold } from './hopAssembler'
+import { openHopTap, type HopTap } from './hopTap'
+import { levelsFromSampleChannels, type StereoLevels } from './stereoLevels'
 import type { PitchSignal, SongStructureSignal, VibeSignal } from '../state/evaluator/types'
 
 const FFT_SIZE = MIC_FFT_SIZE
@@ -89,6 +91,17 @@ export class AudioEngine {
   private listeners = new Set<(data: AudioData) => void>()
   private rafId = 0
   private lifecycleVersion = 0
+  // Contiguous 512-sample hops from an AudioWorklet (hopTap.ts). While it is
+  // open every hop is analysed as it arrives and the animation frame only
+  // publishes; before it opens, or where it cannot, the frame samples the
+  // AnalyserNodes itself.
+  private hopTap: HopTap | null = null
+  private pending: {
+    result: ReturnType<FastLedAudioAnalyzer['process']>
+    levels: StereoLevels
+    fold: BeatFold
+  } | null = null
+  private workSpectrum: number[] = []
   // Per-frame spectrum output buffers, alternating: consumers (the audio store
   // and its subscribers) dedupe on array identity, so each frame must publish
   // a *different* array object — flipping between two reused buffers gives
@@ -152,12 +165,31 @@ export class AudioEngine {
     await this.ctx.resume()
     if (version !== this.lifecycleVersion) return
     this.tick()
+    void this.attachHopTap(version)
+  }
+
+  private async attachHopTap(version: number): Promise<void> {
+    const tap = await openHopTap(this.ctx, (planar) => {
+      if (version !== this.lifecycleVersion || !this.analyzer) return
+      const { mono, left, right } = hopPlanes(planar)
+      this.analyse(mono, left, right, performance.now())
+    })
+    if (!tap) return
+    if (version !== this.lifecycleVersion || !this.micSource) {
+      tap.close()
+      return
+    }
+    this.micSource.connect(tap.input)
+    this.hopTap = tap
   }
 
   stop(): void {
     this.lifecycleVersion++
     cancelAnimationFrame(this.rafId)
     this.rafId = 0
+    this.hopTap?.close()
+    this.hopTap = null
+    this.pending = null
     this.micSource?.disconnect()
     this.analyser?.disconnect()
     this.channelSplitter?.disconnect()
@@ -215,22 +247,36 @@ export class AudioEngine {
       this.rafId = 0
       return
     }
-    const now = performance.now()
-    const sampleRate = this.ctx?.sampleRate ?? MIC_SAMPLE_RATE
+    if (!this.hopTap) {
+      this.analyser.getFloatTimeDomainData(this.timeBuf)
+      this.leftAnalyser.getFloatTimeDomainData(this.leftTimeBuf)
+      this.rightAnalyser.getFloatTimeDomainData(this.rightTimeBuf)
+      this.analyse(this.timeBuf, this.leftTimeBuf, this.rightTimeBuf, performance.now())
+    }
+    this.publish()
+  }
 
-    this.analyser.getFloatTimeDomainData(this.timeBuf)
-    this.leftAnalyser.getFloatTimeDomainData(this.leftTimeBuf)
-    this.rightAnalyser.getFloatTimeDomainData(this.rightTimeBuf)
+  /** One analysis step over one block: the hop path calls it per worklet hop,
+   *  the fallback once per animation frame. */
+  private analyse(mono: Float32Array, left: Float32Array, right: Float32Array, now: number): void {
+    if (!this.analyzer) return
+    const sampleRate = this.ctx?.sampleRate ?? MIC_SAMPLE_RATE
+    const work = this.workSpectrum
+    work.length = NUM_SPECTRUM_BARS
+    const result = this.analyzer.process(mono, sampleRate, now, this.micConfig.gain, work, this.micConfig.noiseGate)
+    const levels = levelsFromSampleChannels(left, right, this.inputChannelCount, this.micConfig.gain)
+    this.pending = { result, levels, fold: foldBeat(this.pending?.fold ?? null, result) }
+  }
+
+  private publish(): void {
+    const pending = this.pending
+    if (!pending) return
+    this.pending = null
+    const { result, levels: channelLevels, fold } = pending
     this.specFlip = 1 - this.specFlip
     const spectrum = this.specBufs[this.specFlip]
     spectrum.length = NUM_SPECTRUM_BARS
-    const result = this.analyzer.process(this.timeBuf, sampleRate, now, this.micConfig.gain, spectrum, this.micConfig.noiseGate)
-    const channelLevels = levelsFromSampleChannels(
-      this.leftTimeBuf,
-      this.rightTimeBuf,
-      this.inputChannelCount,
-      this.micConfig.gain,
-    )
+    for (let i = 0; i < NUM_SPECTRUM_BARS; i++) spectrum[i] = this.workSpectrum[i] ?? 0
 
     this.emit({
       active: true,
@@ -238,8 +284,8 @@ export class AudioEngine {
       bass: result.bass,
       mids: result.mids,
       treble: result.treble,
-      beat: result.beat,
-      beatConfidence: result.beatConfidence,
+      beat: fold.beat,
+      beatConfidence: fold.beatConfidence,
       bpm: result.bpm,
       spectrum,
       detectorSpectrum: spectrum,

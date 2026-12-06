@@ -132,7 +132,7 @@ for (const target of targets) {
     }
     for (const field of ['volts', 'amps', 'watts']) {
       assert.ok(loop.includes(`n_mon219_${field}`), `${name}: OLED ${field}`)
-      assert.ok(loop.includes(`(double)(n_mon226_${field}), 2,`), `${name}: custom screen ${field}`)
+      assert.ok(loop.includes(`(double)(n_mon226_${field}),`), `${name}: custom screen ${field}`)
     }
     assert.ok(loop.includes('_cdSetText(_cd_power_screen['), `${name}: custom screen updates`)
 

@@ -19,6 +19,7 @@ import { animSecondsCpp } from './player/masterSpeedCpp'
 import { MAP_FLOAT_CPP, SCALAR_CONTROL_NODES, scalarControlCpp, scalarControlInputDefaults, scalarControlInputType, type ControlDataType } from './scalarControlCpp'
 import { COLOR_CONTROL_NODES, colorControlCpp } from './colorControlCpp'
 import { TIMED_CONTROL_NODES, timedControlCpp } from './signalControlCpp'
+import { GRAPH_CONTROL_NODES, graphControlCpp } from './graphControlNodesCpp'
 import { RTC_CONTROL_OUTPUTS, rtcControlEmission, rtcDateTimeSymbol, rtcTimeSource } from './peripherals/rtcInputCpp'
 import { RTC_CPP_FORWARD } from './peripherals/rtcCpp'
 import { boardTakesWirePins, WIRE_BEGIN_DEFAULT_CPP } from './peripherals/wireBeginCpp'
@@ -88,8 +89,12 @@ export function createControlGraph(nodes: StudioNode[], edges: StudioEdge[], sam
     if (!node) return fail(`Control graph: missing source ${nodeId}.`)
     const color = Object.hasOwn(COLOR_CONTROL_NODES, node.data.nodeType) ? COLOR_CONTROL_NODES[node.data.nodeType] : undefined
     const scalar = !color && Object.hasOwn(SCALAR_CONTROL_NODES, node.data.nodeType) ? SCALAR_CONTROL_NODES[node.data.nodeType] : undefined
-    const timed = !color && !scalar && Object.hasOwn(TIMED_CONTROL_NODES, node.data.nodeType)
-      ? TIMED_CONTROL_NODES[node.data.nodeType] : undefined
+    // Timed nodes and the stateful math nodes take their inputs the same way:
+    // a C++ expression per port, an unwired one its property's value.
+    const timed = color || scalar ? undefined
+      : Object.hasOwn(TIMED_CONTROL_NODES, node.data.nodeType) ? TIMED_CONTROL_NODES[node.data.nodeType]
+      : Object.hasOwn(GRAPH_CONTROL_NODES, node.data.nodeType) ? GRAPH_CONTROL_NODES[node.data.nodeType]
+      : undefined
     const rtc = node.data.nodeType === 'RTCInput'
     const clock = node.data.nodeType === 'TimeNode'
     // A Web Remote reads the whole graph for the shared network, so it is
@@ -205,8 +210,12 @@ export function createControlGraph(nodes: StudioNode[], edges: StudioEdge[], sam
           }
           inputs[inputPort] = expression
         } else if (spec.type === 'bool') {
-          // Enabled follows its property (default on). Every other bool defaults off.
-          inputs[inputPort] = inputPort === 'enabled' && node.data.properties.enabled !== false ? 'true' : 'false'
+          // Enabled follows its property (default on). Every other bool
+          // follows its own switch (Timer's Run, Switch's Select) when it has
+          // one, else its fallback, as the preview reads it.
+          const own = node.data.properties[inputPort]
+          const on = inputPort === 'enabled' ? own !== false : own === undefined ? spec.fallback !== 0 : own === true
+          inputs[inputPort] = on ? 'true' : 'false'
         } else {
           const value = Number(node.data.properties[inputPort] ?? spec.fallback)
           if (!Number.isFinite(value)) {
@@ -266,7 +275,7 @@ export function createControlGraph(nodes: StudioNode[], edges: StudioEdge[], sam
     instructions.push({ kind: 'gpio', nodeId: node.id, emission })
     done.add(node.id)
   }
-  return { instructions, errors, resolve, input, usedSamples, wirePins: boardTakesWirePins(nodes), nodes }
+  return { instructions, errors, resolve, input, usedSamples, wirePins: boardTakesWirePins(nodes), nodes, dims: { w, h } }
 }
 
 /** Emit each producer exactly once in dependency order. Values live for the
@@ -358,10 +367,18 @@ export function controlGraphCpp(
     }
     if (instruction.kind === 'timed') {
       // Wall-clock millis and the node's own statics. Not the animation clock.
-      loop.push(...timedControlCpp(
+      const timedLines = timedControlCpp(
         instruction.nodeType, safeId(instruction.nodeId), instruction.properties,
         instruction.inputs, instruction.attackWired,
-      )!)
+      )
+      if (timedLines) { loop.push(...timedLines); continue }
+      const emitted = graphControlCpp(
+        instruction.nodeType, safeId(instruction.nodeId), instruction.properties, instruction.inputs,
+        { time: '_controlTime', width: graph.dims.w, height: graph.dims.h },
+      )!
+      loop.push(...emitted.loop)
+      emitted.helpers.forEach((helper) => helpers.add(helper))
+      needsTime ||= emitted.needsTime
       continue
     }
     const emitted = scalarControlCpp(instruction.nodeType, safeId(instruction.nodeId), instruction.properties, (port) => {

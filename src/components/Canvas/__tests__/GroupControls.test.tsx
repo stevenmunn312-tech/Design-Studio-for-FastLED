@@ -4,6 +4,7 @@ import GroupControls from '../GroupControls'
 import { useGraphStore, ROOT_GRAPH_ID } from '../../../state/graphStore'
 import { NODE_LIBRARY } from '../../../state/nodeLibrary'
 import { useUiStore } from '../../../state/uiStore'
+import { useEscapeLayer } from '../../../hooks/useEscapeLayer'
 import type { StudioNode } from '../../../state/graphStore'
 
 function node(id: string, nodeType: string, selected = false): StudioNode {
@@ -38,6 +39,28 @@ describe('GroupControls — Ctrl/Cmd+G', () => {
     render(<GroupControls />)
     fireEvent.keyDown(window, { key: 'g', ctrlKey: true })
     expect(screen.getByRole('dialog', { name: 'Create group' })).toBeTruthy()
+  })
+
+  it('does nothing behind an open dialog or menu', () => {
+    function OpenLayer() {
+      useEscapeLayer(() => {})
+      return null
+    }
+    render(<><OpenLayer /><GroupControls /></>)
+    fireEvent.keyDown(window, { key: 'g', ctrlKey: true })
+    expect(screen.queryByRole('dialog', { name: 'Create group' })).toBeNull()
+  })
+
+  it('does nothing while another workspace covers the canvas', () => {
+    const previous = useUiStore.getState().workspaceMode
+    useUiStore.setState({ workspaceMode: 'build' })
+    try {
+      render(<GroupControls />)
+      fireEvent.keyDown(window, { key: 'g', ctrlKey: true })
+      expect(screen.queryByRole('dialog', { name: 'Create group' })).toBeNull()
+    } finally {
+      useUiStore.setState({ workspaceMode: previous })
+    }
   })
 
   it('does nothing when no nodes are selected', () => {

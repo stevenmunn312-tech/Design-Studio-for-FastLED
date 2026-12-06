@@ -1202,11 +1202,18 @@ describe('validateGraph', () => {
 
     it('warns when an ESP32 ADC2 pin is used for analog input with Wi-Fi', () => {
       const result = findBoardPinCompatibility(
-        [node('pot', 'PotInput', { pin: 25 })],
+        [node('pot', 'PotInput', { pin: 25 }), node('web', 'WebRemoteInput', {})],
         'esp32:esp32:esp32',
       )
       expect(result.errors).toEqual([])
       expect(result.warnings).toEqual([expect.stringMatching(/ADC2 shares hardware with Wi-Fi/)])
+    })
+
+    it('keeps the ADC2 caveat quiet when nothing in the project turns the radio on', () => {
+      expect(findBoardPinCompatibility(
+        [node('pot', 'PotInput', { pin: 25 })],
+        'esp32:esp32:esp32',
+      )).toEqual({ errors: [], warnings: [] })
     })
 
     it('does not apply the ESP32 analogRead caveat to digital buses', () => {

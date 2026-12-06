@@ -1,3 +1,4 @@
+import { paletteBlendCpp } from '../shared/paletteLookup'
 import { usesShims } from '../shared/fastledShims'
 import { codeInputNames } from '../../state/codeInputs'
 import { nodeFormulaCpp } from '../shared/formulaLang'
@@ -31,7 +32,7 @@ export const CODE_EMITTERS: NodeEmitters = {
     // Formula Pattern has no field input; the name reads 0, as in the preview.
     ln(`      float fieldIn=0.0f; (void)fieldIn;`)
     ln(`      float _v=${formula};`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(fmod(fmod(_v,1)+1,1)*255));}}`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(fmod(fmod(_v,1)+1,1)*255), 255, ${paletteBlendCpp('position')});}}`)
   },
   Code({ node, p, ln, f, ownBuf, srcBuf, globalLines, needsT }) {
     // Paste-through: the user's FastLED loop body writes into leds[], aliased

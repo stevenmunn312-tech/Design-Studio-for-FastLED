@@ -59,6 +59,7 @@ import { sanitizePin } from '../../codegen/hardwarePins'
 import { SPI_BUS_CPP } from '../../codegen/helpers/spiBusCpp'
 import { CLOCK_TIMER_MAX_SEC } from './clockTimer'
 import { WIRED_TEXT_MAX, fontColCppName, fontCppHelper, fontCppMarker } from '../shared/fontCpp'
+import { paletteBlendCpp } from '../shared/paletteLookup'
 import { centerAxisCpp, clockCenterAxisCpp, lineAxisCpp, positionUnits, textAxisStartCpp } from './positionUnits'
 import { FLAT_PATH_ROW_CPP, SIZING_SIDE_CPP } from '../shared/stringCanvas'
 
@@ -132,7 +133,7 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     ln(`#endif`)
     ln(`  }`)
   },
-  Gauge({ node, id, p, ln, f, ownBuf, seedFrom, paletteExpr, needsT }) {
+  Gauge({ node, id, p, ln, f, ownBuf, seedFrom, paletteExpr }) {
     const ob = ownBuf()
     const style = gaugeStyle(p.gaugeStyle), dir = gaugeDirection(p.direction)
     const segments = gaugeSegments(p.segments)
@@ -144,14 +145,15 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     const arcSweep = style === 'ring' ? 360 : Math.max(1, Math.min(360, Number(p.arcSweep ?? 270)))
     const pal = paletteExpr(node.id, 'paletteIn', p)
     const A = `_gg_${id}`
-    if (hold) needsT.v = true
     ln(`  { // Gauge (${style})`)
     ln(`    ${seedFrom('base')}`)
     ln(`    float _v=constrain(${f('value', 'value', 0.6)},0.0f,1.0f);`)
     if (hold) {
-      ln(`    static float ${A}pk=0.0f,${A}ts=0.0f,${A}ls=0.0f;`)
-      ln(`    if(t<${A}ls-0.001f){ ${A}pk=_v; ${A}ts=t; } float _dt=fmaxf(0.0f,t-${A}ls); ${A}ls=t;`)
-      ln(`    if(_v>=${A}pk){ ${A}pk=_v; ${A}ts=t; } else if(t-${A}ts>${floatLit(hold)}) ${A}pk=fmaxf(_v,${A}pk-${floatLit(GAUGE_PEAK_FALL)}*_dt);`)
+      // A hardware timer, as the preview's elapsedT: whole millis(), so
+      // Master Speed and the animation clock's wrap never touch the hold.
+      ln(`    static float ${A}pk=0.0f; static uint32_t ${A}ts=0,${A}ls=0; static bool ${A}in=false; uint32_t _gn=millis();`)
+      ln(`    if(!${A}in){ ${A}pk=_v; ${A}ts=_gn; ${A}ls=_gn; ${A}in=true; } float _dt=(_gn-${A}ls)/1000.0f; ${A}ls=_gn;`)
+      ln(`    if(_v>=${A}pk){ ${A}pk=_v; ${A}ts=_gn; } else if(_gn-${A}ts>${Math.round(hold * 1000)}u) ${A}pk=fmaxf(_v,${A}pk-${floatLit(GAUGE_PEAK_FALL)}*_dt);`)
       ln(`    float _pk=${A}pk;`)
     } else ln(`    float _pk=-1.0f;`)
     ln(`    auto _cell=[&](int _ix,float _st,float _sp,float _fr,int _k,int _n){`)
@@ -160,7 +162,7 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     else ln(`      float _cv=constrain((_v-_st)/_sp,0.0f,1.0f);`)
     ln(`      bool _mk=_pk>=0.0f&&((_pk>=_st&&_pk<_st+_sp)||(_pk>=1.0f&&_st+_sp>=0.999999999f));`)
     ln(`      uint8_t _q=_mk?255:(uint8_t)fminf(255.0f,_cv*255.0f+${floatLit(GAUGE_Q_LIFT)}); if(!_q) return;`)
-    ln(`      CRGB _c=ColorFromPalette(${pal},(uint8_t)(_fr*255.0f)), _b=${ob}[_ix];`)
+    ln(`      CRGB _c=ColorFromPalette(${pal},(uint8_t)(_fr*255.0f),255,${paletteBlendCpp('amount')}), _b=${ob}[_ix];`)
     ln(`      ${ob}[_ix]=CRGB((uint8_t)(_b.r+((int)_c.r-(int)_b.r)*_q/255),(uint8_t)(_b.g+((int)_c.g-(int)_b.g)*_q/255),(uint8_t)(_b.b+((int)_c.b-(int)_b.b)*_q/255)); };`)
     if (ring) {
       ln(`    static uint16_t ${A}ix[${leds}]; static bool ${A}init=false;`)
@@ -728,7 +730,7 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     ln(`      float _tn=(_x*_co+_y*_si-_pmin)/_rng;`)
     // The scroll phase grows without bound and repeat passes 1, so the
     // position wraps before the byte cast, as samplePalette wraps it.
-    ln(`      float _pp=_tn*${repeat}${scroll}; ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)((_pp-floorf(_pp))*255));}}`)
+    ln(`      float _pp=_tn*${repeat}${scroll}; ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)((_pp-floorf(_pp))*255),255,${paletteBlendCpp('position')});}}`)
   },
   PolarGradient({ node, id, p, ln, f, ownBuf, paletteExpr, needsT, needsAtan16 }) {
     const ob = ownBuf()
@@ -744,7 +746,7 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     for (const line of polarFrameCpp('_ao', spinPh, scrollPh, '_rp', '_mx')) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of POLAR_PIXEL_CPP) ln(`      ${line}`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_pgIdx);}}`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_pgIdx,255,${paletteBlendCpp('position')});}}`)
   },
   Image({ node, id, p, ln, f, ownBuf }) {
     const ob = ownBuf()

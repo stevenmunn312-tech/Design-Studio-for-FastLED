@@ -48,6 +48,7 @@ import { playerControlActionRepeats, playerControlActionPortsFor } from '../../s
 import { clamp01, DEFAULT_W, DEFAULT_H, buildFrame, blankFrame, cloneFrame, sampleFrameScaled } from '../../state/evaluator/frames'
 import { seededRandom, seededRngState, normalizedSeed } from '../../state/evaluator/random'
 import { dissolveRank, dissolveThreshold } from './dissolveHash'
+import { transitionT } from './transitionT'
 import {
   blankPlayerControls,
   playerControlsState,
@@ -1129,6 +1130,9 @@ function evalPatternShow(
     st.lastBeat = beat
   }
   const cur = st.base.index
+  // The 60 Hz frames this pass covers, so a time-based follower moves as far
+  // at any preview rate as the sketch does at its own (none after a seek back).
+  const passFrames = Math.max(0, t - (st.lastTime ?? t)) * 60
   // The firmware reads the same mean band energy; no audio leaves it neutral.
   if (o.audioEnergy !== null) pacingEnergyStep(st.paceEnergy, o.audioEnergy, (t - (st.lastTime ?? t)) * 1000)
 
@@ -1204,6 +1208,10 @@ function evalPatternShow(
     }
   }
 
+  // The frames the patterns drew. They are each pattern's own output, which
+  // its node preview shows and a stateful pattern may keep, so the overlay
+  // and fade below never write into one.
+  const drawn: Frame[] = []
   const renderAt = (index: number): Frame => {
     const gid = ids[index]
     if (!gid) return blankFrame(W, H)
@@ -1220,6 +1228,7 @@ function evalPatternShow(
       inputs: st.roles,
     }
     const frame = render(gid)
+    drawn.push(frame)
     if (st.entryClear === gid) st.entryClear = null
     return frame
   }
@@ -1246,6 +1255,11 @@ function evalPatternShow(
     frame = renderAt(cur)
   }
   patternEntryDirective = null
+  let ownFrame = !drawn.includes(frame)
+  const writable = (): Frame => {
+    if (!ownFrame) { frame = cloneFrame(frame); ownFrame = true }
+    return frame
+  }
 
   st.lastTime = t
 
@@ -1254,8 +1268,9 @@ function evalPatternShow(
   if (o.particles && st.burst != null) {
     const ov = renderParticleBurst(st.burst.t, t * 1000, o.particleIntensity, st.burst.style, st.burst.color, W, H)
     if (ov) {
+      const out = writable()
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const s = ov[y][x], px = frame[y][x]
+        const s = ov[y][x], px = out[y][x]
         px.r = Math.min(255, px.r + s.r); px.g = Math.min(255, px.g + s.g); px.b = Math.min(255, px.b + s.b)
       }
     }
@@ -1266,13 +1281,13 @@ function evalPatternShow(
   // it. Crossing from a listening pattern to one that does not fades the
   // factor with the transition. The firmware scales `leds` the same way.
   if (o.audioEnergy !== null) {
-    st.audioFade = silenceFadeStep(st.audioFade, silenceFadeTarget(o.audioEnergy))
+    st.audioFade = silenceFadeStep(st.audioFade, silenceFadeTarget(o.audioEnergy), passFrames)
     const fadeOf = (gid: string) => (o.audioReactive(gid) ? st.audioFade : 1)
     const fade = transitionProgress === null
       ? fadeOf(ids[cur])
       : fadeOf(ids[cur]) + (fadeOf(ids[st.next.index]) - fadeOf(ids[cur])) * transitionProgress
     if (fade < 1) {
-      for (const row of frame) for (const px of row) {
+      for (const row of writable()) for (const px of row) {
         px.r = Math.round(px.r * fade); px.g = Math.round(px.g * fade); px.b = Math.round(px.b * fade)
       }
     }
@@ -1339,7 +1354,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
   Transition({ input, num, W, H }, id, props) {
     const fa = input(id, 'a', null) as Frame | null
     const fb = input(id, 'b', null) as Frame | null
-    const tt = num(id, 't', props, 't', 0.5)
+    const tt = transitionT(num(id, 't', props, 't', 0.5))
     const ca = fa ?? blankFrame(W, H)
     const cb = fb ?? blankFrame(W, H)
     return {

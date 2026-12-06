@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { rootGraphEdges, rootGraphNodes, useGraphStore } from '../../../state/graphStore'
 import { nodeDisplayLabel } from '../../../state/nodeLibrary'
-import { buildGraphDiagnostics } from '../../../utils/validateGraph'
+import { boardFqbnTargets, buildBoardDiagnostics } from '../../../utils/multiBoardValidation'
+import { useProjectStore } from '../../../state/projectStore'
 import { debugProfileFor, debugTargetOf } from '../../../state/debug/debugProfiles'
 import { debugContextFor, type MeterStep } from '../../../state/debug/debugProfile'
 import { isolatedFor, readingsFor, useDebugSessionStore } from '../../../state/debug/debugSessionStore'
@@ -160,9 +161,22 @@ export default function DebugNodeBody({ nodeId }: { nodeId: string }) {
   const target = debugTargetOf(nodeId, rootNodes, rootEdges)
   const profile = target ? debugProfileFor(target) : undefined
   const ctx = useMemo(() => (target ? debugContextFor(target, rootNodes) : null), [target, rootNodes])
+  // The same checks the Checks drawer runs on the root graph: each board's
+  // partition against its own FQBN. With no FQBN every board-pin and
+  // board-compatibility check was skipped, so a part on a pin its board cannot
+  // drive looked clean here.
+  const selectedFqbn = useUploadStore((s) => s.selectedFqbn)
+  const activeBoardId = useUiStore((s) => s.activeBoardId)
+  const uploadTargets = useProjectStore((state) =>
+    state.projects.find((project) => project.id === state.currentProjectId)?.uploadTargets)
   const projectChecks = useMemo(() => (target
-    ? buildGraphDiagnostics(rootNodes, rootEdges).filter((entry) => entry.nodeIds?.includes(target.id))
-    : []), [target, rootNodes, rootEdges])
+    ? buildBoardDiagnostics(rootNodes, rootEdges, {
+      targets: boardFqbnTargets(rootNodes, uploadTargets, activeBoardId, selectedFqbn),
+      defaultFqbn: selectedFqbn,
+      target: 'matrix',
+      capabilityNodes: rootNodes,
+    }).filter((entry) => entry.nodeIds?.includes(target.id))
+    : []), [target, rootNodes, rootEdges, uploadTargets, activeBoardId, selectedFqbn])
 
   if (!target || !profile || !ctx) {
     return (

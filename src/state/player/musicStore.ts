@@ -4,6 +4,7 @@ import { generateShow } from '../../codegen/performanceGenerator'
 import { alignSectionsToMusic, songGrid } from '../../audio/songStructure'
 import type { PerformanceOptions } from '../../codegen/performanceGenerator'
 import { useGraphStore } from '../graphStore'
+import { useUiStore } from '../uiStore'
 import { wiredPatternCollection, wiredTransitionStyles } from '../patterns/patternCollectionWiring'
 import {
   effectiveLocks, locksForEventChanges, normalizeLocks, regenerateKeepingLocks, type ShowLock,
@@ -135,7 +136,15 @@ function persistedEntries(entries: MusicEntry[]): PersistedMusicEntry[] {
 /** Appends entries, keeps their audio and starts analysing them. */
 function addEntries(newEntries: MusicEntry[], options: Partial<PerformanceOptions>) {
   useMusicStore.setState(s => ({ entries: [...s.entries, ...newEntries] }))
-  for (const entry of newEntries) void saveMusicFile(entry.id, entry.file)
+  for (const entry of newEntries) {
+    void saveMusicFile(entry.id, entry.file).then((stored) => {
+      if (stored) return
+      useUiStore.getState().setStatus(
+        `${entry.file.name} plays now, but this browser could not keep it (storage full or unavailable): add it again after a reload.`,
+        'error',
+      )
+    })
+  }
   // Dropping a song *is* the request to analyse it, so there is no second
   // step to remember. A run already in flight picks these up next pass.
   void useMusicStore.getState().analyzeAll(options)

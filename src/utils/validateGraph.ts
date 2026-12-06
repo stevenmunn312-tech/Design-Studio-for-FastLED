@@ -36,7 +36,7 @@ import { boardGpioInfo } from '../state/upload/uploadStore'
 import { boardPinTable } from '../build/boards/boardPinPolicy'
 import { capabilityLabel, MAX_PIN_NUMBER, pinSupports } from '../build/boards/boardGpio'
 import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
-import { collectPinUses } from '../build/hardwareManifest'
+import { collectPinUses, type HardwarePinUse } from '../build/hardwareManifest'
 import { boardSparePins } from '../build/parts/partPinAssignment'
 import { browserThumbnailIssues } from './browserThumbnails'
 import { formatIpv4, parseIpv4 } from './ipv4'
@@ -69,12 +69,13 @@ import { engineFrameOutputs, musicPlayerHasMusic, musicPlayerSource, resolveBuil
 import {
   findPinCollisions, findI2cAddressCollisions, pinCollisionMessage,
   pinCollisionTitle, pinCollisionFix, addressCollisionMessage,
-  busAssignmentFor, formatI2cAddress, i2cAddressFor,
+  busAssignmentFor, formatI2cAddress, i2cAddressFor, type AddressCollision,
 } from '../build/pins/busTopology'
 import { boardPinVerdict, fqbnHasFiveVoltLogic, selectedBoardResolution, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
-import { integratedPinsFor } from '../build/boards/integratedBoardHardware'
+import { integratedPinsFor, integratedSdSlotForBoard } from '../build/boards/integratedBoardHardware'
 import type { PhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { recommendedSupplyCurrentMa } from '../build/power/powerSupplySizing'
+import { advisoryRamBudget, type AdvisoryRamBudget } from '../build/ramBudgets'
 import { boardFamily, defaultPowerCapMa, ledLoads, supplyCoverage, supplySegments, undersizedSegments, type SupplyCoverage } from '../build/power/powerCap'
 import { converterRoles, powerConverterModuleFor } from '../state/peripherals/powerConverter'
 import type { BuildTargetFamily } from '../build/buildProfile'
@@ -122,6 +123,7 @@ import {
   RADIO_ACCESS_CODE_MAX, RADIO_ACCESS_CODE_MIN, RADIO_CARD_PLAYLIST,
 } from '../state/player/radioStations'
 import { BOARD_LINK_OUT_NODE_TYPE, isBoardLinkNodeType, outputPortDataType } from '../build/boardLinks'
+import { wifiRadioUsedIn } from '../build/wifiRadio'
 import { WEB_REMOTE_NODE_TYPE, normalizeWebRemoteControls } from '../state/peripherals/webRemote'
 import { fqbnHasWifi, fqbnServesWebRemote } from '../state/peripherals/networkCapability'
 import { particleMode, particlePoolSize } from '../nodes/simulations/particleModes'
@@ -132,6 +134,7 @@ import {
   adcChannelIssues, adcChannelUses, adcExpanderChip, adcRailIssues, type AdcChannelIssueId, type AdcRailIssue,
 } from '../state/peripherals/adcExpander'
 import { isPartPinRef } from '../build/parts/partReferences'
+import { partI2cAddressFacts } from '../build/parts/partI2cAddress'
 import {
   SEGMENT_I2C_ADDRESSES, formatSegmentI2cAddress, segmentControllerFor, segmentControllerIsI2c, segmentI2cAddress,
 } from '../state/displays/segmentDisplay'
@@ -1106,11 +1109,32 @@ function boardLinkRadioBytes(nodes: readonly StudioNode[]): number {
   return onWifi ? 0 : BOARD_LINK_WIFI_DRIVER_RAM_BYTES
 }
 
-// A conservative "worth a heads-up" threshold for boards whose exact profile
-// does not declare a usable design-allocation budget. This remains advisory:
-// only a selected board's declared budget can turn the estimate into a hard
-// pre-build verdict.
-export const INTERNAL_RAM_WARN_BYTES = 40_000
+/**
+ * The "worth a heads-up" figure for a board whose exact profile declares no
+ * design-allocation budget: a known chip's share of its own SRAM, else a flat
+ * 40,000 bytes (`advisoryRamBudget`). Advisory only: only a selected board's
+ * declared budget turns the estimate into a hard pre-build verdict. Null when
+ * the board has a declared budget, which `findFirmwareRamBudgetIssue` judges.
+ */
+export function advisoryRamBudgetFor(nodes: StudioNode[], selectedFqbn = ''): AdvisoryRamBudget | null {
+  const profile = selectedBoardProfile(nodes)
+  if (profile?.internalRamBudgetBytes !== undefined) return null
+  return advisoryRamBudget([selectedFqbn, ...(profile?.compatibleFqbns ?? [])].filter(Boolean))
+}
+
+/** "~2,048 bytes" below 10 KB, where kilobytes round a small chip's whole RAM away; "~38 KB" above. */
+function ramAmount(bytes: number): string {
+  return bytes < 10 * 1024 ? `~${Math.round(bytes).toLocaleString('en-US')} bytes` : `~${Math.round(bytes / 1024)} KB`
+}
+
+/** The advisory warning's sentence, or null when the estimate is within it. */
+function advisoryRamMessage(nodes: StudioNode[], selectedFqbn: string, internalBytes: number): string | null {
+  const budget = advisoryRamBudgetFor(nodes, selectedFqbn)
+  if (!budget || internalBytes <= budget.bytes) return null
+  return budget.sram
+    ? `LED and display allocations need ${ramAmount(internalBytes)} of internal RAM, and this board's ${budget.sram.chip} has ${ramAmount(budget.sram.bytes)} in all, which the core and the sketch share`
+    : `LED and display allocations need ${ramAmount(internalBytes)} of internal RAM before other framework and network overhead, which is large for many boards`
+}
 
 /** Internal-only categories, kept separate so an over-budget verdict can tell
  * the user which part of the design is worth shrinking first. */
@@ -1214,6 +1238,64 @@ function i2cDevices(nodes: StudioNode[]) {
         use.nodeId === node.id && busAssignmentFor(use.nodeType, use.propertyKey).kind === 'i2c'),
     }))
     .filter((device) => device.uses.length > 0)
+}
+
+/** The addresses the devices on one SDA/SCL pair answer to, each device's own counted once. */
+function i2cBusAddresses(nodes: StudioNode[], sda: number, scl: number, except?: string): Set<number> {
+  const role = (use: HardwarePinUse) => (use.bus ?? busAssignmentFor(use.nodeType, use.propertyKey)).role
+  const used = new Set<number>()
+  for (const device of i2cDevices(nodes)) {
+    if (device.nodeId === except) continue
+    if (device.uses.find((use) => role(use) === 'sda')?.pin !== sda) continue
+    if (device.uses.find((use) => role(use) === 'scl')?.pin !== scl) continue
+    const address = i2cAddressFor(device.nodeType, device.props)
+    if (address !== null) used.add(address)
+  }
+  return used
+}
+
+/**
+ * One device in an address clash that its own straps can move to an address
+ * nothing on the bus answers to, and that address. Later devices are moved
+ * before the first, which is usually the one the rest were wired around.
+ */
+function freeStrapAddress(nodes: StudioNode[], collision: AddressCollision): { nodeId: string; address: string } | null {
+  const used = i2cBusAddresses(nodes, collision.sda, collision.scl)
+  const ids = [...new Set(collision.uses.map((use) => use.nodeId))]
+  for (const nodeId of [...ids.slice(1), ids[0]]) {
+    const node = nodes.find((entry) => entry.id === nodeId)
+    if (!node) continue
+    const props = node.data.properties as Record<string, unknown>
+    const facts = partI2cAddressFacts(node.data.nodeType, props.partId)
+    for (const candidate of facts?.addresses ?? []) {
+      if (used.has(candidate)) continue
+      const address = formatI2cAddress(candidate)
+      // Only an address the part's own resolver reads back is offered.
+      if (i2cAddressFor(node.data.nodeType, { ...props, i2cAddress: address }) !== candidate) continue
+      return { nodeId, address }
+    }
+  }
+  return null
+}
+
+/**
+ * Whether `address` is still a strap position `nodeId`'s part offers and no
+ * other device on its bus answers to: the re-check the Graph Health repair
+ * makes before it writes, since the card may be older than the graph.
+ */
+export function i2cStrapAddressAvailable(nodes: StudioNode[], nodeId: string, address: string): boolean {
+  const node = nodes.find((entry) => entry.id === nodeId)
+  if (!node) return false
+  const props = node.data.properties as Record<string, unknown>
+  const value = i2cAddressFor(node.data.nodeType, { ...props, i2cAddress: address })
+  if (value === null || value === i2cAddressFor(node.data.nodeType, props)) return false
+  if (!partI2cAddressFacts(node.data.nodeType, props.partId)?.addresses.includes(value)) return false
+  const device = i2cDevices(nodes).find((entry) => entry.nodeId === nodeId)
+  const role = (use: HardwarePinUse) => (use.bus ?? busAssignmentFor(use.nodeType, use.propertyKey)).role
+  const sda = device?.uses.find((use) => role(use) === 'sda')?.pin
+  const scl = device?.uses.find((use) => role(use) === 'scl')?.pin
+  if (sda === undefined || scl === undefined) return false
+  return !i2cBusAddresses(nodes, sda, scl, nodeId).has(value)
 }
 
 /**
@@ -1337,9 +1419,49 @@ function endSentence(text = ''): string {
  * asks before every other rule, asked here rather than answered a second way.
  */
 export function findExactBoardPinIssues(nodes: StudioNode[]): BoardPinCompatibility {
+  return pinFindingMessages(exactBoardPinFindings(nodes))
+}
+
+/**
+ * One pin check's verdict on one pin use, with the use it is about.
+ *
+ * The cards and repairs are built from these fields, never by matching a
+ * part's label against the start of the message: two parts whose labels share
+ * a prefix ("Button" and "Button 2") made "Move to a free pin" move the wrong
+ * one.
+ */
+export interface BoardPinFinding {
+  message: string
+  nodeId: string
+  propertyKey: string
+  pin: number
+  /** The pin is the board's own SDA/SCL default or another pin the board, not the part, owns. */
+  boardDefault: boolean
+}
+
+export interface BoardPinFindings {
+  errors: BoardPinFinding[]
+  warnings: BoardPinFinding[]
+}
+
+function pinFindingMessages(findings: BoardPinFindings): BoardPinCompatibility {
+  return {
+    errors: findings.errors.map((finding) => finding.message),
+    warnings: findings.warnings.map((finding) => finding.message),
+  }
+}
+
+function pinFinding(use: HardwarePinUse, message: string): BoardPinFinding {
+  return { message, nodeId: use.nodeId, propertyKey: use.propertyKey, pin: use.pin, boardDefault: use.boardDefault === true }
+}
+
+const byMessage = (a: BoardPinFinding, b: BoardPinFinding) => (a.message < b.message ? -1 : a.message > b.message ? 1 : 0)
+
+/** `findExactBoardPinIssues`, with the pin use each finding is about. */
+export function exactBoardPinFindings(nodes: StudioNode[]): BoardPinFindings {
   const profile = selectedBoardProfile(nodes)
-  const errors: string[] = []
-  const warnings: string[] = []
+  const errors: BoardPinFinding[] = []
+  const warnings: BoardPinFinding[] = []
   if (!profile?.pinSafety) return { errors, warnings }
   const isOwnFittedPin = ownFittedPinTest(nodes, profile.id)
   const uses = collectPinUses(nodes)
@@ -1355,9 +1477,9 @@ export function findExactBoardPinIssues(nodes: StudioNode[]): BoardPinCompatibil
     if (isOwnFittedPin(use.nodeId, use.propertyKey, use.pin)) continue
     const verdict = boardPinVerdict(profile, use.pin)
     if (verdict.standing === 'reserved') {
-      errors.push(`${use.label} uses pin ${use.pin}, which isn't available on a ${profile.label}: ${full ? endSentence(verdict.reason) + full : verdict.reason}`)
+      errors.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which isn't available on a ${profile.label}: ${full ? endSentence(verdict.reason) + full : verdict.reason}`))
     } else if (verdict.standing === 'caution') {
-      warnings.push(`${use.label} uses pin ${use.pin} on a ${profile.label}: ${verdict.reason}`)
+      warnings.push(pinFinding(use, `${use.label} uses pin ${use.pin} on a ${profile.label}: ${verdict.reason}`))
     }
   }
   return { errors, warnings }
@@ -1385,14 +1507,21 @@ function ownFittedPinTest(nodes: StudioNode[], profileId: string | undefined) {
 }
 
 export function findBoardPinCompatibility(nodes: StudioNode[], selectedFqbn: string): BoardPinCompatibility {
+  return pinFindingMessages(boardPinCompatibilityFindings(nodes, selectedFqbn))
+}
+
+/** `findBoardPinCompatibility`, with the pin use each finding is about. */
+export function boardPinCompatibilityFindings(nodes: StudioNode[], selectedFqbn: string): BoardPinFindings {
   const profile = selectedBoardProfile(nodes)
   const gpio = profile
     ? boardPinTable(profile, selectedFqbn)
     : (selectedFqbn ? boardGpioInfo(selectedFqbn) : undefined)
   if (!gpio) return { errors: [], warnings: [] }
-  const errors: string[] = []
-  const warnings: string[] = []
+  const errors: BoardPinFinding[] = []
+  const warnings: BoardPinFinding[] = []
   const isOwnFittedPin = ownFittedPinTest(nodes, profile?.id)
+  // An ADC2 pin is only a problem for an analog read while the radio is up.
+  const radio = wifiRadioUsedIn(nodes)
   for (const use of collectPinUses(nodes)) {
     if (!isValidPinNumber(use.pin) || !use.requirement) continue
     if (isOwnFittedPin(use.nodeId, use.propertyKey, use.pin)) continue
@@ -1409,27 +1538,29 @@ export function findBoardPinCompatibility(nodes: StudioNode[], selectedFqbn: str
       && !boardGpioInfo(selectedFqbn)?.caution.some((pin) => pin.pin === use.pin)) continue
     const unavailable = gpio.caution.find((pin) => pin.pin === use.pin)
     if (unavailable) {
-      errors.push(`${use.label} uses pin ${use.pin}, which is unavailable on the selected board: ${unavailable.note}`)
+      errors.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which is unavailable on the selected board: ${unavailable.note}`))
       continue
     }
     const pin = gpio.recommended.find((candidate) => candidate.pin === use.pin)
     if (!pin) {
-      errors.push(`${use.label} uses pin ${use.pin}, which isn't listed as a usable pin on the selected board`)
+      errors.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which isn't listed as a usable pin on the selected board`))
       continue
     }
     if (!pinSupports(pin, use.requirement.capability)) {
-      errors.push(`${use.label} uses pin ${use.pin}, which doesn't support ${capabilityLabel(use.requirement.capability)} on the selected board`)
+      errors.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which doesn't support ${capabilityLabel(use.requirement.capability)} on the selected board`))
       continue
     }
     if (use.requirement.pullup && !pinSupports(pin, 'pullup')) {
-      errors.push(`${use.label} uses pin ${use.pin}, which has no internal pull-up on the selected board`)
+      errors.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which has no internal pull-up on the selected board`))
       continue
     }
-    const warning = pinWarningForCapability(pin, use.requirement.capability)
-    if (warning) warnings.push(`${use.label} uses pin ${use.pin}: ${warning}`)
+    const warning = pinWarningForCapability(pin, use.requirement.capability, { wifiRadio: radio })
+    if (warning) warnings.push(pinFinding(use, `${use.label} uses pin ${use.pin}: ${warning}`))
   }
-  return { errors: errors.sort(), warnings: warnings.sort() }
+  return { errors: errors.sort(byMessage), warnings: warnings.sort(byMessage) }
 }
+
+export { wifiRadioUsedIn }
 
 export function findMatrixLayoutErrors(nodes: StudioNode[]): string[] {
   return nodes.filter((node) => node.data.nodeType === 'MatrixOutput').flatMap((output, index) => {
@@ -1944,6 +2075,7 @@ export function findDeployBlockingErrors(
     ...findEthernetErrors(nodes, selectedFqbn),
     ...findWebRemoteErrors(nodes, selectedFqbn),
     ...findI2cBusErrors(nodes),
+    ...findSpiBusErrors(nodes, edges),
     ...findStepValueErrors(nodes),
     ...findAudioChainErrors(nodes),
     ...findPowerAmplifierFeedErrors(nodes, edges),
@@ -2006,6 +2138,7 @@ export type GraphDiagnosticAction =
   | 'set-power-cap'
   | 'add-power-supply'
   | 'dismiss-supply-prompt'
+  | 'set-i2c-address'
 
 /**
  * Everything a repairing action needs to perform what it names.
@@ -2063,6 +2196,8 @@ export type GraphRepair =
   | { kind: 'add-power-supply'; boardId?: string }
   /** Hide the "which supply" prompt for this project. */
   | { kind: 'dismiss-supply-prompt' }
+  /** A strap address the part offers that nothing else on its I2C bus answers to. */
+  | { kind: 'set-i2c-address'; nodeId: string; address: string }
 
 /** One button on a card: what it names, and the repair it performs. */
 export interface GraphDiagnosticFix {
@@ -3202,6 +3337,16 @@ const COLLECTED_PATTERN_RULES: readonly {
       + 'A show or Music Player draws each collected pattern on its own and keeps only its frame, so the fixture would be sent nothing on the board.',
     fix: 'Move the DMX Fixture out of the pattern onto the main canvas, or take the pattern out of the collection.',
   },
+  {
+    // The show generator refuses it too (`buildPattern`), since its listener
+    // starts in a setup() a collected pattern never runs; this says so first.
+    id: 'ddp-input',
+    has: (flat) => flat.nodes.some((node) => node.data.nodeType === 'DdpInput'),
+    title: 'DDP Input cannot listen from inside a collected pattern',
+    message: (subject, one) => `${subject} ${one ? 'holds' : 'hold'} a DDP Input. `
+      + 'A show or Music Player draws each collected pattern on its own and never starts its network listener, so it would receive nothing on the board.',
+    fix: 'Use DDP Input in a normal sketch, or take the pattern out of the collection.',
+  },
 ]
 
 /** Only a wired collection counts, as only that one is compiled. */
@@ -3948,6 +4093,77 @@ function adcRailValidationIssues(nodes: StudioNode[], fqbn: string): GraphDiagno
 
 export function findI2cBusErrors(nodes: StudioNode[]): string[] {
   return i2cBusValidationIssues(nodes).map(validationIssueMessage)
+}
+
+/**
+ * Parts on the board's SPI host whose clock and data pins disagree.
+ *
+ * The sketch drives every SPI client through the one `SPI` object
+ * (`codegen/helpers/spiBusCpp.ts`): the first to start it sets SCK and MOSI,
+ * and a later client can add only a MISO. A colour panel and an SD card on
+ * two pin sets both pass the pin checks and then one of them is deaf: the
+ * card does not mount, or the panel stays dark. Its own chip select is each
+ * part's; the clock and data lines have to be shared.
+ *
+ * The clients: every colour panel on SPI (a parallel panel and an XPT2046 on
+ * lines of its own are bit-banged, not on the host), and the SD card when the
+ * build mounts it (a player or show build, or SD Video). The Ethernet module
+ * shares the host only on a one-host chip, and has its own rule there.
+ */
+function spiBusValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+  const pin = (value: unknown) => (typeof value === 'number' && isValidPinNumber(value) ? value : null)
+  const clients: { node: StudioNode; sck: number; mosi: number }[] = []
+  for (const panel of nodes.filter((node) => node.data.nodeType === 'TransportDisplay')) {
+    const props = panel.data.properties as Record<string, unknown>
+    if (tftTransportForProps(props) !== 'spi') continue
+    const sck = pin(props.sckPin)
+    const mosi = pin(props.mosiPin)
+    if (sck !== null && mosi !== null) clients.push({ node: panel, sck, mosi })
+  }
+  const cardMounted = resolveBuildMode(nodes, edges).mode !== 'sketch'
+    || nodes.some((node) => node.data.nodeType === 'SDVideo')
+  const card = cardMounted ? nodes.find((node) => node.data.nodeType === 'SDCard') : undefined
+  if (card) {
+    const props = card.data.properties as Record<string, unknown>
+    const sck = pin(props.sdSckPin)
+    const mosi = pin(props.sdMosiPin)
+    if (sck !== null && mosi !== null) clients.push({ node: card, sck, mosi })
+  }
+  const buses = new Map<string, typeof clients>()
+  for (const client of clients) {
+    const key = `${client.sck}/${client.mosi}`
+    buses.set(key, [...(buses.get(key) ?? []), client])
+  }
+  if (buses.size < 2) return []
+  const nodeIds = clients.map((client) => client.node.id)
+  const described = [...buses.values()]
+    .map((bus) => `${bus.map((client) => nodeLabel(client.node)).join(' and ')} on SCK ${bus[0].sck} / MOSI ${bus[0].mosi}`)
+    .join('; ')
+  // A CYD's card slot and panel are soldered to the board's two buses: there
+  // are no pins to move, so the only advice is which part to leave out.
+  const profile = selectedBoardProfile(nodes)
+  const slot = profile ? integratedSdSlotForBoard(profile.id) : null
+  const cardInSlot = !!card && !!profile && integratedPinsFor('SDCard', card.data.properties as Record<string, unknown>, profile.id) !== null
+  if (slot && cardInSlot && profile) {
+    return [{
+      id: 'spi-split-bus', severity: 'error', category: 'pins',
+      title: `The ${profile.label}'s card slot and panel are on separate SPI buses`,
+      message: `The board wires its microSD slot and its panel to different SPI pins (${described}), and the generated sketch drives one SPI bus, so it cannot read the card while it draws on the panel.`,
+      fix: 'Leave out the SD Card or the TFT Display in this build. A sketch that drives the second bus is not available yet.',
+      nodeIds, nodeLabel: 'SPI bus',
+    }]
+  }
+  return [{
+    id: 'spi-split-bus', severity: 'error', category: 'pins',
+    title: 'SPI parts are on more than one bus',
+    message: `The generated sketch drives one SPI bus, which keeps the clock and data pins it starts on, but this build has ${buses.size}: ${described}.`,
+    fix: 'Put every SPI part on the same SCK and MOSI pins (and MISO, where it reads) — sharing them is correct; each part keeps its own chip select.',
+    nodeIds, nodeLabel: 'SPI bus',
+  }]
+}
+
+export function findSpiBusErrors(nodes: StudioNode[], edges: StudioEdge[]): string[] {
+  return spiBusValidationIssues(nodes, edges).map(validationIssueMessage)
 }
 
 /**
@@ -5255,14 +5471,42 @@ export function findPlayerControlMappingWarnings(nodes: StudioNode[], edges: Stu
  * Button Bank row), is left to the pin field, where the author can see which
  * row they are changing.
  */
-function movablePinRepair(nodes: StudioNode[], message: string): GraphRepair | null {
-  const use = collectPinUses(nodes).find((candidate) =>
-    message.startsWith(`${candidate.label} uses pin ${candidate.pin}`) || message.startsWith(`${candidate.label} `))
-  if (!use || use.boardDefault) return null
-  const node = nodes.find((entry) => entry.id === use.nodeId)
-  const value = (node?.data.properties as Record<string, unknown> | undefined)?.[use.propertyKey]
+function movablePinRepair(nodes: StudioNode[], finding: BoardPinFinding): GraphRepair | null {
+  if (finding.boardDefault) return null
+  const node = nodes.find((entry) => entry.id === finding.nodeId)
+  const value = (node?.data.properties as Record<string, unknown> | undefined)?.[finding.propertyKey]
   if (typeof value !== 'number') return null
-  return { kind: 'move-pin', nodeId: use.nodeId, propertyKey: use.propertyKey }
+  return { kind: 'move-pin', nodeId: finding.nodeId, propertyKey: finding.propertyKey }
+}
+
+/**
+ * Graph Health for a graph holding nodes this version cannot build: their own
+ * cards first, then every other card from the graph without them.
+ *
+ * The cards that are about the graph's shape still read the whole graph: a
+ * held LED output is not a missing one, and a node wired only to a held node
+ * is wired, not disconnected.
+ */
+function withHeldNodeCards(
+  nodes: StudioNode[],
+  edges: StudioEdge[],
+  buildable: { nodes: StudioNode[]; edges: StudioEdge[] },
+  options: GraphDiagnosticOptions,
+): GraphDiagnostic[] {
+  const held = unresolvedPartValidationIssues(nodes, edges)
+  const heldIds = new Set(held.map((issue) => issue.id))
+  const wired = new Set(edges.flatMap((edge) => [edge.source, edge.target]))
+  const terminalType = (options.target ?? 'matrix') === 'group' ? 'GroupOutput' : 'MatrixOutput'
+  const hasTerminal = nodes.some((node) => node.data.nodeType === terminalType)
+  const empty = nodes.every((node) => node.data.nodeType === 'Board')
+  const rest = buildGraphDiagnostics(buildable.nodes, buildable.edges, options).filter((issue) => {
+    if (heldIds.has(issue.id)) return false
+    if (issue.id === `missing-${terminalType}` && hasTerminal) return false
+    if (issue.id === 'graph-empty' && !empty) return false
+    const disconnected = issue.id.match(/^(.*)-disconnected$/)
+    return !(disconnected && wired.has(disconnected[1]))
+  })
+  return [...held, ...rest]
 }
 
 export function buildGraphDiagnostics(
@@ -5274,6 +5518,11 @@ export function buildGraphDiagnostics(
   // make an unwired part look connected, or report itself as disconnected.
   const live = withoutTransientNodes(nodes, edges)
   if (live.nodes !== nodes) return buildGraphDiagnostics([...live.nodes], [...live.edges], options)
+  // A node this version cannot build is explained once, by its own card, and
+  // every other rule runs without it, as the deploy gate does: its spec would
+  // be a stand-in, and a firmware walk handed a held TFT panel throws.
+  const buildable = withoutUnresolved(nodes, edges, { expanderPins: true })
+  if (buildable.nodes !== nodes) return withHeldNodeCards(nodes, edges, buildable, options)
   const diagnostics: GraphDiagnostic[] = []
   for (const [index, message] of findSdVideoErrors(nodes, edges, options.selectedFqbn, options.groups).entries()) {
     diagnostics.push({
@@ -5382,6 +5631,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...collectedPatternValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))
+  diagnostics.push(...spiBusValidationIssues(nodes, edges))
   diagnostics.push(...unmeasuredEnvironmentOutputIssues(nodes, edges))
   diagnostics.push(...unmeasuredGyroOutputIssues(nodes, edges))
   diagnostics.push(...analogSensorRangeIssues(nodes, options.selectedFqbn ?? ''))
@@ -5475,13 +5725,26 @@ export function buildGraphDiagnostics(
   }
   for (const collision of findI2cAddressCollisions(i2cDevices(nodes))) {
     if (collision.uses.every((use) => use.nodeType === 'DistanceInput')) continue
+    // Never "a second bus on other pins": the sketch starts one I2C bus, so
+    // that advice led straight into the split-bus error, whose repair put the
+    // parts back on one bus and the clash back with them.
+    const strap = freeStrapAddress(nodes, collision)
+    const ids = [...new Set(collision.uses.map((use) => use.nodeId))]
+    const moved = strap ? nodes.find((node) => node.id === strap.nodeId) : undefined
     diagnostics.push({
       id: `i2c-address-${collision.address}`, severity: 'error', category: 'pins',
       title: `Two I2C devices answer to the same address`,
       message: addressCollisionMessage(collision),
-      fix: 'Change the address on one device with its strap or solder jumper, or move it to a second I2C bus on different SDA/SCL pins.',
-      nodeIds: [...new Set(collision.uses.map((use) => use.nodeId))],
+      fix: strap && moved
+        ? `Set ${nodeLabel(moved)} to ${strap.address} with its address strap or solder jumper; nothing else on this bus answers there.`
+        : 'Change one device’s address with its strap or solder jumper if it has one, or put one of them on its own channel of an I2C Multiplexer.',
+      nodeIds: strap ? [strap.nodeId, ...ids.filter((id) => id !== strap.nodeId)] : ids,
       nodeLabel: 'I2C bus',
+      ...(strap ? {
+        propertyKey: 'i2cAddress',
+        action: 'set-i2c-address' as const,
+        repair: { kind: 'set-i2c-address' as const, nodeId: strap.nodeId, address: strap.address },
+      } : {}),
     })
   }
   findMirroredOutputMismatches(nodes, edges).forEach((message, index) => {
@@ -5561,20 +5824,21 @@ export function buildGraphDiagnostics(
     })
   }
   if (options.selectedFqbn) {
-    const boardPins = findBoardPinCompatibility(nodes, options.selectedFqbn)
-    for (const [severity, messages] of [['error', boardPins.errors], ['warning', boardPins.warnings]] as const) {
-      messages.forEach((message, index) => {
-        const repair = severity === 'error' ? movablePinRepair(nodes, message) : null
+    const boardPins = boardPinCompatibilityFindings(nodes, options.selectedFqbn)
+    for (const [severity, findings] of [['error', boardPins.errors], ['warning', boardPins.warnings]] as const) {
+      findings.forEach((finding, index) => {
+        const repair = severity === 'error' ? movablePinRepair(nodes, finding) : null
         diagnostics.push({
           id: `board-pin-${severity}-${index}`,
           severity,
           category: 'pins',
           title: severity === 'error' ? 'Pin is incompatible with the selected board' : 'Selected pin has a board caveat',
-          message,
+          message: finding.message,
           fix: repair
             ? 'Move it to a free pin the board supports, or pick one yourself in the part’s pin field.'
             : 'Choose a compatible pin from the board-aware pin picker.',
-          nodeIds: collectPinUses(nodes).filter((use) => message.startsWith(use.label)).map((use) => use.nodeId).slice(0, 1),
+          nodeIds: [finding.nodeId],
+          propertyKey: finding.propertyKey,
           ...(repair ? { action: 'move-pin' as const, repair } : {}),
         })
       })
@@ -5598,11 +5862,10 @@ export function buildGraphDiagnostics(
       })
     })
   }
-  const exactBoard = findExactBoardPinIssues(nodes)
-  const exactPinUses = collectPinUses(nodes)
-  for (const [severity, messages] of [['error', exactBoard.errors], ['warning', exactBoard.warnings]] as const) {
-    messages.forEach((message, index) => {
-      const repair = severity === 'error' ? movablePinRepair(nodes, message) : null
+  const exactBoard = exactBoardPinFindings(nodes)
+  for (const [severity, findings] of [['error', exactBoard.errors], ['warning', exactBoard.warnings]] as const) {
+    findings.forEach((finding, index) => {
+      const repair = severity === 'error' ? movablePinRepair(nodes, finding) : null
       diagnostics.push({
         id: `board-exact-${severity}-${index}`,
         severity,
@@ -5610,13 +5873,14 @@ export function buildGraphDiagnostics(
         title: severity === 'error'
           ? 'Pin is not available on the chosen board'
           : 'Pin has a caveat on the chosen board',
-        message,
+        message: finding.message,
         fix: severity === 'error'
           ? repair
             ? 'Move it to a free pin the board brings out, or pick one yourself in the part’s pin field.'
             : 'Pick a pin the board brings out to a header, or change the board on the Board node.'
           : 'Check the board pinout before wiring, or move to a pin with no caveat.',
-        nodeIds: exactPinUses.filter((use) => message.startsWith(use.label)).map((use) => use.nodeId).slice(0, 1),
+        nodeIds: [finding.nodeId],
+        propertyKey: finding.propertyKey,
         ...(repair ? { action: 'move-pin' as const, repair } : {}),
       })
     })
@@ -5843,15 +6107,17 @@ export function buildGraphDiagnostics(
       nodeLabel: memoryNode ? nodeLabel(memoryNode) : ramBudgetIssue.profile.label,
       action: 'choose-board',
     })
-  } else if (memoryNode && ram && ram.internalBytes > INTERNAL_RAM_WARN_BYTES
-    && selectedBoardProfile(nodes)?.internalRamBudgetBytes === undefined) {
-    diagnostics.push({
-      id: `${memoryNode.id}-memory`, severity: 'warning', category: 'memory',
-      title: 'Internal RAM estimate is high',
-      message: `LED and display allocations need roughly ${Math.round(ram.internalBytes / 1024)} KB of internal RAM before other framework and network overhead.`,
-      fix: 'Reduce LED dimensions, buffer-heavy nodes or custom screens. PSRAM can hold LED render buffers; display buffers and the LVGL heap remain internal. Use the compile-capacity check to measure the selected board.',
-      nodeIds: [memoryNode.id], nodeLabel: nodeLabel(memoryNode),
-    })
+  } else if (memoryNode && ram) {
+    const advisory = advisoryRamMessage(nodes, options.selectedFqbn ?? '', ram.internalBytes)
+    if (advisory) {
+      diagnostics.push({
+        id: `${memoryNode.id}-memory`, severity: 'warning', category: 'memory',
+        title: 'Internal RAM estimate is high',
+        message: `${advisory}.`,
+        fix: 'Reduce LED dimensions, buffer-heavy nodes or custom screens. PSRAM can hold LED render buffers; display buffers and the LVGL heap remain internal. Use the compile-capacity check to measure the selected board.',
+        nodeIds: [memoryNode.id], nodeLabel: nodeLabel(memoryNode),
+      })
+    }
   }
 
   if (options.selectedFqbn) {
@@ -6405,6 +6671,33 @@ export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selected
   // at the Upload button. Only the warning halves are collected separately
   // below.
   errors.push(...findDeployBlockingErrors(nodes, edges, selectedFqbn, displayDocuments, groups))
+  // The gate above names a node this version cannot build; every warning below
+  // reads the graph without it, as the gate's own rules do. A firmware walk
+  // handed a held TFT panel throws.
+  warnings.push(...validateWarnings(withoutUnresolved(nodes, edges, { expanderPins: true }), selectedFqbn, displayDocuments, groups, errors))
+
+  const isolated = nodes.filter(n =>
+    n.data.nodeType !== 'MatrixOutput' &&
+    !isPortlessNodeType(n.data.nodeType) &&
+    !edges.some(e => e.source === n.id || e.target === n.id)
+  )
+  if (isolated.length > 0)
+    warnings.push(`${isolated.length} node${isolated.length > 1 ? 's' : ''} not connected to anything`)
+
+  return { errors, warnings }
+}
+
+/** `validateGraph`'s warnings, and the RAM budget error, for a buildable graph. */
+function validateWarnings(
+  graph: { nodes: StudioNode[]; edges: StudioEdge[] },
+  selectedFqbn: string,
+  displayDocuments: DisplayDocumentRegistry | undefined,
+  groups: GroupRegistry,
+  errors: string[],
+): string[] {
+  const { nodes, edges } = graph
+  const warnings: string[] = []
+  const incoming = new Set(edges.filter(e => e.target && e.targetHandle).map(e => `${e.target}:${e.targetHandle}`))
   warnings.push(...findPreviewOnlyWarnings(nodes, edges))
   warnings.push(...findAudioSourceSwitchIssues(nodes, edges, selectedFqbn).warnings)
   warnings.push(...findRtcWarnings(nodes))
@@ -6440,11 +6733,11 @@ export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selected
   const ramBudgetIssue = findFirmwareRamBudgetIssue(nodes, edges, displayDocuments, groups)
   if (ramBudgetIssue) {
     errors.push(ramBudgetIssue.message)
-  } else if (ram && ram.internalBytes > INTERNAL_RAM_WARN_BYTES
-    && selectedBoardProfile(nodes)?.internalRamBudgetBytes === undefined) {
-    warnings.push(
-      `Estimated internal RAM for LED and display allocations (~${Math.round(ram.internalBytes / 1024)} KB) is large for many boards — reduce LED dimensions or custom screens and run a compile-capacity check. PSRAM moves LED render buffers only; display allocations remain internal`
-    )
+  } else if (ram) {
+    const advisory = advisoryRamMessage(nodes, selectedFqbn, ram.internalBytes)
+    if (advisory) {
+      warnings.push(`${advisory} — reduce LED dimensions or custom screens and run a compile-capacity check. PSRAM moves LED render buffers only; display allocations remain internal`)
+    }
   }
 
   const master = relevantMusicPlayer(nodes, edges)
@@ -6469,14 +6762,5 @@ export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selected
       warnings.push('Pattern Collection wired to Performance Generator is empty')
     }
   }
-
-  const isolated = nodes.filter(n =>
-    n.data.nodeType !== 'MatrixOutput' &&
-    !isPortlessNodeType(n.data.nodeType) &&
-    !edges.some(e => e.source === n.id || e.target === n.id)
-  )
-  if (isolated.length > 0)
-    warnings.push(`${isolated.length} node${isolated.length > 1 ? 's' : ''} not connected to anything`)
-
-  return { errors, warnings }
+  return warnings
 }

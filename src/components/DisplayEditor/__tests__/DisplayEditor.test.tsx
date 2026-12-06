@@ -421,6 +421,29 @@ describe('DisplayEditor', () => {
     expect(useUiStore.getState().designWorkspaceView).toEqual({ kind: 'graph' })
   })
 
+  it('settles typed numbers on blur, keeps Minimum at or below Maximum, and keeps a widget on the screen', () => {
+    useGraphStore.setState({ nodes: [panelNode()], edges: [] })
+    const view = renderEditor()
+    fireEvent.click(view.getByRole('button', { name: 'Add Slider widget' }))
+    const slider = () => useGraphStore.getState().displayDocuments.panel.widgets.find((widget) => widget.type === 'Slider')!
+
+    const maximum = view.getByLabelText('Maximum')
+    fireEvent.change(maximum, { target: { value: '5' } })
+    fireEvent.blur(maximum)
+    const minimum = view.getByLabelText('Minimum')
+    fireEvent.change(minimum, { target: { value: '9' } })
+    // Out of range while typing: nothing lands until the field settles.
+    expect(slider().properties.min).not.toBe(9)
+    fireEvent.blur(minimum)
+    expect(slider().properties.min).toBe(5)
+
+    const x = view.getByLabelText('x')
+    fireEvent.change(x, { target: { value: '5000' } })
+    fireEvent.blur(x)
+    const bounds = slider().bounds!
+    expect(bounds.x + bounds.width).toBe(useGraphStore.getState().displayDocuments.panel.designSize.width)
+  })
+
   it('offers an explicit repair to match a configured slider to its single target range', () => {
     useGraphStore.setState({
       nodes: [

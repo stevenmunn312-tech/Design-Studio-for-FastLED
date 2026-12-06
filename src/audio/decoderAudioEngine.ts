@@ -1,12 +1,14 @@
 import type { AudioData } from './audioEngine'
 import { AnalysisDelay, analysisHoldMs } from './analysisDelay'
 import { FastLedAudioAnalyzer } from './fastledReactive'
+import { foldBeat, hopPlanes, type BeatFold } from './hopAssembler'
+import { openHopTap, type HopTap } from './hopTap'
 import {
   MIC_FFT_SIZE,
   MIC_SAMPLE_RATE,
   MIC_SPECTRUM_BARS,
 } from './micAnalysis'
-import { decodedLoudness, levelsFromSampleChannels } from './stereoLevels'
+import { decodedLoudness, levelsFromSampleChannels, type StereoLevels } from './stereoLevels'
 
 const silentSpectrum = () => Array(MIC_SPECTRUM_BARS).fill(0)
 
@@ -85,6 +87,16 @@ export class DecoderAudioEngine {
   private analyzer: FastLedAudioAnalyzer | null = null
   private listeners = new Set<(data: AudioData) => void>()
   private animationFrame = 0
+  // Contiguous 512-sample hops from an AudioWorklet (hopTap.ts); until it
+  // opens, or where it cannot, each animation frame samples the AnalyserNodes.
+  private hopTap: HopTap | null = null
+  private hopTapVersion = 0
+  private pending: {
+    result: ReturnType<FastLedAudioAnalyzer['process']>
+    levels: StereoLevels
+    fold: BeatFold
+    spectrum: number[]
+  } | null = null
   // Frames wait here until the device has played the sound they describe;
   // see analysisDelay.ts. Each frame owns its spectrum array because a held
   // frame must not watch the next frame overwrite it.
@@ -164,6 +176,24 @@ export class DecoderAudioEngine {
     element.addEventListener('emptied', this.stopSampling)
     if (!element.paused && !element.ended) this.startSampling()
     else this.emit(silentDecoderAudio())
+    void this.attachHopTap(++this.hopTapVersion, context, analysisGate)
+  }
+
+  private async attachHopTap(version: number, context: AudioContext, gate: GainNode): Promise<void> {
+    const tap = await openHopTap(context, (planar, timeMs) => {
+      if (version !== this.hopTapVersion || !this.analyzer) return
+      const element = this.element
+      if (!element || element.paused || element.ended) return
+      const { mono, left, right } = hopPlanes(planar)
+      this.analyse(mono, left, right, timeMs)
+    })
+    if (!tap) return
+    if (version !== this.hopTapVersion || this.analysisGate !== gate) {
+      tap.close()
+      return
+    }
+    gate.connect(tap.input)
+    this.hopTap = tap
   }
 
   /**
@@ -195,6 +225,10 @@ export class DecoderAudioEngine {
       current.removeEventListener('emptied', this.stopSampling)
     }
     this.stopSampling()
+    this.hopTapVersion++
+    this.hopTap?.close()
+    this.hopTap = null
+    this.pending = null
     if (this.source && this.analysisGate) this.source.disconnect(this.analysisGate)
     this.analysisGate?.disconnect()
     this.splitter?.disconnect()
@@ -224,6 +258,7 @@ export class DecoderAudioEngine {
     if (this.animationFrame) cancelAnimationFrame(this.animationFrame)
     this.animationFrame = 0
     this.delay.clear()
+    this.pending = null
     this.emit(silentDecoderAudio())
   }
 
@@ -237,51 +272,68 @@ export class DecoderAudioEngine {
     if (!this.analyser || !this.leftAnalyser || !this.rightAnalyser
       || !this.timeSamples || !this.leftSamples || !this.rightSamples || !this.analyzer) return
 
-    this.analyser.getFloatTimeDomainData(this.timeSamples)
-    this.leftAnalyser.getFloatTimeDomainData(this.leftSamples)
-    this.rightAnalyser.getFloatTimeDomainData(this.rightSamples)
     const now = performance.now()
-    const spectrum: number[] = new Array(MIC_SPECTRUM_BARS).fill(0)
-    const result = this.analyzer.process(
-      this.timeSamples,
-      this.context?.sampleRate ?? MIC_SAMPLE_RATE,
-      now,
-      1,
-      spectrum,
-    )
-    const levels = levelsFromSampleChannels(this.leftSamples, this.rightSamples, 2, 1)
-    this.delay.push(now, {
-      active: true,
-      nativeFastLed: true,
-      bass: result.bass,
-      mids: result.mids,
-      treble: result.treble,
-      beat: result.beat,
-      beatConfidence: result.beatConfidence,
-      bpm: result.bpm,
-      spectrum,
-      detectorSpectrum: spectrum,
-      previewSpectrum: spectrum,
-      // These aliases remain populated because recorded/group audio envelopes
-      // predate named source kinds and still use the mic-prefixed fields.
-      micActive: false,
-      micBass: result.bass,
-      micMids: result.mids,
-      micTreble: result.treble,
-      micSpectrum: spectrum,
-      micDetectorSpectrum: spectrum,
-      leftLevel: levels.left,
-      rightLevel: levels.right,
-      channelCount: levels.channelCount,
-      loudness: decodedLoudness(levels.left, levels.right),
-      vibe: result.vibe,
-      structure: result.structure,
-      pitch: result.pitch,
-      samples: result.samples,
-    })
+    if (!this.hopTap) {
+      this.analyser.getFloatTimeDomainData(this.timeSamples)
+      this.leftAnalyser.getFloatTimeDomainData(this.leftSamples)
+      this.rightAnalyser.getFloatTimeDomainData(this.rightSamples)
+      this.analyse(this.timeSamples, this.leftSamples, this.rightSamples, now)
+    }
+    this.publish(now)
     const due = this.delay.takeDue(now, analysisHoldMs(this.context))
     if (due) this.emit(due)
     this.animationFrame = requestAnimationFrame(this.sample)
+  }
+
+  /** One analysis step over one block: the hop path calls it per worklet hop,
+   *  the fallback once per animation frame. */
+  private analyse(mono: Float32Array, left: Float32Array, right: Float32Array, now: number): void {
+    if (!this.analyzer) return
+    // Owned by the frame it ends up in: a held frame must not watch the next
+    // one overwrite it, so each step gets a fresh array.
+    const spectrum: number[] = new Array(MIC_SPECTRUM_BARS).fill(0)
+    const result = this.analyzer.process(mono, this.context?.sampleRate ?? MIC_SAMPLE_RATE, now, 1, spectrum)
+    const levels = levelsFromSampleChannels(left, right, 2, 1)
+    this.pending = { result, levels, spectrum, fold: foldBeat(this.pending?.fold ?? null, result) }
+  }
+
+  private publish(now: number): void {
+    const pending = this.pending
+    if (pending) {
+      this.pending = null
+      const { result, levels, spectrum, fold } = pending
+      this.delay.push(now, {
+        active: true,
+        nativeFastLed: true,
+        bass: result.bass,
+        mids: result.mids,
+        treble: result.treble,
+        beat: fold.beat,
+        beatConfidence: fold.beatConfidence,
+        bpm: result.bpm,
+        spectrum,
+        detectorSpectrum: spectrum,
+        previewSpectrum: spectrum,
+        // These aliases remain populated because recorded/group audio envelopes
+        // predate named source kinds and still use the mic-prefixed fields.
+        micActive: false,
+        micBass: result.bass,
+        micMids: result.mids,
+        micTreble: result.treble,
+        micSpectrum: spectrum,
+        micDetectorSpectrum: spectrum,
+        leftLevel: levels.left,
+        rightLevel: levels.right,
+        channelCount: levels.channelCount,
+        loudness: decodedLoudness(levels.left, levels.right),
+        vibe: result.vibe,
+        structure: result.structure,
+        pitch: result.pitch,
+        samples: result.samples,
+      })
+    }
+    const due = this.delay.takeDue(now, analysisHoldMs(this.context))
+    if (due) this.emit(due)
   }
 
   private emit(data: AudioData): void {

@@ -105,6 +105,14 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   (`_compile_upload`'s `output_dir`, used by nothing else); fbuild builds in place, so artifacts are
   fetched from the env id the build resolved. The button is gated on the helper being ready, where
   Export `.ino` is not.
+- **A run is Done only on the helper's own success line.** `backendClient.ts`'s `pipeStream`
+  throws `HelperRefusedError` (status and the helper's `error` text) on a non-2xx answer, rather than
+  piping the refusal into the log. `uploadStore.ts`'s `settledStatus` ends each run: a failure or
+  cancel the log names wins, then success needs the path's marker (`UPLOAD_SUCCESS` for
+  `Upload complete.`, `SHOW_UPLOAD_SUCCESS` for the show upload's `All done`, `CARD_WRITE_SUCCESS` for
+  `Card written`), and a stream that ends without one is an error. A new success line in
+  `firmware.py` or `sd_card.py` must keep its marker, or every run of that path reads as failed.
+  Telemetry, flashed-link and stream-receiver records follow only a Done run.
 - **`GET /api/serial/ports?quick=1`** lists ports from pyserial alone and never runs
   `arduino-cli board list`, which opens every port and would fight the serial monitor. The open
   Upload tab polls it every 3 s (`uploadStore.checkPorts`); the full scan names ports when a popup
@@ -136,6 +144,33 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
 - **`projectStore.refreshFromDisk` compares a pending browser save with the disk revision before
   retrying it.** A stale localStorage snapshot must never overwrite a newer helper save because its
   journal entry survived pagehide. Disk wins when its `updatedAt` is equal or newer.
+- **One shape check for every project from outside the tab.** `sanitizeProject` (`projectFileIO.ts`)
+  serves Open Project File and the helper's Projects listing; `sanitizeWorkspacePayload` beneath it
+  also serves share links. A node without an id or `nodeType` is dropped; a missing position or
+  non-object properties is repaired, since React Flow throws on a node with no position. A listed
+  entry with no id is left out. Trust stays the caller's decision: a file is opened untrusted, a
+  folder entry keeps its flag.
+- **A file never opens over a project with its id.** `addOpenedProject` opens it beside the
+  original under a fresh id and a free name (`Rig 2`); `upsertProject` still replaces by id for
+  Save As and the helper dialog.
+- **The current project changes in the same tick as its graph loads.** Pass the switch, open or
+  delete as `loadWorkspaceAfterParts`'s `beforeLoad`; set before the parts await, the old graph
+  sits under the new current project and an autosave writes it there.
+- **Tabs share one project list.** Every write is the whole list, so each tab takes another's
+  write from the `storage` event (`mergeOtherTabProjects`: newest copy per project, a project the
+  other tab dropped goes unless it is open here) and writes back only when it holds something newer.
+  The Pattern Library takes the other tab's list as it stands. An autosave or hide flush of an
+  unchanged graph writes nothing (`saveCurrentWorkspace` compares the workspace JSON), the hide flush
+  runs only with an autosave pending, and autosave waits at most 60 s under steady editing. A save
+  the person asks for always writes.
+- **A full localStorage is said, not swallowed.** `persist` clears the recovery snapshots and
+  retries, then reports. The real fix (project bodies and snapshots in IndexedDB) is still open.
+  Snapshots carry the project id and Recover lists only the open project's.
+- **Music audio lives in IndexedDB until no project names it.** `removeUnusedMusicFiles` runs once
+  at boot, after undo is cleared, with every id a project, snapshot or the open library names;
+  removing a track from a library deletes nothing on the spot, since a duplicate, an undo or a
+  snapshot can still name it. The `saved` store's timestamps keep anything under an hour old, which
+  another tab may have added and not yet autosaved. A failed write is reported.
 - **The dev server restarts a deaf helper.** `vite-plugin-upload-helper.ts` probes 8008 every 15 s
   and starts a helper after three failed probes, but only once the port has answered before (a broken
   install is reported once, not respawned). It kills only a helper it started. It watches even when a

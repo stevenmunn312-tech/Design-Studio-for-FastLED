@@ -2,7 +2,7 @@
 // line for line by the firmware emitter in src/nodes/audioReactive/codegen.ts.
 // Constants are exported so the two cannot drift on a number.
 
-import { type Frame, type Palette, samplePalette } from '../palettes/ledColor'
+import { type Frame, type Palette, samplePaletteClamped } from '../palettes/ledColor'
 import { clamp01 } from './frames'
 
 /** Samples the audio payload and the sketch's `_audioWave` both carry. */
@@ -94,7 +94,7 @@ export function drawWaveform(
     const v = (state.smoothed[i0] * (1 - mix) + state.smoothed[i1] * mix) * gain
     return Math.max(-1, Math.min(1, v))
   }
-  const colorFor = (amount: number) => samplePalette(palette, WAVE_PALETTE_BASE + clamp01(amount) * WAVE_PALETTE_SPAN)
+  const colorFor = (amount: number) => samplePaletteClamped(palette, WAVE_PALETTE_BASE + clamp01(amount) * WAVE_PALETTE_SPAN)
   const paint = (x: number, y: number, amount: number) => {
     const c = colorFor(amount)
     const px = frame[y][x]

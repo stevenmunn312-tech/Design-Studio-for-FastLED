@@ -35,6 +35,11 @@ export interface PinNote {
   warning?: string
   /** A caveat that applies only when the pad is used as an analog input. */
   analogWarning?: string
+  /**
+   * The pad's ADC is ADC2, which the Wi-Fi driver takes over: an analog read
+   * fails only while the radio is up, so the caveat depends on the graph.
+   */
+  radioAdc?: boolean
   capabilities?: readonly GpioCapability[]
 }
 
@@ -112,6 +117,7 @@ function boardPins({
       note: notes[pin],
       warning: warnings[pin],
       analogWarning: analogWarnings[pin],
+      ...(analogWarnings[pin] === ADC2_WIFI ? { radioAdc: true } : {}),
       capabilities,
     }
   })
@@ -128,11 +134,23 @@ function analogLabels(pins: readonly number[], start = 0): Record<number, string
 
 const ADC2_WIFI = 'ADC2 shares hardware with Wi-Fi — analogRead may fail while Wi-Fi is active'
 
-/** Return only caveats that apply to the role this pin is performing. */
-export function pinWarningForCapability(pin: PinNote, capability?: GpioCapability): string | undefined {
+/**
+ * Return only caveats that apply to the role this pin is performing.
+ *
+ * `wifiRadio` is whether the graph brings the Wi-Fi radio up. Only a caller
+ * that has the graph knows; left out, an ADC2 caveat is kept, since the radio
+ * may yet be added. With the radio known to be off, an ADC2 pad reads like
+ * any other.
+ */
+export function pinWarningForCapability(
+  pin: PinNote,
+  capability?: GpioCapability,
+  context: { wifiRadio?: boolean } = {},
+): string | undefined {
+  const analogCaveat = capability === 'analogInput' && !(pin.radioAdc && context.wifiRadio === false)
   const warnings = [
     pin.warning,
-    capability === 'analogInput' ? pin.analogWarning : undefined,
+    analogCaveat ? pin.analogWarning : undefined,
   ].filter((warning): warning is string => Boolean(warning))
   return warnings.length > 0 ? warnings.join('. ') : undefined
 }

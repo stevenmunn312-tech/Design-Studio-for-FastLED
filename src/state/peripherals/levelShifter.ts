@@ -27,6 +27,21 @@ export function boardNeedsLevelShifter(logicVolts: number): boolean {
   return logicVolts < 4.5
 }
 
+/**
+ * Whether an LED output on these controller pins needs the level shifter: a
+ * 3.3 V board needs one unless every line of the output leaves through the
+ * board's own 5 V buffer (`levelShiftedOutputs`: a QuinLED's LED terminals, a
+ * Sparkle Motion's SIG pads). An output with no pin yet is judged as needing it.
+ */
+export function outputNeedsLevelShifter(
+  logicVolts: number,
+  pins: readonly number[],
+  levelShiftedOutputs: readonly number[] = [],
+): boolean {
+  if (!boardNeedsLevelShifter(logicVolts)) return false
+  return pins.length === 0 || pins.some((pin) => !levelShiftedOutputs.includes(pin))
+}
+
 /** The facts of a level shifter part, or null for a part that carries no such block. */
 export function levelShifterSpec(partId: string): PartLevelShifterSpec | null {
   return partById(partId)?.levelShifter ?? null

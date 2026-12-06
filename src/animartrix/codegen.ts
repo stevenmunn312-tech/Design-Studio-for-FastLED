@@ -8,6 +8,7 @@
  */
 
 import { asAnimartrixEffect } from './catalog'
+import { phaseTag, speedPhaseCpp } from '../nodes/shared/speedClockCpp'
 
 export interface AnimartrixCppParams {
   id: string
@@ -31,18 +32,20 @@ export function animartrixCppLines(p: AnimartrixCppParams): string[] {
   const lines = [
     `  { // AnimARTrix ${e} — Stefan Petrick; Studio audio-reactive adaptation`,
     `    // CC BY-NC-SA 4.0 — https://github.com/StefanPetrick/animartrix`,
-    `    static float ${q}Last=-1.0f,${q}Phase=0.0f,${q}Bass=0.0f,${q}Mids=0.0f,${q}Treble=0.0f,${q}Kick=0.0f,${q}Snare=0.0f,${q}Hihat=0.0f,${q}Beat=0.0f;`,
-    // `t` moving backward (the clock's wrap) starts the phase again, as the preview does.
-    `    if(t<${q}Last) ${q}Phase=0.0f;`,
-    `    float ${q}Dt=${q}Last<0.0f?0.0f:constrain(t-${q}Last,0.0f,0.1f); ${q}Last=t;`,
+    `    static float ${q}Last=-1.0f,${q}Bass=0.0f,${q}Mids=0.0f,${q}Treble=0.0f,${q}Kick=0.0f,${q}Snare=0.0f,${q}Hihat=0.0f,${q}Beat=0.0f;`,
+    `    float ${q}Dt=${q}Last<0.0f?0.0f:fmaxf(0.0f,t-${q}Last); ${q}Last=t;`,
     `    auto ${q}Smooth=[&](float _cur,float _target){ _target=constrain(_target,0.0f,1.0f); float _rate=_target>_cur?18.0f:5.0f; return _cur+(_target-_cur)*(1.0f-expf(-_rate*${q}Dt)); };`,
     `    ${q}Bass=${q}Smooth(${q}Bass,${p.bass}); ${q}Mids=${q}Smooth(${q}Mids,${p.mids}); ${q}Treble=${q}Smooth(${q}Treble,${p.treble});`,
     `    ${q}Kick=${q}Smooth(${q}Kick,${p.kick}); ${q}Snare=${q}Smooth(${q}Snare,${p.snare}); ${q}Hihat=${q}Smooth(${q}Hihat,${p.hihat});`,
     `    ${q}Beat=(${p.beat})?1.0f:${q}Beat*expf(-7.5f*${q}Dt);`,
     `    float ${q}Amount=constrain((float)(${p.audioAmount}),0.0f,2.0f);`,
-    `    ${q}Phase+=${q}Dt*fmaxf(0.0f,(float)(${p.speed}))*(0.45f+${q}Amount*(0.35f*${q}Mids+0.2f*${q}Treble));`,
+    `    float ${q}Rate=fmaxf(0.0f,(float)(${p.speed}))*(0.45f+${q}Amount*(0.35f*${q}Mids+0.2f*${q}Treble));`,
+  ]
+  // Integrated like every pattern's speed, as the preview's speedPhase does.
+  const phase = speedPhaseCpp((line) => lines.push(line), phaseTag(p.id, 'animartrix'), `${q}Rate`)
+  lines.push(
     `    float ${q}B=${q}Bass*${q}Amount,${q}M=${q}Mids*${q}Amount,${q}Tr=${q}Treble*${q}Amount;`,
-    `    float ${q}K=fmaxf(${q}Kick,${q}Beat)*${q}Amount,${q}S=${q}Snare*${q}Amount,${q}H=${q}Hihat*${q}Amount,${q}P=${q}Phase*6.28318530718f;`,
+    `    float ${q}K=fmaxf(${q}Kick,${q}Beat)*${q}Amount,${q}S=${q}Snare*${q}Amount,${q}H=${q}Hihat*${q}Amount,${q}P=${phase}*6.28318530718f;`,
     `    auto ${q}Wave=[](float _v){ return 0.5f+0.5f*sinf(_v); };`,
     `    auto ${q}Sat=[](float _v){ return constrain(_v,0.0f,1.0f); };`,
     `    auto ${q}Screen=[&](float _a,float _b){ _a=${q}Sat(_a); _b=${q}Sat(_b); return 1.0f-(1.0f-_a)*(1.0f-_b); };`,
@@ -50,7 +53,7 @@ export function animartrixCppLines(p: AnimartrixCppParams): string[] {
     `    float ${q}Scale=2.0f/fmaxf(1.0f,(float)(min(WIDTH,HEIGHT)-1)),${q}Cx=(WIDTH-1)*0.5f,${q}Cy=(HEIGHT-1)*0.5f;`,
     `    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`,
     `      float _nx=(_x-${q}Cx)*${q}Scale,_ny=(_y-${q}Cy)*${q}Scale,_rad=hypotf(_nx,_ny),_th=atan2f(_ny,_nx),_vig=${q}Sat(1.2f-_rad*0.72f);`,
-  ]
+  )
 
   if (e === 'Polar Waves') {
     lines.push(

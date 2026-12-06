@@ -373,3 +373,30 @@ describe('patternLibrary', () => {
     expect(s2.graphData['group-1']).toBeUndefined()                 // subgraph dropped
   })
 })
+
+describe('isSavedPatternEntry', () => {
+  it('accepts a saved pattern and rejects malformed entries', async () => {
+    const { isSavedPatternEntry } = await import('../patternLibrary')
+    const good = {
+      id: 'p1', name: 'Good', createdAt: 1, inputs: [], outputs: [{ id: 'out', label: 'Out', dataType: 'frame' }],
+      subgraph: { nodes: [], edges: [] },
+    }
+    expect(isSavedPatternEntry(good)).toBe(true)
+    expect(isSavedPatternEntry(null)).toBe(false)
+    expect(isSavedPatternEntry({ ...good, name: undefined })).toBe(false)
+    expect(isSavedPatternEntry({ ...good, subgraph: { nodes: [] } })).toBe(false)
+    expect(isSavedPatternEntry({ ...good, outputs: [{ id: 'out' }] })).toBe(false)
+  })
+
+  it('keeps the rest of the library when one stored entry is malformed', async () => {
+    const { vi } = await import('vitest')
+    const good = {
+      id: 'p1', name: 'Good', createdAt: 1, inputs: [], outputs: [],
+      subgraph: { nodes: [], edges: [] },
+    }
+    localStorage.setItem('design-studio-for-fastled.pattern-library.v1', JSON.stringify([good, { id: 'bad' }]))
+    vi.resetModules()
+    const { usePatternLibrary: reloaded } = await import('../patternLibrary')
+    expect(reloaded.getState().patterns.map((pattern) => pattern.id)).toContain('p1')
+  })
+})

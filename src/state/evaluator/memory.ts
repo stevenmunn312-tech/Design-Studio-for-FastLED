@@ -32,9 +32,9 @@ const fieldPoolLastUsed = new Map<number, number>()
 const framePassPeak = new Map<string, number>()
 const fieldPassPeak = new Map<number, number>()
 
-/** Advance the pool generation — called once per top-level preview pass
- *  (evaluateGraphFull). Buffers from two passes ago become reusable. */
-export function advanceFramePool(): void {
+/** Advance the pool generation — called once per outermost evaluation pass
+ *  (`withFramePass`). Buffers from two passes ago become reusable. */
+function advanceFramePool(): void {
   const now = stateClock()
   const frameCounts = new Map<string, number>()
   for (const frame of poolPrev.frames) {
@@ -64,6 +64,32 @@ export function advanceFramePool(): void {
   if (now - lastPoolSweep >= POOL_SWEEP_INTERVAL_MS) {
     lastPoolSweep = now
     prunePoolBuffers(POOL_IDLE_TTL_MS, now)
+  }
+}
+
+let passDepth = 0
+
+/**
+ * Run one evaluation pass. The outermost pass advances the pool generation;
+ * a graph evaluated inside another pass (a group, a show's pattern) shares
+ * that pass's generation, since its caller still holds the frames it has
+ * drawn so far. Every top-level entry goes through here, not only the live
+ * preview: a thumbnail bake, a pattern rating or an unbaked show renders
+ * outside `evaluateGraphFull`, and without this its frames were never
+ * recycled.
+ */
+/** Whether an evaluation pass is running (a nested graph shares it). */
+export function inFramePass(): boolean {
+  return passDepth > 0
+}
+
+export function withFramePass<T>(run: () => T): T {
+  if (passDepth === 0) advanceFramePool()
+  passDepth++
+  try {
+    return run()
+  } finally {
+    passDepth--
   }
 }
 
@@ -234,7 +260,9 @@ export function resetEvaluatorState(): void {
 export function getEvaluatorMemoryStats(): {
   stateMaps: Record<string, number>
   trackedKeys: number
-  pool: { framePixels: number; fieldFloats: number; frameLists: number; fieldLists: number }
+  // `inUse`: frames and fields handed out in the last two passes, not yet
+  // recycled. It climbs without settling when something evaluates outside a pass.
+  pool: { framePixels: number; fieldFloats: number; frameLists: number; fieldLists: number; inUse: number }
   totalStateEntries: number
 } {
   const stateMaps: Record<string, number> = {}
@@ -249,7 +277,8 @@ export function getEvaluatorMemoryStats(): {
   let fieldFloats = 0, fieldLists = 0
   for (const [len, list] of fieldPoolFree) { fieldFloats += list.length * len; fieldLists += list.length }
   const totalStateEntries = Object.values(stateMaps).reduce((a, b) => a + b, 0)
-  return { stateMaps, trackedKeys: stateLastUsed.size, pool: { framePixels, fieldFloats, frameLists, fieldLists }, totalStateEntries }
+  const inUse = poolPrev.frames.length + poolCurr.frames.length + poolPrev.fields.length + poolCurr.fields.length
+  return { stateMaps, trackedKeys: stateLastUsed.size, pool: { framePixels, fieldFloats, frameLists, fieldLists, inUse }, totalStateEntries }
 }
 
 if (import.meta.env.DEV && typeof window !== 'undefined') {

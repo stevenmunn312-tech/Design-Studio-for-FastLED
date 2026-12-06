@@ -23,6 +23,13 @@ normal build path. Record new patterns for this area here.
   other side when a baked number becomes a per-frame local: `${R}f` at each use then emits `_paRf`,
   an undeclared identifier. Strip the suffix from use sites when hoisting a value to a local; the same
   test covers a declared local appearing with an `f` glued to it.
+- **Every `ColorFromPalette` names its blend.** The default `LINEARBLEND` wraps the last palette entry
+  into the first over indices 240..255, so an amount (heat, level, age, fraction of a fill) read that
+  way goes dark where it is fullest. Pass `paletteBlendCpp('position' | 'amount')`
+  (`nodes/shared/paletteLookup.ts`): a position cycles once round and keeps `LINEARBLEND`, an amount
+  holds its end with `LINEARBLEND_NOWRAP`, and the preview twin is `samplePalette` or
+  `samplePaletteClamped` (`paletteLookup`). `paletteLookup.test.ts` fails a call that leaves the
+  blend out, both over a sketch per pattern node and over the generators' source.
 - **The generated C++ lives inside TypeScript template literals.** Backticks in generated comments
   terminate the template, and `\n` in a generated string is a real newline where only `\\n` survives
   as a C escape. That splits the string literal and the compiler reports it against whatever text
@@ -252,10 +259,11 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   Every generator ends `loop()` with `loopPacingCpp(frameRate)` (`src/codegen/loopPacing.ts`), one
   `_paceFrame(periodUs)` line that `isLoopPacing` recognises (the telemetry report goes before it;
   the show builder's pattern extraction skips it). `withLoopPacing(source)`, the last step of each
-  generator, adds the function above `loop()` from the finished text: with a `FastLED.show();` it keeps
-  dither refreshes only while a measured send plus a 1 ms yield still fits (half a period until one
-  send is measured), otherwise it only sleeps. A frame late by more than a period restarts the
-  schedule (`loopPacing.test.ts`). The call names no FastLED symbol, so it never keeps the include.
+  generator, adds the function above `loop()` from the finished text. It only sleeps, never re-sends:
+  FastLED 3.10.9's `show()` sets each controller's dither to 0 while its measured refresh rate is
+  under 100 Hz, the rate starts at 0, and nothing turns dithering back on, so a refresh sent to
+  dither re-sent identical bytes. A frame late by more than a period restarts the schedule
+  (`loopPacing.test.ts`). The call names no FastLED symbol, so it never keeps the include.
 - **An input read more often than once a frame is a file-scope function**, so the frame wait can call
   it. A rotary encoder's decode is `_encPoll_<id>()`; `loop()` calls it once and `withLoopPacing`
   finds every `static void _encPoll_...() {` and polls them about once a millisecond through
@@ -444,12 +452,12 @@ emitters and need the same `min`/`max` qualification on ArduinoCore-API boards.
   - **Phases restart.** `speedPhaseCpp` reseeds at `t * rate`, `driftPhasesCpp` and the AnimARTrix
     phase return to zero. The jump lands on the same frame as every stateless `sin(t)`.
   - **Timers carry on.** Sunrise counts running seconds from forward steps of `t` only (`stepSunrise`).
-    Lightning, Dance Flash and the gauge peak restart their schedules; ring pools drop rings born after
+    Lightning and Dance Flash restart their schedules; ring pools drop rings born after
     `t` (`dropUnborn`).
   - **Clamped steps** (`max(0, t - last)`: pass clocks, trail fades, Frame Feedback, simulations) lose
     one frame and need nothing.
-  - **Anything timed by `millis()` itself** (slideshow dwell, Timer, Metronome, Tempo Clock, envelopes)
-    never sees the wrap. Time a hold or peak in whole `uint32_t` milliseconds, not float seconds.
+  - **Anything timed by `millis()` itself** (slideshow dwell, Timer, Metronome, Tempo Clock, envelopes,
+    the Gauge peak hold) never sees the wrap. Time a hold or peak in whole `uint32_t` milliseconds, not float seconds.
 - The preview never wraps, but its twins (`speedPhase`, `advanceDrift`, the AnimARTrix preview,
   `stepSunrise`, `stepLightning`, `dropUnborn`) follow the same rules on a backward `t`.
   `animClockNative.test.ts` runs the emitted clock across the first wrap, day 40 and the `millis()`

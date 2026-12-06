@@ -13,6 +13,7 @@ import { lanePinIndex } from '../../state/output/dataLanes'
 import { boardIdOf, boardPartition, primaryBoardId } from '../../build/boardPartition'
 import { pinAssignmentBlockers } from '../../build/pins/pinAvailability'
 import { assignPartPins } from '../../build/parts/partPinAssignment'
+import { wifiRadioUsedIn } from '../../build/wifiRadio'
 import { isPartPinRef, type PartPinRef } from '../../build/parts/partReferences'
 import {
   expanderPinRequests, expanderPinUses, gpioExpanderChip, gpioExpanders,
@@ -137,7 +138,9 @@ export default function BoardPinPicker(props: Props) {
     // board's own safe pool, that can do what this line does and nothing holds.
     const requirement = gpioRequirementForProperty(props.nodeType, props.propertyKey, props.properties)
     const capability = requirement?.pullup ? 'pullup' : requirement?.capability
-    const assigned = assignPartPins(selectedPhysicalBoardProfile(nodes), selectedFqbn, nodes, [{ key: 'pin', capability }])
+    const assigned = assignPartPins(selectedPhysicalBoardProfile(nodes), selectedFqbn, nodes, [{ key: 'pin', capability }], {
+      wifiRadio: wifiRadioUsedIn(nodes),
+    })
     props.onChange(assigned.ok ? assigned.pins.pin : 0)
   }
   const name = props.ariaLabel ?? propertyLabel(props.nodeType, props.propertyKey, props.properties)

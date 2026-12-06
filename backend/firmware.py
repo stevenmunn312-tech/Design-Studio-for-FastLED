@@ -1162,8 +1162,12 @@ def _serial_send(port, payloads):
                 block = data[sent:sent + CHUNK]
                 ser.write(block)
                 ser.flush()
-                if line() != "A":
-                    yield f"[error] lost ack for {path} at byte {sent}\n"
+                ack = line()
+                if ack != "A":
+                    # The player says why when it can ("ERR write-failed n/m"):
+                    # a full or failing card, not a lost serial line.
+                    reason = ack if ack.startswith("ERR") else "lost ack"
+                    yield f"[error] {reason} for {path} at byte {sent}\n"
                     return False
                 sent += len(block)
                 if sent >= next_report and sent < len(data):
@@ -1172,8 +1176,10 @@ def _serial_send(port, payloads):
                     eta = (len(data) - sent) / (sent / elapsed) if sent and elapsed > 0 else 0
                     yield f"     {sent * 100 // len(data)}%  {rate:.0f} KB/s  ~{eta:.0f}s left\n"
                     next_report = sent + step
-            if line() != "DONE":
-                yield f"[error] {path} was not confirmed\n"
+            done = line()
+            if done != "DONE":
+                detail = f": {done}" if done.startswith("ERR") else ""
+                yield f"[error] {path} was not confirmed{detail}\n"
                 return False
         ser.write(b"END\n")
         ser.flush()

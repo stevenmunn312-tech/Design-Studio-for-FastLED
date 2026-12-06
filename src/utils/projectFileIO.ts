@@ -142,10 +142,28 @@ export function parseProjectFile(text: string, fallbackName: string): ParsedProj
   const newer = newerSaveFormat(parsed)
   if (newer !== null) throw new NewerSaveFormatError('project', newer)
 
-  const candidate = parsed as Partial<SavedProject> & { workspace?: unknown }
-  if (!isWorkspacePayload(candidate.workspace)) throw new Error('Invalid project file')
-  const sanitized = sanitizeWorkspacePayload(candidate.workspace)
+  const sanitized = sanitizeProject(parsed, fallbackName)
   if (!sanitized) throw new Error('Invalid project file')
+  return {
+    dropped: sanitized.dropped,
+    // Never trust a project file's own `trusted` claim: imported content
+    // must not self-declare its way past the trust gate.
+    project: { ...sanitized.project, workspace: normalizeImportedWorkspace(sanitized.project.workspace) },
+  }
+}
+
+/**
+ * The one shape check for a project from outside this tab's memory: a file
+ * being opened, or an entry the helper lists from the Projects folder. Null
+ * when it is not a project at all; otherwise the loadable parts, with what
+ * had to be left out counted in `dropped`. Trust is the caller's to decide.
+ */
+export function sanitizeProject(value: unknown, fallbackName: string): ParsedProjectFile | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const candidate = value as Partial<SavedProject> & { workspace?: unknown }
+  if (!isWorkspacePayload(candidate.workspace)) return null
+  const sanitized = sanitizeWorkspacePayload(candidate.workspace)
+  if (!sanitized) return null
   const derivedName = trimProjectName(fallbackName) || 'Imported Project'
   const now = Date.now()
   return {
@@ -156,9 +174,8 @@ export function parseProjectFile(text: string, fallbackName: string): ParsedProj
       createdAt: typeof candidate.createdAt === 'number' ? candidate.createdAt : now,
       updatedAt: typeof candidate.updatedAt === 'number' ? candidate.updatedAt : now,
       ...normalizeProjectUploadTargets(candidate),
-      // Never trust a project file's own `trusted` claim: imported content
-      // must not self-declare its way past the trust gate.
-      workspace: normalizeImportedWorkspace(sanitized.workspace),
+      ...(candidate.draft === true ? { draft: true as const } : {}),
+      workspace: sanitized.workspace,
     },
   }
 }

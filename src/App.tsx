@@ -19,13 +19,14 @@ import { micSupportedForBoardProfile } from './build/pins/micPinDefaults'
 import { selectedBoardResolution, selectedPhysicalBoardProfile } from './build/boards/boardProfiles'
 import { usePatternLibrary } from './state/patterns/patternLibrary'
 import { useMusicStore } from './state/player/musicStore'
-import { isMusicLibraryRestoring, waitForMusicLibraryRestore } from './state/player/musicLibraryPersistence'
+import { captureMusicLibrary, isMusicLibraryRestoring, removeUnusedMusicFiles, waitForMusicLibraryRestore } from './state/player/musicLibraryPersistence'
 import { useProjectStore } from './state/projectStore'
 import { readSharedWorkspace, clearShareHash } from './utils/shareGraph'
 import { NewerSaveFormatError } from './state/saveFormat'
 import { clearLibraryHash, importLibraryBundle, libraryImportStatus, readLibraryHash } from './state/library/libraryBundle'
 import { workspaceLoadStatus } from './utils/workspacePayload'
-import { pushSnapshot } from './state/snapshotHistory'
+import { loadAllSnapshots, pushSnapshot } from './state/snapshotHistory'
+import { hasOpenEscapeLayer } from './hooks/useEscapeLayer'
 import { blankWorkspace, captureWorkspace, hasAuthoredWorkspaceContent } from './state/workspacePersistence'
 import { nextDefaultProjectName } from './utils/projectFileIO'
 import { landOnStartingWorkspace, openEmbedStarter, openShowcaseShow, settleShowcaseProject } from './utils/startFlow'
@@ -72,7 +73,19 @@ const ProjectsPopup = lazy(() => import('./components/Projects/ProjectsPopup'))
 const BuildDiagramWorkspace = lazy(() => import('./components/BuildDiagram/BuildDiagramWorkspace'))
 const HardwarePane = lazy(() => import('./components/Hardware/HardwarePane'))
 const DisplayEditor = lazy(() => import('./components/DisplayEditor/DisplayEditor'))
+/** Every Music Library track id a project, a recovery snapshot or the open library names. */
+function referencedMusicIds(): Set<string> {
+  const ids = new Set<string>()
+  const add = (entries: { id: string }[] | undefined) => { for (const entry of entries ?? []) ids.add(entry.id) }
+  for (const project of useProjectStore.getState().projects) add(project.workspace.musicLibrary)
+  for (const snapshot of loadAllSnapshots()) add(snapshot.workspace.musicLibrary)
+  add(captureMusicLibrary())
+  return ids
+}
+
 const AUTOSAVE_INTERVAL = 10_000
+// Steady editing keeps resetting the 10 s wait; this caps how long it can go unsaved.
+const AUTOSAVE_MAX_WAIT = 60_000
 const AUTOSAVE_IDLE_TIMEOUT = 2_000
 const SNAPSHOT_INTERVAL = 120_000
 const STAGE_CURSOR_IDLE_MS = 2_000
@@ -220,6 +233,8 @@ export default function App() {
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const autosaveIdle = useRef<number | null>(null)
   const latestAutosaveState = useRef<ReturnType<typeof useGraphStore.getState> | null>(null)
+  // When the oldest change not yet autosaved was made; null when nothing is waiting.
+  const autosavePendingSince = useRef<number | null>(null)
   // Effects below are live while the async project bootstrap is still reading
   // from disk. Until loadGraph has installed that project, the graph and Music
   // Library stores contain their module defaults; saving them during a dev
@@ -276,6 +291,11 @@ export default function App() {
             displayDocuments: workspace.displayDocuments,
           })
           await waitForMusicLibraryRestore()
+          if (cancelled) return
+          // Reconcile with the Projects folder first, as a normal boot does:
+          // skipped, the list (and the new project's free name) is this
+          // browser's copy only, and the next refresh could drop or rename.
+          await useProjectStore.getState().refreshFromDisk()
           if (cancelled) return
           const projectStore = useProjectStore.getState()
           projectStore.createProject(
@@ -336,6 +356,9 @@ export default function App() {
       if (cancelled) return
       workspaceHydrated.current = true
       useGraphStore.temporal.getState().clear()
+      // Undo was just cleared, so every track still wanted is named by a
+      // project, a recovery snapshot or the open library: the rest can go.
+      void removeUnusedMusicFiles(referencedMusicIds())
       // A `#library=` link adds to the Pattern Library and the open project
       // rather than replacing anything, so it is read once the project is in
       // place. Nothing it brings is remembered as known content: trust is
@@ -395,6 +418,7 @@ export default function App() {
         const workspace = captureWorkspace(state)
         autosaveIdle.current = whenIdle(() => {
           autosaveIdle.current = null
+          autosavePendingSince.current = null
           useProjectStore.getState().saveCurrentWorkspace(workspace)
         })
       }
@@ -405,10 +429,13 @@ export default function App() {
       if (!workspaceHydrated.current) return
       latestAutosaveState.current = state
       cancelQueuedAutosave()
+      const now = Date.now()
+      autosavePendingSince.current ??= now
+      const untilMaxWait = autosavePendingSince.current + AUTOSAVE_MAX_WAIT - now
       autosaveTimer.current = setTimeout(() => {
         autosaveTimer.current = null
         queueAutosave()
-      }, AUTOSAVE_INTERVAL)
+      }, Math.max(0, Math.min(AUTOSAVE_INTERVAL, untilMaxWait)))
     }
     const unsubGraph = useGraphStore.subscribe(scheduleAutosave)
     const unsubMusic = useMusicStore.subscribe(() => scheduleAutosave())
@@ -428,10 +455,10 @@ export default function App() {
       if (!workspaceHydrated.current || isMusicLibraryRestoring()) return
       const workspace = captureWorkspace(useGraphStore.getState())
       if (workspace.nodes.length === 0) return
-      const serialized = JSON.stringify(workspace)
+      const serialized = `${useProjectStore.getState().currentProjectId}:${JSON.stringify(workspace)}`
       if (serialized === lastSnapshotRef.current) return
       lastSnapshotRef.current = serialized
-      pushSnapshot(workspace)
+      pushSnapshot(workspace, useProjectStore.getState().currentProjectId)
     }, SNAPSHOT_INTERVAL)
     return () => clearInterval(timer)
   }, [])
@@ -441,6 +468,10 @@ export default function App() {
   useEffect(() => {
     const flush = () => {
       if (!workspaceHydrated.current || isMusicLibraryRestoring()) return
+      // Only a change still waiting for its autosave: an unconditional write
+      // here would put this tab's copy over another tab's newer save.
+      if (autosavePendingSince.current === null) return
+      autosavePendingSince.current = null
       useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()))
     }
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
@@ -701,6 +732,9 @@ export default function App() {
       const mod = e.ctrlKey || e.metaKey
       const editsText = isTyping && !(el instanceof HTMLInputElement && NON_TEXT_INPUT_TYPES.has(el.type))
       if (!mod || editsText) return
+      // A popup, menu or dialog is in front: its keys are its own, and the
+      // graph behind it is not what the person is looking at.
+      if (hasOpenEscapeLayer() && e.key !== 's') return
 
       if (e.key === 'z' && !e.shiftKey) {
         e.preventDefault()
@@ -734,6 +768,9 @@ export default function App() {
       // owns those gestures instead of accidentally copying graph nodes that
       // happen to remain selected behind it.
       if (useUiStore.getState().designWorkspaceView.kind !== 'graph') return
+      // The Build Diagram and other workspaces cover the canvas; Ctrl+A, C, D
+      // and V there must not act on nodes nobody can see.
+      if (useUiStore.getState().workspaceMode !== 'graph') return
       if (e.key === 'a') {
         e.preventDefault()
         useGraphStore.getState().selectAllNodes()

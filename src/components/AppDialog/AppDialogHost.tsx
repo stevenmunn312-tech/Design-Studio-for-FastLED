@@ -1,22 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscapeLayer } from '../../hooks/useEscapeLayer'
+import { trapTabKey } from '../../hooks/useModalFocus'
 import { useUiStore, type AppDialogState } from '../../state/uiStore'
 import styles from './AppDialogHost.module.css'
-
-const FOCUSABLE = [
-  'a[href]',
-  'button:not([disabled])',
-  'textarea:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ')
-
-function focusableElements(root: HTMLElement | null): HTMLElement[] {
-  if (!root) return []
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hasAttribute('hidden'))
-}
 
 function dialogName(dialog: AppDialogState): string {
   switch (dialog.kind) {
@@ -106,19 +93,9 @@ export default function AppDialogHost() {
       submit()
       return
     }
-    if (event.key !== 'Tab') return
-    const items = focusableElements(dialogRef.current)
-    if (items.length === 0) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    const active = document.activeElement as HTMLElement | null
-    if (event.shiftKey && active === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault()
-      first.focus()
-    }
+    // The host outlives each dialog, so it shares the trap rather than the
+    // whole `useModalFocus` hook.
+    trapTabKey(event, dialogRef.current)
   }
 
   return createPortal(

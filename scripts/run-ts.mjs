@@ -11,6 +11,17 @@ import { JSDOM } from 'jsdom'
 import { relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+// Vite builds a `?worker&url` import (the audio hop worklet) as a bundle of
+// its own and hands the importer its URL. Scripts never start the worklet, so
+// the import resolves to a placeholder URL.
+const workerUrlStub = {
+  name: 'worker-url-stub',
+  setup(build) {
+    build.onResolve({ filter: /\?worker&url$/ }, (args) => ({ path: args.path, namespace: 'worker-url-stub' }))
+    build.onLoad({ filter: /.*/, namespace: 'worker-url-stub' }, () => ({ contents: 'export default "worker-url-stub"', loader: 'js' }))
+  },
+}
+
 export async function runTs(entry, args = []) {
   const dom = new JSDOM('', { url: 'http://localhost' })
   globalThis.localStorage = dom.window.localStorage
@@ -28,6 +39,7 @@ export async function runTs(entry, args = []) {
       // embed them (node-cards.ts bakes module thumbnails into its SVGs).
       loader: { '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl' },
       define: { 'import.meta.env.DEV': 'false', 'import.meta.env.VITEST': 'false', 'import.meta.env': '{}' },
+      plugins: [workerUrlStub],
     })
     process.argv = [process.argv[0], resolve(entry), ...args]
     await import(pathToFileURL(outfile).href)

@@ -95,8 +95,11 @@ describe('Power Monitor displays in template builds', () => {
     expect(loop).toContain('_segPowerField(_segBuf_seg8 + 4, _segWattValue_seg8, 4)')
     for (const field of ['volts', 'amps', 'watts']) {
       expect(loop).toContain(`dtostrf((double)(n_123_mon_${field})`)
-      expect(loop).toContain(`(double)(n_123_mon_${field}), 2,`)
+      expect(loop).toContain(`_dsFormatNumber(_cd_screen[${['volts', 'amps', 'watts'].indexOf(field)}].nextText, (double)(n_123_mon_${field}),`)
     }
+    // Every reading has two decimals: the one value every call passes is
+    // folded into the formatter's body.
+    expect(cpp).toContain('_dsDigits(fractionText, fraction, 2);')
     expect(loop.indexOf('_ina219Measure(')).toBeLessThan(loop.indexOf('_segPowerField('))
   })
   it('starts one sensor bus with no OLED and samples separate INA219 and INA226 monitors once', () => {

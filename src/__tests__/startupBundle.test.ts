@@ -21,7 +21,9 @@ async function staticallyReached(entry: string): Promise<Set<string>> {
     loader: { '.css': 'empty', '.png': 'empty', '.svg': 'empty', '.webp': 'empty', '.woff2': 'empty', '.ttf': 'empty', '.md': 'text' },
     // Vite's own compile-time names; their values do not change the graph.
     define: { __APP_VERSION__: '"test"' },
-    external: ['virtual:*'],
+    // Vite's `?worker&url` (the audio hop worklet) is a bundle of its own;
+    // the importer gets only its URL.
+    external: ['virtual:*', '*?worker&url'],
     logLevel: 'silent',
   })
   const inputs = (result.metafile as Metafile).inputs

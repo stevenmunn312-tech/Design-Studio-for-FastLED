@@ -336,6 +336,51 @@ function unitClockCpp(clock: number): string {
   return clock === 1 ? animSecondsCpp('ms') : `${animSecondsCpp('ms')} * ${floatLit(clock)}`
 }
 
+/** The name a column-0 C++ declaration or definition introduces, if any. */
+function fileScopeName(line: string): string | undefined {
+  if (/^\s/.test(line) || /^(?:\/\/|\/\*|\*|#|\}|\{)/.test(line)) return undefined
+  return line.match(/^(?:(?:static|const|constexpr|volatile|inline|extern)\s+)*[A-Za-z_][\w:<>,]*[\s*&]+\**([A-Za-z_]\w*)\s*(?:\[|=|;|\(|\{)/)?.[1]
+}
+
+/**
+ * A pattern is lifted into the show by its file-scope declarations and its
+ * `loop()` body; its `setup()` never runs there. Until the show lifts a
+ * node's setup, refuse a pattern that needs a setup step an empty pattern
+ * does not have, or a file-scope name no rule lifts, instead of emitting a
+ * sketch that skips the step or does not compile.
+ */
+function assertNothingUnlifted(groupId: string, unlifted: string[], baseline: () => string, lifted: string): void {
+  // A dropped forward declaration of a name the lifted code defines is one
+  // the show writes itself (the lattice helpers' structs).
+  const defined = new Set(lifted.split('\n').map(fileScopeName))
+  const candidates: { line: string; setup?: true; name?: string }[] = []
+  let inSetup = false
+  for (const line of unlifted) {
+    if (line === 'void setup() {') { inSetup = true; continue }
+    if (inSetup && line === '}') { inSetup = false; continue }
+    if (!line.trim() || /^\s*\/\//.test(line)) continue
+    if (inSetup) { candidates.push({ line, setup: true }); continue }
+    // A macro the lifted code uses is a file-scope name like any other.
+    const name = line.match(/^#define\s+([A-Za-z_]\w*)/)?.[1] ?? fileScopeName(line)
+    // The show declares every `paldef_*` palette its patterns use itself.
+    if (name && !name.startsWith('paldef_') && !defined.has(name) && new RegExp(`\\b${name}\\b`).test(lifted)) {
+      candidates.push({ line, name })
+    }
+  }
+  if (candidates.length === 0) return
+  // What an empty pattern's sketch has anyway is not missing. Generated only
+  // now: a second whole-sketch generation per pattern doubled show builds.
+  const known = new Set(baseline().split('\n'))
+  const setup = candidates.filter((entry) => entry.setup && !known.has(entry.line)).map((entry) => entry.line.trim())
+  const names = candidates.filter((entry) => entry.name && !known.has(entry.line)).map((entry) => entry.name as string)
+  if (setup.length === 0 && names.length === 0) return
+  const parts = [
+    ...(setup.length ? [`setup steps the show does not run (${setup.join(' ')})`] : []),
+    ...(names.length ? [`file-scope names the show does not declare (${names.join(', ')})`] : []),
+  ]
+  throw new Error(`Pattern "${groupId}" cannot run in a show: it needs ${parts.join(' and ')}.`)
+}
+
 function buildPattern(
   groupId: string, groups: GroupRegistry, index: number, roleParams: string[] = [],
   externalAudio = false, nativeFastLedAudio = false,
@@ -441,6 +486,9 @@ function buildPattern(
   const buffers: string[] = []
   const helpers = new Map<string, string>()
   const body: string[] = []
+  // Lines no rule below lifts: the boilerplate around the pattern, and, if a
+  // node ever brings one, a setup step or file-scope name the show would drop.
+  const unlifted: string[] = []
 
   // Known generateCpp helper functions: hoist once (shared, identical across
   // patterns), keyed by name so duplicates dedupe.
@@ -511,7 +559,11 @@ function buildPattern(
       }
       break
     }
+    unlifted.push(line)
   }
+  assertNothingUnlifted(groupId, unlifted, () => generateCpp([matrix], [], groups, {
+    externalAudio, nativeFastLedAudio, groupInputExprs, aliasTerminalBuffer: naming.pooled, deferPruning: true,
+  }), [...body, ...helpers.values()].join('\n'))
 
   return { buffers, scratch, helpers, fn: [`void ${fnName}(${sig}) {`, ...body, '}'].join('\n') }
 }

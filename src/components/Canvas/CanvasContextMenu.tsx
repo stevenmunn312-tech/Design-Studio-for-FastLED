@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { useEscapeLayer } from '../../hooks/useEscapeLayer'
 import { autoConnectPlacedNode, canAddNodeType, useGraphStore } from '../../state/graphStore'
 import { NODE_LIBRARY, CATEGORIES, NODE_DESCRIPTIONS, portsCompatible } from '../../state/nodeLibrary'
 import { resolveDefaultProperties } from '../../state/nodeDefaults'
@@ -10,6 +8,8 @@ import { isHardwareLibraryHiddenNodeType } from '../../build/hardware'
 import CreateGroupDialog, { type CreateGroupResult } from './CreateGroupDialog'
 import { createGroupFromSelection } from './groupStatus'
 import { focusNodeSoon } from './canvasFocus'
+import ContextMenuShell from './ContextMenuShell'
+import { searchNodes } from './nodeSearch'
 import styles from './CanvasContextMenu.module.css'
 
 const FFT_BAND_IDS = ['bass', 'mids', 'treble'] as const
@@ -210,24 +210,22 @@ interface Props {
 }
 
 export default function CanvasContextMenu({ x, y, flowPosition, connectFrom, onPlaced, startInPicker, onClose }: Props) {
-  const { addNode, onConnect, clipboard, pasteNode, selectAllNodes, deleteSelection, nodes } = useGraphStore()
-  const menuRef = useRef<HTMLDivElement>(null)
+  const addNode = useGraphStore((s) => s.addNode)
+  const onConnect = useGraphStore((s) => s.onConnect)
+  const clipboard = useGraphStore((s) => s.clipboard)
+  const pasteNode = useGraphStore((s) => s.pasteNode)
+  const selectAllNodes = useGraphStore((s) => s.selectAllNodes)
+  const deleteSelection = useGraphStore((s) => s.deleteSelection)
+  const nodes = useGraphStore((s) => s.nodes)
   const [mode, setMode] = useState<'main' | 'picker'>(connectFrom || startInPicker ? 'picker' : 'main')
   const [query, setQuery] = useState('')
   const [showGroupDialog, setShowGroupDialog] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    const onMouseDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose()
-    }
-    document.addEventListener('mousedown', onMouseDown)
-    return () => document.removeEventListener('mousedown', onMouseDown)
-  }, [onClose])
-  useEscapeLayer(() => {
+  const listRef = useRef<HTMLDivElement>(null)
+  const onEscape = () => {
     if (mode === 'picker' && !connectFrom && !startInPicker) setMode('main')
     else onClose()
-  })
+  }
 
   useEffect(() => {
     if (mode === 'picker') inputRef.current?.focus()
@@ -371,12 +369,20 @@ export default function CanvasContextMenu({ x, y, flowPosition, connectFrom, onP
     onClose()
   }
 
-  const filtered = CANVAS_NODE_LIBRARY.filter(
-    (n) =>
-      (query === '' || n.label.toLowerCase().includes(query.toLowerCase())) &&
-      (!connectFrom || !!compatibleInputFor(n, connectFrom)) &&
-      canAddNodeType(nodes, n.type)
+  const filtered = searchNodes(
+    CANVAS_NODE_LIBRARY.filter((n) => (!connectFrom || !!compatibleInputFor(n, connectFrom)) && canAddNodeType(nodes, n.type)),
+    query,
   )
+
+  // Enter in the search field takes the first listed match; the arrow keys
+  // (through the menu shell) walk from the field into the list.
+  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return
+    const first = listRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')
+    if (!first) return
+    event.preventDefault()
+    first.click()
+  }
 
   const isEmptyGraph = nodes.every((node) => node.data.nodeType === 'Board')
   const canPaste = !!clipboard && clipboard.nodes.some((n) => canAddNodeType(nodes, n.data.nodeType))
@@ -402,8 +408,8 @@ export default function CanvasContextMenu({ x, y, flowPosition, connectFrom, onP
   }
 
   if (mode === 'picker') {
-    return createPortal(
-      <div ref={menuRef} className={styles.menu} style={{ left: x, top: y }}>
+    return (
+      <ContextMenuShell x={x} y={y} className={styles.menu} label="Add node" onEscape={onEscape} onClose={onClose}>
         {connectFrom && (
           <div className={styles.catLabel}>Drag-to-create from {connectFrom.dataType}</div>
         )}
@@ -412,9 +418,11 @@ export default function CanvasContextMenu({ x, y, flowPosition, connectFrom, onP
           className={styles.search}
           placeholder={connectFrom ? `Search ${connectFrom.dataType} nodes…` : 'Search nodes…'}
           value={query}
+          aria-label={connectFrom ? `Search ${connectFrom.dataType} nodes` : 'Search nodes'}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onSearchKeyDown}
         />
-        <div className={styles.nodeList}>
+        <div ref={listRef} className={styles.nodeList}>
           {connectFrom ? (
             <>
               {directSuggestions.length > 0 && (
@@ -469,6 +477,19 @@ export default function CanvasContextMenu({ x, y, flowPosition, connectFrom, onP
                 <div className={styles.emptyState}>No compatible nodes or bridge chains match this search.</div>
               )}
             </>
+          ) : normalizedQuery !== '' ? (
+            filtered.length > 0 ? (
+              <div>
+                <div className={styles.catLabel}>Matches</div>
+                {filtered.map((n) => (
+                  <button key={n.type} className={styles.nodeItem} title={nodeDescription(n)} onClick={() => placeNode(n)}>
+                    {n.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className={styles.emptyState}>No nodes match this search.</div>
+            )
           ) : (
             CATEGORIES.map((cat) => {
               const nodes = filtered.filter((n) => n.category === cat.id)
@@ -486,13 +507,12 @@ export default function CanvasContextMenu({ x, y, flowPosition, connectFrom, onP
             })
           )}
         </div>
-      </div>,
-      document.body,
+      </ContextMenuShell>
     )
   }
 
-  return createPortal(
-    <div ref={menuRef} className={styles.menu} style={{ left: x, top: y }}>
+  return (
+    <ContextMenuShell x={x} y={y} className={styles.menu} label="Canvas actions" onEscape={onEscape} onClose={onClose}>
       <button className={styles.item} onClick={() => setMode('picker')}>
         Add Node ▶
       </button>
@@ -532,7 +552,6 @@ export default function CanvasContextMenu({ x, y, flowPosition, connectFrom, onP
       >
         {clipboard && clipboard.nodes.length > 1 ? `Paste ${clipboard.nodes.length} Nodes` : 'Paste'}
       </button>
-    </div>,
-    document.body,
+    </ContextMenuShell>
   )
 }

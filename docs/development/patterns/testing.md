@@ -36,8 +36,11 @@ patterns here, not in `CLAUDE.md`.
 
 ## Pooled evaluator values
 
-A field or frame from one evaluation is recycled by the next:
-`evaluateGraphFull` starts each pass with `advanceFramePool()`. A test that
+A field or frame from one evaluation is recycled by the next: every outermost
+`evaluateGraph`, `evaluateGraphFull` or scalar-series call is one pool pass
+(`withFramePass` in `state/evaluator/memory.ts`), and a nested evaluation shares
+its caller's pass. The outermost `evaluateGraph` returns frames the caller owns;
+`evaluateGraphFull`'s per-node outputs stay pooled. A test that
 keeps `outputs.get(id).field` across passes compares the same reused buffer
 with itself (four Reaction Diffusion runs with different feed rates once
 compared equal). Copy what you keep with `Float32Array.from(field)`,

@@ -112,7 +112,7 @@ import { DEFAULT_ETHERNET_PART_ID, ETHERNET_PIN_KEYS, ethernetSpec, ethernetSpiH
 import { converterRoleFor, DEFAULT_SOURCE_VOLTAGE, powerConverterModuleFor } from '../state/peripherals/powerConverter'
 import { batteryCellSpec, batteryFunctions, batteryModuleSpecFor, packFacts } from '../state/peripherals/battery'
 import { dataLinkPartId, dataLinkSpec } from '../state/peripherals/pixelDataExtender'
-import { boardNeedsLevelShifter, levelShifterPartIdFor, levelShifterSpec } from '../state/peripherals/levelShifter'
+import { boardNeedsLevelShifter, levelShifterPartIdFor, levelShifterSpec, outputNeedsLevelShifter } from '../state/peripherals/levelShifter'
 import { unknownAccessoryParts } from './parts/partResolution'
 import {
   COOLING_FAN_PART_ID,
@@ -1250,8 +1250,16 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
   }
 
   // One level shifter part for the whole board, chosen on the Board node; every LED data route runs
-  // through it. A 5 V-logic board has none: its pins already drive 5 V data.
-  const levelShifterPartId = boardNeedsLevelShifter(logicVolts)
+  // through it. A 5 V-logic board has none: its pins already drive 5 V data. Nor does a
+  // board whose own 5 V buffers carry every LED output (a QuinLED Dig-Uno, a Sparkle
+  // Motion): fitting a 74AHCT125 behind them adds a chip that does nothing. With one output
+  // off those pads the board keeps the chip for all of them, which is redundant on the
+  // buffered ones but never wrong, and keeps one channel per output on the diagram.
+  const shiftedOutputs = physicalBoard?.levelShiftedOutputs ?? []
+  const ledPins = (node: StudioNode) => (pinUsesByNodeId.get(node.id) ?? []).map((use) => use.pin)
+  const boardBuffersEveryOutput = boardNeedsLevelShifter(logicVolts) && matrixOutputs.length > 0
+    && matrixOutputs.every((node) => !outputNeedsLevelShifter(logicVolts, ledPins(node), shiftedOutputs))
+  const levelShifterPartId = boardNeedsLevelShifter(logicVolts) && !boardBuffersEveryOutput
     ? levelShifterPartIdFor(nodes.find((node) => node.data.nodeType === 'Board')?.data.properties as Record<string, unknown> | undefined)
     : null
   const items = hardwareNodes.map((node) => {
@@ -1270,7 +1278,11 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
             ? null
             : Math.round(capMaPerLed * outputLedTotal(node.data.properties as Record<string, unknown>)),
         ).map((item): HardwareManifestItem => {
-          if (levelShifterPartId === null) return { ...item, facts: { ...item.facts, dataLine: '5 V logic from the controller pin, no level shifter' } }
+          if (levelShifterPartId === null) {
+            return { ...item, facts: { ...item.facts, dataLine: boardBuffersEveryOutput
+              ? '5 V logic from the board’s own level-shifted output, no level shifter'
+              : '5 V logic from the controller pin, no level shifter' } }
+          }
           const withShifter = { ...item, facts: { ...item.facts, levelShifterPartId } }
           if (levelShifterSpec(levelShifterPartId)) return withShifter
           // The Board names a level shifter this version lacks: the chip is not

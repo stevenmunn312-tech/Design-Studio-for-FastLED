@@ -4,6 +4,7 @@ import type { NodeProps, Node } from '@xyflow/react'
 import { boardPartitionOf, hasDerivedDisplayPorts, ROOT_GRAPH_ID, rootGraphEdges, rootGraphNodes, useGraphStore } from '../../state/graphStore'
 import { orderPorts } from '../../utils/portOrder'
 import { compositionDims } from '../../state/output/outputRouting'
+import { ErrorBoundary } from '../Layout/ErrorBoundary'
 import type { StudioEdge, StudioNode as StudioNodeT, StudioNodeData } from '../../state/graphStore'
 import { useUiStore, type ConnectionDragHint } from '../../state/uiStore'
 import { EXPERIMENTAL_LABEL, isExperimentalPropertyOption } from '../../utils/experimentalFeatures'
@@ -505,7 +506,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
     flashNode(srcId)
   }
   const expressionDimsKey = useGraphStore((s) => {
-    const { w, h } = compositionDims(rootGraphNodes(s), rootGraphEdges(s))
+    const { w, h } = rootCompositionDims(s)
     return `${w}:${h}`
   })
   const [expressionW, expressionH] = expressionDimsKey.split(':').map(Number)
@@ -1127,6 +1128,22 @@ let incomingKeysCache = new Map<string, string>()
 // edges identity — the same caching shape as `incomingKeyFor` below.
 let wiredOutputsEdges: StudioEdge[] | null = null
 let wiredOutputsCache = new Map<string, string>()
+let rootDimsCache: { nodes: StudioNodeT[]; edges: StudioEdge[]; dims: { w: number; h: number } } | null = null
+
+/**
+ * The project's matrix size, read by every node's selectors on every store
+ * update. Worked out once per root-graph change instead of once per selector
+ * per node, since all of them read the same root graph.
+ */
+function rootCompositionDims(s: Parameters<typeof rootGraphNodes>[0]): { w: number; h: number } {
+  const nodes = rootGraphNodes(s)
+  const edges = rootGraphEdges(s)
+  if (rootDimsCache?.nodes !== nodes || rootDimsCache.edges !== edges) {
+    rootDimsCache = { nodes, edges, dims: compositionDims(nodes, edges) }
+  }
+  return rootDimsCache.dims
+}
+
 function wiredOutputsKeyFor(edges: StudioEdge[], nodeId: string): string {
   if (edges !== wiredOutputsEdges) {
     wiredOutputsEdges = edges
@@ -1203,8 +1220,8 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   // Matrix dimensions (from MatrixOutput) set the frame-preview aspect ratio.
   // The matrix a preview thumbnail is drawn for is the project's, not the
   // active graph's — inside a pattern group there is no LED output to read.
-  const gridW = useGraphStore((s) => Math.max(1, Math.min(FRAME_PREVIEW_MAX_AXIS, compositionDims(rootGraphNodes(s), rootGraphEdges(s)).w)))
-  const gridH = useGraphStore((s) => Math.max(1, Math.min(FRAME_PREVIEW_MAX_AXIS, compositionDims(rootGraphNodes(s), rootGraphEdges(s)).h)))
+  const gridW = useGraphStore((s) => Math.max(1, Math.min(FRAME_PREVIEW_MAX_AXIS, rootCompositionDims(s).w)))
+  const gridH = useGraphStore((s) => Math.max(1, Math.min(FRAME_PREVIEW_MAX_AXIS, rootCompositionDims(s).h)))
   const updateNodeProperty = useGraphStore((s) => s.updateNodeProperty)
   const updateNodeProperties = useGraphStore((s) => s.updateNodeProperties)
   const setNodeMinimized = useGraphStore((s) => s.setNodeMinimized)
@@ -2108,4 +2125,18 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   )
 }
 
-export default memo(StudioNode)
+/**
+ * One node that throws while drawing (a malformed save, a body that meets data
+ * it never expected) shows its own notice instead of taking the whole canvas
+ * down with it. A change to the node's data, such as an undo, clears it.
+ */
+function GuardedStudioNode(props: StudioNodeProps) {
+  const label = typeof props.data?.label === 'string' && props.data.label.trim() !== '' ? props.data.label : 'This node'
+  return (
+    <ErrorBoundary label={label} resetKey={props.data}>
+      <StudioNode {...props} />
+    </ErrorBoundary>
+  )
+}
+
+export default memo(GuardedStudioNode)

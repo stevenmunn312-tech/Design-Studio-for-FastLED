@@ -170,4 +170,27 @@ describe('assignPartPins', () => {
     const result = assignPartPins(undefined, ESP32_S3, [], [{ key: 'pin' }])
     expect(result.ok).toBe(true)
   })
+
+  describe('analog inputs on a classic ESP32', () => {
+    const ESP32 = 'esp32:esp32:esp32'
+    const classic = (safeGeneralPurpose: number[]) => ({
+      label: 'Classic',
+      pinSafety: { safeGeneralPurpose, useWithCaution: { 34: 'input only', 35: 'input only' }, boardReservedOrNotExposed: {} },
+    } as unknown as PhysicalBoardProfile)
+
+    it('reaches the input-only ADC1 pads once the pool is taken', () => {
+      const nodes = [nodeWithPin('a', 'PotInput', { pin: 32 }), nodeWithPin('b', 'PotInput', { pin: 33 })]
+      expect(assignPartPins(classic([32, 33]), ESP32, nodes, [{ key: 'pin', capability: 'analogInput' }]))
+        .toEqual({ ok: true, pins: { pin: 34 } })
+      // A digital role never gets an input-only pad.
+      expect(assignPartPins(classic([32, 33]), ESP32, nodes, [{ key: 'pin', capability: 'digitalOutput' }]).ok).toBe(false)
+    })
+
+    it('ranks an ADC2 pad last only while the radio is on', () => {
+      expect(assignPartPins(classic([25, 32]), ESP32, [], [{ key: 'pin', capability: 'analogInput' }], { wifiRadio: true }))
+        .toEqual({ ok: true, pins: { pin: 32 } })
+      expect(assignPartPins(classic([25, 32]), ESP32, [], [{ key: 'pin', capability: 'analogInput' }], { wifiRadio: false }))
+        .toEqual({ ok: true, pins: { pin: 25 } })
+    })
+  })
 })

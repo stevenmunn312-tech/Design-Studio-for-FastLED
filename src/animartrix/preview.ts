@@ -10,6 +10,7 @@
 
 import type { Frame, RGB } from '../state/palettes/ledColor'
 import { buildFrame } from '../state/evaluator/frames'
+import { speedPhase } from '../nodes/shared/speedClock'
 import { asAnimartrixEffect, type AnimartrixEffect } from './catalog'
 
 export interface AnimartrixAudio {
@@ -64,9 +65,9 @@ function updateState(key: string, p: AnimartrixParams, t: number): AnimartrixSta
     s = { bass: 0, mids: 0, treble: 0, kick: 0, snare: 0, hihat: 0, beatPulse: 0, phase: 0, lastT: t }
     states.set(key, s)
   }
-  // `t` moving backward starts the phase again, as the sketch does when its clock wraps.
-  if (t < s.lastT) s.phase = 0
-  const dt = Math.max(0, Math.min(0.1, t - s.lastT))
+  // The smoothing steps by the whole time since the last frame, so a slow
+  // preview (a hidden panel's 8 fps) or a seek lands where the sketch does.
+  const dt = Math.max(0, t - s.lastT)
   s.lastT = t
   s.bass = smooth(s.bass, clamp01(p.bass), dt)
   s.mids = smooth(s.mids, clamp01(p.mids), dt)
@@ -76,7 +77,9 @@ function updateState(key: string, p: AnimartrixParams, t: number): AnimartrixSta
   s.hihat = smooth(s.hihat, clamp01(p.hihat), dt)
   s.beatPulse = p.beat ? 1 : s.beatPulse * Math.exp(-7.5 * dt)
   const audio = Math.max(0, Math.min(2, p.audioAmount))
-  s.phase += dt * Math.max(0, p.speed) * (0.45 + audio * (0.35 * s.mids + 0.2 * s.treble))
+  // Integrated like every pattern's speed: seeded at `t * rate`, and seeded
+  // again when `t` moves backward (the clock's wrap, a track starting).
+  s.phase = speedPhase(key, t, Math.max(0, p.speed) * (0.45 + audio * (0.35 * s.mids + 0.2 * s.treble)), 'animartrix')
   return s
 }
 

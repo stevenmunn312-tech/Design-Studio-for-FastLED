@@ -18,6 +18,79 @@ share link, migrating it where a shape has changed.
   the online library that are not bench-tested. Such an upload ends with the
   invitation to share a report, even on a board and LED setup already tested.
 
+### Fixed
+
+- An upload, show upload or card write that the helper refused (a busy port,
+  a missing toolchain) or that ended without finishing no longer shows Done.
+  It shows the helper's reason, and only a finished run counts as flashed.
+- Opening a project file that has the same id as a project already here
+  opens it as a copy beside that project, instead of overwriting it.
+- Two tabs open on the same browser no longer overwrite each other's
+  projects or Pattern Library. A tab takes the other's saves as they happen,
+  and says so when the project open in it was changed elsewhere.
+- When browser storage is full, Studio clears the recovery snapshots to keep
+  saving projects, and says so when even that is not enough.
+- Recovery snapshots belong to the project they were taken in, so Recover
+  can no longer restore one project's graph into another.
+- Autosave now writes at least once a minute during steady editing, and
+  never rewrites a graph that has not changed.
+- A project from a file, a share link or the Projects folder with a node
+  missing its position no longer breaks the canvas; the node is repaired. A
+  Projects folder entry that is not a project is left out.
+- Switching, opening or deleting a project can no longer save the previous
+  graph into the next one while its parts load.
+- A share link now checks the Projects folder before creating its project.
+- One malformed Pattern Library entry no longer hides the whole library.
+- An app update reloads the page only before you start working; after that
+  it asks you to reload.
+- Undo now brings back a deleted node's Performance Deck pins, and two
+  separate edits made within half a second are two undo steps.
+- Music no project uses any more is removed from browser storage, and a
+  track that could not be stored says so.
+- Graph shortcuts (undo, select all, copy, duplicate, paste, group) no
+  longer act on the canvas behind an open dialog or menu, or while another
+  workspace covers it, and Delete no longer deletes nodes behind a dialog.
+- Graph Health: "Move to a free pin" moves the part the card names, cards
+  from two boards no longer merge when their details differ, a held node no
+  longer breaks the whole drawer, and two I2C parts on one address get a
+  "Use 0x.." button that moves the second to a free address.
+- Graph Health refuses SPI parts that are not on one shared SCK/MOSI pair,
+  including a CYD's own SD slot beside its panel, before an upload that
+  could not read the card.
+- The "large for this board" RAM warning follows each chip's own SRAM, so
+  small boards are warned before they fail to link.
+- QuinLED and Adafruit Sparkle Motion boards with buffered LED outputs no
+  longer get a level shifter in the build list.
+- ADC2 pins are flagged for analog only when the sketch turns Wi-Fi on, and
+  analog inputs can be given the input-only pins 34 to 39.
+- The Build Diagram keeps level-shifter wires out of the resistors and output
+  panels on boards with many outputs.
+- Palette lookups that read an amount no longer wrap their brightest values
+  to the first colour on the board.
+- Transitions end exactly on the incoming pattern, Tempo Clock and Timer stay
+  on time over days, Gauge peak hold keeps its time at any frame rate, and
+  numbers on small displays print on boards without 64-bit printf.
+- Shows and Music Players run Smooth, Ease, Switch, Not, Sample & Hold,
+  Expression and Timer in their control graph, as a normal sketch does.
+- The SD player's silence fade matches the preview at any frame rate, a
+  damaged show file is refused instead of read past its end, and a failed
+  card write during a serial show upload reports the board's reason.
+- A pattern a show cannot run on the board (DDP Input inside a collected
+  pattern) is refused with a Graph Health card.
+- The preview says "Preview stopped" with the reason when a node fails,
+  instead of freezing, and a Music Player's quiet-song fade no longer erases
+  a pattern's trails.
+- Live audio analysis reads fixed 512-sample blocks, so beats and levels no
+  longer depend on the browser's frame timing.
+- Two quick preview button presses are both applied, and AnimARTrix speeds
+  stay smooth through slow frames.
+- Custom screen number fields accept typed values and keep Minimum at or
+  below Maximum. Right-click Copy, Duplicate and Delete act on the whole
+  selection. The node search picker ranks matches and takes Enter and the
+  arrow keys. Context menus stay on screen, take the keyboard, and open from
+  the Menu key or Shift+F10. A node that fails to draw shows an error in its
+  own box instead of blanking the canvas.
+
 ## [1.1.0] - 2026-12-05
 
 The parts library reaches new kinds of hardware: push buttons, potentiometers,

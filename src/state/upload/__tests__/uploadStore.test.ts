@@ -87,11 +87,15 @@ describe('uploadStore', () => {
     // No answer from the board: what every board without auto-reset gives.
     mocks.detectChip.mockResolvedValue(null)
     mocks.uploadSketch.mockResolvedValue(undefined)
-    mocks.uploadShow.mockResolvedValue(undefined)
+    mocks.uploadShow.mockImplementation(async (_payload: unknown, onLog: (chunk: string) => void) => {
+      onLog('All done — songs/shows are on the card and the player is flashed.\n')
+    })
     mocks.listProjects.mockResolvedValue(null)
     mocks.saveProjectToDisk.mockResolvedValue(false)
     mocks.deleteProjectFromDisk.mockResolvedValue(false)
-    mocks.copyToSdCard.mockResolvedValue(undefined)
+    mocks.copyToSdCard.mockImplementation(async (_payload: unknown, onLog: (chunk: string) => void) => {
+      onLog('\nCard written — 2 file(s) copied, 0 already present.\n')
+    })
     mocks.compileCheck.mockResolvedValue({ ok: true, overflow: false, target: '', flash: null, ram: null, error: null })
   })
 
@@ -515,6 +519,78 @@ describe('uploadStore', () => {
       vi.runOnlyPendingTimers()
       vi.useRealTimers()
     }
+  })
+
+  describe('an upload is Done only when the helper says it finished', () => {
+    async function readyUpload() {
+      const { useUploadStore } = await freshStores()
+      useUploadStore.setState({
+        helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+        selectedFqbn: 'esp32:esp32:esp32s3',
+        selectedPort: 'COM7',
+      })
+      return useUploadStore
+    }
+
+    it('reports a refused upload with the helper’s reason, never Done', async () => {
+      const useUploadStore = await readyUpload()
+      // Same module instance the store sees: freshStores reset the registry.
+      const { HelperRefusedError } = await import('../../../utils/helperRefusedError')
+      mocks.uploadSketch.mockRejectedValueOnce(new HelperRefusedError(409, 'COM7 is in use by a live stream'))
+
+      await useUploadStore.getState().runUpload('void loop() {}')
+
+      expect(useUploadStore.getState().status).toMatchObject({
+        phase: 'error',
+        message: 'Refused — COM7 is in use by a live stream',
+      })
+      expect(useUploadStore.getState().log).toContain('COM7 is in use by a live stream')
+    })
+
+    it('settles a stream that ends without a result as an error', async () => {
+      const useUploadStore = await readyUpload()
+      mocks.uploadSketch.mockImplementationOnce(async (_code, _fqbn, _port, onLog) => {
+        onLog('Compiling sketch...\n')
+      })
+
+      await useUploadStore.getState().runUpload('void loop() {}')
+
+      expect(useUploadStore.getState().status.phase).toBe('error')
+    })
+
+    it('does not record a show flash the helper did not finish', async () => {
+      const useUploadStore = await readyUpload()
+      const { useStreamReceiverRecord } = await import('../../output/streamReceiverRecord')
+      useStreamReceiverRecord.setState({ receivers: { COM7: 'abc123' } })
+      mocks.uploadShow.mockImplementationOnce(async (_payload: unknown, onLog: (chunk: string) => void) => {
+        onLog('Writing 2 file(s)...\n')
+      })
+
+      await useUploadStore.getState().runShowUpload({ player: 'player-ino', files: [] })
+
+      expect(useUploadStore.getState().status.phase).toBe('error')
+      // The receiver is still what the board runs: the flash never finished.
+      expect(useStreamReceiverRecord.getState().receivers).toEqual({ COM7: 'abc123' })
+    })
+
+    it('stops the card-reader path when the card write did not finish', async () => {
+      const useUploadStore = await readyUpload()
+      useUploadStore.getState().setCardReader(true)
+      mocks.copyToSdCard.mockImplementationOnce(async (_payload: unknown, onLog: (chunk: string) => void) => {
+        onLog('[error] E:\\ is read-only\n')
+      })
+
+      const done = useUploadStore.getState().runShowUpload({
+        player: 'player-ino',
+        files: [{ path: '/music/Song.mp3', data: new Blob(['x']) }],
+      })
+      await vi.waitFor(() => expect(useUploadStore.getState().sdPrompt?.stage).toBe('insert'))
+      useUploadStore.getState().resolveSdPrompt('E:\\')
+      await done
+
+      expect(mocks.uploadShow).not.toHaveBeenCalled()
+      expect(useUploadStore.getState().status.phase).toBe('error')
+    })
   })
 
   it('re-syncs the selected port when it disappears from a refresh (board re-enumerated on a new port)', async () => {

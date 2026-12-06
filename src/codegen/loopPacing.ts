@@ -46,91 +46,60 @@ export function isLoopPacing(line: string): boolean {
 const PACE_HELPER_SIGNATURE = 'void _paceFrame(uint32_t periodUs) {'
 
 /**
- * The pacing function, in the form this sketch can use.
+ * The pacing function: one sleep until the frame's deadline.
  *
- * With FastLED sending, the wait keeps FastLED's dither refreshes (what
- * `FastLED.delay` was for) but only while a whole send, and the 1 ms yield
- * after it, still fits before the deadline; otherwise it sleeps. Until one
- * send has been measured a refresh is tried only with half a frame to spare,
- * so a long strip overruns at most once to learn its cost. A sketch that
- * sends nothing through FastLED (a screen-only or HUB75-only build) only
- * sleeps.
+ * It sends nothing while it waits. Re-sending the frame in the wait was for
+ * FastLED's temporal dithering, which cannot act in the pinned FastLED
+ * 3.10.9: `CFastLED::show` sets every controller's dither to 0 whenever its
+ * measured refresh rate is under `FL_DITHER_ENABLE_MIN_REFRESH_HZ` (100), the
+ * rate starts at 0, so the first show turns dithering off, and nothing turns
+ * it back on. The refreshes only re-sent identical bytes, cost the send time
+ * and power, and on boards that send with interrupts off blocked them.
  *
  * A frame that overruns by more than a whole period restarts the schedule
  * from now rather than sending a burst to catch up; a smaller overrun is
  * taken out of the next frame, which keeps the average at the cap.
  */
-export function loopPacingHelperCpp(sendsThroughFastLed: boolean, polls: readonly string[] = []): string[] {
+export function loopPacingHelperCpp(polls: readonly string[] = []): string[] {
   // Inputs that must be read more often than once a frame (a rotary encoder)
   // are polled through the wait, about once a millisecond. Without any the
-  // wait is one sleep, as it always was.
+  // wait is one sleep.
   const poll = polls.map((name) => `${name}();`).join(' ')
-  const sleep = (indent: string): string[] => polls.length
+  const sleep = polls.length
     ? [
-        `${indent}while ((left = (int32_t)(_paceDeadlineUs - micros())) > 1000) { ${poll} delay(1); }`,
-        `${indent}if (left > 0) delayMicroseconds((uint32_t)left);`,
+        `    while ((left = (int32_t)(_paceDeadlineUs - micros())) > 1000) { ${poll} delay(1); }`,
+        '    if (left > 0) delayMicroseconds((uint32_t)left);',
       ]
     : [
-        `${indent}delay((uint32_t)left / 1000ul);`,
-        `${indent}delayMicroseconds((uint32_t)left % 1000ul);`,
+        '    delay((uint32_t)left / 1000ul);',
+        '    delayMicroseconds((uint32_t)left % 1000ul);',
       ]
-  const lines = [
+  return [
     '// ── Frame pacing ─────────────────────────────────────────────────────────────',
     '// Each frame waits for a fixed deadline, so the wait absorbs the work instead',
     '// of adding to it, and the frame is sent once rather than re-sent to wait.',
     'static uint32_t _paceDeadlineUs = 0;',
-  ]
-  if (sendsThroughFastLed) lines.push('static uint32_t _paceSendUs = 0;  // one measured FastLED.show(), 0 until measured')
-  lines.push(
     '',
     PACE_HELPER_SIGNATURE,
     '  uint32_t now = micros();',
     '  // First frame, or one late by more than a period: restart rather than catch up.',
     '  if (_paceDeadlineUs == 0 || (int32_t)(now - _paceDeadlineUs) > (int32_t)periodUs) _paceDeadlineUs = now;',
-  )
-  if (sendsThroughFastLed) {
-    lines.push(
-      '  for (;;) {',
-      '    int32_t left = (int32_t)(_paceDeadlineUs - micros());',
-      '    if (left <= 0) break;',
-      ...(polls.length ? [`    ${poll}`] : []),
-      '    // A dither refresh only while a whole send and its 1 ms yield still fit.',
-      '    uint32_t sendUs = _paceSendUs > 0 ? _paceSendUs : periodUs / 2;',
-      '    if ((uint32_t)left > sendUs + 1000ul) {',
-      '      uint32_t sendAt = micros();',
-      '      FastLED.show();',
-      '      _paceSendUs = micros() - sendAt;',
-      '      delay(1);',
-      '    } else {',
-      ...sleep('      '),
-      '      break;',
-      '    }',
-      '  }',
-    )
-  } else {
-    lines.push(
-      '  int32_t left = (int32_t)(_paceDeadlineUs - now);',
-      '  if (left > 0) {',
-      ...sleep('    '),
-      '  }',
-    )
-  }
-  lines.push(
+    '  int32_t left = (int32_t)(_paceDeadlineUs - now);',
+    '  if (left > 0) {',
+    ...sleep,
+    '  }',
     '  _paceDeadlineUs += periodUs;',
     '}',
     '',
-  )
-  return lines
+  ]
 }
 
 /**
  * Add the pacing function to a finished sketch, above `loop()`.
  *
- * Added last, from the sketch text, so every generator gets the same function
- * and the choice of form follows what the build actually sends: after the
- * screen-only trim has dropped FastLED, no `FastLED.show()` is left and the
- * plain form is the only one that compiles. A sketch without the pacing call
- * is returned unchanged.
+ * Added last, from the sketch text, so every generator gets the same function.
+ * It names no FastLED symbol, so a screen-only sketch trimmed of FastLED still
+ * compiles. A sketch without the pacing call is returned unchanged.
  */
 export function withLoopPacing(source: string, opts: { sendsBlockInterrupts?: boolean } = {}): string {
   const lines = source.split('\n')
@@ -143,10 +112,9 @@ export function withLoopPacing(source: string, opts: { sendsBlockInterrupts?: bo
   // Each `static void _encPoll_<id>() {` a rotary encoder brought.
   const polls = lines.flatMap((line) => /^static void (_encPoll_\w+)\(\) \{$/.exec(line)?.[1] ?? [])
   // An AVR sends LEDs with interrupts off, and IRremote reads its receiver from
-  // a timer interrupt: a send that lands inside a code cuts it short, and the
-  // dither refreshes filled most of every frame with sends, so few codes
-  // survived. With a receiver on such a board the frame goes out only while
-  // the receiver is idle, and the wait sends nothing.
+  // a timer interrupt: a send that lands inside a code cuts it short. With a
+  // receiver on such a board the frame goes out only while the receiver is
+  // idle.
   const quiet = sends && opts.sendsBlockInterrupts === true && lines.includes(IR_REMOTE_INCLUDE)
   if (quiet) {
     for (let i = loopAt; i < lines.length; i++) {
@@ -154,6 +122,6 @@ export function withLoopPacing(source: string, opts: { sendsBlockInterrupts?: bo
       if (send) lines[i] = `${send[1]}if (IrReceiver.isIdle()) FastLED.show();  // not across an IR code: this board sends with interrupts off`
     }
   }
-  lines.splice(loopAt, 0, ...loopPacingHelperCpp(sends && !quiet, polls))
+  lines.splice(loopAt, 0, ...loopPacingHelperCpp(polls))
   return lines.join('\n')
 }

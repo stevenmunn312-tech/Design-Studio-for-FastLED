@@ -166,7 +166,9 @@ export default function PatternCollectionPicker({ collectionNodeId, onClose }: P
     () => new Set(projectTags ? projectTags.split('|') as PatternFormTag[] : []),
   )
 
-  const patternIds = ((collection?.data.properties as { patternIds?: string[] } | undefined)?.patternIds) ?? EMPTY_PATTERN_IDS
+  // A malformed save can hold anything here; a non-array would throw on .map.
+  const storedPatternIds = (collection?.data.properties as { patternIds?: unknown } | undefined)?.patternIds
+  const patternIds = Array.isArray(storedPatternIds) ? storedPatternIds as string[] : EMPTY_PATTERN_IDS
   const existingSourceIds = useMemo(
     () => new Set(patternIds.map((id) => graphs[id]?.sourcePatternId).filter((id): id is string => !!id)),
     [graphs, patternIds],

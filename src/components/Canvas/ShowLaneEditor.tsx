@@ -80,6 +80,16 @@ export default function ShowLaneEditor({
   const [redo, setRedo] = useState<Snapshot[]>([])
   const clipboard = useRef<ShowEvent[]>([])
   const dragged = useRef(false)
+  // Window listeners of the pointer gestures in progress. A gesture ends on
+  // pointerup or pointercancel (a touch the browser takes over, a lost
+  // capture), and closing the editor mid-gesture removes them all.
+  const pointerGestures = useRef(new Set<() => void>())
+  useEffect(() => {
+    const gestures = pointerGestures.current
+    return () => {
+      for (const stop of [...gestures]) stop()
+    }
+  }, [])
   // Slider edits on one event land as one undo step, not one per tick.
   const lastMerge = useRef<string | null>(null)
   // Every track shares the grid's flexible column, so the pattern track's
@@ -244,27 +254,56 @@ export default function ShowLaneEditor({
     return snapAt(timeMs)
   }
 
-  function beginDrag(event: React.PointerEvent, apply: (dxPx: number) => void, end: (dxPx: number) => void) {
+  /** Follow one pointer gesture on the window until it ends or is cancelled. */
+  function trackPointer(move: (pointer: PointerEvent) => void, end?: (completed: boolean) => void) {
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      pointerGestures.current.delete(stop)
+    }
+    const up = () => {
+      stop()
+      end?.(true)
+    }
+    const cancel = () => {
+      stop()
+      end?.(false)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    pointerGestures.current.add(stop)
+  }
+
+  /**
+   * Drag along the time axis: `apply` previews each move, `end` commits a
+   * finished drag, and a cancelled one puts the preview back with `revert`.
+   */
+  function beginDrag(
+    event: React.PointerEvent,
+    apply: (dxPx: number) => void,
+    end: (dxPx: number) => void,
+    revert: () => void,
+  ) {
     event.preventDefault()
     event.stopPropagation()
     const origin = event.clientX
     let dx = 0
     let moved = false
-    const move = (pointer: PointerEvent) => {
+    trackPointer((pointer) => {
       dx = pointer.clientX - origin
       if (Math.abs(dx) > 3) moved = true
       if (moved) apply(dx)
-    }
-    const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      if (moved) {
-        dragged.current = true
-        end(dx)
+    }, (completed) => {
+      if (!moved) return
+      if (!completed) {
+        revert()
+        return
       }
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
+      dragged.current = true
+      end(dx)
+    })
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
@@ -333,21 +372,24 @@ export default function ShowLaneEditor({
     const originEvents = ordered
     const cmd = originEvents[indices[0]]?.cmd
     const moved = (dx: number) => moveEvents(originEvents, indices, (dx / width) * windowMs, (t) => snapFor(cmd, t), durationMs)
-    beginDrag(event, (dx) => setEvents(moved(dx)), (dx) => commit(moved(dx), { select: indices }))
+    const before = events
+    beginDrag(event, (dx) => setEvents(moved(dx)), (dx) => commit(moved(dx), { select: indices }), () => setEvents(before))
   }
 
   function dragRamp(index: number, event: React.PointerEvent) {
     const originEvents = ordered
     const origin = Number(originEvents[index]?.params.rampMs ?? 0)
     const ramped = (dx: number) => setEventRamp(originEvents, index, Math.max(0, origin + (dx / width) * windowMs))
-    beginDrag(event, (dx) => setEvents(ramped(dx)), (dx) => commit(ramped(dx)))
+    const before = events
+    beginDrag(event, (dx) => setEvents(ramped(dx)), (dx) => commit(ramped(dx)), () => setEvents(before))
   }
 
   function dragTransition(index: number, event: React.PointerEvent) {
     const originEvents = ordered
     const origin = Math.max(0, Math.round(Number(originEvents[index]?.params.duration ?? 0) * 1000))
     const next = (dx: number) => setTransitionDuration(originEvents, index, Math.max(0, origin + (dx / width) * windowMs) / 1000)
-    beginDrag(event, (dx) => setEvents(next(dx)), (dx) => commit(next(dx)))
+    const before = events
+    beginDrag(event, (dx) => setEvents(next(dx)), (dx) => commit(next(dx)), () => setEvents(before))
   }
 
   function dragSection(index: number, event: React.PointerEvent) {
@@ -359,7 +401,8 @@ export default function ShowLaneEditor({
       const start = snapAt(originStart + (dx / width) * windowMs)
       return moveSection(sectionList, index, start, Math.min(durationMs, start + span))
     }
-    beginDrag(event, (dx) => setSectionList(placed(dx)), (dx) => commit(events, { sections: placed(dx) }))
+    const before = sectionList
+    beginDrag(event, (dx) => setSectionList(placed(dx)), (dx) => commit(events, { sections: placed(dx) }), () => setSectionList(before))
   }
 
   function boxSelect(cmd: ShowCommand | null, event: React.PointerEvent<HTMLDivElement>, paramIndex?: number) {
@@ -367,18 +410,12 @@ export default function ShowLaneEditor({
     const bounds = event.currentTarget.getBoundingClientRect()
     const mark = tOf(event.clientX - bounds.left)
     const inLane = (item: ShowEvent) => (cmd === null || item.cmd === cmd) && (paramIndex === undefined || Number(item.params.index) === paramIndex)
-    const move = (pointer: PointerEvent) => {
+    trackPointer((pointer) => {
       const at = tOf(pointer.clientX - bounds.left)
       const lo = Math.min(mark, at)
       const hi = Math.max(mark, at)
       setSelected(visible.filter((item) => inLane(item.event) && item.event.t >= lo && item.event.t <= hi).map((item) => item.index))
-    }
-    const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
+    })
   }
 
   /** Double-click on an empty stretch of a lane adds an event there. */
@@ -397,13 +434,7 @@ export default function ShowLaneEditor({
     const bounds = event.currentTarget.getBoundingClientRect()
     const seekTo = (clientX: number) => onSeek(Math.max(0, Math.min(durationMs, tOf(clientX - bounds.left))))
     seekTo(event.clientX)
-    const move = (pointer: PointerEvent) => seekTo(pointer.clientX)
-    const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
+    trackPointer((pointer) => seekTo(pointer.clientX))
   }
 
   function toggleLock(section: SongSection) {

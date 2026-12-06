@@ -299,7 +299,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
           return <g key={layout.item.id}>
             <HoverWire tip={`${signalTip} · to ${shifterName} ${channelPads.in}`} data-wire={`${layout.item.id}-data-in`} data-signal-role={presentation.role} d={routeFromController(controllerPoint, 390, inputPoint.y, rightLaneSlot(connection, controllerIndex), leftLaneSlot(connection, controllerIndex), leftLaneSlots.size, detourBaseY, topBandY)} className={wireClass} style={wireStyle} />
             <HoverWire tip={`${signalTip} · ${shifterName} ${channelPads.in}`} data-wire={`${layout.item.id}-level-shifter-input`} data-signal-role={presentation.role} d={routeToLevelShifterInput(shifter, index, inputPoint)} className={wireClass} style={wireStyle} />
-            <HoverWire tip={`${shifterName} ${channelPads.out} · 5 V data to 330Ω resistor`} data-wire={`${layout.item.id}-conditioned-data`} data-signal-role={presentation.role} d={routeFromLevelShifterOutput(shifter, index, outputPoint, resistorX, terminalY)} className={wireClass} style={wireStyle} />
+            <HoverWire tip={`${shifterName} ${channelPads.out} · 5 V data to 330Ω resistor`} data-wire={`${layout.item.id}-conditioned-data`} data-signal-role={presentation.role} d={routeFromLevelShifterOutput(shifter, index, outputPoint, resistorX, terminalY, outputLayouts.length)} className={wireClass} style={wireStyle} />
             <HoverWire tip={`330Ω resistor · ${layout.item.title} DIN`} data-wire={`${layout.item.id}-led-data`} data-signal-role={presentation.role} d={`M${resistorX + DATA_RESISTOR_WIDTH} ${terminalY}H${layout.x}`} className={wireClass} style={wireStyle} />
           </g>
         })}

@@ -64,8 +64,16 @@ vi.mock('../codeSandboxRuntime', async (importOriginal) => {
   }
 })
 
-import { evaluateGraph as evaluateGraphImpl, evaluateGraphFull as evaluateGraphFullImpl, evaluateScalar, evaluateScalarSeries, pruneEvaluatorState, prunePoolBuffers, resetEvaluatorState, getEvaluatorMemoryStats, renderParticleBurst, PARTICLE_LIFE_MS } from '../graphEvaluator'
+import { evaluateGraph as evaluateGraphImpl, evaluateGraphFull as evaluateGraphFullImpl, evaluateScalarSeries, pruneEvaluatorState, prunePoolBuffers, resetEvaluatorState, getEvaluatorMemoryStats, renderParticleBurst, PARTICLE_LIFE_MS } from '../graphEvaluator'
 import type { Frame, RGB } from '../graphEvaluator'
+
+/** One tick of `evaluateScalarSeries`. */
+function evaluateScalar(
+  nodes: Parameters<typeof evaluateScalarSeries>[0], edges: Parameters<typeof evaluateScalarSeries>[1],
+  nodeId: string, portId: string, tick: number, gridW?: number, gridH?: number, trusted?: boolean,
+): number {
+  return evaluateScalarSeries(nodes, edges, nodeId, portId, [tick], gridW, gridH, trusted)[0]
+}
 import { waveSample } from '../../nodes/signal/wave'
 import { blobSpan } from '../../nodes/generative/evaluate'
 import { plasmaFrame } from '../../nodes/shared/integerPatterns'
@@ -77,6 +85,7 @@ import type { StudioNode, StudioEdge } from '../graphStore'
 import { useHardwareInputStore } from '../peripherals/hardwareInputStore'
 import { mixGradientColors } from '../palettes/hueMix'
 import { wrapXMix } from '../evaluator/wrapX'
+import { sparkState } from '../evaluator/frames'
 import { noiseShape, shapeNoise, WORLEY_EDGE_GAIN } from '../evaluator/noiseShape'
 import { CURL_EPS, CURL_GAIN, curlFlow } from '../evaluator/curl'
 import { usePlayerTransport } from '../player/playerTransport'
@@ -1293,20 +1302,21 @@ describe('evaluateGraph', () => {
     }
 
     it('reflects a live colour change on persistent particles (bounce)', () => {
-      const spy = vi.spyOn(Math, 'random').mockReturnValue(0.01)
-      try {
-        // Seed the fixed population green, advance, then switch to red —
-        // already-live particles should render the new colour (no green left).
-        const green = withOutput(node('ppC', 'Particles', 'pattern', { particleType: 'bounce', rate: 1, r: 0, g: 255, b: 0 }))
-        for (let f = 0; f < 4; f++) evaluateGraph(green.nodes, green.edges, f, W, H)
-        const red = withOutput(node('ppC', 'Particles', 'pattern', { particleType: 'bounce', rate: 1, r: 255, g: 0, b: 0 }))
-        const frame = evaluateGraph(red.nodes, red.edges, 4, W, H)!
-        const lit = frame.flat().filter((px) => px.r + px.g + px.b > 0)
-        expect(lit.length).toBeGreaterThan(0)
-        expect(lit.every((px) => px.g === 0 && px.r > 0)).toBe(true)
-      } finally {
-        spy.mockRestore()
+      // Particles take their colour from the palette (Red, Green and Blue are
+      // not Particles properties). Seed the population on one palette, then
+      // render the next frame on another: the particles already alive take
+      // the new colours, so that frame differs from one that kept the first.
+      const render = (last: string) => {
+        resetEvaluatorState()
+        const first = withOutput(node('ppC', 'Particles', 'pattern', { particleType: 'bounce', rate: 1, seed: 3, palette: 'forest' }))
+        for (let f = 0; f < 4; f++) evaluateGraph(first.nodes, first.edges, f, 16, 16)
+        const next = withOutput(node('ppC', 'Particles', 'pattern', { particleType: 'bounce', rate: 1, seed: 3, palette: last }))
+        return evaluateGraph(next.nodes, next.edges, 4, 16, 16)!
       }
+      const kept = render('forest')
+      expect(litPixels(kept)).toBeGreaterThan(0)
+      expect(render('forest')).toEqual(kept)
+      expect(render('lava')).not.toEqual(kept)
     })
 
     it('holds no more particles than the controller\'s pool', () => {
@@ -3474,6 +3484,49 @@ describe('evaluateGraph', () => {
     const dimming = lit(60)
     expect(dimming).toBeLessThan(255)
     expect(255 - dimming).toBeLessThan(first)
+    mockAudio.active = false
+    mockAudio.micActive = false
+  })
+
+  // Confetti returns the frame it keeps its trail in. The silence fade wrote
+  // into that frame, so a quiet song erased the pattern's own trail.
+  it('PatternMaster fades a copy, never the frame a pattern keeps', () => {
+    resetEvaluatorState()
+    mockAudio.active = true
+    mockAudio.micActive = true
+    mockAudio.bass = 0; mockAudio.mids = 0; mockAudio.treble = 0
+    mockAudio.micBass = 0; mockAudio.micMids = 0; mockAudio.micTreble = 0
+    mockAudio.detectorSpectrum = Array(32).fill(0)
+    const groups = {
+      'grp-confetti': {
+        nodes: [
+          node('gi', 'GroupInput', 'composite', { paramId: 'param0' }),
+          node('fft', 'FFTAnalyzer', 'audio', { gain: 1, smoothing: 0 }),
+          node('conf', 'Confetti', 'pattern', { density: 1, trail: 0.9 }),
+          node('go', 'GroupOutput', 'output', {}),
+        ],
+        edges: [edge('eg0', 'gi', 'out', 'fft', 'audio'), edge('eg1', 'conf', 'frame', 'go', 'frame')],
+      },
+    }
+    const nodes = [
+      node('mic', 'MicInput', 'input', {}),
+      node('pc', 'PatternCollection', 'composite', { patternIds: ['grp-confetti'] }),
+      node('pm', 'PatternMaster', 'pattern', { minTime: 999, maxTime: 999, transitionSec: 1 }),
+      node('out', 'MatrixOutput', 'output', {}),
+    ]
+    const edges = [
+      edge('e1', 'pc', 'patternset', 'pm', 'patternset'),
+      edge('e2', 'mic', 'audio', 'pm', 'audio'),
+      edge('e3', 'pm', 'frame', 'out', 'frame'),
+    ]
+    let shown: Frame | null = null
+    for (let tick = 0; tick < 10; tick++) shown = evaluateGraph(nodes, edges, tick, 4, 4, groups)
+    // Silent from the start: the player shows black...
+    expect(litPixels(shown!)).toBe(0)
+    // ...while the pattern's own trail is still there for the music's return.
+    const trails = [...sparkState.values()].filter((state) => state.w === 4 && state.h === 4)
+    expect(trails).toHaveLength(1)
+    expect(litPixels(trails[0].frame)).toBeGreaterThan(0)
     mockAudio.active = false
     mockAudio.micActive = false
   })

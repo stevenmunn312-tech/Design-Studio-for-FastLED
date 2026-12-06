@@ -190,9 +190,11 @@ export function validateBoards(
 }
 
 /**
- * `buildGraphDiagnostics` on every board's partition, merged by id (the first
- * board's wins), board-specific titles prefixed with the board's label, and
- * the multi-board findings appended. With one board the list is
+ * `buildGraphDiagnostics` on every board's partition, merged by finding (the
+ * same id, title, message and nodes; a different finding under an id another
+ * board already used is kept with the board's id appended), board-specific
+ * titles prefixed with the board's label, and the multi-board findings
+ * appended. With one board the list is
  * `buildGraphDiagnostics`' own.
  */
 export function buildBoardDiagnostics(
@@ -226,9 +228,23 @@ export function buildBoardDiagnostics(
       // drives nothing (a warning below) rather than missing its terminal.
       if (!(empty && index === 0) && (issue.id === 'graph-empty' || issue.id === 'missing-MatrixOutput')) continue
       if (saidOfSyncingBoard(run, issue)) continue
-      const entry = merged.get(issue.id)
-      if (entry) entry.boards += 1
-      else merged.set(issue.id, { issue, label: run.label, boards: 1 })
+      // The same finding from several boards is one card; a different finding
+      // that happens to share an id is another card. Ids built from an index
+      // or a pin number (`board-pin-error-0`, `pin-21`) are not board-scoped,
+      // so merging on the id alone dropped Board 2's card while Board 2's own
+      // deploy gate still refused it: Upload blocked with nothing to explain it.
+      const key = sameFindingKey(issue)
+      const entry = merged.get(key)
+      if (entry) {
+        entry.boards += 1
+        continue
+      }
+      const taken = [...merged.values()].some((other) => other.issue.id === issue.id)
+      merged.set(key, {
+        issue: taken && run.board ? { ...issue, id: `${issue.id}-${run.board.id}` } : issue,
+        label: run.label,
+        boards: 1,
+      })
     }
   }
   // The empty-project cards survive only while the whole project is empty,
@@ -238,6 +254,11 @@ export function buildBoardDiagnostics(
       ? issue
       : { ...issue, title: `${label}: ${issue.title}` }))
   return [...diagnostics, ...multiBoardFindings(nodes, edges, boardedRuns(runs))]
+}
+
+/** What makes two boards' diagnostics one finding: the same id, saying the same thing of the same nodes. */
+function sameFindingKey(issue: GraphDiagnostic): string {
+  return JSON.stringify([issue.id, issue.title, issue.message, [...issue.nodeIds].sort()])
 }
 
 /**

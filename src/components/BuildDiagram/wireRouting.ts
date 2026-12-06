@@ -162,9 +162,25 @@ function levelShifterWrapX(geometry: LevelShifterGeometry, outputIndex: number) 
   return 591 + ((outputIndex % geometry.channels) * 9)
 }
 
-/** Between the chip and the LED panels (start x=820). */
-function levelShifterOutputX(outputIndex: number) {
-  return 626 + (outputIndex * 13)
+/**
+ * Between the chip and the LED panels, one corridor per output.
+ *
+ * The panels start at x=820 with each output's 330 ohm resistor 62 units left
+ * of that and its "330Ω" label left of the resistor, so every corridor has to
+ * stay left of x=718 or it runs through the resistors and labels of the
+ * outputs below it. At 13 units apart that is room for eight; a ninth used to
+ * start inside the label column and a twelfth past its own resistor, so the
+ * wire doubled back to reach it. Past eight the corridors close up to share
+ * the room evenly.
+ */
+const LS_OUTPUT_CORRIDOR_X = 626
+export const LS_OUTPUT_CORRIDOR_MAX_X = 718
+const LS_OUTPUT_CORRIDOR_SPACING = 13
+
+export function levelShifterOutputX(outputIndex: number, outputCount = outputIndex + 1) {
+  const room = LS_OUTPUT_CORRIDOR_MAX_X - LS_OUTPUT_CORRIDOR_X
+  const spacing = Math.min(LS_OUTPUT_CORRIDOR_SPACING, room / Math.max(1, outputCount - 1))
+  return LS_OUTPUT_CORRIDOR_X + (outputIndex * spacing)
 }
 
 /** Lane below each chip, used by whichever side has to wrap around it. */
@@ -187,8 +203,9 @@ export function routeFromLevelShifterOutput(
   point: LevelShifterTerminalPoint,
   targetX: number,
   targetY: number,
+  outputCount = outputIndex + 1,
 ) {
-  const corridorX = levelShifterOutputX(outputIndex)
+  const corridorX = levelShifterOutputX(outputIndex, outputCount)
   if (point.side === 'right') return `M${point.x} ${point.y}H${corridorX}V${targetY}H${targetX}`
   return `M${point.x} ${point.y}H${levelShifterEntryX(geometry, outputIndex)}V${levelShifterDetourY(geometry, outputIndex)}H${corridorX}V${targetY}H${targetX}`
 }

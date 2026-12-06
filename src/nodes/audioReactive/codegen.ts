@@ -1,3 +1,4 @@
+import { paletteBlendCpp } from '../shared/paletteLookup'
 import { audioFlowExpr } from '../../state/audio/audioFlowRange'
 import { animartrixCppLines } from '../../animartrix/codegen'
 import type { EmitContext, NodeEmitters } from '../../codegen/emitContext'
@@ -97,14 +98,14 @@ function threeBandCpp({ node, id, p, ln, f, ownBuf, incoming, paletteExpr, needs
   ln(`        float _pulse = 0.72f + 0.28f * sinf(_vertical * 6.2f - ${phPulse});`)
   ln(`        float _v = min(1.0f, max(0.0f, (0.28f + _vertical * 0.72f) * _pulse));`)
   ln(`        float _pt = _nx + _paletteScroll + _vertical * (0.12f + _m * 0.12f) + _spec * 0.08f;`)
-  ln(`        CRGB _px = ColorFromPalette(${pal}, (uint8_t)(_pt * 255));`)
+  ln(`        CRGB _px = ColorFromPalette(${pal}, (uint8_t)(_pt * 255), 255, ${paletteBlendCpp('position')});`)
   ln(`        _px.nscale8((uint8_t)(_v * 255));`)
   ln(`        ${ob}[_y * WIDTH + _x] = _px;`)
   if (mirror) ln(`        ${ob}[_y * WIDTH + (WIDTH - 1 - _x)] = _px;`)
   ln(`      }`)
   ln(`      if (_barH > 0) {`)
   ln(`        int _peakY = max(0, HEIGHT - _barH);`)
-  ln(`        CRGB _peak = ColorFromPalette(${pal}, (uint8_t)((_nx + _paletteScroll + _spec * 0.08f) * 255));`)
+  ln(`        CRGB _peak = ColorFromPalette(${pal}, (uint8_t)((_nx + _paletteScroll + _spec * 0.08f) * 255), 255, ${paletteBlendCpp('position')});`)
   ln(`        _peak.nscale8((uint8_t)(min(1.0f, 0.6f + _t * 0.35f + _strength * 0.2f) * 255));`)
   ln(`        ${ob}[_peakY * WIDTH + _x] = _peak;`)
   if (mirror) ln(`        ${ob}[_peakY * WIDTH + (WIDTH - 1 - _x)] = _peak;`)
@@ -167,7 +168,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`      if(_svLevel_${id}[_x]>=_svPeak_${id}[_x]){ _svPeak_${id}[_x]=_svLevel_${id}[_x]; _svVelocity_${id}[_x]=0.0f; _svHold_${id}[_x]=_svNow+_svHoldMs; }`)
     ln(`      else if((int32_t)(_svNow-_svHold_${id}[_x])>=0){ _svVelocity_${id}[_x]+=_svGrav*_svDt; _svPeak_${id}[_x]=max(_svLevel_${id}[_x],_svPeak_${id}[_x]-_svVelocity_${id}[_x]*_svDt); }`)
     ln(`    }`)
-    ln(`    auto _svColor=[&](float _amount,float _brightness)->CRGB{ return ColorFromPalette(${pal},(uint8_t)(constrain(0.14f+_amount*0.82f,0.0f,1.0f)*255.0f),(uint8_t)(constrain(_brightness,0.0f,1.0f)*255.0f),LINEARBLEND); };`)
+    ln(`    auto _svColor=[&](float _amount,float _brightness)->CRGB{ return ColorFromPalette(${pal},(uint8_t)(constrain(0.14f+_amount*0.82f,0.0f,1.0f)*255.0f),(uint8_t)(constrain(_brightness,0.0f,1.0f)*255.0f), ${paletteBlendCpp('amount')}); };`)
 
     if (style === 'Waterfall') {
       ln(`    static uint32_t _svWaterfall_${id}=0; if(!_svWaterfall_${id})_svWaterfall_${id}=_svNow;`)
@@ -209,7 +210,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    float _wvRetain=powf(constrain(${f('smoothing', 'smoothing', 0.3)},0.0f,${floatLit(WAVE_SMOOTHING_MAX)}),_wvDt*60.0f);`)
     ln(`    for(int _i=0;_i<${N};_i++) ${W}[_i]=${W}[_i]*_wvRetain+${live ? '_audioWave[_i]' : '0.0f'}*(1.0f-_wvRetain);`)
     ln(`    auto _wvAt=[&](float _pos,bool _wrap)->float{ int _i0=(int)floorf(_pos); if(_i0>${N - 1})_i0=${N - 1}; int _i1=_wrap?(_i0+1)%${N}:min(${N - 1},_i0+1); float _m=_pos-floorf(_pos); return constrain((${W}[_i0]*(1.0f-_m)+${W}[_i1]*_m)*_wvGain,-1.0f,1.0f); };`)
-    ln(`    auto _wvPaint=[&](int _x,int _y,float _amt){ ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(constrain(${floatLit(WAVE_PALETTE_BASE)}+constrain(_amt,0.0f,1.0f)*${floatLit(WAVE_PALETTE_SPAN)},0.0f,1.0f)*255.0f),255,LINEARBLEND); };`)
+    ln(`    auto _wvPaint=[&](int _x,int _y,float _amt){ ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(constrain(${floatLit(WAVE_PALETTE_BASE)}+constrain(_amt,0.0f,1.0f)*${floatLit(WAVE_PALETTE_SPAN)},0.0f,1.0f)*255.0f),255, ${paletteBlendCpp('amount')}); };`)
     if (style === 'ring') {
       ln(`    float _minR=min(WIDTH,HEIGHT)/2.0f,_cx=(WIDTH-1)*0.5f,_cy=(HEIGHT-1)*0.5f;`)
       ln(`    for(int _y=0;_y<HEIGHT;_y++)for(int _x=0;_x<WIDTH;_x++){ float _dx=_x-_cx,_dy=_y-_cy; float _fr=atan2f(_dy,_dx)/TWO_PI; _fr-=floorf(_fr); float _v=_wvAt(_fr*${N}.0f,true); float _tg=_minR*${floatLit(WAVE_RING_BASE)}+_v*_minR*${floatLit(WAVE_RING_SPAN)}; if(fabsf(hypotf(_dx,_dy)-_tg)<=_wvTh*0.5f+${floatLit(WAVE_RING_SLACK)})_wvPaint(_x,_y,fabsf(_v)); }`)
@@ -237,7 +238,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     const pal = paletteExpr(node.id, 'paletteIn', p)
     const bass = bands.f('bass', 'bass', 0.5)
     ln(`  { float _lv = constrain(${bass}, 0.0f, 1.0f); float _v = sqrtf(_lv);`)
-    ln(`    CRGB _c = ColorFromPalette(${pal}, (uint8_t)(_lv * 255)); _c.nscale8((uint8_t)(_v * 255));`)
+    ln(`    CRGB _c = ColorFromPalette(${pal}, (uint8_t)(_lv * 255), 255, ${paletteBlendCpp('amount')}); _c.nscale8((uint8_t)(_v * 255));`)
     ln(`    fill_solid(${ob}, NUM_LEDS, _c); }`)
   },
   BassRings(ctx) {
@@ -265,7 +266,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) {`)
     for (const line of ringsPixelCpp(id)) ln(`      ${line}`)
     ln(`      int _i = _y * WIDTH + _x;`)
-    ln(`      ${ob}[_i] = ColorFromPalette(${pal}, _brIdx);`)
+    ln(`      ${ob}[_i] = ColorFromPalette(${pal}, _brIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_i].nscale8(_brV);`)
     ln(`    }`)
     ln(`  }`)
@@ -289,7 +290,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     for (const line of wavesFrameCpp(ph, '(0.7f + _mAmt * 1.8f * _strength)', 'min(1.0f, 0.1f + powf(_mAmt, 0.65f) * 1.25f * _strength)')) ln(`    ${line}`)
     ln(`    for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) {`)
     for (const line of WAVES_PIXEL_CPP) ln(`      ${line}`)
-    ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _mwIdx);`)
+    ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _mwIdx, 255, ${paletteBlendCpp('amount')});`)
     ln(`      ${ob}[_y * WIDTH + _x].nscale8(_mwV);`)
     ln(`    }`)
     ln(`  }`)
@@ -313,7 +314,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     for (const line of bloomFrameCpp(ph, '_mAmt', '_strength', id)) ln(`    ${line}`)
     ln(`    for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) {`)
     for (const line of bloomPixelCpp(id)) ln(`      ${line}`)
-    ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _mbIdx);`)
+    ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _mbIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_y * WIDTH + _x].nscale8(_mbV);`)
     ln(`    }`)
     ln(`  }`)
@@ -333,7 +334,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    uint8_t _spawnChance = (uint8_t)(51 + constrain(_t, 0.0f, 1.0f) * 204);`)
     ln(`    for (int _s = 0; _s < _spawns; _s++) if (random8() <= _spawnChance) {`)
     ln(`      int _x = random16(WIDTH), _y = random16(HEIGHT), _i = _y * WIDTH + _x;`)
-    ln(`      CRGB _spark = blend(ColorFromPalette(${pal}, random8()), CRGB::White, (uint8_t)(89 + constrain(_t, 0.0f, 1.0f) * 89));`)
+    ln(`      CRGB _spark = blend(ColorFromPalette(${pal}, random8(), 255, ${paletteBlendCpp('position')}), CRGB::White, (uint8_t)(89 + constrain(_t, 0.0f, 1.0f) * 89));`)
     ln(`      _spark.nscale8((uint8_t)(min(255.0f, (0.7f + constrain(_t, 0.0f, 1.0f) * 0.6f) * (140 + random8(116)))));`)
     ln(`      ${ob}[_i] += _spark;`)
     ln(`      CRGB _edge = _spark; _edge.nscale8((uint8_t)(107));`)
@@ -367,7 +368,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) {`)
     for (const line of prismPixelCpp(id)) ln(`      ${line}`)
     ln(`      int _i = _y * WIDTH + _x;`)
-    ln(`      ${ob}[_i] = ColorFromPalette(${pal}, (uint8_t)(((_x + _y) * 255) / (WIDTH + HEIGHT)));`)
+    ln(`      ${ob}[_i] = ColorFromPalette(${pal}, (uint8_t)(((_x + _y) * 255) / (WIDTH + HEIGHT)), 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_i].nscale8(_pv);`)
     ln(`    }`)
     ln(`  }`)
@@ -396,7 +397,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     for (const line of cascadeFrameCpp('_b', '_m', '_t', '_strength', phRibbon, phSweep, phShimmer, phPalette, id)) ln(`    ${line}`)
     ln(`    for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) {`)
     for (const line of cascadePixelCpp(id)) ln(`      ${line}`)
-    ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _acIdx);`)
+    ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _acIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_y * WIDTH + _x].nscale8(_acV);`)
     ln(`    }`)
     ln(`  }`)
@@ -425,7 +426,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    else ${level} *= ${keepOverCpp(`_fDecay_${id}`, `_flash${id}Dt`)};`)
     ln(`    if (${level} >= 0.003f) {`)
     ln(`      float _feff_${id} = max(0.0f, ${level} * ${intensity});`)
-    ln(`      CRGB _fc_${id} = ${flashPal ? `ColorFromPalette(${flashPal}, (uint8_t)((1.0f - ${level}) * 255))` : flashColor};`)
+    ln(`      CRGB _fc_${id} = ${flashPal ? `ColorFromPalette(${flashPal}, (uint8_t)((1.0f - ${level}) * 255), 255, ${paletteBlendCpp('amount')})` : flashColor};`)
     ln(`      for (int _i = 0; _i < NUM_LEDS; _i++) {`)
     if (mode === 'replace') {
       ln(`        ${ob}[_i] = CRGB(${scaled('r')}, ${scaled('g')}, ${scaled('b')});`)
@@ -558,7 +559,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     }), id)) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of shockPixelCpp(additive, id)) ln(`      ${line}`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_ksIdx);`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_ksIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_y*WIDTH+_x].nscale8(_ksV);`)
     ln(`    }`)
     ln(`  }`)
@@ -586,7 +587,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     for (const line of auroraRowCpp('_drift', '_level')) ln(`      ${line}`)
     ln(`      for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of auroraPixelCpp(id)) ln(`        ${line}`)
-    ln(`        ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_vaIdx);`)
+    ln(`        ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_vaIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`        ${ob}[_y*WIDTH+_x].nscale8(_vaV);`)
     ln(`      }`)
     ln(`    }`)
@@ -619,7 +620,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     for (const line of kaleidoFrameCpp('_maxD', '_rot', '_wedges', `_bkPunch_${id}`, ph, '_strength', `(${hue})`)) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of KALEIDO_PIXEL_CPP) ln(`      ${line}`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_bkIdx);`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_bkIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_y*WIDTH+_x].nscale8(_bkV);`)
     ln(`    }`)
     ln(`  }`)
@@ -651,7 +652,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`      float _shimmer=sinf(_phase)*0.5f+0.5f;`)
     ln(`      float _v=min(1.0f,0.15f+_mix*0.6f*_strength+_shimmer*0.25f);`)
     ln(`      float _pi=fmodf(_diag*0.6f+_mix*0.3f+${ph}*0.04f,1.0f); if(_pi<0)_pi+=1.0f;`)
-    ln(`      CRGB _c=ColorFromPalette(${pal},(uint8_t)(_pi*256.0f)); _c.nscale8((uint8_t)(_v*255)); _smCol[_cy*_n+_cx]=_c;`)
+    ln(`      CRGB _c=ColorFromPalette(${pal},(uint8_t)(_pi*256.0f), 255, ${paletteBlendCpp('position')}); _c.nscale8((uint8_t)(_v*255)); _smCol[_cy*_n+_cx]=_c;`)
     ln(`    }`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of MOSAIC_PIXEL_CPP) ln(`      ${line}`)
@@ -707,7 +708,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
       ? `        _field+=_decay*(_radius*_radius)/(_dx*_dx+_dy*_dy+_radius*_radius*0.15f); }`
       : `        _field=max(_field,_decay*(_radius*_radius)/(_dx*_dx+_dy*_dy+_radius*_radius*0.15f)); }`)
     ln(`      float _v=min(1.0f,_field/(_field+1.1f));`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(min(1.0f,_field*0.4f)*255));`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(min(1.0f,_field*0.4f)*255), 255, ${paletteBlendCpp('amount')});`)
     ln(`      ${ob}[_y*WIDTH+_x].nscale8((uint8_t)(_v*255));`)
     ln(`    }`)
     ln(`  }`)
@@ -765,7 +766,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     for (const line of turbulentFrameCpp('_tFast', '_tSlow', '_trebleAmp', '_midsAmp', ph, 'min(1.0f,(0.2f+0.8f*_strength)*_bassPulse)', id)) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of turbulentPixelCpp(id)) ln(`      ${line}`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_tbIdx);`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_tbIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_y*WIDTH+_x].nscale8(_tbV);`)
     ln(`    }`)
     ln(`  }`)
@@ -800,7 +801,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`      int _i=_y*WIDTH+_x;`)
     if (pal) {
       ln(`      ${WELL_INDEX_CPP}`)
-      ln(`      ${ob}[_i]=ColorFromPalette(${pal},_gwIdx);`)
+      ln(`      ${ob}[_i]=ColorFromPalette(${pal},_gwIdx, 255, ${paletteBlendCpp('amount')});`)
     } else {
       ln(`      ${ob}[_i]=_base;`)
     }
@@ -852,7 +853,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
       ? `        _v+=_ring*(1.0f-_age/_life); }`
       : `        _v=max(_v,_ring*(1.0f-_age/_life)); }`)
     ln(`      _v=min(1.0f,_v*(0.6f+_strength*0.6f));`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)((_v*0.5f+${ph}*0.02f)*255));`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)((_v*0.5f+${ph}*0.02f)*255), 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_y*WIDTH+_x].nscale8((uint8_t)(_v*255));`)
     ln(`    }`)
     ln(`  }`)
@@ -884,7 +885,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     for (const line of stormFrameCpp('_omega', `(0.8f+${treble}*2.5f)`, `(0.5f+${mids}*0.4f)`, ph, '_strength', `(${mids})`, id)) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of stormPixelCpp(id)) ln(`      ${line}`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_psIdx);`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_psIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_y*WIDTH+_x].nscale8(_psV);`)
     ln(`    }`)
     ln(`  }`)
@@ -909,7 +910,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    float _vflow=((float)inoise8((uint16_t)(uint32_t)((${ph}*4.0f+50)*256),4429)/128.0f-1.0f)*_vamp;`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     ln(`      uint8_t _v=inoise8((uint16_t)(uint32_t)((_x*_sc+_flow)*256),(uint16_t)(uint32_t)((_y*_sc*0.6f+_vflow+8.0f)*256));`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(int)(_v+_tr*80)); ${ob}[_y*WIDTH+_x].nscale8(_bright);}}`)
+    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(int)(_v+_tr*80), 255, ${paletteBlendCpp('position')}); ${ob}[_y*WIDTH+_x].nscale8(_bright);}}`)
   },
   ColorTrails(ctx) {
     const { node, id, p, ln, f, ownBuf, boolExpr, paletteExpr, needsT, frameBufs } = ctx

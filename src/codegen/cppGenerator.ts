@@ -291,7 +291,8 @@ const TERMINAL_NODE_TYPES = new Set([
  * matching formulaLang.ts's MATH_CONSTANTS.PHI. One constant, because the show
  * generator lifts it out of a pattern's sketch by its exact text.
  */
-export const PHI_DEFINE_CPP = '#define PHI 1.618033988749895f'
+import { PHI_DEFINE_CPP } from './graphControlNodesCpp'
+export { PHI_DEFINE_CPP }
 
 function reachableFromOutputs(nodes: StudioNode[], edges: StudioEdge[]): StudioNode[] {
   const outputs = nodes.filter((n) => n.data.nodeType === 'MatrixOutput')

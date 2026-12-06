@@ -47,10 +47,11 @@ export default function ProjectsPopup() {
   const loadProject = async (id: string) => {
     if (!currentProject) return
     useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()))
-    const next = switchProject(id)
+    const next = useProjectStore.getState().projects.find((project) => project.id === id)
     if (!next) return
-    // Embedded parts register first; a project from disk was never opened this session.
-    if (!await loadWorkspaceAfterParts(next.workspace.nodes, next.workspace.edges, next.workspace)) return
+    // Embedded parts register first; a project from disk was never opened this
+    // session. It becomes current only as its graph loads.
+    if (!await loadWorkspaceAfterParts(next.workspace.nodes, next.workspace.edges, next.workspace, () => switchProject(id))) return
     useGraphStore.temporal.getState().clear()
     setStatus(`Opened project "${next.name}"`, 'success')
     closeProjects()
@@ -131,19 +132,28 @@ export default function ProjectsPopup() {
       tone: 'danger',
     })
     if (!ok) return
-    const nextActive = deleteProject(id)
-    if (id === currentProjectId) {
-      if (nextActive) {
-        await loadWorkspaceAfterParts(nextActive.workspace.nodes, nextActive.workspace.edges, nextActive.workspace)
-      } else {
-        useGraphStore.getState().loadGraph([], [])
-      }
+    // The list is kept newest first, and deleting the open project opens the
+    // first that remains. It is deleted, and the next made current, only as
+    // the next one's graph loads: see loadWorkspaceAfterParts.
+    const successor = id === currentProjectId
+      ? useProjectStore.getState().projects.find((project) => project.id !== id)
+      : undefined
+    if (successor) {
+      if (!await loadWorkspaceAfterParts(successor.workspace.nodes, successor.workspace.edges, successor.workspace, () => {
+        deleteProject(id)
+      })) return
       useGraphStore.temporal.getState().clear()
+    } else {
+      deleteProject(id)
+      if (id === currentProjectId) {
+        useGraphStore.getState().loadGraph([], [])
+        useGraphStore.temporal.getState().clear()
+      }
     }
     // With no project left there is nothing for autosave to write into, so say
     // so outright — the menu bar now carries a standing warning too, but the
     // moment it becomes true is worth calling out.
-    if (!nextActive && useProjectStore.getState().projects.length === 0) {
+    if (useProjectStore.getState().projects.length === 0) {
       setStatus(`Deleted project "${name}" — no project is open, so new work will not be saved until you create one`, 'info')
       return
     }

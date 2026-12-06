@@ -36,9 +36,12 @@ const SECTION_ABBR: Record<string, string> = {
 
 export default function PatternCollectionBody({ nodeId }: { nodeId: string }) {
   const [pickerOpen, setPickerOpen] = useState(false)
-  const patternIds = useGraphStore(
-    (s) => ((s.nodes.find((n) => n.id === nodeId)?.data.properties as { patternIds?: string[] } | undefined)?.patternIds) ?? EMPTY,
-  )
+  // A hand-edited or damaged save can hold anything here; anything but a list
+  // reads as an empty collection rather than throwing on `.map`.
+  const patternIds = useGraphStore((s) => {
+    const ids = (s.nodes.find((n) => n.id === nodeId)?.data.properties as { patternIds?: unknown } | undefined)?.patternIds
+    return Array.isArray(ids) ? (ids as string[]) : EMPTY
+  })
   const patternSections = useGraphStore(
     (s) => ((s.nodes.find((n) => n.id === nodeId)?.data.properties as { patternSections?: Record<string, string[]> } | undefined)?.patternSections) ?? EMPTY_MAP,
   )

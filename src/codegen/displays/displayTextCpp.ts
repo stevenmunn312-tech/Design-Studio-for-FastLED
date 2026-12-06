@@ -72,6 +72,21 @@ static void _dsCopy(char *dst, const char *src) {
   dst[n] = 0;
 }`)
 
+  // The decimal digits of value, zero-padded to at least width, into out
+  // (24 bytes: 20 digits of an unsigned long long and a terminator fit).
+  if (profile.number) parts.push(`static void _dsDigits(char *out, unsigned long long value, int width) {
+  char rev[24];
+  int n = 0;
+  do {
+    rev[n++] = (char)('0' + (int)(value % 10ULL));
+    value /= 10ULL;
+  } while (value > 0ULL && n < 23);
+  if (width > 23) width = 23;
+  while (n < width) rev[n++] = '0';
+  for (int i = 0; i < n; i++) out[i] = rev[n - 1 - i];
+  out[n] = 0;
+}`)
+
   if (profile.number) parts.push(`static void _dsFormatNumber(char *dst, double value, int decimals, int padWidth,
                             bool showSign, int maxIntegerDigits,
                             const char *prefix, const char *suffix) {
@@ -107,11 +122,15 @@ static void _dsCopy(char *dst, const char *src) {
   }
 
   const char *sign = negative ? "-" : (showSign ? "+" : "");
+  // Digits by hand: avr-libc and newlib-nano printf have no long long conversion.
+  char wholeText[24];
+  _dsDigits(wholeText, whole, padWidth);
   if (decimals > 0) {
-    snprintf(dst, DS_TEXT_BYTES, "%s%s%0*llu.%0*llu%s",
-             prefix, sign, padWidth, whole, decimals, fraction, suffix);
+    char fractionText[24];
+    _dsDigits(fractionText, fraction, decimals);
+    snprintf(dst, DS_TEXT_BYTES, "%s%s%s.%s%s", prefix, sign, wholeText, fractionText, suffix);
   } else {
-    snprintf(dst, DS_TEXT_BYTES, "%s%s%0*llu%s", prefix, sign, padWidth, whole, suffix);
+    snprintf(dst, DS_TEXT_BYTES, "%s%s%s%s", prefix, sign, wholeText, suffix);
   }
 }`)
 

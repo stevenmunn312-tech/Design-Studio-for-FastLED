@@ -220,6 +220,10 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   actions and decoder work; its renderer's `t` stays track position. Keep the
   scopes separate. Time's two outputs are emitted once, and the control graph
   reserves every emitted output symbol even when one is requested.
+- **Preview presses queue.** `dispatchControls` appends to `pendingControls`
+  (capped at 16) and the preview player drains it with `takeControls()`: React
+  runs the effect once for several dispatches in a frame, and reading only the
+  latest `controlCommand` lost the others.
 - **Template presses** use `pressSourceBounces` in `templateControlRouting.ts`,
   as normal sketches and preview do. Interval's firmware timer is shared through
   `intervalCpp.ts`.
@@ -237,7 +241,10 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   on; other unwired bools are false. Its DateTime is a `datetime` timed input: the
   control graph accepts it only from a Clock, resolves that clock through one of
   its scalars so it is emitted first, and passes `_RtcDateTimeValue` by name.
-  Smooth, Random and DMX Channel stay refused.
+  Smooth, Ease, Switch, Not, Sample & Hold, Expression and Timer take the
+  builders normal sketches use (`graphControlNodesCpp.ts`, Timer in
+  `signalControlCpp.ts`), so a show accepts what a normal sketch emits; an
+  unwired bool follows its own property. Random and DMX Channel stay refused.
 - **Clocks.** A wired Clock is resolved by `clockFor`, beside `ledStatusFor`.
   Every time source emits through `rtcInputCpp.ts`; an NTP clock also carries the
   sketch's network (headers, bootstrap, setup line) from `networkCpp.ts`.
@@ -406,6 +413,11 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
     lift that block (Frame Warp, Smooth Frame Transform, Tile Symmetry), emit it
     only when transitions are disabled: deduplicating the standalone list cannot
     remove a block embedded in the transition helper. Test both modes.
+  - `buildPattern` lifts file-scope declarations and the `loop()` body only.
+    Until a pattern's `setup()` is lifted, it throws on a setup line an empty
+    pattern does not have, or on a referenced file-scope name no rule lifts
+    (`paldef_*` and forward declarations of lifted helpers excepted), rather
+    than emit a show that skips the step or does not compile.
   - Collected text patterns lift the display-text blocks and wired-font tables with
     their render body. Helpers expose individual blocks so show, player, post-chain
     and control graph dedupe each operation. Remove shared blocks before capturing
@@ -494,6 +506,12 @@ Traps where preview and firmware split:
 
 ## Audio levels
 
+- **Live analysis runs once per contiguous 512-sample hop.** `audioEngine.ts`
+  and `decoderAudioEngine.ts` take hops from an AudioWorklet (`hopTap.ts`,
+  `hopAssembler.ts`), as the firmware analyses every block; a frame reports a
+  beat if any hop since the last one had it (`foldBeat`). Where AudioWorklet is
+  unavailable they fall back to one AnalyserNode read per animation frame. A
+  mono decoded track feeds the same samples to left and right.
 - **Beat Detect gates FastLED's beat; it does not replace it.** Every live source
   arrives with FastLED's beat found. `gateNativeBeat`
   (`src/audio/beatDetection.ts`) lets one through only when FastLED's confidence

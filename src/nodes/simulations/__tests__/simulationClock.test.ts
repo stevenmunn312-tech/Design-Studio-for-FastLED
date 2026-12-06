@@ -62,9 +62,9 @@ describe('simulations at 60 fps', () => {
    */
   const RECORDED: Record<string, string> = {
     fountain: 'd8743ad2', drops: '77718b64', fireworks: 'c194bcdb', sparkle: '1edc1c27', comet: 'ff95e799',
-    snow: '6e39bcad', rain: '449da14a', embers: '795f91d6', bubbles: '1032c09e', vortex: '4c5260e9',
-    fireflies: '72642dd2', meteor: 'f6b384b0', tornado: '59167202', pinwheel: 'd0aac25', bounce: '205cf3b8',
-    chase: '283196a4', waterfall: '14d4988c', luminova: '4aad9db2',
+    snow: '6e39bcad', rain: '449da14a', embers: '795f91d6', bubbles: '9439a783', vortex: '4c5260e9',
+    fireflies: '72642dd2', meteor: 'f6b384b0', tornado: '59167202', pinwheel: 'd0aac25', bounce: '97483942',
+    chase: '283196a4', waterfall: '14d4988c', luminova: 'ff0709e0',
   }
 
   it.each([...PARTICLE_MODES])('draws Particles %s as it did', (mode) => {
@@ -114,7 +114,7 @@ describe('simulations at 60 fps', () => {
     ['sideways', { fireStyle: 'classic', direction: 'left', turbulence: 2, mirror: true }],
     ['sideways2012', { fireStyle: 'fire2012', direction: 'down', turbulence: 0, mirror: true }],
   ] as const)('draws Fire %s as it did', (name, props) => {
-    const RECORDED: Record<string, string> = { classic: 'a71f63f3', smoke: 'e26d35ec', fire2012: '4a2d2b29', sideways: '4140aee5', sideways2012: '4a3007cb' }
+    const RECORDED: Record<string, string> = { classic: 'a71f63f3', smoke: 'e26d35ec', fire2012: 'cfb8c771', sideways: '4140aee5', sideways2012: '74f48b47' }
     expect(sixty('Fire', { seed: 7, ...props }, 12, 16)).toBe(RECORDED[name])
   })
 

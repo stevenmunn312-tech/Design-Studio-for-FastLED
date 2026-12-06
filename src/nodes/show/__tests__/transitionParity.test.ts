@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { compositeTransition } from '../evaluate'
-import { SHOW_EMITTERS } from '../codegen'
+import { SHOW_EMITTERS, transitionTCpp } from '../codegen'
+import { transitionT } from '../transitionT'
 import { dissolveRank, dissolveRankCpp, dissolveThreshold } from '../dissolveHash'
 import { transitionHelperCpp } from '../../../codegen/helpers/transitionHelperCpp'
 import type { Frame } from '../../../state/palettes/ledColor'
@@ -98,5 +99,27 @@ describe('Transition preview/firmware parity', () => {
     expect(emitTransition({ transitionType: 'zoom' })).toContain('(int)floorf((_x-_cx)/_sc+_cx+0.5f)')
     expect(transitionHelperCpp([15])).toContain('(int)floorf((x-cx)/sc + cx + 0.5f)')
     expect(emitTransition({ transitionType: 'spiral', turns: 2.5 })).toContain('/(float)2.5f')
+  })
+
+  it('clamps a wired T once for every style, as the preview does', () => {
+    for (const transitionType of ['crossfade', 'wipe', 'dissolve', 'zoom', 'fadeblack', 'push', 'dolly']) {
+      const cpp = emitTransition({ transitionType })
+      expect(cpp, transitionType).toContain('constrain(n_t, 0.0f, 1.0f)')
+      expect(cpp, transitionType).not.toMatch(/[^(]n_t[^,]/)
+    }
+    expect(transitionTCpp('1.5f')).toBe('1.0f')
+    expect(transitionTCpp('-0.25f')).toBe('0.0f')
+    expect(transitionTCpp('0.5f')).toBe('0.5f')
+    expect(transitionT(1.5)).toBe(1)
+    expect(transitionT(-2)).toBe(0)
+    expect(transitionT(Number.NaN)).toBe(0)
+  })
+
+  it('zoom shows B itself at T 1, as the preview does', () => {
+    const W = 8, H = 8
+    const a = solid(W, H, 40), b = solid(W, H, 200)
+    expect(compositeTransition('zoom', a, b, 1, W, H)).toEqual(b)
+    expect(emitTransition({ transitionType: 'zoom' })).toContain('if(_tt>=1.0f) buf_tr[_y*WIDTH+_x]=buf_b[_y*WIDTH+_x];')
+    expect(emitTransition({ transitionType: 'zoom' }, { a: true })).toContain('if(_tt>=1.0f) buf_tr[_y*WIDTH+_x]=CRGB::Black;')
   })
 })

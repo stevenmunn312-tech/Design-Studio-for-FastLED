@@ -156,7 +156,7 @@ describe('Gravity Well colour', () => {
     const palette = graph({ palette: 'ocean' })
     const cpp = generateCpp(palette.nodes, palette.edges)
     expect(cpp).toContain('uint8_t _gwIdx=_gd>=256?255:(uint8_t)((_gd*255)>>8);')
-    expect(cpp).toContain('=ColorFromPalette(paldef_ocean,_gwIdx);')
+    expect(cpp).toContain('=ColorFromPalette(paldef_ocean,_gwIdx, 255, LINEARBLEND_NOWRAP);')
     const solid = graph({ colorSource: 'solid' })
     expect(generateCpp(solid.nodes, solid.edges)).toContain('=_base;')
   })

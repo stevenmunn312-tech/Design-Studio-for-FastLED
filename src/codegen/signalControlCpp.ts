@@ -13,6 +13,7 @@ import { seedOffset } from '../state/evaluator/random'
 import type { ControlDataType } from './scalarControlCpp'
 import { CLOCK_TIMER_MAX_SEC } from '../nodes/shapes/clockTimer'
 import { timerMode } from '../nodes/signal/timerState'
+import { TEMPO_CLOCK_MAX_BPM } from '../nodes/signal/tempoClockBpm'
 
 export interface TimedControlInput {
   /** `datetime` is a Clock's `_RtcDateTimeValue`, passed by name. */
@@ -40,6 +41,14 @@ export const TIMED_CONTROL_NODES: Record<string, TimedControlSpec> = {
     inputs: {
       dateTime: { type: 'datetime', fallback: 0 },
       enabled: { type: 'bool', fallback: 1 },
+    },
+  },
+  Timer: {
+    outputs: { seconds: 'float', done: 'bool' },
+    inputs: {
+      run: { type: 'bool', fallback: 1 },
+      reset: { type: 'bool', fallback: 0 },
+      durationSec: { type: 'float', fallback: 300 },
     },
   },
   TempoClock: {
@@ -248,12 +257,20 @@ export function clockCpp(id: string, v: Value, expr: Expr): string[] {
     ...(reset ? [`    _clkPReset_${id} = _resetNow;`] : []),
     `  }`,
     `  float ${v('bpm')} = ${pulse ? `_clkHasTap_${id} ? _clkTapBpm_${id} : ` : ''}${bpmProp};`,
-    `  float _clkElapsed_${id} = ((millis() - _clkOrigin_${id}) / 60000.0f) * ${v('bpm')};`,
-    `  float ${v('phase')} = _clkElapsed_${id} - (uint32_t)_clkElapsed_${id};`,
-    `  uint32_t _clkBeatCount_${id} = (uint32_t)_clkElapsed_${id};`,
+    // Beats since the origin in whole milliseconds and thousandths of a BPM
+    // (tempoClockBpm): whole minutes times the tempo is exact in uint32_t,
+    // and only the last minute's share is a float. A float of all the beats
+    // lost the phase by the hour.
+    `  uint32_t _clkB_${id} = (uint32_t)(fminf(${floatLit(TEMPO_CLOCK_MAX_BPM)},fmaxf(1.0f,${v('bpm')})) * 1000.0f + 0.5f);`,
+    `  uint32_t _clkMs_${id} = millis() - _clkOrigin_${id};`,
+    `  uint32_t _clkMin_${id} = (uint32_t)(_clkMs_${id} / 60000u);`,
+    `  uint32_t _clkMb_${id} = _clkMin_${id} * (_clkB_${id} % 1000u);`,
+    `  float _clkRem_${id} = (float)(_clkMb_${id} % 1000u) / 1000.0f + (float)(_clkMs_${id} % 60000u) * (float)_clkB_${id} / 60000000.0f;`,
+    `  uint32_t _clkBeatCount_${id} = _clkMin_${id} * (uint32_t)(_clkB_${id} / 1000u) + (uint32_t)(_clkMb_${id} / 1000u) + (uint32_t)_clkRem_${id};`,
+    `  float ${v('phase')} = _clkRem_${id} - floorf(_clkRem_${id});`,
     `  bool ${v('beat')} = _clkBeatCount_${id} > _clkLastBeat_${id};`,
     `  bool ${v('bar')} = ${v('beat')} && (_clkBeatCount_${id} % (uint32_t)${beatsPerBar} == 0u);`,
-    `  uint32_t _clkSubCount_${id} = (uint32_t)(_clkElapsed_${id} * (float)${subdivision});`,
+    `  uint32_t _clkSubCount_${id} = _clkBeatCount_${id} * (uint32_t)${subdivision} + (uint32_t)(${v('phase')} * (float)${subdivision});`,
     `  bool ${v('subdivision')} = _clkSubCount_${id} > _clkLastSub_${id};`,
     `  _clkLastBeat_${id} = _clkBeatCount_${id}; _clkLastSub_${id} = _clkSubCount_${id};`,
   ]
@@ -271,22 +288,27 @@ export function timerCpp(
   const timer = timerMode(props.mode) === 'Timer'
   const resetWired = expr.reset !== 'false' && expr.reset !== '0'
   const runAlways = expr.run === 'true' || expr.run === '1'
+  // Whole milliseconds in uint32_t: a float of seconds stopped resolving a
+  // frame's step after a few hours of counting.
   const acc = `_tmrAcc_${id}`, last = `_tmrLastMs_${id}`, prevReset = `_tmrPrevReset_${id}`
-  const start = timer ? `_tmrDur_${id}` : '0.0f'
+  const start = timer ? `_tmrDurMs_${id}` : '0u'
   return [
-    ...(timer ? [`  float _tmrDur_${id} = constrain(${expr.duration}, 0.0f, ${CLOCK_TIMER_MAX_SEC}.0f);`] : []),
-    `  static float ${acc} = 0.0f; static uint32_t ${last} = 0;`,
+    ...(timer ? [
+      `  float _tmrDur_${id} = constrain(${expr.duration}, 0.0f, ${CLOCK_TIMER_MAX_SEC}.0f);`,
+      `  uint32_t _tmrDurMs_${id} = (uint32_t)(_tmrDur_${id} * 1000.0f + 0.5f);`,
+    ] : []),
+    `  static uint32_t ${acc} = 0; static uint32_t ${last} = 0;`,
     ...(timer ? [`  static float _tmrLastDur_${id} = -1.0f;`] : []),
     ...(resetWired ? [`  static bool ${prevReset} = false;`, `  bool _tmrReset_${id} = ${expr.reset};`] : []),
     `  uint32_t _tmrNow_${id} = millis();`,
     `  if (${last} == 0 || _tmrNow_${id} < ${last}) { ${last} = _tmrNow_${id}; ${acc} = ${start};${timer ? ` _tmrLastDur_${id} = _tmrDur_${id};` : ''}${resetWired ? ` ${prevReset} = false;` : ''} }`,
-    `  float _tmrDt_${id} = min(0.25f, max(0.0f, (_tmrNow_${id} - ${last}) / 1000.0f));`,
-    ...(timer ? [`  if (fabsf(_tmrLastDur_${id} - _tmrDur_${id}) > 0.0001f) { ${acc} = _tmrDur_${id}; _tmrLastDur_${id} = _tmrDur_${id}; _tmrDt_${id} = 0.0f; }`] : []),
-    ...(resetWired ? [`  if (_tmrReset_${id} && !${prevReset}) { ${acc} = ${start}; _tmrDt_${id} = 0.0f; }`] : []),
-    `  ${runAlways ? '' : `if (${expr.run}) `}${acc} = ${timer ? `max(0.0f, ${acc} - _tmrDt_${id})` : `${acc} + _tmrDt_${id}`};`,
+    `  uint32_t _tmrDt_${id} = _tmrNow_${id} - ${last} > 250u ? 250u : _tmrNow_${id} - ${last};`,
+    ...(timer ? [`  if (fabsf(_tmrLastDur_${id} - _tmrDur_${id}) > 0.0001f) { ${acc} = _tmrDurMs_${id}; _tmrLastDur_${id} = _tmrDur_${id}; _tmrDt_${id} = 0u; }`] : []),
+    ...(resetWired ? [`  if (_tmrReset_${id} && !${prevReset}) { ${acc} = ${start}; _tmrDt_${id} = 0u; }`] : []),
+    `  ${runAlways ? '' : `if (${expr.run}) `}${acc} = ${timer ? `${acc} > _tmrDt_${id} ? ${acc} - _tmrDt_${id} : 0u` : `${acc} + _tmrDt_${id}`};`,
     `  ${last} = _tmrNow_${id};${resetWired ? ` ${prevReset} = _tmrReset_${id};` : ''}`,
-    `  float ${v('seconds')} = ${acc};`,
-    `  bool ${v('done')} = ${timer ? `${acc} <= 0.0f` : 'false'};`,
+    `  float ${v('seconds')} = ${acc} / 1000.0f;`,
+    `  bool ${v('done')} = ${timer ? `${acc} == 0u` : 'false'};`,
   ]
 }
 
@@ -301,6 +323,7 @@ export function timedControlCpp(
     case 'NoiseSignal': return noiseSignalCpp(id, v, inputs, props)
     case 'ScheduleTrigger': return scheduleTriggerCpp(id, v, inputs, props)
     case 'TempoClock': return clockCpp(id, v, inputs)
+    case 'Timer': return timerCpp(id, v, { run: inputs.run, reset: inputs.reset, duration: inputs.durationSec }, props)
     default: return null
   }
 }

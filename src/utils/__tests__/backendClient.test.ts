@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { engineVersionNumber, saveProjectToDisk, saveProjectWithDialog, uploadShow } from '../backendClient'
+import { HelperRefusedError } from '../helperRefusedError'
 
 describe('backendClient uploadShow', () => {
   afterEach(() => {
@@ -27,6 +28,23 @@ describe('backendClient uploadShow', () => {
       flashMb: 16,
       usbCdcOnBoot: true,
     })
+  })
+
+  // A refusal (port busy, bad request) used to be piped into the log as text,
+  // and the store then settled the run as Done.
+  it('throws the helper’s reason when it refuses the upload', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ ok: false, error: 'COM7 is in use by a live stream' }),
+      { status: 409, headers: { 'Content-Type': 'application/json' } },
+    )))
+    const onLog = vi.fn()
+
+    const err = await uploadShow({ fqbn: 'esp32:esp32:esp32', port: 'COM7', player: 'p', files: [] }, onLog)
+      .catch((e: unknown) => e)
+
+    expect(err).toBeInstanceOf(HelperRefusedError)
+    expect(err).toMatchObject({ status: 409, message: 'COM7 is in use by a live stream' })
+    expect(onLog).not.toHaveBeenCalled()
   })
 })
 

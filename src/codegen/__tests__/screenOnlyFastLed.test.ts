@@ -52,8 +52,7 @@ describe('FastLED in a screen-only sketch', () => {
     expect(code).not.toContain('#include <FastLED.h>')
     expect(code).not.toContain('FastLED')
     // Still paced: the loop needs a frame budget whether or not FastLED
-    // supplies it, and LVGL's own service gate rides on top of this. The
-    // pacing then only sleeps, since there is no send to refresh.
+    // supplies it, and LVGL's own service gate rides on top of this.
     expect(code).toContain('  _paceFrame(16667);  // ~60 fps')
     expect(code).toContain('void _paceFrame(uint32_t periodUs) {')
     expect(code).not.toContain('_paceSendUs')
@@ -63,7 +62,6 @@ describe('FastLED in a screen-only sketch', () => {
     const code = sketch(true)
     expect(code).toContain('#include <FastLED.h>')
     expect(code).toContain('  _paceFrame(16667);  // ~60 fps')
-    expect(code).toContain('_paceSendUs')
     expect(code).toContain('FastLED.addLeds')
   })
 

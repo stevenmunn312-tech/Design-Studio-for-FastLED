@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { useEscapeLayer } from '../../hooks/useEscapeLayer'
+import { useModalFocus } from '../../hooks/useModalFocus'
 import { useUiStore } from '../../state/uiStore'
 import styles from './HelpModal.module.css'
 import { Icon } from '../icons/Icon'
@@ -877,49 +877,22 @@ function SupportedHardwareSummary() {
 
 // Same list AppDialogHost traps against — Help is a modal dialog too, so it
 // owes the keyboard the same containment the other dialogs already give it.
-const FOCUSABLE = [
-  'a[href]',
-  'button:not([disabled])',
-  'textarea:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ')
-
-function focusableElements(root: HTMLElement | null): HTMLElement[] {
-  if (!root) return []
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hasAttribute('hidden'))
-}
 
 export default function HelpModal() {
   const closeHelp = useUiStore((s) => s.closeHelp)
   const helpTab = useUiStore((s) => s.helpTab)
   const setHelpTab = useUiStore((s) => s.setHelpTab)
-  const modalRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef(new Map<HelpTab, HTMLButtonElement>())
-  const restoreFocusRef = useRef<HTMLElement | null>(null)
   const titleId = useId()
   const panelId = useId()
   const tabId = (id: HelpTab) => `${panelId}-tab-${id}`
 
-  // Remember what opened Help (the ? button, a menu item, or whatever had
-  // focus when F1 was pressed) and hand focus back on close, so dismissing
-  // the dialog doesn't dump keyboard users at the top of the document.
-  useEffect(() => {
-    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const timer = window.setTimeout(() => tabRefs.current.get(helpTab)?.focus(), 0)
-    return () => {
-      window.clearTimeout(timer)
-      const target = restoreFocusRef.current
-      restoreFocusRef.current = null
-      if (target?.isConnected) target.focus()
-    }
-    // Mount/unmount only: re-running on tab change would steal focus back to
-    // the tab strip every time someone tabs into the panel and switches.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEscapeLayer(closeHelp)
+  // Focus opens on the current tab, Tab stays inside the dialog, Escape
+  // closes it, and focus goes back to what opened Help (the ? button, a menu
+  // item, or whatever had focus when F1 was pressed).
+  const modalRef = useModalFocus<HTMLDivElement>(closeHelp, {
+    initialFocus: () => tabRefs.current.get(helpTab),
+  })
 
   // Roving focus across the tab strip, matching the MenuBar convention.
   function handleTabKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>) {
@@ -936,25 +909,6 @@ export default function HelpModal() {
     tabRefs.current.get(target)?.focus()
   }
 
-  // Keep Tab inside the dialog. `aria-modal` already hides the workbench from
-  // assistive tech, but without this the keyboard still walks out into the
-  // canvas behind an apparently-modal dialog.
-  function handleKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
-    if (e.key !== 'Tab') return
-    const items = focusableElements(modalRef.current)
-    if (items.length === 0) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    const active = document.activeElement as HTMLElement | null
-    if (e.shiftKey && active === first) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault()
-      first.focus()
-    }
-  }
-
   return (
     <div className={styles.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) closeHelp() }}>
       <div
@@ -963,7 +917,6 @@ export default function HelpModal() {
         role="dialog"
         aria-labelledby={titleId}
         aria-modal="true"
-        onKeyDown={handleKeyDown}
       >
         <div className={styles.header}>
           <span className={styles.title} id={titleId}>Design Studio for FastLED — Help</span>

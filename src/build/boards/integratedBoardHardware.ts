@@ -69,8 +69,14 @@ export const CYD_TOUCH_DISPLAY: IntegratedTouchDisplay = {
  *
  * Pins only: unlike the fitted panel, an empty card slot is not something every
  * project wants a node for, so nothing is materialised from this. It exists so
- * the pins are reserved with a reason and so a future SD feature has one place
- * to read them from.
+ * the pins are reserved with a reason, and so an SD Card placed on exactly
+ * these pins is recognised as the slot (`integratedPinsFor`) rather than
+ * reported as a part on reserved pins.
+ *
+ * Separate host or not, the generated sketch drives every SPI client from the
+ * one `SPI` object (`codegen/helpers/spiBusCpp.ts`), which keeps the clock
+ * and data pins it was started on. So today the card and the fitted panel
+ * cannot both be used in one build; `spiBusValidationIssues` says so.
  */
 export const CYD_SD_PINS: Readonly<Record<string, number>> = {
   sdCsPin: 5,
@@ -125,6 +131,7 @@ export function integratedPinsFor(
   properties: Record<string, unknown>,
   boardProfileId: string,
 ): Record<string, number> | null {
+  if (nodeType === 'SDCard') return integratedSdSlotFor(properties, boardProfileId)
   if (nodeType !== 'TransportDisplay') return null
   const display = integratedTouchDisplayForBoard(boardProfileId)
   if (!display) return null
@@ -133,4 +140,24 @@ export function integratedPinsFor(
   return Object.fromEntries(
     integratedPinKeys(display).map((key) => [key, display.panelProperties[key] as number]),
   )
+}
+
+const INTEGRATED_SD_SLOTS = new Map<string, Readonly<Record<string, number>>>([
+  [CYD_TOUCH_DISPLAY.boardProfileId, CYD_SD_PINS],
+])
+
+/** The board's own microSD slot pins, where the board has one. */
+export function integratedSdSlotForBoard(boardProfileId: string): Readonly<Record<string, number>> | null {
+  return INTEGRATED_SD_SLOTS.get(boardProfileId) ?? null
+}
+
+/**
+ * The slot's pins when an SD Card sits on all of them: the card is in the
+ * board's own slot, on pins nobody can change. A card on some of them only is
+ * a breakout wired onto reserved pins, and stays reported.
+ */
+function integratedSdSlotFor(properties: Record<string, unknown>, boardProfileId: string): Record<string, number> | null {
+  const slot = integratedSdSlotForBoard(boardProfileId)
+  if (!slot || !Object.entries(slot).every(([key, pin]) => properties[key] === pin)) return null
+  return { ...slot }
 }

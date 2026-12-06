@@ -143,15 +143,38 @@ export function unpackFrame(packed: PackedFrame, reuse: Frame | null): Frame {
   return frame
 }
 
-/** A node's ports with any frame unpacked into a frame of its own. */
-export function unpackPorts(ports: Record<string, unknown>): Record<string, unknown> {
+/**
+ * A node's ports with any frame unpacked. With `reuse`, a port's frame is
+ * unpacked into the one it had in the last answer, so a node preview costs a
+ * copy per answer rather than a new frame: that frame is rewritten by the
+ * next answer carrying the port, and previewStore copies what it keeps at
+ * publish. Without it, each frame is one of its own.
+ */
+export function unpackPorts(ports: Record<string, unknown>, reuse?: Map<string, Frame>): Record<string, unknown> {
   let out: Record<string, unknown> | null = null
   for (const [port, value] of Object.entries(ports)) {
     if (!value || typeof value !== 'object' || !(value as Partial<PackedPortFrame>).packedFrame) continue
     out ??= { ...ports }
-    out[port] = unpackFrame(value as PackedPortFrame, null)
+    const frame = unpackFrame(value as PackedPortFrame, reuse?.get(port) ?? null)
+    reuse?.set(port, frame)
+    out[port] = frame
   }
   return out ?? ports
+}
+
+/** The frames `unpackPorts` reuses, per node and port. */
+export type PortFrameCache = Map<string, Map<string, Frame>>
+
+/** Unpack one node's ports through `cache`, which keeps that node's frames. */
+export function unpackNodePorts(cache: PortFrameCache, id: string, ports: Record<string, unknown>): Record<string, unknown> {
+  let reuse = cache.get(id)
+  if (!reuse) cache.set(id, (reuse = new Map()))
+  return unpackPorts(ports, reuse)
+}
+
+/** Forget the frames of nodes an answer no longer carries (deleted ones). */
+export function pruneNodePorts(cache: PortFrameCache, ids: ReadonlySet<string>): void {
+  for (const id of cache.keys()) if (!ids.has(id)) cache.delete(id)
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {

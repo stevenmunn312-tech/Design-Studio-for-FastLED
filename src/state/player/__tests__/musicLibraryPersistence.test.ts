@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isMusicLibraryRestoring,
+  pickUnusedMusicFiles,
+  UNUSED_MUSIC_GRACE_MS,
   registerMusicLibraryPersistence,
   restoreMusicLibrary,
   waitForMusicLibraryRestore,
@@ -82,5 +84,22 @@ describe('the demo track in the music file store', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 }) as Response))
     const { DEMO_MUSIC_ENTRY_ID, loadMusicFile } = await import('../musicLibraryPersistence')
     expect(await loadMusicFile(DEMO_MUSIC_ENTRY_ID)).toBeNull()
+  })
+})
+
+describe('removing audio no project uses', () => {
+  const now = 10 * UNUSED_MUSIC_GRACE_MS
+  it('removes only unreferenced tracks stored before the grace period', () => {
+    const savedAt = new Map<IDBValidKey, unknown>([
+      ['old-unused', now - 2 * UNUSED_MUSIC_GRACE_MS],
+      ['fresh-unused', now - 1000],
+      ['old-used', now - 2 * UNUSED_MUSIC_GRACE_MS],
+    ])
+    expect(pickUnusedMusicFiles(
+      ['old-unused', 'fresh-unused', 'old-used', 'never-timed'],
+      savedAt,
+      new Set(['old-used']),
+      now,
+    )).toEqual(['old-unused', 'never-timed'])
   })
 })

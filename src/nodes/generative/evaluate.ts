@@ -508,7 +508,7 @@ function evalDigitalRain(
       if (d < 0 || d >= s.len[l]) continue
       const b = 1 - d / s.len[l]
       const v = b * (1 - fl * classicHash(l * 131 + pos * 17 + bucket * 7))
-      const c = samplePalette(palette, b)
+      const c = samplePaletteClamped(palette, b)
       const at = rainIndex(dir, W, H, l, pos)
       frame[Math.floor(at / W)][at % W] = { r: Math.floor(c.r * v), g: Math.floor(c.g * v), b: Math.floor(c.b * v) }
     }

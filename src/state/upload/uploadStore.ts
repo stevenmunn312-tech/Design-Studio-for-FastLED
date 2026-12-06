@@ -6,6 +6,7 @@ import {
   copyToSdCard, compileCheck, cancelBuild, exportBinary as requestBinaryExport,
   type BackendHealth, type SerialPort, type ShowUploadFile, type CoreUpdate,
 } from '../../utils/backendClient'
+import { HelperRefusedError } from '../../utils/helperRefusedError'
 import { useProjectStore } from '../projectStore'
 import { useUiStore } from '../uiStore'
 import { PRIMARY_UPLOAD_TARGET_KEY } from '../uploadTargets'
@@ -304,6 +305,33 @@ export function parseStatus(log: string): UploadStatus {
   // compile marker because a run that got the lock has moved past this.
   if (/\[waiting\]/.test(log)) return { phase: 'working', message: 'Queued behind another build…' }
   return { phase: 'working', message: 'Working…' }
+}
+
+/** The helper's own last line for each kind of run. */
+export const UPLOAD_SUCCESS = /Upload complete/
+export const SHOW_UPLOAD_SUCCESS = /All done/
+export const CARD_WRITE_SUCCESS = /Card written/
+
+/**
+ * The status a finished run settles on. A failure or cancel the log names
+ * wins; otherwise success needs the helper's own success line. A stream that
+ * ended without one (a refusal, a dropped connection, a run the helper gave
+ * up on) is not success, whatever phase it had reached.
+ */
+export function settledStatus(log: string, success: RegExp): UploadStatus {
+  const status = parseStatus(log)
+  if (status.phase === 'error' || status.phase === 'cancelled') return status
+  if (success.test(log)) {
+    return status.phase === 'done' ? status : { phase: 'done', message: 'Done', elapsed: status.elapsed }
+  }
+  return { phase: 'error', message: 'Ended without a result — see output' }
+}
+
+/** What a run that threw says: the helper's refusal reason, or that it is unreachable. */
+function thrownStatus(err: unknown): UploadStatus {
+  return err instanceof HelperRefusedError
+    ? { phase: 'error', message: `Refused — ${err.message}` }
+    : { phase: 'error', message: 'Error — helper offline?' }
 }
 
 // ── Persistence ───────────────────────────────────────────────────────────────
@@ -858,11 +886,9 @@ export const useUploadStore = create<UploadState>((set, get) => ({
         set({ log, status })
         if (status.phase === 'error') set({ consoleOpen: true })
       }, undefined, flashMb, usbCdcOnBoot, opts?.reuseCompiled)
-      // Settle on a terminal status from the full log.
-      const final = parseStatus(get().log)
-      const settled = final.phase === 'uploading' || final.phase === 'working'
-        ? { phase: 'done' as const, message: 'Done' }
-        : final
+      // Settle on a terminal status from the full log: success needs the
+      // helper's own success line, not merely the absence of an error.
+      const settled = settledStatus(get().log, UPLOAD_SUCCESS)
       set({ status: settled })
       // The board now runs this sketch, so its timed nodes are the ones a
       // `top` report counts.
@@ -873,8 +899,8 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       // just on failure, so the result is always visible without an extra click.
       set({ consoleOpen: true })
     } catch (err) {
-      get().appendLog(`\n[error] ${err}\n`)
-      set({ status: { phase: 'error', message: 'Error — helper offline?' }, consoleOpen: true })
+      get().appendLog(`\n[error] ${err instanceof Error ? err.message : err}\n`)
+      set({ status: thrownStatus(err), consoleOpen: true })
     } finally {
       set({ busy: false })
       const phase = get().status.phase
@@ -1011,8 +1037,9 @@ export const useUploadStore = create<UploadState>((set, get) => ({
           return
         }
         await copyToSdCard({ drive, files: payload.files }, onLog)
-        if (parseStatus(get().log).phase === 'error') {
-          set({ status: { phase: 'error', message: 'Card write failed' }, consoleOpen: true })
+        const written = settledStatus(get().log, CARD_WRITE_SUCCESS)
+        if (written.phase !== 'done') {
+          set({ status: written.phase === 'cancelled' ? written : { phase: 'error', message: 'Card write failed' }, consoleOpen: true })
           return
         }
         // Acknowledgement only — the flash needs the board, not the card, but
@@ -1033,15 +1060,17 @@ export const useUploadStore = create<UploadState>((set, get) => ({
         },
         onLog,
       )
-      const final = parseStatus(get().log)
-      set({ status: final.phase === 'error' ? final : { phase: 'done', message: 'Done' } })
-      // A show or player sketch times no nodes.
-      if (final.phase !== 'error') useDeviceTelemetryStore.getState().setNodeLabels([])
-      if (final.phase !== 'error') recordFlashedLink(boardKey, selectedFqbn, selectedPort, flashedLink)
-      if (final.phase !== 'error') useStreamReceiverRecord.getState().recordFlash(selectedPort, null)
+      const final = settledStatus(get().log, SHOW_UPLOAD_SUCCESS)
+      set({ status: final })
+      if (final.phase === 'done') {
+        // A show or player sketch times no nodes.
+        useDeviceTelemetryStore.getState().setNodeLabels([])
+        recordFlashedLink(boardKey, selectedFqbn, selectedPort, flashedLink)
+        useStreamReceiverRecord.getState().recordFlash(selectedPort, null)
+      }
     } catch (err) {
-      get().appendLog(`\n[error] ${err}\n`)
-      set({ status: { phase: 'error', message: 'Error — helper offline?' }, consoleOpen: true })
+      get().appendLog(`\n[error] ${err instanceof Error ? err.message : err}\n`)
+      set({ status: thrownStatus(err), consoleOpen: true })
     } finally {
       sdPromptResolver = null
       set({ busy: false, sdPrompt: null })

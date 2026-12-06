@@ -2019,27 +2019,34 @@ ${!genericPlayer ? `bool loadShowFile(const char* path) {
   File f = SD.open(path, FILE_READ);
   if (!f) return false;
 
+  // The file is checked, not trusted: a short read or an event count the
+  // file cannot hold (6 bytes an event at least) refuses the show rather
+  // than reading past its end or asking malloc for gigabytes.
   uint8_t header[15];
-  f.read(header, 15);
-  if (header[0]!='S'||header[1]!='H'||header[2]!='O'||header[3]!='W') { f.close(); return false; }
+  if (f.read(header, 15) != 15 || header[0]!='S'||header[1]!='H'||header[2]!='O'||header[3]!='W') { f.close(); return false; }
+  uint32_t count = ((uint32_t)header[11]) | ((uint32_t)header[12]<<8) |
+                   ((uint32_t)header[13]<<16) | ((uint32_t)header[14]<<24);
+  if (count > (uint32_t)f.available() / 6) { f.close(); return false; }
 
 ${showTempo ? '  showBpm = (float)(header[5] | (header[6] << 8)) / 10.0f;\n' : ''}  showDurationMs = ((uint32_t)header[7]) | ((uint32_t)header[8]<<8) |
                    ((uint32_t)header[9]<<16) | ((uint32_t)header[10]<<24);
-  eventCount = ((uint32_t)header[11]) | ((uint32_t)header[12]<<8) |
-               ((uint32_t)header[13]<<16) | ((uint32_t)header[14]<<24);
   if (showEvents) free(showEvents);
-  showEvents = (ShowEvent*)malloc(eventCount * sizeof(ShowEvent));
+  eventCount = 0;
+  showEvents = (ShowEvent*)malloc((count > 0 ? count : 1) * sizeof(ShowEvent));
   if (!showEvents) { f.close(); return false; }
+  eventCount = count;
 
   for (uint32_t i = 0; i < eventCount; i++) {
-    uint8_t evBuf[6]; f.read(evBuf, 6);
+    uint8_t evBuf[6];
+    if (f.read(evBuf, 6) != 6) { f.close(); free(showEvents); showEvents = nullptr; eventCount = 0; return false; }
     showEvents[i].t = ((uint32_t)evBuf[0])|((uint32_t)evBuf[1]<<8)|
                       ((uint32_t)evBuf[2]<<16)|((uint32_t)evBuf[3]<<24);
     showEvents[i].cmd        = evBuf[4];
     showEvents[i].paramCount = evBuf[5];
 ${parameterGuard}
     for (uint8_t p = 0; p < showEvents[i].paramCount && p < 3; p++) {
-      uint8_t fb[4]; f.read(fb, 4);
+      uint8_t fb[4];
+      if (f.read(fb, 4) != 4) { f.close(); free(showEvents); showEvents = nullptr; eventCount = 0; return false; }
       uint32_t raw = ((uint32_t)fb[0])|((uint32_t)fb[1]<<8)|
                      ((uint32_t)fb[2]<<16)|((uint32_t)fb[3]<<24);
       memcpy(&showEvents[i].params[p], &raw, 4);
@@ -2738,11 +2745,25 @@ static bool provReceive(const String& path, uint32_t size) {
       got += Serial.readBytes(block + got, want - got);
       last = millis();
     }
-    f.write(block, want);
+    // A full card or a pulled one writes short; answering "A" anyway would
+    // end in DONE over a truncated file. The host stops at anything but "A".
+    if (f.write(block, want) != want) {
+      f.close();
+      SD.remove(path.c_str());
+      Serial.printf("ERR write-failed %lu/%lu\\n",
+                    (unsigned long) (size - remaining), (unsigned long) size);
+      return false;
+    }
     remaining -= want;
     Serial.println("A");
   }
+  bool complete = f.size() == size;
   f.close();
+  if (!complete) {
+    SD.remove(path.c_str());
+    Serial.println("ERR write-incomplete");
+    return false;
+  }
   Serial.println("DONE");
   return true;
 }
@@ -3081,9 +3102,14 @@ ${fadesAudio && reactiveAudio ? `  // Fade the player down during genuine silenc
   float audioFadeTarget = audioEnergy <= ${SILENCE_ENERGY_FLOOR}f
     ? 0.0f
     : constrain((audioEnergy - ${SILENCE_ENERGY_FLOOR}f) / ${SILENCE_ENERGY_RANGE}f, 0.0f, 1.0f);
+  // Stepped by the 60 Hz frames the track moved since the last pass, as
+  // silenceFadeStep does: a per-pass step faded faster on a faster loop.
   static float audioFade = 0.0f;
+  static uint32_t audioFadeMs = 0;
+  float audioFadeFrames = posMs >= audioFadeMs ? (float)(posMs - audioFadeMs) * 0.06f : 0.0f;
+  audioFadeMs = posMs;
   float audioFadeRate = audioFadeTarget < audioFade ? ${SILENCE_RELEASE_RATE}f : ${SILENCE_ATTACK_RATE}f;
-  audioFade += (audioFadeTarget - audioFade) * audioFadeRate;
+  audioFade += (audioFadeTarget - audioFade) * (1.0f - powf(1.0f - audioFadeRate, audioFadeFrames));
 ` : ''}
 ${motionClock ? `${motionClockCpp('posMs', '_audioLoudness', showTempo ? 'showBpm' : '_audioBpm').join('\n')}\n  float t = ${animSecondsCpp('motionMs')};` : `  float t = ${animSecondsCpp('posMs')};`}
 ${rampSample}

@@ -50,6 +50,28 @@ describe('project pending-save replay', () => {
     return { backend, saved: useProjectStore.getState().projects[0] }
   }
 
+  it('leaves a Projects-folder entry it cannot load out of the list, and repairs a node with no position', async () => {
+    localStorage.setItem('design-studio-for-fastled.projects.v1', JSON.stringify({
+      currentProjectId: '', projects: [], recentProjectIds: [],
+    }))
+    const backend = await import('../../utils/backendClient')
+    const good = project(1, 50)
+    const unplaced: Record<string, unknown> = { ...good.workspace.nodes[0] }
+    delete unplaced.position
+    vi.mocked(backend.listProjects).mockResolvedValue([
+      { ...good, workspace: { ...good.workspace, nodes: [unplaced] } },
+      { id: 'no-workspace', name: 'Broken', createdAt: 1, updatedAt: 1 },
+      { name: 'No id', createdAt: 1, updatedAt: 1, workspace: { nodes: [], edges: [] } },
+      'not a project',
+    ])
+    const { useProjectStore } = await import('../projectStore')
+    await useProjectStore.getState().refreshFromDisk()
+
+    const projects = useProjectStore.getState().projects
+    expect(projects.map((entry) => entry.id)).toEqual(['collection-project'])
+    expect(projects[0].workspace.nodes[0].position).toEqual({ x: 0, y: 0 })
+  })
+
   it.each([100, 200])('keeps 23 disk patterns instead of replaying a stale three-pattern cache (disk revision %i)', async (revision) => {
     const disk = project(23, revision)
     const { backend, saved } = await loadPending(project(3, 100), disk)

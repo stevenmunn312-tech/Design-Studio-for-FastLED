@@ -1,3 +1,4 @@
+import { paletteBlendCpp } from '../shared/paletteLookup'
 import { juggleDotCount, JUGGLE_COUNT } from './juggle'
 import { CONFETTI_SPAWN, PRIDE_SAT, SCANNER_PALETTE_FLOOR, SPIRAL_ARMS, rainbowAxis } from './limits'
 import { FILL_RAINBOW_SAT } from '../shared/hsvRainbow'
@@ -92,7 +93,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
       for (const line of plasmaFrameCpp(ph, '_sc')) ln(`    ${line}`)
       ln(`    for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) {`)
       for (const line of PLASMA_PIXEL_CPP) ln(`      ${line}`)
-      ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _idx);`)
+      ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _idx, 255, ${paletteBlendCpp('position')});`)
     }
     ln(`    }`)
     ln(`  }`)
@@ -131,7 +132,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     for (const line of prideFrameCpp(ph, '_sc')) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of PRIDE_PIXEL_CPP) ln(`      ${line}`)
-    if (wired) ln(`      CRGB _pc=ColorFromPalette(${pal},_hue); _pc.nscale8(_bri); ${ob}[_y*WIDTH+_x]=_pc;`)
+    if (wired) ln(`      CRGB _pc=ColorFromPalette(${pal},_hue, 255, ${paletteBlendCpp('position')}); _pc.nscale8(_bri); ${ob}[_y*WIDTH+_x]=_pc;`)
     else ln(`      ${ob}[_y*WIDTH+_x]=CHSV(_hue,${PRIDE_SAT},_bri);`)
     ln(`      _i++; } }`)
   },
@@ -148,7 +149,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     for (const line of pacificaFrameCpp(ph, '_sc')) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of PACIFICA_PIXEL_CPP) ln(`      ${line}`)
-    ln(`      CRGB _c=ColorFromPalette(${pal},_n);`)
+    ln(`      CRGB _c=ColorFromPalette(${pal},_n, 255, ${paletteBlendCpp('position')});`)
     ln(`      if(_w){ _c.r+=((255-_c.r)*_w)>>8; _c.g+=((255-_c.g)*_w)>>8; _c.b+=((255-_c.b)*_w)>>8; }`)
     ln(`      ${ob}[_y*WIDTH+_x]=_c;`)
     ln(`    } }`)
@@ -169,7 +170,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     ln(`      int _si=_i+${seed * 131};`)
     for (const line of TWINKLE_PIXEL_CPP) ln(`      ${line}`)
-    ln(`      CRGB _px=ColorFromPalette(${pal},_tc);`)
+    ln(`      CRGB _px=ColorFromPalette(${pal},_tc, 255, ${paletteBlendCpp('position')});`)
     ln(`      _px.nscale8_video(_tb);`)
     ln(`      ${ob}[_y*WIDTH+_x]=_px; _i++; } }`)
   },
@@ -212,7 +213,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     ln(`      int _c=${horizontal ? '_x' : '_y'}, _k=${reverse ? '_c+_st' : '_c-_st'};`)
     ln(`      CRGB _px=CRGB::Black;`)
-    ln(`      if(((_k%_sp)+_sp)%_sp==0){ float _v=fmodf((float)_c/_span+${ph}*${floatLit(CHASE_DRIFT)},1.0f); if(_v<0.0f)_v+=1.0f; _px=ColorFromPalette(${pal},(uint8_t)(_v*255.0f)); }`)
+    ln(`      if(((_k%_sp)+_sp)%_sp==0){ float _v=fmodf((float)_c/_span+${ph}*${floatLit(CHASE_DRIFT)},1.0f); if(_v<0.0f)_v+=1.0f; _px=ColorFromPalette(${pal},(uint8_t)(_v*255.0f), 255, ${paletteBlendCpp('position')}); }`)
     ln(`      ${ob}[_y*WIDTH+_x]=_px; } }`)
   },
   ColorWipe({ node, id, p, ln, f, ownBuf, paletteExpr, needsT }) {
@@ -226,7 +227,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     ln(`    float _spd=${speed};`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_spd')
     ln(`    int _n=(int)floorf(${ph}); float _span=${horizontal ? 'WIDTH' : 'HEIGHT'}; int _fill=(int)floorf((${ph}-_n)*_span);`)
-    ln(`    auto _wc=[&](int _w)->CRGB{ float _v=fmodf(_w*${floatLit(WIPE_PALETTE_STEP)},1.0f); if(_v<0.0f)_v+=1.0f; return ColorFromPalette(${pal},(uint8_t)(_v*255.0f)); };`)
+    ln(`    auto _wc=[&](int _w)->CRGB{ float _v=fmodf(_w*${floatLit(WIPE_PALETTE_STEP)},1.0f); if(_v<0.0f)_v+=1.0f; return ColorFromPalette(${pal},(uint8_t)(_v*255.0f), 255, ${paletteBlendCpp('position')}); };`)
     ln(`    CRGB _new=_wc(_n), _old=_n>0?_wc(_n-1):CRGB::Black;`)
     ln(`    bool _rev=${direction === 'reverse' ? 'true' : direction === 'bounce' ? '(_n&1)==1' : 'false'};`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
@@ -269,7 +270,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     ln(`    uint8_t _drift=(uint8_t)(${ph} * 20.4f);`)
     ln(`    for(int _s=0; _s<_spawns; _s++){`)
     ln(`      int _i=${rnd16}%NUM_LEDS;`)
-    ln(`      ${ob}[_i] += ColorFromPalette(${pal}, ${rnd8} + _drift);`)
+    ln(`      ${ob}[_i] += ColorFromPalette(${pal}, ${rnd8} + _drift, 255, ${paletteBlendCpp('position')});`)
     ln(`    }`)
     ln(`  }`)
   },
@@ -303,7 +304,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     ln(`      int _x=(int)roundf(_travel*(WIDTH-1));`)
     ln(`      int _y=_dots<=1 ? (int)roundf((HEIGHT-1)*0.5f) : (int)roundf(((_d+0.5f)*HEIGHT)/(float)_dots-0.5f);`)
     ln(`      float _pulse=0.75f+0.25f*sinf(${ph}*3.0f+_d+_phase);`)
-    ln(`      CRGB _dot=ColorFromPalette(${pal}, (uint8_t)fmodf((_travel*0.35f+_d/(float)_dots)*255.0f, 255.0f));`)
+    ln(`      CRGB _dot=ColorFromPalette(${pal}, (uint8_t)fmodf((_travel*0.35f+_d/(float)_dots)*255.0f, 255.0f), 255, ${paletteBlendCpp('position')});`)
     ln(`      _dot.nscale8_video((uint8_t)(_pulse*255.0f));`)
     ln(`      int _i=_y*WIDTH+_x; ${ob}[_i]+=_dot;`)
     ln(`      CRGB _edge=_dot; _edge.nscale8_video(89);`)
@@ -325,7 +326,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     for (const line of burstFrameCpp('_rings', ph)) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of BURST_PIXEL_CPP) ln(`    ${line}`)
-    ln(`    ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_rbIdx); ${ob}[_y*WIDTH+_x].nscale8(_rbV);}}`)
+    ln(`    ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_rbIdx, 255, ${paletteBlendCpp('position')}); ${ob}[_y*WIDTH+_x].nscale8(_rbV);}}`)
   },
   Spiral({ node, id, p, ln, f, ownBuf, paletteExpr, needsT, needsAtan16 }) {
     needsT.v = true
@@ -339,7 +340,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     for (const line of spiralFrameCpp('_arms', ph)) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of SPIRAL_PIXEL_CPP) ln(`    ${line}`)
-    ln(`    ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_spIdx); ${ob}[_y*WIDTH+_x].nscale8(_spV);}}`)
+    ln(`    ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_spIdx, 255, ${paletteBlendCpp('position')}); ${ob}[_y*WIDTH+_x].nscale8(_spV);}}`)
   },
   Blobs({ node, id, p, ln, f, ownBuf, paletteExpr, needsT }) {
     needsT.v = true
@@ -465,7 +466,7 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     ln(`    for(int _l=0;_l<${lanes};_l++){ if(${A}h[_l]>=${along}+${A}l[_l]) continue;`)
     ln(`      for(int _ps=0;_ps<${along};_ps++){ float _d=${A}h[_l]-_ps; if(_d<0.0f||_d>=${A}l[_l]) continue;`)
     ln(`        float _b=1.0f-_d/${A}l[_l],_v=_b*(1.0f-_fk*_h((uint32_t)(_l*131+_ps*17)+_bk*7U));`)
-    ln(`        CRGB _c=ColorFromPalette(${pal},(uint8_t)(_b*255.0f)); ${ob}[${rainIndexCpp(dir, '_l', '_ps')}]=CRGB((uint8_t)(_c.r*_v),(uint8_t)(_c.g*_v),(uint8_t)(_c.b*_v)); } } }`)
+    ln(`        CRGB _c=ColorFromPalette(${pal},(uint8_t)(_b*255.0f), 255, ${paletteBlendCpp('amount')}); ${ob}[${rainIndexCpp(dir, '_l', '_ps')}]=CRGB((uint8_t)(_c.r*_v),(uint8_t)(_c.g*_v),(uint8_t)(_c.b*_v)); } } }`)
   },
   TVSimulator({ id, ln, f, ownBuf, needsT }) {
     needsT.v = true

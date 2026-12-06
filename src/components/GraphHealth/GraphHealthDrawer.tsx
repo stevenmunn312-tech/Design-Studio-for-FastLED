@@ -21,6 +21,7 @@ import {
   setPanelLayout,
   splitOutputAcrossPins,
   ROOT_GRAPH_ID,
+  rootGraphNodes,
   useGraphStore,
   useRootNodes,
 } from '../../state/graphStore'
@@ -30,6 +31,7 @@ import { useNetworkCredentialsStore } from '../../state/peripherals/networkCrede
 import { useUiStore } from '../../state/uiStore'
 import {
   buildGraphDiagnostics,
+  i2cStrapAddressAvailable,
   type GraphDiagnostic,
   type GraphDiagnosticAction,
   type GraphDiagnosticCategory,
@@ -42,6 +44,7 @@ import { addPowerSupplyToBoard, addProviderPartToBoard, addRtcModuleToBoard, PRO
 import { boardIdOf, boardNodesIn } from '../../build/boardPartition'
 import { boardLinkSettings, getBoardLinkKey } from '../../state/peripherals/boardLinkKey'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
+import { ErrorBoundary } from '../Layout/ErrorBoundary'
 import styles from './GraphHealthDrawer.module.css'
 
 type Filter = 'all' | GraphDiagnosticSeverity
@@ -66,6 +69,7 @@ function actionLabel(action: GraphDiagnosticAction, fix?: Partial<GraphDiagnosti
   if (fix?.repair?.kind === 'set-led-driver') return fix.repair.ledDriver === 'auto' ? 'Use FastLED’s driver' : `Use ${fix.repair.ledDriver}`
   if (fix?.repair?.kind === 'add-bench-part') return `Add a ${PROVIDER_PART_NAMES[fix.repair.nodeType]}`
   if (fix?.repair?.kind === 'set-power-cap') return `Cap at ${Number((fix.repair.milliamps / 1000).toFixed(2))} A`
+  if (fix?.repair?.kind === 'set-i2c-address') return `Use ${fix.repair.address}`
   if (action === 'choose-board') return 'Choose board'
   // Named rather than a bare "Fix", so the button says what will appear on the
   // canvas before it appears there.
@@ -99,6 +103,20 @@ function actionLabel(action: GraphDiagnosticAction, fix?: Partial<GraphDiagnosti
  * that its red group is what holds Upload back. Now the group is called that.
  */
 export default function GraphHealthDrawer() {
+  // Its own boundary: a check that throws must not take the canvas or the
+  // Upload tab down with it. Any graph change retries, so fixing what the
+  // throw was about brings the drawer back.
+  const nodes = useGraphStore((state) => state.nodes)
+  const edges = useGraphStore((state) => state.edges)
+  const graphChange = useMemo(() => ({ nodes, edges }), [nodes, edges])
+  return (
+    <ErrorBoundary label="Checks" resetKey={graphChange} floating>
+      <ChecksDrawer />
+    </ErrorBoundary>
+  )
+}
+
+function ChecksDrawer() {
   const nodes = useGraphStore((state) => state.nodes)
   const capabilityNodes = useRootNodes()
   const edges = useGraphStore((state) => state.edges)
@@ -358,6 +376,18 @@ export default function GraphHealthDrawer() {
       setStatus(!card || card.category === 'power'
         ? 'On the Board, tick Enable global power cap; it starts at the full-white draw, so lower it if your supply is smaller'
         : card.fix, 'info')
+      return
+    }
+    if (issue.repair?.kind === 'set-i2c-address') {
+      // Re-checked against the live bench: the card may be older than the
+      // graph, and a second part may have taken the address since.
+      const { nodeId, address } = issue.repair
+      const root = rootGraphNodes(useGraphStore.getState())
+      const done = i2cStrapAddressAvailable(root, nodeId, address)
+      if (done) useGraphStore.getState().updateNodeProperty(nodeId, 'i2cAddress', address)
+      setStatus(done
+        ? `Address set to ${address} — set the same on the module's strap or solder jumper`
+        : 'That address is no longer free — the bench has changed since this was reported', done ? 'success' : 'info')
       return
     }
     if (issue.repair?.kind === 'move-pin') {

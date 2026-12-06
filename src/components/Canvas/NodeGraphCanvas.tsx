@@ -58,8 +58,11 @@ import { BUTTON_BANK_ADD_HANDLE } from '../../state/player/buttonBank'
 import { outputSignalRange } from '../../nodes/shared/signalRange'
 import { boardLinkWireLabels, NO_BOARD_LINK_LABELS } from './boardLinkWireLabels'
 import { keepGraphFocus } from './canvasFocus'
+import { isContextMenuKey } from './contextMenuPlacement'
+import { createStableMapper, sameFields } from './stableItems'
 import styles from './NodeGraphCanvas.module.css'
 import { Icon } from '../icons/Icon'
+import { hasOpenEscapeLayer } from '../../hooks/useEscapeLayer'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const nodeTypes: NodeTypes = { studioNode: StudioNode as any }
@@ -937,6 +940,34 @@ function NodeGraphCanvasInner() {
     [screenToFlowPosition]
   )
 
+  // Shift+F10 or the Menu key opens the same menus from the keyboard: the node
+  // menu on a focused node, the canvas menu on the graph itself (placing at
+  // the view centre, as Ctrl+K does).
+  const onCanvasKeyDownCapture = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      keepGraphFocus(event)
+      if (!isContextMenuKey(event)) return
+      const target = event.target as HTMLElement
+      const nodeElement = target.closest<HTMLElement>('.react-flow__node')
+      if (nodeElement) {
+        // A key pressed in one of a node's own fields belongs to that field.
+        if (nodeElement !== target || !nodeElement.dataset.id) return
+        event.preventDefault()
+        const rect = nodeElement.getBoundingClientRect()
+        setCanvasMenu(null)
+        setContextMenu({ nodeId: nodeElement.dataset.id, x: rect.left + 16, y: rect.top + 16 })
+        return
+      }
+      if (target !== event.currentTarget && !target.closest('.react-flow__pane')) return
+      event.preventDefault()
+      const { viewCenter } = useUiStore.getState()
+      const screen = flowToScreenPosition(viewCenter)
+      setContextMenu(null)
+      setCanvasMenu({ x: screen.x, y: screen.y, fx: viewCenter.x, fy: viewCenter.y })
+    },
+    [flowToScreenPosition],
+  )
+
   // Double-clicking empty canvas (not a node/edge/control) opens the node
   // search picker at that point, mirroring the "Add Node" picker from the
   // right-click menu — a faster path for power users who'd rather not leave
@@ -1252,7 +1283,11 @@ function NodeGraphCanvasInner() {
     }
     return wired
   }, [edges])
-  const accessibleNodes = useMemo(() => nodes.map((node) => {
+  // One node's change hands React Flow a new object for that node only, so the
+  // other node and edge wrappers keep their last render (see stableItems).
+  const [mapNodes] = useState(() => createStableMapper<(typeof nodes)[number], (typeof nodes)[number] & { ariaLabel: string; zIndex?: number }>())
+  const [mapEdges] = useState(() => createStableMapper<(typeof edges)[number], (typeof edges)[number] & { ariaLabel: string; zIndex?: number }>())
+  const accessibleNodes = useMemo(() => mapNodes(nodes, (node) => {
     const data = node.data as {
       label?: string
       nodeType?: string
@@ -1293,7 +1328,8 @@ function NodeGraphCanvasInner() {
       // something the moment the pulse ends undoes the thing you asked for.
       zIndex: node.id === selectedNodeId ? 1000 : undefined,
     }
-  }), [nodes, selectedNodeId, wiredInputs, wiredOutputs])
+  }, (previous, next) => previous.ariaLabel === next.ariaLabel && previous.zIndex === next.zIndex),
+  [mapNodes, nodes, selectedNodeId, wiredInputs, wiredOutputs])
   const accessibleNodeInfo = useMemo(() => new Map(nodes.map((node) => {
     const data = node.data as {
       label?: string
@@ -1319,7 +1355,7 @@ function NodeGraphCanvasInner() {
     // user just asked to see.
     const located = new Set(locatedEdgeIds)
     const locating = edges.some((edge) => located.has(edge.id))
-    return edges.map((edge) => {
+    return mapEdges(edges, (edge) => {
       const focusState = locating
         ? located.has(edge.id) ? 'active' : 'dim'
         : selectedNodeId
@@ -1357,8 +1393,11 @@ function NodeGraphCanvasInner() {
               : undefined,
         },
       }
-    })
-  }, [accessibleNodeInfo, boardLinkLabels, canvasDragNodeId, connectionPulse, draggingNodeType, edges, focusedNodes, locatedEdgeIds, selectedNodeId, spliceEdgeId])
+    }, (previous, next) =>
+      previous.ariaLabel === next.ariaLabel
+      && previous.zIndex === next.zIndex
+      && sameFields(previous.data, next.data))
+  }, [mapEdges, accessibleNodeInfo, boardLinkLabels, canvasDragNodeId, connectionPulse, draggingNodeType, edges, focusedNodes, locatedEdgeIds, selectedNodeId, spliceEdgeId])
 
   return (
     <div
@@ -1520,6 +1559,9 @@ function NodeGraphCanvasInner() {
         fitView={!initialViewport}
         fitViewOptions={fitViewOptions}
         deleteKeyCode={['Delete', 'Backspace']}
+        // React Flow listens for Delete on the whole document: with a dialog or
+        // menu in front (a button focused), the key must not delete nodes behind it.
+        onBeforeDelete={refuseDeleteBehindLayer}
         multiSelectionKeyCode="Shift"
         selectionKeyCode="Shift"
         style={{ background: 'var(--bg-primary)' }}
@@ -1527,7 +1569,7 @@ function NodeGraphCanvasInner() {
         proOptions={{ hideAttribution: true }}
         aria-label="Node graph editor"
         tabIndex={-1}
-        onKeyDownCapture={keepGraphFocus}
+        onKeyDownCapture={onCanvasKeyDownCapture}
       >
         {uiEffectsEnabled && (
           <div className={styles.atmosphere} aria-hidden="true">
@@ -1599,6 +1641,10 @@ function NodeGraphCanvasInner() {
       )}
     </div>
   )
+}
+
+async function refuseDeleteBehindLayer(): Promise<boolean> {
+  return !hasOpenEscapeLayer()
 }
 
 export default function NodeGraphCanvas() {

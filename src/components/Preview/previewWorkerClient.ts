@@ -39,6 +39,9 @@ export class PreviewWorkerClient {
   private lastGroupIds = ''
   private returned: ArrayBuffer[] = []
   private reportedError = false
+  /** Why the last pass failed, until one succeeds. The preview holds its
+   *  last good frame meanwhile and says why. */
+  error: string | null = null
 
   static create(): PreviewWorkerClient | null {
     if (typeof Worker === 'undefined') return null
@@ -139,8 +142,10 @@ export class PreviewWorkerClient {
     if (response.error) {
       if (!this.reportedError) console.warn('Preview worker:', response.error)
       this.reportedError = true
+      this.error = response.error
       return
     }
+    this.error = null
     if (this.arrived) this.release(this.arrived)
     this.arrived = response
   }

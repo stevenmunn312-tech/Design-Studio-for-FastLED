@@ -29,6 +29,15 @@ function onKeyDown(event: KeyboardEvent) {
   top.current()
 }
 
+/**
+ * Whether any popup, menu or dialog is open. Graph shortcuts (delete, copy,
+ * group, undo) check it, so a key pressed in a dialog never edits the canvas
+ * behind it.
+ */
+export function hasOpenEscapeLayer(): boolean {
+  return layers.length > 0
+}
+
 export function useEscapeLayer(onEscape: () => void, open = true) {
   const layer = useRef(onEscape)
   layer.current = onEscape

@@ -6,6 +6,7 @@ import { envelopeLevel, noiseLfoLevel, noiseLfoOctaves } from './scope'
 import { denormRate, SPEED_MAX } from '../shared/speedRange'
 import { speedPhase } from '../shared/speedClock'
 import { instanceState } from '../../state/evaluator/memory'
+import { tempoClockBpm } from './tempoClockBpm'
 import { clampTimerDuration, stepTimer, timerMode, timerReadout, type TimerState } from './timerState'
 import type { RtcPreview } from '../../state/peripherals/rtc'
 import { SCHEDULE_DEFAULT_END, SCHEDULE_DEFAULT_START, scheduleTimeSeconds, scheduleWindowProgress } from './schedule'
@@ -234,7 +235,8 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
     st.prevReset = resetIn
 
     const bpm = st.tappedBpm ?? baseBpm
-    const elapsedBeats = Math.max(0, (t - st.resetOffset) * bpm / 60)
+    // Counted at the tempo the sketch counts in (thousandths of a BPM).
+    const elapsedBeats = Math.max(0, (t - st.resetOffset) * tempoClockBpm(bpm) / 60)
     const phase = elapsedBeats - Math.floor(elapsedBeats)
     const beatCount = Math.floor(elapsedBeats)
     const beat = beatCount > st.lastBeatCount

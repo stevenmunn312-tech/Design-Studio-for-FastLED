@@ -5,6 +5,7 @@ import { normalizeButtonEdgeSettings } from '../../state/player/transportBridge'
 import type { NodeEmitters, NodeEmitter } from '../../codegen/emitContext'
 import { safeId, floatLit } from '../../codegen/cppLiterals'
 import { dissolveRankCpp, dissolveThresholdCpp } from './dissolveHash'
+import { transitionT } from './transitionT'
 import { linkedDisplayOf } from '../../codegen/peripherals/espNowLinkCpp'
 
 /**
@@ -24,6 +25,18 @@ export const SHOW_PIPELINE_NOTES: Record<string, string> = {
   TransitionPool: 'transition pool read by the Show Engine / Performance Generator, not emitted directly',
 }
 
+/**
+ * A wired T reaches the sketch as any float, and a byte cast of 1.5 * 255 or
+ * of a negative value is undefined, so T is clamped once for every style, as
+ * the preview clamps it (`transitionT`). An unwired T's literal is clamped
+ * here rather than in C++.
+ */
+export function transitionTCpp(expr: string): string {
+  const literal = /^(-?\d+(?:\.\d+)?)f$/.exec(expr)
+  if (literal) return floatLit(transitionT(Number(literal[1])))
+  return `constrain(${expr}, 0.0f, 1.0f)`
+}
+
 const playerOrSlideshow: NodeEmitter = ({ node, ln, ownBuf }) => {
   // Neither belongs in a flat sketch: a Music Player needs the SD-player
   // template and a Slideshow builds the show controller. Reaching here
@@ -41,7 +54,7 @@ export const SHOW_EMITTERS: NodeEmitters = {
   // transition. Keep in sync with the `Transition` case in graphEvaluator.ts.
   Transition({ p, ln, f, ownBuf, srcBuf, need3d, needsFrameSample }) {
     const ob = ownBuf()
-    const a = srcBuf('a'), b = srcBuf('b'), tt = f('t', 't', 0.5)
+    const a = srcBuf('a'), b = srcBuf('b'), tt = transitionTCpp(f('t', 't', 0.5))
     const type = String(p.transitionType ?? 'crossfade')
     // An unconnected A or B is black, as the preview's blank frame is.
     const aPix = (i: string) => a ? `${a}[${i}]` : 'CRGB::Black'
@@ -171,11 +184,15 @@ export const SHOW_EMITTERS: NodeEmitters = {
         ])
         break
       case 'zoom':
+        // At T 1 the preview shows B itself, and a blend toward B by 255 is
+        // not B exactly. T 0 needs no branch: a blend by 0 and nscale8(255)
+        // leave A as it is.
         ln(`  { ${seed} float _tt=${tt},_cx=WIDTH*0.5f,_cy=HEIGHT*0.5f,_sc=max(0.01f,_tt);`)
         ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
           // floorf(v+0.5f) is the preview's Math.round, negative halves included.
         ln(`      int _bx=(int)floorf((_x-_cx)/_sc+_cx+0.5f),_by=(int)floorf((_y-_cy)/_sc+_cy+0.5f);`)
-        ln(`      if(_bx>=0&&_bx<WIDTH&&_by>=0&&_by<HEIGHT) ${ob}[${idx}]=blend(${ob}[${idx}], ${bPix('_by*WIDTH+_bx')}, (uint8_t)(_tt*255));`)
+        ln(`      if(_tt>=1.0f) ${ob}[${idx}]=${bPix(idx)};`)
+        ln(`      else if(_bx>=0&&_bx<WIDTH&&_by>=0&&_by<HEIGHT) ${ob}[${idx}]=blend(${ob}[${idx}], ${bPix('_by*WIDTH+_bx')}, (uint8_t)(_tt*255));`)
         ln(`      else ${ob}[${idx}].nscale8((uint8_t)((1.0f-_tt)*255));`)
         ln(`    } }`)
         break

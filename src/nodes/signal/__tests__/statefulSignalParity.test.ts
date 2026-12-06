@@ -18,6 +18,7 @@ import { resetEvaluatorState } from '../../../state/evaluator/memory'
 import type { NodeEvaluator } from '../../../state/evaluator/types'
 
 type Value = number | boolean
+const NL = '\n'
 type Frame = { ms: number; inputs?: Record<string, Value> }
 
 /**
@@ -128,6 +129,34 @@ describe('stateful signal nodes: preview and firmware agree frame by frame', () 
     for (const port of ['beat', 'bar', 'subdivision', 'phase', 'bpm']) {
       resetEvaluatorState()
       expectSame(preview(SIGNAL_EVALUATORS.TempoClock, props, port, run), firmware(lines, ['tap'], `n_n_${port}`, run), 1e-2)
+    }
+  })
+
+  // Five days in, a float of all the beats since the origin no longer
+  // resolved a frame's step; the sketch counts whole milliseconds instead.
+  it('Clock agrees with the preview days into a run, at a fractional tempo', () => {
+    const props = { ...libraryDefaults('TempoClock'), bpm: 97.3, beatsPerBar: 4, subdivision: 3 }
+    const startMs = 5 * 24 * 3600 * 1000 + 0.37
+    // The origin is the first frame, so the run starts there and resumes
+    // five days later: the split of whole minutes and thousandths of a BPM
+    // is exercised on a large elapsed time.
+    const run = [{ ms: 1000.13 }, ...frames(400, () => ({}), startMs)]
+    const lines = timedControlCpp('TempoClock', 'n', props, {
+      tap: 'false', sync: 'false', reset: 'false', bpm: '97.3f', beatsPerBar: '4', subdivision: '3',
+    })!
+    for (const port of ['beat', 'bar', 'subdivision', 'phase']) {
+      resetEvaluatorState()
+      expectSame(preview(SIGNAL_EVALUATORS.TempoClock, props, port, run), firmware(lines, [], `n_n_${port}`, run), 1e-3)
+    }
+    expect(lines.join(NL)).not.toMatch(/float _clkElapsed/)
+    expect(lines.join(NL)).toContain('uint32_t _clkMs_n = millis() - _clkOrigin_n;')
+  })
+
+  it('Timer counts whole milliseconds, never a float of seconds', () => {
+    for (const mode of ['Stopwatch', 'Timer']) {
+      const lines = timerCpp('n', (port) => `n_n_${port}`, { run: 'true', reset: 'false', duration: '3.0f' }, { mode }).join(NL)
+      expect(lines, mode).toContain('static uint32_t _tmrAcc_n = 0;')
+      expect(lines, mode).not.toMatch(/float _tmrDt_n/)
     }
   })
 

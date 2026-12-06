@@ -29,6 +29,19 @@ export function focusNodeSoon(nodeId: string): void {
 }
 
 /**
+ * Give focus back to the element that held it before a popup opened, once the
+ * popup is gone, unless something else took focus first (a node the popup just
+ * added, or a field the pointer pressed).
+ */
+export function restoreFocusSoon(element: HTMLElement | null): void {
+  if (!element) return
+  afterPaint(() => {
+    if (!focusLost() || !element.isConnected) return
+    element.focus()
+  })
+}
+
+/**
  * The canvas's capture-phase key handler. When Escape or Delete acts on a
  * focused node or connection, focus stays on it (Escape) or moves to the graph
  * editor itself (a deletion), instead of dropping to the page body.

@@ -123,6 +123,13 @@ each held by a test that reads the stylesheet.
 
 ## Layout and input traps
 
+- **Graph shortcuts act only on a canvas the person can see.** The App keydown handler and
+  `GroupControls`' Ctrl+G return while `hasOpenEscapeLayer()` (any popup, menu or dialog from
+  `useEscapeLayer`) is true, Ctrl+S excepted, and Ctrl+A/C/D/V/G need `workspaceMode === 'graph'`.
+- **One user action is one undo step.** The 400 ms history debounce folds only sets with the same
+  `historyBurstKey` (the same nodes' content changed and nothing else), plus every set made in one
+  synchronous run; an edit to another node, a wire, a deck or screen change starts a new step. Undo
+  covers the Performance Deck, so a deleted node's pins come back with it.
 - A node's property rows are declared, not improvised, in `nodeLibrary.ts`:
   `PROPERTY_LABELS` names every camelCase key the swept categories draw,
   `PROPERTY_GROUPS` folds every node that draws more than six rows at its defaults, and
@@ -213,8 +220,11 @@ each held by a test that reads the stylesheet.
   stack gets one snapshot per edit). A `step` snaps to the nearest step from `min` before
   clamping, and a keystroke whose settled value differs from the typed text is held in the
   field, so a universe or port field never holds 1.5 even transiently.
-  `BoardNodeBody.tsx`'s power-cap fields use it. Use it for any new numeric field with a
-  non-zero minimum.
+  `BoardNodeBody.tsx`'s power-cap fields and every number field of the custom screen
+  editor use it. Use it for any new numeric field with a non-zero minimum. A field whose
+  range depends on another field takes that range from a pure helper
+  (`DisplayEditor/inspectorRanges.ts`: a widget's Minimum never above its Maximum, a typed
+  position never pushes the widget off the screen).
 - **Every value slider is `src/components/EditableRange/EditableRange.tsx`**, not a raw
   `type="range"`: node property rows, Board brightness and overclock, audio gain and gate,
   Web Remote faders, Control Deck knobs and master brightness, show-event parameters, the
@@ -238,8 +248,32 @@ each held by a test that reads the stylesheet.
   focus outline from nodes and edges; `NodeGraphCanvas.module.css` restores it. See the
   [accessibility smoke test](../../release/accessibility-smoke-test.md).
 - An overlay dialog uses `useModalFocus` (focus in, Tab trapped, Escape, focus restored); a
-  dialog that starts on a field adds `useModalInitialFocus`. Only an anchored popover that
-  leaves the page usable may skip it.
+  dialog that starts on a field adds `useModalInitialFocus`, and one that starts on a
+  particular control passes `initialFocus` (Help's current tab, the Start gallery's
+  recommended starter). Only an anchored popover that leaves the page usable may skip it. A
+  host that outlives its dialogs (`AppDialogHost`) calls the same `trapTabKey`; no dialog
+  writes its own Tab trap.
+- **Both canvas context menus are one `ContextMenuShell`** (`Canvas/ContextMenuShell.tsx`):
+  it clamps the menu into the window (`clampMenuPosition`), focuses its first item, walks
+  items with the arrow keys, Home and End, closes on an outside press and (through
+  `useEscapeLayer`) on Escape, and hands focus back to its opener after paint unless an
+  action focused something else (`restoreFocusSoon`). Shift+F10 or the Menu key opens the
+  node menu on a focused node and the canvas menu on the graph (`isContextMenuKey`, in
+  `NodeGraphCanvas`'s capture key handler). Right-clicking one node of a multi-selection
+  copies, duplicates and deletes the selection (`copySelection`, `duplicateSelection`,
+  `deleteSelection`), as the keyboard does. The node search ranks label, then type and
+  category, then description (`Canvas/nodeSearch.ts`); Enter adds the first match.
+- **React Flow redraws a wrapper whenever its object changes.** The canvas's decorated
+  nodes and edges go through `createStableMapper` (`Canvas/stableItems.ts`), which returns
+  last time's object while the source object and decoration are unchanged, so one node's
+  edit redraws one wrapper. Values every node derives from the same root graph (the
+  matrix size) are cached on the graph's identity, not computed per node per update.
+- **Each node draws inside its own `ErrorBoundary`** (`StudioNode`'s default export): a
+  malformed node shows its own notice, and a change to its data retries. Node bodies still
+  guard the shapes they read (`Array.isArray` on a list property).
+- **A gesture that follows the pointer on `window` ends on `pointerup` or
+  `pointercancel`, and the component removes its listeners on unmount.** A cancelled drag
+  puts its preview back (`ShowLaneEditor`'s `trackPointer`).
 - Inline property rows (`.propRow` in `StudioNode.module.css`) are a
   `minmax(0, 1fr) 112px 16px` grid: label, one shared control column, and a pin slot
   reserved whether or not the row has a pin. A control fills the column (`width: 100%`);

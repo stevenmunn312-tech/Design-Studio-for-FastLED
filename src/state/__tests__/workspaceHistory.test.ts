@@ -110,7 +110,64 @@ describe('workspace history boundaries', () => {
   it('includes music metadata in captured rolling snapshots', () => {
     const music = [{ id: 'track', name: 'Saved track' } as PersistedMusicEntry]
     registerMusicLibraryPersistence(() => music, () => undefined)
-    pushSnapshot(captureWorkspace(useGraphStore.getState()))
-    expect(loadSnapshots()[0].workspace.musicLibrary).toEqual(music)
+    pushSnapshot(captureWorkspace(useGraphStore.getState()), 'p1')
+    expect(loadSnapshots('p1')[0].workspace.musicLibrary).toEqual(music)
+  })
+})
+
+describe('undo steps', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useGraphStore.getState().loadGraph([], [])
+    useGraphStore.temporal.getState().clear()
+  })
+  afterEach(() => {
+    vi.runOnlyPendingTimers()
+    vi.useRealTimers()
+  })
+
+  it('brings a deleted node back with its Performance Deck pins', () => {
+    useGraphStore.getState().loadGraph([node('a'), node('b')], [])
+    useGraphStore.temporal.getState().clear()
+    useGraphStore.getState().pinProperty('a', 'r')
+    vi.advanceTimersByTime(500)
+    expect(useGraphStore.getState().performanceDeck.pins).toHaveLength(1)
+
+    useGraphStore.getState().deleteNode('a')
+    vi.advanceTimersByTime(500)
+    expect(useGraphStore.getState().performanceDeck.pins).toHaveLength(0)
+
+    useGraphStore.temporal.getState().undo()
+    expect(useGraphStore.getState().nodes.some((entry) => entry.id === 'a')).toBe(true)
+    expect(useGraphStore.getState().performanceDeck.pins.map((pin) => pin.nodeId)).toEqual(['a'])
+  })
+
+  it('keeps two different edits inside 400 ms as two undo steps', async () => {
+    useGraphStore.getState().loadGraph([node('a'), node('b')], [])
+    useGraphStore.temporal.getState().clear()
+    useGraphStore.getState().updateNodeProperty('a', 'r', 10)
+    // Two user actions arrive in two events, not one synchronous run.
+    await Promise.resolve()
+    vi.advanceTimersByTime(100)
+    useGraphStore.getState().updateNodeProperty('b', 'r', 20)
+    vi.advanceTimersByTime(500)
+
+    useGraphStore.temporal.getState().undo()
+    const byId = (id: string) => useGraphStore.getState().nodes.find((entry) => entry.id === id)!.data.properties.r
+    expect(byId('b')).not.toBe(20)
+    expect(byId('a')).toBe(10)
+  })
+
+  it('folds a burst of edits to one field into one undo step', () => {
+    useGraphStore.getState().loadGraph([node('a', 'SolidColor', { r: 0 })], [])
+    useGraphStore.temporal.getState().clear()
+    for (const value of [1, 2, 3, 4]) {
+      useGraphStore.getState().updateNodeProperty('a', 'r', value)
+      vi.advanceTimersByTime(50)
+    }
+    vi.advanceTimersByTime(500)
+
+    useGraphStore.temporal.getState().undo()
+    expect(useGraphStore.getState().nodes[0].data.properties.r).toBe(0)
   })
 })

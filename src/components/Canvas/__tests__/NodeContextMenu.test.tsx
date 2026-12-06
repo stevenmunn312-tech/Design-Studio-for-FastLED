@@ -68,12 +68,52 @@ describe('NodeContextMenu', () => {
       />
     )
 
-    expect(getByText('Copy')).toBeTruthy()
-    expect(getByText('Duplicate')).toBeTruthy()
+    expect(getByText('Copy 2 Nodes')).toBeTruthy()
+    expect(getByText('Duplicate 2 Nodes')).toBeTruthy()
     expect(getByText('Disconnect All')).toBeTruthy()
     expect(getByText('Minimize All')).toBeTruthy()
     expect(getByText('Group 2 Nodes…')).toBeTruthy()
-    expect(getByText('Delete')).toBeTruthy()
+    expect(getByText('Delete 2 Nodes')).toBeTruthy()
+  })
+
+  it('copies, duplicates and deletes the whole multi-selection it was opened on', () => {
+    const view = render(<NodeContextMenu nodeId="solid" x={120} y={140} onClose={() => {}} />)
+    fireEvent.click(view.getByText('Copy 2 Nodes'))
+    expect(useGraphStore.getState().clipboard?.nodes.map((node) => node.id).sort()).toEqual(['output', 'solid'])
+    view.unmount()
+
+    const solid = NODE_LIBRARY.find((n) => n.type === 'SolidColor')!
+    const extra = {
+      id: 'solid-2',
+      type: 'studioNode',
+      position: { x: 0, y: 200 },
+      data: { label: solid.label, nodeType: solid.type, category: solid.category, properties: {}, inputs: solid.inputs, outputs: solid.outputs },
+      selected: true,
+    }
+    useGraphStore.setState((s) => ({
+      nodes: [...s.nodes.map((node) => ({ ...node, selected: node.id === 'solid' })), extra],
+    }))
+    const duplicate = render(<NodeContextMenu nodeId="solid" x={120} y={140} onClose={() => {}} />)
+    fireEvent.click(duplicate.getByText('Duplicate 2 Nodes'))
+    expect(useGraphStore.getState().nodes.filter((node) => node.data.nodeType === 'SolidColor')).toHaveLength(4)
+    duplicate.unmount()
+
+    useGraphStore.setState((s) => ({
+      nodes: s.nodes.map((node) => ({ ...node, selected: node.id === 'solid' || node.id === 'solid-2' })),
+    }))
+    const remove = render(<NodeContextMenu nodeId="solid-2" x={120} y={140} onClose={() => {}} />)
+    fireEvent.click(remove.getByText('Delete 2 Nodes'))
+    const left = useGraphStore.getState().nodes.map((node) => node.id)
+    expect(left).not.toContain('solid')
+    expect(left).not.toContain('solid-2')
+    expect(left).toContain('output')
+  })
+
+  it('keeps single-node actions when the node is outside the selection', () => {
+    useGraphStore.setState((s) => ({ nodes: s.nodes.map((node) => ({ ...node, selected: node.id === 'output' })) }))
+    const single = render(<NodeContextMenu nodeId="solid" x={120} y={140} onClose={() => {}} />)
+    expect(single.getByText('Copy')).toBeTruthy()
+    expect(single.getByText('Delete')).toBeTruthy()
   })
 
   it('opens the selected node reference from its context menu', () => {
@@ -111,6 +151,7 @@ describe('NodeContextMenu', () => {
   })
 
   it('deletes an LED output and its hardware counterpart', () => {
+    useGraphStore.setState((s) => ({ nodes: s.nodes.map((node) => ({ ...node, selected: node.id === 'output' })) }))
     const { getByText } = render(
       <NodeContextMenu
         nodeId="output"

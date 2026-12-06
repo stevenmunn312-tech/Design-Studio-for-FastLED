@@ -143,13 +143,41 @@ function dedupePatterns(patterns: SavedPattern[]) {
   return { patterns: deduped, removedIds, keptIds: seenIds }
 }
 
+function isPortList(value: unknown): value is Port[] {
+  return Array.isArray(value) && value.every((port) => !!port && typeof port === 'object'
+    && typeof (port as Port).id === 'string' && typeof (port as Port).dataType === 'string')
+}
+
+/**
+ * Whether a stored or listed entry has the shape the library reads. One
+ * malformed entry used to throw inside the dedupe, and the catch then showed
+ * the bundled patterns only; the next save wrote that back over the library.
+ */
+export function isSavedPatternEntry(value: unknown): value is SavedPattern {
+  if (!value || typeof value !== 'object') return false
+  const entry = value as Partial<SavedPattern>
+  return typeof entry.id === 'string' && !!entry.id
+    && typeof entry.name === 'string'
+    && typeof entry.createdAt === 'number'
+    && isPortList(entry.inputs)
+    && isPortList(entry.outputs)
+    && !!entry.subgraph && typeof entry.subgraph === 'object'
+    && Array.isArray(entry.subgraph.nodes) && Array.isArray(entry.subgraph.edges)
+}
+
+/** The well-formed, de-duplicated entries of a stored library. */
+function parseStoredPatterns(raw: string | null): SavedPattern[] {
+  const parsed = raw ? JSON.parse(raw) as unknown : []
+  if (!Array.isArray(parsed)) return []
+  return dedupePatterns(parsed.filter(isSavedPatternEntry)).patterns
+}
+
 function load(): SavedPattern[] {
   try {
     const raw = localStorage.getItem(KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    if (!Array.isArray(parsed)) return []
-    const { patterns } = dedupePatterns(parsed)
-    if (patterns.length !== parsed.length) localStorage.setItem(KEY, JSON.stringify(patterns))
+    const patterns = parseStoredPatterns(raw)
+    const stored = raw ? JSON.parse(raw) as unknown : []
+    if (Array.isArray(stored) && patterns.length !== stored.length) localStorage.setItem(KEY, JSON.stringify(patterns))
     return withBundledPatterns(patterns)
   } catch {
     return [...BUNDLED_PATTERNS]
@@ -417,7 +445,9 @@ export const usePatternLibrary = create<LibraryState>((set, get) => ({
     if (!listed) return  // helper offline — keep the localStorage copy as-is
     // A file a newer version wrote is left out, as if absent: loading it
     // would drop what this version does not know (saveFormat.ts).
-    const { readable, newer } = readableSaves(listed)
+    const { readable: listedReadable, newer } = readableSaves(listed)
+    // A file the library cannot read is left on disk and out of the list.
+    const readable = listedReadable.filter(isSavedPatternEntry)
     if (newer > 0) {
       useUiStore.getState().setStatus(
         `${newer} pattern${newer === 1 ? ' was' : 's were'} saved by a newer Design Studio and ${newer === 1 ? 'is' : 'are'} not shown. Update Design Studio to use ${newer === 1 ? 'it' : 'them'}.`,
@@ -464,6 +494,26 @@ export const usePatternLibrary = create<LibraryState>((set, get) => ({
     set((s) => withShelves(s.categories, withBundledPatterns(patterns)))
   },
 }))
+
+// Another tab saved, moved or deleted a pattern. Every change here writes the
+// whole list at once, and the other tab took this tab's earlier writes the same
+// way, so its list is current: take it rather than write over it next time.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.newValue === null) return
+    if (event.key === KEY) {
+      let theirs: SavedPattern[]
+      try {
+        theirs = parseStoredPatterns(event.newValue)
+      } catch {
+        return
+      }
+      usePatternLibrary.setState((s) => withShelves(s.categories, withBundledPatterns(theirs)))
+    } else if (event.key === CATEGORIES_KEY) {
+      usePatternLibrary.setState((s) => withShelves(loadCategories(), s.patterns))
+    }
+  })
+}
 
 /** Save a Group node (a named pattern) into the persistent library so it can
  *  be re-used later. Reads the group's port signature + its subgraph from the

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { fireEvent, render, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { useModalFocus } from '../useModalFocus'
+import { describe, expect, it, vi } from 'vitest'
+import { trapTabKey, useModalFocus } from '../useModalFocus'
 
 function Modal({ onClose }: { onClose: () => void }) {
   const ref = useModalFocus<HTMLDivElement>(onClose)
@@ -9,6 +9,17 @@ function Modal({ onClose }: { onClose: () => void }) {
     <div ref={ref} role="dialog" aria-modal="true" aria-label="Test modal" tabIndex={-1}>
       <button>First action</button>
       <button>Last action</button>
+    </div>
+  )
+}
+
+function PreferredModal() {
+  const preferred = useRef<HTMLButtonElement>(null)
+  const ref = useModalFocus<HTMLDivElement>(() => {}, { initialFocus: () => preferred.current })
+  return (
+    <div ref={ref} role="dialog" aria-label="Preferred modal">
+      <button>Other</button>
+      <button ref={preferred}>Preferred</button>
     </div>
   )
 }
@@ -44,5 +55,23 @@ describe('useModalFocus', () => {
     fireEvent.keyDown(last, { key: 'Escape' })
     expect(view.queryByRole('dialog', { name: 'Test modal' })).toBeNull()
     expect(document.activeElement).toBe(opener)
+  })
+
+  it('opens on the element a modal names', async () => {
+    const view = render(<PreferredModal />)
+    await waitFor(() => expect(document.activeElement).toBe(view.getByRole('button', { name: 'Preferred' })))
+  })
+
+  it('shares its Tab trap with modals that keep their own key handler', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<button>One</button><button>Two</button>'
+    document.body.appendChild(root)
+    const [one, two] = Array.from(root.querySelectorAll('button'))
+    two.focus()
+    const event = { key: 'Tab', shiftKey: false, preventDefault: vi.fn() }
+    trapTabKey(event, root)
+    expect(document.activeElement).toBe(one)
+    expect(event.preventDefault).toHaveBeenCalled()
+    root.remove()
   })
 })

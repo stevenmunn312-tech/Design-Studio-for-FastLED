@@ -114,11 +114,14 @@ store-reading helper (colour imports `toggleTapPress`, which reads
 
 ## What stays synchronous
 
-The recorder, pattern thumbnails, Studio Scores, show preview, scopes
-(`evaluateScalarSeries`) and nested evaluation inside show and output nodes
-call the main thread's evaluator, the same module the worker loads, with its
-own state namespace (`__output_pass_*` for the live preview lives in the
-worker while it runs). The live stream publishes the frame that is shown.
+The recorder, pattern thumbnails, Studio Scores, show preview and nested
+evaluation inside show and output nodes call the main thread's evaluator, the
+same module the worker loads, with its own state namespace (`__output_pass_*`
+for the live preview lives in the worker while it runs). Each outermost
+`evaluateGraph` or `evaluateGraphFull` call is one frame-pool pass
+(`withFramePass`), so these recycle their frames as the live preview does; a
+nested call shares its caller's pass. The live stream publishes the frame that
+is shown.
 
 ## Constraints
 

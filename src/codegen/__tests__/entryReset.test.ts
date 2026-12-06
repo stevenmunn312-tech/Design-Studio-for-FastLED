@@ -79,6 +79,11 @@ function groupOut(): StudioNode {
   return output
 }
 
+// Nodes whose setup() a show does not lift yet: buildPattern refuses them
+// rather than emit a show that never starts them (SD Video's card mount, DDP's
+// UDP listener).
+const REFUSED_IN_SHOWS = new Set(['DdpInput', 'SDVideo'])
+
 describe('entry reset', () => {
   it('resets every non-const static and persistent buffer on Restart, and leaves Resume alone', () => {
     const offenders: string[] = []
@@ -130,7 +135,9 @@ describe('entry reset', () => {
                 if (scratch && fn.includes(`memset(${scratch}, 0,`)) offenders.push(`${label}: scratch ${scratch} is cleared`)
               }
             } catch (error) {
-              offenders.push(`${label}: ${error instanceof Error ? error.message : String(error)}`)
+              const message = error instanceof Error ? error.message : String(error)
+              if (REFUSED_IN_SHOWS.has(def.type) && message.includes('cannot run in a show')) continue
+              offenders.push(`${label}: ${message}`)
             }
           }
         }

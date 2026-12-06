@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseStatus } from '../uploadStore'
+import { CARD_WRITE_SUCCESS, parseStatus, settledStatus, SHOW_UPLOAD_SUCCESS, UPLOAD_SUCCESS } from '../uploadStore'
 
 // parseStatus turns the helper's streamed compile/upload log into the compact
 // status the MatrixOutput node shows. It must track phase order and surface
@@ -200,5 +200,30 @@ describe('parseStatus', () => {
     // The rule above must not swallow genuine failures.
     const log = '=== Sketch · compile ===\nerror: expected \';\'\n[Sketch · compile exit code: 1]\n'
     expect(parseStatus(log)).toEqual({ phase: 'error', message: 'Error — see output' })
+  })
+})
+
+// settledStatus decides how a finished run ends. Success needs the helper's
+// own success line: a stream that just stops is not success.
+describe('settledStatus', () => {
+  it('is Done when the success line is present', () => {
+    const log = '=== Sketch · upload ===\nWriting at 0x10000... (100 %)\nUpload complete.\n'
+    expect(settledStatus(log, UPLOAD_SUCCESS).phase).toBe('done')
+  })
+
+  it('is an error when the stream ends without the success line', () => {
+    const log = '=== Sketch · upload ===\nWriting at 0x10000... (47 %)\n'
+    expect(settledStatus(log, UPLOAD_SUCCESS)).toEqual({ phase: 'error', message: 'Ended without a result — see output' })
+  })
+
+  it('keeps a named failure or cancel even when a success line came earlier', () => {
+    expect(settledStatus('Card written — 1 file(s) copied\n*** CANCELLED *** Stopped.\n', SHOW_UPLOAD_SUCCESS).phase)
+      .toBe('cancelled')
+    expect(settledStatus('[error] the card is read-only\n', CARD_WRITE_SUCCESS).phase).toBe('error')
+  })
+
+  it('accepts each path its own marker', () => {
+    expect(settledStatus('All done — the player is flashed.\n', SHOW_UPLOAD_SUCCESS).phase).toBe('done')
+    expect(settledStatus('Card written — 2 file(s) copied, 0 already present.\n', CARD_WRITE_SUCCESS).phase).toBe('done')
   })
 })

@@ -287,3 +287,20 @@ def test_sd_transfer_does_not_reset_the_native_usb_board(monkeypatch):
     assert fake.opened is True
     assert fake.dtr_at_open is False
     assert fake.rts_at_open is False
+
+
+def test_board_write_failure_is_reported_not_called_a_lost_ack(monkeypatch):
+    # The player answers a failed card write with its own reason instead of
+    # an ack; reading it as "lost ack" sent people looking at the cable.
+    _fake, log = _run_send(monkeypatch, [
+        b"READY\n", b"NO\n", b"OK\n", b"ERR write-failed 0/3\n",
+    ])
+    assert "[error] ERR write-failed 0/3 for /music/x.mp3 at byte 0" in log
+    assert "lost ack" not in log
+
+
+def test_unconfirmed_file_carries_the_board_reason(monkeypatch):
+    _fake, log = _run_send(monkeypatch, [
+        b"READY\n", b"NO\n", b"OK\n", b"A\n", b"ERR write-incomplete\n",
+    ])
+    assert "[error] /music/x.mp3 was not confirmed: ERR write-incomplete" in log

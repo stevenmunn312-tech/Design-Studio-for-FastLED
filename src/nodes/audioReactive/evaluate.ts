@@ -295,7 +295,7 @@ function evalSpectrumVisualizer(
         }
         for (let x = 0; x < W; x++) {
           const level = clamp01(state.levels[x])
-          const color = scaleRgb(samplePalette(palette, 0.14 + level * 0.82), level < 0.02 ? 0 : 0.25 + level * 0.75)
+          const color = scaleRgb(samplePaletteClamped(palette, 0.14 + level * 0.82), level < 0.02 ? 0 : 0.25 + level * 0.75)
           const dst = state.waterfall[H - 1][x]
           dst.r = color.r; dst.g = color.g; dst.b = color.b
         }
@@ -307,7 +307,7 @@ function evalSpectrumVisualizer(
   const frame = blankFrame(W, H)
   const paintPeak = (x: number, y: number, value: number) => {
     if (value < 0.015 || x < 0 || x >= W || y < 0 || y >= H) return
-    frame[y][x] = scaleRgb(samplePalette(palette, 0.14 + value * 0.82), 1.15)
+    frame[y][x] = scaleRgb(samplePaletteClamped(palette, 0.14 + value * 0.82), 1.15)
   }
 
   if (params.style === 'Orbit') {
@@ -344,7 +344,7 @@ function evalSpectrumVisualizer(
       const length = Math.round(level * reach)
       for (let row = 0; row < length; row++) {
         const amount = reach <= 1 ? 1 : row / (reach - 1)
-        const color = scaleRgb(samplePalette(palette, 0.14 + amount * 0.82), 0.4 + amount * 0.6)
+        const color = scaleRgb(samplePaletteClamped(palette, 0.14 + amount * 0.82), 0.4 + amount * 0.6)
         if (upperCentre - row >= 0) frame[upperCentre - row][x] = color
         if (lowerCentre + row < H) frame[lowerCentre + row][x] = { ...color }
       }
@@ -364,7 +364,7 @@ function evalSpectrumVisualizer(
       const brightness = params.style === 'Ribbon'
         ? (row === barHeight - 1 ? 1 : 0.18 + amount * 0.42)
         : 0.34 + amount * 0.66
-      frame[y][x] = scaleRgb(samplePalette(palette, 0.14 + amount * 0.82), brightness)
+      frame[y][x] = scaleRgb(samplePaletteClamped(palette, 0.14 + amount * 0.82), brightness)
     }
     const peakY = H - 1 - Math.round(state.peaks[x] * (H - 1))
     paintPeak(x, peakY, state.peaks[x])
@@ -376,7 +376,7 @@ function evalBassPulse(bass: number, palette: Palette, W = DEFAULT_W, H = DEFAUL
   const level = clamp01(bass)
   const v = Math.pow(level, 0.5)
   // Bass level sweeps across the palette; brightness rises with it too.
-  const lit = scaleRgb(samplePalette(palette, level), v)
+  const lit = scaleRgb(samplePaletteClamped(palette, level), v)
   return solidFrame(lit, W, H)
 }
 
@@ -410,7 +410,7 @@ function evalMidrangeWaves(key: string, mids: number, intensity: number, speed: 
   const frame = wavesFrame(phase, 0.7 + midsAmt * 1.8 * strength, Math.min(1, 0.1 + Math.pow(midsAmt, 0.65) * 1.25 * strength))
   return buildFrame(W, H, (x, y) => {
       const { index, bri } = wavesPixel(x, y, frame)
-      const c = samplePalette(palette, index / 256)
+      const c = samplePaletteClamped(palette, index / 256)
       return { r: scale8(c.r, bri), g: scale8(c.g, bri), b: scale8(c.b, bri) }
     })
 }
@@ -788,7 +788,7 @@ function evalPercussionBlobs(
       field = additive ? field + contribution : Math.max(field, contribution)
     }
     const v = Math.min(1, field / (field + 1.1))
-    const c = samplePalette(palette, Math.min(1, field * 0.4))
+    const c = samplePaletteClamped(palette, Math.min(1, field * 0.4))
     return { r: Math.round(c.r * v), g: Math.round(c.g * v), b: Math.round(c.b * v) }
   })
 }
@@ -865,7 +865,7 @@ function evalGravityWell(
   return buildFrame(W, H, (x, y) => {
     const v = wellPixel(x, y, frame)
     // Palette: colour by distance from the well, as Bass Rings does from the centre.
-    const c = palette ? samplePalette(palette, wellIndex(x, y, frame) / 256) : color
+    const c = palette ? samplePaletteClamped(palette, wellIndex(x, y, frame) / 256) : color
     return { r: scale8(c.r, v), g: scale8(c.g, v), b: scale8(c.b, v) }
   })
 }
@@ -1354,7 +1354,7 @@ export const AUDIO_REACTIVE_EVALUATORS: NodeEvaluators = {
     // A wired palette always sweeps; otherwise Color chooses the solid colour
     // or the palette.
     const color = beatFlashUsesPalette(props, incoming.has(`${id}:paletteIn`))
-      ? samplePalette(pal(id, 'paletteIn', props, 'palette', 'rainbow'), 1 - level)
+      ? samplePaletteClamped(pal(id, 'paletteIn', props, 'palette', 'rainbow'), 1 - level)
       : {
         r: byte(num(id, 'r', props, 'r', 255) / 255),
         g: byte(num(id, 'g', props, 'g', 255) / 255),

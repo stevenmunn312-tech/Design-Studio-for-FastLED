@@ -149,7 +149,9 @@ four are constrained by this board rather than by the software under test.
 
 - **Run 3 cannot be done on this board.** The microSD slot (CS 5 / SCK 18 /
   MISO 19 / MOSI 23, found 2026-09-22) is on the second SPI host while the panel
-  is on SCK 14 / MOSI 13 / MISO 12, so card and display never share a bus. Audio
+  is on SCK 14 / MOSI 13 / MISO 12. Generated firmware starts one SPI host, so
+  Studio refuses the pair (Graph Health `spi-split-bus`) until a sketch can run
+  the second host; a compile and bench run would confirm the refusal. Audio
   is unreachable too: the onboard amplifier is analog, the internal-DAC path
   does not work on this core, and GPIO22/GPIO27 leave no room for external I2S.
   Leave its table empty rather than filling it from another board.

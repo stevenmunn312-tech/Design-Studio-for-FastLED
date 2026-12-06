@@ -1,6 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { useEscapeLayer } from '../../hooks/useEscapeLayer'
+import { useMemo, useState } from 'react'
 import { useGraphStore } from '../../state/graphStore'
 import {
   defaultPropertiesForNodeType,
@@ -15,6 +13,7 @@ import { NODE_LIBRARY } from '../../state/nodeLibrary'
 import CreateGroupDialog, { type CreateGroupResult } from './CreateGroupDialog'
 import { createGroupFromSelection } from './groupStatus'
 import { runTidy } from '../../utils/tidyGraph'
+import ContextMenuShell from './ContextMenuShell'
 import styles from './NodeContextMenu.module.css'
 
 interface Props {
@@ -25,7 +24,16 @@ interface Props {
 }
 
 export default function NodeContextMenu({ nodeId, x, y, onClose }: Props) {
-  const { duplicateNode, removeNodeCompletely, disconnectNode, copyNode, ungroupNode, updateNodeProperties, setAllNodesMinimized } = useGraphStore()
+  const duplicateNode = useGraphStore((s) => s.duplicateNode)
+  const duplicateSelection = useGraphStore((s) => s.duplicateSelection)
+  const removeNodeCompletely = useGraphStore((s) => s.removeNodeCompletely)
+  const deleteSelection = useGraphStore((s) => s.deleteSelection)
+  const disconnectNode = useGraphStore((s) => s.disconnectNode)
+  const copyNode = useGraphStore((s) => s.copyNode)
+  const copySelection = useGraphStore((s) => s.copySelection)
+  const ungroupNode = useGraphStore((s) => s.ungroupNode)
+  const updateNodeProperties = useGraphStore((s) => s.updateNodeProperties)
+  const setAllNodesMinimized = useGraphStore((s) => s.setAllNodesMinimized)
   const requestConfirm = useUiStore((s) => s.requestConfirm)
   const requestPrompt = useUiStore((s) => s.requestPrompt)
   const setStatus = useUiStore((s) => s.setStatus)
@@ -56,7 +64,21 @@ export default function NodeContextMenu({ nodeId, x, y, onClose }: Props) {
   const isMultiSelected = selectedIds.length > 1 && selectedIds.includes(nodeId)
   const allNodesMinimized = nodes.length > 0 && nodes.every((entry) => entry.data.minimized === true)
   const [showGroupDialog, setShowGroupDialog] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
+  // Right-clicking one node of a multi-selection acts on the whole selection,
+  // as Ctrl+C, Ctrl+D and Delete do.
+  const selectionCount = isMultiSelected ? selectedIds.length : 1
+  const handleCopy = () => {
+    if (isMultiSelected) copySelection()
+    else copyNode(nodeId)
+  }
+  const handleDuplicate = () => {
+    if (isMultiSelected) duplicateSelection()
+    else duplicateNode(nodeId)
+  }
+  const handleDelete = () => {
+    if (isMultiSelected) deleteSelection()
+    else removeNodeCompletely(nodeId)
+  }
 
   const handleSaveToLibrary = async () => {
     const name = String(groupLabel ?? 'Pattern').trim()
@@ -154,15 +176,6 @@ export default function NodeContextMenu({ nodeId, x, y, onClose }: Props) {
     await createGroupFromSelection(name, selectedIds, result)
   }
 
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose()
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [onClose])
-  useEscapeLayer(onClose)
-
   const act = (fn: () => void) => { fn(); onClose() }
 
   if (showGroupDialog) {
@@ -175,17 +188,13 @@ export default function NodeContextMenu({ nodeId, x, y, onClose }: Props) {
     )
   }
 
-  return createPortal(
-    <div
-      ref={menuRef}
-      className={styles.menu}
-      style={{ left: x, top: y }}
-    >
-      <button className={styles.item} onClick={() => act(() => copyNode(nodeId))}>
-        Copy
+  return (
+    <ContextMenuShell x={x} y={y} className={styles.menu} label="Node actions" onClose={onClose}>
+      <button className={styles.item} onClick={() => act(handleCopy)}>
+        {selectionCount > 1 ? `Copy ${selectionCount} Nodes` : 'Copy'}
       </button>
-      <button className={styles.item} onClick={() => act(() => duplicateNode(nodeId))}>
-        Duplicate
+      <button className={styles.item} onClick={() => act(handleDuplicate)}>
+        {selectionCount > 1 ? `Duplicate ${selectionCount} Nodes` : 'Duplicate'}
       </button>
       <button className={styles.item} onClick={() => act(() => disconnectNode(nodeId))}>
         Disconnect All
@@ -241,10 +250,9 @@ export default function NodeContextMenu({ nodeId, x, y, onClose }: Props) {
         </>
       )}
       <div className={styles.divider} />
-      <button className={`${styles.item} ${styles.danger}`} onClick={() => act(() => removeNodeCompletely(nodeId))}>
-        Delete
+      <button className={`${styles.item} ${styles.danger}`} onClick={() => act(handleDelete)}>
+        {selectionCount > 1 ? `Delete ${selectionCount} Nodes` : 'Delete'}
       </button>
-    </div>,
-    document.body,
+    </ContextMenuShell>
   )
 }

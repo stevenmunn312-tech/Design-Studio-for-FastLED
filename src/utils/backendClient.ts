@@ -9,6 +9,7 @@ import type { SavedPattern } from '../state/patterns/patternLibrary'
 import type { SavedProject } from '../state/projectStore'
 import { withSaveFormat } from '../state/saveFormat'
 import { EMBEDDED } from './embedMode'
+import { HelperRefusedError } from './helperRefusedError'
 
 const ENV_URL = (import.meta.env as Record<string, string | undefined>).VITE_BACKEND_URL
 // An embedded demo has no helper; `.invalid` never resolves, so an address
@@ -421,8 +422,23 @@ export async function upgradeCores(cores: string[], urls: string[], onLog: (chun
   await pipeStream(res, onLog)
 }
 
-// Pipe a streaming text response into `onLog`, chunk by chunk.
+/** The helper's reason for a refused request: its JSON `error`, else the body text. */
+async function refusalReason(res: Response): Promise<string> {
+  const text = await res.text().catch(() => '')
+  try {
+    const data = JSON.parse(text) as { error?: unknown }
+    if (typeof data.error === 'string' && data.error) return data.error
+  } catch {
+    // Not JSON: fall through to the raw text.
+  }
+  return text.trim() || `HTTP ${res.status}`
+}
+
+// Pipe a streaming text response into `onLog`, chunk by chunk. A refused
+// request (non-2xx) throws `HelperRefusedError` rather than piping its error
+// body as if it were a log.
 async function pipeStream(res: Response, onLog: (chunk: string) => void): Promise<void> {
+  if (!res.ok) throw new HelperRefusedError(res.status, await refusalReason(res))
   if (!res.body) {
     onLog('No response stream from the upload helper.\n')
     return
@@ -727,12 +743,13 @@ export async function revealPatternsFolder(): Promise<boolean> {
 // ── Saved projects ───────────────────────────────────────────────────────────
 
 /** All saved projects on disk, or `null` if the helper is unreachable. */
-export async function listProjects(): Promise<SavedProject[] | null> {
+/** The Projects folder's files, unchecked: `sanitizeProject` decides what loads. */
+export async function listProjects(): Promise<unknown[] | null> {
   try {
     const res = await helperFetch(`/api/projects`)
     if (!res.ok) return null
-    const data = await res.json()
-    return data.ok ? (data.projects as SavedProject[]) : null
+    const data = await res.json() as { ok?: unknown; projects?: unknown }
+    return data.ok && Array.isArray(data.projects) ? data.projects : null
   } catch {
     return null
   }

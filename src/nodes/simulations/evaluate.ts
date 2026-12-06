@@ -20,7 +20,7 @@ import {
   RIPPLE_LIFETIME_SEC, RIPPLE_MAX_RIPPLES, RIPPLE_WIDTH, advanceRipple, buildRippleTables, rippleBehaviour, ripplePoint,
   rippleShape, type Ripple, type RippleTables,
 } from '../shared/rippleNetwork'
-import { type Frame, type Palette, samplePalette, type RGB } from '../../state/palettes/ledColor'
+import { type Frame, type Palette, samplePalette, samplePaletteClamped, type RGB } from '../../state/palettes/ledColor'
 import type { Field, NodeEvaluators } from '../../state/evaluator/types'
 import {
   buildFrame,
@@ -172,7 +172,7 @@ function evalFire(
       const [x, y] = fireToXY(direction, p, s, W, H)
       // The smoke style dims the heat with a second noise layer drifting toward the tip.
       const h = smoke ? heat[p][s] * fireSmokeDim(_snoise2(s * FIRE_SMOKE_SCALE_ACROSS, (P - 1 - p) * FIRE_SMOKE_SCALE_ALONG + t * FIRE_SMOKE_SPEED) * 0.5 + 0.5) : heat[p][s]
-      const c = samplePalette(palette, h)
+      const c = samplePaletteClamped(palette, h)
       const px = frame[y][x]
       px.r = c.r; px.g = c.g; px.b = c.b
     }
@@ -439,7 +439,7 @@ function evalParticles(nodeId: string, mode: string, rate: number, palette: Pale
     const k = Math.min(1, p.life)
     // Colour each particle by its life through the palette — young/bright
     // particles land at the palette's hot end and cool toward its start as they fade.
-    splatDisc(frame, p.x, p.y, radius, scaleRgb(samplePalette(palette, k), k))
+    splatDisc(frame, p.x, p.y, radius, scaleRgb(samplePaletteClamped(palette, k), k))
   }
   return frame
 }
@@ -508,7 +508,7 @@ function evalFormulaPoints(key: string, p: FormulaPointsParams, t: number, W = D
         const rad = 0.5 * x
         const px = (0.5 + rad * Math.cos(ang)) * (W - 1)
         const py = (0.5 + rad * Math.sin(ang)) * (H - 1)
-        splat(frame, px, py, samplePalette(p.palette, x))
+        splat(frame, px, py, samplePaletteClamped(p.palette, x))
       }
       st.logisticX = x
       formulaPointsState.set(key, st)
@@ -622,7 +622,7 @@ function evalFlowField(nodeId: string, speed: number, scale: number, count: numb
     const idx = Math.floor(py[i]) * W + Math.floor(px[i])
     trail[idx] = Math.min(1, trail[idx] + 0.5 * frames)
   }
-  return buildFrame(W, H, (x, y) => samplePalette(palette, trail[y * W + x]))
+  return buildFrame(W, H, (x, y) => samplePaletteClamped(palette, trail[y * W + x]))
 }
 
 // String Particles: a 1-D particle pool drawn along a row, column or ring track.
@@ -831,7 +831,7 @@ function evalStringParticles(nodeId: string, o: StringParticleOptions, spawn: nu
     let r = trail[k * 3], g = trail[k * 3 + 1], b = trail[k * 3 + 2]
     if (o.mode === 'meteors' && bed > 0) {
       const v = _snoise2(k * 0.35, t * 0.4) * 0.5 + 0.5
-      const c = samplePalette(palette, clamp01(v)), q = clampByte(v * bed * 255)
+      const c = samplePaletteClamped(palette, clamp01(v)), q = clampByte(v * bed * 255)
       r = qadd8(r, scale8(c.r, q)); g = qadd8(g, scale8(c.g, q)); b = qadd8(b, scale8(c.b, q))
     }
     const at = idx[k]
@@ -862,7 +862,7 @@ function evalStarfield(nodeId: string, speed: number, count: number, t: number, 
     if (px >= 0 && px < W && py >= 0 && py < H) {
       const b = Math.min(1, 1 - z[i])
       // Depth (near = 1) picks the palette colour and the brightness.
-      frame[py][px] = scaleRgb(samplePalette(palette, b), b)
+      frame[py][px] = scaleRgb(samplePaletteClamped(palette, b), b)
     }
   }
   return frame
@@ -1015,7 +1015,7 @@ function evalReactionDiffusion(nodeId: string, feed: number, kill: number, iters
   // A copy, not the state: the pooled field is safe to hand downstream.
   const field = allocField(N)
   field.set(s.v)
-  return { frame: buildFrame(W, H, (x, y) => samplePalette(palette, field[y * W + x])), field }
+  return { frame: buildFrame(W, H, (x, y) => samplePaletteClamped(palette, field[y * W + x])), field }
 }
 
 // Conway's Game of Life on a toroidal grid. Live cells glow at the palette's hot
@@ -1063,7 +1063,7 @@ function evalGameOfLife(nodeId: string, palette: Palette, speed: number, trail: 
   for (let i = 0; i < N; i++) bright[i] = cells[i] ? 1 : bright[i] * keep
   return buildFrame(W, H, (x, y) => {
       const b = bright[y * W + x]
-      return scaleRgb(samplePalette(palette, b), b)
+      return scaleRgb(samplePaletteClamped(palette, b), b)
     })
 }
 
@@ -1115,7 +1115,7 @@ function evalFire2012(
   for (let p = 0; p < P; p++) {
     for (let s = 0; s < S; s++) {
       const [x, y] = fireToXY(direction, p, s, W, H)
-      const c = samplePalette(palette, heat[p][s] / 255)
+      const c = samplePaletteClamped(palette, heat[p][s] / 255)
       const px = frame[y][x]
       px.r = c.r; px.g = c.g; px.b = c.b
     }

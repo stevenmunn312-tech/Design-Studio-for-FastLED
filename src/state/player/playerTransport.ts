@@ -56,9 +56,12 @@ interface PlayerTransportState {
   localClock: (() => number) | null
   volume: number
   /** Monotonic command envelope published by a graph-level Player Controls
-   * bundle. The preview player consumes each serial exactly once. */
+   * bundle. `controlCommand` is the latest; `pendingControls` holds every
+   * command the preview player has not taken yet, so two in one frame (two
+   * players, or a worker answer carrying both) are both applied. */
   controlSerial: number
   controlCommand: PreviewPlayerCommand | null
+  pendingControls: PreviewPlayerCommand[]
   setTransport: (t: ShowTransport) => void
   /** Release the player if this node currently owns it. */
   clearTransport: (nodeId: string) => void
@@ -67,6 +70,8 @@ interface PlayerTransportState {
   setLocalTrack: (track: LocalTrackInfo | null) => void
   setLocalClock: (clock: (() => number) | null) => void
   dispatchControls: (command: PreviewPlayerCommand) => void
+  /** The pending commands, oldest first, leaving none pending. */
+  takeControls: () => PreviewPlayerCommand[]
 }
 
 export interface LocalTrackInfo {
@@ -123,7 +128,11 @@ function savedVolume(): number {
   return 0.9
 }
 
-export const usePlayerTransport = create<PlayerTransportState>()((set) => ({
+// Presses are edges, a few a second at most: a backlog this long means
+// nothing is taking them (no preview mounted), so the oldest go.
+const PENDING_CONTROLS_CAP = 16
+
+export const usePlayerTransport = create<PlayerTransportState>()((set, get) => ({
   transport: null,
   posMs: 0,
   playing: false,
@@ -133,6 +142,7 @@ export const usePlayerTransport = create<PlayerTransportState>()((set) => ({
   volume: savedVolume(),
   controlSerial: 0,
   controlCommand: null,
+  pendingControls: [],
   setTransport: (transport) => set({ transport }),
   clearTransport: (nodeId) =>
     set((s) =>
@@ -159,6 +169,12 @@ export const usePlayerTransport = create<PlayerTransportState>()((set) => ({
   setLocalClock: (localClock) => set({ localClock }),
   dispatchControls: (controlCommand) => set((state) => ({
     controlCommand,
+    pendingControls: [...state.pendingControls, controlCommand].slice(-PENDING_CONTROLS_CAP),
     controlSerial: state.controlSerial + 1,
   })),
+  takeControls: () => {
+    const taken = get().pendingControls
+    if (taken.length > 0) set({ pendingControls: [] })
+    return taken
+  },
 }))

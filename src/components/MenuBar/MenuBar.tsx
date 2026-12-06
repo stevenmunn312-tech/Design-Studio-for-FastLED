@@ -505,12 +505,16 @@ export default function MenuBar() {
     if (saveCurrentFirst && currentProject) {
       useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()), { userSave: true })
     }
-    const next = useProjectStore.getState().switchProject(projectId)
+    const next = useProjectStore.getState().projects.find((project) => project.id === projectId)
     if (!next) return false
-    // Left without saving: a starter nobody saved goes, rather than piling up.
-    if (!saveCurrentFirst && currentProject) useProjectStore.getState().discardDraft(currentProject.id)
-    // The project's embedded parts register before its graph loads.
-    if (!await loadWorkspaceAfterParts(next.workspace.nodes, next.workspace.edges, next.workspace)) return false
+    // The project's embedded parts register before its graph loads, and it
+    // becomes current only as its graph loads.
+    const loaded = await loadWorkspaceAfterParts(next.workspace.nodes, next.workspace.edges, next.workspace, () => {
+      useProjectStore.getState().switchProject(projectId)
+      // Left without saving: a starter nobody saved goes, rather than piling up.
+      if (!saveCurrentFirst && currentProject) useProjectStore.getState().discardDraft(currentProject.id)
+    })
+    if (!loaded) return false
     useGraphStore.temporal.getState().clear()
     setStatus(`Opened project "${next.name}"`, 'success')
     return true
@@ -542,9 +546,12 @@ export default function MenuBar() {
     if (options?.saveCurrentFirst && currentProject) {
       useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()), { userSave: true })
     }
-    const opened = useProjectStore.getState().upsertProject(project)
-    if (!options?.saveCurrentFirst && currentProject) useProjectStore.getState().discardDraft(currentProject.id)
-    if (!await loadWorkspaceAfterParts(opened.workspace.nodes, opened.workspace.edges, opened.workspace)) return false
+    let opened = project
+    const loaded = await loadWorkspaceAfterParts(project.workspace.nodes, project.workspace.edges, project.workspace, () => {
+      opened = useProjectStore.getState().addOpenedProject(project)
+      if (!options?.saveCurrentFirst && currentProject) useProjectStore.getState().discardDraft(currentProject.id)
+    })
+    if (!loaded) return false
     useGraphStore.temporal.getState().clear()
     setStatus(workspaceLoadStatus(`Opened project "${opened.name}"`, dropped), dropped > 0 ? 'info' : 'success')
     return true

@@ -873,7 +873,7 @@ describe('generateCpp', () => {
         edge('e2', 'ts', 'out', 'frame', 'frame'),
       ],
     )
-    expect(cpp).toContain('CRGB _spark = blend(ColorFromPalette(paldef_ocean, random8()), CRGB::White')
+    expect(cpp).toContain('CRGB _spark = blend(ColorFromPalette(paldef_ocean, random8(), 255, LINEARBLEND), CRGB::White')
     expect(cpp).toContain('fadeToBlackBy(buf_ts, NUM_LEDS')
   })
 
@@ -1409,7 +1409,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('Fire2012')
     expect(cpp).toContain('_heat_f')
     // The 'heat' palette reproduces the classic HeatColors fire ramp.
-    expect(cpp).toContain('ColorFromPalette(paldef_heat, _heat_f[_p][_s])')
+    expect(cpp).toContain('ColorFromPalette(paldef_heat, _heat_f[_p][_s], 255, LINEARBLEND_NOWRAP)')
   })
 
   it('cools and sparks the classic Fire over the preview heat range, scaled to 0-255', () => {
@@ -1973,7 +1973,7 @@ describe('generateCpp', () => {
     expect(gg({ gaugeStyle: 'dot' })).toContain('fabsf(_v*(_n-1)-_k)')
     const held = gg({ peakHold: 2 })
     expect(held).toContain('static float _gg_npk=0.0f')
-    expect(held).toContain('t-_gg_nts>2.0f')
+    expect(held).toContain('_gn-_gg_nts>2000u')
     const ring = gg({ gaugeStyle: 'ring', ringLeds: 24 })
     expect(ring).toContain('static uint16_t _gg_nix[24];')
     expect(ring).toContain('_sw=360.0f;')
@@ -2042,7 +2042,7 @@ describe('generateCpp', () => {
     expect(wave).toContain('_pc.nscale8(_bri)')
     expect(wave).not.toContain('CHSV(_hue,230,_bri)')
     const picked = generateCpp([node('n', 'Pride2015', 'pattern', { palette: 'lava' }), outputNode], [edge('e', 'n', 'out', 'frame', 'frame')])
-    expect(picked).toContain('CRGB _pc=ColorFromPalette(paldef_lava,_hue);')
+    expect(picked).toContain('CRGB _pc=ColorFromPalette(paldef_lava,_hue, 255, LINEARBLEND);')
     expect(picked).not.toContain('CHSV(')
   })
 
@@ -2103,7 +2103,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('_pgS=(int32_t)(fmodf(_phase_pg_scroll,256.0f)*65536.0f)')
     expect(cpp).toContain('_atan2_16(_pgdy,_pgdx)')
     expect(cpp).toContain('static uint16_t _atan2_16(int32_t y, int32_t x)')
-    expect(cpp).toContain('ColorFromPalette(paldef_ocean,_pgIdx)')
+    expect(cpp).toContain('ColorFromPalette(paldef_ocean,_pgIdx,255,LINEARBLEND)')
   })
 
   it('emits Harmony Palette as runtime hue bands with baked band tables', () => {
@@ -2340,7 +2340,7 @@ describe('generateCpp', () => {
     const cpp = generateCpp([gol, outputNode], [edge('e', 'g', 'out', 'frame', 'frame')])
     expect(cpp).toContain('static uint8_t _gc_g[NUM_LEDS], _gn_g[NUM_LEDS]')
     expect(cpp).toContain('millis() - _gt_g')
-    expect(cpp).toContain('ColorFromPalette(paldef_mojito,(uint8_t)(_gb_g[_i]*255))')
+    expect(cpp).toContain('ColorFromPalette(paldef_mojito,(uint8_t)(_gb_g[_i]*255), 255, LINEARBLEND_NOWRAP)')
     // Dead cells dim on the shared trail, timed by millis() like the steps.
     expect(cpp).toContain('static float _tkeep_gT = -1.0f;')
     expect(cpp).toContain('float _tkeep_gNow = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')
@@ -2545,7 +2545,7 @@ describe('generateCpp', () => {
     // The integer kernel: contrast and intensity are frame values, the waves sin16.
     expect(cpp).toContain('_mwC=(int32_t)((0.7f + _mAmt * 1.8f * _strength)*256.0f)')
     expect(cpp).toContain('powf(_mAmt, 0.65f) * 1.25f * _strength')
-    expect(cpp).toContain('ColorFromPalette(paldef_ocean, _mwIdx)')
+    expect(cpp).toContain('ColorFromPalette(paldef_ocean, _mwIdx, 255, LINEARBLEND_NOWRAP)')
     expect(cpp).toContain('.nscale8(_mwV)')
     expect(cpp).not.toContain('sin(_x')
   })
@@ -2560,7 +2560,7 @@ describe('generateCpp', () => {
     // The integer kernel: the ring count is an angle step, the crisp curve a table.
     expect(cpp).toContain('_brK=(int32_t)(_rings*256.0f)')
     expect(cpp).toContain('static const uint8_t _brCrisp_br[256] PROGMEM')
-    expect(cpp).toContain('ColorFromPalette(paldef_lava, _brIdx)')
+    expect(cpp).toContain('ColorFromPalette(paldef_lava, _brIdx, 255, LINEARBLEND)')
     expect(cpp).not.toMatch(/sinf|powf/)
   })
 
@@ -2570,7 +2570,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('float _motion = fl::min(2.0f, fl::max(0.0f, _spd)) * (0.8f + _mAmt * 2.2f * _strength);')
     expect(cpp).toContain('_mbA1=(int32_t)(fmodf(_phase_mb*3.2f,6.2831853f)*10430.378f)')
     expect(cpp).toContain('(5.0f+_mAmt*8.0f*_strength)*3.14159265f')
-    expect(cpp).toContain('ColorFromPalette(paldef_party, _mbIdx)')
+    expect(cpp).toContain('ColorFromPalette(paldef_party, _mbIdx, 255, LINEARBLEND)')
     expect(cpp).toContain('.nscale8(_mbV)')
     expect(cpp).not.toMatch(/sinf|cosf|powf/)
   })
@@ -2582,7 +2582,7 @@ describe('generateCpp', () => {
     // The integer kernel: shard and flash curves are tables, the waves sin16.
     expect(cpp).toContain('static const uint8_t _tpShard_tp[256] PROGMEM')
     expect(cpp).toContain('pgm_read_byte(&_tpFlash_tp[_f8])')
-    expect(cpp).toContain('ColorFromPalette(paldef_amethyst, (uint8_t)(((_x + _y) * 255) / (WIDTH + HEIGHT)))')
+    expect(cpp).toContain('ColorFromPalette(paldef_amethyst, (uint8_t)(((_x + _y) * 255) / (WIDTH + HEIGHT)), 255, LINEARBLEND)')
     expect(cpp).not.toMatch(/sinf|powf/)
   })
 
@@ -2593,7 +2593,7 @@ describe('generateCpp', () => {
     // The integer kernel: the shimmer curve is a table, the waves sin16.
     expect(cpp).toContain('_acR=(int32_t)(fmodf(_phase_ac_ribbon,6.2831853f)*10430.378f)')
     expect(cpp).toContain('static const uint8_t _acShim_ac[256] PROGMEM')
-    expect(cpp).toContain('ColorFromPalette(paldef_rainbow, _acIdx)')
+    expect(cpp).toContain('ColorFromPalette(paldef_rainbow, _acIdx, 255, LINEARBLEND)')
     expect(cpp).toContain('.nscale8(_acV);')
     expect(cpp).not.toMatch(/sinf|cosf|powf/)
   })
@@ -2616,7 +2616,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('_pmax-_pmin')
     expect(cpp).toContain('ColorFromPalette(paldef_rainbow')
     // Wrapped before the byte cast: scroll and repeat leave 0..1 in normal use.
-    expect(cpp).toContain('float _pp=_tn*2+_phase_g; buf_g[_y*WIDTH+_x]=ColorFromPalette(paldef_rainbow,(uint8_t)((_pp-floorf(_pp))*255));')
+    expect(cpp).toContain('float _pp=_tn*2+_phase_g; buf_g[_y*WIDTH+_x]=ColorFromPalette(paldef_rainbow,(uint8_t)((_pp-floorf(_pp))*255),255,LINEARBLEND);')
   })
 
   it('declares FormulaPattern A/B inputs before using them', () => {
@@ -2817,7 +2817,7 @@ describe('generateCpp', () => {
     const ps = node('ps', 'PaletteSampler', 'color', { t: 1.25, palette: 'rainbow' })
     const sc = node('sc', 'SolidColor', 'pattern')
     const cpp = generateCpp([ps, sc, outputNode], [edge('e1', 'ps', 'sc', 'color', 'color'), edge('e2', 'sc', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('{ float _ps=1.25; n_ps_color = ColorFromPalette(paldef_rainbow, (uint8_t)((_ps-floorf(_ps))*255)); }')
+    expect(cpp).toContain('{ float _ps=1.25; n_ps_color = ColorFromPalette(paldef_rainbow, (uint8_t)((_ps-floorf(_ps))*255), 255, LINEARBLEND); }')
   })
 
   it('emits a Color Temperature node with the kelvinToRGB helper', () => {
@@ -3731,7 +3731,7 @@ describe('Pattern node expansion - Phase 5 Turing Field and Reaction Diffusion c
     expect(cpp).toContain('static float _u_rd[NUM_LEDS], _un_rd[NUM_LEDS], _vn_rd[NUM_LEDS]; static bool _rd_rd = false;')
     expect(cpp).not.toContain('_v_rd')
     expect(cpp).toContain('::memcpy(field_rd,_vn_rd,NUM_LEDS*sizeof(float));')
-    expect(cpp).toContain('ColorFromPalette(paldef_ocean,(uint8_t)(field_rd[_i]*255))')
+    expect(cpp).toContain('ColorFromPalette(paldef_ocean,(uint8_t)(field_rd[_i]*255), 255, LINEARBLEND_NOWRAP)')
     // Field → Frame reads the same buffer the simulation steps.
     expect(cpp.match(/field_rd\[/g)!.length).toBeGreaterThan(8)
   })
@@ -5781,7 +5781,7 @@ describe('Pride2015 / Pacifica (codegen)', () => {
     const pa = node('pa', 'Pacifica', 'pattern', { speed: 0.35, scale: 0.5, palette: 'ocean' })
     const cpp = generateCpp([pa, outputNode], [edge('e1', 'pa', 'out', 'frame', 'frame')])
     expect(cpp).toContain('CRGB* const buf_pa = leds;')
-    expect(cpp).toContain('CRGB _c=ColorFromPalette(paldef_ocean,_n);')
+    expect(cpp).toContain('CRGB _c=ColorFromPalette(paldef_ocean,_n, 255, LINEARBLEND);')
     expect(cpp).toContain('if(_w){')
     expect(cpp).not.toContain('sinf(')
   })
@@ -5792,7 +5792,7 @@ describe('Pride2015 / Pacifica (codegen)', () => {
     expect(cpp).toContain('CRGB* const buf_tf = leds;')
     expect(cpp).toContain('int _si=_i+0;')
     expect(cpp).toContain('_h*=0x7feb352dU;')
-    expect(cpp).toContain('ColorFromPalette(paldef_party,_tc)')
+    expect(cpp).toContain('ColorFromPalette(paldef_party,_tc, 255, LINEARBLEND)')
     expect(cpp).toContain('_px.nscale8_video(_tb)')
     expect(cpp).not.toMatch(/sinf|powf/)
   })
@@ -5825,7 +5825,7 @@ describe('Pride2015 / Pacifica (codegen)', () => {
     expect(cpp).toContain('int _spawns=(int)roundf(_den * 0.5f * sqrtf((float)NUM_LEDS));')
     expect(cpp).toContain('if(_spawns<1 && _den > 0.08f) _spawns=1;')
     expect(cpp).toContain('uint8_t _drift=(uint8_t)(_phase_cf * 20.4f);')
-    expect(cpp).toContain('buf_cf[_i] += ColorFromPalette(paldef_party, random8() + _drift);')
+    expect(cpp).toContain('buf_cf[_i] += ColorFromPalette(paldef_party, random8() + _drift, 255, LINEARBLEND);')
   })
 
   it('Juggle draws fresh multi-dot palette motion each frame and supports the Sinelon count=1 case', () => {
@@ -5838,7 +5838,7 @@ describe('Pride2015 / Pacifica (codegen)', () => {
     expect(cpp).toContain('fill_solid(buf_jg,NUM_LEDS,CRGB::Black);')
     expect(cpp).toContain('float _phase=0.0f;')
     expect(cpp).toContain('float _travel=sinf(_phase_jg*(2.5f+_d*0.35f)+_d*0.9f+_phase)*0.5f+0.5f;')
-    expect(cpp).toContain('ColorFromPalette(paldef_rainbow, (uint8_t)fmodf((_travel*0.35f+_d/(float)_dots)*255.0f, 255.0f));')
+    expect(cpp).toContain('ColorFromPalette(paldef_rainbow, (uint8_t)fmodf((_travel*0.35f+_d/(float)_dots)*255.0f, 255.0f), 255, LINEARBLEND);')
   })
 
   it('Juggle reads live Count and Speed wires instead of baking their saved values', () => {
@@ -6231,7 +6231,8 @@ describe('Timer (codegen)', () => {
     const cpp = build({ mode: 'Timer', durationSec: 90 })
     expect(cpp).toContain('uint32_t _tmrNow_tmr = millis();')
     expect(cpp).toContain('float _tmrDur_tmr = constrain(90, 0.0f, 359999.0f);')
-    expect(cpp).toContain('_tmrAcc_tmr = fl::max(0.0f, _tmrAcc_tmr - _tmrDt_tmr);')
+    expect(cpp).toContain('_tmrAcc_tmr = _tmrAcc_tmr > _tmrDt_tmr ? _tmrAcc_tmr - _tmrDt_tmr : 0u;')
+    expect(cpp).toContain('static uint32_t _tmrAcc_tmr = 0;')
     // Run is fixed on and Reset is never wired, so neither carries any code.
     expect(cpp).not.toContain('if (true)')
     expect(cpp).not.toContain('_tmrPrevReset_tmr')

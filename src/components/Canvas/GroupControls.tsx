@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useGraphStore, ROOT_GRAPH_ID } from '../../state/graphStore'
 import { useUiStore } from '../../state/uiStore'
+import { hasOpenEscapeLayer } from '../../hooks/useEscapeLayer'
 import CreateGroupDialog, { type CreateGroupResult } from './CreateGroupDialog'
 import { createGroupFromSelection } from './groupStatus'
 import styles from './GroupControls.module.css'
@@ -31,6 +32,9 @@ export default function GroupControls() {
       const isTyping = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
       if (isTyping || !(e.ctrlKey || e.metaKey) || e.key !== 'g') return
       if (selectedIds.length === 0) return
+      // Not behind a dialog or menu, and not while another workspace covers
+      // the canvas: the selection there is not what the person is looking at.
+      if (hasOpenEscapeLayer() || useUiStore.getState().workspaceMode !== 'graph') return
       e.preventDefault()
       setShowDialog(true)
     }

@@ -10,6 +10,7 @@ import { gradientMixMode, hueUnits } from '../state/palettes/hueMix'
 import { hexToRgb } from '../state/palettes/polinePalette'
 import { colorTemperatureCpp } from '../nodes/color/colorTemperature'
 import { ADJUST_COLOR_DEFAULT, adjustColorCpp } from '../nodes/color/adjustColor'
+import { phaseTag, speedPhaseCpp } from '../nodes/shared/speedClockCpp'
 
 /** HSV → RGB's Hue in degrees for `_hsv`, which wraps it, from the node's units. */
 export function hsvDegreesCpp(units: unknown, hue: string): string {
@@ -109,13 +110,15 @@ export function colorControlCpp(
     case 'HeatColor':
       loop = [`  CRGB ${color} = HeatColor((uint8_t)(constrain(${floats.heat}, 0.0f, 1.0f) * 255));`]
       break
-    case 'HueCycle':
-      loop = [
-        `  CRGB ${color};`,
-        `  { float _huePhase = fmodf(fmodf(${time} * (${floats.rate}), 1.0f) + 1.0f, 1.0f); ${color} = _hsv(_huePhase * 360.0f, ${floats.s}, ${floats.v}); }`,
-      ]
+    case 'HueCycle': {
+      // The rate is integrated, as in the normal sketch, so a wired rate
+      // that moves changes speed rather than jumping the hue.
+      loop = [`  CRGB ${color};`, `  {`]
+      const phase = speedPhaseCpp((line) => loop.push(line), phaseTag(id), floats.rate, '    ', '', time)
+      loop.push(`    float _huePhase = fmodf(fmodf(${phase}, 1.0f) + 1.0f, 1.0f); ${color} = _hsv(_huePhase * 360.0f, ${floats.s}, ${floats.v}); }`)
       needsHsv = true
       break
+    }
     case 'GradientSampler': {
       // T clamped to 0–1 in every mode, line for line as the normal sketch.
       const tt = `_gsT_${id}`

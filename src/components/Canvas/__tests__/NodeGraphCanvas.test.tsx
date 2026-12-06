@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { getViewportForBounds } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import NodeGraphCanvas from '../NodeGraphCanvas'
@@ -25,6 +25,7 @@ const stopAudioMock = vi.fn()
 const { runTidyMock } = vi.hoisted(() => ({ runTidyMock: vi.fn() }))
 let reactFlowProps: Record<string, unknown> = {}
 let canvasContextMenuProps: Record<string, unknown> = {}
+let nodeContextMenuProps: Record<string, unknown> = {}
 
 vi.mock('@xyflow/react', async (orig) => {
   const actual = await orig<typeof import('@xyflow/react')>()
@@ -55,7 +56,12 @@ vi.mock('@xyflow/react', async (orig) => {
 vi.mock('../StudioNode', () => ({ default: () => null }))
 vi.mock('../GlowEdge', () => ({ default: () => null }))
 vi.mock('../GroupControls', () => ({ default: () => null }))
-vi.mock('../NodeContextMenu', () => ({ default: () => null }))
+vi.mock('../NodeContextMenu', () => ({
+  default: (props: Record<string, unknown>) => {
+    nodeContextMenuProps = props
+    return <div data-testid="node-context-menu" />
+  },
+}))
 vi.mock('../CanvasContextMenu', () => ({
   default: (props: Record<string, unknown>) => {
     canvasContextMenuProps = props
@@ -133,6 +139,37 @@ describe('NodeGraphCanvas start screen', () => {
     expect(getByTestId('canvas-context-menu')).toBeTruthy()
     expect(canvasContextMenuProps.startInPicker).toBe(true)
     expect(canvasContextMenuProps.flowPosition).toEqual(useUiStore.getState().viewCenter)
+  })
+
+  it('opens the node menu on a focused node and the canvas menu on the graph with Shift+F10', () => {
+    const { queryByTestId, getByTestId } = render(<NodeGraphCanvas />)
+    const onKeyDownCapture = reactFlowProps.onKeyDownCapture as (event: unknown) => void
+    const canvas = document.createElement('div')
+    const node = document.createElement('div')
+    node.className = 'react-flow__node'
+    node.dataset.id = 'solid'
+    node.getBoundingClientRect = () => ({ left: 300, top: 200, right: 400, bottom: 260, width: 100, height: 60, x: 300, y: 200, toJSON: () => ({}) })
+    const field = document.createElement('input')
+    node.appendChild(field)
+    canvas.appendChild(node)
+    const press = (target: HTMLElement, init: { key: string; shiftKey?: boolean }) => {
+      const preventDefault = vi.fn()
+      act(() => onKeyDownCapture({ ...init, shiftKey: !!init.shiftKey, target, currentTarget: canvas, preventDefault }))
+      return preventDefault
+    }
+
+    expect(press(field, { key: 'F10', shiftKey: true })).not.toHaveBeenCalled()
+    expect(queryByTestId('node-context-menu')).toBeNull()
+
+    expect(press(node, { key: 'F10', shiftKey: true })).toHaveBeenCalled()
+    expect(getByTestId('node-context-menu')).toBeTruthy()
+    expect(nodeContextMenuProps).toMatchObject({ nodeId: 'solid', x: 316, y: 216 })
+
+    press(canvas, { key: 'ContextMenu' })
+    expect(queryByTestId('node-context-menu')).toBeNull()
+    expect(getByTestId('canvas-context-menu')).toBeTruthy()
+    expect(canvasContextMenuProps.flowPosition).toEqual(useUiStore.getState().viewCenter)
+    expect(canvasContextMenuProps.startInPicker).toBeFalsy()
   })
 
   it('gives the graph, nodes, and connections descriptive accessible names', async () => {
@@ -546,6 +583,37 @@ describe('NodeGraphCanvas start screen', () => {
       expect.objectContaining({ source: 'invert', target: 'output' }),
     ]))
     expect(runTidyMock).toHaveBeenCalledOnce()
+  })
+
+  it('hands React Flow the same node and edge objects for everything one change did not touch', () => {
+    const frame = { id: 'frame', label: 'Frame', dataType: 'frame' as const }
+    useGraphStore.getState().loadGraph([
+      {
+        id: 'a', type: 'studioNode', position: { x: 0, y: 0 },
+        data: { nodeType: 'SolidColor', label: 'Solid Color', category: 'pattern', properties: {}, inputs: [], outputs: [frame] },
+      },
+      {
+        id: 'b', type: 'studioNode', position: { x: 300, y: 0 },
+        data: { nodeType: 'Invert', label: 'Invert', category: 'composite', properties: {}, inputs: [frame], outputs: [frame] },
+      },
+      {
+        id: 'c', type: 'studioNode', position: { x: 600, y: 0 },
+        data: { nodeType: 'SolidColor', label: 'Solid Color', category: 'pattern', properties: {}, inputs: [], outputs: [frame] },
+      },
+    ], [{ id: 'ab', source: 'a', sourceHandle: 'frame', target: 'b', targetHandle: 'frame', type: 'glowEdge' }])
+    render(<NodeGraphCanvas />)
+    const nodesBefore = reactFlowProps.nodes as Array<{ id: string }>
+    const edgesBefore = reactFlowProps.edges as Array<{ id: string }>
+
+    act(() => useGraphStore.getState().updateNodeProperty('c', 'r', 12))
+
+    const nodesAfter = reactFlowProps.nodes as Array<{ id: string }>
+    const edgesAfter = reactFlowProps.edges as Array<{ id: string }>
+    expect(nodesAfter).not.toBe(nodesBefore)
+    expect(nodesAfter.find((node) => node.id === 'a')).toBe(nodesBefore.find((node) => node.id === 'a'))
+    expect(nodesAfter.find((node) => node.id === 'b')).toBe(nodesBefore.find((node) => node.id === 'b'))
+    expect(nodesAfter.find((node) => node.id === 'c')).not.toBe(nodesBefore.find((node) => node.id === 'c'))
+    expect(edgesAfter[0]).toBe(edgesBefore[0])
   })
 
   it('opens a panel’s screen design on double-click only while Custom design is chosen', () => {

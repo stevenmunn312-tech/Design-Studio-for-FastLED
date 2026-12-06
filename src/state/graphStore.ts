@@ -55,6 +55,7 @@ import {
   type BoardPartition,
 } from '../build/boardPartition'
 import { isNetworkEndpointNodeType } from '../build/boardLinks'
+import { wifiRadioUsedIn } from '../build/wifiRadio'
 import { sameNodeData } from '../utils/sameNodeData'
 import { ledDriverOptionsForBoard, withLedDriverNormalized } from '../build/ledDriverSelection'
 import { LED_DRIVER_AUTO, type LedDriverChoice } from '../build/ledDrivers'
@@ -1701,12 +1702,18 @@ let applyingHistory = false
 
 function debounceHandleSet<Fn extends (pastState: never, replace: never, currentState: never, deltaState?: never) => void>(
   fn: Fn,
-  ms: number
+  ms: number,
+  /** What one set changed; a burst continues only while this stays the same. */
+  burstKey: (pastState: Parameters<Fn>[0], currentState: Parameters<Fn>[2]) => string,
 ): Fn {
   type Args = Parameters<Fn>
   let timer: ReturnType<typeof setTimeout> | undefined
   let burstStart: Args[0] | undefined
+  let burstKeyOpen: string | undefined
   let latestArgs: Args | undefined
+  // Sets made in one synchronous run are one action (a template applied, then
+  // its wires): they always share a step, whatever each changed.
+  let tickOpen = false
   const flush = () => {
     if (timer === undefined || latestArgs === undefined) return
     clearTimeout(timer)
@@ -1718,7 +1725,17 @@ function debounceHandleSet<Fn extends (pastState: never, replace: never, current
   }
   flushHistoryDebounce = flush
   return ((...args: Args) => {
-    const [pastState] = args
+    const [pastState, , currentState] = args
+    // A different edit inside the window is its own undo step: flush the
+    // burst it would otherwise have joined.
+    const key = burstKey(pastState, currentState)
+    const sameTick = tickOpen
+    if (!tickOpen) {
+      tickOpen = true
+      void Promise.resolve().then(() => { tickOpen = false })
+    }
+    if (timer !== undefined && key !== burstKeyOpen && !sameTick) flush()
+    burstKeyOpen = key
     if (timer === undefined) burstStart = pastState
     latestArgs = args
     if (timer !== undefined) clearTimeout(timer)
@@ -1726,6 +1743,51 @@ function debounceHandleSet<Fn extends (pastState: never, replace: never, current
       flush()
     }, ms)
   }) as Fn
+}
+
+let structuralEdit = 0
+
+/**
+ * Which edit one history push is, for `debounceHandleSet`: the ids of the
+ * nodes whose content changed, when nothing else did. Keystrokes in one field
+ * and the ticks of one slider share a key and fold into one undo step; an
+ * edit to another node, an added or removed node, a wire, a deck or screen
+ * change each get a key of their own, so two separate actions inside the
+ * 400 ms window stay two steps.
+ */
+function historyBurstKey(past: HistorySlice, current: HistorySlice): string {
+  const structural = () => {
+    structuralEdit += 1
+    return `structural:${structuralEdit}`
+  }
+  if (past.edges !== current.edges || past.displayDocuments !== current.displayDocuments
+    || past.performanceDeck !== current.performanceDeck) return structural()
+  const changed: string[] = []
+  // False when the node list itself changed (a node added, removed or moved).
+  const collect = (before: StudioNode[], after: StudioNode[], graph: string): boolean => {
+    if (before.length !== after.length) return false
+    for (let i = 0; i < after.length; i++) {
+      if (before[i].id !== after[i].id) return false
+      if (before[i] !== after[i]) changed.push(`${graph}/${after[i].id}`)
+    }
+    return true
+  }
+  if (!collect(past.nodes, current.nodes, '')) return structural()
+  // Inside a group the root graph lives in graphData, so an edit to a root
+  // node (a Board brightness slider) changes graphData, not `nodes`.
+  if (past.graphData !== current.graphData) {
+    const before = past.graphData ?? {}
+    const after = current.graphData ?? {}
+    const ids = Object.keys(after)
+    if (ids.length !== Object.keys(before).length) return structural()
+    for (const id of ids) {
+      const was = before[id]
+      const now = after[id]
+      if (was === now) continue
+      if (!was || was.edges !== now.edges || !collect(was.nodes, now.nodes, id)) return structural()
+    }
+  }
+  return `nodes:${changed.join(',')}`
 }
 
 // React Flow's `selected` flag is per-node UI state, not an undoable graph
@@ -3812,6 +3874,9 @@ export const useGraphStore = create<GraphState>()(
         graphData: s.graphData,
         displayDocuments: s.displayDocuments,
         trusted: s.trusted,
+        // Pins, scenes and bindings name nodes: deleting a node drops its
+        // pins, so undoing the delete has to bring them back with it.
+        performanceDeck: s.performanceDeck,
       }),
       // Treat states as equal (don't snapshot) while any node is mid-drag —
       // but remember the state from just before the drag started, since the
@@ -3828,6 +3893,7 @@ export const useGraphStore = create<GraphState>()(
         }
         if (past.graphData !== current.graphData) return false
         if (past.displayDocuments !== current.displayDocuments) return false
+        if (past.performanceDeck !== current.performanceDeck) return false
         if (past.nodes === current.nodes && past.edges === current.edges) return true
         // A pure selection change (no drag, no edit) isn't an undoable graph
         // edit — see the partialize comment above.
@@ -3850,7 +3916,7 @@ export const useGraphStore = create<GraphState>()(
           preDragHistoryState = undefined
           rawHandleSet(effectivePastState, replace, currentState, deltaState)
         }
-        return debounceHandleSet(withPreDragCorrection, 400) as unknown as typeof handleSet
+        return debounceHandleSet(withPreDragCorrection, 400, historyBurstKey) as unknown as typeof handleSet
       },
     }
   )
@@ -3918,11 +3984,17 @@ let workspaceLoadTicket = 0
  * evaluated, validated or pruned from codegen while its part is "unknown".
  * Resolves false, loading nothing, when a newer load began meanwhile (two quick
  * project switches must not let the slower one win).
+ *
+ * `beforeLoad` runs in the same tick as the graph load, and only if the load
+ * happens: switch the current project there, not before the await. Switched
+ * earlier, the canvas still shows the old project's graph while the new one
+ * is current, and an autosave in that window writes it into the new project.
  */
 export async function loadWorkspaceAfterParts(
   nodes: StudioNode[],
   edges: StudioEdge[],
   workspace?: WorkspaceExtras,
+  beforeLoad?: () => void,
 ): Promise<boolean> {
   const ticket = ++workspaceLoadTicket
   if (workspace?.parts) {
@@ -3931,6 +4003,7 @@ export async function loadWorkspaceAfterParts(
     void getPartsLibrary().attachMissingRenders()
   }
   if (ticket !== workspaceLoadTicket) return false
+  beforeLoad?.()
   useGraphStore.getState().loadGraph(nodes, edges, workspace)
   return true
 }
@@ -4992,6 +5065,7 @@ export function movePartPinToFree(
     fqbn,
     nodes,
     [{ key: propertyKey, ...(capability ? { capability } : {}) }],
+    { wifiRadio: wifiRadioUsedIn(nodes) },
   )
   if (!assigned.ok) return assigned
   const pin = assigned.pins[propertyKey]

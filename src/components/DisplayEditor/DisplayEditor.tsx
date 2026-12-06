@@ -109,6 +109,8 @@ import {
 import { DISPLAY_SOURCE_FROM_GRAPH } from '../../state/displays/displaySourceFields'
 import { useUiStore } from '../../state/uiStore'
 import DisplayWidgetPreview from './DisplayWidgetPreview'
+import ClampedNumberInput from '../Canvas/ClampedNumberInput'
+import { boundsFieldRange, propertyFieldRange } from './inspectorRanges'
 import {
   displayBackgroundStyle as backgroundStyle,
   displayThemeVariables as editorVariables,
@@ -948,9 +950,20 @@ export default function DisplayEditor() {
       )
     }
     if (property.control.control === 'number') {
+      // Settled on blur, not per keystroke, and a Minimum never passes its
+      // Maximum (nor a Maximum its Minimum).
+      const range = propertyFieldRange(property.key, property.control, widget.properties)
+      const shown = typeof value === 'number' && Number.isFinite(value) ? value : Math.min(range.max, Math.max(range.min, 0))
       return (
         <label key={property.key}>{property.label}
-          <input type="number" min={property.control.min} max={property.control.max} step={property.control.step} value={typeof value === 'number' ? value : ''} onChange={(event) => updateProperty(Number(event.target.value))} />
+          <ClampedNumberInput
+            value={shown}
+            min={range.min}
+            max={range.max}
+            step={property.control.step}
+            ariaLabel={property.label}
+            onCommit={updateProperty}
+          />
         </label>
       )
     }
@@ -1418,11 +1431,13 @@ export default function DisplayEditor() {
               {isPlacedWidget(selected) && (
                 <div className={styles.bounds}>
                   {(['x', 'y', 'width', 'height'] as const).map((key) => (
-                    <label key={key}>{key}<input
-                      type="number"
+                    <label key={key}>{key}<ClampedNumberInput
                       value={selected.bounds[key]}
-                      onChange={(event) => {
-                        const next = updateDisplayWidget(document, selected.id, (widget) => (widget.bounds ? { ...widget, bounds: { ...widget.bounds, [key]: Number(event.target.value) } } : widget))
+                      {...boundsFieldRange(key, selected.bounds, document.designSize)}
+                      step={1}
+                      ariaLabel={key}
+                      onCommit={(typed) => {
+                        const next = updateDisplayWidget(document, selected.id, (widget) => (widget.bounds ? { ...widget, bounds: { ...widget.bounds, [key]: typed } } : widget))
                         // A typed position is a move; a typed size settles only a container.
                         commit(key === 'x' || key === 'y' || selected.type === 'Container' ? adoptDisplayWidgets(next, [selected.id]) : next)
                       }}
@@ -1602,7 +1617,7 @@ export default function DisplayEditor() {
                   {` ${densityLimits.touchAccuracyMm !== null ? 'and' : 'Make'} text ${densityLimits.minFontPx} px or larger. Layout issues say where a design falls short.`}
                 </p>
               )}
-              <label>Grid<input type="number" min="1" max="64" value={document.gridSize} onChange={(event) => commit({ ...document, gridSize: Math.max(1, Math.min(64, Math.round(Number(event.target.value)))) })} /></label>
+              <label>Grid<ClampedNumberInput value={document.gridSize} min={1} max={64} step={1} ariaLabel="Grid" onCommit={(gridSize) => commit({ ...document, gridSize })} /></label>
               <label>Theme
                 <select
                   value=""

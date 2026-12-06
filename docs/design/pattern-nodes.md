@@ -380,7 +380,9 @@ string runs along its length); flicker uses the shared integer hash.
 and dot lay them on an axis; ring and arc take the string-track pixels inside
 the sweep. One coverage rule fills all four styles; `segments` makes whole
 blocks. The peak marker holds `peakHold` seconds then falls a full range a
-second. Coverage becomes a byte with a 0.001 lift so a full gauge is 255.
+second, timed on the wall clock (`elapsedT` in the preview, whole `millis()` in
+the sketch) like any hardware timer, so Master Speed and the animation clock's
+wrap never touch it. Coverage becomes a byte with a 0.001 lift so a full gauge is 255.
 
 **Classics** (Candle, Lightning, Heartbeat, Sunrise, TV Simulator) share
 `evaluator/classics.ts` with one integer hash (`classicHash`), exact in float32

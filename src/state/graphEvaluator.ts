@@ -4,7 +4,7 @@ import { inputClampRange, resolveNodeNumericProperties, bypassPort, NODE_LIBRARY
 import { type Palette, type RGB, type Frame, samplePalette } from './palettes/ledColor'
 import { getCodeError as getCodeErrorFromSandbox } from './codeSandboxRuntime'
 import { DEFAULT_W, DEFAULT_H } from './evaluator/frames'
-import { markStateUsed, maybePruneEvaluatorState, advanceFramePool } from './evaluator/memory'
+import { inFramePass, markStateUsed, maybePruneEvaluatorState, withFramePass } from './evaluator/memory'
 import type { GroupRegistry, PortValue, AudioOverride, EvalContext, NodeEvaluator } from './evaluator/types'
 import { AUDIO_EVALUATORS } from '../nodes/audio/evaluate'
 import { AUDIO_REACTIVE_EVALUATORS } from '../nodes/audioReactive/evaluate'
@@ -266,49 +266,36 @@ export function evaluateGraph(
 ): Frame | null {
   maybePruneEvaluatorState()
   if (nodes.length === 0) return null
-  const evalNode = createEvalNode(nodes, edges, tick, gridW, gridH, groups, instancePrefix, groupStack, groupInputs, audioOverride, null, trusted, capabilityNodes, elapsedTick, groupInputTypes)
-  // Render only what reaches an explicit terminal: a GroupOutput inside a group
-  // subgraph, or a MatrixOutput at the root, each passing through its `frame`
-  // input. A graph with no terminal previews nothing — the canvas falls back to
-  // its idle animation — so the preview always matches what would be flashed.
-  const outputNode = nodes.find(n => {
-    const nt = (n.data as { nodeType?: string }).nodeType
-    return nt === 'GroupOutput' || nt === 'MatrixOutput'
+  // The outermost call hands back a frame of its own: its caller (a bake, a
+  // rating, a show preview) may keep it past the next pass, which recycles
+  // the pooled one. A nested call returns the pooled frame to its pass.
+  const outermost = !inFramePass()
+  return withFramePass(() => {
+    const evalNode = createEvalNode(nodes, edges, tick, gridW, gridH, groups, instancePrefix, groupStack, groupInputs, audioOverride, null, trusted, capabilityNodes, elapsedTick, groupInputTypes)
+    // Render only what reaches an explicit terminal: a GroupOutput inside a group
+    // subgraph, or a MatrixOutput at the root, each passing through its `frame`
+    // input. A graph with no terminal previews nothing — the canvas falls back to
+    // its idle animation — so the preview always matches what would be flashed.
+    const outputNode = nodes.find(n => {
+      const nt = (n.data as { nodeType?: string }).nodeType
+      return nt === 'GroupOutput' || nt === 'MatrixOutput'
+    })
+    const frame = outputNode ? evalNode(outputNode.id).frame as Frame | undefined : undefined
+    if (!frame) return null
+    return outermost ? frame.map((row) => row.map(({ r, g, b }) => ({ r, g, b }))) : frame
   })
-  if (outputNode) {
-    const frame = evalNode(outputNode.id).frame
-    if (frame) return frame as Frame
-  }
-  return null
 }
 
 /**
- * Probe a single node's scalar output port at one tick, reusing the full
- * evaluator so the value matches what the graph actually computes (e.g. a
- * ComplexWave's `result` reflects its real upstream inputs). Stateful upstream
- * nodes run under a reserved state namespace so the probe never disturbs the
- * live render. Returns 0 for missing/non-numeric ports (booleans → 0/1).
- */
-export function evaluateScalar(
-  nodes: StudioNode[],
-  edges: StudioEdge[],
-  nodeId: string,
-  portId: string,
-  tick: number,
-  gridW = DEFAULT_W,
-  gridH = DEFAULT_H,
-  // Whether gated nodes (Expression, Formula Pattern, Code) may run their
-  // preview logic; a probe over an untrusted workspace must read them as 0,
-  // exactly as the live render does.
-  trusted = true,
-): number {
-  return evaluateScalarSeries(nodes, edges, nodeId, portId, [tick], gridW, gridH, trusted)[0]
-}
-
-/**
- * `evaluateScalar` across a series of ticks in one call: the graph lookup maps
- * are built once and shared by every per-tick evaluator, so sampling a scope
- * window costs one graph walk per tick instead of one full setup per tick.
+ * Probe a single node's scalar output port across a series of ticks, reusing
+ * the full evaluator so the value matches what the graph actually computes
+ * (e.g. a ComplexWave's `result` reflects its real upstream inputs). Stateful
+ * upstream nodes run under a reserved state namespace so the probe never
+ * disturbs the live render. Returns 0 for missing/non-numeric ports
+ * (booleans → 0/1). The graph lookup maps are built once and shared by every
+ * per-tick evaluator. The node-card script and the evaluator tests call it;
+ * `trusted` false reads gated nodes (Expression, Formula Pattern, Code) as 0,
+ * exactly as the live render does.
  */
 export function evaluateScalarSeries(
   nodes: StudioNode[],
@@ -322,11 +309,11 @@ export function evaluateScalarSeries(
 ): number[] {
   if (nodes.length === 0) return ticks.map(() => 0)
   const shared = buildEvalMaps(nodes, edges)
-  return ticks.map((tick) => {
+  return ticks.map((tick) => withFramePass(() => {
     const evalNode = createEvalNode(nodes, edges, tick, gridW, gridH, {}, '__scope__/', new Set(), {}, null, shared, trusted)
     const v = evalNode(nodeId)?.[portId]
     return typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : 0
-  })
+  }))
 }
 
 // Node types every frame pass must evaluate even when skipping auxiliary
@@ -445,23 +432,24 @@ export function evaluateGraphFull(
   groupInputs: Record<string, PortValue> = {},
 ): { frame: Frame | null; outputs: Map<string, Record<string, unknown>> } {
   maybePruneEvaluatorState()
-  advanceFramePool()
-  const outputs = new Map<string, Record<string, unknown>>()
-  if (nodes.length === 0) return { frame: null, outputs }
-  const evalNode = createEvalNode(
-    nodes, edges, tick, gridW, gridH, groups, instancePrefix, new Set(), groupInputs, audioOverride, null, trusted, nodes, elapsedTick,
-  )
-  const hot = auxNodes ? null : hotNodeIds(nodes, edges)
-  for (const n of nodes) {
-    if (hot && !hot.has(n.id)) continue
-    outputs.set(n.id, evalNode(n.id))
-  }
-  const outputNode = nodes.find(n => {
-    const nt = (n.data as { nodeType?: string }).nodeType
-    return nt === 'GroupOutput' || nt === 'MatrixOutput'
+  return withFramePass(() => {
+    const outputs = new Map<string, Record<string, unknown>>()
+    if (nodes.length === 0) return { frame: null, outputs }
+    const evalNode = createEvalNode(
+      nodes, edges, tick, gridW, gridH, groups, instancePrefix, new Set(), groupInputs, audioOverride, null, trusted, nodes, elapsedTick,
+    )
+    const hot = auxNodes ? null : hotNodeIds(nodes, edges)
+    for (const n of nodes) {
+      if (hot && !hot.has(n.id)) continue
+      outputs.set(n.id, evalNode(n.id))
+    }
+    const outputNode = nodes.find(n => {
+      const nt = (n.data as { nodeType?: string }).nodeType
+      return nt === 'GroupOutput' || nt === 'MatrixOutput'
+    })
+    const frame = outputNode ? ((outputs.get(outputNode.id)?.frame as Frame | undefined) ?? null) : null
+    return { frame, outputs }
   })
-  const frame = outputNode ? ((outputs.get(outputNode.id)?.frame as Frame | undefined) ?? null) : null
-  return { frame, outputs }
 }
 
 /** Sample a palette into `n` evenly-spaced RGB stops (for a gradient strip). */

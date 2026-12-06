@@ -6,7 +6,7 @@ import { hexToRgb } from '../../state/palettes/polinePalette'
 import { denormRate, SPEED_MAX } from '../shared/speedRange'
 import { speedPhase, speedPhaseFloat } from '../shared/speedClock'
 import { fadeBytesToBlackBy, trailFadeSteps } from '../shared/trailFade'
-import { type Frame, type RGB, type Palette, samplePalette } from '../../state/palettes/ledColor'
+import { type Frame, type RGB, type Palette, samplePalette, samplePaletteClamped } from '../../state/palettes/ledColor'
 import { resolveWireframeMesh, projectWireframeVertices } from './wireframeModel'
 import { pathPoint } from './pathShapes'
 import { customPathPoint, pathTable } from './customPath'
@@ -542,7 +542,7 @@ export const SHAPES_EVALUATORS: NodeEvaluators = {
     for (const c of cells) {
       const q = peak >= 0 && gaugeMarks(c, peak) ? 255 : gaugeQ(gaugeCoverage(style, c, value, segments))
       if (!q) continue
-      const col = samplePalette(palette, c.frac), y = Math.floor(c.idx / W), x = c.idx % W, b = frame[y][x]
+      const col = samplePaletteClamped(palette, c.frac), y = Math.floor(c.idx / W), x = c.idx % W, b = frame[y][x]
       frame[y][x] = { r: gaugeMix(b.r, col.r, q), g: gaugeMix(b.g, col.g, q), b: gaugeMix(b.b, col.b, q) }
     }
     return { frame }

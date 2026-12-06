@@ -12,7 +12,8 @@ import { EVALUATOR_STORES } from '../evaluatorStores'
 import { setGraphReader, type GraphReadState } from '../../../state/graphReader'
 import { evaluatePreviewPasses, selectPreviewRoute } from '../previewEvaluation'
 import {
-  createPreviewWorkerHandler, plainData, snapshotLiveState, unpackFrame, unpackPorts,
+  createPreviewWorkerHandler, plainData, pruneNodePorts, snapshotLiveState, unpackFrame, unpackNodePorts, unpackPorts,
+  type PortFrameCache,
   type PreviewLiveState, type PreviewWorkerRequest,
 } from '../previewWorker'
 
@@ -310,5 +311,29 @@ describe('preview worker', () => {
     })
     expect(response.error).toBeTruthy()
     expect(response.fatal).toBe(false)
+  })
+})
+
+// A full answer carries every node's preview frame. Unpacked into a new
+// frame each time, the node previews allocated a frame per node per answer.
+describe('node preview frames from the worker', () => {
+  const packed = (value: number) => ({ w: 2, h: 1, data: new Float64Array([value, value, value, value, value, value]), packedFrame: true })
+
+  it('unpacks each answer into the frames the last one used', () => {
+    const cache: PortFrameCache = new Map()
+    const first = unpackNodePorts(cache, 'fill', { frame: packed(10), level: 0.5 })
+    const kept = first.frame
+    const second = unpackNodePorts(cache, 'fill', { frame: packed(20), level: 0.6 })
+    expect(second.frame).toBe(kept)
+    expect(second.frame).toEqual([[{ r: 20, g: 20, b: 20 }, { r: 20, g: 20, b: 20 }]])
+    expect(second.level).toBe(0.6)
+  })
+
+  it('forgets the frames of a node the answer no longer carries', () => {
+    const cache: PortFrameCache = new Map()
+    unpackNodePorts(cache, 'gone', { frame: packed(1) })
+    unpackNodePorts(cache, 'kept', { frame: packed(2) })
+    pruneNodePorts(cache, new Set(['kept']))
+    expect([...cache.keys()]).toEqual(['kept'])
   })
 })

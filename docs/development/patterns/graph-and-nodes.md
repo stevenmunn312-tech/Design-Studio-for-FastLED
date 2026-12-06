@@ -540,6 +540,9 @@ by the shorter side has nothing to work with.
   entry by entry (`a[_i]`), as `ColorFromPalette(a, i*17)` smears entries. A field's
   value is an amount too (`evalFieldToFrame` clamps; Field -> Frame and Noise's frame
   output emit `LINEARBLEND_NOWRAP`).
+  A pattern node states which it reads in one place: firmware through
+  `paletteBlendCpp('position' | 'amount')` and the preview through `paletteLookup`
+  (`src/nodes/shared/paletteLookup.ts`), so the two cannot drift apart.
 - **A palette builder's preview hands downstream the 16-entry table its sketch
   bakes**, not its raw colours (Poline: `polineStops16`/`_polineStops16` blend the
   two neighbours of each sample point by integer arithmetic). Harmony Palette holds
