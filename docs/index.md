@@ -176,7 +176,9 @@ Compile checks:
 
 `scripts/compile-fixtures/compile-matrix.py` builds the fixture families one at
 a time and writes a log and summary to `artifacts/compile-matrix/`; run it with
-`--list --engine all` to see the plan. Compile locally only.
+`--list --engine all` to see the plan. Compile locally by default; the GitHub
+matrix (`.github/workflows/compile-matrix.yml`) runs only when the maintainer
+asks for it.
 
 Bench records:
 
