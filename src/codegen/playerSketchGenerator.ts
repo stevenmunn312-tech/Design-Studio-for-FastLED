@@ -156,7 +156,6 @@ export interface PlayerConfig {
   correction:  string   // FastLED.setCorrection profile ('none' = uncorrected)
   whitePoint:  string   // FastLED.setTemperature white point ('none' = uncorrected)
   rgbwMode:    string   // SK6812-RGBW white-diode mode (RGBW_MODE_OPTIONS)
-  dither:      boolean  // false → setDither(DISABLE_DITHER)
   overclock:   number   // clockless-chipset FASTLED_OVERCLOCK multiplier
   powerLimit:  boolean
   volts:       number
@@ -198,7 +197,7 @@ const DEFAULTS: PlayerConfig = {
   hasPrimaryLedOutput: true,
   ledWidth: 16, ledHeight: 16, ledShape: null, ledXyTable: null, ledDataPin: 18, ledClockPin: 6, ledLanePins: [],
   chipset: 'WS2812B', colorOrder: 'GRB',
-  correction: 'none', whitePoint: 'none', rgbwMode: DEFAULT_RGBW_MODE, dither: true, overclock: 1,
+  correction: 'none', whitePoint: 'none', rgbwMode: DEFAULT_RGBW_MODE, overclock: 1,
   powerLimit: false, volts: 5, milliamps: 2000, ledMilliwatts: null, i2cHz: i2cClockHz(DEFAULT_CONTROLLER_SETTINGS.i2cSpeed),
   // GPIO10 avoids colliding with MatrixOutput's default LED data pin (GPIO5).
   sdCsPin: 10, sdSckPin: 12, sdMisoPin: 13, sdMosiPin: 11,
@@ -284,7 +283,6 @@ export function playerConfigFromGraph(
     correction:  str(mo.correction, DEFAULTS.correction),
     whitePoint:  str(mo.whitePoint, DEFAULTS.whitePoint),
     rgbwMode:    str(mo.rgbwMode, DEFAULTS.rgbwMode),
-    dither:      mo.dither !== false,
     overclock:   num(board.overclock, DEFAULTS.overclock),
     powerLimit:  board.powerLimit === true,
     volts:       ledSupplyVolts(str(mo.chipset, DEFAULTS.chipset), mo.partId, mo.supplyVolts),
@@ -930,7 +928,7 @@ ${needsStereoLevels ? `        {
   const hw = {
     ...ledHardwareFromProps({
       chipset: c.chipset, colorOrder: c.colorOrder, correction: c.correction,
-      whitePoint: c.whitePoint, rgbwMode: c.rgbwMode, dither: c.dither, overclock: c.overclock, clockPin: c.ledClockPin,
+      whitePoint: c.whitePoint, rgbwMode: c.rgbwMode, overclock: c.overclock, clockPin: c.ledClockPin,
     }),
     lanePins: (c.ledLanePins ?? []).map((pin) => sanitizePin(pin, 0)),
   }

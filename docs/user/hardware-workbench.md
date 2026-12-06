@@ -806,7 +806,7 @@ each as the object a user buys. Configuration is split by responsibility:
 
 - the physical inspector owns GPIO assignments and module identity;
 - the graph node owns pixel count or dimensions, chipset, colour order, frame
-  fit/crop route, matrix/panel/custom layout, correction, dithering, and
+  fit/crop route, matrix/panel/custom layout, correction and
   supersampling; and
 - the Board owns master brightness and power policy shared by every output.
 

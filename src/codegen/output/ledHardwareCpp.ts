@@ -75,7 +75,6 @@ export interface LedHardware {
   brightness: number   // FastLED.setBrightness, 0–255
   correction: string   // 'none' | a CORRECTION_OPTIONS constant
   whitePoint: string   // 'none' | a WHITE_POINT_OPTIONS ColorTemperature
-  dither: boolean      // false → setDither(DISABLE_DITHER)
   rgbwMode: RgbwMode   // SK6812-RGBW only: the `.setRgbw()` conversion (rgbwSetupCpp)
   overclock: number    // 1 = stock; >1 → #define FASTLED_OVERCLOCK (clockless only)
   clockPin: number     // SPI chipsets only
@@ -89,8 +88,8 @@ export interface LedHardware {
 /** Resolve + sanitise a MatrixOutput node's LED hardware properties. Enum-ish
  *  strings are validated against the nodeLibrary option lists (they end up in
  *  C++ template arguments), numerics clamped; missing values fall back to the
- *  shipped defaults (DEFAULT_CONTROLLER_SETTINGS.brightness, no correction,
- *  dither on) — read the constant rather than repeating it, so changing the
+ *  shipped defaults (DEFAULT_CONTROLLER_SETTINGS.brightness, no correction)
+ *  — read the constant rather than repeating it, so changing the
  *  default cannot leave this path emitting the old one. */
 export function ledHardwareFromProps(p: Record<string, unknown>): LedHardware {
   const pick = (v: unknown, options: readonly string[], def: string) =>
@@ -113,7 +112,6 @@ export function ledHardwareFromProps(p: Record<string, unknown>): LedHardware {
     brightness: Math.round(num(p.brightness, DEFAULT_CONTROLLER_SETTINGS.brightness, 0, 255)),
     correction: pick(p.correction, CORRECTION_OPTIONS, 'none'),
     whitePoint: pick(p.whitePoint, WHITE_POINT_OPTIONS, 'none'),
-    dither:     p.dither !== false,
     rgbwMode:   pick(p.rgbwMode, RGBW_MODE_OPTIONS, DEFAULT_RGBW_MODE) as RgbwMode,
     overclock:  num(p.overclock, 1, 1, 2),
     clockPin:   sanitizePin(p.clockPin, 6),
@@ -176,7 +174,8 @@ export function rgbwWhiteOnlyCpp(): string[] {
 /** setup() lines initialising the strip: addLeds (SPI chipsets get the clock
  *  pin and any non-default data rate, SK6812-RGBW gets `.setRgbw()` in its
  *  RGBW mode),
- *  brightness, correction, dithering.
+ *  brightness, correction. Dithering is left to FastLED, which turns it off
+ *  for good at the first show (docs/development/patterns/firmware-generation.md).
  *  Pass `brightness: null` to skip the setBrightness line (the music-sync
  *  player drives brightness from show events instead).
  *
@@ -230,7 +229,6 @@ export function fastledSetupCpp(
   for (const target of controllers.length > 0 ? controllers : ['FastLED']) {
     if (hw.correction !== 'none') lines.push(`  ${target}.setCorrection(${hw.correction});`)
     if (hw.whitePoint !== 'none') lines.push(`  ${target}.setTemperature(${hw.whitePoint});`)
-    if (!hw.dither) lines.push(`  ${target}.setDither(DISABLE_DITHER);`)
   }
   return lines
 }

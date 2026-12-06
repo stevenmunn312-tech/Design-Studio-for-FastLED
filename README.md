@@ -133,7 +133,7 @@ The workspace is four tabs, in the order the work is done — **Hardware**, **Gr
 - The **Hardware** tab owns the exact board and the parts attached to it. Use its **Hardware shelf** for microphones, controls, sensors, power supplies, battery packs and pack electronics, power converters, storage, audio hardware, and LED outputs.
 - Click a physical part to inspect its module identity and wiring. Pin pickers filter for suitable free GPIOs, call out conflicts and caution pins, and still allow an intentional custom GPIO.
 - The **Graph** tab owns connections. Signal-carrying hardware appears there as a node; Board, SD Card, and amplifier/DAC stay on the Hardware tab only because they carry configuration rather than graph data.
-- The LED output node owns dimensions, frame routing, physical layout, color correction, dithering, and supersampling. The Board owns controller-wide brightness, power cap, overclock, PSRAM policy, and serial route.
+- The LED output node owns dimensions, frame routing, physical layout, color correction, and supersampling. The Board owns controller-wide brightness, power cap, overclock, PSRAM policy, and serial route.
 
 ![The Hardware tab: the parts shelf beside an ESP32 board wired to buttons, an OLED, a microSD module, an I2S amplifier and an LED matrix at true scale](docs/images/readme/design-studio-hardware.webp)
 

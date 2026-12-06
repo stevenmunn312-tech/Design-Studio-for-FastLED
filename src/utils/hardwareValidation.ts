@@ -79,6 +79,8 @@ export interface HardwareValidationProfile {
     rgbwMode?: string
     /** Present only for a half-resolution render, so unset configuration keys hold. */
     renderScale?: string
+    /** Retired setting (FastLED turns dithering off at the first show), kept
+     *  so every existing configuration key holds. */
     dither: boolean
     overclock: number
     powerLimit: boolean
@@ -764,7 +766,7 @@ export function formatHardwareValidationReport(submission: HardwareValidationSub
     ['LED target', `${LED_OUTPUT_FORM_LABELS[m.form]} · ${m.chipset} · ${m.colorOrder} · ${m.width}×${m.height}`],
     ['Layout', `${m.layout} · pixel serpentine: ${m.serpentine ? 'yes' : 'no'}${m.startCorner === undefined && m.firstRun === undefined ? '' : ` · LED 0 ${m.startCorner ?? 'top-left'} · first run ${m.firstRun ?? 'horizontal'}`}`],
     ['Pins', `data ${m.dataPin}${m.clockPin == null ? '' : ` · clock ${m.clockPin}`}`],
-    ['Output settings', `brightness ${m.brightness} · correction ${m.correction}${m.whitePoint === undefined ? '' : ` · white point ${m.whitePoint}`}${m.rgbwMode === undefined ? '' : ` · RGBW ${m.rgbwMode}`} · dither ${m.dither ? 'on' : 'off'} · overclock ${m.overclock}×`],
+    ['Output settings', `brightness ${m.brightness} · correction ${m.correction}${m.whitePoint === undefined ? '' : ` · white point ${m.whitePoint}`}${m.rgbwMode === undefined ? '' : ` · RGBW ${m.rgbwMode}`} · overclock ${m.overclock}×`],
     ['Power cap', m.powerLimit ? `${m.volts} V / ${m.milliamps} mA` : 'disabled'],
     ['Panels', m.tilesX == null ? 'n/a' : `${m.tilesX}×${m.tilesY} · chain serpentine ${m.tileSerpentine ? 'yes' : 'no'} · rotations ${m.tileRotations || 'all 0'}`],
     ['Custom XY map', m.customMap ?? 'n/a'],

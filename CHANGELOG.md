@@ -17,6 +17,9 @@ share link, migrating it where a shape has changed.
   Driver, the RGBW White LED modes other than Exact colours, and parts from
   the online library that are not bench-tested. Such an upload ends with the
   invitation to share a report, even on a board and LED setup already tested.
+- The LED output no longer offers a Dither switch. FastLED 3.10.9 turns
+  temporal dithering off at the first frame, so the switch never changed the
+  LEDs. Projects that saved it still open; the value is kept and ignored.
 
 ### Fixed
 

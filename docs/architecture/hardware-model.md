@@ -225,7 +225,7 @@ Not modelled, deliberately: this board's microSD slot, RGB LED, light sensor and
 One `MatrixOutput` implementation backs five physical forms exposed separately by **Add Hardware**, each with its own label and renderer: LED String, LED Matrix, LED Ring, LED Corkscrew and HUB75 Panel. The form cannot be changed from the signal node; the workbench creates the object the user owns.
 
 - The workbench inspector owns GPIO assignments and module identity.
-- The graph node owns size/count, chipset, colour order, a clocked chipset's data rate, frame fit/crop route, matrix/panel/custom mapping (for an LED matrix: the corner LED 0 sits in, whether the first run is a row or column, and whether runs zig-zag; see [matrix wiring order](../development/patterns/hardware-and-build-diagram.md#matrix-wiring-order)), correction, dithering and supersampling.
+- The graph node owns size/count, chipset, colour order, a clocked chipset's data rate, frame fit/crop route, matrix/panel/custom mapping (for an LED matrix: the corner LED 0 sits in, whether the first run is a row or column, and whether runs zig-zag; see [matrix wiring order](../development/patterns/hardware-and-build-diagram.md#matrix-wiring-order)), correction and supersampling.
 - The Board owns brightness, power, overclock and memory policy.
 
 The corkscrew uses an unwrapped-cylinder authoring canvas (horizontal axis around the cylinder, vertical down its height). LED count, turns, start angle, winding direction, diameter and height produce one shared preview/firmware sample map; its physical preview draws the same helical chain front-on with depth cues.

@@ -61,7 +61,7 @@ The contract, owned by `src/state/output/dataLanes.ts`:
 lanes are emitted, so the normal sketch, the multi-output routes, the show and
 player generators, the stream receiver and the wiring diagnostic all get them.
 Named controllers become `<name>`, `<name>_lane2`, …, and per-controller
-correction, temperature and dither apply to every lane. The wiring diagnostic
+correction and temperature apply to every lane. The wiring diagnostic
 adds a first step that lights each lane in turn with its first LED white.
 
 The Build Diagram draws each lane as its own run (`buildMatrixOutputItems` in

@@ -140,7 +140,8 @@ are S, M or L. Sections run from most to least harmful.
 - [x] **C10 · Show pattern lifting drops setup lines silently (S interim, L
   real fix).** `buildPattern` (`src/codegen/showGenerator.ts:337-517`) is safe
   only because validation refuses hardware in groups. Interim: throw on
-  unlifted setup or file-scope names.
+  unlifted setup or file-scope names. Decided 2026-12-07: the refusal stays
+  for DDP and SD Video patterns in shows; their setup is not lifted.
 
 **D. Preview and audio**
 
@@ -177,6 +178,8 @@ are S, M or L. Sections run from most to least harmful.
   `:1605`. Use `ClampedNumberInput`; check minimum ≤ maximum.
 - [x] **E3 · Right-click Copy, Duplicate and Delete ignore a multi-selection
   (S, seen).** `src/components/Canvas/NodeContextMenu.tsx:186-191`, `:241`.
+  Decided 2026-12-07: Delete on a selection disconnects hardware nodes
+  rather than removing them, the same as the Delete key.
 - [x] **E4 · Node search picker has no Enter or arrow keys and searches labels
   only (S/M).** `src/components/Canvas/CanvasContextMenu.tsx:371-481`.
 - [x] **E5 · Context menus open off-screen and are pointer-only (M).**

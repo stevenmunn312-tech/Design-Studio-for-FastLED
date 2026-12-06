@@ -1892,6 +1892,10 @@ export const INTERNAL_PROPERTY_KEYS: ReadonlySet<string> = new Set([
   // The bench-only part a Debug node tests, set by "Debug this part"; the node
   // names the part in words.
   'targetPartId',
+  // The LED output's retired dithering switch. FastLED 3.10.9 turns temporal
+  // dithering off at the first show, so it changed nothing; v1 saves still
+  // carry it (saveFormatBaseline.json).
+  'dither',
 ])
 
 export function isInternalProperty(key: string): boolean {
@@ -2125,7 +2129,6 @@ export const PROPERTY_DESCRIPTIONS: Record<string, string> = {
   renderResolution: 'The resolution the graph renders at. Full renders one pixel per LED. Half renders at half the panel resolution and upscales smoothly onto the LEDs: a quarter of the render cost and memory on a large panel, and a softer picture. 2x smooth renders at twice the size and averages 2x2 blocks per LED for smoother motion, at about 4x the cost.',
   whitePoint: "The colour temperature the LEDs treat as white (FastLED.setTemperature), for example Tungsten100W for a warmer white. It scales the red, green and blue channels, so it lowers brightness, and it doesn't change the live preview. Dimming stays linear in light output.",
   rgbwMode: "SK6812 RGBW strips only: how the fourth, white LED in each pixel is lit. Every colour in the graph is red, green and blue; the strip turns the grey part of each pixel (the smallest of the three) into white. Exact colours lights white with that grey part and takes it off red, green and blue, so colours stay true and pure white lights the white LED alone. White only lights just the white LED, at each pixel's brightness, for any colour; the preview turns black and white to match. Boosted white runs the white LED at three times the grey part, for brighter whites and pastels. Brightest keeps red, green and blue whole and adds white on top: the most light, but colours turn paler. RGB only leaves the white LED dark. The white LED's own tint (warm, neutral or cool) is the strip's, so whites follow it. Apart from White only, it doesn't change the live preview.",
-  dither: 'FastLED temporal dithering for smoother low-brightness gradients. Off is steadier under a camera but can band on the LEDs themselves.',
   correction: "Colour-temperature compensation for the physical LEDs (FastLED.setCorrection) — doesn't change the live preview.",
   powerLimit: 'Caps current draw via FastLED.setMaxPowerInVoltsAndMilliamps, auto-dimming to stay under the mA budget below at the LEDs\' supply voltage. Firmware only: the live preview is not dimmed.',
   psramPolicy: "Automatically uses PSRAM when the exact board profile identifies its interface, or lets you force it on or off.",
@@ -4695,7 +4698,7 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
     ] },
     { key: 'layout', label: 'Layout', keys: ['layout', 'startCorner', 'firstRun', 'tilesX', 'tilesY', 'tileSerpentine', 'tileRotations', 'customXYMap'] },
     { key: 'positions', label: 'String Layout', keys: ['stripLayout', 'positionsPreset', 'networkPreset', 'ledsPerEdge', 'positionsWidth', 'positionsHeight', 'positionsMmPerUnit', 'positions', 'network'] },
-    { key: 'rendering', label: 'Rendering', keys: ['renderResolution', 'correction', 'whitePoint', 'rgbwMode', 'outputGamma', 'dither'] },
+    { key: 'rendering', label: 'Rendering', keys: ['renderResolution', 'correction', 'whitePoint', 'rgbwMode', 'outputGamma'] },
     // The least-used group last: a crop offset into a larger frame.
     { key: 'routing', label: 'Frame Route', keys: ['routeMode', 'routeX', 'routeY'] },
     // No 'brightness' or power group here: master brightness, the power cap

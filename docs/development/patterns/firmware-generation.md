@@ -262,7 +262,10 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   generator, adds the function above `loop()` from the finished text. It only sleeps, never re-sends:
   FastLED 3.10.9's `show()` sets each controller's dither to 0 while its measured refresh rate is
   under 100 Hz, the rate starts at 0, and nothing turns dithering back on, so a refresh sent to
-  dither re-sent identical bytes. A frame late by more than a period restarts the schedule
+  dither re-sent identical bytes. The same rule retired the LED output's `dither` switch: no
+  generator emits `setDither`, and the key stays in v1 saves as an internal property (it still
+  feeds the hardware report's configuration key, so existing keys hold). A frame late by more
+  than a period restarts the schedule
   (`loopPacing.test.ts`). The call names no FastLED symbol, so it never keeps the include.
 - **An input read more often than once a frame is a file-scope function**, so the frame wait can call
   it. A rotary encoder's decode is `_encPoll_<id>()`; `loop()` calls it once and `withLoopPacing`

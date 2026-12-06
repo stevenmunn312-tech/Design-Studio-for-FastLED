@@ -316,7 +316,7 @@ function HardwareTab() {
         <div className={styles.definitionGrid}>
           <div><strong>Hardware tab</strong><span>Owns which physical parts exist, their exact module variants, board attachment, and wiring assignments.</span></div>
           <div><strong>Graph view</strong><span>Owns signal flow. A microphone, sensor, RTC, or LED output appears here because it sends or receives data.</span></div>
-          <div><strong>LED output node</strong><span>Owns composition-facing choices such as dimensions, frame route, physical layout, colour correction, dithering, and supersampling.</span></div>
+          <div><strong>LED output node</strong><span>Owns composition-facing choices such as dimensions, frame route, physical layout, colour correction, and supersampling.</span></div>
           <div><strong>Board settings</strong><span>Apply once to every output: master brightness, clockless LED overclock, power cap, PSRAM policy, and—in supported ESP32 builds—serial routing.</span></div>
         </div>
         <div className={styles.note}>

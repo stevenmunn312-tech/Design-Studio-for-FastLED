@@ -329,7 +329,7 @@ describe('generateCpp', () => {
     expect(cpp.match(/FastLED\.addLeds/g)).toHaveLength(2)
   })
 
-  it('emits the default hardware setup (brightness 128, no correction, dither untouched)', () => {
+  it('emits the default hardware setup (brightness 128, no correction, dither left to FastLED)', () => {
     const cpp = generateCpp([outputNode], [])
     expect(cpp).toContain('FastLED.addLeds<WS2812B, DATA_PIN, GRB>(leds, NUM_LEDS);')
     expect(cpp).toContain('FastLED.setBrightness(128);')
@@ -339,25 +339,28 @@ describe('generateCpp', () => {
     expect(cpp).not.toContain('CLOCK_PIN')
   })
 
-  it('honours Board brightness and LED output correction / dither-off', () => {
+  it('honours Board brightness and LED output correction', () => {
     const board = node('board', 'Board', 'output', { brightness: 96 })
-    const out = node('out', 'MatrixOutput', 'output', {
-      correction: 'TypicalLEDStrip', dither: false,
-    })
+    const out = node('out', 'MatrixOutput', 'output', { correction: 'TypicalLEDStrip' })
     const cpp = generateCpp([board, out], [])
     expect(cpp).toContain('FastLED.setBrightness(96);')
     expect(cpp).toContain('FastLED.setCorrection(TypicalLEDStrip);')
-    expect(cpp).toContain('FastLED.setDither(DISABLE_DITHER);')
   })
 
-  it('emits FastLED.setTemperature for a white point, after correction and before dither', () => {
+  // FastLED 3.10.9 turns dithering off at the first show, so the retired
+  // switch a v1 save may still carry emits nothing.
+  it('ignores the retired dither switch of an older save', () => {
+    const out = node('out', 'MatrixOutput', 'output', { dither: false })
+    expect(generateCpp([out], [])).not.toContain('setDither')
+  })
+
+  it('emits FastLED.setTemperature for a white point, after correction', () => {
     const out = node('out', 'MatrixOutput', 'output', {
-      correction: 'TypicalLEDStrip', whitePoint: 'Tungsten100W', dither: false,
+      correction: 'TypicalLEDStrip', whitePoint: 'Tungsten100W',
     })
     const cpp = generateCpp([out], [])
     const at = (s: string) => cpp.indexOf(s)
     expect(at('FastLED.setTemperature(Tungsten100W);')).toBeGreaterThan(at('FastLED.setCorrection(TypicalLEDStrip);'))
-    expect(at('FastLED.setTemperature(Tungsten100W);')).toBeLessThan(at('FastLED.setDither(DISABLE_DITHER);'))
   })
 
   it('renders at half resolution and upscales into the panel when renderScale is 1/2', () => {

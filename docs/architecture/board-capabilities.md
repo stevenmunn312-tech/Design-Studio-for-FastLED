@@ -30,7 +30,7 @@ The Board owns values that one firmware image can apply only once:
   and password are kept on this machine under the Board's id, never in the
   project (`src/state/peripherals/boardNetwork.ts`).
 
-LED-output-local size, mapping, chipset, colour, routing, correction, dithering,
+LED-output-local size, mapping, chipset, colour, routing, correction
 and supersampling remain on each output.
 
 ## PSRAM policy

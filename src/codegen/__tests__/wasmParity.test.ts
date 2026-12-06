@@ -57,7 +57,7 @@ const H = 8
 function out(): StudioNode {
   return node('out', 'MatrixOutput', 'output', {
     width: W, height: H, dataPin: 3, chipset: 'WS2812B', colorOrder: 'GRB',
-    brightness: 255, correction: 'none', dither: false,
+    brightness: 255, correction: 'none',
     layout: 'matrix', serpentine: false,
   })
 }

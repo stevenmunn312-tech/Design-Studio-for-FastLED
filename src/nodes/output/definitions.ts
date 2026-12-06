@@ -253,8 +253,9 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       // SK6812-RGBW only: how the white diode is filled from each RGB pixel
       // (src/state/output/chipsetOptions.ts RGBW_MODE_OPTIONS).
       rgbwMode: 'exact',
-      // FastLED temporal dithering (recovers colour depth at low brightness);
-      // on is FastLED's own default, off emits setDither(DISABLE_DITHER).
+      // Retired: FastLED 3.10.9 turns temporal dithering off at the first
+      // show, so the setting changed nothing. Kept because v1 saves name it
+      // (saveFormatBaseline.json); hidden as an internal property, never read.
       dither: true,
       // HUB75 scan-panel wiring (`form === 'hub75'` only; see
       // docs/design/hub75-output.md). ESP32-HUB75-MatrixPanel-DMA's

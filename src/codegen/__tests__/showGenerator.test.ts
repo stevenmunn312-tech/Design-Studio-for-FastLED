@@ -294,12 +294,11 @@ describe('showGenerator', () => {
     const board = node('board', 'Board', { brightness: 64, overclock: 1.2 })
     const out = node('out', 'MatrixOutput', {
       width: 8, height: 8, dataPin: 5, chipset: 'WS2812B', colorOrder: 'GRB',
-      correction: 'TypicalLEDStrip', dither: false,
+      correction: 'TypicalLEDStrip',
     })
     const cpp = generateShowSketch([board, nodes[0], nodes[1], out], edges, groups)
     expect(cpp).toContain('FastLED.setBrightness(64);')
     expect(cpp).toContain('FastLED.setCorrection(TypicalLEDStrip);')
-    expect(cpp).toContain('FastLED.setDither(DISABLE_DITHER);')
     expect(cpp.indexOf('#define FASTLED_OVERCLOCK 1.2')).toBeLessThan(cpp.indexOf('#include <FastLED.h>'))
   })
 
