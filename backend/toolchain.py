@@ -1202,22 +1202,22 @@ def _github_tag_archive(repo_url: str, tag: str) -> str:
 # The SHA-256 of every vendored tag archive, checked after the download and
 # before anything is extracted, so a tag that was moved or an archive altered in
 # transit is refused rather than compiled into firmware. A pin bump changes the
-# URL, so a stale digest cannot pass for the new tag. An entry of None has no
-# recorded digest yet: that download is still installed, and its log names the
-# digest it got (`[unverified]`), which is the value to record here.
+# URL, so a stale digest cannot pass for the new tag; record the new digest with
+# the bump (a test requires one per entry). An entry of None would install
+# unchecked and log the digest it got (`[unverified]`), the value to record.
 _PINNED_ARCHIVE_SHA256: dict[str, str | None] = {
-    _github_tag_archive("https://github.com/FastLED/FastLED", _FASTLED_VERSION): None,
-    _github_tag_archive("https://github.com/schreibfaul1/ESP32-audioI2S", _PLAYER_AUDIO_VERSION): None,
-    _github_tag_archive("https://github.com/pschatzmann/ESP32-A2DP", _BLUETOOTH_A2DP_VERSION): None,
-    _github_tag_archive("https://github.com/pschatzmann/arduino-audio-tools", _BLUETOOTH_AUDIO_TOOLS_VERSION): None,
-    _github_tag_archive("https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA", _HUB75_VERSION): None,
-    _github_tag_archive("https://github.com/adafruit/Adafruit_ZeroI2S", _ZERO_I2S_VERSION): None,
-    _github_tag_archive("https://github.com/adafruit/Adafruit_ZeroDMA", _ZERO_DMA_VERSION): None,
-    _github_tag_archive("https://github.com/lvgl/lvgl", f"v{_LVGL_VERSION}"): None,
-    _github_tag_archive("https://github.com/Arduino-IRremote/Arduino-IRremote", f"v{_IRREMOTE_VERSION}"): None,
-    _github_tag_archive("https://github.com/pololu/vl53l0x-arduino", _VL53L0X_VERSION): None,
-    _github_tag_archive("https://github.com/pololu/vl53l1x-arduino", _VL53L1X_VERSION): None,
-    _github_tag_archive("https://github.com/pololu/vl53l4cd-arduino", _VL53L4CD_VERSION): None,
+    _github_tag_archive("https://github.com/FastLED/FastLED", _FASTLED_VERSION): "5dc7723e9bb53ac8362283825e4616113a91e386bd905c119ed4d72c6f63ef20",
+    _github_tag_archive("https://github.com/schreibfaul1/ESP32-audioI2S", _PLAYER_AUDIO_VERSION): "6c516a41a8b9b49a539db7456970718fc05ebe5d1fb5aaef0032fd0c13f8dbc2",
+    _github_tag_archive("https://github.com/pschatzmann/ESP32-A2DP", _BLUETOOTH_A2DP_VERSION): "6b6932f8ba8dbbb2b53adfd35c83a68fffcde826683c26b226987a7318286d61",
+    _github_tag_archive("https://github.com/pschatzmann/arduino-audio-tools", _BLUETOOTH_AUDIO_TOOLS_VERSION): "c072943b178f285f4e7871fd01c62fbdd72ad09ab856e9aa92e35997f223cf03",
+    _github_tag_archive("https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA", _HUB75_VERSION): "caa4a7809e73484538763e587b578fbab217d0a34d33877143930f8b2277d48c",
+    _github_tag_archive("https://github.com/adafruit/Adafruit_ZeroI2S", _ZERO_I2S_VERSION): "0cd8eea6b29c075d56ecde2edc6cc677d7c23908014b72d751c8fa8f353b715b",
+    _github_tag_archive("https://github.com/adafruit/Adafruit_ZeroDMA", _ZERO_DMA_VERSION): "f3e9636c98bce4976b04c52e5a29ac28e2d281c19b9afa7506aa93118fb37905",
+    _github_tag_archive("https://github.com/lvgl/lvgl", f"v{_LVGL_VERSION}"): "ed25a729864e6be6904cb2e5e0c8566366f4798b694c676b62e10f9b54865697",
+    _github_tag_archive("https://github.com/Arduino-IRremote/Arduino-IRremote", f"v{_IRREMOTE_VERSION}"): "d2f682a1c47b338a1af355bf41691e3ec21fc8764180b2b5dde080018964e4c9",
+    _github_tag_archive("https://github.com/pololu/vl53l0x-arduino", _VL53L0X_VERSION): "80bc44c9c9273276187e7ac4de1b980edfa238236f994c4c028b00395fc6afe8",
+    _github_tag_archive("https://github.com/pololu/vl53l1x-arduino", _VL53L1X_VERSION): "cb2603703f432afbde9f403e8d3effc87b5d8e1653b3bc88d9a2c244354aee1e",
+    _github_tag_archive("https://github.com/pololu/vl53l4cd-arduino", _VL53L4CD_VERSION): "d327ce79c370c6110c66c54f50e941ef4037e9c876c97b643ce4e9a0930b51bf",
 }
 
 

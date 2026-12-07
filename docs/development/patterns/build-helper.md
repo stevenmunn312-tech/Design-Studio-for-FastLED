@@ -26,7 +26,8 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   the helper exits. In the browser, a Cancel the helper finds nothing to stop aborts the fetch at
   once; otherwise the fetch is aborted after `CANCEL_GRACE_MS` if the stream has not ended.
 - **Vendored archives are hash-pinned.** `_PINNED_ARCHIVE_SHA256` is checked after download and
-  before extraction; a mismatch installs nothing. An entry of None installs and logs `[unverified]`
+  before extraction; a mismatch installs nothing. Every entry is pinned (a test requires it), so a
+  version bump records the new tag's digest; an entry of None would install and log `[unverified]`
   with the digest to record.
 - **Cancelling fbuild stops its daemon too.** Cancel kills the `fbuild` client, but a daemon started
   by an earlier build is not its child. `_compile_upload_fbuild` calls `_stop_fbuild_daemon` (a tree

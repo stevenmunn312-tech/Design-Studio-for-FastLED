@@ -116,7 +116,8 @@ share link, migrating it where a shape has changed.
   indexes each time, so nothing written into its browser cache can add a key.
 - On macOS, Copy to SD card offers only removable drives. Internet radio
   connects only to the station address it checked. The helper no longer
-  starts both build tools to answer every status check.
+  starts both build tools to answer every status check. Libraries the helper
+  downloads are checked against a recorded SHA-256 before they are installed.
 
 ## [1.1.0] - 2026-12-05
 

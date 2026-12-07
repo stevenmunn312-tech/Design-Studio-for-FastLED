@@ -168,3 +168,13 @@ def test_fbuild_is_pointed_at_the_pinned_esptool():
     resolved = toolchain._find_interpreter_esptool()
     expected = toolchain.os.environ.get("FBUILD_ESPTOOL_PATH", "").strip() or resolved
     assert toolchain._TOOLCHAIN_ENV.get("FBUILD_ESPTOOL_PATH") == expected
+
+
+def test_every_vendored_archive_has_a_recorded_digest():
+    # A pin bump changes the URL, so it needs its new digest recorded too:
+    # an unpinned archive would install unchecked.
+    import re
+
+    assert len(toolchain._PINNED_ARCHIVE_SHA256) == 12
+    for url, digest in toolchain._PINNED_ARCHIVE_SHA256.items():
+        assert digest is not None and re.fullmatch(r"[0-9a-f]{64}", digest), url
