@@ -220,8 +220,12 @@ downloaded.
   client honours it only after the index verified against an already-trusted
   key. Additions apply first; retirements apply in order, and a retirement that
   would leave no trusted key is skipped.
-- The learned key set is persisted in the cache and applied on every later
-  start, offline included.
+- The learned key set is never stored. The cache keeps the signed indexes
+  that announced keys (the last 32), and the client replays them on every start,
+  offline included: each is verified against the keys trusted before it, then
+  the cached current index applies last. Nothing written into the cache can add
+  a key. Removing a stored index can only lose a rotation, so an index should
+  repeat its `retire` list for as long as the retired key matters.
 - The cached index is re-verified on every read. A rotation index that retires
   the key that signed it must be signed by both the old and the new key, or a
   client reading it from the cache would find it unverifiable until the next

@@ -15,6 +15,9 @@ make `yield from fake(...)` blow up with "not iterable" the moment app.py
 tries to delegate to it.
 """
 import io
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import firmware
 import toolchain
@@ -304,3 +307,68 @@ def test_unconfirmed_file_carries_the_board_reason(monkeypatch):
         b"READY\n", b"NO\n", b"OK\n", b"A\n", b"ERR write-incomplete\n",
     ])
     assert "[error] /music/x.mp3 was not confirmed: ERR write-incomplete" in log
+
+
+class _BlockingAckSerial(_GreetingSerial):
+    """Replays its lines, then blocks the next read the way a slow block ack
+    does, until `cancel_read` (pyserial's cross-thread interrupt) frees it."""
+
+    def __init__(self, lines):
+        super().__init__(lines)
+        self.reading = threading.Event()
+        self.interrupted = threading.Event()
+
+    def readline(self):
+        if self.lines:
+            return self.lines.pop(0)
+        self.reading.set()
+        self.interrupted.wait(20)
+        return b""
+
+    def cancel_read(self):
+        self.interrupted.set()
+
+
+def test_cancel_stops_an_sd_transfer_waiting_on_the_board(monkeypatch):
+    # The transfer ran after the player build's run had ended, so the upload's
+    # Cancel found nothing to stop while it held the port for minutes.
+    import serial
+    fake = _BlockingAckSerial([b"READY\n", b"OK\n", b"READY\n", b"OK\n"])
+    monkeypatch.setattr(serial, "Serial", lambda *a, **k: fake)
+    monkeypatch.setattr(toolchain.time, "sleep", lambda _s: None)
+    send = firmware._serial_send("COM7", [("/music/x.mp3", b"abc" * 5000)])
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        result = worker.submit(_drain, send)
+        assert fake.reading.wait(5), "the transfer never reached the block ack"
+        started = time.monotonic()
+        assert toolchain._cancel_active_build() is True
+        log, outcome = result.result(timeout=5)
+    assert time.monotonic() - started < 2
+    assert outcome == firmware._TRANSFER_CANCELLED
+    assert "*** CANCELLED ***" in log
+    assert "lost ack" not in log
+    assert fake.closed
+    assert toolchain._active_builds == []
+
+
+def test_a_cancelled_transfer_is_not_reported_as_failed(client, monkeypatch):
+    _setup(monkeypatch, _compile_sequence({"Player": (0, "upload")}))
+
+    def cancelled_send(port, payloads):
+        yield firmware._TRANSFER_CANCELLED_LINE
+        return firmware._TRANSFER_CANCELLED
+
+    monkeypatch.setattr(firmware, "_serial_send", cancelled_send)
+    r = _post_with_files(client)
+    assert "*** CANCELLED ***" in r.text
+    assert "SD transfer failed" not in r.text
+    assert "All done" not in r.text
+
+
+def _drain(generator):
+    lines = []
+    try:
+        while True:
+            lines.append(next(generator))
+    except StopIteration as stop:
+        return "".join(lines), stop.value

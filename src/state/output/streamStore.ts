@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Frame } from '../graphEvaluator'
-import { startStream, sendStreamFrame, stopStream } from '../../utils/backendClient'
+import { BACKEND_URL, startStream, sendStreamFrame, stopStream } from '../../utils/backendClient'
 import { buildAdalightPacketFromRgb } from '../../utils/adalight'
 import type { StreamLayout } from '../../codegen/sketches/streamReceiverGenerator'
 
@@ -102,6 +102,9 @@ export function latestStreamFrameCopy(): { bytes: Uint8ClampedArray; width: numb
 // a receiving board only needs to look continuous, not literally match the
 // canvas's refresh rate.
 const SEND_INTERVAL_MS = 1000 / 30
+/** While nothing can be sent (no frame yet, or a size mismatch), an empty frame
+ *  this often keeps the helper from closing the stream as abandoned. */
+export const STREAM_KEEPALIVE_MS = 5000
 
 interface StreamState {
   streaming: boolean
@@ -117,6 +120,7 @@ let sendTimer: ReturnType<typeof setInterval> | null = null
 let streamGeneration = 0
 let sentCount = 0
 let lastFpsTick = 0
+let lastSentAt = 0
 
 export const useStreamStore = create<StreamState>((set, get) => ({
   streaming: false,
@@ -149,8 +153,15 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     set({ streaming: true, error: null, layout, fps: 0 })
     sentCount = 0
     lastFpsTick = performance.now()
+    lastSentAt = lastFpsTick
     if (sendTimer) clearInterval(sendTimer)
     let inFlight = false
+    const keepAlive = () => {
+      const now = performance.now()
+      if (now - lastSentAt < STREAM_KEEPALIVE_MS) return
+      lastSentAt = now
+      void sendStreamFrame(new Uint8Array(0)).catch(() => false)
+    }
     sendTimer = setInterval(() => {
       if (inFlight || generation !== streamGeneration) return
       const published = layout.outputId
@@ -158,7 +169,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
         : latestRgb
           ? { bytes: latestRgb, width: latestW, height: latestH }
           : undefined
-      if (!published) return
+      if (!published) { keepAlive(); return }
       // The matrix was resized/reconfigured since the receiver was flashed —
       // skip until the sizes line up again rather than sending a mismatched
       // packet (the receiver has NUM_LEDS baked in at flash time). Say so:
@@ -167,10 +178,12 @@ export const useStreamStore = create<StreamState>((set, get) => ({
       if (published.width !== layout.width || published.height !== layout.height) {
         const message = `Matrix is now ${published.width}×${published.height} but the receiver was flashed for ${layout.width}×${layout.height} — re-flash the stream receiver, or restore the previous size.`
         if (get().error !== message) set({ error: message })
+        keepAlive()
         return
       }
       if (get().error) set({ error: null })
       inFlight = true
+      lastSentAt = performance.now()
       const packet = buildAdalightPacketFromRgb(published.bytes, layout)
       void sendStreamFrame(packet).catch(() => false).then((ok) => {
         if (generation !== streamGeneration) return
@@ -198,3 +211,20 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     if (wasStreaming) await stopStream()
   },
 }))
+
+// Closing or reloading the tab ends its stream on the helper at once, rather
+// than leaving the port held until the helper's idle timeout. A beacon is the
+// one request a closing page is allowed to finish.
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    if (!useStreamStore.getState().streaming) return
+    navigator.sendBeacon?.(`${BACKEND_URL}/api/stream/stop`)
+  })
+  // Restored from the back/forward cache: the beacon already closed the port.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted || !useStreamStore.getState().streaming) return
+    ++streamGeneration
+    if (sendTimer) { clearInterval(sendTimer); sendTimer = null }
+    useStreamStore.setState({ streaming: false, fps: 0 })
+  })
+}

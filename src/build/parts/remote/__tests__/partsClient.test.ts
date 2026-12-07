@@ -178,6 +178,53 @@ describe('key rotation', () => {
     expect((await again.trustedKeys()).map((k) => k.keyId)).toEqual(['k2'])
   })
 
+  it('keeps a rotation after a later index that announces nothing', async () => {
+    const f = fixture()
+    const successor = makeSigner('k2')
+    const cache = createMemoryCache()
+    // The rotation index is signed by both keys, as the doc requires.
+    f.publish({
+      signers: [f.signer, successor],
+      payload: { keys: { add: [{ keyId: 'k2', publicKey: successor.publicKey }], retire: ['k1'] } },
+    })
+    expect((await clientFor(f, { cache }).loadIndex()).ok).toBe(true)
+    f.publish({ signers: [successor], payload: { generatedAt: '2026-11-02T00:00:00Z' } })
+    expect(await clientFor(f, { cache }).loadIndex()).toMatchObject({ ok: true, source: 'network' })
+    const offline = clientFor(f, { cache, baseUrl: '' })
+    expect((await offline.trustedKeys()).map((k) => k.keyId)).toEqual(['k2'])
+    expect(await offline.loadIndex()).toMatchObject({ ok: true, source: 'cache' })
+  })
+
+  // The key state used to be stored as a plain list, so anything that could
+  // write the cache could add a key of its own.
+  it('trusts no key that only the cache says to', async () => {
+    const f = fixture()
+    f.publish()
+    const rogue = makeSigner('rogue')
+    const cache = createMemoryCache()
+    await cache.set('keys', encoder.encode(JSON.stringify({
+      added: [rogue.trusted],
+      retired: ['k1'],
+      chain: [signEnvelope(JSON.stringify({
+        indexVersion: 1,
+        generatedAt: '2026-11-01T00:00:00Z',
+        categories: [category('ultra')],
+        parts: [],
+        keys: { add: [rogue.trusted], retire: ['k1'] },
+      }), [rogue])],
+    })))
+    const client = clientFor(f, { cache })
+    expect((await client.trustedKeys()).map((k) => k.keyId)).toEqual(['k1'])
+    // A package signed by the rogue key does not load.
+    const rogueBytes = encoder.encode(signEnvelope(JSON.stringify({ partId: 'hc-sr04' }), [rogue]))
+    f.host.files.set(`${BASE}packages/hc-sr04@1.json`, rogueBytes)
+    const index = await client.loadIndex()
+    expect(index.ok).toBe(true)
+    if (!index.ok) return
+    const part = { ...index.index.parts[0], package: { ...index.index.parts[0].package, sha256: sha256Hex(rogueBytes), bytes: rogueBytes.length } }
+    expect(await client.getPackage(part)).toMatchObject({ ok: false })
+  })
+
   it('ignores an announcement from an index the trusted keys did not sign', async () => {
     const f = fixture()
     const rogue = makeSigner('rogue')

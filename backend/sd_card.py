@@ -4,11 +4,15 @@ from __future__ import annotations
 import json
 import os
 import platform
+import plistlib
 import shutil
+import subprocess
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
+
+from subprocess_flags import NO_CONSOLE_WINDOW
 
 router = APIRouter()
 
@@ -23,6 +27,36 @@ router = APIRouter()
 # this endpoint would be a "write anywhere on the host" primitive.
 
 _SD_SUBDIRS = ("music", "shows", "video")
+_DISKUTIL = "/usr/sbin/diskutil"
+_DISKUTIL_TIMEOUT_S = 10
+
+
+def _mac_volume_is_removable(path: str) -> bool:
+    """True only when `diskutil` names this mount removable, physical media.
+
+    A card in a built-in or USB reader and a USB stick report
+    `RemovableMedia` (older macOS: `Removable`). An external SSD is ejectable
+    but fixed media, a disk image is virtual, and a network share has no
+    disk, so diskutil fails for it. Anything unclear is left out.
+    """
+    try:
+        proc = subprocess.run(
+            [_DISKUTIL, "info", "-plist", path],
+            capture_output=True,
+            timeout=_DISKUTIL_TIMEOUT_S,
+            check=False,
+            creationflags=NO_CONSOLE_WINDOW,
+        )
+        if proc.returncode != 0:
+            return False
+        info = plistlib.loads(proc.stdout)
+    except Exception:
+        return False
+    if not isinstance(info, dict):
+        return False
+    if info.get("BusProtocol") == "Disk Image" or info.get("VirtualOrPhysical") == "Virtual":
+        return False
+    return info.get("RemovableMedia") is True or info.get("Removable") is True
 
 
 def _removable_drives() -> list[dict]:
@@ -67,11 +101,16 @@ def _removable_drives() -> list[dict]:
         return out
 
     if platform.system() == "Darwin":
-        # /Volumes holds every mount; the boot volume is the one to exclude.
+        # /Volumes holds every mount: external SSDs, backup disks, disk
+        # images and network shares as well as cards. Only a volume diskutil
+        # reports as removable media is offered, as Windows offers only
+        # DRIVE_REMOVABLE.
         boot = os.path.realpath("/")
         for name in sorted(os.listdir("/Volumes")) if os.path.isdir("/Volumes") else []:
             path = os.path.join("/Volumes", name)
             if not os.path.ismount(path) or os.path.realpath(path) == boot:
+                continue
+            if not _mac_volume_is_removable(path):
                 continue
             entry = _entry(path, name)
             if entry:

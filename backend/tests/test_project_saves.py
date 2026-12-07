@@ -136,7 +136,7 @@ def test_listing_survives_a_file_with_null_timestamps(tmp_path, monkeypatch):
     assert storage.save_pattern(pattern("p-1", "Pulse", createdAt=50))["ok"]
     storage._write_json_atomically(storage._patterns_dir() / "Odd.json", pattern("p-2", "Odd", createdAt=None))
 
-    projects = storage.list_projects()["projects"]
+    projects = json.loads(storage.list_projects().body)["projects"]
     assert [p["name"] for p in projects] == ["Newer", "Hand edited"]
     patterns = storage.list_patterns()["patterns"]
     assert [p["name"] for p in patterns] == ["Pulse", "Odd"]

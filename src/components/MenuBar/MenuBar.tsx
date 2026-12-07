@@ -32,6 +32,7 @@ import {
 } from '../../utils/projectFileIO'
 import { saveProjectWithFallbacks } from '../../utils/projectDialogs'
 import { openProjectDialog } from '../../utils/backendClient'
+import { HelperRefusedError } from '../../utils/helperRefusedError'
 import { landOnStartingWorkspace } from '../../utils/startFlow'
 import { buildShareUrl, shareUrlSizeWarning } from '../../utils/shareGraph'
 import { collectSavedParts } from '../../build/parts/signedParts'
@@ -646,8 +647,9 @@ export default function MenuBar() {
       let picked: Awaited<ReturnType<typeof openProjectDialog>>
       try {
         picked = await openProjectDialog()
-      } catch {
-        return  // canceled
+      } catch (error) {
+        if (error instanceof HelperRefusedError) setStatus(error.message, 'error')
+        return  // canceled, or another file dialog is still open
       }
       if (!picked) {
         setStatus('The build tools could not open their file dialog — choose Open Project File again', 'error')

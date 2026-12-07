@@ -199,36 +199,42 @@ are S, M or L. Sections run from most to least harmful.
 
 **F. Upload helper**
 
-- [ ] **F1 · Cancel has three holes (M).** A queued build ignores it
+- [x] **F1 · Cancel has three holes (M).** A queued build ignores it
   (`backend/firmware.py:240-276`), an SD serial transfer has no run to cancel
   (`:1013-1184`), and upload fetches carry no `AbortSignal`.
-- [ ] **F2 · Helper health is probed once at page load (S/M).** `listPorts`
+- [x] **F2 · Helper health is probed once at page load (S/M).** `listPorts`
   returns `[]` for both "no ports" and "fetch failed"
   (`backendClient.ts:137`), so a dead helper reads as an unplugged board.
-- [ ] **F3 · Live-stream serial port is orphaned on tab close or reload (S).**
+- [x] **F3 · Live-stream serial port is orphaned on tab close or reload (S).**
   `backend/streaming.py:26-110` has no idle timeout.
-- [ ] **F4 · arduino-cli: an overlapping build rebuilds cold (S).** The
+- [x] **F4 · arduino-cli: an overlapping build rebuilds cold (S).** The
   sketch-dir lock is taken before the build-lock wait
   (`backend/firmware.py:77-135`).
-- [ ] **F5 · Build-lock stale reclaim keys on silence and leaves the old
+- [x] **F5 · Build-lock stale reclaim keys on silence and leaves the old
   holder running (S).** `backend/toolchain.py:768-861`; library downloads
   never `touch()`.
-- [ ] **F6 · Export Binary on fbuild yields an app-only ESP32 image with no
+- [x] **F6 · Export Binary on fbuild yields an app-only ESP32 image with no
   offset stated (M).** `backend/firmware.py:1824-1960`. Inferred from the
-  code; no build was run.
-- [ ] **F7 · Native file dialogs block without bound (S/M).** The Windows
+  code; no build was run. Fixed 2026-12-08 with a merged image; still to
+  check: an fbuild export for ESP32 and ESP32-S3, flashed at 0x0 on an erased
+  board, boots, and matches the arduino-cli export at each offset.
+- [x] **F7 · Native file dialogs block without bound (S/M).** The Windows
   Open dialog lacks the Save dialog's owner form (`backend/storage.py:353-492`);
   Tk runs off the main thread on macOS (suspected).
-- [ ] **F8 · Part-packages learned key state is unauthenticated (M).**
+- [x] **F8 · Part-packages learned key state is unauthenticated (M).**
   `src/build/parts/remote/client.ts:176-244`, `keyring.ts:25-99`. Re-derive
   key state from signed envelopes on each load.
-- [ ] **F9 · Project storage reads every project on each autosave and listing
+- [x] **F9 · Project storage reads every project on each autosave and listing
   (M).** `backend/storage.py:205-757`.
 - [ ] **F10 · Smaller helper items.** `/api/health` spawns two version
   subprocesses per call. POSIX cancel signals the parent only
   (`toolchain.py:1946`). macOS "removable drives" is every non-boot volume
   (`backend/sd_card.py:68`). Vendored library archives have no pinned hash.
   The radio relay resolves its host twice (`backend/radio.py:76-115`).
+  - [ ] Done 2026-12-08 except the archive hashes: the check is in place
+    (`_PINNED_ARCHIVE_SHA256`), but its 12 entries are empty, so downloads
+    still install unverified. The macOS dialogs (F7) and removable-drive
+    test need a check on a Mac.
 
 **G. Shows, players and live performance**
 

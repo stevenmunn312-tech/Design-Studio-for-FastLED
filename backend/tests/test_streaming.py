@@ -282,3 +282,79 @@ def test_stream_start_refuses_a_baud_that_is_not_a_number(client, fake_serial):
     assert r.status_code == 400
     assert "baud" in r.json()["error"]
     assert fake_serial.instances == []
+
+
+# ── Idle sessions (F3): a closed or reloaded tab sends no stop ────────────────
+
+def _age_stream_session(seconds: float) -> None:
+    with streaming._stream_lock:
+        streaming._stream_last_activity -= seconds
+
+
+def test_an_abandoned_stream_frees_its_port_for_the_monitor(client, fake_serial):
+    # Closing the tab left COM7 held: the monitor, uploads and the RTC set
+    # all answered "in use by a live stream" with no stream left to stop.
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+    _age_stream_session(streaming._STREAM_IDLE_TIMEOUT_S + 1)
+
+    assert client.get("/api/stream/status").json()["streaming"] is False
+    assert fake_serial.instances[0].closed is True
+    r = client.post("/api/stream/frame", content=b"late")
+    assert r.status_code == 409
+
+
+def test_a_fed_stream_is_not_idle(client, fake_serial):
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+    _age_stream_session(streaming._STREAM_IDLE_TIMEOUT_S - 1)
+    assert client.post("/api/stream/frame", content=b"frame").status_code == 200
+    _age_stream_session(streaming._STREAM_IDLE_TIMEOUT_S - 1)
+
+    assert client.get("/api/stream/status").json()["streaming"] is True
+    assert fake_serial.instances[0].closed is False
+
+
+def test_the_watchdog_closes_an_abandoned_port_without_any_request(client, fake_serial, monkeypatch):
+    # Other programs (an IDE's serial monitor) cannot open a port the helper
+    # holds, and they never ask the helper anything.
+    import time
+    monkeypatch.setattr(streaming, "_STREAM_IDLE_TIMEOUT_S", 0.15)
+    monkeypatch.setattr(streaming, "_STREAM_REAPER_INTERVAL_S", 0.02)
+    monkeypatch.setattr(streaming, "_stream_reaper", None)  # not one from an earlier test
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+    port = fake_serial.instances[0]
+
+    deadline = time.monotonic() + 3
+    while not port.closed and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert port.closed is True
+    assert streaming._stream_serial is None
+
+
+def test_a_new_start_reclaims_a_stale_session_on_the_same_port(client, fake_serial):
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+    _age_stream_session(streaming._STREAM_IDLE_TIMEOUT_S + 1)
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+
+    assert len(fake_serial.instances) == 2
+    assert fake_serial.instances[0].closed is True
+    assert client.post("/api/stream/frame", content=b"x").status_code == 200
+    assert fake_serial.instances[1].writes == [b"x"]
+
+
+def test_a_new_start_reopens_a_handle_that_was_closed_underneath(client, fake_serial):
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+    fake_serial.instances[0].close()
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+
+    assert len(fake_serial.instances) == 2
+    assert client.post("/api/stream/frame", content=b"x").status_code == 200
+
+
+def test_an_empty_frame_keeps_the_session_alive_without_writing(client, fake_serial):
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+    _age_stream_session(streaming._STREAM_IDLE_TIMEOUT_S - 1)
+    assert client.post("/api/stream/frame", content=b"").status_code == 200
+    _age_stream_session(streaming._STREAM_IDLE_TIMEOUT_S - 1)
+
+    assert client.get("/api/stream/status").json()["streaming"] is True
+    assert fake_serial.instances[0].writes == []

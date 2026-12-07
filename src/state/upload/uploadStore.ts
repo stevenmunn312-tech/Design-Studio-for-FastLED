@@ -7,6 +7,7 @@ import {
   type BackendHealth, type SerialPort, type ShowUploadFile, type CoreUpdate,
 } from '../../utils/backendClient'
 import { HelperRefusedError } from '../../utils/helperRefusedError'
+import { EMBEDDED } from '../../utils/embedMode'
 import { useProjectStore } from '../projectStore'
 import { useUiStore } from '../uiStore'
 import { PRIMARY_UPLOAD_TARGET_KEY } from '../uploadTargets'
@@ -329,6 +330,7 @@ export function settledStatus(log: string, success: RegExp): UploadStatus {
 
 /** What a run that threw says: the helper's refusal reason, or that it is unreachable. */
 function thrownStatus(err: unknown): UploadStatus {
+  if (err instanceof DOMException && err.name === 'AbortError') return { phase: 'cancelled', message: 'Cancelled' }
   return err instanceof HelperRefusedError
     ? { phase: 'error', message: `Refused — ${err.message}` }
     : { phase: 'error', message: 'Error — helper offline?' }
@@ -467,6 +469,10 @@ interface UploadState {
 
   // helper / hardware
   refreshHelper: () => Promise<void>
+  /** Ask the helper whether it still answers, opening no port: what the app
+   *  repeats while it runs, so a helper that stops or comes back is noticed.
+   *  Coming back rescans the ports and cores. Skipped during an upload. */
+  probeHelper: () => Promise<void>
   refreshPorts: () => Promise<void>
   /** A quick presence check (no port opened), for polling while the Upload tab
    *  is open: an unplugged board stops reading as connected. */
@@ -665,6 +671,40 @@ function applyPortScan(ports: SerialPort[]) {
   if (free) setSelectedPort(free.address)
 }
 
+/** How long Cancel waits for the helper to end the run's stream itself. */
+export const CANCEL_GRACE_MS = 10_000
+
+/**
+ * The fetch of the upload, show upload, card write or export in progress.
+ * Cancel stops the run on the helper (`cancelBuild`), which ends the stream;
+ * this is aborted only when that has not happened within `CANCEL_GRACE_MS`, so
+ * a helper that stopped answering cannot leave the app busy for good.
+ */
+let activeRun: AbortController | null = null
+
+function beginRun(): AbortController {
+  activeRun = new AbortController()
+  return activeRun
+}
+
+function endRun(run: AbortController) {
+  if (activeRun === run) activeRun = null
+}
+
+/** The health probe in flight: a helper that accepts but never answers would
+ *  otherwise collect one waiting probe per poll. */
+let helperProbe: Promise<BackendHealth | null> | null = null
+
+/**
+ * A port listing the helper did not answer. The helper is offline, not the
+ * board unplugged: the Upload tab says so and offers a retry, and the port
+ * list is left as it was until the helper answers again.
+ */
+function helperStoppedAnswering() {
+  if (useUploadStore.getState().busy) return
+  useUploadStore.setState({ helper: null })
+}
+
 export const useUploadStore = create<UploadState>((set, get) => ({
   helper: undefined,
   ports: [],
@@ -712,13 +752,29 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     if (res.ok) await get().refreshHelper()
   },
 
+  probeHelper: async () => {
+    if (get().busy || helperProbe) return
+    const before = get().helper
+    helperProbe = checkBackend()
+    let h: BackendHealth | null
+    try { h = await helperProbe } finally { helperProbe = null }
+    if (get().busy) return
+    set({ helper: h })
+    // Back from offline: the port and core lists are stale or empty.
+    if (h?.ok && !before?.ok) { void get().refreshPorts(); void get().refreshCores() }
+  },
+
   refreshPorts: async () => {
-    applyPortScan(await listPorts())
+    const ports = await listPorts()
+    if (ports === null) { helperStoppedAnswering(); return }
+    applyPortScan(ports)
   },
 
   checkPorts: async () => {
-    if (!get().helper?.ok || get().busy) return
+    if (get().busy) return
+    if (!get().helper?.ok) { await get().probeHelper(); return }
     const quick = await listPorts(true)
+    if (quick === null) { helperStoppedAnswering(); return }
     // Presence from the OS; the names and board matches the last full scan
     // found stay with the ports that are still there.
     const named = new Map(get().ports.map((port) => [port.address, port]))
@@ -867,6 +923,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       busy: true, log: `Uploading to ${selectedPort} (${fqbn})…\n`,
       status: { phase: opts?.reuseCompiled ? 'uploading' : 'working', message: opts?.reuseCompiled ? 'Uploading…' : 'Starting…' }, statusIsProject: opts?.cache !== false,
     })
+    const run = beginRun()
     try {
       if (await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return
       // The module's own flash size, when the chosen board profile records one.
@@ -885,7 +942,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
         const status = parseStatus(log)
         set({ log, status })
         if (status.phase === 'error') set({ consoleOpen: true })
-      }, undefined, flashMb, usbCdcOnBoot, opts?.reuseCompiled)
+      }, run.signal, flashMb, usbCdcOnBoot, opts?.reuseCompiled)
       // Settle on a terminal status from the full log: success needs the
       // helper's own success line, not merely the absence of an error.
       const settled = settledStatus(get().log, UPLOAD_SUCCESS)
@@ -902,6 +959,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       get().appendLog(`\n[error] ${err instanceof Error ? err.message : err}\n`)
       set({ status: thrownStatus(err), consoleOpen: true })
     } finally {
+      endRun(run)
       set({ busy: false })
       const phase = get().status.phase
       if (isTerminalPhase(phase)) scheduleStatusReset(set, get, phase)
@@ -925,7 +983,14 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     // drain the stream, and a button that looks inert until then invites a
     // second press.
     set({ status: { phase: 'cancelled', message: 'Cancelling…' } })
-    await cancelBuild()
+    const run = activeRun
+    const stopping = await cancelBuild()
+    if (!run) return
+    // Nothing running on the helper yet (the board check, or a request still
+    // on its way): stop the run here. A run the helper is stopping ends its
+    // own stream; give it time before giving up on it.
+    if (!stopping) { run.abort(); return }
+    setTimeout(() => { if (activeRun === run) run.abort() }, CANCEL_GRACE_MS)
   },
 
   resolveSdPrompt: (drive) => {
@@ -983,6 +1048,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       log: `Uploading show to ${selectedPort} (${showFqbn})…\n`,
       status: { phase: 'working', message: 'Uploading…' },
     })
+    const run = beginRun()
     try {
       // Before the card is asked for: a show built for the wrong chip would
       // otherwise fail after the files were written.
@@ -1036,7 +1102,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
           get().appendLog('\nCancelled — nothing was written or flashed.\n')
           return
         }
-        await copyToSdCard({ drive, files: payload.files }, onLog)
+        await copyToSdCard({ drive, files: payload.files }, onLog, run.signal)
         const written = settledStatus(get().log, CARD_WRITE_SUCCESS)
         if (written.phase !== 'done') {
           set({ status: written.phase === 'cancelled' ? written : { phase: 'error', message: 'Card write failed' }, consoleOpen: true })
@@ -1059,6 +1125,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
           files: viaReader ? [] : payload.files,
         },
         onLog,
+        run.signal,
       )
       const final = settledStatus(get().log, SHOW_UPLOAD_SUCCESS)
       set({ status: final })
@@ -1072,6 +1139,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       get().appendLog(`\n[error] ${err instanceof Error ? err.message : err}\n`)
       set({ status: thrownStatus(err), consoleOpen: true })
     } finally {
+      endRun(run)
       sdPromptResolver = null
       set({ busy: false, sdPrompt: null })
       const phase = get().status.phase
@@ -1110,18 +1178,19 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       log: `Compiling a firmware image for ${fqbn}…\n`,
       status: { phase: 'working', message: 'Compiling…' },
     })
+    const run = beginRun()
     try {
       const built = await requestBinaryExport(code, fqbn, (chunk) => {
         const log = (get().log + chunk).slice(-60000)
         set({ log, status: parseStatus(log) })
-      }, { name: projectName, flashMb, usbCdcOnBoot })
+      }, { name: projectName, flashMb, usbCdcOnBoot }, run.signal)
       if (!built.url) {
         set({ status: { phase: 'error', message: 'Build failed' } })
         return
       }
       // Fetched rather than linked: the helper is a different origin, so a
       // plain anchor would navigate the app away instead of downloading.
-      const res = await fetch(built.url)
+      const res = await fetch(built.url, { signal: run.signal })
       if (!res.ok) throw new Error(`helper returned ${res.status}`)
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
@@ -1133,9 +1202,11 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       get().appendLog(`  Saved ${built.filename}.\n`)
       set({ status: { phase: 'done', message: 'Binary exported' } })
     } catch (err) {
-      get().appendLog(`\n[error] ${err}\n`)
-      set({ status: { phase: 'error', message: 'Export failed' } })
+      const status = thrownStatus(err)
+      get().appendLog(status.phase === 'cancelled' ? '\nCancelled.\n' : `\n[error] ${err}\n`)
+      set({ status: status.phase === 'cancelled' ? status : { phase: 'error', message: 'Export failed' } })
     } finally {
+      endRun(run)
       set({ busy: false })
       const phase = get().status.phase
       if (isTerminalPhase(phase)) scheduleStatusReset(set, get, phase)
@@ -1234,3 +1305,28 @@ useUiStore.subscribe((state, previous) => {
   // A board with no port yet takes a free one from what is plugged in now.
   void useUploadStore.getState().checkPorts()
 })
+
+/** How often the app asks whether the helper still answers while the page is shown. */
+export const HELPER_PROBE_INTERVAL_MS = 20_000
+
+/**
+ * Keep `helper` current for as long as the app runs: probe now, again every
+ * `HELPER_PROBE_INTERVAL_MS` while the page is visible, and as soon as it is
+ * shown again. A helper that stops reads as offline instead of as a board that
+ * was unplugged, and one that comes back is picked up without a reload.
+ * Returns the stop function. An embedded demo has no helper and watches nothing.
+ */
+export function watchHelper(): () => void {
+  if (EMBEDDED) return () => {}
+  const store = useUploadStore.getState
+  void store().refreshHelper()
+  const probe = () => {
+    if (document.visibilityState === 'visible') void store().probeHelper()
+  }
+  const timer = window.setInterval(probe, HELPER_PROBE_INTERVAL_MS)
+  document.addEventListener('visibilitychange', probe)
+  return () => {
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', probe)
+  }
+}

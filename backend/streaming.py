@@ -28,8 +28,75 @@ _stream_serial = None
 _stream_port: str | None = None
 _stream_baud: int = 0
 
+# A session ends when its tab stops sending. Closing or reloading the tab
+# sends no stop, and the port then stayed held: every upload, monitor and RTC
+# set on it answered "in use by a live stream" with no stream to stop, and no
+# other program could open it. The tab now sends a stop beacon on `pagehide`,
+# so this timeout catches only a crashed tab or browser. The browser sends at
+# 30 fps, or an empty keepalive frame every 5 s while it has nothing to send,
+# and a Chrome tab hidden for over five minutes may drop to one timer a minute:
+# the timeout outlasts that minute, so a hidden tab keeps its stream.
+_STREAM_IDLE_TIMEOUT_S = 90.0
+# How often the watchdog thread looks, so an abandoned port is freed for other
+# programs too, not only when a helper route next asks about it.
+_STREAM_REAPER_INTERVAL_S = 5.0
+_stream_last_activity: float = 0.0
+_stream_reaper: threading.Thread | None = None
+
+
+def _stream_idle_locked(now: float) -> bool:
+    return _stream_serial is not None and now - _stream_last_activity >= _STREAM_IDLE_TIMEOUT_S
+
+
+def _reap_idle_stream(now: float | None = None) -> bool:
+    """Close the session when no frame has arrived for the idle timeout.
+
+    Returns True when it closed one. The close runs outside the lock, as
+    `_stream_fail` does, so a port wedged in a write cannot hold the lock.
+    """
+    global _stream_serial, _stream_port, _stream_baud
+    now = time.monotonic() if now is None else now
+    with _stream_lock:
+        if not _stream_idle_locked(now):
+            return False
+        ser = _stream_serial
+        _stream_serial = None
+        _stream_port = None
+        _stream_baud = 0
+    try:
+        ser.close()
+    except Exception:
+        pass
+    return True
+
+
+def _stream_reaper_loop() -> None:
+    global _stream_reaper
+    while True:
+        time.sleep(_STREAM_REAPER_INTERVAL_S)
+        _reap_idle_stream()
+        with _stream_lock:
+            if _stream_reaper is not threading.current_thread():
+                return  # superseded
+            if _stream_serial is None:
+                # Cleared under the lock that `stream_start` checks it under,
+                # so a session opened from here on starts a new watchdog.
+                _stream_reaper = None
+                return
+
+
+def _ensure_stream_reaper_locked() -> None:
+    global _stream_reaper
+    if _stream_reaper is not None and _stream_reaper.is_alive():
+        return
+    _stream_reaper = threading.Thread(target=_stream_reaper_loop, daemon=True, name="stream-idle-reaper")
+    _stream_reaper.start()
+
 
 def _stream_active() -> bool:
+    """A session is open and still being fed. An idle one is closed here, so
+    the routes that refuse a streaming port never refuse for an abandoned one."""
+    _reap_idle_stream()
     return _stream_serial is not None
 
 
@@ -56,7 +123,7 @@ def stream_start(payload: dict = Body(...)):
 
     Body: {"port": "COM5", "baud": 115200}.
     """
-    global _stream_serial, _stream_port, _stream_baud
+    global _stream_serial, _stream_port, _stream_baud, _stream_last_activity
     port = (payload.get("port") or "").strip()
     try:
         baud = _int_field(payload, "baud", 115200)
@@ -70,7 +137,13 @@ def stream_start(payload: dict = Body(...)):
         return JSONResponse({"ok": False, "error": "pyserial is not installed"}, status_code=500)
     with _stream_lock:
         if _stream_serial is not None:
-            if _stream_port == port and _stream_baud == baud:
+            # Reuse a live session on the same port (reopening can pulse the
+            # reset lines). A stale one, left by a closed or reloaded tab or
+            # with its handle already closed, is reopened instead.
+            live = (not _stream_idle_locked(time.monotonic())
+                    and getattr(_stream_serial, "is_open", True))
+            if _stream_port == port and _stream_baud == baud and live:
+                _stream_last_activity = time.monotonic()
                 return {"ok": True}
             try:
                 _stream_serial.close()
@@ -94,6 +167,8 @@ def stream_start(payload: dict = Body(...)):
         _stream_serial = ser
         _stream_port = port
         _stream_baud = baud
+        _stream_last_activity = time.monotonic()
+        _ensure_stream_reaper_locked()
     return {"ok": True}
 
 
@@ -156,11 +231,18 @@ async def stream_frame(request: Request):
     built up. `asyncio.wait_for` adds a second, independent bound on top of
     pyserial's own `write_timeout` — see `_STREAM_WRITE_TIMEOUT_S`.
     """
+    global _stream_last_activity
     body = await request.body()
     with _stream_lock:
         ser = _stream_serial
+        if ser is not None:
+            _stream_last_activity = time.monotonic()
     if ser is None:
         return JSONResponse({"ok": False, "error": "stream not started"}, status_code=409)
+    if not body:
+        # A keepalive: the tab is still there but has no frame it may send
+        # (the matrix no longer matches the flashed receiver).
+        return {"ok": True}
     try:
         await asyncio.wait_for(asyncio.to_thread(_stream_write_sync, ser, body), timeout=_STREAM_WRITE_TIMEOUT_S)
     except asyncio.TimeoutError:

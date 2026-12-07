@@ -13,7 +13,21 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   after `_FBUILD_LOCK_TIMEOUT_S`. fbuild needs it for its one project directory; arduino-cli because
   every sketch shares its core cache and library folder, and overlapping compiles there give
   `ld: file truncated`. An arduino-cli upload releases the lock after compiling, so a capacity check
-  can compile while the board flashes.
+  can compile while the board flashes. Cancel reaches a build still queued: `_wait_for_build_lock`
+  stops on its run's cancel flag (`_cancel_active_build` wakes the lock) and the run reports
+  `*** CANCELLED ***`, never `busy`.
+- **Reclaim needs the holder gone.** `_FbuildBuildLock` records the holder's `_BuildRun`. A run
+  executing inside `next()` is never reclaimed, however quiet. Only a run suspended at a `yield` with
+  its stream unread for `_FBUILD_LOCK_STALE_S`, or a finished one, is abandoned; reclaiming cancels it
+  and stops its process. Library downloads `touch()` the lock per chunk.
+- **Cancel covers the SD transfer and the whole process tree.** `_serial_send` is a build run of its
+  own with an `on_cancel` that interrupts the serial read and write. Outside Windows each tool leads
+  its own process group and Cancel signals the group; an atexit hook stops tools still running when
+  the helper exits. In the browser, a Cancel the helper finds nothing to stop aborts the fetch at
+  once; otherwise the fetch is aborted after `CANCEL_GRACE_MS` if the stream has not ended.
+- **Vendored archives are hash-pinned.** `_PINNED_ARCHIVE_SHA256` is checked after download and
+  before extraction; a mismatch installs nothing. An entry of None installs and logs `[unverified]`
+  with the digest to record.
 - **Cancelling fbuild stops its daemon too.** Cancel kills the `fbuild` client, but a daemon started
   by an earlier build is not its child. `_compile_upload_fbuild` calls `_stop_fbuild_daemon` (a tree
   kill of the PID `fbuild daemon status` names) before it releases the lock, whenever a phase ended
@@ -68,8 +82,10 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   rather than a fresh temp directory, which would rebuild all of FastLED every time. A capacity check
   and an upload can run at once, so `_sketch_dir_lock(name)` is taken non-blocking: if another build
   holds it, `_sketch_workspace` falls back to a private temp directory removed afterward rather than
-  share the directory (a binary built from the other build's source) or block. All three call sites
-  (`upload`, `compile_check`, the SD-show `_build_flash`) use `with _sketch_workspace(...)`.
+  share the directory (a binary built from the other build's source) or block. Callers use
+  `_compile_upload_in_workspace(label, workspace, ino, ...)`, which takes the build lock before the
+  folder, so a build queued behind another compiles in the warm folder; `_sketch_workspace` falls
+  back to a private temp folder only while the previous build is still flashing from it.
 - **The SD player builds in its own workspace**, `PLAYER_SKETCH` (`player`), so a player and an
   ordinary sketch never evict each other's cache. Anything that compiles the player ahead of its
   upload must use the same folder or the upload starts cold (a 6.5-minute ESP32-S3 rebuild):
@@ -101,7 +117,11 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   the silent wait again, and base64 inside the log splits on chunk boundaries. Which image is derived,
   never assumed: `_EXPORT_PREFERENCE` prefers an ESP32 `.merged.bin` (flashes at offset 0) over the
   application image beside it (0x10000, plus a bootloader and partition table already on the board),
-  then fbuild's `firmware.bin`, then `.hex` or `.uf2`. arduino-cli is directed at an output directory
+  then fbuild's `firmware.bin`, then `.hex` or `.uf2`. fbuild merges nothing, so for an ESP32 env
+  `_fbuild_esp32_export` merges `bootloader.bin` (offset from its header's chip id), `partitions.bin`
+  (0x8000), `boot_app0.bin` (otadata) and `firmware.bin` (the table's app slot) into
+  `<name>.merged.bin` for 0x0, as esptool's `merge_bin` does; with a part missing or the chip unknown
+  it exports `<name>.app-0x<offset>.bin` and logs the offset. arduino-cli is directed at an output directory
   (`_compile_upload`'s `output_dir`, used by nothing else); fbuild builds in place, so artifacts are
   fetched from the env id the build resolved. The button is gated on the helper being ready, where
   Export `.ino` is not.
@@ -141,6 +161,15 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   blank or small stale copy (localStorage quota exceeded while the helper was deaf) can never replace
   a large project (seen twice on 2026-10-30). When a save reaches neither the helper nor the browser,
   the status bar says so.
+- **The helper keeps an in-memory index of the Projects folder.** One entry per file (id,
+  `updatedAt`, format version, hash, whether it can be listed) is reused while the file's size,
+  mtime and inode are unchanged, so an autosave parses only the file it writes. The listing sends
+  each file's bytes unchanged in one raw response; only files this helper did not write are parsed,
+  to clear `trusted`. A file holding NaN or Infinity is left out rather than failing the listing.
+- **Native file dialogs run one at a time.** A second request answers 409 `{busy: true, error}`; Open
+  Project File shows the error, Save As falls back to the browser picker. A dialog nobody answers is
+  closed after 600 s and reads as cancelled. Windows Open and Save share one topmost owner form.
+  macOS uses `osascript` (`choose file`, paths passed as arguments), never Tk off the main thread.
 - **`projectStore.refreshFromDisk` compares a pending browser save with the disk revision before
   retrying it.** A stale localStorage snapshot must never overwrite a newer helper save because its
   journal entry survived pagehide. Disk wins when its `updatedAt` is equal or newer.

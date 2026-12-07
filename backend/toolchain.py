@@ -6,6 +6,7 @@ Also owns the engine choice (`/api/engine`) and arduino-cli setup endpoints
 """
 from __future__ import annotations
 
+import atexit
 import codecs
 import functools
 import hashlib
@@ -15,6 +16,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -24,12 +26,13 @@ import threading
 import time
 import urllib.request
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from subprocess_flags import NO_CONSOLE_WINDOW
+from subprocess_flags import NO_CONSOLE_WINDOW, new_process_group
 
 router = APIRouter()
 
@@ -777,16 +780,23 @@ class _FbuildBuildLock:
     the full timeout and fails, with the helper otherwise perfectly healthy.
     Observed on 2026-08-16 during classic-ESP32 bring-up.
 
-    Two properties fix that:
+    Reclaim depends on the holder being gone, never on silence alone:
 
-    * **Progress stamping.** `touch()` is called for every chunk a running
-      build emits, so "is anyone actually working?" is answerable. Only the
-      true holder can stamp: a suspended generator is not executing at all.
-    * **Reclaim on staleness.** A waiter may take a lock whose holder has
-      emitted nothing for `_FBUILD_LOCK_STALE_S`. That is deliberately longer
-      than the wait timeout, so a slow-but-live build is never stolen from by
-      the first waiter that runs out of patience — it is only reclaimed once
-      it has been silent for twice as long as anyone is willing to wait.
+    * **The holder is its build run.** `acquire` records the `_BuildRun` of
+      the build taking the lock. While that run is executing (inside a
+      `next()`: a compiler running, a library downloading, even a compiler
+      that prints nothing for ten minutes) it is alive and is never stolen
+      from. Only a run left suspended at a `yield`, with nobody pulling its
+      stream, for `_FBUILD_LOCK_STALE_S`, or a run that has already finished,
+      counts as abandoned. Reclaiming marks that run cancelled and stops its
+      process, so the old holder can never resume into the new one's build.
+      Taking the lock from a live build because it went quiet put two builds
+      in one project directory, the corruption this lock exists to prevent.
+    * **Progress stamping** (`touch()`) remains for a holder with no run (a
+      script or test acquiring directly), which falls back to silence.
+
+    `_FBUILD_LOCK_STALE_S` is deliberately longer than the wait timeout, so
+    the first waiter that runs out of patience never reclaims.
 
     Release is token-checked. When a stale lock is reclaimed the original
     holder may still be collected later and call `release()`; without the token
@@ -797,36 +807,69 @@ class _FbuildBuildLock:
     def __init__(self):
         self._cond = threading.Condition()
         self._held_by = None
+        self._holder: _BuildRun | None = None
         self._progress_at = 0.0
         self._next_token = 1
 
-    def _grant(self):
+    def _grant(self, holder):
         token = self._next_token
         self._next_token += 1
         self._held_by = token
+        self._holder = holder
         self._progress_at = time.monotonic()
         return token
 
-    def acquire(self, timeout, stale_after):
-        """Token on success, None if the wait timed out. Never blocks forever."""
+    def _holder_abandoned(self, stale_after) -> bool:
+        holder = self._holder
+        now = time.monotonic()
+        if holder is None:
+            return now - self._progress_at >= stale_after
+        if holder.finished:
+            return True
+        if holder.executing:
+            return False
+        return now - max(holder.suspended_at, self._progress_at) >= stale_after
+
+    def acquire(self, timeout, stale_after, should_stop=None):
+        """Token on success, None if the wait timed out or `should_stop()`
+        turned true (a cancelled build stops queueing). Never blocks forever."""
         deadline = time.monotonic() + timeout
+        holder = getattr(_build_context, "run", None)
+        abandoned = None
         with self._cond:
             while True:
+                if should_stop is not None and should_stop():
+                    return None
                 if self._held_by is None:
-                    return self._grant()
-                if time.monotonic() - self._progress_at >= stale_after:
-                    self._held_by = None
-                    return self._grant()
+                    token = self._grant(holder)
+                    break
+                if self._holder_abandoned(stale_after):
+                    abandoned = self._holder
+                    token = self._grant(holder)
+                    break
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     return None
                 self._cond.wait(min(remaining, 1.0))
+        if abandoned is not None:
+            _stop_abandoned_run(abandoned)
+        return token
+
+    def holds(self, token) -> bool:
+        with self._cond:
+            return token is not None and self._held_by == token
+
+    def wake(self):
+        """Let waiters re-check `should_stop` now; Cancel calls this."""
+        with self._cond:
+            self._cond.notify_all()
 
     def release(self, token):
         with self._cond:
             if self._held_by != token:
                 return  # stale holder, already reclaimed — must not free the new one
             self._held_by = None
+            self._holder = None
             self._cond.notify_all()
 
     def touch(self):
@@ -853,11 +896,10 @@ _fbuild_build_lock = _FbuildBuildLock()
 # that comes after it.
 _FBUILD_LOCK_TIMEOUT_S = 180
 
-# How long a holder must emit nothing before a waiter may take the lock from
-# it. Deliberately longer than the wait above: a build that is merely slow gets
-# more rope than any single waiter has patience for, so the first request to
-# time out never steals from live work — only a holder that has been silent for
-# twice that long is treated as abandoned.
+# How long a holder must sit suspended, its stream unread, before a waiter may
+# take the lock from it. A holder that is executing is never taken from, however
+# quiet. Deliberately longer than the wait above, so the first request to time
+# out never steals: only a build abandoned for twice that long is reclaimed.
 _FBUILD_LOCK_STALE_S = _FBUILD_LOCK_TIMEOUT_S * 2
 
 # How long each slice of the wait is. The wait is taken in slices rather than
@@ -1157,6 +1199,43 @@ def _github_tag_archive(repo_url: str, tag: str) -> str:
     return f"{base}/archive/refs/tags/{tag}.zip"
 
 
+# The SHA-256 of every vendored tag archive, checked after the download and
+# before anything is extracted, so a tag that was moved or an archive altered in
+# transit is refused rather than compiled into firmware. A pin bump changes the
+# URL, so a stale digest cannot pass for the new tag. An entry of None has no
+# recorded digest yet: that download is still installed, and its log names the
+# digest it got (`[unverified]`), which is the value to record here.
+_PINNED_ARCHIVE_SHA256: dict[str, str | None] = {
+    _github_tag_archive("https://github.com/FastLED/FastLED", _FASTLED_VERSION): None,
+    _github_tag_archive("https://github.com/schreibfaul1/ESP32-audioI2S", _PLAYER_AUDIO_VERSION): None,
+    _github_tag_archive("https://github.com/pschatzmann/ESP32-A2DP", _BLUETOOTH_A2DP_VERSION): None,
+    _github_tag_archive("https://github.com/pschatzmann/arduino-audio-tools", _BLUETOOTH_AUDIO_TOOLS_VERSION): None,
+    _github_tag_archive("https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA", _HUB75_VERSION): None,
+    _github_tag_archive("https://github.com/adafruit/Adafruit_ZeroI2S", _ZERO_I2S_VERSION): None,
+    _github_tag_archive("https://github.com/adafruit/Adafruit_ZeroDMA", _ZERO_DMA_VERSION): None,
+    _github_tag_archive("https://github.com/lvgl/lvgl", f"v{_LVGL_VERSION}"): None,
+    _github_tag_archive("https://github.com/Arduino-IRremote/Arduino-IRremote", f"v{_IRREMOTE_VERSION}"): None,
+    _github_tag_archive("https://github.com/pololu/vl53l0x-arduino", _VL53L0X_VERSION): None,
+    _github_tag_archive("https://github.com/pololu/vl53l1x-arduino", _VL53L1X_VERSION): None,
+    _github_tag_archive("https://github.com/pololu/vl53l4cd-arduino", _VL53L4CD_VERSION): None,
+}
+
+
+def _archive_digest_problem(label: str, tag: str, url: str, digest: str) -> str | None:
+    """The log line for a downloaded archive's SHA-256: an `[error]` when it
+    contradicts the pin, an `[unverified]` note when there is no pin, None
+    when it matches."""
+    expected = _PINNED_ARCHIVE_SHA256.get(url)
+    if expected is None:
+        return (f"  [unverified] {label} {tag} has no pinned SHA-256 to check against; "
+                f"this download's is {digest}\n")
+    if expected.lower() == digest:
+        return None
+    return (f"[error] {label} {tag} does not match its pinned SHA-256 (expected {expected}, "
+            f"got {digest}), so nothing was installed. Try again; if it happens again, the "
+            "archive on GitHub has changed and the pin needs checking.\n")
+
+
 def _fetch_pinned_library(label, repo_url, tag, library_dir, keep=None):
     """Download one pinned tag of a GitHub library into `library_dir`.
 
@@ -1180,6 +1259,7 @@ def _fetch_pinned_library(label, repo_url, tag, library_dir, keep=None):
     keep_prefix = f"{keep.strip('/')}/" if keep else None
     try:
         with io.BytesIO() as archive:
+            digest = hashlib.sha256()
             with urllib.request.urlopen(url, timeout=60) as response:
                 total = int(response.headers.get("Content-Length") or 0)
                 received = 0
@@ -1191,13 +1271,22 @@ def _fetch_pinned_library(label, repo_url, tag, library_dir, keep=None):
                     chunk = response.read(256 * 1024)
                     if not chunk:
                         break
+                    # A download prints only every 5 MB; stamp the build lock
+                    # per chunk so a slow link never reads as an idle holder.
+                    _fbuild_build_lock.touch()
                     archive.write(chunk)
+                    digest.update(chunk)
                     received += len(chunk)
                     megabytes = received // (1024 * 1024)
                     if megabytes != reported and megabytes % 5 == 0:
                         reported = megabytes
                         size = f" of {total // (1024 * 1024)} MB" if total else " MB"
                         yield f"  {megabytes}{size}\n"
+            problem = _archive_digest_problem(label, tag, url, digest.hexdigest())
+            if problem is not None:
+                yield problem
+                if problem.startswith("[error]"):
+                    return 1
             archive.seek(0)
             root = staging.resolve()
             with zipfile.ZipFile(archive) as bundle:
@@ -1922,6 +2011,21 @@ class _BuildRun:
         self.background = background
         self.cancelled = False
         self.proc = None
+        # When the run began: `_reports_total_time` clocks from here, so a wait
+        # for the build lock taken before the compile generator counts.
+        self.started_at = time.monotonic()
+        # True while the run's generator is executing inside a `next()`, and
+        # when it last went back to its consumer. `_FbuildBuildLock` reads
+        # these to tell a live holder from an abandoned one.
+        self.executing = False
+        self.suspended_at = self.started_at
+        self.finished = False
+        # Called by Cancel for work that is not a subprocess (an SD transfer
+        # blocked reading the serial port), so it stops now, not at a timeout.
+        self.on_cancel: Callable[[], None] | None = None
+        # A build lock token taken before the compile generator ran, handed
+        # over to it (`firmware._compile_upload_in_workspace`).
+        self.held_build_token: int | None = None
 
 
 def _build_was_cancelled() -> bool:
@@ -1944,11 +2048,50 @@ def _background_build(function):
 
 
 def _stop_build_process(proc) -> None:
+    """Stop a build tool and everything it started. On Windows `taskkill /T`
+    takes the tree; elsewhere `_run_phase` starts each tool as the leader of
+    its own process group (`new_process_group`), so the group is signalled,
+    compilers included. Terminating the parent alone left them running."""
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
                        capture_output=True, check=False, creationflags=NO_CONSOLE_WINDOW)
-    else:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except (OSError, AttributeError):
+        # Already gone, or not a group leader (a process started elsewhere).
         proc.terminate()
+
+
+def _stop_abandoned_run(run: _BuildRun) -> None:
+    """A reclaimed lock's old holder: cancel it, so it stops at its next
+    check instead of resuming into the new holder's build, and stop its
+    process if it left one running."""
+    with _active_build_lock:
+        run.cancelled = True
+        proc = run.proc
+    try:
+        if proc is not None and proc.poll() is None:
+            _stop_build_process(proc)
+    except Exception:  # noqa: BLE001 — best effort; the lock is already reclaimed
+        pass
+
+
+def _stop_active_build_processes() -> None:
+    """At helper exit, stop every build tool still running. A tool in its own
+    process group no longer hears the terminal's Ctrl-C, and an orphaned
+    compile would overlap the next helper's build in the shared caches."""
+    with _active_build_lock:
+        procs = [run.proc for run in _active_builds if run.proc is not None]
+    for proc in procs:
+        try:
+            if proc.poll() is None:
+                _stop_build_process(proc)
+        except Exception:  # noqa: BLE001 — exiting; nothing to report to
+            pass
+
+
+atexit.register(_stop_active_build_processes)
 
 
 _FBUILD_DAEMON_PID = re.compile(r"PID:\s*(\d+)")
@@ -1996,6 +2139,14 @@ def _cancel_active_build(background: bool = False) -> bool:
             return False
         run.cancelled = True
         proc = run.proc
+        on_cancel = run.on_cancel
+    # A build queued for the lock stops waiting now, not at its next poll.
+    _fbuild_build_lock.wake()
+    if on_cancel is not None:
+        try:
+            on_cancel()
+        except Exception:  # noqa: BLE001 — the flag is set; the run stops at its next check
+            pass
     try:
         if proc is not None and proc.poll() is None:
             _stop_build_process(proc)
@@ -2071,19 +2222,25 @@ def _with_build_run(function):
             while True:
                 previous = getattr(_build_context, "run", None)
                 _build_context.run = run
+                run.executing = True
                 try:
                     line = next(generator)
                 except StopIteration as result:
                     return result.value
                 finally:
+                    run.suspended_at = time.monotonic()
+                    run.executing = False
                     _build_context.run = previous
                 yield line
         finally:
             previous = getattr(_build_context, "run", None)
             _build_context.run = run
+            run.executing = True
             try:
                 generator.close()
             finally:
+                run.executing = False
+                run.finished = True
                 _build_context.run = previous
                 with _active_build_lock:
                     _active_builds.remove(run)
@@ -2109,7 +2266,9 @@ def _reports_total_time(compile_upload):
     @functools.wraps(compile_upload)
     @_with_build_run
     def timed(*args, **kwargs):
-        started = time.monotonic()
+        # The run's own start: a caller that queued for the lock before this
+        # generator began (`firmware._compile_upload_in_workspace`) shares it.
+        started = _build_context.run.started_at
         rc, phase = yield from compile_upload(*args, **kwargs)
         if _build_was_cancelled():
             rc = _BUILD_CANCELLED
@@ -2170,6 +2329,7 @@ def _run_phase(label, args, sink=None, cwd=None, tool_env=None):
             env=tool_env if tool_env is not None else _TOOLCHAIN_ENV,
             cwd=cwd,
             creationflags=NO_CONSOLE_WINDOW,
+            **new_process_group(),
         )
     except Exception as e:
         yield f"[error] failed to launch {args[0]}: {e}\n"

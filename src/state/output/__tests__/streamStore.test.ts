@@ -4,7 +4,7 @@ const startStream = vi.fn(async () => ({ ok: true }))
 const sendStreamFrame = vi.fn<(packet: Uint8Array) => Promise<boolean>>(async () => true)
 const stopStream = vi.fn(async () => {})
 
-vi.mock('../../../utils/backendClient', () => ({ startStream, sendStreamFrame, stopStream }))
+vi.mock('../../../utils/backendClient', () => ({ BACKEND_URL: 'http://localhost:8008', startStream, sendStreamFrame, stopStream }))
 
 async function freshStore() {
   vi.resetModules()
@@ -49,6 +49,35 @@ describe('streamStore', () => {
     await vi.advanceTimersByTimeAsync(200)
     expect(sendStreamFrame).toHaveBeenCalledTimes(sent)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  // The helper closes a stream it has heard nothing from. A stream with no
+  // frame to send (none yet, or a size mismatch) keeps it open this way.
+  it('sends an empty keepalive frame while it has nothing to send', async () => {
+    const { useStreamStore, STREAM_KEEPALIVE_MS } = await freshStore()
+    await useStreamStore.getState().start('COM3', LAYOUT)
+    await vi.advanceTimersByTimeAsync(STREAM_KEEPALIVE_MS - 100)
+    expect(sendStreamFrame).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(sendStreamFrame).toHaveBeenCalledTimes(1)
+    expect(sendStreamFrame.mock.calls[0][0]).toHaveLength(0)
+    await useStreamStore.getState().stop()
+  })
+
+  it('stops the stream on the helper when the page is closed', async () => {
+    const { useStreamStore } = await freshStore()
+    const sendBeacon = vi.fn(() => true)
+    vi.stubGlobal('navigator', { ...navigator, sendBeacon })
+    try {
+      window.dispatchEvent(new Event('pagehide'))
+      expect(sendBeacon).not.toHaveBeenCalled()
+      await useStreamStore.getState().start('COM3', LAYOUT)
+      window.dispatchEvent(new Event('pagehide'))
+      expect(sendBeacon).toHaveBeenCalledWith('http://localhost:8008/api/stream/stop')
+    } finally {
+      vi.unstubAllGlobals()
+      await useStreamStore.getState().stop()
+    }
   })
 
   it('closes a port that opens after Stop without starting a send loop', async () => {

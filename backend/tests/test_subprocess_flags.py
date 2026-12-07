@@ -60,3 +60,15 @@ def test_flag_is_create_no_window_on_windows():
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX value")
 def test_flag_is_zero_elsewhere():
     assert NO_CONSOLE_WINDOW == 0
+
+
+def test_build_tools_lead_their_own_process_group_outside_windows(monkeypatch):
+    # So Cancel can signal the tool and every compiler under it (os.killpg).
+    import types
+
+    import subprocess_flags
+
+    monkeypatch.setattr(subprocess_flags, "sys", types.SimpleNamespace(platform="linux"))
+    assert subprocess_flags.new_process_group() == {"start_new_session": True}
+    monkeypatch.setattr(subprocess_flags, "sys", types.SimpleNamespace(platform="win32"))
+    assert subprocess_flags.new_process_group() == {}

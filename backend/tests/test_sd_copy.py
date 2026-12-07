@@ -103,3 +103,62 @@ def test_no_part_files_are_left_behind(client, monkeypatch, tmp_path):
     monkeypatch.setattr(sd_card, "_removable_drives", lambda: [{"path": str(tmp_path)}])
     _post(client, tmp_path, [("/music/Song.mp3", b"a" * 32)])
     assert [p.name for p in (tmp_path / "music").iterdir()] == ["Song.mp3"]
+
+
+# ── macOS volume listing (F10) ────────────────────────────────────────────────
+
+def _mac_volumes(monkeypatch, disks: dict):
+    """Pretend to be a Mac whose /Volumes holds `disks` (name -> diskutil
+    plist dict, or None when diskutil fails as it does for a network share)."""
+    import os
+    import plistlib
+    import shutil
+    from types import SimpleNamespace
+
+    paths = {os.path.join("/Volumes", name): info for name, info in disks.items()}
+    real_isdir, real_ismount, real_realpath = os.path.isdir, os.path.ismount, os.path.realpath
+    monkeypatch.setattr(sd_card.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(sd_card.os, "listdir", lambda path: list(disks) if path == "/Volumes" else [])
+    monkeypatch.setattr(sd_card.os.path, "isdir", lambda p: p == "/Volumes" or real_isdir(p))
+    monkeypatch.setattr(sd_card.os.path, "ismount", lambda p: p in paths or real_ismount(p))
+    monkeypatch.setattr(sd_card.os.path, "realpath", lambda p: "/" if p == "/" else (p if p in paths else real_realpath(p)))
+    monkeypatch.setattr(sd_card.shutil, "disk_usage", lambda p: SimpleNamespace(free=1, total=2))
+    asked = []
+
+    def fake_run(command, **kwargs):
+        asked.append(command)
+        info = paths.get(command[-1])
+        if info is None:
+            return SimpleNamespace(returncode=1, stdout=b"", stderr=b"Could not find disk")
+        return SimpleNamespace(returncode=0, stdout=plistlib.dumps(info), stderr=b"")
+
+    monkeypatch.setattr(sd_card.subprocess, "run", fake_run)
+    return asked
+
+
+def test_macos_offers_only_removable_media(monkeypatch):
+    # Every non-boot volume used to be offered: a backup disk or an external
+    # SSD was a write destination for the card layout.
+    asked = _mac_volumes(monkeypatch, {
+        "SDCARD": {"RemovableMedia": True, "Ejectable": True, "Internal": True,
+                   "BusProtocol": "Secure Digital", "VirtualOrPhysical": "Physical"},
+        "OLDSTICK": {"Removable": True, "Ejectable": True},
+        "Backup SSD": {"RemovableMedia": False, "Ejectable": True, "Internal": False, "BusProtocol": "USB"},
+        "Installer": {"RemovableMedia": True, "BusProtocol": "Disk Image", "VirtualOrPhysical": "Virtual"},
+        "share": None,
+    })
+
+    labels = [drive["label"] for drive in sd_card._removable_drives()]
+
+    assert labels == ["OLDSTICK", "SDCARD"]
+    assert all(command[:3] == ["/usr/sbin/diskutil", "info", "-plist"] for command in asked)
+
+
+def test_macos_leaves_out_a_volume_diskutil_cannot_describe(monkeypatch):
+    _mac_volumes(monkeypatch, {"SDCARD": {"RemovableMedia": True}})
+
+    def broken(command, **kwargs):
+        raise OSError("diskutil missing")
+
+    monkeypatch.setattr(sd_card.subprocess, "run", broken)
+    assert sd_card._removable_drives() == []

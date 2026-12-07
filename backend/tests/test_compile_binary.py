@@ -180,3 +180,119 @@ def test_a_concurrent_prune_leaves_the_export_still_compiling(client, monkeypatc
     assert client.get(f"/api/compile-binary/{artifact_id}").content == b"firmware"
     # Finished exports are ordinary candidates for the next prune again.
     assert firmware._active_exports == set()
+
+
+# -- fbuild ESP32: one image that flashes at 0x0 ------------------------------
+# fbuild leaves the bootloader, partition table, boot_app0 and application side
+# by side and merges nothing; `firmware.bin` alone flashed at 0x0 overwrites the
+# bootloader. These parts mirror a real fbuild esp32s3 build's layout.
+
+
+def _esp_image(chip_id: int, size: int = 64) -> bytes:
+    header = bytearray(b"\x00" * size)
+    header[0] = 0xE9
+    header[12:14] = chip_id.to_bytes(2, "little")
+    return bytes(header)
+
+
+def _partition(name: str, kind: int, subtype: int, offset: int, size: int) -> bytes:
+    entry = bytearray(32)
+    entry[0:2] = b"\xaa\x50"
+    entry[2], entry[3] = kind, subtype
+    entry[4:8] = offset.to_bytes(4, "little")
+    entry[8:12] = size.to_bytes(4, "little")
+    entry[12:12 + len(name)] = name.encode()
+    return bytes(entry)
+
+
+def _arduino_table() -> bytes:
+    return b"".join((
+        _partition("nvs", 1, 0x02, 0x9000, 0x5000),
+        _partition("otadata", 1, 0x00, 0xE000, 0x2000),
+        _partition("app0", 0, 0x10, 0x10000, 0x300000),
+        _partition("spiffs", 1, 0x82, 0x310000, 0xE0000),
+        b"\xeb\xeb" + b"\xff" * 30,  # the table's MD5 entry ends the scan
+    ))
+
+
+def _fbuild_parts(directory, chip_id):
+    directory.mkdir(parents=True, exist_ok=True)
+    parts = {
+        "bootloader.bin": _esp_image(chip_id, 0x400),
+        "partitions.bin": _arduino_table(),
+        "boot_app0.bin": b"\x01\x00\x00\x00" + b"\xff" * 28,
+        "firmware.bin": _esp_image(chip_id, 0x800),
+    }
+    for name, data in parts.items():
+        (directory / name).write_bytes(data)
+    return parts
+
+
+def test_an_fbuild_esp32s3_export_is_merged_to_flash_at_zero(tmp_path):
+    built, out = tmp_path / "release", tmp_path / "out"
+    out.mkdir()
+    parts = _fbuild_parts(built, chip_id=9)
+
+    artifact, note = firmware._fbuild_esp32_export(built, out)
+
+    assert artifact.name == "firmware.merged.bin"
+    assert "0x0" in note
+    image = artifact.read_bytes()
+    assert image[:0x400] == parts["bootloader.bin"]  # S3 bootloader sits at 0x0
+    assert image[0x8000:0x8000 + len(parts["partitions.bin"])] == parts["partitions.bin"]
+    assert image[0xE000:0xE000 + 32] == parts["boot_app0.bin"]
+    assert image[0x10000:] == parts["firmware.bin"]
+    assert set(image[0x400:0x8000]) == {0xFF}  # gaps are erased flash
+
+
+def test_a_classic_esp32_bootloader_goes_at_0x1000(tmp_path):
+    built, out = tmp_path / "release", tmp_path / "out"
+    out.mkdir()
+    parts = _fbuild_parts(built, chip_id=0)
+
+    artifact, _note = firmware._fbuild_esp32_export(built, out)
+
+    image = artifact.read_bytes()
+    assert set(image[:0x1000]) == {0xFF}
+    assert image[0x1000:0x1400] == parts["bootloader.bin"]
+    assert image[0x10000:] == parts["firmware.bin"]
+
+
+def test_an_unknown_chip_exports_the_application_named_for_its_offset(tmp_path):
+    built, out = tmp_path / "release", tmp_path / "out"
+    out.mkdir()
+    parts = _fbuild_parts(built, chip_id=99)
+
+    artifact, note = firmware._fbuild_esp32_export(built, out)
+
+    assert artifact.name == "firmware.app-0x10000.bin"
+    assert artifact.read_bytes() == parts["firmware.bin"]
+    assert "flash it at 0x10000" in note
+    assert firmware._export_name({"name": "Bench"}, artifact) == "Bench.app-0x10000.bin"
+
+
+def test_the_fbuild_export_route_serves_the_merged_image(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
+    monkeypatch.setattr(toolchain, "_engine_for_board", lambda fqbn, ino="": "fbuild")
+    monkeypatch.setattr(toolchain, "_FBUILD_PROJECT_DIR", tmp_path / "project")
+    monkeypatch.setattr(toolchain, "_fbuild_env_for_fqbn", lambda fqbn, flash_mb=None, usb_cdc=False: "esp32_esp32_esp32s3")
+    monkeypatch.setattr(firmware, "_EXPORT_DIR", tmp_path / "exports")
+    release = tmp_path / "project" / ".fbuild" / "build" / "esp32_esp32_esp32s3" / "release"
+
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+        _fbuild_parts(release, chip_id=9)
+        yield "  [size] flash 12%\n"
+        return 0, "compile"
+
+    monkeypatch.setattr(firmware, "_compile_upload_fbuild", fake_compile_upload_fbuild)
+
+    r = client.post("/api/compile-binary", json={
+        "ino": "void setup(){}", "fqbn": "esp32:esp32:esp32s3", "name": "Bench",
+    })
+    marker = _marker(r.text)
+    assert "name=Bench.merged.bin" in marker, r.text
+    artifact_id = marker.split("id=")[1].split(" ")[0]
+    image = client.get(f"/api/compile-binary/{artifact_id}").content
+    assert image[0x10000:] == (release / "firmware.bin").read_bytes()
+    # fbuild's own build directory is left as it was.
+    assert (release / "firmware.bin").is_file()

@@ -127,13 +127,19 @@ shared emission, parser and log-view rules.
 
 - `POST /api/stream/frame` takes the raw bytes of an already framed Adalight
   packet, including its header, checksum and RGB data. It returns 409 if no
-  stream is active. Packet construction lives in
+  stream is active. An empty body is a keepalive and writes nothing; the
+  browser sends one every 5 s while it has no frame to send. A stream that
+  hears nothing for 90 s is closed, and the tab sends `POST /api/stream/stop`
+  as a beacon on `pagehide`. Packet construction lives in
   [`adalight.ts`](../../../src/utils/adalight.ts).
 - `POST /api/upload-show` takes multipart fields `meta` (JSON text), `player`
   (sketch source), and `files` (uploads). `meta.paths[i]` names the SD destination
   for `files[i]`; target, port and optional board settings are also in `meta`.
   The legacy `provisioner` form field is accepted but ignored. The response is
   a text log stream covering the player build/flash and SD transfer.
+- `GET /api/projects` answers with each project file's bytes unchanged. The
+  native dialog routes answer 409 `{ok: false, busy: true, error}` while
+  another dialog is open.
 - Project and pattern persistence, native dialogs, serial monitoring and Art-Net
   use the remaining routes above. Consult their handler and browser caller for
   field validation and operation-specific errors; they do not share a universal

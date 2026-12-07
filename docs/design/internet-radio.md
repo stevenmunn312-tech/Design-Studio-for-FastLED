@@ -163,7 +163,9 @@ helper's CORS headers, asks the station for ICY metadata, strips the metadata
 blocks from the audio, and keeps the last `StreamTitle`, which the preview
 polls from `GET /api/radio/now?url=` every 4 s. It follows one `.m3u` or
 `.pls` playlist, refuses a URL that fails the station rules before fetching
-it, and like every helper route answers only local pages. HTTPS stations are
+it, and like every helper route answers only local pages. The host is
+resolved once, and the relay connects only to the addresses it checked
+(redirects too), so a name that re-resolves elsewhere cannot steer it. HTTPS stations are
 verified here, unlike on the board.
 
 The preview skips a station as the board does: the relay failing, the stream

@@ -15,10 +15,12 @@ import tempfile
 import threading
 import time
 import uuid
+from collections.abc import Hashable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from fastapi import APIRouter, Body
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from subprocess_flags import NO_CONSOLE_WINDOW
 from user_data import default_content_dir, default_data_dir
@@ -221,6 +223,111 @@ def _file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# ── Project file index ───────────────────────────────────────────────────────
+# Every autosave used to parse every project file three times (newer-format
+# check, stale/base guard, stale-copy removal) and every listing parsed and
+# hashed each file and then re-encoded all of them, so one save cost the whole
+# folder. The index keeps, per file, the few fields those checks read. An entry
+# is reused while the file's size, mtime and inode are unchanged (saves), or
+# while its bytes hash the same (listings, which read the bytes anyway), so a
+# save parses only the file it writes and stats the rest. The files on disk are
+# unchanged; the index lives only in memory. Use it under `_project_file_lock`.
+@dataclass(frozen=True)
+class _ProjectHeader:
+    stat_key: tuple[int, int, int]
+    digest: str
+    project_id: object
+    updated_at: object
+    format_version: int
+    is_object: bool
+    listable: bool
+    # No NaN or Infinity: the bytes are valid JSON and can go into a listing
+    # as they are. Python reads those words; a browser's JSON.parse does not.
+    plain_json: bool
+    sort_key: float
+
+
+_project_index: dict[Path, _ProjectHeader] = {}
+
+
+def _stat_key(path: Path) -> tuple[int, int, int]:
+    info = path.stat()
+    return (info.st_mtime_ns, info.st_size, info.st_ino)
+
+
+def _parse_project_bytes(raw: bytes) -> tuple[object, bool]:
+    """(parsed value or None when unreadable, whether it was plain JSON)."""
+    nonstandard: list[str] = []
+
+    def constant(name: str) -> float:
+        nonstandard.append(name)
+        return float(name)
+
+    try:
+        return json.loads(raw.decode("utf-8"), parse_constant=constant), not nonstandard
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None, False
+
+
+def _is_listable_project(data: object) -> bool:
+    if not isinstance(data, dict):
+        return False
+    workspace = data.get("workspace")
+    # The id keys the trust ledger, so it must be hashable (not a list).
+    return bool(data.get("id") and isinstance(data.get("id"), Hashable) and data.get("name")
+                and isinstance(workspace, dict) and isinstance(workspace.get("nodes"), list)
+                and isinstance(workspace.get("edges"), list))
+
+
+def _header_from_bytes(raw: bytes, stat_key: tuple[int, int, int], digest: str | None = None) -> _ProjectHeader:
+    data, plain_json = _parse_project_bytes(raw)
+    is_object = isinstance(data, dict)
+    return _ProjectHeader(
+        stat_key=stat_key,
+        digest=digest or hashlib.sha256(raw).hexdigest(),
+        project_id=data.get("id") if is_object else None,
+        updated_at=data.get("updatedAt") if is_object else None,
+        format_version=_format_version(data),
+        is_object=is_object,
+        listable=_is_listable_project(data),
+        plain_json=plain_json,
+        sort_key=_project_sort_key(data) if is_object else 0,
+    )
+
+
+def _project_header(path: Path) -> _ProjectHeader | None:
+    """The index entry for one project file, read only when it changed."""
+    try:
+        key = _stat_key(path)
+    except OSError:
+        _project_index.pop(path, None)
+        return None
+    cached = _project_index.get(path)
+    if cached is not None and cached.stat_key == key:
+        return cached
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return None
+    header = _header_from_bytes(raw, key)
+    _project_index[path] = header
+    return header
+
+
+def _project_headers() -> list[tuple[Path, _ProjectHeader]]:
+    """Every project file with its index entry, in filename order."""
+    files = _iter_project_files()
+    present = set(files)
+    for gone in [path for path in _project_index if path not in present]:
+        del _project_index[gone]
+    out = []
+    for path in files:
+        header = _project_header(path)
+        if header is not None:
+            out.append((path, header))
+    return out
+
+
 def _projects_written_here() -> dict:
     """Project id to the hash of the file this helper last wrote for it.
 
@@ -240,13 +347,9 @@ def _projects_written_here() -> dict:
     except Exception:
         return {}
     ledger = {}
-    for f in _iter_project_files():
-        try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("id"), str):
-                ledger[data["id"]] = _file_hash(f)
-        except Exception:
-            continue
+    for _path, header in _project_headers():
+        if isinstance(header.project_id, str):
+            ledger[header.project_id] = header.digest
     _save_projects_written_here(ledger)
     return ledger
 
@@ -267,7 +370,8 @@ def _record_project_written(project_id: str, path: Path | None) -> None:
         if ledger.pop(project_id, None) is None:
             return
     else:
-        ledger[project_id] = _file_hash(path)
+        header = _project_header(path)
+        ledger[project_id] = header.digest if header is not None else _file_hash(path)
     _save_projects_written_here(ledger)
 
 
@@ -299,14 +403,14 @@ def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> None:
 
 
 def _remove_project_files_for_id(project_id: str, keep: Path | None = None) -> None:
-    for f in _iter_project_files():
-        if f == keep:
+    for f, header in _project_headers():
+        if f == keep or header.project_id != project_id:
             continue
         try:
-            if json.loads(f.read_text(encoding="utf-8")).get("id") == project_id:
-                f.unlink(missing_ok=True)
-        except Exception:
+            f.unlink(missing_ok=True)
+        except OSError:
             continue
+        _project_index.pop(f, None)
 
 
 def _unique_path(base: str, pattern_id: str) -> Path:
@@ -327,10 +431,8 @@ def _unique_project_path(base: str, project_id: str) -> Path:
     d = _projects_dir()
     candidate = d / f"{base}{_PROJECT_FILE_SUFFIX}"
     if candidate.exists():
-        try:
-            if json.loads(candidate.read_text(encoding="utf-8")).get("id") != project_id:
-                candidate = d / f"{base}-{project_id}{_PROJECT_FILE_SUFFIX}"
-        except Exception:
+        header = _project_header(candidate)
+        if header is None or header.project_id != project_id:
             candidate = d / f"{base}-{project_id}{_PROJECT_FILE_SUFFIX}"
     return candidate
 
@@ -350,6 +452,53 @@ def _ensure_project_file_path(path: Path) -> Path:
     return Path(f"{text}{_PROJECT_FILE_SUFFIX}")
 
 
+# A dialog nobody answers (left open, or lost behind other windows) is closed
+# after this long and reads as cancelled, so it cannot hold the one-dialog
+# guard below for the rest of the session.
+_DIALOG_TIMEOUT_S = 600
+# One native dialog at a time. A second request while one is open answers 409
+# at once instead of queueing behind it (the browser then offers its own file
+# picker), so a dialog stuck behind the browser cannot wedge every later one.
+_dialog_guard = threading.Lock()
+
+# Give a Windows dialog a real topmost owner. Without one, Windows can place
+# this helper-process dialog behind the browser/desktop shell; the API request
+# then waits while the menu action appears to do nothing.
+_WINDOWS_DIALOG_OWNER = (
+    "$owner = New-Object System.Windows.Forms.Form; "
+    "$owner.TopMost = $true; "
+    "$owner.ShowInTaskbar = $false; "
+    "$owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None; "
+    "$owner.Width = 1; $owner.Height = 1; "
+    "$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen; "
+)
+_WINDOWS_DIALOG_SHOW = (
+    "$owner.Show(); $owner.Activate(); "
+    "try { if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.FileName) } } "
+    "finally { $owner.Close(); $owner.Dispose() }"
+)
+
+
+def _run_dialog_process(command: list[str], env: dict[str, str] | None = None) -> str | None:
+    """The path a dialog subprocess printed, or None when cancelled, failed
+    or left unanswered past `_DIALOG_TIMEOUT_S` (the child is killed)."""
+    try:
+        res = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+            timeout=_DIALOG_TIMEOUT_S,
+            creationflags=NO_CONSOLE_WINDOW,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+    if getattr(res, "returncode", 0) not in (0, None):
+        return None
+    return (res.stdout or "").strip() or None
+
+
 def _show_windows_save_dialog(initial_dir: Path, initial_file: str) -> str | None:
     env = {
         **os.environ,
@@ -358,35 +507,16 @@ def _show_windows_save_dialog(initial_dir: Path, initial_file: str) -> str | Non
     }
     script = (
         "Add-Type -AssemblyName System.Windows.Forms; "
-        # Give the dialog a real topmost owner. Without one, Windows can place
-        # this helper-process dialog behind the browser/desktop shell; the API
-        # request then waits forever while the menu action appears to do
-        # nothing.
-        "$owner = New-Object System.Windows.Forms.Form; "
-        "$owner.TopMost = $true; "
-        "$owner.ShowInTaskbar = $false; "
-        "$owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None; "
-        "$owner.Width = 1; $owner.Height = 1; "
-        "$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen; "
-        "$dialog = New-Object System.Windows.Forms.SaveFileDialog; "
+        + _WINDOWS_DIALOG_OWNER
+        + "$dialog = New-Object System.Windows.Forms.SaveFileDialog; "
         "$dialog.InitialDirectory = $env:FLS_DIALOG_INITIAL_DIR; "
         "$dialog.FileName = $env:FLS_DIALOG_FILE_NAME; "
         "$dialog.Filter = 'Design Studio for FastLED Project (*.fastled-project.json)|*.fastled-project.json|All Files (*.*)|*.*'; "
         "$dialog.AddExtension = $true; "
         "$dialog.DefaultExt = 'fastled-project.json'; "
-        "$owner.Show(); $owner.Activate(); "
-        "try { if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.FileName) } } "
-        "finally { $owner.Close(); $owner.Dispose() }"
+        + _WINDOWS_DIALOG_SHOW
     )
-    res = subprocess.run(
-        ["powershell", "-NoProfile", "-STA", "-Command", script],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-        creationflags=NO_CONSOLE_WINDOW,
-    )
-    return (res.stdout or "").strip() or None
+    return _run_dialog_process(["powershell", "-NoProfile", "-STA", "-Command", script], env)
 
 
 def _show_windows_open_dialog(initial_dir: Path) -> str | None:
@@ -396,21 +526,56 @@ def _show_windows_open_dialog(initial_dir: Path) -> str | None:
     }
     script = (
         "Add-Type -AssemblyName System.Windows.Forms; "
-        "$dialog = New-Object System.Windows.Forms.OpenFileDialog; "
+        + _WINDOWS_DIALOG_OWNER
+        + "$dialog = New-Object System.Windows.Forms.OpenFileDialog; "
         "$dialog.InitialDirectory = $env:FLS_DIALOG_INITIAL_DIR; "
         "$dialog.Filter = 'Design Studio for FastLED Project (*.json)|*.json|All Files (*.*)|*.*'; "
         "$dialog.Multiselect = $false; "
-        "if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.FileName) }"
+        + _WINDOWS_DIALOG_SHOW
     )
-    res = subprocess.run(
-        ["powershell", "-NoProfile", "-STA", "-Command", script],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-        creationflags=NO_CONSOLE_WINDOW,
-    )
-    return (res.stdout or "").strip() or None
+    return _run_dialog_process(["powershell", "-NoProfile", "-STA", "-Command", script], env)
+
+
+# macOS: Tk must run on the process's main thread there, and FastAPI runs a
+# sync route on a worker thread, so a Tk dialog would abort the helper. The
+# dialogs come from AppleScript in a child process instead. Paths and names
+# travel as `argv`, never spliced into the script. `activate` brings the
+# dialog in front of the browser; `choose file` needs no Automation consent.
+_MAC_OPEN_SCRIPT = (
+    "on run argv",
+    "try",
+    "activate",
+    "end try",
+    'set chosen to choose file with prompt "Open Project" default location (POSIX file (item 1 of argv))',
+    "return POSIX path of chosen",
+    "end run",
+)
+_MAC_SAVE_SCRIPT = (
+    "on run argv",
+    "try",
+    "activate",
+    "end try",
+    'set chosen to choose file name with prompt "Save Project" default name (item 2 of argv)'
+    " default location (POSIX file (item 1 of argv))",
+    "return POSIX path of chosen",
+    "end run",
+)
+
+
+def _osascript_command(lines: tuple[str, ...], *args: str) -> list[str]:
+    command = ["/usr/bin/osascript"]
+    for line in lines:
+        command += ["-e", line]
+    return command + list(args)
+
+
+def _show_mac_open_dialog(initial_dir: Path) -> str | None:
+    # Cancel exits 1 ("User canceled", -128), which reads as None.
+    return _run_dialog_process(_osascript_command(_MAC_OPEN_SCRIPT, str(initial_dir)))
+
+
+def _show_mac_save_dialog(initial_dir: Path, initial_file: str) -> str | None:
+    return _run_dialog_process(_osascript_command(_MAC_SAVE_SCRIPT, str(initial_dir), initial_file))
 
 
 def _show_tk_save_dialog(initial_dir: Path, initial_file: str) -> str | None:
@@ -464,12 +629,17 @@ def _show_tk_open_dialog(initial_dir: Path) -> str | None:
 
 def _show_project_save_dialog(initial_file: str) -> Path | None:
     initial_dir = _projects_dir()
+    system = platform.system()
     try:
-        if platform.system() == "Windows":
+        if system == "Windows":
             chosen = _show_windows_save_dialog(initial_dir, initial_file)
+        elif system == "Darwin":
+            chosen = _show_mac_save_dialog(initial_dir, initial_file)
         else:
             chosen = _show_tk_save_dialog(initial_dir, initial_file)
     except Exception:
+        if system == "Darwin":
+            return None  # never Tk off the main thread on macOS
         try:
             chosen = _show_tk_save_dialog(initial_dir, initial_file)
         except Exception:
@@ -479,17 +649,30 @@ def _show_project_save_dialog(initial_file: str) -> Path | None:
 
 def _show_project_open_dialog() -> Path | None:
     initial_dir = _projects_dir()
+    system = platform.system()
     try:
-        if platform.system() == "Windows":
+        if system == "Windows":
             chosen = _show_windows_open_dialog(initial_dir)
+        elif system == "Darwin":
+            chosen = _show_mac_open_dialog(initial_dir)
         else:
             chosen = _show_tk_open_dialog(initial_dir)
     except Exception:
+        if system == "Darwin":
+            return None
         try:
             chosen = _show_tk_open_dialog(initial_dir)
         except Exception:
             return None
     return Path(chosen) if chosen else None
+
+
+def _dialog_busy() -> JSONResponse:
+    return JSONResponse(
+        {"ok": False, "busy": True,
+         "error": "A file dialog is already open. It may be behind the browser window."},
+        status_code=409,
+    )
 
 
 @router.get("/api/patterns")
@@ -674,25 +857,53 @@ def reveal_patterns_folder():
 
 @router.get("/api/projects")
 def list_projects():
-    """Every saved project on disk, newest first."""
+    """Every saved project on disk, newest first.
+
+    Each file's bytes go into the reply as they are, so an unchanged project
+    is read and hashed but never parsed or re-encoded. Only a file this helper
+    did not write is parsed, to clear its `trusted` flag. A file holding NaN
+    or Infinity is left out: the browser could not read the whole listing.
+    """
     with _project_file_lock:
-        out = []
         written_here = _projects_written_here()
-        for f in _iter_project_files():
+        files = _iter_project_files()
+        present = set(files)
+        for gone in [path for path in _project_index if path not in present]:
+            del _project_index[gone]
+        entries: list[tuple[_ProjectHeader, bytes]] = []
+        for f in files:
             try:
-                data = json.loads(f.read_text(encoding="utf-8"))
-                workspace = data.get("workspace")
-                if (isinstance(data, dict) and data.get("id") and data.get("name")
-                        and isinstance(workspace, dict) and isinstance(workspace.get("nodes"), list)
-                        and isinstance(workspace.get("edges"), list)):
-                    # A file this helper did not write cannot vouch for itself.
-                    if written_here.get(data["id"]) != _file_hash(f):
-                        workspace["trusted"] = False
-                    out.append(data)
-            except Exception:
+                key = _stat_key(f)
+                raw = f.read_bytes()
+            except OSError:
                 continue
-        out.sort(key=_project_sort_key, reverse=True)
-        return {"ok": True, "dir": str(_PROJECTS_DIR), "projects": out}
+            digest = hashlib.sha256(raw).hexdigest()
+            header = _project_index.get(f)
+            if header is None or header.digest != digest:
+                header = _header_from_bytes(raw, key, digest)
+            elif header.stat_key != key:
+                header = replace(header, stat_key=key)
+            _project_index[f] = header
+            if header.listable and header.plain_json:
+                entries.append((header, raw))
+        entries.sort(key=lambda entry: entry[0].sort_key, reverse=True)
+        parts: list[bytes] = []
+        for header, raw in entries:
+            # A file this helper did not write cannot vouch for itself.
+            if written_here.get(header.project_id) == header.digest:
+                parts.append(raw)
+                continue
+            data = json.loads(raw.decode("utf-8"))
+            data["workspace"]["trusted"] = False
+            try:
+                parts.append(json.dumps(data, allow_nan=False).encode("utf-8"))
+            except ValueError:
+                continue  # a number too large for a float reads as Infinity
+        body = b"".join([
+            b'{"ok":true,"dir":', json.dumps(str(_PROJECTS_DIR)).encode("utf-8"),
+            b',"projects":[', b",".join(parts), b"]}",
+        ])
+        return Response(content=body, media_type="application/json")
 
 
 def _project_sort_key(project: dict) -> float:
@@ -717,34 +928,36 @@ def save_project(project: dict = Body(...)):
     # `diskBase`). Bookkeeping for this check only, never written to the file.
     base = project.pop("baseUpdatedAt", None)
     with _project_file_lock:
-        newer = _newer_file_for_id(_iter_project_files(), pid, project)
-        if newer:
-            return {"ok": False, "newerFormat": True, "file": newer.name}
+        # The index re-reads only files that changed since it last saw them,
+        # so these checks parse no other project's body (see `_project_index`).
+        headers = _project_headers()
+        incoming_version = _format_version(project)
+        for existing_path, existing in headers:
+            # An older app loaded the file without the parts it does not know,
+            # so its save would drop them.
+            if (existing.is_object and existing.project_id == pid
+                    and existing.format_version > incoming_version):
+                return {"ok": False, "newerFormat": True, "file": existing_path.name}
         # Autosave, explicit Save and pagehide can arrive out of order. Never
         # let an older snapshot replace the newer workspace already on disk.
         # Both sides go through `_timestamp` so a hand-edited file with a
         # null or string `updatedAt` compares as 0 instead of raising a
         # TypeError that used to be swallowed and let the older save through.
-        for existing_path in _iter_project_files():
-            try:
-                existing = json.loads(existing_path.read_text(encoding="utf-8"))
-                if (existing.get("id") == pid
-                        and _timestamp(existing.get("updatedAt")) > _timestamp(project.get("updatedAt"))):
-                    return {"ok": True, "file": existing_path.name}
-                # Newer by its clock, but edited from an older save than the
-                # file now holds: another tab saved since, or the sender's copy
-                # fell behind while the helper was away. Writing it would
-                # throw that save away, so refuse and let the browser keep both.
-                # A save naming no base is refused too: its copy never came
-                # from this file, so its clock proves nothing. That was the
-                # 2026-10-30 Music Player 3 loss, a browser copy too old to
-                # carry a base, stamped newer by an automatic edit.
-                if (existing.get("id") == pid
-                        and (not isinstance(base, (int, float))
-                             or _timestamp(existing.get("updatedAt")) > base)):
-                    return {"ok": False, "conflict": True, "file": existing_path.name}
-            except (OSError, ValueError, TypeError, AttributeError):
+        for existing_path, existing in headers:
+            if existing.project_id != pid:
                 continue
+            if _timestamp(existing.updated_at) > _timestamp(project.get("updatedAt")):
+                return {"ok": True, "file": existing_path.name}
+            # Newer by its clock, but edited from an older save than the
+            # file now holds: another tab saved since, or the sender's copy
+            # fell behind while the helper was away. Writing it would
+            # throw that save away, so refuse and let the browser keep both.
+            # A save naming no base is refused too: its copy never came
+            # from this file, so its clock proves nothing. That was the
+            # 2026-10-30 Music Player 3 loss, a browser copy too old to
+            # carry a base, stamped newer by an automatic edit.
+            if not isinstance(base, (int, float)) or _timestamp(existing.updated_at) > base:
+                return {"ok": False, "conflict": True, "file": existing_path.name}
         path = _unique_project_path(_sanitize_filename(name), pid)
         if _projects_dir().resolve() not in path.resolve().parents:
             return JSONResponse({"ok": False, "error": "invalid project name"}, status_code=400)
@@ -760,7 +973,12 @@ def save_project(project: dict = Body(...)):
 @router.post("/api/projects/dialog/open")
 def open_project_dialog():
     """Open a native OS file dialog and return the chosen project's raw JSON."""
-    path = _show_project_open_dialog()
+    if not _dialog_guard.acquire(blocking=False):
+        return _dialog_busy()
+    try:
+        path = _show_project_open_dialog()
+    finally:
+        _dialog_guard.release()
     if not path:
         return {"ok": False, "canceled": True}
     try:
@@ -784,7 +1002,12 @@ def save_project_dialog(project: dict = Body(...)):
         return JSONResponse({"ok": False, "error": timestamp_error}, status_code=400)
 
     initial_file = f"{_sanitize_filename(name)}{_PROJECT_FILE_SUFFIX}"
-    path = _show_project_save_dialog(initial_file)
+    if not _dialog_guard.acquire(blocking=False):
+        return _dialog_busy()
+    try:
+        path = _show_project_save_dialog(initial_file)
+    finally:
+        _dialog_guard.release()
     if not path:
         return {"ok": False, "canceled": True}
     path = _ensure_project_file_path(path)

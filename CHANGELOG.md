@@ -93,6 +93,30 @@ share link, migrating it where a shape has changed.
   arrow keys. Context menus stay on screen, take the keyboard, and open from
   the Menu key or Shift+F10. A node that fails to draw shows an error in its
   own box instead of blanking the canvas.
+- Cancel now stops a build still waiting behind another, and the card
+  transfer of a show upload. If the helper has stopped answering, Cancel
+  frees the app after 10 seconds instead of leaving it busy. Outside Windows,
+  Cancel also stops the tools a build started.
+- A helper that stops answering shows as offline instead of as a board that
+  was unplugged, and Studio notices when it comes back, without a reload.
+- A build that starts while another runs no longer rebuilds FastLED from
+  scratch. A quiet but running build no longer loses its turn to the next
+  one; only an abandoned build is stopped and replaced.
+- Export Binary on the fbuild engine now saves a whole ESP32 image to flash
+  at 0x0, as arduino-cli does, instead of the app part alone with no offset
+  named.
+- Closing or reloading a tab that streams to a board frees the board's port
+  at once; a crashed tab frees it after 90 seconds.
+- Only one native file dialog opens at a time, and Open Project File says
+  when another is still open. On Windows the Open dialog comes to the front
+  as Save does; on macOS the dialogs no longer run off the main thread.
+- Autosave and the Projects list no longer read every project file each
+  time.
+- The parts library rebuilds its trusted signing keys from the signed
+  indexes each time, so nothing written into its browser cache can add a key.
+- On macOS, Copy to SD card offers only removable drives. Internet radio
+  connects only to the station address it checked. The helper no longer
+  starts both build tools to answer every status check.
 
 ## [1.1.0] - 2026-12-05
 

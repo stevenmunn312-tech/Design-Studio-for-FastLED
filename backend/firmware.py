@@ -22,6 +22,7 @@ from fastapi import APIRouter, Body, File, Form, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 import streaming
+import tool_versions
 import toolchain
 from subprocess_flags import NO_CONSOLE_WINDOW
 
@@ -250,29 +251,58 @@ def _wait_for_build_lock(label):
     The UI derives its status from this stream, so a build queued behind
     another one used to produce no output at all for up to the timeout: the
     Upload button sat on "Starting…" for three minutes with nothing to
-    distinguish queued from compiling from wedged."""
+    distinguish queued from compiling from wedged.
+
+    Cancel reaches a queued build too: the wait stops as soon as this run is
+    cancelled (`_cancel_active_build` wakes the lock), says so, and returns
+    None; `_lock_refusal` then reports a cancel rather than a busy refusal."""
     lock = toolchain._fbuild_build_lock
-    token = lock.acquire(0, toolchain._FBUILD_LOCK_STALE_S)
-    if token is None:
+    run = getattr(toolchain._build_context, "run", None)
+
+    def cancelled() -> bool:
+        return bool(run is not None and run.cancelled)
+
+    token = lock.acquire(0, toolchain._FBUILD_LOCK_STALE_S, should_stop=cancelled)
+    if token is None and not cancelled():
         waited = 0.0
         yield ("\n  [waiting] another build is running — "
                "queued behind it, nothing is wrong\n")
-        while token is None and waited < toolchain._FBUILD_LOCK_TIMEOUT_S:
+        while token is None and waited < toolchain._FBUILD_LOCK_TIMEOUT_S and not cancelled():
             step = min(toolchain._FBUILD_LOCK_POLL_S, toolchain._FBUILD_LOCK_TIMEOUT_S - waited)
-            token = lock.acquire(step, toolchain._FBUILD_LOCK_STALE_S)
+            token = lock.acquire(step, toolchain._FBUILD_LOCK_STALE_S, should_stop=cancelled)
             waited += step
-            if token is None and waited < toolchain._FBUILD_LOCK_TIMEOUT_S:
+            if token is None and waited < toolchain._FBUILD_LOCK_TIMEOUT_S and not cancelled():
                 yield f"  [waiting] still queued ({int(waited)}s of {int(toolchain._FBUILD_LOCK_TIMEOUT_S)}s)…\n"
-    if token is None:
+    if token is None and cancelled():
+        yield "\n*** CANCELLED *** Stopped at your request, while queued. Nothing was built.\n"
+    elif token is None:
         yield (
             f"\n=== ✗ {label}: another build is still running (waited "
             f"{toolchain._FBUILD_LOCK_TIMEOUT_S}s) ===\n"
             "  Builds run one at a time because they share the build caches.\n"
             "  Nothing was compiled or sent to the board — your sketch is fine.\n"
-            "  Wait for the other build to finish and try again; if it never\n"
-            f"  does, it is treated as abandoned after {toolchain._FBUILD_LOCK_STALE_S}s and\n"
-            "  the next attempt takes over automatically.\n"
+            "  Wait for the other build to finish and try again, or cancel it.\n"
+            "  A build whose window was closed mid-run is treated as abandoned\n"
+            f"  after {toolchain._FBUILD_LOCK_STALE_S}s and the next attempt takes over.\n"
         )
+    return token
+
+
+def _lock_refusal() -> tuple[int, str]:
+    """The (rc, phase) for a build that never got the build lock: cancelled
+    while queued, or `busy` after the wait timed out."""
+    if toolchain._build_was_cancelled():
+        return toolchain._BUILD_CANCELLED, "compile"
+    return -1, "busy"
+
+
+def _take_held_build_token() -> int | None:
+    """The build lock token this run took before its compile generator began
+    (`_compile_upload_in_workspace`), now owned by the caller, or None."""
+    run = getattr(toolchain._build_context, "run", None)
+    if run is None:
+        return None
+    token, run.held_build_token = run.held_build_token, None
     return token
 
 
@@ -423,9 +453,11 @@ def _compile_upload(
         yield "  Reusing compiled firmware — skipping compilation.\n"
     else:
         _compiled_uploads.pop(build_key, None)
-        token = yield from _wait_for_build_lock(label)
+        token = _take_held_build_token()
         if token is None:
-            return -1, "busy"
+            token = yield from _wait_for_build_lock(label)
+            if token is None:
+                return _lock_refusal()
         try:
             rc = yield from _arduino_compile(label, sketch_dir, fqbn, output_dir)
         finally:
@@ -442,6 +474,45 @@ def _compile_upload(
     with _flashing():   # keeps `board list` off the port — see serial_ports()
         rc = yield from toolchain._run_phase(f"{label} · upload", toolchain._ARDUINO_BASE + ["upload", "-v", "-p", port, "--fqbn", fqbn, str(sketch_dir)])
     return rc, "upload"
+
+
+@toolchain._with_build_run
+def _compile_upload_in_workspace(
+    label: str, workspace: str, ino: str, fqbn: str, port: str,
+    files: dict[str, str] | None = None, **options,
+):
+    """`_compile_upload` from the reused `<workspace>` sketch directory, with
+    the locks taken in the order that keeps its build cache warm: the build
+    lock first, then the directory.
+
+    The other order made every overlapping build cold. A capacity check that
+    arrived while an upload compiled found the directory taken, fell back to a
+    private temp directory, and only then queued for the build lock, so after
+    waiting out the upload it rebuilt all of FastLED from nothing. Queued for
+    the build lock first, it claims the directory once the upload's compile is
+    done. Two builds still never share a directory: `_sketch_workspace` falls
+    back to a temp directory if the directory is still held, which now happens
+    only while the previous build flashes the board.
+
+    The token taken here passes to `_compile_upload` on the run
+    (`_take_held_build_token`), which releases it after compiling as before,
+    so a check can compile while the board flashes. `options` are
+    `_compile_upload`'s keyword arguments. Same (rc, phase) contract."""
+    token = None
+    if toolchain._ARDUINO_CLI and not options.get("reuse_compiled"):
+        token = yield from _wait_for_build_lock(label)
+        if token is None:
+            return _lock_refusal()
+    run = toolchain._build_context.run
+    run.held_build_token = token
+    try:
+        with _sketch_workspace(workspace, ino, **_files_kw(files or {})) as sketch_dir:
+            return (yield from _compile_upload(label, sketch_dir, fqbn, port, **options))
+    finally:
+        run.held_build_token = None
+        if token is not None:
+            # Token-checked: a no-op once `_compile_upload` has released it.
+            toolchain._fbuild_build_lock.release(token)
 
 
 # fbuild prints its size report as e.g. "Flash: 4.45KB / 31.50KB (14.1%)" and
@@ -810,7 +881,7 @@ def _compile_upload_fbuild(
         return -1, "compile"
     token = yield from _wait_for_build_lock(label)
     if token is None:
-        return -1, "busy"
+        return _lock_refusal()
     # True while fbuild's daemon may still be working for this run: a cancel or
     # a dropped stream kills only the `fbuild` client, and the long-lived
     # daemon is not its child. Measured 2026-11-20: 32 compilers still running
@@ -978,8 +1049,9 @@ def _compile_upload_fbuild(
         return rc, "upload"
     finally:
         # Before the release: the next build must not rewrite main.ino under
-        # a daemon still building the old one.
-        if daemon_job:
+        # a daemon still building the old one. Not once the lock was reclaimed
+        # from this run, though: the daemon is then the new holder's.
+        if daemon_job and toolchain._fbuild_build_lock.holds(token):
             toolchain._stop_fbuild_daemon()
         toolchain._fbuild_build_lock.release(token)
 
@@ -1010,11 +1082,49 @@ def _upload_result_lines(rc, phase, port):
                "(hold BOOT, tap RST) and retry.\n")
 
 
+# `_serial_send`'s result when Cancel stopped it: it has already said so, and
+# the transfer did not fail.
+_TRANSFER_CANCELLED = "cancelled"
+
+
+class _TransferCancelled(Exception):
+    """Raised inside `_serial_send` when Cancel cut a serial read short."""
+
+
+_TRANSFER_CANCELLED_LINE = ("\n*** CANCELLED *** Stopped at your request. The player is flashed; "
+                            "upload again to finish writing the card.\n")
+
+
+def _interrupt_serial(ser) -> None:
+    """Unblock a read or write in progress on `ser` from another thread, so a
+    cancelled transfer stops now instead of at its 20-second ack timeout."""
+    for name in ("cancel_read", "cancel_write"):
+        method = getattr(ser, name, None)
+        if method is not None:
+            try:
+                method()
+            except Exception:  # noqa: BLE001 — the cancelled flag still stops the loop
+                pass
+
+
+@toolchain._with_build_run
 def _serial_send(port, payloads):
     """Host side of the file-transfer protocol: PING -> READY, then PUT each file
     in CHUNK blocks with a per-block ack. Yields progress lines; returns True on
-    ok. The device end is the player sketch (it carries the receiver itself);
-    the standalone provisioner speaks the same protocol."""
+    ok, False on failure, or `_TRANSFER_CANCELLED`. The device end is the player
+    sketch (it carries the receiver itself); the standalone provisioner speaks
+    the same protocol.
+
+    A build run of its own, so the upload's Cancel (`/api/build/cancel`)
+    reaches a transfer that can hold the port for minutes after the player
+    build's run has ended. Cancel interrupts a blocked read (`on_cancel`) and
+    every loop checks the flag; the player drops a cut-off block after its
+    own 3 s block timeout."""
+    run = toolchain._build_context.run
+
+    def cancelled() -> bool:
+        return run.cancelled
+
     try:
         import serial  # pyserial — lazy so the module still loads without it
     except ImportError:
@@ -1023,9 +1133,15 @@ def _serial_send(port, payloads):
 
     yield f"\n=== Transfer to SD ({len(payloads)} file(s)) ===\n"
     time.sleep(2.0)  # let the board reboot into the freshly-flashed player
+    if cancelled():
+        yield _TRANSFER_CANCELLED_LINE
+        return _TRANSFER_CANCELLED
 
     ser = None
     for _ in range(5):
+        if cancelled():
+            yield _TRANSFER_CANCELLED_LINE
+            return _TRANSFER_CANCELLED
         candidate = None
         try:
             # A block ack (below) can take much longer than typical serial I/O:
@@ -1062,9 +1178,17 @@ def _serial_send(port, payloads):
         return False
 
     def line():
-        return ser.readline().decode(errors="replace").strip()
+        text = ser.readline().decode(errors="replace").strip()
+        if cancelled():
+            # Cancel interrupted this read, or arrived while it waited: what it
+            # returned is not the board's answer.
+            raise _TransferCancelled
+        return text
 
+    run.on_cancel = lambda: _interrupt_serial(ser)
     try:
+        if cancelled():
+            raise _TransferCancelled
         # Read the boot greeting before anything resets the input buffer.
         #
         # A board that cannot mount the card prints "ERR sd-mount-failed" and
@@ -1186,7 +1310,18 @@ def _serial_send(port, payloads):
         line()
         yield "  SD transfer complete.\n"
         return True
+    except _TransferCancelled:
+        yield _TRANSFER_CANCELLED_LINE
+        return _TRANSFER_CANCELLED
+    except Exception:
+        # An interrupted write can surface as a serial error; after a cancel
+        # that is the cancel, not a fault.
+        if cancelled():
+            yield _TRANSFER_CANCELLED_LINE
+            return _TRANSFER_CANCELLED
+        raise
     finally:
+        run.on_cancel = None
         ser.close()
 
 
@@ -1254,20 +1389,9 @@ def health():
     """Liveness + which build engine is active + arduino-cli availability (so
     the UI can show status). `arduinoCli`/`version` are kept as-is even when
     fbuild is the active engine, since older frontend builds only read those."""
-    version = None
-    if toolchain._ARDUINO_CLI:
-        try:
-            proc = subprocess.run([toolchain._ARDUINO_CLI, "version"], capture_output=True, text=True, timeout=15, creationflags=NO_CONSOLE_WINDOW)
-            version = (proc.stdout or "").strip() or None
-        except Exception:
-            version = None
-    fbuild_version = None
-    if toolchain._FBUILD_BIN:
-        try:
-            proc = subprocess.run([toolchain._FBUILD_BIN, "--version"], capture_output=True, text=True, timeout=15, creationflags=NO_CONSOLE_WINDOW)
-            fbuild_version = (proc.stdout or "").strip() or None
-        except Exception:
-            fbuild_version = None
+    # Cached per executable (`tool_versions`): every open tab polls this.
+    version = tool_versions.tool_version(toolchain._ARDUINO_CLI, ["version"])
+    fbuild_version = tool_versions.tool_version(toolchain._FBUILD_BIN, ["--version"])
     return {
         "ok": True,
         "arduinoCli": bool(toolchain._ARDUINO_CLI),
@@ -1685,11 +1809,10 @@ def upload(payload: dict = Body(...)):
 
     def stream():
         yield from _engine_switch_lines(fqbn, ino)
-        with _sketch_workspace(toolchain.SKETCH, ino, **_files_kw(files)) as sketch_dir:
-            rc, phase = yield from _compile_upload(
-                "Sketch", sketch_dir, fqbn, port, usb_cdc=usb_cdc,
-                flash_mb=flash_mb, **retry_options)
-            yield from _upload_result_lines(rc, phase, port)
+        rc, phase = yield from _compile_upload_in_workspace(
+            "Sketch", toolchain.SKETCH, ino, fqbn, port, files, usb_cdc=usb_cdc,
+            flash_mb=flash_mb, **retry_options)
+        yield from _upload_result_lines(rc, phase, port)
 
     return StreamingResponse(stream(), media_type="text/plain")
 
@@ -1764,11 +1887,10 @@ def compile_check(payload: dict = Body(...)):
     else:
         flash_mb = toolchain._flash_mb_from(payload)
         usb_cdc = toolchain._usb_cdc_from(payload)
-        with _sketch_workspace(workspace, ino, **_files_kw(files)) as sketch_dir:
-            lines, (rc, phase) = _drain_compile(_compile_upload(
-                "Capacity check", sketch_dir, fqbn, "", usb_cdc=usb_cdc,
-                flash_mb=flash_mb))
-            sizes = _size_bytes_report(lines)
+        lines, (rc, phase) = _drain_compile(_compile_upload_in_workspace(
+            "Capacity check", workspace, ino, fqbn, "", files, usb_cdc=usb_cdc,
+            flash_mb=flash_mb))
+        sizes = _size_bytes_report(lines)
 
     ok = rc == 0
     # Nothing was compiled: the request waited out `_FBUILD_LOCK_TIMEOUT_S`
@@ -1831,7 +1953,8 @@ _EXPORT_KEEP = 3
 # flashes at offset 0 with nothing else needed, which is why it wins over the
 # application image beside it: that one wants 0x10000 plus a bootloader and
 # partition table already on the board. `firmware.bin` is fbuild's name for the
-# application image; the bare `*.bin`/`*.hex` entries are the last resort for a
+# application image (an ESP32 one is merged first, `_fbuild_esp32_export`, so
+# it never reaches this list alone); the bare `*.bin`/`*.hex` entries are the last resort for a
 # toolchain that names its output something else entirely.
 _EXPORT_PREFERENCE = (
     "*.merged.bin",
@@ -1876,6 +1999,116 @@ def _export_artifact(build_dir: Path) -> Path | None:
         if matches:
             return matches[0]
     return None
+
+
+# fbuild leaves an ESP32 build's parts side by side (`bootloader.bin`,
+# `partitions.bin`, `boot_app0.bin`, and the application as `firmware.bin`) and
+# merges nothing, where arduino-cli's ESP32 core writes `.merged.bin`. Handed
+# out alone, `firmware.bin` flashed at 0x0 overwrites the bootloader and the
+# board never boots. The helper merges the parts itself, the way esptool's
+# merge_bin does (each at its offset, gaps 0xFF), so both engines export one
+# image that flashes at 0x0.
+#
+# The bootloader's offset is fixed per chip, and its image header names the chip
+# (`chip_id`, bytes 12-13). Only chips whose offset is known are merged; any
+# other keeps the application image, named with the offset it needs.
+_ESP_IMAGE_MAGIC = 0xE9
+_ESP32_BOOTLOADER_OFFSET_BY_CHIP_ID: dict[int, int] = {
+    0: 0x1000,   # ESP32
+    2: 0x1000,   # ESP32-S2
+    5: 0x0,      # ESP32-C3
+    9: 0x0,      # ESP32-S3
+    12: 0x0,     # ESP32-C2
+    13: 0x0,     # ESP32-C6
+    16: 0x0,     # ESP32-H2
+}
+# Arduino-ESP32's partition table offset (CONFIG_PARTITION_TABLE_OFFSET), which
+# every fbuild ESP32 environment uses.
+_ESP32_PARTITION_TABLE_OFFSET = 0x8000
+_ESP32_PARTITION_MAGIC = b"\xaa\x50"
+_ESP32_PARTITION_ENTRY = 32
+_ESP32_DEFAULT_APP_OFFSET = 0x10000
+
+
+def _esp32_bootloader_offset(bootloader: bytes) -> int | None:
+    """Where this bootloader image flashes, from the chip its header names."""
+    if len(bootloader) < 16 or bootloader[0] != _ESP_IMAGE_MAGIC:
+        return None
+    chip_id = int.from_bytes(bootloader[12:14], "little")
+    return _ESP32_BOOTLOADER_OFFSET_BY_CHIP_ID.get(chip_id)
+
+
+def _esp32_partition_offsets(table: bytes) -> tuple[int | None, int | None]:
+    """(otadata offset, offset of the application the bootloader starts) from
+    a binary partition table: `ota_0` when the table has OTA slots, else the
+    factory partition."""
+    otadata = factory = ota_0 = None
+    for start in range(0, len(table) - _ESP32_PARTITION_ENTRY + 1, _ESP32_PARTITION_ENTRY):
+        entry = table[start:start + _ESP32_PARTITION_ENTRY]
+        if entry[:2] != _ESP32_PARTITION_MAGIC:
+            break  # 0xEBEB is the table's MD5 entry, 0xFFFF its end
+        kind, subtype = entry[2], entry[3]
+        offset = int.from_bytes(entry[4:8], "little")
+        if kind == 1 and subtype == 0x00:
+            otadata = offset
+        elif kind == 0 and subtype == 0x00:
+            factory = offset
+        elif kind == 0 and subtype == 0x10:
+            ota_0 = offset
+    if ota_0 is not None and (otadata is not None or factory is None):
+        return otadata, ota_0
+    return otadata, factory
+
+
+def _merge_flash_image(parts: list[tuple[int, bytes]]) -> bytes:
+    """One image to flash at 0x0: each part at its offset, gaps 0xFF (erased
+    flash), as `esptool merge_bin` writes it. Overlapping parts raise."""
+    image = bytearray()
+    for offset, data in sorted(parts, key=lambda part: part[0]):
+        if offset < len(image):
+            raise ValueError(f"flash image parts overlap at 0x{offset:x}")
+        image.extend(b"\xff" * (offset - len(image)))
+        image.extend(data)
+    return bytes(image)
+
+
+def _fbuild_esp32_export(build_dir: Path, out_dir: Path) -> tuple[Path, str] | None:
+    """Write the file to export for an fbuild ESP32 build into `out_dir`:
+    the merged image when every part is there and understood, otherwise the
+    application image named for its offset. Returns (path, log line), or None
+    when the build left no application image."""
+    app_path = build_dir / "firmware.bin"
+    if not app_path.is_file():
+        return None
+    app = app_path.read_bytes()
+    app_offset = None
+    try:
+        bootloader = (build_dir / "bootloader.bin").read_bytes()
+        table = (build_dir / "partitions.bin").read_bytes()
+    except OSError:
+        bootloader = table = None
+    if bootloader is not None and table is not None:
+        boot_offset = _esp32_bootloader_offset(bootloader)
+        otadata, app_offset = _esp32_partition_offsets(table)
+        if boot_offset is not None and app_offset is not None:
+            parts = [(boot_offset, bootloader), (_ESP32_PARTITION_TABLE_OFFSET, table), (app_offset, app)]
+            boot_app0 = build_dir / "boot_app0.bin"
+            if otadata is not None and boot_app0.is_file():
+                parts.append((otadata, boot_app0.read_bytes()))
+            try:
+                merged = _merge_flash_image(parts)
+            except ValueError:
+                merged = None
+            if merged is not None:
+                target = out_dir / "firmware.merged.bin"
+                target.write_bytes(merged)
+                return target, ("  Merged the bootloader, partition table and application into "
+                                "one image: flash it at 0x0.\n")
+    offset = app_offset if app_offset is not None else _ESP32_DEFAULT_APP_OFFSET
+    target = out_dir / f"firmware.app-0x{offset:x}.bin"
+    shutil.copy2(app_path, target)
+    return target, (f"  This is the application image only: flash it at 0x{offset:x}, over a "
+                    "bootloader and partition table already on the board.\n")
 
 
 def _export_name(payload: dict, artifact: Path) -> str:
@@ -1941,12 +2174,16 @@ def compile_binary(payload: dict = Body(...)):
                     toolchain._FBUILD_PROJECT_DIR / ".fbuild" / "build" / env / "release"
                     if env else None
                 )
+                if rc == 0 and env and env.startswith("esp32_") and built is not None and built.is_dir():
+                    exported = _fbuild_esp32_export(built, out_dir)
+                    if exported is not None:
+                        yield exported[1]
+                        built = out_dir
             else:
                 yield from _engine_switch_lines(fqbn, ino)
-                with _sketch_workspace(toolchain.SKETCH, ino, **_files_kw(files)) as sketch_dir:
-                    rc, _phase = yield from _compile_upload(
-                        "Export binary", sketch_dir, fqbn, "", output_dir=out_dir,
-                        usb_cdc=usb_cdc, flash_mb=flash_mb)
+                rc, _phase = yield from _compile_upload_in_workspace(
+                    "Export binary", workspace, ino, fqbn, "", files, output_dir=out_dir,
+                    usb_cdc=usb_cdc, flash_mb=flash_mb)
                 built = out_dir
             if rc != 0:
                 yield f"\n{_EXPORT_MARKER} failed\n"
@@ -2059,10 +2296,10 @@ async def upload_show(
         if engine == "fbuild":
             return (yield from _compile_upload_fbuild(label, ino, fqbn, use_port, flash_mb, usb_cdc))
         yield from _engine_switch_lines(fqbn, ino)
-        with _sketch_workspace(PLAYER_SKETCH if label == "Player" else label.split()[0].lower(), ino) as sketch_dir:
-            return (yield from _compile_upload(
-                label, sketch_dir, fqbn, use_port, usb_cdc=usb_cdc,
-                flash_mb=flash_mb))
+        workspace = PLAYER_SKETCH if label == "Player" else label.split()[0].lower()
+        return (yield from _compile_upload_in_workspace(
+            label, workspace, ino, fqbn, use_port, usb_cdc=usb_cdc,
+            flash_mb=flash_mb))
 
     def stream():
         if not port:
@@ -2106,6 +2343,8 @@ async def upload_show(
         # `board list` off it for the whole time — not just during esptool.
         with _flashing():
             ok = yield from _serial_send(port, payloads)
+        if ok == _TRANSFER_CANCELLED:
+            return  # said so already; the transfer did not fail
         if not ok:
             yield ("\n*** SD transfer failed — the player is flashed, so retrying "
                    "sends the files again without another build ***\n")

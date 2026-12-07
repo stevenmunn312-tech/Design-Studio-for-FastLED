@@ -25,7 +25,6 @@ import {
   applyKeyAnnouncement,
   effectiveKeys,
   emptyKeyState,
-  readKeyState,
   type KeyState,
 } from './keyring'
 import { PARTS_BASE_URL, TRUSTED_KEYS, type TrustedKey } from './trustedKeys'
@@ -112,6 +111,8 @@ export interface PartsClient<M> {
 
 const INDEX_KEY = 'index'
 const KEYS_KEY = 'keys'
+/** Signed indexes kept for key derivation; far more rotations than a key set sees. */
+const MAX_KEY_CHAIN = 32
 const DEFAULT_TIMEOUT_MS = 15_000
 
 async function sha256Hex(bytes: Uint8Array): Promise<string | null> {
@@ -173,19 +174,55 @@ export function createPartsClient<M>(options: PartsClientOptions<M>): PartsClien
     }
   }
 
-  const loadKeyState = async (): Promise<KeyState> => {
+  /**
+   * The signed index texts whose key announcements were honoured, oldest
+   * first. Only signed texts are stored, never the key list they produce, so
+   * nothing written into the cache can add a key: `deriveKeyState` re-verifies
+   * each one.
+   */
+  const loadKeyChain = async (): Promise<string[]> => {
     const bytes = await cache().get(KEYS_KEY)
     const text = bytes ? decodeText(bytes) : null
-    if (text === null) return emptyKeyState()
+    if (text === null) return []
     try {
-      return readKeyState(JSON.parse(text))
+      const chain = (JSON.parse(text) as { chain?: unknown } | null)?.chain
+      return Array.isArray(chain)
+        ? chain.filter((entry): entry is string => typeof entry === 'string').slice(-MAX_KEY_CHAIN)
+        : []
     } catch {
-      return emptyKeyState()
+      return []
     }
   }
 
-  const currentKeys = async (): Promise<TrustedKey[]> =>
-    effectiveKeys(configuredKeys, await loadKeyState())
+  /**
+   * The key state, replayed from the configured keys: each stored index, then
+   * the cached current one, is verified against the keys trusted before it and
+   * only then applies its announcement. An entry that does not verify, or is
+   * older than the one before it, is skipped.
+   */
+  const deriveKeyState = async (): Promise<KeyState> => {
+    const texts = await loadKeyChain()
+    const cachedIndex = await cache().get(INDEX_KEY)
+    const cachedText = cachedIndex ? decodeText(cachedIndex) : null
+    if (cachedText !== null) texts.push(cachedText)
+    let state = emptyKeyState()
+    let lastAt = -Infinity
+    for (const text of texts) {
+      const checked = await checkIndexText(text, effectiveKeys(configuredKeys, state))
+      if (!checked.ok) continue
+      const at = Date.parse(checked.index.generatedAt)
+      if (!(at >= lastAt)) continue
+      lastAt = at
+      state = applyKeyAnnouncement(configuredKeys, state, checked.index.keys)
+    }
+    return state
+  }
+
+  // Derived once and reused until a refresh stores a new index: every
+  // package read checks its signature against these keys.
+  let keysMemo: Promise<TrustedKey[]> | null = null
+  const currentKeys = (): Promise<TrustedKey[]> =>
+    (keysMemo ??= deriveKeyState().then((state) => effectiveKeys(configuredKeys, state)))
 
   type Checked =
     | { ok: true; index: PartsIndex; text: string; keyId: string }
@@ -210,7 +247,7 @@ export function createPartsClient<M>(options: PartsClientOptions<M>): PartsClien
   }
 
   const loadIndex = async (opts?: { refresh?: boolean }): Promise<IndexLoadResult> => {
-    const keys = effectiveKeys(configuredKeys, await loadKeyState())
+    const keys = await currentKeys()
     const cached = await readCachedIndex(keys)
     if (cached && !cached.ok && cached.reason === 'cannot-verify') {
       return { ok: false, reason: 'cannot-verify' }
@@ -235,13 +272,15 @@ export function createPartsClient<M>(options: PartsClientOptions<M>): PartsClien
         } else {
           // The envelope verified against an already-trusted key, so its key
           // announcement is honoured (and never empties the trusted set).
-          const nextState = applyKeyAnnouncement(
-            configuredKeys,
-            await loadKeyState(),
-            checked.index.keys,
-          )
-          await cache().set(KEYS_KEY, encodeText(JSON.stringify(nextState)))
+          // One that announces anything joins the chain the keys are derived
+          // from, so the rotation outlives the next index.
+          const { add, retire } = checked.index.keys
+          if (add.length > 0 || retire.length > 0) {
+            const chain = [...(await loadKeyChain()), checked.text].slice(-MAX_KEY_CHAIN)
+            await cache().set(KEYS_KEY, encodeText(JSON.stringify({ chain })))
+          }
           await cache().set(INDEX_KEY, encodeText(checked.text))
+          keysMemo = null
           return { ok: true, index: checked.index, source: 'network' }
         }
       }

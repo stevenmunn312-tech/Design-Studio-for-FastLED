@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   deleteProjectFromDisk: vi.fn(),
   copyToSdCard: vi.fn(),
   compileCheck: vi.fn(),
+  cancelBuild: vi.fn(),
 }))
 
 vi.mock('../../../utils/backendClient', () => ({
@@ -58,6 +59,7 @@ vi.mock('../../../utils/backendClient', () => ({
   deleteProjectFromDisk: mocks.deleteProjectFromDisk,
   copyToSdCard: mocks.copyToSdCard,
   compileCheck: mocks.compileCheck,
+  cancelBuild: mocks.cancelBuild,
 }))
 
 async function freshStores() {
@@ -336,7 +338,7 @@ describe('uploadStore', () => {
       'esp32:esp32:esp32s3:PSRAM=opi',
       'COM7',
       expect.any(Function),
-      undefined,
+      expect.any(AbortSignal),
       // No board profile on this graph, so nothing overrides the board id's own
       // flash manifest — the behaviour every unrecorded board keeps.
       undefined,
@@ -352,7 +354,7 @@ describe('uploadStore', () => {
       'esp32:esp32:esp32s3:PSRAM=opi',
       'COM7',
       expect.any(Function),
-      undefined,
+      expect.any(AbortSignal),
       // No board profile on this graph, so nothing overrides the board id's own
       // flash manifest — the behaviour every unrecorded board keeps.
       undefined,
@@ -519,6 +521,66 @@ describe('uploadStore', () => {
       vi.runOnlyPendingTimers()
       vi.useRealTimers()
     }
+  })
+
+  // Cancel stops the run on the helper, which ends the stream. A helper that
+  // never ends it (stopped answering) used to leave the app busy for good.
+  it('gives up on a run whose stream the helper never ends after Cancel', async () => {
+    vi.useFakeTimers()
+    try {
+      const { useUploadStore, CANCEL_GRACE_MS } = await freshStores()
+      useUploadStore.setState({
+        helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+        selectedFqbn: 'esp32:esp32:esp32s3',
+        selectedPort: 'COM7',
+      })
+      mocks.cancelBuild.mockResolvedValue(true)
+      let seen: AbortSignal | undefined
+      mocks.uploadSketch.mockImplementationOnce((_code, _fqbn, _port, _onLog, signal: AbortSignal) => {
+        seen = signal
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        })
+      })
+
+      const upload = useUploadStore.getState().runUpload('void loop() {}')
+      await vi.waitFor(() => expect(seen).toBeDefined())
+      await useUploadStore.getState().cancelUpload()
+      expect(mocks.cancelBuild).toHaveBeenCalledTimes(1)
+      expect(seen?.aborted).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(CANCEL_GRACE_MS)
+      await upload
+      expect(seen?.aborted).toBe(true)
+      expect(useUploadStore.getState().busy).toBe(false)
+      expect(useUploadStore.getState().status.phase).toBe('cancelled')
+    } finally {
+      vi.runOnlyPendingTimers()
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops a run at once when Cancel finds nothing running on the helper', async () => {
+    const { useUploadStore } = await freshStores()
+    useUploadStore.setState({
+      helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+      selectedFqbn: 'esp32:esp32:esp32s3',
+      selectedPort: 'COM7',
+    })
+    mocks.cancelBuild.mockResolvedValue(false)
+    let seen: AbortSignal | undefined
+    mocks.uploadSketch.mockImplementationOnce((_code, _fqbn, _port, _onLog, signal: AbortSignal) => {
+      seen = signal
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
+    })
+    const upload = useUploadStore.getState().runUpload('void loop() {}')
+    await vi.waitFor(() => expect(seen).toBeDefined())
+    await useUploadStore.getState().cancelUpload()
+    await upload
+    expect(useUploadStore.getState().status.phase).toBe('cancelled')
+    expect(useUploadStore.getState().busy).toBe(false)
   })
 
   describe('an upload is Done only when the helper says it finished', () => {
@@ -771,6 +833,48 @@ describe('uploadStore — one target per board', () => {
     useUploadStore.setState({ busy: true })
     await useUploadStore.getState().checkPorts()
     expect(mocks.listPorts).not.toHaveBeenCalled()
+  })
+
+  // A helper that stopped answering used to read as an unplugged board, and
+  // the app never asked again until a reload.
+  it('reads a helper that stops answering as offline, and picks it up when it is back', async () => {
+    const { useUploadStore } = await freshStores()
+    const health = { ok: true, engine: 'arduino-cli', fbuild: false, arduinoCli: true }
+    useUploadStore.setState({
+      helper: health as never,
+      ports: [{ address: 'COM8', label: 'COM8', boards: [] }] as never,
+      portsScanned: true,
+      selectedPort: 'COM8',
+    })
+    mocks.checkBackend.mockClear()
+    mocks.listPorts.mockResolvedValueOnce(null)
+    await useUploadStore.getState().checkPorts()
+    expect(useUploadStore.getState().helper).toBeNull()
+    expect(useUploadStore.getState().ports.map((port) => port.address)).toEqual(['COM8'])
+    expect(useUploadStore.getState().selectedPort).toBe('COM8')
+
+    // Still away: the poll asks for health, not for ports.
+    mocks.listPorts.mockClear()
+    await useUploadStore.getState().checkPorts()
+    expect(mocks.checkBackend).toHaveBeenCalledTimes(1)
+    expect(mocks.listPorts).not.toHaveBeenCalled()
+
+    // Back: one full rescan and a fresh core list.
+    mocks.checkBackend.mockResolvedValueOnce(health)
+    mocks.listPorts.mockResolvedValueOnce([{ address: 'COM8', label: 'COM8 (CP2102)', boards: [] }])
+    await useUploadStore.getState().checkPorts()
+    await vi.waitFor(() => expect(useUploadStore.getState().ports[0]?.label).toBe('COM8 (CP2102)'))
+    expect(useUploadStore.getState().helper).toEqual(health)
+    expect(mocks.listPorts).toHaveBeenLastCalledWith()
+    expect(mocks.listCores).toHaveBeenCalled()
+  })
+
+  it('does not probe the helper during an upload', async () => {
+    const { useUploadStore } = await freshStores()
+    useUploadStore.setState({ helper: null, busy: true })
+    mocks.checkBackend.mockClear()
+    await useUploadStore.getState().probeHelper()
+    expect(mocks.checkBackend).not.toHaveBeenCalled()
   })
 
   it('records the board link each board was last flashed with, from project firmware only', async () => {

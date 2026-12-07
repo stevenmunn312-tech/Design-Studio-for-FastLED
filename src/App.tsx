@@ -14,7 +14,7 @@ import Sidebar from './components/Sidebar/Sidebar'
 import NodeGraphCanvas from './components/Canvas/NodeGraphCanvas'
 import LEDPreview from './components/Preview/LEDPreview'
 import StatusBar from './components/StatusBar/StatusBar'
-import { useUploadStore } from './state/upload/uploadStore'
+import { useUploadStore, watchHelper } from './state/upload/uploadStore'
 import { micSupportedForBoardProfile } from './build/pins/micPinDefaults'
 import { selectedBoardResolution, selectedPhysicalBoardProfile } from './build/boards/boardProfiles'
 import { usePatternLibrary } from './state/patterns/patternLibrary'
@@ -157,7 +157,6 @@ export default function App() {
   const setupWizardOpen = useUploadStore((s) => s.setupWizardOpen)
   const deployPopupOpen = useUploadStore((s) => s.deployPopupOpen)
   const cliPopupOpen = useUploadStore((s) => s.cliPopupOpen)
-  const refreshHelper = useUploadStore((s) => s.refreshHelper)
   const selectedFqbn = useUploadStore((s) => s.selectedFqbn)
   const audioInputSupported = audioInputNode?.data.nodeType === 'LineInput'
     ? selectedBoardProfile?.compatibleFqbns.some((fqbn) => fqbn.startsWith('esp32:esp32:esp32s3')) === true
@@ -204,8 +203,9 @@ export default function App() {
     return () => window.clearTimeout(timeoutId)
   }, [])
 
-  // Probe the upload helper once on mount (the Vite plugin should have spawned it).
-  useEffect(() => { refreshHelper() }, [refreshHelper])
+  // Probe the upload helper on mount and keep probing while the app runs, so a
+  // helper that stops or comes back is noticed without a reload.
+  useEffect(() => watchHelper(), [])
 
   // Apply theme and accessibility attributes to the root element.
   useEffect(() => {

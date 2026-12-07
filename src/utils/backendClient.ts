@@ -132,16 +132,19 @@ export async function setEngine(engine: 'fbuild' | 'arduino-cli'): Promise<{ ok:
   }
 }
 
-/** Connected serial boards/ports, or [] when the helper or arduino-cli is absent. */
 /** The serial ports. `quick` is presence only, from the OS, opening none: what
- *  the Upload tab polls with, since a full scan opens every port to name it. */
-export async function listPorts(quick = false): Promise<SerialPort[]> {
+ *  the Upload tab polls with, since a full scan opens every port to name it.
+ *  [] when the helper answered but found none (or has no port tool); null when
+ *  the helper did not answer, so a helper that stopped is not read as a board
+ *  that was unplugged. */
+export async function listPorts(quick = false): Promise<SerialPort[] | null> {
   try {
     const res = await helperFetch(`/api/serial/ports${quick ? '?quick=1' : ''}`, {}, TOOL_REQUEST_TIMEOUT_MS)
+    if (!res.ok) return null
     const data = await res.json()
-    return data.ok ? (data.ports as SerialPort[]) : []
+    return data.ok && Array.isArray(data.ports) ? (data.ports as SerialPort[]) : []
   } catch {
-    return []
+    return null
   }
 }
 
@@ -793,18 +796,23 @@ export async function deleteProjectFromDisk(id: string): Promise<boolean> {
 export async function openProjectDialog(): Promise<{ text: string; name: string } | null> {
   try {
     const res = await helperRequest(`/api/projects/dialog/open`, { method: 'POST' })
-    const data = await res.json() as { ok?: boolean; canceled?: boolean; text?: string; name?: string }
+    const data = await res.json() as { ok?: boolean; canceled?: boolean; busy?: boolean; error?: string; text?: string; name?: string }
     if (data.canceled) throw new DOMException('The user aborted a request.', 'AbortError')
+    // One dialog at a time: the open one may be behind the browser window.
+    if (data.busy) throw new HelperRefusedError(res.status, data.error ?? 'A file dialog is already open.')
     return data.ok && typeof data.text === 'string' && typeof data.name === 'string'
       ? { text: data.text, name: data.name }
       : null
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
+    if (error instanceof HelperRefusedError) throw error
     return null
   }
 }
 
-/** Save a project through a native OS save dialog. Returns the saved project, or null if unavailable/canceled. */
+/** Save a project through a native OS save dialog. Returns the saved project, or null if unavailable/canceled.
+ *  While another dialog is open the helper answers busy, and this returns null so the
+ *  browser picker is offered instead. */
 export async function saveProjectWithDialog(project: SavedProject): Promise<SavedProject | null> {
   try {
     const res = await helperRequest(`/api/projects/dialog/save`, {

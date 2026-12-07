@@ -15,7 +15,7 @@ def _project(pid="made-here", trusted=True, updated_at=100):
 
 
 def _listed(pid):
-    return next(p for p in storage.list_projects()["projects"] if p["id"] == pid)
+    return next(p for p in json.loads(storage.list_projects().body)["projects"] if p["id"] == pid)
 
 
 def test_a_project_saved_through_the_helper_keeps_its_trust(tmp_path, monkeypatch):

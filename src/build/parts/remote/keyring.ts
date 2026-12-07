@@ -2,7 +2,8 @@
 // `keys: { add: [{ keyId, publicKey }], retire: [keyId] }`. The client only
 // honours it after the index envelope verified against an already-trusted key
 // (the caller's job), and it never lets a retirement empty the trusted set.
-// The learned state is persisted with the cache.
+// The state is never stored: the client keeps the signed indexes that
+// announced and replays them on load (`deriveKeyState` in client.ts).
 
 import { base64urlDecode } from './base64url'
 import type { TrustedKey } from './trustedKeys'
@@ -54,23 +55,6 @@ export function readKeyAnnouncement(value: unknown): KeyAnnouncement {
     for (const id of retire.slice(0, 16)) if (typeof id === 'string') out.retire.push(id)
   }
   return out
-}
-
-/** Read a persisted state, tolerating anything the store hands back. */
-export function readKeyState(value: unknown): KeyState {
-  const state = emptyKeyState()
-  if (typeof value !== 'object' || value === null) return state
-  const { added, retired } = value as Record<string, unknown>
-  if (Array.isArray(added)) {
-    for (const k of added) {
-      const key = validKey(k)
-      if (key) state.added.push(key)
-    }
-  }
-  if (Array.isArray(retired)) {
-    for (const id of retired) if (typeof id === 'string') state.retired.push(id)
-  }
-  return state
 }
 
 /**

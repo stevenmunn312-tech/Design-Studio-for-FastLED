@@ -83,3 +83,59 @@ def test_a_redirect_is_held_to_the_same_rules(monkeypatch):
     monkeypatch.setattr(radio, "_resolve", lambda name: ["127.0.0.1"])
     with pytest.raises(urllib.error.URLError):
         radio._CheckedRedirects().redirect_request(None, None, 302, "Found", {}, "http://localhost:8008/api/health")
+
+
+def test_the_relay_connects_to_the_address_it_checked(monkeypatch):
+    # DNS rebinding: the name answered a public address for the check and
+    # 127.0.0.1 when urllib resolved it again to connect.
+    import socket
+    import urllib.error
+
+    import pytest
+
+    answers = iter([["203.0.113.5"], ["127.0.0.1"]])
+    resolved = []
+
+    def rebinding_resolve(name):
+        resolved.append(name)
+        return next(answers)
+
+    monkeypatch.setattr(radio, "_resolve", rebinding_resolve)
+    monkeypatch.setattr(socket, "getaddrinfo",
+                        lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 80))])
+    connected = []
+
+    def record_connect(address, *args, **kwargs):
+        connected.append(address)
+        raise OSError("refused in test")
+
+    monkeypatch.setattr(socket, "create_connection", record_connect)
+    with pytest.raises((OSError, urllib.error.URLError)):
+        radio._open("http://rebind.example.com:8000/live")
+
+    assert resolved == ["rebind.example.com"]
+    assert connected == [("203.0.113.5", 8000)]
+
+
+def test_https_keeps_the_host_name_for_its_certificate(monkeypatch):
+    import http.client
+    import urllib.request
+
+    monkeypatch.setattr(radio, "_resolve", lambda name: ["203.0.113.7"])
+    request = radio._pinned_request("https://icecast.example.com:8443/jazz")
+    connection = radio._pinned_connection_class(http.client.HTTPSConnection, request)("icecast.example.com:8443")
+    assert connection.host == "icecast.example.com"
+    assert connection._create_connection is not radio.socket.create_connection
+    # A request through a proxy names the proxy and connects normally.
+    proxied = radio._pinned_connection_class(http.client.HTTPConnection, request)("proxy.lan:3128")
+    assert proxied._create_connection is radio.socket.create_connection
+    assert isinstance(request, urllib.request.Request)
+
+
+def test_a_redirect_connects_to_the_address_checked_for_it(monkeypatch):
+    import urllib.request
+
+    monkeypatch.setattr(radio, "_resolve", lambda name: ["203.0.113.9"])
+    first = urllib.request.Request("http://a.example.com/live")
+    new = radio._CheckedRedirects().redirect_request(first, None, 302, "Found", {}, "http://b.example.com/live")
+    assert new.pinned_addresses == ("b.example.com", ["203.0.113.9"])

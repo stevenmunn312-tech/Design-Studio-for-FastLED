@@ -3,6 +3,7 @@
 A clean Windows account has no git, and the first build there failed on
 `git clone` before it began (clean-machine smoke test, 2026-11-22).
 """
+import hashlib
 import io
 import zipfile
 
@@ -105,6 +106,58 @@ def test_an_entry_that_escapes_the_library_is_refused(tmp_path, monkeypatch):
     assert any("unsafe path" in line for line in lines)
     assert not (tmp_path / "escape.txt").exists()
     assert not target.exists()
+
+
+def _pin(monkeypatch, url, digest):
+    monkeypatch.setitem(toolchain._PINNED_ARCHIVE_SHA256, url, digest)
+
+
+def test_an_archive_that_contradicts_its_pinned_hash_is_not_installed(tmp_path, monkeypatch):
+    _serve(monkeypatch, _archive({"library.properties": "version=1.0.0\n"}), [])
+    _pin(monkeypatch, "https://github.com/o/Lib/archive/refs/tags/1.0.0.zip", "0" * 64)
+    target = tmp_path / "Lib"
+
+    lines, rc = _drain(toolchain._fetch_pinned_library("Lib", "https://github.com/o/Lib", "1.0.0", target))
+
+    assert rc == 1
+    assert any("does not match its pinned SHA-256" in line for line in lines)
+    assert not target.exists()
+    assert not (tmp_path / "Lib.download").exists()
+
+
+def test_an_archive_matching_its_pinned_hash_installs_without_a_note(tmp_path, monkeypatch):
+    payload = _archive({"library.properties": "version=1.0.0\n"})
+    _serve(monkeypatch, payload, [])
+    _pin(monkeypatch, "https://github.com/o/Lib/archive/refs/tags/1.0.0.zip", hashlib.sha256(payload).hexdigest())
+    target = tmp_path / "Lib"
+
+    lines, rc = _drain(toolchain._fetch_pinned_library("Lib", "https://github.com/o/Lib", "1.0.0", target))
+
+    assert rc == 0
+    assert (target / "library.properties").is_file()
+    assert not any("[unverified]" in line for line in lines)
+
+
+def test_an_unpinned_archive_says_so_and_names_its_digest(tmp_path, monkeypatch):
+    payload = _archive({"library.properties": "version=1.0.0\n"})
+    _serve(monkeypatch, payload, [])
+    target = tmp_path / "Lib"
+
+    lines, rc = _drain(toolchain._fetch_pinned_library("Lib", "https://github.com/o/Lib", "1.0.0", target))
+
+    assert rc == 0
+    assert any("[unverified]" in line and hashlib.sha256(payload).hexdigest() in line for line in lines)
+
+
+def test_every_vendored_archive_has_a_pin_entry():
+    # Each library the helper vendors is listed, so recording a digest is a
+    # one-line change and a new pin cannot be added without deciding one.
+    pins = toolchain._PINNED_ARCHIVE_SHA256
+    assert toolchain._github_tag_archive("https://github.com/FastLED/FastLED", toolchain._FASTLED_VERSION) in pins
+    assert toolchain._github_tag_archive(
+        "https://github.com/lvgl/lvgl.git", f"v{toolchain._LVGL_VERSION}") in pins
+    assert len(pins) == 12
+    assert all(digest is None or len(digest) == 64 for digest in pins.values())
 
 
 def test_fbuild_is_pointed_at_the_pinned_esptool():

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { engineVersionNumber, saveProjectToDisk, saveProjectWithDialog, uploadShow } from '../backendClient'
+import { engineVersionNumber, listPorts, openProjectDialog, saveProjectToDisk, saveProjectWithDialog, uploadShow } from '../backendClient'
 import { HelperRefusedError } from '../helperRefusedError'
 
 describe('backendClient uploadShow', () => {
@@ -94,5 +94,42 @@ describe('engineVersionNumber', () => {
     expect(engineVersionNumber('nightly')).toBe('nightly')
     expect(engineVersionNumber('  ')).toBeNull()
     expect(engineVersionNumber(null)).toBeNull()
+  })
+})
+
+describe('backendClient listPorts', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('tells "no ports" apart from "the helper did not answer"', async () => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ ok: true, ports: [] })))
+    expect(await listPorts(true)).toEqual([])
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ ok: false, error: 'arduino-cli not found' })))
+    expect(await listPorts()).toEqual([])
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')))
+    expect(await listPorts(true)).toBeNull()
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ detail: 'boom' }, 500)))
+    expect(await listPorts(true)).toBeNull()
+  })
+})
+
+describe('backendClient openProjectDialog', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('says so when another file dialog is still open', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ ok: false, busy: true, error: 'A file dialog is already open.' }),
+      { status: 409, headers: { 'Content-Type': 'application/json' } },
+    )))
+    const err = await openProjectDialog().catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(HelperRefusedError)
+    expect(err).toMatchObject({ status: 409, message: 'A file dialog is already open.' })
   })
 })
