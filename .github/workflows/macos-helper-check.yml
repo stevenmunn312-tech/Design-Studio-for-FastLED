@@ -1,0 +1,52 @@
+name: macOS Helper Check
+
+# Runs the helper's tests on macOS, including the native ones that skip
+# elsewhere: the osascript project dialogs (opened through the helper's routes
+# and answered with System Events keys) and the diskutil removable-drive
+# filter, plus the POSIX process-group cancel. Screenshots of each dialog are
+# uploaded as an artifact. A real SD card reader cannot be attached to a
+# runner, so that one case still needs a person's Mac.
+#
+# Manual only: macOS runners are billed, so nothing starts this but a person.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-helper-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Helper tests on Apple silicon
+    runs-on: macos-15
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Install test dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+
+      - name: Run the helper tests, native macOS checks included
+        working-directory: backend
+        env:
+          FLS_MAC_GUI: "1"
+          FLS_MAC_SCREENSHOTS: ${{ github.workspace }}/artifacts/macos-helper
+        run: python -m pytest tests -q -rs -p no:cacheprovider
+
+      - name: Upload the dialog screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-helper-screenshots
+          path: artifacts/macos-helper
+          if-no-files-found: ignore

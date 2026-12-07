@@ -231,8 +231,9 @@ are S, M or L. Sections run from most to least harmful.
   (`toolchain.py:1946`). macOS "removable drives" is every non-boot volume
   (`backend/sd_card.py:68`). Vendored library archives have no pinned hash.
   The radio relay resolves its host twice (`backend/radio.py:76-115`).
-  - [ ] Done 2026-12-08, archive hashes pinned. Still open: the macOS
-    dialogs (F7) and removable-drive test need a check on a Mac.
+  - [ ] Done 2026-12-08, archive hashes pinned. Still open: run the manual
+    `macOS Helper Check` workflow (dialogs, diskutil, process groups); a real
+    card reader on a Mac stays unchecked.
 
 **G. Shows, players and live performance**
 
