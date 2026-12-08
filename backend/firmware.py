@@ -308,12 +308,14 @@ def _take_held_build_token() -> int | None:
 
 def _arduino_compile(label, sketch_dir, fqbn, output_dir=None):
     """The arduino-cli compile step of `_compile_upload`: stage the libraries
-    the sketch includes, compile, and report its size. Returns the exit code.
-    Runs under the build lock, which `_compile_upload` holds around it."""
+    the sketch includes, compile, and report its size. Returns (exit code,
+    phase): "download" when a library the sketch needs could not be installed,
+    so the sketch was never compiled, else "compile". Runs under the build
+    lock, which `_compile_upload` holds around it."""
     compile_lines = []
     rc = yield from toolchain._ensure_arduino_fastled_lib()
     if rc != 0:
-        return rc
+        return rc, "download"
     uses_lvgl = any(
         toolchain._LVGL_INCLUDE_MARKER in path.read_text(encoding="utf-8")
         for path in sketch_dir.glob("*.ino")
@@ -321,43 +323,43 @@ def _arduino_compile(label, sketch_dir, fqbn, output_dir=None):
     if uses_lvgl:
         rc = yield from toolchain._ensure_arduino_lvgl_lib()
         if rc != 0:
-            return rc
+            return rc, "download"
     compile_args = toolchain._ARDUINO_BASE + ["compile", "-v", "--fqbn", fqbn]
     uses_ir = any(toolchain._IRREMOTE_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
     if uses_ir:
         rc = yield from toolchain._ensure_arduino_irremote_lib()
         if rc != 0:
-            return rc
+            return rc, "download"
     uses_hub75 = any(toolchain._HUB75_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
     if uses_hub75:
         rc = yield from toolchain._ensure_arduino_hub75_lib()
         if rc != 0:
-            return rc
+            return rc, "download"
     uses_zero_i2s = any(toolchain._ZERO_I2S_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
     if uses_zero_i2s:
         rc = yield from toolchain._ensure_arduino_zero_i2s_lib()
         if rc != 0:
-            return rc
+            return rc, "download"
     uses_vl53l0x = any(toolchain._VL53L0X_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
     if uses_vl53l0x:
         rc = yield from toolchain._ensure_arduino_vl53l0x_lib()
         if rc != 0:
-            return rc
+            return rc, "download"
     uses_vl53l1x = any(toolchain._VL53L1X_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
     if uses_vl53l1x:
         rc = yield from toolchain._ensure_arduino_vl53l1x_lib()
         if rc != 0:
-            return rc
+            return rc, "download"
     uses_vl53l4cd = any(toolchain._VL53L4CD_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
     if uses_vl53l4cd:
         rc = yield from toolchain._ensure_arduino_vl53l4cd_lib()
         if rc != 0:
-            return rc
+            return rc, "download"
     uses_bluetooth = any(toolchain._BLUETOOTH_A2DP_INCLUDE in path.read_text(encoding="utf-8") for path in sketch_dir.glob("*.ino"))
     if uses_bluetooth:
         rc = yield from toolchain._ensure_arduino_bluetooth_libs()
         if rc != 0:
-            return rc
+            return rc, "download"
         compile_args += [
             "--library", str(toolchain._ARDUINO_A2DP_LIB_DIR),
             "--library", str(toolchain._ARDUINO_AUDIO_TOOLS_LIB_DIR),
@@ -366,7 +368,7 @@ def _arduino_compile(label, sketch_dir, fqbn, output_dir=None):
     if uses_audio:
         rc = yield from toolchain._ensure_arduino_audio_lib()
         if rc != 0:
-            return rc
+            return rc, "download"
         compile_args += ["--library", str(toolchain._ARDUINO_AUDIO_LIB_DIR)]
     # The FastLED flags must reach the library's own translation units, where
     # no sketch define does. Each extra_flags property is set once, so the
@@ -402,7 +404,7 @@ def _arduino_compile(label, sketch_dir, fqbn, output_dir=None):
         # UI can show "won't fit" instead of a wall of linker errors.
         if _looks_like_overflow(compile_lines):
             yield _overflow_message(fqbn, compile_lines)
-        return rc
+        return rc, "compile"
 
     report = _size_report(compile_lines)
     if report["flash"] is not None:
@@ -415,7 +417,7 @@ def _arduino_compile(label, sketch_dir, fqbn, output_dir=None):
         ]
         if tight:
             yield f"  [size-warning] little headroom left ({', '.join(tight)})\n"
-    return 0
+    return 0, "compile"
 
 
 @toolchain._reports_total_time
@@ -424,10 +426,11 @@ def _compile_upload(
     reuse_compiled: bool = False,
 ):
     """Compile, then (if a port is given) upload a sketch. Returns
-    (exit code, phase) where phase is "compile" or "upload" — the phase the
-    run ended in, so callers can tailor the failure message (a compile failure
-    never touched the board; only an upload failure warrants download-mode
-    advice).
+    (exit code, phase) where phase is the step the run ended in, so callers
+    can tailor the failure message: "compile" or "upload", or, when the sketch
+    was never compiled, "busy", "space" (not enough disk) or "download" (a
+    library or tool download did not finish). A compile failure never touched
+    the board; only an upload failure warrants download-mode advice.
 
     Compiling is also the size gate: arduino-cli refuses to link a binary that
     overflows flash/RAM, so an over-capacity design fails here and never reaches
@@ -459,11 +462,11 @@ def _compile_upload(
             if token is None:
                 return _lock_refusal()
         try:
-            rc = yield from _arduino_compile(label, sketch_dir, fqbn, output_dir)
+            rc, stopped_at = yield from _arduino_compile(label, sketch_dir, fqbn, output_dir)
         finally:
             toolchain._fbuild_build_lock.release(token)
         if rc != 0:
-            return rc, "compile"
+            return rc, stopped_at
 
         _compiled_uploads[build_key] = build_identity
         yield "  [compiled] firmware ready for upload\n"
@@ -905,7 +908,7 @@ def _compile_upload_fbuild(
             if shortfall:
                 yield shortfall
                 yield f"\n=== ✗ {label}: not enough disk space ===\n"
-                return -1, "compile"
+                return -1, "space"
             yield from toolchain._ensure_fbuild_project()
             if "#include <Audio.h>" in ino:
                 yield from toolchain._ensure_fbuild_audio_lib()
@@ -940,7 +943,7 @@ def _compile_upload_fbuild(
                         "sketch was never compiled. This is not a fault in your design. Check the "
                         "internet connection and press Upload again; what finished downloading is kept.\n"
                     )
-                    return rc, "engine"
+                    return rc, "download"
                 if rc != toolchain._BUILD_CANCELLED and _fbuild_package_failure(compile_lines):
                     yield (
                         "  [engine-gap] fbuild could not install the tools for this board, so your "
@@ -1072,6 +1075,17 @@ def _upload_result_lines(rc, phase, port):
                "directory. Nothing was compiled or sent to the board.\n")
     elif rc == toolchain._BUILD_CANCELLED:
         pass  # already said so, in _run_phase, before the exit code
+    elif rc != 0 and phase == "space":
+        # Refused before anything ran: the design is not at fault.
+        yield (f"\n*** BUILD FAILED (exit code {rc}) *** There is not enough free disk space "
+               "for the build tools, so the sketch was not compiled and nothing was sent to "
+               "the board. Free some space and try again — see the note above.\n")
+    elif rc != 0 and phase == "download":
+        # A library or tool download did not finish: the sketch was never
+        # compiled, so nothing here points at the design.
+        yield (f"\n*** BUILD FAILED (exit code {rc}) *** A download the build needs did not "
+               "finish, so the sketch was not compiled and nothing was sent to the board. "
+               "Check the internet connection and try again — see the note above.\n")
     elif rc != 0 and phase == "engine":
         # The build engine stopped before the sketch: do not send the user to
         # look for an error in a design that was never compiled.
@@ -1921,6 +1935,10 @@ def compile_check(payload: dict = Body(...)):
         error = "Another build is running — not measured"
     elif overflow:
         error = "Design is too large for this board"
+    elif phase == "space":
+        error = "Not enough disk space — not measured"
+    elif phase == "download":
+        error = "A download failed — not measured"
     else:
         error = "Compile failed — see helper log"
     return JSONResponse({
@@ -2335,7 +2353,7 @@ async def upload_show(
             # that fits.
             yield (f"\n*** Player build failed (exit {rc}) — nothing was flashed "
                    "and the card was not touched. See the errors above. ***\n"
-                   if phase in ("compile", "engine") else
+                   if phase in ("compile", "engine", "space", "download") else
                    f"\n*** Player flash failed (exit {rc}) — if it couldn't connect, put "
                    "the board in download mode (hold BOOT, tap RST) and retry ***\n")
             return

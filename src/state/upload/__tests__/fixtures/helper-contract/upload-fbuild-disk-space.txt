@@ -3,4 +3,4 @@
 === ✗ Sketch: not enough disk space ===
   [time] total 1.0s
 
-*** BUILD FAILED (exit code -1) *** The sketch didn't compile, so nothing was sent to the board — see the errors above.
+*** BUILD FAILED (exit code -1) *** There is not enough free disk space for the build tools, so the sketch was not compiled and nothing was sent to the board. Free some space and try again — see the note above.

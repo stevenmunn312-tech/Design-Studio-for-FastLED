@@ -28,7 +28,11 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
 - **A build checks free space before fbuild downloads anything.** `_build_space_shortfall` wants 5 GB
   while fbuild's cache (`~/.fbuild`, or `FBUILD_CACHE_DIR`) is empty, 1 GB after, on the drives of
   the cache and `_BUILD_DIR`, and refuses with a `[disk-space]` line. `parseStatus` names that, and
-  tool output for a full disk or a failed download, instead of a build error.
+  tool output for a full disk or a failed download, instead of a build error. The helper's own
+  last line agrees: a run that stopped before the sketch returns phase `space` or `download` (an
+  Arduino library install, or an fbuild tool download that kept breaking off), and
+  `_upload_result_lines` says the sketch was not compiled instead of "didn't compile" (decided
+  2026-12-08).
 - **Closing the desktop window over a run asks first.** `toolchain.user_run_active` (any
   non-background `_BuildRun`) gates the WebView2 window's `closing` event, because WebView2 does not
   run the page's `beforeunload`; the page's own `beforeunload` (`watchHelper`) covers the Chromium

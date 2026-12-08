@@ -4,6 +4,8 @@ import stat
 import threading
 import time
 
+import pytest
+
 import firmware
 import toolchain
 import app
@@ -1290,7 +1292,7 @@ def test_a_download_gets_two_retries_and_only_the_last_exit_line_shows(monkeypat
 
 def test_a_download_that_keeps_breaking_points_at_the_connection(monkeypatch):
     log, result, runs = _fbuild_with_phases(monkeypatch, [(_DOWNLOAD_BROKE, 1)] * 3)
-    assert result == (1, "engine")
+    assert result == (1, "download")
     assert len(runs) == 3
     assert log.count("exit code: 1") == 1
     assert "kept breaking off" in log
@@ -1304,7 +1306,7 @@ def test_a_retry_that_fails_on_the_sketch_is_reported_as_the_sketch(monkeypatch)
     sketch_error = "src/main.cpp:3:1: error: 'x' was not declared in this scope\n"
     log, result, runs = _fbuild_with_phases(monkeypatch, [(_DOWNLOAD_BROKE, 1), (sketch_error, 1)])
     assert len(runs) == 2
-    assert result[1] != "engine"
+    assert result[1] == "compile"
     assert "kept breaking off" not in log
     assert "could not install the tools" not in log
     assert log.count("exit code: 1") == 1
@@ -1430,6 +1432,18 @@ def test_an_fbuild_package_failure_is_not_blamed_on_the_sketch():
     assert "BUILD FAILED" in lines
     assert "didn't compile" not in lines
     assert "build engine could not set up this board" in lines
+
+
+@pytest.mark.parametrize(("phase", "reason"), [
+    ("space", "not enough free disk space"),
+    ("download", "A download the build needs did not finish"),
+])
+def test_a_build_stopped_before_the_sketch_never_blames_the_sketch(phase, reason):
+    lines = "".join(firmware._upload_result_lines(1, phase, "COM3"))
+    assert "BUILD FAILED (exit code 1)" in lines
+    assert reason in lines
+    assert "the sketch was not compiled" in lines
+    assert "didn't compile" not in lines
 
 
 def test_a_first_build_needs_room_for_the_toolchain_and_a_later_one_less(monkeypatch, tmp_path):

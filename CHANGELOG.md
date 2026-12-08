@@ -218,7 +218,9 @@ share link, migrating it where a shape has changed.
 - Closing the desktop window during a build, upload or card transfer asks
   first.
 - A first build checks for the 5 GB its tools need, and a full disk or a
-  failed download is named as such rather than as a build failure.
+  failed download is named as such rather than as a build failure. The
+  helper's output says so too: it no longer ends with "The sketch didn't
+  compile" when the sketch was never compiled.
 - The desktop bundle's license notices cover every Python package and npm
   package it ships, and the Python runtime.
 - An embedded demo no longer installs the app for offline use in the

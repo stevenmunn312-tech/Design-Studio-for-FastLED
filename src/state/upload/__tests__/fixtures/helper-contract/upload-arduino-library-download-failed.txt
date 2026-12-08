@@ -7,4 +7,4 @@ Error installing FastLED: Get "https://downloads.arduino.cc/libraries/github.com
 [error] failed to install FastLED 3.10.9. Check the network connection or run 'arduino-cli lib install FastLED@3.10.9' and try again.
   [time] total 1.0s
 
-*** BUILD FAILED (exit code 1) *** The sketch didn't compile, so nothing was sent to the board — see the errors above.
+*** BUILD FAILED (exit code 1) *** A download the build needs did not finish, so the sketch was not compiled and nothing was sent to the board. Check the internet connection and try again — see the note above.
