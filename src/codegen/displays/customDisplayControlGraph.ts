@@ -95,9 +95,16 @@ export function customDisplayControlPlan(
       errors.push(`${label}: its display module is not one this version drives.`)
       return []
     }
-    const panel = { ...customDisplayPanelFromProps(customDisplayId(panelNode.id), panelNode.data.properties), manualTouch: true }
     const touchNode = nodes.find((candidate) => candidate.data.nodeType === 'TouchInput'
       && String(candidate.data.properties.panelId ?? '') === panelNode.id)
+    // Calibration belongs to the glass and lives on its Touch node, as in the
+    // plain sketch (nodes/output/codegen.ts). Read from the panel instead, a
+    // show engine's screen ran on the defaults whatever Calibrate touch or
+    // Flip X said: on 2026-12-08 a CYD read left and right swapped after both.
+    const panel = {
+      ...customDisplayPanelFromProps(customDisplayId(panelNode.id), panelNode.data.properties, touchNode?.data.properties ?? {}),
+      manualTouch: true,
+    }
     // The panel states the size; the document is what has to match it. Shared
     // with deploy validation so a normal sketch reports the same mismatch this
     // template refuses to build.

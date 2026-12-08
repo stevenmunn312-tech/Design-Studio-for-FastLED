@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateCpp } from '../cppGenerator'
+import { generateShowSketch } from '../showGenerator'
 import { customDisplayMountPlan } from '../../state/displays/mountedDisplays'
 import { createDisplayDocument } from '../../state/displays/displayEditor'
 import { addDisplayWidget, updateDisplayWidget } from '../../state/displays/displayEditor'
@@ -122,6 +123,32 @@ describe('normal-sketch codegen for the custom Display node', () => {
     })
     const src = generateCpp([output, panel(), touch], [], {}, { displayDocuments: documents })
     expect(src).toContain('_xptPoint(15, 255, 255, 321, 3789, 245, 3821,')
+  })
+
+  // 2026-12-08: a CYD under a Pattern Slideshow read left and right swapped
+  // after Calibrate touch and again after Flip X; its sketch held the defaults.
+  it('reads custom-screen calibration from the Touch node under a show engine too', () => {
+    const touch = node('tft-touch', 'TouchInput', {
+      panelId: 'tft', touchXMin: 321, touchXMax: 3789, touchYMin: 245, touchYMax: 3821, touchFlipX: true,
+    })
+    const groups = {
+      g0: {
+        nodes: [node('solid', 'SolidColor', { r: 20, g: 40, b: 80 }), node('group-out', 'GroupOutput')],
+        edges: [edge('group-edge', 'solid', 'frame', 'group-out', 'frame')],
+      },
+    }
+    const src = generateShowSketch(
+      [output, node('collection', 'PatternCollection', { patternIds: ['g0'] }), node('slideshow', 'PatternSlideshow'), panel('tft', { tftRotation: '90' }), touch],
+      [
+        edge('collection-show', 'collection', 'patternset', 'slideshow', 'patternset'),
+        edge('show-output', 'slideshow', 'frame', 'out', 'frame'),
+      ],
+      groups,
+      { displayDocuments: documents },
+    )
+    // Flip X leaves as a descending span: right edge first.
+    expect(src).toMatch(/_xptPoint\([^;]*, 3789, 321, 245, 3821, /)
+    expect(src).not.toMatch(/_xptPoint\([^;]*, 200, 3900, 200, 3900, /)
   })
 
   it('wires a graph string into the Text widget and the Toggle output into an LED output input', () => {

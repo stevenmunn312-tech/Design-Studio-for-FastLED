@@ -28,10 +28,18 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A custom screen under a Pattern Slideshow or Music Player now uses its
+  Touch node's calibration and Flip X / Flip Y. Its sketch used the default
+  calibration whatever Calibrate touch measured, so on an ESP32-2432S028R left
+  and right stayed swapped.
 - The "Browser storage is full" warning no longer repeats every 30 seconds
   while the helper is saving projects to the Projects folder. The desktop
   app's projects can outgrow its browser storage with nothing lost. The
   warning still shows when the helper is not taking saves.
+- When browser storage is full, recovery snapshots now give way oldest first
+  and only as far as needed, instead of all of them on every save. The
+  message saying so shows once a session, and not at all while the helper
+  keeps the project files.
 - A pin that may be left unwired, such as a touch panel's IRQ, can now be set
   to No GPIO even when it sits on a pin outside the board's known list. On the
   ESP32-2432S028R the built-in display's T_IRQ (GPIO 36) had no way to unwire
