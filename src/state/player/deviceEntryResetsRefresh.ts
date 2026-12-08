@@ -16,6 +16,9 @@ interface Asked {
   edges: StudioEdge[]
   groups: GroupRegistry
   capabilityNodes: StudioNode[]
+  /** The analysed songs' show inputs, joined: a new array each frame, same names. */
+  showParamsKey: string
+  showParams: readonly string[]
 }
 
 let asked: Asked | null = null
@@ -41,10 +44,12 @@ const isPlayer = (node: StudioNode) => {
  */
 export function refreshDeviceEntryResets(
   nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry, capabilityNodes: StudioNode[] = nodes,
+  showParams: readonly string[] = [],
 ): void {
+  const showParamsKey = showParams.join('\n')
   if (asked && asked.nodes === nodes && asked.edges === edges && asked.capabilityNodes === capabilityNodes
-    && sameGroups(asked.groups, groups)) return
-  const request: Asked = { nodes, edges, groups, capabilityNodes }
+    && asked.showParamsKey === showParamsKey && sameGroups(asked.groups, groups)) return
+  const request: Asked = { nodes, edges, groups, capabilityNodes, showParamsKey, showParams: [...showParams] }
   asked = request
   // A graph with no show engine never loads the generator.
   if (!nodes.some(isPlayer)) {
@@ -55,7 +60,7 @@ export function refreshDeviceEntryResets(
   loading.then((policies) => {
     // A newer graph has asked since; its own answer follows this one.
     if (asked !== request) return
-    const next = policies.playerEntryResets(nodes, edges, groups, capabilityNodes)
+    const next = policies.playerEntryResets(nodes, edges, groups, capabilityNodes, request.showParams)
     if (!sameDeviceEntryResets(next, deviceEntryResets())) setDeviceEntryResets(next)
   }).catch(() => {
     // The chunk failed to load: keep Restart, and try again on the next change.

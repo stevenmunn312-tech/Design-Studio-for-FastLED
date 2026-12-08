@@ -545,7 +545,9 @@ Traps where preview and firmware split:
   startup bundle. The Music Player and Pattern Slideshow are evaluated in the
   preview worker, so the live preview works their answer out on the main
   thread (`deviceEntryResetsRefresh.ts`, codegen lazy-loaded, built with each
-  engine's audio and role inputs) and hands it to the evaluator as data
+  engine's audio and role inputs, and for the Music Player the analysed songs'
+  show inputs: `state/player/showParams.ts`, which the upload uses too) and
+  hands it to the evaluator as data
   (`deviceEntryResets.ts`, the worker request's `deviceEntryResets`).
   `entryPolicyAt` plays a Restart pattern answered false as Resume; with no
   answer yet it restarts.

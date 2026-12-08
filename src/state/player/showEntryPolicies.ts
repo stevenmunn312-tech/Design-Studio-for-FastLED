@@ -24,10 +24,8 @@ import type { StudioEdge, StudioNode } from '../graphStore'
 import type { PatternEntryPolicy } from '../patterns/patternPick'
 import { wiredPatternCollection } from '../patterns/patternCollectionWiring'
 import type { ShowFile } from '../../types/showFile'
+import { playerRoleParams } from './showParams'
 
-/** The role inputs `buildShowPayload` gives every render_pN when Use group
- *  inputs is on, before the show's own named inputs. */
-const ROLE_PARAMS = ['reactivity', 'speed', 'palette']
 
 interface EntryResetMemo {
   edges: unknown
@@ -102,11 +100,7 @@ export function showEntryPolicies(
   if (patternSet.length === 0) return []
   const profiles = wiredPatternCollection(nodes, edges, engineId)
   const policies = patternSet.map((id) => profiles.entry[profiles.ids.indexOf(id)] ?? 'restart')
-  const roleParams = useGroupInputs ? [...ROLE_PARAMS] : []
-  for (const name of show.params ?? []) {
-    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !roleParams.includes(name)) roleParams.push(name)
-  }
-  return deviceEntryPolicies(patternSet, policies, groups, roleParams)
+  return deviceEntryPolicies(patternSet, policies, groups, playerRoleParams(useGroupInputs, show.params ?? []))
 }
 
 /** The show engines the preview evaluator plays a collection for. */
@@ -116,15 +110,16 @@ const PLAYER_TYPES = new Set(['PatternMaster', 'PatternSlideshow'])
  * For each Music Player and Pattern Slideshow in `nodes`, whether each pattern
  * of its wired collection gets an entry reset on the device, built as its
  * firmware builds it. The Music Player's SD sketch compiles the collection with
- * live audio, and with the role inputs only where the engine sets Use group
- * inputs (`buildShowPlayer`; the named inputs an analysed song's show may carry
- * are not counted); the slideshow's with
- * neither, and with live audio only when the board has a microphone or line
- * input (`generateShowSketch`). A player with no collection is left out.
+ * live audio, with the role inputs where the engine sets Use group inputs, and
+ * with the named inputs the analysed songs' shows carry (`showParams`, from
+ * `showParamSlots`), as `buildShowPlayer` does; the slideshow's with neither,
+ * and with live audio only when the board has a microphone or line input
+ * (`generateShowSketch`). A player with no collection is left out.
  * Both only draw a root-level engine, so nested players are not answered.
  */
 export function playerEntryResets(
   nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry, capabilityNodes: StudioNode[] = nodes,
+  showParams: readonly string[] = [],
 ): DeviceEntryResets {
   const out: Record<string, Record<string, boolean>> = {}
   let slideshowAudio: boolean | undefined
@@ -138,8 +133,9 @@ export function playerEntryResets(
     if (type === 'PatternSlideshow') {
       slideshowAudio ??= !!audioEngineForGraph(nodes, capabilityNodes, groups, edges)
       audio = slideshowAudio
-    } else if ((node.data.properties as { useGroupInputs?: unknown } | undefined)?.useGroupInputs) {
-      roleParams = [...ROLE_PARAMS]
+    } else {
+      roleParams = playerRoleParams(
+        !!(node.data.properties as { useGroupInputs?: unknown } | undefined)?.useGroupInputs, showParams)
     }
     const answers: Record<string, boolean> = {}
     // A Resume pattern resumes whatever the generator says; it is not asked.

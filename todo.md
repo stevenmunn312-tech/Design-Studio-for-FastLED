@@ -291,9 +291,8 @@ are S, M or L. Sections run from most to least harmful.
   preview worker, so the entry-reset answer is worked out on the main thread
   (codegen lazy-loaded) and sent in with each frame.
   Done: `deviceEntryResets.ts` and `deviceEntryResetsRefresh.ts`; the worker
-  gets the answer only when it changes. Not covered: a Music Player song whose
-  analysed show carries role `params` (`showParams` in `buildShowPlayer`);
-  the preview answer leaves those out.
+  gets the answer only when it changes. The Music Player's answer counts the
+  analysed songs' show inputs too (`showParams.ts`, shared with the upload).
 - [ ] **G, H and I bench checks.** In the
   [bench checklist](docs/plans/bench-checklist-2026-12-review.md), ordered by
   rig. The W5500 and STM32/SAMD51 checks moved to the bench backlog.

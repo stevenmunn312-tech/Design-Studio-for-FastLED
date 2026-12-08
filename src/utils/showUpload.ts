@@ -48,6 +48,7 @@ import { showFreshnessIssues, type ShowFreshnessIssue } from '../state/player/sh
 import { musicPlayerSource, resolveBuildMode } from '../state/upload/buildMode'
 import { bluetoothDeviceName } from '../state/player/bluetoothSink'
 import { DEMO_TRACK_FILE } from '../state/player/demoTrack'
+import { playerRoleParams, showParamSlots } from '../state/player/showParams'
 import { normalizeRadioStations, radioAccessCodeProblem, radioStationPagePort } from '../state/player/radioStations'
 import { networkSketchCpp } from '../codegen/peripherals/networkCpp'
 import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
@@ -137,20 +138,9 @@ export function buildShowPlayer(
     ?? (nodes.find((n) => nodeType(n) === 'PerformanceGenerator' || nodeType(n) === 'PatternMaster')?.data as StudioNodeData | undefined)?.properties
     ?? {}
   const profiles = wiredPatternCollection(nodes, edges, selectedEngine?.id)
-  // A show's SET_PARAM carries a position in that show's own `params`, so each
-  // name keeps its position here, invalid names included (the sketch skips
-  // those). A name another show already holds that slot for goes after them.
-  const showParams: string[] = []
-  for (const show of opts.shows ?? []) {
-    show.params?.forEach((name, index) => { if (showParams[index] === undefined) showParams[index] = name })
-  }
-  for (const show of opts.shows ?? []) {
-    for (const name of show.params ?? []) if (!showParams.includes(name)) showParams.push(name)
-  }
-  const roleParams = pgProps.useGroupInputs ? ['reactivity', 'speed', 'palette'] : []
-  for (const name of showParams) {
-    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !roleParams.includes(name)) roleParams.push(name)
-  }
+  // Shared with the preview's entry-reset answer (state/player/showParams.ts).
+  const showParams = showParamSlots(opts.shows ?? [])
+  const roleParams = playerRoleParams(!!pgProps.useGroupInputs, showParams)
   const patternSet = opts.patternSet ?? []
   const entryPolicies = patternSet.length > 0
     ? patternSet.map((id) => profiles.entry[profiles.ids.indexOf(id)] ?? 'restart')

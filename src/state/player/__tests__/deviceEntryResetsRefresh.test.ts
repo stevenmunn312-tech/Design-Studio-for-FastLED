@@ -54,6 +54,24 @@ describe('device entry resets on the main thread', () => {
     expect(deviceEntryResets()).toBe(answered)
   }, 90_000)
 
+  it('asks again when the analysed songs\' show inputs change', async () => {
+    // A Path held still (Speed 0) until a show input named gain drives it:
+    // only then does the Music Player's build give it a phase to reset.
+    const pathGroups = {
+      path: {
+        nodes: [node('gi', 'GroupInput', { paramId: 'gain' }), node('p', 'Path', { speed: 0 }), node('go', 'GroupOutput')],
+        edges: [edge('a', 'gi', 'out', 'p', 'speed'), edge('b', 'p', 'frame', 'go', 'frame')],
+      },
+    } as unknown as GroupRegistry
+    const player = [node('show', 'PatternMaster'), node('pc', 'PatternCollection', { patternIds: ['path'] })]
+    refreshDeviceEntryResets(player, edges, pathGroups, player, [])
+    await vi.waitFor(() => expect(deviceEntryResets()).toEqual({ show: { path: false } }), { timeout: 60_000 })
+    // A new array with the same names is the same question.
+    refreshDeviceEntryResets(player, edges, pathGroups, player, [])
+    refreshDeviceEntryResets(player, edges, pathGroups, player, ['gain'])
+    await vi.waitFor(() => expect(deviceEntryResets()).toEqual({ show: { path: true } }), { timeout: 60_000 })
+  }, 90_000)
+
   it('answers nothing for a graph with no show engine', async () => {
     refreshDeviceEntryResets(nodes, edges, groups)
     await vi.waitFor(() => expect(deviceEntryResets()).not.toBe(NO_DEVICE_ENTRY_RESETS), { timeout: 60_000 })

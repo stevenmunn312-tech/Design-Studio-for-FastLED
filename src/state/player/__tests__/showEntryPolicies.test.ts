@@ -96,6 +96,30 @@ describe('player entry resets', () => {
     expect(playerEntryResets(nodes, edges, groups)).toEqual({ show: { solid: false } })
   })
 
+  it('builds the Music Player with the analysed songs\' show inputs, as the upload does', () => {
+    // Speed 0 ships no clock; a show input driving Speed gives the Path a
+    // phase, and so an entry reset, on the Music Player only.
+    const pathGroups = {
+      path: {
+        nodes: [node('gi', 'GroupInput', { paramId: 'gain' }), node('p', 'Path', { speed: 0 }), node('go', 'GroupOutput')],
+        edges: [edge('a', 'gi', 'out', 'p', 'speed'), edge('b', 'p', 'frame', 'go', 'frame')],
+      },
+    } as unknown as GroupRegistry
+    const wired = (engine: string) => ({
+      nodes: [node('show', engine), node('pc', 'PatternCollection', { patternIds: ['path'] })],
+      edges: [edge('w', 'pc', 'patternset', 'show', 'patternset')],
+    })
+    const player = wired('PatternMaster')
+    expect(playerEntryResets(player.nodes, player.edges, pathGroups)).toEqual({ show: { path: false } })
+    expect(playerEntryResets(player.nodes, player.edges, pathGroups, player.nodes, ['gain']))
+      .toEqual({ show: { path: true } })
+    expect(buildPatternRenderers(['path'], pathGroups, ['gain'], true, true, ['restart']).entryReset).toEqual([true])
+    // The slideshow's sketch takes no show inputs.
+    const slideshow = wired('PatternSlideshow')
+    expect(playerEntryResets(slideshow.nodes, slideshow.edges, pathGroups, slideshow.nodes, ['gain']))
+      .toEqual({ show: { path: false } })
+  })
+
   it('matches the generator with and without live audio', () => {
     expect(patternHasEntryReset('noise', groups, [], false))
       .toBe(buildPatternRenderers(['noise'], groups, [], false, false, ['restart']).entryReset?.[0])

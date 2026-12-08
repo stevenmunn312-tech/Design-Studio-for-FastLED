@@ -61,6 +61,7 @@ import { pruneNodePorts, snapshotLiveState, unpackFrame, unpackNodePorts, type P
 import { PreviewWorkerClient } from './previewWorkerClient'
 import { deviceEntryResets } from '../../state/player/deviceEntryResets'
 import { refreshDeviceEntryResets } from '../../state/player/deviceEntryResetsRefresh'
+import { songShowParamSlots } from '../../state/player/showParams'
 import { workerEvaluable } from './workerGate'
 import { LED_OUTPUT_FORM_LABELS, outputSizeLabelFor, type LedOutputForm } from '../../state/output/ledOutputForm'
 import { advanceStagePresentation, exitStagePresentation, toggleStageFullscreen } from '../../utils/stagePresentation'
@@ -746,7 +747,8 @@ export default function LEDPreview() {
         // Which collected patterns a Music Player or Pattern Slideshow
         // restarts on the device; the evaluator reads the answer, and the
         // worker is sent it below. Cheap unless the graph changed.
-        refreshDeviceEntryResets(graphNodes, graphEdges, groups, hardwareNodes)
+        refreshDeviceEntryResets(graphNodes, graphEdges, groups, hardwareNodes,
+          songShowParamSlots(useMusicStore.getState().entries))
         // A pattern group open on the canvas has no Group node binding its
         // inputs, so its audio inputs take the project's live source and the
         // analyzers inside keep reacting while the pattern is edited.
