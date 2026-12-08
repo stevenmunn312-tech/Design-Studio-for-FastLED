@@ -47,7 +47,9 @@ are S, M or L. Sections run from most to least harmful.
   bodies and snapshots in IndexedDB.
   - [ ] Stopgap done 2026-12-06. Still open: the real fix, project bodies and
     snapshots in IndexedDB. Decided 2026-12-08: a separate task later, with
-    its own migration testing; the stopgap stays meanwhile.
+    its own migration testing; the stopgap stays meanwhile. Its warning is
+    quiet while the helper keeps the files (2026-12-08): the desktop app
+    showed it every 30 s with every save landing on disk.
 - [x] **A5 · Recovery snapshots are global, not per project (S/M, seen).**
   `Snapshot` has no project id (`src/state/snapshotHistory.ts:3`), so Recover
   can restore one project's graph into another. Do with A4.

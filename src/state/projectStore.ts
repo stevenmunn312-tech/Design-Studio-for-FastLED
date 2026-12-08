@@ -275,6 +275,7 @@ function queueProjectUpsert(project: SavedProject) {
       'error',
     ),
   }).then((saved) => {
+    helperHoldsProjects = saved
     if (!saved) {
       if (project.id === useProjectStore.getState().currentProjectId) warnIfSavedNowhere()
       return
@@ -456,6 +457,12 @@ function persistCurrentWorkspaceSnapshot(project: SavedProject | undefined): voi
 
 /** Whether the open project's last save reached this browser's storage. */
 let browserCopySaved = true
+/**
+ * Whether the helper is keeping the project files: it listed them, or took
+ * the last save. While it is, a browser copy too big for storage loses
+ * nothing, and the desktop app's project files outgrow a WebView's storage.
+ */
+let helperHoldsProjects = false
 let lastUnsavedWarningMs = 0
 
 /**
@@ -710,7 +717,9 @@ function persist(state: PersistedState) {
     return
   }
   // Keep the in-memory copy, and say so: until now this failed in silence.
-  if (Date.now() - lastStorageFullWarningMs < 30_000) return
+  // Not while the helper keeps the files: then the work is on disk, and a
+  // warning every 30 s about the browser's spare copy only alarms.
+  if (helperHoldsProjects || Date.now() - lastStorageFullWarningMs < 30_000) return
   lastStorageFullWarningMs = Date.now()
   useUiStore.getState().setStatus(
     'Browser storage is full, so this browser’s copy of your projects is out of date. Keep the upload helper running, or save the project to a file, so nothing is lost.',
@@ -955,6 +964,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   refreshFromDisk: async () => {
     if (!DISK_SYNC) return []
     const listed = await listProjects()
+    helperHoldsProjects = !!listed
     if (!listed) return []  // helper offline — keep the localStorage copy as-is
     // A file a newer version wrote is left out, as if absent: loading it
     // would drop what this version does not know (saveFormat.ts).

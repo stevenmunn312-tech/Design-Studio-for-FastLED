@@ -28,6 +28,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The "Browser storage is full" warning no longer repeats every 30 seconds
+  while the helper is saving projects to the Projects folder. The desktop
+  app's projects can outgrow its browser storage with nothing lost. The
+  warning still shows when the helper is not taking saves.
 - A pin that may be left unwired, such as a touch panel's IRQ, can now be set
   to No GPIO even when it sits on a pin outside the board's known list. On the
   ESP32-2432S028R the built-in display's T_IRQ (GPIO 36) had no way to unwire

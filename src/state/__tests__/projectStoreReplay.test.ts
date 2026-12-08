@@ -116,6 +116,36 @@ describe('project pending-save replay', () => {
     expect(useProjectStore.getState().currentProjectId).toBe(created.id)
   })
 
+  // 2026-12-08: the desktop app's project files outgrew its WebView's storage
+  // and the red storage-full warning came back every 30 s while every save
+  // was reaching the Projects folder.
+  it('does not warn that browser storage is full while the helper keeps the files', async () => {
+    const backend = await import('../../utils/backendClient')
+    vi.mocked(backend.listProjects).mockResolvedValue([])
+    vi.mocked(backend.saveProjectToDisk).mockResolvedValue(true)
+    const { useProjectStore } = await import('../projectStore')
+    const { useUiStore } = await import('../uiStore')
+    await useProjectStore.getState().refreshFromDisk()
+    useProjectStore.getState().createProject('Big', project(3, 1).workspace)
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    try {
+      useUiStore.getState().setStatus('', 'info')
+      useProjectStore.getState().saveCurrentWorkspace(project(23, 2).workspace)
+      await vi.waitFor(() => expect(backend.saveProjectToDisk).toHaveBeenCalledWith(
+        expect.objectContaining({ workspace: project(23, 2).workspace }), expect.anything()))
+      expect(useUiStore.getState().statusText).not.toMatch(/storage is full/)
+
+      // The helper gone, the same save is said to be at risk again.
+      vi.mocked(backend.saveProjectToDisk).mockResolvedValue(false)
+      useProjectStore.getState().saveCurrentWorkspace(project(24, 3).workspace)
+      await vi.waitFor(() => expect(useUiStore.getState().statusText).toMatch(/storage is full/))
+    } finally {
+      setItem.mockRestore()
+    }
+  })
+
   // The helper refuses a save whose base is older than the file. Two autosaves
   // in flight together must not trip it: the second descends from the first.
   it('sends each save the base it was edited from, counting its own unacknowledged saves', async () => {
