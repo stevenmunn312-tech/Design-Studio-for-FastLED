@@ -20,7 +20,7 @@ import { segmentControllerFor, segmentControllerIsI2c } from '../state/displays/
 import { partById } from '../build/parts/partCatalogue'
 import { moduleClocks, rtcModuleDevice, rtcModuleIn } from '../state/peripherals/rtcModule'
 import { protectedSwitchSpec } from '../state/peripherals/powerSwitch'
-import { boardSyncGlobalsCpp, boardSyncServiceCallCpp, clockSyncRoleIn } from './peripherals/boardSyncCpp'
+import { boardSyncGlobalsCpp, boardSyncIdentity, boardSyncServiceCallCpp, clockSyncRoleIn } from './peripherals/boardSyncCpp'
 import { boardLinkFirmware, boardLinkPlan, boardLinkSends } from './peripherals/espNowLinkCpp'
 import { boardLinkControlsSendExpr } from './peripherals/boardLinkControlsCpp'
 import { BOARD_LINK_IN_NODE_TYPE, BOARD_LINK_OUT_NODE_TYPE, boardLinkPropertiesOf } from '../build/boardLinks'
@@ -1730,7 +1730,7 @@ export function generateCpp(
   if (touchPads.length > 0) lines.push(...touchPadHelperBlocksCpp(touchPads.map((sensor) => props(sensor))))
 
   if (network) lines.push(network.bootstrap)
-  if (clockSync) { lines.push(boardSyncGlobalsCpp(clockSync, false)); lines.push(``) }
+  if (clockSync) { lines.push(boardSyncGlobalsCpp(clockSync, false, false, boardSyncIdentity(nodes))); lines.push(``) }
   if (link) lines.push(link.globals)
 
   lines.push(...customPaletteDeclarationsCpp(usedPalettes))

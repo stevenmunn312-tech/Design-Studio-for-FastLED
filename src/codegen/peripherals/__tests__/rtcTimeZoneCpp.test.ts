@@ -41,11 +41,22 @@ describe('an NTP Clock\'s time zone in the sketch', () => {
     expect(cpp).toContain('int64_t _rtcNtpLocal_rtc = _rtcNtpUtc_rtc + 0;')
   })
 
-  it('emits nothing about zones for the other sources', () => {
-    for (const timeSource of ['Compile Time', 'Manual', 'DS3231']) {
+  it('emits nothing about zones for the software clocks', () => {
+    for (const timeSource of ['Compile Time', 'Manual']) {
       const cpp = rtcInputLoopCpp('rtc', { timeSource, timeZone: 'Europe/Paris' }, v).join('\n')
       expect(cpp).not.toMatch(/configT|_rtcTzOffset/)
     }
+  })
+
+  it('reads a clock module as UTC and shows it in the zone, daylight saving included', () => {
+    // The module holds UTC ("Set from computer" writes UTC), so summer time
+    // moves the shown hour without anyone re-setting the chip.
+    const cpp = rtcInputLoopCpp('rtc', { timeSource: 'DS3231', timeZone: 'Europe/Paris' }, v).join('\n')
+    expect(cpp).toContain('int64_t _rtcChipLocal_rtc = _rtcChipUtc_rtc + _rtcTzOffset(_rtcChipUtc_rtc, 3600, 7200, 3, 5, 0, 7200, 10, 5, 0, 10800);')
+    expect(cpp).not.toContain('configTzTime')
+    // No zone picked: UTC, as the preview shows it.
+    const utc = rtcInputLoopCpp('rtc', { timeSource: 'DS3231' }, v).join('\n')
+    expect(utc).toContain('int64_t _rtcChipLocal_rtc = _rtcChipUtc_rtc + 0;')
   })
 })
 

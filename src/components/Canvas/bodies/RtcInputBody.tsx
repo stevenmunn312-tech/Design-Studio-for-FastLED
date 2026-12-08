@@ -1,7 +1,7 @@
 import { RTC_CHIPS } from '../../../state/peripherals/rtcDevices'
 import { useEffect, useMemo, useState } from 'react'
 import {
-  formatRtcDate, formatRtcTime, rtcPreviewSnapshot, rtcTimeSource,
+  formatRtcDate, formatRtcTime, rtcPreviewSnapshot, rtcSetCommandValue, rtcTimeSource,
   type RtcPreview,
 } from '../../../state/peripherals/rtc'
 import { boardPartitionOf, useGraphStore } from '../../../state/graphStore'
@@ -18,10 +18,6 @@ import BoardNetworkNote from './BoardNetworkNote'
 
 const REFRESH_MS = 250
 
-function localDateTimeCommandValue(now: Date): string {
-  const two = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}`
-}
 
 function sourceLabel(timeSource: string, device: string): string {
   switch (timeSource) {
@@ -79,7 +75,7 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
     setSetMessage('Writing…')
     stopSerial()
     await useStreamStore.getState().stop()
-    const value = localDateTimeCommandValue(new Date())
+    const value = rtcSetCommandValue(new Date())
     const result = await setRtcDateTime(selectedPort, value)
     const serialMessage = result.serialMessage
       ?? (result.ok ? 'RTC clock set successfully' : `RTC clock set failed: ${result.error ?? 'unknown error'}`)
@@ -88,7 +84,7 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
     }))
     if (result.ok) {
       setSetStatus('done')
-      setSetMessage(`Set to ${value}`)
+      setSetMessage(`Set to ${value} UTC`)
     } else {
       setSetStatus('error')
       setSetMessage(result.error ?? 'RTC write failed')
@@ -146,7 +142,7 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
               className={`nodrag ${styles.setButton}`}
               disabled={!selectedPort || !helperReady || uploadBusy || setStatus === 'setting'}
               onClick={setFromComputer}
-              title={!helperReady ? 'Start the local upload helper first' : !selectedPort ? 'Select the board USB port first' : 'Write this computer’s local date and time to the clock module'}
+              title={!helperReady ? 'Start the local upload helper first' : !selectedPort ? 'Select the board USB port first' : 'Write this computer’s time, in UTC, to the clock module'}
             >
               {setStatus === 'setting' ? 'Setting…' : 'Set from computer'}
             </button>
@@ -158,6 +154,9 @@ export default function RtcInputBody({ nodeId }: { nodeId: string }) {
             Preview simulates a healthy module with the browser clock. Firmware reads the {device}
             on the bench at address 0x{(RTC_CHIPS[device]?.address ?? 0x68).toString(16).toUpperCase()} over its SDA/SCL pins. Set from computer writes the
             physical module through the selected USB port; it never runs automatically.
+            The module keeps UTC and the Clock shows it in its time zone, daylight saving
+            included. A module set by an earlier version holds local time: set it from
+            the computer once after uploading.
           </div>
         </>
       )}

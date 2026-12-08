@@ -5,7 +5,7 @@
 // Master Speed does not scale them and a player's track position stays its own
 // clock.
 import { seedProp, floatLit } from './cppLiterals'
-import { SCHEDULE_DEFAULT_END, SCHEDULE_DEFAULT_START, scheduleTimeSeconds } from '../nodes/signal/schedule'
+import { SCHEDULE_DEFAULT_END, SCHEDULE_DEFAULT_START, SCHEDULE_STEP_TOLERANCE_SECONDS, scheduleTimeSeconds } from '../nodes/signal/schedule'
 import { rateCpp, SPEED_MAX } from '../nodes/shared/speedRange'
 import { phaseTag, speedPhaseCpp } from '../nodes/shared/speedClockCpp'
 import { animSecondsCpp } from './player/masterSpeedCpp'
@@ -121,8 +121,14 @@ export function noiseSignalCpp(id: string, v: Value, expr: Expr, props: Record<s
  * Schedule Trigger on a Clock's `_RtcDateTimeValue`. `expr.dateTime` is
  * the struct's name, or empty when nothing is wired: then the clock is never
  * valid, so the outputs are constants and nothing else is emitted. Each field
- * is read only by the rule that needs it (Synced by Require Synced Time, the
- * weekday by a day rule, the date by Trigger mode's once-a-day key).
+ * is read only by the rule that needs it (Synced by Require Synced Time and
+ * Trigger mode's step check, the weekday by a day rule, the date by Trigger
+ * mode's once-a-day key).
+ *
+ * Trigger mode compares each frame with the last one it remembered. A clock
+ * that steps (NTP landing after boot on the compile-time seed, a board link
+ * or clock-sync correction, a Set) or whose Synced flag changes is a fresh
+ * start, not a crossing: the same rule as `scheduleClockStepped` in the preview.
  */
 export function scheduleTriggerCpp(id: string, v: Value, expr: Expr, props: Record<string, unknown>): string[] {
   const outputs = [
@@ -144,6 +150,8 @@ export function scheduleTriggerCpp(id: string, v: Value, expr: Expr, props: Reco
       `  static int32_t _scheduleLastPulseDay_${id} = -1;`,
       `  static float _schedulePrevSeconds_${id} = -1.0f;`,
       `  static int32_t _schedulePrevDay_${id} = -1;`,
+      `  static uint32_t _schedulePrevMs_${id} = 0;`,
+      `  static bool _schedulePrevSynced_${id} = false;`,
     ] : [`  static bool _schedulePrevActive_${id} = false;`]),
     `  bool _scheduleEnabled_${id} = ${expr.enabled};`,
     `  float _scheduleSeconds_${id} = constrain(${clock}.secondsOfDay, 0.0f, 86399.999f);`,
@@ -168,6 +176,14 @@ export function scheduleTriggerCpp(id: string, v: Value, expr: Expr, props: Reco
     lines.push(
       `  int32_t _scheduleDayKey_${id} = max(1970, (int)roundf(${clock}.year)) * 10000`,
       `    + constrain((int)roundf(${clock}.month), 1, 12) * 100 + constrain((int)roundf(${clock}.day), 1, 31);`,
+      `  uint32_t _scheduleNowMs_${id} = millis();`,
+      `  if (_schedulePrevDay_${id} >= 0) {`,
+      `    float _scheduleMoved_${id} = _scheduleSeconds_${id} - _schedulePrevSeconds_${id}`,
+      `      + (_schedulePrevDay_${id} == _scheduleDayKey_${id} ? 0.0f : 86400.0f);`,
+      `    float _scheduleWall_${id} = (uint32_t)(_scheduleNowMs_${id} - _schedulePrevMs_${id}) * 0.001f;`,
+      `    if (${clock}.synced != _schedulePrevSynced_${id}`,
+      `        || fabsf(_scheduleMoved_${id} - _scheduleWall_${id}) > ${SCHEDULE_STEP_TOLERANCE_SECONDS}.0f) _schedulePrevDay_${id} = -1;`,
+      `  }`,
     )
   }
   lines.push(
@@ -208,6 +224,8 @@ export function scheduleTriggerCpp(id: string, v: Value, expr: Expr, props: Reco
     lines.push(
       `  _schedulePrevSeconds_${id} = _scheduleTimeReady_${id} ? _scheduleSeconds_${id} : -1.0f;`,
       `  _schedulePrevDay_${id} = _scheduleTimeReady_${id} ? _scheduleDayKey_${id} : -1;`,
+      `  _schedulePrevMs_${id} = _scheduleNowMs_${id};`,
+      `  _schedulePrevSynced_${id} = ${clock}.synced;`,
     )
   } else {
     // Active never rises in Trigger mode, so only a window has edges to pulse.

@@ -120,7 +120,7 @@ import { networkSketchCpp } from './peripherals/networkCpp'
 import { wireBeginCpp, withI2cClock } from './peripherals/wireBeginCpp'
 import { powerLimitSetupCpp } from './output/powerLimitCpp'
 import {
-  SYNC_NOW_MS, boardSyncFollowerAdoptCpp, boardSyncFollowerAdoptSequenceCpp, boardSyncGlobalsCpp,
+  SYNC_NOW_MS, boardSyncFollowerAdoptCpp, boardSyncFollowerAdoptSequenceCpp, boardSyncGlobalsCpp, boardSyncIdentity,
   boardSyncServiceCallCpp, clockSyncRoleIn,
 } from './peripherals/boardSyncCpp'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
@@ -1380,7 +1380,11 @@ export function generateShowSketch(
   // After the network bootstrap it calls. A rotating show carries its state
   // in the datagram; a single pattern has nothing to adopt, and a sequence
   // adopts the pattern only, so it has no use for the leader's style.
-  if (clockSync) { L.push(boardSyncGlobalsCpp(clockSync, rotates, pooled && !sequenceActive)); L.push('') }
+  // The datagram names the project and the show, so a board follows only its own.
+  if (clockSync) {
+    L.push(boardSyncGlobalsCpp(clockSync, rotates, pooled && !sequenceActive, boardSyncIdentity(nodes, info.patternIds)))
+    L.push('')
+  }
   if (linkFirmware) L.push(linkFirmware.globals)
   if (transitions) { L.push(transitionHelperCpp(info.transitionIds)); L.push('') }
   if (particleFx) {

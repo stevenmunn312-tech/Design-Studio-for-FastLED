@@ -1216,7 +1216,7 @@ describe('generateCpp', () => {
   it('emits blur2d with an XYMap (required since FastLED 3.10)', () => {
     const blur = node('bl', 'Blur2D', 'pattern', { amount: 0.5 })
     const cpp = generateCpp([blur], [])
-    expect(cpp).toContain('blur2d(buf_bl, WIDTH, HEIGHT, (uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f), _xyMap)')
+    expect(cpp).toContain('const uint8_t _bl=(uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f); if (WIDTH==1||HEIGHT==1) blur1d(buf_bl, (uint16_t)(WIDTH*HEIGHT), _bl); else blur2d(buf_bl, WIDTH, HEIGHT, _bl, _xyMap);')
     expect(cpp).toContain('fl::XYMap _xyMap = fl::XYMap::constructRectangularGrid(WIDTH, HEIGHT);')
   })
 
@@ -1474,7 +1474,10 @@ describe('generateCpp', () => {
 
   it('emits deterministic seed hooks for seeded stochastic nodes', () => {
     const particles = generateCpp([node('p', 'Particles', 'pattern', { seed: 321 })], [])
-    expect(particles).toContain('random16_set_seed(321u)')
+    // The node draws from its own stream; it never reseeds FastLED's global one.
+    expect(particles).toContain('static uint32_t v=321u;')
+    expect(particles).not.toContain('random16_set_seed(')
+    expect(particles).not.toMatch(/\brandom(?:8|16)\(/)
 
     const noiseCpp = generateCpp([node('n', 'Noise', 'pattern', { noiseType: 'fbm', seed: 9 })], [])
     expect(noiseCpp).toContain('float _spd=')
@@ -1929,7 +1932,7 @@ describe('generateCpp', () => {
     expect(elem).toContain('memcpy(_am_nc,_am_nn,WIDTH); }')
     expect(elem).not.toContain('_row[WIDTH]')
     expect(elem).not.toContain('_dy')
-    expect(am({ seed: 5 })).toContain('_am_nc[_x]=random8()<128?1:0;')
+    expect(am({ seed: 5 })).toContain('_am_nc[_x]=_Rn_n::r8()<128?1:0;')
     const cyc = am({ automatonType: 'cyclic', states: 6, threshold: 2 })
     expect(cyc).toContain('_w=(_s+1)%6')
     expect(cyc).toContain('_nb>=2?_w:_s')
@@ -3214,8 +3217,9 @@ describe('Ripple codegen', () => {
     const explode = generateCpp([node('rp', 'NetworkRipple', 'pattern', { behaviour: 'explode' }), outputNode], [edge('e1', 'rp', 'out', 'frame', 'frame')])
     expect(explode).toContain('for(int _c=1;_c<_cnt;_c++)')
     const random = generateCpp([node('rp', 'NetworkRipple', 'pattern', { behaviour: 'random', seed: 7 }), outputNode], [edge('e1', 'rp', 'out', 'frame', 'frame')])
-    expect(random).toContain('random16(_cnt)')
-    expect(random).toContain('random16_set_seed(')
+    expect(random).toContain('::r16m(_cnt)')
+    expect(random).toContain('static uint32_t v=7u;')
+    expect(random).not.toContain('random16_set_seed(')
   })
 })
 
@@ -4067,7 +4071,8 @@ describe('generateCpp — Mirror radial', () => {
   // integerPatternsNativeParity.test.ts).
   it('folds through the shared integer kernel and angle helper', () => {
     const cpp = gen({ segments: 6 })
-    expect(cpp).toContain('int32_t _kdx=2*_x-WIDTH,_kdy=2*_y-HEIGHT;')
+    // The canvas is known here, so the column swap folds away.
+    expect(cpp).toContain('int32_t _kdx=2*(_x)-_kW0,_kdy=2*(_y)-_kH0;')
     expect(cpp).toContain('int32_t _ka=(int32_t)(_atan2_16(_kdy,_kdx)%_kW); if(_ka>_kW/2) _ka=_kW-_ka;')
     expect(cpp).toContain('static uint16_t _atan2_16(int32_t y, int32_t x)')
     expect(cpp).not.toMatch(/atan2f|cosf|sinf/)

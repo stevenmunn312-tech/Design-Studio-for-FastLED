@@ -123,7 +123,7 @@ describe('the network board gate', () => {
     const { nodes, edges } = ntpGraph()
     useNetworkCredentialsStore.getState().setCredentials('board-root', { ssid: 'studio', password: 'secret' })
     const cpp = generateCpp(nodes, edges)
-    expect(cpp).toContain('#if defined(ESP32)\n#include <WiFi.h>\n#include <WiFiUdp.h>\n#include <time.h>\n#define FLS_NET_SUPPORTED 1\n#define FLS_NET_SNTP 1')
+    expect(cpp).toContain('#if defined(ESP32)\n#include <WiFi.h>\n#include <WiFiUdp.h>\n#include <time.h>\n#include <esp_sntp.h>\n#define FLS_NET_SUPPORTED 1\n#define FLS_NET_SNTP 1')
     expect(cpp).toContain('#elif defined(ARDUINO_UNOWIFIR4)\n#include <WiFiS3.h>\n#define FLS_NET_SUPPORTED 1\n#define FLS_NET_SNTP 0')
     expect(cpp).toContain('#else\n#define FLS_NET_SUPPORTED 0\n#define FLS_NET_SNTP 0\n#endif')
     expect(cpp).toContain('#if FLS_NET_SUPPORTED && FLS_NET_SNTP\n  if (_netConnected() && !_rtcNtpConfigured_rtc) {\n#if defined(ESP32)\n    configTzTime("UTC0", "pool.ntp.org");\n#else\n    configTime("UTC0", "pool.ntp.org");\n#endif')
@@ -133,7 +133,7 @@ describe('the network board gate', () => {
     expect(cpp).toContain('_rtcNtpUdp_rtc.beginPacket("pool.ntp.org", 123);')
     expect(cpp).toContain('_rtcNtpEpoch_rtc = _rtcNtpSeconds1900_rtc - 2208988800UL;')
     expect(cpp).toContain('_rtcCivilFromDays(_rtcNtpDays_rtc, _rtcNtpYear_rtc, _rtcNtpMonth_rtc, _rtcNtpDay_rtc);')
-    expect(cpp).toContain('n_rtc_synced = _netConnected();')
+    expect(cpp).toContain('n_rtc_synced = _netSntpSynced();')
   })
 
   it('folds the network branches to the chosen board', () => {

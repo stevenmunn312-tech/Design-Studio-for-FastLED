@@ -244,9 +244,28 @@ export function ds3231HelperCpp(): string[] {
   ]
 }
 
-/** The reader for Studio's deliberate FLS_RTC_SET command, writing through one chip's driver. */
+/**
+ * The reader for Studio's deliberate FLS_RTC_SET command, writing through one
+ * chip's driver. The time it carries is UTC: the chip keeps UTC and each Clock
+ * turns it into its own zone's time when it reads it, so daylight saving needs
+ * no second visit. `_rtcHandleSerialLine` answers one whole line, for a sketch
+ * whose own serial reader takes every line first (the SD player's transfer
+ * protocol); `_rtcHandleSerialSet` reads serial itself.
+ */
 function rtcSerialSetCpp(writeFn: string): string[] {
   return [
+    'void _rtcHandleSerialLine(const char *line) {',
+    '  int year, month, day, hour, minute, second;',
+    '  if (sscanf(line, "FLS_RTC_SET %d-%d-%d %d:%d:%d", &year, &month, &day, &hour, &minute, &second) == 6',
+    `      && ${writeFn}((int16_t)year, (uint8_t)month, (uint8_t)day, (uint8_t)hour, (uint8_t)minute, (uint8_t)second)) {`,
+    '    Serial.println("RTC clock set successfully");',
+    '    Serial.println("FLS_RTC_OK");',
+    '  } else if (strncmp(line, "FLS_RTC_SET", 11) == 0) {',
+    '    Serial.println("RTC clock set failed");',
+    '    Serial.println("FLS_RTC_ERROR");',
+    '  }',
+    '}',
+    '',
     'void _rtcHandleSerialSet() {',
     '  static char line[48]; static uint8_t length = 0;',
     '  while (Serial.available() > 0) {',
@@ -254,15 +273,7 @@ function rtcSerialSetCpp(writeFn: string): string[] {
     "    if (ch == '\\r') continue;",
     "    if (ch != '\\n') { if (length + 1 < sizeof(line)) line[length++] = ch; continue; }",
     "    line[length] = '\\0'; length = 0;",
-    '    int year, month, day, hour, minute, second;',
-    '    if (sscanf(line, "FLS_RTC_SET %d-%d-%d %d:%d:%d", &year, &month, &day, &hour, &minute, &second) == 6',
-    `        && ${writeFn}((int16_t)year, (uint8_t)month, (uint8_t)day, (uint8_t)hour, (uint8_t)minute, (uint8_t)second)) {`,
-    '      Serial.println("RTC clock set successfully");',
-    '      Serial.println("FLS_RTC_OK");',
-    '    } else if (strncmp(line, "FLS_RTC_SET", 11) == 0) {',
-    '      Serial.println("RTC clock set failed");',
-    '      Serial.println("FLS_RTC_ERROR");',
-    '    }',
+    '    _rtcHandleSerialLine(line);',
     '  }',
     '}',
     '',

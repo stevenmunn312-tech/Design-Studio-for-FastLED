@@ -42,3 +42,27 @@ export function scheduleWindowProgress(seconds: number, startSec: number, endSec
   const elapsed = seconds >= startSec ? seconds - startSec : 86400 - startSec + seconds
   return Math.max(0, Math.min(1, elapsed / span))
 }
+
+/** How far Trigger mode's clock may drift from the time that passed between
+ *  two frames before it counts as a step (a sync, a correction, a Set) rather
+ *  than running. A whole-second clock read a frame apart drifts by up to one. */
+export const SCHEDULE_STEP_TOLERANCE_SECONDS = 2
+
+/**
+ * Whether Trigger mode's clock stepped between two frames instead of running.
+ * `moved` is how far its time of day went, a new calendar day counting as
+ * one midnight crossing; `elapsed` are the times that passed by each clock
+ * the source may follow. A step is a fresh start, never a crossing, so NTP
+ * landing on a seeded clock after boot cannot fire the day's pulse. The
+ * firmware's step check in `scheduleTriggerCpp` is the same rule on `millis()`.
+ */
+export function scheduleClockStepped(
+  prevSeconds: number,
+  prevDayKey: number,
+  seconds: number,
+  dayKey: number,
+  elapsed: readonly number[],
+): boolean {
+  const moved = seconds - prevSeconds + (prevDayKey === dayKey ? 0 : 86400)
+  return !elapsed.some((span) => Math.abs(moved - span) <= SCHEDULE_STEP_TOLERANCE_SECONDS)
+}

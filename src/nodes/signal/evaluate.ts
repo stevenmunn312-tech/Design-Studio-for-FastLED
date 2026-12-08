@@ -9,7 +9,9 @@ import { instanceState } from '../../state/evaluator/memory'
 import { tempoClockBpm } from './tempoClockBpm'
 import { clampTimerDuration, stepTimer, timerMode, timerReadout, type TimerState } from './timerState'
 import type { RtcPreview } from '../../state/peripherals/rtc'
-import { SCHEDULE_DEFAULT_END, SCHEDULE_DEFAULT_START, scheduleTimeSeconds, scheduleWindowProgress } from './schedule'
+import {
+  SCHEDULE_DEFAULT_END, SCHEDULE_DEFAULT_START, scheduleClockStepped, scheduleTimeSeconds, scheduleWindowProgress,
+} from './schedule'
 
 // Time node — the previous pass's `t`, for a measured `dt`.
 const timePrev = instanceState('timePrev', new Map<string, number>())
@@ -34,6 +36,12 @@ interface ScheduleState {
    *  and a board that boots after the instant does not back-fire. */
   prevSeconds: number | null
   prevDayKey: number
+  /** The clock's Synced flag, wall time and animation time last frame: a
+   *  change of Synced, or a clock that moved by neither time, is a step and a
+   *  fresh start (`scheduleClockStepped`). */
+  prevSynced: boolean
+  prevWallT: number
+  prevT: number
 }
 const scheduleState = instanceState('scheduleState', new Map<string, ScheduleState>())
 
@@ -126,7 +134,7 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
   // One DateTime wire carries the whole reading: health, time of day, weekday
   // and the calendar date Trigger mode keys its once-a-day pulse on. Unwired,
   // the clock is not valid and every output stays low, as on the board.
-  ScheduleTrigger({ input, stateKey }, id, props) {
+  ScheduleTrigger({ input, stateKey, t, elapsedT }, id, props) {
     const key = stateKey(id)
     const mode = String(props.scheduleMode ?? 'Window')
     const dayMode = String(props.dayMode ?? 'Every day')
@@ -144,7 +152,14 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
     const endSec = scheduleTimeSeconds(props.end, SCHEDULE_DEFAULT_END)
     const dayKey = year * 10_000 + month * 100 + day
     const prev = scheduleState.get(key)
-      ?? { prevActive: false, lastPulseDay: -1, prevSeconds: null, prevDayKey: -1 }
+      ?? { prevActive: false, lastPulseDay: -1, prevSeconds: null, prevDayKey: -1, prevSynced: false, prevWallT: elapsedT, prevT: t }
+    // A Manual clock runs on preview time, the others on the wall; the board
+    // has one millis() for both.
+    if (mode === 'Trigger' && prev.prevSeconds !== null && prev.prevDayKey >= 0 && (synced !== prev.prevSynced
+      || scheduleClockStepped(prev.prevSeconds, prev.prevDayKey, secondsOfDay, dayKey, [elapsedT - prev.prevWallT, t - prev.prevT]))) {
+      prev.prevSeconds = null
+      prev.prevDayKey = -1
+    }
     const dayAllowed = scheduleDayEnabled(dayMode, weekday, props)
     const timeReady = valid && (!requireSync || synced)
 
@@ -181,6 +196,9 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
       // frame after a sync is a fresh start rather than a giant jump.
       prevSeconds: timeReady ? secondsOfDay : null,
       prevDayKey: timeReady ? dayKey : -1,
+      prevSynced: synced,
+      prevWallT: elapsedT,
+      prevT: t,
     })
     return { active, start, end, progress }
   },

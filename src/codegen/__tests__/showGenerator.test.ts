@@ -463,8 +463,8 @@ describe('showGenerator', () => {
     const cpp = generateShowSketch(nodes, edges, blurGroups)
     // Each pattern's last node draws straight into `leds`.
     expect(cpp).toContain('CRGB* const p0_buf_bl = leds;')
-    expect(cpp).toContain('blur2d(p0_buf_bl, WIDTH, HEIGHT, (uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f), _xyMap)')
-    expect(cpp).toContain('blur2d(p1_buf_bl, WIDTH, HEIGHT, (uint8_t)(constrain(0.25,0.0f,1.0f)*255.0f), _xyMap)')
+    expect(cpp).toContain('const uint8_t _bl=(uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f); blur2d(p0_buf_bl, WIDTH, HEIGHT, _bl, _xyMap)')
+    expect(cpp).toContain('const uint8_t _bl=(uint8_t)(constrain(0.25,0.0f,1.0f)*255.0f); blur2d(p1_buf_bl, WIDTH, HEIGHT, _bl, _xyMap)')
     // Declared once at file scope, not per pattern.
     expect(cpp.match(/fl::XYMap _xyMap =/g)).toHaveLength(1)
   })

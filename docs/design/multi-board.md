@@ -96,7 +96,8 @@ With `clockSync` on, every board brings up the sketch's one network connection (
 Art-Net and NTP use, `src/codegen/peripherals/networkCpp.ts`). The primary board **leads**: twice
 a second it broadcasts a UDP datagram on port 6464 (`FLSY`, version, its sketch clock in
 milliseconds, and in a generative show the current and next pattern, the transition type, whether
-a transition runs and when the phase started). Each follower keeps `offset = leaderMs - millis()`
+a transition runs and when the phase started; version 2 adds the project's link id, the hash of
+the show's pattern ids and a boot id the leader draws once). Each follower keeps `offset = leaderMs - millis()`
 and reads `_syncNowMs() = millis() + offset`. The emitters that used `millis()` for animation time
 (`float t`, the Master Speed accumulator, the show's `now`) read `_syncNowMs()` on every board; on
 the leader and on an unsynced board the offset is zero, so the code is one path.
@@ -104,6 +105,11 @@ the leader and on an unsynced board the offset is zero, so the code is one path.
 - A follower running the same show adopts the leader's pattern, transition and phase start when
   they differ and it is not mid-transition, and makes no picks of its own while locked. A
   sequence-driven follower adopts the pattern only and keeps its own transition timing.
+- A follower ignores a datagram from another project (a different link id; a project with none
+  sends and accepts 0), adopts show state only from the same collection, and starts its offset
+  window again when the leader's boot id changes. Turning sync on with two or more boards gives the
+  project its link id, and every board's sketch carries the primary Board's. Every synced board
+  needs the version 2 firmware.
 - Lock is lost five seconds after the last datagram. The follower then runs its own clock and
   picks until the leader is heard again.
 - In a show the sync service runs after the clock snapshot and before the dwell and pick logic.
@@ -192,9 +198,12 @@ Studio numbers the slots and generates both sketches from the same table, so not
 
 - **Addressing.** Frames go to the broadcast address, so no MAC address is typed into Studio.
   ESP-NOW does not acknowledge or retry broadcast frames; the heartbeat covers that.
-- **Frame.** Little-endian, written byte by byte: `FLLK`, version, sender board index, flags, link
+- **Frame.** Version 2. Little-endian, written byte by byte: `FLLK`, version, sender board index, flags, link
   id (32 bits), schema hash (32), sender boot session (32, random at boot), frame counter (32),
   slots as an index byte and a value, then an 8-byte authentication tag. At most 250 bytes.
+- **Flags.** Bit 0 is the beat; bit 1 (quiet) says the sender is about to leave its channel, and
+  receivers then wait six seconds, not one, before calling it lost. A clock slot's word carries
+  Synced in its top bit, so a linked Clock reports Synced and Stale as the sender's does.
 - **When sent.** On change, at most every 20 ms with only changed slots, plus a heartbeat every
   200 ms with every number slot and one text slot in rotation.
 - **Authentication.** HMAC-SHA256 over the frame with a 128-bit project link key, truncated to 8
@@ -211,7 +220,13 @@ Studio numbers the slots and generates both sketches from the same table, so not
   must join the same network (validation enforces it). Wired Ethernet does not move the radio.
 - A linked board that joins no Wi-Fi beside one that does follows that network's channel: it scans
   for the network by name at start and again after three seconds of silence, at most every ten
-  (every minute for a send-only board). A scan takes about 1.6 s; frames sent during it are lost.
+  (every minute for a send-only board). A rescan looks on the last channel first; only when the
+  network is not there does it scan every channel, and a sender marks its frames quiet before it
+  goes. With the network listed nowhere it returns to the link channel. A full scan takes about
+  1.6 s; frames sent during it are lost.
+- A linked board that joins Wi-Fi retries the join itself, from ten seconds to a minute, with the
+  core's auto-reconnect off, and parks its radio on the link channel between attempts. While a join
+  holds the radio it marks its frames quiet and does not count the silence against its senders.
 - A linked board on Wi-Fi turns modem sleep off, or frames are missed between beacons.
 
 **Key and link id.** The link id is made once per project, on the primary Board (`linkId`). The key

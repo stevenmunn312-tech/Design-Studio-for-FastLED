@@ -10,7 +10,7 @@ import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { rtcI2cPinsForProfile } from '../../build/pins/rtcPins'
 import { DEFAULT_RTC_DEVICE } from '../../state/peripherals/rtcDevices'
 import { rtcChipHelperCpp, rtcChipReadFn, rtcHelperCpp } from './rtcCpp'
-import { networkSketchCpp } from './networkCpp'
+import { RTC_NTP_STALE_MS, networkSketchCpp } from './networkCpp'
 import { i2cBusBehind } from './pinProvidersCpp'
 import { rtcModuleDevice, rtcModuleIn } from '../../state/peripherals/rtcModule'
 import {
@@ -149,8 +149,10 @@ export function rtcInputLoopCpp(
     ln(`    struct tm _rtcTm_${id};`)
     ln(`    localtime_r(&_rtcEpoch_${id}, &_rtcTm_${id});`)
     ln(`    ${v('valid')} = true;`)
-    ln(`    ${v('synced')} = _netConnected();`)
-    ln(`    ${v('stale')} = !_netConnected();`)
+    // Synced follows SNTP itself: from a sync until none has landed for
+    // RTC_NTP_STALE_MS, so a router that reboots leaves it alone.
+    ln(`    ${v('synced')} = _netSntpSynced();`)
+    ln(`    ${v('stale')} = !${v('synced')};`)
     ln(`    ${v('hour')} = (float)_rtcTm_${id}.tm_hour;`)
     ln(`    ${v('minute')} = (float)_rtcTm_${id}.tm_min;`)
     ln(`    ${v('second')} = (float)_rtcTm_${id}.tm_sec;`)
@@ -204,8 +206,8 @@ export function rtcInputLoopCpp(
     ln(`    _rtcCivilFromDays(_rtcNtpDays_${id}, _rtcNtpYear_${id}, _rtcNtpMonth_${id}, _rtcNtpDay_${id});`)
     ln(`    uint8_t _rtcNtpWeekday_${id} = _rtcWeekdayFromDays(_rtcNtpDays_${id});`)
     ln(`    ${v('valid')} = true;`)
-    ln(`    ${v('synced')} = _netConnected();`)
-    ln(`    ${v('stale')} = !_netConnected();`)
+    ln(`    ${v('synced')} = (uint32_t)(millis() - _rtcNtpAtMs_${id}) < ${RTC_NTP_STALE_MS}u;`)
+    ln(`    ${v('stale')} = !${v('synced')};`)
     ln(`    ${v('hour')} = (float)(_rtcNtpSecondsOfDay_${id} / 3600u);`)
     ln(`    ${v('minute')} = (float)((_rtcNtpSecondsOfDay_${id} / 60u) % 60u);`)
     ln(`    ${v('second')} = (float)(_rtcNtpSecondsOfDay_${id} % 60u);`)
@@ -236,18 +238,28 @@ export function rtcInputLoopCpp(
     ln(`    _rtcChipLastRead_${id} = _rtcChipNow_${id};`)
     ln(`  }`)
     ln(`  if (_rtcChipValid_${id}) {`)
+    // The chip keeps UTC ("Set from computer" writes UTC), so daylight saving
+    // is this clock's zone rule applied at each read, as on the R4's NTP branch.
+    ln(`    int64_t _rtcChipUtc_${id} = (int64_t)_rtcDaysFromCivil(_rtcChip_${id}.year, _rtcChip_${id}.month, _rtcChip_${id}.day) * 86400`)
+    ln(`      + (int64_t)_rtcChip_${id}.hour * 3600 + (int64_t)_rtcChip_${id}.minute * 60 + (int64_t)_rtcChip_${id}.second;`)
+    ln(`    int64_t _rtcChipLocal_${id} = _rtcChipUtc_${id} + ${zoneOffsetCpp(timeZone.zone, `_rtcChipUtc_${id}`)};`)
+    ln(`    int32_t _rtcChipDays_${id} = (int32_t)(_rtcChipLocal_${id} / 86400);`)
+    ln(`    uint32_t _rtcChipSecondsOfDay_${id} = (uint32_t)(_rtcChipLocal_${id} % 86400);`)
+    ln(`    int16_t _rtcChipYear_${id}; uint8_t _rtcChipMonth_${id}, _rtcChipDay_${id};`)
+    ln(`    _rtcCivilFromDays(_rtcChipDays_${id}, _rtcChipYear_${id}, _rtcChipMonth_${id}, _rtcChipDay_${id});`)
+    ln(`    uint8_t _rtcChipWeekday_${id} = _rtcWeekdayFromDays(_rtcChipDays_${id});`)
     ln(`    ${v('valid')} = true;`)
     ln(`    ${v('synced')} = !_rtcChipStale_${id};`)
     ln(`    ${v('stale')} = _rtcChipStale_${id};`)
-    ln(`    ${v('hour')} = (float)_rtcChip_${id}.hour;`)
-    ln(`    ${v('minute')} = (float)_rtcChip_${id}.minute;`)
-    ln(`    ${v('second')} = (float)_rtcChip_${id}.second;`)
-    ln(`    ${v('weekday')} = (float)_rtcChip_${id}.weekday;`)
-    ln(`    ${v('day')} = (float)_rtcChip_${id}.day;`)
-    ln(`    ${v('month')} = (float)_rtcChip_${id}.month;`)
-    ln(`    ${v('year')} = (float)_rtcChip_${id}.year;`)
-    ln(`    ${v('secondsOfDay')} = (float)((uint32_t)_rtcChip_${id}.hour * 3600u + (uint32_t)_rtcChip_${id}.minute * 60u + _rtcChip_${id}.second);`)
-    ln(`    ${v('weekend')} = _rtcChip_${id}.weekday == 0 || _rtcChip_${id}.weekday == 6;`)
+    ln(`    ${v('hour')} = (float)(_rtcChipSecondsOfDay_${id} / 3600u);`)
+    ln(`    ${v('minute')} = (float)((_rtcChipSecondsOfDay_${id} / 60u) % 60u);`)
+    ln(`    ${v('second')} = (float)(_rtcChipSecondsOfDay_${id} % 60u);`)
+    ln(`    ${v('weekday')} = (float)_rtcChipWeekday_${id};`)
+    ln(`    ${v('day')} = (float)_rtcChipDay_${id};`)
+    ln(`    ${v('month')} = (float)_rtcChipMonth_${id};`)
+    ln(`    ${v('year')} = (float)_rtcChipYear_${id};`)
+    ln(`    ${v('secondsOfDay')} = (float)_rtcChipSecondsOfDay_${id};`)
+    ln(`    ${v('weekend')} = _rtcChipWeekday_${id} == 0 || _rtcChipWeekday_${id} == 6;`)
     ln(`  }`)
   }
   ln(`  _RtcDateTimeValue ${v('dateTime')} = { ${v('valid')}, ${v('synced')}, ${v('stale')}, ${v('hour')}, ${v('minute')}, ${v('second')}, ${v('weekday')}, ${v('day')}, ${v('month')}, ${v('year')}, ${v('secondsOfDay')}, ${v('weekend')} };`)

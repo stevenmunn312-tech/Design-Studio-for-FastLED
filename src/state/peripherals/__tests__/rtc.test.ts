@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { readRtcSnapshot, rtcPreviewSnapshot, setRtcClockSource } from '../rtc'
+import { readRtcSnapshot, rtcPreviewSnapshot, rtcSetCommandValue, setRtcClockSource } from '../rtc'
+import { isPropertyEnabled } from '../../nodeLibrary'
 
 afterEach(() => {
   setRtcClockSource()   // hand the real wall clock back to everything else
@@ -37,12 +38,19 @@ describe('setRtcClockSource', () => {
     })
   })
 
-  it('simulates a healthy DS3231 from the browser clock', () => {
-    const now = new Date(2027, 3, 5, 6, 7, 8)
+  it('simulates a healthy DS3231 holding UTC, shown in the Clock zone', () => {
+    const now = new Date(Date.UTC(2027, 3, 5, 6, 7, 8))
     expect(rtcPreviewSnapshot({ timeSource: 'DS3231' }, 0, now)).toMatchObject({
       year: 2027, month: 4, day: 5, hour: 6, minute: 7, second: 8,
       valid: true, synced: true, stale: false,
     })
+    // London is on summer time in April, so the module's UTC reads an hour on.
+    expect(rtcPreviewSnapshot({ timeSource: 'DS3231', timeZone: 'Europe/London' }, 0, now)).toMatchObject({
+      hour: 7, minute: 7, second: 8,
+    })
+    // And back on GMT in January.
+    const winter = new Date(Date.UTC(2027, 0, 5, 6, 7, 8))
+    expect(rtcPreviewSnapshot({ timeSource: 'DS3231', timeZone: 'Europe/London' }, 0, winter).hour).toBe(6)
   })
 
   it('restores the real clock when called with no argument', () => {
@@ -52,5 +60,20 @@ describe('setRtcClockSource', () => {
     setRtcClockSource()
     const now = new Date()
     expect(readRtcSnapshot().year).toBe(now.getFullYear())
+  })
+})
+
+describe('rtcSetCommandValue', () => {
+  it('writes the instant in UTC, whatever the computer zone', () => {
+    // A module holds UTC; the Clock adds its zone when it reads it.
+    expect(rtcSetCommandValue(new Date(Date.UTC(2027, 6, 4, 23, 5, 9)))).toBe('2027-07-04 23:05:09')
+  })
+
+  it('offers the time zone for NTP and the clock module, the NTP server for NTP only', () => {
+    const shown = (timeSource: string, key: string) => isPropertyEnabled('RTCInput', key, { timeSource })
+    expect(shown('DS3231', 'timeZone')).toBe(true)
+    expect(shown('NTP', 'timeZone')).toBe(true)
+    expect(shown('Compile Time', 'timeZone')).toBe(false)
+    expect(shown('DS3231', 'ntpServer')).toBe(false)
   })
 })

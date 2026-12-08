@@ -109,9 +109,10 @@ export function readRtcSnapshot(now: Date = rtcClockSource()): RtcSnapshot {
 // is handed (`configTzTime` on the ESP32, state/peripherals/timeZones.ts),
 // daylight saving included. Compile Time seeds from
 // the build stamp on hardware, so the browser's local clock is its closest
-// preview, but it is likewise stale. A physical DS3231 cannot be read by the
-// browser, so preview models a
-// healthy chip with the browser clock; firmware performs the real I2C read.
+// preview, but it is likewise stale. A physical clock module cannot be read
+// by the browser, so preview models a healthy chip set from this computer: it
+// holds UTC ("Set from computer" writes UTC) and the Clock shows it in its own
+// zone, by the same rule as NTP; firmware performs the real I2C read.
 
 export type RtcTimeSource = 'Compile Time' | 'Manual' | 'NTP' | 'DS3231'
 
@@ -184,17 +185,24 @@ export function rtcPreviewSnapshot(
       const elapsed = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0
       return { ...snapshotFromUtc(new Date(seed + elapsed * 1000)), synced: false, stale: true }
     }
-    case 'NTP': {
+    case 'NTP':
+    case 'DS3231': {
+      // A module is simulated as connected and trustworthy; the generated
+      // sketch replaces this with the real I2C fields and the stopped flag.
       const offset = timeZoneOffsetSeconds(clockTimeZone(props), now.getTime())
       return { ...snapshotFromUtc(new Date(now.getTime() + offset * 1000)), synced: true, stale: false }
     }
-    case 'DS3231':
-      // Browser-side simulation of a connected, trustworthy module. The
-      // generated sketch replaces this with the real I2C fields and OSF flag.
-      return { ...readRtcSnapshot(now), synced: true, stale: false }
     default:
       return { ...readRtcSnapshot(now), synced: false, stale: true }
   }
+}
+
+/** The `FLS_RTC_SET` value "Set from computer" writes: the instant in UTC,
+ *  which is what a clock module holds. The Clock adds its own zone, daylight
+ *  saving included, when it reads the module. */
+export function rtcSetCommandValue(now: Date): string {
+  const two = (value: number) => String(value).padStart(2, '0')
+  return `${now.getUTCFullYear()}-${two(now.getUTCMonth() + 1)}-${two(now.getUTCDate())} ${two(now.getUTCHours())}:${two(now.getUTCMinutes())}:${two(now.getUTCSeconds())}`
 }
 
 export function formatRtcTime(snapshot: RtcSnapshot): string {

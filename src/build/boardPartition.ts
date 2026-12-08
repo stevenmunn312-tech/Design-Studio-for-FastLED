@@ -619,7 +619,14 @@ export function boardPartition(
 
   const members = byBoard.get(id)!
   const linked = state.linkedEdges.get(id) ?? new Map<string, BoardLinkSlot>()
-  const partNodes = state.nodes.filter((node) => members.has(node.id))
+  // The project's link id lives on the primary Board; each board's sketch
+  // carries it on its own Board, so clock sync names the same project on
+  // every board (boardSyncIdentity). A project without one stays without.
+  const linkId = id === primaryId ? null
+    : boardLinkSettings(boards[0]?.data.properties as Record<string, unknown> | undefined).linkId
+  const partNodes = state.nodes.filter((node) => members.has(node.id)).map((node) => linkId && node.id === id
+    ? { ...node, data: { ...node.data, properties: { ...node.data.properties, linkId } } }
+    : node)
   const partEdges: StudioEdge[] = []
   for (const edge of edges) {
     const slot = linked.get(edge.id)

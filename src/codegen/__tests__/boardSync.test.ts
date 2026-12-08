@@ -15,8 +15,11 @@ import { useNetworkCredentialsStore } from '../../state/peripherals/networkCrede
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
 import type { StudioNode, StudioEdge } from '../../state/graphStore'
 import type { GroupRegistry } from '../../state/graphEvaluator'
-import { SYNC_DATAGRAM_BYTES, SYNC_VERSION, clockSyncRoleIn } from '../peripherals/boardSyncCpp'
+import {
+  SYNC_DATAGRAM_BYTES, SYNC_VERSION, boardSyncGlobalsCpp, boardSyncIdentity, clockSyncRoleIn,
+} from '../peripherals/boardSyncCpp'
 import { networkUsedIn, usesNetwork } from '../peripherals/networkCpp'
+import { boardPartition } from '../../build/boardPartition'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
@@ -84,6 +87,9 @@ interface SyncDatagram {
   transType: number
   transitioning: boolean
   phaseStart: number
+  project: number
+  collection: number
+  boot: number
 }
 function encode(d: SyncDatagram): Uint8Array {
   const pkt = new Uint8Array(SYNC_DATAGRAM_BYTES)
@@ -94,6 +100,9 @@ function encode(d: SyncDatagram): Uint8Array {
   le32(6, d.leaderMs)
   pkt[10] = d.cur; pkt[11] = d.nxt; pkt[12] = d.transType; pkt[13] = d.transitioning ? 1 : 0
   le32(14, d.phaseStart)
+  le32(18, d.project)
+  le32(22, d.collection)
+  pkt[26] = d.boot & 0xff; pkt[27] = d.boot >> 8
   return pkt
 }
 function decode(pkt: Uint8Array): SyncDatagram | null {
@@ -102,6 +111,7 @@ function decode(pkt: Uint8Array): SyncDatagram | null {
   return {
     hasShow: (pkt[5] & 1) !== 0, leaderMs: le32(6),
     cur: pkt[10], nxt: pkt[11], transType: pkt[12], transitioning: pkt[13] !== 0, phaseStart: le32(14),
+    project: le32(18), collection: le32(22), boot: pkt[26] | (pkt[27] << 8),
   }
 }
 
@@ -197,20 +207,78 @@ describe('board clock sync', () => {
     expect(at(leader, /pkt\[(\d+)\] = transType;/)).toBe(12)
     expect(at(leader, /pkt\[(\d+)\] = transitioning \? 1 : 0;/)).toBe(13)
     expect(at(leader, /pkt\[(\d+)\] = \(uint8_t\)\(phaseStart & 0xFFu\);/)).toBe(14)
-    expect(leader).toContain('uint8_t pkt[18];')
+    expect(at(leader, /pkt\[(\d+)\] = \(uint8_t\)\(project & 0xFFu\);/)).toBe(18)
+    expect(at(leader, /pkt\[(\d+)\] = \(uint8_t\)\(collection & 0xFFu\);/)).toBe(22)
+    expect(at(leader, /pkt\[(\d+)\] = \(uint8_t\)\(_syncBootId & 0xFFu\);/)).toBe(26)
+    expect(leader).toContain('uint8_t pkt[28];')
     expect(follower).toContain('uint32_t leaderMs = (uint32_t)pkt[6] | ((uint32_t)pkt[7] << 8) | ((uint32_t)pkt[8] << 16) | ((uint32_t)pkt[9] << 24);')
     expect(follower).toContain('_syncPhaseStart = (uint32_t)pkt[14] | ((uint32_t)pkt[15] << 8) | ((uint32_t)pkt[16] << 16) | ((uint32_t)pkt[17] << 24);')
     expect(follower).toContain('_syncCur = pkt[10]; _syncNxt = pkt[11]; _syncTrans = pkt[12]; _syncTransitioning = pkt[13] != 0;')
-    expect(follower).toContain("if (got != 18 || pkt[0] != 'F' || pkt[1] != 'L' || pkt[2] != 'S' || pkt[3] != 'Y' || pkt[4] != 1) continue;")
+    expect(follower).toContain("if (got != 28 || pkt[0] != 'F' || pkt[1] != 'L' || pkt[2] != 'S' || pkt[3] != 'Y' || pkt[4] != 2) continue;")
+    expect(follower).toContain('uint16_t leaderBoot = (uint16_t)pkt[26] | ((uint16_t)pkt[27] << 8);')
 
-    const sent: SyncDatagram = { hasShow: true, leaderMs: 0xfedcba98, cur: 3, nxt: 7, transType: 5, transitioning: true, phaseStart: 0x01020304 }
+    const sent: SyncDatagram = {
+      hasShow: true, leaderMs: 0xfedcba98, cur: 3, nxt: 7, transType: 5, transitioning: true, phaseStart: 0x01020304,
+      project: 0x1234abcd, collection: 0x89abcdef, boot: 0xbeef,
+    }
     const pkt = encode(sent)
     expect(Array.from(pkt.subarray(6, 10))).toEqual([0x98, 0xba, 0xdc, 0xfe])
     expect(Array.from(pkt.subarray(14, 18))).toEqual([0x04, 0x03, 0x02, 0x01])
     expect(decode(pkt)).toEqual(sent)
     expect(decode(new Uint8Array(17))).toBeNull()
-    const wrongVersion = encode(sent); wrongVersion[4] = 2
+    // A version 1 board (18 bytes, no identity) is not read.
+    const wrongVersion = encode(sent); wrongVersion[4] = 1
     expect(decode(wrongVersion)).toBeNull()
+  })
+
+  it('carries the project and the show, and a follower ignores another project', () => {
+    const withLink = (role: Role) => node('board', 'Board', { profileId: BOARD, clockSync: role, linkId: '1234abcd' })
+    const identity = boardSyncIdentity([withLink('leader')], ['g0', 'g1'])
+    expect(identity.project).toBe(0x1234abcd)
+    expect(identity.collection).not.toBe(0)
+    expect(boardSyncIdentity([withLink('leader')], ['g1', 'g0']).collection).not.toBe(identity.collection)
+    // No link id and no show: zero, which every board accepts, as before.
+    expect(boardSyncIdentity([board('leader')])).toEqual({ project: 0, collection: 0 })
+
+    const leader = boardSyncGlobalsCpp('leader', true, false, identity)
+    expect(leader).toContain('uint32_t project = 0x1234ABCDu, collection = 0x')
+    const follower = boardSyncGlobalsCpp('follower', true, false, identity)
+    expect(follower).toContain('if (((uint32_t)pkt[18] | ((uint32_t)pkt[19] << 8) | ((uint32_t)pkt[20] << 16) | ((uint32_t)pkt[21] << 24)) != 0x1234ABCDu) continue;')
+    // Another collection's indices name other patterns: the clock is followed, the show is not.
+    expect(follower).toMatch(/_syncHasShow = \(pkt\[5\] & 1u\) != 0 && \(\(uint32_t\)pkt\[22\] .*\) == 0x[0-9A-F]{8}u;/)
+    // A normal sketch sends no collection, and a follower without an id checks none.
+    expect(boardSyncGlobalsCpp('leader', false, false, identity)).toContain('collection = 0x00000000u;')
+    expect(boardSyncGlobalsCpp('follower', false)).not.toContain('pkt[18]')
+  })
+
+  it('builds the identity into the normal sketch and the show', () => {
+    const linked = node('board', 'Board', { profileId: BOARD, clockSync: 'leader', linkId: '1234abcd' })
+    const normal = generateCpp([linked, node('fx', 'Rainbow'), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4 })],
+      [edge('fx', 'frame', 'out', 'frame')])
+    expect(normal).toContain('uint32_t project = 0x1234ABCDu, collection = 0x00000000u;')
+    const show = generateShowSketch([
+      linked,
+      node('pc', 'PatternCollection', { patternIds: ['g0', 'g1'] }),
+      node('pm', 'PatternSlideshow', { minTime: 8, maxTime: 8, transitionSec: 1 }),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
+    ], [edge('pc', 'patternset', 'pm', 'patternset'), edge('pm', 'frame', 'out', 'frame')], groups)
+    const collection = boardSyncIdentity([linked], ['g0', 'g1']).collection.toString(16).toUpperCase().padStart(8, '0')
+    expect(show).toContain(`uint32_t project = 0x1234ABCDu, collection = 0x${collection}u;`)
+  })
+
+  it('gives every board partition the primary Board\'s link id', () => {
+    const nodes = [
+      node('board-root', 'Board', { profileId: BOARD, clockSync: 'leader', linkId: '1234abcd' }),
+      node('board-2', 'Board', { profileId: BOARD, clockSync: 'follower' }),
+      node('fx', 'Rainbow'),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4, boardId: 'board-2' }),
+    ]
+    const part = boardPartition(nodes, [edge('fx', 'frame', 'out', 'frame')], 'board-2')
+    expect(boardSyncIdentity(part.nodes).project).toBe(0x1234abcd)
+    // A project saved without an id stays at zero, which every board accepts.
+    const unlinked = nodes.map((n) => n.id === 'board-root'
+      ? node('board-root', 'Board', { profileId: BOARD, clockSync: 'leader' }) : n)
+    expect(boardSyncIdentity(boardPartition(unlinked, [edge('fx', 'frame', 'out', 'frame')], 'board-2').nodes).project).toBe(0)
   })
 
   it('runs the follower offset arithmetic frame by frame', () => {
@@ -228,6 +296,8 @@ describe('board clock sync', () => {
       'static int32_t _syncBestMs = 0;',
       'static uint32_t _syncWindowMs = 0;',
       'static bool _syncHasOffset = false, _syncHasBest = false;',
+      'static uint16_t _syncLeaderBoot = 0;',
+      'uint16_t leaderBoot = 1;',
       `if (rx) { ${perDatagram.join(' ')} }`,
       ...perPass,
       `uint32_t nowMs = ${nowExpr};`,
@@ -248,6 +318,34 @@ describe('board clock sync', () => {
     expect(step(5400, { rx: false, leaderMs: 0 })._syncOffsetMs).toBe(4010)
     // A restarted leader is half a second or more away: taken at once.
     expect(step(9000, { rx: true, leaderMs: 100 })).toEqual({ _syncOffsetMs: -8900, nowMs: 100 })
+  })
+
+  it('starts the offset window again when the leader reboots', () => {
+    const follower = normalSketch('follower')
+    const all = follower.split('\n')
+    const between = (first: string, last: string) =>
+      all.slice(all.findIndex((line) => line.includes(first)), all.findIndex((line) => line.includes(last)) + 1)
+        .map((line) => line.trim()).filter((line) => !line.startsWith('//'))
+    const perDatagram = between('int32_t sample = (int32_t)(leaderMs - millis());', 'if (!_syncHasBest || sample > _syncBestMs)')
+    const perPass = between('uint32_t syncNow = millis();', 'else if (gap < 0) _syncOffsetMs--;')
+    const step = compileCppSnippet([
+      'static int32_t _syncOffsetMs = 0;',
+      'static int32_t _syncTargetMs = 0;',
+      'static int32_t _syncBestMs = 0;',
+      'static uint32_t _syncWindowMs = 0;',
+      'static bool _syncHasOffset = false, _syncHasBest = false;',
+      'static uint16_t _syncLeaderBoot = 0;',
+      `if (rx) { ${perDatagram.join(' ')} }`,
+      ...perPass,
+    ], ['rx', 'leaderMs', 'leaderBoot'], ['_syncOffsetMs'])
+    expect(step(1000, { rx: true, leaderMs: 60000, leaderBoot: 7 })._syncOffsetMs).toBe(59000)
+    expect(step(1500, { rx: true, leaderMs: 60500, leaderBoot: 7 })._syncOffsetMs).toBe(59000)
+    // The leader reboots 300 ms of clock earlier than it was: a smaller offset,
+    // which the window's best would otherwise hold off for a whole window.
+    expect(step(2000, { rx: true, leaderMs: 400, leaderBoot: 9 })._syncOffsetMs).toBe(-1600)
+    expect(step(2500, { rx: true, leaderMs: 900, leaderBoot: 9 })._syncOffsetMs).toBe(-1600)
+    // The window that ends holds only the new boot's samples.
+    expect(step(6100, { rx: false, leaderMs: 0, leaderBoot: 9 })._syncOffsetMs).toBe(-1600)
   })
 
   it('hands the leader show state to the service and adopts it on the follower', () => {

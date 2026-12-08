@@ -1639,7 +1639,9 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
       `  PlayerControlsValue ${controlBundleVariable(touch.id)};`,
       ...tftTouchServiceCpp(touch, { kind: 'bundle', variable: controlBundleVariable(touch.id) }),
     ]),
-    ...(compiledGraph?.loop ?? []),
+    // The transfer reader owns serial here and hands FLS_RTC_SET lines to the
+    // clock (provServiceSerial); the clock's own reader would race it for them.
+    ...(compiledGraph?.loop.filter((line) => line.trim() !== '_rtcHandleSerialSet();') ?? []),
     ...(audioSwitch && audioSwitchExpr ? audioSourceControlCpp({
       drive: audioSwitch.drive, valueExpr: audioSwitchExpr, count: audioSwitch.sources.length, debounceMs: audioSwitch.debounceMs,
     }) : []),
@@ -2955,7 +2957,14 @@ void provServiceSerial() {
     playbackReady = startPlayback();   // the card changed underneath us; pick a track again
     return;
   }
-}
+${(compiledGraph?.helpers ?? []).some((block) => block.includes('void _rtcHandleSerialLine(')) ? `
+  if (line.startsWith("FLS_RTC_SET")) {
+    // "Set from computer" for the clock module: this reader takes every line,
+    // so it hands that one to the clock's own handler rather than drop it.
+    _rtcHandleSerialLine(line.c_str());
+    return;
+  }
+` : ''}}
 
 `}void setup() {
 ${!sdPlayer ? '' : `  // Large enough to absorb a whole transfer block while the SD write of the

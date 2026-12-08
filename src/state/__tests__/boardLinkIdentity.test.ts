@@ -112,6 +112,24 @@ describe('board link id and key', () => {
     expect(keyCount()).toBe(0)
   })
 
+  it('gives the id when clock sync comes on across boards, never on a load', () => {
+    const setSync = (role: string) => useGraphStore.setState((s) => ({
+      nodes: s.nodes.map((n) => n.id === 'board-root'
+        ? { ...n, data: { ...n.data, properties: { ...n.data.properties, clockSync: role } } }
+        : n),
+    }))
+    // A saved project already syncing, with no id, opens as it was.
+    useGraphStore.getState().loadGraph(nodes({ clockSync: 'leader' }), local)
+    setSync('follower')
+    expect(primaryProps().linkId).toBeUndefined()
+
+    reset()
+    useGraphStore.getState().loadGraph(nodes(), local)
+    setSync('leader')
+    expect(primaryProps().linkId).toMatch(/^[0-9a-f]{8}$/)
+    expect(keyCount()).toBe(1)
+  })
+
   it('assigns nothing in a one-board project', () => {
     useGraphStore.getState().loadGraph(nodes().filter((n) => n.id !== 'board-2'), local)
     addEdges(crossing)

@@ -42,7 +42,8 @@ import { getNetworkCredentials } from '../../state/peripherals/networkCredential
 import type { ControlInputEmission } from '../controlInputCpp'
 
 export const LINK_MAGIC = 'FLLK'
-export const LINK_VERSION = 1
+/** 2: a clock travels as seconds since 2000 with its Synced flag; frames carry the quiet flag. */
+export const LINK_VERSION = 2
 /** Magic, version, sender, flags, link id, hash, session, counter. */
 export const LINK_HEADER_BYTES = 23
 export const LINK_TAG_BYTES = 8
@@ -54,6 +55,16 @@ export const LINK_SEND_INTERVAL_MS = 20
 export const LINK_HEARTBEAT_MS = 200
 /** A sender not heard from for this long is lost. */
 export const LINK_LOST_MS = 1000
+/**
+ * A sender that said it is going quiet (`LINK_FLAG_QUIET`) is lost only after
+ * this long: a scan of every channel (about 1.6 s) or a Wi-Fi join with no
+ * router in reach (`LINK_PARK_AFTER_MS`) takes its radio away for a moment.
+ */
+export const LINK_QUIET_MS = 6000
+/** A board on Wi-Fi with no router in reach waits this long after a join began before parking on the link channel. */
+export const LINK_PARK_AFTER_MS = 4000
+/** And says it is going quiet this long before its next join. */
+export const LINK_QUIET_LEAD_MS = 250
 /** Frames the receive callback can hold before `loop()` drains them. */
 export const LINK_RING_FRAMES = 4
 /** How often a schema mismatch is said on serial at most. */
@@ -66,6 +77,12 @@ export const LINK_FOLLOW_RETRY_MS = 10000
 export const LINK_FOLLOW_SENDER_MS = 60000
 /** Each channel's listen during a follow scan: thirteen of them is about 1.6 seconds. */
 const LINK_FOLLOW_SCAN_MS_PER_CHANNEL = 120
+/** How long a board waits for its quiet frame to go out before a scan of every channel. */
+const LINK_QUIET_FRAME_WAIT_MS = 200
+/** 2000-01-01 as days since 1970: the clock word counts from it. */
+const LINK_CLOCK_EPOCH_DAYS = 10957
+/** The last day whose every second fits the clock word's 31 bits (2067-12-31). */
+const LINK_CLOCK_MAX_DAYS = 24854
 
 /**
  * The network whose channel a board off Wi-Fi follows: the one the first
@@ -84,6 +101,8 @@ export function boardLinkFollowSsid(plan: BoardLinkPlan): string | null {
 }
 /** Flag bit: this frame is a heartbeat. */
 export const LINK_FLAG_HEARTBEAT = 1
+/** Flag bit: the sender's radio is about to be away (a scan, a join); wait `LINK_QUIET_MS` before calling it lost. */
+export const LINK_FLAG_QUIET = 2
 
 const TEXT_BYTES = DISPLAY_TEXT_MAX_BYTES + 1
 
@@ -258,16 +277,20 @@ export function boardLinkDateTimeCpp(plan: BoardLinkPlan, props: BoardLinkNodePr
   const up = boardLinkUpExpr(plan, props.senderBoardId)
   const lines = [`  _RtcDateTimeValue ${name} = { false, false, true, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false };`]
   if (!receiver || !store) return lines
-  // Seconds since 1970 in the sender's local time, 0 for a clock not yet set.
+  // The clock word (`_lnkClockWord`): seconds since 2000 in the sender's local
+  // time and its Synced flag, 0 for a clock not yet set. Synced holds only
+  // while the sender is heard; Stale is its opposite, as on every clock.
+  const word = `_lnkW${receiver.sender}[${store.at}]`
   lines.push(
-    `  if (_lnkW${receiver.sender}[${store.at}] != 0u) {`,
-    `    uint32_t _lnkS = _lnkW${receiver.sender}[${store.at}];`,
-    `    int32_t _lnkDays = (int32_t)(_lnkS / 86400u);`,
+    `  if (${word} != 0u) {`,
+    `    uint32_t _lnkS = ${word} & 0x7FFFFFFFu;`,
+    `    bool _lnkSy = (${word} >> 31) != 0u && ${up};`,
+    `    int32_t _lnkDays = (int32_t)(_lnkS / 86400u) + ${LINK_CLOCK_EPOCH_DAYS};`,
     `    uint32_t _lnkSod = _lnkS % 86400u;`,
     `    int16_t _lnkY; uint8_t _lnkMo, _lnkD;`,
     `    _rtcCivilFromDays(_lnkDays, _lnkY, _lnkMo, _lnkD);`,
     `    uint8_t _lnkWd = _rtcWeekdayFromDays(_lnkDays);`,
-    `    ${name} = { true, ${up}, !${up}, (float)(_lnkSod / 3600u), (float)((_lnkSod / 60u) % 60u), (float)(_lnkSod % 60u),`,
+    `    ${name} = { true, _lnkSy, !_lnkSy, (float)(_lnkSod / 3600u), (float)((_lnkSod / 60u) % 60u), (float)(_lnkSod % 60u),`,
     `      (float)_lnkWd, (float)_lnkD, (float)_lnkMo, (float)_lnkY, (float)_lnkSod, _lnkWd == 0 || _lnkWd == 6 };`,
     `  }`,
   )
@@ -352,8 +375,8 @@ function stageWord(kind: BoardLinkWireKind, expr: string | null): string {
     case 'float': return `_lnkBits(${expr})`
     case 'bool': return `((${expr}) ? 1u : 0u)`
     case 'color': return `(((uint32_t)(${expr}).r << 16) | ((uint32_t)(${expr}).g << 8) | (uint32_t)(${expr}).b)`
-    // Local seconds since 1970, from the struct an RTC writes; 0 while unset.
-    default: return `_lnkUnix((${expr}).valid, (${expr}).year, (${expr}).month, (${expr}).day, (${expr}).secondsOfDay)`
+    // The clock word, from the struct an RTC writes; 0 while unset.
+    default: return `_lnkClockWord((${expr}).valid, (${expr}).synced, (${expr}).year, (${expr}).month, (${expr}).day, (${expr}).secondsOfDay)`
   }
 }
 
@@ -512,6 +535,8 @@ function sendCodecCpp(plan: BoardLinkPlan, sends: readonly LinkSend[], kinds: Re
       ...(texts.length > 1 ? [`static uint8_t _lnkTxTextTurn = 0;`] : []),
     ] : []),
     `static uint32_t _lnkSession = 0, _lnkTxCounter = 0, _lnkTxLastMs = 0, _lnkTxBeatMs = 0;`,
+    `// The radio is about to be away: frames say so, and the first one goes at once.`,
+    `static bool _lnkTxQuiet = false, _lnkTxQuietSent = false;`,
   ]
   if (words) {
     lines.push(
@@ -522,11 +547,14 @@ function sendCodecCpp(plan: BoardLinkPlan, sends: readonly LinkSend[], kinds: Re
   }
   if (kinds.has('datetime')) {
     lines.push(
-      `// An RTC's reading as local seconds since 1970, 0 while it is not set.`,
-      `static uint32_t _lnkUnix(bool valid, float year, float month, float day, float secondsOfDay) {`,
+      `// An RTC's reading as one word: local seconds since 2000 in the low 31 bits`,
+      `// and Synced in the top one, so the receiving clock keeps its health; 0`,
+      `// while it is not set. A reading before 2000 or past 2067 goes as not set.`,
+      `static uint32_t _lnkClockWord(bool valid, bool synced, float year, float month, float day, float secondsOfDay) {`,
       `  if (!valid) return 0u;`,
-      `  int32_t days = _rtcDaysFromCivil((int16_t)year, (uint8_t)month, (uint8_t)day);`,
-      `  return (uint32_t)days * 86400u + (uint32_t)secondsOfDay;`,
+      `  int32_t days = _rtcDaysFromCivil((int16_t)year, (uint8_t)month, (uint8_t)day) - ${LINK_CLOCK_EPOCH_DAYS};`,
+      `  if (days < 0 || days > ${LINK_CLOCK_MAX_DAYS}) return 0u;`,
+      `  return ((uint32_t)days * 86400u + (uint32_t)secondsOfDay) | (synced ? 0x80000000u : 0u);`,
       `}`,
     )
   }
@@ -636,13 +664,15 @@ function sendCodecCpp(plan: BoardLinkPlan, sends: readonly LinkSend[], kinds: Re
     ...heartbeat,
     `  }`,
     `  if ((uint32_t)(now - _lnkTxLastMs) < ${LINK_SEND_INTERVAL_MS}u) return 0;`,
-    `  bool due = false;`,
+    `  if (!_lnkTxQuiet) _lnkTxQuietSent = false;`,
+    `  bool due = _lnkTxQuiet && !_lnkTxQuietSent;`,
     `  for (uint8_t i = 0; i < ${count}; i++) if (_lnkTxDirty[i]) due = true;`,
     `  if (!due) return 0;`,
     `  f[0] = 'F'; f[1] = 'L'; f[2] = 'L'; f[3] = 'K';`,
     `  f[4] = ${LINK_VERSION};`,
     `  f[5] = LNK_SELF;`,
-    `  f[6] = beat ? ${LINK_FLAG_HEARTBEAT} : 0;`,
+    `  f[6] = (uint8_t)((beat ? ${LINK_FLAG_HEARTBEAT} : 0) | (_lnkTxQuiet ? ${LINK_FLAG_QUIET} : 0));`,
+    `  if (_lnkTxQuiet) _lnkTxQuietSent = true;`,
     `  ${LE32('f + 7', 'LNK_LINK_ID')}`,
     `  ${LE32('f + 11', 'LNK_SCHEMA_HASH')}`,
     `  ${LE32('f + 15', '_lnkSession')}`,
@@ -684,7 +714,7 @@ function receiveCodecCpp(plan: BoardLinkPlan, telemetry: boolean): string[] {
     const s = receiver.sender
     lines.push(
       `static uint32_t _lnkSess${s} = 0, _lnkCtr${s} = 0, _lnkSeen${s} = 0;`,
-      `static bool _lnkHeard${s} = false, _lnkUp${s} = false;`,
+      `static bool _lnkHeard${s} = false, _lnkUp${s} = false, _lnkQuiet${s} = false;`,
     )
     if (receiver.words) {
       lines.push(`static uint32_t _lnkW${s}[${receiver.words}] = { ${receiver.wordStarts.map((word) => `0x${word.toString(16)}u`).join(', ')} };`)
@@ -718,6 +748,9 @@ function receiveCodecCpp(plan: BoardLinkPlan, telemetry: boolean): string[] {
   }
   lines.push(
     `static bool _lnkMismatch = false;`,
+    `// This board's own radio is away (its scan, its join): a sender up before`,
+    `// stays up, its silence counted from when this board can hear again.`,
+    `static bool _lnkDeaf = false;`,
     ...(telemetry ? [
       `// Frames applied, and frames dropped by reason, since boot (telemetry).`,
       `static uint32_t _lnkRxFrames = 0, _lnkDropId = 0, _lnkDropHash = 0, _lnkDropTag = 0, _lnkDropOld = 0;`,
@@ -847,7 +880,7 @@ function receiveCodecCpp(plan: BoardLinkPlan, telemetry: boolean): string[] {
         `      if (fresh || !_lnkUp${s}) for (uint8_t i = 0; i < ${receiver.presses}; i++) _lnkPA${s}[i] = true;`,
       ] : []),
       `      _lnkSess${s} = session; _lnkCtr${s} = counter; _lnkSeen${s} = now;`,
-      `      _lnkHeard${s} = true; _lnkUp${s} = true;`,
+      `      _lnkHeard${s} = true; _lnkUp${s} = true; _lnkQuiet${s} = (f[6] & ${LINK_FLAG_QUIET}) != 0;`,
       `      _lnkDecode${s}(slots, len);`,
       `      break;`,
       `    }`,
@@ -861,14 +894,17 @@ function receiveCodecCpp(plan: BoardLinkPlan, telemetry: boolean): string[] {
 
   // Once a pass, after the frames: who is still heard, and what each press reads.
   lines.push(
-    `// A sender lost for ${LINK_LOST_MS} ms keeps its held values; its presses fall to`,
-    `// false. Each counted press is one pass reading true, with a false pass`,
-    `// between two, so an edge-detecting consumer sees every one.`,
+    `// A sender lost for ${LINK_LOST_MS} ms (${LINK_QUIET_MS} ms after a quiet frame) keeps its held`,
+    `// values; its presses fall to false. Each counted press is one pass reading`,
+    `// true, with a false pass between two, so an edge-detecting consumer sees every one.`,
     `static void _lnkTick(uint32_t now) {`,
   )
   for (const receiver of plan.receivers) {
     const s = receiver.sender
-    lines.push(`  _lnkUp${s} = _lnkHeard${s} && (uint32_t)(now - _lnkSeen${s}) < ${LINK_LOST_MS}u;`)
+    lines.push(
+      `  if (_lnkDeaf && _lnkUp${s}) _lnkSeen${s} = now;`,
+      `  _lnkUp${s} = _lnkHeard${s} && (uint32_t)(now - _lnkSeen${s}) < (_lnkQuiet${s} ? ${LINK_QUIET_MS}u : ${LINK_LOST_MS}u);`,
+    )
     if (!receiver.presses) continue
     lines.push(
       `  for (uint8_t i = 0; i < ${receiver.presses}; i++) {`,
@@ -942,6 +978,45 @@ export function boardLinkRadioCpp(plan: BoardLinkPlan, sends: readonly LinkSend[
   if (opts.joinsWifi && sendsAny) {
     lines.push(`static uint8_t _lnkPeerChannel = 0;`)
   }
+  if (opts.joinsWifi) {
+    lines.push(
+      `// With no router in reach the station's joins hop every channel. The sketch`,
+      `// spaces them (FLS_WIFI_LINK_RETRY, networkCpp.ts), and between them the radio`,
+      `// waits here on the link's own channel, where a board that follows this`,
+      `// network looks once it cannot find the network either. Before each join`,
+      `// the frames say the radio is going quiet; during one, a sender heard`,
+      `// before stays up.`,
+      `#if defined(FLS_WIFI_LINK_RETRY)`,
+      `static uint32_t _lnkParkFor = 0;`,
+      `static bool _lnkParked = false;`,
+      `#endif`,
+      `static void _lnkPark() {`,
+      `  _netEnsureConnected();`,
+      `#if defined(FLS_WIFI_LINK_RETRY)`,
+      `  bool joining = false, joinDue = false;`,
+      `  if (!_netConnected()) {`,
+      `    uint32_t since = millis() - _wifiLastAttemptMs;`,
+      `    if (_lnkParkFor != _wifiLastAttemptMs) { _lnkParkFor = _wifiLastAttemptMs; _lnkParked = false; }`,
+      `    joining = since < ${LINK_PARK_AFTER_MS}u;`,
+      `    joinDue = since + ${LINK_QUIET_LEAD_MS}u >= _wifiRetryMs;`,
+      `    if (!joining && !_lnkParked) {`,
+      `#if defined(ESP32)`,
+      `      wifi_ap_record_t ap;  // associated and still getting its address: leave it be`,
+      `      if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK)`,
+      `        _lnkParked = esp_wifi_set_channel(${channel}, WIFI_SECOND_CHAN_NONE) == ESP_OK;`,
+      `#elif defined(ESP8266)`,
+      `      station_status_t state = wifi_station_get_connect_status();`,
+      `      if (state != STATION_CONNECTING && state != STATION_GOT_IP) _lnkParked = wifi_set_channel(${channel});`,
+      `#endif`,
+      `    }`,
+      `  }`,
+      ...(receives ? [`  _lnkDeaf = joining;`] : []),
+      ...(sendsAny ? [`  _lnkTxQuiet = joining || joinDue;`] : []),
+      `  (void)joining; (void)joinDue;`,
+      `#endif`,
+      `}`,
+    )
+  }
   const follow = opts.joinsWifi ? null : boardLinkFollowSsid(plan)
   if (follow) {
     const heard = plan.receivers.map((receiver) => `_lnkUp${receiver.sender}`).join(' || ')
@@ -952,29 +1027,51 @@ export function boardLinkRadioCpp(plan: BoardLinkPlan, sends: readonly LinkSend[
       receives
         ? `// once nothing has been heard for a while, since the router can move.`
         : `// now and then, since the router can move and nothing here would notice.`,
+      `// A look again tries the channel it was on first, a tenth of a second;`,
+      `// only when the network has gone from there does it scan every channel,`,
+      `// after a frame that tells the other boards to wait for it. A network found`,
+      `// on no channel at all is a router that is off: the joining board then`,
+      `// waits on the link's own channel, and so does this one.`,
       `static const char _lnkFollowSsid[] = ${cppStringLiteral(follow)};`,
       `static uint8_t _lnkChannel = ${channel};`,
+      `static uint8_t _lnkScanMode = 0;  // 1: the last channel, 2: every channel`,
       `static bool _lnkScanning = false;`,
       `static uint32_t _lnkScanAtMs = 0;`,
+      ...(sendsAny ? [`static uint32_t _lnkQuietAtMs = 0;  // a scan of every channel waits for its quiet frame`] : []),
       ...(receives ? [`static uint32_t _lnkHeardMs = 0;`] : []),
-      `static void _lnkScanStart(uint32_t now) {`,
+      `static void _lnkScanStart(uint32_t now, uint8_t mode) {`,
       `  _lnkScanAtMs = now == 0u ? 1u : now;`,
+      `  _lnkScanMode = mode;`,
+      `  uint8_t only = mode == 1 ? _lnkChannel : 0;`,
       `#if defined(ESP32)`,
-      `  _lnkScanning = WiFi.scanNetworks(true, true, false, ${LINK_FOLLOW_SCAN_MS_PER_CHANNEL}, 0, _lnkFollowSsid) == WIFI_SCAN_RUNNING;`,
+      `  _lnkScanning = WiFi.scanNetworks(true, true, false, ${LINK_FOLLOW_SCAN_MS_PER_CHANNEL}, only, _lnkFollowSsid) == WIFI_SCAN_RUNNING;`,
       `#elif defined(ESP8266)`,
-      `  WiFi.scanNetworks(true, true, 0, (uint8 *)_lnkFollowSsid);`,
+      `  WiFi.scanNetworks(true, true, only, (uint8 *)_lnkFollowSsid);`,
       `  _lnkScanning = true;`,
       `#endif`,
+      ...(receives ? [`  _lnkDeaf = _lnkScanning;`] : []),
       `}`,
       `static void _lnkFollow(uint32_t now) {`,
       `  if (_lnkScanning) {`,
       `    int16_t found = WiFi.scanComplete();`,
       `    if (found == WIFI_SCAN_RUNNING) return;`,
       `    _lnkScanning = false;`,
+      ...(receives ? [`    _lnkDeaf = false;`] : []),
+      `    bool listed = false;`,
       `    for (int16_t i = 0; i < found; i++) {`,
-      `      if (WiFi.SSID(i) == _lnkFollowSsid) { _lnkChannel = (uint8_t)WiFi.channel(i); break; }`,
+      `      if (WiFi.SSID(i) == _lnkFollowSsid) { _lnkChannel = (uint8_t)WiFi.channel(i); listed = true; break; }`,
       `    }`,
       `    WiFi.scanDelete();`,
+      `    // Gone from its channel: every channel next. Found nowhere: the link's own.`,
+      `    // A scan that failed changes nothing.`,
+      `    if (!listed && found >= 0 && _lnkScanMode == 1) {`,
+      ...(sendsAny
+        ? [`      _lnkTxQuiet = true; _lnkQuietAtMs = now == 0u ? 1u : now;`]
+        : [`      _lnkScanStart(now, 2);`, `      return;`]),
+      `    } else if (!listed && found >= 0) {`,
+      `      _lnkChannel = ${channel};`,
+      `    }`,
+      ...(sendsAny ? [`    if (_lnkQuietAtMs == 0u) _lnkTxQuiet = false;`] : []),
       `    // A scan leaves the radio on the last channel it listened to.`,
       `#if defined(ESP32)`,
       `    esp_wifi_set_channel(_lnkChannel, WIFI_SECOND_CHAN_NONE);`,
@@ -985,6 +1082,14 @@ export function boardLinkRadioCpp(plan: BoardLinkPlan, sends: readonly LinkSend[
       ...(receives ? [`    _lnkHeardMs = now;`] : []),
       `    return;`,
       `  }`,
+      ...(sendsAny ? [
+        `  if (_lnkQuietAtMs != 0u) {`,
+        `    if (!_lnkTxQuietSent && (uint32_t)(now - _lnkQuietAtMs) < ${LINK_QUIET_FRAME_WAIT_MS}u) return;`,
+        `    _lnkQuietAtMs = 0;`,
+        `    _lnkScanStart(now, 2);`,
+        `    return;`,
+        `  }`,
+      ] : []),
       ...(receives ? [
         `  if (${heard}) { _lnkHeardMs = now; return; }`,
         `  if ((uint32_t)(now - _lnkHeardMs) < ${LINK_FOLLOW_LOST_MS}u) return;`,
@@ -992,7 +1097,7 @@ export function boardLinkRadioCpp(plan: BoardLinkPlan, sends: readonly LinkSend[
       ] : [
         `  if ((uint32_t)(now - _lnkScanAtMs) < ${LINK_FOLLOW_SENDER_MS}u) return;`,
       ]),
-      `  _lnkScanStart(now);`,
+      `  _lnkScanStart(now, 1);`,
       `}`,
     )
   }
@@ -1017,7 +1122,7 @@ export function boardLinkRadioCpp(plan: BoardLinkPlan, sends: readonly LinkSend[
         esp8266: [`  WiFi.mode(WIFI_STA);`, `  WiFi.disconnect();`, `  wifi_set_channel(${channel});`],
       }
   // Ready on the link channel at once; the scan moves it when it finds the network.
-  const followStart = follow ? [`  _lnkScanStart(millis());`] : []
+  const followStart = follow ? [`  _lnkScanStart(millis(), 2);`] : []
   lines.push(
     `static void _lnkBegin() {`,
     `#if defined(ESP32)`,
@@ -1069,6 +1174,7 @@ export function boardLinkRadioCpp(plan: BoardLinkPlan, sends: readonly LinkSend[
       `    if (!have) break;`,
       `    _lnkAccept(f, n, now);`,
       `  }`,
+      ...(opts.joinsWifi ? [`  _lnkPark();`] : []),
       `  _lnkTick(now);`,
       ...(follow ? [`  _lnkFollow(now);`] : []),
       `  // A board running firmware from before the link last changed: say so, now and then.`,
@@ -1086,6 +1192,7 @@ export function boardLinkRadioCpp(plan: BoardLinkPlan, sends: readonly LinkSend[
       `static void _lnkTransmit() {`,
       `  if (!_lnkReady) return;`,
       ...(follow && !receives ? [`  _lnkFollow(millis());`] : []),
+      ...(opts.joinsWifi && !receives ? [`  _lnkPark();`] : []),
       ...(opts.joinsWifi ? [
         `#if defined(ESP8266)`,
         `  // The access point can move the station; the broadcast peer moves with it.`,

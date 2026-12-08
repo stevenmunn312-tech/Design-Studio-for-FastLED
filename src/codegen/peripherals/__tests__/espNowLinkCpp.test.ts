@@ -133,8 +133,8 @@ describe('board link — the normal sketch', () => {
     expect(one).toContain('if (len > 63 || at + len > n) return;')
     // The text sender joins the remote's Wi-Fi, so it rides the access point's channel.
     expect(specializeCpp(two, ESP32)).toContain('WiFi.setSleep(false);')
-    expect(specializeCpp(two, ESP32)).not.toContain('esp_wifi_set_channel')
-    expect(specializeCpp(one, ESP32)).toContain('esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);')
+    expect(specializeCpp(two, ESP32)).not.toContain('  esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);')
+    expect(specializeCpp(one, ESP32)).toContain('  esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);')
   })
 
   it('keeps exactly one platform branch after specialisation', () => {
@@ -439,9 +439,9 @@ describe('board link — a board off Wi-Fi beside one on it', () => {
     const { one, two } = sketches({ nodes, edges })
     const follower = specializeCpp(one, ESP32)
     expect(follower).toContain('static const char _lnkFollowSsid[] = "Studio \\"B\\"";')
-    expect(follower).toContain('WiFi.scanNetworks(true, true, false, 120, 0, _lnkFollowSsid) == WIFI_SCAN_RUNNING;')
-    // Started at once, looked at every pass, and the radio put back on the channel found.
-    expect(follower).toContain('  _lnkScanStart(millis());')
+    expect(follower).toContain('WiFi.scanNetworks(true, true, false, 120, only, _lnkFollowSsid) == WIFI_SCAN_RUNNING;')
+    // Started at once over every channel, looked at every pass, and the radio put back on the channel found.
+    expect(follower).toContain('  _lnkScanStart(millis(), 2);')
     expect(follower).toContain('  _lnkFollow(now);')
     expect(follower).toContain('esp_wifi_set_channel(_lnkChannel, WIFI_SECOND_CHAN_NONE);')
     expect(follower).toContain('if ((uint32_t)(now - _lnkHeardMs) < 3000u) return;')
@@ -469,6 +469,63 @@ describe('board link — a board off Wi-Fi beside one on it', () => {
     expect(sender).toContain('esp_now_set_peer_channel((uint8_t *)_lnkBroadcast, _lnkChannel);')
     const transmit = sender.slice(sender.indexOf('static void _lnkTransmit() {'))
     expect(transmit.indexOf('_lnkFollow(millis());')).toBeGreaterThan(-1)
+  })
+
+  /** Board 1 serves a web remote, so it joins Wi-Fi; Board 2 only sends. */
+  function joinerAndSender() {
+    useNetworkCredentialsStore.getState().setCredentials('board-root', { ssid: 'studio', password: 'x' })
+    const { nodes, edges } = controlsGraph({
+      nodes: [remote(), node('dim2', 'BrightnessMod')],
+      edges: [edge('remote', 'remote:level', 'dim2', 'brightness')],
+    })
+    const rewired = edges.map((entry) => (entry.id === 'dim-frame-out-frame'
+      ? edge('dim', 'frame', 'dim2', 'frame')
+      : entry))
+    rewired.push(edge('dim2', 'frame', 'out', 'frame'))
+    return sketches({ nodes, edges: rewired })
+  }
+
+  it('looks on its last channel first, and goes quiet before scanning every channel', () => {
+    // A sender only: its rescan used to outlast LINK_LOST_MS, so the receiver
+    // dropped it once a minute.
+    const { one, two } = joinerAndSender()
+    const sender = specializeCpp(two, ESP32)
+    expect(sender).toContain('uint8_t only = mode == 1 ? _lnkChannel : 0;')
+    expect(sender).toContain('  _lnkScanStart(now, 1);')
+    // Gone from its channel: a quiet frame first, then every channel.
+    expect(sender).toContain('if (!listed && found >= 0 && _lnkScanMode == 1) {')
+    expect(sender).toContain('      _lnkTxQuiet = true; _lnkQuietAtMs = now == 0u ? 1u : now;')
+    expect(sender).toContain('    if (!_lnkTxQuietSent && (uint32_t)(now - _lnkQuietAtMs) < 200u) return;')
+    expect(sender).toContain('  f[6] = (uint8_t)((beat ? 1 : 0) | (_lnkTxQuiet ? 2 : 0));')
+    // Found on no channel: the router is off, and the joining board parks on the link's own.
+    expect(sender).toContain('      _lnkChannel = 1;')
+    // The receiver waits out a quiet sender's scan.
+    expect(specializeCpp(one, ESP32)).toContain('_lnkUp1 = _lnkHeard1 && (uint32_t)(now - _lnkSeen1) < (_lnkQuiet1 ? 6000u : 1000u);')
+  })
+
+  it('parks a board on Wi-Fi on the link channel while no router answers', () => {
+    const { one } = joinerAndSender()
+    for (const facts of [ESP32, ESP8266]) {
+      const joiner = specializeCpp(one, facts)
+      // The sketch owns the joins, spaced from ten seconds to a minute.
+      expect(joiner).toContain('static bool _lnkParked = false;')
+      expect(joiner).toContain('WiFi.setAutoReconnect(false);')
+      expect(joiner).toContain('static uint32_t _wifiRetryMs = 10000u;')
+      expect(joiner).toContain('if (_wifiLastAttemptMs != 0u) _wifiRetryMs = _wifiRetryMs >= 30000u ? 60000u : _wifiRetryMs * 2u;')
+      expect(joiner).toContain('    joining = since < 4000u;')
+      // It only receives here: deaf while it joins, with no frames to mark quiet.
+      expect(joiner).toContain('  _lnkDeaf = joining;')
+      expect(joiner).not.toContain('_lnkTxQuiet')
+      expect(joiner).toContain('  _lnkPark();')
+    }
+    expect(specializeCpp(one, ESP32)).toContain('        _lnkParked = esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE) == ESP_OK;')
+    expect(specializeCpp(one, ESP8266)).toContain('      if (state != STATION_CONNECTING && state != STATION_GOT_IP) _lnkParked = wifi_set_channel(1);')
+    // A board with Wi-Fi and no link keeps the core's own reconnect.
+    const alone = generateCpp(
+      [node('board-root', 'Board'), node('fill', 'SolidColor'), node('rtc', 'RTCInput', { timeSource: 'NTP' }), node('out', 'MatrixOutput')],
+      [edge('fill', 'frame', 'out', 'frame')],
+    )
+    expect(alone).not.toContain('setAutoReconnect')
   })
 
   it('follows nothing when no linked board joins a network', () => {

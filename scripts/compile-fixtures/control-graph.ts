@@ -115,6 +115,8 @@ const variants = [
   // that read one: the normal sketch's and the control graph's.
   { file: 'normal-ds3231', mode: 'normal', clock: 'DS3231', ethernet: false },
   { file: 'show-ds3231', mode: 'show', clock: 'DS3231', ethernet: false },
+  // The SD player's transfer reader hands Set from computer to the clock.
+  { file: 'player-ds3231', mode: 'player', clock: 'DS3231', ethernet: false },
 ] as const
 for (const { file, mode, clock, ethernet } of variants) {
   const fixture = nestedControlFixture(mode)
@@ -193,6 +195,9 @@ for (const { file, mode, clock, ethernet } of variants) {
     // The chip read and one bus start on the pins it shares with the OLED.
     const missing = ['_rtcReadDs3231(', 'Wire.begin(8, 9)'].filter((symbol) => !source.includes(symbol))
     if (missing.length) throw new Error(`${file}: the DS3231 read was not emitted (missing ${missing.join(', ')})`)
+    if (mode === 'player' && (!source.includes('_rtcHandleSerialLine(line.c_str());') || source.includes('_rtcHandleSerialSet'))) {
+      throw new Error(`${file}: Set from computer does not go through the transfer reader alone`)
+    }
   } else if (source.includes('_rtcReadDs3231(')) {
     throw new Error(`${file}: a clock with no module reads a DS3231`)
   }

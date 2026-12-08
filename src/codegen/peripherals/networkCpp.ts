@@ -27,6 +27,8 @@ import { cppStringLiteral } from '../cppLiterals'
 import { parseIpv4 } from '../../utils/ipv4'
 import { sanitizePin } from '../hardwarePins'
 import { boardSyncsClock } from './boardSyncCpp'
+import { boardLinkPropertiesOf } from '../../build/boardLinks'
+import { rtcTimeSource } from '../../state/peripherals/rtc'
 import { musicPlayerSource } from '../../state/upload/buildMode'
 import {
   ETHERNET_INCLUDES_CPP, ONBOARD_ETHERNET_INCLUDES_CPP, ethernetBootstrapCpp, onboardEthernetBootstrapCpp,
@@ -77,18 +79,64 @@ export function ipAddressExpr(value: [number, number, number, number] | null): s
 }
 
 /**
+ * How long an NTP Clock stays synced after SNTP last set the time: the ESP
+ * cores ask every hour and the UNO R4 branch every 15 minutes, so this is a
+ * few missed answers, not a router that reboots.
+ */
+export const RTC_NTP_STALE_MS = 4 * 60 * 60 * 1000
+
+/** The graph has a Clock that keeps time from NTP. */
+export function ntpClockIn(nodes: readonly StudioNode[]): boolean {
+  return nodes.some((node) => node.data.nodeType === 'RTCInput'
+    && rtcTimeSource(node.data.properties as Record<string, unknown>) === 'NTP')
+}
+
+/**
+ * When SNTP last set the clock, shared by every NTP Clock in the sketch.
+ * `sntp_get_sync_status()` reports a sync once and then resets, so one reader
+ * owns it; the ESP8266 says so through `settimeofday_cb`. It rides on the
+ * bootstrap, with its headers, only when the graph has an NTP Clock
+ * (`ntpClockIn`): every network user builds its bootstrap from the same
+ * graph, so the blocks stay identical and still dedupe, and a sketch with no
+ * NTP Clock carries neither the tracker nor the SNTP headers.
+ */
+export function sntpSyncTrackerCpp(): string[] {
+  return [
+    `#if FLS_NET_SUPPORTED && FLS_NET_SNTP`,
+    `// Synced from SNTP's own report, never from Wi-Fi association: a router that`,
+    `// reboots leaves the time good, and a link with no NTP answer is not a sync.`,
+    `static uint32_t _netSntpAtMs = 0;`,
+    `static bool _netSntpEver = false;`,
+    `bool _netSntpSynced() {`,
+    `#if defined(ESP32)`,
+    `  if (sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED) { _netSntpAtMs = millis(); _netSntpEver = true; }`,
+    `#elif defined(ESP8266)`,
+    `  static bool _netSntpArmed = false;`,
+    `  if (!_netSntpArmed) {`,
+    `    settimeofday_cb([](bool fromSntp) { if (fromSntp) { _netSntpAtMs = millis(); _netSntpEver = true; } });`,
+    `    _netSntpArmed = true;`,
+    `  }`,
+    `#endif`,
+    `  return _netSntpEver && (uint32_t)(millis() - _netSntpAtMs) < ${RTC_NTP_STALE_MS}u;`,
+    `}`,
+    `#endif`,
+  ]
+}
+
+/**
  * `FLS_NET_SUPPORTED`: the core has a Wi-Fi station and `WiFiUDP`.
  * `FLS_NET_SNTP`: the core also keeps civil time itself (`configTime`,
  * `time()`), which the ESP cores do and WiFiS3 on the UNO R4 WiFi does not;
  * the RTC runs its own SNTP exchange over `WiFiUDP` there. Wired Ethernet is
  * ESP32-only, so its headers stay in that branch.
  */
-function networkIncludesCpp(wired: WiredNetwork | null): string {
+function networkIncludesCpp(wired: WiredNetwork | null, sntp: boolean): string {
   return [
     `#if defined(ESP32)`,
     `#include <WiFi.h>`,
     `#include <WiFiUdp.h>`,
     `#include <time.h>`,
+    ...(sntp ? [`#include <esp_sntp.h>`] : []),
     ...(wired ? (wired.kind === 'onboard' ? ONBOARD_ETHERNET_INCLUDES_CPP : ETHERNET_INCLUDES_CPP) : []),
     `#define FLS_NET_SUPPORTED 1`,
     `#define FLS_NET_SNTP 1`,
@@ -96,6 +144,7 @@ function networkIncludesCpp(wired: WiredNetwork | null): string {
     `#include <ESP8266WiFi.h>`,
     `#include <WiFiUdp.h>`,
     `#include <time.h>`,
+    ...(sntp ? [`#include <coredecls.h>`] : []),
     `#define FLS_NET_SUPPORTED 1`,
     `#define FLS_NET_SNTP 1`,
     `#elif defined(ARDUINO_UNOWIFIR4)`,
@@ -120,7 +169,23 @@ interface WifiEmit {
    * and every such datagram reads as the leader's clock being that far behind.
    */
   awake: boolean
+  /**
+   * A board link shares this radio (espNowLinkCpp.ts). With no router in reach
+   * the ESP32 core reconnects on every "no access point found", so it scans
+   * without pause and hops channels under ESP-NOW. Here the sketch owns the
+   * retries, backing off from ten seconds to a minute, and the link parks the
+   * radio on its own channel between them (`_wifiLastAttemptMs`, `_wifiRetryMs`,
+   * announced by `FLS_WIFI_LINK_RETRY`).
+   */
+  linkRadio: boolean
+  /** The graph has an NTP Clock, which reads `_netSntpSynced()`. */
+  sntp: boolean
 }
+
+/** The first wait between two Wi-Fi joins on a board whose radio a board link shares. */
+export const WIFI_LINK_RETRY_MIN_MS = 10000
+/** The longest such wait. */
+export const WIFI_LINK_RETRY_MAX_MS = 60000
 
 /**
  * The Wi-Fi bootstrap. Never blocks: the first call sets the mode and
@@ -146,6 +211,10 @@ function wifiBootstrapCpp(wifi: WifiEmit): string {
     `// Shared Wi-Fi bootstrap for Art-Net receive / NTP clock sync.`,
     `static bool _wifiInit = false;`,
     `static uint32_t _wifiLastAttemptMs = 0;`,
+    ...(wifi.linkRadio ? [
+      `#define FLS_WIFI_LINK_RETRY 1  // the board link parks the radio between joins`,
+      `static uint32_t _wifiRetryMs = ${WIFI_LINK_RETRY_MIN_MS}u;  // doubled after each miss, up to a minute`,
+    ] : []),
     `void _netEnsureConnected() {`,
     `#if FLS_NET_SUPPORTED`,
     `  if (!_wifiInit) {`,
@@ -178,16 +247,35 @@ function wifiBootstrapCpp(wifi: WifiEmit): string {
           `#endif`,
         ]
       : []),
+    ...(wifi.linkRadio
+      ? [
+          `#if defined(ESP32) || defined(ESP8266)`,
+          `    // The sketch retries, with backoff: the core's own reconnect would scan`,
+          `    // every channel without pause while the router is away.`,
+          `    WiFi.setAutoReconnect(false);`,
+          `#endif`,
+        ]
+      : []),
     `    _wifiInit = true;`,
     `  } else {`,
-    `    if (WiFi.status() == WL_CONNECTED) return;`,
-    `    if (millis() - _wifiLastAttemptMs < 5000u) return;`,
+    ...(wifi.linkRadio
+      ? [
+          `    if (WiFi.status() == WL_CONNECTED) { _wifiRetryMs = ${WIFI_LINK_RETRY_MIN_MS}u; return; }`,
+          `    if (millis() - _wifiLastAttemptMs < _wifiRetryMs) return;`,
+        ]
+      : [
+          `    if (WiFi.status() == WL_CONNECTED) return;`,
+          `    if (millis() - _wifiLastAttemptMs < 5000u) return;`,
+        ]),
     `#if defined(ESP8266)`,
     `    // Still connecting: the core retries by itself, and a begin now would`,
     `    // leave status() short of connected once it has its address.`,
     `    if (WiFi.status() == WL_DISCONNECTED) return;`,
     `#endif`,
     `  }`,
+    ...(wifi.linkRadio
+      ? [`  if (_wifiLastAttemptMs != 0u) _wifiRetryMs = _wifiRetryMs >= ${WIFI_LINK_RETRY_MAX_MS / 2}u ? ${WIFI_LINK_RETRY_MAX_MS}u : _wifiRetryMs * 2u;`]
+      : []),
     `  _wifiLastAttemptMs = millis();`,
     `  // WiFiS3's begin() waits inside its own connect timeout before returning,`,
     `  // so on the UNO R4 WiFi this is a slow call at most once every five seconds.`,
@@ -201,6 +289,7 @@ function wifiBootstrapCpp(wifi: WifiEmit): string {
     `  return false;`,
     `#endif`,
     `}`,
+    ...(wifi.sntp ? sntpSyncTrackerCpp() : []),
     ``,
   ].join('\n')
 }
@@ -228,13 +317,14 @@ export function networkSketchCpp(nodes: readonly StudioNode[]): NetworkSketchEmi
       }
     : null
   const wired = wiredNetworkIn(nodes)
-  const include = networkIncludesCpp(wired)
+  const sntp = ntpClockIn(nodes)
+  const include = networkIncludesCpp(wired, sntp)
   if (wired?.kind === 'onboard') {
     return {
       include,
-      bootstrap: onboardEthernetBootstrapCpp({
+      bootstrap: [...onboardEthernetBootstrapCpp({
         boardLabel: wired.boardLabel, ethernet: wired.ethernet, hostname, staticConfig,
-      }).join('\n'),
+      }), ...(sntp ? sntpSyncTrackerCpp() : [])].join('\n'),
       setup: ['  _netEnsureConnected();'],
     }
   }
@@ -244,7 +334,7 @@ export function networkSketchCpp(nodes: readonly StudioNode[]): NetworkSketchEmi
     const pin = (key: string) => sanitizePin(p[key] ?? d[key], Number(d[key]))
     return {
       include,
-      bootstrap: ethernetBootstrapCpp({
+      bootstrap: [...ethernetBootstrapCpp({
         label: partById(String(p.partId ?? DEFAULT_ETHERNET_PART_ID))?.label ?? 'W5500 Ethernet',
         sckPin: pin('sckPin'),
         mosiPin: pin('mosiPin'),
@@ -254,7 +344,7 @@ export function networkSketchCpp(nodes: readonly StudioNode[]): NetworkSketchEmi
         resetPin: pin('resetPin'),
         hostname,
         staticConfig,
-      }).join('\n'),
+      }), ...(sntp ? sntpSyncTrackerCpp() : [])].join('\n'),
       setup: ['  _netEnsureConnected();'],
     }
   }
@@ -270,6 +360,8 @@ export function networkSketchCpp(nodes: readonly StudioNode[]): NetworkSketchEmi
       staticConfig,
       awake: nodes.some((node) => node.data.nodeType === 'Board'
         && (node.data.properties as Record<string, unknown>).clockSync === 'follower'),
+      linkRadio: nodes.some((node) => Boolean(boardLinkPropertiesOf(node)?.link)),
+      sntp,
     }),
     setup: [],
   }

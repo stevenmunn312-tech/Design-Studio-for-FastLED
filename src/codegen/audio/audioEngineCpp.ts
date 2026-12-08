@@ -22,6 +22,22 @@ import { WAVE_SAMPLES } from '../../state/evaluator/waveform'
 /** Whether a node of `type` exists in the graph or any group it can expand.
  *  Detectors are lazy on the processor and allocate, so the engine only
  *  registers one when a node will read it. */
+/**
+ * A microphone's Loudness: the gained chunk's RMS against the fixed meter
+ * reference. The VU bands adapt to their recent peak, so their maximum is no
+ * loudness; a mic shares this rule alone and behind a capture switch.
+ */
+const MIC_LOUDNESS_CPP: readonly string[] = [
+  '  {',
+  '    // The VU bands above adapt to their recent peak; Loudness is the',
+  '    // gained chunk\'s RMS against the fixed meter reference instead.',
+  '    const fl::audio::Sample& _chunk = _audioProcessor->getSample();',
+  '    float _rms = _chunk.isValid() ? _chunk.rms() / 32768.0f : 0.0f;',
+  `    float _level = (_rms - ${VU_RMS_NOISE_GATE}f) / (${VU_RMS_REFERENCE}f - ${VU_RMS_NOISE_GATE}f);`,
+  '    _audioLoudness = _level <= 0.0f ? 0.0f : (_level >= 1.0f ? 1.0f : _level);',
+  '  }',
+]
+
 function graphUsesNodeType(type: string, nodes: readonly StudioNode[], groups: GroupRegistry): boolean {
   const matches = (node: StudioNode) => node.data.nodeType === type
   return nodes.some(matches) || Object.values(groups).some((group) => group.nodes.some(matches))
@@ -411,10 +427,12 @@ function audioEngineCpp(
       `  if (_audioSourceKind[source] == AUDIO_SOURCE_LINE_IN) {`,
       '    _audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;',
       '    _audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;',
+      ...(features.loudness ? ['    _audioLoudness = max(_audioLeftLevel, _audioRightLevel);'] : []),
       '  } else {',
       '    _audioLeftLevel = _audioRightLevel = max(_audioBass, max(_audioMids, _audioTreble));',
+      // The microphone's Loudness is its chunk RMS here too, not the band peak.
+      ...(features.loudness ? MIC_LOUDNESS_CPP.map((line) => `  ${line}`) : []),
       '  }',
-      ...(features.loudness ? ['  _audioLoudness = max(_audioLeftLevel, _audioRightLevel);'] : []),
     ] : source === 'line-in' && !switched ? [
       '  _audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;',
       '  _audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;',
@@ -422,16 +440,7 @@ function audioEngineCpp(
     ] : [
       '  // A one-channel microphone intentionally drives both VU channels.',
       '  _audioLeftLevel = _audioRightLevel = max(_audioBass, max(_audioMids, _audioTreble));',
-      ...(features.loudness ? [
-        '  {',
-        '    // The VU bands above adapt to their recent peak; Loudness is the',
-        '    // gained chunk\'s RMS against the fixed meter reference instead.',
-        '    const fl::audio::Sample& _chunk = _audioProcessor->getSample();',
-        '    float _rms = _chunk.isValid() ? _chunk.rms() / 32768.0f : 0.0f;',
-        `    float _level = (_rms - ${VU_RMS_NOISE_GATE}f) / (${VU_RMS_REFERENCE}f - ${VU_RMS_NOISE_GATE}f);`,
-        '    _audioLoudness = _level <= 0.0f ? 0.0f : (_level >= 1.0f ? 1.0f : _level);',
-        '  }',
-      ] : []),
+      ...(features.loudness ? MIC_LOUDNESS_CPP : []),
     ]),
     '  _audioBpm = _audioProcessor->getBPM();',
     ...audioFeatureUpdateCpp(features),
@@ -710,7 +719,15 @@ function pcm1802CaptureAdapterCpp(channel: 'Left' | 'Right' | 'Both'): string[] 
   ]
 }
 
-function audioCaptureAdapterCpp(
+/**
+ * How often one read of a polled I2S receiver may find itself out of step and
+ * start again before it gives the block up. A lost word is a stray interrupt;
+ * this many in one 512-sample block is a receiver that is not keeping up.
+ */
+const I2S_RESYNC_LIMIT = 16
+
+/** The capture class for a mic backend FastLED does not read itself; exported for the host test. */
+export function audioCaptureAdapterCpp(
   backend: MicFirmwareBackend,
   channel: 'Left' | 'Right',
 ): string[] {
@@ -776,20 +793,42 @@ function audioCaptureAdapterCpp(
       '    if (_failed && msg) *msg = "SAMD51 ZeroI2S receive failed";',
       '    return _failed;',
       '  }',
+      '  // Words arrive left, right, left... and nothing in one says which slot it',
+      '  // is. Between two reads the receiver overruns by however many words the',
+      '  // frame took, so a read that simply paired the next two could start on a',
+      '  // right word and stay swapped. Each read restarts reception, which begins',
+      '  // again at a frame start, and so does a word lost mid-block (RXOR0).',
       '  fl::audio::Sample read() noexcept override {',
       '    if (_failed) return fl::audio::Sample();',
-      '    for (size_t i = 0; i < SAMPLE_COUNT; ++i) {',
-      '      uint32_t waitStarted = micros();',
-      '      while (!_i2s.rxReady()) {',
-      '        if ((uint32_t)(micros() - waitStarted) > 5000U) return fl::audio::Sample();',
-      '      }',
+      '    restart();',
+      '    size_t i = 0;',
+      '    uint8_t restarts = 0;',
+      '    while (i < SAMPLE_COUNT) {',
       '      int32_t left = 0, right = 0;',
-      '      _i2s.read(&left, &right);',
-      `      _pcm[i] = (fl::i16)(${side} >> 16);`,
+      '      if (!word(left) || !word(right)) return fl::audio::Sample();',
+      '      if (I2S->INTFLAG.bit.RXOR0) {',
+      `        if (++restarts > ${I2S_RESYNC_LIMIT}) return fl::audio::Sample();`,
+      '        restart();',
+      '        continue;',
+      '      }',
+      `      _pcm[i++] = (fl::i16)(${side} >> 16);`,
       '    }',
       '    return fl::audio::Sample(fl::span<const fl::i16>(_pcm, SAMPLE_COUNT), millis());',
       '  }',
       ' private:',
+      '  void restart() {',
+      '    _i2s.disableRx();',
+      '    I2S->INTFLAG.reg = I2S_INTFLAG_RXRDY0 | I2S_INTFLAG_RXOR0;',
+      '    _i2s.enableRx();',
+      '  }',
+      '  bool word(int32_t& value) {',
+      '    uint32_t waitStarted = micros();',
+      '    while (!_i2s.rxReady()) {',
+      '      if ((uint32_t)(micros() - waitStarted) > 5000U) return false;',
+      '    }',
+      '    value = (int32_t)I2S->RXDATA.reg;',
+      '    return true;',
+      '  }',
       '  static const size_t SAMPLE_COUNT = 512;',
       '  Adafruit_ZeroI2S _i2s;',
       '  fl::i16 _pcm[SAMPLE_COUNT];',
@@ -802,19 +841,13 @@ function audioCaptureAdapterCpp(
   return [
     '',
     '// STM32 SPI2/I2S2 polling receiver -> FastLED PCM adapter.',
-    '// PB12=WS, PB13=BCLK, PB15=SD on the supported F1/F4 board profiles.',
+    // Every STM32 profile offered a microphone is an F4 (micPinDefaults.ts):
+    // the F103C8 has no I2S clock, so no sketch reaches an F1 arm.
+    '// PB12=WS, PB13=BCLK, PB15=SD on the supported F4 board profiles.',
     'class StudioI2sMicInput final : public fl::audio::IInput {',
     ' public:',
     '  void start() noexcept override {',
-    '#if defined(STM32F1xx)',
-    '    RCC->APB2ENR |= RCC_APB2ENR_AFIOEN | RCC_APB2ENR_IOPBEN;',
-    '    RCC->APB1ENR |= RCC_APB1ENR_SPI2EN;',
-    '    uint32_t crh = GPIOB->CRH;',
-    '    crh &= ~((0xFU << 16) | (0xFU << 20) | (0xFU << 28));',
-    '    crh |=  ((0xBU << 16) | (0xBU << 20) | (0x4U << 28));',
-    '    GPIOB->CRH = crh;',
-    '    SPI2->I2SPR = 13U;  // 72 MHz I2S clock -> about 43.27 kHz',
-    '#elif defined(STM32F4xx)',
+    '#if defined(STM32F4xx)',
     '    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;',
     '    RCC->APB1ENR |= RCC_APB1ENR_SPI2EN;',
     '    GPIOB->MODER = (GPIOB->MODER & ~((3U << 24) | (3U << 26) | (3U << 30))) |',
@@ -850,25 +883,56 @@ function audioCaptureAdapterCpp(
     '    if (_failed && msg) *msg = "STM32 I2S2 receive failed";',
     '    return _failed;',
     '  }',
+    '  // Each 32-bit slot arrives as two 16-bit halves, left high, left low, right',
+    '  // high, right low, and between two reads the receiver overruns by however',
+    '  // many halves the frame took. CHSIDE says which slot a half came from, so',
+    '  // a read starts on the first left half after a right one, and starts again',
+    '  // whenever a half is lost (OVR) or a side comes out of turn.',
     '  fl::audio::Sample read() noexcept override {',
     '    if (_failed) return fl::audio::Sample();',
-    '    for (size_t i = 0; i < SAMPLE_COUNT; ++i) {',
-    '      uint16_t lHi, lLo, rHi, rLo;',
-    '      if (!readHalf(lHi) || !readHalf(lLo) || !readHalf(rHi) || !readHalf(rLo))',
-    '        return fl::audio::Sample();',
-    '      int32_t left = (int32_t)(((uint32_t)lHi << 16) | lLo);',
-    '      int32_t right = (int32_t)(((uint32_t)rHi << 16) | rLo);',
-    `      _pcm[i] = (fl::i16)(${side} >> 16);`,
+    '    size_t i = 0;',
+    '    uint8_t phase = SEEK, restarts = 0;  // the half expected next: 0-1 left, 2-3 right',
+    '    bool sawRight = false;',
+    '    uint16_t half[4];',
+    '    while (i < SAMPLE_COUNT) {',
+    '      uint16_t value;',
+    '      bool right, lost;',
+    '      if (!readHalf(value, right, lost)) return fl::audio::Sample();',
+    '      if (phase != SEEK && (lost || right != (phase >= 2))) {',
+    `        if (++restarts > ${I2S_RESYNC_LIMIT}) return fl::audio::Sample();`,
+    '        phase = SEEK;',
+    '        sawRight = false;',
+    '      }',
+    '      if (phase == SEEK) {',
+    '        if (lost) sawRight = false;',
+    '        else if (right) sawRight = true;',
+    '        else if (sawRight) { half[0] = value; phase = 1; }',
+    '        continue;',
+    '      }',
+    '      half[phase++] = value;',
+    '      if (phase < 4) continue;',
+    '      phase = 0;',
+    '      int32_t left = (int32_t)(((uint32_t)half[0] << 16) | half[1]);',
+    '      int32_t right32 = (int32_t)(((uint32_t)half[2] << 16) | half[3]);',
+    `      _pcm[i++] = (fl::i16)(${side === 'right' ? 'right32' : 'left'} >> 16);`,
+    ...(side === 'right' ? ['      (void)left;'] : ['      (void)right32;']),
     '    }',
     '    return fl::audio::Sample(fl::span<const fl::i16>(_pcm, SAMPLE_COUNT), millis());',
     '  }',
     ' private:',
-    '  bool readHalf(uint16_t& value) {',
+    '  static const uint8_t SEEK = 0xFF;',
+    '  // The next half and its side. Status is read before data, so CHSIDE and',
+    '  // OVR belong to this half; reading SR again after DR clears OVR.',
+    '  bool readHalf(uint16_t& value, bool& right, bool& lost) {',
     '    uint32_t waitStarted = micros();',
-    '    while (!(SPI2->SR & SPI_SR_RXNE)) {',
+    '    uint32_t status;',
+    '    while (!((status = SPI2->SR) & SPI_SR_RXNE)) {',
     '      if ((uint32_t)(micros() - waitStarted) > 5000U) { _failed = true; return false; }',
     '    }',
     '    value = (uint16_t)SPI2->DR;',
+    '    right = (status & SPI_SR_CHSIDE) != 0;',
+    '    lost = (status & SPI_SR_OVR) != 0;',
+    '    if (lost) (void)SPI2->SR;',
     '    return true;',
     '  }',
     '  static const size_t SAMPLE_COUNT = 512;',

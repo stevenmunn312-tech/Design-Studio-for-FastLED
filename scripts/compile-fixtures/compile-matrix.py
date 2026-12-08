@@ -132,7 +132,7 @@ def display_legs() -> list[Leg]:
     s3 = ["screens-normal", "screens-show", "normal", "show", "player", "isolated-tft", "headless", "disabled", "multi-panel", "shared-design",
           "part-families", "part-families-i2c", "part-parallel", "telemetry",
           "ili9341-fixed", "ili9341-custom", "ili9341-show", "ili9341-player", "ili9341-calibration", "ili9341-sd-video",
-          "template-led", "template-player"]
+          "template-led", "template-player", "pattern-browser-show", "xpt-no-irq"]
     return [
         *(Leg("display", "compile-display-smoke.py", folder / f"{name}.ino") for name in s3),
         *(Leg("display", "compile-display-smoke.py", folder / f"{name}.ino", CLASSIC, "classic")
@@ -153,7 +153,7 @@ def control_graph_legs() -> list[Leg]:
     folder = ROOT / "artifacts" / "control-graph-compile"
     return [Leg("control-graph", "compile-display-smoke.py", folder / f"{mode}.ino")
             for mode in ("normal", "show", "player", "show-ntp", "player-ntp", "show-ethernet",
-                         "normal-ds3231", "show-ds3231")]
+                         "normal-ds3231", "show-ds3231", "player-ds3231")]
 
 
 def ir_legs() -> list[Leg]:
@@ -318,6 +318,14 @@ def samd51_legs() -> list[Leg]:
             for name in manifest_names(folder, "samd51")]
 
 
+def stm32_legs() -> list[Leg]:
+    """The polled SPI2/I2S2 microphone on the Black Pill F411, against STM32duino's CMSIS headers."""
+    folder = ROOT / "artifacts" / "stm32-compile"
+    return [Leg("stm32", "compile-presence-smoke.py", folder / f"{name}.ino",
+                "STMicroelectronics:stm32:blackpill_f411ce", "stm32", "stm32")
+            for name in manifest_names(folder, "stm32")]
+
+
 def dmx_legs() -> list[Leg]:
     """The DMX512 receiver on each ESP32 UART design: it reads the FIFO through the chip's own `uart_ll`."""
     sketch = ROOT / "backend" / "sketches" / "dmx-fixtures" / "dmx512.ino"
@@ -463,7 +471,7 @@ def candidates() -> list[Leg]:
     """Every fixture leg on both engines; fbuild only for boards its scaffold declares."""
     legs = [
         *display_legs(), *custom_board_legs(), *control_graph_legs(), *ir_legs(), *ethernet_legs(),
-        *board_link_legs(), *clock_sync_legs(), *uno_r4_wifi_legs(), *long_string_legs(), *v1_variant_legs(), *review_gap_legs(), *audio_source_switch_legs(), *debug_probe_legs(), *power_switch_legs(), *peripheral_legs(), *samd51_legs(), *dmx_legs(), *family_legs(), *mapped_board_legs(), *pattern_node_legs(),
+        *board_link_legs(), *clock_sync_legs(), *uno_r4_wifi_legs(), *long_string_legs(), *v1_variant_legs(), *review_gap_legs(), *audio_source_switch_legs(), *debug_probe_legs(), *power_switch_legs(), *peripheral_legs(), *samd51_legs(), *stm32_legs(), *dmx_legs(), *family_legs(), *mapped_board_legs(), *pattern_node_legs(),
         *corpus_legs("dead-code", "dead-code-compile"),
         *corpus_legs("pattern-collections", "pattern-collections-compile"),
         *corpus_legs("show-sequencing", "show-sequencing-compile"),
@@ -483,7 +491,7 @@ GENERATORS = {"display": "display", "custom-board": "custom-board", "control-gra
               "clock-sync": "clock-sync", "uno-r4-wifi": "uno-r4-wifi", "long-strings": "long-strings",
               "v1-variants": "v1-variants", "review-gaps": "review-gaps", "audio-source-switch": "audio-source-switch",
               "debug-probes": "debug-probes",
-              "pattern-node": "pattern-node", "samd51": "samd51", "dmx": "dmx", "families": "families", "boards": "families", "dead-code": "dead-code", "pattern-collections": "pattern-collections",
+              "pattern-node": "pattern-node", "samd51": "samd51", "stm32": "stm32", "dmx": "dmx", "families": "families", "boards": "families", "dead-code": "dead-code", "pattern-collections": "pattern-collections",
               "show-sequencing": "show-sequencing", "lanes": "lanes", "led-drivers": "led-drivers",
               **{family: family for family in (
                   "adc-expander", "bus-and-pin-chips", "buzzer", "cooling-fan", "darlington", "dfplayer", "distance", "encoder", "environment", "gpio-expander", "i2c-multiplexer", "ina226",

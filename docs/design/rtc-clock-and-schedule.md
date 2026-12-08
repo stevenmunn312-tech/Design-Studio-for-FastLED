@@ -52,7 +52,7 @@ whose repair, **Add a clock module**, puts the module on the board's I2C bus
 |---|---|---|---|---|
 | `Compile Time` | the sketch's `__DATE__` / `__TIME__` build stamp | true | false | true |
 | `Manual` | the entered start date and time | true once the seed parses | false | true |
-| `NTP` | build stamp, then the network epoch once it arrives | true | false until synced | true until synced |
+| `NTP` | build stamp, then the network epoch once it arrives | true | from an SNTP sync until none for 4 h | the opposite of `synced` |
 | `DS3231` | battery-backed I2C calendar registers | true after a valid read | true when OSF is clear | true when OSF is set or a later read fails |
 
 The first three run the **same** free-running software clock: a `millis()` delta accumulated into a
@@ -68,7 +68,9 @@ NTP works in every firmware output (normal, show, SD player): the network comes 
 `src/codegen/peripherals/networkCpp.ts` (see [networking](networking.md)), and in a show or player
 the RTC's control-graph emission carries those blocks. NTP runs from the build stamp immediately,
 flagged `synced: false, stale: true`, so a board with a bad password shows a wrong-but-moving clock
-that announces itself rather than a dead one. `ScheduleTrigger.requireSync` says "don't act until the
+that announces itself rather than a dead one. Synced follows SNTP's own report, not the Wi-Fi link
+(`_netSntpSynced`: `sntp_get_sync_status` on the ESP32, `settimeofday_cb` on the ESP8266, the last
+answer on the UNO R4), so a router that reboots leaves it alone. `ScheduleTrigger.requireSync` says "don't act until the
 time is trustworthy".
 
 An impossible seed (Manual `2026-02-31`) leaves the clock unseeded and every output at zero with
@@ -79,13 +81,16 @@ and decodes the registers itself (no RTClib), reading fixed address `0x68` on th
 pins (default pair of the board). Status register bit 7 (OSF, oscillator stop) maps to `stale`;
 `synced` is true only when OSF is clear. A module that disappears after reading successfully keeps
 its last good sample visible but stale; a module absent from boot stays invalid. Firmware never
-writes the module automatically: a deliberate **Set from computer** action sends one validated local
+writes the module automatically: a deliberate **Set from computer** action sends one validated UTC
 timestamp over the selected USB serial port, writes the calendar and clears OSF. A normal reboot
-therefore never overwrites battery-backed time.
+therefore never overwrites battery-backed time. The module keeps UTC, and the Clock shows it in its
+`timeZone` through `_rtcTzOffset`, daylight saving included, on every core. In the SD player the
+transfer reader owns serial and hands `FLS_RTC_SET` lines to the clock. A module set by a version
+before this rule holds local time: set it from the computer once after uploading.
 
 ### Time zones: POSIX rules, daylight saving included
 
-An NTP Clock's `timeZone` is an id from `state/peripherals/timeZones.ts`: a curated IANA zone
+An NTP or clock-module Clock's `timeZone` is an id from `state/peripherals/timeZones.ts`: a curated IANA zone
 (`Europe/London`) mapped to its POSIX TZ string (`GMT0BST,M3.5.0/1,M10.5.0`), or a fixed offset
 (`UTC`, `UTC+05:30`). There is no zone database on the board. Only the `Mm.w.d/time` form with times
 inside the day is used, so zones whose rules need more (Israel, Chile, Egypt, Morocco) are reached
@@ -107,7 +112,7 @@ device:
   `millis()`; an impossible seed is fully invalid. It stays unsynced and stale. It doubles as the
   schedule simulator: seed 17:59:50 and watch an 18:00 window open.
 - **NTP** shows the time in the Clock's zone, DST included, by the same POSIX rule the board gets.
-- **DS3231** uses browser-local time as a deliberate healthy-module simulation; the node body says so.
+- **DS3231** shows the browser's UTC time in the Clock's zone, synced, as a healthy module would.
 - **Compile Time** previews as the browser's local clock, deliberately unsynced and stale, so a Clock
   Display using DateTime shows dashes.
 
@@ -130,7 +135,7 @@ them for every reader (`scheduleTimeSeconds`), and an unreadable field falls bac
 stays low. Each other field is read only by the rule that needs it: Synced by `requireSync`, the
 weekday by a day rule, the date by Trigger mode.
 
-Three edge rules both runtimes implement identically, because getting them wrong fires at boot or
+Four edge rules both runtimes implement identically, because getting them wrong fires at boot or
 misses a day:
 
 - **No first-frame pulse.** Trigger mode needs a previous sample below the start time to fire.
@@ -138,11 +143,15 @@ misses a day:
   crosses midnight compares against yesterday's seconds-of-day.
 - **Only a trusted sample is remembered.** When the clock is not ready or `requireSync` is unmet, the
   stored sample is cleared, so the first frame after a sync is a fresh start.
+- **A clock that steps starts fresh.** When the clock moves more than 2 s away from the wall time
+  between two samples (NTP landing, a correction, Set from computer), or Synced changes, Trigger mode
+  forgets its previous sample, so a step across the start time never fires it
+  (`scheduleClockStepped`).
 
 ### Parity rules
 
 Preview and firmware agree on: one parse of each time field; window wrap, `progress` span, day
-gating, the `requireSync` gate and the three edge rules; and the date arithmetic (civil days from
+gating, the `requireSync` gate and the four edge rules; and the date arithmetic (civil days from
 date, date from civil days, weekday), ported to C++ in `rtcHelperCpp()` against the same leap-year
 rule as `rtc.ts`. They differ on drift and hardware status: the browser clock is correct by
 construction, the firmware software clock is an uncompensated `millis()` accumulation (drift
