@@ -9,8 +9,8 @@
  * there (GPIO 1 on the S3, the default LED data pin), so reading it would
  * sample the pin's own output. Elsewhere a floating A0 is the usual source.
  *
- * A node with its own seed still calls `random16_set_seed` on its first frame,
- * after this, so a fixed seed stays repeatable.
+ * A node with its own seed draws from a stream of its own instead (see
+ * nodeRandomCpp.ts), so a fixed seed stays repeatable without touching this.
  */
 
 const FASTLED_RANDOM = /\brandom(?:8|16)\(/

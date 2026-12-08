@@ -33,7 +33,7 @@ import { NODE_LIBRARY } from '../nodeLibrary'
 import { resolveDefaultProperties } from '../nodeDefaults'
 import { sanitizeWorkspacePayload } from '../../utils/workspacePayload'
 import { SHARE_URL_WARN_BYTES } from '../../utils/shareGraph'
-import { newerSaveFormat, newerSaveFormatMessage } from '../saveFormat'
+import { SAVE_FORMAT_VERSION, newerSaveFormat, newerSaveFormatMessage } from '../saveFormat'
 
 export const LIBRARY_BUNDLE_KIND = 'fastled-library'
 export const LIBRARY_HASH_KEY = 'library'
@@ -76,6 +76,9 @@ export interface SharedCollection {
 export interface LibraryBundle {
   kind: typeof LIBRARY_BUNDLE_KIND
   version: 1
+  /** The save format of the pattern content inside (saveFormat.ts); a bundle
+   *  without one predates versions and reads as format 1. */
+  formatVersion?: number
   patterns?: BundledPattern[]
   palettes?: SharedPalette[]
   collections?: SharedCollection[]
@@ -327,6 +330,7 @@ export function buildLibraryBundle(parts: LibraryBundleParts): LibraryBundle {
   return {
     kind: LIBRARY_BUNDLE_KIND,
     version: 1,
+    formatVersion: SAVE_FORMAT_VERSION,
     ...(parts.patterns?.length ? { patterns: parts.patterns } : {}),
     ...(parts.palettes?.length ? { palettes: parts.palettes } : {}),
     ...(parts.collections?.length ? { collections: parts.collections } : {}),
@@ -379,6 +383,15 @@ export function parseLibraryBundle(input: unknown): LibraryBundleParse {
 
   if (value.kind === LIBRARY_BUNDLE_KIND) {
     if (value.version !== 1) return { error: `Library bundle version ${String(value.version)} is not supported` }
+    // The patterns and collections inside are workspace content, so a newer
+    // app's bundle would lose what this version does not know. Refuse it as a
+    // project or pattern file is refused (saveFormat.ts).
+    const newerBundle = newerSaveFormat(value)
+    if (newerBundle !== null) return { error: newerSaveFormatMessage('library bundle', newerBundle) }
+    const newerPattern = Array.isArray(value.patterns)
+      ? value.patterns.map((entry) => newerSaveFormat(entry)).find((version) => version !== null) ?? null
+      : null
+    if (newerPattern !== null) return { error: newerSaveFormatMessage('library bundle', newerPattern) }
     const patterns = Array.isArray(value.patterns)
       ? value.patterns.map(readBundledPattern).filter((pattern): pattern is BundledPattern => pattern !== null)
       : []

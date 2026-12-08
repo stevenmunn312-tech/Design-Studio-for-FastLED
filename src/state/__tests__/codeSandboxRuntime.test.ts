@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { evalCodeAsync, disposeCodeSandbox, getCodeError } from '../codeSandboxRuntime'
+import { evalCodeAsync, disposeCodeSandbox, getCodeError, codeSandboxComputeMs, codeSandboxesBusy, settleCodeSandboxes } from '../codeSandboxRuntime'
 import type { RunRequest } from '../codeSandbox.worker'
 
 // jsdom has no real Worker implementation, so codeSandboxRuntime's message
@@ -23,9 +23,9 @@ class FakeWorker {
   terminate() { this.terminated = true }
 }
 
-function respond(worker: FakeWorker, postedIndex: number, pixels: Uint8ClampedArray, error: string | null = null) {
+function respond(worker: FakeWorker, postedIndex: number, pixels: Uint8ClampedArray, error: string | null = null, computeMs = 0) {
   const id = worker.posted[postedIndex].id
-  worker.onmessage?.({ data: { id, pixels, error } } as MessageEvent)
+  worker.onmessage?.({ data: { id, pixels, error, computeMs } } as MessageEvent)
 }
 
 describe('codeSandboxRuntime', () => {
@@ -43,6 +43,25 @@ describe('codeSandboxRuntime', () => {
     expect(frame[0][0]).toEqual({ r: 0, g: 0, b: 0 })
     expect(FakeWorker.instances.length).toBe(1)
     expect(FakeWorker.instances[0].posted.length).toBe(1)
+  })
+
+  it('settleCodeSandboxes waits for every run under a prefix and ignores other prefixes', async () => {
+    evalCodeAsync('settle/a', '', 'leds[0] = CRGB::Red;', null, 0, 2, 2)
+    evalCodeAsync('other/b', '', 'leds[0] = CRGB::Red;', null, 0, 2, 2)
+    const [first, second] = FakeWorker.instances
+    expect(codeSandboxesBusy('settle/')).toBe(true)
+    let settled = false
+    const waiting = settleCodeSandboxes('settle/').then(() => { settled = true })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(settled).toBe(false)
+    respond(first, 0, new Uint8ClampedArray(12))
+    await waiting
+    expect(settled).toBe(true)
+    expect(codeSandboxesBusy('settle/')).toBe(false)
+    expect(codeSandboxesBusy('other/')).toBe(true)
+    respond(second, 0, new Uint8ClampedArray(12))
+    disposeCodeSandbox('settle/a')
+    disposeCodeSandbox('other/b')
   })
 
   it('reflects the worker response on the next call (decoupled cadence)', () => {
@@ -149,6 +168,30 @@ describe('codeSandboxRuntime', () => {
     disposeCodeSandbox('k-dispose')
     expect(worker.terminated).toBe(true)
     expect(getCodeError('k-dispose')).toBeNull()
+  })
+
+  // The render weight counts the time the code ran, not the round trip, so
+  // the runtime keeps each worker's own measurement, summed by prefix.
+  it('sums the compute time each worker reports, by prefix, until disposed', () => {
+    evalCodeAsync('compute/a', '', 'leds[0] = CRGB::Red;', null, 0, 2, 2)
+    evalCodeAsync('compute/b', '', 'leds[0] = CRGB::Red;', null, 0, 2, 2)
+    evalCodeAsync('elsewhere/c', '', 'leds[0] = CRGB::Red;', null, 0, 2, 2)
+    const [a, b, c] = FakeWorker.instances
+    respond(a, 0, new Uint8ClampedArray(12), null, 1.5)
+    respond(b, 0, new Uint8ClampedArray(12), null, 2)
+    respond(c, 0, new Uint8ClampedArray(12), null, 40)
+    expect(codeSandboxComputeMs('compute/')).toBeCloseTo(3.5)
+    evalCodeAsync('compute/a', '', 'leds[0] = CRGB::Red;', null, 1, 2, 2)
+    respond(a, 1, new Uint8ClampedArray(12), null, 0.5)
+    expect(codeSandboxComputeMs('compute/')).toBeCloseTo(4)
+    // A stale answer is not this run's work.
+    a.onmessage?.({ data: { id: 999, pixels: new Uint8ClampedArray(12), error: null, computeMs: 9 } } as MessageEvent)
+    expect(codeSandboxComputeMs('compute/')).toBeCloseTo(4)
+    disposeCodeSandbox('compute/a')
+    disposeCodeSandbox('compute/b')
+    disposeCodeSandbox('elsewhere/c')
+    expect(codeSandboxComputeMs('compute/')).toBe(0)
+    expect(codeSandboxComputeMs('elsewhere/')).toBe(0)
   })
 
   it('fails closed (blank frame + error) when Worker cannot be constructed, never falling back to unsandboxed eval', () => {

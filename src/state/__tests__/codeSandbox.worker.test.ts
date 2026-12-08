@@ -457,3 +457,16 @@ describe('codeSandbox.worker — import()', () => {
     expect(pixelAt(res.pixels, 0, 0).r).toBe(9)
   })
 })
+
+// The render weight counts this, not the message round trip around it.
+describe('the compute time a run reports', () => {
+  it('measures the Loop section, and reports none when nothing ran', () => {
+    const busy = run('for (int i = 0; i < 20000; i++) { leds[i % NUM_LEDS] = CRGB(i % 255, 0, 0); }')
+    expect(busy.error).toBeNull()
+    expect(Number.isFinite(busy.computeMs)).toBe(true)
+    expect(busy.computeMs).toBeGreaterThanOrEqual(0)
+    const broken = run('@@@ this is not valid;')
+    expect(broken.error).not.toBeNull()
+    expect(broken.computeMs).toBe(0)
+  })
+})

@@ -11,6 +11,7 @@ import { blankDmxSnapshot } from '../../../state/peripherals/dmx'
 import { EVALUATOR_STORES } from '../evaluatorStores'
 import { setGraphReader, type GraphReadState } from '../../../state/graphReader'
 import { evaluatePreviewPasses, selectPreviewRoute } from '../previewEvaluation'
+import { NO_DEVICE_ENTRY_RESETS, deviceEntryResets, setDeviceEntryResets } from '../../../state/player/deviceEntryResets'
 import {
   createPreviewWorkerHandler, plainData, pruneNodePorts, snapshotLiveState, unpackFrame, unpackNodePorts, unpackPorts,
   type PortFrameCache,
@@ -299,6 +300,45 @@ describe('preview worker', () => {
     expect(main[13].shown).not.toEqual(main[0].shown)
     expect(main.flatMap((step) => step.playerCommands).filter((command) => command.playPause)).toHaveLength(1)
     expect(worker).toEqual(main)
+  })
+
+  // The worker cannot load the code generator, so the main thread sends which
+  // collected patterns the firmware restarts. A stateless Restart pattern then
+  // draws on the show clock, as on the device.
+  it('plays a show with the device entry answer it is sent, and leaves this thread\'s alone', () => {
+    const groups: GroupRegistry = {
+      plasma: { nodes: [node('p', 'Plasma'), node('o', 'GroupOutput')], edges: [edge('p', 'frame', 'o', 'frame')] },
+    }
+    const nodes = [
+      node('collection', 'PatternCollection', { patternIds: ['plasma'] }),
+      node('show', 'PatternSlideshow', { order: 'Sequential', audioReactive: false, minTime: 30, maxTime: 30, transitionSec: 0 }),
+      node('out', 'MatrixOutput', { width: 8, height: 6 }),
+    ]
+    const edges = [edge('collection', 'patternset', 'show', 'patternset'), edge('show', 'frame', 'out', 'frame')]
+    const step: Step = { nodes, edges, groups, tick: 300, fullPass: false }
+    const restarted = onMainThread([step]).results[0].shown
+    const answer = { show: { plasma: false } }
+    setDeviceEntryResets(answer)
+    const main = onMainThread([step])
+    setDeviceEntryResets(NO_DEVICE_ENTRY_RESETS)
+    expect(main.results[0].shown).not.toEqual(restarted)
+
+    resetEvaluatorState()
+    quieten()
+    const handle = createPreviewWorkerHandler()
+    const request: PreviewWorkerRequest = {
+      nodes: { order: nodes.map((n) => n.id), changed: nodes }, edges,
+      groups: { ids: Object.keys(groups), changed: Object.entries(groups) },
+      trusted: true, tick: 300, elapsedTick: 300, gridW: 16, gridH: 16, fullPass: false,
+      selectedRouteId: '', streamOutputId: undefined, returned: [], live: main.live[0], openGroupAudioKind: null,
+      deviceEntryResets: answer,
+    }
+    const response = structuredClone(handle(structuredClone(request)))
+    quieten()
+    expect(deviceEntryResets()).toBe(NO_DEVICE_ENTRY_RESETS)
+    const selected = selectPreviewRoute(outputRoutes(nodes), '')
+    const packed = response.routed.find(([id]) => id === selected?.id)?.[1] ?? null
+    expect(packed ? unpackFrame(packed, null) : null).toEqual(main.results[0].shown)
   })
 
   it('answers a pass that throws with an error, not a frame', () => {

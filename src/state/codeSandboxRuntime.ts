@@ -744,6 +744,9 @@ interface Instance {
 
 const instances = new Map<string, Instance>()
 const codeError = new Map<string, string>()
+/** Milliseconds each instance's Loop section has run in its worker, summed
+ *  from the workers' own reports. Kept across a respawn; dropped on dispose. */
+const computeTotals = new Map<string, number>()
 
 /** Latest Code-node error (compile or runtime) for a node, or null if clean. */
 export function getCodeError(key: string): string | null {
@@ -818,6 +821,9 @@ function createInstance(key: string, W: number, H: number): Instance | null {
     clearPendingTimeout(inst)
     inst.pendingRunId = null
     inst.lastFrame = unpackFrame(msg.pixels, inst.lastW, inst.lastH)
+    if (Number.isFinite(msg.computeMs) && msg.computeMs > 0) {
+      computeTotals.set(key, (computeTotals.get(key) ?? 0) + msg.computeMs)
+    }
     if (msg.error) codeError.set(key, msg.error)
     else codeError.delete(key)
     if (inst.queued) {
@@ -881,9 +887,43 @@ function post(key: string, inst: Instance, req: Omit<RunRequest, 'id'>): void {
   else inst.worker.postMessage(message)
 }
 
+/** Whether any Code-node instance under `prefix` has a run in flight or queued. */
+export function codeSandboxesBusy(prefix: string): boolean {
+  for (const [key, inst] of instances) {
+    if (key.startsWith(prefix) && (inst.pendingRunId !== null || inst.queued !== null)) return true
+  }
+  return false
+}
+
+/**
+ * Resolve once every Code-node instance under `prefix` has answered its
+ * outstanding runs. `evalCodeAsync` returns the last completed frame, so a
+ * caller that renders faster than the workers answer (the pattern rating loop
+ * renders back to back) would otherwise read the same stale frame many times.
+ * Awaiting this after each render pins the lag to exactly one frame. A hung
+ * run ends at its own timeout, which drops the instance, so this always
+ * terminates.
+ */
+export async function settleCodeSandboxes(prefix: string): Promise<void> {
+  while (codeSandboxesBusy(prefix)) await new Promise<void>((resolve) => setTimeout(resolve, 0))
+}
+
+/**
+ * Milliseconds the Code-node instances under `prefix` have spent running their
+ * own code, as their workers measured it. A caller timing a pattern reads it
+ * before and after and counts the difference in place of the time it spent
+ * waiting on the workers, which is mostly message passing and scheduling.
+ */
+export function codeSandboxComputeMs(prefix: string): number {
+  let total = 0
+  for (const [key, ms] of computeTotals) if (key.startsWith(prefix)) total += ms
+  return total
+}
+
 /** Tear down a Code-node instance's worker (called from the evaluator's idle
  *  state-reclaim sweep once the node has been deleted or gone unused). */
 export function disposeCodeSandbox(key: string): void {
   respawn(key)
   codeError.delete(key)
+  computeTotals.delete(key)
 }

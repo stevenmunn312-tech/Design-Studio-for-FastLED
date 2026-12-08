@@ -21,9 +21,9 @@ describe('makeShims', () => {
     expect(s.sin8(320)).toBe(s.sin8(64))
   })
 
-  it('scale8 is an 8-bit scale (v*s >> 8)', () => {
-    expect(s.scale8(255, 128)).toBe(127)
-    expect(s.scale8(255, 255)).toBe(254)
+  it('scale8 is the fixed FastLED scale (v*(1+s) >> 8)', () => {
+    expect(s.scale8(255, 128)).toBe(128)
+    expect(s.scale8(255, 255)).toBe(255)
     expect(s.scale8(0, 200)).toBe(0)
   })
 
@@ -72,12 +72,12 @@ describe('makeShims', () => {
 
   it('blend8 mixes two bytes by a 0–255 fraction', () => {
     expect(s.blend8(0, 255, 0)).toBe(0)
-    expect(s.blend8(0, 255, 255)).toBe(254)
-    expect(s.blend8(0, 255, 128)).toBe(127)
+    expect(s.blend8(0, 255, 255)).toBe(255)
+    expect(s.blend8(0, 255, 128)).toBe(128)
   })
 
   it('lerp8by8 interpolates up and down', () => {
-    expect(s.lerp8by8(0, 255, 128)).toBe(127)
+    expect(s.lerp8by8(0, 255, 128)).toBe(128)
     expect(s.lerp8by8(100, 200, 128)).toBe(150)
     expect(s.lerp8by8(200, 100, 128)).toBe(150)
   })
@@ -94,8 +94,8 @@ describe('makeShims', () => {
   })
 
   it('nscale8 scales a byte like scale8', () => {
-    expect(s.nscale8(255, 128)).toBe(127)
-    expect(s.nscale8(255, 255)).toBe(254)
+    expect(s.nscale8(255, 128)).toBe(128)
+    expect(s.nscale8(255, 255)).toBe(255)
   })
 })
 

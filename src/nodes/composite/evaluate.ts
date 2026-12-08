@@ -173,7 +173,8 @@ function evalArray(
  * FastLED 3.10.5's `blur2d` on a rectangular grid (fl/gfx/blur.cpp.hpp), byte
  * for byte: every row, then every column, keeps `255-amount` of each pixel and
  * seeps `amount>>1` into both neighbours. The sketch calls the real one, so an
- * amount of 0 leaves the frame untouched on both sides.
+ * amount of 0 leaves the frame untouched on both sides. A strip (one side of
+ * length 1) takes `blur1d` instead, one pass along its length.
  */
 function evalBlur2D(src: Frame, amount: number, W = DEFAULT_W, H = DEFAULT_H): Frame {
   const out = buildFrame(W, H, (x, y) => ({ ...src[y][x] }))
@@ -194,6 +195,14 @@ function evalBlur2D(src: Frame, amount: number, W = DEFAULT_W, H = DEFAULT_H): F
         carry = part
       }
     }
+  }
+  // On a one-pixel-wide or -tall grid the firmware calls blur1d along the long
+  // side, which is a single pass; running both passes would dim the string a
+  // second time (and blank it at full amount).
+  if (W === 1 || H === 1) {
+    if (H === 1) pass(1, W, (_row, i) => out[0][i])
+    else pass(1, H, (_col, i) => out[i][0])
+    return out
   }
   pass(H, W, (row, i) => out[row][i])
   pass(W, H, (col, i) => out[i][col])

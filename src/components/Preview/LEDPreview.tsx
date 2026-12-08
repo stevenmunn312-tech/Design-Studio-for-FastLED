@@ -59,6 +59,8 @@ import { outputRoutes } from '../../state/output/outputRouting'
 import { evaluatePreviewPasses, selectPreviewRoute, type PreviewPassResult } from './previewEvaluation'
 import { pruneNodePorts, snapshotLiveState, unpackFrame, unpackNodePorts, type PortFrameCache, type PreviewWorkerResponse } from './previewWorker'
 import { PreviewWorkerClient } from './previewWorkerClient'
+import { deviceEntryResets } from '../../state/player/deviceEntryResets'
+import { refreshDeviceEntryResets } from '../../state/player/deviceEntryResetsRefresh'
 import { workerEvaluable } from './workerGate'
 import { LED_OUTPUT_FORM_LABELS, outputSizeLabelFor, type LedOutputForm } from '../../state/output/ledOutputForm'
 import { advanceStagePresentation, exitStagePresentation, toggleStageFullscreen } from '../../utils/stagePresentation'
@@ -741,6 +743,10 @@ export default function LEDPreview() {
         const controller = controllerSettings(hardwareNodes)
         frameStepMs.current = 1000 / controller.frameRate
         const groups = getGroupRegistry()
+        // Which collected patterns a Music Player or Pattern Slideshow
+        // restarts on the device; the evaluator reads the answer, and the
+        // worker is sent it below. Cheap unless the graph changed.
+        refreshDeviceEntryResets(graphNodes, graphEdges, groups, hardwareNodes)
         // A pattern group open on the canvas has no Group node binding its
         // inputs, so its audio inputs take the project's live source and the
         // analyzers inside keep reacting while the pattern is edited.
@@ -1030,6 +1036,7 @@ export default function LEDPreview() {
             streamOutputId: requestedStreamOutputId,
             live: snapshotLiveState(),
             openGroupAudioKind: openGroupKind,
+            deviceEntryResets: deviceEntryResets(),
           })
           if (workerFrame) consumeLiveBeats()
         }

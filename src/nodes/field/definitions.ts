@@ -162,7 +162,7 @@ export const FIELD_DEFINITIONS: NodeDefinition[] = [
       { id: 'trigger', label: 'Trigger', dataType: 'bool' },
       { id: 'splashX', label: 'Splash X', dataType: 'float' },
       { id: 'splashY', label: 'Splash Y', dataType: 'float' },
-      { id: 'speed', label: 'Speed', dataType: 'float' },
+      { id: 'speed', label: 'Steps/frame', dataType: 'float' },
       { id: 'damping', label: 'Damping', dataType: 'float' },
       { id: 'impulse', label: 'Impulse', dataType: 'float' },
     ],
@@ -227,7 +227,7 @@ export const FIELD_DEFINITIONS: NodeDefinition[] = [
     category: 'field',
     inputs: [
       { id: 'reset', label: 'Reset', dataType: 'bool' },
-      { id: 'speed', label: 'Speed', dataType: 'float' },
+      { id: 'speed', label: 'Steps/s', dataType: 'float' },
       { id: 'rule', label: 'Rule', dataType: 'float' },
       { id: 'spawn', label: 'Spawn', dataType: 'float' },
     ],
@@ -245,7 +245,7 @@ export const FIELD_DEFINITIONS: NodeDefinition[] = [
     category: 'field',
     inputs: [
       { id: 'reset', label: 'Reset', dataType: 'bool' },
-      { id: 'speed', label: 'Speed', dataType: 'float' },
+      { id: 'speed', label: 'Steps/frame', dataType: 'float' },
       { id: 'stepSize', label: 'Step Size', dataType: 'float' },
     ],
     propertyInputs: { speed: 'speed', stepSize: 'stepSize' },

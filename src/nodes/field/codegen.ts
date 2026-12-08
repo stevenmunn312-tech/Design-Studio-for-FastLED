@@ -9,6 +9,7 @@ import {
 import { usesShims } from '../shared/fastledShims'
 import { fieldFormulaCpp, fieldFormulaReadsPrev } from '../shared/formulaLang'
 import type { NodeEmitters } from '../../codegen/emitContext'
+import { withOwnRandom } from '../../codegen/nodeRandomCpp'
 import { seedProp, floatLit } from '../../codegen/cppLiterals'
 import { seedOffset } from '../../state/evaluator/random'
 import { wrapXBlockLines } from '../../codegen/helpers/wrapXHelperCpp'
@@ -40,7 +41,7 @@ function byteArray8(bytes: Uint8Array): string {
   return Array.from({ length: 8 }, (_, i) => `0x${(bytes[i] ?? 0).toString(16).padStart(2, '0')}`).join(',')
 }
 
-export const FIELD_EMITTERS: NodeEmitters = {
+const FIELD_BASE_EMITTERS: NodeEmitters = {
   FieldFormula({ p, ln, f, ownField, srcField, needsT, needsShims, needsPhi }) {
     needsT.v = true
     const raw = String(p.formula ?? 'sin8(r*200 + t*60)/255')
@@ -398,7 +399,6 @@ export const FIELD_EMITTERS: NodeEmitters = {
     const count = (want: string) => `int _nb=0; for(int _dy=-1;_dy<=1;_dy++) for(int _dx=-1;_dx<=1;_dx++){ if(!_dx&&!_dy) continue; if(${A}c[((_y+_dy+HEIGHT)%HEIGHT)*WIDTH+((_x+_dx+WIDTH)%WIDTH)]==${want}) _nb++; }`
     ln(`  { // Automaton (${type})`)
     ln(`    static uint8_t ${A}c[NUM_LEDS], ${A}n[NUM_LEDS]${type === 'life' ? `, ${A}p[NUM_LEDS]` : ''}; static bool ${A}init=false, ${A}pr=false; static uint32_t ${A}t=0, ${A}k=0; static float ${A}ow=1.0f;${type === 'life' ? ` static uint8_t ${A}s=0;` : ''}`)
-    if (seed) ln(`    static bool ${A}sd=false; if(!${A}sd){ random16_set_seed(${seed}u); ${A}sd=true; }`)
     ln(`    auto _fill=[&](){ memset(${A}c,0,sizeof(${A}c)); ${A}k=0;`)
     if (type === 'elementary') ln(seed ? `      for(int _x=0;_x<WIDTH;_x++) ${A}c[_x]=random8()<128?1:0;` : `      ${A}c[WIDTH/2]=1;`)
     else if (type === 'cyclic') ln(`      for(int _i=0;_i<NUM_LEDS;_i++) ${A}c[_i]=random8(${states});`)
@@ -663,3 +663,6 @@ export const FIELD_EMITTERS: NodeEmitters = {
     ln(`      ${of}[_y*WIDTH+_x]=${src}[constrain((_sy+128)>>8,0,HEIGHT-1)*WIDTH+constrain((_sx+128)>>8,0,WIDTH-1)]; } }`)
   },
 }
+
+// A seeded Automaton draws from a stream of its own (nodeRandomCpp.ts).
+export const FIELD_EMITTERS: NodeEmitters = { ...FIELD_BASE_EMITTERS, Automaton: withOwnRandom(FIELD_BASE_EMITTERS.Automaton) }

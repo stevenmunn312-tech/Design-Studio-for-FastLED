@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PreviewWorkerClient } from '../previewWorkerClient'
-import type { PreviewWorkerResponse } from '../previewWorker'
+import type { PreviewWorkerRequest, PreviewWorkerResponse } from '../previewWorker'
+import type { PreviewWorkerFrame } from '../previewWorkerClient'
+import { NO_DEVICE_ENTRY_RESETS } from '../../../state/player/deviceEntryResets'
 
 /*
  * A node that threw in the worker dropped the answer and logged once, so the
@@ -13,8 +15,9 @@ class FakeWorker {
   onmessage: ((event: MessageEvent<PreviewWorkerResponse>) => void) | null = null
   onerror: (() => void) | null = null
   onmessageerror: (() => void) | null = null
+  posted: PreviewWorkerRequest[] = []
   constructor() { FakeWorker.last = this }
-  postMessage(): void {}
+  postMessage(request: PreviewWorkerRequest): void { this.posted.push(request) }
   terminate(): void {}
   answer(response: Partial<PreviewWorkerResponse>): void {
     this.onmessage?.({ data: { terminal: null, routed: [], sawBeat: false, outputs: null, liveOutputs: [], playerCommands: [], ...response } } as unknown as MessageEvent<PreviewWorkerResponse>)
@@ -37,5 +40,26 @@ describe('preview worker client', () => {
     worker.answer({})
     expect(client.error).toBeNull()
     expect(client.take()).not.toBeNull()
+  })
+
+  // The worker cannot work out which patterns the firmware restarts, so the
+  // answer rides in the request: once, and again whenever it changes.
+  it('sends the device entry answer with a request when it changes', () => {
+    vi.stubGlobal('Worker', FakeWorker)
+    const client = PreviewWorkerClient.create()!
+    const worker = FakeWorker.last!
+    const frame = (deviceEntryResets: PreviewWorkerFrame['deviceEntryResets']): PreviewWorkerFrame => ({
+      nodes: [], edges: [], groups: {}, groupIds: [], trusted: true, tick: 1, elapsedTick: 1, gridW: 4, gridH: 4,
+      fullPass: false, selectedRouteId: '', streamOutputId: undefined, live: {}, openGroupAudioKind: null, deviceEntryResets,
+    })
+    const answer = { show: { plasma: false } }
+    client.post(frame(NO_DEVICE_ENTRY_RESETS))
+    expect(worker.posted[0].deviceEntryResets).toBe(NO_DEVICE_ENTRY_RESETS)
+    worker.answer({})
+    client.post(frame(NO_DEVICE_ENTRY_RESETS))
+    expect(worker.posted[1]).not.toHaveProperty('deviceEntryResets')
+    worker.answer({})
+    client.post(frame(answer))
+    expect(worker.posted[2].deviceEntryResets).toEqual(answer)
   })
 })

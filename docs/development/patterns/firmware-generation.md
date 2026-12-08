@@ -48,6 +48,15 @@ normal build path. Record new patterns for this area here.
   substitute `seededHash` in the preview or a time or cell offset in firmware. `lattice.test.ts`
   and `random.test.ts` hold each hash to a BigInt model of the C arithmetic; a new hash needs the
   same test.
+- **A seeded node draws from its own stream, never FastLED's global one.** A nonzero
+  Seed wraps the emitter in `withOwnRandom` (`nodeRandomCpp.ts`): every `random8`/
+  `random16` it emits becomes a call into a local `_Rn_<id>` struct (the
+  `1664525`/`1013904223` step Confetti, Glitter and Random use), so seeding one node
+  does not reseed the boot entropy or any other node. Do not call `random16_set_seed`
+  from a node. The struct, not lambdas, so a captureless lambda in the node can call it.
+- **A blur on a one-pixel-wide or -tall canvas is `blur1d`.** `blur2d` does rows then
+  columns, which dims a strip twice (and blanks it at full amount); Blur2D emits
+  `if (WIDTH==1||HEIGHT==1) blur1d(...) else blur2d(...)` and the preview runs one pass.
 - **A simulation whose next step branches on near-equal floats must round like the sketch**:
   `Math.fround` after every operation in the C++ helper's order, and no `x * y + z` where `x * y`
   is inexact, because GCC fuses multiply-adds in the Arduino cores' GNU dialect
@@ -311,6 +320,17 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   `rtcTimeZoneCpp` before it is written, never as saved text. `configTzTime` sets the ESP chip's one
   process-wide `TZ`, so per-clock zones hold only on the UNO R4 WiFi, where `_rtcTzOffset` applies each
   rule. Change `_rtcTzOffset` and `posixUtcOffsetSeconds` together (`rtcTimeZoneCpp.test.ts`).
+  A clock module (DS3231 and the other chips) keeps UTC and the Clock adds its zone through
+  `_rtcTzOffset` on every core; Set from computer writes UTC (`rtcSetCommandValue`).
+- **NTP Synced follows SNTP, never the link.** `_netSntpSynced()` (`sntpSyncTrackerCpp`) holds Synced
+  from the last SNTP set until `RTC_NTP_STALE_MS` passes, so a router that reboots leaves it alone. It
+  and its headers (`esp_sntp.h`, `coredecls.h`) ride on the bootstrap only when `ntpClockIn(nodes)`:
+  decide it from the graph, never per caller, or the bootstraps stop deduping.
+- **The sketch retries a network that did not start.** A W5500 or the board's own Ethernet PHY that
+  fails `ETH.begin` is tried again from 5 s, doubling to 60 s (`ethernetRetryCpp`). On a board whose
+  radio a board link shares, the Wi-Fi bootstrap turns the core's auto-reconnect off and retries from
+  10 s to 60 s (`WifiEmit.linkRadio`, announced by `FLS_WIFI_LINK_RETRY`): the core's own reconnect
+  scans every channel without pause while the router is away.
 - **A driver that serves several transports is emitted for the ones the sketch has**, decided at
   generation: `infoDisplayHelperProfile` (SPI, I2C), `segmentDisplayHelperProfile` (TM1637, MAX7219),
   `tftDisplayHelperProfile`. The helper writes `#define OLED_HAS_I2C 0` and wraps each arm in `#if`,
@@ -475,6 +495,11 @@ Design: [multi-board projects](../../design/multi-board.md).
   the protocol (port 6464, `FLSY`, little-endian fields written byte by byte) once per sketch, with no
   node-id suffixes, and only what the role can reach: a leader has no offset or lock, a follower no
   broadcast, and the show mirrors and `_syncLocked()` exist only in a rotating show.
+- **The datagram names its project, show and boot** (version 2, 28 bytes): the project's link id,
+  which `boardPartition` copies onto every partition's Board, the hash of the show's pattern ids, and a
+  boot id the leader draws once. A follower ignores another project, adopts show state only from its
+  own collection, and starts its offset window again when the boot id changes. Both generators pass
+  `boardSyncIdentity(nodes, patternIds)`; a project with no link id sends and accepts 0.
 - `_syncNowMs()` is the only animation clock read when sync is on: `float t`, the Master Speed
   accumulator's `_tNowMs` and the show's `now` read it through `masterClockLoopCpp(emit, synced)` and
   the show's snapshot line, and nothing else changes. With sync off every generator's output is
@@ -500,6 +525,15 @@ Design: [multi-board projects](../../design/multi-board.md).
 - The link C++ is three parts: `_lnkHmac` (mbedTLS or BearSSL), a portable codec that takes the time as
   an argument, and the radio. Keep the codec free of Arduino calls: `espNowLinkNative.test.ts` compiles
   it on the host with a reference HMAC and holds it to a TypeScript mirror of the frame.
+- **Link frames are version 2.** The clock word carries Synced in its top bit, so a clock sent over a
+  link reports Synced and Stale truthfully. A sender about to leave its channel sets the quiet flag
+  (`f[6]` bit 1, value 2), and receivers then wait `LINK_QUIET_MS` before calling it lost. A board that also
+  joins Wi-Fi parks its radio on the link channel between joins (`_lnkPark`); while a join holds the
+  radio, it is deaf, and that silence is not counted against a sender.
+- **A board that follows the router's channel looks on its last channel first.** `_lnkScanStart` scans
+  that channel alone; if the network is not listed there, a sender sends its quiet frame and then scans
+  every channel. With the network listed nowhere it falls back to the link channel, and a failed scan
+  keeps the channel it had.
 - The normal sketch receives right after the clock snapshot and stages sends as its last loop lines
   (inside a native multi-output pass too: staging is idempotent), transmitting after the frame. The
   templates read a link-in through the control graph (`boardLinkControlEmission`) and resolve link-outs

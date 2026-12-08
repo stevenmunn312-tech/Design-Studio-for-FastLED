@@ -7,6 +7,7 @@ import { graphReadState, setGraphReader, type GraphReadState } from '../../state
 import type { AudioCapabilityKind } from '../../state/audio/audioCapabilities'
 import { openGroupInputsFor } from '../../state/evaluator/openGroupInputs'
 import { evaluatePreviewPasses, selectPreviewRoute, type PreviewRouteBuffers } from './previewEvaluation'
+import { NO_DEVICE_ENTRY_RESETS, setDeviceEntryResets, type DeviceEntryResets } from '../../state/player/deviceEntryResets'
 
 /*
  * The preview worker's protocol, and the handler the worker runs.
@@ -89,6 +90,9 @@ export interface PreviewWorkerRequest {
   live: PreviewLiveState
   /** For a group opened on the canvas, the source its audio inputs bind to. */
   openGroupAudioKind: AudioCapabilityKind | null
+  /** Which collected patterns the firmware restarts, when the answer changed.
+   *  Worked out on the main thread, which may load the code generator. */
+  deviceEntryResets?: DeviceEntryResets
   /** Buffers of results the main thread has finished with. */
   returned: ArrayBuffer[]
 }
@@ -275,6 +279,8 @@ export function createPreviewWorkerHandler(): (request: PreviewWorkerRequest) =>
   const groupById = new Map<string, GroupDef>()
   let groups: GroupRegistry = {}
   const buffers: PreviewRouteBuffers = { selected: null, stream: null }
+  // Sent only when it changes, so kept between requests.
+  let entryResets: DeviceEntryResets = NO_DEVICE_ENTRY_RESETS
   const free = new Map<number, ArrayBuffer[]>()
   const take = (length: number): Float64Array => {
     const buffer = free.get(length)?.pop()
@@ -301,6 +307,7 @@ export function createPreviewWorkerHandler(): (request: PreviewWorkerRequest) =>
       for (const id of [...groupById.keys()]) if (!keep.has(id)) groupById.delete(id)
       groups = Object.fromEntries(groupById)
     }
+    if (request.deviceEntryResets) entryResets = request.deviceEntryResets
 
     const playerCommands: PreviewPlayerCommand[] = []
     const base = { tick: request.tick, fullPass: request.fullPass, sawBeat: false, liveOutputs: [], playerCommands }
@@ -309,6 +316,8 @@ export function createPreviewWorkerHandler(): (request: PreviewWorkerRequest) =>
     const dispatch = usePlayerTransport.getState().dispatchControls
     usePlayerTransport.setState({ dispatchControls: (command) => { playerCommands.push(command) } })
     let restoreGraphReader = () => {}
+    // Put back afterwards, since a test runs the handler on the main thread.
+    const mainEntryResets = setDeviceEntryResets(entryResets)
     try {
       restoreGraphReader = applyLiveState(request.live)
       const routes = outputRoutes(nodes)
@@ -354,6 +363,7 @@ export function createPreviewWorkerHandler(): (request: PreviewWorkerRequest) =>
     } finally {
       usePlayerTransport.setState({ dispatchControls: dispatch })
       restoreGraphReader()
+      setDeviceEntryResets(mainEntryResets)
     }
   }
 }

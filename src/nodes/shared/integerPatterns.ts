@@ -1154,9 +1154,13 @@ export function trailColumnPassCpp(src: string, dst: string): string {
 // On a one-row canvas the folded source always lands below the row (the wedge
 // is the fold's upper half), which drew a strip black. There the source stays
 // on the row, so the fold is a horizontal remap that the turn keeps moving.
+// A one-column canvas is the same strip turned on its side, so it folds along
+// the column with x and y (and W and H) swapped.
 
 /** The source pixel index for (x, y), or -1 outside the canvas; `turn16` turns the fold, 65536 a turn. */
 export function kaleidoSource(x: number, y: number, W: number, H: number, wedge: number, turn16 = 0): number {
+  // A column folds as a row: the source's row in the swapped canvas is its row here.
+  if (W === 1 && H > 1) return kaleidoSource(y, x, H, W, wedge, turn16)
   const dx = 2 * x - W, dy = 2 * y - H
   const d = isqrt32((dx * dx + dy * dy) * 64)
   let a = ((atan2_16(dy, dx) - turn16) & 0xffff) % wedge
@@ -1174,11 +1178,12 @@ export function kaleidoSource(x: number, y: number, W: number, H: number, wedge:
 export function kaleidoSourceCpp(turned: boolean): string[] {
   const angle = turned ? '(uint16_t)(_atan2_16(_kdy,_kdx)-_kT)' : '_atan2_16(_kdy,_kdx)'
   return [
-    `int32_t _kdx=2*_x-WIDTH,_kdy=2*_y-HEIGHT;`,
+    `bool _kCol=(WIDTH==1&&HEIGHT>1); int32_t _kW0=_kCol?HEIGHT:WIDTH,_kH0=_kCol?1:HEIGHT;`,
+    `int32_t _kdx=2*(_kCol?_y:_x)-_kW0,_kdy=2*(_kCol?_x:_y)-_kH0;`,
     ...isqrtCpp('kd', '(_kdx*_kdx+_kdy*_kdy)<<6', '_kdR'),
     `int32_t _ka=(int32_t)(${angle}%_kW); if(_ka>_kW/2) _ka=_kW-_ka;`,
-    `int32_t _ksx=(WIDTH*8+(((int32_t)_kdR*sin16((uint16_t)(_ka+16384)))>>15)+8)>>4,_ksy=(HEIGHT==1)?0:(HEIGHT*8+(((int32_t)_kdR*sin16((uint16_t)_ka))>>15)+8)>>4;`,
-    `int _kSrc=(_ksx<0||_ksx>=WIDTH||_ksy<0||_ksy>=HEIGHT)?-1:(int)(_ksy*WIDTH+_ksx);`,
+    `int32_t _ksx=(_kW0*8+(((int32_t)_kdR*sin16((uint16_t)(_ka+16384)))>>15)+8)>>4,_ksy=(_kH0==1)?0:(_kH0*8+(((int32_t)_kdR*sin16((uint16_t)_ka))>>15)+8)>>4;`,
+    `int _kSrc=(_ksx<0||_ksx>=_kW0||_ksy<0||_ksy>=_kH0)?-1:(_kCol?(int)_ksx:(int)(_ksy*WIDTH+_ksx));`,
   ]
 }
 

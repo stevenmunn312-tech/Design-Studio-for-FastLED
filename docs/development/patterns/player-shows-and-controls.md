@@ -255,6 +255,11 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   on; other unwired bools are false. Its DateTime is a `datetime` timed input: the
   control graph accepts it only from a Clock, resolves that clock through one of
   its scalars so it is emitted first, and passes `_RtcDateTimeValue` by name.
+  In Trigger mode a clock that steps (moves more than `SCHEDULE_STEP_TOLERANCE_SECONDS`
+  away from the wall time between passes: NTP landing, a correction, Set from
+  computer) or changes Synced starts the trigger fresh, so a step across the
+  trigger time never fires it. `scheduleClockStepped` in `nodes/signal/schedule.ts`
+  is the preview's rule and `signalControlCpp.ts` emits the same test.
   Smooth, Ease, Switch, Not, Sample & Hold, Expression and Timer take the
   builders normal sketches use (`graphControlNodesCpp.ts`, Timer in
   `signalControlCpp.ts`), so a show accepts what a normal sketch emits; an
@@ -530,7 +535,13 @@ Traps where preview and firmware split:
   clock. The show preview gets the same answer from `showEntryPolicies.ts`,
   which asks `buildPatternRenderers`; the Performance Generator body publishes
   it as `showPlayback.entry`. It imports codegen, so it stays out of the
-  startup bundle.
+  startup bundle. The Music Player and Pattern Slideshow are evaluated in the
+  preview worker, so the live preview works their answer out on the main
+  thread (`deviceEntryResetsRefresh.ts`, codegen lazy-loaded, built with each
+  engine's audio and role inputs) and hands it to the evaluator as data
+  (`deviceEntryResets.ts`, the worker request's `deviceEntryResets`).
+  `entryPolicyAt` plays a Restart pattern answered false as Resume; with no
+  answer yet it restarts.
 - `SET_PARAM` indexes `ShowFile.params`; the PARM trailer is written only when a
   show names one. `ShowRamp` carries `sample` and `begin` as methods because
   Arduino prototypes a free function above the type.

@@ -18,7 +18,7 @@
 //
 // A file without a version was written before versions existed (0.x) and
 // reads as format 1. Display documents keep their own `schemaVersion`, and a
-// library bundle its own `version`.
+// library bundle its own `version` plus the `formatVersion` of the content inside.
 
 export const SAVE_FORMAT_VERSION = 1
 
@@ -35,14 +35,14 @@ export function newerSaveFormat(value: unknown): number | null {
 }
 
 /** Why a newer file was refused, for a status line or an import error. */
-export function newerSaveFormatMessage(kind: 'project' | 'pattern' | 'share link', version: number): string {
+export function newerSaveFormatMessage(kind: 'project' | 'pattern' | 'share link' | 'library bundle', version: number): string {
   return `This ${kind} was ${kind === 'share link' ? 'made' : 'saved'} by a newer Design Studio (format ${version}; this version reads format ${SAVE_FORMAT_VERSION}). Update Design Studio to open it.`
 }
 
 /** Thrown by a parser that refuses a newer file, so the caller can show the
  *  reason instead of a generic "invalid file". */
 export class NewerSaveFormatError extends Error {
-  constructor(kind: 'project' | 'pattern' | 'share link', version: number) {
+  constructor(kind: 'project' | 'pattern' | 'share link' | 'library bundle', version: number) {
     super(newerSaveFormatMessage(kind, version))
     this.name = 'NewerSaveFormatError'
   }

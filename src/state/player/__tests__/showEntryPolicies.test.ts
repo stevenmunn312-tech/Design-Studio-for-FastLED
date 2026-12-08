@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deviceEntryPolicies, patternHasEntryReset, showEntryPolicies } from '../showEntryPolicies'
+import { deviceEntryPolicies, patternHasEntryReset, playerEntryResets, showEntryPolicies } from '../showEntryPolicies'
 import { buildPatternRenderers } from '../../../codegen/showGenerator'
 import { NODE_LIBRARY, libraryDefaults } from '../../nodeLibrary'
 import type { StudioEdge, StudioNode } from '../../graphStore'
@@ -65,5 +65,39 @@ describe('show entry policies', () => {
     const resume = graph({ noise: 'resume' })
     expect(showEntryPolicies(show, resume.nodes, resume.edges, groups, false, 'pg')).toEqual(['resume', 'resume'])
     expect(showEntryPolicies({ ...show, patternSet: undefined }, restart.nodes, restart.edges, groups, false, 'pg')).toEqual([])
+  })
+})
+
+/*
+ * The Music Player and Pattern Slideshow are evaluated in the preview worker,
+ * which cannot load the generator, so the main thread works their answer out
+ * here and sends it as data (deviceEntryResets.ts).
+ */
+describe('player entry resets', () => {
+  const graph = (engine: string, patternEntry: Record<string, string> = {}) => ({
+    nodes: [
+      node('show', engine),
+      node('pc', 'PatternCollection', { patternIds: ['noise', 'solid'], patternEntry }),
+      node('loose', 'PatternSlideshow'),
+    ],
+    edges: [edge('w', 'pc', 'patternset', 'show', 'patternset')],
+  })
+
+  it('answers each engine\'s Restart patterns as its firmware builds them', () => {
+    for (const engine of ['PatternMaster', 'PatternSlideshow']) {
+      const { nodes, edges } = graph(engine)
+      // The unwired slideshow has nothing to answer for.
+      expect(playerEntryResets(nodes, edges, groups)).toEqual({ show: { noise: true, solid: false } })
+    }
+  })
+
+  it('does not ask about a Resume pattern', () => {
+    const { nodes, edges } = graph('PatternMaster', { noise: 'resume' })
+    expect(playerEntryResets(nodes, edges, groups)).toEqual({ show: { solid: false } })
+  })
+
+  it('matches the generator with and without live audio', () => {
+    expect(patternHasEntryReset('noise', groups, [], false))
+      .toBe(buildPatternRenderers(['noise'], groups, [], false, false, ['restart']).entryReset?.[0])
   })
 })

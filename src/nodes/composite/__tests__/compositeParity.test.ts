@@ -26,11 +26,28 @@ describe('Blur2D', () => {
     expect(blur(frame, 0)).toEqual(frame)
   })
 
-  it("runs FastLED's row then column pass, byte for byte", () => {
-    // amount 128/255 → byte 128: keep 127, seep 64. Rows: [0,255,0] → [64,127,64].
-    // A one-row column pass then keeps 127/255 of each: [32,63,32].
+  it("runs FastLED's row then column pass on a grid, byte for byte", () => {
+    // amount 128/255 -> byte 128: keep 127, seep 64. Rows: [0,255,0] -> [64,127,64].
+    // The column pass over two such rows then keeps 127/255 and seeps 64 into
+    // the neighbour row.
     const px = (v: number) => ({ r: v, g: v, b: v })
-    expect(blur([[px(0), px(255), px(0)]], 128 / 255 + 1e-9)).toEqual([[px(32), px(63), px(32)]])
+    const row = [px(0), px(255), px(0)]
+    const out = blur([row, row.map(() => px(0))], 128 / 255 + 1e-9)
+    expect(out[0].map((p) => p.r)).toEqual([32, 63, 32])
+    expect(out[1].map((p) => p.r)).toEqual([16, 32, 16])
+  })
+
+  it('runs a single blur1d pass on a one-row or one-column strip', () => {
+    // blur1d keeps 127 and seeps 64 once: [0,255,0] -> [64,127,64], not dimmed twice.
+    const px = (v: number) => ({ r: v, g: v, b: v })
+    expect(blur([[px(0), px(255), px(0)]], 128 / 255 + 1e-9)).toEqual([[px(64), px(127), px(64)]])
+    expect(blur([[px(0)], [px(255)], [px(0)]], 128 / 255 + 1e-9)).toEqual([[px(64)], [px(127)], [px(64)]])
+  })
+
+  it('does not blank a strip at full amount', () => {
+    const px = (v: number) => ({ r: v, g: v, b: v })
+    const out = blur([[px(0), px(200), px(0)]], 1)
+    expect(out[0].some((p) => p.r > 0)).toBe(true)
   })
 })
 
@@ -232,6 +249,21 @@ describe('Mirror', () => {
       expect(lit(still), `${segments} segments`).toBeGreaterThanOrEqual(29)
       expect(radial({ segments, spin: 30 }, src, 1)).not.toEqual(still)
     }
+  })
+
+  // The one-row fix did not cover a column, so a 1-wide strip drew black.
+  it('lights a one-column strip as the one-row strip, turned on its side', () => {
+    const column = frameOf(1, 30)
+    const lit = (f: RGB[][]) => f.filter((row) => row[0].r || row[0].g || row[0].b).length
+    for (const segments of [2, 6]) {
+      expect(lit(radial({ segments }, column)), `${segments} segments`).toBeGreaterThanOrEqual(29)
+      expect(radial({ segments, spin: 30 }, column, 1)).not.toEqual(radial({ segments }, column))
+    }
+    // The column's fold is the row's with x and y swapped.
+    const row = frameOf(30, 1)
+    const wedge = Math.trunc(65536 / 6)
+    for (let i = 0; i < 30; i++) expect(kaleidoSource(0, i, 1, 30, wedge)).toBe(kaleidoSource(i, 0, 30, 1, wedge))
+    expect(row[0]).toHaveLength(30)
   })
 
   it('turns the radial fold by Rotation, a whole wedge coming back round', () => {

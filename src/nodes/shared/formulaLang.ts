@@ -280,9 +280,18 @@ class Parser {
 }
 
 // ── Evaluator ─────────────────────────────────────────────────────────────
+//
+// The board evaluates the printed C++ in 32-bit floats, where the preview's
+// numbers are doubles. Two rules keep them agreeing: arithmetic and maths-call
+// results are rounded to float (`Math.fround`), so overflow to infinity and
+// precision loss happen at the same magnitudes; and a value is true when it is
+// not zero, so NaN is true as in C (`NaN != 0.0f`), where JS truthiness says
+// false.
+const isTrue = (v: number): boolean => v !== 0
+
 function evalNode(node: Node, args: unknown[]): number {
   switch (node.type) {
-    case 'num': case 'const': return node.value
+    case 'num': case 'const': return Math.fround(node.value)
     case 'var': return args[node.index] as number
     case 'call': {
       const argv = node.args.map((a) => evalNode(a, args))
@@ -290,29 +299,29 @@ function evalNode(node: Node, args: unknown[]): number {
         const fn = args[node.index] as (...a: number[]) => number
         return fn(...argv)
       }
-      return node.fn(...argv)
+      return Math.fround(node.fn(...argv))
     }
     case 'unary': {
       const v = evalNode(node.arg, args)
       if (node.op === '-') return -v
       if (node.op === '+') return v
-      return v ? 0 : 1
+      return isTrue(v) ? 0 : 1
     }
     case 'binary': {
       const l = evalNode(node.left, args)
       // 1 or 0, as C's && and || give on the board, still short-circuiting.
       switch (node.op) {
-        case '&&': return l && evalNode(node.right, args) ? 1 : 0
-        case '||': return l || evalNode(node.right, args) ? 1 : 0
+        case '&&': return isTrue(l) && isTrue(evalNode(node.right, args)) ? 1 : 0
+        case '||': return isTrue(l) || isTrue(evalNode(node.right, args)) ? 1 : 0
         default: break
       }
       const r = evalNode(node.right, args)
       switch (node.op) {
-        case '+': return l + r
-        case '-': return l - r
-        case '*': return l * r
-        case '/': return l / r
-        case '%': return l % r
+        case '+': return Math.fround(l + r)
+        case '-': return Math.fround(l - r)
+        case '*': return Math.fround(l * r)
+        case '/': return Math.fround(l / r)
+        case '%': return Math.fround(l % r)
         case '<': return l < r ? 1 : 0
         case '<=': return l <= r ? 1 : 0
         case '>': return l > r ? 1 : 0
@@ -323,7 +332,7 @@ function evalNode(node: Node, args: unknown[]): number {
       break
     }
     case 'ternary':
-      return evalNode(node.test, args) ? evalNode(node.then, args) : evalNode(node.else, args)
+      return isTrue(evalNode(node.test, args)) ? evalNode(node.then, args) : evalNode(node.else, args)
   }
   throw new Error('unreachable')
 }

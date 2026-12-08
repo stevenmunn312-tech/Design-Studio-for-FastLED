@@ -301,8 +301,61 @@ fixtures['sd-pin-probe'] = { fqbn: CLASSIC, source: generateSdPinProbeSketch({ c
   }
 }
 
+// ── 2026-12-05 review, section J ────────────────────────────────────────────
+// Blur2D takes FastLED's one-dimensional blur on a strip and the 2D one on a
+// panel; each branch is a different FastLED call, so each gets a build.
+for (const [name, fqbn, profileId, output] of [
+  ['blur-strip-uno', UNO, 'arduino-uno-r3-dip', { form: 'strip', ledCount: 30, dataPin: 6 }],
+  ['blur-matrix-esp32', CLASSIC, 'esp32-generic-devkit-38pin', { form: 'matrix', width: 16, height: 16, dataPin: 4, serpentine: true }],
+] as const) {
+  const nodes = [board(profileId), node('fill', 'Starfield', { seed: 7 }), node('blur', 'Blur2D', { amount: 0.5 }),
+    node('out', 'MatrixOutput', output)]
+  const edges = [edge('fill', 'frame', 'blur', 'frame'), edge('blur', 'frame', 'out', 'frame')]
+  checked(name, fqbn, nodes, edges)
+  fixtures[name] = { fqbn, source: generateCpp(nodes, edges) }
+}
+
+// Mirror's radial fold on a one-column canvas, which now folds as a row.
+{
+  const nodes = [board('esp32-generic-devkit-38pin'), node('fill', 'Starfield'),
+    node('mirror', 'Mirror', { mirrorMode: 'radial', segments: 6 }),
+    node('out', 'MatrixOutput', { form: 'matrix', width: 1, height: 30, dataPin: 4 })]
+  const edges = [edge('fill', 'frame', 'mirror', 'frame'), edge('mirror', 'frame', 'out', 'frame')]
+  checked('mirror-radial-column', CLASSIC, nodes, edges)
+  fixtures['mirror-radial-column'] = { fqbn: CLASSIC, source: generateCpp(nodes, edges) }
+}
+
+// Every node with a Seed, seeded: each draws from a generator of its own (a
+// struct local to the node's code) rather than reseeding FastLED's. On an AVR
+// too, whose older compiler is the likelier one to refuse that struct.
+function seeded(name: string, fqbn: string, profileId: string, pins: number[], types: string[]): void {
+  const nodes: StudioNode[] = [board(profileId)]
+  const edges: StudioEdge[] = []
+  types.forEach((type, index) => {
+    const id = `n${index}`
+    nodes.push(node(id, type, { seed: 11 + index }))
+    let frame = id
+    if (type === 'Automaton') {
+      nodes.push(node(`c${index}`, 'FieldToFrame'))
+      edges.push(edge(id, 'field', `c${index}`, 'field'))
+      frame = `c${index}`
+    }
+    nodes.push(node(`o${index}`, 'MatrixOutput', { form: 'matrix', width: 8, height: 8, dataPin: pins[index], serpentine: true }))
+    edges.push(edge(frame, 'frame', `o${index}`, 'frame'))
+  })
+  checked(name, fqbn, nodes, edges)
+  fixtures[name] = { fqbn, source: generateCpp(nodes, edges) }
+}
+seeded('seeded-esp32', CLASSIC, 'esp32-generic-devkit-38pin', [4, 13, 14, 16, 17, 18, 19, 21, 22],
+  ['Particles', 'FlowField', 'NetworkRipple', 'StringParticles', 'Starfield', 'Boids', 'GameOfLife', 'Automaton', 'DigitalRain'])
+seeded('seeded-uno', UNO, 'arduino-uno-r3-dip', [3, 5, 6], ['Particles', 'Starfield', 'DigitalRain'])
+
 // What each sketch must contain to be the test it is named for.
 const required: Record<string, string[]> = {
+  'blur-strip-uno': ['blur1d('],
+  'blur-matrix-esp32': ['blur2d('],
+  'seeded-esp32': ['_Rn_'],
+  'seeded-uno': ['_Rn_'],
   'chipsets-esp32': ['.setRgbw(', 'WS2816', 'SM16824E', 'DATA_RATE_MHZ(12)', 'DATA_RATE_MHZ(40)'],
   'chipsets-uno': ['.setRgbw(', 'DATA_RATE_MHZ(24)'],
   'chipsets-c6-rmt': ['setExclusiveDriver', 'TypedChannel'],

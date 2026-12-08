@@ -522,6 +522,60 @@ describe('graphStore — grouping', () => {
     expect(useGraphStore.getState().nodes.filter((n) => n.data.nodeType === 'InfoDisplay')).toHaveLength(2)
   })
 
+  it('refuses to paste a group into its own subgraph, directly or through a nested group', () => {
+    reset([node('sc', 'SolidColor')])
+    const outer = useGraphStore.getState().createGroup('Blue', ['sc'])
+    const groupNodeId = `groupnode-${outer}`
+    useGraphStore.setState({ nodes: useGraphStore.getState().nodes.map((n) => ({ ...n, selected: n.id === groupNodeId })) })
+    useGraphStore.getState().copySelection()
+
+    useGraphStore.getState().enterGraph(outer)
+    useGraphStore.getState().pasteNode({ x: 100, y: 100 })
+    expect(useGraphStore.getState().nodes.some((n) => n.data.nodeType === 'Group')).toBe(false)
+
+    // One level down: a group inside the outer one still reaches it.
+    const solid = useGraphStore.getState().nodes.find((n) => n.data.nodeType === 'SolidColor')!
+    const inner = useGraphStore.getState().createGroup('Inner', [solid.id])
+    useGraphStore.getState().enterGraph(inner)
+    useGraphStore.getState().pasteNode({ x: 100, y: 100 })
+    expect(useGraphStore.getState().nodes.some((n) => n.data.nodeType === 'Group')).toBe(false)
+
+    // The root graph still takes the copy.
+    useGraphStore.getState().enterGraph(ROOT_GRAPH_ID)
+    useGraphStore.getState().pasteNode({ x: 100, y: 100 })
+    expect(useGraphStore.getState().nodes.filter((n) => n.data.nodeType === 'Group')).toHaveLength(2)
+  })
+
+  it('keeps an outside wire working: a wired group input cannot take a role, and a role reverts to its own port', () => {
+    reset(
+      [node('c', 'Clamp', { value: 0.5, min: 0, max: 1 }), node('sc', 'SolidColor'), node('bm', 'BrightnessMod'), node('out', 'MatrixOutput')],
+      [
+        edge('e1', 'c', 'result', 'bm', 'brightness'),
+        edge('e2', 'sc', 'frame', 'bm', 'frame'),
+        edge('e3', 'bm', 'frame', 'out', 'frame'),
+      ],
+    )
+    const gid = useGraphStore.getState().createGroup('Dim', ['sc', 'bm'])
+    useGraphStore.getState().enterGraph(gid)
+    const input = () => useGraphStore.getState().nodes.find((n) => n.data.nodeType === 'GroupInput' && !['speed', 'reactivity', 'palette'].includes(String(n.data.properties.paramId)))!
+    const port = String(input().data.properties.paramId)
+    const id = input().id
+
+    useGraphStore.getState().setGroupInputRole(id, 'speed')
+    expect(useGraphStore.getState().nodes.find((n) => n.id === id)!.data.properties.paramId).toBe(port)
+
+    // Unwired outside, the role takes; clearing it returns the port's own id.
+    useGraphStore.getState().enterGraph(ROOT_GRAPH_ID)
+    useGraphStore.setState({ edges: useGraphStore.getState().edges.filter((e) => e.source !== 'c') })
+    useGraphStore.getState().enterGraph(gid)
+    useGraphStore.getState().setGroupInputRole(id, 'speed')
+    expect(useGraphStore.getState().nodes.find((n) => n.id === id)!.data.properties.paramId).toBe('speed')
+    useGraphStore.getState().setGroupInputRole(id, '')
+    const restored = useGraphStore.getState().nodes.find((n) => n.id === id)!.data.properties
+    expect(restored.paramId).toBe(port)
+    expect(restored.portId).toBeUndefined()
+  })
+
 
   it('enterGraph swaps the active graph and back', async () => {
     reset([node('sc', 'SolidColor', { r: 0, g: 0, b: 255 })], [])
@@ -2960,6 +3014,39 @@ describe('typed group boundaries', () => {
     const definition = getGroupRegistry()[String(instance.data.properties.groupId)]
     expect(buildGraphDiagnostics(definition.nodes, definition.edges, { target: 'group' })
       .filter((issue) => issue.title === 'Group Output has no input')).toEqual([])
+  })
+
+  it('keeps a shared subgraph when one of two copies is ungrouped', () => {
+    reset([node('value', 'Math')])
+    const gid = useGraphStore.getState().createGroup('Number', ['value'])
+    const first = useGraphStore.getState().nodes.find((entry) => entry.data.nodeType === 'Group')!
+    const copy = { ...first, id: 'copy-of-group', position: { x: first.position.x + 200, y: first.position.y } }
+    useGraphStore.setState((s) => ({ nodes: [...s.nodes, copy] }))
+
+    expect(useGraphStore.getState().ungroupNode(first.id)).toBe(true)
+    expect(useGraphStore.getState().graphData[gid]).toBeDefined()
+    expect(useGraphStore.getState().graphs[gid]).toBeDefined()
+
+    expect(useGraphStore.getState().ungroupNode('copy-of-group')).toBe(true)
+    expect(useGraphStore.getState().graphData[gid]).toBeUndefined()
+  })
+
+  it('keeps a subgraph still used by a Group when it leaves a collection', () => {
+    reset([node('value', 'Math')])
+    const gid = useGraphStore.getState().createGroup('Number', ['value'])
+    const group = useGraphStore.getState().nodes.find((entry) => entry.data.nodeType === 'Group')!
+    useGraphStore.setState((s) => ({
+      nodes: [...s.nodes, node('coll', 'PatternCollection', { patternIds: [gid] })],
+    }))
+    useGraphStore.getState().removeFromCollection('coll', gid)
+    expect(useGraphStore.getState().graphData[gid]).toBeDefined()
+    expect(useGraphStore.getState().nodes.some((entry) => entry.id === group.id)).toBe(true)
+
+    useGraphStore.setState((s) => ({
+      nodes: [...s.nodes, node('coll2', 'PatternCollection', { patternIds: [gid] })],
+    }))
+    useGraphStore.getState().clearCollection('coll2')
+    expect(useGraphStore.getState().graphData[gid]).toBeDefined()
   })
 
   it('keeps computed input provenance inside a nested Player Controls', async () => {

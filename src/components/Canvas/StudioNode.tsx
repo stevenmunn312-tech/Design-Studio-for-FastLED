@@ -1,7 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react'
 import type { NodeProps, Node } from '@xyflow/react'
-import { boardPartitionOf, hasDerivedDisplayPorts, ROOT_GRAPH_ID, rootGraphEdges, rootGraphNodes, useGraphStore } from '../../state/graphStore'
+import { boardPartitionOf, GROUP_INPUT_ROLES, groupPortWiredOutside, hasDerivedDisplayPorts, isGroupInputRole, ROOT_GRAPH_ID, rootGraphEdges, rootGraphNodes, useGraphStore } from '../../state/graphStore'
 import { orderPorts } from '../../utils/portOrder'
 import { compositionDims } from '../../state/output/outputRouting'
 import { ErrorBoundary } from '../Layout/ErrorBoundary'
@@ -368,6 +368,8 @@ interface LivePropertyControlsProps {
   updateNodeProperty: (id: string, key: string, value: unknown) => void
   updateNodeProperties: (id: string, updates: Record<string, unknown>) => void
   setGroupInputRole: (nodeId: string, role: string) => void
+  /** A GroupInput whose Group port is wired outside: its role is locked. */
+  groupPortWired: boolean
   /** propertyKey -> pin id, for properties of this node currently pinned to
    *  the Performance Deck. */
   pinnedKeys: Map<string, string>
@@ -395,6 +397,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
   updateNodeProperty,
   updateNodeProperties,
   setGroupInputRole,
+  groupPortWired,
   pinnedKeys,
   pinProperty,
   unpinProperty,
@@ -585,13 +588,15 @@ const LivePropertyControls = memo(function LivePropertyControls({
         // — the same value the evaluator/codegen key off — so no manual
         // rename is needed. "— input —" is an ordinary (untagged) input.
         const cur = String(props.paramId ?? '')
-        const role = GROUP_INPUT_ROLES.includes(cur) ? cur : ''
+        const role = isGroupInputRole(cur) ? cur : ''
         return (
-          <div className={styles.propRow} title="Show role this input is driven by">
+          <div className={styles.propRow} title={groupPortWired
+            ? 'A wire outside the group feeds this input. Disconnect it there to give the input a show role.'
+            : 'Show role this input is driven by'}>
             <span className={styles.propKey}>role</span>
             <select
               className={`nodrag ${styles.propSelect}`}
-              disabled={locked}
+              disabled={locked || groupPortWired}
               value={role}
               aria-label={`${nodeLabel} role value`}
               onWheelCapture={stopWheelWhileFocused}
@@ -758,7 +763,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
                 onKeyDown={activateHandleFromKeyboard} className={`${styles.propertyHandle}${connectionHint ? ` ${connectionHintClass(connectionHint)}` : ''}`}
                 style={{ ...portHandleStyle(exposedInput.dataType, portColor(exposedInput.dataType)), top: '50%' }} />
             )}
-            <span className={styles.propKey} title={key}>{displayLabel}</span>
+            <span className={styles.propKey} title={displayLabel}>{displayLabel}</span>
             {meta?.control === 'select' ? (
               <select
                 className={`nodrag ${styles.propSelect}`}
@@ -1094,10 +1099,6 @@ const FLASH_MS = 1100
 const RING_PREVIEW_PX = 116
 const CORKSCREW_PREVIEW_H = 150
 
-// Group-input "roles" a Performance Generator show can drive (see the collection
-// -driven-performance design note). Setting a GroupInput's paramId to one of
-// these tags it for that show signal; keep in sync with the generator/codegen.
-const GROUP_INPUT_ROLES = ['reactivity', 'speed', 'palette']
 
 type StudioNodeProps = NodeProps<Node<StudioNodeData>>
 
@@ -1415,6 +1416,11 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   // the generic text field. `patternSections` is an object rendered by the
   // PatternCollection body's section chips.
   const isGroupInput = d.nodeType === 'GroupInput'
+  const groupPortWired = useGraphStore((s) => {
+    if (!isGroupInput) return false
+    const paramId = String(rawProps?.paramId ?? '')
+    return !isGroupInputRole(paramId) && groupPortWiredOutside(s, s.activeGraphId, paramId)
+  })
   const isComment = d.nodeType === 'Comment'
   // A Comment's own color picker tints the node directly (sticky-note
   // convention) instead of the fixed category accent every other node uses.
@@ -2097,6 +2103,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
           updateNodeProperty={updateNodeProperty}
           updateNodeProperties={updateNodeProperties}
           setGroupInputRole={setGroupInputRole}
+          groupPortWired={groupPortWired}
           pinnedKeys={pinnedKeys}
           pinProperty={pinProperty}
           unpinProperty={unpinProperty}

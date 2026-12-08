@@ -25,6 +25,7 @@ import { FIRE_ALONG_CPP, fireDirection, fireDirectionChoice } from './fireDirect
 import { PARTICLE_DECAY_SCALE, particleMode, particlePoolSize } from './particleModes'
 import { BOID_PALETTE_MODES } from './limits'
 import type { EmitContext, NodeEmitters } from '../../codegen/emitContext'
+import { withOwnRandom } from '../../codegen/nodeRandomCpp'
 import { cppComment, floatLit, seedProp } from '../../codegen/cppLiterals'
 import { REACTION_DIFFUSION_RATES, reactionDiffusionRates } from './reactionDiffusionPresets'
 import { angle16Cpp, phyllotaxisPointCpp, splatDiscQ8Cpp } from '../shared/integerPatterns'
@@ -138,7 +139,7 @@ function fire2012Cpp(ctx: EmitContext): void {
   ln(`  }`)
 }
 
-export const SIMULATIONS_EMITTERS: NodeEmitters = {
+const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
   Fire(ctx) {
     if (fireStyle(ctx.p.fireStyle) === 'fire2012') { fire2012Cpp(ctx); return }
     const { node, id, p, ln, f, ownBuf, paletteExpr, needsT } = ctx
@@ -219,7 +220,6 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     // the bound still holds on a wired value.
     const countP = Math.max(2, Math.min(80, Math.round(Number(p.count ?? 24))))
     const sizeE = `constrain(${f('size', 'size', 1)},0.25f,3.0f)`
-    const seed = seedProp(p)
     // Fixed-size pool (SoA): l[i] <= 0.04 marks a free slot.
     const cap = particlePoolSize(mode)
     const A = `_pa_${id}`
@@ -227,7 +227,6 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`    const int _PN=${cap};`)
     // Every particle is coloured by its life when drawn, so the pool holds no colour.
     ln(`    static float ${A}x[_PN], ${A}y[_PN], ${A}vx[_PN], ${A}vy[_PN], ${A}l[_PN], ${A}s[_PN]; static bool ${A}init=false;`)
-    if (seed) ln(`    static bool ${A}seeded=false; if(!${A}seeded){ random16_set_seed(${seed}u); ${A}seeded=true; }`)
     // Each step below was written per frame and runs on the clock, as the
     // preview's does: velocities and counts times the frames, drag and decay
     // kept over them, and a spawn's chance tried once in each whole frame owed.
@@ -537,13 +536,11 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     const ob = ownBuf()
     const speed = rateCpp(f('speed', 'speed', 0.67), SPEED_MAX.FlowField), scale = rateCpp(f('scale', 'scale', 0.32), SCALE_MAX.FlowField)
     const pal = paletteExpr(node.id, 'paletteIn', p)
-    const seed = seedProp(p)
     const px = `_fpx_${id}`, py = `_fpy_${id}`, tr = `_ftr_${id}`
     ln(`  { // Flow field`)
     // A wired count can reach the maximum, so only then is the pool that size.
     const pool = poolCpp(incoming.has(`${node.id}:count`), f('count', 'count', 80), p.count, 80, FLOW_FIELD_COUNT)
     ln(`    ${pool.count} static float ${px}[${pool.size}], ${py}[${pool.size}], ${tr}[NUM_LEDS]; static bool _fi_${id}=false;`)
-    if (seed) ln(`    static bool _fs_${id}=false; if(!_fs_${id}){ random16_set_seed(${seed}u); _fs_${id}=true; }`)
     ln(`    if(!_fi_${id}){ for(int _i=0;_i<${pool.size};_i++){ ${px}[_i]=(random8()/255.0f)*WIDTH; ${py}[_i]=(random8()/255.0f)*HEIGHT; } for(int _i=0;_i<NUM_LEDS;_i++)${tr}[_i]=0; _fi_${id}=true; }`)
     ln(`    float _spd=${speed},_sc=${scale},_z=t*0.1f;`)
     const keep = trailKeepCpp(ln, phaseTag(id), f('trail', 'trail', 0.53))
@@ -583,7 +580,6 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     const startNode = Math.round(Number(p.startNode ?? -1))
     const speed = rateCpp(f('speed', 'speed', 0.4), SPEED_MAX.NetworkRipple)
     const pal = paletteExpr(node.id, 'paletteIn', p)
-    const seed = seedProp(p)
     const A = `_rp_${id}`
     const N = String(ledsPerEdge), M = String(RIPPLE_MAX_RIPPLES)
     // The outgoing lists of every edge end, flattened: offsets, then entries
@@ -608,7 +604,6 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`    static float ${A}t=0, ${A}acc=0; static bool ${A}prev=false, ${A}init=false; static uint16_t ${A}born=0;`)
     ln(`    bool _tr=(${boolExpr(node.id, 'trigger')});`)
     ln(`    if(!${A}init){`)
-    if (seed) ln(`      random16_set_seed(${seed}u);`)
     ln(`      float _mnx=1e9f,_mxx=-1e9f,_mny=1e9f,_mxy=-1e9f;`)
     ln(`      for(int _i=0;_i<${nodes};_i++){ float _x=pgm_read_float(&${A}nd[_i][0]),_y=pgm_read_float(&${A}nd[_i][1]); _mnx=min(_mnx,_x); _mxx=max(_mxx,_x); _mny=min(_mny,_y); _mxy=max(_mxy,_y); }`)
     ln(`      float _sx=_mxx-_mnx,_sy=_mxy-_mny,_iw=max(0,WIDTH-1),_ih=max(0,HEIGHT-1);`)
@@ -654,7 +649,6 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     needsT.v = true
     const speed = rateCpp(f('speed', 'speed', 0.5), SPEED_MAX.StringParticles)
     const pal = paletteExpr(node.id, 'paletteIn', p)
-    const seed = seedProp(p)
     const bedLevel = Math.max(0, Math.min(1, Number(p.bed ?? 0.3))), bed = floatLit(bedLevel)
     const A = `_sp_${id}`
     // Every LED of the track, in order: `_k` is the position, and the index is
@@ -670,7 +664,6 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`    static const float ${A}dec[4]={${decay}};`)
     ln(`    bool _tr=(${boolExpr(node.id, 'trigger')});`)
     ln(`    if(!${A}init){`)
-    if (seed) ln(`      random16_set_seed(${seed}u);`)
     ln(`      for(int _i=0;_i<${MAX_STRING_PARTICLES};_i++){ ${A}l[_i]=0; ${A}k[_i]=0; } for(int _i=0;_i<${cap};_i++) ${A}tr[_i]=CRGB::Black; ${A}prev=_tr;`)
     if (track === 'ring') {
       ln(`      float _cx=(WIDTH-1)/2.0f,_cy=(HEIGHT-1)/2.0f,_rad=min(_cx,_cy);`)
@@ -730,12 +723,10 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     const ob = ownBuf()
     const speed = rateCpp(f('speed', 'speed', 0.33), SPEED_MAX.Starfield)
     const pal = paletteExpr(node.id, 'paletteIn', p)
-    const seed = seedProp(p)
     const sx = `_sfx_${id}`, sy = `_sfy_${id}`, sz = `_sfz_${id}`
     ln(`  { // Starfield`)
     const pool = poolCpp(incoming.has(`${node.id}:count`), f('count', 'count', 60), p.count, 60, STARFIELD_COUNT)
     ln(`    ${pool.count} static float ${sx}[${pool.size}], ${sy}[${pool.size}], ${sz}[${pool.size}]; static bool _sfi_${id}=false;`)
-    if (seed) ln(`    static bool _sfs_${id}=false; if(!_sfs_${id}){ random16_set_seed(${seed}u); _sfs_${id}=true; }`)
     ln(`    if(!_sfi_${id}){ for(int _i=0;_i<${pool.size};_i++){ ${sx}[_i]=random8()/127.5f-1; ${sy}[_i]=random8()/127.5f-1; ${sz}[_i]=random8()/255.0f*0.9f+0.1f; } _sfi_${id}=true; }`)
     const pf = passFramesCpp(ln, phaseTag(id))
     ln(`    float _spd=${speed}; fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
@@ -758,14 +749,12 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     const solid = !BOID_PALETTE_MODES.has(colorMode)
     const colorE = solid ? channelColor('color', 120, 200, 255) : ''
     const pal = solid ? '' : paletteExpr(node.id, 'paletteIn', p)
-    const seed = seedProp(p)
     const bx = `_bx_${id}`, by = `_by_${id}`, bvx = `_bvx_${id}`, bvy = `_bvy_${id}`
     const nvx = `_bnx_${id}`, nvy = `_bny_${id}`, nn = `_bnn_${id}`
     const needNN = colorMode === 'density'  // per-boid neighbour count (density colouring only)
     const rng2 = `(${range})*(${range})`, sepR2 = `((${range})*0.5f)*((${range})*0.5f)`
     ln(`  { // Boids (Reynolds flocking)`)
     ln(`    const int _count=max(2,min(80,(int)floorf(${f('count', 'count', 24)}))); static float ${bx}[80], ${by}[80], ${bvx}[80], ${bvy}[80]; static bool _bi_${id}=false;`)
-    if (seed) ln(`    static bool _bs_${id}=false; if(!_bs_${id}){ random16_set_seed(${seed}u); _bs_${id}=true; }`)
     // The velocities the last step steered to (and its neighbour counts)
     // persist, so a frame owing no whole step draws the flock unmoved.
     ln(`    static float ${nvx}[80], ${nvy}[80];${needNN ? ` static int ${nn}[80];` : ''}`)
@@ -850,11 +839,9 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     const ob = ownBuf()
     const pal = paletteExpr(node.id, 'paletteIn', p)
     const speed = f('speed', 'speed', 8)
-    const seed = seedProp(p)
     const c = `_gc_${id}`, nx = `_gn_${id}`, pv = `_gp_${id}`, br = `_gb_${id}`
     ln(`  { // Game of Life`)
     ln(`    static uint8_t ${c}[NUM_LEDS], ${nx}[NUM_LEDS], ${pv}[NUM_LEDS]; static float ${br}[NUM_LEDS]; static bool _gi_${id}=false; static uint32_t _gt_${id}=0; static uint8_t _gst_${id}=0;`)
-    if (seed) ln(`    static bool _gs_${id}=false; if(!_gs_${id}){ random16_set_seed(${seed}u); _gs_${id}=true; }`)
     ln(`    if (!_gi_${id}) { for (int _i=0;_i<NUM_LEDS;_i++){${c}[_i]=random8()<77?1:0;${br}[_i]=0;} _gi_${id}=true; }`)
     ln(`    if (millis() - _gt_${id} >= (uint32_t)(1000.0f / max(1.0f, (float)(${speed})))) {`)
     for (const line of lifeGenerationCpp(c, nx, pv, `_gst_${id}`)) ln(line)
@@ -868,3 +855,10 @@ export const SIMULATIONS_EMITTERS: NodeEmitters = {
     ln(`    for (int _i=0;_i<NUM_LEDS;_i++){ ${br}[_i]=${c}[_i]?1.0f:${br}[_i]*${keep}; ${ob}[_i]=ColorFromPalette(${pal},(uint8_t)(${br}[_i]*255), 255, ${paletteBlendCpp('amount')}); ${ob}[_i].nscale8((uint8_t)(${br}[_i]*255)); } }`)
   },
 }
+
+// A seeded node draws from a stream of its own, so seeding it leaves FastLED's
+// global generator (and every other node's draws) alone. See nodeRandomCpp.ts.
+const OWN_RANDOM_TYPES = ['Particles', 'FlowField', 'NetworkRipple', 'StringParticles', 'Starfield', 'Boids', 'GameOfLife']
+export const SIMULATIONS_EMITTERS: NodeEmitters = Object.fromEntries(
+  Object.entries(SIMULATIONS_BASE_EMITTERS).map(([type, emit]) => [type, OWN_RANDOM_TYPES.includes(type) ? withOwnRandom(emit) : emit]),
+)

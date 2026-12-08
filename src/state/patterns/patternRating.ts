@@ -11,6 +11,7 @@
 
 import { evaluateGraph, type Frame, type RGB, type GroupRegistry, type AudioOverride, type PortValue } from '../graphEvaluator'
 import { clearInstanceStateByPrefix } from '../evaluator/memory'
+import { codeSandboxComputeMs, codeSandboxesBusy, settleCodeSandboxes } from '../codeSandboxRuntime'
 import type { StudioNode, StudioEdge } from '../graphStore'
 import type { SavedPattern } from './patternLibrary'
 import { NODE_LIBRARY } from '../nodeLibrary'
@@ -859,7 +860,12 @@ function rateFrameEvaluator(
   // declined pattern renders blank even if it somehow reaches here.
   trusted: boolean,
   scenario: AudioScenario,
-): { evaluate: () => Frame | null; dispose: () => void } {
+): {
+  evaluate: () => Frame | null; settle: () => Promise<void>; busy: () => boolean
+  /** Milliseconds this pattern's Code nodes have run in their workers so far. */
+  codeMs: () => number
+  dispose: () => void
+} {
   const groupId = `__rate_group_${saved.id}`
   const prefix = `__rate_${rateSerial++}/`
   const registry: GroupRegistry = { ...groups, [groupId]: saved.subgraph }
@@ -888,7 +894,17 @@ function rateFrameEvaluator(
       return null
     }
   }
-  return { evaluate, dispose: () => clearInstanceStateByPrefix(prefix) }
+  // A Code node runs in a worker and `evaluate` returns its last finished
+  // frame. `settle` waits for the runs the last `evaluate` started, so each
+  // frame the caller keeps is the previous frame's result, never a stale one
+  // from several frames back.
+  return {
+    evaluate,
+    settle: () => settleCodeSandboxes(prefix),
+    busy: () => codeSandboxesBusy(prefix),
+    codeMs: () => codeSandboxComputeMs(prefix),
+    dispose: () => clearInstanceStateByPrefix(prefix),
+  }
 }
 
 function assertNotCancelled(signal?: AbortSignal): void {
@@ -906,14 +922,17 @@ export async function captureWindows(
   runs = RATE_RUNS,
   signal?: AbortSignal,
 ): Promise<Frame[][]> {
-  const { evaluate, dispose } = rateFrameEvaluator(saved, w, h, groups, trusted, scenario)
+  const { evaluate, settle, busy, dispose } = rateFrameEvaluator(saved, w, h, groups, trusted, scenario)
   let i = 0
   const step = async (): Promise<Frame> => {
     assertNotCancelled(signal)
     const rendered = evaluate()
     i++
+    // Copy before waiting: the pooled frame is reused by the next render.
+    const copy = rendered ? copyFrame(rendered) : blankFrame(w, h)
+    if (busy()) await settle()
     if (i % 8 === 0) await yieldToUi()
-    return rendered ? copyFrame(rendered) : blankFrame(w, h)
+    return copy
   }
 
   try {
@@ -948,16 +967,20 @@ const WEIGHT_BLOCK_MAX_FRAMES = 96
 /**
  * Time a pattern on the fixed render weight grid: the mean frame time of each
  * of `WEIGHT_BLOCKS` blocks, in milliseconds. Nothing but evaluation happens
- * inside a block; the UI gets its turn between them. Exported for tests.
+ * inside a block, plus waiting for Code-node workers to finish the frame; that
+ * wait is not counted, and the time their code ran, as each worker measured
+ * it, is counted instead. The UI gets its turn between blocks. Exported for
+ * tests.
  */
 export async function timeRenderBlocks(
   saved: SavedPattern, groups: GroupRegistry, trusted = true,
   scenario: AudioScenario = 'pulse', signal?: AbortSignal,
 ): Promise<number[]> {
-  const { evaluate, dispose } = rateFrameEvaluator(saved, RENDER_WEIGHT_GRID, RENDER_WEIGHT_GRID, groups, trusted, scenario)
+  const { evaluate, settle, busy, codeMs, dispose } = rateFrameEvaluator(saved, RENDER_WEIGHT_GRID, RENDER_WEIGHT_GRID, groups, trusted, scenario)
   try {
     for (let k = 0; k < WEIGHT_WARMUP_FRAMES; k++) {
       evaluate()
+      if (busy()) await settle()
       if (k % 8 === 7) { await yieldToUi(); assertNotCancelled(signal) }
     }
     const blocks: number[] = []
@@ -965,12 +988,24 @@ export async function timeRenderBlocks(
       await yieldToUi()
       assertNotCancelled(signal)
       const startedAt = performance.now()
+      const codeBefore = codeMs()
       let frames = 0
       let elapsed = 0
+      let waited = 0
       do {
         evaluate()
+        // A Code node's work happens in its worker, outside `evaluate`. The
+        // wait keeps each frame one behind, as the rating render does, but is
+        // not the pattern's cost: it is message passing and scheduling. It is
+        // taken out, and the time the code ran, as its worker measured it,
+        // goes in.
+        if (busy()) {
+          const waitedFrom = performance.now()
+          await settle()
+          waited += performance.now() - waitedFrom
+        }
         frames++
-        elapsed = performance.now() - startedAt
+        elapsed = Math.max(0, performance.now() - startedAt - waited) + (codeMs() - codeBefore)
       } while (frames < WEIGHT_BLOCK_MAX_FRAMES && (frames < WEIGHT_BLOCK_MIN_FRAMES || elapsed < WEIGHT_BLOCK_MIN_MS))
       blocks.push(elapsed / frames)
     }

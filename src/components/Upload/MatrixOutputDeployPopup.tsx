@@ -961,7 +961,9 @@ export default function MatrixOutputDeployPopup({
             {listedBlockers.map((c) => <div key={c}>{c}</div>)}
           </div>
         )}
-        {customAssets.errors.length > 0 && customAssets.trusted && (
+        {/* Only an image can be retried: a graph error, such as a group
+            placed inside itself, is not a display-image problem. */}
+        {customAssets.errors.some((error) => !customAssets.routingErrors.includes(error)) && customAssets.trusted && (
           <button className={styles.wizardButtonBase} onClick={customAssets.retry}>
             Retry display images
           </button>

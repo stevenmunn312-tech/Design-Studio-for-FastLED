@@ -334,7 +334,7 @@ describe.skipIf(!HAS_GPP)('integer pattern kernels native parity', () => {
     }
   }, 60_000)
 
-  it.each(SIZES)('Mirror radial finds the same source pixel on %ix%i', (W, H) => {
+  it.each([...SIZES, [1, 30]] as const)('Mirror radial finds the same source pixel on %ix%i', (W, H) => {
     for (const segments of [2, 5, 6, 16]) {
       const wedge = Math.trunc(65536 / segments)
       const native = runNative(W, H, [`int32_t _kW=${wedge};`], kaleidoSourceCpp(false), '"%d ",_kSrc')
@@ -344,7 +344,7 @@ describe.skipIf(!HAS_GPP)('integer pattern kernels native parity', () => {
 
   // The turn wraps round the 16-bit circle on both sides, past a whole turn
   // and backwards too.
-  it.each(SIZES)('Mirror radial turns the same on %ix%i', (W, H) => {
+  it.each([...SIZES, [1, 30]] as const)('Mirror radial turns the same on %ix%i', (W, H) => {
     for (const [segments, turn] of [[6, 1], [5, 8192], [7, 40000], [16, 65535]]) {
       const wedge = Math.trunc(65536 / segments)
       const native = runNative(W, H, [`int32_t _kW=${wedge}; uint16_t _kT=${turn};`], kaleidoSourceCpp(true), '"%d ",_kSrc')

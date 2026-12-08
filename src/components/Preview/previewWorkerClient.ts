@@ -2,6 +2,7 @@ import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import type { GroupDef, GroupRegistry } from '../../state/graphEvaluator'
 import type { AudioCapabilityKind } from '../../state/audio/audioCapabilities'
 import { responseBuffers, type PreviewLiveState, type PreviewWorkerRequest, type PreviewWorkerResponse } from './previewWorker'
+import type { DeviceEntryResets } from '../../state/player/deviceEntryResets'
 
 export interface PreviewWorkerFrame {
   nodes: StudioNode[]
@@ -19,6 +20,8 @@ export interface PreviewWorkerFrame {
   streamOutputId: string | undefined
   live: PreviewLiveState
   openGroupAudioKind: AudioCapabilityKind | null
+  /** Which collected patterns the firmware restarts (deviceEntryResets.ts). */
+  deviceEntryResets: DeviceEntryResets
 }
 
 /**
@@ -37,6 +40,7 @@ export class PreviewWorkerClient {
   private lastEdges: StudioEdge[] | null = null
   private sentGroups = new Map<string, { nodes: StudioNode[]; edges: StudioEdge[] }>()
   private lastGroupIds = ''
+  private lastEntryResets: DeviceEntryResets | null = null
   private returned: ArrayBuffer[] = []
   private reportedError = false
   /** Why the last pass failed, until one succeeds. The preview holds its
@@ -91,6 +95,10 @@ export class PreviewWorkerClient {
     if (frame.edges !== this.lastEdges) {
       request.edges = frame.edges
       this.lastEdges = frame.edges
+    }
+    if (frame.deviceEntryResets !== this.lastEntryResets) {
+      request.deviceEntryResets = frame.deviceEntryResets
+      this.lastEntryResets = frame.deviceEntryResets
     }
     const changedGroups: [string, GroupDef][] = []
     for (const id of frame.groupIds) {

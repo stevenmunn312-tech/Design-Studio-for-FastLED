@@ -280,7 +280,7 @@ export const SIMULATIONS_DEFINITIONS: NodeDefinition[] = [
     subcategory: 'Simulations',
     inputs: [
       { id: 'paletteIn', label: 'Palette', dataType: 'palette' },
-      { id: 'speed', label: 'Speed', dataType: 'float' },
+      { id: 'speed', label: 'Generations/s', dataType: 'float' },
       { id: 'trail', label: 'Trail', dataType: 'float' },
     ],
     propertyInputs: { speed: 'speed', trail: 'trail', palette: 'paletteIn' },

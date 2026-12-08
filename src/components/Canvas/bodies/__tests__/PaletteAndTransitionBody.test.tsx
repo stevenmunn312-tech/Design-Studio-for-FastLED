@@ -137,6 +137,7 @@ describe('palette and transition node bodies', () => {
       expect(JSON.parse(json)).toEqual({
         kind: 'fastled-library',
         version: 1,
+        formatVersion: 1,
         palettes: [{ name: 'Mono', stops: [{ position: 0, color: '#000000' }, { position: 1, color: '#ffffff' }] }],
       })
     } finally {

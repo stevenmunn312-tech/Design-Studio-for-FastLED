@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { Frame, RGB } from '../../graphEvaluator'
 import { hsv } from '../../palettes/ledColor'
 import { BUNDLED_PATTERNS, STANDARD_BUNDLED_PATTERNS } from '../bundledPatterns'
@@ -414,6 +414,43 @@ describe('captureWindows trust threading', () => {
   })
 })
 
+// A Code node runs in a worker, so the renderer only ever sees the last frame
+// the worker finished. The rating loop renders back to back, so without waiting
+// it kept reading the same stale frame; each kept frame must be a distinct,
+// consecutive result.
+describe('captureWindows Code node frames', () => {
+  class EchoWorker {
+    static runs = 0
+    onmessage: ((e: MessageEvent) => void) | null = null
+    onerror: (() => void) | null = null
+    postMessage(msg: { id: number }) {
+      // The worker answers on a later task, as a real one does.
+      setTimeout(() => {
+        const pixels = new Uint8ClampedArray(2 * 2 * 3)
+        pixels[0] = (++EchoWorker.runs % 250) + 1
+        this.onmessage?.({ data: { id: msg.id, pixels, error: null } } as MessageEvent)
+      }, 2)
+    }
+    terminate() {}
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps one distinct, consecutive worker result per frame', async () => {
+    vi.stubGlobal('Worker', EchoWorker)
+    EchoWorker.runs = 0
+    const saved: SavedPattern = {
+      id: 'codeframes', name: 'codeframes', createdAt: 0, inputs: [], outputs: [],
+      subgraph: {
+        nodes: [node('code', 'Code', 'code', { code: 'leds[0] = CRGB::Red;' }), node('out', 'GroupOutput', 'output')],
+        edges: [edge('e1', 'code', 'out', 'frame', 'frame')],
+      },
+    }
+    const windows = await captureWindows(saved, 2, 2, {}, true, 'pulse', 1)
+    const reds = windows[0].map((frame) => frame[0][0].r)
+    for (let k = 1; k < reds.length; k++) expect((reds[k] - reds[k - 1] + 250) % 250).toBe(1)
+  })
+})
+
 // Vibe, Song Structure and Pitch Detect read fields of the audio payload that
 // used to be missing from the critic's synthetic audio, so a pattern taking its
 // volume from Vibe read as silent and was judged on a black screen.
@@ -473,6 +510,40 @@ describe('render weight', () => {
     expect(blocks.length).toBeGreaterThan(1)
     expect(blocks.every((ms) => Number.isFinite(ms) && ms > 0)).toBe(true)
   })
+
+  // A Code node runs in a worker. The weight counts the time its code ran, as
+  // the worker reports it, not the round trip: a worker that answers 12 ms
+  // later after 3 ms of work weighs about 3 ms a frame.
+  it('times a Code node by the work its worker reports, not the wait', async () => {
+    class SlowWorker {
+      onmessage: ((e: MessageEvent) => void) | null = null
+      onerror: (() => void) | null = null
+      postMessage(msg: { id: number; W: number; H: number }) {
+        setTimeout(() => {
+          const pixels = new Uint8ClampedArray(msg.W * msg.H * 3)
+          this.onmessage?.({ data: { id: msg.id, pixels, error: null, computeMs: 3 } } as MessageEvent)
+        }, 12)
+      }
+      terminate() {}
+    }
+    vi.stubGlobal('Worker', SlowWorker)
+    try {
+      const saved: SavedPattern = {
+        id: 'codeweight', name: 'codeweight', createdAt: 0, inputs: [], outputs: [],
+        subgraph: {
+          nodes: [node('code', 'Code', 'code', { code: 'leds[0] = CRGB::Red;' }), node('out', 'GroupOutput', 'output')],
+          edges: [edge('e1', 'code', 'out', 'frame', 'frame')],
+        },
+      }
+      const blocks = await timeRenderBlocks(saved, {})
+      for (const ms of blocks) {
+        expect(ms).toBeGreaterThanOrEqual(3)
+        expect(ms).toBeLessThan(8)
+      }
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }, 20_000)
 
   it('stops timing when the scan is cancelled', async () => {
     const controller = new AbortController()

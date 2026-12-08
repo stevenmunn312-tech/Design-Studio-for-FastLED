@@ -85,6 +85,10 @@ export interface RunResponse {
   /** Packed W×H×3 RGB bytes — the persistent leds[] buffer after this run (or the last-good one on error). */
   pixels: Uint8ClampedArray
   error: string | null
+  /** Milliseconds the Loop section ran for this frame, measured here, so a
+   *  caller timing the pattern counts the code's own work and not the message
+   *  round trip. 0 when nothing ran (a compile error). */
+  computeMs: number
 }
 
 type Shim = Record<string, unknown>
@@ -494,12 +498,16 @@ export function handleRunRequest(req: RunRequest): RunResponse {
   }
 
   let error: string | null = null
+  let computeMs = 0
   if (compiledFn) {
+    const shim = makeCodeShim(leds, t, W, H)
+    const startedAt = performance.now()
     try {
-      compiledFn(leds, N, W, H, t, makeCodeShim(leds, t, W, H), a, b)
+      compiledFn(leds, N, W, H, t, shim, a, b)
     } catch (err) {
       error = errMsg(err)
     }
+    computeMs = Math.max(0, performance.now() - startedAt)
   } else {
     error = compileError ?? 'compile error'
   }
@@ -509,7 +517,7 @@ export function handleRunRequest(req: RunRequest): RunResponse {
     const px = leds[i]
     pixels[i * 3] = px.r; pixels[i * 3 + 1] = px.g; pixels[i * 3 + 2] = px.b
   }
-  return { id, pixels, error }
+  return { id, pixels, error, computeMs }
 }
 
 self.onmessage = (e: MessageEvent<RunRequest>) => {

@@ -15,6 +15,7 @@ import {
   SINE_FIELD_VALUE_CPP, burstFrameCpp, pacificaFrameCpp, sineFieldFrameCpp, spiralFrameCpp, plasmaFrameCpp, prideFrameCpp, twinkleFrameCpp,
 } from '../shared/integerPatterns'
 import type { NodeEmitters } from '../../codegen/emitContext'
+import { withOwnRandom } from '../../codegen/nodeRandomCpp'
 import { RAIN_ALONG_CPP, RAIN_FLICKER_HZ, RAIN_SPAWN, RAIN_STEP, rainDirection, rainDirectionChoice, rainIndexCpp } from '../../state/evaluator/digitalRain'
 import { floatLit, seedProp } from '../../codegen/cppLiterals'
 import { seedOffset } from '../../state/evaluator/random'
@@ -447,12 +448,10 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     const lanes = dir === 'auto' ? `(${RAIN_ALONG_CPP}?HEIGHT:WIDTH)` : vertical ? 'WIDTH' : 'HEIGHT'
     const along = dir === 'auto' ? `(${RAIN_ALONG_CPP}?WIDTH:HEIGHT)` : vertical ? 'HEIGHT' : 'WIDTH'
     const pal = paletteExpr(node.id, 'paletteIn', p)
-    const seed = seedProp(p)
     const A = `_dr_${id}`
     ln(`  { // Digital Rain`)
     ln(`    ${CLASSIC_HASH_CPP}`)
     ln(`    static float ${A}h[${lanes}], ${A}s[${lanes}], ${A}l[${lanes}]; static bool ${A}init=false;`)
-    if (seed) ln(`    static bool ${A}sd=false; if(!${A}sd){ random16_set_seed(${seed}u); ${A}sd=true; }`)
     ln(`    if(!${A}init){ for(int _l=0;_l<${lanes};_l++){ ${A}h[_l]=${along}+1000.0f; ${A}s[_l]=0.0f; ${A}l[_l]=1.0f; } ${A}init=true; }`)
     ln(`    auto _rnd=[]()->float{ return random16()/65535.0f; };`)
     ln(`    float _dn=constrain(${f('density', 'density', 0.5)},0.0f,1.0f),_fk=constrain(${f('flicker', 'flicker', 0.3)},0.0f,1.0f),_tl=fmaxf(2.0f,${f('tailLength', 'tailLength', 8)});`)
@@ -485,4 +484,6 @@ const CLASSIC_EMITTERS: NodeEmitters = {
   },
 }
 
-export const GENERATIVE_EMITTERS: NodeEmitters = { ...CORE_GENERATIVE_EMITTERS, ...CLASSIC_EMITTERS }
+// A seeded Digital Rain draws from a stream of its own (nodeRandomCpp.ts).
+const BASE_GENERATIVE_EMITTERS: NodeEmitters = { ...CORE_GENERATIVE_EMITTERS, ...CLASSIC_EMITTERS }
+export const GENERATIVE_EMITTERS: NodeEmitters = { ...BASE_GENERATIVE_EMITTERS, DigitalRain: withOwnRandom(BASE_GENERATIVE_EMITTERS.DigitalRain) }

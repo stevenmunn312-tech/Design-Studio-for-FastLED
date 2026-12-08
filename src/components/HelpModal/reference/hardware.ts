@@ -101,7 +101,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
     steps: [
       'Add a DS3231 from the Hardware tab’s Clocks shelf. If the graph has no Clock yet, one set to Clock module comes with it.',
       'Wire 3V3, GND, SDA and SCL to the pins the Build Diagram shows; it shares SDA and SCL with any other I2C part.',
-      'Upload, then use Set from computer on the Clock to write the date and time to the module once.',
+      'Choose the Clock’s time zone, upload, then use Set from computer on the Clock to write the date and time to the module once. The module keeps UTC, and the Clock shows it in its zone, daylight saving included.',
     ],
     outcome: 'The clock keeps time through a power cut. In the preview the browser clock stands in for the module.',
     example: example({

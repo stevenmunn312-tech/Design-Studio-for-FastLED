@@ -2098,7 +2098,7 @@ export const PROPERTY_DESCRIPTIONS: Record<string, string> = {
   seed: '0 runs free (Math.random each time); any other value reproduces the exact same result on every run.',
   clampInputs: "Clamps a wired float input to this node's slider range, so an unbounded upstream signal can't exceed it.",
   reactivity: 'How strongly the audio changes the picture: 0 = calm base motion, 1 = fully reactive.',
-  timeZone: 'Where the board keeps NTP time. A city zone follows its daylight-saving dates, on the board and in the preview; a fixed UTC offset never changes.',
+  timeZone: 'The zone the Clock shows NTP or clock-module time in; both keep UTC. A city zone follows its daylight-saving dates, on the board and in the preview; a fixed UTC offset never changes.',
   requireSync: 'Keeps the schedule inactive until the upstream Clock reports a real NTP sync.',
   dateTimeFormat: 'Which part of the clock reading the text shows. An invalid clock shows dashes, never a plausible time.',
   decimals: 'Digits after the point. Rounding is half away from zero, matching the generated firmware exactly.',
@@ -2261,7 +2261,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     states: 'How many colours chase each other around the cycle.',
     threshold: 'How many neighbours must already hold the next colour before a cell advances.',
     spawn: 'How readily new grains fall in from the top.',
-    speed: 'Steps a second.',
+    speed: 'Steps a second, 1 to 60.',
   },
   WaveSim: {
     halfDuplex: 'Show only the positive half of the wave, so crests read as raised water and troughs stay dark.',
@@ -3898,6 +3898,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   WaveSim: {
     halfDuplex: 'crests only',
     wrapEdges: 'wrap edges',
+    speed: 'steps/frame',
   },
   FluidSim: {
     inject: 'dye',
@@ -3913,6 +3914,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   },
   Automaton: {
     automatonType: 'type',
+    speed: 'steps/s',
   },
   FieldMath: {
     fieldOp: 'operation',
@@ -3965,6 +3967,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   Mirror: {
     mirrorMode: 'axis',
     glowAmount: 'glow amount',
+    spin: 'spin (°/s)',
   },
   FrameWarp: {
     edgeMode: 'edges',
@@ -3973,6 +3976,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   TileSymmetry: {
     offsetX: 'offset X',
     offsetY: 'offset Y',
+    spin: 'spin (°/s)',
   },
   FrameFeedback: {
     delayFrames: 'delay (frames)',
@@ -4252,6 +4256,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   TuringField: {
     stepSize: 'step size',
     baseRadius: 'base radius',
+    speed: 'steps/frame',
   },
   FourierEpicycles: {
     customPoints: 'custom points',
@@ -4674,7 +4679,8 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
   ],
   RTCInput: [
     { key: 'source', label: 'Clock Source', keys: ['timeSource'] },
-    { key: 'network', label: 'NTP', keys: ['ntpServer', 'timeZone'] },
+    { key: 'network', label: 'NTP', keys: ['ntpServer'] },
+    { key: 'zone', label: 'Time Zone', keys: ['timeZone'] },
     { key: 'manualStart', label: 'Manual Start', keys: ['startYear', 'startMonth', 'startDay', 'startHour', 'startMinute', 'startSecond'] },
   ],
   // Enable and Require Synced Time decide whether the schedule runs at all,
@@ -5759,7 +5765,9 @@ export function isPropertyEnabled(
   // DMX512's wiring is the transceiver's, on the bench; only the UDP port is the node's.
   if (nodeType === 'DMXInput' && key === 'udpPort') return dmxUsesNetwork(properties)
   if (nodeType === 'RTCInput') {
-    if (key === 'ntpServer' || key === 'timeZone') return String(properties.timeSource ?? 'Compile Time') === 'NTP'
+    if (key === 'ntpServer') return String(properties.timeSource ?? 'Compile Time') === 'NTP'
+    // NTP and a clock module both keep UTC; the zone turns it into local time.
+    if (key === 'timeZone') return ['NTP', 'DS3231'].includes(String(properties.timeSource ?? 'Compile Time'))
     if (key.startsWith('start')) return String(properties.timeSource ?? 'Compile Time') === 'Manual'
   }
   if (nodeType === 'ScheduleTrigger') {

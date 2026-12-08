@@ -8,6 +8,8 @@
 // 8-/16-bit wrap or saturation are a known, documented divergence (the same
 // caveat the FormulaPattern / Code-node notes carry).
 
+import { sin16 as sin16Exact } from './lib8tion'
+
 const TAU = Math.PI * 2
 
 /** Wrap to the uint8_t domain (0–255) the way a C++ cast would. */
@@ -15,6 +17,21 @@ function u8(x: number): number { return ((Math.floor(x) % 256) + 256) % 256 }
 /** Wrap to the uint16_t domain (0–65535). */
 function u16(x: number): number { return ((Math.floor(x) % 65536) + 65536) % 65536 }
 function clampByte(x: number): number { return Math.max(0, Math.min(255, x)) }
+/** FastLED `scale8` (FASTLED_SCALE8_FIXED, the default): `i * (1 + scale) >> 8`,
+ *  so 255 scaled by 255 stays 255. The board runs this one, so the preview must. */
+function fixedScale8(i: number, scale: number): number { return (u8(i) * (u8(scale) + 1)) >> 8 }
+
+/** FastLED `beat16`: a 16-bit phase from the clock. `bpm` is an `accum88`, so a
+ *  plain BPM under 256 is shifted into Q8.8 first. The board reads `millis()`;
+ *  the preview reads its own clock `t` (Master Speed scales it). */
+function beat16(tSeconds: number, bpm: number): number {
+  let b = u16(bpm)
+  if (b < 256) b <<= 8
+  const ms = Math.floor(tSeconds * 1000) % 4294967296
+  const msBpm = (ms * b) % 4294967296
+  const product = (msBpm * 280) % 4294967296
+  return Math.floor(product / 65536) & 0xffff
+}
 
 // ── byte-domain wave / easing primitives (mirror FastLED's lib8tion) ──────────
 /** Triangle wave on the uint8 domain (0→0, 128→255, 255→1). */
@@ -29,7 +46,7 @@ function easeInOutQuad8(input: number): number {
   const i = u8(input)
   let j = i
   if (j & 0x80) j = 255 - j
-  const jj = (j * j) >> 8           // scale8(j, j)
+  const jj = fixedScale8(j, j)
   let jj2 = jj << 1
   if (i & 0x80) jj2 = 255 - jj2
   return clampByte(jj2)
@@ -37,8 +54,8 @@ function easeInOutQuad8(input: number): number {
 /** Cubic ease in/out on 0–255 — smoothstep 3x²−2x³ (FastLED ease8InOutCubic). */
 function easeInOutCubic8(input: number): number {
   const i = u8(input)
-  const ii = (i * i) >> 8
-  const iii = (ii * i) >> 8
+  const ii = fixedScale8(i, i)
+  const iii = fixedScale8(ii, i)
   let r1 = 3 * ii - 2 * iii
   if (r1 > 255) r1 = 255
   return clampByte(r1)
@@ -61,9 +78,19 @@ export function makeShims(t: number): ShimTable {
     sin8:  (x) => clampByte(Math.round(Math.sin((u8(x) / 256) * TAU) * 128 + 128)),
     cos8:  (x) => clampByte(Math.round(Math.sin(((u8(x) + 64) / 256) * TAU) * 128 + 128)),
     sin16: (x) => Math.round(Math.sin((u16(x) / 65536) * TAU) * 32767),
-    beatsin8:  (bpm, lo = 0, hi = 255)   => Math.round(lo + (Math.sin((t * bpm / 60) * TAU) * 0.5 + 0.5) * (hi - lo)),
-    beatsin16: (bpm, lo = 0, hi = 65535) => Math.round(lo + (Math.sin((t * bpm / 60) * TAU) * 0.5 + 0.5) * (hi - lo)),
-    scale8: (v, s) => (u8(v) * u8(s)) >> 8,
+    // FastLED's beatsin8/16: the BPM and range are cast to bytes / words as the
+    // board's `_fbeatsin8` does, and the result is quantised the same way
+    // (`lo + scale8(sin8(beat), hi - lo)`, `lo + sin16 * range / 65535`).
+    beatsin8:  (bpm, lo = 0, hi = 255)   => {
+      const beat = beat16(t, u8(bpm)) >> 8
+      const wave = clampByte(Math.round(Math.sin((beat / 256) * TAU) * 128 + 128))
+      return u8(lo) + fixedScale8(wave, u8(u8(hi) - u8(lo)))
+    },
+    beatsin16: (bpm, lo = 0, hi = 65535) => {
+      const wave = sin16Exact(beat16(t, u16(bpm))) + 32768
+      return u16(lo) + Math.floor((wave * u16(u16(hi) - u16(lo))) / 65535)
+    },
+    scale8: (v, s) => fixedScale8(v, s),
     qadd8:  (a, b) => Math.min(255, u8(a) + u8(b)),
     qsub8:  (a, b) => Math.max(0, u8(a) - u8(b)),
     triwave8:   (x) => triwave8b(x),
@@ -71,12 +98,17 @@ export function makeShims(t: number): ShimTable {
     cubicwave8: (x) => easeInOutCubic8(triwave8b(x)),
     ease8InOutQuad:  (x) => easeInOutQuad8(x),
     ease8InOutCubic: (x) => easeInOutCubic8(x),
-    // blend8(a, b, amountOfB): mix two bytes — scale8(a, 255−amt) + scale8(b, amt).
-    blend8: (a, b, amt) => clampByte(((u8(a) * (255 - u8(amt))) >> 8) + ((u8(b) * u8(amt)) >> 8)),
+    // blend8(a, b, amountOfB): mix two bytes, as FastLED's blend8_16bit does
+    // on every board with room for it (platforms/shared/math8.h): the amount
+    // widened by 257 to sixteen bits, then rounded.
+    blend8: (a, b, amt) => {
+      a = u8(a); b = u8(b); amt = u8(amt)
+      return clampByte((a * 65536 + (b - a) * amt * 257 + 0x8000) >> 16)
+    },
     // lerp8by8(a, b, frac): interpolate a→b by a 0–255 fraction.
     lerp8by8: (a, b, frac) => {
       a = u8(a); b = u8(b); frac = u8(frac)
-      return b > a ? clampByte(a + (((b - a) * frac) >> 8)) : clampByte(a - (((a - b) * frac) >> 8))
+      return b > a ? clampByte(a + fixedScale8(b - a, frac)) : clampByte(a - fixedScale8(a - b, frac))
     },
     // lerp16by16(a, b, frac): interpolate a→b by a 0–65535 fraction.
     lerp16by16: (a, b, frac) => {
@@ -84,7 +116,7 @@ export function makeShims(t: number): ShimTable {
       return b > a ? a + Math.floor((b - a) * frac / 65536) : a - Math.floor((a - b) * frac / 65536)
     },
     sqrt16:  (x) => Math.floor(Math.sqrt(u16(x))),
-    nscale8: (v, s) => (u8(v) * u8(s)) >> 8,
+    nscale8: (v, s) => fixedScale8(v, s),
   }
 }
 

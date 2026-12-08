@@ -423,15 +423,20 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     }
     ln(`    ${ob}[_y*WIDTH+_x]=${src}[_sy*WIDTH+_sx];}}`)
   },
-  Blur2D({ ln, f, ownBuf, seedFrom, needsXyMap }) {
+  Blur2D({ ln, f, ownBuf, seedFrom, needsXyMap, width, height, nativeMultiRender }) {
     const ob = ownBuf()
     // `amount` is a 0–1 strength; blur2d takes a 0–255 blur amount.
     // FastLED 3.10+ requires an XYMap argument — without it blur2d logs
     // "XY function not provided" and maps every pixel to index 0. Our
     // buffers are always row-major (serpentine remaps only at
     // MatrixOutput), so a rectangular grid map is correct here.
-    needsXyMap.v = true
+    // A single canvas that is one pixel wide or tall only ever takes blur1d,
+    // so it carries no map; render passes of several sizes keep theirs.
+    if (nativeMultiRender || (width > 1 && height > 1)) needsXyMap.v = true
     const amount = f('amount', 'amount', 0.15)
-    ln(`  ${seedFrom('frame')} blur2d(${ob}, WIDTH, HEIGHT, (uint8_t)(constrain(${amount},0.0f,1.0f)*255.0f), _xyMap);`)
+    // blur2d blurs rows then columns, so on a one-pixel-wide or -tall grid the
+    // extra pass would dim the string again. A strip takes blur1d, as the
+    // preview does (evalBlur2D).
+    ln(`  { ${seedFrom('frame')} const uint8_t _bl=(uint8_t)(constrain(${amount},0.0f,1.0f)*255.0f); if (WIDTH==1||HEIGHT==1) blur1d(${ob}, (uint16_t)(WIDTH*HEIGHT), _bl); else blur2d(${ob}, WIDTH, HEIGHT, _bl, _xyMap); }`)
   },
 }

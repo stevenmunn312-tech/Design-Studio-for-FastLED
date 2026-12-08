@@ -198,6 +198,8 @@ describe('formulaLang — the sketch reads the formula as the preview does', () 
     return new Function(...names, `return ${cpp}`)(...values) as number
   }
 
+  // The preview rounds to float as the board does, while this harness runs the
+  // printed C++ in doubles, so the two agree to float precision, not beyond.
   it.each([
     '1/2', '7/2*2', 'x % 2', '-x % 2', 'a && b', 'a || b', '!a', 'a && 0 || b',
     'min(x)', 'min(x, a, b)', 'max(b, x, a, 0.25)', 'hypot(x)', 'hypot(x, a, b)',
@@ -205,7 +207,7 @@ describe('formulaLang — the sketch reads the formula as the preview does', () 
     'pow(abs(x), 0.5) + floor(a) - ceil(b) + atan2(a, b) + PI',
   ])('%s', (formula) => {
     for (const scalars of [{ x: 2.5, a: 3, b: 0 }, { x: -1.5, a: 0, b: 2 }, { x: 7.25, a: 1, b: 1 }]) {
-      expect(sketch(formula, scalars), JSON.stringify(scalars)).toBeCloseTo(run(formula, scalars)!, 9)
+      expect(sketch(formula, scalars), JSON.stringify(scalars)).toBeCloseTo(run(formula, scalars)!, 5)
     }
   })
 

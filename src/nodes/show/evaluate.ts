@@ -27,6 +27,7 @@ import {
   type PatternStep, type SequenceCursor,
 } from '../../state/patterns/patternSequence'
 import { rampValue } from '../../state/player/showRamp'
+import { deviceEntryResets } from '../../state/player/deviceEntryResets'
 import { isDisplaySignal, type DisplaySignal } from '../../state/displays/displaySignal'
 import {
   type PatternSelectionState,
@@ -760,6 +761,12 @@ interface ShowOpts {
   audioReactive: (groupId: string) => boolean
   /** Weights, energy tags and entry policy, aligned with the collection. */
   profiles?: CollectionProfiles
+  /**
+   * By group id, whether the firmware compiles that pattern's entry reset
+   * (deviceEntryResets.ts). A Restart pattern answered false plays as Resume,
+   * as on the device; a pattern with no answer yet restarts.
+   */
+  entryReset?: Readonly<Record<string, boolean>>
   /** Steps used when `order` is Sequence. Empty holds the current pattern. */
   sequence?: readonly PatternStep[]
   /** Music Player beat holds. A slideshow always counts seconds. */
@@ -971,6 +978,16 @@ interface PatternEntryDirective {
 
 let patternEntryDirective: PatternEntryDirective | null = null
 
+/**
+ * How the collected pattern at `index` enters, as the device plays it: Resume
+ * where the collection says so, and where the firmware has nothing to reset
+ * for a Restart pattern (it then draws on the show clock, state kept).
+ */
+function entryPolicyAt(o: ShowOpts, ids: readonly string[], index: number): PatternEntryPolicy {
+  if (o.profiles?.entry[index] === 'resume') return 'resume'
+  return o.entryReset?.[ids[index]] === false ? 'resume' : 'restart'
+}
+
 function wiredProfiles(
   nodes: readonly StudioNode[],
   edges: readonly { target: string; targetHandle?: string | null; source: string }[],
@@ -1068,7 +1085,7 @@ function evalPatternShow(
     st.base = { ...st.sel.active }
     const openedIndex = st.sel.active.index
     const openedId = ids[openedIndex]
-    if (openedId && (o.profiles?.entry[openedIndex] ?? 'restart') === 'restart') {
+    if (openedId && entryPolicyAt(o, ids, openedIndex) === 'restart') {
       if (o.clockTick !== undefined) st.entryEpoch[openedId] = { tick: o.clockTick, elapsed: o.clockElapsed ?? o.clockTick }
       st.entryClear = openedId
     }
@@ -1083,7 +1100,7 @@ function evalPatternShow(
   reconcilePatternCursor(st.next, ids)
   st.ids = ids
 
-  const policyAt = (index: number): PatternEntryPolicy => o.profiles?.entry[index] === 'resume' ? 'resume' : 'restart'
+  const policyAt = (index: number): PatternEntryPolicy => entryPolicyAt(o, ids, index)
   const beginEntry = (index: number) => {
     const gid = ids[index]
     if (!gid || policyAt(index) !== 'restart') return
@@ -1519,6 +1536,9 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
         : null,
       audioReactive: (gid: string) => isAudioReactiveSubgraph(groups[gid]?.nodes ?? []),
       profiles,
+      // What the firmware restarts, worked out on the main thread for a
+      // root-level player (the only kind the sketch builds).
+      entryReset: groupStack.size === 0 ? deviceEntryResets()[id] : undefined,
       sequence: asPatternSteps(props.sequence, ids),
       countBeats: timing.beatTransitions === true,
       applyEnergyBands: profiles.energyTags.some((tags) => tags.length > 0),
@@ -1713,6 +1733,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
         : null,
       audioReactive: () => false,
       profiles: wiredProfiles(nodes, edges, id, ids),
+      entryReset: groupStack.size === 0 ? deviceEntryResets()[id] : undefined,
       sequence: asPatternSteps(props.sequence, ids),
       stepDelta: sequencing ? steps : 0,
       clockTick: tick,

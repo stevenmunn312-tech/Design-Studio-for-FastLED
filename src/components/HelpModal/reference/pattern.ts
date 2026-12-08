@@ -298,7 +298,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
   PolarGradient: {
     overview: [
       'Polar Gradient wraps a palette round the centre of the matrix. At Radial Mix 0 it is a colour wheel; at 1 it is rings from the centre; between, it is a spiral.',
-      'Spin turns the wheel, Radial Scroll moves the rings in or out, and Repeat lays the palette down several times. It suits rings and round builds especially well.',
+      'Spin turns the wheel in whole turns a second (other nodes spin in degrees a second), Radial Scroll moves the rings in or out, and Repeat lays the palette down several times. It suits rings and round builds especially well.',
     ],
     example: example({
       featured: 'PolarGradient',

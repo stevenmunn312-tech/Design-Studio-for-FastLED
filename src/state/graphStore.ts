@@ -92,7 +92,13 @@ import {
   TOUCH_CONTROL_ADD_LABEL,
 } from './displays/displayRegistry'
 import { gpioRequirementForProperty, libraryDefaults, spliceTargetPorts, tftControllerForProps } from './nodeLibrary'
-import { createDisplayDocument, nextDisplayWidgetId, resizeDisplayDocument } from './displays/displayEditor'
+import {
+  createDisplayDocument,
+  displayWidgetLimitMessage,
+  displayWidgetRoom,
+  nextDisplayWidgetId,
+  resizeDisplayDocument,
+} from './displays/displayEditor'
 import {
   adoptedControlProperties,
   displayControlIsUnconfigured,
@@ -1159,6 +1165,23 @@ function collectGraphRefs(nodes: StudioNode[], into: string[]): void {
   }
 }
 
+/** Whether the groups `nodes` place reach the graph `target`, directly or
+ *  through the groups and collections inside them. */
+function graphReaches(graphData: Record<string, GraphContent>, nodes: StudioNode[], target: string): boolean {
+  const queue: string[] = []
+  collectGraphRefs(nodes, queue)
+  const seen = new Set<string>()
+  while (queue.length) {
+    const id = queue.pop()!
+    if (id === target) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    const content = graphData[id]
+    if (content) collectGraphRefs(content.nodes, queue)
+  }
+  return false
+}
+
 /** Compute the pruned `graphData`/`graphs`, or null when nothing is orphaned.
  *  `extraNodeLists` supplies node arrays outside the workspace itself (undo
  *  snapshots, clipboard) whose references must also be treated as live. */
@@ -1186,6 +1209,61 @@ function pruneOrphanGraphData(
     delete graphs[id]
   }
   return { graphData, graphs }
+}
+
+/** Drop the subgraphs in `ids` from `graphData`/`graphs` unless another Group
+ *  or PatternCollection still references them. Several Group nodes can share
+ *  one subgraph (copies of a group), so removing one reference must not delete
+ *  content the others still run. Undo snapshots are deliberately ignored here:
+ *  history restores `graphData` with the nodes, and other orphans are left to
+ *  the debounced sweep. `nodes` is the active graph after the edit. */
+function releaseGraphs(
+  s: Pick<GraphState, 'graphData' | 'graphs' | 'activeGraphId' | 'clipboard'>,
+  nodes: StudioNode[],
+  ids: string[],
+): Pick<GraphState, 'graphData' | 'graphs'> {
+  const pruned = pruneOrphanGraphData(
+    { nodes, graphData: s.graphData, graphs: s.graphs, activeGraphId: s.activeGraphId },
+    s.clipboard ? [s.clipboard.nodes] : [],
+  )
+  const graphData = { ...s.graphData }
+  const graphs = { ...s.graphs }
+  for (const id of ids) {
+    if (pruned && !(id in pruned.graphData)) {
+      delete graphData[id]
+      delete graphs[id]
+    }
+  }
+  return { graphData, graphs }
+}
+
+/** Show roles a GroupInput's `paramId` can name; any other id is an ordinary
+ *  input fed through the Group node's port of the same id. */
+export const GROUP_INPUT_ROLES = ['reactivity', 'speed', 'palette'] as const
+
+export function isGroupInputRole(paramId: string): boolean {
+  return (GROUP_INPUT_ROLES as readonly string[]).includes(paramId)
+}
+
+/** Whether a wire outside the subgraph `groupId` feeds its Group port `portId`,
+ *  in any graph that places that group. The active graph's content is the
+ *  live `nodes`/`edges`; every other graph's is in `graphData`. */
+export function groupPortWiredOutside(
+  s: Pick<GraphState, 'nodes' | 'edges' | 'graphData' | 'activeGraphId'>,
+  groupId: string,
+  portId: string,
+): boolean {
+  const graphs: GraphContent[] = [
+    { nodes: s.nodes, edges: s.edges },
+    ...Object.entries(s.graphData).filter(([id]) => id !== s.activeGraphId).map(([, content]) => content),
+  ]
+  return graphs.some((content) => {
+    const instances = new Set(content.nodes
+      .filter((n) => n.data.nodeType === 'Group' && String(n.data.properties.groupId ?? '') === groupId)
+      .map((n) => n.id))
+    return instances.size > 0
+      && content.edges.some((e) => instances.has(e.target!) && (e.targetHandle ?? '') === portId)
+  })
 }
 
 /** Every group (recursively) reachable from `nodes` via Group/PatternCollection
@@ -2528,9 +2606,13 @@ export const useGraphStore = create<GraphState>()(
           // them behind. Scene-level sources are refused for the same reason a
           // group never seals one inside.
           const inRootGraph = s.activeGraphId === ROOT_GRAPH_ID
+          // Nor may a group land inside itself: a Group (or a collection)
+          // whose content reaches the graph being pasted into would expand
+          // for ever, and only the build would say so.
           const pastable = copied.filter((n) =>
             canAddNodeType(s.nodes, n.data.nodeType)
-            && (inRootGraph || !isGroupExcludedNodeType(n.data.nodeType)))
+            && (inRootGraph || !isGroupExcludedNodeType(n.data.nodeType))
+            && (inRootGraph || !graphReaches(s.graphData, [n], s.activeGraphId)))
           if (pastable.length === 0) return s
           const pastableIds = new Set(pastable.map((n) => n.id))
 
@@ -3575,13 +3657,12 @@ export const useGraphStore = create<GraphState>()(
             } as StudioEdge)
           }
 
-          const graphData = { ...s.graphData }
-          delete graphData[groupId]
-          const graphs = { ...s.graphs }
-          delete graphs[groupId]
+          const nextNodes = [...s.nodes.filter((n) => n.id !== id), ...restoredNodes]
+          // Another copy of this group may still use the subgraph.
+          const { graphData, graphs } = releaseGraphs(s, nextNodes, [groupId])
           ungrouped = true
           return {
-            nodes: [...s.nodes.filter((n) => n.id !== id), ...restoredNodes],
+            nodes: nextNodes,
             edges: [...survivingEdges, ...emittedEdges],
             graphData,
             graphs,
@@ -3773,9 +3854,7 @@ export const useGraphStore = create<GraphState>()(
             const profiles = withoutPatternProfiles(props, groupId)
             return { ...n, data: { ...n.data, properties: { ...n.data.properties, patternIds: ids, patternSections, ...profiles } } }
           })
-          const graphData = { ...s.graphData }; delete graphData[groupId]
-          const graphs = { ...s.graphs }; delete graphs[groupId]
-          return { nodes, graphData, graphs }
+          return { nodes, ...releaseGraphs(s, nodes, [groupId]) }
         }),
 
       clearCollection: (collectionNodeId) =>
@@ -3789,13 +3868,7 @@ export const useGraphStore = create<GraphState>()(
               ? { ...n, data: { ...n.data, properties: { ...n.data.properties, patternIds: [], patternSections: {}, patternWeights: {}, patternEnergy: {}, patternEntry: {} } } }
               : n
           ))
-          const graphData = { ...s.graphData }
-          const graphs = { ...s.graphs }
-          for (const id of ids) {
-            delete graphData[id]
-            delete graphs[id]
-          }
-          return { nodes, graphData, graphs }
+          return { nodes, ...releaseGraphs(s, nodes, ids) }
         }),
 
       togglePatternSection: (collectionNodeId, groupId, section) =>
@@ -3848,13 +3921,36 @@ export const useGraphStore = create<GraphState>()(
         set((s) => {
           const target = s.nodes.find((n) => n.id === nodeId)
           if (!target) return s
+          const previous = String(target.data.properties.paramId ?? '')
+          // An ordinary input is fed through the Group node's port of the same
+          // id. Giving it a role while a wire outside feeds that port would
+          // leave the wire connected but reading nothing; the dropdown says why
+          // it is locked, and this keeps a stale caller from doing it anyway.
+          if (role && !isGroupInputRole(previous) && groupPortWiredOutside(s, s.activeGraphId, previous)) return s
+          // Back to an ordinary input: its own port again, as long as no other
+          // input here took that id meanwhile, else the first free one.
+          const { portId: savedPort, ...rest } = target.data.properties as Record<string, unknown>
+          const taken = new Set(s.nodes
+            .filter((n) => n.id !== nodeId && n.data.nodeType === 'GroupInput')
+            .map((n) => String(n.data.properties.paramId ?? '')))
+          let paramId = role
+          if (!role) {
+            if (!isGroupInputRole(previous)) return s
+            paramId = typeof savedPort === 'string' && savedPort && !taken.has(savedPort) ? savedPort : ''
+            for (let index = 0; !paramId; index += 1) if (!taken.has(`param${index}`)) paramId = `param${index}`
+          }
+          // Remember the port an ordinary input leaves, so undoing the role
+          // restores the wire's port rather than a guessed one.
+          const properties = role && !isGroupInputRole(previous) && previous
+            ? { ...rest, paramId, portId: previous }
+            : role && typeof savedPort === 'string' ? { ...rest, paramId, portId: savedPort } : { ...rest, paramId }
           const nextType = role === 'palette' ? 'palette' : 'float'
           const prevType = (target.data.outputs as { dataType?: string }[])[0]?.dataType ?? 'float'
           const nodes = s.nodes.map((n) => {
             if (n.id !== nodeId) return n
             const outputs = (n.data.outputs as { id: string; label?: string; dataType?: string }[]).map((o) =>
               o.id === 'out' ? { ...o, dataType: nextType } : o)
-            return { ...n, data: { ...n.data, properties: { ...n.data.properties, paramId: role || 'param0' }, outputs } }
+            return { ...n, data: { ...n.data, properties, outputs } }
           })
           // A palette↔float switch changes what the output can wire into, so drop
           // any now-mismatched noodle from this input's port.
@@ -4112,7 +4208,9 @@ useGraphStore.subscribe((state, previous) => {
  * The link id lives on the primary Board (`linkId`) and the key it names in
  * this browser's credentials store (boardLinkKey.ts), so both are made
  * together, by the edit that takes the root graph from no link to one: a
- * wire drawn, a part or endpoint moved to another board. Never by a load,
+ * wire drawn, a part or endpoint moved to another board. Turning clock sync
+ * on with two or more boards gives the same id, which the sync datagrams
+ * carry to tell projects apart (boardSyncCpp.ts). Never by a load,
  * and never by a later edit to a project that already had its link. A
  * project opened with a link but no id, or with an id this machine holds no
  * key for, is left exactly as it was saved, and validation offers the fix
@@ -4131,6 +4229,15 @@ let boardLinkWiringSeen = ''
 let boardLinkSeenLinked = false
 /** The link id this session last gave or loaded, reused after an undo. */
 let sessionBoardLinkId: string | null = null
+/** Whether a Board synced its clock at the last check: the id is given on the step to on. */
+let boardSyncSeen = false
+
+function boardsSyncClock(boards: readonly StudioNode[]): boolean {
+  return boards.some((board) => {
+    const role = (board.data.properties as Record<string, unknown> | undefined)?.clockSync
+    return role === 'leader' || role === 'follower'
+  })
+}
 
 function whileLoadingWorkspace(run: () => void): void {
   loadingWorkspace = true
@@ -4162,6 +4269,7 @@ function noteLoadedBoardLink(): void {
   const edges = rootGraphEdges(state)
   boardLinkWiringSeen = boardLinkWiring(nodes, edges)
   boardLinkSeenLinked = rootHasBoardLink(nodes, edges)
+  boardSyncSeen = boardsSyncClock(boardNodesIn(nodes))
   sessionBoardLinkId = boardLinkSettings(boardNodesIn(nodes)[0]?.data.properties).linkId
 }
 
@@ -4213,6 +4321,15 @@ useGraphStore.subscribe((state, previous) => {
   if (edges === rootGraphEdges(previous) && sameNodeData(nodes, rootGraphNodes(previous))) return
   const boards = boardNodesIn(nodes)
   if (boards.length < 2 || boardLinkSettings(boards[0].data.properties).linkId) return
+  // Clock sync names the project in its datagrams by the same id
+  // (boardSyncIdentity), given when sync first comes on across boards.
+  const syncing = boardsSyncClock(boards)
+  const wasSyncing = boardSyncSeen
+  boardSyncSeen = syncing
+  if (syncing && !wasSyncing) {
+    assignBoardLinkId(false)
+    return
+  }
   const wiring = boardLinkWiring(nodes, edges)
   if (wiring === boardLinkWiringSeen) return
   boardLinkWiringSeen = wiring
@@ -4551,6 +4668,9 @@ export function connectTouchControl(
     driven,
   )
   if (!plan.ok) return plan
+  if (displayWidgetRoom(document) < 1) {
+    return { ok: false, refusal: { code: 'design-full', message: displayWidgetLimitMessage(document, 1) } }
+  }
 
   const widgetId = nextDisplayWidgetId(document, plan.spec.type)
   const sourceHandle = displayWidgetPortId(widgetId, 'out')

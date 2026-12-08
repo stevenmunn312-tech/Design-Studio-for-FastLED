@@ -12,9 +12,13 @@
 //
 // This module imports the code generator, so only code that is already
 // lazy-loaded with it (the Performance Generator body) may import it; the
-// live LED preview receives the answer through `showPlayback`.
+// live LED preview receives the answer through `showPlayback`. The Music
+// Player and Pattern Slideshow get theirs from `playerEntryResets`, loaded
+// lazily by deviceEntryResetsRefresh.ts.
 
 import { buildPatternRenderers } from '../../codegen/showGenerator'
+import { audioEngineForGraph } from '../../codegen/cppGenerator'
+import type { DeviceEntryResets } from './deviceEntryResets'
 import type { GroupRegistry } from '../graphEvaluator'
 import type { StudioEdge, StudioNode } from '../graphStore'
 import type { PatternEntryPolicy } from '../patterns/patternPick'
@@ -27,8 +31,9 @@ const ROLE_PARAMS = ['reactivity', 'speed', 'palette']
 
 interface EntryResetMemo {
   edges: unknown
-  roles: string
-  entry: boolean
+  /** By role params and audio wiring, the two build inputs that differ
+   *  between the show engines. */
+  answers: Map<string, boolean>
 }
 
 // Keyed by the pattern group's node array, which keeps its identity until the
@@ -38,21 +43,30 @@ const entryResetMemo = new WeakMap<object, EntryResetMemo>()
 /**
  * Whether the firmware compiles an entry reset for this pattern when it is set
  * to Restart. A pattern the generator cannot compile keeps Restart, which is
- * what the preview did before it asked.
+ * what the preview did before it asked. `audio` is whether the build hands the
+ * patterns live audio (`externalAudio`): the SD players always do, a Pattern
+ * Slideshow only on a board with a microphone or line input.
  */
-export function patternHasEntryReset(groupId: string, groups: GroupRegistry, roleParams: readonly string[] = []): boolean {
+export function patternHasEntryReset(
+  groupId: string, groups: GroupRegistry, roleParams: readonly string[] = [], audio = true,
+): boolean {
   const def = groups[groupId]
   if (!def) return false
-  const roles = roleParams.join(',')
-  const memo = entryResetMemo.get(def.nodes)
-  if (memo && memo.edges === def.edges && memo.roles === roles) return memo.entry
+  const key = `${roleParams.join(',')}|${audio ? 1 : 0}`
+  let memo = entryResetMemo.get(def.nodes)
+  if (!memo || memo.edges !== def.edges) {
+    memo = { edges: def.edges, answers: new Map() }
+    entryResetMemo.set(def.nodes, memo)
+  }
+  const known = memo.answers.get(key)
+  if (known !== undefined) return known
   let entry: boolean
   try {
-    entry = buildPatternRenderers([groupId], groups, [...roleParams], true, true, ['restart']).entryReset?.[0] ?? false
+    entry = buildPatternRenderers([groupId], groups, [...roleParams], audio, audio, ['restart']).entryReset?.[0] ?? false
   } catch {
     entry = true
   }
-  entryResetMemo.set(def.nodes, { edges: def.edges, roles, entry })
+  memo.answers.set(key, entry)
   return entry
 }
 
@@ -93,4 +107,46 @@ export function showEntryPolicies(
     if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !roleParams.includes(name)) roleParams.push(name)
   }
   return deviceEntryPolicies(patternSet, policies, groups, roleParams)
+}
+
+/** The show engines the preview evaluator plays a collection for. */
+const PLAYER_TYPES = new Set(['PatternMaster', 'PatternSlideshow'])
+
+/**
+ * For each Music Player and Pattern Slideshow in `nodes`, whether each pattern
+ * of its wired collection gets an entry reset on the device, built as its
+ * firmware builds it. The Music Player's SD sketch compiles the collection with
+ * live audio, and with the role inputs only where the engine sets Use group
+ * inputs (`buildShowPlayer`; the named inputs an analysed song's show may carry
+ * are not counted); the slideshow's with
+ * neither, and with live audio only when the board has a microphone or line
+ * input (`generateShowSketch`). A player with no collection is left out.
+ * Both only draw a root-level engine, so nested players are not answered.
+ */
+export function playerEntryResets(
+  nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry, capabilityNodes: StudioNode[] = nodes,
+): DeviceEntryResets {
+  const out: Record<string, Record<string, boolean>> = {}
+  let slideshowAudio: boolean | undefined
+  for (const node of nodes) {
+    const type = String(node.data.nodeType ?? '')
+    if (!PLAYER_TYPES.has(type)) continue
+    const { ids, entry } = wiredPatternCollection(nodes, edges, node.id)
+    if (ids.length === 0) continue
+    let audio = true
+    let roleParams: string[] = []
+    if (type === 'PatternSlideshow') {
+      slideshowAudio ??= !!audioEngineForGraph(nodes, capabilityNodes, groups, edges)
+      audio = slideshowAudio
+    } else if ((node.data.properties as { useGroupInputs?: unknown } | undefined)?.useGroupInputs) {
+      roleParams = [...ROLE_PARAMS]
+    }
+    const answers: Record<string, boolean> = {}
+    // A Resume pattern resumes whatever the generator says; it is not asked.
+    ids.forEach((id, index) => {
+      if (entry[index] !== 'resume') answers[id] = patternHasEntryReset(id, groups, roleParams, audio)
+    })
+    out[node.id] = answers
+  }
+  return out
 }

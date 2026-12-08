@@ -56,6 +56,13 @@ describe('starterTemplates', () => {
       .toEqual(['audio-spectrum'])
   })
 
+  // The microphone reaches the graph through the Audio node's source choice,
+  // not a wire, so it is not an unconnected node.
+  it('opens the Audio Spectrum starter without an unconnected-node warning', () => {
+    const { nodes, edges } = STARTER_TEMPLATES.find((entry) => entry.id === 'audio-spectrum')!.build()
+    expect(validateGraph(nodes, edges).warnings.filter((warning) => /not connected/.test(warning))).toEqual([])
+  })
+
   it('builds the Music Player starter shown in the start gallery', () => {
     const template = STARTER_TEMPLATES.find((entry) => entry.id === 'generative-show')!
     expect(template.name).toBe('Music Player')

@@ -413,6 +413,24 @@ list ports in `defaultExposedInputs`. Colour and palette ports stay rows.
   template generator. Pass the current registry through routing, validation and
   asset preparation; `useGroupRegistry` includes edits to an open subgraph.
 
+- Several Group nodes can share one subgraph (copies of a group). Removing one
+  reference (`ungroupNode`, `removeFromCollection`, `clearCollection`) releases the
+  subgraph through `releaseGraphs`, which keeps it while any other Group or
+  collection, or the clipboard, still names it; undo snapshots are ignored there
+  and the debounced `pruneOrphanGraphs` sweep collects the rest.
+- A Code node runs in a worker, so `evaluate` returns the last finished frame. A
+  caller that renders back to back (pattern rating, render weight timing) awaits
+  `settleCodeSandboxes(prefix)` after each render: the kept frame is then the
+  previous render's result, not one from several frames back, and weight timing
+  includes the worker's work instead of the cost of posting a message.
+- A formula evaluates as the board does: arithmetic and maths calls round to
+  `float` (`Math.fround`), a value is true when it is not zero (NaN is true, as in
+  C), and the FastLED shims are the board's integers: `scale8` is
+  `i * (1 + scale) >> 8`, `beatsin8/16` cast their BPM and range to a byte or word
+  and read the same phase maths as `beat16` (a plain BPM under 256 is shifted into
+  Q8.8). The preview's clock is its own `t`, not `millis()`, so Master Speed still
+  scales it; `sin8`/`cos8` stay float approximations of FastLED's table.
+
 ### Timing and rates
 
 - **A rate that accumulates does so on the clock, never per pass.** Counter once
@@ -576,6 +594,13 @@ by the shorter side has nothing to work with.
   pixels are pixel centres (the `center_x`/`max_x` convention); Units is never wired,
   so each sketch resolves it at generation time. `propertyMetaFor` draws a position as
   a 0-1 slider or, in pixels, a free number (Line's takes an expression).
+- A rate that is not the usual 0-1 `speed` names its unit in its row and its socket,
+  which must read the same (`portLabels.test.ts`): `spin (°/s)`, Polar Gradient's
+  `spin (turns/s)`, `steps/s` (Automaton), `generations/s` (Game of Life),
+  `steps/frame` (Wave Sim, Turing Field). A node's label column is about 82 px
+  (some 14 characters), so a long rate drops the word "speed" and keeps the unit;
+  the row's tooltip shows the whole label. Labels only: keys and saved values keep
+  their meaning.
 - A hue offset is `hueShift`, in degrees, on every node that carries one (Adjust
   Color, Hue Shift, Image, Beat Kaleidoscope), the wheel Hue Cycle, HSV -> RGB,
   Harmony Palette and Audio -> Hue speak. Sliders run -180 to 180 (Beat Kaleidoscope

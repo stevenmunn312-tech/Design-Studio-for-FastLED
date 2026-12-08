@@ -17,6 +17,7 @@ import { usePatternLibrary, withRegisteredGroups, type SavedPattern } from '../.
 import { BUILT_IN_PATTERN_CATEGORIES } from '../../patterns/patternLibrary'
 import { clearPatternContentTrustForTests, isContentKnown, rememberContent } from '../../patterns/patternTrust'
 import { ROOT_GRAPH_ID, useGraphStore } from '../../graphStore'
+import { SAVE_FORMAT_VERSION } from '../../saveFormat'
 import type { StudioNode, StudioEdge } from '../../graphStore'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}, label = nodeType): StudioNode {
@@ -193,6 +194,23 @@ describe('parseLibraryBundle', () => {
     expect(parseLibraryBundle(JSON.stringify({ hello: 1 })).error).toBe('Not a library bundle or pattern file')
     expect(parseLibraryBundle(JSON.stringify({ kind: 'fastled-library', version: 1 })).error).toBe('This bundle holds nothing Studio can import')
     expect(parseLibraryBundle(JSON.stringify({ kind: 'fastled-library', version: 2, patterns: [] })).error).toMatch(/version 2/)
+  })
+
+  it('refuses a bundle, or a pattern inside one, written in a newer save format', () => {
+    const pattern = { name: 'P', subgraph: { nodes: [node('a', 'Noise')], edges: [] } }
+    const newer = SAVE_FORMAT_VERSION + 1
+    expect(parseLibraryBundle(JSON.stringify({ kind: 'fastled-library', version: 1, formatVersion: newer, patterns: [pattern] })).error)
+      .toMatch(/newer Design Studio/)
+    expect(parseLibraryBundle(JSON.stringify({
+      kind: 'fastled-library', version: 1, patterns: [{ ...pattern, formatVersion: newer }],
+    })).error).toMatch(/newer Design Studio/)
+    // Unversioned (older) bundles and the current format still read.
+    expect(parseLibraryBundle(JSON.stringify({ kind: 'fastled-library', version: 1, patterns: [pattern] })).bundle).toBeDefined()
+    expect(parseLibraryBundle(JSON.stringify({ kind: 'fastled-library', version: 1, formatVersion: SAVE_FORMAT_VERSION, patterns: [pattern] })).bundle).toBeDefined()
+  })
+
+  it('stamps the save format on every bundle it writes', () => {
+    expect(buildLibraryBundle({ palettes: [{ name: 'A', stops: [{ position: 0, color: '#ff0000' }] }] }).formatVersion).toBe(SAVE_FORMAT_VERSION)
   })
 
   it('drops nodes and edges without a loadable shape', () => {
