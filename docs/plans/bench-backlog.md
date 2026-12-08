@@ -158,6 +158,10 @@ written under that part in the matrix.
   a measured capture on an ESP32-S3, which is the one genuine measurement
   gap: no documented timing fix exists for its I2S block, so the S3 is
   refused until one is found.
+- **Polled I2S microphone alignment (review I9, 2026-12):** on an STM32 F4
+  Black Pill (F411) and a SAMD51 board, an I2S microphone's levels stay on
+  their own channel over several minutes; on SAMD51, a restart realigns at a
+  frame start. Compiles only.
 
 ## Power and outputs
 
@@ -297,6 +301,10 @@ written under that part in the matrix.
   inputs; the remaining key/repeat/long-run and build-mode checks stay open.
 
 ## Network and data links
+
+- **W5500 started late (review I11, 2026-12):** power the W5500 module after
+  the board boots; the board tries `ETH.begin` again and the module comes up
+  within a few seconds.
 
 - **D-03 multi-board sync:** two ESP32 boards on one Wi-Fi network, the
   primary leading, running the same pattern and then the same collection

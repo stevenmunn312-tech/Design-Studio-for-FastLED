@@ -139,6 +139,7 @@ The [root todo](../todo.md) holds active release steps. These hold open work
 that is not scheduled yet.
 
 - [Bench and community testing backlog](plans/bench-backlog.md)
+- [Bench checklist for the 2026-12-05 review fixes](plans/bench-checklist-2026-12-review.md)
 - [Deferred work](plans/post-v1.md)
 - [Hardware expansion roadmap](plans/hardware-expansion-roadmap.md)
 

@@ -294,12 +294,9 @@ are S, M or L. Sections run from most to least harmful.
   gets the answer only when it changes. Not covered: a Music Player song whose
   analysed show carries role `params` (`showParams` in `buildShowPlayer`);
   the preview answer leaves those out.
-- [ ] **G bench checks.** (2026-12-08: G, H and I checks go into one bench
-  checklist, ordered by the hardware Steve owns, after this round is
-  committed.) G1: a 3-minute CBR and a VBR MP3 on the SD player,
-  with pause and resume, play with no once-a-second steps and no drift. G2: a
-  card with 2–3 songs opens on the first ready song, advances, wraps, and
-  Next/Prev follow the list.
+- [ ] **G, H and I bench checks.** In the
+  [bench checklist](docs/plans/bench-checklist-2026-12-review.md), ordered by
+  rig. The W5500 and STM32/SAMD51 checks moved to the bench backlog.
 
 **H. Displays and custom screens**
 
@@ -337,13 +334,7 @@ are S, M or L. Sections run from most to least harmful.
 - [x] **H10 · `displayAssetFlashCost` is test-only and prices the wrong pixel
   format (S).** `displayAssets.ts:132`.
 
-- [ ] **H bench checks.** H1: a CYD with IRQ unwired reports no press when
-  untouched and tracks a finger. H2: a Toggle label flips with a press and a
-  wired Set. H4: "21°C" shows the degree sign. H6: re-calibrate the CYD;
-  presses at the targets land under the finger. H8: the same design looks
-  identical (pressed, checked, disabled), and `lv_mem_monitor()` after setup
-  on a 64-widget CYD design calibrates `customDisplayLvglPool.ts`. H9: no SPI
-  traffic on a disabled panel while a marquee runs.
+- [x] **H bench checks.** Moved to the bench checklist (see G).
 
 **I. Network, board links and audio firmware**
 
@@ -378,14 +369,7 @@ are S, M or L. Sections run from most to least harmful.
   `espNowLinkCpp.ts:942-945`, `:1022-1031`, `networkCpp.ts:182-194`.
 - [x] **I11 · W5500 `ETH.begin` is one-shot (S).** `ethernetCpp.ts:83-90`.
 
-- [ ] **I bench checks.** With no router: a linked ESP32 or ESP8266 parks on
-  the link channel and a follower falls back to it; a send-only follower
-  never drops over 60 s. A router reboot leaves NTP synced. A DS3231 clock
-  stays right across a daylight-saving change. Mic slot alignment on STM32
-  F4 and SAMD51 (SAMD51 restart at a frame start is unverified). A W5500
-  powered after the board comes up. Two synced projects on one LAN stay
-  apart; followers resync after a leader reboot. Set from computer works on
-  the SD player.
+- [x] **I bench checks.** Moved to the bench checklist (see G).
 
 **J. Node catalogue, groups and formulas**
 
