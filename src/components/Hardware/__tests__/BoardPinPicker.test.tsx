@@ -62,6 +62,47 @@ describe('an unwired GPIO in the pin picker', () => {
     expect(screen.getByRole('option', { name: 'No GPIO' })).toBeTruthy()
     expect(screen.queryByRole('spinbutton')).toBeNull()
   })
+
+  it('can unwire a touch IRQ that sits on a pin outside the known list', () => {
+    // A CYD's touch IRQ is soldered to input-only GPIO 36, which the known
+    // list leaves out, so the picker shows a number box instead of the list.
+    const board = node('board-root', 'Board', { profileId: 'esp32-2432s028r' })
+    useGraphStore.setState({ nodes: [board], edges: [], activeGraphId: ROOT_GRAPH_ID })
+    useUploadStore.setState({ selectedFqbn: 'esp32:esp32:esp32' })
+    const onChange = vi.fn()
+    render(
+      <BoardPinPicker
+        nodeId="panel"
+        nodeType="TransportDisplay"
+        propertyKey="touchIrqPin"
+        properties={{ touchIrqPin: 36 }}
+        value={36}
+        ariaLabel="T_IRQ"
+        onChange={onChange}
+      />,
+    )
+    expect(screen.getByRole('spinbutton', { name: 'T_IRQ' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'No GPIO' }))
+    expect(onChange).toHaveBeenCalledWith(NO_PIN)
+  })
+
+  it('offers no No GPIO button for a line the sketch always drives', () => {
+    const board = node('board-root', 'Board', { profileId: 'esp32-2432s028r' })
+    useGraphStore.setState({ nodes: [board], edges: [], activeGraphId: ROOT_GRAPH_ID })
+    useUploadStore.setState({ selectedFqbn: 'esp32:esp32:esp32' })
+    render(
+      <BoardPinPicker
+        nodeId="panel"
+        nodeType="TransportDisplay"
+        propertyKey="touchCsPin"
+        properties={{ touchCsPin: 36 }}
+        value={36}
+        ariaLabel="T_CS"
+        onChange={() => {}}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'No GPIO' })).toBeNull()
+  })
 })
 
 describe('occupied GPIOs in the pin picker', () => {

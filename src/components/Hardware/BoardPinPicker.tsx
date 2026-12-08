@@ -274,6 +274,18 @@ function BoardGpioPicker({
               Known pins
             </button>
           )}
+          {/* A pin outside the known list (a CYD's own touch IRQ on input-only
+              GPIO 36) shows this box, which has no No GPIO entry of its own. */}
+          {mayUnwire && !unwired && (
+            <button
+              type="button"
+              className={styles.knownButton}
+              disabled={disabled}
+              onClick={() => onChange(NO_PIN)}
+            >
+              No GPIO
+            </button>
+          )}
         </div>
         {(note || conflicts.length > 0) && (
           <span className={conflicts.length > 0 ? styles.warning : styles.note}>

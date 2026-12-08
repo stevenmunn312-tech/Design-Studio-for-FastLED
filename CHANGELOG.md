@@ -28,6 +28,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A pin that may be left unwired, such as a touch panel's IRQ, can now be set
+  to No GPIO even when it sits on a pin outside the board's known list. On the
+  ESP32-2432S028R the built-in display's T_IRQ (GPIO 36) had no way to unwire
+  it.
 - An upload, show upload or card write that the helper refused (a busy port,
   a missing toolchain) or that ended without finishing no longer shows Done.
   It shows the helper's reason, and only a finished run counts as flashed.
