@@ -50,3 +50,52 @@ export async function updateIsArriving(
   await within(registration.update(), checkMs)
   return Boolean(registration.installing || registration.waiting)
 }
+
+/**
+ * Whether the desktop app's helper served this page. It answers
+ * `/helper-origin.js` with its own address; every other host serves the empty
+ * file, so the global stays unset.
+ */
+export function servedByDesktopApp(): boolean {
+  return typeof window !== 'undefined'
+    && typeof (window as { __FLS_HELPER_ORIGIN__?: unknown }).__FLS_HELPER_ORIGIN__ === 'string'
+}
+
+/** The slices of the service worker container and Cache Storage that removal reads. */
+export interface InstalledWorkers {
+  controller: unknown
+  getRegistrations: () => Promise<readonly { unregister: () => Promise<boolean> }[]>
+}
+
+export interface CacheStore {
+  keys: () => Promise<string[]>
+  delete: (key: string) => Promise<boolean>
+}
+
+/** How long start-up may spend removing an old offline install. */
+export const REMOVAL_MS = 3000
+
+/**
+ * Removes the offline install: every service worker registration and every
+ * cache it filled. The desktop app serves its page from its own helper, so an
+ * offline copy only ever held the build from before an update, and the first
+ * launch after the update kept running it. Resolves true when an old worker was
+ * serving this very page, which then needs one reload to come from the helper.
+ * A removal that does not answer in time lets the app open on what it has.
+ */
+export async function removeOfflineInstall(
+  container: InstalledWorkers | undefined,
+  cacheStore: CacheStore | undefined,
+  ms: number = REMOVAL_MS,
+): Promise<boolean> {
+  if (!container) return false
+  const serving = Boolean(container.controller)
+  const removal = (async () => {
+    const registrations = await container.getRegistrations().catch(() => [])
+    await Promise.all(registrations.map((registration) => registration.unregister().catch(() => false)))
+    const keys = cacheStore ? await cacheStore.keys().catch(() => []) : []
+    await Promise.all(keys.map((key) => cacheStore!.delete(key).catch(() => false)))
+    return true
+  })()
+  return Boolean(await within(removal, ms)) && serving
+}

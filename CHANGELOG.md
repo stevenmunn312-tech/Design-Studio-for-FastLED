@@ -28,6 +28,11 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The desktop app's first launch after an update no longer runs the build from
+  before it. The app no longer keeps an offline copy of its page, which it
+  never needed, because its helper serves the page from disk. The page itself
+  is checked on every load, and an offline copy left by an earlier build is
+  removed, with one reload onto the current build.
 - Touch on a TFT mounted at 90 or 270 degrees landed at the opposite corner:
   the touch mapping turned the other way from the picture. Landscape presses
   now land where they are made, on custom screens, the fixed layouts and the

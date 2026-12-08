@@ -1,6 +1,12 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest'
-import { updateIsArriving, type UpdateRegistration } from '../appUpdate'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  removeOfflineInstall,
+  servedByDesktopApp,
+  updateIsArriving,
+  type CacheStore,
+  type UpdateRegistration,
+} from '../appUpdate'
 
 function registration(over: Partial<UpdateRegistration> = {}): UpdateRegistration {
   return { installing: null, waiting: null, update: vi.fn(async () => undefined), ...over }
@@ -37,5 +43,54 @@ describe('updateIsArriving', () => {
     const failing = registration({ update: async () => { throw new Error('offline') } })
     expect(await updateIsArriving({ controller: {}, getRegistration: async () => failing }, 20)).toBe(false)
     expect(await updateIsArriving({ controller: {}, getRegistration: () => new Promise(() => {}) }, 20)).toBe(false)
+  })
+})
+
+function cacheStore(keys: string[]): CacheStore & { left: string[] } {
+  const store = {
+    left: [...keys],
+    keys: async () => [...store.left],
+    delete: vi.fn(async (key: string) => {
+      store.left = store.left.filter((k) => k !== key)
+      return true
+    }),
+  }
+  return store
+}
+
+describe('removeOfflineInstall', () => {
+  it('unregisters every worker, empties every cache and asks for a reload when a worker served the page', async () => {
+    const workers = [{ unregister: vi.fn(async () => true) }, { unregister: vi.fn(async () => true) }]
+    const caches = cacheStore(['workbox-precache-v2', 'workbox-runtime'])
+    expect(await removeOfflineInstall({ controller: {}, getRegistrations: async () => workers }, caches)).toBe(true)
+    for (const worker of workers) expect(worker.unregister).toHaveBeenCalledOnce()
+    expect(caches.left).toEqual([])
+  })
+
+  it('needs no reload when no worker served the page', async () => {
+    const worker = { unregister: vi.fn(async () => true) }
+    const caches = cacheStore(['workbox-precache-v2'])
+    expect(await removeOfflineInstall({ controller: null, getRegistrations: async () => [worker] }, caches)).toBe(false)
+    expect(worker.unregister).toHaveBeenCalledOnce()
+    expect(caches.left).toEqual([])
+  })
+
+  it('opens on what it has when removal fails or does not answer', async () => {
+    expect(await removeOfflineInstall(undefined, undefined)).toBe(false)
+    const refusing = { unregister: async () => { throw new Error('denied') } }
+    expect(await removeOfflineInstall({ controller: {}, getRegistrations: async () => [refusing] }, undefined)).toBe(true)
+    expect(await removeOfflineInstall({ controller: {}, getRegistrations: () => new Promise(() => {}) }, undefined, 20)).toBe(false)
+  })
+})
+
+describe('servedByDesktopApp', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('reads the helper address the desktop app sets', () => {
+    expect(servedByDesktopApp()).toBe(false)
+    vi.stubGlobal('window', {})
+    expect(servedByDesktopApp()).toBe(false)
+    vi.stubGlobal('window', { __FLS_HELPER_ORIGIN__: 'http://127.0.0.1:51234' })
+    expect(servedByDesktopApp()).toBe(true)
   })
 })

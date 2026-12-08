@@ -146,17 +146,36 @@ def add_desktop_routes(app) -> None:
         return {"ok": True, "focused": True}
 
 
+def desktop_static_files(directory: Path):
+    """The built frontend, with the page itself checked on every load.
+
+    The hashed scripts and styles never change under one name, but the page
+    that names them does with every update. Served with no cache header, the
+    window could keep an old page by heuristic for hours after an update and
+    ask for scripts the update had removed.
+    """
+    from fastapi.staticfiles import StaticFiles
+
+    class DesktopStaticFiles(StaticFiles):
+        def file_response(self, full_path, stat_result, scope, status_code=200):
+            response = super().file_response(full_path, stat_result, scope, status_code)
+            if str(full_path).endswith((".html", "sw.js")):
+                response.headers["Cache-Control"] = "no-cache"
+            return response
+
+    return DesktopStaticFiles(directory=directory, html=True)
+
+
 def create_app():
     """Attach the packaged frontend to the tested upload-helper application."""
     _source_backend_on_path()
-    from fastapi.staticfiles import StaticFiles
     from app import app
 
     add_desktop_routes(app)
     if not any(getattr(route, "name", None) == "desktop-static" for route in app.routes):
         # Added after every /api route, so StaticFiles is the final SPA/static
         # fallback and can never shadow the helper endpoints.
-        app.mount("/", StaticFiles(directory=web_root(), html=True), name="desktop-static")
+        app.mount("/", desktop_static_files(web_root()), name="desktop-static")
     return app
 
 

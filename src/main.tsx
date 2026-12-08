@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './themes/tokens.css'
 import App from './App'
 import { ErrorBoundary } from './components/Layout/ErrorBoundary'
-import { updateIsArriving } from './utils/appUpdate'
+import { removeOfflineInstall, servedByDesktopApp, updateIsArriving } from './utils/appUpdate'
 import { EMBEDDED } from './utils/embedMode'
 
 // Dev-only: warn if any infinitely-animated element grows a CSS filter again
@@ -42,14 +42,18 @@ window.addEventListener('vite:preloadError', (event) => {
 // way, a dialog half filled in), so from then on it is only offered.
 const serviceWorkers = 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
 
+// The desktop app's helper serves this page from disk, checked on every load,
+// so an offline copy there only ever held the build from before an update.
+const DESKTOP = servedByDesktopApp()
+
 // The offline install. An embedded demo (`?iframe=true`) runs inside someone
 // else's page for one visit, so it installs nothing (docs/design/embed-mode.md).
-if (serviceWorkers && !EMBEDDED && import.meta.env.PROD) {
+if (serviceWorkers && !EMBEDDED && !DESKTOP && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     void serviceWorkers.register('/sw.js', { scope: '/' })
   })
 }
-if (serviceWorkers?.controller) {
+if (serviceWorkers?.controller && !DESKTOP) {
   let working = false
   const startWorking = () => { working = true }
   window.addEventListener('pointerdown', startWorking, { capture: true, once: true })
@@ -84,19 +88,33 @@ const UPDATE_HOLD_MS = 45_000
 // That reload used to arrive ten or more seconds after the project had opened,
 // blanking the window on someone already editing. When an update is on its way
 // in, wait for it behind a notice and open once, on the new build.
-void updateIsArriving(serviceWorkers).then((arriving) => {
-  if (!arriving) {
-    start()
-    return
-  }
-  const notice = document.createElement('p')
-  notice.setAttribute('role', 'status')
-  notice.textContent = 'Finishing an update…'
-  notice.style.cssText = 'margin:0;height:100vh;display:grid;place-items:center;'
-    + 'font:14px system-ui,sans-serif;color:var(--text-secondary,#9aa3ad);background:var(--bg-primary,#0d0f12)'
-  root.append(notice)
-  setTimeout(() => {
-    notice.remove()
-    start()
-  }, UPDATE_HOLD_MS)
-}, start)
+function startAfterUpdate(): void {
+  void updateIsArriving(serviceWorkers).then((arriving) => {
+    if (!arriving) {
+      start()
+      return
+    }
+    const notice = document.createElement('p')
+    notice.setAttribute('role', 'status')
+    notice.textContent = 'Finishing an update…'
+    notice.style.cssText = 'margin:0;height:100vh;display:grid;place-items:center;'
+      + 'font:14px system-ui,sans-serif;color:var(--text-secondary,#9aa3ad);background:var(--bg-primary,#0d0f12)'
+    root.append(notice)
+    setTimeout(() => {
+      notice.remove()
+      start()
+    }, UPDATE_HOLD_MS)
+  }, start)
+}
+
+// On the desktop app, take down the offline install an earlier build left
+// behind. When its worker served this page, the page is the old build: reload
+// once to get the current one from the helper.
+if (DESKTOP) {
+  const cacheStore = 'caches' in window ? window.caches : undefined
+  void removeOfflineInstall(serviceWorkers, cacheStore).then((wasServing) => {
+    if (!wasServing || !reloadOnce()) start()
+  }, start)
+} else {
+  startAfterUpdate()
+}

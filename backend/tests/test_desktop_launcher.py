@@ -100,6 +100,27 @@ def test_focus_endpoint_raises_the_native_window_when_one_exists():
     assert client.get("/api/desktop/status").json()["desktop"] is True
 
 
+def test_the_page_is_checked_on_every_load_and_hashed_assets_are_not(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    # 2026-12-08: after each desktop rebuild the first launch ran the previous
+    # build. The page has to be asked for again, so an update is never hidden
+    # behind a copy the window kept.
+    (tmp_path / "index.html").write_text("<!doctype html>", encoding="utf-8")
+    (tmp_path / "sw.js").write_text("", encoding="utf-8")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "index-abc123.js").write_text("", encoding="utf-8")
+    app = FastAPI()
+    app.mount("/", launcher.desktop_static_files(tmp_path), name="desktop-static")
+    client = TestClient(app)
+
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert client.get("/index.html").headers["cache-control"] == "no-cache"
+    assert client.get("/sw.js").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/assets/index-abc123.js").headers
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="pywebview's WebView2 host is Windows-only")
 def test_pinned_pywebview_still_has_the_handlers_the_launcher_replaces():
     edgechromium = pytest.importorskip("webview.platforms.edgechromium")
