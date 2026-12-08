@@ -40,7 +40,7 @@ describe('embedded demo and the upload helper', () => {
 
     await expect(client.checkBackend()).resolves.toBeNull()
     await expect(client.listProjects()).resolves.toBeNull()
-    await expect(client.listPorts()).resolves.toEqual([])
+    await expect(client.listPorts()).resolves.toBeNull()
     await expect(client.uploadSketch('void setup() {}', 'esp32:esp32:esp32', 'COM1', vi.fn())).rejects.toThrow(/embedded demo/)
     expect(fetchMock).not.toHaveBeenCalled()
     // What an <audio> element or a download link would be pointed at.
