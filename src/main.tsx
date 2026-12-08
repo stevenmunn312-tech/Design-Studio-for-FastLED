@@ -4,6 +4,7 @@ import './themes/tokens.css'
 import App from './App'
 import { ErrorBoundary } from './components/Layout/ErrorBoundary'
 import { updateIsArriving } from './utils/appUpdate'
+import { EMBEDDED } from './utils/embedMode'
 
 // Dev-only: warn if any infinitely-animated element grows a CSS filter again
 // (an unbounded GPU-memory leak in Chromium). Tree-shaken out of production.
@@ -40,6 +41,14 @@ window.addEventListener('vite:preloadError', (event) => {
 // working the reload would pull the page from under them (an upload under
 // way, a dialog half filled in), so from then on it is only offered.
 const serviceWorkers = 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
+
+// The offline install. An embedded demo (`?iframe=true`) runs inside someone
+// else's page for one visit, so it installs nothing (docs/design/embed-mode.md).
+if (serviceWorkers && !EMBEDDED && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    void serviceWorkers.register('/sw.js', { scope: '/' })
+  })
+}
 if (serviceWorkers?.controller) {
   let working = false
   const startWorking = () => { working = true }

@@ -119,10 +119,23 @@ def add_desktop_routes(app) -> None:
         app.state.desktop_focus = None
     if any(getattr(route, "name", None) == "desktop-status" for route in app.routes):
         return
+    from fastapi import Response
 
     @app.get("/api/desktop/status", include_in_schema=False, name="desktop-status")
     def desktop_status() -> dict[str, object]:
         return {"ok": True, "desktop": True, "version": app_version()}
+
+    @app.get("/helper-origin.js", include_in_schema=False, name="desktop-helper-origin")
+    def helper_origin():
+        # The page asks for this before its modules load. Served by the helper
+        # itself, it tells the page to call the helper on its own origin, so a
+        # Studio moved to another port (FLS_DESKTOP_PORT) still finds it. Any
+        # other host serves the empty public/helper-origin.js instead.
+        return Response(
+            "window.__FLS_HELPER_ORIGIN__ = location.origin;\n",
+            media_type="text/javascript",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.post("/api/desktop/focus", include_in_schema=False, name="desktop-focus")
     def desktop_focus() -> dict[str, object]:
@@ -147,13 +160,16 @@ def create_app():
     return app
 
 
-def _desktop_is_running(port: int) -> bool:
+def _running_desktop_version(port: int) -> str | None:
+    """The version of the Studio already serving `port`, or None when none is."""
     try:
         with urllib.request.urlopen(f"http://localhost:{port}/api/desktop/status", timeout=0.5) as response:
             data = json.loads(response.read().decode("utf-8"))
-        return data.get("desktop") is True
     except (OSError, ValueError, urllib.error.URLError):
-        return False
+        return None
+    if not isinstance(data, dict) or data.get("desktop") is not True:
+        return None
+    return str(data.get("version") or "unknown")
 
 
 def _focus_running_window(port: int) -> bool:
@@ -234,6 +250,26 @@ def _message_box(text: str, *, error: bool = False) -> None:
     MB_OK, MB_ICONERROR, MB_ICONINFORMATION = 0x0, 0x10, 0x40
     flags = MB_OK | (MB_ICONERROR if error else MB_ICONINFORMATION)
     ctypes.windll.user32.MessageBoxW(None, text, APP_NAME, flags)
+
+
+CLOSE_DURING_RUN = (
+    "A build or upload is still running. Closing the Studio stops it, and a "
+    "board stopped while being flashed may need flashing again.\n\nClose anyway?"
+)
+
+
+def _ask_to_close() -> bool:
+    """Ask, over the Studio window, whether to close it anyway."""
+    import ctypes
+
+    MB_YESNO, MB_ICONWARNING, MB_DEFBUTTON2, MB_TOPMOST, IDYES = 0x4, 0x30, 0x100, 0x40000, 6
+    flags = MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST
+    return ctypes.windll.user32.MessageBoxW(None, CLOSE_DURING_RUN, APP_NAME, flags) == IDYES
+
+
+def _allow_close(run_active, ask) -> bool:
+    """The native window's `closing` handler: False keeps the window open."""
+    return not run_active() or ask()
 
 
 def applescript_string(text: str) -> str:
@@ -429,6 +465,11 @@ def run_native_window(app, url: str, data: Path) -> None:
         draggable=True,
     )
     app.state.desktop_focus = lambda: _raise_window(window)
+    import toolchain
+
+    # WebView2 closes without running the page's beforeunload, so a close
+    # mid-build is caught here. Exiting stops the run (toolchain's atexit).
+    window.events.closing += lambda: _allow_close(toolchain.user_run_active, _ask_to_close)
     try:
         # A persistent profile keeps localStorage (autosave, preferences) and
         # granted microphone/MIDI permissions between launches.
@@ -747,7 +788,16 @@ def main() -> int:
     # A Finder-launched app has a stdout, but nobody reads it.
     console = _has_console() and not macos_app
 
-    if _desktop_is_running(port):
+    running = _running_desktop_version(port)
+    if running is not None:
+        if running != app_version():
+            # Focusing it would hand the user a different version than the one
+            # they opened, and both cannot serve one port.
+            _report_error(
+                f"{APP_NAME} {running} is already running. "
+                f"Close it, then open version {app_version()} again."
+            )
+            return 2
         if not headless and not _focus_running_window(port):
             webbrowser.open(url)
         return 0

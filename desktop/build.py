@@ -272,23 +272,132 @@ def finish_macos_app(app: Path) -> None:
     run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app)])
 
 
+# Build tools: what they put in the bundle is covered by their own entry, and
+# what they depend on is not shipped.
+BUILD_ONLY_PACKAGES = frozenset({"pyinstaller"})
+
+
+def _canonical(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def bundled_python_packages() -> list[str]:
+    """Every distribution the bundle ships: the direct runtime packages plus
+    everything they require on this platform, found from the installed
+    metadata rather than listed by hand, so a new transitive dependency gets
+    its notice without anyone remembering to add it."""
+    from packaging.requirements import Requirement
+
+    found: dict[str, str] = {}
+    queue = list(runtime_packages())
+    while queue:
+        name = queue.pop()
+        key = _canonical(name)
+        if key in found:
+            continue
+        try:
+            dist = importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError:
+            continue  # an optional requirement this environment does not have
+        found[key] = dist.metadata["Name"] or name
+        if key in BUILD_ONLY_PACKAGES:
+            continue
+        for line in dist.requires or ():
+            requirement = Requirement(line)
+            if requirement.marker is None or requirement.marker.evaluate({"extra": ""}):
+                queue.append(requirement.name)
+    return sorted(found.values(), key=str.lower)
+
+
+def declared_license(dist: importlib.metadata.Distribution) -> str:
+    """The license a distribution declares in its metadata."""
+    meta = dist.metadata
+    expression = meta.get("License-Expression")
+    if expression:
+        return expression
+    classifiers = [value.split(" :: ")[-1] for value in meta.get_all("Classifier") or ()
+                   if value.startswith("License ::")]
+    if classifiers:
+        return ", ".join(classifiers)
+    text = (meta.get("License") or "").strip()
+    return text if text and "\n" not in text and len(text) < 80 else "see license file"
+
+
+def _copy_license_files(dist: importlib.metadata.Distribution, prefix: str, notice_dir: Path) -> None:
+    for item in dist.files or ():
+        lower = item.name.lower()
+        if not any(token in lower for token in ("license", "copying", "notice", "authors")):
+            continue
+        source = Path(dist.locate_file(item))
+        if source.is_file():
+            destination = notice_dir / f"{prefix}-{item.name}"
+            if not destination.exists():
+                shutil.copy2(source, destination)
+
+
+def python_runtime_license() -> Path | None:
+    """The interpreter's own LICENSE file, which PyInstaller bundles the runtime of."""
+    base = Path(sys.base_prefix)
+    version = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    for candidate in (base / "LICENSE.txt", base / "lib" / version / "LICENSE.txt",
+                      base / "Resources" / "LICENSE.txt"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def web_bundle_packages() -> list[Path]:
+    """The npm packages the production web bundle is built from (type-only
+    `@types/*` packages excluded: nothing of them reaches the bundle)."""
+    listing = subprocess.run(
+        [require_executable("npm"), "ls", "--omit=dev", "--all", "--parseable"],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    ).stdout.splitlines()[1:]
+    folders = {Path(line.strip()) for line in listing if line.strip()}
+    return sorted((folder for folder in folders
+                   if (folder / "package.json").is_file() and "@types" not in folder.parts),
+                  key=lambda folder: folder.as_posix().lower())
+
+
+def install_web_notices(notice_dir: Path, manifest: list[str]) -> None:
+    web_dir = notice_dir / "web"
+    web_dir.mkdir(exist_ok=True)
+    manifest.extend(["", "Web application (built from these npm packages):"])
+    seen: set[str] = set()
+    for folder in web_bundle_packages():
+        package = json.loads((folder / "package.json").read_text(encoding="utf-8"))
+        ident = f"{package.get('name')}@{package.get('version')}"
+        if ident in seen:
+            continue
+        seen.add(ident)
+        manifest.append(f"{ident} — {package.get('license', 'see license file')}")
+        for item in folder.iterdir():
+            if item.is_file() and re.match(r"(licen[cs]e|copying|notice)", item.name, re.IGNORECASE):
+                safe = ident.replace("/", "__").replace("@", "_", 1) if ident.startswith("@") else ident
+                shutil.copy2(item, web_dir / f"{safe}-{item.name}")
+
+
 def install_dependency_notices(app_dir: Path) -> None:
-    """Copy the runtime license files supplied by the frozen dependencies."""
+    """Copy the license files of everything the bundle ships: the Python
+    runtime, every Python distribution in the frozen programs, and every npm
+    package the web application is built from."""
     notice_dir = app_dir / "third-party-licenses"
     notice_dir.mkdir(parents=True, exist_ok=True)
     manifest = ["Runtime dependency licenses", "===========================", ""]
-    for package, (license_name, source_url) in runtime_packages().items():
+    runtime_license = python_runtime_license()
+    manifest.append(f"Python {platform.python_version()} — PSF-2.0 — https://www.python.org")
+    if runtime_license is not None:
+        shutil.copy2(runtime_license, notice_dir / "python-LICENSE.txt")
+    known = {_canonical(name): value for name, value in runtime_packages().items()}
+    for package in bundled_python_packages():
         dist = importlib.metadata.distribution(package)
-        manifest.append(f"{package} {dist.version} — {license_name} — {source_url}")
-        for item in dist.files or ():
-            lower = item.name.lower()
-            if not any(token in lower for token in ("license", "copying", "notice")):
-                continue
-            source = Path(dist.locate_file(item))
-            if source.is_file():
-                destination = notice_dir / f"{package}-{item.name}"
-                if not destination.exists():
-                    shutil.copy2(source, destination)
+        license_name, source_url = known.get(_canonical(package), (declared_license(dist), ""))
+        if not source_url:
+            urls = dist.metadata.get_all("Project-URL") or ()
+            source_url = dist.metadata.get("Home-page") or (urls[0].split(", ", 1)[-1] if urls else "")
+        manifest.append(f"{package} {dist.version} — {license_name}" + (f" — {source_url}" if source_url else ""))
+        _copy_license_files(dist, _canonical(package), notice_dir)
+    install_web_notices(notice_dir, manifest)
     # fbuild (relicensed AGPL-3.0-only on 2026-08-18) ships no license file in
     # its wheel, so the text from its pinned tag is kept in the repository.
     shutil.copy2(ROOT / "desktop" / "assets" / "licenses" / "fbuild-LICENSE.txt", notice_dir / "fbuild-LICENSE.txt")

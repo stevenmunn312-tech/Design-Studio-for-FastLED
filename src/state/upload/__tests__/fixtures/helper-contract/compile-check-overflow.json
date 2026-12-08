@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "body": {
+    "ok": false,
+    "overflow": true,
+    "busy": false,
+    "cancelled": false,
+    "engine": "arduino-cli",
+    "target": "arduino:avr:uno",
+    "flash": {
+      "usedBytes": 34560,
+      "percent": 107,
+      "limitBytes": 32256
+    },
+    "ram": {
+      "usedBytes": 1210,
+      "percent": 59,
+      "limitBytes": 2048
+    },
+    "error": "Design is too large for this board",
+    "log": "\n=== Capacity check · compile ===\n$ <command>\nCompiling sketch...\nSketch uses 34560 bytes (107%) of program storage space. Maximum is 32256 bytes.\nGlobal variables use 1210 bytes (59%) of dynamic memory, leaving 838 bytes for local variables. Maximum is 2048 bytes.\nSketch too big; see https://support.arduino.cc/hc/en-us/articles/360013825179 for tips on reducing it.\ntext section exceeds available space in board\n\nCompilation error: text section exceeds available space in board\n[Capacity check · compile exit code: 1 · 1.0s]\n\n=== ✗ Too big for arduino:avr:uno ===\n  This design is larger than a linker memory region can hold.\n  See the linker output, reduce the resources stored in that region, or\n  choose a board with more of that memory.\n  [size-error] won't fit on this board\n  [time] total 1.0s\n"
+  }
+}

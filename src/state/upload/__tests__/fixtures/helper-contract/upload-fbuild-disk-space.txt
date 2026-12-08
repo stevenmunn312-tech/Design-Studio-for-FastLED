@@ -1,0 +1,6 @@
+[disk-space] Only 1.2 GB is free on the drive holding <tmp>/fbuild-cache. The first build downloads the compiler and board tools and needs about 5 GB. Free some space and build again.
+
+=== ✗ Sketch: not enough disk space ===
+  [time] total 1.0s
+
+*** BUILD FAILED (exit code -1) *** The sketch didn't compile, so nothing was sent to the board — see the errors above.

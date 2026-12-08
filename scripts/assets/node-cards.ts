@@ -1347,12 +1347,14 @@ function canvasWrap(W: number, H: number, content: string, label: string, backdr
   const lamps = [...lampDefs.values()].join('\n')
   lampDefs.clear()
   if (backdrop) {
-    ground.push(`<rect width="${W}" height="${H}" fill="${C.canvas}"/>`)
-    for (let dy = 10; dy < H; dy += 20) {
-      for (let dx = 10; dx < W; dx += 20) {
-        ground.push(`<circle cx="${dx}" cy="${dy}" r="1" fill="rgba(255,255,255,0.04)"/>`)
-      }
-    }
+    // One tiled pattern, not a circle per grid point: the per-point grid
+    // made the example graphs tens of megabytes.
+    ground.push(
+      `<defs><pattern id="dotGrid" width="20" height="20" patternUnits="userSpaceOnUse">` +
+        `<circle cx="10" cy="10" r="1" fill="rgba(255,255,255,0.04)"/></pattern></defs>`,
+      `<rect width="${W}" height="${H}" fill="${C.canvas}"/>`,
+      `<rect width="${W}" height="${H}" fill="url(#dotGrid)"/>`,
+    )
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(label)}">
 ${ground.join('\n')}

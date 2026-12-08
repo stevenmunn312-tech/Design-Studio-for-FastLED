@@ -1,0 +1,31 @@
+
+=== Player · compile ===
+$ <command>
+Building environment for esp32s3
+Compiling src/main.cpp
+Linking firmware.elf
+Flash: 297.10KB / 3.00MB (9.4%)
+RAM:   21.40KB / 320.00KB (6.7%)
+build succeeded in 41.2s
+[Player · compile exit code: 0 · 1.0s]
+  [size] flash 9% · ram 6%
+  [compiled] firmware ready for upload
+  [deploy] esptool esptool
+
+=== Player · upload ===
+$ <command>
+esptool v5.1.0
+Connected to ESP32-S3 on COM7:
+Chip type:          ESP32-S3 (QFN56) (revision v0.2)
+Stub flasher running.
+Writing at 0x00010000 [                              ]   0.0% 0/162017 bytes...
+Writing at 0x00038000 [===============>              ]  50.2% 81408/162017 bytes...
+Writing at 0x00059a00 [==============================] 100.0% 162017/162017 bytes...
+Wrote 304240 bytes (162017 compressed) at 0x00010000 in 3.9 seconds (624.1 kbit/s).
+Hash of data verified.
+
+Hard resetting via RTS pin...
+[Player · upload exit code: 0 · 1.0s]
+  [time] total 1.0s
+
+All done — the player is flashed.

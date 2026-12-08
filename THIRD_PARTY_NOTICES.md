@@ -23,8 +23,16 @@ The production app bundle currently depends on these notable runtime packages:
 | `gifuct-js` | 2.1.2 | MIT | GIF frame decoding |
 | `lz-string` | 1.5.0 | MIT | Share-link compression |
 
+They bring in, and the bundle also contains: `@xyflow/system`, `classcat`,
+`scheduler`, `use-sync-external-store` and `js-binary-schema-parser` (MIT),
+and the d3 modules `d3-color`, `d3-dispatch`, `d3-drag`, `d3-interpolate`,
+`d3-selection`, `d3-timer`, `d3-transition` and `d3-zoom` (ISC) and
+`d3-ease` (BSD-3-Clause), through `@xyflow/react`.
+
 `package-lock.json` is the source of truth for the exact installed dependency
-set. Refresh this file when the lockfile changes in a release-significant way.
+set. The desktop packager lists every production npm package from it and
+copies each one's license file into `third-party-licenses/web/`, so the
+bundle's notices follow the lockfile without this table being complete.
 
 ## Fonts
 
@@ -184,8 +192,12 @@ shown on them belong to their owners and imply no endorsement.
   Uvicorn (BSD-3-Clause), python-multipart (Apache-2.0), pyserial
   (BSD-3-Clause), fbuild 2.5.56 (AGPL-3.0-only since 2026-08-18; earlier
   releases were BSD-3-Clause), and esptool 5.3.1 (GPL-2.0-or-later).
-  The packager copies available upstream license files into
-  `third-party-licenses/` and emits a version/license/source manifest there.
+  The packager walks the installed metadata from those packages to every
+  distribution they require on the build platform (Starlette, Pydantic,
+  AnyIO, h11 and the rest for the helper; cryptography, PyYAML, rich, click
+  and the rest inside the esptool program), copies each one's license files
+  into `third-party-licenses/` with the Python runtime's own (PSF-2.0)
+  `LICENSE.txt`, and emits a version/license/source manifest there.
   fbuild's wheel ships no license file, so its AGPL text is kept in
   `desktop/assets/licenses/fbuild-LICENSE.txt` and copied in.
 - fbuild and esptool are bundled unmodified, as separate programs the helper

@@ -32,6 +32,8 @@ backend/bin/
 backend/.fbuild-project/
 # Pinned Arduino-only player dependencies (user libraries are left alone).
 backend/.arduino-libraries/
+# The arduino-cli engine's own sketchbook (its libraries stay out of the IDE's).
+backend/.arduino-sketchbook/
 # arduino-cli sketch workspaces — one reused directory per sketch name, whose
 # stable path is what lets arduino-cli find its own build cache
 backend/sketches/

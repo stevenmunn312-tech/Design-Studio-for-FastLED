@@ -63,6 +63,9 @@ Three rules, each held in one place:
   (`DesktopDownloadNotice`), and `buildToolsOfflineHint`
   (`src/utils/buildTools.ts`) gives the same sentence wherever the app would
   say how to start them.
+- **It installs nothing for offline use.** `src/main.tsx` registers the
+  service worker only outside an embed, so a visit to a page that frames the
+  demo does not download and keep the whole app in the visitor's browser.
 
 `src/utils/embedMode.ts` reads the parameter; `EMBEDDED` is the flag the rules
 above test.

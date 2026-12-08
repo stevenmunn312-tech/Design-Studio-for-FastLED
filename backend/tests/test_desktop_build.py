@@ -170,3 +170,29 @@ def test_windows_launcher_config_lets_net_load_a_downloaded_copy(tmp_path):
     assert config.parent == tmp_path
     switch = ET.parse(config).getroot().find("runtime/loadFromRemoteSources")
     assert switch is not None and switch.get("enabled") == "true"
+
+
+def test_bundled_packages_follow_requirements_but_not_extras_or_build_tools(monkeypatch):
+    class Dist:
+        def __init__(self, name, requires=()):
+            self.metadata = {"Name": name}
+            self.requires = list(requires)
+
+    installed = {
+        "fastapi": Dist("fastapi", ["starlette>=0.40", 'email-validator; extra == "all"']),
+        "starlette": Dist("starlette", ["anyio>=3", 'pywin32; sys_platform == "nonexistent"']),
+        "anyio": Dist("anyio", ["idna"]),
+        "idna": Dist("idna"),
+        "pyinstaller": Dist("pyinstaller", ["altgraph"]),
+        "altgraph": Dist("altgraph"),
+    }
+
+    def distribution(name):
+        if name not in installed:
+            raise build.importlib.metadata.PackageNotFoundError(name)
+        return installed[name]
+
+    monkeypatch.setattr(build, "runtime_packages", lambda: {"fastapi": ("MIT", ""), "pyinstaller": ("GPL", "")})
+    monkeypatch.setattr(build.importlib.metadata, "distribution", distribution)
+
+    assert build.bundled_python_packages() == ["anyio", "fastapi", "idna", "pyinstaller", "starlette"]

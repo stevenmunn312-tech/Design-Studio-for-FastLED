@@ -25,6 +25,14 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   its own process group and Cancel signals the group; an atexit hook stops tools still running when
   the helper exits. In the browser, a Cancel the helper finds nothing to stop aborts the fetch at
   once; otherwise the fetch is aborted after `CANCEL_GRACE_MS` if the stream has not ended.
+- **A build checks free space before fbuild downloads anything.** `_build_space_shortfall` wants 5 GB
+  while fbuild's cache (`~/.fbuild`, or `FBUILD_CACHE_DIR`) is empty, 1 GB after, on the drives of
+  the cache and `_BUILD_DIR`, and refuses with a `[disk-space]` line. `parseStatus` names that, and
+  tool output for a full disk or a failed download, instead of a build error.
+- **Closing the desktop window over a run asks first.** `toolchain.user_run_active` (any
+  non-background `_BuildRun`) gates the WebView2 window's `closing` event, because WebView2 does not
+  run the page's `beforeunload`; the page's own `beforeunload` (`watchHelper`) covers the Chromium
+  app window and browsers while `uploadStore` has an active run.
 - **Vendored archives are hash-pinned.** `_PINNED_ARCHIVE_SHA256` is checked after download and
   before extraction; a mismatch installs nothing. Every entry is pinned (a test requires it), so a
   version bump records the new tag's digest; an entry of None would install and log `[unverified]`
@@ -59,6 +67,13 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   every sketch, so `_sync_serial_library_source` writes `fls_core_serial.cpp` beside the sketch for
   those FQBNs and removes it for any other (a sketch folder is reused when the board changes). The
   generated sketch stays the same for every board. fbuild links the library unasked.
+- **The arduino-cli engine has its own sketchbook.** `toolchain.py` sets
+  `ARDUINO_DIRECTORIES_USER` to `<build dir>/.arduino-sketchbook` at import, unless the user set it.
+  Every library install and readiness check (`config dump`) therefore reads that folder, never the
+  Arduino IDE's sketchbook, so the IDE keeps its own library versions. Cores still come from the
+  shared `Arduino15` data folder, because they are gigabytes and a pinned core is never downgraded.
+  The variable outranks the config file; `test_arduino_sketchbook.py` holds both cases (L8,
+  decided 2026-12-08).
 - **IRremote readiness.** Arduino IR builds query `config dump --format json` and check the
   sketchbook's `libraries/IRremote` header and pinned version before installing. A matching checkout
   skips `lib install`. The files are rechecked each build, so removal or a version change triggers
@@ -133,7 +148,9 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   `Upload complete.`, `SHOW_UPLOAD_SUCCESS` for the show upload's `All done`, `CARD_WRITE_SUCCESS` for
   `Card written`), and a stream that ends without one is an error. A new success line in
   `firmware.py` or `sd_card.py` must keep its marker, or every run of that path reads as failed.
-  Telemetry, flashed-link and stream-receiver records follow only a Done run.
+  Telemetry, flashed-link and stream-receiver records follow only a Done run. The
+  [browser–helper contract](testing.md#browserhelper-contract) records the helper's real streams
+  and replays them through this code.
 - **`GET /api/serial/ports?quick=1`** lists ports from pyserial alone and never runs
   `arduino-cli board list`, which opens every port and would fight the serial monitor. The open
   Upload tab polls it every 3 s (`uploadStore.checkPorts`); the full scan names ports when a popup
@@ -167,6 +184,10 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   mtime and inode are unchanged, so an autosave parses only the file it writes. The listing sends
   each file's bytes unchanged in one raw response; only files this helper did not write are parsed,
   to clear `trusted`. A file holding NaN or Infinity is left out rather than failing the listing.
+- **The desktop page finds its helper through `/helper-origin.js`.** `index.html` loads it before
+  any module; the desktop helper answers with `window.__FLS_HELPER_ORIGIN__ = location.origin`, so
+  `BACKEND_URL` follows `FLS_DESKTOP_PORT`. Everywhere else the empty `public/helper-origin.js` leaves
+  `localhost:8008`. It stays out of the precache, or the service worker would answer for the helper.
 - **Native file dialogs run one at a time.** A second request answers 409 `{busy: true, error}`; Open
   Project File shows the error, Save As falls back to the browser picker. A dialog nobody answers is
   closed after 600 s and reads as cancelled. Windows Open and Save share one topmost owner form.

@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "body": {
+    "ok": true,
+    "os": "Windows 11 Home",
+    "osVersion": "10.0.26100"
+  }
+}

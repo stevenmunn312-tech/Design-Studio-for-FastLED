@@ -105,6 +105,8 @@ export default defineConfig(() => {
       !isTest && uploadHelper(),
       !isTest && VitePWA({
         registerType: 'autoUpdate',
+        // Registered by src/main.tsx, which skips embedded demos.
+        injectRegister: false,
         manifest: {
           name: 'Design Studio for FastLED',
           short_name: 'Design Studio',
@@ -127,7 +129,8 @@ export default defineConfig(() => {
           // The generated node-card images (~140 SVGs) load only when a Help
           // node-reference page is opened,
           // the board renders (~590 KB of WebP) only when the Board node's
-          // pinout view is shown, and the display design pack (~390 vector
+          // pinout view is shown, the part pictures (~2.8 MB of WebP) only when
+          // that part is on the Hardware workbench, and the display design pack (~390 vector
           // assets) only inside a custom display's editor — keep them all out
           // of the precache so the base install stays small; runtime-cache them
           // after first use. The preview worker (about 1.4 MB, the evaluator)
@@ -136,7 +139,10 @@ export default defineConfig(() => {
           // under the 2 MiB precache limit; evaluatorStores.test.ts holds the
           // graph store and React Flow out of it.
           globIgnores: [
-            'node-cards/**', 'boards/**', 'display-assets/**',
+            'node-cards/**', 'boards/**', 'parts/**', 'display-assets/**',
+            // Answered by the desktop helper itself; it must come from the
+            // server that serves the page, never from the precache.
+            'helper-origin.js',
           ],
           // The startup entry passed workbox's 2 MiB default, and the build
           // fails on a file it would leave out of the precache: without the
@@ -148,6 +154,11 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {
+              urlPattern: /\/helper-origin\.js$/,
+              handler: 'NetworkFirst',
+              options: { cacheName: 'helper-origin', networkTimeoutSeconds: 3 },
+            },
+            {
               urlPattern: /\/node-cards\/.+\.svg$/,
               // Generated help images keep stable URLs across releases.
               // Refresh online; retain cached illustrations for offline help.
@@ -158,6 +169,13 @@ export default defineConfig(() => {
               urlPattern: /\/boards\/.+\.webp$/,
               handler: 'CacheFirst',
               options: { cacheName: 'board-renders', expiration: { maxEntries: 40 } },
+            },
+            {
+              // Part pictures keep their names when the importer re-renders
+              // them, so show the cached copy and refresh it behind.
+              urlPattern: /\/parts\/.+\.webp$/,
+              handler: 'StaleWhileRevalidate',
+              options: { cacheName: 'part-pictures', expiration: { maxEntries: 200 } },
             },
             {
               urlPattern: /\/display-assets\/.+\.(?:svg|json)$/,

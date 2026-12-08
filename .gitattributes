@@ -15,3 +15,8 @@
 # the generator, never these files.
 public/node-cards/**/*.svg   text eol=lf linguist-generated=true
 docs/reference/node-cards.md text eol=lf linguist-generated=true
+
+# The helper contract fixtures are the helper's exact output, compared by
+# backend/tests/test_helper_contract.py and played back by
+# helperContract.test.ts. Keep them LF, as the helper sends them.
+src/state/upload/__tests__/fixtures/helper-contract/** text eol=lf

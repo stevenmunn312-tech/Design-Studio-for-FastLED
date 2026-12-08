@@ -19,8 +19,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
-import path from 'node:path'
 import type { StudioNode, StudioEdge } from '../../state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
 import { createDisplayDocument, addDisplayWidget } from '../../state/displays/displayEditor'
@@ -28,6 +26,7 @@ import type { DisplayDocument } from '../../state/displays/displayDocument'
 import { CONTROL_PHASES, controlPhaseSpans, controlPhaseViolation } from '../../state/player/controlPhases'
 import { generateCpp } from '../cppGenerator'
 import { generateShowSketch } from '../showGenerator'
+import { sketches as COMPILE_FIXTURES } from '../../test-utils/displayCompileSketches'
 import { buildShowPlayer } from '../../utils/showUpload'
 import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../state/player/buttonBank'
 
@@ -175,24 +174,15 @@ describe('control pass phase order', () => {
   })
 
   /*
-   * The generated fixtures, when someone has generated them.
+   * The display compile fixtures, built in memory.
    *
    * They cover shapes no unit fixture does — a disabled panel, two panels, a
    * telemetry build — and they are the exact text the compile checks build, so
    * a phase that survives the inline graphs but not a real one is caught here.
    */
-  const FIXTURES = path.join(process.cwd(), 'artifacts', 'display-compile')
-  let generated: string[] = []
-  try {
-    generated = readdirSync(FIXTURES).filter((name) => name.endsWith('.ino'))
-  } catch { generated = [] }
-
-  if (generated.length === 0) {
-    it.skip('no compile fixtures are generated — run npm run gen:compile-fixtures -- display', () => {})
-  }
-  for (const name of generated) {
-    it(`${name} honours the shared order`, () => {
-      const loop = loopBody(readFileSync(path.join(FIXTURES, name), 'utf8'))
+  for (const [name, source] of Object.entries(COMPILE_FIXTURES)) {
+    it(`${name}.ino honours the shared order`, () => {
+      const loop = loopBody(source)
       if (controlPhaseSpans(loop).length === 0) return  // no screen in this fixture
       expect(controlPhaseViolation(loop)?.reason ?? null).toBe(null)
     })

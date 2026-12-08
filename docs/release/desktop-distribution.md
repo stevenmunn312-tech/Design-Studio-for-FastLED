@@ -267,12 +267,14 @@ signs it; see [Microsoft Store](microsoft-store.md).
 
 `.github/workflows/desktop-packages.yml` runs the host-specific packager on
 Windows, Linux, macOS Apple Silicon, and macOS Intel. It records a SHA-256 file
-beside each archive and retains the outputs as Actions artifacts. It runs only
-when started by hand, never on a tag push, because its Windows and macOS
-runners are billed; releases are built locally. It makes no GitHub release:
-the packages are run artifacts only (Steve, 2026-11-28: no draft releases).
-The Windows job also packs the [Microsoft Store](microsoft-store.md) MSIX into
-its own artifact.
+beside each archive and retains the outputs as Actions artifacts. Started by
+hand it makes no GitHub release: the packages are run artifacts only. It has no
+tag trigger of its own; for a pushed version tag the
+[release workflow](versioning-and-releases.md#release-workflow) calls it
+(`workflow_call`, with the gated commit as `ref`) on all four platforms, after
+checking CI, and drafts the release from its packages (decided 2026-12-08,
+replacing local release builds). The Windows job also packs the
+[Microsoft Store](microsoft-store.md) MSIX into its own artifact.
 
 The launch smoke checks that the bundled fbuild is found. fbuild is also the
 helper's default engine, but the smoke does not check the reported engine,

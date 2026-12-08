@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "body": {
+    "ok": false,
+    "overflow": false,
+    "busy": false,
+    "cancelled": false,
+    "engine": "fbuild",
+    "target": "esp32:esp32:esp32s3",
+    "flash": null,
+    "ram": null,
+    "error": "Compile failed — see helper log",
+    "log": "\n=== Capacity check · compile ===\n$ <command>\nCompiling src/main.cpp\nsrc/main.cpp:3:1: error: expected ';' before '}' token\nbuild failed\n[Capacity check · compile exit code: 1 · 1.0s]\n  [time] total 1.0s\n"
+  }
+}

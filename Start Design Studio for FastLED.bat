@@ -39,13 +39,21 @@ if not defined NODEOK (
   exit /b 1
 )
 
-rem ---- App dependencies (first run only) -------------------------------------
-if not exist node_modules (
+rem ---- App dependencies (first run, and after an update changes them) ---------
+rem The stamp is the lockfile the last install used; a pulled update that
+rem changes package-lock.json no longer starts on the old packages.
+set "INSTALL_REASON="
+if not exist node_modules set "INSTALL_REASON=First run: installing"
+if not defined INSTALL_REASON (
+  fc /b package-lock.json node_modules\.fls-installed-lock >nul 2>nul || set "INSTALL_REASON=The app's dependencies changed: updating"
+)
+if defined INSTALL_REASON (
   echo.
-  echo == First run: installing app dependencies - this can take a few minutes...
+  echo == %INSTALL_REASON% app dependencies - this can take a few minutes...
   call npm ci
   if errorlevel 1 call npm install
   if errorlevel 1 goto :npmfail
+  copy /y package-lock.json node_modules\.fls-installed-lock >nul
 )
 
 rem ---- Python upload helper (optional: only needed to flash a board) ---------

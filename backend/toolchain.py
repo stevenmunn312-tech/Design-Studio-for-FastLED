@@ -65,7 +65,7 @@ _CORE_URLS = {
     "esp32:esp32": "https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json",
     "rp2040:rp2040": "https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json",
     "teensy:avr": "https://www.pjrc.com/teensy/package_teensy_index.json",
-    "esp8266:esp8266": "http://arduino.esp8266.com/stable/package_esp8266com_index.json",
+    "esp8266:esp8266": "https://arduino.esp8266.com/stable/package_esp8266com_index.json",
     "adafruit:samd": "https://adafruit.github.io/arduino-board-index/package_adafruit_index.json",
     "adafruit:nrf52": "https://adafruit.github.io/arduino-board-index/package_adafruit_index.json",
     "STMicroelectronics:stm32": "https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json",
@@ -92,6 +92,17 @@ def _core_version_fields(entry: dict) -> tuple[str, str, str]:
     installed = entry.get("installed_version") or entry.get("Installed") or ""
     latest = _PINNED_CORES.get(cid) or entry.get("latest_version") or entry.get("Latest") or ""
     return cid, installed, latest
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", version))
+
+
+def _is_outdated(installed: str, latest: str) -> bool:
+    """True when `installed` is older than `latest`. A core the Arduino IDE
+    moved past the pin is newer, not outdated: offering the pin as an update
+    would downgrade the user's own install."""
+    return bool(installed and latest) and _version_key(installed) < _version_key(latest)
 
 
 def _load_config() -> dict:
@@ -148,6 +159,16 @@ def _refresh_cli() -> None:
 
 
 _refresh_cli()
+
+# The app's own Arduino sketchbook. Libraries the arduino-cli engine installs
+# (the pinned FastLED, LVGL, IRremote, ...) go here, not into the Arduino IDE's
+# sketchbook, so the IDE's own sketches keep the library versions the user
+# chose. Cores still come from the IDE's shared data folder above: they are
+# gigabytes, safe to share, and a pinned core is never downgraded. arduino-cli
+# reads ARDUINO_DIRECTORIES_USER over its config file; a value the user set
+# themselves is left alone. Decided 2026-12-08 (review item L8).
+_ARDUINO_SKETCHBOOK = _BUILD_DIR / ".arduino-sketchbook"
+os.environ.setdefault("ARDUINO_DIRECTORIES_USER", str(_ARDUINO_SKETCHBOOK))
 
 
 # ── fbuild resolution ─────────────────────────────────────────────────────────
@@ -411,6 +432,10 @@ _LV_CONF_TEXT = """\
 #define FLS_LVGL_POOL_FROM_HEAP 1
 #define LV_MEM_POOL_INCLUDE <esp_heap_caps.h>
 #define LV_MEM_POOL_ALLOC(size) heap_caps_malloc((size), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
+/* A full pool or a failed check halts the board; say why on the serial
+ * console instead of stopping without a word. */
+#define LV_ASSERT_HANDLER_INCLUDE <esp_rom_sys.h>
+#define LV_ASSERT_HANDLER { esp_rom_printf("Custom screen: LVGL stopped: its %u-byte pool is full or a check failed.\\n", (unsigned)LV_MEM_SIZE); for (;;) {} }
 #endif
 #define LV_USE_OS LV_OS_NONE
 #define LV_USE_LOG 0
@@ -1347,6 +1372,46 @@ def _ensure_arduino_fastled_lib():
     return 0
 
 
+# A first fbuild build downloads a compiler and a board package: about 5 GB on
+# disk for an ESP32. With less free it fails part way, in whichever tool ran
+# out, with a message that does not say why. Later builds need room for their
+# output only.
+_FIRST_BUILD_FREE_BYTES = 5 * 1024 ** 3
+_LATER_BUILD_FREE_BYTES = 1 * 1024 ** 3
+
+
+def _fbuild_cache_dir() -> Path:
+    """Where fbuild keeps its downloaded toolchains."""
+    return Path(os.environ.get("FBUILD_CACHE_DIR") or (Path.home() / ".fbuild"))
+
+
+def _free_bytes(path: Path) -> int | None:
+    """Free space on the drive holding `path` (or its nearest existing parent)."""
+    for candidate in (path, *path.parents):
+        if candidate.exists():
+            try:
+                return shutil.disk_usage(candidate).free
+            except OSError:
+                return None
+    return None
+
+
+def _build_space_shortfall() -> str | None:
+    """Why there is not enough free disk space to build now, or None."""
+    cache = _fbuild_cache_dir()
+    first = not (cache.is_dir() and any(cache.iterdir()))
+    needed = _FIRST_BUILD_FREE_BYTES if first else _LATER_BUILD_FREE_BYTES
+    for path in dict.fromkeys((cache, _BUILD_DIR)):
+        free = _free_bytes(path)
+        if free is not None and free < needed:
+            gb = 1024 ** 3
+            what = ("The first build downloads the compiler and board tools and needs"
+                    if first else "A build needs")
+            return (f"[disk-space] Only {free / gb:.1f} GB is free on the drive holding {path}. "
+                    f"{what} about {needed / gb:.0f} GB. Free some space and build again.\n")
+    return None
+
+
 def _ensure_fbuild_project():
     """Idempotent scaffold, run before the first fbuild compile. A generator so
     the one-time FastLED vendor-clone streams into the caller's log.
@@ -2094,6 +2159,14 @@ def _stop_active_build_processes() -> None:
 atexit.register(_stop_active_build_processes)
 
 
+def user_run_active() -> bool:
+    """True while a compile, upload or card transfer the user started is still
+    running. The desktop window asks before closing over one."""
+    with _active_build_lock:
+        return any(not run.background and not run.finished and not run.cancelled
+                   for run in _active_builds)
+
+
 _FBUILD_DAEMON_PID = re.compile(r"PID:\s*(\d+)")
 
 
@@ -2606,7 +2679,7 @@ def core_updates(payload: dict = Body(default={})):
     except Exception as e:
         return JSONResponse({"ok": False, "error": str(e), "updates": []}, status_code=500)
     updates = [{"core": cid, "installed": installed, "latest": latest}
-               for cid, installed, latest in cores if installed and latest and installed != latest]
+               for cid, installed, latest in cores if _is_outdated(installed, latest)]
     return {"ok": True, "updates": updates}
 
 
@@ -2647,8 +2720,13 @@ def core_upgrade(payload: dict = Body(default={})):
         # A new name, not a rebinding of `cores`: assigning to the enclosing
         # function's variable inside the generator makes it local to the
         # generator, and the read above it raises UnboundLocalError.
-        selected = cores or [cid for cid, _installed, _latest in _installed_cores()]
+        installed = {cid: (version, latest) for cid, version, latest in _installed_cores()}
+        selected = cores or [cid for cid, (version, latest) in installed.items() if _is_outdated(version, latest)]
         for core in selected:
+            version, latest = installed.get(core, ("", ""))
+            if core in _PINNED_CORES and version and not _is_outdated(version, latest):
+                yield f"  {core} {version} is already at or past the tested {latest}; left as it is.\n"
+                continue
             if core in _PINNED_CORES:
                 yield from _run_phase(f"install {_core_spec(core)}", _ARDUINO_BASE + ["core", "install", _core_spec(core)])
             else:

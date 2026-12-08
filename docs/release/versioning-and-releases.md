@@ -17,9 +17,13 @@ from `main`; it does not migrate 0.7 saves. The 1.0 releases:
 | `v1.0.5` | 2026-12-01 | First release that downloads parts from the online library. |
 | `v1.1.0` | 2026-12-05 | Opens the library to part types 1.0.5 refuses (buttons, pots, pin providers, 24 V LEDs, DMX output). On the Store and GitHub. |
 
-A tag may move only while no release is published and no package is submitted
-to the Store (`v1.0.5` moved once, to `da96529a7`, to take the wrong-board
-check).
+A version tag never moves (decided 2026-12-08). A tag on a broken commit is
+left as it is, and the fix ships as the next patch version. Earlier, a tag
+could move while nothing was published or submitted (`v1.0.5` moved once, to
+`da96529a7`, to take the wrong-board check). `v1.1.0` broke even that: it was published from `1014e30`, whose CI had
+failed, then recreated on `6317102` with a feature commit, and nothing
+recorded which MSIX the Store certified. The
+[release workflow](#release-workflow) exists to stop a repeat.
 
 **The v1 save format froze on 2026-11-21** and is the compatibility baseline.
 A save written by v1.0.0 must open in every later version. Adding a node type,
@@ -107,11 +111,87 @@ release notes and packaged artifacts.
 4. Review `THIRD_PARTY_NOTICES.md` for new bundled assets or dependency changes.
 5. Run the verification gates for the release scope. Run `npm run -s build`
    before pushing app code (the build fails when the entry chunk passes the PWA precache limit).
-6. Build each advertised desktop archive on its target OS with
-   `npm run package:desktop`; record checksums and repeat the
-   [clean-machine smoke test](clean-machine-smoke-test.md).
-7. Sign and notarize platform executables before describing them as supported.
-8. Commit the version bump and changelog update.
-9. Create an annotated tag `vX.Y.Z` and push the commit and tag together.
-10. Submit the Store package built from that tag
+6. Commit the version bump and changelog update and push it to `main`. Let
+   CI finish green on that commit.
+7. Create an annotated tag `vX.Y.Z` on that commit and push the tag on its
+   own: `git push origin vX.Y.Z`. The [release workflow](#release-workflow)
+   gates it, builds every package and drafts the GitHub release.
+8. Repeat the [clean-machine smoke test](clean-machine-smoke-test.md) on the
+   draft's packages. Sign and notarize platform executables before describing
+   them as supported.
+9. Replace the draft's notes with the release notes, keeping its integrity
+   record, and publish the draft by hand.
+10. Submit the Store MSIX from the same workflow run, after checking it
+    against the draft's `SHA256SUMS.txt`
     ([Microsoft Store](microsoft-store.md#submit)).
+
+## Release workflow
+
+`.github/workflows/release.yml` runs when a `vX.Y.Z` tag is pushed. It builds
+only a commit that CI already proved, records a SHA-256 for every package, and
+leaves a draft. It never publishes a release, never edits or deletes an
+existing one, and never creates, moves or deletes a tag.
+
+1. **Gate** (`scripts/release/release_gate.py gate`, read-only API calls with
+   the run's token). It refuses, listing every failed check in the run
+   summary, unless:
+   - the tag is `vX.Y.Z` and `package.json` at the tagged commit has version
+     `X.Y.Z`;
+   - `main` contains the tagged commit;
+   - the newest `ci.yml` run on that exact commit, from a push or started by
+     hand, concluded success. Pull-request runs do not count: they test a
+     merge, not the commit. While that run is queued or running the gate
+     waits, up to 75 minutes; if no run appears within 5 minutes it refuses;
+   - no GitHub release exists for the tag yet; and
+   - the repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and
+     `MSIX_PUBLISHER_DISPLAY_NAME` are set, so the MSIX is Store-ready.
+2. **Packages.** It calls the [Desktop Packages](desktop-distribution.md#github-package-workflow)
+   workflow for all four platforms, checking out the gated commit by SHA. Each
+   job writes a `.sha256` beside its package and attests its provenance, as in
+   a manual run.
+3. **Checksums.** One `SHA256SUMS.txt` lists every package, the Store MSIX
+   included, in `sha256sum` format. It refuses if a package is missing,
+   unexpected, or no longer matches the hash its build job wrote. The file is
+   the run artifact `release-checksums-vX.Y.Z`, kept 90 days.
+4. **Draft.** Just before drafting it checks again that the tag still points
+   at the gated commit and that no release appeared, and verifies each archive
+   against `SHA256SUMS.txt`. Then it drafts the release on the existing tag
+   (`gh release create --draft --verify-tag`) with the four archives and
+   `SHA256SUMS.txt`. The draft's notes hold an integrity record: the commit,
+   the green CI run, the packaging run and the MSIX's SHA-256. The MSIX is not
+   attached: unsigned, it does not install, and the Store signs its own copy.
+
+Only the draft job can write to the repository (`contents: write`); the gate
+reads (`contents`, `actions`), and the packaging jobs get what Desktop
+Packages already asks for. Every action is pinned to a commit SHA.
+
+**The Store record.** The MSIX submitted to Partner Center is the
+`msix-store-upload-windows-x86_64` artifact of the release run (kept 30
+days), and its SHA-256 must equal the `.msix` line of the published
+`SHA256SUMS.txt`. Check it before uploading:
+`sha256sum --check --ignore-missing SHA256SUMS.txt`, or on Windows
+`Get-FileHash <file>.msix`. That line is the lasting record of which package
+the Store certified.
+
+**When the gate refuses.**
+
+- *CI failed, or was cancelled by a later push:* if the failure was flaky,
+  start CI on the tag (`gh workflow run ci.yml --ref vX.Y.Z`), then use
+  **Re-run failed jobs** on the release run. If the commit is broken, fix it
+  on `main` and release the next patch version; the refused tag stays where
+  it is.
+- *No CI run:* `ci.yml` skips commits that change only docs, and runs only on
+  the newest commit of a push. Start it on the tag as above.
+- *Version or branch:* the tag is on the wrong commit; nothing was built.
+- Pushing more than three tags at once starts no workflow; push the release
+  tag on its own, or run the workflow by hand.
+
+**By hand** (Actions > Release > Run workflow, from `main`) the workflow takes
+an existing tag and a mode: `gate-only` runs the checks alone; `build` also
+packages and writes `SHA256SUMS.txt` but drafts nothing; `draft-release` is
+the full flow. In the first two an existing release or unset Store variables
+are warnings, not refusals. Use them to try the gate on an old tag: on
+`v1.1.0` it refuses, because CI never ran on `6317102`.
+
+`backend/tests/test_release_workflow.py` covers the gate's rules, the checksum
+file and the workflows' shape (triggers, permissions, pins, draft-only).

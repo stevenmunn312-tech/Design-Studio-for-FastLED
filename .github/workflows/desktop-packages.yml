@@ -15,9 +15,21 @@ on:
           - macos-intel-only
           - macos-only
           - linux-only
-  # No tag trigger: pushing a release tag must not start paid Windows and
-  # macOS runners. Steve starts this workflow by hand when he chooses; the
-  # release is built locally (docs/release/desktop-distribution.md).
+  # No tag trigger of its own. A pushed version tag reaches it only through
+  # release.yml, which calls it after the CI gate with the gated commit as
+  # `ref` (docs/release/versioning-and-releases.md#release-workflow).
+  workflow_call:
+    inputs:
+      package_scope:
+        description: Platforms to package (the workflow_dispatch options)
+        required: false
+        default: all
+        type: string
+      ref:
+        description: Commit to build; blank builds the calling run's commit
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -25,7 +37,7 @@ permissions:
   attestations: write
 
 concurrency:
-  group: desktop-packages-${{ github.ref }}
+  group: desktop-packages-${{ inputs.ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 
 jobs:
@@ -39,14 +51,16 @@ jobs:
         target: ${{ fromJSON(inputs.package_scope == 'windows-only' && '["windows-x86_64"]' || inputs.package_scope == 'macos-arm64-only' && '["macos-arm64"]' || inputs.package_scope == 'macos-intel-only' && '["macos-x86_64"]' || inputs.package_scope == 'macos-only' && '["macos-arm64","macos-x86_64"]' || inputs.package_scope == 'linux-only' && '["linux-x86_64"]' || '["windows-x86_64","macos-arm64","macos-x86_64","linux-x86_64"]') }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.ref }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
           cache: npm
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
           cache: pip
@@ -108,7 +122,7 @@ jobs:
       # runner produced each file. Check one with
       #   gh attestation verify <file> --repo <owner>/<repo>
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: |
             release/desktop/DesignStudioForFastLED-*.zip
@@ -116,7 +130,7 @@ jobs:
             release/desktop/DesignStudioForFastLED-*.msix
 
       - name: Upload desktop archive
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: design-studio-for-fastled-${{ matrix.target }}
           path: |
@@ -130,7 +144,7 @@ jobs:
       # install, and the Store signs the one it accepts.
       - name: Upload MSIX for Partner Center
         if: ${{ matrix.target == 'windows-x86_64' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: msix-store-upload-${{ matrix.target }}
           path: |

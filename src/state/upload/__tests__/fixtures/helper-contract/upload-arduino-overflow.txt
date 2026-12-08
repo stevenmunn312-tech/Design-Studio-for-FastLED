@@ -1,0 +1,20 @@
+
+=== Sketch · compile ===
+$ <command>
+Compiling sketch...
+Sketch uses 34560 bytes (107%) of program storage space. Maximum is 32256 bytes.
+Global variables use 1210 bytes (59%) of dynamic memory, leaving 838 bytes for local variables. Maximum is 2048 bytes.
+Sketch too big; see https://support.arduino.cc/hc/en-us/articles/360013825179 for tips on reducing it.
+text section exceeds available space in board
+
+Compilation error: text section exceeds available space in board
+[Sketch · compile exit code: 1 · 1.0s]
+
+=== ✗ Too big for arduino:avr:uno ===
+  This design is larger than a linker memory region can hold.
+  See the linker output, reduce the resources stored in that region, or
+  choose a board with more of that memory.
+  [size-error] won't fit on this board
+  [time] total 1.0s
+
+*** BUILD FAILED (exit code 1) *** The sketch didn't compile, so nothing was sent to the board — see the errors above.

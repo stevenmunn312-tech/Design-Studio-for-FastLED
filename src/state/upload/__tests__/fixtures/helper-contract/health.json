@@ -1,0 +1,11 @@
+{
+  "status": 200,
+  "body": {
+    "ok": true,
+    "arduinoCli": true,
+    "version": "arduino-cli  Version: 1.3.1 Commit: 08ff7e2b Date: 2025-08-21T15:29:44Z",
+    "engine": "fbuild",
+    "fbuild": true,
+    "fbuildVersion": "fbuild 2.5.56"
+  }
+}

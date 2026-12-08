@@ -8,16 +8,27 @@ server {
   gzip on;
   gzip_types text/css application/javascript application/json image/svg+xml;
 
-  # Hashed build output never changes under its name.
+  # Hashed build output never changes under its name. No Content-Security-Policy
+  # here, on purpose: a worker script gets the policy of its own response, and
+  # the Code node's sandbox worker (assets/codeSandbox.worker-*.js) compiles the
+  # user's code with `new Function`, which the page's policy refuses. Checked
+  # against a production build on 2026-12-08.
   location /assets/ {
     add_header Cache-Control "public, max-age=31536000, immutable";
     try_files $uri =404;
   }
 
   # The page and the service worker are checked on every visit, so a new
-  # deploy is picked up.
+  # deploy is picked up. The app has no client-side paths, so a missing file
+  # is a 404: answering it with index.html would hand the service worker a
+  # page to cache under a script's or image's name.
   location / {
     add_header Cache-Control "no-cache";
-    try_files $uri /index.html;
+    # Scripts and styles come only from this site (index.html's one inline
+    # script needs 'unsafe-inline'). Connections may go to any https host
+    # (the parts library, the radio directory) and to the local helper.
+    # Radio streams and station logos come from anywhere.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https: http:; connect-src 'self' https: http://localhost:8008 http://127.0.0.1:8008; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'";
+    try_files $uri $uri/ =404;
   }
 }

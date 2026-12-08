@@ -1,0 +1,11 @@
+{
+  "status": 200,
+  "body": {
+    "ok": true,
+    "cores": [
+      "arduino:avr",
+      "esp32:esp32",
+      "rp2040:rp2040"
+    ]
+  }
+}

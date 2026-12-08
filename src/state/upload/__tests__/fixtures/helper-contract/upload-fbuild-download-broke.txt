@@ -1,0 +1,24 @@
+
+=== Sketch · compile ===
+$ <command>
+Downloading toolchain-xtensa-esp-elf for esp32s3
+build error: package error: error decoding response body
+
+  [engine] A download for this board's tools broke off part-way. Trying again…
+
+=== Sketch · compile ===
+$ <command>
+Downloading toolchain-xtensa-esp-elf for esp32s3
+build error: package error: error decoding response body
+
+  [engine] A download for this board's tools broke off part-way. Trying again…
+
+=== Sketch · compile ===
+$ <command>
+Downloading toolchain-xtensa-esp-elf for esp32s3
+build error: package error: error decoding response body
+[Sketch · compile exit code: 1 · 1.0s]
+  [engine-gap] A download for this board's tools kept breaking off, so your sketch was never compiled. This is not a fault in your design. Check the internet connection and press Upload again; what finished downloading is kept.
+  [time] total 1.0s
+
+*** BUILD FAILED (exit code 1) *** The build engine could not set up this board, so the sketch was not compiled and nothing was sent to the board — see the note above.

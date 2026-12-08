@@ -223,7 +223,7 @@ export default function BoardPopup() {
                   <span className={styles.fieldLabel}>Board manager URL</span>
                   <input
                     className={styles.textInput}
-                    placeholder="e.g. http://arduino.esp8266.com/stable/package_esp8266com_index.json"
+                    placeholder="e.g. https://arduino.esp8266.com/stable/package_esp8266com_index.json"
                     value={newBoard.boardUrl}
                     onChange={(e) => setNewBoard({ ...newBoard, boardUrl: e.target.value })}
                   />

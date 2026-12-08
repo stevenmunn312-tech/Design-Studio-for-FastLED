@@ -5,6 +5,23 @@ import { CARD_WRITE_SUCCESS, parseStatus, settledStatus, SHOW_UPLOAD_SUCCESS, UP
 // status the MatrixOutput node shows. It must track phase order and surface
 // errors (which auto-open the console).
 describe('parseStatus', () => {
+  it('names a full disk or a failed download instead of blaming the build', () => {
+    expect(parseStatus('[disk-space] Only 1.2 GB is free on the drive\n').message).toBe('Not enough disk space — see output')
+    expect(parseStatus('=== compile ===\nOSError: [Errno 28] No space left on device\n*** FAILED ***\n').message)
+      .toBe('Not enough disk space — see output')
+    expect(parseStatus('=== compile ===\nurlopen error [Errno 11001] getaddrinfo failed\n*** FAILED ***\n').message)
+      .toBe('Download failed — check the connection')
+    // arduino-cli passes on Go's resolver error; fbuild's package download
+    // breaks off part-way (the helper retries it, then gives up).
+    expect(parseStatus('dial tcp: lookup downloads.arduino.cc: no such host\n*** BUILD FAILED (exit code 1) ***\n').message)
+      .toBe('Download failed — check the connection')
+    expect(parseStatus('build error: package error: error decoding response body\n*** BUILD FAILED (exit code 1) ***\n').message)
+      .toBe('Download failed — check the connection')
+    // A download error that did not stop the run is not a failure at all.
+    expect(parseStatus('Connection reset, retrying\n=== Sketch · compile ===\n').phase).toBe('compiling')
+    expect(parseStatus('=== compile ===\nerror: expected ; before }\n*** FAILED ***\n').message).toBe('Error — see output')
+  })
+
   it('reports compiling once the compile phase starts', () => {
     const s = parseStatus('=== Sketch · compile ===\n$ arduino-cli compile\n')
     expect(s.phase).toBe('compiling')

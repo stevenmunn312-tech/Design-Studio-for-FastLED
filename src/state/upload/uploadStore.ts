@@ -258,6 +258,13 @@ const ESPTOOL_PERCENT = /\((\d+)\s*%\)|\]\s*([\d.]+)%/g
 // Derive a compact status from the helper's streamed compile/upload log. The
 // helper emits `=== … compile ===` / `=== … upload ===` markers, esptool prints
 // `(NN %)` during the write, and each phase ends with `[… exit code: N]`.
+/** What the build tools print when fetching a toolchain, core or library fails.
+ *  `no such host` is Go's resolver (arduino-cli); the four after
+ *  `HTTP Error` are fbuild's broken-off package download, the phrases the
+ *  helper's `_FBUILD_DOWNLOAD_BROKE` (backend/firmware.py) retries on.
+ *  `src/state/upload/__tests__/helperContract.test.ts` plays both back. */
+const DOWNLOAD_FAILURE = /getaddrinfo failed|Could not resolve host|Name or service not known|Temporary failure in name resolution|No such host|Connection (?:reset|refused|timed out|aborted)|ConnectTimeout|ReadTimeout|Failed to (?:download|fetch)|download failed|HTTP Error 5\d\d|error decoding response body|failed to read response body|body read stalled|ended early: got/i
+
 export function parseStatus(log: string): UploadStatus {
   // A capacity overflow is a compile failure — the helper tags it `[size-error]`
   // so we can show a specific "won't fit" message instead of the generic one
@@ -278,7 +285,15 @@ export function parseStatus(log: string): UploadStatus {
   if (/\*\*\* DID NOT RUN \*\*\*/.test(log)) {
     return { phase: 'error', message: 'Another build is running — try again' }
   }
+  // A machine that cannot build, rather than a sketch that will not: say
+  // which, so nobody hunts for a fault in a graph that is fine. The helper
+  // refuses up front when the disk is too full; the rest are what the tools
+  // print when a download or a write fails part way.
+  if (/\[disk-space\]|No space left on device|ENOSPC|not enough space on the disk/i.test(log)) {
+    return { phase: 'error', message: 'Not enough disk space — see output' }
+  }
   if (/\*\*\* FAILED|\*\*\* .*failed|\[error\]|exit code: [1-9]/i.test(log)) {
+    if (DOWNLOAD_FAILURE.test(log)) return { phase: 'error', message: 'Download failed — check the connection' }
     return { phase: 'error', message: 'Error — see output' }
   }
   // Flash/RAM headroom parsed from the compile step (`[size] flash N% · ram M%`),
@@ -691,6 +706,23 @@ function endRun(run: AbortController) {
   if (activeRun === run) activeRun = null
 }
 
+/** True while an upload, show upload, card write or export is running. */
+export function helperRunActive(): boolean {
+  return activeRun !== null
+}
+
+/**
+ * Asks before the page closes mid-run. In the macOS and Linux desktop app,
+ * closing the window ends the helper and the run with it; a board stopped
+ * mid-flash may need flashing again. The Windows window asks from the
+ * launcher instead, where WebView2 does not run this.
+ */
+function confirmUnloadDuringRun(event: BeforeUnloadEvent) {
+  if (!helperRunActive()) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
 /** The health probe in flight: a helper that accepts but never answers would
  *  otherwise collect one waiting probe per poll. */
 let helperProbe: Promise<BackendHealth | null> | null = null
@@ -1084,7 +1116,10 @@ export const useUploadStore = create<UploadState>((set, get) => ({
                   + '  Remove patterns from the collection or reduce the matrix size.\n'
                 : `\n*** Could not build the player — nothing was written or flashed ***\n${fit.error ?? ''}\n`,
             )
-            set({ status: { phase: 'error', message: fit.overflow ? "Won't fit" : 'Build failed' }, consoleOpen: true })
+            // A full disk or a failed download is named; anything else is the build.
+            const failed = parseStatus(`*** FAILED ***\n${fit.error ?? ''}`)
+            const reason = failed.message === 'Error — see output' ? 'Build failed' : failed.message
+            set({ status: { phase: 'error', message: fit.overflow ? "Won't fit" : reason }, consoleOpen: true })
             return
           }
           get().appendLog('  Fits — asking for the card.\n')
@@ -1185,7 +1220,8 @@ export const useUploadStore = create<UploadState>((set, get) => ({
         set({ log, status: parseStatus(log) })
       }, { name: projectName, flashMb, usbCdcOnBoot }, run.signal)
       if (!built.url) {
-        set({ status: { phase: 'error', message: 'Build failed' } })
+        const failed = parseStatus(get().log)
+        set({ status: failed.phase === 'error' && failed.message !== 'Error — see output' ? failed : { phase: 'error', message: 'Build failed' } })
         return
       }
       // Fetched rather than linked: the helper is a different origin, so a
@@ -1325,8 +1361,10 @@ export function watchHelper(): () => void {
   }
   const timer = window.setInterval(probe, HELPER_PROBE_INTERVAL_MS)
   document.addEventListener('visibilitychange', probe)
+  window.addEventListener('beforeunload', confirmUnloadDuringRun)
   return () => {
     window.clearInterval(timer)
     document.removeEventListener('visibilitychange', probe)
+    window.removeEventListener('beforeunload', confirmUnloadDuringRun)
   }
 }

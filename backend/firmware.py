@@ -901,6 +901,11 @@ def _compile_upload_fbuild(
             yield "  Reusing compiled firmware — skipping compilation.\n"
         else:
             _compiled_uploads.pop(build_key, None)
+            shortfall = toolchain._build_space_shortfall()
+            if shortfall:
+                yield shortfall
+                yield f"\n=== ✗ {label}: not enough disk space ===\n"
+                return -1, "compile"
             yield from toolchain._ensure_fbuild_project()
             if "#include <Audio.h>" in ino:
                 yield from toolchain._ensure_fbuild_audio_lib()

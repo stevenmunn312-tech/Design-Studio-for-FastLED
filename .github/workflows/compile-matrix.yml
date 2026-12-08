@@ -34,6 +34,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: compile-matrix-${{ github.ref }}
   cancel-in-progress: false
@@ -63,11 +66,11 @@ jobs:
     steps:
       - run: git config --global core.longpaths true
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
           cache: npm
@@ -78,7 +81,7 @@ jobs:
       # builds with `uv tool install --python 3.10`; with 3.10 already here and
       # uv's cache restored, that step stops downloading an interpreter each
       # time, which ran past fbuild's 300 s limit on a C3 shard.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: |
             3.10
@@ -86,14 +89,14 @@ jobs:
 
       - run: pip install -r backend/requirements.txt -c backend/constraints.txt
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           enable-cache: true
           cache-dependency-glob: backend/requirements.txt
 
       # Arduino CLI 1.5.1, the release the laptop builds with; the cores the
       # shard needs are installed by --install-cores at their pinned releases.
-      - uses: arduino/setup-arduino-cli@v2
+      - uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2
         with:
           version: 1.5.1
 
@@ -111,7 +114,7 @@ jobs:
       # each commit took over a quarter of an hour to save after every job and
       # was evicted by the next. Bump `builds-v5` to refresh it.
       - id: builds
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.fbuild/prod/cache
@@ -142,7 +145,7 @@ jobs:
       # of this key exists: a run of a few named legs saves only when asked to
       # with `save_cache`.
       - if: ${{ always() && ((inputs.only == '' && inputs.preset == '') || inputs.save_cache) && startsWith(matrix.shard, '1/') && steps.builds.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.fbuild/prod/cache
@@ -155,7 +158,7 @@ jobs:
       # The run folder plus every fbuild log and report beside the sketches,
       # at the paths summary.json names.
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: shard-${{ steps.name.outputs.slug }}
           path: |
@@ -175,17 +178,17 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
 
       - run: pip install -r backend/requirements.txt -c backend/constraints.txt
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: shard-*
           path: shards
@@ -203,7 +206,7 @@ jobs:
           exit ${status:-0}
 
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: compile-matrix-record
           path: |

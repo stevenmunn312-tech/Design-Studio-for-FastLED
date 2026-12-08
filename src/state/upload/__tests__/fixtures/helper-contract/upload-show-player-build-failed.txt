@@ -1,0 +1,10 @@
+
+=== Player · compile ===
+$ <command>
+Compiling src/main.cpp
+src/main.cpp:3:1: error: expected ';' before '}' token
+build failed
+[Player · compile exit code: 1 · 1.0s]
+  [time] total 1.0s
+
+*** Player build failed (exit 1) — nothing was flashed and the card was not touched. See the errors above. ***

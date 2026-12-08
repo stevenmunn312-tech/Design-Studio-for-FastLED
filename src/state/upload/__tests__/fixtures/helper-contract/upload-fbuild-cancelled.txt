@@ -1,0 +1,7 @@
+
+=== Sketch · compile ===
+$ <command>
+
+*** CANCELLED *** Stopped at your request.
+  Stopping fbuild's background service, so nothing keeps compiling.
+  [time] total 1.0s

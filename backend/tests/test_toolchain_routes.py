@@ -43,6 +43,22 @@ def test_core_upgrade_honours_the_cores_it_was_given(client, monkeypatch):
     assert not any("esp32:esp32" in label for label in labels)
 
 
+def test_a_core_past_its_pin_is_neither_offered_nor_downgraded(client, monkeypatch):
+    # The Arduino IDE shares the core install; a user who updated past the
+    # pin must not be offered the pin as an "update", nor have it installed.
+    monkeypatch.setattr(toolchain, "_ARDUINO_CLI", "/fake/arduino-cli")
+    pin = toolchain._PINNED_CORES["esp32:esp32"]
+    newer = ".".join([*pin.split(".")[:-1], str(int(pin.split(".")[-1]) + 1)])
+    monkeypatch.setattr(toolchain, "_installed_cores", lambda: [("esp32:esp32", newer, pin)])
+    monkeypatch.setattr(toolchain.subprocess, "run", lambda *a, **k: None)
+    assert client.post("/api/core/updates", json={}).json()["updates"] == []
+
+    phases = _phase_recorder(monkeypatch)
+    r = client.post("/api/core/upgrade", json={"cores": ["esp32:esp32"]})
+    assert "left as it is" in r.text
+    assert not any("install" in label for label, _args in phases)
+
+
 def _no_real_config(monkeypatch):
     monkeypatch.setattr(toolchain, "_load_config", lambda: {})
     monkeypatch.setattr(toolchain, "_save_config", lambda cfg: None)

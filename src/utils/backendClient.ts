@@ -12,11 +12,16 @@ import { EMBEDDED } from './embedMode'
 import { HelperRefusedError } from './helperRefusedError'
 
 const ENV_URL = (import.meta.env as Record<string, string | undefined>).VITE_BACKEND_URL
+// Set by `/helper-origin.js` when the desktop app's helper serves this page
+// itself, on whatever port it was started on (`FLS_DESKTOP_PORT`).
+const HELPER_ORIGIN = typeof window === 'undefined'
+  ? undefined
+  : (window as { __FLS_HELPER_ORIGIN__?: unknown }).__FLS_HELPER_ORIGIN__
 // An embedded demo has no helper; `.invalid` never resolves, so an address
 // built from this (the radio relay an <audio> element plays) reaches nothing.
 export const BACKEND_URL = EMBEDDED
   ? 'http://helper.invalid'
-  : (ENV_URL ?? 'http://localhost:8008').replace(/\/$/, '')
+  : (ENV_URL ?? (typeof HELPER_ORIGIN === 'string' ? HELPER_ORIGIN : 'http://localhost:8008')).replace(/\/$/, '')
 
 /** How long a request-and-reply call waits before the helper counts as offline. */
 const REQUEST_TIMEOUT_MS = 15_000

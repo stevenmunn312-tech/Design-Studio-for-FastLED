@@ -12,7 +12,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginx:stable-alpine
 # The host names the port to listen on (Render sets PORT); 8080 otherwise.
 # The nginx image fills ${PORT} into the template when the container starts.
 ENV PORT=8080

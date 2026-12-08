@@ -1430,3 +1430,33 @@ def test_an_fbuild_package_failure_is_not_blamed_on_the_sketch():
     assert "BUILD FAILED" in lines
     assert "didn't compile" not in lines
     assert "build engine could not set up this board" in lines
+
+
+def test_a_first_build_needs_room_for_the_toolchain_and_a_later_one_less(monkeypatch, tmp_path):
+    cache = tmp_path / "fbuild-cache"
+    monkeypatch.setattr(toolchain, "_fbuild_cache_dir", lambda: cache)
+    monkeypatch.setattr(toolchain, "_BUILD_DIR", tmp_path / "builds")
+    gb = 1024 ** 3
+    free = {"bytes": 3 * gb}
+    monkeypatch.setattr(toolchain, "_free_bytes", lambda path: free["bytes"])
+
+    first = toolchain._build_space_shortfall()
+    assert first is not None and first.startswith("[disk-space]") and "about 5 GB" in first
+
+    cache.mkdir()
+    (cache / "prod").mkdir()
+    assert toolchain._build_space_shortfall() is None
+
+    free["bytes"] = gb // 2
+    later = toolchain._build_space_shortfall()
+    assert later is not None and "about 1 GB" in later
+
+
+def test_lv_conf_names_a_full_pool_on_the_esp32_serial_console():
+    text = toolchain._LV_CONF_TEXT
+    esp32 = text[text.index("#if defined(ESP32)"):]
+    esp32 = esp32[:esp32.index("#endif")]
+    assert "#define LV_ASSERT_HANDLER_INCLUDE <esp_rom_sys.h>" in esp32
+    handler = next(line for line in esp32.splitlines() if line.startswith("#define LV_ASSERT_HANDLER "))
+    # One line: a C string escape, not a newline that would end the macro.
+    assert "pool is full" in handler and r"\n" in handler and handler.rstrip().endswith("}")

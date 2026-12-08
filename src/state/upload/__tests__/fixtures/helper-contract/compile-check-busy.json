@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "body": {
+    "ok": false,
+    "overflow": false,
+    "busy": true,
+    "cancelled": false,
+    "engine": "fbuild",
+    "target": "esp32:esp32:esp32s3",
+    "flash": null,
+    "ram": null,
+    "error": "Another build is running — not measured",
+    "log": "\n  [waiting] another build is running — queued behind it, nothing is wrong\n  [waiting] still queued (0s of 1s)…\n\n=== ✗ Capacity check: another build is still running (waited 1s) ===\n  Builds run one at a time because they share the build caches.\n  Nothing was compiled or sent to the board — your sketch is fine.\n  Wait for the other build to finish and try again, or cancel it.\n  A build whose window was closed mid-run is treated as abandoned\n  after 360s and the next attempt takes over.\n"
+  }
+}

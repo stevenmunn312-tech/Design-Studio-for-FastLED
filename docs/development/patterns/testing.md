@@ -66,6 +66,11 @@ for half a second) and say so in the test.
   through the same inputs. It is not a C++ interpreter (integers are not
   wrapped): keep it to the emitters it was written for and extend it
   deliberately.
+- **Read generated sketches in memory, never from `artifacts/`.** The display
+  compile fixtures are built by `src/test-utils/displayCompileSketches.ts`;
+  `scripts/compile-fixtures/display.ts` only writes them out for the
+  compilers. A test that read the gitignored folder skipped on a clean
+  checkout and in CI, and checked whatever was generated last.
 - **Native parity tests compile with host `g++`** (`fourierNativeParity`,
   `turingNativeParity` and others in `src/codegen/__tests__/`) and skip where
   none is installed. To run them locally on Windows, route `g++` to WSL.
@@ -85,6 +90,28 @@ for half a second) and say so in the test.
   about five times. Give it its own timeout as the third argument to `it`
   (`bundledAudioRelease.test.ts` took 1.2 s alone and 5.8 s in the wide run
   before it had one).
+
+## Browser–helper contract
+
+- **What the helper sends is recorded once and checked from both sides.**
+  `backend/tests/test_helper_contract.py` drives the real FastAPI app with stub
+  build tools (real processes: `helper_contract_tool.py` plays arduino-cli and
+  fbuild, launched through a `subprocess.Popen` subclass) and compares each
+  streamed log or JSON answer with a file in
+  `src/state/upload/__tests__/fixtures/helper-contract/`.
+  `helperContract.test.ts` plays the same files back through the real
+  `backendClient`, `parseStatus` and upload store, with only `fetch` replaced
+  and streams cut into 7-byte chunks, and asserts the status a person sees
+  (Done, the failure label, never a Done on the way to a failure).
+- **Normalised before comparing:** the `$ command` line, durations (`1.0s`),
+  the temporary folder (`<tmp>`), the export id and the host's OS name.
+- **A deliberate change to helper output:** refresh with
+  `FLS_REFRESH_HELPER_CONTRACT=1 pytest backend/tests/test_helper_contract.py`,
+  review the fixture diff, then run `helperContract.test.ts`; it says whether
+  the browser still reads the new output. A new case needs a producer in the
+  pytest and a playback in the vitest: each side fails on a fixture the other
+  does not cover. Both suites read these files by path, so run both after
+  moving them.
 
 ## Backend tests on Linux CI
 

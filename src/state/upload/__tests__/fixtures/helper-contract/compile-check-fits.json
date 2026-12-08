@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "body": {
+    "ok": true,
+    "overflow": false,
+    "busy": false,
+    "cancelled": false,
+    "engine": "fbuild",
+    "target": "esp32:esp32:esp32s3",
+    "flash": {
+      "usedBytes": 304230,
+      "limitBytes": 3145728,
+      "percent": 9
+    },
+    "ram": {
+      "usedBytes": 21914,
+      "limitBytes": 327680,
+      "percent": 7
+    },
+    "error": null,
+    "log": null
+  }
+}

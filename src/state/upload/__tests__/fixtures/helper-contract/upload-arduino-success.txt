@@ -1,0 +1,21 @@
+
+=== Sketch · compile ===
+$ <command>
+Compiling sketch...
+Sketch uses 3712 bytes (11%) of program storage space. Maximum is 32256 bytes.
+Global variables use 104 bytes (5%) of dynamic memory, leaving 1944 bytes for local variables. Maximum is 2048 bytes.
+[Sketch · compile exit code: 0 · 1.0s]
+  [size] flash 11% · ram 5%
+  [compiled] firmware ready for upload
+
+=== Sketch · upload ===
+$ <command>
+avrdude: AVR device initialized and ready to accept instructions
+avrdude: writing flash (3712 bytes):
+Writing | ################################################## | 100% 0.62s
+avrdude: 3712 bytes of flash written
+avrdude done.  Thank you.
+[Sketch · upload exit code: 0 · 1.0s]
+  [time] total 1.0s
+
+Upload complete.

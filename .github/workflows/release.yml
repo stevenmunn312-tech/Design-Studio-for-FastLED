@@ -1,0 +1,186 @@
+name: Release
+
+# Builds a version tag's packages and drafts its GitHub release, but only for a
+# tag on main whose exact commit passed CI and whose version matches
+# package.json. Every package's SHA-256 goes into SHA256SUMS.txt, kept as a run
+# artifact and attached to the draft; the Store MSIX is recorded there too.
+# See docs/release/versioning-and-releases.md#release-workflow.
+#
+# Pushing a vX.Y.Z tag runs the whole flow. By hand (Actions > Release > Run
+# workflow, from main) it checks an existing tag: gate-only runs the checks,
+# build also packages and records checksums, draft-release is the full flow.
+#
+# Nothing here publishes a release, edits or deletes an existing one, or
+# creates, moves or deletes a tag. The draft is published by hand.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag (vX.Y.Z)
+        required: true
+        type: string
+      mode:
+        description: gate-only checks; build also packages and records checksums; draft-release also drafts the release
+        required: true
+        default: gate-only
+        type: choice
+        options:
+          - gate-only
+          - build
+          - draft-release
+
+permissions: {}
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate ${{ inputs.tag || github.ref_name }}
+    runs-on: ubuntu-latest
+    # Long enough to wait for the CI run on a commit pushed with its tag.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.gate.outputs.tag }}
+      mode: ${{ steps.gate.outputs.mode }}
+      sha: ${{ steps.gate.outputs.sha }}
+      version: ${{ steps.gate.outputs.version }}
+      ci_run_url: ${{ steps.gate.outputs.ci_run_url }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      # Refuses unless the tag is vX.Y.Z, package.json agrees, the commit is
+      # on main and its newest ci.yml run (push or by hand) concluded success.
+      # Waits while that run is still going.
+      - name: Check the tag
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          RELEASE_MODE: ${{ inputs.mode || 'draft-release' }}
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: python3 scripts/release/release_gate.py gate --tag "$RELEASE_TAG" --mode "$RELEASE_MODE"
+
+  # The Desktop Packages workflow, on the gated commit, for every platform.
+  packages:
+    name: Packages
+    needs: gate
+    if: ${{ needs.gate.outputs.mode != 'gate-only' }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/desktop-packages.yml
+    with:
+      package_scope: all
+      ref: ${{ needs.gate.outputs.sha }}
+
+  checksums:
+    name: Record checksums
+    needs: [gate, packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      - name: Download the archives
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: design-studio-for-fastled-*
+          merge-multiple: true
+          path: dist
+
+      - name: Download the Store MSIX
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: msix-store-upload-windows-x86_64
+          path: dist
+
+      # Every expected package, each checked against the hash its build job
+      # wrote, into one sha256sum-format file.
+      - name: Write SHA256SUMS.txt
+        env:
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+        run: python3 scripts/release/release_gate.py checksums --dist dist --version "$RELEASE_VERSION" --out SHA256SUMS.txt
+
+      - name: Upload SHA256SUMS.txt
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-checksums-${{ needs.gate.outputs.tag }}
+          path: SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
+
+  draft-release:
+    name: Draft GitHub release
+    needs: [gate, checksums]
+    if: ${{ needs.gate.outputs.mode == 'draft-release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The only job that can write: creating the draft release needs it.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      - name: Download the archives
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: design-studio-for-fastled-*
+          merge-multiple: true
+          path: dist
+
+      - name: Download SHA256SUMS.txt
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: release-checksums-${{ needs.gate.outputs.tag }}
+          path: .
+
+      # Refuses if the tag moved during the build or a release for it appeared,
+      # or if an archive does not match SHA256SUMS.txt.
+      - name: Check again and write the notes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.gate.outputs.tag }}
+          RELEASE_SHA: ${{ needs.gate.outputs.sha }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          CI_RUN_URL: ${{ needs.gate.outputs.ci_run_url }}
+        run: >-
+          python3 scripts/release/release_gate.py draft-prep
+          --tag "$RELEASE_TAG" --sha "$RELEASE_SHA" --version "$RELEASE_VERSION"
+          --dist dist --sums SHA256SUMS.txt --ci-run-url "$CI_RUN_URL"
+          --assets-out assets.txt --notes-out notes.md
+
+      # A draft only, on the existing tag (--verify-tag stops gh creating one).
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.gate.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          mapfile -t assets < assets.txt
+          gh release create "$RELEASE_TAG" --draft --verify-tag \
+            --title "Design Studio for FastLED $RELEASE_VERSION" \
+            --notes-file notes.md \
+            "${assets[@]}" SHA256SUMS.txt

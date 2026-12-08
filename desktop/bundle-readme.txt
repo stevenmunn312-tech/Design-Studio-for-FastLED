@@ -29,7 +29,8 @@ The Studio's own window keeps its settings apart from your everyday browser,
 so web links you open from it arrive in a browser window that is not signed in
 to your accounts.
 
-Node.js and Python are included and do not need to be installed separately.
+Python and the helper service are included and do not need to be installed
+separately.
 The first firmware compile may still download board toolchains and can take
 several minutes. Project files and saved patterns are stored in
 Documents\Design Studio for FastLED (Documents/Design Studio for FastLED on

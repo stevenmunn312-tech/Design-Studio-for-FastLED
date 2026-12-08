@@ -1,0 +1,5 @@
+=== Writing to <tmp>/card (2 file(s)) ===
+  -> /music/Song.mp3 (64 bytes)
+  -> /shows/Song.show (16 bytes)
+
+Card written — 2 file(s) copied, 0 already present.

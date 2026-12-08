@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 408 408" width="408" height="408" role="img" aria-label="Evaluated output from the Touch Button example graph">
 <rect width="408" height="408" rx="10" fill="#0d0f12"/>
-<use href="#lamp-13.00x13.00" x="197.50" y="33.50" fill="rgb(157,55,3)"/>
-<use href="#lamp-13.00x13.00" x="260.26" y="45.98" fill="rgb(202,75,5)"/>
-<use href="#lamp-13.00x13.00" x="313.47" y="81.53" fill="rgb(221,85,6)"/>
-<use href="#lamp-13.00x13.00" x="349.02" y="134.74" fill="rgb(239,93,7)"/>
-<use href="#lamp-13.00x13.00" x="361.50" y="197.50" fill="rgb(172,62,4)"/>
-<use href="#lamp-13.00x13.00" x="349.02" y="260.26" fill="rgb(234,91,7)"/>
-<use href="#lamp-13.00x13.00" x="313.47" y="313.47" fill="rgb(163,58,3)"/>
-<use href="#lamp-13.00x13.00" x="260.26" y="349.02" fill="rgb(162,58,3)"/>
-<use href="#lamp-13.00x13.00" x="197.50" y="361.50" fill="rgb(201,75,5)"/>
-<use href="#lamp-13.00x13.00" x="134.74" y="349.02" fill="rgb(191,70,5)"/>
-<use href="#lamp-13.00x13.00" x="81.53" y="313.47" fill="rgb(141,49,3)"/>
-<use href="#lamp-13.00x13.00" x="45.98" y="260.26" fill="rgb(247,97,7)"/>
-<use href="#lamp-13.00x13.00" x="33.50" y="197.50" fill="rgb(171,61,4)"/>
-<use href="#lamp-13.00x13.00" x="45.98" y="134.74" fill="rgb(192,71,5)"/>
-<use href="#lamp-13.00x13.00" x="81.53" y="81.53" fill="rgb(208,78,5)"/>
-<use href="#lamp-13.00x13.00" x="134.74" y="45.98" fill="rgb(224,86,6)"/>
+<use href="#lamp-13.00x13.00" x="197.50" y="33.50" fill="rgb(88,9,0)"/>
+<use href="#lamp-13.00x13.00" x="260.26" y="45.98" fill="rgb(153,17,0)"/>
+<use href="#lamp-13.00x13.00" x="313.47" y="81.53" fill="rgb(186,23,0)"/>
+<use href="#lamp-13.00x13.00" x="349.02" y="134.74" fill="rgb(221,28,0)"/>
+<use href="#lamp-13.00x13.00" x="361.50" y="197.50" fill="rgb(107,11,0)"/>
+<use href="#lamp-13.00x13.00" x="349.02" y="260.26" fill="rgb(211,26,0)"/>
+<use href="#lamp-13.00x13.00" x="313.47" y="313.47" fill="rgb(95,10,0)"/>
+<use href="#lamp-13.00x13.00" x="260.26" y="349.02" fill="rgb(94,10,0)"/>
+<use href="#lamp-13.00x13.00" x="197.50" y="361.50" fill="rgb(151,17,0)"/>
+<use href="#lamp-13.00x13.00" x="134.74" y="349.02" fill="rgb(135,15,0)"/>
+<use href="#lamp-13.00x13.00" x="81.53" y="313.47" fill="rgb(69,7,0)"/>
+<use href="#lamp-13.00x13.00" x="45.98" y="260.26" fill="rgb(238,30,0)"/>
+<use href="#lamp-13.00x13.00" x="33.50" y="197.50" fill="rgb(106,11,0)"/>
+<use href="#lamp-13.00x13.00" x="45.98" y="134.74" fill="rgb(137,15,0)"/>
+<use href="#lamp-13.00x13.00" x="81.53" y="81.53" fill="rgb(163,19,0)"/>
+<use href="#lamp-13.00x13.00" x="134.74" y="45.98" fill="rgb(192,23,0)"/>
 <defs><g id="lamp-13.00x13.00"><rect x="-5.20" y="-2.86" width="23.40" height="18.72" rx="9.36" fill-opacity="0.34"/><rect width="13.00" height="13.00" rx="2.86"/></g></defs>
 </svg>

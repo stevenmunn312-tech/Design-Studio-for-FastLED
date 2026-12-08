@@ -37,10 +37,19 @@ else
   fail "Node.js 20.19+, 22.13+, or 24+ is required (you have $(node --version)). Node 21 and 23 are not supported. Update at https://nodejs.org, then run this again."
 fi
 
-# ---- App dependencies (first run only) ------------------------------------
+# ---- App dependencies (first run, and after an update changes them) -------
+# The stamp is the lockfile the last install used; a pulled update that
+# changes package-lock.json no longer starts on the old packages.
+install_reason=""
 if [ ! -d node_modules ]; then
-  say 'First run: installing app dependencies — this can take a few minutes...'
+  install_reason='First run: installing'
+elif ! cmp -s package-lock.json node_modules/.fls-installed-lock; then
+  install_reason="The app's dependencies changed: updating"
+fi
+if [ -n "$install_reason" ]; then
+  say "$install_reason app dependencies — this can take a few minutes..."
   npm ci || npm install || fail 'Dependency install failed — check the log above (is your internet connection up?).'
+  cp package-lock.json node_modules/.fls-installed-lock
 fi
 
 # ---- Python upload helper (optional: only needed to flash a board) --------

@@ -31,7 +31,7 @@
 <use href="#lamp-12.00x12.00" x="282.00" y="42.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="306.00" y="42.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="330.00" y="42.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="354.00" y="42.00" fill="rgb(33,28,0)"/>
+<use href="#lamp-12.00x12.00" x="354.00" y="42.00" fill="rgb(3,2,0)"/>
 <use href="#lamp-12.00x12.00" x="378.00" y="42.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="18.00" y="66.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="42.00" y="66.00" fill="rgb(0,0,0)"/>
@@ -46,9 +46,9 @@
 <use href="#lamp-12.00x12.00" x="258.00" y="66.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="282.00" y="66.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="306.00" y="66.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="330.00" y="66.00" fill="rgb(65,55,0)"/>
-<use href="#lamp-12.00x12.00" x="354.00" y="66.00" fill="rgb(186,157,1)"/>
-<use href="#lamp-12.00x12.00" x="378.00" y="66.00" fill="rgb(65,55,0)"/>
+<use href="#lamp-12.00x12.00" x="330.00" y="66.00" fill="rgb(13,9,0)"/>
+<use href="#lamp-12.00x12.00" x="354.00" y="66.00" fill="rgb(127,88,0)"/>
+<use href="#lamp-12.00x12.00" x="378.00" y="66.00" fill="rgb(13,9,0)"/>
 <use href="#lamp-12.00x12.00" x="18.00" y="90.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="42.00" y="90.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="66.00" y="90.00" fill="rgb(0,0,0)"/>
@@ -63,7 +63,7 @@
 <use href="#lamp-12.00x12.00" x="282.00" y="90.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="306.00" y="90.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="330.00" y="90.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="354.00" y="90.00" fill="rgb(33,28,0)"/>
+<use href="#lamp-12.00x12.00" x="354.00" y="90.00" fill="rgb(3,2,0)"/>
 <use href="#lamp-12.00x12.00" x="378.00" y="90.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="18.00" y="114.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="42.00" y="114.00" fill="rgb(0,0,0)"/>
@@ -94,7 +94,7 @@
 <use href="#lamp-12.00x12.00" x="258.00" y="138.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="282.00" y="138.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="306.00" y="138.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="330.00" y="138.00" fill="rgb(0,34,22)"/>
+<use href="#lamp-12.00x12.00" x="330.00" y="138.00" fill="rgb(0,3,1)"/>
 <use href="#lamp-12.00x12.00" x="354.00" y="138.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="378.00" y="138.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="18.00" y="162.00" fill="rgb(0,0,0)"/>
@@ -109,9 +109,9 @@
 <use href="#lamp-12.00x12.00" x="234.00" y="162.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="258.00" y="162.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="282.00" y="162.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="306.00" y="162.00" fill="rgb(0,67,43)"/>
-<use href="#lamp-12.00x12.00" x="330.00" y="162.00" fill="rgb(0,191,124)"/>
-<use href="#lamp-12.00x12.00" x="354.00" y="162.00" fill="rgb(0,67,43)"/>
+<use href="#lamp-12.00x12.00" x="306.00" y="162.00" fill="rgb(0,13,5)"/>
+<use href="#lamp-12.00x12.00" x="330.00" y="162.00" fill="rgb(0,135,52)"/>
+<use href="#lamp-12.00x12.00" x="354.00" y="162.00" fill="rgb(0,13,5)"/>
 <use href="#lamp-12.00x12.00" x="378.00" y="162.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="18.00" y="186.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="42.00" y="186.00" fill="rgb(0,0,0)"/>
@@ -126,7 +126,7 @@
 <use href="#lamp-12.00x12.00" x="258.00" y="186.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="282.00" y="186.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="306.00" y="186.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="330.00" y="186.00" fill="rgb(0,34,22)"/>
+<use href="#lamp-12.00x12.00" x="330.00" y="186.00" fill="rgb(0,3,1)"/>
 <use href="#lamp-12.00x12.00" x="354.00" y="186.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="378.00" y="186.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="18.00" y="210.00" fill="rgb(0,0,0)"/>
@@ -152,7 +152,7 @@
 <use href="#lamp-12.00x12.00" x="114.00" y="234.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="138.00" y="234.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="162.00" y="234.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="186.00" y="234.00" fill="rgb(0,21,29)"/>
+<use href="#lamp-12.00x12.00" x="186.00" y="234.00" fill="rgb(0,1,2)"/>
 <use href="#lamp-12.00x12.00" x="210.00" y="234.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="234.00" y="234.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="258.00" y="234.00" fill="rgb(0,0,0)"/>
@@ -167,9 +167,9 @@
 <use href="#lamp-12.00x12.00" x="90.00" y="258.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="114.00" y="258.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="138.00" y="258.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="162.00" y="258.00" fill="rgb(0,41,56)"/>
-<use href="#lamp-12.00x12.00" x="186.00" y="258.00" fill="rgb(0,116,161)"/>
-<use href="#lamp-12.00x12.00" x="210.00" y="258.00" fill="rgb(0,41,56)"/>
+<use href="#lamp-12.00x12.00" x="162.00" y="258.00" fill="rgb(0,5,9)"/>
+<use href="#lamp-12.00x12.00" x="186.00" y="258.00" fill="rgb(0,45,93)"/>
+<use href="#lamp-12.00x12.00" x="210.00" y="258.00" fill="rgb(0,5,9)"/>
 <use href="#lamp-12.00x12.00" x="234.00" y="258.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="258.00" y="258.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="282.00" y="258.00" fill="rgb(0,0,0)"/>
@@ -184,7 +184,7 @@
 <use href="#lamp-12.00x12.00" x="114.00" y="282.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="138.00" y="282.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="162.00" y="282.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="186.00" y="282.00" fill="rgb(0,21,29)"/>
+<use href="#lamp-12.00x12.00" x="186.00" y="282.00" fill="rgb(0,1,2)"/>
 <use href="#lamp-12.00x12.00" x="210.00" y="282.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="234.00" y="282.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="258.00" y="282.00" fill="rgb(0,0,0)"/>
@@ -214,7 +214,7 @@
 <use href="#lamp-12.00x12.00" x="66.00" y="330.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="90.00" y="330.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="114.00" y="330.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="138.00" y="330.00" fill="rgb(7,6,23)"/>
+<use href="#lamp-12.00x12.00" x="138.00" y="330.00" fill="rgb(0,0,1)"/>
 <use href="#lamp-12.00x12.00" x="162.00" y="330.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="186.00" y="330.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="210.00" y="330.00" fill="rgb(0,0,0)"/>
@@ -229,9 +229,9 @@
 <use href="#lamp-12.00x12.00" x="42.00" y="354.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="66.00" y="354.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="90.00" y="354.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="114.00" y="354.00" fill="rgb(14,11,45)"/>
-<use href="#lamp-12.00x12.00" x="138.00" y="354.00" fill="rgb(40,32,128)"/>
-<use href="#lamp-12.00x12.00" x="162.00" y="354.00" fill="rgb(14,11,45)"/>
+<use href="#lamp-12.00x12.00" x="114.00" y="354.00" fill="rgb(0,0,6)"/>
+<use href="#lamp-12.00x12.00" x="138.00" y="354.00" fill="rgb(4,3,56)"/>
+<use href="#lamp-12.00x12.00" x="162.00" y="354.00" fill="rgb(0,0,6)"/>
 <use href="#lamp-12.00x12.00" x="186.00" y="354.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="210.00" y="354.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="234.00" y="354.00" fill="rgb(0,0,0)"/>
@@ -246,7 +246,7 @@
 <use href="#lamp-12.00x12.00" x="66.00" y="378.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="90.00" y="378.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="114.00" y="378.00" fill="rgb(0,0,0)"/>
-<use href="#lamp-12.00x12.00" x="138.00" y="378.00" fill="rgb(7,6,23)"/>
+<use href="#lamp-12.00x12.00" x="138.00" y="378.00" fill="rgb(0,0,1)"/>
 <use href="#lamp-12.00x12.00" x="162.00" y="378.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="186.00" y="378.00" fill="rgb(0,0,0)"/>
 <use href="#lamp-12.00x12.00" x="210.00" y="378.00" fill="rgb(0,0,0)"/>

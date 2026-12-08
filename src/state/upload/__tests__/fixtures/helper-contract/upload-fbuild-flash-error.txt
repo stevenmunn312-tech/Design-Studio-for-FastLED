@@ -1,0 +1,24 @@
+
+=== Sketch · compile ===
+$ <command>
+Building environment for esp32s3
+Compiling src/main.cpp
+Linking firmware.elf
+Flash: 297.10KB / 3.00MB (9.4%)
+RAM:   21.40KB / 320.00KB (6.7%)
+build succeeded in 41.2s
+[Sketch · compile exit code: 0 · 1.0s]
+  [size] flash 9% · ram 6%
+  [compiled] firmware ready for upload
+  [deploy] esptool esptool
+
+=== Sketch · upload ===
+$ <command>
+esptool v5.1.0
+Serial port COM7:
+Connecting......................................
+A fatal error occurred: Failed to connect to ESP32-S3: No serial data received.
+[Sketch · upload exit code: 2 · 1.0s]
+  [time] total 1.0s
+
+*** UPLOAD FAILED (exit code 2) *** The sketch compiled, but flashing failed. If it couldn't connect, put the board in download mode (hold BOOT, tap RST) and retry.

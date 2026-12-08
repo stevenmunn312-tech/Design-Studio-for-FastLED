@@ -1,0 +1,3 @@
+=== Writing to <tmp>/card (1 file(s)) ===
+
+[error] refusing to write '/firmware/x.bin' — expected /music/…, /shows/… or /video/…

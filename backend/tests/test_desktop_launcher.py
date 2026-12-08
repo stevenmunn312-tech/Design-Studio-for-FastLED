@@ -373,3 +373,58 @@ def test_a_log_that_cannot_be_moved_is_added_to_not_erased(monkeypatch, tmp_path
     print("next run")
     sys.stdout.close()
     assert log.read_text(encoding="utf-8") == "the failed run\nnext run\n"
+
+
+def test_a_second_launch_of_another_version_is_refused_not_focused(monkeypatch):
+    errors: list[str] = []
+    focused: list[int] = []
+    monkeypatch.setattr(launcher, "_running_desktop_version", lambda port: "9.9.9")
+    monkeypatch.setattr(launcher, "app_version", lambda: "1.1.0")
+    monkeypatch.setattr(launcher, "_report_error", errors.append)
+    monkeypatch.setattr(launcher, "_focus_running_window", lambda port: focused.append(port) or True)
+
+    assert launcher.main() == 2
+    assert focused == []
+    assert "9.9.9 is already running" in errors[0] and "1.1.0" in errors[0]
+
+
+def test_a_second_launch_of_the_same_version_focuses_the_first(monkeypatch):
+    focused: list[int] = []
+    monkeypatch.setattr(launcher, "_running_desktop_version", lambda port: "1.1.0")
+    monkeypatch.setattr(launcher, "app_version", lambda: "1.1.0")
+    monkeypatch.setattr(launcher, "_focus_running_window", lambda port: focused.append(port) or True)
+    monkeypatch.delenv("FLS_NO_BROWSER", raising=False)
+    monkeypatch.delenv("FLS_DESKTOP_PORT", raising=False)
+
+    assert launcher.main() == 0
+    assert focused == [launcher.DEFAULT_PORT]
+
+
+def test_the_helper_tells_the_page_it_serves_to_call_its_own_origin():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+    launcher.add_desktop_routes(app)
+    response = TestClient(app).get("/helper-origin.js")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/javascript")
+    assert response.headers["cache-control"] == "no-store"
+    assert response.text.strip() == "window.__FLS_HELPER_ORIGIN__ = location.origin;"
+
+
+def test_closing_mid_run_asks_and_an_idle_close_does_not():
+    asked: list[bool] = []
+
+    def ask(answer):
+        def asking():
+            asked.append(True)
+            return answer
+        return asking
+
+    assert launcher._allow_close(lambda: False, ask(False)) is True
+    assert asked == []
+    assert launcher._allow_close(lambda: True, ask(False)) is False
+    assert launcher._allow_close(lambda: True, ask(True)) is True
+    assert asked == [True, True]

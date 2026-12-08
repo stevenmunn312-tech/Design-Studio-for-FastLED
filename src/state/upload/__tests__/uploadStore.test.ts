@@ -583,6 +583,37 @@ describe('uploadStore', () => {
     expect(useUploadStore.getState().busy).toBe(false)
   })
 
+  it('asks before the page closes while a run is in progress, and only then', async () => {
+    const { useUploadStore, watchHelper } = await freshStores()
+    const stop = watchHelper()
+    // Let its first health check (mocked offline) settle before the helper is set.
+    await vi.waitFor(() => expect(mocks.checkBackend).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    useUploadStore.setState({
+      helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+      selectedFqbn: 'esp32:esp32:esp32s3',
+      selectedPort: 'COM7',
+    })
+    const closing = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    try {
+      expect(closing()).toBe(false)
+      let finish: (() => void) | undefined
+      mocks.uploadSketch.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve }))
+      const upload = useUploadStore.getState().runUpload('void loop() {}')
+      await vi.waitFor(() => expect(finish).toBeDefined())
+      expect(closing()).toBe(true)
+      finish?.()
+      await upload
+      expect(closing()).toBe(false)
+    } finally {
+      stop()
+    }
+  })
+
   describe('an upload is Done only when the helper says it finished', () => {
     async function readyUpload() {
       const { useUploadStore } = await freshStores()

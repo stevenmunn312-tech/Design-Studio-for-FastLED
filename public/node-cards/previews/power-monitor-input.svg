@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 564 42" width="564" height="42" role="img" aria-label="Evaluated output from the Power Monitor example graph">
 <rect width="564" height="42" rx="10" fill="#0d0f12"/>
 <defs><g id="lamp-9.00x9.00"><rect x="-3.60" y="-1.98" width="16.20" height="12.96" rx="6.48" fill-opacity="0.34"/><rect width="9.00" height="9.00" rx="1.98"/></g></defs>
-<use href="#lamp-9.00x9.00" x="16.50" y="16.50" fill="rgb(9,0,1)"/>
-<use href="#lamp-9.00x9.00" x="34.50" y="16.50" fill="rgb(27,1,4)"/>
-<use href="#lamp-9.00x9.00" x="52.50" y="16.50" fill="rgb(44,2,6)"/>
-<use href="#lamp-9.00x9.00" x="70.50" y="16.50" fill="rgb(62,2,9)"/>
-<use href="#lamp-9.00x9.00" x="88.50" y="16.50" fill="rgb(79,3,11)"/>
-<use href="#lamp-9.00x9.00" x="106.50" y="16.50" fill="rgb(97,4,14)"/>
+<use href="#lamp-9.00x9.00" x="16.50" y="16.50" fill="rgb(0,0,0)"/>
+<use href="#lamp-9.00x9.00" x="34.50" y="16.50" fill="rgb(2,0,0)"/>
+<use href="#lamp-9.00x9.00" x="52.50" y="16.50" fill="rgb(5,0,0)"/>
+<use href="#lamp-9.00x9.00" x="70.50" y="16.50" fill="rgb(11,0,0)"/>
+<use href="#lamp-9.00x9.00" x="88.50" y="16.50" fill="rgb(20,0,0)"/>
+<use href="#lamp-9.00x9.00" x="106.50" y="16.50" fill="rgb(30,0,0)"/>
 <use href="#lamp-9.00x9.00" x="124.50" y="16.50" fill="rgb(0,0,0)"/>
 <use href="#lamp-9.00x9.00" x="142.50" y="16.50" fill="rgb(0,0,0)"/>
 <use href="#lamp-9.00x9.00" x="160.50" y="16.50" fill="rgb(0,0,0)"/>

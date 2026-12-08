@@ -37,9 +37,21 @@ over the network, and why.
   links.
 
 Uninstalling the Microsoft Store version removes its data folder; for the
-portable version, delete the folder yourself. The build cache in
-`.design-studio-for-fastled` is not removed by an uninstall; it holds only
-downloaded libraries and build output, and you can delete it at any time.
+portable version, delete the folder yourself. Some build files live outside
+that folder and are not removed by an uninstall. They hold only downloaded
+tools, libraries and build output, and you can delete them at any time:
+
+- `.design-studio-for-fastled` in your user folder (Windows): libraries and
+  build output.
+- `.fbuild` in your user folder: the fbuild engine's compilers and board
+  support packages.
+- The Arduino data folder (`Arduino15` in your local application data on
+  Windows, `~/Library/Arduino15` on macOS, `~/.arduino15` on Linux): boards
+  installed with the Arduino CLI engine. The Arduino IDE shares this folder,
+  so leave it if you use the IDE.
+- On Linux, the menu entry
+  `~/.local/share/applications/design-studio-for-fastled.desktop`.
+
 Either way, your projects in Documents remain until you delete them.
 
 ## Microphone
@@ -62,6 +74,13 @@ libraries named in `THIRD_PARTY_NOTICES.md`), Adafruit, PJRC,
 STMicroelectronics and the ESP8266 community (`arduino.esp8266.com`). These
 requests carry no information about you or your projects, but the servers
 receive your IP address and handle it under their own privacy policies.
+
+**Parts library.** The Hardware tab fetches the list of buildable parts,
+with their pictures and pin details, from `parts.designstudioforfastled.com`
+once each session, and checks its signature before using it. The request
+carries no information about you or your projects; the server receives your
+IP address. If it cannot be reached, the parts already on your computer are
+used.
 
 **Internet radio.** This applies only if you use the Music Player's Internet
 Radio source. Searching for stations sends the words you type to the open

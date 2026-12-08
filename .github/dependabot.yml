@@ -1,0 +1,37 @@
+# Security fixes only (decided 2026-12-08, review item L11).
+#
+# `open-pull-requests-limit: 0` turns off routine version-update pull requests;
+# Dependabot security updates still open, grouped into one pull request per
+# ecosystem. Security updates also need "Dependabot security updates" switched
+# on under the repository's Settings > Code security.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      pip-security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      actions-security:
+        applies-to: security-updates
+        patterns: ['*']
