@@ -68,6 +68,28 @@ export function pushSnapshot(workspace: PersistedWorkspace, projectId: string): 
   return existing
 }
 
+/**
+ * Drop the oldest snapshot to free storage; false when there was none. The
+ * project list gives way to nothing: recovery snapshots take whatever room is
+ * left, so a project list that grows has to take it back from them.
+ */
+export function dropOldestSnapshot(): boolean {
+  const existing = loadAllSnapshots()
+  if (existing.length === 0) {
+    clearSnapshots()
+    return false
+  }
+  const kept = existing.slice(0, -1)
+  try {
+    if (kept.length === 0) localStorage.removeItem(SNAPSHOT_KEY)
+    else localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(kept))
+  } catch {
+    // Shorter than what is stored, so this only fails with storage gone.
+    clearSnapshots()
+  }
+  return true
+}
+
 export function clearSnapshots() {
   try { localStorage.removeItem(SNAPSHOT_KEY) } catch { /* ignore */ }
 }

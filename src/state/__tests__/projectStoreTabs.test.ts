@@ -101,7 +101,7 @@ describe('project saves across tabs', () => {
     }
   })
 
-  it('clears the recovery snapshots to make room when storage is full, and says so', async () => {
+  it('drops the recovery snapshots to make room when storage is full, and says so', async () => {
     const { useProjectStore } = await freshStore()
     const { useUiStore } = await import('../uiStore')
     const { pushSnapshot, loadSnapshots } = await import('../snapshotHistory')
@@ -122,7 +122,36 @@ describe('project saves across tabs', () => {
     expect(loadSnapshots('x')).toEqual([])
     const stored = JSON.parse(localStorage.getItem(LIST_KEY) ?? '{}') as { projects: SavedProject[] }
     expect(stored.projects[0].workspace.nodes.map((entry) => entry.id)).toEqual(['m', 'n'])
-    expect(useUiStore.getState().statusText).toContain('cleared the recovery snapshots')
+    expect(useUiStore.getState().statusText).toContain('dropped the oldest recovery snapshots')
+  })
+
+  // 2026-12-08: snapshots refill the room the list leaves, so near the limit
+  // every snapshot tick was followed by the message and an empty Recover.
+  it('drops only the oldest snapshots it must, and says so once a session', async () => {
+    const { useProjectStore } = await freshStore()
+    const { useUiStore } = await import('../uiStore')
+    const { pushSnapshot, loadSnapshots } = await import('../snapshotHistory')
+    useProjectStore.getState().createProject('Mine', workspace(['m']))
+    for (const id of ['old', 'mid', 'new']) pushSnapshot(workspace([id]), 'x')
+    const setItem = Storage.prototype.setItem
+    // Room for the list beside two snapshots, not three.
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === LIST_KEY && loadSnapshots('x').length > 2) throw new DOMException('quota', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+    try {
+      useProjectStore.getState().saveCurrentWorkspace(workspace(['m', 'n']))
+      expect(loadSnapshots('x').map((entry) => entry.workspace.nodes[0].id)).toEqual(['new', 'mid'])
+      expect(useUiStore.getState().statusText).toContain('dropped the oldest recovery snapshots')
+
+      useUiStore.getState().setStatus('Ready', 'idle')
+      pushSnapshot(workspace(['newer']), 'x')
+      useProjectStore.getState().saveCurrentWorkspace(workspace(['m', 'n', 'o']))
+      expect(loadSnapshots('x').map((entry) => entry.workspace.nodes[0].id)).toEqual(['newer', 'new'])
+      expect(useUiStore.getState().statusText).toBe('Ready')
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('says so when the list still does not fit', async () => {

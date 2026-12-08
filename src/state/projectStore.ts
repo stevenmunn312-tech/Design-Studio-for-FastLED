@@ -4,7 +4,7 @@ import type { PersistedWorkspace } from './workspacePersistence'
 import { blankWorkspace, cloneWorkspace, ownedWorkspace } from './workspacePersistence'
 import { useUiStore } from './uiStore'
 import { readableSaves } from './saveFormat'
-import { clearSnapshots } from './snapshotHistory'
+import { dropOldestSnapshot } from './snapshotHistory'
 import { sanitizeProject } from '../utils/projectFileIO'
 import {
   normalizeProjectUploadTargets,
@@ -706,15 +706,18 @@ function writeProjects(state: PersistedState): boolean {
 }
 
 let lastStorageFullWarningMs = 0
+let snapshotsDroppedSaid = false
 
 function persist(state: PersistedState) {
   if (writeProjects(state)) return
   // Storage is full. The recovery snapshots (up to five whole workspaces) are
-  // the one large thing kept there that projects can do without.
-  clearSnapshots()
-  if (writeProjects(state)) {
-    useUiStore.getState().setStatus('Browser storage was full: cleared the recovery snapshots to keep saving projects.', 'info')
-    return
+  // the one large thing kept there that projects can do without; they give
+  // way oldest first, so Recover keeps what still fits.
+  while (dropOldestSnapshot()) {
+    if (writeProjects(state)) {
+      saySnapshotsDropped()
+      return
+    }
   }
   // Keep the in-memory copy, and say so: until now this failed in silence.
   // Not while the helper keeps the files: then the work is on disk, and a
@@ -725,6 +728,17 @@ function persist(state: PersistedState) {
     'Browser storage is full, so this browser’s copy of your projects is out of date. Keep the upload helper running, or save the project to a file, so nothing is lost.',
     'error',
   )
+}
+
+/**
+ * Once a session, and not while the helper keeps the files. Snapshots fill
+ * whatever room the list leaves, so near the limit every snapshot tick is
+ * followed by this; on 2026-12-08 the desktop app said it every few minutes.
+ */
+function saySnapshotsDropped() {
+  if (helperHoldsProjects || snapshotsDroppedSaid) return
+  snapshotsDroppedSaid = true
+  useUiStore.getState().setStatus('Browser storage is full: dropped the oldest recovery snapshots to keep saving projects.', 'info')
 }
 
 /**
