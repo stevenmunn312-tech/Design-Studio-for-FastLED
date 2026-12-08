@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import type { SongAnalysis, ShowFile, SongSection } from '../../types/showFile'
-import { generateShow } from '../../codegen/performanceGenerator'
+import { generateShow, performanceOptionsFromProperties } from '../../codegen/performanceGenerator'
 import { alignSectionsToMusic, songGrid } from '../../audio/songStructure'
 import type { PerformanceOptions } from '../../codegen/performanceGenerator'
-import { useGraphStore } from '../graphStore'
+import { useGraphStore, rootGraphEdges, rootGraphNodes, type StudioNode } from '../graphStore'
 import { useUiStore } from '../uiStore'
 import { wiredPatternCollection, wiredTransitionStyles } from '../patterns/patternCollectionWiring'
 import {
@@ -32,8 +32,25 @@ function eventKey(event: ShowFile['events'][number]): string {
 }
 
 function wiredProfiles() {
-  const { nodes, edges } = useGraphStore.getState()
-  return wiredPatternCollection(nodes, edges)
+  const state = useGraphStore.getState()
+  return wiredPatternCollection(rootGraphNodes(state), rootGraphEdges(state))
+}
+
+/** The project's Performance Generator, the one show the library feeds. It is
+ *  on the root graph, whichever graph is open. */
+function performanceGenerator(): StudioNode | undefined {
+  return rootGraphNodes(useGraphStore.getState()).find((n) => n.data.nodeType === 'PerformanceGenerator')
+}
+
+/**
+ * The options a show is generated with: the Performance Generator's own, read
+ * when the show is made, so a song analysed after a reload or after the knobs
+ * moved mid-queue still gets what the user chose. `fallback` (a caller's
+ * options) serves a library with no generator.
+ */
+function generationOptions(fallback: Partial<PerformanceOptions>): Partial<PerformanceOptions> {
+  const generator = performanceGenerator()
+  return generator ? performanceOptionsFromProperties(generator.data.properties ?? {}) : fallback
 }
 
 /**
@@ -56,7 +73,7 @@ function freshShow(
 ): ShowFile {
   const profiles = wiredProfiles()
   const source = sections && sections.length > 0 ? { ...analysis, sections } : analysis
-  return generateShow(source, options, profiles.ids, profiles.sectionTags, wiredTransitions(), {
+  return generateShow(source, generationOptions(options), profiles.ids, profiles.sectionTags, wiredTransitions(), {
     weights: profiles.weights,
     energy: profiles.energyTags,
   })
@@ -68,9 +85,9 @@ function freshShow(
  * live from the graph, same as `wiredCollection`.
  */
 function wiredTransitions(): string[] {
-  const { nodes, edges } = useGraphStore.getState()
-  const gen = nodes.find((n) => n.data.nodeType === 'PerformanceGenerator')
-  return gen ? wiredTransitionStyles(nodes, edges, gen.id) : []
+  const gen = performanceGenerator()
+  const state = useGraphStore.getState()
+  return gen ? wiredTransitionStyles(rootGraphNodes(state), rootGraphEdges(state), gen.id) : []
 }
 
 export interface MusicEntry {
@@ -93,10 +110,14 @@ interface MusicState {
   addFiles:       (files: File[], options?: Partial<PerformanceOptions>) => void
   /** Adds the bundled demo track under its one shared id, once per library. */
   addDemoTrack:   (track: Blob, options?: Partial<PerformanceOptions>) => void
+  /** Analyse every pending song. Shows take the Performance Generator's
+   *  options when there is one (`generationOptions`); `options` is the fallback. */
   analyzeAll:    (options?: Partial<PerformanceOptions>) => Promise<void>
   /** Re-queue every song whose analysis failed. */
   retryFailed:    (options?: Partial<PerformanceOptions>) => Promise<void>
+  /** Removes a song, stopping its analysis if it is the one running. */
   removeEntry:    (id: string) => void
+  /** Empties the library, stopping the analysis in flight. */
   clearAll:       () => void
   regenerateShow: (id: string, options?: Partial<PerformanceOptions>) => void
   /** Replace an entry's show with a hand-edited one and mark it edited. */
@@ -108,6 +129,17 @@ interface MusicState {
 
 /** Guards the analysis queue: one runner, however many drops. */
 let analyzing = false
+
+/** The song being analysed, so removing it or clearing the library stops the
+ *  work instead of letting it run on for a song nobody will see. */
+let inFlight: { id: string; controller: AbortController } | null = null
+
+/** Stop the analysis in flight, if `ids` is absent or names its song. */
+function cancelAnalysis(ids?: readonly string[]): void {
+  if (!inFlight || (ids && !ids.includes(inFlight.id))) return
+  inFlight.controller.abort()
+  inFlight = null
+}
 
 let restoreGeneration = 0
 
@@ -200,6 +232,8 @@ export const useMusicStore = create<MusicState>((set, get) => ({
             e.id === entry.id ? { ...e, status: 'analyzing', progress: 0 } : e
           ),
         }))
+        const controller = new AbortController()
+        inFlight = { id: entry.id, controller }
         try {
           const onProgress = (p: number) => set(s => ({
             entries: s.entries.map(e =>
@@ -207,7 +241,9 @@ export const useMusicStore = create<MusicState>((set, get) => ({
             ),
           }))
           const { analyzeSong } = await import('../../audio/songAnalyzer')
-          const analysis = await analyzeSong(entry.file, onProgress)
+          const analysis = await analyzeSong(entry.file, onProgress, controller.signal)
+          // Removed while it ran: the result belongs to no song.
+          if (controller.signal.aborted) continue
           const showStart = performance.now()
           const show = freshShow(analysis, options, undefined)
           recordPerfTask('musicShow', performance.now() - showStart)
@@ -217,6 +253,7 @@ export const useMusicStore = create<MusicState>((set, get) => ({
             ),
           }))
         } catch (err) {
+          if (controller.signal.aborted) continue
           // Left as 'error' rather than 'pending', so the loop moves on instead
           // of retrying the same unreadable file forever. Retrying is the
           // user's call.
@@ -225,6 +262,8 @@ export const useMusicStore = create<MusicState>((set, get) => ({
               e.id === entry.id ? { ...e, status: 'error', error: String(err) } : e
             ),
           }))
+        } finally {
+          if (inFlight?.controller === controller) inFlight = null
         }
       }
     } finally {
@@ -242,10 +281,15 @@ export const useMusicStore = create<MusicState>((set, get) => ({
     await get().analyzeAll(options)
   },
 
-  removeEntry: (id) =>
-    set(s => ({ entries: s.entries.filter(e => e.id !== id) })),
+  removeEntry: (id) => {
+    cancelAnalysis([id])
+    set(s => ({ entries: s.entries.filter(e => e.id !== id) }))
+  },
 
-  clearAll: () => set({ entries: [] }),
+  clearAll: () => {
+    cancelAnalysis()
+    set({ entries: [] })
+  },
 
   regenerateShow: (id, options = {}) => {
     const entry = get().entries.find(e => e.id === id)
@@ -311,7 +355,8 @@ registerMusicLibraryPersistence(
     const generation = ++restoreGeneration
     // Clear the previous project's library immediately; the resolved tracks
     // replace it together so a slower older restore cannot leak across a
-    // rapid pair of project switches.
+    // rapid pair of project switches. The previous project's analysis stops.
+    cancelAnalysis()
     useMusicStore.setState({ entries: [] })
     const restored = await Promise.all(persisted.map(async (entry): Promise<MusicEntry> => {
       const blob = await loadMusicFile(entry.id)

@@ -237,45 +237,55 @@ are S, M or L. Sections run from most to least harmful.
 
 **G. Shows, players and live performance**
 
-- [ ] **G1 · SD-player show clock moves once a second (S/M, seen, needs a
+- [x] **G1 · SD-player show clock moves once a second (S/M, seen, needs a
   bench check).** `posMs = audio.getAudioCurrentTime() * 1000`
   (`src/codegen/playerSketchGenerator.ts:2963`); in the pinned ESP32-audioI2S
   3.0.12 that call returns whole seconds, refreshed every 500 ms. Events,
   transitions, ramps and pattern motion step on the second. Keep a `millis()`
   song clock as the Bluetooth and radio players do
   (`bluetoothSinkCpp.ts:117`, `internetRadioCpp.ts:644`).
-- [ ] **G2 · The Performance SD player always replays one song (S/M, seen).**
+- [x] **G2 · The Performance SD player always replays one song (S/M, seen).**
   `buildShowPayload` compiles `PREFERRED_TRACK = done[0]`
   (`src/utils/showUpload.ts:424`); the show-file `startPlayback()`
   (`playerSketchGenerator.ts:2563-2620`) never reads `genericTrackIndex`, and
   the end-of-track advance (`:2946`) is emitted for the generic player only.
-- [ ] **G3 · Songs analysed after a reload get default Performance Generator
+- [x] **G3 · Songs analysed after a reload get default Performance Generator
   options (S).** `musicStore.ts:336` calls `analyzeAll()` with no options and
   `freshShow` uses `DEFAULT_OPTIONS` (`performanceGenerator.ts:413`).
-- [ ] **G4 · Live preview corrupts a Performance bake (S/M).** `bakePreview`
+- [x] **G4 · Live preview corrupts a Performance bake (S/M).** `bakePreview`
   (`PerformanceGeneratorBody.tsx:196-209`) and LEDPreview's `renderShowFrame`
   share `entrySlots`, motion clock and pattern state. Give `renderShowFrame`
   a per-caller context and skip the live render while a bake runs.
-- [ ] **G5 · Show preview ignores each pattern's Restart/Resume setting (S).**
+- [x] **G5 · Show preview ignores each pattern's Restart/Resume setting (S).**
   Neither caller passes `entry` to `renderShowFrame`
   (`showPlaybackSignal.ts:34`, `PerformanceGeneratorBody.tsx:204`); firmware
   honours it and rebases only stateful Restart patterns (`entryReset.ts:134`).
-- [ ] **G6 · Show beat flash decays per loop pass on the device (S).**
+- [x] **G6 · Show beat flash decays per loop pass on the device (S).**
   `playerSketchGenerator.ts:2365`, `:3097` against `showPreview.ts:183-195`.
   Same family as C7.
-- [ ] **G7 · Deck MIDI and key bindings re-fire actions (S, seen).**
+- [x] **G7 · Deck MIDI and key bindings re-fire actions (S, seen).**
   `applyMidiEventToBindings`
   (`src/state/player/performanceDeckActions.ts:62-76`) fires on every message,
   so a sustain pedal toggles Panic on press and off on release; the key path
   (`src/App.tsx:688-695`) ignores `e.repeat`. Fire actions on the rising edge
   and hold pins while Panic is on.
-- [ ] **G8 · Song analysis rides in every autosave and snapshot (M).**
+- [x] **G8 · Song analysis rides in every autosave and snapshot (M).**
   `captureWorkspace` stores the full `analysis` and `show`
   (`workspacePersistence.ts:91`), about 1 MB per two-minute song, with the
   spectrum twice. Feeds A4; move the analysis beside the audio in IndexedDB.
-- [ ] **G9 · Song analysis falls back to the main thread on any worker error
+- [x] **G9 · Song analysis falls back to the main thread on any worker error
   (S).** `songAnalyzer.ts:68-75` reruns a deterministic failure on the UI
   thread and keeps a second full PCM copy; there is no cancel.
+- [ ] **G10 · Music Player and slideshow preview rebase every Restart pattern
+  (S).** Found with G5: `renderAt`/`beginEntry` in `src/nodes/show/evaluate.ts`
+  restart every Restart pattern, while the firmware (`renderCollected`,
+  `entryClock`) rebases only those with an entry reset. `showEntryPolicies.ts`
+  has the answer but imports codegen, which must stay out of the evaluator
+  bundle.
+- [ ] **G bench checks.** G1: a 3-minute CBR and a VBR MP3 on the SD player,
+  with pause and resume, play with no once-a-second steps and no drift. G2: a
+  card with 2–3 songs opens on the first ready song, advances, wraps, and
+  Next/Prev follow the list.
 
 **H. Displays and custom screens**
 

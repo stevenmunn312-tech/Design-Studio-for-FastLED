@@ -12,7 +12,12 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   transport's `posMs`, as the SD player does. Pausing holds it; a backward seek
   starts a new hold. With no loaded track, preview scheduling uses unscaled
   elapsed time. Timers inside patterns and button debounce always use elapsed
-  time.
+  time. On the board the SD players' `posMs` is a `millis()` song clock
+  (`songClockStep`), never `getAudioCurrentTime()`, which ESP32-audioI2S 3.0.12
+  gives in whole seconds refreshed every 500 ms. It starts at the first decoded
+  frame, stops while paused, restarts with each track, jumps ahead when the
+  library leads by more than `SONG_CLOCK_SLACK_MS`, and waits when a stalled
+  decoder falls behind; it never steps back within a track.
 - **Motion clock.** Pattern animation advances by each `posMs` step times a rate
   from loudness (0.4x silent to 1.25x at the peak, smoothed 0.6 s) and detected
   tempo folded into 80-160 BPM (smoothed 4 s, relative to 120):
@@ -74,7 +79,9 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   in `playerSketchGenerator.ts`) run the motion clock and silence fade from that
   envelope with the Music Player's constants and `PATTERN_AUDIO_REACTIVE[]`. Tempo
   is the show's `bpm` (`showBpm`). Events, ramps and transitions keep song time.
-  The preview keeps one clock and one fade for whichever show plays, stepping the
+  Each show render context (`createShowRenderContext`) keeps one clock and one
+  fade: the live preview has one, and a bake, the stream output and a recording
+  each make their own, so none steps another's patterns. It steps the
   fade by frames moved (`silenceFadeStep`'s third argument), so a bake at another
   frame rate fades alike and a pause holds. The authored `SET_BRIGHTNESS`
   blackout for a silent gap still applies, including to built-in patterns.
@@ -202,6 +209,13 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
     generates `_sel_player` calls with no type in a headless-control build.
     Collection reconciliation is browser-only.
 
+- **Song analysis lives beside the audio.** `captureMusicLibrary` stores each
+  entry's analysis and show in the music database's `analysis` store and leaves
+  them out of a save only once that write is confirmed; a hand-edited show stays
+  in the save. `restoreMusicLibrary` reads them back for a `done` entry with no
+  analysis, and one it cannot find goes back to `pending`, analysed again from
+  its audio. The save shape is unchanged, so an older app re-analyses too.
+
 ## Controls and LED output runtime
 
 - **Live Stream.** Reserve `starting` before opening a port so overlapping starts
@@ -326,6 +340,12 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   questions (preview/firmware agreement, fallback when an input is unplugged,
   save/reload/undo) over one realistic graph.
 
+- **Deck actions fire once per press.** A MIDI CC bound to an action fires
+  when its value rises through 0.5 (a pedal's release does nothing); a note
+  fires on each note-on. A held key repeats only a pin nudge. While Panic is
+  on, pins, nudges, the morph and scene recalls hold still; only Panic itself
+  answers (`performanceDeckActions.ts`).
+
 ## Shows, collections and transitions
 
 - **A Performance Generator's show draws in the main LED preview only.**
@@ -333,6 +353,14 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   to `showPlayback.ts`; `applyShowPlaybackSignal` composites it over the evaluated
   frame. The body has no canvas, so a show cannot play in the node while its LED
   output stays black.
+- **The Performance SD player plays every ready song.** `SHOW_TRACKS[]` lists them
+  in library order from the first ready song (`showTrackOrder`), each with its own
+  show; at the end the tail frame draws at `showDurationMs` and the next song
+  loads, wrapping. Next and Previous step through the list. Each song starts with
+  the last one's transition, burst and ramps cleared.
+- **The beat flash is time-based on both sides.** The device's `showFlashAt`
+  scans the served events on the song clock with the preview `beatFlashAt`'s
+  `BEAT_FLASH_*` constants and brightest-flash rule.
 - **Frame nodes after an engine are its post-chain.** A Music Player,
   Performance Generator or Pattern Slideshow may reach its LED output through
   Brightness, Blur, Blend and other frame nodes. `engineFrameOutputs`
@@ -499,7 +527,10 @@ Traps where preview and firmware split:
   slideshow filters no energy.
 - The `entry` flag is added only to a Restart pattern with a non-const static or
   persistent buffer; a stateless Restart pattern's device clock stays the show
-  clock.
+  clock. The show preview gets the same answer from `showEntryPolicies.ts`,
+  which asks `buildPatternRenderers`; the Performance Generator body publishes
+  it as `showPlayback.entry`. It imports codegen, so it stays out of the
+  startup bundle.
 - `SET_PARAM` indexes `ShowFile.params`; the PARM trailer is written only when a
   show names one. `ShowRamp` carries `sample` and `begin` as methods because
   Arduino prototypes a free function above the type.

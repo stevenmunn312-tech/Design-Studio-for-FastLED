@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { deviceEntryPolicies, patternHasEntryReset, showEntryPolicies } from '../showEntryPolicies'
+import { buildPatternRenderers } from '../../../codegen/showGenerator'
+import { NODE_LIBRARY, libraryDefaults } from '../../nodeLibrary'
+import type { StudioEdge, StudioNode } from '../../graphStore'
+import type { GroupRegistry } from '../../graphEvaluator'
+import type { ShowFile } from '../../../types/showFile'
+
+function node(id: string, nodeType: string, props: Record<string, unknown> = {}): StudioNode {
+  const def = NODE_LIBRARY.find((entry) => entry.type === nodeType)
+  return {
+    id, type: 'studioNode', position: { x: 0, y: 0 },
+    data: {
+      label: nodeType, nodeType, category: def?.category ?? 'pattern',
+      properties: { ...libraryDefaults(nodeType), ...props },
+      inputs: def?.inputs ?? [], outputs: def?.outputs ?? [],
+    },
+  } as unknown as StudioNode
+}
+
+const edge = (id: string, s: string, sh: string, t: string, th: string): StudioEdge =>
+  ({ id, source: s, target: t, sourceHandle: sh, targetHandle: th }) as unknown as StudioEdge
+
+const pattern = (nodeType: string) => ({
+  nodes: [node('p', nodeType), node('go', 'GroupOutput')],
+  edges: [edge('e', 'p', 'frame', 'go', 'frame')],
+})
+
+// Noise keeps state on the device (its render_pN gains an entry reset);
+// Solid Color draws the same from any clock and has nothing to reset.
+const groups = { noise: pattern('Noise'), solid: pattern('SolidColor') } as unknown as GroupRegistry
+
+/*
+ * The firmware restarts only a Restart pattern it compiles an entry reset for
+ * (`patternRestart[]`); every other pattern draws on the show clock. The
+ * preview asks the same generator, so the two cannot disagree.
+ */
+describe('show entry policies', () => {
+  it('matches the entry flags the firmware compiles', () => {
+    const firmware = buildPatternRenderers(['noise', 'solid'], groups, [], true, true, ['restart', 'restart']).entryReset
+    expect(firmware).toEqual([true, false])
+    expect(patternHasEntryReset('noise', groups)).toBe(true)
+    expect(patternHasEntryReset('solid', groups)).toBe(false)
+    expect(patternHasEntryReset('missing', groups)).toBe(false)
+  })
+
+  it('restarts only a stateful Restart pattern', () => {
+    expect(deviceEntryPolicies(['noise', 'solid', 'noise'], ['restart', 'restart', 'resume'], groups))
+      .toEqual(['restart', 'resume', 'resume'])
+  })
+
+  it('reads each pattern\'s setting from the collection wired into the generator', () => {
+    const show: ShowFile = {
+      version: 2, songTitle: 'S', durationMs: 1000, bpm: 120, patternSet: ['solid', 'noise'], events: [],
+    }
+    const graph = (patternEntry: Record<string, string>) => ({
+      nodes: [
+        node('pg', 'PerformanceGenerator'),
+        node('pc', 'PatternCollection', { patternIds: ['noise', 'solid'], patternEntry }),
+      ],
+      edges: [edge('w', 'pc', 'patternset', 'pg', 'patternset')],
+    })
+    const restart = graph({})
+    expect(showEntryPolicies(show, restart.nodes, restart.edges, groups, false, 'pg')).toEqual(['resume', 'restart'])
+    const resume = graph({ noise: 'resume' })
+    expect(showEntryPolicies(show, resume.nodes, resume.edges, groups, false, 'pg')).toEqual(['resume', 'resume'])
+    expect(showEntryPolicies({ ...show, patternSet: undefined }, restart.nodes, restart.edges, groups, false, 'pg')).toEqual([])
+  })
+})

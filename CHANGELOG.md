@@ -118,6 +118,22 @@ share link, migrating it where a shape has changed.
   connects only to the station address it checked. The helper no longer
   starts both build tools to answer every status check. Libraries the helper
   downloads are checked against a recorded SHA-256 before they are installed.
+- The SD player's show now moves smoothly with the song instead of stepping
+  once a second, and its beat flashes fade over time as in the preview.
+- A Performance SD player plays every analysed song in turn, each with its own
+  show, instead of the first song over and over. Next and Previous step
+  through them.
+- Songs analysed after a reload use the Performance Generator's settings, and
+  a show made while a pattern group is open uses the whole collection.
+- Baking a Performance show, streaming to a board and recording no longer
+  disturb the live preview, and the preview honours each pattern's Restart or
+  Resume setting as the board does.
+- Song analysis can be cancelled, an analysis error is no longer rerun on the
+  main thread, and the audio is no longer copied a second time to analyse it.
+- Deck MIDI and key bindings fire once per press: a sustain pedal no longer
+  turns Panic on and off again, and pinned values hold still during Panic.
+- Song analysis is kept beside the audio instead of in every autosave and
+  recovery snapshot, about 1 MB per two-minute song.
 
 ## [1.1.0] - 2026-12-05
 

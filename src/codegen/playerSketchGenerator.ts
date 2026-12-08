@@ -15,6 +15,7 @@ import { sequenceTableCpp } from './player/patternSequenceCpp'
 import { playerEntryClockCpp } from './player/entryReset'
 import { transitionStyleIds } from './performanceGenerator'
 import { sampleRampCpp } from '../state/player/showRamp'
+import { BEAT_FLASH_DECAY_RANGE_MS, BEAT_FLASH_HORIZON_MS, BEAT_FLASH_MIN_DECAY_MS } from '../state/player/showPreview'
 import type { PatternStep } from '../state/patterns/patternSequence'
 import type { EnergyBand } from '../state/patterns/patternPick'
 import {
@@ -478,6 +479,26 @@ function withReferencedPalettes(source: string): string {
   return source.replace(PALETTE_DECLS_MARKER, decls.join('\n'))
 }
 
+/**
+ * How far the SD player's millis() song clock may drift from ESP32-audioI2S's
+ * own position before it is pulled back toward it. The library reports whole
+ * seconds, rounded and refreshed every 500 ms, and counts bytes decoded, about
+ * 186 ms ahead of the speaker: up to a second apart on a clean track.
+ */
+export const SONG_CLOCK_SLACK_MS = 1500
+
+/**
+ * A show-file player's play order: the songs once each, starting at the
+ * preferred one and wrapping, or the preferred one ahead of them when it is
+ * not among them.
+ */
+export function showTrackOrder(preferred: string, tracks: readonly string[]): string[] {
+  const songs = [...new Set(tracks.filter(Boolean))]
+  if (!preferred) return songs
+  const at = songs.indexOf(preferred)
+  return at < 0 ? [preferred, ...songs] : [...songs.slice(at), ...songs.slice(0, at)]
+}
+
 export function generatePlayerSketch(
   cfg: Partial<PlayerConfig> = {}, renderers?: PatternRenderers,
   // `audioEnvelope`: the .show carries a baked bass/mids/treble track (see
@@ -492,6 +513,12 @@ export function generatePlayerSketch(
   // than the wrong file.
   opts: {
     audioEnvelope?: boolean; decoderTap?: boolean; preferredTrack?: string
+    /**
+     * A show-file player's songs, as safe titles without extension, in play
+     * order. `preferredTrack` plays first; the end of a song and Next move on
+     * through the rest, each with its own show, and wrap.
+     */
+    tracks?: readonly string[]
     genericPlayer?: boolean; psramAllowed?: boolean; controls?: PlayerControlsConfig
     /** Automatic collection playback; timed Performance shows keep their own schedule. */
     patternOrder?: PatternSlideshowOrder
@@ -604,6 +631,10 @@ export function generatePlayerSketch(
   const radio = genericPlayer && !bluetooth ? opts.radio ?? null : null
   // Only the card player walks /music, mounts on demand and takes new shows over serial.
   const sdPlayer = !bluetooth && !radio
+  // The songs a show-file player was built for, from the preferred one on in
+  // their own order. A Music Player plays whatever the card holds and
+  // compiles no list.
+  const showTracks = genericPlayer ? [] : showTrackOrder(opts.preferredTrack ?? '', opts.tracks ?? [])
   // Ramps and named inputs change the loader. A sketch that was not asked for
   // them keeps the historical parameter check, character for character.
   const rampPlayer = opts.ramps === true && !genericPlayer
@@ -1097,6 +1128,16 @@ static ShowRamp rampBrightness = {0, 0, 0, 0};
 ${hasSpeed ? `static ShowRamp rampSpeed = {${renderers?.rawSpeed ? '1.0f, 1.0f' : '0.5f, 0.5f'}, 0, 0};\n` : ''}${hasReactivity ? 'static ShowRamp rampReactivity = {0, 0, 0, 0};\n' : ''}${extraParams.map((name) => `static ShowRamp rampParam_${name} = {0, 0, 0, 0};\n`).join('')}`
   const rampSample = !rampPlayer ? '' : `  if (rampBrightness.rampMs > 0) { float b = rampBrightness.sample(posMs); ${brightnessNow('b')} }
 ${hasSpeed ? '  if (rampSpeed.rampMs > 0) speed = rampSpeed.sample(posMs);\n' : ''}${hasReactivity ? '  if (rampReactivity.rampMs > 0) reactivity = rampReactivity.sample(posMs);\n' : ''}${extraParams.map((name) => `  if (rampParam_${name}.rampMs > 0) ${name} = rampParam_${name}.sample(posMs);\n`).join('')}`
+  // A new show lands each running ramp on its target, where the last song left
+  // for it, and starts the next from there.
+  const finishRamp = (ramp: string, land: string) =>
+    `  if (${ramp}.rampMs > 0) { ${land} }\n  ${ramp}.from = ${ramp}.to; ${ramp}.t = 0; ${ramp}.rampMs = 0;\n`
+  const rampFinish = !rampPlayer ? '' : [
+    finishRamp('rampBrightness', brightnessNow('rampBrightness.to')),
+    ...(hasSpeed ? [finishRamp('rampSpeed', 'speed = rampSpeed.to;')] : []),
+    ...(hasReactivity ? [finishRamp('rampReactivity', 'reactivity = rampReactivity.to;')] : []),
+    ...extraParams.map((name) => finishRamp(`rampParam_${name}`, `${name} = rampParam_${name}.to;`)),
+  ].join('')
   const liveRoleArgs = outgoingRoles.length ? argList : ''
   const prevRoleArgs = outgoingRoles.map((role) => `, ${prevRole(role)}`).join('')
   const entryFlags = renderers?.entryReset ?? []
@@ -1225,7 +1266,7 @@ void changePlayerTrack(int8_t direction) {
   if (!_radioCount) return;
   radioSelect((uint16_t)((radioIndex + _radioCount + direction) % _radioCount));
 }` : `void changePlayerTrack(int8_t direction) {
-  uint16_t count = playerTrackCount();
+  uint16_t count = ${showTracks.length ? 'SHOW_TRACK_COUNT;   // this build\'s songs, not every MP3 on the card' : 'playerTrackCount();'}
   if (!count) return;
   genericTrackIndex = (uint16_t)((genericTrackIndex + count + direction) % count);
   audio.stopSong();
@@ -1760,10 +1801,13 @@ ${isHub75 ? hub75IncludesCpp(hub75Hw!).join('\n') + '\n' : ''}#include <SD.h>
 #define PROV_LINE_TIMEOUT_MS       50
 #define PROV_BLOCK_TIMEOUT_MS    3000
 #define PROV_SESSION_TIMEOUT_MS 30000
-// Safe title (no extension) of the track this sketch was built for. Empty when
-// the payload had none, in which case the loader falls back to scanning.
-static const char* PREFERRED_TRACK = ${JSON.stringify(opts.preferredTrack ?? '')};
-`
+${showTracks.length ? `// Safe titles (no extension) of the songs this sketch was built for, in play
+// order, the preferred one first. Each plays with /shows/<title>.show; the end
+// of a song and Next move on to the next and wrap. Without them the loader
+// falls back to scanning the card for any track with a show.
+static const char* const SHOW_TRACKS[] = { ${showTracks.map((title) => JSON.stringify(title)).join(', ')} };
+#define SHOW_TRACK_COUNT ${showTracks.length}
+` : ''}`
 
   return finish(`// Design Studio for FastLED — Music-Sync Player${collection ? ' (collection show)' : ''}
 ${requiresCpp}
@@ -1878,8 +1922,6 @@ uint16_t   genericTrackIndex = 0;
 uint8_t    patternId  = 0;        // active pattern index
 uint8_t    prevPatternId = 0;     // outgoing pattern during a transition
 ${sequenceActive ? 'static int16_t seqDelta = 0;\n' : ''}
-float      flashLevel = 0.0f;
-float      flashDecay = 0.82f;
 ${transTypeExpr === 'transType' ? 'uint8_t    transType  = 0;        // transition style id (see compositeTransition)\n' : ''}${genericCollection && transitionIds.length > 1 ? `const uint8_t TRANS_POOL[] = { ${transitionIds.join(', ')} };
 #define TRANS_POOL_N ${transitionIds.length}
 ` : ''}uint32_t   transStart = 0;        // ms the current transition began
@@ -2365,10 +2407,6 @@ ${!genericPlayer ? `void applyEvent(const ShowEvent& ev) {
   switch (ev.cmd) {
     case CMD_SET_PATTERN:    patternId  = (uint8_t)ev.params[0]; break;
 ${hasPalette ? '    case CMD_SET_PALETTE:    palette = paletteFromId((uint8_t)ev.params[0]); break;\n' : ''}${speedCase}${brightnessCase}
-    case CMD_BEAT_FLASH:
-      flashLevel = ev.params[0] / 255.0f;
-      flashDecay = expf(-16.0f / (60.0f + (ev.params[1] / 255.0f) * 240.0f));
-      break;
 ${transitions ? `    case CMD_TRANSITION:
       // Fired just before the incoming SET_PATTERN (same timestamp, sorted so
       // TRANSITION lands first), so patternId still holds the outgoing pattern.
@@ -2388,8 +2426,70 @@ ${outgoingRoles.map((role) => `      ${prevRole(role).padEnd(13)} = ${role};\n`)
   }
 }
 
+// The beat flash at a song position: the brightest of the BEAT_FLASH events
+// already served, each decaying on the song clock, as beatFlashAt() in
+// showPreview.ts reads it. A flash that decayed by loop pass faded three times
+// as fast on a board looping at 180 Hz as on one at 60. Nothing older than the
+// horizon can move a channel by one step, so the scan stops there.
+float showFlashAt(uint32_t ms) {
+  float flash = 0.0f;
+  for (int32_t i = (int32_t)eventIdx - 1; i >= 0; i--) {
+    int32_t age = (int32_t)(ms - showEvents[i].t);
+    if (age > ${BEAT_FLASH_HORIZON_MS}) break;
+    if (showEvents[i].cmd != CMD_BEAT_FLASH || age < 0) continue;
+    float decayMs = ${BEAT_FLASH_MIN_DECAY_MS}.0f + (showEvents[i].params[1] / 255.0f) * ${BEAT_FLASH_DECAY_RANGE_MS}.0f;
+    float f = (showEvents[i].params[0] / 255.0f) * expf(-(float)age / decayMs);
+    if (f > flash) flash = f;
+  }
+  return flash < 1.0f ? flash : 1.0f;
+}
+
 ` : ''}// ── Setup ─────────────────────────────────────────────────────────────────────
-${radioFirmware ? radioFirmware.functions : bluetooth ? '' : `/*
+${radioFirmware ? radioFirmware.functions : bluetooth ? '' : `// ── Song clock ──────────────────────────────────────────────────────────────
+// How far into the current track the listener is, in milliseconds: the show
+// clock, as radioClockMs() is a station's and the Bluetooth sink's is a
+// phone's. ESP32-audioI2S 3.0.12's getAudioCurrentTime() is whole seconds,
+// recomputed every 500 ms, so events, transitions, ramps and pattern motion
+// read from it stepped once a second. millis() counts while the decoder plays;
+// a new track starts the count again at its first decoded frame, and a pause
+// stops it. The library's position still guards it: past SONG_CLOCK_SLACK_MS
+// (its rounding and refresh drift by up to a second) the clock jumps to a
+// decoder that ran ahead, or waits for one that stalled until it has caught
+// up. It never steps back within a track, since a rewind reads as a new song
+// downstream.
+#define SONG_CLOCK_SLACK_MS ${SONG_CLOCK_SLACK_MS}
+static uint32_t _songClockMs = 0;
+static uint32_t _songClockTickMs = 0;
+static bool _songClockLive = false;
+static bool _songClockHeld = false;
+
+void songClockReset() {
+  _songClockMs = 0;
+  _songClockTickMs = millis();
+  _songClockLive = false;
+  _songClockHeld = false;
+}
+
+void songClockStep() {
+  uint32_t now = millis();
+  uint32_t step = now - _songClockTickMs;
+  _songClockTickMs = now;
+  if (_songClockLive && audio.isRunning()) {
+    uint32_t heard = audio.getAudioCurrentTime() * 1000;
+    if (heard > _songClockMs + step + SONG_CLOCK_SLACK_MS) {
+      _songClockMs = heard;
+      _songClockHeld = false;
+    } else {
+      if (_songClockMs + step > heard + SONG_CLOCK_SLACK_MS) _songClockHeld = true;
+      if (_songClockHeld && heard >= _songClockMs) _songClockHeld = false;
+      if (!_songClockHeld) _songClockMs += step;
+    }
+  } else if (!_songClockLive && audio.getBitRate() != 0) {
+    _songClockLive = true;   // the first frame decoded: count from here
+  }
+}
+
+/*
  * Pick a track and start it. Extracted from setup() so the serial receiver can
  * call it again after new files land — otherwise a card that arrived empty
  * would keep reporting "no playable track" until the board was power-cycled.
@@ -2541,7 +2641,13 @@ static void musicDumpCard() {
 bool startPlayback() {
 ${genericPlayer ? '' : '  bool started = false;\n'}  audioEnded = false;
   audioPosMs = 0;
-${hasControls ? '  playerPaused = false;\n' : ''}
+  songClockReset();
+${genericPlayer ? '' : `  // The next show's clock starts at zero. A transition, burst or ramp timed on
+  // the last song's clock must not run on into it: a ramp would sample its
+  // start value until the new show moved that channel.
+  transDurMs = 0.0f;
+  burstIntensity = 0.0f;
+${rampFinish}`}${hasControls ? '  playerPaused = false;\n' : ''}
 ${genericPlayer ? `
   {
     uint16_t total = playerTrackCount();
@@ -2565,21 +2671,25 @@ ${genericPlayer ? `
     musicDumpCard();
     return false;
   }
-` : `${opts.preferredTrack ? `
-  {
-    String mp3  = String("/music/") + PREFERRED_TRACK + ".mp3";
-    String show = String("/shows/") + PREFERRED_TRACK + ".show";
+` : `${showTracks.length ? `
+  // This build's songs, from the one genericTrackIndex names and wrapping, so
+  // one missing from the card costs only itself. Each plays with its own show.
+  for (uint16_t tries = 0; tries < SHOW_TRACK_COUNT && !started; tries++) {
+    uint16_t index = (uint16_t)((genericTrackIndex + tries) % SHOW_TRACK_COUNT);
+    String mp3  = String("/music/") + SHOW_TRACKS[index] + ".mp3";
+    String show = String("/shows/") + SHOW_TRACKS[index] + ".show";
     if (!SD.exists(mp3.c_str())) {
       // Filed into an album folder rather than dropped at the top level.
       uint16_t seen = 0;
       String found, leaf;
-      String wanted = String(PREFERRED_TRACK) + ".mp3";
+      String wanted = String(SHOW_TRACKS[index]) + ".mp3";
       if (_musicWalk("/music", seen, -1, wanted.c_str(), found, leaf, 0)) mp3 = found;
     }
     if (SD.exists(mp3.c_str()) && SD.exists(show.c_str())) {
       loadShowFile(show.c_str());
       if (audio.connecttoFS(SD, mp3.c_str())) {
-        ${songOpen('PREFERRED_TRACK')}
+        genericTrackIndex = index;
+        ${songOpen('SHOW_TRACKS[index]')}
         Serial.printf("Playing: %s\\n", mp3.c_str());
         primeAudioDecoder();
         started = true;
@@ -2591,24 +2701,27 @@ ${genericPlayer ? `
     }
   }
 ` : ''}
-  // Fallback: first .mp3 that has a matching .show. Requiring the pair matters
-  // — an .mp3 left on the card by an earlier session has no show of its own,
-  // and playing it would run the wrong audio against whatever show did load.
+  // Fallback: ${showTracks.length ? 'the first' : 'from genericTrackIndex on, the next'} .mp3 that has a matching .show. Requiring the
+  // pair matters — an .mp3 left on the card by an earlier session has no show
+  // of its own, and playing it would run the wrong audio against whatever show
+  // did load.
   if (!started) {
     // The show is named for the track's own filename, wherever the track is
     // filed — an album folder does not get its own /shows subtree.
     uint16_t total = playerTrackCount();
     for (uint16_t i = 0; i < total && !started; i++) {
       String path, leaf;
-      if (!musicTrackAt(i, path, leaf)) break;
-      String showPath = "/shows/" + leaf.substring(0, leaf.lastIndexOf('.')) + ".show";
+${showTracks.length ? `      if (!musicTrackAt(i, path, leaf)) break;
+` : `      uint16_t index = (uint16_t)((genericTrackIndex + i) % total);
+      if (!musicTrackAt(index, path, leaf)) continue;
+`}      String showPath = "/shows/" + leaf.substring(0, leaf.lastIndexOf('.')) + ".show";
       if (!SD.exists(showPath.c_str())) {
         Serial.printf("Skipping %s — no matching show\\n", leaf.c_str());
         continue;
       }
       loadShowFile(showPath.c_str());
       if (audio.connecttoFS(SD, path.c_str())) {
-        ${songOpen('leaf.c_str()')}
+${showTracks.length ? '' : '        genericTrackIndex = index;\n'}        ${songOpen('leaf.c_str()')}
         Serial.printf("Playing (fallback): %s\\n", path.c_str());
         primeAudioDecoder();
         started = true;
@@ -2955,31 +3068,40 @@ ${lines(radioFirmware!.loop)}${decoderTap ? '  updateDecoderAudio();  // drain P
   audio.loop();
 ${decoderTap ? '  updateDecoderAudio();  // drain PCM only after the decoder has fed I2S/DAC\n' : ''}
 `}
-${genericPlayer && sdPlayer ? `  // A file the library gave up on stops it without an EOF, and nothing would
+${sdPlayer ? `  // A file the library gave up on stops it without an EOF, and nothing would
   // ever start the next track: the board sat silent until someone pressed
   // Next. Pausing is the only other way the decoder stops.
   if (playbackReady && !provTransferring && !audioEnded && !audio.isRunning()${hasControls ? ' && !playerPaused' : ''}) {
     Serial.println("[audio] track stopped before it played, skipping it");
     audioEnded = true;
   }
-  if (audioEnded) {
+${genericPlayer ? `  if (audioEnded) {
     genericTrackIndex++;
     playbackReady = startPlayback();
 ${publishDisplaysCpp}
     return;
   }
-` : ''}
-
-  // getAudioCurrentTime() is the library's own elapsed-playback-time tracker
-  // (seconds) — use it directly rather than reconstructing position from
-  // getFilePos()*8/getBitRate(): getBitRate() returns the *instantaneous*
-  // current-frame bitrate, which is 0/unstable for the first several frames
-  // of decode, so that reconstruction could spike to a huge bogus value and
-  // fire the entire event queue at once instead of pacing it across playback.
-  // The library resets its clock to zero inside the EOF callback. Preserve the
-  // show-file duration for one final boundary so events at the tail are not
-  // silently skipped, then hold the completed frame.
-  uint32_t posMs = ${radio ? 'radioClockMs()' : genericPlayer ? 'audio.getAudioCurrentTime() * 1000' : 'audioEnded ? showDurationMs : audio.getAudioCurrentTime() * 1000'};
+` : `  // A show draws one last frame at its own duration, so the events at its
+  // tail still fire; the pass after that opens the next song with its show.
+  static bool showTailDrawn = false;
+  if (audioEnded && showTailDrawn) {
+    showTailDrawn = false;
+    genericTrackIndex++;
+    playbackReady = startPlayback();
+${publishDisplaysCpp}
+    return;
+  }
+  showTailDrawn = audioEnded;
+`}` : ''}
+${sdPlayer ? `  // The song clock (songClockStep), not getAudioCurrentTime(): the library
+  // reports whole seconds, so everything timed on it stepped once a second.
+  // Nor getFilePos()*8/getBitRate(): getBitRate() is the current frame's rate,
+  // 0 or unstable for the first frames, and the reconstruction could spike
+  // and fire the whole event queue at once.
+  songClockStep();
+` : ''}${genericPlayer ? '' : `  // The library stops at EOF. Its show's duration stands as one final boundary
+  // so the events at the tail are not silently skipped.
+`}  uint32_t posMs = ${radio ? 'radioClockMs()' : bluetooth ? 'audio.getAudioCurrentTime() * 1000' : genericPlayer ? '_songClockMs' : 'audioEnded ? showDurationMs : _songClockMs'};
   audioPosMs = posMs;
 
 ${!genericPlayer ? `  // Dispatch all events whose timestamp has passed
@@ -3111,14 +3233,14 @@ ${fadesAudio && reactiveAudio ? `  // Fade the player down during genuine silenc
 ` : ''}
 ${motionClock ? `${motionClockCpp('posMs', '_audioLoudness', showTempo ? 'showBpm' : '_audioBpm').join('\n')}\n  float t = ${animSecondsCpp('motionMs')};` : `  float t = ${animSecondsCpp('posMs')};`}
 ${rampSample}
-${patternDraw}${!genericPlayer ? `  // Beat flash overlay
-  if (flashLevel > 0.01f) {
+${patternDraw}${!genericPlayer ? `  // Beat flash overlay. Below 1/255 it cannot lift a channel by one step.
+  float flashLevel = showFlashAt(posMs);
+  if (flashLevel * 255.0f >= 1.0f) {
     for (int i = 0; i < NUM_LEDS; i++) {
       leds[i].r = qadd8(leds[i].r, (uint8_t)((255 - leds[i].r) * flashLevel));
       leds[i].g = qadd8(leds[i].g, (uint8_t)((255 - leds[i].g) * flashLevel));
       leds[i].b = qadd8(leds[i].b, (uint8_t)((255 - leds[i].b) * flashLevel));
     }
-    flashLevel *= flashDecay;
   }
 
 ` : ''}${particles && drawsFrame ? `  // Particle-burst overlay: short-lived colored sparks (one of seventeen motion

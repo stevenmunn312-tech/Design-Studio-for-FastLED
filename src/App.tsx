@@ -36,7 +36,7 @@ import GraphHealthDrawer from './components/GraphHealth/GraphHealthDrawer'
 import PerformanceDeckMidiBridge from './components/PerformanceDeck/PerformanceDeckMidiBridge'
 import { usePerformanceDeckSession } from './state/player/performanceDeckSessionStore'
 import { serializeKeyCombo } from './state/player/performanceDeck'
-import { dispatchDeckAction } from './state/player/performanceDeckActions'
+import { deckActionRepeats, dispatchDeckAction } from './state/player/performanceDeckActions'
 import { PanelResizeHandle } from './components/Layout/PanelResizeHandle'
 import { ErrorBoundary } from './components/Layout/ErrorBoundary'
 import { DEFAULT_PREVIEW_WIDTH, DEFAULT_SIDEBAR_WIDTH, MAX_PREVIEW_WIDTH, MAX_SIDEBAR_WIDTH, MIN_PREVIEW_WIDTH, MIN_SIDEBAR_WIDTH } from './state/layoutPresets'
@@ -721,7 +721,7 @@ export default function App() {
         const bound = useGraphStore.getState().performanceDeck.keyBindings.find((b) => b.combo === combo)
         if (bound) {
           e.preventDefault()
-          dispatchDeckAction(bound.action)
+          if (!e.repeat || deckActionRepeats(bound.action)) dispatchDeckAction(bound.action)
           return
         }
       }

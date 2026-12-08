@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROOT_GRAPH_ID, useGraphStore, type StudioNode } from '../../graphStore'
 import { usePerformanceDeckSession } from '../performanceDeckSessionStore'
-import { applyMidiEventToBindings, setMorphScenes } from '../performanceDeckActions'
+import { applyMidiEventToBindings, deckActionRepeats, dispatchDeckAction, setMorphScenes } from '../performanceDeckActions'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   return {
@@ -63,5 +63,44 @@ describe('performance deck MIDI bindings with the panel closed', () => {
     store.addMidiBinding({ target: { kind: 'morph' }, message: 'cc', channel: 0, number: 1 })
     applyMidiEventToBindings({ kind: 'cc', channel: 0, number: 1, value: 0.5 })
     expect(red()).toBe(42)
+  })
+})
+
+describe('performance deck actions fire once per press', () => {
+  beforeEach(() => {
+    useGraphStore.getState().loadGraph([node('sc', 'SolidColor', { r: 80 })], [], { activeGraphId: ROOT_GRAPH_ID })
+    useGraphStore.getState().pinProperty('sc', 'r')
+    usePerformanceDeckSession.setState({ midiLearnTarget: null, morphSceneA: null, morphSceneB: null, morphProgress: 0 })
+  })
+
+  // A sustain pedal sends a CC on press and another on release, and used to
+  // turn Panic on and straight off again.
+  it('a CC switch toggles Panic on its press, not on its release', () => {
+    useGraphStore.getState().addMidiBinding({ target: { kind: 'action', action: { type: 'panic' } }, message: 'cc', channel: 0, number: 64 })
+    applyMidiEventToBindings({ kind: 'cc', channel: 0, number: 64, value: 1 })
+    expect(useGraphStore.getState().panicActive).toBe(true)
+    applyMidiEventToBindings({ kind: 'cc', channel: 0, number: 64, value: 0 })
+    expect(useGraphStore.getState().panicActive).toBe(true)
+    applyMidiEventToBindings({ kind: 'cc', channel: 0, number: 64, value: 1 })
+    expect(useGraphStore.getState().panicActive).toBe(false)
+    expect(red()).toBe(80)
+  })
+
+  it('holds pinned values while Panic is on', () => {
+    const store = useGraphStore.getState()
+    store.addMidiBinding({ target: { kind: 'pin', pinId: store.performanceDeck.pins[0].id }, message: 'cc', channel: 0, number: 7 })
+    store.panic()
+    expect(red()).toBe(0)
+    applyMidiEventToBindings({ kind: 'cc', channel: 0, number: 7, value: 1 })
+    dispatchDeckAction({ type: 'pinNudge', pinId: store.performanceDeck.pins[0].id, delta: 10 })
+    expect(red()).toBe(0)
+    useGraphStore.getState().restorePanic()
+    expect(red()).toBe(80)
+  })
+
+  it('lets only a nudge repeat while its key is held', () => {
+    expect(deckActionRepeats({ type: 'panic' })).toBe(false)
+    expect(deckActionRepeats({ type: 'recallScene', sceneId: 's' })).toBe(false)
+    expect(deckActionRepeats({ type: 'pinNudge', pinId: 'p', delta: 1 })).toBe(true)
   })
 })

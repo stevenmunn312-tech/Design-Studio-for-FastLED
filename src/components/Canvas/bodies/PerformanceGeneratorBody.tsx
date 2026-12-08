@@ -5,7 +5,8 @@ import { wiredPatternCollection } from '../../../state/patterns/patternCollectio
 import { resolveShowTarget } from '../../../state/player/showTarget'
 import { useShowPlayback } from '../../../state/player/showPlayback'
 import { usePlayerTransport } from '../../../state/player/playerTransport'
-import { renderShowFrame, showStateAt, sectionAt } from '../../../state/player/showPreview'
+import { createShowRenderContext, renderShowFrame, showStateAt, sectionAt } from '../../../state/player/showPreview'
+import { showEntryPolicies } from '../../../state/player/showEntryPolicies'
 import { performanceOptionsFromProperties } from '../../../codegen/performanceGenerator'
 import type { ShowEvent } from '../../../types/showFile'
 import { chooseBakeFps, packFrame, usePerformanceBakeStore } from '../../../state/player/performanceBakeStore'
@@ -41,6 +42,11 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
   const regenerateKey = `${JSON.stringify(options)}|${wiredVocabulary}`
   const useGroupInputs = !!properties.useGroupInputs
   const trusted = useGraphStore((s) => s.trusted)
+  // Each pattern's Restart/Resume setting, and the pattern groups that decide
+  // whether the firmware has anything to restart (showEntryPolicies.ts).
+  const wiredEntry = useGraphStore((s) =>
+    JSON.stringify(wiredPatternCollection(rootGraphNodes(s), rootGraphEdges(s), nodeId).entry))
+  const graphData = useGraphStore((s) => s.graphData)
 
   // The output this show is wired to — the same resolver the player's codegen
   // uses, so the preview cannot be drawing one size while the firmware builds
@@ -74,6 +80,14 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
   const show = entry?.show ?? null
   const readyIndex = ready.findIndex((e) => e.id === previewId)
   const bakeLocked = !!bake && bake.status !== 'idle'
+  // How each collected pattern enters, as the device plays this show. Read
+  // when the show, the collection's settings or a pattern group changes.
+  const entryPolicies = useMemo(() => {
+    if (!show) return []
+    const state = useGraphStore.getState()
+    return showEntryPolicies(show, rootGraphNodes(state), rootGraphEdges(state), getGroupRegistry(state), useGroupInputs, nodeId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- wiredEntry and graphData are the store reads' change keys
+  }, [show, useGroupInputs, nodeId, wiredEntry, wiredVocabulary, graphData])
 
   // Keep the first available show selected, and recover cleanly if the active
   // song is removed from the library.
@@ -145,21 +159,21 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
       const audio = audioRef.current
       if (audio) {
         const ms = Math.min(show.durationMs, audio.currentTime * 1000)
-        useShowPlayback.getState().setPlayback({ nodeId, show, posMs: ms, useGroupInputs, playing: true })
+        useShowPlayback.getState().setPlayback({ nodeId, show, posMs: ms, useGroupInputs, entry: entryPolicies, playing: true })
         if (ms - lastStateUpdate > 120) { setPosMs(ms); lastStateUpdate = ms }
       }
       rafRef.current = requestAnimationFrame(tick)
     }
     rafRef.current = requestAnimationFrame(tick)
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
-  }, [playing, show, useGroupInputs, nodeId])
+  }, [playing, show, useGroupInputs, entryPolicies, nodeId])
 
   // Paused or seeking: publish the still position, so the main preview shows
   // that frame.
   useEffect(() => {
     if (playing || !show) return
-    useShowPlayback.getState().setPlayback({ nodeId, show, posMs, useGroupInputs, playing: false })
-  }, [playing, show, posMs, useGroupInputs, nodeId])
+    useShowPlayback.getState().setPlayback({ nodeId, show, posMs, useGroupInputs, entry: entryPolicies, playing: false })
+  }, [playing, show, posMs, useGroupInputs, entryPolicies, nodeId])
 
   // Release the main preview when this node has no show, and on unmount, so a
   // stale show doesn't linger in the big canvas.
@@ -198,10 +212,15 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
       fps,
     })
 
+    // The bake steps a render context of its own. The live LED preview keeps
+    // drawing between chunks, and sharing its entry slots, motion clock,
+    // silence fade and pattern state would corrupt both; a fresh one also
+    // starts every pattern clean, as the song does on the device.
+    const context = createShowRenderContext()
     const frames: Uint8Array[] = []
     for (let i = 0; i < frameCount; i++) {
       const ms = Math.min(show.durationMs, (i / fps) * 1000)
-      frames.push(packFrame(renderShowFrame(show, ms, gridW, gridH, groups, useGroupInputs, trusted)))
+      frames.push(packFrame(renderShowFrame(show, ms, gridW, gridH, groups, useGroupInputs, trusted, entryPolicies, context)))
       if (i % 8 === 0 || i === frameCount - 1) {
         bakeStore.setProgress(nodeId, (i + 1) / frameCount)
         await waitForPaint()

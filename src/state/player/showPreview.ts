@@ -177,7 +177,12 @@ export function showStateAt(show: ShowFile, timeMs: number): ShowState {
 // 0–255 step (255 * exp(-age/decayMs) rounds to 0 well before this, since
 // decayMs is at most 300ms), so it's safe — not just a close approximation —
 // to stop the backward scan here instead of walking every earlier flash.
-const BEAT_FLASH_HORIZON_MS = 2000
+// The show-file player's `showFlashAt` makes the same scan with these numbers.
+export const BEAT_FLASH_HORIZON_MS = 2000
+/** A BEAT_FLASH's decay time constant: this at decay 0 ... */
+export const BEAT_FLASH_MIN_DECAY_MS = 60
+/** ... plus this much more at decay 255. */
+export const BEAT_FLASH_DECAY_RANGE_MS = 240
 
 /** Current beat-flash level (0–1) from the most recent BEAT_FLASH, decaying. */
 export function beatFlashAt(show: ShowFile, timeMs: number): number {
@@ -187,7 +192,7 @@ export function beatFlashAt(show: ShowFile, timeMs: number): number {
     const ev = idx.beats[i]
     const age = timeMs - ev.t
     if (age > BEAT_FLASH_HORIZON_MS) break
-    const decayMs = 60 + (Number(ev.params.decay) / 255) * 240
+    const decayMs = BEAT_FLASH_MIN_DECAY_MS + (Number(ev.params.decay) / 255) * BEAT_FLASH_DECAY_RANGE_MS
     const f = (Number(ev.params.intensity) / 255) * Math.exp(-age / decayMs)
     if (f > flash) flash = f
   }
@@ -214,8 +219,9 @@ const blank = (W: number, H: number): Frame =>
 const builtinShowPatternName = (name: string) => (BUILTIN_SHOW_PATTERNS[name] ? name : 'NoiseField')
 
 // Enum show: render the active built-in pattern through a synthetic graph:
-// its node, the source an effect draws from, and the output.
-function renderEnumFrame(st: ShowState, timeMs: number, W: number, H: number): Frame {
+// its node, the source an effect draws from, and the output. `namespace` is
+// the render context's state prefix.
+function renderEnumFrame(st: ShowState, timeMs: number, W: number, H: number, namespace: string): Frame {
   const name = builtinShowPatternName(st.pattern)
   const map = BUILTIN_SHOW_PATTERNS[name]
   const palette = isStudioPalette(st.palette) ? st.palette : 'rainbow'
@@ -239,34 +245,77 @@ function renderEnumFrame(st: ShowState, timeMs: number, W: number, H: number): F
   // clock. A built-in with a clock of its own animates that many times as
   // fast; timers on elapsed time stay unscaled, as the sketch's on millis() do.
   const tick = timeMs * 0.06
-  return evaluateGraph(nodes, edges, tick * (map.clock ?? 1), W, H, {}, '', new Set(), {}, null, true, nodes, tick) ?? blank(W, H)
+  return evaluateGraph(nodes, edges, tick * (map.clock ?? 1), W, H, {}, namespace, new Set(), {}, null, true, nodes, tick) ?? blank(W, H)
 }
+
+// ── Render context ─────────────────────────────────────────────────────────────
+// What a show render carries from one frame to the next: the entry slots, the
+// motion clock and silence fade, the detector cursors, and the namespace its
+// patterns keep their evaluator state under. The live LED preview has one. A
+// bake or a second output takes its own (`createShowRenderContext`), so
+// rendering the show elsewhere cannot step the live preview's patterns, rebase
+// its entry clocks or eat its downbeats, nor the other way round. The
+// performance player keeps the same things in its loop (`entrySlot`,
+// `motionMs`, `audioFade`).
+interface EntrySlot { groupId: string; epoch: number }
+
+export interface ShowRenderContext {
+  /** Prefix of every evaluator-state key the show's patterns use. */
+  readonly namespace: string
+  readonly entrySlots: { current: EntrySlot | null; incoming: EntrySlot | null }
+  readonly music: { motion: MotionClock | null; fade: number | null; fadeMs: number }
+  /** The last envelope frame each show's detectors were served from (showAudio.ts). */
+  readonly detectorCursors: WeakMap<ShowFile, ShowDetectorCursor>
+}
+
+function makeShowRenderContext(namespace: string): ShowRenderContext {
+  return {
+    namespace,
+    entrySlots: { current: null, incoming: null },
+    music: { motion: null, fade: null, fadeMs: 0 },
+    detectorCursors: new WeakMap(),
+  }
+}
+
+// The live preview's namespace is empty, so its state keys are the ones the
+// show preview has always used.
+const liveShowContext = makeShowRenderContext('')
+let showContextSerial = 0
+
+/** A render context of its own, whose patterns start from clean state. Its
+ *  namespace is never reused; the evaluator's idle sweep reclaims it. */
+export function createShowRenderContext(): ShowRenderContext {
+  return makeShowRenderContext(`__showctx${++showContextSerial}/`)
+}
+
+const groupStatePrefix = (context: ShowRenderContext, groupId: string) => `${context.namespace}__show_${groupId}/`
 
 // Collection show: render the active pattern group's subgraph directly (its
 // GroupOutput is the terminal), feeding role values to any GroupInput nodes. A
 // stable per-group state prefix keeps stateful patterns continuous across frames.
-interface EntrySlot { groupId: string; epoch: number }
-const entrySlots: { current: EntrySlot | null; incoming: EntrySlot | null } = { current: null, incoming: null }
 
 /** Clock for one side of a show frame. Restart clears by prefix and rebases.
  *  The slot is left alone when the group is already the one it holds, which is
  *  how a committed transition keeps the clock it started on the way in. */
-function entryClock(groupId: string, timeMs: number, policy: PatternEntryPolicy, slot: 'current' | 'incoming'): number {
-  const prefix = `__show_${groupId}/`
+function entryClock(
+  context: ShowRenderContext, groupId: string, timeMs: number, policy: PatternEntryPolicy, slot: 'current' | 'incoming',
+): number {
+  const prefix = groupStatePrefix(context, groupId)
   if (policy === 'resume') {
     touchInstanceStatePrefix(prefix)
     return timeMs
   }
-  const live = entrySlots[slot]
+  const slots = context.entrySlots
+  const live = slots[slot]
   if (!live || live.groupId !== groupId) {
     clearInstanceStateByPrefix(prefix)
-    entrySlots[slot] = { groupId, epoch: timeMs }
+    slots[slot] = { groupId, epoch: timeMs }
   }
-  return timeMs - (entrySlots[slot]?.epoch ?? timeMs)
+  return timeMs - (slots[slot]?.epoch ?? timeMs)
 }
 
 function renderGroupFrame(
-  groupId: string, timeMs: number, W: number, H: number,
+  context: ShowRenderContext, groupId: string, timeMs: number, W: number, H: number,
   groups: GroupRegistry, groupInputs: Record<string, PortValue>,
   audioOverride: AudioOverride | null, trusted: boolean,
 ): Frame {
@@ -283,7 +332,7 @@ function renderGroupFrame(
   }
   return evaluateGraph(
     def.nodes, def.edges, timeMs * 0.06, W, H, groups,
-    `__show_${groupId}/`, new Set([groupId]), boundInputs, audioOverride,
+    groupStatePrefix(context, groupId), new Set([groupId]), boundInputs, audioOverride,
     trusted,
   ) ?? blank(W, H)
 }
@@ -292,13 +341,11 @@ function renderGroupFrame(
 // downbeat, drop or note-on baked on one 50 Hz frame fires once even though
 // the 60 fps preview serves some frames twice. Keyed by show identity like the
 // event index: an edit makes a new show object, and its cursor starts fresh.
-const detectorCursors = new WeakMap<ShowFile, ShowDetectorCursor>()
-
-function detectorCursorFor(show: ShowFile): ShowDetectorCursor {
-  let cursor = detectorCursors.get(show)
+function detectorCursorFor(context: ShowRenderContext, show: ShowFile): ShowDetectorCursor {
+  let cursor = context.detectorCursors.get(show)
   if (!cursor) {
     cursor = createShowDetectorCursor()
-    detectorCursors.set(show, cursor)
+    context.detectorCursors.set(show, cursor)
   }
   return cursor
 }
@@ -306,16 +353,14 @@ function detectorCursorFor(show: ShowFile): ShowDetectorCursor {
 // What a collection show takes from its song while it plays, as the Music
 // Player takes it from the decoder: the pattern clock runs on the music's
 // loudness and tempo (motionClock.ts), and the patterns that listen go to
-// black in silence (playerDynamics.ts). One show plays at a time, so the
-// state is one object, like `entrySlots`. The performance player keeps the
-// same two in its loop (`motionMs`, `audioFade`).
-const liveMusic: { motion: MotionClock | null; fade: number | null; fadeMs: number } = { motion: null, fade: null, fadeMs: 0 }
+// black in silence (playerDynamics.ts). Each render context keeps its own.
 
-/** Forget the motion clock and the silence fade, for a test that starts clean. */
+/** Forget the live preview's motion clock and silence fade, for a test that starts clean. */
 export function resetShowMusicState(): void {
-  liveMusic.motion = null
-  liveMusic.fade = null
-  liveMusic.fadeMs = 0
+  const music = liveShowContext.music
+  music.motion = null
+  music.fade = null
+  music.fadeMs = 0
 }
 
 /** The collection group a state plays, or undefined when it plays a built-in. */
@@ -334,7 +379,7 @@ function showRendererKey(show: ShowFile, st: ShowState): string {
 function renderStateFrame(
   show: ShowFile, st: ShowState, timeMs: number, W: number, H: number,
   groups: GroupRegistry, useGroupInputs: boolean, audioOverride: AudioOverride | null,
-  trusted: boolean,
+  trusted: boolean, context: ShowRenderContext,
 ): Frame {
   const groupId = stateGroupId(show, st)
   const palette = isStudioPalette(st.palette) ? st.palette : 'rainbow'
@@ -354,8 +399,8 @@ function renderStateFrame(
     ...(useGroupInputs ? { reactivity: st.energy, speed: Math.min(1, st.speed / 2), palette } : {}),
   }
   return groupId
-    ? renderGroupFrame(groupId, timeMs, W, H, groups, groupInputs, audioOverride, trusted)
-    : renderEnumFrame(st, timeMs, W, H)
+    ? renderGroupFrame(context, groupId, timeMs, W, H, groups, groupInputs, audioOverride, trusted)
+    : renderEnumFrame(st, timeMs, W, H, context.namespace)
 }
 
 /** The TRANSITION currently in progress at `timeMs`, if any: its start, style,
@@ -399,21 +444,29 @@ function particleOverlayAt(show: ShowFile, timeMs: number, W: number, H: number)
  *  energy, (normalised) speed, and palette are fed to the patterns'
  *  `reactivity`/`speed`/`palette` group-input roles. `trusted` mirrors the active
  *  workspace trust boundary: untrusted collection patterns may render ordinary
- *  nodes, but their Formula and Code preview logic remains disabled. */
+ *  nodes, but their Formula and Code preview logic remains disabled.
+ *
+ *  `entry` is each `patternSet` position's entry policy as the device plays it
+ *  (`deviceEntryPolicies` in showEntryPolicies.ts): Restart only where the
+ *  firmware compiles an entry reset, Resume (the show clock) elsewhere. A
+ *  position it leaves out restarts. `context` holds what carries between
+ *  frames; every caller other than the live LED preview passes its own. */
 export function renderShowFrame(
   show: ShowFile, timeMs: number, W: number, H: number,
   groups: GroupRegistry = {}, useGroupInputs = false, trusted = true,
   entry: readonly PatternEntryPolicy[] = [],
+  context: ShowRenderContext = liveShowContext,
 ): Frame {
   const st = showStateAt(show, timeMs)
   const policyOf = (index: number): PatternEntryPolicy => entry[index] === 'resume' ? 'resume' : 'restart'
+  const { entrySlots, music: musicState } = context
 
   // Feed the song's baked bass/mids/treble and detector records to the group's
   // Audio GroupInput, mirroring the firmware player. The group's explicit Audio
   // cables decide which analyzers react; the override is not an ambient
   // analyzer input. One override serves both sides of a transition, so a
   // downbeat flagged on this frame reaches each exactly once.
-  const audioOverride = showAudioOverride(show.audio, timeMs, detectorCursorFor(show))
+  const audioOverride = showAudioOverride(show.audio, timeMs, detectorCursorFor(context, show))
 
   // Mid-transition: blend the outgoing pattern (state just before the switch)
   // into the incoming one (the state now, as the player renders whatever its
@@ -424,7 +477,7 @@ export function renderShowFrame(
   // twice would step its state twice a frame.
   if (show.patternSet) {
     show.patternSet.forEach((groupId, index) => {
-      if (policyOf(index) === 'resume') touchInstanceStatePrefix(`__show_${groupId}/`)
+      if (policyOf(index) === 'resume') touchInstanceStatePrefix(groupStatePrefix(context, groupId))
     })
   }
   const tr = activeTransitionAt(show, timeMs)
@@ -437,25 +490,25 @@ export function renderShowFrame(
   const music = show.patternSet?.some(listens) ? audioOverride : null
   let patternMs = timeMs
   if (music) {
-    liveMusic.motion ??= blankMotionClock(timeMs / 1000)
-    patternMs = motionClockStep(liveMusic.motion, timeMs / 1000, Number(music.loudness ?? 0), show.bpm) * 1000
+    musicState.motion ??= blankMotionClock(timeMs / 1000)
+    patternMs = motionClockStep(musicState.motion, timeMs / 1000, Number(music.loudness ?? 0), show.bpm) * 1000
   } else {
-    liveMusic.motion = null
+    musicState.motion = null
   }
   const clockFor = (state: ShowState, slot: 'current' | 'incoming') => {
     const groupId = stateGroupId(show, state)
     if (!groupId) return patternMs
-    return entryClock(groupId, patternMs, policyOf(state.patternIndex), slot)
+    return entryClock(context, groupId, patternMs, policyOf(state.patternIndex), slot)
   }
   let result: Frame
   if (tr && fromState && !samePattern) {
-    const fromFrame = renderStateFrame(show, fromState, clockFor(fromState, 'current'), W, H, groups, useGroupInputs, audioOverride, trusted)
-    const toFrame = renderStateFrame(show, st, clockFor(st, 'incoming'), W, H, groups, useGroupInputs, audioOverride, trusted)
+    const fromFrame = renderStateFrame(show, fromState, clockFor(fromState, 'current'), W, H, groups, useGroupInputs, audioOverride, trusted, context)
+    const toFrame = renderStateFrame(show, st, clockFor(st, 'incoming'), W, H, groups, useGroupInputs, audioOverride, trusted, context)
     result = compositeTransition(tr.type, fromFrame, toFrame, tr.progress, W, H)
   } else {
     const groupId = stateGroupId(show, st)
     if (groupId && entrySlots.incoming?.groupId === groupId) entrySlots.current = entrySlots.incoming
-    result = renderStateFrame(show, st, clockFor(st, 'current'), W, H, groups, useGroupInputs, audioOverride, trusted)
+    result = renderStateFrame(show, st, clockFor(st, 'current'), W, H, groups, useGroupInputs, audioOverride, trusted, context)
   }
 
   // Silence fade: a pattern that listens goes to black as the song goes quiet
@@ -465,15 +518,15 @@ export function renderShowFrame(
   let fade = 1
   if (music) {
     const target = silenceFadeTarget((music.micBass + music.micMids + music.micTreble) / 3)
-    liveMusic.fade = liveMusic.fade === null ? target : silenceFadeStep(liveMusic.fade, target, (timeMs - liveMusic.fadeMs) * 0.06)
-    liveMusic.fadeMs = timeMs
-    const level = liveMusic.fade
+    musicState.fade = musicState.fade === null ? target : silenceFadeStep(musicState.fade, target, (timeMs - musicState.fadeMs) * 0.06)
+    musicState.fadeMs = timeMs
+    const level = musicState.fade
     const fadeOf = (state: ShowState) => (listens(stateGroupId(show, state)) ? level : 1)
     fade = tr && fromState && !samePattern
       ? fadeOf(fromState) + (fadeOf(st) - fadeOf(fromState)) * tr.progress
       : fadeOf(st)
   } else {
-    liveMusic.fade = null
+    musicState.fade = null
   }
 
   const b = Math.max(0, Math.min(1, st.brightness / 255)) * fade

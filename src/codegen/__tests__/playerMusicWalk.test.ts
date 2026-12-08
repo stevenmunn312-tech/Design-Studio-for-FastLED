@@ -89,13 +89,13 @@ describe('a track that will not open', () => {
 describe('a preferred track filed into an album', () => {
   it('searches by filename when it is not at the top level', () => {
     const src = performance('Song')
-    expect(src).toContain('String wanted = String(PREFERRED_TRACK) + ".mp3";')
+    expect(src).toContain('String wanted = String(SHOW_TRACKS[index]) + ".mp3";')
     expect(src).toContain('if (_musicWalk("/music", seen, -1, wanted.c_str(), found, leaf, 0)) mp3 = found;')
   })
 
   it('carries no preferred-track search when the sketch names no track', () => {
-    expect(performance()).not.toContain('PREFERRED_TRACK')
-    expect(sketch()).not.toContain('PREFERRED_TRACK')
+    expect(performance()).not.toContain('SHOW_TRACKS')
+    expect(sketch()).not.toContain('SHOW_TRACKS')
   })
 
   it('matches the name case-insensitively, as the card may not preserve it', () => {

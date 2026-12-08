@@ -415,6 +415,19 @@ describe('the performance player without a collection', () => {
     expect(sketch).toContain('render_p0((uint32_t)(t * 1000.0f)')
   })
 
+  // It used to compile only the first song's name and replay that one.
+  it('packages every ready song with its show and plays them in library order', () => {
+    const entry = (id: string, songTitle: string) => ({
+      id, file: new File([''], `${id}.mp3`), status: 'done', analysis: {}, show: { ...show, songTitle },
+    }) as unknown as MusicEntry
+    const payload = buildShowPayload(graph.nodes, graph.edges, [entry('one', 'Track'), entry('two', 'Second: Song')], {})!
+    expect(payload.files.map((file) => file.path)).toEqual([
+      '/music/Track.mp3', '/shows/Track.show', '/music/Second_ Song.mp3', '/shows/Second_ Song.show',
+    ])
+    expect(payload.player).toContain('static const char* const SHOW_TRACKS[] = { "Track", "Second_ Song" };')
+    expect(payload.player).toContain('genericTrackIndex++;')
+  })
+
   it('measures what a generated show can reach before any show exists', () => {
     const sketch = buildShowPlayerForMeasurement(graph.nodes, graph.edges, {})!
     expect(sketch).toContain('case 1: {  // wipe')

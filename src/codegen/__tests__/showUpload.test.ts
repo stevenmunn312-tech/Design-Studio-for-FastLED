@@ -128,8 +128,8 @@ describe('generatePlayerSketch track selection', () => {
     // that sorted first, so the player loaded that pair instead of the freshly
     // provisioned one — silent output that looked like an I2S wiring fault.
     const ino = generatePlayerSketch({}, undefined, { preferredTrack: 'Uplifting Trance' })
-    expect(ino).toContain('static const char* PREFERRED_TRACK = "Uplifting Trance"')
-    expect(ino).toContain('String("/music/") + PREFERRED_TRACK + ".mp3"')
+    expect(ino).toContain('static const char* const SHOW_TRACKS[] = { "Uplifting Trance" };')
+    expect(ino).toContain('String("/music/") + SHOW_TRACKS[index] + ".mp3"')
     // Both halves of the pair must exist before it commits to them.
     expect(ino).toContain('SD.exists(mp3.c_str()) && SD.exists(show.c_str())')
     expect(ino).toContain('Expected track missing')
@@ -140,14 +140,14 @@ describe('generatePlayerSketch track selection', () => {
     // whatever show happened to load.
     const ino = generatePlayerSketch()
     // Nothing named, so no preferred-track search is compiled.
-    expect(ino).not.toContain('PREFERRED_TRACK')
+    expect(ino).not.toContain('SHOW_TRACKS')
     expect(ino).toContain('no matching show')
     expect(ino).toContain('No playable track found on the card')
   })
 
   it('escapes a title that would otherwise break the C string', () => {
     const ino = generatePlayerSketch({}, undefined, { preferredTrack: 'He said "hi"' })
-    expect(ino).toContain('PREFERRED_TRACK = "He said \\"hi\\""')
+    expect(ino).toContain('SHOW_TRACKS[] = { "He said \\"hi\\"" }')
   })
 })
 
@@ -204,11 +204,10 @@ describe('generatePlayerSketch audio output', () => {
 describe('generatePlayerSketch', () => {
   it('uses the encoded beat decay and lets FastLED apply global brightness', () => {
     const ino = generatePlayerSketch()
-    expect(ino).toContain('flashDecay = expf(')
-    // The loader rejects a malformed event, so the arm reads its parameter.
-    expect(ino).toContain('flashDecay = expf(-16.0f / (60.0f + (ev.params[1] / 255.0f) * 240.0f));')
+    // The loader rejects a malformed event, so the scan reads its parameters.
+    expect(ino).toContain('float decayMs = 60.0f + (showEvents[i].params[1] / 255.0f) * 240.0f;')
     expect(ino).not.toContain('ev.paramCount >')
-    expect(ino).toContain('flashLevel *= flashDecay')
+    expect(ino).toContain('float flashLevel = showFlashAt(posMs);')
     expect(ino.indexOf('// Beat flash overlay')).toBeLessThan(ino.indexOf('\n  FastLED.show();'))
   })
 

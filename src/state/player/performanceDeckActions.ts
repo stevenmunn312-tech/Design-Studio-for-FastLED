@@ -8,12 +8,24 @@ import { useGraphStore } from '../graphStore'
 import { usePerformanceDeckSession } from './performanceDeckSessionStore'
 import { interpolateScene, scaleMidiValueToPin, type DeckActionId } from './performanceDeck'
 
+/** Whether a key held down may repeat this action. A nudge steps on while
+ *  the key is held; Panic and a scene recall fire once per press, or holding
+ *  the key would toggle Panic on and off. */
+export function deckActionRepeats(action: DeckActionId): boolean {
+  return action.type === 'pinNudge'
+}
+
 export function dispatchDeckAction(action: DeckActionId) {
   const { performanceDeck, updateNodeProperty, recallScene, panic, restorePanic, panicActive, nodes } = useGraphStore.getState()
   if (action.type === 'panic') {
     if (panicActive) restorePanic()
     else panic()
-  } else if (action.type === 'recallScene') {
+    return
+  }
+  // A blackout holds until it is lifted: a nudge or a recall would light
+  // pinned values again, and the lift would then restore over them.
+  if (panicActive) return
+  if (action.type === 'recallScene') {
     recallScene(action.sceneId)
   } else if (action.type === 'pinNudge') {
     const pin = performanceDeck.pins.find((p) => p.id === action.pinId)
@@ -59,19 +71,37 @@ export function setMorphScenes(a: string | null, b: string | null) {
  *  keep working even while the deck panel is closed (a footswitch bound to
  *  Panic shouldn't require the panel open), so this is driven by an
  *  always-mounted subscriber, not the panel component itself. */
+/** Whether each CC bound to an action was last high, by `channel:number`. */
+const ccActionHigh = new Map<string, boolean>()
+
 export function applyMidiEventToBindings(event: { kind: 'cc' | 'note'; channel: number; number: number; value: number }) {
-  const { performanceDeck, updateNodeProperty } = useGraphStore.getState()
+  const { performanceDeck, updateNodeProperty, panicActive } = useGraphStore.getState()
   const binding = performanceDeck.midiBindings.find(
     (b) => b.message === event.kind && b.channel === event.channel && b.number === event.number
   )
   if (!binding) return
   const target = binding.target
+  if (target.kind === 'action') {
+    // An action fires on the press only. A CC switch (a sustain pedal) sends
+    // a message on press and another on release, so it fires when the value
+    // rises through the middle; a note fires on each note-on, the only note
+    // message the engine passes on.
+    if (event.kind === 'cc') {
+      const key = `${event.channel}:${event.number}`
+      const high = event.value >= 0.5
+      const wasHigh = ccActionHigh.get(key) ?? false
+      ccActionHigh.set(key, high)
+      if (!high || wasHigh) return
+    }
+    dispatchDeckAction(target.action)
+    return
+  }
+  // Pins hold still under a blackout (see dispatchDeckAction).
+  if (panicActive) return
   if (target.kind === 'pin') {
     const pin = performanceDeck.pins.find((p) => p.id === target.pinId)
     if (pin) updateNodeProperty(pin.nodeId, pin.propertyKey, scaleMidiValueToPin(pin, event.value))
   } else if (target.kind === 'morph') {
     setMorphProgress(event.value)
-  } else if (target.kind === 'action') {
-    dispatchDeckAction(target.action)
   }
 }

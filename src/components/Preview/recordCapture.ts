@@ -4,6 +4,7 @@ import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { idleFrame } from './idleFrame'
 import { outputRenderPasses, outputRenderPassFor, outputRoutes, routeFrame } from '../../state/output/outputRouting'
 import { applyShowPlaybackSignal } from './showPlaybackSignal'
+import { createShowRenderContext } from '../../state/player/showPreview'
 import type { RecordedAudioFrame } from './recordAudio'
 import type { ShowFile } from '../../types/showFile'
 import { controllerSettings } from '../../build/controllerSettings'
@@ -205,6 +206,9 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
   let tick = 0
   let elapsedTick = 0
   let speed = MASTER_SPEED_DEFAULT
+  // Its own show state: a recording made while the show plays must not step
+  // the live preview's patterns, clocks and fades.
+  const showContext = playback ? createShowRenderContext() : undefined
   for (let i = 0; i < warmup + renderCount; i++) {
     if (opts.isCancelled?.()) return null
     if (i > 0) {
@@ -232,7 +236,7 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
     if (!frame) frame = idleFrame(tick, outW, outH)
     if (playback) {
       const posMs = playback.posMs + ((i - warmup) * 1000) / fps
-      frame = applyShowPlaybackSignal(frame, { ...playback, posMs }, outW, outH, groups, trusted)
+      frame = applyShowPlaybackSignal(frame, { ...playback, posMs }, outW, outH, groups, trusted, showContext)
     }
     if (i >= warmup) frames.push(frameToBytes(frame, 1, 1, outW, outH))
     opts.onProgress?.(i + 1, warmup + renderCount)

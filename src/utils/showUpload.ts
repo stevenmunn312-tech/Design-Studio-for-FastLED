@@ -119,6 +119,8 @@ export function buildShowPlayer(
   groups: GroupRegistry,
   opts: {
     patternSet?: string[]; bakedAudio: boolean; preferredTrack: string; genericPlayer?: boolean
+    /** A performance player's songs, as safe titles, in play order from `preferredTrack`. */
+    tracks?: readonly string[]
     fqbn?: string; psramAllowed?: boolean; projectName?: string
     /** The shows going onto the card; a performance player compiles the patterns and transitions they name. */
     shows?: readonly ShowFile[]
@@ -197,6 +199,7 @@ export function buildShowPlayer(
     audioEnvelope: opts.bakedAudio && (!!renderers || stereoVuMeters.length > 0),
     decoderTap,
     preferredTrack: opts.preferredTrack,
+    tracks: opts.tracks,
     genericPlayer: opts.genericPlayer,
     patternOrder: order,
     // A timed Performance show plays its own schedule; only the Music Player
@@ -412,16 +415,19 @@ export function buildShowPayload(
   // patterns instead of the built-in enum set. "Use group inputs" threads the
   // section energy, (normalised) speed, and palette into each pattern's
   // `reactivity`/`speed`/`palette` roles.
-  // Name the track the player should open. Without it the sketch scans /music
-  // and takes whatever sorts first, which on a card carrying files from an
-  // earlier session is somebody else's song — and its show, so the result
-  // looks like broken sync rather than the wrong file.
+  // Name the songs the player should open: the library's first ready song,
+  // then the rest in library order, each with its own show. Without them the
+  // sketch scans /music and takes whatever sorts first, which on a card
+  // carrying files from an earlier session is somebody else's song — and its
+  // show, so the result looks like broken sync rather than the wrong file.
+  const tracks = genericPlayer ? [] : done.map((entry) => safeTitle(entry.show!.songTitle))
   const player = buildShowPlayer(nodes, edges, groups, {
     patternSet: genericPlayer ? playerPatternSet : done[0].show!.patternSet,
     // Decoded PCM is primary; retain the analysed envelope as a fallback when
-    // this show file carries one.
-    bakedAudio: !genericPlayer && !!done[0]?.show?.audio,
-    preferredTrack: genericPlayer ? '' : safeTitle(done[0].show!.songTitle),
+    // a show file it plays carries one.
+    bakedAudio: !genericPlayer && done.some((entry) => !!entry.show?.audio),
+    preferredTrack: tracks[0] ?? '',
+    tracks,
     genericPlayer,
     shows: done.map((entry) => entry.show!),
     fqbn: opts.fqbn,

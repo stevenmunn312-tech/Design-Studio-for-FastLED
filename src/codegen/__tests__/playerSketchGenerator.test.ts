@@ -799,7 +799,7 @@ describe('playerSketchGenerator', () => {
     it('dispatches the final event boundary after the audio library resets at EOF', () => {
       expect(sketch).toContain('showDurationMs = ((uint32_t)header[7])')
       expect(sketch).toContain('audioEnded = true;')
-      expect(sketch).toContain('audioEnded ? showDurationMs : audio.getAudioCurrentTime() * 1000')
+      expect(sketch).toContain('audioEnded ? showDurationMs : _songClockMs')
     })
 
     it('keeps trying to mount, instead of halting on a missing card', () => {
@@ -835,7 +835,7 @@ describe('playerSketchGenerator', () => {
       // listening at whatever rate BAUD raised it to, and reordering these two
       // turns the reply it is waiting on into garbage.
       expect(sketch).toMatch(
-        /Serial\.println\("BYE"\);\n\s*provEndSession\(\);\n\s*startPlayback\(\);/,
+        /Serial\.println\("BYE"\);\n\s*provEndSession\(\);\n\s*(?:playbackReady = )?startPlayback\(\);/,
       )
       // The heartbeat is line-based like the protocol's own replies, so it
       // must not interleave with them.

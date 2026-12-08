@@ -103,3 +103,100 @@ describe('removing audio no project uses', () => {
     )).toEqual(['old-unused', 'never-timed'])
   })
 })
+
+/** A small in-memory IndexedDB: enough for the music store's calls. */
+function fakeIndexedDb() {
+  const stores = new Map<string, Map<IDBValidKey, unknown>>()
+  const request = <T>(run: () => T) => {
+    const req = {} as { result?: T; onsuccess?: () => void; onerror?: () => void }
+    queueMicrotask(() => { req.result = run(); req.onsuccess?.() })
+    return req
+  }
+  const db = {
+    objectStoreNames: { contains: (name: string) => stores.has(name) },
+    createObjectStore: (name: string) => { stores.set(name, new Map()) },
+    close: () => {},
+    transaction: () => {
+      const tx = {
+        oncomplete: undefined as undefined | (() => void),
+        onerror: undefined, onabort: undefined,
+        objectStore: (name: string) => {
+          const store = stores.get(name)!
+          return {
+            put: (value: unknown, key: IDBValidKey) => request(() => { store.set(key, structuredClone(value)) }),
+            get: (key: IDBValidKey) => request(() => store.get(key)),
+            delete: (key: IDBValidKey) => request(() => { store.delete(key) }),
+            getAllKeys: () => request(() => [...store.keys()]),
+            getAll: () => request(() => [...store.values()]),
+          }
+        },
+      }
+      setTimeout(() => tx.oncomplete?.(), 0)
+      return tx
+    },
+  }
+  return {
+    stores,
+    open: () => {
+      const req = {} as { result: typeof db; onupgradeneeded?: () => void; onsuccess?: () => void }
+      req.result = db
+      queueMicrotask(() => { req.onupgradeneeded?.(); req.onsuccess?.() })
+      return req
+    },
+  }
+}
+
+/*
+ * A song's analysis and show (about 1 MB for two minutes) rode in every
+ * autosave and snapshot. They live beside the audio now.
+ */
+describe('song analysis kept beside the audio', () => {
+  const analysis = { durationMs: 1000, marker: 'analysis' } as unknown as NonNullable<PersistedMusicEntry['analysis']>
+  const show = { durationMs: 1000, events: [] } as unknown as NonNullable<PersistedMusicEntry['show']>
+  const analysed = (edited = false): PersistedMusicEntry => ({ ...entry('song'), analysis, show, status: 'done', edited })
+
+  beforeEach(() => {
+    vi.resetModules()
+    vi.stubGlobal('indexedDB', fakeIndexedDb())
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('leaves a save the analysis only once it is stored, and the edited show always', async () => {
+    const persistence = await import('../musicLibraryPersistence')
+    let live = [analysed()]
+    persistence.registerMusicLibraryPersistence(() => live, () => undefined)
+    // Not stored yet: the save keeps it.
+    expect(persistence.captureMusicLibrary()[0]).toMatchObject({ analysis, show })
+    await persistence.settleAnalysisWrites()
+    expect(persistence.captureMusicLibrary()[0]).toMatchObject({ analysis: null, show: null, status: 'done' })
+
+    live = [analysed(true)]
+    expect(persistence.captureMusicLibrary()[0]).toMatchObject({ analysis: null, show })
+  })
+
+  it('puts the analysis back when a saved project opens, from a fresh start', async () => {
+    const first = await import('../musicLibraryPersistence')
+    first.registerMusicLibraryPersistence(() => [analysed()], () => undefined)
+    first.captureMusicLibrary()
+    await first.settleAnalysisWrites()
+    const saved = first.captureMusicLibrary()
+    expect(saved[0].analysis).toBeNull()
+
+    vi.resetModules()  // a reload: nothing held in memory
+    const second = await import('../musicLibraryPersistence')
+    const restored: PersistedMusicEntry[][] = []
+    second.registerMusicLibraryPersistence(() => [], (entries) => { restored.push(entries) })
+    second.restoreMusicLibrary(saved)
+    await second.waitForMusicLibraryRestore()
+    expect(restored[0][0]).toMatchObject({ analysis, show, status: 'done' })
+  })
+
+  it('analyses the song again when its stored analysis is gone', async () => {
+    const persistence = await import('../musicLibraryPersistence')
+    const restored: PersistedMusicEntry[][] = []
+    persistence.registerMusicLibraryPersistence(() => [], (entries) => { restored.push(entries) })
+    persistence.restoreMusicLibrary([{ ...entry('song'), status: 'done' }])
+    await persistence.waitForMusicLibraryRestore()
+    expect(restored[0][0]).toMatchObject({ analysis: null, show: null, status: 'pending' })
+  })
+})

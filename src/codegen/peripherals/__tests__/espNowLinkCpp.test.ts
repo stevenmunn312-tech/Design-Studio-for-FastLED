@@ -243,7 +243,9 @@ describe('board link — a Music Player on one board, its screen on another', ()
     expect(src).toContain('bool n_board_link_in_enc_pressed_value = _lnkPO1[0];')
     const loop = src.slice(src.indexOf('void loop() {'))
     expect(loop.indexOf('_lnkReceive();')).toBeLessThan(loop.indexOf('_lnkPO1[0]'))
-    expect(loop.indexOf('_lnkTransmit();')).toBeGreaterThan(loop.indexOf('FastLED.show();'))
+    // The song-change pass returns early and publishes too; the drawing pass
+    // sends after its frame is shown.
+    expect(loop.lastIndexOf('_lnkTransmit();')).toBeGreaterThan(loop.indexOf('FastLED.show();'))
   })
 
   it('draws the arriving fields on the remote panel, and its waiting screen while the link is lost', () => {

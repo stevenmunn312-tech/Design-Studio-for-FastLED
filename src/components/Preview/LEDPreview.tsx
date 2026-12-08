@@ -25,6 +25,7 @@ import { WebGLLEDRenderer } from './webglRenderer'
 import { renderPreviewFrame, renderShapeFrame } from './frameCanvas'
 import { shapeLayoutFor, type ShapeLayout } from '../Hardware/ledPreviewGeometry'
 import { applyShowPlaybackSignal } from './showPlaybackSignal'
+import { createShowRenderContext } from '../../state/player/showPreview'
 import RecordPopup from './RecordPopup'
 import { isDiffusedStyle, type PreviewStyle } from './previewStyles'
 import { graphConsumesAudio } from './previewAudioUsage'
@@ -129,6 +130,12 @@ interface LocalTrack {
 }
 
 let nextTrackId = 0
+
+// The Live Stream output, when it is not the selected one, draws the same show
+// again at its own size. It steps a show render context of its own: sharing
+// the main preview's would advance every pattern twice a frame and fight over
+// its entry clocks.
+const streamShowContext = createShowRenderContext()
 
 const DEMO_LOCAL_TRACK: LocalTrack = { id: 'demo-track', name: DEMO_TRACK_FILE, url: demoTrackUrl(), demo: true }
 
@@ -866,6 +873,7 @@ export default function LEDPreview() {
               streamRoute.height,
               groups,
               trusted,
+              streamShowContext,
             )
             publishOutputStreamFrame(streamFrame, streamRoute.width, streamRoute.height, streamRoute.id)
           }

@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { applyShowPlaybackSignal } from '../showPlaybackSignal'
 import type { ShowFile } from '../../../types/showFile'
 import { usePerformanceBakeStore } from '../../../state/player/performanceBakeStore'
+import { createShowRenderContext, renderShowFrame } from '../../../state/player/showPreview'
+
+// Passed through, so a test can see what the live render was asked for.
+vi.mock('../../../state/player/showPreview', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../state/player/showPreview')>()
+  return { ...actual, renderShowFrame: vi.fn(actual.renderShowFrame) }
+})
 
 vi.mock('../../../state/audio/audioStore', () => ({
   useAudioStore: { getState: () => ({ active: false, bass: 0, mids: 0, treble: 0, beat: false, bpm: 120, spectrum: Array(16).fill(0) }) },
@@ -123,5 +130,25 @@ describe('applyShowPlaybackSignal', () => {
     )
 
     expect(frame).toBe(original)
+  })
+
+  // The device honours each pattern's Restart/Resume setting; the live
+  // render must get the policies the body published, and a second caller its
+  // own render context.
+  it('renders with the published entry policies and the context it is given', () => {
+    const context = createShowRenderContext()
+    vi.mocked(renderShowFrame).mockClear()
+    applyShowPlaybackSignal(
+      [[{ r: 0, g: 0, b: 0 }]],
+      { nodeId: 'pg-entry', show: litShow, posMs: 0, useGroupInputs: false, entry: ['resume', 'restart'] },
+      1,
+      1,
+      {},
+      true,
+      context,
+    )
+    const call = vi.mocked(renderShowFrame).mock.calls.at(-1)!
+    expect(call[7]).toEqual(['resume', 'restart'])
+    expect(call[8]).toBe(context)
   })
 })
