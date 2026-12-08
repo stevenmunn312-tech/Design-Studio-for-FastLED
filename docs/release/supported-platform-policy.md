@@ -53,6 +53,11 @@ the UI exposes it or codegen exists for it.
   exists.
 - Export-only workflows (`View Code`, `Export .ino`) are available even when a
   board/upload combination is experimental.
+- ESP32 sketches target the Arduino-ESP32 core the helper pins and installs
+  (`_PINNED_CORES` in `backend/toolchain.py`, currently 3.3.12). Older cores,
+  2.0.17 and the rest of the ESP-IDF 4 line included, are not a target
+  (decided 2026-12-08): an exported sketch may need the pinned core, and the
+  ESP-IDF 4 branches already in generated code are kept but not checked.
 
 ## Issue triage expectations
 
