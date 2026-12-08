@@ -46,7 +46,8 @@ are S, M or L. Sections run from most to least harmful.
   clear snapshots, retry, and say so when it still fails. Real fix: project
   bodies and snapshots in IndexedDB.
   - [ ] Stopgap done 2026-12-06. Still open: the real fix, project bodies and
-    snapshots in IndexedDB.
+    snapshots in IndexedDB. Decided 2026-12-08: a separate task later, with
+    its own migration testing; the stopgap stays meanwhile.
 - [x] **A5 · Recovery snapshots are global, not per project (S/M, seen).**
   `Snapshot` has no project id (`src/state/snapshotHistory.ts:3`), so Recover
   can restore one project's graph into another. Do with A4.
@@ -160,6 +161,8 @@ are S, M or L. Sections run from most to least harmful.
   The worker unpack now reuses its frames (2026-12-06). Still open: the second
   copy in `previewStore.setOutputs`, which double-buffers each port so a
   publish changes identity; dropping it needs another change signal.
+  Decided 2026-12-08: a later task (a frame counter as the change signal),
+  not urgent: no visible fault, only CPU and memory churn on big projects.
 - [x] **D5 · Evaluation failures are invisible (S/M).** A throwing node
   freezes the preview with no message
   (`src/components/Preview/previewWorkerClient.ts:139`).
@@ -234,6 +237,8 @@ are S, M or L. Sections run from most to least harmful.
   - [ ] Done 2026-12-08, archive hashes pinned. Still open: run the manual
     `macOS Helper Check` workflow (dialogs, diskutil, process groups); a real
     card reader on a Mac stays unchecked.
+    Decided 2026-12-08: run it with the next full GitHub run, when Steve
+    asks for that.
 
 **G. Shows, players and live performance**
 
@@ -276,191 +281,290 @@ are S, M or L. Sections run from most to least harmful.
 - [x] **G9 · Song analysis falls back to the main thread on any worker error
   (S).** `songAnalyzer.ts:68-75` reruns a deterministic failure on the UI
   thread and keeps a second full PCM copy; there is no cancel.
-- [ ] **G10 · Music Player and slideshow preview rebase every Restart pattern
+- [x] **G10 · Music Player and slideshow preview rebase every Restart pattern
   (S).** Found with G5: `renderAt`/`beginEntry` in `src/nodes/show/evaluate.ts`
   restart every Restart pattern, while the firmware (`renderCollected`,
   `entryClock`) rebases only those with an entry reset. `showEntryPolicies.ts`
   has the answer but imports codegen, which must stay out of the evaluator
   bundle.
-- [ ] **G bench checks.** G1: a 3-minute CBR and a VBR MP3 on the SD player,
+  Decided 2026-12-08: fix now. Bigger than S: the show preview runs in the
+  preview worker, so the entry-reset answer is worked out on the main thread
+  (codegen lazy-loaded) and sent in with each frame.
+  Done: `deviceEntryResets.ts` and `deviceEntryResetsRefresh.ts`; the worker
+  gets the answer only when it changes. Not covered: a Music Player song whose
+  analysed show carries role `params` (`showParams` in `buildShowPlayer`);
+  the preview answer leaves those out.
+- [ ] **G bench checks.** (2026-12-08: G, H and I checks go into one bench
+  checklist, ordered by the hardware Steve owns, after this round is
+  committed.) G1: a 3-minute CBR and a VBR MP3 on the SD player,
   with pause and resume, play with no once-a-second steps and no drift. G2: a
   card with 2–3 songs opens on the first ready song, advances, wraps, and
   Next/Prev follow the list.
 
 **H. Displays and custom screens**
 
-- [ ] **H1 · XPT2046 touch with no IRQ pin reads as always pressed (S,
+- [x] **H1 · XPT2046 touch with no IRQ pin reads as always pressed (S,
   seen).** `_xptPoint` (`src/codegen/displays/tftTouchCpp.ts:106-114`) has no
   pressure test, though the inspector says to leave IRQ unwired to poll. Read
   Z1/Z2, take a median of three and drop the first conversion.
-- [ ] **H2 · Toggle widget reads "OFF" on the device whatever its state
+- [x] **H2 · Toggle widget reads "OFF" on the device whatever its state
   (S/M).** `controlContentsLines` (`customDisplayLvglCpp.ts:989-1020`) lays the
   off label over a stretched `lv_switch` and `_cdSetChecked` (`:1124`) never
   changes it.
-- [ ] **H3 · Inspector options the device ignores (M).** Colour Swatch
+- [x] **H3 · Inspector options the device ignores (M).** Colour Swatch
   "Show hex" and "Show RGB", Pattern Browser "Show thumbnail" and "Show
   position", and Value Meter warning zones (drawn by neither side).
-- [ ] **H4 · Text differs between preview and glass (S/M).** The Numeric
+- [x] **H4 · Text differs between preview and glass (S/M).** The Numeric
   Readout preview bypasses `formatNumberText` (`DisplayWidgetPreview.tsx:267`);
   16-character prefix and suffix are cut to 8 (`displayText.ts:191`); every
   non-ASCII character becomes "?" on the device (`displayText.ts:328`) with no
   warning ("°C" shows as "?C").
-- [ ] **H5 · Font sizes above 48 or odd sizes snap on the device (S).**
+- [x] **H5 · Font sizes above 48 or odd sizes snap on the device (S).**
   Inspectors allow 8–96 px; the device uses even Montserrat sizes 8–48.
-- [ ] **H6 · Touch calibration maps target centres to the glass edge (S).**
+- [x] **H6 · Touch calibration maps target centres to the glass edge (S).**
   `touchCalibrationFromSamples` (`transportTouch.ts:131-165`) stretches the
   axis about 1.13× on 240 px.
-- [ ] **H7 · The 65th widget disappears without a message (S, seen).**
+- [x] **H7 · The 65th widget disappears without a message (S, seen).**
   `normalizeDisplayDocument` keeps the first 64
   (`src/state/displays/displayDocument.ts:466`); add, paste and duplicate are
   not capped.
-- [ ] **H8 · LVGL pool has no occupancy estimate, and overflow hangs silently
+- [x] **H8 · LVGL pool has no occupancy estimate, and overflow hangs silently
   (M, suspected).** 64 KiB fixed pool, `while(1)` assert, no log
   (`backend/toolchain.py:394-415`). Share one style per theme state, estimate
   pool use, and print on assert.
-- [ ] **H9 · A disabled custom panel still flushes over SPI (S, seen).**
+- [x] **H9 · A disabled custom panel still flushes over SPI (S, seen).**
   `_cdFlush_*` (`customDisplayPanelCpp.ts:267`) never checks `_cdPanelOn_*`.
-- [ ] **H10 · `displayAssetFlashCost` is test-only and prices the wrong pixel
+- [x] **H10 · `displayAssetFlashCost` is test-only and prices the wrong pixel
   format (S).** `displayAssets.ts:132`.
+
+- [ ] **H bench checks.** H1: a CYD with IRQ unwired reports no press when
+  untouched and tracks a finger. H2: a Toggle label flips with a press and a
+  wired Set. H4: "21°C" shows the degree sign. H6: re-calibrate the CYD;
+  presses at the targets land under the finger. H8: the same design looks
+  identical (pressed, checked, disabled), and `lv_mem_monitor()` after setup
+  on a 64-widget CYD design calibrates `customDisplayLvglPool.ts`. H9: no SPI
+  traffic on a disabled panel while a marquee runs.
 
 **I. Network, board links and audio firmware**
 
-- [ ] **I1 · Hardware RTC clocks ignore daylight saving (M).**
+- [x] **I1 · Hardware RTC clocks ignore daylight saving (M).**
   `rtcInputCpp.ts:221-251` reads the chip's local wall time with no zone;
   "Set from computer" writes browser-local time. Store UTC and convert with
   `_rtcTzOffset` (`rtcCpp.ts:23-46`).
-- [ ] **I2 · Schedule Trigger fires falsely when NTP lands after boot (S).**
+- [x] **I2 · Schedule Trigger fires falsely when NTP lands after boot (S).**
   `signalControlCpp.ts:170-176`, `:199-203`. Treat a clock step or a change in
   `synced` as a fresh start; mirror it in `nodes/signal/evaluate.ts`.
-- [ ] **I3 · Clock-sync datagrams carry no project identity (S).**
+- [x] **I3 · Clock-sync datagrams carry no project identity (S).**
   `boardSyncCpp.ts:37`, `:214-254`. Two synced projects on one network follow
   each other. Add the `linkId` and a collection hash; reset the offset window
   when the leader reboots.
-- [ ] **I4 · A send-only link board drops the link once a minute (S, seen).**
+- [x] **I4 · A send-only link board drops the link once a minute (S, seen).**
   Its 13-channel rescan (~1.6 s) outlasts `LINK_LOST_MS = 1000`
   (`espNowLinkCpp.ts:56`, `:66-68`). Try the last channel first.
-- [ ] **I5 · A clock sent over a board link loses its synced and stale flags
+- [x] **I5 · A clock sent over a board link loses its synced and stale flags
   (S).** `espNowLinkCpp.ts:270`, `:356`.
-- [ ] **I6 · NTP "synced" follows Wi-Fi association, not the sync (S, seen).**
+- [x] **I6 · NTP "synced" follows Wi-Fi association, not the sync (S, seen).**
   `rtcInputCpp.ts:152-153`, `:207-208`. A router reboot turns off
   `requireSync` schedules.
-- [ ] **I7 · Switched mic plus line-in: Loudness is the band peak while the mic
+- [x] **I7 · Switched mic plus line-in: Loudness is the band peak while the mic
   is active (S, seen).** `audioEngineCpp.ts:409-417`; use the chunk RMS as
   the unswitched mic path does.
-- [ ] **I8 · SD player swallows `FLS_RTC_SET` (S).** `provServiceSerial`
+- [x] **I8 · SD player swallows `FLS_RTC_SET` (S).** `provServiceSerial`
   (`playerSketchGenerator.ts:2779-2825`) drops it before the RTC handler, so
   "Set from computer" always times out.
-- [ ] **I9 · STM32 and SAMD51 I2S capture is polled and never re-aligns (M,
+- [x] **I9 · STM32 and SAMD51 I2S capture is polled and never re-aligns (M,
   suspected).** `audioEngineCpp.ts:761-893`.
-- [ ] **I10 · A board link dies when its router is absent (M, suspected).**
+- [x] **I10 · A board link dies when its router is absent (M, suspected).**
   `espNowLinkCpp.ts:942-945`, `:1022-1031`, `networkCpp.ts:182-194`.
-- [ ] **I11 · W5500 `ETH.begin` is one-shot (S).** `ethernetCpp.ts:83-90`.
+- [x] **I11 · W5500 `ETH.begin` is one-shot (S).** `ethernetCpp.ts:83-90`.
+
+- [ ] **I bench checks.** With no router: a linked ESP32 or ESP8266 parks on
+  the link channel and a follower falls back to it; a send-only follower
+  never drops over 60 s. A router reboot leaves NTP synced. A DS3231 clock
+  stays right across a daylight-saving change. Mic slot alignment on STM32
+  F4 and SAMD51 (SAMD51 restart at a frame start is unverified). A W5500
+  powered after the board comes up. Two synced projects on one LAN stay
+  apart; followers resync after a leader reboot. Set from computer works on
+  the SD player.
 
 **J. Node catalogue, groups and formulas**
 
-- [ ] **J1 · Ungrouping one copy of a shared group deletes it for every copy
+- [x] **J1 · Ungrouping one copy of a shared group deletes it for every copy
   (S, seen).** `ungroupNode` (`src/state/graphStore.ts:3516-3519`),
   `removeFromCollection` (`:3714`) and `clearCollection` (`:3733`) delete the
   shared subgraph; reuse `pruneOrphanGraphs`.
-- [ ] **J2 · Blur2D only dims an LED string, and black at amount 1 (S).**
+- [x] **J2 · Blur2D only dims an LED string, and black at amount 1 (S).**
   `evalBlur2D` (`src/nodes/composite/evaluate.ts:178-201`) and `blur2d` both
   run a column pass on 1-pixel columns. Lantern Orbit loses 47% on 60×1; Kick
   Drum Wavefield is black on a strip. Use `blur1d` when one side is 1.
-- [ ] **J3 · Changing a group input's role cuts the outside wire silently
+- [x] **J3 · Changing a group input's role cuts the outside wire silently
   (S/M).** `setGroupInputRole` (`graphStore.ts:3785-3803`); reverting always
   writes `param0`.
-- [ ] **J4 · A group can be pasted into its own subgraph (S).** `pasteNode`
+- [x] **J4 · A group can be pasted into its own subgraph (S).** `pasteNode`
   (`graphStore.ts:2458-2470`); the deploy error title misleads.
-- [ ] **J5 · Formula NaN truthiness and float range differ between preview and
+- [x] **J5 · Formula NaN truthiness and float range differ between preview and
   board (S).** `src/nodes/shared/formulaLang.ts:299-385`; `beatsin8/16` run on
   `millis()` with byte BPM; shim `scale8` lacks FastLED's `+1`.
-- [ ] **J6 · Patterns with a Code node rate on stale frames and always "light"
+- [x] **J6 · Patterns with a Code node rate on stale frames and always "light"
   (M).** `evalCodeAsync` (`codeSandboxRuntime.ts:842-867`) and
   `patternRating.ts:911-985`.
-- [ ] **J7 · Library bundles skip the save-format version check (S).**
+- [x] **J7 · Library bundles skip the save-format version check (S).**
   `libraryBundle.ts:160-178`, `:326-378`.
-- [ ] **J8 · Seeded simulation nodes re-seed FastLED's global random (S/M,
+- [x] **J8 · Seeded simulation nodes re-seed FastLED's global random (S/M,
   seen).** `random16_set_seed` in `simulations/codegen.ts:229` and seven other
   sites; use a per-node LCG as Random, Confetti and Glitter do.
-- [ ] **J9 · Smaller catalogue items.** `kaleidoSource` handles `H===1` but not
+- [x] **J9 · Smaller catalogue items.** `kaleidoSource` handles `H===1` but not
   `W===1` (`integerPatterns.ts:1165`), so 16 bundled patterns are blank on
   1×30. Unit drift (Polar Gradient `spin` in turns, others in degrees; `speed`
   0–1 on 43 nodes but 1–60 on three). The `audio-spectrum` starter opens with
   an unconnected-node warning.
+  Done: `kaleidoSource` folds a one-column canvas as a row; the starter
+  warning is gone. Unit drift is left as it is: labelling units on the
+  1-60 speed nodes, or a migration, is a decision still open.
+  Decided 2026-12-08: labels only (units shown beside speed and spin); no
+  save migration. Done: labels and socket labels carry units; keys and
+  saved values unchanged.
+- [ ] **J follow-ups.** J5: preview still runs on `t`, not `millis()`, and
+  `sin8`/`cos8` are float approximations (`blend8` now follows FastLED's
+  16-bit blend, as large-memory boards build it). J6, decided 2026-12-08:
+  the weight times only the code's own work, reported by the sandbox worker,
+  not the message round trip. Done; a light Code pattern now takes about
+  2 s to weigh, since each frame still waits for the worker; kept as it is
+  (decided 2026-12-08). Compile legs: `review-gaps/blur-*`, `seeded-*`,
+  `mirror-radial-column`.
 
 **K. Build Diagram, Hardware workbench and deploy UI**
 
-- [ ] **K1 · The pin picker offers pins the board does not have (S/M).**
+- [x] **K1 · The pin picker offers pins the board does not have (S/M).**
   `boardPinTable` (`src/build/boards/boardPinPolicy.ts:28-60`) keeps every chip
   pin outside the profile's pool; Upload says Ready while the Build Diagram
   says NOT ON BOARD. About 30 profiles (XIAO S3, CYD, QT Py S2, Feather S2/S3).
   Limit the picker to the pool and add a matching validation rule.
-- [ ] **K2 · Export SVG loses its styling outside the app (S/M).** Wires and
+- [x] **K2 · Export SVG loses its styling outside the app (S/M).** Wires and
   labels are styled by CSS-module classes the clone drops
   (`BuildDiagramWorkspace.tsx:566-580`); power wires render as black polygons.
-- [ ] **K3 · At 1280 px the diagram collapses into a 300 px column (S,
+- [x] **K3 · At 1280 px the diagram collapses into a 300 px column (S,
   seen).** A second `@media (max-width: 1280px)` block
   (`BuildDiagramWorkspace.module.css:1438`) overrides `.workspaceDocked`.
-- [ ] **K4 · Fit and zoom fail on large builds; Zoom out can zoom in (S/M).**
+- [x] **K4 · Fit and zoom fail on large builds; Zoom out can zoom in (S/M).**
   `clampZoom` floors at 0.55 below a fit of 0.2
   (`BuildDiagramWorkspace.tsx:116-120`, `:793-800`); the bench lays every
   output in one row (`hardwareLayout.ts:592-600`).
-- [ ] **K5 · BOM lists one Button for a multi-row Button Bank (S).**
+- [x] **K5 · BOM lists one Button for a multi-row Button Bank (S).**
   `buildExports.ts:529-537`; audit other multi-unit parts.
-- [ ] **K6 · Print and PDF put all signal wiring on one page (M).**
+- [x] **K6 · Print and PDF put all signal wiring on one page (M).**
   `BuildPrintSheets.tsx:14-21`, `:187-200`; 16 outputs print at about 14%.
-- [ ] **K7 · Serial monitor cannot be scrolled back while the board prints
+- [x] **K7 · Serial monitor cannot be scrolled back while the board prints
   (S, seen).** `OutputConsole.tsx:114-116` jumps to the bottom on every change.
-- [ ] **K8 · Power figures shown with false precision; fuse wording differs
+- [x] **K8 · Power figures shown with false precision; fuse wording differs
   (S).** "122.88 A", "0.157 V", "7500 mA" against "7.5A", "supply-1 fuse
   block".
-- [ ] **K9 · Docs promise ceramic decoupling the plan never generates (S).**
+- [x] **K9 · Docs promise ceramic decoupling the plan never generates (S).**
   `docs/architecture/build-diagram.md:62-63`; no bypass capacitor per
   74AHCT125 either.
+  K5 done for Button Bank (one Button per row; Stereo VU already two).
+- [ ] **K follow-ups.** K1: about 31 profiles allow pins their pin maps do
+  not show (Teensy 4.0 24-39, 4.1 42-54, 3.6 58-63; Leonardo/Micro/Pro Micro
+  22-29; Nucleo-144 morpho; Grand Central 62-66). Decided 2026-12-08: a
+  warning, not an error (done); complete those pin maps later, then a
+  complete board may make it an error again. K5 and K9, decided 2026-12-08:
+  done. Each lane of a split LED output already had its own data resistor
+  and shifter channel (now under test), and the sheet draws a 0.1 µF bypass
+  under each shifter chip, on the +5V and GND nets (a symbol, not leads to
+  pins 14 and 7; kept, decided 2026-12-08).
 
 **L. Release, packaging, CI and docs**
 
-- [ ] **L1 · Release integrity (M, seen).** v1.1.0 was published from
+- [x] **L1 · Release integrity (M, seen).** v1.1.0 was published from
   `1014e30`, whose CI failed, then recreated on `6317102` with a feature
   commit, against the no-moved-tags rule in
   `docs/release/versioning-and-releases.md`. No record of which MSIX the Store
   certified. A tag-triggered release workflow gated on green CI would prevent
   a repeat.
-- [ ] **L2 · `PRIVACY.md` omits the automatic parts-library fetch (S, seen).**
+  Decided 2026-12-08: add the tag-triggered release workflow (refuses a
+  commit without green CI, builds from it, records package hashes); test
+  it on a branch before any real release.
+  Built: `.github/workflows/release.yml` and `scripts/release/release_gate.py`
+  (gate, checksums, draft release only), tests in
+  `backend/tests/test_release_workflow.py`. Untried on GitHub: first try is
+  Actions > Release > Run workflow, mode gate-only, once it is on main.
+  Decided 2026-12-08: every tag builds all platforms (public repo); submit
+  the MSIX within its 30 days (hash kept for good); a tag never moves, a
+  broken commit ships as the next patch version.
+- [x] **L2 · `PRIVACY.md` omits the automatic parts-library fetch (S, seen).**
   The Hardware tab fetches `parts.designstudioforfastled.com` each session.
   Uninstall text also misses fbuild's cache, `Arduino15` and the Linux
   `.desktop` entry; `desktop/bundle-readme.txt` says Node.js is bundled.
-- [ ] **L3 · Port and single-instance handling (S/M).** A second launch
+- [x] **L3 · Port and single-instance handling (S/M).** A second launch
   focuses any running copy whatever its version (`desktop/launcher.py:750`);
   the page always calls `localhost:8008` (`backendClient.ts:18`) even when
   `FLS_DESKTOP_PORT` moves the server; the server binds `127.0.0.1` only.
-- [ ] **L4 · Closing the window mid-build or mid-flash (M).** No close
+  Fixed: a second launch of another version is refused with both versions
+  named; the helper answers `/helper-origin.js` so the page it serves calls
+  its own origin. The window stays on `localhost`: moving it to `127.0.0.1`
+  would be a new origin and strand every user's saved storage.
+- [x] **L4 · Closing the window mid-build or mid-flash (M).** No close
   confirmation; no shutdown hook cancels builds or stops fbuild; Windows
-  children survive. Overlaps F5.
-- [ ] **L5 · 34 MB of node-card SVG is a background dot grid (S, seen).**
+  children survive. Overlaps F5. Fixed: the Windows window asks before
+  closing over a build, upload or card transfer (`toolchain.user_run_active`);
+  the page asks through `beforeunload` while a run is active; F5's atexit
+  stops the trees.
+- [x] **L5 · 34 MB of node-card SVG is a background dot grid (S, seen).**
   `scripts/assets/node-cards.ts:1350-1354` emits one `<circle>` per 20 px; use
   an SVG `<pattern>`. The precache also holds `parts/**` and an unused
   `brand-concepts` PNG.
-- [ ] **L6 · The browser–helper contract is untested (M).** Every upload suite
+  Fixed: one tiled `<pattern>`; the cards fell to 25 MB, most of it the
+  example-graph images. `parts/**` is out of the precache and the PNG is
+  deleted.
+- [x] **L6 · The browser–helper contract is untested (M).** Every upload suite
   mocks `backendClient`; no test drives the real helper with stub toolchains.
   Two tests read gitignored `artifacts/display-compile` files.
-- [ ] **L7 · No firmware compile on push or pull request (S/M).**
+  Fixed: recorded helper answers under
+  `src/state/upload/__tests__/fixtures/helper-contract/`; the real helper
+  with stub tools must reproduce them (`test_helper_contract.py`) and the
+  real browser parsing must read them right (`helperContract.test.ts`).
+  It found two download failures labelled "Error". Display tests build
+  their sketches in memory. Not covered: core install and upgrade streams,
+  the serial monitor; first Ubuntu CI run unverified.
+- [x] **L7 · No firmware compile on push or pull request (S/M).**
   `compile-matrix.yml` is manual; 18 codegen commits reached 1.1.0 after its
   last run.
-- [ ] **L8 · The arduino-cli engine changes the user's own Arduino IDE setup
+  Decided 2026-12-08: stays manual; the full run happens when Steve asks.
+- [x] **L8 · The arduino-cli engine changes the user's own Arduino IDE setup
   (S/M).** Shared `Arduino15` config (`toolchain.py:42`, `:140`), the pinned
   core offered as an "update" that can downgrade, FastLED installed into the
-  shared sketchbook, and an `http://` ESP8266 index (`:65`).
-- [ ] **L9 · Third-party notices are incomplete (S).** `desktop/build.py:42-61`
+  shared sketchbook, and an `http://` ESP8266 index (`:65`). Partly fixed: the
+  ESP8266 index is https, and a core past its pin is neither offered as an
+  update nor downgraded. Open, needs Steve's decision: moving arduino-cli to
+  its own data folder would stop sharing the IDE's config and sketchbook, but
+  every user would download their cores again (several GB for ESP32).
+  Decided 2026-12-08: middle way. Cores stay shared with the IDE; the
+  app's pinned libraries (FastLED and the rest) move to its own folder, so
+  the IDE's libraries are untouched. Done: `ARDUINO_DIRECTORIES_USER`
+  points at `<build dir>/.arduino-sketchbook` (arduino-cli reads it over the
+  config file; checked with `config dump`). Existing users download the
+  pinned libraries once on their next build.
+- [x] **L9 · Third-party notices are incomplete (S).** `desktop/build.py:42-61`
   lists twelve packages by hand; the Python runtime, uvicorn's dependencies
   and the d3 modules have no notice.
-- [ ] **L10 · Embed and hosted-site delivery (S).** The service worker
+- [x] **L10 · Embed and hosted-site delivery (S).** The service worker
   registers inside `?iframe=true` embeds; nginx answers missing asset paths
   with `index.html`, which Workbox then caches; no CSP; `nginx:1.27-alpine`
   is out of support.
-- [ ] **L11 · Dependency hygiene (S).** 23 dev-tree advisories (vite dev
+- [x] **L11 · Dependency hygiene (S).** 23 dev-tree advisories (vite dev
   server, cross-spawn); no Dependabot; actions pinned by tag; no
   `permissions:` block in `ci.yml` or `compile-matrix.yml`; the source
   launchers skip `npm ci` after a lockfile change.
-- [ ] **L12 · First-run toolchain UX (S).** No download size or free-space
+  Done: `npm audit fix` and vitest 4.1.12 leave 4 moderate dev-only
+  advisories (glob and minimatch inside `vite-plugin-pwa`'s workbox-build;
+  the fix is vite-plugin-pwa 2.0, a major upgrade: decided 2026-12-08 as a
+  later task of its own, checking offline install and updates). Production
+  tree: none. Actions pinned to SHAs, `permissions: contents: read` on the
+  workflows, launchers reinstall on a lockfile change. Dependabot, decided
+  2026-12-08: security fixes only, grouped (`.github/dependabot.yml`); the
+  repository setting "Dependabot security updates" must be switched on.
+- [x] **L12 · First-run toolchain UX (S).** No download size or free-space
   check (fbuild needs 5 GB); environment failures all read "Build failed".
+  Fixed for fbuild (5 GB before the first build, 1 GB after); a full disk and
+  a failed download now read as such. The arduino-cli engine's core install
+  has no free-space check yet.

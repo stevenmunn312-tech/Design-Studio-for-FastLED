@@ -17,6 +17,11 @@ share link, migrating it where a shape has changed.
   Driver, the RGBW White LED modes other than Exact colours, and parts from
   the online library that are not bench-tested. Such an upload ends with the
   invitation to share a report, even on a board and LED setup already tested.
+- The Arduino CLI engine installs the libraries it pins (FastLED, LVGL and
+  the rest) into the app's own sketchbook, `.arduino-sketchbook` in the
+  app's build folder, instead of the Arduino IDE's. The IDE's sketches keep
+  the library versions you chose. Board cores are still shared with the IDE.
+  The first build after updating downloads those libraries once.
 - The LED output no longer offers a Dither switch. FastLED 3.10.9 turns
   temporal dithering off at the first frame, so the switch never changed the
   LEDs. Projects that saved it still open; the value is kept and ignored.
@@ -134,6 +139,94 @@ share link, migrating it where a shape has changed.
   turns Panic on and off again, and pinned values hold still during Panic.
 - Song analysis is kept beside the audio instead of in every autosave and
   recovery snapshot, about 1 MB per two-minute song.
+- An XPT2046 touch panel with no IRQ pin no longer reads as always pressed.
+- A custom screen's Toggle shows its on or off label as its state changes.
+- Colour Swatch hex and RGB captions, Value Meter warning zones and the
+  Pattern Browser's position now show on the device as in the preview. The
+  Pattern Browser's Show thumbnail option is gone: no screen had pictures for
+  it.
+- Screen text matches between preview and device: number prefixes and
+  suffixes keep 16 characters, "°" and "•" draw, common symbols are spelled
+  with characters the panel font has, and anything else is named in a warning
+  instead of showing as "?". Font sizes are even from 8 to 48 on both sides.
+- Touch calibration lands presses under the finger, on every mount rotation.
+- A screen design refuses its 65th widget with a message instead of dropping
+  it, and warns when its widgets near the screen library's memory. Running out
+  of that memory now prints a line on the serial console.
+- A turned-off custom panel no longer sends frames over SPI.
+- A DS3231 clock follows daylight saving: the chip keeps UTC and the board
+  applies the Clock's time zone. Press Set from computer once after updating;
+  a module set by an earlier version holds local time. Set from computer also
+  works on the SD player now.
+- A Schedule Trigger no longer fires when the clock jumps, such as when NTP
+  first lands after boot.
+- Clock sync and board links use a new version of their messages: reflash
+  every synced or linked board together. Two projects on one network no
+  longer follow each other, followers resync after a leader restarts, a
+  linked clock keeps its synced and stale state, a send-only board no longer
+  drops its link every minute, and a linked board whose router is gone keeps
+  its link.
+- NTP reads as synced only once the time has actually been set, and stays so
+  across a router restart.
+- An Ethernet module that is not ready at boot is tried again.
+- Loudness from a mic behind an audio source switch matches the mic alone.
+- STM32 and SAMD51 I2S microphones stay aligned to their own channel.
+- Ungrouping one copy of a group, or removing a pattern from a collection, no
+  longer deletes content that other copies or the clipboard still use.
+- Blur 2D on an LED string blurs along the string instead of only dimming it.
+- A group input fed by a wire outside the group can no longer take a show
+  role, which left that wire reading nothing. Clearing a role gives the input
+  back its own port.
+- A group can no longer be pasted inside itself, and a graph error is no
+  longer offered as a display image to retry.
+- Formulas and FastLED maths in the preview match the board more closely: a
+  NaN condition counts as true, arithmetic keeps the board's float precision,
+  and scale8, blend8 and beatsin round as FastLED does.
+- A pattern with a Code node is rated on current frames, and its weight
+  counts the time its own code takes, not the wait for the code's worker.
+- A Music Player or Slideshow preview restarts a Restart pattern on entry only
+  when the board does, so the preview and the LEDs stay in step.
+- Speed and spin settings show their units: Mirror and Tile Symmetry spin in
+  degrees a second, Automaton in steps a second, Game of Life in generations
+  a second, Wave Sim and Turing Field in steps a frame. A node's setting
+  label that is too long to show in full shows it when you hover over it.
+- A library bundle from a newer version of the app is refused with a message.
+- A Seed on a simulation node no longer reseeds the random numbers every
+  other node draws from.
+- Mirror's radial fold fills a one-column strip, and the Audio Spectrum
+  starter opens without a warning.
+- The pin picker no longer recommends pins a board does not bring out to a
+  header or pad, and a project using one gets a warning to check the board
+  before wiring it.
+- Export SVG keeps its colours and fonts outside the app.
+- The Build Diagram no longer collapses into a narrow column at 1280 px.
+- Fit and zoom work on large builds, Zoom out never zooms in, and the bench
+  wraps many LED outputs into rows.
+- The parts list counts one Button for each row of a Button Bank, and each
+  level shifter gets its 0.1 µF bypass capacitor, in the parts list and
+  drawn under the chip on the sheet.
+- Printing spreads signal wiring over pages of four LED outputs.
+- The serial and output logs stay where you scrolled while a board prints.
+- Power figures read to three significant figures, and fuse captions name
+  their supply the same way everywhere.
+- The privacy notice names the parts-library fetch and every folder an
+  uninstall leaves behind, and the portable readme no longer says Node.js is
+  bundled.
+- Opening the desktop app while a different version is running says so,
+  instead of bringing the other version forward. A Studio started on another
+  port finds its own helper.
+- Closing the desktop window during a build, upload or card transfer asks
+  first.
+- A first build checks for the 5 GB its tools need, and a full disk or a
+  failed download is named as such rather than as a build failure.
+- The desktop bundle's license notices cover every Python package and npm
+  package it ships, and the Python runtime.
+- An embedded demo no longer installs the app for offline use in the
+  visitor's browser. The hosted site answers a missing file with 404, sends a
+  Content Security Policy, and runs a supported nginx.
+- The help's example graph images are a fraction of their former size.
+- The source launchers reinstall the app's dependencies when an update
+  changes them.
 
 ## [1.1.0] - 2026-12-05
 
