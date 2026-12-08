@@ -160,9 +160,9 @@ function nativeTargetCentre(
   const mx = corner === 'topRight' || corner === 'bottomRight' ? mounted.width - 1 - inset : inset
   const my = corner === 'bottomLeft' || corner === 'bottomRight' ? mounted.height - 1 - inset : inset
   switch (glass.rotation) {
-    case '90': return { x: my, y: glass.height - 1 - mx }
+    case '90': return { x: glass.width - 1 - my, y: mx }
     case '180': return { x: glass.width - 1 - mx, y: glass.height - 1 - my }
-    case '270': return { x: glass.width - 1 - my, y: mx }
+    case '270': return { x: my, y: glass.height - 1 - mx }
     default: return { x: mx, y: my }
   }
 }
@@ -334,9 +334,12 @@ export function mapTransportTouch(
   const x = calibrated(rawX, xSpan.from, xSpan.to, controller.width)
   const y = calibrated(rawY, ySpan.from, ySpan.to, controller.height)
   switch (rotation) {
-    case '90': return { x: controller.height - 1 - y, y: x }
+    // The inverse of the picture's rotation (tftMadctl). 90 and 270 were
+    // exchanged until 2026-12-08: a CYD calibrated in portrait read every
+    // landscape press at the opposite corner.
+    case '90': return { x: y, y: controller.width - 1 - x }
     case '180': return { x: controller.width - 1 - x, y: controller.height - 1 - y }
-    case '270': return { x: y, y: controller.width - 1 - x }
+    case '270': return { x: controller.height - 1 - y, y: x }
     default: return { x, y }
   }
 }

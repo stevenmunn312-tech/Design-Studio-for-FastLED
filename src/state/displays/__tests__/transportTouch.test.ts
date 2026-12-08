@@ -3,7 +3,7 @@ import {
   fixedTransportGeometry, nowPlayingGeometry,
   TRANSPORT_DISPLAY_LAYOUTS, type TransportDisplayLayout,
 } from '../transportDisplay'
-import { asTftRotation, tftRotatedSize, type TftRotation } from '../tftSurface'
+import { asTftRotation, tftMadctl, tftRotatedSize, type TftRotation } from '../tftSurface'
 import { TFT_CONTROLLERS } from './tftFixtures'
 import { tftControllerForProps } from '../../nodeLibrary'
 import { CYD_TOUCH_DISPLAY } from '../../../build/boards/integratedBoardHardware'
@@ -31,11 +31,35 @@ const panel = TFT_CONTROLLERS.ST7789V
 describe('XPT2046 coordinate mapping', () => {
   it.each<[TftRotation, { x: number; y: number }]>([
     ['0', { x: 0, y: 0 }],
-    ['90', { x: 319, y: 0 }],
+    ['90', { x: 0, y: 239 }],
     ['180', { x: 239, y: 319 }],
-    ['270', { x: 0, y: 239 }],
+    ['270', { x: 319, y: 0 }],
   ])('rotates the native top-left at %s', (rotation, expected) => {
     expect(mapTransportTouch(200, 200, panel, rotation)).toEqual(expected)
+  })
+
+  /*
+   * A press lands on the pixel MADCTL drew there. The picture's mapping is
+   * read off the byte tftMadctl sends: MV exchanges the axes, then MX and MY
+   * reverse native X and Y. 2026-12-08: 90 and 270 were exchanged, and a CYD
+   * calibrated in portrait read every landscape press at the opposite corner.
+   */
+  it.each<TftRotation>(['0', '90', '180', '270'])('lands a press on the pixel drawn there at %s', (rotation) => {
+    const madctl = tftMadctl(panel, rotation)
+    const drawnAt = (x: number, y: number) => {
+      let nx = madctl & 0x20 ? y : x
+      let ny = madctl & 0x20 ? x : y
+      if (((madctl & 0x40) !== 0) !== panel.mirroredColumns) nx = panel.width - 1 - nx
+      if (madctl & 0x80) ny = panel.height - 1 - ny
+      return { nx, ny }
+    }
+    // Raw counts equal to native pixels: a span of 0..W-1 and 0..H-1.
+    const unit = { xMin: 0, xMax: panel.width - 1, yMin: 0, yMax: panel.height - 1, flipX: false, flipY: false }
+    const mounted = tftRotatedSize(panel, rotation)
+    for (const [x, y] of [[0, 0], [mounted.width - 1, 0], [10, mounted.height - 1], [37, 91]]) {
+      const { nx, ny } = drawnAt(x, y)
+      expect(mapTransportTouch(nx, ny, panel, rotation, unit)).toEqual({ x, y })
+    }
   })
 
   it('clamps samples outside calibration instead of producing off-screen points', () => {
@@ -261,9 +285,9 @@ describe('calibration from the corner targets, on every mounting', () => {
     // Mounted to native: the inverse of what mapTransportTouch applies.
     const toNative = ({ x, y }: { x: number; y: number }) => {
       switch (rotation) {
-        case '90': return { x: y, y: native.height - 1 - x }
+        case '90': return { x: native.width - 1 - y, y: x }
         case '180': return { x: native.width - 1 - x, y: native.height - 1 - y }
-        case '270': return { x: native.width - 1 - y, y: x }
+        case '270': return { x: y, y: native.height - 1 - x }
         default: return { x, y }
       }
     }

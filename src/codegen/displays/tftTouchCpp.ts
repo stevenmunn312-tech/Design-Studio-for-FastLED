@@ -96,9 +96,11 @@ static bool _touchMap(uint16_t rawX, uint16_t rawY,
   if (rawXTo == rawXFrom || rawYTo == rawYFrom) return false;
   int px = constrain((long)(rawX - rawXFrom) * (nativeW - 1) / (rawXTo - rawXFrom), 0L, (long)nativeW - 1);
   int py = constrain((long)(rawY - rawYFrom) * (nativeH - 1) / (rawYTo - rawYFrom), 0L, (long)nativeH - 1);
-  if (rotation == 1) { x = nativeH - 1 - py; y = px; }
+  // The inverse of what MADCTL does to the picture (tftMadctl): at 90, MX+MV
+  // draws mounted (x, y) at native (W - 1 - y, x).
+  if (rotation == 1) { x = py; y = nativeW - 1 - px; }
   else if (rotation == 2) { x = nativeW - 1 - px; y = nativeH - 1 - py; }
-  else if (rotation == 3) { x = py; y = nativeW - 1 - px; }
+  else if (rotation == 3) { x = nativeH - 1 - py; y = px; }
   else { x = px; y = py; }
   return true;
 }

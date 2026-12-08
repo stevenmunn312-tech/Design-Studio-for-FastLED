@@ -28,6 +28,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Touch on a TFT mounted at 90 or 270 degrees landed at the opposite corner:
+  the touch mapping turned the other way from the picture. Landscape presses
+  now land where they are made, on custom screens, the fixed layouts and the
+  calibration targets alike.
 - A custom screen under a Pattern Slideshow or Music Player now uses its
   Touch node's calibration and Flip X / Flip Y. Its sketch used the default
   calibration whatever Calibrate touch measured, so on an ESP32-2432S028R left
