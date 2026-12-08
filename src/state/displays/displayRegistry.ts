@@ -8,7 +8,7 @@ import type {
   ScreenScope,
 } from './displayDocument'
 import { displayAsset, normalizeDisplayAssetId } from './displayAssets'
-import { DISPLAY_TEXT_BUFFER_BYTES } from './displayText'
+import { DISPLAY_NUMBER_AFFIX_MAX_BYTES, DISPLAY_TEXT_BUFFER_BYTES, displayPanelMissingGlyphs } from './displayText'
 import type { NodePort } from '../../types'
 import {
   DISPLAY_SELECTION_SOURCE_FIELD, DISPLAY_SOURCE_FROM_GRAPH, displaySourceFields, normalizeDisplaySource, type DisplaySourceField,
@@ -567,6 +567,85 @@ export function displaySpectrumHeights(spectrum: readonly number[], bars: number
   })
 }
 
+/**
+ * The words a Toggle shows on and off. The preview and `_cdToggleLabel` on the
+ * glass both show the one its state names; a missing label reads as the
+ * registry default, so an imported widget without them says ON and OFF on both.
+ */
+export function displayToggleLabels(widget: Pick<DisplayWidget, 'properties'>): { on: string; off: string } {
+  const label = (key: string, fallback: string) => {
+    const value = widget.properties[key]
+    return typeof value === 'string' ? value : fallback
+  }
+  return { on: label('onLabel', 'ON'), off: label('offLabel', 'OFF') }
+}
+
+/**
+ * A Value Meter's warning zones: below Warning low, when that is above the
+ * Minimum, and above Warning high, when that is below the Maximum. A side left
+ * at the end of the range has no zone, so a meter without zones never changes
+ * colour, even for a reading outside its range.
+ */
+export function displayMeterZones(widget: Pick<DisplayWidget, 'properties'>): { low: number | null; high: number | null } {
+  const min = numericProperty(widget.properties, 'min', 0)
+  const max = numericProperty(widget.properties, 'max', 1)
+  const low = numericProperty(widget.properties, 'warningLow', min)
+  const high = numericProperty(widget.properties, 'warningHigh', max)
+  return { low: low > min ? low : null, high: high < max ? high : null }
+}
+
+/**
+ * Whether a Value Meter's reading is in a warning zone, where both renderers
+ * draw its fill in the theme's warning colour. A threshold itself is not in
+ * the zone, and a non-number is in none.
+ */
+export function displayMeterWarning(widget: Pick<DisplayWidget, 'properties'>, value: unknown): boolean {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false
+  const { low, high } = displayMeterZones(widget)
+  return (low !== null && value < low) || (high !== null && value > high)
+}
+
+/** What a Pattern Browser names while its collection has no patterns. */
+export const DISPLAY_PATTERN_BROWSER_EMPTY = 'No patterns'
+
+/** A Pattern Browser's position line, counted from one: "2 of 5". */
+export function displayPatternOrdinal(position: number, count: number): string {
+  return count > 0 ? `${position} of ${count}` : '0 of 0'
+}
+
+/** `_cdSetColor`'s caption flags: bit 0 shows hex, bit 1 the three channels. */
+export function displaySwatchCaptionFlags(widget: Pick<DisplayWidget, 'properties'>): number {
+  return (widget.properties.showHex !== false ? 1 : 0) | (widget.properties.showRgb === true ? 2 : 0)
+}
+
+/**
+ * What a Colour Swatch writes over its colour: `#RRGGBB`, the channels as
+ * `R, G, B`, or both on two lines. `_cdSwatchCaption` prints the same with
+ * `%02X` and `%u`.
+ */
+export function displaySwatchCaption(widget: Pick<DisplayWidget, 'properties'>, color: DisplayRgb): string {
+  const flags = displaySwatchCaptionFlags(widget)
+  const channel = (value: number) => Math.max(0, Math.min(255, Math.round(value)))
+  const [r, g, b] = [channel(color.r), channel(color.g), channel(color.b)]
+  const lines: string[] = []
+  if (flags & 1) lines.push(`#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('').toUpperCase()}`)
+  if (flags & 2) lines.push(`${r}, ${g}, ${b}`)
+  return lines.join('\n')
+}
+
+/**
+ * The caption's ink on a swatch: black on a light colour, white on a dark one,
+ * by integer Rec. 709 luma, which `_cdSwatchCaption` computes the same way.
+ */
+export function displaySwatchInk(color: DisplayRgb): '#000000' | '#ffffff' {
+  const channel = (value: number) => Math.max(0, Math.min(255, Math.round(value)))
+  const luma = channel(color.r) * 2126 + channel(color.g) * 7152 + channel(color.b) * 722
+  return luma >= DISPLAY_SWATCH_DARK_INK_LUMA ? '#000000' : '#ffffff'
+}
+
+/** Luma, in ten-thousandths of a channel step, from which a swatch takes dark ink. */
+export const DISPLAY_SWATCH_DARK_INK_LUMA = 1400000
+
 /** Width of a Colour Picker's position marker, in pixels. */
 export const DISPLAY_PICKER_MARKER_PX = 8
 
@@ -576,7 +655,7 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
     portRoles: input('string', 'Text'), defaultProperties: { text: '', align: 'left', fontSize: 16, color: '#f4f7ff', wrap: true, maxLines: 2, scroll: false },
     minimumVisualSize: { width: 48, height: 20 }, allowedDisplayClasses: TOUCH_TFT,
     previewRenderer: 'text', lvglEmitter: 'label',
-    propertyInspector: [text('text', 'Text when unwired (optional)'), select('align', 'Alignment', ['left', 'center', 'right']), number('fontSize', 'Font size', 8, 96, 1, true), color('color', 'Text colour'), toggle('wrap', 'Wrap text'), number('maxLines', 'Maximum lines', 1, 4, 1, true), toggle('scroll', 'Scroll text that does not fit')],
+    propertyInspector: [text('text', 'Text when unwired (optional)'), select('align', 'Alignment', ['left', 'center', 'right']), number('fontSize', 'Font size', 8, 48, 2, true), color('color', 'Text colour'), toggle('wrap', 'Wrap text'), number('maxLines', 'Maximum lines', 1, 4, 1, true), toggle('scroll', 'Scroll text that does not fit')],
     states: PASSIVE_STATES, assetSlots: NO_ASSETS, validateProperties: noPropertyIssues,
   },
   'Numeric Readout': {
@@ -584,7 +663,7 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
     portRoles: input('float'), defaultProperties: { decimals: 1, prefix: '', suffix: '', min: 0, max: 100 },
     minimumVisualSize: { width: 64, height: 28 }, allowedDisplayClasses: TOUCH_TFT,
     previewRenderer: 'numeric', lvglEmitter: 'label',
-    propertyInspector: [number('decimals', 'Decimals', 0, 4, 1, true), text('prefix', 'Prefix', 16), text('suffix', 'Suffix', 16), number('min', 'Minimum', -1000000, 1000000, 0.01), number('max', 'Maximum', -1000000, 1000000, 0.01)],
+    propertyInspector: [number('decimals', 'Decimals', 0, 4, 1, true), text('prefix', 'Prefix', DISPLAY_NUMBER_AFFIX_MAX_BYTES), text('suffix', 'Suffix', DISPLAY_NUMBER_AFFIX_MAX_BYTES), number('min', 'Minimum', -1000000, 1000000, 0.01), number('max', 'Maximum', -1000000, 1000000, 0.01)],
     states: VALUE_STATES, assetSlots: NO_ASSETS, validateProperties: rangePropertyIssues,
   },
   Timecode: {
@@ -629,11 +708,14 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
     states: VALUE_STATES, assetSlots: NO_ASSETS, validateProperties: noPropertyIssues,
   },
   'Pattern Browser': {
-    type: 'Pattern Browser', label: 'Pattern Browser', description: 'The active and highlighted pattern with baked artwork.',
-    portRoles: input('patternselect', 'Pattern'), defaultProperties: { showThumbnail: true, showOrdinal: true },
+    type: 'Pattern Browser', label: 'Pattern Browser', description: 'The running pattern by name, and its place in the collection.',
+    portRoles: input('patternselect', 'Pattern'), defaultProperties: { showOrdinal: true },
     minimumVisualSize: { width: 96, height: 72 }, allowedDisplayClasses: TOUCH_TFT,
     previewRenderer: 'pattern-browser', lvglEmitter: 'pattern-browser',
-    propertyInspector: [toggle('showThumbnail', 'Show thumbnail'), toggle('showOrdinal', 'Show position')],
+    // No thumbnail: pattern pictures are baked for the 1-bit OLED, and a
+    // colour screen has no picture of a pattern to draw. A saved
+    // `showThumbnail` is dropped on load like any retired property.
+    propertyInspector: [toggle('showOrdinal', 'Show position')],
     states: VALUE_STATES, assetSlots: NO_ASSETS, validateProperties: noPropertyIssues,
   },
   'Image/Icon': {
@@ -715,7 +797,7 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
     portRoles: input('float'), defaultProperties: { min: 0, max: 1, decimals: 2, prefix: '', suffix: '', showValue: true },
     minimumVisualSize: { width: 48, height: 48 }, allowedDisplayClasses: TOUCH_TFT,
     previewRenderer: 'gauge', lvglEmitter: 'gauge',
-    propertyInspector: [number('min', 'Minimum', -1000000, 1000000, 0.01), number('max', 'Maximum', -1000000, 1000000, 0.01), toggle('showValue', 'Show value'), number('decimals', 'Decimals', 0, 4, 1, true), text('prefix', 'Prefix', 16), text('suffix', 'Suffix', 16)],
+    propertyInspector: [number('min', 'Minimum', -1000000, 1000000, 0.01), number('max', 'Maximum', -1000000, 1000000, 0.01), toggle('showValue', 'Show value'), number('decimals', 'Decimals', 0, 4, 1, true), text('prefix', 'Prefix', DISPLAY_NUMBER_AFFIX_MAX_BYTES), text('suffix', 'Suffix', DISPLAY_NUMBER_AFFIX_MAX_BYTES)],
     states: VALUE_STATES, assetSlots: NO_ASSETS, validateProperties: rangePropertyIssues,
   },
   Marquee: {
@@ -723,7 +805,7 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
     portRoles: input('string', 'Text'), defaultProperties: { text: '', fontSize: 16, color: '#f4f7ff', speed: DISPLAY_MARQUEE_DEFAULT_SPEED },
     minimumVisualSize: { width: 48, height: 20 }, allowedDisplayClasses: TOUCH_TFT,
     previewRenderer: 'marquee', lvglEmitter: 'marquee',
-    propertyInspector: [text('text', 'Text when unwired (optional)'), number('fontSize', 'Font size', 8, 96, 1, true), color('color', 'Text colour'), number('speed', 'Speed (pixels per second)', DISPLAY_MARQUEE_MIN_SPEED, DISPLAY_MARQUEE_MAX_SPEED, 1, true)],
+    propertyInspector: [text('text', 'Text when unwired (optional)'), number('fontSize', 'Font size', 8, 48, 2, true), color('color', 'Text colour'), number('speed', 'Speed (pixels per second)', DISPLAY_MARQUEE_MIN_SPEED, DISPLAY_MARQUEE_MAX_SPEED, 1, true)],
     states: PASSIVE_STATES, assetSlots: NO_ASSETS, validateProperties: noPropertyIssues,
   },
   Container: {
@@ -739,7 +821,7 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
     portRoles: synchronized('string'), defaultProperties: { text: '', placeholder: 'Tap to type', maxLength: 32, fontSize: 16 },
     minimumVisualSize: { width: 96, height: 32 }, minimumTouchSize: { width: 96, height: 48 }, allowedDisplayClasses: TOUCH_TFT,
     previewRenderer: 'text-entry', lvglEmitter: 'text-entry',
-    propertyInspector: [text('text', 'Starts with'), text('placeholder', 'Hint when empty', 32), number('maxLength', 'Maximum length (characters)', 1, DISPLAY_TEXT_BUFFER_BYTES - 1, 1, true), number('fontSize', 'Font size', 8, 48, 1, true)],
+    propertyInspector: [text('text', 'Starts with'), text('placeholder', 'Hint when empty', 32), number('maxLength', 'Maximum length (characters)', 1, DISPLAY_TEXT_BUFFER_BYTES - 1, 1, true), number('fontSize', 'Font size', 8, 48, 2, true)],
     states: CONTROL_STATES, assetSlots: NO_ASSETS, validateProperties: noPropertyIssues,
   },
   Chart: {
@@ -1359,5 +1441,24 @@ export function displayWidgetValidationIssues(
     })
   }
   issues.push(...definition.validateProperties(widget.properties).map((message) => ({ code: 'property' as const, message })))
+  // Typed words go to the glass in the panel font, which has printable ASCII,
+  // the degree sign and the bullet. Common others are spelled out
+  // (`displayPanelText`); anything left shows as "?", so say which.
+  const typed = definition.propertyInspector
+    .filter((item) => item.control.control === 'text')
+    .map((item) => widget.properties[item.key])
+    .filter((value): value is string => typeof value === 'string')
+  // The label reaches the glass as a caption, or as the words of a Text,
+  // Marquee or Button given none of its own.
+  const bodyLabel = (widget.type === 'Text' || widget.type === 'Marquee' || widget.type === 'Button')
+    && !(typeof widget.properties.text === 'string' && widget.properties.text)
+  if (displayWidgetShowsLabel(widget) || bodyLabel) typed.push(widget.label)
+  const missing = displayPanelMissingGlyphs(typed.join(''))
+  if (missing.length > 0) {
+    issues.push({
+      code: 'property',
+      message: `${missing.map((ch) => `"${ch}"`).join(', ')} ${missing.length === 1 ? 'is' : 'are'} not in the panel font and ${missing.length === 1 ? 'shows' : 'show'} as "?".`,
+    })
+  }
   return issues
 }

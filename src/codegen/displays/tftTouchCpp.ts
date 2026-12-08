@@ -103,13 +103,56 @@ static bool _touchMap(uint16_t rawX, uint16_t rawY,
   return true;
 }
 
+// Touch pressure, Z1 + 4095 - Z2, below which a polled digitiser (no pen
+// interrupt wired) reads as untouched. The XPT2046 converts X and Y whether or
+// not anyone is pressing, so without this a panel with IRQ left unwired read as
+// pressed for ever. Bench-tunable, as TOUCH_Z_MIN is for a bare sheet.
+#ifndef XPT_Z_MIN
+#define XPT_Z_MIN 400
+#endif
+
+static uint16_t _xptMedian3(uint16_t a, uint16_t b, uint16_t c) {
+  if (a > b) { uint16_t t = a; a = b; b = t; }
+  uint16_t low = b < c ? b : c;
+  return a > low ? a : low;
+}
+
+// One axis: a conversion thrown away, because the first after the multiplexer
+// moves has not settled, then the median of three, which rejects one spike.
+static uint16_t _xptAxis(uint8_t cs, uint8_t sck, uint8_t mosi, uint8_t miso, uint8_t command) {
+  _xptRead12(cs, sck, mosi, miso, command);
+  uint16_t a = _xptRead12(cs, sck, mosi, miso, command);
+  uint16_t b = _xptRead12(cs, sck, mosi, miso, command);
+  uint16_t c = _xptRead12(cs, sck, mosi, miso, command);
+  return _xptMedian3(a, b, c);
+}
+
+// Whether a finger is on the sheet, from Z1 and Z2. A touch always reads Z2
+// above Z1; a line stuck high or low reads them equal and is no press.
+static bool _xptPressed(uint8_t cs, uint8_t sck, uint8_t mosi, uint8_t miso) {
+  uint16_t z1 = _xptRead12(cs, sck, mosi, miso, 0xB0);
+  uint16_t z2 = _xptRead12(cs, sck, mosi, miso, 0xC0);
+  if (z2 <= z1) return false;
+  return (int32_t)z1 + 4095 - (int32_t)z2 >= XPT_Z_MIN;
+}
+
 static bool _xptPoint(uint8_t cs, uint8_t irq, uint8_t sck, uint8_t mosi, uint8_t miso,
                       int rawXFrom, int rawXTo, int rawYFrom, int rawYTo,
                       int nativeW, int nativeH, uint8_t rotation, int16_t &x, int16_t &y,
                       uint16_t &rawX, uint16_t &rawY) {
-  if (irq != 255 && digitalRead(irq) != LOW) return false;
-  rawX = _xptRead12(cs, sck, mosi, miso, 0xD0);
-  rawY = _xptRead12(cs, sck, mosi, miso, 0x90);
+  // A wired pen interrupt says whether the sheet is pressed; with none, the
+  // pressure does, before the reading and again after it, so a finger lifted
+  // part-way through is not reported at the half-read point it left behind.
+  if (irq != 255) {
+    if (digitalRead(irq) != LOW) return false;
+  } else if (!_xptPressed(cs, sck, mosi, miso)) {
+    return false;
+  }
+  uint16_t readX = _xptAxis(cs, sck, mosi, miso, 0xD0);
+  uint16_t readY = _xptAxis(cs, sck, mosi, miso, 0x90);
+  if (irq == 255 && !_xptPressed(cs, sck, mosi, miso)) return false;
+  rawX = readX;
+  rawY = readY;
   return _touchMap(rawX, rawY, rawXFrom, rawXTo, rawYFrom, rawYTo, nativeW, nativeH, rotation, x, y);
 }
 `

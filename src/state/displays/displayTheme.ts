@@ -214,6 +214,21 @@ const LINE_HEIGHT_RATIO = 1.25
  */
 export const DISPLAY_WIDGET_TEXT_INSET_PX = 4
 
+/** Font sizes supplied by LVGL 9.5's pinned Montserrat bitmap set. */
+export const CUSTOM_DISPLAY_FONT_SIZES = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48] as const
+
+/**
+ * The face a custom screen draws an authored size in: the nearest pinned size,
+ * an odd size rounding down and anything past 48 drawing at 48. The preview's
+ * text tokens go through this too, so the editor draws the size the glass does.
+ */
+export function customDisplayFontSize(size: number): number {
+  const requested = Number.isFinite(size) ? size : 14
+  return CUSTOM_DISPLAY_FONT_SIZES.reduce((best, candidate) => (
+    Math.abs(candidate - requested) < Math.abs(best - requested) ? candidate : best
+  ), 14 as number)
+}
+
 /** Text metrics and wrapping are semantic tokens, not DOM CSS choices. */
 export function displayWidgetTextTokens(
   widget: Pick<DisplayWidget, 'type' | 'properties'> & { bounds?: DisplayBounds },
@@ -222,7 +237,7 @@ export function displayWidgetTextTokens(
   const textWidget = widget.type === 'Text'
   const align = stringProperty(widget, 'align')
   const numeric = widget.type === 'Numeric Readout' || widget.type === 'Timecode'
-  const fontSize = Math.max(8, Math.min(96, Math.round(numberProperty(widget, 'fontSize') ?? theme.fontSize)))
+  const fontSize = customDisplayFontSize(numberProperty(widget, 'fontSize') ?? theme.fontSize)
   const lineHeight = Math.max(1, Math.round(fontSize * LINE_HEIGHT_RATIO))
   const authored = textWidget
     ? Math.max(1, Math.min(4, Math.round(numberProperty(widget, 'maxLines') ?? 2)))

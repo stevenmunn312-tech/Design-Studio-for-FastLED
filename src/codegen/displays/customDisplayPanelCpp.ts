@@ -265,6 +265,9 @@ static void _cdPanelWindow_${id}(int32_t x, int32_t y, int32_t w, int32_t h) {
 function panelFlushCpp(emit: CustomDisplayPanelEmit): string {
   const id = emit.id
   return `static void _cdFlush_${id}(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
+  // A disabled panel takes no pixels: a marquee, chart or transition still
+  // invalidates while it is off. Turning it on redraws the whole screen.
+  if (!_cdPanelOn_${id}) { lv_display_flush_ready(disp); return; }
   int32_t w = area->x2 - area->x1 + 1;
   int32_t h = area->y2 - area->y1 + 1;
   uint32_t bytes = (uint32_t)w * (uint32_t)h * 2;
@@ -335,10 +338,11 @@ export function customDisplayPanelHelpersCpp(emit: CustomDisplayPanelEmit): stri
 /**
  * Apply the panel's Enabled state, once per pass.
  *
- * Backlight only, and only on a change: the panel keeps its last image while
- * dark, so re-enabling shows what was there rather than a blank screen waiting
- * for the next redraw. Skipping the LVGL bindings while off is what stops
- * anything being invalidated, so a dark panel costs no SPI traffic either.
+ * Backlight, and only on a change. While off, `_cdFlush` sends nothing: the
+ * bindings are skipped, but a widget that animates by itself still
+ * invalidates, and a dark panel should cost no SPI traffic. Turning it on
+ * redraws the whole active screen, since what changed while it was off never
+ * reached the glass.
  */
 export function customDisplayPanelEnableCpp(emit: CustomDisplayPanelEmit): string[] {
   const id = emit.id
@@ -352,6 +356,7 @@ export function customDisplayPanelEnableCpp(emit: CustomDisplayPanelEmit): strin
     `    if (_cdOn_${id} != _cdPanelOn_${id}) {`,
     `      _cdPanelOn_${id} = _cdOn_${id};`,
     `      if (_cdPanel_${id}.bl != 255) digitalWrite(_cdPanel_${id}.bl, _cdOn_${id} ? HIGH : LOW);`,
+    `      if (_cdOn_${id}) lv_obj_invalidate(lv_display_get_screen_active(_cdDisp_${id}));`,
     `    }`,
     `  }`,
   ]

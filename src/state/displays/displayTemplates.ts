@@ -7,7 +7,7 @@ import type {
   PlacedDisplayWidget,
 } from './displayDocument'
 import { displayWidgetScreenId } from './displayDocument'
-import { constrainDisplayWidgetBounds, nextDisplayWidgetId } from './displayEditor'
+import { constrainDisplayWidgetBounds, displayWidgetRoom, nextDisplayWidgetId } from './displayEditor'
 import { defaultDisplayWidgetProperties, displayWidgetBoundField } from './displayRegistry'
 import { displayControlAssetId, type DisplayControlIconName } from './displayAssets'
 import { displaySourceFields } from './displaySourceFields'
@@ -817,7 +817,8 @@ export function applyDisplayTemplate(
   const screen = displayWidgetScreenId(document, { screenId })
   const specs = templateComposition(template, document.designSize.width, document.designSize.height, round)
   // No layout for this glass: nothing is placed, and the shelf does not offer it.
-  if (!specs) return document
+  // Nor a template the design has no room for: placing part of one helps no one.
+  if (!specs || specs.length > displayWidgetRoom(document)) return document
   let working = document
   for (const spec of specs) {
     const icon = TEMPLATE_CONTROL_ICONS[spec.label]

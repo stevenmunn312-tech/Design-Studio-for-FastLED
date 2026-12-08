@@ -309,6 +309,26 @@ function firstAvailableBounds(document: DisplayDocument, type: DisplayWidgetType
   return candidate
 }
 
+/**
+ * How many more widgets the design can hold.
+ *
+ * A design keeps at most `widgetsPerDocument`; loading one drops any past the
+ * limit, so every action that adds widgets refuses rather than create one
+ * that disappears at the next load.
+ */
+export function displayWidgetRoom(document: DisplayDocument): number {
+  return Math.max(0, DISPLAY_DOCUMENT_LIMITS.widgetsPerDocument - document.widgets.length)
+}
+
+/** What the editor says when adding `adding` widgets would pass the limit. */
+export function displayWidgetLimitMessage(document: DisplayDocument, adding: number): string {
+  const room = displayWidgetRoom(document)
+  const limit = DISPLAY_DOCUMENT_LIMITS.widgetsPerDocument
+  return room === 0
+    ? `This design has all ${limit} of its widgets. Remove one to add another.`
+    : `This design has room for ${room} more ${room === 1 ? 'widget' : 'widgets'}, not ${adding}. Remove some first.`
+}
+
 /** The screen to work on: the one named when the design has it, else the first. */
 function editingScreenId(document: DisplayDocument, screenId: string | undefined): string {
   return displayWidgetScreenId(document, { screenId })
@@ -319,6 +339,7 @@ export function addDisplayWidget(
   type: DisplayWidgetType,
   screenId?: string,
 ): DisplayDocument {
+  if (displayWidgetRoom(document) < 1) return document
   const definition = DISPLAY_WIDGET_LIBRARY[type]
   const screen = editingScreenId(document, screenId)
   const widget: DisplayWidget = {
@@ -429,7 +450,7 @@ export function removeDisplayWidgets(document: DisplayDocument, widgetIds: Itera
 
 export function duplicateDisplayWidget(document: DisplayDocument, widgetId: string): DisplayDocument {
   const source = document.widgets.find((widget) => widget.id === widgetId)
-  if (!source) return document
+  if (!source || displayWidgetRoom(document) < 1) return document
   const offset = Math.max(1, document.gridSize)
   const duplicate: DisplayWidget = {
     ...withoutDisplayParent(source),
@@ -454,7 +475,8 @@ export function pasteDisplayWidgets(
   /** The screen the copies land on; each keeps its own when omitted. */
   screenId?: string,
 ): { document: DisplayDocument; widgetIds: string[] } {
-  if (copiedWidgets.length === 0) return { document, widgetIds: [] }
+  // All or none: part of a paste can split a container from its children.
+  if (copiedWidgets.length === 0 || copiedWidgets.length > displayWidgetRoom(document)) return { document, widgetIds: [] }
   let working = document
   const pasted: DisplayWidget[] = []
   // A child copied with its container goes in the copy of that container;
@@ -1013,7 +1035,7 @@ export function duplicateDisplayScreen(
   screenId: string,
 ): { document: DisplayDocument; screenId: string | null } {
   const source = displayScreens(document).find((screen) => screen.id === screenId)
-  if (!source) return { document, screenId: null }
+  if (!source || screenWidgets(document, screenId).length > displayWidgetRoom(document)) return { document, screenId: null }
   const added = addDisplayScreen(document, `${source.name} copy`, screenId)
   if (!added.screenId) return added
   // In place, not offset: the copy is a second page laid out the same way.

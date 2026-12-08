@@ -210,7 +210,10 @@ describe('device telemetry in every generator', () => {
       }),
     ], [edge('fill', 'frame', 'out', 'frame')])
     expect(source).toContain('_tftBegin(_tft_panel, 15, 2, 4, 14, 13, 21,')
-    expect(source).toContain('_xptPoint(33, 36, 32, 39,')
+    // One digitiser: its constant pins fold into the helpers' bodies.
+    expect(source).toContain('_xptPoint(33, 32, 39,')
+    expect(source).toContain('if (digitalRead(36) != LOW) return false;')
+    expect(source).toContain('_xptRead12(cs, 25, mosi, miso, command);')
     // The CYD is a classic ESP32, so only that chip's arm is in the sketch.
     expect(source).toContain('  pinMode(36, INPUT);')
     expect(source).not.toContain('pinMode(36, INPUT_PULLUP);')

@@ -22,14 +22,20 @@ import {
   displayWidgetCaptionLayout,
   displayWidgetContentBounds,
   displayWidgetHasScale,
+  displayToggleLabels,
+  displayMeterWarning,
+  displayPatternOrdinal,
+  displaySwatchCaption,
+  displaySwatchInk,
+  DISPLAY_PATTERN_BROWSER_EMPTY,
   type DisplayPreviewRenderer,
   type DisplayWidgetState,
 } from '../../state/displays/displayRegistry'
 import { rangePosition } from '../../state/rangeScale'
 import { displayAsset, displayAssetUrl } from '../../state/displays/displayAssets'
 import { displayWidgetTextTokens, resolveDisplayThemeTokens } from '../../state/displays/displayTheme'
-import { formatNumberText, normalizeNumberFormat } from '../../state/displays/displayText'
-import { rgbToHex } from '../../state/palettes/customPalette'
+import { displayPanelText as glass, formatNumberText, normalizeNumberFormat } from '../../state/displays/displayText'
+import { hexToRgb, rgbToHex } from '../../state/palettes/customPalette'
 import { isPatternSelect } from '../../state/patterns/patternSelection'
 import styles from './DisplayWidgetPreview.module.css'
 
@@ -249,9 +255,11 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
   // blank row, as on the glass, not the widget's placeholder. The authored
   // text stands in only while nothing has been read at all (the designer, or
   // a field this source never publishes).
+  // Authored text is drawn in the panel font's characters, as
+  // `cppPanelStringLiteral` emits it. A reading reaches the glass as it is.
   const text = typeof value === 'string'
     ? value
-    : stringProperty(widget, 'text') || displayWidgetBodyFallback(widget)
+    : glass(stringProperty(widget, 'text') || displayWidgetBodyFallback(widget))
   const active = state === 'active'
   const pressed = state === 'pressed'
 
@@ -265,32 +273,49 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
     case 'marquee':
       return <MarqueeText text={text} speed={displayMarqueeSpeed(widget)} className={styles.text} style={{ ...textStyle, color: stringProperty(widget, 'color', 'inherit') }} />
     case 'numeric': {
-      const decimals = Math.max(0, Math.min(4, Math.round(numberProperty(widget, 'decimals', 1))))
-      return <span className={styles.numeric} style={textStyle}>{stringProperty(widget, 'prefix')}{numericValue(value, 42).toFixed(decimals)}{stringProperty(widget, 'suffix')}</span>
+      // The firmware's own formatter (`_dsFormatNumber` mirrors it): its
+      // rounding, its markers for no reading and overflow, its prefix limit.
+      // A non-number is the designer's still example.
+      const reading = typeof value === 'number' ? value : 42
+      return <span className={styles.numeric} style={textStyle}>{glass(formatNumberText(reading, normalizeNumberFormat(widget.properties)))}</span>
     }
     case 'timecode':
       return <span className={styles.numeric} style={textStyle}>{timecode(numericValue(value, 83), boolProperty(widget, 'showHours'))}</span>
     case 'progress':
       return <span className={styles.track} style={fillStyle}><span className={styles.fill} /></span>
-    case 'meter':
-      return <span className={`${styles.track} ${stringProperty(widget, 'orientation') === 'vertical' ? styles.vertical : ''}`} style={fillStyle}><span className={styles.fill} /></span>
+    case 'meter': {
+      // In a warning zone the fill takes the theme's warning colour, as on the glass.
+      const warning = displayMeterWarning(widget, value)
+      return (
+        <span className={`${styles.track} ${stringProperty(widget, 'orientation') === 'vertical' ? styles.vertical : ''}`} style={fillStyle}>
+          <span className={styles.fill} style={warning ? { background: theme.warningColor } : undefined} />
+        </span>
+      )
+    }
     case 'status':
-      return <span className={`${styles.status} ${active ? styles.active : ''}`} style={textStyle}><span />{active ? stringProperty(widget, 'onLabel', 'ON') : stringProperty(widget, 'offLabel', 'OFF')}</span>
+      return <span className={`${styles.status} ${active ? styles.active : ''}`} style={textStyle}><span />{glass(active ? stringProperty(widget, 'onLabel', 'ON') : stringProperty(widget, 'offLabel', 'OFF'))}</span>
     case 'swatch': {
+      // The caption `_cdSetColor` prints, in the ink it picks.
       const color = colorValue(value)
-      return <span className={styles.swatch} style={{ background: color }}>{boolProperty(widget, 'showHex', true) ? color.toUpperCase() : ''}</span>
+      const rgb = hexToRgb(color)
+      return (
+        <span className={styles.swatch} style={{ ...textStyle, background: color, color: displaySwatchInk(rgb) }}>
+          {displaySwatchCaption(widget, rgb)}
+        </span>
+      )
     }
     case 'pattern-browser': {
       const selection = isPatternSelect(value) ? value : null
       const index = selection ? selection.activeIndex : -1
       const name = selection && index >= 0
         ? selection.names[index] || selection.ids[index] || 'Unnamed pattern'
-        : 'No patterns'
-      const ordinal = selection && index >= 0 ? `${index + 1} of ${selection.count}` : '0 of 0'
+        : DISPLAY_PATTERN_BROWSER_EMPTY
+      const ordinal = selection && index >= 0 ? displayPatternOrdinal(index + 1, selection.count) : displayPatternOrdinal(0, 0)
+      // One label in one size on the glass: the name, and under it its place.
       return (
-        <span className={styles.pattern}>
-          {boolProperty(widget, 'showThumbnail', true) && <span className={styles.patternArt}>✦</span>}
-          <span><strong>{name}</strong>{boolProperty(widget, 'showOrdinal', true) && <small>{ordinal}</small>}</span>
+        <span className={styles.pattern} style={textStyle}>
+          <span>{glass(name)}</span>
+          {boolProperty(widget, 'showOrdinal', true) && <span>{ordinal}</span>}
         </span>
       )
     }
@@ -322,16 +347,18 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
       const face = stringProperty(widget, 'text') || displayWidgetBodyFallback(widget)
       return (
         <span className={`${styles.button} ${pressed ? styles.pressed : ''} ${icon && !showText ? styles.iconOnly : ''}`}>
-          {icon}{showText ? face : null}
+          {icon}{showText ? glass(face) : null}
         </span>
       )
     }
     case 'toggle': {
       const { icon, showText } = controlIcon(widget)
+      // The word for the state it is in, as `_cdToggleLabel` shows it on the glass.
+      const labels = displayToggleLabels(widget)
       return (
         <span className={`${styles.toggle} ${active ? styles.active : ''} ${icon && !showText ? styles.iconOnly : ''}`} style={textStyle}>
           <span />{icon}
-          {showText ? (active ? stringProperty(widget, 'onLabel', 'On') : stringProperty(widget, 'offLabel', 'Off')) : null}
+          {showText ? glass(active ? labels.on : labels.off) : null}
         </span>
       )
     }
@@ -355,7 +382,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
                 ? { background: chosen.surfaceColor, color: chosen.textColor }
                 : undefined}
             >
-              {option}
+              {glass(option)}
             </span>
           ))}
         </span>
@@ -421,7 +448,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
           </svg>
           {boolProperty(widget, 'showValue', true) && (
             <span className={styles.gaugeValue} style={textStyle}>
-              {formatNumberText(reading, normalizeNumberFormat(widget.properties))}
+              {glass(formatNumberText(reading, normalizeNumberFormat(widget.properties)))}
             </span>
           )}
         </span>
@@ -482,10 +509,10 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
     case 'text-entry': {
       // The confirmed text, or its starting text before anything is read;
       // the hint only while it holds nothing, as the textarea shows it.
-      const entry = typeof value === 'string' ? value : displayTextEntryStart(widget)
+      const entry = glass(typeof value === 'string' ? value : displayTextEntryStart(widget))
       return (
         <span className={styles.entry} style={textStyle}>
-          {entry || <span className={styles.entryHint}>{stringProperty(widget, 'placeholder')}</span>}
+          {entry || <span className={styles.entryHint}>{glass(stringProperty(widget, 'placeholder'))}</span>}
         </span>
       )
     }
@@ -509,7 +536,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
           lineHeight: `${caption.height}px`,
         }}
       >
-        {caption.text}
+        {glass(caption.text)}
       </span>
       {body}
     </span>

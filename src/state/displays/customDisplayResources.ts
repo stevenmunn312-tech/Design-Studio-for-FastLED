@@ -1,10 +1,9 @@
 import { displayAsset, type DisplayAssetEntry } from './displayAssets'
 import { placedWidgets, type DisplayDocument, type DisplayWidget, type PlacedDisplayWidget } from './displayDocument'
-import { DISPLAY_KEYBOARD_FONT_SIZE, displayWidgetCaptionLayout, displayWidgetContentBounds } from './displayRegistry'
-import { displayWidgetTextTokens } from './displayTheme'
+import { DISPLAY_KEYBOARD_FONT_SIZE, displaySwatchCaptionFlags, displayWidgetCaptionLayout, displayWidgetContentBounds } from './displayRegistry'
+import { customDisplayFontSize, displayWidgetTextTokens } from './displayTheme'
 
-/** Font sizes supplied by LVGL 9.5's pinned Montserrat bitmap set. */
-export const CUSTOM_DISPLAY_FONT_SIZES = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48] as const
+export { CUSTOM_DISPLAY_FONT_SIZES, customDisplayFontSize } from './displayTheme'
 
 /** Keep a malformed/imported document from expanding into an unbounded sketch. */
 export const CUSTOM_DISPLAY_ASSET_MAX_BYTES = 512 * 1024
@@ -57,13 +56,6 @@ function boolProperty(widget: DisplayWidget, key: string, fallback = false): boo
   return typeof value === 'boolean' ? value : fallback
 }
 
-export function customDisplayFontSize(size: number): number {
-  const requested = Number.isFinite(size) ? size : 14
-  return CUSTOM_DISPLAY_FONT_SIZES.reduce((best, candidate) => (
-    Math.abs(candidate - requested) < Math.abs(best - requested) ? candidate : best
-  ), 14 as number)
-}
-
 /**
  * The text sizes a widget paints, in pixels as authored: its own text, where
  * it has any, then its caption, then a Text Entry's keyboard. One list, read
@@ -88,6 +80,7 @@ export function displayWidgetTextSizes(
     || widget.type === 'Step Control'
     || widget.type === 'Text Entry'
     || (widget.type === 'Arc Gauge' && widget.properties.showValue !== false)
+    || (widget.type === 'Colour Swatch' && displaySwatchCaptionFlags(widget) !== 0)
   if (hasText) sizes.push({ what: 'text', fontSize })
   // A caption is set smaller than the widget it names, so it pins a face of
   // its own rather than riding the widget's — a screen of nothing but

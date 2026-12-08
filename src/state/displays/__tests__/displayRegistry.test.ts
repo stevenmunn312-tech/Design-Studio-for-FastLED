@@ -153,7 +153,7 @@ describe('display widget registry', () => {
   it('normalizes imported properties from inspector metadata', () => {
     expect(normalizeDisplayWidgetProperties('Text', {
       text: 'abcdef', align: 'diagonal', fontSize: 999, color: '#AABBCC', wrap: true, maxLines: 9, script: 'no',
-    }, 4, 24)).toEqual({ text: 'abcd', fontSize: 96, color: '#aabbcc', wrap: true, maxLines: 4 })
+    }, 4, 24)).toEqual({ text: 'abcd', fontSize: 48, color: '#aabbcc', wrap: true, maxLines: 4 })
 
     expect(normalizeDisplayWidgetProperties('Button', {
       text: 'Play', assetId: ' control:01-neon-orbit:play-pause ', presentation: 'icon', nested: { no: true },

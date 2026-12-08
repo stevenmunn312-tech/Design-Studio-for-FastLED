@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
-import path from 'node:path'
+import { sketches as COMPILE_FIXTURES } from '../../test-utils/displayCompileSketches'
 
 /**
  * Every background colour the LVGL emitter sets must set its opacity too.
@@ -15,8 +14,9 @@ import path from 'node:path'
  * Asserted over the emitted sketches rather than over the emitter's source,
  * so a colour added anywhere reaches this check: a new widget part, a new
  * state selector, or a path that never goes through `styleLines`. The
- * fixtures are the ones `scripts/compile-fixtures/display.ts` writes, which is
- * also what the compile checks build, so this cannot drift from what ships.
+ * fixtures are the display compile fixtures, built in memory: the same text
+ * `scripts/compile-fixtures/display.ts` writes for the compile checks, so this
+ * cannot drift from what ships, and needs no generated folder to run.
  *
  * Which fixtures those are is *found*, not listed: every generated sketch that
  * initialises LVGL is one that can paint a background. The three generator
@@ -29,22 +29,7 @@ import path from 'node:path'
  * are properties of what is emitted, not of any one emitter function.
  */
 
-const FIXTURE_DIRECTORY = path.join(process.cwd(), 'artifacts', 'display-compile')
-
-function lvglFixtures(): string[] {
-  let entries: string[]
-  try {
-    entries = readdirSync(FIXTURE_DIRECTORY).filter((name) => name.endsWith('.ino'))
-  } catch {
-    return []
-  }
-  return entries
-    .filter((name) => readFileSync(path.join(FIXTURE_DIRECTORY, name), 'utf8').includes('lv_init('))
-    .map((name) => name.replace(/\.ino$/, ''))
-    .sort()
-}
-
-const FIXTURES = lvglFixtures()
+const FIXTURES = Object.keys(COMPILE_FIXTURES).filter((name) => COMPILE_FIXTURES[name].includes('lv_init(')).sort()
 
 /**
  * The arguments of one call, split at the top level.
@@ -76,13 +61,13 @@ function callArguments(source: string, open: number): string[] | null {
 }
 
 /** Every `fn(object, …, selector)` in the sketch, as object/selector pairs. */
-function calls(source: string, fn: string): { object: string; selector: string }[] {
-  const found: { object: string; selector: string }[] = []
+function calls(source: string, fn: string): { object: string; selector: string; args: string[] }[] {
+  const found: { object: string; selector: string; args: string[] }[] = []
   let index = source.indexOf(`${fn}(`)
   while (index !== -1) {
     const args = callArguments(source, index + fn.length + 1)
     if (args && args.length >= 2) {
-      found.push({ object: args[0], selector: args[args.length - 1] })
+      found.push({ object: args[0], selector: args[args.length - 1], args })
     }
     index = source.indexOf(`${fn}(`, index + 1)
   }
@@ -111,6 +96,23 @@ function pairs(source: string, fn: string): Set<string> {
 }
 
 /**
+ * Object/part pairs that take an opacity from a shared style.
+ *
+ * The theme's look is one static `lv_style_t` per design, added to each
+ * widget: a style that sets `bg_opa` covers every object it is added to, on
+ * the part it is added at, as the per-object set it replaced did.
+ */
+function sharedOpacities(source: string): Set<string> {
+  const opaque = new Set(calls(source, 'lv_style_set_bg_opa').map((call) => call.object.replace(/^&/, '')))
+  const covered = new Set<string>()
+  for (const call of calls(source, 'lv_obj_add_style')) {
+    const style = call.args[1]?.replace(/^&/, '')
+    if (style && opaque.has(style)) covered.add(`${call.object} @ ${part(call.selector)}`)
+  }
+  return covered
+}
+
+/**
  * A part and a state combined with a bare `|`.
  *
  * LVGL 9.5 deprecates the bitwise operation between `lv_part_t` and
@@ -124,24 +126,15 @@ function pairs(source: string, fn: string): Set<string> {
 const BARE_SELECTOR = /LV_PART_[A-Z_0-9]+\s*\|\s*LV_STATE_[A-Z_0-9]+|LV_STATE_[A-Z_0-9]+\s*\|\s*LV_PART_[A-Z_0-9]+/g
 
 describe('LVGL background opacity', () => {
-  if (FIXTURES.length === 0) {
-    it.skip('no LVGL fixtures are generated — run npm run gen:compile-fixtures -- display', () => {})
-  }
+  it('finds LVGL sketches among the compile fixtures', () => {
+    expect(FIXTURES.length).toBeGreaterThan(0)
+  })
   for (const fixture of FIXTURES) {
-    const file = path.join(FIXTURE_DIRECTORY, `${fixture}.ino`)
-    let source: string
-    try {
-      source = readFileSync(file, 'utf8')
-    } catch {
-      // The fixtures are generated, not committed. Skip rather than fail when
-      // they are absent: `npm run gen:compile-fixtures -- display` writes them.
-      it.skip(`${fixture}.ino is not generated — run npm run gen:compile-fixtures -- display`, () => {})
-      continue
-    }
+    const source = COMPILE_FIXTURES[fixture]
 
     it(`gives every background colour in ${fixture}.ino an opacity`, () => {
       const colors = pairs(source, 'lv_obj_set_style_bg_color')
-      const opacities = pairs(source, 'lv_obj_set_style_bg_opa')
+      const opacities = new Set([...pairs(source, 'lv_obj_set_style_bg_opa'), ...sharedOpacities(source)])
       // The runtime Colour Swatch setter changes only the colour; its part
       // already carries an opacity from the widget's base styles.
       const missing = [...colors].filter((entry) => !opacities.has(entry)

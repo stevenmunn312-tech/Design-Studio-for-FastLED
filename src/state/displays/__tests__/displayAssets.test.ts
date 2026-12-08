@@ -3,7 +3,6 @@ import {
   DISPLAY_ASSETS,
   DISPLAY_ASSET_PACK_VERSION,
   displayAsset,
-  displayAssetFlashCost,
   displayAssetUrl,
   displayAssetsByCategory,
   displayAssetsForSlot,
@@ -57,14 +56,7 @@ describe('display asset registry', () => {
 
     const glyph = displayAsset('icon:power')!
     expect(glyph).toMatchObject({ category: 'icon', width: 96, height: 96, tintable: true, format: 'svg' })
-    expect(displayAssetFlashCost(glyph)).toBe(96 * 96)
-    expect(displayAssetFlashCost(glyph, { width: 48, height: 48 })).toBe(48 * 48)
-
-    const background = displayAsset('background:01-neon-orbit:320x240')!
-    expect(displayAssetFlashCost(background)).toBe(320 * 240 * 2)
-    // Nothing a screen never bakes may report a flash cost.
-    expect(displayAssetFlashCost(displayAsset('theme:01-neon-orbit')!)).toBe(0)
-    expect(displayAssetFlashCost(displayAsset('template:now-playing')!)).toBe(0)
+    expect(displayAsset('background:01-neon-orbit:320x240')).toMatchObject({ width: 320, height: 240 })
   })
 
   it('keeps a themed control addressable by its set', () => {

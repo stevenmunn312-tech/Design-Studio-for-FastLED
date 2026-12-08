@@ -136,7 +136,9 @@ describe('what the loop draws', () => {
     expect(src).toContain(`${g.touch.y}, ${g.touch.w}, ${g.touch.h}, ${g.touch.scale},`)
     expect(src).toContain('static bool _touchDown_tft = false;')
     expect(src).toContain('static uint16_t _touchRawX_tft = 0, _touchRawY_tft = 0;')
-    expect(src).toContain('_xptPoint(15, 2, 255, 255, 200, 3900, 200, 3900, 240, 320,')
+    // One digitiser: its pen interrupt (GPIO2) folds into the helper's body.
+    expect(src).toContain('_xptPoint(15, 255, 255, 200, 3900, 200, 3900, 240, 320,')
+    expect(src).toContain('if (digitalRead(2) != LOW) return false;')
     expect(src).toContain('"RAW %u  %u", _touchRawX_tft, _touchRawY_tft')
     expect(src).toContain(`${g.rawCoordinates.y}, ${g.rawCoordinates.w}, ${g.rawCoordinates.h}, ${g.rawCoordinates.scale},`)
     expect(src.indexOf('_touchDown_tft = _xptPoint')).toBeLessThan(src.indexOf('{ // Transport Display'))

@@ -372,7 +372,7 @@ export function normalizeDisplayTheme(value: unknown): DisplayTheme {
     inactiveColor: color(source.inactiveColor, DEFAULT_DISPLAY_THEME.inactiveColor),
     disabledColor: color(source.disabledColor, DEFAULT_DISPLAY_THEME.disabledColor),
     font: source.font === 'mono' ? 'mono' : 'sans',
-    fontSize: boundedInteger(source.fontSize, DEFAULT_DISPLAY_THEME.fontSize, 8, 96),
+    fontSize: boundedInteger(source.fontSize, DEFAULT_DISPLAY_THEME.fontSize, 8, 48),
     cornerRadius: boundedInteger(source.cornerRadius, DEFAULT_DISPLAY_THEME.cornerRadius, 0, 64),
     borderWidth: boundedInteger(source.borderWidth, DEFAULT_DISPLAY_THEME.borderWidth, 0, 12),
   }

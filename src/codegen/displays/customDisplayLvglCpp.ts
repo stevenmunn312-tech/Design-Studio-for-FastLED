@@ -21,6 +21,7 @@ import {
   type PlacedDisplayWidget,
 } from '../../state/displays/displayDocument'
 import {
+  DISPLAY_PATTERN_BROWSER_EMPTY,
   DISPLAY_SPECTRUM_REFRESH_MS,
   DISPLAY_KEYBOARD_FONT_SIZE,
   DISPLAY_KEYBOARD_HEIGHT_RATIO,
@@ -32,13 +33,18 @@ import {
   displayControlStartValue,
   displayGaugeGeometry,
   displayMarqueeSpeed,
+  displayMeterZones,
   displayPickerStartHue,
   displayPickerStops,
   displayPickerTone,
   displayStepDecimals,
   displayStepKeyWidth,
   displaySpectrumBars,
+  DISPLAY_SWATCH_DARK_INK_LUMA,
+  displaySwatchCaptionFlags,
   displayTextEntryMaxLength,
+  displayToggleLabels,
+  displayPatternOrdinal,
   displayTextEntryStart,
   displayWidgetBodyFallback,
   displayWidgetCaptionLayout,
@@ -52,7 +58,7 @@ import { rangePosition } from '../../state/rangeScale'
 import {
   DISPLAY_WIDGET_TEXT_INSET_PX, resolveDisplayThemeTokens, displayWidgetTextTokens, type DisplayWidgetStateTokens,
 } from '../../state/displays/displayTheme'
-import { DISPLAY_TEXT_BUFFER_BYTES, cppStringLiteral, displayString, formatNumberText, normalizeNumberFormat } from '../../state/displays/displayText'
+import { DISPLAY_TEXT_BUFFER_BYTES, cppPanelStringLiteral, displayString, formatNumberText, normalizeNumberFormat } from '../../state/displays/displayText'
 import { displayLabelLayout, type DisplayLabelBlock } from '../../state/displays/displayTextExtent'
 import {
   customDisplayAssetRequests,
@@ -98,10 +104,16 @@ export const CUSTOM_DISPLAY_LVGL_HEAP_BYTES = 64 * 1024
  * struct's four-byte alignment. This lives outside LVGL's heap. */
 export const CUSTOM_DISPLAY_WIDGET_RAM_BYTES = Math.ceil((36 + 2 * DISPLAY_TEXT_BUFFER_BYTES) / 4) * 4
 
+/**
+ * A widget port role, or one of the readings a bound Pattern Browser takes
+ * beside its pattern's name: its place, counted from one, and the collection's size.
+ */
+export type CustomDisplayBindingRole = DisplayWidgetPortRoleId | 'patternIndex' | 'patternCount'
+
 export interface CustomDisplayLvglBinding {
   /** C++ expression for the registry role, already resolved by the graph
    * generator. Expressions are codegen-owned; document text never enters here. */
-  role: DisplayWidgetPortRoleId
+  role: CustomDisplayBindingRole
   expression: string
   /**
    * C++ that is true while the reading is current. A synchronized control
@@ -151,6 +163,12 @@ export interface CustomDisplayLvglEmit {
 
 
 
+/**
+ * Bytes of a pattern name kept above its position line, so "999 of 999" always
+ * fits the runtime's text buffer after it. Names reach firmware as ASCII.
+ */
+const PATTERN_BROWSER_NAME_BYTES = 40
+
 function property(widget: DisplayWidget, key: string, fallback: DisplayWidgetProperty): DisplayWidgetProperty {
   return widget.properties[key] ?? fallback
 }
@@ -194,11 +212,11 @@ export function customDisplayAssetStem(emit: Pick<CustomDisplayLvglEmit, 'id' | 
   return emit.assetId ?? emit.id
 }
 
-function binding(emit: CustomDisplayLvglEmit, widgetId: string, role: DisplayWidgetPortRoleId): string | null {
+function binding(emit: CustomDisplayLvglEmit, widgetId: string, role: CustomDisplayBindingRole): string | null {
   return emit.bindings?.[widgetId]?.find((candidate) => candidate.role === role)?.expression ?? null
 }
 
-function bindingLive(emit: CustomDisplayLvglEmit, widgetId: string, role: DisplayWidgetPortRoleId): string | null {
+function bindingLive(emit: CustomDisplayLvglEmit, widgetId: string, role: CustomDisplayBindingRole): string | null {
   return emit.bindings?.[widgetId]?.find((candidate) => candidate.role === role)?.live ?? null
 }
 
@@ -271,12 +289,72 @@ function styleLines(
   ]
 }
 
-function stateStyleLines(
-  target: string,
-  tokens: DisplayWidgetStateTokens,
-  state: 'PRESSED' | 'CHECKED' | 'DISABLED',
-): string[] {
-  return styleLines(target, tokens, `_cdSel(LV_PART_MAIN, LV_STATE_${state})`)
+/**
+ * The theme's look, as styles every widget shares.
+ *
+ * Each is one static `lv_style_t` per design, initialised once and added to
+ * each widget that wears it. The same properties set on every widget instead
+ * gave each object its own copy in LVGL's fixed pool, a few hundred bytes for
+ * a control with its three states. A property a widget sets locally still
+ * wins over the shared one, as a later local set did.
+ */
+const SHARED_STYLES = ['frame', 'default', 'inactive', 'pressed', 'checked', 'disabled'] as const
+type SharedStyle = typeof SHARED_STYLES[number]
+
+function sharedStyleName(emit: Pick<CustomDisplayLvglEmit, 'id'>, style: SharedStyle): string {
+  return `_cdStyle_${safeId(emit.id)}_${style}`
+}
+
+const SHARED_STYLE_SELECTORS: Record<SharedStyle, string> = {
+  frame: 'LV_PART_MAIN',
+  default: 'LV_PART_MAIN',
+  inactive: 'LV_PART_MAIN',
+  pressed: '_cdSel(LV_PART_MAIN, LV_STATE_PRESSED)',
+  checked: '_cdSel(LV_PART_MAIN, LV_STATE_CHECKED)',
+  disabled: '_cdSel(LV_PART_MAIN, LV_STATE_DISABLED)',
+}
+
+function addStyleLine(emit: Pick<CustomDisplayLvglEmit, 'id'>, target: string, style: SharedStyle): string {
+  return `  lv_obj_add_style(${target}, &${sharedStyleName(emit, style)}, ${SHARED_STYLE_SELECTORS[style]});`
+}
+
+/** The shared styles these setup lines add, in declaration order. */
+function sharedStylesUsed(emit: Pick<CustomDisplayLvglEmit, 'id'>, setupLines: readonly string[]): SharedStyle[] {
+  return SHARED_STYLES.filter((style) => {
+    const reference = `&${sharedStyleName(emit, style)}, `
+    return setupLines.some((line) => line.includes(reference))
+  })
+}
+
+function sharedStyleInitLines(emit: CustomDisplayLvglEmit, used: readonly SharedStyle[]): string[] {
+  const theme = resolveDisplayThemeTokens(emit.document.theme)
+  const tokens: Record<Exclude<SharedStyle, 'frame'>, DisplayWidgetStateTokens> = {
+    default: theme.states.default,
+    inactive: theme.states.inactive,
+    pressed: theme.states.pressed,
+    checked: theme.states.active,
+    disabled: theme.states.disabled,
+  }
+  return used.flatMap((style) => {
+    const name = `&${sharedStyleName(emit, style)}`
+    if (style === 'frame') {
+      return [
+        `  lv_style_init(${name});`,
+        `  lv_style_set_radius(${name}, ${theme.cornerRadius});`,
+        `  lv_style_set_border_width(${name}, ${theme.borderWidth});`,
+      ]
+    }
+    const state = tokens[style]
+    return [
+      `  lv_style_init(${name});`,
+      `  lv_style_set_bg_color(${name}, lv_color_hex(${colorHex(state.surfaceColor)}));`,
+      // Opacity beside the colour, as `styleLines` explains.
+      `  lv_style_set_bg_opa(${name}, LV_OPA_COVER);`,
+      `  lv_style_set_text_color(${name}, lv_color_hex(${colorHex(state.textColor)}));`,
+      `  lv_style_set_border_color(${name}, lv_color_hex(${colorHex(state.borderColor)}));`,
+      `  lv_style_set_opa(${name}, ${opacity(state.opacity)});`,
+    ]
+  })
 }
 
 /**
@@ -303,9 +381,7 @@ function lvglWidgetClass(widget: DisplayWidget): string {
     case 'switch': return 'lv_switch'
     case 'slider': return 'lv_slider'
     case 'arc': return 'lv_arc'
-    // Pattern Browser keeps its placeholder until its separate collection
-    // thumbnail slice is wired into the custom screen. A placeholder that
-    // honours the authored text size is still the nearer thing to the preview.
+    // The pattern's name, and under it its place when the build knows it.
     case 'pattern-browser': return 'lv_label'
     case 'image': return 'lv_image'
     case 'swatch': return 'lv_obj'
@@ -376,9 +452,8 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
     `  ${obj} = ${widgetCreateExpression(widget, holder)};`,
     `  lv_obj_set_pos(${obj}, ${box.x - origin.x}, ${box.y - origin.y});`,
     `  lv_obj_set_size(${obj}, ${box.width}, ${box.height});`,
-    `  lv_obj_set_style_radius(${obj}, ${theme.cornerRadius}, LV_PART_MAIN);`,
-    `  lv_obj_set_style_border_width(${obj}, ${theme.borderWidth}, LV_PART_MAIN);`,
-    ...styleLines(obj, base),
+    addStyleLine(emit, obj, 'frame'),
+    addStyleLine(emit, obj, base === theme.states.inactive ? 'inactive' : 'default'),
   ]
   // Only a control takes a press. Anything else is left out of LVGL's hit
   // test, so a widget drawn over a control lets the press through to it, as
@@ -486,9 +561,7 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
     // A container's keys take the touch, each reporting to this runtime; a
     // Colour Picker's container takes it itself.
     if (kind < 5 || kind === 7) lines.push(`  lv_obj_add_event_cb(${obj}, _cdEvent, LV_EVENT_ALL, &${rt});`)
-    lines.push(...stateStyleLines(obj, theme.states.pressed, 'PRESSED'))
-    lines.push(...stateStyleLines(obj, theme.states.active, 'CHECKED'))
-    lines.push(...stateStyleLines(obj, theme.states.disabled, 'DISABLED'))
+    lines.push(addStyleLine(emit, obj, 'pressed'), addStyleLine(emit, obj, 'checked'), addStyleLine(emit, obj, 'disabled'))
   }
 
   if (widget.type === 'Choice Strip' || widget.type === 'Step Control') {
@@ -513,12 +586,12 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
 
   if (widget.type === 'Text') {
     const fallbackText = displayString(stringProperty(widget, 'text') || displayWidgetBodyFallback(widget))
-    lines.push(`  _cdSetText(${rt}, ${cppStringLiteral(fallbackText)});`)
+    lines.push(`  _cdSetText(${rt}, ${cppPanelStringLiteral(fallbackText)});`)
     lines.push(...labelPaddingLines(obj, widget, emit.document.theme, box, fallbackText))
   } else if (widget.type === 'Numeric Readout') {
     const format = normalizeNumberFormat(widget.properties)
     lines.push(`  _dsFormatNumber(${rt}.nextText, 0.0, ${format.decimals}, ${format.padWidth}, `
-      + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppStringLiteral(format.prefix)}, ${cppStringLiteral(format.suffix)});`)
+      + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppPanelStringLiteral(format.prefix)}, ${cppPanelStringLiteral(format.suffix)});`)
     lines.push(`  _cdSetText(${rt}, ${rt}.nextText);`)
     lines.push(...labelPaddingLines(obj, widget, emit.document.theme, box, formatNumberText(0, format)))
   } else if (widget.type === 'Timecode') {
@@ -528,7 +601,22 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
   } else if (widget.type === 'Status Indicator') {
     lines.push(...statusLines(emit, widget, index, obj, rt, text.fontSize))
   } else if (widget.type === 'Pattern Browser') {
-    lines.push(`  _cdSetText(${rt}, "NO PATTERN");`)
+    // What the preview draws for an empty collection, until the first reading.
+    const positioned = boolProperty(widget, 'showOrdinal', true)
+      && binding(emit, widget.id, 'patternIndex') !== null && binding(emit, widget.id, 'patternCount') !== null
+    const empty = cppPanelStringLiteral(DISPLAY_PATTERN_BROWSER_EMPTY)
+    lines.push(`  _cdSetText(${rt}, ${positioned ? `${empty} "\\n" ${cppPanelStringLiteral(displayPatternOrdinal(0, 0))}` : empty});`)
+  } else if (widget.type === 'Colour Swatch' && displaySwatchCaptionFlags(widget) !== 0) {
+    // The caption `_cdSetColor` writes, centred over the colour.
+    const caption = `_cdSwatchText_${safeId(emit.id)}_${index}`
+    lines.push(
+      `  lv_obj_remove_flag(${obj}, LV_OBJ_FLAG_SCROLLABLE);`,
+      `  lv_obj_t *${caption} = lv_label_create(${obj});`,
+      `  lv_obj_set_style_text_font(${caption}, &lv_font_montserrat_${customDisplayFontSize(text.fontSize)}, LV_PART_MAIN);`,
+      `  lv_obj_set_style_text_align(${caption}, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);`,
+      `  lv_label_set_text_static(${caption}, "");`,
+      `  lv_obj_center(${caption});`,
+    )
   } else if (widget.type === 'Image/Icon') {
     const assetIndex = emit.assets ? customDisplayAssetIndex(emit.document, { kind: 'widget', widgetIndex: index }) : null
     if (assetIndex !== null) {
@@ -546,8 +634,20 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
   } else if (widget.type === 'Button') {
     lines.push(...controlContentsLines(emit, widget, index, obj, text.fontSize, stringProperty(widget, 'text') || displayWidgetBodyFallback(widget)))
   } else if (widget.type === 'Toggle') {
-    const label = stringProperty(widget, 'offLabel', 'Off')
-    lines.push(...controlContentsLines(emit, widget, index, obj, text.fontSize, label))
+    // The label says the state, as the preview's does: both words are held in
+    // the runtime's two text buffers, which a Toggle has no other use for, and
+    // `_cdToggleLabel` shows the one that matches. The seed above has already
+    // set the state, so the first frame reads right as well.
+    const labels = displayToggleLabels(widget)
+    const contents = controlContentsLines(emit, widget, index, obj, text.fontSize, labels.off)
+    lines.push(...contents)
+    if (contents.some((line) => line.includes('lv_label_create('))) {
+      lines.push(
+        `  _cdCopy(${rt}.text, ${cppPanelStringLiteral(displayString(labels.on))});`,
+        `  _cdCopy(${rt}.nextText, ${cppPanelStringLiteral(displayString(labels.off))});`,
+        `  _cdToggleLabel(${rt});`,
+      )
+    }
   }
 
   if (caption) {
@@ -560,7 +660,7 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
       `  lv_obj_set_style_text_color(${cap}, lv_color_hex(${colorHex(base.textColor)}), LV_PART_MAIN);`,
       `  lv_obj_set_style_text_align(${cap}, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);`,
       `  lv_label_set_long_mode(${cap}, LV_LABEL_LONG_MODE_DOTS);`,
-      `  lv_label_set_text(${cap}, ${cppStringLiteral(displayString(caption.text))});`,
+      `  lv_label_set_text(${cap}, ${cppPanelStringLiteral(displayString(caption.text))});`,
     )
   }
 
@@ -611,7 +711,7 @@ function keyedControlLines(
       `  lv_label_set_long_mode(${name}Label, LV_LABEL_LONG_MODE_DOTS);`,
       `  lv_obj_set_style_text_align(${name}Label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);`,
       `  lv_obj_set_width(${name}Label, ${Math.max(1, keyWidth - 4)});`,
-      `  lv_label_set_text(${name}Label, ${cppStringLiteral(displayString(label))});`,
+      `  lv_label_set_text(${name}Label, ${cppPanelStringLiteral(displayString(label))});`,
       `  lv_obj_center(${name}Label);`,
     )
   }
@@ -628,9 +728,9 @@ function keyedControlLines(
         `  lv_obj_set_style_radius(${name}, 0, LV_PART_MAIN);`,
         `  lv_obj_set_style_border_width(${name}, ${optionIndex > 0 ? border : 0}, LV_PART_MAIN);`,
         `  lv_obj_set_style_border_side(${name}, LV_BORDER_SIDE_LEFT, LV_PART_MAIN);`,
-        ...styleLines(name, theme.states.default),
-        ...stateStyleLines(name, theme.states.pressed, 'PRESSED'),
-        ...stateStyleLines(name, theme.states.active, 'CHECKED'),
+        addStyleLine(emit, name, 'default'),
+        addStyleLine(emit, name, 'pressed'),
+        addStyleLine(emit, name, 'checked'),
       )
     })
     lines.push(`  _cdSetChoice(${rt}, ${floatLiteral(start)});`)
@@ -764,7 +864,7 @@ function gaugeLines(
       `  lv_obj_set_style_text_align(${label}, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);`,
       `  lv_obj_center(${label});`,
       `  _dsFormatNumber(${rt}.nextText, ${floatLiteral(numberProperty(widget, 'min', 0))}, ${format.decimals}, ${format.padWidth}, `
-        + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppStringLiteral(format.prefix)}, ${cppStringLiteral(format.suffix)});`,
+        + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppPanelStringLiteral(format.prefix)}, ${cppPanelStringLiteral(format.suffix)});`,
       `  _cdSetChildText(${rt}, 0, ${rt}.nextText);`,
     )
   }
@@ -799,7 +899,7 @@ function marqueeLines(
     // from the first frame, and sets it moving.
     `  lv_label_set_text(${label}, "");`,
     `  lv_obj_align(${label}, LV_ALIGN_LEFT_MID, 0, 0);`,
-    `  _cdSetMarquee(${rt}, ${cppStringLiteral(displayString(fallbackText))}, ${displayMarqueeSpeed(widget)});`,
+    `  _cdSetMarquee(${rt}, ${cppPanelStringLiteral(displayString(fallbackText))}, ${displayMarqueeSpeed(widget)});`,
   ]
 }
 
@@ -823,7 +923,7 @@ function textEntryLines(
   return [
     `  lv_textarea_set_one_line(${obj}, true);`,
     `  lv_textarea_set_max_length(${obj}, ${displayTextEntryMaxLength(widget)});`,
-    ...(placeholder ? [`  lv_textarea_set_placeholder_text(${obj}, ${cppStringLiteral(displayString(placeholder))});`] : []),
+    ...(placeholder ? [`  lv_textarea_set_placeholder_text(${obj}, ${cppPanelStringLiteral(displayString(placeholder))});`] : []),
     `  lv_obj_set_style_text_font(${obj}, &lv_font_montserrat_${customDisplayFontSize(fontSize)}, LV_PART_MAIN);`,
     `  lv_obj_set_style_text_color(${obj}, lv_color_hex(${colorHex(theme.states.inactive.textColor)}), LV_PART_TEXTAREA_PLACEHOLDER);`,
     `  lv_obj_set_style_border_color(${obj}, lv_color_hex(${colorHex(theme.states.active.borderColor)}), _cdSel(LV_PART_MAIN, LV_STATE_FOCUSED));`,
@@ -832,7 +932,7 @@ function textEntryLines(
     `  lv_obj_set_style_width(${obj}, 2, LV_PART_CURSOR);`,
     `  lv_obj_set_user_data(${obj}, &${rt});`,
     `  lv_obj_add_event_cb(${obj}, _cdEntryEvent, LV_EVENT_ALL, ${keyboardObject(emit)});`,
-    `  _cdSetEntry(${rt}, ${cppStringLiteral(displayString(displayTextEntryStart(widget)))});`,
+    `  _cdSetEntry(${rt}, ${cppPanelStringLiteral(displayString(displayTextEntryStart(widget)))});`,
   ]
 }
 
@@ -949,7 +1049,7 @@ function statusArguments(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidge
   const width = Math.max(0, box.width - 2 * Math.max(0, resolveDisplayThemeTokens(emit.document.theme).borderWidth))
   const on = displayString(stringProperty(widget, 'onLabel', 'ON'))
   const off = displayString(stringProperty(widget, 'offLabel', 'OFF'))
-  return `${width}, ${cppStringLiteral(on)}, ${cppStringLiteral(off)}`
+  return `${width}, ${cppPanelStringLiteral(on)}, ${cppPanelStringLiteral(off)}`
 }
 
 /**
@@ -970,7 +1070,7 @@ function statusLines(
   return [
     `  lv_obj_remove_flag(${obj}, LV_OBJ_FLAG_SCROLLABLE);`,
     `  lv_obj_set_style_pad_all(${obj}, 0, LV_PART_MAIN);`,
-    ...stateStyleLines(obj, theme.states.active, 'CHECKED'),
+    addStyleLine(emit, obj, 'checked'),
     `  lv_obj_t *${dot} = lv_obj_create(${obj});`,
     `  lv_obj_remove_flag(${dot}, LV_OBJ_FLAG_CLICKABLE);`,
     `  lv_obj_remove_flag(${dot}, LV_OBJ_FLAG_SCROLLABLE);`,
@@ -1011,7 +1111,7 @@ function controlContentsLines(
     const text = `_cdLabel_${safeId(emit.id)}_${index}`
     lines.push(`  lv_obj_t *${text} = lv_label_create(${obj});`)
     lines.push(`  lv_obj_set_style_text_font(${text}, &lv_font_montserrat_${customDisplayFontSize(fontSize)}, LV_PART_MAIN);`)
-    lines.push(`  lv_label_set_text(${text}, ${cppStringLiteral(displayString(label))});`)
+    lines.push(`  lv_label_set_text(${text}, ${cppPanelStringLiteral(displayString(label))});`)
     lines.push(assetIndex === null
       ? `  lv_obj_center(${text});`
       : `  lv_obj_align(${text}, LV_ALIGN_RIGHT_MID, -4, 0);`)
@@ -1121,11 +1221,26 @@ static bool _cdSetInteger(CustomDisplayWidgetRuntime &runtime, int32_t value) {
   return true;
 }
 
+// A Toggle's label is its one label child (an icon, when it has one, is an
+// image). Its on word is held in \`text\` and its off word in \`nextText\`, both
+// filled at setup, so the label points at a buffer that outlives it and is
+// never copied into LVGL's pool again. An icon-only Toggle has no label.
+static void _cdToggleLabel(CustomDisplayWidgetRuntime &runtime) {
+  uint32_t count = lv_obj_get_child_count(runtime.object);
+  for (uint32_t i = 0; i < count; i++) {
+    lv_obj_t *child = lv_obj_get_child(runtime.object, (int32_t)i);
+    if (!lv_obj_check_type(child, &lv_label_class)) continue;
+    lv_label_set_text_static(child, runtime.boolValue ? runtime.text : runtime.nextText);
+    return;
+  }
+}
+
 static bool _cdSetChecked(CustomDisplayWidgetRuntime &runtime, bool checked) {
   if (runtime.boolValue == checked) return false;
   runtime.boolValue = checked;
   if (checked) lv_obj_add_state(runtime.object, LV_STATE_CHECKED);
   else lv_obj_remove_state(runtime.object, LV_STATE_CHECKED);
+  _cdToggleLabel(runtime);
   return true;
 }
 
@@ -1215,11 +1330,23 @@ static bool _cdSetStatus(CustomDisplayWidgetRuntime &runtime, bool on, int32_t w
   return true;
 }
 
-static bool _cdSetColor(CustomDisplayWidgetRuntime &runtime, uint32_t color) {
+// A Colour Swatch: its fill, and the caption "show" asks for (bit 0 the hex,
+// bit 1 the three channels) in the ink that reads on it, as the preview draws.
+static bool _cdSetColor(CustomDisplayWidgetRuntime &runtime, uint32_t color, uint8_t show) {
   color &= 0xFFFFFFu;
   if (runtime.lastColor == color) return false;
   runtime.lastColor = color;
   lv_obj_set_style_bg_color(runtime.object, lv_color_hex(color), LV_PART_MAIN);
+  lv_obj_t *caption = show ? lv_obj_get_child(runtime.object, 0) : NULL;
+  if (caption) {
+    unsigned r = (color >> 16) & 0xFFu, g = (color >> 8) & 0xFFu, b = color & 0xFFu;
+    if ((show & 3u) == 3u) snprintf(runtime.text, CD_TEXT_BYTES, "#%02X%02X%02X\\n%u, %u, %u", r, g, b, r, g, b);
+    else if (show & 1u) snprintf(runtime.text, CD_TEXT_BYTES, "#%02X%02X%02X", r, g, b);
+    else snprintf(runtime.text, CD_TEXT_BYTES, "%u, %u, %u", r, g, b);
+    lv_label_set_text_static(caption, runtime.text);
+    uint32_t luma = r * 2126u + g * 7152u + b * 722u;
+    lv_obj_set_style_text_color(caption, lv_color_hex(luma >= ${DISPLAY_SWATCH_DARK_INK_LUMA}u ? 0x000000u : 0xFFFFFFu), LV_PART_MAIN);
+  }
   return true;
 }
 
@@ -1262,6 +1389,7 @@ static void _cdEvent(lv_event_t *event) {
   if (code == LV_EVENT_VALUE_CHANGED) {
     if (runtime->kind == 2) {
       runtime->boolValue = lv_obj_has_state(runtime->object, LV_STATE_CHECKED);
+      _cdToggleLabel(*runtime);
       runtime->touchPending = true;
       runtime->taps++;
     }
@@ -1607,7 +1735,12 @@ export function customDisplayLvglGlobalCpp(emit: CustomDisplayLvglEmit): string 
       ]
       : []),
     `static CustomDisplayWidgetRuntime _cd_${id}[${count}] = {};`,
+    ...sharedStylesUsed(emit, widgetSetupLines(emit)).map((style) => `static lv_style_t ${sharedStyleName(emit, style)};`),
   ].join('\n')
+}
+
+function widgetSetupLines(emit: CustomDisplayLvglEmit): string[] {
+  return emittedWidgets(emit).flatMap((widget, index) => setupWidgetLines(emit, widget, index))
 }
 
 /** Deterministic object creation and styling in document order. */
@@ -1651,7 +1784,8 @@ export function customDisplayLvglSetupCpp(emit: CustomDisplayLvglEmit): string[]
   }
   // Before the fields, which name it in their callbacks.
   if (customDisplayNeedsKeyboard(emit.document)) lines.push(...keyboardLines(emit))
-  emittedWidgets(emit).forEach((widget, index) => lines.push(...setupWidgetLines(emit, widget, index)))
+  const widgets = widgetSetupLines(emit)
+  lines.push(...sharedStyleInitLines(emit, sharedStylesUsed(emit, widgets)), ...widgets)
   lines.push(`  lv_screen_load(_cdScreen_${id});`)
   return lines
 }
@@ -1673,7 +1807,7 @@ function passiveUpdateLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWi
       const format = normalizeNumberFormat(widget.properties)
       return [
         `  _dsFormatNumber(${rt}.nextText, (double)(${expr}), ${format.decimals}, ${format.padWidth}, `
-          + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppStringLiteral(format.prefix)}, ${cppStringLiteral(format.suffix)});`,
+          + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppPanelStringLiteral(format.prefix)}, ${cppPanelStringLiteral(format.suffix)});`,
         `  _cdSetText(${rt}, ${rt}.nextText);`,
       ]
     }
@@ -1686,12 +1820,34 @@ function passiveUpdateLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWi
     case 'Value Meter': {
       const min = numberProperty(widget, 'min', 0)
       const max = numberProperty(widget, 'max', 1)
-      return [`  _cdSetInteger(${rt}, _cdScaled((float)(${expr}), ${floatLiteral(min)}, ${floatLiteral(max)}));`]
+      const zones = widget.type === 'Value Meter' ? displayMeterZones(widget) : { low: null, high: null }
+      if (zones.low === null && zones.high === null) {
+        return [`  _cdSetInteger(${rt}, _cdScaled((float)(${expr}), ${floatLiteral(min)}, ${floatLiteral(max)}));`]
+      }
+      // A meter with a warning zone fills in the theme's warning colour while
+      // its reading is in one (`displayMeterWarning`). `lastColor` holds which
+      // fill it has, so the style changes only when the zone does.
+      const theme = resolveDisplayThemeTokens(emit.document.theme)
+      const tests = [
+        zones.low === null ? null : `_cdReading < ${floatLiteral(zones.low)}`,
+        zones.high === null ? null : `_cdReading > ${floatLiteral(zones.high)}`,
+      ].filter((test): test is string => test !== null).join(' || ')
+      return [
+        `  {`,
+        `    float _cdReading = (float)(${expr});`,
+        `    _cdSetInteger(${rt}, _cdScaled(_cdReading, ${floatLiteral(min)}, ${floatLiteral(max)}));`,
+        `    uint32_t _cdWarn = isfinite(_cdReading) && (${tests}) ? 1u : 0u;`,
+        `    if (${rt}.lastColor != _cdWarn) {`,
+        `      ${rt}.lastColor = _cdWarn;`,
+        `      lv_obj_set_style_bg_color(${rt}.object, lv_color_hex(_cdWarn ? ${colorHex(emit.document.theme.warningColor)} : ${colorHex(theme.states.default.indicatorColor)}), LV_PART_INDICATOR);`,
+        `    }`,
+        `  }`,
+      ]
     }
     case 'Status Indicator':
       return [`  _cdSetStatus(${rt}, (bool)(${expr}), ${statusArguments(emit, widget)});`]
     case 'Colour Swatch':
-      return [`  _cdSetColor(${rt}, (uint32_t)(${expr}));`]
+      return [`  _cdSetColor(${rt}, (uint32_t)(${expr}), ${displaySwatchCaptionFlags(widget)});`]
     case 'Arc Gauge': {
       const min = numberProperty(widget, 'min', 0)
       const max = numberProperty(widget, 'max', 1)
@@ -1700,7 +1856,7 @@ function passiveUpdateLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWi
         const format = normalizeNumberFormat(widget.properties)
         lines.push(
           `  _dsFormatNumber(${rt}.nextText, (double)(${expr}), ${format.decimals}, ${format.padWidth}, `
-            + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppStringLiteral(format.prefix)}, ${cppStringLiteral(format.suffix)});`,
+            + `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ${cppPanelStringLiteral(format.prefix)}, ${cppPanelStringLiteral(format.suffix)});`,
           `  _cdSetChildText(${rt}, 0, ${rt}.nextText);`,
         )
       }
@@ -1714,10 +1870,22 @@ function passiveUpdateLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWi
     case 'Spectrum':
       // The bound expression is the sketch's 32-bin spectrum array.
       return [`  _cdSpectrumSample(${rt}, ${expr}, ${displaySpectrumBars(widget)});`]
-    case 'Pattern Browser':
-      // The control-graph resolver supplies the selected name expression; the
-      // thumbnail itself belongs to the asset-baking slice.
-      return [`  _cdSetText(${rt}, ${expr});`]
+    case 'Pattern Browser': {
+      // The control-graph resolver supplies the running pattern's name, and
+      // where the build knows them its place and the collection's size. Shown
+      // under the name as the preview shows it ("2 of 5"); none, "No patterns".
+      const index = binding(emit, widget.id, 'patternIndex')
+      const count = binding(emit, widget.id, 'patternCount')
+      if (!boolProperty(widget, 'showOrdinal', true) || !index || !count) return [`  _cdSetText(${rt}, ${expr});`]
+      return [
+        `  {`,
+        `    long _cdCount = lroundf((float)(${count}));`,
+        `    long _cdIndex = _cdCount > 0 ? lroundf((float)(${index})) : 0;`,
+        `    snprintf(${rt}.nextText, CD_TEXT_BYTES, "%.${PATTERN_BROWSER_NAME_BYTES}s\\n%ld of %ld", _cdCount > 0 ? (const char *)(${expr}) : ${cppPanelStringLiteral(DISPLAY_PATTERN_BROWSER_EMPTY)}, _cdIndex, _cdCount);`,
+        `    _cdSetText(${rt}, ${rt}.nextText);`,
+        `  }`,
+      ]
+    }
     default:
       return []
   }

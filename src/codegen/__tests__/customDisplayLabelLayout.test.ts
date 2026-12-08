@@ -85,7 +85,7 @@ describe('a Status Indicator on the glass', () => {
     expect(cpp).not.toContain('lv_led')
     expect(cpp).toContain('lv_obj_set_size(_cdDot_screen_0, 9, 9);')
     expect(cpp).toContain('_cdLabel_screen_0 = lv_label_create(_cd_screen[0].object);')
-    expect(cpp).toMatch(/lv_obj_set_style_bg_color\(_cd_screen\[0\]\.object, lv_color_hex\(0x[0-9A-Fa-f]+\), _cdSel\(LV_PART_MAIN, LV_STATE_CHECKED\)\);/)
+    expect(cpp).toContain('lv_obj_add_style(_cd_screen[0].object, &_cdStyle_screen_checked, _cdSel(LV_PART_MAIN, LV_STATE_CHECKED));')
     expect(cpp).toContain('_cdSetStatus(_cd_screen[0], false, 118, "SET", "NOT SET");')
   })
 })

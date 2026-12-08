@@ -252,6 +252,13 @@ separate pins (the CYD) or share SCK and MOSI; partial sharing is refused.
   outputs detaches the host, so touch setup configures only chip select and
   IRQ. Separate touch stays software SPI. An absent IRQ is never given to
   `pinMode`.
+- With no IRQ pin, `_xptPoint` reads Z1/Z2 pressure before and after the
+  position and reports no press below `XPT_Z_MIN` (400, overridable). Each axis
+  is the median of three readings after one discarded. The IRQ path reads no
+  pressure.
+- Touch calibration fits the corner readings to the centres of the
+  `TOUCH_CALIBRATION_TARGET_PX` (28 px) targets, maps them back to the native
+  glass for the mount rotation, and extends each axis to the edge pixels.
 - `spiBusCpp.ts` starts the default host for fixed/LVGL panels, touch, SD, SD
   Video and single-host Ethernet. ESP32 `SPI.begin` ignores later pin changes,
   so when a reader follows a write-only panel the helper restarts the host once

@@ -56,6 +56,7 @@ export type TouchControlRefusal =
   | { code: 'unsupported-type'; message: string }
   | { code: 'already-driven'; message: string }
   | { code: 'disabled'; message: string }
+  | { code: 'design-full'; message: string }
 
 export type TouchControlPlan =
   | { ok: true; spec: TouchControlSpec }

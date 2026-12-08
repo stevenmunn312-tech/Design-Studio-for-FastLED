@@ -221,3 +221,49 @@ describe('Marquee preview', () => {
     expect(animations[2].currentTime).toBe(0)
   })
 })
+
+function widget(type: DisplayWidget['type'], properties: Record<string, string | number | boolean> = {}): DisplayWidget {
+  return {
+    id: 'w',
+    type,
+    label: type,
+    bounds: { x: 0, y: 0, width: 120, height: 80 },
+    properties: { ...DISPLAY_WIDGET_LIBRARY[type].defaultProperties, ...properties },
+  }
+}
+
+/*
+ * What the editor drew and the glass did not: a readout formatted by its own
+ * rules, captions and zones the firmware never drew, and a picture of a
+ * pattern no colour screen has.
+ */
+describe('display widget preview, as the glass draws it', () => {
+  it('formats a reading with the firmware formatter, in the panel font', () => {
+    const readout = widget('Numeric Readout', { decimals: 1, prefix: 'T ', suffix: ' ℃' })
+    expect(draw(readout, 21.25).container.textContent).toBe('T 21.3 °C')
+    expect(draw(readout, Number.NaN).container.textContent).toBe('T --- °C')
+  })
+
+  it('captions a swatch as it is set to, in ink that reads on it', () => {
+    const both = draw(widget('Colour Swatch', { showHex: true, showRgb: true }), '#ff8000')
+    const swatch = both.container.querySelector('span') as HTMLElement
+    expect(swatch.textContent).toBe('#FF8000\n255, 128, 0')
+    expect(swatch.style.color).toBe('rgb(0, 0, 0)')
+    expect(draw(widget('Colour Swatch', { showHex: false }), '#000040').container.textContent).toBe('')
+  })
+
+  it('fills a meter in the warning colour inside a zone only', () => {
+    const meter = widget('Value Meter', { min: 0, max: 100, warningLow: 20, warningHigh: 80 })
+    const fill = (value: number) => (draw(meter, value).container.querySelector('span span') as HTMLElement).style.background
+    expect(fill(90)).not.toBe('')
+    expect(fill(50)).toBe('')
+  })
+
+  it('names the pattern and its place, with no thumbnail', () => {
+    const selection = { kind: 'patternselect', ids: ['a', 'b'], names: ['Aurora', 'Blaze'], activeIndex: 1, count: 2 }
+    const browser = draw(widget('Pattern Browser'), selection)
+    expect(browser.container.textContent).toBe('Blaze2 of 2')
+    expect(browser.container.textContent).not.toContain('✦')
+    expect(draw(widget('Pattern Browser', { showOrdinal: false })).container.textContent).toBe('No patterns')
+  })
+})

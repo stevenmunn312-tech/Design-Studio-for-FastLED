@@ -229,6 +229,25 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   alignment. A Status Indicator is a box holding a 9 px dot and its label 6 px
   apart, centred by `_cdSetStatus`. Widget text, captions, Status and Toggle
   labels draw at the widget's text size on both sides.
+- Theme state styles are one shared `lv_style_t` per design and state
+  (`_cdStyle_<id>_{frame,default,inactive,pressed,checked,disabled}`), declared
+  only when used and attached with `lv_obj_add_style`; a widget's own local
+  properties override them.
+- One 64 KiB LVGL pool serves every design a sketch mounts.
+  `customDisplayLvglPool.ts` estimates its use from the emitted setup code, and
+  the editor and Graph Health warn at 85%. Its per-object constants are
+  estimates awaiting a bench `lv_mem_monitor()` calibration. A full pool halts
+  an ESP32 with a serial line from `LV_ASSERT_HANDLER` (`_LV_CONF_TEXT`).
+- The panel font is printable ASCII plus ° and •. Authored text passes through
+  `displayPanelText` (preview) and `cppPanelStringLiteral` (firmware), which
+  spell common characters with ones the font has; anything still missing is a
+  validation warning naming it.
+- Font sizes are even from 8 to 48, and the preview snaps them the way the
+  firmware does (`displayTheme.ts`).
+- A design holds at most 64 widgets. `displayWidgetRoom` gates add, duplicate,
+  paste, templates and wire-first controls; a paste is all or nothing.
+- A disabled panel's flush returns at once after `lv_display_flush_ready`, so
+  it sends nothing over SPI; enabling it redraws the active screen.
 
 ## Assets and themes
 
@@ -243,9 +262,9 @@ Record new patterns for this area here, not in `CLAUDE.md`.
 - `normalizeDisplayAssetId` is the one place an untrusted asset id may be kept;
   widget properties and the theme background both use it, so foreign paths and
   retired ids are dropped at import. A widget naming a missing asset reports the
-  id. `displayAssetFlashCost` prices by drawn size (8-bit alpha mask for a
-  tintable glyph, RGB565 for a background, zero for anything never baked). The
-  pack is excluded from the PWA precache and runtime-cached.
+  id. Flash is priced from the baked requests by `customDisplayAssetByteLength`
+  (A8 1, RGB565 2, RGB565A8 3 bytes per pixel). The pack is excluded from the
+  PWA precache and runtime-cached.
 - Button and Toggle draw from the registry through a `presentation` property
   (`text` | `icon` | `text+icon`). `controlIcon` resolves art only when it is not
   `text`, and falls back to the label when `assetId` is empty or retired, so an

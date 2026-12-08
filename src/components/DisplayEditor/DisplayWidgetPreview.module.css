@@ -120,42 +120,30 @@
   height: 100%;
   place-items: center;
   border-radius: inherit;
-  color: white;
-  font-family: var(--font-body);
-  font-size: 0.72em;
-  text-shadow: 0 1px 3px black;
+  font-family: var(--widget-text-font, inherit);
+  font-size: var(--widget-text-size, inherit);
+  line-height: var(--widget-text-line-height, normal);
+  text-align: center;
+  white-space: pre-line;
 }
 
+/* One label on the glass: the name, and under it the pattern's place. */
 .pattern {
   display: flex;
   width: 100%;
-  align-items: center;
-  gap: var(--space-1);
+  flex-direction: column;
+  justify-content: center;
+  font-family: var(--widget-text-font, inherit);
+  font-size: var(--widget-text-size, inherit);
+  line-height: var(--widget-text-line-height, normal);
+  text-align: var(--widget-text-align, left);
 }
 
-.patternArt {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  place-items: center;
-  border-radius: 5px;
-  background: conic-gradient(from 40deg, var(--paint-33d6ff), var(--paint-8533ff), var(--paint-ff3385), var(--paint-33d6ff));
-  color: white;
-}
-
-.pattern strong,
-.pattern small {
+.pattern > span {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.pattern small {
-  margin-top: calc(var(--space-0) * 0.5);
-  color: var(--display-inactive, var(--paint-6e7788));
-  font-size: 0.7em;
 }
 
 .image {

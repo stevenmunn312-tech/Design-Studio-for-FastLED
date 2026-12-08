@@ -162,8 +162,23 @@ export function withOutputGammaTables(source: string): string {
   const lines = source.split('\n')
   const includeAt = lines.findIndex((line) => line.startsWith('#include <FastLED.h>'))
   if (includeAt < 0) return source
+  // After the whole leading block of includes, not straight after FastLED's:
+  // fbuild inserts the sketch's function prototypes above its first
+  // declaration, so a table there put prototypes taking LVGL types above
+  // `#include <lvgl.h>`. Comments and blank lines are skipped, and a
+  // conditional block counts only once it is closed.
+  let at = includeAt + 1
+  let depth = 0
+  for (let index = includeAt + 1; index < lines.length; index += 1) {
+    const line = lines[index].trim()
+    if (line === '' || line.startsWith('//') || line.startsWith('/*') || line.startsWith('*')) continue
+    if (!line.startsWith('#')) break
+    if (/^#\s*if/.test(line)) depth += 1
+    else if (/^#\s*endif/.test(line)) depth -= 1
+    if (depth === 0) at = index + 1
+  }
   const tables = [...used].sort((a, b) => a - b).flatMap(ledOutputGammaTableCpp)
-  lines.splice(includeAt + 1, 0, ...tables)
+  lines.splice(at, 0, ...tables)
   return lines.join('\n')
 }
 

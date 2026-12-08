@@ -130,10 +130,10 @@ describe('Touch calibration node action', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save calibration' }))
 
     expect(useGraphStore.getState().nodes[0].data.properties).toMatchObject({
-      touchXMin: 205,
-      touchXMax: 3890,
-      touchYMin: 215,
-      touchYMax: 3885,
+      touchXMin: 0,
+      touchXMax: 4095,
+      touchYMin: 48,
+      touchYMax: 4047,
     })
     expect(useTouchCalibrationStore.getState().session).toBeNull()
     expect(screen.queryByRole('dialog', { name: 'Calibrate touch' })).toBeNull()

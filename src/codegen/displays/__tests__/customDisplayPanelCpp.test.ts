@@ -3,6 +3,7 @@ import {
   CUSTOM_DISPLAY_PANEL_CPP_INCLUDES,
   CUSTOM_DISPLAY_PANEL_BUFFER_LINES,
   customDisplayPanelGlobalCpp,
+  customDisplayPanelEnableCpp,
   customDisplayPanelHelpersCpp,
   customDisplayPanelSetupCpp,
   type CustomDisplayPanelEmit,
@@ -157,5 +158,27 @@ describe('custom display panel driver', () => {
     const helpers = customDisplayPanelHelpersCpp(touchEmit())
     const setup = customDisplayPanelSetupCpp(touchEmit()).join('\n')
     expect(`${helpers}\n${setup}`).not.toMatch(/CustomDisplayPanel\s*&/)
+  })
+})
+
+/*
+ * A disabled panel used to dim its backlight and go on drawing: anything that
+ * animates by itself (a marquee, a chart, a screen transition) invalidated,
+ * and LVGL flushed the bands down the bus to a dark glass.
+ */
+describe('a disabled custom panel', () => {
+  it('sends no pixels while off, and redraws the screen when turned on', () => {
+    const wired = emit({ enabledExpr: 'n_gate_out' })
+    const helpers = customDisplayPanelHelpersCpp(wired)
+    const start = helpers.indexOf('static void _cdFlush_screen(')
+    const flush = helpers.slice(start, helpers.indexOf('\n}\n', start))
+    const guard = flush.indexOf('if (!_cdPanelOn_screen) { lv_display_flush_ready(disp); return; }')
+    expect(guard).toBeGreaterThan(0)
+    // Before the window is set or a byte is reordered.
+    expect(guard).toBeLessThan(flush.indexOf('_cdPanelWindow_screen('))
+    expect(guard).toBeLessThan(flush.indexOf('memcpy('))
+
+    const enable = customDisplayPanelEnableCpp(wired).join('\n')
+    expect(enable).toContain('if (_cdOn_screen) lv_obj_invalidate(lv_display_get_screen_active(_cdDisp_screen));')
   })
 })

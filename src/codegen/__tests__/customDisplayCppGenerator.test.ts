@@ -113,7 +113,7 @@ describe('normal-sketch codegen for the custom Display node', () => {
     expect(src).toContain('_cdServiceLvgl();')
     // Touch-capable module: the indev is wired up, keyed by the panel.
     expect(src).toContain('_cdIndev_tft = lv_indev_create();')
-    expect(src).toContain('_xptPoint(15, 2, 255, 255,')
+    expect(src).toContain('_xptPoint(15, 255, 255,')
   })
 
   it('reads custom-screen calibration from the panel companion Touch node', () => {
@@ -121,7 +121,7 @@ describe('normal-sketch codegen for the custom Display node', () => {
       panelId: 'tft', touchXMin: 321, touchXMax: 3789, touchYMin: 245, touchYMax: 3821,
     })
     const src = generateCpp([output, panel(), touch], [], {}, { displayDocuments: documents })
-    expect(src).toContain('_xptPoint(15, 2, 255, 255, 321, 3789, 245, 3821,')
+    expect(src).toContain('_xptPoint(15, 255, 255, 321, 3789, 245, 3821,')
   })
 
   it('wires a graph string into the Text widget and the Toggle output into an LED output input', () => {

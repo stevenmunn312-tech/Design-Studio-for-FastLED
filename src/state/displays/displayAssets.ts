@@ -122,23 +122,6 @@ export function displayAssetsForSlot(
   ))
 }
 
-/**
- * Flash an asset costs when baked at a given size, in bytes. Vector masters are
- * rasterised at bake time, so the size that matters is the widget's, not the
- * pack's — `entry.width`/`height` are only the fallback for an asset drawn at
- * its native size. An asset that is never baked (theme tokens, a template
- * preview the editor shows and firmware never sees) costs nothing.
- */
-export function displayAssetFlashCost(
-  entry: DisplayAssetEntry,
-  size?: { width: number; height: number },
-): number {
-  if (entry.bytesPerPixel === 0) return 0
-  const width = Math.max(0, Math.round(size?.width ?? entry.width))
-  const height = Math.max(0, Math.round(size?.height ?? entry.height))
-  return width * height * entry.bytesPerPixel
-}
-
 /** Where the browser fetches an asset. Site-root relative in the catalogue, so
  * a deployment under a sub-path resolves through the configured base. */
 export function displayAssetUrl(entry: DisplayAssetEntry): string {

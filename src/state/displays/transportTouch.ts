@@ -43,10 +43,9 @@ export interface RawTouchPoint { x: number; y: number }
 /**
  * The four places a calibration run asks the user to touch.
  *
- * The result only needs the extrema, but naming every mounted corner makes it
- * much harder to calibrate the wrong edge or stop after one diagonal. Rotation
- * does not change the calculation: all four mounted corners still contain both
- * extrema of the controller's native X and Y axes.
+ * Every mounted corner is a corner of the native glass too, so the four
+ * together hold both ends of the controller's native X and Y axes whatever
+ * the rotation; the rotation says which corner is which end.
  */
 export const TOUCH_CALIBRATION_CORNERS = [
   { id: 'topLeft', label: 'top-left corner' },
@@ -65,10 +64,26 @@ export type TouchCalibrationCorner = typeof TOUCH_CALIBRATION_CORNERS[number]['i
 export type TouchCalibrationCapturePhase =
   'prepare' | 'ready' | 'collecting' | 'captured' | 'complete'
 
+/**
+ * Side of each square the measuring sketch draws at a mounted corner, in
+ * pixels. A finger lands on its centre, half a box in from both edges, not on
+ * the glass's last pixel, and the calibration reaches out from there.
+ */
+export const TOUCH_CALIBRATION_TARGET_PX = 28
+
+/** The panel a run measures: its native size, and how it is mounted. */
+export interface TouchCalibrationGlass {
+  width: number
+  height: number
+  rotation: TftRotation
+}
+
 /** A short hold supplies enough readings to reject one noisy ADC sample. */
 export const TOUCH_CALIBRATION_SAMPLES_PER_CORNER = 5
 
 export interface TouchCalibrationCapture {
+  /** The panel whose corners are being touched; null until it is known. */
+  glass: TouchCalibrationGlass | null
   phase: TouchCalibrationCapturePhase
   cornerIndex: number
   samples: Record<TouchCalibrationCorner, RawTouchPoint[]>
@@ -81,8 +96,9 @@ function emptyCalibrationSamples(): Record<TouchCalibrationCorner, RawTouchPoint
   return { topLeft: [], topRight: [], bottomRight: [], bottomLeft: [] }
 }
 
-export function createTouchCalibrationCapture(): TouchCalibrationCapture {
+export function createTouchCalibrationCapture(glass: TouchCalibrationGlass | null = null): TouchCalibrationCapture {
   return {
+    glass,
     phase: 'ready',
     cornerIndex: 0,
     samples: emptyCalibrationSamples(),
@@ -129,37 +145,85 @@ function median(values: readonly number[]): number {
   return sorted[Math.floor(sorted.length / 2)]
 }
 
-/** Reduce each held corner to one jitter-resistant point, then take its bounds. */
+/**
+ * Where a mounted corner target's centre sits on the native glass, in pixels.
+ * The inverse of the rotation `mapTransportTouch` applies.
+ */
+function nativeTargetCentre(
+  corner: TouchCalibrationCorner,
+  glass: TouchCalibrationGlass,
+): { x: number; y: number } {
+  const mounted = glass.rotation === '90' || glass.rotation === '270'
+    ? { width: glass.height, height: glass.width }
+    : { width: glass.width, height: glass.height }
+  const inset = (TOUCH_CALIBRATION_TARGET_PX - 1) / 2
+  const mx = corner === 'topRight' || corner === 'bottomRight' ? mounted.width - 1 - inset : inset
+  const my = corner === 'bottomLeft' || corner === 'bottomRight' ? mounted.height - 1 - inset : inset
+  switch (glass.rotation) {
+    case '90': return { x: my, y: glass.height - 1 - mx }
+    case '180': return { x: glass.width - 1 - mx, y: glass.height - 1 - my }
+    case '270': return { x: glass.width - 1 - my, y: mx }
+    default: return { x: mx, y: my }
+  }
+}
+
+/**
+ * One native axis from the corners: the readings at its first and last pixel.
+ *
+ * The two corners on each native edge are averaged, so one skewed press does
+ * not decide the edge alone. The targets' centres are half a box in from the
+ * glass's edges, so the line through them is carried out to the edge pixels;
+ * taking the centre readings as the edges stretched every press outward, by
+ * about 1.13x across a 240-pixel axis.
+ */
+function nativeAxisSpan(
+  points: readonly { pixel: number; raw: number }[],
+  pixels: number,
+): { atFirst: number; atLast: number } | null {
+  const middle = (pixels - 1) / 2
+  const low = points.filter((point) => point.pixel < middle)
+  const high = points.filter((point) => point.pixel > middle)
+  if (low.length === 0 || high.length === 0) return null
+  const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+  const lowPixel = mean(low.map((point) => point.pixel))
+  const highPixel = mean(high.map((point) => point.pixel))
+  const lowRaw = mean(low.map((point) => point.raw))
+  const highRaw = mean(high.map((point) => point.raw))
+  const slope = (highRaw - lowRaw) / (highPixel - lowPixel)
+  return { atFirst: lowRaw - slope * lowPixel, atLast: highRaw + slope * (pixels - 1 - highPixel) }
+}
+
+/**
+ * The calibration four held corners describe, or null when they do not span
+ * both axes.
+ *
+ * Each corner is reduced to one jitter-resistant point, placed where its
+ * target sits on the native glass, and each native axis is fitted through
+ * them. Direction comes free: the run knows which corner it asked for, so a
+ * reading that falls toward the far edge is a reversed axis, whatever the
+ * mounting. The bounds are clamped to the digitiser's twelve bits.
+ */
 export function touchCalibrationFromSamples(
   samples: Record<TouchCalibrationCorner, RawTouchPoint[]>,
+  glass: TouchCalibrationGlass,
 ): TouchCalibration | null {
-  const corners = TOUCH_CALIBRATION_CORNERS.map(({ id }) => samples[id])
-  if (corners.some((points) => points.length < TOUCH_CALIBRATION_SAMPLES_PER_CORNER)) return null
-  const representatives = corners.map((points) => ({
-    x: median(points.map((point) => point.x)),
-    y: median(points.map((point) => point.y)),
+  if (TOUCH_CALIBRATION_CORNERS.some(({ id }) => samples[id].length < TOUCH_CALIBRATION_SAMPLES_PER_CORNER)) return null
+  const placed = TOUCH_CALIBRATION_CORNERS.map(({ id }) => ({
+    at: nativeTargetCentre(id, glass),
+    x: median(samples[id].map((point) => point.x)),
+    y: median(samples[id].map((point) => point.y)),
   }))
-  const x = representatives.map((point) => point.x)
-  const y = representatives.map((point) => point.y)
-  const [topLeft, topRight, bottomRight, bottomLeft] = representatives
-  /*
-   * Direction, from the corners themselves.
-   *
-   * The bounds are symmetric — min and max say nothing about which edge
-   * produced which — but the run knows which corner it asked for, so the
-   * direction is free. Both opposite edges are averaged rather than one
-   * sampled, since a slightly skewed press on a single corner would otherwise
-   * decide the answer on its own.
-   */
-  const acrossX = ((topRight.x - topLeft.x) + (bottomRight.x - bottomLeft.x)) / 2
-  const downY = ((bottomLeft.y - topLeft.y) + (bottomRight.y - topRight.y)) / 2
+  const x = nativeAxisSpan(placed.map((point) => ({ pixel: point.at.x, raw: point.x })), glass.width)
+  const y = nativeAxisSpan(placed.map((point) => ({ pixel: point.at.y, raw: point.y })), glass.height)
+  if (!x || !y) return null
+  const raw = (value: number) => Math.max(0, Math.min(4095, Math.round(value)))
   const result = {
-    xMin: Math.min(...x),
-    xMax: Math.max(...x),
-    yMin: Math.min(...y),
-    yMax: Math.max(...y),
-    flipX: acrossX < 0,
-    flipY: downY < 0,
+    xMin: raw(Math.min(x.atFirst, x.atLast)),
+    xMax: raw(Math.max(x.atFirst, x.atLast)),
+    yMin: raw(Math.min(y.atFirst, y.atLast)),
+    yMax: raw(Math.max(y.atFirst, y.atLast)),
+    flipX: x.atLast < x.atFirst,
+    flipY: y.atLast < y.atFirst,
   }
   return result.xMin < result.xMax && result.yMin < result.yMax ? result : null
 }
@@ -233,14 +297,16 @@ export function captureTouchCalibrationSample(
   if (capture.cornerIndex < TOUCH_CALIBRATION_CORNERS.length - 1) {
     return { ...capture, phase: 'captured', samples, latest: sample }
   }
-  const result = touchCalibrationFromSamples(samples)
+  const result = capture.glass ? touchCalibrationFromSamples(samples, capture.glass) : null
   return {
     ...capture,
     phase: 'complete',
     samples,
     latest: sample,
     result,
-    error: result ? null : 'The captured points do not span both touch axes. Retry the last corner or restart calibration.',
+    error: result ? null : capture.glass
+      ? 'The captured points do not span both touch axes. Retry the last corner or restart calibration.'
+      : 'This Touch node is not linked to a display panel.',
   }
 }
 

@@ -22,6 +22,7 @@ import {
   retryTouchCalibrationCorner,
   type RawTouchPoint,
   type TouchCalibrationCapture,
+  type TouchCalibrationGlass,
 } from './transportTouch'
 import { generateTouchCalibrationSketch, touchCalibrationTargetFor } from '../../codegen/sketches/touchCalibrationSketch'
 import { rootGraphNodes, useGraphStore } from '../graphStore'
@@ -58,7 +59,7 @@ interface TouchCalibrationState {
  * which the wizard reports rather than uploading a sketch built from defaults
  * that would drive whatever pins the library happens to suggest.
  */
-function calibrationSketchFor(nodeId: string): string | null {
+function calibrationPanelFor(nodeId: string) {
   const nodes = rootGraphNodes(useGraphStore.getState())
   const touch = nodes.find((node) => node.id === nodeId)
   const panelId = String((touch?.data.properties as Record<string, unknown> | undefined)?.panelId ?? '')
@@ -68,10 +69,23 @@ function calibrationSketchFor(nodeId: string): string | null {
   // A panel this version does not have has no registers to calibrate against.
   const controller = tftControllerForProps(properties)
   if (!controller) return null
+  return { touch, properties, controller, rotation: asTftRotation(properties.tftRotation) }
+}
+
+/** The glass a run measures, so the corners can be placed on it. */
+function calibrationGlassFor(nodeId: string): TouchCalibrationGlass | null {
+  const panel = calibrationPanelFor(nodeId)
+  return panel ? { width: panel.controller.width, height: panel.controller.height, rotation: panel.rotation } : null
+}
+
+function calibrationSketchFor(nodeId: string): string | null {
+  const panel = calibrationPanelFor(nodeId)
+  if (!panel) return null
+  const { touch, properties, controller, rotation } = panel
   return generateTouchCalibrationSketch(touchCalibrationTargetFor(
     properties,
     controller,
-    asTftRotation(properties.tftRotation),
+    rotation,
     // The glass's own saved calibration, so the mark says what this panel
     // currently makes of a press — the mirror of your finger before a run,
     // under it after one.
@@ -85,7 +99,7 @@ export const useTouchCalibrationStore = create<TouchCalibrationState>((set, get)
   start: (nodeId) => set({
     session: {
       nodeId,
-      ...createTouchCalibrationCapture(),
+      ...createTouchCalibrationCapture(calibrationGlassFor(nodeId)),
       // Capture starts at `ready`; a fresh run starts one step earlier,
       // because nothing can be read until the board is measuring.
       phase: 'prepare',
@@ -148,7 +162,8 @@ export const useTouchCalibrationStore = create<TouchCalibrationState>((set, get)
     ? {
       session: {
         ...state.session,
-        ...createTouchCalibrationCapture(),
+        // The panel read again: it may have been rotated since the run began.
+        ...createTouchCalibrationCapture(calibrationGlassFor(state.session.nodeId)),
         // A board already running the measuring sketch does not need it twice,
         // and `createTouchCalibrationCapture` already starts at `ready`.
         ...(state.session.sketchUploaded ? {} : { phase: 'prepare' as const }),

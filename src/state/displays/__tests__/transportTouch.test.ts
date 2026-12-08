@@ -3,12 +3,16 @@ import {
   fixedTransportGeometry, nowPlayingGeometry,
   TRANSPORT_DISPLAY_LAYOUTS, type TransportDisplayLayout,
 } from '../transportDisplay'
-import { tftRotatedSize, type TftRotation } from '../tftSurface'
+import { asTftRotation, tftRotatedSize, type TftRotation } from '../tftSurface'
 import { TFT_CONTROLLERS } from './tftFixtures'
+import { tftControllerForProps } from '../../nodeLibrary'
+import { CYD_TOUCH_DISPLAY } from '../../../build/boards/integratedBoardHardware'
+import { generateTouchCalibrationSketch, touchCalibrationTargetFor } from '../../../codegen/sketches/touchCalibrationSketch'
 import {
   DEFAULT_XPT2046_CALIBRATION,
   TOUCH_CALIBRATION_CORNERS,
   TOUCH_CALIBRATION_SAMPLES_PER_CORNER,
+  TOUCH_CALIBRATION_TARGET_PX,
   beginTouchCalibrationCorner,
   captureTouchCalibrationSample,
   createTouchCalibrationCapture,
@@ -17,6 +21,7 @@ import {
   touchCalibrationFromSamples,
   touchRegionAt,
   type TouchCalibrationCorner,
+  type TouchCalibrationGlass,
   transportTouchActions,
   transportTouchRegions,
 } from '../transportTouch'
@@ -107,6 +112,8 @@ describe('fixed-layout touch regions', () => {
 })
 
 describe('guided touch calibration', () => {
+  // A CYD's ILI9341, upright: the glass the bench numbers below came from.
+  const glass: TouchCalibrationGlass = { width: 240, height: 320, rotation: '0' }
   const points = {
     topLeft: { x: 220, y: 210 },
     topRight: { x: 3880, y: 205 },
@@ -149,30 +156,31 @@ describe('guided touch calibration', () => {
   }
 
   it('reads the axis direction out of the corners it asked for', () => {
-    const result = touchCalibrationFromSamples(fourCorners(reversedX))
-    // The bounds are unchanged — direction is the fact they cannot carry.
-    expect(result).toMatchObject({ xMin: 290, xMax: 3850, flipX: true, flipY: false })
+    const result = touchCalibrationFromSamples(fourCorners(reversedX), glass)
+    // The bounds stay ordered: direction is the fact they cannot carry.
+    expect(result).toMatchObject({ xMin: 66, xMax: 4071, flipX: true, flipY: false })
   })
 
   it('calls an ordinary panel neither way round', () => {
-    expect(touchCalibrationFromSamples(fourCorners(points)))
+    expect(touchCalibrationFromSamples(fourCorners(points), glass))
       .toMatchObject({ flipX: false, flipY: false })
   })
 
   // The reason the flag exists: without it the left edge answers as the right.
   it('maps a reversed axis to the side the finger was on', () => {
-    const calibration = touchCalibrationFromSamples(fourCorners(reversedX))!
+    const calibration = touchCalibrationFromSamples(fourCorners(reversedX), glass)!
     const controller = TFT_CONTROLLERS.ST7789V
     const left = mapTransportTouch(reversedX.topLeft.x, reversedX.topLeft.y, controller, '0', calibration)
     const right = mapTransportTouch(reversedX.topRight.x, reversedX.topRight.y, controller, '0', calibration)
-    expect(left!.x).toBe(0)
-    expect(right!.x).toBe(controller.width - 1)
+    // Under the targets' centres, half a box in from each edge.
+    expect(Math.abs(left!.x - 13.5)).toBeLessThanOrEqual(1)
+    expect(Math.abs(right!.x - (controller.width - 1 - 13.5))).toBeLessThanOrEqual(1)
 
     // And the same bounds without the flag land on the opposite sides, which
     // is exactly what the bench saw.
     const blind = { ...calibration, flipX: false }
     expect(mapTransportTouch(reversedX.topLeft.x, reversedX.topLeft.y, controller, '0', blind)!.x)
-      .toBe(controller.width - 1)
+      .toBeGreaterThan(controller.width / 2)
   })
 
   it('ignores readings until the current corner is armed', () => {
@@ -182,14 +190,16 @@ describe('guided touch calibration', () => {
   })
 
   it('captures every corner and derives jitter-resistant raw bounds', () => {
-    let capture = createTouchCalibrationCapture()
+    let capture = createTouchCalibrationCapture(glass)
     for (let corner = 0; corner < TOUCH_CALIBRATION_CORNERS.length; corner += 1) {
       capture = beginTouchCalibrationCorner(capture)
       capture = fillCurrent(capture)
     }
     expect(capture.phase).toBe('complete')
+    // The corner medians, carried out from the targets to the glass's edges
+    // and held to the digitiser's twelve bits.
     expect(capture.result).toEqual({
-      xMin: 215, xMax: 3890, yMin: 205, yMax: 3885, flipX: false, flipY: false,
+      xMin: 0, xMax: 4095, yMin: 38, yMax: 4047, flipX: false, flipY: false,
     })
   })
 
@@ -209,7 +219,73 @@ describe('guided touch calibration', () => {
       id,
       Array.from({ length: TOUCH_CALIBRATION_SAMPLES_PER_CORNER }, () => ({ x: 1000, y: 1000 })),
     ])) as Parameters<typeof touchCalibrationFromSamples>[0]
-    expect(touchCalibrationFromSamples(samples)).toBeNull()
+    expect(touchCalibrationFromSamples(samples, glass)).toBeNull()
+  })
+
+  it('cannot finish a run whose panel is unknown', () => {
+    let capture = createTouchCalibrationCapture()
+    for (let corner = 0; corner < TOUCH_CALIBRATION_CORNERS.length; corner += 1) {
+      capture = fillCurrent(beginTouchCalibrationCorner(capture))
+    }
+    expect(capture.result).toBeNull()
+    expect(capture.error).toMatch(/not linked to a display panel/)
+  })
+})
+
+/*
+ * The targets are squares in the mounted corners, so a finger lands half a box
+ * in from each edge. Calibrating with those readings as the edges stretched
+ * every press outward (about 1.13x across 240 pixels), and on a rotated panel
+ * the corners name different native edges.
+ */
+describe('calibration from the corner targets, on every mounting', () => {
+  const native = { width: 240, height: 320 }
+  // A digitiser reading 3900 at native x = 0 and 250 at the last column (a
+  // reversed X, as on the CYD), and 180 to 3800 down native Y.
+  const truth = { x0: 3900, x1: 250, y0: 180, y1: 3800 }
+  const rawAt = (nx: number, ny: number) => ({
+    x: Math.round(truth.x0 + (truth.x1 - truth.x0) * nx / (native.width - 1)),
+    y: Math.round(truth.y0 + (truth.y1 - truth.y0) * ny / (native.height - 1)),
+  })
+  const inset = (TOUCH_CALIBRATION_TARGET_PX - 1) / 2
+
+  it.each<TftRotation>(['0', '90', '180', '270'])('rotation %s', (rotation) => {
+    const controller = { ...TFT_CONTROLLERS.ILI9341, width: native.width, height: native.height }
+    const mounted = tftRotatedSize(controller, rotation)
+    const centres: Record<TouchCalibrationCorner, { x: number; y: number }> = {
+      topLeft: { x: inset, y: inset },
+      topRight: { x: mounted.width - 1 - inset, y: inset },
+      bottomRight: { x: mounted.width - 1 - inset, y: mounted.height - 1 - inset },
+      bottomLeft: { x: inset, y: mounted.height - 1 - inset },
+    }
+    // Mounted to native: the inverse of what mapTransportTouch applies.
+    const toNative = ({ x, y }: { x: number; y: number }) => {
+      switch (rotation) {
+        case '90': return { x: y, y: native.height - 1 - x }
+        case '180': return { x: native.width - 1 - x, y: native.height - 1 - y }
+        case '270': return { x: native.width - 1 - y, y: x }
+        default: return { x, y }
+      }
+    }
+    const samples = Object.fromEntries(TOUCH_CALIBRATION_CORNERS.map(({ id }) => {
+      const at = toNative(centres[id])
+      return [id, Array.from({ length: TOUCH_CALIBRATION_SAMPLES_PER_CORNER }, () => rawAt(at.x, at.y))]
+    })) as Record<TouchCalibrationCorner, { x: number; y: number }[]>
+
+    const calibration = touchCalibrationFromSamples(samples, { ...native, rotation })!
+    expect(calibration).toMatchObject({ flipX: true, flipY: false })
+    expect(Math.abs(calibration.xMin - truth.x1)).toBeLessThanOrEqual(2)
+    expect(Math.abs(calibration.xMax - truth.x0)).toBeLessThanOrEqual(2)
+    expect(Math.abs(calibration.yMin - truth.y0)).toBeLessThanOrEqual(2)
+    expect(Math.abs(calibration.yMax - truth.y1)).toBeLessThanOrEqual(2)
+
+    // Each target's reading lands under that target, not out at the edge.
+    for (const { id } of TOUCH_CALIBRATION_CORNERS) {
+      const raw = samples[id][0]
+      const point = mapTransportTouch(raw.x, raw.y, controller, rotation, calibration)!
+      expect(Math.abs(point.x - centres[id].x), `${id} x`).toBeLessThanOrEqual(1)
+      expect(Math.abs(point.y - centres[id].y), `${id} y`).toBeLessThanOrEqual(1)
+    }
   })
 })
 
@@ -248,4 +324,15 @@ describe('only interactive layouts publish touch actions', () => {
     const playing = transportTouchRegions(TFT_CONTROLLERS.ST7789V, '0', 'Now Playing')
     expect(playing.map((region) => region.action)).toEqual(['playPause', 'volume'])
   })
+})
+
+// The fit places each reading at the centre of a box this size; the sketch
+// draws the boxes. If the two drift, every calibration is off by the difference.
+it('fits to the targets the measuring sketch draws', () => {
+  const properties = CYD_TOUCH_DISPLAY.panelProperties
+  const sketch = generateTouchCalibrationSketch(touchCalibrationTargetFor(
+    properties, tftControllerForProps(properties)!, asTftRotation(properties.tftRotation),
+  ))
+  const size = TOUCH_CALIBRATION_TARGET_PX
+  expect(sketch).toContain(`_tftRect(_calPanel, 0, 0, ${size}, ${size}, TFT_C_ACCENT);`)
 })

@@ -29,7 +29,7 @@ import {
 } from '../../state/displays/tftSurface'
 import { TELEMETRY_TOUCH_INTERVAL_MS } from '../../state/upload/deviceTelemetry'
 import { DISPLAY_FONT } from '../../state/displays/displayFont'
-import { emittedTouchBounds } from '../../state/displays/transportTouch'
+import { emittedTouchBounds, TOUCH_CALIBRATION_TARGET_PX } from '../../state/displays/transportTouch'
 import { telemetryTouchSampleCpp } from '../deviceTelemetryCpp'
 import {
   TFT_DISPLAY_CPP_FORWARD,
@@ -72,7 +72,7 @@ export interface TouchCalibrationSketchTarget {
 
 /** Corner marker size in native pixels: big enough to hit with a fingertip,
  *  small enough that its centre is near the extreme being measured. */
-const TARGET = 28
+const TARGET = TOUCH_CALIBRATION_TARGET_PX
 
 const { w: FONT_W, h: FONT_H } = DISPLAY_FONT
 

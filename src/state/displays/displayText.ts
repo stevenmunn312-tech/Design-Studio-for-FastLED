@@ -178,6 +178,14 @@ export const DEFAULT_NUMBER_FORMAT: NumberTextFormat = {
   suffix: '',
 }
 
+/**
+ * Bytes a prefix or a suffix may hold: what the Numeric Readout inspector lets
+ * an author type. Both together with the widest number (a sign, nine digits
+ * padded, a point and four decimals) stay inside `DISPLAY_TEXT_MAX_BYTES`, so
+ * nothing the inspector accepts is cut on the way to the glass.
+ */
+export const DISPLAY_NUMBER_AFFIX_MAX_BYTES = 16
+
 export function normalizeNumberFormat(props: Record<string, unknown>): NumberTextFormat {
   const int = (value: unknown, def: number, min: number, max: number) => {
     const n = Math.round(Number(value))
@@ -188,8 +196,8 @@ export function normalizeNumberFormat(props: Record<string, unknown>): NumberTex
     padWidth: int(props.padWidth, DEFAULT_NUMBER_FORMAT.padWidth, 1, 8),
     showSign: props.showSign === true,
     maxIntegerDigits: int(props.maxIntegerDigits, DEFAULT_NUMBER_FORMAT.maxIntegerDigits, 1, 9),
-    prefix: displayString(props.prefix ?? '', 8),
-    suffix: displayString(props.suffix ?? '', 8),
+    prefix: displayString(props.prefix ?? '', DISPLAY_NUMBER_AFFIX_MAX_BYTES),
+    suffix: displayString(props.suffix ?? '', DISPLAY_NUMBER_AFFIX_MAX_BYTES),
   }
 }
 
@@ -337,4 +345,92 @@ export function escapeCppStringBody(text: string): string {
 /** `text` as a complete, quoted C string literal. */
 export function cppStringLiteral(text: string): string {
   return `"${escapeCppStringBody(text)}"`
+}
+
+/**
+ * Characters beyond printable ASCII that a custom screen can draw.
+ *
+ * The pinned LVGL Montserrat faces are generated from `-r 0x20-0x7F,0xB0,0x2022`
+ * at every size the build compiles: printable ASCII, the degree sign and the
+ * bullet. Each is emitted as an octal escape of its UTF-8 bytes, which LVGL
+ * decodes; an octal escape stops after three digits, so a following digit can
+ * never be read into it as a hex escape would be.
+ */
+const PANEL_EXTRA_GLYPHS: Readonly<Record<string, string>> = {
+  '°': '\\302\\260',
+  '•': '\\342\\200\\242',
+}
+
+/**
+ * Common characters the panel font lacks, spelled with ones it has, so "µs"
+ * reads "us" rather than "?s". Anything else outside the font becomes "?",
+ * and `displayPanelMissingGlyphs` names it so the editor can say so.
+ */
+const PANEL_GLYPH_SUBSTITUTES: Readonly<Record<string, string>> = {
+  'µ': 'u', // micro sign
+  'μ': 'u', // Greek mu
+  '±': '+/-',
+  '×': 'x',
+  '÷': '/',
+  '−': '-', // minus sign
+  '–': '-',
+  '—': '-',
+  '‘': '\'',
+  '’': '\'',
+  '“': '"',
+  '”': '"',
+  '′': '\'', // prime
+  '″': '"',
+  '…': '...',
+  ' ': ' ',
+  '¹': '1',
+  '²': '2',
+  '³': '3',
+  'º': '°', // ordinal indicator, often typed for a degree
+  '˚': '°', // ring above, likewise
+  '℃': '°C',
+  '℉': '°F',
+  '·': '•',
+}
+
+function panelGlyph(ch: string): string | null {
+  const cp = ch.codePointAt(0) ?? 0
+  if (cp >= 0x20 && cp <= 0x7e) return ch
+  if (Object.hasOwn(PANEL_EXTRA_GLYPHS, ch)) return ch
+  return Object.hasOwn(PANEL_GLYPH_SUBSTITUTES, ch) ? PANEL_GLYPH_SUBSTITUTES[ch] : null
+}
+
+/**
+ * Text as a custom screen draws it: every character the panel font has, the
+ * common ones it lacks spelled with ones it has, and "?" for the rest. The
+ * preview draws through this and `cppPanelStringLiteral` emits through it, so
+ * the editor shows the glass.
+ */
+export function displayPanelText(text: string): string {
+  let out = ''
+  for (const ch of text) out += panelGlyph(ch) ?? DISPLAY_TEXT_GLYPH_FALLBACK
+  return out
+}
+
+/** The characters of `text` a custom screen shows as "?", each once, in order. */
+export function displayPanelMissingGlyphs(text: string): string[] {
+  const missing: string[] = []
+  for (const ch of text) {
+    if (panelGlyph(ch) === null && !missing.includes(ch)) missing.push(ch)
+  }
+  return missing
+}
+
+/**
+ * `text` as a C string literal for a custom (LVGL) screen: `displayPanelText`,
+ * escaped as `escapeCppStringBody` escapes ASCII, with the degree sign and the
+ * bullet kept as their UTF-8 bytes. Only for LVGL: the fixed layouts' bitmap
+ * font has neither, and keeps `cppStringLiteral`.
+ */
+export function cppPanelStringLiteral(text: string): string {
+  let out = ''
+  for (const ch of displayPanelText(text)) {
+    out += Object.hasOwn(PANEL_EXTRA_GLYPHS, ch) ? PANEL_EXTRA_GLYPHS[ch] : escapeCppStringBody(ch)
+  }
+  return `"${out}"`
 }

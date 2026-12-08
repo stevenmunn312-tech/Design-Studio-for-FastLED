@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { DEFAULT_FONT, TEXT_FONTS } from '../../../nodes/shared/font'
 import {
+  DISPLAY_NUMBER_AFFIX_MAX_BYTES,
   DISPLAY_TEXT_MAX_BYTES,
   DISPLAY_TEXT_BUFFER_BYTES,
   DISPLAY_TEXT_ELLIPSIS,
@@ -227,7 +228,9 @@ describe('normalizeNumberFormat', () => {
 
   it('bounds prefix and suffix', () => {
     const f = normalizeNumberFormat({ prefix: 'X'.repeat(50) })
-    expect(utf8ByteLength(f.prefix)).toBeLessThanOrEqual(8)
+    // The inspector's own limit, so what is typed is what is drawn.
+    expect(utf8ByteLength(f.prefix)).toBeLessThanOrEqual(DISPLAY_NUMBER_AFFIX_MAX_BYTES)
+    expect(utf8ByteLength(f.prefix)).toBeGreaterThan(8)
   })
 })
 

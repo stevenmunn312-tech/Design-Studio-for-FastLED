@@ -3,7 +3,7 @@ import {
   LED_OUTPUT_GAMMA_DEFAULT, LED_OUTPUT_GAMMA_OFF, applyLedOutputRuntime, ledOutputGamma, ledOutputGammaFloor,
 } from '../ledOutputRuntime'
 import {
-  ledOutputGammaExpr, ledOutputGammaPixelCpp, ledOutputRuntimeCpp,
+  ledOutputGammaExpr, ledOutputGammaPixelCpp, ledOutputRuntimeCpp, withOutputGammaTables,
 } from '../../../codegen/output/ledOutputRuntimeCpp'
 import { gammaVideoTable } from '../../../nodes/composite/gamma'
 import { evaluateGraphFull } from '../../graphEvaluator'
@@ -242,5 +242,29 @@ describe('the sketches', () => {
       expect(gamma).toBeLessThan(loop.indexOf('nscale8_video(_outLevel_player)'))
       expect(loop.indexOf('nscale8_video(_outLevel_player)')).toBeLessThan(loop.indexOf('FastLED.show();'))
     })
+  })
+})
+
+describe('the gamma table', () => {
+  it('follows every leading include, so fbuild prototypes land after the LVGL types', () => {
+    // fbuild puts a sketch's prototypes above its first declaration. A table
+    // straight after FastLED.h put `lv_event_t` prototypes above lvgl.h.
+    const sketch = [
+      '#include <FastLED.h>',
+      '#include <lvgl.h>',
+      '#if defined(FLS_LVGL_POOL_FROM_HEAP)',
+      '#include <esp_heap_caps.h>',
+      '#endif',
+      '#include <SPI.h>',
+      '',
+      '// A forward declaration.',
+      'struct CustomDisplayWidgetRuntime;',
+      'void loop() { leds[0].r = _outGamma_220[_r]; }',
+    ].join('\n')
+    const lines = withOutputGammaTables(sketch).split('\n')
+    const table = lines.findIndex((line) => line.startsWith('const uint8_t _outGamma_220[256]'))
+    expect(table).toBeGreaterThan(lines.indexOf('#include <SPI.h>'))
+    expect(table).toBeLessThan(lines.indexOf('struct CustomDisplayWidgetRuntime;'))
+    expect(lines.indexOf('#endif')).toBeLessThan(table)
   })
 })

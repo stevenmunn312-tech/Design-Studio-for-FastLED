@@ -64,6 +64,12 @@ export function resolveBoundWidgets(
     }
     const roles = Array.isArray(binding?.roles) && binding.roles.length > 0 ? binding.roles : ['value']
     for (const role of roles) bindings.push({ widgetId, role: String(role), expression })
+    // A Pattern Browser shows the pattern's place under its name ("2 of 5")
+    // where the build can say both; without them it shows the name alone.
+    if (field === DISPLAY_SELECTION_SOURCE_FIELD && expressions.patternIndex && expressions.patternCount) {
+      bindings.push({ widgetId, role: 'patternIndex', expression: expressions.patternIndex })
+      bindings.push({ widgetId, role: 'patternCount', expression: expressions.patternCount })
+    }
   }
   return { bindings, unresolved }
 }

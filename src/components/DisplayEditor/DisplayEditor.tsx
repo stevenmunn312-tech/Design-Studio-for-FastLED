@@ -45,6 +45,8 @@ import {
   displayWidgetsWithChildren,
   distributeDisplayWidgets,
   duplicateDisplayWidgets,
+  displayWidgetLimitMessage,
+  displayWidgetRoom,
   pasteDisplayWidgets,
   resizeDisplayDocument,
   removeDisplayWidgets,
@@ -117,6 +119,7 @@ import {
   displayWidgetClipStyle,
   displayWidgetThemeVariables as widgetThemeVariables,
 } from './displayPreviewStyles'
+import { customDisplayLvglPoolWarning } from '../../codegen/displays/customDisplayLvglPool'
 import styles from './DisplayEditor.module.css'
 
 type Gesture = {
@@ -354,6 +357,8 @@ export default function DisplayEditor() {
   // Text the graph supplies cannot be measured, so a round glass judges its box.
   const liveText = useMemo(() => (document ? displayLiveTextWidgets(document, panelInputHandles.split('\n')) : new Set<string>()), [document, panelInputHandles])
   const issues = useMemo(() => document ? displayLayoutIssues(document, 'touch-tft', densityLimits, roundGlass, liveText) : [], [document, densityLimits, roundGlass, liveText])
+  // The screen library's fixed pool, as this design alone would fill it.
+  const poolWarning = useMemo(() => document ? customDisplayLvglPoolWarning([document]) : null, [document])
   const issuesByWidget = useMemo(() => new Map(document?.widgets.map((widget) => (
     [widget.id, issuesForWidget(issues, widget.id)]
   )) ?? []), [document, issues])
@@ -416,7 +421,15 @@ export default function DisplayEditor() {
     setAnnouncement(selectionAnnouncement(document, next, issues))
   }
 
+  /** Whether there is room for `count` more widgets; says why not when there is not. */
+  const roomFor = (count: number) => {
+    if (count <= displayWidgetRoom(document)) return true
+    setAnnouncement(displayWidgetLimitMessage(document, count))
+    return false
+  }
+
   const add = (type: DisplayWidgetType) => {
+    if (!roomFor(1)) return
     const next = addDisplayWidget(document, type, currentScreenId)
     const widget = next.widgets.at(-1)!
     commit(next, widget.bounds
@@ -448,6 +461,7 @@ export default function DisplayEditor() {
     const type: DisplayWidgetType = TOGGLE_CONTROL_ICONS.has(iconName)
       ? 'Toggle'
       : 'Button'
+    if (!roomFor(1)) return
     const next = addDisplayWidget(document, type, currentScreenId)
     const widget = next.widgets.at(-1)!
     const label = CONTROL_LABELS[iconName] ?? iconName
@@ -519,6 +533,14 @@ export default function DisplayEditor() {
     if (!template) return
     const next = applyDisplayTemplate(document, id, controlThemeId, currentScreenId, roundGlass)
     const added = next.widgets.slice(document.widgets.length)
+    if (added.length === 0) {
+      // Refused for room: a template that fits this glass places at least one widget.
+      const room = displayWidgetRoom(document)
+      setAnnouncement(room === 0
+        ? `${template.label} template not inserted. ${displayWidgetLimitMessage(document, 1)}`
+        : `${template.label} template not inserted: it needs more widgets than the ${room} this design has room for.`)
+      return
+    }
     const placed = `${template.label} template inserted with ${added.length} widgets. ${validationAnnouncement(displayLayoutIssues(next, 'touch-tft', densityLimits, roundGlass, liveText))}`
     commit(next, placed)
     setSelectedIds(added.map((widget) => widget.id))
@@ -721,6 +743,7 @@ export default function DisplayEditor() {
 
   const pasteSelection = () => {
     // Onto the screen being drawn, wherever the copies came from.
+    if (displayWidgetClipboard.length === 0 || !roomFor(displayWidgetClipboard.length)) return
     const result = pasteDisplayWidgets(document, displayWidgetClipboard, document.gridSize, currentScreenId)
     if (result.widgetIds.length === 0) return
     commit(result.document, `${result.widgetIds.length} ${result.widgetIds.length === 1 ? 'widget' : 'widgets'} pasted.`)
@@ -868,6 +891,7 @@ export default function DisplayEditor() {
   }
 
   const duplicateScreen = () => {
+    if (!roomFor(onScreen.length)) return
     const result = duplicateDisplayScreen(document, currentScreenId)
     if (!result.screenId) return
     commit(result.document)
@@ -1060,7 +1084,9 @@ export default function DisplayEditor() {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
           event.preventDefault()
           event.stopPropagation()
-          const result = duplicateDisplayWidgets(document, withChildren(selectedIds))
+          const copies = withChildren(selectedIds)
+          if (!roomFor(copies.length)) return
+          const result = duplicateDisplayWidgets(document, copies)
           commit(result.document, `${selectedIds.length} ${selectedIds.length === 1 ? 'widget' : 'widgets'} duplicated.`)
           setSelectedIds(result.widgetIds)
           return
@@ -1221,6 +1247,7 @@ export default function DisplayEditor() {
             )}
             <h2>Widgets</h2>
             <p>Place readouts and controls on the touch screen.</p>
+            {displayWidgetRoom(document) === 0 && <p className={styles.hint}>{displayWidgetLimitMessage(document, 1)}</p>}
             <div className={styles.paletteList}>
               {Object.values(DISPLAY_WIDGET_LIBRARY).map((definition) => {
                 const glyph = displayAsset(displayWidgetGlyphId(definition.type))
@@ -1654,6 +1681,7 @@ export default function DisplayEditor() {
               </label>
             </>
           )}
+          {poolWarning && <p className={styles.hint}>{poolWarning}</p>}
           {issues.length > 0 && (
             <div className={styles.issues} role="group" aria-label="Layout issues">
               <strong>{issues.length} layout {issues.length === 1 ? 'issue' : 'issues'}</strong>
