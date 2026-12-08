@@ -1578,6 +1578,54 @@ describe('BuildDiagramWorkspace', () => {
     })
   })
 
+  it('draws one 0.1 µF bypass capacitor per shifter chip, under the chip and across +5V and GND', () => {
+    useGraphStore.setState({
+      nodes: [4, 5, 6, 7, 8].map((pin, index) => matrixNode(pin, 4, 4, `out-${index + 1}`)) as never[],
+    })
+    selectDevKit()
+    const { container } = render(<BuildDiagramWorkspace />)
+    const diagram = container.querySelector('svg[data-build-export="current-view"]')
+
+    const bypasses = Array.from(diagram?.querySelectorAll('[data-level-shifter-bypass]') ?? [])
+    expect(bypasses.map((bypass) => bypass.getAttribute('data-level-shifter-bypass'))).toEqual(['1', '2'])
+    bypasses.forEach((bypass, chipIndex) => {
+      const chip = chipIndex + 1
+      expect(bypass.querySelectorAll('[data-bypass-plate]')).toHaveLength(2)
+      expect(bypass.querySelector(`[data-net-stub-for="level-shifter-${chip}-bypass-vcc"]`)?.getAttribute('data-net-stub')).toBe('v5')
+      expect(bypass.querySelector(`[data-net-stub-for="level-shifter-${chip}-bypass-ground"]`)?.getAttribute('data-net-stub')).toBe('gnd')
+      expect(bypass.textContent).toContain('0.1 µF')
+      expect(bypass.querySelector('title')?.textContent).toContain('pins 14 VCC and 7 GND')
+      // Between the chip's two pin columns (465 and 577) and below its last
+      // pin row, above the first detour lane that wraps under the chip.
+      const plate = bypass.querySelector('[data-bypass-plate]')!
+      const y = Number(plate.getAttribute('y1'))
+      const ground = Number(diagram?.querySelector(`[data-net-stub-for="level-shifter-${chip}-ground"]`)?.getAttribute('data-net-stub-y'))
+      expect(Number(plate.getAttribute('x1'))).toBeGreaterThan(465)
+      expect(Number(plate.getAttribute('x1'))).toBeLessThan(577)
+      expect(y).toBeGreaterThan(ground + 20)
+    })
+
+    // A print copies the same sheet, so every chip's bypass prints too.
+    fireEvent(window, new Event('beforeprint'))
+    const printed = Array.from(document.body.querySelectorAll('[data-build-print-document] [data-level-shifter-bypass]'))
+    expect(new Set(printed.map((bypass) => bypass.getAttribute('data-level-shifter-bypass')))).toEqual(new Set(['1', '2']))
+    fireEvent(window, new Event('afterprint'))
+  })
+
+  it('gives each lane of a split LED output its own resistor and shifter channel on the sheet', () => {
+    useGraphStore.setState({
+      nodes: [matrixNode(4, 16, 20, 'out', { form: 'matrix', dataLanes: 5, lanePins: [5, 6, 7, 15] })] as never[],
+    })
+    selectDevKit()
+    const { container } = render(<BuildDiagramWorkspace />)
+    const diagram = container.querySelector('svg[data-build-export="current-view"]')
+
+    expect(diagram?.querySelectorAll('[data-data-resistor-for]')).toHaveLength(5)
+    expect(diagram?.querySelectorAll('[data-component-render="sn74ahct125n-dip14"]')).toHaveLength(2)
+    expect(diagram?.querySelector('[data-wire="output:out:lane5-level-shifter-input"]')?.getAttribute('d')).toMatch(/H465$/)
+    expect(diagram?.querySelectorAll('[data-level-shifter-bypass]')).toHaveLength(2)
+  })
+
   it('supports zoom and isolation without changing generated wiring data', () => {
     selectDevKit()
     const { container, getByRole, getByText, queryByText } = render(<BuildDiagramWorkspace />)

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { appendSafetyBand, inlineSvgImages } from '../svgExport'
+import { appendSafetyBand, inlineSvgComputedStyles, inlineSvgImages } from '../svgExport'
 
 describe('inlineSvgImages', () => {
   afterEach(() => vi.restoreAllMocks())
@@ -67,5 +67,49 @@ describe('appendSafetyBand', () => {
     const spans = Array.from(svg.querySelectorAll('tspan'))
     expect(spans.length).toBeGreaterThan(1)
     for (const span of spans) expect((span.textContent ?? '').length * 13 * 0.55).toBeLessThanOrEqual(300 - 24)
+  })
+})
+
+describe('inlineSvgComputedStyles', () => {
+  const SVG = 'http://www.w3.org/2000/svg'
+  const styleOf = (values: Record<string, string>) => ({ getPropertyValue: (name: string) => values[name] ?? '' })
+
+  it('writes class-driven stroke, fill and font onto the clone, once per change', () => {
+    const svg = document.createElementNS(SVG, 'svg')
+    const wire = document.createElementNS(SVG, 'path')
+    wire.setAttribute('class', 'powerWire')
+    const label = document.createElementNS(SVG, 'text')
+    label.setAttribute('class', 'caption')
+    svg.append(wire, label)
+    const styles = new Map<Element, Record<string, string>>([
+      [svg, { fill: 'rgb(0, 0, 0)', stroke: 'none', 'font-family': 'Inter', 'font-size': '16px', opacity: '1', display: 'block' }],
+      // A CSS-module wire: no fill, a red stroke. Without it the file drew a black polygon.
+      [wire, { fill: 'none', stroke: 'rgb(216, 73, 56)', 'stroke-width': '6px', 'font-family': 'Inter', 'font-size': '16px', opacity: '0.36', display: 'inline' }],
+      [label, { fill: 'rgb(0, 0, 0)', stroke: 'none', 'font-family': 'Inter', 'font-size': '11px', 'font-weight': '700', opacity: '1', display: 'inline' }],
+    ])
+    const clone = svg.cloneNode(true) as SVGSVGElement
+
+    inlineSvgComputedStyles(svg, clone, (element) => styleOf(styles.get(element) ?? {}))
+
+    const inline = (element: Element) => Object.fromEntries((element.getAttribute('style') ?? '')
+      .split(';').filter(Boolean).map((part) => part.split(':').map((side) => side.trim())))
+    const read = (element: Element) => ({ getPropertyValue: (name: string) => inline(element)[name] ?? '' })
+    const [cloneWire, cloneLabel] = Array.from(clone.children).map(read)
+    const cloneRoot = read(clone)
+    // The root carries every inherited value: nothing outside the file supplies it.
+    expect(cloneRoot.getPropertyValue('font-family')).toBe('Inter')
+    expect(cloneRoot.getPropertyValue('fill')).toBe('rgb(0, 0, 0)')
+    expect(cloneRoot.getPropertyValue('opacity')).toBe('')
+    expect(cloneWire.getPropertyValue('fill')).toBe('none')
+    expect(cloneWire.getPropertyValue('stroke')).toBe('rgb(216, 73, 56)')
+    expect(cloneWire.getPropertyValue('stroke-width')).toBe('6px')
+    expect(cloneWire.getPropertyValue('opacity')).toBe('0.36')
+    // Same as the parent: inherited, so not repeated.
+    expect(cloneWire.getPropertyValue('font-family')).toBe('')
+    expect(cloneLabel.getPropertyValue('font-size')).toBe('11px')
+    expect(cloneLabel.getPropertyValue('font-weight')).toBe('700')
+    expect(cloneLabel.getPropertyValue('fill')).toBe('')
+    // The source in the app is left alone.
+    expect(wire.getAttribute('style')).toBeNull()
   })
 })

@@ -1,4 +1,5 @@
 import type { HardwareManifest, HardwareManifestItem } from '../hardwareManifest'
+import { formatCurrentMa } from './powerFormat'
 import { partById, type PartBatteryModuleSpec } from '../parts/partCatalogue'
 import {
   batteryCellSpec,
@@ -80,7 +81,7 @@ function issue(id: string, severity: 'blocking' | 'warning', title: string, deta
 }
 
 function formatCurrent(valueMa: number): string {
-  return valueMa >= 1000 ? `${Number((valueMa / 1000).toFixed(2))} A` : `${Math.round(valueMa)} mA`
+  return formatCurrentMa(valueMa)
 }
 
 export function planBattery(

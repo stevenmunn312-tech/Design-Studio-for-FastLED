@@ -1078,12 +1078,34 @@ describe('validateGraph', () => {
 
     it('does not flag a pin merely because the allowlist omits it', () => {
       // An allowlist is not exhaustive, so absence is not evidence against a
-      // pin. Only an explicit reservation is an error.
+      // pin. The DevKitC-1 brings GPIO48 out to a header pin its review does
+      // not list, and the Build Diagram draws it there.
       const { errors } = findExactBoardPinIssues([
-        node('board', 'Board', { profileId: 'seeed-xiao-esp32s3' }),
-        node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 21 }),
+        node('board', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }),
+        node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 48 }),
       ])
       expect(errors).toEqual([])
+    })
+
+    it('warns about a chip pin the board pin map shows no pad for, as the Build Diagram does', () => {
+      // GPIO21 is the XIAO ESP32S3's own user LED: neither its pin review nor
+      // its pin map has a pad for it, so the diagram says NOT ON BOARD. Only a
+      // warning: several boards' maps still miss real pins, so the map may be
+      // what is wrong. The saved pin is reported, not moved.
+      const nodes = [
+        node('board', 'Board', { profileId: 'seeed-xiao-esp32s3' }),
+        node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 21 }),
+      ]
+      const { errors, warnings } = findExactBoardPinIssues(nodes)
+      expect(errors).toEqual([])
+      expect(warnings).toEqual([expect.stringMatching(/pin 21, which the Seeed Studio XIAO ESP32S3 pin map does not show as a header pin or pad/)])
+      expect((nodes[1].data.properties as { dataPin: number }).dataPin).toBe(21)
+      // The chip-level check leaves it to the board's own words: no error there.
+      expect(findBoardCompatibilityErrors(nodes, 'esp32:esp32:esp32s3')
+        .filter((e) => e.includes('pin 21'))).toHaveLength(0)
+      const diagnostic = buildGraphDiagnostics(nodes, [], { selectedFqbn: 'esp32:esp32:esp32s3' })
+        .find((d) => d.id.startsWith('board-exact-warning') && d.message.includes('pin 21'))
+      expect(diagnostic).toMatchObject({ category: 'pins', nodeIds: ['out'], propertyKey: 'dataPin' })
     })
 
     it('surfaces in the live diagnostics and in deploy validation alike', () => {

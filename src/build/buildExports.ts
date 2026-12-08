@@ -8,6 +8,7 @@ import { levelShifterChipTies } from './parts/manifest/levelShifterBlock'
 import { planSourceLabel, planSourceVoltageLabel } from './power/planSource'
 import { standardFuseRatingFor } from './power/electricalRules'
 import { buttonLampLoads } from './power/buttonLampPlan'
+import { formatCurrentMa, formatVolts } from './power/powerFormat'
 import { chargerUsesCellPads, protectionPads } from '../state/peripherals/battery'
 import { levelShifterSpec } from '../state/peripherals/levelShifter'
 import { conductorCountWord, conductorPhrase } from '../state/peripherals/pixelDataExtender'
@@ -42,10 +43,6 @@ function csvCell(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
-function formatAmps(valueMa: number): string {
-  return `${Number((valueMa / 1000).toFixed(valueMa % 1000 === 0 ? 0 : 1))} A`
-}
-
 function supplyNumber(supplyId: string): string {
   return supplyId.replace('supply-', '')
 }
@@ -56,6 +53,10 @@ function supplyLabelFor(plan: ElectricalPlanSummary, supplyId: string): string {
     ? `${supply.converter.label} zone ${supplyNumber(supplyId)}`
     : `${supply?.voltage ?? 5} V PSU ${supplyNumber(supplyId)}`
 }
+
+/** The supply bypass every level-shifter chip gets, in the exports' ASCII spelling. */
+export const LEVEL_SHIFTER_BYPASS_NAME = '0.1 uF bypass capacitor'
+const LEVEL_SHIFTER_BYPASS_SPEC = '0.1 uF (100 nF) ceramic, X7R, 10 V or higher'
 
 /** A capacitor as the exports spell it: ASCII "uF", for a CSV opened anywhere. */
 function capacitorText(volts: number): string {
@@ -250,7 +251,7 @@ export function buildConnectionRows(
   const battery = plan.battery
   if (battery && items.some((item) => item.id === battery.packItemId)) {
     const packLabel = items.find((item) => item.id === battery.packItemId)?.title ?? 'Battery pack'
-    const mainFuse = `Battery ${battery.mainFuse.ratingMa ? formatAmps(battery.mainFuse.ratingMa) : 'rated'} main fuse`
+    const mainFuse = `Battery ${battery.mainFuse.ratingMa ? formatCurrentMa(battery.mainFuse.ratingMa) : 'rated'} main fuse`
     const protection = battery.protection
     const outputTerminals = battery.output && protection && battery.output.itemId === protection.itemId
       ? battery.output.spec.output?.terminals ?? []
@@ -278,7 +279,7 @@ export function buildConnectionRows(
       }
       if (spec.charger && !chargerUsesCellPads(module.itemId, protection?.itemId, spec.charger.batteryTerminals, pads)) {
         const chargerFuseRatingMa = standardFuseRatingFor(spec.charger.maxChargeMa)
-        const chargerFuse = `${module.label} ${chargerFuseRatingMa ? formatAmps(chargerFuseRatingMa) : 'rated'} charger branch fuse`
+        const chargerFuse = `${module.label} ${chargerFuseRatingMa ? formatCurrentMa(chargerFuseRatingMa) : 'rated'} charger branch fuse`
         const cellNegative = pads?.cellNegative ?? 'B-'
         rows.push({ from: '+BATT bus', fromTerminal: '+BATT', to: chargerFuse, toTerminal: 'Input', purpose: 'DC-rated charger branch protection' })
         rows.push({ from: chargerFuse, fromTerminal: 'Output', to: module.label, toTerminal: spec.charger.batteryTerminals[0], purpose: 'Protected charge positive' })
@@ -293,7 +294,7 @@ export function buildConnectionRows(
   if (supply && items.some((item) => item.id === supply.itemId)) {
     const source = planSourceLabel(supply.source)
     const terminals = converterTerminals(supply.terminals)
-    const fuse = `${supply.label} ${supply.inputFuse.ratingMa ? formatAmps(supply.inputFuse.ratingMa) : 'rated'} input fuse`
+    const fuse = `${supply.label} ${supply.inputFuse.ratingMa ? formatCurrentMa(supply.inputFuse.ratingMa) : 'rated'} input fuse`
     const wire = supply.inputConductor ? `AWG ${supply.inputConductor.awg} copper` : 'rated copper'
     // On a 12 V LED build the buck shares the LED supply: it is tapped at that
     // supply's terminals, ahead of the LED main fuse, through its own fuse.
@@ -428,7 +429,7 @@ export function buildConnectionRows(
       rows.push({
         from: `${item.title} ${extenderLabel} RX`, fromTerminal: 'DATA', to: item.title, toTerminal: 'DIN',
         purpose: outputPlan?.operatingCurrentCapMa != null
-          ? `Recovered 5 V pixel data; configured FastLED current limit ${outputPlan.operatingCurrentCapMa} mA`
+          ? `Recovered 5 V pixel data; configured FastLED current limit ${formatCurrentMa(outputPlan.operatingCurrentCapMa)}`
           : 'Recovered 5 V pixel data',
       })
     } else {
@@ -438,7 +439,7 @@ export function buildConnectionRows(
         to: item.title,
         toTerminal: 'DIN',
         purpose: outputPlan?.operatingCurrentCapMa != null
-          ? `Series-protected LED data; configured FastLED current limit ${outputPlan.operatingCurrentCapMa} mA`
+          ? `Series-protected LED data; configured FastLED current limit ${formatCurrentMa(outputPlan.operatingCurrentCapMa)}`
           : 'Series-protected LED data',
       })
     }
@@ -454,6 +455,10 @@ export function buildConnectionRows(
     for (let chip = 1; shifterSpec && chip <= Math.ceil(outputs.length / shifterSpec.channels); chip += 1) {
       rows.push({ from: logicPower.from, fromTerminal: logicPower.terminal, to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.vccPad, purpose: `Level-shifter power${logicPower.purpose}` })
       rows.push({ from: 'Common ground bus', fromTerminal: 'GND', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.gndPad, purpose: 'Level-shifter ground' })
+      // Every logic chip's datasheet asks for a bypass capacitor at its supply pins.
+      const bypass = `${shifterSpec.device} level shifter ${chip} ${LEVEL_SHIFTER_BYPASS_NAME}`
+      rows.push({ from: `${shifterSpec.device} level shifter ${chip}`, fromTerminal: shifterSpec.vccPad, to: bypass, toTerminal: '1', purpose: 'Bypass capacitor across the chip supply; leads as short as possible' })
+      rows.push({ from: `${shifterSpec.device} level shifter ${chip}`, fromTerminal: shifterSpec.gndPad, to: bypass, toTerminal: '2', purpose: 'Bypass capacitor return' })
       const usedChannels = Math.min(shifterSpec.channels, outputs.length - ((chip - 1) * shifterSpec.channels))
       const ties = levelShifterChipTies(shifterSpec, usedChannels)
       for (const pad of ties.high) {
@@ -473,13 +478,13 @@ export function buildConnectionRows(
     if (supplyInjections.length === 0) continue
     const supplyLabel = supplyLabelFor(plan, supply.id)
     const distribution = `${supplyLabel} fuse-block distribution`
-    const mainFuse = `${supplyLabel} ${supply.trunk.mainFuse.ratingMa ? formatAmps(supply.trunk.mainFuse.ratingMa) : 'rated'} main fuse`
+    const mainFuse = `${supplyLabel} ${supply.trunk.mainFuse.ratingMa ? formatCurrentMa(supply.trunk.mainFuse.ratingMa) : 'rated'} main fuse`
     const trunkWire = supply.trunk.conductor ? `AWG ${supply.trunk.conductor.awg}` : 'rated'
     if (supply.converter) {
       const converter = supply.converter
       const source = planSourceLabel(converter.source)
       const terminals = converterTerminals(converter.terminals)
-      const inputFuse = `${supplyLabel} ${converter.inputFuse.ratingMa ? formatAmps(converter.inputFuse.ratingMa) : 'rated'} input fuse`
+      const inputFuse = `${supplyLabel} ${converter.inputFuse.ratingMa ? formatCurrentMa(converter.inputFuse.ratingMa) : 'rated'} input fuse`
       const inputWire = converter.inputConductor ? `AWG ${converter.inputConductor.awg}` : 'rated'
       if (!converter.integrated) {
         rows.push({ from: source, fromTerminal: converter.source.kind === 'battery' ? '+BATT' : '+', to: inputFuse, toTerminal: 'Input', purpose: `Converter input positive, fused at the source; ${inputWire} copper` })
@@ -497,9 +502,9 @@ export function buildConnectionRows(
     }
     for (const injection of supplyInjections) {
       const destination = `${injection.outputTitle} ${injection.role} injection @ ${injectionLocation(injection)}`
-      const fuse = `${destination} ${injection.fuse.ratingMa ?? 'rated'} mA branch fuse`
+      const fuse = `${destination} ${injection.fuse.ratingMa ? formatCurrentMa(injection.fuse.ratingMa) : 'rated'} branch fuse`
       const capacitor = `${destination} ${capacitorText(supply.voltage).replace(',', '')} electrolytic capacitor`
-      rows.push({ from: distribution, fromTerminal: `${rail} bus`, to: fuse, toTerminal: 'Input', purpose: `${injection.designCurrentMa} mA protected branch` })
+      rows.push({ from: distribution, fromTerminal: `${rail} bus`, to: fuse, toTerminal: 'Input', purpose: `${formatCurrentMa(injection.designCurrentMa)} protected branch` })
       rows.push({ from: fuse, fromTerminal: 'Output', to: capacitor, toTerminal: '+', purpose: 'Fused capacitor positive' })
       rows.push({ from: distribution, fromTerminal: 'Common negative bus', to: capacitor, toTerminal: '-', purpose: 'Capacitor negative and branch return' })
       rows.push({ from: capacitor, fromTerminal: '+', to: destination, toTerminal: rail, purpose: `Power injection via ${injection.conductor ? `AWG ${injection.conductor.awg}` : 'rated'} copper pair` })
@@ -512,6 +517,16 @@ export function buildConnectionRows(
     rows.push({ from: supplyLabelFor(plan, String(supplyId)), fromTerminal: converter ? converterTerminals(converter.terminals).outputNegative : 'GND', to: 'Common ground bus', toTerminal: 'GND', purpose: 'Shared data-reference ground; keep each zone\'s positive rail isolated' })
   }
   return rows
+}
+
+/**
+ * Physical parts one manifest item stands for. Most items are one part; a
+ * Button Bank is one node for every button row, each a switch to buy. A Stereo
+ * VU Meter is already two items, one per rail.
+ */
+export function bomUnitCount(item: HardwareManifestItem): number {
+  const buttons = Number(item.facts.buttonCount)
+  return Number.isInteger(buttons) && buttons > 0 ? buttons : 1
 }
 
 export function buildBomRows(
@@ -531,9 +546,9 @@ export function buildBomRows(
     if (item.kind === 'power-converter' && item.facts.role === 'led-rail') continue
     const outputPlan = outputPlanByItemId.get(item.id)
     const limit = outputPlan?.operatingCurrentCapMa != null
-      ? `; configured FastLED current limit ${formatAmps(outputPlan.operatingCurrentCapMa)}; uncapped full-white ceiling ${formatAmps(outputPlan.designCurrentMa)}`
+      ? `; configured FastLED current limit ${formatCurrentMa(outputPlan.operatingCurrentCapMa)}; uncapped full-white ceiling ${formatCurrentMa(outputPlan.designCurrentMa)}`
       : ''
-    rows.push({ quantity: '1', item: item.title, specification: `${item.subtitle}${limit}`, status: 'configured' })
+    rows.push({ quantity: String(bomUnitCount(item)), item: item.title, specification: `${item.subtitle}${limit}`, status: 'configured' })
   }
   rows.push(...mainsBomRows(items, plan))
   for (const { item, feed, count } of buttonLampLoads(items)) {
@@ -543,7 +558,7 @@ export function buildBomRows(
   if (plan.battery && items.some((item) => item.id === plan.battery!.packItemId)) {
     const battery = plan.battery
     rows.push({ quantity: String(battery.pack.cellCount), item: battery.pack.label, specification: `${battery.pack.series}S${battery.pack.parallel}P matched pack; ${battery.pack.nominalV} V nominal, ${battery.pack.capacityAh} Ah, ${battery.pack.energyWh} Wh`, status: 'configured' })
-    rows.push({ quantity: '1', item: 'Battery main fuse and insulated holder', specification: battery.mainFuse.ratingMa && battery.mainFuseClass ? `${formatAmps(battery.mainFuse.ratingMa)} ${battery.mainFuseClass.label}, ${battery.mainFuseClass.maximumVoltageV} V DC / ${battery.mainFuseClass.interruptRatingA} A interrupting minimum; limited by ${battery.limitedBy}` : battery.mainFuse.unresolvedReason ?? 'Unresolved battery fuse class or rating', status: battery.mainFuse.ratingMa && battery.mainFuseClass ? 'calculated' : 'unresolved' })
+    rows.push({ quantity: '1', item: 'Battery main fuse and insulated holder', specification: battery.mainFuse.ratingMa && battery.mainFuseClass ? `${formatCurrentMa(battery.mainFuse.ratingMa)} ${battery.mainFuseClass.label}, ${battery.mainFuseClass.maximumVoltageV} V DC / ${battery.mainFuseClass.interruptRatingA} A interrupting minimum; limited by ${battery.limitedBy}` : battery.mainFuse.unresolvedReason ?? 'Unresolved battery fuse class or rating', status: battery.mainFuse.ratingMa && battery.mainFuseClass ? 'calculated' : 'unresolved' })
     const bomPads = battery.protection?.spec.protection
       ? protectionPads(
         battery.protection.spec.protection.powerTerminals,
@@ -559,7 +574,7 @@ export function buildBomRows(
       const onCellPads = chargerUsesCellPads(battery.charger.itemId, battery.protection?.itemId, chargeSpec.batteryTerminals, bomPads)
       if (!onCellPads) {
         const chargerFuseRatingMa = standardFuseRatingFor(chargeSpec.maxChargeMa)
-        rows.push({ quantity: '1', item: 'Charger branch fuse and holder', specification: chargerFuseRatingMa ? `${formatAmps(chargerFuseRatingMa)} DC-rated for ${formatAmps(chargeSpec.maxChargeMa)} maximum charge current at 75% loading` : `Unresolved for ${formatAmps(chargeSpec.maxChargeMa)} maximum charge current`, status: chargerFuseRatingMa ? 'calculated' : 'unresolved' })
+        rows.push({ quantity: '1', item: 'Charger branch fuse and holder', specification: chargerFuseRatingMa ? `${formatCurrentMa(chargerFuseRatingMa)} DC-rated for ${formatCurrentMa(chargeSpec.maxChargeMa)} maximum charge current at 75% loading` : `Unresolved for ${formatCurrentMa(chargeSpec.maxChargeMa)} maximum charge current`, status: chargerFuseRatingMa ? 'calculated' : 'unresolved' })
         rows.push({ quantity: '2 runs', item: 'Charger branch conductors', specification: `From +BATT and ${protectedNegativeName}; never from ${cellNegativeName}`, status: 'calculated' })
       }
       if (chargeSpec.inputProtocols.includes('USB-C')) rows.push({ quantity: '1', item: 'USB-C PD charger and cable', specification: `${chargeSpec.inputMaxW} W minimum${chargeSpec.inputMaxW >= 100 ? '; 5 A e-marked cable' : ''}`, status: 'configured' })
@@ -572,7 +587,7 @@ export function buildBomRows(
       quantity: '1',
       item: `${supply.label} input fuse and inline holder`,
       specification: supply.inputFuse.ratingMa
-        ? `${formatAmps(supply.inputFuse.ratingMa)} DC-rated blade or glass fuse at the ${planSourceLabel(supply.source)}; carries the converter's full rated input of ${formatAmps(supply.inputCurrentMa)} at 75% loading`
+        ? `${formatCurrentMa(supply.inputFuse.ratingMa)} DC-rated blade or glass fuse at the ${planSourceLabel(supply.source)}; carries the converter's full rated input of ${formatCurrentMa(supply.inputCurrentMa)} at 75% loading`
         : supply.inputFuse.unresolvedReason ?? 'Unresolved input fuse rating',
       status: supply.inputFuse.ratingMa ? 'calculated' : 'unresolved',
     })
@@ -593,6 +608,12 @@ export function buildBomRows(
         quantity: String(Math.ceil(outputs.length / bomShifter.channels)),
         item: `${bomShifter.device} level shifter`,
         specification: `${bomShifter.supplyMinV}-${bomShifter.supplyMaxV} V supply, input high from ${bomShifter.inputHighMinV} V; one channel per LED data route`,
+        status: 'calculated',
+      })
+      rows.push({
+        quantity: String(Math.ceil(outputs.length / bomShifter.channels)),
+        item: `Level-shifter ${LEVEL_SHIFTER_BYPASS_NAME}`,
+        specification: `${LEVEL_SHIFTER_BYPASS_SPEC}; one across each ${bomShifter.device}'s ${bomShifter.vccPad} and ${bomShifter.gndPad} pins, as close to the chip as it fits`,
         status: 'calculated',
       })
     }
@@ -622,25 +643,25 @@ export function buildBomRows(
       rows.push({
         quantity: '1',
         item: `Recommended ${plan.totals.source.voltage} V DC source`,
-        specification: `${formatAmps(plan.totals.source.recommendedCurrentMa)}, ${plan.totals.source.recommendedWattage} W continuous for the converter inputs${plan.controllerSupply ? ' and controller converter' : ''}`,
+        specification: `${formatCurrentMa(plan.totals.source.recommendedCurrentMa)}, ${plan.totals.source.recommendedWattage} W continuous for the converter inputs${plan.controllerSupply ? ' and controller converter' : ''}`,
         status: 'calculated',
       })
     }
     for (const supply of supplies) {
-      const sizingBasis = `derived from the ${formatAmps(supply.designCurrentMa)} full-white load with ${plan.totals.headroomPercent}% target headroom; a FastLED current limit does not reduce it`
+      const sizingBasis = `derived from the ${formatCurrentMa(supply.designCurrentMa)} full-white load with ${plan.totals.headroomPercent}% target headroom; a FastLED current limit does not reduce it`
       if (supply.converter) {
         const converter = supply.converter
         if (!converter.integrated) rows.push({
           quantity: '1',
           item: converter.label,
-          specification: `${planSourceVoltageLabel(converter.source)} in, ${converter.outputVoltage} V out; ${formatAmps(converter.deratedCurrentMa)} continuous at 40 C (${formatAmps(converter.ratedCurrentMa)} nameplate); ${sizingBasis}`,
+          specification: `${planSourceVoltageLabel(converter.source)} in, ${converter.outputVoltage} V out; ${formatCurrentMa(converter.deratedCurrentMa)} continuous at 40 C (${formatCurrentMa(converter.ratedCurrentMa)} nameplate); ${sizingBasis}`,
           status: 'configured',
         })
         if (!converter.integrated) rows.push({
           quantity: '1',
           item: `${supplyLabelFor(plan, supply.id)} input fuse and holder`,
           specification: converter.inputFuse.ratingMa
-            ? `${formatAmps(converter.inputFuse.ratingMa)} DC-rated fuse at the ${converter.sourceVoltage} V source; planned converter input ${formatAmps(converter.inputCurrentMa)}`
+            ? `${formatCurrentMa(converter.inputFuse.ratingMa)} DC-rated fuse at the ${converter.sourceVoltage} V source; planned converter input ${formatCurrentMa(converter.inputCurrentMa)}`
             : converter.inputFuse.unresolvedReason ?? 'Unresolved converter input fuse rating',
           status: converter.inputFuse.ratingMa ? 'calculated' : 'unresolved',
         })
@@ -654,9 +675,9 @@ export function buildBomRows(
         })
       } else {
         const controllerShare = supply.controllerInputMa
-          ? `; includes the controller converter's ${formatAmps(supply.controllerInputMa)} rated input`
+          ? `; includes the controller converter's ${formatCurrentMa(supply.controllerInputMa)} rated input`
           : ''
-        rows.push({ quantity: '1', item: `Recommended ${supply.voltage} V DC power supply ${supplyNumber(supply.id)}`, specification: `${supply.voltage} V, ${formatAmps(supply.recommendedCurrentMa)}, ${supply.recommendedWattage} W continuous; ${sizingBasis}${controllerShare}`, status: 'calculated' })
+        rows.push({ quantity: '1', item: `Recommended ${supply.voltage} V DC power supply ${supplyNumber(supply.id)}`, specification: `${supply.voltage} V, ${formatCurrentMa(supply.recommendedCurrentMa)}, ${supply.recommendedWattage} W continuous; ${sizingBasis}${controllerShare}`, status: 'calculated' })
       }
       const zone = supply.id.replace('supply-', '')
       const { mainFuse, conductor } = supply.trunk
@@ -664,7 +685,7 @@ export function buildBomRows(
         quantity: '1',
         item: `${supply.converter ? `Converter zone ${zone}` : `PSU ${zone}`} main fuse and holder`,
         specification: mainFuse.ratingMa
-          ? `${formatAmps(mainFuse.ratingMa)} DC-rated bolt-down fuse (MIDI/ANL class) in an insulated holder at the supply positive; carries ${formatAmps(supply.trunk.sizingCurrentMa)} at 75% loading`
+          ? `${formatCurrentMa(mainFuse.ratingMa)} DC-rated bolt-down fuse (MIDI/ANL class) in an insulated holder at the supply positive; carries ${formatCurrentMa(supply.trunk.sizingCurrentMa)} at 75% loading`
           : mainFuse.unresolvedReason ?? 'Unresolved main fuse rating',
         status: mainFuse.ratingMa ? 'calculated' : 'unresolved',
       })
@@ -672,7 +693,7 @@ export function buildBomRows(
         quantity: '2 runs',
         item: `${supply.converter ? `Converter zone ${zone}` : `PSU ${zone}`} trunk conductors (+ and -)`,
         specification: conductor
-          ? `AWG ${conductor.awg} / ${conductor.crossSectionMm2} mm2 ${conductor.material} minimum, ${supply.trunk.oneWayLengthMm} mm one-way, ring lugs rated for the cable; ${conductor.voltageDrop} V calculated drop`
+          ? `AWG ${conductor.awg} / ${conductor.crossSectionMm2} mm2 ${conductor.material} minimum, ${supply.trunk.oneWayLengthMm} mm one-way, ring lugs rated for the cable; ${formatVolts(conductor.voltageDrop)} calculated drop`
           : 'Unresolved trunk conductor size',
         status: conductor ? 'calculated' : 'unresolved',
       })
@@ -680,7 +701,8 @@ export function buildBomRows(
       for (const [blockIndex, block] of fuseBlockAllocations(feedCount).entries()) {
         rows.push({
           quantity: '1',
-          item: `${supply.id} fuse block ${blockIndex + 1}`,
+          // Named as the connection schedule names this supply's distribution.
+          item: `${supplyLabelFor(plan, supply.id)} fuse block ${blockIndex + 1}`,
           specification: `${block.circuitCount}-circuit fixed fuse block with common negative bus; ${block.assignedFeedCount} circuit${block.assignedFeedCount === 1 ? '' : 's'} used`,
           status: 'calculated',
         })
@@ -702,9 +724,9 @@ export function buildBomRows(
   for (const output of outputs) {
     for (const injection of output.injections) {
       const location = `${injection.role} @ ${injectionLocation(injection)}`
-      rows.push({ quantity: '1 run', item: `${output.title} ${location} feed conductor`, specification: injection.conductor ? `AWG ${injection.conductor.awg} / ${injection.conductor.crossSectionMm2} mm2 ${injection.conductor.material} minimum, ${injection.conductor.oneWayLengthMm} mm one-way, ${injection.conductor.voltageDrop} V calculated drop` : 'Unresolved conductor size', status: injection.conductor ? 'calculated' : 'unresolved' })
-      rows.push({ quantity: '1', item: `${output.title} ${location} connector`, specification: injection.connectorMinimumMa ? `${injection.connectorMinimumMa} mA minimum continuous rating` : 'Unresolved connector rating', status: injection.connectorMinimumMa ? 'calculated' : 'unresolved' })
-      rows.push({ quantity: '1', item: `${output.title} ${location} branch fuse`, specification: injection.fuse.ratingMa ? `${injection.fuse.ratingMa} mA` : injection.fuse.unresolvedReason ?? 'Unresolved fuse rating', status: injection.fuse.ratingMa ? 'calculated' : 'unresolved' })
+      rows.push({ quantity: '1 run', item: `${output.title} ${location} feed conductor`, specification: injection.conductor ? `AWG ${injection.conductor.awg} / ${injection.conductor.crossSectionMm2} mm2 ${injection.conductor.material} minimum, ${injection.conductor.oneWayLengthMm} mm one-way, ${formatVolts(injection.conductor.voltageDrop)} calculated drop` : 'Unresolved conductor size', status: injection.conductor ? 'calculated' : 'unresolved' })
+      rows.push({ quantity: '1', item: `${output.title} ${location} connector`, specification: injection.connectorMinimumMa ? `${formatCurrentMa(injection.connectorMinimumMa)} minimum continuous rating` : 'Unresolved connector rating', status: injection.connectorMinimumMa ? 'calculated' : 'unresolved' })
+      rows.push({ quantity: '1', item: `${output.title} ${location} branch fuse`, specification: injection.fuse.ratingMa ? formatCurrentMa(injection.fuse.ratingMa) : injection.fuse.unresolvedReason ?? 'Unresolved fuse rating', status: injection.fuse.ratingMa ? 'calculated' : 'unresolved' })
     }
   }
   return rows

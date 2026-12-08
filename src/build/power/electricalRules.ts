@@ -1,3 +1,4 @@
+import { formatCurrentMa } from './powerFormat'
 import type { BuildConductorMaterial } from '../buildProfile'
 
 export const ELECTRICAL_RULESET_VERSION = 'build-rules-2026.11.18-v10'
@@ -200,7 +201,7 @@ export function recommendFuse(
     return {
       minimumLoadRatingMa,
       maximumProtectiveRatingMa,
-      unresolvedReason: `No standard fuse rating fits between the ${minimumLoadRatingMa} mA continuous-load minimum and ${maximumProtectiveRatingMa} mA protected-path limit.`,
+      unresolvedReason: `No standard fuse rating fits between the ${formatCurrentMa(minimumLoadRatingMa)} continuous-load minimum and ${formatCurrentMa(maximumProtectiveRatingMa)} protected-path limit.`,
     }
   }
   return { ratingMa, minimumLoadRatingMa, maximumProtectiveRatingMa }

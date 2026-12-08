@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { panOffsetForPointerZoom } from '../viewportZoom'
+import { clampDiagramZoom, DIAGRAM_MIN_ZOOM, panOffsetForPointerZoom, stepDiagramZoom } from '../viewportZoom'
 
 describe('Build Diagram pointer-focused zoom', () => {
   it('keeps the diagram coordinate under the pointer fixed across zoom levels', () => {
@@ -37,5 +37,26 @@ describe('Build Diagram pointer-focused zoom', () => {
       pointerOffset: 100,
       contentOrigin: 18,
     }, 1, 0.55)).toBeCloseTo(36.9)
+  })
+})
+
+describe('stepDiagramZoom', () => {
+  it('zooms out from a large build fitted below the old 0.55 floor, never in', () => {
+    // A 16-output sheet fits at 0.2: the first Zoom out once jumped to 0.55.
+    expect(stepDiagramZoom(0.2, 'out')).toBe(0.2)
+    expect(stepDiagramZoom(0.3, 'out')).toBeCloseTo(0.2)
+    expect(stepDiagramZoom(0.31, 'out')).toBeLessThan(0.31)
+  })
+
+  it('is monotonic across the whole range', () => {
+    for (let zoom = DIAGRAM_MIN_ZOOM; zoom <= 2.8; zoom = Number((zoom + 0.01).toFixed(2))) {
+      expect(stepDiagramZoom(zoom, 'out')).toBeLessThanOrEqual(zoom)
+      expect(stepDiagramZoom(zoom, 'in')).toBeGreaterThanOrEqual(zoom)
+    }
+  })
+
+  it('lets the controls reach the level fit chooses', () => {
+    expect(clampDiagramZoom(0.2)).toBe(0.2)
+    expect(clampDiagramZoom(0.05)).toBe(DIAGRAM_MIN_ZOOM)
   })
 })

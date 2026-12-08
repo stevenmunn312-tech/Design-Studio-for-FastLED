@@ -732,9 +732,13 @@
   color: var(--text-primary);
 }
 
+/* One block per breakpoint, and the docked rule always after the plain one:
+   a second 1280px block further down once re-declared the two-column grid
+   after `.workspaceDocked`, at the same specificity, so a docked diagram
+   collapsed into a 300px column at 1280px. */
 @media (max-width: 1280px) {
   .workspace {
-    grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
   }
 
   .workspaceDocked {
@@ -1105,6 +1109,13 @@
   stroke-linecap: round;
 }
 
+/* A level shifter's 0.1 µF bypass capacitor: two plates between its +5V and GND leads. */
+.bypassCapacitorPlate {
+  fill: none;
+  stroke: var(--paint-171b1d);
+  stroke-width: 3.5;
+}
+
 .railStubLead3v3 {
   fill: none;
   stroke: var(--paint-d9631f);
@@ -1435,12 +1446,6 @@
   color: var(--paint-291c08);
 }
 
-@media (max-width: 1280px) {
-  .workspace {
-    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
-  }
-}
-
 /* Print document. Off-screen while the app is on screen; the only thing that
    survives @media print. See BuildPrintSheets.tsx for the page composition. */
 .printDocument {
@@ -1674,8 +1679,10 @@
    paper, the callout boxes tagged `data-sheet`, label text and the near-black
    ground wires, which would vanish on dark. Part drawings, renders and wire
    role colours keep their physical colours. Print and SVG export stay white:
-   the print sheets portal outside `.diagramPane`, and the export clones the
-   SVG's own attributes without this stylesheet. */
+   the print sheets portal outside `.diagramPane`, and the export, which
+   writes each element's computed style into the file, sets
+   `data-export-capture` on the pane while it reads them, so the sheet rules
+   here stand down for that synchronous read and never paint. */
 @media screen {
   :global(:root:not([data-theme="light"])) .diagramPane {
     background: var(--bg-primary);
@@ -1718,56 +1725,57 @@
     background: color-mix(in srgb, var(--line) 24%, transparent);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane [data-sheet="paper"] {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) [data-sheet="paper"] {
     fill: var(--bg-canvas);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane [data-sheet="panel"] {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) [data-sheet="panel"] {
     fill: var(--bg-panel);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane [data-sheet="frame"] {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) [data-sheet="frame"] {
     stroke: color-mix(in srgb, var(--text-secondary) 40%, transparent);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane [data-sheet="note"] {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) [data-sheet="note"] {
     fill: color-mix(in srgb, var(--warning) 6%, var(--bg-panel));
     stroke: color-mix(in srgb, var(--warning) 38%, var(--line));
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane [data-sheet="halo"] {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) [data-sheet="halo"] {
     stroke: var(--bg-panel);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalComponentLabel,
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalLegendTitle,
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalPowerLabel,
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalPowerValue,
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalPolarity,
-  :global(:root:not([data-theme="light"])) .diagramPane .netStubLabel {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalComponentLabel,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalLegendTitle,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalPowerLabel,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalPowerValue,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalPolarity,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .netStubLabel {
     fill: var(--text-primary);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalMetaLabel,
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalLegendMeta,
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalWireLabel,
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalBoardSilk,
-  :global(:root:not([data-theme="light"])) .diagramPane .physicalBoardSubSilk {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalMetaLabel,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalLegendMeta,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalWireLabel,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalBoardSilk,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .physicalBoardSubSilk {
     fill: var(--text-secondary);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane .groundWire,
-  :global(:root:not([data-theme="light"])) .diagramPane .mainGroundWire,
-  :global(:root:not([data-theme="light"])) .diagramPane .groundStubLead,
-  :global(:root:not([data-theme="light"])) .diagramPane .groundStubSymbol {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .groundWire,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .mainGroundWire,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .groundStubLead,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .groundStubSymbol,
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .bypassCapacitorPlate {
     stroke: var(--text-secondary);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane .controllerGroundTerminal {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .controllerGroundTerminal {
     fill: var(--text-secondary);
   }
 
-  :global(:root:not([data-theme="light"])) .diagramPane .dimWire {
+  :global(:root:not([data-theme="light"])) .diagramPane:not([data-export-capture]) .dimWire {
     stroke: color-mix(in srgb, var(--text-secondary) 35%, transparent);
   }
 }

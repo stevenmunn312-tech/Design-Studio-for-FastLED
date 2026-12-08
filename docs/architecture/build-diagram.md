@@ -56,11 +56,18 @@ Readiness measures completeness of the generated recommendation, not whether the
   the `+BATT` source for converters and charging hardware.
 - Every LED data route includes a 74AHCT125-class 3.3 V to 5 V conditioning
   stage and a 330 ohm series resistor for the current ESP32-S3/WS2812 scope.
-- The level shifter has connected VCC, ground, and active-low enable terminals.
+- The level shifter has connected VCC, ground, and active-low enable terminals,
+  and each chip gets a 0.1 µF ceramic bypass capacitor across its VCC and GND
+  pins, listed in the parts list and the connection schedule and drawn under
+  the chip as a schematic capacitor whose leads end in +5V and GND net
+  symbols (a symbol, not a part render; it prints and exports with the sheet).
+- A data route is per lane: an LED output split across data pins is one
+  manifest item per lane, so each lane gets its own 330 ohm resistor, its own
+  shifter channel and, past a chip's channels, its own further chip and bypass.
 - Each LED data resistor sits after the 74AHCT125 output, next to the LED DIN terminal: a resistor beside the controller or shifter leaves the long cable unterminated. Every LED output card shows local GND and +5V net symbols for its panel power terminals; the fused feed routes stay in the power section.
-- Every PSU distribution output includes a bulk electrolytic capacitor across
-  positive and ground, and every LED injection site includes local ceramic
-  decoupling across the same pair.
+- Every LED injection site includes a bulk electrolytic capacitor across its
+  fused positive and ground. No separate ceramic is generated there: addressable
+  LED strips and panels carry their own per-pixel decoupling.
 - The wiring drawing labels each PSU zone with its recommended voltage, current,
   and wattage, its main fuse and its trunk gauge, all sized for full white.
   A configured FastLED current limit appears on its output card as a running

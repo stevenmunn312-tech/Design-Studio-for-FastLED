@@ -59,15 +59,23 @@ describe('buildExports', () => {
     expect(connectionRows).toEqual(expect.arrayContaining([
       expect.objectContaining({ fromTerminal: 'GPIO14', to: '74AHCT125 level shifter 1', toTerminal: 'A1' }),
       expect.objectContaining({ from: '74AHCT125 level shifter 1', fromTerminal: 'Y1', purpose: '5 V conditioned LED data' }),
-      expect.objectContaining({ from: '5 V PSU 1 fuse-block distribution', purpose: '3840 mA protected branch' }),
+      expect.objectContaining({ from: '5 V PSU 1 fuse-block distribution', purpose: '3.84 A protected branch' }),
       expect.objectContaining({ to: 'LED Matrix center injection @ LED 129', toTerminal: '+5V' }),
       expect.objectContaining({ purpose: 'Fused capacitor positive', toTerminal: '+' }),
+    ]))
+    // Each shifter chip gets its datasheet's supply bypass, listed and wired.
+    expect(connectionRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ from: '74AHCT125 level shifter 1', fromTerminal: 'VCC', to: '74AHCT125 level shifter 1 0.1 uF bypass capacitor' }),
+      expect.objectContaining({ from: '74AHCT125 level shifter 1', fromTerminal: 'GND', to: '74AHCT125 level shifter 1 0.1 uF bypass capacitor' }),
+    ]))
+    expect(bomRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ quantity: '1', item: 'Level-shifter 0.1 uF bypass capacitor', specification: expect.stringContaining('ceramic') }),
     ]))
     expect(bomRows).toEqual(expect.arrayContaining([
       expect.objectContaining({ item: 'LED Matrix start @ LED 1 branch fuse', status: 'calculated' }),
       expect.objectContaining({ quantity: '3', item: 'Power-output electrolytic capacitor', specification: expect.stringContaining('1000 uF, 6.3 V') }),
       expect.objectContaining({ item: 'Recommended 5 V DC power supply 1', specification: '5 V, 20 A, 100 W continuous; derived from the 15.4 A full-white load with 20% target headroom; a FastLED current limit does not reduce it', status: 'calculated' }),
-      expect.objectContaining({ item: 'supply-1 fuse block 1', specification: expect.stringContaining('4-circuit fixed fuse block') }),
+      expect.objectContaining({ item: '5 V PSU 1 fuse block 1', specification: expect.stringContaining('4-circuit fixed fuse block') }),
     ]))
     expect(connectionsCsv(connectionRows)).toContain('Common ground reference')
     expect(bomCsv(bomRows)).toContain('LED Matrix center @ LED 129 branch fuse')
@@ -136,7 +144,7 @@ describe('buildExports', () => {
       expect.objectContaining({ item: 'Recommended 5 V DC power supply 1', specification: expect.stringContaining('a FastLED current limit does not reduce it') }),
     ]))
     expect(connectionRows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ to: 'LED Matrix', purpose: expect.stringContaining('configured FastLED current limit 5000 mA') }),
+      expect.objectContaining({ to: 'LED Matrix', purpose: expect.stringContaining('configured FastLED current limit 5 A') }),
     ]))
   })
 
@@ -232,5 +240,85 @@ describe('buildExports', () => {
       expect.objectContaining({ fromTerminal: '5V / VIN', toTerminal: '5V', purpose: 'Module power' }),
       expect.objectContaining({ fromTerminal: 'GND', toTerminal: 'GND', purpose: 'Common ground reference' }),
     ]))
+  })
+
+  it('counts one button per Button Bank row in the parts list', () => {
+    // One node, three switches to buy: the list once said one.
+    const bank = node('bank', 'ButtonBank', {
+      buttons: [
+        { id: 'next', label: 'Next', pin: 4 },
+        { id: 'prev', label: 'Previous', pin: 5 },
+        { id: 'play', label: 'Play', pin: 6 },
+      ],
+    })
+    const manifest = buildHardwareManifest([outputNode(), bank], [], 'esp32:esp32:esp32s3')
+    const board = boardProfileById('espressif-esp32-s3-devkitc-1')
+    const profile = ensureBuildProfile({ version: 1, controllerPower: { preferredPath: 'usb' }, outputs: {} })
+    const plan = calculateElectricalPlan(manifest, profile, board)
+    const item = manifest.primaryItems.find((entry) => entry.sourceNodeId === 'bank')!
+    const row = buildBomRows(manifest, plan, profile, board).find((entry) => entry.item === item.title)
+    expect(row?.quantity).toBe('3')
+    // Everything else is still one part per item.
+    expect(buildBomRows(manifest, plan, profile, board).find((entry) => entry.item === 'LED Matrix')?.quantity).toBe('1')
+  })
+
+  describe('an LED output split across data pins', () => {
+    // Each lane is its own run from its own pin, so it takes its own data
+    // resistor and its own level-shifter channel, exactly as a separate output does.
+    function laneExports(lanes: number, lanePins: number[], height: number) {
+      const manifest = buildHardwareManifest([outputNode({ height, dataPin: 4, dataLanes: lanes, lanePins })], [], 'esp32:esp32:esp32s3')
+      const board = boardProfileById('espressif-esp32-s3-devkitc-1')
+      const profile = ensureBuildProfile({ version: 1, controllerPower: { preferredPath: 'usb' }, outputs: {} })
+      const plan = calculateElectricalPlan(manifest, profile, board)
+      return {
+        connections: buildConnectionRows(manifest.primaryItems, plan, board),
+        bom: buildBomRows(manifest, plan, profile, board),
+      }
+    }
+    const resistorInputs = (rows: ReturnType<typeof buildConnectionRows>) => rows
+      .filter((row) => /330 ohm data resistor$/.test(row.to) && row.toTerminal === 'Input')
+    const shifterInputs = (rows: ReturnType<typeof buildConnectionRows>) => rows
+      .filter((row) => /level shifter \d+$/.test(row.to) && row.purpose === '3.3 V LED data')
+
+    it('gives four lanes four resistors and the four channels of one chip', () => {
+      const { connections, bom } = laneExports(4, [5, 6, 7], 16)
+      expect(resistorInputs(connections).map((row) => row.to)).toEqual([1, 2, 3, 4].map((lane) => `LED Matrix · lane ${lane} of 4 330 ohm data resistor`))
+      expect(shifterInputs(connections).map((row) => `${row.fromTerminal} > ${row.to} ${row.toTerminal}`)).toEqual([
+        'GPIO4 > 74AHCT125 level shifter 1 A1',
+        'GPIO5 > 74AHCT125 level shifter 1 A2',
+        'GPIO6 > 74AHCT125 level shifter 1 A3',
+        'GPIO7 > 74AHCT125 level shifter 1 A4',
+      ])
+      expect(connections.some((row) => row.to.includes('level shifter 2'))).toBe(false)
+      expect(bom).toContainEqual(expect.objectContaining({ quantity: '4', item: 'Data-line resistor' }))
+      expect(bom).toContainEqual(expect.objectContaining({ quantity: '1', item: '74AHCT125 level shifter' }))
+      expect(bom).toContainEqual(expect.objectContaining({ quantity: '1', item: 'Level-shifter 0.1 uF bypass capacitor' }))
+    })
+
+    it('opens a second chip, with its own bypass capacitor, for a fifth lane', () => {
+      const { connections, bom } = laneExports(5, [5, 6, 7, 15], 20)
+      expect(resistorInputs(connections)).toHaveLength(5)
+      expect(shifterInputs(connections).map((row) => `${row.to} ${row.toTerminal}`)).toEqual([
+        '74AHCT125 level shifter 1 A1',
+        '74AHCT125 level shifter 1 A2',
+        '74AHCT125 level shifter 1 A3',
+        '74AHCT125 level shifter 1 A4',
+        '74AHCT125 level shifter 2 A1',
+      ])
+      for (const chip of [1, 2]) {
+        expect(connections).toContainEqual(expect.objectContaining({ from: `74AHCT125 level shifter ${chip}`, fromTerminal: 'VCC', to: `74AHCT125 level shifter ${chip} 0.1 uF bypass capacitor` }))
+        expect(connections).toContainEqual(expect.objectContaining({ from: `74AHCT125 level shifter ${chip}`, fromTerminal: 'GND', to: `74AHCT125 level shifter ${chip} 0.1 uF bypass capacitor` }))
+      }
+      expect(bom).toContainEqual(expect.objectContaining({ quantity: '5', item: 'Data-line resistor' }))
+      expect(bom).toContainEqual(expect.objectContaining({ quantity: '2', item: '74AHCT125 level shifter' }))
+      expect(bom).toContainEqual(expect.objectContaining({ quantity: '2', item: 'Level-shifter 0.1 uF bypass capacitor' }))
+    })
+
+    it('keeps an unsplit output on one resistor and one channel', () => {
+      const { connections, bom } = laneExports(1, [], 16)
+      expect(resistorInputs(connections).map((row) => row.to)).toEqual(['LED Matrix 330 ohm data resistor'])
+      expect(shifterInputs(connections)).toHaveLength(1)
+      expect(bom).toContainEqual(expect.objectContaining({ quantity: '1', item: 'Data-line resistor' }))
+    })
   })
 })

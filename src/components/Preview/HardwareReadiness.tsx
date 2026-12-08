@@ -1,3 +1,4 @@
+import { formatCurrentMa } from '../../build/power/powerFormat'
 import { useMemo } from 'react'
 import { useGroupRegistry } from '../../hooks/useGroupRegistry'
 import { useBoardPartition, useGraphStore, useRootNodes } from '../../state/graphStore'
@@ -78,10 +79,9 @@ export default function HardwareReadiness({ compact = false }: HardwareReadiness
   // Nothing to be ready for until something drives LEDs.
   if (!power) return null
 
-  const amps = power.worstCaseMa / 1000
   const capped = power.configuredMa !== null
   // "cap 2 A" / "cap 2.5 A": the figure the firmware holds to, without padding.
-  const capText = capped ? `cap ${Number((power.configuredMa! / 1000).toFixed(2))} A` : null
+  const capText = capped ? `cap ${formatCurrentMa(power.configuredMa!)}` : null
   // A cap is the answer to a large fixture, not a problem with it. A supply
   // that cannot reach full white with no cap set is advice: the wiring is
   // sized to the supply, so nothing is unsafe, but bright scenes overdraw it.
@@ -105,11 +105,11 @@ export default function HardwareReadiness({ compact = false }: HardwareReadiness
         supplySaid
           ? `${supplySaid.needs} ${supplySaid.allows} ${supplySaid.wired}${supplyOverdrawn ? ' Turn on the power cap on the Board so bright scenes stay inside the supply.' : ''}`
           : capped
-          ? `Up to ${amps.toFixed(2)} A if all ${power.ledCount} LEDs showed full white. Your ${(power.configuredMa! / 1000).toFixed(2)} A cap keeps it within your supply: FastLED dims only the brightest scenes.`
-          : `Worst case ${amps.toFixed(2)} A if every one of ${power.ledCount} LEDs showed white at once. Use at least a ${(power.requiredSupplyMa / 1000).toFixed(1)} A continuous supply.`
+          ? `Up to ${formatCurrentMa(power.worstCaseMa)} if all ${power.ledCount} LEDs showed full white. Your ${formatCurrentMa(power.configuredMa!)} cap keeps it within your supply: FastLED dims only the brightest scenes.`
+          : `Worst case ${formatCurrentMa(power.worstCaseMa)} if every one of ${power.ledCount} LEDs showed white at once. Use at least a ${formatCurrentMa(power.requiredSupplyMa)} continuous supply.`
       }>
         <em className={styles.label}>Power</em>
-        <strong>{amps < 10 ? amps.toFixed(2) : amps.toFixed(1)} A</strong>
+        <strong>{formatCurrentMa(power.worstCaseMa)}</strong>
         {/* Kept in the status bar too: the worst case reads as a problem on
           * its own, and the cap is what says it is already handled. */}
         {capText && <span className={`${styles.note} ${styles.capNote}`}>{capText}</span>}

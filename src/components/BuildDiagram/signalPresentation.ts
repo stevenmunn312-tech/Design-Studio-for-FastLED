@@ -1,5 +1,6 @@
 // How each controller connection is labelled and coloured on the physical
 // assembly diagram, shared by the diagram and its print sheets.
+import { formatCurrentMa } from '../../build/power/powerFormat'
 
 export interface PhysicalDiagramConnection {
   id: string
@@ -16,8 +17,9 @@ export function shortBoardLabel(label: string) {
   return 'ESP32-S3 N16R8'
 }
 
+/** A current drawn on the sheet: the lists' figure (`formatCurrentMa`), set tight to fit a part. */
 export function formatAmps(valueMa: number) {
-  return `${Number((valueMa / 1000).toFixed(valueMa % 1000 === 0 ? 0 : 1))}A`
+  return formatCurrentMa(valueMa, { compact: true })
 }
 
 export function connectionPinLabel(connection: PhysicalDiagramConnection) {

@@ -8,6 +8,7 @@ import { SIGNAL_ROLE_COLORS, type PhysicalDiagramConnection } from './signalPres
 import { batteryBand, powerZoneBands } from './physicalDiagramLayout'
 import type { BuildSectionLayers } from './diagramSections'
 import { BUILD_SAFETY_MESSAGE, BUILD_SAFETY_PRINT_LINE, BUILD_SAFETY_TITLE } from './buildSafety'
+import { signalPrintPages } from './signalPrintPages'
 import styles from './BuildDiagramWorkspace.module.css'
 
 /**
@@ -18,7 +19,9 @@ import styles from './BuildDiagramWorkspace.module.css'
  * breaks. The printed reference is instead composed as fixed landscape pages,
  * each holding one thing that has to be read as a whole: the signal wiring, one
  * PSU zone, then the tables a builder ticks off. Every page scales its drawing
- * to the page box, so nothing is ever cut in half.
+ * to the page box, so nothing is ever cut in half. A build with more LED
+ * outputs than one page reads at splits its signal wiring over several pages
+ * (`signalPrintPages`), cut between output cards.
  */
 
 const WIRING_LAYERS: BuildSectionLayers = { signalWires: true, levelShifter: true, powerDistribution: false }
@@ -124,6 +127,14 @@ export default function BuildPrintSheets({
   const hasControls = items.some((item) => item.kind === 'line-input' || item.kind === 'rtc-input' || item.kind === 'sd-card' || item.kind === 'button-input' || item.kind === 'touch-button-input' || item.kind === 'pot-input' || item.kind === 'encoder-input')
   const battery = batteryBand(powerItems, plan, POWER_LAYERS)
   const bands = outputs.length > 0 ? powerZoneBands(powerItems, plan, POWER_LAYERS) : []
+  const signalPages = signalPrintPages(boardProfile, items, plan, WIRING_LAYERS)
+  const signalPageLabel = (index: number) => signalPages.length > 1 ? ` (${index + 1} of ${signalPages.length})` : ''
+  const signalPageOutputs = (index: number) => {
+    const range = signalPages[index].outputs
+    return signalPages.length > 1 && range
+      ? ` · LED outputs ${range.first === range.last ? range.first : `${range.first}-${range.last}`}`
+      : ''
+  }
   const footer = [
     projectName ? `Project ${projectName}` : 'Design Studio for FastLED',
     boardProfile.label,
@@ -164,7 +175,9 @@ export default function BuildPrintSheets({
               </dl>}
             <h2 className={styles.printHeading}>Sheets</h2>
             <ol className={styles.printContents}>
-              <li>Signal wiring — controller, level shifting and every data / control run</li>
+              {signalPages.map((_, index) => (
+                <li key={`signal-${index}`}>Signal wiring{signalPageLabel(index)} — {index === 0 ? 'controller, level shifting and every data / control run' : `continued${signalPageOutputs(index)}`}</li>
+              ))}
               {battery && <li>Power — battery pack, protection, balancing, charging and fused +BATT bus</li>}
               {bands.map((band, index) => (
                 <li key={band.supplyId}>Power — PSU zone {index + 1} of {bands.length}, {band.feedCount} fused feed{band.feedCount === 1 ? '' : 's'}</li>
@@ -184,48 +197,52 @@ export default function BuildPrintSheets({
         </section>
       </PrintPage>
 
-      <PrintPage
-        title="Signal wiring"
-        subtitle={`${boardProfile.label} · ${connections.length} GPIO route${connections.length === 1 ? '' : 's'}`}
-        footer={footer}
-      >
-        <div className={styles.printDiagram}>
-          <PhysicalAssemblyDiagram
-            boardProfile={boardProfile}
-            items={items}
-            plan={plan}
-            connections={connections}
-            layers={WIRING_LAYERS}
-            exportScope={exportScope}
-            selectedItemId="controller"
-            onSelectItem={() => undefined}
+      {signalPages.map((page, pageIndex) => (
+        <PrintPage
+          key={`signal-${pageIndex}`}
+          title={`Signal wiring${signalPageLabel(pageIndex)}`}
+          subtitle={`${boardProfile.label} · ${connections.length} GPIO route${connections.length === 1 ? '' : 's'}${signalPageOutputs(pageIndex)}`}
+          footer={footer}
+        >
+          <div className={styles.printDiagram}>
+            <PhysicalAssemblyDiagram
+              boardProfile={boardProfile}
+              items={items}
+              plan={plan}
+              connections={connections}
+              layers={WIRING_LAYERS}
+              crop={signalPages.length > 1 ? page.crop : undefined}
+              exportScope={exportScope}
+              selectedItemId="controller"
+              onSelectItem={() => undefined}
+            />
+          </div>
+          <PrintLegend
+            entries={[
+              { className: styles.signalWire, label: 'LED data' },
+              { className: styles.logicPowerWire, label: 'USB controller power' },
+              /*
+                Straight from the table the diagram strokes these wires with,
+                rather than from a second set of CSS classes holding the same
+                three hex values. The microphone draws as an ordinary control
+                module now, so the copy would have gone stale silently — the
+                legend would still print, in colours nothing on the sheet used.
+              */
+              ...(hasMicrophone ? [
+                { color: SIGNAL_ROLE_COLORS.bclk, label: 'Mic BCLK' },
+                { color: SIGNAL_ROLE_COLORS.ws, label: 'Mic WS' },
+                { color: SIGNAL_ROLE_COLORS.dout, label: 'Mic DOUT' },
+              ] : []),
+              ...(hasControls ? [
+                { className: styles.controlWireA, label: 'Control module 1' },
+                { className: styles.controlWireB, label: 'Control module 2' },
+                { className: styles.controlWireC, label: 'Control module 3' },
+              ] : []),
+            ]}
+            note={`GND / +5V / 3V3 are shared nets drawn as symbols — bond every GND together. Power feeds are on the power sheet.${signalPages.length > 1 ? ' A run leaving the top or bottom edge continues on the neighbouring signal page.' : ''}`}
           />
-        </div>
-        <PrintLegend
-          entries={[
-            { className: styles.signalWire, label: 'LED data' },
-            { className: styles.logicPowerWire, label: 'USB controller power' },
-            /*
-              Straight from the table the diagram strokes these wires with,
-              rather than from a second set of CSS classes holding the same
-              three hex values. The microphone draws as an ordinary control
-              module now, so the copy would have gone stale silently — the
-              legend would still print, in colours nothing on the sheet used.
-            */
-            ...(hasMicrophone ? [
-              { color: SIGNAL_ROLE_COLORS.bclk, label: 'Mic BCLK' },
-              { color: SIGNAL_ROLE_COLORS.ws, label: 'Mic WS' },
-              { color: SIGNAL_ROLE_COLORS.dout, label: 'Mic DOUT' },
-            ] : []),
-            ...(hasControls ? [
-              { className: styles.controlWireA, label: 'Control module 1' },
-              { className: styles.controlWireB, label: 'Control module 2' },
-              { className: styles.controlWireC, label: 'Control module 3' },
-            ] : []),
-          ]}
-          note="GND / +5V / 3V3 are shared nets drawn as symbols — bond every GND together. Power feeds are on the power sheet."
-        />
-      </PrintPage>
+        </PrintPage>
+      ))}
 
       {battery && (
         <PrintPage

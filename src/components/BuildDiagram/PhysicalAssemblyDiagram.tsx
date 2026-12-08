@@ -40,6 +40,7 @@ import {
   CHANNEL_SELECT_STUB_DROP,
   DIVIDER_RESISTOR_W,
   levelShifterSupplyPoint,
+  levelShifterBypassPoint,
   levelShifterChipY,
   levelShifterChipCount,
   levelShifterForItems,
@@ -48,6 +49,7 @@ import {
   LEVEL_SHIFTER_X,
   LEVEL_SHIFTER_WIDTH,
   type LevelShifterTerminalPoint,
+  type LevelShifterGeometry,
   COMMON_NET_CALLOUT_HEIGHT,
   COMMON_NET_CALLOUT_GAP,
   diagramContentBottom,
@@ -113,6 +115,32 @@ const DATA_RESISTOR_LEAD = 10
 
 function dataResistorX(outputX: number) {
   return outputX - DATA_RESISTOR_WIDTH - DATA_RESISTOR_LEAD
+}
+
+/** Half the gap between a bypass capacitor's plates, half a plate's height, and each lead's length. */
+const BYPASS_PLATE_HALF_GAP = 3
+const BYPASS_PLATE_HALF_HEIGHT = 7
+const BYPASS_LEAD = 14
+
+/**
+ * The 0.1 µF ceramic bypass capacitor each level-shifter chip gets, as the
+ * connection list and parts list name it: a schematic symbol under the chip,
+ * its leads ending in the +5V and GND symbols of the chip's own supply pins.
+ * It is a symbol, not a picture: no part render stands for it.
+ */
+function LevelShifterBypass({ shifter, chipIndex }: { shifter: LevelShifterGeometry; chipIndex: number }) {
+  const { x, y } = levelShifterBypassPoint(shifter, chipIndex)
+  const chip = chipIndex + 1
+  const plates = [x - BYPASS_PLATE_HALF_GAP, x + BYPASS_PLATE_HALF_GAP]
+  return <g data-level-shifter-bypass={chip}>
+    <title>{`0.1 µF ceramic bypass capacitor across ${shifter.name} level shifter ${chip} pins ${levelShifterPinLabel(shifter, shifter.spec.vccPad)} and ${levelShifterPinLabel(shifter, shifter.spec.gndPad)}; fit it at the chip with the shortest leads`}</title>
+    <NetStub x={plates[0]} y={y} kind="v5" direction="left" lead={BYPASS_LEAD} wireId={`level-shifter-${chip}-bypass-vcc`} />
+    <NetStub x={plates[1]} y={y} kind="gnd" direction="right" lead={BYPASS_LEAD} wireId={`level-shifter-${chip}-bypass-ground`} />
+    {plates.map((plateX) => (
+      <line key={plateX} data-bypass-plate="true" x1={plateX} y1={y - BYPASS_PLATE_HALF_HEIGHT} x2={plateX} y2={y + BYPASS_PLATE_HALF_HEIGHT} className={styles.bypassCapacitorPlate} />
+    ))}
+    <text x={x} y={y + 18} textAnchor="middle" className={styles.physicalComponentLabel} style={{ fontSize: 11 }}>0.1 µF</text>
+  </g>
 }
 
 export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestItems, connections: manifestConnections, plan, selectedItemId, onSelectItem: onSelectManifestItem, exportScope = 'current-view', layers = ALL_LAYERS, crop }: PhysicalAssemblyDiagramProps) {
@@ -504,6 +532,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
           return <g key={`level-shifter-wires-${chipIndex}`}>
             <NetStub x={vccPoint.x} y={vccPoint.y} kind="v5" direction="right" wireId={`level-shifter-${chipIndex + 1}-vcc`} />
             <NetStub x={groundPoint.x} y={groundPoint.y} kind="gnd" direction="left" lead={26} wireId={`level-shifter-${chipIndex + 1}-ground`} />
+            <LevelShifterBypass shifter={shifter} chipIndex={chipIndex} />
             {levelShifterTiePoints(shifter, chipIndex, usedChannels).map((tie) => (
               <NetStub
                 key={`tie-${tie.label}`}

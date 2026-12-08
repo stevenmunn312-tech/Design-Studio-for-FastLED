@@ -15,7 +15,7 @@ import {
 } from '../../build/buildProfile'
 import { calculateElectricalPlan, injectionLocation, planProblems } from '../../build/power/electricalPlan'
 import { customBoardEndpointFingerprint, customBoardGeometry, customBoardPowerPad } from '../../build/boards/customBoardGeometry'
-import { bomCsv, buildBomRows, buildConnectionRows, connectionsCsv } from '../../build/buildExports'
+import { bomCsv, bomUnitCount, buildBomRows, buildConnectionRows, connectionsCsv, LEVEL_SHIFTER_BYPASS_NAME } from '../../build/buildExports'
 import { boardPinForUse, boardPinLabelForUse, buildHardwareManifest, type HardwareManifestItem, type HardwarePinUse } from '../../build/hardwareManifest'
 import { fuseBlockAllocations } from '../../build/power/powerDistribution'
 import { injectionCapacitorFor } from '../../build/power/ledRail'
@@ -49,8 +49,9 @@ import {
   physicalAssemblyDiagramHeight,
   providerCorridorCount,
 } from './physicalDiagramLayout'
-import { appendSafetyBand, inlineSvgImages } from './svgExport'
-import { panOffsetForPointerZoom } from './viewportZoom'
+import { appendSafetyBand, inlineSvgComputedStyles, inlineSvgImages } from './svgExport'
+import { clampDiagramZoom, panOffsetForPointerZoom, stepDiagramZoom } from './viewportZoom'
+import { formatCurrentMa, formatVolts as formatVoltage, formatWatts as formatWattage } from '../../build/power/powerFormat'
 import { BUILD_DIAGRAM_SHELF_HOST_ID } from './buildDiagramShelfHost'
 import {
   acceptBuildSafety,
@@ -113,11 +114,6 @@ interface DiagramConnection {
 type DiagramPan = { x: number; y: number }
 type ViewportPanState = { pointerId: number; startX: number; startY: number; startPan: DiagramPan }
 
-const MIN_ZOOM = 0.55
-/** Fit may go lower so a tall sheet (a 13-wire shield, a PSU stack) still frames. */
-const FIT_MIN_ZOOM = 0.2
-const MAX_ZOOM = 2.8
-const ZOOM_STEP = 0.15
 const FIT_PADDING = 48
 
 function downloadBuildFile(contents: string, filename: string, type: string) {
@@ -142,22 +138,6 @@ function formatFactLabel(key: string): string {
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .replace(/[-_]/g, ' ')
     .replace(/^./, (char) => char.toUpperCase())
-}
-
-function formatCurrentMa(value: number): string {
-  if (!Number.isFinite(value)) return 'Unknown'
-  if (value >= 1000) return `${(value / 1000).toFixed(2).replace(/\.?0+$/, '')} A`
-  return `${Math.round(value)} mA`
-}
-
-function formatWattage(value: number): string {
-  if (!Number.isFinite(value)) return 'Unknown'
-  return `${value.toFixed(1).replace(/\.0$/, '')} W`
-}
-
-function formatVoltage(value: number): string {
-  if (!Number.isFinite(value)) return 'Unknown'
-  return `${value.toFixed(2).replace(/\.?0+$/, '')} V`
 }
 
 function confidenceSummary(profile: PhysicalBoardProfile): string {
@@ -240,14 +220,6 @@ function controllerBoxSize(anchors: PhysicalBoardPinAnchor[] | undefined) {
     width: maxX + 36,
     height: maxY + 44,
   }
-}
-
-function clampZoom(value: number) {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(value.toFixed(2))))
-}
-
-function clampFitZoom(value: number) {
-  return Math.min(MAX_ZOOM, Math.max(FIT_MIN_ZOOM, Number(value.toFixed(2))))
 }
 
 function boundsForLayouts(
@@ -434,14 +406,18 @@ export default function BuildDiagramWorkspace() {
         lines.push({ id: item.id, quantity: String(electricalPlan.battery.pack.cellCount), label: `${electricalPlan.battery.pack.label} (${electricalPlan.battery.pack.series}S${electricalPlan.battery.pack.parallel}P)` })
         continue
       }
-      lines.push({ id: item.id, quantity: '1', label: item.title })
+      lines.push({ id: item.id, quantity: String(bomUnitCount(item)), label: item.title })
     }
     if (outputItems.length > 0) {
-      if (levelShifter) lines.push({ id: 'level-shifter', quantity: String(Math.max(1, Math.ceil(outputItems.length / levelShifter.channels))), label: `${levelShifter.device} level shifter` })
+      if (levelShifter) {
+        const chips = String(Math.max(1, Math.ceil(outputItems.length / levelShifter.channels)))
+        lines.push({ id: 'level-shifter', quantity: chips, label: `${levelShifter.device} level shifter` })
+        lines.push({ id: 'level-shifter-bypass', quantity: chips, label: `${LEVEL_SHIFTER_BYPASS_NAME.replace('uF', 'µF')} across each shifter's supply pins` })
+      }
       lines.push({ id: 'resistors', quantity: String(outputItems.length), label: '330 ohm data resistor' })
       const feedCount = electricalPlan.outputs.reduce((sum, output) => sum + output.recommendedFeedCount, 0)
       const fuseRatings = [...new Set(electricalPlan.outputs.flatMap((output) => output.injections.map((injection) => injection.fuse.ratingMa)).filter((value): value is number => !!value))]
-      lines.push({ id: 'fuses', quantity: String(feedCount), label: `${fuseRatings.map(formatCurrentMa).join(' / ') || 'Rated'} branch fuse` })
+      lines.push({ id: 'fuses', quantity: String(feedCount), label: `${fuseRatings.map((rating) => formatCurrentMa(rating)).join(' / ') || 'Rated'} branch fuse` })
       // One bulk capacitor per feed, rated for that output's own rail.
       const feedsByRail = new Map<number, number>()
       for (const output of electricalPlan.outputs) feedsByRail.set(output.nominalVoltage, (feedsByRail.get(output.nominalVoltage) ?? 0) + output.recommendedFeedCount)
@@ -569,6 +545,17 @@ export default function BuildDiagramWorkspace() {
     const source = document.querySelector<SVGSVGElement>(`[data-build-export-root="${exportMode}"] svg[data-build-export]`)
     if (!source) return
     const clone = source.cloneNode(true) as SVGSVGElement
+    // Before anything is added: the walk pairs clone and source by position.
+    // The file is the white print sheet whatever the theme, so the dark
+    // on-screen repaint stands down while the styles are read. Set and
+    // cleared in one synchronous task, so the pane never paints without it.
+    const pane = source.closest(`.${styles.diagramPane}`)
+    pane?.setAttribute('data-export-capture', '')
+    try {
+      inlineSvgComputedStyles(source, clone)
+    } finally {
+      pane?.removeAttribute('data-export-capture')
+    }
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
     clone.setAttribute('data-export-status', exportDraftStatus)
     const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata')
@@ -762,11 +749,10 @@ export default function BuildDiagramWorkspace() {
   const updateViewport = (
     nextZoom: number,
     focusRect?: { x: number; y: number; width: number; height: number },
-    fit = false,
   ) => {
     const viewport = viewportRef.current
     const canvas = diagramCanvasRef.current
-    const zoom = fit ? clampFitZoom(nextZoom) : clampZoom(nextZoom)
+    const zoom = clampDiagramZoom(nextZoom)
     setDiagramZoom(zoom)
     if (!viewport || !canvas) return
     if (focusRect) {
@@ -796,8 +782,8 @@ export default function BuildDiagramWorkspace() {
     if (viewport.clientWidth < FIT_PADDING || viewport.clientHeight < FIT_PADDING) return
     const widthZoom = (viewport.clientWidth - FIT_PADDING) / allBounds.width
     const heightZoom = (viewport.clientHeight - FIT_PADDING) / allBounds.height
-    const fitZoom = clampFitZoom(Math.min(widthZoom, heightZoom, 1))
-    updateViewport(fitZoom, allBounds, true)
+    const fitZoom = clampDiagramZoom(Math.min(widthZoom, heightZoom, 1))
+    updateViewport(fitZoom, allBounds)
   }
 
   const fitVisible = () => {
@@ -806,8 +792,8 @@ export default function BuildDiagramWorkspace() {
     if (viewport.clientWidth < FIT_PADDING || viewport.clientHeight < FIT_PADDING) return
     const widthZoom = (viewport.clientWidth - FIT_PADDING) / hardwareFitBounds.width
     const heightZoom = (viewport.clientHeight - FIT_PADDING) / hardwareFitBounds.height
-    const fitZoom = clampFitZoom(Math.min(widthZoom, heightZoom, 1))
-    updateViewport(fitZoom, hardwareFitBounds, true)
+    const fitZoom = clampDiagramZoom(Math.min(widthZoom, heightZoom, 1))
+    updateViewport(fitZoom, hardwareFitBounds)
   }
 
   const focusSelected = () => {
@@ -882,7 +868,7 @@ export default function BuildDiagramWorkspace() {
     // coordinate system, then preserve the diagram point beneath that cursor.
     const pointerX = event.clientX - viewportRect.left - viewport.clientLeft
     const pointerY = event.clientY - viewportRect.top - viewport.clientTop
-    const nextZoom = clampZoom(diagramZoom + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP))
+    const nextZoom = stepDiagramZoom(diagramZoom, event.deltaY < 0 ? 'in' : 'out')
     const nextPanX = panOffsetForPointerZoom({
       panOffset: diagramPan.x,
       pointerOffset: pointerX,
@@ -1331,10 +1317,10 @@ export default function BuildDiagramWorkspace() {
             >
               Zoom {Math.round(diagramZoom * 100)}%
             </span>
-            <button type="button" className={styles.smallButton} aria-label="Zoom out" title="Zoom out" onClick={() => updateViewport(diagramZoom - ZOOM_STEP)}>
+            <button type="button" className={styles.smallButton} aria-label="Zoom out" title="Zoom out" onClick={() => updateViewport(stepDiagramZoom(diagramZoom, 'out'))}>
               <span aria-hidden="true">-</span><i className={styles.visuallyHidden}>Zoom out</i>
             </button>
-            <button type="button" className={styles.smallButton} aria-label="Zoom in" title="Zoom in" onClick={() => updateViewport(diagramZoom + ZOOM_STEP)}>
+            <button type="button" className={styles.smallButton} aria-label="Zoom in" title="Zoom in" onClick={() => updateViewport(stepDiagramZoom(diagramZoom, 'in'))}>
               <span aria-hidden="true">+</span><i className={styles.visuallyHidden}>Zoom in</i>
             </button>
             <button type="button" className={styles.smallButton} onClick={fitAll} disabled={!exactBoard}>

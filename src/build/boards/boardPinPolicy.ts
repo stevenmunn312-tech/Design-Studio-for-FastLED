@@ -23,6 +23,10 @@ const DIGITAL_IO: readonly GpioCapability[] = ['digitalInput', 'digitalOutput', 
  * GPIO35-37 are taken. The profile's reason replaces the generic warning and
  * the pin moves to the caution list with no capabilities, where the board
  * pinout already shows it as not available.
+ *
+ * And a chip pin the board never brings out (`boardLacksPad`: a XIAO
+ * ESP32-S3's GPIO10-21, a CYD's on-board LED lines) leaves the picker the same
+ * way, so it stops offering what the Build Diagram draws as not on the board.
  */
 export function boardPinTable(profile: PhysicalBoardProfile | undefined, fqbn: string): BoardGpio | undefined {
   if (profile?.custom) return profile.custom.gpio
@@ -36,7 +40,9 @@ export function boardPinTable(profile: PhysicalBoardProfile | undefined, fqbn: s
   })
   const reserved = table.recommended.flatMap((note) => {
     const verdict = boardPinVerdict(profile, note.pin)
-    return verdict.standing === 'reserved' ? [{ pin: note.pin, note: verdict.reason, capabilities: [] }] : []
+    if (verdict.standing === 'reserved') return [{ pin: note.pin, note: verdict.reason, capabilities: [] }]
+    if (boardLacksPad(profile, note.pin)) return [{ pin: note.pin, note: noPadReason(profile), capabilities: [] }]
+    return []
   })
   if (rescued.length === 0 && reserved.length === 0) return table
   const rescuedGpios = new Set(rescued.map((pin) => pin.gpio))
@@ -57,6 +63,29 @@ export function boardPinTable(profile: PhysicalBoardProfile | undefined, fqbn: s
     ].sort((left, right) => left.pin - right.pin),
     maxPin: table.maxPin,
   }
+}
+
+/**
+ * Whether a stock board leaves this chip pin off its header.
+ *
+ * True only when both reviewed records agree the pin is not there: the
+ * profile's pin safety (its pool) does not name it at all, and its physical
+ * pin map has no available pad carrying it, which is the map the Build Diagram
+ * draws from ("NOT ON BOARD"). A pin the safety review names stays with that
+ * review's verdict, and a board with no pool or no pin map makes no claim.
+ * A custom board's table is already only its own pads.
+ */
+export function boardLacksPad(profile: PhysicalBoardProfile | undefined, gpio: number): boolean {
+  if (!profile || profile.custom || !boardHasExplicitPinPool(profile)) return false
+  const pins = profile.pins ?? []
+  if (!pins.some((pin) => pin.gpio !== undefined)) return false
+  if (boardPinVerdict(profile, gpio).standing !== 'unknown') return false
+  return !pins.some((pin) => pin.gpio === gpio && pin.availability !== 'unavailable')
+}
+
+/** Why `boardLacksPad` withdrew a pin, in the picker's and the validator's words. */
+export function noPadReason(profile: PhysicalBoardProfile): string {
+  return `Not brought out to a header pin or pad on the ${profile.label}.`
 }
 
 /**

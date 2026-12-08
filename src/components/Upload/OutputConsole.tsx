@@ -80,6 +80,11 @@ function CapacityCheckProgress() {
   )
 }
 
+/** Within a line of the end, so a fractional scroll position still counts as following. */
+function isScrolledToBottom(element: Pick<HTMLElement, 'scrollTop' | 'scrollHeight' | 'clientHeight'>, slack = 16): boolean {
+  return element.scrollHeight - element.scrollTop - element.clientHeight <= slack
+}
+
 // Streams the detailed compile/upload output. In the Upload workbench it is a
 // permanent right-hand surface; the standalone presentation remains available
 // to callers that still need it outside that workbench.
@@ -111,9 +116,17 @@ export default function OutputConsole({ embedded = false }: { embedded?: boolean
   const visibleLog = tab === 'output' ? output.text : serialLog
   const hidden = tab === 'output' ? output.hidden : 0
 
+  // Follows new output only while the reader is at the bottom. Scrolling up
+  // to read back holds the view where it is while the board keeps printing;
+  // returning to the bottom, switching tab or clearing the log follows again.
+  const followRef = useRef(true)
   useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
-  }, [visibleLog])
+    followRef.current = true
+  }, [tab])
+  useEffect(() => {
+    if (!visibleLog) followRef.current = true
+    if (bodyRef.current && followRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
+  }, [visibleLog, tab])
 
   useEffect(() => () => {
     if (copyResetRef.current) clearTimeout(copyResetRef.current)
@@ -192,7 +205,11 @@ export default function OutputConsole({ embedded = false }: { embedded?: boolean
         </div>
       )}
       {tab === 'output' && <CapacityCheckProgress />}
-      <pre ref={bodyRef} className={styles.consoleBody}>{visibleLog || (tab === 'serial'
+      <pre
+        ref={bodyRef}
+        className={styles.consoleBody}
+        onScroll={(event) => { followRef.current = isScrolledToBottom(event.currentTarget) }}
+      >{visibleLog || (tab === 'serial'
         ? 'Connect to view serial output from the selected board.'
         : capacityChecking ? '' : 'No output yet. Upload, install or check capacity to see logs here.')}</pre>
     </div>

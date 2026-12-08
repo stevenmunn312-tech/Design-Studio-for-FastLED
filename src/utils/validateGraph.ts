@@ -33,7 +33,7 @@ import { renderScaleHalf, wantsSupersample } from '../state/output/renderScale'
 import { closestLedSpacingMm, positionsMmPerUnit, stringPositions, usesPositions } from '../state/output/stringPositions'
 import { asSdVideoClip } from '../state/evaluator/sdVideo'
 import { boardGpioInfo } from '../state/upload/uploadStore'
-import { boardPinTable } from '../build/boards/boardPinPolicy'
+import { boardLacksPad, boardPinTable } from '../build/boards/boardPinPolicy'
 import { capabilityLabel, MAX_PIN_NUMBER, pinSupports } from '../build/boards/boardGpio'
 import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
 import { collectPinUses, type HardwarePinUse } from '../build/hardwareManifest'
@@ -48,6 +48,7 @@ import { SEGMENT_DISPLAY_RAM_BYTES } from '../codegen/displays/segmentDisplayCpp
 import { TFT_PANEL_RAM_BYTES } from '../codegen/displays/tftDisplayCpp'
 import { CUSTOM_DISPLAY_LVGL_HEAP_BYTES } from '../codegen/displays/customDisplayLvglCpp'
 import { customDisplayRamBytes } from '../codegen/displays/customDisplayRam'
+import { customDisplayLvglPoolWarning } from '../codegen/displays/customDisplayLvglPool'
 import { PERSISTENT_FRAME_NODE_TYPES } from '../codegen/renderBuffers'
 import { COSTLY_INVARIANT_NODE_TYPES, frameInvariantNodeIds } from '../codegen/frameInvariance'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
@@ -1410,7 +1411,10 @@ function endSentence(text = ''): string {
  *
  * Silent when no Board node is present, when its profile carries no safety
  * data, or when a pin's standing is `unknown` — an allowlist is not exhaustive,
- * so absence is not evidence against a pin.
+ * so absence is not evidence against a pin. The one exception is a pin the
+ * board's physical pin map has no pad for as well (`boardLacksPad`): two
+ * reviewed records agreeing it is not there is the Build Diagram's NOT ON
+ * BOARD, and the upload gate must say the same.
  *
  * And silent for a board's own fitted hardware. A CYD's panel pins are
  * reserved *for* the panel, not denied *to* it: reporting them would make
@@ -1480,6 +1484,13 @@ export function exactBoardPinFindings(nodes: StudioNode[]): BoardPinFindings {
       errors.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which isn't available on a ${profile.label}: ${full ? endSentence(verdict.reason) + full : verdict.reason}`))
     } else if (verdict.standing === 'caution') {
       warnings.push(pinFinding(use, `${use.label} uses pin ${use.pin} on a ${profile.label}: ${verdict.reason}`))
+    } else if (boardLacksPad(profile, use.pin)) {
+      // The chip has the pin but this board's pin map shows no header or pad
+      // for it, which the Build Diagram draws as NOT ON BOARD. A warning, not
+      // a blocker: several maps are still missing real pins (Teensy bottom
+      // pads, Pro Micro, Nucleo-144 morpho, Grand Central), so the map may be
+      // what is wrong. Reported, never rewritten: a saved project keeps its pin.
+      warnings.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which the ${profile.label} pin map does not show as a header pin or pad. Check the board before wiring it.`))
     }
   }
   return { errors, warnings }
@@ -1536,6 +1547,8 @@ export function boardPinCompatibilityFindings(nodes: StudioNode[], selectedFqbn:
     // that withdrawal here as well would say it twice.
     if (profile && boardPinVerdict(profile, use.pin).standing === 'reserved'
       && !boardGpioInfo(selectedFqbn)?.caution.some((pin) => pin.pin === use.pin)) continue
+    // Likewise a pin the board has no pad for.
+    if (boardLacksPad(profile, use.pin)) continue
     const unavailable = gpio.caution.find((pin) => pin.pin === use.pin)
     if (unavailable) {
       errors.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which is unavailable on the selected board: ${unavailable.note}`))
@@ -4716,6 +4729,11 @@ export function findDisplayGeneratorIssues(
     const issue = mountedSizeIssue(nodeLabel(mounted.document), mounted.geometry, document.designSize)
     if (issue) errors.push(issue)
   }
+  // One LVGL pool serves every design this sketch mounts, and running out of
+  // it stops the board at start-up, so the estimate warns before that.
+  const poolWarning = customDisplayLvglPoolWarning([...new Set(mountPlan.mounted.map((mount) => mount.documentId))]
+    .flatMap((id) => displayDocuments?.[id] ?? []))
+  if (poolWarning) warnings.push(poolWarning)
   // A design nobody has plugged in is free to sit in the workspace — it costs
   // no RAM, bakes no images and blocks no build. What it cannot do is drive
   // anything: its widgets are never created, so a normal sketch referenced a
@@ -6588,12 +6606,7 @@ export function buildGraphDiagnostics(
 
   // A hardware part chosen as the source of an Audio capability node is wired
   // by that choice, not by a cable, so it is never "disconnected".
-  const capabilityProviderIds = new Set<string>()
-  for (const node of nodes) {
-    const sourceId = (node.data.properties as Record<string, unknown>).sourceId
-    const provider = node.data.nodeType === 'Audio' ? resolveAudioCapabilitySource(nodes, sourceId) : null
-    if (provider) capabilityProviderIds.add(provider.node.id)
-  }
+  const capabilityProviderIds = audioCapabilityProviderIds(nodes)
 
   for (const node of nodes) {
     if (
@@ -6630,6 +6643,19 @@ export function buildGraphDiagnostics(
   }
 
   return diagnostics
+}
+
+/** The hardware parts an Audio node names as its source. The choice wires
+ *  them, not a cable, so neither the diagnostics nor the warning list calls
+ *  them disconnected. */
+function audioCapabilityProviderIds(nodes: StudioNode[]): Set<string> {
+  const ids = new Set<string>()
+  for (const node of nodes) {
+    const sourceId = (node.data.properties as Record<string, unknown>).sourceId
+    const provider = node.data.nodeType === 'Audio' ? resolveAudioCapabilitySource(nodes, sourceId) : null
+    if (provider) ids.add(provider.node.id)
+  }
+  return ids
 }
 
 export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selectedFqbn = '', displayDocuments?: DisplayDocumentRegistry, groups: GroupRegistry = {}): ValidationResult {
@@ -6676,9 +6702,11 @@ export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selected
   // handed a held TFT panel throws.
   warnings.push(...validateWarnings(withoutUnresolved(nodes, edges, { expanderPins: true }), selectedFqbn, displayDocuments, groups, errors))
 
+  const capabilityProviders = audioCapabilityProviderIds(nodes)
   const isolated = nodes.filter(n =>
     n.data.nodeType !== 'MatrixOutput' &&
     !isPortlessNodeType(n.data.nodeType) &&
+    !capabilityProviders.has(n.id) &&
     !edges.some(e => e.source === n.id || e.target === n.id)
   )
   if (isolated.length > 0)

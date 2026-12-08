@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   hardwareArrangement,
+  hardwareArrangementBounds,
   hardwareCaptionDetail,
   hardwareCaptionScale,
   hardwareCaptionWorldScale,
@@ -386,6 +387,73 @@ describe('hardware arrangement', () => {
         }
       }
     }
+  })
+
+  it('wraps sixteen outputs into rows and routes the lower row round the outside', () => {
+    // Sixteen outputs in one strip were wider than any fit could frame.
+    const outputs = Array.from({ length: 16 }, (_, n) => ({ ...MIC, id: `out-${n}` }))
+    const parts = [MIC, BOARD, ...outputs.map((part) => ({ ...part }))]
+    const chainLinks = [
+      { source: 'mic', target: 'board' },
+      ...outputs.map((part) => ({ source: 'board', target: part.id })),
+    ]
+    const wide = { width: 1600, height: 900, offsetX: 0 }
+    const arrangement = hardwareArrangement(parts, chainLinks, wide, 'board')
+    const byId = index(arrangement.parts)
+    const rows = new Set(outputs.map((part) => Math.round(byId.get(part.id)!.y)))
+    expect(rows.size).toBe(2)
+    // Balanced: eight and eight.
+    for (const top of rows) {
+      expect(outputs.filter((part) => Math.round(byId.get(part.id)!.y) === top)).toHaveLength(8)
+    }
+    expect(arrangement.links).toHaveLength(17)
+
+    // No run passes through a part it does not plug into.
+    const segments = arrangement.links.map((link) => link.points
+      .slice(1)
+      .map((to, n) => ({ from: link.points[n], to })))
+    arrangement.links.forEach((link, n) => {
+      for (const part of arrangement.parts) {
+        if (part.id === link.source || part.id === link.target) continue
+        for (const { from, to } of segments[n]) {
+          const inside = Math.max(from.x, to.x) > part.x + 1e-6 && Math.min(from.x, to.x) < part.x + part.width - 1e-6
+            && Math.max(from.y, to.y) > part.y + 1e-6 && Math.min(from.y, to.y) < part.y + part.height - 1e-6
+          if (inside) throw new Error(`${link.source}->${link.target} runs through ${part.id}`)
+        }
+      }
+    })
+
+    // And no two runs cross, the rule `planBus` exists for.
+    const spans = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const
+    const overlap = (a: readonly [number, number], b: readonly [number, number]) =>
+      a[0] <= b[1] + 1e-6 && b[0] <= a[1] + 1e-6
+    for (let a = 0; a < segments.length; a++) {
+      for (let b = a + 1; b < segments.length; b++) {
+        for (const one of segments[a]) {
+          for (const other of segments[b]) {
+            if (overlap(spans(one.from.x, one.to.x), spans(other.from.x, other.to.x))
+              && overlap(spans(one.from.y, one.to.y), spans(other.from.y, other.to.y))) {
+              throw new Error(`${arrangement.links[a].target} crosses ${arrangement.links[b].target}`)
+            }
+          }
+        }
+      }
+    }
+
+    // The detours are inside what fit frames.
+    const bounds = hardwareArrangementBounds(arrangement)!
+    for (const point of arrangement.links.flatMap((link) => link.points)) {
+      expect(point.x).toBeGreaterThanOrEqual(bounds.x - 1e-6)
+      expect(point.x).toBeLessThanOrEqual(bounds.x + bounds.width + 1e-6)
+    }
+  })
+
+  it('keeps up to eight outputs in one row', () => {
+    const outputs = Array.from({ length: 8 }, (_, n) => ({ ...MIC, id: `out-${n}` }))
+    const { parts } = arrange([BOARD, ...outputs], outputs.map((part) => ({ source: 'board', target: part.id })),
+      { width: 1600, height: 900, offsetX: 0 })
+    const byId = index(parts)
+    expect(new Set(outputs.map((part) => Math.round(byId.get(part.id)!.y))).size).toBe(1)
   })
 
   it("keeps the board's caption clear of the bundle down its flank", () => {

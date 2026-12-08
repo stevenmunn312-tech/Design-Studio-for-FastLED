@@ -1,4 +1,5 @@
 import type { PhysicalBoardProfile } from '../boards/boardProfiles'
+import { formatCurrentMa } from './powerFormat'
 import type { BuildProfile } from '../buildProfile'
 import type { HardwareManifest, HardwareManifestItem } from '../hardwareManifest'
 import { railConverterFor } from './ledRailSource'
@@ -291,9 +292,7 @@ export interface OwnedSupplyPlan {
 }
 
 function formatRuleCurrent(valueMa: number): string {
-  return valueMa >= 1000
-    ? `${Number((valueMa / 1000).toFixed(2))} A`
-    : `${Math.round(valueMa)} mA`
+  return formatCurrentMa(valueMa)
 }
 
 /** Upstream sources are specified in whole amps; converter loads already include output headroom. */

@@ -147,7 +147,12 @@ describe('Connect Audio', () => {
   const cards = () => diagnostics().filter((d) => d.nodeIds.includes('vu'))
 
   it('says an unwired meter once, and offers no repair without an Audio node', () => {
-    useGraphStore.getState().loadGraph([node('vu', 'StereoVuMeter')], [])
+    // The board matches the selected ESP32-S3, whose header brings out the
+    // meter's default GPIO5/6; on the default classic DevKit GPIO6 is flash.
+    useGraphStore.getState().loadGraph([
+      node('board-root', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }),
+      node('vu', 'StereoVuMeter'),
+    ], [])
     expect(cards().map((d) => d.title)).toEqual(['Stereo VU Meter has no Audio input'])
     expect(cards()[0].repair).toBeUndefined()
   })

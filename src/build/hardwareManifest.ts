@@ -1351,11 +1351,14 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         }
       }
       case 'ButtonBank': {
-        const item = buildPeripheralItem(node, 'button-input', 'Momentary button input', pins)
+        const peripheral = buildPeripheralItem(node, 'button-input', 'Momentary button input', pins)
+        // Every row is a button of its own, so the parts list counts them.
+        const buttonCount = normalizeButtonBankEntries(node.data.properties.buttons).length
+        const item: HardwareManifestItem = { ...peripheral, facts: { ...peripheral.facts, buttonCount } }
         // A lit button's lamp is always on, one per row: the diagram, the
         // lists and the electrical plan read how it is fed off the part.
         return buttonLamp(item.facts.partId)
-          ? { ...item, facts: { ...item.facts, lampCount: normalizeButtonBankEntries(node.data.properties.buttons).length } }
+          ? { ...item, facts: { ...item.facts, lampCount: buttonCount } }
           : item
       }
       case 'PotInput': {

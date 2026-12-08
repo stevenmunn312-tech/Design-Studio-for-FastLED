@@ -171,6 +171,15 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   `boardSparePins`, so a part stranded on a reserved pin after a board change is
   told the board is full and to free a pad. See
   [hardware nodes](../../architecture/hardware-model.md).
+- A chip pin a stock board never brings out is `boardLacksPad`
+  (`boardPinPolicy.ts`): its pin review (`pinSafety`) does not name it and its
+  pin map has no available pad with that GPIO, which is what the Build Diagram
+  draws as NOT ON BOARD. `boardPinTable` moves it to the caution list with no
+  capabilities, so the picker stops offering it, and `exactBoardPinFindings`
+  reports a saved pin on it as an error without moving it (saves keep their
+  pins). A pin either record names keeps that record's verdict; a profile with
+  no pool or no pin map makes no claim. Pins a pin map omits but the board
+  really has (bottom pads, aliases) need the map extended, not an exemption.
 - An analog request in `assignPartPins` may also take the input-only ADC1
   pads (`useWithCaution` pins that read analog but cannot drive: a classic
   ESP32's GPIO34-39) after the pool, since the pool lists general-purpose
@@ -469,7 +478,11 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   render so its pad pitch is the fixed 25-unit terminal pitch and places each
   terminal on its pad's row; `wireRouting.ts` takes the geometry, so chip
   grouping is `ceil(outputs / channels)` everywhere (sheet, connection rows,
-  BOM). The sheet routes four lanes per chip at most (`channels` is 1 to 4). A
+  BOM). Each chip's 0.1 µF bypass is drawn by `LevelShifterBypass` at
+  `levelShifterBypassPoint` (under the chip picture, above its detour lanes);
+  print cuts avoid it through `levelShifterChipBottom`. Data lanes need no
+  extra code here: one item per lane already means one resistor and one
+  channel per lane. The sheet routes four lanes per chip at most (`channels` is 1 to 4). A
   part this version cannot read draws no chip and the data runs go straight to
   the panel. The firmware never reads either accessory. Parts of other shapes
   (a different pinout) need verified Blender assets; a data-only part reusing a
@@ -506,6 +519,11 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   Audio contains Audio Inputs and Audio Outputs; microphones and line inputs
   appear only there. Power contains Batteries, Power Conversion and Switching
   Power. Power monitors remain with the other input sensors.
+- Past `OUTPUTS_PER_ROW` (8) the parts the board drives wrap into balanced
+  rows (`hardwareLayout.ts`). A run to a lower row takes the lane nearest the
+  board, goes round the outside of every row above and drops in from its own
+  channel; ordered furthest-round first, the detours nest without crossing.
+  `hardwareArrangementBounds` includes link points so fit frames the detours.
 - Hardware captions counter-scale through overview zooms so labels stay
   readable. Above 1:1 zoom they grow with their parts through the full zoom
   range.
@@ -598,9 +616,24 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   dark: the paper and boxes tagged `data-sheet` (`paper`, `panel`, `note`,
   `frame`, `halo`), label text, and near-black ground wires. Part drawings,
   renders and wire-role colours keep their physical colours. Print sheets
-  portal outside `.diagramPane` and the SVG export clones bare attributes, so
-  both stay white. A new light-coloured box or label on the sheet needs a
-  `data-sheet` role or a class in that block, or it glares on screen.
+  portal outside `.diagramPane`, so they stay white. The SVG export writes each
+  element's computed paint and font into the file (`inlineSvgComputedStyles`),
+  because CSS-module classes do not travel with it; it sets
+  `data-export-capture` on the pane for that synchronous read, and the dark
+  rules are scoped `.diagramPane:not([data-export-capture])`, so the file is
+  the white sheet in every theme. A new dark rule keeps that scope. A new
+  light-coloured box or label on the sheet needs a `data-sheet` role or a
+  class in that block, or it glares on screen.
+- Print splits the signal sheet over several pages past four LED outputs
+  (`signalPrintPages`): bands of the one drawing, cut only between output
+  cards and clear of the controller and shifter chips, so chip and channel
+  numbers stay the connection schedule's.
+- Power figures go through `src/build/power/powerFormat.ts`: three
+  significant figures for currents, power and voltages, two for a drop below
+  a volt, mA below an amp. Drawn part labels use `formatAmps`
+  (`signalPresentation.ts`), the same figure set tight ("7.5A").
+- Manual zoom and fit share one floor (`clampDiagramZoom`, 0.2), and
+  `stepDiagramZoom` never moves the wrong way.
 - Every SVG id is per sheet. Print renders the screen sheet and each print
   sheet in one document, and `url(#id)` resolves to the first match, which
   print hides; a shared `component-shadow` id blanked every part drawn with

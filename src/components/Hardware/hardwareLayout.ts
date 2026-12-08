@@ -24,7 +24,9 @@
  *   rows, then comes down the flank of the board and plugs into its side, where
  *   a dev board's headers actually are. Every corner is square. Adding a part
  *   widens the bench rather than lengthening a diagonal across it, which is
- *   what puts the pane's spare horizontal space to use. See `routeBus`.
+ *   what puts the pane's spare horizontal space to use. See `routeBus`. Past
+ *   `OUTPUTS_PER_ROW` the driven parts wrap into balanced rows, and a run to a
+ *   lower row goes round the outside of the rows above it.
  *
  * Pure, so it is testable without mounting the pane.
  */
@@ -203,6 +205,21 @@ const LANE_STEP = 9
 const LANE_MARGIN = 14
 /** How sharply a run turns its corners. */
 const LINK_CORNER = 10
+/**
+ * The most parts the board drives in one row before the bench wraps.
+ *
+ * Width is the dimension this pane has to spare, so a row widens freely up to
+ * here. Past it a sixteen-output build laid every output in one strip that no
+ * fit could frame; it now wraps into balanced rows, the runs to a lower row
+ * travelling round the outside of the rows above.
+ */
+const OUTPUTS_PER_ROW = 8
+/**
+ * Where `planBus` ranks a run to a wrapped row: past any real distance on the
+ * bench, and small enough that adding a rank to it stays exact (near 2^52 a
+ * double cannot tell rank 2 from rank 3, and two detours swapped lanes).
+ */
+const WRAPPED_REACH = 1e9
 
 /**
  * How hard the size difference between parts is compressed.
@@ -408,18 +425,19 @@ export function hardwareArrangement(
 }
 
 /**
- * Bounds of everything the user reads on the bench, including captions.
- * Links always terminate on parts, so the part/caption union also contains
- * every link without needing a second bounds pass.
+ * Bounds of everything the user reads on the bench, including captions and
+ * the runs that go round the outside of the rows to a wrapped row. Every other
+ * run stays inside the rows it joins, so only the sides need the link points.
  */
 export function hardwareArrangementBounds(
   arrangement: HardwareArrangement,
 ): HardwareArrangementBounds | null {
   if (!arrangement.parts.length) return null
   const boxes = arrangement.parts.map((part) => captionBox(part, arrangement.captionScale))
-  const left = Math.min(...arrangement.parts.map((part, index) =>
+  const runX = arrangement.links.flatMap((link) => link.points.map((point) => point.x))
+  const left = Math.min(...runX, ...arrangement.parts.map((part, index) =>
     Math.min(part.x, boxes[index].left)))
-  const right = Math.max(...arrangement.parts.map((part, index) =>
+  const right = Math.max(...runX, ...arrangement.parts.map((part, index) =>
     Math.max(part.x + part.width, boxes[index].right)))
   const top = Math.min(...arrangement.parts.map((part, index) =>
     Math.min(part.y, boxes[index].top)))
@@ -608,8 +626,14 @@ function arrangeAtBand(
 
   // The lanes a fan-out travels along, plus clearance either side of the bundle.
   const channel = (count: number) => laneMargin * 2 + Math.max(0, count - 1) * laneStep
+  // Balanced rows, so sixteen outputs wrap as two rows of eight rather than
+  // eight, eight and nothing, and nine as five and four.
+  const rowCount = Math.max(1, Math.ceil(outputs.length / OUTPUTS_PER_ROW))
+  const perRow = Math.ceil(outputs.length / rowCount)
+  const outputRows = Array.from({ length: rowCount }, (_, row) => outputs.slice(row * perRow, (row + 1) * perRow))
+    .filter((row) => row.length > 0)
   const inChannel = channel(inputs.length)
-  const outChannel = channel(outputs.length)
+  const outChannel = channel(outputRows.flat().length)
 
   // Rows sit against the channel, aligned on the edge their runs leave from:
   // inputs on their lower edge, outputs on their upper one, so a bundle meets a
@@ -683,7 +707,60 @@ function arrangeAtBand(
       }
     }
   }
-  placeOutputRow(outputs, centreX, outputTop)
+  // Which side of the board a wrapped part's run goes round: the side its part
+  // sits on, the same rule `planBus` uses for every run.
+  const sideOf = (part: PlacedPart) => (part.x + part.width / 2 <= centreX ? 'left' : 'right')
+  const inputIds = new Set(inputs.map((part) => part.id))
+  const wrapRank = new Map<string, number>()
+  const wrappedRows: Array<{ ids: string[]; top: number }> = []
+  let rowTop = outputTop
+  outputRows.forEach((row, rowIndex) => {
+    if (rowIndex > 0) {
+      // Measured off what the rows above actually drew, descendants and
+      // captions included, then a channel as deep as the busier side needs.
+      const aboveBottom = Math.max(...placedParts
+        .filter((part) => !inputIds.has(part.id))
+        .map((part) => part.y + part.height + CAPTION_GAP * layoutScale + part.captionBlock))
+      const perSide = Math.max(...(['left', 'right'] as const).map((side) => rowSlots(row, centreX)
+        .filter((slot) => (slot.x + slot.width / 2 <= centreX ? 'left' : 'right') === side).length))
+      rowTop = aboveBottom + channel(perSide) + CAPTION_GAP * layoutScale
+      wrappedRows.push({ ids: row.map((part) => part.id), top: rowTop })
+    }
+    placeOutputRow(row, centreX, rowTop)
+  })
+
+  // Furthest round first: lower rows, then the part nearest the outside. That
+  // one ordering nests every detour — outer flank, lane nearest the board,
+  // outermost drop, lowest lane over its row — so no two of them cross.
+  const placedById = new Map(placedParts.map((part) => [part.id, part]))
+  const detours = new Map<string, { outerX: number; rowLaneY: number }>()
+  if (wrappedRows.length > 0) {
+    // Clear of every output and its label, so a detour never runs through text.
+    const halfLabel = (part: PlacedPart) => Math.max(part.slotWidth,
+      part.captionBlock > 0 ? CAPTION_MAX_WIDTH * captionScale : 0) / 2
+    const drivenParts = placedParts.filter((part) => !inputIds.has(part.id))
+    const rowsLeft = Math.min(...drivenParts.map((part) => Math.min(part.x, part.captionX - halfLabel(part))))
+    const rowsRight = Math.max(...drivenParts.map((part) => Math.max(part.x + part.width, part.captionX + halfLabel(part))))
+    for (const side of ['left', 'right'] as const) {
+      const wrapped = wrappedRows.flatMap((row, rowIndex) => row.ids
+        .map((id) => ({ part: placedById.get(id)!, rowIndex, top: row.top }))
+        .filter((entry) => sideOf(entry.part) === side))
+      const outward = (part: PlacedPart) => Math.abs(part.x + part.width / 2 - centreX)
+      wrapped.sort((a, b) => (b.rowIndex - a.rowIndex) || (outward(b.part) - outward(a.part)))
+      wrapped.forEach((entry, order) => {
+        // Rank 0 sorts nearest in `planBus`, so the furthest round gets the highest.
+        wrapRank.set(entry.part.id, wrapped.length - 1 - order)
+        const outerOffset = laneMargin + (wrapped.length - 1 - order) * laneStep
+        const inRow = wrapped.filter((other) => other.rowIndex === entry.rowIndex)
+        const rowLane = inRow.indexOf(entry)
+        detours.set(entry.part.id, {
+          outerX: side === 'left' ? rowsLeft - outerOffset : rowsRight + outerOffset,
+          rowLaneY: entry.top - laneMargin - rowLane * laneStep,
+        })
+      })
+    }
+  }
+
   // Planned before the board is placed, because its caption is placed beside it
   // and the bundle coming down that flank is what the caption has to clear.
   const runs = planBus(
@@ -693,6 +770,7 @@ function arrangeAtBand(
       [anchorId, { x: anchorX, width: anchorBox.width }] as const,
     ]),
     anchorId,
+    wrapRank,
   )
 
   const anchorPart = parts.find((part) => part.id === anchorId)
@@ -717,7 +795,7 @@ function arrangeAtBand(
       laneMargin,
       laneStep,
       corner: LINK_CORNER * layoutScale,
-    }), ...links.filter((link) => link.source !== anchorId && link.target !== anchorId).flatMap((link) => {
+    }, detours), ...links.filter((link) => link.source !== anchorId && link.target !== anchorId).flatMap((link) => {
       const source = placedParts.find((part) => part.id === link.source)
       const target = placedParts.find((part) => part.id === link.target)
       if (!source || !target) return []
@@ -797,6 +875,8 @@ function planBus(
   links: HardwarePartLink[],
   boxes: Map<string, { x: number; width: number }>,
   anchorId: string,
+  /** Parts in a wrapped row, ranked so the run going furthest round counts as the farthest. */
+  wrapRank: ReadonlyMap<string, number> = new Map(),
 ): BusRun[] {
   const anchor = boxes.get(anchorId)
   if (!anchor) return []
@@ -813,7 +893,15 @@ function planBus(
     boxes.has(link.source) && boxes.has(link.target)
     && (link.source === anchorId) !== (link.target === anchorId))
 
-  const reach = (link: HardwarePartLink) => Math.abs(centreOf(otherEnd(link)) - anchorCentre)
+  // A run to a wrapped row goes round the outside of every row above it, so it
+  // is farther than any run that drops straight into the first row: it takes
+  // an outer flank and the lane nearest the board, above the first row's runs.
+  const reach = (link: HardwarePartLink) => {
+    const rank = wrapRank.get(otherEnd(link))
+    return rank === undefined
+      ? Math.abs(centreOf(otherEnd(link)) - anchorCentre)
+      : WRAPPED_REACH + rank
+  }
   const nearestFirst = (group: HardwarePartLink[]) =>
     [...group].sort((a, b) => reach(a) - reach(b))
 
@@ -894,6 +982,8 @@ function routeBus(
   parts: PlacedPart[],
   anchorId: string,
   geometry: { laneMargin: number; laneStep: number; corner: number },
+  /** Runs to a wrapped row: the lane round the rows above, and the lane over their own row. */
+  detours: ReadonlyMap<string, { outerX: number; rowLaneY: number }> = new Map(),
 ): PlacedLink[] {
   const byId = new Map(parts.map((part) => [part.id, part]))
   const anchor = byId.get(anchorId)
@@ -935,6 +1025,7 @@ function routeBus(
     }
 
     const laneY = anchor.y + anchor.height + channel
+    const detour = detours.get(part.id)
     routed.push({
       source: run.link.source,
       target: run.link.target,
@@ -943,13 +1034,23 @@ function routeBus(
       x2: partX,
       y2: part.y,
       corner: geometry.corner,
-      points: [
-        { x: edgeX, y: portY },
-        { x: sideX, y: portY },
-        { x: sideX, y: laneY },
-        { x: partX, y: laneY },
-        { x: partX, y: part.y },
-      ],
+      points: detour
+        ? [
+          { x: edgeX, y: portY },
+          { x: sideX, y: portY },
+          { x: sideX, y: laneY },
+          { x: detour.outerX, y: laneY },
+          { x: detour.outerX, y: detour.rowLaneY },
+          { x: partX, y: detour.rowLaneY },
+          { x: partX, y: part.y },
+        ]
+        : [
+          { x: edgeX, y: portY },
+          { x: sideX, y: portY },
+          { x: sideX, y: laneY },
+          { x: partX, y: laneY },
+          { x: partX, y: part.y },
+        ],
     })
   }
 

@@ -17,6 +17,71 @@ export async function inlineSvgImages(svg: SVGSVGElement) {
   }))
 }
 
+/** Painting and text properties a child takes from its parent. */
+const INHERITED_STYLE_PROPERTIES = [
+  'fill', 'fill-opacity', 'fill-rule',
+  'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-dashoffset',
+  'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
+  'paint-order', 'visibility', 'color',
+  'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing',
+  'text-anchor', 'dominant-baseline',
+] as const
+
+/** Properties that do not inherit, with the value that needs no writing. */
+const OWN_STYLE_PROPERTIES: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['opacity', ['1']],
+  ['display', ['inline', 'block', '']],
+  ['filter', ['none', '']],
+  ['mix-blend-mode', ['normal', '']],
+]
+
+type ComputedStyleReader = (element: Element) => Pick<CSSStyleDeclaration, 'getPropertyValue'>
+
+/**
+ * Writes the app's styling into an exported SVG clone as inline styles.
+ *
+ * Wires, labels and panels take their stroke, fill and font from CSS-module
+ * classes, which stay behind in the app's stylesheet when the file is opened
+ * elsewhere: power wires then drew as filled black polygons. Each clone
+ * element gets the computed value of the painting and text properties from its
+ * source twin. An inherited property is written only where it differs from the
+ * parent's, and on the root in full, so the file keeps every value without
+ * repeating it on each element. `clone` must still have `source`'s shape:
+ * call this before adding anything to it.
+ */
+export function inlineSvgComputedStyles(
+  source: Element,
+  clone: Element,
+  readStyle: ComputedStyleReader = (element) => window.getComputedStyle(element),
+) {
+  const visit = (from: Element, to: Element, parent: Pick<CSSStyleDeclaration, 'getPropertyValue'> | null) => {
+    const computed = readStyle(from)
+    // Written as text: the computed values already include any inline style,
+    // so appending them after it changes nothing the app showed.
+    const declarations: string[] = []
+    for (const property of INHERITED_STYLE_PROPERTIES) {
+      const value = computed.getPropertyValue(property)
+      if (!value || (parent && parent.getPropertyValue(property) === value)) continue
+      declarations.push(`${property}: ${value}`)
+    }
+    for (const [property, defaults] of OWN_STYLE_PROPERTIES) {
+      const value = computed.getPropertyValue(property)
+      if (!defaults.includes(value)) declarations.push(`${property}: ${value}`)
+    }
+    if (declarations.length > 0) {
+      const existing = to.getAttribute('style')?.trim().replace(/;$/, '')
+      to.setAttribute('style', [existing, ...declarations].filter(Boolean).join('; '))
+    }
+    const children = Array.from(from.children)
+    const cloneChildren = Array.from(to.children)
+    children.forEach((child, index) => {
+      const twin = cloneChildren[index]
+      if (twin && twin.tagName === child.tagName) visit(child, twin, computed)
+    })
+  }
+  visit(source, clone, null)
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const BAND_FONT_SIZE = 13
 const BAND_LINE_HEIGHT = 18

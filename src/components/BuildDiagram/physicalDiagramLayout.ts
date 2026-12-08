@@ -1445,6 +1445,31 @@ export function levelShifterSupplyPoint(
   return levelShifterPinPoint(geometry, terminal === 'vcc' ? geometry.vcc : geometry.gnd, levelShifterChipY(geometry, chipIndex * geometry.channels))
 }
 
+/** From the lower edge of a chip's picture to the centre of its bypass capacitor. */
+const LEVEL_SHIFTER_BYPASS_DROP = 10
+/** From the bypass capacitor's centre to the foot of its value caption. */
+export const LEVEL_SHIFTER_BYPASS_DEPTH = 21
+
+/**
+ * Centre of the 0.1 µF bypass capacitor drawn for chip `chipIndex`: under the
+ * chip's picture, midway between its pin columns, above the detour lanes that
+ * wrap under the chip. Its leads end in +5V and GND net symbols, the nets of
+ * the chip's own VCC and GND pins, which sit at opposite corners of a DIP.
+ */
+export function levelShifterBypassPoint(geometry: LevelShifterGeometry, chipIndex: number): { x: number; y: number } {
+  const chipY = levelShifterChipY(geometry, chipIndex * geometry.channels)
+  return {
+    x: LEVEL_SHIFTER_X + ((geometry.leftPinX + geometry.rightPinX) / 2),
+    y: chipY + Math.round(geometry.render.y + geometry.render.height + LEVEL_SHIFTER_BYPASS_DROP),
+  }
+}
+
+/** Lowest point of a chip's drawing: its frame, or its bypass capacitor's caption where that runs lower. */
+export function levelShifterChipBottom(geometry: LevelShifterGeometry, chipIndex: number): number {
+  const chipY = levelShifterChipY(geometry, chipIndex * geometry.channels)
+  return Math.max(chipY + geometry.frameHeight, levelShifterBypassPoint(geometry, chipIndex).y + LEVEL_SHIFTER_BYPASS_DEPTH)
+}
+
 /**
  * A chip's pins the board ties to VCC (`v5`) or to ground when `usedChannels`
  * carry data, tied-high first: the block's ties plus each spare channel's input

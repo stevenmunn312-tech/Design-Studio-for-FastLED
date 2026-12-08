@@ -120,6 +120,34 @@ describe('OutputConsole', () => {
     expect(getByText(/legacy adc driver is deprecated/)).toBeTruthy()
   })
 
+  it('follows new output only while scrolled to the bottom', () => {
+    const { container } = render(<OutputConsole />)
+    const body = container.querySelector('pre')!
+    // jsdom has no layout: give the log a 1000 px body in a 200 px window.
+    let scrollHeight = 1000
+    Object.defineProperty(body, 'scrollHeight', { configurable: true, get: () => scrollHeight })
+    Object.defineProperty(body, 'clientHeight', { configurable: true, get: () => 200 })
+    let scrollTop = 0
+    Object.defineProperty(body, 'scrollTop', { configurable: true, get: () => scrollTop, set: (value: number) => { scrollTop = value } })
+
+    act(() => useUploadStore.setState({ log: 'compile line\nupload line\nmore\n' }))
+    expect(body.scrollTop).toBe(1000)
+
+    // Scrolled back to read: the board printing more must not pull the view down.
+    body.scrollTop = 300
+    fireEvent.scroll(body)
+    scrollHeight = 1200
+    act(() => useUploadStore.setState({ log: 'compile line\nupload line\nmore\nand more\n' }))
+    expect(body.scrollTop).toBe(300)
+
+    // Back at the bottom, it follows again.
+    body.scrollTop = 1000
+    fireEvent.scroll(body)
+    scrollHeight = 1400
+    act(() => useUploadStore.setState({ log: 'compile line\nupload line\nmore\nand more\nlast\n' }))
+    expect(body.scrollTop).toBe(1400)
+  })
+
   it('disables copying when there is no output', () => {
     useUploadStore.setState({ log: '' })
     const { getByRole } = render(<OutputConsole />)
