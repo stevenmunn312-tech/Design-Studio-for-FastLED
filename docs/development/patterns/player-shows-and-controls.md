@@ -18,6 +18,13 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   frame, stops while paused, restarts with each track, jumps ahead when the
   library leads by more than `SONG_CLOCK_SLACK_MS`, and waits when a stalled
   decoder falls behind; it never steps back within a track.
+  Song Info's elapsed time and progress (`songElapsedSec` in
+  `playerSongInfoCpp.ts`) still read `getAudioCurrentTime()` in whole
+  seconds; that is enough for a time readout (decided 2026-12-08).
+- **Song changes on the Performance SD player** (decided 2026-12-08). A card
+  with one song replays it at the end. Across a song change, the pattern and
+  palette on screen carry over until the new song's show sends its first
+  events; the player does not blank or reset them.
 - **Motion clock.** Pattern animation advances by each `posMs` step times a rate
   from loudness (0.4x silent to 1.25x at the peak, smoothed 0.6 s) and detected
   tempo folded into 80-160 BPM (smoothed 4 s, relative to 120):
