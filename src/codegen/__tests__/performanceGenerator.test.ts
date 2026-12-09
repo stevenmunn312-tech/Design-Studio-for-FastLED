@@ -510,6 +510,45 @@ describe('generateShow — extra transitions from a wired TransitionPool', () =>
     expect(ids).toEqual([1, 0])
   })
 
+  describe('palette modes', () => {
+    // Calm and energetic sections alternate in a bright song.
+    const moods: SongAnalysis = {
+      ...analysis,
+      durationMs: 8000,
+      sections: [
+        { startMs: 0, endMs: 2000, type: 'verse', energy: 0.3 },
+        { startMs: 2000, endMs: 4000, type: 'chorus', energy: 0.9 },
+        { startMs: 4000, endMs: 6000, type: 'verse', energy: 0.3 },
+        { startMs: 6000, endMs: 8000, type: 'chorus', energy: 0.9 },
+      ],
+    }
+    const palettes = (mode: 'mood' | 'cycle' | 'fixed', fixedPalette = '') => generateShow(moods, { paletteMode: mode, fixedPalette })
+      .events.filter((event) => event.cmd === 'SET_PALETTE').map((event) => String(event.params.name))
+
+    it('Mood follows each section mood and keeps one palette per mood', () => {
+      for (let run = 0; run < 10; run++) {
+        const [calm, lively, calmAgain, livelyAgain] = palettes('mood')
+        expect(['ocean', 'forest', 'laguna', 'opal']).toContain(calm)
+        expect(['rainbow', 'party', 'citrus', 'synthwave']).toContain(lively)
+        expect(calmAgain).toBe(calm)
+        expect(livelyAgain).toBe(lively)
+      }
+    })
+
+    it('Cycle steps through the palettes in order, one per section', () => {
+      const spy = vi.spyOn(Math, 'random').mockReturnValue(0)
+      try {
+        expect(palettes('cycle')).toEqual(['rainbow', 'party', 'citrus', 'synthwave'])
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
+    it('Fixed keeps its palette for every section', () => {
+      expect(palettes('fixed', 'lava')).toEqual(['lava', 'lava', 'lava', 'lava'])
+    })
+  })
+
   it('names the patterns, palettes and transitions a show can reach', () => {
     expect(generatedShowPatternNames()).not.toContain('SolidColor')
     expect(generatedShowPatternNames()).toContain('Kaleidoscope')

@@ -47,6 +47,12 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The Performance Generator's Mood palette mode now follows the song: each
+  section gets a palette for its own mood, so calm verses and loud choruses
+  differ, and every chorus shares one palette. Before, Mood kept a single
+  palette for the whole song. Cycle now steps through the palettes in order,
+  a new one each section, instead of drawing at random. A show changes when
+  it is next regenerated; locked sections keep their palettes.
 - An edit in the Edit lanes editor now locks the song section it touches, as
   an edit on the node's timeline already did, and the editor says which
   section it locked. Before, those edits were not locked, so changing a

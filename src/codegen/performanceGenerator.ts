@@ -159,11 +159,17 @@ const MOOD_PALETTES: Record<string, string[]> = {
   calm_dark:         ['ice', 'purple', 'deepsea', 'amethyst', 'aurora'],
 }
 
-function choosePalette(energy: number, valence: number): string {
+/** Every generated palette in a fixed order: the list Cycle steps through. */
+const CYCLE_PALETTES = [...new Set(Object.values(MOOD_PALETTES).flat())]
+
+function moodKey(energy: number, valence: number): string {
   const energetic = energy > 0.55
   const bright    = valence > 0.5
-  const key = `${energetic ? 'energetic' : 'calm'}_${bright ? 'bright' : 'dark'}`
-  const opts = MOOD_PALETTES[key]
+  return `${energetic ? 'energetic' : 'calm'}_${bright ? 'bright' : 'dark'}`
+}
+
+function choosePalette(energy: number, valence: number): string {
+  const opts = MOOD_PALETTES[moodKey(energy, valence)]
   return opts[Math.floor(Math.random() * opts.length)]
 }
 
@@ -522,9 +528,24 @@ export function generateShow(
   const push = (t: number, cmd: ShowEvent['cmd'], params: ShowEvent['params']) =>
     events.push({ t: Math.round(t), cmd, params })
 
-  const basePalette = opts.paletteMode === 'fixed' && opts.fixedPalette
-    ? opts.fixedPalette
-    : choosePalette(analysis.mood.energy, analysis.mood.valence)
+  // Fixed keeps one palette for the song: its own pick, else one for the song's mood.
+  const fixedPalette = opts.paletteMode !== 'fixed' ? ''
+    : opts.fixedPalette || choosePalette(analysis.mood.energy, analysis.mood.valence)
+  // Mood follows each section's mood: its energy and the song's brightness.
+  // One palette per mood is drawn for the song, so a section that returns to
+  // a mood returns to its palette.
+  const moodPalettes = new Map<string, string>()
+  const moodPalette = (energy: number) => {
+    const key = moodKey(energy, analysis.mood.valence)
+    const known = moodPalettes.get(key)
+    if (known) return known
+    const picked = choosePalette(energy, analysis.mood.valence)
+    moodPalettes.set(key, picked)
+    return picked
+  }
+  // Cycle steps through every palette in order, one per section, from a random start.
+  let cycleAt = opts.paletteMode === 'cycle' ? Math.floor(Math.random() * CYCLE_PALETTES.length) : 0
+  const nextCyclePalette = () => CYCLE_PALETTES[cycleAt++ % CYCLE_PALETTES.length]
 
   const baseSpeed = speedFromBpm(analysis.beats.bpm)
 
@@ -543,9 +564,9 @@ export function generateShow(
   let prevName: string | undefined
 
   for (const section of sections) {
-    const palette = opts.paletteMode === 'cycle'
-      ? choosePalette(section.energy, analysis.mood.valence)
-      : basePalette
+    const palette = opts.paletteMode === 'fixed' ? fixedPalette
+      : opts.paletteMode === 'cycle' ? nextCyclePalette()
+        : moodPalette(section.energy)
 
     // Pattern switches: at the section start, at each change of character
     // inside it, and between those on whole phrases of at least `minTime`

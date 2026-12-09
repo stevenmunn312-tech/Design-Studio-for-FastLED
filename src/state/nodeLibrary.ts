@@ -3528,7 +3528,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     energySensitivity: 'How readily loud sections speed patterns up and trigger surges, 0 calm to 1 eager.',
     transitionSec: 'Seconds a pattern change takes when the show switches patterns.',
     minTime: 'Minimum seconds a pattern stays before the show may switch on a beat.',
-    paletteMode: 'Mood picks a palette per song section, Cycle rotates palettes, Fixed keeps one palette.',
+    paletteMode: 'Mood changes palette with the mood of each song section, and a section that returns to a mood returns to its palette. Cycle moves to the next palette every section. Fixed keeps one palette.',
     fixedPalette: 'The palette used for the whole show when Palette Mode is Fixed.',
     useGroupInputs: 'Feed each pattern\'s reactivity, speed and palette inputs from the music so patterns follow the song. Any other Group Input with a plain name gets its own lane in the show editor.',
   },
