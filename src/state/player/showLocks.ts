@@ -118,6 +118,29 @@ export function locksForEventChanges(
   return normalizeLocks(locks, next.durationMs)
 }
 
+/**
+ * The locks after an edit: `base` plus the section of every event the edit
+ * added, removed or retimed. A change outside every section, or a show with
+ * no sections, locks the whole show.
+ */
+export function locksAfterEdit(
+  previous: ShowFile,
+  next: ShowFile,
+  sections: readonly SongSection[],
+  base: readonly ShowLock[],
+): ShowLock[] {
+  const before = new Set(previous.events.map(eventKey))
+  const after = new Set(next.events.map(eventKey))
+  const changed = [
+    ...next.events.filter((event) => !before.has(eventKey(event))),
+    ...previous.events.filter((event) => !after.has(eventKey(event))),
+  ]
+  if (changed.length === 0) return normalizeLocks(base, next.durationMs)
+  const unmapped = changed.some((event) => !sectionLockAt(sections, event.t))
+  if (sections.length === 0 || unmapped) return [{ startMs: 0, endMs: Math.max(next.durationMs, 1) }]
+  return normalizeLocks([...base, ...locksForEventChanges(previous, next, sections)], next.durationMs)
+}
+
 export function formatLockSpan(lock: ShowLock): string {
   const fmt = (ms: number) => {
     const s = Math.max(0, Math.round(ms / 1000))

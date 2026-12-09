@@ -7,7 +7,7 @@ import { useGraphStore, rootGraphEdges, rootGraphNodes, type StudioNode } from '
 import { useUiStore } from '../uiStore'
 import { wiredPatternCollection, wiredTransitionStyles } from '../patterns/patternCollectionWiring'
 import {
-  effectiveLocks, locksForEventChanges, normalizeLocks, regenerateKeepingLocks, type ShowLock,
+  effectiveLocks, locksAfterEdit, normalizeLocks, regenerateKeepingLocks, type ShowLock,
 } from './showLocks'
 import { recordPerfTask } from '../../dev/perfMonitor'
 import { DEMO_TRACK_FILE } from './demoTrack'
@@ -27,10 +27,6 @@ import {
  * their filtered graph copies. Two definitions of "which patterns are in this
  * show" is exactly how measurement and upload end up disagreeing.
  */
-function eventKey(event: ShowFile['events'][number]): string {
-  return JSON.stringify([event.t, event.cmd, event.params])
-}
-
 function wiredProfiles() {
   const state = useGraphStore.getState()
   return wiredPatternCollection(rootGraphNodes(state), rootGraphEdges(state))
@@ -320,15 +316,7 @@ export const useMusicStore = create<MusicState>((set, get) => ({
         } else if (!previous) {
           nextLocks = show.durationMs > 0 ? [{ startMs: 0, endMs: show.durationMs }] : []
         } else {
-          const changed = locksForEventChanges(previous, show, sections)
-          const changedTimes = [
-            ...show.events.filter((event) => !previous.events.some((old) => eventKey(old) === eventKey(event))),
-            ...previous.events.filter((event) => !show.events.some((next) => eventKey(next) === eventKey(event))),
-          ]
-          const unmapped = changedTimes.some((event) => !sections.some((section) => event.t >= section.startMs && event.t < section.endMs))
-          nextLocks = sections.length === 0 || unmapped
-            ? [{ startMs: 0, endMs: Math.max(show.durationMs, 1) }]
-            : normalizeLocks([...effectiveLocks(previous, !!e.edited), ...changed], show.durationMs)
+          nextLocks = locksAfterEdit(previous, show, sections, effectiveLocks(previous, !!e.edited))
         }
         const nextShow: ShowFile = { ...show }
         if (nextLocks.length > 0) nextShow.locks = nextLocks

@@ -146,6 +146,28 @@ export function setEventRamp(events: readonly ShowEvent[], index: number, rampMs
   })
 }
 
+export function setEventValue(events: readonly ShowEvent[], index: number, value: number): ShowEvent[] {
+  return events.map((event, eventIndex) => (
+    eventIndex !== index || !RAMP_COMMANDS.has(event.cmd) ? event : { ...event, params: { ...event.params, value } }
+  ))
+}
+
+/**
+ * The value a point dragged `dyPx` (down is positive) lands on, on a lane
+ * `spanPx` tall that shows `range`: clamped to the range, rounded to `step`.
+ */
+export function valueFromDrag(
+  origin: number,
+  dyPx: number,
+  spanPx: number,
+  range: { min: number; max: number },
+  step: number,
+): number {
+  const raw = origin - (dyPx / Math.max(1, spanPx)) * (range.max - range.min)
+  const clamped = Math.max(range.min, Math.min(range.max, raw))
+  return step > 0 ? Number((Math.round(clamped / step) * step).toFixed(6)) : clamped
+}
+
 export function setTransitionDuration(events: readonly ShowEvent[], index: number, durationSec: number): ShowEvent[] {
   return events.map((event, eventIndex) => {
     if (eventIndex !== index || event.cmd !== 'TRANSITION') return event

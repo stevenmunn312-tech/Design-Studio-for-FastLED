@@ -30,9 +30,23 @@ share link, migrating it where a shape has changed.
   preview, instead of the board's uptime. Master Speed now changes their rate
   on the LEDs, and a pattern set to Restart starts its beat again when a show
   or slideshow enters it.
+- The Performance Generator's Edit lanes editor is easier to use. Drag a
+  speed, brightness, energy or input dot up or down to change its value, and
+  a ramp's end diamond to change where it ends; a tag by the pointer shows
+  the value as you drag. Each lane has a + that adds an event at the
+  playhead, and clicking a lane name folds it away. An overview strip of the
+  whole song replaces the scroll slider: drag its box to scroll, an edge to
+  zoom. Fit shows the whole song and double-clicking a section zooms to it.
+  Ctrl+A selects everything in view, Escape clears the selection before it
+  closes the editor, the shortcuts moved behind a ? button, and the event
+  inspector stays in view at the bottom.
 
 ### Fixed
 
+- An edit in the Edit lanes editor now locks the song section it touches, as
+  an edit on the node's timeline already did, and the editor says which
+  section it locked. Before, those edits were not locked, so changing a
+  generator setting could regenerate the show over them.
 - The browser's copy of your projects and recovery snapshots no longer runs
   out of room. It lived in localStorage, about 5 MB for everything, rewritten
   whole on every save; a few projects with music filled it and later saves

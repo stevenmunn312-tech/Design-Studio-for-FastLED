@@ -415,26 +415,37 @@ transition renders once and is not a new entry.
 ### Song lanes
 
 `ShowTimeline` stays the overview strip on the Performance Generator. **Edit lanes**
-opens the full-size "Show lanes" dialog (`ShowLaneEditor`, closes on Escape through
-`useEscapeLayer`). Under a time ruler sit the section bands, the beat grid (every
-fourth beat a bar line), the energy envelope, the pattern clips and event lanes:
-transition, palette, speed, brightness, energy, beat flash, particles, and one lane per
-named input. There is no anonymous param lane: an unnamed `SET_PARAM` has nothing to
-drive.
+opens the full-size "Show lanes" dialog (`ShowLaneEditor`). Escape goes through
+`useEscapeLayer`: it closes the shortcut list first, then clears the selection, then
+closes the dialog. Under the overview strip and a time ruler sit the section bands, the
+beat grid (every fourth beat a bar line), the song energy envelope, the pattern clips
+and event lanes: transition, palette, speed, brightness, energy, beat flash, particles,
+and one lane per named input. There is no anonymous param lane: an unnamed `SET_PARAM`
+has nothing to drive.
 
 - A pattern clip runs from one `SET_PATTERN` to the next, labelled by name; a returning
   pattern keeps its colour. The transition is the overlap at the boundary; dragging it
   changes `duration`. A palette runs to the next palette and is drawn as its gradient.
 - Speed, brightness, energy and named inputs are drawn as the line the players follow
   (`channelPath` in `showLanes.ts`, the `showRamp.ts` rule): a dot where each event
-  starts, a diamond where its ramp ends.
+  starts, a diamond where its ramp ends. An unramped dot drags in time and value; a
+  ramped dot drags in time, and its diamond drags the ramp length and the value it
+  ramps to (`valueFromDrag`, `setEventValue`). Shift holds a drag to one axis. A tag by
+  the pointer shows the time or value while dragging.
 - Selecting an event opens the inspector, which edits time, ramp and params through
   `ShowEventFields` (names, colours, defaults in `showEventMeta.ts`, shared with the
-  overview strip). A slider drag on one event is one undo step. Double-clicking an
-  empty stretch adds an event that starts on the value already in force
-  (`newLaneEvent`). Zoom (buttons, Ctrl+wheel), scroll, drag-to-retime with snap to
-  beat, section or nothing (only snaps with marks), box and shift selection, copy,
-  paste, delete, nudges, undo/redo. Only the visible window is drawn.
+  overview strip). A slider drag on one event is one undo step. A lane's + button
+  (at the playhead when it is in view, else mid-view) or a double-click on an empty
+  stretch adds an event that starts on the value already in force (`newLaneEvent`).
+  Zoom (buttons, Fit, Ctrl+wheel, double-click a section band), the overview strip
+  (drag the window box to scroll, an edge to zoom), drag-to-retime with snap to beat,
+  section or nothing (only snaps with marks), box, shift and Ctrl+A selection, copy,
+  paste, delete, nudges, undo/redo. Only the visible window is drawn. Clicking a lane
+  name folds the lane; the folded set is kept in localStorage for every show. The `?`
+  button lists the shortcuts. The inspector stays pinned to the bottom of the dialog.
+- Edits save as they are made. A song edit locks the section it touches
+  (`locksAfterEdit` in `showLocks.ts`, the same rule as the store's auto lock), and the
+  header says which section locked while its band flashes.
 - The Performance Generator hands the editor its position and transport: a playhead,
   seeking ruler, Space to play/pause, page turn when the playhead leaves a zoomed view.
   A locked span is hatched across every lane.

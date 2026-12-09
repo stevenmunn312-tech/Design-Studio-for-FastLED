@@ -27,6 +27,7 @@ const sections = [
 describe('ShowLaneEditor', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
+    localStorage.clear()
   })
 
   function open(onCommit = vi.fn(), onClose = vi.fn()) {
@@ -134,12 +135,82 @@ describe('ShowLaneEditor', () => {
     expect(onCommit.mock.calls.length).toBe(commits)
   })
 
-  it('zooms the visible window so the scroll range opens', () => {
+  it('zooms the visible window so the scroll range opens, and Fit shows the whole song again', () => {
     const { view } = open()
-    const scroll = view.getByLabelText('Timeline scroll') as HTMLInputElement
-    expect(scroll.max).toBe('0')
+    const scroll = view.getByRole('slider', { name: 'Timeline scroll' })
+    expect(scroll.getAttribute('aria-valuemax')).toBe('0')
     fireEvent.click(view.getByRole('button', { name: 'Zoom in' }))
-    expect(Number(scroll.max)).toBeGreaterThan(0)
+    expect(Number(scroll.getAttribute('aria-valuemax'))).toBeGreaterThan(0)
+    fireEvent.keyDown(scroll, { key: 'End' })
+    expect(scroll.getAttribute('aria-valuenow')).toBe(scroll.getAttribute('aria-valuemax'))
+    fireEvent.click(view.getByRole('button', { name: 'Fit whole song' }))
+    expect(scroll.getAttribute('aria-valuemax')).toBe('0')
+  })
+
+  it('zooms to a section on double-click', () => {
+    const { view } = open()
+    const band = view.getByLabelText('drop section type').parentElement!
+    fireEvent.doubleClick(band)
+    const scroll = view.getByRole('slider', { name: 'Timeline scroll' })
+    expect(scroll.getAttribute('aria-valuenow')).toBe('4000')
+    expect(scroll.getAttribute('aria-valuetext')).toBe('0:04.0 to 0:10.0')
+  })
+
+  it('clears the selection on the first Escape and closes on the next', () => {
+    const { view, onClose } = open()
+    const marker = view.getByRole('button', { name: 'Brightness at 1000 ms' })
+    fireEvent.click(marker)
+    expect(marker.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(view.getByRole('button', { name: 'Brightness at 1000 ms' }).getAttribute('aria-pressed')).toBe('false')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('selects every drawn event in view with Ctrl+A', () => {
+    const { view } = open()
+    fireEvent.keyDown(view.getByRole('dialog'), { key: 'a', ctrlKey: true })
+    expect(view.getByText(`${show.events.length} events selected`)).toBeTruthy()
+  })
+
+  it('drags an unramped value point up to raise its value', () => {
+    const { view, onCommit } = open()
+    const point = view.getByRole('button', { name: 'Brightness at 1000 ms' })
+    const fire = (type: string, target: EventTarget, clientY: number) => {
+      target.dispatchEvent(new PointerEvent(type, { clientX: 100, clientY, bubbles: true, cancelable: true }))
+    }
+    act(() => {
+      fire('pointerdown', point, 100)
+      fire('pointermove', window, 85)
+      fire('pointerup', window, 85)
+    })
+    const raised = (onCommit.mock.calls.at(-1)?.[0] as ShowFile).events.find((event) => event.cmd === 'SET_BRIGHTNESS')
+    expect(raised?.t).toBe(1000)
+    expect(Number(raised?.params.value)).toBeGreaterThan(180)
+  })
+
+  it('adds an event from a lane + button and folds a lane from its name', () => {
+    const { view, onCommit } = open()
+    fireEvent.click(view.getByRole('button', { name: 'Add Particles' }))
+    const added = onCommit.mock.calls.at(-1)?.[0] as ShowFile
+    expect(added.events.filter((event) => event.cmd === 'PARTICLE_BURST')).toHaveLength(1)
+
+    const fold = view.getByRole('button', { name: 'Brightness', expanded: true })
+    fireEvent.click(fold)
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    expect(view.queryByRole('button', { name: 'Brightness at 1000 ms' })).toBeNull()
+    fireEvent.click(fold)
+    expect(view.getByRole('button', { name: 'Brightness at 1000 ms' })).toBeTruthy()
+  })
+
+  it('locks the section an edit touches and says so', () => {
+    const { view, onCommit } = open()
+    fireEvent.click(view.getByRole('button', { name: 'Brightness at 1000 ms' }))
+    fireEvent.keyDown(view.getByRole('dialog'), { key: 'Delete' })
+    expect(onCommit.mock.calls.at(-1)?.[1]).toEqual([{ startMs: 0, endMs: 4000 }])
+    expect(view.getByRole('status').textContent).toBe('Verse locked · Regenerate keeps it')
+    expect(view.getByRole('button', { name: 'Unlock verse' })).toBeTruthy()
   })
 
   it('leaves keys typed into its fields to those fields', () => {
@@ -150,7 +221,7 @@ describe('ShowLaneEditor', () => {
     // Backspace edits the number; it used to delete the selected event.
     fireEvent.keyDown(ramp, { key: 'Backspace' })
     // Arrows on the scroll slider scroll; they used to nudge the selection.
-    fireEvent.keyDown(view.getByLabelText('Timeline scroll'), { key: 'ArrowRight' })
+    fireEvent.keyDown(view.getByRole('slider', { name: 'Timeline scroll' }), { key: 'ArrowRight' })
     expect(onCommit.mock.calls.length).toBe(before)
     expect(view.getByRole('button', { name: 'Brightness at 1000 ms' })).toBeTruthy()
   })

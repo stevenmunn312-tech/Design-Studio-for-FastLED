@@ -10,7 +10,7 @@
 }
 
 .dialog {
-  --lane-label: 104px;
+  --lane-label: 156px;
   --lane-gap: 8px;
   width: min(1600px, 100%);
   max-height: min(940px, 100%);
@@ -26,12 +26,23 @@
   font-family: var(--font-body);
 }
 
+/* The dialog scrolls; its rows keep their height instead of squeezing to fit. */
+.dialog > * {
+  flex: none;
+}
+
 /* ── Header ── */
 .bar {
+  position: sticky;
+  top: calc(var(--space-0) * -3);
+  z-index: 5;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-1);
+  margin-top: calc(var(--space-0) * -3);
+  padding: calc(var(--space-0) * 3) 0 var(--space-0);
+  background: var(--bg-primary);
 }
 
 .bar h2 {
@@ -99,16 +110,120 @@
   color: var(--text-secondary);
 }
 
-.scroll {
-  display: grid;
-  grid-template-columns: var(--lane-label) 1fr;
-  align-items: center;
-  gap: var(--lane-gap);
-  font-size: var(--fs-label);
+.status {
+  min-width: 0;
+  font-size: var(--fs-caption);
   color: var(--text-secondary);
 }
 
-.scroll input { accent-color: var(--accent-ui); }
+.statusLock {
+  color: var(--accent-favourites);
+  font-weight: 600;
+}
+
+.done {
+  border-color: var(--accent-ui) !important;
+}
+
+.shortcutsWrap {
+  position: relative;
+}
+
+.shortcuts {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  width: 380px;
+  padding: var(--space-1) calc(var(--space-0) * 3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  box-shadow: 0 8px 24px color-mix(in srgb, black 35%, transparent);
+}
+
+.shortcuts dl {
+  margin: 0;
+  display: grid;
+  gap: calc(var(--space-0) * 1.25);
+}
+
+.shortcuts dl > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: var(--space-1);
+  font-size: var(--fs-caption);
+}
+
+.shortcuts dt {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.shortcuts dd {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* ── Overview: the whole song, with the visible window as a box ── */
+.overview {
+  position: relative;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--bg-panel);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.overviewClip {
+  position: absolute;
+  top: 5px;
+  height: 8px;
+  opacity: 0.55;
+  pointer-events: none;
+  box-shadow: inset 1px 0 0 var(--bg-primary);
+}
+
+.overviewPlayhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent-ui);
+  pointer-events: none;
+}
+
+.window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 10px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--text-secondary);
+  border-radius: 4px;
+  cursor: grab;
+}
+
+.windowZoomed {
+  border-color: var(--accent-ui);
+  background: color-mix(in srgb, var(--accent-ui) 14%, transparent);
+}
+
+.window:focus-visible {
+  outline: 2px solid var(--accent-ui);
+  outline-offset: 1px;
+}
+
+.windowEdge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.windowStart { left: -4px; }
+.windowEnd { right: -4px; }
 
 /* ── Lanes ── */
 .lanesWrap {
@@ -136,10 +251,72 @@
   display: flex;
   align-items: center;
   gap: calc(var(--space-0) * 1.5);
+  min-width: 0;
   font-size: 11px;
   color: var(--text-secondary);
   white-space: nowrap;
+}
+
+.laneLabel {
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.foldButton {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-0) * 1.5);
+  min-width: 0;
+  height: 20px;
+  padding: 0 var(--space-0) 0 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.foldButton:hover { color: var(--text-primary); }
+
+.chevron {
+  display: inline-block;
+  width: 10px;
+  font-size: 10px;
+  transition: transform 120ms ease;
+}
+
+.chevronFolded { transform: rotate(-90deg); }
+
+.addButton {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 15px;
+  cursor: pointer;
+}
+
+.addButton:hover { border-color: var(--accent-ui); }
+
+.range + .addButton { margin-left: 0; }
+
+.foldButton:focus-visible,
+.addButton:focus-visible {
+  outline: 2px solid var(--accent-ui);
+  outline-offset: 1px;
+}
+
+.foldedTrack {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-panel);
 }
 
 .dot {
@@ -209,7 +386,7 @@
 
 .patternTrack { height: 40px; }
 
-.valueTrack { height: 44px; }
+.valueTrack { height: 52px; }
 
 /* Every event shares one shape language: a coloured body, a ring when chosen. */
 .clip,
@@ -270,7 +447,7 @@
 
 .marker {
   top: 3px;
-  width: 8px;
+  width: 12px;
   height: 20px;
   border-radius: 3px;
 }
@@ -279,9 +456,10 @@
 .point,
 .handle {
   color: inherit;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--bg-panel);
   background: currentColor;
 }
 
@@ -294,6 +472,7 @@
 
 .on {
   z-index: 2;
+  box-shadow: 0 0 0 2px var(--bg-panel), 0 0 0 4px var(--text-primary);
 }
 
 .clip:focus-visible,
@@ -388,8 +567,20 @@
   background: var(--accent-favourites);
 }
 
+.sectionFlash {
+  animation: lockFlash 0.6s ease-in-out 3;
+}
+
+@keyframes lockFlash {
+  50% { box-shadow: inset 0 0 0 2px var(--bg-primary), 0 0 0 2px var(--accent-favourites); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sectionFlash { animation: none; }
+}
+
 .section select {
-  height: 16px;
+  height: 18px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -446,6 +637,10 @@
 
 /* ── Inspector and key hints ── */
 .inspector {
+  position: sticky;
+  bottom: calc(var(--space-0) * -3);
+  z-index: 5;
+  box-shadow: 0 calc(var(--space-0) * 3) 0 var(--bg-primary), 0 -6px 12px color-mix(in srgb, var(--bg-primary) 80%, transparent);
   display: flex;
   flex-direction: column;
   gap: calc(var(--space-0) * 1.5);
@@ -500,8 +695,15 @@
   color: var(--text-secondary);
 }
 
-.keys {
+.readout {
+  position: fixed;
+  z-index: 90;
+  padding: 2px var(--space-0);
+  border-radius: 4px;
+  background: var(--text-primary);
+  color: var(--bg-primary);
   font-size: var(--fs-label);
-  color: var(--text-secondary);
-  opacity: 0.8;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
 }

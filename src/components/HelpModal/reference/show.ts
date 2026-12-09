@@ -360,7 +360,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
     steps: [
       'Add a Music Library and drop your songs into it; the generator reads them with no wire. Optionally wire a Pattern Collection and a Transition Pool.',
       'Wire Show to the LED output the show should play on.',
-      'Press play in the node to watch a show. Edit timeline trims events on the strip. Edit lanes is the full editor. An edit locks that section, and Revert rebuilds the show from the song.',
+      'Press play in the node to watch a show. Edit timeline trims events on the strip. Edit lanes is the full editor: drag a value dot up or down to change it, press + on a lane to add an event, and press ? for every shortcut. An edit locks that section, and Revert rebuilds the show from the song.',
       'Add an SD Card part and an amplifier on the Hardware tab, then upload.',
     ],
     inputs: {
