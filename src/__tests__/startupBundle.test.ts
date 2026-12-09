@@ -48,4 +48,16 @@ describe('the startup bundle', () => {
       || file === 'src/codegen/sketches/wiringDiagnosticGenerator.ts'
       || /^src\/nodes\/[^/]+\/codegen\.ts$/.test(file))).toEqual([])
   }, 120_000)
+
+  // Lazy, but mounted as soon as the app is idle, so what it imports
+  // statically still arrives on every launch.
+  it('keeps the generators out of the capacity watcher too', async () => {
+    const reached = await staticallyReached('src/components/Upload/CapacityWatcher.tsx')
+    expect([...reached].filter((file) =>
+      file === 'src/codegen/cppGenerator.ts'
+      || file === 'src/codegen/showGenerator.ts'
+      || file === 'src/codegen/playerSketchGenerator.ts'
+      || file === 'src/utils/showUpload.ts'
+      || /^src\/nodes\/[^/]+\/codegen\.ts$/.test(file))).toEqual([])
+  }, 120_000)
 })

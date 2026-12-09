@@ -6,9 +6,7 @@ import { boardByFqbn, boardHasUsbCdc, engineReady, useUploadStore } from '../../
 import { useCapacityStore } from '../../state/upload/capacityStore'
 import { bakeBrowserThumbnails } from '../../utils/browserThumbnails'
 import { collectionPatternNames } from '../../utils/patternNames'
-import { generateCpp } from '../../codegen/cppGenerator'
-import { generateShowSketch } from '../../codegen/showGenerator'
-import { analysedShows, buildShowPlayerForMeasurement } from '../../utils/showUpload'
+import { analysedShows } from '../../state/player/analysedShows'
 import { useMusicStore } from '../../state/player/musicStore'
 import { codegenSignature, registrySignature, useCodegenGraph } from '../../utils/codegenGraph'
 import { controllerSettings } from '../../build/controllerSettings'
@@ -145,8 +143,12 @@ export default function CapacityWatcher() {
     // Thumbnails are flash, and this is the thing that measures flash — leaving
     // them out understates a Pattern Browser build, which is exactly the build
     // most likely to be near the ceiling.
-    const generate = (): string => {
+    // The generators load here, when Check is pressed: imported at the top
+    // of this file they arrived a second after every launch, since this
+    // component mounts as soon as the app is idle.
+    const generate = async (): Promise<string> => {
       if (codegenBuild.mode === 'player') {
+        const { buildShowPlayerForMeasurement } = await import('../../utils/showUpload')
         const sketch = buildShowPlayerForMeasurement(
           codegenGraph.nodes, codegenGraph.edges, groups, selectedFqbn, psramSupported, projectName,
           { displayDocuments: customAssets.documents, customDisplayAssets: customAssets.assets, shows },
@@ -171,9 +173,12 @@ export default function CapacityWatcher() {
         displayDocuments: customAssets.documents,
         customDisplayAssets: customAssets.assets,
       }
-      return codegenBuild.mode === 'show'
-        ? generateShowSketch(codegenGraph.nodes, codegenGraph.edges, groups, opts)
-        : generateCpp(codegenGraph.nodes, codegenGraph.edges, groups, opts)
+      if (codegenBuild.mode === 'show') {
+        const { generateShowSketch } = await import('../../codegen/showGenerator')
+        return generateShowSketch(codegenGraph.nodes, codegenGraph.edges, groups, opts)
+      }
+      const { generateCpp } = await import('../../codegen/cppGenerator')
+      return generateCpp(codegenGraph.nodes, codegenGraph.edges, groups, opts)
     }
     return { generate, inputKey }
   }, [codegenGraph, codegenBuild, groups, graphs, psramSupported, selectedFqbn, activeBoardId, projectName, ramBudgetIssue, shows, trustHolds,

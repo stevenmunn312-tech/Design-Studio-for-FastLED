@@ -124,22 +124,22 @@ describe('CapacityWatcher', () => {
       })
     }
     render(<CapacityWatcher />)
-    expect(useCapacityStore.getState().target?.generate?.() ?? null).toBeNull()
-    await waitFor(() => expect(useCapacityStore.getState().target?.generate?.() ?? null).toContain('_cdAsset_screen_document_0_map[] PROGMEM'))
-    const originalCode = useCapacityStore.getState().target?.generate?.() ?? null
+    expect((await useCapacityStore.getState().target?.generate?.()) ?? null).toBeNull()
+    await waitFor(async () => expect((await useCapacityStore.getState().target?.generate?.()) ?? null).toContain('_cdAsset_screen_document_0_map[] PROGMEM'))
+    const originalCode = ((await useCapacityStore.getState().target?.generate?.()) ?? null)
     if (generator === 'show') expect(originalCode).toContain('void render_p0(')
     if (generator === 'player') expect(originalCode).toContain('Music-Sync Player')
     expect(originalCode).toContain('.w = 24')
     const edited = { ...document, widgets: [{ ...document.widgets[0],
       bounds: { ...document.widgets[0].bounds!, width: 32 } }] }
     act(() => useGraphStore.setState({ displayDocuments: { [document.displayId]: edited } }))
-    expect(useCapacityStore.getState().target?.generate?.() ?? null).toBeNull()
-    await waitFor(() => expect(useCapacityStore.getState().target?.generate?.() ?? null).toContain('.w = 32'))
-    expect(useCapacityStore.getState().target?.generate?.() ?? null).not.toBe(originalCode)
+    expect((await useCapacityStore.getState().target?.generate?.()) ?? null).toBeNull()
+    await waitFor(async () => expect((await useCapacityStore.getState().target?.generate?.()) ?? null).toContain('.w = 32'))
+    expect((await useCapacityStore.getState().target?.generate?.()) ?? null).not.toBe(originalCode)
     expect(bakeCustomDisplayAssets).toHaveBeenCalledWith(edited)
   })
 
-  it('says there is nothing to measure, rather than staying quiet', () => {
+  it('says there is nothing to measure, rather than staying quiet', async () => {
     // A sketch with nothing wired to the LEDs measures a design nobody is
     // building — but the store still has to be told. Skipping the call left the
     // previous reading on screen describing a graph that no longer existed,
@@ -148,7 +148,7 @@ describe('CapacityWatcher', () => {
     const setTarget = vi.spyOn(useCapacityStore.getState(), 'setTarget')
     render(<CapacityWatcher />)
     expect(setTarget).toHaveBeenCalledTimes(1)
-    expect((setTarget.mock.calls[0][0].generate?.() ?? null)).toBeNull()
+    expect(((await setTarget.mock.calls[0][0].generate?.()) ?? null)).toBeNull()
     setTarget.mockRestore()
   })
 
@@ -229,12 +229,12 @@ describe('CapacityWatcher', () => {
       })
     }
 
-    it('measures the baked table, not a sketch without it', () => {
+    it('measures the baked table, not a sketch without it', async () => {
       setBrowserGraph()
       const setTarget = vi.spyOn(useCapacityStore.getState(), 'setTarget')
       render(<CapacityWatcher />)
 
-      const code = setTarget.mock.calls[0][0].generate?.() ?? null
+      const code = ((await setTarget.mock.calls[0][0].generate?.()) ?? null)
       // Named for the show's one selection, not for the panel: two panels on
       // one show must read one table.
       expect(code).toContain('THUMB_COUNT_show')
@@ -279,7 +279,7 @@ describe('CapacityWatcher', () => {
       })
     }
 
-    it('measures the player sketch, not the one an SD show never flashes', () => {
+    it('measures the player sketch, not the one an SD show never flashes', async () => {
       // The player is a different binary — audio and SD libraries, showA/showB,
       // a buffer per pattern — and always the larger one. Measuring the normal
       // sketch reported comfortable headroom for designs that could not link.
@@ -288,7 +288,7 @@ describe('CapacityWatcher', () => {
       render(<CapacityWatcher />)
 
       const { subject } = setTarget.mock.calls[0][0]
-      const code = setTarget.mock.calls[0][0].generate?.() ?? null
+      const code = ((await setTarget.mock.calls[0][0].generate?.()) ?? null)
       expect(subject).toBe('player')
       expect(code).toContain('Music-Sync Player')
       expect(code).toContain('void provServiceSerial() {')
@@ -306,15 +306,15 @@ describe('CapacityWatcher', () => {
       setTarget.mockRestore()
     })
 
-    it('measures the player once the show names its output', () => {
+    it('measures the player once the show names its output', async () => {
       setShowGraph()
       const setTarget = vi.spyOn(useCapacityStore.getState(), 'setTarget')
       render(<CapacityWatcher />)
-      expect((setTarget.mock.calls[0][0].generate?.() ?? null)).not.toBeNull()
+      expect(((await setTarget.mock.calls[0][0].generate?.()) ?? null)).not.toBeNull()
       setTarget.mockRestore()
     })
 
-    it('measures the PSRAM player against the same board option the upload sends', () => {
+    it('measures the PSRAM player against the same board option the upload sends', async () => {
       useGraphStore.setState({
         nodes: [board, sdCard, performanceGenerator, output] as never[],
         edges: [showEdge] as never[],
@@ -326,12 +326,12 @@ describe('CapacityWatcher', () => {
       const setTarget = vi.spyOn(useCapacityStore.getState(), 'setTarget')
       render(<CapacityWatcher />)
       expect(setTarget.mock.calls[0][0].fqbn).toBe('esp32:esp32:esp32s3:PSRAM=opi')
-      expect((setTarget.mock.calls[0][0].generate?.() ?? null)).toContain('CRGB* showA = nullptr;')
-      expect((setTarget.mock.calls[0][0].generate?.() ?? null)).toContain('psramFound() ? ps_malloc(n) : nullptr')
+      expect(((await setTarget.mock.calls[0][0].generate?.()) ?? null)).toContain('CRGB* showA = nullptr;')
+      expect(((await setTarget.mock.calls[0][0].generate?.()) ?? null)).toContain('psramFound() ? ps_malloc(n) : nullptr')
       setTarget.mockRestore()
     })
 
-    it('keeps the measured player static on a board without PSRAM support', () => {
+    it('keeps the measured player static on a board without PSRAM support', async () => {
       useUploadStore.setState({ selectedFqbn: 'arduino:avr:uno' })
       useGraphStore.setState({
         nodes: [board, sdCard, performanceGenerator, output] as never[],
@@ -344,17 +344,17 @@ describe('CapacityWatcher', () => {
       const setTarget = vi.spyOn(useCapacityStore.getState(), 'setTarget')
       render(<CapacityWatcher />)
       expect(setTarget.mock.calls[0][0].fqbn).toBe('arduino:avr:uno')
-      expect((setTarget.mock.calls[0][0].generate?.() ?? null)).toContain('CRGB showA[NUM_LEDS];')
-      expect((setTarget.mock.calls[0][0].generate?.() ?? null)).not.toContain('psramFound()')
+      expect(((await setTarget.mock.calls[0][0].generate?.()) ?? null)).toContain('CRGB showA[NUM_LEDS];')
+      expect(((await setTarget.mock.calls[0][0].generate?.()) ?? null)).not.toContain('psramFound()')
       setTarget.mockRestore()
     })
   })
 
-  it('has something to measure once a frame does reach it', () => {
+  it('has something to measure once a frame does reach it', async () => {
     setGraph(true)
     const setTarget = vi.spyOn(useCapacityStore.getState(), 'setTarget')
     render(<CapacityWatcher />)
-    expect((setTarget.mock.calls[0][0].generate?.() ?? null)).not.toBeNull()
+    expect(((await setTarget.mock.calls[0][0].generate?.()) ?? null)).not.toBeNull()
     setTarget.mockRestore()
   })
 
@@ -425,7 +425,7 @@ describe('CapacityWatcher', () => {
 
     await waitFor(() => expect(useCapacityStore.getState().status).toBe('preparation-failed'))
     const target = useCapacityStore.getState().target
-    expect(target?.generate?.() ?? null).toBeNull()
+    expect((await target?.generate?.()) ?? null).toBeNull()
     expect(target?.preparationError).toContain('exceeds Generic ESP32 DevKit, 38-pin')
     expect(target?.preparationError).toContain('Largest contributor: display allocations')
   })

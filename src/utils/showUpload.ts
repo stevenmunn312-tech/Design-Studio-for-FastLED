@@ -320,10 +320,7 @@ export function buildShowPlayerForMeasurement(
   })
 }
 
-/** The analysed shows among these entries, in order. */
-export function analysedShows(entries: readonly MusicEntry[]): ShowFile[] {
-  return entries.flatMap((entry) => entry.status === 'done' && entry.show ? [entry.show] : [])
-}
+export { analysedShows } from '../state/player/analysedShows'
 
 /**
  * Why the analysed shows on hand cannot be packaged as they stand.

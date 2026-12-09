@@ -73,7 +73,7 @@ export interface CapacityTarget {
    *  or asset preparation blocks it. Called only when a check runs: for a large
    *  pattern collection generation takes seconds, so it must never run on an
    *  ordinary edit just to keep this target current. */
-  generate: (() => string) | null
+  generate: (() => string | Promise<string>) | null
   /** Fingerprint of everything `generate` reads, standing in for its output in
    *  the staleness test. A change here may still produce the same sketch; the
    *  meter then calls a reading stale that is not, which is the safe side. */
@@ -294,7 +294,7 @@ export const useCapacityStore = create<CapacityState>((set, get) => ({
       // Generation is synchronous and can take seconds, so it waits one task
       // for the 'checking' state to paint before it starts.
       const sketch = code !== null ? Promise.resolve(code)
-        : new Promise<string>((resolve) => setTimeout(resolve, 0)).then(() => (code = generate()))
+        : new Promise<string>((resolve) => setTimeout(resolve, 0)).then(() => generate()).then((text) => (code = text))
       sketch
         .then((text) => {
           if (controller.signal.aborted || superseded()) throw controller.signal.reason
