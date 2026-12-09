@@ -698,7 +698,7 @@
 .readout {
   position: fixed;
   z-index: 90;
-  padding: 2px var(--space-0);
+  padding: calc(var(--space-0) * 0.5) var(--space-0);
   border-radius: 4px;
   background: var(--text-primary);
   color: var(--bg-primary);
