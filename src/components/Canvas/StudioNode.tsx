@@ -93,7 +93,7 @@ import { CUSTOM_DESIGN_LAYOUT,
 import styles from './StudioNode.module.css'
 import { Icon } from '../icons/Icon'
 import {
-  CATEGORY_TAG, HARDWARE_INPUT_WIDGET_TYPES, NODE_WIDTH_OVERRIDES, PREVIEW_NOTES,
+  CATEGORY_TAG, HARDWARE_INPUT_WIDGET_TYPES, NODE_WIDTH_OVERRIDES, NO_OUTPUT_PREVIEW_TYPES, PREVIEW_NOTES,
   editableProperties, hasRgbProperties, rgbSwatches, type RgbSwatch,
 } from './studioNodeChrome'
 import { portHandleStyle } from './nodeHandleStyle'
@@ -1471,7 +1471,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   // driven from the shared evaluation pass (previewStore).
   const outPort = outputs[0]
   const previewKind: PreviewKind | null =
-    !scopeSamples && outPort
+    !scopeSamples && outPort && !NO_OUTPUT_PREVIEW_TYPES.has(d.nodeType)
       ? outPort.dataType === 'frame' ? 'frame'
       : outPort.dataType === 'palette' ? 'palette'
       : outPort.dataType === 'color' ? 'color'

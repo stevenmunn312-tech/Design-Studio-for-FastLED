@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../../state/player/buttonBank'
-import { act, render, fireEvent, within, waitFor } from '@testing-library/react'
+import { act, cleanup, render, fireEvent, within, waitFor } from '@testing-library/react'
 import type { NodeProps, Node } from '@xyflow/react'
 import StudioNode from '../StudioNode'
 import { connectTouchControl, useGraphStore } from '../../../state/graphStore'
@@ -1559,6 +1559,13 @@ describe('StudioNode', () => {
     openAllGroups(fixed.container)
     expect(selectValues(fixed.container)).toEqual(['fixed', 'rainbow'])
     expect((fixed.container.querySelectorAll('select')[1] as HTMLSelectElement).disabled).toBe(false)
+  })
+
+  it('draws no preview on the Performance Generator, whose Show wire carries no picture', () => {
+    // A frame node draws one, so its absence here is the rule, not the setup.
+    expect(renderNode(makeNode('Plasma', { ...NODE_LIBRARY.find((n) => n.type === 'Plasma')!.defaultProperties })).queryByRole('button', { name: 'Hide preview' })).toBeTruthy()
+    cleanup()
+    expect(renderNode(makeNode('PerformanceGenerator', { ...NODE_LIBRARY.find((n) => n.type === 'PerformanceGenerator')!.defaultProperties })).queryByRole('button', { name: 'Hide preview' })).toBeNull()
   })
 
   it('keeps the live Performance Generator ports and drops the one that really did go', () => {

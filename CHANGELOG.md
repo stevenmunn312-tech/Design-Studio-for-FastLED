@@ -20,6 +20,8 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- The Performance Generator node no longer has a preview window. It stayed black
+  even while a show played, because a show is drawn only in the main LED preview.
 - An upload that uses hardware with no bench run counts as untested, so its
   hardware report lists it: GPIO and ADC expanders, I2C multiplexers, DMX
   Fixtures, LED outputs above 5 V, plain LED strips on a Power Switch or PWM
