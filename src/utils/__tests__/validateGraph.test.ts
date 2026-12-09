@@ -1108,6 +1108,18 @@ describe('validateGraph', () => {
       expect(diagnostic).toMatchObject({ category: 'pins', nodeIds: ['out'], propertyKey: 'dataPin' })
     })
 
+    it('still refuses a pin the chip cannot use when the board has no pad for it either', () => {
+      // GPIO6 is a classic ESP32's flash clock. The 38-pin DevKit's map has no
+      // usable pad for it, but the no-pad warning must not be all it gets:
+      // FastLED refuses the pin and the build fails (formula-beat-esp32, 2026-12-09).
+      const nodes = [
+        node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }),
+        node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 6 }),
+      ]
+      expect(findBoardCompatibilityErrors(nodes, 'esp32:esp32:esp32')
+        .filter((e) => e.includes('pin 6'))).toHaveLength(1)
+    })
+
     it('surfaces in the live diagnostics and in deploy validation alike', () => {
       const diagnostics = buildGraphDiagnostics(micOnPads, [], { selectedFqbn: 'esp32:esp32:esp32s3' })
       const exact = diagnostics.filter((d) => d.id.startsWith('board-exact-error'))

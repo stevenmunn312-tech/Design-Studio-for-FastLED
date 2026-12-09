@@ -6,9 +6,23 @@ describe('makeShims', () => {
 
   it('sin8 follows a sine centred at 128', () => {
     expect(s.sin8(0)).toBe(128)    // sin(0)   → mid
-    expect(s.sin8(64)).toBe(255)   // sin(π/2) → peak (clamped)
+    expect(s.sin8(64)).toBe(255)   // sin(π/2) → peak
     expect(s.sin8(128)).toBe(128)  // sin(π)   → mid
-    expect(s.sin8(192)).toBe(0)    // sin(3π/2)→ trough
+    expect(s.sin8(192)).toBe(1)    // sin(3π/2)→ trough: FastLED's table bottoms at 1
+  })
+
+  // FastLED 3.10.9 sin8_C (platforms/shared/trig8.h), worked by hand from its
+  // b_m16_interleave table: one value inside each section of each quadrant.
+  it('sin8 is FastLED’s table, not a rounded sine', () => {
+    expect([8, 24, 40, 56].map((x) => s.sin8(x))).toEqual([152, 197, 231, 250])
+    expect([72, 100, 120].map((x) => s.sin8(x))).toEqual([250, 207, 152])
+    expect([136, 200, 248].map((x) => s.sin8(x))).toEqual([104, 6, 104])
+  })
+
+  it('sin16 is FastLED’s eight-section approximation', () => {
+    expect(s.sin16(0)).toBe(0)
+    expect(s.sin16(16384)).toBe(32645)
+    expect(s.sin16(49152)).toBe(-32645)
   })
 
   it('cos8 leads sin8 by a quarter turn', () => {
@@ -37,6 +51,16 @@ describe('makeShims', () => {
   it('beatsin8 sits mid-range at t=0 and respects lo/hi', () => {
     expect(makeShims(0).beatsin8(60)).toBe(128)        // mid of 0..255
     expect(makeShims(0).beatsin8(60, 0, 100)).toBe(50) // mid of 0..100
+  })
+
+  // FastLED's beat88 and beatsin bodies by hand: 250 ms at 60 BPM is
+  // (250 * 15360 * 280) >> 16 = 16406, a quarter turn and a little.
+  it('beatsin16 scales and clamps as FastLED does', () => {
+    expect(makeShims(0).beatsin16(60)).toBe(32768)
+    // sin16(16406) + 32768 = 65409, scale16 by 1000: 65409 * 1001 >> 16 = 999.
+    expect(makeShims(0.25).beatsin16(60, 0, 1000)).toBe(999)
+    // A range that wraps (hi below lo) is held at hi, as on the board.
+    expect(makeShims(0.25).beatsin8(60, 200, 100)).toBe(100)
   })
 
   it('beatsin8 advances with time', () => {

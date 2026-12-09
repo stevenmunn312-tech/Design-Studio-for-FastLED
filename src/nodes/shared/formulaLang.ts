@@ -356,6 +356,8 @@ const CPP_MATH: Readonly<Record<string, string>> = {
   abs: 'fabsf', atan2: 'atan2f', log: 'logf', exp: 'expf',
 }
 
+const BEAT_SHIMS: ReadonlySet<string> = new Set(['beatsin8', 'beatsin16'])
+
 const truthy = (expr: string) => `(${expr})!=0.0f`
 
 function cppNode(node: Node): string {
@@ -365,7 +367,8 @@ function cppNode(node: Node): string {
     case 'var': return node.name
     case 'call': {
       const args = node.args.map(cppNode)
-      if (node.kind === 'shim') return `_f${node.name}(${args.join(', ')})`
+      // A beat runs on the formula's clock, so its shim takes `t` first.
+      if (node.kind === 'shim') return `_f${node.name}(${[...(BEAT_SHIMS.has(node.name) ? ['t'] : []), ...args].join(', ')})`
       // Math.round sends halves up, -2.5 to -2; roundf sends them away from 0.
       if (node.name === 'round') return `floorf(${args[0]}+0.5f)`
       if (node.name === 'min' || node.name === 'max') {

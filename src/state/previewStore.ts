@@ -32,12 +32,16 @@ function isFrame(v: unknown): v is Frame {
 }
 
 // The evaluator's frames come from a recycling pool and are only valid until
-// two evaluation passes later, but this store's consumers (node thumbnails,
-// edge lighting) read them asynchronously after publish. Copy each published
-// frame into a store-owned buffer — double-buffered per port so the identity
-// changes every publish (React change detection) with zero steady-state
-// allocation.
-const frameCopies = new Map<string, { bufs: [Frame, Frame]; idx: number }>()
+// two evaluation passes later, and a route's frame is reused and dimmed in
+// place, but this store's consumers (node thumbnails, edge
+// lighting) read them asynchronously after publish. Copy each published frame
+// into a store-owned buffer, one per port, rewritten in place.
+//
+// The buffer keeps its identity from publish to publish. Nothing needs it to
+// change: every frame consumer paints from `subscribe`, which runs on each
+// publish whatever the values are, and a selector on a node's ports then
+// re-renders only when something other than pixels changed.
+const frameCopies = new Map<string, Frame>()
 
 function blankCopy(W: number, H: number): Frame {
   return Array.from({ length: H }, () => Array.from({ length: W }, () => ({ r: 0, g: 0, b: 0 })))
@@ -46,16 +50,12 @@ function blankCopy(W: number, H: number): Frame {
 function copyFrameForStore(key: string, src: Frame): Frame {
   const H = src.length
   const W = src[0]?.length ?? 0
-  let entry = frameCopies.get(key)
-  if (!entry) {
-    entry = { bufs: [blankCopy(W, H), blankCopy(W, H)], idx: 0 }
-    frameCopies.set(key, entry)
-  }
-  entry.idx = 1 - entry.idx
-  let dst = entry.bufs[entry.idx]
-  if (dst.length !== H || (dst[0]?.length ?? 0) !== W) {
+  let dst = frameCopies.get(key)
+  // Carried forward from the last publish: already the store's own.
+  if (dst === src) return dst
+  if (!dst || dst.length !== H || (dst[0]?.length ?? 0) !== W) {
     dst = blankCopy(W, H)
-    entry.bufs[entry.idx] = dst
+    frameCopies.set(key, dst)
   }
   for (let y = 0; y < H; y++) {
     const s = src[y], d = dst[y]
@@ -125,8 +125,8 @@ export const usePreviewStore = create<PreviewState>((set) => ({
       }
     }
     // Forget the copy buffers of nodes that no longer publish (deleted, or
-    // gone with a graph switch) — otherwise frameCopies retains two full
-    // frame buffers per abandoned node-port for the rest of the session.
+    // gone with a graph switch) — otherwise frameCopies retains a full
+    // frame buffer per abandoned node-port for the rest of the session.
     // Hot-only publishes carry the previous outputs forward, so every live
     // node is present in `outputs` on every call.
     for (const key of frameCopies.keys()) {

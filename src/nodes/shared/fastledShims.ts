@@ -3,14 +3,13 @@
 // preview and on-device.
 //
 // On-device these (sin8, cos8, beatsin8, …) are native FastLED functions taking
-// uint8_t/uint16_t and returning the same. In the JS preview we approximate them
-// with floating-point math. Minor differences in expressions that rely on exact
-// 8-/16-bit wrap or saturation are a known, documented divergence (the same
-// caveat the FormulaPattern / Code-node notes carry).
+// uint8_t/uint16_t and returning the same. The preview runs exact ports of the
+// same integer code (lib8tion.ts), so a formula gives the same bytes on both
+// sides. beatsin8/16 are the one place the sketch does not call FastLED's own:
+// that reads `millis()`, and a formula's beat follows its clock `t` instead, in
+// the preview and on the board, so Master Speed and a Restart entry move it.
 
-import { sin16 as sin16Exact } from './lib8tion'
-
-const TAU = Math.PI * 2
+import { scale16, sin16 as sin16Exact, sin8 as sin8Exact } from './lib8tion'
 
 /** Wrap to the uint8_t domain (0–255) the way a C++ cast would. */
 function u8(x: number): number { return ((Math.floor(x) % 256) + 256) % 256 }
@@ -22,12 +21,13 @@ function clampByte(x: number): number { return Math.max(0, Math.min(255, x)) }
 function fixedScale8(i: number, scale: number): number { return (u8(i) * (u8(scale) + 1)) >> 8 }
 
 /** FastLED `beat16`: a 16-bit phase from the clock. `bpm` is an `accum88`, so a
- *  plain BPM under 256 is shifted into Q8.8 first. The board reads `millis()`;
- *  the preview reads its own clock `t` (Master Speed scales it). */
+ *  plain BPM under 256 is shifted into Q8.8 first. The clock is the formula's
+ *  `t` in whole milliseconds, taken as the board takes it from its float:
+ *  `(uint32_t)(t * 1000.0f)`. */
 function beat16(tSeconds: number, bpm: number): number {
   let b = u16(bpm)
   if (b < 256) b <<= 8
-  const ms = Math.floor(tSeconds * 1000) % 4294967296
+  const ms = Math.floor(Math.fround(Math.fround(tSeconds) * 1000)) % 4294967296
   const msBpm = (ms * b) % 4294967296
   const product = (msBpm * 280) % 4294967296
   return Math.floor(product / 65536) & 0xffff
@@ -75,20 +75,22 @@ export type ShimTable = Record<(typeof SHIM_NAMES)[number], (...args: number[]) 
  *  the rest are pure — so this is cheap to call once per frame and reuse. */
 export function makeShims(t: number): ShimTable {
   return {
-    sin8:  (x) => clampByte(Math.round(Math.sin((u8(x) / 256) * TAU) * 128 + 128)),
-    cos8:  (x) => clampByte(Math.round(Math.sin(((u8(x) + 64) / 256) * TAU) * 128 + 128)),
-    sin16: (x) => Math.round(Math.sin((u16(x) / 65536) * TAU) * 32767),
-    // FastLED's beatsin8/16: the BPM and range are cast to bytes / words as the
-    // board's `_fbeatsin8` does, and the result is quantised the same way
-    // (`lo + scale8(sin8(beat), hi - lo)`, `lo + sin16 * range / 65535`).
+    sin8:  (x) => sin8Exact(u8(x)),
+    cos8:  (x) => sin8Exact(u8(x) + 64),
+    sin16: (x) => sin16Exact(u16(x)),
+    // FastLED's beatsin8/16 line for line: the BPM and range are cast to bytes
+    // / words as the board's `_fbeatsin8` casts them, the sum wraps in its
+    // type, and a result past `hi` is held at `hi`.
     beatsin8:  (bpm, lo = 0, hi = 255)   => {
-      const beat = beat16(t, u8(bpm)) >> 8
-      const wave = clampByte(Math.round(Math.sin((beat / 256) * TAU) * 128 + 128))
-      return u8(lo) + fixedScale8(wave, u8(u8(hi) - u8(lo)))
+      const low = u8(lo), high = u8(hi)
+      const result = u8(low + fixedScale8(sin8Exact(beat16(t, u8(bpm)) >> 8), u8(high - low)))
+      return result > high ? high : result
     },
     beatsin16: (bpm, lo = 0, hi = 65535) => {
+      const low = u16(lo), high = u16(hi)
       const wave = sin16Exact(beat16(t, u16(bpm))) + 32768
-      return u16(lo) + Math.floor((wave * u16(u16(hi) - u16(lo))) / 65535)
+      const result = u16(low + scale16(wave, u16(high - low)))
+      return result > high ? high : result
     },
     scale8: (v, s) => fixedScale8(v, s),
     qadd8:  (a, b) => Math.min(255, u8(a) + u8(b)),
@@ -129,8 +131,11 @@ export const CPP_SHIM_HELPERS = [
   'float _fsin8(float x){ return sin8((uint8_t)x); }',
   'float _fcos8(float x){ return cos8((uint8_t)x); }',
   'float _fsin16(float x){ return sin16((uint16_t)x); }',
-  'float _fbeatsin8(float bpm, float lo = 0, float hi = 255){ return beatsin8((uint8_t)bpm, (uint8_t)lo, (uint8_t)hi); }',
-  'float _fbeatsin16(float bpm, float lo = 0, float hi = 65535){ return beatsin16((uint16_t)bpm, (uint16_t)lo, (uint16_t)hi); }',
+  // FastLED's beatsin8/16 bodies on the formula's clock `t` (the printer passes
+  // it first) in place of millis(), which neither Master Speed nor a Restart
+  // entry moves.
+  'float _fbeatsin8(float t, float bpm, float lo = 0, float hi = 255){ uint8_t l=(uint8_t)lo, h=(uint8_t)hi; uint16_t beat=(uint16_t)(((uint32_t)(t*1000.0f)*((uint32_t)(uint8_t)bpm<<8)*280UL)>>16); uint8_t r=l+scale8(sin8((uint8_t)(beat>>8)), (uint8_t)(h-l)); return r>h?h:r; }',
+  'float _fbeatsin16(float t, float bpm, float lo = 0, float hi = 65535){ uint16_t l=(uint16_t)lo, h=(uint16_t)hi, q=(uint16_t)bpm; if(q<256) q<<=8; uint16_t beat=(uint16_t)(((uint32_t)(t*1000.0f)*(uint32_t)q*280UL)>>16); uint16_t r=l+scale16((uint16_t)(sin16(beat)+32768), (uint16_t)(h-l)); return r>h?h:r; }',
   'float _fscale8(float v, float s){ return scale8((uint8_t)v, (uint8_t)s); }',
   'float _fqadd8(float a, float b){ return qadd8((uint8_t)a, (uint8_t)b); }',
   'float _fqsub8(float a, float b){ return qsub8((uint8_t)a, (uint8_t)b); }',

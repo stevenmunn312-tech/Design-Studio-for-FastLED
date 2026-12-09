@@ -37,6 +37,11 @@ export interface PhysicalBoardPinProfile {
   anchorId: string
   availability?: BoardPinAvailability
   gpio?: number
+  /**
+   * Other core pin numbers for this same pad: the ATmega32U4's A6-A11 are
+   * D4, D6, D8, D9, D10 and D12 again. A wire to an alias lands on this pad.
+   */
+  aliasGpios?: readonly number[]
   note?: string
   /** A power input's rated range, where it is not a 5 V pin. The power plan
    *  feeds a controller converter only into an input whose range admits it. */
@@ -164,6 +169,19 @@ function verticalAnchors(
     labelAlign: side,
   }))
 }
+
+/** `pins` with each pad's other core numbers set, keyed by its own number. */
+function withAliases(
+  pins: PhysicalBoardPinProfile[],
+  aliases: Readonly<Record<number, readonly number[]>>,
+): PhysicalBoardPinProfile[] {
+  return pins.map((entry) => (entry.gpio !== undefined && aliases[entry.gpio]
+    ? { ...entry, aliasGpios: aliases[entry.gpio] }
+    : entry))
+}
+
+/** Arduino's leonardo and micro variants: A6-A11 are pins 24-29. */
+const ATMEGA32U4_ANALOG_ALIASES = { 4: [24], 6: [25], 8: [26], 9: [27], 10: [28], 12: [29] } as const
 
 function pin(
   id: string,
@@ -4850,7 +4868,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 9, 10] },
     },
     pinAnchors: NANO_PIN_ANCHORS,
-    pins: NANO_EVERY_PINS,
+    pins: withAliases(NANO_EVERY_PINS, { 22: [18], 23: [19] }),
   },
   {
     id: 'arduino-nano-33-iot',
@@ -5137,7 +5155,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       fastLedData: { recommendedDefault: 6, commonAlternatives: [4, 5, 7, 8, 9] },
     },
     pinAnchors: MEGA_PIN_ANCHORS,
-    pins: GRAND_CENTRAL_PINS,
+    pins: withAliases(GRAND_CENTRAL_PINS, { 20: [62], 21: [63] }),
   },
   {
     id: 'arduino-leonardo',
@@ -5166,7 +5184,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 7, 9, 10] },
     },
     pinAnchors: UNO_R3_PIN_ANCHORS,
-    pins: LEONARDO_PINS,
+    pins: withAliases(LEONARDO_PINS, ATMEGA32U4_ANALOG_ALIASES),
   },
   {
     id: 'arduino-micro',
@@ -5194,7 +5212,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 7, 9, 10] },
     },
     pinAnchors: MICRO_PIN_ANCHORS,
-    pins: MICRO_PINS,
+    pins: withAliases(MICRO_PINS, ATMEGA32U4_ANALOG_ALIASES),
   },
   {
     id: 'sparkfun-pro-micro-5v',
@@ -5226,7 +5244,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       fastLedData: { recommendedDefault: 6, commonAlternatives: [5, 7, 9, 10] },
     },
     pinAnchors: PRO_MICRO_PIN_ANCHORS,
-    pins: PRO_MICRO_PINS,
+    pins: withAliases(PRO_MICRO_PINS, ATMEGA32U4_ANALOG_ALIASES),
   },
 ]
 
@@ -5540,7 +5558,8 @@ export function boardPinForGpio(
   profile: PhysicalBoardProfile | undefined,
   gpio: number,
 ): PhysicalBoardPinProfile | undefined {
-  return profile?.pins?.find((pin) => pin.gpio === gpio)
+  const pins = profile?.pins
+  return pins?.find((pin) => pin.gpio === gpio) ?? pins?.find((pin) => pin.aliasGpios?.includes(gpio))
 }
 
 /**

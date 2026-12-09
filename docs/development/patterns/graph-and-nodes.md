@@ -426,10 +426,12 @@ list ports in `defaultExposedInputs`. Colour and palette ports stay rows.
 - A formula evaluates as the board does: arithmetic and maths calls round to
   `float` (`Math.fround`), a value is true when it is not zero (NaN is true, as in
   C), and the FastLED shims are the board's integers: `scale8` is
-  `i * (1 + scale) >> 8`, `beatsin8/16` cast their BPM and range to a byte or word
-  and read the same phase maths as `beat16` (a plain BPM under 256 is shifted into
-  Q8.8). The preview's clock is its own `t`, not `millis()`, so Master Speed still
-  scales it; `sin8`/`cos8` stay float approximations of FastLED's table.
+  `i * (1 + scale) >> 8`, `sin8`, `cos8` and `sin16` are exact ports of FastLED's
+  tables (`lib8tion.ts`), and `beatsin8/16` cast their BPM and range to a byte or
+  word and read the same phase maths as `beat16` (a plain BPM under 256 is shifted
+  into Q8.8). A formula's beat runs on its clock `t`, not `millis()`, on both
+  sides: the printer hands `t` to `_fbeatsin8/16`, which hold FastLED's beatsin
+  bodies, so Master Speed and a Restart entry move the beat on the board too.
 
 ### Timing and rates
 

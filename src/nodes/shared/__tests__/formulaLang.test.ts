@@ -216,6 +216,14 @@ describe('formulaLang — the sketch reads the formula as the preview does', () 
     expect(nodeFormulaCpp('x % 2')).toBe('fmodf(x, 2.0f)')
   })
 
+  // millis() follows neither Master Speed nor a Restart entry; the preview's
+  // beat follows `t`, so the board's shim is handed the same clock.
+  it('hands a beat the formula’s clock', () => {
+    expect(nodeFormulaCpp('beatsin8(60, 0, a)')).toBe('_fbeatsin8(t, 60.0f, 0.0f, a)')
+    expect(nodeFormulaCpp('beatsin16(90)')).toBe('_fbeatsin16(t, 90.0f)')
+    expect(nodeFormulaCpp('sin8(x)')).toBe('_fsin8(x)')
+  })
+
   it('accepts trailing whitespace', () => {
     expect(isNodeFormulaValid('x ')).toBe(true)
     expect(run('x + 1  \n', { x: 2 })).toBe(3)

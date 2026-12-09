@@ -1,7 +1,7 @@
 // Exact ports of the FastLED 3.10.5 integer helpers the integer pattern
 // kernels use (integerPatterns.ts). The sketch calls FastLED's own functions;
 // the preview calls these, so the same integer inputs give the same bytes on
-// both sides. Sources: platforms/shared/trig8.h (sin16_C) and
+// both sides. Sources: platforms/shared/trig8.h (sin16_C, sin8_C) and
 // platforms/scale8.h (scale8 with FASTLED_SCALE8_FIXED, nscale8x3_video).
 
 const SIN16_BASE = [0, 6393, 12539, 18204, 23170, 27245, 30273, 32137]
@@ -14,7 +14,26 @@ export function sin16(theta: number): number {
   if (theta & 0x4000) offset = 2047 - offset
   const section = offset >> 8
   const y = SIN16_SLOPE[section] * ((offset & 0xff) >> 1) + SIN16_BASE[section]
-  return theta & 0x8000 ? -y : y
+  return theta & 0x8000 ? 0 - y : y  // an integer zero, never -0
+}
+
+/** `b_m16_interleave`: each quarter-wave section's base, then its slope times 16. */
+const SIN8_BASE_SLOPE = [0, 49, 49, 41, 90, 27, 117, 10]
+
+/** FastLED `sin8` (`sin8_C`): a byte angle (256 per turn) to 1..255, 128 at rest. */
+export function sin8(theta: number): number {
+  theta &= 0xff
+  let offset = theta & 0x40 ? 255 - theta : theta
+  offset &= 0x3f
+  const secoffset = (offset & 0x0f) + (theta & 0x40 ? 1 : 0)
+  const section = offset >> 4
+  const y = ((SIN8_BASE_SLOPE[section * 2 + 1] * secoffset) >> 4) + SIN8_BASE_SLOPE[section * 2]
+  return (theta & 0x80 ? -y : y) + 128
+}
+
+/** FastLED `scale16` with FASTLED_SCALE8_FIXED. */
+export function scale16(value: number, scale: number): number {
+  return Math.floor((value * (scale + 1)) / 65536)
 }
 
 /** FastLED `scale8` with FASTLED_SCALE8_FIXED (its default). */

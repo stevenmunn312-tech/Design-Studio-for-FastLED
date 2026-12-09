@@ -158,13 +158,17 @@ are S, M or L. Sections run from most to least harmful.
 - [x] **D3 · Live audio analysis samples once per animation frame (M).**
   `src/audio/audioEngine.ts:205-257` and `decoderAudioEngine.ts:219-274`. Feed
   contiguous 512-sample hops from an AudioWorklet.
-- [ ] **D4 · Worker path reallocates and double-copies thumbnail frames
+- [x] **D4 · Worker path reallocates and double-copies thumbnail frames
   (S/M).** `src/components/Preview/previewWorker.ts:150-158`.
   The worker unpack now reuses its frames (2026-12-06). Still open: the second
   copy in `previewStore.setOutputs`, which double-buffers each port so a
   publish changes identity; dropping it needs another change signal.
   Decided 2026-12-08: a later task (a frame counter as the change signal),
   not urgent: no visible fault, only CPU and memory churn on big projects.
+  Done 2026-12-09: one store buffer per port, rewritten in place. No change
+  signal was needed: every frame consumer paints from `subscribe`, which runs
+  on each publish. The one copy stays, because a route's frame is reused and
+  dimmed in place and the main-thread evaluator's frames are pooled.
 - [x] **D5 · Evaluation failures are invisible (S/M).** A throwing node
   freezes the preview with no message
   (`src/components/Preview/previewWorkerClient.ts:139`).
@@ -409,14 +413,17 @@ are S, M or L. Sections run from most to least harmful.
   Decided 2026-12-08: labels only (units shown beside speed and spin); no
   save migration. Done: labels and socket labels carry units; keys and
   saved values unchanged.
-- [ ] **J follow-ups.** J5: preview still runs on `t`, not `millis()`, and
-  `sin8`/`cos8` are float approximations (`blend8` now follows FastLED's
-  16-bit blend, as large-memory boards build it). J6, decided 2026-12-08:
+- [ ] **J follow-ups.** J5, done 2026-12-09: `sin8`, `cos8` and `sin16` are
+  exact ports of FastLED 3.10.9's tables, and the board's `beatsin8/16` shims
+  run on the formula's `t` as the preview does, not `millis()`; a host g++
+  test holds both to the C (`fastledShimsNative.test.ts`), and
+  `review-gaps/formula-beat-uno` and `formula-beat-esp32` built on arduino-cli
+  (not on fbuild). J6, decided 2026-12-08:
   the weight times only the code's own work, reported by the sandbox worker,
   not the message round trip. Done; a light Code pattern now takes about
   2 s to weigh, since each frame still waits for the worker; kept as it is
-  (decided 2026-12-08). Compile legs: `review-gaps/blur-*`, `seeded-*`,
-  `mirror-radial-column`.
+  (decided 2026-12-08). Compile legs, for the next full run: `review-gaps/blur-*`,
+  `seeded-*`, `mirror-radial-column`.
 
 **K. Build Diagram, Hardware workbench and deploy UI**
 
@@ -457,6 +464,14 @@ are S, M or L. Sections run from most to least harmful.
   and shifter channel (now under test), and the sheet draws a 0.1 µF bypass
   under each shifter chip, on the +5V and GND nets (a symbol, not leads to
   pins 14 and 7; kept, decided 2026-12-08).
+  2026-12-09: pin numbers that are a second name for a header pin now find
+  that pad (`aliasGpios`: Leonardo, Micro and Pro Micro 24-29, Grand Central
+  62 and 63, Nano Every 18 and 19). Still open, and each needs board artwork
+  or a decision on how to show a pad the top view lacks: the underside pads
+  (Teensy 4.0 24-39, 4.1 48-54, the Nucleo-144 morpho pins) and the Grand
+  Central's ICSP header (64-66). Teensy 4.1 42-47 and 3.6 58-63 are the SD
+  slot's own lines, and a Pro Micro has no pad for 11, 12, 22, 23 or 29:
+  the warning is right for those.
 
 **L. Release, packaging, CI and docs**
 

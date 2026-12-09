@@ -1547,8 +1547,11 @@ export function boardPinCompatibilityFindings(nodes: StudioNode[], selectedFqbn:
     // that withdrawal here as well would say it twice.
     if (profile && boardPinVerdict(profile, use.pin).standing === 'reserved'
       && !boardGpioInfo(selectedFqbn)?.caution.some((pin) => pin.pin === use.pin)) continue
-    // Likewise a pin the board has no pad for.
-    if (boardLacksPad(profile, use.pin)) continue
+    // Likewise a pin the board has no pad for, unless the chip itself cannot
+    // use it (an ESP32's flash lines): that stays an error here, or the
+    // no-pad warning would be all that stood before a build that fails.
+    if (boardLacksPad(profile, use.pin)
+      && !boardGpioInfo(selectedFqbn)?.caution.some((pin) => pin.pin === use.pin)) continue
     const unavailable = gpio.caution.find((pin) => pin.pin === use.pin)
     if (unavailable) {
       errors.push(pinFinding(use, `${use.label} uses pin ${use.pin}, which is unavailable on the selected board: ${unavailable.note}`))

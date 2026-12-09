@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { boardLacksPad, boardPinTable } from '../boardPinPolicy'
-import { boardProfileById } from '../boardProfiles'
+import { boardPinForGpio, boardProfileById } from '../boardProfiles'
 import { BOARD_GPIO_BY_FQBN } from '../boardGpio'
 
 describe('boardPinTable', () => {
@@ -37,6 +37,25 @@ describe('boardPinTable', () => {
     const devkit = boardProfileById('espressif-esp32-s3-devkitc-1')!
     expect(boardLacksPad(devkit, 48)).toBe(false)
     expect(boardPinTable(devkit, 'esp32:esp32:esp32s3')!.recommended.some((note) => note.pin === 48)).toBe(true)
+  })
+
+  // Core variant files: leonardo pins_arduino.h (A6-A11 are 24-29, D4 to D12),
+  // grand_central_m4 variant.cpp (62 and 63 are PB20 and PB21, D20 and D21
+  // again), nona4809 pins_arduino.h (A4 and A5 are 18 and 19, the I2C pads).
+  it('finds the pad for a pin number that is another name for it', () => {
+    const cases: [string, number, number][] = [
+      ['arduino-leonardo', 24, 4], ['arduino-leonardo', 29, 12], ['arduino-micro', 27, 9],
+      ['sparkfun-pro-micro-5v', 28, 10], ['adafruit-grand-central-m4', 62, 20],
+      ['adafruit-grand-central-m4', 63, 21], ['arduino-nano-every', 18, 22], ['arduino-nano-every', 19, 23],
+    ]
+    for (const [id, alias, own] of cases) {
+      const profile = boardProfileById(id)!
+      expect(boardLacksPad(profile, alias), `${id} ${alias}`).toBe(false)
+      expect(boardPinForGpio(profile, alias)?.anchorId, `${id} ${alias}`).toBe(boardPinForGpio(profile, own)?.anchorId)
+      expect(boardPinForGpio(profile, own)?.gpio).toBe(own)
+    }
+    // A Pro Micro has no D12, so its A11 (29) has no pad either.
+    expect(boardPinForGpio(boardProfileById('sparkfun-pro-micro-5v')!, 29)).toBeUndefined()
   })
 
   it('makes no pad claim for a board without a pool or pin map', () => {

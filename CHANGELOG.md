@@ -25,9 +25,26 @@ share link, migrating it where a shape has changed.
 - The LED output no longer offers a Dither switch. FastLED 3.10.9 turns
   temporal dithering off at the first frame, so the switch never changed the
   LEDs. Projects that saved it still open; the value is kept and ignored.
+- `beatsin8` and `beatsin16` in Formula Pattern, Field Formula and Expression
+  run on the formula's clock `t` on the board, as they always have in the
+  preview, instead of the board's uptime. Master Speed now changes their rate
+  on the LEDs, and a pattern set to Restart starts its beat again when a show
+  or slideshow enters it.
 
 ### Fixed
 
+- `sin8`, `cos8` and `sin16` in a formula give the preview the same numbers
+  the board computes. The preview used a true sine, so a formula built on them
+  could differ from the LEDs by a few steps of brightness or position.
+- A part on a pin number that is a second name for a header pin is drawn on
+  that pin in the Build Diagram instead of NOT ON BOARD, and Checks no longer
+  warns about it: A6 to A11 (pins 24 to 29) on the Leonardo, Micro and Pro
+  Micro, pins 62 and 63 (SDA and SCL) on the Grand Central M4, and A4 and A5
+  (pins 18 and 19) on the Nano Every.
+- A part set to a pin the chip cannot use, on a board with no pad for that
+  pin either (GPIO6 to GPIO11 on a classic ESP32), blocks the upload again
+  with the reason. Since the pad warning was added it only warned, and the
+  build then failed in FastLED.
 - The desktop app's first launch after an update no longer runs the build from
   before it. The app no longer keeps an offline copy of its page, which it
   never needed, because its helper serves the page from disk. The page itself

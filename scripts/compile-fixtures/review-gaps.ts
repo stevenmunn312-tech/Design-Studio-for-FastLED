@@ -17,6 +17,7 @@
  *   standalone sketches with the project's displays and VU rails.
  * - `vu-normal`, `vu-show`: the Stereo VU meter outside the SD player.
  * - `player-bluetooth`, `player-radio`: the two streaming players.
+ * - `formula-beat-*`: a formula's beat and trig shims, on an AVR and an ESP32.
  *
  * Every graph is checked by the deploy gate for its board before it is
  * written, and the manifest names the board each one builds on.
@@ -350,12 +351,29 @@ seeded('seeded-esp32', CLASSIC, 'esp32-generic-devkit-38pin', [4, 13, 14, 16, 17
   ['Particles', 'FlowField', 'NetworkRipple', 'StringParticles', 'Starfield', 'Boids', 'GameOfLife', 'Automaton', 'DigitalRain'])
 seeded('seeded-uno', UNO, 'arduino-uno-r3-dip', [3, 5, 6], ['Particles', 'Starfield', 'DigitalRain'])
 
+// A formula's beat and trig shims: `_fbeatsin8/16` hold FastLED's beatsin on
+// the formula's clock, in integer types an AVR's 16-bit int could get wrong.
+for (const [name, fqbn, profileId, dataPin] of [
+  ['formula-beat-uno', UNO, 'arduino-uno-r3-dip', 6],
+  ['formula-beat-esp32', CLASSIC, 'esp32-generic-devkit-38pin', 4],
+] as const) {
+  const nodes = [board(profileId),
+    node('rate', 'Expression', { formula: 'beatsin16(90, 0, 1000) / 1000 + sin16(t * 4000) / 65536' }),
+    node('formula', 'FormulaPattern', { formula: 'beatsin8(60, 0, 200) / 255 + sin8(x * 255 + a * 40) / 510 + cos8(y * 255) / 1020' }),
+    node('out', 'MatrixOutput', { form: 'matrix', width: 8, height: 8, dataPin, serpentine: true })]
+  const edges = [edge('rate', 'result', 'formula', 'a'), edge('formula', 'frame', 'out', 'frame')]
+  checked(name, fqbn, nodes, edges)
+  fixtures[name] = { fqbn, source: generateCpp(nodes, edges) }
+}
+
 // What each sketch must contain to be the test it is named for.
 const required: Record<string, string[]> = {
   'blur-strip-uno': ['blur1d('],
   'blur-matrix-esp32': ['blur2d('],
   'seeded-esp32': ['_Rn_'],
   'seeded-uno': ['_Rn_'],
+  'formula-beat-uno': ['_fbeatsin8(t, ', '_fbeatsin16(t, ', '_fsin8(', '_fcos8(', '_fsin16('],
+  'formula-beat-esp32': ['_fbeatsin8(t, ', '_fbeatsin16(t, '],
   'chipsets-esp32': ['.setRgbw(', 'WS2816', 'SM16824E', 'DATA_RATE_MHZ(12)', 'DATA_RATE_MHZ(40)'],
   'chipsets-uno': ['.setRgbw(', 'DATA_RATE_MHZ(24)'],
   'chipsets-c6-rmt': ['setExclusiveDriver', 'TypedChannel'],

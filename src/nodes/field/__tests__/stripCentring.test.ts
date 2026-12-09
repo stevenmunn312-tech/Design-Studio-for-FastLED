@@ -149,7 +149,9 @@ describe('centred fields on a matrix', () => {
 
 const MATRIX_HASHES = [
   '9ac2a506 5f7ea52f 3b7441ad f0985f65 db732d8d d6f2e176 0585b216 dddfe111 2af64108 6293cab7',
-  '6b773029 b64b3e78 833da318 41164378 7e3c1c38 f3739345 d98eeca0 87b1ab34 3d6def56 125397a2',
+  // The first five are Field Formula's default, `sin8(...)`: recaptured
+  // 2026-12-09, when the preview's sin8 became FastLED's table.
+  'c5432130 cb06dd92 25a35fe2 5dcbdd12 c2bf0dda f3739345 d98eeca0 87b1ab34 3d6def56 125397a2',
   'dc4cf06c a0c6acbd 3c634cf0 dbab585d eedc07db 422dbe05 9e6f5c52 7ede6922 8eace34e 8eb868ca',
   'f28e816d 1723af8e 18f1c5ab cb4e3b82 0be2b7eb d4b841fd 11ca38a9 002f8d99 7a31dea5 3383e825',
   '24ff6cf9 b4779c9e 449118d9 a0bc00f1 67c341a9 80c44319 5e5d768c 8029daf9 75504820 5444cd49',

@@ -80,7 +80,7 @@ export function boardLacksPad(profile: PhysicalBoardProfile | undefined, gpio: n
   const pins = profile.pins ?? []
   if (!pins.some((pin) => pin.gpio !== undefined)) return false
   if (boardPinVerdict(profile, gpio).standing !== 'unknown') return false
-  return !pins.some((pin) => pin.gpio === gpio && pin.availability !== 'unavailable')
+  return !pins.some((pin) => (pin.gpio === gpio || pin.aliasGpios?.includes(gpio)) && pin.availability !== 'unavailable')
 }
 
 /** Why `boardLacksPad` withdrew a pin, in the picker's and the validator's words. */
