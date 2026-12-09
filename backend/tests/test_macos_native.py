@@ -41,9 +41,32 @@ def _wait_for_dialog(name: str, timeout: float = 20.0) -> None:
     while not _osascript_running():
         assert time.monotonic() < deadline, "the dialog process never started"
         time.sleep(0.2)
-    time.sleep(2.5)  # let the panel draw before keys arrive
+    # The first panel of a session took longer than 2.5 s to draw on a runner,
+    # and the keys went to Finder. Wait for the panel itself.
+    while not _dialog_window_open():
+        assert time.monotonic() < deadline, "the dialog never drew its window"
+        time.sleep(0.5)
     SHOTS.mkdir(parents=True, exist_ok=True)
+    # Which app had the keyboard when the panel opened, for the record: the
+    # helper's script asks with `activate`, and macOS may not grant it.
+    (SHOTS / f"{name}-frontmost.txt").write_text(_system_events(
+        "return name of first process whose frontmost is true"), encoding="utf-8")
+    # Keys go to the frontmost app, so the test puts the panel there itself.
+    _system_events('set frontmost of process "osascript" to true')
+    time.sleep(1)
     subprocess.run(["screencapture", "-x", str(SHOTS / f"{name}.png")], check=False)
+
+
+def _system_events(*lines: str) -> str:
+    command = ["/usr/bin/osascript"]
+    for line in ('tell application "System Events"', *lines, "end tell"):
+        command += ["-e", line]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    return result.stdout.strip() if result.returncode == 0 else f"error: {result.stderr.strip()}"
+
+
+def _dialog_window_open() -> bool:
+    return _system_events('return (count of windows of process "osascript") > 0') == "true"
 
 
 def _keys(*lines: str) -> None:
@@ -157,7 +180,7 @@ def test_diskutil_names_the_keys_the_filter_reads():
 
 def test_a_disk_image_is_not_offered_as_a_card(tmp_path):
     image = tmp_path / "card.dmg"
-    subprocess.run(["hdiutil", "create", "-size", "8m", "-fs", "FAT32", "-volname", "FAKECARD",
+    subprocess.run(["hdiutil", "create", "-size", "8m", "-fs", "MS-DOS", "-volname", "FAKECARD",
                     str(image)], check=True, capture_output=True)
     attach = subprocess.run(["hdiutil", "attach", "-plist", "-nobrowse", str(image)],
                             check=True, capture_output=True)

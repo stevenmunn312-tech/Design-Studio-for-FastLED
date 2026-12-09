@@ -216,7 +216,10 @@ def test_find_chromium_prefers_an_installed_mac_browser(tmp_path):
     edge.parent.mkdir(parents=True)
     edge.write_bytes(b"")
 
-    assert launcher.find_chromium("darwin", home=tmp_path) == str(edge)
+    # /Applications is searched first, and a Mac that has a browser there
+    # (a CI runner has Chrome) rightly gets that one.
+    installed = [path for path in _system_mac_browsers() if Path(path).is_file()]
+    assert launcher.find_chromium("darwin", home=tmp_path) == (installed[0] if installed else str(edge))
     assert launcher.find_chromium("darwin", home=tmp_path / "nobody") in (None, *_system_mac_browsers())
     assert launcher.find_chromium("win32") is None
 
