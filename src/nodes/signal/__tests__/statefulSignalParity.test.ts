@@ -99,6 +99,8 @@ describe('stateful signal nodes: preview and firmware agree frame by frame', () 
     ['a unipolar sawtooth ramp', { waveform: 'sawtooth', unipolar: true, frequency: 0.7 }],
     ['a unipolar sine at a BPM with an offset', { waveform: 'sine', unipolar: true, rateUnit: 'BPM', bpm: 75, amplitude: 0.6, offset: 0.2 }],
     ['a bipolar triangle', { waveform: 'triangle', frequency: 1.3, amplitude: 2, offset: -0.5 }],
+    ['a square with a phase shift', { waveform: 'square', frequency: 0.9, phase: 0.3, amplitude: 0.8 }],
+    ['an unknown waveform as a sine', { waveform: 'constructor', frequency: 1.1 }],
   ])('Wave runs %s on the shared clock', (_name, overrides) => {
     const props: Record<string, unknown> = { ...libraryDefaults('Wave'), ...overrides }
     const run = frames(200)

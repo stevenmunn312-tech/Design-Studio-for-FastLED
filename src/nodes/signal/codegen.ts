@@ -16,7 +16,8 @@ export const SIGNAL_EMITTERS: NodeEmitters = {
       { unipolar: p.unipolar === true, offset: f('offset', 'offset', 0) }).forEach(ln)
   },
   // Metronome — a boolean pulse every `interval` seconds, via a millis timer.
-  // Mirrors the stateful `Interval` case in graphEvaluator.ts.
+  // The preview's is `Interval` in ./evaluate.ts; statefulSignalParity.test.ts
+  // runs the two frame by frame.
   Interval({ id, ln, v, f }) {
     intervalCpp(id, v('pulse'), f('interval', 'interval', 0.5)).forEach(ln)
   },
@@ -89,11 +90,6 @@ export const SIGNAL_EMITTERS: NodeEmitters = {
       decay: f('decay', 'decay', decayMs / 1000),
     }, p, incoming.has(`${node.id}:attack`)).forEach(ln)
   },
-  // Free-running BPM clock/transport — millis()-based, mirroring the
-  // stateful `TempoClock` case in graphEvaluator.ts (same tap/sync EMA and
-  // beat/bar/subdivision edge semantics) so preview and firmware timing
-  // match. Reset is the reset wire. A backward jump of the animation
-  // clock resets the preview only, because this node does not read it.
   // Stopwatch / countdown Timer — millis()-based like TempoClock, so Master
   // Speed never scales it. Run defaults true and Reset false when unwired.
   Timer({ node, id, p, ln, v, f, incoming, boolExpr }) {
@@ -103,6 +99,11 @@ export const SIGNAL_EMITTERS: NodeEmitters = {
       duration: f('durationSec', 'durationSec', 300),
     }, p).forEach(ln)
   },
+  // Free-running BPM clock/transport — millis()-based, as `TempoClock` in
+  // ./evaluate.ts (same tap/sync EMA and beat/bar/subdivision edge
+  // semantics; statefulSignalParity.test.ts holds the two together). Reset is
+  // the reset wire. A backward jump of the animation clock resets the preview
+  // only, because this node does not read it.
   TempoClock({ node, id, ln, v, f, boolExpr }) {
     clockCpp(id, v, {
       bpm: f('bpm', 'bpm', 120),

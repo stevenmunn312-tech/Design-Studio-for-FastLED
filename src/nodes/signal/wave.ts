@@ -1,8 +1,42 @@
-// Waveform math shared by the Wave node's evaluator and its inline preview
-// scope, so the on-node preview matches the rendered signal. (The C++
-// generator mirrors these shapes as emitted expressions.)
+// Waveform math shared by the Wave node's evaluator, its inline preview scope
+// and the sketch, so all three draw one wave. Each shape and the level rule
+// is written here once, as the preview's function beside the C++ the firmware
+// runs (`waveCpp` in codegen/signalTimeCpp.ts emits them).
 
 export type WaveType = 'sine' | 'triangle' | 'square' | 'sawtooth'
+
+/**
+ * Each shape in [-1, 1], once: `at` over the phase wrapped to [0, 1) and the
+ * unwrapped argument, and `cpp` over the sketch's `_ph` and `_arg`. Change the
+ * two together; `statefulSignalParity.test.ts` runs every shape both ways.
+ */
+const WAVE_SHAPES: Record<WaveType, { at: (ph: number, arg: number) => number; cpp: string }> = {
+  sine:     { at: (_ph, arg) => Math.sin(2 * Math.PI * arg), cpp: 'sinf(6.2831853f * _arg)' },
+  square:   { at: (ph) => (ph < 0.5 ? 1 : -1),               cpp: '((_ph < 0.5f) ? 1.0f : -1.0f)' },
+  sawtooth: { at: (ph) => 2 * ph - 1,                        cpp: '(2.0f * _ph - 1.0f)' },
+  triangle: { at: (ph) => 4 * Math.abs(ph - 0.5) - 1,        cpp: '(4.0f * fabsf(_ph - 0.5f) - 1.0f)' },
+}
+
+/** The shape a waveform name selects; anything unknown is a sine, on both sides. */
+function waveShape(type: string) {
+  return Object.hasOwn(WAVE_SHAPES, type) ? WAVE_SHAPES[type as WaveType] : WAVE_SHAPES.sine
+}
+
+/** The C++ for one shape's sample in [-1, 1], over `_ph` and `_arg`. */
+export function waveShapeCpp(type: string): string {
+  return waveShape(type).cpp
+}
+
+/**
+ * The C++ twin of the level rule in `waveAt`:
+ * offset + amplitude · (unipolar ? (w + 1) / 2 : w). An unwired zero offset
+ * is left out rather than added.
+ */
+export function waveLevelCpp(shape: string, amplitude: string, level: { unipolar: boolean; offset: string }): string {
+  const swing = level.unipolar ? `((${shape} + 1.0f) * 0.5f)` : shape
+  const offset = level.offset === '0' || level.offset === '0.0f' ? '' : `(${level.offset}) + `
+  return `${offset}(${amplitude}) * ${swing}`
+}
 
 /** How the Wave's rate is given: cycles a second, or one cycle per beat. */
 export const WAVE_RATE_UNITS = ['Hz', 'BPM'] as const
@@ -28,13 +62,7 @@ export function waveSample(type: string, amplitude: number, frequency: number, p
 export function waveAt(type: string, amplitude: number, cycles: number, phase: number, level: WaveLevel = { unipolar: false, offset: 0 }): number {
   const arg = cycles + phase
   const ph = ((arg % 1) + 1) % 1
-  let w: number
-  switch (type) {
-    case 'square':   w = ph < 0.5 ? 1 : -1; break
-    case 'sawtooth': w = 2 * ph - 1; break
-    case 'triangle': w = 4 * Math.abs(ph - 0.5) - 1; break
-    default:         w = Math.sin(2 * Math.PI * arg) // sine
-  }
+  const w = waveShape(type).at(ph, arg)
   return level.offset + amplitude * (level.unipolar ? (w + 1) / 2 : w)
 }
 

@@ -21,7 +21,7 @@ import {
   RIPPLE_LIFETIME_SEC, RIPPLE_MAX_RIPPLES, RIPPLE_WIDTH, arrivalEnd, buildRippleTables, rippleBehaviour, rippleShape,
 } from '../shared/rippleNetwork'
 import { particleRadius } from './particleScale'
-import { FIRE_ALONG_CPP, fireDirection, fireDirectionChoice } from './fireDirection'
+import { FIRE_ALONG_CPP, fireDirection, fireDirectionChoice, fireGridCpp, fireXYCpp, type FireDirectionChoice } from './fireDirection'
 import { PARTICLE_DECAY_SCALE, particleMode, particlePoolSize } from './particleModes'
 import { BOID_PALETTE_MODES } from './limits'
 import type { EmitContext, NodeEmitters } from '../../codegen/emitContext'
@@ -34,44 +34,24 @@ import { DE_JONG_PRESETS, deJongAxis, deJongPresetName } from '../shared/deJongA
 /** One 60th of a second, the frame a trail deposit stands for. */
 const ONE_FRAME_CPP = `(1.0f/${floatLit(PASS_FPS)})`
 
-// Fire's styles share these direction/turbulence/mirror/seed
-// controls — mirrors graphEvaluator.ts's firePrimaryLen/fireSecondaryLen/
-// fireToXY. The heat simulation always runs in a canonical [P][S] grid (P =
-// distance from the flame base where sparks land, S = position across the
-// flame's width). P/S are emitted as the `WIDTH`/`HEIGHT` *macro names*
-// (never baked JS numbers) so the heat array's size tracks whatever those
-// macros actually expand to — including the supersampled render resolution,
-// which the raw `width`/`height` JS constants don't reflect. The mapping back
-// to real (x, y) only happens once, in the final palette-sampling loop.
+// Fire's styles share these direction/turbulence/mirror/seed controls. The
+// heat grid and its mapping back to (x, y) are in ./fireDirection.ts, each
+// rule beside the preview's own.
 //
 // `auto` is resolved here from the one canvas the sketch renders, as the
 // preview resolves it on its own. When each output renders a canvas of its
 // own, every pass decides from its own WIDTH and HEIGHT instead, which the
 // compiler folds to one arm per pass.
-function fireDirectionCpp({ p, nativeMultiRender, width, height }: EmitContext): string {
+function fireDirectionCpp({ p, nativeMultiRender, width, height }: EmitContext): FireDirectionChoice {
   const choice = fireDirectionChoice(p.direction)
   if (choice !== 'auto' || nativeMultiRender) return choice
   return fireDirection(choice, width, height)
 }
-function fireGrid(direction: string): { P: string; S: string } {
-  if (direction === 'auto') return { P: `(${FIRE_ALONG_CPP}?WIDTH:HEIGHT)`, S: `(${FIRE_ALONG_CPP}?HEIGHT:WIDTH)` }
-  const vertical = direction !== 'left' && direction !== 'right'
-  return { P: vertical ? 'HEIGHT' : 'WIDTH', S: vertical ? 'WIDTH' : 'HEIGHT' }
-}
-function fireXYExpr(direction: string, pExpr: string, sExpr: string): { x: string; y: string } {
-  switch (direction) {
-    case 'auto':  return { x: `(${FIRE_ALONG_CPP}?(${pExpr}):(${sExpr}))`, y: `(${FIRE_ALONG_CPP}?(${sExpr}):(HEIGHT-1-(${pExpr})))` }
-    case 'down':  return { x: sExpr, y: pExpr }
-    case 'left':  return { x: `(WIDTH-1-(${pExpr}))`, y: sExpr }
-    case 'right': return { x: pExpr, y: sExpr }
-    case 'up':
-    default:      return { x: sExpr, y: `(HEIGHT-1-(${pExpr}))` }
-  }
-}
 
 /**
  * Folds the rendered buffer symmetric across the flame's width — up/down
- * mirror columns, left/right mirror rows. Mirrors fireMirror.
+ * mirror columns, left/right mirror rows. The preview's is `fireMirror` in
+ * ./evaluate.ts.
  */
 function fireMirrorCpp(ln: (line: string) => void, direction: string, ob: string): void {
   const rows = `for (int _y=0;_y<HEIGHT/2;_y++) for (int _x=0;_x<WIDTH;_x++) ${ob}[(HEIGHT-1-_y)*WIDTH+_x] = ${ob}[_y*WIDTH+_x];`
@@ -109,7 +89,7 @@ function fire2012Cpp(ctx: EmitContext): void {
   const spreadDecl = `    int ${spread}=(int)roundf(constrain(${f('turbulence', 'turbulence', 1)},0.0f,2.0f));`
   const mirrorP = Boolean(p.mirror)
   const seedP = Math.max(0, Math.round(Number(p.seed ?? 0)))
-  const { P, S } = fireGrid(direction)
+  const { P, S } = fireGridCpp(direction)
   const HB = `_heat_${id}`
   const useLcg = seedP > 0
   const rnd01 = useLcg
@@ -125,14 +105,15 @@ function fire2012Cpp(ctx: EmitContext): void {
   ln(`      ${HB}[_p][_s]=qsub8(${HB}[_p][_s],(uint8_t)(${rnd01}*((${cooling}*10.0f/(${P}))+2)));`)
   // Classic two-row lookahead: row _p from the single row _p-1 (closer to
   // the base) plus a turbulence-wide sideways window at _p-2 (spread=1
-  // reproduces the original fixed 4-sample kernel). Mirrors evalFire2012.
+  // reproduces the original fixed 4-sample kernel). As evalFire2012 in
+  // ./evaluate.ts.
   ln(`    for(int _p=(${P})-1;_p>=2;_p--) for(int _s=0;_s<${S};_s++) {`)
   ln(`      int _sum=${HB}[_p-1][_s]; for (int _ds=-${spread}; _ds<=${spread}; _ds++) _sum += ${HB}[_p-2][max(0,min((${S})-1,_s+_ds))];`)
   ln(`      ${HB}[_p][_s]=_sum/(${spread}*2+2); }`)
   ln(`    for(int _s=0;_s<${S};_s++) if(${rnd01}*255 < ${sparking}) ${HB}[0][_s]=qadd8(${HB}[0][_s],(uint8_t)(${rnd01}*95+160));`)
   ln(`    }`)
   ln(`    for (int _p = 0; _p < ${P}; _p++) for (int _s = 0; _s < ${S}; _s++) {`)
-  const { x: fx, y: fy } = fireXYExpr(direction, '_p', '_s')
+  const { x: fx, y: fy } = fireXYCpp(direction, '_p', '_s')
   ln(`      ${ob}[(${fy})*WIDTH+(${fx})] = ColorFromPalette(${pal}, ${HB}[_p][_s], 255, ${paletteBlendCpp('amount')});`)
   ln(`    }`)
   if (mirrorP) fireMirrorCpp(ln, direction, ob)
@@ -159,7 +140,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     const spreadDecl = `    int ${spread}=(int)roundf(constrain(${f('turbulence', 'turbulence', 1)},0.0f,2.0f));`
     const mirrorP = Boolean(p.mirror)
     const seedP = Math.max(0, Math.round(Number(p.seed ?? 0)))
-    const { P, S } = fireGrid(direction)
+    const { P, S } = fireGridCpp(direction)
     const HB = `_fireHeat_${id}`
     const useLcg = seedP > 0
     const rnd01 = useLcg
@@ -181,7 +162,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`      ${HB}[_p][_s] = qsub8(${HB}[_p][_s], (uint8_t)((1.0f+${rnd01})*_cool));`)
     // Propagate from _p-1 (closer to the flame base) into _p, averaging a
     // turbulence-wide window (spread=1 reproduces the original fixed
-    // 3-wide/4-sample kernel exactly). Mirrors evalFire in graphEvaluator.ts.
+    // 3-wide/4-sample kernel exactly). As evalFire in ./evaluate.ts.
     ln(`    for (int _p = (${P})-1; _p >= 1; _p--) for (int _s = 0; _s < ${S}; _s++) {`)
     ln(`      int _sum=0; for (int _ds=-${spread}; _ds<=${spread}; _ds++) _sum += ${HB}[_p-1][max(0,min((${S})-1,_s+_ds))];`)
     ln(`      ${HB}[_p][_s] = (${HB}[_p][_s] + _sum) / (${spread}*2+2); }`)
@@ -189,7 +170,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`      if (${rnd01} < _spark) ${HB}[0][_s] = (uint8_t)(191.25f + ${rnd01}*63.75f);`)
     ln(`    }`)
     ln(`    for (int _p = 0; _p < ${P}; _p++) for (int _s = 0; _s < ${S}; _s++) {`)
-    const { x: fx, y: fy } = fireXYExpr(direction, '_p', '_s')
+    const { x: fx, y: fy } = fireXYCpp(direction, '_p', '_s')
     if (smoke) {
       const u = (v: number) => Math.round(v * INOISE_UNIT)
       ln(`      uint8_t _h=${HB}[_p][_s];`)

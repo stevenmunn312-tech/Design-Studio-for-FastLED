@@ -1,4 +1,5 @@
 import { phaseTag } from '../nodes/shared/speedClockCpp'
+import { waveLevelCpp, waveShapeCpp } from '../nodes/signal/wave'
 
 /** Time's two scalar outputs, shared by normal and template firmware. */
 export const TIME_CONTROL_OUTPUTS = { time: 'float', dt: 'float' } as const
@@ -26,17 +27,8 @@ export function waveCpp(
 ): string[] {
   const cycles = `_phase_${phaseTag(output)}`
   const arg = `(${cycles} + (${phase}))`
-  let base: string
-  switch (waveform) {
-    case 'square': base = '((_ph < 0.5f) ? 1.0f : -1.0f)'; break
-    case 'sawtooth': base = '(2.0f * _ph - 1.0f)'; break
-    case 'triangle': base = '(4.0f * fabsf(_ph - 0.5f) - 1.0f)'; break
-    default: base = 'sinf(6.2831853f * _arg)'
-  }
-  // Mirrors waveAt: offset + amplitude · (unipolar ? (w + 1) / 2 : w).
-  const swing = level.unipolar ? `((${base} + 1.0f) * 0.5f)` : base
-  const offset = level.offset === '0' || level.offset === '0.0f' ? '' : `(${level.offset}) + `
-  const wave = `${offset}(${amplitude}) * ${swing}`
+  // The shapes and the level rule are the preview's own (nodes/signal/wave.ts).
+  const wave = waveLevelCpp(waveShapeCpp(waveform), amplitude, level)
   return [
     `  float ${output};`,
     `  static float ${cycles} = 0.0f, ${cycles}T = -1.0f;`,

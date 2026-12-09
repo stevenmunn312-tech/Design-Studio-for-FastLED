@@ -25,6 +25,7 @@ import { cloneFrame } from '../../state/evaluator/frames'
 import { createWaveformState, drawWaveform, type WaveformState } from '../../state/evaluator/waveform'
 import { speedPhase } from '../shared/speedClock'
 import { audioSpeedRate } from './audioSpeed'
+import { DRIFT_RATES, driftRate } from './driftRates'
 import {
   auroraPixel, auroraRow, bloomFrame, bloomPixel, cascadeFrame, emberFrame, emberPixel, kaleidoFrame, kaleidoPixel, mosaicCell,
   trailColumnPass, trailFade15, trailRowPass, trailShift8, wavesFrame, wavesPixel, ringsFrame, ringsPixel, shockFrame, shockPixel,
@@ -675,7 +676,7 @@ function evalVocalAurora(
   )
   const strength = clamp01(energy)
   const gate = silence ? 0 : 1
-  const drift = advanceDrift(key, t, speed * (0.15 + level * 0.35)).a
+  const drift = advanceDrift(key, t, driftRate(DRIFT_RATES.vocalAurora, speed, level)).a
   // The sketch's integer kernel (shared/integerPatterns.ts): band sines once a row.
   const brightness = Math.trunc(Math.min(1, (0.12 + strength * 0.35 + level * 0.65) * gate) * 255)
   const rows = Array.from({ length: H }, (_, y) => auroraRow(y, H, drift, level))
@@ -698,7 +699,7 @@ function evalBeatKaleidoscope(
 
   const strength = clamp01(energy)
   const wedges = 6 + Math.round(punch * 6)
-  const rot = advanceDrift(key, t, speed * (0.15 + strength * 0.35)).a + punch * 0.8
+  const rot = advanceDrift(key, t, driftRate(DRIFT_RATES.beatKaleidoscope, speed, strength)).a + punch * 0.8
   const phase = speedPhase(key, t, speed)
   const cx = (W - 1) / 2, cy = (H - 1) / 2
   // The sketch's integer kernel (shared/integerPatterns.ts).
@@ -717,7 +718,7 @@ function evalSpectraMosaic(
 ): Frame {
   const n = Math.max(2, Math.min(8, Math.round(tiles)))
   const strength = clamp01(energy)
-  const sweep = advanceDrift(key, t, speed * (0.4 + strength * 0.8)).a
+  const sweep = advanceDrift(key, t, driftRate(DRIFT_RATES.spectraMosaic, speed, strength)).a
   const scroll = speedPhase(key, t, speed)
   // One colour a cell, worked out once a frame like the sketch.
   const cells: RGB[] = []
@@ -830,7 +831,7 @@ function evalTurbulentBloom(
   // of the 0..1 range.  Keep that useful headroom instead of clipping every
   // bass value above ~0.56 to the same brightness.
   const bassPulse = 0.5 + Math.sqrt(clamp01(bass)) * 0.5
-  const phases = advanceDrift(key, t, speed * (1.5 + treble * 2), speed * (0.3 + mids * 0.6))
+  const phases = advanceDrift(key, t, driftRate(DRIFT_RATES.turbulentBloomFast, speed, treble), driftRate(DRIFT_RATES.turbulentBloomSlow, speed, mids))
   const tFast = phases.a, tSlow = phases.b
   const phase = speedPhase(key, t, speed)
 
@@ -936,7 +937,7 @@ function evalPrismStorm(
   held.prev = above
 
   const strength = clamp01(energy)
-  const drift = advanceDrift(key, t, speed * (4 + mids * 8)).a
+  const drift = advanceDrift(key, t, driftRate(DRIFT_RATES.prismStorm, speed, mids)).a
   const omega = ((held.v + drift) * Math.PI) / 180
   // The sketch's integer kernel (shared/integerPatterns.ts).
   const frame = stormFrame(omega, 0.8 + treble * 2.5, 0.5 + mids * 0.4, speedPhase(key, t, speed), strength, mids)
@@ -1165,7 +1166,7 @@ export function audioFlowNoiseCoord(value: number): number {
 }
 
 function evalAudioFlow(key: string, bass: number, mids: number, treble: number, speed: number, scale: number, t: number, palette: Palette, W = DEFAULT_W, H = DEFAULT_H): Frame {
-  const flow = advanceDrift(key, t, speed * (0.2 + mids * 1.5)).a
+  const flow = advanceDrift(key, t, driftRate(DRIFT_RATES.audioFlow, speed, mids)).a
   // Random vertical drift: a slow noise wander (random up/down direction) whose
   // reach grows with treble/bass, so the field bobs vertically in time with the
   // music while `flow` scrolls it horizontally.

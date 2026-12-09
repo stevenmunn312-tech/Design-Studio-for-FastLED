@@ -6,6 +6,7 @@ import { spectrumThirdBounds } from '../../state/evaluator/signals'
 import { cppComment, floatLit, seedProp } from '../../codegen/cppLiterals'
 import { driftPhasesCpp, phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
 import { audioSpeedRateCpp } from './audioSpeed'
+import { DRIFT_RATES, driftRateCpp } from './driftRates'
 import {
   auroraFrameCpp, auroraPixelCpp, auroraRowCpp, cascadeFrameCpp, cascadePixelCpp, prismFrameCpp, prismPixelCpp,
   EMBER_PIXEL_CPP, KALEIDO_PIXEL_CPP, trailColumnPassCpp, trailRowPassCpp, MOSAIC_PIXEL_CPP, WAVES_PIXEL_CPP, bloomFrameCpp, emberFrameCpp, wavesFrameCpp, bloomPixelCpp, kaleidoFrameCpp, ringsFrameCpp, ringsPixelCpp, shockFrameCpp, shockPixelCpp, stormFrameCpp, stormPixelCpp,
@@ -576,10 +577,10 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    float _rawLevel=min(1.0f,max(0.0f,${vocals}));`)
     ln(`    float _level=_rawLevel*(${VOCAL_AURORA_MIN_INPUT_GAIN.toFixed(1)}f+_rawLevel*${(VOCAL_AURORA_MAX_INPUT_GAIN - VOCAL_AURORA_MIN_INPUT_GAIN).toFixed(1)}f),_strength=min(1.0f,max(0.0f,${energy}));`)
     ln(`    float _gate=(${silence})?0.0f:1.0f;`)
-    // Integrated drift phase — mirrors evalVocalAurora: the rate depends on
-    // the live vocals level, so scaling absolute t would jump the phase on
-    // every level change.
-    driftPhasesCpp(ln, `_vaLast_${id}`, `_vaDt_${id}`, [[`_vaPhase_${id}`, `${speed}*(0.15f+_level*0.35f)`]])
+    // Integrated drift phase, as evalVocalAurora: the rate depends on the
+    // live vocals level, so scaling absolute t would jump the phase on every
+    // level change. The rate itself is the preview's (./driftRates.ts).
+    driftPhasesCpp(ln, `_vaLast_${id}`, `_vaDt_${id}`, [[`_vaPhase_${id}`, driftRateCpp(DRIFT_RATES.vocalAurora, speed, '_level')]])
     ln(`    float _drift=_vaPhase_${id};`)
     // Integer kernel (shared/integerPatterns.ts): the bands' sines run once a row.
     for (const line of auroraFrameCpp('min(1.0f,(0.12f+_strength*0.35f+_level*0.65f)*_gate)', id)) ln(`    ${line}`)
@@ -609,10 +610,10 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    bool _bkBeat_${id}=(${beat}); _bkPunch_${id}=_bkBeat_${id}&&!_bkPrev_${id}?1.0f:_bkPunch_${id}*powf(0.85f,_bk${id}Dt*60.0f); _bkPrev_${id}=_bkBeat_${id};`)
     ln(`    float _strength=min(1.0f,max(0.0f,${energy}));`)
     ln(`    int _wedges=6+(int)roundf(_bkPunch_${id}*6.0f);`)
-    // Integrated rotation phase — mirrors evalBeatKaleidoscope: the rate
-    // depends on the live energy level, so scaling absolute t would jump
-    // the phase on every level change.
-    driftPhasesCpp(ln, `_bkLast_${id}`, `_bkDt_${id}`, [[`_bkPhase_${id}`, `${speed}*(0.15f+_strength*0.35f)`]])
+    // Integrated rotation phase, as evalBeatKaleidoscope: the rate depends
+    // on the live energy level, so scaling absolute t would jump the phase
+    // on every level change.
+    driftPhasesCpp(ln, `_bkLast_${id}`, `_bkDt_${id}`, [[`_bkPhase_${id}`, driftRateCpp(DRIFT_RATES.beatKaleidoscope, speed, '_strength')]])
     ln(`    float _rot=_bkPhase_${id}+_bkPunch_${id}*0.8f;`)
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
     ln(`    float _cx=(WIDTH-1)/2.0f,_cy=(HEIGHT-1)/2.0f,_maxD=max(1e-6f,sqrtf(_cx*_cx+_cy*_cy));`)
@@ -640,8 +641,8 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`  { // SpectraMosaic`)
     ln(`    float _b=${bass},_m=${mids},_tr=${treble},_strength=min(1.0f,max(0.0f,${energy}));`)
     ln(`    int _n=(int)max(2.0f,min(8.0f,roundf(${tiles})));`)
-    // Integrated sweep phase — mirrors evalSpectraMosaic (see BeatKaleidoscope).
-    driftPhasesCpp(ln, `_smLast_${id}`, `_smDt_${id}`, [[`_smPhase_${id}`, `${speed}*(0.4f+_strength*0.8f)`]])
+    // Integrated sweep phase, as evalSpectraMosaic (see BeatKaleidoscope).
+    driftPhasesCpp(ln, `_smLast_${id}`, `_smDt_${id}`, [[`_smPhase_${id}`, driftRateCpp(DRIFT_RATES.spectraMosaic, speed, '_strength')]])
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
     // One colour a cell, worked out once a frame (shared/integerPatterns.ts).
     ln(`    CRGB _smCol[64]; int _smN=_n;`)
@@ -758,8 +759,11 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`  { // TurbulentBloom`)
     ln(`    float _b=${bass},_m=${mids},_tr=${treble},_strength=min(1.0f,max(0.0f,${energy}));`)
     ln(`    float _trebleAmp=0.15f+_tr*0.6f,_midsAmp=0.3f+_m*0.9f,_bassPulse=0.5f+sqrtf(constrain(_b,0.0f,1.0f))*0.5f;`)
-    // Two integrated warp phases — mirrors evalTurbulentBloom (see BeatKaleidoscope).
-    driftPhasesCpp(ln, `_tbLast_${id}`, `_tbDt_${id}`, [[`_tbFast_${id}`, `${speed}*(1.5f+_tr*2.0f)`], [`_tbSlow_${id}`, `${speed}*(0.3f+_m*0.6f)`]])
+    // Two integrated warp phases, as evalTurbulentBloom (see BeatKaleidoscope).
+    driftPhasesCpp(ln, `_tbLast_${id}`, `_tbDt_${id}`, [
+      [`_tbFast_${id}`, driftRateCpp(DRIFT_RATES.turbulentBloomFast, speed, '_tr')],
+      [`_tbSlow_${id}`, driftRateCpp(DRIFT_RATES.turbulentBloomSlow, speed, '_m')],
+    ])
     ln(`    float _tFast=_tbFast_${id},_tSlow=_tbSlow_${id};`)
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
     // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
@@ -876,8 +880,8 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    if(_above && !_psPrevAbove_${id}) _psOri_${id}=random16()/65535.0f*360.0f;`)
     ln(`    _psPrevAbove_${id}=_above;`)
     ln(`    float _strength=min(1.0f,max(0.0f,${energy}));`)
-    // Integrated orientation drift — mirrors evalPrismStorm (see BeatKaleidoscope).
-    driftPhasesCpp(ln, `_psLast_${id}`, `_psDt_${id}`, [[`_psPhase_${id}`, `${speed}*(4.0f+${mids}*8.0f)`]])
+    // Integrated orientation drift, as evalPrismStorm (see BeatKaleidoscope).
+    driftPhasesCpp(ln, `_psLast_${id}`, `_psDt_${id}`, [[`_psPhase_${id}`, driftRateCpp(DRIFT_RATES.prismStorm, speed, mids)]])
     ln(`    float _drift=_psPhase_${id};`)
     ln(`    float _omega=(_psOri_${id}+_drift)*0.01745329f;`)
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
@@ -900,8 +904,8 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     const scale = audioFlowExpr('scale', f('scale', 'scale', 0.5))
     const pal = paletteExpr(node.id, 'paletteIn', p)
     ln(`  { float _b=${bass},_m=${mids},_tr=${treble},_spd=${speed},_sc=${scale};`)
-    // Integrated flow phase — mirrors evalAudioFlow (see BeatKaleidoscope).
-    driftPhasesCpp(ln, `_afLast_${id}`, `_afDt_${id}`, [[`_afPhase_${id}`, `_spd*(0.2f+_m*1.5f)`]])
+    // Integrated flow phase, as evalAudioFlow (see BeatKaleidoscope).
+    driftPhasesCpp(ln, `_afLast_${id}`, `_afDt_${id}`, [[`_afPhase_${id}`, driftRateCpp(DRIFT_RATES.audioFlow, '_spd', '_m')]])
     ln(`    float _flow=_afPhase_${id}; uint8_t _bright=(uint8_t)((0.25f+sqrtf(constrain(_b,0.0f,1.0f))*0.75f)*255);`)
     ln(`    float _vamp=0.2f+_tr*0.7f+_b*0.3f;`)
     const ph = speedPhaseCpp(ln, phaseTag(id, 'vflow'), '_spd')

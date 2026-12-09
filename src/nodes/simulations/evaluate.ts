@@ -5,7 +5,7 @@ import { speedPhase } from '../shared/speedClock'
 import { fadeBytesToBlackBy, fadeFrameToBlackBy, trailFadeSteps, trailKeep, trailSurvives } from '../shared/trailFade'
 import { PASS_FPS, keepOver, passFrames, passStepFrames, passSteps } from '../shared/passClock'
 import { particleRadius } from './particleScale'
-import { fireDirection, type FireDirection } from './fireDirection'
+import { fireDirection, firePrimaryLen, fireSecondaryLen, fireToXY, type FireDirection } from './fireDirection'
 import { curlFlow } from '../../state/evaluator/curl'
 import {
   FIRE_SMOKE_SCALE_ACROSS, FIRE_SMOKE_SCALE_ALONG, FIRE_SMOKE_SPEED, fireSmokeDim, fireStyle,
@@ -83,28 +83,6 @@ const boidState = instanceState('boidState', new Map<string, BoidState>())
 // of extra controls. Keep these helpers in sync with cppGenerator's Fire/
 // Fire2012 cases.
 export type { FireDirection }
-
-// The heat simulation always runs in a canonical [P][S] grid — P (primary) is
-// the distance from the flame base (index 0 = the base, where sparks land)
-// and S (secondary) is the position across the flame's width — so the same
-// cool/propagate/spark code works for every direction. `firePrimary`/
-// `fireSecondary` give P/S's *lengths*; the mapping back to real (x, y) only
-// happens once, in `fireToXY`, when sampling the palette for the output frame.
-function firePrimaryLen(direction: FireDirection, W: number, H: number): number {
-  return direction === 'left' || direction === 'right' ? W : H
-}
-function fireSecondaryLen(direction: FireDirection, W: number, H: number): number {
-  return direction === 'left' || direction === 'right' ? H : W
-}
-function fireToXY(direction: FireDirection, p: number, s: number, W: number, H: number): [number, number] {
-  switch (direction) {
-    case 'down':  return [s, p]
-    case 'left':  return [W - 1 - p, s]
-    case 'right': return [p, s]
-    case 'up':
-    default:      return [s, H - 1 - p]
-  }
-}
 
 // 0–1 random draw. `seed === 0` (the default) is unseeded — plain
 // Math.random, unchanged from before this control existed. A nonzero seed

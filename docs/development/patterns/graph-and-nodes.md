@@ -697,3 +697,17 @@ by the shorter side has nothing to work with.
   Read the matched properties, never the raw ones, in both handlers. `ledSource.ts`
   stays import-free because `nodeLibrary` imports it and `ledOutputMatch` imports the
   library.
+- A rule the preview and the sketch both need is written once, as a twin: the
+  preview's function beside the C++ string, in one module the evaluator and
+  the emitter both import, with a test that runs the C++ against the function.
+  Wave's shapes and level rule are `WAVE_SHAPES`, `waveShapeCpp` and
+  `waveLevelCpp` in `nodes/signal/wave.ts` (`statefulSignalParity.test.ts`);
+  Fire's heat grid is `firePrimaryLen`/`fireToXY` beside `fireGridCpp`/
+  `fireXYCpp` in `simulations/fireDirection.ts`; the audio patterns' drift
+  rates are `DRIFT_RATES` with `driftRate`/`driftRateCpp` in
+  `audioReactive/driftRates.ts`. A comment saying one file "mirrors" another
+  is the smell: the number or formula it describes can move on one side
+  alone. Where a whole pixel loop cannot be a twin, keep its kernel in
+  `shared/integerPatterns.ts` under a native parity test, and name the
+  preview's function and file in the emitter's comment (`graphEvaluator.ts`
+  no longer holds the handlers; they are in `nodes/<category>/evaluate.ts`).
