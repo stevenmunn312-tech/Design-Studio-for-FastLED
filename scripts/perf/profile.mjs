@@ -180,6 +180,27 @@ const outputProperties = (properties) => (workspace) => {
   if (!node) throw new Error('the starter has no LED output')
   Object.assign(node.data.properties, properties)
 }
+// The starter's pattern nodes, `copies` more times over: a graph the size of a
+// real project, which no starter is. The copies are wired among themselves and
+// feed nothing, so the picture and the checks stay the starter's own.
+const enlarged = (copies) => (workspace) => {
+  const fixed = new Set(['MatrixOutput', 'Board', 'Comment'])
+  const pattern = workspace.nodes.filter((node) => !fixed.has(node.data?.nodeType) && !node.data?.properties?.partId)
+  const ids = new Set(pattern.map((node) => node.id))
+  const wires = workspace.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target))
+  for (let copy = 1; copy <= copies; copy++) {
+    const tag = `_x${copy}`
+    for (const node of pattern) {
+      workspace.nodes.push({
+        ...structuredClone(node), id: node.id + tag, selected: false,
+        position: { x: node.position.x, y: node.position.y + copy * 900 },
+      })
+    }
+    for (const edge of wires) {
+      workspace.edges.push({ ...structuredClone(edge), id: edge.id + tag, source: edge.source + tag, target: edge.target + tag })
+    }
+  }
+}
 
 async function centreOf(page, selector) {
   const box = await page.locator(selector).first().boundingBox()
@@ -323,6 +344,14 @@ const SCENARIOS = [
   },
   {
     name: 'drag node (generative-show)', starter: 'generative-show',
+    during: async (page) => {
+      const header = await centreOf(page, '.react-flow__node [class*="header"]')
+      for (let i = 0; i < 3; i++) await drag(page, header, 160, 90)
+    },
+  },
+  { name: 'graph idle, large graph (field-warp x16)', starter: 'field-warp', share: enlarged(16) },
+  {
+    name: 'drag node, large graph (field-warp x16)', starter: 'field-warp', share: enlarged(16),
     during: async (page) => {
       const header = await centreOf(page, '.react-flow__node [class*="header"]')
       for (let i = 0; i < 3; i++) await drag(page, header, 160, 90)

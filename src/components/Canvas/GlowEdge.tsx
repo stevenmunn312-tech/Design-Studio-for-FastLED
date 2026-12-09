@@ -23,9 +23,12 @@ function formatSignalValue(value: unknown): string | null {
   return null
 }
 
-// Packet budget by graph size: every packet is a continuously-animating element,
-// so on busy graphs each noodle drops to a single packet, and past the upper
-// bound packets are dropped entirely (the dashed core still shows flow).
+// Motion budget by graph size: every packet is a continuously-animating element,
+// so on busy graphs each noodle drops to a single packet. Past the upper bound
+// packets are dropped entirely and the dashed core stops marching: one moving
+// element anywhere repaints the whole wire layer on every frame, which cost a
+// 53-wire graph two thirds of its frame rate, at rest as much as in a drag
+// (docs/development/testing/performance-profile.md). The dashes stay, still.
 const PACKET_LEAN_EDGE_COUNT = 24
 const PACKET_OFF_EDGE_COUNT = 60
 
@@ -270,7 +273,7 @@ function GlowEdge({
           way; its period divides the flow's 72-unit loop, so it never jumps. */}
       <path
         id={id}
-        className={`${styles.core} ${splicePreview ? styles.coreReady : ''}`}
+        className={`${styles.core} ${splicePreview ? styles.coreReady : packetCap === 0 ? styles.coreStill : ''}`}
         d={edgePath}
         fill="none"
         stroke={color}

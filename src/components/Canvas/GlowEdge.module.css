@@ -11,6 +11,11 @@
   animation: flow var(--edge-flow-duration, 1.4s) linear infinite;
 }
 
+/* Past the wire budget (GlowEdge.tsx) the dashes hold still. */
+.coreStill {
+  animation: none;
+}
+
 .carrier {
   filter:
     drop-shadow(0 0 1px rgb(255 255 255 / 0.28))
@@ -55,10 +60,12 @@
 .familyColor .core { filter: none; }
 .familyControl .packet { filter: none; }
 
+/* Opacity alone. This group holds the endlessly marching `.core`, and a
+   filter on an ancestor of it is the same leak as one on the element itself
+   (see the note on `.packet` above). */
 .focusDim {
   opacity: 0.22;
-  transition: opacity 180ms ease-out, filter 180ms ease-out;
-  filter: saturate(0.7);
+  transition: opacity 180ms ease-out;
 }
 
 .focusDim .packet {
@@ -70,14 +77,17 @@
  * Field knob belonging to another `formulaType`, say. Dark rather than hidden:
  * the connection is real and one dropdown away from being live again.
  *
- * Packets go, which is both honest (nothing is flowing) and necessary: the
- * saturate() below is a CSS filter, and a filter on an endlessly-animated
- * element leaks GPU compositor memory in Chromium.
+ * Packets go, which is honest (nothing is flowing), and the dashes stop for
+ * the same reason. Opacity alone, no saturate(): a filter over an endlessly
+ * animated element leaks GPU compositor memory in Chromium.
  */
 .inert {
   opacity: 0.2;
-  filter: saturate(0.25);
-  transition: opacity 180ms ease-out, filter 180ms ease-out;
+  transition: opacity 180ms ease-out;
+}
+
+.inert .core {
+  animation: none;
 }
 
 .inert .packet {

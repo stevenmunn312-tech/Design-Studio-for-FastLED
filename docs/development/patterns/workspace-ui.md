@@ -407,6 +407,10 @@ each held by a test that reads the stylesheet.
 - Glow (`box-shadow: 0 0 ...`) and infinite keyframes belong to things that emit light or
   report liveness: LED preview, wire packets, ambilight, the record and live dots. Hover
   changes border or text colour, never position.
+- Wire motion has a budget (`GlowEdge.tsx`): one packet a wire past 24 wires; past 60, no
+  packets and still dashes. Any moving element repaints the whole wire layer each frame,
+  so do not add an always-on animation to a wire without the same budget. A filter never
+  goes on a wire's group either, only opacity: the group holds the marching dash.
 - Overlays compose `sharedOverlay`, `sharedSurface` and `sharedClose` from
   `src/components/AppDialog/AppDialogHost.module.css`; a popup supplies content only.
 - Icons are the 16 px stroke set in `src/components/icons/Icon.tsx`. No emoji in UI code.

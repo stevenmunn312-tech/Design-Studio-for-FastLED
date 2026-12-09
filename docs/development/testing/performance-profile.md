@@ -37,7 +37,9 @@ Player starter (86 patterns, the heaviest shipped project); pan, zoom, node
 drag, slider drag and node-library scroll, and a node drag over the 2x smooth
 matrix. A scenario sets the LED output through the page's own controls; one
 needing a project no starter builds (a ring) opens a File > Copy Graph Link
-link with the change.
+link with the change. The "large graph" pair does the same to field-warp with
+its pattern nodes copied sixteen times: about 70 nodes and 69 wires, the size
+of a real project, which no starter is.
 
 ## Rules for a measurement you can trust
 
@@ -113,6 +115,29 @@ Before and after (`--no-profile --repeat 2`, median run):
 With the 60 Hz limit lifted (warm, after the fixes): idle 215-486 frames a
 second; pan, zoom, slider drag and library scroll 241-300; node drag 146-169;
 pan with a 64x64 Music Player matrix 76.
+
+## Large graphs, 2026-12-10: the wires, not the script
+
+Measured on the large-graph scenarios, uncapped. A node drag on a 53-wire
+graph ran at 128 frames a second, and the graph at rest ran at the same 128:
+the drag was not what cost. JavaScript was 4% of the profile. Injecting
+`.react-flow__edge * { animation: none }` gave 428.
+
+Every wire sits in one SVG layer, so one moving element in it (a marching
+dash, a packet) repaints the whole layer on every frame, and the cost grows
+with the number of wires. Stopping only the dashes (136) or only the packets
+(182) recovers little; both have to stop. Stepping the animations to 20 a
+second gave 175, since each wire's duration differs and the steps do not line
+up.
+
+So past 60 wires, where packets were already dropped, the dashes now hold
+still as well (`GlowEdge.tsx`). A drag on the 69-wire graph went from 197
+frames a second with 4 dropped to 364 with none. Graphs of 60 wires or fewer
+look and cost what they did.
+
+Tried in the same pass and reverted, because the numbers did not move:
+drawing eight frame nodes and the LED output's gamma from the frame pool
+(identical frames, 0.572 against 0.573 ms a frame over 159 bundled patterns).
 
 ## Still below 60, and why
 
