@@ -94,6 +94,20 @@ function buildEvalMaps(nodes: StudioNode[], edges: StudioEdge[]): EvalMaps {
   return { nodeMap, incoming }
 }
 
+// The maps of a graph, kept while its arrays are: the preview loop builds an
+// evaluator on every frame, for every render pass, group instance and
+// collected pattern, and the store replaces these arrays on an edit, never
+// changes them in place. Trust, the tick and the state prefix stay per call.
+const evalMapsCache = new WeakMap<StudioNode[], { edges: StudioEdge[]; maps: EvalMaps }>()
+
+function evalMapsFor(nodes: StudioNode[], edges: StudioEdge[]): EvalMaps {
+  const hit = evalMapsCache.get(nodes)
+  if (hit && hit.edges === edges) return hit.maps
+  const maps = buildEvalMaps(nodes, edges)
+  evalMapsCache.set(nodes, { edges, maps })
+  return maps
+}
+
 function createEvalNode(
   nodes: StudioNode[],
   edges: StudioEdge[],
@@ -129,7 +143,7 @@ function createEvalNode(
   // instance path so two instances of the same group don't share state.
   const stateKey = (id: string) => markStateUsed(instancePrefix + id)
 
-  const { nodeMap, incoming } = shared ?? buildEvalMaps(nodes, edges)
+  const { nodeMap, incoming } = shared ?? evalMapsFor(nodes, edges)
 
   const memo = new Map<string, Record<string, PortValue>>()
   // Nodes currently on the evaluation stack — used to break graph cycles.
