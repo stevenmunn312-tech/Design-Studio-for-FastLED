@@ -54,6 +54,19 @@ function helperFetch(path: string, init: RequestInit = {}, timeoutMs = REQUEST_T
   return helperRequest(path, { ...init, signal })
 }
 
+/**
+ * What a failed request says to the person, for the calls that hand their
+ * error back as text. `fetch` rejects with a `TypeError` when nothing is
+ * listening and a `TimeoutError` when `helperFetch` gave up waiting; printed
+ * raw those read "TypeError: Failed to fetch", which names no cause anyone can
+ * act on. Anything else is the error's own message, without its class name.
+ */
+export function helperErrorText(error: unknown): string {
+  if (error instanceof TypeError) return 'Build tools are not running.'
+  if (error instanceof DOMException && error.name === 'TimeoutError') return 'Build tools did not answer in time.'
+  return error instanceof Error && error.message ? error.message : String(error)
+}
+
 export interface BackendHealth {
   ok: boolean
   arduinoCli: boolean
@@ -133,7 +146,7 @@ export async function setEngine(engine: 'fbuild' | 'arduino-cli'): Promise<{ ok:
     })
     return (await res.json()) as { ok: boolean; engine?: string; error?: string }
   } catch (e) {
-    return { ok: false, error: String(e) }
+    return { ok: false, error: helperErrorText(e) }
   }
 }
 
@@ -216,7 +229,7 @@ export async function startStream(port: string, baud: number): Promise<{ ok: boo
     })
     return (await res.json()) as { ok: boolean; error?: string }
   } catch (e) {
-    return { ok: false, error: String(e) }
+    return { ok: false, error: helperErrorText(e) }
   }
 }
 
@@ -279,7 +292,7 @@ export async function startArtnetListener(port: number, protocol: 'Art-Net' | 's
     })
     return (await res.json()) as { ok: boolean; error?: string }
   } catch (e) {
-    return { ok: false, error: String(e) }
+    return { ok: false, error: helperErrorText(e) }
   }
 }
 
@@ -334,7 +347,7 @@ export async function startDdpListener(port: number): Promise<{ ok: boolean; err
     })
     return (await res.json()) as { ok: boolean; error?: string }
   } catch (e) {
-    return { ok: false, error: String(e) }
+    return { ok: false, error: helperErrorText(e) }
   }
 }
 
@@ -377,7 +390,7 @@ export async function locateCli(path: string): Promise<{ ok: boolean; error?: st
     }, TOOL_REQUEST_TIMEOUT_MS)
     return await res.json()
   } catch (e) {
-    return { ok: false, error: String(e) }
+    return { ok: false, error: helperErrorText(e) }
   }
 }
 

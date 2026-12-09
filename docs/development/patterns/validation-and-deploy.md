@@ -137,3 +137,20 @@ Record new patterns for this area here.
   the caller says the radio is off (`{ wifiRadio: false }`), and the graph
   checks pass `wifiRadioUsedIn(nodes)` (a network user with no cable, or a
   board link).
+- A failed run's wording has one source: the helper's closing line
+  (`_upload_result_lines` and the show upload in `backend/firmware.py`), read
+  by `parseStatus` in `src/state/upload/uploadStore.ts`. `failureStatus` takes
+  the line's kind for `status.message` and its sentence for `status.detail`,
+  which the Upload tab prints under the button. Add a new failure kind in the
+  helper first, then a branch there; never compose advice in a component.
+  `helperContract.test.ts` plays the recorded lines back, so rewording one in
+  the helper means refreshing the fixture and the expected status together.
+- An `error` status is not reset on a timer. `done` and `cancelled` return to
+  idle after `STATUS_RESET_MS`; an error lasts until the next run starts or
+  `clearLog` runs, and the Upload button goes back to its own label meanwhile
+  because pressing it is the retry. A caller that waits for the status to
+  clear after a failure will wait for good.
+- `runStartedAt` follows `busy` through a store subscriber, so every run kind
+  is timed without its action setting anything. Elapsed time is added where it
+  is drawn (`useElapsedSeconds`); `parseStatus` stays a pure function of the
+  log.

@@ -496,6 +496,46 @@ describe('uploadStore', () => {
     }
   })
 
+  // Five seconds is less time than it takes to look up from the board, and a
+  // failure is the one status that has to be read.
+  it('keeps a failed upload on screen until the log is cleared or a run starts', async () => {
+    vi.useFakeTimers()
+    try {
+      const { useUploadStore } = await freshStores()
+      useUploadStore.setState({
+        helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+        selectedFqbn: 'esp32:esp32:esp32s3',
+        selectedPort: 'COM7',
+      })
+      mocks.uploadSketch.mockImplementationOnce(async (_code, _fqbn, _port, onLog) => {
+        onLog('*** UPLOAD FAILED (exit code 2) *** The sketch compiled, but flashing failed.\n')
+      })
+
+      await useUploadStore.getState().runUpload('void loop() {}')
+      expect(useUploadStore.getState().status).toMatchObject({
+        phase: 'error', message: 'Upload failed — check the board and port', detail: 'The sketch compiled, but flashing failed.',
+      })
+
+      vi.advanceTimersByTime(60_000)
+      expect(useUploadStore.getState().status.phase).toBe('error')
+
+      useUploadStore.getState().clearLog()
+      expect(useUploadStore.getState().status.phase).toBe('idle')
+    } finally {
+      vi.runOnlyPendingTimers()
+      vi.useRealTimers()
+    }
+  })
+
+  it('times a run from when it goes busy to when it stops', async () => {
+    const { useUploadStore } = await freshStores()
+    expect(useUploadStore.getState().runStartedAt).toBeNull()
+    useUploadStore.setState({ busy: true })
+    expect(typeof useUploadStore.getState().runStartedAt).toBe('number')
+    useUploadStore.setState({ busy: false })
+    expect(useUploadStore.getState().runStartedAt).toBeNull()
+  })
+
   it('returns a cancelled upload to the normal Upload state after five seconds', async () => {
     vi.useFakeTimers()
     try {

@@ -107,6 +107,15 @@
   min-height: 180px;
 }
 
+.workspaceLoading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  font-size: var(--fs-ui);
+}
+
 /*
  * Height comes from the shared variable, not an inline style, so a divider drag
  * resizes the pane live — the same contract the sidebar and preview handles

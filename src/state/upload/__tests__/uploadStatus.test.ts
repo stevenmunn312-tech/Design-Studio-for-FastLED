@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CARD_WRITE_SUCCESS, parseStatus, settledStatus, SHOW_UPLOAD_SUCCESS, UPLOAD_SUCCESS } from '../uploadStore'
+import { CARD_WRITE_SUCCESS, parseStatus, settledStatus, SHOW_UPLOAD_SUCCESS, thrownStatus, UPLOAD_SUCCESS } from '../uploadStore'
 
 // parseStatus turns the helper's streamed compile/upload log into the compact
 // status the MatrixOutput node shows. It must track phase order and surface
@@ -134,6 +134,43 @@ describe('parseStatus', () => {
     expect(parseStatus('\n*** UPLOAD FAILED (exit code 74) *** The sketch compiled, but flashing failed.\n').phase).toBe('error')
   })
 
+  // The helper closes a failed run with one sentence that says which step
+  // failed and what to do (`_upload_result_lines` in backend/firmware.py). The
+  // status used to throw it away and say "Error — see output" for all of them.
+  it('says which step failed, and keeps the helper\u2019s sentence as the detail', () => {
+    const compile = parseStatus("=== Sketch · compile ===\n*** BUILD FAILED (exit code 1) *** The sketch didn't compile, so nothing was sent to the board — see the errors above.\n")
+    expect(compile.message).toBe("Sketch didn't compile — see output")
+    expect(compile.detail).toBe("The sketch didn't compile, so nothing was sent to the board — see the errors above.")
+
+    const flash = parseStatus("*** UPLOAD FAILED (exit code 2) *** The sketch compiled, but flashing failed. If it couldn't connect, put the board in download mode (hold BOOT, tap RST) and retry.\n")
+    expect(flash.message).toBe('Upload failed — check the board and port')
+    expect(flash.detail).toMatch(/hold BOOT, tap RST/)
+
+    const engine = parseStatus('*** BUILD FAILED (exit code 1) *** The build engine could not set up this board, so the sketch was not compiled and nothing was sent to the board — see the note above.\n')
+    expect(engine.message).toBe("Build tools couldn't set up this board")
+  })
+
+  it('reads the show upload\u2019s own failure lines the same way', () => {
+    const build = parseStatus('*** Player build failed (exit 1) — nothing was flashed and the card was not touched. See the errors above. ***\n')
+    expect(build.message).toBe('Player build failed — see output')
+    expect(build.detail).toBe('Nothing was flashed and the card was not touched. See the errors above.')
+
+    const flash = parseStatus("*** Player flash failed (exit 2) — if it couldn't connect, put the board in download mode (hold BOOT, tap RST) and retry ***\n")
+    expect(flash.message).toBe('Upload failed — check the board and port')
+    expect(flash.detail).toBe("If it couldn't connect, put the board in download mode (hold BOOT, tap RST) and retry")
+
+    const card = parseStatus('*** SD transfer failed — the player is flashed, so retrying sends the files again without another build ***\n')
+    expect(card.message).toBe('SD transfer failed — retry')
+  })
+
+  it('says a first build is fetching libraries rather than "Working…"', () => {
+    const log = 'Uploading to COM4…\n\n=== vendoring FastLED 3.10.9 (first run, or after a pin change) ===\n$ download https://example.invalid/x.zip\n'
+    expect(parseStatus(log)).toEqual({ phase: 'working', message: 'Fetching libraries (first build)…' })
+    // Queued again after the fetch: the later line is what is happening now.
+    expect(parseStatus(`${log}  [waiting] still queued (5s of 180s)…\n`).message).toBe('Queued behind another build…')
+    expect(parseStatus(`${log}=== Sketch · compile ===\n`).phase).toBe('compiling')
+  })
+
   it('is idle/working with no recognised markers', () => {
     expect(parseStatus('Uploading to COM4…\n').phase).toBe('working')
   })
@@ -242,5 +279,24 @@ describe('settledStatus', () => {
   it('accepts each path its own marker', () => {
     expect(settledStatus('All done — the player is flashed.\n', SHOW_UPLOAD_SUCCESS).phase).toBe('done')
     expect(settledStatus('Card written — 2 file(s) copied, 0 already present.\n', CARD_WRITE_SUCCESS).phase).toBe('done')
+  })
+})
+
+// A run that threw never reached the helper's own wording, so the status has
+// to supply it. It used to guess: "Error — helper offline?".
+describe('thrownStatus', () => {
+  it('says the build tools stopped answering when the request itself failed', () => {
+    const status = thrownStatus(new TypeError('Failed to fetch'))
+    expect(status.message).toBe('Build tools stopped responding')
+    expect(status.detail).toMatch(/^Build tools are not running\./)
+    expect(JSON.stringify(status)).not.toMatch(/TypeError|Failed to fetch/)
+  })
+
+  it('keeps any other error\u2019s own words as the detail', () => {
+    expect(thrownStatus(new Error('No response stream'))).toEqual({ phase: 'error', message: 'Error — see output', detail: 'No response stream' })
+  })
+
+  it('calls an aborted run cancelled', () => {
+    expect(thrownStatus(new DOMException('aborted', 'AbortError')).phase).toBe('cancelled')
   })
 })

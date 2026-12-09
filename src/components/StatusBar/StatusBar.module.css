@@ -41,6 +41,19 @@
   white-space: nowrap;
 }
 
+.dismiss {
+  flex-shrink: 0;
+  padding: 0 var(--space-0);
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dismiss:hover { color: var(--text-primary); }
+
 .right {
   margin-left: auto;
   display: flex;

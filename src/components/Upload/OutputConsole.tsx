@@ -90,11 +90,12 @@ function isScrolledToBottom(element: Pick<HTMLElement, 'scrollTop' | 'scrollHeig
 // to callers that still need it outside that workbench.
 export default function OutputConsole({ embedded = false }: { embedded?: boolean } = {}) {
   const {
-    log, status, busy, selectedPort, ports, portsScanned, helper, serialLog, serialConnected, serialError, serialBaud,
+    log, status, busy, runStartedAt, selectedPort, ports, portsScanned, helper, serialLog, serialConnected, serialError, serialBaud,
     verboseOutput, setVerboseOutput,
     closeConsole, clearLog, clearSerialLog, startSerial, stopSerial, setSerialBaud,
   } = useUploadStore()
   const port = describePort({ helper, selectedPort, ports, portsScanned })
+  const runElapsed = useElapsedSeconds(runStartedAt, busy)
   const bodyRef = useRef<HTMLPreElement>(null)
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -156,8 +157,11 @@ export default function OutputConsole({ embedded = false }: { embedded?: boolean
           <button className={tab === 'serial' ? styles.consoleTabActive : styles.consoleTab} onClick={() => setTab('serial')} role="tab" aria-selected={tab === 'serial'}>Serial</button>
         </div>
         {tab === 'output' && status.phase !== 'idle' && (
-          <span className={`${styles.consoleStatus} ${status.phase === 'error' ? styles.stError : status.phase === 'done' ? styles.stDone : styles.stBusy}`}>
-            {status.message}
+          <span
+            className={`${styles.consoleStatus} ${status.phase === 'error' ? styles.stError : status.phase === 'done' ? styles.stDone : styles.stBusy}`}
+            title={status.detail}
+          >
+            {status.message}{busy && status.phase !== 'cancelled' ? ` · ${formatElapsed(runElapsed)}` : ''}
           </span>
         )}
         <span className={styles.spacer} />
@@ -197,10 +201,11 @@ export default function OutputConsole({ embedded = false }: { embedded?: boolean
           <button className={styles.consoleBtn} onClick={serialConnected ? stopSerial : startSerial} disabled={!selectedPort || busy || (!serialConnected && capacityChecking)}>
             {serialConnected ? 'Disconnect' : 'Connect'}
           </button>
-          <span className={serialError ? styles.stError : serialConnected ? styles.stDone : styles.serialIdle}>
+          <span className={serialError ? styles.stError : serialConnected ? styles.stDone : styles.serialIdle} title={serialError || undefined}>
             {/* The monitor's own state, named as such: beside "COM6 · connected"
-                a bare "Disconnected" read as the board being unplugged. */}
-            {serialError ? 'Error' : serialConnected ? 'Monitoring' : 'Monitor off'}
+                a bare "Disconnected" read as the board being unplugged. A
+                failure says what it was rather than the bare word "Error". */}
+            {serialError ? `Monitor failed: ${serialError}` : serialConnected ? 'Monitoring' : 'Monitor off'}
           </span>
         </div>
       )}

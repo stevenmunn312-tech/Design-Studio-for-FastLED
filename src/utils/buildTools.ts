@@ -43,9 +43,28 @@ function loopbackOrigin(url: URL): string {
   return `${url.protocol}//${host}:${url.port}`
 }
 
+/**
+ * True when this page came from a web server rather than this computer: the
+ * public site, or anywhere else Studio is hosted. Nobody there has a source
+ * checkout or a terminal to run a helper in; the build tools they can get are
+ * the desktop version's.
+ */
+export function servedFromTheWeb(pageUrl = typeof window === 'undefined' ? undefined : window.location.href): boolean {
+  if (!pageUrl) return false
+  try {
+    const url = new URL(pageUrl)
+    return /^https?:$/.test(url.protocol) && !LOOPBACK_HOSTS.has(url.hostname)
+  } catch {
+    return false
+  }
+}
+
 /** The "not running" sentence, with the way to start them for this setup. */
-export function buildToolsOfflineHint(bundled = servedByBuildTools(), embedded = EMBEDDED): string {
+export function buildToolsOfflineHint(bundled = servedByBuildTools(), embedded = EMBEDDED, hosted = servedFromTheWeb()): string {
   if (embedded) return `${DESKTOP_DOWNLOAD_MESSAGE} ${PUBLIC_SITE_LABEL}`
+  if (hosted && !bundled) {
+    return `Build tools are not running. They come with the desktop version: start it if it is installed, or download it from ${PUBLIC_SITE_LABEL}, then press Retry.`
+  }
   return bundled
     ? 'Build tools are not running. The desktop build starts them with Studio: close Studio and open it again from its launcher, then press Retry.'
     : 'Build tools are not running. In a source checkout, run npm run helper in a second terminal (npm run dev starts them too), then press Retry.'

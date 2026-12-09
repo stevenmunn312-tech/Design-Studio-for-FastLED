@@ -8,6 +8,7 @@ import {
 } from '../../utils/backendClient'
 import { HelperRefusedError } from '../../utils/helperRefusedError'
 import { EMBEDDED } from '../../utils/embedMode'
+import { buildToolsOfflineHint } from '../../utils/buildTools'
 import { useProjectStore } from '../projectStore'
 import { useUiStore } from '../uiStore'
 import { PRIMARY_UPLOAD_TARGET_KEY } from '../uploadTargets'
@@ -238,6 +239,11 @@ export interface UploadStatus {
    *  run's total is in the log but not here: the pill has one line, and what
    *  went wrong matters more there than how long it took to go wrong. */
   elapsed?: string
+  /** A failed run's fuller sentence: the helper's own closing line, or what a
+   *  thrown request said. The pill has room for `message` only; this goes
+   *  beside the Upload button, where someone who never opens the console
+   *  still reads what to do next. */
+  detail?: string
 }
 
 const IDLE: UploadStatus = { phase: 'idle', message: '' }
@@ -264,6 +270,32 @@ const ESPTOOL_PERCENT = /\((\d+)\s*%\)|\]\s*([\d.]+)%/g
  *  helper's `_FBUILD_DOWNLOAD_BROKE` (backend/firmware.py) retries on.
  *  `src/state/upload/__tests__/helperContract.test.ts` plays both back. */
 const DOWNLOAD_FAILURE = /getaddrinfo failed|Could not resolve host|Name or service not known|Temporary failure in name resolution|No such host|Connection (?:reset|refused|timed out|aborted)|ConnectTimeout|ReadTimeout|Failed to (?:download|fetch)|download failed|HTTP Error 5\d\d|error decoding response body|failed to read response body|body read stalled|ended early: got/i
+
+/**
+ * The helper's closing line for a failed run: `_upload_result_lines` and the
+ * show upload in backend/firmware.py. It already says which step failed and
+ * what to do, so the status takes its kind for the pill and its sentence for
+ * `detail` rather than sending everyone to the log.
+ * `src/state/upload/__tests__/helperContract.test.ts` holds the wording.
+ */
+const FAILURE_BANNER = /\*\*\* (BUILD FAILED|UPLOAD FAILED|Player build failed|Player flash failed|SD transfer failed)(?: \(exit[^)]*\))?(?: \*\*\*| —)? ?([^\n]*)/g
+
+function failureStatus(log: string): UploadStatus {
+  const banner = [...log.matchAll(FAILURE_BANNER)].pop()
+  if (!banner) return { phase: 'error', message: 'Error — see output' }
+  const kind = banner[1]
+  const sentence = banner[2].replace(/\s*\*\*\*\s*$/, '').trim()
+  const detail = sentence ? sentence.charAt(0).toUpperCase() + sentence.slice(1) : undefined
+  const message =
+    kind === 'UPLOAD FAILED' || kind === 'Player flash failed' ? 'Upload failed — check the board and port'
+    : kind === 'SD transfer failed' ? 'SD transfer failed — retry'
+    : /not enough free disk space/i.test(sentence) ? 'Not enough disk space — see output'
+    : /download the build needs/i.test(sentence) ? 'Download failed — check the connection'
+    : /build engine could not set up/i.test(sentence) ? "Build tools couldn't set up this board"
+    : kind === 'Player build failed' ? 'Player build failed — see output'
+    : "Sketch didn't compile — see output"
+  return { phase: 'error', message, ...(detail ? { detail } : {}) }
+}
 
 export function parseStatus(log: string): UploadStatus {
   // A capacity overflow is a compile failure — the helper tags it `[size-error]`
@@ -294,7 +326,7 @@ export function parseStatus(log: string): UploadStatus {
   }
   if (/\*\*\* FAILED|\*\*\* .*failed|\[error\]|exit code: [1-9]/i.test(log)) {
     if (DOWNLOAD_FAILURE.test(log)) return { phase: 'error', message: 'Download failed — check the connection' }
-    return { phase: 'error', message: 'Error — see output' }
+    return failureStatus(log)
   }
   // Flash/RAM headroom parsed from the compile step (`[size] flash N% · ram M%`),
   // shown alongside the later phases; `[size-warning]` flags a tight fit.
@@ -319,7 +351,13 @@ export function parseStatus(log: string): UploadStatus {
   // Queued behind another build — the helper runs one build at a time, either
   // engine, and emits `[waiting]` while it holds. Checked after the
   // compile marker because a run that got the lock has moved past this.
-  if (/\[waiting\]/.test(log)) return { phase: 'working', message: 'Queued behind another build…' }
+  // A first build fetches its libraries before anything compiles (the helper's
+  // `=== vendoring … ===` blocks): minutes in which "Working…" says nothing.
+  // Whichever of the two the helper said last is what is happening now.
+  const fetching = log.lastIndexOf('=== vendoring')
+  const waiting = log.lastIndexOf('[waiting]')
+  if (fetching > waiting) return { phase: 'working', message: 'Fetching libraries (first build)…' }
+  if (waiting >= 0) return { phase: 'working', message: 'Queued behind another build…' }
   return { phase: 'working', message: 'Working…' }
 }
 
@@ -343,12 +381,17 @@ export function settledStatus(log: string, success: RegExp): UploadStatus {
   return { phase: 'error', message: 'Ended without a result — see output' }
 }
 
-/** What a run that threw says: the helper's refusal reason, or that it is unreachable. */
-function thrownStatus(err: unknown): UploadStatus {
+/** What a run that threw says: the helper's refusal reason, that it is
+ *  unreachable (`fetch` rejects with a `TypeError` when nothing answers), or
+ *  the error's own words. Never a guess. */
+export function thrownStatus(err: unknown): UploadStatus {
   if (err instanceof DOMException && err.name === 'AbortError') return { phase: 'cancelled', message: 'Cancelled' }
-  return err instanceof HelperRefusedError
-    ? { phase: 'error', message: `Refused — ${err.message}` }
-    : { phase: 'error', message: 'Error — helper offline?' }
+  if (err instanceof HelperRefusedError) return { phase: 'error', message: `Refused — ${err.message}` }
+  if (err instanceof TypeError) {
+    return { phase: 'error', message: 'Build tools stopped responding', detail: buildToolsOfflineHint() }
+  }
+  const detail = err instanceof Error ? err.message : String(err)
+  return { phase: 'error', message: 'Error — see output', ...(detail ? { detail } : {}) }
 }
 
 // ── Persistence ───────────────────────────────────────────────────────────────
@@ -459,6 +502,10 @@ interface UploadState {
   updatesPopupOpen: boolean
   // run state
   busy: boolean
+  /** When the run in progress began (`Date.now()`), or null between runs. Set
+   *  by the `busy` subscriber at the foot of this file, so every kind of run
+   *  has it and no action has to remember to. */
+  runStartedAt: number | null
   status: UploadStatus
   /** Whether the run `status` describes is the project itself, rather than a
    *  bench instrument flashed in its place (a wiring test, touch calibration)
@@ -580,14 +627,16 @@ let persistedPrefs = load()
 const initialSelection = projectSelection(persistedPrefs)
 let serialController: AbortController | null = null
 
-// A terminal status sticks around long enough to be noticed, then quietly
-// reverts to the normal idle button, so the primary action never stays
-// labelled "Done", "Error" or "Cancelled" indefinitely.
-const STATUS_RESET_MS = 5000
-type TerminalPhase = 'done' | 'error' | 'cancelled'
+// "Done" and "Cancelled" stick around long enough to be noticed, then quietly
+// revert to the normal idle button. A failure does not: five seconds is less
+// time than it takes to look up from the board, and what went wrong is the one
+// status that has to be read. It stays until the next run or until the log is
+// cleared.
+export const STATUS_RESET_MS = 5000
+type PassingPhase = 'done' | 'cancelled'
 
-function isTerminalPhase(phase: UploadPhase): phase is TerminalPhase {
-  return phase === 'done' || phase === 'error' || phase === 'cancelled'
+function isPassingPhase(phase: UploadPhase): phase is PassingPhase {
+  return phase === 'done' || phase === 'cancelled'
 }
 let statusResetTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -600,7 +649,7 @@ function clearStatusReset() {
 function scheduleStatusReset(
   set: (partial: Partial<UploadState>) => void,
   get: () => UploadState,
-  phase: TerminalPhase = 'error',
+  phase: PassingPhase,
 ) {
   clearStatusReset()
   statusResetTimer = setTimeout(() => {
@@ -754,6 +803,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
   availableUpdates: [],
   updatesPopupOpen: false,
   busy: false,
+  runStartedAt: null,
   status: IDLE,
   statusIsProject: true,
   log: '',
@@ -893,7 +943,9 @@ export const useUploadStore = create<UploadState>((set, get) => ({
   closeCodeView: () => set({ codeViewOpen: false }),
 
   appendLog: (chunk) => set((s) => ({ log: (s.log + chunk).slice(-60000) })),
-  clearLog: () => set({ log: '' }),
+  // Clearing the log is also how a failure is dismissed: its status would
+  // otherwise point at output that is no longer there.
+  clearLog: () => set((s) => ({ log: '', ...(s.status.phase === 'error' && !s.busy ? { status: IDLE } : {}) })),
   clearSerialLog: () => set({ serialLog: '' }),
   setSerialBaud: (serialBaud) => set({ serialBaud }),
   stopSerial: () => {
@@ -994,7 +1046,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       endRun(run)
       set({ busy: false })
       const phase = get().status.phase
-      if (isTerminalPhase(phase)) scheduleStatusReset(set, get, phase)
+      if (isPassingPhase(phase)) scheduleStatusReset(set, get, phase)
     }
   },
 
@@ -1178,7 +1230,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       sdPromptResolver = null
       set({ busy: false, sdPrompt: null })
       const phase = get().status.phase
-      if (isTerminalPhase(phase)) scheduleStatusReset(set, get, phase)
+      if (isPassingPhase(phase)) scheduleStatusReset(set, get, phase)
     }
   },
 
@@ -1245,7 +1297,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       endRun(run)
       set({ busy: false })
       const phase = get().status.phase
-      if (isTerminalPhase(phase)) scheduleStatusReset(set, get, phase)
+      if (isPassingPhase(phase)) scheduleStatusReset(set, get, phase)
     }
   },
 
@@ -1269,7 +1321,6 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       set({ status: { phase: 'error', message: 'Install failed' } })
     } finally {
       set({ busy: false })
-      if (get().status.phase === 'error') scheduleStatusReset(set, get)
     }
   },
 
@@ -1288,7 +1339,6 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       set({ status: { phase: 'error', message: 'Core install failed' } })
     } finally {
       set({ busy: false })
-      if (get().status.phase === 'error') scheduleStatusReset(set, get)
     }
   },
 
@@ -1324,10 +1374,15 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       set({ status: { phase: 'error', message: 'Update failed' } })
     } finally {
       set({ busy: false })
-      if (get().status.phase === 'error') scheduleStatusReset(set, get)
     }
   },
 }))
+
+// A run's clock starts and stops with `busy`, whichever action set it.
+useUploadStore.subscribe((state, previous) => {
+  if (state.busy === previous.busy) return
+  useUploadStore.setState({ runStartedAt: state.busy ? Date.now() : null })
+})
 
 useProjectStore.subscribe(() => {
   useUploadStore.getState().syncSelectionToActiveBoard()

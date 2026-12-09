@@ -844,6 +844,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', handler)
   }, [setStatus])
 
+  // What a workspace shows while its code is fetched. Blank read as a broken
+  // tab on a slow connection or a cold cache.
+  const workspaceLoading = <div className={styles.workspaceLoading} role="status">Loading…</div>
+
   return (
     <div data-surface={stageMode ? 'dark' : undefined} className={`${styles.app} ${stageMode ? styles.appStage : ''} ${stageCursorHidden ? styles.appStageCursorHidden : ''}`}>
       <div className={styles.menuShell}><MenuBar /></div>
@@ -896,15 +900,15 @@ export default function App() {
               <div className={styles.graphPane}>
                 <ErrorBoundary label="This workspace" resetKey={`${workspaceMode}:${designWorkspaceView.kind}`}>
                 {workspaceMode === 'build' && !stageMode ? (
-                  <Suspense fallback={null}>
+                  <Suspense fallback={workspaceLoading}>
                     <BuildDiagramWorkspace />
                   </Suspense>
                 ) : workspaceMode === 'hardware' || workspaceMode === 'upload' ? (
-                  <Suspense fallback={null}>
+                  <Suspense fallback={workspaceLoading}>
                     <HardwarePane />
                   </Suspense>
                 ) : designWorkspaceView.kind === 'display' ? (
-                  <Suspense fallback={null}><DisplayEditor /></Suspense>
+                  <Suspense fallback={workspaceLoading}><DisplayEditor /></Suspense>
                 ) : (
                   <NodeGraphCanvas />
                 )}
@@ -965,8 +969,10 @@ export default function App() {
           included, and the workspace showed through. */}
       {(showcaseOpen || firstVisitUndecided) && <div className={styles.showcaseCover} />}
       <ErrorBoundary label="This dialog" floating>
+      {/* Its own boundary: a confirmation must not wait on, or vanish
+          behind, whichever other dialog happens to be loading its code. */}
+      <Suspense fallback={null}><AppDialogHost /></Suspense>
       <Suspense fallback={null}>
-        <AppDialogHost />
         {/* Headless. Drives the live capacity check from here rather than a
             node body or the hardware pane, because both can be hidden and the
             measurement should not stop when the view does. */}

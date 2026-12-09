@@ -586,6 +586,19 @@
   padding: var(--space-0) calc(var(--space-0) * 3);
 }
 
+/* What the last run failed on, and the helper's own sentence about it. It
+   stays until the next run, so it reads as a note rather than a flash. */
+.runFailure {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-0) * 0.5);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.runFailure strong { color: var(--error); font-weight: 600; }
+
 .streamNote {
   font-size: var(--fs-label);
   /* The amber Graph Health already uses for warnings, so one severity reads

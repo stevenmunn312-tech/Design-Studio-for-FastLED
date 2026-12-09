@@ -45,6 +45,23 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- A failed upload now says which step failed and what to do about it. The
+  Upload tab shows "Sketch didn't compile", "Upload failed — check the board
+  and port" or "Build tools couldn't set up this board" in place of "Error —
+  see output", with the build tools' own sentence beneath it (the BOOT and RST
+  hint for a board that would not connect, for one). The failure stays until
+  the next run or until the output is cleared; it used to vanish after five
+  seconds. An error in the status bar stays for 20 seconds and can be
+  dismissed.
+- A running build shows how long it has been going, says "Fetching libraries
+  (first build)" while it downloads them, and after 30 seconds notes that a
+  board's first build takes several minutes.
+- When the build tools are not running, the hosted site says to start or
+  download the desktop version. It used to give the instructions for a source
+  checkout. Requests that fail no longer show "TypeError: Failed to fetch".
+- The Build Diagram, Hardware and screen editor workspaces show "Loading…"
+  while they load, and a confirmation no longer waits on another dialog's
+  code.
 - In the Code node preview, `PartyColors_p` and FastLED's other seven preset
   palettes are now FastLED's own colours. They were the Studio palettes of the
   same names, so the preview and the board disagreed. `beat8` and `beat16`

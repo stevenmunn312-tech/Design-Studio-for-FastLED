@@ -478,6 +478,9 @@ function loadTheme(): AppTheme {
 // Tracks the pending status auto-clear so a newer message cancels the older
 // timer instead of being wiped when a stale one fires.
 let statusTimer: ReturnType<typeof setTimeout> | undefined
+/** How long a status message shows before the bar returns to "Ready". */
+export const STATUS_MS = 5000
+export const ERROR_STATUS_MS = 20000
 let newProjectDecisionResolver: ((decision: NewProjectDecision) => void) | null = null
 let appDialogResolver: ((value: boolean | string | null | undefined) => void) | null = null
 let appDialogNonce = 0
@@ -628,9 +631,13 @@ export const useUiStore = create<UiState>((set, get) => ({
   setStatus: (text, level = 'info') => {
     if (statusTimer) clearTimeout(statusTimer)
     set({ statusText: text, statusLevel: level })
-    // Every transient level (info/success/error) auto-clears after 5 s.
+    // Every transient level clears itself. An error gets four times as long:
+    // it is the one message that has to be read, some run to two sentences,
+    // and five seconds was gone before a glance down from the board. The
+    // status bar lets it be dismissed sooner.
     if (level !== 'idle') {
-      statusTimer = setTimeout(() => set({ statusText: 'Ready', statusLevel: 'idle' }), 5000)
+      const lifetime = level === 'error' ? ERROR_STATUS_MS : STATUS_MS
+      statusTimer = setTimeout(() => set({ statusText: 'Ready', statusLevel: 'idle' }), lifetime)
     }
   },
 

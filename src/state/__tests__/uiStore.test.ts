@@ -11,12 +11,14 @@ describe('uiStore.setStatus auto-clear', () => {
     vi.useRealTimers()
   })
 
-  it('clears an error message after 5 seconds', () => {
+  // An error is the one message that has to be read, and some run to two
+  // sentences: it gets four times as long as the others.
+  it('keeps an error message for 20 seconds', () => {
     useUiStore.getState().setStatus('Something broke', 'error')
     expect(useUiStore.getState().statusText).toBe('Something broke')
     expect(useUiStore.getState().statusLevel).toBe('error')
 
-    vi.advanceTimersByTime(4999)
+    vi.advanceTimersByTime(19999)
     expect(useUiStore.getState().statusLevel).toBe('error') // still showing
 
     vi.advanceTimersByTime(1)
@@ -41,8 +43,8 @@ describe('uiStore.setStatus auto-clear', () => {
     vi.advanceTimersByTime(1000)
     expect(useUiStore.getState().statusText).toBe('second') // not wiped
 
-    // ...the second message clears 5 s after it was set.
-    vi.advanceTimersByTime(4000)
+    // ...the second message, an error, clears 20 s after it was set.
+    vi.advanceTimersByTime(19000)
     expect(useUiStore.getState().statusLevel).toBe('idle')
   })
 

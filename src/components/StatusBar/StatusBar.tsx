@@ -82,9 +82,28 @@ export default function StatusBar() {
           className={styles.indicator}
           style={{ background: LEVEL_COLOR[statusLevel], color: LEVEL_COLOR[statusLevel] }}
         />
-        <span className={styles.message} style={{ color: LEVEL_COLOR[statusLevel] }} aria-hidden="true">
+        {/* The bar has one line, so a long message is cut short; its title
+            holds the whole of it. */}
+        <span
+          className={styles.message}
+          style={{ color: LEVEL_COLOR[statusLevel] }}
+          title={statusLevel === 'idle' ? undefined : statusText}
+          aria-hidden="true"
+        >
           {statusText}
         </span>
+        {/* An error stays longer than other messages, so it can be put away. */}
+        {statusLevel === 'error' && (
+          <button
+            type="button"
+            className={styles.dismiss}
+            onClick={() => useUiStore.getState().setStatus('Ready', 'idle')}
+            aria-label="Dismiss message"
+            title="Dismiss"
+          >
+            ×
+          </button>
+        )}
         {/* Spoken copy of the message. Every message falls back to "Ready"
             after five seconds; announcing that too made a screen reader say
             "Ready" after everything it had just said. */}

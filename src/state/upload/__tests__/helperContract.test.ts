@@ -93,13 +93,27 @@ async function readyStore(fqbn: string, helper: BackendHealth) {
 }
 
 const DONE_FBUILD: UploadStatus = { phase: 'done', message: 'Done · flash 9% · 1.0s', elapsed: '1.0s' }
-const SEE_OUTPUT: UploadStatus = { phase: 'error', message: 'Error — see output' }
+// A failed run settles on the helper's own closing sentence: which step
+// failed for the pill, the sentence itself as the detail shown beside Upload.
+// A reworded line in backend/firmware.py changes the fixture and fails here.
+const DID_NOT_COMPILE: UploadStatus = {
+  phase: 'error', message: "Sketch didn't compile — see output",
+  detail: "The sketch didn't compile, so nothing was sent to the board — see the errors above.",
+}
+const DID_NOT_FLASH: UploadStatus = {
+  phase: 'error', message: 'Upload failed — check the board and port',
+  detail: "The sketch compiled, but flashing failed. If it couldn't connect, put the board in download mode (hold BOOT, tap RST) and retry.",
+}
+const PLAYER_DID_NOT_BUILD: UploadStatus = {
+  phase: 'error', message: 'Player build failed — see output',
+  detail: 'Nothing was flashed and the card was not touched. See the errors above.',
+}
 const DOWNLOAD_FAILED: UploadStatus = { phase: 'error', message: 'Download failed — check the connection' }
 
 const UPLOADS: { fixture: string; fqbn: string; helper: BackendHealth; status: UploadStatus }[] = [
   { fixture: 'upload-fbuild-success.txt', fqbn: ESP32S3, helper: FBUILD_HELPER, status: DONE_FBUILD },
-  { fixture: 'upload-fbuild-compile-error.txt', fqbn: ESP32S3, helper: FBUILD_HELPER, status: SEE_OUTPUT },
-  { fixture: 'upload-fbuild-flash-error.txt', fqbn: ESP32S3, helper: FBUILD_HELPER, status: SEE_OUTPUT },
+  { fixture: 'upload-fbuild-compile-error.txt', fqbn: ESP32S3, helper: FBUILD_HELPER, status: DID_NOT_COMPILE },
+  { fixture: 'upload-fbuild-flash-error.txt', fqbn: ESP32S3, helper: FBUILD_HELPER, status: DID_NOT_FLASH },
   { fixture: 'upload-fbuild-download-broke.txt', fqbn: ESP32S3, helper: FBUILD_HELPER, status: DOWNLOAD_FAILED },
   {
     fixture: 'upload-fbuild-disk-space.txt', fqbn: ESP32S3, helper: FBUILD_HELPER,
@@ -235,7 +249,7 @@ describe('browser–helper contract', () => {
 
       await useUploadStore.getState().runShowUpload({ player: 'player-ino', files: showFiles() })
 
-      expect(useUploadStore.getState().status).toEqual(SEE_OUTPUT)
+      expect(useUploadStore.getState().status).toEqual(PLAYER_DID_NOT_BUILD)
       expect(seen.map((s) => s.phase)).not.toContain('done')
     })
 

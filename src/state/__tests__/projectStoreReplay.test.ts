@@ -109,7 +109,7 @@ describe('project pending-save replay', () => {
     })
     try {
       useProjectStore.getState().saveCurrentWorkspace(project(23, 2).workspace)
-      await vi.waitFor(() => expect(useUiStore.getState().statusText).toMatch(/^Not saved: the upload helper is offline/))
+      await vi.waitFor(() => expect(useUiStore.getState().statusText).toMatch(/^Not saved: this browser’s storage is full and the build tools/))
     } finally {
       setItem.mockRestore()
     }

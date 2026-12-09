@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { listProjects, saveProjectToDisk, deleteProjectFromDisk } from '../utils/backendClient'
+import { buildToolsOfflineHint } from '../utils/buildTools'
 import type { PersistedWorkspace } from './workspacePersistence'
 import { blankWorkspace, cloneWorkspace, ownedWorkspace } from './workspacePersistence'
 import { useUiStore } from './uiStore'
@@ -488,7 +489,7 @@ function warnIfSavedNowhere() {
   if (browserCopySaved || Date.now() - lastUnsavedWarningMs < 30_000) return
   lastUnsavedWarningMs = Date.now()
   useUiStore.getState().setStatus(
-    'Not saved: the upload helper is offline and this browser’s storage is full. Keep this tab open and restart the helper (npm run helper).',
+    `Not saved: this browser’s storage is full and the build tools, which also keep your projects, are not running. Keep this tab open. ${buildToolsOfflineHint()}`,
     'error',
   )
 }

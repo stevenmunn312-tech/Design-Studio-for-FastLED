@@ -118,7 +118,7 @@ export default function MatrixOutputDeployPopup({
   const uploadTargets = useProjectStore((s) =>
     s.projects.find((project) => project.id === s.currentProjectId)?.uploadTargets)
   const {
-    helper, installedCores, selectedFqbn, selectedPort, ports, portsScanned, busy, status, codeViewOpen,
+    helper, installedCores, selectedFqbn, selectedPort, ports, portsScanned, busy, runStartedAt, status, codeViewOpen,
     refreshHelper, refreshPorts, installCore, activeOutputNodeId,
     openBoardPopup, openCliPopup, openCodeView, closeDeployPopup, openSetupWizard, runUpload, runLastUpload, runShowUpload, exportIno,
     exportBinary,
@@ -302,6 +302,7 @@ export default function MatrixOutputDeployPopup({
   const canCheckCapacity = !!capacityTarget?.generate && capacityTarget.toolchainReady && capacityStatus !== 'checking'
   const checkingCapacity = capacityStatus === 'checking'
   const checkElapsed = useElapsedSeconds(capacityCheckStartedAt, checkingCapacity)
+  const runElapsed = useElapsedSeconds(runStartedAt, busy)
   // A capacity check holds the helper's build for minutes, so everything that
   // flashes the board or opens its port waits for it, or for its Cancel.
   const flashLocked = busy || checkingCapacity
@@ -719,12 +720,19 @@ export default function MatrixOutputDeployPopup({
         : readinessIssues.length > 0 ? readinessIssues.join('\n')
         : 'Compile & upload to the board'
 
+  // A failure stays until the next run, so the button goes back to naming what
+  // it does (pressing it is the retry) and the line beneath says what failed.
   const uploadLabel =
     checkingCapacity && !busy ? `Checking capacity · ${formatElapsed(checkElapsed)}`
-    : status.phase === 'idle' ? (isShowUpload ? (hasMusicPlayer ? '♪ Flash Music Player' : `♪ Upload show (${readySongs})`) : '↑ Upload')
+    : status.phase === 'idle' || (status.phase === 'error' && !busy)
+      ? (isShowUpload ? (hasMusicPlayer ? '♪ Flash Music Player' : `♪ Upload show (${readySongs})`) : '↑ Upload')
     : status.phase === 'done' ? '✓ Done'
-    : status.phase === 'error' ? '✗ Error'
+    : busy && status.phase !== 'cancelled' ? `${status.message} · ${formatElapsed(runElapsed)}`
     : status.message
+  const runFailure = status.phase === 'error' && !busy ? status : null
+  // Said where the wait is happening; Help and the board popup say it too, but
+  // nobody is reading those four minutes into a first build.
+  const slowBuildNote = busy && status.phase !== 'uploading' && runElapsed >= 30
 
   /*
    * The bench instrument appears when it was asked for, and stays while it has
@@ -941,6 +949,17 @@ export default function MatrixOutputDeployPopup({
           )}
         </div>
 
+        {runFailure && (
+          <div className={styles.runFailure} role="alert">
+            <strong>{runFailure.message}</strong>
+            {runFailure.detail && <span>{runFailure.detail}</span>}
+          </div>
+        )}
+        {slowBuildNote && (
+          <div className={styles.streamNote} role="status">
+            A board&rsquo;s first build can take several minutes. Later builds are quick.
+          </div>
+        )}
         {blockReason && (
           <div className={styles.blockReason}>
             <span id="upload-block-reason">{blockReason.text}</span>
