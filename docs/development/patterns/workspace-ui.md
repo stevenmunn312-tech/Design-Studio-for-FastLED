@@ -253,6 +253,11 @@ each held by a test that reads the stylesheet.
   recommended starter). Only an anchored popover that leaves the page usable may skip it. A
   host that outlives its dialogs (`AppDialogHost`) calls the same `trapTabKey`; no dialog
   writes its own Tab trap.
+- **A dialog a node body portals out still bubbles to the node in React.** Click,
+  double-click and right-click in a lane editor or remote editor reach React Flow's node
+  handlers through the component tree, though the dialog is not inside the node on
+  screen. `NodeGraphCanvas` ignores node events whose target is outside the node's DOM
+  (`fromNodePortal`); keep that guard on any new node mouse handler.
 - **Both canvas context menus are one `ContextMenuShell`** (`Canvas/ContextMenuShell.tsx`):
   it clamps the menu into the window (`clampMenuPosition`), focuses its first item, walks
   items with the arrow keys, Home and End, closes on an outside press and (through

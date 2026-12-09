@@ -446,7 +446,9 @@ has nothing to drive.
   button lists the shortcuts. The inspector stays pinned to the bottom of the dialog.
 - Edits save as they are made. A song edit locks the section it touches
   (`locksAfterEdit` in `showLocks.ts`, the same rule as the store's auto lock), and the
-  header says which section locked while its band flashes.
+  header says which section locked while its band flashes. While any lock stands the
+  header keeps a "N sections locked" note with Unlock all, and the ruler marks each
+  locked span; both explain the hatching in a tooltip.
 - The Performance Generator hands the editor its position and transport: a playhead,
   seeking ruler, Space to play/pause, page turn when the playhead leaves a zoomed view.
   A locked span is hatched across every lane.

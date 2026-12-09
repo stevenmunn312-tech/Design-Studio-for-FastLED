@@ -55,6 +55,7 @@ const FALLBACK_WIDTH = 720
 const MAX_ZOOM = 32
 const LOCK_NOTICE_MS = 4000
 const FOLDED_KEY = 'design-studio-for-fastled.showLanes.folded'
+const LOCK_TIP = 'Locked: your edits here stay when the show regenerates. Unlock with the padlock on a section, or Unlock all.'
 // Pattern clips cycle through these so a pattern that returns is easy to spot.
 const PATTERN_COLORS = [
   'var(--accent-pattern)', 'var(--accent-color)', 'var(--accent-show)', 'var(--accent-library)',
@@ -677,10 +678,19 @@ export default function ShowLaneEditor({
     onCommit(fileOf(events, sectionList), next)
   }
 
+  function unlockAll() {
+    setSpanLocks([])
+    setLockNotice(null)
+    onCommit(fileOf(events, sectionList), [])
+  }
+
   const single = selected.length === 1 ? ordered[selected[0]] : undefined
   const markerProps = { selected, xOf, onToggle: toggleSelect, onDrag: dragEvents, patternLabels, paramNames: paramSlots }
   const playheadInView = positionMs !== undefined && livePos >= startMs && livePos <= endMs
   const status = lockNotice?.text ?? (saved ? 'Saved' : 'Edits save as you go')
+  const lockedSections = sectionList.filter((section) => sectionLocked(spanLocks, section)).length
+  const lockSummary = kind !== 'song' || spanLocks.length === 0 ? null
+    : lockedSections > 0 ? `${lockedSections} section${lockedSections === 1 ? '' : 's'} locked` : 'Show locked'
   const foldProps = (lane: string) => ({ folded: folded.has(lane), onFold: () => toggleFold(lane) })
 
   return createPortal(
@@ -734,6 +744,13 @@ export default function ShowLaneEditor({
             {shortcutsOpen && <Shortcuts canPlay={!!onTogglePlay} />}
           </span>
           <span className={lockNotice ? `${styles.status} ${styles.statusLock}` : styles.status} role="status">{status}</span>
+          {lockSummary && (
+            <span className={styles.lockSummary} title={LOCK_TIP}>
+              <LockIcon locked />
+              {lockSummary}
+              <button type="button" onClick={unlockAll} title="Unlock every section, so the next regenerate rebuilds them">Unlock all</button>
+            </span>
+          )}
           <button type="button" className={styles.done} onClick={onClose}>Done</button>
         </header>
         <div className={styles.lane}>
@@ -774,6 +791,9 @@ export default function ShowLaneEditor({
           <div className={styles.lane}>
             <span className={styles.laneName}>Time</span>
             <div className={onSeek ? `${styles.ruler} ${styles.seekable}` : styles.ruler} onPointerDown={scrub} aria-hidden="true">
+              {kind === 'song' && spanLocks.map((lock) => (lock.endMs >= startMs && lock.startMs <= endMs) && (
+                <span key={`lock-${lock.startMs}`} className={styles.rulerLock} style={{ left: xOf(lock.startMs), width: xOf(lock.endMs) - xOf(lock.startMs) }} title={LOCK_TIP} />
+              ))}
               {rulerTicks(startMs, endMs, width).map((t) => (
                 <span key={t} className={styles.tick} style={{ left: xOf(t) }}>{formatShowTime(t).replace(/\.0$/, '')}</span>
               ))}
@@ -795,7 +815,7 @@ export default function ShowLaneEditor({
                         style={{ left: xOf(section.startMs), width: Math.max(28, xOf(section.endMs) - xOf(section.startMs)) }}
                         onPointerDown={(event) => { if (event.target === event.currentTarget) dragSection(index, event) }}
                         onDoubleClick={(event) => { if (event.target === event.currentTarget) showSpan(section.startMs, section.endMs) }}
-                        title="Drag to move the section · double-click to zoom to it"
+                        title={`${locked ? 'Locked: regenerating keeps this section · ' : ''}Drag to move the section · double-click to zoom to it`}
                       >
                         <button
                           type="button"

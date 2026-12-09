@@ -170,6 +170,16 @@ function hoveredNodeId(eventTarget: EventTarget | null): string | undefined {
  * as `false`, which is the right answer rather than a case to guard: a finger
  * cannot hold a modifier, so a touch gesture keeps the unplaced default.
  */
+/**
+ * Whether a node event came from a portal its body opened (a lane editor, a
+ * remote's editor). React bubbles portal events through the component tree,
+ * so a right-click in such a dialog reaches the node's handlers although the
+ * dialog is not inside the node on screen.
+ */
+function fromNodePortal(event: React.MouseEvent): boolean {
+  return event.target instanceof Element && !event.currentTarget.contains(event.target)
+}
+
 function placementModifier(event: MouseEvent | TouchEvent): boolean {
   return event.ctrlKey || event.metaKey
 }
@@ -900,7 +910,8 @@ function NodeGraphCanvasInner() {
   )
 
   const onNodeClick: NodeMouseHandler = useCallback(
-    (_e, node) => {
+    (e, node) => {
+      if (fromNodePortal(e)) return
       clearLocatedEdges()
       selectNode(node.id)
     },
@@ -908,7 +919,8 @@ function NodeGraphCanvasInner() {
   )
 
   const onNodeDoubleClick: NodeMouseHandler = useCallback(
-    (_e, node) => {
+    (e, node) => {
+      if (fromNodePortal(e)) return
       const d = node.data as { nodeType?: string; properties?: { groupId?: string; displayId?: string } }
       if (d.nodeType === 'Group' && d.properties?.groupId) enterGraph(d.properties.groupId)
       // A panel with a screen design opens it; one without says so, since
@@ -924,6 +936,7 @@ function NodeGraphCanvasInner() {
 
   const onNodeContextMenu: NodeMouseHandler = useCallback(
     (e, node) => {
+      if (fromNodePortal(e)) return
       e.preventDefault()
       setContextMenu({ nodeId: node.id, x: e.clientX, y: e.clientY })
     },

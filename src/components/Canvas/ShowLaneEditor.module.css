@@ -121,6 +121,15 @@
   font-weight: 600;
 }
 
+.lockSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-0) * 1.5);
+  font-size: var(--fs-caption);
+  color: var(--accent-favourites);
+  white-space: nowrap;
+}
+
 .done {
   border-color: var(--accent-ui) !important;
 }
@@ -351,6 +360,16 @@
 }
 
 .seekable { cursor: col-resize; }
+
+/* A locked span marked on the ruler, where its tooltip can explain the hatching below. */
+.rulerLock {
+  position: absolute;
+  bottom: 0;
+  height: 5px;
+  border-radius: 2px 2px 0 0;
+  background: repeating-linear-gradient(135deg, var(--accent-favourites) 0 3px, color-mix(in srgb, var(--accent-favourites) 45%, transparent) 3px 6px);
+  cursor: help;
+}
 
 .tick {
   position: absolute;

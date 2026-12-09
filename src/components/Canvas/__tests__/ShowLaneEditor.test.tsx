@@ -227,6 +227,18 @@ describe('ShowLaneEditor', () => {
     expect(view.getByRole('button', { name: 'Unlock verse' })).toBeTruthy()
   })
 
+  it('keeps saying what is locked, and Unlock all clears every lock', () => {
+    const { view, onCommit } = open()
+    expect(view.queryByRole('button', { name: 'Unlock all' })).toBeNull()
+    fireEvent.click(view.getByRole('button', { name: 'Lock verse' }))
+    fireEvent.click(view.getByRole('button', { name: 'Lock drop' }))
+    expect(view.getByText('2 sections locked')).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: 'Unlock all' }))
+    expect(onCommit.mock.calls.at(-1)?.[1]).toEqual([])
+    expect(view.queryByText(/sections? locked/)).toBeNull()
+    expect(view.getByRole('button', { name: 'Lock verse' })).toBeTruthy()
+  })
+
   it('leaves keys typed into its fields to those fields', () => {
     const { view, onCommit } = open()
     fireEvent.click(view.getByRole('button', { name: 'Brightness at 1000 ms' }))

@@ -47,6 +47,13 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The show editor now keeps saying what is locked: a "sections locked" note with an
+  Unlock all button stays in its header, and the time ruler marks each locked span.
+  Hovering either explains the hatching. Before, the only explanation faded after four
+  seconds.
+- Right-clicking inside the show editor, or another editor a node opens, no longer
+  opens the graph's node menu behind it. A click there no longer selects the node
+  either.
 - The Performance Generator's Mood palette mode now follows the song: each
   section gets a palette for its own mood, so calm verses and loud choruses
   differ, and every chorus shares one palette. Before, Mood kept a single
