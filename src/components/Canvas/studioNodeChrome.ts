@@ -62,14 +62,6 @@ export const HARDWARE_INPUT_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'PresenceInput', 'DigitalSensorInput', 'AnalogSensorInput',
 ])
 
-/**
- * Node types whose first output carries no picture, so the node draws no live
- * preview of it. Performance Generator's Show wire names the LED output its
- * show plays on; the show itself is drawn only in the main LED preview
- * (`nodes/show/evaluate.ts`), so a preview here would stay black.
- */
-export const NO_OUTPUT_PREVIEW_TYPES: ReadonlySet<string> = new Set(['PerformanceGenerator'])
-
 // Nodes whose canvas preview intentionally diverges from firmware behaviour
 // (export-only outputs). Rendered as a muted note at the bottom of the body
 // so the fallback reads as deliberate, not broken. The audio nodes surface

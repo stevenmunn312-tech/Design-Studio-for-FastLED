@@ -20,8 +20,13 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
-- The Performance Generator node no longer has a preview window. It stayed black
-  even while a show played, because a show is drawn only in the main LED preview.
+- A Performance Generator's show now plays down its Show wire, as Music Player
+  and Pattern Slideshow frames do. The generator node and the LED output node
+  show it in their previews, and frame nodes between them (Brightness, Blur,
+  Invert and so on) now apply to the show in the main preview, as they already
+  did on the device. The master brightness dims it there too. Before, the main
+  preview drew the show over the output last, so it skipped those nodes and
+  left both node previews black.
 - An upload that uses hardware with no bench run counts as untested, so its
   hardware report lists it: GPIO and ADC expanders, I2C multiplexers, DMX
   Fixtures, LED outputs above 5 V, plain LED strips on a Power Switch or PWM

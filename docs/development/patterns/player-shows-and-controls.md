@@ -360,11 +360,14 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
 
 ## Shows, collections and transitions
 
-- **A Performance Generator's show draws in the main LED preview only.**
+- **A Performance Generator's show plays down its Show wire.**
   `PerformanceGeneratorBody` owns the audio clock and publishes show and position
-  to `showPlayback.ts`; `applyShowPlaybackSignal` composites it over the evaluated
-  frame. The body has no canvas, so a show cannot play in the node while its LED
-  output stays black.
+  to `showPlayback.ts`; the generator's evaluate handler draws it there (its bake
+  when one fits the canvas, else `renderShowFrame` with a render context per pass
+  prefix), so the LED output, its node preview and any post-chain draw it as the
+  SD player does. A recording steps its own pass through `setShowPassPosition`.
+  The body has no canvas. Reading those main-thread stores keeps the generator
+  out of the preview worker (`WORKER_EXCLUDED_TYPES`).
 - **The Performance SD player plays every ready song.** `SHOW_TRACKS[]` lists them
   in library order from the first ready song (`showTrackOrder`), each with its own
   show; at the end the tail frame draws at `showDurationMs` and the next song

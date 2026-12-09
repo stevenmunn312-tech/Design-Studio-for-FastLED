@@ -760,8 +760,8 @@ describe('nodeLibrary', () => {
       .toEqual(['patternset', 'transitions', 'palettes', 'controls', ...performanceActions])
     expect(generator?.actionInputs).toEqual(performanceActions)
     expect(generator?.defaultProperties).toMatchObject({ useGroupInputs: true })
-    // The show plays in the main LED preview and nowhere else, so there is no
-    // switch for it.
+    // The show plays down the Show wire like any engine's frames, so there is
+    // no switch for where it is drawn.
     expect(generator?.defaultProperties).not.toHaveProperty('showInMainPreview')
   })
 

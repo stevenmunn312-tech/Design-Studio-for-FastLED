@@ -298,8 +298,10 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
     // patch from scratch, the honest reading of that canvas is "I am done",
     // and the reward is a board that lights nothing.
     //
-    // So the edge carries no pixels and states the thing that matters anyway:
-    // this performance goes to that hardware. It makes the target explicit,
+    // So the edge states the thing that matters: this performance goes to
+    // that hardware. In the preview it also carries the playing show, so the
+    // output and any frame nodes between draw it, as the SD player's
+    // post-chain does on the device. It makes the target explicit,
     // makes an unconnected generator dead code like every other unconnected
     // node (`reachableFromOutputs`), and gives validation something concrete to
     // require. `PatternMaster` already works exactly this way — `isPatternShow`

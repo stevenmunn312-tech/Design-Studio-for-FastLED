@@ -24,8 +24,6 @@ import { showAudioSpectrum } from '../../state/player/showAudio'
 import { WebGLLEDRenderer } from './webglRenderer'
 import { renderPreviewFrame, renderShapeFrame } from './frameCanvas'
 import { shapeLayoutFor, type ShapeLayout } from '../Hardware/ledPreviewGeometry'
-import { applyShowPlaybackSignal } from './showPlaybackSignal'
-import { createShowRenderContext } from '../../state/player/showPreview'
 import RecordPopup from './RecordPopup'
 import { isDiffusedStyle, type PreviewStyle } from './previewStyles'
 import { graphConsumesAudio } from './previewAudioUsage'
@@ -134,12 +132,6 @@ interface LocalTrack {
 
 let nextTrackId = 0
 
-// The Live Stream output, when it is not the selected one, draws the same show
-// again at its own size. It steps a show render context of its own: sharing
-// the main preview's would advance every pattern twice a frame and fight over
-// its entry clocks.
-const streamShowContext = createShowRenderContext()
-
 const DEMO_LOCAL_TRACK: LocalTrack = { id: 'demo-track', name: DEMO_TRACK_FILE, url: demoTrackUrl(), demo: true }
 
 // Mirror the firmware's FastLED.setBrightness master dim: scale the terminal
@@ -244,11 +236,7 @@ export default function LEDPreview() {
       .map((node) => node.id))
     return s.edges.some((edge) => terminalIds.has(edge.target) && edge.targetHandle === 'frame')
   })
-  // A Performance Generator preview reaches the output bay through the show
-  // playback bus rather than a LED output frame cable. Treat that live show
-  // as a real frame signal so Stage does not contradict its lit matrix with a
-  // "Signal idle" / standby overlay.
-  const hasFrameSignal = graphHasFrameSignal || playbackShow !== null
+  const hasFrameSignal = graphHasFrameSignal
   const graphAudioVisualizerLive = useGraphStore((s) => graphConsumesAudio(s.nodes, s.edges))
   const graphAudioSourceKind = useGraphStore((s) => graphAudioCapabilityKind(rootGraphNodes(s)))
   const playbackSpectrum = playbackShow ? showAudioSpectrum(playbackShow.audio, playbackPosMs) : null
@@ -838,9 +826,6 @@ export default function LEDPreview() {
         // An output with no Frame cable shows the same standby sweep as a graph
         // with no output, at the output's own grid size.
         if (!frame) frame = idleFrame(tick, selectedRoute?.width ?? gW, selectedRoute?.height ?? gH)
-        const showStart = PERF_TELEMETRY ? performance.now() : 0
-        frame = applyShowPlaybackSignal(frame, useShowPlayback.getState(), gW, gH, groups, trusted)
-        const showMs = PERF_TELEMETRY ? performance.now() - showStart : 0
 
         const vuFrame = combinedVuIdRef.current
           ? outputs.get(combinedVuIdRef.current)?.vu as StereoVuFrame | undefined
@@ -874,15 +859,6 @@ export default function LEDPreview() {
               streamFrame = clearOutputFrame(streamRouteBufRef.current, streamRoute.width, streamRoute.height)
               streamRouteBufRef.current = streamFrame
             }
-            streamFrame = applyShowPlaybackSignal(
-              streamFrame,
-              useShowPlayback.getState(),
-              streamRoute.width,
-              streamRoute.height,
-              groups,
-              trusted,
-              streamShowContext,
-            )
             publishOutputStreamFrame(streamFrame, streamRoute.width, streamRoute.height, streamRoute.id)
           }
         }
@@ -999,7 +975,6 @@ export default function LEDPreview() {
             gapMs,
             frameMs,
             evalMs,
-            showMs,
             drawMs,
             publishMs,
             context: {

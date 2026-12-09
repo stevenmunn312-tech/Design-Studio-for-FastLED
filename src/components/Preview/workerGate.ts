@@ -31,6 +31,11 @@ const WORKER_EXCLUDED_TYPES = new Set<string>([
   // runtime, which panels also write and the app draws from, so it stays
   // with them on the main thread. See docs/design/preview-worker.md.
   'TouchInput',
+  // Draws the playing show on its Show wire from the show the node body
+  // publishes (showPlayback.ts) and from its bake (performanceBakeStore.ts),
+  // both held on the main thread, and renders the collection's patterns
+  // nested inside the pass. See docs/design/preview-worker.md.
+  'PerformanceGenerator',
 ])
 
 /** Types outside those categories that read no store but the live ones

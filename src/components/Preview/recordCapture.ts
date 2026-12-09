@@ -3,8 +3,7 @@ import { masterSpeedFromOutputs, MASTER_SPEED_DEFAULT } from '../../state/player
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { idleFrame } from './idleFrame'
 import { outputRenderPasses, outputRenderPassFor, outputRoutes, routeFrame } from '../../state/output/outputRouting'
-import { applyShowPlaybackSignal } from './showPlaybackSignal'
-import { createShowRenderContext } from '../../state/player/showPreview'
+import { setShowPassPosition } from '../../state/player/showPlayback'
 import type { RecordedAudioFrame } from './recordAudio'
 import type { ShowFile } from '../../types/showFile'
 import { controllerSettings } from '../../build/controllerSettings'
@@ -19,8 +18,9 @@ import { controllerSettings } from '../../build/controllerSettings'
 //
 // The per-frame pipeline mirrors LEDPreview's render loop step for step —
 // evaluate on the shared composition canvas, route into the selected output,
-// apply the master brightness, then the show-playback overlay — so a recording
-// cannot show something the live matrix never did.
+// then apply the master brightness — so a recording cannot show something the
+// live matrix never did. A playing show is drawn by the Performance
+// Generator inside that evaluation, at this recording's own position.
 
 /** Mirrors the shape LEDPreview reads out of `showPlayback`, minus the live
  *  position: an offline capture advances that on its own clock. */
@@ -48,8 +48,8 @@ export interface CaptureOptions {
    *  simulation nodes (Fire, Trails, Particles, Game of Life, …) are in a
    *  settled state at frame 0 rather than the blank one they hold at boot. */
   warmupSec?: number
-  /** A show the preview is currently overlaying (PerformanceGenerator's
-   *  "Show in main LED preview"). Its `posMs` is the clip's start position. */
+  /** The show the Performance Generator is playing. Its `posMs` is the
+   *  clip's start position; the generator draws it at each frame's. */
   showPlayback?: CaptureShowPlayback | null
   /** One pre-recorded live-audio frame per captured frame (see recordAudio.ts).
    *  Without it the evaluator reads the mic store directly, which an offline
@@ -206,44 +206,46 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
   let tick = 0
   let elapsedTick = 0
   let speed = MASTER_SPEED_DEFAULT
-  // Its own show state: a recording made while the show plays must not step
-  // the live preview's patterns, clocks and fades.
-  const showContext = playback ? createShowRenderContext() : undefined
-  for (let i = 0; i < warmup + renderCount; i++) {
-    if (opts.isCancelled?.()) return null
-    if (i > 0) {
-      tick += tickStep * speed
-      elapsedTick += tickStep
+  // Its own pass prefix gives the generator its own show state, so a recording
+  // made while the show plays does not step the live preview's patterns,
+  // clocks and fades.
+  const passPrefix = `${prefix}${renderPass?.key ?? `${composition.w}x${composition.h}`}/`
+  try {
+    for (let i = 0; i < warmup + renderCount; i++) {
+      if (opts.isCancelled?.()) return null
+      if (i > 0) {
+        tick += tickStep * speed
+        elapsedTick += tickStep
+      }
+      // Warm-up frames sit before the recorded window, so they hold the clip's
+      // opening audio rather than running off the front of the timeline.
+      const audio = audioTimeline
+        ? audioTimeline[Math.min(audioTimeline.length - 1, Math.max(0, i - warmup))] ?? null
+        : null
+      // The full form for its outputs map, and `auxNodes: false` so the work is
+      // the reachable set this always evaluated — Master Speed is a sink, so it
+      // is in that set rather than an extra pass.
+      if (playback) setShowPassPosition(passPrefix, playback.posMs + ((i - warmup) * 1000) / fps)
+      const pass = evaluateGraphFull(
+        evaluationNodes, edges, tick, composition.w, composition.h, groups, false, trusted,
+        passPrefix, audio, elapsedTick,
+      )
+      speed = masterSpeedFromOutputs(evaluationNodes, pass.outputs)
+      const rendered = pass.frame
+      const routed = route ? routeFrame(rendered, route, composition.w, composition.h) : rendered
+      // Same order as LEDPreview's loop: route → master brightness → idle
+      // fallback (undimmed; it isn't real output).
+      let frame = routed && route ? scaleFrame(routed, brightness) : routed
+      if (!frame) frame = idleFrame(tick, outW, outH)
+      if (i >= warmup) frames.push(frameToBytes(frame, 1, 1, outW, outH))
+      opts.onProgress?.(i + 1, warmup + renderCount)
+      // Yield periodically: keeps the UI responsive and lets the live preview
+      // loop advance the evaluator's frame pool so capture evaluations reuse
+      // buffers instead of growing the pool for the whole run.
+      if ((i + 1) % YIELD_EVERY === 0) await yieldToUi()
     }
-    // Warm-up frames sit before the recorded window, so they hold the clip's
-    // opening audio rather than running off the front of the timeline.
-    const audio = audioTimeline
-      ? audioTimeline[Math.min(audioTimeline.length - 1, Math.max(0, i - warmup))] ?? null
-      : null
-    // The full form for its outputs map, and `auxNodes: false` so the work is
-    // the reachable set this always evaluated — Master Speed is a sink, so it
-    // is in that set rather than an extra pass.
-    const pass = evaluateGraphFull(
-      evaluationNodes, edges, tick, composition.w, composition.h, groups, false, trusted,
-      `${prefix}${renderPass?.key ?? `${composition.w}x${composition.h}`}/`, audio, elapsedTick,
-    )
-    speed = masterSpeedFromOutputs(evaluationNodes, pass.outputs)
-    const rendered = pass.frame
-    const routed = route ? routeFrame(rendered, route, composition.w, composition.h) : rendered
-    // Same order as LEDPreview's loop: route → master brightness → idle
-    // fallback (undimmed; it isn't real output) → show-playback overlay.
-    let frame = routed && route ? scaleFrame(routed, brightness) : routed
-    if (!frame) frame = idleFrame(tick, outW, outH)
-    if (playback) {
-      const posMs = playback.posMs + ((i - warmup) * 1000) / fps
-      frame = applyShowPlaybackSignal(frame, { ...playback, posMs }, outW, outH, groups, trusted, showContext)
-    }
-    if (i >= warmup) frames.push(frameToBytes(frame, 1, 1, outW, outH))
-    opts.onProgress?.(i + 1, warmup + renderCount)
-    // Yield periodically: keeps the UI responsive and lets the live preview
-    // loop advance the evaluator's frame pool so capture evaluations reuse
-    // buffers instead of growing the pool for the whole run.
-    if ((i + 1) % YIELD_EVERY === 0) await yieldToUi()
+  } finally {
+    setShowPassPosition(passPrefix, null)
   }
 
   return blend > 0 ? applyLoopBlend(frames, total, blend) : frames

@@ -35,10 +35,10 @@ const entry: MusicEntry = {
 }
 
 /*
- * The main LED preview is the only place a show is drawn. The body used to
- * carry a "Show in main LED preview" switch and, with it off, a canvas of its
- * own; a show could then play in the node while the LED output it names stayed
- * black.
+ * The body draws no show itself: the generator's Show wire carries it to the
+ * LED output. The body used to carry a "Show in main LED preview" switch and,
+ * with it off, a canvas of its own; a show could then play in the node while
+ * the LED output it names stayed black.
  */
 describe('PerformanceGeneratorBody', () => {
   beforeEach(async () => {

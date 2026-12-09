@@ -16,10 +16,10 @@ import { Icon } from '../../icons/Icon'
 
 // Plays a scanned song and its generated .show in sync — the browser mirror of
 // the on-device player, so you can preview the timed performance before
-// exporting. The show is drawn in the main LED preview and nowhere else: this
-// body owns the audio clock and publishes the show and its position to
-// showPlayback.ts, which LEDPreview renders through the real pattern evaluator
-// (showPreview.ts). Transport (play/seek/prev/next/volume) lives in the music
+// exporting. This body owns the audio clock and publishes the show and its
+// position to showPlayback.ts; the generator's evaluate handler draws it on the
+// Show wire through the real pattern evaluator (showPreview.ts), so the LED
+// output and every node between show it as any engine's frames. Transport (play/seek/prev/next/volume) lives in the music
 // player under that preview, wired through the shared playerTransport store.
 
 function waitForPaint(): Promise<void> {

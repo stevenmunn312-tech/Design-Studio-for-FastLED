@@ -10,6 +10,8 @@ import { useHardwareInputStore } from '../../state/peripherals/hardwareInputStor
 import { useTransportDisplayTouchStore } from '../../state/displays/transportDisplayTouchStore'
 import { useMidiStore } from '../../state/midiStore'
 import { usePlayerTransport } from '../../state/player/playerTransport'
+import { useShowPlayback } from '../../state/player/showPlayback'
+import { usePerformanceBakeStore } from '../../state/player/performanceBakeStore'
 
 /**
  * Every Zustand store the evaluator's modules can reach. In the preview
@@ -39,4 +41,6 @@ export const EVALUATOR_STORES: ReadonlyArray<readonly [string, EvaluatorStore]> 
   ['useTransportDisplayTouchStore', useTransportDisplayTouchStore],
   ['useMidiStore', useMidiStore],
   ['usePlayerTransport', usePlayerTransport],
+  ['useShowPlayback', useShowPlayback],
+  ['usePerformanceBakeStore', usePerformanceBakeStore],
 ]

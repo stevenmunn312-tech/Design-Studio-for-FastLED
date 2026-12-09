@@ -30,7 +30,6 @@ function diagnosis(snapshot: PerfSnapshot): string {
   if (outsideGap > 6) return 'Frame gaps are larger than preview work, so another main-thread task is likely blocking the app.'
   if (bottleneck === 'eval') return 'Graph evaluation is the biggest cost right now.'
   if (bottleneck === 'draw') return 'Preview drawing is the biggest cost right now.'
-  if (bottleneck === 'show') return 'Show playback compositing is the biggest cost right now.'
   if (bottleneck === 'publish') return 'React/store publish work is spiking right now.'
   return 'No single phase dominates yet. Watch for spikes while reproducing the lag.'
 }
@@ -130,7 +129,6 @@ export default function DevPerformanceHud() {
         <PhaseRow label="Frame gap" {...snapshot.metrics.gap} />
         <PhaseRow label="Total frame" {...snapshot.metrics.frame} />
         <PhaseRow label="Evaluate" {...snapshot.metrics.eval} />
-        <PhaseRow label="Show mix" {...snapshot.metrics.show} />
         <PhaseRow label="Draw" {...snapshot.metrics.draw} />
         <PhaseRow label="Publish" {...snapshot.metrics.publish} />
       </div>

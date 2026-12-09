@@ -5,7 +5,7 @@ const SAMPLE_WINDOW = 180
 const SNAPSHOT_INTERVAL_MS = 250
 export const FRAME_BUDGET_MS = 1000 / 60
 
-export type PerfPhase = 'gap' | 'frame' | 'eval' | 'show' | 'draw' | 'publish'
+export type PerfPhase = 'gap' | 'frame' | 'eval' | 'draw' | 'publish'
 export type PerfTask = 'musicDecode' | 'musicAnalyze' | 'musicShow'
 
 export interface PerfMetricSummary {
@@ -43,7 +43,6 @@ export interface PerfFrameSample {
   gapMs: number
   frameMs: number
   evalMs: number
-  showMs: number
   drawMs: number
   publishMs: number
   context: PerfContext
@@ -63,7 +62,7 @@ export interface PerfSnapshot {
   overBudgetFrames: number
   stallFrames: number
   lastUpdatedAt: number
-  bottleneck: 'eval' | 'show' | 'draw' | 'publish' | 'mixed'
+  bottleneck: 'eval' | 'draw' | 'publish' | 'mixed'
   metrics: Record<PerfPhase, PerfMetricSummary>
   tasks: Record<PerfTask, PerfTaskSummary>
   longTasks: PerfLongTaskSummary
@@ -103,7 +102,7 @@ const EMPTY_CONTEXT: PerfContext = {
   hasSignal: false,
 }
 
-const BOTTLENECK_PHASES: Array<Exclude<PerfPhase, 'gap' | 'frame'>> = ['eval', 'show', 'draw', 'publish']
+const BOTTLENECK_PHASES: Array<Exclude<PerfPhase, 'gap' | 'frame'>> = ['eval', 'draw', 'publish']
 const ZERO_TASK: PerfTaskSummary = { ...ZERO_METRIC, count: 0 }
 
 const listeners = new Set<() => void>()
@@ -112,7 +111,6 @@ let phaseBuffers: Record<PerfPhase, number[]> = {
   gap: [],
   frame: [],
   eval: [],
-  show: [],
   draw: [],
   publish: [],
 }
@@ -155,7 +153,6 @@ let snapshot: PerfSnapshot = {
     gap: ZERO_METRIC,
     frame: ZERO_METRIC,
     eval: ZERO_METRIC,
-    show: ZERO_METRIC,
     draw: ZERO_METRIC,
     publish: ZERO_METRIC,
   },
@@ -253,7 +250,6 @@ function rebuildSnapshot(now: number, context = snapshot.context) {
     gap: summarizePerfMetric(phaseBuffers.gap),
     frame: summarizePerfMetric(phaseBuffers.frame),
     eval: summarizePerfMetric(phaseBuffers.eval),
-    show: summarizePerfMetric(phaseBuffers.show),
     draw: summarizePerfMetric(phaseBuffers.draw),
     publish: summarizePerfMetric(phaseBuffers.publish),
   }
@@ -299,7 +295,6 @@ export function recordPerfFrame(sample: PerfFrameSample) {
   pushPhaseValue('gap', sample.gapMs)
   pushPhaseValue('frame', sample.frameMs)
   pushPhaseValue('eval', sample.evalMs)
-  pushPhaseValue('show', sample.showMs)
   pushPhaseValue('draw', sample.drawMs)
   pushPhaseValue('publish', sample.publishMs)
   sampleCount++
@@ -372,7 +367,6 @@ export function resetPerfMonitor() {
     gap: [],
     frame: [],
     eval: [],
-    show: [],
     draw: [],
     publish: [],
   }

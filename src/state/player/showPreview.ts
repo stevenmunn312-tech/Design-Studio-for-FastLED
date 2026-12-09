@@ -23,6 +23,7 @@ import type { PatternEntryPolicy } from '../patterns/patternPick'
 import { isAudioReactiveSubgraph } from '../patterns/audioReactiveSubgraph'
 import { blankMotionClock, motionClockStep, type MotionClock } from './motionClock'
 import { silenceFadeStep, silenceFadeTarget } from './playerDynamics'
+import { registerShowRenderer } from './showPlayback'
 
 export interface ShowState {
   pattern: string
@@ -548,3 +549,7 @@ export function renderShowFrame(
   }
   return result
 }
+
+// The Performance Generator's handler draws the playing show through this
+// (showPlayback.ts says why it cannot import it).
+registerShowRenderer({ renderShowFrame, createShowRenderContext })

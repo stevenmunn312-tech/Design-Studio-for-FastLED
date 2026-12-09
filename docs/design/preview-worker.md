@@ -44,7 +44,9 @@ store-reading helper (colour imports `toggleTapPress`, which reads
   preview (Board, hardware parts, mic and line input). Excluded
   (`WORKER_EXCLUDED_TYPES`): `SDVideo` (reads a cache the main thread fills
   from IndexedDB), `TouchInput`, the display panels (`TransportDisplay`,
-  `InfoDisplay`, `SegmentDisplay`), and Code (own worker).
+  `InfoDisplay`, `SegmentDisplay`), the Performance Generator (draws the show
+  from the main thread's playback and bake stores, rendering its collection
+  nested in the pass), and Code (own worker).
 - **Touch and displays stay on the main thread** because the display runtime
   (`displayRuntimeStore`) is written by panels, sampled by the Touch node and
   drawn from by the app; replaying those writes every frame and keeping two
@@ -58,7 +60,7 @@ store-reading helper (colour imports `toggleTapPress`, which reads
   silently read defaults, so the test is the guard.
 - A node that starts reading another store, UI field or main-thread cache must
   leave the list or join the snapshot. A new store the evaluator reaches joins
-  `EVALUATOR_STORES` (`evaluatorStores.ts`, twelve stores today, checked by
+  `EVALUATOR_STORES` (`evaluatorStores.ts`, fourteen stores today, checked by
   `evaluatorStores.test.ts` against an esbuild bundle).
 - A graph moving in or out of the gate (an edit) starts stateful nodes cold
   once.

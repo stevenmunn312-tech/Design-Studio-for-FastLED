@@ -45,6 +45,9 @@ import {
 import { hexToRgb } from '../../state/palettes/polinePalette'
 import { type Frame, type RGB, hsv } from '../../state/palettes/ledColor'
 import { playerPositionMs, usePlayerTransport } from '../../state/player/playerTransport'
+import { showPassPosition, showRenderer, useShowPlayback } from '../../state/player/showPlayback'
+import type { ShowRenderContext } from '../../state/player/showPreview'
+import { bakedFrameAt } from '../../state/player/performanceBakeStore'
 import { playerControlActionRepeats, playerControlActionPortsFor } from '../../state/player/playerControlAssignments'
 import { clamp01, DEFAULT_W, DEFAULT_H, buildFrame, blankFrame, cloneFrame, sampleFrameScaled } from '../../state/evaluator/frames'
 import { seededRandom, seededRngState, normalizedSeed } from '../../state/evaluator/random'
@@ -110,6 +113,9 @@ interface MusicPlayerRuntimeState {
   volume: number
   controls: PlayerControls
 }
+// Each pass namespace's show render state (showPreview.ts): the live preview
+// and a recording step the same show without sharing pattern clocks.
+const showRenderContexts = instanceState('showRenderContexts', new Map<string, ShowRenderContext>())
 const musicPlayerRuntimeState = instanceState('musicPlayerRuntimeState', new Map<string, MusicPlayerRuntimeState>())
 
 /**
@@ -1808,24 +1814,36 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
   TransitionPool(_c, _id, props) {
     return { transitions: (props.transitions as string[] | undefined) ?? [] }
   },
-  PerformanceGenerator({ inputSourceType, input, elapsedT: t, W, H, stateKey, incoming, nodeMap }, id) {
-    // The `frame` edge names the show's destination; it does not carry it.
-    // Playback lives in the node body (PerformanceGeneratorBody) and reaches
-    // the main LED preview, the only place it is drawn, through
-    // showPlayback.ts — which composites over this frame rather than through
-    // it, because a show is driven by an audio transport that the evaluator's
-    // tick has no relationship to. So the port emits blank: with nothing
-    // playing, nothing is what the LEDs are doing.
+  PerformanceGenerator({ inputSourceType, input, elapsedT: t, W, H, stateKey, incoming, nodeMap, groups, trusted, instancePrefix }, id) {
+    // The show plays down the `frame` wire, as a Music Player's patterns do,
+    // so the LED output and every frame node between draw it: the SD player
+    // runs that post-chain on the show too. The node body owns the audio
+    // clock and publishes the show and its position (showPlayback.ts); this
+    // draws it there, from the bake when one fits, else live. A recording
+    // passes its own position for its pass. With no show, nothing plays.
     //
-    // `display` is a different matter, and is real here. This generator is
-    // holding a track, and the body publishes what it knows about it to the
-    // shared transport; a panel reads that the same way it reads a Music
-    // Player's. The blackout and dimming a bundle latches are kept for the
-    // level the panel reports, but cannot darken this preview: the show
-    // frame is composited outside the evaluator (above), so there is no
-    // frame here to scale. On the device both apply — the SD player sketch
-    // this graph builds is the same one a Music Player builds.
+    // `display` reports the track the body publishes to the shared transport;
+    // a panel reads it the way it reads a Music Player's. The blackout and
+    // dimming a bundle latches are kept for the level the panel reports; on
+    // the device both apply, since the SD player sketch this graph builds is
+    // the same one a Music Player builds.
     const key = stateKey(id)
+    const playback = useShowPlayback.getState()
+    let frame: Frame = blankFrame(W, H)
+    if (playback.show && playback.nodeId === id) {
+      const posMs = showPassPosition(instancePrefix) ?? playback.posMs
+      // An untrusted collection renders live, where its formula nodes stay off.
+      const baked = trusted || !playback.show.patternSet?.length ? bakedFrameAt(id, posMs) : null
+      const renderer = showRenderer()
+      if (baked && baked.length === H && baked[0]?.length === W) frame = baked
+      else if (renderer) {
+        let context = showRenderContexts.get(key)
+        if (!context) showRenderContexts.set(key, context = renderer.createShowRenderContext())
+        frame = renderer.renderShowFrame(
+          playback.show, posMs, W, H, groups, playback.useGroupInputs, trusted, playback.entry, context,
+        )
+      }
+    }
     const controlsValue = input(id, 'controls', null)
     const controls = combinePlayerControls(
       isPlayerControls(controlsValue) ? controlsValue : IDLE_PLAYER_CONTROLS,
@@ -1872,7 +1890,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       : null
 
     return {
-      frame: blankFrame(W, H),
+      frame,
       shows: null,
       display: { kind: 'player', song: songInfo, selection } satisfies DisplaySignal,
     }
