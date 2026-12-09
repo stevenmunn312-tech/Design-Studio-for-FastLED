@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useUploadStore } from '../../state/upload/uploadStore'
+import { useUploadFields } from '../../state/upload/useUploadFields'
 import styles from './Upload.module.css'
 import { useModalFocus } from '../../hooks/useModalFocus'
 
@@ -9,7 +9,7 @@ import { useModalFocus } from '../../hooks/useModalFocus'
 // for arduino-cli: point the helper at an existing binary, or have it download
 // + install one.
 export default function ArduinoCliPopup() {
-  const { busy, locate, installCli, closeCliPopup } = useUploadStore()
+  const { busy, locate, installCli, closeCliPopup } = useUploadFields('busy', 'locate', 'installCli', 'closeCliPopup')
   const dialogRef = useModalFocus<HTMLDivElement>(closeCliPopup)
   const [path, setPath] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -25,7 +25,7 @@ export default function ArduinoCliPopup() {
       <div ref={dialogRef} className={styles.popup} role="dialog" aria-modal="true" aria-label="Compiler not found" tabIndex={-1}>
         <div className={styles.popupHeader}>
           <span>Compiler not found</span>
-          <button className={styles.closeBtn} onClick={closeCliPopup} title="Close">×</button>
+          <button className={styles.closeBtn} onClick={closeCliPopup} title="Close" aria-label="Close">×</button>
         </div>
 
         <div className={styles.note}>
@@ -37,7 +37,8 @@ export default function ArduinoCliPopup() {
           <input
             className={styles.textInput}
             type="text"
-            placeholder="e.g. C:\\tools\\arduino-cli.exe"
+            aria-label="Path to arduino-cli"
+            placeholder={'e.g. C:\\tools\\arduino-cli.exe'}
             value={path}
             onChange={(e) => setPath(e.target.value)}
           />

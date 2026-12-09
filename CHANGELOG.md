@@ -59,6 +59,17 @@ share link, migrating it where a shape has changed.
 - When the build tools are not running, the hosted site says to start or
   download the desktop version. It used to give the instructions for a source
   checkout. Requests that fail no longer show "TypeError: Failed to fetch".
+- The Music Library's Clear and removing a custom board ask first. Both threw
+  away work on one click: every song's analysis, or a board's hand-typed
+  details.
+- File drop zones on the Image, SD Video, 3D Wireframe and Music Library nodes
+  can be reached and opened from the keyboard, and the show timeline moves
+  with the arrow keys. Close and remove buttons drawn as a symbol are named
+  for screen readers.
+- When no port appears, Studio suggests trying another USB cable, since some
+  only charge. The first-project guide says how to start the build tools
+  instead of pointing at another tab, and the empty canvas no longer mentions
+  a Start button that does not exist.
 - The Build Diagram, Hardware and screen editor workspaces show "Loading…"
   while they load, and a confirmation no longer waits on another dialog's
   code.

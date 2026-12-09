@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useGroupRegistry } from '../../hooks/useGroupRegistry'
 import { useBoardPartition, useGraphStore } from '../../state/graphStore'
 import { useUiStore } from '../../state/uiStore'
-import { allBoards, boardByFqbn, engineReady, useUploadStore } from '../../state/upload/uploadStore'
+import { allBoards, boardByFqbn, engineReady } from '../../state/upload/uploadStore'
+import { useUploadFields } from '../../state/upload/useUploadFields'
 import { estimateFirmwareRam } from '../../utils/validateGraph'
 import { describePort } from '../../utils/portStatus'
 import { buildToolsOfflineHint } from '../../utils/buildTools'
@@ -27,12 +28,30 @@ export default function BoardPopup() {
     setSelectedPort, refreshPorts, setEngine,
     closeBoardPopup, openCliPopup,
     addCustomBoard, removeCustomBoard, checkForUpdates, closeUpdatesPopup, upgradeCores,
-  } = useUploadStore()
+  } = useUploadFields(
+    'helper', 'ports', 'portsScanned', 'customBoards', 'selectedFqbn', 'selectedPort',
+    'busy', 'checkingUpdates', 'availableUpdates', 'updatesPopupOpen', 'setSelectedPort', 'refreshPorts',
+    'setEngine', 'closeBoardPopup', 'openCliPopup', 'addCustomBoard', 'removeCustomBoard', 'checkForUpdates',
+    'closeUpdatesPopup', 'upgradeCores',
+  )
   const dialogRef = useModalFocus<HTMLDivElement>(closeBoardPopup)
   // The controller settings, PSRAM and RAM are facts about one firmware
   // image: the active board's partition, whose one Board is the board this
   // popup is choosing for (with one board, the whole root graph).
   const activeBoardId = useUiStore((s) => s.activeBoardId)
+
+  // A custom board is typed in by hand (name, FQBN, board manager URL), so
+  // removing one by a slip costs finding all three again.
+  async function confirmRemoveCustomBoard(fqbn: string, label: string) {
+    const ok = await useUiStore.getState().requestConfirm({
+      title: 'Remove custom board?',
+      message: `Remove "${label}" (${fqbn}) from your boards? Its installed support package stays; adding the board back means entering its details again.`,
+      confirmLabel: 'Remove',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    })
+    if (ok) removeCustomBoard(fqbn)
+  }
   const { nodes, edges } = useBoardPartition(activeBoardId)
   const displayDocuments = useGraphStore((state) => state.displayDocuments)
   const [newBoard, setNewBoard] = useState(EMPTY_CUSTOM_BOARD)
@@ -78,7 +97,7 @@ export default function BoardPopup() {
         <div ref={dialogRef} className={styles.popup} role="dialog" aria-modal="true" aria-label="Board updates" tabIndex={-1}>
           <div className={styles.popupHeader}>
             <span>Board Updates</span>
-            <button className={styles.closeBtn} onClick={closeBoardPopup} title="Close">×</button>
+            <button className={styles.closeBtn} onClick={closeBoardPopup} title="Close" aria-label="Close">×</button>
           </div>
           {availableUpdates.length === 0 ? (
             <div className={styles.note}>All your installed boards are up to date.</div>
@@ -116,7 +135,7 @@ export default function BoardPopup() {
       <div ref={dialogRef} className={styles.popup} role="dialog" aria-modal="true" aria-label="Board settings" tabIndex={-1}>
         <div className={styles.popupHeader}>
           <span>Board &amp; Port</span>
-          <button className={styles.closeBtn} onClick={closeBoardPopup} title="Close">×</button>
+          <button className={styles.closeBtn} onClick={closeBoardPopup} title="Close" aria-label="Close">×</button>
         </div>
 
         {/* Compiler switcher. fbuild is the default whenever it is
@@ -181,7 +200,7 @@ export default function BoardPopup() {
                     <span>{b.label}</span>
                     <button
                       className={styles.coreBtn}
-                      onClick={() => removeCustomBoard(b.fqbn)}
+                      onClick={() => { void confirmRemoveCustomBoard(b.fqbn, b.label) }}
                       title="Remove this custom board"
                     >
                       remove

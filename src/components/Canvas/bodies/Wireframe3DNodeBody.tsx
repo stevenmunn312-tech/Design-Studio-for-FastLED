@@ -3,6 +3,7 @@ import { useGraphStore } from '../../../state/graphStore'
 import { useUiStore } from '../../../state/uiStore'
 import { asWireframeMesh, parseWireframeMeshFile, WIREFRAME_DECIMATE_INPUT_MAX_VERTS } from '../../../nodes/shapes/wireframeModel'
 import styles from './ImageNodeBody.module.css'
+import { dropZoneButtonProps } from './dropZoneKeys'
 
 // Only relevant when `model === 'custom'` (StudioNode gates rendering this
 // body on that). The uploaded mesh lives in `properties.mesh` — validated,
@@ -73,7 +74,7 @@ export default function Wireframe3DNodeBody({ nodeId }: { nodeId: string }) {
         <div className={styles.meta}>
           <span className={styles.dims}>{dims}</span>
           <button className={`nodrag ${styles.replaceBtn}`} onClick={() => fileInputRef.current?.click()} title="Replace">Replace</button>
-          <button className={`nodrag ${styles.clearBtn}`} onClick={clear} title="Remove">✕</button>
+          <button className={`nodrag ${styles.clearBtn}`} onClick={clear} title="Remove" aria-label="Remove">✕</button>
         </div>
       ) : (
         <div
@@ -81,6 +82,7 @@ export default function Wireframe3DNodeBody({ nodeId }: { nodeId: string }) {
           onDrop={handleDrop}
           onDragOver={(event) => event.preventDefault()}
           onClick={() => !loading && fileInputRef.current?.click()}
+          {...dropZoneButtonProps}
         >
           <span className={styles.dropIcon}>[ {loading ? '...' : '3d'} ]</span>
           <span>{loading ? 'Reading…' : 'Drop .json or .obj model'}</span>

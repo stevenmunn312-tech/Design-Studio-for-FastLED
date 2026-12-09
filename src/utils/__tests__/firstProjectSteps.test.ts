@@ -88,8 +88,12 @@ describe('firstProjectSteps', () => {
     const base = { nodes, edges: [wire], baseline: 'before', capacityVerdict: 'fits' as const }
     const detail = (port: FirstProjectInput['port']) => firstProjectSteps(input({ ...base, port }))[4].detail
     expect(detail({ state: 'none', address: '' })).toMatch(/Plug your board in with a USB cable/)
+    // The one cause nothing on screen can show: a cable with no data wires.
+    expect(detail({ state: 'none', address: '' })).toMatch(/some USB cables only charge/)
     expect(detail({ state: 'disconnected', address: 'COM6' })).toMatch(/^COM6 isn’t there right now/)
-    expect(detail({ state: 'offline', address: '' })).toMatch(/build tools aren’t running/)
+    // Says how to start them for this setup, rather than sending the reader
+    // to another tab to find out.
+    expect(detail({ state: 'offline', address: '' })).toMatch(/build tools, which aren’t running yet\. Build tools are not running\./)
     expect(detail({ state: 'connected', address: 'COM6' })).toBe('Your board is on COM6. Press Upload on the Upload tab.')
   })
 

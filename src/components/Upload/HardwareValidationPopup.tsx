@@ -139,7 +139,7 @@ export default function HardwareValidationPopup({
             <div className={styles.wizardKicker}>Bench evidence</div>
             <div id="hardware-validation-title" className={styles.wizardTitle}>Hardware validation report</div>
           </div>
-          <button className={styles.closeBtn} onClick={onClose} title="Close">×</button>
+          <button className={styles.closeBtn} onClick={onClose} title="Close" aria-label="Close">×</button>
         </div>
 
         <p className={styles.validationIntro}>

@@ -8,6 +8,8 @@ import styles from './ShowTimeline.module.css'
 // strip has no controls of its own.
 
 const MAX_MARKERS = 240
+/** How far one arrow key moves the playhead; Shift moves six times as far. */
+const SEEK_STEP_MS = 5000
 
 export interface ShowTimelineProps {
   show: ShowFile
@@ -46,8 +48,25 @@ export default function ShowTimeline({ show, posMs, onSeek }: ShowTimelineProps)
       ref={trackRef}
       className={`nodrag ${styles.track}`}
       onClick={(event) => seekAt(event.clientX)}
-      role="presentation"
-      title={`${show.events.length} events · click to jump there`}
+      onKeyDown={(event) => {
+        const step = event.shiftKey ? SEEK_STEP_MS * 6 : SEEK_STEP_MS
+        const to = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? posMs + step
+          : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? posMs - step
+          : event.key === 'Home' ? 0
+          : event.key === 'End' ? dur
+          : null
+        if (to === null) return
+        event.preventDefault()
+        onSeek(Math.max(0, Math.min(dur, to)))
+      }}
+      role="slider"
+      tabIndex={0}
+      aria-label="Show position"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(dur / 1000)}
+      aria-valuenow={Math.round(Math.min(posMs, dur) / 1000)}
+      aria-valuetext={`${formatShowTime(Math.min(posMs, dur))} of ${formatShowTime(dur)}`}
+      title={`${show.events.length} events · click to jump there, or use the arrow keys`}
     >
       {markers.map(({ i, left, cmd }) => (
         <span

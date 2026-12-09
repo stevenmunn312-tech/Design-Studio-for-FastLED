@@ -1,6 +1,9 @@
 import { useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useMusicStore } from '../../../state/player/musicStore'
 import { useGraphStore } from '../../../state/graphStore'
+import { useUiStore } from '../../../state/uiStore'
+import { dropZoneButtonProps } from './dropZoneKeys'
 import { performanceOptionsFromProperties } from '../../../codegen/performanceGenerator'
 import { shouldConsumeWheel } from '../wheelBehavior'
 import styles from './MusicLibraryNodeBody.module.css'
@@ -21,7 +24,22 @@ const STATUS_LABEL: Record<string, string> = {
 const SECTIONS = ['intro', 'verse', 'buildup', 'drop', 'chorus', 'bridge', 'outro'] as const
 
 export default function MusicLibraryNodeBody() {
-  const { entries, addFiles, retryFailed, removeEntry, clearAll } = useMusicStore()
+  const { entries, addFiles, retryFailed, removeEntry, clearAll } = useMusicStore(useShallow((s) => ({
+    entries: s.entries, addFiles: s.addFiles, retryFailed: s.retryFailed, removeEntry: s.removeEntry, clearAll: s.clearAll,
+  })))
+
+  // Clearing drops every song's analysis, which is minutes of work to redo.
+  async function confirmClearAll() {
+    const count = entries.length
+    const ok = await useUiStore.getState().requestConfirm({
+      title: 'Clear the music library?',
+      message: `Remove ${count === 1 ? 'the song' : `all ${count} songs`} and ${count === 1 ? 'its' : 'their'} analysis from this library? The files on your computer are not touched, but adding them again analyses them from the start.`,
+      confirmLabel: 'Clear',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    })
+    if (ok) clearAll()
+  }
   const fileInputRef = useRef<HTMLInputElement>(null)
   // The library is portless: songs are analysed with the options of the
   // project's Performance Generator, the one show the store feeds.
@@ -55,6 +73,7 @@ export default function MusicLibraryNodeBody() {
         onDrop={handleDrop}
         onDragOver={e => e.preventDefault()}
         onClick={() => fileInputRef.current?.click()}
+        {...dropZoneButtonProps}
       >
         <span className={styles.dropIcon}>♪</span>
         <span>Drop MP3s here or click to browse</span>
@@ -92,6 +111,7 @@ export default function MusicLibraryNodeBody() {
                   className={`nodrag ${styles.removeBtn}`}
                   onClick={() => removeEntry(entry.id)}
                   title="Remove"
+                  aria-label={`Remove ${entry.analysis?.title ?? entry.file.name}`}
                 >
                   ✕
                 </button>
@@ -105,7 +125,7 @@ export default function MusicLibraryNodeBody() {
       <div className={styles.footer}>
         <button
           className={`nodrag ${styles.secondaryBtn}`}
-          onClick={clearAll}
+          onClick={() => { void confirmClearAll() }}
           disabled={entries.length === 0}
         >
           Clear

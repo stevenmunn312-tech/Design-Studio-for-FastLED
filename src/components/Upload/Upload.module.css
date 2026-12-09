@@ -367,7 +367,6 @@
   font-size: var(--fs-label);
   padding: 0 var(--space-1);
   cursor: pointer;
-  outline: none;
 }
 
 .uploadBtn {

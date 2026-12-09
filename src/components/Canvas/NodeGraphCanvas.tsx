@@ -1458,7 +1458,7 @@ function NodeGraphCanvasInner() {
                 <span className={styles.ghostBody} />
               </span>
             </button>
-            <p className={styles.emptyLine}>Drag a node from the library, or press Start.</p>
+            <p className={styles.emptyLine}>Drag a node from the library, or click the pair above to start with Juggle.</p>
             <p className={styles.emptyLine}>
               <button type="button" className={styles.emptyLink} onClick={handleStartAudioDemo}>Audio-reactive demo</button>
               {' · '}

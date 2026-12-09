@@ -50,7 +50,7 @@ export default function RecoverPopup() {
       <div ref={dialogRef} className={styles.popup} role="dialog" aria-modal="true" aria-label="Recovery snapshots" tabIndex={-1}>
         <div className={styles.header}>
           <span>Recovery Snapshots</span>
-          <button className={styles.closeBtn} onClick={closeRecover} title="Close">×</button>
+          <button className={styles.closeBtn} onClick={closeRecover} title="Close" aria-label="Close">×</button>
         </div>
         <div className={styles.hint}>
           Rolling recovery snapshots taken periodically while you work — a fallback for when undo

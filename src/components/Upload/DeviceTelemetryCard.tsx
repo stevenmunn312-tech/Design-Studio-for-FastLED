@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useUploadStore } from '../../state/upload/uploadStore'
+import { useUploadFields } from '../../state/upload/useUploadFields'
 import { useCapacityStore } from '../../state/upload/capacityStore'
 import { useDeviceTelemetryStore } from '../../state/upload/deviceTelemetryStore'
 import {
@@ -28,7 +28,7 @@ import styles from './DeviceTelemetryCard.module.css'
  * what an hour showed.
  */
 export default function DeviceTelemetryCard() {
-  const { selectedPort, serialConnected, serialError, busy, startSerial, stopSerial } = useUploadStore()
+  const { selectedPort, serialConnected, serialError, busy, startSerial, stopSerial } = useUploadFields('selectedPort', 'serialConnected', 'serialError', 'busy', 'startSerial', 'stopSerial')
   const capacityChecking = useCapacityStore((s) => s.status === 'checking')
   const run = useDeviceTelemetryStore((s) => s.run)
   const otherLines = useDeviceTelemetryStore((s) => s.otherLines)

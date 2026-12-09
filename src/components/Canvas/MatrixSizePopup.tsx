@@ -44,7 +44,7 @@ export default function MatrixSizePopup({ width, height, onApply, onClose }: Pro
       <div ref={dialogRef} className={styles.popup} role="dialog" aria-modal="true" aria-label="Custom matrix size" tabIndex={-1}>
         <div className={styles.header}>
           <span>Custom Size</span>
-          <button className={styles.closeBtn} onClick={onClose} title="Cancel">×</button>
+          <button className={styles.closeBtn} onClick={onClose} title="Cancel" aria-label="Cancel">×</button>
         </div>
         <div className={styles.row}>
           <label className={styles.field}>

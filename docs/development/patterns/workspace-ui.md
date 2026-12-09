@@ -440,3 +440,21 @@ each held by a test that reads the stylesheet.
   starter with a Music Library also sets `demoTrack`: `scanDemoTrack` fetches the bundled
   track and hands it to `addFiles`, the drop zone's own path. It is skipped for an untrusted
   workspace and dropped if the project or start choice changed while it loaded.
+
+## Store reads and keyboard reach
+
+- **Name the upload-store fields a component reads.** `useUploadStore()` with no
+  selector re-renders on every change to the store, and a build appends to `log`
+  hundreds of times. `useUploadFields('busy', 'selectedPort', …)`
+  (`src/state/upload/useUploadFields.ts`) returns just those fields through
+  `useShallow`. Seven components read the whole store until 2026-12-10.
+- **A click-to-browse drop zone spreads `dropZoneButtonProps`**
+  (`Canvas/bodies/dropZoneKeys.ts`) beside its own `onClick`: it takes focus,
+  announces as a button, and Enter or Space clicks it. A `div` with only
+  `onClick` cannot be reached from the keyboard.
+- **An icon-only button carries `aria-label` as well as `title`.** `×`, `✕` and
+  `↻` are read out as symbols, or not at all, when the title is the only name.
+- **Removing something that took the person work asks first** through
+  `requestConfirm` with `tone: 'danger'`: the Music Library's Clear (every
+  song's analysis) and a custom board (three hand-typed fields). One song, or
+  the console log, goes on a click.

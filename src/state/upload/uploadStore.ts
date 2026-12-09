@@ -480,7 +480,7 @@ export interface SdPrompt {
 }
 
 // ── Store ─────────────────────────────────────────────────────────────────────
-interface UploadState {
+export interface UploadState {
   // helper / hardware
   helper: BackendHealth | null | undefined   // undefined = still probing
   ports: SerialPort[]

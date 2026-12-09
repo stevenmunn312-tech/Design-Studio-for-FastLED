@@ -165,7 +165,7 @@ export default function ProjectsPopup() {
       <div ref={dialogRef} className={styles.popup} role="dialog" aria-modal="true" aria-label="Projects" tabIndex={-1}>
         <div className={styles.header}>
           <span>Projects</span>
-          <button className={styles.closeBtn} onClick={closeProjects} title="Close">×</button>
+          <button className={styles.closeBtn} onClick={closeProjects} title="Close" aria-label="Close">×</button>
         </div>
         <div className={styles.hint}>
           Named workspaces backed by the same save format as JSON export. The current project autosaves in place, and this list is ordered by most recent activity.

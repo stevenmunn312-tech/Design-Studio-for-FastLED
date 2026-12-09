@@ -979,6 +979,10 @@ Engine and toolchain facts a tester can hit. Work deferred past v1 is in the
   - Seeed XIAO nRF52840: the link fails on `__wrap_realloc`
     ([runbook, probes](../runbooks/fbuild-workarounds.md#probes)).
   - Any sketch with the Bluetooth Music Player, on every board.
+  - An AVR board (Uno, Nano, Mega, Leonardo, Micro, Nano Every) whose sketch
+    includes `Wire`, `SPI`, `EEPROM`, `SoftwareSerial` or `HID`: fbuild cannot
+    find an AVR core's own libraries (`_AVR_CORE_LIBRARY_INCLUDE` in
+    `backend/toolchain.py`). Not yet reported upstream.
 - **One build at a time.** fbuild shares one project folder, so the helper queues
   builds ([runbook §3](../runbooks/fbuild-workarounds.md#3-the-project-scaffold-is-shared-with-no-concurrency-safety)).
 - **Over-limit builds.** When the linker overflows, fbuild prints no size summary,

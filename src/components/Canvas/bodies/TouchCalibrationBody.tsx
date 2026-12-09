@@ -7,7 +7,7 @@ import {
   TOUCH_CALIBRATION_SAMPLES_PER_CORNER,
   type RawTouchPoint,
 } from '../../../state/displays/transportTouch'
-import { useUploadStore } from '../../../state/upload/uploadStore'
+import { useUploadFields } from '../../../state/upload/useUploadFields'
 import styles from './TouchCalibrationBody.module.css'
 
 function representative(points: readonly RawTouchPoint[]): RawTouchPoint | null {
@@ -45,7 +45,7 @@ function TouchCalibrationDialog({ nodeId }: { nodeId: string }) {
   const retryCorner = useTouchCalibrationStore((state) => state.retryCorner)
   const cancel = useTouchCalibrationStore((state) => state.cancel)
   const updateNodeProperties = useGraphStore((state) => state.updateNodeProperties)
-  const { selectedPort, serialConnected, serialError, busy, status, openBoardPopup } = useUploadStore()
+  const { selectedPort, serialConnected, serialError, busy, status, openBoardPopup } = useUploadFields('selectedPort', 'serialConnected', 'serialError', 'busy', 'status', 'openBoardPopup')
   const close = () => cancel()
   const dialogRef = useModalFocus<HTMLDivElement>(close)
 

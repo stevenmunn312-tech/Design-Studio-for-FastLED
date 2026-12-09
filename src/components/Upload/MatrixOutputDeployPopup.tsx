@@ -9,6 +9,7 @@ import { showWorkspaceCodeQuestion } from '../../utils/trustPrompt'
 import { workspaceTrustHolds } from '../../state/patterns/patternTrust'
 import { uploadBlockReason, type UploadBlockAction } from '../../utils/uploadBlockReason'
 import { useUploadStore, boardByFqbn, engineReady } from '../../state/upload/uploadStore'
+import { useUploadFields } from '../../state/upload/useUploadFields'
 import { useNetworkCredentialsStore } from '../../state/peripherals/networkCredentials'
 import { useStreamStore } from '../../state/output/streamStore'
 import { streamReceiverSignature, useStreamReceiverRecord } from '../../state/output/streamReceiverRecord'
@@ -124,7 +125,13 @@ export default function MatrixOutputDeployPopup({
     exportBinary,
     cancelUpload, setEngine,
     cardReader, setCardReader,
-  } = useUploadStore()
+  } = useUploadFields(
+    'helper', 'installedCores', 'selectedFqbn', 'selectedPort', 'ports', 'portsScanned',
+    'busy', 'runStartedAt', 'status', 'codeViewOpen', 'refreshHelper', 'refreshPorts',
+    'installCore', 'activeOutputNodeId', 'openBoardPopup', 'openCliPopup', 'openCodeView', 'closeDeployPopup',
+    'openSetupWizard', 'runUpload', 'runLastUpload', 'runShowUpload', 'exportIno', 'exportBinary',
+    'cancelUpload', 'setEngine', 'cardReader', 'setCardReader',
+  )
   const hasLastSketch = useUploadStore((s) => !!(currentProjectId && s.lastSketchByProject[currentProjectId]))
   const { streaming, starting: streamStarting, fps: streamFps, error: streamError, start: startStreaming, stop: stopStreaming } = useStreamStore()
   const dialogRef = useModalFocus<HTMLDivElement>(closeDeployPopup)

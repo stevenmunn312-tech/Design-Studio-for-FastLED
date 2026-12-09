@@ -39,6 +39,10 @@ export interface PortStatusInput {
   portsScanned: boolean
 }
 
+/** The commonest reason a plugged-in board lists no port, and the one nothing
+ *  on screen can show: a cable with no data wires. */
+export const CHARGE_ONLY_CABLE_HINT = 'If it does not show up, try another cable: some USB cables only charge.'
+
 export function describePort({ helper, selectedPort, ports, portsScanned }: PortStatusInput): PortStatus {
   const address = selectedPort
   // A helper that answers but reports not-ok never scans ports either, so it is
@@ -57,7 +61,7 @@ export function describePort({ helper, selectedPort, ports, portsScanned }: Port
   if (!address) {
     return ports.length
       ? { state: 'none', address, text: 'No port selected', detail: 'Pick the board’s USB/serial port.' }
-      : { state: 'none', address, text: 'No port selected', detail: 'No board is connected. Plug the board in over USB, then refresh ports.' }
+      : { state: 'none', address, text: 'No port selected', detail: `No board is connected. Plug the board in over USB, then refresh ports. ${CHARGE_ONLY_CABLE_HINT}` }
   }
   const present = ports.find((port) => port.address === address)
   if (!present) {
@@ -65,7 +69,7 @@ export function describePort({ helper, selectedPort, ports, portsScanned }: Port
       state: 'disconnected',
       address,
       text: `${address} selected · disconnected`,
-      detail: `${address} is selected but no board is connected to it. Plug the board in, then refresh ports.`,
+      detail: `${address} is selected but no board is connected to it. Plug the board in, then refresh ports. ${CHARGE_ONLY_CABLE_HINT}`,
     }
   }
   const name = present.label || address

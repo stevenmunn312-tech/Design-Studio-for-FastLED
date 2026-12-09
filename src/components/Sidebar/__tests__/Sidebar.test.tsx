@@ -11,7 +11,10 @@ import { captureSharePreview } from '../../../utils/sharePreviewCapture'
 import { buildLibraryBundle, buildLibraryLink, bundledPatternFromLibrary } from '../../../state/library/libraryBundle'
 import { clearPatternContentTrustForTests } from '../../../state/patterns/patternTrust'
 
-vi.mock('../../../utils/communityUpload', () => ({
+// The rest of the module stays real: the upload store reads the public site's
+// address from it (through utils/buildTools) as soon as it is imported.
+vi.mock('../../../utils/communityUpload', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../utils/communityUpload')>(),
   openCommunityTab: vi.fn().mockReturnValue({ target: 'design-studio-community-test', opened: true }),
   postToCommunityTab: vi.fn().mockResolvedValue(undefined),
   suggestPatternFileName: (name: string) => `${name}.fastled-pattern.json`,

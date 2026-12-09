@@ -8,6 +8,8 @@
 import type { StudioEdge, StudioNode } from '../state/graphStore'
 import type { CapacityVerdict } from './capacityFormat'
 import type { PortStatus } from './portStatus'
+import { buildToolsOfflineHint } from './buildTools'
+import { CHARGE_ONLY_CABLE_HINT } from './portStatus'
 
 export type FirstProjectStepId = 'starter' | 'look' | 'board' | 'ready' | 'upload'
 
@@ -84,9 +86,9 @@ function uploadDetail(port: FirstProjectInput['port']): string {
     case 'disconnected':
       return `${port.address} isn’t there right now. Plug the board in with a USB cable, or choose its port on the Upload tab.`
     case 'none':
-      return 'Plug your board in with a USB cable, then choose its port on the Upload tab.'
+      return `Plug your board in with a USB cable, then choose its port on the Upload tab. ${CHARGE_ONLY_CABLE_HINT}`
     case 'offline':
-      return 'The build tools aren’t running yet. Build tools & port on the Upload tab shows how to start them, then plug your board in.'
+      return `Uploading needs the build tools, which aren’t running yet. ${buildToolsOfflineHint()}`
     default:
       return 'Looking for your board… plug it in with a USB cable if you haven’t yet.'
   }

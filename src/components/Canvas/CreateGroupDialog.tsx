@@ -74,7 +74,7 @@ export default function CreateGroupDialog({ selectedIds, onClose, onCreate }: Pr
       <div ref={dialogRef} className={styles.popup} role="dialog" aria-modal="true" aria-label="Create group" tabIndex={-1}>
         <div className={styles.header}>
           <span>Create Group</span>
-          <button className={styles.closeBtn} onClick={onClose} title="Cancel">×</button>
+          <button className={styles.closeBtn} onClick={onClose} title="Cancel" aria-label="Cancel">×</button>
         </div>
 
         <label className={styles.field}>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useBoardPartition, useGraphStore, useRootEdges } from '../../state/graphStore'
-import { boardByFqbn, engineReady, useUploadStore } from '../../state/upload/uploadStore'
+import { boardByFqbn, engineReady } from '../../state/upload/uploadStore'
+import { useUploadFields } from '../../state/upload/useUploadFields'
 import { SPI_CHIPSETS } from '../../state/nodeLibrary'
 import { matrixWiringApplies, matrixWiringFromProps, validateMatrixLayout } from '../../state/output/xyLayout'
 import { generateWiringDiagnosticSketch } from '../../codegen/sketches/wiringDiagnosticGenerator'
@@ -59,7 +60,11 @@ export default function MatrixOutputSetupWizard() {
     closeSetupWizard,
     openDeployPopup,
     runUpload, activeOutputNodeId,
-  } = useUploadStore()
+  } = useUploadFields(
+    'helper', 'ports', 'portsScanned', 'installedCores', 'selectedFqbn', 'selectedPort',
+    'busy', 'refreshPorts', 'refreshHelper', 'installCore', 'setSelectedPort', 'openBoardPopup',
+    'openCliPopup', 'closeSetupWizard', 'openDeployPopup', 'runUpload', 'activeOutputNodeId',
+  )
   const dialogRef = useModalFocus<HTMLDivElement>(closeSetupWizard)
 
   const node = nodes.find((n) => n.id === activeOutputNodeId && n.data.nodeType === 'MatrixOutput')

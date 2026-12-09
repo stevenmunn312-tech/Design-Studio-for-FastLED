@@ -11,6 +11,7 @@ import {
   type ImageData,
 } from '../../../nodes/shared/image'
 import styles from './ImageNodeBody.module.css'
+import { dropZoneButtonProps } from './dropZoneKeys'
 
 // The Image node accepts either a still image or an animation (GIF/APNG/WebP).
 // A still is stored in `properties.image`, an animation in `properties.animation`
@@ -247,7 +248,7 @@ export default function ImageNodeBody({ nodeId }: { nodeId: string }) {
         <div className={styles.meta}>
           <span className={styles.dims}>{dims}</span>
           <button className={`nodrag ${styles.replaceBtn}`} onClick={() => fileInputRef.current?.click()} title="Replace">Replace</button>
-          <button className={`nodrag ${styles.clearBtn}`} onClick={clear} title="Remove">✕</button>
+          <button className={`nodrag ${styles.clearBtn}`} onClick={clear} title="Remove" aria-label="Remove">✕</button>
         </div>
       ) : (
         <div
@@ -255,6 +256,7 @@ export default function ImageNodeBody({ nodeId }: { nodeId: string }) {
           onDrop={handleDrop}
           onDragOver={(event) => event.preventDefault()}
           onClick={() => !loading && fileInputRef.current?.click()}
+          {...dropZoneButtonProps}
         >
           <span className={styles.dropIcon}>[ {loading ? '...' : 'img'} ]</span>
           <span>{loading ? 'Decoding…' : 'Drop image or GIF'}</span>

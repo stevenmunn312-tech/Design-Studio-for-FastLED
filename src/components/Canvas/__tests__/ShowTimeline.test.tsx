@@ -39,4 +39,28 @@ describe('ShowTimeline', () => {
     const { container } = render(<ShowTimeline show={denseShow} posMs={0} onSeek={() => {}} />)
     expect(container.firstElementChild!.querySelectorAll('span[aria-hidden="true"]')).toHaveLength(240)
   })
+
+  // The strip could only be clicked: a keyboard could not move the playhead.
+  it('is a slider the arrow keys move, five seconds a press', () => {
+    const onSeek = vi.fn()
+    const long: ShowFile = { ...show, durationMs: 60_000 }
+    const { getByRole } = render(<ShowTimeline show={long} posMs={20_000} onSeek={onSeek} />)
+    const slider = getByRole('slider', { name: 'Show position' })
+    expect(slider.getAttribute('tabindex')).toBe('0')
+    expect(slider.getAttribute('aria-valuenow')).toBe('20')
+    expect(slider.getAttribute('aria-valuemax')).toBe('60')
+
+    fireEvent.keyDown(slider, { key: 'ArrowRight' })
+    expect(onSeek).toHaveBeenLastCalledWith(25_000)
+    fireEvent.keyDown(slider, { key: 'ArrowLeft', shiftKey: true })
+    expect(onSeek).toHaveBeenLastCalledWith(0)
+    fireEvent.keyDown(slider, { key: 'End' })
+    expect(onSeek).toHaveBeenLastCalledWith(60_000)
+    fireEvent.keyDown(slider, { key: 'Home' })
+    expect(onSeek).toHaveBeenLastCalledWith(0)
+
+    onSeek.mockClear()
+    fireEvent.keyDown(slider, { key: 'a' })
+    expect(onSeek).not.toHaveBeenCalled()
+  })
 })

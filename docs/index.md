@@ -135,8 +135,8 @@ Repeatable test procedures:
 
 ## Plans
 
-The [root todo](../todo.md) holds active release steps. These hold open work
-that is not scheduled yet.
+The [root todo](../todo.md) holds the open steps; none is assigned to a
+release yet. These hold open work that is not scheduled.
 
 - [Bench and community testing backlog](plans/bench-backlog.md)
 - [Bench checklist for the 2026-12-05 review fixes](plans/bench-checklist-2026-12-review.md)

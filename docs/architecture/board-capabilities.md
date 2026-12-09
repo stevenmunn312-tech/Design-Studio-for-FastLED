@@ -278,4 +278,4 @@ once.
 
 ## Open work
 
-Not shipped: timed-sequence authoring beyond the RTC/ScheduleTrigger tools, and a Raspberry Pi/Linux code-generation backend ([root todo, D-03](../../todo.md)). The two-view component contract is in [hardware model](hardware-model.md).
+Not shipped: timed-sequence authoring beyond the RTC/ScheduleTrigger tools, and a Raspberry Pi/Linux code-generation backend ([post-v1 plan, D-03](../plans/post-v1.md)). The two-view component contract is in [hardware model](hardware-model.md).

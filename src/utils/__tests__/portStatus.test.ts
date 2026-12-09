@@ -47,4 +47,15 @@ describe('describePort', () => {
     expect(port({}).detail).toMatch(/plug the board in/i)
     expect(port({ ports: [com6] }).detail).toMatch(/pick/i)
   })
+
+
+  // A cable with no data wires lists no port, and nothing on screen can show
+  // that. It is said wherever a board was expected and none appeared.
+  it('suggests another cable when a board should be there and is not', () => {
+    expect(port({}).detail).toMatch(/some USB cables only charge/)
+    expect(port({ selectedPort: 'COM6', ports: [] }).detail).toMatch(/some USB cables only charge/)
+    // Not when a port is there to pick, or the board is connected.
+    expect(port({ ports: [com6] }).detail).not.toMatch(/cable/)
+    expect(port({ selectedPort: 'COM6', ports: [com6] }).detail).not.toMatch(/cable/)
+  })
 })

@@ -322,7 +322,7 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
       <div ref={dialogRef} className={styles.popup} role="dialog" aria-modal="true" aria-label="Record and export the preview" tabIndex={-1}>
         <div className={styles.header}>
           <span>Record &amp; Export</span>
-          <button className={styles.closeBtn} onClick={() => { cancelRef.current = true; onClose() }} title="Close">×</button>
+          <button className={styles.closeBtn} onClick={() => { cancelRef.current = true; onClose() }} title="Close" aria-label="Close">×</button>
         </div>
 
         <div className={styles.row}>

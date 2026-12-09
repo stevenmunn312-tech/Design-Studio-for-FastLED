@@ -242,7 +242,8 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   runs only with an autosave pending, and autosave waits at most 60 s under steady editing. A save
   the person asks for always writes.
 - **A full localStorage is said, not swallowed.** `persist` clears the recovery snapshots and
-  retries, then reports. The real fix (project bodies and snapshots in IndexedDB) is still open.
+  retries, then reports. Project bodies and snapshots are in IndexedDB now (above), so this is the
+  path for a browser without it and for the open project's synchronous copy.
   Snapshots carry the project id and Recover lists only the open project's.
 - **Music audio lives in IndexedDB until no project names it.** `removeUnusedMusicFiles` runs once
   at boot, after undo is cleared, with every id a project, snapshot or the open library names;

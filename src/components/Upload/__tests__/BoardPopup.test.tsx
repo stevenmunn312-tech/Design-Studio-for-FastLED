@@ -90,4 +90,25 @@ describe('BoardPopup build-engine guidance', () => {
     expect(getByText(`~${(expected.internalBytes / 1024).toFixed(1)} KB internal`)).toBeTruthy()
     useUiStore.setState({ activeBoardId: 'board-root' })
   })
+
+
+  // A custom board is a name, an FQBN and a URL typed in by hand; one click
+  // used to throw it away.
+  it('asks before removing a custom board', async () => {
+    const removeCustomBoard = vi.fn()
+    const custom = { fqbn: 'vendor:arch:thing', label: 'My Thing', core: 'vendor:arch', boardUrl: 'https://example.invalid/index.json' }
+    useUploadStore.setState({ customBoards: [custom] as never, removeCustomBoard })
+    const requestConfirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    useUiStore.setState({ requestConfirm })
+
+    const { getByTitle } = render(<BoardPopup />)
+    fireEvent.click(getByTitle('Remove this custom board'))
+    await vi.waitFor(() => expect(requestConfirm).toHaveBeenCalledTimes(1))
+    expect(requestConfirm.mock.calls[0][0]).toMatchObject({ title: 'Remove custom board?', tone: 'danger' })
+    expect(requestConfirm.mock.calls[0][0].message).toContain('My Thing')
+    expect(removeCustomBoard).not.toHaveBeenCalled()
+
+    fireEvent.click(getByTitle('Remove this custom board'))
+    await vi.waitFor(() => expect(removeCustomBoard).toHaveBeenCalledWith('vendor:arch:thing'))
+  })
 })

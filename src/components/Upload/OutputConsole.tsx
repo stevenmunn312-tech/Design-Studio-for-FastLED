@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { boardByFqbn, useUploadStore } from '../../state/upload/uploadStore'
+import { useUploadFields } from '../../state/upload/useUploadFields'
 import { useCapacityStore, type CapacityCheckPhase } from '../../state/upload/capacityStore'
 import { formatElapsed, summarizeCapacity } from '../../utils/capacityFormat'
 import { useElapsedSeconds } from '../../hooks/useElapsedSeconds'
@@ -93,7 +94,12 @@ export default function OutputConsole({ embedded = false }: { embedded?: boolean
     log, status, busy, runStartedAt, selectedPort, ports, portsScanned, helper, serialLog, serialConnected, serialError, serialBaud,
     verboseOutput, setVerboseOutput,
     closeConsole, clearLog, clearSerialLog, startSerial, stopSerial, setSerialBaud,
-  } = useUploadStore()
+  } = useUploadFields(
+    'log', 'status', 'busy', 'runStartedAt', 'selectedPort', 'ports',
+    'portsScanned', 'helper', 'serialLog', 'serialConnected', 'serialError', 'serialBaud',
+    'verboseOutput', 'setVerboseOutput', 'closeConsole', 'clearLog', 'clearSerialLog', 'startSerial',
+    'stopSerial', 'setSerialBaud',
+  )
   const port = describePort({ helper, selectedPort, ports, portsScanned })
   const runElapsed = useElapsedSeconds(runStartedAt, busy)
   const bodyRef = useRef<HTMLPreElement>(null)
@@ -188,7 +194,7 @@ export default function OutputConsole({ embedded = false }: { embedded?: boolean
           {copyLabel}
         </button>
         <button className={styles.consoleBtn} onClick={tab === 'output' ? clearLog : clearSerialLog} disabled={tab === 'output' && busy} title="Clear">Clear</button>
-        {!embedded && <button className={styles.consoleBtn} onClick={closeConsole} title="Hide">×</button>}
+        {!embedded && <button className={styles.consoleBtn} onClick={closeConsole} title="Hide" aria-label="Hide">×</button>}
       </div>
       {tab === 'serial' && (
         <div className={styles.serialToolbar}>

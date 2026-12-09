@@ -148,7 +148,7 @@ function StopHandle({
       <div className={styles.stopTools} onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" onClick={(e) => { e.stopPropagation(); onNudge(-1) }} title="Move left">‹</button>
         <button type="button" onClick={(e) => { e.stopPropagation(); onNudge(1) }} title="Move right">›</button>
-        <button type="button" disabled={wired} onClick={(e) => { e.stopPropagation(); onRemove() }} title="Remove">×</button>
+        <button type="button" disabled={wired} onClick={(e) => { e.stopPropagation(); onRemove() }} title="Remove" aria-label="Remove">×</button>
       </div>
     </div>
   )

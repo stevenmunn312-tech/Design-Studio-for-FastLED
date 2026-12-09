@@ -9,6 +9,7 @@ import { deleteSdVideo, getSdVideoBytes, loadSdVideo, onSdVideoChange, saveSdVid
 import { decodeVideoToClip } from '../../../utils/sdVideoImport'
 import { copyToSdCard, listRemovableDrives, type RemovableDrive } from '../../../utils/backendClient'
 import styles from './ImageNodeBody.module.css'
+import { dropZoneButtonProps } from './dropZoneKeys'
 
 const FPS_CHOICES = [10, 15, 24, 30, SDV_MAX_FPS]
 
@@ -114,7 +115,7 @@ export default function SdVideoNodeBody({ nodeId }: { nodeId: string }) {
               {clip.w}×{clip.h} · {clip.fps} fps · {clip.frames}f
             </span>
             <button className={`nodrag ${styles.replaceBtn}`} disabled={!!busy} onClick={() => fileInputRef.current?.click()} title="Import another video">Replace</button>
-            <button className={`nodrag ${styles.clearBtn}`} disabled={!!busy} onClick={remove} title="Remove the clip">✕</button>
+            <button className={`nodrag ${styles.clearBtn}`} disabled={!!busy} onClick={remove} title="Remove the clip" aria-label="Remove the clip">✕</button>
           </div>
           <div className={styles.meta}>
             <span className={styles.dims}>{sdvPath(clip.name)} · {Math.round(bandwidth / 1000)} KB/s</span>
@@ -160,6 +161,7 @@ export default function SdVideoNodeBody({ nodeId }: { nodeId: string }) {
             }}
             onDragOver={(event) => event.preventDefault()}
             onClick={() => !busy && fileInputRef.current?.click()}
+            {...dropZoneButtonProps}
           >
             <span className={styles.dropIcon}>[ {busy ? '...' : 'vid'} ]</span>
             <span>{busy ?? 'Drop a video'}</span>
