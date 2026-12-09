@@ -9,6 +9,9 @@ import { getDdpFrame, startDdpListener, stopDdpListener } from '../../utils/back
 
 /** Polls faster than the DMX store: a frame feed is watched for motion. */
 const POLL_MS = 50
+/** With the helper not answering, ask once a second instead: twenty refused
+ *  requests a second, each one a store update, found nothing sooner. */
+const OFFLINE_POLL_MS = 1000
 export const DDP_DEFAULT_PORT = 4048
 
 interface DdpStoreState {
@@ -27,6 +30,7 @@ interface DdpStoreState {
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollPromise: Promise<void> | null = null
 let pixelCount = 256
+let nextPollAt = 0
 
 function decodePixels(base64: string): Uint8Array {
   try {
@@ -45,9 +49,13 @@ export const useDdpStore = create<DdpStoreState>()((set, get) => {
     pollPromise = (async () => {
       const frame = await getDdpFrame(pixelCount)
       if (!frame) {
-        set({ helperOnline: false, listening: false, live: false, packetRate: 0, error: 'Helper offline' })
+        nextPollAt = Date.now() + OFFLINE_POLL_MS
+        if (get().helperOnline || get().error !== 'Helper offline') {
+          set({ helperOnline: false, listening: false, live: false, packetRate: 0, error: 'Helper offline' })
+        }
         return
       }
+      nextPollAt = 0
       set({
         helperOnline: true,
         listening: !!frame.listening,
@@ -64,7 +72,7 @@ export const useDdpStore = create<DdpStoreState>()((set, get) => {
 
   const ensurePolling = () => {
     if (pollTimer) return
-    pollTimer = setInterval(() => { void poll() }, POLL_MS)
+    pollTimer = setInterval(() => { if (Date.now() >= nextPollAt) void poll() }, POLL_MS)
   }
 
   const clearPolling = () => {
@@ -92,6 +100,7 @@ export const useDdpStore = create<DdpStoreState>()((set, get) => {
         return
       }
       set({ helperOnline: true, listening: true, error: '' })
+      nextPollAt = 0
       ensurePolling()
       await poll()
     },

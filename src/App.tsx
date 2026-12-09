@@ -450,10 +450,19 @@ export default function App() {
   // load/reload. Skips the tick when nothing changed since the last snapshot
   // so a quiet canvas doesn't pile up identical entries.
   const lastSnapshotRef = useRef<string>('')
+  // What the last tick looked at. Every store update makes a new state object,
+  // so the same three objects mean nothing was touched, and the tick ends
+  // before it copies and serialises the whole workspace to find that out: on
+  // the timer's own task, not in idle time, every two minutes of a show.
+  const lastSnapshotSeenRef = useRef<readonly [unknown, unknown, unknown] | null>(null)
   useEffect(() => {
     const timer = setInterval(() => {
       if (!workspaceHydrated.current || isMusicLibraryRestoring()) return
-      const workspace = captureWorkspace(useGraphStore.getState())
+      const seen = [useGraphStore.getState(), useMusicStore.getState(), useProjectStore.getState().currentProjectId] as const
+      const last = lastSnapshotSeenRef.current
+      if (last && last[0] === seen[0] && last[1] === seen[1] && last[2] === seen[2]) return
+      lastSnapshotSeenRef.current = seen
+      const workspace = captureWorkspace(seen[0])
       if (workspace.nodes.length === 0) return
       const serialized = `${useProjectStore.getState().currentProjectId}:${JSON.stringify(workspace)}`
       if (serialized === lastSnapshotRef.current) return
