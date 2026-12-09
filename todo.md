@@ -241,11 +241,15 @@ are S, M or L. Sections run from most to least harmful.
   (`toolchain.py:1946`). macOS "removable drives" is every non-boot volume
   (`backend/sd_card.py:68`). Vendored library archives have no pinned hash.
   The radio relay resolves its host twice (`backend/radio.py:76-115`).
-  - [ ] Done 2026-12-08, archive hashes pinned. Still open: run the manual
-    `macOS Helper Check` workflow (dialogs, diskutil, process groups); a real
-    card reader on a Mac stays unchecked.
-    Decided 2026-12-08: run it with the next full GitHub run, when Steve
-    asks for that.
+  - [ ] Done 2026-12-08, archive hashes pinned. `macOS Helper Check` ran
+    2026-12-09 on macos-15 (Apple silicon): 574 passed after three harness
+    fixes (wait for the panel's window, Chrome already in /Applications,
+    FAT32 too small for an 8 MB image). Still open, for a person's Mac: a
+    real card reader; and whether the Open/Save panel takes the keyboard by
+    itself. On the runner it drew on top but Finder stayed frontmost in all
+    three dialogs (`*-frontmost.txt` in the run's screenshots), so the test
+    brings it forward; a runner has no browser in front, so this may differ
+    on a real desktop.
 
 **G. Shows, players and live performance**
 
