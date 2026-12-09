@@ -9,6 +9,7 @@ import { isolatedFor, readingsFor, useDebugSessionStore } from '../../../state/d
 import { debugRunBlocker, hasProjectToRestore, useDebugRunStore } from '../../../state/debug/debugRunStore'
 import { useUploadStore } from '../../../state/upload/uploadStore'
 import { useUiStore } from '../../../state/uiStore'
+import { useStableNodeData } from '../../../hooks/useStableNodeData'
 import type { DebugContext, DebugFinding, DebugProbe } from '../../../state/debug/debugProfile'
 import styles from './DebugNodeBody.module.css'
 
@@ -149,7 +150,8 @@ function ReadingInput({ step, value, onCommit }: {
 }
 
 export default function DebugNodeBody({ nodeId }: { nodeId: string }) {
-  const rootNodes = useGraphStore(rootGraphNodes)
+  // The target and the checks read ids and data, never a position: a drag keeps this list.
+  const rootNodes = useStableNodeData(useGraphStore(rootGraphNodes))
   const rootEdges = useGraphStore(rootGraphEdges)
   const updateNodeProperties = useGraphStore((s) => s.updateNodeProperties)
   const readings = useDebugSessionStore((s) => readingsFor(s, nodeId))

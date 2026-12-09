@@ -1,4 +1,5 @@
 import { useGroupRegistry } from '../../hooks/useGroupRegistry'
+import { useStableNodeData } from '../../hooks/useStableNodeData'
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useGraphStore, useRootEdges, useRootNodes } from '../../state/graphStore'
@@ -61,7 +62,8 @@ const PANEL_HANDLE_WIDTH = 22
 const MARK: Record<FirstProjectStep['state'], string> = { done: '✓', current: '›', skipped: '–', todo: '' }
 
 function GuideStrip() {
-  const nodes = useRootNodes()
+  // The steps and blockers read ids and data, never a position: a drag keeps this list.
+  const nodes = useStableNodeData(useRootNodes())
   const edges = useRootEdges()
   const groups = useGroupRegistry()
   const displayDocuments = useGraphStore((s) => s.displayDocuments)

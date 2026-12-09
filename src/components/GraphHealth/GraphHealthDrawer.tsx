@@ -1,4 +1,5 @@
 import { useGroupRegistry } from '../../hooks/useGroupRegistry'
+import { useStableNodeData } from '../../hooks/useStableNodeData'
 import { checksAnnouncement } from './checksAnnouncement'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -106,7 +107,9 @@ export default function GraphHealthDrawer() {
   // Its own boundary: a check that throws must not take the canvas or the
   // Upload tab down with it. Any graph change retries, so fixing what the
   // throw was about brings the drawer back.
-  const nodes = useGraphStore((state) => state.nodes)
+  // A drag is not a graph change: the checks read ids and data, never a
+  // position, so neither the retry nor the checks run on a pointer move.
+  const nodes = useStableNodeData(useGraphStore((state) => state.nodes))
   const edges = useGraphStore((state) => state.edges)
   const graphChange = useMemo(() => ({ nodes, edges }), [nodes, edges])
   return (
@@ -117,8 +120,8 @@ export default function GraphHealthDrawer() {
 }
 
 function ChecksDrawer() {
-  const nodes = useGraphStore((state) => state.nodes)
-  const capabilityNodes = useRootNodes()
+  const nodes = useStableNodeData(useGraphStore((state) => state.nodes))
+  const capabilityNodes = useStableNodeData(useRootNodes())
   const edges = useGraphStore((state) => state.edges)
   const groups = useGroupRegistry()
   const displayDocuments = useGraphStore((state) => state.displayDocuments)
