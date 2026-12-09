@@ -1,5 +1,6 @@
 import { AUDIO_BUNDLED_PATTERNS, STANDARD_BUNDLED_PATTERNS } from './bundledPatterns'
 import { BUNDLED_EXCEPTIONAL_AUDIO_NAMES } from './bundledExceptionalAudio'
+import { DEMOREEL_PATTERN_NAMES } from './bundledStringPatterns'
 import { patternFormTags } from './patternTags'
 import type { SavedPattern } from './patternLibrary'
 
@@ -54,7 +55,19 @@ export function starterSlideshowPatterns(): SavedPattern[] {
   return STANDARD_BUNDLED_PATTERNS.filter(playsOnMatrix).slice(0, STARTER_SLIDESHOW_SIZE)
 }
 
-/** Every starter plays on a matrix, where a string-only pattern is one lit row. */
+/**
+ * The patterns the DemoReel100 starter's collection opens with: FastLED's six,
+ * in the sketch's order. They are string patterns and that starter plays on a
+ * strip, so the matrix filter the other starters use does not apply.
+ */
+export function starterDemoReelPatterns(): SavedPattern[] {
+  const byName = new Map(STANDARD_BUNDLED_PATTERNS.map((pattern) => [pattern.name, pattern]))
+  return DEMOREEL_PATTERN_NAMES
+    .map((name) => byName.get(name))
+    .filter((pattern): pattern is SavedPattern => !!pattern)
+}
+
+/** Every other starter plays on a matrix, where a string-only pattern is one lit row. */
 function playsOnMatrix(pattern: SavedPattern): boolean {
   const tags = patternFormTags(pattern.bestOn)
   return tags.length === 0 || tags.includes('matrix')

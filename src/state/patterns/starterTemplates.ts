@@ -37,6 +37,9 @@ export interface StarterTemplate {
    *  patterns (`starterSlideshowPatterns`), so a slideshow starter has
    *  something to step through before the user builds a pattern. */
   slideshowPatterns?: boolean
+  /** Fill the starter's Pattern Collection on load with the six DemoReel100
+   *  patterns (`starterDemoReelPatterns`), in the sketch's order. */
+  demoReelPatterns?: boolean
   /** Add the bundled demo track to the starter's Music Library on load and
    *  analyse it, so its Performance Generator opens with a show to play. */
   demoTrack?: boolean
@@ -127,7 +130,7 @@ function tutorialNote(
 }
 
 function template(
-  options: Pick<StarterTemplate, 'id' | 'name' | 'description' | 'completionSteps' | 'recommended' | 'activateMicrophone' | 'showPatterns' | 'playerPatterns' | 'slideshowPatterns' | 'demoTrack' | 'boardProfile'> & {
+  options: Pick<StarterTemplate, 'id' | 'name' | 'description' | 'completionSteps' | 'recommended' | 'activateMicrophone' | 'showPatterns' | 'playerPatterns' | 'slideshowPatterns' | 'demoReelPatterns' | 'demoTrack' | 'boardProfile'> & {
     nodeSpecs: NodeSpec[]
     edgeSpecs: EdgeSpec[]
     level: StarterLevel
@@ -144,6 +147,7 @@ function template(
     ...(options.showPatterns ? { showPatterns: true } : {}),
     ...(options.playerPatterns ? { playerPatterns: true } : {}),
     ...(options.slideshowPatterns ? { slideshowPatterns: true } : {}),
+    ...(options.demoReelPatterns ? { demoReelPatterns: true } : {}),
     ...(options.demoTrack ? { demoTrack: true } : {}),
     ...(options.boardProfile ? { boardProfile: options.boardProfile } : {}),
     guide: {
@@ -345,6 +349,33 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     ],
     edgeSpecs: [
       { source: 'juggle', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
+    ],
+  }),
+  template({
+    id: 'demoreel100',
+    level: 'Easy',
+    preview: 'Runs in the browser — nothing to plug in to start.',
+    name: 'DemoReel100',
+    description: 'FastLED’s classic example as a graph: its six patterns in a collection, changing every ten seconds on an LED strip.',
+    demoReelPatterns: true,
+    completionSteps: [
+      'Watch the six patterns play in the sketch’s order: rainbow, rainbow with glitter, confetti, sinelon, juggle and bpm.',
+      'On the Pattern Slideshow, raise Transition from 0 for a fade between patterns, or change the two hold times.',
+      'Build a pattern of your own, select its nodes, create a Group, then add it to the Pattern Collection.',
+      'Check the LED output pin and LED count, then upload the sketch.',
+    ],
+    nodeSpecs: [
+      { id: 'collection', type: 'PatternCollection', col: 0, row: 0 },
+      { id: 'show', type: 'PatternSlideshow', properties: { order: 'Sequential', minTime: 10, maxTime: 10, transitionSec: 0 }, col: 1, row: 0 },
+      { id: 'out', type: 'MatrixOutput', properties: { form: 'strip' }, col: 2, row: 0 },
+      tutorialNote(
+        'guide', 0, -1,
+        'DEMOREEL100\nFastLED’s six patterns, built from nodes. Each plays for ten seconds, in the sketch’s order.\nFive use the node that does the job; bpm is the original lines in a Code node.',
+      ),
+    ],
+    edgeSpecs: [
+      { source: 'collection', sourceHandle: 'patternset', target: 'show', targetHandle: 'patternset' },
+      { source: 'show', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
     ],
   }),
   template({

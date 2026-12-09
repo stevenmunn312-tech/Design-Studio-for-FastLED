@@ -17,6 +17,13 @@ share link, migrating it where a shape has changed.
   Palette Selector works too. A built show only carries the palettes it uses.
   Fixed keeps its own palette, and Graph Health warns when a palette built from
   colours is wired, since a show can only switch to a named palette.
+- A DemoReel100 starter in the Start Gallery: FastLED's classic example as a
+  graph. Its six patterns (rainbow, rainbow with glitter, confetti, sinelon,
+  juggle, bpm) sit in a Pattern Collection and a Pattern Slideshow plays them
+  in the sketch's order, ten seconds each with a cut between, on an LED strip.
+  Five are built from the node that does the job and are in the style of the
+  original, not byte-exact; bpm is the original lines in a Code node. All six
+  are also in the Pattern Library as DemoReel patterns.
 - More of FastLED's own example sketches preview in the Code node as pasted:
   paste the whole sketch into Global Code and put `loop();` in the loop.
   DemoReel100, Pride2015, Pacifica, Noise and Blur now run, joining Fire2012.

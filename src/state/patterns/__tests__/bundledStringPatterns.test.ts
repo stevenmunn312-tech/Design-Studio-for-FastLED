@@ -6,6 +6,7 @@ import type { SavedPattern } from '../patternLibrary'
 import type { StudioEdge, StudioNode } from '../../graphStore'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { NODE_LIBRARY } from '../../nodeLibrary'
+import { DEMOREEL_BPM_CODE, DEMOREEL_PATTERN_NAMES } from '../bundledStringPatterns'
 
 const standard = STANDARD_BUNDLED_PATTERNS.slice(22, 42)
 const audio = AUDIO_BUNDLED_PATTERNS.slice(51, 71)
@@ -84,6 +85,43 @@ describe('bundled LED string patterns', () => {
         expect(cpp, pattern.name).toContain(`n_pattern__${mod.id.replaceAll('-', '_')}_result`)
       }
     }
+  })
+
+  // FastLED's DemoReel100, pattern by pattern: five from nodes, bpm as the
+  // original lines in a Code node, which reach the sketch untouched.
+  it('ships the six DemoReel100 patterns as wired string groups that generate firmware', () => {
+    const demoReel = STANDARD_BUNDLED_PATTERNS.slice(53)
+    expect(demoReel.map((pattern) => pattern.name)).toEqual(DEMOREEL_PATTERN_NAMES)
+    expect(demoReel).toHaveLength(6)
+    const node = (id: string, nodeType: string, properties: Record<string, unknown>, inputs: SavedPattern['inputs'] = [], outputs: SavedPattern['outputs'] = []): StudioNode => ({
+      id, type: 'studioNode', position: { x: 0, y: 0 },
+      data: { label: nodeType, nodeType, category: NODE_LIBRARY.find((definition) => definition.type === nodeType)?.category ?? 'composite', properties, inputs, outputs },
+    } as StudioNode)
+    for (const pattern of demoReel) {
+      expect(pattern.bestOn, pattern.name).toEqual(['string'])
+      const byId = new Map(pattern.subgraph.nodes.map((entry) => [entry.id, entry]))
+      for (const edge of pattern.subgraph.edges) {
+        const source = (byId.get(edge.source)?.data.outputs as SavedPattern['outputs'] | undefined)?.find((port) => port.id === edge.sourceHandle)
+        const target = (byId.get(edge.target)?.data.inputs as SavedPattern['inputs'] | undefined)?.find((port) => port.id === edge.targetHandle)
+        expect(source, `${pattern.name}: ${edge.id} source`).toBeDefined()
+        expect(target, `${pattern.name}: ${edge.id} target`).toBeDefined()
+      }
+      const nodes = [
+        node('pattern', 'Group', { groupId: 'recipe' }, pattern.inputs, pattern.outputs),
+        node('output', 'MatrixOutput', { form: 'strip', ledCount: 60, chipset: 'WS2812B', colorOrder: 'GRB', dataPin: 5 }),
+      ]
+      const edges = [{ id: 'frame', source: 'pattern', sourceHandle: 'frame', target: 'output', targetHandle: 'frame' } as StudioEdge]
+      const cpp = generateCpp(nodes, edges, { recipe: pattern.subgraph })
+      expect(cpp, pattern.name).toContain('buf_pattern__n0')
+      expect(cpp, pattern.name).not.toMatch(/\b(?:undefined|NaN)\b/)
+      expect(cpp, pattern.name).toMatch(/#define WIDTH\s+60/)
+    }
+    const bpm = generateCpp(
+      [node('pattern', 'Group', { groupId: 'recipe' }, [], demoReel[5].outputs), node('output', 'MatrixOutput', { form: 'strip', ledCount: 60, chipset: 'WS2812B', colorOrder: 'GRB', dataPin: 5 })],
+      [{ id: 'frame', source: 'pattern', sourceHandle: 'frame', target: 'output', targetHandle: 'frame' } as StudioEdge],
+      { recipe: demoReel[5].subgraph },
+    )
+    for (const line of DEMOREEL_BPM_CODE.split('\n')) expect(bpm).toContain(line)
   })
 
   it('lights every audio recipe on one row and changes its output in response to sound', async () => {

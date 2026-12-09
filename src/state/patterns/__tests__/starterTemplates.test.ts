@@ -22,7 +22,8 @@ describe('starterTemplates', () => {
 
   // The form is part of the lesson: Fire teaches matching flame direction to
   // how a matrix is mounted, Scrolling Text teaches how text fits it, and
-  // Juggle is a run of tape. Saved node defaults must not reshape any of them.
+  // Juggle is a run of tape, as is DemoReel100, FastLED's strip example. Saved
+  // node defaults must not reshape any of them.
   it('pins each output form against a saved node default', () => {
     useNodeDefaults.setState({ overrides: { MatrixOutput: { form: 'strip', ledCount: 300 } } })
     try {
@@ -31,8 +32,9 @@ describe('starterTemplates', () => {
         return [template.id, output && outputForm(output.data.properties)]
       }))
       expect(forms.get('juggle')).toBe('strip')
+      expect(forms.get('demoreel100')).toBe('strip')
       for (const [id, form] of forms) {
-        if (id === 'juggle') continue
+        if (id === 'juggle' || id === 'demoreel100') continue
         expect(form, `${id} output form`).toBe('matrix')
       }
     } finally {

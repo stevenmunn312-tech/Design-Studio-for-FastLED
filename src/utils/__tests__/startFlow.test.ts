@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { starterPlayerPatterns, starterShowPatterns, starterSlideshowPatterns, STARTER_SLIDESHOW_SIZE } from '../../state/patterns/starterShowPatterns'
+import { starterDemoReelPatterns, starterPlayerPatterns, starterShowPatterns, starterSlideshowPatterns, STARTER_SLIDESHOW_SIZE } from '../../state/patterns/starterShowPatterns'
 import { usePatternLibrary } from '../../state/patterns/patternLibrary'
 import { useMusicStore } from '../../state/player/musicStore'
 import { DEMO_TRACK_FILE } from '../../state/player/demoTrack'
@@ -179,6 +179,28 @@ describe('startFlow', () => {
     expect(seeded.every((pattern) => pattern.categoryId === 'standard')).toBe(true)
     expect(patternIds.map((groupId) => graph.graphs[groupId]?.name)).toEqual(seeded.map((pattern) => pattern.name))
     expect(graph.trusted).toBe(true)
+  })
+
+  // FastLED's own six, in the sketch's order, held ten seconds each with a
+  // cut between them, as the sketch plays them. One is a Code node: shipped
+  // content, so the starter stays trusted and it runs.
+  it('opens the DemoReel100 starter with its six patterns, in order, on a strip', () => {
+    startTemplateById('demoreel100')
+    const graph = useGraphStore.getState()
+    const collection = graph.nodes.find((node) => node.data.nodeType === 'PatternCollection')!
+    const patternIds = (collection.data.properties as { patternIds: string[] }).patternIds
+    expect(patternIds.map((groupId) => graph.graphs[groupId]?.name)).toEqual([
+      'DemoReel Rainbow', 'DemoReel Rainbow Glitter', 'DemoReel Confetti',
+      'DemoReel Sinelon', 'DemoReel Juggle', 'DemoReel BPM',
+    ])
+    expect(starterDemoReelPatterns().every((pattern) => pattern.categoryId === 'standard')).toBe(true)
+    const bpm = graph.graphData[patternIds[5]]!.nodes.find((node) => node.data.nodeType === 'Code')
+    expect(String(bpm?.data.properties.code)).toContain('PartyColors_p')
+    expect(graph.trusted).toBe(true)
+    const show = graph.nodes.find((node) => node.data.nodeType === 'PatternSlideshow')!
+    expect(show.data.properties).toMatchObject({ order: 'Sequential', minTime: 10, maxTime: 10, transitionSec: 0 })
+    const output = graph.nodes.find((node) => node.data.nodeType === 'MatrixOutput')!
+    expect(output.data.properties.form).toBe('strip')
   })
 
   /*

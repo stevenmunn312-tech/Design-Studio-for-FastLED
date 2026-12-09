@@ -165,3 +165,57 @@ const audio: Recipe[] = [
 
 export const STANDARD_STRING_SEEDS = standard.map((recipe) => build(recipe, false))
 export const AUDIO_STRING_SEEDS = audio.map((recipe) => build(recipe, true))
+
+// ── DemoReel100 ────────────────────────────────────────────────────────────
+// The six patterns of FastLED's DemoReel100 example, each built from the node
+// that already does its job, so someone arriving from FastLED sees the sketch
+// they know as a graph they can change. Five are in the style of the original
+// rather than byte-exact (the Studio's Confetti and Juggle have their own
+// colour and motion rules); `bpm` has no node, so it is the original lines in
+// a Code node.
+
+/** A chain of frame nodes ending in the group's output, with no palette node:
+ *  each engine keeps the palette named in its own properties. */
+function chain(name: string, steps: Engine[]): Seed {
+  const nodes = steps.map((step, index) => node(`n${index}`, step.type, -360 + index * 320, 0, step.props))
+  const out = {
+    id: 'out', type: 'studioNode', position: { x: -360 + steps.length * 320, y: 0 },
+    data: { label: 'Group Output', nodeType: 'GroupOutput', category: 'output', properties: {}, inputs: framePorts.map((port) => ({ ...port })), outputs: [] },
+  } as StudioNode
+  const ids = [...nodes.map((entry) => entry.id), 'out']
+  const edges = ids.slice(1).map((target, index) => ({
+    id: `e-${index}`, source: ids[index], sourceHandle: 'frame', target, targetHandle: 'frame', type: 'glowEdge', reconnectable: 'target',
+  } as StudioEdge))
+  return { name, bestOn: ['string'], inputs: [], outputs: framePorts.map((port) => ({ ...port })), subgraph: { nodes: [...nodes, out], edges } }
+}
+
+/** DemoReel100 turns its base hue once every 5.12 s: 256 steps of 20 ms. The
+ *  Rainbow node's Speed is hue units a second out of 120, so this is that rate. */
+const DEMOREEL_HUE_SPEED = (1000 / 20) / 120
+
+const demoReelRainbow: Engine = { type: 'Rainbow', props: { speed: Math.round(DEMOREEL_HUE_SPEED * 1000) / 1000, deltaHue: 7, axis: 'string' } }
+const demoReelTails = juggleTails(0.35)
+
+/** The original `bpm()`, with the sketch's shared `gHue` kept as its own static. */
+export const DEMOREEL_BPM_CODE = [
+  '// bpm, from FastLED\'s DemoReel100: coloured stripes pulsing at 62 beats a minute.',
+  'static uint8_t gHue = 0;',
+  'uint8_t BeatsPerMinute = 62;',
+  'CRGBPalette16 palette = PartyColors_p;',
+  'uint8_t beat = beatsin8(BeatsPerMinute, 64, 255);',
+  'for (int i = 0; i < NUM_LEDS; i++) {',
+  '  leds[i] = ColorFromPalette(palette, gHue + (i * 2), beat - gHue + (i * 10));',
+  '}',
+  'EVERY_N_MILLISECONDS(20) { gHue++; }',
+].join('\n')
+
+/** In the sketch's own order, which is the order the starter plays them in. */
+export const DEMOREEL_SEEDS: Seed[] = [
+  chain('DemoReel Rainbow', [demoReelRainbow]),
+  chain('DemoReel Rainbow Glitter', [demoReelRainbow, { type: 'Glitter', props: { density: 0.33, seed: 301 } }]),
+  chain('DemoReel Confetti', [{ type: 'Confetti', props: { palette: 'rainbow', speed: 0.45, density: 0.2, trail: 0.45, seed: 302 } }]),
+  chain('DemoReel Sinelon', [{ type: 'Juggle', props: { palette: 'rainbow', count: 1, speed: 0.45, seed: 0 } }, demoReelTails]),
+  chain('DemoReel Juggle', [{ type: 'Juggle', props: { palette: 'rainbow', count: 8, speed: 0.25, seed: 0 } }, demoReelTails]),
+  chain('DemoReel BPM', [{ type: 'Code', props: { globalCode: '', code: DEMOREEL_BPM_CODE } }]),
+]
+export const DEMOREEL_PATTERN_NAMES = DEMOREEL_SEEDS.map((seed) => seed.name)

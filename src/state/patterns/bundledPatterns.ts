@@ -51,7 +51,7 @@ import velvetInkChoir from '../../assets/bundled-patterns/Velvet Ink Choir.json'
 import vocalGravityVeil from '../../assets/bundled-patterns/Vocal Gravity Veil.json'
 import wireframeBassCage from '../../assets/bundled-patterns/Wireframe Bass Cage.json'
 import { AUDIO_SHELF_THREE_SEEDS, PATTERN_EXPANSION_AUDIO_SEEDS } from './bundledAudioShelf3'
-import { AUDIO_STRING_SEEDS, STANDARD_STRING_SEEDS } from './bundledStringPatterns'
+import { AUDIO_STRING_SEEDS, DEMOREEL_SEEDS, STANDARD_STRING_SEEDS } from './bundledStringPatterns'
 import { SAVED_AUDIO_SEEDS } from './bundledSavedAudioPatterns'
 import { WEBSITE_FEATURED_PATTERNS } from './websiteFeaturedPatterns'
 import { RELEASE_AUDIO_A_SEEDS } from './bundledAudioReleaseA'
@@ -1097,9 +1097,10 @@ function materializeBundledPatterns(
   }))
 }
 
-/** Curated standard patterns are the included non-audio showcase shelf. */
+/** Curated standard patterns are the included non-audio showcase shelf. Ids
+ *  come from position, so a new seed list goes on the end. */
 export const STANDARD_BUNDLED_PATTERNS = materializeBundledPatterns(
-  [...STANDARD_PATTERN_SEEDS, ...STANDARD_STRING_SEEDS, ...STANDARD_LATE_SEEDS],
+  [...STANDARD_PATTERN_SEEDS, ...STANDARD_STRING_SEEDS, ...STANDARD_LATE_SEEDS, ...DEMOREEL_SEEDS],
   'standard',
   STANDARD_CATEGORY_ID,
   Date.UTC(2026, 6, 29, 0, 0, 0),

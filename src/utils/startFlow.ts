@@ -1,7 +1,7 @@
 import { rootGraphNodes, useGraphStore } from '../state/graphStore'
 import { useAudioStore } from '../state/audio/audioStore'
 import { STARTER_TEMPLATES, buildBoardAwareStarter, type StarterTemplate } from '../state/patterns/starterTemplates'
-import { starterPlayerPatterns, starterShowPatterns, starterSlideshowPatterns } from '../state/patterns/starterShowPatterns'
+import { starterDemoReelPatterns, starterPlayerPatterns, starterShowPatterns, starterSlideshowPatterns } from '../state/patterns/starterShowPatterns'
 import type { SavedPattern } from '../state/patterns/patternLibrary'
 import { useMusicStore } from '../state/player/musicStore'
 import { usePlayerTransport } from '../state/player/playerTransport'
@@ -198,6 +198,7 @@ export function startTemplate(template: StarterTemplate, options?: StartFlowOpti
   seedCollection(template.playerPatterns ? starterPlayerPatterns
     : template.showPatterns ? starterShowPatterns
     : template.slideshowPatterns ? starterSlideshowPatterns
+    : template.demoReelPatterns ? starterDemoReelPatterns
       : undefined)
   finishStartFlow(
     template.id,

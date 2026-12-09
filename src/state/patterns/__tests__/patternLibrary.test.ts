@@ -204,9 +204,9 @@ describe('patternLibrary', () => {
   })
 
   it('ships immutable bundled patterns for both built-in shelves', async () => {
-    expect(STANDARD_BUNDLED_PATTERNS).toHaveLength(53)
+    expect(STANDARD_BUNDLED_PATTERNS).toHaveLength(59)
     expect(AUDIO_BUNDLED_PATTERNS).toHaveLength(100)
-    expect(BUNDLED_PATTERNS).toHaveLength(153)
+    expect(BUNDLED_PATTERNS).toHaveLength(159)
     expect(STANDARD_BUNDLED_PATTERNS.every((pattern) => (
       pattern.bundled && pattern.categoryId === STANDARD_CATEGORY_ID
     ))).toBe(true)
@@ -226,13 +226,19 @@ describe('patternLibrary', () => {
     ])
     // The website's featured patterns keep their module's order after the
     // twenty string recipes, then Opaline Sunset.
-    expect(STANDARD_BUNDLED_PATTERNS.slice(42).map((pattern) => [pattern.id, pattern.name])).toEqual([
+    expect(STANDARD_BUNDLED_PATTERNS.slice(42, 53).map((pattern) => [pattern.id, pattern.name])).toEqual([
       ['bundled-standard-43', 'Stillwater Halo'], ['bundled-standard-44', 'Roseglass Quietude'],
       ['bundled-standard-45', 'Mosslight Cloister'], ['bundled-standard-46', 'Paper Lantern Drift'],
       ['bundled-standard-47', 'Moonpool Aviary'], ['bundled-standard-48', 'Quiet Filigree'],
       ['bundled-standard-49', 'Tiled Aurora Silk'], ['bundled-standard-50', 'Echo Basin'],
       ['bundled-standard-51', 'Veil of Petals'], ['bundled-standard-52', 'Pearl Tissue'],
       ['bundled-standard-53', 'Opaline Sunset'],
+    ])
+    // DemoReel100's six, in the sketch's order, on the end.
+    expect(STANDARD_BUNDLED_PATTERNS.slice(53).map((pattern) => [pattern.id, pattern.name])).toEqual([
+      ['bundled-standard-54', 'DemoReel Rainbow'], ['bundled-standard-55', 'DemoReel Rainbow Glitter'],
+      ['bundled-standard-56', 'DemoReel Confetti'], ['bundled-standard-57', 'DemoReel Sinelon'],
+      ['bundled-standard-58', 'DemoReel Juggle'], ['bundled-standard-59', 'DemoReel BPM'],
     ])
     expect(AUDIO_BUNDLED_PATTERNS.slice(50, 51).map((pattern) => [pattern.id, pattern.name])).toEqual([
       ['bundled-audio-51', 'Truchet Beat Maze'],

@@ -118,14 +118,14 @@ describe('TemplatesPopup', () => {
       [...text.querySelectorAll('tspan')].map((line) => line.textContent).join(' '))
 
   it('draws each starter output as the form that starter teaches', () => {
-    // Juggle is a run of tape; the rest are built for a matrix, and two of them
-    // teach it (Fire's mounting direction, Scrolling Text's fit).
+    // Juggle and DemoReel100 are runs of tape; the rest are built for a matrix,
+    // and two of them teach it (Fire's mounting direction, Scrolling Text's fit).
     const { container } = render(<TemplatesPopup />)
     const labels = boxLabels(container)
 
     expect(labels).toContain('LED String')
     expect(labels).toContain('LED Matrix')
-    expect(labels.filter((l) => l === 'LED String')).toHaveLength(1)
+    expect(labels.filter((l) => l === 'LED String')).toHaveLength(2)
   })
 
   it('keeps hardware-only parts off the graph maps', () => {
