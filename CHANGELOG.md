@@ -9,6 +9,15 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Added
+
+- The Performance Generator has a Palettes input. Wire a Palette Bank into it and
+  Cycle steps through the bank's palettes in its order, while Mood gives calm
+  sections the bank's quieter palettes and loud sections its more vivid ones. A
+  Palette Selector works too. A built show only carries the palettes it uses.
+  Fixed keeps its own palette, and Graph Health warns when a palette built from
+  colours is wired, since a show can only switch to a named palette.
+
 ### Changed
 
 - An upload that uses hardware with no bench run counts as untested, so its

@@ -1,6 +1,8 @@
 import type { Edge } from '@xyflow/react'
 import type { StudioNode, StudioNodeData } from '../graphStore'
 import { collectionProfiles, type CollectionProfiles } from './patternPick'
+import { paletteBankEntries } from '../palettes/paletteBank'
+import { isStudioPalette } from '../palettes/paletteCatalog'
 
 const nodeType = (node: StudioNode) => (node.data as StudioNodeData).nodeType
 
@@ -48,4 +50,32 @@ export function wiredTransitionStyles(nodes: StudioNode[], edges: Edge[], engine
   const link = edges.find((edge) => edge.target === engineId && edge.targetHandle === 'transitions')
   const set = link && nodes.find((node) => node.id === link.source && nodeType(node) === 'TransitionPool')
   return set ? ((set.data.properties as { transitions?: string[] }).transitions ?? []) : []
+}
+
+/** The node wired into a Performance Generator's Palettes input, and the
+ *  palettes it offers: `null` when that node builds a palette with no name. */
+export interface WiredShowPalettes {
+  source: StudioNode
+  palettes: string[] | null
+}
+
+/**
+ * The palettes wired into a show engine's `palettes` input, or `null` when
+ * nothing is wired. A show file switches palette by name, so a Palette Bank
+ * offers its ticked presets in order and a Palette Selector its one; a
+ * palette built from colours (Custom Palette, Poline, a blend…) has no name
+ * a show can write, so it offers `null` and Graph Health says why. Show
+ * generation, its regenerate trigger and upload all read it here.
+ */
+export function wiredShowPalettes(nodes: StudioNode[], edges: Edge[], engineId: string): WiredShowPalettes | null {
+  const link = edges.find((edge) => edge.target === engineId && edge.targetHandle === 'palettes')
+  const source = link && nodes.find((node) => node.id === link.source)
+  if (!source) return null
+  const properties = (source.data as StudioNodeData).properties ?? {}
+  if (nodeType(source) === 'PaletteBank') return { source, palettes: paletteBankEntries(properties) }
+  if (nodeType(source) === 'PaletteSelector') {
+    const name = String(properties.palette ?? '')
+    return { source, palettes: isStudioPalette(name) ? [name] : [] }
+  }
+  return { source, palettes: null }
 }

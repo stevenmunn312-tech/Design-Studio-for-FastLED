@@ -15,6 +15,7 @@ import { isLinearForm, outputForm, outputLedTotal } from '../state/output/ledOut
 import { PALETTE_BUILDER_NODE_TYPES, tftTransportForProps } from '../state/nodeLibrary'
 import { formatSignalRange, outputSignalRange, signalRangeMismatch } from '../nodes/shared/signalRange'
 import { paletteBankBlend, paletteBankEntries } from '../state/palettes/paletteBank'
+import { wiredShowPalettes } from '../state/patterns/patternCollectionWiring'
 import type { SignalRangeMismatch } from '../nodes/shared/signalRange'
 import { playerControlFunction, type PlayerControlFunction } from '../state/player/playerControlAssignments'
 import { buttonBankEntryForHandle } from '../state/player/buttonBank'
@@ -6246,6 +6247,18 @@ export function buildGraphDiagnostics(
   // declares the show, and the one whose missing wire is the usual cause.
   const generator = relevantPerformanceGenerator(nodes, edges)
   if (generator) {
+    // A show file switches palette by name, so a palette built from colours
+    // cannot feed it: the wire looks live and Mood and Cycle ignore it.
+    const wiredPalettes = wiredShowPalettes(nodes, edges, generator.id)
+    if (wiredPalettes && wiredPalettes.palettes === null) {
+      diagnostics.push({
+        id: `${generator.id}-show-palettes`, severity: 'warning', category: 'show',
+        title: 'The show cannot use this palette',
+        message: `${nodeLabel(wiredPalettes.source)} builds its palette from colours, and a show file can only switch to a named palette, so Mood and Cycle use the built-in palettes.`,
+        fix: 'Wire a Palette Bank or a Palette Selector into the generator’s Palettes input instead.',
+        nodeIds: [generator.id, wiredPalettes.source.id], nodeLabel: nodeLabel(generator),
+      })
+    }
     const show = resolveShowTarget(nodes, edges, generator.id)
     if (show.problem === 'unconnected') {
       // With exactly one LED output free to take it, the destination is not

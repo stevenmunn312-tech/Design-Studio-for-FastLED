@@ -752,12 +752,12 @@ describe('nodeLibrary', () => {
       { id: 'frame', label: 'Show', dataType: 'frame' },
       { id: 'display', label: 'Display', dataType: 'display' },
     ])
-    // Music first, then the collection it schedules, then the transition pool,
-    // then Controls and its on-demand direct actions.
+    // The collection it schedules, then the transition pool and the palettes
+    // it chooses from, then Controls and its on-demand direct actions.
     const generator = NODE_LIBRARY.find((n) => n.type === 'PerformanceGenerator')
     const performanceActions = playerControlActionPortsFor('performance').map((port) => port.id)
     expect(generator?.inputs.map((p) => p.id))
-      .toEqual(['patternset', 'transitions', 'controls', ...performanceActions])
+      .toEqual(['patternset', 'transitions', 'palettes', 'controls', ...performanceActions])
     expect(generator?.actionInputs).toEqual(performanceActions)
     expect(generator?.defaultProperties).toMatchObject({ useGroupInputs: true })
     // The show plays in the main LED preview and nowhere else, so there is no

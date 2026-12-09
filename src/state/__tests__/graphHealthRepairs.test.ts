@@ -143,6 +143,24 @@ describe('Connect it', () => {
   })
 })
 
+describe('Performance Generator palettes', () => {
+  const show = (source: StudioNode) => {
+    useGraphStore.getState().loadGraph([
+      node('gen', 'PerformanceGenerator'), node('out', 'MatrixOutput', { form: 'strip', ledCount: 30 }), source,
+    ], [edge('frame', 'gen', 'frame', 'out', 'frame'), edge('pal', source.id, 'palette', 'gen', 'palettes')])
+    return diagnostics().find((d) => d.title === 'The show cannot use this palette')
+  }
+
+  it('says a palette built from colours cannot feed a show', () => {
+    expect(show(node('custom', 'CustomPalette'))?.nodeIds).toEqual(['gen', 'custom'])
+  })
+
+  it('takes a Palette Bank or a Palette Selector without a word', () => {
+    expect(show(node('bank', 'PaletteBank'))).toBeUndefined()
+    expect(show(node('pick', 'PaletteSelector'))).toBeUndefined()
+  })
+})
+
 describe('Connect Audio', () => {
   const cards = () => diagnostics().filter((d) => d.nodeIds.includes('vu'))
 

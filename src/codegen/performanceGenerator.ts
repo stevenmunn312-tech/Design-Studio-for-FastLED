@@ -6,7 +6,7 @@ import {
   DETECTOR_TRAILER_FLAG_VIBE, DETECTOR_TRAILER_VERSION, detectorBytes, encodeDetectorBytes,
   resampleDetectorBytes, type DetectorKind, type DetectorTracks,
 } from '../audio/detectorTrack'
-import { PALETTE_IDS, STUDIO_PALETTES, isStudioPalette } from '../state/palettes/paletteCatalog'
+import { PALETTE_IDS, STUDIO_PALETTES, getPaletteStops, isStudioPalette } from '../state/palettes/paletteCatalog'
 import { BUILTIN_SHOW_PATTERN_NAMES } from '../state/player/builtinShowPatterns'
 import {
   clampPatternWeight, energyBandFromIntensity, isEnergyBand, nextPatternIndex, sectionEnergyIntensity,
@@ -162,15 +162,47 @@ const MOOD_PALETTES: Record<string, string[]> = {
 /** Every generated palette in a fixed order: the list Cycle steps through. */
 const CYCLE_PALETTES = [...new Set(Object.values(MOOD_PALETTES).flat())]
 
+const ENERGETIC_SECTION = 0.55
+
 function moodKey(energy: number, valence: number): string {
-  const energetic = energy > 0.55
+  const energetic = energy > ENERGETIC_SECTION
   const bright    = valence > 0.5
   return `${energetic ? 'energetic' : 'calm'}_${bright ? 'bright' : 'dark'}`
 }
 
+function pickOne(choices: readonly string[]): string {
+  return choices[Math.floor(Math.random() * choices.length)]
+}
+
 function choosePalette(energy: number, valence: number): string {
-  const opts = MOOD_PALETTES[moodKey(energy, valence)]
-  return opts[Math.floor(Math.random() * opts.length)]
+  return pickOne(MOOD_PALETTES[moodKey(energy, valence)])
+}
+
+/** How vivid a palette looks: the mean spread between its stops' strongest
+ *  and weakest channel, 0 for greys to 1 for pure hues. */
+function paletteVividness(name: string): number {
+  const stops = getPaletteStops(name) ?? []
+  if (stops.length === 0) return 0
+  return stops.reduce((sum, { r, g, b }) => sum + (Math.max(r, g, b) - Math.min(r, g, b)), 0) / stops.length / 255
+}
+
+/**
+ * A wired bank split for Mood: calm sections draw from its quieter half and
+ * energetic ones from its more vivid half, ranked by `paletteVividness`. An
+ * odd bank shares its middle palette; a bank of one serves both.
+ */
+function bankMoods(bank: readonly string[]): { calm: string[]; energetic: string[] } {
+  const ranked = [...bank].sort((a, b) => paletteVividness(a) - paletteVividness(b))
+  return {
+    calm: ranked.slice(0, Math.ceil(ranked.length / 2)),
+    energetic: ranked.slice(Math.floor(ranked.length / 2)),
+  }
+}
+
+/** The palettes a wired Palette Bank or Palette Selector offers, deduplicated
+ *  and limited to named presets; empty means the built-in sets. */
+function wiredBank(options: Pick<PerformanceOptions, 'palettes'>): string[] {
+  return [...new Set((options.palettes ?? []).filter(isStudioPalette))]
 }
 
 // ── Pattern map: section type → pattern name ──────────────────────────────────
@@ -186,10 +218,10 @@ const SECTION_PATTERNS: Record<SongSection['type'], string[]> = {
 }
 
 /** Every palette a freshly generated show can set under these options. */
-export function generatedShowPaletteNames(options: Pick<PerformanceOptions, 'paletteMode' | 'fixedPalette'>): string[] {
-  return options.paletteMode === 'fixed' && options.fixedPalette
-    ? [options.fixedPalette]
-    : [...new Set(Object.values(MOOD_PALETTES).flat())]
+export function generatedShowPaletteNames(options: Pick<PerformanceOptions, 'paletteMode' | 'fixedPalette' | 'palettes'>): string[] {
+  if (options.paletteMode === 'fixed' && options.fixedPalette) return [options.fixedPalette]
+  const bank = wiredBank(options)
+  return bank.length > 0 ? bank : CYCLE_PALETTES
 }
 
 /** The palettes these shows' SET_PALETTE events name, in order. */
@@ -341,6 +373,9 @@ export interface PerformanceOptions {
   transitionSec:      number   // seconds a pattern change takes
   paletteMode:        'mood' | 'fixed' | 'cycle'
   fixedPalette?:      string
+  // A wired Palette Bank's palettes, in its order: Mood and Cycle choose from
+  // these instead of the built-in sets. Fixed keeps its own palette.
+  palettes?:          readonly string[]
   energySensitivity:  number   // 0-1
   minTime:            number   // minimum seconds to hold a pattern before a beat-aligned switch
 }
@@ -531,6 +566,9 @@ export function generateShow(
   // Fixed keeps one palette for the song: its own pick, else one for the song's mood.
   const fixedPalette = opts.paletteMode !== 'fixed' ? ''
     : opts.fixedPalette || choosePalette(analysis.mood.energy, analysis.mood.valence)
+  // A wired bank replaces the built-in sets for Mood and Cycle.
+  const bank = wiredBank(opts)
+  const moods = bank.length > 0 ? bankMoods(bank) : null
   // Mood follows each section's mood: its energy and the song's brightness.
   // One palette per mood is drawn for the song, so a section that returns to
   // a mood returns to its palette.
@@ -539,13 +577,17 @@ export function generateShow(
     const key = moodKey(energy, analysis.mood.valence)
     const known = moodPalettes.get(key)
     if (known) return known
-    const picked = choosePalette(energy, analysis.mood.valence)
+    const picked = moods
+      ? pickOne(energy > ENERGETIC_SECTION ? moods.energetic : moods.calm)
+      : choosePalette(energy, analysis.mood.valence)
     moodPalettes.set(key, picked)
     return picked
   }
-  // Cycle steps through every palette in order, one per section, from a random start.
-  let cycleAt = opts.paletteMode === 'cycle' ? Math.floor(Math.random() * CYCLE_PALETTES.length) : 0
-  const nextCyclePalette = () => CYCLE_PALETTES[cycleAt++ % CYCLE_PALETTES.length]
+  // Cycle steps through the palettes in order, one per section: the bank's
+  // from its first, the built-in list from a random start.
+  const cycle = bank.length > 0 ? bank : CYCLE_PALETTES
+  let cycleAt = opts.paletteMode === 'cycle' && bank.length === 0 ? Math.floor(Math.random() * cycle.length) : 0
+  const nextCyclePalette = () => cycle[cycleAt++ % cycle.length]
 
   const baseSpeed = speedFromBpm(analysis.beats.bpm)
 

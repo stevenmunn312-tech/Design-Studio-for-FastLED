@@ -43,7 +43,7 @@ import type { ShowUploadFile } from './backendClient'
 import { stereoVuEmitsFromGraph } from '../codegen/audio/stereoVuMeterCpp'
 import { selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { boardSupportsTelemetry } from '../codegen/deviceTelemetryCpp'
-import { wiredPatternCollection, wiredTransitionStyles } from '../state/patterns/patternCollectionWiring'
+import { wiredPatternCollection, wiredShowPalettes, wiredTransitionStyles } from '../state/patterns/patternCollectionWiring'
 import { showFreshnessIssues, type ShowFreshnessIssue } from '../state/player/showFreshness'
 import { musicPlayerSource, resolveBuildMode } from '../state/upload/buildMode'
 import { bluetoothDeviceName } from '../state/player/bluetoothSink'
@@ -208,7 +208,10 @@ export function buildShowPlayer(
     // The palettes a SET_PALETTE can name: the shows', or a generated show's.
     paletteNames: opts.genericPlayer ? [] : opts.shows?.length
       ? showPaletteNames(opts.shows)
-      : generatedShowPaletteNames(performanceOptionsFromProperties(pgProps)),
+      : generatedShowPaletteNames({
+        ...performanceOptionsFromProperties(pgProps),
+        palettes: selectedEngine ? wiredShowPalettes(nodes, edges, selectedEngine.id)?.palettes ?? [] : [],
+      }),
     psramAllowed: opts.psramAllowed,
     controlGraph,
     customDisplayAssets: opts.customDisplayAssets,

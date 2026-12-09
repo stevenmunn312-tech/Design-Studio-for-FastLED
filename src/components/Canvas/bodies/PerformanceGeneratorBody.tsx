@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMusicStore } from '../../../state/player/musicStore'
 import { useGraphStore, useNodeProperties, getGroupRegistry, rootGraphNodes, rootGraphEdges } from '../../../state/graphStore'
-import { wiredPatternCollection } from '../../../state/patterns/patternCollectionWiring'
+import { wiredPatternCollection, wiredShowPalettes, wiredTransitionStyles } from '../../../state/patterns/patternCollectionWiring'
 import { resolveShowTarget } from '../../../state/player/showTarget'
 import { useShowPlayback } from '../../../state/player/showPlayback'
 import { usePlayerTransport } from '../../../state/player/playerTransport'
@@ -33,10 +33,13 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
   const properties = useNodeProperties(nodeId)
   const options = useMemo(() => performanceOptionsFromProperties(properties), [properties])
   // Everything `regenerateShow` reads: this node's controls, plus the pattern
-  // vocabulary and transition pool it resolves live from the graph.
+  // vocabulary, transition pool and palettes it resolves live from the graph.
   const wiredVocabulary = useGraphStore((s) => {
-    const profiles = wiredPatternCollection(rootGraphNodes(s), rootGraphEdges(s))
-    return JSON.stringify([profiles.ids, profiles.sectionTags, profiles.weights, profiles.energyTags])
+    const nodes = rootGraphNodes(s)
+    const edges = rootGraphEdges(s)
+    const profiles = wiredPatternCollection(nodes, edges)
+    return JSON.stringify([profiles.ids, profiles.sectionTags, profiles.weights, profiles.energyTags,
+      wiredTransitionStyles(nodes, edges, nodeId), wiredShowPalettes(nodes, edges, nodeId)?.palettes ?? []])
   })
   const regenerateKey = `${JSON.stringify(options)}|${wiredVocabulary}`
   const useGroupInputs = !!properties.useGroupInputs

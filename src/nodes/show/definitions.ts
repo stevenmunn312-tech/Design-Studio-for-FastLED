@@ -314,6 +314,11 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
       // the Music Library's store, with no wire.
       { id: 'patternset', label: 'Patterns', dataType: 'patternset' },
       { id: 'transitions', label: 'Transitions', dataType: 'transitionset' },
+      // The palettes Mood and Cycle choose from: a Palette Bank's list, or a
+      // Palette Selector's one. A show file names its palettes, so only these
+      // can feed it; a palette built from colours has no name to write
+      // (`wiredShowPalettes`, and Graph Health says so).
+      { id: 'palettes', label: 'Palettes', dataType: 'palette' },
       // Last, because it is the only input that is not part of authoring the
       // show. The SD performance player holds the track and the lamp exactly
       // as the SD music player does, so the same bundle drives its transport,

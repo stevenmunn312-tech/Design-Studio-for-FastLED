@@ -5,7 +5,7 @@ import { alignSectionsToMusic, songGrid } from '../../audio/songStructure'
 import type { PerformanceOptions } from '../../codegen/performanceGenerator'
 import { useGraphStore, rootGraphEdges, rootGraphNodes, type StudioNode } from '../graphStore'
 import { useUiStore } from '../uiStore'
-import { wiredPatternCollection, wiredTransitionStyles } from '../patterns/patternCollectionWiring'
+import { wiredPatternCollection, wiredShowPalettes, wiredTransitionStyles } from '../patterns/patternCollectionWiring'
 import {
   effectiveLocks, locksAfterEdit, normalizeLocks, regenerateKeepingLocks, type ShowLock,
 } from './showLocks'
@@ -39,14 +39,19 @@ function performanceGenerator(): StudioNode | undefined {
 }
 
 /**
- * The options a show is generated with: the Performance Generator's own, read
- * when the show is made, so a song analysed after a reload or after the knobs
- * moved mid-queue still gets what the user chose. `fallback` (a caller's
- * options) serves a library with no generator.
+ * The options a show is generated with: the Performance Generator's own and
+ * the palettes wired into it, read when the show is made, so a song analysed
+ * after a reload or after the knobs moved mid-queue still gets what the user
+ * chose. `fallback` (a caller's options) serves a library with no generator.
  */
 function generationOptions(fallback: Partial<PerformanceOptions>): Partial<PerformanceOptions> {
   const generator = performanceGenerator()
-  return generator ? performanceOptionsFromProperties(generator.data.properties ?? {}) : fallback
+  if (!generator) return fallback
+  const state = useGraphStore.getState()
+  return {
+    ...performanceOptionsFromProperties(generator.data.properties ?? {}),
+    palettes: wiredShowPalettes(rootGraphNodes(state), rootGraphEdges(state), generator.id)?.palettes ?? [],
+  }
 }
 
 /**

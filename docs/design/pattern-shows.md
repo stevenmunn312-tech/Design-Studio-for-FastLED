@@ -288,6 +288,22 @@ the section's type; with no match the whole set is eligible, so a section always
 renders. Weights, energy tags and the full pick rule are under
 [Show sequencing](#show-sequencing).
 
+### Palettes
+
+Palette Mode chooses a palette per section (`performanceGenerator.ts`). Mood keys each
+section on its energy (above 0.55 is energetic) and the song's valence, and draws one
+palette per mood for the song, so a returning mood returns to its palette. Cycle steps
+through the palettes in order, one per section. Fixed keeps `fixedPalette`.
+
+The `palettes` input replaces the built-in sets for Mood and Cycle. A show file names
+its palettes, so `wiredShowPalettes` (`patternCollectionWiring.ts`) reads only a Palette
+Bank (its ticked presets, in order) or a Palette Selector (its one). A palette built
+from colours offers no names, and Graph Health warns. With a bank, Cycle starts at its
+first palette; Mood ranks it by `paletteVividness` (mean stop chroma) and gives calm
+sections the quieter half and energetic ones the vivid half. Generation, the body's
+regenerate trigger and upload's `paletteNames` all read the same resolver, so the
+firmware compiles only the palettes the bank holds.
+
 ### Group-input roles ("Use Group Inputs")
 
 `useGroupInputs` (default on) lets the generator modulate a pattern through exposed

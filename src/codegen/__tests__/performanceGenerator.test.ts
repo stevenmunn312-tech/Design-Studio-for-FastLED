@@ -547,6 +547,31 @@ describe('generateShow — extra transitions from a wired TransitionPool', () =>
     it('Fixed keeps its palette for every section', () => {
       expect(palettes('fixed', 'lava')).toEqual(['lava', 'lava', 'lava', 'lava'])
     })
+
+    const banked = (mode: 'mood' | 'cycle' | 'fixed', bank: string[]) => generateShow(moods, { paletteMode: mode, fixedPalette: 'ice', palettes: bank })
+      .events.filter((event) => event.cmd === 'SET_PALETTE').map((event) => String(event.params.name))
+
+    it('Cycle steps through a wired bank in its own order, from its first', () => {
+      expect(banked('cycle', ['lava', 'opal', 'party'])).toEqual(['lava', 'opal', 'party', 'lava'])
+    })
+
+    it('Mood gives calm sections the bank’s quieter half and lively ones its vivid half', () => {
+      for (let run = 0; run < 10; run++) {
+        const [calm, lively, calmAgain, livelyAgain] = banked('mood', ['party', 'ocean', 'lava', 'forest'])
+        expect(['forest', 'ocean']).toContain(calm)
+        expect(['lava', 'party']).toContain(lively)
+        expect(calmAgain).toBe(calm)
+        expect(livelyAgain).toBe(lively)
+      }
+      expect(banked('mood', ['noir'])).toEqual(['noir', 'noir', 'noir', 'noir'])
+    })
+
+    it('Fixed ignores the bank, and an empty or unknown bank uses the built-ins', () => {
+      expect(banked('fixed', ['party'])).toEqual(['ice', 'ice', 'ice', 'ice'])
+      expect(generatedShowPaletteNames({ paletteMode: 'cycle', palettes: ['lava', 'nope', 'lava'] })).toEqual(['lava'])
+      expect(generatedShowPaletteNames({ paletteMode: 'mood', palettes: [] })).toContain('rainbow')
+      expect(banked('cycle', ['nope'])).toHaveLength(4)
+    })
   })
 
   it('names the patterns, palettes and transitions a show can reach', () => {
