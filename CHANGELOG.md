@@ -40,6 +40,11 @@ share link, migrating it where a shape has changed.
   writes only the project that changed. The first launch moves what you have
   across and keeps the old copy until the move has succeeded. A browser with
   no IndexedDB carries on as before.
+- An Uno, Nano, Mega, Leonardo, Micro or Nano Every project with an I2C part
+  (or anything else that uses Wire, SPI or EEPROM) builds with the
+  default build engine. fbuild could not find those libraries and stopped on
+  "Wire.h: No such file or directory"; such a sketch now builds with
+  arduino-cli, and the log says so.
 - Closing the app seconds after an edit no longer risks that edit. The
   desktop window waits for the save to land before it goes (it looks closed
   at once). A browser tab asks before leaving only in the rare case that the

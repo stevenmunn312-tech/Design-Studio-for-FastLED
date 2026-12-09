@@ -298,7 +298,8 @@ def _engine_for_board(fqbn: str, ino: str = "") -> str:
     With fbuild the default engine they would all stop on "no fbuild board
     mapping", so they build with arduino-cli where it is installed. The
     Bluetooth Music Player is the one sketch fbuild cannot build on any board:
-    its libraries are vendored for arduino-cli only."""
+    its libraries are vendored for arduino-cli only. On the AVR boards fbuild
+    cannot build a sketch that uses a library the core carries."""
     return "arduino-cli" if _engine_switch_note(fqbn, ino) else _active_engine()
 
 
@@ -310,9 +311,24 @@ def _engine_switch_note(fqbn: str, ino: str = "") -> str:
         return ""
     if _BLUETOOTH_A2DP_INCLUDE in ino:
         return "  [engine] the Bluetooth Music Player builds with arduino-cli only: building with arduino-cli.\n"
-    if ":".join(fqbn.split(":")[:3]) not in _PIO_BOARDS:
+    board = _PIO_BOARDS.get(":".join(fqbn.split(":")[:3]))
+    if board is None:
         return f"  [engine] fbuild has no environment for {fqbn}: building with arduino-cli.\n"
+    core_library = _AVR_CORE_LIBRARY_INCLUDE.search(ino) if board["platform"] in _AVR_PLATFORMS else None
+    if core_library:
+        return (f"  [engine] fbuild cannot find {core_library.group(1)}.h on this board: "
+                "building with arduino-cli.\n")
     return ""
+
+
+# The libraries the AVR and megaAVR cores carry in their own `libraries`
+# folder. fbuild 2.5.56 downloads them with the framework and leaves them off
+# the include path, so `#include <Wire.h>` stops on "No such file or
+# directory" (seen 2026-12-09 on uno and nona4809; the Renesas and ESP cores
+# are fine). Every I2C part on an Uno met it.
+_AVR_PLATFORMS = ("atmelavr", "atmelmegaavr")
+_AVR_CORE_LIBRARY_INCLUDE = re.compile(
+    r'^[ \t]*#[ \t]*include[ \t]*[<"](Wire|SPI|EEPROM|SoftwareSerial|HID)\.h[>"]', re.MULTILINE)
 
 
 # ── fbuild project scaffold ───────────────────────────────────────────────────

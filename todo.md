@@ -427,8 +427,13 @@ are S, M or L. Sections run from most to least harmful.
   the weight times only the code's own work, reported by the sandbox worker,
   not the message round trip. Done; a light Code pattern now takes about
   2 s to weigh, since each frame still waits for the worker; kept as it is
-  (decided 2026-12-08). Compile legs, for the next full run: `review-gaps/blur-*`,
-  `seeded-*`, `mirror-radial-column`.
+  (decided 2026-12-08). Compile legs: built in the full GitHub run of
+  2026-12-09 (`review-gaps/blur-*`, `seeded-*`, `mirror-radial-column`,
+  `formula-beat-*`). All passed but `seeded-uno`, whose three nodes needed
+  4.4 KB of an Uno's 2 KB; cut to two nodes it builds on both engines
+  (1,680 B). The same run found fbuild cannot see an AVR core's own libraries
+  (`Wire.h` on `debug-probes/i2c-scan-channel-uno`): those sketches now build
+  with arduino-cli. Still open: report it to fbuild (draft for Steve first).
 
 **K. Build Diagram, Hardware workbench and deploy UI**
 

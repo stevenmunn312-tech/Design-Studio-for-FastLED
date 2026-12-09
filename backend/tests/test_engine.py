@@ -1398,6 +1398,24 @@ def test_a_board_fbuild_does_not_declare_builds_with_arduino_cli(monkeypatch):
     monkeypatch.setattr(toolchain, "_ARDUINO_CLI", None)
     assert toolchain._engine_for_board("esp32:esp32:nodemcu-32s") == "fbuild"
     monkeypatch.setattr(toolchain, "_ARDUINO_CLI", "arduino-cli")
+
+
+def test_an_avr_sketch_that_uses_a_core_library_builds_with_arduino_cli(monkeypatch):
+    monkeypatch.setattr(toolchain, "_load_config", lambda: {})
+    monkeypatch.setattr(toolchain, "_FBUILD_BIN", "fbuild")
+    monkeypatch.setattr(toolchain, "_ARDUINO_CLI", "arduino-cli")
+    plain = "#include <FastLED.h>\nvoid setup(){}\nvoid loop(){}\n"
+    wire = "#include <FastLED.h>\n  #include <Wire.h>\nvoid setup(){}\n"
+    assert toolchain._engine_for_board("arduino:avr:uno", plain) == "fbuild"
+    for fqbn in ("arduino:avr:uno", "arduino:avr:mega:cpu=atmega2560", "arduino:megaavr:nona4809"):
+        assert toolchain._engine_for_board(fqbn, wire) == "arduino-cli"
+    assert "cannot find Wire.h" in toolchain._engine_switch_note("arduino:avr:uno", wire)
+    for header in ("SPI", "EEPROM", "SoftwareSerial", "HID"):
+        assert toolchain._engine_for_board("arduino:avr:uno", f'#include "{header}.h"\n') == "arduino-cli"
+    # Only those cores: the others find their libraries, and a mention is not an include.
+    assert toolchain._engine_for_board("arduino:renesas_uno:unor4wifi", wire) == "fbuild"
+    assert toolchain._engine_for_board("esp32:esp32:esp32s3", wire) == "fbuild"
+    assert toolchain._engine_for_board("arduino:avr:uno", "// #include <Wire.h>\n" + plain) == "fbuild"
     monkeypatch.setattr(toolchain, "_load_config", lambda: {"engine": "arduino-cli"})
     assert toolchain._engine_for_board("esp32:esp32:esp32s3") == "arduino-cli"
 

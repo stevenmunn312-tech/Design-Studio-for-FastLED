@@ -47,7 +47,11 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   cancelled or the stream dropped mid-phase.
 - **Engine choice per build.** `_engine_for_board` moves a build off fbuild when fbuild has no
   environment for the board (`_PIO_BOARDS`) and for the Bluetooth Music Player, which builds with
-  arduino-cli only. fbuild refuses these only when arduino-cli is not installed.
+  arduino-cli only. fbuild refuses these only when arduino-cli is not installed. A third case: on
+  the AVR and megaAVR boards fbuild 2.5.56 leaves the core's own libraries (Wire, SPI, EEPROM,
+  SoftwareSerial, HID) off the include path, so a sketch that includes one builds with arduino-cli
+  (`_AVR_CORE_LIBRARY_INCLUDE`). Remove it, and the `ARDUINO_CLI_ONLY_LEGS` entry in
+  `compile-matrix.py`, once fbuild finds them.
 - **Retry reuses a compiled build.** The IR learn Retry sends `reuseCompiled` after the helper
   reports `[compiled] firmware ready`. `_compiled_uploads` tracks the source and board settings for
   each Arduino sketch directory and the shared fbuild workspace; every fresh compile invalidates that

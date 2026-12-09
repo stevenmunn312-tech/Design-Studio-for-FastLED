@@ -460,6 +460,7 @@ ARDUINO_CLI_ONLY_FAMILIES: dict[str, str] = {}
 # Single legs fbuild cannot build, with why.
 ARDUINO_CLI_ONLY_LEGS: dict[str, str] = {
     "review-gaps/player-bluetooth@esp32": "the Bluetooth player's libraries are vendored for arduino-cli only",
+    "debug-probes/i2c-scan-channel-uno@uno": "fbuild cannot find an AVR core's own libraries (Wire.h); the helper builds these with arduino-cli",
 }
 
 

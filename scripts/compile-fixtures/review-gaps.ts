@@ -349,7 +349,9 @@ function seeded(name: string, fqbn: string, profileId: string, pins: number[], t
 }
 seeded('seeded-esp32', CLASSIC, 'esp32-generic-devkit-38pin', [4, 13, 14, 16, 17, 18, 19, 21, 22],
   ['Particles', 'FlowField', 'NetworkRipple', 'StringParticles', 'Starfield', 'Boids', 'GameOfLife', 'Automaton', 'DigitalRain'])
-seeded('seeded-uno', UNO, 'arduino-uno-r3-dip', [3, 5, 6], ['Particles', 'Starfield', 'DigitalRain'])
+// Two nodes, not three: Particles' six float arrays took the sketch to 4.4 KB
+// of an Uno's 2 KB of RAM.
+seeded('seeded-uno', UNO, 'arduino-uno-r3-dip', [3, 5], ['Starfield', 'DigitalRain'])
 
 // A formula's beat and trig shims: `_fbeatsin8/16` hold FastLED's beatsin on
 // the formula's clock, in integer types an AVR's 16-bit int could get wrong.
