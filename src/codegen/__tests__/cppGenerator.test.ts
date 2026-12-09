@@ -118,8 +118,10 @@ describe('generateCpp', () => {
     expect(cpp).toContain('CRGB leds_out_b[64];')
     expect(cpp).toContain('FastLED.addLeds<WS2812B, DATA_PIN_out_a, GRB>(leds_out_a, 64)')
     expect(cpp).toContain('FastLED.addLeds<APA102, DATA_PIN_out_b, CLOCK_PIN_out_b, BGR>(leds_out_b, 64)')
-    expect(cpp).toContain('_c.nscale8_video(64)')
-    expect(cpp).not.toContain('_c.nscale8_video(180)')
+    // The Board's level is FastLED's master, not a per-pixel scale or an output's own.
+    expect(cpp).toContain('FastLED.setBrightness(64);')
+    expect(cpp).not.toContain('FastLED.setBrightness(180);')
+    expect(cpp).not.toContain('_c.nscale8_video(')
     expect(cpp).toContain('int _sx = (2 + _x) % WIDTH, _sy = (1 + _y) % HEIGHT;')
     expect(cpp.match(/^ {2}FastLED\.show\(\);/gm)).toHaveLength(1)
   })
@@ -257,7 +259,8 @@ describe('generateCpp', () => {
     expect(cpp).toContain('CRGB leds_ring[12];')
     expect(cpp).toContain('CRGB leds_panel[64];')
     expect(cpp).toContain('const uint16_t _ringmap_ring[12] PROGMEM = {')
-    expect(cpp).toContain('CRGB _c = buf_sc[pgm_read_word(&_ringmap_ring[_i])]; _c.nscale8_video(90);')
+    expect(cpp).toContain('leds_ring[_i] = buf_sc[pgm_read_word(&_ringmap_ring[_i])];')
+    expect(cpp).toContain('FastLED.setBrightness(90);')
   })
 
   it('bakes a corkscrew authoring map and drives the physical chain through it', () => {
@@ -292,7 +295,8 @@ describe('generateCpp', () => {
     )
     expect(cpp).toContain('CRGB leds_corkscrew[60];')
     expect(cpp).toContain('const uint16_t _corkscrewmap_corkscrew[60] PROGMEM = {')
-    expect(cpp).toContain('CRGB _c = buf_sc[pgm_read_word(&_corkscrewmap_corkscrew[_i])]; _c.nscale8_video(90);')
+    expect(cpp).toContain('leds_corkscrew[_i] = buf_sc[pgm_read_word(&_corkscrewmap_corkscrew[_i])];')
+    expect(cpp).toContain('FastLED.setBrightness(90);')
   })
 
   it('treats the HUB75 form as a scan panel whatever chipset string it carries', () => {

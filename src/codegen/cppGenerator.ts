@@ -843,12 +843,8 @@ export function generateCpp(
       const p = props(node)
       return {
         id: safeId(node.id),
-        // Several LED outputs pre-scale each route and leave FastLED's shared
-        // master at 255. Fold the Board ceiling into the fixture's own scale,
-        // as the show sketch does, so it stays fixture x Board.
-        properties: multipleOutputs
-          ? { ...p, brightness: (Number(p.brightness ?? 0.65) || 0) * controller.brightness / 255 }
-          : p,
+        // The fixture's own scale; FastLED's master applies the Board's level.
+        properties: p,
         ...stereoVuPins(p),
         activeExpr: p.enabled === false ? 'false' : emitEngine ? '(bool)_audioProcessor' : 'true',
         leftExpr: '_audioLeftLevel',
@@ -1845,7 +1841,9 @@ export function generateCpp(
         controllerName: `controller_${route.safeId}`,
       }))
     }
-    lines.push(`  FastLED.setBrightness(255);  // controller brightness is applied while routing pixels`)
+    // One Board level for every strip, applied by FastLED at show time as a
+    // single output's is, so its temporal dithering has a scale to work on.
+    lines.push(`  FastLED.setBrightness(${controller.brightness});`)
   } else if (isHub75) {
     lines.push(...hub75SetupCpp(hub75Hw!))
   } else if (outputNode) {

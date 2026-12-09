@@ -1137,16 +1137,7 @@ export function generateShowSketch(
     left: audio ? '_audioLeftLevel' : '0.0f',
     right: audio ? '_audioRightLevel' : '0.0f',
     beat: audio ? '_audioBeat' : 'false',
-  }).map((meter) => multiOutput ? {
-    ...meter,
-    properties: {
-      ...meter.properties,
-      // Multi-output shows pre-scale each route and leave FastLED's shared
-      // master at 255. Fold the Board ceiling into this fixture's own scale so
-      // its brightness order remains fixture × Board, as in a single route.
-      brightness: (Number(meter.properties.brightness ?? 0.65) || 0) * controller.brightness / 255,
-    },
-  } : meter)
+  })
   // What the meters' modes and policies reach, shared by their one renderer.
   const vuNeeds = stereoVuNeeds(stereoVuMeters)
   const renderers = buildPatternRenderers(info.patternIds, groups, [], !!audio, !!audio, info.entry)
@@ -1496,7 +1487,8 @@ export function generateShowSketch(
         controllerName: `controller_${route.safeId}`,
       })) L.push(s)
     }
-    L.push('  FastLED.setBrightness(255);  // controller brightness is applied while routing pixels')
+    // The Board's level, applied by FastLED at show time (see cppGenerator).
+    L.push(`  FastLED.setBrightness(${controller.brightness});`)
   } else if (isHub75) {
     for (const s of hub75SetupCpp(hub75Hw!)) L.push(s)
   } else {
@@ -1824,7 +1816,7 @@ export function generateShowSketch(
     for (const route of routes) {
       const dest = `leds_${route.safeId}`
       const index = route.xyTable ? `XY_${route.safeId}(_x, _y)` : `_y * ${route.width} + _x`
-      const post = `${ledOutputGammaPixelCpp(outputGamma(route.id))}_c.nscale8_video(${route.hardware.brightness});`
+      const post = ledOutputGammaPixelCpp(outputGamma(route.id))
       if (route.shape) {
         L.push(...shapeCopyCpp(route.shape, {
           src: 'leds', leds: dest, table: shapeTableName(route.shape.kind, `_${route.safeId}`), count: String(route.shape.ledCount),

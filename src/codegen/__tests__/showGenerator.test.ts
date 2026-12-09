@@ -319,8 +319,9 @@ describe('showGenerator', () => {
     expect(cpp).toContain('CRGB leds_out_b[64];')
     expect(cpp).toContain('FastLED.addLeds<WS2812B, DATA_PIN_out_a, GRB>(leds_out_a, 64)')
     expect(cpp).toContain('FastLED.addLeds<APA102, DATA_PIN_out_b, CLOCK_PIN_out_b, BGR>(leds_out_b, 64)')
-    expect(cpp).toContain('_c.nscale8_video(80)')
-    expect(cpp).not.toContain('_c.nscale8_video(160)')
+    expect(cpp).toContain('FastLED.setBrightness(80);')
+    expect(cpp).not.toContain('FastLED.setBrightness(160);')
+    expect(cpp).not.toContain('_c.nscale8_video(')
     expect(cpp.match(/^ {2}FastLED\.show\(\);/gm)).toHaveLength(1)
   })
 
@@ -1234,8 +1235,8 @@ describe('show sketch output geometry', () => {
     expect(cpp).toContain('#define WIDTH    16')
     expect(cpp).toContain('CRGB leds_ring[12];')
     expect(cpp).toContain('const uint16_t _ringmap_ring[12] PROGMEM = {')
-    expect(cpp).toContain('CRGB _c = leds[pgm_read_word(&_ringmap_ring[_i])]; _c.nscale8_video(90);')
-    expect(cpp).toContain('leds_ring[_i] = _c;')
+    expect(cpp).toContain('leds_ring[_i] = leds[pgm_read_word(&_ringmap_ring[_i])];')
+    expect(cpp).toContain('FastLED.setBrightness(90);')
   })
 })
 

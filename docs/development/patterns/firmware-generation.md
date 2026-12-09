@@ -269,9 +269,13 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   `_paceFrame(periodUs)` line that `isLoopPacing` recognises (the telemetry report goes before it;
   the show builder's pattern extraction skips it). `withLoopPacing(source)`, the last step of each
   generator, adds the function above `loop()` from the finished text. It only sleeps, never re-sends:
-  FastLED 3.10.9's `show()` sets each controller's dither to 0 while its measured refresh rate is
-  under 100 Hz, the rate starts at 0, and nothing turns dithering back on, so a refresh sent to
-  dither re-sent identical bytes. The same rule retired the LED output's `dither` switch: no
+  FastLED 3.10.9's `show()` clears each controller's dither for the frame while its measured
+  refresh rate is under 100 Hz (`endShowLeds` restores it after), so below that a refresh sent to
+  dither re-sent identical bytes. Dithering does act at a Frame rate of 100 or more on a board
+  that keeps up, except on AVR, RGBW, WS2816 and the HD chipsets, where FastLED disables it. It
+  needs a master brightness below 255 to work on, so every sketch, several LED outputs included,
+  hands the Board's level to `FastLED.setBrightness` and never bakes it into pixels; an output's
+  own live level is still a per-pixel `nscale8_video`. The same rule retired the LED output's `dither` switch: no
   generator emits `setDither`, and the key stays in v1 saves as an internal property (it still
   feeds the hardware report's configuration key, so existing keys hold). A frame late by more
   than a period restarts the schedule

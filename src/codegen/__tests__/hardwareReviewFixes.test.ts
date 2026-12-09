@@ -102,8 +102,9 @@ describe('faults found by the 2026-11-26 firmware review', () => {
     expect(blankStereoVuState(stereoVuSettings(properties, 'side-vu:audio')).shuffleOrder).not.toEqual(table)
   })
 
-  // Several LED outputs leave FastLED's master at 255 and scale each route
-  // themselves. The rails are not a route, so they ran at twice the Board's level.
+  // Several LED outputs once left FastLED's master at 255 and scaled each
+  // route themselves; the rails are not a route, so they ran above the Board's
+  // level. The master now carries the Board's level for routes and rails alike.
   it('holds Stereo VU rails to the Board brightness beside a second LED output', () => {
     const nodes = [
       node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin', brightness: 128 }),
@@ -117,11 +118,10 @@ describe('faults found by the 2026-11-26 firmware review', () => {
     const config = (cpp: string) => /const StereoVuConfig _vuConfig_vu = \{[^;]*\};/.exec(cpp)?.[0] ?? ''
     const two = generateCpp(nodes, edges)
     const one = generateCpp(nodes.filter((entry) => entry.id !== 'b'), edges.filter((entry) => entry.target !== 'b'))
-    expect(two).toContain('FastLED.setBrightness(255);')
+    expect(two).toContain('FastLED.setBrightness(128);')
     expect(one).toContain('FastLED.setBrightness(128);')
-    // One output: the fixture's own 0.5 and FastLED applies the Board. Two: 0.5 x 128 / 255.
+    // Either way the fixture keeps its own 0.5 and FastLED applies the Board.
     expect(config(one)).not.toEqual('')
-    expect(config(two)).not.toEqual(config(one))
-    expect(config(two)).toMatch(/0\.25\d*f/)
+    expect(config(two)).toEqual(config(one))
   })
 })

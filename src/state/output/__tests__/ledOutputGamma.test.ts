@@ -186,13 +186,14 @@ describe('the sketches', () => {
     expect(ledOutputGammaPixelCpp(null)).toBe('')
   })
 
-  // With several outputs the blit scales each pixel by the Board's level
-  // itself, so the curve has to go in there, ahead of that scale.
+  // With several outputs the curve goes in the blit, ahead of the Board's
+  // level, which FastLED applies at show time.
   it('curves each pixel ahead of the Board level when there are several outputs', () => {
     const cpp = generateCpp([
       ramp, output({ outputGamma: 2.2 }), output({ dataPin: 6 }, 'out2'),
     ], [edge('e1', 'ramp', 'frame', 'out', 'frame'), edge('e2', 'ramp', 'frame', 'out2', 'frame')])
-    expect(cpp).toContain('_c.b = pgm_read_byte(&_outGamma_220[_c.b]); _c.nscale8_video(')
+    expect(cpp).toContain('_c.b = pgm_read_byte(&_outGamma_220[_c.b]);')
+    expect(cpp).not.toContain('_c.nscale8_video(')
     expect(cpp.split('_c.b = pgm_read_byte(&_outGamma_220[_c.b]);').length - 1).toBe(1)
     expect(cpp.split('const uint8_t _outGamma_220[256]').length - 1).toBe(1)
     expect(cpp).not.toContain('{  // LED output gamma')
@@ -217,7 +218,8 @@ describe('the sketches', () => {
     expect(cpp).toContain('const uint8_t _outGamma_250[256] PROGMEM = {')
     expect(cpp.indexOf('_gp.r = pgm_read_byte(&_outGamma_250[_gp.r]);')).toBeLessThan(cpp.indexOf('nscale8_video(_outLevel_out)'))
     const multi = show([output({ outputGamma: 2.5 }), output({ dataPin: 6 }, 'out2')])
-    expect(multi).toContain('_c.b = pgm_read_byte(&_outGamma_250[_c.b]); _c.nscale8_video(')
+    expect(multi).toContain('_c.b = pgm_read_byte(&_outGamma_250[_c.b]);')
+    expect(multi).not.toContain('_c.nscale8_video(')
   })
 
   describe('the SD player', () => {

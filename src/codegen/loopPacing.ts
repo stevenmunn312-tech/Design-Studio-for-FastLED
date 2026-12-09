@@ -49,12 +49,14 @@ const PACE_HELPER_SIGNATURE = 'void _paceFrame(uint32_t periodUs) {'
  * The pacing function: one sleep until the frame's deadline.
  *
  * It sends nothing while it waits. Re-sending the frame in the wait was for
- * FastLED's temporal dithering, which cannot act in the pinned FastLED
- * 3.10.9: `CFastLED::show` sets every controller's dither to 0 whenever its
- * measured refresh rate is under `FL_DITHER_ENABLE_MIN_REFRESH_HZ` (100), the
- * rate starts at 0, so the first show turns dithering off, and nothing turns
- * it back on. The refreshes only re-sent identical bytes, cost the send time
- * and power, and on boards that send with interrupts off blocked them.
+ * FastLED's temporal dithering, which does not act at the frame rates a
+ * paced sketch reaches by re-sending: in the pinned FastLED 3.10.9
+ * `CFastLED::show` clears each controller's dither for the frame whenever its
+ * measured refresh rate is under `FL_DITHER_ENABLE_MIN_REFRESH_HZ` (100), and
+ * `endShowLeds` restores it afterwards. So dithering acts only on a sketch
+ * whose Frame rate is 100 or more and whose board keeps up; below that the
+ * refreshes only re-sent identical bytes, cost the send time and power, and
+ * on boards that send with interrupts off blocked them.
  *
  * A frame that overruns by more than a whole period restarts the schedule
  * from now rather than sending a burst to catch up; a smaller overrun is

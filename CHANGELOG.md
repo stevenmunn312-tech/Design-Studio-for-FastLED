@@ -51,6 +51,14 @@ share link, migrating it where a shape has changed.
   follow the board's integer arithmetic exactly, and a cast inside a cast
   (`(uint32_t)((uint32_t)a * b)`) no longer stops the preview. The sketch sent
   to the board is unchanged.
+- A sketch with several LED outputs now hands the Board's brightness to FastLED
+  (`FastLED.setBrightness`), as a single-output sketch always has, in place of
+  scaling every pixel itself. FastLED's temporal dithering then has a level to
+  work on, which smooths dim colours when the Frame rate is 100 or more and the
+  board keeps up. FastLED does not dither on AVR boards, RGBW strips, WS2816 or
+  the HD chipsets. The very dimmest pixels can now go dark where the old scaling
+  kept them faintly lit. A Stereo VU Meter's rails follow the Board's level the
+  same way. Not yet checked on real LEDs.
 - A Performance Generator's show now plays down its Show wire, as Music Player
   and Pattern Slideshow frames do. The generator node and the LED output node
   show it in their previews, and frame nodes between them (Brightness, Blur,

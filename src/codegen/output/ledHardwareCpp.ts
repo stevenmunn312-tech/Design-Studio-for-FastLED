@@ -175,8 +175,8 @@ export function rgbwWhiteOnlyCpp(): string[] {
 /** setup() lines initialising the strip: addLeds (SPI chipsets get the clock
  *  pin and any non-default data rate, SK6812-RGBW gets `.setRgbw()` in its
  *  RGBW mode),
- *  brightness, correction. Dithering is left to FastLED, which turns it off
- *  for good at the first show (docs/development/patterns/firmware-generation.md).
+ *  brightness, correction. Dithering is left to FastLED, which applies it only
+ *  at a measured 100 Hz or more (docs/development/patterns/firmware-generation.md).
  *  Pass `brightness: null` to skip the setBrightness line (the music-sync
  *  player drives brightness from show events instead).
  *

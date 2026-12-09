@@ -986,8 +986,8 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     if (multipleOutputs) {
       const route = multiRoute!
       const leds = `leds_${route.safeId}`
-      // Gamma before the Board's level, which this blit applies per pixel.
-      const post = `${ledOutputGammaPixelCpp(ledOutputGammaExpr(node.data.properties))}_c.nscale8_video(${route.hardware.brightness});`
+      // Gamma here; the Board's level follows at show time (FastLED.setBrightness).
+      const post = ledOutputGammaPixelCpp(ledOutputGammaExpr(node.data.properties))
       const xy = route.xyTable ? `XY_${route.safeId}(_x, _y)` : `_y * ${route.width} + _x`
       if (!src) {
         ln(`  fill_solid(${leds}, ${route.ledTotal}, CRGB::Black);`)
