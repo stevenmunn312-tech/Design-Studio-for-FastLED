@@ -98,6 +98,11 @@ chipsets('chipsets-esp32', CLASSIC, board('esp32-generic-devkit-38pin'), [
   { chipset: 'NEOPIXEL', pin: 16 }, { chipset: 'WS2815', pin: 17 },
   { chipset: 'APA102', pin: 23, clock: 18, rate: 12 }, { chipset: 'HD108', pin: 25, clock: 26, rate: 40 },
 ])
+// The APA102 family's other parts. HD107 at its default states its rate.
+chipsets('chipsets-apa102-family-esp32', CLASSIC, board('esp32-generic-devkit-38pin'), [
+  { chipset: 'HD107', pin: 23, clock: 18 }, { chipset: 'HD107HD', pin: 25, clock: 26, rate: 40 },
+  { chipset: 'SK9822', pin: 27, clock: 14 }, { chipset: 'SK9822HD', pin: 32, clock: 33, rate: 24 },
+])
 chipsets('chipsets-uno', UNO, board('arduino-uno-r3-dip'), [
   { chipset: 'SK6812-RGBW', pin: 2 }, { chipset: 'WS2816', pin: 3 }, { chipset: 'SM16824E', pin: 4 },
   { chipset: 'APA102', pin: 11, clock: 13, rate: 24 }, { chipset: 'HD108', pin: 5, clock: 6, rate: 40 },

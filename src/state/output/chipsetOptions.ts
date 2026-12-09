@@ -13,8 +13,27 @@ export const CHIPSET_OPTIONS = [
   // FastLED's own controllers, each a literal template name. WS2814 is RGBW: its
   // controller sends four channels itself, with no `.setRgbw()` to add.
   'WS2813', 'WS2814', 'WS2818', 'UCS1903B', 'UCS2903',
-  'NEOPIXEL', 'APA102', 'APA102HD', 'WS2801', 'HD108', 'HUB75',
+  'NEOPIXEL', 'APA102', 'APA102HD', 'WS2801', 'HD108',
+  // The APA102 family's other parts: SK9822 and HD107, each with an HD
+  // (5-bit gamma) controller as APA102HD is to APA102.
+  'SK9822', 'SK9822HD', 'HD107', 'HD107HD', 'HUB75',
 ] as const
+
+/**
+ * Clocked (SPI) chipsets: each needs a clock pin beside its data pin, takes a
+ * data rate, and ignores FASTLED_OVERCLOCK. The one list every reader shares.
+ */
+export const CLOCKED_CHIPSETS: ReadonlySet<string> = new Set([
+  'APA102', 'APA102HD', 'WS2801', 'HD108', 'SK9822', 'SK9822HD', 'HD107', 'HD107HD',
+])
+
+/**
+ * The APA102 family: APA102 framing, a 5-bit per-pixel brightness field, and
+ * a clock each LED regenerates, which is why long runs lose data at high rates.
+ */
+export const APA102_FAMILY: ReadonlySet<string> = new Set([
+  'APA102', 'APA102HD', 'SK9822', 'SK9822HD', 'HD107', 'HD107HD',
+])
 
 /** The chipset whose white diode follows the output's `rgbwMode`. */
 export const RGBW_CHIPSET = 'SK6812-RGBW'

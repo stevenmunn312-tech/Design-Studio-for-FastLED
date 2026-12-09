@@ -740,6 +740,14 @@ describe('generateCpp', () => {
       expect(cpp).toContain('FastLED.addLeds<APA102, DATA_PIN, CLOCK_PIN, BGR>(leds, NUM_LEDS);')
       expect(cpp).not.toContain('DATA_RATE_MHZ')
     }
+    // SK9822 leaves its 12 MHz default to FastLED. HD107's default differs by
+    // FastLED code path, so its rate is always stated, 6 MHz unless set.
+    const sk = node('out', 'MatrixOutput', 'output', { chipset: 'SK9822HD', colorOrder: 'BGR', dataRateMhz: 12 })
+    expect(generateCpp([sk], [])).toContain('FastLED.addLeds<SK9822HD, DATA_PIN, CLOCK_PIN, BGR>(leds, NUM_LEDS);')
+    const hd107 = node('out', 'MatrixOutput', 'output', { chipset: 'HD107', colorOrder: 'BGR' })
+    expect(generateCpp([hd107], [])).toContain('FastLED.addLeds<HD107, DATA_PIN, CLOCK_PIN, BGR, DATA_RATE_MHZ(6)>(leds, NUM_LEDS);')
+    const hd107hd = node('out', 'MatrixOutput', 'output', { chipset: 'HD107HD', colorOrder: 'BGR', dataRateMhz: 40 })
+    expect(generateCpp([hd107hd], [])).toContain('FastLED.addLeds<HD107HD, DATA_PIN, CLOCK_PIN, BGR, DATA_RATE_MHZ(40)>(leds, NUM_LEDS);')
     const hd108 = node('out', 'MatrixOutput', 'output', { chipset: 'HD108', colorOrder: 'RGB', dataRateMhz: 40 })
     expect(generateCpp([hd108], [])).toContain('FastLED.addLeds<HD108, DATA_PIN, CLOCK_PIN, RGB, DATA_RATE_MHZ(40)>')
     const clockless = node('out', 'MatrixOutput', 'output', { chipset: 'WS2812B', dataRateMhz: 12 })

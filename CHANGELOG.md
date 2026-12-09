@@ -28,6 +28,12 @@ share link, migrating it where a shape has changed.
   the noise FastLED sketches draw, coloured by the palette. It is the noise
   Field Noise already drew by default, so preview and controller match to the
   byte. Existing graphs are unchanged.
+- Four more clocked LED chipsets on the LED output and the Stereo VU Meter:
+  SK9822, SK9822HD, HD107 and HD107HD, the APA102 family's other parts, each
+  with a clock pin and a data rate. SK9822 starts at FastLED's 12 MHz. HD107
+  starts at 6 MHz and goes to 40: FastLED's own HD107 default differs between
+  its code paths, so the sketch always states the rate. Experimental: none of
+  the four has been run on real LEDs.
 - More of FastLED's own example sketches preview in the Code node as pasted:
   paste the whole sketch into Global Code and put `loop();` in the loop.
   DemoReel100, Pride2015, Pacifica, Noise and Blur now run, joining Fire2012.

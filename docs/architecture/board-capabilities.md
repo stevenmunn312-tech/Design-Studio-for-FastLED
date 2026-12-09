@@ -206,15 +206,21 @@ consecutive-pin parallel PIO driver is opt-in.
 
 `CHIPSET_WIRE` gives each offered chipset's bit period, bits per LED and
 reset (clockless), or default clock and frame overhead (clocked: APA102 and
-APA102HD 6 MHz, HD108 25 MHz, WS2801 1 MHz). `chipsetSendMicros` turns that
+APA102HD 6 MHz, SK9822 and SK9822HD 12 MHz, HD107 and HD107HD 6 MHz, HD108
+25 MHz, WS2801 1 MHz). `chipsetSendMicros` turns that
 into one output's send time. 800 kHz RGB parts cost 30 µs an LED; RGBW parts
 32 bits and WS2816 48 bits an LED.
 
 A clocked chipset's LED output carries `dataRateMhz`, chosen from
 `CLOCKED_DATA_RATES_MHZ` beside `CHIPSET_WIRE`: APA102 and APA102HD 1–24 MHz
-(`apa102.h` defaults to 6 because long strips lose data at full speed), HD108
+(`apa102.h` defaults to 6 because long strips lose data at full speed), SK9822
+and SK9822HD the same list around their 12 MHz default, HD107 and HD107HD
+1–40 MHz, HD108
 6–40 MHz (the maximum `hd108.h` states), WS2801 1–25 MHz (the datasheet
-maximum). 0, or a rate the chipset does not offer, means FastLED's default;
+maximum). FastLED's own HD107 default differs by path (6 MHz through
+`addLeds<HD107>`, 40 MHz on the ESP32 channel path), so the Studio defaults
+HD107 to 6 MHz and always states its rate in the sketch (`statesDataRate`).
+0, or a rate the chipset does not offer, means the default;
 `effectiveDataRateMhz` resolves it, and a chipset change resets a rate the new
 chipset does not offer, or the old chipset's default, to 0.
 `fastledSetupCpp` emits a non-default rate as the `addLeds` template argument

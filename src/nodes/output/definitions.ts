@@ -172,7 +172,7 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       // holds lanes 2..N. Edited in the hardware panel, beside the data pin.
       dataLanes: 1,
       lanePins: [],
-      // Clock pin for SPI (clocked) chipsets — APA102/APA102HD/WS2801/HD108.
+      // Clock pin for SPI (clocked) chipsets (CLOCKED_CHIPSETS).
       // Ignored (editor disabled) for clockless chipsets.
       clockPin: 6,
       // The clocked chipsets' SPI clock in MHz, one of the chipset's

@@ -13,8 +13,8 @@ the main LED output remains an independent frame output.
 3. Choose the LED Matrix or HUB75 Panel that the rails should flank. Choose
    **Standalone** if there is no main frame.
 4. Set each rail's LED count, data pin, the chipset and colour order, and the
-   data-in end for each rail. On a clocked chipset (APA102, APA102HD, HD108,
-   WS2801) set each rail's clock pin as well.
+   data-in end for each rail. On a clocked chipset (APA102, SK9822, HD107,
+   HD108, WS2801) set each rail's clock pin as well.
 
 The two rails need not be the same length: a 40-LED left and a 32-LED right
 each fill at their own resolution from their own level, and nothing maps one

@@ -8,7 +8,7 @@ import { sdSpiPinsForBoard } from '../build/pins/sdPinDefaults'
 import { micModuleFor, micModules } from '../state/peripherals/micModules'
 import { isLinearForm, LED_OUTPUT_FORM_LABELS, outputForm, outputGridDims, type LedOutputForm } from '../state/output/ledOutputForm'
 import { renderScaleHalf, wantsSupersample } from '../state/output/renderScale'
-import { DEFAULT_RGBW_MODE, RGBW_CHIPSET, RGBW_MODE_LABELS, type RgbwMode } from '../state/output/chipsetOptions'
+import { CLOCKED_CHIPSETS, DEFAULT_RGBW_MODE, RGBW_CHIPSET, RGBW_MODE_LABELS, type RgbwMode } from '../state/output/chipsetOptions'
 import { partById, partOrigin } from '../build/parts/partCatalogue'
 import { collectSavedParts } from '../build/parts/signedParts'
 import { PWM_STRIPS_PROPERTY } from '../state/peripherals/pwmLedLoad'
@@ -134,7 +134,6 @@ const ACTION_LABELS: Record<HardwareValidationAction, string> = {
   'sd-show': 'Music-synced SD show',
 }
 
-const CLOCKED_CHIPSETS = new Set(['APA102', 'APA102HD', 'WS2801', 'HD108'])
 
 // User-Agent Client Hints: not yet in TS's bundled DOM lib, so declared locally.
 interface UAHighEntropyValues {

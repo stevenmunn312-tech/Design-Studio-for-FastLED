@@ -67,7 +67,7 @@ means a part manifest and importer render, publishable without an app release.
 
 | Hardware | Work | Why |
 | --- | --- | --- |
-| APA102 / SK9822 5 V strips, 60 and 144 LEDs/m | Data only, once a stamped product shows a clock pin through the Build Diagram | The second FastLED family. `APA102` is in `CHIPSET_OPTIONS` and `ledHardwareCpp.ts` emits the clock pin, but no product uses it. |
+| APA102 / SK9822 5 V strips, 60 and 144 LEDs/m | Data only, once a stamped product shows a clock pin through the Build Diagram | The second FastLED family. `APA102`, `SK9822` and `HD107` (each with its HD controller) are in `CHIPSET_OPTIONS` and `ledHardwareCpp.ts` emits the clock pin, but no product uses it. |
 | QuinLED Dig-Next-2 | Render, profile, and its microphone as fitted board hardware | ESP32 (8 MB flash, 2 MB PSRAM), two level-shifted outputs, 5-48 V, fused and relayed channels, built-in mic. |
 | Adafruit Sparkle Motion and Mini renders; Sparkle Motion Stick profile and render | Renders for two existing profiles; one new profile | The two profiles draw the generic schematic. The full board's I2S mic and IR receiver are fitted hardware. |
 | Waveshare ESP32-S3-Matrix | Profile, render, an 8x8 LED output and QMI8658 IMU as fitted board hardware | Needs `integratedBoardHardware.ts`, which only covers the CYD panel, to materialise an LED output. |

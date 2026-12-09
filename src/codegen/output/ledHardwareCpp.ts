@@ -12,7 +12,7 @@ import { DEFAULT_CONTROLLER_SETTINGS } from '../../build/controllerSettings'
 import { sanitizePin } from '../hardwarePins'
 import { dataLanePlan } from '../../state/output/dataLanes'
 import { ledDataRateCeilingMhz } from '../../state/output/ledProduct'
-import { defaultDataRateMhz, effectiveDataRateMhz } from '../../build/ledDrivers'
+import { defaultDataRateMhz, effectiveDataRateMhz, statesDataRate } from '../../build/ledDrivers'
 
 // PSRAM buffer placement (ESP32 family only). When the MatrixOutput node's
 // "Use PSRAM" toggle is on, the per-node render buffers — the dominant static
@@ -101,7 +101,8 @@ export function ledHardwareFromProps(p: Record<string, unknown>): LedHardware {
   const hub75 = outputForm(p) === 'hub75'
   const chipset = hub75 ? HUB75_CHIPSET : pick(p.chipset, CHIPSET_OPTIONS, 'WS2812B')
   // Only a rate the chipset offers ever reaches the template argument, and
-  // FastLED's own default is left to FastLED so default sketches stay as they were.
+  // FastLED's own default is left to FastLED so default sketches stay as they
+  // were, except where that default differs by path (`statesDataRate`).
   const rate = effectiveDataRateMhz(chipset, p.dataRateMhz, ledDataRateCeilingMhz(p))
   return {
     // The form is what makes an output a scan panel; the chipset property is
@@ -116,7 +117,7 @@ export function ledHardwareFromProps(p: Record<string, unknown>): LedHardware {
     overclock:  num(p.overclock, 1, 1, 2),
     clockPin:   sanitizePin(p.clockPin, 6),
     lanePins:   dataLanePlan(p).lanePins.map((pin) => sanitizePin(pin, 0)),
-    dataRateMhz: rate === null || rate === defaultDataRateMhz(chipset) ? null : rate,
+    dataRateMhz: rate === null || (rate === defaultDataRateMhz(chipset) && !statesDataRate(chipset)) ? null : rate,
   }
 }
 

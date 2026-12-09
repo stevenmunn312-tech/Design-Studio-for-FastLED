@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 18 LED chipsets, 110 parts bundled with the app, 67 in the online library.
+67 boards, 22 LED chipsets, 110 parts bundled with the app, 67 in the online library.
 
 ## Boards
 
@@ -138,6 +138,10 @@ What is supported and what is experimental is in the
 - APA102HD
 - WS2801
 - HD108
+- SK9822
+- SK9822HD
+- HD107
+- HD107HD
 - HUB75
 
 ## Parts bundled with the app

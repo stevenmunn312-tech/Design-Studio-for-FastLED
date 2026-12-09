@@ -31,6 +31,7 @@
 import type { StudioEdge, StudioNode } from '../state/graphStore'
 import { leadingOutputRoutes } from '../state/output/outputRouting'
 import { outputForm, outputLedTotal } from '../state/output/ledOutputForm'
+import { APA102_FAMILY } from '../state/output/chipsetOptions'
 import { stereoVuRailCounts } from '../state/audio/stereoVuSizing'
 import { selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { targetFamilyFromFqbn, type BuildTargetFamily } from '../build/buildProfile'
@@ -314,7 +315,7 @@ export function wireTimeFixes(estimate: WireTimeEstimate, nodes: StudioNode[] = 
     fixes.push({
       action: 'raise-data-rate',
       repair: { kind: 'set-data-rate', nodeId: output.nodeId, dataRateMhz: faster.toMhz },
-      text: `Or clock ${output.label} at ${faster.toMhz} MHz instead of ${faster.fromMhz} MHz${output.chipset.startsWith('APA102') ? '; long APA102 runs can lose data at high rates' : ''}.`,
+      text: `Or clock ${output.label} at ${faster.toMhz} MHz instead of ${faster.fromMhz} MHz${APA102_FAMILY.has(output.chipset) ? '; long APA102-family runs can lose data at high rates' : ''}.`,
     })
   }
   fixes.push(...splitAcrossPinsFixes(estimate, nodes))

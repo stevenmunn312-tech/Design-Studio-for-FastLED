@@ -1,4 +1,4 @@
-import { CHIPSET_OPTIONS, RGBW_CHIPSET, RGBW_MODE_LABELS, RGBW_MODE_OPTIONS } from './output/chipsetOptions'
+import { CHIPSET_OPTIONS, CLOCKED_CHIPSETS, RGBW_CHIPSET, RGBW_MODE_LABELS, RGBW_MODE_OPTIONS } from './output/chipsetOptions'
 import { ledPropertyLocked } from './output/ledProduct'
 import type { NodeDefinition } from '../types'
 import { INPUT_DEFINITIONS, INPUT_DESCRIPTIONS } from '../nodes/input/definitions'
@@ -435,7 +435,7 @@ export const ADDRESSABLE_CHIPSET_OPTIONS = CHIPSET_OPTIONS.filter((chipset) => c
 
 /** SPI (clocked) chipsets — need a `clockPin` alongside the data pin, and the
  *  FASTLED_OVERCLOCK define doesn't apply to them. */
-export const SPI_CHIPSETS: ReadonlySet<string> = new Set(['APA102', 'APA102HD', 'WS2801', 'HD108'])
+export const SPI_CHIPSETS = CLOCKED_CHIPSETS
 export const CLOCKLESS_CHIPSET_OPTIONS = ADDRESSABLE_CHIPSET_OPTIONS.filter(
   (chipset) => !SPI_CHIPSETS.has(chipset),
 )
@@ -3589,7 +3589,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     dataLanes: 'How many equal lanes the chain is split into, each fed from its own data pin so the lanes are sent at once where the board can. Only counts that cut on whole rows or panels are offered.',
     lanePins: 'The data pins of lanes 2 onward, in chain order. Lane 1 stays on the data pin.',
     supplyVolts: 'The voltage printed on the strip. Only a WS2811 offers a choice, because its strips are sold for 5 V, 12 V and 24 V; a named LED product sets its own. It decides the supply, fuse, capacitor and wiring the Build Diagram plans, so a wrong value plans the wrong parts.',
-    dataRateMhz: 'Clocked chipsets only: the SPI clock in MHz, offering only rates this chipset supports. The default is FastLED\'s own (APA102 6, HD108 25, WS2801 1). Faster sends each frame sooner, but long APA102 runs lose data at high clock rates, so raise it a step at a time and back off if the far end glitches.',
+    dataRateMhz: 'Clocked chipsets only: the SPI clock in MHz, offering only rates this chipset supports. The default is FastLED\'s own (APA102 6, SK9822 12, HD108 25, WS2801 1); HD107 starts at 6 and is rated to 40. Faster sends each frame sooner, but long APA102 runs lose data at high clock rates, so raise it a step at a time and back off if the far end glitches.',
     tilesX: 'How many panels sit side by side across the matrix.',
     tilesY: 'How many panels are stacked down the matrix.',
     tileSerpentine: 'On if the chain of panels zig-zags row to row instead of restarting at the left.',

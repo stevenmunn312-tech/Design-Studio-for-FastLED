@@ -127,12 +127,16 @@ export type ChipsetWire =
 /** Bit period T1+T2+T3 from `led_timing.h`. */
 const WS2812_BIT_NS = 250 + 625 + 375
 
+/** The APA102 family's start frame and its end frame of half a clock a LED. */
+const apa102FrameBits = (leds: number): number => 32 + Math.max(32, Math.ceil(leds / 2))
+
 /**
  * Wire facts for every chipset the LED output offers.
  *
  * Clockless resets are FastLED's own figures (WS2815's is 0 there). Clocked
- * frames count the APA102 start and end frames and HD108's 64-bit start
- * frame; WS2801 latches by holding the clock low.
+ * frames count the APA102 start and end frames (SK9822 and HD107 share that
+ * framing) and HD108's 64-bit start frame; WS2801 latches by holding the
+ * clock low.
  */
 export const CHIPSET_WIRE: Record<string, ChipsetWire> = {
   WS2812B: { kind: 'clockless', bitNs: WS2812_BIT_NS, bitsPerLed: 24, resetUs: 280 },
@@ -152,8 +156,16 @@ export const CHIPSET_WIRE: Record<string, ChipsetWire> = {
   WS2818: { kind: 'clockless', bitNs: 300 + 300 + 600, bitsPerLed: 24, resetUs: 300 },
   UCS1903B: { kind: 'clockless', bitNs: 400 + 450 + 450, bitsPerLed: 24, resetUs: 0 },
   UCS2903: { kind: 'clockless', bitNs: 250 + 750 + 250, bitsPerLed: 24, resetUs: 0 },
-  APA102: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: (leds) => 32 + Math.max(32, Math.ceil(leds / 2)) },
-  APA102HD: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: (leds) => 32 + Math.max(32, Math.ceil(leds / 2)) },
+  APA102: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: apa102FrameBits },
+  APA102HD: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: apa102FrameBits },
+  // `apa102.h`: SK9822 controllers default to 12 MHz. `addLeds<HD107>` maps to
+  // the APA102 controller and its 6 MHz, while FastLED's ESP32 channel path
+  // runs HD107 at 40 MHz, so the sketch always states HD107's rate
+  // (`statesDataRate`) and 6 MHz is the Studio's cautious default.
+  SK9822: { kind: 'clocked', defaultHz: 12_000_000, bitsPerLed: 32, frameBits: apa102FrameBits },
+  SK9822HD: { kind: 'clocked', defaultHz: 12_000_000, bitsPerLed: 32, frameBits: apa102FrameBits },
+  HD107: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: apa102FrameBits },
+  HD107HD: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: apa102FrameBits },
   HD108: { kind: 'clocked', defaultHz: 25_000_000, bitsPerLed: 64, frameBits: () => 128 },
   WS2801: { kind: 'clocked', defaultHz: 1_000_000, bitsPerLed: 24, frameBits: () => 0 },
 }
@@ -165,6 +177,8 @@ export const CHIPSET_WIRE: Record<string, ChipsetWire> = {
  * - APA102 and APA102HD: 24 MHz. `apa102.h` defaults to 6 MHz because long
  *   strips lose data at full speed (the clock degrades LED to LED), and names
  *   12 and 24 MHz as the rates its controllers were tuned at;
+ * - SK9822 and SK9822HD: the same list, around their 12 MHz default;
+ * - HD107 and HD107HD: 40 MHz, the rate `apa102.h` gives its HD107 controllers;
  * - HD108: 40 MHz, the maximum `hd108.h` states beside its 25 MHz default;
  * - WS2801: 25 MHz, the datasheet's maximum, which `ws2801.h` also uses as the
  *   WS2803 default.
@@ -176,6 +190,10 @@ export const CHIPSET_WIRE: Record<string, ChipsetWire> = {
 export const CLOCKED_DATA_RATES_MHZ: Readonly<Record<string, readonly number[]>> = {
   APA102: [1, 2, 4, 6, 8, 10, 12, 16, 20, 24],
   APA102HD: [1, 2, 4, 6, 8, 10, 12, 16, 20, 24],
+  SK9822: [1, 2, 4, 6, 8, 10, 12, 16, 20, 24],
+  SK9822HD: [1, 2, 4, 6, 8, 10, 12, 16, 20, 24],
+  HD107: [1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40],
+  HD107HD: [1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40],
   HD108: [6, 8, 10, 12, 16, 20, 25, 30, 40],
   WS2801: [1, 2, 4, 5, 8, 10, 12, 16, 20, 25],
 }
@@ -184,6 +202,15 @@ export const CLOCKED_DATA_RATES_MHZ: Readonly<Record<string, readonly number[]>>
 export function defaultDataRateMhz(chipset: string): number | null {
   const wire = CHIPSET_WIRE[chipset]
   return wire?.kind === 'clocked' ? wire.defaultHz / 1_000_000 : null
+}
+
+/**
+ * True when the sketch must state the chipset's data rate even at its default:
+ * FastLED's own default for HD107 differs by code path, so leaving the
+ * template argument out would clock the same strip differently board to board.
+ */
+export function statesDataRate(chipset: string): boolean {
+  return chipset === 'HD107' || chipset === 'HD107HD'
 }
 
 /** The rates a chipset's data-rate setting offers; empty for a clockless chipset. */
