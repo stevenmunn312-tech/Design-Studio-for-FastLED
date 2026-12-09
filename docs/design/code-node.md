@@ -82,10 +82,14 @@ caches by `globalCode + code`.
 
 ### Transpile pipeline, in order
 
-- **Comments and preprocessor.** Comments strip first. `#include`, `#pragma`,
-  `#if*` and other directives are dropped. `#define NAME value` substitutes
+- **Comments and preprocessor.** Comments strip first, then the `fl::`
+  namespace prefix. `#include` and `#pragma` are dropped. `#if`, `#ifdef`,
+  `#ifndef`, `#elif` and `#else` keep only their live branch: a name the
+  sketch `#define`d has its value (1 when bare) and every other name is 0, so
+  a platform test (`defined(__AVR__)`, `FL_PLATFORM_HAS_TINY_MEMORY`) is false
+  and the preview takes the branch a 32-bit board would. `#define NAME value` substitutes
   textually (an expression in parentheses); `#define NAME(args) body` becomes
-  an arrow function; a bare `#define NAME` is dropped. A define or declaration
+  an arrow function; a bare `#define NAME` only counts as defined. A define or declaration
   of `NUM_LEDS`, `WIDTH`, `HEIGHT`, `leds` or `t` is dropped (the factory binds
   those). `PROGMEM`/`FL_PROGMEM` vanish and `pgm_read_byte(&tbl[i])` reads
   `tbl[i]`.
@@ -117,7 +121,9 @@ caches by `globalCode + code`.
   both sections; timers keep last-fire time in evaluator milliseconds
   (`t * 1000`, so Master Speed scales them), follow FastLED's `CEveryNTime`
   (first reach arms at now, re-arm from the fire time), support
-  `name.setPeriod(x)` and `name.reset()`, and reset on recompile.
+  `name.setPeriod(x)` and `name.reset()`, and reset on recompile. A timing
+  object (`CEveryNMillis tick(20);`, polled as `if (tick)` or `tick.ready()`)
+  becomes the same `everyN` call.
 - **`leds[]` writes** (JS cannot overload CRGB operators): `+=` is `addLed`
   (`qadd8` per channel), `|=` is `maxLed` (per-channel max, as FastLED's),
   `-=` is `subLed`, `=` is `setLed`; the index is bracket-matched
@@ -136,7 +142,11 @@ caches by `globalCode + code`.
   vocabulary; plus `CHSV`, `CRGB`, `blend`, `nblend`, `random8/16`, `random`,
   `millis()`, `micros()`, `XY(x,y)`, `fadeToBlackBy`, `fadeLightBy`,
   `fill_solid`, `fill_rainbow`, `HeatColor`, `HUE_*`, `NUM_LEDS/WIDTH/HEIGHT`
-  and `t` (seconds). Sketch plumbing is harmless: `FastLED.show()`,
+  and `t` (seconds); and, for stock example sketches, bit-exact `beat88`,
+  `beatsin88`, `scale16`, `cos16`, `dim8_raw`, `brighten8_raw`, `addmod8`,
+  `inoise8` (two and three arguments, `lib8tion.ts`), `blur1d` and `blur2d`
+  (`src/nodes/shared/blur.ts`, the Blur node's kernel), `memset8`,
+  `GET_MILLIS` and a no-op `random16_add_entropy`. Sketch plumbing is harmless: `FastLED.show()`,
   `.setBrightness()`, `.delay()` are no-ops (`FastLED.clear()` blacks
   `leds[]`), `Serial.*` is swallowed, `delay()` returns at once, and `map`,
   `constrain`, `min`, `max`, `abs`, `sqrt`, `pow`, `sin`, `cos`, `floor`,
@@ -152,8 +162,12 @@ caches by `globalCode + code`.
   (`src/state/palettes/ledColor.ts`) reads an RGB[] as FastLED reads a
   `CRGBPaletteN` (entry `i` at `i*256/n`; `LINEARBLEND` wraps, `NOWRAP` holds,
   `NOBLEND` takes the entry); gradients resolve through `gradientPaletteStops`.
-  The FastLED preset constants (`RainbowColors_p`, `OceanColors_p`, ...) are in
-  scope via `samplePalette` (`RainbowStripe` approximates as `rainbow`).
+  The eight FastLED preset constants (`RainbowColors_p`, `PartyColors_p`, ...)
+  are FastLED's own sixteen entries (`codePalettes`), not the Studio palettes
+  of the same names, so a pasted sketch previews in the board's colours. A
+  `TProgmemRGBPalette16` or `TProgmemPalette16` table reads as a
+  `CRGBPalette16`. A `typedef`'d list of functions (DemoReel100's
+  `SimplePatternList`) is an array of them.
 
 ### Errors
 
@@ -171,15 +185,21 @@ cleanly. A timeout respawns a fresh worker with empty state.
   fraction), `px.r = 300` (clamps on packing rather than wrapping), AVR 16-bit
   `int`, and a name declared narrow in one place and wide in another are not
   wrapped.
-- Timing objects (`CEveryNMillis timer(20); if (timer)`) are not rewritten; only
-  the macros, `_I` forms, `setPeriod` and `reset` are.
-- `#if`/`#ifdef` conditions are ignored (both branches stay); a function-like
+- An `#if` on a macro FastLED or the core defines (`FASTLED_VERSION`, a board
+  name) reads it as 0, so the preview may take a different branch from the
+  board. A function-like
   macro is an arrow function (arguments evaluate once, cannot expand to a
   statement list); an object-like define substitutes only into text after it in
   the same section or the Loop.
-- Unsupported functions surface as the runtime-error banner: `blur1d`/`blur2d`,
-  `beatsin88`, `nscale8_video` on arrays, `sizeof` beyond the two idioms,
+- Unsupported functions surface as the runtime-error banner: `inoise16`,
+  `nscale8_video` on arrays, `sizeof` beyond the two idioms,
   template calls outside a never-called `setup()`, char literals in arithmetic.
+- Pointer arithmetic on `leds` (`leds + 5`, `CRGB* const p(buf + 1)`), `CRGBSet`
+  and a list of palette pointers (`&RetroC9_p`, `*(list[i])`) are not
+  translated, so the XYMatrix, ColorTemperature and TwinkleFox examples do not
+  preview as pasted.
+- `blur2d` blurs the preview's own row-major grid; a sketch's `XYMap` argument
+  is not consulted.
 - Two statics of one name in sibling blocks of one function collide (they share
   a rename scope).
 

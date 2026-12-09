@@ -35,7 +35,7 @@ export function clamp01(value: number): number {
 }
 
 // ── Colour helpers ────────────────────────────────────────────────────────────
-// hsv/samplePalette/palAt/CRGB_CONSTANTS/CODE_PALETTES/CLOUD_STOPS live in
+// hsv/samplePalette/palAt/CRGB_CONSTANTS/codePalettes live in
 // `./ledColor` (imported above) — shared with the Code-node sandbox worker.
 export function byte(v: number): number { return Math.max(0, Math.min(255, Math.round(v * 255))) }
 

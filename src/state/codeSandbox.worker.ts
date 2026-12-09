@@ -17,10 +17,12 @@
 declare const self: DedicatedWorkerGlobalScope
 
 import {
-  hsv, palAt, gradientPaletteStops, CRGB_CONSTANTS, CODE_PALETTES, NOBLEND, LINEARBLEND, LINEARBLEND_NOWRAP,
+  hsv, palAt, gradientPaletteStops, CRGB_CONSTANTS, CODE_PALETTE_NAMES, codePalettes, NOBLEND, LINEARBLEND, LINEARBLEND_NOWRAP,
   type RGB, type Palette,
 } from './palettes/ledColor'
-import { makeShims } from '../nodes/shared/fastledShims'
+import { beat16, beat88, beatsin88, makeShims } from '../nodes/shared/fastledShims'
+import { inoise8, inoise8x3, scale16, scale8, sin16 } from '../nodes/shared/lib8tion'
+import { blurLines } from '../nodes/shared/blur'
 
 // ── Bootstrap: close network/storage/messaging/navigation before anything
 // else runs. Capture postMessage first so this file can still reply. ────────
@@ -117,7 +119,9 @@ let timerPeriods = new Map<number, number>()
 // code declares itself — its own `XY`, a custom `fadeToBlackBy` — is left out
 // of both lists, so the user's definition wins in both sections.
 export const SHIM_NAMES = [
-  'CHSV', 'CRGB', 'beatsin16', 'beatsin8', 'beat8', 'beat16', 'sin8', 'cos8', 'sin16', 'qadd8', 'qsub8', 'scale8',
+  'CHSV', 'CRGB', 'beatsin16', 'beatsin8', 'beat8', 'beat16', 'beat88', 'beatsin88', 'sin8', 'cos8', 'sin16', 'cos16',
+  'qadd8', 'qsub8', 'scale8', 'scale16', 'dim8_raw', 'brighten8_raw', 'addmod8', 'memset8', 'inoise8', 'blur1d', 'blur2d',
+  'random16_add_entropy', 'GET_MILLIS',
   'triwave8', 'quadwave8', 'cubicwave8', 'ease8InOutQuad', 'ease8InOutCubic', 'blend8', 'lerp8by8', 'lerp16by16',
   'sqrt16', 'nscale8', 'scale8_video', 'HeatColor', 'random8', 'random16', 'millis', 'micros', 'XY', 'addLed', 'maxLed', 'subLed', 'setLed',
   'addPx', 'maxPx', 'subPx', 'setPx', 'rgbMethod', 'fadeToBlackBy', 'fadeLightBy', 'crgbConst', 'fill_solid',
@@ -125,8 +129,7 @@ export const SHIM_NAMES = [
   'CRGBPalette256', 'gradientPalette', 'fill_gradient_RGB', 'fill_gradient', 'nblendPaletteTowardPalette',
   'NOBLEND', 'LINEARBLEND', 'LINEARBLEND_NOWRAP', 'FORWARD_HUES', 'BACKWARD_HUES', 'SHORTEST_HUES', 'LONGEST_HUES',
   'HUE_RED', 'HUE_ORANGE', 'HUE_YELLOW', 'HUE_GREEN', 'HUE_AQUA', 'HUE_BLUE', 'HUE_PURPLE', 'HUE_PINK',
-  'RainbowColors_p', 'RainbowStripeColors_p', 'OceanColors_p', 'LavaColors_p', 'ForestColors_p', 'PartyColors_p',
-  'HeatColors_p', 'CloudColors_p', 'everyN', 'everyNSetPeriod', 'everyNReset',
+  ...CODE_PALETTE_NAMES, 'everyN', 'everyNSetPeriod', 'everyNReset',
   'FastLED', 'Serial', 'delay', 'delayMicroseconds', 'random', 'map', 'constrain', 'min', 'max', 'abs',
   'pow', 'sqrt', 'sin', 'cos', 'tan', 'floor', 'ceil', 'round', 'PI', 'TWO_PI', 'HALF_PI', 'DEG_TO_RAD', 'RAD_TO_DEG',
 ]
@@ -377,8 +380,46 @@ function makeCodeShim(ledsRef: RGB[], t: number, W: number, H: number): Shim {
     everyNReset: (key: number): void => { timers.set(key, nowMs) },
     CHSV: chsv,
     CRGB: (r: unknown, gr?: number, b?: number): RGB => (gr === undefined ? toRGB(r) : { r: c8(r as number), g: c8(gr), b: c8(b ?? 0) }),
-    beat8: (bpm: number) => Math.floor((t * bpm / 60) * 256) % 256,
-    beat16: (bpm: number) => Math.floor((t * bpm / 60) * 65536) % 65536,
+    // FastLED's beat generators on the preview clock, bit for bit.
+    beat8: (bpm: number, timebase = 0) => beat16(t, bpm, timebase) >> 8,
+    beat16: (bpm: number, timebase = 0) => beat16(t, bpm, timebase),
+    beat88: (bpm88: number, timebase = 0) => beat88(t, bpm88, timebase),
+    beatsin88: (bpm88: number, lowest = 0, highest = 65535, timebase = 0, phase = 0) =>
+      beatsin88(t, bpm88, lowest, highest, timebase, phase),
+    cos16: (theta: number) => sin16((Math.floor(theta) + 16384) & 0xffff),
+    scale16: (value: number, scale: number) => scale16(Math.floor(value) & 0xffff, Math.floor(scale) & 0xffff),
+    dim8_raw: (x: number) => scale8(c8(x), c8(x)),
+    brighten8_raw: (x: number) => 255 - scale8(255 - c8(x), 255 - c8(x)),
+    addmod8: (a: number, b: number, m: number) => {
+      let sum = (Math.floor(a) + Math.floor(b)) & 255
+      const mod = Math.floor(m) & 255
+      while (mod > 0 && sum >= mod) sum -= mod
+      return sum
+    },
+    // `memset8(arr, value, bytes)`: the byte count of a CRGB array is three
+    // per entry, so the count is only an upper bound here.
+    memset8: (arr: unknown[], value: number, count: number) => {
+      if (!Array.isArray(arr)) return
+      const m = Math.min(count | 0, arr.length)
+      for (let i = 0; i < m; i++) arr[i] = isRGB(arr[i]) ? { r: c8(value), g: c8(value), b: c8(value) } : value
+    },
+    // FastLED `inoise8(x, y)` and `inoise8(x, y, z)`; the one-argument form reads row 0.
+    inoise8: (x: number, y = 0, z?: number) =>
+      (z === undefined ? inoise8(Math.floor(x), Math.floor(y)) : inoise8x3(Math.floor(x), Math.floor(y), Math.floor(z))),
+    blur1d: (arr: RGB[], n: number, amount: number) => {
+      if (!Array.isArray(arr)) return
+      blurLines(c8(amount), 1, Math.min(n | 0, arr.length), (_line, i) => arr[i])
+    },
+    // Rows, then columns, on the preview's row-major grid; a sketch's own XYMap argument is not consulted.
+    blur2d: (arr: RGB[], width: number, height: number, amount: number) => {
+      if (!Array.isArray(arr)) return
+      const w = width | 0, h = height | 0
+      if (w <= 0 || h <= 0 || w * h > arr.length) return
+      blurLines(c8(amount), h, w, (row, i) => arr[row * w + i])
+      blurLines(c8(amount), w, h, (col, i) => arr[i * w + col])
+    },
+    random16_add_entropy: noop,
+    GET_MILLIS: () => t * 1000,
     random8: (a?: number, b?: number) => randomIn(a, b, 256),
     random16: (a?: number, b?: number) => randomIn(a, b, 65536),
     random: (a?: number, b?: number) => randomIn(a, b, 2147483647),
@@ -417,7 +458,7 @@ function makeCodeShim(ledsRef: RGB[], t: number, W: number, H: number): Shim {
       return a
     },
     blend: (a: unknown, b: unknown, amount: number): RGB => lerpRGB(toRGB(a), toRGB(b), c8(amount) / 255),
-    ...CODE_PALETTES,
+    ...codePalettes(),
     NOBLEND, LINEARBLEND, LINEARBLEND_NOWRAP,
     FORWARD_HUES: 0, BACKWARD_HUES: 1, SHORTEST_HUES: 2, LONGEST_HUES: 3,
     HUE_RED: 0, HUE_ORANGE: 32, HUE_YELLOW: 64, HUE_GREEN: 96, HUE_AQUA: 128, HUE_BLUE: 160, HUE_PURPLE: 192, HUE_PINK: 224,

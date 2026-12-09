@@ -34,6 +34,7 @@ import {
   sampleFrameQ8, wallpaperFrame, wallpaperSourceQ8,
 } from '../shared/integerPatterns'
 import { scale8 } from '../shared/lib8tion'
+import { blurLines } from '../shared/blur'
 
 // Trails node — the persisted, fading accumulator frame.
 const trailState = instanceState('trailState', new Map<string, Frame>())
@@ -178,24 +179,7 @@ function evalArray(
  */
 function evalBlur2D(src: Frame, amount: number, W = DEFAULT_W, H = DEFAULT_H): Frame {
   const out = buildFrame(W, H, (x, y) => ({ ...src[y][x] }))
-  const keep = 255 - amount, seep = amount >> 1
-  const pass = (count: number, length: number, at: (line: number, i: number) => RGB) => {
-    for (let line = 0; line < count; line++) {
-      let carry: RGB = { r: 0, g: 0, b: 0 }
-      for (let i = 0; i < length; i++) {
-        const px = at(line, i)
-        const part = { r: scale8(px.r, seep), g: scale8(px.g, seep), b: scale8(px.b, seep) }
-        if (i) {
-          const prev = at(line, i - 1)
-          prev.r = Math.min(255, prev.r + part.r); prev.g = Math.min(255, prev.g + part.g); prev.b = Math.min(255, prev.b + part.b)
-        }
-        px.r = Math.min(255, scale8(px.r, keep) + carry.r)
-        px.g = Math.min(255, scale8(px.g, keep) + carry.g)
-        px.b = Math.min(255, scale8(px.b, keep) + carry.b)
-        carry = part
-      }
-    }
-  }
+  const pass = (count: number, length: number, at: (line: number, i: number) => RGB) => blurLines(amount, count, length, at)
   // On a one-pixel-wide or -tall grid the firmware calls blur1d along the long
   // side, which is a single pass; running both passes would dim the string a
   // second time (and blank it at full amount).

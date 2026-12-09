@@ -20,17 +20,30 @@ function clampByte(x: number): number { return Math.max(0, Math.min(255, x)) }
  *  so 255 scaled by 255 stays 255. The board runs this one, so the preview must. */
 function fixedScale8(i: number, scale: number): number { return (u8(i) * (u8(scale) + 1)) >> 8 }
 
-/** FastLED `beat16`: a 16-bit phase from the clock. `bpm` is an `accum88`, so a
- *  plain BPM under 256 is shifted into Q8.8 first. The clock is the formula's
- *  `t` in whole milliseconds, taken as the board takes it from its float:
- *  `(uint32_t)(t * 1000.0f)`. */
-function beat16(tSeconds: number, bpm: number): number {
-  let b = u16(bpm)
-  if (b < 256) b <<= 8
-  const ms = Math.floor(Math.fround(Math.fround(tSeconds) * 1000)) % 4294967296
-  const msBpm = (ms * b) % 4294967296
+/** FastLED `beat88`: a 16-bit phase from the clock, for a BPM already in Q8.8.
+ *  The clock is `t` in whole milliseconds, taken as the board takes it from
+ *  its float: `(uint32_t)(t * 1000.0f)`. `timebase` is in milliseconds. */
+export function beat88(tSeconds: number, bpm88: number, timebase = 0): number {
+  const now = Math.floor(Math.fround(Math.fround(tSeconds) * 1000)) % 4294967296
+  const ms = (((now - Math.floor(timebase)) % 4294967296) + 4294967296) % 4294967296
+  const msBpm = (ms * u16(bpm88)) % 4294967296
   const product = (msBpm * 280) % 4294967296
   return Math.floor(product / 65536) & 0xffff
+}
+
+/** FastLED `beat16`: `beat88`, with a plain BPM under 256 shifted into Q8.8 first. */
+export function beat16(tSeconds: number, bpm: number, timebase = 0): number {
+  let b = u16(bpm)
+  if (b < 256) b <<= 8
+  return beat88(tSeconds, b, timebase)
+}
+
+/** FastLED `beatsin88`: a 16-bit sine at a Q8.8 BPM, within `lowest..highest`. */
+export function beatsin88(tSeconds: number, bpm88: number, lowest = 0, highest = 65535, timebase = 0, phase = 0): number {
+  const low = u16(lowest), high = u16(highest)
+  const wave = sin16Exact(u16(beat88(tSeconds, bpm88, timebase) + phase)) + 32768
+  const result = u16(low + scale16(wave, u16(high - low)))
+  return result > high ? high : result
 }
 
 // ── byte-domain wave / easing primitives (mirror FastLED's lib8tion) ──────────

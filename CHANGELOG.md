@@ -17,9 +17,23 @@ share link, migrating it where a shape has changed.
   Palette Selector works too. A built show only carries the palettes it uses.
   Fixed keeps its own palette, and Graph Health warns when a palette built from
   colours is wired, since a show can only switch to a named palette.
+- More of FastLED's own example sketches preview in the Code node as pasted:
+  paste the whole sketch into Global Code and put `loop();` in the loop.
+  DemoReel100, Pride2015, Pacifica, Noise and Blur now run, joining Fire2012.
+  The preview gained `beatsin88`, `beat88`, `scale16`, `cos16`, `inoise8`,
+  `blur1d`, `blur2d`, `dim8_raw`, `addmod8`, `memset8` and `GET_MILLIS`, the
+  `fl::` prefix, `.red`/`.green`/`.blue`, `CEveryNMillis` timer objects, flash
+  palette tables, a list of pattern functions, and `#if`/`#else` blocks that
+  keep only the branch a 32-bit board compiles.
 
 ### Changed
 
+- In the Code node preview, `PartyColors_p` and FastLED's other seven preset
+  palettes are now FastLED's own colours. They were the Studio palettes of the
+  same names, so the preview and the board disagreed. `beat8` and `beat16`
+  follow the board's integer arithmetic exactly, and a cast inside a cast
+  (`(uint32_t)((uint32_t)a * b)`) no longer stops the preview. The sketch sent
+  to the board is unchanged.
 - A Performance Generator's show now plays down its Show wire, as Music Player
   and Pattern Slideshow frames do. The generator node and the LED output node
   show it in their previews, and frame nodes between them (Brightness, Blur,

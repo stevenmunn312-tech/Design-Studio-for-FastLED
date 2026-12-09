@@ -41,10 +41,13 @@ const TYPE_BASES = [
   'int', 'long', 'short', 'char', 'float', 'double', 'bool', 'boolean', 'byte', 'word', 'size_t', 'auto',
   'unsigned', 'signed', 'CRGB', 'CHSV', 'CRGBPalette16', 'CRGBPalette32', 'CRGBPalette256', 'TBlendType',
   'fract8', 'fract16', 'accum88', 'sfract15', 'saccum78', 'accum1616', 'TProgmemRGBGradientPalette_byte',
+  'TProgmemRGBPalette16', 'TProgmemPalette16',
 ]
 const TYPE_WORDS = new Set([...TYPE_QUALIFIERS, ...TYPE_BASES])
 const TYPE_SRC = `(?:(?:${TYPE_QUALIFIERS.join('|')})\\s+)*(?:${TYPE_BASES.join('|')})`
 const CLASS_TYPES = new Set(['CRGB', 'CHSV', 'CRGBPalette16', 'CRGBPalette32', 'CRGBPalette256'])
+// A flash palette table is sixteen entries, read as a CRGBPalette16 is.
+const PROGMEM_PALETTE_TYPES = new Set(['TProgmemRGBPalette16', 'TProgmemPalette16'])
 // Words that can never be a declared name (so `return` after a cast, or `int`
 // inside `sizeof`, is not mistaken for one).
 const RESERVED = new Set([
@@ -130,24 +133,101 @@ function stripComments(src: string): string {
 
 interface Define { name: string; value: string }
 
-/** Drop `#include`/`#pragma`/`#if…#endif` lines and turn `#define` into
+/** The value of an `#if` expression, as the preprocessor works it out: a name
+ *  the sketch `#define`d is its value (1 when bare), any other name is 0 (so a
+ *  platform test such as `defined(__AVR__)` is false, and the preview takes
+ *  the branch a 32-bit board would), over integers with `! && || == != < > <=
+ *  >= + - *` and brackets. An expression it cannot read is false. */
+function evalCondition(expr: string, known: Map<string, string>): boolean {
+  const resolve = (name: string, depth = 0): string => {
+    const value = known.get(name)
+    if (value === undefined) return '0'
+    if (value === '') return '1'
+    return depth > 8 ? '0' : value.replace(/[A-Za-z_]\w*/g, (inner) => resolve(inner, depth + 1))
+  }
+  const text = expr
+    .replace(/\bdefined\s*(?:\(\s*(\w+)\s*\)|(\w+))/g, (_m, a?: string, b?: string) => (known.has(a ?? b ?? '') ? '1' : '0'))
+    .replace(/\b[A-Za-z_]\w*/g, (name) => resolve(name))
+  const tokens = text.match(/0[xX][\da-fA-F]+|\d+|&&|\|\||[=!<>]=|[()!<>+\-*]/g) ?? []
+  if (tokens.join('') !== text.replace(/\s+/g, '').replace(/(\d)[uUlL]+/g, '$1')) return false
+  let at = 0
+  const levels = [['||'], ['&&'], ['==', '!='], ['<', '>', '<=', '>='], ['+', '-'], ['*']]
+  const apply = (op: string, a: number, b: number): number => {
+    switch (op) {
+      case '||': return a || b ? 1 : 0
+      case '&&': return a && b ? 1 : 0
+      case '==': return a === b ? 1 : 0
+      case '!=': return a !== b ? 1 : 0
+      case '<': return a < b ? 1 : 0
+      case '>': return a > b ? 1 : 0
+      case '<=': return a <= b ? 1 : 0
+      case '>=': return a >= b ? 1 : 0
+      case '+': return a + b
+      case '-': return a - b
+      default: return a * b
+    }
+  }
+  const unary = (): number => {
+    const tok = tokens[at++]
+    if (tok === '!') return unary() ? 0 : 1
+    if (tok === '-') return -unary()
+    if (tok === '(') { const v = binary(0); at++; return v }
+    return tok === undefined ? NaN : Number(tok)
+  }
+  const binary = (level: number): number => {
+    if (level === levels.length) return unary()
+    let left = binary(level + 1)
+    while (levels[level].includes(tokens[at])) left = apply(tokens[at++], left, binary(level + 1))
+    return left
+  }
+  const value = binary(0)
+  return at === tokens.length && Number.isFinite(value) && value !== 0
+}
+
+/** Drop `#include`/`#pragma` lines, keep only the live branch of each
+ *  `#if…#elif…#else…#endif` (see `evalCondition`), and turn `#define` into
  *  something the preview can run: a function-like macro becomes an arrow
  *  `const`, an object-like one is substituted textually (as the preprocessor
  *  would, so an unused `#define LED_TYPE WS2812B` costs nothing) and a bare
- *  `#define NAME` is dropped. */
-function stripDirectives(src: string, defines: Define[]): string {
+ *  `#define NAME` only counts as defined. */
+function stripDirectives(src: string, defines: Define[], known: Map<string, string>): string {
   const lines = src.replace(/\\\r?\n/g, ' ').split('\n')
   const kept: string[] = []
+  // One entry per open `#if`: whether its current branch is live, whether one
+  // of its branches has been taken, and whether the code around it is live.
+  const open: { live: boolean; taken: boolean; outer: boolean }[] = []
+  const live = () => open.every((o) => o.live)
   for (const line of lines) {
     const m = /^\s*#\s*(\w+)\b(.*)$/.exec(line)
-    if (!m) { kept.push(line); continue }
-    if (m[1] !== 'define') continue
-    const d = /^\s*(\w+)(?:\(([^)]*)\))?\s*(.*?)\s*$/.exec(m[2])
+    if (!m) { if (live()) kept.push(line); continue }
+    const [, word, rest] = m
+    if (word === 'if' || word === 'ifdef' || word === 'ifndef') {
+      const outer = live()
+      const name = rest.trim().split(/\s+/)[0]
+      const on = outer && (word === 'if' ? evalCondition(rest, known) : known.has(name) === (word === 'ifdef'))
+      open.push({ live: on, taken: on, outer })
+      continue
+    }
+    const top = open[open.length - 1]
+    if (word === 'elif' || word === 'else') {
+      if (!top) continue
+      const on = top.outer && !top.taken && (word === 'else' || evalCondition(rest, known))
+      top.live = on
+      top.taken ||= on
+      continue
+    }
+    if (word === 'endif') { open.pop(); continue }
+    if (word === 'undef') { if (live()) known.delete(rest.trim()); continue }
+    if (word !== 'define' || !live()) continue
+    const d = /^\s*(\w+)(?:\(([^)]*)\))?\s*(.*?)\s*$/.exec(rest)
     if (!d) continue
     const [, name, args, body] = d
     if (BOUND_NAMES.has(name)) continue
     if (args !== undefined) kept.push(`const ${name} = (${args}) => (${body || 'undefined'});`)
-    else if (body) defines.push({ name, value: body })
+    else {
+      known.set(name, body)
+      if (body) defines.push({ name, value: body })
+    }
   }
   return kept.join('\n')
 }
@@ -411,11 +491,12 @@ function scanOperandEnd(src: string, start: number): number {
 
 const C_CAST_RE = new RegExp(`\\(\\s*(${TYPE_SRC})\\s*\\*?\\s*\\)`, 'g')
 const FN_CAST_RE = new RegExp(`\\b(?:static_cast\\s*<\\s*(${TYPE_SRC})\\s*>|(${TYPE_SRC}))\\s*\\(`, 'g')
-const CAST_BASES = new Set(TYPE_BASES.filter((b) => !CLASS_TYPES.has(b) && b !== 'auto' && b !== 'TBlendType' && b !== 'TProgmemRGBGradientPalette_byte'))
+const CAST_BASES = new Set(TYPE_BASES.filter((b) =>
+  !CLASS_TYPES.has(b) && !PROGMEM_PALETTE_TYPES.has(b) && b !== 'auto' && b !== 'TBlendType' && b !== 'TProgmemRGBGradientPalette_byte'))
 
 function rewriteCasts(src: string): string {
   // sizeof(arr) / sizeof(arr[0]) → arr.length; sizeof(type) → its byte count.
-  src = src.replace(/\bsizeof\s*\(\s*(\w+)\s*\)\s*\/\s*sizeof\s*\(\s*(?:\1\s*\[\s*0\s*\]|\*\s*\1|[\w\s]+)\s*\)/g, '$1.length')
+  src = src.replace(/\bsizeof\s*\(\s*(\w+)\s*\)\s*\/\s*sizeof\s*\(\s*(?:\1\s*\[\s*0\s*\]|\(\s*\1\s*\)\s*\[\s*0\s*\]|\*\s*\1|[\w\s]+)\s*\)/g, '$1.length')
   src = src.replace(new RegExp(`\\bsizeof\\s*\\(\\s*(${TYPE_SRC})\\s*\\)`, 'g'),
     (m, type: string) => String(SIZEOF_BYTES[type.trim().replace(/\s+/g, ' ')] ?? m))
   // Functional casts and static_cast: `uint8_t(x + 1)` → `((x + 1) & 255)`.
@@ -427,7 +508,7 @@ function rewriteCasts(src: string): string {
     const close = matchClose(src, open)
     const repl = castExpr(words, src.slice(open + 1, close).trim())
     src = src.slice(0, m.index) + repl + src.slice(close + 1)
-    FN_CAST_RE.lastIndex = m.index + repl.length
+    FN_CAST_RE.lastIndex = m.index   // rescan the operand: it may hold a cast of its own
   }
   // C-style casts: `(uint8_t)x` → `((x) & 255)`.
   for (let m = C_CAST_RE.exec(src); m; m = C_CAST_RE.exec(src)) {
@@ -439,7 +520,7 @@ function rewriteCasts(src: string): string {
     if (opEnd === opStart) continue
     const repl = castExpr(words, src.slice(opStart, opEnd).trim())
     src = src.slice(0, m.index) + repl + src.slice(opEnd)
-    C_CAST_RE.lastIndex = m.index + repl.length
+    C_CAST_RE.lastIndex = m.index   // `(uint32_t)((uint32_t)a * b)`: the operand's own casts come next
   }
   return src
 }
@@ -495,6 +576,7 @@ function emitDeclarator(d: Declarator, base: string): string {
     const inner = d.init.slice(1, -1).trim()
     if (base === 'CRGB' || base === 'CHSV') return `${d.name} = ${base}(${inner})`
     if (CLASS_TYPES.has(base)) return `${d.name} = ${base}(${braceToArray(d.init)})`
+    if (PROGMEM_PALETTE_TYPES.has(base)) return `${d.name} = CRGBPalette16(${braceToArray(d.init)})`
     return `${d.name} = ${braceToArray(d.init)}`
   }
   return `${d.name} = ${d.init}`
@@ -645,7 +727,19 @@ const EVERY_N_SCALE: Record<string, string> = { MILLISECONDS: '', MILLIS: '', SE
 interface TranspileContext extends DeclContext {
   nextTimer: number
   timerNames: Map<string, number>
+  /** `CEveryNMillis name(period);` objects: the period each was built with, as source. */
+  timerObjects: Map<string, string>
+  /** Names a `typedef` gave to an array of function pointers. */
+  fnListTypes: Set<string>
 }
+
+const FN_LIST_TYPEDEF_RE = /\btypedef\s+\w+\s*\(\s*\*\s*(\w+)\s*\[\s*\]\s*\)\s*\([^)]*\)\s*;/g
+
+// `CEveryNMillis blink(250);` declares a timer object that `if (blink)` or
+// `blink.ready()` polls. The declaration goes, the name takes a timer number,
+// and each poll becomes the same `everyN` call the macros use.
+const TIMER_OBJECT_RE = /\bCEveryN(Millis|Milliseconds|Seconds|Minutes|Hours)\s+(\w+)\s*\(([^;]*)\)\s*;/g
+const TIMER_OBJECT_SCALE: Record<string, string> = { Millis: '', Milliseconds: '', Seconds: ' * 1000', Minutes: ' * 60000', Hours: ' * 3600000' }
 
 const RGB_METHODS = 'nscale8|nscale8_video|fadeToBlackBy|fadeLightBy|setHSV|setRGB|addToRGB|subtractFromRGB|maximizeBrightness|getAverageLight|getLuma'
 const FN_DEF_RE = new RegExp(`\\b(?:${TYPE_SRC}|void)\\s*[*&]?\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(?:const\\s*)?\\{`, 'g')
@@ -667,6 +761,18 @@ function transpileSection(code: string, ctx: TranspileContext): string {
   let typed = code
     .replace(/\bstatic\s+/g, '')
     .replace(/\b(?:FL_PROGMEM|PROGMEM)\b/g, '')
+    // `typedef void (*PatternList[])(); PatternList gPatterns = { a, b };`: a
+    // list of functions is an array of them.
+    .replace(FN_LIST_TYPEDEF_RE, (_m, name: string) => { ctx.fnListTypes.add(name); return '' })
+    .replace(/\b(\w+)\s+(\w+)\s*=\s*\{([^{}]*)\}\s*;/g, (m, type: string, name: string, items: string) =>
+      (ctx.fnListTypes.has(type) ? `const ${name} = [${items}];` : m))
+    .replace(TIMER_OBJECT_RE, (_m, unit: string, name: string, period: string) => {
+      ctx.timerNames.set(name, ctx.nextTimer++)
+      ctx.timerObjects.set(name, `(${period.trim()})${TIMER_OBJECT_SCALE[unit]}`)
+      return ''
+    })
+    // FastLED's long channel names: `px.red` is `px.r`.
+    .replace(/\.(red|green|blue)\b(?!\s*\()/g, (_m, channel: string) => `.${channel[0]}`)
     .replace(/\bpgm_read_(?:byte|word|dword|float)(?:_near)?\s*\(\s*&?\s*/g, '(')
     .replace(GRADIENT_RE, (_m, name: string, bytes: string) => `const ${name} = gradientPalette([${bytes.trim()}]);`)
     .replace(GRADIENT_ARRAY_RE, (_m, name: string, bytes: string) => `const ${name} = gradientPalette([${bytes.trim()}]);`)
@@ -694,6 +800,11 @@ function transpileSection(code: string, ctx: TranspileContext): string {
     typed = typed
       .replace(new RegExp(`\\b${name}\\.setPeriod\\s*\\(`, 'g'), `everyNSetPeriod(${k}, `)
       .replace(new RegExp(`\\b${name}\\.reset\\s*\\(\\s*\\)`, 'g'), `everyNReset(${k})`)
+    const period = ctx.timerObjects.get(name)
+    if (period === undefined) continue
+    typed = typed
+      .replace(new RegExp(`\\b${name}\\.ready\\s*\\(\\s*\\)`, 'g'), `everyN(${k}, ${period})`)
+      .replace(new RegExp(`\\b${name}\\b(?!\\s*[.=])`, 'g'), `everyN(${k}, ${period})`)
   }
   return wrapNarrowAssignments(typed, ctx.widths)
 }
@@ -715,14 +826,17 @@ export function transpileCode(code: string): string {
  *  `#define`s from the Global section apply to the Loop section too. */
 export function transpileSections(globalCode: string, code: string): { globalBody: string; body: string } {
   const defines: Define[] = []
-  let g = stripDirectives(stripComments(globalCode), defines)
+  // `fl::CRGB`, `fl::XYMap`: FastLED's namespace is the preview's only one.
+  const plain = (src: string) => stripComments(src).replace(/\bfl::/g, '')
+  const known = new Map<string, string>()
+  let g = stripDirectives(plain(globalCode), defines, known)
   const globalDefines = defines.length
-  let l = stripDirectives(stripComments(code), defines)
+  let l = stripDirectives(plain(code), defines, known)
   for (let i = 0; i < defines.length; i++) defines[i].value = substituteDefines(defines[i].value, defines.slice(0, i))
   g = substituteDefines(g, defines.slice(0, globalDefines))
   l = substituteDefines(l, defines)
   const hoisted = hoistStatics(g, l)
-  const ctx: TranspileContext = { widths: new Map(), crgbArrays: new Set(), nextTimer: 0, timerNames: new Map() }
+  const ctx: TranspileContext = { widths: new Map(), crgbArrays: new Set(), nextTimer: 0, timerNames: new Map(), timerObjects: new Map(), fnListTypes: new Set() }
   collectNarrowTypes(hoisted.globalSrc, ctx.widths)
   collectNarrowTypes(hoisted.loopSrc, ctx.widths)
   return { globalBody: transpileSection(hoisted.globalSrc, ctx), body: transpileSection(hoisted.loopSrc, ctx) }
