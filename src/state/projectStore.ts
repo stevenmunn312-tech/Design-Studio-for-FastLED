@@ -4,8 +4,10 @@ import type { PersistedWorkspace } from './workspacePersistence'
 import { blankWorkspace, cloneWorkspace, ownedWorkspace } from './workspacePersistence'
 import { useUiStore } from './uiStore'
 import { readableSaves } from './saveFormat'
-import { dropOldestSnapshot } from './snapshotHistory'
+import { dropOldestSnapshot, holdSnapshotsInDb, planSnapshotDb } from './snapshotHistory'
+import { openProjectDb, readProjectDb, writeProjectDb } from './browserProjectDb'
 import { sanitizeProject } from '../utils/projectFileIO'
+import { EMBEDDED } from '../utils/embedMode'
 import {
   normalizeProjectUploadTargets,
   normalizeUploadTarget,
@@ -103,6 +105,7 @@ const KEY = 'design-studio-for-fastled.projects.v1'
 const CURRENT_PROJECT_KEY = 'design-studio-for-fastled.current-project.v1'
 const CURRENT_WORKSPACE_KEY = 'design-studio-for-fastled.current-workspace.v1'
 const SYNC_KEY = 'design-studio-for-fastled.projects-sync.v1'
+const TAB_CHANNEL = 'design-studio-for-fastled.projects'
 const LEGACY_AUTOSAVE_KEY = 'design-studio-for-fastled-graph'
 const DISK_SYNC = !import.meta.env.VITEST
 const RECENT_PROJECT_LIMIT = 6
@@ -450,8 +453,12 @@ function persistCurrentWorkspaceSnapshot(project: SavedProject | undefined): voi
     browserCopySaved = true
   } catch {
     // Keep running when storage is unavailable or full, but remember it: with
-    // the helper also offline, this save landed nowhere.
-    browserCopySaved = false
+    // the helper also offline, this save landed nowhere. With IndexedDB this
+    // is only the spare copy a closing tab leaves, and the save is there. The
+    // copy that did not fit must not leave an older one behind: that could be
+    // a project deleted since, which the next load would bring back.
+    if (!projectDb) browserCopySaved = false
+    else try { localStorage.removeItem(CURRENT_WORKSPACE_KEY) } catch { /* storage unavailable */ }
   }
 }
 
@@ -622,10 +629,9 @@ export function reconcileProjectsFromDisk(
   return { projects: sortProjects([...merged.values()]), projectsToSave, keptCopies }
 }
 
-function normalizeState(parsed: Partial<PersistedState> | null | undefined): PersistedState {
-  const currentWorkspace = loadCurrentWorkspaceSnapshot()
-  const rawProjects = Array.isArray(parsed?.projects) ? parsed.projects : []
-  const projects = rawProjects
+/** The stored records that have a project's shape, tidied. */
+function validStoredProjects(raw: unknown): SavedProject[] {
+  return (Array.isArray(raw) ? raw as (SavedProject | null | undefined)[] : [])
     .filter((project): project is SavedProject =>
       !!project
       && typeof project.id === 'string'
@@ -640,6 +646,11 @@ function normalizeState(parsed: Partial<PersistedState> | null | undefined): Per
       name: trimName(project.name) || 'Untitled Project',
       ...normalizeProjectUploadTargets(project),
     }))
+}
+
+function normalizeState(parsed: Partial<PersistedState> | null | undefined): PersistedState {
+  const currentWorkspace = loadCurrentWorkspaceSnapshot()
+  const projects = validStoredProjects(parsed?.projects)
   const sorted = sortProjects(projects)
   const preferredProjectId =
     loadCurrentProjectHint()
@@ -709,6 +720,15 @@ let lastStorageFullWarningMs = 0
 let snapshotsDroppedSaid = false
 
 function persist(state: PersistedState) {
+  if (projectDb) {
+    // The open project also goes to localStorage, synchronously: a tab that
+    // closes before the write below commits leaves its last save there, and
+    // the next load takes whichever copy is newer.
+    persistCurrentProjectHint(state.currentProjectId)
+    persistCurrentWorkspaceSnapshot(state.projects.find((project) => project.id === state.currentProjectId))
+    queueDbWrite(state)
+    return
+  }
   if (writeProjects(state)) return
   // Storage is full. The recovery snapshots (up to five whole workspaces) are
   // the one large thing kept there that projects can do without; they give
@@ -719,9 +739,16 @@ function persist(state: PersistedState) {
       return
     }
   }
-  // Keep the in-memory copy, and say so: until now this failed in silence.
-  // Not while the helper keeps the files: then the work is on disk, and a
-  // warning every 30 s about the browser's spare copy only alarms.
+  sayBrowserCopyStale()
+}
+
+/**
+ * The browser's copy could not be written. Keep the in-memory copy, and say
+ * so: until 2026-12 this failed in silence. Not while the helper keeps the
+ * files: then the work is on disk, and a warning every 30 s about the
+ * browser's spare copy only alarms.
+ */
+function sayBrowserCopyStale() {
   if (helperHoldsProjects || Date.now() - lastStorageFullWarningMs < 30_000) return
   lastStorageFullWarningMs = Date.now()
   useUiStore.getState().setStatus(
@@ -739,6 +766,172 @@ function saySnapshotsDropped() {
   if (helperHoldsProjects || snapshotsDroppedSaid) return
   snapshotsDroppedSaid = true
   useUiStore.getState().setStatus('Browser storage is full: dropped the oldest recovery snapshots to keep saving projects.', 'info')
+}
+
+// ── IndexedDB copy ──────────────────────────────────────────────────────────
+// Set by `hydrateProjectStorage`. From then on the project list lives in
+// IndexedDB (browserProjectDb.ts), a record per project, and `persist` writes
+// behind: the store's in-memory list is the live copy. Null, the list is the
+// one localStorage string it always was.
+let projectDb: IDBDatabase | null = null
+/** Each project as IndexedDB holds it, by identity: a save writes the rest. */
+let storedProjects = new Map<string, SavedProject>()
+let storedRecentIds = ''
+let dbWriteQueued: PersistedState | null = null
+let dbWriting = false
+/** Opened with the database: tabs tell each other when they have written. */
+let tabChannel: BroadcastChannel | null = null
+
+/** Write `state` when the write under way finishes; a newer state replaces one still waiting. */
+function queueDbWrite(state: PersistedState) {
+  dbWriteQueued = state
+  if (!dbWriting) void drainDbWrites()
+}
+
+async function drainDbWrites() {
+  dbWriting = true
+  try {
+    while (dbWriteQueued && projectDb) {
+      const state = dbWriteQueued
+      dbWriteQueued = null
+      const putProjects = state.projects.filter((project) => storedProjects.get(project.id) !== project)
+      const ids = new Set(state.projects.map((project) => project.id))
+      const deleteProjectIds = [...storedProjects.keys()].filter((id) => !ids.has(id))
+      const recentIds = JSON.stringify(state.recentProjectIds)
+      if (putProjects.length === 0 && deleteProjectIds.length === 0 && recentIds === storedRecentIds) continue
+      try {
+        await writeProjectDb(projectDb, { putProjects, deleteProjectIds, recentProjectIds: state.recentProjectIds })
+      } catch {
+        // Nothing of this write applied; the next save sends it all again.
+        browserCopySaved = false
+        sayBrowserCopyStale()
+        continue
+      }
+      for (const project of putProjects) storedProjects.set(project.id, project)
+      for (const id of deleteProjectIds) storedProjects.delete(id)
+      storedRecentIds = recentIds
+      browserCopySaved = true
+      tabChannel?.postMessage('projects')
+    }
+  } finally {
+    dbWriting = false
+  }
+}
+
+/** Resolves when every save queued so far is in IndexedDB (or has failed). */
+export async function projectStorageSettled(): Promise<void> {
+  while (dbWriting || dbWriteQueued) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+/**
+ * The list to open with: IndexedDB's projects and the ones localStorage still
+ * holds (the whole list before the move, afterwards only the open project's
+ * spare copy), each project in its newer version. On a tie the localStorage
+ * copy wins only when it knows a later disk base.
+ */
+export function mergeStoredProjects(inDb: SavedProject[], inLocalStorage: SavedProject[]): SavedProject[] {
+  const merged = new Map(inDb.map((project) => [project.id, project]))
+  for (const project of inLocalStorage) {
+    const existing = merged.get(project.id)
+    if (!existing
+      || project.updatedAt > existing.updatedAt
+      || (project.updatedAt === existing.updatedAt && (project.diskBase ?? -Infinity) > (existing.diskBase ?? -Infinity))) {
+      merged.set(project.id, project)
+    }
+  }
+  return sortProjects([...merged.values()])
+}
+
+let hydration: Promise<void> | null = null
+/** The app opened without waiting any longer: the move must change nothing now. */
+let hydrationAbandoned = false
+/** How long the app waits on IndexedDB before opening on localStorage's list. */
+const HYDRATION_WAIT_MS = 8_000
+
+/**
+ * Move the project list and the recovery snapshots into IndexedDB, and from
+ * then on keep them there. Await it before the first render: until it
+ * resolves the store holds only what localStorage had.
+ *
+ * The first run on a browser that saved before 2026-12 is the migration: every
+ * project and snapshot in localStorage is written to IndexedDB in one
+ * transaction, and the localStorage copies are removed only once that has
+ * committed. If IndexedDB is missing, or the write fails, nothing is removed
+ * and the app goes on saving to localStorage as before; the next load tries
+ * again. A list an older build's tab writes later is folded in the same way.
+ */
+export function hydrateProjectStorage(): Promise<void> {
+  hydration ??= Promise.race([
+    moveToProjectDb().catch(() => undefined),
+    // A database that never answers (blocked by another tab's upgrade, a
+    // broken profile) must not keep the app shut.
+    new Promise<void>((resolve) => setTimeout(() => {
+      hydrationAbandoned = true
+      resolve()
+    }, HYDRATION_WAIT_MS)),
+  ])
+  return hydration
+}
+
+async function moveToProjectDb(): Promise<void> {
+  // An embedded demo keeps everything in memory (docs/design/embed-mode.md).
+  if (EMBEDDED) return
+  const db = await openProjectDb()
+  if (!db) return
+  const contents = await readProjectDb(db)
+  if (hydrationAbandoned) return
+  const state = useProjectStore.getState()
+  const inDb = validStoredProjects(contents.projects)
+  const projects = mergeStoredProjects(inDb, state.projects)
+  const currentProjectId = [bootProjectHint, state.currentProjectId].find((id) => projects.some((project) => project.id === id))
+    ?? projects[0]?.id ?? ''
+  // The recent list rides with the project list: localStorage's until the
+  // move, IndexedDB's after it.
+  let listInLocalStorage = false
+  try { listInLocalStorage = localStorage.getItem(KEY) !== null } catch { /* storage unavailable */ }
+  const recentProjectIds = contents.migrated && !listInLocalStorage
+    ? normalizeRecentProjectIds(contents.recentProjectIds, projects, currentProjectId)
+    : state.recentProjectIds
+  const next = buildState(projects, currentProjectId, recentProjectIds)
+  const snapshots = planSnapshotDb(contents.snapshots)
+  const stored = new Set(inDb)
+  await writeProjectDb(db, {
+    ...snapshots.write,
+    putProjects: next.projects.filter((project) => !stored.has(project)),
+    recentProjectIds: next.recentProjectIds,
+    markMigrated: true,
+  })
+  // Committed: IndexedDB holds everything, so the old copies can go. Unless
+  // the app has opened meanwhile: it is saving to localStorage, so that stays
+  // the copy in use and the next load folds the two together again.
+  if (hydrationAbandoned) return
+  projectDb = db
+  storedProjects = new Map(next.projects.map((project) => [project.id, project]))
+  storedRecentIds = JSON.stringify(next.recentProjectIds)
+  holdSnapshotsInDb(db, snapshots.snapshots)
+  try { localStorage.removeItem(KEY) } catch { /* storage unavailable */ }
+  useProjectStore.setState(next)
+  persistCurrentProjectHint(next.currentProjectId)
+  persistCurrentWorkspaceSnapshot(next.projects.find((project) => project.id === next.currentProjectId))
+  if (typeof BroadcastChannel !== 'undefined') {
+    tabChannel = new BroadcastChannel(TAB_CHANNEL)
+    tabChannel.onmessage = () => { void adoptOtherTabDbWrite() }
+  }
+}
+
+/** Another tab wrote to IndexedDB: read the list it left and fold it in. */
+async function adoptOtherTabDbWrite() {
+  if (!projectDb) return
+  let theirs: SavedProject[]
+  try {
+    theirs = validStoredProjects((await readProjectDb(projectDb)).projects)
+  } catch {
+    return
+  }
+  // These are the records as stored, so a project this tab holds newer is
+  // written back by the persist below and nothing else is.
+  storedProjects = new Map(theirs.map((project) => [project.id, project]))
+  adoptOtherTabProjects(theirs)
 }
 
 /**
@@ -773,7 +966,7 @@ export function mergeOtherTabProjects(
   return { projects: sortProjects(merged), currentChangedElsewhere, differsFromTheirs }
 }
 
-/** Another tab wrote the project list: take its changes rather than overwrite them on our next save. */
+/** Another tab wrote the localStorage project list: take its changes rather than overwrite them on our next save. */
 function adoptOtherTabWrite(raw: string) {
   let theirs: PersistedState
   try {
@@ -781,9 +974,13 @@ function adoptOtherTabWrite(raw: string) {
   } catch {
     return
   }
+  adoptOtherTabProjects(theirs.projects)
+}
+
+function adoptOtherTabProjects(theirs: SavedProject[]) {
   const state = useProjectStore.getState()
   const { projects, currentChangedElsewhere, differsFromTheirs } = mergeOtherTabProjects(
-    state.projects, theirs.projects, state.currentProjectId,
+    state.projects, theirs, state.currentProjectId,
   )
   const currentProjectId = projects.some((project) => project.id === state.currentProjectId)
     ? state.currentProjectId
@@ -802,6 +999,9 @@ function adoptOtherTabWrite(raw: string) {
   }
 }
 
+// Read before `load`, which rewrites the hint to a project it could find:
+// after the move to IndexedDB localStorage holds at most the open project.
+const bootProjectHint = loadCurrentProjectHint()
 const initial = load()
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
@@ -1068,7 +1268,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key !== KEY || event.newValue === null) return
+    // With IndexedDB the list is not in localStorage: only a tab of an older
+    // build writes it there, and the next load folds that in.
+    if (projectDb || event.key !== KEY || event.newValue === null) return
     adoptOtherTabWrite(event.newValue)
   })
 }

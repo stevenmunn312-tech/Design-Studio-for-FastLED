@@ -40,16 +40,17 @@ are S, M or L. Sections run from most to least harmful.
   and the hide flush (`src/App.tsx:441-453`) runs changed or not. There is no
   `storage` listener. The Pattern Library `persist`
   (`src/state/patterns/patternLibrary.ts:159-165`) does the same.
-- [ ] **A4 · A full localStorage loses saves silently (S stopgap, M/L real
+- [x] **A4 · A full localStorage loses saves silently (S stopgap, M/L real
   fix).** The project-list write fails in a bare `catch`
   (`projectStore.ts:417-444`) while five whole-workspace snapshots stay. Stopgap:
   clear snapshots, retry, and say so when it still fails. Real fix: project
   bodies and snapshots in IndexedDB.
-  - [ ] Stopgap done 2026-12-06. Still open: the real fix, project bodies and
-    snapshots in IndexedDB. Decided 2026-12-08: a separate task later, with
-    its own migration testing; the stopgap stays meanwhile. Its warning is
-    quiet while the helper keeps the files (2026-12-08): the desktop app
-    showed it every 30 s with every save landing on disk.
+  - [x] Done 2026-12-09. Projects and recovery snapshots live in IndexedDB
+    (`src/state/browserProjectDb.ts`), a record each; a save writes only the
+    project that changed. The first load moves the localStorage copies across
+    and removes them only once that write has committed. localStorage keeps
+    the open project as a spare copy for a tab that closes mid-save. The
+    stopgap remains only as the path for a browser with no IndexedDB.
 - [x] **A5 · Recovery snapshots are global, not per project (S/M, seen).**
   `Snapshot` has no project id (`src/state/snapshotHistory.ts:3`), so Recover
   can restore one project's graph into another. Do with A4.

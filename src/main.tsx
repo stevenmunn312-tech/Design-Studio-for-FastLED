@@ -5,6 +5,7 @@ import App from './App'
 import { ErrorBoundary } from './components/Layout/ErrorBoundary'
 import { removeOfflineInstall, servedByDesktopApp, updateIsArriving } from './utils/appUpdate'
 import { EMBEDDED } from './utils/embedMode'
+import { hydrateProjectStorage } from './state/projectStore'
 
 // Dev-only: warn if any infinitely-animated element grows a CSS filter again
 // (an unbounded GPU-memory leak in Chromium). Tree-shaken out of production.
@@ -71,14 +72,24 @@ if (serviceWorkers?.controller && !DESKTOP) {
 
 const root = document.getElementById('root')!
 
+let started = false
+
+// The project list is read from IndexedDB, which answers later: the app opens
+// once it is in the store, so nothing is opened or saved over a list still on
+// its way. It settles either way; without IndexedDB the store already holds
+// what localStorage had.
 function start(): void {
-  createRoot(root).render(
-    <StrictMode>
-      <ErrorBoundary label="Design Studio" root>
-        <App />
-      </ErrorBoundary>
-    </StrictMode>
-  )
+  if (started) return
+  started = true
+  void hydrateProjectStorage().then(() => {
+    createRoot(root).render(
+      <StrictMode>
+        <ErrorBoundary label="Design Studio" root>
+          <App />
+        </ErrorBoundary>
+      </StrictMode>
+    )
+  })
 }
 
 // How long the update notice may stand before the app opens anyway, on the

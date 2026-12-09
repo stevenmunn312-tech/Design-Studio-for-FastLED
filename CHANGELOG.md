@@ -33,6 +33,13 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The browser's copy of your projects and recovery snapshots no longer runs
+  out of room. It lived in localStorage, about 5 MB for everything, rewritten
+  whole on every save; a few projects with music filled it and later saves
+  were lost. It now lives in IndexedDB, which has the disk's room, and a save
+  writes only the project that changed. The first launch moves what you have
+  across and keeps the old copy until the move has succeeded. A browser with
+  no IndexedDB carries on as before.
 - `sin8`, `cos8` and `sin16` in a formula give the preview the same numbers
   the board computes. The preview used a true sine, so a formula built on them
   could differ from the LEDs by a few steps of brightness or position.

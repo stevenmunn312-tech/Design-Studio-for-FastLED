@@ -183,6 +183,17 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   blank or small stale copy (localStorage quota exceeded while the helper was deaf) can never replace
   a large project (seen twice on 2026-10-30). When a save reaches neither the helper nor the browser,
   the status bar says so.
+- **The browser copy lives in IndexedDB, written behind.** `browserProjectDb.ts` holds one record per
+  project and per recovery snapshot; the store's in-memory list is the live copy and `persist` queues
+  a write of only the records whose identity changed (`storedProjects`). `hydrateProjectStorage` runs
+  in `main.tsx` before the first render: it merges IndexedDB with whatever localStorage still holds
+  (newer `updatedAt` wins), writes the result in one transaction, and removes the localStorage list
+  and snapshots only after that commit. Any failure, or no IndexedDB, leaves the localStorage path in
+  use and the next load tries again. localStorage still takes the open project synchronously
+  (`CURRENT_WORKSPACE_KEY`), because a closing tab cannot wait for a transaction; the next load takes
+  whichever copy is newer. Tabs announce a committed write on a `BroadcastChannel` and the receiver
+  runs the same `mergeOtherTabProjects` rules the `storage` event used. The sync journal and the
+  reconcile rules above are unchanged. Tests: `projectStoreDb.test.ts` (uses `fake-indexeddb`).
 - **The helper keeps an in-memory index of the Projects folder.** One entry per file (id,
   `updatedAt`, format version, hash, whether it can be listed) is reused while the file's size,
   mtime and inode are unchanged, so an autosave parses only the file it writes. The listing sends
