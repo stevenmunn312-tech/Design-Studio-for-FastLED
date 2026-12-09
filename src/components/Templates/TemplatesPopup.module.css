@@ -13,7 +13,7 @@
   max-height: calc(100dvh - var(--menubar-height) - 48px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: rgba(156, 232, 255, 0.42) color-mix(in srgb, var(--text-primary) 4%, transparent);
+  scrollbar-color: color-mix(in srgb, var(--paint-9ce8ff) 42%, transparent) color-mix(in srgb, var(--text-primary) 4%, transparent);
   scrollbar-width: thin;
   padding: calc(var(--space-0) * 4.5);
   display: flex;
@@ -33,7 +33,7 @@
 .popup::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: var(--radius-control);
-  background: rgba(156, 232, 255, 0.42);
+  background: color-mix(in srgb, var(--paint-9ce8ff) 42%, transparent);
   background-clip: content-box;
 }
 
@@ -117,7 +117,7 @@
   border-radius: 16px;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 3%, transparent), color-mix(in srgb, var(--text-primary) 1.5%, transparent)),
-    rgba(6, 9, 12, 0.9);
+    color-mix(in srgb, var(--paint-06090c) 90%, transparent);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -221,7 +221,7 @@
 .blankCard {
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 2.5%, transparent), color-mix(in srgb, var(--text-primary) 1.2%, transparent)),
-    rgba(6, 9, 12, 0.92);
+    color-mix(in srgb, var(--paint-06090c) 92%, transparent);
 }
 
 .preview {
@@ -230,7 +230,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
   background:
     radial-gradient(circle at 50% 12%, color-mix(in srgb, var(--text-primary) 6%, transparent), transparent 44%),
-    linear-gradient(180deg, rgba(4, 8, 11, 0.8), rgba(10, 14, 18, 0.96));
+    linear-gradient(180deg, color-mix(in srgb, var(--paint-04080b) 80%, transparent), color-mix(in srgb, var(--paint-0a0e12) 96%, transparent));
   overflow: hidden;
 }
 
@@ -245,10 +245,10 @@
 /* Starter maps are a sketch of the patch, not the canvas: every node takes
    the brand accent, and the wires keep their signal colours. */
 .previewNode rect {
-  fill: color-mix(in srgb, var(--accent-ui) 12%, rgba(18, 24, 31, 0.98));
+  fill: color-mix(in srgb, var(--accent-ui) 12%, color-mix(in srgb, var(--paint-12181f) 98%, transparent));
   stroke: color-mix(in srgb, var(--accent-ui) 38%, color-mix(in srgb, var(--text-primary) 8%, transparent));
   stroke-width: 1;
-  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.32));
+  filter: drop-shadow(0 5px 8px color-mix(in srgb, black 32%, transparent));
 }
 
 .previewNode text {
@@ -256,12 +256,12 @@
   font-size: var(--fs-label);
   font-weight: 700;
   paint-order: stroke;
-  stroke: rgba(4, 7, 10, 0.7);
+  stroke: color-mix(in srgb, var(--paint-04070a) 70%, transparent);
   stroke-width: 1.5px;
 }
 
 .previewBlank {
-  background: linear-gradient(180deg, rgba(4, 8, 11, 0.9), rgba(10, 14, 18, 0.98));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--paint-04080b) 90%, transparent), color-mix(in srgb, var(--paint-0a0e12) 98%, transparent));
 }
 
 

@@ -367,8 +367,10 @@ each held by a test that reads the stylesheet.
 
 ## Visual system
 
-- Colour comes from `src/themes/tokens.css` only. Module CSS carries no hex (stylelint
-  `color-no-hex`, via `npm run lint:styles` and CI). A fixed illustrative colour that is not
+- Colour comes from `src/themes/tokens.css` only. Module CSS carries no hex and no
+  `rgb()`/`rgba()`/`hsl()` literal (stylelint `color-no-hex` and `function-disallowed-list`,
+  via `npm run lint:styles` and CI). A translucent colour is
+  `color-mix(in srgb, <token> N%, transparent)`; shadows and scrims mix the keyword `black`. A fixed illustrative colour that is not
   a theme token goes in the `--paint-<hex>` palette there; chrome states use `--accent-ui`
   and `--accent-ui-text`, never a category accent.
 - The brand palette is the seven `--brand-*` tokens: white-LED colour temperatures from

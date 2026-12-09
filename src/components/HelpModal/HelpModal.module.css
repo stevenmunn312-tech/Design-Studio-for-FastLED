@@ -180,7 +180,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg-primary);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.26);
+  box-shadow: 0 12px 28px color-mix(in srgb, black 26%, transparent);
 }
 
 .helpFigure figcaption {

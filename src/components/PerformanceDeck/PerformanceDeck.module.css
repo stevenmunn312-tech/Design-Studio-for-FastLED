@@ -7,7 +7,7 @@
   height: 100%;
   border-left: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg-panel) 96%, black);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.2);
+  box-shadow: -8px 0 24px color-mix(in srgb, black 20%, transparent);
   overflow: hidden;
 }
 

@@ -83,12 +83,12 @@
 
 .deleteBtn {
   background: none;
-  border: 1px solid rgba(255, 110, 110, 0.2);
+  border: 1px solid color-mix(in srgb, var(--paint-ff6e6e) 20%, transparent);
   color: var(--paint-ffb3b3);
 }
 .deleteBtn:hover {
-  background: rgba(255, 110, 110, 0.08);
-  border-color: rgba(255, 110, 110, 0.34);
+  background: color-mix(in srgb, var(--paint-ff6e6e) 8%, transparent);
+  border-color: color-mix(in srgb, var(--paint-ff6e6e) 34%, transparent);
 }
 
 .primaryBtn:disabled,

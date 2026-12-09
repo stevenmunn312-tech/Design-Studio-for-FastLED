@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.68);
+  background: color-mix(in srgb, black 68%, transparent);
   /* No z-index here: each composer sets its own. A composed class only ties
      the composer on specificity, and this file can load after the composer's,
      so a base value here silently beat the save prompt's 140 and left it
@@ -47,7 +47,7 @@
   composes: sharedOverlay;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.62);
+  background: color-mix(in srgb, black 62%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -62,7 +62,7 @@
   background: var(--bg-panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-dialog);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 20px 40px color-mix(in srgb, black 35%, transparent);
   display: flex;
   flex-direction: column;
   gap: calc(var(--space-0) * 3.5);

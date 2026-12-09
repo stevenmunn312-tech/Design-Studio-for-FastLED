@@ -332,14 +332,14 @@
 
 .checkingBadge {
   color: var(--accent-ui);
-  border-color: rgba(156, 232, 255, 0.28);
-  background: rgba(156, 232, 255, 0.08);
+  border-color: color-mix(in srgb, var(--paint-9ce8ff) 28%, transparent);
+  background: color-mix(in srgb, var(--paint-9ce8ff) 8%, transparent);
 }
 
 .missingBadge {
   color: var(--paint-ffcc66);
-  border-color: rgba(255, 204, 102, 0.28);
-  background: rgba(255, 204, 102, 0.08);
+  border-color: color-mix(in srgb, var(--paint-ffcc66) 28%, transparent);
+  background: color-mix(in srgb, var(--paint-ffcc66) 8%, transparent);
 }
 
 /* "Use PSRAM" toggle + OPI/QSPI type picker (shown only for PSRAM-capable boards) */
@@ -533,7 +533,7 @@
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--bg-panel) 98%, var(--paint-06110e)), color-mix(in srgb, var(--bg-panel) 92%, transparent));
   border-block: 1px solid color-mix(in srgb, var(--success) 16%, transparent);
-  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 10px 18px color-mix(in srgb, black 18%, transparent);
 }
 
 .actionGroup {
@@ -721,7 +721,7 @@
 
 .validationPrivacy {
   padding: calc(var(--space-0) * 2.5) calc(var(--space-0) * 3);
-  border: 1px solid rgba(156, 232, 255, 0.16);
+  border: 1px solid color-mix(in srgb, var(--paint-9ce8ff) 16%, transparent);
   border-radius: 12px;
   background: color-mix(in srgb, var(--accent-ui) 5.5%, transparent);
   color: var(--text-secondary);
@@ -759,9 +759,9 @@
   flex-direction: column;
   gap: calc(var(--space-0) * 0.5);
   padding: var(--space-1) calc(var(--space-0) * 2.25);
-  border-left: 2px solid rgba(255, 204, 102, 0.45);
+  border-left: 2px solid color-mix(in srgb, var(--paint-ffcc66) 45%, transparent);
   border-radius: 4px 9px 9px 4px;
-  background: rgba(255, 204, 102, 0.04);
+  background: color-mix(in srgb, var(--paint-ffcc66) 4%, transparent);
   color: var(--text-secondary);
 }
 
@@ -840,7 +840,7 @@
   padding: calc(var(--space-0) * 2.5);
   border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.28);
+  background: color-mix(in srgb, black 28%, transparent);
   color: var(--text-secondary);
   font-family: var(--font-body);
   font-size: var(--fs-label);
@@ -879,9 +879,9 @@
   align-items: center;
   gap: calc(var(--space-0) * 2.5);
   padding: calc(var(--space-0) * 2.25) calc(var(--space-0) * 2.5);
-  border: 1px solid rgba(255, 204, 102, 0.18);
+  border: 1px solid color-mix(in srgb, var(--paint-ffcc66) 18%, transparent);
   border-radius: 12px;
-  background: rgba(255, 204, 102, 0.035);
+  background: color-mix(in srgb, var(--paint-ffcc66) 3.5%, transparent);
 }
 
 .validationCardText {
@@ -905,9 +905,9 @@
 .validationCardButton {
   min-height: 30px;
   padding: calc(var(--space-0) * 1.25) calc(var(--space-0) * 2.75);
-  border: 1px solid rgba(255, 204, 102, 0.28);
+  border: 1px solid color-mix(in srgb, var(--paint-ffcc66) 28%, transparent);
   border-radius: var(--radius-control);
-  background: rgba(255, 204, 102, 0.08);
+  background: color-mix(in srgb, var(--paint-ffcc66) 8%, transparent);
   color: var(--paint-ffcc66);
   cursor: pointer;
   font-family: var(--font-body);
@@ -1207,7 +1207,7 @@
   align-items: flex-start;
   margin: 0;
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 1.2%, transparent), rgba(255, 255, 255, 0)),
+    linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 1.2%, transparent), transparent),
     var(--paint-0b0f14);
   overflow: auto;
   border-radius: 8px;
@@ -1418,7 +1418,7 @@
   border-radius: 14px;
   box-shadow:
     inset 0 1px color-mix(in srgb, var(--text-primary) 2.5%, transparent),
-    0 12px 28px rgba(0, 0, 0, 0.2);
+    0 12px 28px color-mix(in srgb, black 20%, transparent);
   z-index: auto;
   animation: none;
   overflow: hidden;
@@ -1594,8 +1594,8 @@
   flex-direction: column;
   gap: var(--space-0);
   padding: calc(var(--space-0) * 2.5) var(--space-2);
-  border-bottom: 1px solid rgba(255, 204, 0, 0.18);
-  background: rgba(255, 204, 0, 0.05);
+  border-bottom: 1px solid color-mix(in srgb, var(--paint-ffcc00) 18%, transparent);
+  background: color-mix(in srgb, var(--paint-ffcc00) 5%, transparent);
   color: var(--paint-c9d1d9);
   font-family: var(--font-body);
   font-size: 12px;
@@ -1619,7 +1619,7 @@
   width: 10px;
   height: 10px;
   flex: 0 0 auto;
-  border: 1.5px solid rgba(255, 204, 0, 0.28);
+  border: 1.5px solid color-mix(in srgb, var(--paint-ffcc00) 28%, transparent);
   border-top-color: var(--paint-ffcc00);
   border-radius: 50%;
   animation: consoleSpin 700ms linear infinite;

@@ -96,7 +96,7 @@
   border: 1px solid color-mix(in srgb, var(--text-primary) 4.5%, transparent);
   border-radius: 7px;
   background: color-mix(in srgb, var(--bg-primary) 26%, transparent);
-  box-shadow: inset 0 1px color-mix(in srgb, var(--text-primary) 2%, transparent), 0 3px 8px rgba(0,0,0,.1);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--text-primary) 2%, transparent), 0 3px 8px color-mix(in srgb, black 10%, transparent);
 }
 .indexCategoryHeader {
   width: 100%;
@@ -250,7 +250,7 @@
 .referencePanel { min-width: 0; padding: calc(var(--space-0) * 3.75); border: 1px solid color-mix(in srgb, var(--text-primary) 6.5%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--text-primary) 1.2%, transparent); }
 .panelLabel { margin-bottom: calc(var(--space-0) * 3.25); color: var(--text-primary); font-family: var(--font-body); font-size: 14px; font-weight: 700; }
 .panelEmpty { margin: 0; color: var(--text-secondary); font-size: var(--fs-label); line-height: 1.55; }
-.portCard { padding: calc(var(--space-0) * 2.5); border: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); border-radius: 5px; background: rgba(0,0,0,.13); }
+.portCard { padding: calc(var(--space-0) * 2.5); border: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); border-radius: 5px; background: color-mix(in srgb, black 13%, transparent); }
 .portTitle { display: flex; align-items: center; gap: calc(var(--space-0) * 1.5); }
 .portTitle i { width: 8px; height: 8px; border-radius: 50%; }
 .portTitle b { font-size: 11px; }
@@ -267,7 +267,7 @@
 .propertyGroup h3 { margin: 0 0 calc(var(--space-0) * 1.5); color: var(--node-accent); font: 700 var(--fs-label) var(--font-code); letter-spacing: .11em; }
 .panelLead { margin: 0 0 calc(var(--space-0) * 2.5); color: var(--text-secondary); font-size: 12px; line-height: 1.65; }
 .socketChips { display: flex; flex-wrap: wrap; gap: calc(var(--space-0) * 1.5); margin: 0 0 var(--space-0); padding: 0; list-style: none; }
-.socketChips li { display: inline-flex; align-items: center; gap: calc(var(--space-0) * 1.5); padding: var(--space-0) var(--space-1); border: 1px solid color-mix(in srgb, var(--text-primary) 7.000000000000001%, transparent); border-radius: var(--radius-control); background: rgba(0,0,0,.13); color: var(--text-primary); font-size: var(--fs-ui); }
+.socketChips li { display: inline-flex; align-items: center; gap: calc(var(--space-0) * 1.5); padding: var(--space-0) var(--space-1); border: 1px solid color-mix(in srgb, var(--text-primary) 7.000000000000001%, transparent); border-radius: var(--radius-control); background: color-mix(in srgb, black 13%, transparent); color: var(--text-primary); font-size: var(--fs-ui); }
 .socketChips i { width: 7px; height: 7px; border-radius: 50%; }
 .socketChips + .portCard { margin-top: calc(var(--space-0) * 2.5); }
 .panelNote { margin: calc(var(--space-0) * 3) 0 0; padding-top: calc(var(--space-0) * 2.5); border-top: 1px solid color-mix(in srgb, var(--text-primary) 5%, transparent); color: var(--text-secondary); font-size: var(--fs-label); line-height: 1.55; }
@@ -287,7 +287,7 @@
 .exampleExplanation p { margin: 0; color: var(--text-secondary); font-size: 11px; line-height: 1.65; }
 
 .previewSection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, .78fr); gap: calc(var(--space-0) * 7); align-items: center; padding: calc(var(--space-0) * 7) 0 calc(var(--space-0) * 0.5); border-top: 1px solid var(--line); }
-.previewCapture { margin: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); border-radius: 8px; background: var(--paint-030408); box-shadow: 0 15px 34px rgba(0,0,0,.28); }
+.previewCapture { margin: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); border-radius: 8px; background: var(--paint-030408); box-shadow: 0 15px 34px color-mix(in srgb, black 28%, transparent); }
 .previewCapture img { display: block; width: 100%; height: auto; }
 .workflowOutcome { min-height: 250px; display: grid; place-content: center; gap: calc(var(--space-0) * 2.25); padding: calc(var(--space-0) * 7.5); background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--node-accent) 16%, transparent), transparent 55%), linear-gradient(color-mix(in srgb, var(--text-primary) 2.5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--text-primary) 2.5%, transparent) 1px, transparent 1px); background-size: 100% 100%, 20px 20px, 20px 20px; text-align: center; }
 .workflowOutcome span { color: color-mix(in srgb, var(--node-accent) 80%, white); font: 700 var(--fs-label) var(--font-code); letter-spacing: .14em; }
@@ -305,7 +305,7 @@
   border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent);
   border-radius: 6px;
   background: var(--paint-11151d);
-  box-shadow: 0 10px 30px rgba(0,0,0,.22);
+  box-shadow: 0 10px 30px color-mix(in srgb, black 22%, transparent);
 }
 .captureImage {
   display: block;

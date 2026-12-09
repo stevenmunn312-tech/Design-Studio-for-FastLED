@@ -10,7 +10,7 @@
   padding: 0 calc(var(--space-0) * 2.5);
   border: 1px solid color-mix(in srgb, var(--text-primary) 11%, transparent);
   border-radius: var(--radius-control);
-  background: rgba(0, 0, 0, 0.22);
+  background: color-mix(in srgb, black 22%, transparent);
   color: var(--text-secondary);
   font: var(--fs-label) var(--font-body);
   white-space: nowrap;

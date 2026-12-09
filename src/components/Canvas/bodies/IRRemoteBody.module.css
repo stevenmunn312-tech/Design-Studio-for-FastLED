@@ -165,7 +165,7 @@
   border-radius: 10px;
   background: var(--bg-node, var(--paint-16181d));
   color: var(--text-primary);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 16px 48px color-mix(in srgb, black 45%, transparent);
 }
 
 .dialog h2 {

@@ -7,7 +7,7 @@
   padding: calc(var(--space-0) * 5);
   background:
     radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--accent-ui) 10%, transparent), transparent 30%),
-    rgba(0, 0, 0, 0.72);
+    color-mix(in srgb, black 72%, transparent);
 }
 
 .dialog {
@@ -19,7 +19,7 @@
   border: 1px solid color-mix(in srgb, var(--accent-ui) 26%, color-mix(in srgb, var(--text-primary) 8%, transparent));
   border-radius: 16px;
   background:
-    linear-gradient(180deg, rgba(22, 25, 30, 0.99), rgba(8, 11, 15, 0.99)),
+    linear-gradient(180deg, var(--bg-panel), var(--bg-deep)),
     var(--bg-panel);
 }
 
@@ -78,7 +78,7 @@
   border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent);
   border-radius: 7px;
   outline: none;
-  background: rgba(0, 0, 0, 0.24);
+  background: color-mix(in srgb, black 24%, transparent);
   color: var(--text-primary);
   font: 11px var(--font-body);
 }
@@ -149,7 +149,7 @@
   padding: 0 var(--space-1);
   border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: var(--radius-control);
-  background: rgba(0, 0, 0, 0.24);
+  background: color-mix(in srgb, black 24%, transparent);
   color: var(--text-secondary);
   font: var(--fs-label) var(--font-body);
   white-space: nowrap;
@@ -365,7 +365,7 @@
   min-height: 58px;
   padding: calc(var(--space-0) * 2.25) calc(var(--space-0) * 3.5) calc(var(--space-0) * 2.25) calc(var(--space-0) * 5);
   border-top: 1px solid color-mix(in srgb, var(--text-primary) 7.000000000000001%, transparent);
-  background: rgba(5, 8, 11, 0.96);
+  background: color-mix(in srgb, var(--paint-05080b) 96%, transparent);
   color: var(--text-secondary);
   font-family: var(--font-body);
   font-size: var(--fs-label);

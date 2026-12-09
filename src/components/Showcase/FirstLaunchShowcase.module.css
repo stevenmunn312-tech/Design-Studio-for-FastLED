@@ -53,7 +53,7 @@
   transform: translate(-50%, -50%);
   border: 2px solid color-mix(in srgb, var(--accent-ui) 80%, transparent);
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, black 55%, transparent);
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-ui) 55%, transparent);
   cursor: pointer;
   animation: beckon 2.2s ease-out infinite;
@@ -61,7 +61,7 @@
 
 .play:hover,
 .play:focus-visible {
-  background: color-mix(in srgb, var(--accent-ui) 22%, rgba(0, 0, 0, 0.55));
+  background: color-mix(in srgb, var(--accent-ui) 22%, color-mix(in srgb, black 55%, transparent));
   outline: none;
 }
 

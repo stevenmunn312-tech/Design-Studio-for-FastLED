@@ -277,7 +277,7 @@
   height: var(--widget-thumb-size);
   border-radius: 50%;
   background: var(--widget-state-thumb, white);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 1px 4px color-mix(in srgb, black 55%, transparent);
   transform: translate(-50%, -50%);
 }
 

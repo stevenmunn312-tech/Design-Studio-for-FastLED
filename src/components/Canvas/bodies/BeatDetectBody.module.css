@@ -71,7 +71,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.18);
+  background: color-mix(in srgb, black 18%, transparent);
   mix-blend-mode: screen;
   transition: opacity 120ms linear, transform 120ms linear;
 }

@@ -18,8 +18,8 @@
 
 .carrier {
   filter:
-    drop-shadow(0 0 1px rgb(255 255 255 / 0.28))
-    drop-shadow(0 0 3px rgb(255 255 255 / 0.12));
+    drop-shadow(0 0 1px color-mix(in srgb, white 28%, transparent))
+    drop-shadow(0 0 3px color-mix(in srgb, white 12%, transparent));
   pointer-events: none;
 }
 

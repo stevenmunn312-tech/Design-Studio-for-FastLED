@@ -29,7 +29,7 @@
 }
 
 .statusBad {
-  background: rgba(255, 96, 96, 0.16);
+  background: color-mix(in srgb, var(--paint-ff6060) 16%, transparent);
   color: var(--paint-ffd7d7);
 }
 
@@ -64,7 +64,7 @@
 .fieldInput {
   width: 100%;
   box-sizing: border-box;
-  background: rgba(10, 14, 20, 0.6);
+  background: color-mix(in srgb, var(--paint-0a0e14) 60%, transparent);
   border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
   border-radius: 4px;
   color: color-mix(in srgb, var(--text-primary) 92%, transparent);
@@ -94,7 +94,7 @@
 .setButton {
   border: 1px solid color-mix(in srgb, var(--node-accent) 58%, color-mix(in srgb, var(--text-primary) 18%, transparent));
   border-radius: 4px;
-  background: color-mix(in srgb, var(--node-accent) 20%, rgba(8, 12, 18, 0.88));
+  background: color-mix(in srgb, var(--node-accent) 20%, color-mix(in srgb, var(--paint-080c12) 88%, transparent));
   color: color-mix(in srgb, var(--text-primary) 92%, transparent);
   padding: var(--space-0) calc(var(--space-0) * 1.75);
   font: 700 var(--fs-label)/1.2 var(--font-code, monospace);

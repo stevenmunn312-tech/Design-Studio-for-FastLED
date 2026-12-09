@@ -77,6 +77,6 @@
 }
 
 .clearBtn:hover {
-  background: rgba(255, 51, 102, 0.15);
+  background: color-mix(in srgb, var(--error) 15%, transparent);
   color: var(--error);
 }

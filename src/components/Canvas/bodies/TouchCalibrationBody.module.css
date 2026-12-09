@@ -24,7 +24,7 @@
   display: grid;
   place-items: center;
   padding: calc(var(--space-0) * 5);
-  background: rgb(0 0 0 / 68%);
+  background: color-mix(in srgb, black 68%, transparent);
 }
 
 .dialog {
@@ -35,7 +35,7 @@
   border-radius: 12px;
   color: var(--text-primary);
   background: var(--bg-panel);
-  box-shadow: 0 20px 60px rgb(0 0 0 / 50%);
+  box-shadow: 0 20px 60px color-mix(in srgb, black 50%, transparent);
 }
 
 .header {
@@ -125,8 +125,8 @@
   border: 7px solid var(--paint-242933);
   border-radius: 7px;
   background:
-    linear-gradient(90deg, transparent 49.7%, rgb(255 255 255 / 5%) 50%, transparent 50.3%),
-    linear-gradient(transparent 49.7%, rgb(255 255 255 / 5%) 50%, transparent 50.3%),
+    linear-gradient(90deg, transparent 49.7%, color-mix(in srgb, white 5%, transparent) 50%, transparent 50.3%),
+    linear-gradient(transparent 49.7%, color-mix(in srgb, white 5%, transparent) 50%, transparent 50.3%),
     var(--paint-080a0e);
 }
 

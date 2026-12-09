@@ -18,7 +18,7 @@
   padding: calc(var(--space-0) * 1.75) calc(var(--space-0) * 3);
   border-bottom: 1px solid var(--chrome-border);
   background: color-mix(in srgb, var(--bg-panel) 94%, black);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 8px 20px color-mix(in srgb, black 18%, transparent);
 }
 
 .breadcrumb,
@@ -821,7 +821,7 @@
   border: 1px solid color-mix(in srgb, var(--accent-ui) 40%, var(--line));
   border-radius: 8px;
   background: color-mix(in srgb, var(--bg-panel) 96%, transparent);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 32px color-mix(in srgb, black 45%, transparent);
   color: var(--text-primary);
 }
 

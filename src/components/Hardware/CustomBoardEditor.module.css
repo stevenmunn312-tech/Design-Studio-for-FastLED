@@ -5,7 +5,7 @@
   display: grid;
   padding: var(--space-4);
   place-items: center;
-  background: rgba(5, 8, 10, 0.72);
+  background: color-mix(in srgb, var(--paint-05080a) 72%, transparent);
 }
 
 .dialog {
@@ -18,7 +18,7 @@
   border-radius: 14px;
   background: var(--bg-panel);
   color: var(--text-primary);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 28px 80px color-mix(in srgb, black 45%, transparent);
 }
 
 .header,

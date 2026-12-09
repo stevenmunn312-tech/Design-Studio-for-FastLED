@@ -25,7 +25,7 @@
 
 .dropZone:hover {
   border-color: var(--accent-audio);
-  background: rgba(0, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--paint-00ffff) 6%, transparent);
   color: var(--text-primary);
 }
 
@@ -98,13 +98,13 @@
 }
 
 .badge_pending   { background: var(--bg-panel);            color: var(--text-secondary); }
-.badge_done      { background: rgba(0, 191, 255, 0.15);   color: var(--accent-ui); }
-.badge_error     { background: rgba(255, 51, 102, 0.15);  color: var(--error); }
+.badge_done      { background: color-mix(in srgb, var(--paint-00bfff) 15%, transparent);   color: var(--accent-ui); }
+.badge_error     { background: color-mix(in srgb, var(--error) 15%, transparent);  color: var(--error); }
 
 /* Pulse the "Analyzing…" badge to show work is in progress (the analyzer
    reports no reliable percentage, so this replaces the old progress bar). */
 .badge_analyzing {
-  background: rgba(168, 255, 0, 0.15);
+  background: color-mix(in srgb, var(--paint-a8ff00) 15%, transparent);
   color: var(--accent-math);
   animation: badgePulse 1s ease-in-out infinite;
 }
@@ -129,7 +129,7 @@
 }
 
 .removeBtn:hover {
-  background: rgba(255, 51, 102, 0.15);
+  background: color-mix(in srgb, var(--error) 15%, transparent);
   color: var(--error);
 }
 
@@ -211,10 +211,10 @@
 /* Song-section chip colours are their own fixed legend (blue intro, orange
    buildup, magenta drop…), deliberately NOT tied to the node-category accent
    vars — those sweep the hue wheel and would drift these chips around. */
-.section_intro   { background: rgba(0, 191, 255, 0.2);   color: var(--paint-00bfff); }
-.section_verse   { background: rgba(168, 255, 0, 0.15);  color: var(--paint-a8ff00); }
-.section_buildup { background: rgba(255, 165, 0, 0.2);   color: var(--paint-ffa500); }
-.section_drop    { background: rgba(255, 0, 255, 0.2);   color: var(--paint-ff00ff); }
-.section_chorus  { background: rgba(255, 0, 255, 0.15);  color: var(--paint-ff00ff); }
-.section_bridge  { background: rgba(0, 255, 255, 0.15);  color: var(--paint-00ffff); }
-.section_outro   { background: rgba(120, 120, 120, 0.2); color: var(--text-secondary); }
+.section_intro   { background: color-mix(in srgb, var(--paint-00bfff) 20%, transparent);   color: var(--paint-00bfff); }
+.section_verse   { background: color-mix(in srgb, var(--paint-a8ff00) 15%, transparent);  color: var(--paint-a8ff00); }
+.section_buildup { background: color-mix(in srgb, var(--paint-ffa500) 20%, transparent);   color: var(--paint-ffa500); }
+.section_drop    { background: color-mix(in srgb, var(--paint-ff00ff) 20%, transparent);   color: var(--paint-ff00ff); }
+.section_chorus  { background: color-mix(in srgb, var(--paint-ff00ff) 15%, transparent);  color: var(--paint-ff00ff); }
+.section_bridge  { background: color-mix(in srgb, var(--paint-00ffff) 15%, transparent);  color: var(--paint-00ffff); }
+.section_outro   { background: color-mix(in srgb, var(--paint-787878) 20%, transparent); color: var(--text-secondary); }

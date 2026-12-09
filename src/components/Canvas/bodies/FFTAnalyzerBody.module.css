@@ -9,7 +9,7 @@
   border: 1px solid color-mix(in srgb, var(--accent-audio) 28%, var(--line));
   border-radius: 5px;
   background:
-    linear-gradient(rgba(0, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 100% 8px,
+    linear-gradient(color-mix(in srgb, var(--paint-00ffff) 3.5%, transparent) 1px, transparent 1px) 0 0 / 100% 8px,
     var(--bg-primary);
   font-family: var(--font-body);
 }

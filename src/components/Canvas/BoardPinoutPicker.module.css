@@ -5,7 +5,7 @@
   display: grid;
   padding: calc(var(--space-0) * 11);
   place-items: center;
-  background: rgba(5, 8, 10, 0.78);
+  background: color-mix(in srgb, var(--paint-05080a) 78%, transparent);
 }
 
 .dialog {
@@ -16,7 +16,7 @@
   border: 1px solid var(--paint-46545a);
   border-radius: 14px;
   background: linear-gradient(180deg, var(--paint-20282c), var(--paint-151a1d));
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 28px 80px color-mix(in srgb, black 50%, transparent);
 }
 
 .header {

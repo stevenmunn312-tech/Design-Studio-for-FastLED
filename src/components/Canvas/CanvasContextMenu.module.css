@@ -6,7 +6,7 @@
   border-radius: 8px;
   padding: var(--space-0);
   min-width: 180px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 8px 24px color-mix(in srgb, black 60%, transparent);
 }
 
 .item {

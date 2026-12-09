@@ -8,7 +8,7 @@
 .button {
   border: 1px solid color-mix(in srgb, var(--node-accent) 58%, color-mix(in srgb, var(--text-primary) 18%, transparent));
   border-radius: 4px;
-  background: color-mix(in srgb, var(--node-accent) 20%, rgba(8, 12, 18, 0.88));
+  background: color-mix(in srgb, var(--node-accent) 20%, color-mix(in srgb, var(--paint-080c12) 88%, transparent));
   color: color-mix(in srgb, var(--text-primary) 92%, transparent);
   padding: var(--space-0) calc(var(--space-0) * 1.75);
   font: 700 var(--fs-label)/1.2 var(--font-code, monospace);

@@ -124,7 +124,7 @@
   border-radius: 18px;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--bg-panel) 94%, color-mix(in srgb, var(--text-primary) 2%, transparent)), var(--bg-panel));
-  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 18px 34px color-mix(in srgb, black 16%, transparent);
 }
 
 .cardTitle {
@@ -214,7 +214,7 @@
 }
 
 .confidenceBadgeCaution {
-  background: rgba(255, 202, 122, 0.14);
+  background: color-mix(in srgb, var(--paint-ffca7a) 14%, transparent);
   color: var(--paint-ffcf8f);
 }
 
@@ -288,7 +288,7 @@
 .iconButtonDone {
   border-color: var(--paint-65c956);
   color: var(--paint-bff5b7);
-  background: rgba(101, 201, 86, 0.14);
+  background: color-mix(in srgb, var(--paint-65c956) 14%, transparent);
 }
 
 .iconFill {
@@ -463,7 +463,7 @@
   border: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
   border-radius: 22px;
   background:
-    radial-gradient(circle at 28% 14%, rgba(122, 162, 255, 0.18), transparent 24%),
+    radial-gradient(circle at 28% 14%, color-mix(in srgb, var(--paint-7aa2ff) 18%, transparent), transparent 24%),
     linear-gradient(180deg, color-mix(in srgb, var(--bg-panel) 86%, var(--paint-071017)), color-mix(in srgb, var(--bg-panel) 96%, black));
   /* Dark hands with a white rim, not the system ones: the system hand is
      white with a hairline outline and disappears on the diagram's white
@@ -836,7 +836,7 @@
   padding: calc(var(--space-0) * 3);
   border: 1px solid var(--paint-3b4347);
   border-radius: 9px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 3.5000000000000004%, transparent), rgba(0, 0, 0, 0.05));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 3.5000000000000004%, transparent), color-mix(in srgb, black 5%, transparent));
   box-shadow: none;
 }
 
@@ -884,7 +884,7 @@
   border: 1px solid var(--paint-c5c8c5);
   border-radius: 9px;
   background: var(--paint-f4f4f1);
-  box-shadow: 0 12px 30px rgba(28, 34, 36, 0.15);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--paint-1c2224) 15%, transparent);
 }
 
 .diagramSurface {
@@ -1346,12 +1346,12 @@
 
 .readinessCardReady {
   border-color: var(--paint-347544);
-  background: linear-gradient(135deg, rgba(28, 109, 50, 0.38), rgba(13, 56, 25, 0.42));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--paint-1c6d32) 38%, transparent), color-mix(in srgb, var(--paint-0d3819) 42%, transparent));
 }
 
 .readinessCardPending {
   border-color: var(--paint-88652b);
-  background: linear-gradient(135deg, rgba(117, 78, 18, 0.3), rgba(63, 42, 12, 0.36));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--paint-754e12) 30%, transparent), color-mix(in srgb, var(--paint-3f2a0c) 36%, transparent));
 }
 
 .readinessMark {
@@ -1394,7 +1394,7 @@
   padding: calc(var(--space-0) * 2.5);
   border: 1px solid var(--paint-506067);
   border-radius: 7px;
-  background: rgba(36, 51, 57, 0.62);
+  background: color-mix(in srgb, var(--paint-243339) 62%, transparent);
 }
 
 .branchKitCallout strong {
@@ -1717,7 +1717,7 @@
   :global(:root:not([data-theme="light"])) .diagramViewport {
     border-color: var(--line);
     background: var(--bg-canvas);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 12px 30px color-mix(in srgb, black 30%, transparent);
   }
 
   :global(:root:not([data-theme="light"])) .zoomPill {
