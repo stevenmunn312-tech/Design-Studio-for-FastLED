@@ -40,6 +40,10 @@ share link, migrating it where a shape has changed.
   Ctrl+A selects everything in view, Escape clears the selection before it
   closes the editor, the shortcuts moved behind a ? button, and the event
   inspector stays in view at the bottom.
+- The Performance Generator has one show editor. Its Edit timeline list and
+  Edit lanes button are replaced by an Open editor button and a strip that
+  shows every event and the playhead; click the strip to jump there. Change
+  an event's kind by deleting it and adding one on the other lane.
 
 ### Fixed
 

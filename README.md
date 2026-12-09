@@ -122,7 +122,7 @@ Save finished patterns as reusable Groups, collect the ones you want, and let Mu
 Music Library → Performance Generator → SD Card → LED Output
 ```
 
-Analyze MP3s, generate a timed show, hand-edit its event timeline, audition it against the music, and package the player, show data, and tracks for SD-card playback. Edit lanes opens the show under the section bands, beat grid and energy envelope. Speed, brightness, energy and named inputs can ramp, and an edit locks that section so Regenerate keeps it. A Pattern Collection can provide the visual vocabulary.
+Analyze MP3s, generate a timed show, hand-edit it, audition it against the music, and package the player, show data, and tracks for SD-card playback. Open editor shows the show in lanes under the section bands, beat grid and energy envelope. Speed, brightness, energy and named inputs can ramp, and an edit locks that section so Regenerate keeps it. A Pattern Collection can provide the visual vocabulary.
 
 > Music-synced SD shows are tested end to end on one ESP32-S3 build and are experimental on every other board. See the [support matrix](docs/release/beta-support-matrix.md) before planning a production installation.
 

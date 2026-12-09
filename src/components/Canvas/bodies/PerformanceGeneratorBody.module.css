@@ -40,7 +40,6 @@
 .song:disabled,
 .songOn:disabled,
 .tab:disabled,
-.tabOn:disabled,
 .revert:disabled {
   cursor: not-allowed;
   opacity: 0.58;
@@ -197,8 +196,7 @@
   gap: calc(var(--space-0) * 1.5);
 }
 
-.tab,
-.tabOn {
+.tab {
   padding: calc(var(--space-0) * 0.75) calc(var(--space-0) * 2.25);
   font-size: var(--fs-caption);
   font-family: var(--font-body);
@@ -210,13 +208,6 @@
 }
 
 .tab:hover { border-color: var(--accent-ui); color: var(--accent-ui); }
-
-.tabOn {
-  background: color-mix(in srgb, var(--accent-ui) 16%, var(--bg-primary));
-  border-color: var(--accent-ui);
-  color: var(--text-primary);
-  font-weight: 600;
-}
 
 .editedBadge {
   margin-left: auto;
@@ -247,7 +238,6 @@
 }
 
 .tab:focus-visible,
-.tabOn:focus-visible,
 .revert:focus-visible {
   outline: 2px solid var(--accent-ui);
   outline-offset: 2px;

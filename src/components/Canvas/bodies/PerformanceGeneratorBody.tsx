@@ -8,7 +8,6 @@ import { usePlayerTransport } from '../../../state/player/playerTransport'
 import { createShowRenderContext, renderShowFrame, showStateAt, sectionAt } from '../../../state/player/showPreview'
 import { showEntryPolicies } from '../../../state/player/showEntryPolicies'
 import { performanceOptionsFromProperties } from '../../../codegen/performanceGenerator'
-import type { ShowEvent } from '../../../types/showFile'
 import { chooseBakeFps, packFrame, usePerformanceBakeStore } from '../../../state/player/performanceBakeStore'
 import ShowTimeline from '../ShowTimeline'
 import ShowLaneEditor from '../ShowLaneEditor'
@@ -66,9 +65,7 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
   const [playing, setPlaying] = useState(false)
   const [posMs, setPosMs] = useState(0)
   const [playbackError, setPlaybackError] = useState<string | null>(null)
-  const [editing, setEditing] = useState(false)
   const [lanesOpen, setLanesOpen] = useState(false)
-  const [selectedEvent, setSelectedEvent] = useState<number | null>(null)
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const rafRef = useRef<number | null>(null)
@@ -189,7 +186,6 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
     setPlaying(false)
     setPosMs(0)
     setPlaybackError(null)
-    setSelectedEvent(null)
     setPreviewId(id)
   }
 
@@ -197,8 +193,7 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
     if (!entry || !show || bakeLocked) return
     audioRef.current?.pause()
     setPlaying(false)
-    setEditing(false)
-    setSelectedEvent(null)
+    setLanesOpen(false)
 
     const fps = chooseBakeFps(show.durationMs, gridW, gridH)
     const frameCount = Math.max(1, Math.floor((show.durationMs / 1000) * fps) + 1)
@@ -402,20 +397,12 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
           <div className={styles.editRow}>
             <button
               type="button"
-              className={`nodrag ${editing ? styles.tabOn : styles.tab}`}
-              onClick={() => setEditing((v) => !v)}
-              aria-pressed={editing}
-              disabled={bakeLocked}
-            >
-              <Icon name="edit" /> Edit timeline
-            </button>
-            <button
-              type="button"
               className={`nodrag ${styles.tab}`}
               onClick={() => setLanesOpen(true)}
               disabled={bakeLocked}
+              title="Edit this show on its lanes: patterns, palettes, values and effects"
             >
-              Edit lanes
+              <Icon name="edit" /> Open editor
             </button>
             {entry.edited && (
               <>
@@ -423,7 +410,7 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
                 <button
                   type="button"
                   className={`nodrag ${styles.revert}`}
-                  onClick={() => { useMusicStore.getState().revertShow(entry.id, options); setSelectedEvent(null) }}
+                  onClick={() => useMusicStore.getState().revertShow(entry.id, options)}
                   title="Discard manual edits and regenerate from the analysis"
                   disabled={bakeLocked}
                 >
@@ -450,18 +437,7 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
             />
           )}
 
-          {editing && (
-            <ShowTimeline
-              show={show}
-              posMs={posMs}
-              selected={selectedEvent}
-              onSelect={setSelectedEvent}
-              onSeek={seek}
-              onChange={(events: ShowEvent[]) =>
-                useMusicStore.getState().updateShow(entry.id, { ...show, events })
-              }
-            />
-          )}
+          <ShowTimeline show={show} posMs={posMs} onSeek={seek} />
 
           <audio
             ref={audioRef}

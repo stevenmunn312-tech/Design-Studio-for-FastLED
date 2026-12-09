@@ -414,7 +414,8 @@ transition renders once and is not a new entry.
 
 ### Song lanes
 
-`ShowTimeline` stays the overview strip on the Performance Generator. **Edit lanes**
+`ShowTimeline` is the read-only strip on the Performance Generator: one mark per event
+and the playhead; a click seeks. All editing is in the lane editor: **Open editor**
 opens the full-size "Show lanes" dialog (`ShowLaneEditor`). Escape goes through
 `useEscapeLayer`: it closes the shortcut list first, then clears the selection, then
 closes the dialog. Under the overview strip and a time ruler sit the section bands, the

@@ -353,14 +353,14 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
 
   PerformanceGenerator: {
     overview: [
-      'Performance Generator turns analysed songs into choreographed light shows. It reads each song’s beats, sections and energy, and plans what plays when: which pattern for the verse and the chorus, flashes on the beats, surges in loud passages, palettes from the mood. Edit timeline is the strip on the node. Edit lanes opens the full editor under the section bands, beat grid and energy envelope: pattern, transition, palette, speed, brightness, energy, flash, particles, and one lane per named number input. Speed, brightness, energy and those inputs can ramp. An edit locks the section it falls in. A section band can be locked or unlocked on its own. Regenerate keeps a locked span, and Revert clears the locks and rebuilds the show.',
+      'Performance Generator turns analysed songs into choreographed light shows. It reads each song’s beats, sections and energy, and plans what plays when: which pattern for the verse and the chorus, flashes on the beats, surges in loud passages, palettes from the mood. The strip on the node shows every event and the playhead; click it to jump there. Open editor shows the show in lanes under the section bands, beat grid and energy envelope: pattern, transition, palette, speed, brightness, energy, flash, particles, and one lane per named number input. Speed, brightness, energy and those inputs can ramp. An edit locks the section it falls in. A section band can be locked or unlocked on its own. Regenerate keeps a locked span, and Revert clears the locks and rebuilds the show.',
       'With a Pattern Collection wired, it schedules your own patterns. Section chips and calm, lively and peak tags decide which pattern a section may use. Use Group Inputs feeds each pattern’s exposed speed, energy and palette from the music, and any other plainly named number input gets its own lane. Without a collection it uses its built-in patterns. A Transition Pool widens the styles it moves between.',
       'Its Show output names the LED output the show plays on. The shows and songs are written to the SD card at upload, and the board plays them with no graph running — press play in the node body to watch a show first.',
     ],
     steps: [
       'Add a Music Library and drop your songs into it; the generator reads them with no wire. Optionally wire a Pattern Collection and a Transition Pool.',
       'Wire Show to the LED output the show should play on.',
-      'Press play in the node to watch a show. Edit timeline trims events on the strip. Edit lanes is the full editor: drag a value dot up or down to change it, press + on a lane to add an event, and press ? for every shortcut. An edit locks that section, and Revert rebuilds the show from the song.',
+      'Press play in the node to watch a show. Click the strip to jump through the show. Open editor is where you change it: drag a value dot up or down to change it, press + on a lane to add an event, and press ? for every shortcut. An edit locks that section, and Revert rebuilds the show from the song.',
       'Add an SD Card part and an amplifier on the Hardware tab, then upload.',
     ],
     inputs: {

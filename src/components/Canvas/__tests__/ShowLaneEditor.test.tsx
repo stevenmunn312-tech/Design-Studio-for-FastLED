@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render } from '@testing-library/react'
 import ShowLaneEditor from '../ShowLaneEditor'
+import { useGraphStore } from '../../../state/graphStore'
 import type { ShowFile } from '../../../types/showFile'
 
 const show: ShowFile = {
@@ -28,11 +29,12 @@ describe('ShowLaneEditor', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     localStorage.clear()
+    useGraphStore.setState({ graphs: {} })
   })
 
   function open(onCommit = vi.fn(), onClose = vi.fn()) {
     const opener = document.createElement('button')
-    opener.textContent = 'Edit lanes'
+    opener.textContent = 'Open editor'
     document.body.appendChild(opener)
     opener.focus()
     const view = render(
@@ -202,6 +204,18 @@ describe('ShowLaneEditor', () => {
     expect(view.queryByRole('button', { name: 'Brightness at 1000 ms' })).toBeNull()
     fireEvent.click(fold)
     expect(view.getByRole('button', { name: 'Brightness at 1000 ms' })).toBeTruthy()
+  })
+
+  it('edits a collection pattern by its group name and commits an index', () => {
+    useGraphStore.setState({ graphs: { a: { id: 'a', name: 'Aurora' }, b: { id: 'b', name: 'Blaze' } } as never })
+    const { view, onCommit } = open()
+    fireEvent.click(view.getByRole('button', { name: 'Pattern Pulse at 0 ms' }))
+    const picker = Array.from(view.getByRole('region', { name: 'Selected event' }).querySelectorAll('select'))
+      .find((select) => Array.from(select.options).some((option) => option.textContent === 'Aurora'))!
+    expect(Array.from(picker.options).map((option) => option.textContent)).toEqual(['Aurora', 'Blaze'])
+    fireEvent.change(picker, { target: { value: '1' } })
+    const committed = onCommit.mock.calls.at(-1)?.[0] as ShowFile
+    expect(committed.events.find((event) => event.cmd === 'SET_PATTERN' && event.t === 0)?.params.index).toBe(1)
   })
 
   it('locks the section an edit touches and says so', () => {
