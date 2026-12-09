@@ -13,6 +13,48 @@ import { RASTER_CELLS, canRasterThumbnails, thumbnailUrl } from './ledPreviewRas
 
 export type { CorkscrewGeometry, PositionsGeometry, RingGeometry }
 
+/*
+ * A lit LED as two shapes: the package itself, and a softer, larger surround
+ * for the light coming off it. Both sit inside a `<g>` and set no fill of
+ * their own, so they inherit it and the paint loop still writes one
+ * attribute per LED — the halo cannot fall out of step with the core, and a
+ * frame still costs one `setAttribute` per emitter.
+ *
+ * A surround rather than a blur, for the same reason the rest of this file
+ * avoids filters: this content changes every frame, and a filter over it
+ * leaks renderer memory in Chromium.
+ *
+ * At module scope: declared inside the component it was a new component
+ * type on every render, and React unmounted and remounted every LED's rects.
+ */
+const Lamp = ({ x, y, width, height }: {
+  x: number
+  y: number
+  width: number
+  height: number
+}) => (
+  <>
+    {EMITTER_GLOW.map((layer, index) => (
+      <rect
+        key={index}
+        x={x - (width * (layer.along - 1) / 2)}
+        y={y - (height * (layer.across - 1) / 2)}
+        width={width * layer.along}
+        height={height * layer.across}
+        rx={height * layer.across * 0.5}
+        fillOpacity={layer.opacity}
+      />
+    ))}
+    <rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={Math.min(width, height) * 0.22}
+    />
+  </>
+)
+
 /**
  * The live frame an output is showing, drawn over that part's render.
  *
@@ -141,45 +183,6 @@ export default function HardwareLedPreview({
     width: cellFill,
     height: cellFill,
   }), [cellFill])
-
-  /*
-   * A lit LED as two shapes: the package itself, and a softer, larger surround
-   * for the light coming off it. Both sit inside a `<g>` and set no fill of
-   * their own, so they inherit it and the paint loop still writes one
-   * attribute per LED — the halo cannot fall out of step with the core, and a
-   * frame still costs one `setAttribute` per emitter.
-   *
-   * A surround rather than a blur, for the same reason the rest of this file
-   * avoids filters: this content changes every frame, and a filter over it
-   * leaks renderer memory in Chromium.
-   */
-  const Lamp = ({ x, y, width, height }: {
-    x: number
-    y: number
-    width: number
-    height: number
-  }) => (
-    <>
-      {EMITTER_GLOW.map((layer, index) => (
-        <rect
-          key={index}
-          x={x - (width * (layer.along - 1) / 2)}
-          y={y - (height * (layer.across - 1) / 2)}
-          width={width * layer.along}
-          height={height * layer.across}
-          rx={height * layer.across * 0.5}
-          fillOpacity={layer.opacity}
-        />
-      ))}
-      <rect
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        rx={Math.min(width, height) * 0.22}
-      />
-    </>
-  )
 
   useEffect(() => {
     previousRef.current = new Uint32Array(count)

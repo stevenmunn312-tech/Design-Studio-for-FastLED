@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { useGraphStore, getGroupRegistry, matrixTileLayout, rootGraphNodes, ROOT_GRAPH_ID } from '../../state/graphStore'
 import { openGroupAudioKind, openGroupInputsFor } from '../../state/evaluator/openGroupInputs'
 import { setPreviewPipelineMs } from '../../audio/analysisDelay'
@@ -21,6 +21,7 @@ import {
   RADIO_PREVIEW_START_TIMEOUT_MS, RADIO_PREVIEW_TITLE_POLL_MS,
 } from '../../state/player/radioPreview'
 import { showAudioSpectrum } from '../../state/player/showAudio'
+import { showStateAt } from '../../state/player/showPreview'
 import { WebGLLEDRenderer } from './webglRenderer'
 import { renderPreviewFrame, renderShapeFrame } from './frameCanvas'
 import { shapeLayoutFor, type ShapeLayout } from '../Hardware/ledPreviewGeometry'
@@ -227,8 +228,10 @@ export default function LEDPreview() {
   const clearedPreviewStore = useRef(false)
 
   const libraryPatterns = usePatternLibrary((s) => s.patterns)
+  // The show's position changes on every animation frame of playback, so it
+  // is read where it is used (getState) and never selected: selecting it
+  // rendered this whole panel once a frame.
   const playbackShow = useShowPlayback((s) => s.show)
-  const playbackPosMs = useShowPlayback((s) => s.posMs)
 
   const graphHasFrameSignal = useGraphStore((s) => {
     const terminalIds = new Set(s.nodes
@@ -239,8 +242,16 @@ export default function LEDPreview() {
   const hasFrameSignal = graphHasFrameSignal
   const graphAudioVisualizerLive = useGraphStore((s) => graphConsumesAudio(s.nodes, s.edges))
   const graphAudioSourceKind = useGraphStore((s) => graphAudioCapabilityKind(rootGraphNodes(s)))
-  const playbackSpectrum = playbackShow ? showAudioSpectrum(playbackShow.audio, playbackPosMs) : null
-  const audioVisualizerLive = graphAudioVisualizerLive || !!playbackSpectrum
+  // Whether the show has a spectrum at all does not depend on the position.
+  const playbackHasSpectrum = useMemo(
+    () => !!playbackShow && showAudioSpectrum(playbackShow.audio, 0) !== null,
+    [playbackShow],
+  )
+  const readPlaybackSpectrum = useCallback(
+    () => (playbackShow ? showAudioSpectrum(playbackShow.audio, useShowPlayback.getState().posMs) : null),
+    [playbackShow],
+  )
+  const audioVisualizerLive = graphAudioVisualizerLive || playbackHasSpectrum
   // Every LED output is an explicit Frame route. Keep the preview focused
   // on one route at a time while the evaluator still computes all terminals.
   const outputRouteKey = useGraphStore((s) => JSON.stringify(outputRoutes(s.nodes).map((route) => ({
@@ -342,6 +353,9 @@ export default function LEDPreview() {
   const liveStagePatternGroupId = usePreviewStore((s) => stageMode
     ? activePatternGroupIdFromPreview(s.outputs, stagePatternEngineId)
     : null)
+  // On stage, a playing show's pattern index wakes this panel when the show
+  // moves to its next pattern; the name below then reads the position itself.
+  useShowPlayback((s) => (stageMode && s.show?.patternSet?.length ? showStateAt(s.show, s.posMs).patternIndex : -1))
   const stagePatternName = useGraphStore((s) => {
     if (!stageMode) return null
     const lib = libraryLookup(libraryPatterns)
@@ -352,7 +366,7 @@ export default function LEDPreview() {
       lib.ids,
       lib.nameCounts,
       playbackShow,
-      playbackPosMs,
+      useShowPlayback.getState().posMs,
       activeOutputId,
       liveStagePatternGroupId,
     )
@@ -466,9 +480,13 @@ export default function LEDPreview() {
   // Whether the matrix canvas is actually on screen: the panel stays mounted
   // while its dock is closed (the render loop keeps feeding node previews),
   // and stage mode shows it regardless of the dock.
-  const previewVisibleRef = useRef(previewPanelOpen || stageMode)
+  // The display editor covers the panel (App hides its dock), so the canvas
+  // is not on screen there either.
+  const displayEditorOpen = useUiStore((s) => s.designWorkspaceView.kind === 'display')
+  const previewOnScreen = stageMode || (previewPanelOpen && !displayEditorOpen)
+  const previewVisibleRef = useRef(previewOnScreen)
   const evaluationRunningRef = useRef(evaluationRunning)
-  useEffect(() => { previewVisibleRef.current = previewPanelOpen || stageMode }, [previewPanelOpen, stageMode])
+  useEffect(() => { previewVisibleRef.current = previewOnScreen }, [previewOnScreen])
   useEffect(() => { evaluationRunningRef.current = evaluationRunning }, [evaluationRunning])
   const preview3dRef = useRef(effectivePreview3d)
   const micActiveRef = useRef(micActive)
@@ -1677,7 +1695,7 @@ export default function LEDPreview() {
           </div>
           <PreviewSpectrum
             audioVisualizerLive={audioVisualizerLive}
-            spectrumOverride={playbackSpectrum}
+            readSpectrumOverride={readPlaybackSpectrum}
             audioSourceKind={graphAudioSourceKind}
             mode={stageMode ? spectrumVisualizerMode : 'bars'}
           />

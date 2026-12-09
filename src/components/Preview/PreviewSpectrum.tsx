@@ -365,18 +365,20 @@ function drawStyle(
  */
 export default function PreviewSpectrum({
   audioVisualizerLive,
-  spectrumOverride,
+  readSpectrumOverride,
   audioSourceKind,
   mode,
 }: {
   audioVisualizerLive: boolean
-  spectrumOverride?: number[] | null
+  /** A baked show's spectrum at its current position, read on each paint: the
+   *  position moves every frame, and as a prop it rendered the whole preview. */
+  readSpectrumOverride?: () => number[] | null
   audioSourceKind?: AudioCapabilityKind | null
   mode: SpectrumVisualizerMode
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const propsRef = useRef({ audioVisualizerLive, spectrumOverride, audioSourceKind })
-  propsRef.current = { audioVisualizerLive, spectrumOverride, audioSourceKind }
+  const propsRef = useRef({ audioVisualizerLive, readSpectrumOverride, audioSourceKind })
+  propsRef.current = { audioVisualizerLive, readSpectrumOverride, audioSourceKind }
   const [autoIndex, setAutoIndex] = useState(0)
   const effectiveStyle: SpectrumVisualizerStyle = mode === 'auto'
     ? SPECTRUM_VISUALIZER_STYLES[autoIndex]
@@ -432,7 +434,8 @@ export default function PreviewSpectrum({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     clearCanvas(ctx, width, height)
 
-    const { audioVisualizerLive: live, spectrumOverride: override, audioSourceKind: sourceKind } = propsRef.current
+    const { audioVisualizerLive: live, readSpectrumOverride, audioSourceKind: sourceKind } = propsRef.current
+    const override = readSpectrumOverride?.()
     const liveSource = sourceKind === 'decoder' ? useDecoderAudioStore.getState() : useAudioStore.getState()
     const source = override?.length ? override : liveSource.previewSpectrum
     // This is the music player's own meter, so an active selected bus is
@@ -535,7 +538,7 @@ export default function PreviewSpectrum({
       previousStyleRef.current = effectiveStyle
     }
     paintRef.current()
-  }, [audioVisualizerLive, spectrumOverride, audioSourceKind, effectiveStyle])
+  }, [audioVisualizerLive, readSpectrumOverride, audioSourceKind, effectiveStyle])
 
   return (
     <canvas
