@@ -24,6 +24,10 @@ share link, migrating it where a shape has changed.
   Five are built from the node that does the job and are in the style of the
   original, not byte-exact; bpm is the original lines in a Code node. All six
   are also in the Pattern Library as DemoReel patterns.
+- The Noise node has a FastLED Noise type: octaves of FastLED's own `inoise8`,
+  the noise FastLED sketches draw, coloured by the palette. It is the noise
+  Field Noise already drew by default, so preview and controller match to the
+  byte. Existing graphs are unchanged.
 - More of FastLED's own example sketches preview in the Code node as pasted:
   paste the whole sketch into Global Code and put `loop();` in the loop.
   DemoReel100, Pride2015, Pacifica, Noise and Blur now run, joining Fire2012.

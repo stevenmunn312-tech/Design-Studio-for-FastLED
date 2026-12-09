@@ -10,6 +10,7 @@ import { allocField } from '../../state/evaluator/memory'
 import { wrapXBlend } from '../../state/evaluator/wrapX'
 import { worleyValue, type WorleyMode } from '../../state/evaluator/noiseShape'
 import { _snoise2, seedOffset, worleyHash } from '../../state/evaluator/random'
+import { noiseFieldFrame, noiseFieldRow } from '../shared/integerPatterns'
 import type { Field } from '../../state/evaluator/types'
 import type { NoiseType } from './noiseTypes'
 
@@ -39,6 +40,7 @@ function evalNoiseFieldVariant(key: string, noiseType: NoiseType, speed: number,
     case 'worley':  return evalWorleyField(key, speed, scale, ts, W, H, xo, opts.worley)
     case 'plasma':  return evalPlasmaFractalField(key, speed, scale, ts, W, H, xo)
     case 'fbm':     return evalFbmField(key, speed, scale, opts.octaves, ts, W, H, xo)
+    case 'inoise8': return evalInoise8Field(key, speed, scale, opts.octaves, t, W, H, seed, xo)
   }
 }
 
@@ -130,6 +132,19 @@ function evalGaborField(key: string, speed: number, scale: number, frequency: nu
       out[y * W + x - xo] = clamp01(v * 0.5 + 0.5)
     }
   }
+  return out
+}
+
+// FastLED noise: fBm of FastLED's 3-D inoise8 through the sketch's integer
+// kernel (shared/integerPatterns.ts), so the controller draws the same bytes.
+// A seed moves the noise along its time axis by a hashed offset, whatever the
+// speed: scaled by speed, nearby seeds gave nearly the same field and every
+// seed the same one at speed 0.
+function evalInoise8Field(key: string, speed: number, scale: number, octaves: number, t: number, W: number, H: number, seed: number, xo: number): Field {
+  const phase = speedPhase(key, t, speed) + seedOffset(seed, 0)
+  const frame = noiseFieldFrame(scale, phase, octaves)
+  const out = allocField(W * H)
+  for (let y = 0; y < H; y++) noiseFieldRow(out, y * W, W, xo, y, frame)
   return out
 }
 

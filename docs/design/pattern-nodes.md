@@ -400,10 +400,13 @@ up to eight noise-steered spiralling emitters (pool 240 in the sketch, dots
 1.5x larger). `variantGoldens.test.ts` holds each default to hashes of the
 pre-variant frames.
 
-**Where preview and sketch differ.** Noise: the preview samples `_snoise2`, the
-sketch `inoise8` (one noise unit is 256 in its fixed point). Fire smoke,
-Luminova and String Particles' bed carry the same approximation gap as Field
-Noise; Flow Field does not (both sides use the `_snoise2` twin). Random draws in
+**Where preview and sketch differ.** Noise and Field Noise do not: their simplex
+types run the `_snoise2` twin on both sides, and FastLED Noise (`inoise8`, Field
+Noise's default `fbm`) runs FastLED's integer `inoise8` kernel on both sides
+(`shared/integerPatterns.ts`). Fire smoke, Luminova and String Particles' bed
+sample `_snoise2` in the preview and `inoise8` in the sketch (one noise unit is
+256 in its fixed point), an approximation gap; Flow Field has none (both sides
+use the `_snoise2` twin). Random draws in
 Digital Rain, Automaton and Luminova come from a seeded LCG in the preview and
 `random8`/`random16` in the sketch: a seed gives the same statistics, not the
 same picture. The classics avoid this by hashing.

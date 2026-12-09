@@ -2274,9 +2274,9 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     noiseShape: 'Fold the noise about its midline: ridged gives bright sharp crests, billow gives rounded lumps with dark creases.',
     worleyMode: 'What Worley draws: the distance to the nearest point (f1), the gap to the second nearest (f2f1), or thin bright lines on the cell borders (edges).',
     wrapX: 'Join the left and right edges without a seam, for a ring or corkscrew canvas. Costs a second noise pass per pixel and softens fine detail mid-canvas.',
-    noiseType: 'Which noise algorithm draws the field. fbm, the default, sums octaves into clouds; noise4d loops back to where it started; worley draws cells; plasma blends sine waves with fractal noise; gabor draws oriented bands. The controller draws the same noise as the preview. The Simplex and Noise 3D presets set fbm to look like those old types.',
+    noiseType: 'Which noise algorithm draws the field. fbm, the default, sums octaves into clouds; inoise8 (FastLED Noise) sums octaves of FastLED\'s own inoise8, the noise a FastLED sketch draws and the one Field Noise defaults to; noise4d loops back to where it started; worley draws cells; plasma blends sine waves with fractal noise; gabor draws oriented bands. The controller draws the same noise as the preview. The Simplex and Noise 3D presets set fbm to look like those old types.',
     contrast: 'Spreads the field about its middle: 1 leaves it as drawn, higher pushes it toward both ends of the palette (held there), lower flattens it toward the middle colour.',
-    octaves: 'Noise layers summed by fbm, 1 smooth to 6 detailed. More costs CPU on the controller.',
+    octaves: 'Noise layers summed by fbm and FastLED Noise, 1 smooth to 6 detailed. More costs CPU on the controller.',
     frequency: 'Gabor only: stripes per cell inside each kernel; higher gives finer bands.',
     orientation: 'Gabor only: direction of the bands in degrees, 0 horizontal to 360.',
     speed: 'How fast the field drifts, 0 still to 1 fastest for this noise type.',
@@ -5290,7 +5290,7 @@ export const BUNDLED_TITLES: Readonly<Record<string, { prop: string; labels: Rec
   },
   Noise: {
     prop: 'noiseType',
-    labels: { noise4d: 'Noise 4D', worley: 'Worley', plasma: 'Plasma Fractal', fbm: 'Fractal Noise', gabor: 'Gabor Noise' },
+    labels: { noise4d: 'Noise 4D', worley: 'Worley', plasma: 'Plasma Fractal', fbm: 'Fractal Noise', inoise8: 'FastLED Noise', gabor: 'Gabor Noise' },
   },
   Plasma: {
     prop: 'plasmaStyle',
@@ -5797,7 +5797,7 @@ export function isPropertyEnabled(
     return properties.noiseType === 'worley'
   }
   if (nodeType === 'Noise' && key === 'octaves') {
-    return (properties.noiseType ?? 'fbm') === 'fbm'
+    return ['fbm', 'inoise8'].includes(String(properties.noiseType ?? 'fbm'))
   }
   if (nodeType === 'Noise' && (key === 'frequency' || key === 'orientation')) {
     return properties.noiseType === 'gabor'

@@ -48,14 +48,14 @@ describe('Field Noise type', () => {
 
   it('offers every Noise algorithm, and a type of its own for the simplex fBm', () => {
     expect(FIELD_NOISE_TYPES).toEqual(['fbm', 'simplex', 'noise4d', 'worley', 'plasma', 'gabor'])
-    expect(sharedNoiseType('fbm')).toBeNull()
+    expect(sharedNoiseType('fbm')).toBe('inoise8')
     expect(sharedNoiseType('simplex')).toBe('fbm')
     const options = NODE_LIBRARY.find((entry) => entry.type === 'FieldNoise')
     expect(options).toBeDefined()
   })
 
-  for (const type of FIELD_NOISE_TYPES.filter((entry) => entry !== 'fbm')) {
-    const shared = sharedNoiseType(type)!
+  for (const type of FIELD_NOISE_TYPES) {
+    const shared = sharedNoiseType(type)
     const props = { speed: 0.4, scale: 0.35, seed: 5, octaves: 3, orientation: 30, frequency: 1.5 }
 
     it(`${type} draws the Noise node's field`, () => {
@@ -73,7 +73,7 @@ describe('Field Noise type', () => {
     it(`${type} writes the Noise node's C++ block`, () => {
       const block = (source: string) => {
         const lines = source.split('\n')
-        const start = lines.findIndex((line) => /^\s*\{ \/\/ (Noise4D|Worley noise|Plasma fractal|Fractal noise|Gabor noise)/.test(line))
+        const start = lines.findIndex((line) => /^\s*\{ \/\/ (Noise4D|Worley noise|Plasma fractal|Fractal noise|Gabor noise|Field noise)/.test(line))
         expect(start, `${type} block`).toBeGreaterThanOrEqual(0)
         const end = lines.findIndex((line, i) => i > start && /;\}\}\s*$/.test(line))
         return lines.slice(start, end + 1).join('\n')

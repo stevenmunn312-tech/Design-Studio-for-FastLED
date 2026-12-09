@@ -1,17 +1,16 @@
-import { rateCpp, NOISE_SCALE_MAX, NOISE_SPEED_MAX, SPEED_MAX, SCALE_MAX, GEOMETRY_FIELD_SPEED_MAX } from '../shared/speedRange'
+import { rateCpp, NOISE_SCALE_MAX, NOISE_SPEED_MAX, SPEED_MAX, GEOMETRY_FIELD_SPEED_MAX } from '../shared/speedRange'
 import { fieldNoiseType, sharedNoiseType } from '../generative/noiseTypes'
 import { emitNoiseVariantCpp } from '../generative/noiseFieldCpp'
 import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
 import { passFramesCpp, passStepFramesCpp } from '../shared/passClockCpp'
 import {
-  NOISE_FIELD_PIXEL_CPP, noiseFieldFrameCpp, truchetFrameCpp, truchetPixelCpp, wallpaperFrameCpp,
+  truchetFrameCpp, truchetPixelCpp, wallpaperFrameCpp,
 } from '../shared/integerPatterns'
 import { usesShims } from '../shared/fastledShims'
 import { fieldFormulaCpp, fieldFormulaReadsPrev } from '../shared/formulaLang'
 import type { NodeEmitters } from '../../codegen/emitContext'
 import { withOwnRandom } from '../../codegen/nodeRandomCpp'
 import { seedProp, floatLit } from '../../codegen/cppLiterals'
-import { seedOffset } from '../../state/evaluator/random'
 import { wrapXBlockLines } from '../../codegen/helpers/wrapXHelperCpp'
 import { fieldRangeCpp, frameToFieldConversion, pixelToFieldCpp } from '../../state/evaluator/frames'
 import { noiseContrastCpp, noiseContrastOf, noiseShape, noiseShapeCpp, worleyMode } from '../../state/evaluator/noiseShape'
@@ -69,35 +68,19 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`      float _v=${formula};`)
     ln(`      ${of}[_y*WIDTH+_x]=constrain(_v,0.0f,1.0f);}}`)
   },
-  // Same fBm construction as FractalNoise's codegen (inoise8), but written
-  // straight to the field buffer instead of through a palette.
+  // The Noise node's own blocks (generative/noiseFieldCpp.ts), written to the
+  // field buffer with no palette.
   FieldNoise({ id, p, ln: emitLine, f, ownField, needsT, needsWrapX, needsWorley, needsSimplex }) {
     needsT.v = true
     const block: string[] = []
     const ln = (line: string) => { block.push(line) }
     const of = ownField()
     const shared = sharedNoiseType(fieldNoiseType(p.noiseType))
-    const seed = seedProp(p)
-    if (shared) {
-      // The Noise node's own blocks (generative/noiseFieldCpp.ts).
-      emitNoiseVariantCpp(shared, {
-        id, ln, f, of, seed, worley: worleyMode(p.worleyMode), needsSimplex, needsWorley,
-        speed: rateCpp(f('speed', 'speed', 0.25), NOISE_SPEED_MAX[shared]),
-        scale: rateCpp(f('scale', 'scale', 0.3), NOISE_SCALE_MAX[shared]),
-      })
-    } else {
-      const speed = rateCpp(f('speed', 'speed', 0.25), SPEED_MAX.FieldNoise)
-      const scale = rateCpp(f('scale', 'scale', 0.3), SCALE_MAX.FieldNoise)
-      ln(`  { // Field noise (fBm via inoise8)`)
-      ln(`    float _spd=${speed},_sc=${scale};`)
-      const ph = speedPhaseCpp(ln, phaseTag(id), '_spd')
-      // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
-      const octaves = `(int)constrain(${f('octaves', 'octaves', 4)},1.0f,6.0f)`
-      for (const line of noiseFieldFrameCpp('_sc', seed ? `${ph}+${floatLit(seedOffset(seed, 0), 6)}` : ph, octaves)) ln(`    ${line}`)
-      ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
-      for (const line of NOISE_FIELD_PIXEL_CPP) ln(`      ${line}`)
-      ln(`      ${of}[_y*WIDTH+_x]=_fv*_fnInv;}}`)
-    }
+    emitNoiseVariantCpp(shared, {
+      id, ln, f, of, seed: seedProp(p), worley: worleyMode(p.worleyMode), needsSimplex, needsWorley,
+      speed: rateCpp(f('speed', 'speed', 0.25), NOISE_SPEED_MAX[shared]),
+      scale: rateCpp(f('scale', 'scale', 0.3), NOISE_SCALE_MAX[shared]),
+    })
     if (p.wrapX === true) {
       needsWrapX.v = true
       for (const line of wrapXBlockLines(block, of)) emitLine(line)

@@ -10,7 +10,7 @@ export const GENERATIVE_DEFINITIONS: NodeDefinition[] = [
     // variants share the same speed/scale/palette controls, expose a raw scalar
     // `field`, and also map that field through a palette to the normal `frame`
     // output. See NOISE_TYPES (noiseTypes.ts). `octaves` belongs to fbm and
-    // `frequency`/`orientation` to gabor (isPropertyEnabled gates them);
+    // inoise8, `frequency`/`orientation` to gabor (isPropertyEnabled gates them);
     // `contrast` spreads every type's field about its middle.
     type: 'Noise',
     label: 'Noise',

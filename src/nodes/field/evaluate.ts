@@ -1,23 +1,22 @@
 import { makeShims, SHIM_NAMES } from '../shared/fastledShims'
 import { sizingSide } from '../shared/stringCanvas'
 import { compileFieldFormula, fieldFormulaReadsPrev } from '../shared/formulaLang'
-import { GEOMETRY_FIELD_SPEED_MAX, NOISE_SCALE_MAX, NOISE_SPEED_MAX, denormRate, SPEED_MAX, SCALE_MAX } from '../shared/speedRange'
+import { GEOMETRY_FIELD_SPEED_MAX, NOISE_SCALE_MAX, NOISE_SPEED_MAX, denormRate, SPEED_MAX } from '../shared/speedRange'
 import { fieldNoiseType, sharedNoiseType } from '../generative/noiseTypes'
 import { evalNoiseFieldByType } from '../generative/noiseField'
 import { speedPhase } from '../shared/speedClock'
 import { passFrames, passStepFrames } from '../shared/passClock'
-import { noiseFieldFrame, noiseFieldRow, truchetFrame, truchetPixel, wallpaperFrame, wallpaperSourceQ8 } from '../shared/integerPatterns'
+import { truchetFrame, truchetPixel, wallpaperFrame, wallpaperSourceQ8 } from '../shared/integerPatterns'
 import type { Frame } from '../../state/palettes/ledColor'
 import { compileFormula, fieldFormulaCache, centeredX, centeredY } from '../../state/evaluator/formula'
 import { DEFAULT_W, DEFAULT_H, clamp01, evalFieldToFrame, fieldRange, frameToFieldConversion, pixelToField } from '../../state/evaluator/frames'
 import { allocField, instanceState } from '../../state/evaluator/memory'
-import { wrapXBlend } from '../../state/evaluator/wrapX'
 import { noiseContrast, noiseContrastOf, noiseShape, shapeNoise, worleyMode } from '../../state/evaluator/noiseShape'
 import {
   FLUID_VEL_OUT, fluidForces, fluidInject, fluidIterations, fluidPuff, fluidStep, makeFluid, type FluidState,
 } from '../../state/evaluator/fluid'
 import { fractalSampler, fractalType } from '../../state/evaluator/fractal'
-import { normalizedSeed, seededRandom, seededRngState, seedOffset } from '../../state/evaluator/random'
+import { normalizedSeed, seededRandom, seededRngState } from '../../state/evaluator/random'
 import {
   SAND_SPAWN_RATE, automatonStepDue, automatonStates, automatonType, cyclicStates, cyclicThreshold, elementaryRule,
   LIFE_SEED_DENSITY, LIFE_STALE_LIMIT, sandJammed, seedElementary, stepBrain, stepCyclic, stepElementary, stepLife, stepSand, type AutomatonType,
@@ -129,19 +128,6 @@ export function evalTuringField(
 
   const out = allocField(N)
   for (let i = 0; i < N; i++) out[i] = turingFieldValue(s.a[i])
-  return out
-}
-
-// The noise-driven Field source, alongside FieldFormula's hand-written
-// expressions: fBm of FastLED's 3-D inoise8, the sketch's integer kernel
-// (shared/integerPatterns.ts). A seed moves the noise along its time axis by
-// a hashed offset, whatever the speed: scaled by speed, nearby seeds gave
-// nearly the same field and every seed the same one at speed 0.
-function evalFieldNoise(key: string, speed: number, scale: number, octaves: number, t: number, W = DEFAULT_W, H = DEFAULT_H, seed = 0, xo = 0): Field {
-  const phase = speedPhase(key, t, speed) + seedOffset(seed, 0)
-  const frame = noiseFieldFrame(scale, phase, octaves)
-  const out = allocField(W * H)
-  for (let y = 0; y < H; y++) noiseFieldRow(out, y * W, W, xo, y, frame)
   return out
 }
 
@@ -663,24 +649,15 @@ export const FIELD_EVALUATORS: NodeEvaluators = {
     const key = stateKey(id)
     const type = fieldNoiseType(props.noiseType)
     const shared = sharedNoiseType(type)
-    const speed   = denormRate(num(id, 'speed', props, 'speed', 0.25), shared ? NOISE_SPEED_MAX[shared] : SPEED_MAX.FieldNoise)
-    const scale   = denormRate(num(id, 'scale', props, 'scale', 0.3), shared ? NOISE_SCALE_MAX[shared] : SCALE_MAX.FieldNoise)
-    const octaves = num(id, 'octaves', props, 'octaves', 4)
-    const seed = normalizedSeed(props.seed)
-    let out: Field
-    if (shared) {
-      // The Noise node's own fields (generative/noiseField.ts), wrapX included.
-      out = evalNoiseFieldByType(key, shared, speed, scale, t, W, H, seed, props.wrapX === true, {
-        worley: worleyMode(props.worleyMode),
-        octaves,
-        frequency: num(id, 'frequency', props, 'frequency', 1.2),
-        orientation: num(id, 'orientation', props, 'orientation', 45),
-      })
-    } else {
-      const field = evalFieldNoise(key, speed, scale, octaves, t, W, H, seed)
-      // Seamless left/right join: see state/evaluator/wrapX.ts.
-      out = props.wrapX === true ? wrapXBlend(field, evalFieldNoise(key, speed, scale, octaves, t, W, H, seed, W), W, H) : field
-    }
+    const speed   = denormRate(num(id, 'speed', props, 'speed', 0.25), NOISE_SPEED_MAX[shared])
+    const scale   = denormRate(num(id, 'scale', props, 'scale', 0.3), NOISE_SCALE_MAX[shared])
+    // The Noise node's own fields (generative/noiseField.ts), wrapX included.
+    const out = evalNoiseFieldByType(key, shared, speed, scale, t, W, H, normalizedSeed(props.seed), props.wrapX === true, {
+      worley: worleyMode(props.worleyMode),
+      octaves: num(id, 'octaves', props, 'octaves', 4),
+      frequency: num(id, 'frequency', props, 'frequency', 1.2),
+      orientation: num(id, 'orientation', props, 'orientation', 45),
+    })
     // Contrast, then shape: both fold about the field's middle.
     const contrast = noiseContrastOf(props.contrast)
     const shape = noiseShape(props.noiseShape)

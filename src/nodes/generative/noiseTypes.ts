@@ -10,7 +10,7 @@
  * well above its sines, it needs the sketch's `_snoise2`, and it offers the
  * Field output Plasma does not have.
  */
-export const NOISE_TYPES = ['fbm', 'noise4d', 'worley', 'plasma', 'gabor'] as const
+export const NOISE_TYPES = ['fbm', 'inoise8', 'noise4d', 'worley', 'plasma', 'gabor'] as const
 export type NoiseType = typeof NOISE_TYPES[number]
 
 /** A missing or unknown type (a save from before the merge) draws fbm. */
@@ -19,10 +19,11 @@ export function noiseType(value: unknown): NoiseType {
 }
 
 /**
- * Field Noise's algorithms: its own inoise8 fBm (`fbm`, the default every
+ * Field Noise's algorithms: the inoise8 fBm (`fbm`, the default every
  * save drew before the select) plus each of the Noise node's. `simplex` is
  * the Noise node's `fbm`, simplex octaves, which differs from Field Noise's
- * integer-kernel fBm, so it takes a name of its own.
+ * integer-kernel fBm, so it takes a name of its own. The Noise node offers
+ * that integer kernel as its `inoise8` type.
  */
 export const FIELD_NOISE_TYPES = ['fbm', 'simplex', 'noise4d', 'worley', 'plasma', 'gabor'] as const
 export type FieldNoiseType = typeof FIELD_NOISE_TYPES[number]
@@ -32,9 +33,9 @@ export function fieldNoiseType(value: unknown): FieldNoiseType {
   return (FIELD_NOISE_TYPES as readonly string[]).includes(String(value)) ? value as FieldNoiseType : 'fbm'
 }
 
-/** The Noise node type a Field Noise type draws, or null for Field Noise's own fBm. */
-export function sharedNoiseType(type: FieldNoiseType): NoiseType | null {
-  if (type === 'fbm') return null
+/** The Noise node type a Field Noise type draws. */
+export function sharedNoiseType(type: FieldNoiseType): NoiseType {
+  if (type === 'fbm') return 'inoise8'
   return type === 'simplex' ? 'fbm' : type
 }
 

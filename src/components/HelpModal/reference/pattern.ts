@@ -337,7 +337,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
 
   Noise: {
     overview: [
-      'Noise draws natural-looking texture from several noise algorithms: fractal clouds (fBm, the default), looping 4D noise, Worley cells, plasma fractals and Gabor bands. Its Simplex and Noise 3D presets set fBm to look like those older types.',
+      'Noise draws natural-looking texture from several noise algorithms: fractal clouds (fBm, the default), FastLED Noise, looping 4D noise, Worley cells, plasma fractals and Gabor bands. Its Simplex and Noise 3D presets set fBm to look like those older types. FastLED Noise sums octaves of FastLED’s own inoise8, the noise FastLED sketches draw; it is the same noise Field Noise draws by default.',
       'Contrast spreads the texture toward both ends of the palette. Shape folds the noise for sharp ridges or soft billows. Worley can draw distance, cell gaps or cell edges, and Gabor draws oriented bands. Wrap X joins the edges seamlessly for a ring or a corkscrew.',
       'Noise also outputs a Field, so the same texture can feed field nodes. On the canvas it takes the name of the algorithm chosen.',
     ],

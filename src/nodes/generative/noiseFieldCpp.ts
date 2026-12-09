@@ -8,6 +8,7 @@ import { floatLit } from '../../codegen/cppLiterals'
 import { seedOffset } from '../../state/evaluator/random'
 import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
 import { worleyValueCpp, type WorleyMode } from '../../state/evaluator/noiseShape'
+import { NOISE_FIELD_PIXEL_CPP, noiseFieldFrameCpp } from '../shared/integerPatterns'
 import type { Need } from '../../codegen/emitContext'
 import type { NoiseType } from './noiseTypes'
 
@@ -91,6 +92,19 @@ export function emitNoiseVariantCpp(noiseType: NoiseType, c: NoiseVariantCppCont
         `float _v=0.0f,_amp=0.5f,_norm=0.0f,_fr=_sc;`,
         `for(int _o=0;_o<_octv;_o++){ _v+=_amp*_snoise2(_x*_fr+_z,_y*_fr-_z*0.5f); _norm+=_amp; _amp*=0.5f; _fr*=2.0f; }`,
       ], 'constrain((_v/_norm)*0.5f+0.5f,0.0f,1.0f)')
+      break
+    }
+    case 'inoise8': {
+      ln(`  { // Field noise (fBm via inoise8)`)
+      ln(`    float _spd=${speed},_sc=${scale};`)
+      // The seed offsets the phase after the clock, as the preview adds it.
+      const ph = speedPhaseCpp(ln, phaseTag(id), '_spd')
+      // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
+      const octaves = `(int)constrain(${f('octaves', 'octaves', 4)},1.0f,6.0f)`
+      for (const line of noiseFieldFrameCpp('_sc', seed ? `${ph}+${floatLit(seedOffset(seed, 0), 6)}` : ph, octaves)) ln(`    ${line}`)
+      ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
+      for (const line of NOISE_FIELD_PIXEL_CPP) ln(`      ${line}`)
+      ln(`      ${of}[_y*WIDTH+_x]=_fv*_fnInv;}}`)
       break
     }
     case 'gabor': {

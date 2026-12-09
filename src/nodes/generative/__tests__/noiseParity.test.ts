@@ -52,6 +52,8 @@ function firmwareFields(props: Record<string, unknown>, times: number[]): number
 
 describe('Noise preview/firmware parity', () => {
   const times = [0.5, 0.5 + 1 / 60, 0.5 + 2 / 60, 3.25]
+  // `inoise8` is the integer kernel: `fieldTwins.test.ts` holds it to Field
+  // Noise's field and block, and the native parity test runs its C++.
   it.each(['noise4d', 'fbm', 'plasma', 'worley', 'gabor'])('%s draws the same field', (noiseType) => {
     for (const seed of [0, 5]) {
       const props = { noiseType, seed, speed: 0.6, scale: 0.4 }

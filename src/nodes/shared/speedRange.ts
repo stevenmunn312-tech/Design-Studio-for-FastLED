@@ -50,12 +50,12 @@ export const SCALE_MAX: Record<string, number> = {
 
 /** Bundled Noise node — speed `1.0` per `noiseType` variant. */
 export const NOISE_SPEED_MAX: Record<string, number> = {
-  noise4d: 2, worley: 5, plasma: 5, fbm: 1.2, gabor: 1.5,
+  noise4d: 2, worley: 5, plasma: 5, fbm: 1.2, gabor: 1.5, inoise8: SPEED_MAX.FieldNoise,
 }
 
 /** Bundled Noise node — scale `1.0` per `noiseType` variant. */
 export const NOISE_SCALE_MAX: Record<string, number> = {
-  noise4d: 0.5, worley: 0.3, plasma: 0.2, fbm: 0.5, gabor: 0.5,
+  noise4d: 0.5, worley: 0.3, plasma: 0.2, fbm: 0.5, gabor: 0.5, inoise8: SCALE_MAX.FieldNoise,
 }
 
 /**

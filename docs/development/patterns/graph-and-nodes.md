@@ -648,7 +648,8 @@ by the shorter side has nothing to work with.
 - **Renaming a port** is clean only before the format freeze: change the definition,
   both implementations, the help entry and its live example, and every bundled
   pattern and starter that wires or sets it, then grep the old id.
-- Pattern/field twins share their maths. Field Noise's non-default `noiseType`s run
+- Pattern/field twins share their maths. Every Field Noise `noiseType` (its default
+  `fbm` is the Noise node's `inoise8`, FastLED Noise) runs
   the Noise node's `evalNoiseFieldByType` (`generative/noiseField.ts`) and its twin
   `emitNoiseVariantCpp` (`noiseFieldCpp.ts`); Automaton's `life` and the Game of Life
   pattern share `stepLife` and `lifeGenerationCpp`. Add a Noise type there with a
