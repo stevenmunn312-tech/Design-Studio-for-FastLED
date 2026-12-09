@@ -852,6 +852,8 @@ interface Instance {
   queued: Omit<RunRequest, 'id'> | null
   timeoutHandle: ReturnType<typeof setTimeout> | null
   lastFrame: Frame
+  /** False until the worker has answered a run at this size: `lastFrame` is still the blank placeholder. */
+  answered: boolean
   lastW: number
   lastH: number
 }
@@ -927,7 +929,7 @@ function createInstance(key: string, W: number, H: number): Instance | null {
   }
   const inst: Instance = {
     worker, nextRunId: 1, pendingRunId: null, queued: null, timeoutHandle: null,
-    lastFrame: blankFrame(W, H), lastW: W, lastH: H,
+    lastFrame: blankFrame(W, H), answered: false, lastW: W, lastH: H,
   }
   worker.onmessage = (e: MessageEvent<RunResponse>) => {
     const msg = e.data
@@ -935,6 +937,7 @@ function createInstance(key: string, W: number, H: number): Instance | null {
     clearPendingTimeout(inst)
     inst.pendingRunId = null
     inst.lastFrame = unpackFrame(msg.pixels, inst.lastW, inst.lastH)
+    inst.answered = true
     if (Number.isFinite(msg.computeMs) && msg.computeMs > 0) {
       computeTotals.set(key, (computeTotals.get(key) ?? 0) + msg.computeMs)
     }
@@ -972,6 +975,7 @@ export function evalCodeAsync(
   }
   if (inst.lastW !== W || inst.lastH !== H) {
     inst.lastFrame = blankFrame(W, H)
+    inst.answered = false
     inst.lastW = W
     inst.lastH = H
   }
@@ -1005,6 +1009,19 @@ function post(key: string, inst: Instance, req: Omit<RunRequest, 'id'>): void {
 export function codeSandboxesBusy(prefix: string): boolean {
   for (const [key, inst] of instances) {
     if (key.startsWith(prefix) && (inst.pendingRunId !== null || inst.queued !== null)) return true
+  }
+  return false
+}
+
+/**
+ * Whether a Code-node instance under `prefix` is still waiting for its first
+ * answer, so the frame it returns is the blank placeholder and not something
+ * its code drew. A show holds its picture over that gap in place of flashing
+ * black. An instance that could not start is not waiting: it never answers.
+ */
+export function codeSandboxesAwaitingFirstFrame(prefix: string): boolean {
+  for (const [key, inst] of instances) {
+    if (key.startsWith(prefix) && !inst.answered) return true
   }
   return false
 }

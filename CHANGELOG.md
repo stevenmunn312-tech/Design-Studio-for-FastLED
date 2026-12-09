@@ -102,6 +102,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A Pattern Slideshow or Music Player cutting to a pattern built on a Code node
+  no longer flashes black for a frame or two in the preview, as DemoReel100 did
+  entering bpm. The preview keeps its last picture until the Code node's first
+  frame arrives. The board never showed the flash.
 - The show editor now keeps saying what is locked: a "sections locked" note with an
   Unlock all button stays in its header, and the time ruler marks each locked span.
   Hovering either explains the hatching. Before, the only explanation faded after four

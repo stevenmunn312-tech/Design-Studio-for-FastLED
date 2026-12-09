@@ -71,6 +71,7 @@ import type {
   NodeEvaluators, EvaluateGraph,
 } from '../../state/evaluator/types'
 import { clearInstanceStateByPrefix, instanceState, touchInstanceStatePrefix } from '../../state/evaluator/memory'
+import { codeSandboxesAwaitingFirstFrame } from '../../state/codeSandboxRuntime'
 import { isAudioReactiveSubgraph } from '../../state/patterns/audioReactiveSubgraph'
 import { blankMotionClock, motionClockStep, MOTION_TEMPO_REFERENCE, type MotionClock } from '../../state/player/motionClock'
 import { audioLoudness } from '../../audio/stereoLevels'
@@ -727,6 +728,9 @@ interface ShowState {
   entryEpoch: Record<string, { tick: number; elapsed: number }>
   /** Group cleared on the next restart render. */
   entryClear: string | null
+  /** The picture last shown, before overlays, and the frames it has been held for (`FIRST_FRAME_HOLD`). */
+  shown?: Frame
+  heldFrames?: number
   /** Length of the transition that is running. */
   transSec: number
   /** Sampled role and named-input values for the current sequence step. */
@@ -786,6 +790,8 @@ interface ShowOpts {
   clockElapsed?: number
   /** Touches a resume pattern that is not on screen, so the 30s sweep keeps it. */
   keepAlive?: (groupId: string) => void
+  /** Whether the pattern's frame is still a placeholder (a Code node's first answer is on its way). */
+  awaitingFirstFrame?: (groupId: string) => boolean
 }
 
 /** Read the current selection of a live PatternMaster by its evaluator state key.
@@ -1004,6 +1010,9 @@ function wiredProfiles(
   const source = link ? nodes.find((node) => node.id === link.source) : undefined
   return collectionProfiles(ids, (source?.data.properties ?? {}) as CollectionProfileProps)
 }
+
+/** Most frames a show holds its picture while a Code node's first answer is on its way: half a second at 30 fps. */
+const FIRST_FRAME_HOLD = 15
 
 function renderCollectedPattern(gid: string, ctx: CollectedPatternCtx): Frame {
   const def = ctx.groups[gid]
@@ -1250,9 +1259,20 @@ function evalPatternShow(
       elapsedTick: rebase ? (o.clockElapsed ?? o.clockTick!) - epoch.elapsed : 0,
       inputs: st.roles,
     }
-    const frame = render(gid)
-    drawn.push(frame)
+    let frame = render(gid)
     if (st.entryClear === gid) st.entryClear = null
+    // A Code node draws in a worker, so a pattern that has just started (or
+    // restarted) returns a blank placeholder for a frame or two. The preview
+    // keeps its last picture over that gap, as the device never shows it: the
+    // sketch runs the code inline. Bounded, so code that never answers still
+    // shows as blank.
+    if (o.awaitingFirstFrame?.(gid) && st.shown && (st.heldFrames ?? 0) < FIRST_FRAME_HOLD) {
+      st.heldFrames = (st.heldFrames ?? 0) + 1
+      frame = st.shown
+    } else {
+      st.heldFrames = 0
+    }
+    drawn.push(frame)
     return frame
   }
 
@@ -1278,6 +1298,7 @@ function evalPatternShow(
     frame = renderAt(cur)
   }
   patternEntryDirective = null
+  st.shown = frame
   let ownFrame = !drawn.includes(frame)
   const writable = (): Frame => {
     if (!ownFrame) { frame = cloneFrame(frame); ownFrame = true }
@@ -1552,6 +1573,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       clockTick: patternTick,
       clockElapsed: elapsedTick,
       keepAlive: (gid: string) => touchInstanceStatePrefix(`${instancePrefix}${id}/${gid}/`),
+      awaitingFirstFrame: (gid: string) => codeSandboxesAwaitingFirstFrame(`${instancePrefix}${id}/${gid}/`),
     }
     const key = stateKey(id)
     const controlsValue = input(id, 'controls', null)
@@ -1745,6 +1767,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       clockTick: tick,
       clockElapsed: elapsedTick,
       keepAlive: (gid: string) => touchInstanceStatePrefix(`${instancePrefix}${id}/${gid}/`),
+      awaitingFirstFrame: (gid: string) => codeSandboxesAwaitingFirstFrame(`${instancePrefix}${id}/${gid}/`),
     }, elapsedT, W, H, selection)
 
     if (settings.audioReactive) {
