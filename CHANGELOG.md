@@ -40,6 +40,10 @@ share link, migrating it where a shape has changed.
   writes only the project that changed. The first launch moves what you have
   across and keeps the old copy until the move has succeeded. A browser with
   no IndexedDB carries on as before.
+- Closing the app seconds after an edit no longer risks that edit. The
+  desktop window waits for the save to land before it goes (it looks closed
+  at once). A browser tab asks before leaving only in the rare case that the
+  save has not landed anywhere yet.
 - `sin8`, `cos8` and `sin16` in a formula give the preview the same numbers
   the board computes. The preview used a true sine, so a formula built on them
   could differ from the LEDs by a few steps of brightness or position.

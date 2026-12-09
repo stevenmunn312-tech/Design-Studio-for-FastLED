@@ -438,6 +438,62 @@ def test_the_helper_tells_the_page_it_serves_to_call_its_own_origin():
     assert response.text.strip() == "window.__FLS_HELPER_ORIGIN__ = location.origin;"
 
 
+class _ClosingWindow:
+    """A window whose page reports its saves finished after `polls` checks."""
+
+    def __init__(self, polls: int | None, fail: bool = False) -> None:
+        self.polls = polls
+        self.fail = fail
+        self.calls: list[str] = []
+
+    def hide(self) -> None:
+        self.calls.append("hide")
+
+    def evaluate_js(self, script: str):
+        if self.fail:
+            raise RuntimeError("no page")
+        self.calls.append(script)
+        if script != launcher.SAVES_FINISHED_JS:
+            return None
+        if self.polls is None:
+            return False
+        self.polls -= 1
+        return self.polls <= 0
+
+    def destroy(self) -> None:
+        self.calls.append("destroy")
+
+
+def test_a_close_waits_for_the_page_to_finish_saving():
+    window = _ClosingWindow(polls=3)
+    saving = launcher.SaveBeforeClose(window, interval=0)
+    saving._started = True  # run the wait here, not on its thread
+    assert saving.allow_close() is False
+    saving.finish()
+    assert window.calls[:2] == ["hide", launcher.FINISH_SAVING_JS]
+    assert window.calls.count(launcher.SAVES_FINISHED_JS) == 3
+    assert window.calls[-1] == "destroy"
+    assert saving.allow_close() is True
+
+
+def test_a_page_that_never_finishes_or_cannot_answer_still_closes():
+    stuck = _ClosingWindow(polls=None)
+    saving = launcher.SaveBeforeClose(stuck, wait_seconds=0.05, interval=0.01)
+    saving.finish()
+    assert stuck.calls[-1] == "destroy" and saving.allow_close() is True
+
+    broken = _ClosingWindow(polls=1, fail=True)
+    saving = launcher.SaveBeforeClose(broken)
+    saving.finish()
+    assert broken.calls == ["hide", "destroy"] and saving.allow_close() is True
+
+
+def test_the_page_defines_what_the_close_calls():
+    page = (ROOT / "src" / "App.tsx").read_text(encoding="utf-8")
+    assert "__flsFinishSaving = () =>" in page and "__flsFinishSaving" in launcher.FINISH_SAVING_JS
+    assert "__flsSavesFinished = true" in page and "__flsSavesFinished" in launcher.SAVES_FINISHED_JS
+
+
 def test_closing_mid_run_asks_and_an_idle_close_does_not():
     asked: list[bool] = []
 

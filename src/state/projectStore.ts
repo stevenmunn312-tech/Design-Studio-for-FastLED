@@ -270,7 +270,7 @@ function queueProjectUpsert(project: SavedProject) {
   markPendingUpsert(project.id, project.updatedAt)
   const baseUpdatedAt = saveBase(project)
   sentByThisTab.set(project.id, Math.max(sentByThisTab.get(project.id) ?? -Infinity, project.updatedAt))
-  void saveProjectToDisk(forDisk(project), {
+  const save = saveProjectToDisk(forDisk(project), {
     baseUpdatedAt,
     // Kept journalled: the next load's reconcile keeps both versions.
     onConflict: () => useUiStore.getState().setStatus(
@@ -292,7 +292,8 @@ function queueProjectUpsert(project: SavedProject) {
         ? { ...entry, diskBase: project.updatedAt }
         : entry),
     }))
-  })
+  }).finally(() => { diskSavesInFlight.delete(save) })
+  diskSavesInFlight.add(save)
 }
 
 /**
@@ -451,7 +452,9 @@ function persistCurrentWorkspaceSnapshot(project: SavedProject | undefined): voi
       draft: project.draft,
     }, project.workspace))
     browserCopySaved = true
+    spareCopySaved = true
   } catch {
+    spareCopySaved = false
     // Keep running when storage is unavailable or full, but remember it: with
     // the helper also offline, this save landed nowhere. With IndexedDB this
     // is only the spare copy a closing tab leaves, and the save is there. The
@@ -464,6 +467,10 @@ function persistCurrentWorkspaceSnapshot(project: SavedProject | undefined): voi
 
 /** Whether the open project's last save reached this browser's storage. */
 let browserCopySaved = true
+/** Whether localStorage took the open project's last save, synchronously. */
+let spareCopySaved = true
+/** Saves sent to the helper and not yet answered. */
+const diskSavesInFlight = new Set<Promise<unknown>>()
 /**
  * Whether the helper is keeping the project files: it listed them, or took
  * the last save. While it is, a browser copy too big for storage loses
@@ -821,6 +828,29 @@ async function drainDbWrites() {
 /** Resolves when every save queued so far is in IndexedDB (or has failed). */
 export async function projectStorageSettled(): Promise<void> {
   while (dbWriting || dbWriteQueued) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+/** Resolves when every save under way has landed or failed: IndexedDB's and the helper's. */
+export async function savesSettled(): Promise<void> {
+  while (dbWriting || dbWriteQueued || diskSavesInFlight.size > 0) {
+    await Promise.allSettled([projectStorageSettled(), ...diskSavesInFlight])
+  }
+}
+
+/**
+ * True while closing the page now could lose the last save: it is not yet
+ * anywhere that outlives the page. A save is safe once localStorage took it
+ * (synchronously, the usual case), or IndexedDB committed it, or the helper
+ * wrote the file. What is left is a project too big for localStorage whose
+ * IndexedDB write and helper save are both still on their way, or one that
+ * could be stored nowhere.
+ */
+export function saveAtRiskOnExit(): boolean {
+  const inBrowser = projectDb
+    ? spareCopySaved || (!dbWriting && !dbWriteQueued && browserCopySaved)
+    : browserCopySaved
+  const onDisk = helperHoldsProjects && diskSavesInFlight.size === 0
+  return !inBrowser && !onDisk
 }
 
 /**

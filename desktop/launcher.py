@@ -291,6 +291,52 @@ def _allow_close(run_active, ask) -> bool:
     return not run_active() or ask()
 
 
+# The page's side of a close (src/App.tsx): the first starts the saves still
+# waiting, the second turns true when they have landed.
+FINISH_SAVING_JS = "window.__flsFinishSaving && window.__flsFinishSaving()"
+SAVES_FINISHED_JS = "window.__flsSavesFinished !== false"
+# A page that never answers must not keep the window open.
+FINISH_SAVING_SECONDS = 5.0
+
+
+class SaveBeforeClose:
+    """Let the page finish saving before the window goes.
+
+    WebView2 closes without running the page's ``beforeunload``, so an edit
+    made seconds before the close could be cut off on its way to storage. The
+    first close is refused; a thread asks the page to finish, waits for it,
+    and closes the window again, which is then allowed.
+    """
+
+    def __init__(self, window, wait_seconds: float = FINISH_SAVING_SECONDS, interval: float = 0.1) -> None:
+        self._window = window
+        self._wait_seconds = wait_seconds
+        self._interval = interval
+        self._started = False
+        self._finished = False
+
+    def allow_close(self) -> bool:
+        if self._finished:
+            return True
+        if not self._started:
+            self._started = True
+            threading.Thread(target=self.finish, name="fls-save-before-close", daemon=True).start()
+        return False
+
+    def finish(self) -> None:
+        try:
+            self._window.hide()  # the close looks immediate
+            self._window.evaluate_js(FINISH_SAVING_JS)
+            deadline = time.monotonic() + self._wait_seconds
+            while time.monotonic() < deadline and not self._window.evaluate_js(SAVES_FINISHED_JS):
+                time.sleep(self._interval)
+        except Exception as exc:  # a page that cannot answer has nothing to wait for
+            print(f"Could not wait for the page to save: {exc}", file=sys.stderr)
+        finally:
+            self._finished = True
+            self._window.destroy()
+
+
 def applescript_string(text: str) -> str:
     """``text`` as an AppleScript string literal."""
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -488,7 +534,10 @@ def run_native_window(app, url: str, data: Path) -> None:
 
     # WebView2 closes without running the page's beforeunload, so a close
     # mid-build is caught here. Exiting stops the run (toolchain's atexit).
-    window.events.closing += lambda: _allow_close(toolchain.user_run_active, _ask_to_close)
+    # An allowed close then waits for the page's saves to land.
+    saving = SaveBeforeClose(window)
+    window.events.closing += lambda: (
+        _allow_close(toolchain.user_run_active, _ask_to_close) and saving.allow_close())
     try:
         # A persistent profile keeps localStorage (autosave, preferences) and
         # granted microphone/MIDI permissions between launches.

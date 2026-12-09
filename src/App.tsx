@@ -20,7 +20,7 @@ import { selectedBoardResolution, selectedPhysicalBoardProfile } from './build/b
 import { usePatternLibrary } from './state/patterns/patternLibrary'
 import { useMusicStore } from './state/player/musicStore'
 import { captureMusicLibrary, isMusicLibraryRestoring, removeUnusedMusicFiles, waitForMusicLibraryRestore } from './state/player/musicLibraryPersistence'
-import { useProjectStore } from './state/projectStore'
+import { saveAtRiskOnExit, savesSettled, useProjectStore } from './state/projectStore'
 import { readSharedWorkspace, clearShareHash } from './utils/shareGraph'
 import { NewerSaveFormatError } from './state/saveFormat'
 import { clearLibraryHash, importLibraryBundle, libraryImportStatus, readLibraryHash } from './state/library/libraryBundle'
@@ -475,10 +475,31 @@ export default function App() {
       useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()))
     }
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
+    // A save normally lands in localStorage at once, so closing needs no
+    // question. One that has not landed anywhere yet (a project too big for
+    // localStorage, still on its way to IndexedDB and the helper) gets the
+    // browser's "leave site?" prompt, and finishes while that is up.
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      flush()
+      if (!saveAtRiskOnExit()) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    // The desktop window on Windows closes without `beforeunload`. Its
+    // launcher calls this first and waits for the flag (desktop/launcher.py).
+    const desktop = window as unknown as { __flsFinishSaving?: () => void; __flsSavesFinished?: boolean }
+    desktop.__flsFinishSaving = () => {
+      desktop.__flsSavesFinished = false
+      flush()
+      void savesSettled().then(() => { desktop.__flsSavesFinished = true })
+    }
     window.addEventListener('pagehide', flush)
+    window.addEventListener('beforeunload', onBeforeUnload)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
+      delete desktop.__flsFinishSaving
       window.removeEventListener('pagehide', flush)
+      window.removeEventListener('beforeunload', onBeforeUnload)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [])

@@ -194,6 +194,14 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   whichever copy is newer. Tabs announce a committed write on a `BroadcastChannel` and the receiver
   runs the same `mergeOtherTabProjects` rules the `storage` event used. The sync journal and the
   reconcile rules above are unchanged. Tests: `projectStoreDb.test.ts` (uses `fake-indexeddb`).
+- **A close waits for a save that is nowhere yet.** There is no "save changes?" prompt, because
+  autosave and the hide flush cover it. The one hole is a project too big for the localStorage spare
+  copy whose IndexedDB write and helper save are both still in flight: `saveAtRiskOnExit()` is true
+  only then, and `App.tsx` answers `beforeunload` with the browser's own prompt, during which the
+  writes finish. WebView2 never runs `beforeunload`, so the desktop launcher's `SaveBeforeClose`
+  refuses the first close, hides the window, calls the page's `__flsFinishSaving`, polls
+  `__flsSavesFinished` (5 s limit) and then destroys the window. Rename those two globals on both
+  sides together; `test_the_page_defines_what_the_close_calls` holds them.
 - **The helper keeps an in-memory index of the Projects folder.** One entry per file (id,
   `updatedAt`, format version, hash, whether it can be listed) is reused while the file's size,
   mtime and inode are unchanged, so an autosave parses only the file it writes. The listing sends

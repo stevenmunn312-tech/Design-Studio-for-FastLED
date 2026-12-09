@@ -226,6 +226,44 @@ describe('saving with the list in IndexedDB', () => {
   })
 })
 
+describe('closing the page mid-save', () => {
+  it('is safe once localStorage has the open project, with IndexedDB still writing', async () => {
+    seedLocalStorage([project('a', 5)], 'a')
+    const tab = await openTab()
+    const db = await import('../browserProjectDb')
+    vi.spyOn(db, 'writeProjectDb').mockImplementation(() => new Promise<void>(() => undefined))
+    tab.state().saveCurrentWorkspace(workspace(['edit']))
+    expect(tab.saveAtRiskOnExit()).toBe(false)
+  })
+
+  it('is at risk while a project too big for localStorage is on its way to IndexedDB', async () => {
+    seedLocalStorage([project('a', 5)], 'a')
+    const tab = await openTab()
+    expect(tab.saveAtRiskOnExit()).toBe(false)
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === OPEN_KEY) throw new DOMException('quota', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+    const db = await import('../browserProjectDb')
+    const write = db.writeProjectDb
+    let commit = () => {}
+    vi.spyOn(db, 'writeProjectDb').mockImplementation(async (...args) => {
+      await new Promise<void>((resolve) => { commit = resolve })
+      return write(...args)
+    })
+    tab.state().saveCurrentWorkspace(workspace(['big']))
+    expect(tab.saveAtRiskOnExit()).toBe(true)
+    let settled = false
+    void tab.savesSettled().then(() => { settled = true })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(settled).toBe(false)
+    commit()
+    await vi.waitFor(() => expect(settled).toBe(true))
+    expect(tab.saveAtRiskOnExit()).toBe(false)
+  })
+})
+
 describe('recovery snapshots in IndexedDB', () => {
   it('keeps the newest five across projects, and each project sees its own', async () => {
     seedLocalStorage([project('a', 5)], 'a')
