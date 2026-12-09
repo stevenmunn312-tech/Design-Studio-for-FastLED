@@ -99,6 +99,27 @@ share link, migrating it where a shape has changed.
   Edit lanes button are replaced by an Open editor button and a strip that
   shows every event and the playhead; click the strip to jump there. Change
   an event's kind by deleting it and adding one on the other lane.
+- Large graphs are smoother to work in. Past 60 wires the dashes on the wires
+  hold still, as the moving packets already stopped there: any moving wire made
+  the browser redraw every wire on every frame. On a 69-wire graph, dragging a
+  node went from 197 to 364 frames a second with the frame limit lifted. Graphs
+  of 60 wires or fewer look as they did. Dimmed wires and wires into an ignored
+  input now fade without also losing colour.
+- Dragging a node no longer reruns the graph checks on every mouse move. The
+  Checks drawer, the first-project guide and the Debug node check again when
+  the graph itself changes.
+- The app loads about 700 KB less in its first second: the sketch generators
+  now load when you press Check, upload or view code. The first Check takes a
+  moment longer.
+- While a Performance Generator show plays, the LED preview panel no longer
+  redraws its controls on every frame, and node LED thumbnails are no longer
+  rebuilt each time their node redraws.
+- With the display editor open, the hidden LED preview runs at the slower rate
+  it uses when its panel is closed. Live Stream follows that rate while the
+  editor is open.
+- Less background work: the two-minute recovery snapshot skips a project that
+  has not been touched, and a DDP Input node asks once a second, not twenty
+  times, while the upload helper is not running.
 
 ### Fixed
 
