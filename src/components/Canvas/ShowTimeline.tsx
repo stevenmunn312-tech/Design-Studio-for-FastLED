@@ -30,7 +30,7 @@ export default function ShowTimeline({ show, posMs, onSeek }: ShowTimelineProps)
       const key = `${left.toFixed(1)}:${ev.cmd}`
       if (seen.has(key)) return []
       seen.add(key)
-      return [{ i, left, cmd: ev.cmd }]
+      return [{ i, left, cmd: ev.cmd, t: ev.t }]
     })
     if (deduped.length <= MAX_MARKERS) return deduped
     return Array.from({ length: MAX_MARKERS }, (_, i) =>
@@ -68,11 +68,13 @@ export default function ShowTimeline({ show, posMs, onSeek }: ShowTimelineProps)
       aria-valuetext={`${formatShowTime(Math.min(posMs, dur))} of ${formatShowTime(dur)}`}
       title={`${show.events.length} events · click to jump there, or use the arrow keys`}
     >
-      {markers.map(({ i, left, cmd }) => (
+      {markers.map(({ i, left, cmd, t }) => (
         <span
           key={i}
           className={styles.marker}
           style={{ left: `${left}%`, background: SHOW_EVENT_META[cmd].color }}
+          // The colour alone names the kind of event; the tooltip says it.
+          title={`${SHOW_EVENT_META[cmd].label} · ${formatShowTime(t)}`}
           aria-hidden="true"
         />
       ))}

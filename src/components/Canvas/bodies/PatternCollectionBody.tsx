@@ -86,7 +86,8 @@ export default function PatternCollectionBody({ nodeId }: { nodeId: string }) {
 
   // Last live-capacity-meter delta (driven by CapacityWatcher), so adding or
   // removing a pattern here shows what it cost without opening the upload panel.
-  const { result: capacityResult, previousResult: capacityPrevious } = useCapacityStore()
+  const capacityResult = useCapacityStore((s) => s.result)
+  const capacityPrevious = useCapacityStore((s) => s.previousResult)
   const deltaText = (() => {
     const delta = capacityDelta(capacityPrevious, capacityResult)
     return delta ? formatCapacityDelta(delta) : null

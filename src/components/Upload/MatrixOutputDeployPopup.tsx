@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { createPortal } from 'react-dom'
 import { getGroupRegistry, useBoardPartition, useGraphStore, useRootEdges, useRootNodes } from '../../state/graphStore'
 import { findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidation'
@@ -133,7 +134,9 @@ export default function MatrixOutputDeployPopup({
     'cancelUpload', 'setEngine', 'cardReader', 'setCardReader',
   )
   const hasLastSketch = useUploadStore((s) => !!(currentProjectId && s.lastSketchByProject[currentProjectId]))
-  const { streaming, starting: streamStarting, fps: streamFps, error: streamError, start: startStreaming, stop: stopStreaming } = useStreamStore()
+  const { streaming, starting: streamStarting, fps: streamFps, error: streamError, start: startStreaming, stop: stopStreaming } = useStreamStore(useShallow((s) => ({
+    streaming: s.streaming, starting: s.starting, fps: s.fps, error: s.error, start: s.start, stop: s.stop,
+  })))
   const dialogRef = useModalFocus<HTMLDivElement>(closeDeployPopup)
 
   const outputNode = nodes.find((n) => n.id === activeOutputNodeId && n.data.nodeType === 'MatrixOutput')
@@ -301,7 +304,10 @@ export default function MatrixOutputDeployPopup({
     status: capacityStatus, result: capacityResult, subject: capacitySubject,
     target: capacityTarget, check: runCapacityCheck, cancel: cancelCapacityCheck,
     checkStartedAt: capacityCheckStartedAt,
-  } = useCapacityStore()
+  } = useCapacityStore(useShallow((s) => ({
+    status: s.status, result: s.result, subject: s.subject, target: s.target,
+    check: s.check, cancel: s.cancel, checkStartedAt: s.checkStartedAt,
+  })))
   const capacitySummary = useMemo(
     () => summarizeCapacity(board, capacityStatus, capacityResult, capacitySubject, capacityTarget?.preparationError),
     [board, capacityStatus, capacityResult, capacitySubject, capacityTarget?.preparationError],

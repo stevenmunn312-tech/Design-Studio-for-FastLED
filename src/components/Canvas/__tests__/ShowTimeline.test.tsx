@@ -63,4 +63,18 @@ describe('ShowTimeline', () => {
     fireEvent.keyDown(slider, { key: 'a' })
     expect(onSeek).not.toHaveBeenCalled()
   })
+
+  // Event kinds differed by colour alone. A mark takes the pointer so its
+  // tooltip shows, and a click on it still seeks, through the track.
+  it('names each mark, and a click on a mark still seeks', () => {
+    const onSeek = vi.fn()
+    const { container } = render(<ShowTimeline show={show} posMs={0} onSeek={onSeek} />)
+    const marks = [...container.querySelectorAll('span[aria-hidden="true"]')] as HTMLElement[]
+    expect(marks.map((mark) => mark.title)).toEqual(['Pattern · 0:00.0', 'Beat flash · 0:02.0'])
+
+    const track = container.firstElementChild as HTMLElement
+    track.getBoundingClientRect = () => ({ left: 0, width: 400, top: 0, height: 22, right: 400, bottom: 22, x: 0, y: 0, toJSON: () => ({}) })
+    fireEvent.click(marks[1], { clientX: 200 })
+    expect(onSeek).toHaveBeenCalledWith(2000)
+  })
 })
