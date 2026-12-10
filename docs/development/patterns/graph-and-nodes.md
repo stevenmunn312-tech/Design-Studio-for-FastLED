@@ -223,6 +223,15 @@ still exists.
 
 ## Node authoring and property inputs
 
+- **`nodeLibrary.ts` is the entry point for the property tables, not their home.** It
+  re-exports them, so `from '../state/nodeLibrary'` still finds every name. The tables
+  live beside it in `src/state/`: `propertyMetaTables.ts` (`PROPERTY_META`,
+  `PROPERTY_META_OVERRIDES`), `propertyDescriptions.ts`, `propertyLabels.ts`,
+  `propertyGroups.ts` and `chipsetOptions.ts`. A new property's control, help text, label
+  and group go in those files. They never import `nodeLibrary.ts`: a table that needs
+  `NODE_LIBRARY` while the module loads stays in `nodeLibrary.ts`, as
+  `DERIVED_COLOR_CHANNEL_META` does. The split of 2026-12-10 moved code only.
+
 ### Layout, tables and sanitising
 
 - A node's two implementations sit side by side: preview in

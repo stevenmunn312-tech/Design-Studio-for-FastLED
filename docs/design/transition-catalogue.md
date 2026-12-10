@@ -24,7 +24,7 @@ Missing one site fails quietly and differently each time.
 | `src/codegen/helpers/transitionHelperCpp.ts`, `COMPOSITE_TRANSITION_CPP` | Show generator and SD player, narrowed per sketch by `transitionHelperCpp(ids)` | Device crossfades where the preview does not |
 | `src/nodes/show/codegen.ts`, the `Transition` emitter | A normal sketch's `Transition` node | Normal export crossfades |
 | `src/codegen/performanceGenerator.ts`, `TRANSITION_IDS` | The numeric id | Style cannot be named in a show or pool |
-| `src/state/nodeLibrary.ts`, `PROPERTY_META.transitionType` | Option list and labels | Nobody can pick it |
+| `src/state/propertyMetaTables.ts`, `PROPERTY_META.transitionType` | Option list and labels | Nobody can pick it |
 
 Everything else is derived. `SHOW_TRANSITIONS` is `Object.keys(TRANSITION_IDS)`;
 the node's chip grid and the `TransitionPool` picker read
