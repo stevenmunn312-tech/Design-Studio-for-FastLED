@@ -29,10 +29,10 @@ the 26x17 matrix.
 
 ## Rig 2: ESP32-2432S028R ("CYD")
 
-- [ ] **H1, touch with IRQ unwired.** In the touch settings, leave IRQ
+- [x] **H1, touch with IRQ unwired.** In the touch settings, leave IRQ
   unwired. Pass: no press is reported while nobody touches the panel for a
   minute, and a finger dragged across the panel is tracked.
-- [ ] **H6, calibration.** Run Touch Calibration again and save. Pass:
+- [x] **H6, calibration.** Run Touch Calibration again and save. Pass:
   presses on the four targets and on a few buttons land under the finger,
   in every mount rotation you use.
 - [ ] **H2, Toggle.** A design with a Toggle, its Set wired to a Button.
