@@ -154,6 +154,7 @@ supported versus experimental hardware.
   report a bench result
 - [Versioning and releases](release/versioning-and-releases.md)
 - [Desktop distribution](release/desktop-distribution.md)
+- [macOS signing and notarization](release/macos-signing.md)
 - [Clean-machine smoke test](release/clean-machine-smoke-test.md)
 - [Keyboard and screen-reader smoke test](release/accessibility-smoke-test.md)
 - [Microsoft Store](release/microsoft-store.md) and its

@@ -167,10 +167,11 @@ the bundled Python. macOS does not start a second copy of an open app.
 
 PyInstaller signs the bundle before the tools, notices and `Info.plist`
 changes go in, which breaks its seal, and macOS reports an app with a broken
-seal as damaged. The packager therefore signs each tool and the bundle again,
-ad hoc for now, and runs `codesign --verify --deep --strict`. A Developer ID
-signature with the hardened runtime, then notarization, replace the ad hoc
-signature before release.
+seal as damaged. The packager therefore signs each tool and the bundle again
+and runs `codesign --verify --deep --strict`. With the signing secrets set it
+signs with a Developer ID and the hardened runtime, has Apple notarize the
+bundle and staples the ticket; without them the signature is ad hoc. See
+[macOS signing and notarization](macos-signing.md).
 
 The headless smoke test never builds the window, so a second run starts the
 app as Finder would, without `FLS_NO_BROWSER`, and fails if the app quits
@@ -249,9 +250,11 @@ The portable archives are unsigned. Before a platform's archive is described
 as supported it still needs:
 
 - Authenticode signing for the Windows launcher and bundled executables;
-- macOS signing with a Developer ID, hardened runtime, and notarization (the
-  bundle is signed ad hoc until then; Apple Developer Program membership was
-  decided 2026-11-22);
+- macOS signing with a Developer ID, hardened runtime, and notarization. The
+  build does this once the secrets in
+  [macOS signing and notarization](macos-signing.md) are set; the bundle is
+  signed ad hoc until then (Apple Developer Program membership was decided
+  2026-11-22, enrolment outstanding);
 - checksums for every archive and an artifact provenance record (the workflow
   writes both);
 - a clean-machine launch/upload smoke per published platform; and

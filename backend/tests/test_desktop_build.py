@@ -196,3 +196,95 @@ def test_bundled_packages_follow_requirements_but_not_extras_or_build_tools(monk
     monkeypatch.setattr(build.importlib.metadata, "distribution", distribution)
 
     assert build.bundled_python_packages() == ["anyio", "fastapi", "idna", "pyinstaller", "starlette"]
+
+
+SIGNING_ENV = {
+    "FLS_MACOS_SIGN_IDENTITY": "ABCDEF0123",
+    "FLS_MACOS_NOTARY_KEY": "/tmp/key.p8",
+    "FLS_MACOS_NOTARY_KEY_ID": "KEYID",
+    "FLS_MACOS_NOTARY_ISSUER": "issuer-uuid",
+}
+
+
+def test_macos_bundle_is_signed_ad_hoc_without_an_identity():
+    app = Path("release") / f"{build.APP_NAME}.app"
+    assert build.macos_signing_identity({}) is None
+    assert build.macos_signing_identity({"FLS_MACOS_SIGN_IDENTITY": "  "}) is None
+    assert build.codesign_command(app, None) == ["codesign", "--force", "--sign", "-", str(app)]
+    assert build.pyinstaller_signing_args(None, "darwin") == []
+    assert build.macos_notary_args({}) is None
+
+
+def test_developer_id_signature_has_what_notarization_requires():
+    import plistlib
+
+    identity = build.macos_signing_identity(SIGNING_ENV)
+    command = build.codesign_command(Path("tool"), identity)
+    assert command[command.index("--sign") + 1] == "ABCDEF0123"
+    # Apple refuses to notarize code without the hardened runtime and a
+    # secure timestamp.
+    assert command[command.index("--options") + 1] == "runtime"
+    assert "--timestamp" in command
+    assert "--deep" not in command
+    entitlements = Path(command[command.index("--entitlements") + 1])
+    with entitlements.open("rb") as handle:
+        keys = plistlib.load(handle)
+    # Library validation stays on: every bundled library carries our team.
+    assert "com.apple.security.cs.disable-library-validation" not in keys
+    assert all(value is True for value in keys.values())
+
+
+def test_pyinstaller_signs_its_own_binaries_only_on_macos():
+    args = build.pyinstaller_signing_args("ABCDEF0123", "darwin")
+    assert args[args.index("--codesign-identity") + 1] == "ABCDEF0123"
+    assert Path(args[args.index("--osx-entitlements-file") + 1]) == build.MACOS_ENTITLEMENTS
+    assert build.pyinstaller_signing_args("ABCDEF0123", "linux") == []
+    assert build.pyinstaller_signing_args("ABCDEF0123", "win32") == []
+
+
+def test_notary_arguments_need_the_whole_key_and_an_identity():
+    assert build.macos_notary_args(SIGNING_ENV) == [
+        "--key", "/tmp/key.p8", "--key-id", "KEYID", "--issuer", "issuer-uuid",
+    ]
+    partial = {name: value for name, value in SIGNING_ENV.items() if name != "FLS_MACOS_NOTARY_ISSUER"}
+    with pytest.raises(SystemExit, match="half configured; unset: FLS_MACOS_NOTARY_ISSUER"):
+        build.macos_notary_args(partial)
+    unsigned = {name: value for name, value in SIGNING_ENV.items() if name != "FLS_MACOS_SIGN_IDENTITY"}
+    with pytest.raises(SystemExit, match="needs a signing identity"):
+        build.macos_notary_args(unsigned)
+
+
+def test_notary_status_reads_apples_answer_and_survives_anything_else():
+    assert build.notary_status('{"id": "abc-123", "status": "Accepted", "message": "ok"}') == ("Accepted", "abc-123")
+    assert build.notary_status('{"id": "abc-123", "status": "Invalid"}') == ("Invalid", "abc-123")
+    assert build.notary_status("Error: HTTP status code: 401") == ("", "")
+    assert build.notary_status("[]") == ("", "")
+
+
+def test_notarization_staples_only_an_accepted_bundle(monkeypatch, tmp_path):
+    commands: list[list[str]] = []
+    answer = {"stdout": '{"id": "abc-123", "status": "Invalid"}', "returncode": 0}
+
+    def fake_subprocess_run(args, **_kwargs):
+        commands.append(list(args))
+        return build.subprocess.CompletedProcess(args, answer["returncode"], answer["stdout"], "")
+
+    monkeypatch.setattr(build, "BUILD_ROOT", tmp_path)
+    monkeypatch.setattr(build, "run", lambda args, **_kwargs: commands.append(list(args)))
+    monkeypatch.setattr(build.subprocess, "run", fake_subprocess_run)
+    app = tmp_path / f"{build.APP_NAME}.app"
+    notary_args = build.macos_notary_args(SIGNING_ENV)
+
+    with pytest.raises(SystemExit, match="status Invalid"):
+        build.notarize_macos_app(app, notary_args)
+    assert ["xcrun", "notarytool", "log", "abc-123", *notary_args] in commands
+    assert not any(command[:2] == ["xcrun", "stapler"] for command in commands)
+
+    commands.clear()
+    answer["stdout"] = '{"id": "abc-123", "status": "Accepted"}'
+    build.notarize_macos_app(app, notary_args)
+    tools = [command[:3] for command in commands]
+    # Seal checked, uploaded, stapled, then put to Gatekeeper, in that order.
+    assert tools.index(["codesign", "--verify", "--deep"]) < tools.index(["xcrun", "notarytool", "submit"])
+    assert tools.index(["xcrun", "notarytool", "submit"]) < tools.index(["xcrun", "stapler", "staple"])
+    assert tools.index(["xcrun", "stapler", "staple"]) < tools.index(["spctl", "--assess", "--type"])
