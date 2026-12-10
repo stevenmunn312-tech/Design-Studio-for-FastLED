@@ -108,6 +108,15 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   State-qualified selectors are exempt (LVGL cascades).
   `customDisplayLvglBackgrounds.test.ts` checks the emitted sketches in
   `artifacts/display-compile/`.
+- **No full-size layers.** With the theme off, a bar or slider fill squarer
+  than its track makes LVGL 9 clip it through an ARGB8888 layer the size of the
+  whole fill (37 KB for a 288 x 32 slider). With `LV_OS_NONE` a layer buffer
+  that cannot be allocated is retried for ever, so a fragmented 64 KB pool
+  froze the board silently. Fills carry the track's radius on
+  `LV_PART_INDICATOR`; `customDisplayLvglBarFill.test.ts` holds every emitted
+  bar to it. Anything else that makes a layer (opa_layered, transforms, blend
+  modes, drop shadows, `clip_corner` on a large parent) needs the same memory
+  check.
 - **No bitwise-or of part and state.** LVGL 9.5 deprecates `LV_PART_x |
   LV_STATE_y`. The emitter writes one `_cdSel(part, state)` helper that widens
   each operand first (casting the result does not help). fbuild surfaced 66

@@ -500,6 +500,15 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
     lines.push(`  lv_obj_set_style_bg_color(${obj}, lv_color_hex(${colorHex(theme.states.pressed.thumbColor)}), _cdSel(LV_PART_KNOB, LV_STATE_PRESSED));`)
   }
 
+  // A bar's fill is rounded like its track, as the preview draws it. With a
+  // squarer fill LVGL clips it to the track's corners through a full-size
+  // ARGB layer, which for a 288-pixel slider is a 37 KB block of a 64 KB pool:
+  // once fast redraws left no free block that big, the draw retried for ever
+  // and the board froze.
+  if (widget.type === 'Progress' || widget.type === 'Value Meter' || widget.type === 'Slider') {
+    lines.push(`  lv_obj_set_style_radius(${obj}, ${theme.cornerRadius}, LV_PART_INDICATOR);`)
+  }
+
   if (widget.type === 'Slider' || widget.type === 'Dial') {
     const minimum = numberProperty(widget, 'min', 0)
     const maximum = numberProperty(widget, 'max', 1)

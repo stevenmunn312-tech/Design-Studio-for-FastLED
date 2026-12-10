@@ -161,6 +161,12 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A custom screen with a wide slider no longer freezes the board when the
+  slider is dragged fast. The slider's fill was drawn through a temporary
+  37 KB image to clip it to the track's rounded corners, and once LVGL's memory
+  had no free block that big the drawing waited for ever. The fill of a Slider,
+  Progress or Value Meter is now rounded like its track, as the preview already
+  showed it, and needs no such image.
 - A Pattern Slideshow or Music Player cutting to a pattern built on a Code node
   no longer flashes black for a frame or two in the preview, as DemoReel100 did
   entering bpm. The preview keeps its last picture until the Code node's first
