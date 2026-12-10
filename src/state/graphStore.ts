@@ -1,24 +1,11 @@
 import { create, useStore } from 'zustand'
 import { temporal } from 'zundo'
 import type { TemporalState } from 'zundo'
-import {
-  type Node,
-  type Edge,
-  type NodeChange,
-  type EdgeChange,
-  type Connection,
-  applyNodeChanges,
-  applyEdgeChanges,
-  addEdge,
-  reconnectEdge,
-} from '@xyflow/react'
-import type { NodeCategory, NodePort } from '../types'
-import { NODE_LIBRARY, portColor } from './nodeLibrary'
+import { applyNodeChanges, applyEdgeChanges, addEdge, reconnectEdge } from '@xyflow/react'
+import { portColor } from './nodeLibrary'
 import { controllableInputsFor, exposableInputsFor, normalizeExposedInputs } from './propertyInputs'
-import { orderPorts } from '../utils/portOrder'
 import { templateControlPlan, type TemplateControlPlan } from './displays/templateControlPlan'
 import type { GroupRegistry } from './graphEvaluator'
-import type { SavedPattern } from './patterns/patternLibrary'
 import { isContentKnown, rememberContent, savedPatternUntrustsWorkspace } from './patterns/patternTrust'
 import { withoutPatternProfiles } from './patterns/patternPick'
 import { dropConnections } from './dropAutoConnect'
@@ -31,18 +18,15 @@ import { boardFqbn, boardFqbnTargets } from '../build/boardUploadTargets'
 import { useUiStore, visibleLiveTouchScreen } from './uiStore'
 import { validateMatrixLayout } from './output/xyLayout'
 import { isLinearForm, outputCanvasDims, outputForm } from './output/ledOutputForm'
-import { applyLedProductEdit, reconcileLedProduct } from './output/ledProduct'
-import { emptyBuildProfile, normalizeBuildProfile, type BuildProfile } from '../build/buildProfile'
-import { dataRateAfterChipsetChange, dataRateOptionsMhz, effectiveDataRateMhz } from '../build/ledDrivers'
+import { emptyBuildProfile, normalizeBuildProfile } from '../build/buildProfile'
+import { dataRateOptionsMhz, effectiveDataRateMhz } from '../build/ledDrivers'
 import { collectPinUses } from '../build/hardwareManifest'
 import { offeredDataLaneCounts } from './output/dataLanes'
-import { boardProfileById, resolveBoardSelection, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
+import { resolveBoardSelection, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { profileI2cDefault } from '../build/boards/boardI2cDefaults'
-import {
-  CUSTOM_BOARD_PROFILE_ID, customBoardIssueBlocksApply, type CustomBoardDefinition, type CustomBoardIssue,
-} from '../build/boards/customBoard'
-import { DEFAULT_BOARD_PROFILE_ID, isHardwareManagedSignalNodeType, isHardwareNodeType, isHardwareOnlyNodeType, ROOT_BOARD_NODE_ID } from '../build/hardware'
-import { controllerSettings, DEFAULT_BOARD_CONTROLLER_PROPERTIES } from '../build/controllerSettings'
+import { CUSTOM_BOARD_PROFILE_ID, customBoardIssueBlocksApply } from '../build/boards/customBoard'
+import { isHardwareManagedSignalNodeType, isHardwareNodeType, ROOT_BOARD_NODE_ID } from '../build/hardware'
+import { controllerSettings } from '../build/controllerSettings'
 import { FRAME_RATE } from '../build/frameRate'
 import { setGraphReader } from './graphReader'
 import {
@@ -60,7 +44,6 @@ import { sameNodeData } from '../utils/sameNodeData'
 import { ledDriverOptionsForBoard, withLedDriverNormalized } from '../build/ledDriverSelection'
 import { LED_DRIVER_AUTO, type LedDriverChoice } from '../build/ledDrivers'
 import {
-  type PerformanceDeckConfig,
   type PinnedControl,
   type ParameterScene,
   type MidiBinding,
@@ -69,7 +52,7 @@ import {
   normalizeDeckConfig,
   deriveControlShape,
 } from './player/performanceDeck'
-import { restoreMusicLibrary, type PersistedMusicEntry } from './player/musicLibraryPersistence'
+import { restoreMusicLibrary } from './player/musicLibraryPersistence'
 import { captureWorkspace, type PersistedWorkspace } from './workspacePersistence'
 import {
   isPlacedWidget,
@@ -80,28 +63,10 @@ import {
   type DisplayWidgetProperty,
   type PlacedDisplayWidget,
 } from './displays/displayDocument'
+import { displayWidgetPortId } from './displays/displayRegistry'
+import { gpioRequirementForProperty, libraryDefaults, spliceTargetPorts } from './nodeLibrary'
+import { createDisplayDocument, displayWidgetLimitMessage, displayWidgetRoom, nextDisplayWidgetId } from './displays/displayEditor'
 import {
-  displayDocumentInputPorts,
-  displayDocumentPorts,
-  displayDocumentTouchOutputPorts,
-  displayWidgetSources,
-  displayWidgetPortId,
-  parseDisplayWidgetPortId,
-  TOUCH_CONTROL_ADD_DATA_TYPE,
-  TOUCH_CONTROL_ADD_HANDLE,
-  TOUCH_CONTROL_ADD_LABEL,
-} from './displays/displayRegistry'
-import { gpioRequirementForProperty, libraryDefaults, spliceTargetPorts, tftControllerForProps } from './nodeLibrary'
-import {
-  createDisplayDocument,
-  displayWidgetLimitMessage,
-  displayWidgetRoom,
-  nextDisplayWidgetId,
-  resizeDisplayDocument,
-} from './displays/displayEditor'
-import {
-  adoptedControlProperties,
-  displayControlIsUnconfigured,
   placeTouchControlIn,
   touchControlDisplayId,
   touchControlPlan,
@@ -115,31 +80,20 @@ import { useDisplayRuntimeStore } from './displays/displayRuntimeStore'
 import { useUploadStore } from './upload/uploadStore'
 import { assignPartPins } from '../build/parts/partPinAssignment'
 import { assignBoardI2cPins, i2cPinUses } from '../build/pins/i2cPinAssignment'
-import {
-  BUTTON_BANK_ADD_HANDLE,
-  buttonBankHandle,
-  buttonBankOutputs,
-  nextButtonBankEntryId,
-  normalizeButtonBankEntries,
-} from './player/buttonBank'
+import { buttonBankHandle, buttonBankOutputs, normalizeButtonBankEntries } from './player/buttonBank'
 import {
   addIrKitRemote as appendIrKitRemote,
   addIrRemoteButton as appendIrRemoteButton,
   irRemoteButtonHandle,
   IR_REMOTE_LEARN_HANDLE,
-  irRemoteHandlesFromEdges,
-  irRemoteOutputs,
   insertIrRemoteButton,
-  normalizeIrRemoteButtons,
   updateIrRemoteButton as patchIrRemoteButton,
-  type IrRemoteButton,
 } from './peripherals/irRemote'
 import {
   appendWebRemoteControl,
   isWebRemoteControlType,
   MAX_WEB_REMOTE_CONTROLS,
   normalizeWebRemoteControls,
-  parseWebRemotePortId,
   patchWebRemoteControl,
   WEB_REMOTE_NODE_TYPE,
   webRemoteControlDataType,
@@ -149,12 +103,8 @@ import {
   type WebRemoteControl,
   type WebRemoteControlType,
 } from './peripherals/webRemote'
-import { webRemoteWiredStart } from './peripherals/webRemoteWiredStart'
 import { forgetWebRemoteControl, writeWebRemoteControl } from './peripherals/webRemoteRuntime'
-import { STEREO_VU_RAIL_COUNT_KEYS, syncAutomaticStereoVuLedCounts, VU_LED_COUNT_CUSTOM_KEY } from './audio/stereoVuSizing'
-
-const isStereoVuRailCountKey = (key: string): boolean =>
-  (STEREO_VU_RAIL_COUNT_KEYS as readonly string[]).includes(key)
+import { STEREO_VU_RAIL_COUNT_KEYS } from './audio/stereoVuSizing'
 import { audioCapabilityIntent, type AudioCapabilityKind } from './audio/audioCapabilities'
 import type { RtcTimeSource } from './peripherals/rtc'
 import {
@@ -163,925 +113,102 @@ import {
   matchesIntegratedTouchDisplay,
 } from '../build/boards/integratedBoardHardware'
 import { displayHasTouch } from '../build/parts/partCatalogue'
-import { i2cAddressAfterPartChange } from '../build/parts/partI2cAddress'
-import { touchPadPartThresholds } from './peripherals/touchPad'
-import { PWM_STRIPS_PROPERTY, pwmLoadType, pwmStripSettings } from './peripherals/pwmLedLoad'
-import { DISPLAY_SOURCE_NODE_TYPES } from './displays/displaySignal'
-import { CUSTOM_DESIGN_LAYOUT, shownDesignId, asTransportDisplayLayout, transportLayoutForKind } from './displays/transportDisplay'
+import { CUSTOM_DESIGN_LAYOUT, shownDesignId } from './displays/transportDisplay'
 import { designControlBundle } from './displays/designControlBundle'
-import { asTftRotation } from './displays/tftSurface'
-import { transportTouchActions, TRANSPORT_TOUCH_ACTION_TYPES, TRANSPORT_TOUCH_ACTION_LABELS } from './displays/transportTouch'
-import { keepsSavedPorts, partDerivedInputs, partDerivedOutputs } from '../build/parts/partPorts'
 import { DEBUG_NODE_TYPE } from './debug/debugNode'
-import type { SavedParts } from '../build/parts/savedParts'
 import { getPartsLibrary } from '../build/parts/partsLibrary'
 import { collectSavedParts, registerEmbeddedParts } from '../build/parts/signedParts'
-import { retargetMathOperands } from '../nodes/math/mathIdentity'
+import {
+  type BoardClockSync,
+  type GraphContent,
+  type GraphMeta,
+  type GraphScope,
+  type GraphState,
+  type HistorySlice,
+  ROOT_GRAPH_ID,
+  type StudioEdge,
+  type StudioNode,
+  type WorkspaceExtras,
+} from './graphStoreTypes'
+import {
+  deckNodes,
+  editDeckNodes,
+  pinnedValues,
+  rootGraphEdges,
+  rootGraphNodes,
+  withRootContent,
+  withRootNodes,
+} from './rootGraphScope'
+import {
+  duplicateNodeDocument,
+  freshDocumentId,
+  LIBRARY_DEF,
+  pruneOrphanDisplayDocuments,
+  syncDisplayNodesInContent,
+  syncDisplayProjection,
+  unwiresPanel,
+  withDisplaysResynced,
+} from './displayNodeSync'
+import {
+  boardClockSync,
+  createBoardNode,
+  createRootBoardNode,
+  ensureRootBoardNode,
+  nextBoardNodeId,
+  stampActiveBoard,
+} from './boardNodes'
+import {
+  completeConnection,
+  edgeStrokeForPort,
+  EXCLUSIVE_SIBLING_INPUT,
+  materializeButtonBankConnection,
+  withAdoptedMirrorPin,
+  withRemoteControlStart,
+} from './graphConnections'
+import {
+  graphReaches,
+  groupPortWiredOutside,
+  isGroupExcludedNodeType,
+  isGroupInputRole,
+  pruneOrphanGraphData,
+  releaseGraphs,
+} from './graphGroups'
+import {
+  canAddNodeType,
+  editIrRemote,
+  editNodePropertyAndSyncVu,
+  nodesEqualIgnoringSelection,
+  normalizeLoadedGraph,
+  removeNodeAndEdges,
+  spreadNodesByEdges,
+  studioNodeType,
+  uniqueId,
+} from './graphNodeHelpers'
 
-export interface StudioNodeData extends Record<string, unknown> {
-  label: string
-  nodeType: string
-  category: NodeCategory
-  properties: Record<string, unknown>
-  /** Canvas-only presentation state; collapsed nodes keep their graph ports. */
-  minimized?: boolean
-  /** Canvas property sockets; wired inputs remain visible regardless of this list. */
-  exposedInputs?: string[]
-  /** Canvas-only: draw every output of a node that folds some (`outputFolding.ts`). */
-  showAllOutputs?: boolean
-}
+export { ROOT_GRAPH_ID } from './graphStoreTypes'
+export type {
+  StudioNodeData,
+  StudioNode,
+  StudioEdge,
+  GraphMeta,
+  GraphContent,
+  WorkspaceExtras,
+  CreateGroupOptions,
+  BoardClockSync,
+} from './graphStoreTypes'
+export { rootGraphNodes, rootGraphEdges } from './rootGraphScope'
+export { hasDerivedDisplayPorts } from './displayNodeSync'
+export {
+  isGroupExcludedNodeType,
+  GROUP_INPUT_ROLES,
+  isGroupInputRole,
+  groupPortWiredOutside,
+  reachableGroupRegistry,
+} from './graphGroups'
+export { SINGLETON_NODE_TYPES, canAddNodeType } from './graphNodeHelpers'
 
-export type StudioNode = Node<StudioNodeData>
-export type StudioEdge = Edge
-
-/** The implicit top-level graph that owns the MatrixOutput. */
-export const ROOT_GRAPH_ID = 'root'
-
-export interface GraphMeta {
-  id: string
-  name: string
-  /** Present when this group came from a saved Pattern Library entry. */
-  sourcePatternId?: string
-}
-export interface GraphContent { nodes: StudioNode[]; edges: StudioEdge[] }
-
-/** The pieces of the multi-graph workspace that must survive save/restore on
- *  top of the active `nodes`/`edges` — without these, every group's subgraph
- *  (and thus its preview and codegen) is lost on reload. */
-export interface WorkspaceExtras {
-  graphData?: Record<string, GraphContent>
-  graphs?: Record<string, GraphMeta>
-  activeGraphId?: string
-  buildProfile?: BuildProfile
-  /** See `PersistedWorkspace.trusted` (workspacePersistence.ts). */
-  trusted?: boolean
-  /** See `PersistedWorkspace.performanceDeck` (workspacePersistence.ts). */
-  performanceDeck?: PerformanceDeckConfig
-  /** JSON-safe Music Library metadata. Audio bytes are stored separately in
-   *  IndexedDB so project autosaves do not exceed localStorage quotas. */
-  musicLibrary?: PersistedMusicEntry[]
-  displayDocuments?: DisplayDocumentRegistry
-  /** See `PersistedWorkspace.parts` (workspacePersistence.ts). */
-  parts?: SavedParts
-}
-
-interface GraphState {
-  // The active graph being edited. Kept at the top level so every existing
-  // consumer (`s.nodes`, `s.edges`) and action is unchanged.
-  nodes: StudioNode[]
-  edges: StudioEdge[]
-  selectedNodeId: string | null
-  /** Holds one or more copied nodes plus the edges wiring them together
-   *  (internal edges only — boundary edges to nodes outside the copy aren't
-   *  carried along). `fromUntrusted` marks a copy taken in an untrusted
-   *  project, so pasting it elsewhere cannot launder unknown code into a
-   *  trusted one. */
-  clipboard: { nodes: StudioNode[]; edges: StudioEdge[]; fromUntrusted?: boolean } | null
-
-  // ── Multi-graph workspace (ADR 0001, Phase 1) ──────────────────────────
-  activeGraphId: string
-  /** Metadata for every graph: the root plus each pattern group. */
-  graphs: Record<string, GraphMeta>
-  /** Stored content for every graph EXCEPT the active one (which lives in
-   *  `nodes`/`edges` above). */
-  graphData: Record<string, GraphContent>
-
-  // ── Trust boundary (docs/development/patterns/graph-and-nodes.md) ───────
-  /** Whether the active workspace's FormulaPattern/FieldFormula/Code nodes may
-   *  evaluate their preview logic. Load paths start content from elsewhere
-   *  (share link, import, project file) at `false` whatever it claims; the
-   *  trust subscription below then trusts it whenever everything in it is
-   *  already known on this machine (patternTrust.ts), and pattern drops and
-   *  pastes set `false` only when they bring something unknown in. */
-  trusted: boolean
-  /** Explicitly trust the active workspace (the "Trust it" action), which
-   *  also remembers its content on this machine for good. */
-  setTrusted: (trusted: boolean) => void
-
-  /** Project-specific physical hardware/build facts for Build Diagram. */
-  buildProfile?: BuildProfile
-  setBuildProfile: (profile: BuildProfile | undefined) => void
-  updateBuildProfile: (updater: (profile: BuildProfile | undefined) => BuildProfile | undefined) => void
-
-  // ── Performance Control Deck ─────────────────────────────────────────────
-  /** Pinned controls, parameter scenes, and MIDI/keyboard bindings for the
-   *  active project. Kept at the root-graph level only (not stashed per
-   *  subgraph in `enterGraph`) — pins reference nodeIds from whichever graph
-   *  they were pinned in, and a live performance surface isn't naturally
-   *  scoped to a pattern group's subgraph. */
-  performanceDeck: PerformanceDeckConfig
-  /** Declarative custom-display documents live beside, not inside, graphData. */
-  displayDocuments: DisplayDocumentRegistry
-  setDisplayDocument: (document: DisplayDocument) => void
-  removeDisplayDocument: (displayId: string) => void
-  /** Give a `TransportDisplay` panel a screen design of its own: one new
-   *  `Display` node, its blank document already sized to the panel's rotated
-   *  glass, and the ordinary `customDisplay` edge between them — in one
-   *  undoable step. `documentNodeId` is minted by the caller so it can open
-   *  the editor on the design it just made. */
-  createScreenDesignForPanel: (panelId: string) => void
-  /**
-   * Point this panel at a design another panel already has, when the glass
-   * matches that drawing's size. The previous drawing is removed if nothing
-   * else names it. Touch stays per panel.
-   */
-  adoptScreenDesign: (panelId: string, documentId: string) => void
-  /** Give this panel its own copy of a design other panels also show. */
-  detachScreenDesign: (panelId: string) => void
-  pinProperty: (nodeId: string, propertyKey: string) => void
-  unpinProperty: (pinId: string) => void
-  renamePin: (pinId: string, label: string) => void
-  /** Snapshot every pinned control's current value into a new named scene.
-   *  Returns the new scene's id. */
-  saveScene: (name: string) => string
-  /** Overwrite an existing scene's values with the pins' current values. */
-  updateScene: (sceneId: string) => void
-  deleteScene: (sceneId: string) => void
-  /** Apply every value in a saved scene to its pinned control's node
-   *  property, in one atomic, non-undoable step. */
-  recallScene: (sceneId: string) => void
-  /** Emergency blackout: zero Board.brightness plus every pinned
-   *  numeric/boolean control, snapshotting prior values for `restorePanic`.
-   *  Excluded from undo history entirely (see `panic`'s implementation). */
-  panic: () => void
-  restorePanic: () => void
-  addMidiBinding: (binding: Omit<MidiBinding, 'id' | 'createdAt'>) => void
-  removeMidiBinding: (bindingId: string) => void
-  addKeyBinding: (binding: Omit<KeyBinding, 'id' | 'createdAt'>) => void
-  removeKeyBinding: (bindingId: string) => void
-  /** True while a panic blackout is in effect. Session-only — like
-   *  `panicRestoreValues` below, it's a plain top-level field rather than
-   *  part of `performanceDeck` so it's automatically excluded from both
-   *  `captureWorkspace` (persistence) and zundo's `partialize` (undo, which
-   *  tracks graph content only) without any extra bookkeeping. */
-  panicActive: boolean
-  /** Values captured immediately before the last panic, so `restorePanic`
-   *  can put them back. Null when no panic is in effect. */
-  panicRestoreValues: { nodeId: string; propertyKey: string; value: unknown }[] | null
-  /** Counts `loadGraph` calls, session-only like `panicActive`. A board that
-   *  differs after a load is the loaded project's own board, not a board
-   *  change, so the retarget that follows board changes reads this to leave
-   *  a project's saved pins alone. */
-  workspaceLoadCount: number
-
-  onNodesChange: (changes: NodeChange[]) => void
-  onEdgesChange: (changes: EdgeChange[]) => void
-  onConnect: (connection: Connection) => void
-  connectRoot: (connection: Connection) => void
-  /** Add a node. With `centreOnDrop`, the node's `position` is treated as the
-   *  point its *centre* should land on once measured (used by click-to-add so
-   *  the node appears vertically centred on the drop point rather than hanging
-   *  below it). */
-  addNode: (node: StudioNode, centreOnDrop?: boolean) => void
-  /** Drop-to-splice: insert a node onto an existing edge, rewiring it as
-   *  source → node → target (then spread the area so the noodles aren't tiny). */
-  insertNodeOnEdge: (node: StudioNode, edgeId: string, inHandle: string, outHandle: string) => void
-  /** Splice an unconnected node that already exists on the canvas into an edge. */
-  spliceNodeOnEdge: (nodeId: string, edgeId: string, inHandle: string, outHandle: string) => void
-  /** Push connected nodes apart so no noodle is uncomfortably short. Only ever
-   *  moves nodes rightward, so it tidies a cramped area without disturbing a
-   *  layout that already has room. */
-  spreadNodes: () => void
-  selectNode: (id: string | null) => void
-  /** Make `id` the one selected node, setting React Flow's own flags too —
-   *  for "take me to this node" actions triggered outside the canvas. */
-  focusNode: (id: string) => void
-  selectAllNodes: () => void
-  /** Deselect every node (Escape) — clears both the marquee/click selection
-   *  state on the nodes and the Inspector's `selectedNodeId`. */
-  clearSelection: () => void
-  updateNodeProperty: (id: string, key: string, value: unknown) => void
-  updateNodeProperties: (id: string, updates: Record<string, unknown>) => void
-  /** Name an LED product for an LED output: its facts are stamped into the node and locked. */
-  setLedOutputPart: (id: string, partId: string) => void
-  /** Detach an LED output from its product, keeping every value it has. */
-  makeLedOutputCustom: (id: string) => void
-  /** Select an exact board and materialise hardware physically integrated into it. */
-  selectBoardProfile: (id: string, profileId: string) => void
-  /**
-   * Save the project's custom board and select it, as one undo step. Refuses,
-   * changing nothing, while the definition has an issue that blocks Apply.
-   */
-  applyCustomBoard: (id: string, definition: CustomBoardDefinition) => { ok: true } | { ok: false; issues: CustomBoardIssue[] }
-  setNodeMinimized: (id: string, minimized: boolean) => void
-  /** Draw all of a folding node's outputs, or only its defaults and wired ones. */
-  setNodeOutputsShown: (id: string, shown: boolean) => void
-  setNodeInputExposed: (id: string, portId: string, exposed: boolean) => void
-  /** Pull whatever drives one input, leaving the node's own field in charge. */
-  disconnectInput: (id: string, portId: string) => void
-  setAllNodesMinimized: (minimized: boolean) => void
-  /** Move every hardware part's app-assigned pins onto `fqbn`'s board,
-   *  leaving pins the user has edited exactly where they are. */
-  retargetHardwarePins: (fqbn: string, previousBoard?: string) => number
-  /**
-   * Add a second (third, …) controller to the project as a hidden root Board
-   * node `board-<n>`; returns its id. It starts as a clock follower when sync
-   * is on. See docs/design/multi-board.md.
-   */
-  addBoard: (profileId?: string) => string
-  /** Remove a non-primary Board with every part and output attached to it;
-   *  network endpoints on it move to the primary. */
-  removeBoard: (boardId: string) => void
-  /** Primary leads and every other board follows, or no board syncs at all. */
-  setBoardClockSync: (enabled: boolean) => void
-  /**
-   * Give the project's board link a fresh key on this machine: a link id on
-   * the primary Board first when it has none, then a new key for that id.
-   * Every linked board must be flashed again afterwards. Returns the link id,
-   * or null with no Board to keep it on. Validation's repair for "no link
-   * key on this machine". See docs/design/multi-board.md#board-links.
-   */
-  renewBoardLinkKey: () => string | null
-  /**
-   * Make `linkId` the open project's link id, with no undo step: Save As
-   * calls it once the copy is saved, so the session it carries on in is the
-   * copy's own link (see `withFreshBoardLink`).
-   */
-  adoptBoardLinkId: (linkId: string) => void
-  loadGraph: (nodes: StudioNode[], edges: StudioEdge[], workspace?: WorkspaceExtras) => void
-  duplicateNode: (id: string) => void
-  /** Duplicate every currently multi-selected node plus the edges wiring them
-   *  together — the Ctrl+D counterpart to `copySelection`. Falls back to a
-   *  single-node duplicate when fewer than two nodes are selected. */
-  duplicateSelection: () => void
-  copyNode: (id: string) => void
-  /** Copy every currently multi-selected node (`node.selected`) plus the edges
-   *  wiring them together, so a selection with internal wiring pastes intact. */
-  copySelection: () => void
-  pasteNode: (position: { x: number; y: number }) => void
-  deleteNode: (id: string) => void
-  removeNodeCompletely: (id: string) => void
-  deleteSelection: () => void
-  disconnectNode: (id: string) => void
-  /** Drop `graphData`/`graphs` entries no longer reachable from any Group
-   *  node, PatternCollection, clipboard entry, or undo/redo snapshot.
-   *  Scheduled automatically after node removals; safe to call any time. */
-  pruneOrphanGraphs: () => void
-  /** Remove a single edge (a "noodle"), e.g. when unplugged onto empty space. */
-  removeEdge: (id: string) => void
-  /** Remove one physical button row and every noodle fed by its stable handle. */
-  removeButtonBankEntry: (nodeId: string, entryId: string) => void
-  /** Append one manually entered IR key and its output. One undo step. */
-  addIrRemoteButton: (nodeId: string) => void
-  /** Add the 17-key kit remote's keys a receiver does not have yet. */
-  addIrKitRemote: (nodeId: string) => void
-  /** Save one learned key. Returns an error string instead of changing the graph. */
-  learnIrRemoteButton: (nodeId: string, draft: { label: string; protocol: string; address: number; command: number }) => string | null
-  /** Edit one key. The id, and therefore every wire, stays put. */
-  updateIrRemoteButton: (nodeId: string, entryId: string, patch: Partial<Pick<IrRemoteButton, 'label' | 'protocol' | 'address' | 'command' | 'repeat'>>) => void
-  /** Remove one key and every noodle fed by its stable handle. One undo step. */
-  removeIrRemoteButton: (nodeId: string, entryId: string) => void
-  /** Re-route an edge to a new connection when its end is dragged to a port. */
-  reconnectNoodle: (oldEdge: StudioEdge, newConnection: Connection) => void
-
-  /** Switch the active graph, stashing the current one. */
-  enterGraph: (id: string) => void
-  /** Encapsulate the given nodes into a new group, replacing them in the
-   *  active graph with a single Group node. Returns the new group id. */
-  createGroup: (name: string, nodeIds: string[], options?: CreateGroupOptions) => string
-  /** Inline a Group node back into the active graph, deleting its wrapper
-   *  subgraph entry once its contents have been restored. */
-  ungroupNode: (id: string) => boolean
-  /** Drop a copy of a saved library pattern onto the canvas as a Group node,
-   *  registering its subgraph under a fresh group id. With `centreOnDrop`, the
-   *  Group node settles vertically centred on `position` once measured (see
-   *  `addNode`). */
-  instantiatePattern: (saved: SavedPattern, position: { x: number; y: number }, centreOnDrop?: boolean) => void
-  /** Create a Pattern Collection pre-populated with cloned copies of the given
-   *  saved library patterns, registering each as a fresh subgraph in the
-   *  workspace so the collection can drive previews/codegen immediately. */
-  createCollectionFromPatterns: (
-    savedPatterns: SavedPattern[],
-    position: { x: number; y: number },
-    properties?: Record<string, unknown>,
-    centreOnDrop?: boolean,
-  ) => void
-  /** Absorb a Group node into a PatternCollection: remove it (and its edges)
-   *  from the canvas and record its group id in the collection's list. */
-  addToCollection: (collectionNodeId: string, groupNodeId: string) => void
-  /** Add a saved library pattern directly into a PatternCollection — clones its
-   *  subgraph into a fresh group id (like `instantiatePattern`) and appends it to
-   *  the collection's list, without ever placing a Group node on the canvas. */
-  addPatternToCollection: (collectionNodeId: string, saved: SavedPattern) => void
-  /** Add several saved patterns in one collection edit so the picker produces
-   *  one coherent graph update instead of a run of per-pattern mutations. */
-  addPatternsToCollection: (collectionNodeId: string, saved: SavedPattern[]) => void
-  /** Replace a collected pattern's copied subgraph with the library's current
-   *  one. A collection holds copies (see `addPatternToCollection`), so a
-   *  pattern edited in the library afterwards drifts from the show until this
-   *  is asked for; its weight, sections and energy chips are kept. */
-  updateCollectionPatternFromLibrary: (collectionNodeId: string, groupId: string, saved: SavedPattern) => void
-  /** Remove a pattern (group id) from a PatternCollection, dropping its subgraph. */
-  removeFromCollection: (collectionNodeId: string, groupId: string) => void
-  /** Empty a collection in one edit. Not a loop over `removeFromCollection`:
-   *  that would rebuild the node array once per pattern, and an emptied
-   *  collection should undo in a single step rather than refill one at a time. */
-  clearCollection: (collectionNodeId: string) => void
-  /** Toggle a song-section tag on a collection pattern (section-aware selection).
-   *  An empty tag set means the pattern is eligible in any section. */
-  togglePatternSection: (collectionNodeId: string, groupId: string, section: string) => void
-  /** Replace a collection pattern's whole section-tag set in one go — backs the
-   *  "all" chip (selects every section) and its clear-back-to-any toggle. */
-  setPatternSections: (collectionNodeId: string, groupId: string, sections: string[]) => void
-  /** Add a GroupInput node to the current subgraph so a pattern can expose a role
-   *  knob (reactivity/speed/palette) for show modulation. Only acts inside a group. */
-  addGroupInput: () => void
-  /** Set a GroupInput's show role: its `paramId` (what the generator drives) plus
-   *  its output port dataType (`palette` for the palette role, else `float`). */
-  setGroupInputRole: (nodeId: string, role: string) => void
-}
-
-/**
- * `graphData` is tracked alongside the active graph's `nodes`/`edges` so an
- * edit to a graph that is *not* the active one is still undoable — which is
- * the case for every hardware edit made while a pattern group is open, since
- * hardware lives in the root graph (see `withRootContent`). It also makes the
- * group-shaped edits (create/instantiate/absorb) restore their subgraph on
- * undo instead of leaving it for the orphan sweep.
- */
-type HistorySlice = Pick<GraphState, 'nodes' | 'edges' | 'graphData' | 'displayDocuments'>
-  // Ordinary steps carry graph content and trust. Recovery checkpoints also
-  // carry all workspace extras; musicLibrary (including []) identifies them.
-  & Partial<WorkspaceExtras>
-
-// Scene-level sources that are not bench parts but still stay in the parent
-// graph when a selection is encapsulated: each is one resource the whole scene
-// shares, so a reusable pattern that sealed one inside could not be dropped
-// twice.
-//
-// Every *hardware* part is excluded too, but derived rather than listed. The
-// hand-written version of this set named MatrixOutput, MicInput, LineInput and
-// Board and silently missed the other nine — grouping a selection containing a
-// Pot Input or an Info Display sealed a bench part inside a pattern group,
-// which is exactly where the root-graph-only invariant says hardware can never
-// live. Deriving it from ownership means a new part joins by being registered
-// as hardware, which is the one place it cannot be forgotten.
-const GROUP_EXCLUDED_SCENE_TYPES = new Set(['Audio', 'DMXInput', 'MusicLibrary'])
-
-/**
- * Node types a `createGroup` selection leaves behind in the parent graph, and
- * that a saved library pattern must never carry.
- *
- * Hardware parts belong to the bench and so to the root graph; the scene
- * sources above belong to the scene. Neither can be sealed inside a pattern
- * meant to be dropped into any workspace, on any board.
- */
-export function isGroupExcludedNodeType(nodeType: string): boolean {
-  return isHardwareNodeType(nodeType) || GROUP_EXCLUDED_SCENE_TYPES.has(nodeType)
-}
-
-/** Nodes that represent one scene-wide hardware resource. Creation actions use
- *  this set as a final guard, so every UI path (click, drop, paste, duplicate)
- *  preserves the one-per-canvas invariant. */
-// A Stereo VU Meter is deliberately not here: a board can carry several
-// fixtures, each its own pair of rails reading the board's one audio source
-// (docs/user/stereo-vu-meter.md#implementation-rules).
-export const SINGLETON_NODE_TYPES = new Set(['Audio', 'MicInput', 'LineInput', 'DMXInput'])
-
-export function canAddNodeType(nodes: StudioNode[], nodeType: string): boolean {
-  return !SINGLETON_NODE_TYPES.has(nodeType) || !nodes.some((n) => n.data.nodeType === nodeType)
-}
-
-// Board is deliberately not a singleton: a project may drive several
-// controllers, each its own hidden root Board node (docs/design/multi-board.md).
-// It is still never offered in the library — `addBoard` is the only way in.
-
-export interface CreateGroupOptions {
-  /** Saved to the pattern library right after creation (the caller still has
-   *  to actually save it — this flag is just threaded through from the dialog). */
-  saveToLibrary?: boolean
-  /** Node ids (within the selection) whose unconnected `paletteIn` port should
-   *  be wired to a shared "palette" show-input role, so a PerformanceGenerator
-   *  with "use group inputs" on can replace it per-section. */
-  exposePaletteNodeIds?: string[]
-}
-
-// Library definitions by type, for refreshing saved nodes on load.
-const LIBRARY_DEF = new Map(NODE_LIBRARY.map((def) => [def.type, def]))
-
-// Reload library-backed nodes from the current node library so categories,
-// labels, and port definitions stay canonical across save/load. Programmatic
-// group-family nodes keep their saved shape.
-function normalizeLoadedGraph(nodes: StudioNode[], edges: StudioEdge[]): { nodes: StudioNode[]; edges: StudioEdge[] } {
-  const normalizedNodes = nodes.map((n) => {
-    const data = n.data as StudioNodeData
-    const nodeType = data.nodeType
-    const def = LIBRARY_DEF.get(nodeType)
-    const category: NodeCategory = def?.category ?? data.category
-    const label = def?.label ?? data.label
-    let properties = { ...data.properties }
-    // An LED output naming a product gets its part's facts back, so a hand-edited save
-    // cannot leave a locked value drifting; a Custom output is untouched.
-    if (nodeType === 'MatrixOutput') properties = reconcileLedProduct(properties)
-    // An IR receiver mints one output per learned key, so a damaged or
-    // truncated `buttons` list would take live wires down with it. The handles
-    // its edges already leave from are passed in as required, which is what
-    // retains a mapping the save mangled — visibly invalid rather than absent,
-    // so validation can name it and the wire survives to be repaired.
-    // A saved control list is bounded and cleaned before anything reads it.
-    if (nodeType === WEB_REMOTE_NODE_TYPE) properties.controls = normalizeWebRemoteControls(properties.controls)
-    if (nodeType === 'IRRemoteInput') {
-      properties.buttons = normalizeIrRemoteButtons(
-        properties.buttons,
-        irRemoteHandlesFromEdges(n.id, edges),
-      )
-    }
-    // A Tidy swap is remembered as the saved port order. The list above is
-    // still which ports exist; ports added by a newer library append at the end.
-    //
-    // A part this version does not have (a relay board a newer version knows)
-    // has no channel count to derive from, and the library's ports are the
-    // default part's: deriving either drops the wires on the real ones. Its
-    // saved ports are kept as they are (build/parts/partResolution.ts).
-    const savedInputs = Array.isArray(data.inputs) ? data.inputs : undefined
-    const inputs = keepsSavedPorts(nodeType, properties) && savedInputs
-      ? savedInputs
-      : orderPorts(
-        partDerivedInputs(nodeType, properties.partId, properties)
-          ?? def?.inputs ?? (Array.isArray(data.inputs) ? data.inputs : []),
-        savedInputs,
-      )
-    const savedOutputs = Array.isArray(data.outputs) ? data.outputs : undefined
-    const outputs = keepsSavedPorts(nodeType, properties) && savedOutputs
-      ? savedOutputs
-      : orderPorts(
-        partDerivedOutputs(nodeType, properties.partId)
-          ?? (nodeType === 'ButtonBank'
-            ? buttonBankOutputs(properties.buttons)
-            : nodeType === 'IRRemoteInput'
-              ? irRemoteOutputs(properties.buttons)
-              : nodeType === WEB_REMOTE_NODE_TYPE
-                ? webRemoteOutputs(properties.controls)
-                : def?.outputs ?? (Array.isArray(data.outputs) ? data.outputs : [])),
-        savedOutputs,
-      )
-    // A hardware-only part is hidden wherever it came from — a template, an
-    // older save, a share link — rather than relying on every creation path to
-    // remember. Board has always been forced this way; the rest join it.
-    const hidden = isHardwareOnlyNodeType(nodeType)
-      ? { hidden: true, selectable: false, draggable: false }
-      : {}
-    return { ...n, ...hidden, data: {
-      ...data, nodeType, label, category, properties, inputs, outputs,
-      ...(data.exposedInputs !== undefined
-        ? { exposedInputs: normalizeExposedInputs(nodeType, data.exposedInputs) }
-        : {}),
-    } }
-  })
-  return {
-    nodes: syncAutomaticStereoVuLedCounts(normalizedNodes),
-    edges: edges.map((e) => ({ ...e })),
-  }
-}
-
-/**
- * Wiring a frame into a second LED output puts it on the first one's pin.
- *
- * Two runs showing the same frame are, by default, the same run twice: both
- * data lines on one GPIO, both panels lit identically. That is the setup people
- * actually build, and allocating a fresh GPIO for it made the app disagree with
- * the bench — and raised a pin conflict when the user then wired it truthfully.
- * `outputMirrorLeaders` reads the result back, so the generated sketch emits one
- * controller for the pair.
- *
- * Only a default. Editing the pin afterwards splits them into two independent
- * runs again, which is also a real setup and stays supported.
- */
-function withAdoptedMirrorPin(
-  nodes: StudioNode[],
-  edges: StudioEdge[],
-  connection: Connection,
-): StudioNode[] {
-  if ((connection.targetHandle ?? '') !== 'frame' || !connection.target || !connection.source) return nodes
-  const target = nodes.find((n) => n.id === connection.target)
-  if (!target || target.data.nodeType !== 'MatrixOutput') return nodes
-  // A HUB75 panel has a signal ribbon rather than a data pin to share.
-  if (outputForm(target.data.properties as Record<string, unknown>) === 'hub75') return nodes
-
-  const feedKey = `${connection.source}:${connection.sourceHandle ?? 'frame'}`
-  const sibling = nodes.find((node) => {
-    if (node.id === target.id || node.data.nodeType !== 'MatrixOutput') return false
-    if (outputForm(node.data.properties as Record<string, unknown>) === 'hub75') return false
-    return edges.some((edge) =>
-      edge.target === node.id
-      && (edge.targetHandle ?? 'frame') === 'frame'
-      && `${edge.source}:${edge.sourceHandle ?? 'frame'}` === feedKey)
-  })
-  if (!sibling) return nodes
-
-  const pin = (sibling.data.properties as Record<string, unknown>).dataPin
-  if (typeof pin !== 'number' || (target.data.properties as Record<string, unknown>).dataPin === pin) return nodes
-  return nodes.map((node) => node.id === target.id
-    ? { ...node, data: { ...node.data, properties: { ...node.data.properties, dataPin: pin } } }
-    : node)
-}
-
-/**
- * A Web Remote control wired to a property starts where that property is.
- *
- * Kept as the control's own start (`initial`) rather than worked out when
- * building: the firmware, the phone page and a board link's first value all
- * read it there, and on a board that only sends, the property is on another
- * board whose sketch this one never sees. Wiring a Slider to a Brightness at
- * 1 used to start the strip at the slider's minimum, dark. A start someone
- * already chose is kept, and only number controls take one.
- */
-function withRemoteControlStart(nodes: StudioNode[], connection: Connection): StudioNode[] {
-  const controlId = parseWebRemotePortId(connection.sourceHandle)
-  const remote = controlId ? nodes.find((node) => node.id === connection.source) : undefined
-  const target = nodes.find((node) => node.id === connection.target)
-  if (!remote || remote.data.nodeType !== WEB_REMOTE_NODE_TYPE || !target) return nodes
-  const properties = remote.data.properties as Record<string, unknown>
-  const controls = normalizeWebRemoteControls(properties.controls)
-  const control = controls.find((entry) => entry.id === controlId)
-  if (!control || control.properties.initial !== undefined) return nodes
-  const start = webRemoteWiredStart(control, target, connection.targetHandle)
-  if (start === undefined) return nodes
-  const next = patchWebRemoteControl(controls, control.id, { properties: { initial: start } })
-  return nodes.map((node) => node.id === remote.id
-    ? { ...node, data: { ...node.data, properties: { ...properties, controls: next } } }
-    : node)
-}
-
-function withAdoptedDisplayControl(
-  s: GraphState,
-  nodes: StudioNode[],
-  edges: StudioEdge[],
-  connection: Connection,
-): { nodes: StudioNode[]; edges: StudioEdge[]; displayDocuments: DisplayDocumentRegistry } {
-  if (!connection.source || !connection.sourceHandle || !connection.target || !connection.targetHandle) {
-    return { nodes, edges, displayDocuments: s.displayDocuments }
-  }
-  const parsed = parseDisplayWidgetPortId(connection.sourceHandle)
-  if (parsed?.role !== 'out') return { nodes, edges, displayDocuments: s.displayDocuments }
-  const source = nodes.find((node) => node.id === connection.source)
-  if (!source || source.data.nodeType !== 'TouchInput') return { nodes, edges, displayDocuments: s.displayDocuments }
-  const target = nodes.find((node) => node.id === connection.target)
-  if (!target) return { nodes, edges, displayDocuments: s.displayDocuments }
-  // Controllable, as the wire-first and placement paths read it, so a colour
-  // held in three channel properties is reached as well as a single property.
-  const input = controllableInputsFor(target.data.nodeType)
-    .find((port) => port.id === connection.targetHandle)
-  if (!input) return { nodes, edges, displayDocuments: s.displayDocuments }
-  const alreadyShared = s.edges.some((edge) =>
-    edge.source === connection.source && edge.sourceHandle === connection.sourceHandle)
-  if (alreadyShared) return { nodes, edges, displayDocuments: s.displayDocuments }
-
-  const panelId = String(source.data.properties.panelId ?? '')
-  const panel = nodes.find((node) => node.id === panelId && node.data.nodeType === 'TransportDisplay')
-  const displayId = panel ? String(panel.data.properties.displayId ?? '') : ''
-  const document = displayId ? s.displayDocuments[displayId] : undefined
-  const widget = document?.widgets.find((entry) => entry.id === parsed.widgetId)
-  // The same gate placement applies, so a control adopts its target on
-  // exactly the same terms whichever of the two moments reaches it first.
-  if (!document || !widget || !displayControlIsUnconfigured(widget)) {
-    return { nodes, edges, displayDocuments: s.displayDocuments }
-  }
-  // The same derivation the wire-first path applies at creation; here it runs
-  // when an existing unconfigured control is wired to an input instead: a
-  // range for a ranged control, the colour already there for a Colour Picker.
-  const adopted = adoptedControlProperties(
-    widget.type, target.data.nodeType, input, target.data.properties as Record<string, unknown>)
-  if (!adopted) return { nodes, edges, displayDocuments: s.displayDocuments }
-
-  // Only a brand-new semantic control adopts a target; configured or shared
-  // controls keep their source contract and need an explicit mapper/repair.
-  const nextDocument: DisplayDocument = {
-    ...document,
-    widgets: document.widgets.map((entry) => entry.id === widget.id
-      ? {
-          ...entry,
-          label: adopted.label,
-          properties: { ...entry.properties, ...adopted.properties },
-        }
-      : entry),
-  }
-  const displayDocuments = { ...s.displayDocuments, [displayId]: nextDocument }
-  return {
-    displayDocuments,
-    ...syncDisplayNodesInContent({ nodes, edges }, displayDocuments),
-  }
-}
-
-/**
- * Complete a Button Bank's trailing connection.
- *
- * The placeholder is never persisted into an edge. Finishing the gesture
- * mints a stable output, copies the destination's human label, allocates a
- * free GPIO for the selected board, and leaves the renderer to expose a fresh
- * placeholder. Keeping this in the store makes the growth and the edge one
- * undo step regardless of whether the drag started at the source or target.
- */
-/**
- * A node's inputs as they actually are, not as its stored data claims.
- *
- * A part-backed node's ports follow its selected part, so they are derived
- * rather than read from `data.inputs`; that works however the node reached
- * the store — a load, a paste, or a test writing state directly.
- */
-function effectiveInputs(node: StudioNode): Array<{ id: string; label: string }> {
-  const derived = partDerivedInputs(node.data.nodeType, node.data.properties.partId, node.data.properties)
-  if (derived) return derived.map(({ id, label }) => ({ id, label }))
-  return (node.data.inputs ?? []) as Array<{ id: string; label: string }>
-}
-
-/**
- * `TransportDisplay`'s two content inputs are exclusive: a panel shows
- * whichever was wired last, the same way any single-source input replaces
- * what was there. Unlike an ordinary input, that rule spans two different
- * handles on the same node, so it needs its own small map rather than falling
- * out of the same-handle replacement below.
- */
-// A panel has one content input again: its screen design is a property, not a
-// wire, so there is no sibling handle for a new cable to displace.
-const EXCLUSIVE_SIBLING_INPUT: Record<string, string> = {}
-
-/**
- * Fit a design to the physical glass at the moment its mount becomes real.
- *
- * The document's 320x240 creation size is only an internal placeholder. A
- * mount wire gives it physical geometry for the first time, and keeping the
- * resize in the same store transaction makes a wrong-sized first edit
- * impossible. Reconnecting to another panel uses this same path.
- */
-/**
- * Re-fit a panel's screen design when the panel changes shape.
- *
- * Rotation and module belong to the panel, and the design has to match the
- * glass — so changing either re-fits the design rather than leaving it a size
- * no screen has. The design belongs to the panel, so there is no wire to follow
- * to find it.
- */
-function displayDocumentsForMountedPanel(
-  nodes: StudioNode[],
-  documents: DisplayDocumentRegistry,
-  panelId: string,
-): DisplayDocumentRegistry {
-  const panel = nodes.find((node) => node.id === panelId && node.data.nodeType === 'TransportDisplay')
-  if (!panel) return documents
-  const displayId = String(panel.data.properties.displayId ?? '')
-  const document = displayId ? documents[displayId] : undefined
-  if (!document) return documents
-  // A shared drawing is sized by the editor, which rotates every glass that
-  // shows it together. One panel's module or rotation change must not re-fit
-  // a drawing the other glass still shows. That panel then fails the size
-  // check until it matches again or takes its own copy.
-  if (panelsNamingDocument(displayId, nodes).length > 1) return documents
-  const geometry = mountedPanelGeometry(panel.data.properties)
-  if (!geometry) return documents
-  if (document.designSize.width === geometry.width
-    && document.designSize.height === geometry.height
-    && document.orientation === geometry.rotation) return documents
-  return {
-    ...documents,
-    [displayId]: resizeDisplayDocument(
-      document,
-      { width: geometry.width, height: geometry.height },
-      geometry.rotation,
-      geometry.controller.round,
-    ),
-  }
-}
-
-/**
- * Land a resolved connection: grow a Button Bank row if that is what the
- * source end is, replace whatever held the input, and draw the noodle.
- */
-function completeConnection(s: GraphState, connection: Connection): Partial<GraphState> {
-  const grown = materializeButtonBankConnection(s.nodes, connection)
-  const resolved = grown.connection
-  const src = grown.nodes.find((n) => n.id === resolved.source)
-  const color = edgeStrokeForPort(src, resolved.sourceHandle ?? undefined)
-  const sibling = resolved.targetHandle ? EXCLUSIVE_SIBLING_INPUT[resolved.targetHandle] : undefined
-  const replaced = resolved.target && resolved.targetHandle
-    ? s.edges.filter((e) => !(e.target === resolved.target && (
-      e.targetHandle === resolved.targetHandle || (sibling !== undefined && e.targetHandle === sibling)
-    )))
-    : s.edges
-  // `reconnectable: 'target'` lets a noodle be unplugged/re-routed from
-  // the input (target) end only — grab it at the input port and drag.
-  const edges = addEdge({ ...resolved, type: 'glowEdge', reconnectable: 'target', style: { stroke: color } }, replaced)
-  const adopted = withAdoptedDisplayControl(
-    s,
-    withRemoteControlStart(withAdoptedMirrorPin(grown.nodes, edges, resolved), resolved),
-    edges,
-    resolved,
-  )
-  return resolved.targetHandle === 'display' ? withDisplaysResynced(s, adopted) : adopted
-}
-
-function materializeButtonBankConnection(
-  nodes: StudioNode[],
-  connection: Connection,
-): { nodes: StudioNode[]; connection: Connection } {
-  if (!connection.source || connection.sourceHandle !== BUTTON_BANK_ADD_HANDLE) return { nodes, connection }
-  const source = nodes.find((node) => node.id === connection.source)
-  if (!source || source.data.nodeType !== 'ButtonBank') return { nodes, connection }
-
-  const properties = source.data.properties as Record<string, unknown>
-  const entries = normalizeButtonBankEntries(properties.buttons)
-  const target = nodes.find((node) => node.id === connection.target)
-  const targetPort = target && effectiveInputs(target)
-    .find((port) => port.id === connection.targetHandle)
-  const label = targetPort?.label?.trim() || `Button ${entries.length + 1}`
-  const id = nextButtonBankEntryId(entries, connection.targetHandle)
-  const root = nodes
-  const profile = selectedPhysicalBoardProfile(root)
-  const fqbn = useUploadStore.getState().selectedFqbn
-  const assigned = assignPartPins(
-    profile,
-    fqbn,
-    root,
-    [{ key: 'pin' }],
-  )
-  const nextEntries = [...entries, {
-    id,
-    label,
-    // -1 remains visibly invalid when a board has no free GPIO; it is safer
-    // than silently pretending GPIO0 was deliberately selected.
-    pin: assigned.ok ? assigned.pins.pin : -1,
-    pullup: true,
-    ...(assigned.ok ? { assignedPin: assigned.pins.pin, assignedBoard: profile?.id ?? fqbn } : {}),
-  }]
-  const nextNodes = nodes.map((node) => node.id === source.id
-    ? {
-        ...node,
-        data: {
-          ...node.data,
-          properties: { ...properties, buttons: nextEntries },
-          outputs: buttonBankOutputs(nextEntries),
-        },
-      }
-    : node)
-  return {
-    nodes: nextNodes,
-    connection: { ...connection, sourceHandle: buttonBankHandle(id) },
-  }
-}
-
-/** The three states a Board's clock can be in; see docs/design/multi-board.md. */
-export type BoardClockSync = 'off' | 'leader' | 'follower'
-
-function boardClockSync(value: unknown): BoardClockSync {
-  return value === 'leader' || value === 'follower' ? value : 'off'
-}
-
-/** Extra boards stack below the primary's hidden slot, one row each. */
-const BOARD_NODE_ROW_HEIGHT = 120
-
-function createBoardNode(
-  id: string,
-  profileId = DEFAULT_BOARD_PROFILE_ID,
-  ordinal = 0,
-  clockSync: BoardClockSync = 'off',
-): StudioNode {
-  const profile = boardProfileById(profileId)
-  return {
-    id,
-    type: 'studioNode',
-    position: { x: -720, y: -360 + ordinal * BOARD_NODE_ROW_HEIGHT },
-    hidden: true,
-    selectable: false,
-    draggable: false,
-    data: {
-      label: 'Board',
-      nodeType: 'Board',
-      category: 'output',
-      properties: { profileId: profile?.id ?? DEFAULT_BOARD_PROFILE_ID, ...DEFAULT_BOARD_CONTROLLER_PROPERTIES, clockSync },
-      inputs: [],
-      outputs: [],
-    },
-  } as StudioNode
-}
-
-function createRootBoardNode(profileId = DEFAULT_BOARD_PROFILE_ID): StudioNode {
-  return createBoardNode(ROOT_BOARD_NODE_ID, profileId)
-}
-
-/** The smallest free `board-<n>`, n ≥ 2. Ids are never reused within a load
- *  only because the gap is filled: remove board-2 and the next add is board-2
- *  again, which is what a user who deleted a mistake expects. */
-function nextBoardNodeId(nodes: readonly StudioNode[]): string {
-  const taken = new Set(nodes.map((node) => node.id))
-  for (let n = 2; ; n += 1) {
-    const id = `board-${n}`
-    if (!taken.has(id)) return id
-  }
-}
-
-function v1BoardProperties(properties: Record<string, unknown>): Record<string, unknown> {
-  const current = { ...properties }
-  delete current.usePsram
-  delete current.usbCdcOnBoot
-  return current
-}
-
-/**
- * The board link's settings, when a Board carries them: a malformed `linkId`
- * is dropped (the repair, or the next first link, assigns one) and a
- * `linkChannel` that is not a channel reads as the default. Absent stays
- * absent, so a project that never linked saves exactly as before. See
- * docs/design/multi-board.md#board-links.
- */
-function withBoardLinkSettingsNormalized(properties: Record<string, unknown>): Record<string, unknown> {
-  if (!('linkId' in properties) && !('linkChannel' in properties)) return properties
-  const settings = boardLinkSettings(properties)
-  const next = { ...properties }
-  if (settings.linkId) next.linkId = settings.linkId
-  else delete next.linkId
-  if ('linkChannel' in next) next.linkChannel = settings.channel
-  return next
-}
-
-/**
- * Every Board node is kept and brought to the same shape: hidden, fixed,
- * controller defaults filled in, a resolved profile and a valid `clockSync`.
- * The primary is `board-root` when present, else the first Board; its id is
- * never rewritten, because parts name it. See docs/design/multi-board.md.
- */
-function ensureRootBoardNode(nodes: StudioNode[]): StudioNode[] {
-  const boardNodes = boardNodesIn(nodes)
-  if (boardNodes.length === 0) return [...nodes, createRootBoardNode()]
-  const boardIds = new Set(boardNodes.map((board) => board.id))
-  return nodes.map((node) => {
-    if (!boardIds.has(node.id)) return node
-    const props = (node.data.properties ?? {}) as Record<string, unknown>
-    const currentProps = v1BoardProperties(props)
-    const explicitProfileId = typeof props.profileId === 'string' && props.profileId
-      ? props.profileId
-      : DEFAULT_BOARD_PROFILE_ID
-    return {
-      ...node,
-      hidden: true,
-      selectable: false,
-      draggable: false,
-      data: {
-        ...node.data,
-        label: 'Board',
-        category: 'output',
-        properties: withBoardLinkSettingsNormalized({
-          ...DEFAULT_BOARD_CONTROLLER_PROPERTIES,
-          ...currentProps,
-          profileId: explicitProfileId,
-          clockSync: boardClockSync(props.clockSync),
-        }),
-        inputs: [],
-        outputs: [],
-      },
-    }
-  })
-}
-
-/**
- * A part added while a non-primary board is active belongs to that board.
- * Only the attachment is written, and only when the part carries none and
- * the active board is a real, non-primary Board: a one-board project keeps
- * its parts `boardId`-free, so its save reads exactly as before.
- *
- * A network endpoint (Web Remote, DMX, DDP, Stream Output) added to the root
- * graph is stamped the same way, since it too runs on one board; one added
- * inside a group is not, because only root nodes are anchored to a board.
- */
-function stampActiveBoard(node: StudioNode, rootNodes: readonly StudioNode[], inRootGraph: boolean): StudioNode {
-  const attached = isBoardAttachedNodeType(node.data.nodeType)
-    || (inRootGraph && isNetworkEndpointNodeType(node.data.nodeType))
-  if (!attached) return node
-  const properties = (node.data.properties ?? {}) as Record<string, unknown>
-  if (typeof properties.boardId === 'string' && properties.boardId) return node
-  const { activeBoardId } = useUiStore.getState()
-  const boards = boardNodesIn(rootNodes)
-  if (boards.length < 2 || activeBoardId === boards[0].id) return node
-  if (!boards.some((board) => board.id === activeBoardId)) return node
-  return { ...node, data: { ...node.data, properties: { ...properties, boardId: activeBoardId } } }
-}
-
-function removeNodeAndEdges(
-  nodes: StudioNode[],
-  edges: StudioEdge[],
-  selectedNodeId: string | null,
-  performanceDeck: PerformanceDeckConfig,
-  removedIds: Set<string>,
-) {
-  const remainingNodes = nodes.filter((node) => !removedIds.has(node.id))
-  return {
-    // Matrix removal turns an attached VU fixture into a standalone fixture.
-    // Normalising here prevents the target picker from displaying Standalone
-    // while validation still sees the deleted matrix id.
-    nodes: syncAutomaticStereoVuLedCounts(remainingNodes),
-    edges: edges.filter((edge) => !removedIds.has(edge.source ?? '') && !removedIds.has(edge.target ?? '')),
-    selectedNodeId: selectedNodeId && removedIds.has(selectedNodeId) ? null : selectedNodeId,
-    performanceDeck: {
-      ...performanceDeck,
-      pins: performanceDeck.pins.filter((pin) => !removedIds.has(pin.nodeId)),
-    },
-  }
-}
-
-// Minimum horizontal clearance to keep between a node's right edge and the left
-// edge of a node it feeds — anything tighter makes for a cramped, stubby noodle.
-const MIN_NODE_GAP = 60
-const DEFAULT_NODE_W = 180
-const DEFAULT_NODE_H = 100
+const isStereoVuRailCountKey = (key: string): boolean =>
+  (STEREO_VU_RAIL_COUNT_KEYS as readonly string[]).includes(key)
 
 // Nodes added via "click to add" want to settle centred on the drop point, but
 // their real height is only known after React Flow measures them. This maps a
@@ -1089,208 +216,6 @@ const DEFAULT_NODE_H = 100
 // consumes it on the first `dimensions` change (ResizeObserver-driven, so it
 // fires even in a background tab, unlike requestAnimationFrame).
 const pendingCentreY = new Map<string, number>()
-
-// Walk edges left-to-right and shift any target that crowds its source rightward
-// to restore MIN_NODE_GAP. "Crowds" means too close horizontally *and*
-// overlapping vertically — so a pair you've deliberately stacked vertically (a
-// long noodle dropping down a column) is left alone; only genuinely cramped /
-// overlapping connected nodes move. We only ever push right and process sources
-// in x order, so one pass cascades down a chain and always terminates. X is
-// snapped to the 20px canvas grid.
-function spreadNodesByEdges(nodes: StudioNode[], edges: StudioEdge[]): StudioNode[] {
-  const x = new Map(nodes.map((n) => [n.id, n.position.x]))
-  const y = new Map(nodes.map((n) => [n.id, n.position.y]))
-  const w = new Map(nodes.map((n) => [n.id, n.measured?.width ?? DEFAULT_NODE_W]))
-  const h = new Map(nodes.map((n) => [n.id, n.measured?.height ?? DEFAULT_NODE_H]))
-  const ordered = [...edges].sort((a, b) => (x.get(a.source!) ?? 0) - (x.get(b.source!) ?? 0))
-  let changed = false
-  for (const e of ordered) {
-    const sx = x.get(e.source!)
-    const tx = x.get(e.target!)
-    if (sx === undefined || tx === undefined) continue
-    const sw = w.get(e.source!) ?? DEFAULT_NODE_W
-    const gapH = tx - (sx + sw)
-    const sCy = (y.get(e.source!) ?? 0) + (h.get(e.source!) ?? DEFAULT_NODE_H) / 2
-    const tCy = (y.get(e.target!) ?? 0) + (h.get(e.target!) ?? DEFAULT_NODE_H) / 2
-    const vOverlap = Math.abs(sCy - tCy) < ((h.get(e.source!) ?? DEFAULT_NODE_H) + (h.get(e.target!) ?? DEFAULT_NODE_H)) / 2
-    if (gapH < MIN_NODE_GAP && vOverlap) {
-      x.set(e.target!, Math.round((sx + sw + MIN_NODE_GAP) / 20) * 20)
-      changed = true
-    }
-  }
-  if (!changed) return nodes
-  return nodes.map((n) => {
-    const nx = x.get(n.id)
-    return nx !== undefined && nx !== n.position.x ? { ...n, position: { ...n.position, x: nx } } : n
-  })
-}
-
-function edgeStrokeForPort(node: StudioNode | undefined, handleId: string | undefined): string {
-  if (!node || !handleId) return '#00bfff'
-  const data = node.data as StudioNodeData & {
-    inputs?: { id: string; dataType: string }[]
-    outputs?: { id: string; dataType: string }[]
-  }
-  const port = [...(data.outputs ?? []), ...(data.inputs ?? [])].find((p) => p.id === handleId)
-  return portColor(port?.dataType ?? 'float')
-}
-
-function studioNodeType(node: StudioNode | undefined): string {
-  return String(node?.data.nodeType ?? '')
-}
-
-function uniqueId(base: string, used: Set<string>): string {
-  let candidate = base
-  let suffix = 1
-  while (used.has(candidate)) candidate = `${base}-${suffix++}`
-  used.add(candidate)
-  return candidate
-}
-
-// ── Orphaned-subgraph cleanup ────────────────────────────────────────────────
-// Deleting a Group node removes the node but not its stashed subgraph, so
-// `graphData` would otherwise accumulate unreachable pattern groups for the
-// whole session — and persist them into the project autosave. A subgraph is
-// alive while a Group node or PatternCollection references it from the active
-// graph, a stashed subgraph, the clipboard, or an undo/redo snapshot (so an
-// undoable Group deletion keeps its subgraph restorable).
-
-function collectGraphRefs(nodes: StudioNode[], into: string[]): void {
-  for (const node of nodes) {
-    const props = node.data?.properties as { groupId?: unknown; patternIds?: unknown } | undefined
-    if (typeof props?.groupId === 'string') into.push(props.groupId)
-    if (Array.isArray(props?.patternIds)) {
-      for (const id of props.patternIds) if (typeof id === 'string') into.push(id)
-    }
-  }
-}
-
-/** Whether the groups `nodes` place reach the graph `target`, directly or
- *  through the groups and collections inside them. */
-function graphReaches(graphData: Record<string, GraphContent>, nodes: StudioNode[], target: string): boolean {
-  const queue: string[] = []
-  collectGraphRefs(nodes, queue)
-  const seen = new Set<string>()
-  while (queue.length) {
-    const id = queue.pop()!
-    if (id === target) return true
-    if (seen.has(id)) continue
-    seen.add(id)
-    const content = graphData[id]
-    if (content) collectGraphRefs(content.nodes, queue)
-  }
-  return false
-}
-
-/** Compute the pruned `graphData`/`graphs`, or null when nothing is orphaned.
- *  `extraNodeLists` supplies node arrays outside the workspace itself (undo
- *  snapshots, clipboard) whose references must also be treated as live. */
-function pruneOrphanGraphData(
-  s: Pick<GraphState, 'nodes' | 'graphData' | 'graphs' | 'activeGraphId'>,
-  extraNodeLists: StudioNode[][],
-): Pick<GraphState, 'graphData' | 'graphs'> | null {
-  const queue: string[] = [ROOT_GRAPH_ID, s.activeGraphId]
-  collectGraphRefs(s.nodes, queue)
-  for (const nodes of extraNodeLists) collectGraphRefs(nodes, queue)
-  const reachable = new Set<string>()
-  while (queue.length) {
-    const id = queue.pop()!
-    if (reachable.has(id)) continue
-    reachable.add(id)
-    const content = s.graphData[id]
-    if (content) collectGraphRefs(content.nodes, queue)
-  }
-  const orphans = Object.keys(s.graphData).filter((id) => !reachable.has(id))
-  if (orphans.length === 0) return null
-  const graphData = { ...s.graphData }
-  const graphs = { ...s.graphs }
-  for (const id of orphans) {
-    delete graphData[id]
-    delete graphs[id]
-  }
-  return { graphData, graphs }
-}
-
-/** Drop the subgraphs in `ids` from `graphData`/`graphs` unless another Group
- *  or PatternCollection still references them. Several Group nodes can share
- *  one subgraph (copies of a group), so removing one reference must not delete
- *  content the others still run. Undo snapshots are deliberately ignored here:
- *  history restores `graphData` with the nodes, and other orphans are left to
- *  the debounced sweep. `nodes` is the active graph after the edit. */
-function releaseGraphs(
-  s: Pick<GraphState, 'graphData' | 'graphs' | 'activeGraphId' | 'clipboard'>,
-  nodes: StudioNode[],
-  ids: string[],
-): Pick<GraphState, 'graphData' | 'graphs'> {
-  const pruned = pruneOrphanGraphData(
-    { nodes, graphData: s.graphData, graphs: s.graphs, activeGraphId: s.activeGraphId },
-    s.clipboard ? [s.clipboard.nodes] : [],
-  )
-  const graphData = { ...s.graphData }
-  const graphs = { ...s.graphs }
-  for (const id of ids) {
-    if (pruned && !(id in pruned.graphData)) {
-      delete graphData[id]
-      delete graphs[id]
-    }
-  }
-  return { graphData, graphs }
-}
-
-/** Show roles a GroupInput's `paramId` can name; any other id is an ordinary
- *  input fed through the Group node's port of the same id. */
-export const GROUP_INPUT_ROLES = ['reactivity', 'speed', 'palette'] as const
-
-export function isGroupInputRole(paramId: string): boolean {
-  return (GROUP_INPUT_ROLES as readonly string[]).includes(paramId)
-}
-
-/** Whether a wire outside the subgraph `groupId` feeds its Group port `portId`,
- *  in any graph that places that group. The active graph's content is the
- *  live `nodes`/`edges`; every other graph's is in `graphData`. */
-export function groupPortWiredOutside(
-  s: Pick<GraphState, 'nodes' | 'edges' | 'graphData' | 'activeGraphId'>,
-  groupId: string,
-  portId: string,
-): boolean {
-  const graphs: GraphContent[] = [
-    { nodes: s.nodes, edges: s.edges },
-    ...Object.entries(s.graphData).filter(([id]) => id !== s.activeGraphId).map(([, content]) => content),
-  ]
-  return graphs.some((content) => {
-    const instances = new Set(content.nodes
-      .filter((n) => n.data.nodeType === 'Group' && String(n.data.properties.groupId ?? '') === groupId)
-      .map((n) => n.id))
-    return instances.size > 0
-      && content.edges.some((e) => instances.has(e.target!) && (e.targetHandle ?? '') === portId)
-  })
-}
-
-/** Every group (recursively) reachable from `nodes` via Group/PatternCollection
- *  references, scoped to `graphData` — the registry an export needs to carry
- *  alongside `nodes` so nested Group instances resolve to the right content
- *  instead of being silently unresolvable. Mirrors `pruneOrphanGraphData`'s
- *  traversal but returns the positive registry rather than the orphan set. */
-export function reachableGroupRegistry(
-  nodes: StudioNode[],
-  graphData: Record<string, GraphContent>,
-): Record<string, GraphContent> {
-  const queue: string[] = []
-  collectGraphRefs(nodes, queue)
-  const reachable = new Set<string>()
-  const result: Record<string, GraphContent> = {}
-  while (queue.length) {
-    const id = queue.pop()!
-    if (reachable.has(id)) continue
-    reachable.add(id)
-    const content = graphData[id]
-    if (content) {
-      result[id] = content
-      collectGraphRefs(content.nodes, queue)
-    }
-  }
-  return result
-}
 
 // The sweep must not run until zundo has pushed the pre-delete snapshot, and
 // that push is itself debounced (400 ms after the *last* set in a burst). So
@@ -1306,8 +231,11 @@ export function reachableGroupRegistry(
 // are stashed here on the way out and restored on the way back in, so history
 // follows the graph it belongs to.
 type HistoryStacks = { pastStates: Partial<HistorySlice>[]; futureStates: Partial<HistorySlice>[] }
+
 const stashedHistory = new Map<string, HistoryStacks>()
+
 const stashedDisplayHistory = new Map<string, HistoryStacks>()
+
 let activeDisplayHistoryId: string | null = null
 
 function stashActiveHistory(graphId: string): void {
@@ -1360,244 +288,6 @@ function restoreStashedHistory(graphId: string): void {
   })
 }
 
-/**
- * Node types whose ports are derived onto the node rather than declared in the
- * library, and so must be read from `node.data`, never from `NODE_LIBRARY`.
- *
- * Exactly the two branches of `syncDisplayNodesInContent` below: a panel gains
- * one input per widget its screen design draws, and the Touch node paired with
- * it gains one output per widget a finger can operate. Reading the library for
- * either shows only what was declared — for a Touch node that is the `controls`
- * bundle alone, so every named control a screen design publishes is invisible
- * on the canvas while being present in the saved file, wired correctly by the
- * store, and honoured by the generators. Derived rather than listed per reader,
- * because the outputs half arrived only when touch became its own node and the
- * canvas was not taught.
- */
-export function hasDerivedDisplayPorts(nodeType: string): boolean {
-  return nodeType === 'TransportDisplay' || nodeType === 'TouchInput'
-}
-
-/** Keep a panel's React Flow port metadata and cables derived
- * from its document. A document edit and any cable cleanup must land in the
- * same store write so undo can never restore one without the other. */
-function syncDisplayNodesInContent(
-  content: GraphContent,
-  documents: DisplayDocumentRegistry,
-): GraphContent {
-  const portsByNode = new Map<string, {
-    ports: { inputs: NodePort[]; outputs: NodePort[] }
-    changedInputTypes: Set<string>
-    changedOutputTypes: Set<string>
-  }>()
-  const panelsById = new Map(content.nodes
-    .filter((node) => node.data.nodeType === 'TransportDisplay')
-    .map((node) => [node.id, node]))
-  const nodes = content.nodes.map((node) => {
-    const library = LIBRARY_DEF.get(node.data.nodeType)
-    let ports: { inputs: NodePort[]; outputs: NodePort[] } | null = null
-    let properties = node.data.properties
-    if (node.data.nodeType === 'TransportDisplay') {
-      const displayId = String(node.data.properties.displayId ?? '')
-      const document = displayId ? documents[displayId] : undefined
-      /*
-       * Widget inputs stay on the panel because the panel draws values into
-       * widgets. Widget outputs belong to the paired Touch node below, because
-       * they are finger intent rather than screen content.
-       */
-      ports = {
-        inputs: [...(library?.inputs ?? []), ...(document ? displayDocumentInputPorts(document) : [])],
-        outputs: [...(library?.outputs ?? [])],
-      }
-      /*
-       * Which widgets read the panel's own source, derived onto the node.
-       *
-       * The same reason the ports are derived here: evaluation and the
-       * generators work from the node, and a bound widget has no port to carry
-       * the fact. One direction only — the document is the truth and this is
-       * its projection, rewritten on every edit, so the two cannot drift.
-       */
-      properties = { ...node.data.properties, displayId, widgetSources: displayWidgetSources(document) }
-    } else if (node.data.nodeType === 'TouchInput') {
-      const panelId = String(node.data.properties.panelId ?? '')
-      const panel = panelsById.get(panelId)
-      const displayId = panel ? String(panel.data.properties.displayId ?? '') : ''
-      const document = displayId ? documents[displayId] : undefined
-      /*
-       * Fixed-layout control outputs: when the panel has no custom design, the
-       * Touch node exposes one output per control in the current layout.
-       *
-       * The layout is resolved from the panel's `display` input edge so that a
-       * Waiting panel (no source wired) exposes no fictitious controls and a
-       * Now Playing panel exposes only playPause and volume — the two controls
-       * its layout actually draws.  These ports sit beside the existing
-       * `controls` bundle output and the custom-design widget outputs.
-       */
-      const fixedControlPorts: NodePort[] = []
-      // A design set aside keeps its widget ports (and their wires) for when
-      // it returns, while the fixed layout it gave way to reads the glass.
-      if (panel && !shownDesignId(panel.data.properties)) {
-        const panelProps = panel.data.properties as Record<string, unknown>
-        const touchCapable = displayHasTouch(String(panelProps.partId ?? ''))
-        if (touchCapable) {
-          const displayEdge = content.edges.find((e) => e.target === panel.id && e.targetHandle === 'display')
-          const sourceNode = displayEdge ? content.nodes.find((n) => n.id === displayEdge.source) : undefined
-          const kind = sourceNode ? DISPLAY_SOURCE_NODE_TYPES[String(sourceNode.data.nodeType ?? '')] : undefined
-          const layout = asTransportDisplayLayout(panelProps.tftLayout) === 'Diagnostics'
-            ? 'Diagnostics'
-            : (kind ? transportLayoutForKind(kind, panelProps.tftLayout) : null) ?? 'Waiting'
-          const controller = tftControllerForProps(panelProps)
-          const rotation = asTftRotation(panelProps.tftRotation)
-          if (controller) {
-            for (const action of transportTouchActions(controller, rotation, layout)) {
-              fixedControlPorts.push({
-                id: action,
-                label: TRANSPORT_TOUCH_ACTION_LABELS[action],
-                dataType: TRANSPORT_TOUCH_ACTION_TYPES[action],
-              })
-            }
-          }
-        }
-      }
-      ports = {
-        inputs: [...(library?.inputs ?? [])],
-        outputs: [
-          ...(library?.outputs ?? []),
-          ...(document ? displayDocumentTouchOutputPorts(document) : []),
-          ...fixedControlPorts,
-          // The invitation, last: a screen design to put a control on is all
-          // this needs, and it does not disappear once controls exist — a
-          // panel can always take another.
-          ...(document ? [{
-            id: TOUCH_CONTROL_ADD_HANDLE,
-            label: TOUCH_CONTROL_ADD_LABEL,
-            dataType: TOUCH_CONTROL_ADD_DATA_TYPE,
-          }] : []),
-        ],
-      }
-    } else {
-      return node
-    }
-    const previousInputs = new Map(
-      ((node.data.inputs as Array<{ id: string; dataType: string }> | undefined) ?? [])
-        .map((port) => [port.id, port.dataType]),
-    )
-    const previousOutputs = new Map(
-      ((node.data.outputs as Array<{ id: string; dataType: string }> | undefined) ?? [])
-        .map((port) => [port.id, port.dataType]),
-    )
-    portsByNode.set(node.id, {
-      ports: ports!,
-      changedInputTypes: new Set(ports.inputs
-        .filter((port) => previousInputs.has(port.id) && previousInputs.get(port.id) !== port.dataType)
-        .map((port) => port.id)),
-      changedOutputTypes: new Set(ports.outputs
-        .filter((port) => previousOutputs.has(port.id) && previousOutputs.get(port.id) !== port.dataType)
-        .map((port) => port.id)),
-    })
-    return {
-      ...node,
-      data: {
-        ...node.data,
-        properties,
-        ...ports!,
-      },
-    }
-  })
-  if (portsByNode.size === 0) return content
-  const edges = content.edges.filter((edge) => {
-    const source = portsByNode.get(edge.source)
-    if (source && (source.changedOutputTypes.has(edge.sourceHandle ?? '')
-      || !source.ports.outputs.some((port) => port.id === edge.sourceHandle))) return false
-    const target = portsByNode.get(edge.target)
-    if (target && (target.changedInputTypes.has(edge.targetHandle ?? '')
-      || !target.ports.inputs.some((port) => port.id === edge.targetHandle))) return false
-    return true
-  })
-  return { nodes, edges }
-}
-
-/**
- * Re-derive panel and Touch ports after a write that changed what they are
- * derived from: a panel's properties (its layout, design or part) or the wire
- * into its Display input. A Touch node's fixed-layout outputs follow both, and
- * validation, the board link and the generators read those outputs, so a
- * stale list reported a Fixed Transport panel as publishing no control.
- */
-function withDisplaysResynced(s: GraphState, next: Partial<GraphState>): Partial<GraphState> {
-  const merged = { ...s, ...next }
-  const root = syncDisplayNodesInContent(
-    { nodes: rootGraphNodes(merged), edges: rootGraphEdges(merged) },
-    merged.displayDocuments,
-  )
-  return { ...next, ...withRootContent(merged, root) }
-}
-
-/** Whether removing these edges takes a wire off a panel's Display input. */
-function unwiresPanel(nodes: readonly StudioNode[], removed: readonly StudioEdge[]): boolean {
-  return removed.some((edge) => edge.targetHandle === 'display'
-    && nodes.some((node) => node.id === edge.target && node.data.nodeType === 'TransportDisplay'))
-}
-
-/** Rebase one graph projection while keeping Display node ports derived from
- * `documents`. Ordinary edges come from `content`; edges incident to the
- * selected Display nodes come from `displayEdgeSource`, so the caller can
- * choose whether graph history or display history owns that part of a step. */
-function syncDisplayProjection(
-  content: GraphContent,
-  documents: DisplayDocumentRegistry,
-  displayEdgeSource: GraphContent,
-  displayId?: string,
-): GraphContent {
-  // The panel carrying this design, plus the Touch node that publishes that
-  // panel's widget controls: their document-derived ports and cables are what
-  // a display-history step owns.
-  const displayNodeIds = new Set(content.nodes
-    .filter((node) => node.data.nodeType === 'TransportDisplay'
-      && (displayId === undefined
-        || String(node.data.properties.displayId ?? '') === displayId))
-    .map((node) => node.id))
-  for (const node of content.nodes) {
-    if (node.data.nodeType !== 'TouchInput') continue
-    if (displayNodeIds.has(String(node.data.properties.panelId ?? ''))) displayNodeIds.add(node.id)
-  }
-  const contentNodeIds = new Set(content.nodes.map((node) => node.id))
-  const contentEdgeIds = new Set(content.edges.map((edge) => edge.id))
-  const touchesDisplay = (edge: StudioEdge) => (
-    displayNodeIds.has(edge.source) || displayNodeIds.has(edge.target)
-  )
-  const belongsToContent = (edge: StudioEdge) => (
-    contentEdgeIds.has(edge.id)
-      || (contentNodeIds.has(edge.source) && contentNodeIds.has(edge.target))
-  )
-  return syncDisplayNodesInContent(
-    {
-      nodes: content.nodes,
-      edges: [
-        ...content.edges.filter((edge) => !touchesDisplay(edge)),
-        ...displayEdgeSource.edges.filter((edge) => touchesDisplay(edge) && belongsToContent(edge)),
-      ],
-    },
-    documents,
-  )
-}
-
-/** Display documents are the persisted payload of physical Display parts. A
- * loaded workspace may predate that ownership rule or contain a partially
- * exported part, so discard registry entries that no root-scoped Display node
- * can resolve. Live creation deliberately does not use this helper: adding a
- * part and its initial document spans two store actions. */
-function pruneOrphanDisplayDocuments(
-  documents: DisplayDocumentRegistry,
-  rootNodes: StudioNode[],
-): DisplayDocumentRegistry {
-  const owned = new Set(rootNodes
-    .filter((node) => node.data.nodeType === 'TransportDisplay')
-    .map((node) => String(node.data.properties.displayId ?? '')))
-  const entries = Object.entries(documents).filter(([displayId]) => owned.has(displayId))
-  return entries.length === Object.keys(documents).length ? documents : Object.fromEntries(entries)
-}
-
 /** Drop a drawing once no panel names it. A shared drawing stays. */
 function releaseUnnamedDocument(
   documents: DisplayDocumentRegistry,
@@ -1610,47 +300,6 @@ function releaseUnnamedDocument(
   const next = { ...documents }
   delete next[displayId]
   return next
-}
-
-function freshDocumentId(
-  panelId: string,
-  documents: DisplayDocumentRegistry,
-  nodes: readonly StudioNode[],
-): string {
-  const taken = (id: string) => Boolean(documents[id]) || panelsNamingDocument(id, nodes).length > 0
-  if (!taken(panelId)) return panelId
-  let suffix = 2
-  while (taken(`${panelId}-${suffix}`)) suffix += 1
-  return `${panelId}-${suffix}`
-}
-
-function duplicateNodeDocument(
-  node: StudioNode,
-  newId: string,
-  documents: DisplayDocumentRegistry,
-): { node: StudioNode; document?: DisplayDocument } {
-  // Duplicating a panel duplicates the screen drawn on it: the design belongs
-  // to the panel, so a copy of the panel is a copy of the screen, with widgets
-  // of its own rather than two panels arguing over one set.
-  if (node.data.nodeType !== 'TransportDisplay') return { node: { ...node, id: newId } }
-  const sourceDisplayId = String(node.data.properties.displayId ?? '')
-  const source = documents[sourceDisplayId]
-  const document = source ? { ...structuredClone(source), displayId: newId } : undefined
-  const ports = document ? displayDocumentPorts(document) : { inputs: [], outputs: [] }
-  const library = LIBRARY_DEF.get('TransportDisplay')
-  return {
-    node: {
-      ...node,
-      id: newId,
-      data: {
-        ...node.data,
-        properties: { ...node.data.properties, displayId: newId },
-        inputs: [...(library?.inputs ?? []), ...ports.inputs],
-        outputs: [...(library?.outputs ?? [])],
-      },
-    },
-    document,
-  }
 }
 
 function stashActiveDisplayHistory(displayId: string): void {
@@ -1760,7 +409,9 @@ function historyNodeLists(): StudioNode[][] {
 }
 
 const ORPHAN_PRUNE_DELAY_MS = 1_000
+
 let orphanPruneTimer: ReturnType<typeof setTimeout> | undefined
+
 function scheduleOrphanGraphPrune(): void {
   if (orphanPruneTimer) clearTimeout(orphanPruneTimer)
   orphanPruneTimer = setTimeout(() => {
@@ -1776,6 +427,7 @@ function scheduleOrphanGraphPrune(): void {
 // from the first call in a burst, and only push a snapshot once the burst has
 // gone quiet, using the most recent currentState/deltaState by then.
 let flushHistoryDebounce = (): void => {}
+
 let applyingHistory = false
 
 function debounceHandleSet<Fn extends (pastState: never, replace: never, currentState: never, deltaState?: never) => void>(
@@ -1868,31 +520,6 @@ function historyBurstKey(past: HistorySlice, current: HistorySlice): string {
   return `nodes:${changed.join(',')}`
 }
 
-// React Flow's `selected` flag is per-node UI state, not an undoable graph
-// edit (see the `partialize` comment below) — compare nodes ignoring it so a
-// plain click-to-select doesn't produce its own history entry. `applyChanges`
-// (xyflow) always shallow-copies a touched node (`{ ...element }`) and mutates
-// only the fields a change actually touches, so every other field keeps its
-// prior reference — a per-field reference compare is safe and cheap here.
-function nodeEqualIgnoringSelection(a: StudioNode, b: StudioNode): boolean {
-  if (a === b) return true
-  // A node that has never been selected has no `selected` key at all (xyflow
-  // only adds it once a 'select' change lands), so union rather than
-  // intersect the two key sets before ignoring `selected`.
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof StudioNode>
-  keys.delete('selected')
-  for (const k of keys) {
-    if (a[k] !== b[k]) return false
-  }
-  return true
-}
-
-function nodesEqualIgnoringSelection(a: StudioNode[], b: StudioNode[]): boolean {
-  if (a === b) return true
-  if (a.length !== b.length) return false
-  return a.every((n, i) => nodeEqualIgnoringSelection(n, b[i]))
-}
-
 // While a node is mid-drag, the `equality` option below treats every
 // per-pointer-move set() as unchanged so history isn't spammed with one
 // snapshot per frame. That means the pastState zundo would otherwise hand to
@@ -1902,41 +529,6 @@ function nodesEqualIgnoringSelection(a: StudioNode[], b: StudioNode[]): boolean 
 // post-drag push (see `handleSet` below) so a single Undo reverts the whole
 // gesture instead of landing on an almost-identical mid-drag frame.
 let preDragHistoryState: HistorySlice | undefined
-
-function withIrRemoteButtons(content: GraphContent, nodeId: string, buttons: IrRemoteButton[], edges = content.edges): GraphContent {
-  return {
-    nodes: content.nodes.map((node) => {
-      if (node.id !== nodeId || node.data.nodeType !== 'IRRemoteInput') return node
-      const properties = node.data.properties as Record<string, unknown>
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          properties: { ...properties, buttons },
-          outputs: irRemoteOutputs(buttons),
-        },
-      }
-    }),
-    edges,
-  }
-}
-
-function editIrRemote(
-  state: { activeGraphId: string; nodes: StudioNode[]; edges: StudioEdge[]; graphData: Record<string, GraphContent> },
-  nodeId: string,
-  edit: (buttons: IrRemoteButton[]) => IrRemoteButton[],
-  edgesOf: (edges: StudioEdge[]) => StudioEdge[] = (edges) => edges,
-) {
-  const apply = (content: GraphContent): GraphContent => {
-    const node = content.nodes.find((entry) => entry.id === nodeId && entry.data.nodeType === 'IRRemoteInput')
-    if (!node) return content
-    const buttons = edit(normalizeIrRemoteButtons((node.data.properties as { buttons?: unknown }).buttons))
-    return withIrRemoteButtons(content, nodeId, buttons, edgesOf(content.edges))
-  }
-  if (state.activeGraphId === ROOT_GRAPH_ID) return apply({ nodes: state.nodes, edges: state.edges })
-  const root = state.graphData[ROOT_GRAPH_ID] ?? { nodes: [], edges: [] }
-  return { graphData: { ...state.graphData, [ROOT_GRAPH_ID]: apply(root) } }
-}
 
 export const useGraphStore = create<GraphState>()(
   temporal(
@@ -4035,8 +2627,11 @@ useGraphStore.subscribe(() => {
 // History may bring back content that was removed before it was trusted.
 // Only explicit trust and local edits may add new known fingerprints.
 const rawUndo = useGraphStore.temporal.getState().undo
+
 const rawRedo = useGraphStore.temporal.getState().redo
+
 const rawClear = useGraphStore.temporal.getState().clear
+
 function applyHistory(direction: 'undo' | 'redo', steps = 1): void {
   flushHistoryDebounce()
   for (let step = 0; step < steps; step++) {
@@ -4062,6 +2657,7 @@ function applyHistory(direction: 'undo' | 'redo', steps = 1): void {
     }
   }
 }
+
 useGraphStore.temporal.setState({
   undo: (steps) => applyHistory('undo', steps),
   redo: (steps) => applyHistory('redo', steps),
@@ -4223,12 +2819,16 @@ useGraphStore.subscribe((state, previous) => {
  * than minting another. See docs/design/multi-board.md#board-links.
  */
 let loadingWorkspace = false
+
 /** The wiring the last check saw, so an edit elsewhere costs one compare. */
 let boardLinkWiringSeen = ''
+
 /** Whether that wiring had a link: the id is given on the step from none to one. */
 let boardLinkSeenLinked = false
+
 /** The link id this session last gave or loaded, reused after an undo. */
 let sessionBoardLinkId: string | null = null
+
 /** Whether a Board synced its clock at the last check: the id is given on the step to on. */
 let boardSyncSeen = false
 
@@ -4355,6 +2955,7 @@ export const useTemporalStore = <T>(
 // aspect-ratio selector (and the LED preview) asks for these on every store
 // update, so scan the nodes array once per update instead of once per node.
 let matrixDimsNodes: StudioNode[] | null = null
+
 let matrixDimsCache = { w: 16, h: 16 }
 
 /** The first LED output's canvas size (16×16 when absent) — the grid a pattern
@@ -4372,6 +2973,7 @@ export function matrixDims(nodes: StudioNode[]): { w: number; h: number } {
 }
 
 let matrixTileLayoutNodes: StudioNode[] | null = null
+
 let matrixTileLayoutCache: { tilesX: number; tilesY: number } | null = null
 
 /** The panel-tile grid from MatrixOutput's `layout`/`tilesX`/`tilesY` props —
@@ -4399,32 +3001,6 @@ export function matrixTileLayout(nodes: StudioNode[]): { tilesX: number; tilesY:
     }
   }
   return matrixTileLayoutCache
-}
-
-/**
- * The root graph's content, whichever graph is currently active.
- *
- * Hardware lives only in the root graph — the Board node, every LED output,
- * every peripheral — because those types are excluded from grouping in the
- * first place. So a hardware question asked against `nodes` gets the right
- * answer only while the root graph happens to be the active one: step into a
- * pattern group and the bench appears empty, the board unchosen, and the
- * project's brightness and power caps fall back to their defaults. Every
- * surface that asks a project-wide hardware question reads through these.
- */
-const NO_NODES: StudioNode[] = []
-const NO_EDGES: StudioEdge[] = []
-
-type GraphScope = Pick<GraphState, 'nodes' | 'edges' | 'activeGraphId' | 'graphData'>
-
-export function rootGraphNodes(s: GraphScope): StudioNode[] {
-  if (s.activeGraphId === ROOT_GRAPH_ID) return s.nodes
-  return s.graphData[ROOT_GRAPH_ID]?.nodes ?? NO_NODES
-}
-
-export function rootGraphEdges(s: GraphScope): StudioEdge[] {
-  if (s.activeGraphId === ROOT_GRAPH_ID) return s.edges
-  return s.graphData[ROOT_GRAPH_ID]?.edges ?? NO_EDGES
 }
 
 /** `rootGraphNodes` as a hook. Both branches return a stored array, so the
@@ -5443,170 +4019,6 @@ export function ensureRootReaderNode(
   return addedId
 }
 
-function withRootNodes(s: GraphScope, nodes: StudioNode[]): Partial<GraphState> {
-  return withRootContent(s, { nodes })
-}
-
-/**
- * Undo covers these edits: `graphData` is part of the tracked history slice
- * (see `HistorySlice`), so a hardware change made from inside a group takes
- * its turn in the same stack as the group's own edits, in the order the user
- * made them. Leaving the group and coming back retires those steps — see
- * `restoreStashedHistory` for why.
- */
-function withRootContent(
-  s: GraphScope,
-  content: { nodes?: StudioNode[]; edges?: StudioEdge[] },
-): Partial<GraphState> {
-  if (s.activeGraphId === ROOT_GRAPH_ID) return content
-  const root = s.graphData[ROOT_GRAPH_ID] ?? { nodes: [], edges: [] }
-  return { graphData: { ...s.graphData, [ROOT_GRAPH_ID]: { ...root, ...content } } }
-}
-
-/**
- * Every node a performance-deck pin can name: the open graph and, from inside
- * a group, the root graph beneath it. A pin records a node id, and that node
- * lives in exactly one of the two, so a scene recall or a panic made inside a
- * group still reaches the Board it means to dim.
- */
-function deckNodes(s: GraphScope): StudioNode[] {
-  const root = rootGraphNodes(s)
-  return root === s.nodes ? s.nodes : [...s.nodes, ...root]
-}
-
-/** The current value of every deck pin, read from whichever graph holds
- *  the pinned node, so a scene saved from inside a group keeps its root pins. */
-function pinnedValues(s: GraphScope & Pick<GraphState, 'performanceDeck'>): Record<string, unknown> {
-  const nodes = deckNodes(s)
-  const values: Record<string, unknown> = {}
-  for (const pin of s.performanceDeck.pins) {
-    const node = nodes.find((n) => n.id === pin.nodeId)
-    if (node) values[pin.id] = node.data.properties[pin.propertyKey]
-  }
-  return values
-}
-
-/** Map `edit` over both node sets `deckNodes` reads, writing each back to
- *  the graph it came from. */
-function editDeckNodes(s: GraphScope, edit: (nodes: StudioNode[]) => StudioNode[]): Partial<GraphState> {
-  const root = rootGraphNodes(s)
-  if (root === s.nodes) return { nodes: edit(s.nodes) }
-  return { nodes: edit(s.nodes), ...withRootNodes(s, edit(root)) }
-}
-
-/**
- * Apply a property edit to `id` wherever it lives: the active graph normally,
- * the root graph when the id belongs to hardware the user is editing from
- * inside a group.
- */
-function editNodeIn(
-  s: GraphScope,
-  id: string,
-  edit: (properties: Record<string, unknown>) => Record<string, unknown>,
-): Partial<GraphState> {
-  const apply = (nodes: StudioNode[]) => nodes.map((n) => {
-    if (n.id !== id) return n
-    const properties = edit(n.data.properties)
-    return {
-      ...n,
-      data: {
-        ...n.data,
-        properties,
-        ...(n.data.nodeType === 'ButtonBank' ? { outputs: buttonBankOutputs(properties.buttons) } : {}),
-        ...(n.data.nodeType === WEB_REMOTE_NODE_TYPE ? { outputs: webRemoteOutputs(properties.controls) } : {}),
-      },
-    }
-  })
-  if (s.nodes.some((n) => n.id === id)) return { nodes: apply(s.nodes) }
-  const root = rootGraphNodes(s)
-  if (root === s.nodes || !root.some((n) => n.id === id)) return { nodes: s.nodes }
-  return withRootNodes(s, apply(root))
-}
-
-function editNodePropertyAndSyncVu(
-  s: GraphState,
-  id: string,
-  updates: Record<string, unknown>,
-  ledCountWasEdited: boolean,
-): Partial<GraphState> {
-  const root = rootGraphNodes(s)
-  const target = s.nodes.find((node) => node.id === id) ?? root.find((node) => node.id === id)
-  const edited = editNodeIn(s, id, (current) => {
-    const properties = { ...current }
-    for (const [key, value] of Object.entries(updates)) {
-      if (value === undefined) delete properties[key]
-      else properties[key] = value
-    }
-    if (target?.data.nodeType === 'StereoVuMeter' && ledCountWasEdited) {
-      properties[VU_LED_COUNT_CUSTOM_KEY] = true
-    }
-    // A data rate belongs to its chipset: one the new chipset does not offer,
-    // or the old chipset's default, returns to the new chipset's default.
-    if (target?.data.nodeType === 'MatrixOutput' && Object.prototype.hasOwnProperty.call(updates, 'chipset')
-      && !Object.prototype.hasOwnProperty.call(updates, 'dataRateMhz') && current.dataRateMhz !== undefined) {
-      properties.dataRateMhz = dataRateAfterChipsetChange(
-        String(current.chipset ?? 'WS2812B'), String(properties.chipset ?? 'WS2812B'), current.dataRateMhz)
-    }
-    // A part ships strapped to its own address; one carried over from the last part can read the wrong chip.
-    if (target && Object.prototype.hasOwnProperty.call(updates, 'partId')
-      && !Object.prototype.hasOwnProperty.call(updates, 'i2cAddress') && current.partId !== properties.partId) {
-      const address = i2cAddressAfterPartChange(target.data.nodeType, current.partId, properties.partId, current.i2cAddress)
-      if (address !== undefined) properties.i2cAddress = address
-    }
-    // A touch threshold is in the chip's own counts, so a new touch part brings its own.
-    if (target?.data.nodeType === 'TouchPadInput' && Object.prototype.hasOwnProperty.call(updates, 'partId')
-      && current.partId !== properties.partId) {
-      for (const [key, value] of Object.entries(touchPadPartThresholds(properties.partId))) {
-        if (!Object.prototype.hasOwnProperty.call(updates, key)) properties[key] = value
-      }
-    }
-    // The first strip decides the Power Switch's load type: a colour strip is an RGB strip load.
-    if (target?.data.nodeType === 'PowerSwitchOutput' && Object.prototype.hasOwnProperty.call(updates, PWM_STRIPS_PROPERTY)) {
-      const loadType = pwmLoadType(pwmStripSettings(properties))
-      if (loadType) properties.loadType = loadType
-    }
-    if (target?.data.nodeType === 'Math' && Object.prototype.hasOwnProperty.call(updates, 'mathOp')) {
-      return retargetMathOperands(current, properties)
-    }
-    // A named LED product stamps its facts and keeps them (state/output/ledProduct.ts).
-    if (target?.data.nodeType === 'MatrixOutput') return applyLedProductEdit(properties, updates)
-    return properties
-  })
-  const editedRoot = s.activeGraphId === ROOT_GRAPH_ID
-    ? (edited.nodes ?? s.nodes)
-    : (edited.graphData?.[ROOT_GRAPH_ID]?.nodes ?? root)
-  const syncedRoot = syncAutomaticStereoVuLedCounts(editedRoot)
-  const displayDocuments = target?.data.nodeType === 'TransportDisplay'
-    && (Object.prototype.hasOwnProperty.call(updates, 'partId')
-      || Object.prototype.hasOwnProperty.call(updates, 'tftRotation'))
-    ? displayDocumentsForMountedPanel(syncedRoot, s.displayDocuments, target.id)
-    : s.displayDocuments
-  const resized = displayDocuments === s.displayDocuments ? {} : { displayDocuments }
-  const next = editedWithRoot(s, edited, root, syncedRoot, resized)
-  return target?.data.nodeType === 'TransportDisplay' ? withDisplaysResynced(s, next) : next
-}
-
-function editedWithRoot(
-  s: GraphScope,
-  edited: Partial<GraphState>,
-  root: StudioNode[],
-  syncedRoot: StudioNode[],
-  resized: Partial<GraphState>,
-): Partial<GraphState> {
-  if (s.activeGraphId === ROOT_GRAPH_ID) return { ...edited, nodes: syncedRoot, ...resized }
-  if (!edited.graphData && syncedRoot === root) return edited
-  const graphData = edited.graphData ?? s.graphData
-  const rootContent = graphData[ROOT_GRAPH_ID] ?? { nodes: root, edges: [] }
-  return {
-    ...edited,
-    ...resized,
-    graphData: {
-      ...graphData,
-      [ROOT_GRAPH_ID]: { ...rootContent, nodes: syncedRoot },
-    },
-  }
-}
-
 /**
  * Assemble the group registry the evaluator needs: every non-root graph keyed
  * by id. The active graph lives in `nodes`/`edges`, the rest in `graphData`.
@@ -5636,6 +4048,7 @@ export function getGroupRegistry(s = useGraphStore.getState()): GroupRegistry {
  * than a cleanup call at each writer that the next writer would forget.
  */
 let shownDesignKey = ''
+
 useGraphStore.subscribe((state, previous) => {
   const root = rootGraphNodes(state)
   const key = root

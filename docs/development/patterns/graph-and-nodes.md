@@ -9,6 +9,16 @@ like to the user is in [touch controls](../../design/touch-controls.md#property-
 
 ## Graph model and trust
 
+- **`graphStore.ts` holds the store; its pure helpers live beside it.** It keeps
+  `useGraphStore`, undo history, workspace loading and every function that calls the
+  store, and re-exports the public names, so `from '../state/graphStore'` still finds
+  them. In `src/state/`: `graphStoreTypes.ts` (`StudioNode`, `GraphState` and the rest),
+  `rootGraphScope.ts` (`rootGraphNodes`, `withRootNodes`), `displayNodeSync.ts`,
+  `boardNodes.ts`, `graphConnections.ts`, `graphGroups.ts` and `graphNodeHelpers.ts`.
+  None of them imports `graphStore.ts`: a helper that needs `useGraphStore`, or one of
+  the module's `let` variables, stays in `graphStore.ts`. The split of 2026-12-10 moved
+  code only.
+
 ### Bundled patterns and the audio energy stage
 
 - Bundled library ids are positional: append new seeds after existing shelves in

@@ -1,0 +1,356 @@
+/*
+ * Keeping display nodes in step with their documents and panels: derived
+ * ports, the display projection, and document ids on duplicate and prune.
+ * Split from graphStore.ts, which still exports the public names.
+ */
+import type { NodePort } from '../types'
+import { NODE_LIBRARY } from './nodeLibrary'
+import { type DisplayDocument, type DisplayDocumentRegistry } from './displays/displayDocument'
+import {
+  displayDocumentInputPorts,
+  displayDocumentPorts,
+  displayDocumentTouchOutputPorts,
+  displayWidgetSources,
+  TOUCH_CONTROL_ADD_DATA_TYPE,
+  TOUCH_CONTROL_ADD_HANDLE,
+  TOUCH_CONTROL_ADD_LABEL,
+} from './displays/displayRegistry'
+import { tftControllerForProps } from './nodeLibrary'
+import { resizeDisplayDocument } from './displays/displayEditor'
+import { mountedPanelGeometry, panelsNamingDocument } from './displays/mountedDisplays'
+import { displayHasTouch } from '../build/parts/partCatalogue'
+import { DISPLAY_SOURCE_NODE_TYPES } from './displays/displaySignal'
+import { shownDesignId, asTransportDisplayLayout, transportLayoutForKind } from './displays/transportDisplay'
+import { asTftRotation } from './displays/tftSurface'
+import { transportTouchActions, TRANSPORT_TOUCH_ACTION_TYPES, TRANSPORT_TOUCH_ACTION_LABELS } from './displays/transportTouch'
+import { type GraphContent, type GraphState, type StudioEdge, type StudioNode } from './graphStoreTypes'
+import { rootGraphEdges, rootGraphNodes, withRootContent } from './rootGraphScope'
+
+// Library definitions by type, for refreshing saved nodes on load.
+export const LIBRARY_DEF = new Map(NODE_LIBRARY.map((def) => [def.type, def]))
+
+/**
+ * Fit a design to the physical glass at the moment its mount becomes real.
+ *
+ * The document's 320x240 creation size is only an internal placeholder. A
+ * mount wire gives it physical geometry for the first time, and keeping the
+ * resize in the same store transaction makes a wrong-sized first edit
+ * impossible. Reconnecting to another panel uses this same path.
+ */
+/**
+ * Re-fit a panel's screen design when the panel changes shape.
+ *
+ * Rotation and module belong to the panel, and the design has to match the
+ * glass — so changing either re-fits the design rather than leaving it a size
+ * no screen has. The design belongs to the panel, so there is no wire to follow
+ * to find it.
+ */
+export function displayDocumentsForMountedPanel(
+  nodes: StudioNode[],
+  documents: DisplayDocumentRegistry,
+  panelId: string,
+): DisplayDocumentRegistry {
+  const panel = nodes.find((node) => node.id === panelId && node.data.nodeType === 'TransportDisplay')
+  if (!panel) return documents
+  const displayId = String(panel.data.properties.displayId ?? '')
+  const document = displayId ? documents[displayId] : undefined
+  if (!document) return documents
+  // A shared drawing is sized by the editor, which rotates every glass that
+  // shows it together. One panel's module or rotation change must not re-fit
+  // a drawing the other glass still shows. That panel then fails the size
+  // check until it matches again or takes its own copy.
+  if (panelsNamingDocument(displayId, nodes).length > 1) return documents
+  const geometry = mountedPanelGeometry(panel.data.properties)
+  if (!geometry) return documents
+  if (document.designSize.width === geometry.width
+    && document.designSize.height === geometry.height
+    && document.orientation === geometry.rotation) return documents
+  return {
+    ...documents,
+    [displayId]: resizeDisplayDocument(
+      document,
+      { width: geometry.width, height: geometry.height },
+      geometry.rotation,
+      geometry.controller.round,
+    ),
+  }
+}
+
+/**
+ * Node types whose ports are derived onto the node rather than declared in the
+ * library, and so must be read from `node.data`, never from `NODE_LIBRARY`.
+ *
+ * Exactly the two branches of `syncDisplayNodesInContent` below: a panel gains
+ * one input per widget its screen design draws, and the Touch node paired with
+ * it gains one output per widget a finger can operate. Reading the library for
+ * either shows only what was declared — for a Touch node that is the `controls`
+ * bundle alone, so every named control a screen design publishes is invisible
+ * on the canvas while being present in the saved file, wired correctly by the
+ * store, and honoured by the generators. Derived rather than listed per reader,
+ * because the outputs half arrived only when touch became its own node and the
+ * canvas was not taught.
+ */
+export function hasDerivedDisplayPorts(nodeType: string): boolean {
+  return nodeType === 'TransportDisplay' || nodeType === 'TouchInput'
+}
+
+/** Keep a panel's React Flow port metadata and cables derived
+ * from its document. A document edit and any cable cleanup must land in the
+ * same store write so undo can never restore one without the other. */
+export function syncDisplayNodesInContent(
+  content: GraphContent,
+  documents: DisplayDocumentRegistry,
+): GraphContent {
+  const portsByNode = new Map<string, {
+    ports: { inputs: NodePort[]; outputs: NodePort[] }
+    changedInputTypes: Set<string>
+    changedOutputTypes: Set<string>
+  }>()
+  const panelsById = new Map(content.nodes
+    .filter((node) => node.data.nodeType === 'TransportDisplay')
+    .map((node) => [node.id, node]))
+  const nodes = content.nodes.map((node) => {
+    const library = LIBRARY_DEF.get(node.data.nodeType)
+    let ports: { inputs: NodePort[]; outputs: NodePort[] } | null = null
+    let properties = node.data.properties
+    if (node.data.nodeType === 'TransportDisplay') {
+      const displayId = String(node.data.properties.displayId ?? '')
+      const document = displayId ? documents[displayId] : undefined
+      /*
+       * Widget inputs stay on the panel because the panel draws values into
+       * widgets. Widget outputs belong to the paired Touch node below, because
+       * they are finger intent rather than screen content.
+       */
+      ports = {
+        inputs: [...(library?.inputs ?? []), ...(document ? displayDocumentInputPorts(document) : [])],
+        outputs: [...(library?.outputs ?? [])],
+      }
+      /*
+       * Which widgets read the panel's own source, derived onto the node.
+       *
+       * The same reason the ports are derived here: evaluation and the
+       * generators work from the node, and a bound widget has no port to carry
+       * the fact. One direction only — the document is the truth and this is
+       * its projection, rewritten on every edit, so the two cannot drift.
+       */
+      properties = { ...node.data.properties, displayId, widgetSources: displayWidgetSources(document) }
+    } else if (node.data.nodeType === 'TouchInput') {
+      const panelId = String(node.data.properties.panelId ?? '')
+      const panel = panelsById.get(panelId)
+      const displayId = panel ? String(panel.data.properties.displayId ?? '') : ''
+      const document = displayId ? documents[displayId] : undefined
+      /*
+       * Fixed-layout control outputs: when the panel has no custom design, the
+       * Touch node exposes one output per control in the current layout.
+       *
+       * The layout is resolved from the panel's `display` input edge so that a
+       * Waiting panel (no source wired) exposes no fictitious controls and a
+       * Now Playing panel exposes only playPause and volume — the two controls
+       * its layout actually draws.  These ports sit beside the existing
+       * `controls` bundle output and the custom-design widget outputs.
+       */
+      const fixedControlPorts: NodePort[] = []
+      // A design set aside keeps its widget ports (and their wires) for when
+      // it returns, while the fixed layout it gave way to reads the glass.
+      if (panel && !shownDesignId(panel.data.properties)) {
+        const panelProps = panel.data.properties as Record<string, unknown>
+        const touchCapable = displayHasTouch(String(panelProps.partId ?? ''))
+        if (touchCapable) {
+          const displayEdge = content.edges.find((e) => e.target === panel.id && e.targetHandle === 'display')
+          const sourceNode = displayEdge ? content.nodes.find((n) => n.id === displayEdge.source) : undefined
+          const kind = sourceNode ? DISPLAY_SOURCE_NODE_TYPES[String(sourceNode.data.nodeType ?? '')] : undefined
+          const layout = asTransportDisplayLayout(panelProps.tftLayout) === 'Diagnostics'
+            ? 'Diagnostics'
+            : (kind ? transportLayoutForKind(kind, panelProps.tftLayout) : null) ?? 'Waiting'
+          const controller = tftControllerForProps(panelProps)
+          const rotation = asTftRotation(panelProps.tftRotation)
+          if (controller) {
+            for (const action of transportTouchActions(controller, rotation, layout)) {
+              fixedControlPorts.push({
+                id: action,
+                label: TRANSPORT_TOUCH_ACTION_LABELS[action],
+                dataType: TRANSPORT_TOUCH_ACTION_TYPES[action],
+              })
+            }
+          }
+        }
+      }
+      ports = {
+        inputs: [...(library?.inputs ?? [])],
+        outputs: [
+          ...(library?.outputs ?? []),
+          ...(document ? displayDocumentTouchOutputPorts(document) : []),
+          ...fixedControlPorts,
+          // The invitation, last: a screen design to put a control on is all
+          // this needs, and it does not disappear once controls exist — a
+          // panel can always take another.
+          ...(document ? [{
+            id: TOUCH_CONTROL_ADD_HANDLE,
+            label: TOUCH_CONTROL_ADD_LABEL,
+            dataType: TOUCH_CONTROL_ADD_DATA_TYPE,
+          }] : []),
+        ],
+      }
+    } else {
+      return node
+    }
+    const previousInputs = new Map(
+      ((node.data.inputs as Array<{ id: string; dataType: string }> | undefined) ?? [])
+        .map((port) => [port.id, port.dataType]),
+    )
+    const previousOutputs = new Map(
+      ((node.data.outputs as Array<{ id: string; dataType: string }> | undefined) ?? [])
+        .map((port) => [port.id, port.dataType]),
+    )
+    portsByNode.set(node.id, {
+      ports: ports!,
+      changedInputTypes: new Set(ports.inputs
+        .filter((port) => previousInputs.has(port.id) && previousInputs.get(port.id) !== port.dataType)
+        .map((port) => port.id)),
+      changedOutputTypes: new Set(ports.outputs
+        .filter((port) => previousOutputs.has(port.id) && previousOutputs.get(port.id) !== port.dataType)
+        .map((port) => port.id)),
+    })
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        properties,
+        ...ports!,
+      },
+    }
+  })
+  if (portsByNode.size === 0) return content
+  const edges = content.edges.filter((edge) => {
+    const source = portsByNode.get(edge.source)
+    if (source && (source.changedOutputTypes.has(edge.sourceHandle ?? '')
+      || !source.ports.outputs.some((port) => port.id === edge.sourceHandle))) return false
+    const target = portsByNode.get(edge.target)
+    if (target && (target.changedInputTypes.has(edge.targetHandle ?? '')
+      || !target.ports.inputs.some((port) => port.id === edge.targetHandle))) return false
+    return true
+  })
+  return { nodes, edges }
+}
+
+/**
+ * Re-derive panel and Touch ports after a write that changed what they are
+ * derived from: a panel's properties (its layout, design or part) or the wire
+ * into its Display input. A Touch node's fixed-layout outputs follow both, and
+ * validation, the board link and the generators read those outputs, so a
+ * stale list reported a Fixed Transport panel as publishing no control.
+ */
+export function withDisplaysResynced(s: GraphState, next: Partial<GraphState>): Partial<GraphState> {
+  const merged = { ...s, ...next }
+  const root = syncDisplayNodesInContent(
+    { nodes: rootGraphNodes(merged), edges: rootGraphEdges(merged) },
+    merged.displayDocuments,
+  )
+  return { ...next, ...withRootContent(merged, root) }
+}
+
+/** Whether removing these edges takes a wire off a panel's Display input. */
+export function unwiresPanel(nodes: readonly StudioNode[], removed: readonly StudioEdge[]): boolean {
+  return removed.some((edge) => edge.targetHandle === 'display'
+    && nodes.some((node) => node.id === edge.target && node.data.nodeType === 'TransportDisplay'))
+}
+
+/** Rebase one graph projection while keeping Display node ports derived from
+ * `documents`. Ordinary edges come from `content`; edges incident to the
+ * selected Display nodes come from `displayEdgeSource`, so the caller can
+ * choose whether graph history or display history owns that part of a step. */
+export function syncDisplayProjection(
+  content: GraphContent,
+  documents: DisplayDocumentRegistry,
+  displayEdgeSource: GraphContent,
+  displayId?: string,
+): GraphContent {
+  // The panel carrying this design, plus the Touch node that publishes that
+  // panel's widget controls: their document-derived ports and cables are what
+  // a display-history step owns.
+  const displayNodeIds = new Set(content.nodes
+    .filter((node) => node.data.nodeType === 'TransportDisplay'
+      && (displayId === undefined
+        || String(node.data.properties.displayId ?? '') === displayId))
+    .map((node) => node.id))
+  for (const node of content.nodes) {
+    if (node.data.nodeType !== 'TouchInput') continue
+    if (displayNodeIds.has(String(node.data.properties.panelId ?? ''))) displayNodeIds.add(node.id)
+  }
+  const contentNodeIds = new Set(content.nodes.map((node) => node.id))
+  const contentEdgeIds = new Set(content.edges.map((edge) => edge.id))
+  const touchesDisplay = (edge: StudioEdge) => (
+    displayNodeIds.has(edge.source) || displayNodeIds.has(edge.target)
+  )
+  const belongsToContent = (edge: StudioEdge) => (
+    contentEdgeIds.has(edge.id)
+      || (contentNodeIds.has(edge.source) && contentNodeIds.has(edge.target))
+  )
+  return syncDisplayNodesInContent(
+    {
+      nodes: content.nodes,
+      edges: [
+        ...content.edges.filter((edge) => !touchesDisplay(edge)),
+        ...displayEdgeSource.edges.filter((edge) => touchesDisplay(edge) && belongsToContent(edge)),
+      ],
+    },
+    documents,
+  )
+}
+
+/** Display documents are the persisted payload of physical Display parts. A
+ * loaded workspace may predate that ownership rule or contain a partially
+ * exported part, so discard registry entries that no root-scoped Display node
+ * can resolve. Live creation deliberately does not use this helper: adding a
+ * part and its initial document spans two store actions. */
+export function pruneOrphanDisplayDocuments(
+  documents: DisplayDocumentRegistry,
+  rootNodes: StudioNode[],
+): DisplayDocumentRegistry {
+  const owned = new Set(rootNodes
+    .filter((node) => node.data.nodeType === 'TransportDisplay')
+    .map((node) => String(node.data.properties.displayId ?? '')))
+  const entries = Object.entries(documents).filter(([displayId]) => owned.has(displayId))
+  return entries.length === Object.keys(documents).length ? documents : Object.fromEntries(entries)
+}
+
+export function freshDocumentId(
+  panelId: string,
+  documents: DisplayDocumentRegistry,
+  nodes: readonly StudioNode[],
+): string {
+  const taken = (id: string) => Boolean(documents[id]) || panelsNamingDocument(id, nodes).length > 0
+  if (!taken(panelId)) return panelId
+  let suffix = 2
+  while (taken(`${panelId}-${suffix}`)) suffix += 1
+  return `${panelId}-${suffix}`
+}
+
+export function duplicateNodeDocument(
+  node: StudioNode,
+  newId: string,
+  documents: DisplayDocumentRegistry,
+): { node: StudioNode; document?: DisplayDocument } {
+  // Duplicating a panel duplicates the screen drawn on it: the design belongs
+  // to the panel, so a copy of the panel is a copy of the screen, with widgets
+  // of its own rather than two panels arguing over one set.
+  if (node.data.nodeType !== 'TransportDisplay') return { node: { ...node, id: newId } }
+  const sourceDisplayId = String(node.data.properties.displayId ?? '')
+  const source = documents[sourceDisplayId]
+  const document = source ? { ...structuredClone(source), displayId: newId } : undefined
+  const ports = document ? displayDocumentPorts(document) : { inputs: [], outputs: [] }
+  const library = LIBRARY_DEF.get('TransportDisplay')
+  return {
+    node: {
+      ...node,
+      id: newId,
+      data: {
+        ...node.data,
+        properties: { ...node.data.properties, displayId: newId },
+        inputs: [...(library?.inputs ?? []), ...ports.inputs],
+        outputs: [...(library?.outputs ?? [])],
+      },
+    },
+    document,
+  }
+}
