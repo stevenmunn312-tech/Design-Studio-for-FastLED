@@ -5,6 +5,25 @@ Upload tab shows on the way to a board.
 
 Record new patterns for this area here.
 
+- **`validateGraph.ts` is the entry point, not the home of every rule.** It keeps the
+  gate (`findDeployBlockingErrors`), `buildGraphDiagnostics`, `validateGraph` and the rules
+  with no better home, and re-exports the rest, so `from '../utils/validateGraph'` still
+  finds every name. Rules live beside it in `src/utils/`, and imports run one way, toward
+  `validateGraph.ts`; a rule module never imports it:
+  - `graphDiagnostics.ts`: the `GraphDiagnostic` types, `nodeLabel`, `validationIssueMessage`.
+  - `powerEstimate.ts`, `firmwareRamEstimate.ts`: supply current and the firmware RAM model.
+  - `boardPinValidation.ts`: pin conflicts, strap addresses, board pin compatibility.
+  - `partValidation.ts`: one part or feature at a time (remotes, Ethernet, RTC, buzzer,
+    switches, UART and serial parts, DMX fixtures, the players).
+  - `busValidation.ts`: I2C, multiplexer, SPI, ADC and expander rules.
+  - `showControlValidation.ts`, `displayGeneratorValidation.ts`: shows and player
+    controls; generator selection and what displays may do under it.
+
+  A new rule goes in the module for its subject and is called from the gate or
+  diagnostics builder. A helper two modules need goes in the lower one, never in
+  `validateGraph.ts`. The split of 2026-12-10 moved code only
+  (statement-for-statement).
+
 - A part this version cannot build is held, never substituted ([downloadable parts](../../design/parts-library.md), "Saves"). The one rule is `src/build/parts/partResolution.ts`: a missing `partId` (`model` for an Amplifier) is the type's default part; a non-empty id that is no option of that type (by id or `aliases`) is **unknown**, as is a node holding a `{ part, pin }` pin or an `i2cBus` ([hardware patterns](hardware-and-build-diagram.md#pins-and-boards)).
   - A held node keeps its properties, ports and wires through load and save (`keepsSavedPorts`).
   - `findDeployBlockingErrors` reports it once (`unresolvedPartValidationIssues`) and runs every other rule without it. `uploadBlockReason` names it first (`unresolvedParts`).
