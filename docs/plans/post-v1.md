@@ -33,7 +33,8 @@ and an Upload information shelf in
   same rasteriser in TypeScript, and the flash and RAM cost is unmeasured.
   Revisit only if large panels make the bitmap fonts look coarse.
 - [ ] **macOS and Linux out of experimental (M).** Join the Apple Developer
-  Program (decided 2026-11-22; enrolment deferred 2026-12-10 for its cost)
+  Program (decided 2026-11-22; enrolment deferred 2026-12-10 for its cost,
+  planned for early February 2027)
   and add the signing secrets
   ([macOS signing and notarization](../release/macos-signing.md)); the build
   then signs with a Developer ID and the hardened runtime, notarizes and

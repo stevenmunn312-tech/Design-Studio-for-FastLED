@@ -254,7 +254,8 @@ as supported it still needs:
   build does this once the secrets in
   [macOS signing and notarization](macos-signing.md) are set; the bundle is
   signed ad hoc until then (Apple Developer Program membership was decided
-  2026-11-22; enrolment deferred 2026-12-10 for its cost);
+  2026-11-22; enrolment deferred 2026-12-10 for its cost, planned for early
+  February 2027);
 - checksums for every archive and an artifact provenance record (the workflow
   writes both);
 - a clean-machine launch/upload smoke per published platform; and
