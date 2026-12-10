@@ -8,7 +8,8 @@ the first open.
 **Status:** the build and workflow support is in place. No signed build has
 run yet, so everything under [How the build signs](#how-the-build-signs) is
 unproven on a runner. The Apple Developer Program enrolment was deferred on
-2026-12-10 for its cost; the setup below starts when it goes ahead.
+2026-12-10 for its cost and is planned for early February 2027; the setup
+below starts then.
 
 ## One-time setup
 
