@@ -165,6 +165,18 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   opens. An automatic port pick never takes a port another board of the project uploads through, and
   a second board with no saved target starts with no port.
 
+## Desktop packaging
+
+- **macOS signing is decided by the environment, in `desktop/build.py` alone.**
+  `FLS_MACOS_SIGN_IDENTITY` switches every `codesign` call (`codesign_command`)
+  and both PyInstaller builds (`pyinstaller_signing_args`) from ad hoc to the
+  Developer ID with the hardened runtime. A binary added to the bundle must be
+  signed through one of those two, or notarization rejects the whole app.
+  Never sign the bundle with `--deep`: it would replace the signatures
+  PyInstaller gave the libraries. Notarize and staple before
+  `archive_bundle`, because stapling changes the `.app` and the checksum is
+  taken from the ZIP. See [macOS signing](../../release/macos-signing.md).
+
 ## Saves and the local boundary
 
 - **Project saves are atomic and ordered.** They hold `_project_file_lock` across revision

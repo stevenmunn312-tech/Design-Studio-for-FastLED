@@ -1,0 +1,91 @@
+name: Load macOS signing credentials
+description: >-
+  Puts the Developer ID certificate in a temporary keychain and the App Store
+  Connect key in a temporary file, then points desktop/build.py at both
+  through the environment. See docs/release/macos-signing.md.
+
+inputs:
+  certificate-p12-base64:
+    description: The Developer ID Application certificate and key, a base64 .p12
+    required: true
+  certificate-password:
+    description: The .p12 file's password
+    required: true
+  api-key-p8-base64:
+    description: The App Store Connect API key, a base64 .p8
+    required: true
+  api-key-id:
+    description: The App Store Connect API key's Key ID
+    required: true
+  api-issuer-id:
+    description: The App Store Connect Issuer ID
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Load the Developer ID certificate and the notarization key
+      shell: bash
+      env:
+        CERTIFICATE_P12_BASE64: ${{ inputs.certificate-p12-base64 }}
+        CERTIFICATE_PASSWORD: ${{ inputs.certificate-password }}
+        API_KEY_P8_BASE64: ${{ inputs.api-key-p8-base64 }}
+        API_KEY_ID: ${{ inputs.api-key-id }}
+        API_ISSUER_ID: ${{ inputs.api-issuer-id }}
+      run: |
+        set -euo pipefail
+        missing=()
+        for name in CERTIFICATE_P12_BASE64 CERTIFICATE_PASSWORD API_KEY_P8_BASE64 API_KEY_ID API_ISSUER_ID; do
+          [ -n "${!name}" ] || missing+=("$name")
+        done
+        if [ "${#missing[@]}" -ne 0 ]; then
+          echo "::error::macOS signing is half configured; empty: ${missing[*]}"
+          exit 1
+        fi
+
+        keychain="$RUNNER_TEMP/fls-signing.keychain-db"
+        keychain_password="$(openssl rand -hex 24)"
+        certificate="$RUNNER_TEMP/fls-developer-id.p12"
+        api_key="$RUNNER_TEMP/fls-notary-key.p8"
+
+        security create-keychain -p "$keychain_password" "$keychain"
+        security set-keychain-settings -lut 21600 "$keychain"
+        security unlock-keychain -p "$keychain_password" "$keychain"
+
+        printf '%s' "$CERTIFICATE_P12_BASE64" | base64 --decode > "$certificate"
+        security import "$certificate" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+        rm -f "$certificate"
+
+        # The .p12 holds the certificate alone. macOS usually has Apple's
+        # Developer ID intermediate already; fetch it in case this runner
+        # does not, or the identity below is not listed as valid.
+        intermediate="$RUNNER_TEMP/DeveloperIDG2CA.cer"
+        if curl -fsSL --retry 3 -o "$intermediate" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer; then
+          security import "$intermediate" -k "$keychain" || true
+        else
+          echo "::warning::Could not fetch Apple's Developer ID intermediate certificate"
+        fi
+
+        # Lets codesign use the key without a prompt nobody can answer.
+        security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+        # shellcheck disable=SC2046
+        security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+
+        identity="$(security find-identity -v -p codesigning "$keychain" | awk '/Developer ID Application/ { print $2; exit }')"
+        if [ -z "$identity" ]; then
+          echo "::error::The certificate holds no valid Developer ID Application identity"
+          security find-identity -p codesigning "$keychain" || true
+          exit 1
+        fi
+
+        printf '%s' "$API_KEY_P8_BASE64" | base64 --decode > "$api_key"
+        chmod 600 "$api_key"
+
+        {
+          echo "FLS_SIGNING_KEYCHAIN=$keychain"
+          echo "FLS_MACOS_SIGN_IDENTITY=$identity"
+          echo "FLS_MACOS_NOTARY_KEY=$api_key"
+          echo "FLS_MACOS_NOTARY_KEY_ID=$API_KEY_ID"
+          echo "FLS_MACOS_NOTARY_ISSUER=$API_ISSUER_ID"
+        } >> "$GITHUB_ENV"
+        echo "Signing as: $(security find-identity -v -p codesigning "$keychain" | awk -F'"' '/Developer ID Application/ { print $2; exit }')"

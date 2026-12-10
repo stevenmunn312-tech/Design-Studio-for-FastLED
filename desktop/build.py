@@ -24,6 +24,14 @@ APP_NAME = "Design Studio for FastLED"
 # The macOS app's identity. Signing, notarization and the user's privacy
 # grants are tied to it, so it does not change once a signed build ships.
 MACOS_BUNDLE_ID = "io.github.stevenmunn312-tech.DesignStudioForFastLED"
+# Set by the packaging workflow from the repository's signing secrets; unset,
+# the macOS bundle is signed ad hoc (docs/release/macos-signing.md).
+MACOS_SIGN_IDENTITY_ENV = "FLS_MACOS_SIGN_IDENTITY"
+MACOS_NOTARY_ENV = {
+    "--key": "FLS_MACOS_NOTARY_KEY",
+    "--key-id": "FLS_MACOS_NOTARY_KEY_ID",
+    "--issuer": "FLS_MACOS_NOTARY_ISSUER",
+}
 
 
 def run(args: list[str], *, cwd: Path = ROOT) -> None:
@@ -101,6 +109,55 @@ def build_frontend(skip: bool) -> None:
 ASSETS = ROOT / "desktop" / "assets"
 
 
+MACOS_ENTITLEMENTS = ASSETS / "entitlements.plist"
+
+
+def macos_signing_identity(env: dict[str, str] | None = None) -> str | None:
+    """The Developer ID identity to sign with, or None for an ad hoc signature."""
+    env = os.environ if env is None else env
+    return env.get(MACOS_SIGN_IDENTITY_ENV, "").strip() or None
+
+
+def macos_notary_args(env: dict[str, str] | None = None) -> list[str] | None:
+    """notarytool's App Store Connect key arguments, or None when no key is
+    configured. A partial set, or a key without a signing identity, stops the
+    build: Apple notarizes only a Developer ID signature."""
+    env = os.environ if env is None else env
+    values = {flag: env.get(name, "").strip() for flag, name in MACOS_NOTARY_ENV.items()}
+    if not any(values.values()):
+        return None
+    missing = [MACOS_NOTARY_ENV[flag] for flag, value in values.items() if not value]
+    if missing:
+        raise SystemExit(f"Notarization is half configured; unset: {', '.join(missing)}")
+    if macos_signing_identity(env) is None:
+        raise SystemExit(f"Notarization needs a signing identity; unset: {MACOS_SIGN_IDENTITY_ENV}")
+    return [part for flag, value in values.items() for part in (flag, value)]
+
+
+def pyinstaller_signing_args(identity: str | None, target: str = sys.platform) -> list[str]:
+    """Have PyInstaller sign every binary it collects with the Developer ID.
+
+    It signs each library with the hardened runtime as it goes, which for the
+    one-file esptool is the only chance: its libraries are packed inside the
+    executable and unpacked at run time, where library validation wants the
+    launcher's team on each of them.
+    """
+    if target != "darwin" or identity is None:
+        return []
+    return ["--codesign-identity", identity, "--osx-entitlements-file", str(MACOS_ENTITLEMENTS)]
+
+
+def codesign_command(path: Path, identity: str | None) -> list[str]:
+    """Sign one executable or the bundle: ad hoc, or with the Developer ID,
+    the hardened runtime and a secure timestamp, which notarization requires."""
+    if identity is None:
+        return ["codesign", "--force", "--sign", "-", str(path)]
+    return [
+        "codesign", "--force", "--sign", identity, "--options", "runtime", "--timestamp",
+        "--entitlements", str(MACOS_ENTITLEMENTS), str(path),
+    ]
+
+
 def launcher_platform_args(target: str = sys.platform) -> list[str]:
     """Windows gets a console-less launcher (the Studio opens in its own
     WebView2 window) carrying the app icon, which the window reuses, and a
@@ -139,6 +196,7 @@ def build_launcher() -> Path:
         *pyinstaller_base(),
         "--onedir",
         *launcher_platform_args(),
+        *pyinstaller_signing_args(macos_signing_identity()),
         "--name", APP_NAME,
         "--distpath", str(RELEASE_ROOT),
         "--workpath", str(BUILD_ROOT / "launcher-work"),
@@ -167,6 +225,7 @@ def build_esptool() -> Path:
         *pyinstaller_base(),
         "--onefile",
         "--console",
+        *pyinstaller_signing_args(macos_signing_identity()),
         "--name", "esptool",
         "--distpath", str(tool_dist),
         "--workpath", str(BUILD_ROOT / "esptool-work"),
@@ -257,8 +316,11 @@ def finish_macos_app(app: Path) -> None:
 
     PyInstaller signs the .app before the tools, notices and plist changes go
     in, which breaks its seal; macOS reports a broken bundle as "damaged".
-    The signature is ad hoc until a Developer ID is configured.
+    The signature is ad hoc unless a Developer ID identity is configured.
+    The bundle is signed without --deep, so the libraries keep the signatures
+    PyInstaller gave them.
     """
+    identity = macos_signing_identity()
     version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
     plist = app / "Contents" / "Info.plist"
     with plist.open("rb") as handle:
@@ -267,9 +329,55 @@ def finish_macos_app(app: Path) -> None:
         plistlib.dump(macos_info_plist(info, version), handle)
     tools = executable_dir(app) / "tools"
     for tool in sorted(tools.iterdir()):
-        run(["codesign", "--force", "--sign", "-", str(tool)])
-    run(["codesign", "--force", "--sign", "-", str(app)])
+        run(codesign_command(tool, identity))
+    run(codesign_command(app, identity))
     run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app)])
+    if identity is None:
+        print("macOS bundle signed ad hoc: no Developer ID identity is configured")
+
+
+def notary_status(output: str) -> tuple[str, str]:
+    """(status, submission id) from `notarytool submit --output-format json`."""
+    try:
+        result = json.loads(output)
+    except ValueError:
+        return "", ""
+    if not isinstance(result, dict):
+        return "", ""
+    return str(result.get("status") or ""), str(result.get("id") or "")
+
+
+def notarize_macos_app(app: Path, notary_args: list[str]) -> None:
+    """Have Apple notarize the signed bundle, then staple the ticket to it.
+
+    Runs after the smoke tests, so the seal is checked again first. The upload
+    is a throwaway ZIP: the ticket is stapled to the .app, and the archive
+    people download is made from the stapled bundle afterwards.
+    """
+    run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app)])
+    upload = BUILD_ROOT / "notarize-upload.zip"
+    upload.unlink(missing_ok=True)
+    run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(app), str(upload)])
+    print("+ xcrun notarytool submit", upload.name)
+    submitted = subprocess.run(
+        ["xcrun", "notarytool", "submit", str(upload), *notary_args,
+         "--wait", "--timeout", "45m", "--output-format", "json"],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    upload.unlink(missing_ok=True)
+    status, submission = notary_status(submitted.stdout)
+    if submission:
+        # Apple's per-file findings; an accepted submission can carry warnings.
+        subprocess.run(["xcrun", "notarytool", "log", submission, *notary_args], cwd=ROOT, check=False)
+    if submitted.returncode != 0 or status != "Accepted":
+        raise SystemExit(
+            f"Notarization was not accepted (status {status or 'unknown'}):\n"
+            f"{submitted.stdout}\n{submitted.stderr}"
+        )
+    run(["xcrun", "stapler", "staple", str(app)])
+    run(["xcrun", "stapler", "validate", str(app)])
+    # Gatekeeper's own verdict; it reads "source=Notarized Developer ID".
+    run(["spctl", "--assess", "--type", "execute", "-vvv", str(app)])
 
 
 # Build tools: what they put in the bundle is covered by their own entry, and
@@ -679,6 +787,10 @@ def main() -> int:
         smoke_test(app_dir)
         if app_dir.suffix == ".app":
             smoke_test_macos_window(app_dir)
+    if app_dir.suffix == ".app":
+        notary_args = macos_notary_args()
+        if notary_args is not None:
+            notarize_macos_app(app_dir, notary_args)
     if not args.no_archive:
         archive_bundle(app_dir)
     if args.msix:

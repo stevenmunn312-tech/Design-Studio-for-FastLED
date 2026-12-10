@@ -112,9 +112,11 @@ Note the time and outcome of each step.
 The same steps apply, with these differences:
 
 - **macOS:** create the user in System Settings > Users & Groups. The app is
-  `Design Studio for FastLED.app` inside the ZIP. Until it is signed and
-  notarized, Gatekeeper blocks the first open: record the exact message and what
-  it took to open it (Privacy & Security > **Open Anyway**). Run once on Apple
+  `Design Studio for FastLED.app` inside the ZIP. A
+  [signed and notarized](macos-signing.md) build should open with one
+  "downloaded from the internet" prompt and nothing else; an ad hoc build is
+  blocked by Gatekeeper. Either way, record the exact message and what it took
+  to open it (Privacy & Security > **Open Anyway**). Run once on Apple
   Silicon and once on Intel.
 - **Linux:** a fresh user (`sudo adduser fls-test`). Serial access needs the
   user in the `dialout` group (`uucp` on Arch); record whether the app explained

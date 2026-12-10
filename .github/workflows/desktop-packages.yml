@@ -30,6 +30,19 @@ on:
         required: false
         default: ""
         type: string
+    # The macOS signing secrets (docs/release/macos-signing.md). All unset,
+    # the macOS bundles are signed ad hoc.
+    secrets:
+      MACOS_CERT_P12_BASE64:
+        required: false
+      MACOS_CERT_PASSWORD:
+        required: false
+      APPLE_API_KEY_P8_BASE64:
+        required: false
+      APPLE_API_KEY_ID:
+        required: false
+      APPLE_API_ISSUER_ID:
+        required: false
 
 permissions:
   contents: read
@@ -45,6 +58,10 @@ jobs:
     name: Package ${{ matrix.target }}
     runs-on: ${{ matrix.target == 'windows-x86_64' && 'windows-latest' || matrix.target == 'macos-arm64' && 'macos-15' || matrix.target == 'macos-x86_64' && 'macos-15-intel' || 'ubuntu-22.04' }}
     timeout-minutes: 60
+    env:
+      # Any one secret set counts, so a half-configured set fails loudly in
+      # the signing step and never falls back to ad hoc.
+      MACOS_SIGNING: ${{ (secrets.MACOS_CERT_P12_BASE64 != '' || secrets.MACOS_CERT_PASSWORD != '' || secrets.APPLE_API_KEY_P8_BASE64 != '' || secrets.APPLE_API_KEY_ID != '' || secrets.APPLE_API_ISSUER_ID != '') && 'true' || 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -88,6 +105,27 @@ jobs:
           done
           fbuild --version
 
+      # A Developer ID signature and Apple's notarization, when the signing
+      # secrets are set; without them the bundle is signed ad hoc. Setting the
+      # repository variable MACOS_SIGNING_REQUIRED to true refuses that
+      # fallback. See docs/release/macos-signing.md.
+      - name: Require macOS signing secrets
+        if: ${{ startsWith(matrix.target, 'macos-') && vars.MACOS_SIGNING_REQUIRED == 'true' && env.MACOS_SIGNING != 'true' }}
+        shell: bash
+        run: |
+          echo "::error::MACOS_SIGNING_REQUIRED is true but the macOS signing secrets are not set"
+          exit 1
+
+      - name: Load macOS signing credentials
+        if: ${{ startsWith(matrix.target, 'macos-') && env.MACOS_SIGNING == 'true' }}
+        uses: ./.github/actions/macos-signing
+        with:
+          certificate-p12-base64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          certificate-password: ${{ secrets.MACOS_CERT_PASSWORD }}
+          api-key-p8-base64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          api-key-id: ${{ secrets.APPLE_API_KEY_ID }}
+          api-issuer-id: ${{ secrets.APPLE_API_ISSUER_ID }}
+
       - name: Build and launch-smoke desktop package
         if: ${{ matrix.target != 'windows-x86_64' }}
         run: npm run package:desktop
@@ -109,6 +147,13 @@ jobs:
           if [ -n "$MSIX_PUBLISHER" ]; then args+=(--msix-publisher "$MSIX_PUBLISHER"); fi
           if [ -n "$MSIX_PUBLISHER_DISPLAY_NAME" ]; then args+=(--msix-publisher-display-name "$MSIX_PUBLISHER_DISPLAY_NAME"); fi
           npm run package:desktop -- "${args[@]}"
+
+      - name: Remove macOS signing credentials
+        if: ${{ always() && env.FLS_SIGNING_KEYCHAIN != '' }}
+        shell: bash
+        run: |
+          security delete-keychain "$FLS_SIGNING_KEYCHAIN" || true
+          rm -f "$FLS_MACOS_NOTARY_KEY"
 
       - name: Write package checksums
         run: >-

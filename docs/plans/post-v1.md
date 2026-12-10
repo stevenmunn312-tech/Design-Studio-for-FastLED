@@ -33,9 +33,10 @@ and an Upload information shelf in
   same rasteriser in TypeScript, and the flash and RAM cost is unmeasured.
   Revisit only if large panels make the bitmap fonts look coarse.
 - [ ] **macOS and Linux out of experimental (M).** Join the Apple Developer
-  Program (decided 2026-11-22), then sign the macOS app with a Developer ID
-  and the hardened runtime, notarize and staple it
-  ([signing and publishing](../release/desktop-distribution.md#signing-and-publishing)).
+  Program (decided 2026-11-22) and add the signing secrets
+  ([macOS signing and notarization](../release/macos-signing.md)); the build
+  then signs with a Developer ID and the hardened runtime, notarizes and
+  staples. Get a first signed build through its checks.
   Run the macOS package on clean Apple Silicon and Intel machines and the
   Linux package on a clean machine
   ([clean-machine smoke test](../release/clean-machine-smoke-test.md#macos-and-linux)).

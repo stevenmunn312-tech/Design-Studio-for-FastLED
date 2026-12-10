@@ -21,6 +21,8 @@ jobs:
     name: Build, test and screenshot on Apple silicon
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      MACOS_SIGNING: ${{ (secrets.MACOS_CERT_P12_BASE64 != '' || secrets.MACOS_CERT_PASSWORD != '' || secrets.APPLE_API_KEY_P8_BASE64 != '' || secrets.APPLE_API_KEY_ID != '' || secrets.APPLE_API_ISSUER_ID != '') && 'true' || 'false' }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -45,8 +47,51 @@ jobs:
       - name: Install desktop packaging dependencies
         run: python -m pip install -r backend/requirements-packaging.txt -c backend/constraints.txt
 
+      # A Developer ID signature and Apple's notarization, when the signing
+      # secrets are set; without them the bundle is signed ad hoc. Setting the
+      # repository variable MACOS_SIGNING_REQUIRED to true refuses that
+      # fallback. See docs/release/macos-signing.md.
+      - name: Require macOS signing secrets
+        if: ${{ true && vars.MACOS_SIGNING_REQUIRED == 'true' && env.MACOS_SIGNING != 'true' }}
+        shell: bash
+        run: |
+          echo "::error::MACOS_SIGNING_REQUIRED is true but the macOS signing secrets are not set"
+          exit 1
+
+      - name: Load macOS signing credentials
+        if: ${{ true && env.MACOS_SIGNING == 'true' }}
+        uses: ./.github/actions/macos-signing
+        with:
+          certificate-p12-base64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          certificate-password: ${{ secrets.MACOS_CERT_PASSWORD }}
+          api-key-p8-base64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          api-key-id: ${{ secrets.APPLE_API_KEY_ID }}
+          api-issuer-id: ${{ secrets.APPLE_API_ISSUER_ID }}
+
       - name: Build and launch-smoke the app
         run: npm run package:desktop -- --no-archive
+
+      - name: Remove macOS signing credentials
+        if: ${{ always() && env.FLS_SIGNING_KEYCHAIN != '' }}
+        shell: bash
+        run: |
+          security delete-keychain "$FLS_SIGNING_KEYCHAIN" || true
+          rm -f "$FLS_MACOS_NOTARY_KEY"
+
+      # The nearest a runner gets to a download: a copy carrying the mark a
+      # browser leaves on a downloaded file, put to Gatekeeper. The copy keeps
+      # the mark off the app the steps below open, where it would raise the
+      # first-open prompt nobody is there to answer.
+      - name: Ask Gatekeeper about a quarantined copy
+        if: ${{ env.MACOS_SIGNING == 'true' }}
+        shell: bash
+        run: |
+          copy="$RUNNER_TEMP/quarantined/Design Studio for FastLED.app"
+          mkdir -p "$(dirname "$copy")"
+          ditto "release/desktop/Design Studio for FastLED.app" "$copy"
+          xattr -r -w com.apple.quarantine "0083;$(printf '%x' "$(date +%s)");Safari;" "$copy"
+          spctl --assess --type execute -vvv "$copy"
+          xcrun stapler validate "$copy"
 
       - name: Install the Playwright browser
         run: npx playwright install chromium
