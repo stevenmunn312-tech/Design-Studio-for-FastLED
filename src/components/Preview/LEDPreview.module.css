@@ -822,7 +822,7 @@
 }
 
 .idleAddTrack:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent-ui) 74%, white);
+  outline: 2px solid color-mix(in srgb, var(--accent-ui) 74%, var(--accent-lift));
   outline-offset: 2px;
 }
 
@@ -890,7 +890,7 @@
 }
 
 .visualizerToggle i {
-  color: color-mix(in srgb, var(--accent-ui) 72%, white);
+  color: color-mix(in srgb, var(--accent-ui) 72%, var(--accent-lift));
   font-family: var(--font-body);
   font-size: 13px;
   font-style: normal;
@@ -908,7 +908,7 @@
 }
 
 .visualizerToggle:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent-ui) 74%, white);
+  outline: 2px solid color-mix(in srgb, var(--accent-ui) 74%, var(--accent-lift));
   outline-offset: 2px;
 }
 
@@ -928,7 +928,7 @@
 
 .musicControls {
   --transport-accent: var(--accent-ui);
-  --transport-accent-strong: color-mix(in srgb, var(--transport-accent) 58%, white);
+  --transport-accent-strong: color-mix(in srgb, var(--transport-accent) 58%, var(--accent-lift));
   --transport-surface-top: color-mix(in srgb, var(--bg-node) 82%, transparent);
   --transport-surface-bottom: color-mix(in srgb, var(--bg-primary) 88%, black);
   position: relative;

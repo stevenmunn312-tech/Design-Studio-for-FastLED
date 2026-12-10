@@ -90,7 +90,7 @@
 
 .tools input[type="search"]:focus,
 .tools select:focus {
-  border-color: color-mix(in srgb, var(--accent-ui) 66%, white);
+  border-color: color-mix(in srgb, var(--accent-ui) 66%, var(--accent-lift));
 }
 
 .tools label {
@@ -196,7 +196,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: color-mix(in srgb, var(--accent-ui) 72%, white);
+  color: color-mix(in srgb, var(--accent-ui) 72%, var(--accent-lift));
   font: inherit;
   text-transform: inherit;
   cursor: pointer;
@@ -223,7 +223,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: color-mix(in srgb, var(--accent-ui) 72%, white);
+  color: color-mix(in srgb, var(--accent-ui) 72%, var(--accent-lift));
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
@@ -395,11 +395,11 @@
 .primary {
   border: 1px solid color-mix(in srgb, var(--accent-ui) 48%, transparent);
   background: color-mix(in srgb, var(--accent-ui) 14%, var(--bg-primary));
-  color: color-mix(in srgb, var(--accent-ui) 72%, white);
+  color: color-mix(in srgb, var(--accent-ui) 72%, var(--accent-lift));
 }
 
 .primary:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent-ui) 72%, white);
+  border-color: color-mix(in srgb, var(--accent-ui) 72%, var(--accent-lift));
   background: color-mix(in srgb, var(--accent-ui) 21%, var(--bg-primary));
 }
 
@@ -501,5 +501,5 @@
 .offer .offerRun {
   border-color: color-mix(in srgb, var(--accent-ui) 48%, transparent);
   background: color-mix(in srgb, var(--accent-ui) 14%, var(--bg-primary));
-  color: color-mix(in srgb, var(--accent-ui) 72%, white);
+  color: color-mix(in srgb, var(--accent-ui) 72%, var(--accent-lift));
 }

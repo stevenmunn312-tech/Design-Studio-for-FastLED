@@ -17,7 +17,7 @@
 
 .button:hover,
 .button:focus-visible {
-  border-color: color-mix(in srgb, var(--node-accent) 82%, white);
+  border-color: color-mix(in srgb, var(--node-accent) 82%, var(--accent-lift));
   outline: none;
 }
 

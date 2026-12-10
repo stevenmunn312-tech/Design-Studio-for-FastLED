@@ -85,7 +85,7 @@
 .progressFill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-ui) 60%, white), var(--accent-ui));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-ui) 60%, var(--accent-lift)), var(--accent-ui));
 }
 
 .progressNote {

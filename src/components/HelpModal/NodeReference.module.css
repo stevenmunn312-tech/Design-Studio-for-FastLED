@@ -132,7 +132,7 @@
 .indexCopy { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--space-0) * 0.5); }
 .indexTopline { display: flex; align-items: center; gap: calc(var(--space-0) * 1.5); min-width: 0; }
 .indexTopline b { min-width: 0; flex: 1; overflow: hidden; color: var(--text-primary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.indexTopline code { flex: 0 0 auto; padding: calc(var(--space-0) * 0.25) var(--space-0); border: 1px solid color-mix(in srgb, var(--category-accent) 24%, transparent); border-radius: var(--radius-control); color: color-mix(in srgb, var(--category-accent) 62%, white); font: var(--fs-label) var(--font-code); letter-spacing: .08em; }
+.indexTopline code { flex: 0 0 auto; padding: calc(var(--space-0) * 0.25) var(--space-0); border: 1px solid color-mix(in srgb, var(--category-accent) 24%, transparent); border-radius: var(--radius-control); color: color-mix(in srgb, var(--category-accent) 62%, var(--accent-lift)); font: var(--fs-label) var(--font-code); letter-spacing: .08em; }
 .indexCopy small { color: var(--text-secondary); font: var(--fs-label) var(--font-code); letter-spacing: .08em; opacity: .58; }
 .indexCopy em { display: -webkit-box; overflow: hidden; color: var(--text-secondary); font-size: var(--fs-label); font-style: normal; line-height: 1.3; opacity: .82; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .indexGrip { color: var(--text-secondary); font-size: var(--fs-label); opacity: .35; }
@@ -278,7 +278,7 @@
 .sectionHeading h2 { margin-bottom: 0; }
 .exampleHeadingActions { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--space-0) * 3); }
 .exampleHeadingActions > span { max-width: 390px; color: var(--text-secondary); font: var(--fs-label) var(--font-code); line-height: 1.5; text-align: right; }
-.tryLiveButton { flex: 0 0 auto; display: inline-flex; align-items: center; gap: calc(var(--space-0) * 1.75); min-height: 32px; padding: 0 calc(var(--space-0) * 3); border: 1px solid color-mix(in srgb, var(--node-accent) 55%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--node-accent) 11%, transparent); color: color-mix(in srgb, var(--node-accent) 72%, white); cursor: pointer; font: 700 var(--fs-label) var(--font-code); transition: border-color var(--anim-hover), background var(--anim-hover), color var(--anim-hover), box-shadow var(--anim-hover), transform var(--anim-hover); }
+.tryLiveButton { flex: 0 0 auto; display: inline-flex; align-items: center; gap: calc(var(--space-0) * 1.75); min-height: 32px; padding: 0 calc(var(--space-0) * 3); border: 1px solid color-mix(in srgb, var(--node-accent) 55%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--node-accent) 11%, transparent); color: color-mix(in srgb, var(--node-accent) 72%, var(--accent-lift)); cursor: pointer; font: 700 var(--fs-label) var(--font-code); transition: border-color var(--anim-hover), background var(--anim-hover), color var(--anim-hover), box-shadow var(--anim-hover), transform var(--anim-hover); }
 .tryLiveButton span { font-size: var(--fs-ui); }
 .tryLiveButton:hover { border-color: var(--node-accent); background: color-mix(in srgb, var(--node-accent) 18%, transparent); color: var(--text-primary); }
 .tryLiveButton:focus-visible { outline: 2px solid var(--node-accent); outline-offset: 2px; }
@@ -290,7 +290,7 @@
 .previewCapture { margin: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); border-radius: 8px; background: var(--paint-030408); box-shadow: 0 15px 34px color-mix(in srgb, black 28%, transparent); }
 .previewCapture img { display: block; width: 100%; height: auto; }
 .workflowOutcome { min-height: 250px; display: grid; place-content: center; gap: calc(var(--space-0) * 2.25); padding: calc(var(--space-0) * 7.5); background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--node-accent) 16%, transparent), transparent 55%), linear-gradient(color-mix(in srgb, var(--text-primary) 2.5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--text-primary) 2.5%, transparent) 1px, transparent 1px); background-size: 100% 100%, 20px 20px, 20px 20px; text-align: center; }
-.workflowOutcome span { color: color-mix(in srgb, var(--node-accent) 80%, white); font: 700 var(--fs-label) var(--font-code); letter-spacing: .14em; }
+.workflowOutcome span { color: color-mix(in srgb, var(--node-accent) 80%, var(--accent-lift)); font: 700 var(--fs-label) var(--font-code); letter-spacing: .14em; }
 .workflowOutcome b { color: var(--text-primary); font: 16px var(--font-display); }
 .workflowOutcome p { max-width: 320px; margin: 0; color: var(--text-secondary); font-size: 11px; line-height: 1.6; }
 

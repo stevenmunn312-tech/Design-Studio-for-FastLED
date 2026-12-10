@@ -59,6 +59,10 @@ share link, migrating it where a shape has changed.
 - When the build tools are not running, the hosted site says to start or
   download the desktop version. It used to give the instructions for a source
   checkout. Requests that fail no longer show "TypeError: Failed to fetch".
+- The Light theme is readable where it was not: Start Gallery cards, the amber
+  and red notes on the Upload tab, the Projects Delete button, and the DMX, RTC
+  and FFT node bodies drew pale text on a light surface or dark text on a dark
+  one.
 - The Music Library's Clear and removing a custom board ask first. Both threw
   away work on one click: every song's analysis, or a board's hand-typed
   details.

@@ -72,13 +72,13 @@
   height: 9px;
   flex: 0 0 auto;
   border: 1px solid color-mix(in srgb, var(--accent-ui) 28%, transparent);
-  border-top-color: color-mix(in srgb, var(--accent-ui) 82%, white);
+  border-top-color: color-mix(in srgb, var(--accent-ui) 82%, var(--accent-lift));
   border-radius: 50%;
   animation: capacitySpin 700ms linear infinite;
 }
 
 .checking strong {
-  color: color-mix(in srgb, var(--accent-ui) 72%, white);
+  color: color-mix(in srgb, var(--accent-ui) 72%, var(--accent-lift));
 }
 
 @keyframes capacitySpin {
@@ -127,7 +127,7 @@
   border: 1px solid color-mix(in srgb, var(--accent-ui) 55%, transparent);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--accent-ui) 14%, transparent);
-  color: color-mix(in srgb, var(--accent-ui) 78%, white);
+  color: color-mix(in srgb, var(--accent-ui) 78%, var(--accent-lift));
   font-weight: 600;
   font-size: var(--fs-ui);
   white-space: nowrap;

@@ -43,8 +43,8 @@
 
 .mode[data-live='true'] {
   color: var(--paint-04110c);
-  border-color: color-mix(in srgb, var(--accent-audio) 50%, white);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-audio) 85%, white), var(--accent-audio));
+  border-color: color-mix(in srgb, var(--accent-audio) 50%, var(--accent-lift));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-audio) 85%, var(--accent-lift)), var(--accent-audio));
 }
 
 .readout {
@@ -119,7 +119,7 @@
 .bar {
   height: 4px;
   border-radius: 99px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-audio) 88%, white), var(--accent-audio));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-audio) 88%, var(--accent-lift)), var(--accent-audio));
 }
 
 @media (prefers-reduced-motion: reduce) {

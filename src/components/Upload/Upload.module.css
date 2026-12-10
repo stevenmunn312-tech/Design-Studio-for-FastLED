@@ -152,7 +152,7 @@
   border: 1px solid color-mix(in srgb, var(--accent-ui) 60%, transparent);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--accent-ui) 16%, transparent);
-  color: color-mix(in srgb, var(--accent-ui) 80%, white);
+  color: color-mix(in srgb, var(--accent-ui) 80%, var(--accent-lift));
   font-family: var(--font-body);
   font-size: var(--fs-ui);
   font-weight: 700;
@@ -161,7 +161,7 @@
 }
 .inlineActionBtn:not(:disabled):hover {
   background: color-mix(in srgb, var(--accent-ui) 30%, transparent);
-  color: white;
+  color: var(--accent-lift);
 }
 .inlineActionBtn:focus-visible { outline: 2px solid var(--accent-ui); outline-offset: 1px; }
 .inlineActionBtn:disabled { cursor: default; opacity: 0.8; }
@@ -1485,7 +1485,7 @@
   cursor: pointer;
 }
 .consoleCopyBtn:hover:not(:disabled) {
-  color: color-mix(in srgb, var(--accent-ui) 70%, white);
+  color: color-mix(in srgb, var(--accent-ui) 70%, var(--accent-lift));
   text-decoration-color: currentColor;
 }
 .consoleCopyBtn:focus-visible {
@@ -1500,7 +1500,7 @@
   text-decoration-color: color-mix(in srgb, var(--success) 52%, transparent);
 }
 .consoleUploadBtn:hover:not(:disabled) {
-  color: color-mix(in srgb, var(--success) 70%, white);
+  color: color-mix(in srgb, var(--success) 70%, var(--accent-lift));
   text-decoration-color: currentColor;
 }
 .consoleBtn {

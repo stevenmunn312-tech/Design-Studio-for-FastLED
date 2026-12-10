@@ -162,6 +162,9 @@
      Chrome uses only accent-ui; category colour identifies nodes and wires. */
   --accent-ui: var(--brand-soft-white);
   --accent-ui-text: #1a1206;
+  /* What an accent is mixed toward to stand out from its own tint: white on a
+     dark theme, the text colour on a light one. */
+  --accent-lift: white;
   --preview-instrument-text: #e0e7ed;
   --preview-instrument-muted: #9fb0be;
   --preview-instrument-accent: var(--brand-soft-white);
@@ -637,6 +640,7 @@
   --surface-recessed: #e4e8ee;
   /* Soft white darkened to read on white: 5.6:1 under white text. */
   --accent-ui: #a35200;
+  --accent-lift: var(--text-primary);
   --accent-ui-text: #ffffff;
   /* The default accents are hsl(h, 80%, 60%), tuned to glow on dark. On white
      they wash out, so the same hues drop to hsl(h, 75%, 34%). */
@@ -663,6 +667,25 @@
   --chrome-border: rgba(20, 28, 45, 0.17);
   --chrome-shadow: rgba(30, 36, 52, 0.16);
   --active-shadow: rgba(30, 36, 52, 0.24);
+  /* Fixed dark panels and the pale text drawn on them, found by a contrast
+     sweep under Light: Start Gallery cards, node body fields and buttons,
+     the picker footer; amber, red and pink status text. */
+  --paint-04070a: var(--surface-recessed);
+  --paint-04080b: var(--surface-recessed);
+  --paint-05080b: var(--surface-recessed);
+  --paint-06090c: var(--surface-recessed);
+  --paint-080c12: var(--surface-recessed);
+  --paint-0a0e12: var(--surface-recessed);
+  --paint-0a0e14: var(--surface-recessed);
+  --paint-12181f: var(--surface-recessed);
+  --paint-00d9ff: var(--accent-pattern);
+  --paint-8ea7ff: var(--accent-field);
+  --paint-e49aff: var(--accent-output);
+  --paint-e5ecf4: var(--text-primary);
+  --paint-f7fbff: var(--text-primary);
+  --paint-ffb3b3: var(--error);
+  --paint-ffcc66: var(--warning);
+  --paint-ffd8e8: var(--text-primary);
   --paint-00050c: var(--surface-recessed);
   --paint-010203: var(--surface-recessed);
   --paint-020405: var(--surface-recessed);

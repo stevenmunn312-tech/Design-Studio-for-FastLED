@@ -34,7 +34,7 @@
   border: 1px dashed color-mix(in srgb, var(--accent-ui) 34%, color-mix(in srgb, var(--text-primary) 8%, transparent));
   border-radius: 6px;
   background: color-mix(in srgb, var(--accent-ui) 6%, transparent);
-  color: color-mix(in srgb, var(--accent-ui) 68%, white);
+  color: color-mix(in srgb, var(--accent-ui) 68%, var(--accent-lift));
   font-family: var(--font-body);
   font-size: var(--fs-label);
   font-weight: 700;
@@ -42,7 +42,7 @@
 }
 
 .addPatterns:hover {
-  border-color: color-mix(in srgb, var(--accent-ui) 62%, white);
+  border-color: color-mix(in srgb, var(--accent-ui) 62%, var(--accent-lift));
   background: color-mix(in srgb, var(--accent-ui) 12%, transparent);
 }
 
@@ -79,7 +79,7 @@
 }
 
 .shareBtn:hover {
-  border-color: color-mix(in srgb, var(--accent-ui) 62%, white);
+  border-color: color-mix(in srgb, var(--accent-ui) 62%, var(--accent-lift));
   color: var(--text-primary);
 }
 

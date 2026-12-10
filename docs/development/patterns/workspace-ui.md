@@ -388,6 +388,12 @@ each held by a test that reads the stylesheet.
   as `light` does. Chrome tints are `color-mix(in srgb, var(--accent-ui) N%, transparent)`,
   never a literal accent `rgba`. Keep `--text-secondary` at 4.5:1 or better on
   `--bg-node-hover`.
+- An accent that must stand out from its own tint mixes toward `--accent-lift`, never the
+  keyword `white`: it is white on dark themes and `--text-primary` under Light, where a
+  whitened accent vanishes. Pale status text in a fixed paint (`--paint-ffcc66` amber,
+  `--paint-ffb3b3` red) needs a Light remap to `--warning`/`--error`, and a dark panel paint
+  one to `--surface-recessed`. A contrast sweep under Light on 2026-12-10 found the Start
+  Gallery cards, Upload's amber notes and the DMX, RTC and FFT node bodies unreadable.
 - A light theme also darkens the `--accent-*` set and steps its greys canvas, panel, node
   from darkest to white. Its paint remap flattens anything drawn in fixed paints, so a
   surface that must keep the default palette carries `data-surface="dark"` (`tokens.css`

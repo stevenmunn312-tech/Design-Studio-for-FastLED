@@ -262,7 +262,7 @@
 }
 
 .fallback {
-  color: color-mix(in srgb, var(--accent-ui) 78%, white);
+  color: color-mix(in srgb, var(--accent-ui) 78%, var(--accent-lift));
   font-family: var(--font-body);
   font-size: 22px;
   letter-spacing: -2px;
