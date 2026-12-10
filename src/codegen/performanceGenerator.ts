@@ -1,6 +1,7 @@
 import type { SongAnalysis, SongSection, ShowFile, ShowEvent, AudioEnvelope, EnergyPoint } from '../types/showFile'
 import { encodeSpectrumBytes, spectrumBytes, SPECTRUM_TRACK_BINS, type SpectrumTrack } from '../audio/spectrumTrack'
 import { PARTICLE_STYLES } from '../state/player/particleStyles'
+import { DEFAULT_BEAT_FLASHES, DEFAULT_PARTICLE_BURSTS, legacyBeatFlashes } from '../state/player/performanceAccents'
 import {
   DETECTOR_KINDS, DETECTOR_RECORD_BYTES, DETECTOR_TRAILER_FLAG_PITCH, DETECTOR_TRAILER_FLAG_STRUCTURE,
   DETECTOR_TRAILER_FLAG_VIBE, DETECTOR_TRAILER_VERSION, detectorBytes, encodeDetectorBytes,
@@ -369,7 +370,8 @@ function detectSilences(
 
 export interface PerformanceOptions {
   beatIntensity:      number   // 0-1, how aggressive beat flashes are
-  beatFlash:          boolean  // white full-frame flashes among the beat accents
+  beatFlashes:        number   // 0-1, share of accent beats that flash the frame white
+  particleBursts:     number   // 0-1, share of accent beats that throw a particle burst
   transitionSec:      number   // seconds a pattern change takes
   paletteMode:        'mood' | 'fixed' | 'cycle'
   fixedPalette?:      string
@@ -441,8 +443,8 @@ export function performanceOptionsFromProperties(properties: Record<string, unkn
     : 'rainbow'
   return {
     beatIntensity: clamp(properties.beatIntensity, 0.8, 0, 1),
-    // A show saved before the checkbox existed flashed, so absent means on.
-    beatFlash: properties.beatFlash !== false,
+    beatFlashes: clamp(properties.beatFlashes, legacyBeatFlashes(properties.beatFlash), 0, 1),
+    particleBursts: clamp(properties.particleBursts, DEFAULT_PARTICLE_BURSTS, 0, 1),
     energySensitivity: clamp(properties.energySensitivity, 0.7, 0, 1),
     transitionSec: clamp(properties.transitionSec, 0.5, 0.1, 3),
     paletteMode,
@@ -453,7 +455,8 @@ export function performanceOptionsFromProperties(properties: Record<string, unkn
 
 const DEFAULT_OPTIONS: PerformanceOptions = {
   beatIntensity:      0.8,
-  beatFlash:          true,
+  beatFlashes:        DEFAULT_BEAT_FLASHES,
+  particleBursts:     DEFAULT_PARTICLE_BURSTS,
   transitionSec:      0.5,
   paletteMode:        'mood',
   energySensitivity:  0.7,
@@ -659,8 +662,8 @@ export function generateShow(
 
   // ── 2. Beat accent events (flash / particle burst) ─────────────────────────
   // Skip accents in intro/outro and on every other beat at lower energies. Each
-  // eligible beat is either a white BEAT_FLASH or a colored PARTICLE_BURST, so
-  // the show isn't just flashing — bursts are favoured in high-energy sections.
+  // remaining beat is a colored PARTICLE_BURST, a white BEAT_FLASH or bare, in
+  // the shares Particle Bursts and Beat Flashes ask for.
   const sectionAt = (ms: number): SongSection | undefined =>
     sections.find(s => ms >= s.startMs && ms < s.endMs)
 
@@ -677,17 +680,18 @@ export function generateShow(
     if (!isHigh && i % 2 !== 0) continue
 
     const intensity = Math.min(1, opts.beatIntensity * (0.6 + sec.energy * 0.6))
-    // Keep white flashes as an occasional hard accent, but favour the more
-    // textured particle overlays so repeated beats do not strobe the matrix.
-    const particleChance = isHigh ? 0.8 : 0.6
-    if (Math.random() < particleChance) {
+    // One roll shares the beats out, so each slider is the share of accent
+    // beats its kind gets. A beat is never both: where the two shares add up
+    // to more than every beat, bursts keep theirs and flashes take the rest,
+    // so white never washes out the sparks.
+    const roll = Math.random()
+    if (roll < opts.particleBursts) {
       push(t, 'PARTICLE_BURST', {
         intensity: Math.round(intensity * 255),
         hue: Math.round(Math.random() * 255),
         style: Math.floor(Math.random() * PARTICLE_STYLES.length),
       })
-    } else if (opts.beatFlash) {
-      // Off leaves this beat bare: the particle bursts keep their own share.
+    } else if (roll < opts.particleBursts + opts.beatFlashes) {
       push(t, 'BEAT_FLASH', {
         intensity: Math.round(intensity * WHITE_FLASH_INTENSITY_SCALE * 255),
         decay: Math.round(decayValue * 255),

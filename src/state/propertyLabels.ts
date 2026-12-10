@@ -59,7 +59,8 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   // one hold is Min Time and one change Transition, on every engine.
   PerformanceGenerator: {
     beatIntensity: 'Beat Intensity',
-    beatFlash: 'Beat Flash',
+    beatFlashes: 'Beat Flashes',
+    particleBursts: 'Particle Bursts',
     energySensitivity: 'Energy Sensitivity',
     transitionSec: 'Transition (s)',
     minTime: 'Min Time (s)',

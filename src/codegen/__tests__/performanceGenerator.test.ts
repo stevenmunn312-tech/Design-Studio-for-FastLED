@@ -68,7 +68,8 @@ describe('performanceOptionsFromProperties', () => {
       fixedPalette: 'ice',
     })).toEqual({
       beatIntensity: 1,
-      beatFlash: true,
+      beatFlashes: 0.2,
+      particleBursts: 0.7,
       energySensitivity: 0,
       transitionSec: 3,
       paletteMode: 'fixed',
@@ -349,32 +350,60 @@ describe('generateShow — beat accents (flash vs particles)', () => {
     } finally { spy.mockRestore() }
   })
 
-  it('falls back to white flashes when the particle roll misses', () => {
-    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.99)  // never rolls into particles
+  // Forty accent beats in a drop, and a roll that climbs evenly through 0..1,
+  // so the share of beats each kind gets can be counted.
+  const accentShares = (options: Parameters<typeof generateShow>[1]) => {
+    const beats = Array.from({ length: 40 }, (_, i) => 2000 + i * 50)
+    let n = 0
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => ((n++ % 40) + 0.5) / 40)
     try {
-      const show = generateShow(analysis)
-      expect(show.events.some((e) => e.cmd === 'BEAT_FLASH')).toBe(true)
-      expect(show.events.some((e) => e.cmd === 'PARTICLE_BURST')).toBe(false)
-    } finally { spy.mockRestore() }
+      const events = generateShow({ ...analysis, beats: { timestamps: beats, bpm: 120, confidence: 0.9 } }, options).events
+      // Pattern and palette choices roll too, so count shares, not exact beats.
+      const count = (cmd: string) => events.filter((e) => e.cmd === cmd).length
+      return { flashes: count('BEAT_FLASH'), bursts: count('PARTICLE_BURST'), events }
+    } finally { random.mockRestore() }
+  }
+
+  it('gives no accents with both shares at 0 and every beat one with a share at 1', () => {
+    expect(accentShares({ beatFlashes: 0, particleBursts: 0 })).toMatchObject({ flashes: 0, bursts: 0 })
+    expect(accentShares({ beatFlashes: 1, particleBursts: 0 })).toMatchObject({ flashes: 40, bursts: 0 })
+    expect(accentShares({ beatFlashes: 0, particleBursts: 1 })).toMatchObject({ flashes: 0, bursts: 40 })
   })
 
-  it('drops the white flashes and keeps the particle bursts with Beat Flash off', () => {
-    const random = vi.spyOn(Math, 'random').mockReturnValue(0.99)   // every accent rolls a flash
-    try {
-      expect(generateShow(analysis, { beatFlash: false }).events.some((e) => e.cmd === 'BEAT_FLASH' || e.cmd === 'PARTICLE_BURST')).toBe(false)
-      expect(generateShow(analysis).events.some((e) => e.cmd === 'BEAT_FLASH')).toBe(true)
-    } finally { random.mockRestore() }
-    const mixed = generateShow({ ...analysis, beats: { timestamps: Array.from({ length: 40 }, (_, i) => 2000 + i * 50), bpm: 120, confidence: 0.9 } }, { beatFlash: false })
-    expect(mixed.events.some((e) => e.cmd === 'BEAT_FLASH')).toBe(false)
-    expect(mixed.events.some((e) => e.cmd === 'PARTICLE_BURST')).toBe(true)
-    expect(performanceOptionsFromProperties({}).beatFlash).toBe(true)
-    expect(performanceOptionsFromProperties({ beatFlash: false }).beatFlash).toBe(false)
+  it('gives each kind about its share of the accent beats', () => {
+    const half = accentShares({ beatFlashes: 0.25, particleBursts: 0.5 })
+    // A burst rolls again for its hue and style, so the split is near the
+    // shares, not exact.
+    expect(half.bursts).toBeGreaterThan(8)
+    expect(half.bursts).toBeLessThan(30)
+    expect(half.flashes).toBeGreaterThan(2)
+    expect(half.flashes).toBeLessThan(30)
+    expect(half.flashes + half.bursts).toBeLessThan(40)
+    const more = accentShares({ beatFlashes: 0.25, particleBursts: 0.75 })
+    expect(more.bursts).toBeGreaterThan(half.bursts)
+  })
+
+  it('never puts a flash and a burst on one beat, and bursts win an over-full mix', () => {
+    const full = accentShares({ beatFlashes: 1, particleBursts: 1 })
+    expect(full).toMatchObject({ flashes: 0, bursts: 40 })
+    const mixed = accentShares({ beatFlashes: 1, particleBursts: 0.5 })
+    expect(mixed.flashes + mixed.bursts).toBe(40)
+    const accents = mixed.events.filter((e) => e.cmd === 'BEAT_FLASH' || e.cmd === 'PARTICLE_BURST')
+    expect(new Set(accents.map((e) => e.t)).size).toBe(accents.length)
+  })
+
+  it('reads the shares from node properties, and an old Beat Flash checkbox as a share', () => {
+    expect(performanceOptionsFromProperties({})).toMatchObject({ beatFlashes: 0.2, particleBursts: 0.7 })
+    expect(performanceOptionsFromProperties({ beatFlashes: 5, particleBursts: -1 })).toMatchObject({ beatFlashes: 1, particleBursts: 0 })
+    expect(performanceOptionsFromProperties({ beatFlash: false }).beatFlashes).toBe(0)
+    expect(performanceOptionsFromProperties({ beatFlash: true }).beatFlashes).toBe(0.2)
+    expect(performanceOptionsFromProperties({ beatFlash: false, beatFlashes: 0.6 }).beatFlashes).toBe(0.6)
   })
 
   it('softens full-frame white flashes without reducing particle intensity', () => {
     const spy = vi.spyOn(Math, 'random')
     try {
-      spy.mockReturnValue(0.99)
+      spy.mockReturnValue(0.8)   // past the burst share, inside the flash share
       const flashes = generateShow(analysis, { beatIntensity: 1 }).events
         .filter((e) => e.cmd === 'BEAT_FLASH')
       expect(Math.max(...flashes.map((e) => Number(e.params.intensity)))).toBe(140)
@@ -386,16 +415,22 @@ describe('generateShow — beat accents (flash vs particles)', () => {
     } finally { spy.mockRestore() }
   })
 
-  it('keeps white flashes occasional by favouring particles in energetic sections', () => {
-    // 0.7 is above the verse particle threshold (so it flashes), but below the
-    // energetic-section threshold (so the drop uses a particle instead).
-    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.7)
-    try {
-      const accents = generateShow(analysis).events.filter((e) =>
-        e.cmd === 'BEAT_FLASH' || e.cmd === 'PARTICLE_BURST')
-      expect(accents.some((e) => e.cmd === 'BEAT_FLASH' && e.t < 2000)).toBe(true)
-      expect(accents.some((e) => e.cmd === 'PARTICLE_BURST' && e.t >= 2000)).toBe(true)
-    } finally { spy.mockRestore() }
+  it('shares accents out the same way in a verse and a drop', () => {
+    // The default mix is bursts up to 0.7, flashes from there to 0.9, then bare.
+    const kinds = (roll: number) => {
+      const spy = vi.spyOn(Math, 'random').mockReturnValue(roll)
+      try {
+        const accents = generateShow(analysis).events.filter((e) =>
+          e.cmd === 'BEAT_FLASH' || e.cmd === 'PARTICLE_BURST')
+        return {
+          verse: [...new Set(accents.filter((e) => e.t < 2000).map((e) => e.cmd))],
+          drop: [...new Set(accents.filter((e) => e.t >= 2000).map((e) => e.cmd))],
+        }
+      } finally { spy.mockRestore() }
+    }
+    expect(kinds(0.5)).toEqual({ verse: ['PARTICLE_BURST'], drop: ['PARTICLE_BURST'] })
+    expect(kinds(0.8)).toEqual({ verse: ['BEAT_FLASH'], drop: ['BEAT_FLASH'] })
+    expect(kinds(0.95)).toEqual({ verse: [], drop: [] })
   })
 
   it('round-trips a PARTICLE_BURST (cmd id 7, intensity+hue+style) through the binary', () => {

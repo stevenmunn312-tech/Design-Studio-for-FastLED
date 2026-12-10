@@ -1,6 +1,7 @@
 // Show node definitions: ports, default properties, sidebar
 // placement and Help descriptions. src/state/nodeLibrary.ts merges every
 // category's definitions into NODE_LIBRARY in sidebar order.
+import { DEFAULT_BEAT_FLASHES, DEFAULT_PARTICLE_BURSTS } from '../../state/player/performanceAccents'
 import type { NodeDefinition } from '../../types'
 import {
   PLAYER_CONTROL_FUNCTIONS, PLAYER_CONTROLS_DEFAULT_EXPOSED, PLAYER_CONTROLS_INPUTS, playerControlActionPortsFor,
@@ -344,7 +345,8 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
     ],
     defaultProperties: {
       beatIntensity:      0.8,
-      beatFlash:          true,
+      beatFlashes:        DEFAULT_BEAT_FLASHES,
+      particleBursts:     DEFAULT_PARTICLE_BURSTS,
       energySensitivity:  0.7,
       // The Music Player's names: the shortest hold is Min Time, the change
       // is Transition, on all three show engines.

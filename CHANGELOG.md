@@ -45,6 +45,12 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- The Performance Generator's Beat Flash checkbox is now a Beat Flashes slider, and
+  a Particle Bursts slider joins it. Each sets how many accent beats get that
+  accent, from 0 for none to 1 for every one. A beat gets a burst or a flash,
+  never both. A saved project keeps its choice: Beat Flash off opens as 0. The
+  defaults give about the mix as before, though a verse and a chorus now share
+  accents out the same way. Generate the shows again to hear a change.
 - A failed upload now says which step failed and what to do about it. The
   Upload tab shows "Sketch didn't compile", "Upload failed — check the board
   and port" or "Build tools couldn't set up this board" in place of "Error —

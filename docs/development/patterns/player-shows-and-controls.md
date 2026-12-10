@@ -373,6 +373,14 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   show; at the end the tail frame draws at `showDurationMs` and the next song
   loads, wrapping. Next and Previous step through the list. Each song starts with
   the last one's transition, burst and ramps cleared.
+- **Beat accents are shares, rolled once per beat.** `generateShow` rolls one
+  number per accent beat (every beat in a chorus or drop, every second in a
+  verse, none in an intro or outro): below Particle Bursts it is a burst, below
+  Particle Bursts plus Beat Flashes a flash, otherwise bare. So a beat is never
+  both, and bursts win when the shares add past 1. Defaults and the old Beat
+  Flash checkbox's reading are in `state/player/performanceAccents.ts`;
+  `normalizeLoadedGraph` rewrites a saved `beatFlash`. Both are bake-time
+  properties (`BAKE_TIME_PROPERTIES`): a change needs the shows generated again.
 - **The beat flash is time-based on both sides.** The device's `showFlashAt`
   scans the served events on the song clock with the preview `beatFlashAt`'s
   `BEAT_FLASH_*` constants and brightest-flash rule.

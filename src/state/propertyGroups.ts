@@ -202,7 +202,7 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
     { key: 'shape', label: 'Shape', keys: ['tileSize', 'count', 'turns'] },
   ],
   PerformanceGenerator: [
-    { key: 'response', label: 'Response', keys: ['beatIntensity', 'beatFlash', 'energySensitivity'] },
+    { key: 'response', label: 'Response', keys: ['beatIntensity', 'beatFlashes', 'particleBursts', 'energySensitivity'] },
     { key: 'timing', label: 'Timing', keys: ['transitionSec', 'minTime'] },
     { key: 'palette', label: 'Palette', keys: ['paletteMode', 'fixedPalette'] },
     { key: 'inputs', label: 'Inputs', keys: ['useGroupInputs'] },

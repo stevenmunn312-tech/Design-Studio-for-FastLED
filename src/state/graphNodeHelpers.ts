@@ -10,6 +10,7 @@ import { applyLedProductEdit, reconcileLedProduct } from './output/ledProduct'
 import { dataRateAfterChipsetChange } from '../build/ledDrivers'
 import { isHardwareOnlyNodeType } from '../build/hardware'
 import { type PerformanceDeckConfig } from './player/performanceDeck'
+import { DEFAULT_PARTICLE_BURSTS, legacyBeatFlashes } from './player/performanceAccents'
 import { buttonBankOutputs } from './player/buttonBank'
 import { irRemoteHandlesFromEdges, irRemoteOutputs, normalizeIrRemoteButtons, type IrRemoteButton } from './peripherals/irRemote'
 import { normalizeWebRemoteControls, WEB_REMOTE_NODE_TYPE, webRemoteOutputs } from './peripherals/webRemote'
@@ -56,6 +57,16 @@ export function normalizeLoadedGraph(nodes: StudioNode[], edges: StudioEdge[]): 
     // An LED output naming a product gets its part's facts back, so a hand-edited save
     // cannot leave a locked value drifting; a Custom output is untouched.
     if (nodeType === 'MatrixOutput') properties = reconcileLedProduct(properties)
+    // The Beat Flash checkbox became the Beat Flashes share, and Particle
+    // Bursts joined it: a save from before gets both, with off meaning none.
+    if (nodeType === 'PerformanceGenerator' && properties.beatFlashes === undefined) {
+      const { beatFlash, ...rest } = properties
+      properties = {
+        ...rest,
+        beatFlashes: legacyBeatFlashes(beatFlash),
+        particleBursts: rest.particleBursts ?? DEFAULT_PARTICLE_BURSTS,
+      }
+    }
     // An IR receiver mints one output per learned key, so a damaged or
     // truncated `buttons` list would take live wires down with it. The handles
     // its edges already leave from are passed in as required, which is what

@@ -537,6 +537,8 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
   },
   PerformanceGenerator: {
     beatIntensity:      { control: 'slider', min: 0, max: 1, step: 0.05 },
+    beatFlashes:        { control: 'slider', min: 0, max: 1, step: 0.05 },
+    particleBursts:     { control: 'slider', min: 0, max: 1, step: 0.05 },
     energySensitivity:  { control: 'slider', min: 0, max: 1, step: 0.05 },
     transitionSec:      { control: 'slider', min: 0.1, max: 3, step: 0.1 },
     minTime:            { control: 'slider', min: 1, max: 30, step: 1 },

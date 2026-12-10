@@ -1447,7 +1447,8 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
   },
   PerformanceGenerator: {
     beatIntensity: 'How hard each detected beat flashes the pattern, 0 none to 1 full.',
-    beatFlash: 'Flash the whole frame white on some beats. Off keeps the particle bursts and drops the white flashes.',
+    beatFlashes: 'How often a beat flashes the whole frame white, 0 never to 1 every accent beat. Where a beat would get both, the particle burst wins.',
+    particleBursts: 'How often a beat throws a burst of particles, 0 never to 1 every accent beat. Accent beats are every beat in a chorus or drop and every second beat in a verse.',
     energySensitivity: 'How readily loud sections speed patterns up and trigger surges, 0 calm to 1 eager.',
     transitionSec: 'Seconds a pattern change takes when the show switches patterns.',
     minTime: 'Minimum seconds a pattern stays before the show may switch on a beat.',
