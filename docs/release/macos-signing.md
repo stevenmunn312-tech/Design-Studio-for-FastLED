@@ -6,9 +6,9 @@ secrets below exist, the build signs the bundle ad hoc and Gatekeeper blocks
 the first open.
 
 **Status:** the build and workflow support is in place. No signed build has
-run yet: the Apple Developer Program enrolment and the secrets are outstanding,
-so everything under [How the build signs](#how-the-build-signs) is unproven on
-a runner.
+run yet, so everything under [How the build signs](#how-the-build-signs) is
+unproven on a runner. The Apple Developer Program enrolment was deferred on
+2026-12-10 for its cost; the setup below starts when it goes ahead.
 
 ## One-time setup
 
@@ -18,8 +18,9 @@ the repository. Never commit these files or paste their contents anywhere but
 the GitHub secrets page.
 
 1. **Enrol in the Apple Developer Program** at
-   <https://developer.apple.com/programs/enroll/> (a yearly fee; the Apple
-   Account needs two-factor sign-in). An individual enrolment shows the
+   <https://developer.apple.com/programs/enroll/> (the Apple Account needs two-factor
+   sign-in). The yearly fee is charged in local currency: US$99 in the United
+   States, $149 at the checkout here in December 2026. An individual enrolment shows the
    account holder's legal name to users as the app's developer. Approval can
    take a few days.
 2. **Make a private key and a certificate request:**
