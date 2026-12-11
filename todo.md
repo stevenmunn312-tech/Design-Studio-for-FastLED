@@ -241,7 +241,10 @@ are S, M or L. Sections run from most to least harmful.
   (`toolchain.py:1946`). macOS "removable drives" is every non-boot volume
   (`backend/sd_card.py:68`). Vendored library archives have no pinned hash.
   The radio relay resolves its host twice (`backend/radio.py:76-115`).
-  - [ ] Done 2026-12-08, archive hashes pinned. `macOS Helper Check` ran
+  - [ ] Done 2026-12-08, all five in code: version answers cached
+    (`tool_versions.py`), POSIX cancel signals the process group, macOS lists
+    only `diskutil` removable media, the radio relay connects to the addresses
+    it checked, archive hashes pinned. `macOS Helper Check` ran
     2026-12-09 on macos-15 (Apple silicon): 574 passed after three harness
     fixes (wait for the panel's window, Chrome already in /Applications,
     FAT32 too small for an 8 MB image). Still open, for a person's Mac: a
