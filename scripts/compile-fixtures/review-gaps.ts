@@ -27,6 +27,9 @@
  *   an AVR's 16-bit int) over a typed Text in an 8-row one.
  * - `clock-font-imported-uno`: Clock Display's PROGMEM glyph tables, read
  *   inside a lambda, in a 16-row imported font on an AVR.
+ * - `fonts-progmem-*`: all three PROGMEM font reads in one sketch, on each
+ *   other core family: megaAVR, ESP8266, Teensy 4, STM32, RP2040, Renesas,
+ *   SAMD21, SAMD51, ESP32-S3 and the RISC-V ESP32-C6.
  *
  * Every graph is checked by the deploy gate for its board before it is
  * written, and the manifest names the board each one builds on.
@@ -467,6 +470,35 @@ for (const [name, fqbn, profileId, dataPin] of [
   fixtures['clock-font-imported-uno'] = { fqbn: UNO, source: generateCpp(nodes, edges) }
 }
 
+// All three PROGMEM reads in one sketch (a wired Text's table, a typed Text's
+// columns, the clock's glyphs) on every other core family installed here:
+// each declares PROGMEM and the pgm_read macros its own way.
+const FONT_FAMILY_LEGS = [
+  ['fonts-progmem-megaavr', 'arduino:megaavr:nona4809', 'arduino-nano-every', 6],
+  ['fonts-progmem-esp8266', D1_MINI, 'esp8266-lolin-d1-mini', 4],
+  ['fonts-progmem-teensy41', 'teensy:avr:teensy41', 'teensy-4-1', 2],
+  ['fonts-progmem-stm32', 'STMicroelectronics:stm32:blackpill_f411ce', 'weact-black-pill-f411ce', 6],
+  ['fonts-progmem-rp2040', 'rp2040:rp2040:rpipico', 'raspberry-pi-pico', 2],
+  ['fonts-progmem-renesas', R4_WIFI, 'arduino-uno-r4-wifi', 6],
+  ['fonts-progmem-samd21', 'adafruit:samd:adafruit_feather_m0_express', 'adafruit-feather-m0-express', 6],
+  ['fonts-progmem-samd51', 'adafruit:samd:adafruit_feather_m4', 'adafruit-feather-m4-express', 6],
+  ['fonts-progmem-esp32s3', S3, 'espressif-esp32-s3-devkitc-1', 4],
+  ['fonts-progmem-esp32c6', C6, 'esp32-c6-devkitc-1', 4],
+] as const
+for (const [name, fqbn, profileId, dataPin] of FONT_FAMILY_LEGS) {
+  const nodes = [board(profileId),
+    node('typed', 'Text', { text: 'gy', font: 'custom', customFont: IMPORTED_FLIPPED, vAlign: 'top' }),
+    node('value', 'TextValue', { text: 'Ab1' }),
+    node('wired', 'Text', { font: 'custom', customFont: IMPORTED_TALL, scroll: 4, wrap: true }),
+    node('timer', 'Timer', { mode: 'Timer', durationSec: 300 }),
+    node('clock', 'ClockDisplay', { displayMode: 'Timer', font: '5x8' }),
+    node('out', 'MatrixOutput', { form: 'matrix', width: 16, height: 16, dataPin, serpentine: true })]
+  const edges = [edge('typed', 'frame', 'wired', 'base'), edge('value', 'text', 'wired', 'text'),
+    edge('wired', 'frame', 'clock', 'base'), edge('timer', 'seconds', 'clock', 'seconds'), edge('clock', 'frame', 'out', 'frame')]
+  checked(name, fqbn, nodes, edges)
+  fixtures[name] = { fqbn, source: generateCpp(nodes, edges) }
+}
+
 // What each sketch must contain to be the test it is named for.
 const required: Record<string, string[]> = {
   'blur-strip-uno': ['blur1d('],
@@ -492,6 +524,10 @@ const required: Record<string, string[]> = {
   'wiring-test-vu-clocked': ['drawVuRail(', '#define VU_LEFT_CLOCK_PIN 18', '#define VU_RIGHT_CLOCK_PIN 19'],
   'clock-font-imported-uno': ['static const char _clkChars_clock[] PROGMEM = "', 'static const uint16_t _clkGlyphs_clock[][5] PROGMEM = {',
     '_cols[_c] = pgm_read_word(&_clkGlyphs_clock[_g][_c]);'],
+  ...Object.fromEntries(FONT_FAMILY_LEGS.map(([name]) => [name, [
+    `return pgm_read_word(&_fontCols_${IMPORTED_TALL_KEY}[ch - 33][c]);`, 'pgm_read_byte(&_txt_typed_0[',
+    '_cols[_c] = pgm_read_byte(&_clkGlyphs_clock[_g][_c]);', '(char)pgm_read_byte(&_clkChars_clock[_g]) == _ch',
+  ]])),
   'link-waiting-displays': ['_lnkBegin(', '_segAllDash(_segBuf_seg', '_tftAbsent_tft'],
   ...Object.fromEntries(['text-font-imported-uno', 'text-font-imported-esp32'].map((name) => [name, [
     `static uint16_t _fontCol_${IMPORTED_TALL_KEY}(char ch, int c) {`, `uint16_t _col = _fontCol_${IMPORTED_TALL_KEY}(_ts[`,
