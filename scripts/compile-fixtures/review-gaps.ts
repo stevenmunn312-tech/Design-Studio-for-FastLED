@@ -18,6 +18,10 @@
  * - `vu-normal`, `vu-show`: the Stereo VU meter outside the SD player.
  * - `player-bluetooth`, `player-radio`: the two streaming players.
  * - `formula-beat-*`: a formula's beat and trig shims, on an AVR and an ESP32.
+ * - `vu-clocked`, `wiring-test-vu-clocked`: Stereo VU rails on a clocked
+ *   chipset, in a normal sketch and in the wiring test.
+ * - `link-waiting-displays`: a segment module and an SPI TFT on a second
+ *   board, fed over a board link, so each carries its link-lost screen.
  *
  * Every graph is checked by the deploy gate for its board before it is
  * written, and the manifest names the board each one builds on.
@@ -34,6 +38,8 @@ import { CYD_SD_CANDIDATES, generateSdPinProbeSketch } from '../../src/codegen/s
 import type { GroupRegistry } from '../../src/state/graphEvaluator'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
+import { boardPartition, findCrossBoardIssues } from '../../src/build/boardPartition'
+import { useBoardLinkKeyStore } from '../../src/state/peripherals/boardLinkKey'
 import { findBoardPinCompatibility, findDeployBlockingErrors, findPinConflicts } from '../../src/utils/validateGraph'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
@@ -274,6 +280,53 @@ fixtures['sd-pin-probe'] = { fqbn: CLASSIC, source: generateSdPinProbeSketch({ c
   const wiringTest = generateWiringDiagnosticSketch([board('esp32-generic-devkit-38pin'), out(), meter()], 'out')
   if (!wiringTest) throw new Error('wiring-test-vu: no sketch')
   fixtures['wiring-test-vu'] = { fqbn: CLASSIC, source: wiringTest }
+
+  // The same rails on a clocked chipset: each takes a clock pin, in the
+  // meter's own `addLeds` and in the wiring test's.
+  const clockedMeter = () => node('vu', 'StereoVuMeter', {
+    ...(meter().data.properties as Record<string, unknown>), chipset: 'APA102', colorOrder: 'BGR',
+    leftClockPin: 18, rightClockPin: 19,
+  })
+  const clockedNodes = [board('esp32-generic-devkit-38pin'), ...mic(), node('scanner', 'Scanner'), out(), clockedMeter()]
+  checked('vu-clocked', CLASSIC, clockedNodes, normalEdges)
+  fixtures['vu-clocked'] = { fqbn: CLASSIC, source: generateCpp(clockedNodes, normalEdges) }
+  const clockedWiringTest = generateWiringDiagnosticSketch([board('esp32-generic-devkit-38pin'), out(), clockedMeter()], 'out')
+  if (!clockedWiringTest) throw new Error('wiring-test-vu-clocked: no sketch')
+  fixtures['wiring-test-vu-clocked'] = { fqbn: CLASSIC, source: clockedWiringTest }
+}
+
+// ── Displays fed over a board link ──────────────────────────────────────────
+// A panel whose source is on another board gives way to a link-lost screen
+// while that board is not heard. The board-link fixtures build it on an OLED
+// and a parallel TFT; this is the segment module and an SPI TFT.
+{
+  const LINK_ID = '5e97a1c4'
+  useBoardLinkKeyStore.getState().createKey(LINK_ID)
+  const on2 = { boardId: 'board-2' }
+  const nodes = [
+    node('board-root', 'Board', { profileId: 'generic-esp32-s3-n16r8-44pin-dual-usbc', usePsram: true, linkId: LINK_ID }),
+    node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 1 }),
+    node('card', 'SDCard', { sdMisoPin: 13, sdMosiPin: 11, sdSckPin: 12, sdCsPin: 10 }),
+    node('amp', 'Amplifier', { model: 'MAX98357A', i2sLrc: 18, i2sBclk: 17, i2sDout: 16 }),
+    node('collection', 'PatternCollection', { patternIds: ['pattern'] }),
+    node('master', 'PatternMaster'),
+    node('board-2', 'Board', { profileId: 'esp32-generic-devkit-38pin' }),
+    node('seg', 'SegmentDisplay', { ...on2, partId: 'tm1637-4digit-display', clkPin: 25, dioPin: 26 }),
+    node('tft', 'TransportDisplay', {
+      ...on2, partId: 'st7789-tft-240x240', tftLayout: 'Now Playing', sckPin: 18, mosiPin: 23, misoPin: 19,
+      csPin: 15, dcPin: 27, resetPin: 17, backlightPin: 32,
+    }),
+  ]
+  const edges = [
+    edge('collection', 'patternset', 'master', 'patternset'), edge('master', 'frame', 'out', 'frame'),
+    edge('card', 'storage', 'master', 'storage'), edge('master', 'audio', 'amp', 'audio'),
+    edge('master', 'display', 'seg', 'display'), edge('master', 'display', 'tft', 'display'),
+  ]
+  const crossing = findCrossBoardIssues(nodes, edges)
+  if (crossing.length > 0) throw new Error(`link-waiting-displays: a wire cannot cross boards: ${JSON.stringify(crossing)}`)
+  const part = boardPartition(nodes, edges, 'board-2')
+  checked('link-waiting-displays', CLASSIC, part.nodes, part.edges)
+  fixtures['link-waiting-displays'] = { fqbn: CLASSIC, source: generateCpp(part.nodes, part.edges) }
 }
 
 // ── The Bluetooth and Internet Radio players ───────────────────────────────
@@ -394,6 +447,9 @@ const required: Record<string, string[]> = {
   'vu-normal': ['_stereoVuRender('],
   'vu-show': ['_stereoVuRender('],
   'wiring-test-vu': ['drawVuRail('],
+  'vu-clocked': ['_stereoVuRender(', '#define VU_LEFT_CLOCK_PIN_vu 18', '#define VU_RIGHT_CLOCK_PIN_vu 19'],
+  'wiring-test-vu-clocked': ['drawVuRail(', '#define VU_LEFT_CLOCK_PIN 18', '#define VU_RIGHT_CLOCK_PIN 19'],
+  'link-waiting-displays': ['_lnkBegin(', '_segAllDash(_segBuf_seg', '_tftAbsent_tft'],
   'player-bluetooth': ['_a2dp'],
   'player-radio': ['audio.connecttohost(', '_radioTaskLoop'],
   'hub75-s3': ['MatrixPanel_I2S_DMA'],

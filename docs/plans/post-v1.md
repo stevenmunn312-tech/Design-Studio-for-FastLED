@@ -43,9 +43,6 @@ and an Upload information shelf in
   Linux package on a clean machine
   ([clean-machine smoke test](../release/clean-machine-smoke-test.md#macos-and-linux)).
   Both ship unsigned and experimental until then.
-- [ ] **Compile legs never built (S).** Clocked VU rails, and a board-link
-  waiting screen on a segment module or an SPI TFT. Add them to
-  `scripts/compile-fixtures/review-gaps.ts`.
 - [ ] **fbuild faults left on arduino-cli (S).** A board fbuild cannot build has
   no `_PIO_BOARDS` entry in `backend/toolchain.py`, so `_engine_for_board`
   builds it with arduino-cli. Today that is the UNO R4 Minima (a FastLED sketch
