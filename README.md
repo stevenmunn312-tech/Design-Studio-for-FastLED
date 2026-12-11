@@ -143,6 +143,7 @@ Open the **Upload** tab for readiness, capacity, firmware actions, diagnostics, 
 
 - **Upload** — compile and flash a standalone FastLED sketch.
 - **Re-upload last sketch** — resend the current project’s last upload without regenerating it.
+- **Flash Blink** — blink the board’s built-in LED and count on the serial port, with no library, wiring or project involved, to show whether the build tools, cable, port and board work.
 - **Flash Wiring Test** — verify color order, brightness, orientation, tiles, and physical pixel order before the graph is finished.
 - **Flash Stream Receiver + Live Stream** — flash once, then send live preview frames over USB without recompiling after every edit.
 - **View Code / Export `.ino`** — inspect, modify, or build the generated sketch yourself.

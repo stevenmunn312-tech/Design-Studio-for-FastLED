@@ -11,6 +11,11 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- Flash Blink, under Diagnostics on the Upload tab. It flashes a sketch that only
+  blinks the board's built-in LED and counts on the serial port at 115200 baud,
+  using no library, no wiring and nothing from the project. It needs only a
+  board and a port, so it works with no LED output and with a graph that cannot
+  deploy, and shows whether the build tools, cable, port and board work.
 - The Performance Generator has a Palettes input. Wire a Palette Bank into it and
   Cycle steps through the bank's palettes in its order, while Mood gives calm
   sections the bank's quieter palettes and loud sections its more vivid ones. A

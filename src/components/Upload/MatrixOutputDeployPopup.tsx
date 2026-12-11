@@ -25,6 +25,7 @@ import { generateCpp } from '../../codegen/cppGenerator'
 import { generateShowSketch } from '../../codegen/showGenerator'
 import { generateStreamReceiverSketch, streamLayoutForGraph, streamReceiverCapabilityNotes } from '../../codegen/sketches/streamReceiverGenerator'
 import { generateWiringDiagnosticSketch } from '../../codegen/sketches/wiringDiagnosticGenerator'
+import { BLINK_SERIAL_BAUD, generateBlinkSketch } from '../../codegen/sketches/blinkSketch'
 import {
   analysedShows, readySongCount, buildShowPayload, buildShowPlayerForMeasurement, musicPlayerUsesDemoTrack, showPackagingIssues,
 } from '../../utils/showUpload'
@@ -575,6 +576,11 @@ export default function MatrixOutputDeployPopup({
       })
     }
   }
+  // Needs a board and a port and nothing else: no LED output, no graph, no
+  // deploy check. It is the test for when those are what is in doubt.
+  function handleFlashBlink() {
+    void runUpload(generateBlinkSketch(), undefined, { cache: false })
+  }
   function handleFlashWiringTest() {
     const sketch = generateWiringDiagnosticSketch(nodes, nodeId)
     if (sketch) void offerValidationAfter('wiring-test', runUpload(sketch, undefined, { cache: false }))
@@ -1069,6 +1075,19 @@ export default function MatrixOutputDeployPopup({
             <span>Flash focused tests before trusting the full design</span>
           </div>
           <div className={styles.deployActions}>
+          <button
+            className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
+            disabled={!uploadReady || flashLocked || streaming}
+            onClick={handleFlashBlink}
+            title={
+              !uploadReady && readinessIssues.length > 0
+                ? readinessIssues.join('\n')
+                : `Flash a sketch that only blinks the board’s built-in LED and counts on the serial port (${BLINK_SERIAL_BAUD} baud). It uses no library, no wiring and nothing from the project, so it shows whether the build tools, cable, port and board work. It replaces what the board is running until the next upload.`
+            }
+          >
+            <Icon name="sun" /> Flash Blink
+          </button>
+
           <button
             className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
             disabled={!outputNode || !uploadReady || blockingErrors.length > 0 || flashLocked}

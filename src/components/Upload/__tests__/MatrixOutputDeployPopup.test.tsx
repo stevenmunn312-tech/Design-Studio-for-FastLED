@@ -536,6 +536,36 @@ describe('MatrixOutputDeployPopup', () => {
     expect(view.queryByText(/disconnected/)).toBeNull()
   })
 
+  it('can flash the blink test with no LED output and a graph that cannot deploy', () => {
+    const runUpload = vi.fn()
+    setDisplayOnlyGraph()
+    vi.mocked(findDeployBlockingErrors).mockReturnValue(['The graph has a blocking error'])
+    useUploadStore.setState({
+      helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false, fbuildVersion: '2.4.0' },
+      installedCores: [],
+      selectedPort: 'COM7',
+      portsScanned: true,
+      ports: [{ address: 'COM7', label: 'USB Serial', protocol: 'serial', boards: [{ name: 'ESP32-S3' }] }],
+      runUpload,
+    })
+
+    const { getByRole } = render(<MatrixOutputDeployPopup />)
+
+    expect((getByRole('button', { name: 'Flash Wiring Test' }) as HTMLButtonElement).disabled).toBe(true)
+    const blinkButton = getByRole('button', { name: 'Flash Blink' }) as HTMLButtonElement
+    expect(blinkButton.disabled).toBe(false)
+
+    fireEvent.click(blinkButton)
+    expect(runUpload).toHaveBeenCalledWith(expect.stringContaining('FLS blink'), undefined, { cache: false })
+    vi.mocked(findDeployBlockingErrors).mockReturnValue([])
+  })
+
+  it('keeps the blink test off until a board can be flashed', () => {
+    useUploadStore.setState({ helper: null, selectedPort: '', ports: [] })
+    const { getByRole } = render(<MatrixOutputDeployPopup />)
+    expect((getByRole('button', { name: 'Flash Blink' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('can flash the wiring test without a frame input and without caching it as the last sketch', () => {
     const runUpload = vi.fn()
     useUploadStore.setState({
