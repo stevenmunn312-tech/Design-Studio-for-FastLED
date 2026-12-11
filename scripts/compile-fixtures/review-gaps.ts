@@ -22,6 +22,9 @@
  *   chipset, in a normal sketch and in the wiring test.
  * - `link-waiting-displays`: a segment module and an SPI TFT on a second
  *   board, fed over a board link, so each carries its link-lost screen.
+ * - `text-font-imported-*`: Text in imported fonts, on an AVR and an ESP32: a
+ *   wired Text in a 16-row font (a `uint16_t` glyph table, and `1 << 15` in
+ *   an AVR's 16-bit int) over a typed Text in an 8-row one.
  *
  * Every graph is checked by the deploy gate for its board before it is
  * written, and the manifest names the board each one builds on.
@@ -39,6 +42,8 @@ import type { GroupRegistry } from '../../src/state/graphEvaluator'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
 import { boardPartition, findCrossBoardIssues } from '../../src/build/boardPartition'
+import { TEXT_FONTS } from '../../src/nodes/shared/font'
+import { asCustomFont, customFontKey } from '../../src/nodes/shared/customFont'
 import { useBoardLinkKeyStore } from '../../src/state/peripherals/boardLinkKey'
 import { findBoardPinCompatibility, findDeployBlockingErrors, findPinConflicts } from '../../src/utils/validateGraph'
 
@@ -426,6 +431,28 @@ for (const [name, fqbn, profileId, dataPin] of [
   fixtures[name] = { fqbn, source: generateCpp(nodes, edges) }
 }
 
+// Imported fonts (customFont.ts). The wired Text's font has sixteen rows, the
+// tallest that imports: its table and columns are `uint16_t`, and the row test
+// shifts `1 << 15`. The typed Text under it bakes columns from a second font.
+const IMPORTED_TALL = { name: 'Tall', w: 5, h: 16, glyphs: Object.fromEntries(
+  Object.entries(TEXT_FONTS['5x8'].glyphs).map(([ch, rows]) => [ch, rows.flatMap((row) => [row, row])])) }
+const IMPORTED_FLIPPED = { name: 'Flipped', w: 6, h: 8, glyphs: Object.fromEntries(
+  Object.entries(TEXT_FONTS['6x8'].glyphs).map(([ch, rows]) => [ch, [...rows].reverse()])) }
+const IMPORTED_TALL_KEY = customFontKey(asCustomFont(IMPORTED_TALL)!)
+for (const [name, fqbn, profileId, dataPin] of [
+  ['text-font-imported-uno', UNO, 'arduino-uno-r3-dip', 6],
+  ['text-font-imported-esp32', CLASSIC, 'esp32-generic-devkit-38pin', 4],
+] as const) {
+  const nodes = [board(profileId),
+    node('typed', 'Text', { text: 'gy', font: 'custom', customFont: IMPORTED_FLIPPED, vAlign: 'top' }),
+    node('value', 'TextValue', { text: 'Ab1' }),
+    node('wired', 'Text', { font: 'custom', customFont: IMPORTED_TALL, scroll: 4, wrap: true }),
+    node('out', 'MatrixOutput', { form: 'matrix', width: 8, height: 16, dataPin, serpentine: true })]
+  const edges = [edge('typed', 'frame', 'wired', 'base'), edge('value', 'text', 'wired', 'text'), edge('wired', 'frame', 'out', 'frame')]
+  checked(name, fqbn, nodes, edges)
+  fixtures[name] = { fqbn, source: generateCpp(nodes, edges) }
+}
+
 // What each sketch must contain to be the test it is named for.
 const required: Record<string, string[]> = {
   'blur-strip-uno': ['blur1d('],
@@ -450,6 +477,10 @@ const required: Record<string, string[]> = {
   'vu-clocked': ['_stereoVuRender(', '#define VU_LEFT_CLOCK_PIN_vu 18', '#define VU_RIGHT_CLOCK_PIN_vu 19'],
   'wiring-test-vu-clocked': ['drawVuRail(', '#define VU_LEFT_CLOCK_PIN 18', '#define VU_RIGHT_CLOCK_PIN 19'],
   'link-waiting-displays': ['_lnkBegin(', '_segAllDash(_segBuf_seg', '_tftAbsent_tft'],
+  ...Object.fromEntries(['text-font-imported-uno', 'text-font-imported-esp32'].map((name) => [name, [
+    `static uint16_t _fontCol_${IMPORTED_TALL_KEY}(char ch, int c) {`, `uint16_t _col = _fontCol_${IMPORTED_TALL_KEY}(_ts[`,
+    'for (int _r = 0; _r < 16; _r++) if (_col & (1 << _r))', 'static const uint8_t _txt_typed_0[] = {',
+  ]])),
   'player-bluetooth': ['_a2dp'],
   'player-radio': ['audio.connecttohost(', '_radioTaskLoop'],
   'hub75-s3': ['MatrixPanel_I2S_DMA'],
