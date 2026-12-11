@@ -101,3 +101,53 @@ def test_locate_runs_only_a_file_named_arduino_cli(client, monkeypatch, tmp_path
     assert r.status_code == 200
     assert r.json()["version"] == "arduino-cli Version: 1.3.1"
     assert ran == [[str(cli), "version"]]
+
+
+def _free_space(monkeypatch, tmp_path, free_gb):
+    monkeypatch.setattr(toolchain, "_ARDUINO_CLI", "/fake/arduino-cli")
+    monkeypatch.setattr(toolchain, "_arduino_directory", lambda key: tmp_path / "Arduino15")
+    monkeypatch.setattr(toolchain, "_free_bytes", lambda path: int(free_gb * 1024 ** 3))
+
+
+def test_a_core_install_is_refused_before_any_download_when_the_disk_is_too_full(client, monkeypatch, tmp_path):
+    _free_space(monkeypatch, tmp_path, 1.2)
+    phases = _phase_recorder(monkeypatch)
+
+    r = client.post("/api/core/install", json={"core": "esp32:esp32"})
+    assert r.status_code == 200
+    assert r.text.startswith("[disk-space] Only 1.2 GB is free")
+    assert "Arduino15" in r.text and "esp32:esp32" in r.text
+    assert "not enough disk space" in r.text and "ready." not in r.text
+    assert phases == []
+
+
+def test_a_core_install_runs_when_there_is_room(client, monkeypatch, tmp_path):
+    _free_space(monkeypatch, tmp_path, 50)
+    monkeypatch.setattr(toolchain, "_ensure_arduino_fastled_lib", lambda: iter(()))
+    phases = _phase_recorder(monkeypatch)
+
+    r = client.post("/api/core/install", json={"core": "esp32:esp32"})
+    assert "[disk-space]" not in r.text and "esp32:esp32 ready." in r.text
+    assert [label for label, _args in phases][-1] == "install esp32:esp32"
+
+
+def test_a_small_core_needs_less_room_than_the_esp32(monkeypatch, tmp_path):
+    _free_space(monkeypatch, tmp_path, 1.2)
+    assert toolchain._core_install_space_shortfall("arduino:avr") is None
+    assert toolchain._core_install_space_shortfall("esp32:esp32") is not None
+
+
+def test_unknown_free_space_does_not_block_an_install(monkeypatch, tmp_path):
+    _free_space(monkeypatch, tmp_path, 0)
+    monkeypatch.setattr(toolchain, "_free_bytes", lambda path: None)
+    assert toolchain._core_install_space_shortfall("esp32:esp32") is None
+
+
+def test_a_core_update_is_refused_when_the_disk_is_too_full(client, monkeypatch, tmp_path):
+    _free_space(monkeypatch, tmp_path, 1.2)
+    monkeypatch.setattr(toolchain, "_installed_cores", lambda: [("esp32:esp32", "3.3.0", "3.3.12")])
+    phases = _phase_recorder(monkeypatch)
+
+    r = client.post("/api/core/upgrade", json={"cores": ["esp32:esp32"]})
+    assert "[disk-space]" in r.text and "Update complete" not in r.text
+    assert not any("install" in label for label, _args in phases)

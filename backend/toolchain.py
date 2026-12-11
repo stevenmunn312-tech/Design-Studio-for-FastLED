@@ -1428,6 +1428,41 @@ def _build_space_shortfall() -> str | None:
     return None
 
 
+# Free space a core install wants: its archives plus what they unpack to, with
+# margin; arduino-cli keeps the archives after it unpacks them. Archive sizes
+# are the board indexes' own and unpacked sizes were measured on a Windows
+# install (2026-12-11):
+#   esp32:esp32 3.3.12        2.0 GB archives, 6.3 GB unpacked
+#   STMicroelectronics:stm32  0.4 GB archives, 2.7 GB unpacked
+#   rp2040:rp2040             0.5 GB archives, 1.5 GB unpacked
+#   adafruit samd + nrf52     0.6 GB archives, 1.0 GB unpacked
+# The rest come to under 1 GB together and take the default (arduino:avr
+# downloads 64 MB).
+_CORE_INSTALL_FREE_BYTES = {
+    "esp32:esp32": 9 * 1024 ** 3,
+    "STMicroelectronics:stm32": 4 * 1024 ** 3,
+    "rp2040:rp2040": 3 * 1024 ** 3,
+    "arduino:avr": 1 * 1024 ** 3,
+}
+_CORE_INSTALL_DEFAULT_FREE_BYTES = 2 * 1024 ** 3
+
+
+def _core_install_space_shortfall(core: str) -> str | None:
+    """Why there is not enough free disk space to install `core`, or None.
+
+    arduino-cli downloads a core's archives into its data folder and unpacks
+    them beside them, so both must fit on that one drive."""
+    data = _arduino_directory("data") or _ARDUINO_CFG.parent
+    needed = _CORE_INSTALL_FREE_BYTES.get(core, _CORE_INSTALL_DEFAULT_FREE_BYTES)
+    free = _free_bytes(data)
+    if free is None or free >= needed:
+        return None
+    gb = 1024 ** 3
+    return (f"[disk-space] Only {free / gb:.1f} GB is free on the drive holding {data}. "
+            f"Installing {core} downloads its compiler and board tools and needs about "
+            f"{needed / gb:.0f} GB. Free some space and install again.\n")
+
+
 def _ensure_fbuild_project():
     """Idempotent scaffold, run before the first fbuild compile. A generator so
     the one-time FastLED vendor-clone streams into the caller's log.
@@ -1719,6 +1754,12 @@ def _ensure_fbuild_irremote_lib():
 
 def _arduino_user_libraries_dir() -> Path | None:
     """The CLI's configured sketchbook `libraries/`, read without starting library management."""
+    user_dir = _arduino_directory("user")
+    return user_dir / "libraries" if user_dir else None
+
+
+def _arduino_directory(key: str) -> Path | None:
+    """One of the CLI's configured directories (`user`, `data`), or None."""
     try:
         proc = subprocess.run(
             _ARDUINO_BASE + ["config", "dump", "--format", "json"],
@@ -1736,10 +1777,10 @@ def _arduino_user_libraries_dir() -> Path | None:
         directories = config.get("directories")
         if not isinstance(directories, dict):
             return None
-        user_dir = directories.get("user")
-        if not isinstance(user_dir, str) or not user_dir.strip():
+        value = directories.get(key)
+        if not isinstance(value, str) or not value.strip():
             return None
-        return Path(user_dir) / "libraries"
+        return Path(value)
     except (OSError, subprocess.SubprocessError, ValueError):
         # Unavailable config must not prevent the normal install/repair path.
         return None
@@ -2645,6 +2686,11 @@ def core_install(payload: dict = Body(...)):
     url = (payload.get("url") or "").strip() or _CORE_URLS.get(core)
 
     def stream():
+        shortfall = _core_install_space_shortfall(core)
+        if shortfall:
+            yield shortfall
+            yield f"\n*** {core} not installed: not enough disk space ***\n"
+            return
         if url:
             yield from _run_phase(
                 "register board URL",
@@ -2743,6 +2789,11 @@ def core_upgrade(payload: dict = Body(default={})):
             if core in _PINNED_CORES and version and not _is_outdated(version, latest):
                 yield f"  {core} {version} is already at or past the tested {latest}; left as it is.\n"
                 continue
+            shortfall = _core_install_space_shortfall(core)
+            if shortfall:
+                yield shortfall
+                yield f"\n*** {core} not updated: not enough disk space ***\n"
+                return
             if core in _PINNED_CORES:
                 yield from _run_phase(f"install {_core_spec(core)}", _ARDUINO_BASE + ["core", "install", _core_spec(core)])
             else:

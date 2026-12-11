@@ -948,6 +948,21 @@ describe('uploadStore — one target per board', () => {
     expect(mocks.checkBackend).not.toHaveBeenCalled()
   })
 
+  it('names a full disk when the helper refuses a core install for it', async () => {
+    const { useUploadStore } = await freshStores()
+    mocks.installCore.mockImplementation(async (_core: string, onLog: (chunk: string) => void) => {
+      onLog('[disk-space] Only 1.2 GB is free on the drive holding C:\\Arduino15.\n')
+    })
+    await useUploadStore.getState().installCore('esp32:esp32')
+    expect(useUploadStore.getState().status).toEqual({ phase: 'error', message: 'Not enough disk space — see output' })
+
+    mocks.installCore.mockImplementation(async (_core: string, onLog: (chunk: string) => void) => {
+      onLog('*** core install failed (exit 1) ***\n')
+    })
+    await useUploadStore.getState().installCore('esp32:esp32')
+    expect(useUploadStore.getState().status.message).toBe('Core install failed')
+  })
+
   it('records the board link each board was last flashed with, from project firmware only', async () => {
     const { useProjectStore, useUploadStore } = await freshStores()
     const { useUiStore } = await import('../../uiStore')

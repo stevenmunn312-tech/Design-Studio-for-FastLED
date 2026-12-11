@@ -580,4 +580,4 @@ are S, M or L. Sections run from most to least harmful.
   check (fbuild needs 5 GB); environment failures all read "Build failed".
   Fixed for fbuild (5 GB before the first build, 1 GB after); a full disk and
   a failed download now read as such. The arduino-cli engine's core install
-  has no free-space check yet.
+  and update check it too (2026-12-11): 9 GB for the ESP32 core, measured.

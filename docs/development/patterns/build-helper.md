@@ -33,6 +33,13 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   Arduino library install, or an fbuild tool download that kept breaking off), and
   `_upload_result_lines` says the sketch was not compiled instead of "didn't compile" (decided
   2026-12-08).
+- **A core install checks free space too.** `/api/core/install` and each core of
+  `/api/core/upgrade` call `_core_install_space_shortfall` before anything is downloaded or
+  registered; it measures the drive of arduino-cli's data folder (`config dump`'s `directories.data`)
+  against `_CORE_INSTALL_FREE_BYTES` (9 GB for the ESP32 core: 2.0 GB of archives, which arduino-cli
+  keeps, and 6.3 GB unpacked). The same `[disk-space]` line ends the stream, and `uploadStore`'s
+  `installCore` and `upgradeCores` name it instead of "Core install failed" or "Update complete". A
+  pinned-core bump should re-measure its entry.
 - **Closing the desktop window over a run asks first.** `toolchain.user_run_active` (any
   non-background `_BuildRun`) gates the WebView2 window's `closing` event, because WebView2 does not
   run the page's `beforeunload`; the page's own `beforeunload` (`watchHelper`) covers the Chromium

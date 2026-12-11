@@ -297,6 +297,10 @@ function failureStatus(log: string): UploadStatus {
   return { phase: 'error', message, ...(detail ? { detail } : {}) }
 }
 
+/** The helper's own refusal, before a build or a core install downloads anything. */
+const DISK_SPACE_REFUSAL = /\[disk-space\]/
+const DISK_SPACE_MESSAGE = 'Not enough disk space — see output'
+
 export function parseStatus(log: string): UploadStatus {
   // A capacity overflow is a compile failure — the helper tags it `[size-error]`
   // so we can show a specific "won't fit" message instead of the generic one
@@ -322,7 +326,7 @@ export function parseStatus(log: string): UploadStatus {
   // refuses up front when the disk is too full; the rest are what the tools
   // print when a download or a write fails part way.
   if (/\[disk-space\]|No space left on device|ENOSPC|not enough space on the disk/i.test(log)) {
-    return { phase: 'error', message: 'Not enough disk space — see output' }
+    return { phase: 'error', message: DISK_SPACE_MESSAGE }
   }
   if (/\*\*\* FAILED|\*\*\* .*failed|\[error\]|exit code: [1-9]/i.test(log)) {
     if (DOWNLOAD_FAILURE.test(log)) return { phase: 'error', message: 'Download failed — check the connection' }
@@ -1330,10 +1334,11 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     const url = allBoards().find((b) => b.core === core && b.boardUrl)?.boardUrl
     set({ busy: true, consoleOpen: true, log: get().log + `\n=== Installing ${core} ===\n`, status: { phase: 'working', message: `Installing ${core}…` } })
     try {
-      await installCore(core, (chunk) => get().appendLog(chunk), undefined, url)
+      let out = ''
+      await installCore(core, (chunk) => { out += chunk; get().appendLog(chunk) }, undefined, url)
       await get().refreshCores()
       const ok = get().installedCores.includes(core)
-      set({ status: ok ? { phase: 'done', message: `${core} installed` } : { phase: 'error', message: 'Core install failed' } })
+      set({ status: ok ? { phase: 'done', message: `${core} installed` } : { phase: 'error', message: DISK_SPACE_REFUSAL.test(out) ? DISK_SPACE_MESSAGE : 'Core install failed' } })
     } catch (err) {
       get().appendLog(`\n[error] ${err}\n`)
       set({ status: { phase: 'error', message: 'Core install failed' } })
@@ -1365,10 +1370,11 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       status: { phase: 'working', message: 'Updating…' },
     })
     try {
-      await requestCoreUpgrade(list, urls, (chunk) => get().appendLog(chunk))
+      let out = ''
+      await requestCoreUpgrade(list, urls, (chunk) => { out += chunk; get().appendLog(chunk) })
       await get().refreshCores()
       const updated = await checkCoreUpdates(urls)
-      set({ availableUpdates: updated, status: { phase: 'done', message: 'Update complete' } })
+      set({ availableUpdates: updated, status: DISK_SPACE_REFUSAL.test(out) ? { phase: 'error', message: DISK_SPACE_MESSAGE } : { phase: 'done', message: 'Update complete' } })
     } catch (err) {
       get().appendLog(`\n[error] ${err}\n`)
       set({ status: { phase: 'error', message: 'Update failed' } })
