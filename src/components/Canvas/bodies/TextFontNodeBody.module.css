@@ -1,0 +1,34 @@
+/* The glyph sheet box. Layout and buttons come from ImageNodeBody.module.css. */
+.sheet {
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  background: var(--bg-primary);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-family: var(--font-code);
+  font-size: var(--fs-caption);
+  line-height: 1.2;
+  padding: calc(var(--space-0) * 1.5) var(--space-1);
+  white-space: pre;
+}
+
+.sheet:focus {
+  outline: none;
+  border-color: var(--accent-pattern);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  color: var(--error);
+}

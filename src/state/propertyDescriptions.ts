@@ -700,7 +700,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     hAlign: 'Which part of the digits sits at X: left edge, centre or right edge. Digital modes only.',
     vAlign: 'Which part of the digits sits at Y: top, middle or bottom. Digital modes only.',
     size: 'Pixel scale of the digits, 1 to 4, as Text\'s Size: each pixel of the font is drawn this many pixels square. Every mode with digits, and the date under an analogue face.',
-    font: 'Which bitmap font draws the digits, as Text\'s Font. 3×5 packs them edge to edge, so HH:MM fits a 16-wide LED output; the larger fonts leave a column between digits and need a wider one. The preview and the board draw the same glyphs.',
+    font: 'Which bitmap font draws the digits, as Text\'s Font. 3×5 packs them edge to edge, so HH:MM fits a 16-wide LED output; the larger fonts leave a column between digits and need a wider one. Imported font draws the digits from a font you load on the node, which needs 0 to 9, the colon, full stop and dash. The preview and the board draw the same glyphs.',
   },
   MicInput: {
     gain: 'Multiplies the microphone signal before analysis; 1 is unity, raise it for a quiet room.',
@@ -1086,7 +1086,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     scrollAxis: 'Scroll sideways or up and down.',
     letterSpacing: 'Blank columns between letters, in font pixels: Size makes the gap grow with the letters.',
     size: 'Pixel scale, 1 to 4: each pixel of the font is drawn this many pixels square, so 2 turns the 3×5 font into 6×10 letters for a 32-row panel. Gaps and line spacing grow with it.',
-    font: 'Which bitmap font draws the text, named by the size of one letter in pixels. 3×5 is capitals only and fits the most on a small LED output; 4×6, 5×8 and the bold 6×8 add lower case and the full keyboard punctuation. The preview and the board draw the same glyphs.',
+    font: 'Which bitmap font draws the text, named by the size of one letter in pixels. 3×5 is capitals only and fits the most on a small LED output; 4×6, 5×8 and the bold 6×8 add lower case and the full keyboard punctuation. Imported font draws with your own: drop a BDF file on the node, or type its glyphs, up to 16×16 pixels a letter. The preview and the board draw the same glyphs.',
   },
   Line: {
     units: 'How the ends are read: 0–1, where 0 is the first pixel and 1 the last, or Pixels, which take expressions such as center_x or max_x.',

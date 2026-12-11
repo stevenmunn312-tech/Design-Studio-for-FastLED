@@ -41,7 +41,7 @@ import { HSV_HELPER_CPP } from './helpers/hsvHelperCpp'
 import { WRAP_X_HELPER_CPP } from './helpers/wrapXHelperCpp'
 import { POLINE_HELPER_CPP } from './helpers/polineHelperCpp'
 import { displayTextCppHelperBlocks } from './displays/displayTextCpp'
-import { fontCppHelper } from '../nodes/shared/fontCpp'
+import { CUSTOM_FONT_CPP_BLOCK, fontCppHelper } from '../nodes/shared/fontCpp'
 import { DEFAULT_FONT_ID, TEXT_FONT_IDS } from '../nodes/shared/font'
 import { buildXYTable } from '../state/output/xyLayout'
 import { SHAPE_COUNT_MACRO, shapeCopyCpp, shapeCountDefineCpp, shapeMapFor, shapeTableCpp, shapeTableName } from './output/shapeMapCpp'
@@ -503,6 +503,12 @@ function buildPattern(
       remaining = remaining.split(block).join('')
     }
   }
+  // An imported font's block is named by a hash of its glyphs, so it is found
+  // by shape. Patterns holding the same font share the one block.
+  remaining = remaining.replace(CUSTOM_FONT_CPP_BLOCK, (block: string, key: string) => {
+    helpers.set(`font:${key}`, block)
+    return ''
+  })
   // Shared blocks can sit between Code-node globals and setup. Remove them
   // before that capture so they cannot also be emitted as per-pattern globals.
   lines = remaining.split('\n')

@@ -19,11 +19,6 @@ and an Upload information shelf in
   SD-player generators is an open question, because a show already owns its
   LEDs: take the LEDs over while packets arrive, or act only as remote control.
   NTP in those generators has shipped.
-- [ ] **User font import for LED text (M).** Import a bitmap font (BDF, or a
-  pasted glyph sheet) as a `BitmapFont` saved with the project, validated
-  before any glyph byte reaches generated C++. Follows the built-in Font
-  select that landed on 2026-11-11. Proportional widths and kerning are a separate
-  decision: every layout helper assumes a fixed advance today.
 - [ ] **More typefaces on custom screens (M).** LVGL screens use Montserrat
   only, at even sizes 8 to 48. Extra faces, built in or imported, need an
   `lv_font_conv` step in the build helper and a flash budget per face and

@@ -96,6 +96,7 @@ export function blankDeckConfig(): PerformanceDeckConfig {
 // "master brightness" needs to pin.
 const STRUCTURAL_KEYS = new Set([
   'font',
+  'customFont',
   'image',
   'animation',
   'code',

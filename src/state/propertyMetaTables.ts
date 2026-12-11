@@ -47,7 +47,8 @@ import {
   STARFIELD_COUNT,
 } from '../nodes/simulations/limits'
 import { CLOCK_TIMER_MAX_SEC } from '../nodes/shapes/clockTimer'
-import { TEXT_FONT_IDS, TEXT_FONT_LABELS, TEXT_SIZE } from '../nodes/shared/font'
+import { TEXT_SIZE } from '../nodes/shared/font'
+import { TEXT_FONT_OPTIONS, TEXT_FONT_OPTION_LABELS } from '../nodes/shared/customFont'
 import { PATH_SHAPES } from '../nodes/shapes/customPath'
 import { RTC_YEAR_MAX, RTC_YEAR_MIN } from './peripherals/rtc'
 import { TIME_ZONE_LABELS, TIME_ZONE_OPTIONS } from './peripherals/timeZones'
@@ -355,8 +356,9 @@ const POSITION_UNITS_META: PropertyControl = { control: 'select', options: POSIT
 // Text and Clock Display: whole pixels per font pixel (font.ts textSize).
 const TEXT_SIZE_META: PropertyControl = { control: 'slider', min: TEXT_SIZE.min, max: TEXT_SIZE.max, step: 1 }
 
-// Text and Clock Display: which bitmap font draws them (font.ts TEXT_FONTS).
-const TEXT_FONT_META: PropertyControl = { control: 'select', options: TEXT_FONT_IDS, labels: TEXT_FONT_LABELS }
+// Text and Clock Display: which bitmap font draws them (font.ts TEXT_FONTS),
+// or the font imported into the node (customFont.ts).
+const TEXT_FONT_META: PropertyControl = { control: 'select', options: TEXT_FONT_OPTIONS, labels: TEXT_FONT_OPTION_LABELS }
 
 const LED_SOURCE_META: PropertyControl = { control: 'select', options: [...LED_SOURCES], labels: { match: 'Match LED output', custom: 'Custom' } }
 

@@ -9,20 +9,30 @@ import {
   DEFAULT_FONT_ID, FONT_H, FONT_W, TEXT_FONTS, fontColumnCppType, textColumns,
   type BitmapFont, type TextFontId,
 } from './font'
+import type { NodeFontId } from './customFont'
 
 /** The line a font's block opens with, which is how a sketch is known to hold it. */
-export function fontCppMarker(id: TextFontId = DEFAULT_FONT_ID): string {
+export function fontCppMarker(id: NodeFontId = DEFAULT_FONT_ID): string {
   return `// Studio ${id} font`
 }
 
 export const FONT_CPP_MARKER = fontCppMarker()
 
 /**
- * The lookup a wired Text calls. The 3x5 font keeps the bare names every
- * sketch has carried; the others are told apart by their id, which is one of
- * `TEXT_FONTS`' keys and so always a legal identifier tail.
+ * An imported font's whole block in a sketch, from its marker to the brace
+ * closing its lookup. Its id is a hash of its glyphs (`customFontKey`), so a
+ * show cannot list these blocks ahead of time the way it lists the built-in
+ * fonts', and finds them with this instead.
  */
-export function fontColCppName(id: TextFontId = DEFAULT_FONT_ID): string {
+export const CUSTOM_FONT_CPP_BLOCK = /^\/\/ Studio (u[0-9a-f]{8}) font\n(?:.*\n)*?\}$/gm
+
+/**
+ * The lookup a wired Text calls. The 3x5 font keeps the bare names every
+ * sketch has carried; the others are told apart by their id: one of
+ * `TEXT_FONTS`' keys, or an imported font's `customFontKey`, and so always a
+ * legal identifier tail.
+ */
+export function fontColCppName(id: NodeFontId = DEFAULT_FONT_ID): string {
   return id === DEFAULT_FONT_ID ? '_fontCol' : `_fontCol_${id}`
 }
 
@@ -34,8 +44,11 @@ function glyphColumns(ch: string, font: BitmapFont): number[] {
   return textColumns(ch, font, 0)
 }
 
-export function fontCppHelper(id: TextFontId = DEFAULT_FONT_ID): string {
-  const font = TEXT_FONTS[id]
+/**
+ * `font` is the table `id` names: a built-in id finds its own, and an
+ * imported font passes the one `nodeTextFont` returned with its key.
+ */
+export function fontCppHelper(id: NodeFontId = DEFAULT_FONT_ID, font: BitmapFont = TEXT_FONTS[id as TextFontId]): string {
   const drawn = Object.keys(font.glyphs).filter((ch) => ch.length === 1 && ch !== ' ')
   const type = fontColumnCppType(font)
   const table = (chars: string[]) => chars.map((ch) => `{${glyphColumns(ch, font).join(',')}}`).join(',')

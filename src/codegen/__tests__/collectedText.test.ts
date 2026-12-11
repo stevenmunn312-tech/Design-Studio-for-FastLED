@@ -5,6 +5,8 @@ import { buildGraphDiagnostics, findDeployBlockingErrors, findSdVideoErrors } fr
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
 import type { StudioNode, StudioEdge } from '../../state/graphStore'
 import type { GroupRegistry } from '../../state/graphEvaluator'
+import { TEXT_FONTS } from '../../nodes/shared/font'
+import { asCustomFont, customFontKey } from '../../nodes/shared/customFont'
 
 function node(id: string, type: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === type)
@@ -59,6 +61,31 @@ describe('collected pattern dependencies', () => {
     const only = buildPatternRenderers(['a', 'b'], groups).helpers.join('\n')
     expect(only).toContain('static uint8_t _fontCol_5x8(')
     expect(only).not.toMatch(/_fontCol\(|_fontChars/)
+  })
+
+  it('lifts an imported font once for the patterns that share its glyphs', () => {
+    const customFont = { name: 'Flipped', w: 5, h: 8, glyphs: Object.fromEntries(
+      Object.entries(TEXT_FONTS['5x8'].glyphs).map(([ch, rows]) => [ch, [...rows].reverse()])) }
+    const other = { ...customFont, glyphs: { ...customFont.glyphs, A: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    const key = customFontKey(asCustomFont(customFont)!), otherKey = customFontKey(asCustomFont(other)!)
+    const imported = (font: unknown) => ({
+      nodes: [node('number', 'FormatNumber', { value: 42 }), node('text', 'Text', { font: 'custom', customFont: font }), node('output', 'GroupOutput')],
+      edges: [edge('number', 'text', 'text', 'text'), frame('text', 'output')],
+    })
+    const groups = { a: imported(customFont), b: imported({ ...customFont, name: 'Renamed' }), c: imported(other), d: textGroup } as GroupRegistry
+    const ids = ['a', 'b', 'c', 'd']
+    const collection = [node('pc', 'PatternCollection', { patternIds: ids }), ...nodes.slice(1)]
+    const renderers = buildPatternRenderers(ids, groups)
+    for (const cpp of [generateShowSketch(collection, edges, groups), generatePlayerSketch({}, renderers, { genericPlayer: true })]) {
+      for (const fontKey of [key, otherKey]) {
+        expect(cpp.match(new RegExp(`^// Studio ${fontKey} font$`, 'gm')), fontKey).toHaveLength(1)
+        expect(cpp.match(new RegExp(`^static const uint8_t _fontCols_${fontKey}\\[`, 'gm')), fontKey).toHaveLength(1)
+        expect(cpp.match(new RegExp(`^static uint8_t _fontCol_${fontKey}\\(`, 'gm')), fontKey).toHaveLength(1)
+      }
+      expect(cpp.match(new RegExp(`_fontCol_${key}\\(_ts\\[`, 'g'))).toHaveLength(2)
+      expect(cpp.match(/^static uint8_t _fontCol\(/gm)).toHaveLength(1)
+      expect(cpp).not.toMatch(/Flipped|Renamed/)
+    }
   })
 
   it('does not capture a shared font twice when it follows Code-node globals', () => {

@@ -145,6 +145,16 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   unlicensed collection and are not copied. Fixed OLED and TFT layouts use only the 5x8
   `DISPLAY_FONT` (`src/state/displays/displayFont.ts`); their row pitches and `*_FONT_W`/`*_FONT_H`
   constants assume it.
+- **Imported fonts.** Font `custom` draws from the node's own `customFont` property
+  (`src/nodes/shared/customFont.ts`). Preview and generator both resolve a node's font through
+  `nodeTextFont(props)`, never `props.font` or `props.customFont` directly: it returns only what
+  `asCustomFont` rebuilt (printable-ASCII keys, integer rows inside the cell, at most 16x16) and
+  falls back to 3x5 on both sides. The name is never emitted, and the C++ id is `customFontKey`, a
+  hash of the glyphs, so equal fonts share one table. A show cannot list those blocks in
+  `SHARED_HELPER_BLOCKS`; it lifts them with `CUSTOM_FONT_CPP_BLOCK`. The 16-row cap keeps a column
+  in `uint16_t` and `1 << row` inside AVR's 16-bit `int`. Importers (`fontImport.ts`: BDF and the
+  glyph sheet) must return through `asCustomFont`. Every glyph takes one fixed cell; proportional
+  advance is still undecided.
 - **Resampled LED outputs share one tap rule with the preview.** Half-resolution render scale
   (`renderScale.ts`, `renderScaleCpp.ts`) and positioned strings (`stringPositions.ts`) take source
   pixels and weights from `upscaleTap` and `positionTap`; `routeFrame` and the C++ both use them, so

@@ -3,8 +3,9 @@ import { evaluateGraphFull } from '../../../state/graphEvaluator'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { NODE_LIBRARY, isPropertyEnabled, libraryDefaults, propertyMeta } from '../../../state/nodeLibrary'
 import {
-  DEFAULT_FONT_ID, TEXT_FONTS, TEXT_FONT_IDS, TEXT_LINE_GAP, textBlockLayout, textColumns, type TextFontId,
+  DEFAULT_FONT_ID, TEXT_FONTS, TEXT_FONT_IDS, TEXT_LINE_GAP, textBlockLayout, textColumns, type BitmapFont, type TextFontId,
 } from '../../shared/font'
+import { asCustomFont, customFontKey, type NodeFontId } from '../../shared/customFont'
 import { fontColCppName } from '../../shared/fontCpp'
 import { compileCppSnippet } from '../../../test-utils/cppSnippet'
 import type { Frame } from '../../../state/palettes/ledColor'
@@ -52,7 +53,7 @@ const sketch = (nodes: StudioNode[], edges: StudioEdge[] = [], target = nodes.at
  * `__out`, a wired string's source `__text`, and the font's lookup the same
  * table the generator wrote it from.
  */
-function sketchFrame(nodes: StudioNode[], edges: StudioEdge[], marker: string, W: number, H: number, fontId: TextFontId, value = ''): number[][] {
+function sketchFrame(nodes: StudioNode[], edges: StudioEdge[], marker: string, W: number, H: number, fontId: NodeFontId, value = '', font: BitmapFont = TEXT_FONTS[fontId as TextFontId]): number[][] {
   const cpp = generateCpp(
     [...nodes, node('out', 'MatrixOutput', { form: 'matrix', width: W, height: H })],
     [...edges, edge('o', 't', 'frame', 'out', 'frame')], {}, { deferPruning: true },
@@ -82,7 +83,7 @@ function sketchFrame(nodes: StudioNode[], edges: StudioEdge[], marker: string, W
     }
     return out
   })
-  const fontCol = (ch: string, c: number) => textColumns(ch, TEXT_FONTS[fontId], 0)[c] ?? 0
+  const fontCol = (ch: string, c: number) => textColumns(ch, font, 0)[c] ?? 0
   const step = compileCppSnippet(block, ['WIDTH', 'HEIGHT', '__out', '__text', '__idiv', '__fontCol', 't'], [])
   const out = new Array(W * H).fill(0)
   step(0, { WIDTH: W, HEIGHT: H, __out: out as never, __text: value as never, __idiv: ((a: number, b: number) => Math.trunc(a / b)) as never, __fontCol: fontCol as never, t: 0 })
@@ -93,7 +94,7 @@ describe('Text and Clock Display font', () => {
   it('offers the fonts as a select that defaults to 3x5', () => {
     for (const type of ['Text', 'ClockDisplay']) {
       expect(libraryDefaults(type).font).toBe('3x5')
-      expect(propertyMeta(type, 'font')).toMatchObject({ control: 'select', options: ['3x5', '4x6', '5x8', '6x8'] })
+      expect(propertyMeta(type, 'font')).toMatchObject({ control: 'select', options: ['3x5', '4x6', '5x8', '6x8', 'custom'] })
     }
     expect(isPropertyEnabled('ClockDisplay', 'font', { displayMode: 'Analog' })).toBe(false)
     for (const displayMode of ['Digital HH:MM', 'Analog + Date', 'Timer']) {
@@ -211,6 +212,104 @@ describe('Text and Clock Display font', () => {
     expect(cpp).toContain(`(${2 * step}) * 0.5f`)
     expect(cpp).toContain(`_clkText(_clkSub_t, _clkSx1_t, _clkSy_t + ${layout.lineStep}, `)
     expect(cpp).not.toMatch(/Studio \dx\d font|_fontCol/)
+  })
+
+  describe('imported font', () => {
+    // Two fonts no built-in table matches: the bold 6x8 upside down, and the
+    // 5x8 with every row doubled, whose sixteen rows need a 16-bit column.
+    const flipped = { name: 'Flipped', w: 6, h: 8, glyphs: Object.fromEntries(
+      Object.entries(TEXT_FONTS['6x8'].glyphs).map(([ch, rows]) => [ch, [...rows].reverse()])) }
+    const tall = { name: 'Tall', w: 5, h: 16, glyphs: Object.fromEntries(
+      Object.entries(TEXT_FONTS['5x8'].glyphs).map(([ch, rows]) => [ch, rows.flatMap((row) => [row, row])])) }
+    const capitals = { name: 'Caps', w: 5, h: 8, glyphs: Object.fromEntries(
+      Object.entries(TEXT_FONTS['5x8'].glyphs).filter(([ch]) => !/[a-z]/.test(ch))) }
+
+    it.each([['flipped', flipped, 1], ['flipped', flipped, 3], ['tall', tall, 1], ['tall', tall, 2], ['capitals', capitals, 1]] as const)(
+      'draws the same pixels in the preview and the sketch: %s at size %i', (_name, customFont, size) => {
+        const resolved = asCustomFont(customFont)!
+        const key = customFontKey(resolved)
+        const cases: [Record<string, unknown>, number, number][] = [
+          [{ text: 'Hey, Jo!' }, 96, 48],
+          [{ text: 'gjpqy\n{0}~', hAlign: 'left', vAlign: 'bottom' }, 64, 72],
+          [{ text: 'Ab', wrap: true, x: 0.9, y: 0.1 }, 24, 16],
+        ]
+        for (const [props, W, H] of cases) {
+          const all = { ...props, font: 'custom', customFont, size }
+          const marker = `Text "${String(props.text).replace(/\n/g, '?')}"`
+          const frame = lit(text(all, W, H))
+          expect(sketchFrame([node('t', 'Text', all)], [], marker, W, H, key, '', resolved), `${marker} ${W}x${H}`).toEqual(frame)
+          expect(frame.flat().some(Boolean)).toBe(true)
+        }
+        for (const wrap of [false, true]) {
+          const props = { font: 'custom', customFont, size, wrap, x: 0.4, letterSpacing: 2 }
+          expect(sketchFrame([node('v', 'TextValue', { text: 'Gy1:' }), node('t', 'Text', props)], [edge('e', 'v', 'text', 't', 'text')], 'Text (wired)', 80, 40, key, 'Gy1:', resolved), `wired ${wrap}`)
+            .toEqual(lit(wired('Gy1:', props, 80, 40)))
+        }
+      })
+
+    it('draws the imported glyphs, not a built-in font\'s', () => {
+      const at = (props: Record<string, unknown>) => lit(text({ text: 'Ag', units: 'pixels', x: 0, y: 0, hAlign: 'left', vAlign: 'top', ...props }, 16, 10))
+      const drawn = at({ font: 'custom', customFont: flipped })
+      expect(drawn).toEqual([...at({ font: '6x8' }).slice(0, 8)].reverse().concat(at({ font: '6x8' }).slice(8)))
+      expect(drawn).not.toEqual(at({ font: '6x8' }))
+      // Font back on a built-in ignores the glyphs still on the node.
+      expect(at({ font: '6x8', customFont: flipped })).toEqual(at({ font: '6x8' }))
+      // No lower case in the font: typed lower case draws its capitals.
+      expect(at({ font: 'custom', customFont: capitals, text: 'ag' })).toEqual(at({ font: '5x8', text: 'AG' }))
+    })
+
+    it('emits one table per imported font for wired Texts, named by its glyphs', () => {
+      const key = customFontKey(asCustomFont(tall)!)
+      const source = node('v', 'TextValue', { text: 'abc' })
+      const a = node('a', 'Text', { font: 'custom', customFont: tall })
+      const b = node('t', 'Text', { font: 'custom', customFont: { ...tall, name: 'Same glyphs' } })
+      const cpp = sketch([source, a, b], [edge('1', 'v', 'text', 'a', 'text'), edge('2', 'v', 'text', 't', 'text'), edge('3', 'a', 'frame', 't', 'base')])
+      expect(cpp.match(new RegExp(`^// Studio ${key} font$`, 'gm'))).toHaveLength(1)
+      expect(cpp.match(new RegExp(`^static uint16_t _fontCol_${key}\\(`, 'gm'))).toHaveLength(1)
+      expect(cpp.match(new RegExp(`uint16_t _col = _fontCol_${key}\\(_ts\\[_ci / 6\\], _gc\\);`, 'g'))).toHaveLength(2)
+      expect(cpp).toContain('for (int _r = 0; _r < 16; _r++) if (_col & (1 << _r))')
+      expect(cpp).not.toMatch(/Studio \dx\d font|_fontCol\(|Tall|Same glyphs/)
+      // Typed text bakes its columns and carries no table at all.
+      const typed = sketch([node('t', 'Text', { text: 'Hi', font: 'custom', customFont: tall })])
+      expect(typed).toContain(`static const uint16_t _txt_t_0[] = {${textColumns('Hi', asCustomFont(tall)!, 1).join(',')}};`)
+      expect(typed).not.toMatch(/_fontCol|Studio \w+ font/)
+    })
+
+    it('generates the default-font sketch when the imported font is missing or not valid', () => {
+      const graphs: [string, (props: Record<string, unknown>) => string][] = [
+        ['typed', (props) => sketch([node('t', 'Text', { text: 'Hello', ...props })])],
+        ['wired', (props) => sketch([node('v', 'TextValue', { text: 'abc' }), node('t', 'Text', props)], [edge('e', 'v', 'text', 't', 'text')])],
+        ['clock', (props) => sketch([node('t', 'ClockDisplay', { displayMode: 'Digital 12H', ...props })])],
+      ]
+      const hostile = [
+        undefined, 'x', { ...tall, w: 99 }, { ...tall, h: 15 },
+        { ...tall, glyphs: { ...tall.glyphs, A: ['0}; system("x"); //'] } },
+        { ...tall, glyphs: { ...tall.glyphs, '");system("x");//': tall.glyphs.A } },
+        { ...tall, glyphs: { ...tall.glyphs, A: tall.glyphs.A.map(() => 1e9) } },
+      ]
+      for (const [name, cpp] of graphs) {
+        const before = cpp({ font: '3x5' })
+        for (const customFont of hostile) expect(cpp({ font: 'custom', customFont }), name).toBe(before)
+        expect(cpp({ font: 'custom', customFont: tall }), name).not.toBe(before)
+      }
+    })
+
+    it('draws the clock in an imported font, as the sketch does', () => {
+      const resolved = asCustomFont(flipped)!
+      const props = { displayMode: 'Digital HH:MM:SS', font: 'custom', customFont: flipped }
+      const frame = lit(clock({ ...props, units: 'pixels', x: 0, y: 0, hAlign: 'left', vAlign: 'top' }, 48, 20))
+      const layout = textBlockLayout('--:--\n--', resolved, 1, TEXT_LINE_GAP, 1)
+      const expected = Array.from({ length: 20 }, () => new Array(48).fill(0))
+      layout.lines.forEach((line, i) => line.cols.forEach((col, x) => {
+        for (let r = 0; r < resolved.h; r++) if ((col >> r) & 1) expected[i * layout.lineStep + r][x] = 1
+      }))
+      expect(frame).toEqual(expected)
+      const cpp = sketch([node('t', 'ClockDisplay', props)])
+      const glyphs = [...'0123456789:.-AMP'].map((ch) => `{${textColumns(ch, resolved, 0).join(',')}}`).join(', ')
+      expect(cpp).toContain(`static const uint8_t _clkGlyphs_t[][6] = {${glyphs}};`)
+      expect(cpp).toContain('for (int _c = 0; _c < 6; _c++) { int _x = _sx + _i * 7 + _c;')
+      expect(cpp).not.toMatch(/Studio \w+ font|_fontCol/)
+    })
   })
 
   it('scales the clock digits and their gap together', () => {

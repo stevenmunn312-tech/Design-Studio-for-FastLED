@@ -53,6 +53,7 @@ const BLOCKED_KEYS = new Set([
   'clampInputs',
   'colorOrder',
   'correction',
+  'customFont',
   'customXYMap',
   'dataPin',
   'dataRateMhz',

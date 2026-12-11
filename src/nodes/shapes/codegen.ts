@@ -5,12 +5,11 @@ import {
   textColumns,
   TEXT_SIZE,
   textSize,
-  textFont,
-  textFontId,
   fontColumnCppType,
   textScrollPeriodCpp,
   textWrapSpanCpp,
 } from '../shared/font'
+import { nodeTextFont } from '../shared/customFont'
 import { asAnimatedImage, asImage } from '../shared/image'
 import { hexToRgb } from '../../state/palettes/polinePalette'
 import { rateCpp, SPEED_MAX } from '../shared/speedRange'
@@ -435,10 +434,10 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     const size = textSize(p.size ?? TEXT_SIZE.default)
     const fontColumn = (ci: string) => (size > 1 ? `${ci} / ${size}` : ci)
     const rowBit = size > 1 ? `(_r / ${size})` : '_r'
-    // Font is one of a closed set of ids (font.ts textFontId), never the
-    // saved string itself, because the id below is written into identifiers.
-    const fontId = textFontId(p.font)
-    const font = textFont(fontId)
+    // The id is one of a closed set, or the hash that names an imported font
+    // (customFont.ts nodeTextFont), never the saved string itself, because it
+    // is written into identifiers below.
+    const { id: fontId, font } = nodeTextFont(p)
     // A column holds a bit per font row, so its type follows the font's height.
     const colType = fontColumnCppType(font)
     const textUp = incoming.get(`${node.id}:text`)
@@ -447,7 +446,7 @@ export const SHAPES_EMITTERS: NodeEmitters = {
       // table (one copy per sketch and font), one line, like the evaluator's
       // wired path. A font no wired Text uses is never emitted.
       const marker = fontCppMarker(fontId)
-      if (!globalLines.some((line) => line.startsWith(marker))) globalLines.push(fontCppHelper(fontId))
+      if (!globalLines.some((line) => line.startsWith(marker))) globalLines.push(fontCppHelper(fontId, font))
       const stride = font.w + letterSpacing
       const lineH = font.h * size
       const colorE = channelColor('color', 0, 255, 255)
@@ -576,7 +575,7 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     // glyph lookup — generated from the node's font in nodes/shared/font.ts
     // rather than hand-transcribed, so preview and firmware cannot drift.
     // Only the clock's own characters are carried, never the whole font.
-    const font = textFont(p.font)
+    const { font } = nodeTextFont(p)
     const colType = fontColumnCppType(font)
     ln(`    static const char _clkChars_${id}[] = "${CLOCK_GLYPH_CHARS}";`)
     ln(`    static const ${colType} _clkGlyphs_${id}[][${font.w}] = {${

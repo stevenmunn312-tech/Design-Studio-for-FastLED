@@ -84,6 +84,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
       'X and Y place it, with the alignment choosing which part of the text sits there. Units reads them as 0 to 1, from just off one edge to just off the other, or as pixels, 0 the first and max_x the last. Scroll moves it in pixels per second along either axis, and Wrap repeats it across the opposite edge so a scrolling line never leaves a gap.',
       'A new line in the typed text starts a second row. Wired text is drawn at run time in the same font. Base draws the text over another frame; unwired, the background is black.',
       'Font picks the letters, each named by the size of one letter in pixels. 3×5 is the smallest and draws everything in capitals. 4×6, 5×8 and the bold 6×8 have lower case and the full keyboard punctuation, and need a taller LED output: 6 or 8 rows a line. The preview and the board draw the same glyphs.',
+      'Imported font draws with a font of your own. Drop a BDF bitmap font on the node, or choose Type or paste glyphs and draw each letter as rows of # for a lit pixel and . for a dark one, under a line holding the character. Edit glyphs reopens the font so one letter can be redrawn. A font is up to 16×16 pixels a letter and printable ASCII, and every letter takes the same cell, so a proportional font is spaced by its widest letter. A font with no lower case draws typed lower case as capitals. The font is saved on the node and travels with the project.',
       'Size 2 to 4 draws each font pixel as a square that many pixels across, gaps included, so larger panels such as a 32 by 32 or 64 by 32 HUB75 get readable letters.',
     ],
     inputs: {
@@ -109,7 +110,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
     overview: [
       'Clock Display draws the time on the LEDs: digital in several formats, an analogue face, or either with the date. Its Stopwatch and Timer faces draw the seconds from a Timer node instead, so they need no clock at all.',
       'Wire Clock’s DateTime into it for the clock modes. It shows dashes until the clock is valid, synced and not stale, so a build never shows a believable wrong time.',
-      'X and Y place it, 0 to 1 across the matrix or, with Units set to Pixels, on a pixel. Font picks the digits from the same bitmap fonts as Text: 3×5 packs them edge to edge so HH:MM fits 16 pixels, and the larger fonts leave a column between them. Size scales the digits from 1 to 4, as on Text. Base draws the clock over another frame.',
+      'X and Y place it, 0 to 1 across the matrix or, with Units set to Pixels, on a pixel. Font picks the digits from the same bitmap fonts as Text: 3×5 packs them edge to edge so HH:MM fits 16 pixels, and the larger fonts leave a column between them. An imported font works here too, if it has the digits, colon, full stop and dash. Size scales the digits from 1 to 4, as on Text. Base draws the clock over another frame.',
     ],
     inputs: {
       dateTime: 'The time from Clock’s DateTime output.',

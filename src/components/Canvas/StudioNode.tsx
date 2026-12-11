@@ -12,6 +12,7 @@ import { NODE_LIBRARY, NODE_DESCRIPTIONS, CATEGORY_ACCENT_VAR, portColor, portsC
 import { isPinnableProperty } from '../../state/player/performanceDeck'
 import { useUploadStore, boardGpioInfo } from '../../state/upload/uploadStore'
 import { evaluateScalarExpression, SCALAR_EXPRESSION_HELP } from '../../nodes/shared/scalarExpression'
+import { CUSTOM_FONT_ID } from '../../nodes/shared/customFont'
 import { nodeFormulaError, scalarFormulaError } from '../../nodes/shared/formulaLang'
 import { signalScopeSamples } from '../../nodes/signal/scope'
 import { formatScheduleTime, parseScheduleTime } from '../../nodes/signal/schedule'
@@ -131,6 +132,7 @@ const TransitionPickerBody = lazy(() => import('./bodies/TransitionPickerBody').
 const CustomPaletteEditorBody = lazy(() => import('./bodies/PaletteEditorBody').then((m) => ({ default: m.CustomPaletteEditorBody })))
 const PolineEditorBody = lazy(() => import('./bodies/PaletteEditorBody').then((m) => ({ default: m.PolineEditorBody })))
 const ImageNodeBody = lazy(() => import('./bodies/ImageNodeBody'))
+const TextFontNodeBody = lazy(() => import('./bodies/TextFontNodeBody'))
 const SdVideoNodeBody = lazy(() => import('./bodies/SdVideoNodeBody'))
 const BoardNodeBody = lazy(() => import('./bodies/BoardNodeBody'))
 const Wireframe3DNodeBody = lazy(() => import('./bodies/Wireframe3DNodeBody'))
@@ -1359,7 +1361,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   )
 
   // Inline property editors (Blender-style). A node with `r/g/b` shows one
-  // colour swatch; `font` (an object) is left to the Inspector.
+  // colour swatch; an imported font (`customFont`, an object) has its own body.
   const props = useMemo(() => {
     // Layer the saved properties over the library defaults, so a property
     // added to the library after this node was saved still gets an editor
@@ -2017,6 +2019,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
           {d.nodeType === 'MusicLibrary' && <MusicLibraryNodeBody />}
           {d.nodeType === 'PerformanceGenerator' && <PerformanceGeneratorBody nodeId={id} />}
           {d.nodeType === 'Image' && <ImageNodeBody nodeId={id} />}
+          {(d.nodeType === 'Text' || d.nodeType === 'ClockDisplay') && props.font === CUSTOM_FONT_ID && <TextFontNodeBody nodeId={id} />}
           {d.nodeType === 'SDVideo' && <SdVideoNodeBody nodeId={id} />}
           {d.nodeType === 'Board' && <BoardNodeBody nodeId={id} />}
           {d.nodeType === 'Wireframe3D' && props.model === 'custom' && <Wireframe3DNodeBody nodeId={id} />}

@@ -94,6 +94,15 @@ describe('editableProperties', () => {
     expect(isPropertyEnabled('PatternSlideshow', 'beatTransitions', timed, wired('beat', 'audio'))).toBe(false)
   })
 
+  it('gives Text and Clock Display a Font row, and keeps imported glyphs out of the rows', () => {
+    for (const type of ['Text', 'ClockDisplay']) {
+      const props = { ...libraryDefaults(type), font: 'custom', customFont: { name: 'x', w: 1, h: 1, glyphs: { A: [1] } } }
+      const keys = editableProperties(type, props).map(([key]) => key)
+      expect(keys, type).toContain('font')
+      expect(keys, type).not.toContain('customFont')
+    }
+  })
+
   it('draws the slideshow\'s shared timing rows in the Music Player\'s order', () => {
     const order = (nodeType: string) => editableProperties(nodeType, libraryDefaults(nodeType)).map(([key]) => key)
     const shared = ['beatTransitions', 'minTime', 'maxTime', 'transitionSec', 'energyPacing', 'dwellsAndBursts']

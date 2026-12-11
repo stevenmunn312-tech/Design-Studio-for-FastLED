@@ -11,6 +11,12 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- Text and Clock Display can draw in your own bitmap font. Set Font to Imported
+  font, then drop a BDF file on the node, or type or paste the glyphs as rows of
+  `#` and `.`; Edit glyphs reopens them to redraw a letter. A font is up to
+  16×16 pixels and printable ASCII, every letter takes the same cell, and it is
+  saved on the node, so it travels with the project and a shared pattern. The
+  preview and the board draw the same glyphs.
 - Flash Blink, under Diagnostics on the Upload tab. It flashes a sketch that only
   blinks the board's built-in LED and counts on the serial port at 115200 baud,
   using no library, no wiring and nothing from the project. It needs only a
