@@ -166,6 +166,13 @@ describe('BDF import', () => {
     expect(asCustomFont(font)).not.toBeNull()
   })
 
+  it('crops the blank margin a fixed-cell font draws into every glyph', () => {
+    // X's fixed fonts give each glyph the whole cell, blank rows and columns included.
+    const fixedCell = BDF.replace('BBX 3 3 1 0\nBITMAP\n40\nA0\nE0', 'BBX 6 7 0 -2\nBITMAP\n00\n00\n20\n50\n70\n00\n00')
+    expect(parseBdfFont(fixedCell, 'demo').font).toEqual(parseBdfFont(BDF, 'demo').font)
+    expect(() => parseBdfFont(BDF.replace('BBX 3 3 1 0', 'BBX 20 3 1 0'))).not.toThrow()
+  })
+
   it('names the font from the file when it has no family, and warns of a proportional one', () => {
     const proportional = BDF.replace(/^FAMILY_NAME.*\n/m, '').replace('ENCODING 65\nDWIDTH 6 0', 'ENCODING 65\nDWIDTH 4 0')
     const { font, warnings } = parseBdfFont(proportional.replace(/\n/g, '\r\n'), 'tom-thumb')
@@ -176,7 +183,7 @@ describe('BDF import', () => {
   it('refuses what it cannot import, in words a user can act on', () => {
     expect(() => parseBdfFont('<svg/>')).toThrow('Not a BDF font file')
     expect(() => parseBdfFont('STARTFONT 2.1\nENDFONT')).toThrow('no printable ASCII glyphs')
-    expect(() => parseBdfFont(BDF.replace('BBX 3 3 1 0', 'BBX 20 3 1 0'))).toThrow('21×5 pixels; the largest that imports is 16×16')
+    expect(() => parseBdfFont(BDF.replace('BBX 3 3 1 0\nBITMAP\n40', 'BBX 20 3 1 0\nBITMAP\n00001'))).toThrow('21×5 pixels; the largest that imports is 16×16')
     expect(() => parseBdfFont(BDF.replace('A0\nE0\nENDCHAR', 'A0\nENDCHAR'))).toThrow('glyph 65 has 2 rows, not 3')
     expect(() => parseBdfFont(BDF.replace('40\nA0', '4G\nA0'))).toThrow('not hex')
     expect(() => parseBdfFont(BDF.replace('BBX 3 3 1 0', 'BBX 3 x 1 0'))).toThrow('bad BBX')

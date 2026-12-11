@@ -49,10 +49,11 @@ interface BdfGlyph {
 }
 
 /**
- * A BDF font. The cell is the smallest box holding the ink of every kept
- * glyph, each placed by its own offsets, so baselines and descenders line up.
- * Blank margins the file's own cell carries are dropped: Text adds its own
- * letter spacing and line gap.
+ * A BDF font. The cell is the smallest box holding the lit pixels of every
+ * kept glyph, each placed by its own offsets, so baselines and descenders
+ * line up. Blank margins are dropped, whether the file leaves them outside
+ * a glyph's bounding box or draws them into it: Text adds its own letter
+ * spacing and line gap.
  */
 export function parseBdfFont(text: string, fallbackName = ''): FontImportResult {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
@@ -90,29 +91,38 @@ export function parseBdfFont(text: string, fallbackName = ''): FontImportResult 
   }
   if (glyphs.length === 0) throw new Error('The BDF file has no printable ASCII glyphs')
 
-  const inked = glyphs.filter((glyph) => glyph.w > 0 && glyph.h > 0)
-  if (inked.length === 0) throw new Error('The BDF file has no drawn glyphs')
-  const left = Math.min(...inked.map((glyph) => glyph.x))
-  const right = Math.max(...inked.map((glyph) => glyph.x + glyph.w))
-  const bottom = Math.min(...inked.map((glyph) => glyph.y))
-  const top = Math.max(...inked.map((glyph) => glyph.y + glyph.h))
-  const w = right - left, h = top - bottom
-  if (w > maxW || h > maxH) throw new Error(`The font's letters are ${w}×${h} pixels; the largest that imports is ${LIMIT_TEXT}`)
-
-  const out: Record<string, number[]> = {}
-  for (const glyph of glyphs) {
-    const rows = new Array<number>(h).fill(0)
+  // Every lit pixel in the font's own coordinates: x from the origin, y up
+  // from the baseline. The cell is the box around all of them, so the blank
+  // margin a file draws into each glyph (X's fixed fonts fill their whole
+  // cell) is cropped along with the one its bounding boxes leave.
+  const ink = glyphs.map((glyph) => {
+    const pixels: [number, number][] = []
     for (let r = 0; r < glyph.h; r++) {
-      const y = top - (glyph.y + glyph.h) + r
       const hex = glyph.rows[r]
       for (let c = 0; c < glyph.w; c++) {
         const digit = Number.parseInt(hex[c >> 2] ?? '0', 16)
-        if (digit & (8 >> (c & 3))) rows[y] |= 1 << (w - 1 - (glyph.x - left + c))
+        if (digit & (8 >> (c & 3))) pixels.push([glyph.x + c, glyph.y + glyph.h - 1 - r])
       }
     }
+    return pixels
+  })
+  const all = ink.flat()
+  if (all.length === 0) throw new Error('The BDF file has no drawn glyphs')
+  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity
+  for (const [x, y] of all) {
+    left = Math.min(left, x); right = Math.max(right, x)
+    bottom = Math.min(bottom, y); top = Math.max(top, y)
+  }
+  const w = right - left + 1, h = top - bottom + 1
+  if (w > maxW || h > maxH) throw new Error(`The font's letters are ${w}×${h} pixels; the largest that imports is ${LIMIT_TEXT}`)
+
+  const out: Record<string, number[]> = {}
+  glyphs.forEach((glyph, index) => {
+    const rows = new Array<number>(h).fill(0)
+    for (const [x, y] of ink[index]) rows[top - y] |= 1 << (w - 1 - (x - left))
     // A later glyph with the same code replaces an earlier one, as in X.
     out[String.fromCharCode(glyph.code)] = rows
-  }
+  })
   const warnings: string[] = []
   const advances = new Set(glyphs.map((glyph) => glyph.advance).filter((advance) => advance !== null))
   if (advances.size > 1) warnings.push(`proportional font: every letter takes the widest letter's ${w}-pixel cell`)
