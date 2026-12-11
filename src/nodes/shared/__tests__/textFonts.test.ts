@@ -119,16 +119,17 @@ describe('the wired-text font lookup', () => {
   it('keeps the 3x5 block as every sketch has carried it', () => {
     const cpp = fontCppHelper()
     expect(fontCppHelper(DEFAULT_FONT_ID)).toBe(cpp)
-    // Written out in full, as captured before the other fonts existed: this
-    // block is in sketches already on boards, and must not move by a byte.
+    // Written out in full so a change to it is a decision. It moved once, on
+    // 2026-12-11: the tables went to PROGMEM, which on an AVR takes them out
+    // of RAM. The data and the names are as captured before the other fonts.
     expect(cpp.split('\n')).toEqual([
       '// Studio 3x5 font',
-      'static const uint8_t _fontChars[55] = {48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,33,46,45,63,58,47,39,44,40,41,38,43,95,42,61,34,59,35,37};',
-      'static const uint8_t _fontCols[55][3] = {{31,17,31},{18,31,16},{29,21,23},{21,21,31},{7,4,31},{23,21,29},{31,21,29},{1,29,3},{31,21,31},{23,21,31},{31,5,31},{31,21,10},{14,17,17},{31,17,14},{31,21,17},{31,5,1},{14,17,29},{31,4,31},{17,31,17},{8,16,31},{31,4,27},{31,16,16},{31,6,31},{31,14,31},{31,17,31},{31,5,7},{15,9,31},{31,13,23},{23,21,29},{1,31,1},{31,16,31},{15,16,15},{31,12,31},{27,4,27},{3,28,3},{25,21,19},{0,23,0},{0,16,0},{4,4,4},{1,21,3},{0,10,0},{24,4,3},{0,3,0},{16,8,0},{0,14,17},{17,14,0},{10,21,26},{4,14,4},{16,16,16},{10,4,10},{10,10,10},{3,0,3},{16,10,0},{31,10,31},{25,4,19}};',
+      'static const uint8_t _fontChars[55] PROGMEM = {48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,33,46,45,63,58,47,39,44,40,41,38,43,95,42,61,34,59,35,37};',
+      'static const uint8_t _fontCols[55][3] PROGMEM = {{31,17,31},{18,31,16},{29,21,23},{21,21,31},{7,4,31},{23,21,29},{31,21,29},{1,29,3},{31,21,31},{23,21,31},{31,5,31},{31,21,10},{14,17,17},{31,17,14},{31,21,17},{31,5,1},{14,17,29},{31,4,31},{17,31,17},{8,16,31},{31,4,27},{31,16,16},{31,6,31},{31,14,31},{31,17,31},{31,5,7},{15,9,31},{31,13,23},{23,21,29},{1,31,1},{31,16,31},{15,16,15},{31,12,31},{27,4,27},{3,28,3},{25,21,19},{0,23,0},{0,16,0},{4,4,4},{1,21,3},{0,10,0},{24,4,3},{0,3,0},{16,8,0},{0,14,17},{17,14,0},{10,21,26},{4,14,4},{16,16,16},{10,4,10},{10,10,10},{3,0,3},{16,10,0},{31,10,31},{25,4,19}};',
       '// Column `c` (0-2) of glyph `ch`; blank for a space or an unknown character.',
       'static uint8_t _fontCol(char ch, int c) {',
       `  if (ch >= 'a' && ch <= 'z') ch -= 32;`,
-      '  for (int i = 0; i < 55; i++) if (_fontChars[i] == (uint8_t)ch) return _fontCols[i][c];',
+      '  for (int i = 0; i < 55; i++) if (pgm_read_byte(&_fontChars[i]) == (uint8_t)ch) return pgm_read_byte(&_fontCols[i][c]);',
       '  return 0;',
       '}',
     ])
@@ -143,11 +144,11 @@ describe('the wired-text font lookup', () => {
     const table = drawn.map((ch) => `{${textColumns(ch, font, 0).join(',')}}`).join(',')
     expect(cpp.split('\n')).toEqual([
       fontCppMarker(id),
-      `static const uint8_t _fontCols_${id}[94][${font.w}] = {${table}};`,
+      `static const uint8_t _fontCols_${id}[94][${font.w}] PROGMEM = {${table}};`,
       `// Column \`c\` (0-${font.w - 1}) of glyph \`ch\`; blank for a space or an unknown character.`,
       `static uint8_t ${fontColCppName(id)}(char ch, int c) {`,
       '  if (ch < 33 || ch > 126) return 0;',
-      `  return _fontCols_${id}[ch - 33][c];`,
+      `  return pgm_read_byte(&_fontCols_${id}[ch - 33][c]);`,
       '}',
     ])
     expect(fontColCppName(id)).toBe(`_fontCol_${id}`)

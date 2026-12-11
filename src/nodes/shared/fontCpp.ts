@@ -53,16 +53,20 @@ export function fontCppHelper(id: NodeFontId = DEFAULT_FONT_ID, font: BitmapFont
   const type = fontColumnCppType(font)
   const table = (chars: string[]) => chars.map((ch) => `{${glyphColumns(ch, font).join(',')}}`).join(',')
   const comment = `// Column \`c\` (0-${font.w - 1}) of glyph \`ch\`; blank for a space or an unknown character.`
+  // The tables are PROGMEM: on an AVR a plain `const` array is copied into
+  // RAM, where a 16-row font took 940 of an Uno's 2,048 bytes. Every other
+  // core defines PROGMEM away and the reads as plain loads.
+  const read = type === 'uint8_t' ? 'pgm_read_byte' : type === 'uint16_t' ? 'pgm_read_word' : 'pgm_read_dword'
   if (id === DEFAULT_FONT_ID) {
     const codes = drawn.map((ch) => ch.charCodeAt(0))
     return [
       FONT_CPP_MARKER,
-      `static const uint8_t _fontChars[${codes.length}] = {${codes.join(',')}};`,
-      `static const ${type} _fontCols[${codes.length}][${font.w}] = {${table(drawn)}};`,
+      `static const uint8_t _fontChars[${codes.length}] PROGMEM = {${codes.join(',')}};`,
+      `static const ${type} _fontCols[${codes.length}][${font.w}] PROGMEM = {${table(drawn)}};`,
       comment,
       `static ${type} _fontCol(char ch, int c) {`,
       `  if (ch >= 'a' && ch <= 'z') ch -= 32;`,
-      `  for (int i = 0; i < ${codes.length}; i++) if (_fontChars[i] == (uint8_t)ch) return _fontCols[i][c];`,
+      `  for (int i = 0; i < ${codes.length}; i++) if (pgm_read_byte(&_fontChars[i]) == (uint8_t)ch) return ${read}(&_fontCols[i][c]);`,
       `  return 0;`,
       `}`,
     ].join('\n')
@@ -77,21 +81,21 @@ export function fontCppHelper(id: NodeFontId = DEFAULT_FONT_ID, font: BitmapFont
   // may be signed, and the lower bound turns a byte above 127 away too.
   const lookup = last - first + 1 === codes.length && last < 128
     ? [
-      `static const ${type} ${cols}[${codes.length}][${font.w}] = {${table(chars)}};`,
+      `static const ${type} ${cols}[${codes.length}][${font.w}] PROGMEM = {${table(chars)}};`,
       comment,
       `static ${type} ${fontColCppName(id)}(char ch, int c) {`,
       ...fold,
       `  if (ch < ${first} || ch > ${last}) return 0;`,
-      `  return ${cols}[ch - ${first}][c];`,
+      `  return ${read}(&${cols}[ch - ${first}][c]);`,
       `}`,
     ]
     : [
-      `static const uint8_t _fontChars_${id}[${codes.length}] = {${codes.join(',')}};`,
-      `static const ${type} ${cols}[${codes.length}][${font.w}] = {${table(chars)}};`,
+      `static const uint8_t _fontChars_${id}[${codes.length}] PROGMEM = {${codes.join(',')}};`,
+      `static const ${type} ${cols}[${codes.length}][${font.w}] PROGMEM = {${table(chars)}};`,
       comment,
       `static ${type} ${fontColCppName(id)}(char ch, int c) {`,
       ...fold,
-      `  for (int i = 0; i < ${codes.length}; i++) if (_fontChars_${id}[i] == (uint8_t)ch) return ${cols}[i][c];`,
+      `  for (int i = 0; i < ${codes.length}; i++) if (pgm_read_byte(&_fontChars_${id}[i]) == (uint8_t)ch) return ${read}(&${cols}[i][c]);`,
       `  return 0;`,
       `}`,
     ]
