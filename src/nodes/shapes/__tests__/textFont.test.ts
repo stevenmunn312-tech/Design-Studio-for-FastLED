@@ -71,6 +71,9 @@ function sketchFrame(nodes: StudioNode[], edges: StudioEdge[], marker: string, W
     let out = line
       // The marker carries the typed text, whose brackets are not code.
       .replace(/^ {2}\{ \/\/ .*$/, '  {')
+      // A PROGMEM table is a plain array here, and its read a plain index.
+      .replace(/ PROGMEM = /, ' = ')
+      .replace(/pgm_read_\w+\(&(_txt_\w+\[[^\]]*\])\)/g, '$1')
       .replace(/const char\* _ts = [^;]+;/, 'let _ts = __text;')
       .replace(/fill_solid\([^;]+;/, '')
       .replace(/\bbuf_\w+\[/g, '__out[')
@@ -157,7 +160,7 @@ describe('Text and Clock Display font', () => {
 
   it('bakes only the columns a typed text draws, and no font table', () => {
     const cpp = sketch([node('t', 'Text', { text: 'Hi', font: '5x8' })])
-    expect(cpp).toContain(`static const uint8_t _txt_t_0[] = {${textColumns('Hi', TEXT_FONTS['5x8'], 1).join(',')}};`)
+    expect(cpp).toContain(`static const uint8_t _txt_t_0[] PROGMEM = {${textColumns('Hi', TEXT_FONTS['5x8'], 1).join(',')}};`)
     expect(cpp).toContain('for (int _r = 0; _r < 8; _r++) if (_col & (1 << _r))')
     expect(cpp).not.toMatch(/_fontCol|Studio \dx\d font/)
   })
@@ -200,7 +203,7 @@ describe('Text and Clock Display font', () => {
 
     const cpp = sketch([node('t', 'ClockDisplay', { displayMode: 'Digital HH:MM:SS', font: fontId })])
     const glyphs = [...'0123456789:.-AMP'].map((ch) => `{${textColumns(ch, font, 0).join(',')}}`).join(', ')
-    expect(cpp).toContain(`static const uint8_t _clkGlyphs_t[][${font.w}] = {${glyphs}};`)
+    expect(cpp).toContain(`static const uint8_t _clkGlyphs_t[][${font.w}] PROGMEM = {${glyphs}};`)
     expect(cpp).toContain(`uint8_t _cols[${font.w}]; _clkCols(_s[_i], _cols);`)
     expect(cpp).toContain(`for (int _c = 0; _c < ${font.w}; _c++) { int _x = _sx + _i * ${step} + _c;`)
     expect(cpp).toContain(`for (int _r = 0; _r < ${font.h}; _r++) if (_bits & (1 << _r)) _clkPx(_x, _sy + _r, _col); }`)
@@ -271,7 +274,7 @@ describe('Text and Clock Display font', () => {
       expect(cpp).not.toMatch(/Studio \dx\d font|_fontCol\(|Tall|Same glyphs/)
       // Typed text bakes its columns and carries no table at all.
       const typed = sketch([node('t', 'Text', { text: 'Hi', font: 'custom', customFont: tall })])
-      expect(typed).toContain(`static const uint16_t _txt_t_0[] = {${textColumns('Hi', asCustomFont(tall)!, 1).join(',')}};`)
+      expect(typed).toContain(`static const uint16_t _txt_t_0[] PROGMEM = {${textColumns('Hi', asCustomFont(tall)!, 1).join(',')}};`)
       expect(typed).not.toMatch(/_fontCol|Studio \w+ font/)
     })
 
@@ -306,7 +309,7 @@ describe('Text and Clock Display font', () => {
       expect(frame).toEqual(expected)
       const cpp = sketch([node('t', 'ClockDisplay', props)])
       const glyphs = [...'0123456789:.-AMP'].map((ch) => `{${textColumns(ch, resolved, 0).join(',')}}`).join(', ')
-      expect(cpp).toContain(`static const uint8_t _clkGlyphs_t[][6] = {${glyphs}};`)
+      expect(cpp).toContain(`static const uint8_t _clkGlyphs_t[][6] PROGMEM = {${glyphs}};`)
       expect(cpp).toContain('for (int _c = 0; _c < 6; _c++) { int _x = _sx + _i * 7 + _c;')
       expect(cpp).not.toMatch(/Studio \w+ font|_fontCol/)
     })

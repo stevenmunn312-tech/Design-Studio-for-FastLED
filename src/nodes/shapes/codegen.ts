@@ -6,6 +6,7 @@ import {
   TEXT_SIZE,
   textSize,
   fontColumnCppType,
+  fontColumnCppRead,
   textScrollPeriodCpp,
   textWrapSpanCpp,
 } from '../shared/font'
@@ -440,6 +441,9 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     const { id: fontId, font } = nodeTextFont(p)
     // A column holds a bit per font row, so its type follows the font's height.
     const colType = fontColumnCppType(font)
+    // Baked columns are PROGMEM, as a wired Text's table is (fontCpp.ts): on
+    // an AVR a plain const array is copied into RAM.
+    const colRead = fontColumnCppRead(font)
     const textUp = incoming.get(`${node.id}:text`)
     if (textUp) {
       // A wired string is drawn at run time from the node's font as a glyph
@@ -494,7 +498,7 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     const colorE = channelColor('color', 0, 255, 255)
     ln(`  { // Text "${text.replace(/[^ -~]/g, '?')}"`)
     for (const line of renderableLines) {
-      ln(`    static const ${colType} _txt_${id}_${line.index}[] = {${line.cols.join(',')}};`)
+      ln(`    static const ${colType} _txt_${id}_${line.index}[] PROGMEM = {${line.cols.join(',')}};`)
       ln(`    const int _tn_${id}_${line.index} = ${line.width};`)
     }
     ln(`    ${seedFrom('base')}`)
@@ -523,14 +527,14 @@ export const SHAPES_EMITTERS: NodeEmitters = {
       ln(`    for (int _wy = 0; _wy < 3; _wy++) for (int _wx = 0; _wx < 3; _wx++) {`)
       for (const line of renderableLines) {
         const lineOffset = line.index * layout.lineStep
-        ln(`      for (int _x = 0; _x < WIDTH; _x++) { int _ci = _x - (_sx_${line.index} + _wrapX[_wx]) + _offX; if (_ci < 0 || _ci >= _tn_${id}_${line.index}) continue; ${colType} _col = _txt_${id}_${line.index}[${fontColumn('_ci')}];`)
+        ln(`      for (int _x = 0; _x < WIDTH; _x++) { int _ci = _x - (_sx_${line.index} + _wrapX[_wx]) + _offX; if (_ci < 0 || _ci >= _tn_${id}_${line.index}) continue; ${colType} _col = ${colRead}(&_txt_${id}_${line.index}[${fontColumn('_ci')}]);`)
         ln(`        for (int _r = 0; _r < ${font.h * size}; _r++) if (_col & (1 << ${rowBit})) { int _yy = (_sy + _wrapY[_wy] + ${lineOffset}) + _r - _offY; if (_yy >= 0 && _yy < HEIGHT) ${ob}[_yy * WIDTH + _x] = ${colorE}; } }`)
       }
       ln(`    }`)
     } else {
       for (const line of renderableLines) {
         const lineOffset = line.index * layout.lineStep
-        ln(`    for (int _x = 0; _x < WIDTH; _x++) { int _ci = _x - _sx_${line.index} + _offX; if (_ci < 0 || _ci >= _tn_${id}_${line.index}) continue; ${colType} _col = _txt_${id}_${line.index}[${fontColumn('_ci')}];`)
+        ln(`    for (int _x = 0; _x < WIDTH; _x++) { int _ci = _x - _sx_${line.index} + _offX; if (_ci < 0 || _ci >= _tn_${id}_${line.index}) continue; ${colType} _col = ${colRead}(&_txt_${id}_${line.index}[${fontColumn('_ci')}]);`)
         ln(`      for (int _r = 0; _r < ${font.h * size}; _r++) if (_col & (1 << ${rowBit})) { int _yy = (_sy + ${lineOffset}) + _r - _offY; if (_yy >= 0 && _yy < HEIGHT) ${ob}[_yy * WIDTH + _x] = ${colorE}; } }`)
       }
     }
@@ -577,14 +581,16 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     // Only the clock's own characters are carried, never the whole font.
     const { font } = nodeTextFont(p)
     const colType = fontColumnCppType(font)
-    ln(`    static const char _clkChars_${id}[] = "${CLOCK_GLYPH_CHARS}";`)
-    ln(`    static const ${colType} _clkGlyphs_${id}[][${font.w}] = {${
+    // Both tables are PROGMEM, so an AVR keeps them out of RAM.
+    const colRead = fontColumnCppRead(font)
+    ln(`    static const char _clkChars_${id}[] PROGMEM = "${CLOCK_GLYPH_CHARS}";`)
+    ln(`    static const ${colType} _clkGlyphs_${id}[][${font.w}] PROGMEM = {${
       [...CLOCK_GLYPH_CHARS].map((ch) => `{${textColumns(ch, font, 0).join(',')}}`).join(', ')
     }};`)
     ln(`    auto _clkCols = [&](char _ch, ${colType} *_cols) {`)
     ln(`      for (int _c = 0; _c < ${font.w}; _c++) _cols[_c] = 0;`)
-    ln(`      for (int _g = 0; _clkChars_${id}[_g]; _g++) if (_clkChars_${id}[_g] == _ch) {`)
-    ln(`        for (int _c = 0; _c < ${font.w}; _c++) _cols[_c] = _clkGlyphs_${id}[_g][_c];`)
+    ln(`      for (int _g = 0; _g < ${CLOCK_GLYPH_CHARS.length}; _g++) if ((char)pgm_read_byte(&_clkChars_${id}[_g]) == _ch) {`)
+    ln(`        for (int _c = 0; _c < ${font.w}; _c++) _cols[_c] = ${colRead}(&_clkGlyphs_${id}[_g][_c]);`)
     ln(`        return;`)
     ln(`      }`)
     ln(`    };`)

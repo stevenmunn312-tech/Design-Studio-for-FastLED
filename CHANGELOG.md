@@ -174,7 +174,7 @@ share link, migrating it where a shape has changed.
 
 - A Text node drawing wired text kept its font table in RAM on AVR boards: 220
   bytes of an Uno's 2,048 for the 3×5 font and 470 for 5×8. The table now
-  stays in flash.
+  stays in flash, and so do a typed Text's letters and Clock Display's digits.
 - A custom screen with a wide slider no longer freezes the board when the
   slider is dragged fast. The slider's fill was drawn through a temporary
   37 KB image to clip it to the track's rounded corners, and once LVGL's memory

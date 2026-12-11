@@ -140,7 +140,8 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   columns and a clock its sixteen glyphs; a whole table (`fontCppHelper(id)`) is emitted only for a
   font a wired Text uses, each id its own `SHARED_HELPER_BLOCKS` entry (the 3x5 block keeps its
   unsuffixed names). The tables are `PROGMEM` and read with `pgm_read_byte`/`pgm_read_word`: on an
-  AVR a plain `const` array is copied into RAM. Derive a column's C++ type from `fontColumnCppType` (over eight rows does not
+  AVR a plain `const` array is copied into RAM. Typed Text's baked columns and Clock Display's two
+  tables are `PROGMEM` for the same reason (`fontColumnCppRead` names the read). Derive a column's C++ type from `fontColumnCppType` (over eight rows does not
   fit `uint8_t`). A new table needs every Clock Display glyph, and `uppercase: true` if it has no
   lower case. The glyphs in `fontGlyphs.ts` are project-drawn; FastLED's `fl/font` fonts come from an
   unlicensed collection and are not copied. Fixed OLED and TFT layouts use only the 5x8

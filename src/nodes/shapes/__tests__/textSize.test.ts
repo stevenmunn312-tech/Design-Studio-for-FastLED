@@ -56,6 +56,9 @@ function sketchFrame(nodes: StudioNode[], edges: StudioEdge[], marker: string, W
   }
   const block = lines.slice(start, end + 1).map((line) => {
     let out = line
+      // A PROGMEM table is a plain array here, and its read a plain index.
+      .replace(/ PROGMEM = /, ' = ')
+      .replace(/pgm_read_\w+\(&(_txt_\w+\[[^\]]*\])\)/g, '$1')
       .replace(/const char\* _ts = [^;]+;/, 'let _ts = __text;')
       .replace(/fill_solid\([^;]+;/, '')
       .replace(/\bbuf_\w+\[/g, '__out[')
@@ -152,11 +155,11 @@ describe('Text and Clock Display size', () => {
     )
     const baked = cpp([node('t', 'Text', { text: 'HI\nYO' })])
     expect(baked).toContain('const int _tn_t_0 = 8;')
-    expect(baked).toContain('uint8_t _col = _txt_t_0[_ci];')
+    expect(baked).toContain('uint8_t _col = pgm_read_byte(&_txt_t_0[_ci]);')
     expect(baked).toContain('for (int _r = 0; _r < 5; _r++) if (_col & (1 << _r)) { int _yy = (_sy + 6) + _r - _offY;')
     const two = cpp([node('t', 'Text', { text: 'HI\nYO', size: 2 })])
     expect(two).toContain('const int _tn_t_0 = 16;')
-    expect(two).toContain('uint8_t _col = _txt_t_0[_ci / 2];')
+    expect(two).toContain('uint8_t _col = pgm_read_byte(&_txt_t_0[_ci / 2]);')
     expect(two).toContain('for (int _r = 0; _r < 10; _r++) if (_col & (1 << (_r / 2))) { int _yy = (_sy + 12) + _r - _offY;')
     const wiredCpp = cpp([node('v', 'TextValue', { text: 'HI' }), node('t', 'Text', { size: 3 })], [edge('e', 'v', 'text', 't', 'text')])
     expect(wiredCpp).toContain('int _tn = _tl * 12;')
@@ -225,4 +228,4 @@ describe('Text and Clock Display at size 1', () => {
 })
 
 const PREVIEW_HASHES = '9285c90d ea9668fd de52a05d cbe369cd 077f6a4d c22913fd 75e37b9b e79b0e47 e79b0e47 67e9992c ba711729 5071ccff 5071ccff'
-const SKETCH_HASHES = 'd4d98a7d df5297f1 ce2f378f 98a2d4f4 f02ae4fd e0f42921 d8608a48 34d4825c 34d4825c a578765d 066ea158 6f4b7bba 6f4b7bba'
+const SKETCH_HASHES = 'a643f7c3 57549ff1 47545c69 308e1dba 04add563 e0f42921 3a5b7068 0d9a28fc 0d9a28fc 1ec8b87d 1ff263b8 4d3f8a9a 4d3f8a9a'

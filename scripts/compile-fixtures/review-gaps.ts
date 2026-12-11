@@ -25,6 +25,8 @@
  * - `text-font-imported-*`: Text in imported fonts, on an AVR and an ESP32: a
  *   wired Text in a 16-row font (a `uint16_t` glyph table, and `1 << 15` in
  *   an AVR's 16-bit int) over a typed Text in an 8-row one.
+ * - `clock-font-imported-uno`: Clock Display's PROGMEM glyph tables, read
+ *   inside a lambda, in a 16-row imported font on an AVR.
  *
  * Every graph is checked by the deploy gate for its board before it is
  * written, and the manifest names the board each one builds on.
@@ -453,6 +455,18 @@ for (const [name, fqbn, profileId, dataPin] of [
   fixtures[name] = { fqbn, source: generateCpp(nodes, edges) }
 }
 
+// Clock Display in the same 16-row font, on the Timer face so it needs no
+// clock: its two glyph tables are PROGMEM locals read inside a lambda, which
+// the Text legs above do not reach.
+{
+  const nodes = [board('arduino-uno-r3-dip'), node('timer', 'Timer', { mode: 'Timer', durationSec: 300 }),
+    node('clock', 'ClockDisplay', { displayMode: 'Timer', font: 'custom', customFont: IMPORTED_TALL }),
+    node('out', 'MatrixOutput', { form: 'matrix', width: 8, height: 16, dataPin: 6, serpentine: true })]
+  const edges = [edge('timer', 'seconds', 'clock', 'seconds'), edge('clock', 'frame', 'out', 'frame')]
+  checked('clock-font-imported-uno', UNO, nodes, edges)
+  fixtures['clock-font-imported-uno'] = { fqbn: UNO, source: generateCpp(nodes, edges) }
+}
+
 // What each sketch must contain to be the test it is named for.
 const required: Record<string, string[]> = {
   'blur-strip-uno': ['blur1d('],
@@ -476,10 +490,12 @@ const required: Record<string, string[]> = {
   'wiring-test-vu': ['drawVuRail('],
   'vu-clocked': ['_stereoVuRender(', '#define VU_LEFT_CLOCK_PIN_vu 18', '#define VU_RIGHT_CLOCK_PIN_vu 19'],
   'wiring-test-vu-clocked': ['drawVuRail(', '#define VU_LEFT_CLOCK_PIN 18', '#define VU_RIGHT_CLOCK_PIN 19'],
+  'clock-font-imported-uno': ['static const char _clkChars_clock[] PROGMEM = "', 'static const uint16_t _clkGlyphs_clock[][5] PROGMEM = {',
+    '_cols[_c] = pgm_read_word(&_clkGlyphs_clock[_g][_c]);'],
   'link-waiting-displays': ['_lnkBegin(', '_segAllDash(_segBuf_seg', '_tftAbsent_tft'],
   ...Object.fromEntries(['text-font-imported-uno', 'text-font-imported-esp32'].map((name) => [name, [
     `static uint16_t _fontCol_${IMPORTED_TALL_KEY}(char ch, int c) {`, `uint16_t _col = _fontCol_${IMPORTED_TALL_KEY}(_ts[`,
-    'for (int _r = 0; _r < 16; _r++) if (_col & (1 << _r))', 'static const uint8_t _txt_typed_0[] = {',
+    'for (int _r = 0; _r < 16; _r++) if (_col & (1 << _r))', 'static const uint8_t _txt_typed_0[] PROGMEM = {', 'pgm_read_byte(&_txt_typed_0[',
   ]])),
   'player-bluetooth': ['_a2dp'],
   'player-radio': ['audio.connecttohost(', '_radioTaskLoop'],

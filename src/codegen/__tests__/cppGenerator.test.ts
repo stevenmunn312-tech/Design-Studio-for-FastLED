@@ -2976,7 +2976,7 @@ describe('generateCpp', () => {
   it('emits a Text node with embedded font columns', () => {
     const txt = node('t', 'Text', 'pattern', { text: 'HI', x: 0.5, y: 0.5, scroll: 0, r: 0, g: 255, b: 0 })
     const cpp = generateCpp([txt, outputNode], [edge('e', 't', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('static const uint8_t _txt_t_0[] = {')
+    expect(cpp).toContain('static const uint8_t _txt_t_0[] PROGMEM = {')
     expect(cpp).toContain('CRGB(0, 255, 0)')
     expect(cpp).not.toContain('millis()')   // static text → no time variable
   })
@@ -2997,8 +2997,8 @@ describe('generateCpp', () => {
   it('emits one bitmap array per multiline Text row', () => {
     const txt = node('t', 'Text', 'pattern', { text: 'A\nBC', x: 0.5, y: 0.5, scroll: 0 })
     const cpp = generateCpp([txt, outputNode], [edge('e', 't', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('static const uint8_t _txt_t_0[] = {')
-    expect(cpp).toContain('static const uint8_t _txt_t_1[] = {')
+    expect(cpp).toContain('static const uint8_t _txt_t_0[] PROGMEM = {')
+    expect(cpp).toContain('static const uint8_t _txt_t_1[] PROGMEM = {')
     expect(cpp).toContain('int _yy = (_sy + 6) + _r - _offY;')
   })
 
@@ -6183,9 +6183,9 @@ describe('ClockDisplay (codegen)', () => {
       edge('e1', 'rtc', 'clk', 'dateTime', 'dateTime'),
       edge('e2', 'clk', 'out', 'frame', 'frame'),
     ])
-    const chars = /static const char _clkChars_clk\[\] = "([^"]+)";/.exec(cpp)?.[1] ?? ''
+    const chars = /static const char _clkChars_clk\[\] PROGMEM = "([^"]+)";/.exec(cpp)?.[1] ?? ''
     expect(chars).not.toHaveLength(0)
-    const table = /static const uint8_t _clkGlyphs_clk\[\]\[3\] = \{(.+)\};/.exec(cpp)?.[1] ?? ''
+    const table = /static const uint8_t _clkGlyphs_clk\[\]\[3\] PROGMEM = \{(.+)\};/.exec(cpp)?.[1] ?? ''
     const rows = table.split('}, ').map((row) => row.replace(/[{}]/g, '').split(',').map(Number))
     expect(rows).toHaveLength(chars.length)
     for (let i = 0; i < chars.length; i++) {

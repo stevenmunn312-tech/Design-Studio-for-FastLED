@@ -6,7 +6,7 @@
  * and never for a font none does.
  */
 import {
-  DEFAULT_FONT_ID, FONT_H, FONT_W, TEXT_FONTS, fontColumnCppType, textColumns,
+  DEFAULT_FONT_ID, FONT_H, FONT_W, TEXT_FONTS, fontColumnCppRead, fontColumnCppType, textColumns,
   type BitmapFont, type TextFontId,
 } from './font'
 import type { NodeFontId } from './customFont'
@@ -56,7 +56,7 @@ export function fontCppHelper(id: NodeFontId = DEFAULT_FONT_ID, font: BitmapFont
   // The tables are PROGMEM: on an AVR a plain `const` array is copied into
   // RAM, where a 16-row font took 940 of an Uno's 2,048 bytes. Every other
   // core defines PROGMEM away and the reads as plain loads.
-  const read = type === 'uint8_t' ? 'pgm_read_byte' : type === 'uint16_t' ? 'pgm_read_word' : 'pgm_read_dword'
+  const read = fontColumnCppRead(font)
   if (id === DEFAULT_FONT_ID) {
     const codes = drawn.map((ch) => ch.charCodeAt(0))
     return [

@@ -141,6 +141,11 @@ export function fontColumnCppType(font: BitmapFont): 'uint8_t' | 'uint16_t' | 'u
   return font.h <= 8 ? 'uint8_t' : font.h <= 16 ? 'uint16_t' : 'uint32_t'
 }
 
+/** The read that fetches one such column from a PROGMEM table. */
+export function fontColumnCppRead(font: BitmapFont): 'pgm_read_byte' | 'pgm_read_word' | 'pgm_read_dword' {
+  return font.h <= 8 ? 'pgm_read_byte' : font.h <= 16 ? 'pgm_read_word' : 'pgm_read_dword'
+}
+
 /**
  * Maps a Text node's user-facing alignment property ('left'/'right' on the
  * x axis, 'top'/'bottom' on y) to the generic start/center/end axis mode
