@@ -43,8 +43,8 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
 | 5 | No size summary on hard linker overflow | `_fbuild_overflow_estimate` | [#1658](https://github.com/FastLED/fbuild/issues/1658) |
 | 11 | Over-limit build reports success | `_over_capacity` refuses it | Partly fixed in 2.5.28 |
 | 14 | Daemon refuses to start after the last one exited | One retry after 15 s | Seen once; not reported |
-| 18 | UNO R4 Minima compiles the core's `WiFiS3` | Minima has no `_PIO_BOARDS` entry | Not reported |
-| 17 | XIAO nRF52840 fails at link on `__wrap_realloc` | No `_PIO_BOARDS` entry | [#2017](https://github.com/FastLED/fbuild/issues/2017), closed; link fault remains on `main` |
+| 18 | UNO R4 Minima compiles the core's `WiFiS3` | Minima has no `_PIO_BOARDS` entry | [#2426](https://github.com/FastLED/fbuild/issues/2426) |
+| 17 | XIAO nRF52840 fails at link on `__wrap_realloc` | No `_PIO_BOARDS` entry | [#2425](https://github.com/FastLED/fbuild/issues/2425); present on 2.5.57 |
 
 ## 1. `lib_deps` registry resolution is not implemented
 
@@ -148,15 +148,18 @@ process is alive. That is the evidence an upstream report needs.
 fbuild links every nRF52 board with the Adafruit core's four heap wraps. Seeed's core wraps and
 defines only `malloc` and `free`, so the link stops at `undefined reference to '__wrap_realloc'`.
 `build_unflags` cannot remove those flags. The board has no `_PIO_BOARDS` entry and builds with
-arduino-cli. Its earlier `variant.h` failure was fbuild's framework lacking the Seeed variant.
+arduino-cli. A five-line sketch that calls `realloc` shows it on 2.5.57
+([#2425](https://github.com/FastLED/fbuild/issues/2425)). Its earlier `variant.h` failure was fbuild's framework lacking the Seeed variant.
 
 ## 18. UNO R4 Minima: a FastLED sketch compiles the core's WiFiS3 library
 
 On 2.5.52 the pattern sketch for `uno_r4_minima` (FastLED only) compiles the Renesas core's
 `WiFiS3` library and stops at `Modem.cpp:426: 'D24' was not declared`. A blink builds.
-Likely cause (inferred): FastLED includes `<WiFi.h>` inside a platform guard fbuild's include
-scan does not evaluate, and since 2.5.52 the core's bundled libraries are discoverable, so
-`WiFi.h` resolves to `WiFiS3` on every Renesas board.
+Cause, shown on 2.5.57 without FastLED ([#2426](https://github.com/FastLED/fbuild/issues/2426)):
+fbuild's include scan follows an `#if` whose macro a header defines, since it knows only the
+command line's macros, and since 2.5.52 the core's bundled libraries are discoverable. So a
+guarded `#include <WiFi.h>` the compiler never takes selects `WiFiS3`, which compiles only for
+the UNO R4 WiFi. FastLED's include is most likely `platforms/arm/rp/wifi_rp.cpp.hpp` (inferred).
 
 **Workaround.** The Minima has no `_PIO_BOARDS` entry, so `_engine_for_board` builds it with
 arduino-cli. The same cause stopped `rp2040:rp2040:rpipico` while it was mapped to fbuild's

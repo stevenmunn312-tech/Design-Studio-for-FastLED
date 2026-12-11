@@ -436,7 +436,8 @@ are S, M or L. Sections run from most to least harmful.
   4.4 KB of an Uno's 2 KB; cut to two nodes it builds on both engines
   (1,680 B). The same run found fbuild cannot see an AVR core's own libraries
   (`Wire.h` on `debug-probes/i2c-scan-channel-uno`): those sketches now build
-  with arduino-cli. Still open: report it to fbuild (draft for Steve first).
+  with arduino-cli. Reported 2026-12-09 as
+  [FastLED/fbuild#2358](https://github.com/FastLED/fbuild/issues/2358).
 
 **K. Build Diagram, Hardware workbench and deploy UI**
 
