@@ -350,7 +350,10 @@ export default function App() {
       if (cancelled) return
       landOnStartingWorkspace()
       // After a reload the app made itself, the screen that was asked for.
-      reopenRememberedScreens((nodeId) => rootGraphNodes(useGraphStore.getState()).some((node) => node.id === nodeId))
+      reopenRememberedScreens({
+        hasNode: (nodeId) => rootGraphNodes(useGraphStore.getState()).some((node) => node.id === nodeId),
+        hasDisplay: (displayId) => Object.hasOwn(useGraphStore.getState().displayDocuments, displayId),
+      })
       // A first visit opens on the showcase. Its Skip leads to the Start
       // Gallery, which is what a first visit used to open on.
       if (firstVisit) useUiStore.getState().openShowcase()

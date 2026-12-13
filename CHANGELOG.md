@@ -178,7 +178,8 @@ share link, migrating it where a shape has changed.
   opened after it reloaded the app unasked.
 - The first screen opened after such an update still reloads the app, onto
   the new build, but now opens once it is back. Help, the Build Diagram, a
-  board or deploy popup used to be lost with the click that asked for it.
+  screen design, a board or deploy popup used to be lost with the click that
+  asked for it.
 - A Text node drawing wired text kept its font table in RAM on AVR boards: 220
   bytes of an Uno's 2,048 for the 3×5 font and 470 for 5×8. The table now
   stays in flash, and so do a typed Text's letters and Clock Display's digits.

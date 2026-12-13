@@ -25,6 +25,8 @@ const WORKSPACES: readonly WorkspaceMode[] = ['hardware', 'build', 'graph', 'upl
 interface OpenScreens {
   at: number
   workspace?: WorkspaceMode
+  /** The custom display whose editor was open: a sub-view of Graph. */
+  display?: string
   help?: true
   recover?: true
   templates?: true
@@ -56,6 +58,7 @@ export function rememberOpenScreens(now = Date.now(), notes = sessionNotes()): v
   const upload = useUploadStore.getState()
   const open: OpenScreens = { at: now }
   if (ui.workspaceMode !== 'graph') open.workspace = ui.workspaceMode
+  if (ui.designWorkspaceView.kind === 'display') open.display = ui.designWorkspaceView.displayId
   if (ui.helpOpen) open.help = true
   if (ui.recoverOpen) open.recover = true
   if (ui.templatesOpen) open.templates = true
@@ -98,11 +101,12 @@ function readNote(now: number, notes: NoteStore): OpenScreens | null {
 
 /**
  * Opens what `rememberOpenScreens` wrote down, once, after the project has
- * loaded: a popup for an LED output needs its node on the canvas. The note is
- * read through the app's own storage, so every value is checked before use.
+ * loaded: a popup for an LED output needs its node on the canvas, and the
+ * display editor its design. The note is read through the app's own storage,
+ * so every value is checked before use.
  */
 export function reopenRememberedScreens(
-  hasNode: (nodeId: string) => boolean,
+  project: { hasNode: (nodeId: string) => boolean; hasDisplay: (displayId: string) => boolean },
   now = Date.now(),
   notes = sessionNotes(),
 ): void {
@@ -112,6 +116,9 @@ export function reopenRememberedScreens(
   const ui = useUiStore.getState()
   const upload = useUploadStore.getState()
   if (open.workspace && WORKSPACES.includes(open.workspace)) ui.setWorkspaceMode(open.workspace)
+  // After the workspace: choosing one leaves the editor. Without its design
+  // the editor would open on nothing.
+  if (typeof open.display === 'string' && project.hasDisplay(open.display)) ui.openDisplayWorkspace(open.display)
   if (open.help === true) ui.openHelp()
   if (open.recover === true) ui.openRecover()
   if (open.templates === true) ui.openTemplates()
@@ -121,7 +128,7 @@ export function reopenRememberedScreens(
   if (open.cliPopup === true) upload.openCliPopup()
   else if (open.boardPopup === true) upload.openBoardPopup()
   if (typeof open.pinout === 'string' && open.pinout) upload.openPinout(open.pinout)
-  const nodeId = typeof open.outputNodeId === 'string' && hasNode(open.outputNodeId) ? open.outputNodeId : undefined
+  const nodeId = typeof open.outputNodeId === 'string' && project.hasNode(open.outputNodeId) ? open.outputNodeId : undefined
   // Without its node the popup would open on some other output, or on none.
   if (open.outputNodeId === undefined || nodeId) {
     if (open.setupWizard === true) upload.openSetupWizard(nodeId)

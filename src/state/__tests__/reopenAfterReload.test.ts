@@ -16,7 +16,7 @@ function notes() {
 
 function closeEverything(): void {
   useUiStore.setState({
-    workspaceMode: 'graph', helpOpen: false, recoverOpen: false, templatesOpen: false, projectsOpen: false, ratingsOpen: false,
+    workspaceMode: 'graph', designWorkspaceView: { kind: 'graph' }, helpOpen: false, recoverOpen: false, templatesOpen: false, projectsOpen: false, ratingsOpen: false,
   })
   useUploadStore.setState({
     boardPopupOpen: false, cliPopupOpen: false, pinoutProfileId: null, setupWizardOpen: false, deployPopupOpen: false,
@@ -27,7 +27,7 @@ function closeEverything(): void {
   usePerformanceDeckSession.setState({ deckOpen: false })
 }
 
-const anyNode = () => true
+const anyNode = { hasNode: () => true, hasDisplay: () => true }
 
 describe('the screen asked for, across a reload the app made', () => {
   beforeEach(closeEverything)
@@ -80,15 +80,31 @@ describe('the screen asked for, across a reload the app made', () => {
     useUploadStore.setState({ deployPopupOpen: true, activeOutputNodeId: 'out-2' })
     rememberOpenScreens(1000, store)
     closeEverything()
-    reopenRememberedScreens(() => false, 2000, store)
+    reopenRememberedScreens({ hasNode: () => false, hasDisplay: () => true }, 2000, store)
     expect(useUploadStore.getState().deployPopupOpen).toBe(false)
 
     useUploadStore.setState({ deployPopupOpen: true, activeOutputNodeId: 'out-2' })
     rememberOpenScreens(1000, store)
     closeEverything()
-    reopenRememberedScreens((id) => id === 'out-2', 2000, store)
+    reopenRememberedScreens({ hasNode: (id) => id === 'out-2', hasDisplay: () => true }, 2000, store)
     expect(useUploadStore.getState().deployPopupOpen).toBe(true)
     expect(useUploadStore.getState().activeOutputNodeId).toBe('out-2')
+  })
+
+  it('opens the display editor on its design, and stays on the graph when that design is gone', () => {
+    const store = notes()
+    useUiStore.getState().openDisplayWorkspace('screen-1')
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens({ hasNode: () => true, hasDisplay: () => false }, 2000, store)
+    expect(useUiStore.getState().designWorkspaceView).toEqual({ kind: 'graph' })
+
+    useUiStore.getState().openDisplayWorkspace('screen-1')
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens({ hasNode: () => true, hasDisplay: (id) => id === 'screen-1' }, 2000, store)
+    expect(useUiStore.getState().designWorkspaceView).toEqual({ kind: 'display', displayId: 'screen-1' })
+    expect(useUiStore.getState().workspaceMode).toBe('graph')
   })
 
   it('opens nothing from a note it cannot read', () => {
