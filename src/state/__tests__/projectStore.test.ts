@@ -147,6 +147,16 @@ describe('projectStore', () => {
     expect(useProjectStore.getState().projects.map((project) => project.name).sort()).toEqual(['Alpha', 'Beta'])
   })
 
+  it('has unsaved work only when the graph differs from the last save, or the project is a draft', async () => {
+    const { useProjectStore, openProjectHasUnsavedWork } = await freshStore()
+    useProjectStore.getState().createProject('Alpha', workspace(['a']))
+    expect(openProjectHasUnsavedWork(workspace(['a']))).toBe(false)
+    expect(openProjectHasUnsavedWork(workspace(['a', 'b']))).toBe(true)
+
+    useProjectStore.getState().createProject('Starter', workspace(['s']), { draft: true })
+    expect(openProjectHasUnsavedWork(workspace(['s']))).toBe(true)
+  })
+
   it('opens a project file with a new id under its own id', async () => {
     const { useProjectStore } = await freshStore()
     useProjectStore.getState().createProject('Alpha', workspace(['a']))

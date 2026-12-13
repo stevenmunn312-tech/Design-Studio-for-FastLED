@@ -33,7 +33,7 @@ import {
 import { saveProjectWithFallbacks } from '../../utils/projectDialogs'
 import { openProjectDialog } from '../../utils/backendClient'
 import { HelperRefusedError } from '../../utils/helperRefusedError'
-import { landOnStartingWorkspace } from '../../utils/startFlow'
+import { askToSaveOpenProject, landOnStartingWorkspace } from '../../utils/startFlow'
 import { buildShareUrl, shareUrlSizeWarning } from '../../utils/shareGraph'
 import { collectSavedParts } from '../../build/parts/signedParts'
 import {
@@ -113,7 +113,6 @@ export default function MenuBar() {
     openProjects,
     requestAlert,
     requestConfirm,
-    requestNewProjectDecision,
     requestPrompt,
     lastStartChoice,
   } = useUiStore(useShallow((s) => ({
@@ -147,7 +146,6 @@ export default function MenuBar() {
     openProjects: s.openProjects,
     requestAlert: s.requestAlert,
     requestConfirm: s.requestConfirm,
-    requestNewProjectDecision: s.requestNewProjectDecision,
     requestPrompt: s.requestPrompt,
     lastStartChoice: s.lastStartChoice,
   })))
@@ -496,7 +494,7 @@ export default function MenuBar() {
   const confirmProjectChange = async (destinationLabel: string) => {
     if (!hasAuthoredWorkspaceContent(useGraphStore.getState())) return 'no'
     if (currentProject) {
-      return requestNewProjectDecision(currentProject.name, 'continuing', destinationLabel)
+      return askToSaveOpenProject(currentProject.name, 'continuing', destinationLabel)
     }
     const ok = await confirmReplaceUnsavedWorkspace(`Open ${destinationLabel}? The current unsaved graph will be replaced.`)
     return ok ? 'no' : 'cancel'
@@ -562,7 +560,7 @@ export default function MenuBar() {
     closeMenus()
     void (async () => {
       const decision = currentProject
-        ? await requestNewProjectDecision(currentProject.name, 'creating a new project', 'a new blank project')
+        ? await askToSaveOpenProject(currentProject.name, 'creating a new project', 'a new blank project')
         : 'no'
       if (decision === 'cancel') return
       createNewBlankProject(decision === 'yes')

@@ -6,6 +6,7 @@ import { useBoardLinkKeyStore } from '../../state/peripherals/boardLinkKey'
 import { useProjectStore } from '../../state/projectStore'
 import { captureWorkspace, blankWorkspace } from '../../state/workspacePersistence'
 import { nextDefaultProjectName } from '../../utils/projectFileIO'
+import { askToSaveOpenProject } from '../../utils/startFlow'
 import styles from './ProjectsPopup.module.css'
 import { useModalFocus } from '../../hooks/useModalFocus'
 
@@ -25,7 +26,6 @@ export default function ProjectsPopup() {
   const dialogRef = useModalFocus<HTMLDivElement>(closeProjects)
   const setStatus = useUiStore((s) => s.setStatus)
   const requestConfirm = useUiStore((s) => s.requestConfirm)
-  const requestNewProjectDecision = useUiStore((s) => s.requestNewProjectDecision)
   const requestPrompt = useUiStore((s) => s.requestPrompt)
   const projects = useProjectStore((s) => s.projects)
   const currentProjectId = useProjectStore((s) => s.currentProjectId)
@@ -74,7 +74,7 @@ export default function ProjectsPopup() {
   const createBlank = () => {
     void (async () => {
       const decision = currentProject
-        ? await requestNewProjectDecision(currentProject.name, 'creating a new project', 'a new blank project')
+        ? await askToSaveOpenProject(currentProject.name, 'creating a new project', 'a new blank project')
         : 'no'
       if (decision === 'cancel') return
       createBlankProject(decision === 'yes')

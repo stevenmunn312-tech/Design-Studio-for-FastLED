@@ -345,6 +345,20 @@ function sortProjects(projects: SavedProject[]): SavedProject[] {
   return [...projects].sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt)
 }
 
+/**
+ * Whether leaving the open project would lose anything a save would keep: the
+ * graph differs from the project's last save, or the project is a draft that
+ * leaving unsaved discards. Autosave has usually written every edit already,
+ * and then there is nothing to ask about.
+ */
+export function openProjectHasUnsavedWork(workspace: PersistedWorkspace): boolean {
+  const { projects, currentProjectId } = useProjectStore.getState()
+  const open = projects.find((project) => project.id === currentProjectId)
+  if (!open) return false
+  if (open.draft) return true
+  return (JSON.stringify(ownedWorkspace(workspace)) ?? 'null') !== workspaceJson(open.workspace)
+}
+
 export function uniqueProjectName(existing: SavedProject[], preferred: string): string {
   const base = trimName(preferred) || 'Untitled Project'
   const used = new Set(existing.map((project) => project.name.toLocaleLowerCase()))

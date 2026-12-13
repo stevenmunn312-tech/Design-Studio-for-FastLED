@@ -172,6 +172,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Opening another project asks "Save current project before continuing?" only
+  when the open project has changes a save would keep. It used to ask every
+  time, even about a project nobody had touched.
 - Open Project File on a project's own file in the Projects folder opens that
   project. It used to make a copy each time ("Name 2", "Name 3"), saved to
   the folder whether or not you chose to save.

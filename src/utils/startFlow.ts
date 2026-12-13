@@ -8,14 +8,14 @@ import { usePlayerTransport } from '../state/player/playerTransport'
 import { waitForMusicLibraryRestore } from '../state/player/musicLibraryPersistence'
 import { DEMO_TRACK_FILE, fetchDemoTrack } from '../state/player/demoTrack'
 import { performanceOptionsFromProperties } from '../codegen/performanceGenerator'
-import { useUiStore, BLANK_BENCH_SHELF_CATEGORY } from '../state/uiStore'
+import { useUiStore, BLANK_BENCH_SHELF_CATEGORY, type NewProjectDecision } from '../state/uiStore'
 import { boardProfileById, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { MUSIC_PLAYER_BOARD_PROFILE_ID, ROOT_BOARD_NODE_ID } from '../build/hardware'
 import { micSupportedForBoardProfile } from '../build/pins/micPinDefaults'
 import { retargetHardwarePins } from '../build/pins/pinRetarget'
 import { useUploadStore } from '../state/upload/uploadStore'
 import { useFirstProjectGuide } from '../state/firstProjectGuideStore'
-import { uniqueProjectName, useProjectStore, type SavedProject } from '../state/projectStore'
+import { openProjectHasUnsavedWork, uniqueProjectName, useProjectStore, type SavedProject } from '../state/projectStore'
 import { blankWorkspace, captureWorkspace, hasAuthoredWorkspaceContent } from '../state/workspacePersistence'
 import { nextDefaultProjectName } from './projectFileIO'
 import { runTidy } from './tidyGraph'
@@ -275,7 +275,7 @@ async function beginStartProject(name: string, options?: { carryUploadTarget?: b
   let replaces = current?.draft ? current.id : undefined
   if (hasAuthoredWorkspaceContent(useGraphStore.getState())) {
     if (current) {
-      const decision = await ui.requestNewProjectDecision(current.name, 'starting a new project', `new project "${name}"`)
+      const decision = await askToSaveOpenProject(current.name, 'starting a new project', `new project "${name}"`)
       if (decision === 'cancel') return false
       if (decision === 'yes') {
         useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()), { userSave: true })
@@ -449,4 +449,14 @@ export function settleShowcaseProject() {
     runTidy({ quiet: true, scope: 'all' })
     useGraphStore.temporal.getState().clear()
   }))
+}
+
+/**
+ * The "Save current project before continuing?" prompt, asked only when a
+ * save would keep something: opening another project must not stop to ask
+ * about a project nobody changed.
+ */
+export function askToSaveOpenProject(projectName: string, actionLabel: string, destinationLabel: string): Promise<NewProjectDecision> {
+  if (!openProjectHasUnsavedWork(captureWorkspace(useGraphStore.getState()))) return Promise.resolve('no')
+  return useUiStore.getState().requestNewProjectDecision(projectName, actionLabel, destinationLabel)
 }
