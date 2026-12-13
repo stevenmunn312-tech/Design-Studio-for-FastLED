@@ -213,7 +213,9 @@ describe('HardwarePartsShelf search', () => {
     expect(cardButton.getAttribute('data-just-added')).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: 'Download Sig 24 V supply' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add Sig supply card' }).getAttribute('data-just-added')).toBe('true'), { timeout: 5000 })
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add Sig supply card' }))
+    // Focus moves in an effect that runs after the commit that sets the mark,
+    // so it may land a tick later than the attribute.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add Sig supply card' })))
   })
 
   it('still finds a downloaded part by the online name it was searched for', async () => {
