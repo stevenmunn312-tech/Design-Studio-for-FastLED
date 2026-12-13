@@ -172,6 +172,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Open Project File on a project's own file in the Projects folder opens that
+  project. It used to make a copy each time ("Name 2", "Name 3"), saved to
+  the folder whether or not you chose to save.
 - An update that installs while you work in the browser app stays on offer:
   the status bar keeps a Reload to update button until you reload. The
   message that announced it was gone in five seconds, and the next screen

@@ -122,7 +122,7 @@ describe('projectStore', () => {
   it('opens a project file whose id is already here as a copy, leaving the original alone', async () => {
     const { useProjectStore } = await freshStore()
     const alpha = useProjectStore.getState().createProject('Alpha', workspace(['edited-since']))
-    const fromFile = { ...alpha, workspace: workspace(['from-file']) }
+    const fromFile = { ...alpha, updatedAt: alpha.updatedAt - 1000, workspace: workspace(['from-file']) }
 
     const opened = useProjectStore.getState().addOpenedProject(fromFile)
 
@@ -132,6 +132,19 @@ describe('projectStore', () => {
     const original = useProjectStore.getState().projects.find((project) => project.id === alpha.id)
     expect(original?.workspace.nodes.map((entry) => entry.id)).toEqual(['edited-since'])
     expect(opened.workspace.nodes.map((entry) => entry.id)).toEqual(['from-file'])
+  })
+
+  it('opens the project itself, not a copy, when the file is its own last save', async () => {
+    const { useProjectStore } = await freshStore()
+    const alpha = useProjectStore.getState().createProject('Alpha', workspace(['a']))
+    useProjectStore.getState().createProject('Beta', workspace(['b']))
+
+    const opened = useProjectStore.getState().addOpenedProject({ ...alpha })
+
+    expect(opened.id).toBe(alpha.id)
+    expect(opened.name).toBe('Alpha')
+    expect(useProjectStore.getState().currentProjectId).toBe(alpha.id)
+    expect(useProjectStore.getState().projects.map((project) => project.name).sort()).toEqual(['Alpha', 'Beta'])
   })
 
   it('opens a project file with a new id under its own id', async () => {

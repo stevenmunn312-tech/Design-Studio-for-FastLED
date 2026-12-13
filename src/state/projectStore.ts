@@ -1065,10 +1065,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   addOpenedProject: (project) => {
     const existing = get().projects
-    if (!existing.some((entry) => entry.id === project.id)) return get().upsertProject(project)
-    // The file carries the id of a project this browser already has (it was
-    // saved from here, or opened before). Replacing by id would overwrite that
-    // project with the file, including edits made since; open it beside it.
+    const known = existing.find((entry) => entry.id === project.id)
+    if (!known) return get().upsertProject(project)
+    // The file is this project's own last save (its file in the Projects
+    // folder, picked through Open Project File): the project is already here
+    // as that file has it, so open it. A copy each time would fill the folder
+    // with "Name 2", "Name 3" that nobody asked for.
+    if (known.updatedAt === project.updatedAt) return get().switchProject(known.id) ?? known
+    // The file carries the id of a project this browser already has, saved at
+    // another time. Replacing by id would overwrite that project with the
+    // file, including edits made since; open it beside it.
     const fresh = makeProject(project.name)
     return get().upsertProject({
       ...project,
