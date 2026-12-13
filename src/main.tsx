@@ -6,7 +6,7 @@ import { ErrorBoundary } from './components/Layout/ErrorBoundary'
 import { removeOfflineInstall, servedByDesktopApp, updateIsArriving } from './utils/appUpdate'
 import { EMBEDDED } from './utils/embedMode'
 import { hydrateProjectStorage } from './state/projectStore'
-import { rememberOpenScreens } from './state/reopenAfterReload'
+import { rememberOpenScreens, uploadUnderWay } from './state/reopenAfterReload'
 
 // Dev-only: warn if any infinitely-animated element grows a CSS filter again
 // (an unbounded GPU-memory leak in Chromium). Tree-shaken out of production.
@@ -33,6 +33,16 @@ function reloadOnce(): boolean {
 }
 
 window.addEventListener('vite:preloadError', (event) => {
+  // Not under a build or an upload: the reload would cut the page off from a
+  // board that is half flashed. The screen that asked reports that it could
+  // not open, and the status bar keeps the reload on offer for afterwards.
+  if (uploadUnderWay()) {
+    void import('./state/uiStore').then(({ useUiStore }) => {
+      useUiStore.getState().setUpdateReady()
+      useUiStore.getState().setStatus('An update is installed, so that screen cannot open yet. Reload the app when the upload has finished.', 'error')
+    })
+    return
+  }
   if (reloadOnce()) event.preventDefault()
 })
 

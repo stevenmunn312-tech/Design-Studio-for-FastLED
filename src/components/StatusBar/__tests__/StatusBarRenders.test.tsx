@@ -65,3 +65,17 @@ describe('StatusBar update notice', () => {
     }
   })
 })
+
+describe('StatusBar update notice during an upload', () => {
+  it('holds the reload back until the upload has finished', () => {
+    useUiStore.setState({ statusText: 'Ready', statusLevel: 'idle', updateReady: true })
+    useUploadStore.setState({ status: { phase: 'uploading', message: 'Uploading…' } })
+    const view = render(<StatusBar />)
+    const button = view.getByRole('button', { name: 'Reload to update' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    act(() => useUploadStore.setState({ status: { phase: 'done', message: 'Done' } }))
+    expect(button.disabled).toBe(false)
+    act(() => useUploadStore.setState({ status: { phase: 'idle', message: '' } }))
+    useUiStore.setState({ updateReady: false })
+  })
+})

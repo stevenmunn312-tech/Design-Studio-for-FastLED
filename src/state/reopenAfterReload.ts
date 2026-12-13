@@ -43,6 +43,16 @@ interface OpenScreens {
   outputNodeId?: string
 }
 
+/**
+ * Whether a build or an upload is running. A reload then would cut the page
+ * off from it mid-compile or mid-flash, so the app does not reload itself
+ * until it has finished.
+ */
+export function uploadUnderWay(): boolean {
+  const { phase } = useUploadStore.getState().status
+  return phase === 'compiling' || phase === 'uploading' || phase === 'working'
+}
+
 type NoteStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 function sessionNotes(): NoteStore | undefined {

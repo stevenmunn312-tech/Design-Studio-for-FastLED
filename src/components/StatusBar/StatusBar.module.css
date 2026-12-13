@@ -68,7 +68,12 @@
   cursor: pointer;
 }
 
-.update:hover,
+.update:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.update:hover:not(:disabled),
 .update:focus-visible {
   background: var(--accent-ui);
   color: var(--accent-ui-text);

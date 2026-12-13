@@ -56,6 +56,8 @@ export default function StatusBar() {
   const selectedFqbn = useUploadStore((s) => s.selectedFqbn)
   const selectedPort = useUploadStore((s) => s.selectedPort)
   const ports = useUploadStore((s) => s.ports)
+  const uploadPhase = useUploadStore((s) => s.status.phase)
+  const uploading = uploadPhase === 'compiling' || uploadPhase === 'uploading' || uploadPhase === 'working'
   const portsScanned = useUploadStore((s) => s.portsScanned)
   const helper = useUploadStore((s) => s.helper)
 
@@ -105,13 +107,17 @@ export default function StatusBar() {
           </button>
         )}
         {/* The update message above is gone in five seconds; this stays until
-            the reload. Leaving the page saves the project first (App.tsx). */}
+            the reload. Leaving the page saves the project first (App.tsx).
+            Not during a build or an upload, which the reload would cut off. */}
         {updateReady && (
           <button
             type="button"
             className={styles.update}
             onClick={() => window.location.reload()}
-            title="An update is installed. Reload the app to use it."
+            disabled={uploading}
+            title={uploading
+              ? 'An update is installed. Reload the app when the upload has finished.'
+              : 'An update is installed. Reload the app to use it.'}
           >
             Reload to update
           </button>

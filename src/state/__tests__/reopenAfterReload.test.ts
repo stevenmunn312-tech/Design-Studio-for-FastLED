@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { REOPEN_WINDOW_MS, rememberOpenScreens, reopenRememberedScreens } from '../reopenAfterReload'
+import { REOPEN_WINDOW_MS, rememberOpenScreens, reopenRememberedScreens, uploadUnderWay } from '../reopenAfterReload'
 import { usePerformanceDeckSession } from '../player/performanceDeckSessionStore'
 import { useUiStore } from '../uiStore'
 import { useUploadStore } from '../upload/uploadStore'
@@ -133,5 +133,19 @@ describe('the screen asked for, across a reload the app made', () => {
     reopenRememberedScreens(anyNode, 2000, store)
     expect(useUiStore.getState().helpOpen).toBe(false)
     expect(useUiStore.getState().workspaceMode).toBe('graph')
+  })
+})
+
+describe('a reload the app would make itself', () => {
+  it('waits for a build or an upload, and for nothing else', () => {
+    const phase = (p: string) => useUploadStore.setState({ status: { phase: p, message: '' } } as never)
+    for (const busy of ['compiling', 'uploading', 'working']) {
+      phase(busy)
+      expect(uploadUnderWay(), busy).toBe(true)
+    }
+    for (const quiet of ['idle', 'done', 'error', 'cancelled']) {
+      phase(quiet)
+      expect(uploadUnderWay(), quiet).toBe(false)
+    }
   })
 })

@@ -180,6 +180,8 @@ share link, migrating it where a shape has changed.
   the new build, but now opens once it is back. Help, the Build Diagram, a
   screen design, a board or deploy popup used to be lost with the click that
   asked for it. A live touch screen that was open comes back with it.
+  During a build or an upload the app does not reload itself, and Reload to
+  update waits: the reload would cut the page off from a board mid-flash.
 - A Text node drawing wired text kept its font table in RAM on AVR boards: 220
   bytes of an Uno's 2,048 for the 3×5 font and 470 for 5×8. The table now
   stays in flash, and so do a typed Text's letters and Clock Display's digits.
