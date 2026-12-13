@@ -172,6 +172,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- An update that installs while you work in the browser app stays on offer:
+  the status bar keeps a Reload to update button until you reload. The
+  message that announced it was gone in five seconds, and the next screen
+  opened after it reloaded the app unasked.
 - A Text node drawing wired text kept its font table in RAM on AVR boards: 220
   bytes of an Uno's 2,048 for the 3×5 font and 470 for 5×8. The table now
   stays in flash, and so do a typed Text's letters and Clock Display's digits.

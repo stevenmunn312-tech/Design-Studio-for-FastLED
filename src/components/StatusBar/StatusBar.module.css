@@ -54,6 +54,26 @@
 
 .dismiss:hover { color: var(--text-primary); }
 
+/* Stays until the reload, so it never shrinks away for the message. */
+.update {
+  flex-shrink: 0;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--accent-ui);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--accent-ui);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.update:hover,
+.update:focus-visible {
+  background: var(--accent-ui);
+  color: var(--accent-ui-text);
+}
+
 .right {
   margin-left: auto;
   display: flex;

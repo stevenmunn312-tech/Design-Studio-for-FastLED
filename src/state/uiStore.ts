@@ -257,6 +257,10 @@ function loadSpectrumVisualizerMode(): SpectrumVisualizerMode {
 interface UiState {
   statusText: string
   statusLevel: StatusLevel
+  /** A newer build is installed and this page still runs the old one. Stays
+   *  set until the page reloads: the status message that says so is gone in
+   *  five seconds, and the next lazy screen opened would reload unasked. */
+  updateReady: boolean
   workspaceMode: WorkspaceMode
   /** Session-only navigation. Display documents remain persisted beside
    * graphData in GraphState; this only says which editor is currently open. */
@@ -365,6 +369,7 @@ interface UiState {
   lastStartChoice: StartChoice
   appDialog: AppDialogState | null
   setStatus: (text: string, level?: StatusLevel) => void
+  setUpdateReady: () => void
   setWorkspaceMode: (mode: WorkspaceMode) => void
   /** The Graph workspace with its preview panel open: where a freshly loaded
    *  starter or example lands, so the first thing seen is it running. */
@@ -564,6 +569,7 @@ const initialWorkspacePanelLayouts = loadWorkspaceLayouts()
 export const useUiStore = create<UiState>((set, get) => ({
   statusText: 'Ready',
   statusLevel: 'idle',
+  updateReady: false,
   workspaceMode: 'graph',
   designWorkspaceView: { kind: 'graph' },
   liveTouchScreenDisplayId: null,
@@ -627,6 +633,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   newProjectPrompt: { open: false, projectName: '', actionLabel: 'creating a new project', destinationLabel: 'a new blank project' },
   lastStartChoice: load<StartChoice>(START_CHOICE_KEY, null),
   appDialog: null,
+
+  setUpdateReady: () => set({ updateReady: true }),
 
   setStatus: (text, level = 'info') => {
     if (statusTimer) clearTimeout(statusTimer)

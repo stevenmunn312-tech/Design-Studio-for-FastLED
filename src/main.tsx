@@ -66,6 +66,7 @@ if (serviceWorkers?.controller && !DESKTOP) {
     }
     void import('./state/uiStore').then(({ useUiStore }) => {
       useUiStore.getState().setStatus('An update is installed. Reload the app to use it.', 'info')
+      useUiStore.getState().setUpdateReady()
     })
   })
 }

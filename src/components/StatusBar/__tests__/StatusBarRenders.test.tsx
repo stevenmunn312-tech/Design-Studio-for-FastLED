@@ -38,3 +38,30 @@ describe('StatusBar subscriptions', () => {
     expect(view.getByRole('status').textContent).toBe('Graph JSON exported')
   })
 })
+
+describe('StatusBar update notice', () => {
+  beforeEach(() => {
+    useUiStore.setState({ statusText: 'Ready', statusLevel: 'idle', updateReady: false })
+  })
+
+  it('offers no reload while the page runs the current build', () => {
+    const view = render(<StatusBar />)
+    expect(view.queryByRole('button', { name: 'Reload to update' })).toBeNull()
+  })
+
+  it('keeps the reload offer after the update message has cleared', () => {
+    vi.useFakeTimers()
+    try {
+      const view = render(<StatusBar />)
+      act(() => {
+        useUiStore.getState().setStatus('An update is installed. Reload the app to use it.', 'info')
+        useUiStore.getState().setUpdateReady()
+      })
+      act(() => { vi.advanceTimersByTime(60_000) })
+      expect(useUiStore.getState().statusText).toBe('Ready')
+      expect(view.getByRole('button', { name: 'Reload to update' })).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

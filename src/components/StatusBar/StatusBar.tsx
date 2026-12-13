@@ -21,8 +21,8 @@ const LEVEL_COLOR: Record<StatusLevel, string> = {
 }
 
 export default function StatusBar() {
-  const { statusText, statusLevel, fps } = useUiStore(useShallow((s) => ({
-    statusText: s.statusText, statusLevel: s.statusLevel, fps: s.fps,
+  const { statusText, statusLevel, updateReady, fps } = useUiStore(useShallow((s) => ({
+    statusText: s.statusText, statusLevel: s.statusLevel, updateReady: s.updateReady, fps: s.fps,
   })))
   const railRef = useRef<HTMLDivElement>(null)
   const railOverflow = useScrollOverflow(railRef)
@@ -102,6 +102,18 @@ export default function StatusBar() {
             title="Dismiss"
           >
             ×
+          </button>
+        )}
+        {/* The update message above is gone in five seconds; this stays until
+            the reload. Leaving the page saves the project first (App.tsx). */}
+        {updateReady && (
+          <button
+            type="button"
+            className={styles.update}
+            onClick={() => window.location.reload()}
+            title="An update is installed. Reload the app to use it."
+          >
+            Reload to update
           </button>
         )}
         {/* Spoken copy of the message. Every message falls back to "Ready"
