@@ -21,6 +21,7 @@ import { usePatternLibrary } from './state/patterns/patternLibrary'
 import { useMusicStore } from './state/player/musicStore'
 import { captureMusicLibrary, isMusicLibraryRestoring, removeUnusedMusicFiles, waitForMusicLibraryRestore } from './state/player/musicLibraryPersistence'
 import { saveAtRiskOnExit, savesSettled, useProjectStore } from './state/projectStore'
+import { reopenRememberedScreens } from './state/reopenAfterReload'
 import { readSharedWorkspace, clearShareHash } from './utils/shareGraph'
 import { NewerSaveFormatError } from './state/saveFormat'
 import { clearLibraryHash, importLibraryBundle, libraryImportStatus, readLibraryHash } from './state/library/libraryBundle'
@@ -348,6 +349,8 @@ export default function App() {
       await loadWorkspaceAfterParts(current.workspace.nodes, current.workspace.edges, current.workspace)
       if (cancelled) return
       landOnStartingWorkspace()
+      // After a reload the app made itself, the screen that was asked for.
+      reopenRememberedScreens((nodeId) => rootGraphNodes(useGraphStore.getState()).some((node) => node.id === nodeId))
       // A first visit opens on the showcase. Its Skip leads to the Start
       // Gallery, which is what a first visit used to open on.
       if (firstVisit) useUiStore.getState().openShowcase()

@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/Layout/ErrorBoundary'
 import { removeOfflineInstall, servedByDesktopApp, updateIsArriving } from './utils/appUpdate'
 import { EMBEDDED } from './utils/embedMode'
 import { hydrateProjectStorage } from './state/projectStore'
+import { rememberOpenScreens } from './state/reopenAfterReload'
 
 // Dev-only: warn if any infinitely-animated element grows a CSS filter again
 // (an unbounded GPU-memory leak in Chromium). Tree-shaken out of production.
@@ -25,6 +26,8 @@ function reloadOnce(): boolean {
   } catch {
     return false
   }
+  // The screen that was asked for opens again on the new build.
+  rememberOpenScreens()
   window.location.reload()
   return true
 }

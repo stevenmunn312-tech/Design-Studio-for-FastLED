@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { REOPEN_WINDOW_MS, rememberOpenScreens, reopenRememberedScreens } from '../reopenAfterReload'
+import { usePerformanceDeckSession } from '../player/performanceDeckSessionStore'
+import { useUiStore } from '../uiStore'
+import { useUploadStore } from '../upload/uploadStore'
+
+function notes() {
+  const held = new Map<string, string>()
+  return {
+    held,
+    getItem: (key: string) => held.get(key) ?? null,
+    setItem: (key: string, value: string) => { held.set(key, value) },
+    removeItem: (key: string) => { held.delete(key) },
+  }
+}
+
+function closeEverything(): void {
+  useUiStore.setState({
+    workspaceMode: 'graph', helpOpen: false, recoverOpen: false, templatesOpen: false, projectsOpen: false, ratingsOpen: false,
+  })
+  useUploadStore.setState({
+    boardPopupOpen: false, cliPopupOpen: false, pinoutProfileId: null, setupWizardOpen: false, deployPopupOpen: false,
+    activeOutputNodeId: null,
+    // Opening a board popup asks the helper for ports and cores.
+    refreshPorts: vi.fn(async () => undefined), refreshCores: vi.fn(async () => undefined),
+  } as never)
+  usePerformanceDeckSession.setState({ deckOpen: false })
+}
+
+const anyNode = () => true
+
+describe('the screen asked for, across a reload the app made', () => {
+  beforeEach(closeEverything)
+
+  it('opens Help again on the new build', () => {
+    const store = notes()
+    useUiStore.getState().openHelp()
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens(anyNode, 3000, store)
+    expect(useUiStore.getState().helpOpen).toBe(true)
+  })
+
+  it('returns to the workspace that was loading, with its popup', () => {
+    const store = notes()
+    useUiStore.getState().setWorkspaceMode('build')
+    useUploadStore.setState({ pinoutProfileId: 'esp32-devkit' })
+    usePerformanceDeckSession.setState({ deckOpen: true })
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens(anyNode, 3000, store)
+    expect(useUiStore.getState().workspaceMode).toBe('build')
+    expect(useUploadStore.getState().pinoutProfileId).toBe('esp32-devkit')
+    expect(usePerformanceDeckSession.getState().deckOpen).toBe(true)
+  })
+
+  it('opens once: a later reload by hand opens nothing', () => {
+    const store = notes()
+    useUiStore.getState().openHelp()
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens(anyNode, 3000, store)
+    closeEverything()
+    reopenRememberedScreens(anyNode, 4000, store)
+    expect(useUiStore.getState().helpOpen).toBe(false)
+    expect(store.held.size).toBe(0)
+  })
+
+  it('forgets a note the reload did not follow at once', () => {
+    const store = notes()
+    useUiStore.getState().openHelp()
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens(anyNode, 1000 + REOPEN_WINDOW_MS + 1, store)
+    expect(useUiStore.getState().helpOpen).toBe(false)
+  })
+
+  it('opens the deploy popup on its own LED output, and not at all when that node is gone', () => {
+    const store = notes()
+    useUploadStore.setState({ deployPopupOpen: true, activeOutputNodeId: 'out-2' })
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens(() => false, 2000, store)
+    expect(useUploadStore.getState().deployPopupOpen).toBe(false)
+
+    useUploadStore.setState({ deployPopupOpen: true, activeOutputNodeId: 'out-2' })
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens((id) => id === 'out-2', 2000, store)
+    expect(useUploadStore.getState().deployPopupOpen).toBe(true)
+    expect(useUploadStore.getState().activeOutputNodeId).toBe('out-2')
+  })
+
+  it('opens nothing from a note it cannot read', () => {
+    const store = notes()
+    store.held.set('design-studio-for-fastled.reopen-after-reload', '{"at":"soon","help":true')
+    reopenRememberedScreens(anyNode, 2000, store)
+    store.held.set('design-studio-for-fastled.reopen-after-reload', JSON.stringify({ at: 1000, workspace: 'cellar', help: 1 }))
+    reopenRememberedScreens(anyNode, 2000, store)
+    expect(useUiStore.getState().helpOpen).toBe(false)
+    expect(useUiStore.getState().workspaceMode).toBe('graph')
+  })
+})
