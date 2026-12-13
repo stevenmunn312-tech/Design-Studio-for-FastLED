@@ -16,7 +16,7 @@ function notes() {
 
 function closeEverything(): void {
   useUiStore.setState({
-    workspaceMode: 'graph', designWorkspaceView: { kind: 'graph' }, helpOpen: false, recoverOpen: false, templatesOpen: false, projectsOpen: false, ratingsOpen: false,
+    workspaceMode: 'graph', designWorkspaceView: { kind: 'graph' }, liveTouchScreenDisplayId: null, helpOpen: false, recoverOpen: false, templatesOpen: false, projectsOpen: false, ratingsOpen: false,
   })
   useUploadStore.setState({
     boardPopupOpen: false, cliPopupOpen: false, pinoutProfileId: null, setupWizardOpen: false, deployPopupOpen: false,
@@ -105,6 +105,24 @@ describe('the screen asked for, across a reload the app made', () => {
     reopenRememberedScreens({ hasNode: () => true, hasDisplay: (id) => id === 'screen-1' }, 2000, store)
     expect(useUiStore.getState().designWorkspaceView).toEqual({ kind: 'display', displayId: 'screen-1' })
     expect(useUiStore.getState().workspaceMode).toBe('graph')
+  })
+
+  it('brings the live touch screen back, also when it was open behind another tab', () => {
+    const store = notes()
+    useUiStore.getState().openLiveTouchScreen('screen-1')
+    useUiStore.getState().openHelp()
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens({ hasNode: () => true, hasDisplay: () => false }, 2000, store)
+    expect(useUiStore.getState().liveTouchScreenDisplayId).toBeNull()
+
+    useUiStore.getState().openLiveTouchScreen('screen-1')
+    useUiStore.getState().setWorkspaceMode('build')
+    rememberOpenScreens(1000, store)
+    closeEverything()
+    reopenRememberedScreens(anyNode, 2000, store)
+    expect(useUiStore.getState().liveTouchScreenDisplayId).toBe('screen-1')
+    expect(useUiStore.getState().workspaceMode).toBe('build')
   })
 
   it('opens nothing from a note it cannot read', () => {

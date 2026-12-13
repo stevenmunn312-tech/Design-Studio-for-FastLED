@@ -27,6 +27,8 @@ interface OpenScreens {
   workspace?: WorkspaceMode
   /** The custom display whose editor was open: a sub-view of Graph. */
   display?: string
+  /** The screen design the live touch overlay was opened on. */
+  liveTouch?: string
   help?: true
   recover?: true
   templates?: true
@@ -59,6 +61,7 @@ export function rememberOpenScreens(now = Date.now(), notes = sessionNotes()): v
   const open: OpenScreens = { at: now }
   if (ui.workspaceMode !== 'graph') open.workspace = ui.workspaceMode
   if (ui.designWorkspaceView.kind === 'display') open.display = ui.designWorkspaceView.displayId
+  if (ui.liveTouchScreenDisplayId) open.liveTouch = ui.liveTouchScreenDisplayId
   if (ui.helpOpen) open.help = true
   if (ui.recoverOpen) open.recover = true
   if (ui.templatesOpen) open.templates = true
@@ -115,6 +118,9 @@ export function reopenRememberedScreens(
   if (!open) return
   const ui = useUiStore.getState()
   const upload = useUploadStore.getState()
+  // First: opening the overlay lands on the Graph tab and leaves the editor,
+  // and it stays open, unseen, behind whichever of those is chosen next.
+  if (typeof open.liveTouch === 'string' && project.hasDisplay(open.liveTouch)) ui.openLiveTouchScreen(open.liveTouch)
   if (open.workspace && WORKSPACES.includes(open.workspace)) ui.setWorkspaceMode(open.workspace)
   // After the workspace: choosing one leaves the editor. Without its design
   // the editor would open on nothing.
