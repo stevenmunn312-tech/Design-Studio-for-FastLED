@@ -677,9 +677,13 @@ export function controlGraphCause(
   const actual = outputPortDataType(source.node, port)
   const into = target ? `${inputLabel ?? wire!.targetHandle} on ${nodeLabel(target)}` : ''
   const want = CONTROL_VALUE_WORDS[required] ?? required
-  const cause = actual && CONTROL_VALUE_WORDS[actual]
-    ? `${from} sends ${CONTROL_VALUE_WORDS[actual]}, but ${into || 'the input it feeds'} needs ${want}.`
-    : `${from} is not something this build can read as ${want}${into ? ` for ${into}` : ''}.`
+  // A matching kind means the source itself is what the build cannot read
+  // (a Beat Detect on a microphone under an SD player), not the value it sends.
+  const cause = actual === required
+    ? `${from} is not something this build can read${into ? ` for ${into}` : ''}.`
+    : actual && CONTROL_VALUE_WORDS[actual]
+      ? `${from} sends ${CONTROL_VALUE_WORDS[actual]}, but ${into || 'the input it feeds'} needs ${want}.`
+      : `${from} is not something this build can read as ${want}${into ? ` for ${into}` : ''}.`
   return {
     message: `${cause} ${headline}`.trim(),
     ...(advice ? { fix: advice } : {}),

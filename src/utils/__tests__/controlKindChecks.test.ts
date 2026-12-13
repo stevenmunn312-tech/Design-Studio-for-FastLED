@@ -100,4 +100,28 @@ describe('a firmware refusal that leads with its cause', () => {
     expect(card.fix).toContain('Use supported scalar nodes')
     expect(card.fix).not.toContain('control graph requires')
   })
+
+  // The wire carries the right kind of value; where it comes from is what an
+  // SD player cannot read. The card must not claim a kind mismatch.
+  it('blames the source, not the value, when the kinds already match', () => {
+    const card = buildGraphDiagnostics([
+      node('player', 'PatternMaster', { beatTransitions: true }),
+      node('coll', 'PatternCollection', { patternIds: ['a'] }),
+      node('out', 'MatrixOutput'),
+      node('audio', 'Audio', { sourceId: 'kind:microphone' }),
+      node('mic', 'MicInput'),
+      node('beat', 'BeatDetect'),
+      node('sd', 'SDCard'),
+      node('amp', 'Amplifier'),
+    ], [
+      edge('set', 'coll', 'patternset', 'player', 'patternset'),
+      edge('frame', 'player', 'frame', 'out', 'frame'),
+      edge('a1', 'audio', 'audio', 'player', 'audio'),
+      edge('a2', 'audio', 'audio', 'beat', 'audio'),
+      edge('b', 'beat', 'beat', 'player', 'beat'),
+    ]).find((entry) => entry.title === 'Output firmware cannot honour these controls')!
+    expect(card.message).toMatch(/^Beat Detect(’s Beat)? is not something this build can read for Beat on Music Player\. /)
+    expect(card.message).not.toContain('needs on / off')
+    expect(card.edgeIds).toEqual(['b'])
+  })
 })
