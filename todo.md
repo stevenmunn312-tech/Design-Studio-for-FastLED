@@ -570,10 +570,13 @@ are S, M or L. Sections run from most to least harmful.
   `permissions:` block in `ci.yml` or `compile-matrix.yml`; the source
   launchers skip `npm ci` after a lockfile change.
   Done: `npm audit fix` and vitest 4.1.12 leave 4 moderate dev-only
-  advisories (glob and minimatch inside `vite-plugin-pwa`'s workbox-build;
-  the fix is vite-plugin-pwa 2.0, a major upgrade: decided 2026-12-08 as a
-  later task of its own, checking offline install and updates). Production
-  tree: none. Actions pinned to SHAs, `permissions: contents: read` on the
+  advisories (glob and minimatch inside `vite-plugin-pwa`'s workbox-build).
+  Cleared 2026-12-13: vite-plugin-pwa 2.0.0 alone does not fix them (it
+  still takes workbox-build 7.4.1 and its glob 11), so `package.json`
+  overrides workbox-build's glob to 15; drop the override once workbox-build
+  moves itself. The build's precache list and service worker are unchanged
+  but for entry order, and the built app loads with its server stopped.
+  Production tree: none. Actions pinned to SHAs, `permissions: contents: read` on the
   workflows, launchers reinstall on a lockfile change. Dependabot, decided
   2026-12-08: security fixes only, grouped (`.github/dependabot.yml`); the
   repository setting "Dependabot security updates" must be switched on.
