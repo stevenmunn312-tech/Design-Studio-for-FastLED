@@ -123,6 +123,13 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          // A new build takes over as soon as it is installed. The plugin sets
+          // these two for `autoUpdate` only while it injects the registration;
+          // with `injectRegister: false` it leaves them off, and the new worker
+          // then waits until every tab of the app has closed. src/main.tsx
+          // reloads onto the new build when the worker takes over.
+          skipWaiting: true,
+          clientsClaim: true,
           // Self-hosted fonts stay in the precache: the UI paints with them,
           // including offline. woff2 is Inter and JetBrains Mono; ttf is Audiowide.
           globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,ttf}'],

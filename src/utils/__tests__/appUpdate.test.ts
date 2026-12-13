@@ -94,3 +94,17 @@ describe('servedByDesktopApp', () => {
     expect(servedByDesktopApp()).toBe(true)
   })
 })
+
+describe('the offline install', () => {
+  // vite-plugin-pwa turns these on for `autoUpdate` only while it injects the
+  // registration itself. src/main.tsx registers the worker, so the build must
+  // state them: without them an update waits until every tab has closed.
+  it('lets a new build take over without waiting for every tab to close', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const config = readFileSync(resolve(__dirname, '../../../vite.config.ts'), 'utf8')
+    expect(config).toMatch(/injectRegister:\s*false/)
+    expect(config).toMatch(/skipWaiting:\s*true/)
+    expect(config).toMatch(/clientsClaim:\s*true/)
+  })
+})
