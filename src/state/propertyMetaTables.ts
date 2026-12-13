@@ -1260,6 +1260,9 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
     rotation:  { control: 'slider', min: -180, max: 180, step: 1 },
     thickness: { control: 'slider', min: 0, max: 6, step: 0.1 },
   },
+  // B Value stands in for a field, so it is clamped to 0–1 in preview and
+  // firmware; a bare number field took 2 and silently drew 1.
+  FieldMath: { value: N01 },
   FieldLevels: {
     low: N01,
     high: N01,
