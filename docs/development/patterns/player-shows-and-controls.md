@@ -632,6 +632,17 @@ Traps where preview and firmware split:
   but not a particular one loses that store to the dead-code pass, so a reader test
   must read every global it asserts. See
   [audio detectors](../../design/audio-detectors-and-hardware.md#payload-and-baked-shows).
+- **An SD show offers the decoder too.** `audioCapabilitySources`
+  (`src/state/audio/audioCapabilities.ts`) resolves Audio Decoder for a
+  Performance Generator with an SD card and an amplifier, as for a Music Player
+  (which wins when both exist), so a Stereo VU Meter wires to it. The show
+  player's rails read the decoder tap, falling back to the baked envelope
+  (`audioEnvFrames`) while decoding starts. Adding a meter, or the meter's Health
+  repair, adds the decoder Audio node when the graph has none. Preview: the show
+  plays through `PerformanceGeneratorBody`'s own `<audio>`, so that body hands
+  it to the decoder engine while it owns the transport, and `LEDPreview` stands
+  its local player down (one engine element at a time). Its volume goes through
+  `setPlayerVolume`, never `audio.volume`.
 - **VU levels are gated and scaled in one place per side.**
   `src/audio/stereoLevels.ts`'s `VU_RMS_NOISE_GATE`/`VU_RMS_REFERENCE` condition
   every browser producer of `leftLevel`/`rightLevel`;

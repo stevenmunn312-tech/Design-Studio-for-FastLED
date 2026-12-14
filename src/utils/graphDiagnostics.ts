@@ -77,8 +77,9 @@ export type GraphRepair =
   | { kind: 'move-i2c-pins'; boardId?: string }
   /** The show engine to wire into the only LED output there is. */
   | { kind: 'connect-show-output'; engineId: string; outputId: string }
-  /** The Audio node on the canvas to wire into a node's empty Audio input. */
-  | { kind: 'connect-audio'; audioId: string; targetId: string }
+  /** The Audio node on the canvas to wire into a node's empty Audio input, or
+   *  null to add one set to the board's own decoder first (no Audio node yet). */
+  | { kind: 'connect-audio'; audioId: string | null; targetId: string }
   /** The Music Player to give a new, wired Pattern Collection. */
   | { kind: 'add-pattern-collection'; playerId: string }
   /** A Controls wire into an LED output to move onto the player engine's own

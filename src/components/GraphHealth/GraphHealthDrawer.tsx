@@ -416,7 +416,8 @@ function ChecksDrawer() {
       return
     }
     if (issue.repair?.kind === 'connect-audio') {
-      const done = connectAudioInput(issue.repair.audioId, issue.repair.targetId)
+      const audioId = issue.repair.audioId ?? ensureRootAudioNode('decoder')
+      const done = audioId !== null && connectAudioInput(audioId, issue.repair.targetId)
       setStatus(done ? 'Audio connected' : 'That Audio input has already changed', done ? 'success' : 'info')
       return
     }

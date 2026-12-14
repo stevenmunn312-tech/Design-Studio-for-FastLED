@@ -9,6 +9,7 @@ import {
   connectAudioInput,
   connectShowOutput,
   disconnectTouchControls,
+  ensureRootAudioNode,
   movePartPinToFree,
   moveI2cPartsToBoardPins,
   rootGraphNodes,
@@ -173,6 +174,22 @@ describe('Connect Audio', () => {
     ], [])
     expect(cards().map((d) => d.title)).toEqual(['Stereo VU Meter has no Audio input'])
     expect(cards()[0].repair).toBeUndefined()
+  })
+
+  it('offers an SD show the decoder Audio node it does not have yet', () => {
+    useGraphStore.getState().loadGraph([
+      node('board-root', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }),
+      node('perf', 'PerformanceGenerator'), node('sd', 'SDCard'), node('amp', 'Amplifier'),
+      node('vu', 'StereoVuMeter'),
+    ], [])
+    const card = cards().find((d) => d.title === 'Stereo VU Meter has no Audio input')
+    expect(card?.repair).toEqual({ kind: 'connect-audio', audioId: null, targetId: 'vu' })
+    const audioId = ensureRootAudioNode('decoder')
+    expect(audioId).not.toBeNull()
+    expect(connectAudioInput(audioId!, 'vu')).toBe(true)
+    expect(cards().some((d) => d.title === 'Stereo VU Meter has no Audio input')).toBe(false)
+    const audio = useGraphStore.getState().nodes.find((n) => n.id === audioId)
+    expect(audio?.data.properties.sourceId).toBe('kind:decoder')
   })
 
   it('wires the Audio node on the canvas into the meter, and the card goes', () => {

@@ -153,6 +153,32 @@ describe('Music Player Stereo VU fixture', () => {
     expect(cpp).toContain('if (!_decoderTapLive) updateShowAudio(posMs);')
   })
 
+  it('drives the rails from an SD show through the decoder Audio node', () => {
+    const nodes = [
+      node('collection', 'PatternCollection', { patternIds: ['pattern'] }),
+      node('perf', 'PerformanceGenerator'),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4, chipset: 'WS2812B', colorOrder: 'GRB' }),
+      node('sd', 'SDCard'),
+      node('amp', 'Amplifier'),
+      node('audio', 'Audio', { sourceId: 'kind:decoder' }),
+      meter,
+    ]
+    const edges = [
+      edge('patterns', 'collection', 'patternset', 'perf', 'patternset'),
+      edge('frame', 'perf', 'frame', 'out', 'frame'),
+      edge('audio-vu', 'audio', 'audio', 'side-vu', 'audio'),
+    ]
+    expect(sdShowConnected(nodes, edges)).toBe(true)
+    expect(musicPlayerConnected(nodes, edges)).toBe(false)
+    const cpp = buildShowPlayer(nodes, edges, groups, {
+      patternSet: ['pattern'], bakedAudio: true, preferredTrack: 'Track', genericPlayer: false,
+    })
+    expect(cpp).toContain('FastLED.addLeds<WS2812B, VU_LEFT_PIN_side_vu, GRB>')
+    expect(cpp).toContain('audio_process_i2s(')
+    expect(cpp).toContain('(_decoderTapLive || audioEnvFrames > 0)')
+    expect(cpp).toContain('_stereoVuRender(_vuState_side_vu')
+  })
+
   it('builds a VU-only Music Player without inventing a matrix controller', () => {
     const standaloneMeter = node('side-vu', 'StereoVuMeter', {
       ...meter.data.properties,

@@ -9,6 +9,7 @@ import { useGraphStore } from '../../../../state/graphStore'
 import type { ShowFile } from '../../../../types/showFile'
 import { renderShowFrame } from '../../../../state/player/showPreview'
 import { usePerformanceBakeStore } from '../../../../state/player/performanceBakeStore'
+import { useDecoderAudioStore } from '../../../../state/audio/decoderAudioStore'
 
 // The device's entry policies come from the code generator; showEntryPolicies'
 // own test holds that. Here only the wiring is under test.
@@ -68,6 +69,36 @@ describe('PerformanceGeneratorBody', () => {
 
     unmount()
     expect(useShowPlayback.getState()).toMatchObject({ nodeId: null, show: null })
+  })
+
+  /*
+   * On the board an SD show's Audio Decoder is the song decoded from the card,
+   * so a Stereo VU Meter on the decoder follows it. In the preview the decoder
+   * listens to this body's element while the show owns the player.
+   */
+  it('hands its audio element to the decoder when the Audio node listens to it', async () => {
+    const attach = vi.spyOn(useDecoderAudioStore.getState(), 'attachPlayer').mockImplementation(() => undefined)
+    const detach = vi.spyOn(useDecoderAudioStore.getState(), 'detachPlayer').mockImplementation(() => undefined)
+    const audioNode = (sourceId: string) => ({
+      id: 'audio', type: 'studioNode', position: { x: 0, y: 0 },
+      data: { label: 'Audio', nodeType: 'Audio', category: 'input', properties: { sourceId }, inputs: [], outputs: [] },
+    }) as never
+    // Loading a graph clears the library, so the songs go back after it.
+    useGraphStore.getState().loadGraph([audioNode('kind:microphone')], [])
+    await waitForMusicLibraryRestore()
+    useMusicStore.setState({ entries: [entry] })
+    const { container, unmount } = render(<PerformanceGeneratorBody nodeId="perf" />)
+    await screen.findByRole('button', { name: /song\.mp3/ })
+    expect(attach).not.toHaveBeenCalled()
+
+    useGraphStore.getState().updateNodeProperty('audio', 'sourceId', 'kind:decoder')
+    const audio = container.querySelector('audio')
+    expect(audio).toBeTruthy()
+    await waitFor(() => expect(attach).toHaveBeenCalledWith(audio))
+    unmount()
+    expect(detach).toHaveBeenCalledWith(audio)
+    attach.mockRestore()
+    detach.mockRestore()
   })
 
   /*

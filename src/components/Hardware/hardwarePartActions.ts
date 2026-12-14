@@ -25,6 +25,7 @@ import { touchPadPartThresholds } from '../../state/peripherals/touchPad'
 import { isHardwareManagedSignalNodeType } from '../../build/hardware'
 import { outputForm, LED_OUTPUT_FORM_LABELS } from '../../state/output/ledOutputForm'
 import { automaticStereoVuLedCount, VU_LED_COUNT_CUSTOM_KEY } from '../../state/audio/stereoVuSizing'
+import { audioCapabilitySources } from '../../state/audio/audioCapabilities'
 import { partDerivedInputs, partDerivedOutputs } from '../../build/parts/partPorts'
 import { defaultSourceVoltageFor } from '../../state/peripherals/powerConverter'
 import { POWER_SUPPLY_NODE_TYPE, powerSupplyPartFacts } from '../../state/peripherals/powerSupply'
@@ -447,22 +448,30 @@ export function benchPartActions({
     // through an Audio node, so the first reader brings one set to the decoder,
     // as a microphone brings one set to itself. An Audio node already in the
     // graph is the user's, source included, and is left alone.
-    const audioAdded = entry.nodeType === 'SDCard' && ensureRootAudioNode('decoder') !== null
+    // A meter added where the board plays its own music (an SD show or a Music
+    // Player) listens to that music, so it brings the same decoder Audio node.
+    const meterHearsDecoder = entry.nodeType === 'StereoVuMeter'
+      && audioCapabilitySources(nodes).some((source) => source.kind === 'decoder')
+    const addedAudioId = entry.nodeType === 'SDCard' || meterHearsDecoder ? ensureRootAudioNode('decoder') : null
     const audioNodes = nodes.filter((node) => node.data.nodeType === 'Audio')
-    if (entry.nodeType === 'StereoVuMeter' && audioNodes.length === 1) {
+    const meterAudioId = entry.nodeType !== 'StereoVuMeter' ? null
+      : audioNodes.length === 1 ? audioNodes[0].id : addedAudioId
+    if (meterAudioId) {
       connectRoot({
-        source: audioNodes[0].id,
+        source: meterAudioId,
         sourceHandle: 'audio',
         target: nodeId,
         targetHandle: 'audio',
       })
     }
     setStatus(
-      entry.nodeType === 'StereoVuMeter' && audioNodes.length === 1
-        ? `Added ${entry.label} and connected Audio`
-        : audioAdded
-          ? `Added ${entry.label} and an Audio node set to Audio Decoder`
-          : `Added ${entry.label}`,
+      meterAudioId && addedAudioId
+        ? `Added ${entry.label} and connected an Audio node set to Audio Decoder`
+        : meterAudioId
+          ? `Added ${entry.label} and connected Audio`
+          : addedAudioId
+            ? `Added ${entry.label} and an Audio node set to Audio Decoder`
+            : `Added ${entry.label}`,
       'success',
     )
   }

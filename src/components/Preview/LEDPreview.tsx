@@ -564,12 +564,15 @@ export default function LEDPreview() {
 
   // Audio Decoder means the browser-side decoder in this player, just as the
   // same authored choice means the Music Player's decoder tap in firmware.
+  // While a show owns the transport its own element is the audible one, and
+  // the Performance Generator body hands that to the decoder instead.
+  const showOwnsAudio = transport !== null
   useEffect(() => {
     const player = playerRef.current
-    if (!player || graphAudioSourceKind !== 'decoder') return
+    if (!player || graphAudioSourceKind !== 'decoder' || showOwnsAudio) return
     useDecoderAudioStore.getState().attachPlayer(player)
     return () => useDecoderAudioStore.getState().detachPlayer(player)
-  }, [graphAudioSourceKind])
+  }, [graphAudioSourceKind, showOwnsAudio])
 
   useEffect(() => {
     const canvasWrap = canvasWrapRef.current

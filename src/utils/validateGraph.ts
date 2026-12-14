@@ -48,7 +48,7 @@ import { mainsDiagnostics } from './mainsValidation'
 import { withoutUnresolved } from '../build/parts/partResolution'
 import { shownDesignId } from '../state/displays/transportDisplay'
 import { templateControlPlan } from '../state/displays/templateControlPlan'
-import { resolveAudioCapabilitySource } from '../state/audio/audioCapabilities'
+import { audioCapabilitySources, resolveAudioCapabilitySource } from '../state/audio/audioCapabilities'
 import { audioSourceSwitchFor, audioSwitchProblems } from '../state/audio/audioSourceSwitch'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { usesNetwork } from '../codegen/peripherals/networkCpp'
@@ -1285,17 +1285,21 @@ export function buildGraphDiagnostics(
     const props = meter.data.properties as Record<string, unknown>
     if (props.enabled === false) continue
     if (!incoming.has(`${meter.id}:audio`)) {
-      // With an Audio node already on the canvas the card can wire it itself.
+      // With an Audio node already on the canvas the card can wire it itself;
+      // with none, a board that plays its own music (an SD show or a Music
+      // Player) can add the decoder's and wire that.
       const audio = nodes.find((node) => node.data.nodeType === 'Audio')
+      const audioId = audio?.id
+        ?? (audioCapabilitySources(nodes).some((source) => source.kind === 'decoder') ? null : undefined)
       diagnostics.push({
         id: `${meter.id}-audio`, severity: 'error', category: 'connection',
         title: 'Stereo VU Meter has no Audio input',
         message: 'The paired side strings stay black until an Audio node is connected.',
         fix: 'Connect Audio to the meter’s Audio socket, or disable the fixture.',
         nodeIds: [meter.id], nodeLabel: nodeLabel(meter),
-        ...(audio ? {
+        ...(audioId !== undefined ? {
           action: 'connect-audio' as const,
-          repair: { kind: 'connect-audio' as const, audioId: audio.id, targetId: meter.id },
+          repair: { kind: 'connect-audio' as const, audioId, targetId: meter.id },
         } : {}),
       })
     }

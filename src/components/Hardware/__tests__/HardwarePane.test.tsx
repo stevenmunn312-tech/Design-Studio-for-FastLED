@@ -641,6 +641,37 @@ describe('HardwarePane', () => {
     expect(container.querySelectorAll('[aria-label="Stereo VU Meter paired LED strings"]')).toHaveLength(2)
   })
 
+  /*
+   * An SD show (as its starter opens) has a card and an amplifier but no Audio
+   * node. The meter listens to the songs the board plays, so it brings the
+   * decoder's Audio node and wires it.
+   */
+  it('adds the decoder Audio node and wires it when a Stereo VU Meter joins an SD show', () => {
+    useGraphStore.setState({
+      nodes: [
+        ...useGraphStore.getState().nodes,
+        node('PerformanceGenerator', 'perf') as never,
+        node('SDCard', 'sd') as never,
+        node('Amplifier', 'amp') as never,
+        node('MatrixOutput', 'out', { form: 'matrix', width: 16, height: 16, dataPin: 5 }) as never,
+      ],
+    })
+    render(<HardwarePane />)
+
+    addPart('LED outputs', 'Stereo VU Meter')
+
+    const state = useGraphStore.getState()
+    const audio = state.nodes.filter((entry) => entry.data.nodeType === 'Audio')
+    expect(audio).toHaveLength(1)
+    expect((audio[0].data.properties as Record<string, unknown>).sourceId).toBe('kind:decoder')
+    const meter = state.nodes.find((entry) => entry.data.nodeType === 'StereoVuMeter')!
+    expect(state.edges).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: audio[0].id, target: meter.id, targetHandle: 'audio' }),
+    ]))
+    expect(useUiStore.getState().statusText)
+      .toBe('Added Stereo VU Meter and connected an Audio node set to Audio Decoder')
+  })
+
   it('adds a standalone Stereo VU Meter with 16 LEDs per side', () => {
     render(<HardwarePane />)
     addPart('LED outputs', 'Stereo VU Meter')

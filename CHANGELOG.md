@@ -11,6 +11,12 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- The Stereo VU Meter works in a Music-synced SD Show. With an amplifier on the
+  bench, the Audio node's Audio Decoder source is the show's songs from the
+  card, as it is for a Music Player. Adding a meter to a show with no Audio
+  node adds one set to Audio Decoder and wires it, and Graph Health offers the
+  same for a meter already on the bench. In the preview the rails follow the
+  show's song as it plays.
 - Text and Clock Display can draw in your own bitmap font. Set Font to Imported
   font, then drop a BDF file on the node, or type or paste the glyphs as rows of
   `#` and `.`; Edit glyphs reopens them to redraw a letter. A font is up to

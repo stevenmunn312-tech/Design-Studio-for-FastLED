@@ -56,24 +56,27 @@ export function audioCapabilitySources(nodes: readonly StudioNode[]): AudioCapab
       node,
     }))
 
-  // The software decoder is a real on-device source only in the Music Player
-  // workflow. A music source and an output device are both required: the card
-  // or the Bluetooth or radio stream tells us where the music comes from, and the
-  // amplifier tells us that this build is an audio player. Performance
-  // Generator remains a separate pre-baked show workflow and does not expose a
-  // live decoder source.
+  // The software decoder is a real on-device source only where the board plays
+  // the music itself: a Music Player, or a Performance Generator's SD show. A
+  // music source and an output device are both required: the card or the
+  // Bluetooth or radio stream tells us where the music comes from, and the
+  // amplifier tells us that this build is an audio player. An SD show's player
+  // decodes its songs from the card as a Music Player does, so the same tap
+  // (backed by the show's baked envelope) feeds whatever the Audio node drives.
   const sdCard = nodes.find((node) => node.data.nodeType === 'SDCard')
   const hasAmplifier = hasAudioOutputStage(nodes)
   const player = nodes.find((node) => node.data.nodeType === 'PatternMaster'
     && musicPlayerHasMusic(node, nodes))
+  // A Music Player wins over a show, as it does in `resolveBuildMode`.
+  const show = !player && nodes.some((node) => node.data.nodeType === 'PerformanceGenerator')
   // A streamed source (Bluetooth, Internet Radio) is the player's own; a card
   // in the graph alongside a radio only holds its station list.
   const source = player ? musicPlayerSource(player) : 'SD Card'
   const provider = source === 'SD Card' ? sdCard : player
-  const decoder: AudioCapabilitySource[] = provider && hasAmplifier && player
+  const decoder: AudioCapabilitySource[] = provider && hasAmplifier && (player || show)
     ? [{
         id: `decoder:${provider.id}`,
-        label: source === 'SD Card' ? 'Music Player' : `Music Player (${source})`,
+        label: show ? 'SD Show' : source === 'SD Card' ? 'Music Player' : `Music Player (${source})`,
         kind: 'decoder',
         node: provider,
       }]
@@ -194,7 +197,7 @@ export function audioCapabilityOptions(nodes: readonly StudioNode[]): AudioCapab
       value: audioCapabilityIntent('decoder'),
       label: 'Audio Decoder',
       source: source('decoder'),
-      unavailableHint: 'Add an amplifier in Hardware and a Music Player with an SD card, Bluetooth or Internet Radio as its Music Source to enable.',
+      unavailableHint: 'Add an amplifier in Hardware, and either a Music Player with an SD card, Bluetooth or Internet Radio as its Music Source, or a Performance Generator with an SD card, to enable.',
     },
   ]
 }

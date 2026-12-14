@@ -8,8 +8,10 @@ the main LED output remains an independent frame output.
 
 1. Open **Hardware**, choose **LED outputs**, and add **Stereo VU Meter**.
 2. If the project has exactly one Audio node, Studio connects it automatically.
-   Otherwise, connect the Audio node's output to the meter's **Audio** input on
-   the graph.
+   In a Music-synced SD Show or a Music Player with no Audio node yet, Studio
+   adds one set to **Audio Decoder** and connects it, so the rails follow the
+   songs the board plays from the card. Otherwise, connect the Audio node's
+   output to the meter's **Audio** input on the graph.
 3. Choose the LED Matrix or HUB75 Panel that the rails should flank. Choose
    **Standalone** if there is no main frame.
 4. Set each rail's LED count, data pin, the chipset and colour order, and the

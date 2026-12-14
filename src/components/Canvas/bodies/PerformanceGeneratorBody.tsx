@@ -5,6 +5,8 @@ import { wiredPatternCollection, wiredShowPalettes, wiredTransitionStyles } from
 import { resolveShowTarget } from '../../../state/player/showTarget'
 import { useShowPlayback } from '../../../state/player/showPlayback'
 import { usePlayerTransport } from '../../../state/player/playerTransport'
+import { useDecoderAudioStore } from '../../../state/audio/decoderAudioStore'
+import { graphAudioCapabilityKind } from '../../../state/audio/audioCapabilities'
 import { createShowRenderContext, renderShowFrame, showStateAt, sectionAt } from '../../../state/player/showPreview'
 import { showEntryPolicies } from '../../../state/player/showEntryPolicies'
 import { performanceOptionsFromProperties } from '../../../codegen/performanceGenerator'
@@ -236,6 +238,9 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
     const audio = audioRef.current
     if (!audio) return
     setPlaybackError(null)
+    // Once the decoder has taken this element over it sounds through the
+    // analysis context, which must be resumed inside the press.
+    useDecoderAudioStore.getState().resumePlayer()
     audio.play()
       .then(() => {
         setPlaying(true)
@@ -270,7 +275,7 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
 
   function handleLoadedMetadata() {
     const audio = audioRef.current
-    if (audio) audio.volume = usePlayerTransport.getState().volume
+    if (audio) useDecoderAudioStore.getState().setPlayerVolume(audio, usePlayerTransport.getState().volume)
     if (pendingPlayRef.current) {
       pendingPlayRef.current = false
       playAudio()
@@ -322,10 +327,25 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
     const patternIndex = show?.patternSet?.length ? showStateAt(show, posMs).patternIndex : -1
     usePlayerTransport.getState().setPos(posMs, playing, patternIndex)
   }, [posMs, playing, show])
+  // Through the decoder engine, never `audio.volume`: once the decoder hears
+  // this element, the element's own volume would scale what it measures.
   const volume = usePlayerTransport((s) => s.volume)
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume
+    if (audioRef.current) useDecoderAudioStore.getState().setPlayerVolume(audioRef.current, volume)
   }, [volume, audioUrl])
+
+  // On the board an SD show's Audio Decoder is this song decoded from the
+  // card, so in the preview the decoder listens to this element while this
+  // show owns the player (the preview's own player hands it over).
+  const ownsTransport = usePlayerTransport((s) => s.transport?.nodeId === nodeId)
+  const decoderListens = useGraphStore((s) => graphAudioCapabilityKind(rootGraphNodes(s)) === 'decoder')
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio || !ownsTransport || !decoderListens) return
+    useDecoderAudioStore.getState().attachPlayer(audio)
+    useDecoderAudioStore.getState().setPlayerVolume(audio, usePlayerTransport.getState().volume)
+    return () => useDecoderAudioStore.getState().detachPlayer(audio)
+  }, [ownsTransport, decoderListens, show])
 
   const live = show ? showStateAt(show, posMs) : null
   const sec = entry?.analysis ? sectionAt(entry.analysis.sections, posMs) : undefined

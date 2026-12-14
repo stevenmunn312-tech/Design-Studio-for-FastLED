@@ -62,6 +62,23 @@ describe('audio capability sources', () => {
     expect(resolveAudioCapabilitySource([sd, amp, player], 'decoder:sd-1')?.id).toBe('decoder:sd-1')
   })
 
+  it('offers the audio decoder for an SD show with an amplifier, and a Music Player wins', () => {
+    const sd = hardware('sd-1', 'SDCard')
+    const amp = hardware('amp-1', 'Amplifier')
+    const show = hardware('perf-1', 'PerformanceGenerator')
+    expect(audioCapabilitySources([sd, show])).toEqual([])
+    expect(audioCapabilitySources([amp, show])).toEqual([])
+    expect(audioCapabilitySources([sd, amp, show])).toMatchObject([
+      { id: 'decoder:sd-1', label: 'SD Show', kind: 'decoder' },
+    ])
+    const audio = hardware('audio-1', 'Audio', { sourceId: 'kind:decoder' })
+    expect(graphAudioCapabilitySource([audio, sd, amp, show])?.node).toBe(sd)
+    const player = hardware('player-1', 'PatternMaster')
+    expect(audioCapabilitySources([sd, amp, show, player])).toMatchObject([
+      { id: 'decoder:sd-1', label: 'Music Player', kind: 'decoder' },
+    ])
+  })
+
   it('maps one decoder choice to the Music Player capability', () => {
     const sd = hardware('sd-1', 'SDCard')
     const amp = hardware('amp-1', 'Amplifier')
