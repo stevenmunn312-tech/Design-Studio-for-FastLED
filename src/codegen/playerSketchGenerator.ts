@@ -2396,7 +2396,7 @@ ${lines(audioFeatureResetCpp(audioFeatures))}${bakedAudio ? '    // updateShowAu
 ${lines(audioFeatureEdgesCpp(audioFeatures))}}
 
 void resetDecoderTapLevels() {
-${needsStereoLevels ? '  portENTER_CRITICAL(&_decoderTapMux);\n  _decoderLeftSquares = _decoderRightSquares = 0;\n  _decoderLevelFrames = 0;\n  portEXIT_CRITICAL(&_decoderTapMux);\n  _audioLeftLevel = _audioRightLevel = 0.0f;\n' : ''}${needsLoudness ? '  _audioLoudness = 0.0f;\n' : ''}
+${needsStereoLevels ? '  portENTER_CRITICAL(&_decoderTapMux);\n  _decoderLeftSquares = 0;\n  _decoderRightSquares = 0;\n  _decoderLevelFrames = 0;\n  portEXIT_CRITICAL(&_decoderTapMux);\n  _audioLeftLevel = _audioRightLevel = 0.0f;\n' : ''}${needsLoudness ? '  _audioLoudness = 0.0f;\n' : ''}
   _decoderTapLastMs = 0;
   _decoderTapLive = false;
 }

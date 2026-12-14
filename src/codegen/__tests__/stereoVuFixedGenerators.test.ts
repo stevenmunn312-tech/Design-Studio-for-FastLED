@@ -120,6 +120,10 @@ describe('Music Player Stereo VU fixture', () => {
     expect(cpp).toContain('resetDecoderTapLevels();  // clear capture for the new source; VU state remains intact')
     const resetBody = cpp.slice(cpp.indexOf('void resetDecoderTapLevels()'), cpp.indexOf('void resetDecoderTapLevels()') + 400)
     expect(resetBody).not.toContain('_vuState_side_vu')
+    // One store per volatile: a chained assignment reads the volatile back
+    // and is deprecated (-Wvolatile on the S3's GCC 14).
+    expect(resetBody).toContain('_decoderLeftSquares = 0;\n  _decoderRightSquares = 0;')
+    expect(resetBody).not.toMatch(/_decoderLeftSquares = _decoderRightSquares/)
     expect(cpp.match(new RegExp(STEREO_GLOBAL_MARKER.replace(/[{}]/g, '\\$&'), 'g'))).toHaveLength(1)
   })
 
