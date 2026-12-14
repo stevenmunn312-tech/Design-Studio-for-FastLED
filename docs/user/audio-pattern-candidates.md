@@ -1,12 +1,12 @@
 # Audio pattern release candidates
 
-The Audio Reactive shelf holds 100 bundled candidates for audition (`bundled-audio-1` to
-`bundled-audio-100`, in `AUDIO_BUNDLED_PATTERNS`; a test pins the count and the ids).
+The Audio Reactive shelf holds 130 bundled candidates for audition (`bundled-audio-1` to
+`bundled-audio-130`, in `AUDIO_BUNDLED_PATTERNS`; a test pins the count and the ids).
 The final release selection is 50 app patterns and 50 community patterns; that split has
 not been made.
 
 The first 72 ids are unchanged. Fourteen saved library patterns follow (73-86), then
-fourteen new musical scenes (87-100). Exact copies of the promoted saved patterns are
+fourteen new musical scenes (87-100) and the thirty patterns of the bonus pack (101-130). Exact copies of the promoted saved patterns are
 deduplicated when the library loads; their disk files are kept. A saved personal copy of
 a promoted pattern that the bundled version has since diverged from stays in the library
 beside it.
@@ -78,6 +78,25 @@ editable nodes when instantiated as copies.
 - Beat Phase supplies beat and bar timing, with an energy-driven motion floor between beats.
 - Recordings made before the structure, pitch or Vibe payloads keep those nodes' defaults.
   Energy-driven output works; build and drop gestures need the matching detector payload.
+
+## Bonus pack (101-130)
+
+Thirty matrix patterns built in `src/state/patterns/bundledAudioPack.ts` on one rig
+(`audioPackBuilder.ts`). A slow mood signal, smoothed loudness on the room scale, tells
+calm music from driving music and sets each pattern's pace. One beat response follows the
+mids on calm music and the bass on driving music, slight when calm and stronger when
+driving. In true silence a pattern rests dim; it does not go black. The shared energy
+stage rests brighter here (light floor 0.8), so the calm look keeps its colour. These
+patterns have no buildup or drop gesture, and the regression fixtures below do not cover
+them. They are tuned on a 32x32 matrix.
+
+| Ids | Patterns |
+|---|---|
+| 101-110 | Two looks in one pattern, calm and driving, crossing over with the mood: Silk and Thunder, Mist and Neon, Velvet and Voltage, Petal and Shard, Tide and Storm, Whisper and Roar, Shell and Vortex, Dawn and Blaze, Drift and Drive, Lullaby and Riot |
+| 111-115 | Sub Bloom, Prism Tunnel, Aurora Curtain, Hex Reactor, Liquid Chrome |
+| 116-120 | Rose Window Spectrum, Orbit Halo, Shock Lattice, Neon Rain, Hyperdrive |
+| 121-125 | Moire Drums, Twin Halo, Ember Storm, Jewel Box, Circuit Pulse |
+| 126-130 | Silk Current, Ghost Crystal, Lissajous Loom, Stained Cells, Drum Garden |
 
 ## Auditioning the final fifty
 

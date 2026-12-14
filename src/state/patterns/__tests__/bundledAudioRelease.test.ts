@@ -9,7 +9,8 @@ import type { StudioEdge, StudioNode } from '../../graphStore'
 import { releasePixels, renderReleaseScenario } from './audioReleaseFixtures'
 
 const promoted = AUDIO_BUNDLED_PATTERNS.slice(72, 86)
-const fresh = AUDIO_BUNDLED_PATTERNS.slice(86)
+const fresh = AUDIO_BUNDLED_PATTERNS.slice(86, 100)
+const pack = AUDIO_BUNDLED_PATTERNS.slice(100)
 const definitions = new Map(NODE_LIBRARY.map((definition) => [definition.type, definition]))
 
 function node(id: string, type: string, properties: Record<string, unknown> = {}): StudioNode {
@@ -22,7 +23,7 @@ function node(id: string, type: string, properties: Record<string, unknown> = {}
 
 describe('audio release candidates', () => {
   it('appends fourteen saved and fourteen fresh patterns without changing prior identities', () => {
-    expect(AUDIO_BUNDLED_PATTERNS).toHaveLength(100)
+    expect(AUDIO_BUNDLED_PATTERNS).toHaveLength(130)
     expect(promoted.map((pattern) => pattern.name)).toEqual(SAVED_AUDIO_SEEDS.map((seed) => seed.name))
     expect(fresh).toHaveLength(14)
     expect(AUDIO_BUNDLED_PATTERNS[71].name).toBe('Velvet Ink Choir')
@@ -37,8 +38,24 @@ describe('audio release candidates', () => {
     }
   })
 
-  it('validates every new wire against current ports and emits all twenty-eight patterns as firmware', () => {
-    for (const pattern of [...promoted, ...fresh]) {
+  it('appends the thirty bonus pack patterns after the release candidates', () => {
+    expect(pack).toHaveLength(30)
+    expect(pack[0].name).toBe('Silk and Thunder')
+    expect(pack[0].id).toBe('bundled-audio-101')
+    expect(pack[29].name).toBe('Drum Garden')
+    expect(pack[29].id).toBe('bundled-audio-130')
+    for (const pattern of pack) {
+      expect(pattern.bestOn, pattern.name).toEqual(['matrix'])
+      expect(pattern.subgraph.nodes.some((entry) => entry.id === 'dynEnergy'), pattern.name).toBe(true)
+      // Every node feeds the output: nothing is emitted that the frame never reads.
+      const fed = new Set(pattern.subgraph.edges.map((edge) => edge.source))
+      const idle = pattern.subgraph.nodes.filter((entry) => entry.data.nodeType !== 'GroupOutput' && !fed.has(entry.id))
+      expect(idle.map((entry) => entry.id), pattern.name).toEqual([])
+    }
+  })
+
+  it('validates every new wire against current ports and emits the release and pack patterns as firmware', () => {
+    for (const pattern of [...promoted, ...fresh, ...pack]) {
       const byId = new Map(pattern.subgraph.nodes.map((entry) => [entry.id, entry]))
       for (const edge of pattern.subgraph.edges) {
         const sourceNode = byId.get(edge.source)!
@@ -74,9 +91,9 @@ describe('audio release candidates', () => {
         expect(cpp, pattern.name).toContain('n_pattern__buildup_result')
       }
     }
-    // Twenty-eight validations and firmware emissions: 1.2 s alone, past the
-    // default five seconds when the whole suite shares the machine.
-  }, 30_000)
+    // Fifty-eight validations and firmware emissions: past the default five
+    // seconds when the whole suite shares the machine.
+  }, 60_000)
 
   it('holds the detected drop impact for the envelope and gives stronger drops a larger gesture', () => {
     const gentle = renderReleaseScenario(fresh[0], 'drop', 16, 16, 0.15)

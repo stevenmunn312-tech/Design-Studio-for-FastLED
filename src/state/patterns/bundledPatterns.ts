@@ -56,6 +56,7 @@ import { SAVED_AUDIO_SEEDS } from './bundledSavedAudioPatterns'
 import { WEBSITE_FEATURED_PATTERNS } from './websiteFeaturedPatterns'
 import { RELEASE_AUDIO_A_SEEDS } from './bundledAudioReleaseA'
 import { RELEASE_AUDIO_B_SEEDS } from './bundledAudioReleaseB'
+import { AUDIO_PACK_SEEDS } from './bundledAudioPack'
 import { withEnergyDynamics } from './energyDynamics'
 
 export const AUDIO_REACTIVE_CATEGORY_ID = 'audio-reactive'
@@ -1124,7 +1125,9 @@ const shapedAudioSeeds = (seeds: BundledSeed[]) =>
 /** Release candidates remain bundled until the final fifty are selected. */
 export const AUDIO_BUNDLED_PATTERNS = materializeBundledPatterns(
   [...shapedAudioSeeds([...AUDIO_PATTERN_SEEDS, ...AUDIO_STRING_SEEDS, ...AUDIO_LATE_SEEDS, ...SAVED_AUDIO_SEEDS]),
-    ...RELEASE_AUDIO_A_SEEDS, ...RELEASE_AUDIO_B_SEEDS],
+    ...RELEASE_AUDIO_A_SEEDS, ...RELEASE_AUDIO_B_SEEDS,
+    // The bonus pack builds its own energy stage, like the release builder.
+    ...AUDIO_PACK_SEEDS as BundledSeed[]],
   'audio',
   AUDIO_REACTIVE_CATEGORY_ID,
   Date.UTC(2026, 6, 29, 12, 0, 0),

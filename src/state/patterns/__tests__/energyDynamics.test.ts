@@ -24,7 +24,7 @@ function node(id: string, type: string, properties: Record<string, unknown> = {}
 
 describe('shared energy dynamics', () => {
   it('ends every bundled audio pattern with the stage', () => {
-    expect(shaped).toHaveLength(100)
+    expect(shaped).toHaveLength(130)
     for (const pattern of shaped) {
       const ids = new Set(pattern.subgraph.nodes.map((entry) => entry.id))
       expect(ids.has('dynColor'), pattern.name).toBe(true)
@@ -50,7 +50,7 @@ describe('shared energy dynamics', () => {
       for (const entry of SAVED_AUDIO_SEEDS[index].subgraph.nodes) expect(ids.has(entry.id), `${pattern.name}: ${entry.id}`).toBe(true)
     }
     // Release scenes shape their own exposure, so they take only the colour lift.
-    for (const pattern of AUDIO_BUNDLED_PATTERNS.slice(86)) {
+    for (const pattern of AUDIO_BUNDLED_PATTERNS.slice(86, 100)) {
       expect(pattern.subgraph.nodes.some((entry) => entry.id === 'dynBrightness'), pattern.name).toBe(false)
     }
   })
