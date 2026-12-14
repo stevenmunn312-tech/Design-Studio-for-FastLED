@@ -60,6 +60,17 @@ describe('the Code node A and B inputs', () => {
     // A comment or a string mentioning a does not count.
     expect(codeInputNames('// a palette\nconst char *s = "a b";')).toEqual(['a', 'b'])
   })
+
+  // A field named b (a pixel's blue channel) is not a variable named b.
+  it('keeps B bound when the Global section only reads a .b or ->b field', () => {
+    const global = 'void dim(int i) { CRGB px = leds[i]; leds[i] = CRGB(px.r, px.g, px.b / 2); }'
+    expect(codeInputNames(global)).toEqual(['a', 'b'])
+    expect(codeInputNames('int f(CRGB *p) { return p->b + p -> a; }')).toEqual(['a', 'b'])
+    expect(codeInputNames('int b = 3;')).toEqual(['a'])
+    const res = run('leds[0] = CRGB(0, b, 0); dim(0);', { globalCode: global, b: 80 })
+    expect(res.error).toBeNull()
+    expect(pixelAt(res.pixels, 0, 0)).toEqual({ r: 0, g: 80, b: 0 })
+  })
 })
 
 describe('codeSandbox.worker — handleRunRequest', () => {

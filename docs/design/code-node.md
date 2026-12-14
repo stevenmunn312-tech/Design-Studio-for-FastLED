@@ -32,7 +32,8 @@ render, and a bespoke shim DSL the user would have to rewrite code into.
   section as `a` and `b`. Both sides declare them in a block around the Loop,
   so a loop that declares its own `a` shadows the input; a name the Global
   section already uses stays the user's (`codeInputNames` in
-  `src/state/codeInputs.ts`, read by emitter and sandbox).
+  `src/state/codeInputs.ts`, read by emitter and sandbox). A field access
+  (`px.b`, `p->a`) is not a use: it names a member, not the variable.
 - Two editors: **Global** (`properties.globalCode`, file scope: helpers,
   persistent variables, palettes) and **Loop** (`properties.code`, inside
   `loop()`, writes `leds[]`).

@@ -22,8 +22,9 @@ function withoutCommentsAndStrings(source: string): string {
     .replace(/'(?:\\.|[^'\\\n])*'/g, "''")
 }
 
-/** The input names the loop gets: those the Global section does not use itself. */
+/** The input names the loop gets: those the Global section does not use itself.
+ *  A member access (`px.b`, `p->b`) names a field, not a variable, so it does not count. */
 export function codeInputNames(globalCode: string): CodeInputName[] {
   const code = withoutCommentsAndStrings(globalCode)
-  return CODE_INPUT_NAMES.filter((name) => !new RegExp(`\\b${name}\\b`).test(code))
+  return CODE_INPUT_NAMES.filter((name) => !new RegExp(`(?<!\\.\\s*)(?<!->\\s*)\\b${name}\\b`).test(code))
 }

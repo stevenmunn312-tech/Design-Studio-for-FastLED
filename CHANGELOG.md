@@ -182,6 +182,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A Code node keeps its A and B inputs when the Global section only reads a
+  colour's `.b` (or any field named `a` or `b`). The B input used to be dropped,
+  so the loop stopped with "b is not defined".
 - Opening another project asks "Save current project before continuing?" only
   when the open project has changes a save would keep. It used to ask every
   time, even about a project nobody had touched.
