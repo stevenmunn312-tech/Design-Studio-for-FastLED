@@ -1,12 +1,12 @@
 # Audio pattern release candidates
 
-The Audio Reactive shelf holds 130 bundled candidates for audition (`bundled-audio-1` to
-`bundled-audio-130`, in `AUDIO_BUNDLED_PATTERNS`; a test pins the count and the ids).
+The Audio Reactive shelf holds 131 bundled candidates for audition (`bundled-audio-1` to
+`bundled-audio-131`, in `AUDIO_BUNDLED_PATTERNS`; a test pins the count and the ids).
 The final release selection is 50 app patterns and 50 community patterns; that split has
 not been made.
 
 The first 72 ids are unchanged. Fourteen saved library patterns follow (73-86), then
-fourteen new musical scenes (87-100) and the thirty patterns of the bonus pack (101-130). Exact copies of the promoted saved patterns are
+fourteen new musical scenes (87-100) and the thirty patterns of the bonus pack (101-130), then Road Hoppers (131). Exact copies of the promoted saved patterns are
 deduplicated when the library loads; their disk files are kept. A saved personal copy of
 a promoted pattern that the bundled version has since diverged from stays in the library
 beside it.
@@ -97,6 +97,15 @@ them. They are tuned on a 32x32 matrix.
 | 116-120 | Rose Window Spectrum, Orbit Halo, Shock Lattice, Neon Rain, Hyperdrive |
 | 121-125 | Moire Drums, Twin Halo, Ember Storm, Jewel Box, Circuit Pulse |
 | 126-130 | Silk Current, Ghost Crystal, Lissajous Loom, Stained Cells, Drum Garden |
+
+Road Hoppers (131) is a small game scene on the same rig, drawn by one Code node whose C++
+lives in `src/state/patterns/roadHoppersCode.ts`. Green frogs cross a road of cars and
+trucks, one leap a cell on the beat (Code input A, the beat hit), scattered so they pop
+rather than march. Each frog looks ahead before it leaps and dodges forward, sideways or
+back; now and then one leaps without looking, so most frogs cross and some are run over.
+The mood (input B) opens more lanes and sends more frogs out. Quiet music with no beat
+walks them across slowly. It scales its cells to the panel: one pixel a cell on 16x16, two
+on 32x32.
 
 ## Auditioning the final fifty
 

@@ -1,8 +1,9 @@
 // The bonus audio pack: ten patterns that morph between a calm and a driving
-// look with the music's mood, then twenty audio-reactive scenes on the same
-// mood and beat rig. Appended to the Audio Reactive shelf; ids come from
-// position, so new patterns go on the end.
+// look with the music's mood, twenty audio-reactive scenes on the same mood
+// and beat rig, then a small game scene drawn by a Code node. Appended to the
+// Audio Reactive shelf; ids come from position, so new patterns go on the end.
 import { AudioPackBuilder } from './audioPackBuilder'
+import { ROAD_HOPPERS_GLOBAL, ROAD_HOPPERS_LOOP } from './roadHoppersCode'
 
 
 /** Field morph: one render path. Calm = soft drifting cloud in pastels;
@@ -692,6 +693,16 @@ function drumGarden() {
   return lit(g, over(g, 'scene', 'soil', 'glow'))
 }
 
+/** Frogs cross a busy road, leaping on the beat; all of it one Code node
+ *  (roadHoppersCode.ts). A is the beat hit, B the mood: driving music opens
+ *  every lane and sends more frogs out. */
+function roadHoppers() {
+  const g = new AudioPackBuilder('Road Hoppers')
+  g.node('game', 'Code', { globalCode: ROAD_HOPPERS_GLOBAL, code: ROAD_HOPPERS_LOOP })
+  g.wire('pulseClamp', 'result', 'game', 'a').wire('mood', 'result', 'game', 'b')
+  return g.finish('game')
+}
+
 /** In shelf order. Exported as builders so an offline render can make one pattern at a time. */
 export const AUDIO_PACK_BUILDERS = [
   silkAndThunder, mistAndNeon, velvetAndVoltage, petalAndShard, tideAndStorm,
@@ -700,6 +711,7 @@ export const AUDIO_PACK_BUILDERS = [
   roseWindowSpectrum, orbitHalo, shockLattice, neonRain, hyperdrive,
   moireDrums, twinHalo, emberStorm, jewelBox, circuitPulse,
   silkCurrent, ghostCrystal, lissajousLoom, stainedCells, drumGarden,
+  roadHoppers,
 ]
 
 export const AUDIO_PACK_SEEDS = AUDIO_PACK_BUILDERS.map((build) => build())

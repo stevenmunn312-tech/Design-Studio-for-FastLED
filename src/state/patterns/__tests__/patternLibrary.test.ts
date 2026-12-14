@@ -205,8 +205,8 @@ describe('patternLibrary', () => {
 
   it('ships immutable bundled patterns for both built-in shelves', async () => {
     expect(STANDARD_BUNDLED_PATTERNS).toHaveLength(59)
-    expect(AUDIO_BUNDLED_PATTERNS).toHaveLength(130)
-    expect(BUNDLED_PATTERNS).toHaveLength(189)
+    expect(AUDIO_BUNDLED_PATTERNS).toHaveLength(131)
+    expect(BUNDLED_PATTERNS).toHaveLength(190)
     expect(STANDARD_BUNDLED_PATTERNS.every((pattern) => (
       pattern.bundled && pattern.categoryId === STANDARD_CATEGORY_ID
     ))).toBe(true)

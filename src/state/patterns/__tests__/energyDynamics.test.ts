@@ -24,7 +24,7 @@ function node(id: string, type: string, properties: Record<string, unknown> = {}
 
 describe('shared energy dynamics', () => {
   it('ends every bundled audio pattern with the stage', () => {
-    expect(shaped).toHaveLength(130)
+    expect(shaped).toHaveLength(131)
     for (const pattern of shaped) {
       const ids = new Set(pattern.subgraph.nodes.map((entry) => entry.id))
       expect(ids.has('dynColor'), pattern.name).toBe(true)

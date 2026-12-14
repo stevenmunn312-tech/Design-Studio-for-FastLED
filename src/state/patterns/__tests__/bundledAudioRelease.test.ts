@@ -23,7 +23,7 @@ function node(id: string, type: string, properties: Record<string, unknown> = {}
 
 describe('audio release candidates', () => {
   it('appends fourteen saved and fourteen fresh patterns without changing prior identities', () => {
-    expect(AUDIO_BUNDLED_PATTERNS).toHaveLength(130)
+    expect(AUDIO_BUNDLED_PATTERNS).toHaveLength(131)
     expect(promoted.map((pattern) => pattern.name)).toEqual(SAVED_AUDIO_SEEDS.map((seed) => seed.name))
     expect(fresh).toHaveLength(14)
     expect(AUDIO_BUNDLED_PATTERNS[71].name).toBe('Velvet Ink Choir')
@@ -38,12 +38,14 @@ describe('audio release candidates', () => {
     }
   })
 
-  it('appends the thirty bonus pack patterns after the release candidates', () => {
-    expect(pack).toHaveLength(30)
+  it('appends the thirty bonus pack patterns and Road Hoppers after the release candidates', () => {
+    expect(pack).toHaveLength(31)
     expect(pack[0].name).toBe('Silk and Thunder')
     expect(pack[0].id).toBe('bundled-audio-101')
     expect(pack[29].name).toBe('Drum Garden')
     expect(pack[29].id).toBe('bundled-audio-130')
+    expect(pack[30].name).toBe('Road Hoppers')
+    expect(pack[30].id).toBe('bundled-audio-131')
     for (const pattern of pack) {
       expect(pattern.bestOn, pattern.name).toEqual(['matrix'])
       expect(pattern.subgraph.nodes.some((entry) => entry.id === 'dynEnergy'), pattern.name).toBe(true)
