@@ -1,9 +1,11 @@
 // The bonus audio pack: ten patterns that morph between a calm and a driving
 // look with the music's mood, twenty audio-reactive scenes on the same mood
-// and beat rig, then a small game scene drawn by a Code node. Appended to the
-// Audio Reactive shelf; ids come from position, so new patterns go on the end.
+// and beat rig, then small game scenes, each drawn by one Code node. Appended
+// to the Audio Reactive shelf; ids come from position, so new patterns go on
+// the end.
 import { AudioPackBuilder } from './audioPackBuilder'
 import { ROAD_HOPPERS_GLOBAL, ROAD_HOPPERS_LOOP } from './roadHoppersCode'
+import { SKY_SIEGE_GLOBAL, SKY_SIEGE_LOOP } from './skySiegeCode'
 
 
 /** Field morph: one render path. Calm = soft drifting cloud in pastels;
@@ -703,6 +705,16 @@ function roadHoppers() {
   return g.finish('game')
 }
 
+/** A drone fleet marches on the beat and a cannon fires back on it; all of
+ *  it one Code node (skySiegeCode.ts). A is the beat hit, B the mood:
+ *  driving music brings a bigger fleet, more bombs and a passing saucer. */
+function skySiege() {
+  const g = new AudioPackBuilder('Sky Siege')
+  g.node('game', 'Code', { globalCode: SKY_SIEGE_GLOBAL, code: SKY_SIEGE_LOOP })
+  g.wire('pulseClamp', 'result', 'game', 'a').wire('mood', 'result', 'game', 'b')
+  return g.finish('game')
+}
+
 /** In shelf order. Exported as builders so an offline render can make one pattern at a time. */
 export const AUDIO_PACK_BUILDERS = [
   silkAndThunder, mistAndNeon, velvetAndVoltage, petalAndShard, tideAndStorm,
@@ -711,7 +723,7 @@ export const AUDIO_PACK_BUILDERS = [
   roseWindowSpectrum, orbitHalo, shockLattice, neonRain, hyperdrive,
   moireDrums, twinHalo, emberStorm, jewelBox, circuitPulse,
   silkCurrent, ghostCrystal, lissajousLoom, stainedCells, drumGarden,
-  roadHoppers,
+  roadHoppers, skySiege,
 ]
 
 export const AUDIO_PACK_SEEDS = AUDIO_PACK_BUILDERS.map((build) => build())

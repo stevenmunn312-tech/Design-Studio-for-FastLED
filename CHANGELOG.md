@@ -19,6 +19,10 @@ share link, migrating it where a shape has changed.
   of cars and trucks on the beat, dodging traffic as they go, with more frogs
   and more traffic as the music drives harder. Most make it across. It is one
   Code node, so open it to see how a small game runs on a matrix.
+- Sky Siege on the Audio Reactive shelf: a fleet of block drones marches on
+  the beat and drops bombs while a cannon behind crumbling shields dodges and
+  fires back, each hit bursting into sparks. Louder music brings a bigger
+  fleet, more bombs and a saucer. Like Road Hoppers it is one Code node.
 - The Stereo VU Meter works in a Music-synced SD Show. With an amplifier on the
   bench, the Audio node's Audio Decoder source is the show's songs from the
   card, as it is for a Music Player. Adding a meter to a show with no Audio

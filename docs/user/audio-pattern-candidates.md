@@ -1,12 +1,12 @@
 # Audio pattern release candidates
 
-The Audio Reactive shelf holds 131 bundled candidates for audition (`bundled-audio-1` to
-`bundled-audio-131`, in `AUDIO_BUNDLED_PATTERNS`; a test pins the count and the ids).
+The Audio Reactive shelf holds 132 bundled candidates for audition (`bundled-audio-1` to
+`bundled-audio-132`, in `AUDIO_BUNDLED_PATTERNS`; a test pins the count and the ids).
 The final release selection is 50 app patterns and 50 community patterns; that split has
 not been made.
 
 The first 72 ids are unchanged. Fourteen saved library patterns follow (73-86), then
-fourteen new musical scenes (87-100) and the thirty patterns of the bonus pack (101-130), then Road Hoppers (131). Exact copies of the promoted saved patterns are
+fourteen new musical scenes (87-100) and the thirty patterns of the bonus pack (101-130), then two game scenes (131-132). Exact copies of the promoted saved patterns are
 deduplicated when the library loads; their disk files are kept. A saved personal copy of
 a promoted pattern that the bundled version has since diverged from stays in the library
 beside it.
@@ -106,6 +106,15 @@ back; now and then one leaps without looking, so most frogs cross and some are r
 The mood (input B) opens more lanes and sends more frogs out. Quiet music with no beat
 walks them across slowly. It scales its cells to the panel: one pixel a cell on 16x16, two
 on 32x32.
+
+Sky Siege (132) is a fixed-shooter scene, also one Code node (`skySiegeCode.ts`), with its
+own small block sprites. A fleet of drones marches one step on each beat, steps down at
+each edge and drops bombs; the last third of a fleet marches on the off-beat too. A cannon
+behind three shields dodges bombs, slides under the nearest drone and fires on the beat;
+hits burst into sparks in the drone's colour. The mood brings a third rank, more bombs, a
+second shot in the air and a saucer across the top. The cannon nearly always clears the
+wave; if the fleet reaches the ground it blinks and a new wave flies in. It needs at least
+16x16: 5x4 sprites from 24 rows up, 3x2 below, and every unit doubles on 64x64.
 
 ## Auditioning the final fifty
 
