@@ -4,6 +4,7 @@
 // to the Audio Reactive shelf; ids come from position, so new patterns go on
 // the end.
 import { AudioPackBuilder } from './audioPackBuilder'
+import { MAZE_GRAZER_GLOBAL, MAZE_GRAZER_LOOP } from './mazeGrazerCode'
 import { ROAD_HOPPERS_GLOBAL, ROAD_HOPPERS_LOOP } from './roadHoppersCode'
 import { SKY_SIEGE_GLOBAL, SKY_SIEGE_LOOP } from './skySiegeCode'
 
@@ -715,6 +716,16 @@ function skySiege() {
   return g.finish('game')
 }
 
+/** A grazer clears a fresh maze of dots while hunters give chase; all of it
+ *  one Code node (mazeGrazerCode.ts). A is the beat hit, B the mood: the
+ *  maze glows on the beat and driving music lets more hunters out. */
+function mazeGrazer() {
+  const g = new AudioPackBuilder('Maze Grazer')
+  g.node('game', 'Code', { globalCode: MAZE_GRAZER_GLOBAL, code: MAZE_GRAZER_LOOP })
+  g.wire('pulseClamp', 'result', 'game', 'a').wire('mood', 'result', 'game', 'b')
+  return g.finish('game')
+}
+
 /** In shelf order. Exported as builders so an offline render can make one pattern at a time. */
 export const AUDIO_PACK_BUILDERS = [
   silkAndThunder, mistAndNeon, velvetAndVoltage, petalAndShard, tideAndStorm,
@@ -723,7 +734,7 @@ export const AUDIO_PACK_BUILDERS = [
   roseWindowSpectrum, orbitHalo, shockLattice, neonRain, hyperdrive,
   moireDrums, twinHalo, emberStorm, jewelBox, circuitPulse,
   silkCurrent, ghostCrystal, lissajousLoom, stainedCells, drumGarden,
-  roadHoppers, skySiege,
+  roadHoppers, skySiege, mazeGrazer,
 ]
 
 export const AUDIO_PACK_SEEDS = AUDIO_PACK_BUILDERS.map((build) => build())

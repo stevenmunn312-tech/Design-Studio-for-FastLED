@@ -23,6 +23,10 @@ share link, migrating it where a shape has changed.
   the beat and drops bombs while a cannon behind crumbling shields dodges and
   fires back, each hit bursting into sparks. Louder music brings a bigger
   fleet, more bombs and a saucer. Like Road Hoppers it is one Code node.
+- Maze Grazer on the Audio Reactive shelf: a grazer eats its way round a fresh
+  random maze while hunters give chase, and a power pellet turns the chase
+  round. The maze glows on the beat, the grazer runs in time with it, and
+  louder music lets more hunters out. It is one Code node too.
 - The Stereo VU Meter works in a Music-synced SD Show. With an amplifier on the
   bench, the Audio node's Audio Decoder source is the show's songs from the
   card, as it is for a Music Player. Adding a meter to a show with no Audio

@@ -1,12 +1,12 @@
 # Audio pattern release candidates
 
-The Audio Reactive shelf holds 132 bundled candidates for audition (`bundled-audio-1` to
-`bundled-audio-132`, in `AUDIO_BUNDLED_PATTERNS`; a test pins the count and the ids).
+The Audio Reactive shelf holds 133 bundled candidates for audition (`bundled-audio-1` to
+`bundled-audio-133`, in `AUDIO_BUNDLED_PATTERNS`; a test pins the count and the ids).
 The final release selection is 50 app patterns and 50 community patterns; that split has
 not been made.
 
 The first 72 ids are unchanged. Fourteen saved library patterns follow (73-86), then
-fourteen new musical scenes (87-100) and the thirty patterns of the bonus pack (101-130), then two game scenes (131-132). Exact copies of the promoted saved patterns are
+fourteen new musical scenes (87-100) and the thirty patterns of the bonus pack (101-130), then three game scenes (131-133). Exact copies of the promoted saved patterns are
 deduplicated when the library loads; their disk files are kept. A saved personal copy of
 a promoted pattern that the bundled version has since diverged from stays in the library
 beside it.
@@ -115,6 +115,15 @@ hits burst into sparks in the drone's colour. The mood brings a third rank, more
 second shot in the air and a saucer across the top. The cannon nearly always clears the
 wave; if the fleet reaches the ground it blinks and a new wave flies in. It needs at least
 16x16: 5x4 sprites from 24 rows up, 3x2 below, and every unit doubles on 64x64.
+
+Maze Grazer (133) is a maze-chase scene, also one Code node (`mazeGrazerCode.ts`). Every
+level is a freshly generated maze with no dead ends, so there is always a way round. A
+grazer (a gold block) eats the dots, steering for the nearest dot it can reach before any
+hunter (hollow coloured frames) and taking a corner power pellet when one closes in; then
+it turns on the hunters for five seconds. Each hunter hunts its own way, and every so often
+they all ease off to their corners. The walls and dots glow on the beat, the grazer runs
+two rooms a beat, and the mood lets out a third and fourth hunter and quickens the chase.
+It is caught about once a maze. Rooms are 2 pixels on 32x32, 4 on 64x64 and 1 on 16x16.
 
 ## Auditioning the final fifty
 
