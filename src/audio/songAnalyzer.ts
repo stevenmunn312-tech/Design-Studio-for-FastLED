@@ -16,6 +16,7 @@
 
 import type { SongAnalysis, SongAnalysisCore } from '../types/showFile'
 import { decodeToMono } from './songAnalysisCommon'
+import { VU_RMS_REFERENCE } from './stereoLevels'
 import { analyzeSongSamples } from './fastledSongAnalysis'
 import type { AnalyzeRequest, AnalyzeResponse } from './songAnalyzer.worker'
 import { recordPerfTask } from '../dev/perfMonitor'
@@ -133,5 +134,5 @@ export async function analyzeSong(
     analysis = analyzeSongSamples(samples, sampleRate, durationMs, title)
   }
   recordPerfTask('musicAnalyze', performance.now() - analyzeStart, { mode })
-  return { ...analysis, channelLevels, channelCount }
+  return { ...analysis, channelLevels, channelLevelReference: VU_RMS_REFERENCE, channelCount }
 }

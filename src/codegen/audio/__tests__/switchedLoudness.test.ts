@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../../state/nodeLibrary'
 import { generateCpp } from '../../cppGenerator'
+import { METER_TO_LOUDNESS } from '../../../audio/stereoLevels'
 
 /*
  * Loudness behind a capture switch: the line input reads its own meters, and
@@ -48,10 +49,10 @@ describe('Loudness behind a capture switch', () => {
     const micArm = update.slice(elseAt, update.indexOf('_audioSpectrum[i] =', elseAt))
     expect(micArm).toContain('const fl::audio::Sample& _chunk = _audioProcessor->getSample();')
     expect(micArm).toContain('_audioLoudness = _level <= 0.0f ? 0.0f : (_level >= 1.0f ? 1.0f : _level);')
-    expect(micArm).not.toContain('_audioLoudness = fl::max(')
+    expect(micArm).not.toContain('fl::max(_audioLeftLevel, _audioRightLevel)')
     // The line input keeps its meters.
     const lineArm = update.slice(lineAt, elseAt)
-    expect(lineArm).toContain('_audioLoudness = fl::max(_audioLeftLevel, _audioRightLevel);')
+    expect(lineArm).toContain(`_audioLoudness = fl::min(1.0f, fl::max(_audioLeftLevel, _audioRightLevel) * ${Number(METER_TO_LOUDNESS.toPrecision(6))}f);`)
   })
 
   it('is the same rule as the microphone alone', () => {

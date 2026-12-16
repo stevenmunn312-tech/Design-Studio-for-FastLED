@@ -50,8 +50,10 @@ itself.
   fault.
 - Re-export older shows before using the Stereo VU Meter. Restored library
   entries with older audio analysis are re-analysed when the music file is
-  available. The generated player reads version 3 audio trailers; an older
-  `.show` file does not supply its stereo envelope.
+  available. The generated player reads version 3 and 4 audio trailers; an
+  older `.show` file does not supply its stereo envelope. A version 3 envelope
+  was baked against the old full scale, so its rails stop where that scale
+  clipped; analyse the song again for the full range.
 
 Channel swap changes which signal drives each physical rail; it does not swap
 their positions in the preview. The labels identify the source channel after a
@@ -67,8 +69,9 @@ channel-isolation fault.
 
 Live browser and PCM1802 firmware levels are short-window RMS values in the
 range 0–1. Both use 512 samples at 44.1 kHz (about 11.6 ms), a 0.006 normalized
-noise gate, and 0.25 RMS as full scale before the fixture gain and response
-controls. Non-finite or negative inputs become zero; over-range input clips to
+noise gate, and 0.5 RMS (about -6 dBFS) as full scale before the fixture gain
+and response controls. Mastered music sits above the earlier 0.25 RMS for much
+of a track, which held the rails near the top. Non-finite or negative inputs become zero; over-range input clips to
 one.
 
 The first release has no separate clipping diagnostic flag. Red pixels at the

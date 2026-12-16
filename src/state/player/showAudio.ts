@@ -6,7 +6,7 @@
 import type { AudioEnvelope } from '../../types/showFile'
 import type { AudioOverride } from '../graphEvaluator'
 import type { PitchSignal, SongStructureSignal, VibeSignal } from '../evaluator/types'
-import { decodedLoudness, resolveStereoLevels } from '../../audio/stereoLevels'
+import { decodedLoudness, envelopeChannelLevel, resolveStereoLevels } from '../../audio/stereoLevels'
 import { spectrumBytes, SPECTRUM_TRACK_BINS } from '../../audio/spectrumTrack'
 import {
   decodePitchRecord, decodeStructureRecord, decodeVibeRecord, detectorBytes, detectorFrameCount,
@@ -39,8 +39,8 @@ export function sampleEnvelope(
   const mids = clamp01(lerp(env.mids))
   const treble = clamp01(lerp(env.treble))
   const levels = resolveStereoLevels({
-    leftLevel: env.leftLevel.length === n ? lerp(env.leftLevel) : undefined,
-    rightLevel: env.rightLevel.length === n ? lerp(env.rightLevel) : undefined,
+    leftLevel: env.leftLevel.length === n ? envelopeChannelLevel(env.version, lerp(env.leftLevel)) : undefined,
+    rightLevel: env.rightLevel.length === n ? envelopeChannelLevel(env.version, lerp(env.rightLevel)) : undefined,
     channelCount: env.channelCount,
     bass,
     mids,

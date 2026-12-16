@@ -62,8 +62,12 @@ export interface ShowFile {
 }
 
 export interface AudioEnvelope {
-  /** The tagged `AENV` trailer version; the only envelope format there is. */
-  version: 3
+  /**
+   * The tagged `AENV` trailer version. 4 is the one baked now; 3 has the same
+   * layout with its channel levels on the Loudness scale, from before the
+   * meter's full scale moved, and is read through `envelopeChannelLevel`.
+   */
+  version: 3 | 4
   rateHz: number         // frames per second (e.g. 50)
   bass: number[]         // 0–1, one entry per frame
   mids: number[]         // 0–1
@@ -127,6 +131,9 @@ export interface SongAnalysis {
    * Absent on analyses from before the detectors were baked. */
   detectors?: DetectorTracks
   channelLevels: StereoLevelPoint[]
+  /** The RMS that `channelLevels` reads 1 at (`VU_RMS_REFERENCE` when it was
+   *  measured). Absent on analyses whose levels are on the Loudness scale. */
+  channelLevelReference?: number
   channelCount: 1 | 2
   sections: SongSection[]
   mood: {
@@ -138,4 +145,4 @@ export interface SongAnalysis {
 
 /** What song analysis produces from mono samples; the per-channel
  * levels come from decoding and are added by `analyzeSong`. */
-export type SongAnalysisCore = Omit<SongAnalysis, 'channelLevels' | 'channelCount'>
+export type SongAnalysisCore = Omit<SongAnalysis, 'channelLevels' | 'channelLevelReference' | 'channelCount'>

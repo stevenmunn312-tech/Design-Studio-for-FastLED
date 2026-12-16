@@ -6,6 +6,7 @@ import path from 'node:path'
 import { generateShowSketch, type PatternRenderers } from '../showGenerator'
 import { generatePlayerSketch } from '../playerSketchGenerator'
 import { stereoVuEmitsFromGraph } from '../audio/stereoVuMeterCpp'
+import { LEGACY_ENVELOPE_LEVEL_CPP } from '../audio/stereoLevelCpp'
 import { buildShowPlayer, musicPlayerConnected, sdShowConnected } from '../../utils/showUpload'
 import type { GroupRegistry } from '../../state/graphEvaluator'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
@@ -137,7 +138,9 @@ describe('Music Player Stereo VU fixture', () => {
       stereoVuMeters: fallbackMeters, audioEnvelope: true,
     })
     expect(cpp).toContain("tag[0]=='A' && tag[1]=='E' && tag[2]=='N' && tag[3]=='V'")
-    expect(cpp).toContain('if (tagged && version == 3 && f.read(cb, 4) == 4) {')
+    expect(cpp).toContain('if (tagged && (version == 3 || version == 4) && f.read(cb, 4) == 4) {')
+    expect(cpp).toContain(`audioEnvLevelScale = version == 3 ? ${LEGACY_ENVELOPE_LEVEL_CPP} : 1.0f;`)
+    expect(cpp).toContain('* audioEnvLevelScale / 255.0f;')
     expect(cpp).toContain('_audioLeftLevel = (audioEnv[ib+3]')
     expect(cpp).not.toContain('audioEnvStride')
     expect(cpp).not.toContain('(_audioBass + _audioMids + _audioTreble) / 3.0f')

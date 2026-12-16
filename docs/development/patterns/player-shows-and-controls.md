@@ -649,6 +649,18 @@ Traps where preview and firmware split:
   `src/codegen/audio/stereoLevelCpp.ts`'s `vuNormalizedLevelCpp` emits the matching
   C++ from the same constants, and both `audioEngineCpp.ts`'s PCM1802 capture and
   `playerSketchGenerator.ts`'s decoder tap call it instead of measuring raw RMS.
+  - **The meter and Loudness have different full scales.** The meter fills at
+    `VU_RMS_REFERENCE` (0.5 RMS); Loudness stays on `LOUDNESS_RMS_REFERENCE`
+    (0.25 RMS), the scale its readers were tuned on, so every Loudness producer
+    multiplies the meter by `METER_TO_LOUDNESS` (`audioLoudness`,
+    `decodedLoudness`, `captureLoudnessCpp`, `decodedLoudnessCpp`; the mic's
+    chunk RMS reads `LOUDNESS_RMS_REFERENCE` directly). A pattern that maps a
+    raw Left/Right level onto a 0–1 range must allow for it, as String Stereo
+    Lanterns does. Levels stored on the old scale are restated, never
+    re-analysed: `channelLevelReference` absent on a `SongAnalysis`, or an
+    `AENV` version 3 envelope, goes through `legacyChannelLevel` /
+    `envelopeChannelLevel` (firmware: `audioEnvLevelScale`), and the binary
+    writer always emits version 4.
   - **The decoder volume is undone.** ESP32-audioI2S scales decoded PCM by
     `volumetable[vol]/64` in `Gain()` before the tap, so the rails tracked the
     volume knob (bench: 0.75 low at default volume 18). `rmsScaleExpr` multiplies

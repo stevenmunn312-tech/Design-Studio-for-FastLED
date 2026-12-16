@@ -10,6 +10,7 @@ import {
 } from '../showAudio'
 import type { AudioEnvelope } from '../../../types/showFile'
 import { encodeSpectrumBytes, SPECTRUM_TRACK_BINS } from '../../../audio/spectrumTrack'
+import { DECODED_LOUDNESS_SCALE, METER_TO_LOUDNESS } from '../../../audio/stereoLevels'
 
 // Equalizer frames as base64; each frame is SPECTRUM_TRACK_BINS bytes.
 function spectrum(frames: number[][]): string {
@@ -24,7 +25,7 @@ function envelope(
   level = bass.map(() => 0), eq: number[][] = bass.map(() => []),
 ): AudioEnvelope {
   return {
-    version: 3, rateHz, bass, mids, treble, leftLevel: level, rightLevel: level, channelCount: 1,
+    version: 4, rateHz, bass, mids, treble, leftLevel: level, rightLevel: level, channelCount: 1,
     spectrum: spectrum(eq),
   }
 }
@@ -89,7 +90,7 @@ describe('showAudio envelope sampling', () => {
 
   it('retains baked stereo levels and labels mono mirrors honestly', () => {
     const stereo = showAudioOverride({
-      version: 3, rateHz: 10,
+      version: 4, rateHz: 10,
       bass: [0.2, 0.2], mids: [0.3, 0.3], treble: [0.4, 0.4],
       leftLevel: [0.8, 0.6], rightLevel: [0.2, 0.4], channelCount: 2, spectrum: '',
     }, 50)!
@@ -98,12 +99,24 @@ describe('showAudio envelope sampling', () => {
     expect(stereo.channelCount).toBe(2)
 
     const mono = showAudioOverride({
-      version: 3, rateHz: 10,
+      version: 4, rateHz: 10,
       bass: [0], mids: [0], treble: [0],
       leftLevel: [0.45], rightLevel: [0.45], channelCount: 1, spectrum: '',
     }, 0)!
     expect(mono.leftLevel).toBeCloseTo(0.45)
     expect(mono.rightLevel).toBeCloseTo(0.45)
     expect(mono.channelCount).toBe(1)
+  })
+
+  it('restates a version 3 envelope\'s levels, keeping its Loudness', () => {
+    const legacy = showAudioOverride({
+      version: 3, rateHz: 10,
+      bass: [0], mids: [0], treble: [0],
+      leftLevel: [1], rightLevel: [0.5], channelCount: 2, spectrum: '',
+    }, 0)!
+    expect(legacy.leftLevel).toBeCloseTo(1 / METER_TO_LOUDNESS, 9)
+    expect(legacy.rightLevel).toBeCloseTo(0.5 / METER_TO_LOUDNESS, 9)
+    // Loudness reads as it did when the show was baked.
+    expect(legacy.loudness).toBeCloseTo(DECODED_LOUDNESS_SCALE, 9)
   })
 })

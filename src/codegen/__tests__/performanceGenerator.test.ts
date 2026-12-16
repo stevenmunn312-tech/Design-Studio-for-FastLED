@@ -17,7 +17,8 @@ import {
   showPaletteNames,
   showTransitionStyles,
 } from '../performanceGenerator'
-import type { ShowEvent, SongAnalysis, EnergyPoint } from '../../types/showFile'
+import type { ShowEvent, ShowFile, SongAnalysis, EnergyPoint } from '../../types/showFile'
+import { METER_TO_LOUDNESS, VU_RMS_REFERENCE } from '../../audio/stereoLevels'
 import { encodeSpectrumBytes, spectrumBytes, SPECTRUM_TRACK_BINS } from '../../audio/spectrumTrack'
 
 // A spectrum track of `frames` frames at `rateHz` where bin b of frame k is fill(k, b).
@@ -729,7 +730,7 @@ describe('bakeEnvelope + baked audio', () => {
 
   it('writes the tagged trailer with silent levels when the analysis has none', () => {
     const show = generateShow(withEnergy)
-    expect(show.audio).toMatchObject({ version: 3, channelCount: 1 })
+    expect(show.audio).toMatchObject({ version: 4, channelCount: 1 })
     const view = new DataView(showFileToBinary(show))
     // Walk the header + events to reach the trailing envelope block.
     let off = 15
@@ -737,7 +738,7 @@ describe('bakeEnvelope + baked audio', () => {
     for (let i = 0; i < count; i++) { off += 4 + 1; const pc = view.getUint8(off); off += 1 + pc * 4 }
     expect(String.fromCharCode(...new Uint8Array(view.buffer, off, 4))).toBe('AENV')
     off += 4
-    expect(view.getUint8(off++)).toBe(3)                // envelope version
+    expect(view.getUint8(off++)).toBe(4)                // envelope version
     expect(view.getUint8(off++)).toBe(50)               // rate
     expect(view.getUint8(off++)).toBe(1)                // channels
     const frames = view.getUint32(off, true); off += 4
@@ -749,7 +750,7 @@ describe('bakeEnvelope + baked audio', () => {
     expect(view.getUint8(off + 50 * 5 + 3)).toBe(0)     // no levels → silent rails
   })
 
-  it('writes a tagged version-3 trailer with independent stereo levels', () => {
+  it('writes a tagged version-4 trailer with independent stereo levels', () => {
     const stereoAnalysis: SongAnalysis = {
       ...withEnergy,
       channelCount: 2,
@@ -757,9 +758,10 @@ describe('bakeEnvelope + baked audio', () => {
         { t: 0, left: 0.8, right: 0.2 },
         { t: 2000, left: 0.4, right: 0.6 },
       ],
+      channelLevelReference: VU_RMS_REFERENCE,
     }
     const show = generateShow(stereoAnalysis)
-    expect(show.audio).toMatchObject({ version: 3, channelCount: 2 })
+    expect(show.audio).toMatchObject({ version: 4, channelCount: 2 })
     expect(show.audio!.leftLevel[0]).toBeCloseTo(0.8)
     expect(show.audio!.rightLevel[0]).toBeCloseTo(0.2)
 
@@ -769,7 +771,7 @@ describe('bakeEnvelope + baked audio', () => {
     for (let i = 0; i < count; i++) { off += 5; const pc = view.getUint8(off); off += 1 + pc * 4 }
     expect(String.fromCharCode(...new Uint8Array(view.buffer, off, 4))).toBe('AENV')
     off += 4
-    expect(view.getUint8(off++)).toBe(3)
+    expect(view.getUint8(off++)).toBe(4)
     expect(view.getUint8(off++)).toBe(50)
     expect(view.getUint8(off++)).toBe(2)
     const frames = view.getUint32(off, true); off += 4
@@ -777,6 +779,29 @@ describe('bakeEnvelope + baked audio', () => {
     expect(view.byteLength).toBe(off + frames * (5 + SPECTRUM_TRACK_BINS))
     expect(view.getUint8(off + 3)).toBeCloseTo(Math.round(0.8 * 255), 0)
     expect(view.getUint8(off + 4)).toBeCloseTo(Math.round(0.2 * 255), 0)
+  })
+
+  it('restates levels stored on the old scale, from an analysis or a version 3 show', () => {
+    const legacyAnalysis: SongAnalysis = {
+      ...withEnergy,
+      channelCount: 2,
+      channelLevels: [{ t: 0, left: 1, right: 0.5 }, { t: 2000, left: 1, right: 0.5 }],
+    }
+    const show = generateShow(legacyAnalysis)
+    expect(show.audio!.version).toBe(4)
+    expect(show.audio!.leftLevel[0]).toBeCloseTo(1 / METER_TO_LOUDNESS, 9)
+    expect(show.audio!.rightLevel[0]).toBeCloseTo(0.5 / METER_TO_LOUDNESS, 9)
+
+    // A saved version 3 show (timeline edits kept) is written as version 4.
+    const saved: ShowFile = { ...show, audio: { ...show.audio!, version: 3, leftLevel: show.audio!.leftLevel.map(() => 1) } }
+    const view = new DataView(showFileToBinary(saved))
+    let off = 15
+    const count = view.getUint32(11, true)
+    for (let i = 0; i < count; i++) { off += 5; const pc = view.getUint8(off); off += 1 + pc * 4 }
+    off += 4
+    expect(view.getUint8(off)).toBe(4)
+    off += 8
+    expect(view.getUint8(off + 3)).toBe(Math.round(255 / METER_TO_LOUDNESS))
   })
 
   it('bakes the analysis spectrum at the envelope rate and writes it after the levels', () => {

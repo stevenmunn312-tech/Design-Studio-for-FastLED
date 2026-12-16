@@ -3,7 +3,7 @@ import { floatLit } from '../../codegen/cppLiterals'
 /*
  * Audio Features' Level: Loudness made ready for a 0–1 input.
  *
- * Loudness is the raw meter (audio/stereoLevels.ts). Music heard by a laptop
+ * Loudness is the raw RMS against a fixed reference (audio/stereoLevels.ts). Music heard by a laptop
  * microphone in a room sits at about 0.02, 0.09 and 0.17 of it at its 10th,
  * 50th and 90th percentiles, peaking near 0.34, so wired straight into a 0–1
  * input it barely moves. Level multiplies Loudness by a gain Sensitivity

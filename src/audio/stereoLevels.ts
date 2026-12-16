@@ -6,9 +6,41 @@
  * constants after converting PCM1802 samples to that range.
  */
 export const VU_RMS_NOISE_GATE = 0.006
-export const VU_RMS_REFERENCE = 0.25
+/**
+ * The RMS that fills the meter: 0.5, about -6 dBFS. It was 0.25 (-12 dBFS),
+ * which mastered dance music sits above for much of a track: a psytrance mix
+ * pinned the meter a fifth of the time and read 0.9 or more for three quarters
+ * of it, and the clamp came before the fixture's Gain, so no setting could
+ * bring it back. At 0.5 the loudest of three reference tracks peaks near 0.9
+ * and a quiet master still moves through the lower half.
+ */
+export const VU_RMS_REFERENCE = 0.5
+/**
+ * The RMS that reads 1 on the Loudness scale. Loudness's readers (the shared
+ * energy stage, Audio Features' Level and Silence, the motion clock) were tuned
+ * when this was also the meter's full scale, so Loudness stays on it.
+ */
+export const LOUDNESS_RMS_REFERENCE = 0.25
+/** Meter level to Loudness: the same RMS, read against the smaller reference. */
+export const METER_TO_LOUDNESS = (VU_RMS_REFERENCE - VU_RMS_NOISE_GATE)
+  / (LOUDNESS_RMS_REFERENCE - VU_RMS_NOISE_GATE)
 
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value))
+
+/**
+ * A channel level stored before the meter's full scale moved (it was on the
+ * Loudness scale then), restated on today's meter scale. A stored 1 was clipped
+ * at the old full scale, so it reads as that level, not as today's full scale.
+ */
+export function legacyChannelLevel(level: number): number {
+  return Number.isFinite(level) ? clamp01(level) / METER_TO_LOUDNESS : 0
+}
+
+/** A baked envelope's channel level on today's meter scale: version 3
+ *  envelopes were baked on the Loudness scale, version 4 on the meter's. */
+export function envelopeChannelLevel(envelopeVersion: number, level: number): number {
+  return envelopeVersion === 3 ? legacyChannelLevel(level) : (Number.isFinite(level) ? clamp01(level) : 0)
+}
 
 /**
  * The one place a raw RMS becomes a meter level. Every producer of a
@@ -63,7 +95,7 @@ export interface StereoLevels {
 
 /**
  * Absolute loudness for Audio Features: the louder raw channel meter, 0..1 on
- * the VU scale above. It deliberately skips `resolveStereoLevels`, whose
+ * the Loudness scale above (`METER_TO_LOUDNESS`). It deliberately skips `resolveStereoLevels`, whose
  * microphone branch substitutes FastLED's peak-normalised bands, because a
  * loudness that adapts to the last few seconds' peak reads a quiet verse as
  * loud and a steady chorus as middling. A payload without channel meters
@@ -74,7 +106,7 @@ export interface StereoLevels {
 export function audioLoudness(source: StereoLevelSource): number {
   const own = finiteLevel(source.loudness)
   if (own !== null) return own
-  return Math.max(finiteLevel(source.leftLevel) ?? 0, finiteLevel(source.rightLevel) ?? 0)
+  return clamp01(Math.max(finiteLevel(source.leftLevel) ?? 0, finiteLevel(source.rightLevel) ?? 0) * METER_TO_LOUDNESS)
 }
 
 /**
@@ -99,11 +131,17 @@ export function audioLoudness(source: StereoLevelSource): number {
  * track's loud tenth. The cost is at the other end: a loud master spends more
  * of its time near the top (median about 0.84 of full, up from 0.63). One
  * fixed scale cannot suit both, and a quiet show is the worse failure.
+ *
+ * The figures above are on the Loudness scale, which was the meter's scale
+ * when they were taken; the scale applies after `METER_TO_LOUDNESS`. A loud
+ * master no longer clips there, so its loudest passages read above 0.4 where
+ * they used to stop at it.
  */
 export const DECODED_LOUDNESS_SCALE = 0.4
 
 export function decodedLoudness(leftLevel: number, rightLevel: number): number {
-  return clamp01(Math.max(finiteLevel(leftLevel) ?? 0, finiteLevel(rightLevel) ?? 0) * DECODED_LOUDNESS_SCALE)
+  const meter = Math.max(finiteLevel(leftLevel) ?? 0, finiteLevel(rightLevel) ?? 0)
+  return clamp01(meter * METER_TO_LOUDNESS * DECODED_LOUDNESS_SCALE)
 }
 
 /** Resolve browser channel buffers without ever presenting a mono source as

@@ -86,7 +86,7 @@ export const AUDIO_DEFINITIONS: NodeDefinition[] = [
     outputs: [
       { id: 'vocals', label: 'Vocals', dataType: 'float' },
       { id: 'energy', label: 'Energy', dataType: 'float' },
-      // Loudness is the input's RMS on the VU meter scale (audio/stereoLevels.ts),
+      // Loudness is the input's RMS on a fixed scale (audio/stereoLevels.ts),
       // not adapted to the recent peak the way the spectrum and Energy are, so a
       // quiet verse reads quiet however loud the chorus before it was.
       { id: 'loudness', label: 'Loudness', dataType: 'float' },

@@ -145,10 +145,12 @@ function cancelAnalysis(ids?: readonly string[]): void {
 let restoreGeneration = 0
 
 /** Whether a saved analysis and show carry everything the current envelope
- *  bakes: stereo levels and the equalizer spectrum (AENV version 3). */
+ *  bakes: stereo levels and the equalizer spectrum (AENV version 3 or 4; a
+ *  version 3 envelope's levels are restated where they are read, so an edited
+ *  show is kept rather than analysed again). */
 function hasCurrentAudio(analysis: SongAnalysis | null, show: ShowFile | null): boolean {
   if (analysis && (!Array.isArray(analysis.channelLevels) || typeof analysis.spectrum?.data !== 'string')) return false
-  return !show?.audio || show.audio.version === 3
+  return !show?.audio || show.audio.version === 3 || show.audio.version === 4
 }
 
 function persistedEntries(entries: MusicEntry[]): PersistedMusicEntry[] {

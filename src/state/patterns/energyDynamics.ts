@@ -28,7 +28,8 @@ export interface EnergyDynamicsOptions {
 }
 
 /** The response shared by every pattern. `loudness` is Audio Features' 0–1
- *  RMS meter (0.25 RMS is full scale, see audio/stereoLevels.ts). The ranges
+ *  RMS loudness (0.25 RMS is full scale, `LOUDNESS_RMS_REFERENCE` in
+ *  audio/stereoLevels.ts). The ranges
  *  below are in those units and sized for a microphone at gain 1 hearing
  *  music in the room, measured on 2026-11-05 with a laptop array: frames sat
  *  at 0.02 (10th percentile), 0.09 (median) and 0.17 (90th), peaking at

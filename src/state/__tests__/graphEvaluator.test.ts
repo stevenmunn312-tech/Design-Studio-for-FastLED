@@ -89,6 +89,7 @@ import { sparkState } from '../evaluator/frames'
 import { noiseShape, shapeNoise, WORLEY_EDGE_GAIN } from '../evaluator/noiseShape'
 import { CURL_EPS, CURL_GAIN, curlFlow } from '../evaluator/curl'
 import { usePlayerTransport } from '../player/playerTransport'
+import { METER_TO_LOUDNESS } from '../../audio/stereoLevels'
 
 // Tests reuse node ids across unrelated graphs; integrated phases
 // (`speedPhase`) persist per id, so each test starts from cold state.
@@ -645,8 +646,9 @@ describe('evaluateGraph', () => {
     expect(out.vocals).toBeGreaterThan(0.1)
     expect(out.silence).toBe(true)
 
-    mockAudio.leftLevel = 0.09
-    mockAudio.rightLevel = 0.09
+    // Meters that read 0.09 on the Loudness scale.
+    mockAudio.leftLevel = 0.09 / METER_TO_LOUDNESS
+    mockAudio.rightLevel = 0.09 / METER_TO_LOUDNESS
     out = evaluateGraphFull([mic, features], [edge('ef1', 'micaf', 'audio', 'af', 'audio')], 16, W, H).outputs.get('af')!
     expect(out.loudness).toBeCloseTo(0.09, 6)
     expect(out.silence).toBe(false)

@@ -244,7 +244,7 @@ export const AUDIO_EMITTERS: NodeEmitters = {
       ln(`  static float ${v('vocals')} = 0.0f, ${v('energy')} = 0.0f;`)
       if (silenceRead) ln(`  static float ${quiet} = -1.0f;`)
       if (levelRead) ln(`  static float ${levelState} = -1.0f;`)
-      // The host's absolute channel meter (audioEngineCpp / the player sketch),
+      // The host's absolute loudness (audioEngineCpp / the player sketch),
       // mirroring audioLoudness() in audio/stereoLevels.ts.
       ln(`  float ${v('loudness')} = constrain(_audioLoudness, 0.0f, 1.0f);`)
       ln(afGateDecl)

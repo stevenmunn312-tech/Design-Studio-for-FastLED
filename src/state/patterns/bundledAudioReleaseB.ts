@@ -1,4 +1,5 @@
 import { AudioReleaseBuilder, type AudioReleaseSeed } from './audioReleaseBuilder'
+import { METER_TO_LOUDNESS } from '../../audio/stereoLevels'
 
 function pitchHold(
   b: AudioReleaseBuilder, id: string, port: string, confidence: string,
@@ -139,8 +140,10 @@ function stringStereoLanterns(): AudioReleaseSeed {
   b.node('warm', 'Scanner', { width: 2, trail: 0.61, axis: 'horizontal' })
   b.node('cool', 'Scanner', { width: 2, trail: 0.61, axis: 'horizontal' })
   b.wire('palette', 'palette', 'warm', 'paletteIn').wire('coolPalette', 'palette', 'cool', 'paletteIn')
-  const leftSpeed = b.map('leftSpeed', 'stereo', 'left', 0.035, 0.6)
-  const rightSpeed = b.map('rightSpeed', 'stereo', 'right', 0.035, 0.6)
+  // Full speed at the channel level that filled the meter when this was tuned.
+  const fullSpeedLevel = 1 / METER_TO_LOUDNESS
+  const leftSpeed = b.map('leftSpeed', 'stereo', 'left', 0.035, 0.6, 0, fullSpeedLevel)
+  const rightSpeed = b.map('rightSpeed', 'stereo', 'right', 0.035, 0.6, 0, fullSpeedLevel)
   const width = b.map('lanternWidth', 'buildup', 'result', 1.4, 7)
   b.wire(leftSpeed, 'result', 'warm', 'speed').wire(rightSpeed, 'result', 'cool', 'speed')
   b.wire(width, 'result', 'warm', 'width').wire(width, 'result', 'cool', 'width')

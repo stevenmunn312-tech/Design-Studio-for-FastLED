@@ -6,6 +6,7 @@ import { compileCppSnippet } from '../../../test-utils/cppSnippet'
 import { envelopeDtCpp } from '../../shared/envelopeClock'
 import { AUDIO_EVALUATORS, AUDIO_SILENCE, audioSilenceThreshold } from '../evaluate'
 import { AUDIO_LEVEL, audioLevelCpp, audioLevelEase, audioLevelGain } from '../audioLevel'
+import { METER_TO_LOUDNESS } from '../../../audio/stereoLevels'
 
 const node = (id: string, nodeType: string, category: string, properties: Record<string, unknown> = {}) => ({
   id, type: 'studioNode', position: { x: 0, y: 0 },
@@ -57,7 +58,8 @@ function previewLevel(frames: { ms: number; loudness: number }[], props: Record<
   return frames.map(({ ms, loudness }) => {
     const audio = {
       active: true, micActive: true, spectrum: Array(32).fill(0.2), detectorSpectrum: Array(32).fill(0.2),
-      leftLevel: loudness, rightLevel: loudness, channelCount: 1,
+      // Meters that read `loudness` on the Loudness scale.
+      leftLevel: loudness / METER_TO_LOUDNESS, rightLevel: loudness / METER_TO_LOUDNESS, channelCount: 1,
     }
     const ctx = {
       t: ms / 1000, elapsedT: ms / 1000,

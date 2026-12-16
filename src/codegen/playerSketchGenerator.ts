@@ -49,7 +49,7 @@ import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { ledSupplyVolts } from '../build/controllerSettings'
 import { ledOutputGammaExpr, ledOutputManualExprs, ledOutputRuntimeCpp, withOutputGammaTables } from './output/ledOutputRuntimeCpp'
 import { LED_OUTPUT_GAMMA_OFF, ledOutputGamma, ledOutputManualRuntime } from '../state/output/ledOutputRuntime'
-import { decodedLoudnessCpp, vuNormalizedLevelCpp } from './audio/stereoLevelCpp'
+import { decodedLoudnessCpp, LEGACY_ENVELOPE_LEVEL_CPP, vuNormalizedLevelCpp } from './audio/stereoLevelCpp'
 import { motionClockCpp } from './player/motionClockCpp'
 import { animSecondsCpp } from './player/masterSpeedCpp'
 import {
@@ -1948,6 +1948,7 @@ uint8_t*  audioEnv = nullptr;        // frameCount * 5 bytes: B/M/T/L/R
 ${needsSpectrum ? 'uint8_t*  audioEnvSpectrum = nullptr; // frameCount * 16 equalizer bins\n' : ''}uint32_t  audioEnvFrames = 0;
 uint8_t   audioEnvRate = 50;
 uint8_t   audioEnvChannels = 1;
+float     audioEnvLevelScale = 1.0f; // version 3 levels sit on the Loudness scale
 ${bakedDet ? `// Baked detector records from the show's ADET trailer, one per envelope
 // frame; a block the file lacks or memory refuses leaves its globals inactive.
 ${detVibe ? `uint8_t*  audioDetVibe = nullptr;      // frameCount * ${VIBE_RECORD_BYTES}: six levels x${VIBE_LEVEL_SCALE}, spike flags\n` : ''}${detStructure ? `uint8_t*  audioDetStructure = nullptr; // frameCount * ${STRUCTURE_RECORD_BYTES}: flags, beat, phase, buildup, drop, valence, arousal\n` : ''}${detPitch ? `uint8_t*  audioDetPitch = nullptr;     // frameCount * ${PITCH_RECORD_BYTES}: hz lo/hi, note, velocity, confidence, key, flags, key confidence\n` : ''}uint32_t  audioDetFrames = 0;
@@ -2095,13 +2096,16 @@ ${parameterGuard}
     }
   }
 ${bakedAudio ? `
-  // Audio trailer: AENV, version 3, rate, channel count, frame count, bins,
-  // then B/M/T/L/R bytes per frame, then the bins' equalizer bytes per frame.
-  // Anything else carries no envelope.
+  // Audio trailer: AENV, version 4 (or 3), rate, channel count, frame count,
+  // bins, then B/M/T/L/R bytes per frame, then the bins' equalizer bytes per
+  // frame. Version 3 stored L/R on the Loudness scale, from before the meter's
+  // full scale moved; they are restated as they are read. Anything else
+  // carries no envelope.
   if (audioEnv) free(audioEnv);
   audioEnv = nullptr;
 ${needsSpectrum ? '  if (audioEnvSpectrum) free(audioEnvSpectrum);\n  audioEnvSpectrum = nullptr;\n' : ''}  audioEnvFrames = 0;
   audioEnvChannels = 1;
+  audioEnvLevelScale = 1.0f;
 ${bakedDet ? `${[detVibe && 'audioDetVibe', detStructure && 'audioDetStructure', detPitch && 'audioDetPitch'].filter(Boolean).map((name) => `  if (${name}) free(${name});\n  ${name} = nullptr;\n`).join('')}  audioDetFrames = 0;
   audioDetLast = 0xFFFFFFFF;
 ` : ''}  if (f.available() >= 12) {
@@ -2120,7 +2124,8 @@ ${paramPlayer ? `    if (tag[0]=='P' && tag[1]=='A' && tag[2]=='R' && tag[3]=='M
     audioEnvRate = f.read();
     audioEnvChannels = f.read() == 2 ? 2 : 1;
     uint8_t cb[4];
-    if (tagged && version == 3 && f.read(cb, 4) == 4) {
+    if (tagged && (version == 3 || version == 4) && f.read(cb, 4) == 4) {
+      audioEnvLevelScale = version == 3 ? ${LEGACY_ENVELOPE_LEVEL_CPP} : 1.0f;
       uint32_t frames = ((uint32_t)cb[0])|((uint32_t)cb[1]<<8)|((uint32_t)cb[2]<<16)|((uint32_t)cb[3]<<24);
 ${needsSpectrum || bakedDet ? '      uint8_t bins = f.read();\n' : '      f.read();  // equalizer bins per frame; no pattern reads the spectrum\n'}      uint32_t remaining = (uint32_t)f.available();
       if (audioEnvRate > 0 && frames <= remaining / 5) {
@@ -2193,8 +2198,8 @@ ${needsLoudness ? '    _audioLoudness = 0;\n' : ''}${needsSpectrum ? '    for (i
   _audioBass   = (audioEnv[ib+0] + (audioEnv[jb+0] - audioEnv[ib+0]) * frac) / 255.0f;
   _audioMids   = (audioEnv[ib+1] + (audioEnv[jb+1] - audioEnv[ib+1]) * frac) / 255.0f;
   _audioTreble = (audioEnv[ib+2] + (audioEnv[jb+2] - audioEnv[ib+2]) * frac) / 255.0f;
-  _audioLeftLevel = (audioEnv[ib+3] + (audioEnv[jb+3] - audioEnv[ib+3]) * frac) / 255.0f;
-  _audioRightLevel = (audioEnv[ib+4] + (audioEnv[jb+4] - audioEnv[ib+4]) * frac) / 255.0f;
+  _audioLeftLevel = (audioEnv[ib+3] + (audioEnv[jb+3] - audioEnv[ib+3]) * frac) * audioEnvLevelScale / 255.0f;
+  _audioRightLevel = (audioEnv[ib+4] + (audioEnv[jb+4] - audioEnv[ib+4]) * frac) * audioEnvLevelScale / 255.0f;
   if (audioEnvChannels != 2) _audioRightLevel = _audioLeftLevel;
 ${needsLoudness ? `  ${decodedLoudnessCpp()}\n` : ''}${needsSpectrum ? `  // The song's equalizer bins, each filling two slots as getEqBin(b >> 1) does
   // live. Without them, a coarse bass/mids/treble fill keeps the detectors alive.

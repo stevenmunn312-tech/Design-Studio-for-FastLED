@@ -405,7 +405,7 @@ describe('generatePlayerSketch', () => {
       count: 1, params: [],
     }
     const ino = generatePlayerSketch({}, renderers, { audioEnvelope: true })
-    expect(ino).toContain('if (tagged && version == 3')
+    expect(ino).toContain('if (tagged && (version == 3 || version == 4)')
     expect(ino).toContain('audioEnvSpectrum = (uint8_t*)malloc(frames * 16);')
     expect(ino).toContain('int e = b >> 1;')
     // The three-band fill stays as the low-memory fallback.

@@ -1,5 +1,6 @@
 import type { SongAnalysis, SongSection, ShowFile, ShowEvent, AudioEnvelope, EnergyPoint } from '../types/showFile'
 import { encodeSpectrumBytes, spectrumBytes, SPECTRUM_TRACK_BINS, type SpectrumTrack } from '../audio/spectrumTrack'
+import { envelopeChannelLevel, legacyChannelLevel } from '../audio/stereoLevels'
 import { PARTICLE_STYLES } from '../state/player/particleStyles'
 import { DEFAULT_BEAT_FLASHES, DEFAULT_PARTICLE_BURSTS, legacyBeatFlashes } from '../state/player/performanceAccents'
 import {
@@ -110,6 +111,8 @@ export function bakeEnvelope(analysis: SongAnalysis, rateHz = ENVELOPE_RATE_HZ):
   }
   agcNormalize(bass, mids, treble, rateHz)
   const levels = analysis.channelLevels
+  // An analysis without a reference measured its levels on the Loudness scale.
+  const level = analysis.channelLevelReference === undefined ? legacyChannelLevel : (value: number) => value
   const leftLevel: number[] = new Array(frameCount).fill(0)
   const rightLevel: number[] = new Array(frameCount).fill(0)
   let li = 0
@@ -120,11 +123,11 @@ export function bakeEnvelope(analysis: SongAnalysis, rateHz = ENVELOPE_RATE_HZ):
     const b = levels[Math.min(levels.length - 1, li + 1)]
     const span = b.t - a.t
     const f = span > 0 ? Math.max(0, Math.min(1, (tms - a.t) / span)) : 0
-    leftLevel[k] = Math.max(0, Math.min(1, a.left + (b.left - a.left) * f))
-    rightLevel[k] = Math.max(0, Math.min(1, a.right + (b.right - a.right) * f))
+    leftLevel[k] = Math.max(0, Math.min(1, level(a.left + (b.left - a.left) * f)))
+    rightLevel[k] = Math.max(0, Math.min(1, level(a.right + (b.right - a.right) * f)))
   }
   return {
-    version: 3,
+    version: 4,
     rateHz,
     bass,
     mids,
@@ -912,7 +915,8 @@ export function showFileToBinary(show: ShowFile, builtinSlots: readonly string[]
     const n = env.bass.length
     view.setUint8(off++, 0x41); view.setUint8(off++, 0x45) // "AENV"
     view.setUint8(off++, 0x4E); view.setUint8(off++, 0x56)
-    view.setUint8(off++, 3)
+    // Always version 4: a version 3 envelope's levels are restated below.
+    view.setUint8(off++, 4)
     view.setUint8(off++, env.rateHz)
     view.setUint8(off++, env.channelCount === 2 ? 2 : 1)
     view.setUint32(off, n, true); off += 4
@@ -922,8 +926,8 @@ export function showFileToBinary(show: ShowFile, builtinSlots: readonly string[]
       view.setUint8(off++, q(env.bass[i]))
       view.setUint8(off++, q(env.mids[i]))
       view.setUint8(off++, q(env.treble[i]))
-      view.setUint8(off++, q(env.leftLevel[i] ?? 0))
-      view.setUint8(off++, q(env.rightLevel[i] ?? 0))
+      view.setUint8(off++, q(envelopeChannelLevel(env.version, env.leftLevel[i] ?? 0)))
+      view.setUint8(off++, q(envelopeChannelLevel(env.version, env.rightLevel[i] ?? 0)))
     }
     const spectrum = spectrumBytes(env, env.spectrum)
     for (let i = 0; i < n * SPECTRUM_TRACK_BINS; i++) view.setUint8(off++, spectrum[i] ?? 0)

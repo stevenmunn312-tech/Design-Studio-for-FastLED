@@ -194,6 +194,13 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The Stereo VU Meter no longer sits near the top through most mastered music.
+  Its full scale was about -12 dBFS, which loud tracks spend much of their time
+  above, and the level clipped before the meter's Gain could pull it back. Full
+  scale is now about -6 dBFS, so the rails move with the music and Gain can
+  lift a quiet track. Audio-reactive patterns respond as before: Loudness keeps
+  its scale. Shows already made keep their edits; re-analyse a song to give its
+  rails the full range.
 - A Code node keeps its A and B inputs when the Global section only reads a
   colour's `.b` (or any field named `a` or `b`). The B input used to be dropped,
   so the loop stopped with "b is not defined".

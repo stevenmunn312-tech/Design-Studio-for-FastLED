@@ -1,4 +1,6 @@
-import { DECODED_LOUDNESS_SCALE, VU_RMS_NOISE_GATE, VU_RMS_REFERENCE } from '../../audio/stereoLevels'
+import {
+  DECODED_LOUDNESS_SCALE, METER_TO_LOUDNESS, VU_RMS_NOISE_GATE, VU_RMS_REFERENCE,
+} from '../../audio/stereoLevels'
 
 /**
  * The firmware half of the meter-level contract in `audio/stereoLevels.ts`.
@@ -52,8 +54,20 @@ export function vuNormalizedLevelCpp(options: VuNormalizedLevelOptions = {}): st
   ]
 }
 
+const cppFloat = (value: number): string => `${Number(value.toPrecision(6))}f`
+
+/** The firmware twin of `audioLoudness` for capture: the louder channel meter
+ *  restated on the Loudness scale. */
+export function captureLoudnessCpp(left = '_audioLeftLevel', right = '_audioRightLevel'): string {
+  return `_audioLoudness = min(1.0f, max(${left}, ${right}) * ${cppFloat(METER_TO_LOUDNESS)});`
+}
+
 /** The firmware twin of `decodedLoudness`: decoded music's `_audioLoudness`
  *  on the room scale, from the channel meters already published. */
 export function decodedLoudnessCpp(left = '_audioLeftLevel', right = '_audioRightLevel'): string {
-  return `_audioLoudness = max(${left}, ${right}) * ${DECODED_LOUDNESS_SCALE}f;`
+  return `_audioLoudness = min(1.0f, max(${left}, ${right}) * ${cppFloat(METER_TO_LOUDNESS * DECODED_LOUDNESS_SCALE)});`
 }
+
+/** Meter level per stored byte level of a version 3 `AENV` trailer, written
+ *  on the Loudness scale before the meter's full scale moved. */
+export const LEGACY_ENVELOPE_LEVEL_CPP = cppFloat(1 / METER_TO_LOUDNESS)

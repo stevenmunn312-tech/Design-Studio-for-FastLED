@@ -44,7 +44,8 @@ describe('extractStereoLevelEnvelope', () => {
     // The baked envelope stands in for the decoder tap on the same rails. A
     // scale change on fallback would read on the bench as a fault, not a
     // fallback, so both sides owe the fixture the same conditioned 0..1.
-    expect(extractStereoLevelEnvelope([0.25, -0.25], [], 20, 1)[0].left).toBe(1)
+    expect(extractStereoLevelEnvelope([0.5, -0.5], [], 20, 1)[0].left).toBe(1)
+    expect(extractStereoLevelEnvelope([0.25, -0.25], [], 20, 1)[0].left).toBeCloseTo((0.25 - 0.006) / (0.5 - 0.006), 12)
     expect(extractStereoLevelEnvelope([0.003, -0.003], [], 20, 1)[0].left).toBe(0)
   })
 })

@@ -1,8 +1,8 @@
 // The live audio engine a sketch hosts when a physical capture source feeds an
 // output: capture adapters for each microphone family and the shared globals.
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
-import { vuNormalizedLevelCpp } from './stereoLevelCpp'
-import { VU_RMS_NOISE_GATE, VU_RMS_REFERENCE } from '../../audio/stereoLevels'
+import { captureLoudnessCpp, vuNormalizedLevelCpp } from './stereoLevelCpp'
+import { LOUDNESS_RMS_REFERENCE, VU_RMS_NOISE_GATE } from '../../audio/stereoLevels'
 import { MIC_DEFAULTS, MIC_MAX_GAIN, MIC_MAX_NOISE_GATE, noiseGateCloseThreshold } from '../../audio/micAnalysis'
 import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import {
@@ -23,17 +23,17 @@ import { WAVE_SAMPLES } from '../../state/evaluator/waveform'
  *  Detectors are lazy on the processor and allocate, so the engine only
  *  registers one when a node will read it. */
 /**
- * A microphone's Loudness: the gained chunk's RMS against the fixed meter
+ * A microphone's Loudness: the gained chunk's RMS against the fixed Loudness
  * reference. The VU bands adapt to their recent peak, so their maximum is no
  * loudness; a mic shares this rule alone and behind a capture switch.
  */
 const MIC_LOUDNESS_CPP: readonly string[] = [
   '  {',
   '    // The VU bands above adapt to their recent peak; Loudness is the',
-  '    // gained chunk\'s RMS against the fixed meter reference instead.',
+  '    // gained chunk\'s RMS against the fixed Loudness reference instead.',
   '    const fl::audio::Sample& _chunk = _audioProcessor->getSample();',
   '    float _rms = _chunk.isValid() ? _chunk.rms() / 32768.0f : 0.0f;',
-  `    float _level = (_rms - ${VU_RMS_NOISE_GATE}f) / (${VU_RMS_REFERENCE}f - ${VU_RMS_NOISE_GATE}f);`,
+  `    float _level = (_rms - ${VU_RMS_NOISE_GATE}f) / (${LOUDNESS_RMS_REFERENCE}f - ${VU_RMS_NOISE_GATE}f);`,
   '    _audioLoudness = _level <= 0.0f ? 0.0f : (_level >= 1.0f ? 1.0f : _level);',
   '  }',
 ]
@@ -427,7 +427,7 @@ function audioEngineCpp(
       `  if (_audioSourceKind[source] == AUDIO_SOURCE_LINE_IN) {`,
       '    _audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;',
       '    _audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;',
-      ...(features.loudness ? ['    _audioLoudness = max(_audioLeftLevel, _audioRightLevel);'] : []),
+      ...(features.loudness ? [`    ${captureLoudnessCpp()}`] : []),
       '  } else {',
       '    _audioLeftLevel = _audioRightLevel = max(_audioBass, max(_audioMids, _audioTreble));',
       // The microphone's Loudness is its chunk RMS here too, not the band peak.
@@ -436,7 +436,7 @@ function audioEngineCpp(
     ] : source === 'line-in' && !switched ? [
       '  _audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;',
       '  _audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;',
-      ...(features.loudness ? ['  _audioLoudness = max(_audioLeftLevel, _audioRightLevel);'] : []),
+      ...(features.loudness ? [`  ${captureLoudnessCpp()}`] : []),
     ] : [
       '  // A one-channel microphone intentionally drives both VU channels.',
       '  _audioLeftLevel = _audioRightLevel = max(_audioBass, max(_audioMids, _audioTreble));',

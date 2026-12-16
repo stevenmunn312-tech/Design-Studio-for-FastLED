@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { decodedLoudnessCpp } from '../../codegen/audio/stereoLevelCpp'
+import { captureLoudnessCpp, decodedLoudnessCpp, LEGACY_ENVELOPE_LEVEL_CPP } from '../../codegen/audio/stereoLevelCpp'
 import {
   audioLoudness,
+  conditionRmsLevel,
   DECODED_LOUDNESS_SCALE,
   decodedLoudness,
+  envelopeChannelLevel,
+  legacyChannelLevel,
+  LOUDNESS_RMS_REFERENCE,
+  METER_TO_LOUDNESS,
   levelsFromSampleChannels,
   normalizedRmsLevel,
   resolveStereoLevels,
@@ -26,7 +31,7 @@ const impulse = () => {
 describe('stereo VU levels', () => {
   it('covers the fixed silence, steady, impulse, channel-isolation, mono, and clipping fixtures', () => {
     expect(levelsFromSampleChannels(silence(), silence(), 2)).toEqual({ left: 0, right: 0, channelCount: 2 })
-    expect(normalizedRmsLevel(tone(0.2))).toBeGreaterThan(0.5)
+    expect(normalizedRmsLevel(tone(0.4))).toBeGreaterThan(0.5)
     expect(normalizedRmsLevel(impulse())).toBeGreaterThan(0)
 
     const leftOnly = levelsFromSampleChannels(tone(0.2), silence(), 2)
@@ -52,7 +57,7 @@ describe('stereo VU levels', () => {
 
   it('keeps true stereo channels independent', () => {
     const levels = levelsFromSampleChannels(
-      new Float32Array(64).fill(0.2),
+      new Float32Array(64).fill(0.4),
       new Float32Array(64).fill(0.02),
       2,
     )
@@ -103,21 +108,61 @@ describe('stereo VU levels', () => {
   })
 })
 
+// The scale Loudness's readers were tuned on, measured from the RMS directly.
+const roomLoudness = (rms: number) => Math.max(0, Math.min(1,
+  (rms - VU_RMS_NOISE_GATE) / (LOUDNESS_RMS_REFERENCE - VU_RMS_NOISE_GATE)))
+
+describe('meter and Loudness scales', () => {
+  it('fills the meter at about -6 dBFS, with Loudness still full at -12 dBFS', () => {
+    expect(20 * Math.log10(VU_RMS_REFERENCE)).toBeCloseTo(-6, 0)
+    expect(conditionRmsLevel(LOUDNESS_RMS_REFERENCE)).toBeCloseTo(1 / METER_TO_LOUDNESS, 12)
+    expect(audioLoudness({ leftLevel: conditionRmsLevel(LOUDNESS_RMS_REFERENCE), rightLevel: 0 })).toBeCloseTo(1, 12)
+  })
+
+  it('reads capture Loudness from the meter exactly as it read the RMS before', () => {
+    for (const rms of [0, 0.004, 0.01, 0.05, 0.12, 0.2, 0.25, 0.4]) {
+      const meter = conditionRmsLevel(rms)
+      expect(audioLoudness({ leftLevel: meter, rightLevel: meter * 0.5 }), `rms ${rms}`).toBeCloseTo(roomLoudness(rms), 12)
+    }
+  })
+
+  it('restates a level stored on the old scale, and only from version 3 envelopes', () => {
+    for (const rms of [0.01, 0.1, 0.2, 0.25]) {
+      expect(legacyChannelLevel(roomLoudness(rms)), `rms ${rms}`).toBeCloseTo(conditionRmsLevel(rms), 12)
+    }
+    // A clipped old level stays at the old full scale rather than jumping to today's.
+    expect(envelopeChannelLevel(3, 1)).toBeCloseTo(1 / METER_TO_LOUDNESS, 12)
+    expect(envelopeChannelLevel(4, 0.7)).toBe(0.7)
+    expect(envelopeChannelLevel(4, Number.NaN)).toBe(0)
+    expect(Number.parseFloat(LEGACY_ENVELOPE_LEVEL_CPP)).toBeCloseTo(1 / METER_TO_LOUDNESS, 5)
+  })
+})
+
 describe('decoded music loudness', () => {
   it('puts the line-level meter on the room scale the energy stage reads', () => {
-    expect(decodedLoudness(1, 0.4)).toBeCloseTo(DECODED_LOUDNESS_SCALE)
+    // DECODED_LOUDNESS_SCALE applies on the Loudness scale, as when it was tuned.
+    for (const rms of [0.03, 0.1, 0.2, 0.25]) {
+      const meter = conditionRmsLevel(rms)
+      expect(decodedLoudness(meter, meter * 0.4), `rms ${rms}`).toBeCloseTo(roomLoudness(rms) * DECODED_LOUDNESS_SCALE, 12)
+    }
     // A straight line: half the meter reads half the loudness.
     expect(decodedLoudness(0.4, 0.4)).toBeCloseTo(decodedLoudness(0.8, 0.8) / 2)
-    expect(decodedLoudness(0.2, 0.2)).toBeCloseTo(0.2 * DECODED_LOUDNESS_SCALE)
+    // A loud master no longer stops at the old clip point.
+    expect(decodedLoudness(1, 1)).toBeGreaterThan(DECODED_LOUDNESS_SCALE * 1.9)
     expect(decodedLoudness(Number.NaN, 0)).toBe(0)
   })
 
   it('is read as stated, and capture without it reads the louder meter', () => {
     expect(audioLoudness({ leftLevel: 0.9, rightLevel: 0.8, loudness: 0.27 })).toBeCloseTo(0.27)
-    expect(audioLoudness({ leftLevel: 0.2, rightLevel: 0.5 })).toBeCloseTo(0.5)
+    expect(audioLoudness({ leftLevel: 0.2, rightLevel: 0.3 })).toBeCloseTo(0.3 * METER_TO_LOUDNESS)
+    expect(audioLoudness({ leftLevel: 0.2, rightLevel: 0.9 })).toBe(1)
   })
 
-  it('emits the same scale for the hardware player', () => {
-    expect(decodedLoudnessCpp()).toBe(`_audioLoudness = max(_audioLeftLevel, _audioRightLevel) * ${DECODED_LOUDNESS_SCALE}f;`)
+  it('emits the same scales for the hardware', () => {
+    const literal = (value: number) => `${Number(value.toPrecision(6))}f`
+    expect(decodedLoudnessCpp()).toBe(
+      `_audioLoudness = min(1.0f, max(_audioLeftLevel, _audioRightLevel) * ${literal(METER_TO_LOUDNESS * DECODED_LOUDNESS_SCALE)});`)
+    expect(captureLoudnessCpp()).toBe(
+      `_audioLoudness = min(1.0f, max(_audioLeftLevel, _audioRightLevel) * ${literal(METER_TO_LOUDNESS)});`)
   })
 })

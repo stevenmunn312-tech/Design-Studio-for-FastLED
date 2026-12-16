@@ -16,6 +16,7 @@ import type { StudioNode, StudioEdge } from '../graphStore'
 import type { SavedPattern } from './patternLibrary'
 import { NODE_LIBRARY } from '../nodeLibrary'
 import { bandsToSpectrum } from '../player/showAudio'
+import { METER_TO_LOUDNESS } from '../../audio/stereoLevels'
 import { buildGraphDiagnostics, type GraphDiagnostic } from '../../utils/validateGraph'
 import { isPatternContentTrusted, patternNeedsTrust } from './patternTrust'
 import {
@@ -824,8 +825,9 @@ function audioForFrame(i: number, scenario: AudioScenario): { override: AudioOve
     active: true, micActive: true, beat, bpm: 120,
     bass, mids, treble, micBass: bass, micMids: mids, micTreble: treble,
     // Channel meters on the VU scale, as the release fixtures carry them:
-    // Audio Features' Loudness and Silence read these, not the bands.
-    leftLevel: energy * 0.35, rightLevel: energy * 0.2, channelCount: 2,
+    // Audio Features' Loudness and Silence read these, not the bands. Sized
+    // as Loudness: 0.35 and 0.2 of the energy on that scale.
+    leftLevel: energy * 0.35 / METER_TO_LOUDNESS, rightLevel: energy * 0.2 / METER_TO_LOUDNESS, channelCount: 2,
     spectrum, detectorSpectrum: spectrum,
     ...syntheticDetectors(i, scenario, bass, mids, treble, beat),
   }

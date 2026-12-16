@@ -78,6 +78,11 @@ can still surprise someone:
   as fast.
 - **2026-11-17:** File > Import/Export Graph JSON were removed. Open Project File
   reads only the project format.
+- **2026-12-16:** the VU meter's full scale moved from 0.25 to 0.5 RMS, and the
+  `AENV` trailer to version 4 with the same layout. A version 3 envelope and a
+  saved analysis without `channelLevelReference` keep their timeline edits:
+  their channel levels are restated on the new scale where they are read, and
+  the player sketch reads both versions. Loudness keeps its scale.
 - **2026-11-21:** the round-eight alias table was deleted. Saves from before
   2026-11-19 that use the nine old type ids (`Clock`, `Temperature`,
   `FieldWarp`, `CustomFormula`, `PrismStorm`, `Sequencer`, `Ripple`, `Symmetry`,
