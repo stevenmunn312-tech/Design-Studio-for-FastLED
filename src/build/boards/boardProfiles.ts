@@ -797,7 +797,7 @@ const TEENSY_41_RIGHT_LABELS = [
   '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', '0', 'GND',
 ] as const
 
-const TEENSY_41_PIN_ANCHORS = [
+const TEENSY_41_RAIL_ANCHORS = [
   ...verticalAnchors('left', 'left', TEENSY_41_LEFT_LABELS, 30, 78, 16),
   ...verticalAnchors('right', 'right', TEENSY_41_RIGHT_LABELS, 330, 78, 16),
 ]
@@ -825,9 +825,40 @@ function teensyRail(
   })
 }
 
+/**
+ * Teensy pads on the board's underside, each named `under-<pin>`. The Build
+ * Diagram draws them on the Underside view beside the board; the schematic
+ * puts them in a row below the rails.
+ */
+function teensyUnderside(pads: readonly (readonly [number, string, string])[], y: number) {
+  const anchors: PhysicalBoardPinAnchor[] = pads.map(([gpio], index) => ({
+    id: `under-${gpio}`,
+    x: 30 + ((300 * index) / Math.max(1, pads.length - 1)),
+    y,
+    labelAlign: 'bottom',
+  }))
+  const pins = pads.map(([gpio, label, note]) => pin(`under-${gpio}`, label, 'gpio', `under-${gpio}`, undefined, gpio, note))
+  return { anchors, pins }
+}
+
+// PJRC's Teensy 4.1 back card: the two QSPI memory footprints. 49, 50 and
+// 52-54 are shared by both; each is drawn on the upper footprint, where a
+// single PSRAM chip goes, and 51 is the lower footprint's chip select.
+const TEENSY_41_MEMORY_NOTE = 'Underside pad of the QSPI memory footprints: free only with no PSRAM or flash chip fitted'
+const TEENSY_41_UNDERSIDE = teensyUnderside([
+  [48, 'Pin 48 / QSPI CS0', TEENSY_41_MEMORY_NOTE],
+  [49, 'Pin 49 / QSPI D1', TEENSY_41_MEMORY_NOTE],
+  [50, 'Pin 50 / QSPI D2', TEENSY_41_MEMORY_NOTE],
+  [51, 'Pin 51 / QSPI CS1', TEENSY_41_MEMORY_NOTE],
+  [52, 'Pin 52 / QSPI D0', TEENSY_41_MEMORY_NOTE],
+  [53, 'Pin 53 / QSPI CLK', TEENSY_41_MEMORY_NOTE],
+  [54, 'Pin 54 / QSPI D3', TEENSY_41_MEMORY_NOTE],
+], 478)
+
 const TEENSY_41_PINS: PhysicalBoardPinProfile[] = [
   ...teensyRail('left', TEENSY_41_LEFT_LABELS),
   ...teensyRail('right', TEENSY_41_RIGHT_LABELS),
+  ...TEENSY_41_UNDERSIDE.pins,
 ]
 
 // Arduino's JP2 and JP1 turned USB-down: JP2 (D1/TX to D12) down the left and
@@ -1334,6 +1365,19 @@ const TEENSY_40_PINS: PhysicalBoardPinProfile[] = [
   ...teensyRail('right', TEENSY_40_RIGHT_LABELS),
 ]
 
+// PJRC's Teensy 4.0 back card: pins 24-33 at the end away from USB and the SD
+// card pads, 34-39, near USB. The LC and 3.2 share the rails but not these.
+const TEENSY_40_SD_NOTE = 'Underside pad, one of the SD card signals'
+const TEENSY_40_UNDERSIDE = teensyUnderside([
+  ...[24, 25, 26, 27, 28, 29, 30, 31, 32, 33].map((gpio) => [gpio, `Pin ${gpio}`, 'Underside pad'] as const),
+  [34, 'Pin 34 / SD DAT1', TEENSY_40_SD_NOTE],
+  [35, 'Pin 35 / SD DAT0', TEENSY_40_SD_NOTE],
+  [36, 'Pin 36 / SD CLK', TEENSY_40_SD_NOTE],
+  [37, 'Pin 37 / SD CMD', TEENSY_40_SD_NOTE],
+  [38, 'Pin 38 / SD DAT3', TEENSY_40_SD_NOTE],
+  [39, 'Pin 39 / SD DAT2', TEENSY_40_SD_NOTE],
+], 360)
+
 // PJRC's Teensy LC and 3.2 cards turned round so USB is at the bottom, the
 // same 14 + 14 rails as the Teensy 4.0. The pad beside VIN is GND on the LC and
 // AGND on the 3.2. End and underside pads are not drawn.
@@ -1685,10 +1729,7 @@ function zioAnchors(
   })
 }
 
-const NUCLEO_144_PIN_ANCHORS = [
-  ...zioAnchors([['cn8', NUCLEO_144_CN8], ['cn9', NUCLEO_144_CN9]], 'left', 30),
-  ...zioAnchors([['cn7', NUCLEO_144_CN7], ['cn10', NUCLEO_144_CN10]], 'right', 330),
-]
+
 
 function zioPins(prefix: string, labels: readonly string[]): PhysicalBoardPinProfile[] {
   return labels.map((label, index) => {
@@ -1719,11 +1760,106 @@ function zioPins(prefix: string, labels: readonly string[]): PhysicalBoardPinPro
   })
 }
 
+// ST's morpho connectors on the Nucleo-144 (UM1974 Table 21, the column for the
+// F429ZI and F439ZI), each in pin order: CN11 is the 2x35 header along the
+// left edge and CN12 the one along the right, pin 1 at the ST-LINK end, odd
+// pins in the left column. Most signals are also on a Zio connector; the rest
+// (Ethernet, USB OTG, SWD, the crystals) are reserved in the pin safety below.
+const NUCLEO_144_CN11 = [
+  'PC10', 'PC11', 'PC12', 'PD2', 'VDD', 'E5V', 'BOOT0', 'GND', 'PF6', '-',
+  'PF7', 'IOREF', 'PA13', 'RESET', 'PA14', '+3.3V', 'PA15', '+5V', 'GND', 'GND',
+  'PB7', 'GND', 'PC13', 'VIN', 'PC14', '-', 'PC15', 'PA0', 'PH0', 'PA1',
+  'PH1', 'PA4', 'VBAT', 'PB0', 'PC2', 'PC1', 'PC3', 'PC0', 'PD4', 'PD3',
+  'PD5', 'PG2', 'PD6', 'PG3', 'PD7', 'PE2', 'PE3', 'PE4', 'GND', 'PE5',
+  'PF1', 'PF2', 'PF0', 'PF8', 'PD1', 'PF9', 'PD0', 'PG1', 'PG0', 'GND',
+  'PE1', 'PE6', 'PG9', 'PG15', 'PG12', 'PG10', '-', 'PG13', 'PD9', 'PG11',
+] as const
+const NUCLEO_144_CN12 = [
+  'PC9', 'PC8', 'PB8', 'PC6', 'PB9', 'PC5', 'AVDD', 'U5V', 'GND', 'PD8',
+  'PA5', 'PA12', 'PA6', 'PA11', 'PA7', 'PB12', 'PB6', 'PB11', 'PC7', 'GND',
+  'PA9', 'PB2', 'PA8', 'PB1', 'PB10', 'PB15', 'PB4', 'PB14', 'PB5', 'PB13',
+  'PB3', 'AGND', 'PA10', 'PC4', 'PA2', 'PF5', 'PA3', 'PF4', 'GND', 'PE8',
+  'PD13', 'PF10', 'PD12', 'PE7', 'PD11', 'PD14', 'PE10', 'PD15', 'PE12', 'PF14',
+  'PE14', 'PE9', 'PE15', 'GND', 'PE13', 'PE11', 'PF13', 'PF3', 'PF12', 'PF15',
+  'PG14', 'PF11', 'GND', 'PE0', 'PD10', 'PG8', 'PG7', 'PG5', 'PG4', 'PG6',
+] as const
+/** STM32duino's NUCLEO_F4x9ZI digitalPin[] index for each morpho port pin: its first Arduino number. */
+const NUCLEO_144_PORT_PINS: Readonly<Record<string, number>> = {
+  PG9: 0, PG14: 1, PF15: 2, PE13: 3, PF14: 4, PE11: 5, PE9: 6, PF13: 7,
+  PF12: 8, PD15: 9, PD14: 10, PA7: 11, PA6: 12, PA5: 13, PB9: 14, PB8: 15,
+  PC6: 16, PB15: 17, PB13: 18, PB12: 19, PA15: 20, PC7: 21, PB5: 22, PB3: 23,
+  PA4: 24, PB4: 25, PB6: 26, PB2: 27, PD13: 28, PD12: 29, PD11: 30, PE2: 31,
+  PA0: 32, PB0: 33, PE0: 34, PB11: 35, PB10: 36, PE15: 37, PE14: 38, PE12: 39,
+  PE10: 40, PE7: 41, PE8: 42, PC8: 43, PC9: 44, PC10: 45, PC11: 46, PC12: 47,
+  PD2: 48, PG2: 49, PG3: 50, PD7: 51, PD6: 52, PD5: 53, PD4: 54, PD3: 55,
+  PE4: 57, PE5: 58, PE6: 59, PE3: 60, PF8: 61, PF7: 62, PF9: 63, PG1: 64,
+  PG0: 65, PD1: 66, PD0: 67, PF0: 68, PF1: 69, PF2: 70, PB7: 73, PB14: 74,
+  PC13: 75, PD9: 76, PD8: 77, PA3: 78, PC0: 79, PC3: 80, PF3: 81, PF5: 82,
+  PF10: 83, PB1: 84, PC2: 85, PF4: 86, PF6: 87, PA1: 88, PA2: 89, PA8: 90,
+  PA9: 91, PA10: 92, PA11: 93, PA12: 94, PA13: 95, PA14: 96, PC1: 97, PC4: 98,
+  PC5: 99, PC14: 100, PC15: 101, PD10: 102, PE1: 103, PF11: 104, PG4: 105, PG5: 106,
+  PG6: 107, PG7: 108, PG8: 109, PG10: 110, PG11: 111, PG12: 112, PG13: 113, PG15: 114,
+  PH0: 115, PH1: 116,
+}
+
+function morphoAnchors(prefix: string, labels: readonly string[], side: 'left' | 'right', x: number): PhysicalBoardPinAnchor[] {
+  return labels.map((_, index) => ({
+    id: `${prefix}-${index + 1}`,
+    x: x + ((index % 2) * 8),
+    y: 40 + (Math.floor(index / 2) * 7),
+    labelAlign: side,
+  }))
+}
+
+const NUCLEO_144_ZIO_GPIOS: ReadonlySet<number> = new Set(
+  [...NUCLEO_144_CN8, ...NUCLEO_144_CN9, ...NUCLEO_144_CN7, ...NUCLEO_144_CN10].flatMap((label) => {
+    const analog = /^A(\d)$/.exec(label)
+    if (analog) return [78 + Number(analog[1])]
+    return /^D\d+$/.test(label) ? [Number(label.slice(1))] : []
+  }),
+)
+
+function morphoPins(prefix: string, labels: readonly string[]): PhysicalBoardPinProfile[] {
+  return labels.map((label, index) => {
+    const id = `${prefix}-${index + 1}`
+    switch (label) {
+      case 'GND': return pin(id, 'GND', 'ground', id)
+      case '-': return pin(id, 'NC', 'reserved', id, 'unavailable', undefined, 'Not connected')
+      case 'IOREF': return pin(id, 'IOREF', 'reserved', id, undefined, undefined, 'Tells shields the 3.3 V logic level')
+      case 'RESET': return pin(id, 'RESET', 'reserved', id, undefined, undefined, 'Board reset')
+      case '+3.3V': return pin(id, '3V3', 'power-out', id, undefined, undefined, 'The same 3.3 V output as the Zio 3V3 pin')
+      case '+5V': return pin(id, '5V', 'power-out', id, undefined, undefined, 'The same 5 V output as the Zio 5V pin')
+      case 'VIN': return pin(id, 'VIN', 'reserved', id, undefined, undefined, 'The same VIN as the Zio pin, 7 to 12 V: feed the board through one of them')
+      case 'E5V': return pin(id, 'E5V', 'reserved', id, undefined, undefined, 'External 5 V supply input (UM1974)')
+      case 'U5V': return pin(id, 'U5V', 'reserved', id, undefined, undefined, '5 V from the ST-LINK USB socket')
+      case 'VDD': return pin(id, 'VDD', 'reserved', id, undefined, undefined, 'The microcontroller supply, 3.3 V')
+      case 'BOOT0': return pin(id, 'BOOT0', 'reserved', id, undefined, undefined, 'Boot mode select; leave it unconnected')
+      case 'VBAT': return pin(id, 'VBAT', 'reserved', id, undefined, undefined, 'Backup battery supply for the real-time clock')
+      case 'AVDD': return pin(id, 'AVDD', 'reserved', id, undefined, undefined, 'Analog supply')
+      case 'AGND': return pin(id, 'AGND', 'reserved', id, undefined, undefined, 'Analog ground')
+      default: break
+    }
+    const gpio = NUCLEO_144_PORT_PINS[label]
+    const name = gpio >= 78 && gpio <= 86 ? `A${gpio - 78}` : `D${gpio}`
+    const note = NUCLEO_144_ZIO_GPIOS.has(gpio) ? `The same signal as Zio ${name}` : undefined
+    return pin(id, `${name} / ${label}`, 'gpio', id, undefined, gpio, note)
+  })
+}
+
 const NUCLEO_144_PINS: PhysicalBoardPinProfile[] = [
   ...zioPins('cn8', NUCLEO_144_CN8),
   ...zioPins('cn9', NUCLEO_144_CN9),
   ...zioPins('cn7', NUCLEO_144_CN7),
   ...zioPins('cn10', NUCLEO_144_CN10),
+  ...morphoPins('cn11', NUCLEO_144_CN11),
+  ...morphoPins('cn12', NUCLEO_144_CN12),
+]
+
+const NUCLEO_144_PIN_ANCHORS = [
+  ...zioAnchors([['cn8', NUCLEO_144_CN8], ['cn9', NUCLEO_144_CN9]], 'left', 30),
+  ...zioAnchors([['cn7', NUCLEO_144_CN7], ['cn10', NUCLEO_144_CN10]], 'right', 330),
+  ...morphoAnchors('cn11', NUCLEO_144_CN11, 'left', 6),
+  ...morphoAnchors('cn12', NUCLEO_144_CN12, 'right', 346),
 ]
 
 const NUCLEO_144_PIN_SAFETY: BoardPinSafety = {
@@ -1731,6 +1867,8 @@ const NUCLEO_144_PIN_SAFETY: BoardPinSafety = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 19, 21, 22, 24, 25, 26, 28, 29, 30,
     34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
     65, 66, 67, 68, 69, 70, 78, 79, 80, 81, 82, 83, 84, 85, 86,
+    // Free on the morpho headers only.
+    87, 102, 103, 104, 105, 106, 109, 110, 112, 114,
   ],
   useWithCaution: {
     10: 'SPI SS.',
@@ -2462,6 +2600,25 @@ function grandCentralDigital(id: string, gpio: number): PhysicalBoardPinProfile 
   return pin(id, label, 'gpio', id, undefined, gpio, notes[gpio])
 }
 
+// The fitted 2x3 ICSP header in the middle of the board, in Adafruit's SPI
+// header pinout: 1 MISO, 2 5V, 3 SCK, 4 MOSI, 5 RESET, 6 GND. Its SPI lines
+// are D50-D52 again (PD11, PD09, PD08), which the core numbers 64, 66 and 65.
+const GRAND_CENTRAL_ICSP_ANCHORS: PhysicalBoardPinAnchor[] = [1, 2, 3, 4, 5, 6].map((n) => ({
+  id: `icsp-${n}`,
+  x: 150 + (Math.floor((n - 1) / 2) * 20),
+  y: 200 + (((n - 1) % 2) * 10),
+  labelAlign: 'bottom',
+}))
+
+const GRAND_CENTRAL_ICSP_PINS: PhysicalBoardPinProfile[] = [
+  pin('icsp-1', 'D64 / MISO', 'gpio', 'icsp-1', undefined, 64, 'ICSP header; the same line as D50'),
+  pin('icsp-2', '5V', 'power-out', 'icsp-2', undefined, undefined, 'The same 5 V rail as the power header'),
+  pin('icsp-3', 'D66 / SCK', 'gpio', 'icsp-3', undefined, 66, 'ICSP header; the same line as D52'),
+  pin('icsp-4', 'D65 / MOSI', 'gpio', 'icsp-4', undefined, 65, 'ICSP header; the same line as D51'),
+  pin('icsp-5', 'RESET', 'reserved', 'icsp-5', undefined, undefined, 'Board reset'),
+  pin('icsp-6', 'GND', 'ground', 'icsp-6'),
+]
+
 const GRAND_CENTRAL_PINS: PhysicalBoardPinProfile[] = [
   ...MEGA_LEFT_LABELS.map((label, index): PhysicalBoardPinProfile => {
     const id = `left-${index + 1}`
@@ -3136,11 +3293,11 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     notes: [
       'Signals are 3.3 V and are not 5 V tolerant.',
       'VIN and USB 5 V are joined until the pads between them on the underside are cut.',
-      'The underside pads, the Ethernet header and the USB host header are not drawn.',
+      'The QSPI memory pads (48-54) are on the underside, drawn in the Underside view. The Ethernet and USB host headers are not drawn.',
     ],
     caveats: [],
-    sourceSummary: "PJRC's Teensy 4.1 pinout card and product page.",
-    pinAnchors: TEENSY_41_PIN_ANCHORS,
+    sourceSummary: "PJRC's Teensy 4.1 pinout cards, front and back, and product page.",
+    pinAnchors: [...TEENSY_41_RAIL_ANCHORS, ...TEENSY_41_UNDERSIDE.anchors],
     pins: TEENSY_41_PINS,
   },
   {
@@ -3605,14 +3762,14 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     notes: [
       'Signals are 3.3 V and are not 5 V tolerant.',
       'VIN and USB 5 V are joined until the pads between them on the underside are cut.',
-      'The underside pads (24-33) are not drawn.',
+      'Pins 24-33 and the SD card pads (34-39) are on the underside, drawn in the Underside view.',
     ],
     caveats: [
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
-    sourceSummary: "PJRC's Teensy 4.0 pinout card and product page.",
-    pinAnchors: TEENSY_40_PIN_ANCHORS,
-    pins: TEENSY_40_PINS,
+    sourceSummary: "PJRC's Teensy 4.0 pinout cards, front and back, and product page.",
+    pinAnchors: [...TEENSY_40_PIN_ANCHORS, ...TEENSY_40_UNDERSIDE.anchors],
+    pins: [...TEENSY_40_PINS, ...TEENSY_40_UNDERSIDE.pins],
   },
   {
     id: 'teensy-lc',
@@ -4033,14 +4190,14 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     notes: [
       'Signals are 3.3 V; do not drive them from a 5 V shield.',
       'Pin numbers are the Zio labels: D0 is 0 and A0 is 78.',
-      'Only the Zio connectors are drawn. The morpho headers also carry Ethernet, USB OTG, the LEDs, the user button and the ST-LINK serial port.',
+      'The morpho headers along both long edges carry every Zio signal again, ten more free pins, and Ethernet, USB OTG, the LEDs, the user button and the ST-LINK serial port, which are reserved.',
       'The 5V and 3V3 pins are outputs. Power the board through USB, VIN (7 to 12 V) or E5V.',
       ...(variant === 'f439zi' ? ['The F439ZI is the F429ZI with a crypto and hash unit; the pins are the same.'] : []),
     ],
     caveats: [
       'The board picture shows USB-C for the ST-LINK and USB OTG sockets; the real board has Micro-USB sockets in the same places.',
     ],
-    sourceSummary: "ST's UM1974 Nucleo-144 user manual (Table 17) and STM32duino's NUCLEO_F4x9ZI variant.",
+    sourceSummary: "ST's UM1974 Nucleo-144 user manual (Tables 17 and 21) and STM32duino's NUCLEO_F4x9ZI variant.",
     pinSafety: NUCLEO_144_PIN_SAFETY,
     pinAnchors: NUCLEO_144_PIN_ANCHORS,
     pins: NUCLEO_144_PINS,
@@ -5119,7 +5276,7 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
       "The order of the power header's last two pads (NC, then IOREF) is read from Adafruit's photograph.",
       'The board picture shows USB-C; the real board has a Micro-USB socket in the same place.',
     ],
-    sourceSummary: "Adafruit's Grand Central M4 learn-guide pinout and photograph, and the Adafruit SAMD core's grand_central_m4 variant.",
+    sourceSummary: "Adafruit's Grand Central M4 learn-guide pinout, SPI header pinout and photograph, and the Adafruit SAMD core's grand_central_m4 variant.",
     pinSafety: {
       safeGeneralPurpose: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 44, 45, 46, 47, 48, 49],
       useWithCaution: {
@@ -5154,8 +5311,8 @@ const AUTHORED_PROFILES: PhysicalBoardProfile[] = [
     peripheralPins: {
       fastLedData: { recommendedDefault: 6, commonAlternatives: [4, 5, 7, 8, 9] },
     },
-    pinAnchors: MEGA_PIN_ANCHORS,
-    pins: withAliases(GRAND_CENTRAL_PINS, { 20: [62], 21: [63] }),
+    pinAnchors: [...MEGA_PIN_ANCHORS, ...GRAND_CENTRAL_ICSP_ANCHORS],
+    pins: [...withAliases(GRAND_CENTRAL_PINS, { 20: [62], 21: [63] }), ...GRAND_CENTRAL_ICSP_PINS],
   },
   {
     id: 'arduino-leonardo',

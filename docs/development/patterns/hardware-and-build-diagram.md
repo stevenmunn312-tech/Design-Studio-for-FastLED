@@ -176,10 +176,20 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   pin map has no available pad with that GPIO, which is what the Build Diagram
   draws as NOT ON BOARD. `boardPinTable` moves it to the caution list with no
   capabilities, so the picker stops offering it, and `exactBoardPinFindings`
-  reports a saved pin on it as an error without moving it (saves keep their
+  reports a saved pin on it as a warning without moving it (saves keep their
   pins). A pin either record names keeps that record's verdict; a profile with
   no pool or no pin map makes no claim. Pins a pin map omits but the board
   really has (bottom pads, aliases) need the map extended, not an exemption.
+- Underside pads get a bottom-view render, not a note. The board's
+  `controllerGeometry.ts` spec names it in `underside` (`<id>-bottom.webp`,
+  imported from board.json's `underside.render` by `import-board-assets.py`),
+  with each pad's point measured on it in the top render's pixel frame. Such a
+  board sits at the slot's left edge and the view is drawn as an inset beside
+  it only when a wire lands on one of its pads (`controllerUndersideInUse`).
+  Its anchors are `under-<pin>` with `labelAlign: 'bottom'`, and the render
+  gate lists them in `NOT_A_HOLE`. The Teensy 4.0 and 4.1 use it; the XIAO
+  ESP32S3's four back pads still draw as NOT ON BOARD until it has a bottom
+  render.
 - An analog request in `assignPartPins` may also take the input-only ADC1
   pads (`useWithCaution` pins that read analog but cannot drive: a classic
   ESP32's GPIO34-39) after the pool, since the pool lists general-purpose

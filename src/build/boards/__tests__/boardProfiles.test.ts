@@ -199,10 +199,13 @@ describe('reviewed controller profiles', () => {
 
   it('keeps the Teensy 4.1 rails in PJRC order, USB at the bottom', () => {
     const teensy = boardProfileById('teensy-4-1')
-    expect(teensy?.pins).toHaveLength(48)
+    expect(teensy?.pins).toHaveLength(48 + 7)
     expect(boardPinForGpio(teensy, 33)?.anchorId).toBe('left-1')
     expect(boardPinForGpio(teensy, 0)?.anchorId).toBe('right-23')
     expect(teensy?.pins?.find((pin) => pin.role === 'power-in')?.anchorId).toBe('left-24')
+    // The underside QSPI memory pads; 42-47 are the SD socket's own lines.
+    for (const gpio of [48, 49, 50, 51, 52, 53, 54]) expect(boardPinForGpio(teensy, gpio)?.anchorId).toBe(`under-${gpio}`)
+    expect(boardPinForGpio(teensy, 42)).toBeUndefined()
   })
 
   /*
@@ -334,10 +337,13 @@ describe('reviewed controller profiles', () => {
 
   it('keeps the Teensy 4.0 rails in PJRC order, USB at the bottom', () => {
     const teensy = boardProfileById('teensy-4-0')
-    expect(teensy?.pins).toHaveLength(28)
+    expect(teensy?.pins).toHaveLength(28 + 16)
     expect(boardPinForGpio(teensy, 13)?.anchorId).toBe('left-1')
     expect(boardPinForGpio(teensy, 0)?.anchorId).toBe('right-13')
     expect(teensy?.pins?.find((pin) => pin.role === 'power-in')?.anchorId).toBe('left-14')
+    // Pins 24-33 and the SD pads 34-39 are underside pads; the LC and 3.2 have none.
+    for (let gpio = 24; gpio <= 39; gpio += 1) expect(boardPinForGpio(teensy, gpio)?.anchorId).toBe(`under-${gpio}`)
+    expect(boardProfileById('teensy-3-2')?.pins).toHaveLength(28)
   })
 
   it('maps the XIAO ESP32C3 by GPIO number with its supply pads by the USB-C', () => {
@@ -599,11 +605,24 @@ describe('reviewed controller profiles', () => {
 
   it('maps every Nucleo-144 Zio pin, D0-D7 included', () => {
     const nucleo = boardProfileById('stm32-nucleo-f429zi')
-    expect(nucleo?.pins).toHaveLength(100)
+    expect(nucleo?.pins).toHaveLength(100 + 140)
     for (const gpio of [0, 1, 2, 3, 4, 5, 6, 7]) expect(boardPinForGpio(nucleo, gpio)?.anchorId).toMatch(/^cn10-/)
     expect(nucleo?.pins?.find((pin) => pin.label === '5V')?.role).toBe('power-out')
     expect(nucleo?.pins?.find((pin) => pin.label === 'D72')?.availability).toBe('unavailable')
     expect(boardProfileById('stm32-nucleo-f439zi')?.pins).toEqual(nucleo?.pins)
+  })
+
+  it('maps both Nucleo-144 morpho headers, Zio pads first for shared signals', () => {
+    const nucleo = boardProfileById('stm32-nucleo-f429zi')
+    const byAnchor = (anchorId: string) => nucleo?.pins?.find((pin) => pin.anchorId === anchorId)
+    // UM1974 Table 21: CN11-1 is PC10 (D45), CN12-65 is PD10 (D102, morpho only).
+    expect(byAnchor('cn11-1')).toMatchObject({ label: 'D45 / PC10', gpio: 45 })
+    expect(byAnchor('cn12-37')).toMatchObject({ label: 'A0 / PA3', gpio: 78 })
+    expect(byAnchor('cn12-65')).toMatchObject({ label: 'D102 / PD10', gpio: 102 })
+    expect(byAnchor('cn11-10')?.availability).toBe('unavailable')
+    expect(boardPinForGpio(nucleo, 45)?.anchorId).toMatch(/^cn8-/)
+    expect(boardPinForGpio(nucleo, 102)?.anchorId).toBe('cn12-65')
+    expect(nucleo?.pins?.filter((pin) => pin.role === 'power-in')).toHaveLength(1)
   })
 
   it('maps the Dig-Quad four output terminals and exposed headers', () => {

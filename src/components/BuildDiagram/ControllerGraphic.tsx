@@ -8,7 +8,9 @@ import { NetStub } from './netStubs'
 import {
   CONVERTER_SHEET_WIDTH,
   controllerRender,
+  controllerUndersideInUse,
   renderTerminalPoint,
+  undersideTerminalRadius,
   controllerPowerPoint,
   controllerTerminalRadius,
   controllerTerminalFillRadius,
@@ -203,11 +205,12 @@ function PowerTerminal({ point, kind, radius, title }: { point: ControllerTermin
   )
 }
 
-function SignalTerminals({ boardProfile, connections, mappedRadius, unmappedRadius }: {
+function SignalTerminals({ boardProfile, connections, mappedRadius, unmappedRadius, undersideRadius = mappedRadius }: {
   boardProfile: PhysicalBoardProfile
   connections: PhysicalDiagramConnection[]
   mappedRadius: number
   unmappedRadius: number
+  undersideRadius?: number
 }) {
   return connections.map((connection, index) => {
     const point = controllerConnectionPoint(connection, index, connections.length, boardProfile)
@@ -217,7 +220,7 @@ function SignalTerminals({ boardProfile, connections, mappedRadius, unmappedRadi
         <circle
           cx={point.x}
           cy={point.y}
-          r={point.mapped ? mappedRadius : unmappedRadius}
+          r={point.underside ? undersideRadius : point.mapped ? mappedRadius : unmappedRadius}
           className={point.mapped
             ? `${styles.controllerSignalTerminal} ${styles.photoTerminalFill}`
             : styles.controllerUnmappedTerminal}
@@ -228,7 +231,7 @@ function SignalTerminals({ boardProfile, connections, mappedRadius, unmappedRadi
             {connection.pinLabel} · NOT ON BOARD
           </text>
         )}
-        <title>{connection.pinLabel} · {connection.useLabel}{point.mapped ? '' : ' · not exposed by this board'}</title>
+        <title>{connection.pinLabel} · {connection.useLabel}{point.underside ? ' · underside pad' : point.mapped ? '' : ' · not exposed by this board'}</title>
       </g>
     )
   })
@@ -276,13 +279,38 @@ export function ControllerGraphic({ boardProfile, connections, selected }: { boa
           className={styles.physicalBoardRender}
         />
         <text x={render.x + (render.width / 2)} y={render.y + render.height + 24} textAnchor="middle" className={styles.physicalComponentLabel}>{render.shortLabel}</text>
+        {render.underside && controllerUndersideInUse(render, connections) && (
+          <g data-controller-underside={boardProfile.id}>
+            <rect
+              x={render.underside.x - 3}
+              y={render.underside.y - 3}
+              width={render.underside.width + 6}
+              height={render.underside.height + 6}
+              rx="4"
+              fill="none"
+              stroke="#879092"
+              strokeWidth="1"
+              strokeDasharray="4 3"
+            />
+            <image
+              href={render.underside.href}
+              x={render.underside.x}
+              y={render.underside.y}
+              width={render.underside.width}
+              height={render.underside.height}
+              preserveAspectRatio="xMidYMid meet"
+              className={styles.physicalBoardRender}
+            />
+            <text x={render.underside.x + (render.underside.width / 2)} y={render.underside.y - 7} textAnchor="middle" className={styles.physicalMetaLabel}>Underside</text>
+          </g>
+        )}
         {power3v3 && (
           <g data-terminal="controller-3v3">
             <circle cx={power3v3.x} cy={power3v3.y} r={padFillRadius} className={styles.controllerPowerTerminal} />
             <title>3V3</title>
           </g>
         )}
-        <SignalTerminals boardProfile={boardProfile} connections={connections} mappedRadius={padFillRadius} unmappedRadius={padRadius} />
+        <SignalTerminals boardProfile={boardProfile} connections={connections} mappedRadius={padFillRadius} unmappedRadius={padRadius} undersideRadius={undersideTerminalRadius(render)} />
         <g data-terminal="controller-gnd">
           <circle cx={ground.x} cy={ground.y} r={padFillRadius} className={styles.controllerGroundTerminal} />
           <title>GND</title>

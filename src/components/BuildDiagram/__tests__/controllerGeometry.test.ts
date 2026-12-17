@@ -67,29 +67,31 @@ describe('measured controller renders', () => {
    * neighbour, one long and a pad nobody has gets a wire.
    */
   it.each(measured)('gives %s one measured pad per header pin', (_id, profile, render) => {
+    // An underside pad lands inside the inset; every other pad inside the board.
+    const underside = render.underside
+    const box = (anchorId: string) => (underside && anchorId in underside.anchorPoints ? underside : render)
+    const inBox = (anchorId: string) => {
+      const point = renderTerminalPoint(render, anchorId)
+      expect(point, anchorId).toBeDefined()
+      const frame = box(anchorId)
+      expect(point!.x).toBeGreaterThan(frame.x)
+      expect(point!.x).toBeLessThan(frame.x + frame.width)
+      expect(point!.y).toBeGreaterThan(frame.y)
+      expect(point!.y).toBeLessThan(frame.y + frame.height)
+    }
+    const undersideIds = Object.keys(underside?.anchorPoints ?? {})
+    const topPins = (profile.pins ?? []).filter((pin) => !undersideIds.includes(pin.anchorId))
+    expect(undersideIds.every((anchorId) => (profile.pins ?? []).some((pin) => pin.anchorId === anchorId))).toBe(true)
+    for (const anchorId of undersideIds) inBox(anchorId)
     if (render.anchorPoints) {
-      expect(Object.keys(render.anchorPoints).sort()).toEqual((profile.pins ?? []).map((pin) => pin.anchorId).sort())
-      for (const pin of profile.pins ?? []) {
-        const point = renderTerminalPoint(render, pin.anchorId)
-        expect(point, pin.anchorId).toBeDefined()
-        expect(point!.x).toBeGreaterThan(render.x)
-        expect(point!.x).toBeLessThan(render.x + render.width)
-        expect(point!.y).toBeGreaterThan(render.y)
-        expect(point!.y).toBeLessThan(render.y + render.height)
-      }
+      expect(Object.keys(render.anchorPoints).sort()).toEqual(topPins.map((pin) => pin.anchorId).sort())
+      for (const pin of topPins) inBox(pin.anchorId)
       return
     }
-    const onRail = (prefix: string) => (profile.pins ?? []).filter((pin) => pin.anchorId.startsWith(`${prefix}-`))
+    const onRail = (prefix: string) => topPins.filter((pin) => pin.anchorId.startsWith(`${prefix}-`))
     expect(onRail(render.leftPrefix)).toHaveLength(render.pinsPerRail)
     expect(onRail(render.rightPrefix)).toHaveLength(render.pinsPerRail)
-    for (const pin of [...onRail(render.leftPrefix), ...onRail(render.rightPrefix)]) {
-      const point = renderTerminalPoint(render, pin.anchorId)
-      expect(point, pin.anchorId).toBeDefined()
-      expect(point!.x).toBeGreaterThan(render.x)
-      expect(point!.x).toBeLessThan(render.x + render.width)
-      expect(point!.y).toBeGreaterThan(render.y)
-      expect(point!.y).toBeLessThan(render.y + render.height)
-    }
+    for (const pin of [...onRail(render.leftPrefix), ...onRail(render.rightPrefix)]) inBox(pin.anchorId)
   })
 
   it.each(measured)('lands the %s rail stubs on its own 3V3 and ground pads', (_id, profile, render) => {

@@ -78,6 +78,12 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- The Build Diagram shows pads the board picture used to leave out. A wire to a
+  Teensy 4.0's pins 24-39 or a Teensy 4.1's memory pads 48-54 lands on an
+  Underside view of the board drawn beside it. A Nucleo-144 maps both of its
+  long morpho headers, ten more free pins among them, and a Grand Central M4
+  its ICSP header (pins 64-66). The Grand Central's picture now has its one
+  real ICSP header in place of the Mega's two.
 - The upload helper now uses fbuild 2.5.58. The Seeed XIAO nRF52840 builds with
   fbuild again. On an Uno, Mega, Nano Every or other AVR board, a sketch that
   uses Wire, SPI or EEPROM (any I2C part, for one) no longer switches to

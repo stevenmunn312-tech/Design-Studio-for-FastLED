@@ -32,8 +32,10 @@ export function boardPinTable(profile: PhysicalBoardProfile | undefined, fqbn: s
   if (profile?.custom) return profile.custom.gpio
   const table = BOARD_GPIO_BY_FQBN[fqbn]
   if (!table || !profile?.pins?.length) return table
-  const rescued = profile.pins.filter((pin) => {
+  // A signal on two pads (a Nucleo's Zio and morpho headers) is one GPIO.
+  const rescued = profile.pins.filter((pin, index, pins) => {
     if (pin.gpio === undefined || pin.availability === 'unavailable') return false
+    if (pins.findIndex((other) => other.gpio === pin.gpio) !== index) return false
     if (!table.caution.some((note) => note.pin === pin.gpio)) return false
     const standing = boardPinVerdict(profile, pin.gpio).standing
     return standing === 'safe' || standing === 'caution'

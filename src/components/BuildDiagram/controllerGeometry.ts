@@ -62,10 +62,34 @@ interface ControllerRenderSpec {
   usbPoint?: { x: number; y: number }
   /** Caption drawn under the render. */
   shortLabel: string
+  /**
+   * A bottom-view render in the same pixel frame as the top one, the board
+   * flipped over its long axis so USB stays at the bottom, with the underside
+   * pads measured on it. Such a board sits at the slot's left edge, and the
+   * view is drawn as a smaller inset beside it when a wire lands on one of
+   * these pads.
+   */
+  underside?: { href: string; anchorPoints: Record<string, { x: number; y: number }> }
+}
+
+/** Where the underside inset sits on the sheet. */
+export interface ControllerUnderside {
+  href: string
+  anchorPoints: Record<string, { x: number; y: number }>
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 /** A spec plus the sheet geometry derived from it. */
-export type ControllerRender = ControllerRenderSpec & { x: number; y: number; width: number; height: number }
+export type ControllerRender = Omit<ControllerRenderSpec, 'underside'> & {
+  x: number
+  y: number
+  width: number
+  height: number
+  underside?: ControllerUnderside
+}
 
 /**
  * A board's render, the same drilled image the Hardware tab and pinout popup
@@ -76,6 +100,10 @@ export type ControllerRender = ControllerRenderSpec & { x: number; y: number; wi
  */
 function boardRenderSrc(profileId: string) {
   return `/boards/${profileId}.webp`
+}
+
+function boardUndersideSrc(profileId: string) {
+  return `/boards/${profileId}-bottom.webp`
 }
 
 /** Exact points for one straight rail whose pads are not evenly spaced. */
@@ -485,6 +513,20 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     powerAnchors: { v3v3: 'left-22', ground: 'right-24' },
     usbPoint: { x: 400, y: 2758.91 },
     shortLabel: 'Teensy 4.1',
+    underside: {
+      href: boardUndersideSrc('teensy-4-1'),
+      // Measured on the bottom render: the QSPI pads of the upper footprint,
+      // where a single PSRAM chip goes, and the lower one's chip select, 51.
+      anchorPoints: {
+        'under-48': { x: 269.4, y: 43.0 },
+        'under-49': { x: 269.5, y: 99.0 },
+        'under-50': { x: 269.5, y: 155.1 },
+        'under-51': { x: 250.2, y: 347.8 },
+        'under-52': { x: 529.6, y: 213.3 },
+        'under-53': { x: 529.6, y: 157.0 },
+        'under-54': { x: 529.5, y: 100.5 },
+      },
+    },
   },
   // 15 + 15 on a 111.195px pitch, the Nano footprint: JP2 down the left from
   // D1/TX, JP1 down the right from VIN.
@@ -627,6 +669,29 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
     powerAnchors: { v3v3: 'left-12', ground: 'right-14' },
     usbPoint: { x: 400, y: 1633.06 },
     shortLabel: 'Teensy 4.0',
+    underside: {
+      href: boardUndersideSrc('teensy-4-0'),
+      // Measured on the bottom render: pins 24-33 at the far end, the SD pads
+      // 34-39 near USB (PJRC's back card).
+      anchorPoints: {
+        'under-24': { x: 624.9, y: 249.5 },
+        'under-25': { x: 625.0, y: 436.4 },
+        'under-26': { x: 512.0, y: 249.5 },
+        'under-27': { x: 512.2, y: 435.9 },
+        'under-28': { x: 399.6, y: 249.4 },
+        'under-29': { x: 399.7, y: 435.7 },
+        'under-30': { x: 287.0, y: 249.5 },
+        'under-31': { x: 287.1, y: 436.0 },
+        'under-32': { x: 174.1, y: 249.6 },
+        'under-33': { x: 174.1, y: 436.4 },
+        'under-34': { x: 558.7, y: 1177.6 },
+        'under-35': { x: 514.3, y: 1177.6 },
+        'under-36': { x: 425.8, y: 1177.6 },
+        'under-37': { x: 337.0, y: 1177.6 },
+        'under-38': { x: 292.7, y: 1177.5 },
+        'under-39': { x: 248.2, y: 1177.8 },
+      },
+    },
   },
   // The LC and 3.2 packages share the Teensy 4.0's measured pad geometry.
   'teensy-lc': {
@@ -1606,6 +1671,14 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
       'top-34': { x: 643.821, y: 79.821, side: 'left' },
       'top-35': { x: 681.306, y: 117.155, side: 'left' },
       'top-36': { x: 681.307, y: 79.801, side: 'left' },
+      // The fitted 2x3 ICSP header beside the SAMD51, pin 1 (MISO) at the
+      // chip and USB end: Adafruit's SPI header pinout photograph.
+      'icsp-1': { x: 332.1, y: 560.4, side: 'right' },
+      'icsp-2': { x: 332.1, y: 522.8, side: 'right' },
+      'icsp-3': { x: 369.7, y: 560.4, side: 'right' },
+      'icsp-4': { x: 369.7, y: 522.8, side: 'right' },
+      'icsp-5': { x: 407.2, y: 560.4, side: 'right' },
+      'icsp-6': { x: 407.2, y: 522.8, side: 'right' },
     },
     establishesScale: false,
     powerAnchors: { v3v3: 'right-21', ground: 'right-18' },
@@ -1762,6 +1835,146 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
       'cn10-32': { x: 671.605, y: 1181.5, side: 'right' },
       'cn10-33': { x: 643.12, y: 1210.12, side: 'right' },
       'cn10-34': { x: 671.584, y: 1210.13, side: 'right' },
+      'cn11-1': { x: 41.989, y: 437.646, side: 'left' },
+      'cn11-2': { x: 70.434, y: 437.714, side: 'left' },
+      'cn11-3': { x: 41.989, y: 466.354, side: 'left' },
+      'cn11-4': { x: 70.4, y: 466.366, side: 'left' },
+      'cn11-5': { x: 42.023, y: 494.857, side: 'left' },
+      'cn11-6': { x: 70.434, y: 494.857, side: 'left' },
+      'cn11-7': { x: 42.046, y: 523.554, side: 'left' },
+      'cn11-8': { x: 70.4, y: 523.509, side: 'left' },
+      'cn11-9': { x: 42.046, y: 552.126, side: 'left' },
+      'cn11-10': { x: 70.469, y: 552.126, side: 'left' },
+      'cn11-11': { x: 41.977, y: 580.72, side: 'left' },
+      'cn11-12': { x: 70.469, y: 580.697, side: 'left' },
+      'cn11-13': { x: 42.046, y: 609.269, side: 'left' },
+      'cn11-14': { x: 70.469, y: 609.269, side: 'left' },
+      'cn11-15': { x: 42.046, y: 637.84, side: 'left' },
+      'cn11-16': { x: 70.469, y: 637.84, side: 'left' },
+      'cn11-17': { x: 42.023, y: 666.491, side: 'left' },
+      'cn11-18': { x: 70.469, y: 666.411, side: 'left' },
+      'cn11-19': { x: 41.943, y: 695.086, side: 'left' },
+      'cn11-20': { x: 70.514, y: 695.086, side: 'left' },
+      'cn11-21': { x: 41.943, y: 723.657, side: 'left' },
+      'cn11-22': { x: 70.549, y: 723.577, side: 'left' },
+      'cn11-23': { x: 41.943, y: 752.229, side: 'left' },
+      'cn11-24': { x: 70.594, y: 752.263, side: 'left' },
+      'cn11-25': { x: 42.023, y: 780.834, side: 'left' },
+      'cn11-26': { x: 70.594, y: 780.834, side: 'left' },
+      'cn11-27': { x: 42.034, y: 809.497, side: 'left' },
+      'cn11-28': { x: 70.651, y: 809.566, side: 'left' },
+      'cn11-29': { x: 42.023, y: 837.977, side: 'left' },
+      'cn11-30': { x: 70.594, y: 837.977, side: 'left' },
+      'cn11-31': { x: 42.08, y: 866.709, side: 'left' },
+      'cn11-32': { x: 70.651, y: 866.709, side: 'left' },
+      'cn11-33': { x: 42.08, y: 895.28, side: 'left' },
+      'cn11-34': { x: 70.651, y: 895.28, side: 'left' },
+      'cn11-35': { x: 42.08, y: 923.851, side: 'left' },
+      'cn11-36': { x: 70.651, y: 923.851, side: 'left' },
+      'cn11-37': { x: 42.069, y: 952.503, side: 'left' },
+      'cn11-38': { x: 70.64, y: 952.503, side: 'left' },
+      'cn11-39': { x: 42.08, y: 980.994, side: 'left' },
+      'cn11-40': { x: 70.651, y: 980.994, side: 'left' },
+      'cn11-41': { x: 42.126, y: 1009.714, side: 'left' },
+      'cn11-42': { x: 70.697, y: 1009.714, side: 'left' },
+      'cn11-43': { x: 42.126, y: 1038.286, side: 'left' },
+      'cn11-44': { x: 70.697, y: 1038.286, side: 'left' },
+      'cn11-45': { x: 42.126, y: 1066.857, side: 'left' },
+      'cn11-46': { x: 70.697, y: 1066.857, side: 'left' },
+      'cn11-47': { x: 42.126, y: 1095.429, side: 'left' },
+      'cn11-48': { x: 70.697, y: 1095.429, side: 'left' },
+      'cn11-49': { x: 42.126, y: 1124.0, side: 'left' },
+      'cn11-50': { x: 70.697, y: 1124.0, side: 'left' },
+      'cn11-51': { x: 42.126, y: 1152.571, side: 'left' },
+      'cn11-52': { x: 70.697, y: 1152.571, side: 'left' },
+      'cn11-53': { x: 42.126, y: 1181.143, side: 'left' },
+      'cn11-54': { x: 70.697, y: 1181.143, side: 'left' },
+      'cn11-55': { x: 42.126, y: 1209.714, side: 'left' },
+      'cn11-56': { x: 70.697, y: 1209.714, side: 'left' },
+      'cn11-57': { x: 42.126, y: 1238.286, side: 'left' },
+      'cn11-58': { x: 70.697, y: 1238.286, side: 'left' },
+      'cn11-59': { x: 42.126, y: 1266.857, side: 'left' },
+      'cn11-60': { x: 70.697, y: 1266.857, side: 'left' },
+      'cn11-61': { x: 42.126, y: 1295.429, side: 'left' },
+      'cn11-62': { x: 70.697, y: 1295.429, side: 'left' },
+      'cn11-63': { x: 42.126, y: 1324.0, side: 'left' },
+      'cn11-64': { x: 70.697, y: 1324.0, side: 'left' },
+      'cn11-65': { x: 42.126, y: 1352.571, side: 'left' },
+      'cn11-66': { x: 70.697, y: 1352.571, side: 'left' },
+      'cn11-67': { x: 42.069, y: 1381.211, side: 'left' },
+      'cn11-68': { x: 70.697, y: 1381.143, side: 'left' },
+      'cn11-69': { x: 42.069, y: 1409.783, side: 'left' },
+      'cn11-70': { x: 70.651, y: 1409.863, side: 'left' },
+      'cn12-1': { x: 728.423, y: 437.714, side: 'right' },
+      'cn12-2': { x: 756.869, y: 437.646, side: 'right' },
+      'cn12-3': { x: 728.457, y: 466.366, side: 'right' },
+      'cn12-4': { x: 756.811, y: 466.411, side: 'right' },
+      'cn12-5': { x: 728.423, y: 494.857, side: 'right' },
+      'cn12-6': { x: 756.834, y: 494.857, side: 'right' },
+      'cn12-7': { x: 728.457, y: 523.509, side: 'right' },
+      'cn12-8': { x: 756.811, y: 523.554, side: 'right' },
+      'cn12-9': { x: 728.389, y: 552.126, side: 'right' },
+      'cn12-10': { x: 756.811, y: 552.126, side: 'right' },
+      'cn12-11': { x: 728.389, y: 580.697, side: 'right' },
+      'cn12-12': { x: 756.811, y: 580.697, side: 'right' },
+      'cn12-13': { x: 728.389, y: 609.269, side: 'right' },
+      'cn12-14': { x: 756.914, y: 609.371, side: 'right' },
+      'cn12-15': { x: 728.309, y: 637.863, side: 'right' },
+      'cn12-16': { x: 756.811, y: 637.84, side: 'right' },
+      'cn12-17': { x: 728.389, y: 666.411, side: 'right' },
+      'cn12-18': { x: 756.834, y: 666.491, side: 'right' },
+      'cn12-19': { x: 728.389, y: 694.983, side: 'right' },
+      'cn12-20': { x: 756.914, y: 695.086, side: 'right' },
+      'cn12-21': { x: 728.24, y: 723.611, side: 'right' },
+      'cn12-22': { x: 756.834, y: 723.691, side: 'right' },
+      'cn12-23': { x: 728.263, y: 752.263, side: 'right' },
+      'cn12-24': { x: 756.914, y: 752.229, side: 'right' },
+      'cn12-25': { x: 728.263, y: 780.834, side: 'right' },
+      'cn12-26': { x: 756.834, y: 780.834, side: 'right' },
+      'cn12-27': { x: 728.206, y: 809.566, side: 'right' },
+      'cn12-28': { x: 756.823, y: 809.497, side: 'right' },
+      'cn12-29': { x: 728.263, y: 837.977, side: 'right' },
+      'cn12-30': { x: 756.834, y: 837.977, side: 'right' },
+      'cn12-31': { x: 728.206, y: 866.709, side: 'right' },
+      'cn12-32': { x: 756.777, y: 866.709, side: 'right' },
+      'cn12-33': { x: 728.206, y: 895.28, side: 'right' },
+      'cn12-34': { x: 756.777, y: 895.28, side: 'right' },
+      'cn12-35': { x: 728.206, y: 923.851, side: 'right' },
+      'cn12-36': { x: 756.777, y: 923.851, side: 'right' },
+      'cn12-37': { x: 728.217, y: 952.503, side: 'right' },
+      'cn12-38': { x: 756.789, y: 952.503, side: 'right' },
+      'cn12-39': { x: 728.206, y: 980.994, side: 'right' },
+      'cn12-40': { x: 756.777, y: 980.994, side: 'right' },
+      'cn12-41': { x: 728.16, y: 1009.714, side: 'right' },
+      'cn12-42': { x: 756.731, y: 1009.714, side: 'right' },
+      'cn12-43': { x: 728.16, y: 1038.286, side: 'right' },
+      'cn12-44': { x: 756.731, y: 1038.286, side: 'right' },
+      'cn12-45': { x: 728.16, y: 1066.857, side: 'right' },
+      'cn12-46': { x: 756.731, y: 1066.857, side: 'right' },
+      'cn12-47': { x: 728.16, y: 1095.429, side: 'right' },
+      'cn12-48': { x: 756.731, y: 1095.429, side: 'right' },
+      'cn12-49': { x: 728.16, y: 1124.0, side: 'right' },
+      'cn12-50': { x: 756.731, y: 1124.0, side: 'right' },
+      'cn12-51': { x: 728.16, y: 1152.571, side: 'right' },
+      'cn12-52': { x: 756.731, y: 1152.571, side: 'right' },
+      'cn12-53': { x: 728.16, y: 1181.143, side: 'right' },
+      'cn12-54': { x: 756.731, y: 1181.143, side: 'right' },
+      'cn12-55': { x: 728.16, y: 1209.714, side: 'right' },
+      'cn12-56': { x: 756.731, y: 1209.714, side: 'right' },
+      'cn12-57': { x: 728.16, y: 1238.286, side: 'right' },
+      'cn12-58': { x: 756.731, y: 1238.286, side: 'right' },
+      'cn12-59': { x: 728.16, y: 1266.857, side: 'right' },
+      'cn12-60': { x: 756.731, y: 1266.857, side: 'right' },
+      'cn12-61': { x: 728.16, y: 1295.429, side: 'right' },
+      'cn12-62': { x: 756.731, y: 1295.429, side: 'right' },
+      'cn12-63': { x: 728.16, y: 1324.0, side: 'right' },
+      'cn12-64': { x: 756.731, y: 1324.0, side: 'right' },
+      'cn12-65': { x: 728.16, y: 1352.571, side: 'right' },
+      'cn12-66': { x: 756.789, y: 1352.64, side: 'right' },
+      'cn12-67': { x: 728.16, y: 1381.143, side: 'right' },
+      'cn12-68': { x: 756.731, y: 1381.143, side: 'right' },
+      'cn12-69': { x: 728.206, y: 1409.863, side: 'right' },
+      'cn12-70': { x: 756.777, y: 1409.863, side: 'right' },
     },
     establishesScale: false,
     powerAnchors: { v3v3: 'cn8-7', ground: 'cn8-11' },
@@ -1874,6 +2087,146 @@ const CONTROLLER_SPECS: Record<string, ControllerRenderSpec> = {
       'cn10-32': { x: 671.605, y: 1181.5, side: 'right' },
       'cn10-33': { x: 643.12, y: 1210.12, side: 'right' },
       'cn10-34': { x: 671.584, y: 1210.13, side: 'right' },
+      'cn11-1': { x: 41.989, y: 437.646, side: 'left' },
+      'cn11-2': { x: 70.434, y: 437.714, side: 'left' },
+      'cn11-3': { x: 41.989, y: 466.354, side: 'left' },
+      'cn11-4': { x: 70.4, y: 466.366, side: 'left' },
+      'cn11-5': { x: 42.023, y: 494.857, side: 'left' },
+      'cn11-6': { x: 70.434, y: 494.857, side: 'left' },
+      'cn11-7': { x: 42.046, y: 523.554, side: 'left' },
+      'cn11-8': { x: 70.4, y: 523.509, side: 'left' },
+      'cn11-9': { x: 42.046, y: 552.126, side: 'left' },
+      'cn11-10': { x: 70.469, y: 552.126, side: 'left' },
+      'cn11-11': { x: 41.977, y: 580.72, side: 'left' },
+      'cn11-12': { x: 70.469, y: 580.697, side: 'left' },
+      'cn11-13': { x: 42.046, y: 609.269, side: 'left' },
+      'cn11-14': { x: 70.469, y: 609.269, side: 'left' },
+      'cn11-15': { x: 42.046, y: 637.84, side: 'left' },
+      'cn11-16': { x: 70.469, y: 637.84, side: 'left' },
+      'cn11-17': { x: 42.023, y: 666.491, side: 'left' },
+      'cn11-18': { x: 70.469, y: 666.411, side: 'left' },
+      'cn11-19': { x: 41.943, y: 695.086, side: 'left' },
+      'cn11-20': { x: 70.514, y: 695.086, side: 'left' },
+      'cn11-21': { x: 41.943, y: 723.657, side: 'left' },
+      'cn11-22': { x: 70.549, y: 723.577, side: 'left' },
+      'cn11-23': { x: 41.943, y: 752.229, side: 'left' },
+      'cn11-24': { x: 70.594, y: 752.263, side: 'left' },
+      'cn11-25': { x: 42.023, y: 780.834, side: 'left' },
+      'cn11-26': { x: 70.594, y: 780.834, side: 'left' },
+      'cn11-27': { x: 42.034, y: 809.497, side: 'left' },
+      'cn11-28': { x: 70.651, y: 809.566, side: 'left' },
+      'cn11-29': { x: 42.023, y: 837.977, side: 'left' },
+      'cn11-30': { x: 70.594, y: 837.977, side: 'left' },
+      'cn11-31': { x: 42.08, y: 866.709, side: 'left' },
+      'cn11-32': { x: 70.651, y: 866.709, side: 'left' },
+      'cn11-33': { x: 42.08, y: 895.28, side: 'left' },
+      'cn11-34': { x: 70.651, y: 895.28, side: 'left' },
+      'cn11-35': { x: 42.08, y: 923.851, side: 'left' },
+      'cn11-36': { x: 70.651, y: 923.851, side: 'left' },
+      'cn11-37': { x: 42.069, y: 952.503, side: 'left' },
+      'cn11-38': { x: 70.64, y: 952.503, side: 'left' },
+      'cn11-39': { x: 42.08, y: 980.994, side: 'left' },
+      'cn11-40': { x: 70.651, y: 980.994, side: 'left' },
+      'cn11-41': { x: 42.126, y: 1009.714, side: 'left' },
+      'cn11-42': { x: 70.697, y: 1009.714, side: 'left' },
+      'cn11-43': { x: 42.126, y: 1038.286, side: 'left' },
+      'cn11-44': { x: 70.697, y: 1038.286, side: 'left' },
+      'cn11-45': { x: 42.126, y: 1066.857, side: 'left' },
+      'cn11-46': { x: 70.697, y: 1066.857, side: 'left' },
+      'cn11-47': { x: 42.126, y: 1095.429, side: 'left' },
+      'cn11-48': { x: 70.697, y: 1095.429, side: 'left' },
+      'cn11-49': { x: 42.126, y: 1124.0, side: 'left' },
+      'cn11-50': { x: 70.697, y: 1124.0, side: 'left' },
+      'cn11-51': { x: 42.126, y: 1152.571, side: 'left' },
+      'cn11-52': { x: 70.697, y: 1152.571, side: 'left' },
+      'cn11-53': { x: 42.126, y: 1181.143, side: 'left' },
+      'cn11-54': { x: 70.697, y: 1181.143, side: 'left' },
+      'cn11-55': { x: 42.126, y: 1209.714, side: 'left' },
+      'cn11-56': { x: 70.697, y: 1209.714, side: 'left' },
+      'cn11-57': { x: 42.126, y: 1238.286, side: 'left' },
+      'cn11-58': { x: 70.697, y: 1238.286, side: 'left' },
+      'cn11-59': { x: 42.126, y: 1266.857, side: 'left' },
+      'cn11-60': { x: 70.697, y: 1266.857, side: 'left' },
+      'cn11-61': { x: 42.126, y: 1295.429, side: 'left' },
+      'cn11-62': { x: 70.697, y: 1295.429, side: 'left' },
+      'cn11-63': { x: 42.126, y: 1324.0, side: 'left' },
+      'cn11-64': { x: 70.697, y: 1324.0, side: 'left' },
+      'cn11-65': { x: 42.126, y: 1352.571, side: 'left' },
+      'cn11-66': { x: 70.697, y: 1352.571, side: 'left' },
+      'cn11-67': { x: 42.069, y: 1381.211, side: 'left' },
+      'cn11-68': { x: 70.697, y: 1381.143, side: 'left' },
+      'cn11-69': { x: 42.069, y: 1409.783, side: 'left' },
+      'cn11-70': { x: 70.651, y: 1409.863, side: 'left' },
+      'cn12-1': { x: 728.423, y: 437.714, side: 'right' },
+      'cn12-2': { x: 756.869, y: 437.646, side: 'right' },
+      'cn12-3': { x: 728.457, y: 466.366, side: 'right' },
+      'cn12-4': { x: 756.811, y: 466.411, side: 'right' },
+      'cn12-5': { x: 728.423, y: 494.857, side: 'right' },
+      'cn12-6': { x: 756.834, y: 494.857, side: 'right' },
+      'cn12-7': { x: 728.457, y: 523.509, side: 'right' },
+      'cn12-8': { x: 756.811, y: 523.554, side: 'right' },
+      'cn12-9': { x: 728.389, y: 552.126, side: 'right' },
+      'cn12-10': { x: 756.811, y: 552.126, side: 'right' },
+      'cn12-11': { x: 728.389, y: 580.697, side: 'right' },
+      'cn12-12': { x: 756.811, y: 580.697, side: 'right' },
+      'cn12-13': { x: 728.389, y: 609.269, side: 'right' },
+      'cn12-14': { x: 756.914, y: 609.371, side: 'right' },
+      'cn12-15': { x: 728.309, y: 637.863, side: 'right' },
+      'cn12-16': { x: 756.811, y: 637.84, side: 'right' },
+      'cn12-17': { x: 728.389, y: 666.411, side: 'right' },
+      'cn12-18': { x: 756.834, y: 666.491, side: 'right' },
+      'cn12-19': { x: 728.389, y: 694.983, side: 'right' },
+      'cn12-20': { x: 756.914, y: 695.086, side: 'right' },
+      'cn12-21': { x: 728.24, y: 723.611, side: 'right' },
+      'cn12-22': { x: 756.834, y: 723.691, side: 'right' },
+      'cn12-23': { x: 728.263, y: 752.263, side: 'right' },
+      'cn12-24': { x: 756.914, y: 752.229, side: 'right' },
+      'cn12-25': { x: 728.263, y: 780.834, side: 'right' },
+      'cn12-26': { x: 756.834, y: 780.834, side: 'right' },
+      'cn12-27': { x: 728.206, y: 809.566, side: 'right' },
+      'cn12-28': { x: 756.823, y: 809.497, side: 'right' },
+      'cn12-29': { x: 728.263, y: 837.977, side: 'right' },
+      'cn12-30': { x: 756.834, y: 837.977, side: 'right' },
+      'cn12-31': { x: 728.206, y: 866.709, side: 'right' },
+      'cn12-32': { x: 756.777, y: 866.709, side: 'right' },
+      'cn12-33': { x: 728.206, y: 895.28, side: 'right' },
+      'cn12-34': { x: 756.777, y: 895.28, side: 'right' },
+      'cn12-35': { x: 728.206, y: 923.851, side: 'right' },
+      'cn12-36': { x: 756.777, y: 923.851, side: 'right' },
+      'cn12-37': { x: 728.217, y: 952.503, side: 'right' },
+      'cn12-38': { x: 756.789, y: 952.503, side: 'right' },
+      'cn12-39': { x: 728.206, y: 980.994, side: 'right' },
+      'cn12-40': { x: 756.777, y: 980.994, side: 'right' },
+      'cn12-41': { x: 728.16, y: 1009.714, side: 'right' },
+      'cn12-42': { x: 756.731, y: 1009.714, side: 'right' },
+      'cn12-43': { x: 728.16, y: 1038.286, side: 'right' },
+      'cn12-44': { x: 756.731, y: 1038.286, side: 'right' },
+      'cn12-45': { x: 728.16, y: 1066.857, side: 'right' },
+      'cn12-46': { x: 756.731, y: 1066.857, side: 'right' },
+      'cn12-47': { x: 728.16, y: 1095.429, side: 'right' },
+      'cn12-48': { x: 756.731, y: 1095.429, side: 'right' },
+      'cn12-49': { x: 728.16, y: 1124.0, side: 'right' },
+      'cn12-50': { x: 756.731, y: 1124.0, side: 'right' },
+      'cn12-51': { x: 728.16, y: 1152.571, side: 'right' },
+      'cn12-52': { x: 756.731, y: 1152.571, side: 'right' },
+      'cn12-53': { x: 728.16, y: 1181.143, side: 'right' },
+      'cn12-54': { x: 756.731, y: 1181.143, side: 'right' },
+      'cn12-55': { x: 728.16, y: 1209.714, side: 'right' },
+      'cn12-56': { x: 756.731, y: 1209.714, side: 'right' },
+      'cn12-57': { x: 728.16, y: 1238.286, side: 'right' },
+      'cn12-58': { x: 756.731, y: 1238.286, side: 'right' },
+      'cn12-59': { x: 728.16, y: 1266.857, side: 'right' },
+      'cn12-60': { x: 756.731, y: 1266.857, side: 'right' },
+      'cn12-61': { x: 728.16, y: 1295.429, side: 'right' },
+      'cn12-62': { x: 756.731, y: 1295.429, side: 'right' },
+      'cn12-63': { x: 728.16, y: 1324.0, side: 'right' },
+      'cn12-64': { x: 756.731, y: 1324.0, side: 'right' },
+      'cn12-65': { x: 728.16, y: 1352.571, side: 'right' },
+      'cn12-66': { x: 756.789, y: 1352.64, side: 'right' },
+      'cn12-67': { x: 728.16, y: 1381.143, side: 'right' },
+      'cn12-68': { x: 756.731, y: 1381.143, side: 'right' },
+      'cn12-69': { x: 728.206, y: 1409.863, side: 'right' },
+      'cn12-70': { x: 756.777, y: 1409.863, side: 'right' },
     },
     establishesScale: false,
     powerAnchors: { v3v3: 'cn8-7', ground: 'cn8-11' },
@@ -2229,19 +2582,54 @@ const CONTROLLER_UNITS_PER_MM = Math.min(
     .map(([, spec]) => spec.imageWidthMm * (spec.sourceHeight / spec.sourceWidth))),
 )
 
+/** Gap between a board and its underside inset, and the inset's largest scale. */
+const UNDERSIDE_GAP = 8
+const UNDERSIDE_MAX_SCALE = 0.6
+/** Room above the inset for its caption. */
+const UNDERSIDE_CAPTION_HEIGHT = 16
+/**
+ * The inset's tallest extent. The right-rail wires run right past it, so it
+ * stays in the slot's upper band: clear of every wire on the Teensy 4.0, and
+ * of all but the 4.1's top few pins (24-32), which then cross over it.
+ */
+const UNDERSIDE_MAX_HEIGHT = 170
+
 const CONTROLLER_RENDERS: Record<string, ControllerRender> = Object.fromEntries(
-  Object.entries(CONTROLLER_SPECS).map(([id, spec]) => {
+  Object.entries(CONTROLLER_SPECS).map(([id, { underside, ...spec }]) => {
     const naturalWidth = spec.imageWidthMm * CONTROLLER_UNITS_PER_MM
     const naturalHeight = naturalWidth * (spec.sourceHeight / spec.sourceWidth)
     const fit = Math.min(1, CONTROLLER_SLOT_WIDTH / naturalWidth, CONTROLLER_SLOT_HEIGHT / naturalHeight)
     const width = naturalWidth * fit
     const height = width * (spec.sourceHeight / spec.sourceWidth)
+    if (!underside) {
+      return [id, {
+        ...spec,
+        width,
+        height,
+        x: CONTROLLER_SLOT_X + ((CONTROLLER_SLOT_WIDTH - width) / 2),
+        y: CONTROLLER_BASELINE_Y - height,
+      }]
+    }
+    // Top-aligned in the slot, so on a short board the inset clears the
+    // right-rail wires below it entirely.
+    const scale = Math.min(
+      UNDERSIDE_MAX_SCALE,
+      (CONTROLLER_SLOT_WIDTH - width - UNDERSIDE_GAP) / width,
+      UNDERSIDE_MAX_HEIGHT / height,
+    )
     return [id, {
       ...spec,
       width,
       height,
-      x: CONTROLLER_SLOT_X + ((CONTROLLER_SLOT_WIDTH - width) / 2),
+      x: CONTROLLER_SLOT_X,
       y: CONTROLLER_BASELINE_Y - height,
+      underside: {
+        ...underside,
+        x: CONTROLLER_SLOT_X + width + UNDERSIDE_GAP,
+        y: CONTROLLER_SLOT_TOP_Y + UNDERSIDE_CAPTION_HEIGHT,
+        width: width * scale,
+        height: height * scale,
+      },
     }]
   })
 )
@@ -2330,6 +2718,8 @@ export type ControllerTerminalPoint = {
   y: number
   side: 'left' | 'right'
   mapped: boolean
+  /** A pad on the underside inset rather than the board's top view. */
+  underside?: boolean
 }
 
 export function controllerConnectionY(index: number, count: number) {
@@ -2352,6 +2742,17 @@ export function renderTerminalPoint(
 ): ControllerTerminalPoint | undefined {
   const exact = anchorId ? render.anchorPoints?.[anchorId] : undefined
   if (exact) return { ...renderSourcePoint(render, exact.x, exact.y), side: exact.side, mapped: true }
+  const under = anchorId ? render.underside?.anchorPoints[anchorId] : undefined
+  if (under && render.underside) {
+    const inset = render.underside
+    return {
+      x: inset.x + ((under.x / render.sourceWidth) * inset.width),
+      y: inset.y + ((under.y / render.sourceHeight) * inset.height),
+      side: 'right',
+      mapped: true,
+      underside: true,
+    }
+  }
   const match = new RegExp(`^(${render.leftPrefix}|${render.rightPrefix})-(\\d+)$`).exec(anchorId ?? '')
   if (!match) return undefined
   const pinIndex = Number(match[2]) - 1
@@ -2421,4 +2822,25 @@ export function controllerPowerPoint(
 
 export function controllerTerminalFillRadius(render: ControllerRender) {
   return render.holeRadiusPx * (render.width / render.sourceWidth)
+}
+
+/** Terminal dot radius on the underside inset: under half the nearest pad pitch. */
+export function undersideTerminalRadius(render: ControllerRender) {
+  const inset = render.underside
+  if (!inset) return 0
+  const points = Object.values(inset.anchorPoints)
+  let nearest = Number.POSITIVE_INFINITY
+  for (let a = 0; a < points.length; a += 1) {
+    for (let b = a + 1; b < points.length; b += 1) {
+      nearest = Math.min(nearest, Math.hypot(points[a].x - points[b].x, points[a].y - points[b].y))
+    }
+  }
+  const pitch = (nearest / render.sourceWidth) * inset.width
+  return Math.min(controllerTerminalFillRadius(render), Number.isFinite(pitch) ? pitch * 0.42 : 0)
+}
+
+/** Whether any of these wires lands on the board's underside, so the inset is drawn. */
+export function controllerUndersideInUse(render: ControllerRender, connections: readonly PhysicalDiagramConnection[]) {
+  const pads = render.underside?.anchorPoints
+  return !!pads && connections.some((connection) => !!connection.boardAnchorId && connection.boardAnchorId in pads)
 }

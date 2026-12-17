@@ -31,6 +31,12 @@ const NOT_A_HOLE: Record<string, string> = {
     .map((anchor) => [`quinled-dig-uno:${anchor}`, 'screw terminal; the wire lands on its screw'])),
   ...Object.fromEntries(['bottom-1', 'bottom-2', 'bottom-3', 'bottom-4']
     .map((anchor) => [`seeed-xiao-esp32s3:${anchor}`, 'surface pad on the back of the board, not a through-hole'])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6]
+    .map((pin) => [`adafruit-grand-central-m4:icsp-${pin}`, 'pin of the fitted ICSP header; the wire takes a jumper on the pin'])),
+  ...Object.fromEntries([...Array.from({ length: 16 }, (_, index) => 24 + index)]
+    .map((pin) => [`teensy-4-0:under-${pin}`, 'surface pad on the underside, drawn in the Underside view'])),
+  ...Object.fromEntries([48, 49, 50, 51, 52, 53, 54]
+    .map((pin) => [`teensy-4-1:under-${pin}`, 'surface pad on the underside, drawn in the Underside view'])),
   ...Object.fromEntries(['cn1', 'p3', 'p1'].flatMap((socket) => [1, 2, 3, 4].map((pin) => `${socket}-${pin}`))
     .map((anchor) => [`esp32-2432s028r:${anchor}`, 'contact inside a fitted JST socket; the wire plugs into the socket'])),
 }

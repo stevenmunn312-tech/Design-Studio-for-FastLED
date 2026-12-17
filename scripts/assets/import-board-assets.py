@@ -278,6 +278,24 @@ def build_peripherals(board: dict) -> dict | None:
     return out or None
 
 
+def encode_render(src: Path, name: str) -> dict:
+    """Encode one Cycles render as a shipped webp, unless it is already current."""
+    dest = OUT_RENDERS / name
+    # A full catalogue import is intentionally repeatable while manifests are
+    # being corrected. Avoid recompressing dozens of unchanged Cycles renders
+    # on every run; Pillow can read the cached dimensions from the WebP header.
+    if dest.is_file() and dest.stat().st_mtime >= src.stat().st_mtime:
+        with Image.open(dest) as cached:
+            return {"file": f"boards/{name}", "widthPx": cached.width, "heightPx": cached.height}
+    with Image.open(src) as img:
+        img = img.convert("RGBA")
+        if img.width > RENDER_MAX_W:
+            h = round(img.height * RENDER_MAX_W / img.width)
+            img = img.resize((RENDER_MAX_W, h), Image.LANCZOS)
+        img.save(dest, "WEBP", quality=WEBP_QUALITY, method=6)
+        return {"file": f"boards/{name}", "widthPx": img.width, "heightPx": img.height}
+
+
 def convert_render(folder: Path, board: dict, profile_id: str) -> dict | None:
     render = board.get("render") or {}
     name = render.get("file") or f"{profile_id}.png"
@@ -285,22 +303,13 @@ def convert_render(folder: Path, board: dict, profile_id: str) -> dict | None:
     if not src.is_file():
         return None
     OUT_RENDERS.mkdir(parents=True, exist_ok=True)
-    dest = OUT_RENDERS / f"{profile_id}.webp"
-    # A full catalogue import is intentionally repeatable while manifests are
-    # being corrected. Avoid recompressing dozens of unchanged Cycles renders
-    # on every run; Pillow can read the cached dimensions from the WebP header.
-    if dest.is_file() and dest.stat().st_mtime >= src.stat().st_mtime:
-        with Image.open(dest) as cached:
-            out = {"file": f"boards/{profile_id}.webp",
-                   "widthPx": cached.width, "heightPx": cached.height}
-    else:
-        with Image.open(src) as img:
-            img = img.convert("RGBA")
-            if img.width > RENDER_MAX_W:
-                h = round(img.height * RENDER_MAX_W / img.width)
-                img = img.resize((RENDER_MAX_W, h), Image.LANCZOS)
-            img.save(dest, "WEBP", quality=WEBP_QUALITY, method=6)
-            out = {"file": f"boards/{profile_id}.webp", "widthPx": img.width, "heightPx": img.height}
+    out = encode_render(src, f"{profile_id}.webp")
+    # A bottom view (the Teensy 4.0 and 4.1) ships beside the top one. The
+    # Build Diagram draws it as the Underside inset, with pad points measured
+    # on it in the same pixel frame as the top render.
+    underside = ((board.get("underside") or {}).get("render") or {}).get("file")
+    if underside and (folder / underside).is_file():
+        encode_render(folder / underside, f"{profile_id}-bottom.webp")
     # The LEDs were measured on the Cycles render; scale them with the resize.
     source_width = render.get("widthPx")
     if isinstance(source_width, (int, float)) and source_width > 0:
