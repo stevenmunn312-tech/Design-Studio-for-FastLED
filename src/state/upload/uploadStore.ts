@@ -300,6 +300,8 @@ function failureStatus(log: string): UploadStatus {
 /** The helper's own refusal, before a build or a core install downloads anything. */
 const DISK_SPACE_REFUSAL = /\[disk-space\]/
 const DISK_SPACE_MESSAGE = 'Not enough disk space — see output'
+/** The helper's line for a core an update run could not install (`core_upgrade`). */
+const CORE_NOT_UPDATED = /\*\*\* \S+ not updated \(exit -?\d+\) \*\*\*/
 
 export function parseStatus(log: string): UploadStatus {
   // A capacity overflow is a compile failure — the helper tags it `[size-error]`
@@ -1374,7 +1376,10 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       await requestCoreUpgrade(list, urls, (chunk) => { out += chunk; get().appendLog(chunk) })
       await get().refreshCores()
       const updated = await checkCoreUpdates(urls)
-      set({ availableUpdates: updated, status: DISK_SPACE_REFUSAL.test(out) ? { phase: 'error', message: DISK_SPACE_MESSAGE } : { phase: 'done', message: 'Update complete' } })
+      const status: UploadStatus = DISK_SPACE_REFUSAL.test(out) ? { phase: 'error', message: DISK_SPACE_MESSAGE }
+        : CORE_NOT_UPDATED.test(out) ? { phase: 'error', message: 'Update failed — see output' }
+        : { phase: 'done', message: 'Update complete' }
+      set({ availableUpdates: updated, status })
     } catch (err) {
       get().appendLog(`\n[error] ${err}\n`)
       set({ status: { phase: 'error', message: 'Update failed' } })

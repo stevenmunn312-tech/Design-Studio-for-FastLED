@@ -1,0 +1,25 @@
+
+=== update index ===
+$ <command>
+Downloading index: package_index.tar.bz2 downloaded
+[update index exit code: 0 · 1.0s]
+
+=== install esp32:esp32@3.3.12 ===
+$ <command>
+Downloading packages...
+esp32:xtensa-esp-elf-gcc@esp-14.2.0_20251107 downloaded
+esp32:esp32@3.3.12 downloaded
+Installing platform esp32:esp32@3.3.12...
+Configuring platform....
+Platform esp32:esp32@3.3.12 installed
+[install esp32:esp32@3.3.12 exit code: 0 · 1.0s]
+
+=== upgrade rp2040:rp2040 ===
+$ <command>
+Downloading packages...
+rp2040:rp2040@4.5.0 downloaded
+Upgrading platform rp2040:rp2040@4.4.0 with rp2040:rp2040@4.5.0...
+Platform rp2040:rp2040@4.5.0 installed
+[upgrade rp2040:rp2040 exit code: 0 · 1.0s]
+
+Update complete.

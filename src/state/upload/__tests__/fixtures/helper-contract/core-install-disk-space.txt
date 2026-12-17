@@ -1,0 +1,3 @@
+[disk-space] Only 1.2 GB is free on the drive holding <tmp>/arduino. Installing esp32:esp32 downloads its compiler and board tools and needs about 9 GB. Free some space and install again.
+
+*** esp32:esp32 not installed: not enough disk space ***

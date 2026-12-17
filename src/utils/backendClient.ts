@@ -193,7 +193,7 @@ export async function monitorSerial(
 ): Promise<void> {
   const query = new URLSearchParams({ port, baud: String(baud) })
   const res = await helperRequest(`/api/serial/monitor?${query}`, { signal })
-  if (!res.ok) throw new Error(`Serial monitor failed (${res.status})`)
+  // A refusal throws with the helper's own reason (the port is in use, say).
   await pipeStream(res, onData)
 }
 

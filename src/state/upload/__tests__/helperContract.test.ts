@@ -150,6 +150,20 @@ const COMPILE_CHECKS: { fixture: string; fqbn: string; verdict: string }[] = [
   { fixture: 'compile-check-busy.json', fqbn: ESP32S3, verdict: 'unknown' },
 ]
 
+// A core install or update settles on what the helper's stream said; an
+// install is confirmed by the core appearing in `/api/cores` (cores.json lists
+// arduino:avr, esp32:esp32 and rp2040:rp2040, not STMicroelectronics:stm32).
+const CORE_RUNS: { fixture: string; run: 'install' | 'upgrade'; core?: string; status: UploadStatus }[] = [
+  { fixture: 'core-install-success.txt', run: 'install', core: 'esp32:esp32', status: { phase: 'done', message: 'esp32:esp32 installed' } },
+  { fixture: 'core-install-failed.txt', run: 'install', core: 'STMicroelectronics:stm32', status: { phase: 'error', message: 'Core install failed' } },
+  {
+    fixture: 'core-install-disk-space.txt', run: 'install', core: 'STMicroelectronics:stm32',
+    status: { phase: 'error', message: 'Not enough disk space — see output' },
+  },
+  { fixture: 'core-upgrade-success.txt', run: 'upgrade', status: { phase: 'done', message: 'Update complete' } },
+  { fixture: 'core-upgrade-failed.txt', run: 'upgrade', status: { phase: 'error', message: 'Update failed — see output' } },
+]
+
 /** Every fixture this file reads. A fixture the helper side records that no
  *  test here plays back is a contract nobody checks the browser against. */
 const COVERED = [
@@ -168,6 +182,9 @@ const COVERED = [
   'system-info.json',
   'cores.json',
   'core-updates.json',
+  ...CORE_RUNS.map((run) => run.fixture),
+  'serial-monitor.txt',
+  'serial-monitor-refused-port-in-use.json',
 ]
 
 describe('browser–helper contract', () => {
@@ -342,6 +359,41 @@ describe('browser–helper contract', () => {
     })
   })
 
+  describe('serial monitor', () => {
+    async function monitorStore() {
+      const stores = await freshStores()
+      const telemetry = await import('../deviceTelemetryStore')
+      stores.useUploadStore.setState({ selectedPort: 'COM7' })
+      return { ...stores, ...telemetry }
+    }
+
+    it('shows what the board sends and feeds the telemetry card, then ends when an upload takes the port', async () => {
+      const requested = serveHelper({ '/api/serial/monitor': 'serial-monitor.txt' })
+      const { useUploadStore, useDeviceTelemetryStore } = await monitorStore()
+
+      await useUploadStore.getState().startSerial()
+
+      expect(requested).toEqual(['/api/serial/monitor'])
+      const { serialLog, serialError, serialConnected } = useUploadStore.getState()
+      expect(serialLog).toBe(fixtureText('serial-monitor.txt'))
+      expect(serialError).toBe('')
+      expect(serialConnected).toBe(false)
+      const run = useDeviceTelemetryStore.getState().run
+      expect(run?.samples).toBe(1)
+      expect(run?.latest.fps).toBe(60)
+    })
+
+    it('names the helper’s reason when the port is taken', async () => {
+      serveHelper({ '/api/serial/monitor': 'serial-monitor-refused-port-in-use.json' })
+      const { useUploadStore } = await monitorStore()
+
+      await useUploadStore.getState().startSerial()
+
+      expect(useUploadStore.getState().serialError).toBe('port is in use by a live stream — stop it first')
+      expect(useUploadStore.getState().serialConnected).toBe(false)
+    })
+  })
+
   describe('helper status', () => {
     it('reads health as a ready fbuild helper with both engines', async () => {
       serveHelper({ '/api/health': 'health.json' })
@@ -365,6 +417,22 @@ describe('browser–helper contract', () => {
       const keys: (keyof SystemInfo)[] = ['ok', 'os', 'osVersion']
       expect(Object.keys(info ?? {}).sort()).toEqual([...keys].sort())
       expect(info).toEqual({ ok: true, os: 'Windows 11 Home', osVersion: '10.0.26100' })
+    })
+
+    it.each(CORE_RUNS)('$fixture settles as $status.message', async ({ fixture, run, core, status }) => {
+      const route = run === 'install' ? '/api/core/install' : '/api/core/upgrade'
+      const requested = serveHelper({ [route]: fixture, '/api/cores': 'cores.json', '/api/core/updates': 'core-updates.json' })
+      const { useUploadStore, seen } = await readyStore(UNO, ARDUINO_HELPER)
+
+      if (run === 'install') await useUploadStore.getState().installCore(core!)
+      else await useUploadStore.getState().upgradeCores()
+
+      expect(requested[0]).toBe(route)
+      expect(useUploadStore.getState().status).toEqual(status)
+      expect(useUploadStore.getState().busy).toBe(false)
+      // The helper's own lines reach the Output console.
+      expect(useUploadStore.getState().log).toContain(fixtureText(fixture).trim().split('\n').at(-1))
+      if (status.phase !== 'done') expect(seen.map((s) => s.phase)).not.toContain('done')
     })
 
     it('lists installed cores and the ones with an update', async () => {

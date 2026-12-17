@@ -29,7 +29,3 @@ done.
 - [ ] **Drop the `workbox-build` glob override** in `package.json` once
   workbox-build takes glob 15 or later itself (it clears the dev-only glob and
   minimatch advisories under `vite-plugin-pwa`).
-- [ ] **Helper contract coverage gaps.** The recorded helper answers
-  (`test_helper_contract.py`, `helperContract.test.ts`) do not cover the core
-  install and upgrade streams or the serial monitor. (They pass on Ubuntu:
-  28 tests in CI run 49961439419, 2026-12-17.)

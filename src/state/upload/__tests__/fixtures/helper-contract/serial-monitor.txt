@@ -1,0 +1,6 @@
+[serial] connected to COM7 at 115200 baud
+ESP-ROM:esp32s3-20210327
+entry 0x403c98d0
+FLS_STAT uptime=2 heap=201344 minheap=198112 fps=60.0 loopmax=4.1
+
+[serial] port released for upload

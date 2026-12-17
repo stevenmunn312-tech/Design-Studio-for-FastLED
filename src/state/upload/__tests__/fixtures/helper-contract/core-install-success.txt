@@ -1,0 +1,29 @@
+
+=== register board URL ===
+$ <command>
+[register board URL exit code: 0 · 1.0s]
+
+=== update index ===
+$ <command>
+Downloading index: package_index.tar.bz2 downloaded
+[update index exit code: 0 · 1.0s]
+
+=== install esp32:esp32 ===
+$ <command>
+Downloading packages...
+esp32:xtensa-esp-elf-gcc@esp-14.2.0_20251107 downloaded
+esp32:esp32@3.3.12 downloaded
+Installing platform esp32:esp32@3.3.12...
+Configuring platform....
+Platform esp32:esp32@3.3.12 installed
+[install esp32:esp32 exit code: 0 · 1.0s]
+
+=== install FastLED 3.10.9 ===
+$ <command>
+Downloading FastLED@3.10.9...
+FastLED@3.10.9 downloaded
+Installing FastLED@3.10.9...
+Installed FastLED@3.10.9
+[install FastLED 3.10.9 exit code: 0 · 1.0s]
+
+esp32:esp32 ready.

@@ -1,0 +1,17 @@
+
+=== register board URL ===
+$ <command>
+[register board URL exit code: 0 · 1.0s]
+
+=== update index ===
+$ <command>
+Downloading index: package_index.tar.bz2 downloaded
+[update index exit code: 0 · 1.0s]
+
+=== install STMicroelectronics:stm32 ===
+$ <command>
+Downloading packages...
+Error during install: Get "https://github.com/stm32duino/BoardManagerFiles/raw/main/STM32/packages.tar.bz2": dial tcp: lookup github.com: no such host
+[install STMicroelectronics:stm32 exit code: 1 · 1.0s]
+
+*** core install failed (exit 1) ***

@@ -2770,6 +2770,7 @@ def core_upgrade(payload: dict = Body(default={})):
         # generator, and the read above it raises UnboundLocalError.
         installed = {cid: (version, latest) for cid, version, latest in _installed_cores()}
         selected = cores or [cid for cid, (version, latest) in installed.items() if _is_outdated(version, latest)]
+        failed: list[str] = []
         for core in selected:
             version, latest = installed.get(core, ("", ""))
             if core in _PINNED_CORES and version and not _is_outdated(version, latest):
@@ -2781,9 +2782,17 @@ def core_upgrade(payload: dict = Body(default={})):
                 yield f"\n*** {core} not updated: not enough disk space ***\n"
                 return
             if core in _PINNED_CORES:
-                yield from _run_phase(f"install {_core_spec(core)}", _ARDUINO_BASE + ["core", "install", _core_spec(core)])
+                rc = yield from _run_phase(f"install {_core_spec(core)}", _ARDUINO_BASE + ["core", "install", _core_spec(core)])
             else:
-                yield from _run_phase(f"upgrade {core}", _ARDUINO_BASE + ["core", "upgrade", core])
-        yield "\nUpdate complete.\n"
+                rc = yield from _run_phase(f"upgrade {core}", _ARDUINO_BASE + ["core", "upgrade", core])
+            # One core failing leaves the others worth trying; the marker is
+            # what the browser reads to report the run as failed.
+            if rc != 0:
+                failed.append(core)
+                yield f"\n*** {core} not updated (exit {rc}) ***\n"
+        if failed:
+            yield f"\nUpdate failed for {', '.join(failed)}; see the errors above.\n"
+        else:
+            yield "\nUpdate complete.\n"
 
     return StreamingResponse(stream(), media_type="text/plain")

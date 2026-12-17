@@ -204,6 +204,12 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Updating boards no longer says Update complete when a core failed to
+  download. The run carries on with the other cores, then shows Update failed
+  and names the core in the Output console.
+- The serial monitor now gives the upload helper's reason when it cannot open
+  the port, such as a live stream holding it, instead of a bare status code.
+
 - The Stereo VU Meter no longer sits near the top through most mastered music.
   Its full scale was about -12 dBFS, which loud tracks spend much of their time
   above, and the level clipped before the meter's Gain could pull it back. Full

@@ -152,6 +152,37 @@ ARDUINO_CORE_LIST = {"when": ["core", "list"], "out": json.dumps({"platforms": [
     {"id": "rp2040:rp2040", "installed_version": "4.4.0", "latest_version": "4.5.0", "name": "Raspberry Pi RP2040 Boards"},
 ]}) + "\n"}
 ARDUINO_UPDATE_INDEX = {"when": ["core", "update-index"], "out": "Downloading index: package_index.tar.bz2 downloaded\n"}
+ARDUINO_ADD_URL = {"when": ["config", "add"], "out": ""}
+ARDUINO_CORE_INSTALL_OK = {"when": ["core", "install"], "out": (
+    "Downloading packages...\n"
+    "esp32:xtensa-esp-elf-gcc@esp-14.2.0_20251107 downloaded\n"
+    "esp32:esp32@3.3.12 downloaded\n"
+    "Installing platform esp32:esp32@3.3.12...\n"
+    "Configuring platform....\n"
+    "Platform esp32:esp32@3.3.12 installed\n"
+)}
+ARDUINO_CORE_INSTALL_OFFLINE = {"when": ["core", "install"], "rc": 1, "out": (
+    "Downloading packages...\n"
+    "Error during install: Get \"https://github.com/stm32duino/BoardManagerFiles/raw/main/STM32/packages.tar.bz2\": "
+    "dial tcp: lookup github.com: no such host\n"
+)}
+ARDUINO_CORE_UPGRADE_OK = {"when": ["core", "upgrade"], "out": (
+    "Downloading packages...\n"
+    "rp2040:rp2040@4.5.0 downloaded\n"
+    "Upgrading platform rp2040:rp2040@4.4.0 with rp2040:rp2040@4.5.0...\n"
+    "Platform rp2040:rp2040@4.5.0 installed\n"
+)}
+ARDUINO_CORE_UPGRADE_OFFLINE = {"when": ["core", "upgrade"], "rc": 1, "out": (
+    "Downloading packages...\n"
+    "Error during upgrade: Get \"https://github.com/earlephilhower/arduino-pico/releases/download/4.5.0/rp2040-4.5.0.zip\": "
+    "dial tcp: lookup github.com: no such host\n"
+)}
+ARDUINO_LIB_INSTALL_OK = {"when": ["lib", "install"], "out": (
+    "Downloading FastLED@3.10.9...\n"
+    "FastLED@3.10.9 downloaded\n"
+    "Installing FastLED@3.10.9...\n"
+    "Installed FastLED@3.10.9\n"
+)}
 
 
 # ── The helper, with stub tools ──────────────────────────────────────────────
@@ -277,6 +308,42 @@ class PlayerSerial:
             self._replies.append(b"OK\n")
         elif command == "END":
             self._replies.append(b"BYE\n")
+
+
+class MonitoredBoard:
+    """A board the serial monitor reads: a boot banner and one telemetry line,
+    then an upload reclaims the port as `_release_monitor` does for a flash."""
+
+    def __init__(self) -> None:
+        self.port: str | None = None
+        self.baudrate = 0
+        self.timeout = 0.0
+        self.dtr = True
+        self.rts = True
+        self.is_open = False
+        self._chunks = [
+            b"ESP-ROM:esp32s3-20210327\nentry 0x403c98d0\n",
+            b"FLS_STAT uptime=2 heap=201344 minheap=198112 fps=60.0 loopmax=4.1\n",
+        ]
+
+    def open(self) -> None:
+        # The monitor clears DTR and RTS before opening, so the board is not reset.
+        assert self.dtr is False and self.rts is False
+        self.is_open = True
+
+    @property
+    def in_waiting(self) -> int:
+        return len(self._chunks[0]) if self._chunks else 0
+
+    def read(self, size: int) -> bytes:
+        if self._chunks:
+            return self._chunks.pop(0)
+        assert self.port is not None
+        firmware._release_monitor(self.port)
+        return b""
+
+    def close(self) -> None:
+        self.is_open = False
 
 
 # ── Normalising what varies between runs ─────────────────────────────────────
@@ -553,6 +620,65 @@ def _cores(stub: Stub, client: Any) -> list[Any]:
 def _core_updates(stub: Stub, client: Any) -> list[Any]:
     stub.tools(arduino=[ARDUINO_CORE_LIST, ARDUINO_UPDATE_INDEX])
     return [_json(client.post("/api/core/updates", json={"urls": []}))]
+
+
+def _core_install(client: Any, core: str) -> Any:
+    return client.post("/api/core/install", json={"core": core})
+
+
+def _core_upgrade(client: Any) -> Any:
+    return client.post("/api/core/upgrade", json={"cores": [], "urls": []})
+
+
+@case("core-install-success.txt")
+def _core_install_success(stub: Stub, client: Any) -> list[Any]:
+    # A first install also fetches the pinned FastLED.
+    stub.tools(arduino=[ARDUINO_ADD_URL, ARDUINO_UPDATE_INDEX, ARDUINO_CORE_INSTALL_OK, ARDUINO_LIB_INSTALL_OK])
+    stub.monkeypatch.setattr(toolchain, "_arduino_fastled_lib_ready", False)
+    stub.monkeypatch.setattr(toolchain, "_arduino_user_libraries_dir", lambda: None)
+    return [_stream(_core_install(client, "esp32:esp32"))]
+
+
+@case("core-install-failed.txt")
+def _core_install_failed(stub: Stub, client: Any) -> list[Any]:
+    stub.tools(arduino=[ARDUINO_ADD_URL, ARDUINO_UPDATE_INDEX, ARDUINO_CORE_INSTALL_OFFLINE])
+    return [_stream(_core_install(client, "STMicroelectronics:stm32"))]
+
+
+@case("core-install-disk-space.txt")
+def _core_install_disk_space(stub: Stub, client: Any) -> list[Any]:
+    stub.tools(arduino=[ARDUINO_ADD_URL, ARDUINO_UPDATE_INDEX, ARDUINO_CORE_INSTALL_OK])
+    stub.monkeypatch.setattr(toolchain, "_ARDUINO_CFG", stub.tmp / "arduino" / "arduino-cli.yaml")
+    stub.monkeypatch.setattr(toolchain, "_free_bytes", lambda path: int(1.2 * GB))
+    return [_stream(_core_install(client, "esp32:esp32"))]
+
+
+@case("core-upgrade-success.txt")
+def _core_upgrade_success(stub: Stub, client: Any) -> list[Any]:
+    # esp32 goes to its pin (3.3.12, below the index's 3.3.13); rp2040 to its latest.
+    stub.tools(arduino=[ARDUINO_UPDATE_INDEX, ARDUINO_CORE_LIST, ARDUINO_CORE_INSTALL_OK, ARDUINO_CORE_UPGRADE_OK])
+    return [_stream(_core_upgrade(client))]
+
+
+@case("core-upgrade-failed.txt")
+def _core_upgrade_failed(stub: Stub, client: Any) -> list[Any]:
+    stub.tools(arduino=[ARDUINO_UPDATE_INDEX, ARDUINO_CORE_LIST, ARDUINO_CORE_INSTALL_OK, ARDUINO_CORE_UPGRADE_OFFLINE])
+    return [_stream(_core_upgrade(client))]
+
+
+@case("serial-monitor.txt")
+def _serial_monitor(stub: Stub, client: Any) -> list[Any]:
+    import serial
+
+    stub.monkeypatch.setattr(serial, "Serial", MonitoredBoard)
+    return [_stream(client.get("/api/serial/monitor", params={"port": PORT, "baud": 115200}))]
+
+
+@case("serial-monitor-refused-port-in-use.json")
+def _serial_monitor_refused_port_in_use(stub: Stub, client: Any) -> list[Any]:
+    stub.monkeypatch.setattr(streaming, "_stream_active", lambda: True)
+    stub.monkeypatch.setattr(streaming, "_stream_port", PORT)
+    return [_json(client.get("/api/serial/monitor", params={"port": PORT, "baud": 115200}))]
 
 
 @case("serial-chip-no-answer.json")
