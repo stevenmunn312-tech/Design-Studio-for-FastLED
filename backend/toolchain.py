@@ -298,8 +298,7 @@ def _engine_for_board(fqbn: str, ino: str = "") -> str:
     With fbuild the default engine they would all stop on "no fbuild board
     mapping", so they build with arduino-cli where it is installed. The
     Bluetooth Music Player is the one sketch fbuild cannot build on any board:
-    its libraries are vendored for arduino-cli only. On the AVR boards fbuild
-    cannot build a sketch that uses a library the core carries."""
+    its libraries are vendored for arduino-cli only."""
     return "arduino-cli" if _engine_switch_note(fqbn, ino) else _active_engine()
 
 
@@ -311,24 +310,9 @@ def _engine_switch_note(fqbn: str, ino: str = "") -> str:
         return ""
     if _BLUETOOTH_A2DP_INCLUDE in ino:
         return "  [engine] the Bluetooth Music Player builds with arduino-cli only: building with arduino-cli.\n"
-    board = _PIO_BOARDS.get(":".join(fqbn.split(":")[:3]))
-    if board is None:
+    if ":".join(fqbn.split(":")[:3]) not in _PIO_BOARDS:
         return f"  [engine] fbuild has no environment for {fqbn}: building with arduino-cli.\n"
-    core_library = _AVR_CORE_LIBRARY_INCLUDE.search(ino) if board["platform"] in _AVR_PLATFORMS else None
-    if core_library:
-        return (f"  [engine] fbuild cannot find {core_library.group(1)}.h on this board: "
-                "building with arduino-cli.\n")
     return ""
-
-
-# The libraries the AVR and megaAVR cores carry in their own `libraries`
-# folder. fbuild 2.5.56 downloads them with the framework and leaves them off
-# the include path, so `#include <Wire.h>` stops on "No such file or
-# directory" (seen 2026-12-09 on uno and nona4809; the Renesas and ESP cores
-# are fine). Every I2C part on an Uno met it.
-_AVR_PLATFORMS = ("atmelavr", "atmelmegaavr")
-_AVR_CORE_LIBRARY_INCLUDE = re.compile(
-    r'^[ \t]*#[ \t]*include[ \t]*[<"](Wire|SPI|EEPROM|SoftwareSerial|HID)\.h[>"]', re.MULTILINE)
 
 
 # ── fbuild project scaffold ───────────────────────────────────────────────────
@@ -763,9 +747,8 @@ _PIO_BOARDS: dict[str, dict] = {
     "arduino:renesas_uno:unor4wifi": {"platform": "renesas-ra", "board": "uno_r4_wifi"},
     # Offered boards mapped on 2026-11-12, each to the board id fbuild ships a
     # manifest for. The manifest carries the flash size and USB mode, so none
-    # needs a variant here. The XIAO nRF52840 and UNO R4 Minima stay on
-    # arduino-cli: a FastLED sketch still fails on each on 2.5.52 (runbook,
-    # "Boards mapped on 12 November 2026" and §18).
+    # needs a variant here. The UNO R4 Minima stays on arduino-cli: a FastLED
+    # sketch still compiles the core's WiFiS3 on 2.5.58 (runbook §18).
     "esp32:esp32:XIAO_ESP32C3": {"platform": "espressif32", "board": "seeed_xiao_esp32c3"},
     "esp32:esp32:XIAO_ESP32C6": {"platform": "espressif32", "board": "seeed_xiao_esp32c6"},
     # The Arduino core gives these two boards no "Huge APP" partition menu entry.
@@ -786,6 +769,9 @@ _PIO_BOARDS: dict[str, dict] = {
     "adafruit:nrf52:feather52840": {"platform": "nordicnrf52", "board": "adafruit_feather_nrf52840"},
     # Built on fbuild since 2.5.52 (fbuild#2014).
     "rp2040:rp2040:rpipicow": {"platform": "raspberrypi", "board": "rpipicow"},
+    # Built on fbuild since 2.5.58, which links Seeed's core with its own
+    # heap wraps (fbuild#2425).
+    "Seeeduino:nrf52:xiaonRF52840": {"platform": "nordicnrf52", "board": "xiaoble_adafruit"},
     # SparkFun's core lists the 3.3 V, 8 MHz CPU first, and arduino-cli takes
     # the first menu value when none is given: the 5 V board would be built
     # for half its clock, breaking LED timing and the USB serial.

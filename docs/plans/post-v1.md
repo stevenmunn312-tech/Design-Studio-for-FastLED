@@ -42,9 +42,8 @@ and an Upload information shelf in
   no `_PIO_BOARDS` entry in `backend/toolchain.py`, so `_engine_for_board`
   builds it with arduino-cli. Today that is the UNO R4 Minima (a FastLED sketch
   compiles the core's `WiFiS3` library and fails on `D24`;
-  [runbook §18](../runbooks/fbuild-workarounds.md#18-uno-r4-minima-a-fastled-sketch-compiles-the-cores-wifis3-library))
-  and the XIAO nRF52840 (`__wrap_realloc` at link). Both were reported on
-  2026-12-11 ([#2426](https://github.com/FastLED/fbuild/issues/2426),
-  [#2425](https://github.com/FastLED/fbuild/issues/2425)); the exact version
-  pin is upstream's own [#2309](https://github.com/FastLED/fbuild/issues/2309).
-  Map each board back to fbuild when a release builds its pattern sketch.
+  [runbook §18](../runbooks/fbuild-workarounds.md#18-uno-r4-minima-a-fastled-sketch-compiles-the-cores-wifis3-library)).
+  [#2426](https://github.com/FastLED/fbuild/issues/2426) is closed, but its fix in
+  2.5.58 leaves FastLED's `defined()` guard undecided, so the fault remains. The XIAO
+  nRF52840 moved back to fbuild on 2.5.58. Map the Minima back when a release builds
+  its pattern sketch.

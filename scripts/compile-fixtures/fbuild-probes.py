@@ -78,10 +78,17 @@ PROBES = [
     Probe("pico-w", "boards mapped", "raspberrypi", "rpipicow", BLINK, r"undefined reference to `cyw43_"),
     Probe("r4-minima", "boards mapped", "renesas-ra", "uno_r4_minima", BLINK,
           r"(?:bsp_api|common_data)\.h: No such file"),
+    # A FastLED sketch, not a blink: the core's bundled WiFiS3 is reached
+    # through a guarded include the compiler never takes (fbuild#2426).
+    Probe("r4-minima-fastled", "§18, #2426", "renesas-ra", "uno_r4_minima", FASTLED_SKETCH,
+          r"'D24' was not declared|WiFiS3", fastled=True),
     # FastLED, not a blink: a blink links on fbuild#2030 while FastLED's
     # realloc misses the Seeed core's heap wrappers.
-    Probe("xiaoble", "boards mapped", "nordicnrf52", "xiaoble_adafruit", FASTLED_SKETCH,
-          r"variant\.h: No such file", fastled=True),
+    Probe("xiaoble", "#2425", "nordicnrf52", "xiaoble_adafruit", FASTLED_SKETCH,
+          r"undefined reference to `__wrap_realloc'", fastled=True),
+    Probe("avr-core-libs", "#2358", "atmelavr", "uno",
+          "#include <Arduino.h>\n#include <Wire.h>\nvoid setup() { Wire.begin(); }\nvoid loop() {}\n",
+          r"Wire\.h: No such file"),
     Probe("lib-deps-git-ref", "§1", "espressif32", "esp32dev", BLINK, r"invalid Zip archive",
           lib_deps="https://github.com/schreibfaul1/ESP32-audioI2S.git#3.0.12", command="install"),
     # Zero DMA is SAMD-only, so it builds for a SAMD51 board once it resolves.

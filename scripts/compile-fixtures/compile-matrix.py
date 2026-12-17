@@ -360,7 +360,7 @@ MAPPED_BOARDS = {
     "lolin-s3": "esp32:esp32:lolin_s3", "d1": "esp8266:esp8266:d1", "huzzah": "esp8266:esp8266:huzzah",
     "pico-2-w": "rp2040:rp2040:rpipico2w", "micro": "arduino:avr:micro", "pro-micro": "SparkFun:avr:promicro",
     "feather-nrf52840": "adafruit:nrf52:feather52840", "nrf52840-dk": "adafruit:nrf52:pca10056",
-    "pico-w": "rp2040:rp2040:rpipicow",
+    "pico-w": "rp2040:rp2040:rpipicow", "xiao-nrf52840": "Seeeduino:nrf52:xiaonRF52840",
 }
 
 
@@ -460,7 +460,6 @@ ARDUINO_CLI_ONLY_FAMILIES: dict[str, str] = {}
 # Single legs fbuild cannot build, with why.
 ARDUINO_CLI_ONLY_LEGS: dict[str, str] = {
     "review-gaps/player-bluetooth@esp32": "the Bluetooth player's libraries are vendored for arduino-cli only",
-    "debug-probes/i2c-scan-channel-uno@uno": "fbuild cannot find an AVR core's own libraries (Wire.h); the helper builds these with arduino-cli",
 }
 
 

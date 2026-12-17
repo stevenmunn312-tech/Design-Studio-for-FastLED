@@ -13,7 +13,7 @@ with Chrome, for exactly the features and upload paths each row names. Every
 other board family compiles in the freeze matrix but has no hardware record, so
 it is experimental. The rows were recorded from June to September 2026 on fbuild
 2.5.0 to 2.5.21 and arduino-cli; none has been rerun on the current engine
-(fbuild 2.5.56, arduino-cli 1.5.1) or FastLED 3.10.9.
+(fbuild 2.5.58, arduino-cli 1.5.1) or FastLED 3.10.9.
 
 **Engine builds without hardware.** With Windows long paths off, one FastLED
 sketch per family built from a shell on fbuild 2.5.56 (2026-11-28): STM32,
@@ -976,13 +976,7 @@ Engine and toolchain facts a tester can hit. Work deferred past v1 is in the
   the engine, and the build log says so:
   - UNO R4 Minima: a FastLED sketch compiles the core's `WiFiS3` library
     ([runbook §18](../runbooks/fbuild-workarounds.md#18-uno-r4-minima-a-fastled-sketch-compiles-the-cores-wifis3-library)).
-  - Seeed XIAO nRF52840: the link fails on `__wrap_realloc`
-    ([runbook, probes](../runbooks/fbuild-workarounds.md#probes)).
   - Any sketch with the Bluetooth Music Player, on every board.
-  - An AVR board (Uno, Nano, Mega, Leonardo, Micro, Nano Every) whose sketch
-    includes `Wire`, `SPI`, `EEPROM`, `SoftwareSerial` or `HID`: fbuild cannot
-    find an AVR core's own libraries (`_AVR_CORE_LIBRARY_INCLUDE` in
-    `backend/toolchain.py`). Not yet reported upstream.
 - **One build at a time.** fbuild shares one project folder, so the helper queues
   builds ([runbook §3](../runbooks/fbuild-workarounds.md#3-the-project-scaffold-is-shared-with-no-concurrency-safety)).
 - **Over-limit builds.** When the linker overflows, fbuild prints no size summary,

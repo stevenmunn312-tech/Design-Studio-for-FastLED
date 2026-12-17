@@ -6,12 +6,16 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
 
 ## Current state
 
-- **Pin:** `fbuild==2.5.56` in `backend/requirements.txt` and `backend/constraints.txt`.
+- **Pin:** `fbuild==2.5.58` in `backend/requirements.txt` and `backend/constraints.txt`.
   2.5.55 added the Windows long-paths fix (fbuild installs into a short fallback folder
   when `LongPathsEnabled` is off, [#2156](https://github.com/FastLED/fbuild/issues/2156)).
   2.5.56 extended it to the arduino-pico, Teensy and STM32 cores
   ([#2187](https://github.com/FastLED/fbuild/issues/2187)). See
   [long-paths blocker](../release/clean-machine-smoke-test.md#long-paths-off).
+  2.5.58 puts the AVR cores' own libraries (Wire, SPI, EEPROM) on the include path
+  ([#2358](https://github.com/FastLED/fbuild/issues/2358)), links the XIAO nRF52840
+  ([#2425](https://github.com/FastLED/fbuild/issues/2425)) and honours exact `lib_deps`
+  pins ([#2309](https://github.com/FastLED/fbuild/issues/2309)).
 - **Default engine:** fbuild when installed, otherwise arduino-cli. A saved choice wins
   (`_active_engine`). A board with no `_PIO_BOARDS` entry, and the Bluetooth Music Player,
   build with arduino-cli where it is installed (`_engine_for_board`).
@@ -38,13 +42,12 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
 
 | # | Fault | Workaround | Upstream |
 |---|-------|------------|----------|
-| 1 | `lib_deps` registry resolution is too narrow | Vendor libraries by `git clone` into `lib/` | Registry is mirror-only by design; `#ref` and exact pins still fail |
+| 1 | `lib_deps` registry resolution is too narrow | Vendor libraries by `git clone` into `lib/` | Registry is mirror-only by design; `#ref` and exact pins resolve since 2.5.58 |
 | 3 | Shared scaffold, no concurrency safety | `_fbuild_build_lock` | By construction; helper-side |
 | 5 | No size summary on hard linker overflow | `_fbuild_overflow_estimate` | [#1658](https://github.com/FastLED/fbuild/issues/1658) |
 | 11 | Over-limit build reports success | `_over_capacity` refuses it | Partly fixed in 2.5.28 |
 | 14 | Daemon refuses to start after the last one exited | One retry after 15 s | Seen once; not reported |
-| 18 | UNO R4 Minima compiles the core's `WiFiS3` | Minima has no `_PIO_BOARDS` entry | [#2426](https://github.com/FastLED/fbuild/issues/2426) |
-| 17 | XIAO nRF52840 fails at link on `__wrap_realloc` | No `_PIO_BOARDS` entry | [#2425](https://github.com/FastLED/fbuild/issues/2425); present on 2.5.57 |
+| 18 | UNO R4 Minima compiles the core's `WiFiS3` | Minima has no `_PIO_BOARDS` entry | [#2426](https://github.com/FastLED/fbuild/issues/2426) closed; still present on 2.5.58 |
 
 ## 1. `lib_deps` registry resolution is not implemented
 
@@ -77,8 +80,9 @@ libraries. A `lib_deps` library, by contrast, is compiled for every build of its
   ([#2019](https://github.com/FastLED/fbuild/issues/2019): names with spaces never matched, and
   the mirror is refreshed by hand). Request a missing library or release in an fbuild issue
   naming `owner/name@version`.
-- A bare `@x.y.z` is read by the `semver` crate as `^x.y.z` (`FastLED@3.10.7` unpacks 3.10.8).
-  PlatformIO reads it as exact. The `lib-deps-exact-pin` probe still reads PRESENT.
+- A bare `@x.y.z` was read by the `semver` crate as `^x.y.z` (`FastLED@3.10.7` unpacked 3.10.8).
+  Fixed in 2.5.58 ([#2309](https://github.com/FastLED/fbuild/issues/2309)): the
+  `lib-deps-exact-pin` probe reads GONE.
 - Registry packages that do resolve are compiled into every build, even when unused.
 
 ## 3. The project scaffold is shared, with no concurrency safety
@@ -143,14 +147,6 @@ says nothing was compiled, the design is not at fault, and to retry or switch to
 **If it recurs,** read `~/.fbuild/prod/zccache/<version>/.writer.lock` and check whether that
 process is alive. That is the evidence an upstream report needs.
 
-## 17. XIAO nRF52840 fails at link
-
-fbuild links every nRF52 board with the Adafruit core's four heap wraps. Seeed's core wraps and
-defines only `malloc` and `free`, so the link stops at `undefined reference to '__wrap_realloc'`.
-`build_unflags` cannot remove those flags. The board has no `_PIO_BOARDS` entry and builds with
-arduino-cli. A five-line sketch that calls `realloc` shows it on 2.5.57
-([#2425](https://github.com/FastLED/fbuild/issues/2425)). Its earlier `variant.h` failure was fbuild's framework lacking the Seeed variant.
-
 ## 18. UNO R4 Minima: a FastLED sketch compiles the core's WiFiS3 library
 
 On 2.5.52 the pattern sketch for `uno_r4_minima` (FastLED only) compiles the Renesas core's
@@ -160,6 +156,13 @@ fbuild's include scan follows an `#if` whose macro a header defines, since it kn
 command line's macros, and since 2.5.52 the core's bundled libraries are discoverable. So a
 guarded `#include <WiFi.h>` the compiler never takes selects `WiFiS3`, which compiles only for
 the UNO R4 WiFi. FastLED's include is most likely `platforms/arm/rp/wifi_rp.cpp.hpp` (inferred).
+
+**Still present on 2.5.58.** The fix for #2426
+([#2478](https://github.com/FastLED/fbuild/pull/2478)) decides a guard only on a macro every
+definition in the corpus sets to one integer, and leaves `defined()` undecided on purpose.
+FastLED's guard is `#if FL_WIFI_AVAILABLE && defined(FL_IS_RP2350)`, so the
+`r4-minima-fastled` probe still stops on `Modem.cpp:426: 'D24' was not declared` (inferred from
+the #2478 description and the guard; not read from the tagged source).
 
 **Workaround.** The Minima has no `_PIO_BOARDS` entry, so `_engine_for_board` builds it with
 arduino-cli. The same cause stopped `rp2040:rp2040:rpipico` while it was mapped to fbuild's
@@ -189,18 +192,16 @@ backend/.venv/Scripts/python scripts/compile-fixtures/fbuild-probes.py
 
 PRESENT means the build fails as described, GONE that the workaround can be retired, CHANGED
 that it fails another way. `--fbuild PATH` probes another binary, such as upstream `main`.
-Results on the 2.5.52 release:
+Results on the 2.5.58 release (2026-12-17, long paths off):
 
 | Probe | Result |
 |---|---|
 | `overflow-no-size` | PRESENT (§5) |
+| `r4-minima-fastled` | PRESENT (§18) |
 | `esp8266-wifi-link`, `wifis3`, `nrf52-lto`, `pico-w`, `r4-minima` | GONE |
-| `xiaoble` | CHANGED: fails at link on `__wrap_realloc` |
-| `lib-deps-git-ref`, `lib-deps-registry` | GONE, but the libraries stay vendored (§1) |
-| `lib-deps-exact-pin` | PRESENT |
+| `xiaoble`, `avr-core-libs` | GONE: the XIAO nRF52840 is mapped, and AVR sketches that include a core library stay on fbuild |
+| `lib-deps-git-ref`, `lib-deps-registry`, `lib-deps-exact-pin` | GONE, but the libraries stay vendored (§1) |
 | `long-paths` | Reads the Windows setting only; a probe cannot turn it off |
-
-Not rerun on 2.5.56 except the long-paths retest in the pin commit.
 
 ## Re-verification procedure
 

@@ -78,6 +78,10 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- The upload helper now uses fbuild 2.5.58. The Seeed XIAO nRF52840 builds with
+  fbuild again. On an Uno, Mega, Nano Every or other AVR board, a sketch that
+  uses Wire, SPI or EEPROM (any I2C part, for one) no longer switches to
+  arduino-cli. The UNO R4 Minima still builds with arduino-cli.
 - The Performance Generator's Beat Flash checkbox is now a Beat Flashes slider, and
   a Particle Bursts slider joins it. Each sets how many accent beats get that
   accent, from 0 for none to 1 for every one. A beat gets a burst or a flash,
