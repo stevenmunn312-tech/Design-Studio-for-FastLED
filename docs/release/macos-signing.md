@@ -7,9 +7,9 @@ the first open.
 
 **Status:** the build and workflow support is in place. No signed build has
 run yet, so everything under [How the build signs](#how-the-build-signs) is
-unproven on a runner. The Apple Developer Program enrolment was deferred on
-2026-12-10 for its cost and is planned for early February 2027; the setup
-below starts then.
+unproven on a runner. The Apple Developer Program enrolment, deferred on
+2026-12-10 for its cost, was brought forward and paid on 2026-12-17; the
+setup below starts once Apple approves it. 1.2.0 waits for a signed build.
 
 ## One-time setup
 

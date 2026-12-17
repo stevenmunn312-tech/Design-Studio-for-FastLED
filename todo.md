@@ -18,11 +18,16 @@ done.
 
 ## 1.2.0 release
 
-Prepared 2026-12-17 (version, changelog, README, notices, support matrix). The
-steps left follow the
+Prepared 2026-12-17 (version, changelog, README, notices, support matrix).
+**1.2.0 ships with signed and notarized macOS packages and waits for them**
+([macOS signing](docs/release/macos-signing.md)). The steps left follow the
 [release checklist](docs/release/versioning-and-releases.md#release-checklist).
 
-- [ ] CI green on the release-prep commit on `main`.
+- [ ] Apple Developer Program enrolment approved (paid 2026-12-17), secrets
+  added, and a macOS-only Desktop Packages run signed, notarized and checked;
+  then `MACOS_SIGNING_REQUIRED=true`.
+- [ ] Changelog date set to the tag date.
+- [ ] CI green on the commit to tag.
 - [ ] Annotated tag `v1.2.0` on that commit, pushed on its own; the release
   workflow gates it and drafts the GitHub release. It has never run past its
   gate.
