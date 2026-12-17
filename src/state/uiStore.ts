@@ -17,6 +17,7 @@ import {
   MAX_SIDEBAR_WIDTH,
   MIN_PREVIEW_WIDTH,
   MIN_SIDEBAR_WIDTH,
+  savedSidebarWidth,
   type LayoutPresetId,
 } from './layoutPresets'
 
@@ -158,11 +159,7 @@ function save(key: string, value: unknown): void {
 }
 
 function defaultWorkspaceLayouts(): WorkspacePanelLayouts {
-  const graphSidebarWidth = clampPanelWidth(
-    load<number>(SIDEBAR_WIDTH_KEY, DEFAULT_SIDEBAR_WIDTH),
-    MIN_SIDEBAR_WIDTH,
-    MAX_SIDEBAR_WIDTH,
-  )
+  const graphSidebarWidth = savedSidebarWidth(load<unknown>(SIDEBAR_WIDTH_KEY, null), DEFAULT_SIDEBAR_WIDTH)
   const graphPreviewWidth = clampPanelWidth(
     load<number>(PREVIEW_WIDTH_KEY, DEFAULT_PREVIEW_WIDTH),
     MIN_PREVIEW_WIDTH,
@@ -220,11 +217,7 @@ function loadWorkspaceLayouts(): WorkspacePanelLayouts {
     result[mode] = {
       sidebarOpen: typeof value.sidebarOpen === 'boolean' ? value.sidebarOpen : defaults[mode].sidebarOpen,
       previewPanelOpen: typeof value.previewPanelOpen === 'boolean' ? value.previewPanelOpen : defaults[mode].previewPanelOpen,
-      sidebarWidth: clampPanelWidth(
-        typeof value.sidebarWidth === 'number' ? value.sidebarWidth : defaults[mode].sidebarWidth,
-        MIN_SIDEBAR_WIDTH,
-        MAX_SIDEBAR_WIDTH,
-      ),
+      sidebarWidth: savedSidebarWidth(value.sidebarWidth, defaults[mode].sidebarWidth),
       previewWidth: clampPanelWidth(
         typeof value.previewWidth === 'number' ? value.previewWidth : defaults[mode].previewWidth,
         MIN_PREVIEW_WIDTH,

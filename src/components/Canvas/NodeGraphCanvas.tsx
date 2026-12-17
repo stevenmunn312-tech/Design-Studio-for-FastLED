@@ -35,6 +35,7 @@ import { touchControlDisplayId } from '../../state/player/wireFirstControls'
 import type { StudioEdge, StudioNode as StudioGraphNode } from '../../state/graphStore'
 import { findSignalRangeHints } from '../../utils/validateGraph'
 import { useUiStore, visibleLiveTouchScreen } from '../../state/uiStore'
+import { DEFAULT_PREVIEW_WIDTH, DEFAULT_SIDEBAR_WIDTH } from '../../state/layoutPresets'
 import { usePatternLibrary, withRegisteredGroups } from '../../state/patterns/patternLibrary'
 import { NODE_LIBRARY, CATEGORY_COLOR, nodeDisplayLabel, portsCompatible, spliceTargetPorts } from '../../state/nodeLibrary'
 import { debugConnectionVerdict, type DebugPart } from '../../state/debug/debugProfiles'
@@ -98,8 +99,6 @@ const EMPTY_HANDLES: ReadonlySet<string> = new Set()
 const SPLICE_DIST = 48
 const FALLBACK_W = 240
 const FALLBACK_H = 70
-const DEFAULT_SIDEBAR_W = 280
-const DEFAULT_PREVIEW_W = 496
 const FIT_VIEW_GUTTER = 32
 /** The guide strip's own `bottom` offset in FirstProjectGuide.module.css, plus a little air. */
 const GUIDE_STRIP_MARGIN = 16
@@ -318,8 +317,8 @@ function NodeGraphCanvasInner() {
   const fieldColor = useRef('')
   const cursorPoint = useRef({ x: 0, y: 0 })
   const cursorFrame = useRef(0)
-  const leftInset = sidebarOpen ? sidebarWidth ?? DEFAULT_SIDEBAR_W : 0
-  const rightInset = previewPanelOpen ? previewWidth ?? DEFAULT_PREVIEW_W : 0
+  const leftInset = sidebarOpen ? sidebarWidth ?? DEFAULT_SIDEBAR_WIDTH : 0
+  const rightInset = previewPanelOpen ? previewWidth ?? DEFAULT_PREVIEW_WIDTH : 0
   const [canvasWidth, setCanvasWidth] = useState<number | null>(null)
   useEffect(() => {
     const wrapper = wrapperRef.current

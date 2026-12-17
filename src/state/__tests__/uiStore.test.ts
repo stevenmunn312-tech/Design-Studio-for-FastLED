@@ -125,7 +125,7 @@ describe('uiStore.setStatus auto-clear', () => {
     expect(localStorage.getItem('design-studio-for-fastled-preview-width')).toBe('640')
 
     useUiStore.getState().applyLayoutPreset('build')
-    expect(useUiStore.getState().sidebarWidth).toBe(280)
+    expect(useUiStore.getState().sidebarWidth).toBe(320)
     expect(useUiStore.getState().previewWidth).toBe(380)
     expect(useUiStore.getState().sidebarOpen).toBe(true)
   })
