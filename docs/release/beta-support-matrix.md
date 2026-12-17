@@ -283,6 +283,12 @@ the [bench backlog](../plans/bench-backlog.md).
   drove both chipsets. Graduating needs a row per product measuring full-white
   current against the plan and checking colour order, the BI tie and the shifter
   supply.
+- **SK9822, SK9822HD, HD107 and HD107HD** (new in 1.2.0): clocked chipsets
+  of the APA102 family on the LED output and the Stereo VU Meter, each with a
+  clock pin and a data rate the sketch always states (SK9822 from 12 MHz,
+  HD107 from 6 MHz up to 40 MHz). None has run on real LEDs. Graduating needs a
+  row per chipset checking colour order, brightness and the HD gamma path at
+  the default rate and at the top rate over the strip's run.
 - **The NLED Pixel Data Extender data link** changes only the Build Diagram,
   parts list and exports (TX/RX pair, twisted A/B/ground run). No long-run bench
   pass exists, so the 1000 ft (304.8 m) figure is a datasheet number.
@@ -417,6 +423,11 @@ hand.
 
 ### Audio
 
+- **A Stereo VU Meter in a Music-synced SD Show** (new in 1.2.0): the Audio
+  node's Audio Decoder source reads the show's songs from the card, as it does
+  for a Music Player. The Music Player row above is benched; the SD show path is
+  not. Its row runs a show with the meter through a whole track and checks the
+  rails against the song, a track change and a card pull.
 - **Bluetooth music on the Music Player** (Music Source = Bluetooth): the board
   is an A2DP speaker a phone pairs with, playing through an I2S amplifier or DAC,
   feeding the decoder tap and taking track details and play, pause, skip and

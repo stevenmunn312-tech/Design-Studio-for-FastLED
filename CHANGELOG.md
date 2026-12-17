@@ -9,6 +9,14 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
+Thirty-three more audio-reactive patterns, three of them small games written
+in a single Code node. Text and clock displays take your own bitmap fonts,
+FastLED's classic example sketches preview as pasted, and Flash Blink checks a
+board, cable and port with nothing from the project. Most of the release is
+fixes from two read-throughs of the whole app.
+
 ### Added
 
 - Thirty more patterns on the Audio Reactive shelf. Ten change character with the

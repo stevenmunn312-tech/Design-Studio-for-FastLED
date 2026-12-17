@@ -29,6 +29,13 @@ and the d3 modules `d3-color`, `d3-dispatch`, `d3-drag`, `d3-interpolate`,
 `d3-selection`, `d3-timer`, `d3-transition` and `d3-zoom` (ISC) and
 `d3-ease` (BSD-3-Clause), through `@xyflow/react`.
 
+The offline service worker is generated at build time (`vite-plugin-pwa`,
+through `workbox-build`) and carries Workbox 7.4 runtime modules
+(`workbox-core`, `workbox-expiration`, `workbox-precaching`,
+`workbox-routing`, `workbox-strategies`; MIT, Google LLC). The desktop
+packager finds them from the generated `dist/workbox-*.js` and copies their
+license files with the others.
+
 `package-lock.json` is the source of truth for the exact installed dependency
 set. The desktop packager lists every production npm package from it and
 copies each one's license file into `third-party-licenses/web/`, so the

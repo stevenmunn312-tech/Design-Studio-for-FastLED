@@ -462,6 +462,12 @@ def web_bundle_packages() -> list[Path]:
         cwd=ROOT, capture_output=True, text=True, check=False,
     ).stdout.splitlines()[1:]
     folders = {Path(line.strip()) for line in listing if line.strip()}
+    # The service worker is generated at build time by a dev dependency
+    # (vite-plugin-pwa through workbox-build), but it carries Workbox runtime
+    # modules into dist/; each marks itself `workbox:<module>:<version>`.
+    for script in (ROOT / "dist").glob("workbox-*.js"):
+        for module in set(re.findall(r"workbox:([a-z-]+):", script.read_text(encoding="utf-8", errors="replace"))):
+            folders.add(ROOT / "node_modules" / f"workbox-{module}")
     return sorted((folder for folder in folders
                    if (folder / "package.json").is_file() and "@types" not in folder.parts),
                   key=lambda folder: folder.as_posix().lower())

@@ -16,6 +16,23 @@ done.
   [support matrix](docs/release/beta-support-matrix.md), the
   [smoke tests](docs/release/clean-machine-smoke-test.md) and Git history.
 
+## 1.2.0 release
+
+Prepared 2026-12-17 (version, changelog, README, notices, support matrix). The
+steps left follow the
+[release checklist](docs/release/versioning-and-releases.md#release-checklist).
+
+- [ ] CI green on the release-prep commit on `main`.
+- [ ] Annotated tag `v1.2.0` on that commit, pushed on its own; the release
+  workflow gates it and drafts the GitHub release. It has never run past its
+  gate.
+- [ ] Clean-machine smoke test on the draft's packages.
+- [ ] Release notes in the draft, keeping its integrity record; publish.
+- [ ] Store MSIX from the same run, checked against `SHA256SUMS.txt`, submitted
+  from Edge.
+- [ ] Record the release in the versioning doc's table and point the website
+  at it.
+
 ## Open from the 2026-12-05 app review
 
 - [ ] **F10 · macOS helper on a person's Mac.** The code is done and
