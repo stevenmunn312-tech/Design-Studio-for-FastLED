@@ -90,7 +90,7 @@ describe('bundled LED string patterns', () => {
   // FastLED's DemoReel100, pattern by pattern: five from nodes, bpm as the
   // original lines in a Code node, which reach the sketch untouched.
   it('ships the six DemoReel100 patterns as wired string groups that generate firmware', () => {
-    const demoReel = STANDARD_BUNDLED_PATTERNS.slice(53)
+    const demoReel = STANDARD_BUNDLED_PATTERNS.slice(53, 59)
     expect(demoReel.map((pattern) => pattern.name)).toEqual(DEMOREEL_PATTERN_NAMES)
     expect(demoReel).toHaveLength(6)
     const node = (id: string, nodeType: string, properties: Record<string, unknown>, inputs: SavedPattern['inputs'] = [], outputs: SavedPattern['outputs'] = []): StudioNode => ({

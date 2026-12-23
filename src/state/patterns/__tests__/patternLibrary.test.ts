@@ -204,9 +204,9 @@ describe('patternLibrary', () => {
   })
 
   it('ships immutable bundled patterns for both built-in shelves', async () => {
-    expect(STANDARD_BUNDLED_PATTERNS).toHaveLength(59)
+    expect(STANDARD_BUNDLED_PATTERNS).toHaveLength(80)
     expect(AUDIO_BUNDLED_PATTERNS).toHaveLength(133)
-    expect(BUNDLED_PATTERNS).toHaveLength(192)
+    expect(BUNDLED_PATTERNS).toHaveLength(213)
     expect(STANDARD_BUNDLED_PATTERNS.every((pattern) => (
       pattern.bundled && pattern.categoryId === STANDARD_CATEGORY_ID
     ))).toBe(true)
@@ -234,12 +234,14 @@ describe('patternLibrary', () => {
       ['bundled-standard-51', 'Veil of Petals'], ['bundled-standard-52', 'Pearl Tissue'],
       ['bundled-standard-53', 'Opaline Sunset'],
     ])
-    // DemoReel100's six, in the sketch's order, on the end.
-    expect(STANDARD_BUNDLED_PATTERNS.slice(53).map((pattern) => [pattern.id, pattern.name])).toEqual([
+    // DemoReel100's six, in the sketch's order, then the scenic patterns.
+    expect(STANDARD_BUNDLED_PATTERNS.slice(53, 59).map((pattern) => [pattern.id, pattern.name])).toEqual([
       ['bundled-standard-54', 'DemoReel Rainbow'], ['bundled-standard-55', 'DemoReel Rainbow Glitter'],
       ['bundled-standard-56', 'DemoReel Confetti'], ['bundled-standard-57', 'DemoReel Sinelon'],
       ['bundled-standard-58', 'DemoReel Juggle'], ['bundled-standard-59', 'DemoReel BPM'],
     ])
+    expect(STANDARD_BUNDLED_PATTERNS[59]).toMatchObject({ id: 'bundled-standard-60', name: 'Pastel Cumulus' })
+    expect(STANDARD_BUNDLED_PATTERNS[79]).toMatchObject({ id: 'bundled-standard-80', name: 'Koi Beneath the Willow' })
     expect(AUDIO_BUNDLED_PATTERNS.slice(50, 51).map((pattern) => [pattern.id, pattern.name])).toEqual([
       ['bundled-audio-51', 'Truchet Beat Maze'],
     ])

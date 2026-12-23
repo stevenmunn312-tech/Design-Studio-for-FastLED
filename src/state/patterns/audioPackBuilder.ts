@@ -1,11 +1,9 @@
 // Graph builder for the bonus audio pack (`bundledAudioPack.ts`). Every pattern
 // starts from the same rig: a slow mood signal that tells calm music from
 // driving music, and one beat response whose source and depth follow that mood.
-import type { StudioEdge, StudioNode } from '../graphStore'
-import { NODE_LIBRARY } from '../nodeLibrary'
+import type { StudioNode } from '../graphStore'
 import { withEnergyDynamics, type EnergyDynamicsSeed } from './energyDynamics'
-
-const definitions = new Map(NODE_LIBRARY.map((d) => [d.type, d]))
+import { PatternGraphBuilder } from './patternGraphBuilder'
 
 /** Mood: 0 = Jekyll (calm), 1 = Hyde (driving). Slow absolute loudness on the
  *  room scale, two cascaded followers (about 4 s), eased so the pattern rests
@@ -13,10 +11,9 @@ const definitions = new Map(NODE_LIBRARY.map((d) => [d.type, d]))
 const BEAT = { rise: 0.09, fall: 0.2, average: 0.7, full: 0.12, calmFloor: 0.9, drivingFloor: 0.68 }
 const MOOD = { inMin: 0.03, inMax: 0.1, rise: 1.6, fall: 2 }
 
-export class AudioPackBuilder {
-  nodes: StudioNode[] = []
-  edges: StudioEdge[] = []
-  constructor(public name: string, public lightFloor = 0.8) {
+export class AudioPackBuilder extends PatternGraphBuilder {
+  constructor(name: string, public lightFloor = 0.8) {
+    super(name)
     this.nodes.push({ id: 'audio', type: 'studioNode', position: { x: 0, y: 0 },
       data: { label: 'Audio', nodeType: 'GroupInput', category: 'composite', properties: { paramId: 'param0' }, inputs: [],
         outputs: [{ id: 'out', label: 'Audio', dataType: 'audio' }] } } as StudioNode)
@@ -89,45 +86,6 @@ export class AudioPackBuilder {
     this.wire('shapeKick', 'result', id, 'value')
     return id
   }
-  node(id: string, type: string, properties: Record<string, unknown> = {}): this {
-    const d = definitions.get(type)
-    if (!d) throw new Error(`Unknown node ${type}`)
-    if (this.nodes.some((n) => n.id === id)) throw new Error(`Duplicate ${id}`)
-    for (const k of Object.keys(properties)) if (type !== 'CustomPalette' && !(k in (d.defaultProperties ?? {}))) throw new Error(`${type} has no property ${k}`)
-    this.nodes.push({ id, type: 'studioNode', position: { x: 0, y: 0 },
-      data: { label: d.label, nodeType: type, category: d.category, properties: { ...d.defaultProperties, ...properties },
-        inputs: d.inputs.map((p) => ({ ...p })), outputs: d.outputs.map((p) => ({ ...p })) } } as StudioNode)
-    return this
-  }
-  wire(source: string, sh: string, target: string, th: string): this {
-    const from = this.nodes.find((n) => n.id === source), to = this.nodes.find((n) => n.id === target)
-    const o = (from?.data.outputs as { id: string; dataType: string }[] | undefined)?.find((p) => p.id === sh)
-    const i = (to?.data.inputs as { id: string; dataType: string }[] | undefined)?.find((p) => p.id === th)
-    if (!o || !i || o.dataType !== i.dataType) throw new Error(`${this.name}: bad wire ${source}.${sh} -> ${target}.${th}`)
-    if (this.edges.some((e) => e.target === target && e.targetHandle === th)) throw new Error(`${this.name}: ${target}.${th} already wired`)
-    this.edges.push({ id: `${source}-${sh}-${target}-${th}`, source, sourceHandle: sh, target, targetHandle: th, type: 'glowEdge', reconnectable: 'target' } as StudioEdge)
-    return this
-  }
-  /** Clamp then Map Range (which extrapolates). */
-  map(id: string, source: string, handle: string, outMin: number, outMax: number, inMin = 0, inMax = 1): string {
-    this.node(`${id}Clamp`, 'Clamp', { min: inMin, max: inMax })
-    this.node(id, 'MapRange', { inMin, inMax, outMin, outMax })
-    this.wire(source, handle, `${id}Clamp`, 'value').wire(`${id}Clamp`, 'result', id, 'value')
-    return id
-  }
-  /** A closed palette from colour stops, evenly spaced unless positions are given. */
-  stops(id: string, colors: string[], positions?: number[]): string {
-    this.node(id, 'CustomPalette', { colors, positions: positions ?? colors.map((_, i) => i / (colors.length - 1)) })
-    return id
-  }
-  /** A palette that turns once every `seconds`. */
-  turning(id: string, palette: string, seconds: number): string {
-    this.node(`${id}Saw`, 'Wave', { waveform: 'sawtooth', frequency: 1 / seconds, amplitude: 1 })
-    this.node(`${id}Map`, 'MapRange', { inMin: 0, inMax: 1, outMin: 0, outMax: 1 })
-    this.node(id, 'PaletteTransform')
-    this.wire(`${id}Saw`, 'result', `${id}Map`, 'value').wire(`${id}Map`, 'result', id, 'offset').wire(palette, 'palette', id, 'paletteIn')
-    return id
-  }
   /** A value that goes from `calm` to `driving` with mood. */
   byMood(id: string, calm: number, driving: number): string {
     this.node(id, 'MapRange', { inMin: 0, inMax: 1, outMin: calm, outMax: driving })
@@ -135,9 +93,7 @@ export class AudioPackBuilder {
     return id
   }
   finish(frameNode: string, handle = 'frame'): EnergyDynamicsSeed {
-    this.nodes.push({ id: 'out', type: 'studioNode', position: { x: 0, y: 0 },
-      data: { label: 'Group Output', nodeType: 'GroupOutput', category: 'output', properties: {},
-        inputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }], outputs: [] } } as StudioNode)
+    this.output()
     // True silence rests the frame low; any music at all, however quiet, lights the calm side.
     this.node('rest', 'Switch', { a: 1, b: 0.3 })
     this.wire('features', 'silence', 'rest', 'select')
@@ -146,19 +102,7 @@ export class AudioPackBuilder {
     this.node('restLight', 'BrightnessMod')
     this.wire(frameNode, handle, 'restLight', 'frame').wire('restSmooth', 'result', 'restLight', 'brightness')
     this.wire('restLight', 'frame', 'out', 'frame')
-    const needed = new Set(['out', 'audio']); const pending = ['out']
-    while (pending.length) { const t = pending.pop()!; for (const e of this.edges) if (e.target === t && !needed.has(e.source)) { needed.add(e.source); pending.push(e.source) } }
-    const nodes = this.nodes.filter((n) => needed.has(n.id))
-    const edges = this.edges.filter((e) => needed.has(e.source) && needed.has(e.target))
-    const depth = new Map<string, number>()
-    const level = (id: string): number => {
-      if (depth.has(id)) return depth.get(id)!
-      const parents = edges.filter((e) => e.target === id).map((e) => level(e.source))
-      const r = parents.length ? Math.max(...parents) + 1 : 0
-      depth.set(id, r); return r
-    }
-    const rows = new Map<number, number>()
-    for (const n of nodes) { const c = level(n.id); const r = rows.get(c) ?? 0; n.position = { x: c * 320, y: r * 420 }; rows.set(c, r + 1) }
+    const { nodes, edges } = this.arranged(['out', 'audio'])
     return withEnergyDynamics({ name: this.name, bestOn: ['matrix'],
       inputs: [{ id: 'param0', label: 'Audio', dataType: 'audio' }], outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
       subgraph: { nodes, edges } } as EnergyDynamicsSeed, { lightFloor: this.lightFloor })

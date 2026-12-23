@@ -25,9 +25,16 @@ like to the user is in [touch controls](../../design/touch-controls.md#property-
   `bundledPatterns.ts` so saved collections and ratings keep their targets. The
   Standard shelf ends with `STANDARD_LATE_SEEDS`, which opens with the website's
   featured patterns (`websiteFeaturedPatterns.ts`; add a featured pattern at that
-  module's end). Keep new seeds after the original shelves and promoted user
+  module's end), then DemoReel100, then the scenic matrix patterns
+  (`bundledScenicPatterns.ts`, whose countryside scenes are Code nodes written in
+  `scenicSceneCode.ts`). Keep new seeds after the original shelves and promoted user
   graphs. A promoted graph is merged into the bundle: the bundled entry is the
   only copy.
+- **Slow patterns show every small step.** Two sources of a visible hitch, both
+  avoided in the scenic patterns: turning a palette with Palette Transform resamples
+  it into sixteen entries, so it jumps at each one (move the field through a fixed
+  palette instead), and FastLED's 2-D `inoise8` can wrap from 0 to 255 (use a slice
+  of the 3-D one). `bundledScenicPatterns.test.ts` measures frame-to-frame change.
 - LED string recipes live in `bundledStringPatterns.ts` with `bestOn: ['string']`.
   Seed-level display tags beat the legacy name-based curation table; untagged means
   unrestricted display.

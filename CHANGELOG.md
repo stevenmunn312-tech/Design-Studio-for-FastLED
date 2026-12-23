@@ -9,6 +9,17 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Added
+
+- Twenty-one calm patterns on the Standard shelf, for a matrix of 16x16 or larger.
+  Seven are drifting clouds of colour, seven are shapes wandering over a quiet
+  ground, and seven are countryside scenes, among them a sunset over a lake, sheep
+  grazing in a meadow and koi under a willow. They keep moving without flashes or
+  jitter, and strong colour appears only as a small focal point.
+- The Code node preview runs single-precision C++: float literals such as `0.5f`
+  and calls such as `sinf`, `sqrtf`, `fabsf` and `fmodf`, which used to stop the
+  preview with an error.
+
 ## [1.2.0] - 2026-12-17
 
 Thirty-three more audio-reactive patterns, three of them small games written
