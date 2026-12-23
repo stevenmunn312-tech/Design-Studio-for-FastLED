@@ -41,6 +41,14 @@ function pixelAt(pixels: Uint8ClampedArray, x: number, y: number) {
   return { r: pixels[i], g: pixels[i + 1], b: pixels[i + 2] }
 }
 
+describe('single-precision maths', () => {
+  it('runs float literals and the f-suffixed calls a sketch uses', () => {
+    const res = run('leds[0] = CRGB((int)(100.0f * fabsf(cosf(3.14159f)) + 0.5f), (int)(sqrtf(81.0f) + powf(2.0f, 3.0f)), (int)(fmodf(7.5f, 5.0f) * 10.0f));')
+    expect(res.error).toBeNull()
+    expect(pixelAt(res.pixels, 0, 0)).toEqual({ r: 100, g: 17, b: 25 })
+  })
+})
+
 describe('the Code node A and B inputs', () => {
   it('reads A and B as a and b in the loop', () => {
     const res = run('leds[0] = CRGB(a, b, 0);', { a: 120, b: 30 })

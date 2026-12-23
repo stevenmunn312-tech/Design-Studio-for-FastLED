@@ -824,10 +824,13 @@ export function transpileCode(code: string): string {
  *  it and a timer in a global helper never collides with one in the loop.
  *  Function-scope statics are hoisted into the Global section first, and
  *  `#define`s from the Global section apply to the Loop section too. */
+/** A float literal's `f`, which JS has no use for: `1.5f`, `.5F`, `1.f`, `2e-3f`. Hex digits never match. */
+const FLOAT_SUFFIX_RE = /(?<![\w.])((?:\d+\.\d*|\.\d+|\d+(?=[eE]))(?:[eE][+-]?\d+)?)[fF](?!\w)/g
+
 export function transpileSections(globalCode: string, code: string): { globalBody: string; body: string } {
   const defines: Define[] = []
   // `fl::CRGB`, `fl::XYMap`: FastLED's namespace is the preview's only one.
-  const plain = (src: string) => stripComments(src).replace(/\bfl::/g, '')
+  const plain = (src: string) => stripComments(src).replace(/\bfl::/g, '').replace(FLOAT_SUFFIX_RE, '$1')
   const known = new Map<string, string>()
   let g = stripDirectives(plain(globalCode), defines, known)
   const globalDefines = defines.length

@@ -151,7 +151,8 @@ caches by `globalCode + code`.
   `.setBrightness()`, `.delay()` are no-ops (`FastLED.clear()` blacks
   `leds[]`), `Serial.*` is swallowed, `delay()` returns at once, and `map`,
   `constrain`, `min`, `max`, `abs`, `sqrt`, `pow`, `sin`, `cos`, `floor`,
-  `round`, `PI` exist.
+  `round`, `PI` exist, with their `float` forms (`sinf`, `sqrtf`, `fabsf`, `fmodf`
+  and the rest). A literal's `f` suffix (`0.5f`) is dropped.
 - **A user definition wins over the shim.** Every name the transpiled source
   declares is left out of the factory's destructure and the per-frame rebind,
   so a pasted `XY()`, `XYTable[]` or `fadeToBlackBy` is what both sections call.

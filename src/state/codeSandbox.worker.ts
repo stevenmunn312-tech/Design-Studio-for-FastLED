@@ -132,6 +132,7 @@ export const SHIM_NAMES = [
   ...CODE_PALETTE_NAMES, 'everyN', 'everyNSetPeriod', 'everyNReset',
   'FastLED', 'Serial', 'delay', 'delayMicroseconds', 'random', 'map', 'constrain', 'min', 'max', 'abs',
   'pow', 'sqrt', 'sin', 'cos', 'tan', 'floor', 'ceil', 'round', 'PI', 'TWO_PI', 'HALF_PI', 'DEG_TO_RAD', 'RAD_TO_DEG',
+  'powf', 'sqrtf', 'sinf', 'cosf', 'tanf', 'floorf', 'ceilf', 'roundf', 'fabs', 'fabsf', 'fmod', 'fmodf',
 ]
 
 /** Names the transpiled source declares itself (`function f`, `let`/`const`
@@ -502,6 +503,10 @@ function makeCodeShim(ledsRef: RGB[], t: number, W: number, H: number): Shim {
     constrain: (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x)),
     min: Math.min, max: Math.max, abs: Math.abs, pow: Math.pow, sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan,
     floor: Math.floor, ceil: Math.ceil, round: Math.round,
+    // The single-precision names, which a board with a float unit runs far faster.
+    powf: Math.pow, sqrtf: Math.sqrt, sinf: Math.sin, cosf: Math.cos, tanf: Math.tan,
+    floorf: Math.floor, ceilf: Math.ceil, roundf: Math.round, fabs: Math.abs, fabsf: Math.abs,
+    fmod: (x: number, y: number) => x % y, fmodf: (x: number, y: number) => x % y,
     PI: Math.PI, TWO_PI: Math.PI * 2, HALF_PI: Math.PI / 2, DEG_TO_RAD: Math.PI / 180, RAD_TO_DEG: 180 / Math.PI,
   }
 }

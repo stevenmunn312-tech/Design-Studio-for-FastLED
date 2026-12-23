@@ -229,3 +229,10 @@ describe('transpileCode — timing macros, extended', () => {
       .toBe('if (everyN(0, (20))) { c(); } everyNSetPeriod(0, 50); everyNReset(0); if (everyN(1, (3) * 1000)) { d(); }')
   })
 })
+
+describe('transpileSections — float literals', () => {
+  it('drops the f suffix and leaves hex colours and names alone', () => {
+    expect(transpileSections('#define RATE 0.5f\nfloat k = 1.f + .25F - 2e-3f;', 'float v = k * RATE; uint32_t c = 0x1f + 0xFF00FF; v = half2f;'))
+      .toEqual({ globalBody: 'let k = 1. + .25 - 2e-3;', body: 'let v = k * 0.5; let c = 0x1f + 0xFF00FF; v = half2f;' })
+  })
+})
