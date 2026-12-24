@@ -18,6 +18,21 @@ const FRAG = `
   uniform vec2  u_res;
   uniform float u_style;
 
+  // Light spilled by neighbouring LEDs adds up, so a broad bright area would
+  // fill the gaps between LEDs to white. Up to the knee, which a lone LED at
+  // full white stays under, spill is untouched. Above it, spill eases toward a
+  // ceiling set by the area's own brightness, so light and shade still show,
+  // and it keeps its hue.
+  const float SPILL_KNEE = 0.32;
+  const float SPILL_ROOM = 0.4;
+  float peakOf(vec3 c) { return max(c.r, max(c.g, c.b)); }
+  vec3 limitSpill(vec3 spill, float areaPeak) {
+    float peak = peakOf(spill);
+    if (peak <= SPILL_KNEE) return spill;
+    float room = max(SPILL_ROOM * areaPeak * areaPeak, 0.001);
+    return spill * ((SPILL_KNEE + room * (1.0 - exp((SPILL_KNEE - peak) / room))) / peak);
+  }
+
   void main() {
     // Flip Y so row 0 = top, matching JS frame layout
     vec2 pos  = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
@@ -149,31 +164,41 @@ const FRAG = `
       // visually identical to the former ±4 at 60% of the taps.
       vec3 glow = vec3(0.0);
       vec3 closeGlow = vec3(0.0);
+      vec3 area = vec3(0.0);
+      float areaWeight = 0.0;
       for (int dy = -3; dy <= 3; dy++) {
         for (int dx = -3; dx <= 3; dx++) {
           vec2 ni = ci + vec2(float(dx), float(dy));
           if (ni.x < 0.0 || ni.y < 0.0 || ni.x >= u_grid.x || ni.y >= u_grid.y) continue;
           vec3  nc  = texture2D(u_frame, (ni + 0.5) / u_grid).rgb;
           float nb  = dot(nc, vec3(0.299, 0.587, 0.114));
-          if (nb < 0.015) continue;
           vec2  dlt = cell - (ni + 0.5);
           float d2  = dot(dlt, dlt);
+          float wClose = exp(-d2 * 1.18);
+          area += nc * wClose;
+          areaWeight += wClose;
+          if (nb < 0.015) continue;
           float energy = 0.22 + nb * 0.96;
           glow += nc * energy * exp(-d2 * 0.32);
-          closeGlow += nc * energy * exp(-d2 * 1.18);
+          closeGlow += nc * energy * wClose;
         }
       }
 
       // Photographic LED-matrix look: a near-black PCB, soft overlapping light
       // spill, a small saturated emitter, and a pinpoint hot centre.
-      float peak = max(led.r, max(led.g, led.b));
+      float peak = peakOf(led);
       float whiteHeat = smoothstep(0.62, 1.0, peak) * ledLum;
       vec3 hot = mix(led, vec3(1.0), whiteHeat * 0.78);
-      col = vec3(0.003, 0.005, 0.007)
-          + glow * 0.115
-          + closeGlow * (0.12 + halo * 0.08)
-          + led * (emitter * 1.12 + halo * 0.16)
-          + hot * hotCore * (0.24 + whiteHeat * 0.72);
+      vec3 spill = limitSpill(
+          glow * 0.115 + closeGlow * (0.12 + halo * 0.08),
+          peakOf(area) / max(areaWeight, 0.0001));
+      vec3 body = vec3(0.003, 0.005, 0.007)
+          + spill
+          + led * (emitter * 1.12 + halo * 0.16);
+      // Scale an over-bright body down whole: clipping each channel on its own
+      // turns cream and gold white. Only the hot core is meant to go white.
+      body /= max(1.0, peakOf(body));
+      col = body + hot * hotCore * (0.24 + whiteHeat * 0.72);
     }
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);

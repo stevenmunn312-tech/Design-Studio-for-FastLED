@@ -20,6 +20,12 @@ share link, migrating it where a shape has changed.
   and calls such as `sinf`, `sqrtf`, `fabsf` and `fmodf`, which used to stop the
   preview with an error.
 
+### Fixed
+
+- The Standard LED preview no longer washes out to white where a broad area is
+  bright, such as a pale sky. Glow from neighbouring LEDs now levels off, so
+  colours, shading and the gaps between LEDs stay visible.
+
 ## [1.2.0] - 2026-12-17
 
 Thirty-three more audio-reactive patterns, three of them small games written
