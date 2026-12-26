@@ -122,10 +122,11 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   Define its IRAM callback outside the class, as a qualified member definition (Xtensa can put an
   inline member's literals in flash while placing the function in IRAM: `dangerous relocation: l32r`,
   [Espressif's reproducer](https://github.com/espressif/esp-idf/issues/16989)).
-- **A sketch that creates its own `fl::audio::Processor`** emits `AUDIO_PROCESSOR_EXTERN_CPP` first, so
-  the block `make_shared` wraps it in comes from FastLED's library. In a sketch of about a hundred
-  patterns the block's destructor sat over 256 KB from its constants, which an Xtensa `l32r` cannot
-  reach. The compile fixture `pattern-collections/bundled-81-190` holds this.
+- **A sketch that creates its own `fl::audio::Processor`** uses `CREATE_AUDIO_PROCESSOR_CPP`,
+  never `make_shared`. In a sketch of about a hundred patterns the destructor of the block
+  `make_shared` adds sat over 256 KB from its constants, which an Xtensa `l32r` cannot reach. An
+  `extern template` of that block is no way out: whether FastLED's library holds every member
+  depends on inlining, and it failed to link in one sketch. The compile fixture `pattern-collections/bundled-81-190` holds this.
 
 ### Ordering and graph rules
 

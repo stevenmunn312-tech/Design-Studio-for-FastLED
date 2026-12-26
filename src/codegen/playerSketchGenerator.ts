@@ -1,4 +1,4 @@
-import { AUDIO_PROCESSOR_EXTERN_CPP } from './audio/audioProcessorCpp'
+import { CREATE_AUDIO_PROCESSOR_CPP } from './audio/audioProcessorCpp'
 import { controlGraphCpp } from './controlGraph'
 import { cppCode } from './cppReachability'
 import { finishCpp } from './cppCleanup'
@@ -2004,7 +2004,6 @@ static const uint8_t DECODER_VOLUME_TABLE[22] =
 float _decoderVolumeComp = 1.0f;
 static volatile uint64_t _decoderLeftSquares = 0, _decoderRightSquares = 0;
 static volatile uint32_t _decoderLevelFrames = 0;
-${AUDIO_PROCESSOR_EXTERN_CPP}
 static fl::shared_ptr<fl::audio::Processor> _audioProcessor;
 static volatile uint32_t _audioBeatCount = 0;
 static uint32_t _audioBeatSeen = 0;
@@ -2351,7 +2350,7 @@ ${audioFeatures.pitch || audioFeatures.waveform ? `      portENTER_CRITICAL(&_de
 }
 
 void setupDecoderTap() {
-  _audioProcessor = fl::make_shared<fl::audio::Processor>();
+${CREATE_AUDIO_PROCESSOR_CPP}
   if (!_audioProcessor) return;
   _audioProcessor->onBeat([] { _audioBeatCount = _audioBeatCount + 1; });
   // FastLED detectors are lazy; register every value compiled patterns poll

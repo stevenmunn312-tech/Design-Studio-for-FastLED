@@ -115,7 +115,8 @@ describe('Audio Source switch: single-board sketch', () => {
     const sketch = generateCpp(nodes, edges)
     expect(sketch).toContain('_audioCapture[0] = fl::audio::IInput::create(fl::audio::Config::CreateInmp441(5, 7, 6, fl::audio::AudioChannel::Left, 44100ul, 0));')
     expect(sketch).toContain('_audioCapture[1] = (_lineInput = fl::make_shared<StudioPcm1802Input>());')
-    expect(sketch).toContain('extern template struct InlinedControlBlock<fl::audio::Processor>;')
+    expect(sketch).toContain('fl::make_shared_no_tracking(*processor)')
+    expect(sketch).not.toContain('make_shared<fl::audio::Processor>')
     expect(sketch).toContain('I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER)')
     expect(sketch).not.toContain('I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER)')
     // The line input's own meter keeps its gain.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { generatePlayerSketch, playerConfigFromGraph } from '../playerSketchGenerator'
-import { AUDIO_PROCESSOR_EXTERN_CPP } from '../audio/audioProcessorCpp'
+import { CREATE_AUDIO_PROCESSOR_CPP } from '../audio/audioProcessorCpp'
 import { transitionHelperCpp } from '../helpers/transitionHelperCpp'
 
 describe('playerConfigFromGraph', () => {
@@ -423,9 +423,9 @@ describe('generatePlayerSketch', () => {
 
     expect(ino).toContain('void audio_process_i2s(int16_t* outBuff, uint16_t validSamples')
     expect(ino).toContain('if (continueI2S) *continueI2S = true;')
-    expect(ino).toContain('fl::make_shared<fl::audio::Processor>()')
-    // Without this a show of about a hundred patterns does not link on an ESP32-S3.
-    expect(ino).toContain(AUDIO_PROCESSOR_EXTERN_CPP)
+    expect(ino).toContain(CREATE_AUDIO_PROCESSOR_CPP)
+    // With it a show of about a hundred patterns does not link on an ESP32-S3.
+    expect(ino).not.toContain('make_shared<fl::audio::Processor>')
     // Analysis runs in its own task on core 0, woken by the producer, and
     // yields after every block so core 0's idle task still feeds the watchdog.
     // On the LED loop it cost 38 ms a frame on a 256 kbps station.

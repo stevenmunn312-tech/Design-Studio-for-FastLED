@@ -1,6 +1,6 @@
 // The live audio engine a sketch hosts when a physical capture source feeds an
 // output: capture adapters for each microphone family and the shared globals.
-import { AUDIO_PROCESSOR_EXTERN_CPP } from './audioProcessorCpp'
+import { CREATE_AUDIO_PROCESSOR_CPP } from './audioProcessorCpp'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { captureLoudnessCpp, vuNormalizedLevelCpp } from './stereoLevelCpp'
 import { LOUDNESS_RMS_REFERENCE, VU_RMS_NOISE_GATE } from '../../audio/stereoLevels'
@@ -300,7 +300,7 @@ function audioEngineCpp(
         '  // one Processor hears whichever is active (state/audio/audioSourceSwitch.ts).',
         ...switched.sources.map((entry, index) => `  _audioCapture[${index}] = ${entry.createExpr};`),
         `  for (int i = 0; i < AUDIO_SOURCE_COUNT; ++i) if (_audioCapture[i]) _audioCapture[i]->start();`,
-        '  _audioProcessor = fl::make_shared<fl::audio::Processor>();',
+        CREATE_AUDIO_PROCESSOR_CPP,
       ]
     : source === 'line-in'
     ? [
@@ -347,7 +347,6 @@ function audioEngineCpp(
     ...audioFeatureGlobalsCpp(features),
     'static float _audioSpectrum[32];',
     ...(lineInLevels ? ['static fl::shared_ptr<StudioPcm1802Input> _lineInput;'] : []),
-    ...(switched ? [AUDIO_PROCESSOR_EXTERN_CPP] : []),
     'static fl::shared_ptr<fl::audio::Processor> _audioProcessor;',
     'static volatile uint32_t _audioBeatCount = 0;',
     'static uint32_t _audioBeatSeen = 0;',
