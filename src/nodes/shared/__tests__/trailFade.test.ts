@@ -148,6 +148,6 @@ describe('trail fade', () => {
     const lines: string[] = []
     const keep = trailKeepCpp((line) => lines.push(line), 'g1', '_tl')
     expect(keep).toBe('_tkeep_g1')
-    expect(lines.join('\n')).toContain('((_tl) <= 0.0f ? 0.0f : exp2f(-(fmaxf(0.0f, t - _tkeep_g1T)) / (2.0f * powf(0.00208333f, 1.0f - constrain((_tl), 0.0f, 1.0f)))))')
+    expect(lines.join('\n')).toContain('((_tl) <= 0.0f ? 0.0f : powf(2.0f, -(fmaxf(0.0f, t - _tkeep_g1T)) / (2.0f * powf(0.00208333f, 1.0f - constrain((_tl), 0.0f, 1.0f)))))')
   })
 })

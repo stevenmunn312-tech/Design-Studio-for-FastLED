@@ -374,3 +374,13 @@ describe('electricalPlan', () => {
     expect(capped.totals?.supplies[0].trunk.mainFuse.ratingMa).toBe(100000)
   })
 })
+
+describe('injection feeds', () => {
+  it('carry every LED of the output between them', () => {
+    for (const count of [1, 300, 333, 334, 667, 1000, 1777, 3333, 4096]) {
+      const manifest = buildHardwareManifest([outputNode(16, 16, { form: 'strip', ledCount: count })], [], 'esp32:esp32:esp32s3')
+      const [output] = calculateElectricalPlan(manifest, ensureBuildProfile(undefined), undefined).outputs
+      expect(output.injections.reduce((total, feed) => total + feed.pixelCount, 0), `${count} LEDs`).toBe(count)
+    }
+  })
+})

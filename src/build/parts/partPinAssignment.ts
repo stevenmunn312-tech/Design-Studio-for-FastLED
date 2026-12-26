@@ -17,6 +17,8 @@ import {
 } from '../boards/boardGpio'
 import { boardHasExplicitPinPool, boardPinTable } from '../boards/boardPinPolicy'
 import { collectPinUses, type HardwarePinUse } from '../hardwareManifest'
+import { profileI2cDefault } from '../boards/boardI2cDefaults'
+import { pinCanDim } from '../boards/boardPwmPins'
 
 /** One pin a part needs, and what it has to be able to do. */
 export interface PartPinRequest {
@@ -38,6 +40,8 @@ export interface PartPinRequest {
    * preference can only reorder the pool, never widen it.
    */
   preferred?: readonly number[]
+  /** A dimmed output: pins `analogWrite` can dim are tried first. */
+  pwm?: boolean
 }
 
 /** What a part's pins resolved to, or why they could not. */
@@ -91,19 +95,33 @@ export interface PartPinOptions {
 }
 
 /**
- * Input-only pads the board brings out with a caveat rather than in its pool:
- * a classic ESP32's GPIO34-39. The pool is general-purpose pins, which these
- * are not, since they cannot drive anything; but they are ADC1, the one ADC
- * the radio leaves alone, so an analog role is exactly what they are for.
+ * Analog pads the board brings out beyond its pool. The pool is safe
+ * general-purpose pins, and on many boards (an Uno, a Pico) none of those has
+ * an ADC: the analog header is listed on the pin map only.
+ *
+ * A pad the safety review cautions about is left out, since a boot strap must
+ * not be picked automatically, unless it cannot drive anything (a classic
+ * ESP32's GPIO34-39, ADC1) or the board has no other analog pin at all (an
+ * ESP32-C6-DevKitC-1, whose every ADC pad carries a note).
  */
-function inputOnlyCautionPins(profile: PhysicalBoardProfile | undefined, notes: Map<number, PinNote>): number[] {
-  return Object.keys(profile?.pinSafety?.useWithCaution ?? {})
-    .map((key) => Number(key))
+function analogPadPins(
+  profile: PhysicalBoardProfile | undefined,
+  notes: Map<number, PinNote>,
+  pool: readonly number[],
+): number[] {
+  const cautioned = profile?.pinSafety?.useWithCaution ?? {}
+  const pads = (profile?.pins ?? [])
+    .filter((pad) => pad.availability !== 'unavailable')
+    .flatMap((pad) => (pad.gpio === undefined ? [] : [pad.gpio]))
+  const analog = [...new Set([...pads, ...Object.keys(cautioned).map(Number)])]
     .filter((pin) => {
       const note = notes.get(pin)
-      return !!note && pinSupports(note, 'analogInput') && !pinSupports(note, 'digitalOutput')
+      return !!note && !pool.includes(pin) && pinSupports(note, 'analogInput')
     })
     .sort((a, b) => a - b)
+  const plain = analog.filter((pin) =>
+    !(String(pin) in cautioned) || !pinSupports(notes.get(pin)!, 'digitalOutput'))
+  return plain.length > 0 || pool.some((pin) => pinCan(notes, pin, 'analogInput')) ? plain : analog
 }
 
 export function assignPartPins(
@@ -145,14 +163,18 @@ export function assignPartPins(
     Number(left.capability === 'analogInput' ? 0 : 1)
     - Number(right.capability === 'analogInput' ? 0 : 1)
   ))
-  const inputOnly = boardHasExplicitPinPool(profile)
-    ? inputOnlyCautionPins(profile, notes).filter((pin) => !candidates.includes(pin))
-    : []
+  const analogPads = boardHasExplicitPinPool(profile) ? analogPadPins(profile, notes, candidates) : []
+  // An analog role takes the I2C pair last, so a later sensor still has its bus.
+  const bus = profileI2cDefault(profile)
+  const busPins = new Set(bus ? [bus.sda.arduinoPin, bus.scl.arduinoPin] : [])
   const context = { wifiRadio: options.wifiRadio }
   for (const request of ordered) {
-    // An analog input may also take the input-only ADC1 pads the pool leaves
-    // out, after the pool's own pins.
-    const pinsFor = request.capability === 'analogInput' ? [...candidates, ...inputOnly] : candidates
+    // An analog input may also take the analog pads the pool leaves out,
+    // after the pool's own pins.
+    const analog = request.capability === 'analogInput'
+    const pinsFor = analog
+      ? [...candidates, ...analogPads].sort((a, b) => Number(busPins.has(a)) - Number(busPins.has(b)))
+      : candidates
     // A caveat is role-specific. ADC2 is a poor automatic choice for an
     // analog input while Wi-Fi is active, but it is an ordinary GPIO for I2S,
     // SPI, and LED data. Keep applicable caveats last without penalising a
@@ -166,7 +188,9 @@ export function assignPartPins(
       return Boolean(note && pinWarningForCapability(note, request.capability, context))
     })
     const preferred = (request.preferred ?? []).filter((pin) => pinsFor.includes(pin))
+    // A pin that cannot dim still switches, so it is a last resort, not refused.
     const ordered = [...preferred, ...clean, ...warned]
+      .sort((a, b) => (request.pwm ? Number(!pinCanDim(profile, a)) - Number(!pinCanDim(profile, b)) : 0))
     const pin = ordered.find((candidate) =>
       Number.isFinite(candidate)
       && !taken.has(candidate)
@@ -175,7 +199,10 @@ export function assignPartPins(
     if (pin === undefined) {
       return {
         ok: false,
-        reason: noPinReason({ profile, pool, notes, reserved, uses, request, requestCount: requests.length }),
+        reason: noPinReason({
+          profile, notes, reserved, uses, request, requestCount: requests.length,
+          pool: analog && pool?.length ? [...new Set([...pool, ...analogPads])] : pool,
+        }),
       }
     }
     pins[request.key] = pin

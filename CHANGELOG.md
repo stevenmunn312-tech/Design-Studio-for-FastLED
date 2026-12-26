@@ -38,6 +38,71 @@ share link, migrating it where a shape has changed.
 - Leaving a project before its music has loaded no longer saves an empty track list.
 - Save Project File As no longer replaces another project when the name was typed
   without its file ending; it uses the next free name.
+- Opening another project while Save Project File As waits no longer mixes the two.
+- Undo works after a node is first drawn on the canvas. The node's size used to
+  count as an edit, so Undo could stick there and never reach the change itself.
+- Undoing Ungroup, or a pattern removed from a collection, gives back a group that
+  opens. Projects saved with such a group are repaired as they load.
+- A Group, Pattern Collection or designed display pasted into another project
+  brings its contents, name and screen design with it.
+- A copied display without a design can be given one, and a copied touch layer
+  follows the copied display.
+- A pin count on a custom board, or the time of a show event, is applied when you
+  finish typing it. Typing 18 used to pass through 1 and drop the pins above it.
+- Custom Palette stops drag by their swatch and stay under the pointer past their
+  neighbours. The buttons no longer push the swatch aside when you point at it.
+- Ctrl+Shift+Z redoes, and the Ctrl shortcuts work with Caps Lock on.
+- A share link pasted into the address bar of an open tab opens.
+- Ctrl+K no longer opens the node picker over an open dialog.
+- PANIC holds the whole Control Deck: scenes, pinned controls and brightness wait
+  for Restore.
+- Songs whose titles have no letters a card file name can hold, or differ only in
+  capitals, each get their own files on the SD card.
+- Copying a show to a card reader replaces an older show of the same size.
+- Cancel stops an upload while it checks that the player fits.
+- The Debug node, IR button mapping and touch calibration no longer listen to a
+  board when their upload never ran.
+- The desktop app starts behind a proxy that has no localhost exception.
+- Windows Open and Save dialogs, and builds under a Windows user name with accents
+  or other scripts, handle those characters correctly.
+- A locked file from an older version no longer stops the local helper starting.
+- HUB75 builds recover after a failed library download without a restart.
+- Internet radio stations that answer in the older Icecast form play in the preview.
+- Unplugging a board during a serial SD transfer is reported in the output.
+- Export Firmware gives Raspberry Pi Pico boards a `.uf2` file.
+- An oversized Art-Net, sACN or DDP packet no longer stops the live preview, and one
+  damaged pattern file no longer hides the rest of the Pattern Library.
+- Renaming a project only in its letter case on a Mac no longer deletes its file, and
+  a very long project name can be saved.
+- Recordings and share clips of Code patterns move, and Code patterns have their
+  picture in the Pattern Browser, on screen and in uploaded firmware.
+- Latches, counters and simulations survive the preview being hidden or paused.
+- Changing the BPM of a Tempo Clock no longer fires a burst of beats, and Interval
+  pulses once after a pause instead of catching up.
+- Gamma no longer turns black after a dimmed or fading show.
+- LED output buttons, RTC Manual time and Stereo VU meters ignore Master Speed in the
+  preview, as they do on the board.
+- In the Code node preview, CRGB variables copy and add like the board's, integers
+  drop their fractions, and the common C maths functions work. Arithmetic between
+  whole colours says it is not supported instead of drawing black.
+- Recording a string longer than 64 LEDs exports all of it.
+- Changing playback speed no longer makes Image animations or SD Video jump, and SD
+  Video at Speed 0 holds its frame. Polar Gradient no longer jumps when Radial Mix
+  moves.
+- A negative band no longer upsets the colours of Spectra Mosaic.
+- SPI colour screens on boards other than the ESP32 go on the board's own SPI pins.
+  SPI, I2C and I2S pins such a board cannot use are reported before an upload.
+- Wires that form a loop are reported instead of failing to compile, and a screen
+  layout that does not fit no longer crashes the upload checks.
+- Flow Field, String Particles, Game of Life and Fractal Field build on AVR boards,
+  and Power Monitor screens build on SAMD boards.
+- Potentiometers, light sensors and joysticks can be added on the Uno, Nano, Pico and
+  other boards whose analog pins are a separate group.
+- Dimmed Power Switch outputs go on PWM pins, with a warning where the pin has none.
+- I2C OLEDs are no longer blocked on the Nano Every's own I2C pins, and the automatic
+  LED data pin leaves the I2C and SPI pins free where it can.
+- DFPlayer control no longer stalls after about 49 days of running.
+- The power plan's feeds add up to every LED.
 
 ## [1.2.0] - 2026-12-17
 

@@ -25,6 +25,7 @@ import {
   type OledController, type OledTransport,
 } from '../../state/displays/oledSurface'
 import { cppStringLiteral } from '../../state/displays/displayText'
+import { DTOSTRF_INCLUDE_CPP } from './dtostrfCpp'
 
 /** Driver, primitives and the glyph table, emitted once per sketch. */
 /**
@@ -492,7 +493,10 @@ export interface InfoDisplayEmit {
 }
 
 export function infoDisplayGlobalCpp(display: InfoDisplayEmit): string {
-  return `static OledPanel _oled_${display.id};`
+  return [
+    ...(display.layout === 'Power Monitor' ? [DTOSTRF_INCLUDE_CPP] : []),
+    `static OledPanel _oled_${display.id};`,
+  ].join('\n')
 }
 
 /** Draw one startup/fault card using the geometry the browser-side renderer owns. */

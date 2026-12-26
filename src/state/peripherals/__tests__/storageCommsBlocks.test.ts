@@ -227,7 +227,7 @@ describe('a downloaded DFPlayer-protocol module', () => {
     })), {}, { deferPruning: true })
     expect(sketch).toContain('_dfSerial_player.begin(19200, SERIAL_8N1, 16, 17);')
     expect(sketch).toContain('millis() >= 1500u')
-    expect(sketch).toContain('millis() + 150u')
+    expect(sketch).toContain('>= 150u')
     expect(sketch).not.toContain('millis() + 100u')
 
     const item = manifestItem(player)

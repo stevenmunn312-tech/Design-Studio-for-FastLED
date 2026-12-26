@@ -473,7 +473,7 @@ describe('generateCpp', () => {
       const cpp = build({ clip, loop: false })
       expect(cpp).toContain('if(_fi>119u) _fi=119u;')
       expect(cpp).not.toContain('_fi=_fi%120u;')
-      expect(cpp).toContain('*24.0f*_sp')
+      expect(cpp).toContain('(uint32_t)(fmaxf(_phase_v,0.0f)*24.0f)')
     })
 
     it('shares one mount between two SD Video nodes', () => {
@@ -1963,7 +1963,7 @@ describe('generateCpp', () => {
     expect(julia).toContain('int _it=constrain((int)floorf(32),8,64);')
     expect(julia).toContain('float _jr=-0.8,_ji=0.156;')
     expect(julia).toContain('_zr=_zr0,_zi=_zi0,_kr=_jr,_ki=_ji;')
-    expect(julia).toContain('log2f(log2f(sqrtf(_m2)))')
+    expect(julia).toContain('logf(logf(sqrtf(_m2))*1.442695f)*1.442695f')
     expect(julia).not.toContain('fabsf(_zr)')
     expect(fr({ smooth: false })).not.toContain('log2f')
     const mandel = fr({ fractalType: 'mandelbrot' })
@@ -2117,8 +2117,8 @@ describe('generateCpp', () => {
     expect(cpp).toContain('constrain(roundf(3),1.0f,16.0f)')
     expect(cpp).toContain('float _ao=90')
     // The integer kernel: turn and radius in 1/65536ths, wrapped by the byte index.
-    expect(cpp).toContain('_pgT=(int32_t)(_ao/360.0f*65536.0f)+(int32_t)(fmodf(_phase_pg_spin,256.0f)*65536.0f)')
-    expect(cpp).toContain('_pgS=(int32_t)(fmodf(_phase_pg_scroll,256.0f)*65536.0f)')
+    expect(cpp).toContain('_pgT=(int32_t)(_ao/360.0f*65536.0f);')
+    expect(cpp).toContain('_pgDr=(int32_t)(fmodf(_phase_pg_drift,256.0f)*65536.0f)')
     expect(cpp).toContain('_atan2_16(_pgdy,_pgdx)')
     expect(cpp).toContain('static uint16_t _atan2_16(int32_t y, int32_t x)')
     expect(cpp).toContain('ColorFromPalette(paldef_ocean,_pgIdx,255,LINEARBLEND)')
@@ -2773,10 +2773,11 @@ describe('generateCpp', () => {
     expect(cpp).toContain('_img_anim[] PROGMEM = {255,0,0,0,0,255}')
     expect(cpp).toContain('_imga_anim[] PROGMEM = {255,128}')
     expect(cpp).toContain('_imgd_anim[] PROGMEM = {100,200}')
-    // 64-bit fixed-point elapsed time, reduced before it narrows: a float
-    // millis() drops its millisecond after 4.6 h, and the product leaves uint32
-    // at playback 4 in 12 days.
-    expect(cpp).toContain('uint64_t _it64=((uint64_t)millis()*(uint32_t)(fl::max(0.25f,fl::min(4.0f,2))*65536.0f+0.5f))>>16;')
+    // Playback time accumulates in 64-bit fixed point, reduced before it
+    // narrows: a float millis() drops its millisecond after 4.6 h, and the
+    // product leaves uint32 at playback 4 in 12 days.
+    expect(cpp).toContain('_ipos_anim+=(uint64_t)(uint32_t)(_inow-_ims_anim)*(uint32_t)(fl::max(0.25f,fl::min(4.0f,2))*65536.0f+0.5f); _ims_anim=_inow;')
+    expect(cpp).toContain('uint64_t _it64=_ipos_anim>>16;')
     expect(cpp).toContain('uint32_t _it=(uint32_t)(_it64%300ULL);')
     expect(cpp).not.toContain('(uint32_t)(millis()*')
     expect(cpp).toContain('_ibase=_ifr*_iw*_ih')

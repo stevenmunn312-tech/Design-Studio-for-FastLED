@@ -5,7 +5,11 @@
  * validateGraph.ts, which still exports all of it.
  */
 import type { StudioNode, StudioEdge } from '../state/graphStore'
-import { tftTransportForProps } from '../state/nodeLibrary'
+import { tftTransportForProps, touchBusPinKeysForProps } from '../state/nodeLibrary'
+import { fixedSpiPins, spiPinsUnreachable, unreachableSpiReason } from '../build/boards/boardSpiPins'
+import { profileI2cDefault } from '../build/boards/boardI2cDefaults'
+import { micFirmwareBackendForBoard, micFqbnForBoardProfile, micPinDefaultsForBoard } from '../build/pins/micPinDefaults'
+import { boardTakesWirePins } from '../codegen/peripherals/wireBeginCpp'
 import { powerMonitorAddress, powerMonitorAddressOptions } from '../state/peripherals/powerMonitor'
 import { pwmDriverAddress } from '../state/peripherals/pwmDriver'
 import { distanceSensorAddress, distanceSensorAddressOptions, distanceSensorBusIssues, distanceSensorSpec, distanceSensorTransport } from '../state/peripherals/distanceSensor'
@@ -253,6 +257,27 @@ export function i2cBusValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
   }
 
   const devices = i2cDevices(nodes)
+  // Where `Wire.begin` takes no pins, one part alone on another pair is silent.
+  const defaults = boardTakesWirePins(nodes) ? undefined : profileI2cDefault(selectedBoardProfile(nodes))
+  if (defaults) {
+    const pair = `${defaults.sda.arduinoPin}/${defaults.scl.arduinoPin}`
+    const moved = devices.filter((device) => device.uses.some((use) => {
+      const role = busAssignmentFor(use.nodeType, use.propertyKey).role
+      return (role === 'sda' && use.pin !== defaults.sda.arduinoPin)
+        || (role === 'scl' && use.pin !== defaults.scl.arduinoPin)
+    }))
+    if (moved.length > 0) {
+      issues.push({
+        id: 'i2c-fixed-pins', severity: 'error', category: 'pins',
+        action: 'move-i2c-pins', repair: { kind: 'move-i2c-pins' },
+        title: "I2C parts are not on the board's I2C pins",
+        message: `This board's I2C bus is fixed to SDA and SCL on GPIO ${pair}, so a part on other pins is never heard.`,
+        fix: `Move the I2C parts to SDA ${defaults.sda.arduinoPin} and SCL ${defaults.scl.arduinoPin}.`,
+        nodeIds: moved.map((device) => device.nodeId), nodeLabel: 'I2C bus',
+      })
+      return issues
+    }
+  }
   if (devices.length < 2) return issues
   const buses = new Map<string, { names: string[]; ids: string[] }>()
   for (const device of devices) {
@@ -363,6 +388,39 @@ export function findI2cBusErrors(nodes: StudioNode[]): string[] {
 }
 
 /**
+ * Panels a board with a fixed `SPI` cannot drive: the sketch calls a plain
+ * `SPI.begin()`, so any clock and data pins but the core's own stay silent.
+ */
+function fixedSpiPanelIssues(nodes: StudioNode[]): GraphDiagnostic[] {
+  const profile = selectedBoardProfile(nodes)
+  const spi = fixedSpiPins(profile)
+  if (!profile || !spi) return []
+  const unreachable = spiPinsUnreachable(profile, spi)
+  return nodes.flatMap((panel): GraphDiagnostic[] => {
+    if (panel.data.nodeType !== 'TransportDisplay') return []
+    const props = panel.data.properties as Record<string, unknown>
+    if (tftTransportForProps(props) !== 'spi') return []
+    const lines: [string, number][] = [['sckPin', spi.sck], ['mosiPin', spi.mosi]]
+    // The digitiser reads back on MISO only when it sits on the panel's bus.
+    if (partById(String(props.partId ?? ''))?.display?.touchController
+      && touchBusPinKeysForProps(props).miso === 'misoPin') lines.push(['misoPin', spi.miso])
+    const moved = lines.find(([key, hardware]) => props[key] !== hardware)
+    if (!unreachable && !moved) return []
+    return [{
+      id: `${panel.id}-spi-fixed-pins`, severity: 'error', category: 'pins',
+      title: `${nodeLabel(panel)} is not on the board's SPI pins`,
+      message: unreachable
+        ? unreachableSpiReason(profile, spi)
+        : `The ${profile.label} drives SPI only on GPIO ${spi.sck} (SCK), ${spi.mosi} (MOSI) and ${spi.miso} (MISO).`,
+      fix: unreachable
+        ? 'Choose another board, or use a display that is not on SPI.'
+        : `Set ${moved![0].replace('Pin', '').toUpperCase()} to GPIO ${moved![1]} on the panel.`,
+      nodeIds: [panel.id], nodeLabel: nodeLabel(panel), ...(moved ? { propertyKey: moved[0] } : {}),
+    }]
+  })
+}
+
+/**
  * Parts on the board's SPI host whose clock and data pins disagree.
  *
  * The sketch drives every SPI client through the one `SPI` object
@@ -379,6 +437,8 @@ export function findI2cBusErrors(nodes: StudioNode[]): string[] {
  */
 export function spiBusValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
   const pin = (value: unknown) => (typeof value === 'number' && isValidPinNumber(value) ? value : null)
+  const fixed = fixedSpiPanelIssues(nodes)
+  if (fixed.length > 0) return fixed
   const clients: { node: StudioNode; sck: number; mosi: number }[] = []
   for (const panel of nodes.filter((node) => node.data.nodeType === 'TransportDisplay')) {
     const props = panel.data.properties as Record<string, unknown>
@@ -778,4 +838,32 @@ function expanderPinValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
       ...text[issue.id], nodeIds: issue.nodeIds, nodeLabel: part, propertyKey: issue.key,
     }
   })
+}
+
+/**
+ * A Teensy or STM32 microphone is captured on the I2S block's own pads, which
+ * the sketch cannot move.
+ */
+export function fixedI2sPinValidationIssues(nodes: StudioNode[]): GraphDiagnostic[] {
+  const fqbn = micFqbnForBoardProfile(selectedBoardProfile(nodes))
+  const backend = fqbn ? micFirmwareBackendForBoard(fqbn) : undefined
+  if (!fqbn || (backend !== 'fastled-teensy' && backend !== 'stm32-i2s')) return []
+  const fixed = micPinDefaultsForBoard(fqbn)!
+  return nodes.flatMap((mic): GraphDiagnostic[] => {
+    if (mic.data.nodeType !== 'MicInput') return []
+    const props = mic.data.properties as Record<string, unknown>
+    if (Object.entries(fixed).every(([key, pin]) => props[key] === pin)) return []
+    return [{
+      id: `${mic.id}-i2s-fixed-pins`, severity: 'error', category: 'pins',
+      action: 'set-pins', repair: { kind: 'set-pins', nodeId: mic.id, pins: { ...fixed } },
+      title: `${nodeLabel(mic)} is not on the board's I2S pins`,
+      message: `This board receives I2S only with WS on GPIO ${fixed.i2sWs}, SCK on GPIO ${fixed.i2sSck} and SD on GPIO ${fixed.i2sSd}.`,
+      fix: 'Wire the microphone to those pins and set them on the part.',
+      nodeIds: [mic.id], nodeLabel: nodeLabel(mic),
+    }]
+  })
+}
+
+export function findFixedI2sPinErrors(nodes: StudioNode[]): string[] {
+  return fixedI2sPinValidationIssues(nodes).map(validationIssueMessage)
 }

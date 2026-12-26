@@ -605,3 +605,7 @@ Design: [multi-board projects](../../design/multi-board.md).
     all three emit the same descending span. The emitted shape is `xFrom/xTo/yFrom/yTo`.
     `_xptPoint` in `tftTouchCpp.ts` refuses only an empty span (`rawXTo == rawXFrom`). Axis swap (raw X
     onto screen Y) is not handled, only reversal.
+
+## Feedback loops
+
+`src/codegen/emitOrder.ts` owns the ordering edges and the pruning. A wire ring cannot be emitted: `signalLoopIssues` blocks it over those same edges, so change the edge filters there, not in the generator.

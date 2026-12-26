@@ -520,10 +520,7 @@ export function collectPinUses(nodes: StudioNode[], selectedFqbn = ''): Hardware
         // none of the three. Reserving all seven would hold five pins the
         // sketch never drives and hand the next part a bus it should share.
         if (oledTransportForProps(props) === 'i2c') {
-          // On a multiplexer channel or another part's pins, it claims none of the controller's.
-          if (usesOffBoardI2cBus(props)) break
-          push(node, `${baseLabel} SDA`, 'sdaPin', props.sdaPin)
-          push(node, `${baseLabel} SCL`, 'sclPin', props.sclPin)
+          pushI2c(node, baseLabel, props)
           break
         }
         push(node, `${baseLabel} CS`, 'csPin', props.csPin)

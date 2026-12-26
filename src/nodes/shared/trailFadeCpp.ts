@@ -20,7 +20,7 @@ export function survivesCpp(trailExpr: string, dtExpr: string): string {
   const longest = floatLit(TRAIL_HALF_LIFE.longest, 6)
   const ratio = floatLit(TRAIL_HALF_LIFE.shortest / TRAIL_HALF_LIFE.longest, 8)
   const halfLife = `(${longest} * powf(${ratio}, 1.0f - constrain((${trailExpr}), 0.0f, 1.0f)))`
-  return `((${trailExpr}) <= 0.0f ? 0.0f : exp2f(-(${dtExpr}) / ${halfLife}))`
+  return `((${trailExpr}) <= 0.0f ? 0.0f : powf(2.0f, -(${dtExpr}) / ${halfLife}))`
 }
 
 /**

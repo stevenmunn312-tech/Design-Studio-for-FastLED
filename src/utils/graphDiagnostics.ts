@@ -55,6 +55,7 @@ export type GraphDiagnosticAction =
   | 'add-power-supply'
   | 'dismiss-supply-prompt'
   | 'set-i2c-address'
+  | 'set-pins'
 
 /**
  * Everything a repairing action needs to perform what it names.
@@ -115,6 +116,8 @@ export type GraphRepair =
   | { kind: 'dismiss-supply-prompt' }
   /** A strap address the part offers that nothing else on its I2C bus answers to. */
   | { kind: 'set-i2c-address'; nodeId: string; address: string }
+  /** The only pins the sketch can drive this part on. */
+  | { kind: 'set-pins'; nodeId: string; pins: Record<string, number> }
 
 /** One button on a card: what it names, and the repair it performs. */
 export interface GraphDiagnosticFix {

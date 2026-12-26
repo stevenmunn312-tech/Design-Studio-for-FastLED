@@ -78,6 +78,7 @@ function actionLabel(action: GraphDiagnosticAction, fix?: Partial<GraphDiagnosti
   if (action === 'place-touch-control') return 'Place on screen'
   if (action === 'connect-template-controls') return 'Connect them'
   if (action === 'move-pin') return 'Move to a free pin'
+  if (action === 'set-pins') return "Restore the board's pins"
   if (action === 'move-i2c-pins') return 'Fix'
   if (action === 'open-board-settings') return 'Open Board settings'
   if (action === 'connect-show-output') return 'Connect it'
@@ -391,6 +392,11 @@ function ChecksDrawer() {
       setStatus(done
         ? `Address set to ${address} — set the same on the module's strap or solder jumper`
         : 'That address is no longer free — the bench has changed since this was reported', done ? 'success' : 'info')
+      return
+    }
+    if (issue.repair?.kind === 'set-pins') {
+      useGraphStore.getState().updateNodeProperties(issue.repair.nodeId, issue.repair.pins)
+      setStatus("Pins set to the board's own — wire the part to match", 'success')
       return
     }
     if (issue.repair?.kind === 'move-pin') {

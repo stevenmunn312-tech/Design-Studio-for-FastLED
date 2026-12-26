@@ -19,11 +19,21 @@ import { displayLayoutIssues, displayLiveTextWidgets } from '../state/displays/d
 import { mountedCustomDisplays } from '../state/displays/mountedDisplays'
 import { musicPlayerSource, resolveBuildMode } from '../state/upload/buildMode'
 import { fqbnHasFiveVoltLogic, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
+import { pinCanDim } from '../build/boards/boardPwmPins'
 import { resolvePartIdentity } from '../build/parts/partOptions'
 import { mosfetChannelPinKey, partPinLabelForProperty } from '../build/parts/partCatalogue'
 import {
-  PROTECTED_SWITCH_I2C_PIN_KEYS, PROTECTED_SWITCH_INPUT_PIN_KEYS, PROTECTED_SWITCH_OUTPUTS, formatAmps,
-  protectedSwitchLimit, protectedSwitchLimitBoundsA, protectedSwitchSpec,
+  PROTECTED_SWITCH_I2C_PIN_KEYS,
+  PROTECTED_SWITCH_INPUT_PIN_KEYS,
+  PROTECTED_SWITCH_OUTPUTS,
+  formatAmps,
+  protectedSwitchLimit,
+  protectedSwitchLimitBoundsA,
+  protectedSwitchSpec,
+  POWER_SWITCH_LEVEL_DEFAULT,
+  powerSwitchChannelInStrip,
+  powerSwitchChannels,
+  powerSwitchPwmHz,
 } from '../state/peripherals/powerSwitch'
 import {
   duplicateIrRemoteMappings,
@@ -1289,4 +1299,33 @@ export function findBluetoothPlayerErrors(nodes: StudioNode[], edges: StudioEdge
 
 export function findStepValueErrors(nodes: StudioNode[]): string[] {
   return stepValueValidationIssues(nodes).map(validationIssueMessage)
+}
+
+/**
+ * A dimmed Power Switch channel on a pin with no PWM: it compiles, and the load
+ * only switches fully on or off.
+ */
+export function dimmedPinValidationIssues(nodes: StudioNode[], edges: StudioEdge[]): GraphDiagnostic[] {
+  const board = selectedPhysicalBoardProfile(nodes)
+  return nodes.flatMap((node): GraphDiagnostic[] => {
+    if (node.data.nodeType !== 'PowerSwitchOutput') return []
+    const props = node.data.properties as Record<string, unknown>
+    if (powerSwitchPwmHz(props.partId) === null) return []
+    return powerSwitchChannels(props.partId).flatMap((channel): GraphDiagnostic[] => {
+      const pin = props[channel.pinKey]
+      if (typeof pin !== 'number' || pinCanDim(board, pin)) return []
+      const level = Number(props[channel.level] ?? POWER_SWITCH_LEVEL_DEFAULT)
+      const dimmed = powerSwitchChannelInStrip(props, channel)
+        || edges.some((edge) => edge.target === node.id && edge.targetHandle === channel.level)
+        || (level > 0 && level < 1)
+      if (!dimmed) return []
+      return [{
+        id: `${node.id}-dim-${channel.pinKey}`, severity: 'warning', category: 'pins',
+        title: `${nodeLabel(node)} cannot dim on GPIO ${pin}`,
+        message: `The ${board!.label} has no PWM on GPIO ${pin}, so ${channel.input} only switches fully on or off.`,
+        fix: `Move ${channel.input} to a PWM pin in the part’s pin field.`,
+        nodeIds: [node.id], nodeLabel: nodeLabel(node), propertyKey: channel.pinKey,
+      }]
+    })
+  })
 }

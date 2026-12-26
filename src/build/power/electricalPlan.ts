@@ -305,15 +305,6 @@ function connectorMinimumForLoad(designCurrentMa: number): number | undefined {
   return STANDARD_CONNECTOR_RATINGS_MA.find((rating) => rating >= required)
 }
 
-function injectionRoles(designCurrentMa: number): PowerInjectionRole[] {
-  if (designCurrentMa <= MAX_END_FEED_CURRENT_MA) return ['start']
-  if (designCurrentMa <= MAX_END_FEED_CURRENT_MA * 2) return ['start', 'end']
-  const centerCount = Math.ceil(
-    (designCurrentMa - (MAX_END_FEED_CURRENT_MA * 2)) / MAX_CENTER_FEED_CURRENT_MA,
-  )
-  return ['start', ...Array.from({ length: centerCount }, () => 'center' as const), 'end']
-}
-
 /** Current a zone must deliver so the design load keeps the supply headroom. */
 function headroomMa(designCurrentMa: number): number {
   return Math.ceil((designCurrentMa * (100 + DEFAULT_SUPPLY_HEADROOM_PERCENT)) / 100)
@@ -330,8 +321,9 @@ function zoneAccepts(designMa: number, addedMa: number, ceilingMa: number): bool
 }
 
 /**
- * Pixel-accurate feeds when a converter zone is smaller than an ordinary
- * center feed. Returns undefined when even one pixel exceeds the budget.
+ * The feeds for a run of pixels. Their number comes from the whole LEDs each
+ * feed can carry, not from the total current, so the feeds always add up to the
+ * run. Returns undefined when even one pixel exceeds the budget.
  */
 function feedLayout(
   pixelCount: number,
@@ -374,21 +366,6 @@ function feedLayout(
   return { roles, pixels }
 }
 
-function allocatePixels(pixelCount: number, maPerPixel: number, roles: PowerInjectionRole[]): number[] {
-  const capacities = roles.map((role) => role === 'center' ? MAX_CENTER_FEED_CURRENT_MA : MAX_END_FEED_CURRENT_MA)
-  const capacityPixels = capacities.map((capacity) => Math.floor(capacity / maPerPixel))
-  const totalCapacity = capacityPixels.reduce((sum, value) => sum + value, 0)
-  const allocations = capacityPixels.map((capacity) => Math.floor((pixelCount * capacity) / totalCapacity))
-  let remaining = pixelCount - allocations.reduce((sum, value) => sum + value, 0)
-  while (remaining > 0) {
-    const index = allocations.findIndex((value, candidate) => value < capacityPixels[candidate])
-    if (index < 0) break
-    allocations[index] += 1
-    remaining -= 1
-  }
-  return allocations
-}
-
 /**
  * Where a feed lands, in words a builder can find on any output form: the LED
  * counted along the data chain from DIN. A distance would need the real pitch
@@ -427,22 +404,13 @@ function calculateInjections(
   ceilingMa: number | null,
   maxFeedDesignMa?: number,
 ): PowerInjectionPlan[] | undefined {
-  // Ordinary 5 A / 10 A feeds stay on the current splitter. A converter zone
-  // smaller than a center feed has to be pixel-accurate or it drops LEDs.
+  // A converter zone smaller than a center feed lowers the ordinary 5 A / 10 A.
   const binding = maxFeedDesignMa != null && maxFeedDesignMa < MAX_CENTER_FEED_CURRENT_MA
   const endLimit = binding ? Math.min(MAX_END_FEED_CURRENT_MA, maxFeedDesignMa) : MAX_END_FEED_CURRENT_MA
   const centerLimit = binding ? Math.min(MAX_CENTER_FEED_CURRENT_MA, maxFeedDesignMa) : MAX_CENTER_FEED_CURRENT_MA
-  let roles: PowerInjectionRole[]
-  let pixels: number[]
-  if (binding) {
-    const layout = feedLayout(pixelCount, maPerPixel, endLimit, centerLimit)
-    if (!layout) return undefined
-    roles = layout.roles
-    pixels = layout.pixels
-  } else {
-    roles = injectionRoles(pixelCount * maPerPixel)
-    pixels = allocatePixels(pixelCount, maPerPixel, roles)
-  }
+  const layout = feedLayout(pixelCount, maPerPixel, endLimit, centerLimit)
+  if (!layout) return undefined
+  const { roles, pixels } = layout
   return roles.map((role, index) => {
     const designCurrentMa = pixels[index] * maPerPixel
     // A feed is never wired heavier than its supply can drive.

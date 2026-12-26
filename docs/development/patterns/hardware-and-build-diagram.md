@@ -1017,3 +1017,7 @@ it and `partOrigin(id)` says where a part came from.
 ## Saves carry their parts
 
 The workspace `parts` map and its trust rules are in [parts library: saves](../../design/parts-library.md#saves). `registerEmbeddedParts` (`signedParts.ts`) runs before the graph loads; a copy that is unsigned, tampered, unknown-key or wrong-id never registers and its node stays held. Pattern files carry no part nodes (hardware nodes are group-excluded). `SAVE_FORMAT_VERSION` stays 1: the field is optional.
+
+## Pins the sketch cannot move
+
+SPI on non-ESP boards is fixed: add a new profile to `BOARD_SPI_PINS` (`boardSpiPins.ts`) from its core variant file, never from a guess. `BOARD_PWM_PINS` (`boardPwmPins.ts`) lists boards where only some pins dim; a board missing there makes no claim.

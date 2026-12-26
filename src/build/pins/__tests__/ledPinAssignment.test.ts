@@ -15,6 +15,8 @@ function ledOutput(id: string, dataPin: number): StudioNode {
 }
 
 const board = {
+  id: 'test-board',
+  targetFamilies: [],
   peripheralPins: { fastLedData: { recommendedDefault: 27, commonAlternatives: [32, 33] } },
   pinSafety: { safeGeneralPurpose: [4, 5, 27, 32, 33], useWithCaution: {}, boardReservedOrNotExposed: { 6: 'flash' } },
 } as unknown as PhysicalBoardProfile

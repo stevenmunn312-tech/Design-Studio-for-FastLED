@@ -49,6 +49,7 @@ import {
 import { ledStatusCountText } from '../../state/output/ledOutputRuntime'
 import { DISPLAY_LINK_LOST_HINT, DISPLAY_WAITING_HINT, DISPLAY_WAITING_TEXT } from '../../state/displays/displaySignal'
 import { SPI_BUS_CPP, spiWriteBytesCpp } from '../helpers/spiBusCpp'
+import { DTOSTRF_INCLUDE_CPP } from './dtostrfCpp'
 
 /**
  * Forward declaration for the top of a sketch, above the includes' first
@@ -1046,6 +1047,7 @@ export function tftDisplayGlobalCpp(display: TftDisplayEmit): string {
   // the alternative is evaluating a graph expression twice per pass in two
   // places, which is how the two would come to disagree.
   return [
+    ...(display.layout === 'Power Monitor' ? [DTOSTRF_INCLUDE_CPP] : []),
     `static TftPanel _tft_${display.id};`,
     `static bool _tftOn_${display.id} = true;`,
     // When the picture was last streamed, so it moves at its own pace.

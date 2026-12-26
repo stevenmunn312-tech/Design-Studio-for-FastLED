@@ -4,7 +4,10 @@ import type { PhysicalBoardProfile } from '../boards/boardProfiles'
 import { profileI2cDefault } from '../boards/boardI2cDefaults'
 import { boardOffersPins } from '../boards/boardPinPolicy'
 import { assignPartPins, type PartPinAssignment, type PartPinRequest } from '../parts/partPinAssignment'
-import { busAssignmentFor } from './busTopology'
+import { busAssignmentFor, type BusRole } from './busTopology'
+import { fixedSpiPins, spiPinsUnreachable, unreachableSpiReason, type BoardSpiPins } from '../boards/boardSpiPins'
+import { tftTransportForProps } from '../../state/nodeLibrary'
+import { powerSwitchPwmHz } from '../../state/peripherals/powerSwitch'
 
 /** Use the collector's transport rules, including RTC mode and OLED module. */
 export function i2cPinUses(nodes: StudioNode[], fqbn = '') {
@@ -37,6 +40,39 @@ export function assignBoardI2cPins(
   return { ok: true, pins }
 }
 
+/**
+ * A panel on a board whose `SPI` cannot be moved: its clock and data lines go
+ * on the core's own pins, which only another SPI part may share.
+ */
+function assignFixedSpiPins(
+  profile: PhysicalBoardProfile,
+  fqbn: string,
+  nodes: StudioNode[],
+  spi: BoardSpiPins,
+  requests: readonly PartPinRequest[],
+): PartPinAssignment {
+  if (spiPinsUnreachable(profile, spi)) return { ok: false, reason: unreachableSpiReason(profile, spi) }
+  const byKey: Record<string, { pin: number; role: BusRole }> = {
+    sckPin: { pin: spi.sck, role: 'sck' },
+    mosiPin: { pin: spi.mosi, role: 'mosi' },
+    misoPin: { pin: spi.miso, role: 'miso' },
+  }
+  const wanted = requests.flatMap((request) => (request.key in byKey ? [{ key: request.key, ...byKey[request.key] }] : []))
+  const uses = collectPinUses(nodes, fqbn)
+  for (const line of wanted) {
+    const conflict = uses.find((use) => {
+      if (use.pin !== line.pin) return false
+      const bus = use.bus ?? busAssignmentFor(use.nodeType, use.propertyKey)
+      return bus.kind !== 'spi' || bus.role !== line.role
+    })
+    if (conflict) return {
+      ok: false,
+      reason: `GPIO ${line.pin} is needed for SPI but is used by ${conflict.label}. Move that hardware pin first.`,
+    }
+  }
+  return { ok: true, pins: Object.fromEntries(wanted.map((line) => [line.key, line.pin])) }
+}
+
 /** Shared assignment for shelf availability and creation of inputs and fixtures. */
 export function assignHardwarePartPins(
   profile: PhysicalBoardProfile | undefined,
@@ -46,6 +82,9 @@ export function assignHardwarePartPins(
   nodeType: string,
   properties: Record<string, unknown>,
 ): PartPinAssignment {
+  // A board that dims asks for pins that can; an eFuse only switches.
+  const dims = nodeType === 'PowerSwitchOutput' && powerSwitchPwmHz(properties.partId) !== null
+  if (dims) requests = requests.map((request) => ({ ...request, pwm: request.capability === 'digitalOutput' }))
   const probe: StudioNode = {
     id: '__new-part', position: { x: 0, y: 0 },
     data: {
@@ -53,8 +92,13 @@ export function assignHardwarePartPins(
       properties: { ...properties, sdaPin: 0, sclPin: 1 },
     },
   }
-  if (i2cPinUses([probe], fqbn).length === 0) return assignPartPins(profile, fqbn, nodes, requests)
-  const bus = assignBoardI2cPins(profile, fqbn, nodes)
+  const spi = nodeType === 'TransportDisplay' && tftTransportForProps(properties) === 'spi'
+    ? fixedSpiPins(profile)
+    : undefined
+  if (!spi && i2cPinUses([probe], fqbn).length === 0) return assignPartPins(profile, fqbn, nodes, requests)
+  const bus = spi && profile
+    ? assignFixedSpiPins(profile, fqbn, nodes, spi, requests)
+    : assignBoardI2cPins(profile, fqbn, nodes)
   if (!bus.ok) return bus
   const remaining = requests.filter((request) => !(request.key in bus.pins))
   const assigned = assignPartPins(profile, fqbn, [

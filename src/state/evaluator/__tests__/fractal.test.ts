@@ -112,6 +112,6 @@ describe('Fractal Field depth', () => {
       inputs: def.inputs, outputs: def.outputs,
     } } as unknown as StudioNode
     const cpp = generateCpp([node], [], {}, { deferPruning: true })
-    expect(cpp).toContain('float _zm=exp2f(constrain(2.5,-2.0f,6.0f))')
+    expect(cpp).toContain('float _zm=powf(2.0f,constrain(2.5,-2.0f,6.0f))')
   })
 })

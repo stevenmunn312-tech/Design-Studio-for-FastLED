@@ -52,6 +52,7 @@ import { audioCapabilitySources, resolveAudioCapabilitySource } from '../state/a
 import { audioSourceSwitchFor, audioSwitchProblems } from '../state/audio/audioSourceSwitch'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { usesNetwork } from '../codegen/peripherals/networkCpp'
+import { findSignalLoops, reachableFromOutputs } from '../codegen/emitOrder'
 import {
   boardHostnameProblem, boardNetworkCredentialsIn, boardNetworkIdentity, networkBoardIn,
 } from '../state/peripherals/boardNetwork'
@@ -125,6 +126,7 @@ import {
   networkUsers,
   powerAmplifierFeedIssues,
   presenceSensorValidationIssues,
+  dimmedPinValidationIssues,
   protectedSwitchValidationIssues,
   pwmStripValidationIssues,
   radioPlayerValidationIssues,
@@ -157,9 +159,11 @@ import {
   adcRailValidationIssues,
   analogSensorRangeIssues,
   findI2cBusErrors,
+  findFixedI2sPinErrors,
   findSpiBusErrors,
   findUnresolvedPartErrors,
   i2cBusValidationIssues,
+  fixedI2sPinValidationIssues,
   spiBusValidationIssues,
   unmeasuredEnvironmentOutputIssues,
   unmeasuredGyroOutputIssues,
@@ -246,6 +250,7 @@ export {
   unmeasuredGyroOutputIssues,
   unmeasuredEnvironmentOutputIssues,
   findI2cBusErrors,
+  findFixedI2sPinErrors,
   findSpiBusErrors,
   unresolvedPartValidationIssues,
   findUnresolvedPartErrors,
@@ -577,6 +582,45 @@ export function findSdVideoErrors(nodes: StudioNode[], edges: StudioEdge[], sele
     errors.push('SD Video plays in a normal sketch, not in a Music Player or show build, which mount the SD card themselves.')
   }
   return errors
+}
+
+/**
+ * Wires that run in a ring: the sketch would read a value before declaring it,
+ * though the preview runs it. Only nodes that are built count, and collected
+ * patterns are walked as their own graphs.
+ */
+export function signalLoopIssues(nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry = {}): GraphDiagnostic[] {
+  const issues: GraphDiagnostic[] = []
+  const visited = new Set<string>()
+  // A Music Player or show build has its own generator for the root graph; only
+  // its collected patterns are ordered here.
+  const rootOrdered = resolveBuildMode(nodes, edges).mode === 'sketch'
+  const visit = (graphNodes: StudioNode[], graphEdges: StudioEdge[], sink: string) => {
+    const flat = expandGroups(graphNodes, graphEdges, groups)
+    const live = reachableFromOutputs(flat.nodes, flat.edges, sink)
+    const ordered = sink === 'GroupOutput' || rootOrdered
+    for (const loop of ordered ? findSignalLoops(live, flat.edges) : []) {
+      const names = loop.map(nodeLabel).join(', ')
+      issues.push({
+        id: `signal-loop-${loop.map((node) => node.id).join('-')}`, severity: 'error', category: 'connection',
+        title: 'Wires form a loop',
+        message: `${names} feed each other in a loop, which the generated sketch cannot order.`,
+        fix: 'Remove one wire in the loop.',
+        nodeIds: loop.map((node) => node.id),
+      })
+    }
+    for (const node of live) {
+      const ids = node.data.nodeType === 'PatternCollection' ? node.data.properties.patternIds : undefined
+      if (!Array.isArray(ids)) continue
+      for (const id of ids) {
+        if (typeof id !== 'string' || visited.has(id) || !groups[id]) continue
+        visited.add(id)
+        visit(groups[id].nodes, groups[id].edges, 'GroupOutput')
+      }
+    }
+  }
+  visit(nodes, edges, 'MatrixOutput')
+  return issues
 }
 
 export function findPixelDataExtenderErrors(nodes: StudioNode[]): string[] {
@@ -952,10 +996,12 @@ export function findDeployBlockingErrors(
   // every other rule: its spec would be a stand-in, so a pin or address error
   // computed from it would blame the wrong thing.
   const unresolved = findUnresolvedPartErrors(nodes, edges)
-  if (unresolved.length > 0) {
-    // Every build reads a GPIO expander, an external ADC and an I2C multiplexer.
-    const live = withoutUnresolved(nodes, edges, { expanderPins: true })
-    return [...unresolved, ...findDeployBlockingErrors(live.nodes, live.edges, selectedFqbn, displayDocuments, groups)]
+  // Some of these (a layout that does not fit, a strap address) hold no node
+  // out, so the graph is only checked again when one was removed.
+  // Every build reads a GPIO expander, an external ADC and an I2C multiplexer.
+  const resolved = unresolved.length > 0 ? withoutUnresolved(nodes, edges, { expanderPins: true }) : null
+  if (resolved && resolved.held.length > 0) {
+    return [...unresolved, ...findDeployBlockingErrors(resolved.nodes, resolved.edges, selectedFqbn, displayDocuments, groups)]
   }
   // Both walks can name the same problem; the display half is the more specific
   // sentence, so it wins and the runtime half is deduped against it (the same
@@ -965,6 +1011,7 @@ export function findDeployBlockingErrors(
     .filter((message) => !displayIssues.errors.includes(message))
 
   return [
+    ...unresolved,
     ...findPinConflicts(nodes, edges, selectedFqbn),
     ...findMatrixLayoutErrors(nodes),
     ...findPixelDataExtenderErrors(nodes),
@@ -984,6 +1031,7 @@ export function findDeployBlockingErrors(
     ...findDfPlayerErrors(nodes),
     ...findProtectedSwitchErrors(nodes, edges, selectedFqbn),
     ...findPwmStripErrors(nodes),
+    ...signalLoopIssues(nodes, edges, groups).map(validationIssueMessage),
     ...findUartErrors(nodes, selectedFqbn),
     ...findBluetoothPlayerErrors(nodes, edges, selectedFqbn),
     ...findRadioPlayerErrors(nodes, edges, selectedFqbn),
@@ -992,6 +1040,7 @@ export function findDeployBlockingErrors(
     ...findWebRemoteErrors(nodes, selectedFqbn),
     ...findI2cBusErrors(nodes),
     ...findSpiBusErrors(nodes, edges),
+    ...findFixedI2sPinErrors(nodes),
     ...findStepValueErrors(nodes),
     ...findAudioChainErrors(nodes),
     ...findPowerAmplifierFeedErrors(nodes, edges),
@@ -1258,6 +1307,8 @@ export function buildGraphDiagnostics(
   diagnostics.push(...presenceSensorValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...dfPlayerValidationIssues(nodes))
   diagnostics.push(...protectedSwitchValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
+  diagnostics.push(...dimmedPinValidationIssues(nodes, edges))
+  diagnostics.push(...signalLoopIssues(nodes, edges, options.groups))
   diagnostics.push(...pwmStripValidationIssues(nodes))
   diagnostics.push(...uartValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...bluetoothPlayerValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
@@ -1271,6 +1322,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))
   diagnostics.push(...spiBusValidationIssues(nodes, edges))
+  diagnostics.push(...fixedI2sPinValidationIssues(nodes))
   diagnostics.push(...unmeasuredEnvironmentOutputIssues(nodes, edges))
   diagnostics.push(...unmeasuredGyroOutputIssues(nodes, edges))
   diagnostics.push(...analogSensorRangeIssues(nodes, options.selectedFqbn ?? ''))

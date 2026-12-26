@@ -36,11 +36,13 @@ import { micPinDefaultsForBoard, micPinIsDefault } from './micPinDefaults'
 import { outputForm } from '../../state/output/ledOutputForm'
 import { KEYPAD_MAX_COL_KEYS, KEYPAD_MAX_ROW_KEYS, keypadColKeys, keypadRowKeys } from '../../state/peripherals/keypad'
 import { profileI2cDefault } from '../boards/boardI2cDefaults'
+import { fixedSpiPins } from '../boards/boardSpiPins'
 import { boardOffersPins } from '../boards/boardPinPolicy'
 import {
   SPI_CHIPSETS,
   stereoVuPinKeys,
   oledTransportForProps,
+  tftTransportForProps,
   segmentControllerForProps,
   transportDisplayPinKeysForProps,
 } from '../../state/nodeLibrary'
@@ -52,6 +54,7 @@ import { integratedPinsFor } from '../boards/integratedBoardHardware'
 import { relayMaxPinKeys, relayPinKeys } from '../../state/peripherals/relayModule'
 import {
   ALL_POWER_SWITCH_CHANNELS, PROTECTED_SWITCH_I2C_PIN_KEYS, PROTECTED_SWITCH_INPUT_PIN_KEYS, powerSwitchPinKeys, protectedSwitchSpec,
+  powerSwitchPwmHz,
 } from '../../state/peripherals/powerSwitch'
 import { lightSensorPinKeys, lightSensorTransport } from '../../state/peripherals/lightSensor'
 import { distanceSensorPinKeys, distanceSensorTransport } from '../../state/peripherals/distanceSensor'
@@ -264,6 +267,14 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
       ...PROTECTED_SWITCH_INPUT_PIN_KEYS.map((key) => ({ key, capability: 'digitalInput' as const })),
       ...PROTECTED_SWITCH_I2C_PIN_KEYS.map((key) => ({ key })),
     ],
+    requestsFor: (properties) => {
+      const dims = powerSwitchPwmHz(properties.partId) !== null
+      return [
+        ...ALL_POWER_SWITCH_CHANNELS.map((channel) => ({ key: channel.pinKey, capability: 'digitalOutput' as const, pwm: dims })),
+        ...PROTECTED_SWITCH_INPUT_PIN_KEYS.map((key) => ({ key, capability: 'digitalInput' as const })),
+        ...PROTECTED_SWITCH_I2C_PIN_KEYS.map((key) => ({ key })),
+      ]
+    },
   },
   TouchButtonInput: {
     keys: ['pin'],
@@ -499,6 +510,11 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
       'd0Pin', 'd1Pin', 'd2Pin', 'd3Pin', 'd4Pin', 'd5Pin', 'd6Pin', 'd7Pin',
     ],
     keysFor: transportDisplayPinKeysForProps,
+    // An SPI panel on a board whose `SPI` cannot be moved goes on the core's pins.
+    fromProfile: (profile, properties) => {
+      const spi = tftTransportForProps(properties) === 'spi' ? fixedSpiPins(profile) : undefined
+      return spi ? { sckPin: spi.sck, mosiPin: spi.mosi, misoPin: spi.miso } : null
+    },
     requests: [
       { key: 'sckPin' }, { key: 'mosiPin' }, { key: 'misoPin', capability: 'digitalInput' },
       { key: 'csPin' }, { key: 'dcPin' }, { key: 'resetPin' }, { key: 'backlightPin' },

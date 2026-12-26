@@ -343,7 +343,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const smooth = p.smooth !== false
     ln(`  { // Fractal (${type})`)
     ln(`    int _it=constrain((int)floorf(${f('iterations', 'iterations', 32)}),${FRACTAL_ITERATIONS_MIN},${FRACTAL_ITERATIONS_MAX});`)
-    ln(`    float _zm=exp2f(constrain(${f('depth', 'depth', 0)},${floatLit(FRACTAL_DEPTH_MIN)},${floatLit(FRACTAL_DEPTH_MAX)})),_sc=${floatLit(FRACTAL_VIEW)}/_zm/(fminf((float)WIDTH,(float)HEIGHT)*0.5f);`)
+    ln(`    float _zm=powf(2.0f,constrain(${f('depth', 'depth', 0)},${floatLit(FRACTAL_DEPTH_MIN)},${floatLit(FRACTAL_DEPTH_MAX)})),_sc=${floatLit(FRACTAL_VIEW)}/_zm/(fminf((float)WIDTH,(float)HEIGHT)*0.5f);`)
     ln(`    float _a=${f('rotation', 'rotation', 0)}*0.017453293f,_co=cosf(_a),_si=sinf(_a);`)
     ln(`    float _cx=${floatLit(ox)}+${f('centerX', 'centerX', 0)},_cy=${floatLit(oy)}+${f('centerY', 'centerY', 0)};`)
     if (type === 'julia') ln(`    float _jr=${f('cRe', 'cRe', -0.8)},_ji=${f('cIm', 'cIm', 0.156)};`)
@@ -367,7 +367,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
       if (type === 'burningShip') ln(`        _zr=fabsf(_zr); _zi=fabsf(_zi);`)
       ln(`        float _t=_zr*_zr-_zi*_zi+_kr; _zi=2.0f*_zr*_zi+_ki; _zr=_t;`)
       ln(`        float _m2=_zr*_zr+_zi*_zi;`)
-      ln(`        if(_m2>${floatLit(FRACTAL_BAILOUT2)}){ float _mu=${smooth ? '_n+1.0f-log2f(log2f(sqrtf(_m2)))' : '(float)_n'}; _val=constrain(_mu/_it,0.0f,1.0f); break; } }`)
+      ln(`        if(_m2>${floatLit(FRACTAL_BAILOUT2)}){ float _mu=${smooth ? `_n+1.0f-logf(logf(sqrtf(_m2))*${floatLit(Math.LOG2E, 6)})*${floatLit(Math.LOG2E, 6)}` : '(float)_n'}; _val=constrain(_mu/_it,0.0f,1.0f); break; } }`)
     }
     ln(`      ${of}[_y*WIDTH+_x]=_val; } }`)
   },

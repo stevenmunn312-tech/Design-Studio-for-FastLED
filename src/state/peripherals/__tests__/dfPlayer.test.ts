@@ -121,7 +121,7 @@ describe('DFPlayer preview and firmware', () => {
     expect(sketch).toContain('_dfSend(_dfSerial_player, 0x01, 0);')
     expect(sketch).toContain('_dfSend(_dfSerial_player, 0x02, 0);')
     expect(sketch).toContain('_dfWantPlay_player ? 0x12 : 0x0E')
-    expect(sketch).toContain('millis() + 100u')
+    expect(sketch).toContain('millis() - _dfSentMs_')
     expect(sketch).toContain('bool n_player_playing = _dfReady_player && digitalRead(27) == LOW;')
   })
 })

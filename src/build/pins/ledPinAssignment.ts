@@ -1,6 +1,9 @@
 import type { StudioNode } from '../../state/graphStore'
 import type { PhysicalBoardProfile } from '../boards/boardProfiles'
 import { collectPinUses } from '../hardwareManifest'
+import { profileI2cDefault } from '../boards/boardI2cDefaults'
+import { fixedSpiPins } from '../boards/boardSpiPins'
+import { sdSpiPinsForBoard } from './sdPinDefaults'
 
 /** Every GPIO the graph already claims, from any node and any pin property. */
 export function claimedPins(nodes: StudioNode[]): Set<number> {
@@ -12,8 +15,9 @@ export function claimedPins(nodes: StudioNode[]): Set<number> {
  *
  * Preference order is the board's own recommendation, then the alternatives it
  * names, then its general-purpose pool — skipping anything the graph already
- * uses, so adding a second strip cannot silently collide with the first. This
- * is what makes more than one LED output safe to add: without it every new
+ * uses, so adding a second strip cannot silently collide with the first. The
+ * default I2C and SPI pins are taken only when nothing else is left, so an
+ * OLED or a card added next still has its bus. This is what makes more than one LED output safe to add: without it every new
  * output would default to the same library pin.
  *
  * Returns null when the board has nothing left, which callers should treat as
@@ -34,6 +38,16 @@ export function nextFreeLedDataPin(
     candidates.push(led.recommendedDefault, ...led.commonAlternatives)
   }
   candidates.push(...(profile?.pinSafety?.safeGeneralPurpose ?? []))
+
+  const i2c = profileI2cDefault(profile)
+  const card = sdSpiPinsForBoard(profile)
+  const spi = fixedSpiPins(profile)
+  const busPins = new Set<number>([
+    ...(i2c ? [i2c.sda.arduinoPin, i2c.scl.arduinoPin] : []),
+    ...(card ? [card.cs, card.sck, card.miso, card.mosi] : []),
+    ...(spi ? [spi.sck, spi.miso, spi.mosi] : []),
+  ])
+  candidates.sort((a, b) => Number(busPins.has(a)) - Number(busPins.has(b)))
 
   for (const pin of candidates) {
     if (!Number.isFinite(pin)) continue
