@@ -710,14 +710,24 @@ export async function copyToSdCard(
 // Each pattern is one shareable JSON file. Every call degrades to null/false
 // when the helper isn't running, so the library falls back to localStorage.
 
+/** A file the helper listed but could not read: locked, damaged or away. Its
+ *  id is given when the helper read the file before. */
+export interface UnreadableSave { file?: string; id?: string }
+
+function unreadableSaves(value: unknown): UnreadableSave[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is UnreadableSave => !!entry && typeof entry === 'object')
+    : []
+}
+
 /** All patterns saved on disk, or `null` if the helper isn't reachable (which
  *  the caller treats as "offline — keep the localStorage copy"). */
-export async function listPatterns(): Promise<SavedPattern[] | null> {
+export async function listPatterns(): Promise<{ patterns: SavedPattern[]; unreadable: UnreadableSave[] } | null> {
   try {
     const res = await helperFetch(`/api/patterns`)
     if (!res.ok) return null
     const data = await res.json()
-    return data.ok ? (data.patterns as SavedPattern[]) : null
+    return data.ok ? { patterns: data.patterns as SavedPattern[], unreadable: unreadableSaves(data.unreadable) } : null
   } catch {
     return null
   }
@@ -765,12 +775,14 @@ export async function revealPatternsFolder(): Promise<boolean> {
 
 /** All saved projects on disk, or `null` if the helper is unreachable. */
 /** The Projects folder's files, unchecked: `sanitizeProject` decides what loads. */
-export async function listProjects(): Promise<unknown[] | null> {
+export async function listProjects(): Promise<{ projects: unknown[]; unreadable: UnreadableSave[] } | null> {
   try {
     const res = await helperFetch(`/api/projects`)
     if (!res.ok) return null
-    const data = await res.json() as { ok?: unknown; projects?: unknown }
-    return data.ok && Array.isArray(data.projects) ? data.projects : null
+    const data = await res.json() as { ok?: unknown; projects?: unknown; unreadable?: unknown }
+    return data.ok && Array.isArray(data.projects)
+      ? { projects: data.projects, unreadable: unreadableSaves(data.unreadable) }
+      : null
   } catch {
     return null
   }

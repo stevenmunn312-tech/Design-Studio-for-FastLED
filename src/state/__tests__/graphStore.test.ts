@@ -5,6 +5,7 @@ import { NODE_LIBRARY } from '../nodeLibrary'
 import { evaluateGraph } from '../graphEvaluator'
 import type { StudioNode, StudioEdge } from '../graphStore'
 import { useUiStore } from '../uiStore'
+import { captureWorkspace } from '../workspacePersistence'
 import { clearPatternContentTrustForTests, reloadKnownContentForTests } from '../patterns/patternTrust'
 import { useNodeDefaults } from '../nodeDefaults'
 import { STARTER_TEMPLATES, buildBoardAwareStarter } from '../patterns/starterTemplates'
@@ -880,6 +881,40 @@ describe('graphStore — grouping', () => {
     expect(saved.subgraph.nodes.some((n) => n.data.nodeType === 'PotInput')).toBe(false)
     expect(saved.subgraph.edges.some((e) => e.id === 'e-pot')).toBe(false)
     expect(saved.subgraph.nodes.some((n) => n.data.nodeType === 'SolidColor')).toBe(true)
+  })
+})
+
+describe('graphStore — a group inside a group in the pattern library', () => {
+  it('carries the inner group into another project', async () => {
+    const { collectionPatternMatchesLibrary, saveGroupToLibrary, usePatternLibrary, withRegisteredGroups } = await import('../patterns/patternLibrary')
+    reset([node('sc', 'SolidColor', { r: 1, g: 2, b: 3 })], [])
+    const inner = useGraphStore.getState().createGroup('Inner', ['sc'])
+    const outer = useGraphStore.getState().createGroup('Outer', [`groupnode-${inner}`])
+    usePatternLibrary.setState({ patterns: [] })
+    saveGroupToLibrary(`groupnode-${outer}`)
+    const saved = usePatternLibrary.getState().patterns.find((p) => p.name === 'Outer')!
+    expect(Object.keys(saved.groups ?? {})).toEqual([inner])
+
+    useGraphStore.getState().loadGraph([], [])
+    useGraphStore.getState().instantiatePattern(withRegisteredGroups(saved), { x: 0, y: 0 })
+    const s = useGraphStore.getState()
+    const placed = s.nodes.find((n) => n.data.nodeType === 'Group')!
+    const outerGraph = s.graphData[String(placed.data.properties.groupId)]
+    const innerNode = outerGraph.nodes.find((n) => n.data.nodeType === 'Group')!
+    const innerId = String(innerNode.data.properties.groupId)
+    expect(s.graphData[innerId].nodes.find((n) => n.data.nodeType === 'SolidColor')?.data.properties).toMatchObject({ r: 1, g: 2, b: 3 })
+    expect(s.graphs[innerId]?.name).toBe('Inner')
+    expect(s.trusted).toBe(true)
+    expect(collectionPatternMatchesLibrary(outerGraph, saved, s.graphData)).toBe(true)
+  })
+
+  it('adds no groups field to a pattern without one', async () => {
+    const { saveGroupToLibrary, usePatternLibrary } = await import('../patterns/patternLibrary')
+    reset([node('sc', 'SolidColor')], [])
+    const gid = useGraphStore.getState().createGroup('Plain', ['sc'])
+    usePatternLibrary.setState({ patterns: [] })
+    saveGroupToLibrary(`groupnode-${gid}`)
+    expect(usePatternLibrary.getState().patterns.find((p) => p.name === 'Plain')).not.toHaveProperty('groups')
   })
 })
 
@@ -2803,6 +2838,59 @@ describe('graphStore — performance control deck', () => {
     useGraphStore.setState((s) => ({ nodes: s.nodes.map((n) => ({ ...n, selected: true })) }))
     useGraphStore.getState().deleteSelection()
     expect(useGraphStore.getState().performanceDeck.pins).toHaveLength(0)
+  })
+
+  const live = (id: string, key: string) =>
+    useGraphStore.getState().nodes.find((n) => n.id === id)!.data.properties[key]
+  /** Let the pause around a panic end, as it does before any real edit. */
+  const settle = async () => { await Promise.resolve(); await Promise.resolve() }
+
+  it('a save during panic keeps the values Restore would put back', () => {
+    useGraphStore.getState().pinProperty('sc', 'r')
+    useGraphStore.getState().panic()
+    const saved = captureWorkspace(useGraphStore.getState())
+    expect(live('out', 'brightness')).toBe(0)
+    expect(saved.nodes.find((n) => n.id === 'out')!.data.properties.brightness).toBe(200)
+    expect(saved.nodes.find((n) => n.id === 'sc')!.data.properties.r).toBe(10)
+    expect(saved).not.toHaveProperty('panicRestoreValues')
+  })
+
+  it('undo and redo across a panic never bring its zeros back', async () => {
+    useGraphStore.getState().panic()
+    await settle()
+    useGraphStore.getState().updateNodeProperty('sc', 'g', 77)
+    vi.advanceTimersByTime(400)
+    useGraphStore.getState().restorePanic()
+    await settle()
+
+    useGraphStore.temporal.getState().undo()
+    expect(live('sc', 'g')).not.toBe(77)
+    expect(live('out', 'brightness')).toBe(200)
+    useGraphStore.temporal.getState().redo()
+    expect(live('sc', 'g')).toBe(77)
+    expect(live('out', 'brightness')).toBe(200)
+  })
+
+  it('undo during panic stays dark, and Restore still works', async () => {
+    useGraphStore.getState().updateNodeProperty('sc', 'g', 77)
+    vi.advanceTimersByTime(400)
+    useGraphStore.getState().panic()
+    await settle()
+    useGraphStore.temporal.getState().undo()
+    expect(live('sc', 'g')).not.toBe(77)
+    expect(useGraphStore.getState().panicActive).toBe(true)
+    expect(live('out', 'brightness')).toBe(0)
+    useGraphStore.getState().restorePanic()
+    expect(live('out', 'brightness')).toBe(200)
+  })
+
+  it('selecting a node during panic is not an undo step', async () => {
+    useGraphStore.getState().panic()
+    await settle()
+    const before = useGraphStore.temporal.getState().pastStates.length
+    useGraphStore.setState((s) => ({ nodes: s.nodes.map((n) => ({ ...n, selected: true })) }))
+    vi.advanceTimersByTime(400)
+    expect(useGraphStore.temporal.getState().pastStates.length).toBe(before)
   })
 
   it('panic zeros pinned numeric/boolean properties plus MatrixOutput.brightness, restorePanic reverses it, both excluded from undo', () => {

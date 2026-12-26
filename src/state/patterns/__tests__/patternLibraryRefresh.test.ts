@@ -23,7 +23,7 @@ describe('pattern library refresh from disk', () => {
 
   it('keeps a pattern saved while the disk snapshot was in flight', async () => {
     const backend = await import('../../../utils/backendClient')
-    let deliverSnapshot: (patterns: never[]) => void = () => {}
+    let deliverSnapshot: (listing: { patterns: never[]; unreadable: never[] }) => void = () => {}
     vi.mocked(backend.listPatterns).mockImplementation(() => new Promise((resolve) => {
       deliverSnapshot = resolve
     }))
@@ -46,12 +46,29 @@ describe('pattern library refresh from disk', () => {
     // already left the sync journal by the time the merge runs.
     await flush()
     expect(backend.savePatternToDisk).toHaveBeenCalledTimes(1)
-    deliverSnapshot([])
+    deliverSnapshot({ patterns: [], unreadable: [] })
     await refresh
 
     const names = usePatternLibrary.getState().patterns
       .filter((pattern) => !pattern.bundled)
       .map((pattern) => pattern.name)
     expect(names).toEqual(['Saved mid-refresh'])
+  })
+
+  it.each([
+    ['a known id', { file: 'Kept.json', id: 'pat-kept' }, true],
+    ['an unknown id', { file: 'Kept.json' }, true],
+    ['no unreadable file', null, false],
+  ])('keeps a pattern whose file could not be read: %s', async (_label, unread, kept) => {
+    const backend = await import('../../../utils/backendClient')
+    vi.mocked(backend.listPatterns).mockResolvedValue({ patterns: [], unreadable: unread ? [unread] : [] })
+    await import('../../graphStore')
+    const { usePatternLibrary } = await import('../patternLibrary')
+    usePatternLibrary.setState({ patterns: [{
+      id: 'pat-kept', name: 'Kept', createdAt: 1, inputs: [], outputs: [], subgraph: { nodes: [], edges: [] },
+    }] })
+
+    await usePatternLibrary.getState().refreshFromDisk()
+    expect(usePatternLibrary.getState().patterns.some((pattern) => pattern.id === 'pat-kept')).toBe(kept)
   })
 })

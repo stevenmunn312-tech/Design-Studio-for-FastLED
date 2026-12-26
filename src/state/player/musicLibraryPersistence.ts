@@ -50,6 +50,8 @@ let restoreHandler: (entries: PersistedMusicEntry[]) => void | Promise<void> = (
 let pendingRestore: Promise<void> = Promise.resolve()
 let requestedRestore = 0
 let completedRestore = 0
+/** The library a restore under way is putting back, as its project saved it. */
+let restoringEntries: PersistedMusicEntry[] | null = null
 
 export function registerMusicLibraryPersistence(
   capture: () => PersistedMusicEntry[],
@@ -67,8 +69,12 @@ export function registerMusicLibraryPersistence(
  * confirmed stored; until then the save still carries them. A hand-edited show
  * stays in the save, as the user's own work. The shape is unchanged: an older
  * app reads the missing analysis as a song to analyse again.
+ *
+ * While a restore runs the live library is empty, so a save then keeps the
+ * entries being restored: an empty list would lose the project's tracks.
  */
 export function captureMusicLibrary(): PersistedMusicEntry[] {
+  if (restoringEntries) return structuredClone(restoringEntries)
   return captureHandler().map((entry) => {
     const copy = structuredClone(entry)
     if (!entry.analysis) return copy
@@ -87,11 +93,15 @@ export function captureMusicLibrary(): PersistedMusicEntry[] {
 export function restoreMusicLibrary(entries: PersistedMusicEntry[] | undefined): void {
   const restore = ++requestedRestore
   const copies = Array.isArray(entries) ? structuredClone(entries) : []
+  restoringEntries = structuredClone(copies)
   pendingRestore = Promise.resolve(
     copies.some(analysedElsewhere)
       ? withStoredAnalyses(copies).then((hydrated) => restoreHandler(hydrated))
       : restoreHandler(copies),
-  ).then(() => { completedRestore = Math.max(completedRestore, restore) })
+  ).then(() => {
+    completedRestore = Math.max(completedRestore, restore)
+    if (restore === requestedRestore) restoringEntries = null
+  })
 }
 
 /** Resolves when the most recently requested project library has finished

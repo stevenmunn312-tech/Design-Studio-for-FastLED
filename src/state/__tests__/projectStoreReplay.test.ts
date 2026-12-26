@@ -25,6 +25,11 @@ function project(patternCount: number, updatedAt: number): SavedProject {
   }
 }
 
+const listing = (projects: unknown[], unreadable: { file?: string; id?: string }[] = []) => ({ projects, unreadable })
+
+const LIST_KEY = 'design-studio-for-fastled.projects.v1'
+const HINT_KEY = 'design-studio-for-fastled.current-project.v1'
+
 describe('project pending-save replay', () => {
   beforeAll(async () => { await import('../projectStore') }, 60_000)
   beforeEach(() => {
@@ -43,7 +48,7 @@ describe('project pending-save replay', () => {
       pendingUpserts: [local.id], pendingDeletes: [],
     }))
     const backend = await import('../../utils/backendClient')
-    vi.mocked(backend.listProjects).mockResolvedValue([disk])
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([disk]))
     vi.mocked(backend.saveProjectToDisk).mockResolvedValue(true)
     const { useProjectStore } = await import('../projectStore')
     await useProjectStore.getState().refreshFromDisk()
@@ -58,12 +63,12 @@ describe('project pending-save replay', () => {
     const good = project(1, 50)
     const unplaced: Record<string, unknown> = { ...good.workspace.nodes[0] }
     delete unplaced.position
-    vi.mocked(backend.listProjects).mockResolvedValue([
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([
       { ...good, workspace: { ...good.workspace, nodes: [unplaced] } },
       { id: 'no-workspace', name: 'Broken', createdAt: 1, updatedAt: 1 },
       { name: 'No id', createdAt: 1, updatedAt: 1, workspace: { nodes: [], edges: [] } },
       'not a project',
-    ])
+    ]))
     const { useProjectStore } = await import('../projectStore')
     await useProjectStore.getState().refreshFromDisk()
 
@@ -121,7 +126,7 @@ describe('project pending-save replay', () => {
   // was reaching the Projects folder.
   it('does not warn that browser storage is full while the helper keeps the files', async () => {
     const backend = await import('../../utils/backendClient')
-    vi.mocked(backend.listProjects).mockResolvedValue([])
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([]))
     vi.mocked(backend.saveProjectToDisk).mockResolvedValue(true)
     const { useProjectStore } = await import('../projectStore')
     const { useUiStore } = await import('../uiStore')
@@ -180,7 +185,7 @@ describe('project pending-save replay', () => {
     vi.resetModules()
     vi.clearAllMocks()
     const reloaded = await import('../../utils/backendClient')
-    vi.mocked(reloaded.listProjects).mockResolvedValue([sent])
+    vi.mocked(reloaded.listProjects).mockResolvedValue(listing([sent]))
     vi.mocked(reloaded.saveProjectToDisk).mockResolvedValue(true)
     const { useProjectStore } = await import('../projectStore')
     expect(await useProjectStore.getState().refreshFromDisk()).toEqual([])
@@ -203,5 +208,75 @@ describe('project pending-save replay', () => {
     expect(projects.find((entry) => entry.id === disk.id)?.workspace).toEqual(disk.workspace)
     expect(projects.map((entry) => entry.name)).toContain('Collection (browser copy)')
     expect(vi.mocked(backend.saveProjectToDisk).mock.calls.map(([saved]) => saved.id)).not.toContain(disk.id)
+  })
+
+  const named = (id: string, updatedAt: number): SavedProject => {
+    const base = project(1, updatedAt)
+    return { ...base, id, name: id, diskBase: updatedAt,
+      workspace: { ...base.workspace, nodes: [{ ...base.workspace.nodes[0], id: `node-${id}` }] } }
+  }
+
+  /** A tab with A on its canvas and B beside it, both on disk. */
+  async function openWithTwo() {
+    localStorage.setItem(LIST_KEY, JSON.stringify({ currentProjectId: 'A', projects: [named('A', 100), named('B', 90)], recentProjectIds: [] }))
+    localStorage.setItem(HINT_KEY, '"A"')
+    const backend = await import('../../utils/backendClient')
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([named('A', 100), named('B', 90)]))
+    vi.mocked(backend.saveProjectToDisk).mockResolvedValue(true)
+    const { useProjectStore } = await import('../projectStore')
+    await useProjectStore.getState().refreshFromDisk({ startup: true })
+    return { backend, store: useProjectStore }
+  }
+
+  // Bug hunt 2026-12-26: the Projects popup refreshes the list, and took the
+  // open project from a hint every tab shares.
+  it('stays on the project this canvas shows when another tab opened a different one', async () => {
+    const { backend, store } = await openWithTwo()
+    localStorage.setItem(HINT_KEY, '"B"')
+    await store.getState().refreshFromDisk()
+    expect(store.getState().currentProjectId).toBe('A')
+
+    store.getState().saveCurrentWorkspace(project(5, 1).workspace)
+    expect(vi.mocked(backend.saveProjectToDisk).mock.calls.map(([saved]) => saved.id)).toEqual(['A'])
+    expect(store.getState().projects.find((entry) => entry.id === 'B')?.workspace).toEqual(named('B', 90).workspace)
+  })
+
+  it('keeps the open project when its file is gone, and still drops others', async () => {
+    const { backend, store } = await openWithTwo()
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([named('B', 90)]))
+    await store.getState().refreshFromDisk()
+    expect(store.getState().currentProjectId).toBe('A')
+    expect(store.getState().projects.map((entry) => entry.id).sort()).toEqual(['A', 'B'])
+
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([named('A', 100)]))
+    await store.getState().refreshFromDisk()
+    expect(store.getState().projects.map((entry) => entry.id)).toEqual(['A'])
+  })
+
+  it('opens the hinted project at startup', async () => {
+    const { store } = await openWithTwo()
+    localStorage.setItem(HINT_KEY, '"B"')
+    await store.getState().refreshFromDisk({ startup: true })
+    expect(store.getState().currentProjectId).toBe('B')
+  })
+
+  it.each([
+    ['a known id', { file: 'B.fastled-project.json', id: 'B' }],
+    ['an unknown id', { file: 'B.fastled-project.json' }],
+  ])('keeps the browser copy of a project whose file could not be read, with %s', async (_label, unread) => {
+    const { backend, store } = await openWithTwo()
+    const { useUiStore } = await import('../uiStore')
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([named('A', 100)], [unread]))
+    await store.getState().refreshFromDisk()
+    expect(store.getState().projects.find((entry) => entry.id === 'B')?.workspace).toEqual(named('B', 90).workspace)
+    expect(backend.saveProjectToDisk).not.toHaveBeenCalled()
+    expect(useUiStore.getState().statusText).toMatch(/could not be read/)
+  })
+
+  it('takes the newer of two files that hold one project', async () => {
+    const { backend, store } = await openWithTwo()
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([named('A', 100), named('B', 300), named('B', 90)]))
+    await store.getState().refreshFromDisk()
+    expect(store.getState().projects.find((entry) => entry.id === 'B')?.updatedAt).toBe(300)
   })
 })

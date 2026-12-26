@@ -98,8 +98,10 @@ interface ProjectState {
   /** Record the board and port one Board node (`boardId`) uploads to. The
    *  primary's is keyed by `PRIMARY_UPLOAD_TARGET_KEY` whatever its node id. */
   setProjectUploadTarget: (boardId: string, uploadTarget: ProjectUploadTarget, id?: string) => void
-  /** Resolves to the names of browser copies kept beside a newer disk save. */
-  refreshFromDisk: () => Promise<string[]>
+  /** Resolves to the names of browser copies kept beside a newer disk save.
+   *  `startup` is the refresh before any project is on the canvas: only then
+   *  may it choose which project is open. */
+  refreshFromDisk: (options?: { startup?: boolean }) => Promise<string[]>
 }
 
 const KEY = 'design-studio-for-fastled.projects.v1'
@@ -600,20 +602,27 @@ function buildState(
  *  offline for every save) are the exception: dropping those would silently
  *  destroy work that only ever existed locally. `pendingDeletes` suppresses a
  *  disk entry whose deletion request has not gone through yet, so a slow retry
- *  never resurrects a removed project. */
+ *  never resurrects a removed project. `keepIds` are projects whose absence
+ *  is no deletion (the one on the canvas, a file that could not be read): the
+ *  browser's copy stays in the list, and is written only when next saved. */
 export function reconcileProjectsFromDisk(
   diskProjects: SavedProject[],
   stateProjects: SavedProject[],
   pendingUpserts: Iterable<string> = [],
   pendingDeletes: Iterable<string> = [],
+  keepIds: Iterable<string> = [],
 ): { projects: SavedProject[]; projectsToSave: SavedProject[]; keptCopies: SavedProject[] } {
   const upsertIds = new Set(pendingUpserts)
   const deletedIds = new Set(pendingDeletes)
+  const keptIds = new Set(keepIds)
   const merged = new Map<string, SavedProject>()
   const projectsToSave: SavedProject[] = []
   const keptCopies: SavedProject[] = []
   for (const project of diskProjects) {
     if (deletedIds.has(project.id)) continue
+    // Two files of one project: a save made while the first was unreadable
+    // went beside it. The newer is the project.
+    if ((merged.get(project.id)?.updatedAt ?? -Infinity) > project.updatedAt) continue
     // A copy taken from disk descends from exactly this version.
     merged.set(project.id, { ...forDisk(project), diskBase: project.updatedAt })
   }
@@ -625,6 +634,8 @@ export function reconcileProjectsFromDisk(
       if (upsertIds.has(project.id)) {
         merged.set(project.id, project)
         projectsToSave.push(project)
+      } else if (keptIds.has(project.id)) {
+        merged.set(project.id, project)
       }
       continue
     }
@@ -1226,23 +1237,32 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (updated) queueProjectUpsert(updated)
   },
 
-  refreshFromDisk: async () => {
+  refreshFromDisk: async (options) => {
     if (!DISK_SYNC) return []
     const listed = await listProjects()
     helperHoldsProjects = !!listed
     if (!listed) return []  // helper offline — keep the localStorage copy as-is
     // A file a newer version wrote is left out, as if absent: loading it
     // would drop what this version does not know (saveFormat.ts).
-    const { readable, newer } = readableSaves(listed)
+    const { readable, newer } = readableSaves(listed.projects)
     // The helper's listing is file contents, not something this app wrote
     // just now: give it the same shape check as an opened file. An entry with
     // no id or no workspace is left on disk and out of the list.
+    const unreadable = [...listed.unreadable]
     const disk = readable.flatMap((entry) => {
       const id = (entry as Partial<SavedProject> | null)?.id
       if (typeof id !== 'string' || !id.trim()) return []
       const sanitized = sanitizeProject(entry, 'Untitled Project')
+      if (!sanitized) unreadable.push({ id })
       return sanitized ? [sanitized.project] : []
     })
+    if (unreadable.length > 0) {
+      const one = unreadable.length === 1
+      useUiStore.getState().setStatus(
+        `${unreadable.length} project file${one ? '' : 's'} in the Projects folder could not be read. This browser keeps its own copy of ${one ? 'that project' : 'those projects'}, if it has one.`,
+        'error',
+      )
+    }
     if (newer > 0) {
       useUiStore.getState().setStatus(
         `${newer} project${newer === 1 ? ' was' : 's were'} saved by a newer Design Studio and ${newer === 1 ? 'is' : 'are'} not shown. Update Design Studio to open ${newer === 1 ? 'it' : 'them'}.`,
@@ -1304,8 +1324,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       state.projects,
       journal.pendingUpserts,
       [...deleteIds, ...journal.pendingDeletes],
+      [
+        // A file that could not be read is not a deleted one. With its id
+        // unknown it may be any project missing from the listing.
+        ...(unreadable.some((entry) => !entry.id) ? state.projects.map((project) => project.id) : []),
+        ...unreadable.flatMap((entry) => entry.id ?? []),
+        ...(options?.startup ? [] : [state.currentProjectId]),
+      ],
     )
-    const preferredProjectId = loadCurrentProjectHint() ?? state.currentProjectId
+    // The stored hint is shared by every tab, so it says which project to open
+    // and never which one this canvas already shows: changing that here would
+    // send the next save of this graph into another project.
+    const preferredProjectId = (options?.startup ? loadCurrentProjectHint() : null) ?? state.currentProjectId
     const currentProjectId = projects.some((project) => project.id === preferredProjectId)
       ? preferredProjectId
       : (projects[0]?.id ?? '')

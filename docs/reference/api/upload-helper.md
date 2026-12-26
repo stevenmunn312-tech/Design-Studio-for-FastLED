@@ -137,7 +137,11 @@ shared emission, parser and log-view rules.
   for `files[i]`; target, port and optional board settings are also in `meta`.
   The legacy `provisioner` form field is accepted but ignored. The response is
   a text log stream covering the player build/flash and SD transfer.
-- `GET /api/projects` answers with each project file's bytes unchanged. The
+- `GET /api/projects` answers with each project file's bytes unchanged. It and
+  `GET /api/patterns` name every file they could not read in `unreadable`
+  (`[{file, id?}]`, the id when the helper read that file before) and answer 503
+  when the folder cannot be listed. The browser takes a project missing from the
+  listing as deleted, so these must never look like an empty folder. The
   native dialog routes answer 409 `{ok: false, busy: true, error}` while
   another dialog is open.
 - Project and pattern persistence, native dialogs, serial monitoring and Art-Net

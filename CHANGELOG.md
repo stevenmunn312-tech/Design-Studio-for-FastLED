@@ -25,6 +25,19 @@ share link, migrating it where a shape has changed.
 - The Standard LED preview no longer washes out to white where a broad area is
   bright, such as a pale sky. Glow from neighbouring LEDs now levels off, so
   colours, shading and the gaps between LEDs stay visible.
+- Opening the Projects window can no longer switch this tab to the project
+  another tab has open, or away from one whose file was removed, and then save
+  over the wrong project.
+- A project or pattern file that is locked, damaged or on a drive that is away is
+  no longer taken for a deleted one. The browser keeps its copy and says the file
+  could not be read.
+- Saving during PANIC keeps your brightness and pinned controls, not the blackout's
+  zeros, and Undo no longer brings those zeros back.
+- A group that holds another group keeps the inner one in the Pattern Library, so
+  it works in every project. Save such a pattern again to repair an older copy.
+- Leaving a project before its music has loaded no longer saves an empty track list.
+- Save Project File As no longer replaces another project when the name was typed
+  without its file ending; it uses the next free name.
 
 ## [1.2.0] - 2026-12-17
 

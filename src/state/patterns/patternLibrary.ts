@@ -62,9 +62,8 @@ export interface SavedPattern {
   /** Curated release example: visible in the library but never disk-synced or edited. */
   bundled?: boolean
   /** Subgraphs of the Group nodes nested inside `subgraph`, keyed by the group
-   *  id those nodes reference. Only present on a pattern that arrived from
-   *  elsewhere: a pattern made here resolves its nested groups through the
-   *  workspace's own `graphData`. `withRegisteredGroups` installs them (under
+   *  id those nodes reference, since another project has none of them.
+   *  Absent when there are none. `withRegisteredGroups` installs them (under
    *  fresh ids when the originals are taken) before a drop. */
   groups?: GroupRegistry
   /** Set on a pattern that came in through a file, pasted JSON or a share link. */
@@ -445,7 +444,7 @@ export const usePatternLibrary = create<LibraryState>((set, get) => ({
     if (!listed) return  // helper offline — keep the localStorage copy as-is
     // A file a newer version wrote is left out, as if absent: loading it
     // would drop what this version does not know (saveFormat.ts).
-    const { readable: listedReadable, newer } = readableSaves(listed)
+    const { readable: listedReadable, newer } = readableSaves(listed.patterns)
     // A file the library cannot read is left on disk and out of the list.
     const readable = listedReadable.filter(isSavedPatternEntry)
     if (newer > 0) {
@@ -484,10 +483,20 @@ export const usePatternLibrary = create<LibraryState>((set, get) => ({
     const savedDuringRefresh = local
       .filter((pattern) => !knownIds.has(pattern.id) && !nextDisk.some((entry) => entry.id === pattern.id))
       .map((pattern) => pattern.id)
+    // A file that could not be read is not a deleted one. With its id unknown
+    // it may be any pattern missing from the listing.
+    const listedIds = new Set(listedReadable.map((entry) => entry?.id))
+    const unreadableIds = [
+      ...listedReadable.flatMap((entry) => (isSavedPatternEntry(entry) ? [] : (entry as Partial<SavedPattern> | null)?.id ?? [])),
+      ...(listed.unreadable.some((entry) => !entry.id)
+        ? local.map((pattern) => pattern.id).filter((id) => !listedIds.has(id))
+        : []),
+      ...listed.unreadable.flatMap((entry) => entry.id ?? []),
+    ].filter((id) => !nextDisk.some((entry) => entry.id === id))
     const patterns = reconcilePatternsFromDisk(
       nextDisk,
       local,
-      [...journal.pendingUpserts, ...savedDuringRefresh],
+      [...journal.pendingUpserts, ...savedDuringRefresh, ...unreadableIds],
       journal.pendingDeletes,
     )
     persist(patterns)
@@ -530,13 +539,18 @@ export function saveGroupToLibrary(
   const sub = groupId ? s.graphData[groupId] : undefined
   if (!node || !sub) return null
   const name = String(node.data.label ?? 'Pattern')
+  const subgraph = stripUnsharablePartsFromSubgraph(sub)
+  const nested = Object.entries(reachableGroupRegistry(subgraph.nodes, s.graphData))
   const replaced = options?.replaceByName
     && usePatternLibrary.getState().patterns.some((pattern) => normalizedPatternName(pattern.name) === normalizedPatternName(name))
   usePatternLibrary.getState().savePattern({
     name,
     inputs: (node.data.inputs as Port[] | undefined) ?? [],
     outputs: (node.data.outputs as Port[] | undefined) ?? [],
-    subgraph: stripUnsharablePartsFromSubgraph(sub),
+    subgraph,
+    ...(nested.length ? {
+      groups: Object.fromEntries(nested.map(([id, content]) => [id, stripUnsharablePartsFromSubgraph(content)])),
+    } : {}),
     bestOn: options?.bestOn?.length ? patternFormTags(options.bestOn) : undefined,
   }, options)
   return { name, replaced: !!replaced }

@@ -155,7 +155,7 @@ export interface GraphState {
   panicActive: boolean
   /** Values captured immediately before the last panic, so `restorePanic`
    *  can put them back. Null when no panic is in effect. */
-  panicRestoreValues: { nodeId: string; propertyKey: string; value: unknown }[] | null
+  panicRestoreValues: { graphId: string; nodeId: string; propertyKey: string; value: unknown }[] | null
   /** Counts `loadGraph` calls, session-only like `panicActive`. A board that
    *  differs after a load is the loaded project's own board, not a board
    *  change, so the retarget that follows board changes reads this to leave

@@ -53,6 +53,7 @@ import {
   deriveControlShape,
 } from './player/performanceDeck'
 import { restoreMusicLibrary } from './player/musicLibraryPersistence'
+import { withPanicRestored } from './panicValues'
 import { captureWorkspace, type PersistedWorkspace } from './workspacePersistence'
 import {
   isPlacedWidget,
@@ -260,7 +261,7 @@ function stashActiveHistory(graphId: string): void {
 function restoreStashedHistory(graphId: string): void {
   const stacks = stashedHistory.get(graphId)
   stashedHistory.delete(graphId)
-  const { nodes, edges, graphData, displayDocuments, activeGraphId } = useGraphStore.getState()
+  const { nodes, edges, graphData, displayDocuments, activeGraphId } = withPanicRestored(useGraphStore.getState())
   const scope = { nodes, edges, graphData, activeGraphId }
   const currentRoot = { nodes: rootGraphNodes(scope), edges: rootGraphEdges(scope) }
   const rebase = (snapshots: Partial<HistorySlice>[]) => snapshots.map((snapshot) => {
@@ -314,7 +315,7 @@ function stashActiveDisplayHistory(displayId: string): void {
 function restoreStashedDisplayHistory(displayId: string): void {
   const stacks = stashedDisplayHistory.get(displayId)
   stashedDisplayHistory.delete(displayId)
-  const { nodes, edges, graphData, displayDocuments } = useGraphStore.getState()
+  const { nodes, edges, graphData, displayDocuments } = withPanicRestored(useGraphStore.getState())
   const rebase = (snapshots: Partial<HistorySlice>[]) => snapshots.map((snapshot) => {
     if (snapshot.musicLibrary !== undefined) return snapshot
     const target = snapshot.displayDocuments?.[displayId]
@@ -429,6 +430,44 @@ function scheduleOrphanGraphPrune(): void {
 let flushHistoryDebounce = (): void => {}
 
 let applyingHistory = false
+
+/** PANIC: every pinned number or switch and the master brightness go to zero,
+ *  and the values they had are held for Restore. */
+function blackedOut(s: GraphState): Partial<GraphState> {
+  const restore: NonNullable<GraphState['panicRestoreValues']> = []
+  const reachable = deckNodes(s)
+  const open = new Set(s.nodes)
+  const targets = new Map<string, Set<string>>() // nodeId -> propertyKeys to zero
+  const addTarget = (nodeId: string, propertyKey: string) => {
+    if (!targets.has(nodeId)) targets.set(nodeId, new Set())
+    targets.get(nodeId)!.add(propertyKey)
+  }
+  for (const pin of s.performanceDeck.pins) {
+    const value = reachable.find((n) => n.id === pin.nodeId)?.data.properties[pin.propertyKey]
+    if (typeof value === 'number' || typeof value === 'boolean') addTarget(pin.nodeId, pin.propertyKey)
+  }
+  // Master brightness always goes dark on panic, whether or not the
+  // user pinned it — otherwise "blackout" could do nothing visible.
+  // The Board is hardware, so it is read from the root graph even
+  // while a group is open on the canvas.
+  const hardware = rootGraphNodes(s)
+  const controller = hardware.find((n) => n.data.nodeType === 'Board')
+    ?? hardware.find((n) => n.data.nodeType === 'MatrixOutput')
+  if (controller) addTarget(controller.id, 'brightness')
+
+  const edited = editDeckNodes(s, (nodes) => nodes.map((n) => {
+    const keys = targets.get(n.id)
+    if (!keys) return n
+    const graphId = open.has(n) ? s.activeGraphId : ROOT_GRAPH_ID
+    const properties = { ...n.data.properties }
+    for (const key of keys) {
+      restore.push({ graphId, nodeId: n.id, propertyKey: key, value: properties[key] })
+      properties[key] = typeof properties[key] === 'boolean' ? false : 0
+    }
+    return { ...n, data: { ...n.data, properties } }
+  }))
+  return { ...edited, panicActive: true, panicRestoreValues: restore }
+}
 
 function debounceHandleSet<Fn extends (pastState: never, replace: never, currentState: never, deltaState?: never) => void>(
   fn: Fn,
@@ -770,46 +809,7 @@ export const useGraphStore = create<GraphState>()(
       panic: () => {
         const temporalApi = useGraphStore.temporal.getState()
         temporalApi.pause()
-        set((s) => {
-          if (s.panicActive) return s
-          const restore: { nodeId: string; propertyKey: string; value: unknown }[] = []
-          const targets = new Map<string, Set<string>>() // nodeId -> propertyKeys to zero
-          const addTarget = (nodeId: string, propertyKey: string) => {
-            if (!targets.has(nodeId)) targets.set(nodeId, new Set())
-            targets.get(nodeId)!.add(propertyKey)
-          }
-          const reachable = deckNodes(s)
-          for (const pin of s.performanceDeck.pins) {
-            const node = reachable.find((n) => n.id === pin.nodeId)
-            if (!node) continue
-            const value = node.data.properties[pin.propertyKey]
-            if (typeof value !== 'number' && typeof value !== 'boolean') continue
-            addTarget(pin.nodeId, pin.propertyKey)
-          }
-          // Master brightness always goes dark on panic, whether or not the
-          // user pinned it — otherwise "blackout" could do nothing visible.
-          // The Board is hardware, so it is read from the root graph even
-          // while a group is open on the canvas.
-          const hardware = rootGraphNodes(s)
-          const controller = hardware.find((n) => n.data.nodeType === 'Board')
-            ?? hardware.find((n) => n.data.nodeType === 'MatrixOutput')
-          if (controller) addTarget(controller.id, 'brightness')
-
-          for (const [nodeId, keys] of targets) {
-            const node = reachable.find((n) => n.id === nodeId)
-            if (!node) continue
-            for (const key of keys) restore.push({ nodeId, propertyKey: key, value: node.data.properties[key] })
-          }
-
-          const edited = editDeckNodes(s, (nodes) => nodes.map((n) => {
-            const keys = targets.get(n.id)
-            if (!keys) return n
-            const properties = { ...n.data.properties }
-            for (const key of keys) properties[key] = typeof properties[key] === 'boolean' ? false : 0
-            return { ...n, data: { ...n.data, properties } }
-          }))
-          return { ...edited, panicActive: true, panicRestoreValues: restore }
-        })
+        set((s) => s.panicActive ? s : blackedOut(s))
         queueMicrotask(() => temporalApi.resume())
       },
 
@@ -818,19 +818,8 @@ export const useGraphStore = create<GraphState>()(
         temporalApi.pause()
         set((s) => {
           if (!s.panicActive || !s.panicRestoreValues) return s
-          const byNode = new Map<string, { propertyKey: string; value: unknown }[]>()
-          for (const entry of s.panicRestoreValues) {
-            if (!byNode.has(entry.nodeId)) byNode.set(entry.nodeId, [])
-            byNode.get(entry.nodeId)!.push(entry)
-          }
-          const edited = editDeckNodes(s, (nodes) => nodes.map((n) => {
-            const entries = byNode.get(n.id)
-            if (!entries) return n
-            const properties = { ...n.data.properties }
-            for (const e of entries) properties[e.propertyKey] = e.value
-            return { ...n, data: { ...n.data, properties } }
-          }))
-          return { ...edited, panicActive: false, panicRestoreValues: null }
+          const { nodes, graphData } = withPanicRestored(s)
+          return { nodes, graphData, panicActive: false, panicRestoreValues: null }
         })
         queueMicrotask(() => temporalApi.resume())
       },
@@ -2555,17 +2544,21 @@ export const useGraphStore = create<GraphState>()(
     {
       limit: 100,
       // Track graph content — the active graph plus every stored one — and not
-      // UI selection state
-      partialize: (s): HistorySlice => ({
-        nodes: s.nodes,
-        edges: s.edges,
-        graphData: s.graphData,
-        displayDocuments: s.displayDocuments,
-        trusted: s.trusted,
-        // Pins, scenes and bindings name nodes: deleting a node drops its
-        // pins, so undoing the delete has to bring them back with it.
-        performanceDeck: s.performanceDeck,
-      }),
+      // selection. Nor PANIC's zeros: a step holds the values Restore would
+      // put back, and `applyHistory` blacks the graph out again.
+      partialize: (state): HistorySlice => {
+        const s = withPanicRestored(state)
+        return {
+          nodes: s.nodes,
+          edges: s.edges,
+          graphData: s.graphData,
+          displayDocuments: s.displayDocuments,
+          trusted: s.trusted,
+          // Pins, scenes and bindings name nodes: deleting a node drops its
+          // pins, so undoing the delete has to bring them back with it.
+          performanceDeck: s.performanceDeck,
+        }
+      },
       // Treat states as equal (don't snapshot) while any node is mid-drag —
       // but remember the state from just before the drag started, since the
       // eventual post-drag push needs it (see preDragHistoryState above).
@@ -2645,6 +2638,12 @@ function applyHistory(direction: 'undo' | 'redo', steps = 1): void {
       else rawRedo()
     } finally {
       applyingHistory = false
+    }
+    if (useGraphStore.getState().panicActive) {
+      const { isTracking, pause, resume } = useGraphStore.temporal.getState()
+      pause()
+      useGraphStore.setState(blackedOut)
+      if (isTracking) resume()
     }
     if (inverse) {
       restoreMusicLibrary(target.musicLibrary)

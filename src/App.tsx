@@ -296,7 +296,7 @@ export default function App() {
           // Reconcile with the Projects folder first, as a normal boot does:
           // skipped, the list (and the new project's free name) is this
           // browser's copy only, and the next refresh could drop or rename.
-          await useProjectStore.getState().refreshFromDisk()
+          await useProjectStore.getState().refreshFromDisk({ startup: true })
           if (cancelled) return
           const projectStore = useProjectStore.getState()
           projectStore.createProject(
@@ -327,7 +327,7 @@ export default function App() {
           )
         }
       }
-      const keptCopies = await useProjectStore.getState().refreshFromDisk()
+      const keptCopies = await useProjectStore.getState().refreshFromDisk({ startup: true })
       if (cancelled) return
       if (keptCopies.length > 0) {
         useUiStore.getState().setStatus(

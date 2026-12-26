@@ -138,3 +138,52 @@ def test_a_deleted_file_leaves_the_index(tmp_path, monkeypatch):
     storage.delete_project("rig")
     assert _listing()["projects"] == []
     assert not [path for path in storage._project_index if path.parent == tmp_path / "Projects"]
+
+
+def test_a_file_that_cannot_be_read_is_named_not_reported_as_absent(tmp_path, monkeypatch):
+    folder = tmp_path / "Projects"
+    monkeypatch.setattr(storage, "_PROJECTS_DIR", folder)
+    assert storage.save_project(project("good", 100))["ok"]
+    assert storage.save_project(project("locked", 100))["ok"]
+    (folder / "damaged.json").write_text('{"id": "damaged", "na', encoding="utf-8")
+    (folder / "settings.json").write_text('{"theme": "dark"}', encoding="utf-8")
+    _listing()
+
+    real = Path.read_bytes
+
+    def read_bytes(self):
+        if self.name.startswith("locked"):
+            raise PermissionError(13, "in use")
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    listing = _listing()
+    assert [entry["id"] for entry in listing["projects"]] == ["good"]
+    # The locked file was read before, so its id is known; JSON that is no
+    # project says nothing about one.
+    assert listing["unreadable"] == [
+        {"file": "damaged.json"},
+        {"file": "locked.fastled-project.json", "id": "locked"},
+    ]
+
+
+def test_a_folder_that_cannot_be_listed_is_an_error_not_an_empty_library(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "_PROJECTS_DIR", tmp_path / "Projects")
+    monkeypatch.setattr(storage, "_PATTERNS_DIR", tmp_path / "Patterns")
+
+    def away(_path):
+        raise PermissionError(13, "network path is away")
+
+    monkeypatch.setattr(storage.os, "listdir", away)
+    for response in (storage.list_projects(), storage.list_patterns()):
+        assert response.status_code == 503
+        assert json.loads(response.body)["ok"] is False
+
+
+def test_an_unreadable_pattern_file_is_named(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "_PATTERNS_DIR", tmp_path / "Patterns")
+    (tmp_path / "Patterns").mkdir()
+    (tmp_path / "Patterns" / "broken.json").write_text("{", encoding="utf-8")
+    listing = storage.list_patterns()
+    assert listing["patterns"] == []
+    assert listing["unreadable"] == [{"file": "broken.json"}]

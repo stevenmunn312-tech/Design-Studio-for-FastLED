@@ -357,6 +357,10 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   fires on each note-on. A held key repeats only a pin nudge. While Panic is
   on, pins, nudges, the morph and scene recalls hold still; only Panic itself
   answers (`performanceDeckActions.ts`).
+- Panic writes its zeros into the graph's own properties and holds the real values in
+  `panicRestoreValues`. Anything that stores the graph reads it through
+  `withPanicRestored` (`src/state/panicValues.ts`), as `captureWorkspace` and undo history
+  do, or the blackout becomes the project's own values.
 
 ## Shows, collections and transitions
 

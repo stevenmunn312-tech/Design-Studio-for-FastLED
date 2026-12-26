@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  captureMusicLibrary,
   isMusicLibraryRestoring,
   pickUnusedMusicFiles,
   UNUSED_MUSIC_GRACE_MS,
@@ -42,6 +43,28 @@ describe('music library restoration barrier', () => {
     releases.get('second')?.()
     await settled
     expect(isMusicLibraryRestoring()).toBe(false)
+  })
+
+  // Bug hunt 2026-12-26: leaving a project before its tracks had loaded saved
+  // the emptied library over its track list.
+  it('saves the entries being restored, not the emptied library', async () => {
+    let live: PersistedMusicEntry[] = [entry('previous')]
+    let release: () => void = () => {}
+    registerMusicLibraryPersistence(
+      () => live,
+      (entries) => new Promise<void>((resolve) => {
+        live = []
+        release = () => { live = entries; resolve() }
+      }),
+    )
+    const saved = [{ ...entry('first'), status: 'error' as const, error: 'kept' }, entry('second')]
+    restoreMusicLibrary(saved)
+    expect(captureMusicLibrary()).toEqual(saved)
+
+    release()
+    await waitForMusicLibraryRestore()
+    live = [entry('added')]
+    expect(captureMusicLibrary()).toEqual([entry('added')])
   })
 })
 

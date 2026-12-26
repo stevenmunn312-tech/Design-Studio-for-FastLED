@@ -1,4 +1,5 @@
 import type { StudioNode, StudioEdge, WorkspaceExtras } from './graphStore'
+import type { GraphState } from './graphStoreTypes'
 import type { PerformanceDeckConfig } from './player/performanceDeck'
 import type { BuildProfile } from '../build/buildProfile'
 import { captureMusicLibrary } from './player/musicLibraryPersistence'
@@ -7,6 +8,7 @@ import type { DisplayDocumentRegistry } from './displays/displayDocument'
 import type { SavedParts } from '../build/parts/savedParts'
 import { collectSavedParts } from '../build/parts/signedParts'
 import { stripRuntimeFields } from './runtimeFields'
+import { withPanicRestored } from './panicValues'
 
 /** The full workspace shape that needs to persist across autosave, project
  *  switches, JSON export/import, and rolling recovery snapshots. */
@@ -75,8 +77,11 @@ export function ownedWorkspace(workspace: PersistedWorkspace): PersistedWorkspac
 }
 
 export function captureWorkspace(
-  state: Pick<PersistedWorkspace, 'nodes' | 'edges' | 'graphData' | 'graphs' | 'activeGraphId' | 'buildProfile' | 'trusted' | 'performanceDeck' | 'displayDocuments'>
+  live: Pick<PersistedWorkspace, 'nodes' | 'edges' | 'graphData' | 'graphs' | 'activeGraphId' | 'buildProfile' | 'trusted' | 'performanceDeck' | 'displayDocuments'>
+    & Partial<Pick<GraphState, 'panicRestoreValues'>>
 ): PersistedWorkspace {
+  // PANIC lasts only for the session; a save keeps the values it holds back.
+  const state = withPanicRestored(live)
   const allNodes = [...state.nodes, ...Object.values(state.graphData ?? {}).flatMap((graph) => graph.nodes)]
   const copy = cloneWorkspace({
     nodes: state.nodes,

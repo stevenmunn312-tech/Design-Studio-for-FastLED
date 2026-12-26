@@ -384,9 +384,25 @@ def _iter_pattern_files():
 
 def _iter_project_files():
     try:
-        return sorted(_projects_dir().glob("*.json"))
-    except Exception:
+        return _json_files(_projects_dir())
+    except OSError:
         return []
+
+
+def _json_files(folder: Path) -> list[Path]:
+    """The folder's JSON files. Raises OSError when it cannot be listed, which
+    `Path.glob` hides: a folder that is away must not read as an empty one."""
+    return sorted(folder / name for name in os.listdir(folder) if name.endswith(".json"))
+
+
+def _unreadable_entry(path: Path, file_id: object) -> dict:
+    """One file a listing could not read, with its id when that is known. The
+    browser keeps its copy of these instead of taking them as deleted."""
+    return {"file": path.name, **({"id": file_id} if isinstance(file_id, str) and file_id else {})}
+
+
+def _folder_unreadable(error: OSError) -> JSONResponse:
+    return JSONResponse({"ok": False, "error": str(error)}, status_code=503)
 
 
 def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> None:
@@ -450,6 +466,32 @@ def _ensure_project_file_path(path: Path) -> Path:
     if text.lower().endswith(".json"):
         text = text[:-5]
     return Path(f"{text}{_PROJECT_FILE_SUFFIX}")
+
+
+def _path_to_save_as(chosen: Path, project_id: str) -> Path:
+    """The file Save As writes for the path a dialog returned.
+
+    The dialog asks before replacing the file it returned. Once the suffix is
+    added that can be a different file, one nobody agreed to replace: another
+    project there is left alone and the next free name is used.
+    """
+    path = _ensure_project_file_path(chosen)
+    if path == chosen:
+        return path
+    base = path.name[:-len(_PROJECT_FILE_SUFFIX)]
+    number = 2
+    while path.exists() and not _holds_project(path, project_id):
+        path = path.with_name(f"{base} {number}{_PROJECT_FILE_SUFFIX}")
+        number += 1
+    return path
+
+
+def _holds_project(path: Path, project_id: str) -> bool:
+    try:
+        data, _plain = _parse_project_bytes(path.read_bytes())
+    except OSError:
+        return False
+    return isinstance(data, dict) and data.get("id") == project_id
 
 
 # A dialog nobody answers (left open, or lost behind other windows) is closed
@@ -679,16 +721,23 @@ def _dialog_busy() -> JSONResponse:
 def list_patterns():
     """Every saved pattern on disk, newest first. `[]` when the folder is empty."""
     with _pattern_file_lock:
+        try:
+            files = _json_files(_patterns_dir())
+        except OSError as error:
+            return _folder_unreadable(error)
         out = []
-        for f in _iter_pattern_files():
+        unreadable = []
+        for f in files:
             try:
                 data = json.loads(f.read_text(encoding="utf-8"))
-                if isinstance(data, dict) and data.get("id") and data.get("name"):
-                    out.append(data)
             except Exception:
-                continue  # skip an unreadable/hand-broken file rather than 500
+                # Skip an unreadable/hand-broken file rather than 500, but say so.
+                unreadable.append(_unreadable_entry(f, None))
+                continue
+            if isinstance(data, dict) and data.get("id") and data.get("name"):
+                out.append(data)
         out.sort(key=lambda p: _timestamp(p.get("createdAt")), reverse=True)
-        return {"ok": True, "dir": str(_PATTERNS_DIR), "patterns": out}
+        return {"ok": True, "dir": str(_PATTERNS_DIR), "patterns": out, "unreadable": unreadable}
 
 
 @router.post("/api/patterns")
@@ -863,32 +912,47 @@ def list_projects():
     is read and hashed but never parsed or re-encoded. Only a file this helper
     did not write is parsed, to clear its `trusted` flag. A file holding NaN
     or Infinity is left out: the browser could not read the whole listing.
+
+    A file left out because it could not be read (locked, damaged, NaN) is
+    named in `unreadable`, and a folder that cannot be listed answers 503:
+    the browser drops its copy of a project it believes was deleted. A JSON
+    object with no id is no project and is passed over.
     """
     with _project_file_lock:
         written_here = _projects_written_here()
-        files = _iter_project_files()
+        try:
+            files = _json_files(_projects_dir())
+        except OSError as error:
+            return _folder_unreadable(error)
         present = set(files)
         for gone in [path for path in _project_index if path not in present]:
             del _project_index[gone]
-        entries: list[tuple[_ProjectHeader, bytes]] = []
+        unreadable: list[dict] = []
+        entries: list[tuple[Path, _ProjectHeader, bytes]] = []
         for f in files:
+            header = _project_index.get(f)
+            known_id = header.project_id if header is not None else None
             try:
                 key = _stat_key(f)
                 raw = f.read_bytes()
             except OSError:
+                unreadable.append(_unreadable_entry(f, known_id))
                 continue
             digest = hashlib.sha256(raw).hexdigest()
-            header = _project_index.get(f)
             if header is None or header.digest != digest:
                 header = _header_from_bytes(raw, key, digest)
             elif header.stat_key != key:
                 header = replace(header, stat_key=key)
             _project_index[f] = header
             if header.listable and header.plain_json:
-                entries.append((header, raw))
-        entries.sort(key=lambda entry: entry[0].sort_key, reverse=True)
+                entries.append((f, header, raw))
+            elif not header.is_object:
+                unreadable.append(_unreadable_entry(f, known_id))
+            elif header.project_id:
+                unreadable.append(_unreadable_entry(f, header.project_id))
+        entries.sort(key=lambda entry: entry[1].sort_key, reverse=True)
         parts: list[bytes] = []
-        for header, raw in entries:
+        for f, header, raw in entries:
             # A file this helper did not write cannot vouch for itself.
             if written_here.get(header.project_id) == header.digest:
                 parts.append(raw)
@@ -898,9 +962,11 @@ def list_projects():
             try:
                 parts.append(json.dumps(data, allow_nan=False).encode("utf-8"))
             except ValueError:
-                continue  # a number too large for a float reads as Infinity
+                # A number too large for a float reads as Infinity.
+                unreadable.append(_unreadable_entry(f, header.project_id))
         body = b"".join([
             b'{"ok":true,"dir":', json.dumps(str(_PROJECTS_DIR)).encode("utf-8"),
+            b',"unreadable":', json.dumps(unreadable).encode("utf-8"),
             b',"projects":[', b",".join(parts), b"]}",
         ])
         return Response(content=body, media_type="application/json")
@@ -1010,7 +1076,7 @@ def save_project_dialog(project: dict = Body(...)):
         _dialog_guard.release()
     if not path:
         return {"ok": False, "canceled": True}
-    path = _ensure_project_file_path(path)
+    path = _path_to_save_as(path, pid)
 
     saved_project = {
         **project,

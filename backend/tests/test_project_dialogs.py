@@ -1,6 +1,7 @@
 """Native project dialogs: owned on Windows, AppleScript on macOS, bounded
 in time, and one at a time so a dialog lost behind the browser cannot wedge
 every later Open or Save As."""
+import json
 import subprocess
 import threading
 from types import SimpleNamespace
@@ -113,3 +114,23 @@ def test_a_second_dialog_request_is_refused_while_one_is_open(tmp_path, monkeypa
     assert first == [{"ok": False, "canceled": True}]
     # Once the first is answered, the next request opens normally.
     assert storage.save_project_dialog(_project())["ok"] is True
+
+
+def test_save_as_never_replaces_a_project_the_dialog_did_not_ask_about(tmp_path, monkeypatch):
+    # The macOS panel returns the name as typed, without the suffix, so its
+    # own overwrite question was about a file that does not exist.
+    monkeypatch.setattr(storage, "_PROJECTS_DIR", tmp_path)
+    taken = tmp_path / "Rig 2.fastled-project.json"
+    taken.write_text(json.dumps({**_project(), "id": "other"}), encoding="utf-8")
+    before = taken.read_bytes()
+    monkeypatch.setattr(storage, "_show_project_save_dialog", lambda initial_file: tmp_path / "Rig 2")
+
+    saved = storage.save_project_dialog(_project())
+    assert taken.read_bytes() == before
+    assert saved["path"] == str(tmp_path / "Rig 2 2.fastled-project.json")
+    assert saved["project"]["name"] == "Rig 2 2"
+
+    # The name with its suffix is the one the dialog did ask about.
+    monkeypatch.setattr(storage, "_show_project_save_dialog", lambda initial_file: taken)
+    assert storage.save_project_dialog(_project())["path"] == str(taken)
+    assert json.loads(taken.read_text(encoding="utf-8"))["id"] == "p-1"

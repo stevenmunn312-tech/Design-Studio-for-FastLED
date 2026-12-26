@@ -145,6 +145,26 @@ def test_save_dialog_writes_where_it_was_told(client):
     assert saved.exists()
 
 
+def test_a_name_typed_without_its_suffix_never_replaces_another_project(client):
+    # The panel returns the name as typed, so it never asks about the project
+    # file that the suffix would lead to.
+    taken = storage._projects_dir() / f"Rig 2{storage._PROJECT_FILE_SUFFIX}"
+    taken.write_text(json.dumps({**_project("Rig 2"), "id": "other"}), encoding="utf-8")
+    before = taken.read_bytes()
+    thread, box = _in_background(lambda: client.post(
+        "/api/projects/dialog/save", json=_project(), headers={"Origin": "http://localhost:8008"}))
+    try:
+        _wait_for_dialog("save-without-suffix-dialog")
+        _keys('keystroke "a" using {command down}', "delay 0.5", 'keystroke "Rig 2"',
+              "delay 0.5", "key code 36")
+    finally:
+        response = _finish(thread, box)
+    body = response.json()
+    assert body["ok"] is True, body
+    assert taken.read_bytes() == before
+    assert Path(body["path"]).name == f"Rig 2 2{storage._PROJECT_FILE_SUFFIX}"
+
+
 def test_escape_cancels_the_dialog(client):
     thread, box = _in_background(lambda: client.post(
         "/api/projects/dialog/open", headers={"Origin": "http://localhost:8008"}))
