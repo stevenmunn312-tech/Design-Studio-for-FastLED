@@ -119,7 +119,7 @@ describe('Diagnostic run', () => {
 
   it('uploads without caching, listens at the probe baud, and reads its lines through the serial router', async () => {
     seed([node('board-root', 'Board'), pot, debug], [wire('pot', 'dbg')])
-    const runUpload = vi.fn(async () => { useUploadStore.setState({ status: { phase: 'success', message: 'Done' } } as never) })
+    const runUpload = vi.fn(async () => { useUploadStore.setState({ status: { phase: 'success', message: 'Done' } } as never); return true })
     const startSerial = vi.fn(async () => { useUploadStore.setState({ serialConnected: true }) })
     useUploadStore.setState({ runUpload, startSerial } as never)
     await useDebugRunStore.getState().start('dbg')
@@ -138,7 +138,7 @@ describe('Diagnostic run', () => {
     seed([node('board-root', 'Board'), pot, debug], [wire('pot', 'dbg')])
     const startSerial = vi.fn()
     useUploadStore.setState({
-      runUpload: vi.fn(async () => { useUploadStore.setState({ status: { phase: 'error', message: 'Failed' } } as never) }),
+      runUpload: vi.fn(async () => { useUploadStore.setState({ status: { phase: 'error', message: 'Failed' } } as never); return false }),
       startSerial,
     } as never)
     await useDebugRunStore.getState().start('dbg')

@@ -1004,7 +1004,7 @@ function NodeGraphCanvasInner() {
       if (e.key.toLowerCase() !== 'k' || (!e.ctrlKey && !e.metaKey) || e.altKey) return
       const el = e.target as HTMLElement | null
       const isTyping = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
-      if (isTyping) return
+      if (isTyping || hasOpenEscapeLayer()) return
       e.preventDefault()
       const { viewCenter } = useUiStore.getState()
       const screen = flowToScreenPosition(viewCenter)

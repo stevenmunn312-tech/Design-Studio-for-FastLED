@@ -105,6 +105,19 @@ export function readySongCount(entries: MusicEntry[]): number {
 
 const safeTitle = (s: string) => s.replace(/[^a-zA-Z0-9_\- ]/g, '_')
 
+/** One card file name per song. Titles that differ only in characters a file
+ *  name cannot hold, or in case, which FAT ignores, still get their own. */
+function songFileNames(titles: readonly string[]): string[] {
+  const used = new Set<string>()
+  return titles.map((title) => {
+    const base = safeTitle(title)
+    let name = base
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}`
+    used.add(name.toLowerCase())
+    return name
+  })
+}
+
 /**
  * Generate the player sketch for a given pattern set.
  *
@@ -410,7 +423,8 @@ export function buildShowPayload(
   // sketch scans /music and takes whatever sorts first, which on a card
   // carrying files from an earlier session is somebody else's song — and its
   // show, so the result looks like broken sync rather than the wrong file.
-  const tracks = genericPlayer ? [] : done.map((entry) => safeTitle(entry.show!.songTitle))
+  const fileNames = songFileNames(done.map((entry) => entry.show!.songTitle))
+  const tracks = genericPlayer ? [] : fileNames
   const player = buildShowPlayer(nodes, edges, groups, {
     patternSet: genericPlayer ? playerPatternSet : done[0].show!.patternSet,
     // Decoded PCM is primary; retain the analysed envelope as a fallback when
@@ -435,8 +449,8 @@ export function buildShowPayload(
   // A Bluetooth player's music is on the phone and a radio's on the air:
   // flash them, and write no card.
   const streamed = genericPlayer && !!build.engine && musicPlayerSource(build.engine) !== 'SD Card'
-  for (const e of streamed ? [] : done) {
-    const title = safeTitle(e.show!.songTitle)
+  for (const [index, e] of streamed ? [] : done.entries()) {
+    const title = fileNames[index]
     files.push({ path: `/music/${title}.mp3`, data: e.file })
     // A music player never opens a show file.
     if (!genericPlayer) {

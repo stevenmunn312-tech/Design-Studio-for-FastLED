@@ -28,6 +28,7 @@ import { clearLibraryHash, importLibraryBundle, libraryImportStatus, readLibrary
 import { workspaceLoadStatus } from './utils/workspacePayload'
 import { loadAllSnapshots, pushSnapshot } from './state/snapshotHistory'
 import { hasOpenEscapeLayer } from './hooks/useEscapeLayer'
+import { reloadPage } from './utils/reloadPage'
 import { blankWorkspace, captureWorkspace, hasAuthoredWorkspaceContent } from './state/workspacePersistence'
 import { nextDefaultProjectName } from './utils/projectFileIO'
 import { landOnStartingWorkspace, openEmbedStarter, openShowcaseShow, settleShowcaseProject } from './utils/startFlow'
@@ -207,6 +208,17 @@ export default function App() {
   // Probe the upload helper on mount and keep probing while the app runs, so a
   // helper that stops or comes back is noticed without a reload.
   useEffect(() => watchHelper(), [])
+
+  // A share link is read as the app starts. One pasted into the address bar of
+  // an open tab only changes the hash, so start again: the open project is
+  // saved as the page goes, and the link gets the same import and trust steps.
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash.startsWith('#share=')) reloadPage()
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
 
   // Apply theme and accessibility attributes to the root element.
   useEffect(() => {
@@ -770,17 +782,21 @@ export default function App() {
       if (!mod || editsText) return
       // A popup, menu or dialog is in front: its keys are its own, and the
       // graph behind it is not what the person is looking at.
-      if (hasOpenEscapeLayer() && e.key !== 's') return
+      // Shift and Caps Lock make the letter a capital; Shift is read by itself.
+      const key = e.key.toLowerCase()
+      if (hasOpenEscapeLayer() && key !== 's') return
+      // With Shift only redo is ours: Ctrl+Shift+C is the browser's.
+      if (e.shiftKey && key !== 'z') return
 
-      if (e.key === 'z' && !e.shiftKey) {
+      if (key === 'z' && !e.shiftKey) {
         e.preventDefault()
         useGraphStore.temporal.getState().undo()
       }
-      if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) {
+      if (key === 'y' || (key === 'z' && e.shiftKey)) {
         e.preventDefault()
         useGraphStore.temporal.getState().redo()
       }
-      if (e.key === 's') {
+      if (key === 's') {
         e.preventDefault()
         // Until the bootstrap has installed the saved project, the graph store
         // holds its module defaults: saving now would replace the project with
@@ -807,11 +823,11 @@ export default function App() {
       // The Build Diagram and other workspaces cover the canvas; Ctrl+A, C, D
       // and V there must not act on nodes nobody can see.
       if (useUiStore.getState().workspaceMode !== 'graph') return
-      if (e.key === 'a') {
+      if (key === 'a') {
         e.preventDefault()
         useGraphStore.getState().selectAllNodes()
       }
-      if (e.key === 'c') {
+      if (key === 'c') {
         const store = useGraphStore.getState()
         const selectedCount = store.nodes.filter((n) => n.selected).length
         if (selectedCount > 1) {
@@ -822,7 +838,7 @@ export default function App() {
           setStatus('Node copied', 'info')
         }
       }
-      if (e.key === 'd') {
+      if (key === 'd') {
         e.preventDefault()
         const store = useGraphStore.getState()
         const selectedCount = store.nodes.filter((n) => n.selected).length
@@ -835,7 +851,7 @@ export default function App() {
           store.duplicateNode(store.selectedNodeId)
         }
       }
-      if (e.key === 'v') {
+      if (key === 'v') {
         const { clipboard, pasteNode } = useGraphStore.getState()
         const { viewCenter } = useUiStore.getState()
         if (clipboard) {

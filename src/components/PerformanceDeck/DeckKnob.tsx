@@ -9,6 +9,8 @@ interface DeckKnobProps {
   onLearnMidi: () => void
   onUnpin: () => void
   learning: boolean
+  /** PANIC holds every value until Restore. */
+  disabled: boolean
 }
 
 /** A single pinned control, rendered large for at-arm's-length live use.
@@ -16,7 +18,7 @@ interface DeckKnobProps {
  *  the node's own inline slider); toggle/select pins get a big button /
  *  dropdown respectively. Arrow-key nudge works via the native input's own
  *  step behavior once focused. */
-export default function DeckKnob({ pin, value, onChange, onLearnMidi, onUnpin, learning }: DeckKnobProps) {
+export default function DeckKnob({ pin, value, onChange, onLearnMidi, onUnpin, learning, disabled }: DeckKnobProps) {
   const min = pin.min ?? 0
   const max = pin.max ?? 1
   const step = pin.step ?? (max - min > 10 ? 1 : 0.01)
@@ -34,6 +36,7 @@ export default function DeckKnob({ pin, value, onChange, onLearnMidi, onUnpin, l
         <button
           type="button"
           className={`${styles.knobToggle} ${value ? styles.knobToggleOn : ''}`}
+          disabled={disabled}
           onClick={() => onChange(!value)}
           aria-pressed={Boolean(value)}
         >
@@ -42,6 +45,7 @@ export default function DeckKnob({ pin, value, onChange, onLearnMidi, onUnpin, l
       ) : pin.kind === 'select' && pin.options ? (
         <select
           className={`nodrag ${styles.knobSelect}`}
+          disabled={disabled}
           value={String(value ?? pin.options[0])}
           onChange={(e) => onChange(e.target.value)}
         >
@@ -60,6 +64,7 @@ export default function DeckKnob({ pin, value, onChange, onLearnMidi, onUnpin, l
           step={step}
           scale={pinRangeScale(pin)}
           value={typeof value === 'number' ? value : min}
+          disabled={disabled}
           onChange={onChange}
           ariaLabel={pin.label}
         />

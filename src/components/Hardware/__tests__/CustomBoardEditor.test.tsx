@@ -46,6 +46,7 @@ describe('CustomBoardEditor', () => {
     role('Left header row 1', 'gpio')
     fireEvent.change(screen.getByLabelText('Left header row 1 printed label'), { target: { value: 'D4' } })
     fireEvent.change(screen.getByLabelText('Right pins'), { target: { value: '1' } })
+    fireEvent.blur(screen.getByLabelText('Right pins'))
     role('Right header row 1', 'ground')
     // The live preview is the shared schematic, with the alias beside the number.
     expect(container.querySelector('[data-slot-id] text')?.textContent).toMatch(/^D4 \/ GPIO\d+$/)

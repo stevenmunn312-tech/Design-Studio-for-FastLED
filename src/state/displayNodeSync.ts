@@ -326,6 +326,18 @@ export function freshDocumentId(
   return `${panelId}-${suffix}`
 }
 
+/** Copied Touch nodes point at the copy of their panel when it came along. */
+export function withCopiedPanels(nodes: StudioNode[], idMap: ReadonlyMap<string, string>): StudioNode[] {
+  return nodes.map((node) => {
+    const panelId = node.data.nodeType === 'TouchInput'
+      ? idMap.get(String(node.data.properties.panelId ?? ''))
+      : undefined
+    return panelId
+      ? { ...node, data: { ...node.data, properties: { ...node.data.properties, panelId } } }
+      : node
+  })
+}
+
 export function duplicateNodeDocument(
   node: StudioNode,
   newId: string,
@@ -340,13 +352,17 @@ export function duplicateNodeDocument(
   const document = source ? { ...structuredClone(source), displayId: newId } : undefined
   const ports = document ? displayDocumentPorts(document) : { inputs: [], outputs: [] }
   const library = LIBRARY_DEF.get('TransportDisplay')
+  // With no design to copy, the panel has none: an id naming no document
+  // would stop a design being started on it.
+  const properties = { ...node.data.properties, displayId: newId }
+  if (!document) Reflect.deleteProperty(properties, 'displayId')
   return {
     node: {
       ...node,
       id: newId,
       data: {
         ...node.data,
-        properties: { ...node.data.properties, displayId: newId },
+        properties,
         inputs: [...(library?.inputs ?? []), ...ports.inputs],
         outputs: [...(library?.outputs ?? [])],
       },

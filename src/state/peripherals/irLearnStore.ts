@@ -78,12 +78,12 @@ export const useIrLearnStore = create<IrLearnState>((set, get) => ({
     }
     set({ session: { ...session, preparing: true, error: null } })
     const upload = useUploadStore.getState()
-    await upload.runUpload(sketch, undefined, { cache: false, reuseCompiled: session.compiled })
+    const flashed = await upload.runUpload(sketch, undefined, { cache: false, reuseCompiled: session.compiled })
     const current = get().session
     // Closed while the flash was in flight. Upload releases its own port;
     // serial was not opened, so leave a monitor the user already had alone.
     if (!current || current.nodeId !== session.nodeId) return
-    if (['error', 'cancelled'].includes(useUploadStore.getState().status.phase)) {
+    if (!flashed) {
       const compiled = current.compiled || /\[compiled\] firmware ready/.test(useUploadStore.getState().log)
       set({ session: { ...current, compiled, preparing: false, error: 'The learning sketch did not upload. The Output console has the build log.' } })
       return

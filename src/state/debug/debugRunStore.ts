@@ -99,11 +99,11 @@ export const useDebugRunStore = create<DebugRunState>((set, get) => ({
       set({ run: { debugNodeId, probeKind: probe.kind, phase: 'failed', fields: null, lines: 0, error: 'Nothing to run.' } })
       return
     }
-    await useUploadStore.getState().runUpload(source, undefined, { cache: false })
+    const flashed = await useUploadStore.getState().runUpload(source, undefined, { cache: false })
     const current = get().run
     // Stopped or replaced while the flash was in flight.
     if (!current || current.debugNodeId !== debugNodeId || current.phase !== 'uploading') return
-    if (['error', 'cancelled'].includes(useUploadStore.getState().status.phase)) {
+    if (!flashed) {
       set({ run: { ...current, phase: 'failed', error: 'The diagnostic did not upload. The Output console has the build log.' } })
       return
     }

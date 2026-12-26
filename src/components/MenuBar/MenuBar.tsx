@@ -11,7 +11,7 @@ import { usePerformanceDeckSession } from '../../state/player/performanceDeckSes
 import { useAudioStore } from '../../state/audio/audioStore'
 import { graphAudioCapabilityKind, graphAudioCapabilitySource, graphPreviewsComputerInput } from '../../state/audio/audioCapabilities'
 import { useShowPlayback } from '../../state/player/showPlayback'
-import { useProjectStore } from '../../state/projectStore'
+import { useProjectStore, type SavedProject } from '../../state/projectStore'
 import { PRIMARY_UPLOAD_TARGET_KEY } from '../../state/uploadTargets'
 import { boardByFqbn, useUploadStore } from '../../state/upload/uploadStore'
 import {
@@ -574,6 +574,17 @@ export default function MenuBar() {
     // The copy gets its own board link; the open session adopts it only once
     // the copy exists, so a cancelled dialog leaves the original's link alone.
     const fresh = withFreshBoardLink(workspace)
+    // Another project may be opened while the dialog waits. The copy is then
+    // only added: made current, it would be autosaved with that project's graph.
+    const { workspaceLoadCount } = useGraphStore.getState()
+    const { currentProjectId } = useProjectStore.getState()
+    const addCopy = (copy: SavedProject) => {
+      const stillOpen = useGraphStore.getState().workspaceLoadCount === workspaceLoadCount
+        && useProjectStore.getState().currentProjectId === currentProjectId
+      const project = useProjectStore.getState().upsertProject(copy, { makeCurrent: stillOpen })
+      if (stillOpen) adoptLink()
+      return project
+    }
     const adoptLink = () => {
       if (!fresh) return
       useBoardLinkKeyStore.getState().createKey(fresh.linkId)
@@ -597,10 +608,9 @@ export default function MenuBar() {
           useUploadStore.getState().helper?.ok ? 'dialog-first' : 'native-first',
         )
         if (!saved) throw new Error('No save dialog available')
-        const project = useProjectStore.getState().upsertProject(saved)
+        const project = addCopy(saved)
         // Saving a draft under a name is saving it: the copy replaces it.
         if (currentProject) useProjectStore.getState().discardDraft(currentProject.id)
-        adoptLink()
         setStatus(`Saved as "${project.name}"`, 'success')
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return
@@ -611,8 +621,7 @@ export default function MenuBar() {
         a.download = suggestProjectFileName(draft.name)
         a.click()
         URL.revokeObjectURL(url)
-        const project = useProjectStore.getState().upsertProject(draft)
-        adoptLink()
+        const project = addCopy(draft)
         setStatus(`Downloaded "${project.name}" to the browser's download location`, 'info')
       }
     })()

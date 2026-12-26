@@ -122,6 +122,7 @@ export default function PerformanceDeck() {
                 max={100}
                 step={1}
                 value={masterPercent}
+                disabled={panicActive}
                 ariaLabel="Master brightness"
                 onChange={(value) => updateNodeProperty(controller.id, 'brightness', masterBrightnessLevel(value))}
               />
@@ -151,6 +152,7 @@ export default function PerformanceDeck() {
               <DeckKnob
                 key={pin.id}
                 pin={pin}
+                disabled={panicActive}
                 value={node.data.properties[pin.propertyKey]}
                 onChange={(value) => updateNodeProperty(pin.nodeId, pin.propertyKey, value)}
                 onLearnMidi={() => startMidiLearn({ kind: 'pin', pinId: pin.id })}
@@ -173,7 +175,7 @@ export default function PerformanceDeck() {
             />
             <button
               type="button"
-              disabled={deck.pins.length === 0 || !sceneName.trim()}
+              disabled={panicActive || deck.pins.length === 0 || !sceneName.trim()}
               onClick={() => { saveScene(sceneName); setSceneName('') }}
             >
               Save current as scene
@@ -184,8 +186,8 @@ export default function PerformanceDeck() {
               <li key={scene.id} className={styles.sceneRow}>
                 <span>{scene.name}</span>
                 <div className={styles.sceneActions}>
-                  <button type="button" onClick={() => recallScene(scene.id)}>Recall</button>
-                  <button type="button" onClick={() => updateScene(scene.id)}>Update</button>
+                  <button type="button" disabled={panicActive} onClick={() => recallScene(scene.id)}>Recall</button>
+                  <button type="button" disabled={panicActive} onClick={() => updateScene(scene.id)}>Update</button>
                   <button
                     type="button"
                     onClick={() => startKeyLearn({ type: 'recallScene', sceneId: scene.id })}
@@ -220,7 +222,7 @@ export default function PerformanceDeck() {
               max={1}
               step={0.01}
               value={morphProgress}
-              disabled={!morphSceneA || !morphSceneB}
+              disabled={panicActive || !morphSceneA || !morphSceneB}
               ariaLabel="Scene morph"
               onChange={setMorphProgress}
             />

@@ -6,6 +6,7 @@ import { useGraphStore } from '../state/graphStore'
 import type { StudioNode } from '../state/graphStore'
 import { useUiStore } from '../state/uiStore'
 import { waitForMusicLibraryRestore } from '../state/player/musicLibraryPersistence'
+import { reloadPage } from '../utils/reloadPage'
 import App from '../App'
 
 // The bootstrap under test lives in App's effects; the workspaces, panels and
@@ -23,6 +24,7 @@ vi.mock('../components/Layout/WorkspaceTabs', blank)
 vi.mock('../components/DisplayEditor/LiveTouchScreen', blank)
 vi.mock('../components/FirstProject/FirstProjectGuide', blank)
 vi.mock('../components/Layout/PanelResizeHandle', () => ({ PanelResizeHandle: () => null }))
+vi.mock('../utils/reloadPage', () => ({ reloadPage: vi.fn() }))
 vi.mock('../state/player/musicLibraryPersistence', async (importOriginal) => ({
   ...await importOriginal<typeof import('../state/player/musicLibraryPersistence')>(),
   waitForMusicLibraryRestore: vi.fn(async () => {}),
@@ -78,6 +80,34 @@ describe('App project persistence', () => {
     expect(useUiStore.getState().stageMode).toBe(true)
     fireEvent.keyDown(window, { key: 'F10' })
     expect(useUiStore.getState().stageMode).toBe(false)
+  })
+
+  it('takes Ctrl shortcuts as capitals, as Shift and Caps Lock send them', async () => {
+    useProjectStore.getState().createProject('Mine', { nodes: [node('mine')], edges: [] })
+    render(<App />)
+    await waitFor(() => expect(authoredIds(useGraphStore.getState().nodes)).toEqual(['mine']))
+    const undo = vi.fn()
+    const redo = vi.fn()
+    const history = useGraphStore.temporal.getState()
+    useGraphStore.temporal.setState({ undo, redo })
+    try {
+      fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true })
+      expect([undo.mock.calls.length, redo.mock.calls.length]).toEqual([0, 1])
+      fireEvent.keyDown(window, { key: 'Z', ctrlKey: true })
+      expect(undo).toHaveBeenCalledTimes(1)
+    } finally {
+      useGraphStore.temporal.setState({ undo: history.undo, redo: history.redo })
+    }
+  })
+
+  it('starts again for a share link pasted into the open tab', async () => {
+    render(<App />)
+    window.location.hash = '#elsewhere'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(reloadPage).not.toHaveBeenCalled()
+    window.location.hash = '#share=abc'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(reloadPage).toHaveBeenCalled()
   })
 
   it('opens a share link into a new project and leaves the open project untouched', async () => {

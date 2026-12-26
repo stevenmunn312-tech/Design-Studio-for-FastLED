@@ -1036,6 +1036,7 @@ export default function ShowLaneEditor({
                     max={durationMs / 1000}
                     step={0.01}
                     value={single.t / 1000}
+                    commitWhenDone
                     onCommit={(seconds) => commit(ordered.map((item, index) => (
                       index === selected[0] ? { ...item, t: Math.round(seconds * 1000) } : item
                     )))}

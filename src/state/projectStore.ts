@@ -81,7 +81,7 @@ interface ProjectState {
       replaces?: string
     },
   ) => SavedProject
-  upsertProject: (project: SavedProject) => SavedProject
+  upsertProject: (project: SavedProject, options?: { makeCurrent?: boolean }) => SavedProject
   /**
    * Add a project opened from a file and make it current. A file whose id
    * this browser already holds opens as a copy beside it, never over it.
@@ -1109,7 +1109,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     })
   },
 
-  upsertProject: (project) => {
+  upsertProject: (project, options) => {
     const state = get()
     const normalized = normalizeProject(project)
     const projects = sortProjects([
@@ -1117,10 +1117,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...state.projects.filter((entry) => entry.id !== normalized.id),
     ])
     const validIds = new Set(projects.map((entry) => entry.id))
-    const recentProjectIds = state.currentProjectId && state.currentProjectId !== normalized.id
-      ? rememberRecentProject(state.recentProjectIds, state.currentProjectId, validIds, normalized.id)
-      : normalizeRecentProjectIds(state.recentProjectIds, projects, normalized.id)
-    const next = buildState(projects, normalized.id, recentProjectIds)
+    const currentProjectId = options?.makeCurrent === false ? state.currentProjectId : normalized.id
+    const recentProjectIds = state.currentProjectId && state.currentProjectId !== currentProjectId
+      ? rememberRecentProject(state.recentProjectIds, state.currentProjectId, validIds, currentProjectId)
+      : normalizeRecentProjectIds(state.recentProjectIds, projects, currentProjectId)
+    const next = buildState(projects, currentProjectId, recentProjectIds)
     persist(next)
     set(next)
     queueProjectUpsert(normalized)

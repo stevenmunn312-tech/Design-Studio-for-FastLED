@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => ({
   copyToSdCard: vi.fn(),
   compileCheck: vi.fn(),
   cancelBuild: vi.fn(),
+  cancelCompileCheck: vi.fn(),
 }))
 
 vi.mock('../../../utils/backendClient', () => ({
@@ -60,6 +61,7 @@ vi.mock('../../../utils/backendClient', () => ({
   copyToSdCard: mocks.copyToSdCard,
   compileCheck: mocks.compileCheck,
   cancelBuild: mocks.cancelBuild,
+  cancelCompileCheck: mocks.cancelCompileCheck,
 }))
 
 async function freshStores() {
@@ -98,7 +100,25 @@ describe('uploadStore', () => {
     mocks.copyToSdCard.mockImplementation(async (_payload: unknown, onLog: (chunk: string) => void) => {
       onLog('\nCard written — 2 file(s) copied, 0 already present.\n')
     })
+    mocks.cancelCompileCheck.mockResolvedValue(true)
     mocks.compileCheck.mockResolvedValue({ ok: true, overflow: false, target: '', flash: null, ram: null, error: null })
+  })
+
+  it('runUpload says whether the board was flashed', async () => {
+    const { useUploadStore } = await freshStores()
+    const ready = {
+      helper: { ok: true, engine: 'fbuild' as const, fbuild: true, arduinoCli: false },
+      selectedFqbn: 'esp32:esp32:esp32s3', selectedPort: 'COM7',
+    }
+    useUploadStore.setState({ ...ready, selectedPort: '' })
+    expect(await useUploadStore.getState().runUpload('ino')).toBe(false)
+    useUploadStore.setState({ ...ready, busy: true })
+    expect(await useUploadStore.getState().runUpload('ino')).toBe(false)
+    useUploadStore.setState({ busy: false })
+    mocks.uploadSketch.mockImplementation(async (_c, _f, _p, onLog: (chunk: string) => void) => onLog('*** FAILED ***\n'))
+    expect(await useUploadStore.getState().runUpload('ino')).toBe(false)
+    mocks.uploadSketch.mockImplementation(async (_c, _f, _p, onLog: (chunk: string) => void) => onLog('Upload complete\n'))
+    expect(await useUploadStore.getState().runUpload('ino')).toBe(true)
   })
 
   describe('show upload — serial vs card reader', () => {
@@ -244,12 +264,32 @@ describe('uploadStore', () => {
       expect(mocks.compileCheck).toHaveBeenCalledWith(
         'player-ino',
         'esp32:esp32:esp32s3:PSRAM=opi',
-        undefined,
+        expect.any(AbortSignal),
         16,
         true,
         // In the player's own sketch folder, so the flash that follows reuses it.
         'player',
       )
+    })
+
+    it('Cancel stops the fit check and asks for no card', async () => {
+      const useUploadStore = await readyStore()
+      useUploadStore.getState().setCardReader(true)
+      mocks.cancelBuild.mockResolvedValue(false)
+      mocks.compileCheck.mockImplementation((_code, _fqbn, signal: AbortSignal) => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      }))
+
+      const done = useUploadStore.getState().runShowUpload(showPayload())
+      await vi.waitFor(() => expect(mocks.compileCheck).toHaveBeenCalled())
+      await useUploadStore.getState().cancelUpload()
+      await done
+
+      expect(mocks.cancelCompileCheck).toHaveBeenCalled()
+      expect(useUploadStore.getState().status.phase).toBe('cancelled')
+      expect(useUploadStore.getState().sdPrompt).toBeNull()
+      expect(mocks.copyToSdCard).not.toHaveBeenCalled()
+      expect(mocks.uploadShow).not.toHaveBeenCalled()
     })
 
     it('serial uploads skip the pre-check — that path already builds first', async () => {

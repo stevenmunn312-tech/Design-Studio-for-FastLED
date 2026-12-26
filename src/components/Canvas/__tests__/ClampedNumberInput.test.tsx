@@ -32,6 +32,18 @@ describe('ClampedNumberInput', () => {
     expect(onEscape).toHaveBeenCalledTimes(1)
   })
 
+  it('sends only the finished number when asked to wait for it', () => {
+    const onCommit = vi.fn()
+    render(<ClampedNumberInput value={20} min={1} max={40} ariaLabel="Pins" commitWhenDone onCommit={onCommit} />)
+    const field = screen.getByLabelText('Pins')
+    field.focus()
+    fireEvent.change(field, { target: { value: '1' } })
+    fireEvent.change(field, { target: { value: '18' } })
+    expect(onCommit).not.toHaveBeenCalled()
+    fireEvent.blur(field)
+    expect(onCommit.mock.calls).toEqual([[18]])
+  })
+
   // ShowLaneEditor snapshots history on every commit, so a value committed
   // again on Enter and again on the blur Enter causes made one edit cost
   // three Ctrl+Z presses.

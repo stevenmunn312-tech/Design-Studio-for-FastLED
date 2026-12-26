@@ -74,7 +74,7 @@ describe('IR remote node body', () => {
 
   it('uploads once, names captured buttons, and finishes mapping with their outputs intact', async () => {
     let completeUpload!: () => void
-    const runUpload = vi.fn(() => new Promise<void>((resolve) => { completeUpload = resolve }))
+    const runUpload = vi.fn(() => new Promise<boolean>((resolve) => { completeUpload = () => resolve(true) }))
     const stopSerial = vi.fn()
     useUploadStore.setState({
       runUpload, stopSerial,
@@ -117,13 +117,14 @@ describe('IR remote node body', () => {
   it('shows uploading instead of compiling when retrying a failed flash', async () => {
     const runUpload = vi.fn(async () => {
       useUploadStore.setState({ log: '[compiled] firmware ready for upload\n', status: { phase: 'error', message: 'Upload failed' } })
+      return false
     })
     useUploadStore.setState({ runUpload, log: '', status: { phase: 'idle', message: '' } })
     render(<IRRemoteBody nodeId="ir" />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Map IR remote buttons' })))
     expect(screen.getByRole('alert').textContent).toContain('did not upload')
     let completeRetry!: () => void
-    runUpload.mockImplementationOnce(() => new Promise<void>((resolve) => { completeRetry = resolve }))
+    runUpload.mockImplementationOnce(() => new Promise<boolean>((resolve) => { completeRetry = () => resolve(true) }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
     expect(runUpload.mock.calls[1]).toEqual(expect.arrayContaining([expect.objectContaining({ reuseCompiled: true })]))
     expect(screen.getByRole('status').textContent).toBe('Uploading…')

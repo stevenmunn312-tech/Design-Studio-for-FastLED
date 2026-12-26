@@ -115,6 +115,30 @@ describe('palette and transition node bodies', () => {
     expect(props.positions).toEqual([0, 0.3, 1])
   })
 
+  it('keeps hold of a stop dragged past its neighbours', () => {
+    const colors = ['#000000', '#ff0000', '#00ff00', '#0000ff', '#ffffff']
+    useGraphStore.setState({
+      nodes: [{
+        id: 'cp', type: 'studioNode', position: { x: 0, y: 0 },
+        data: nodeData('CustomPalette', { colors, positions: [0, 0.2, 0.4, 0.6, 1] }),
+      }],
+    })
+    const { getByLabelText } = render(<CustomPaletteEditorBody nodeId="cp" />)
+    const handle = [getByLabelText('Stop 2 color')]
+      .map((el) => { let at: HTMLElement | null = el; while (at && !at.style.left) at = at.parentElement; return at! })[0]
+    HTMLElement.prototype.setPointerCapture = vi.fn()
+    HTMLElement.prototype.hasPointerCapture = vi.fn(() => true)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      { left: 0, width: 100, right: 100, top: 0, bottom: 10, height: 10, x: 0, y: 0, toJSON: () => ({}) })
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 20, buttons: 1 })
+    for (const clientX of [30, 45, 70, 80]) fireEvent.pointerMove(handle, { pointerId: 1, clientX, buttons: 1 })
+
+    const props = useGraphStore.getState().nodes[0].data.properties
+    expect(props.colors).toEqual(['#000000', '#00ff00', '#0000ff', '#ff0000', '#ffffff'])
+    expect(props.positions).toEqual([0, 0.4, 0.6, 0.8, 1])
+    expect(handle.isConnected).toBe(true)
+  })
+
   it('exports a CustomPalette as a palette file', () => {
     const clicks: string[] = []
     const spy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {

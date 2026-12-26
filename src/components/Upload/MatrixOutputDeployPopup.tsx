@@ -546,8 +546,9 @@ export default function MatrixOutputDeployPopup({
   const receiverNotReadyNote = flashedReceiver
     ? 'Flash the Stream Receiver again: this output needs a different receiver from the one last flashed (size, pins, wiring or power cap changed).'
     : 'Flash the Stream Receiver first; Live Stream starts once the board runs it.'
-  async function offerValidationAfter(action: HardwareValidationAction, operation: Promise<void> | void) {
-    await operation
+  async function offerValidationAfter(action: HardwareValidationAction, operation: Promise<boolean | void> | void) {
+    // A run that never started leaves the status of the one before it.
+    if (await operation === false) return
     if (useUploadStore.getState().status.phase !== 'done') return
     const profile = buildHardwareValidationProfile({
       nodes,

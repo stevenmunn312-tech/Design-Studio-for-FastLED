@@ -45,7 +45,8 @@ export function dispatchDeckAction(action: DeckActionId) {
 export function applySceneMorph() {
   const { morphSceneA, morphSceneB, morphProgress } = usePerformanceDeckSession.getState()
   if (!morphSceneA || !morphSceneB) return
-  const { performanceDeck, updateNodeProperty } = useGraphStore.getState()
+  const { performanceDeck, updateNodeProperty, panicActive } = useGraphStore.getState()
+  if (panicActive) return
   const a = performanceDeck.scenes.find((sc) => sc.id === morphSceneA)
   const b = performanceDeck.scenes.find((sc) => sc.id === morphSceneB)
   if (!a || !b) return

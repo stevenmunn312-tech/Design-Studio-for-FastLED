@@ -34,7 +34,7 @@ describe('IR learn run', () => {
     useGraphStore.temporal.getState().clear()
     useDeviceTelemetryStore.getState().reset()
     useIrLearnStore.getState().cancel()
-    runUpload = vi.fn(async () => {})
+    runUpload = vi.fn(async () => true)
     startSerial = vi.fn(() => {
       useUploadStore.setState({ serialConnected: true } as never)
       return new Promise(() => {})
@@ -111,9 +111,19 @@ describe('IR learn run', () => {
     expect(runUpload).toHaveBeenCalledOnce()
   })
 
+  it('does not listen when the upload never started', async () => {
+    // No board chosen, or another build running: no status is set at all.
+    runUpload.mockImplementation(async () => false)
+    useIrLearnStore.getState().start('ir')
+    await useIrLearnStore.getState().prepare()
+    expect(startSerial).not.toHaveBeenCalled()
+    expect(useIrLearnStore.getState().session).toMatchObject({ phase: 'prepare', sketchUploaded: false })
+  })
+
   it('does not listen after a failed or cancelled upload', async () => {
     runUpload.mockImplementation(async () => {
       useUploadStore.setState({ status: { phase: 'cancelled', message: 'Cancelled' } })
+      return false
     })
     useIrLearnStore.getState().start('ir')
     await useIrLearnStore.getState().prepare()
@@ -127,12 +137,14 @@ describe('IR learn run', () => {
         log: '[compiled] firmware ready for upload\n*** FAILED ***\n',
         status: { phase: 'error', message: 'Upload failed' },
       })
+      return false
     })
     useIrLearnStore.getState().start('ir')
     await useIrLearnStore.getState().prepare()
     expect(useIrLearnStore.getState().session?.compiled).toBe(true)
     runUpload.mockImplementationOnce(async () => {
       useUploadStore.setState({ status: { phase: 'done', message: 'Done' } })
+      return true
     })
     await useIrLearnStore.getState().prepare()
     expect(runUpload.mock.calls[0][2]).toEqual({ cache: false, reuseCompiled: false })
@@ -144,6 +156,7 @@ describe('IR learn run', () => {
   it('retries compilation when no firmware was successfully built', async () => {
     runUpload.mockImplementationOnce(async () => {
       useUploadStore.setState({ log: '*** FAILED ***\n', status: { phase: 'error', message: 'Compile failed' } })
+      return false
     })
     useIrLearnStore.getState().start('ir')
     await useIrLearnStore.getState().prepare()

@@ -74,7 +74,19 @@ export interface GraphState {
    *  carried along). `fromUntrusted` marks a copy taken in an untrusted
    *  project, so pasting it elsewhere cannot launder unknown code into a
    *  trusted one. */
-  clipboard: { nodes: StudioNode[]; edges: StudioEdge[]; fromUntrusted?: boolean } | null
+  clipboard: {
+    nodes: StudioNode[]
+    edges: StudioEdge[]
+    fromUntrusted?: boolean
+    /** What the nodes refer to, for a paste into another project, and which
+     *  load of a workspace they were copied from. */
+    carried?: {
+      workspaceLoadCount: number
+      groups: Record<string, GraphContent>
+      graphs: Record<string, GraphMeta>
+      displayDocuments: DisplayDocumentRegistry
+    }
+  } | null
 
   // ── Multi-graph workspace (ADR 0001, Phase 1) ──────────────────────────
   activeGraphId: string
@@ -337,7 +349,7 @@ export interface GraphState {
  * group-shaped edits (create/instantiate/absorb) restore their subgraph on
  * undo instead of leaving it for the orphan sweep.
  */
-export type HistorySlice = Pick<GraphState, 'nodes' | 'edges' | 'graphData' | 'displayDocuments'>
+export type HistorySlice = Pick<GraphState, 'nodes' | 'edges' | 'graphData' | 'graphs' | 'displayDocuments'>
   // Ordinary steps carry graph content and trust. Recovery checkpoints also
   // carry all workspace extras; musicLibrary (including []) identifies them.
   & Partial<WorkspaceExtras>

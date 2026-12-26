@@ -53,6 +53,27 @@ describe('PerformanceDeck', () => {
     expect(useGraphStore.getState().nodes.find((n) => n.id === 'ct')!.data.properties.trailLength).toBe(3.5)
   })
 
+  it('holds the pinned values and scenes still while PANIC is on', () => {
+    const store = () => useGraphStore.getState()
+    store().saveScene('Lit')
+    const sceneId = store().performanceDeck.scenes[0].id
+    store().panic()
+    const { getByRole } = render(<PerformanceDeck />)
+    for (const name of ['Recall', 'Update']) {
+      expect((getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
+    }
+    expect((getByRole('slider', { name: /· r$/ }) as HTMLInputElement).disabled).toBe(true)
+    const nodes = store().nodes
+    store().recallScene(sceneId)
+    store().updateScene(sceneId)
+    store().saveScene('Dark')
+    expect(store().nodes).toBe(nodes)
+    expect(store().performanceDeck.scenes).toHaveLength(1)
+    expect(Object.values(store().performanceDeck.scenes[0].values)).toEqual([10])
+    store().restorePanic()
+    expect(store().nodes.find((n) => n.id === 'sc')!.data.properties.r).toBe(10)
+  })
+
   it('unpinning a control removes its knob', () => {
     const { getByRole, queryByRole } = render(<PerformanceDeck />)
     expect(getByRole('slider', { name: /· r$/ })).toBeTruthy()

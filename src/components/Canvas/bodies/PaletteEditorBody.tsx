@@ -91,6 +91,7 @@ function StopHandle({
   position,
   wired,
   port,
+  onGrab,
   onMove,
   onColor,
   onRemove,
@@ -102,6 +103,7 @@ function StopHandle({
   wired: boolean
   /** The Color input (1–4) that drives this stop, counted from the left, if any. */
   port?: number
+  onGrab: () => void
   onMove: (position: number) => void
   onColor: (color: string) => void
   onRemove: () => void
@@ -123,6 +125,7 @@ function StopHandle({
       style={{ left: `${position * 100}%`, '--stop-color': color } as CSSProperties}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
+        onGrab()
         moveFromClient(e.clientX)
       }}
       onPointerMove={(e) => {
@@ -168,7 +171,18 @@ export function CustomPaletteEditorBody({ nodeId, topPlacement }: { nodeId: stri
     updateNodeProperties(nodeId, { colors: next.colors, positions: next.positions })
   }
   const setColor = (index: number, color: string) => save(local.colors.map((c, i) => i === index ? color : c), local.positions)
-  const setPosition = (index: number, position: number) => save(local.colors, local.positions.map((p, i) => i === index ? position : p))
+  // The stop under the pointer, by its place from the left. A drag past a
+  // neighbour changes that place, and the drag stays with its stop.
+  const dragged = useRef(0)
+  const dragTo = (position: number) => {
+    // Read live: two pointer moves can arrive before the next render.
+    const live = useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data.properties
+    const { colors, positions } = normalizeCustomPalette(live?.colors, live?.positions)
+    const moved = positions.map((p, i) => i === dragged.current ? Math.min(1, Math.max(0, position)) : p)
+    const order = moved.map((_, i) => i).sort((a, b) => moved[a] - moved[b])
+    dragged.current = order.indexOf(dragged.current)
+    save(colors, moved)
+  }
   const remove = (index: number) => {
     if (local.colors.length <= 2) return
     save(local.colors.filter((_, i) => i !== index), local.positions.filter((_, i) => i !== index))
@@ -233,15 +247,16 @@ export function CustomPaletteEditorBody({ nodeId, topPlacement }: { nodeId: stri
         </span>
       </div>
       <div className={styles.rail} style={{ background: gradientCss }} data-testid="palette-preview-strip">
-        {local.colors.map((color, i) => (
+        {local.colors.map((_, i) => (
           <StopHandle
-            key={`${i}-${color}`}
+            key={i}
             index={i}
             color={displayColors[i]}
             position={local.positions[i]}
             wired={Boolean(wired[i]?.wired)}
             port={i < INPUT_PORTS.length ? i + 1 : undefined}
-            onMove={(position) => setPosition(i, position)}
+            onGrab={() => { dragged.current = i }}
+            onMove={dragTo}
             onColor={(next) => setColor(i, next)}
             onRemove={() => remove(i)}
             onNudge={(direction) => nudge(i, direction)}

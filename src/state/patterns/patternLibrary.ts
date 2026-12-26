@@ -8,6 +8,7 @@
 import { create } from 'zustand'
 import { isGroupExcludedNodeType, reachableGroupRegistry, useGraphStore } from '../graphStore'
 import type { GraphContent, StudioNode, StudioEdge } from '../graphStore'
+import { remapGroupRefs, uniqueGroupId } from '../graphGroups'
 import type { GroupRegistry } from '../graphEvaluator'
 import { listPatterns, savePatternToDisk, deletePatternFromDisk } from '../../utils/backendClient'
 import { patternFormTags, type PatternFormTag } from './patternTags'
@@ -672,40 +673,6 @@ export function reconcilePatternsFromDisk(
   const diskPatterns = disk.filter((pattern) => !deletedIds.has(pattern.id))
   const pendingPatterns = local.filter((pattern) => upsertIds.has(pattern.id) && !deletedIds.has(pattern.id))
   return dedupePatterns([...diskPatterns, ...pendingPatterns]).patterns
-}
-
-function uniqueGroupId(base: string, used: Set<string>): string {
-  let candidate = base
-  let suffix = 1
-  while (used.has(candidate)) candidate = `${base}-${suffix++}`
-  used.add(candidate)
-  return candidate
-}
-
-function remapGroupRefs(content: GraphContent, idMap: Map<string, string>): GraphContent {
-  return {
-    nodes: content.nodes.map((node) => {
-      const props = node.data?.properties as { groupId?: unknown; patternIds?: unknown } | undefined
-      if (!props) return node
-      const groupId = typeof props.groupId === 'string' ? idMap.get(props.groupId) : undefined
-      const patternIds = Array.isArray(props.patternIds)
-        ? props.patternIds.map((id) => (typeof id === 'string' && idMap.has(id) ? idMap.get(id) : id))
-        : undefined
-      if (!groupId && !patternIds) return node
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          properties: {
-            ...props,
-            ...(groupId ? { groupId } : {}),
-            ...(patternIds ? { patternIds } : {}),
-          },
-        },
-      }
-    }),
-    edges: content.edges,
-  }
 }
 
 const LIBRARY_NODE_TYPES = new Set(NODE_LIBRARY.map((def) => def.type))

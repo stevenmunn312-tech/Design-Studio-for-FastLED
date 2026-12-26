@@ -4,7 +4,7 @@
  * Split from graphStore.ts, which still exports the public names.
  */
 import { isHardwareNodeType } from '../build/hardware'
-import { type GraphContent, type GraphState, ROOT_GRAPH_ID, type StudioNode } from './graphStoreTypes'
+import { type GraphContent, type GraphMeta, type GraphState, ROOT_GRAPH_ID, type StudioNode } from './graphStoreTypes'
 
 // Scene-level sources that are not bench parts but still stay in the parent
 // graph when a selection is encapsulated: each is one resource the whole scene
@@ -175,4 +175,98 @@ export function reachableGroupRegistry(
     }
   }
   return result
+}
+
+export function uniqueGroupId(base: string, used: Set<string>): string {
+  let candidate = base
+  let suffix = 1
+  while (used.has(candidate)) candidate = `${base}-${suffix++}`
+  used.add(candidate)
+  return candidate
+}
+
+export function remapGroupRefs(content: GraphContent, idMap: Map<string, string>): GraphContent {
+  return {
+    nodes: content.nodes.map((node) => {
+      const props = node.data?.properties as { groupId?: unknown; patternIds?: unknown } | undefined
+      if (!props) return node
+      const groupId = typeof props.groupId === 'string' ? idMap.get(props.groupId) : undefined
+      const patternIds = Array.isArray(props.patternIds)
+        ? props.patternIds.map((id) => (typeof id === 'string' && idMap.has(id) ? idMap.get(id) : id))
+        : undefined
+      if (!groupId && !patternIds) return node
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          properties: {
+            ...props,
+            ...(groupId ? { groupId } : {}),
+            ...(patternIds ? { patternIds } : {}),
+          },
+        },
+      }
+    }),
+    edges: content.edges,
+  }
+}
+
+type CarriedContent = NonNullable<NonNullable<GraphState['clipboard']>['carried']>
+
+/** The groups, names and screen designs `nodes` refer to, for the clipboard:
+ *  another project has none of them. */
+export function carriedContent(s: GraphState, nodes: StudioNode[]): CarriedContent {
+  const groups = reachableGroupRegistry(nodes, s.graphData)
+  const displayIds = new Set(nodes.map((node) => String(node.data.properties?.displayId ?? '')))
+  return {
+    workspaceLoadCount: s.workspaceLoadCount,
+    groups,
+    graphs: Object.fromEntries(Object.entries(s.graphs).filter(([id]) => id in groups)),
+    displayDocuments: Object.fromEntries(
+      Object.entries(s.displayDocuments).filter(([id]) => displayIds.has(id))),
+  }
+}
+
+/** Whether two graphs hold the same work, whatever is selected or measured. */
+function sameGraphWork(a: GraphContent, b: GraphContent): boolean {
+  const work = (content: GraphContent) => JSON.stringify([
+    content.nodes.map((node) => [node.id, node.data.nodeType, node.data.properties]),
+    content.edges.map((edge) => [edge.source, edge.sourceHandle, edge.target, edge.targetHandle]),
+  ])
+  return work(a) === work(b)
+}
+
+/**
+ * What a paste has to add for the groups its nodes refer to.
+ *
+ * In the project it was copied from, a pasted Group is another use of the same
+ * group, so only one deleted since is put back. In another project the groups
+ * arrive with it, under new ids where that project already uses them. A project
+ * that already holds every one unchanged (the same one, reopened) is linked to
+ * its own.
+ */
+export function installCarriedGroups(
+  s: GraphState,
+  nodes: StudioNode[],
+  carried: CarriedContent | undefined,
+): { nodes: StudioNode[]; groups: Record<string, GraphContent>; graphs: Record<string, GraphMeta> } {
+  const needed = carried ? reachableGroupRegistry(nodes, carried.groups) : {}
+  const live = (id: string): GraphContent | undefined => (
+    id === s.activeGraphId ? { nodes: s.nodes, edges: s.edges } : s.graphData[id])
+  const ids = Object.keys(needed)
+  const sameProject = carried?.workspaceLoadCount === s.workspaceLoadCount
+    || ids.every((id) => { const own = live(id); return !!own && sameGraphWork(own, needed[id]) })
+  const used = new Set([...Object.keys(s.graphs), ...Object.keys(s.graphData), s.activeGraphId])
+  const idMap = new Map<string, string>()
+  for (const id of ids) {
+    if (sameProject && live(id)) continue
+    idMap.set(id, sameProject ? id : uniqueGroupId(id, used))
+  }
+  const groups: Record<string, GraphContent> = {}
+  const graphs: Record<string, GraphMeta> = {}
+  for (const [id, nextId] of idMap) {
+    groups[nextId] = remapGroupRefs(structuredClone(needed[id]), idMap)
+    graphs[nextId] = { ...carried!.graphs[id], id: nextId, name: carried!.graphs[id]?.name ?? 'Group' }
+  }
+  return { nodes: remapGroupRefs({ nodes, edges: [] }, idMap).nodes, groups, graphs }
 }

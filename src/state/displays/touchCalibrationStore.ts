@@ -124,9 +124,8 @@ export const useTouchCalibrationStore = create<TouchCalibrationState>((set, get)
     const upload = useUploadStore.getState()
     // Not cached as the project's last sketch: this is an instrument, and
     // "upload last sketch" must never reflash it in place of the project.
-    await upload.runUpload(sketch, undefined, { cache: false })
-    const failed = useUploadStore.getState().status.phase === 'error'
-    if (failed) {
+    const flashed = await upload.runUpload(sketch, undefined, { cache: false })
+    if (!flashed) {
       set((state) => state.session
         ? { session: { ...state.session, preparing: false, error: 'The measuring sketch did not upload. The Output console has the build log.' } }
         : state)

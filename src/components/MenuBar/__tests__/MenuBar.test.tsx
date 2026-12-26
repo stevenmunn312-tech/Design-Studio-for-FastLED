@@ -816,6 +816,30 @@ describe('MenuBar file menu', () => {
     expect(useProjectStore.getState().projects.find((entry) => entry.id === 'helper-copy-id')?.name).toBe('helper-copy')
   })
 
+  it('leaves a project opened during Save As open, with its own graph', async () => {
+    const alpha: SavedProject = { ...project('alpha', 'alpha', 'alpha-node', 200), draft: true }
+    const beta = project('beta', 'beta', 'beta-node', 100)
+    let answer!: (response: unknown) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { answer = resolve })))
+    const showSaveFilePicker = vi.fn().mockRejectedValue(new DOMException('Blocked', 'SecurityError'))
+    ;(window as Window & { showSaveFilePicker?: typeof showSaveFilePicker }).showSaveFilePicker = showSaveFilePicker
+    useProjectStore.setState({ projects: [alpha, beta], currentProjectId: alpha.id })
+    useGraphStore.getState().loadGraph(alpha.workspace.nodes, [])
+
+    const { getByRole, getByText } = render(<MenuBar />)
+    fireEvent.click(getByRole('button', { name: 'File menu' }))
+    fireEvent.click(getByText('Save Project File As…'))
+    await waitFor(() => expect(answer).toBeTruthy())
+    useProjectStore.getState().switchProject(beta.id)
+    useGraphStore.getState().loadGraph(beta.workspace.nodes, [])
+    const copy = project('copy', 'copy', 'alpha-node', 300)
+    answer({ ok: true, json: async () => ({ ok: true, path: 'C:\\Temp\\copy.json', project: copy }) })
+
+    await waitFor(() => expect(useProjectStore.getState().projects.some((entry) => entry.id === 'copy')).toBe(true))
+    expect(useProjectStore.getState().currentProjectId).toBe(beta.id)
+    expect(authoredNodeIds()).toEqual(['beta-node'])
+  })
+
   it('cancels Save As without falling through when the location picker is canceled', async () => {
     const alpha = project('alpha', 'alpha', 'alpha-node', 200)
     const showSaveFilePicker = vi.fn().mockRejectedValue(new DOMException('Canceled', 'AbortError'))

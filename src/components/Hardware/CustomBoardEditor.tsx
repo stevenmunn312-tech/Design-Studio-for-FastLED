@@ -269,6 +269,7 @@ export default function CustomBoardEditor({ boardNodeId, saved, onClose }: Props
                     <span>{countLabel}</span>
                     <ClampedNumberInput value={draft[key].length} min={0} max={CUSTOM_BOARD_MAX_PINS_PER_SIDE} step={1}
                       ariaLabel={countLabel}
+                      commitWhenDone
                       onCommit={(count) => updateSide(key, resizeCustomBoardSide(draft[key], count))} />
                   </label>
                 ))}

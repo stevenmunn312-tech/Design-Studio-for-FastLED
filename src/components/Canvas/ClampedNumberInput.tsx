@@ -26,6 +26,9 @@ export interface ClampedNumberInputProps {
   id?: string
   className?: string
   disabled?: boolean
+  /** Send only the finished number, on Enter or leaving the field: for a value
+   *  whose half-typed form does damage (18 passes through 1). */
+  commitWhenDone?: boolean
   onCommit: (value: number) => void
 }
 
@@ -48,7 +51,7 @@ function settleNumber(value: number, min: number, max: number, step?: number): n
 }
 
 export default function ClampedNumberInput({
-  value, min, max, step, ariaLabel, id, className, disabled, onCommit,
+  value, min, max, step, ariaLabel, id, className, disabled, commitWhenDone, onCommit,
 }: ClampedNumberInputProps) {
   // null means "not being edited": show the canonical value from the store.
   const [draft, setDraft] = useState<string | null>(null)
@@ -61,6 +64,7 @@ export default function ClampedNumberInput({
 
   function change(raw: string): void {
     setDraft(raw)
+    if (commitWhenDone) return
     const parsed = Number(raw)
     if (raw.trim() !== '' && Number.isFinite(parsed) && settleNumber(parsed, min, max, step) === parsed) {
       sent.current = parsed

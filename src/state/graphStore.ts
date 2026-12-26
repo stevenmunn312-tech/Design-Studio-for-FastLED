@@ -142,6 +142,7 @@ import {
 } from './rootGraphScope'
 import {
   duplicateNodeDocument,
+  withCopiedPanels,
   freshDocumentId,
   LIBRARY_DEF,
   pruneOrphanDisplayDocuments,
@@ -167,11 +168,14 @@ import {
   withRemoteControlStart,
 } from './graphConnections'
 import {
+  carriedContent,
   graphReaches,
   groupPortWiredOutside,
+  installCarriedGroups,
   isGroupExcludedNodeType,
   isGroupInputRole,
   pruneOrphanGraphData,
+  reachableGroupRegistry,
   releaseGraphs,
 } from './graphGroups'
 import {
@@ -757,6 +761,8 @@ export const useGraphStore = create<GraphState>()(
         // shared an id, and a morph between them interpolated one with itself.
         const id = `scene-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
         set((s) => {
+          // The pins hold PANIC's zeros until Restore.
+          if (s.panicActive) return s
           const now = Date.now()
           const values = pinnedValues(s)
           const scene: ParameterScene = { id, name: name.trim() || 'Untitled scene', values, createdAt: now, updatedAt: now }
@@ -767,6 +773,7 @@ export const useGraphStore = create<GraphState>()(
 
       updateScene: (sceneId) =>
         set((s) => {
+          if (s.panicActive) return s
           const now = Date.now()
           const values = pinnedValues(s)
           return {
@@ -790,7 +797,7 @@ export const useGraphStore = create<GraphState>()(
         temporalApi.pause()
         set((s) => {
           const scene = s.performanceDeck.scenes.find((sc) => sc.id === sceneId)
-          if (!scene) return s
+          if (!scene || s.panicActive) return s
           const pinsById = new Map(s.performanceDeck.pins.map((p) => [p.id, p]))
           return editDeckNodes(s, (nodes) => nodes.map((n) => {
             let changed: Record<string, unknown> | null = null
@@ -1164,7 +1171,7 @@ export const useGraphStore = create<GraphState>()(
       copyNode: (id) =>
         set((s) => {
           const node = s.nodes.find((n) => n.id === id)
-          return node ? { clipboard: { nodes: [node], edges: [], fromUntrusted: !s.trusted } } : s
+          return node ? { clipboard: { nodes: [node], edges: [], fromUntrusted: !s.trusted, carried: carriedContent(s, [node]) } } : s
         }),
 
       copySelection: () =>
@@ -1173,13 +1180,19 @@ export const useGraphStore = create<GraphState>()(
           if (selected.length === 0) return s
           const idSet = new Set(selected.map((n) => n.id))
           const internal = s.edges.filter((e) => idSet.has(e.source!) && idSet.has(e.target!))
-          return { clipboard: { nodes: selected, edges: internal, fromUntrusted: !s.trusted } }
+          return { clipboard: { nodes: selected, edges: internal, fromUntrusted: !s.trusted, carried: carriedContent(s, selected) } }
         }),
 
       pasteNode: (position) =>
         set((s) => {
           if (!s.clipboard || s.clipboard.nodes.length === 0) return s
-          const { nodes: copied, edges: copiedEdges } = s.clipboard
+          const { edges: copiedEdges, carried } = s.clipboard
+          const { nodes: copied, groups, graphs } = installCarriedGroups(s, s.clipboard.nodes, carried)
+          // This project's own design is the current one; the copy's is for a
+          // panel deleted since, or another project.
+          const sourceDocuments = carried?.workspaceLoadCount === s.workspaceLoadCount
+            ? { ...carried?.displayDocuments, ...s.displayDocuments }
+            : carried?.displayDocuments ?? s.displayDocuments
           // A pattern group is not the bench. Copying a Pot Input or an Info
           // Display in the root graph and pasting it inside a group would put a
           // hardware part somewhere the root-graph-only invariant says it cannot
@@ -1210,7 +1223,7 @@ export const useGraphStore = create<GraphState>()(
           const newNodes = pastable.map((n) => {
             const newId = uniqueId(`${n.data.nodeType}-${Date.now()}`, used)
             idMap.set(n.id, newId)
-            const duplicated = duplicateNodeDocument(n, newId, s.displayDocuments)
+            const duplicated = duplicateNodeDocument(n, newId, sourceDocuments)
             if (duplicated.document) displayDocuments[newId] = duplicated.document
             return {
               ...duplicated.node,
@@ -1218,6 +1231,7 @@ export const useGraphStore = create<GraphState>()(
               selected: true,
             }
           })
+          const newGroups = reachableGroupRegistry(newNodes, groups)
           const newEdges = copiedEdges
             .filter((e) => pastableIds.has(e.source!) && pastableIds.has(e.target!))
             .map((e) => ({
@@ -1228,13 +1242,18 @@ export const useGraphStore = create<GraphState>()(
             }))
 
           return {
-            nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...newNodes],
+            nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...withCopiedPanels(newNodes, idMap)],
             edges: [...s.edges, ...newEdges],
             selectedNodeId: newNodes[0].id,
             displayDocuments,
+            graphData: { ...s.graphData, ...newGroups },
+            graphs: {
+              ...s.graphs,
+              ...Object.fromEntries(Object.entries(graphs).filter(([id]) => id in newGroups)),
+            },
             // Unknown code copied out of an untrusted project stays untrusted
             // here; anything already known pastes freely.
-            trusted: s.trusted && (!s.clipboard.fromUntrusted || isContentKnown(newNodes)),
+            trusted: s.trusted && (!s.clipboard.fromUntrusted || isContentKnown(newNodes, newGroups)),
           }
         }),
 
@@ -1600,6 +1619,13 @@ export const useGraphStore = create<GraphState>()(
               [ROOT_GRAPH_ID]: { id: ROOT_GRAPH_ID, name: 'Main' },
               ...(workspace?.graphs ?? {}),
             }
+            // A save whose group lost its entry here cannot open that group.
+            for (const id of Object.keys(graphData)) {
+              if (graphs[id]) continue
+              const placed = [active.nodes, ...Object.values(graphData).map((content) => content.nodes)].flat()
+                .find((node) => node.data.nodeType === 'Group' && node.data.properties.groupId === id)
+              graphs[id] = { id, name: String(placed?.data.label ?? 'Group') }
+            }
             const activeGraphId = workspace?.activeGraphId ?? ROOT_GRAPH_ID
             // Sweep out subgraphs a previous session orphaned — undo history
             // doesn't survive a load, so reachability from the loaded content
@@ -1727,7 +1753,7 @@ export const useGraphStore = create<GraphState>()(
             }))
 
           return {
-            nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...newNodes],
+            nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...withCopiedPanels(newNodes, idMap)],
             edges: [...s.edges, ...newEdges],
             selectedNodeId: newNodes[0].id,
             displayDocuments,
@@ -2552,6 +2578,7 @@ export const useGraphStore = create<GraphState>()(
           nodes: s.nodes,
           edges: s.edges,
           graphData: s.graphData,
+          graphs: s.graphs,
           displayDocuments: s.displayDocuments,
           trusted: s.trusted,
           // Pins, scenes and bindings name nodes: deleting a node drops its
@@ -2625,6 +2652,13 @@ const rawRedo = useGraphStore.temporal.getState().redo
 
 const rawClear = useGraphStore.temporal.getState().clear
 
+function withHistoryPaused(edit: () => void): void {
+  const { isTracking, pause, resume } = useGraphStore.temporal.getState()
+  pause()
+  edit()
+  if (isTracking) resume()
+}
+
 function applyHistory(direction: 'undo' | 'redo', steps = 1): void {
   flushHistoryDebounce()
   for (let step = 0; step < steps; step++) {
@@ -2634,16 +2668,17 @@ function applyHistory(direction: 'undo' | 'redo', steps = 1): void {
     const inverse = target.musicLibrary !== undefined ? captureWorkspace(useGraphStore.getState()) : undefined
     applyingHistory = true
     try {
+      const { graphs } = useGraphStore.getState()
       if (direction === 'undo') rawUndo()
       else rawRedo()
+      // A step brings back the entries of groups it brings back. Renaming a
+      // group is no step of its own, so names stay as they are now.
+      if (!inverse) withHistoryPaused(() => useGraphStore.setState((s) => ({ graphs: { ...s.graphs, ...graphs } })))
     } finally {
       applyingHistory = false
     }
     if (useGraphStore.getState().panicActive) {
-      const { isTracking, pause, resume } = useGraphStore.temporal.getState()
-      pause()
-      useGraphStore.setState(blackedOut)
-      if (isTracking) resume()
+      withHistoryPaused(() => useGraphStore.setState(blackedOut))
     }
     if (inverse) {
       restoreMusicLibrary(target.musicLibrary)

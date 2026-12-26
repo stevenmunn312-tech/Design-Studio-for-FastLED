@@ -75,7 +75,7 @@ describe('Touch calibration node action', () => {
     // The wizard drives the board itself now, so both are stubbed: what
     // matters here is that it asks for them, in order, and gives the port
     // back. Whether a real flash succeeds is the helper's business.
-    runUpload = vi.fn(async () => {})
+    runUpload = vi.fn(async () => true)
     /*
      * Modelled the way the real one behaves, which a resolving stub hid.
      *

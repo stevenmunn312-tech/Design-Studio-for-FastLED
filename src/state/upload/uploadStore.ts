@@ -3,7 +3,7 @@ import { chipCheckApplies, chipMismatch, chipMismatchMessage } from './chipCheck
 import {
   checkBackend, detectChip, listPorts, listCores, uploadSketch, uploadShow, locateCli, installCli, installCore,
   monitorSerial, checkCoreUpdates, upgradeCores as requestCoreUpgrade, setEngine as requestSetEngine,
-  copyToSdCard, compileCheck, cancelBuild, exportBinary as requestBinaryExport,
+  copyToSdCard, compileCheck, cancelBuild, cancelCompileCheck, exportBinary as requestBinaryExport,
   type BackendHealth, type SerialPort, type ShowUploadFile, type CoreUpdate,
 } from '../../utils/backendClient'
 import { HelperRefusedError } from '../../utils/helperRefusedError'
@@ -593,7 +593,8 @@ export interface UploadState {
   // against, for a re-upload of a cached sketch.
   // `streamReceiver` is the signature of a Stream Receiver sketch, recorded
   // against the port so Live Stream knows the board can take its frames.
-  runUpload: (code: string, fqbnOpt?: string, opts?: { cache?: boolean; reuseCompiled?: boolean; flashedLink?: number; streamReceiver?: string }) => Promise<void>
+  /** Resolves true only when the board was flashed. */
+  runUpload: (code: string, fqbnOpt?: string, opts?: { cache?: boolean; reuseCompiled?: boolean; flashedLink?: number; streamReceiver?: string }) => Promise<boolean>
   runLastUpload: () => Promise<void>
   runShowUpload: (payload: { player: string; files: ShowUploadFile[]; fqbnOpt?: string }) => Promise<void>
 
@@ -988,9 +989,9 @@ export const useUploadStore = create<UploadState>((set, get) => ({
 
   runUpload: async (code, fqbnOpt, opts) => {
     const { selectedFqbn, selectedPort, busy, helper } = get()
-    if (busy) return
-    if (!engineReady(helper)) { set({ cliPopupOpen: true }); return }
-    if (!selectedPort) { set({ boardPopupOpen: true }); return }
+    if (busy) return false
+    if (!engineReady(helper)) { set({ cliPopupOpen: true }); return false }
+    if (!selectedPort) { set({ boardPopupOpen: true }); return false }
     clearStatusReset()
     // The board only has one serial port — a live stream and a compile+flash
     // can't hold it at once, so an upload always wins and reclaims it.
@@ -1015,7 +1016,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     })
     const run = beginRun()
     try {
-      if (await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return
+      if (await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return false
       // The module's own flash size, when the chosen board profile records one.
       // The FQBN cannot say it: `esp32:esp32:esp32s3` is generic and resolves to
       // the 8MB N8 board id, so a 16MB part built against half its flash.
@@ -1045,9 +1046,11 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       // Pop the output/serial console open whenever an upload finishes, not
       // just on failure, so the result is always visible without an extra click.
       set({ consoleOpen: true })
+      return settled.phase === 'done'
     } catch (err) {
       get().appendLog(`\n[error] ${err instanceof Error ? err.message : err}\n`)
       set({ status: thrownStatus(err), consoleOpen: true })
+      return false
     } finally {
       endRun(run)
       set({ busy: false })
@@ -1079,7 +1082,12 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     // Nothing running on the helper yet (the board check, or a request still
     // on its way): stop the run here. A run the helper is stopping ends its
     // own stream; give it time before giving up on it.
-    if (!stopping) { run.abort(); return }
+    if (!stopping) {
+      run.abort()
+      // The card may have been asked for since; nothing else ends that wait.
+      get().resolveSdPrompt(null)
+      return
+    }
     setTimeout(() => { if (activeRun === run) run.abort() }, CANCEL_GRACE_MS)
   },
 
@@ -1166,7 +1174,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
         // follows compiles identical source and hits the engine's cache.
         get().appendLog('\n=== Checking the player fits ===\n')
         try {
-          const fit = await compileCheck(payload.player, showFqbn, undefined, flashMb, usbCdcOnBoot, 'player')
+          const fit = await compileCheck(payload.player, showFqbn, run.signal, flashMb, usbCdcOnBoot, 'player')
           if (!fit.ok) {
             get().appendLog(
               fit.overflow
@@ -1181,7 +1189,11 @@ export const useUploadStore = create<UploadState>((set, get) => ({
             return
           }
           get().appendLog('  Fits — asking for the card.\n')
-        } catch {
+        } catch (error) {
+          if (run.signal.aborted) {
+            void cancelCompileCheck()
+            throw error
+          }
           // The helper went away mid-check. Fall through rather than block:
           // the real build is about to run anyway and will report properly.
           get().appendLog('  [warn] could not pre-check the player; continuing.\n')

@@ -428,6 +428,17 @@ describe('the performance player without a collection', () => {
     expect(payload.player).toContain('genericTrackIndex++;')
   })
 
+  it('gives songs whose names match on a card a file each', () => {
+    const entry = (id: string, songTitle: string) => ({
+      id, file: new File([''], `${id}.mp3`), status: 'done', analysis: {}, show: { ...show, songTitle },
+    }) as unknown as MusicEntry
+    const payload = buildShowPayload(graph.nodes, graph.edges,
+      [entry('one', '夜曲'), entry('two', '晴天'), entry('three', 'Song'), entry('four', 'SONG')], {})!
+    const songs = payload.files.map((file) => file.path).filter((path) => path.endsWith('.mp3'))
+    expect(songs).toEqual(['/music/__.mp3', '/music/__ 2.mp3', '/music/Song.mp3', '/music/SONG 2.mp3'])
+    expect(payload.player).toContain('SHOW_TRACKS[] = { "__", "__ 2", "Song", "SONG 2" };')
+  })
+
   it('measures what a generated show can reach before any show exists', () => {
     const sketch = buildShowPlayerForMeasurement(graph.nodes, graph.edges, {})!
     expect(sketch).toContain('case 1: {  // wipe')

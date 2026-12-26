@@ -919,6 +919,7 @@ describe('MatrixOutputDeployPopup', () => {
   it('invites a report after a successful upload of an untested setup, without opening a form', async () => {
     const runUpload = vi.fn(async () => {
       useUploadStore.setState({ status: { phase: 'done', message: 'Done' } })
+      return true
     })
     useUploadStore.setState({
       helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false, fbuildVersion: '2.4.0' },

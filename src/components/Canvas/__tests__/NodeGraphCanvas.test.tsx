@@ -3,6 +3,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { getViewportForBounds } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import NodeGraphCanvas from '../NodeGraphCanvas'
+import { useEscapeLayer } from '../../../hooks/useEscapeLayer'
 import { useGraphStore } from '../../../state/graphStore'
 import { useUiStore } from '../../../state/uiStore'
 import { useAudioStore } from '../../../state/audio/audioStore'
@@ -126,6 +127,13 @@ describe('NodeGraphCanvas start screen', () => {
     await waitFor(() => {
       expect(fitViewMock).toHaveBeenCalled()
     })
+  })
+
+  it('leaves Ctrl+K alone while a dialog is open', () => {
+    const Dialog = () => { useEscapeLayer(() => {}); return null }
+    const { queryByTestId } = render(<><NodeGraphCanvas /><Dialog /></>)
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(queryByTestId('canvas-context-menu')).toBeNull()
   })
 
   it('keeps Tab for focus navigation and opens node search with Ctrl+K', () => {
