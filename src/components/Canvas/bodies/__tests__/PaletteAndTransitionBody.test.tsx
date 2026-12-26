@@ -137,6 +137,18 @@ describe('palette and transition node bodies', () => {
     expect(props.colors).toEqual(['#000000', '#00ff00', '#0000ff', '#ff0000', '#ffffff'])
     expect(props.positions).toEqual([0, 0.4, 0.6, 0.8, 1])
     expect(handle.isConnected).toBe(true)
+
+    // The swatch is the handle too: a still press opens its picker, a drag does not.
+    const swatch = getByLabelText('Stop 3 color')
+    const stop = swatch.parentElement!
+    const picker = vi.spyOn(swatch, 'click')
+    fireEvent.pointerDown(swatch, { pointerId: 2, clientX: 60 })
+    fireEvent.pointerMove(stop, { pointerId: 2, clientX: 50 })
+    fireEvent.click(stop)
+    expect(picker).not.toHaveBeenCalled()
+    fireEvent.pointerDown(swatch, { pointerId: 3, clientX: 50 })
+    fireEvent.click(stop)
+    expect(picker).toHaveBeenCalledOnce()
   })
 
   it('exports a CustomPalette as a palette file', () => {

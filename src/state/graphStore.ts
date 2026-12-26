@@ -867,7 +867,12 @@ export const useGraphStore = create<GraphState>()(
 
       onNodesChange: (changes) => {
         if (changes.some((change) => change.type === 'remove')) scheduleOrphanGraphPrune()
-        set((s) => {
+        // The canvas reporting how large it drew a node is not an edit. As an
+        // undo step it came back after every undo that drew the node afresh, so
+        // the edit under it could not be reached. A resize by hand says so.
+        const measuredOnly = changes.every((change) => (
+          change.type === 'dimensions' && change.resizing === undefined && !change.setAttributes))
+        const apply = () => set((s) => {
           /*
            * A panel deleted from the keyboard takes its glass and its design.
            *
@@ -915,6 +920,8 @@ export const useGraphStore = create<GraphState>()(
             : null
           return { nodes, edges, displayDocuments, selectedNodeId }
         })
+        if (measuredOnly) withHistoryPaused(apply)
+        else apply()
       },
 
       onEdgesChange: (changes) =>

@@ -113,11 +113,10 @@ function StopHandle({
     ? undefined
     : wired ? `The Color ${port} input drives this stop` : `Wire the Color ${port} input to drive this stop`
   const railRef = useRef<HTMLDivElement | null>(null)
-  const moveFromClient = (clientX: number) => {
-    const rect = railRef.current?.parentElement?.getBoundingClientRect()
-    if (!rect) return
-    onMove((clientX - rect.left) / rect.width)
-  }
+  const swatchRef = useRef<HTMLInputElement | null>(null)
+  // The swatch fills the stop, so it is both the handle and the colour picker:
+  // a press that moves drags the stop, one that does not opens the picker.
+  const press = useRef({ x: 0, position: 0, moved: false, onSwatch: false })
   return (
     <div
       ref={railRef}
@@ -125,21 +124,34 @@ function StopHandle({
       style={{ left: `${position * 100}%`, '--stop-color': color } as CSSProperties}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
+        press.current = { x: e.clientX, position, moved: false, onSwatch: e.target instanceof HTMLInputElement }
         onGrab()
-        moveFromClient(e.clientX)
       }}
       onPointerMove={(e) => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) moveFromClient(e.clientX)
+        const start = press.current
+        const rect = railRef.current?.parentElement?.getBoundingClientRect()
+        if (!rect || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+        const dx = e.clientX - start.x
+        if (!start.moved && Math.abs(dx) < 3) return
+        start.moved = true
+        onMove(start.position + dx / rect.width)
+      }}
+      onClick={(e) => {
+        // The captured pointer sends its click here rather than to the swatch.
+        const { moved, onSwatch } = press.current
+        press.current = { ...press.current, moved: false, onSwatch: false }
+        if (moved) e.preventDefault()
+        else if (onSwatch && e.target === e.currentTarget) swatchRef.current?.click()
       }}
     >
       <input
+        ref={swatchRef}
         className={styles.stopColor}
         type="color"
         aria-label={`Stop ${index + 1} color`}
         title={portTitle}
         disabled={wired}
         value={color}
-        onPointerDown={(e) => e.stopPropagation()}
         onChange={(e) => onColor(e.target.value)}
       />
       {/* Which input drives the stop: a wire follows the stop's place from the

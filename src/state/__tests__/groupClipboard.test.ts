@@ -89,6 +89,18 @@ describe('groups on the clipboard and in history', () => {
     expect(store().activeGraphId).toBe('group-1')
   })
 
+  it('does not count a drawn node\'s size as an edit to undo', async () => {
+    const history = () => useGraphStore.temporal.getState()
+    const measure = () => store().onNodesChange([{ id: 'fire', type: 'dimensions', dimensions: { width: 240, height: 80 } }])
+    store().ungroupNode('g')
+    measure()
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    expect(store().nodes.find((entry) => entry.id === 'fire')!.measured?.width).toBe(240)
+    expect(history().pastStates).toHaveLength(1)
+    history().undo()
+    expect(store().nodes.some((entry) => entry.id === 'g')).toBe(true)
+  })
+
   it('repairs a save whose group lost its name entry', () => {
     store().loadGraph([node('g', 'Group', { groupId: 'group-1' })], [], {
       graphData: { 'group-1': DEEP },

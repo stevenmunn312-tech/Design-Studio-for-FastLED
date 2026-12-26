@@ -111,12 +111,24 @@
   color: var(--accent-color);
 }
 
+/* Under the swatch and out of its layout: beside it, showing them slid the
+   swatch away and put a button under the pointer. */
 .stopTools {
   display: none;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
   gap: calc(var(--space-0) * 0.5);
   padding: calc(var(--space-0) * 0.5);
   border-radius: 4px;
   background: color-mix(in srgb, var(--bg-primary) 88%, transparent);
+}
+
+.stop:hover,
+.stop:focus-within {
+  z-index: 1;
 }
 
 .stop:hover .stopTools,
