@@ -5,7 +5,7 @@ name: macOS App Test
 # desktop. The screenshots are the proof; download them from the run's
 # artifacts.
 #
-# Manual only: macOS runners are billed, so nothing starts this but a person.
+# Manual only: start it when a change touches what it checks.
 on:
   workflow_dispatch:
 

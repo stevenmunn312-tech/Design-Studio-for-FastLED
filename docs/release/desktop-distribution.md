@@ -310,6 +310,5 @@ it builds the app, runs the UI test, then opens the app as Finder would,
 photographs the desktop with `screencapture`, checks that the window came from
 the Chromium route, and checks that the Studio stops when that browser quits.
 The screenshots and `desktop.log` are the run's
-`macos-app-test-screenshots` artifact. It starts by hand only; the runner is
-billed. It does not click the Dock icon or close the window, so those still
+`macos-app-test-screenshots` artifact. It starts by hand only. It does not click the Dock icon or close the window, so those still
 need a person at a Mac.

@@ -7,7 +7,7 @@ name: macOS Helper Check
 # uploaded as an artifact. A real SD card reader cannot be attached to a
 # runner, so that one case still needs a person's Mac.
 #
-# Manual only: macOS runners are billed, so nothing starts this but a person.
+# Manual only: start it when a change touches what it checks.
 on:
   workflow_dispatch:
 
