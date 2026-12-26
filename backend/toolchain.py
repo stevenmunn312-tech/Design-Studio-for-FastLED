@@ -1541,6 +1541,31 @@ def _ensure_arduino_bluetooth_libs():
         return 0
 
 
+def _vendored_library_matches_pin(path: Path, header: str, version: str, unmarked: str | None = None) -> bool:
+    """True only for a vendored copy of exactly `version`, so moving a pin replaces it.
+
+    `.fls-version` records the tag a copy was fetched at. A copy vendored before
+    that marker is judged by its own `library.properties`, or by `unmarked` for
+    a library whose release states the wrong version there.
+    """
+    if not (path / header).is_file():
+        return False
+    try:
+        marker = path / ".fls-version"
+        if marker.is_file():
+            return marker.read_text(encoding="utf-8").strip() == version
+        if unmarked is not None:
+            return unmarked == version
+        versions = {
+            line.partition("=")[2].strip()
+            for line in (path / "library.properties").read_text(encoding="utf-8").splitlines()
+            if line.startswith("version=")
+        }
+    except (OSError, UnicodeDecodeError):
+        return False
+    return versions == {version}
+
+
 def _ensure_fbuild_audio_lib():
     """Vendor ESP32-audioI2S (schreibfaul1/ESP32-audioI2S), same rationale as
     `_ensure_fbuild_project`'s FastLED vendoring — fbuild 2.4.0's `lib_deps`
@@ -1553,7 +1578,10 @@ def _ensure_fbuild_audio_lib():
     # Named for the header the sketch includes, which is also what tells a
     # `-nopsram` fork checkout apart from this one: that fork ships only
     # Audio_nopsram.h, so a stale one misses here and is replaced below.
-    if (_FBUILD_AUDIO_LIB_DIR / "src" / "Audio.h").exists():
+    # Its 3.0.12 release calls itself 2.0.0 in library.properties. Every copy
+    # without a marker was fetched at 3.0.12, the only upstream pin before it.
+    if _vendored_library_matches_pin(
+            _FBUILD_AUDIO_LIB_DIR, "src/Audio.h", _PLAYER_AUDIO_VERSION, unmarked="3.0.12"):
         _fbuild_audio_lib_ready = True
         return
     yield "\n=== vendoring ESP32-audioI2S (first run only) ===\n"
@@ -1566,6 +1594,8 @@ def _ensure_fbuild_audio_lib():
     rc = yield from _clone_player_audio_lib(_FBUILD_AUDIO_LIB_DIR)
     if rc != 0:
         yield "[error] failed to vendor ESP32-audioI2S — the Player build below will fail on Audio.h\n"
+    else:
+        (_FBUILD_AUDIO_LIB_DIR / ".fls-version").write_text(_PLAYER_AUDIO_VERSION, encoding="utf-8")
     _fbuild_audio_lib_ready = rc == 0
     return rc
 
@@ -1581,7 +1611,7 @@ def _ensure_fbuild_hub75_lib():
     global _fbuild_hub75_lib_ready
     if _fbuild_hub75_lib_ready:
         return
-    if (_FBUILD_HUB75_LIB_DIR / "library.json").exists():
+    if _vendored_library_matches_pin(_FBUILD_HUB75_LIB_DIR, f"src/{_HUB75_HEADER}", _HUB75_VERSION):
         _fbuild_hub75_lib_ready = True
         return
     yield "\n=== vendoring ESP32-HUB75-MatrixPanel-DMA (first HUB75 build only) ===\n"
@@ -1606,20 +1636,20 @@ def _ensure_fbuild_zero_i2s_lib():
     global _fbuild_zero_i2s_lib_ready
     if _fbuild_zero_i2s_lib_ready:
         return
-    ready = (
-        (_FBUILD_ZERO_I2S_LIB_DIR / "Adafruit_ZeroI2S.h").exists()
-        and (_FBUILD_ZERO_DMA_LIB_DIR / "Adafruit_ZeroDMA.h").exists()
-    )
-    if ready:
+    libraries = [
+        library for library in (
+            ("Adafruit ZeroI2S", _ZERO_I2S_VERSION, "https://github.com/adafruit/Adafruit_ZeroI2S.git",
+             _FBUILD_ZERO_I2S_LIB_DIR, "Adafruit_ZeroI2S.h"),
+            ("Adafruit ZeroDMA", _ZERO_DMA_VERSION, "https://github.com/adafruit/Adafruit_ZeroDMA.git",
+             _FBUILD_ZERO_DMA_LIB_DIR, "Adafruit_ZeroDMA.h"),
+        ) if not _vendored_library_matches_pin(library[3], library[4], library[1])
+    ]
+    if not libraries:
         _fbuild_zero_i2s_lib_ready = True
         return
     yield "\n=== vendoring Adafruit ZeroI2S + ZeroDMA (first SAMD51 mic build only) ===\n"
     _FBUILD_ZERO_I2S_LIB_DIR.parent.mkdir(parents=True, exist_ok=True)
-    libraries = (
-        ("Adafruit ZeroI2S", _ZERO_I2S_VERSION, "https://github.com/adafruit/Adafruit_ZeroI2S.git", _FBUILD_ZERO_I2S_LIB_DIR),
-        ("Adafruit ZeroDMA", _ZERO_DMA_VERSION, "https://github.com/adafruit/Adafruit_ZeroDMA.git", _FBUILD_ZERO_DMA_LIB_DIR),
-    )
-    for label, tag, url, path in libraries:
+    for label, tag, url, path, _header in libraries:
         if path.exists():
             _remove_build_cache_tree(path)
         rc = yield from _fetch_pinned_library(

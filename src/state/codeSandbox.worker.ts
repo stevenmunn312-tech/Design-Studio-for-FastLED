@@ -82,6 +82,11 @@ export interface RunRequest {
   /** Packed W×H×3 RGB bytes to seed `leds[]` from a wired frame input, or null if unwired. */
   seed: Uint8ClampedArray | null
 }
+/** Posted once, when the worker has loaded and can take a run. */
+export interface WorkerReady {
+  ready: true
+}
+
 export interface RunResponse {
   id: number
   /** Packed W×H×3 RGB bytes — the persistent leds[] buffer after this run (or the last-good one on error). */
@@ -641,3 +646,5 @@ self.onmessage = (e: MessageEvent<RunRequest>) => {
   const response = handleRunRequest(e.data)
   realPostMessage(response, [response.pixels.buffer])
 }
+// The run limit counts from here, not from when the worker was created.
+if (inWorker) realPostMessage({ ready: true } satisfies WorkerReady)

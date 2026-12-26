@@ -105,6 +105,15 @@ share link, migrating it where a shape has changed.
 - The power plan's feeds add up to every LED.
 - The Delete key disconnects a hardware part and leaves it on the bench, as Help says,
   and deleting a node by key also clears its Control Deck pins.
+- A save made in another browser or computer is no longer overwritten by the copy open
+  here, neither after opening the Projects window nor by the next autosave after a
+  refused one. Reload to keep both.
+- Code nodes draw on slow computers, where loading the preview used to count as the
+  code running too long.
+- A colour screen and an SD card added to an ESP32 share one SPI bus, so the build is no
+  longer blocked. On the ESP32-S3 they were put on two.
+- An update that changes the version of the HUB75, music player or SAMD51 microphone
+  library now replaces the copy already downloaded.
 
 ## [1.2.0] - 2026-12-17
 

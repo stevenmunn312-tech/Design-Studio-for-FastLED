@@ -3,9 +3,8 @@
 Active steps only. 1.1.0 is released on GitHub, the website and the Microsoft
 Store (2026-12-05). Every code finding of the two 2026-12-05 app review passes
 is done and recorded in the [changelog](CHANGELOG.md) and Git history; what is
-left of them needs a real machine or a later dependency release. The
-[2026-12-26 bug hunt](#bug-hunt-2026-12-26) has four leads left. Tick each when
-its outcome is recorded where it belongs, and empty this file when they are
+left of them needs a real machine or a later dependency release. Tick each step
+when its outcome is recorded where it belongs, and empty this file when they are
 done.
 
 - **Bench and community testing** is in the
@@ -52,24 +51,3 @@ Prepared 2026-12-17 (version, changelog, README, notices, support matrix).
 - [ ] **Drop the `workbox-build` glob override** in `package.json` once
   workbox-build takes glob 15 or later itself (it clears the dev-only glob and
   minimatch advisories under `vite-plugin-pwa`).
-
-## Bug hunt 2026-12-26
-
-What is left of four parallel hunts over the code at `9b165e008`. Everything else
-they found is fixed and in the [changelog](CHANGELOG.md). Line numbers are from
-that commit.
-
-### To confirm before scheduling
-
-Leads traced in code with no proof that a person can reach them.
-
-- [ ] **Open project saved elsewhere:** the Projects window takes a newer disk
-  version of the open project into the list while the canvas keeps the old graph
-  (`refreshFromDisk` in `src/state/projectStore.ts`), so the next save may
-  overwrite the newer one.
-- [ ] **Code node start-up:** the 100 ms timeout includes worker start-up
-  (`src/state/codeSandboxRuntime.ts:1001`), so a slow computer may never draw.
-- [ ] **Vendored libraries:** the HUB75, audio and ZeroI2S checks test only that
-  files exist, so a later version pin may keep the old copy.
-- [ ] **ESP32-S3 with an SD card and an ST7789:** automatic placement can put them
-  on two SPI buses, which the upload gate then blocks.

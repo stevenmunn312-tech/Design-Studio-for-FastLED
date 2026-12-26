@@ -23,6 +23,11 @@ class FakeWorker {
   terminate() { this.terminated = true }
 }
 
+/** What the real worker posts once its script has loaded. */
+function ready(worker: FakeWorker) {
+  worker.onmessage?.({ data: { ready: true } } as MessageEvent)
+}
+
 function respond(worker: FakeWorker, postedIndex: number, pixels: Uint8ClampedArray, error: string | null = null, computeMs = 0) {
   const id = worker.posted[postedIndex].id
   worker.onmessage?.({ data: { id, pixels, error, computeMs } } as MessageEvent)
@@ -110,6 +115,7 @@ describe('codeSandboxRuntime', () => {
     vi.useFakeTimers()
     evalCodeAsync('k-runaway', '', 'while(true){}', null, 0, 2, 2)
     const worker = FakeWorker.instances[0]
+    ready(worker)
     for (let frame = 1; frame <= 12; frame++) {
       vi.advanceTimersByTime(16)
       evalCodeAsync('k-runaway', '', 'while(true){}', null, frame / 60, 2, 2)
@@ -134,6 +140,7 @@ describe('codeSandboxRuntime', () => {
     vi.useFakeTimers()
     evalCodeAsync('k-timeout', '', 'while(true){}', null, 0, 2, 2)
     const worker = FakeWorker.instances[0]
+    ready(worker)
     expect(worker.terminated).toBe(false)
 
     vi.advanceTimersByTime(150) // past the ~100ms run budget, no response ever sent
@@ -147,10 +154,37 @@ describe('codeSandboxRuntime', () => {
     expect(FakeWorker.instances[1]).not.toBe(worker)
   })
 
+  // Worker creation and script loading used to spend the run's 100 ms, so a
+  // slow computer restarted the worker for ever and drew nothing.
+  it('does not count start-up against the run limit', () => {
+    vi.useFakeTimers()
+    evalCodeAsync('k-slow-start', '', 'while(true){}', null, 0, 2, 2)
+    const worker = FakeWorker.instances[0]
+    vi.advanceTimersByTime(3000)
+    expect(worker.terminated).toBe(false)
+    expect(getCodeError('k-slow-start')).toBeNull()
+
+    ready(worker)
+    vi.advanceTimersByTime(90)
+    expect(worker.terminated).toBe(false)
+    vi.advanceTimersByTime(20)
+    expect(worker.terminated).toBe(true)
+    expect(getCodeError('k-slow-start')).toMatch(/timed out/i)
+  })
+
+  it('replaces a worker that never starts', () => {
+    vi.useFakeTimers()
+    evalCodeAsync('k-no-start', '', 'leds[0] = CRGB::Red;', null, 0, 2, 2)
+    vi.advanceTimersByTime(20_000)
+    expect(FakeWorker.instances[0].terminated).toBe(true)
+    expect(getCodeError('k-no-start')).toMatch(/did not start/i)
+  })
+
   it('a response arriving just before the timeout cancels it (no spurious respawn)', () => {
     vi.useFakeTimers()
     evalCodeAsync('k-late', '', 'leds[0] = CRGB::Red;', null, 0, 2, 2)
     const worker = FakeWorker.instances[0]
+    ready(worker)
     vi.advanceTimersByTime(50)
     respond(worker, 0, new Uint8ClampedArray(2 * 2 * 3))
     vi.advanceTimersByTime(100) // past the original budget, but the timeout was cleared on response

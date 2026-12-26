@@ -202,6 +202,14 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   blank or small stale copy (localStorage quota exceeded while the helper was deaf) can never replace
   a large project (seen twice on 2026-10-30). When a save reaches neither the helper nor the browser,
   the status bar says so.
+- **A refused save is never a base, and a refresh never re-bases the canvas.** `forkedOnDisk` marks a
+  project whose file holds someone else's save; `saveBase` then ignores `sentByThisTab`, or the next
+  autosave would name the refused one and get through. The Projects window's refresh keeps the open
+  project's own list entry when the file is newer, because the canvas still shows the older graph.
+- **A vendored library is judged by version, not by presence.** Every fbuild `_ensure_*` check compares
+  the copy with its pin (`_vendored_library_matches_pin`, or the library's own `*_matches_pin`), so
+  moving a pin replaces the copy. ESP32-audioI2S states the wrong version of itself and relies on
+  `.fls-version`.
 - **The browser copy lives in IndexedDB, written behind.** `browserProjectDb.ts` holds one record per
   project and per recovery snapshot; the store's in-memory list is the live copy and `persist` queues
   a write of only the records whose identity changed (`storedProjects`). `hydrateProjectStorage` runs

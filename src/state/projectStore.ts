@@ -260,8 +260,16 @@ export function editedFromStaleBase(local: SavedProject, disk: SavedProject): bo
  */
 const sentByThisTab = new Map<string, number>()
 
+/**
+ * Projects whose file holds a save made elsewhere that this tab's copy does
+ * not descend from. A refused save is never a base: counting it as one let the
+ * next autosave through, over the save the refusal had just protected.
+ */
+const forkedOnDisk = new Set<string>()
+
 /** The disk version a save descends from, or undefined when unknown. */
 function saveBase(project: SavedProject): number | undefined {
+  if (forkedOnDisk.has(project.id)) return project.diskBase
   const sent = sentByThisTab.get(project.id)
   if (project.diskBase === undefined) return sent
   return sent === undefined ? project.diskBase : Math.max(project.diskBase, sent)
@@ -276,16 +284,20 @@ function queueProjectUpsert(project: SavedProject) {
   const save = saveProjectToDisk(forDisk(project), {
     baseUpdatedAt,
     // Kept journalled: the next load's reconcile keeps both versions.
-    onConflict: () => useUiStore.getState().setStatus(
-      `Not saved: ${project.name} on disk is newer than the save this tab started from. Reload to keep both versions.`,
-      'error',
-    ),
+    onConflict: () => {
+      forkedOnDisk.add(project.id)
+      useUiStore.getState().setStatus(
+        `Not saved: ${project.name} on disk is newer than the save this tab started from. Reload to keep both versions.`,
+        'error',
+      )
+    },
   }).then((saved) => {
     helperHoldsProjects = saved
     if (!saved) {
       if (project.id === useProjectStore.getState().currentProjectId) warnIfSavedNowhere()
       return
     }
+    forkedOnDisk.delete(project.id)
     acknowledgeSave(project.id, project.updatedAt)
     // The file now holds this version, so later edits descend from it. Kept
     // in memory; the next persist carries it to storage.
@@ -1320,6 +1332,23 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     // Re-read: an autosave may have landed while the retries were in flight.
     const state = get()
     const journal = loadSyncJournal()
+    // The canvas still shows the version the open project was loaded from, so
+    // a save made elsewhere must not take its place in the list: the next save
+    // of this canvas would then count as an edit of that one and replace it.
+    // Left as it is, that save is refused, and the next load keeps both.
+    const open = options?.startup ? undefined : state.projects.find((project) => project.id === state.currentProjectId)
+    const openElsewhere = open && nextDisk.some((project) => project.id === open.id
+      && (project.updatedAt > open.updatedAt || editedFromStaleBase(open, project)))
+    for (const id of forkedOnDisk) sentByThisTab.delete(id)
+    forkedOnDisk.clear()
+    if (openElsewhere) {
+      forkedOnDisk.add(open.id)
+      nextDisk = nextDisk.filter((project) => project.id !== open.id)
+      useUiStore.getState().setStatus(
+        `"${open.name}" was saved somewhere else since it was opened here. Reload to load that version. Changes made here are kept as a copy.`,
+        'info',
+      )
+    }
     const { projects, projectsToSave, keptCopies } = reconcileProjectsFromDisk(
       nextDisk,
       state.projects,

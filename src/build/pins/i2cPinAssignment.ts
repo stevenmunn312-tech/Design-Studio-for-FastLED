@@ -6,7 +6,7 @@ import { boardOffersPins } from '../boards/boardPinPolicy'
 import { assignPartPins, type PartPinAssignment, type PartPinRequest } from '../parts/partPinAssignment'
 import { busAssignmentFor, type BusRole } from './busTopology'
 import { fixedSpiPins, spiPinsUnreachable, unreachableSpiReason, type BoardSpiPins } from '../boards/boardSpiPins'
-import { tftTransportForProps } from '../../state/nodeLibrary'
+import { isSpiPanel, panelPinsOnBus, spiBusInUse } from './sharedSpiBus'
 import { powerSwitchPwmHz } from '../../state/peripherals/powerSwitch'
 
 /** Use the collector's transport rules, including RTC mode and OLED module. */
@@ -92,13 +92,16 @@ export function assignHardwarePartPins(
       properties: { ...properties, sdaPin: 0, sclPin: 1 },
     },
   }
-  const spi = nodeType === 'TransportDisplay' && tftTransportForProps(properties) === 'spi'
-    ? fixedSpiPins(profile)
-    : undefined
-  if (!spi && i2cPinUses([probe], fqbn).length === 0) return assignPartPins(profile, fqbn, nodes, requests)
+  const panel = isSpiPanel(probe)
+  const spi = panel ? fixedSpiPins(profile) : undefined
+  const shared = panel ? spiBusInUse(nodes, profile) : null
+  if (!spi && !shared && i2cPinUses([probe], fqbn).length === 0) return assignPartPins(profile, fqbn, nodes, requests)
   const bus = spi && profile
     ? assignFixedSpiPins(profile, fqbn, nodes, spi, requests)
-    : assignBoardI2cPins(profile, fqbn, nodes)
+    : shared
+      ? { ok: true as const, pins: Object.fromEntries(
+          Object.entries(panelPinsOnBus(shared)).filter(([key]) => requests.some((request) => request.key === key))) }
+      : assignBoardI2cPins(profile, fqbn, nodes)
   if (!bus.ok) return bus
   const remaining = requests.filter((request) => !(request.key in bus.pins))
   const assigned = assignPartPins(profile, fqbn, [

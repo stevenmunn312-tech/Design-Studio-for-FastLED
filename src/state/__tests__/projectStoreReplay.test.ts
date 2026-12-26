@@ -51,7 +51,7 @@ describe('project pending-save replay', () => {
     vi.mocked(backend.listProjects).mockResolvedValue(listing([disk]))
     vi.mocked(backend.saveProjectToDisk).mockResolvedValue(true)
     const { useProjectStore } = await import('../projectStore')
-    await useProjectStore.getState().refreshFromDisk()
+    await useProjectStore.getState().refreshFromDisk({ startup: true })
     return { backend, saved: useProjectStore.getState().projects[0] }
   }
 
@@ -239,6 +239,45 @@ describe('project pending-save replay', () => {
     store.getState().saveCurrentWorkspace(project(5, 1).workspace)
     expect(vi.mocked(backend.saveProjectToDisk).mock.calls.map(([saved]) => saved.id)).toEqual(['A'])
     expect(store.getState().projects.find((entry) => entry.id === 'B')?.workspace).toEqual(named('B', 90).workspace)
+  })
+
+  // The list took the newer file while the canvas kept the older graph, so
+  // the next autosave named the newer file as its base and replaced it.
+  it.each([['unedited', false], ['edited', true]])('never saves an %s canvas over a save made elsewhere', async (_label, edited) => {
+    const { backend, store } = await openWithTwo()
+    const { useUiStore } = await import('../uiStore')
+    if (edited) {
+      vi.mocked(backend.saveProjectToDisk).mockResolvedValue(false)
+      store.getState().saveCurrentWorkspace(project(2, 1).workspace)
+      vi.mocked(backend.saveProjectToDisk).mockClear()
+    }
+    // The helper's rule: a base older than the file is refused.
+    const elsewhere = 200
+    vi.mocked(backend.saveProjectToDisk).mockImplementation(async (saved, options) => {
+      if (saved.id !== 'A' || (options?.baseUpdatedAt ?? -1) >= elsewhere) return true
+      options?.onConflict?.()
+      return false
+    })
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([named('A', elsewhere), named('B', 95)]))
+    await store.getState().refreshFromDisk()
+    expect(useUiStore.getState().statusText).toMatch(/saved somewhere else/)
+    expect(store.getState().projects.find((entry) => entry.id === 'A')?.diskBase).toBe(100)
+    expect(store.getState().projects.find((entry) => entry.id === 'B')?.updatedAt).toBe(95)
+
+    for (const count of [5, 6, 7]) {
+      store.getState().saveCurrentWorkspace(project(count, 1).workspace)
+      await new Promise((resolve) => setTimeout(resolve, 2))
+    }
+    const bases = vi.mocked(backend.saveProjectToDisk).mock.calls
+      .filter(([saved]) => saved.id === 'A').map(([, options]) => options?.baseUpdatedAt)
+    expect(bases.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(bases)).toEqual(new Set([100]))
+
+    // The next load keeps the file and the canvas's own version.
+    await store.getState().refreshFromDisk({ startup: true })
+    const projects = store.getState().projects
+    expect(projects.find((entry) => entry.id === 'A')?.workspace).toEqual(named('A', elsewhere).workspace)
+    expect(projects.find((entry) => entry.name === 'A (browser copy)')?.workspace).toEqual(project(7, 1).workspace)
   })
 
   it('keeps the open project when its file is gone, and still drops others', async () => {

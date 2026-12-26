@@ -17,6 +17,7 @@ import { RTC_MODULE_NODE_TYPE } from '../../state/peripherals/rtcModule'
 import { DMX_TRANSCEIVER_NODE_TYPE } from '../../state/peripherals/dmxTransceiver'
 import { MIDI_INTERFACE_NODE_TYPE } from '../../state/peripherals/midiSource'
 import { useUploadStore } from '../../state/upload/uploadStore'
+import { cardPinsOnBus, spiBusInUse } from '../../build/pins/sharedSpiBus'
 import { sdSpiPinsForBoard } from '../../build/pins/sdPinDefaults'
 import { displayHasTouch } from '../../build/parts/partCatalogue'
 import { partOptionProperty } from '../../build/parts/partOptions'
@@ -344,7 +345,12 @@ export function benchPartActions({
     if (!definition || (entry.singleton && hasPartOfType(entry.nodeType))) return
     const moduleProperty = partOptionProperty(entry.nodeType)
     const amp = boardProfile?.peripheralPins?.max98357
-    const sdSpiPins = entry.nodeType === 'SDCard' ? sdSpiPinsForBoard(boardProfile, selectedFqbn) : null
+    // A card joins the SPI bus a colour panel already uses.
+    const usualSdPins = entry.nodeType === 'SDCard' ? sdSpiPinsForBoard(boardProfile, selectedFqbn) : null
+    const spiBus = usualSdPins ? spiBusInUse(nodes, boardProfile) : null
+    const sdSpiPins = usualSdPins && spiBus
+      ? cardPinsOnBus(spiBus, usualSdPins, boardProfile, selectedFqbn, nodes)
+      : usualSdPins
     // Inputs and fixtures share one allocator: I2C joins the board bus, while
     // exclusive signals take free GPIO. Shelf availability uses the same rule.
     const pinRequests = fixturePinRequests(entry.nodeType, moduleId) ?? entry.pinRequests

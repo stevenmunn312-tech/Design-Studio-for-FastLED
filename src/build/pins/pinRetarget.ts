@@ -48,6 +48,7 @@ import {
 } from '../../state/nodeLibrary'
 import { OLED_TRANSPORT_PINS } from '../../state/displays/oledSurface'
 import { sdSpiPinsForBoard, type SdSpiPins } from './sdPinDefaults'
+import { cardPinsOnBus, isSpiPanel, panelPinsOnBus, spiBusOf, type SharedSpiBus } from './sharedSpiBus'
 import { normalizeButtonBankEntries, type ButtonBankEntry } from '../../state/player/buttonBank'
 import { touchButtonTransport } from '../../state/peripherals/touchButton'
 import { integratedPinsFor } from '../boards/integratedBoardHardware'
@@ -930,6 +931,20 @@ function retargetPartPins(
   }
   const order = [...nodes].sort((a, b) => Number(takesFixedPins(b)) - Number(takesFixedPins(a)))
 
+  // The SPI bus an SD card and any colour panels share: the one the user chose
+  // for a part on this board, else that of the first part placed below.
+  let spiBus: SharedSpiBus | null = null
+  const sharesSpi = !fixedSpiPins(profile)
+  for (const node of sharesSpi ? nodes : []) {
+    spiBus ??= spiBusOf(node, ownedNow(node), profile)
+  }
+  const pinsOnSharedBus = (node: StudioNode): Record<string, number> | null => {
+    if (!spiBus) return null
+    if (isSpiPanel(node)) return panelPinsOnBus(spiBus)
+    const usual = node.data.nodeType === 'SDCard' ? sdSpiPinsForBoard(profile, fqbn) : null
+    return usual && sdPinProperties(cardPinsOnBus(spiBus, usual, profile, fqbn, claimedAsNodes(claimed)))
+  }
+
   for (const node of order) {
     const plan = PART_PIN_PLANS[node.data.nodeType]
     if (!plan) continue
@@ -973,7 +988,7 @@ function retargetPartPins(
 
     const fixed: Record<string, number> | null = movable.length === 0
       ? {}
-      : fixedPinsFor(plan, profile, properties, fqbn)
+      : pinsOnSharedBus(node) ?? fixedPinsFor(plan, profile, properties, fqbn)
     // The keys the board's fixed answer leaves open: all of them with no
     // answer, none for a part whose answer covers every pin, and the rest of a
     // part that fixes only some (a protected switch's I2C pair, beside its EN,
@@ -1011,6 +1026,7 @@ function retargetPartPins(
     const resolved = { ...next, ...mine }
     for (const pin of Object.values(resolved)) claimed.add(pin)
     resolvedIds.add(node.id)
+    if (sharesSpi) spiBus ??= spiBusOf(node, resolved, profile)
 
     const changed = Object.entries(resolved).filter(([key, pin]) => Number(properties[key]) !== pin)
     const memoryChanged = JSON.stringify(memory) !== JSON.stringify(userPinsByBoard(properties))

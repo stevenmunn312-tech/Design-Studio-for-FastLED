@@ -147,6 +147,9 @@ Record new patterns for this area here.
   and fails on two groups. Ethernet keeps its own rule. On a CYD the card slot
   and panel are soldered to separate buses, so the card says to leave one out
   instead of moving pins.
+  Placement avoids the split (`build/pins/sharedSpiBus.ts`): a new panel or card
+  joins the bus the other is on, and a board change moves both onto one, led by
+  the pins the user chose for that board.
 - The advisory RAM warning on a board with no measured
   `internalRamBudgetBytes` is `advisoryRamBudgetFor`: 60 % of the chip's own
   SRAM where the FQBN names the chip (`chipSramForFqbn` in

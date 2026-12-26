@@ -17,10 +17,14 @@
 // empty-state worker takes over on the next call.
 
 import type { Frame, RGB } from './palettes/ledColor'
-import type { RunRequest, RunResponse } from './codeSandbox.worker'
+import type { RunRequest, RunResponse, WorkerReady } from './codeSandbox.worker'
 import { codeInputNames } from './codeInputs'
 
 const RUN_TIMEOUT_MS = 100
+/** Loading the worker's own script is no run of the pasted code. A slow
+ *  computer took longer than a run is allowed, so every fresh worker was killed
+ *  before it began and the node never drew. */
+const START_TIMEOUT_MS = 15_000
 
 // ── C++→JS transpile ───────────────────────────────────────────────────────
 // Lightweight, best-effort so pasted FastLED sketches can be approximated in
@@ -979,6 +983,8 @@ export function transpileSections(globalCode: string, code: string): { globalBod
 // ── Worker instance pool (one per Code-node instance, keyed by stateKey) ──
 interface Instance {
   worker: Worker
+  /** Whether the worker has loaded, so a run's time is its own. */
+  started: boolean
   nextRunId: number
   /** Id of the one request the worker is answering, or null when idle. */
   pendingRunId: number | null
@@ -1063,11 +1069,16 @@ function createInstance(key: string, W: number, H: number): Instance | null {
     return null
   }
   const inst: Instance = {
-    worker, nextRunId: 1, pendingRunId: null, queued: null, timeoutHandle: null,
+    worker, started: false, nextRunId: 1, pendingRunId: null, queued: null, timeoutHandle: null,
     lastFrame: blankFrame(W, H), answered: false, lastW: W, lastH: H,
   }
-  worker.onmessage = (e: MessageEvent<RunResponse>) => {
+  worker.onmessage = (e: MessageEvent<RunResponse | WorkerReady>) => {
     const msg = e.data
+    if ('ready' in msg) {
+      inst.started = true
+      if (inst.pendingRunId !== null) armTimeout(key, inst)
+      return
+    }
     if (msg.id !== inst.pendingRunId) return   // not the in-flight request — ignore
     clearPendingTimeout(inst)
     inst.pendingRunId = null
@@ -1126,16 +1137,24 @@ export function evalCodeAsync(
   return inst.lastFrame
 }
 
+/** Bound the run in flight, or the worker's start-up until it reports ready. */
+function armTimeout(key: string, inst: Instance): void {
+  clearPendingTimeout(inst)
+  const started = inst.started
+  inst.timeoutHandle = setTimeout(() => {
+    codeError.set(key, started
+      ? 'Execution timed out — code was terminated'
+      : 'Code sandbox did not start — trying again')
+    respawn(key)
+  }, started ? RUN_TIMEOUT_MS : START_TIMEOUT_MS)
+}
+
 /** Send one request and arm its timeout. Only called when nothing is in
  *  flight, so the timeout always measures a single run of the pasted code. */
 function post(key: string, inst: Instance, req: Omit<RunRequest, 'id'>): void {
   const id = inst.nextRunId++
   inst.pendingRunId = id
-  inst.timeoutHandle = setTimeout(() => {
-    if (inst.pendingRunId !== id) return
-    codeError.set(key, 'Execution timed out — code was terminated')
-    respawn(key)
-  }, RUN_TIMEOUT_MS)
+  armTimeout(key, inst)
   const message: RunRequest = { id, ...req }
   if (req.seed) inst.worker.postMessage(message, [req.seed.buffer])
   else inst.worker.postMessage(message)
