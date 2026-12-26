@@ -19,9 +19,25 @@ share link, migrating it where a shape has changed.
 - The Code node preview runs single-precision C++: float literals such as `0.5f`
   and calls such as `sinf`, `sqrtf`, `fabsf` and `fmodf`, which used to stop the
   preview with an error.
+- **ESP-NOW Input** (experimental): a node that reads a number, from 0 to 1, that a
+  sketch of your own broadcasts from another ESP32, with no router. **Copy sender
+  code** on the node gives you the code for that sketch with the node's channel
+  already in it, and Help shows the same code. It only receives, and it does not
+  check who is sending.
+- Checks warns when a power cap is so low that FastLED would keep every LED off, and
+  offers a cap that lights them.
+
+### Changed
+
+- Sketches build with FastLED 3.10.10 and the upload helper uses fbuild 2.5.61. The
+  first upload after updating takes longer while they download and build. The power
+  cap counts only the LEDs, as before: FastLED 3.10.10 would otherwise also take the
+  board's own draw off it and dim them more.
 
 ### Fixed
 
+- A microphone, amplifier or SD card added on an ESP32 no longer lands on a pin another
+  part already uses, and changing board keeps them apart too where the board has room.
 - The Standard LED preview no longer washes out to white where a broad area is
   bright, such as a pale sky. Glow from neighbouring LEDs now levels off, so
   colours, shading and the gaps between LEDs stay visible.

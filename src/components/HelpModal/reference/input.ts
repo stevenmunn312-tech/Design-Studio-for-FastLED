@@ -1,3 +1,4 @@
+import { espNowSenderSketch } from '../../../state/peripherals/espNowInput'
 import { irRemoteButtonHandle } from '../../../state/peripherals/irRemote'
 import { KEYPAD_PART_ID, keypadKeyPort, keypadLegends } from '../../../state/peripherals/keypad'
 import { TOUCH_PAD_PAD_COUNT, touchPadPadPort } from '../../../state/peripherals/touchPad'
@@ -938,6 +939,44 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       wires: ['idle.frame > choose.a', 'ddp.frame > choose.b', 'ddp.live > choose.select'],
       explanation: 'DDP Input brings in frames from xLights or LedFx. Its Live output goes true while frames arrive, so Frame Switch shows the stream then and Pacifica the rest of the time. When the sender stops between songs, the board goes back to its own pattern two seconds later instead of freezing on the last frame.',
       preview: 'With nothing streaming, the {output} shows Pacifica’s ocean. Start a DDP stream aimed at this computer and the sequence takes over; stop it and Pacifica returns.',
+    }),
+  },
+
+  EspNowInput: {
+    overview: [
+      'ESP-NOW Input receives one number that another ESP board broadcasts, with no router and no password. Use it when a sketch you wrote already measures something, such as a room’s light level, and every Design Studio board in range should follow it.',
+      'The node only listens, and only to numbers from 0 to 1. Divide your own reading before you send it: a level from 0 to 255 is sent as level / 255.',
+      'This node is experimental. Nothing checks who is sending, so anyone in radio range who knows the packet can send a value too. Do not use it for anything that must be safe or private.',
+      'It needs an ESP32 with a radio (classic, S2, S3, C3 or C6) or an ESP8266, and it cannot share a board with a board link between two boards of one project.',
+    ],
+    steps: [
+      'Add the node and pick a Channel from 1 to 13. Several values can share a channel: give each its own Value number.',
+      'Click Copy sender code on the node. The code already holds that node’s channel and value number.',
+      'Paste it into your other board’s sketch, put your own reading in studioSend(), and upload that sketch.',
+      'If either board joins Wi-Fi, the router decides its channel. Set the router to a fixed channel and use the same number on the other board.',
+    ],
+    code: {
+      title: 'Code for the sending board',
+      intro: 'A complete ESP32 sketch, with channel 1 and value number 1. To add it to a sketch you have, copy everything above setup(), call studioBegin() once in your setup() and studioSend() in your loop().',
+      text: espNowSenderSketch(),
+    },
+    outputs: {
+      value: 'The number last received, from 0 to 1. Values outside that range are held to its ends.',
+      connected: 'True while packets keep arriving, and false once the timeout passes without one.',
+    },
+    propertyNote: 'Send more often than the timeout, even when the value has not changed. The code sends five times a second.',
+    example: example({
+      featured: 'EspNowInput',
+      title: 'Lights that follow the room',
+      nodes: {
+        room: ['EspNowInput'],
+        level: ['MapRange', { inMin: 0, inMax: 1, outMin: 0.1, outMax: 1 }],
+        waves: ['Pacifica'],
+        dim: ['BrightnessMod'],
+      },
+      wires: ['room.value > level.value', 'waves.frame > dim.frame', 'level.result > dim.brightness'],
+      explanation: 'Another board measures the light in the room and sends it, and ESP-NOW Input reads it. Map Range keeps a dim room from turning the picture off altogether, and Brightness applies the result to Pacifica.',
+      preview: 'Drag the slider on ESP-NOW Input to play the part of the other board. The {output} dims and brightens with it.',
     }),
   },
 }

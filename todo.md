@@ -24,12 +24,11 @@ not wait for the fixes, and is announced quietly. Signing and the wide promotion
 move to 1.3.0. In order:
 
 - [x] Review the bug hunt fixes, then hunt for bugs that lose work.
-- [ ] Pin FastLED 3.10.10 and fbuild 2.5.61. Check first whether FastLED's
-  stricter power budget (its #5139, #5180) dims builds with a power limit
-  (`powerLimitCpp.ts`), and recheck the `ledDrivers.ts` tables against its source.
-- [ ] ESP-NOW Input node ([issue 210](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/issues/210)):
-  numbers from a user's own sketch. Receive only, ESP32 and ESP8266,
-  experimental.
+- [x] Pin FastLED 3.10.10 and fbuild 2.5.61, with the power budget and the
+  `ledDrivers.ts` tables checked against its source.
+- [x] ESP-NOW Input node ([issue 210](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/issues/210)):
+  numbers from a user's own sketch, with a button that copies the sender code.
+  Receive only, ESP32 and ESP8266, experimental.
 - [ ] Test the app by using it in a browser, with the new node and versions.
 - [ ] **Just before code freeze: check for an fbuild release newer than the
   pin**, and read its notes before moving to it. 2.5.60 left ESP32-C6 and S3

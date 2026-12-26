@@ -7,7 +7,7 @@ import { CPP_SHIM_HELPERS, makeShims } from '../fastledShims'
 
 /*
  * The sketch's trig and beat shims, run on the PC against the preview's. The
- * FastLED functions they call are copied here from FastLED 3.10.9
+ * FastLED functions they call are copied here from FastLED 3.10.10
  * (platforms/shared/trig8.h, platforms/shared/scale8.h with
  * FASTLED_SCALE8_FIXED), so the preview's ports are held to the C integer
  * types as well as to the shim lines. Needs a host g++ (WSL's on Windows) and

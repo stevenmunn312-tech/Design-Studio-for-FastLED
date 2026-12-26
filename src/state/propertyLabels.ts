@@ -588,6 +588,11 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   DdpInput: {
     udpPort: 'UDP port',
   },
+  EspNowInput: {
+    valueNumber: 'value number',
+    timeoutSeconds: 'timeout (s)',
+    whenLost: 'when lost',
+  },
   DMXChannel: {
     activeThreshold: 'active >=',
   },

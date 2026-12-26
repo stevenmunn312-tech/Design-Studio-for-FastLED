@@ -12,6 +12,7 @@ import { accessoryHelpEntries, partHelpEntries, type PartHelpEntry } from './par
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
 import { PORT_DESCRIPTIONS } from './portCopy'
 import { Icon, PortIcon } from '../icons/Icon'
+import CopyTextButton from '../CopyTextButton/CopyTextButton'
 import styles from './NodeReference.module.css'
 
 const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
@@ -437,6 +438,15 @@ function NodeArticle({ node }: { node: NodeDefinition }) {
         <section className={styles.manualSection}>
           <h2>Set up and connect</h2>
           <ol>{entry.steps.map((step) => <li key={step}><p>{step}</p></li>)}</ol>
+        </section>
+      )}
+
+      {entry.code && (
+        <section className={styles.manualSection}>
+          <h2>{entry.code.title}</h2>
+          <p>{entry.code.intro}</p>
+          <pre className={styles.takeawayCode} tabIndex={0} aria-label={entry.code.title}><code>{entry.code.text}</code></pre>
+          <CopyTextButton className={styles.tryLiveButton} text={entry.code.text} label="Copy code" />
         </section>
       )}
 

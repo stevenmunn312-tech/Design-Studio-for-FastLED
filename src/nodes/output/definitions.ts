@@ -253,7 +253,7 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       // SK6812-RGBW only: how the white diode is filled from each RGB pixel
       // (src/state/output/chipsetOptions.ts RGBW_MODE_OPTIONS).
       rgbwMode: 'exact',
-      // Retired: FastLED 3.10.9 applies temporal dithering only at a measured
+      // Retired: FastLED 3.10.10 applies temporal dithering only at a measured
       // 100 Hz or more and decides that itself. Kept because v1 saves name it
       // (saveFormatBaseline.json); hidden as an internal property, never read.
       dither: true,

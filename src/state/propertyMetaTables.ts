@@ -12,6 +12,7 @@ import { MAX_PIN_NUMBER } from '../build/boards/boardGpio'
 import { CLOCKED_DATA_RATES_MHZ } from '../build/ledDrivers'
 import { DMX_FIXTURE_COUNT, DMX_FIXTURE_SEND_MODES, SACN_MAX_UNIVERSE } from './peripherals/dmxFixture'
 import { DMX_CHANNEL_COUNT } from './peripherals/dmx'
+import { ESP_NOW_WHEN_LOST } from './peripherals/espNowInput'
 import { LED_OUTPUT_SUPPLY_VOLTS } from '../build/parts/manifest/ledOutputBlock'
 import { EASE_PICKER_TYPES, SWEEP_EASE_TYPES } from '../nodes/math/easing'
 import { PALETTE_ENDS, SWEEP_MOTIONS } from '../nodes/color/paletteMotion'
@@ -455,6 +456,13 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
   },
   DdpInput: {
     udpPort: { control: 'slider', min: 1, max: 65535, step: 1, entry: 'number' },
+  },
+  EspNowInput: {
+    channel: { control: 'slider', min: 1, max: 13, step: 1 },
+    valueNumber: { control: 'slider', min: 1, max: 255, step: 1, entry: 'number' },
+    timeoutSeconds: { control: 'slider', min: 1, max: 60, step: 1 },
+    whenLost: { control: 'select', options: [...ESP_NOW_WHEN_LOST] },
+    fallback: { control: 'slider', min: 0, max: 1, step: 0.01 },
   },
   RTCInput: {
     timeSource: { control: 'select', options: ['Compile Time', 'Manual', 'NTP', 'DS3231'] },

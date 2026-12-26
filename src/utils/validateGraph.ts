@@ -37,6 +37,7 @@ import {
 } from '../build/pins/busTopology'
 import { selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { undersizedSegments } from '../build/power/powerCap'
+import { ledIdleMilliamps } from '../codegen/output/powerLimitCpp'
 import { converterRoles, powerConverterModuleFor } from '../state/peripherals/powerConverter'
 import { micFqbnForBoardProfile, micSupportedForBoard, micUnsupportedMessage } from '../build/pins/micPinDefaults'
 import { estimateWireTime, wireTimeAdvice } from './wireTime'
@@ -59,6 +60,7 @@ import {
 import { wifiRadioUsedIn } from '../build/wifiRadio'
 import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
 import { fqbnHasWifi } from '../state/peripherals/networkCapability'
+import { espNowInputValidationIssues } from './espNowInputValidation'
 import { dinMidiInputs, midiUsesUart } from '../state/peripherals/midiSource'
 import { dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import { findDataLaneErrors, findDataLaneIssuesInGraph } from './dataLaneValidation'
@@ -1038,6 +1040,7 @@ export function findDeployBlockingErrors(
     ...findBuzzerErrors(nodes, selectedFqbn),
     ...findEthernetErrors(nodes, selectedFqbn),
     ...findWebRemoteErrors(nodes, selectedFqbn),
+    ...espNowInputValidationIssues(nodes, selectedFqbn).map(validationIssueMessage),
     ...findI2cBusErrors(nodes),
     ...findSpiBusErrors(nodes, edges),
     ...findFixedI2sPinErrors(nodes),
@@ -1095,6 +1098,23 @@ function supplyDiagnostics(nodes: StudioNode[], options: GraphDiagnosticOptions)
         repair: { kind: 'set-power-cap', milliamps: supply.capMa, ...(boardId ? { boardId } : {}) },
       })
     }
+  }
+  // A cap at or under what the LED chips draw with every LED off: FastLED
+  // finds no brightness that fits and keeps the whole fixture dark.
+  const idleMa = ledIdleMilliamps(nodes, power.supplyVolts)
+  if (board && power.configuredMa != null && power.configuredMa <= idleMa) {
+    const raised = power.defaultCapMa > idleMa ? power.defaultCapMa : null
+    diagnostics.push({
+      id: `${board.id}-cap-under-idle`, severity: 'warning', category: 'power',
+      title: 'The power cap keeps the LEDs dark',
+      message: `The cap is ${amps(power.configuredMa)}, and the chips in ${power.ledCount} LEDs draw about ${amps(idleMa)} even when every LED is off. Nothing is left to light them, so FastLED keeps them off.`,
+      fix: raised != null ? `Raise the cap to ${amps(raised)}.` : 'Use a larger supply, or fewer LEDs.',
+      nodeIds: [], nodeLabel: nodeLabel(board),
+      ...(raised != null ? {
+        action: 'set-power-cap' as const,
+        repair: { kind: 'set-power-cap' as const, milliamps: raised, ...(boardId ? { boardId } : {}) },
+      } : {}),
+    })
   }
   for (const segment of undersizedSegments(supply)) {
     diagnostics.push({
@@ -1320,6 +1340,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...dmxFixtureValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...collectedPatternValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
+  diagnostics.push(...espNowInputValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))
   diagnostics.push(...spiBusValidationIssues(nodes, edges))
   diagnostics.push(...fixedI2sPinValidationIssues(nodes))

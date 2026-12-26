@@ -39,6 +39,10 @@ flashed.
   peak radio transmit draw). Only supplies at the LEDs' voltage count. With
   several supplies the cap stays one global figure (FastLED's model) and cannot
   protect any one supply. The cap never sizes hardware.
+- The cap is the LEDs' own budget, so sketches tell FastLED 3.10.10 to charge no
+  controller draw to it (`powerLimitCpp.ts`). FastLED does charge 5 mW of idle draw
+  per LED, and keeps every LED off when the cap is no higher than that sum; Checks
+  warns about such a cap.
 - Fuses keep the 75% continuous-loading rule. A fuse sits at the battery
   positive in every battery case.
 - With several supplies each should cover its own segment at full white. A

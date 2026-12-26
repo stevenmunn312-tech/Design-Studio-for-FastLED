@@ -1,10 +1,10 @@
 
-=== install FastLED 3.10.9 ===
+=== install FastLED 3.10.10 ===
 $ <command>
-Downloading FastLED@3.10.9...
-Error installing FastLED: Get "https://downloads.arduino.cc/libraries/github.com/FastLED/FastLED-3.10.9.zip": dial tcp: lookup downloads.arduino.cc: no such host
-[install FastLED 3.10.9 exit code: 1 · 1.0s]
-[error] failed to install FastLED 3.10.9. Check the network connection or run 'arduino-cli lib install FastLED@3.10.9' and try again.
+Downloading FastLED@3.10.10...
+Error installing FastLED: Get "https://downloads.arduino.cc/libraries/github.com/FastLED/FastLED-3.10.10.zip": dial tcp: lookup downloads.arduino.cc: no such host
+[install FastLED 3.10.10 exit code: 1 · 1.0s]
+[error] failed to install FastLED 3.10.10. Check the network connection or run 'arduino-cli lib install FastLED@3.10.10' and try again.
   [time] total 1.0s
 
 *** BUILD FAILED (exit code 1) *** A download the build needs did not finish, so the sketch was not compiled and nothing was sent to the board. Check the internet connection and try again — see the note above.

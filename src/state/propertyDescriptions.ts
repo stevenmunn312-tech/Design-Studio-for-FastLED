@@ -771,6 +771,13 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
   DdpInput: {
     udpPort: 'UDP port the local helper and the firmware listen on for DDP packets. 4048 is the protocol\'s port.',
   },
+  EspNowInput: {
+    channel: 'Radio channel to listen on, 1 to 13. The sending sketch must use the same one. On a board that joins Wi-Fi the router sets the channel and this is ignored.',
+    valueNumber: 'Which value to read, 1 to 255. Give each value your sketches send its own number.',
+    timeoutSeconds: 'Connected goes false after this long without a packet.',
+    whenLost: 'What Value reads once the sender has gone quiet: the last number it sent, or the fallback.',
+    fallback: 'Read before the first packet arrives, and after a loss when set to use the fallback.',
+  },
   MidiInput: {
     midiSource: 'Web MIDI reads the browser\'s controller in preview only; DIN (UART) reads the MIDI interface on the bench, which the Hardware tab adds, so the sketch follows it too.',
     channel: 'MIDI channel to listen on, 1 to 16; 0 listens to every channel.',

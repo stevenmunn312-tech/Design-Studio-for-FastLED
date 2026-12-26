@@ -75,7 +75,7 @@ normal build path. Record new patterns for this area here.
   (`ledHardwareFromProps` turns anything else into `null`). Keep rates whole MHz: on software-SPI
   platforms the macro is `CPU MHz / n` in integer arithmetic.
 - **`FastLED.setExclusiveDriver<fl::Bus::B, N>()` does not move a legacy `addLeds<WS2812B, PIN>`
-  output** (FastLED 3.10.9's `ClocklessIdf5` binds RMT through its `SlimBridgeController` base). The
+  output** (FastLED 3.10.10's `ClocklessIdf5` binds RMT through its `SlimBridgeController` base). The
   Board's LED driver goes through `withLedDriver` (`src/codegen/output/ledDriverCpp.ts`), a text pass
   every generator runs last: it adds B's `bus_traits.h` after the FastLED include, the exclusive call
   before the first `addLeds`, and rebuilds each recognised clockless `addLeds` line as a
@@ -281,7 +281,7 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   `_paceFrame(periodUs)` line that `isLoopPacing` recognises (the telemetry report goes before it;
   the show builder's pattern extraction skips it). `withLoopPacing(source)`, the last step of each
   generator, adds the function above `loop()` from the finished text. It only sleeps, never re-sends:
-  FastLED 3.10.9's `show()` clears each controller's dither for the frame while its measured
+  FastLED 3.10.10's `show()` clears each controller's dither for the frame while its measured
   refresh rate is under 100 Hz (`endShowLeds` restores it after), so below that a refresh sent to
   dither re-sent identical bytes. Dithering does act at a Frame rate of 100 or more on a board
   that keeps up, except on AVR, RGBW, WS2816 and the HD chipsets, where FastLED disables it. It

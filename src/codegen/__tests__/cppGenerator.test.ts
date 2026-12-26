@@ -351,7 +351,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('FastLED.setCorrection(TypicalLEDStrip);')
   })
 
-  // FastLED 3.10.9 turns dithering off at the first show, so the retired
+  // FastLED 3.10.10 turns dithering off at the first show, so the retired
   // switch a v1 save may still carry emits nothing.
   it('ignores the retired dither switch of an older save', () => {
     const out = node('out', 'MatrixOutput', 'output', { dither: false })

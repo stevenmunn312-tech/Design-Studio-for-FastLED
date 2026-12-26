@@ -13,6 +13,8 @@ export interface NodeReferenceEntry {
   overview: string[]
   /** Numbered set-up steps, for nodes that need hardware or assets before they do anything. */
   steps?: string[]
+  /** Code the reader takes away, shown with a Copy button. */
+  code?: { title: string; intro: string; text: string }
   /** Port id → what this port means on this node. */
   inputs?: Record<string, string>
   outputs?: Record<string, string>

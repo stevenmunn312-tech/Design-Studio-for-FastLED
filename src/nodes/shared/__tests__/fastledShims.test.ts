@@ -11,7 +11,7 @@ describe('makeShims', () => {
     expect(s.sin8(192)).toBe(1)    // sin(3π/2)→ trough: FastLED's table bottoms at 1
   })
 
-  // FastLED 3.10.9 sin8_C (platforms/shared/trig8.h), worked by hand from its
+  // FastLED 3.10.10 sin8_C (platforms/shared/trig8.h), worked by hand from its
   // b_m16_interleave table: one value inside each section of each quadrant.
   it('sin8 is FastLED’s table, not a rounded sine', () => {
     expect([8, 24, 40, 56].map((x) => s.sin8(x))).toEqual([152, 197, 231, 250])

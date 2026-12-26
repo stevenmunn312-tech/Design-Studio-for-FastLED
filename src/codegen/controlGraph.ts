@@ -24,6 +24,8 @@ import { RTC_CONTROL_OUTPUTS, rtcControlEmission, rtcDateTimeSymbol, rtcTimeSour
 import { RTC_CPP_FORWARD } from './peripherals/rtcCpp'
 import { boardTakesWirePins, WIRE_BEGIN_DEFAULT_CPP } from './peripherals/wireBeginCpp'
 import { webRemoteControlEmission } from './peripherals/webRemoteCpp'
+import { espNowInputEmission } from './peripherals/espNowInputCpp'
+import { ESP_NOW_INPUT_NODE_TYPE } from '../state/peripherals/espNowInput'
 import { boardLinkControlEmission, boardLinkPlan, type BoardLinkPlan } from './peripherals/espNowLinkCpp'
 import { BOARD_LINK_IN_NODE_TYPE } from '../build/boardLinks'
 import { HUE_MIX_HELPER_CPP } from './helpers/hueMixHelperCpp'
@@ -101,12 +103,15 @@ export function createControlGraph(nodes: StudioNode[], edges: StudioEdge[], sam
     // built here rather than by `controlInputCpp`, which sees one node.
     const remote = node.data.nodeType === 'WebRemoteInput'
       ? webRemoteControlEmission(safeId(node.id), node.data.properties, nodes) : null
+    // Its radio depends on the board's network, so it too reads the whole graph.
+    const espNow = node.data.nodeType === ESP_NOW_INPUT_NODE_TYPE
+      ? espNowInputEmission(safeId(node.id), node.data.properties, nodes, portsReadFrom(node.id)) : null
     // A value another board sends, read off the board link before this pass.
     if (node.data.nodeType === BOARD_LINK_IN_NODE_TYPE && linkPlan === undefined) linkPlan = boardLinkPlan(nodes)
     const linked = node.data.nodeType === BOARD_LINK_IN_NODE_TYPE
       ? boardLinkControlEmission(linkPlan ?? null, node, safeId(node.id)) : null
     const gpio = scalar || clock || color || timed || rtc ? null
-      : remote ?? linked ?? controlInputCpp(node.data.nodeType, safeId(node.id), node.data.properties, portsReadFrom(node.id))
+      : remote ?? espNow ?? linked ?? controlInputCpp(node.data.nodeType, safeId(node.id), node.data.properties, portsReadFrom(node.id))
     const sample = samples.get(JSON.stringify([nodeId, port]))
     const outputs: Readonly<Record<string, ControlDataType>> = clock ? TIME_CONTROL_OUTPUTS
       : scalar ? { [scalar.port]: scalar.type }

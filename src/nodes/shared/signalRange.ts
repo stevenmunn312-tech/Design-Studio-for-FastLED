@@ -56,6 +56,7 @@ export const NORMALIZED_OUTPUTS: Readonly<Record<string, readonly string[]>> = {
   SongStructure: ['measurePhase', 'buildupProgress', 'dropImpact', 'arousal'],
   PotInput: ['value'],
   LightInput: ['level'],
+  EspNowInput: ['value'],
 }
 
 /** Whether this output is 0–1 by contract. */

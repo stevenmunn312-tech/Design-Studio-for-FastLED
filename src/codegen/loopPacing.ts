@@ -4,7 +4,7 @@
  * sketch, a show controller and the player all honour the same Board
  * property, and the preview's own gate (LEDPreview) reads the same setting.
  *
- * Not `FastLED.delay`. In the pinned FastLED 3.10.9 it calls `show()` at least
+ * Not `FastLED.delay`. In the pinned FastLED 3.10.10 it calls `show()` at least
  * once more and keeps re-sending until the time is up, so every frame went out
  * twice and the sleep was added to the work instead of absorbing it: a 2 ms
  * pass under the 60 fps default measured 50 fps, and a strip whose send takes
@@ -50,7 +50,7 @@ const PACE_HELPER_SIGNATURE = 'void _paceFrame(uint32_t periodUs) {'
  *
  * It sends nothing while it waits. Re-sending the frame in the wait was for
  * FastLED's temporal dithering, which does not act at the frame rates a
- * paced sketch reaches by re-sending: in the pinned FastLED 3.10.9
+ * paced sketch reaches by re-sending: in the pinned FastLED 3.10.10
  * `CFastLED::show` clears each controller's dither for the frame whenever its
  * measured refresh rate is under `FL_DITHER_ENABLE_MIN_REFRESH_HZ` (100), and
  * `endShowLeds` restores it afterwards. So dithering acts only on a sketch

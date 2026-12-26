@@ -10,7 +10,7 @@ import type { GroupRegistry } from '../../state/graphEvaluator'
 /**
  * Every loop ends in one wait for a fixed deadline, never `FastLED.delay`.
  *
- * FastLED 3.10.9's `delay` re-sends the frame until the time is up, so a
+ * FastLED 3.10.10's `delay` re-sends the frame until the time is up, so a
  * frame went out at least twice and the sleep added to the work. The pacing
  * function is added from the finished sketch text, so these hold the three
  * generators to the same function and the form to what the build sends.
@@ -76,7 +76,7 @@ describe('loop pacing', () => {
       expect(helperAt).toBeGreaterThan(-1)
       expect(helperAt).toBeLessThan(loopAt)
       expect(lines.filter((line) => line === 'void _paceFrame(uint32_t periodUs) {')).toHaveLength(1)
-      // The wait sleeps: a dither refresh cannot dither in FastLED 3.10.9,
+      // The wait sleeps: a dither refresh cannot dither in FastLED 3.10.10,
       // which turns dithering off at the first show under 100 Hz.
       const helper = lines.slice(helperAt, lines.indexOf('}', helperAt)).join('\n')
       expect(helper).not.toContain('FastLED')

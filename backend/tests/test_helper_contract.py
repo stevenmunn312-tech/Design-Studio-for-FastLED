@@ -142,8 +142,8 @@ ARDUINO_UPLOAD_OK = {"when": ["upload"], "out": (
 # Go's resolver error, which arduino-cli passes on when it cannot reach its
 # download server.
 ARDUINO_LIB_INSTALL_OFFLINE = {"when": ["lib", "install"], "rc": 1, "out": (
-    "Downloading FastLED@3.10.9...\n"
-    "Error installing FastLED: Get \"https://downloads.arduino.cc/libraries/github.com/FastLED/FastLED-3.10.9.zip\": "
+    "Downloading FastLED@3.10.10...\n"
+    "Error installing FastLED: Get \"https://downloads.arduino.cc/libraries/github.com/FastLED/FastLED-3.10.10.zip\": "
     "dial tcp: lookup downloads.arduino.cc: no such host\n"
 )}
 ARDUINO_CORE_LIST = {"when": ["core", "list"], "out": json.dumps({"platforms": [
@@ -178,10 +178,10 @@ ARDUINO_CORE_UPGRADE_OFFLINE = {"when": ["core", "upgrade"], "rc": 1, "out": (
     "dial tcp: lookup github.com: no such host\n"
 )}
 ARDUINO_LIB_INSTALL_OK = {"when": ["lib", "install"], "out": (
-    "Downloading FastLED@3.10.9...\n"
-    "FastLED@3.10.9 downloaded\n"
-    "Installing FastLED@3.10.9...\n"
-    "Installed FastLED@3.10.9\n"
+    "Downloading FastLED@3.10.10...\n"
+    "FastLED@3.10.10 downloaded\n"
+    "Installing FastLED@3.10.10...\n"
+    "Installed FastLED@3.10.10\n"
 )}
 
 

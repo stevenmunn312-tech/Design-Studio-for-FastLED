@@ -13,7 +13,7 @@ with Chrome, for exactly the features and upload paths each row names. Every
 other board family compiles in the freeze matrix but has no hardware record, so
 it is experimental. The rows were recorded from June to September 2026 on fbuild
 2.5.0 to 2.5.21 and arduino-cli; none has been rerun on the current engine
-(fbuild 2.5.58, arduino-cli 1.5.1) or FastLED 3.10.9.
+(fbuild 2.5.61, arduino-cli 1.5.1) or FastLED 3.10.10.
 
 **Engine builds without hardware.** With Windows long paths off, one FastLED
 sketch per family built from a shell on fbuild 2.5.56 (2026-11-28): STM32,
@@ -260,7 +260,7 @@ the [bench backlog](../plans/bench-backlog.md).
 
 - **Choosing the LED driver on the Board** (`ledDriver` other than Auto): the
   S3's LCD_CAM drivers, the classic ESP32's I2S driver and RMT on the C6 and H2,
-  built from the pinned FastLED 3.10.9 sources
+  built from the pinned FastLED 3.10.10 sources
   ([board capabilities](../architecture/board-capabilities.md#choosing-the-driver)).
   Its fixtures (`npm run gen:compile-fixtures -- led-drivers`) have not been
   compiled. FastLED warns the classic I2S driver may be unreliable on ESP-IDF 5.
@@ -306,6 +306,9 @@ the [bench backlog](../plans/bench-backlog.md).
   ([record](../reports/compile/v1-targeted-pass.md#v1-targeted-compile-pass), 2026-11-12);
   none has run on hardware (bench row in the
   [backlog](../plans/bench-backlog.md#network-and-data-links)).
+- **ESP-NOW Input:** one 0 to 1 number broadcast by a sketch the user wrote, on an
+  ESP32 with a radio or an ESP8266. Receive only. Packets carry no sender check, a
+  board cannot use it beside a board link, and on Wi-Fi the router sets the channel.
 - **Board links over ESP-NOW** (D-13): numbers, switches, presses, colours, text,
   times and panel fields sent between boards over authenticated ESP-NOW
   broadcast ([design](../design/multi-board.md#board-links)). ESP32 with a radio (classic,

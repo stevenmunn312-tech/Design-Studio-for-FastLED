@@ -119,7 +119,7 @@ export function ledOutputGammaPixelCpp(gammaExpr: string | null): string {
 /*
  * The Gamma field is a property, never a wire, so its curve is known when the
  * sketch is written and is baked as a 256-byte table instead of calling
- * `napplyGamma_video` on every frame. FastLED 3.10.9's `applyGamma_video`
+ * `napplyGamma_video` on every frame. FastLED 3.10.10's `applyGamma_video`
  * raises in s16.16 fixed point: a log2 and an exp2, each several 64-bit
  * products, three times a pixel. That is most of a frame's budget on an AVR
  * or ESP8266, which have no 64-bit multiply. The table is

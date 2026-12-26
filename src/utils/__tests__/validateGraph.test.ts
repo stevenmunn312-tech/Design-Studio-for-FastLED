@@ -1503,6 +1503,18 @@ describe('validateGraph', () => {
         expect(power([node('board', 'Board', { powerLimit: true, milliamps: 3000 }), supply('psu', 5), node('out', 'MatrixOutput', { width: 16, height: 16 })])).toEqual([])
       })
 
+      // 32 x 32 LEDs draw 5 mW each with every LED off: 1.02 A at 5 V.
+      it('says a cap under the idle draw of the LEDs keeps them dark, and raises it', () => {
+        const wall = (milliamps: number) => power([
+          node('board', 'Board', { powerLimit: true, milliamps }), supply('psu', 10), node('out', 'MatrixOutput', { width: 32, height: 32 }),
+        ])
+        expect(wall(1000)).toEqual([expect.objectContaining({
+          id: 'board-cap-under-idle', severity: 'warning', action: 'set-power-cap',
+          repair: { kind: 'set-power-cap', milliamps: 8250, boardId: 'board' },
+        })])
+        expect(wall(3000)).toEqual([])
+      })
+
       it('says nothing when the supply covers full white', () => {
         expect(power([node('board', 'Board'), supply('psu', 30), node('out', 'MatrixOutput', { width: 16, height: 16 })])).toEqual([])
       })

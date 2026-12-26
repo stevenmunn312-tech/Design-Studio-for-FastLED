@@ -23,7 +23,7 @@ and an Upload information shelf in
   only, at even sizes 8 to 48. Extra faces, built in or imported, need an
   `lv_font_conv` step in the build helper and a flash budget per face and
   size.
-- [ ] **TrueType text on LED matrices (L).** FastLED 3.10.9 carries
+- [ ] **TrueType text on LED matrices (L).** FastLED 3.10.10 carries
   `fl::TrueType` (stb_truetype). Not planned: the preview would need the
   same rasteriser in TypeScript, and the flash and RAM cost is unmeasured.
   Revisit only if large panels make the bitmap fonts look coarse.

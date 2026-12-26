@@ -347,3 +347,27 @@ channel back to every phone, and the poll already shows the board's state.
 - The page has no password: anyone on the network can open it and move the controls, as anyone can
   send Art-Net. It reads and writes only the controls' values.
 - Not shown in Studio: the board's IP address. mDNS covers phones that resolve `.local`.
+
+## ESP-NOW Input
+
+Status: implemented, experimental. Asked for in
+[issue 210](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/issues/210).
+
+`EspNowInput` reads one number that a sketch the user wrote broadcasts. It needs the radio but no
+network, so `usesNetwork` leaves it out and `wifiRadioUsedIn` includes it. The settings, the packet
+and the code the **Copy sender code** button hands out are in
+`src/state/peripherals/espNowInput.ts`; the firmware is
+`src/codegen/peripherals/espNowInputCpp.ts`, used by the normal sketch and, through the control
+graph, by the show and player.
+
+- **Packet**, nine bytes: `FLS1`, a value number (1 to 255), a little-endian float. Released
+  sketches send it, so a new shape needs a new tag.
+- **No sender check.** The packet is meant to be simple to send, so any board in range can. Board
+  links are the signed path between two Design Studio boards.
+- **Channel.** Every node on a board shares one radio, so they must agree on a channel. When the
+  sketch joins Wi-Fi the router's channel applies instead.
+- **Board links.** Only one ESP-NOW receive callback can be registered, and a link owns the
+  channel, so a board holding both is refused.
+- **Lost signal.** Connected drops after the timeout; Value holds the last number or reads the
+  fallback. Before the first packet it always reads the fallback.
+- A collected pattern cannot hold one: a show draws patterns without their setup.

@@ -18,6 +18,7 @@ import type { NodeEmitters, NodeEmitter } from '../../codegen/emitContext'
 import { rtcModuleDevice } from '../../state/peripherals/rtcModule'
 import { rtcInputLoopCpp } from '../../codegen/peripherals/rtcInputCpp'
 import { webRemoteFirmware } from '../../codegen/peripherals/webRemoteCpp'
+import { espNowInputEmission } from '../../codegen/peripherals/espNowInputCpp'
 import { boardNetworkIdentity, networkBoardIn } from '../../state/peripherals/boardNetwork'
 import { dmxListenPort, dmxListenUniverse, dmxTransceiverIn, sacnMulticastGroup } from '../../state/peripherals/dmxTransceiver'
 import { midiChannel, midiInterfaceIn, midiUsesUart } from '../../state/peripherals/midiSource'
@@ -301,6 +302,14 @@ export const INPUT_EMITTERS: NodeEmitters = {
     ln(`  (void)${ob};`)
     ln(`#endif`)
     ln(`  bool ${v('live')} = _ddpLastMs_${id} != 0 && millis() - _ddpLastMs_${id} <= 2000u;`)
+  },
+  // One receiver for every node on the board: the shared entries are the same
+  // text from each, so only the first adds them.
+  EspNowInput({ node, id, p, ln, nodes, edges, setupLines, globalLines }) {
+    const firmware = espNowInputEmission(id, p, nodes, wiredPorts(node.id, edges))
+    for (const block of [...firmware.includes, ...firmware.helpers]) if (!globalLines.includes(block)) globalLines.push(block)
+    for (const block of firmware.setup) if (!setupLines.includes(block)) setupLines.push(block)
+    firmware.loop.forEach(ln)
   },
   // Web MIDI never deploys: the outputs rest at their idle defaults. A DIN
   // node reads the bench's MIDI interface through the one reader every DIN

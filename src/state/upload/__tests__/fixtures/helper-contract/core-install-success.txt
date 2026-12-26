@@ -18,12 +18,12 @@ Configuring platform....
 Platform esp32:esp32@3.3.12 installed
 [install esp32:esp32 exit code: 0 · 1.0s]
 
-=== install FastLED 3.10.9 ===
+=== install FastLED 3.10.10 ===
 $ <command>
-Downloading FastLED@3.10.9...
-FastLED@3.10.9 downloaded
-Installing FastLED@3.10.9...
-Installed FastLED@3.10.9
-[install FastLED 3.10.9 exit code: 0 · 1.0s]
+Downloading FastLED@3.10.10...
+FastLED@3.10.10 downloaded
+Installing FastLED@3.10.10...
+Installed FastLED@3.10.10
+[install FastLED 3.10.10 exit code: 0 · 1.0s]
 
 esp32:esp32 ready.

@@ -30,6 +30,7 @@ import {
   TOUCH_PAD_PAD_COUNT, touchPadButtonKey, touchPadElectrodeCount, touchPadLastElectrode, touchPadPadPort,
 } from '../../state/peripherals/touchPad'
 import { unpluggedPreviewKey } from '../../state/peripherals/sensorPreview'
+import { ESP_NOW_PREVIEW_VALUE, espNowInputSettings } from '../../state/peripherals/espNowInput'
 import { distancePreviewDefault, distancePreviewKey, distancePreviewReading } from '../../state/peripherals/distanceSensor'
 import { useTransportDisplayTouchStore } from '../../state/displays/transportDisplayTouchStore'
 import { useDisplayRuntimeStore } from '../../state/displays/displayRuntimeStore'
@@ -583,6 +584,14 @@ export const INPUT_EVALUATORS: NodeEvaluators = {
       }),
       live,
     }
+  },
+  // The browser has no ESP-NOW radio: the body's slider stands in for the
+  // sender, and its No signal switch for losing it.
+  EspNowInput(_c, id, props) {
+    const { pot, button } = useHardwareInputStore.getState()
+    const { holdsLast, fallback } = espNowInputSettings(props)
+    const connected = !button.get(unpluggedPreviewKey(id))
+    return { value: connected || holdsLast ? pot.get(id) ?? ESP_NOW_PREVIEW_VALUE : fallback, connected }
   },
   // Live is the helper hearing this universe; it goes false 2 s after the
   // last packet, as the sketch's does.

@@ -6,7 +6,7 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
 
 ## Current state
 
-- **Pin:** `fbuild==2.5.58` in `backend/requirements.txt` and `backend/constraints.txt`.
+- **Pin:** `fbuild==2.5.61` in `backend/requirements.txt` and `backend/constraints.txt`.
   2.5.55 added the Windows long-paths fix (fbuild installs into a short fallback folder
   when `LongPathsEnabled` is off, [#2156](https://github.com/FastLED/fbuild/issues/2156)).
   2.5.56 extended it to the arduino-pico, Teensy and STM32 cores
@@ -16,6 +16,8 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
   ([#2358](https://github.com/FastLED/fbuild/issues/2358)), links the XIAO nRF52840
   ([#2425](https://github.com/FastLED/fbuild/issues/2425)) and honours exact `lib_deps`
   pins ([#2309](https://github.com/FastLED/fbuild/issues/2309)).
+  2.5.61 no longer cuts a slow download at 300 s and fixes the silent ESP32-C6 and S3 after
+  a deploy that 2.5.60 introduced, so never pin 2.5.60.
 - **Default engine:** fbuild when installed, otherwise arduino-cli. A saved choice wins
   (`_active_engine`). A board with no `_PIO_BOARDS` entry, and the Bluetooth Music Player,
   build with arduino-cli where it is installed (`_engine_for_board`).
@@ -25,7 +27,7 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
   55.03.312-1 (Arduino core 3.3.12, ESP-IDF 5.5.5), matching `_PINNED_CORES`. A bare
   `platform = espressif32` fetches pioarduino's moving `stable`, which built different cores
   on different machines. fbuild accepts only a release zip URL as a pin.
-- **FastLED:** both engines build the exact release in `_FASTLED_VERSION` (3.10.9).
+- **FastLED:** both engines build the exact release in `_FASTLED_VERSION` (3.10.10).
 - **How the helper drives fbuild:** a persistent scaffold at `backend/.fbuild-project/`
   with one `[env:X]` per `_PIO_BOARDS` entry. `fbuild build -e <env> -v --no-timestamp`
   builds and `fbuild deploy -e <env> -p <port> --skip-build --no-timestamp` flashes

@@ -367,3 +367,17 @@
 .partItem p { margin: 0 0 calc(var(--space-0) * 1.5); color: var(--text-secondary); font-size: 12px; line-height: 1.65; }
 .partItem p:last-child { margin-bottom: 0; }
 .partItem .partFacts { color: var(--text-muted); font-size: 11px; }
+
+.takeawayCode {
+  max-height: 340px;
+  margin: calc(var(--space-0) * 2) 0;
+  padding: calc(var(--space-0) * 2.5);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font: var(--fs-ui) var(--font-code);
+  line-height: 1.5;
+  user-select: text;
+}

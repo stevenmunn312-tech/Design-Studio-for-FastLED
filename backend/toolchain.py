@@ -328,7 +328,7 @@ _FBUILD_LIB_DIR = _FBUILD_PROJECT_DIR / "lib" / "FastLED"
 # Both engines build against this exact FastLED release. Codegen, the preview's
 # integer ports and the driver tables are read from it, so neither engine may
 # float to the registry's latest or to `main`.
-_FASTLED_VERSION = "3.10.9"
+_FASTLED_VERSION = "3.10.10"
 # Compiler flags every build passes to the sketch and FastLED's own translation
 # units. FastLED enables FL_DBG whenever RELEASE is
 # undefined, so without this its audio detectors print debug lines to serial
@@ -1233,7 +1233,7 @@ def _github_tag_archive(repo_url: str, tag: str) -> str:
 # the bump (a test requires one per entry). An entry of None would install
 # unchecked and log the digest it got (`[unverified]`), the value to record.
 _PINNED_ARCHIVE_SHA256: dict[str, str | None] = {
-    _github_tag_archive("https://github.com/FastLED/FastLED", _FASTLED_VERSION): "5dc7723e9bb53ac8362283825e4616113a91e386bd905c119ed4d72c6f63ef20",
+    _github_tag_archive("https://github.com/FastLED/FastLED", _FASTLED_VERSION): "223d908da3863c75ff2a23c9c3ee0b9a1eaa98f151f6d1e2a47d2f04e352a617",
     _github_tag_archive("https://github.com/schreibfaul1/ESP32-audioI2S", _PLAYER_AUDIO_VERSION): "6c516a41a8b9b49a539db7456970718fc05ebe5d1fb5aaef0032fd0c13f8dbc2",
     _github_tag_archive("https://github.com/pschatzmann/ESP32-A2DP", _BLUETOOTH_A2DP_VERSION): "6b6932f8ba8dbbb2b53adfd35c83a68fffcde826683c26b226987a7318286d61",
     _github_tag_archive("https://github.com/pschatzmann/arduino-audio-tools", _BLUETOOTH_AUDIO_TOOLS_VERSION): "c072943b178f285f4e7871fd01c62fbdd72ad09ab856e9aa92e35997f223cf03",

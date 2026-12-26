@@ -53,6 +53,7 @@ import {
   RADIO_ACCESS_CODE_MAX, RADIO_ACCESS_CODE_MIN, RADIO_CARD_PLAYLIST,
 } from '../state/player/radioStations'
 import { WEB_REMOTE_NODE_TYPE, normalizeWebRemoteControls } from '../state/peripherals/webRemote'
+import { espNowInputsIn } from '../state/peripherals/espNowInput'
 import { fqbnHasWifi, fqbnServesWebRemote } from '../state/peripherals/networkCapability'
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE } from '../state/peripherals/midiSource'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
@@ -1123,6 +1124,14 @@ const COLLECTED_PATTERN_RULES: readonly {
     message: (subject, one) => `${subject} ${one ? 'holds' : 'hold'} a DDP Input. `
       + 'A show or Music Player draws each collected pattern on its own and never starts its network listener, so it would receive nothing on the board.',
     fix: 'Use DDP Input in a normal sketch, or take the pattern out of the collection.',
+  },
+  {
+    id: 'esp-now-input',
+    has: (flat) => espNowInputsIn(flat.nodes).length > 0,
+    title: 'ESP-NOW Input cannot listen from inside a collected pattern',
+    message: (subject, one) => `${subject} ${one ? 'holds' : 'hold'} an ESP-NOW Input. `
+      + 'A show or Music Player draws each collected pattern on its own and never starts its radio, so it would receive nothing on the board.',
+    fix: 'Put the ESP-NOW Input on the main canvas, wired to the show or the LED output, or take the pattern out of the collection.',
   },
 ]
 

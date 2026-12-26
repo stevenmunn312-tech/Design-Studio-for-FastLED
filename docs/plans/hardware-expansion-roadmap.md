@@ -80,7 +80,7 @@ means a part manifest and importer render, publishable without an app release.
 **Deferred, with reasons**
 
 - WS2805 RGBCCT strips: five channels a pixel; no FastLED class.
-- UCS7604: in FastLED master, not checked against the pinned 3.10.9.
+- UCS7604: in FastLED master, not checked against the pinned 3.10.10.
 - Gledopto and Athom controllers: no verified GPIO map found.
 - Pixelblaze: closed firmware; it does not run Arduino sketches.
 - Analog microphones and MSGEQ7: FastLED audio needs I2S.

@@ -447,7 +447,7 @@ export const INTERNAL_PROPERTY_KEYS: ReadonlySet<string> = new Set([
   // The bench-only part a Debug node tests, set by "Debug this part"; the node
   // names the part in words.
   'targetPartId',
-  // The LED output's retired dithering switch. FastLED 3.10.9 turns temporal
+  // The LED output's retired dithering switch. FastLED 3.10.10 turns temporal
   // dithering off at the first show, so it changed nothing; v1 saves still
   // carry it (saveFormatBaseline.json).
   'dither',
@@ -649,7 +649,7 @@ const SCALAR_EXPRESSION_BLOCKED_TYPES = new Set([
   'MatrixOutput', 'MicInput', 'LineInput', 'TouchButtonInput', 'PotInput', 'EncoderInput',
   'MotionInput', 'LightInput', 'EnvironmentInput', 'TemperatureInput', 'DistanceInput', 'JoystickInput', 'KeypadInput', 'TouchPadInput', 'MotionVectorInput', 'IRRemoteInput', 'PresenceInput',
   'DigitalSensorInput', 'AnalogSensorInput',
-  'DMXInput', 'DMXChannel', 'RTCInput', 'WebRemoteInput',
+  'DMXInput', 'DMXChannel', 'RTCInput', 'WebRemoteInput', 'EspNowInput',
   'MidiInput', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface', 'GpioExpander', 'AdcExpander', 'I2cMultiplexer',
   'PowerSupply', 'PowerConverter', 'PdTriggerSource', 'BatteryPack', 'BatteryModule', 'Contactor',
 ])

@@ -24,6 +24,7 @@ import { STARTER_TEMPLATES, buildBoardAwareStarter } from '../../src/state/patte
 import { wiredPatternCollection, wiredTransitionStyles } from '../../src/state/patterns/patternCollectionWiring'
 import type { ShowFile, SongAnalysis } from '../../src/types/showFile'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
+import { espNowSenderSketch } from '../../src/state/peripherals/espNowInput'
 import { useNetworkCredentialsStore } from '../../src/state/peripherals/networkCredentials'
 import { findBoardPinCompatibility, findDeployBlockingErrors, findExactBoardPinIssues, findPinConflicts } from '../../src/utils/validateGraph'
 
@@ -130,6 +131,19 @@ normal['ddp-live'] = (() => {
   out.data.exposedInputs = ['enabled']
   return graph(CLASSIC, [classicBoard(), node('ddp', 'DdpInput'), out],
     [['ddp', 'frame', 'out', 'frame'], ['ddp', 'live', 'out', 'enabled']])
+})()
+// ESP-NOW Input on both Espressif chips, alone and beside a Wi-Fi network.
+normal['esp-now-input'] = reading(node('room', 'EspNowInput'), 'value', 'connected')
+normal['esp-now-input-esp8266'] = (() => {
+  const base = reading(node('room', 'EspNowInput', { whenLost: 'Use fallback' }), 'value')
+  const nodes = base.nodes.filter((entry) => entry.data.nodeType !== 'Board')
+  return { ...base, fqbn: 'esp8266:esp8266:nodemcuv2', nodes }
+})()
+normal['esp-now-input-wifi'] = (() => {
+  const out = matrix({ width: 8, height: 8 })
+  out.data.exposedInputs = ['brightness', 'enabled']
+  return graph(CLASSIC, [classicBoard(), node('ddp', 'DdpInput'), node('room', 'EspNowInput'), out],
+    [['ddp', 'frame', 'out', 'frame'], ['room', 'value', 'out', 'brightness'], ['room', 'connected', 'out', 'enabled']])
 })()
 // Two DIN MIDI nodes read one jack through the shared reader.
 normal['midi-din-pair'] = (() => {
@@ -368,6 +382,21 @@ for (const [name, entry] of Object.entries(normal)) {
   checked(name, entry)
   fixtures[name] = { fqbn: entry.fqbn, source: generateCpp(entry.nodes, entry.edges) }
 }
+
+// The sketch the ESP-NOW Input's Copy button hands out.
+fixtures['esp-now-sender'] = { fqbn: 'esp32:esp32:esp32s3', source: espNowSenderSketch({ channel: 6, valueNumber: 3 }) }
+
+// ESP-NOW Input dimming a slideshow, through the control graph.
+const espNowShow = (() => {
+  const out = matrix()
+  out.data.exposedInputs = ['brightness']
+  return graph('esp32:esp32:esp32c6', [node('board', 'Board', { profileId: 'espressif-esp32-c6-devkitc-1' }),
+    node('collection', 'PatternCollection', { patternIds: ['plasma', 'noise'] }), node('room', 'EspNowInput'),
+    node('show', 'PatternSlideshow'), out],
+  [['collection', 'patternset', 'show', 'patternset'], ['show', 'frame', 'out', 'frame'], ['room', 'value', 'out', 'brightness']])
+})()
+checked('esp-now-input-show', espNowShow, groups)
+fixtures['esp-now-input-show'] = { fqbn: espNowShow.fqbn, source: generateShowSketch(espNowShow.nodes, espNowShow.edges, groups) }
 
 // Output Gamma in a slideshow and in the SD player.
 const gammaShow = graph(CLASSIC, [classicBoard(), node('collection', 'PatternCollection', { patternIds: ['plasma', 'noise'] }),

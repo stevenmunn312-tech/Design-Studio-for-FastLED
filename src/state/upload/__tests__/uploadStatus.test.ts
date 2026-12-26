@@ -164,7 +164,7 @@ describe('parseStatus', () => {
   })
 
   it('says a first build is fetching libraries rather than "Working…"', () => {
-    const log = 'Uploading to COM4…\n\n=== vendoring FastLED 3.10.9 (first run, or after a pin change) ===\n$ download https://example.invalid/x.zip\n'
+    const log = 'Uploading to COM4…\n\n=== vendoring FastLED 3.10.10 (first run, or after a pin change) ===\n$ download https://example.invalid/x.zip\n'
     expect(parseStatus(log)).toEqual({ phase: 'working', message: 'Fetching libraries (first build)…' })
     // Queued again after the fetch: the later line is what is happening now.
     expect(parseStatus(`${log}  [waiting] still queued (5s of 180s)…\n`).message).toBe('Queued behind another build…')

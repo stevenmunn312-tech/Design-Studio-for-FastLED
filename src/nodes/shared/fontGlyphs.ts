@@ -1,6 +1,6 @@
 // Glyph tables for the bitmap fonts with lower case, drawn for this project.
 //
-// FastLED 3.10.9 ships console fonts of these sizes (src/fl/font), taken from
+// FastLED 3.10.10 ships console fonts of these sizes (src/fl/font), taken from
 // the raster-fonts collection by way of WLED. That collection carries no
 // licence and credits its bitmaps to other vendors, so nothing here is copied
 // from it: every glyph below was drawn by hand on the conventional 5x7 and

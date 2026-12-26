@@ -168,6 +168,12 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 
 ![DDP Input example graph](../../public/node-cards/graphs/ddp-input.svg)
 
+### ESP-NOW Input
+
+![ESP-NOW Input node](../../public/node-cards/esp-now-input.svg)
+
+![ESP-NOW Input example graph](../../public/node-cards/graphs/esp-now-input.svg)
+
 ## Audio
 
 ### FFT Analyzer

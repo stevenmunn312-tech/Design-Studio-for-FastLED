@@ -31,6 +31,7 @@ import { isHardwareManagedSignalNodeType } from '../build/hardware'
 import { partOptionsFor } from '../build/parts/partOptions'
 import { partById } from '../build/parts/partCatalogue'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
+import { ESP_NOW_INPUT_NODE_TYPE } from '../state/peripherals/espNowInput'
 import { usesNetwork } from '../codegen/peripherals/networkCpp'
 import { isBoardLinkNodeType } from '../build/boardLinks'
 import { particleMode, particlePoolSize } from '../nodes/simulations/particleModes'
@@ -613,13 +614,13 @@ export function estimateFirmwareRam(
 export const BOARD_LINK_WIFI_DRIVER_RAM_BYTES = 50 * 1024
 
 /**
- * What a board partition pays for its board link's radio. A board already on
+ * What a board partition pays for its board link's radio, or an ESP-NOW Input's. A board already on
  * Wi-Fi (an Art-Net, NTP, Web Remote or clock-sync user that is not on a
  * cable) has the driver up anyway, so the link costs it nothing more; a board
  * on wired Ethernet alone, or on no network, starts the driver for the link.
  */
 function boardLinkRadioBytes(nodes: readonly StudioNode[]): number {
-  if (!nodes.some((node) => isBoardLinkNodeType(String(node.data.nodeType)))) return 0
+  if (!nodes.some((node) => isBoardLinkNodeType(String(node.data.nodeType)) || node.data.nodeType === ESP_NOW_INPUT_NODE_TYPE)) return 0
   const onWifi = nodes.some(usesNetwork) && !wiredNetworkIn(nodes)
   return onWifi ? 0 : BOARD_LINK_WIFI_DRIVER_RAM_BYTES
 }

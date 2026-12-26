@@ -60,7 +60,7 @@ written under that part in the matrix.
 
 ## Firmware and show matrix
 
-- **FastLED 3.10.9 on real boards:** it compiles on every family
+- **FastLED 3.10.10 on real boards:** it compiles on every family
   ([record](../runbooks/fbuild-workarounds.md#current-state)),
   and nothing has run on it yet. On an ESP32 with Arduino core 3.3.2 to
   3.3.12 FastLED replaces the core's `app_main`/`loopTask`, so watch boot,

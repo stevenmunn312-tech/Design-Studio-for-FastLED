@@ -24,6 +24,9 @@ import {
 } from '../../../state/peripherals/motionVector'
 import { distancePreviewDefault, distancePreviewKey, distancePreviewReading } from '../../../state/peripherals/distanceSensor'
 import { unpluggedPreviewKey } from '../../../state/peripherals/sensorPreview'
+import { ESP_NOW_INPUT_NODE_TYPE, ESP_NOW_PREVIEW_VALUE, espNowSenderSketch } from '../../../state/peripherals/espNowInput'
+import { useNodeProperties } from '../../../state/graphStore'
+import CopyTextButton from '../../CopyTextButton/CopyTextButton'
 import { ENCODER_COUNTS_PER_STEP } from '../../../state/patterns/patternSelection'
 import styles from './HardwareInputBody.module.css'
 
@@ -85,8 +88,8 @@ function ToggleInputWidget({ nodeId, label, pressedLabel = label.toUpperCase() }
  * readings do what the sketch's do with the module missing, so the fallback a
  * graph builds for it can be tried while designing.
  */
-function UnplugToggle({ nodeId }: { nodeId: string }) {
-  return <ToggleInputWidget nodeId={unpluggedPreviewKey(nodeId)} label="unplug" pressedLabel="UNPLUGGED" />
+function UnplugToggle({ nodeId, label = 'unplug', pressedLabel = 'UNPLUGGED' }: { nodeId: string; label?: string; pressedLabel?: string }) {
+  return <ToggleInputWidget nodeId={unpluggedPreviewKey(nodeId)} label={label} pressedLabel={pressedLabel} />
 }
 
 function PotInputWidget({ nodeId, storeKey = nodeId, initial = 0.5, readout }: {
@@ -385,6 +388,18 @@ function EncoderInputWidget({ nodeId, resetOnPress }: { nodeId: string; resetOnP
   )
 }
 
+/** Stands in for the sending sketch, and hands over the code that sketch needs. */
+function EspNowInputWidget({ nodeId }: { nodeId: string }) {
+  const props = useNodeProperties(nodeId)
+  return (
+    <>
+      <PotInputWidget nodeId={nodeId} initial={ESP_NOW_PREVIEW_VALUE} />
+      <UnplugToggle nodeId={nodeId} label="lose signal" pressedLabel="NO SIGNAL" />
+      <CopyTextButton className={`nodrag ${styles.button}`} text={espNowSenderSketch(props)} label="Copy sender code" />
+    </>
+  )
+}
+
 export default function HardwareInputBody({ nodeId, nodeType, resetOnPress = false, partId, maxLux, deadzone }: { nodeId: string; nodeType: string; resetOnPress?: boolean; partId?: unknown; maxLux?: unknown; deadzone?: unknown }) {
   if (nodeType === 'PowerMonitorInput') return <PowerMonitorWidget nodeId={nodeId} partId={partId} />
   if (nodeType === 'MotionVectorInput') return <MotionVectorInputWidget nodeId={nodeId} partId={partId} />
@@ -395,6 +410,7 @@ export default function HardwareInputBody({ nodeId, nodeType, resetOnPress = fal
   if (nodeType === 'TemperatureInput') return <TemperatureInputWidget nodeId={nodeId} partId={partId} />
   if (nodeType === 'EnvironmentInput') return <EnvironmentInputWidget nodeId={nodeId} partId={partId} />
   if (nodeType === 'PresenceInput') return <PresenceInputWidget nodeId={nodeId} partId={partId} />
+  if (nodeType === ESP_NOW_INPUT_NODE_TYPE) return <EspNowInputWidget nodeId={nodeId} />
   if (nodeType === 'TouchButtonInput') return <PressInputWidget nodeId={nodeId} idleLabel="touch" activeLabel="TOUCHED" />
   if (nodeType === 'PotInput') return <PotInputWidget nodeId={nodeId} />
   // Same two widgets, same two run-state maps — see the evaluator's note.

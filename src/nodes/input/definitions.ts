@@ -586,10 +586,27 @@ export const INPUT_DEFINITIONS: NodeDefinition[] = [
       udpPort: 4048,
     },
   },
+  {
+    // One number from a sketch the user wrote, over ESP-NOW with no Wi-Fi
+    // network (state/peripherals/espNowInput.ts). Receive only. The browser has
+    // no such radio, so the preview is a slider on the node.
+    type: 'EspNowInput',
+    label: 'ESP-NOW Input',
+    category: 'input',
+    inputs: [],
+    outputs: [
+      { id: 'value', label: 'Value', dataType: 'float' },
+      { id: 'connected', label: 'Connected', dataType: 'bool' },
+    ],
+    defaultProperties: {
+      channel: 1, valueNumber: 1, timeoutSeconds: 5, whenLost: 'Hold last value', fallback: 0.5,
+    },
+  },
 ]
 
 export const INPUT_DESCRIPTIONS: Record<string, string> = {
   DdpInput: 'A frame streamed over the network by DDP (xLights, LedFx, WLED).',
+  EspNowInput: 'A 0–1 number another ESP board sends over ESP-NOW from your own sketch.',
   Audio: 'Picks Microphone, Line input or Audio decoder; Source switches them live.',
   MicInput: 'I2S MEMS microphone Hardware provider selected through the Audio node.',
   LineInput: 'PCM1802 Hardware provider selected through the Audio node.',

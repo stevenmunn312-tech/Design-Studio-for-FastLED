@@ -498,7 +498,7 @@ function audioEngineCpp(
  * every sample arrives one bit left and loses its sign bit. The published fix
  * keeps Philips framing (RX MSB shift) and delays the receiver's SD input
  * sampling, through two fields of the classic ESP32's I2S register block.
- * FastLED 3.10.9's ESP32 driver always configures Philips, ignores the
+ * FastLED 3.10.10's ESP32 driver always configures Philips, ignores the
  * requested format and exposes no timing control, so the app owns the receive
  * channel here, as it does for the PCM1802. The ESP32-S3's I2S block has no
  * documented equivalent, which is why this module is offered on classic ESP32

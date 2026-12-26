@@ -39,6 +39,10 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
   DdpInput: [
     { key: 'source', label: 'Listener', keys: ['udpPort'] },
   ],
+  EspNowInput: [
+    { key: 'source', label: 'Listener', keys: ['channel', 'valueNumber'] },
+    { key: 'lost', label: 'Signal lost', keys: ['timeoutSeconds', 'whenLost', 'fallback'] },
+  ],
   WebRemoteInput: [
     { key: 'page', label: 'Page', keys: ['title'] },
   ],

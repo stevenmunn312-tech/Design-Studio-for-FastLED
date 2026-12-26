@@ -59,7 +59,7 @@ export const HARDWARE_INPUT_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'TouchButtonInput', 'PotInput', 'EncoderInput',
   'MotionInput', 'LightInput', 'PowerMonitorInput', 'EnvironmentInput', 'TemperatureInput',
   'DistanceInput', 'JoystickInput', 'MotionVectorInput', 'KeypadInput', 'TouchPadInput',
-  'PresenceInput', 'DigitalSensorInput', 'AnalogSensorInput',
+  'PresenceInput', 'DigitalSensorInput', 'AnalogSensorInput', 'EspNowInput',
 ])
 
 // Nodes whose canvas preview intentionally diverges from firmware behaviour
@@ -73,6 +73,10 @@ export const PREVIEW_NOTES: Record<string, { text: string; title: string }> = {
   DMXInput: {
     text: 'preview listens for Art-Net through the build tools; firmware uses the selected DMX source',
     title: 'The browser preview reads Art-Net packets through the local helper. Generated firmware uses this node’s selected DMX source instead: Art-Net over Wi-Fi or DMX512 over an ESP32 transceiver.',
+  },
+  EspNowInput: {
+    text: 'the slider stands in for the sender; firmware listens over ESP-NOW',
+    title: 'The browser has no ESP-NOW radio, so the slider stands in for the number your other board sends. Generated firmware receives it over ESP-NOW. Copy sender code gives you what that board runs.',
   },
   PowerMonitorInput: {
     text: 'preview readings come from the sliders; firmware reads the INA219 or INA226',

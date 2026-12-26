@@ -103,7 +103,7 @@ shown on them belong to their owners and imply no endorsement.
 
 ## FastLED and helper-vendored libraries
 
-- Generated sketches target the upstream FastLED library, pinned at 3.10.9.
+- Generated sketches target the upstream FastLED library, pinned at 3.10.10.
 - FastLED's upstream repository publishes the library under the MIT license.
 - The source repo does not vendor FastLED by default, but the helper may clone
   FastLED into `backend/.fbuild-project/lib/FastLED/` at build time when using
@@ -197,7 +197,7 @@ shown on them belong to their owners and imply no endorsement.
   a prebuilt package rather than as source.
 - Portable desktop bundles include the Python runtime plus FastAPI (MIT),
   Uvicorn (BSD-3-Clause), python-multipart (Apache-2.0), pyserial
-  (BSD-3-Clause), fbuild 2.5.58 (AGPL-3.0-only since 2026-08-18; earlier
+  (BSD-3-Clause), fbuild 2.5.61 (AGPL-3.0-only since 2026-08-18; earlier
   releases were BSD-3-Clause), and esptool 5.3.1 (GPL-2.0-or-later).
   The packager walks the installed metadata from those packages to every
   distribution they require on the build platform (Starlette, Pydantic,
@@ -210,7 +210,7 @@ shown on them belong to their owners and imply no endorsement.
 - fbuild and esptool are bundled unmodified, as separate programs the helper
   runs; the helper does not import their code. Their complete source for the
   bundled versions is at
-  [FastLED/fbuild v2.5.58](https://github.com/FastLED/fbuild/tree/v2.5.58) and
+  [FastLED/fbuild v2.5.61](https://github.com/FastLED/fbuild/tree/v2.5.61) and
   [espressif/esptool v5.3.1](https://github.com/espressif/esptool/tree/v5.3.1),
   and the manifest names both.
 - Tools downloaded at run time, not bundled: on first use the helper fetches
