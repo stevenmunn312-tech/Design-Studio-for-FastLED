@@ -144,7 +144,7 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   the silent wait again, and base64 inside the log splits on chunk boundaries. Which image is derived,
   never assumed: `_EXPORT_PREFERENCE` prefers an ESP32 `.merged.bin` (flashes at offset 0) over the
   application image beside it (0x10000, plus a bootloader and partition table already on the board),
-  then fbuild's `firmware.bin`, then `.hex` or `.uf2`. fbuild merges nothing, so for an ESP32 env
+  then fbuild's `firmware.bin`, then `.hex` or `.uf2`; an `rp2040:` board takes the `.uf2` first. fbuild merges nothing, so for an ESP32 env
   `_fbuild_esp32_export` merges `bootloader.bin` (offset from its header's chip id), `partitions.bin`
   (0x8000), `boot_app0.bin` (otadata) and `firmware.bin` (the table's app slot) into
   `<name>.merged.bin` for 0x0, as esptool's `merge_bin` does; with a part missing or the chip unknown

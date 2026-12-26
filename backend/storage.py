@@ -134,9 +134,11 @@ def _sanitize_filename(name: str) -> str:
     """A safe, human-readable basename for a pattern file. Strips path
     separators and characters illegal on Windows, collapses whitespace, and
     trims length — never returns something that could escape the folder."""
+    # Linux and macOS limit a file name to 255 bytes, not characters. This
+    # leaves room for the extension and a suffix.
     cleaned = _re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", name or "").strip().rstrip(". ")
     cleaned = _re.sub(r"\s+", " ", cleaned)
-    cleaned = cleaned[:80] or "pattern"
+    cleaned = cleaned[:80].encode("utf-8", "ignore")[:200].decode("utf-8", "ignore") or "pattern"
     stem, dot, rest = cleaned.partition(".")
     if _WINDOWS_DEVICE_NAMES.fullmatch(stem):
         stem = f"{stem}_"
@@ -153,20 +155,25 @@ def _merge_legacy_folder(legacy: Path, target: Path) -> int:
     """Move every JSON file from `legacy` into `target`, then remove `legacy`
     once it is empty. Each file is copied before its original is removed, so a
     failure part-way leaves every file in one place or the other. A name
-    already taken by a different file gets a suffix, so nothing is overwritten
-    or left behind. Returns the files moved."""
+    already taken by a different file gets a suffix, so nothing is overwritten.
+    A file that will not move (locked, say) is left for the next start. Returns
+    the files moved."""
     if not legacy.is_dir() or (target.exists() and legacy.resolve() == target.resolve()):
         return 0
     target.mkdir(parents=True, exist_ok=True)
     moved = 0
     for src in sorted(legacy.glob("*.json")):
         dest = target / src.name
-        if dest.exists():
-            if dest.read_bytes() == src.read_bytes():
-                src.unlink()
-                continue
-            dest = target / _suffixed_name(src.name, uuid.uuid4().hex[:8])
-        shutil.move(str(src), str(dest))
+        try:
+            if dest.exists():
+                if dest.read_bytes() == src.read_bytes():
+                    src.unlink()
+                    continue
+                dest = target / _suffixed_name(src.name, uuid.uuid4().hex[:8])
+            shutil.move(str(src), str(dest))
+        except OSError as error:
+            print(f"[content] {src} could not be moved to {target}: {error}")
+            continue
         moved += 1
     with contextlib.suppress(OSError):
         legacy.rmdir()
@@ -182,11 +189,18 @@ def _suffixed_name(name: str, suffix: str) -> str:
 
 
 def migrate_legacy_content() -> int:
-    """Startup: bring patterns and projects from their older locations."""
-    moved = _merge_legacy_folder(_LEGACY_PATTERNS_DIR, _PATTERNS_DIR)
+    """Startup: bring patterns and projects from their older locations. A folder
+    that cannot be reached is tried again next start; the helper runs anyway."""
+    folders = [(_LEGACY_PATTERNS_DIR, _PATTERNS_DIR)]
     if _LEGACY_CONTENT_DIR is not None:
-        moved += _merge_legacy_folder(_LEGACY_CONTENT_DIR / "My Patterns", _PATTERNS_DIR)
-        moved += _merge_legacy_folder(_LEGACY_CONTENT_DIR / "Projects", _PROJECTS_DIR)
+        folders += [(_LEGACY_CONTENT_DIR / "My Patterns", _PATTERNS_DIR),
+                    (_LEGACY_CONTENT_DIR / "Projects", _PROJECTS_DIR)]
+    moved = 0
+    for legacy, target in folders:
+        try:
+            moved += _merge_legacy_folder(legacy, target)
+        except OSError as error:
+            print(f"[content] {legacy} could not be moved to {target}: {error}")
     return moved
 
 
@@ -405,11 +419,25 @@ def _folder_unreadable(error: OSError) -> JSONResponse:
     return JSONResponse({"ok": False, "error": str(error)}, status_code=503)
 
 
+def _is_kept_file(path: Path, keep: Path | None) -> bool:
+    """Whether `path` is the file just written. After a rename that changes
+    only the letter case, a disk that ignores case may still list the file
+    under its old name; deleting that name would delete the new save."""
+    if keep is None:
+        return False
+    if path == keep:
+        return True
+    try:
+        return path.name.lower() == keep.name.lower() and os.path.samefile(path, keep)
+    except OSError:
+        return False
+
+
 def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> None:
     """Delete any existing file(s) holding this pattern id, so a save that
     renames (and thus changes the derived filename) doesn't leave a stale copy."""
     for f in _iter_pattern_files():
-        if f == keep:
+        if _is_kept_file(f, keep):
             continue
         try:
             if json.loads(f.read_text(encoding="utf-8")).get("id") == pattern_id:
@@ -420,7 +448,7 @@ def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> None:
 
 def _remove_project_files_for_id(project_id: str, keep: Path | None = None) -> None:
     for f, header in _project_headers():
-        if f == keep or header.project_id != project_id:
+        if header.project_id != project_id or _is_kept_file(f, keep):
             continue
         try:
             f.unlink(missing_ok=True)
@@ -514,6 +542,13 @@ _WINDOWS_DIALOG_OWNER = (
     "$owner.Width = 1; $owner.Height = 1; "
     "$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen; "
 )
+# The path is read back as UTF-8. PowerShell otherwise prints it in the console's
+# old code page, which loses accented and non-Latin letters.
+_WINDOWS_DIALOG_SETUP = (
+    "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; "
+    "Add-Type -AssemblyName System.Windows.Forms; "
+    + _WINDOWS_DIALOG_OWNER
+)
 _WINDOWS_DIALOG_SHOW = (
     "$owner.Show(); $owner.Activate(); "
     "try { if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.FileName) } } "
@@ -528,7 +563,8 @@ def _run_dialog_process(command: list[str], env: dict[str, str] | None = None) -
         res = subprocess.run(
             command,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             env=env,
             check=False,
             timeout=_DIALOG_TIMEOUT_S,
@@ -548,8 +584,7 @@ def _show_windows_save_dialog(initial_dir: Path, initial_file: str) -> str | Non
         "FLS_DIALOG_FILE_NAME": initial_file,
     }
     script = (
-        "Add-Type -AssemblyName System.Windows.Forms; "
-        + _WINDOWS_DIALOG_OWNER
+        _WINDOWS_DIALOG_SETUP
         + "$dialog = New-Object System.Windows.Forms.SaveFileDialog; "
         "$dialog.InitialDirectory = $env:FLS_DIALOG_INITIAL_DIR; "
         "$dialog.FileName = $env:FLS_DIALOG_FILE_NAME; "
@@ -567,8 +602,7 @@ def _show_windows_open_dialog(initial_dir: Path) -> str | None:
         "FLS_DIALOG_INITIAL_DIR": str(initial_dir),
     }
     script = (
-        "Add-Type -AssemblyName System.Windows.Forms; "
-        + _WINDOWS_DIALOG_OWNER
+        _WINDOWS_DIALOG_SETUP
         + "$dialog = New-Object System.Windows.Forms.OpenFileDialog; "
         "$dialog.InitialDirectory = $env:FLS_DIALOG_INITIAL_DIR; "
         "$dialog.Filter = 'Design Studio for FastLED Project (*.json)|*.json|All Files (*.*)|*.*'; "
@@ -735,6 +769,12 @@ def list_patterns():
                 unreadable.append(_unreadable_entry(f, None))
                 continue
             if isinstance(data, dict) and data.get("id") and data.get("name"):
+                try:
+                    json.dumps(data, allow_nan=False)
+                except ValueError:
+                    # NaN or Infinity would fail the whole reply, not this file.
+                    unreadable.append(_unreadable_entry(f, data.get("id")))
+                    continue
                 out.append(data)
         out.sort(key=lambda p: _timestamp(p.get("createdAt")), reverse=True)
         return {"ok": True, "dir": str(_PATTERNS_DIR), "patterns": out, "unreadable": unreadable}

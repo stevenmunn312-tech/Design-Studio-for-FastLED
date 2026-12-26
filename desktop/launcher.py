@@ -13,6 +13,7 @@ Node or Python installation.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import shutil
@@ -34,6 +35,13 @@ HOST = "127.0.0.1"
 # --bg-primary in src/themes/tokens.css, so the window does not flash white
 # before the app paints.
 WINDOW_BACKGROUND = "#0d0f12"
+
+
+# The Studio is on this computer. urllib would send these calls to the system
+# proxy when its exceptions do not name localhost, and they would never arrive.
+_local_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+# `HTTPException`: another program on the port that does not speak HTTP.
+_LOCAL_CALL_ERRORS = (OSError, ValueError, urllib.error.URLError, http.client.HTTPException)
 
 
 def is_frozen() -> bool:
@@ -182,9 +190,9 @@ def create_app():
 def _running_desktop_version(port: int) -> str | None:
     """The version of the Studio already serving `port`, or None when none is."""
     try:
-        with urllib.request.urlopen(f"http://localhost:{port}/api/desktop/status", timeout=0.5) as response:
+        with _local_opener.open(f"http://localhost:{port}/api/desktop/status", timeout=0.5) as response:
             data = json.loads(response.read().decode("utf-8"))
-    except (OSError, ValueError, urllib.error.URLError):
+    except _LOCAL_CALL_ERRORS:
         return None
     if not isinstance(data, dict) or data.get("desktop") is not True:
         return None
@@ -195,9 +203,9 @@ def _focus_running_window(port: int) -> bool:
     """Ask a running desktop instance to raise its native window."""
     request = urllib.request.Request(f"http://localhost:{port}/api/desktop/focus", data=b"", method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=2) as response:
+        with _local_opener.open(request, timeout=2) as response:
             return json.loads(response.read().decode("utf-8")).get("focused") is True
-    except (OSError, ValueError, urllib.error.URLError):
+    except _LOCAL_CALL_ERRORS:
         return False
 
 
@@ -223,10 +231,10 @@ def _wait_until_ready(port: int, timeout: float = 30.0, server_thread: threading
         if server_thread is not None and not server_thread.is_alive():
             return False  # uvicorn exits its thread when startup fails
         try:
-            with urllib.request.urlopen(url, timeout=0.5) as response:
+            with _local_opener.open(url, timeout=0.5) as response:
                 if response.status == 200:
                     return True
-        except (OSError, urllib.error.URLError):
+        except _LOCAL_CALL_ERRORS:
             time.sleep(0.1)
     return False
 

@@ -913,7 +913,9 @@ def _compile_upload_fbuild(
             if "#include <Audio.h>" in ino:
                 yield from toolchain._ensure_fbuild_audio_lib()
             if toolchain._HUB75_INCLUDE in ino:
-                yield from toolchain._ensure_fbuild_hub75_lib()
+                rc = yield from toolchain._ensure_fbuild_hub75_lib()
+                if rc:
+                    return rc, "compile" if rc == toolchain._BUILD_CANCELLED else "download"
             if toolchain._ZERO_I2S_INCLUDE in ino:
                 yield from toolchain._ensure_fbuild_zero_i2s_lib()
             if toolchain._LVGL_INCLUDE_MARKER in ino:
@@ -1332,13 +1334,14 @@ def _serial_send(port, payloads):
     except _TransferCancelled:
         yield _TRANSFER_CANCELLED_LINE
         return _TRANSFER_CANCELLED
-    except Exception:
+    except Exception as error:
         # An interrupted write can surface as a serial error; after a cancel
         # that is the cancel, not a fault.
         if cancelled():
             yield _TRANSFER_CANCELLED_LINE
             return _TRANSFER_CANCELLED
-        raise
+        yield f"[error] the serial link broke: {error}\n"
+        return False
     finally:
         run.on_cancel = None
         ser.close()
@@ -1505,12 +1508,7 @@ def serial_ports(quick: bool = False):
     # keeps working during an upload; only the board-name enrichment pauses.
     if not quick and toolchain._ARDUINO_CLI and not _flash_in_progress():
         try:
-            proc = subprocess.run(
-                toolchain._ARDUINO_BASE + ["board", "list", "--format", "json"],
-                capture_output=True, text=True, timeout=30,
-                creationflags=NO_CONSOLE_WINDOW,
-            )
-            data = json.loads(proc.stdout or "{}")
+            data = toolchain.arduino_cli_json(["board", "list"], timeout=30)
             # arduino-cli 1.x: {"detected_ports": [{"port": {...}, "matching_boards": [...]}]}
             raw = data.get("detected_ports", data) if isinstance(data, dict) else data
             for entry in raw or []:
@@ -2015,9 +2013,12 @@ def _prune_exports(keep=_EXPORT_KEEP):
         shutil.rmtree(stale, ignore_errors=True)
 
 
-def _export_artifact(build_dir: Path) -> Path | None:
+def _export_artifact(build_dir: Path, fqbn: str = "") -> Path | None:
     """The one file worth exporting out of a finished build's artifacts."""
-    for pattern in _EXPORT_PREFERENCE:
+    # A Pico is flashed by dropping a `.uf2` on its BOOTSEL drive, which
+    # ignores the `.bin` built beside it.
+    uf2_first = ("*.ino.uf2", "firmware.uf2", "*.uf2") if fqbn.startswith("rp2040:") else ()
+    for pattern in uf2_first + _EXPORT_PREFERENCE:
         matches = sorted(build_dir.glob(pattern))
         if matches:
             return matches[0]
@@ -2211,7 +2212,7 @@ def compile_binary(payload: dict = Body(...)):
             if rc != 0:
                 yield f"\n{_EXPORT_MARKER} failed\n"
                 return
-            artifact = _export_artifact(built) if built and built.is_dir() else None
+            artifact = _export_artifact(built, fqbn) if built and built.is_dir() else None
             if artifact is None:
                 yield ("\n  The compile succeeded but produced no firmware image "
                        "this helper recognises.\n")

@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.client import HTTPResponse
+from http.client import BadStatusLine, HTTPException, HTTPResponse
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -127,6 +127,19 @@ def _connect_pinned(addresses: list[str], port: int, timeout, source_address) ->
     raise error or OSError("The station's host name was not found.")
 
 
+class _StationResponse(HTTPResponse):
+    """An HTTP response that may open `ICY 200 OK`, as SHOUTcast 1 does."""
+
+    def _read_status(self):
+        if not self.fp.peek(4).startswith(b"ICY "):
+            return super()._read_status()
+        line = self.fp.readline(1024).decode("iso-8859-1").strip()
+        match = re.match(r"ICY (\d{3})(?: (.*))?$", line)
+        if match is None:
+            raise BadStatusLine(line)
+        return "HTTP/1.0", int(match.group(1)), match.group(2) or ""
+
+
 def _pinned_connection_class(base: type[http.client.HTTPConnection], req: urllib.request.Request):
     """`base` connecting to the request's checked addresses for its own host.
 
@@ -138,6 +151,8 @@ def _pinned_connection_class(base: type[http.client.HTTPConnection], req: urllib
     pinned_host, addresses = getattr(req, "pinned_addresses", ("", []))
 
     class Pinned(base):  # type: ignore[valid-type, misc]
+        response_class = _StationResponse
+
         def __init__(self, host, *args, **kwargs):
             super().__init__(host, *args, **kwargs)
             if addresses and self.host.lower() == pinned_host.lower():
@@ -264,7 +279,7 @@ def relay_audio(response: HTTPResponse, url: str):
                     if title is not None:
                         _remember_title(url, title)
                 remaining = metaint
-    except (OSError, ValueError):
+    except (OSError, ValueError, HTTPException):
         return
 
 
@@ -284,7 +299,7 @@ def radio_stream(url: str = ""):
                 return JSONResponse({"ok": False, "error": "The playlist names no stream."}, status_code=502)
             response = _open(inner)
             content_type = response.headers.get("content-type", "")
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, HTTPException) as error:
         return JSONResponse({"ok": False, "error": f"The station did not answer: {error}"}, status_code=502)
     media_type = content_type.split(";")[0].strip() or "audio/mpeg"
     if not media_type.startswith(("audio/", "application/ogg")):

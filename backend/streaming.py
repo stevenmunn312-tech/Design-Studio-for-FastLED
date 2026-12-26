@@ -373,12 +373,17 @@ def _parse_dmx_packet(packet: bytes) -> tuple[int, bytes] | None:
     return None
 
 
+# The largest UDP packet. Windows raises on one bigger than the buffer, which
+# would end the listener.
+_MAX_DATAGRAM = 65535
+
+
 def _artnet_listener_loop(sock: socket.socket, stop_event: threading.Event) -> None:
     global _artnet_socket, _artnet_thread, _artnet_stop_event, _artnet_error
     try:
         while not stop_event.is_set():
             try:
-                packet, _addr = sock.recvfrom(1024)
+                packet, _addr = sock.recvfrom(_MAX_DATAGRAM)
             except socket.timeout:
                 continue
             except OSError:
@@ -544,7 +549,7 @@ def _ddp_listener_loop(sock: socket.socket, stop_event: threading.Event) -> None
     try:
         while not stop_event.is_set():
             try:
-                packet, _addr = sock.recvfrom(1500)
+                packet, _addr = sock.recvfrom(_MAX_DATAGRAM)
             except socket.timeout:
                 continue
             except OSError:

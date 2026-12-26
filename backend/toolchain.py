@@ -1593,8 +1593,9 @@ def _ensure_fbuild_hub75_lib():
     rc = yield from _fetch_pinned_library(
         "ESP32-HUB75-MatrixPanel-DMA", "https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA.git", _HUB75_VERSION, _FBUILD_HUB75_LIB_DIR)
     if rc != 0:
-        yield "[error] failed to vendor ESP32-HUB75-MatrixPanel-DMA — HUB75 builds will fail on ESP32-HUB75-MatrixPanel-I2S-DMA.h\n"
-    _fbuild_hub75_lib_ready = True
+        yield "[error] failed to vendor ESP32-HUB75-MatrixPanel-DMA. Check the network connection and try again.\n"
+    _fbuild_hub75_lib_ready = rc == 0
+    return rc
 
 
 _fbuild_zero_i2s_lib_ready = False
@@ -1744,17 +1745,23 @@ def _arduino_user_libraries_dir() -> Path | None:
     return user_dir / "libraries" if user_dir else None
 
 
+def arduino_cli_json(args: list[str], timeout: float, env: dict[str, str] | None = None):
+    """What an arduino-cli command printed as JSON, or None when it printed
+    nothing. The CLI writes UTF-8, whatever this computer's own code page is.
+    Raises OSError, SubprocessError or ValueError."""
+    proc = subprocess.run(
+        _ARDUINO_BASE + args + ["--format", "json"],
+        capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, env=env,
+        creationflags=NO_CONSOLE_WINDOW,
+    )
+    text = (proc.stdout or "").strip()
+    return json.loads(text) if text else None
+
+
 def _arduino_directory(key: str) -> Path | None:
     """One of the CLI's configured directories (`user`, `data`), or None."""
     try:
-        proc = subprocess.run(
-            _ARDUINO_BASE + ["config", "dump", "--format", "json"],
-            capture_output=True, text=True, timeout=10,
-            creationflags=NO_CONSOLE_WINDOW,
-        )
-        if proc.returncode != 0:
-            return None
-        payload = json.loads(proc.stdout)
+        payload = arduino_cli_json(["config", "dump"], timeout=10)
         if not isinstance(payload, dict):
             return None
         config = payload.get("config", payload)
@@ -2642,12 +2649,7 @@ def cores():
     if not _ARDUINO_CLI:
         return {"ok": False, "cores": []}
     try:
-        proc = subprocess.run(
-            _ARDUINO_BASE + ["core", "list", "--format", "json"],
-            capture_output=True, text=True, timeout=30,
-            creationflags=NO_CONSOLE_WINDOW,
-        )
-        data = json.loads(proc.stdout or "[]")
+        data = arduino_cli_json(["core", "list"], timeout=30)
     except Exception as e:
         return {"ok": False, "error": str(e), "cores": []}
     # arduino-cli 1.x: {"platforms": [{"id": ...}]}; older: a bare list.
@@ -2733,12 +2735,7 @@ def core_updates(payload: dict = Body(default={})):
 
 def _installed_cores() -> list[tuple[str, str, str]]:
     """(id, installed, latest) for every installed core; a pinned core's latest is its pin."""
-    proc = subprocess.run(
-        _ARDUINO_BASE + ["core", "list", "--format", "json"],
-        capture_output=True, text=True, timeout=30, env=_TOOLCHAIN_ENV,
-        creationflags=NO_CONSOLE_WINDOW,
-    )
-    data = json.loads(proc.stdout or "[]")
+    data = arduino_cli_json(["core", "list"], timeout=30, env=_TOOLCHAIN_ENV)
     items = data.get("platforms", data) if isinstance(data, dict) else data
     return [fields for fields in (_core_version_fields(entry) for entry in items or [] if isinstance(entry, dict))
             if fields[0]]

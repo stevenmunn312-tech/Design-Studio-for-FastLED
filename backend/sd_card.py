@@ -59,6 +59,15 @@ def _mac_volume_is_removable(path: str) -> bool:
     return info.get("RemovableMedia") is True or info.get("Removable") is True
 
 
+def _listdir(path: str) -> list[str]:
+    """The folder's entries, or none: another user's /media folder is not
+    readable, and it must not hide this user's card."""
+    try:
+        return sorted(os.listdir(path))
+    except OSError:
+        return []
+
+
 def _removable_drives() -> list[dict]:
     """Mounted removable volumes, as {path, label, freeBytes, totalBytes}.
 
@@ -121,13 +130,11 @@ def _removable_drives() -> list[dict]:
     # A card mounted by hand elsewhere is not discoverable this way, which is
     # the conservative half of the trade above.
     for base in ("/media", "/run/media"):
-        if not os.path.isdir(base):
-            continue
-        roots = [os.path.join(base, d) for d in sorted(os.listdir(base))]
+        roots = [os.path.join(base, d) for d in _listdir(base)]
         # /media/<user>/<label> on most distros, /media/<label> on some.
         for root in roots:
             candidates = (
-                [os.path.join(root, d) for d in sorted(os.listdir(root))]
+                [os.path.join(root, d) for d in _listdir(root)]
                 if os.path.isdir(root) and not os.path.ismount(root)
                 else [root]
             )
@@ -208,10 +215,11 @@ async def sd_copy(
         try:
             for sd_path, data in payloads:
                 dest = _sd_destination(drive, sd_path)
-                if dest.exists() and dest.stat().st_size == len(data):
-                    # Size alone, not a hash: a song is megabytes and the point
-                    # of this path is speed. A same-name same-size file that is
-                    # somehow different content is a case the serial path shares.
+                if (dest.exists() and dest.stat().st_size == len(data)
+                        and (dest.parent.name != "shows" or dest.read_bytes() == data)):
+                    # Size alone for a song: it is megabytes and the point of
+                    # this path is speed. A show is a few kilobytes of
+                    # fixed-size records, so an edited one often keeps its size.
                     yield f"  = {sd_path} (already on the card)\n"
                     skipped += 1
                     continue
