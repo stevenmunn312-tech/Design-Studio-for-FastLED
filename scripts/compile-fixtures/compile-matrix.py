@@ -427,6 +427,7 @@ ARDUINO_CORES = {
     "rp2040:rp2040": "6.1.0",
     "teensy:avr": "1.62.0",
     "STMicroelectronics:stm32": "2.12.0",
+    "Seeeduino:nrf52": "1.1.13",
 }
 
 

@@ -36,6 +36,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The upload helper can install the board support Arduino CLI needs for the Seeed
+  XIAO nRF52840 and the SparkFun Pro Micro. It had no download address for either, so
+  the install failed.
 - A microphone, amplifier or SD card added on an ESP32 no longer lands on a pin another
   part already uses, and changing board keeps them apart too where the board has room.
 - The Standard LED preview no longer washes out to white where a broad area is

@@ -83,6 +83,12 @@ def test_fbuild_vendors_the_pinned_tag_over_a_stale_checkout(tmp_path, monkeypat
     assert clones == [toolchain._FASTLED_VERSION]
 
 
+def test_every_offered_board_has_a_core_the_helper_can_install():
+    # Arduino CLI knows its own `arduino:` cores; any other needs its index URL.
+    cores = {":".join(fqbn.split(":")[:2]) for fqbn in toolchain._PIO_BOARDS}
+    assert {core for core in cores if not core.startswith("arduino:")} - set(toolchain._CORE_URLS) == set()
+
+
 def test_pinned_esp32_core_is_installed_and_reported_at_its_pin():
     assert toolchain._core_spec("esp32:esp32") == f"esp32:esp32@{toolchain._PINNED_CORES['esp32:esp32']}"
     assert toolchain._core_spec("rp2040:rp2040") == "rp2040:rp2040"

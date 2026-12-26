@@ -69,7 +69,13 @@ _CORE_URLS = {
     "adafruit:samd": "https://adafruit.github.io/arduino-board-index/package_adafruit_index.json",
     "adafruit:nrf52": "https://adafruit.github.io/arduino-board-index/package_adafruit_index.json",
     "STMicroelectronics:stm32": "https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json",
+    "Seeeduino:nrf52": "https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json",
+    "SparkFun:avr": "https://raw.githubusercontent.com/sparkfun/Arduino_Boards/main/IDE_Board_Manager/package_sparkfun_index.json",
 }
+
+# Cores whose boards compile against another core's sources: SparkFun's AVR
+# boards set `build.core=arduino:arduino`. Arduino CLI does not install it.
+_CORE_NEEDS = {"SparkFun:avr": "arduino:avr"}
 
 
 # Cores the helper installs at one release rather than the index's latest, so
@@ -2715,7 +2721,10 @@ def core_install(payload: dict = Body(...)):
                 _ARDUINO_BASE + ["config", "add", "board_manager.additional_urls", url],
             )
         rc = yield from _run_phase("update index", _ARDUINO_BASE + ["core", "update-index"])
-        rc = yield from _run_phase(f"install {core}", _ARDUINO_BASE + ["core", "install", _core_spec(core)])
+        for wanted in filter(None, (_CORE_NEEDS.get(core), core)):
+            rc = yield from _run_phase(f"install {wanted}", _ARDUINO_BASE + ["core", "install", _core_spec(wanted)])
+            if rc != 0:
+                break
         if rc == 0:
             yield from _ensure_arduino_fastled_lib()
             yield f"\n{core} ready.\n"

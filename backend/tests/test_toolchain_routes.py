@@ -137,6 +137,23 @@ def test_a_small_core_needs_less_room_than_the_esp32(monkeypatch, tmp_path):
     assert toolchain._core_install_space_shortfall("esp32:esp32") is not None
 
 
+def test_a_core_built_on_another_core_installs_both(client, monkeypatch):
+    phases = []
+
+    def phase(label, args, *rest, **kwargs):
+        phases.append(label)
+        yield ""
+        return 0
+
+    monkeypatch.setattr(toolchain, "_ARDUINO_CLI", "arduino-cli")
+    monkeypatch.setattr(toolchain, "_core_install_space_shortfall", lambda core: "")
+    monkeypatch.setattr(toolchain, "_run_phase", phase)
+    monkeypatch.setattr(toolchain, "_ensure_arduino_fastled_lib", lambda: iter(()))
+    r = client.post("/api/core/install", json={"core": "SparkFun:avr"})
+    assert "SparkFun:avr ready." in r.text
+    assert phases == ["register board URL", "update index", "install arduino:avr", "install SparkFun:avr"]
+
+
 def test_unknown_free_space_does_not_block_an_install(monkeypatch, tmp_path):
     _free_space(monkeypatch, tmp_path, 0)
     monkeypatch.setattr(toolchain, "_free_bytes", lambda path: None)
