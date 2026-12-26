@@ -1,3 +1,4 @@
+import { AUDIO_PROCESSOR_EXTERN_CPP } from './audio/audioProcessorCpp'
 import { controlGraphCpp } from './controlGraph'
 import { cppCode } from './cppReachability'
 import { finishCpp } from './cppCleanup'
@@ -2003,6 +2004,7 @@ static const uint8_t DECODER_VOLUME_TABLE[22] =
 float _decoderVolumeComp = 1.0f;
 static volatile uint64_t _decoderLeftSquares = 0, _decoderRightSquares = 0;
 static volatile uint32_t _decoderLevelFrames = 0;
+${AUDIO_PROCESSOR_EXTERN_CPP}
 static fl::shared_ptr<fl::audio::Processor> _audioProcessor;
 static volatile uint32_t _audioBeatCount = 0;
 static uint32_t _audioBeatSeen = 0;

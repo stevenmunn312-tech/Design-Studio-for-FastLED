@@ -1,5 +1,6 @@
 // The live audio engine a sketch hosts when a physical capture source feeds an
 // output: capture adapters for each microphone family and the shared globals.
+import { AUDIO_PROCESSOR_EXTERN_CPP } from './audioProcessorCpp'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { captureLoudnessCpp, vuNormalizedLevelCpp } from './stereoLevelCpp'
 import { LOUDNESS_RMS_REFERENCE, VU_RMS_NOISE_GATE } from '../../audio/stereoLevels'
@@ -346,6 +347,7 @@ function audioEngineCpp(
     ...audioFeatureGlobalsCpp(features),
     'static float _audioSpectrum[32];',
     ...(lineInLevels ? ['static fl::shared_ptr<StudioPcm1802Input> _lineInput;'] : []),
+    ...(switched ? [AUDIO_PROCESSOR_EXTERN_CPP] : []),
     'static fl::shared_ptr<fl::audio::Processor> _audioProcessor;',
     'static volatile uint32_t _audioBeatCount = 0;',
     'static uint32_t _audioBeatSeen = 0;',

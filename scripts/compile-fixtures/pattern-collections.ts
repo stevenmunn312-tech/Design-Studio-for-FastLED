@@ -7,8 +7,10 @@
  *   npm run gen:compile-fixtures -- pattern-collections [output-dir]
  *   python scripts/compile-fixtures/compile-matrix.py --only pattern-collections/
  *
- * The four slices are the ones the 2026-10-15 measurement used, so a later
- * run compares like with like.
+ * The first four slices are the ones the 2026-10-15 measurement used, so a
+ * later run compares like with like. The next holds the patterns added since,
+ * and the last is a sketch large enough to test the ESP32-S3's 256 KB reach
+ * (`audioProcessorCpp.ts`). Everything from 81 on no longer fits one sketch's RAM.
  */
 import { createHash } from 'node:crypto'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -36,7 +38,7 @@ const edge = (id: string, source: string, sourceHandle: string, target: string, 
   ({ id, source, sourceHandle, target, targetHandle }) as StudioEdge
 
 /** First and last bundled pattern, counted from one. */
-const SLICES: [number, number][] = [[1, 40], [41, 60], [61, 80], [81, BUNDLED_PATTERNS.length]]
+const SLICES: [number, number][] = [[1, 40], [41, 60], [61, 80], [81, 153], [154, BUNDLED_PATTERNS.length], [81, 190]]
 
 function collectionPlayer(first: number, last: number): string {
   const patterns = BUNDLED_PATTERNS.slice(first - 1, last)
