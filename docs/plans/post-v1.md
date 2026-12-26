@@ -44,6 +44,7 @@ and an Upload information shelf in
   compiles the core's `WiFiS3` library and fails on `D24`;
   [runbook §18](../runbooks/fbuild-workarounds.md#18-uno-r4-minima-a-fastled-sketch-compiles-the-cores-wifis3-library)).
   [#2426](https://github.com/FastLED/fbuild/issues/2426) is closed, but its fix in
-  2.5.58 leaves FastLED's `defined()` guard undecided, so the fault remains. The XIAO
+  2.5.58 leaves FastLED's `defined()` guard undecided, so the fault remains on
+  2.5.61. The XIAO
   nRF52840 moved back to fbuild on 2.5.58. Map the Minima back when a release builds
   its pattern sketch.

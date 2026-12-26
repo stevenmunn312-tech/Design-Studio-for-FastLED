@@ -18,6 +18,9 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
   pins ([#2309](https://github.com/FastLED/fbuild/issues/2309)).
   2.5.61 no longer cuts a slow download at 300 s and fixes the silent ESP32-C6 and S3 after
   a deploy that 2.5.60 introduced, so never pin 2.5.60.
+  It stops any one compile after 300 s (`embedded zccache compile timed out after 300s`).
+  Seen once, on an ESP32-C6 sketch built from nothing while the full test run shared the
+  CPU; the same sketch then built alone in 73 s. Build again before looking further.
 - **Default engine:** fbuild when installed, otherwise arduino-cli. A saved choice wins
   (`_active_engine`). A board with no `_PIO_BOARDS` entry, and the Bluetooth Music Player,
   build with arduino-cli where it is installed (`_engine_for_board`).
@@ -49,7 +52,7 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
 | 5 | No size summary on hard linker overflow | `_fbuild_overflow_estimate` | [#1658](https://github.com/FastLED/fbuild/issues/1658) |
 | 11 | Over-limit build reports success | `_over_capacity` refuses it | Partly fixed in 2.5.28 |
 | 14 | Daemon refuses to start after the last one exited | One retry after 15 s | Seen once; not reported |
-| 18 | UNO R4 Minima compiles the core's `WiFiS3` | Minima has no `_PIO_BOARDS` entry | [#2426](https://github.com/FastLED/fbuild/issues/2426) closed; still present on 2.5.58 |
+| 18 | UNO R4 Minima compiles the core's `WiFiS3` | Minima has no `_PIO_BOARDS` entry | [#2426](https://github.com/FastLED/fbuild/issues/2426) closed; still present on 2.5.61 |
 
 ## 1. `lib_deps` registry resolution is not implemented
 
@@ -159,7 +162,7 @@ command line's macros, and since 2.5.52 the core's bundled libraries are discove
 guarded `#include <WiFi.h>` the compiler never takes selects `WiFiS3`, which compiles only for
 the UNO R4 WiFi. FastLED's include is most likely `platforms/arm/rp/wifi_rp.cpp.hpp` (inferred).
 
-**Still present on 2.5.58.** The fix for #2426
+**Still present on 2.5.61.** The fix for #2426
 ([#2478](https://github.com/FastLED/fbuild/pull/2478)) decides a guard only on a macro every
 definition in the corpus sets to one integer, and leaves `defined()` undecided on purpose.
 FastLED's guard is `#if FL_WIFI_AVAILABLE && defined(FL_IS_RP2350)`, so the
@@ -194,7 +197,7 @@ backend/.venv/Scripts/python scripts/compile-fixtures/fbuild-probes.py
 
 PRESENT means the build fails as described, GONE that the workaround can be retired, CHANGED
 that it fails another way. `--fbuild PATH` probes another binary, such as upstream `main`.
-Results on the 2.5.58 release (2026-12-17, long paths off):
+Results on the 2.5.61 release (2026-12-27):
 
 | Probe | Result |
 |---|---|

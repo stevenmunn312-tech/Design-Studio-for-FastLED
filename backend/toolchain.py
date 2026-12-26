@@ -748,7 +748,7 @@ _PIO_BOARDS: dict[str, dict] = {
     # Offered boards mapped on 2026-11-12, each to the board id fbuild ships a
     # manifest for. The manifest carries the flash size and USB mode, so none
     # needs a variant here. The UNO R4 Minima stays on arduino-cli: a FastLED
-    # sketch still compiles the core's WiFiS3 on 2.5.58 (runbook §18).
+    # sketch still compiles the core's WiFiS3 on 2.5.61 (runbook §18).
     "esp32:esp32:XIAO_ESP32C3": {"platform": "espressif32", "board": "seeed_xiao_esp32c3"},
     "esp32:esp32:XIAO_ESP32C6": {"platform": "espressif32", "board": "seeed_xiao_esp32c6"},
     # The Arduino core gives these two boards no "Huge APP" partition menu entry.
