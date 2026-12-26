@@ -1854,23 +1854,43 @@ describe('graphStore — custom display documents', () => {
     expect(useGraphStore.getState().displayDocuments).toEqual({})
   })
 
-  /*
-   * The canvas Delete key reaches the store as React Flow remove changes, not
-   * through removeNodeCompletely, and left the Touch node and design behind.
-   */
-  it('takes the Touch node and the design when a panel is deleted from the keyboard', () => {
+  /* The canvas Delete key reaches the store as React Flow remove changes. */
+  it.each([
+    ['the Delete key', (ids: string[]) => {
+      useGraphStore.getState().onNodesChange(ids.map((id) => ({ type: 'remove' as const, id })))
+    }],
+    ['Delete Selected', (ids: string[]) => {
+      useGraphStore.setState((s) => ({ nodes: s.nodes.map((n) => ({ ...n, selected: ids.includes(n.id) })) }))
+      useGraphStore.getState().deleteSelection()
+    }],
+  ])('%s disconnects hardware parts but leaves them on the bench', (_name, remove) => {
     reset(
       [node('screen', 'TransportDisplay', { displayId: 'panel' }), node('glass', 'TouchInput', { panelId: 'screen' }),
-        node('player', 'PatternMaster'), node('other', 'TouchInput', { panelId: 'elsewhere' })],
-      [edge('ctl', 'glass', 'controls', 'player', 'controls')],
+        node('board', 'Board'), node('pot', 'PotInput', { pin: 34 }), node('sc', 'SolidColor', { r: 1 }), node('player', 'PatternMaster')],
+      [edge('ctl', 'glass', 'controls', 'player', 'controls'), edge('knob', 'pot', 'value', 'sc', 'r')],
     )
     useGraphStore.getState().setDisplayDocument(createDisplayDocument('panel'))
-    useGraphStore.getState().onNodesChange([{ type: 'remove', id: 'screen' }])
+    useGraphStore.getState().pinProperty('sc', 'r')
+    useGraphStore.getState().pinProperty('pot', 'pin')
+    useGraphStore.getState().selectNode('sc')
+    remove(['screen', 'glass', 'board', 'pot', 'sc'])
 
     const state = useGraphStore.getState()
-    expect(state.nodes.map((entry) => entry.id).sort()).toEqual(['other', 'player'])
+    expect(state.nodes.map((entry) => entry.id).sort()).toEqual(['board', 'glass', 'player', 'pot', 'screen'])
     expect(state.edges).toEqual([])
-    expect(state.displayDocuments).toEqual({})
+    expect(state.displayDocuments.panel).toBeTruthy()
+    // The deleted node's pin goes; the part still on the bench keeps its own.
+    expect(state.performanceDeck.pins.map((pin) => pin.nodeId)).toEqual(['pot'])
+    expect(state.selectedNodeId).toBeNull()
+  })
+
+  it('removes a panel with its Touch node and design from the bench', () => {
+    reset([node('screen', 'TransportDisplay', { displayId: 'panel' }), node('glass', 'TouchInput', { panelId: 'screen' }),
+      node('other', 'TouchInput', { panelId: 'elsewhere' })])
+    useGraphStore.getState().setDisplayDocument(createDisplayDocument('panel'))
+    useGraphStore.getState().removeNodeCompletely('screen')
+    expect(useGraphStore.getState().nodes.map((entry) => entry.id)).toEqual(['other'])
+    expect(useGraphStore.getState().displayDocuments).toEqual({})
   })
 
   const glass = {
@@ -1928,7 +1948,7 @@ describe('graphStore — custom display documents', () => {
     expect(useGraphStore.getState().nodes.map((entry) => entry.id)).toEqual(['b'])
     expect(useGraphStore.getState().displayDocuments.shared.widgets.map((widget) => widget.id)).toEqual(['text'])
 
-    useGraphStore.getState().onNodesChange([{ type: 'remove', id: 'b' }])
+    useGraphStore.getState().removeNodeCompletely('b')
     expect(useGraphStore.getState().nodes).toEqual([])
     expect(useGraphStore.getState().displayDocuments).toEqual({})
   })

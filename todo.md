@@ -4,7 +4,7 @@ Active steps only. 1.1.0 is released on GitHub, the website and the Microsoft
 Store (2026-12-05). Every code finding of the two 2026-12-05 app review passes
 is done and recorded in the [changelog](CHANGELOG.md) and Git history; what is
 left of them needs a real machine or a later dependency release. The
-[2026-12-26 bug hunt](#bug-hunt-2026-12-26) has one decision and four leads left. Tick each when
+[2026-12-26 bug hunt](#bug-hunt-2026-12-26) has four leads left. Tick each when
 its outcome is recorded where it belongs, and empty this file when they are
 done.
 
@@ -58,15 +58,6 @@ Prepared 2026-12-17 (version, changelog, README, notices, support matrix).
 What is left of four parallel hunts over the code at `9b165e008`. Everything else
 they found is fixed and in the [changelog](CHANGELOG.md). Line numbers are from
 that commit.
-
-### Low
-
-- [ ] **B49 · The Delete key does not do what Help says (R in the store).** Help
-  and Delete Selected leave the physical part on the bench; the key removes it
-  and leaves dead Control Deck pins (`src/state/graphStore.ts:872`). A test
-  expects the key to remove a display, so **decide which behaviour is right
-  first**. *Fix:* send the key through `deleteSelection`, or correct Help; clean
-  up deck pins either way. *Test:* key and menu agree.
 
 ### To confirm before scheduling
 

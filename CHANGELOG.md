@@ -103,6 +103,8 @@ share link, migrating it where a shape has changed.
   LED data pin leaves the I2C and SPI pins free where it can.
 - DFPlayer control no longer stalls after about 49 days of running.
 - The power plan's feeds add up to every LED.
+- The Delete key disconnects a hardware part and leaves it on the bench, as Help says,
+  and deleting a node by key also clears its Control Deck pins.
 
 ## [1.2.0] - 2026-12-17
 

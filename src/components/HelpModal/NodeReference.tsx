@@ -596,7 +596,7 @@ function UsingNodesArticle() {
           </div>
           <div>
             <dt><Key>Delete</Key> / <Key>Backspace</Key></dt>
-            <dd>Deletes every selected node and its attached noodles. You can also use <b>Delete</b> in a node menu or <b>Delete Selected</b> in the canvas menu.</dd>
+            <dd>Deletes every selected node and its attached noodles. A hardware node is only disconnected; its part stays on the bench. You can also use <b>Delete</b> in a node menu or <b>Delete Selected</b> in the canvas menu.</dd>
           </div>
         </dl>
         <p className={styles.guideCallout}><b>Mistake?</b> Use <Key>Ctrl/Cmd</Key> + <Key>Z</Key> to undo and <Key>Ctrl/Cmd</Key> + <Key>Y</Key> (or <Key>Ctrl/Cmd</Key> + <Key>Shift</Key> + <Key>Z</Key>) to redo.</p>

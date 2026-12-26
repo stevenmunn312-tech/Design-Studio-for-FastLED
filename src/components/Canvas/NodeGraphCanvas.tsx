@@ -54,7 +54,7 @@ import { useFirstProjectGuide } from '../../state/firstProjectGuideStore'
 import { runTidy } from '../../utils/tidyGraph'
 import { usePreviewStore } from '../../state/previewStore'
 import { playNoodleConnectSfx, playNoodleDisconnectSfx } from '../../audio/interactionSfx'
-import { isHardwareLibraryHiddenNodeType } from '../../build/hardware'
+import { isHardwareLibraryHiddenNodeType, isHardwareManagedSignalNodeType } from '../../build/hardware'
 import { BUTTON_BANK_ADD_HANDLE } from '../../state/player/buttonBank'
 import { outputSignalRange } from '../../nodes/shared/signalRange'
 import { boardLinkWireLabels, NO_BOARD_LINK_LABELS } from './boardLinkWireLabels'
@@ -660,8 +660,15 @@ function NodeGraphCanvasInner() {
   }, [setStatus, spokenPort])
 
   const announceDeletion: OnDelete = useCallback(({ nodes: removedNodes, edges: removedEdges }) => {
-    const names = removedNodes.map((node) => spokenNodeName(node as StudioGraphNode))
-    if (names.length === 1) setStatus(`Deleted ${names[0]}`, 'info')
+    const gone = removedNodes.filter((node) => !isHardwareManagedSignalNodeType(String(node.data.nodeType ?? '')))
+    const names = gone.map((node) => spokenNodeName(node as StudioGraphNode))
+    const kept = removedNodes.filter((node) => !gone.includes(node))
+    // A hardware part is only disconnected (see deletedFromCanvas), so it is not called deleted.
+    if (kept.length > 0) {
+      const parts = kept.length === 1 ? spokenNodeName(kept[0] as StudioGraphNode) : `${kept.length} hardware nodes`
+      const deleted = names.length === 0 ? '' : `Deleted ${names.length === 1 ? names[0] : `${names.length} nodes`}. `
+      setStatus(`${deleted}Disconnected ${parts}, still on the bench`, 'info')
+    } else if (names.length === 1) setStatus(`Deleted ${names[0]}`, 'info')
     else if (names.length > 1) setStatus(`Deleted ${names.length} nodes`, 'info')
     else if (removedEdges.length > 0) setStatus(`Deleted ${removedEdges.length === 1 ? 'a connection' : `${removedEdges.length} connections`}`, 'info')
   }, [setStatus])

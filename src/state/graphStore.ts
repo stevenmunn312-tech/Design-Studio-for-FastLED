@@ -293,6 +293,24 @@ function restoreStashedHistory(graphId: string): void {
   })
 }
 
+/**
+ * What deleting these nodes from the canvas leaves, whether by key or by menu.
+ * A hardware part is only disconnected: the bench owns it, and it is removed
+ * there or with its own menu's Delete. A Board is left alone.
+ */
+function deletedFromCanvas(s: GraphState, ids: ReadonlySet<string>): Partial<GraphState> {
+  const targets = s.nodes.filter((node) => ids.has(node.id) && node.data.nodeType !== 'Board')
+  if (targets.length === 0) return s
+  const targetIds = new Set(targets.map((node) => node.id))
+  const kept = s.edges.filter((edge) => !targetIds.has(edge.source) && !targetIds.has(edge.target))
+  const removeIds = new Set(targets.filter((node) => !isHardwareManagedSignalNodeType(node.data.nodeType)).map((node) => node.id))
+  const selectedNodeId = s.selectedNodeId && targetIds.has(s.selectedNodeId) ? null : s.selectedNodeId
+  const next = removeIds.size > 0
+    ? removeNodeAndEdges(s.nodes, kept, selectedNodeId, s.performanceDeck, removeIds)
+    : { edges: kept, selectedNodeId }
+  return unwiresPanel(s.nodes, s.edges.filter((edge) => !kept.includes(edge))) ? withDisplaysResynced(s, next) : next
+}
+
 /** Drop a drawing once no panel names it. A shared drawing stays. */
 function releaseUnnamedDocument(
   documents: DisplayDocumentRegistry,
@@ -873,37 +891,12 @@ export const useGraphStore = create<GraphState>()(
         const measuredOnly = changes.every((change) => (
           change.type === 'dimensions' && change.resizing === undefined && !change.setAttributes))
         const apply = () => set((s) => {
-          /*
-           * A panel deleted from the keyboard takes its glass and its design.
-           *
-           * React Flow's Delete key arrives here as plain remove changes, not
-           * through `removeNodeCompletely`, so the pairing that action applies
-           * has to be applied here too — or the Touch node is left pointing at
-           * a panel that no longer exists, and the design at a panel nobody has.
-           */
-          const removedPanels = new Set(changes.flatMap((change) => (
-            change.type === 'remove'
-              && s.nodes.some((node) => node.id === change.id && node.data.nodeType === 'TransportDisplay')
-              ? [change.id] : []
-          )))
-          const companions = s.nodes.filter((node) => node.data.nodeType === 'TouchInput'
-            && removedPanels.has(String(node.data.properties.panelId ?? ''))
-            && !changes.some((change) => change.type === 'remove' && change.id === node.id))
-          if (companions.length > 0) {
-            changes = [...changes, ...companions.map((node) => ({ type: 'remove' as const, id: node.id }))]
-          }
-          const companionIds = new Set(companions.map((node) => node.id))
-          const edges = companionIds.size > 0
-            ? s.edges.filter((edge) => !companionIds.has(edge.source) && !companionIds.has(edge.target))
-            : s.edges
-          const remaining = s.nodes.filter((node) => !removedPanels.has(node.id) && !companionIds.has(node.id))
-          let displayDocuments = s.displayDocuments
-          for (const panel of s.nodes.filter((node) => removedPanels.has(node.id))) {
-            const displayId = String(panel.data.properties.displayId ?? '')
-            const released = releaseUnnamedDocument(displayDocuments, remaining, displayId)
-            if (released !== displayDocuments) displayDocuments = released
-          }
-          let nodes = applyNodeChanges(changes, s.nodes) as StudioNode[]
+          // React Flow's Delete key arrives here as remove changes. It deletes
+          // as the canvas menu does, so a hardware part stays on the bench.
+          const deleted = new Set(changes.flatMap((change) => (change.type === 'remove' ? [change.id] : [])))
+          const base = deleted.size > 0 ? { ...s, ...deletedFromCanvas(s, deleted) } : s
+          const rest = deleted.size > 0 ? changes.filter((change) => change.type !== 'remove') : changes
+          let nodes = applyNodeChanges(rest, base.nodes) as StudioNode[]
           // Once a click-to-add node has been measured, lift it by half its
           // height so it settles centred on the drop point (see pendingCentreY).
           if (pendingCentreY.size) {
@@ -915,10 +908,11 @@ export const useGraphStore = create<GraphState>()(
               return { ...n, position: { ...n.position, y: centreY - h / 2 } }
             })
           }
-          const selectedNodeId = s.selectedNodeId && nodes.some((n) => n.id === s.selectedNodeId)
-            ? s.selectedNodeId
+          const selectedNodeId = base.selectedNodeId && nodes.some((n) => n.id === base.selectedNodeId)
+            ? base.selectedNodeId
             : null
-          return { nodes, edges, displayDocuments, selectedNodeId }
+          if (deleted.size === 0) return { nodes, selectedNodeId }
+          return { nodes, edges: base.edges, graphData: base.graphData, performanceDeck: base.performanceDeck, selectedNodeId }
         })
         if (measuredOnly) withHistoryPaused(apply)
         else apply()
@@ -1768,24 +1762,8 @@ export const useGraphStore = create<GraphState>()(
         }),
 
       deleteNode: (id) => {
-        const node = useGraphStore.getState().nodes.find((entry) => entry.id === id)
-        const nodeType = node?.data.nodeType ?? ''
-        if (nodeType === 'Board') return
         scheduleOrphanGraphPrune()
-        if (isHardwareManagedSignalNodeType(nodeType)) {
-          set((s) => ({
-            edges: s.edges.filter((edge) => edge.source !== id && edge.target !== id),
-            selectedNodeId: s.selectedNodeId === id ? null : s.selectedNodeId,
-          }))
-          return
-        }
-        set((s) => removeNodeAndEdges(
-          s.nodes,
-          s.edges,
-          s.selectedNodeId,
-          s.performanceDeck,
-          new Set([id]),
-        ))
+        set((s) => deletedFromCanvas(s, new Set([id])))
       },
 
       removeNodeCompletely: (id) => {
@@ -1837,37 +1815,7 @@ export const useGraphStore = create<GraphState>()(
 
       deleteSelection: () => {
         scheduleOrphanGraphPrune()
-        set((s) => {
-          const selectedIds = new Set(s.nodes.filter((n) => n.selected).map((n) => n.id))
-          if (selectedIds.size === 0) return s
-          for (const node of s.nodes) {
-            if (!selectedIds.has(node.id)) continue
-            if (node.data.nodeType === 'Board') selectedIds.delete(node.id)
-          }
-          if (selectedIds.size === 0) return s
-          const disconnectOnlyIds = new Set(
-            s.nodes
-              .filter((node) => selectedIds.has(node.id) && isHardwareManagedSignalNodeType(node.data.nodeType))
-              .map((node) => node.id)
-          )
-          const removeIds = new Set([...selectedIds].filter((id) => !disconnectOnlyIds.has(id)))
-          if (removeIds.size === 0) {
-            return {
-              edges: s.edges.filter((edge) => !disconnectOnlyIds.has(edge.source ?? '') && !disconnectOnlyIds.has(edge.target ?? '')),
-              selectedNodeId: s.selectedNodeId && selectedIds.has(s.selectedNodeId) ? null : s.selectedNodeId,
-            }
-          }
-          const removed = removeNodeAndEdges(
-            s.nodes,
-            s.edges.filter((edge) => !disconnectOnlyIds.has(edge.source ?? '') && !disconnectOnlyIds.has(edge.target ?? '')),
-            s.selectedNodeId,
-            s.performanceDeck,
-            removeIds,
-          )
-          return {
-            ...removed,
-          }
-        })
+        set((s) => deletedFromCanvas(s, new Set(s.nodes.filter((n) => n.selected).map((n) => n.id))))
       },
 
       pruneOrphanGraphs: () => {
