@@ -81,6 +81,7 @@ import type { NodeEvaluators, NodeEvaluator, PortValue } from '../../state/evalu
 import { clamp01 } from '../../state/evaluator/frames'
 import { isAudioSignal, isPlayerControls, playerControlsState, toggleTapPress } from '../../state/evaluator/signals'
 import { instanceState } from '../../state/evaluator/memory'
+import { codeSandboxesAwaitingFirstFrame } from '../../state/codeSandboxRuntime'
 import { coolingFanPreviewRpm } from '../../state/peripherals/coolingFan'
 import { dfPlayerPreviewPlaying } from '../../state/peripherals/dfPlayer'
 
@@ -138,7 +139,8 @@ const physicalSink: NodeEvaluator = () => {
 }
 
 export const OUTPUT_EVALUATORS: NodeEvaluators = {
-  StereoVuMeter({ input, pal, t, stateKey, incoming }, id, props) {
+  // The ballistics run on millis() on the board, so Master Speed leaves them be.
+  StereoVuMeter({ input, pal, elapsedT, stateKey, incoming }, id, props) {
     const audioValue = input(id, 'audio', null)
     const audio = isAudioSignal(audioValue) ? audioValue : null
     const levels = resolveStereoLevels(audio ?? {})
@@ -155,7 +157,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       left: levels.left,
       right: levels.right,
       beat: Boolean(audio?.beat),
-      timeSec: t,
+      timeSec: elapsedT,
     }, settings, stereoVuState.get(key))
     stereoVuState.set(key, rendered.state)
     // A sink has no cable outputs, but evaluated presentation data is
@@ -202,14 +204,17 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
           && cached.trusted === trusted) {
           thumbnail = cached.thumbnail
         } else {
+          const thumbPrefix = `${instancePrefix}oled-thumb/${pattern}/`
           const frame = evaluateGraph(
             definition.nodes, definition.edges, THUMBNAIL_TICK_SEC,
             THUMBNAIL_W * THUMBNAIL_SUPERSAMPLE,
             THUMBNAIL_H * THUMBNAIL_SUPERSAMPLE,
-            groups, `${instancePrefix}oled-thumb/${pattern}/`,
+            groups, thumbPrefix,
             new Set([...groupStack, pattern]), {}, null, trusted, capabilityNodes,
           )
-          if (frame) {
+          // A Code node's first answer is still on its way: ask again next pass
+          // rather than keep the blank placeholder as this pattern's picture.
+          if (frame && !codeSandboxesAwaitingFirstFrame(thumbPrefix)) {
             thumbnail = thumbnailFromFrame(frame)
             patternThumbnailCache.set(pattern, {
               nodes: definition.nodes, edges: definition.edges, trusted, thumbnail,
@@ -644,7 +649,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
   PwmDriverOutput: physicalSink,
   // A physical sink too: the browser switches no load, but the booleans are still evaluated.
   DarlingtonDriverOutput: physicalSink,
-  MatrixOutput({ inputSourceType, input, t, stateKey, incoming, nodeMap }, id, props, node, type) {
+  MatrixOutput({ inputSourceType, input, elapsedT, stateKey, incoming, nodeMap }, id, props, node, type) {
     // Blackout and dimming, applied here rather than at the preview so the
     // main matrix, every per-output preview, an offline recording and the
     // live stream all see one answer. `applyLedOutputRuntime` copies rather
@@ -674,10 +679,12 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
     const directPorts = ['ledToggle', 'brightnessUp', 'brightnessDown'] as const
     if (directPorts.some((port) => incoming.has(`${id}:${port}`))) {
       const directKey = stateKey(`${id}/direct-actions`)
-      const nowMs = t * 1000
+      // Button timing is millis() on the board: at Master Speed 0 the animation
+      // clock stops and a press would never register.
+      const nowMs = elapsedT * 1000
       let state = playerControlsState.get(directKey)
-      if (!state || t < state.lastT) state = { lastT: t, buttons: {} }
-      state.lastT = t
+      if (!state || elapsedT < state.lastT) state = { lastT: elapsedT, buttons: {} }
+      state.lastT = elapsedT
       const edgeSettings = normalizeButtonEdgeSettings({})
       const directButton = (port: typeof directPorts[number], repeat: boolean): boolean => {
         const wire = incoming.get(`${id}:${port}`)

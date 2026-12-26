@@ -1061,20 +1061,25 @@ export function burstPixel(x: number, y: number, W: number, H: number, f: BurstF
   return { index: ((d * 255) >> 8) & 0xff, bri: (sin16(d * f.rings - f.phase) + 32768) >> 8 }
 }
 
-export interface PolarFrame { invMax: number; turn: number; scroll: number; repeat: number; mix: number }
+export interface PolarFrame { invMax: number; turn: number; drift: number; repeat: number; mix: number }
 
-export function polarFrame(W: number, H: number, angleOffset: number, spin: number, scroll: number, repeat: number, mix: number): PolarFrame {
+/** Radial Mix in the 1/256ths the kernel mixes in, as a fraction. */
+export const polarMix = (mix: number) => Math.trunc(mix * 256) / 256
+
+/** `drift` is the turns spin and scroll have made, each already weighed by its
+ *  share of the mix while it happened. */
+export function polarFrame(W: number, H: number, angleOffset: number, drift: number, repeat: number, mix: number): PolarFrame {
   const cx = (W - 1) / 2, cy = (H - 1) / 2
   return {
-    invMax: invMaxOf(Math.max(1e-6, Math.hypot(cx, cy))), turn: Math.trunc(angleOffset / 360 * 65536) + turns16(spin),
-    scroll: turns16(scroll), repeat, mix: Math.trunc(mix * 256),
+    invMax: invMaxOf(Math.max(1e-6, Math.hypot(cx, cy))), turn: Math.trunc(angleOffset / 360 * 65536),
+    drift: turns16(drift), repeat, mix: Math.trunc(mix * 256),
   }
 }
 
-export function polarFrameCpp(angleOffset: string, spin: string, scroll: string, repeat: string, mix: string): string[] {
+export function polarFrameCpp(angleOffset: string, drift: string, repeat: string, mix: string): string[] {
   return [
-    `int32_t _pgInvM=${invMaxCpp('sqrtf((WIDTH-1)*(WIDTH-1)*0.25f+(HEIGHT-1)*(HEIGHT-1)*0.25f)')},_pgT=(int32_t)(${angleOffset}/360.0f*65536.0f)+${turns16Cpp(spin)};`,
-    `int32_t _pgS=${turns16Cpp(scroll)},_pgRp=(int32_t)(${repeat}),_pgMx=(int32_t)(${mix}*256.0f);`,
+    `int32_t _pgInvM=${invMaxCpp('sqrtf((WIDTH-1)*(WIDTH-1)*0.25f+(HEIGHT-1)*(HEIGHT-1)*0.25f)')},_pgT=(int32_t)(${angleOffset}/360.0f*65536.0f);`,
+    `int32_t _pgDr=${turns16Cpp(drift)},_pgRp=(int32_t)(${repeat}),_pgMx=(int32_t)(${mix}*256.0f);`,
   ]
 }
 
@@ -1082,13 +1087,14 @@ export function polarFrameCpp(angleOffset: string, spin: string, scroll: string,
 export const POLAR_PIXEL_CPP = [
   ...radiusCpp('pg', 'WIDTH-1', 'HEIGHT-1', '_pgInvM', '_pgD'),
   `int32_t _pgA=(int32_t)_atan2_16(_pgdy,_pgdx); if(_pgA>32767) _pgA-=65536;`,
-  `int32_t _pgU=((((_pgA+_pgT)*_pgRp)>>8)*(256-_pgMx))+((((_pgD<<8)+_pgS)*_pgRp)>>8)*_pgMx;`,
+  `int32_t _pgU=((((_pgA+_pgT)*_pgRp)>>8)*(256-_pgMx))+(((_pgD<<8)*_pgRp)>>8)*_pgMx+_pgDr*_pgRp;`,
   `uint8_t _pgIdx=(uint8_t)(((uint32_t)_pgU)>>8);`,
 ]
 
 export function polarPixel(x: number, y: number, W: number, H: number, f: PolarFrame): number {
   const dx = 2 * x - (W - 1), dy = 2 * y - (H - 1), d = radius(dx, dy, f.invMax)
-  const u = ((((signedTurn(atan2_16(dy, dx)) + f.turn) * f.repeat) >> 8) * (256 - f.mix)) + (((((d << 8) + f.scroll) * f.repeat) >> 8) * f.mix)
+  const u = ((((signedTurn(atan2_16(dy, dx)) + f.turn) * f.repeat) >> 8) * (256 - f.mix)) + ((((d << 8) * f.repeat) >> 8) * f.mix)
+    + f.drift * f.repeat
   return (u >>> 8) & 0xff
 }
 

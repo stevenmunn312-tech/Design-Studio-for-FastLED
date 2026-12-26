@@ -651,7 +651,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`      float _mix=_b*(1.0f-_diag)+_m*0.5f+_tr*_diag;`)
     ln(`      float _phase=_cx*0.6f+_cy*0.9f+_smPhase_${id};`)
     ln(`      float _shimmer=sinf(_phase)*0.5f+0.5f;`)
-    ln(`      float _v=min(1.0f,0.15f+_mix*0.6f*_strength+_shimmer*0.25f);`)
+    ln(`      float _v=max(0.0f,min(1.0f,0.15f+_mix*0.6f*_strength+_shimmer*0.25f));`)
     ln(`      float _pi=fmodf(_diag*0.6f+_mix*0.3f+${ph}*0.04f,1.0f); if(_pi<0)_pi+=1.0f;`)
     ln(`      CRGB _c=ColorFromPalette(${pal},(uint8_t)(_pi*256.0f), 255, ${paletteBlendCpp('position')}); _c.nscale8((uint8_t)(_v*255)); _smCol[_cy*_n+_cx]=_c;`)
     ln(`    }`)

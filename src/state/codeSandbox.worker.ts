@@ -125,6 +125,7 @@ export const SHIM_NAMES = [
   'triwave8', 'quadwave8', 'cubicwave8', 'ease8InOutQuad', 'ease8InOutCubic', 'blend8', 'lerp8by8', 'lerp16by16',
   'sqrt16', 'nscale8', 'scale8_video', 'HeatColor', 'random8', 'random16', 'millis', 'micros', 'XY', 'addLed', 'maxLed', 'subLed', 'setLed',
   'addPx', 'maxPx', 'subPx', 'setPx', 'rgbMethod', 'fadeToBlackBy', 'fadeLightBy', 'crgbConst', 'fill_solid',
+  'crgbCopy', 'valueCopy', 'assignRGB', 'rgbOp',
   'fill_rainbow', 'nblend', 'blend', 'ColorFromPalette', 'fill_palette', 'CRGBPalette16', 'CRGBPalette32',
   'CRGBPalette256', 'gradientPalette', 'fill_gradient_RGB', 'fill_gradient', 'nblendPaletteTowardPalette',
   'NOBLEND', 'LINEARBLEND', 'LINEARBLEND_NOWRAP', 'FORWARD_HUES', 'BACKWARD_HUES', 'SHORTEST_HUES', 'LONGEST_HUES',
@@ -133,6 +134,9 @@ export const SHIM_NAMES = [
   'FastLED', 'Serial', 'delay', 'delayMicroseconds', 'random', 'map', 'constrain', 'min', 'max', 'abs',
   'pow', 'sqrt', 'sin', 'cos', 'tan', 'floor', 'ceil', 'round', 'PI', 'TWO_PI', 'HALF_PI', 'DEG_TO_RAD', 'RAD_TO_DEG',
   'powf', 'sqrtf', 'sinf', 'cosf', 'tanf', 'floorf', 'ceilf', 'roundf', 'fabs', 'fabsf', 'fmod', 'fmodf',
+  'sq', 'exp', 'expf', 'log', 'logf', 'log2', 'log2f', 'log10', 'log10f', 'cbrt', 'cbrtf', 'asin', 'asinf', 'acos', 'acosf',
+  'atan', 'atanf', 'atan2', 'atan2f', 'hypot', 'hypotf', 'fmax', 'fmaxf', 'fmin', 'fminf', 'trunc', 'truncf', 'lround', 'lroundf',
+  'isnan', 'isinf',
 ]
 
 /** Names the transpiled source declares itself (`function f`, `let`/`const`
@@ -197,6 +201,10 @@ function bindInputs(inputs: readonly string[]): string {
 interface HSVRGB extends RGB { h: number; s: number; v: number }
 
 const c8 = (v: number) => Math.max(0, Math.min(255, Math.round(v)))
+/** A number stored in a `uint8_t` channel: C drops the fraction. */
+const u8 = (v: number) => Math.max(0, Math.min(255, Math.trunc(v)))
+/** C's `round`: halves go away from zero, where `Math.round` takes them up. */
+const roundC = (x: number) => Math.sign(x) * Math.round(Math.abs(x))
 const isRGB = (c: unknown): c is RGB => !!c && typeof c === 'object' && 'r' in (c as RGB)
 /** Any CRGB-ish argument to a plain RGB: an object (copied), a `0xRRGGBB` number, or black. */
 function toRGB(c: unknown): RGB {
@@ -308,6 +316,57 @@ function makePalette(cols: unknown[], size: number): Palette {
   return entries
 }
 
+/** Value semantics for colours: see the transpiler's `copyCall`. */
+function valueCopy(v: unknown): unknown {
+  return isRGB(v) ? { ...v } : v
+}
+/** `CRGB c = v`: a copy, or the `0xRRGGBB` number unpacked. */
+const crgbCopy = (v: unknown): unknown => (isRGB(v) ? { ...v } : toRGB(v))
+
+/** `c = v` for a declared colour, written into its own object so a `CRGB &`
+ *  alias sees it. A name that holds no colour here takes the value as it is. */
+function assignRGB(current: unknown, next: unknown): unknown {
+  if (!isRGB(current)) return next
+  const value = crgbCopy(next) as RGB
+  const target = current as Partial<HSVRGB>
+  delete target.h; delete target.s; delete target.v
+  return Object.assign(current, value)
+}
+
+/** FastLED's compound CRGB operators; plain arithmetic for anything else. */
+function rgbOp(current: unknown, op: string, v: unknown): unknown {
+  if (!isRGB(current)) {
+    const x = current as number, y = v as number
+    switch (op) {
+      case '+=': return x + y
+      case '-=': return x - y
+      case '*=': return x * y
+      case '/=': return x / y
+      case '%=': return x % y
+      case '|=': return x | y
+      case '&=': return x & y
+      default: return x >> y
+    }
+  }
+  const other = typeof v === 'number' && op !== '+=' && op !== '-=' ? { r: v, g: v, b: v } : toRGB(v)
+  const channel = (a: number, b: number): number => {
+    switch (op) {
+      case '+=': return a + b
+      case '-=': return a - b
+      case '*=': return a * b
+      case '/=': return b ? Math.floor(a / b) : 0
+      case '%=': return scale8Video(a, b)
+      case '|=': return Math.max(a, b)
+      case '&=': return Math.min(a, b)
+      default: return a >> b
+    }
+  }
+  const target = current as Partial<HSVRGB> & RGB
+  delete target.h; delete target.s; delete target.v
+  target.r = c8(channel(target.r, other.r)); target.g = c8(channel(target.g, other.g)); target.b = c8(channel(target.b, other.b))
+  return target
+}
+
 /** The CRGB member functions the transpiler routes through `rgbMethod`. */
 function rgbMethod(target: RGB, name: string, ...args: number[]): unknown {
   if (!isRGB(target)) return target
@@ -315,8 +374,8 @@ function rgbMethod(target: RGB, name: string, ...args: number[]): unknown {
   switch (name) {
     case 'nscale8': case 'nscale8_video': scale(c8(args[0]) / 255); return target
     case 'fadeToBlackBy': case 'fadeLightBy': scale((255 - c8(args[0])) / 255); return target
-    case 'setHSV': Object.assign(target, toRGB(chsv(args[0], args[1], args[2]))); return target
-    case 'setRGB': target.r = c8(args[0]); target.g = c8(args[1]); target.b = c8(args[2]); return target
+    case 'setHSV': Object.assign(target, toRGB(chsv(Math.trunc(args[0]), u8(args[1]), u8(args[2])))); return target
+    case 'setRGB': target.r = u8(args[0]); target.g = u8(args[1]); target.b = u8(args[2]); return target
     case 'addToRGB': target.r = c8(target.r + args[0]); target.g = c8(target.g + args[0]); target.b = c8(target.b + args[0]); return target
     case 'subtractFromRGB': target.r = c8(target.r - args[0]); target.g = c8(target.g - args[0]); target.b = c8(target.b - args[0]); return target
     case 'maximizeBrightness': {
@@ -379,8 +438,9 @@ function makeCodeShim(ledsRef: RGB[], t: number, W: number, H: number): Shim {
     },
     everyNSetPeriod: (key: number, periodMs: number): void => { timerPeriods.set(key, periodMs) },
     everyNReset: (key: number): void => { timers.set(key, nowMs) },
-    CHSV: chsv,
-    CRGB: (r: unknown, gr?: number, b?: number): RGB => (gr === undefined ? toRGB(r) : { r: c8(r as number), g: c8(gr), b: c8(b ?? 0) }),
+    CHSV: (h: number, s = 255, v = 255): HSVRGB => chsv(Math.trunc(h), u8(s), u8(v)),
+    CRGB: (r: unknown, gr?: number, b?: number): RGB => (gr === undefined ? toRGB(r) : { r: u8(r as number), g: u8(gr), b: u8(b ?? 0) }),
+    crgbCopy, valueCopy, assignRGB, rgbOp,
     // FastLED's beat generators on the preview clock, bit for bit.
     beat8: (bpm: number, timebase = 0) => beat16(t, bpm, timebase) >> 8,
     beat16: (bpm: number, timebase = 0) => beat16(t, bpm, timebase),
@@ -502,11 +562,22 @@ function makeCodeShim(ledsRef: RGB[], t: number, W: number, H: number): Shim {
       Math.trunc((x - inMin) * (outMax - outMin) / ((inMax - inMin) || 1) + outMin),
     constrain: (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x)),
     min: Math.min, max: Math.max, abs: Math.abs, pow: Math.pow, sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan,
-    floor: Math.floor, ceil: Math.ceil, round: Math.round,
+    floor: Math.floor, ceil: Math.ceil, round: roundC,
     // The single-precision names, which a board with a float unit runs far faster.
     powf: Math.pow, sqrtf: Math.sqrt, sinf: Math.sin, cosf: Math.cos, tanf: Math.tan,
-    floorf: Math.floor, ceilf: Math.ceil, roundf: Math.round, fabs: Math.abs, fabsf: Math.abs,
+    floorf: Math.floor, ceilf: Math.ceil, roundf: roundC, fabs: Math.abs, fabsf: Math.abs,
     fmod: (x: number, y: number) => x % y, fmodf: (x: number, y: number) => x % y,
+    sq: (x: number) => x * x, exp: Math.exp, expf: Math.exp, log: Math.log, logf: Math.log, log2: Math.log2, log2f: Math.log2,
+    log10: Math.log10, log10f: Math.log10, cbrt: Math.cbrt, cbrtf: Math.cbrt, asin: Math.asin, asinf: Math.asin,
+    acos: Math.acos, acosf: Math.acos, atan: Math.atan, atanf: Math.atan, atan2: Math.atan2, atan2f: Math.atan2,
+    hypot: Math.hypot, hypotf: Math.hypot,
+    // C's fmin/fmax ignore a NaN argument.
+    fmax: (x: number, y: number) => (Number.isNaN(x) ? y : Number.isNaN(y) ? x : Math.max(x, y)),
+    fmaxf: (x: number, y: number) => (Number.isNaN(x) ? y : Number.isNaN(y) ? x : Math.max(x, y)),
+    fmin: (x: number, y: number) => (Number.isNaN(x) ? y : Number.isNaN(y) ? x : Math.min(x, y)),
+    fminf: (x: number, y: number) => (Number.isNaN(x) ? y : Number.isNaN(y) ? x : Math.min(x, y)),
+    trunc: Math.trunc, truncf: Math.trunc, lround: roundC, lroundf: roundC, isnan: Number.isNaN,
+    isinf: (x: number) => x === Infinity || x === -Infinity,
     PI: Math.PI, TWO_PI: Math.PI * 2, HALF_PI: Math.PI / 2, DEG_TO_RAD: Math.PI / 180, RAD_TO_DEG: 180 / Math.PI,
   }
 }

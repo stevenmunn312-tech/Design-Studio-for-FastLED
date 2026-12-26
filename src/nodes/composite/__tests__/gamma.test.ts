@@ -51,6 +51,17 @@ describe('Gamma node', () => {
     expect(out[0][1]).toMatchObject({ r: 0, g: 1 })
   })
 
+  // A fading show or a dimmed output hands on fractions, which a 256-entry
+  // table has no entry for.
+  it('keeps a faded frame lit and finite', () => {
+    const frame: RGB[][] = [[{ r: 127.5, g: 0.4, b: 255.6 }]]
+    const out = COMPOSITE_EVALUATORS.Gamma!({
+      input: () => frame, num: () => 2.2, W: 1, H: 1,
+    } as unknown as EvalContext, 'g', {}, studio, 'Gamma').frame as RGB[][]
+    const table = gammaVideoTable(2.2)
+    expect(out[0][0]).toEqual({ r: table[128], g: 0, b: 255 })
+  })
+
   it('hands the same gamma to napplyGamma_video on the board', () => {
     const cpp = generateCpp([node('src', 'Code', 'code'), node('g', 'Gamma', 'composite', { gamma: 2.4 }),
       node('out', 'MatrixOutput', 'output', { width: 4, height: 4 })], [

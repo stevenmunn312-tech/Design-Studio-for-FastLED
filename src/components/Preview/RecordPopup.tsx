@@ -10,6 +10,7 @@ import { encodeGifInWorker } from '../../utils/gifWorkerClient'
 import { createRecordRenderer, type RecordRasterStyle } from './recordRenderer'
 import { previewStyleLabel, type PreviewStyle } from './previewStyles'
 import { captureSequence, gifScaleLimit, loopBlendFrames } from './recordCapture'
+import { previewGridDimensions } from './previewGrid'
 import { liveAudioAvailable, recordAudioTimeline, type RecordedAudioFrame } from './recordAudio'
 import { graphConsumesAudio } from './previewAudioUsage'
 import styles from './RecordPopup.module.css'
@@ -57,12 +58,9 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
   const routeKey = useGraphStore((s) => JSON.stringify(outputRoutes(s.nodes).map((route) => ({ id: route.id, width: route.width, height: route.height }))))
   const routes = JSON.parse(routeKey) as Array<{ id: string; width: number; height: number }>
   const route = routes.find((candidate) => candidate.id === previewOutputId) ?? routes[0]
-  // Clamp to 1, not 2, exactly as LEDPreview does: a strip layout is a real
-  // 1-row frame, and padding the grid to 2 here appended a permanently black
-  // phantom row to every export (the same clamped-vs-actual dimension mistake
-  // that once silently broke live streaming to 1-row strips).
-  const gridW = Math.max(1, Math.min(64, route?.width ?? 16))
-  const gridH = Math.max(1, Math.min(64, route?.height ?? 16))
+  // The live preview's own dimensions, so a long string is exported whole and a
+  // strip keeps its single row.
+  const { width: gridW, height: gridH } = previewGridDimensions(route, 0, false)
   const audioReactive = useGraphStore((s) => graphConsumesAudio(s.nodes, s.edges))
   // The recorder renders through the preview's own renderers, so it needs the
   // same effective style the canvas is using — including UI FX being off.
@@ -90,7 +88,9 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
 
   const webmMime = pickWebmMime()
   const totalFrames = Math.max(1, Math.round(durationSec * fps))
-  const dimensionMaxScale = Math.max(2, Math.floor(MAX_OUTPUT_PX / Math.max(gridW, gridH)))
+  // A string over half the pixel limit exports at one pixel an LED, and one
+  // over the whole limit is that wide: every LED still gets a pixel.
+  const dimensionMaxScale = Math.max(1, Math.floor(MAX_OUTPUT_PX / Math.max(gridW, gridH)))
   const maxScale = format === 'gif'
     ? gifScaleLimit(gridW, gridH, totalFrames, MAX_OUTPUT_PX)
     : dimensionMaxScale
@@ -414,7 +414,7 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
           <span className={styles.label}>Scale</span>
           <EditableRange
             className={styles.slider}
-            min={2}
+            min={Math.min(2, maxScale)}
             max={maxScale}
             step={1}
             value={effScale}

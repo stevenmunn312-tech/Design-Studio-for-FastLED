@@ -489,3 +489,45 @@ describe('the compute time a run reports', () => {
     expect(broken.computeMs).toBe(0)
   })
 })
+
+describe('CRGB variables, as C++ values', () => {
+  it('adds into a local, and a copy of a pixel leaves the pixel alone', () => {
+    const res = run('CRGB c; c += CRGB(10, 20, 30); c += CRGB(250, 0, 0); leds[0] = c; CRGB d = leds[0]; d.nscale8(0); d = CRGB(1, 1, 1); leds[1] = d;')
+    expect(res.error).toBeNull()
+    expect(pixelAt(res.pixels, 0, 0)).toEqual({ r: 255, g: 20, b: 30 })
+    expect(pixelAt(res.pixels, 1, 0)).toEqual({ r: 1, g: 1, b: 1 })
+  })
+
+  it('writes through a CRGB reference, and a by-value argument is a copy', () => {
+    const res = run('leds[0] = CRGB(9, 9, 9); CRGB &p = leds[0]; p += CRGB(1, 0, 0); leds[1] = dimmed(leds[0]); CRGB &q = leds[2]; q = CRGB(4, 5, 6);',
+      { globalCode: 'CRGB dimmed(CRGB c) { c.nscale8(0); return c; }' })
+    expect(res.error).toBeNull()
+    expect(pixelAt(res.pixels, 0, 0)).toEqual({ r: 10, g: 9, b: 9 })
+    expect(pixelAt(res.pixels, 1, 0)).toEqual({ r: 0, g: 0, b: 0 })
+    expect(pixelAt(res.pixels, 2, 0)).toEqual({ r: 4, g: 5, b: 6 })
+  })
+})
+
+describe('int variables', () => {
+  it('does row and column maths as the board does', () => {
+    const res = run('for (int i = 0; i < NUM_LEDS; i++) { int row = i / WIDTH; int col = i % WIDTH; leds[XY(col, row)] = CRGB(row, rowOf(i), col); }',
+      { globalCode: 'int rowOf(int i) { i /= WIDTH; return i; }' })
+    expect(res.error).toBeNull()
+    expect(pixelAt(res.pixels, 3, 1)).toEqual({ r: 1, g: 1, b: 3 })
+  })
+})
+
+describe('C maths names and conversions', () => {
+  it.each([
+    ['sq(3)', 9], ['expf(0)', 1], ['atan2f(1, 0) * 100', 157], ['hypotf(3, 4)', 5], ['fmaxf(2, 7)', 7], ['fminf(2, 7)', 2],
+    ['truncf(5.9)', 5], ['acosf(1)', 0], ['roundf(-2.5) + 10', 7], ['round(2.5)', 3], ['logf(1)', 0], ['lround(4.4)', 4],
+  ])('%s', (expression, expected) => {
+    const res = run(`leds[0] = CRGB(${expression}, 0, 0);`)
+    expect(res.error).toBeNull()
+    expect(pixelAt(res.pixels, 0, 0).r).toBe(expected)
+  })
+
+  it('drops the fraction of a colour channel, as uint8_t does', () => {
+    expect(pixelAt(run('leds[0] = CRGB(10.7f, 20.5f, 0.9f);').pixels, 0, 0)).toEqual({ r: 10, g: 20, b: 0 })
+  })
+})

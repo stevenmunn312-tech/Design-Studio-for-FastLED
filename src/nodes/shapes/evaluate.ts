@@ -42,7 +42,7 @@ import {
 import { getSdVideoBytes } from '../../state/sdVideoStore'
 import { gradientMixMode, mixGradientColors, type GradientMixMode } from '../../state/palettes/hueMix'
 import { polarRepeat } from '../../state/evaluator/polar'
-import { polarFrame, polarPixel, wireVertexQ8, wireframeEdgeQ8 } from '../shared/integerPatterns'
+import { polarFrame, polarMix, polarPixel, wireVertexQ8, wireframeEdgeQ8 } from '../shared/integerPatterns'
 import { isqrt32 } from '../shared/lib8tion'
 import { flatPathRow, sizingSide } from '../shared/stringCanvas'
 import { ellipseSd, morphPolygonSd, rectSd } from '../../state/evaluator/sdf'
@@ -548,7 +548,7 @@ export const SHAPES_EVALUATORS: NodeEvaluators = {
     }
     return { frame }
   },
-  SDVideo({ num, t, W, H }, id, props) {
+  SDVideo({ num, t, W, H, stateKey }, id, props) {
     const frame = blankFrame(W, H)
     const clip = asSdVideoClip(props.clip)
     const bytes = clip ? getSdVideoBytes(clip.id) : null
@@ -556,7 +556,9 @@ export const SHAPES_EVALUATORS: NodeEvaluators = {
     // No clip, or its bytes not loaded yet: black, as the sketch shows when the
     // file cannot be opened.
     if (!clip || !bytes || !header || header.w !== clip.w || header.h !== clip.h) return { frame }
-    const index = sdvFrameIndex(t, header.fps, sdvSpeed(num(id, 'speed', props, 'speed', 1)), header.frames, props.loop !== false)
+    // Clip time is integrated, so a change of speed carries on from here.
+    const clipSeconds = speedPhase(stateKey(id), t, sdvSpeed(num(id, 'speed', props, 'speed', 1)))
+    const index = sdvFrameIndex(clipSeconds, header.fps, header.frames, props.loop !== false)
     const base = SDV_HEADER_BYTES + index * sdvFrameBytes(header.w, header.h)
     for (let y = 0; y < H; y++) {
       const row = base + sdvSourceIndex(y, H, header.h) * header.w * 3
@@ -877,14 +879,15 @@ export const SHAPES_EVALUATORS: NodeEvaluators = {
     const repeat = polarRepeat(num(id, 'repeat', props, 'repeat', 1))
     const radialMix = clamp01(num(id, 'radialMix', props, 'radialMix', 0))
     const radialScroll = num(id, 'radialScroll', props, 'radialScroll', 0)
-    const key = stateKey(id)
-    const spinPhase = speedPhase(key, t, spin, 'spin')
-    const scrollPhase = speedPhase(key, t, radialScroll, 'scroll')
+    // Spin and scroll each count for their share of the mix as they happen, so
+    // moving Radial Mix does not re-weigh everything that has already turned.
+    const mix = polarMix(radialMix)
+    const drift = speedPhase(stateKey(id), t, spin * (1 - mix) + radialScroll * mix, 'drift')
     // The sketch's integer kernel (shared/integerPatterns.ts).
-    const frame = polarFrame(W, H, angleOffset, spinPhase, scrollPhase, repeat, radialMix)
+    const frame = polarFrame(W, H, angleOffset, drift, repeat, radialMix)
     return { frame: buildFrame(W, H, (x, y) => samplePalette(palette, polarPixel(x, y, W, H, frame) / 256)) }
   },
-  Image({ num, elapsedT: t, W, H }, id, props) {
+  Image({ num, elapsedT: t, W, H, stateKey }, id, props) {
     // A loaded animation takes precedence over a still; a node has one or
     // the other (ImageNodeBody clears whichever it isn't).
     const animation = asAnimatedImage(props.animation)
@@ -892,7 +895,8 @@ export const SHAPES_EVALUATORS: NodeEvaluators = {
     if (animation) {
       const rawRate = num(id, 'playbackRate', props, 'playbackRate', 1)
       const rate = Number.isFinite(rawRate) ? Math.max(0.25, Math.min(4, rawRate)) : 1
-      img = animatedImageFrame(animation, t * 1000 * rate, Boolean(props.loop ?? true))
+      // Playback milliseconds are integrated, so a change of rate does not jump.
+      img = animatedImageFrame(animation, speedPhase(stateKey(id), t, 1000 * rate), Boolean(props.loop ?? true))
     } else {
       img = asImage(props.image)
     }

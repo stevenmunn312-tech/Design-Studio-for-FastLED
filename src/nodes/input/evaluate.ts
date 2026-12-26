@@ -595,11 +595,11 @@ export const INPUT_EVALUATORS: NodeEvaluators = {
       live: heard && snapshot.live,
     }
   },
-  RTCInput({ t, stateKey }, id, props) {
+  RTCInput({ elapsedT: t, stateKey }, id, props) {
     // Preview the clock the *configured* source will produce on-device, not
     // just the browser clock. A Manual seed starts when that particular
-    // seed becomes active, then runs forward using preview time as the
-    // stand-in for millis(). Changing any Manual field therefore shows the
+    // seed becomes active, then runs forward on wall time (`elapsedT`, which
+    // Master Speed leaves alone) as the stand-in for millis(). Changing any Manual field therefore shows the
     // newly-entered instant immediately instead of adding all the time the
     // preview had already been open. NTP shows the time in the Clock's zone.
     const source = String(props.timeSource ?? 'Compile Time')

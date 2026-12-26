@@ -75,14 +75,14 @@ describe('sdv file format', () => {
 
 describe('sdv playback rules', () => {
   it('picks the frame from the clock, looping or holding the last', () => {
-    expect(sdvFrameIndex(0, 30, 1, 10, true)).toBe(0)
-    expect(sdvFrameIndex(0.1, 30, 1, 10, true)).toBe(3)
-    expect(sdvFrameIndex(1, 30, 1, 10, true)).toBe(0)
-    expect(sdvFrameIndex(0.34, 30, 1, 10, true)).toBe(0)
-    expect(sdvFrameIndex(5, 30, 1, 10, false)).toBe(9)
-    expect(sdvFrameIndex(0.1, 30, 2, 10, true)).toBe(6)
-    expect(sdvFrameIndex(-3, 30, 1, 10, true)).toBe(0)
-    expect(sdvFrameIndex(9, 30, 0, 10, true)).toBe(0)
+    expect(sdvFrameIndex(0, 30, 10, true)).toBe(0)
+    expect(sdvFrameIndex(0.1, 30, 10, true)).toBe(3)
+    expect(sdvFrameIndex(1, 30, 10, true)).toBe(0)
+    expect(sdvFrameIndex(0.34, 30, 10, true)).toBe(0)
+    expect(sdvFrameIndex(5, 30, 10, false)).toBe(9)
+    expect(sdvFrameIndex(0.2, 30, 10, true)).toBe(6)
+    expect(sdvFrameIndex(-3, 30, 10, true)).toBe(0)
+    expect(sdvFrameIndex(0, 30, 10, true)).toBe(0)
   })
 
   it('clamps speed to zero through four', () => {
@@ -134,7 +134,8 @@ describe('SD Video node preview', () => {
     expect(play({ clip, loop: false }, 0.6)[0][0].g).toBe(5)
     expect(play({ clip, loop: false }, 30)[0][0].g).toBe(5)
     expect(play({ clip, speed: 2 }, 0.2)[0][0].g).toBe(4)
-    expect(play({ clip, speed: 0 }, 0.4)[0][0].g).toBe(0)
+    // Speed 0 holds the frame playback has reached.
+    expect(play({ clip, speed: 0 }, 0.4)[0][0].g).toBe(4)
   })
 
   it('stretches a clip onto a canvas of another size by nearest pixel', async () => {

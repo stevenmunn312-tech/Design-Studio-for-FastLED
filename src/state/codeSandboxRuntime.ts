@@ -369,21 +369,34 @@ function hoistStatics(globalSrc: string, loopSrc: string): { globalSrc: string; 
 
 // ── Integer wrap ───────────────────────────────────────────────────────────
 // A `uint8_t` counter wraps from 255 to 0 on the board but keeps counting in
-// JS. Every scalar declared with an 8- or 16-bit type (a variable or a typed
-// function argument) is remembered by name, and each assignment to it is
-// rewritten to mask the stored value to that width:
+// JS, and `int x = 7/2` is 3 there and 3.5 here. Every scalar declared with an
+// integer type (a variable or a typed function argument) is remembered by name,
+// and each assignment to it is rewritten to hold the stored value to that type:
 //   `x = E`   → `x = (E) & 255`         `x += E` → `x = (x + (E)) & 255`
 //   `x++`     → `((x = (x + 1) & 255), (x - 1) & 255)`   (postfix keeps its value)
-// Signed types sign-extend with a shift pair instead of a mask. `int` is left
-// alone: it is 32-bit on the ESP32 targets the preview models. A name declared
-// once with a narrow type and once with a wide one is a user bug either way.
-type Width = 'u8' | 's8' | 'u16' | 's16'
+// Signed types sign-extend with a shift pair instead of a mask. `int` and wider
+// are 32-bit, as on the ESP32 targets the preview models: `| 0` or `>>> 0`
+// truncates them, and `++`/`--` of a whole number needs neither. A name also
+// declared `float` or as a colour is not truncated to 32 bits by name, only
+// where it is declared. A name declared once with a narrow type and once with a
+// wide one is a user bug either way.
+type Width = 'u8' | 's8' | 'u16' | 's16' | 's32' | 'u32'
 const NARROW_TYPES: Record<string, Width> = {
   uint8_t: 'u8', byte: 'u8', 'unsigned char': 'u8',
   int8_t: 's8', 'signed char': 's8', char: 's8',
   uint16_t: 'u16', word: 'u16', 'unsigned short': 'u16',
   int16_t: 's16', short: 's16',
+  int: 's32', long: 's32', 'long int': 's32', int32_t: 's32', signed: 's32', 'signed int': 's32', 'signed long': 's32',
+  uint32_t: 'u32', unsigned: 'u32', 'unsigned int': 'u32', 'unsigned long': 'u32', size_t: 'u32',
 }
+const isWide = (width: Width) => width === 's32' || width === 'u32'
+/** A whole-number literal, which needs no truncating. */
+const INTEGER_LITERAL_RE = /^-?(?:0[xX][\da-fA-F]+|\d+)$/
+// Marks a declarator's own name while the assignment rewrites run, so the `=`
+// of a declaration is not taken for an assignment. `WIDE_DECL` stays through
+// the integer wrap: a 32-bit declaration truncates its own initialiser.
+const DECL = '\u0001'
+const WIDE_DECL = '\u0002'
 // A typed scalar name: not a function (`uint8_t pick(`) and not an array
 // (`uint8_t heat[`).
 const NARROW_TYPE_RE = /\b(uint8_t|byte|unsigned\s+char|int8_t|signed\s+char|char|uint16_t|word|unsigned\s+short|int16_t|short)\s+(\w+)(?!\s*[([])/g
@@ -395,6 +408,8 @@ function wrapExpr(expr: string, width: Width): string {
     case 'u16': return `(${expr}) & 65535`
     case 's8': return `(${expr}) << 24 >> 24`
     case 's16': return `(${expr}) << 16 >> 16`
+    case 's32': return `(${expr}) | 0`
+    case 'u32': return `(${expr}) >>> 0`
   }
 }
 
@@ -410,11 +425,25 @@ function collectNarrowTypes(code: string, into: Map<string, Width>): void {
   }
 }
 
+/** Names declared with any of `types`, every declarator of a list included. */
+function namesDeclared(src: string, types: string): Set<string> {
+  const names = new Set<string>()
+  for (const m of src.matchAll(new RegExp(`\\b(?:${types})\\b([^;(){}]*)`, 'g'))) {
+    for (const d of m[1].matchAll(/(?:^|,)[\s*&]*([A-Za-z_]\w*)/g)) {
+      if (!RESERVED.has(d[1]) && !TYPE_WORDS.has(d[1])) names.add(d[1])
+    }
+  }
+  return names
+}
+const NON_INTEGER_TYPES = 'float|double|auto|bool|boolean|CRGB|CHSV'
+const NUMBER_TYPES = TYPE_BASES.filter((b) => !CLASS_TYPES.has(b) && !PROGMEM_PALETTE_TYPES.has(b)).join('|')
+
 function wrapNarrowAssignments(code: string, widths: Map<string, Width>): string {
   if (widths.size === 0) return code
   const names = [...widths.keys()].map((n) => n.replace(/\$/g, '\\$')).join('|')
   // prefix ++/--  ·  name  ·  (op)= | ++/--  — each optional around the name.
-  const re = new RegExp(`(\\+\\+|--)?\\b(${names})\\b\\s*(?:(${COMPOUND_OPS})?(=)(?!=)|(\\+\\+|--))?`, 'g')
+  // A member (`px.r`, `p->x`) is not the variable of the same name.
+  const re = new RegExp(`(\\+\\+|--)?(?<![.$]|->)\\b(${names})\\b\\s*(?:(${COMPOUND_OPS})?(=)(?!=)|(\\+\\+|--))?`, 'g')
   let out = ''
   let pos = 0
   for (let m = re.exec(code); m; m = re.exec(code)) {
@@ -422,7 +451,10 @@ function wrapNarrowAssignments(code: string, widths: Map<string, Width>): string
     const width = widths.get(name)!
     const start = m.index
     out += code.slice(pos, start)
-    if (prefix) {
+    if ((prefix || postfix) && isWide(width)) {
+      out += full
+      pos = start + full.length
+    } else if (prefix) {
       out += `(${name} = ${wrapExpr(`${name} ${prefix[0]} 1`, width)})`
       pos = start + full.length
     } else if (postfix) {
@@ -531,11 +563,22 @@ function rewriteCasts(src: string): string {
 // an array becomes a filled JS array (fresh objects per element for CRGB), a
 // brace initialiser becomes an array literal padded to the declared size, a
 // reference or pointer just aliases, and `Type name(args)` calls the shim.
-interface Declarator { name: string; dims: string[]; init: string | null; brace: boolean; ctor: boolean }
+interface Declarator { name: string; dims: string[]; init: string | null; brace: boolean; ctor: boolean; ref: boolean; pointer: boolean }
 
 interface DeclContext {
   widths: Map<string, Width>
   crgbArrays: Set<string>
+  /** Single `CRGB`/`CHSV` variables and references, whose operators are routed through the shim. */
+  colours: Set<string>
+  /** Names declared as something other than an integer, which 32-bit truncation by name leaves alone. */
+  nonIntegers: Set<string>
+}
+
+/** The shim call that gives `base` value semantics: assigning one colour to
+ *  another copies it, where a JS object would be shared. */
+function copyCall(base: string): string | null {
+  if (base === 'CRGB') return 'crgbCopy'
+  return base === 'CHSV' || base === 'auto' ? 'valueCopy' : null
 }
 
 function zeroOf(base: string): string {
@@ -563,23 +606,28 @@ function braceToArray(text: string): string {
   return text.replace(/\{/g, '[').replace(/\}/g, ']')
 }
 
-function emitDeclarator(d: Declarator, base: string): string {
+function emitDeclarator(d: Declarator, words: string[]): string {
+  const base = words[words.length - 1]
+  const width = d.dims.length || d.ctor || d.pointer ? null : widthOf(words)
+  const name = `${d.name}${width && isWide(width) ? WIDE_DECL : DECL}`
   if (d.dims.length) {
-    if (d.init === null) return `${d.name} = ${newArray(d.dims, base)}`
+    if (d.init === null) return `${name} = ${newArray(d.dims, base)}`
     const list = d.brace ? braceToArray(d.init) : d.init
-    if (d.dims[0].trim() === '') return `${d.name} = ${list}`
-    return `${d.name} = Object.assign(${newArray(d.dims, base)}, ${list})`
+    if (d.dims[0].trim() === '') return `${name} = ${list}`
+    return `${name} = Object.assign(${newArray(d.dims, base)}, ${list})`
   }
-  if (d.init === null) return `${d.name} = ${zeroOf(base)}`
-  if (d.ctor) return `${d.name} = ${CLASS_TYPES.has(base) ? base : ''}(${d.init})`
+  if (d.init === null) return `${name} = ${zeroOf(base)}`
+  if (d.ctor) return `${name} = ${CLASS_TYPES.has(base) ? base : ''}(${d.init})`
   if (d.brace) {
     const inner = d.init.slice(1, -1).trim()
-    if (base === 'CRGB' || base === 'CHSV') return `${d.name} = ${base}(${inner})`
-    if (CLASS_TYPES.has(base)) return `${d.name} = ${base}(${braceToArray(d.init)})`
-    if (PROGMEM_PALETTE_TYPES.has(base)) return `${d.name} = CRGBPalette16(${braceToArray(d.init)})`
-    return `${d.name} = ${braceToArray(d.init)}`
+    if (base === 'CRGB' || base === 'CHSV') return `${name} = ${base}(${inner})`
+    if (CLASS_TYPES.has(base)) return `${name} = ${base}(${braceToArray(d.init)})`
+    if (PROGMEM_PALETTE_TYPES.has(base)) return `${name} = CRGBPalette16(${braceToArray(d.init)})`
+    return `${name} = ${braceToArray(d.init)}`
   }
-  return `${d.name} = ${d.init}`
+  if (width && isWide(width) && !INTEGER_LITERAL_RE.test(d.init)) return `${name} = ${wrapExpr(d.init, width)}`
+  const copy = d.ref || d.pointer || INTEGER_LITERAL_RE.test(d.init) ? null : copyCall(base)
+  return copy ? `${name} = ${copy}(${d.init})` : `${name} = ${d.init}`
 }
 
 /** Try to parse a declaration whose type starts at `start`; null if the type
@@ -597,13 +645,14 @@ function parseDeclaration(src: string, start: number): { end: number; text: stri
   const base = words[words.length - 1]
   const decls: Declarator[] = []
   let rangeFor = false
+  let rangeCopy: string | null = null
   for (;;) {
     const sep = /^[\s*&]*/.exec(src.slice(i))![0]
     if (!sep && decls.length === 0) return null
     i += sep.length
     const nm = /^[A-Za-z_]\w*/.exec(src.slice(i))
     if (!nm || RESERVED.has(nm[0]) || TYPE_WORDS.has(nm[0])) return null
-    const d: Declarator = { name: nm[0], dims: [], init: null, brace: false, ctor: false }
+    const d: Declarator = { name: nm[0], dims: [], init: null, brace: false, ctor: false, ref: sep.includes('&'), pointer: sep.includes('*') }
     i += nm[0].length
     while (/^\s*\[/.test(src.slice(i))) {
       const open = src.indexOf('[', i)
@@ -636,6 +685,9 @@ function parseDeclaration(src: string, start: number): { end: number; text: stri
     } else if (c === ':' && src[i + ws + 1] !== ':') {
       i += ws + 1
       rangeFor = true
+      // `for (CRGB c : buf)` takes copies, `for (CRGB &c : buf)` the pixels.
+      const list = base === 'CRGB' && !d.ref ? /^\s*([A-Za-z_]\w*)\s*(?=\))/.exec(src.slice(i)) : null
+      if (list) { rangeCopy = `${list[1]}.map(crgbCopy)`; i += list[0].length }
       decls.push(d)
       break
     } else if (c !== ',' && c !== ';' && c !== ')') {
@@ -651,12 +703,18 @@ function parseDeclaration(src: string, start: number): { end: number; text: stri
   // yields to the factory's binding: the preview's buffer and size win.
   const own = decls.filter((d) => !BOUND_NAMES.has(d.name))
   const text = rangeFor
-    ? `let ${decls[0].name} of`
-    : own.length ? `${kw} ${own.map((d) => emitDeclarator(d, base)).join(', ')}` : ''
+    ? `let ${decls[0].name} of${rangeCopy ? ` ${rangeCopy}` : ''}`
+    : own.length ? `${kw} ${own.map((d) => emitDeclarator(d, words)).join(', ')}` : ''
   return { end: i, text, words, decls: own }
 }
 
 const TYPE_START_RE = new RegExp(`\\b(?:${TYPE_BASES.join('|')}|${TYPE_QUALIFIERS.join('|')})\\b`, 'g')
+
+/** A narrow width holds over a 32-bit one declared for the same name elsewhere. */
+function setWidth(ctx: DeclContext, name: string, width: Width): void {
+  if (isWide(width) && (ctx.nonIntegers.has(name) || ctx.widths.has(name))) return
+  ctx.widths.set(name, width)
+}
 
 function rewriteDeclarations(src: string, ctx: DeclContext): string {
   let out = ''
@@ -671,7 +729,8 @@ function rewriteDeclarations(src: string, ctx: DeclContext): string {
     const base = parsed.words[parsed.words.length - 1]
     const width = widthOf(parsed.words)
     for (const d of parsed.decls) {
-      if (width && !d.dims.length && !d.ctor) ctx.widths.set(d.name, width)
+      if (width && !d.dims.length && !d.ctor) setWidth(ctx, d.name, width)
+      if ((base === 'CRGB' || base === 'CHSV') && !d.dims.length && !d.pointer) ctx.colours.add(d.name)
       if (base === 'CRGB' && d.dims.length) ctx.crgbArrays.add(d.name)
     }
   }
@@ -712,6 +771,43 @@ function rewriteLedWrites(src: string, arrays: Set<string>): string {
     re.lastIndex = pos
   }
   return out + src.slice(pos)
+}
+
+// ── CRGB variables ──────────────────────────────────────────────────────────
+// JS cannot overload `+=`, and `c = d` would share one object between the two.
+// Assignments to a declared colour go through the shim, which writes into the
+// variable's own object so a `CRGB &` alias of it sees the change.
+function rewriteColourAssignments(code: string, colours: Set<string>): string {
+  if (colours.size === 0) return code
+  const re = new RegExp(`(?<![.$]|->)\\b(${[...colours].join('|')})\\b\\s*(\\+=|-=|\\*=|\\/=|%=|\\|=|&=|>>=|=(?!=))`, 'g')
+  let out = ''
+  let pos = 0
+  for (let m = re.exec(code); m; m = re.exec(code)) {
+    const [full, name, op] = m
+    const end = scanRhsEnd(code, m.index + full.length)
+    const rhs = rewriteColourAssignments(code.slice(m.index + full.length, end).trim(), colours)
+    out += code.slice(pos, m.index) + (op === '=' ? `${name} = assignRGB(${name}, ${rhs})` : `${name} = rgbOp(${name}, '${op}', ${rhs})`)
+    pos = end
+    re.lastIndex = pos
+  }
+  return out + code.slice(pos)
+}
+
+/** Whether the code does `+ - * / %` on a whole colour, which JS would turn
+ *  into text or NaN and draw as black. */
+function usesColourArithmetic(code: string, colours: string[], arrays: string[]): boolean {
+  const plain = code.replace(/"(?:[^"\\\n]|\\.)*"/g, '""')
+  const operands = [`(?:CRGB|crgbConst)\\s*\\(`, `(?:${arrays.join('|')})\\s*\\[`]
+  if (colours.length) operands.push(`(?:${colours.join('|')})\\b`)
+  for (const m of plain.matchAll(new RegExp(`(?<![.\\w$])(?:${operands.join('|')})`, 'g'))) {
+    let end = m.index + m[0].length
+    if (/[([]$/.test(m[0])) end = matchClose(plain, end - 1) + 1
+    const after = plain.slice(end)
+    if (/^\s*[.([]/.test(after)) continue
+    if (/^\s*(?:\*|\/|%|\+(?!\+)|-(?![->]))(?!=)/.test(after)) return true
+    if (/(?:(?<!\+)\+|(?<!-)-|[*/%])\s*$/.test(plain.slice(0, m.index))) return true
+  }
+  return false
 }
 
 // ── Timing macros ──────────────────────────────────────────────────────────
@@ -756,6 +852,29 @@ function isPrototypeArgs(args: string): boolean {
   })
 }
 
+/** What a helper does to its arguments on entry: a colour passed by value is
+ *  the helper's own copy, and an `int` parameter drops any fraction. */
+function argumentPrologue(args: string, ctx: DeclContext): string {
+  let out = ''
+  for (const arg of args.split(',')) {
+    const [decl] = arg.split('=')
+    const words = decl.trim().split(/[\s*&]+/)
+    const name = words.pop()
+    const base = words[words.length - 1]
+    if (!name || !base || /[*[]/.test(decl)) continue
+    if (base === 'CRGB' || base === 'CHSV') {
+      ctx.colours.add(name)
+      if (!decl.includes('&')) out += ` ${name}${DECL} = ${copyCall(base)}(${name});`
+      continue
+    }
+    const width = widthOf(words)
+    if (!width || !isWide(width) || decl.includes('&')) continue
+    setWidth(ctx, name, width)
+    out += ` ${name}${WIDE_DECL} = ${wrapExpr(name, width)};`
+  }
+  return out
+}
+
 function transpileSection(code: string, ctx: TranspileContext): string {
   collectNarrowTypes(code, ctx.widths)
   let typed = code
@@ -777,12 +896,14 @@ function transpileSection(code: string, ctx: TranspileContext): string {
     .replace(GRADIENT_RE, (_m, name: string, bytes: string) => `const ${name} = gradientPalette([${bytes.trim()}]);`)
     .replace(GRADIENT_ARRAY_RE, (_m, name: string, bytes: string) => `const ${name} = gradientPalette([${bytes.trim()}]);`)
     .replace(PROTOTYPE_RE, (m, args: string) => (isPrototypeArgs(args) ? '' : m))
-    .replace(FN_DEF_RE, (_m, name: string, args: string) => `function ${name}(${stripArgTypes(args)}) {`)
+    .replace(FN_DEF_RE, (_m, name: string, args: string) =>
+      `function ${name}(${stripArgTypes(args).replace(/(\w+) = /g, `$1${DECL} = `)}) {${argumentPrologue(args, ctx)}`)
   typed = rewriteCasts(typed)
   typed = rewriteDeclarations(typed, ctx)
   typed = typed
     .replace(/\b(?:CRGB|CHSV)::(\w+)/g, "crgbConst('$1')")
   typed = rewriteLedWrites(typed, new Set(['leds', ...ctx.crgbArrays]))
+  typed = rewriteColourAssignments(typed, ctx.colours).replaceAll(DECL, '')
   typed = typed
     .replace(new RegExp(`(\\w+(?:\\s*\\[[^\\]]*\\])*)\\.(${RGB_METHODS})\\s*\\(`, 'g'), (m, target: string, method: string) =>
       (target === 'FastLED' ? m : `rgbMethod(${target}, '${method}', `))
@@ -806,7 +927,7 @@ function transpileSection(code: string, ctx: TranspileContext): string {
       .replace(new RegExp(`\\b${name}\\.ready\\s*\\(\\s*\\)`, 'g'), `everyN(${k}, ${period})`)
       .replace(new RegExp(`\\b${name}\\b(?!\\s*[.=])`, 'g'), `everyN(${k}, ${period})`)
   }
-  return wrapNarrowAssignments(typed, ctx.widths)
+  return wrapNarrowAssignments(typed, ctx.widths).replaceAll(WIDE_DECL, '')
 }
 
 /** Transpile one section on its own, as the Loop section of an empty sketch.
@@ -839,10 +960,20 @@ export function transpileSections(globalCode: string, code: string): { globalBod
   g = substituteDefines(g, defines.slice(0, globalDefines))
   l = substituteDefines(l, defines)
   const hoisted = hoistStatics(g, l)
-  const ctx: TranspileContext = { widths: new Map(), crgbArrays: new Set(), nextTimer: 0, timerNames: new Map(), timerObjects: new Map(), fnListTypes: new Set() }
+  const sources = `${hoisted.globalSrc}\n${hoisted.loopSrc}`
+  const ctx: TranspileContext = { widths: new Map(), crgbArrays: new Set(), colours: new Set(), nonIntegers: namesDeclared(sources, NON_INTEGER_TYPES), nextTimer: 0, timerNames: new Map(), timerObjects: new Map(), fnListTypes: new Set() }
   collectNarrowTypes(hoisted.globalSrc, ctx.widths)
   collectNarrowTypes(hoisted.loopSrc, ctx.widths)
-  return { globalBody: transpileSection(hoisted.globalSrc, ctx), body: transpileSection(hoisted.loopSrc, ctx) }
+  const globalBody = transpileSection(hoisted.globalSrc, ctx)
+  const body = transpileSection(hoisted.loopSrc, ctx)
+  // A name that is a number somewhere else is left out, not guessed at.
+  const numbers = namesDeclared(sources, NUMBER_TYPES)
+  const colours = [...ctx.colours].filter((name) => !numbers.has(name))
+  const arrays = ['leds', ...ctx.crgbArrays]
+  if (usesColourArithmetic(globalBody, colours, arrays) || usesColourArithmetic(body, colours, arrays)) {
+    return { globalBody: '', body: "throw new Error('Arithmetic on a whole CRGB (a + b) is not supported in the preview: use += or the channels')" }
+  }
+  return { globalBody, body }
 }
 
 // ── Worker instance pool (one per Code-node instance, keyed by stateKey) ──
@@ -918,6 +1049,7 @@ function respawn(key: string): void {
   clearPendingTimeout(inst)
   inst.worker.terminate()
   instances.delete(key)
+  wakeSettlers()
 }
 
 function createInstance(key: string, W: number, H: number): Instance | null {
@@ -951,6 +1083,7 @@ function createInstance(key: string, W: number, H: number): Instance | null {
       inst.queued = null
       post(key, inst, next)
     }
+    wakeSettlers()
   }
   worker.onerror = () => {
     codeError.set(key, 'Code sandbox crashed — restarting')
@@ -1039,7 +1172,16 @@ export function codeSandboxesAwaitingFirstFrame(prefix: string): boolean {
  * terminates.
  */
 export async function settleCodeSandboxes(prefix: string): Promise<void> {
-  while (codeSandboxesBusy(prefix)) await new Promise<void>((resolve) => setTimeout(resolve, 0))
+  // Woken by the reply itself: a polling timer is throttled to once a second or
+  // worse in a hidden tab, where an export is often left running.
+  while (codeSandboxesBusy(prefix)) await new Promise<void>((resolve) => settlers.push(resolve))
+}
+
+let settlers: (() => void)[] = []
+function wakeSettlers(): void {
+  const waiting = settlers
+  settlers = []
+  for (const wake of waiting) wake()
 }
 
 /**

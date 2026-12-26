@@ -295,8 +295,8 @@ describe.skipIf(!HAS_GPP)('integer pattern kernels native parity', () => {
   }, 60_000)
 
   it.each(SIZES)('PolarGradient matches on %ix%i', (W, H) => {
-    for (const f of [polarFrame(W, H, 0, 0.3, 0, 1, 0), polarFrame(W, H, 45, -71.4, 33.3, 16, 0.6), polarFrame(W, H, 300, 255.9, -255.9, 3, 1)]) {
-      const native = runNative(W, H, [`int32_t _pgInvM=${f.invMax},_pgT=${f.turn},_pgS=${f.scroll},_pgRp=${f.repeat},_pgMx=${f.mix};`], POLAR_PIXEL_CPP, '"%u ",_pgIdx')
+    for (const f of [polarFrame(W, H, 0, 0.3, 1, 0), polarFrame(W, H, 45, -71.4, 16, 0.6), polarFrame(W, H, 300, 255.9, 3, 1)]) {
+      const native = runNative(W, H, [`int32_t _pgInvM=${f.invMax},_pgT=${f.turn},_pgDr=${f.drift},_pgRp=${f.repeat},_pgMx=${f.mix};`], POLAR_PIXEL_CPP, '"%u ",_pgIdx')
       expect(grid(W, H, (x, y) => [polarPixel(x, y, W, H, f)])).toEqual(native)
     }
   }, 60_000)

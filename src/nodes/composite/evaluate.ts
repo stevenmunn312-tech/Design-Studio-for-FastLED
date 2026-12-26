@@ -526,7 +526,9 @@ export const COMPOSITE_EVALUATORS: NodeEvaluators = {
     const src = input(id, 'frame', null) as Frame | null
     const table = gammaVideoTable(Math.max(0.1, num(id, 'gamma', props, 'gamma', 2.2)))
     if (!src) { return { frame: null } }
-    return { frame: buildFrame(W, H, (x, y) => { const px = src[y][x]; return { r: table[px.r], g: table[px.g], b: table[px.b] } }) }
+    // A faded or dimmed frame holds fractions; the sketch's is whole bytes.
+    const corrected = (v: number) => table[Math.max(0, Math.min(255, Math.round(v)))]
+    return { frame: buildFrame(W, H, (x, y) => { const px = src[y][x]; return { r: corrected(px.r), g: corrected(px.g), b: corrected(px.b) } }) }
   },
   Invert({ input, W, H }, id) {
     const src = input(id, 'frame', null) as Frame | null

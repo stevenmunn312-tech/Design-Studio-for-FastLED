@@ -154,6 +154,33 @@ describe('stateful signal nodes: preview and firmware agree frame by frame', () 
     expect(lines.join(NL)).toContain('uint32_t _clkMs_n = millis() - _clkOrigin_n;')
   })
 
+  // A late tempo change once re-counted all the elapsed time at the new tempo
+  // and fired the difference as a burst.
+  it('Clock counts on from a tempo changed late into a run, on both sides', () => {
+    const props = { ...libraryDefaults('TempoClock'), beatsPerBar: 4, subdivision: 2 }
+    const startMs = 600_000.37
+    const run = [{ ms: 1000.13, inputs: { bpm: 120 } }, ...frames(400, (_ms, i) => ({ bpm: i < 100 ? 120 : i < 250 ? 130 : 87.5 }), startMs)]
+    const lines = timedControlCpp('TempoClock', 'n', props, {
+      tap: 'false', sync: 'false', reset: 'false', bpm: 'in_bpm', beatsPerBar: '4', subdivision: '2',
+    })!
+    for (const port of ['beat', 'bar', 'subdivision', 'phase']) {
+      resetEvaluatorState()
+      const previewed = preview(SIGNAL_EVALUATORS.TempoClock, props, port, run)
+      // Seven seconds of frames hold at most 16 beats past the first catch-up.
+      if (port === 'beat') expect(previewed.slice(2).filter(Boolean).length).toBeLessThan(20)
+      expectSame(previewed, firmware(lines, ['bpm'], `n_n_${port}`, run), 1e-2)
+    }
+  })
+
+  it('Interval pulses once after a gap, on both sides', () => {
+    const props = { ...libraryDefaults('Interval'), interval: 0.5 }
+    const run = [{ ms: 1000.13 }, ...frames(100, () => ({}), 27_000.37)]
+    const lines = scalarControlCpp('Interval', 'n', props, () => '0.5f')!.loop
+    const previewed = preview(SIGNAL_EVALUATORS.Interval, props, 'pulse', run)
+    expect(previewed.slice(1, 6)).toEqual([true, false, false, false, false])
+    expectSame(previewed, firmware(lines, [], 'n_n_pulse', run))
+  })
+
   it('Timer counts whole milliseconds, never a float of seconds', () => {
     for (const mode of ['Stopwatch', 'Timer']) {
       const lines = timerCpp('n', (port) => `n_n_${port}`, { run: 'true', reset: 'false', duration: '3.0f' }, { mode }).join(NL)

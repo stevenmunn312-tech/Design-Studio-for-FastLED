@@ -45,9 +45,11 @@ machine keeps the record and loses the bytes, so the clip is imported again.
 
 ## Playback
 
-Both sides use `sdvFrameIndex(t, fps, speed, frames, loop)`. `t` is the graph
-clock in seconds. The sketch's `t` is a `float`, so after many hours a frame can
-land one off from the preview's `double`; this is not corrected.
+Both sides integrate Speed over the graph clock (`speedPhase` and its sketch
+twin), so changing Speed carries on from the current frame, and take the frame
+from those clip seconds (`sdvFrameIndex` in the preview). The sketch's
+accumulator is a `float`, so after many hours a frame can land one off from the
+preview's `double`; this is not corrected.
 
 The sketch opens the file on first use and checks the header against the clip
 record. A missing card, missing file or mismatched header leaves the node's

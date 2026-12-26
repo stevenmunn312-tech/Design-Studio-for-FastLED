@@ -32,6 +32,9 @@ export interface BakedThumbnails {
   issue: string | null
 }
 
+/** Where baking keeps its patterns' state, apart from the preview's. */
+export const THUMBNAIL_STATE_PREFIX = 'thumb/'
+
 /**
  * Render one pattern group at the baking tick.
  *
@@ -52,7 +55,7 @@ export function renderPatternForThumbnail(
     groups,
     // Recursion bookkeeping left defaulted except the stack, which stops a
     // collection that contains itself from recursing while baking.
-    `thumb/${groupId}/`, new Set([groupId]), {}, null,
+    `${THUMBNAIL_STATE_PREFIX}${groupId}/`, new Set([groupId]), {}, null,
     trusted,
   )
 }

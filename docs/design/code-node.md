@@ -109,14 +109,24 @@ caches by `globalCode + code`.
   element, nested grids, brace initialisers padded to the declared size,
   `CRGB &px = leds[i]` aliasing, `for (CRGB &px : leds)`). The type vocabulary
   covers the C integer and Arduino names and the FastLED classes.
-- **Narrow integers wrap.** A scalar declared `uint8_t`, `byte`, `int8_t`,
-  `char`, `uint16_t`, `int16_t` and friends is remembered by name across both
-  sections, and each assignment masks to its width (`x += E` becomes `x = (x +
-  (E)) & 255`; postfix `x++` keeps its value; signed types sign-extend). The
-  right-hand side ends at the first `;`, `,` or closing bracket at depth 0.
-  `int` and wider are left alone (32-bit on the ESP32 targets modelled), so a
-  `uint8_t` loop counter against a strip over 255 LEDs spins forever in the
-  preview as on the board, and the run timeout reports it.
+- **Integers wrap and truncate.** A scalar declared `uint8_t`, `byte`,
+  `int8_t`, `char`, `uint16_t`, `int16_t` and friends is remembered by name
+  across both sections, and each assignment masks to its width (`x += E` becomes
+  `x = (x + (E)) & 255`; postfix `x++` keeps its value; signed types
+  sign-extend). `int`, `long` and `int32_t` take `| 0` and `uint32_t`,
+  `unsigned long` and `size_t` take `>>> 0`, so `int y = i / WIDTH` is whole as
+  on the ESP32 targets modelled; typed `int` arguments truncate on entry, and
+  `++`/`--` of them is left alone. A name also declared `float` or as a colour
+  truncates only where it is declared as an integer. The right-hand side ends at
+  the first `;`, `,` or closing bracket at depth 0. A `uint8_t` loop counter
+  against a strip over 255 LEDs spins forever in the preview as on the board,
+  and the run timeout reports it.
+- **Colours are values.** `CRGB c = leds[0]` and `c = d` copy, `CRGB &c` and
+  `CRGB &px : leds` alias, a by-value argument is the helper's own, and `+=`,
+  `-=`, `*=`, `/=`, `%=`, `|=`, `&=` and `>>=` on a declared colour follow
+  FastLED (`rgbOp`, `assignRGB`). `+ - * / %` on whole colours is reported as
+  unsupported. `CRGB(...)`, `CHSV(...)`, `setRGB` and `setHSV` drop a
+  fraction, as `uint8_t` does.
 - **Timing macros.** `EVERY_N_MILLISECONDS/MILLIS/SECONDS/MINUTES/HOURS(n)` and
   the `_I` named forms become `everyN(k, n)` with `k` the macro's position across
   both sections; timers keep last-fire time in evaluator milliseconds
@@ -150,9 +160,11 @@ caches by `globalCode + code`.
   `GET_MILLIS` and a no-op `random16_add_entropy`. Sketch plumbing is harmless: `FastLED.show()`,
   `.setBrightness()`, `.delay()` are no-ops (`FastLED.clear()` blacks
   `leds[]`), `Serial.*` is swallowed, `delay()` returns at once, and `map`,
-  `constrain`, `min`, `max`, `abs`, `sqrt`, `pow`, `sin`, `cos`, `floor`,
-  `round`, `PI` exist, with their `float` forms (`sinf`, `sqrtf`, `fabsf`, `fmodf`
-  and the rest). A literal's `f` suffix (`0.5f`) is dropped.
+  `constrain`, `min`, `max`, `abs`, `sq`, `sqrt`, `cbrt`, `pow`, `exp`, `log`,
+  `log2`, `log10`, the trigonometric functions and their inverses, `atan2`,
+  `hypot`, `fmin`, `fmax`, `floor`, `ceil`, `trunc`, `round` and `lround`
+  (halves away from zero) and `PI` exist, with their `float` forms (`sinf`,
+  `sqrtf`, `fabsf`, `fmodf` and the rest). A literal's `f` suffix (`0.5f`) is dropped.
 - **A user definition wins over the shim.** Every name the transpiled source
   declares is left out of the factory's destructure and the per-frame rebind,
   so a pasted `XY()`, `XYTable[]` or `fadeToBlackBy` is what both sections call.
@@ -183,10 +195,12 @@ cleanly. A timeout respawns a fresh worker with empty state.
 
 - Integer wrap covers assignments to named scalars only. A wide expression never
   stored back into a narrow variable (`CHSV(h + 300, ...)`, though `CHSV` wraps
-  its hue), `uint8_t` array elements (`heat[k] = (a + b) / 3` keeps its
-  fraction), `px.r = 300` (clamps on packing rather than wrapping), AVR 16-bit
-  `int`, and a name declared narrow in one place and wide in another are not
-  wrapped.
+  its hue), integer array elements (`heat[k] = (a + b) / 3` keeps its
+  fraction), an integer division that is never stored (`x / 2 * 2`), an `int`
+  function's return value, `px.r = 300` (clamps on packing rather than
+  wrapping), AVR 16-bit `int`, and a name declared narrow in one place and wide
+  in another are not modelled. A colour in a struct or array element is still a
+  shared object when assigned across.
 - An `#if` on a macro FastLED or the core defines (`FASTLED_VERSION`, a board
   name) reads it as 0, so the preview may take a different branch from the
   board. A function-like

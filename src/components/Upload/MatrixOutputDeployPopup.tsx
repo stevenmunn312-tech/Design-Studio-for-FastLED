@@ -17,7 +17,7 @@ import { streamReceiverSignature, useStreamReceiverRecord } from '../../state/ou
 import { useMusicStore } from '../../state/player/musicStore'
 import { useProjectStore } from '../../state/projectStore'
 import { useCapacityStore } from '../../state/upload/capacityStore'
-import { bakeBrowserThumbnails } from '../../utils/browserThumbnails'
+import { bakeBrowserThumbnails, codeThumbnailsReady } from '../../utils/browserThumbnails'
 import { engineVersionNumber } from '../../utils/backendClient'
 import { exactBoardLabel } from '../../build/boards/boardProfiles'
 import { collectionPatternNames } from '../../utils/patternNames'
@@ -175,6 +175,11 @@ export default function MatrixOutputDeployPopup({
   )
   const customAssets = useCustomDisplayAssets(codegenGraph.nodes,
     true, codegenGraph.edges)
+  /** Null when the sketch can be generated now; else resolves when it can. */
+  const thumbnailsReady = () => codeThumbnailsReady(
+    codegenGraph.nodes, codegenGraph.edges, getGroupRegistry(), customAssets.trusted,
+    codegenBuild.templateDisplaySourceIds ?? undefined,
+  )
   function generateCurrentCode() {
     if (customAssets.pending || customAssets.errors.length > 0) return ''
     // A confirmation dialog may have been open while the document changed.
@@ -233,8 +238,14 @@ export default function MatrixOutputDeployPopup({
     if (!codeViewOpen) return
     // A timer inside a frame callback runs after that frame has painted.
     let timer: ReturnType<typeof setTimeout> | undefined
-    const frame = requestAnimationFrame(() => { timer = setTimeout(() => setCode(generateCurrentCode()), 0) })
-    return () => { cancelAnimationFrame(frame); clearTimeout(timer) }
+    let closed = false
+    const generate = async () => {
+      const wait = thumbnailsReady()
+      if (wait) await wait
+      if (!closed) setCode(generateCurrentCode())
+    }
+    const frame = requestAnimationFrame(() => { timer = setTimeout(() => void generate(), 0) })
+    return () => { closed = true; cancelAnimationFrame(frame); clearTimeout(timer) }
     // generateCurrentCode reads exactly these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [codeViewOpen, codegenGraph, codegenBuild, psramSupported, projectName, selectedFqbn,
@@ -626,6 +637,8 @@ export default function MatrixOutputDeployPopup({
           return
         }
       }
+      const wait = thumbnailsReady()
+      if (wait) await wait
       const payload = buildShowPayload(nodes, edges, entries, getGroupRegistry(), {
         demoTrack,
         fqbn: selectedFqbn,
@@ -650,6 +663,8 @@ export default function MatrixOutputDeployPopup({
       // in a local development session. Upload must always compile what the
       // current generator says now; only "Re-upload last firmware" intentionally
       // sends an older cached source unchanged.
+      const wait = thumbnailsReady()
+      if (wait) await wait
       const uploadCode = generateCurrentCode()
       if (!uploadCode) return
       await offerValidationAfter(suggestedAction, runUpload(uploadCode, usePsram ? psramChoice?.opt : undefined))
@@ -660,8 +675,12 @@ export default function MatrixOutputDeployPopup({
     void offerValidationAfter(suggestedAction, runLastUpload())
   }
   function handleExportIno() {
-    const exportCode = generateCurrentCode()
-    if (exportCode) exportIno(exportCode)
+    void (async () => {
+      const wait = thumbnailsReady()
+      if (wait) await wait
+      const exportCode = generateCurrentCode()
+      if (exportCode) exportIno(exportCode)
+    })()
   }
 
   /* The same compile an upload runs, stopping at the image instead of the
@@ -670,6 +689,8 @@ export default function MatrixOutputDeployPopup({
   function handleExportBinary() {
     if (trustHolds) return
     void (async () => {
+      const wait = thumbnailsReady()
+      if (wait) await wait
       const exportCode = generateCurrentCode()
       if (!exportCode) return
       await exportBinary(exportCode, usePsram ? psramChoice?.opt : undefined)

@@ -245,6 +245,21 @@ export function clockCpp(id: string, v: Value, expr: Expr): string[] {
   const active = (value: string) => value !== 'false' && value !== '0'
   const tap = active(expr.tap), sync = active(expr.sync), reset = active(expr.reset)
   const pulse = tap || sync
+  // A tap re-zeros the count as it changes the tempo, so only a BPM that can
+  // move on its own needs its beats banked.
+  const moving = !/^-?\d+(\.\d+)?f?$/.test(expr.bpm)
+  const clearBank = moving ? `_clkBank_${id} = 0; _clkBankFrac_${id} = 0.0f; ` : ''
+  // Beats in `ms` at `tempo` thousandths of a BPM, on top of the bank: whole
+  // minutes times the tempo is exact in uint32_t, and only the last minute's
+  // share is a float.
+  const beats = (ms: string, tempo: string) => ({
+    mb: `(uint32_t)(${ms} / 60000u) * (${tempo} % 1000u)`,
+    rem: `${moving ? `_clkBankFrac_${id} + ` : ''}(float)(_clkMb_${id} % 1000u) / 1000.0f + (float)(${ms} % 60000u) * (float)${tempo} / 60000000.0f`,
+    count: `${moving ? `_clkBank_${id} + ` : ''}(uint32_t)(${ms} / 60000u) * (uint32_t)(${tempo} / 1000u) + (uint32_t)(_clkMb_${id} / 1000u) + (uint32_t)_clkRem_${id}`,
+  })
+  const elapsed = `_clkMs_${id}`
+  const now = beats(elapsed, `_clkB_${id}`)
+  const banking = beats(elapsed, `_clkTempo_${id}`)
   return [
     `  float ${bpmProp} = fmaxf(1.0f,${expr.bpm});`,
     // Rounded, not truncated, as the preview's Math.round: a wired 3.6 is 4 beats.
@@ -257,6 +272,7 @@ export function clockCpp(id: string, v: Value, expr: Expr): string[] {
     ...(sync ? [`  static bool _clkPSync_${id} = false;`] : []),
     ...(reset ? [`  static bool _clkPReset_${id} = false;`] : []),
     `  static uint32_t _clkLastBeat_${id} = 0, _clkLastSub_${id} = 0;`,
+    ...(moving ? [`  static uint32_t _clkTempo_${id} = 0, _clkBank_${id} = 0;`, `  static float _clkBankFrac_${id} = 0.0f;`] : []),
     `  { if (!_clkInit_${id}) { _clkOrigin_${id} = millis(); _clkInit_${id} = true; }`,
     ...(tap ? [`    bool _tapNow = (${expr.tap});`] : []),
     ...(sync ? [`    bool _syncNow = (${expr.sync});`] : []),
@@ -267,24 +283,35 @@ export function clockCpp(id: string, v: Value, expr: Expr): string[] {
     `      if (_clkHasPulse_${id}) { uint32_t _iv = _now - _clkLastPulse_${id};`,
     `        if (_iv > 200 && _iv < 3000) { float _sample = 60000.0f / _iv; _clkTapBpm_${id} = _clkHasTap_${id} ? (_clkTapBpm_${id} * 0.5f + _sample * 0.5f) : _sample; _clkHasTap_${id} = true; }`,
     `        else { _clkHasTap_${id} = false; } }`,
-    `      _clkLastPulse_${id} = _now; _clkHasPulse_${id} = true; _clkOrigin_${id} = _now; }`,
+    `      _clkLastPulse_${id} = _now; _clkHasPulse_${id} = true; _clkOrigin_${id} = _now; ${clearBank}}`,
     ] : []),
-    ...(reset ? [`    if (_resetNow && !_clkPReset_${id}) { _clkOrigin_${id} = millis(); ${pulse ? `_clkHasPulse_${id} = false; _clkHasTap_${id} = false; ` : ''}_clkLastBeat_${id} = 0; _clkLastSub_${id} = 0; }`] : []),
+    ...(reset ? [`    if (_resetNow && !_clkPReset_${id}) { _clkOrigin_${id} = millis(); ${pulse ? `_clkHasPulse_${id} = false; _clkHasTap_${id} = false; ` : ''}${clearBank}_clkLastBeat_${id} = 0; _clkLastSub_${id} = 0; }`] : []),
     ...(tap ? [`    _clkPTap_${id} = _tapNow;`] : []),
     ...(sync ? [`    _clkPSync_${id} = _syncNow;`] : []),
     ...(reset ? [`    _clkPReset_${id} = _resetNow;`] : []),
     `  }`,
     `  float ${v('bpm')} = ${pulse ? `_clkHasTap_${id} ? _clkTapBpm_${id} : ` : ''}${bpmProp};`,
     // Beats since the origin in whole milliseconds and thousandths of a BPM
-    // (tempoClockBpm): whole minutes times the tempo is exact in uint32_t,
-    // and only the last minute's share is a float. A float of all the beats
-    // lost the phase by the hour.
+    // (tempoClockBpm). A float of all the beats lost the phase by the hour.
     `  uint32_t _clkB_${id} = (uint32_t)(fminf(${floatLit(TEMPO_CLOCK_MAX_BPM)},fmaxf(1.0f,${v('bpm')})) * 1000.0f + 0.5f);`,
+    // A new tempo banks the beats counted at the old one and counts on from
+    // here, so the count never jumps.
+    ...(moving ? [
+      `  if (_clkTempo_${id} != _clkB_${id}) {`,
+      `    if (_clkTempo_${id} != 0u) {`,
+      `      uint32_t _clkNow_${id} = millis(); uint32_t _clkMs_${id} = _clkNow_${id} - _clkOrigin_${id};`,
+      `      uint32_t _clkMb_${id} = ${banking.mb};`,
+      `      float _clkRem_${id} = ${banking.rem};`,
+      `      _clkBank_${id} = ${banking.count};`,
+      `      _clkBankFrac_${id} = _clkRem_${id} - floorf(_clkRem_${id}); _clkOrigin_${id} = _clkNow_${id};`,
+      `    }`,
+      `    _clkTempo_${id} = _clkB_${id};`,
+      `  }`,
+    ] : []),
     `  uint32_t _clkMs_${id} = millis() - _clkOrigin_${id};`,
-    `  uint32_t _clkMin_${id} = (uint32_t)(_clkMs_${id} / 60000u);`,
-    `  uint32_t _clkMb_${id} = _clkMin_${id} * (_clkB_${id} % 1000u);`,
-    `  float _clkRem_${id} = (float)(_clkMb_${id} % 1000u) / 1000.0f + (float)(_clkMs_${id} % 60000u) * (float)_clkB_${id} / 60000000.0f;`,
-    `  uint32_t _clkBeatCount_${id} = _clkMin_${id} * (uint32_t)(_clkB_${id} / 1000u) + (uint32_t)(_clkMb_${id} / 1000u) + (uint32_t)_clkRem_${id};`,
+    `  uint32_t _clkMb_${id} = ${now.mb};`,
+    `  float _clkRem_${id} = ${now.rem};`,
+    `  uint32_t _clkBeatCount_${id} = ${now.count};`,
     `  float ${v('phase')} = _clkRem_${id} - floorf(_clkRem_${id});`,
     `  bool ${v('beat')} = _clkBeatCount_${id} > _clkLastBeat_${id};`,
     `  bool ${v('bar')} = ${v('beat')} && (_clkBeatCount_${id} % (uint32_t)${beatsPerBar} == 0u);`,

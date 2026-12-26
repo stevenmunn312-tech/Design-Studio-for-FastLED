@@ -50,7 +50,12 @@ const scheduleState = instanceState('scheduleState', new Map<string, ScheduleSta
 // from the pulse interval via an EMA, mirroring the millis()-based codegen.
 interface ClockState {
   t: number
+  /** Where the beat count at the current tempo starts from. */
   resetOffset: number
+  /** Beats counted before `resetOffset`, at earlier tempos. */
+  bankedBeats: number
+  /** The tempo in force since `resetOffset`. */
+  tempo: number | null
   lastPulseT: number | null
   tappedBpm: number | null
   prevTap: boolean
@@ -212,7 +217,7 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
     // Interval/Trigger above.
     const didReset = prevSt !== undefined && t < prevSt.t
     const st: ClockState = (!prevSt || didReset)
-      ? { t, resetOffset: t, lastPulseT: null, tappedBpm: null, prevTap: false, prevSync: false, prevReset: false, lastBeatCount: 0, lastSubCount: 0 }
+      ? { t, resetOffset: t, bankedBeats: 0, tempo: null, lastPulseT: null, tappedBpm: null, prevTap: false, prevSync: false, prevReset: false, lastBeatCount: 0, lastSubCount: 0 }
       : { ...prevSt, t }
 
     const tapIn = Boolean(input(id, 'tap', false))
@@ -238,11 +243,13 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
       }
       st.lastPulseT = t
       st.resetOffset = t
+      st.bankedBeats = 0
     }
     if (tapIn && !st.prevTap) registerPulse()
     if (syncIn && !st.prevSync) registerPulse()
     if (resetIn && !st.prevReset) {
       st.resetOffset = t
+      st.bankedBeats = 0
       st.lastPulseT = null
       st.tappedBpm = null
       st.lastBeatCount = 0
@@ -253,8 +260,16 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
     st.prevReset = resetIn
 
     const bpm = st.tappedBpm ?? baseBpm
-    // Counted at the tempo the sketch counts in (thousandths of a BPM).
-    const elapsedBeats = Math.max(0, (t - st.resetOffset) * tempoClockBpm(bpm) / 60)
+    // Counted at the tempo the sketch counts in (thousandths of a BPM). A new
+    // tempo banks the beats so far and counts on from here: all of the elapsed
+    // time at the new tempo would jump the count and fire a burst of beats.
+    const tempo = tempoClockBpm(bpm)
+    if (st.tempo !== null && st.tempo !== tempo) {
+      st.bankedBeats += Math.max(0, (t - st.resetOffset) * st.tempo / 60)
+      st.resetOffset = t
+    }
+    st.tempo = tempo
+    const elapsedBeats = st.bankedBeats + Math.max(0, (t - st.resetOffset) * tempo / 60)
     const phase = elapsedBeats - Math.floor(elapsedBeats)
     const beatCount = Math.floor(elapsedBeats)
     const beat = beatCount > st.lastBeatCount
@@ -292,7 +307,8 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
     if (last === undefined || t < last) {
       intervalLast.set(key, t)          // first tick, or clock reset
     } else if (t - last >= interval) {
-      intervalLast.set(key, last + interval)
+      // The latest due time: a gap of many intervals is one pulse, not a burst.
+      intervalLast.set(key, last + Math.floor((t - last) / interval) * interval)
       pulse = true
     }
     return { pulse }

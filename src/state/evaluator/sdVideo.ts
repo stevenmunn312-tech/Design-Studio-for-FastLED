@@ -97,10 +97,10 @@ export function sdvSpeed(value: unknown): number {
   return Number.isFinite(n) ? Math.max(0, Math.min(SDV_MAX_SPEED, n)) : 1
 }
 
-/** Which frame plays at clock time `t` seconds. Looping wraps; otherwise the
- *  last frame holds. */
-export function sdvFrameIndex(t: number, fps: number, speed: number, frames: number, loop: boolean): number {
-  const raw = Math.floor(Math.max(0, t) * fps * speed)
+/** Which frame plays `clipSeconds` into the clip (the clock integrated at
+ *  Speed). Looping wraps; otherwise the last frame holds. */
+export function sdvFrameIndex(clipSeconds: number, fps: number, frames: number, loop: boolean): number {
+  const raw = Math.floor(Math.max(0, clipSeconds) * fps)
   return loop ? raw % frames : Math.min(raw, frames - 1)
 }
 

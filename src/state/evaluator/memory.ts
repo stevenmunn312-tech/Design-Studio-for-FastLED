@@ -151,6 +151,21 @@ export function markStateUsed(key: string): string {
   return key
 }
 
+/** A longer silence than this between passes is the preview hidden, paused or
+ *  throttled, not instances going unused. */
+const STATE_GAP_MS = 1_000
+let lastStatePass = 0
+
+/** Move every last-used stamp past a gap in evaluation, so idle time counts
+ *  only while passes run. Without it the first pass back swept every latch,
+ *  counter and simulation before that pass could mark them used. */
+function ageOnlyWhileEvaluating(now: number): void {
+  const gap = lastStatePass === 0 ? 0 : now - lastStatePass - STATE_GAP_MS
+  lastStatePass = now
+  if (gap <= 0) return
+  for (const [key, lastUsed] of stateLastUsed) stateLastUsed.set(key, lastUsed + gap)
+}
+
 /** Drop every instance key under `prefix`. A Restart entry calls this on the
  *  frame the pattern comes in, so a long absence and a short one agree. */
 export function clearInstanceStateByPrefix(prefix: string): void {
@@ -251,6 +266,7 @@ export function resetEvaluatorState(): void {
   poolCurr = { frames: [], fields: [] }
   lastPoolSweep = 0
   lastStatePrune = 0
+  lastStatePass = 0
 }
 
 /** Dev-only memory probe: the entry count of every retained evaluator
@@ -287,6 +303,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
 
 export function maybePruneEvaluatorState(): void {
   const now = stateClock()
+  ageOnlyWhileEvaluating(now)
   if (now - lastStatePrune < STATE_PRUNE_INTERVAL_MS) return
   pruneEvaluatorState(STATE_IDLE_TTL_MS, now)
   lastStatePrune = now

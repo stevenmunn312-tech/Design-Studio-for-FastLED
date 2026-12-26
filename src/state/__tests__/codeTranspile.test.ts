@@ -36,7 +36,7 @@ describe('transpileCode — integer wrap', () => {
   it('leaves comparisons, int, arrays and function names alone', () => {
     expect(transpileCode('uint8_t x = 1; if (x == 2 || x != 3 || x <= 4) {}'))
       .toBe('let x = (1) & 255; if (x == 2 || x != 3 || x <= 4) {}')
-    expect(transpileCode('int n = 0; n += 300;')).toBe('let n = 0; n += 300;')
+    expect(transpileCode('int n = 0; n += 300;')).toBe('let n = 0; n = (n + (300)) | 0;')
     expect(transpileCode('uint8_t heat[8]; heat[0] = 9;')).not.toContain('& 255')
     expect(transpileCode('uint8_t pick() { return 5; } pick = 1;')).toBe('function pick() { return 5; } pick = 1;')
   })
@@ -152,7 +152,7 @@ describe('transpileCode — declarations', () => {
 
   it('accepts the wider C and Arduino type keywords', () => {
     expect(transpileCode('unsigned int ui = 1; unsigned long now = millis(); size_t n = 0; int32_t i = 0; uint64_t big = 0; auto a = 5;'))
-      .toBe('let ui = 1; let now = millis(); let n = 0; let i = 0; let big = 0; let a = 5;')
+      .toBe('let ui = 1; let now = (millis()) >>> 0; let n = 0; let i = 0; let big = 0; let a = 5;')
   })
 
   it('wraps unsigned char, signed char and char like the board', () => {
@@ -179,13 +179,13 @@ describe('transpileCode — declarations', () => {
 
   it('models C-style, functional and static_cast casts on their operand only', () => {
     expect(transpileCode('uint8_t v = (uint8_t)(x + 300); int w = (int)y * 3; uint8_t z = uint8_t(x);'))
-      .toBe('let v = ((((x + 300)) & 255)) & 255; let w = ((y) | 0) * 3; let z = (((x) & 255)) & 255;')
+      .toBe('let v = ((((x + 300)) & 255)) & 255; let w = (((y) | 0) * 3) | 0; let z = (((x) & 255)) & 255;')
     expect(transpileCode('unsigned long u = (unsigned long) millis(); float fl = (float)q / 2; int s = static_cast<int8_t>(q);'))
-      .toBe('let u = ((millis()) >>> 0); let fl = (q) / 2; let s = ((q) << 24 >> 24);')
+      .toBe('let u = (((millis()) >>> 0)) >>> 0; let fl = (q) / 2; let s = (((q) << 24 >> 24)) | 0;')
   })
 
   it('resolves the sizeof idioms', () => {
-    expect(transpileCode('int cnt = sizeof(leds) / sizeof(leds[0]); int sz = sizeof(CRGB);')).toBe('let cnt = leds.length; let sz = 3;')
+    expect(transpileCode('int cnt = sizeof(leds) / sizeof(leds[0]); int sz = sizeof(CRGB);')).toBe('let cnt = (leds.length) | 0; let sz = 3;')
   })
 })
 
@@ -233,6 +233,30 @@ describe('transpileCode — timing macros, extended', () => {
 describe('transpileSections — float literals', () => {
   it('drops the f suffix and leaves hex colours and names alone', () => {
     expect(transpileSections('#define RATE 0.5f\nfloat k = 1.f + .25F - 2e-3f;', 'float v = k * RATE; uint32_t c = 0x1f + 0xFF00FF; v = half2f;'))
-      .toEqual({ globalBody: 'let k = 1. + .25 - 2e-3;', body: 'let v = k * 0.5; let c = 0x1f + 0xFF00FF; v = half2f;' })
+      .toEqual({ globalBody: 'let k = 1. + .25 - 2e-3;', body: 'let v = k * 0.5; let c = (0x1f + 0xFF00FF) >>> 0; v = half2f;' })
+  })
+})
+
+describe('transpileCode — int truncation and CRGB values', () => {
+  it('truncates an int declaration and every later assignment', () => {
+    expect(transpileCode('int y = i / WIDTH; y /= 2; y++;')).toBe('let y = (i / WIDTH) | 0; y = (y / (2)) | 0; y++;')
+    expect(transpileCode('uint32_t s = n * 3; s -= 4;')).toBe('let s = (n * 3) >>> 0; s = (s - (4)) >>> 0;')
+  })
+
+  it('leaves a float of the same name, and a member of it, alone', () => {
+    expect(transpileCode('for (int x = 0; x < 2; x++) {} float x = 0.5; x += 0.25; p.x += 1;'))
+      .toBe('for (let x = 0; x < 2; x++) {} let x = 0.5; x += 0.25; p.x += 1;')
+  })
+
+  it('copies a CRGB on declaration unless it is a reference', () => {
+    expect(transpileCode('CRGB c = leds[0]; CRGB &p = leds[1]; c += p;'))
+      .toBe("let c = crgbCopy(leds[0]); let p = leds[1]; c = rgbOp(c, '+=', p);")
+    expect(transpileCode('CRGB a; a = b;')).toBe('let a = CRGB(0, 0, 0); a = assignRGB(a, b);')
+  })
+
+  it('reports arithmetic on whole colours', () => {
+    expect(transpileCode('CRGB a; CRGB b = a + a;')).toContain('not supported in the preview')
+    expect(transpileCode('leds[0] = CRGB(1, 2, 3) * 2;')).toContain('not supported in the preview')
+    expect(transpileCode('CRGB a; int v = a.r + 1; leds[v + 1] = a;')).not.toContain('not supported')
   })
 })

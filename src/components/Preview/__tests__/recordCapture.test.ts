@@ -109,6 +109,12 @@ describe('gifScaleLimit', () => {
     expect(gifScaleLimit(64, 64, 225, 2048)).toBe(4)
   })
 
+  it('keeps a very long string inside the pixel limit', () => {
+    expect(gifScaleLimit(1500, 1, 90, 2048)).toBe(1)
+    expect(gifScaleLimit(4096, 1, 90, 2048)).toBe(1)
+    expect(gifScaleLimit(144, 1, 90, 2048)).toBe(14)
+  })
+
   it('leaves a normal 16x16 clip above the default 12px scale', () => {
     expect(gifScaleLimit(16, 16, 225, 2048)).toBeGreaterThanOrEqual(12)
   })
@@ -265,5 +271,44 @@ describe('captureSequence', () => {
 
     expect(frames).toHaveLength(20)
     expect(frames![0][2]).toBeLessThan(frames!.at(-1)![2])
+  })
+})
+
+describe('captureSequence with a Code node', () => {
+  // Answers on a later task, as a real worker does, with the run's own time as
+  // the red channel.
+  class SlowWorker {
+    static live = 0
+    onmessage: ((event: MessageEvent) => void) | null = null
+    onerror: (() => void) | null = null
+    constructor() { SlowWorker.live++ }
+    postMessage(message: { id: number; t: number; W: number; H: number }) {
+      setTimeout(() => {
+        const pixels = new Uint8ClampedArray(message.W * message.H * 3)
+        for (let i = 0; i < pixels.length; i += 3) pixels[i] = 20 + Math.round(message.t * 10) * 20
+        this.onmessage?.({ data: { id: message.id, pixels, error: null, computeMs: 0 } } as MessageEvent)
+      }, 1)
+    }
+    terminate() { SlowWorker.live-- }
+  }
+
+  it('records the frames the code draws, not one frozen blank', async () => {
+    vi.stubGlobal('Worker', SlowWorker)
+    try {
+      const code = node('code', 'Code', 'pattern', { code: 'leds[0] = CRGB::Red;' })
+      const output = node('out', 'MatrixOutput', 'output', { width: 2, height: 2 })
+      const frames = await captureSequence({
+        nodes: [code, output],
+        edges: [{ id: 'e', source: 'code', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' }],
+        groups: {}, trusted: true, gridW: 2, gridH: 2, fps: 10, durationSec: 1, seamlessLoop: false,
+      })
+      const reds = frames!.map((frame) => frame[0])
+      expect(reds).toHaveLength(10)
+      expect(reds[0]).toBeGreaterThan(0)
+      for (let i = 1; i < reds.length; i++) expect(reds[i]).toBeGreaterThan(reds[i - 1])
+      expect(SlowWorker.live).toBe(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

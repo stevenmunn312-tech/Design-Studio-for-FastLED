@@ -726,7 +726,8 @@ function evalSpectraMosaic(
     const diag = (cx + cy) / (2 * Math.max(1, n - 1))
     const mix = bass * (1 - diag) + mids * 0.5 + treble * diag
     const shimmer = Math.sin(cx * 0.6 + cy * 0.9 + sweep) * 0.5 + 0.5
-    const v = Math.trunc(Math.min(1, 0.15 + mix * 0.6 * strength + shimmer * 0.25) * 255)
+    // A negative band (a wired -5) dims the cell to black and no further.
+    const v = Math.trunc(clamp01(0.15 + mix * 0.6 * strength + shimmer * 0.25) * 255)
     const c = samplePalette(palette, Math.trunc(((((diag * 0.6 + mix * 0.3 + scroll * 0.04) % 1) + 1) % 1) * 256) / 256)
     cells.push({ r: scale8(c.r, v), g: scale8(c.g, v), b: scale8(c.b, v) })
   }

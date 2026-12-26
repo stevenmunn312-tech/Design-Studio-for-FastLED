@@ -7,6 +7,8 @@ import { setShowPassPosition } from '../../state/player/showPlayback'
 import type { RecordedAudioFrame } from './recordAudio'
 import type { ShowFile } from '../../types/showFile'
 import { controllerSettings } from '../../build/controllerSettings'
+import { codeSandboxesAwaitingFirstFrame, settleCodeSandboxes } from '../../state/codeSandboxRuntime'
+import { clearInstanceStateByPrefix } from '../../state/evaluator/memory'
 
 // Offline capture engine for the preview recorder: evaluates the graph
 // deterministically from t = 0 at the chosen capture fps — independent of the
@@ -137,7 +139,8 @@ export function gifScaleLimit(
 ): number {
   const dimensionLimit = Math.floor(maxOutputPx / Math.max(gridW, gridH))
   const animationLimit = Math.floor(Math.sqrt(rasterBudget / Math.max(1, gridW * gridH * frameCount)))
-  return Math.max(2, Math.min(dimensionLimit, animationLimit))
+  // 2px an LED where the image has room for it, 1px for a very long string.
+  return Math.max(Math.min(2, dimensionLimit), Math.min(dimensionLimit, animationLimit), 1)
 }
 
 // Distinct evaluator-state namespace per capture run, so every recording
@@ -210,8 +213,11 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
   // made while the show plays does not step the live preview's patterns,
   // clocks and fades.
   const passPrefix = `${prefix}${renderPass?.key ?? `${composition.w}x${composition.h}`}/`
+  // One extra pass when there is Code: a Code node answers a pass late, so the
+  // first one only has its blank placeholder to show.
+  let lead = 0
   try {
-    for (let i = 0; i < warmup + renderCount; i++) {
+    for (let i = 0; i < warmup + lead + renderCount; i++) {
       if (opts.isCancelled?.()) return null
       if (i > 0) {
         tick += tickStep * speed
@@ -231,14 +237,17 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
         passPrefix, audio, elapsedTick,
       )
       speed = masterSpeedFromOutputs(evaluationNodes, pass.outputs)
+      if (i === 0 && codeSandboxesAwaitingFirstFrame(prefix)) lead = 1
       const rendered = pass.frame
       const routed = route ? routeFrame(rendered, route, composition.w, composition.h) : rendered
       // Same order as LEDPreview's loop: route → master brightness → idle
       // fallback (undimmed; it isn't real output).
       let frame = routed && route ? scaleFrame(routed, brightness) : routed
       if (!frame) frame = idleFrame(tick, outW, outH)
-      if (i >= warmup) frames.push(frameToBytes(frame, 1, 1, outW, outH))
-      opts.onProgress?.(i + 1, warmup + renderCount)
+      if (i >= warmup + lead) frames.push(frameToBytes(frame, 1, 1, outW, outH))
+      opts.onProgress?.(i + 1, warmup + lead + renderCount)
+      // Wait for the Code workers, or every frame here would read the same one.
+      await settleCodeSandboxes(prefix)
       // Yield periodically: keeps the UI responsive and lets the live preview
       // loop advance the evaluator's frame pool so capture evaluations reuse
       // buffers instead of growing the pool for the whole run.
@@ -246,6 +255,8 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
     }
   } finally {
     setShowPassPosition(passPrefix, null)
+    // This run's state is never read again; its Code workers go with it.
+    clearInstanceStateByPrefix(prefix)
   }
 
   return blend > 0 ? applyLoopBlend(frames, total, blend) : frames

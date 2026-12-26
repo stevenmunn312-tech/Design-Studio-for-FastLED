@@ -115,7 +115,9 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     ln(`        &&(_h[4]|(_h[5]<<8))==${clip.w}&&(_h[6]|(_h[7]<<8))==${clip.h}&&(_h[10]|((uint32_t)_h[11]<<8)|((uint32_t)_h[12]<<16)|((uint32_t)_h[13]<<24))==${clip.frames}u; } }`)
     ln(`    if(${A}ok){`)
     ln(`      float _sp=constrain(${f('speed', 'speed', 1)},0.0f,${floatLit(SDV_MAX_SPEED)});`)
-    ln(`      uint32_t _fi=(uint32_t)(fmaxf(t,0.0f)*${floatLit(clip.fps)}*_sp);`)
+    // Clip seconds are integrated, so a change of speed carries on from here.
+    const clipPh = speedPhaseCpp(ln, phaseTag(id), '_sp', '      ')
+    ln(`      uint32_t _fi=(uint32_t)(fmaxf(${clipPh},0.0f)*${floatLit(clip.fps)});`)
     ln(loop
       ? `      _fi=_fi%${clip.frames}u;`
       : `      if(_fi>${clip.frames - 1}u) _fi=${clip.frames - 1}u;`)
@@ -744,11 +746,13 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     needsAtan16.v = true
     ln(`  { // Polar gradient`)
     ln(`    float _ao=${f('angleOffset', 'angleOffset', 0)},_sp=${f('spin', 'spin', 0.1)},_rs=${f('radialScroll', 'radialScroll', 0)};`)
-    const spinPh = speedPhaseCpp(ln, phaseTag(id, 'spin'), '_sp')
-    const scrollPh = speedPhaseCpp(ln, phaseTag(id, 'scroll'), '_rs')
     ln(`    float _rp=constrain(roundf(${f('repeat', 'repeat', 1)}),1.0f,16.0f),_mx=constrain(${f('radialMix', 'radialMix', 0)},0.0f,1.0f);`)
+    // Spin and scroll are integrated at their share of the mix (polarMix), as
+    // the preview does, so moving Radial Mix does not jump the pattern.
+    ln(`    float _pm=(int32_t)(_mx*256.0f)/256.0f,_dr=_sp*(1.0f-_pm)+_rs*_pm;`)
+    const driftPh = speedPhaseCpp(ln, phaseTag(id, 'drift'), '_dr')
     // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
-    for (const line of polarFrameCpp('_ao', spinPh, scrollPh, '_rp', '_mx')) ln(`    ${line}`)
+    for (const line of polarFrameCpp('_ao', driftPh, '_rp', '_mx')) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of POLAR_PIXEL_CPP) ln(`      ${line}`)
     ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_pgIdx,255,${paletteBlendCpp('position')});}}`)
@@ -790,11 +794,13 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     ln(`    int _rot=(((int)roundf(${f('rotation', 'rotation', Number(p.rotation ?? 0))}/90.0f))%4+4)%4, _rw=(_rot&1)?_ih:_iw, _rh=(_rot&1)?_iw:_ih;`)
     if (animation) {
       const total = Math.max(1, Math.round(animation.durations.reduce((sum, duration) => sum + duration, 0)))
-      // Scaled elapsed milliseconds in 64-bit fixed point (a 16.16 rate), reduced
-      // before narrowing: millis() as a float loses its millisecond after 4.6
-      // hours, and the product passes uint32 at playback 4 in 12 days, which a
-      // float-to-integer cast is not defined for.
-      ln(`    uint64_t _it64=((uint64_t)millis()*(uint32_t)(max(0.25f,min(4.0f,${f('playbackRate', 'playbackRate', 1)}))*65536.0f+0.5f))>>16;`)
+      // Playback milliseconds in 64-bit fixed point (16.16), each frame's step
+      // at the rate then in force, so a change of rate does not jump. Integers
+      // throughout: millis() as a float loses its millisecond after 4.6 hours.
+      // The first frame counts from boot, as the preview counts from zero.
+      ln(`    static uint64_t _ipos_${id}=0; static uint32_t _ims_${id}=0;`)
+      ln(`    uint32_t _inow=millis(); _ipos_${id}+=(uint64_t)(uint32_t)(_inow-_ims_${id})*(uint32_t)(max(0.25f,min(4.0f,${f('playbackRate', 'playbackRate', 1)}))*65536.0f+0.5f); _ims_${id}=_inow;`)
+      ln(`    uint64_t _it64=_ipos_${id}>>16;`)
       if (p.loop !== false) ln(`    uint32_t _it=(uint32_t)(_it64%${total}ULL);`)
       else ln(`    uint32_t _it=_it64<${total - 1}ULL?(uint32_t)_it64:${total - 1}U;`)
       ln(`    int _ifr=0; uint32_t _iacc=0; for(int _i=0;_i<${animation.frames.length};_i++){ _iacc+=pgm_read_dword(&_imgd_${id}[_i]); if(_it<_iacc){_ifr=_i;break;} }`)

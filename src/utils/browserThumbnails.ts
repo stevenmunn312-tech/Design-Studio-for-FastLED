@@ -10,7 +10,8 @@
 // "NO PATTERNS" on the panel, which is the honest outcome for a collection
 // nobody was allowed to render.
 
-import { bakePatternThumbnails } from './bakePatternThumbnails'
+import { bakePatternThumbnails, THUMBNAIL_STATE_PREFIX } from './bakePatternThumbnails'
+import { settleCodeSandboxes } from '../state/codeSandboxRuntime'
 import { thumbnailBudgetIssue } from '../state/patterns/patternThumbnail'
 import type { GroupRegistry } from '../state/graphEvaluator'
 import type { PatternThumbnail } from '../state/patterns/patternThumbnail'
@@ -127,4 +128,17 @@ export function bakeBrowserThumbnails(
     out[player.id] = baked.thumbnails.map((entry) => entry.thumbnail)
   }
   return out
+}
+
+/**
+ * Let Code patterns draw before a bake that is about to be built, or null when
+ * there are none to wait for. A Code node runs in a worker and answers the pass
+ * after it is asked, so a first bake has only its blank placeholder.
+ */
+export function codeThumbnailsReady(...args: Parameters<typeof bakeBrowserThumbnails>): Promise<void> | null {
+  const [nodes, edges, groups, , sourceIds] = args
+  const hasCode = Object.values(groups).some((group) => group.nodes.some((node) => node.data.nodeType === 'Code'))
+  if (!hasCode || patternBrowsers(nodes, edges, sourceIds).length === 0) return null
+  bakeBrowserThumbnails(...args)
+  return settleCodeSandboxes(THUMBNAIL_STATE_PREFIX)
 }
