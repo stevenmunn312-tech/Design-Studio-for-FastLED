@@ -134,6 +134,10 @@ jobs:
           # shard holding the ESP32 toolchains restored from cache had 4.98 GB
           # and built nothing; 2 GB still stops a runner that is really full.
           FBUILD_MIN_DISK_BYTES: "2147483648"
+          # Builds go in a folder as long as the installed app's own
+          # (C:\Users\<name>\.design-studio-for-fastled). Under the checkout, the
+          # XIAO nRF52840's link command passed Windows' 32,767 characters.
+          FLS_BUILD_DIR: 'D:\Users\runneradmin\.design-studio-for-fastled'
         run: |
           only=()
           for text in ${{ inputs.only }}; do only+=(--only "$text"); done

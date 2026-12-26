@@ -53,6 +53,7 @@ Resolved faults and their evidence live in Git history and `CHANGELOG.md`.
 | 11 | Over-limit build reports success | `_over_capacity` refuses it | Partly fixed in 2.5.28 |
 | 14 | Daemon refuses to start after the last one exited | One retry after 15 s | Seen once; not reported |
 | 18 | UNO R4 Minima compiles the core's `WiFiS3` | Minima has no `_PIO_BOARDS` entry | [#2426](https://github.com/FastLED/fbuild/issues/2426) closed; still present on 2.5.61 |
+| 19 | nRF52 link command can pass Windows' 32,767 characters | Short `FLS_BUILD_DIR` | Not reported; [#234](https://github.com/FastLED/fbuild/issues/234) was the Teensy case |
 
 ## 1. `lib_deps` registry resolution is not implemented
 
@@ -172,6 +173,22 @@ the #2478 description and the guard; not read from the tagged source).
 **Workaround.** The Minima has no `_PIO_BOARDS` entry, so `_engine_for_board` builds it with
 arduino-cli. The same cause stopped `rp2040:rp2040:rpipico` while it was mapped to fbuild's
 `pico` board (the Mbed core); it maps to `rpipico`, the Earle Philhower core arduino-cli builds.
+
+## 19. XIAO nRF52840: the link command can pass Windows' length limit
+
+fbuild links the nRF52 boards with every object file on the command line, and Windows allows
+32,767 characters. On 2.5.61 the pattern sketch has 201 objects, each under the build folder, so
+the length follows that folder's path: 33,050 characters on a GitHub runner's checkout, which
+stopped with `The filename or extension is too long. (os error 206)`. The same fault on
+Teensy 4.1 was [#234](https://github.com/FastLED/fbuild/issues/234). Not reported for nRF52.
+
+The installed app builds in `C:\Users\<name>\.design-studio-for-fastled`, where the same
+command is about 29,600 characters for an 11-letter name and stays under the limit up to about
+26 letters. A sketch that adds libraries leaves less room.
+
+**Workaround.** The compile matrix workflow sets `FLS_BUILD_DIR` to a folder of the installed
+app's length. On a PC that hits this, set `FLS_BUILD_DIR` to a shorter folder or build with
+Arduino CLI.
 
 ## Other live accommodations
 
