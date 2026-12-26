@@ -30,12 +30,11 @@ move to 1.3.0. In order:
   numbers from a user's own sketch, with a button that copies the sender code.
   Receive only, ESP32 and ESP8266, experimental.
 - [x] Test the app by using it in a browser, with the new node and versions.
-- [ ] **Just before code freeze: check for an fbuild release newer than the
-  pin**, and read its notes before moving to it. 2.5.60 left ESP32-C6 and S3
-  boards silent after an upload. Checked 2026-12-27: 2.5.61 is the newest. Look
-  again if the freeze is on a later day.
-- [ ] Code freeze, then one full compile matrix on GitHub (approved by Steve
-  2026-12-26).
+- [x] Just before code freeze: check for an fbuild release newer than the pin.
+  2.5.61 was the newest on 2026-12-27.
+- [x] Code freeze, 2026-12-27. Until the `v1.2.0` tag, app and helper code
+  changes only to fix a fault the release checks find; docs may still change.
+- [ ] One full compile matrix on GitHub, on both engines, from the frozen commit.
 - [ ] Review and update all docs, README, support matrix and notices.
 
 Then the [release checklist](docs/release/versioning-and-releases.md#release-checklist):
