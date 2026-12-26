@@ -9,7 +9,7 @@ the first open.
 run yet, so everything under [How the build signs](#how-the-build-signs) is
 unproven on a runner. The Apple Developer Program enrolment, deferred on
 2026-12-10 for its cost, was brought forward and paid on 2026-12-17; the
-setup below starts once Apple approves it. 1.2.0 waits for a signed build.
+setup below starts once Apple approves it. 1.3.0 waits for a signed build; 1.2.0 ships without one.
 
 ## One-time setup
 

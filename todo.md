@@ -18,25 +18,46 @@ done.
 
 ## 1.2.0 release
 
-Prepared 2026-12-17 (version, changelog, README, notices, support matrix).
-**1.2.0 ships with signed and notarized macOS packages and waits for them**
-([macOS signing](docs/release/macos-signing.md)). The steps left follow the
-[release checklist](docs/release/versioning-and-releases.md#release-checklist).
+Prepared 2026-12-17 (version, changelog, README, notices, support matrix), then
+reopened 2026-12-26: **1.2.0 ships without signed macOS packages**, so users do
+not wait for the fixes, and is announced quietly. Signing and the wide promotion
+move to 1.3.0. In order:
 
-- [ ] Apple Developer Program enrolment approved (paid 2026-12-17), secrets
-  added, and a macOS-only Desktop Packages run signed, notarized and checked;
-  then `MACOS_SIGNING_REQUIRED=true`.
-- [ ] Changelog date set to the tag date.
+- [ ] Review the bug hunt fixes, then hunt for bugs that lose work.
+- [ ] Pin FastLED 3.10.10 and fbuild 2.5.61. Check first whether FastLED's
+  stricter power budget (its #5139, #5180) dims builds with a power limit
+  (`powerLimitCpp.ts`), and recheck the `ledDrivers.ts` tables against its source.
+- [ ] ESP-NOW Input node ([issue 210](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/issues/210)):
+  numbers from a user's own sketch. Receive only, ESP32 and ESP8266,
+  experimental.
+- [ ] Test the app by using it in a browser, with the new node and versions.
+- [ ] **Just before code freeze: check for an fbuild release newer than the
+  pin**, and read its notes before moving to it. 2.5.60 left ESP32-C6 and S3
+  boards silent after an upload.
+- [ ] Code freeze, then one full compile matrix on GitHub (approved by Steve
+  2026-12-26).
+- [ ] Review and update all docs, README, support matrix and notices.
+
+Then the [release checklist](docs/release/versioning-and-releases.md#release-checklist):
+
+- [ ] Changelog: move Unreleased into 1.2.0 and set its date to the tag date.
 - [ ] CI green on the commit to tag.
 - [ ] Annotated tag `v1.2.0` on that commit, pushed on its own; the release
   workflow gates it and drafts the GitHub release. It has never run past its
-  gate.
+  gate. Leave `MACOS_SIGNING_REQUIRED` unset.
 - [ ] Clean-machine smoke test on the draft's packages.
 - [ ] Release notes in the draft, keeping its integrity record; publish.
 - [ ] Store MSIX from the same run, checked against `SHA256SUMS.txt`, submitted
   from Edge.
 - [ ] Record the release in the versioning doc's table and point the website
   at it.
+
+## 1.3.0 release
+
+- [ ] Apple Developer Program enrolment approved (paid 2026-12-17), secrets
+  added, and a macOS-only Desktop Packages run signed, notarized and checked
+  ([macOS signing](docs/release/macos-signing.md)); then
+  `MACOS_SIGNING_REQUIRED=true`.
 
 ## Open from the 2026-12-05 app review
 
