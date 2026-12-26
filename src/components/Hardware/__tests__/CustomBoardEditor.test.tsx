@@ -76,4 +76,18 @@ describe('CustomBoardEditor', () => {
     render(<CustomBoardEditor boardNodeId={ROOT_BOARD_NODE_ID} saved={saved} onClose={() => {}} />)
     expect(screen.getAllByRole('button', { name: 'Reset edits' })).toHaveLength(1)
   })
+
+  it('asks before Escape or a click outside throws an edited pin table away', () => {
+    const onClose = vi.fn()
+    const { container } = render(<CustomBoardEditor boardNodeId={ROOT_BOARD_NODE_ID} onClose={onClose} />)
+    role('Left header row 1', 'ground')
+    fireEvent.mouseDown(container.firstElementChild!)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect((screen.getByLabelText('Left header row 1 role') as HTMLSelectElement).value).toBe('ground')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
 })

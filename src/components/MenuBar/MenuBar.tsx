@@ -474,8 +474,8 @@ export default function MenuBar() {
       setStatus('No project open — use New Project or Save Project File As first', 'info')
       return false
     }
-    useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()), { userSave: true })
-    setStatus(`Saved project "${currentProject.name}"`, 'success')
+    if (!useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()), { userSave: true })) return false
+    if (useProjectStore.getState().currentProjectId === currentProject.id) setStatus(`Saved project "${currentProject.name}"`, 'success')
     return true
   }
 

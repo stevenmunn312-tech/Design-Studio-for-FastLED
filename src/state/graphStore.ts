@@ -235,7 +235,12 @@ const pendingCentreY = new Map<string, number>()
 // away everything the user could previously undo. Instead, each graph's stacks
 // are stashed here on the way out and restored on the way back in, so history
 // follows the graph it belongs to.
-type HistoryStacks = { pastStates: Partial<HistorySlice>[]; futureStates: Partial<HistorySlice>[] }
+type HistoryStacks = {
+  pastStates: Partial<HistorySlice>[]
+  futureStates: Partial<HistorySlice>[]
+  /** The graph and the deck as they stood when these steps were put away. */
+  left?: Pick<HistorySlice, 'nodes' | 'edges' | 'performanceDeck'>
+}
 
 const stashedHistory = new Map<string, HistoryStacks>()
 
@@ -249,7 +254,46 @@ function stashActiveHistory(graphId: string): void {
     stashedHistory.delete(graphId)
     return
   }
-  stashedHistory.set(graphId, { pastStates: [...pastStates], futureStates: [...futureStates] })
+  const { nodes, edges, performanceDeck } = withPanicRestored(useGraphStore.getState())
+  stashedHistory.set(graphId, {
+    pastStates: [...pastStates],
+    futureStates: [...futureStates],
+    left: { nodes, edges, performanceDeck },
+  })
+}
+
+/** Whether two versions of a node or edge hold the same work. Selection,
+ *  measured size and a drag in progress are not work. */
+function sameContent(a: StudioNode | StudioEdge, b: StudioNode | StudioEdge): boolean {
+  if (a === b) return true
+  const content = (item: StudioNode | StudioEdge) => JSON.stringify({
+    ...item, selected: undefined, measured: undefined, dragging: undefined, width: undefined, height: undefined,
+  })
+  return content(a) === content(b)
+}
+
+/**
+ * `snapshot` with everything that changed between `left` and `now` applied to
+ * it: what was added since is added, what was removed is removed, and what was
+ * edited takes its present version.
+ */
+function carryChangesSince<T extends StudioNode | StudioEdge>(
+  snapshot: T[], left: readonly T[], now: readonly T[],
+): T[] {
+  if (left === now) return snapshot
+  const leftById = new Map(left.map((item) => [item.id, item]))
+  const nowById = new Map(now.map((item) => [item.id, item]))
+  const kept = snapshot.flatMap((item) => {
+    const before = leftById.get(item.id)
+    const current = nowById.get(item.id)
+    if (!before) return [item]
+    if (!current) return []
+    return [sameContent(before, current) ? item : current]
+  })
+  const keptIds = new Set(kept.map((item) => item.id))
+  const added = now.filter((item) => !leftById.has(item.id) && !keptIds.has(item.id))
+  const unchanged = added.length === 0 && kept.length === snapshot.length && kept.every((item, i) => item === snapshot[i])
+  return unchanged ? snapshot : [...kept, ...added]
 }
 
 /**
@@ -261,19 +305,34 @@ function stashActiveHistory(graphId: string): void {
  * leaves every other graph alone. The cost is that a hardware edit made in an
  * earlier visit stops being undoable once you leave and return, which is the
  * safe direction to be wrong in.
+ *
+ * The bench and the Performance Deck can be edited from inside a group too, and
+ * they live in the main graph and beside it. What changed there since these
+ * steps were put away is carried into each of them, for the same reason.
  */
 function restoreStashedHistory(graphId: string): void {
   const stacks = stashedHistory.get(graphId)
   stashedHistory.delete(graphId)
-  const { nodes, edges, graphData, displayDocuments, activeGraphId } = withPanicRestored(useGraphStore.getState())
+  const {
+    nodes, edges, graphData, displayDocuments, activeGraphId, performanceDeck,
+  } = withPanicRestored(useGraphStore.getState())
   const scope = { nodes, edges, graphData, activeGraphId }
   const currentRoot = { nodes: rootGraphNodes(scope), edges: rootGraphEdges(scope) }
+  const left = stacks?.left
+  const deck = left && left.performanceDeck !== performanceDeck ? { performanceDeck } : {}
   const rebase = (snapshots: Partial<HistorySlice>[]) => snapshots.map((snapshot) => {
     if (snapshot.musicLibrary !== undefined) return snapshot
-    if (graphId !== ROOT_GRAPH_ID) return { ...snapshot, graphData, displayDocuments }
+    if (graphId !== ROOT_GRAPH_ID) return { ...snapshot, ...deck, graphData, displayDocuments }
+    const snapshotNodes = snapshot.nodes ?? currentRoot.nodes
+    const snapshotEdges = snapshot.edges ?? currentRoot.edges
+    const historicNodes = left ? carryChangesSince(snapshotNodes, left.nodes, currentRoot.nodes) : snapshotNodes
+    const nodeIds = new Set(historicNodes.map((node) => node.id))
     const historicRoot = {
-      nodes: snapshot.nodes ?? currentRoot.nodes,
-      edges: snapshot.edges ?? currentRoot.edges,
+      nodes: historicNodes,
+      edges: left
+        ? carryChangesSince(snapshotEdges, left.edges, currentRoot.edges)
+          .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
+        : snapshotEdges,
     }
     // Graph history still owns ordinary node/edge edits, while the display
     // editor owns its document-derived ports and any cables using them. Rebase
@@ -285,7 +344,7 @@ function restoreStashedHistory(graphId: string): void {
       displayDocuments,
       currentRoot,
     )
-    return { ...snapshot, nodes: root.nodes, edges: root.edges, graphData, displayDocuments }
+    return { ...snapshot, ...deck, nodes: root.nodes, edges: root.edges, graphData, displayDocuments }
   })
   useGraphStore.temporal.setState({
     pastStates: rebase(stacks?.pastStates ?? []),

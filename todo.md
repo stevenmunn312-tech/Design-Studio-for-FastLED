@@ -23,7 +23,7 @@ reopened 2026-12-26: **1.2.0 ships without signed macOS packages**, so users do
 not wait for the fixes, and is announced quietly. Signing and the wide promotion
 move to 1.3.0. In order:
 
-- [ ] Review the bug hunt fixes, then hunt for bugs that lose work.
+- [x] Review the bug hunt fixes, then hunt for bugs that lose work.
 - [ ] Pin FastLED 3.10.10 and fbuild 2.5.61. Check first whether FastLED's
   stricter power budget (its #5139, #5180) dims builds with a power limit
   (`powerLimitCpp.ts`), and recheck the `ledDrivers.ts` tables against its source.

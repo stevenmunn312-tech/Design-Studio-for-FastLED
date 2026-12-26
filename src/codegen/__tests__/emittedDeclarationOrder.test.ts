@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { generateCpp } from '../cppGenerator'
+import { signalLoopIssues } from '../../utils/validateGraph'
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 
@@ -126,5 +127,21 @@ describe('emitted declaration order', () => {
     ]
     const edges = [edge('fill', 'frame', 'out', 'frame'), edge('rtc', 'display', 'tft', 'display')]
     expect(firstUseBeforeDeclaration(generateCpp(nodes, edges))).toEqual([])
+  })
+
+  // The LED Performance screen: the panel shows the output's status and its
+  // touch controls run that same output. Blocked as a loop until 2026-12-27.
+  it.each(['output first', 'panel first'])('orders a panel that shows and controls one LED output, %s', (order) => {
+    const out = node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4 })
+    const pair = order === 'output first' ? [out, panel('tft'), touch()] : [panel('tft'), touch(), out]
+    const nodes = [node('board', 'Board'), ...pair, node('dim', 'Math', { mathOp: 'multiply', a: 0.5, b: 0.5 }), node('fill', 'SolidColor')]
+    const edges = [
+      edge('fill', 'frame', 'out', 'frame'), edge('dim', 'result', 'out', 'brightness'),
+      edge('out', 'display', 'tft', 'display'), edge('tft-touch', 'controls', 'out', 'controls'),
+    ]
+    const cpp = generateCpp(nodes, edges)
+    expect(cpp).toContain('n_tft_touch_controls')
+    expect(firstUseBeforeDeclaration(cpp)).toEqual([])
+    expect(signalLoopIssues(nodes, edges)).toEqual([])
   })
 })

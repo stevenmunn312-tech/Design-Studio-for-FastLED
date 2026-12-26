@@ -108,6 +108,26 @@ share link, migrating it where a shape has changed.
 - A save made in another browser or computer is no longer overwritten by the copy open
   here, neither after opening the Projects window nor by the next autosave after a
   refused one. Reload to keep both.
+- When another tab saves the project you have open, leaving it or selecting something
+  no longer puts this tab's older version over that save. If you edit here too, your
+  edits go into a copy named "(other tab)", so both are kept.
+- Saves made while the local helper was stopped no longer let a later one replace work
+  saved from another browser in between.
+- Work saved after the computer's clock was set back is written to disk.
+- A backup copy of a project file, made in the Projects folder, stays when the project
+  is next saved. Deleting the project sets such a copy aside as a `.bak` file.
+- Saving or leaving a project while the app is still loading it no longer empties it.
+- Undo in the main graph no longer takes back parts, wiring, scenes and pinned controls
+  added while a group was open.
+- Replacing a pattern in the Pattern Library leaves other patterns of the same name
+  alone, and a pattern that could not be saved anywhere says so.
+- Ctrl+Z in the Build Diagram no longer undoes a graph edit you cannot see.
+- The custom board editor asks before closing with changes that are not applied.
+- A touch screen that shows an LED output's status and controls that same output, as
+  the LED Performance screen does, uploads again and no longer counts as a loop.
+- In the Code node preview, text printed with `Serial.print("count = ")` is left alone
+  and a pointer to an array works.
+- A recording with a Code node keeps its music and show in time.
 - Code nodes draw on slow computers, where loading the preview used to count as the
   code running too long.
 - A colour screen and an SD card added to an ESP32 share one SPI bus, so the build is no

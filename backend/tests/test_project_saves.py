@@ -260,3 +260,42 @@ def test_older_format_cannot_overwrite_a_newer_pattern_file(tmp_path, monkeypatc
     files = list(tmp_path.glob("*.json"))
     assert len(files) == 1
     assert json.loads(files[0].read_text()) == newer
+
+
+def _folder(tmp_path, monkeypatch):
+    folder = tmp_path / "Projects"
+    monkeypatch.setattr(storage, "_PROJECTS_DIR", folder)
+    monkeypatch.setattr(storage, "_PROJECT_LEDGER", tmp_path / "ledger.json")
+    return folder
+
+
+def test_a_backup_copy_made_by_hand_survives_the_next_save(tmp_path, monkeypatch):
+    # 2026-12-27: any other file of the project counted as its old name.
+    folder = _folder(tmp_path, monkeypatch)
+    assert storage.save_project(project(3, 100, "Show"))["ok"]
+    copy = folder / f"Show - Copy{storage._PROJECT_FILE_SUFFIX}"
+    copy.write_bytes((folder / f"Show{storage._PROJECT_FILE_SUFFIX}").read_bytes())
+
+    assert storage.save_project({**project(4, 200, "Show"), "baseUpdatedAt": 100})["ok"]
+    assert json.loads(copy.read_text(encoding="utf-8")) == project(3, 100, "Show")
+
+
+def test_a_rename_takes_the_old_file_and_leaves_a_copy_of_it(tmp_path, monkeypatch):
+    folder = _folder(tmp_path, monkeypatch)
+    assert storage.save_project(project(3, 100, "Show"))["ok"]
+    copy = folder / f"Show - Copy{storage._PROJECT_FILE_SUFFIX}"
+    copy.write_bytes((folder / f"Show{storage._PROJECT_FILE_SUFFIX}").read_bytes())
+
+    assert storage.save_project({**project(3, 200, "Party"), "baseUpdatedAt": 100})["ok"]
+    assert sorted(f.name for f in folder.glob("*.json")) == [
+        f"Party{storage._PROJECT_FILE_SUFFIX}", copy.name]
+
+
+def test_deleting_a_project_sets_a_copy_made_by_hand_aside(tmp_path, monkeypatch):
+    folder = _folder(tmp_path, monkeypatch)
+    assert storage.save_project(project(3, 100, "Show"))["ok"]
+    copy = folder / f"Show - Copy{storage._PROJECT_FILE_SUFFIX}"
+    copy.write_bytes((folder / f"Show{storage._PROJECT_FILE_SUFFIX}").read_bytes())
+
+    storage.delete_project("collection-project")
+    assert [f.name for f in folder.iterdir()] == [f"{copy.name}.bak"]

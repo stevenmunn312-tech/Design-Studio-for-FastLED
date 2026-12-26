@@ -51,7 +51,7 @@ import { sdSpiPinsForBoard, type SdSpiPins } from './sdPinDefaults'
 import { cardPinsOnBus, isSpiPanel, panelPinsOnBus, spiBusOf, type SharedSpiBus } from './sharedSpiBus'
 import { normalizeButtonBankEntries, type ButtonBankEntry } from '../../state/player/buttonBank'
 import { touchButtonTransport } from '../../state/peripherals/touchButton'
-import { integratedPinsFor } from '../boards/integratedBoardHardware'
+import { integratedPinsFor, integratedSdSlotForBoard } from '../boards/integratedBoardHardware'
 import { relayMaxPinKeys, relayPinKeys } from '../../state/peripherals/relayModule'
 import {
   ALL_POWER_SWITCH_CHANNELS, PROTECTED_SWITCH_I2C_PIN_KEYS, PROTECTED_SWITCH_INPUT_PIN_KEYS, powerSwitchPinKeys, protectedSwitchSpec,
@@ -940,8 +940,10 @@ function retargetPartPins(
   }
   const pinsOnSharedBus = (node: StudioNode): Record<string, number> | null => {
     if (!spiBus) return null
+    // The board's own soldered panel or card slot is on its own tracks.
+    if (profile && integratedPinsFor(node.data.nodeType, node.data.properties, profile.id)) return null
     if (isSpiPanel(node)) return panelPinsOnBus(spiBus)
-    const usual = node.data.nodeType === 'SDCard' ? sdSpiPinsForBoard(profile, fqbn) : null
+    const usual = node.data.nodeType === 'SDCard' && !(profile && integratedSdSlotForBoard(profile.id)) ? sdSpiPinsForBoard(profile, fqbn) : null
     return usual && sdPinProperties(cardPinsOnBus(spiBus, usual, profile, fqbn, claimedAsNodes(claimed)))
   }
 

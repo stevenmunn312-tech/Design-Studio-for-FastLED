@@ -530,4 +530,22 @@ describe('C maths names and conversions', () => {
   it('drops the fraction of a colour channel, as uint8_t does', () => {
     expect(pixelAt(run('leds[0] = CRGB(10.7f, 20.5f, 0.9f);').pixels, 0, 0)).toEqual({ r: 10, g: 20, b: 0 })
   })
+
+  // Text in quotes was rewritten as code: `"count = "` became an assignment.
+  it.each([
+    'int count = 3; Serial.print("count = "); leds[0].r = count;',
+    'int i = 3; Serial.println("i=" + String(i)); leds[0].r = i;',
+    'int step = 3; Serial.printf("step=%d\\n", step); leds[0].r = step;',
+    'CRGB c = CRGB(3, 0, 0); Serial.print("c = "); leds[0] = c;',
+  ])('leaves printed text alone: %s', (code) => {
+    const res = run(code)
+    expect(res.error).toBeNull()
+    expect(pixelAt(res.pixels, 0, 0).r).toBe(3)
+  })
+
+  it.each(['int', 'uint32_t', 'uint8_t'])('keeps a pointer to a %s array pointing at it', (type) => {
+    const res = run(`${type} *p = heat; p[0] = 9; leds[0].r = heat[0];`, { globalCode: `${type} heat[4];` })
+    expect(res.error).toBeNull()
+    expect(pixelAt(res.pixels, 0, 0).r).toBe(9)
+  })
 })

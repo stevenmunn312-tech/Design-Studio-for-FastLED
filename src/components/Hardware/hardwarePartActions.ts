@@ -18,6 +18,7 @@ import { DMX_TRANSCEIVER_NODE_TYPE } from '../../state/peripherals/dmxTransceive
 import { MIDI_INTERFACE_NODE_TYPE } from '../../state/peripherals/midiSource'
 import { useUploadStore } from '../../state/upload/uploadStore'
 import { cardPinsOnBus, spiBusInUse } from '../../build/pins/sharedSpiBus'
+import { integratedSdSlotForBoard } from '../../build/boards/integratedBoardHardware'
 import { sdSpiPinsForBoard } from '../../build/pins/sdPinDefaults'
 import { displayHasTouch } from '../../build/parts/partCatalogue'
 import { partOptionProperty } from '../../build/parts/partOptions'
@@ -345,9 +346,10 @@ export function benchPartActions({
     if (!definition || (entry.singleton && hasPartOfType(entry.nodeType))) return
     const moduleProperty = partOptionProperty(entry.nodeType)
     const amp = boardProfile?.peripheralPins?.max98357
-    // A card joins the SPI bus a colour panel already uses.
+    // A card joins the SPI bus a colour panel already uses, unless the board
+    // has a card slot of its own.
     const usualSdPins = entry.nodeType === 'SDCard' ? sdSpiPinsForBoard(boardProfile, selectedFqbn) : null
-    const spiBus = usualSdPins ? spiBusInUse(nodes, boardProfile) : null
+    const spiBus = usualSdPins && !(boardProfile && integratedSdSlotForBoard(boardProfile.id)) ? spiBusInUse(nodes, boardProfile) : null
     const sdSpiPins = usualSdPins && spiBus
       ? cardPinsOnBus(spiBus, usualSdPins, boardProfile, selectedFqbn, nodes)
       : usualSdPins

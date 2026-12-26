@@ -84,6 +84,19 @@ describe('patternLibrary', () => {
     expect(saved[0].subgraph.nodes.map((n) => n.id)).toEqual(['blue'])
   })
 
+  it('replaces only the newest of two patterns that share the name', () => {
+    const lib = usePatternLibrary.getState()
+    const entry = (name: string, id: string, type: string) => ({
+      name, inputs: [], outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' as const }],
+      subgraph: { nodes: [node(id, type)], edges: [] as StudioEdge[] },
+    })
+    lib.putPattern({ ...entry('Fire', 'red', 'SolidColor'), id: 'pat-old', createdAt: 1 })
+    lib.putPattern({ ...entry('fire', 'green', 'Noise'), id: 'pat-new', createdAt: 2 })
+    lib.savePattern(entry('Fire', 'blue', 'Plasma'), { replaceByName: true })
+    expect(usePatternLibrary.getState().patterns.map((p) => [p.id, p.subgraph.nodes[0].id]))
+      .toEqual([['pat-old', 'red'], ['pat-new', 'blue']])
+  })
+
   it('keeps author tags and shelf when an edited pattern replaces its library copy', () => {
     const lib = usePatternLibrary.getState()
     lib.savePattern({

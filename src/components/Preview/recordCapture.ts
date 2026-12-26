@@ -226,12 +226,12 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
       // Warm-up frames sit before the recorded window, so they hold the clip's
       // opening audio rather than running off the front of the timeline.
       const audio = audioTimeline
-        ? audioTimeline[Math.min(audioTimeline.length - 1, Math.max(0, i - warmup))] ?? null
+        ? audioTimeline[Math.min(audioTimeline.length - 1, Math.max(0, i - warmup - lead))] ?? null
         : null
       // The full form for its outputs map, and `auxNodes: false` so the work is
       // the reachable set this always evaluated — Master Speed is a sink, so it
       // is in that set rather than an extra pass.
-      if (playback) setShowPassPosition(passPrefix, playback.posMs + ((i - warmup) * 1000) / fps)
+      if (playback) setShowPassPosition(passPrefix, playback.posMs + ((i - warmup - lead) * 1000) / fps)
       const pass = evaluateGraphFull(
         evaluationNodes, edges, tick, composition.w, composition.h, groups, false, trusted,
         passPrefix, audio, elapsedTick,

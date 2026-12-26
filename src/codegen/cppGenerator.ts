@@ -975,7 +975,9 @@ export function generateCpp(
      * Ordering is what makes this correct, and it is not incidental: the
      * `display` edge puts the panel after the output in the topological sort,
      * so `_ledOn_`/`_ledLevel_` are this pass's values rather than last
-     * pass's. That is the whole reason the Display socket is a real port.
+     * pass's. That is the whole reason the Display socket is a real port. A
+     * panel that also controls the output comes before it instead, and shows
+     * its own touch one pass later (`statusPanelsBeforeTheirOutputs`).
      */
     const ledStatusEmit = (source: StudioNode | undefined | null) => {
       if (!source || source.data.nodeType !== 'MatrixOutput') return undefined

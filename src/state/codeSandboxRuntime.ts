@@ -733,7 +733,7 @@ function rewriteDeclarations(src: string, ctx: DeclContext): string {
     const base = parsed.words[parsed.words.length - 1]
     const width = widthOf(parsed.words)
     for (const d of parsed.decls) {
-      if (width && !d.dims.length && !d.ctor) setWidth(ctx, d.name, width)
+      if (width && !d.dims.length && !d.ctor && !d.pointer) setWidth(ctx, d.name, width)
       if ((base === 'CRGB' || base === 'CHSV') && !d.dims.length && !d.pointer) ctx.colours.add(d.name)
       if (base === 'CRGB' && d.dims.length) ctx.crgbArrays.add(d.name)
     }
@@ -955,7 +955,13 @@ const FLOAT_SUFFIX_RE = /(?<![\w.])((?:\d+\.\d*|\.\d+|\d+(?=[eE]))(?:[eE][+-]?\d
 export function transpileSections(globalCode: string, code: string): { globalBody: string; body: string } {
   const defines: Define[] = []
   // `fl::CRGB`, `fl::XYMap`: FastLED's namespace is the preview's only one.
-  const plain = (src: string) => stripComments(src).replace(/\bfl::/g, '').replace(FLOAT_SUFFIX_RE, '$1')
+  // Text in quotes is set aside while the code around it is rewritten, so
+  // `Serial.print("count = ")` is not read as an assignment to `count`.
+  const strings: string[] = []
+  const plain = (src: string) => stripComments(src)
+    .replace(/"(?:[^"\\\n]|\\.)*"/g, (text) => `"\uE000${strings.push(text) - 1}"`)
+    .replace(/\bfl::/g, '').replace(FLOAT_SUFFIX_RE, '$1')
+  const withStrings = (src: string) => src.replace(/"\uE000(\d+)"/g, (_m, index: string) => strings[Number(index)])
   const known = new Map<string, string>()
   let g = stripDirectives(plain(globalCode), defines, known)
   const globalDefines = defines.length
@@ -977,7 +983,7 @@ export function transpileSections(globalCode: string, code: string): { globalBod
   if (usesColourArithmetic(globalBody, colours, arrays) || usesColourArithmetic(body, colours, arrays)) {
     return { globalBody: '', body: "throw new Error('Arithmetic on a whole CRGB (a + b) is not supported in the preview: use += or the channels')" }
   }
-  return { globalBody, body }
+  return { globalBody: withStrings(globalBody), body: withStrings(body) }
 }
 
 // ── Worker instance pool (one per Code-node instance, keyed by stateKey) ──

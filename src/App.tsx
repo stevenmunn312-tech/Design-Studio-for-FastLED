@@ -20,7 +20,7 @@ import { selectedBoardResolution, selectedPhysicalBoardProfile } from './build/b
 import { usePatternLibrary } from './state/patterns/patternLibrary'
 import { useMusicStore } from './state/player/musicStore'
 import { captureMusicLibrary, isMusicLibraryRestoring, removeUnusedMusicFiles, waitForMusicLibraryRestore } from './state/player/musicLibraryPersistence'
-import { saveAtRiskOnExit, savesSettled, useProjectStore } from './state/projectStore'
+import { holdWorkspaceSaves, saveAtRiskOnExit, savesSettled, useProjectStore } from './state/projectStore'
 import { reopenRememberedScreens } from './state/reopenAfterReload'
 import { readSharedWorkspace, clearShareHash } from './utils/shareGraph'
 import { NewerSaveFormatError } from './state/saveFormat'
@@ -259,6 +259,7 @@ export default function App() {
   // own, so the project that was open keeps its saved workspace.
   useEffect(() => {
     let cancelled = false
+    holdWorkspaceSaves(true)
     const init = async () => {
       // Parts installed from the online library in an earlier session, re-verified
       // before any project loads so a save finds them already registered.
@@ -277,6 +278,7 @@ export default function App() {
         await waitForMusicLibraryRestore()
         if (cancelled) return
         workspaceHydrated.current = true
+        holdWorkspaceSaves(false)
         return
       }
       if (window.location.hash.replace(/^#/, '').startsWith('share=')) {
@@ -321,6 +323,7 @@ export default function App() {
             },
           )
           workspaceHydrated.current = true
+          holdWorkspaceSaves(false)
           useGraphStore.temporal.getState().clear()
           clearShareHash()
           useUiStore.getState().setStatus(
@@ -373,6 +376,7 @@ export default function App() {
       await waitForMusicLibraryRestore()
       if (cancelled) return
       workspaceHydrated.current = true
+      holdWorkspaceSaves(false)
       useGraphStore.temporal.getState().clear()
       // Undo was just cleared, so every track still wanted is named by a
       // project, a recovery snapshot or the open library: the rest can go.
@@ -395,7 +399,10 @@ export default function App() {
     // However start-up ends (a share link, a failure, an early return), the
     // first-visit hold is released, or the screen would stay black.
     void init().finally(() => { if (!cancelled) setFirstVisitUndecided(false) })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      holdWorkspaceSaves(false)
+    }
   }, [])
 
   // Repopulate the Pattern Library from its on-disk folder (via the upload helper),
@@ -788,6 +795,13 @@ export default function App() {
       // With Shift only redo is ours: Ctrl+Shift+C is the browser's.
       if (e.shiftKey && key !== 'z') return
 
+      // Ticks, notes and cable lengths are no undo steps: undoing here would
+      // take back a graph edit that is not on screen.
+      if ((key === 'z' || key === 'y') && useUiStore.getState().workspaceMode === 'build') {
+        e.preventDefault()
+        setStatus('Undo does not cover the Build Diagram. Switch to Graph or Hardware to undo there.', 'info')
+        return
+      }
       if (key === 'z' && !e.shiftKey) {
         e.preventDefault()
         useGraphStore.temporal.getState().undo()
@@ -808,6 +822,8 @@ export default function App() {
         const { projects, currentProjectId } = useProjectStore.getState()
         if (projects.some((project) => project.id === currentProjectId)) {
           useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()), { userSave: true })
+          // Edited behind another tab's save, it went into a copy and said so.
+          if (useProjectStore.getState().currentProjectId !== currentProjectId) return
           const current = projects.find((project) => project.id === currentProjectId)
           setStatus(current ? `Saved project "${current.name}"` : 'Saved project', 'success')
         } else {

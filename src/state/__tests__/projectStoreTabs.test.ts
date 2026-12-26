@@ -20,9 +20,21 @@ function project(id: string, updatedAt: number, ids: string[] = [id]): SavedProj
   return { id, name: id, createdAt: 1, updatedAt, workspace: workspace(ids) }
 }
 
+// Each store listens for other tabs, and one left from an earlier test would
+// answer as if it were such a tab.
+let storageListeners: EventListenerOrEventListenerObject[] = []
+
 async function freshStore() {
+  for (const listener of storageListeners) window.removeEventListener('storage', listener)
   vi.resetModules()
-  return import('../projectStore')
+  const added = vi.spyOn(window, 'addEventListener')
+  try {
+    return await import('../projectStore')
+  } finally {
+    storageListeners = (added.mock.calls as [string, EventListenerOrEventListenerObject][])
+      .flatMap(([type, listener]) => (type === 'storage' ? [listener] : []))
+    added.mockRestore()
+  }
 }
 
 const LIST_KEY = 'design-studio-for-fastled.projects.v1'
@@ -169,5 +181,69 @@ describe('project saves across tabs', () => {
     expect(useUiStore.getState().statusText).toContain('Browser storage is full')
     // The work is still held in memory.
     expect(useProjectStore.getState().projects[0].workspace.nodes.map((entry) => entry.id)).toEqual(['m', 'n'])
+  })
+
+  // Bug hunt 2026-12-27: the list took the other tab's save while the canvas
+  // kept the older graph, and leaving the project wrote that graph over it.
+  describe('when another tab saved the open project', () => {
+    async function changedElsewhere() {
+      const { useProjectStore } = await freshStore()
+      const mine = useProjectStore.getState().createProject('Mine', workspace(['m']))
+      const theirs = { ...mine, updatedAt: mine.updatedAt + 1000, workspace: workspace(['m', 'theirs']) }
+      const written = JSON.stringify({ currentProjectId: mine.id, projects: [theirs], recentProjectIds: [] })
+      window.dispatchEvent(new StorageEvent('storage', { key: LIST_KEY, newValue: written }))
+      return { useProjectStore, id: mine.id }
+    }
+    const nodesOf = (projects: SavedProject[], id: string) =>
+      projects.find((entry) => entry.id === id)?.workspace.nodes.map((entry) => entry.id)
+
+    it.each([undefined, { userSave: true }])('an unedited canvas writes nothing over it (%o)', async (options) => {
+      const { useProjectStore, id } = await changedElsewhere()
+      useProjectStore.getState().saveCurrentWorkspace(workspace(['m']), options)
+      expect(useProjectStore.getState().projects).toHaveLength(1)
+      expect(nodesOf(useProjectStore.getState().projects, id)).toEqual(['m', 'theirs'])
+    })
+
+    it('an edited canvas goes on in a copy, and both are kept', async () => {
+      const { useProjectStore, id } = await changedElsewhere()
+      useProjectStore.getState().saveCurrentWorkspace(workspace(['m', 'mine']))
+      const { projects, currentProjectId } = useProjectStore.getState()
+      expect(nodesOf(projects, id)).toEqual(['m', 'theirs'])
+      expect(currentProjectId).not.toBe(id)
+      expect(nodesOf(projects, currentProjectId)).toEqual(['m', 'mine'])
+      // The next save goes into the same copy.
+      useProjectStore.getState().saveCurrentWorkspace(workspace(['m', 'mine', 'more']))
+      expect(useProjectStore.getState().projects).toHaveLength(2)
+    })
+
+    it('opening the project again shows the other tab\u2019s version, and edits save into it', async () => {
+      const { useProjectStore, id } = await changedElsewhere()
+      useProjectStore.getState().switchProject(id)
+      useProjectStore.getState().saveCurrentWorkspace(workspace(['m', 'theirs', 'more']))
+      expect(useProjectStore.getState().projects).toHaveLength(1)
+    })
+  })
+
+  it('stamps a save after the one before it when the clock has gone back', async () => {
+    const { useProjectStore } = await freshStore()
+    const mine = useProjectStore.getState().createProject('Mine', workspace(['m']))
+    vi.spyOn(Date, 'now').mockReturnValue(mine.updatedAt - 3_600_000)
+    try {
+      useProjectStore.getState().saveCurrentWorkspace(workspace(['m', 'n']))
+      useProjectStore.getState().renameProject(mine.id, 'Yours')
+      expect(useProjectStore.getState().projects[0].updatedAt).toBe(mine.updatedAt + 2)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('writes nothing while startup is still reading the project', async () => {
+    const { useProjectStore, holdWorkspaceSaves } = await freshStore()
+    const mine = useProjectStore.getState().createProject('Mine', workspace(['m']))
+    holdWorkspaceSaves(true)
+    expect(useProjectStore.getState().saveCurrentWorkspace(workspace([]), { userSave: true })).toBe(false)
+    expect(useProjectStore.getState().projects[0]).toEqual(mine)
+    holdWorkspaceSaves(false)
+    expect(useProjectStore.getState().saveCurrentWorkspace(workspace(['m', 'n']))).toBe(true)
   })
 })

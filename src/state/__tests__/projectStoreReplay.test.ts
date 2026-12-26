@@ -318,4 +318,14 @@ describe('project pending-save replay', () => {
     await store.getState().refreshFromDisk()
     expect(store.getState().projects.find((entry) => entry.id === 'B')?.updatedAt).toBe(300)
   })
+
+  it('does not name a save that never landed as the base of the next one', async () => {
+    const { backend, store } = await openWithTwo()
+    vi.mocked(backend.saveProjectToDisk).mockResolvedValue(false)
+    store.getState().saveCurrentWorkspace(project(2, 1).workspace)
+    await new Promise((resolve) => setTimeout(resolve, 2))
+    vi.mocked(backend.saveProjectToDisk).mockClear()
+    store.getState().saveCurrentWorkspace(project(3, 1).workspace)
+    expect(vi.mocked(backend.saveProjectToDisk).mock.calls[0][1]?.baseUpdatedAt).toBe(100)
+  })
 })

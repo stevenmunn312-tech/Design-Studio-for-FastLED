@@ -11,6 +11,7 @@ import type { GraphContent, StudioNode, StudioEdge } from '../graphStore'
 import { remapGroupRefs, uniqueGroupId } from '../graphGroups'
 import type { GroupRegistry } from '../graphEvaluator'
 import { listPatterns, savePatternToDisk, deletePatternFromDisk } from '../../utils/backendClient'
+import { buildToolsOfflineHint } from '../../utils/buildTools'
 import { patternFormTags, type PatternFormTag } from './patternTags'
 import { isContentKnown } from './patternTrust'
 import { NODE_LIBRARY } from '../nodeLibrary'
@@ -184,11 +185,17 @@ function load(): SavedPattern[] {
   }
 }
 
+/** Whether this browser's storage took the last write of the library. */
+let browserHoldsLibrary = true
+
 function persist(patterns: SavedPattern[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(patterns.filter((pattern) => !pattern.bundled)))
+    browserHoldsLibrary = true
   } catch {
-    // Quota exceeded or private-mode storage disabled — keep the in-memory copy.
+    // Quota exceeded or private-mode storage disabled — keep the in-memory
+    // copy. `queuePatternUpsert` says so if the helper cannot keep it either.
+    browserHoldsLibrary = false
   }
 }
 
@@ -293,6 +300,8 @@ export const usePatternLibrary = create<LibraryState>((set, get) => ({
       const sameName = options?.replaceByName
         ? s.patterns.filter((pattern) => !pattern.bundled && normalizedPatternName(pattern.name) === normalizedPatternName(p.name))
         : []
+      // Only the newest of that name is replaced. Another pattern can share the
+      // name, from an import or a rename, and nobody asked about that one.
       const retained = sameName[sameName.length - 1]
       const item: SavedPattern = {
         ...p,
@@ -305,19 +314,13 @@ export const usePatternLibrary = create<LibraryState>((set, get) => ({
         categoryId: p.categoryId ?? retained?.categoryId,
       }
       const basePatterns = options?.replaceByName
-        ? s.patterns.filter((pattern) => !sameName.some((match) => match.id === pattern.id))
+        ? s.patterns.filter((pattern) => pattern.id !== retained?.id)
         : s.patterns
       const { patterns, removedIds, keptIds } = dedupePatterns([...basePatterns, item])
-      const deletedIds = new Set([
-        ...removedIds,
-        ...sameName
-          .filter((pattern) => pattern.id !== item.id)
-          .map((pattern) => pattern.id),
-      ])
       persist(patterns)
       queuePatternUpsert(item)
       if (DISK_SYNC) {
-        for (const id of deletedIds) {
+        for (const id of new Set(removedIds)) {
           if (!keptIds.has(id)) void queuePatternDelete(id)
         }
       }
@@ -647,6 +650,12 @@ function queuePatternUpsert(pattern: SavedPattern) {
   markPendingUpsert(pattern.id)
   void savePatternToDisk(pattern).then((saved) => {
     if (saved) clearPendingUpsert(pattern.id)
+    else if (!browserHoldsLibrary) {
+      useUiStore.getState().setStatus(
+        `“${pattern.name}” is not saved: this browser’s storage is full and the build tools, which also keep your patterns, are not running. Keep this tab open. ${buildToolsOfflineHint()}`,
+        'error',
+      )
+    }
   })
 }
 

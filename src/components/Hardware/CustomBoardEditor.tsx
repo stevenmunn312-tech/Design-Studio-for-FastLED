@@ -96,14 +96,23 @@ export default function CustomBoardEditor({ boardNodeId, saved, onClose }: Props
   const titleId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const savedDefinition = savedDraft(saved)
-  const [draft, setDraft] = useState<CustomBoardDefinition>(
+  const [opened] = useState<CustomBoardDefinition>(
     () => savedDefinition ?? createCustomBoardDraft(CUSTOM_BOARD_TEMPLATES[0].referenceProfileId),
   )
+  const [draft, setDraft] = useState(opened)
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [pendingCopy, setPendingCopy] = useState<Pick<CustomBoardDefinition, 'leftPins' | 'rightPins'> | null>(null)
   const [applyIssues, setApplyIssues] = useState<CustomBoardIssue[]>([])
 
+  // A pin table is long to type, so Escape asks before it throws one away. The
+  // question is inline: the board menu closes on a pointer outside its own DOM,
+  // which a dialog of the app's would be.
+  const edited = draft !== opened && JSON.stringify(draft) !== JSON.stringify(opened)
   // Opened from the board menu, so it answers Escape before the menu does.
-  const dialogRef = useModalFocus<HTMLElement>(onClose)
+  const dialogRef = useModalFocus<HTMLElement>(() => {
+    if (edited && !confirmingDiscard) setConfirmingDiscard(true)
+    else onClose()
+  })
   useModalInitialFocus(nameRef)
 
   const reference = boardProfileById(draft.referenceProfileId)
@@ -157,6 +166,7 @@ export default function CustomBoardEditor({ boardNodeId, saved, onClose }: Props
 
   const update = (patch: Partial<CustomBoardDefinition>) => {
     setApplyIssues([])
+    setConfirmingDiscard(false)
     setDraft((previous) => ({ ...previous, ...patch }))
   }
   const updateSide = (side: Side, next: CustomBoardSlot[]) => update({ [side]: next })
@@ -204,7 +214,7 @@ export default function CustomBoardEditor({ boardNodeId, saved, onClose }: Props
   // any pointer outside its own DOM, which a portal would be.
   return (
     <div className={styles.backdrop} onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose()
+      if (event.target === event.currentTarget && !edited) onClose()
     }}>
       <section ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className={styles.header}>
@@ -451,6 +461,16 @@ export default function CustomBoardEditor({ boardNodeId, saved, onClose }: Props
             </section>
           </aside>
         </div>
+
+        {confirmingDiscard && (
+          <div role="alert">
+            <p className={styles.warning}>This board has changes that are not applied. Close and lose them?</p>
+            <div className={styles.actions}>
+              <button type="button" className={styles.secondary} onClick={onClose}>Discard changes</button>
+              <button type="button" className={styles.primary} onClick={() => setConfirmingDiscard(false)}>Keep editing</button>
+            </div>
+          </div>
+        )}
 
         <footer className={styles.footer}>
           <div className={styles.actions}>

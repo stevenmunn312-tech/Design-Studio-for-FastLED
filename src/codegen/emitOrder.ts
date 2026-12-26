@@ -48,7 +48,7 @@ export function topoSort(nodes: StudioNode[], edges: StudioEdge[]): StudioNode[]
  */
 export function orderingEdges(nodes: StudioNode[], edges: StudioEdge[]): StudioEdge[] {
   const nodeMap = new Map(nodes.map((n) => [n.id, n]))
-  return edges
+  return statusPanelsBeforeTheirOutputs(nodeMap, edges
     .filter((edge) => (
       nodeMap.get(edge.target)?.data.nodeType !== 'TransportDisplay'
         || !parseDisplayWidgetPortId(String(edge.targetHandle ?? ''))
@@ -70,7 +70,42 @@ export function orderingEdges(nodes: StudioNode[], edges: StudioEdge[]): StudioE
       if (source?.data.nodeType !== 'TouchInput') return edge
       const panelId = String((source.data.properties as Record<string, unknown>).panelId ?? '')
       return nodeMap.has(panelId) ? { ...edge, source: panelId } : edge
-    })
+    }))
+}
+
+/** Whether a wire leaves a custom screen's widget, which is sampled before evaluation. */
+const leavesWidget = (nodeMap: Map<string, StudioNode>, edge: StudioEdge) =>
+  nodeMap.get(edge.source)?.data.nodeType === 'TransportDisplay'
+    && parseDisplayWidgetPortId(String(edge.sourceHandle ?? '')) !== null
+
+/**
+ * A touch panel can show an LED output's status and control that same output,
+ * which is what the LED Performance screen wires up. That is no loop: the
+ * controls are latched in globals, so the panel reads those, and what the panel
+ * needs declared before it is only what feeds the output's Enabled and
+ * Brightness. The panel then comes before the output it controls.
+ */
+function statusPanelsBeforeTheirOutputs(nodeMap: Map<string, StudioNode>, edges: StudioEdge[]): StudioEdge[] {
+  const isStatusWire = (edge: StudioEdge) => edge.targetHandle === 'display'
+    && nodeMap.get(edge.target)?.data.nodeType === 'TransportDisplay'
+    && nodeMap.get(edge.source)?.data.nodeType === 'MatrixOutput'
+  if (!edges.some(isStatusWire)) return edges
+  const readers = new Map<string, string[]>()
+  for (const edge of edges) {
+    if (isStatusWire(edge) || leavesWidget(nodeMap, edge)) continue
+    readers.set(edge.source, [...(readers.get(edge.source) ?? []), edge.target])
+  }
+  const reaches = (from: string, to: string) => {
+    const seen = new Set([from])
+    for (const id of seen) for (const next of readers.get(id) ?? []) seen.add(next)
+    return seen.has(to)
+  }
+  return edges.flatMap((edge) => {
+    if (!isStatusWire(edge) || !reaches(edge.target, edge.source)) return [edge]
+    return edges
+      .filter((wire) => wire.target === edge.source && (wire.targetHandle === 'enabled' || wire.targetHandle === 'brightness'))
+      .map((wire) => ({ ...wire, id: `${wire.id}-${edge.id}`, target: edge.target, targetHandle: 'display' }))
+  })
 }
 
 /**
@@ -82,8 +117,7 @@ export function findSignalLoops(nodes: StudioNode[], edges: StudioEdge[]): Studi
   const nodeMap = new Map(nodes.map((n) => [n.id, n]))
   const parents = new Map<string, string[]>()
   for (const edge of orderingEdges(nodes, edges)) {
-    if (nodeMap.get(edge.source)?.data.nodeType === 'TransportDisplay'
-      && parseDisplayWidgetPortId(String(edge.sourceHandle ?? ''))) continue
+    if (leavesWidget(nodeMap, edge)) continue
     if (!nodeMap.has(edge.source) || !nodeMap.has(edge.target)) continue
     parents.set(edge.target, [...(parents.get(edge.target) ?? []), edge.source])
   }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROOT_GRAPH_ID, restoreWorkspaceSnapshot, useGraphStore, type StudioNode } from '../graphStore'
+import { rootGraphEdges, rootGraphNodes, withRootContent } from '../rootGraphScope'
 import { NODE_LIBRARY } from '../nodeLibrary'
 import { clearPatternContentTrustForTests, isContentKnown } from '../patterns/patternTrust'
 import { createDisplayDocument } from '../displays/displayEditor'
@@ -61,6 +62,31 @@ describe('workspace history boundaries', () => {
     await Promise.resolve()
     useGraphStore.temporal.getState().undo()
     expect(useGraphStore.getState().nodes.find((entry) => entry.id === 'root')?.data.properties.r).toBeUndefined()
+  })
+
+  // One undo after a visit to a group took back the bench part and the deck
+  // changes made in there, along with the main graph's own last edit.
+  it('keeps bench and deck changes made inside a group when the main graph is undone', async () => {
+    useGraphStore.getState().loadGraph([node('root'), node('group', 'Group', { groupId: 'g' })], [], {
+      graphs: { [ROOT_GRAPH_ID]: { id: ROOT_GRAPH_ID, name: 'Main' }, g: { id: 'g', name: 'Group' } },
+      graphData: { g: { nodes: [node('inner', 'SolidColor', { r: 0 })], edges: [] } },
+    })
+    useGraphStore.getState().updateNodeProperty('root', 'r', 10)
+    useGraphStore.getState().enterGraph('g')
+    await Promise.resolve()
+    useGraphStore.setState((s) => ({
+      ...withRootContent(s, { nodes: [...rootGraphNodes(s), node('pot', 'PotInput')], edges: rootGraphEdges(s) }),
+      performanceDeck: { ...s.performanceDeck },
+    }))
+    const deck = useGraphStore.getState().performanceDeck
+    vi.advanceTimersByTime(500)
+    useGraphStore.getState().enterGraph(ROOT_GRAPH_ID)
+    await Promise.resolve()
+    useGraphStore.temporal.getState().undo()
+    const { nodes, performanceDeck } = useGraphStore.getState()
+    expect(nodes.find((entry) => entry.id === 'root')?.data.properties.r).toBeUndefined()
+    expect(nodes.some((entry) => entry.id === 'pot')).toBe(true)
+    expect(performanceDeck).toBe(deck)
   })
 
   it('does not trust or remember foreign code restored by undo', () => {

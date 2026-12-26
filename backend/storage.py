@@ -446,12 +446,53 @@ def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> None:
             continue
 
 
-def _remove_project_files_for_id(project_id: str, keep: Path | None = None) -> None:
+def _project_file_named_by_helper(path: Path, project_id: str) -> bool:
+    """Whether the file has the name a save gives it: its project's own name,
+    with the id added when that name was taken (`_unique_project_path`)."""
+    try:
+        name = json.loads(path.read_bytes()).get("name")
+    except Exception:
+        return False
+    base = _sanitize_filename(str(name or ""))
+    return path.name.lower() in {f"{base}{_PROJECT_FILE_SUFFIX}".lower(),
+                                 f"{base}-{project_id}{_PROJECT_FILE_SUFFIX}".lower()}
+
+
+def _remove_renamed_project_file(project_id: str, keep: Path) -> None:
+    """Delete the file the project had before the save that wrote `keep`.
+
+    Only that one: the bytes this helper last wrote, under the name it gave
+    them. Any other file of the same project is a copy someone made by hand,
+    such as a backup, and stays. The listing shows the newest of them."""
+    last_written = _projects_written_here().get(project_id)
     for f, header in _project_headers():
-        if header.project_id != project_id or _is_kept_file(f, keep):
+        if (header.project_id != project_id or _is_kept_file(f, keep) or header.digest != last_written
+                or not _project_file_named_by_helper(f, project_id)):
             continue
         try:
             f.unlink(missing_ok=True)
+        except OSError:
+            continue
+        _project_index.pop(f, None)
+
+
+def _remove_project_files_for_id(project_id: str) -> None:
+    """Take a deleted project out of the folder. A copy made by hand is set
+    aside as `.bak` rather than deleted: listed, it would bring the project
+    back, and this helper did not name it."""
+    for f, header in _project_headers():
+        if header.project_id != project_id:
+            continue
+        try:
+            if _project_file_named_by_helper(f, project_id):
+                f.unlink(missing_ok=True)
+            else:
+                backup = f.with_name(f"{f.name}.bak")
+                number = 2
+                while backup.exists():
+                    backup = f.with_name(f"{f.name}.{number}.bak")
+                    number += 1
+                f.rename(backup)
         except OSError:
             continue
         _project_index.pop(f, None)
@@ -1069,7 +1110,7 @@ def save_project(project: dict = Body(...)):
             return JSONResponse({"ok": False, "error": "invalid project name"}, status_code=400)
         try:
             _write_json_atomically(path, project)
-            _remove_project_files_for_id(pid, keep=path)
+            _remove_renamed_project_file(pid, keep=path)
             _record_project_written(pid, path)
         except Exception as e:
             return JSONResponse({"ok": False, "error": str(e)}, status_code=500)

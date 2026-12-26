@@ -94,7 +94,9 @@ interface ProjectState {
   switchProject: (id: string) => SavedProject | null
   /** `userSave` is the person saving (Save, Save and continue), which keeps a
    *  draft; autosave and the save before a switch leave it a draft. */
-  saveCurrentWorkspace: (workspace: PersistedWorkspace, options?: { userSave?: boolean }) => void
+  /** Save the canvas into the open project. False when nothing could be saved
+   *  yet, because startup is still reading that project. */
+  saveCurrentWorkspace: (workspace: PersistedWorkspace, options?: { userSave?: boolean }) => boolean
   /** Record the board and port one Board node (`boardId`) uploads to. The
    *  primary's is keyed by `PRIMARY_UPLOAD_TARGET_KEY` whatever its node id. */
   setProjectUploadTarget: (boardId: string, uploadTarget: ProjectUploadTarget, id?: string) => void
@@ -267,6 +269,35 @@ const sentByThisTab = new Map<string, number>()
  */
 const forkedOnDisk = new Set<string>()
 
+/**
+ * The open project as this canvas holds it, kept once another tab's save of it
+ * takes its place in the list. The list then shows that tab's work and the
+ * canvas does not, so a save compares the canvas with this, and an edit here
+ * goes into a copy instead of over the other tab's save.
+ */
+let canvasBehind: { projectId: string; workspace: PersistedWorkspace } | null = null
+
+/** What the canvas would hold if nothing had been edited since its last save. */
+function canvasBaseline(open: SavedProject): PersistedWorkspace {
+  return canvasBehind?.projectId === open.id ? canvasBehind.workspace : open.workspace
+}
+
+/**
+ * True while startup is still reading the saved project. The graph store then
+ * holds its empty default, and saving that would replace the real project.
+ */
+let workspaceSavesHeld = false
+
+export function holdWorkspaceSaves(held: boolean): void {
+  workspaceSavesHeld = held
+}
+
+/** The time to stamp on a save: never before the save it follows, whatever the
+ *  PC's clock did since. The helper and the next load both keep the newest. */
+function nextSaveTime(previous: SavedProject): number {
+  return Math.max(Date.now(), previous.updatedAt + 1)
+}
+
 /** The disk version a save descends from, or undefined when unknown. */
 function saveBase(project: SavedProject): number | undefined {
   if (forkedOnDisk.has(project.id)) return project.diskBase
@@ -294,6 +325,9 @@ function queueProjectUpsert(project: SavedProject) {
   }).then((saved) => {
     helperHoldsProjects = saved
     if (!saved) {
+      // It never landed, so later saves do not descend from it: named as their
+      // base, it would let them over a save made elsewhere in the meantime.
+      if (sentByThisTab.get(project.id) === project.updatedAt) sentByThisTab.delete(project.id)
       if (project.id === useProjectStore.getState().currentProjectId) warnIfSavedNowhere()
       return
     }
@@ -370,7 +404,7 @@ export function openProjectHasUnsavedWork(workspace: PersistedWorkspace): boolea
   const open = projects.find((project) => project.id === currentProjectId)
   if (!open) return false
   if (open.draft) return true
-  return (JSON.stringify(ownedWorkspace(workspace)) ?? 'null') !== workspaceJson(open.workspace)
+  return (JSON.stringify(ownedWorkspace(workspace)) ?? 'null') !== workspaceJson(canvasBaseline(open))
 }
 
 export function uniqueProjectName(existing: SavedProject[], preferred: string): string {
@@ -1053,15 +1087,23 @@ function adoptOtherTabProjects(theirs: SavedProject[]) {
   const currentProjectId = projects.some((project) => project.id === state.currentProjectId)
     ? state.currentProjectId
     : (projects[0]?.id ?? '')
+  const open = state.projects.find((project) => project.id === state.currentProjectId)
+  const theirOpen = projects.find((project) => project.id === state.currentProjectId)
+  if (currentChangedElsewhere && open && theirOpen) {
+    const workspace = canvasBaseline(open)
+    // A rename or a new upload target changes nothing the canvas shows.
+    canvasBehind = workspaceJson(workspace) === workspaceJson(theirOpen.workspace)
+      ? null
+      : { projectId: open.id, workspace }
+  }
   const next = buildState(projects, currentProjectId, state.recentProjectIds)
   useProjectStore.setState(next)
   // Only when this tab holds something newer, so two tabs settle rather than
   // answering each other's writes for ever.
   if (differsFromTheirs) persist(next)
-  if (currentChangedElsewhere) {
-    const name = projects.find((project) => project.id === currentProjectId)?.name ?? 'This project'
+  if (currentChangedElsewhere && canvasBehind) {
     useUiStore.getState().setStatus(
-      `"${name}" was changed in another tab. Reload this tab to see those changes; editing here replaces them.`,
+      `"${theirOpen?.name}" was changed in another tab. Reload this tab to see those changes. Changes made here are kept as a copy.`,
       'info',
     )
   }
@@ -1146,7 +1188,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const state = get()
     const projects = state.projects.map((project) => {
       if (project.id !== id) return project
-      const renamed: SavedProject = { ...project, name: nextName, updatedAt: Date.now() }
+      const renamed: SavedProject = { ...project, name: nextName, updatedAt: nextSaveTime(project) }
       if (options?.draft === true) renamed.draft = true
       else if (options?.draft === false) delete renamed.draft
       return renamed
@@ -1183,6 +1225,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const state = get()
     const project = state.projects.find((entry) => entry.id === id) ?? null
     if (!project) return null
+    // The caller loads what the list holds, so the canvas is no longer behind.
+    canvasBehind = null
     const validIds = new Set(state.projects.map((entry) => entry.id))
     const recentProjectIds = state.currentProjectId && state.currentProjectId !== id
       ? rememberRecentProject(state.recentProjectIds, state.currentProjectId, validIds, id)
@@ -1194,21 +1238,44 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   saveCurrentWorkspace: (workspace, options) => {
+    if (workspaceSavesHeld) {
+      if (options?.userSave) useUiStore.getState().setStatus('Still loading the saved workspace — nothing saved yet', 'info')
+      return false
+    }
     const state = get()
-    const now = Date.now()
-    const snapshot = ownedWorkspace(workspace)
+    let snapshot = ownedWorkspace(workspace)
     const open = state.projects.find((project) => project.id === state.currentProjectId)
+    if (open && canvasBehind?.projectId === open.id) {
+      if ((JSON.stringify(snapshot) ?? 'null') !== workspaceJson(canvasBehind.workspace)) {
+        // Both are someone's work: the other tab's save keeps the project, and
+        // this canvas goes on in a copy of its own.
+        const copy = makeProject(uniqueProjectName(state.projects, `${open.name} (other tab)`), snapshot, {
+          uploadTargets: open.uploadTargets,
+        })
+        canvasBehind = null
+        get().upsertProject(copy)
+        useUiStore.getState().setStatus(
+          `"${open.name}" was changed in another tab, so the changes made here were saved as "${copy.name}".`,
+          'info',
+        )
+        return true
+      }
+      // Nothing edited here. Only a draft has anything left to save: that it
+      // is kept, with the other tab's work in it.
+      if (!options?.userSave || !open.draft) return true
+      snapshot = open.workspace
+    }
     if (open && !options?.userSave) {
       // An autosave or tab-hide flush of an unchanged graph writes nothing: a
       // rewrite would bump `updatedAt` and win over another tab's newer save.
       // A save the person asked for always writes (and retries the disk).
       const json = JSON.stringify(snapshot) ?? 'null'
       workspaceJsonCache.set(snapshot, json)
-      if (json === workspaceJson(open.workspace)) return
+      if (json === workspaceJson(open.workspace)) return true
     }
     const projects = state.projects.map((project) => {
       if (project.id !== state.currentProjectId) return project
-      const saved: SavedProject = { ...project, workspace: snapshot, updatedAt: now }
+      const saved: SavedProject = { ...project, workspace: snapshot, updatedAt: nextSaveTime(project) }
       if (options?.userSave) delete saved.draft
       return saved
     })
@@ -1217,6 +1284,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({ projects: next.projects })
     const current = next.projects.find((project) => project.id === next.currentProjectId)
     if (current) queueProjectUpsert(current)
+    return true
   },
 
   setProjectUploadTarget: (boardId, uploadTarget, id) => {
@@ -1234,13 +1302,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const uploadTargets = normalizeProjectUploadTargets({
       uploadTargets: { ...current.uploadTargets, [boardId]: normalized },
     })
-    const now = Date.now()
     const projects = state.projects.map((project) =>
       project.id === projectId
         ? {
             ...project,
             uploadTargets: uploadTargets.uploadTargets,
-            updatedAt: now,
+            updatedAt: nextSaveTime(project),
           }
         : project)
     const next = buildState(sortProjects(projects), state.currentProjectId, state.recentProjectIds)
