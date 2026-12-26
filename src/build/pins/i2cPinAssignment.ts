@@ -73,6 +73,25 @@ function assignFixedSpiPins(
   return { ok: true, pins: Object.fromEntries(wanted.map((line) => [line.key, line.pin])) }
 }
 
+/**
+ * The pins a board suggests for a part, or free ones when another part already
+ * holds one of them. Only an ESP32 can route these lines to other pins; on any
+ * other chip the suggestion stands and Checks names the conflict.
+ */
+export function suggestedPinsOrFree(
+  profile: PhysicalBoardProfile | undefined,
+  fqbn: string,
+  nodes: StudioNode[],
+  suggested: Record<string, number>,
+  requests: readonly PartPinRequest[],
+): PartPinAssignment {
+  const taken = new Set(collectPinUses(nodes, fqbn).map((use) => use.pin))
+  const clash = Object.values(suggested).some((pin) => taken.has(pin))
+  return clash && fqbn.startsWith('esp32:')
+    ? assignPartPins(profile, fqbn, nodes, requests)
+    : { ok: true, pins: suggested }
+}
+
 /** Shared assignment for shelf availability and creation of inputs and fixtures. */
 export function assignHardwarePartPins(
   profile: PhysicalBoardProfile | undefined,

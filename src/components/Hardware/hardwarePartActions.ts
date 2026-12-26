@@ -3,8 +3,8 @@
 // connects and the status line it reports.
 import { NODE_LIBRARY } from '../../state/nodeLibrary'
 import { resolveDefaultProperties } from '../../state/nodeDefaults'
-import { assignHardwarePartPins } from '../../build/pins/i2cPinAssignment'
-import { withAssignedPins } from '../../build/pins/pinRetarget'
+import { assignHardwarePartPins, suggestedPinsOrFree } from '../../build/pins/i2cPinAssignment'
+import { RELOCATABLE_PIN_REQUESTS, withAssignedPins } from '../../build/pins/pinRetarget'
 import { micModuleFor } from '../../state/peripherals/micModules'
 import { micSupportedForBoard, micUnsupportedMessage } from '../../build/pins/micPinDefaults'
 import {
@@ -92,6 +92,23 @@ export interface InputPartActionInputs {
 export function inputPartActions({
   addNode, nodes, viewCenter, setStatus, selectedFqbn, inputParts, boardProfile, hasPartOfType,
 }: InputPartActionInputs) {
+  /**
+   * A microphone starts on the pins its board suggests, already in the node's
+   * defaults, and asks for others only when a part on the bench holds one.
+   */
+  const assignInputPins = (entry: InputPartEntry) => {
+    if (entry.nodeType !== MIC_NODE_TYPE) {
+      return assignHardwarePartPins(boardProfile, selectedFqbn, nodes, entry.pinRequests, entry.nodeType, entry.properties ?? {})
+    }
+    const defaults = resolveDefaultProperties(
+      MIC_NODE_TYPE, NODE_LIBRARY.find((candidate) => candidate.type === MIC_NODE_TYPE)?.defaultProperties, boardProfile,
+    )
+    const requests = RELOCATABLE_PIN_REQUESTS[MIC_NODE_TYPE]
+    const suggested = Object.fromEntries(requests.map(({ key }) => [key, Number(defaults[key])]))
+    const assigned = suggestedPinsOrFree(boardProfile, selectedFqbn, nodes, suggested, requests)
+    return assigned.ok && assigned.pins === suggested ? { ok: true as const, pins: {} } : assigned
+  }
+
   /*
    * Why an entry cannot be used right now, or null when it can. Drives both the
    * disabled state and the line under it, so the menu explains itself rather
@@ -109,7 +126,7 @@ export function inputPartActions({
       && !micSupportedForBoard(selectedFqbn, entry.properties?.partId)) {
       return micUnsupportedMessage(entry.properties?.partId)
     }
-    const assigned = assignHardwarePartPins(boardProfile, selectedFqbn, nodes, entry.pinRequests, entry.nodeType, entry.properties ?? {})
+    const assigned = assignInputPins(entry)
     return assigned.ok ? null : assigned.reason
   }
 
@@ -121,9 +138,7 @@ export function inputPartActions({
   const addInputPart = (entry: InputPartEntry) => {
     const definition = NODE_LIBRARY.find((candidate) => candidate.type === entry.nodeType)
     if (!definition || inputPartBlocker(entry)) return
-    const assigned = assignHardwarePartPins(
-      boardProfile, selectedFqbn, nodes, entry.pinRequests, entry.nodeType, entry.properties ?? {},
-    )
+    const assigned = assignInputPins(entry)
     if (!assigned.ok) return
     const assignedPins = assigned.pins
     // A Button Bank's pins live in its rows, so its first row takes a pin of
@@ -364,20 +379,30 @@ export function benchPartActions({
       setStatus(requested.reason, 'error')
       return
     }
-    const profilePins = sdSpiPins
-      ? {
-          sdCsPin: sdSpiPins.cs,
-          sdSckPin: sdSpiPins.sck,
-          sdMisoPin: sdSpiPins.miso,
-          sdMosiPin: sdSpiPins.mosi,
-        }
-      // A profile's curated pinout for the part wins; the allocator answers
-      // for boards that name none (an S3 has no GPIO 22-25 to fall back on).
+    const cardPins = sdSpiPins && {
+      sdCsPin: sdSpiPins.cs,
+      sdSckPin: sdSpiPins.sck,
+      sdMisoPin: sdSpiPins.miso,
+      sdMosiPin: sdSpiPins.mosi,
+    }
+    // A card on a shared bus or in the board's own slot has no other pins to
+    // take. A profile's curated amplifier pinout wins while it is free; the
+    // allocator answers for boards that name none (an S3 has no GPIO 22-25 to
+    // fall back on).
+    const placed = cardPins
+      ? spiBus || (boardProfile && integratedSdSlotForBoard(boardProfile.id))
+        ? { ok: true as const, pins: cardPins }
+        : suggestedPinsOrFree(boardProfile, selectedFqbn, nodes, cardPins, RELOCATABLE_PIN_REQUESTS.SDCard)
       : entry.profilePins && amp
-        ? Object.fromEntries(
+        ? suggestedPinsOrFree(boardProfile, selectedFqbn, nodes, Object.fromEntries(
           Object.entries(entry.profilePins).map(([key, field]) => [key, amp[field]]),
-        )
-        : requested.pins
+        ), RELOCATABLE_PIN_REQUESTS.Amplifier)
+        : requested
+    if (!placed.ok) {
+      setStatus(placed.reason, 'error')
+      return
+    }
+    const profilePins = placed.pins
     // A fixture that carries signal has a graph half to show; one that does not
     // stays hidden, which is the whole distinction the two sets encode.
     const onCanvas = isHardwareManagedSignalNodeType(entry.nodeType)

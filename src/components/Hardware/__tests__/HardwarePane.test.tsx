@@ -312,6 +312,35 @@ describe('HardwarePane', () => {
   })
 
   /*
+   * These three start on pins the board suggests for them. Adding one after a
+   * part that already held such a pin used to put both on it.
+   */
+  it.each([
+    ['microphone', 'Audio', 'INMP441 microphone', 'MicInput', ['i2sWs', 'i2sSck', 'i2sSd']],
+    ['amplifier', 'Audio', 'MAX98357A', 'Amplifier', ['i2sBclk', 'i2sLrc', 'i2sDout']],
+    ['card reader', 'Storage', 'microSD module (5 V)', 'SDCard', ['sdCsPin', 'sdSckPin', 'sdMisoPin', 'sdMosiPin']],
+  ] as const)('moves a new %s off a pin another part holds', (_name, category, label, type, keys) => {
+    const pinsOf = () => {
+      const added = useGraphStore.getState().nodes.find((entry) => entry.data.nodeType === type)!
+      return keys.map((key) => (added.data.properties as Record<string, unknown>)[key])
+    }
+    useUploadStore.setState({ selectedFqbn: 'esp32:esp32:esp32' })
+    const board = node('Board', ROOT_BOARD_NODE_ID, { profileId: 'esp32-generic-devkit-38pin' })
+    useGraphStore.setState({ nodes: [board as never] })
+    const first = render(<HardwarePane />)
+    addPart(category, label)
+    const suggested = pinsOf()
+    first.unmount()
+
+    useGraphStore.setState({ nodes: [board as never, node('PotInput', 'knob', { pin: suggested[0] }) as never] })
+    render(<HardwarePane />)
+    addPart(category, label)
+    const moved = pinsOf()
+    expect(moved).not.toContain(suggested[0])
+    expect(new Set(moved).size).toBe(keys.length)
+  })
+
+  /*
    * A card reader is there to play music from, so the first one brings an
    * Audio node set to the decoder, by the microphone's rule: never a second,
    * and never a change to the one the user already has.

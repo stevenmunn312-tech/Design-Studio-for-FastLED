@@ -563,6 +563,19 @@ export const PART_PIN_PLANS: Record<string, PartPinPlan> = {
   },
 }
 
+/**
+ * Parts whose board-suggested pins are a convenience, not a fixed function: an
+ * ESP32 routes I2S and SPI to any pad. When another part holds one of the
+ * suggested pins, these are what to ask the board for instead.
+ */
+export const RELOCATABLE_PIN_REQUESTS: Readonly<Record<string, readonly PartPinRequest[]>> = {
+  MicInput: [{ key: 'i2sWs' }, { key: 'i2sSck' }, { key: 'i2sSd', capability: 'digitalInput' }],
+  Amplifier: [{ key: 'i2sBclk' }, { key: 'i2sLrc' }, { key: 'i2sDout' }],
+  SDCard: [
+    { key: 'sdCsPin' }, { key: 'sdSckPin' }, { key: 'sdMisoPin', capability: 'digitalInput' }, { key: 'sdMosiPin' },
+  ],
+}
+
 function sdPinProperties(pins: SdSpiPins): Record<string, number> {
   return {
     sdCsPin: pins.cs,
@@ -988,9 +1001,24 @@ function retargetPartPins(
       && isPinAppOwned(node.data.nodeType, properties, key, boardKey, leaving))
     if (movable.length === 0 && Object.keys(mine).length === 0) continue
 
-    const fixed: Record<string, number> | null = movable.length === 0
-      ? {}
-      : pinsOnSharedBus(node) ?? fixedPinsFor(plan, profile, properties, fqbn)
+    const onBus = movable.length === 0 ? {} : pinsOnSharedBus(node)
+    let fixed: Record<string, number> | null = onBus ?? fixedPinsFor(plan, profile, properties, fqbn)
+    const relocatable = !onBus && fixed && fqbn.startsWith('esp32:') ? RELOCATABLE_PIN_REQUESTS[node.data.nodeType] : undefined
+    if (relocatable && fixed) {
+      const free = (pins: Record<string, number>) => movable.every((key) => !claimed.has(pins[key]))
+      // Pins this part was moved to on this board, now or on an earlier visit,
+      // so a reload does not send it back to the suggested ones.
+      const before = arriving ? history[boardKey] : stamped === boardKey ? properties as Record<string, number> : undefined
+      const held = before && Object.fromEntries(movable.map((key) => [key, Number(before[key])]))
+      if (held && Object.values(held).every(Number.isFinite) && boardOffersPins(profile, held) && free(held)) {
+        fixed = held
+      } else if (!free(fixed)) {
+        const moved = assignPartPins(
+          profile, fqbn, claimedAsNodes(claimed), relocatable.filter((request) => movable.includes(request.key)),
+        )
+        if (moved.ok) fixed = moved.pins
+      }
+    }
     // The keys the board's fixed answer leaves open: all of them with no
     // answer, none for a part whose answer covers every pin, and the rest of a
     // part that fixes only some (a protected switch's I2C pair, beside its EN,

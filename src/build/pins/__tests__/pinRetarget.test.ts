@@ -633,3 +633,30 @@ describe('retargetHardwarePins', () => {
     expect(retargetHardwarePins(nodes, profile([21]), ESP32_S3).moved).toBe(0)
   })
 })
+
+describe('parts whose suggested pins another part holds', () => {
+  const C3 = 'esp32:esp32:esp32c3'
+  const c3 = boardProfileById('esp32-c3-super-mini')
+  const pinsOf = (nodes: StudioNode[]) => nodes.flatMap((node) => {
+    const p = node.data.properties as Record<string, number>
+    return node.data.nodeType === 'MicInput' ? [p.i2sWs, p.i2sSck, p.i2sSd]
+      : node.data.nodeType === 'SDCard' ? [p.sdCsPin, p.sdSckPin, p.sdMisoPin, p.sdMosiPin] : []
+  })
+  const bench = () => [
+    part('mic', 'MicInput', withAssignedPins({}, { i2sWs: 39, i2sSck: 40, i2sSd: 41 }, 's3')),
+    part('sd', 'SDCard', withAssignedPins({}, { sdCsPin: 10, sdSckPin: 12, sdMisoPin: 13, sdMosiPin: 11 }, 's3')),
+  ]
+
+  it('gives a microphone and a card reader separate pins on an ESP32-C3, whose suggestions overlap', () => {
+    expect(c3).toBeDefined()
+    const { nodes } = retargetHardwarePins(bench(), c3, C3, 's3')
+    expect(new Set(pinsOf(nodes)).size).toBe(7)
+  })
+
+  it('leaves the moved pins alone when the project loads again', () => {
+    const first = retargetHardwarePins(bench(), c3, C3, 's3').nodes
+    const again = retargetHardwarePins([...first].reverse(), c3, C3, c3!.id)
+    expect(again.moved).toBe(0)
+    expect(pinsOf([...again.nodes].reverse())).toEqual(pinsOf(first))
+  })
+})
