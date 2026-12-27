@@ -47,9 +47,13 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 - [x] Changelog: move Unreleased into 1.2.0 and set its date to the tag date.
 - [x] CI green on the commit to tag.
 - [x] Annotated tag `v1.2.0` on that commit, pushed on its own. The
-  [release run](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/52041517971)
-  passed and drafted the release; its files match `SHA256SUMS.txt`.
-- [ ] Clean-machine smoke test on the draft's packages.
+  [release run](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/52055321550)
+  passed and drafted the release; its files match `SHA256SUMS.txt`. The tag moved
+  from `7925564f4` to `cdf1b9102` on 2026-12-27 for faults the smoke test found.
+- [x] Clean-machine smoke test on the draft's packages, on GitHub: all five passed
+  ([results](docs/release/clean-machine-smoke-test.md#results)).
+- [ ] Short board test of the Store package in a new standard account.
+- [ ] Delete the unpublished `v1.2.0-superseded` draft once 1.2.0 is out.
 - [ ] Release notes in the draft, keeping its integrity record; publish.
 - [ ] Store MSIX from the same run, checked against `SHA256SUMS.txt`, submitted
   from Edge. GitHub deletes the run's copy on 2027-01-26.
