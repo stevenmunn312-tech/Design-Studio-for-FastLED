@@ -44,7 +44,8 @@ move to 1.3.0. In order:
 
 Then the [release checklist](docs/release/versioning-and-releases.md#release-checklist):
 
-- [ ] Changelog: move Unreleased into 1.2.0 and set its date to the tag date.
+- [x] Changelog: move Unreleased into 1.2.0 and set its date to the tag date.
+  Dated 2026-12-27; change it if the tag is cut on another day.
 - [ ] CI green on the commit to tag.
 - [ ] Annotated tag `v1.2.0` on that commit, pushed on its own; the release
   workflow gates it and drafts the GitHub release. It has never run past its

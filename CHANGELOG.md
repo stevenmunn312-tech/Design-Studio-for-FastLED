@@ -7,7 +7,14 @@ versioning. 1.0.0 is the first stable release: its save format is the
 compatibility baseline, so a later version opens every v1 project, pattern and
 share link, migrating it where a shape has changed.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-27
+
+Fifty-four more bundled patterns: twenty-one calm scenes, and thirty-three that
+follow music, three of them small games written in a single Code node. ESP-NOW
+Input takes a number from a sketch of your own on another ESP32. Text and clock
+displays take your own bitmap fonts, FastLED's classic example sketches preview as
+pasted, and Flash Blink checks a board, cable and port with nothing from the
+project. Most of the release is fixes, many of them to stop work being lost.
 
 ### Added
 
@@ -26,15 +33,199 @@ share link, migrating it where a shape has changed.
   check who is sending.
 - Checks warns when a power cap is so low that FastLED would keep every LED off, and
   offers a cap that lights them.
+- Thirty more patterns on the Audio Reactive shelf. Ten change character with the
+  music, soft and slow on a quiet song and bold and sharp on a driving one; twenty
+  are new audio-reactive scenes. All follow the beat lightly on calm music and
+  harder on loud music, and are tuned for a 32x32 matrix.
+- Road Hoppers on the Audio Reactive shelf: green frogs leap across a busy road
+  of cars and trucks on the beat, dodging traffic as they go, with more frogs
+  and more traffic as the music drives harder. Most make it across. It is one
+  Code node, so open it to see how a small game runs on a matrix.
+- Sky Siege on the Audio Reactive shelf: a fleet of block drones marches on
+  the beat and drops bombs while a cannon behind crumbling shields dodges and
+  fires back, each hit bursting into sparks. Louder music brings a bigger
+  fleet, more bombs and a saucer. Like Road Hoppers it is one Code node.
+- Maze Grazer on the Audio Reactive shelf: a grazer eats its way round a fresh
+  random maze while hunters give chase, and a power pellet turns the chase
+  round. The maze glows on the beat, the grazer runs in time with it, and
+  louder music lets more hunters out. It is one Code node too.
+- The Stereo VU Meter works in a Music-synced SD Show. With an amplifier on the
+  bench, the Audio node's Audio Decoder source is the show's songs from the
+  card, as it is for a Music Player. Adding a meter to a show with no Audio
+  node adds one set to Audio Decoder and wires it, and Checks offers the
+  same for a meter already on the bench. In the preview the rails follow the
+  show's song as it plays.
+- Text and Clock Display can draw in your own bitmap font. Set Font to Imported
+  font, then drop a BDF file on the node, or type or paste the glyphs as rows of
+  `#` and `.`; Edit glyphs reopens them to redraw a letter. A font is up to
+  16×16 pixels and printable ASCII, every letter takes the same cell, and it is
+  saved on the node, so it travels with the project and a shared pattern. The
+  preview and the board draw the same glyphs.
+- Flash Blink, under Diagnostics on the Upload tab. It flashes a sketch that only
+  blinks the board's built-in LED and counts on the serial port at 115200 baud,
+  using no library, no wiring and nothing from the project. It needs only a
+  board and a port, so it works with no LED output and with a graph that cannot
+  deploy, and shows whether the build tools, cable, port and board work.
+- The Performance Generator has a Palettes input. Wire a Palette Bank into it and
+  Cycle steps through the bank's palettes in its order, while Mood gives calm
+  sections the bank's quieter palettes and loud sections its more vivid ones. A
+  Palette Selector works too. A built show only carries the palettes it uses.
+  Fixed keeps its own palette, and Checks warns when a palette built from
+  colours is wired, since a show can only switch to a named palette.
+- A DemoReel100 starter in the Start Gallery: FastLED's classic example as a
+  graph. Its six patterns (rainbow, rainbow with glitter, confetti, sinelon,
+  juggle, bpm) sit in a Pattern Collection and a Pattern Slideshow plays them
+  in the sketch's order, ten seconds each with a cut between, on an LED strip.
+  Five are built from the node that does the job and are in the style of the
+  original, not byte-exact; bpm is the original lines in a Code node. All six
+  are also in the Pattern Library as DemoReel patterns.
+- The Noise node has a FastLED Noise type: octaves of FastLED's own `inoise8`,
+  the noise FastLED sketches draw, coloured by the palette. It is the noise
+  Field Noise already drew by default, so preview and controller match to the
+  byte. Existing graphs are unchanged.
+- Four more clocked LED chipsets on the LED output and the Stereo VU Meter:
+  SK9822, SK9822HD, HD107 and HD107HD, the APA102 family's other parts, each
+  with a clock pin and a data rate. SK9822 starts at FastLED's 12 MHz. HD107
+  starts at 6 MHz and goes to 40: FastLED's own HD107 default differs between
+  its code paths, so the sketch always states the rate. Experimental: none of
+  the four has been run on real LEDs.
+- More of FastLED's own example sketches preview in the Code node as pasted:
+  paste the whole sketch into Global Code and put `loop();` in the loop.
+  DemoReel100, Pride2015, Pacifica, Noise and Blur now run, joining Fire2012.
+  The preview gained `beatsin88`, `beat88`, `scale16`, `cos16`, `inoise8`,
+  `blur1d`, `blur2d`, `dim8_raw`, `addmod8`, `memset8` and `GET_MILLIS`, the
+  `fl::` prefix, `.red`/`.green`/`.blue`, `CEveryNMillis` timer objects, flash
+  palette tables, a list of pattern functions, and `#if`/`#else` blocks that
+  keep only the branch a 32-bit board compiles.
 
 ### Changed
 
 - Sketches build with FastLED 3.10.10 and the upload helper uses fbuild 2.5.61. The
   first upload after updating takes longer while they download and build. The power
   cap counts only the LEDs, as before: FastLED 3.10.10 would otherwise also take the
-  board's own draw off it and dim them more.
+  board's own draw off it and dim them more. The Seeed XIAO nRF52840 builds with
+  fbuild again. The UNO R4 Minima still builds with arduino-cli.
 - Help is checked against the app and corrected throughout. It now covers Flash Blink,
   Export Binary and working without a mouse.
+- The Build Diagram shows pads the board picture used to leave out. A wire to a
+  Teensy 4.0's pins 24-39 or a Teensy 4.1's memory pads 48-54 lands on an
+  Underside view of the board drawn beside it. A Nucleo-144 maps both of its
+  long morpho headers, ten more free pins among them, and a Grand Central M4
+  its ICSP header (pins 64-66). The Grand Central's picture now has its one
+  real ICSP header in place of the Mega's two.
+- The Performance Generator's Beat Flash checkbox is now a Beat Flashes slider, and
+  a Particle Bursts slider joins it. Each sets how many accent beats get that
+  accent, from 0 for none to 1 for every one. A beat gets a burst or a flash,
+  never both. A saved project keeps its choice: Beat Flash off opens as 0. The
+  defaults give about the mix as before, though a verse and a chorus now share
+  accents out the same way. Generate the shows again to hear a change.
+- A failed upload now says which step failed and what to do about it. The
+  Upload tab shows "Sketch didn't compile", "Upload failed — check the board
+  and port" or "Build tools couldn't set up this board" in place of "Error —
+  see output", with the build tools' own sentence beneath it (the BOOT and RST
+  hint for a board that would not connect, for one). The failure stays until
+  the next run or until the output is cleared; it used to vanish after five
+  seconds. An error in the status bar stays for 20 seconds and can be
+  dismissed.
+- A running build shows how long it has been going, says "Fetching libraries
+  (first build)" while it downloads them, and after 30 seconds notes that a
+  board's first build takes several minutes.
+- When the build tools are not running, the hosted site says to start or
+  download the desktop version. It used to give the instructions for a source
+  checkout. Requests that fail no longer show "TypeError: Failed to fetch".
+- The Light theme is readable where it was not: Start Gallery cards, the amber
+  and red notes on the Upload tab, the Projects Delete button, and the DMX, RTC
+  and FFT node bodies drew pale text on a light surface or dark text on a dark
+  one.
+- The Music Library's Clear and removing a custom board ask first. Both threw
+  away work on one click: every song's analysis, or a board's hand-typed
+  details.
+- File drop zones on the Image, SD Video, 3D Wireframe and Music Library nodes
+  can be reached and opened from the keyboard, and the show timeline moves
+  with the arrow keys. Close and remove buttons drawn as a symbol are named
+  for screen readers.
+- When no port appears, Studio suggests trying another USB cable, since some
+  only charge. The first-project guide says how to start the build tools
+  instead of pointing at another tab, and the empty canvas no longer mentions
+  a Start button that does not exist.
+- The Build Diagram, Hardware and screen editor workspaces show "Loading…"
+  while they load, and a confirmation no longer waits on another dialog's
+  code.
+- In the Code node preview, `PartyColors_p` and FastLED's other seven preset
+  palettes are now FastLED's own colours. They were the Studio palettes of the
+  same names, so the preview and the board disagreed. `beat8` and `beat16`
+  follow the board's integer arithmetic exactly, and a cast inside a cast
+  (`(uint32_t)((uint32_t)a * b)`) no longer stops the preview. The sketch sent
+  to the board is unchanged.
+- A sketch with several LED outputs now hands the Board's brightness to FastLED
+  (`FastLED.setBrightness`), as a single-output sketch always has, in place of
+  scaling every pixel itself. FastLED's temporal dithering then has a level to
+  work on, which smooths dim colours when the Frame rate is 100 or more and the
+  board keeps up. FastLED does not dither on AVR boards, RGBW strips, WS2816 or
+  the HD chipsets. The very dimmest pixels can now go dark where the old scaling
+  kept them faintly lit. A Stereo VU Meter's rails follow the Board's level the
+  same way. Not yet checked on real LEDs.
+- A Performance Generator's show now plays down its Show wire, as Music Player
+  and Pattern Slideshow frames do. The generator node and the LED output node
+  show it in their previews, and frame nodes between them (Brightness, Blur,
+  Invert and so on) now apply to the show in the main preview, as they already
+  did on the device. The master brightness dims it there too. Before, the main
+  preview drew the show over the output last, so it skipped those nodes and
+  left both node previews black.
+- An upload that uses hardware with no bench run counts as untested, so its
+  hardware report lists it: GPIO and ADC expanders, I2C multiplexers, DMX
+  Fixtures, LED outputs above 5 V, plain LED strips on a Power Switch or PWM
+  Driver, the RGBW White LED modes other than Exact colours, and parts from
+  the online library that are not bench-tested. Such an upload ends with the
+  invitation to share a report, even on a board and LED setup already tested.
+- The Arduino CLI engine installs the libraries it pins (FastLED, LVGL and
+  the rest) into the app's own sketchbook, `.arduino-sketchbook` in the
+  app's build folder, instead of the Arduino IDE's. The IDE's sketches keep
+  the library versions you chose. Board cores are still shared with the IDE.
+  The first build after updating downloads those libraries once.
+- The LED output no longer offers a Dither switch. FastLED 3.10.9 turns
+  temporal dithering off at the first frame, so the switch never changed the
+  LEDs. Projects that saved it still open; the value is kept and ignored.
+- `beatsin8` and `beatsin16` in Formula Pattern, Field Formula and Expression
+  run on the formula's clock `t` on the board, as they always have in the
+  preview, instead of the board's uptime. Master Speed now changes their rate
+  on the LEDs, and a pattern set to Restart starts its beat again when a show
+  or slideshow enters it.
+- The Performance Generator's Edit lanes editor is easier to use. Drag a
+  speed, brightness, energy or input dot up or down to change its value, and
+  a ramp's end diamond to change where it ends; a tag by the pointer shows
+  the value as you drag. Each lane has a + that adds an event at the
+  playhead, and clicking a lane name folds it away. An overview strip of the
+  whole song replaces the scroll slider: drag its box to scroll, an edge to
+  zoom. Fit shows the whole song and double-clicking a section zooms to it.
+  Ctrl+A selects everything in view, Escape clears the selection before it
+  closes the editor, the shortcuts moved behind a ? button, and the event
+  inspector stays in view at the bottom.
+- The Performance Generator has one show editor. Its Edit timeline list and
+  Edit lanes button are replaced by an Open editor button and a strip that
+  shows every event and the playhead; click the strip to jump there. Change
+  an event's kind by deleting it and adding one on the other lane.
+- Large graphs are smoother to work in. Past 60 wires the dashes on the wires
+  hold still, as the moving packets already stopped there: any moving wire made
+  the browser redraw every wire on every frame. On a 69-wire graph, dragging a
+  node went from 197 to 364 frames a second with the frame limit lifted. Graphs
+  of 60 wires or fewer look as they did. Dimmed wires and wires into an ignored
+  input now fade without also losing colour.
+- Dragging a node no longer reruns the graph checks on every mouse move. The
+  Checks drawer, the first-project guide and the Debug node check again when
+  the graph itself changes.
+- The app loads about 700 KB less in its first second: the sketch generators
+  now load when you press Check, upload or view code. The first Check takes a
+  moment longer.
+- While a Performance Generator show plays, the LED preview panel no longer
+  redraws its controls on every frame, and node LED thumbnails are no longer
+  rebuilt each time their node redraws.
+- With the display editor open, the hidden LED preview runs at the slower rate
+  it uses when its panel is closed. Live Stream follows that rate while the
+  editor is open.
+- Less background work: the two-minute recovery snapshot skips a project that
+  has not been touched, and a DDP Input node asks once a second, not twenty
+  times, while the upload helper is not running.
 
 ### Fixed
 
@@ -160,216 +351,11 @@ share link, migrating it where a shape has changed.
   longer blocked. On the ESP32-S3 they were put on two.
 - An update that changes the version of the HUB75, music player or SAMD51 microphone
   library now replaces the copy already downloaded.
-
-## [1.2.0] - 2026-12-17
-
-Thirty-three more audio-reactive patterns, three of them small games written
-in a single Code node. Text and clock displays take your own bitmap fonts,
-FastLED's classic example sketches preview as pasted, and Flash Blink checks a
-board, cable and port with nothing from the project. Most of the release is
-fixes from two read-throughs of the whole app.
-
-### Added
-
-- Thirty more patterns on the Audio Reactive shelf. Ten change character with the
-  music, soft and slow on a quiet song and bold and sharp on a driving one; twenty
-  are new audio-reactive scenes. All follow the beat lightly on calm music and
-  harder on loud music, and are tuned for a 32x32 matrix.
-- Road Hoppers on the Audio Reactive shelf: green frogs leap across a busy road
-  of cars and trucks on the beat, dodging traffic as they go, with more frogs
-  and more traffic as the music drives harder. Most make it across. It is one
-  Code node, so open it to see how a small game runs on a matrix.
-- Sky Siege on the Audio Reactive shelf: a fleet of block drones marches on
-  the beat and drops bombs while a cannon behind crumbling shields dodges and
-  fires back, each hit bursting into sparks. Louder music brings a bigger
-  fleet, more bombs and a saucer. Like Road Hoppers it is one Code node.
-- Maze Grazer on the Audio Reactive shelf: a grazer eats its way round a fresh
-  random maze while hunters give chase, and a power pellet turns the chase
-  round. The maze glows on the beat, the grazer runs in time with it, and
-  louder music lets more hunters out. It is one Code node too.
-- The Stereo VU Meter works in a Music-synced SD Show. With an amplifier on the
-  bench, the Audio node's Audio Decoder source is the show's songs from the
-  card, as it is for a Music Player. Adding a meter to a show with no Audio
-  node adds one set to Audio Decoder and wires it, and Graph Health offers the
-  same for a meter already on the bench. In the preview the rails follow the
-  show's song as it plays.
-- Text and Clock Display can draw in your own bitmap font. Set Font to Imported
-  font, then drop a BDF file on the node, or type or paste the glyphs as rows of
-  `#` and `.`; Edit glyphs reopens them to redraw a letter. A font is up to
-  16×16 pixels and printable ASCII, every letter takes the same cell, and it is
-  saved on the node, so it travels with the project and a shared pattern. The
-  preview and the board draw the same glyphs.
-- Flash Blink, under Diagnostics on the Upload tab. It flashes a sketch that only
-  blinks the board's built-in LED and counts on the serial port at 115200 baud,
-  using no library, no wiring and nothing from the project. It needs only a
-  board and a port, so it works with no LED output and with a graph that cannot
-  deploy, and shows whether the build tools, cable, port and board work.
-- The Performance Generator has a Palettes input. Wire a Palette Bank into it and
-  Cycle steps through the bank's palettes in its order, while Mood gives calm
-  sections the bank's quieter palettes and loud sections its more vivid ones. A
-  Palette Selector works too. A built show only carries the palettes it uses.
-  Fixed keeps its own palette, and Graph Health warns when a palette built from
-  colours is wired, since a show can only switch to a named palette.
-- A DemoReel100 starter in the Start Gallery: FastLED's classic example as a
-  graph. Its six patterns (rainbow, rainbow with glitter, confetti, sinelon,
-  juggle, bpm) sit in a Pattern Collection and a Pattern Slideshow plays them
-  in the sketch's order, ten seconds each with a cut between, on an LED strip.
-  Five are built from the node that does the job and are in the style of the
-  original, not byte-exact; bpm is the original lines in a Code node. All six
-  are also in the Pattern Library as DemoReel patterns.
-- The Noise node has a FastLED Noise type: octaves of FastLED's own `inoise8`,
-  the noise FastLED sketches draw, coloured by the palette. It is the noise
-  Field Noise already drew by default, so preview and controller match to the
-  byte. Existing graphs are unchanged.
-- Four more clocked LED chipsets on the LED output and the Stereo VU Meter:
-  SK9822, SK9822HD, HD107 and HD107HD, the APA102 family's other parts, each
-  with a clock pin and a data rate. SK9822 starts at FastLED's 12 MHz. HD107
-  starts at 6 MHz and goes to 40: FastLED's own HD107 default differs between
-  its code paths, so the sketch always states the rate. Experimental: none of
-  the four has been run on real LEDs.
-- More of FastLED's own example sketches preview in the Code node as pasted:
-  paste the whole sketch into Global Code and put `loop();` in the loop.
-  DemoReel100, Pride2015, Pacifica, Noise and Blur now run, joining Fire2012.
-  The preview gained `beatsin88`, `beat88`, `scale16`, `cos16`, `inoise8`,
-  `blur1d`, `blur2d`, `dim8_raw`, `addmod8`, `memset8` and `GET_MILLIS`, the
-  `fl::` prefix, `.red`/`.green`/`.blue`, `CEveryNMillis` timer objects, flash
-  palette tables, a list of pattern functions, and `#if`/`#else` blocks that
-  keep only the branch a 32-bit board compiles.
-
-### Changed
-
-- The Build Diagram shows pads the board picture used to leave out. A wire to a
-  Teensy 4.0's pins 24-39 or a Teensy 4.1's memory pads 48-54 lands on an
-  Underside view of the board drawn beside it. A Nucleo-144 maps both of its
-  long morpho headers, ten more free pins among them, and a Grand Central M4
-  its ICSP header (pins 64-66). The Grand Central's picture now has its one
-  real ICSP header in place of the Mega's two.
-- The upload helper now uses fbuild 2.5.58. The Seeed XIAO nRF52840 builds with
-  fbuild again. On an Uno, Mega, Nano Every or other AVR board, a sketch that
-  uses Wire, SPI or EEPROM (any I2C part, for one) no longer switches to
-  arduino-cli. The UNO R4 Minima still builds with arduino-cli.
-- The Performance Generator's Beat Flash checkbox is now a Beat Flashes slider, and
-  a Particle Bursts slider joins it. Each sets how many accent beats get that
-  accent, from 0 for none to 1 for every one. A beat gets a burst or a flash,
-  never both. A saved project keeps its choice: Beat Flash off opens as 0. The
-  defaults give about the mix as before, though a verse and a chorus now share
-  accents out the same way. Generate the shows again to hear a change.
-- A failed upload now says which step failed and what to do about it. The
-  Upload tab shows "Sketch didn't compile", "Upload failed — check the board
-  and port" or "Build tools couldn't set up this board" in place of "Error —
-  see output", with the build tools' own sentence beneath it (the BOOT and RST
-  hint for a board that would not connect, for one). The failure stays until
-  the next run or until the output is cleared; it used to vanish after five
-  seconds. An error in the status bar stays for 20 seconds and can be
-  dismissed.
-- A running build shows how long it has been going, says "Fetching libraries
-  (first build)" while it downloads them, and after 30 seconds notes that a
-  board's first build takes several minutes.
-- When the build tools are not running, the hosted site says to start or
-  download the desktop version. It used to give the instructions for a source
-  checkout. Requests that fail no longer show "TypeError: Failed to fetch".
-- The Light theme is readable where it was not: Start Gallery cards, the amber
-  and red notes on the Upload tab, the Projects Delete button, and the DMX, RTC
-  and FFT node bodies drew pale text on a light surface or dark text on a dark
-  one.
-- The Music Library's Clear and removing a custom board ask first. Both threw
-  away work on one click: every song's analysis, or a board's hand-typed
-  details.
-- File drop zones on the Image, SD Video, 3D Wireframe and Music Library nodes
-  can be reached and opened from the keyboard, and the show timeline moves
-  with the arrow keys. Close and remove buttons drawn as a symbol are named
-  for screen readers.
-- When no port appears, Studio suggests trying another USB cable, since some
-  only charge. The first-project guide says how to start the build tools
-  instead of pointing at another tab, and the empty canvas no longer mentions
-  a Start button that does not exist.
-- The Build Diagram, Hardware and screen editor workspaces show "Loading…"
-  while they load, and a confirmation no longer waits on another dialog's
-  code.
-- In the Code node preview, `PartyColors_p` and FastLED's other seven preset
-  palettes are now FastLED's own colours. They were the Studio palettes of the
-  same names, so the preview and the board disagreed. `beat8` and `beat16`
-  follow the board's integer arithmetic exactly, and a cast inside a cast
-  (`(uint32_t)((uint32_t)a * b)`) no longer stops the preview. The sketch sent
-  to the board is unchanged.
-- A sketch with several LED outputs now hands the Board's brightness to FastLED
-  (`FastLED.setBrightness`), as a single-output sketch always has, in place of
-  scaling every pixel itself. FastLED's temporal dithering then has a level to
-  work on, which smooths dim colours when the Frame rate is 100 or more and the
-  board keeps up. FastLED does not dither on AVR boards, RGBW strips, WS2816 or
-  the HD chipsets. The very dimmest pixels can now go dark where the old scaling
-  kept them faintly lit. A Stereo VU Meter's rails follow the Board's level the
-  same way. Not yet checked on real LEDs.
-- A Performance Generator's show now plays down its Show wire, as Music Player
-  and Pattern Slideshow frames do. The generator node and the LED output node
-  show it in their previews, and frame nodes between them (Brightness, Blur,
-  Invert and so on) now apply to the show in the main preview, as they already
-  did on the device. The master brightness dims it there too. Before, the main
-  preview drew the show over the output last, so it skipped those nodes and
-  left both node previews black.
-- An upload that uses hardware with no bench run counts as untested, so its
-  hardware report lists it: GPIO and ADC expanders, I2C multiplexers, DMX
-  Fixtures, LED outputs above 5 V, plain LED strips on a Power Switch or PWM
-  Driver, the RGBW White LED modes other than Exact colours, and parts from
-  the online library that are not bench-tested. Such an upload ends with the
-  invitation to share a report, even on a board and LED setup already tested.
-- The Arduino CLI engine installs the libraries it pins (FastLED, LVGL and
-  the rest) into the app's own sketchbook, `.arduino-sketchbook` in the
-  app's build folder, instead of the Arduino IDE's. The IDE's sketches keep
-  the library versions you chose. Board cores are still shared with the IDE.
-  The first build after updating downloads those libraries once.
-- The LED output no longer offers a Dither switch. FastLED 3.10.9 turns
-  temporal dithering off at the first frame, so the switch never changed the
-  LEDs. Projects that saved it still open; the value is kept and ignored.
-- `beatsin8` and `beatsin16` in Formula Pattern, Field Formula and Expression
-  run on the formula's clock `t` on the board, as they always have in the
-  preview, instead of the board's uptime. Master Speed now changes their rate
-  on the LEDs, and a pattern set to Restart starts its beat again when a show
-  or slideshow enters it.
-- The Performance Generator's Edit lanes editor is easier to use. Drag a
-  speed, brightness, energy or input dot up or down to change its value, and
-  a ramp's end diamond to change where it ends; a tag by the pointer shows
-  the value as you drag. Each lane has a + that adds an event at the
-  playhead, and clicking a lane name folds it away. An overview strip of the
-  whole song replaces the scroll slider: drag its box to scroll, an edge to
-  zoom. Fit shows the whole song and double-clicking a section zooms to it.
-  Ctrl+A selects everything in view, Escape clears the selection before it
-  closes the editor, the shortcuts moved behind a ? button, and the event
-  inspector stays in view at the bottom.
-- The Performance Generator has one show editor. Its Edit timeline list and
-  Edit lanes button are replaced by an Open editor button and a strip that
-  shows every event and the playhead; click the strip to jump there. Change
-  an event's kind by deleting it and adding one on the other lane.
-- Large graphs are smoother to work in. Past 60 wires the dashes on the wires
-  hold still, as the moving packets already stopped there: any moving wire made
-  the browser redraw every wire on every frame. On a 69-wire graph, dragging a
-  node went from 197 to 364 frames a second with the frame limit lifted. Graphs
-  of 60 wires or fewer look as they did. Dimmed wires and wires into an ignored
-  input now fade without also losing colour.
-- Dragging a node no longer reruns the graph checks on every mouse move. The
-  Checks drawer, the first-project guide and the Debug node check again when
-  the graph itself changes.
-- The app loads about 700 KB less in its first second: the sketch generators
-  now load when you press Check, upload or view code. The first Check takes a
-  moment longer.
-- While a Performance Generator show plays, the LED preview panel no longer
-  redraws its controls on every frame, and node LED thumbnails are no longer
-  rebuilt each time their node redraws.
-- With the display editor open, the hidden LED preview runs at the slower rate
-  it uses when its panel is closed. Live Stream follows that rate while the
-  editor is open.
-- Less background work: the two-minute recovery snapshot skips a project that
-  has not been touched, and a DDP Input node asks once a second, not twenty
-  times, while the upload helper is not running.
-
-### Fixed
-
 - Updating boards no longer says Update complete when a core failed to
   download. The run carries on with the other cores, then shows Update failed
   and names the core in the Output console.
 - The serial monitor now gives the upload helper's reason when it cannot open
   the port, such as a live stream holding it, instead of a bare status code.
-
 - The Stereo VU Meter no longer sits near the top through most mastered music.
   Its full scale was about -12 dBFS, which loud tracks spend much of their time
   above, and the level clipped before the meter's Gain could pull it back. Full
@@ -434,10 +420,8 @@ fixes from two read-throughs of the whole app.
   across and keeps the old copy until the move has succeeded. A browser with
   no IndexedDB carries on as before.
 - An Uno, Nano, Mega, Leonardo, Micro or Nano Every project with an I2C part
-  (or anything else that uses Wire, SPI or EEPROM) builds with the
-  default build engine. fbuild could not find those libraries and stopped on
-  "Wire.h: No such file or directory"; such a sketch now builds with
-  arduino-cli, and the log says so.
+  (or anything else that uses Wire, SPI or EEPROM) builds with the default build
+  engine, which used to stop on "Wire.h: No such file or directory".
 - Closing the app seconds after an edit no longer risks that edit. The
   desktop window waits for the save to land before it goes (it looks closed
   at once). A browser tab asks before leaving only in the rare case that the
@@ -509,11 +493,11 @@ fixes from two read-throughs of the whole app.
 - Graph shortcuts (undo, select all, copy, duplicate, paste, group) no
   longer act on the canvas behind an open dialog or menu, or while another
   workspace covers it, and Delete no longer deletes nodes behind a dialog.
-- Graph Health: "Move to a free pin" moves the part the card names, cards
+- Checks: "Move to a free pin" moves the part the card names, cards
   from two boards no longer merge when their details differ, a held node no
   longer breaks the whole drawer, and two I2C parts on one address get a
   "Use 0x.." button that moves the second to a free address.
-- Graph Health refuses SPI parts that are not on one shared SCK/MOSI pair,
+- Checks refuses SPI parts that are not on one shared SCK/MOSI pair,
   including a CYD's own SD slot beside its panel, before an upload that
   could not read the card.
 - The "large for this board" RAM warning follows each chip's own SRAM, so
@@ -535,7 +519,7 @@ fixes from two read-throughs of the whole app.
   damaged show file is refused instead of read past its end, and a failed
   card write during a serial show upload reports the board's reason.
 - A pattern a show cannot run on the board (DDP Input inside a collected
-  pattern) is refused with a Graph Health card.
+  pattern) is refused with a Checks card.
 - The preview says "Preview stopped" with the reason when a node fails,
   instead of freezing, and a Music Player's quiet-song fade no longer erases
   a pattern's trails.
