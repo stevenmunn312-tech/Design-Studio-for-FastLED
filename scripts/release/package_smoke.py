@@ -97,7 +97,8 @@ def powershell(script: str) -> str:
 
 def executable_of(process: psutil.Process) -> str:
     try:
-        return process.exe() or ""
+        # A child of this script that has ended keeps its entry until waited for.
+        return "" if process.status() == psutil.STATUS_ZOMBIE else process.exe() or ""
     except (psutil.Error, OSError):
         return ""
 
