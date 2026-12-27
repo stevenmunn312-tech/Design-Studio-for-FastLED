@@ -34,6 +34,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Audio nodes placed after a Pattern Slideshow or Music Player, such as a Spectrum
+  Visualizer on the other side of a Frame Switch, now hear live audio on the
+  board. An FFT Analyzer's bands can drive numbers there too.
 - Select all followed by Duplicate or Copy and Paste no longer copies the hidden
   Board and bench parts, which turned the project into a multi-board one with
   pin conflicts.

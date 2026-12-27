@@ -105,6 +105,72 @@ describe('engine post-chain', () => {
     expect(loop.indexOf('  postFrame(millis());')).toBeLessThan(loop.indexOf('FastLED.show();'))
   })
 
+  describe('live audio in the chain', () => {
+    const mic = node('mic', 'MicInput')
+    const audio = node('audio', 'Audio', { sourceId: 'kind:microphone' })
+    const spectrum = {
+      nodes: [node('in', 'Audio', { sourceId: 'kind:microphone' }), node('bars', 'SpectrumVisualizer'), node('end', 'GroupOutput')],
+      edges: [edge('in', 'audio', 'bars', 'audio'), edge('bars', 'frame', 'end', 'frame')],
+    }
+    /** A slideshow on Frame A of a Frame Switch, with `extra` making Frame B. */
+    const slideshow = (extra: StudioNode[], wires: StudioEdge[]) => ({
+      nodes: [
+        node('board', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }),
+        node('collection', 'PatternCollection', { patternIds: ['pattern'] }), node('show', 'PatternSlideshow'),
+        node('switch', 'FrameSwitch'), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }), ...extra,
+      ],
+      edges: [
+        edge('collection', 'patternset', 'show', 'patternset'), edge('show', 'frame', 'switch', 'a'),
+        edge('switch', 'frame', 'out', 'frame'), ...wires,
+      ],
+    })
+    const postFrame = (src: string) => src.slice(src.indexOf('void postFrame('), src.indexOf('void loop() {'))
+    const expectLiveSpectrum = (src: string) => {
+      expect(src.match(/static float _audioSpectrum\[32\];/g)).toHaveLength(1)
+      expect(postFrame(src)).toContain('+=_audioSpectrum[_i]')
+      expect(postFrame(src)).not.toContain('+=0.0f')
+    }
+
+    it('reaches a node wired to the Audio node', () => {
+      const { nodes, edges } = slideshow([mic, audio, node('bars', 'SpectrumVisualizer')],
+        [edge('audio', 'audio', 'bars', 'audio'), edge('bars', 'frame', 'switch', 'b')])
+      expectLiveSpectrum(generateShowSketch(nodes, edges, groups))
+    })
+
+    it('reaches a Group that holds its own Audio node, and hosts the engine for it', () => {
+      const { nodes, edges } = slideshow([mic, node('group', 'Group', { groupId: 'spectrum' })], [edge('group', 'frame', 'switch', 'b')])
+      expectLiveSpectrum(generateShowSketch(nodes, edges, { ...groups, spectrum }))
+    })
+
+    it('keeps a number worked out from audio inside the chain, and a pot outside it', () => {
+      const { nodes, edges } = slideshow(
+        [mic, audio, node('fft', 'FFTAnalyzer'), node('scale', 'Multiply'), node('pot', 'PotInput', { pin: 4 }), node('fill', 'SolidColor'), node('dim', 'BrightnessMod')],
+        [edge('audio', 'audio', 'fft', 'audio'), edge('fft', 'bass', 'scale', 'a'), edge('pot', 'value', 'scale', 'b'),
+          edge('scale', 'result', 'dim', 'brightness'), edge('fill', 'frame', 'dim', 'frame'), edge('dim', 'frame', 'switch', 'b')])
+      expect(enginePostChain(nodes, edges, 'show')!.inputs).toEqual([{ nodeId: 'scale', port: 'b', type: 'float', param: 'post_in_0' }])
+      const src = generateShowSketch(nodes, edges, groups)
+      expect(postFrame(src)).toContain('+= _audioSpectrum[_i]')
+      expect(postFrame(src)).toContain('post_in_0')
+    })
+
+    it('reaches a chain after a Music Player', () => {
+      const { nodes, edges } = playerGraph()
+      const src = buildShowPlayer(
+        [...nodes, node('listen', 'Audio', { sourceId: 'kind:decoder' }), node('bars', 'SpectrumVisualizer'), node('switch', 'FrameSwitch')],
+        [...edges.filter((entry) => entry.target !== 'out'), edge('blur', 'frame', 'switch', 'a'),
+          edge('listen', 'audio', 'bars', 'audio'), edge('bars', 'frame', 'switch', 'b'), edge('switch', 'frame', 'out', 'frame')],
+        groups, { patternSet: ['pattern'], bakedAudio: false, genericPlayer: true, preferredTrack: '' })
+      expect(src).toContain('+=_audioSpectrum[_i]')
+      expect(src).not.toContain('_sum+=0.0f')
+    })
+
+    it('stays silent when the chosen part is not on the bench', () => {
+      const { nodes, edges } = slideshow([audio, node('bars', 'SpectrumVisualizer')],
+        [edge('audio', 'audio', 'bars', 'audio'), edge('bars', 'frame', 'switch', 'b')])
+      expect(generateShowSketch(nodes, edges, groups)).not.toContain('_audioSpectrum')
+    })
+  })
+
   it('refuses a remote colour fed into the chain, which only a control graph can read', () => {
     const remote = node('remote', 'WebRemoteInput', { controls: [{ id: 'tint', type: 'Colour Picker', label: 'Tint', properties: {} }] })
     remote.data.outputs = [{ id: 'remote:tint', label: 'Tint', dataType: 'color' }]

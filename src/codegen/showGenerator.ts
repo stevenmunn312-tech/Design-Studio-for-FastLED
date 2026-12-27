@@ -16,7 +16,9 @@
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { unresolvedSketchNotice, withoutUnresolved } from '../build/parts/partResolution'
 import type { GroupRegistry } from '../state/graphEvaluator'
-import { ENGINE_FRAME_NODE_TYPE, type EnginePostChain } from './enginePostChain'
+import { ENGINE_FRAME_NODE_TYPE, enginePostChain, type EnginePostChain } from './enginePostChain'
+import { expandGroups } from '../state/expandGroups'
+import { resolveAudioCapabilitySource } from '../state/audio/audioCapabilities'
 import { customPaletteDeclarationsCpp } from '../state/palettes/paletteCatalog'
 import { generateCpp, audioEngineForGraph, psramBufferDecl, PSRAM_ALLOC_CPP, ledHardwareFromProps, overclockDefineCpp, fastledSetupCpp, hub75HardwareFromProps, hub75SetupCpp, hub75IncludesCpp, hub75GlobalsCpp, hub75BlitRowsCpp, PHI_DEFINE_CPP } from './cppGenerator'
 import { SPI_CHIPSETS, HUB75_CHIPSET } from '../state/nodeLibrary'
@@ -619,6 +621,10 @@ export interface PostFrameRenderer {
  * output ends at a Group Output. `buildPattern` compiles it as it does a
  * collected pattern, but with buffers of its own rather than the patterns'
  * shared scratch, since it runs once a pattern has finished with that.
+ *
+ * An Audio node whose source is on the bench becomes an audio Group Input, as
+ * a collected pattern's is, so what it feeds reads the host's audio globals:
+ * the part it names is not among the nodes compiled here.
  */
 export function buildPostFrame(
   chain: EnginePostChain, nodes: readonly StudioNode[], edges: readonly StudioEdge[], groups: GroupRegistry,
@@ -628,7 +634,10 @@ export function buildPostFrame(
     ({ id, type: 'studioNode', position: { x: 0, y: 0 }, data: { label: nodeType, nodeType, category: 'graph', properties, inputs, outputs } }) as unknown as StudioNode
   const groupId = '__post_frame'
   const outputId = '__post_out'
-  const chainNodes = nodes.filter((entry) => chain.nodeIds.has(entry.id))
+  const chainNodes = nodes.filter((entry) => chain.nodeIds.has(entry.id)).map((entry) => (
+    nodeType(entry) === 'Audio' && resolveAudioCapabilitySource(nodes, props(entry).sourceId)
+      ? node(entry.id, 'GroupInput', { paramId: 'audio' }, [], [{ id: 'audio', dataType: 'audio' }])
+      : entry))
   const groupNodes: StudioNode[] = [
     ...chainNodes,
     node(chain.engineId, ENGINE_FRAME_NODE_TYPE, {}, [], [{ id: 'frame', dataType: 'frame' }]),
@@ -650,6 +659,20 @@ export function buildPostFrame(
   const unit = buildPattern(groupId, { ...groups, [groupId]: { nodes: groupNodes, edges: groupEdges } as never }, 0, params,
     externalAudio, nativeFastLedAudio, { fn: 'postFrame', prefix: 'post', pooled: false })
   return { buffers: unit.buffers, helpers: [...unit.helpers.values()], fn: unit.fn, args: [...args] }
+}
+
+/**
+ * The audio engine a show sketch hosts: for an Audio node on the main canvas,
+ * or one inside a Group that the frame nodes after the show are made from.
+ */
+export function showAudioEngine(
+  nodes: StudioNode[], capabilityNodes: StudioNode[], groups: GroupRegistry, edges: StudioEdge[], engineId: string,
+): ReturnType<typeof audioEngineForGraph> {
+  const expanded = expandGroups(nodes, edges, groups)
+  const chain = enginePostChain(expanded.nodes, expanded.edges, engineId)
+  const onCanvas = new Set(nodes.map((node) => node.id))
+  const grouped = expanded.nodes.filter((node) => nodeType(node) === 'Audio' && !onCanvas.has(node.id) && chain?.nodeIds.has(node.id))
+  return audioEngineForGraph([...nodes, ...grouped], capabilityNodes, groups, edges)
 }
 
 /** The C++ call that runs a compiled post-chain on this pass's `leds`. */
@@ -1170,7 +1193,7 @@ export function generateShowSketch(
   // host. Collected patterns' FFTAnalyzer/BeatDetect nodes read the live band
   // globals (externalAudio), so an audio-reactive
   // pattern reacts on-device the same way it does in the live preview.
-  const audio = audioEngineForGraph(nodes, nodes, groups, edges)
+  const audio = showAudioEngine(nodes, nodes, groups, edges, info.masterId)
   const slideshowAudioConnected = edges.some((edge) =>
     edge.target === info.masterId
     && edge.targetHandle === 'audio'

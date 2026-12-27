@@ -12,7 +12,9 @@
  * Inside the chain go the nodes on the frame path and whatever feeds them a
  * frame, field, palette or colour. A number or switch wired into one of them
  * comes from the engine's control graph, which already reads pots, buttons,
- * remotes and board links, and arrives as an argument.
+ * remotes and board links, and arrives as an argument. One worked out from
+ * live audio (an FFT Analyzer's Bass, a Beat Detect) stays in the chain
+ * instead, which reads the audio engine the sketch hosts.
  */
 import type { StudioEdge, StudioNode } from '../state/graphStore'
 import { NODE_LIBRARY } from '../state/nodeLibrary'
@@ -98,6 +100,22 @@ function controlOnlySource(node: StudioNode): boolean {
     || controlInputCpp(type, 'x', node.data.properties as Record<string, unknown>) !== null
 }
 
+/** Whether a node's outputs come from an Audio node, short of the engine. */
+function listensToAudio(
+  id: string, engineId: string, edges: readonly StudioEdge[], byId: ReadonlyMap<string, StudioNode>,
+): boolean {
+  const seen = new Set<string>([engineId])
+  const walk = [id]
+  while (walk.length) {
+    const next = walk.pop()!
+    if (seen.has(next)) continue
+    seen.add(next)
+    if (byId.get(next)?.data.nodeType === 'Audio') return true
+    for (const edge of edges) if (edge.target === next) walk.push(edge.source)
+  }
+  return false
+}
+
 /**
  * The post-chain between `engineId` and the LED output it reaches, or null
  * when its Frame goes straight to the output (or reaches none).
@@ -151,6 +169,8 @@ export function enginePostChain(
       continue
     }
     nodeIds.add(id)
+    // Its Source switch is the host's to read, with the engine it opens.
+    if (node.data.nodeType === 'Audio') continue
     for (const edge of edges) {
       if (edge.target !== id) continue
       if (edge.source === engine.id) {
@@ -158,7 +178,7 @@ export function enginePostChain(
         continue
       }
       const type = edgeType(edge, byId)
-      if (type === 'float' || type === 'bool') {
+      if ((type === 'float' || type === 'bool') && !listensToAudio(edge.source, engine.id, edges, byId)) {
         inputs.push({ nodeId: id, port: edge.targetHandle ?? '', type, param: `post_in_${inputs.length}` })
       } else {
         walk.push(edge.source)

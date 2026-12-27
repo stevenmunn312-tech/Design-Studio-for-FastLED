@@ -16,8 +16,7 @@
 // Player and Pattern Slideshow get theirs from `playerEntryResets`, loaded
 // lazily by deviceEntryResetsRefresh.ts.
 
-import { buildPatternRenderers } from '../../codegen/showGenerator'
-import { audioEngineForGraph } from '../../codegen/cppGenerator'
+import { buildPatternRenderers, showAudioEngine } from '../../codegen/showGenerator'
 import type { DeviceEntryResets } from './deviceEntryResets'
 import type { GroupRegistry } from '../graphEvaluator'
 import type { StudioEdge, StudioNode } from '../graphStore'
@@ -131,7 +130,7 @@ export function playerEntryResets(
     let audio = true
     let roleParams: string[] = []
     if (type === 'PatternSlideshow') {
-      slideshowAudio ??= !!audioEngineForGraph(nodes, capabilityNodes, groups, edges)
+      slideshowAudio ??= !!showAudioEngine(nodes, capabilityNodes, groups, edges, node.id)
       audio = slideshowAudio
     } else {
       roleParams = playerRoleParams(

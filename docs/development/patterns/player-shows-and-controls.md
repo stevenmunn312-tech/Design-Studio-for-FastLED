@@ -399,7 +399,10 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   slideshow routing, validation); never test for a direct `frame` wire.
   `enginePostChain` (`codegen/enginePostChain.ts`) collects the chain; its number
   and switch inputs are resolved by the engine's control routing as `scalarInputs`,
-  and a remote, link or touch source reaching it any other way is an error.
+  and a remote, link or touch source reaching it any other way is an error. A
+  number worked out from an Audio node is compiled in the chain instead. That
+  Audio node becomes an audio `GroupInput` so its readers use the host's globals,
+  and `showAudioEngine` hosts the engine even when the node sits inside a Group.
   `buildPostFrame` compiles it with `buildPattern` into `postFrame()`, unpooled,
   behind an `EngineFrame` that copies `leds` (`::memcpy`; FastLED overloads
   `memcpy`), after the engine composites and before the strip copy. A slideshow
