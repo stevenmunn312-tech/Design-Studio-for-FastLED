@@ -22,6 +22,8 @@ import {
   classicFormula, collectionProfiles, energyBandFromIntensity, nextPatternIndex, pickEntries,
   type CollectionProfileProps, type CollectionProfiles, type PatternEntryPolicy, type PickEntry, type PickMoment,
 } from '../../state/patterns/patternPick'
+import { collectionPatternIds, patternSetOf, patternSetSources } from '../../state/patterns/patternSets'
+import { patternSourceProfiles } from '../../state/patterns/patternCollectionWiring'
 import {
   advanceSequence, asPatternSteps, blankSequenceCursor,
   type PatternStep, type SequenceCursor,
@@ -81,6 +83,13 @@ import {
   particleRestMs, particleVolleyBursts, particleVolleyFire,
   silenceFadeStep, silenceFadeTarget, type ParticleSpacing, type ParticleVolley,
 } from '../../state/player/playerDynamics'
+
+/** The Pattern Set Switch behind a slideshow, as this frame reads it. */
+interface ActivePatternSet {
+  start: readonly [number, number]
+  count: readonly [number, number]
+  active: 0 | 1
+}
 
 const patternShowState = instanceState('patternShowState', new Map<string, ShowState>())
 // Each player's pattern clock, warped by the music's loudness and tempo.
@@ -706,6 +715,11 @@ interface ShowState {
   ids: readonly string[]
   phase: 'hold' | 'trans'
   start: number; trans: string; lastBeat: boolean
+  /** The set playing behind a Pattern Set Switch, and the pattern each one was left on. */
+  set: 0 | 1
+  setLast: [string, string]
+  /** How far the picture is made of patterns that `listens` names, 0 to 1. */
+  listening: number
   /** The current hold: normal, a dwell, or one change of a burst. */
   hold: PatternHold
   /** The track's energy and recent range, for Energy Pacing. */
@@ -769,6 +783,10 @@ interface ShowOpts {
   audioEnergy: number | null
   /** Whether a collected pattern listens to audio, by group id. */
   audioReactive: (groupId: string) => boolean
+  /** Which patterns count towards `ShowState.listening`; absent counts none. */
+  listens?: (groupId: string) => boolean
+  /** Two sets behind a Pattern Set Switch; the ids are A's then B's. */
+  set?: ActivePatternSet
   /** Weights, energy tags and entry policy, aligned with the collection. */
   profiles?: CollectionProfiles
   /**
@@ -1066,13 +1084,22 @@ function evalPatternShow(
   const pacing = {
     minTime: o.minTime, maxTime: o.maxTime, transitionSec: o.transSec, energyPacing: sequencing ? false : o.energyPacing === true,
   }
-  const entries: PickEntry[] = pickEntries(o.profiles ?? collectionProfiles(ids, {}))
+  const allEntries: PickEntry[] = pickEntries(o.profiles ?? collectionProfiles(ids, {}))
+  // The show picks only from the set in play, which without a Pattern Set
+  // Switch is the whole collection.
+  const range = o.set ? { first: o.set.start[o.set.active], count: o.set.count[o.set.active] } : { first: 0, count: n }
+  const entries = o.set ? allEntries.slice(range.first, range.first + range.count) : allEntries
   const momentOf = (pace: { paceEnergy: PacingEnergy }): PickMoment => ({
     energy: o.applyEnergyBands && entries.some((entry) => entry.energy.length > 0)
       ? energyBandFromIntensity(pacingIntensity(pace.paceEnergy))
       : null,
     section: null,
   })
+
+  /** The pattern a set opens on: the first in order, or a draw. */
+  const openingIndex = (moment: PickMoment): number => range.first + (classicFormula(entries, moment)
+    ? (sequential ? 0 : Math.floor(rnd() * range.count))
+    : nextPatternIndex(entries, 0, moment, sequential ? 'opening' : 'first', rnd).index)
 
   let st = patternShowState.get(key)
   if (!st || st.seed !== o.seed) {
@@ -1086,16 +1113,13 @@ function evalPatternShow(
            volley: blankParticleVolley(),
            audioFade: o.audioEnergy === null ? 1 : silenceFadeTarget(o.audioEnergy),
            sequence: blankSequenceCursor(), entryEpoch: {}, entryClear: null, transSec: o.transSec,
-           roles: {}, roleFrom: {} }
+           roles: {}, roleFrom: {}, set: o.set?.active ?? 0, setLast: ['', ''], listening: 0 }
     if (sequencing) {
       const opened = advanceSequence(o.sequence ?? [], st.sequence, entries, 0, t, false, o.countBeats === true, 0, rnd)
       st.sequence = opened.cursor
       updatePatternSelection(st.sel, { ids, setActive: opened.cursor.patternIndex })
-    } else if (classicFormula(entries, momentOf(st))) {
-      updatePatternSelection(st.sel, { ids, setActive: sequential ? 0 : Math.floor(rnd() * n) })
     } else {
-      const opened = nextPatternIndex(entries, 0, momentOf(st), sequential ? 'opening' : 'first', rnd)
-      updatePatternSelection(st.sel, { ids, setActive: opened.index })
+      updatePatternSelection(st.sel, { ids, setActive: openingIndex(momentOf(st)) })
     }
     st.base = { ...st.sel.active }
     const openedIndex = st.sel.active.index
@@ -1131,10 +1155,11 @@ function evalPatternShow(
   // Mid-transition it cuts: stepping fast lands on each pattern in turn rather
   // than queueing crossfades. The firmware applies the same rule to `cur` and
   // `nxt`.
-  const heading = st.phase === 'trans' ? st.next : st.base
-  if (st.sel.active.id !== heading.id) {
+  const headForCursor = () => {
     const target = st.sel.active.index
-    if (st.phase === 'hold' && !sequencing) {
+    // The same pattern can sit in both sets, and there is nothing to blend
+    // between a pattern and itself.
+    if (st.phase === 'hold' && !sequencing && ids[target] !== st.base.id) {
       st.next = { ...st.sel.active }
       st.trans = o.pool.length ? o.pool[Math.floor(rnd() * o.pool.length)] : 'crossfade'
       st.transSec = o.transSec
@@ -1151,6 +1176,23 @@ function evalPatternShow(
       // Back to the outgoing pattern carries on with it rather than
       // restarting it, as the firmware's entry slot does.
       if (target !== outgoing) beginEntry(target)
+    }
+  }
+  const heading = st.phase === 'trans' ? st.next : st.base
+  if (st.sel.active.id !== heading.id) headForCursor()
+  // Pattern Set Switch: leave the set where it is and go back to where the
+  // other one was left, or to its opening pattern the first time. A set the
+  // collections have moved from under the cursor lands the same way.
+  if (o.set) {
+    const { active } = o.set
+    const at = st.sel.active.index
+    if (active !== st.set || at < range.first || at >= range.first + range.count) {
+      if (active !== st.set) st.setLast[st.set] = st.sel.active.id
+      st.set = active
+      const slots = ids.slice(range.first, range.first + range.count)
+      const left = slots.indexOf(st.setLast[active] || st.sel.active.id)
+      updatePatternSelection(st.sel, { ids, setActive: left >= 0 ? range.first + left : openingIndex(momentOf(st)) })
+      headForCursor()
     }
   }
   // A seek starts a full cooldown for the new hold.
@@ -1232,7 +1274,7 @@ function evalPatternShow(
       st.start = t
       beginEntry(target)
     }
-  } else if (st.phase === 'hold' && n > 1) {
+  } else if (st.phase === 'hold' && range.count > 1) {
     const timeUp = t >= st.start + patternHoldSeconds(st.hold, pacing, pacingIntensity(st.paceEnergy))
     if (timeUp && (!o.beatTransitions || beatEdge)) {
       // Sequential walks the collection in the order it was arranged; random
@@ -1240,9 +1282,10 @@ function evalPatternShow(
       // Equal positive weights over the whole collection keep that expression,
       // including the one random draw, so a seeded slideshow replays.
       const moment = momentOf(st)
-      const target = classicFormula(entries, moment)
-        ? (sequential ? (cur + 1) % n : (cur + 1 + Math.floor(rnd() * (n - 1))) % n)
-        : nextPatternIndex(entries, cur, moment, sequential ? 'sequential' : 'next', rnd).index
+      const at = cur - range.first
+      const target = range.first + (classicFormula(entries, moment)
+        ? (at + 1 + (sequential ? 0 : Math.floor(rnd() * (range.count - 1)))) % range.count
+        : nextPatternIndex(entries, at, moment, sequential ? 'sequential' : 'next', rnd).index)
       if (target !== cur) {
         st.next = { index: target, id: ids[target] }
         updatePatternSelection(st.sel, { ids, setActive: target })
@@ -1295,10 +1338,13 @@ function evalPatternShow(
   // Progress of the running transition, for the silence fade below; null
   // while holding.
   let transitionProgress: number | null = null
+  const listens = (index: number) => (o.listens?.(ids[index]) ? 1 : 0)
+  st.listening = listens(cur)
   if (st.phase === 'trans') {
     const transSec = st.transSec
     const prog = transSec <= 0 ? 1 : Math.min(1, (t - st.start) / transSec)
     transitionProgress = prog
+    st.listening += (listens(st.next.index) - st.listening) * prog
     const samePattern = ids[cur] === ids[st.next.index]
     frame = samePattern
       ? renderAt(cur)
@@ -1684,7 +1730,15 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
     // shared is shared outright: one collected-pattern renderer, one
     // `evalPatternShow`, one selection contract, the player's timing. What
     // differs is only audio the patterns ignore unless asked.
-    const ids = (input(id, 'patternset', null) as string[] | null) ?? []
+    // A live Pattern Set Switch hands over both of its sets, A's patterns then
+    // B's, as the sketch compiles them; anything else is one plain list.
+    const sources = patternSetSources(nodes, edges, id)
+    const ids = sources.sets
+      ? sources.collections.flatMap(collectionPatternIds)
+      : (input(id, 'patternset', null) as string[] | null) ?? []
+    const set: ActivePatternSet | undefined = sources.sets
+      ? { start: sources.sets.start, count: sources.sets.count, active: input(sources.sets.switchId, 'select', false) ? 1 : 0 }
+      : undefined
     const wired = (port: 'minTime' | 'maxTime' | 'transitionSec', fallback: number) =>
       incoming.has(`${id}:${port}`) ? num(id, port, props, port, fallback) : null
     const beatWired = incoming.has(`${id}:beat`)
@@ -1742,8 +1796,15 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       ),
     )
     const steps = controls ? Math.trunc(controls.patternSteps) : 0
-    const sequencing = settings.order === 'Sequence'
-    updatePatternSelection(selection, { ids, step: sequencing ? 0 : steps })
+    // A sequence walks one list, so it does not run across two sets; Checks
+    // refuses the pair and the slideshow plays Random.
+    const order = set && settings.order === 'Sequence' ? 'Random' : settings.order
+    const sequencing = order === 'Sequence'
+    const held = set && patternSetOf(set, selection.active.index)
+    updatePatternSelection(selection, {
+      ids, step: sequencing ? 0 : steps,
+      ...(set && held !== undefined ? { range: { start: set.start[held], count: set.count[held] } } : {}),
+    })
 
     let frame = evalPatternShow(key, ids, render, beat, {
       minTime: settings.minTime,
@@ -1767,7 +1828,8 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       },
       particleEnergyGate: particleFx?.energyGate ?? 0,
       seed: settings.seed,
-      order: settings.order,
+      order,
+      set,
       // Silence is the slideshow's own envelope below, so nothing fades here,
       // and energy tags do not narrow its picks. The energy is passed only
       // for Energy Pacing and the particles' Min Energy to read.
@@ -1775,7 +1837,8 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
         ? clamp01((timingAudio.micBass + timingAudio.micMids + timingAudio.micTreble) / 3)
         : null,
       audioReactive: () => false,
-      profiles: wiredProfiles(nodes, edges, id, ids),
+      listens: set && ((gid: string) => isAudioReactiveSubgraph(groups[gid]?.nodes ?? [])),
+      profiles: sources.collections.length > 0 ? patternSourceProfiles(sources.collections) : collectionProfiles(ids, {}),
       entryReset: groupStack.size === 0 ? deviceEntryResets()[id] : undefined,
       sequence: asPatternSteps(props.sequence, ids),
       stepDelta: sequencing ? steps : 0,
@@ -1796,13 +1859,16 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
         Math.max(0, elapsedT - previousFade.lastT),
       )
       patternSlideshowFadeState.set(key, { level, lastT: elapsedT })
-      if (level <= 0) frame = blankFrame(W, H)
-      else if (level < 1) {
+      // With two sets one is usually the plain one, so only the patterns that
+      // listen go dark in a quiet room.
+      const shown = set ? 1 - (1 - level) * (patternShowState.get(key)?.listening ?? 1) : level
+      if (shown <= 0) frame = blankFrame(W, H)
+      else if (shown < 1) {
         const dimmed = cloneFrame(frame)
         for (const row of dimmed) for (const pixel of row) {
-          pixel.r *= level
-          pixel.g *= level
-          pixel.b *= level
+          pixel.r *= shown
+          pixel.g *= shown
+          pixel.b *= shown
         }
         frame = dimmed
       }
@@ -1844,6 +1910,15 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
   // Engine resolves each id via the group registry.
   PatternCollection(_c, _id, props) {
     return { patternset: (props.patternIds as string[] | undefined) ?? [] }
+  },
+  // A Pattern Slideshow reads both sets itself (`patternSetSources`); this is
+  // the set in play, for anything that asks for a plain list. An empty side
+  // falls back to the other.
+  PatternSetSwitch({ input }, id, props) {
+    const a = (input(id, 'a', null) as string[] | null) ?? []
+    const b = (input(id, 'b', null) as string[] | null) ?? []
+    const [chosen, other] = input(id, 'select', props.select === true) ? [b, a] : [a, b]
+    return { patternset: chosen.length > 0 ? chosen : other }
   },
   // Outputs its toggled pool of extra transition styles; a Performance
   // Generator wired to it mixes them into its rule-based picks (resolved

@@ -44,6 +44,7 @@ type Engine = 'show' | 'player'
 const ENGINES: Record<string, readonly Engine[]> = {
   PatternMaster: ['player'],
   PatternSlideshow: ['show'],
+  PatternSetSwitch: ['show'],
 }
 
 /** A collection on two patterns, played by the engine into one LED output. */
@@ -80,6 +81,11 @@ function withTarget(engine: Engine, nodeType: string, port: string, wired: boole
       nodes.push(node('beat', 'ButtonBank', { buttons: singleButtonRow(27) }))
       edges.push(edge('beat', FIRST_BUTTON_HANDLE, engineId, 'beat'))
     }
+  } else if (nodeType === 'PatternSetSwitch') {
+    nodes.push(node('target', 'PatternSetSwitch'), node('second', 'PatternCollection', { patternIds: ['b', 'a'] }))
+    edges.splice(edges.findIndex((entry) => entry.targetHandle === 'patternset'), 1,
+      edge('collection', 'patternset', 'target', 'a'), edge('second', 'patternset', 'target', 'b'),
+      edge('target', 'patternset', engineId, 'patternset'))
   } else if (['TransportDisplay', 'InfoDisplay', 'SegmentDisplay'].includes(nodeType)) {
     const parts: Record<string, Record<string, unknown>> = {
       TransportDisplay: { partId: 'st7789-tft-240x240', csPin: 5, dcPin: 16, resetPin: 17, sckPin: 18, mosiPin: 23, backlightPin: 4 },

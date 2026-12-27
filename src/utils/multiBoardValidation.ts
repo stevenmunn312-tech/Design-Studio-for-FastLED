@@ -15,6 +15,7 @@
 //
 // With one board the merged result is the one-board result, unchanged: the
 // partition is the whole root graph and nothing is prefixed.
+import { collectionPatternIds, patternSetSources } from '../state/patterns/patternSets'
 import type { StudioEdge, StudioNode } from '../state/graphStore'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import type { GroupRegistry } from '../state/evaluator/types'
@@ -429,7 +430,7 @@ function multiBoardFindings(
 
     if (run === leader || clockSyncOf(run.board) !== 'follower' || !leaderCollection) continue
     const collection = patternCollectionIn(run.partition)
-    if (!collection || collection === leaderCollection || samePatternOrder(collection, leaderCollection)) continue
+    if (!collection || collection === leaderCollection || samePatternOrder(run.partition, leader.partition)) continue
     issues.push({
       id: `board-sync-collection-${run.board.id}`, severity: 'warning', category: 'show',
       title: `${boardName}'s show will not stay in step`,
@@ -536,17 +537,26 @@ function drivesSomething(run: BoardedRun): boolean {
   })
 }
 
+/** What a board's show plays: its Pattern Set Switch while that is live, else its collection. */
 function patternCollectionIn(partition: BoardPartition): StudioNode | null {
+  const switched = liveSwitchIn(partition)
+  if (switched) return partition.nodes.find((node) => node.id === switched.sets!.switchId) ?? null
   return partition.nodes.find((node) => nodeTypeOf(node) === 'PatternCollection') ?? null
 }
 
-function patternIdsOf(node: StudioNode): string[] {
-  const ids = properties(node).patternIds
-  return Array.isArray(ids) ? ids.map(String) : []
+function liveSwitchIn(partition: BoardPartition) {
+  return partition.nodes.filter((node) => nodeTypeOf(node) === 'PatternSlideshow')
+    .map((node) => patternSetSources(partition.nodes, partition.edges, node.id))
+    .find((sources) => sources.sets)
 }
 
-function samePatternOrder(a: StudioNode, b: StudioNode): boolean {
-  const left = patternIdsOf(a)
-  const right = patternIdsOf(b)
+function patternIdsIn(partition: BoardPartition): string[] {
+  return liveSwitchIn(partition)?.collections.flatMap(collectionPatternIds)
+    ?? collectionPatternIds(patternCollectionIn(partition) ?? undefined)
+}
+
+function samePatternOrder(a: BoardPartition, b: BoardPartition): boolean {
+  const left = patternIdsIn(a)
+  const right = patternIdsIn(b)
   return left.length === right.length && left.every((id, index) => id === right[index])
 }

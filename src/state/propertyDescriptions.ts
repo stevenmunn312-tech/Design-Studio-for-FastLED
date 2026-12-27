@@ -1410,6 +1410,9 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
   FrameSwitch: {
     select: 'On shows Frame B, off shows Frame A. A wire into Select overrides this.',
   },
+  PatternSetSwitch: {
+    select: 'On plays Patterns B, off plays Patterns A. A wire into Select overrides this and lets the board switch while it runs; with no wire, only the chosen set is built into the sketch.',
+  },
   Zones: {
     aEnabled: 'Turns this zone off without unwiring it; its rectangle then shows Base.',
     aX: 'Left edge of the zone as a fraction of the matrix width.',

@@ -201,6 +201,24 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
     defaultProperties: { patternIds: [], patternSections: {} },
   },
   {
+    // Two Pattern Collections and a switch, for one Pattern Slideshow: both
+    // sets are compiled and Select picks which one plays. Pattern Slideshow
+    // only; a Music Player or Performance Generator refuses it. See
+    // docs/design/pattern-shows.md#pattern-set-switch.
+    type: 'PatternSetSwitch',
+    label: 'Pattern Set Switch',
+    category: 'show',
+    inputs: [
+      { id: 'a', label: 'Patterns A', dataType: 'patternset' },
+      { id: 'b', label: 'Patterns B', dataType: 'patternset' },
+      { id: 'select', label: 'Select', dataType: 'bool' },
+    ],
+    propertyInputs: { select: 'select' },
+    defaultExposedInputs: ['select'],
+    outputs: [{ id: 'patternset', label: 'Patterns', dataType: 'patternset' }],
+    defaultProperties: { select: false },
+  },
+  {
     // A pool of transition styles (toggled via the chip grid, same catalogue
     // as the Transition node) for a show engine's `transitions` input. A
     // Music Player and a Pattern Slideshow pick one of them at each change;
@@ -398,6 +416,7 @@ export const SHOW_DESCRIPTIONS: Record<string, string> = {
   SongInfo: 'Opens the Music Player’s track report into one wire per field.',
   CrossfadeCycle: 'Crossfades through its inputs on a timer.',
   PatternCollection: 'Holds show patterns, each with a weight, energy tags, and restart or resume.',
+  PatternSetSwitch: 'Switches a Pattern Slideshow between two collections with a button or switch.',
   TransitionPool: 'Transition styles for a Music Player, Slideshow or Performance Generator.',
   PatternSlideshow: 'Plays a collection on a timer, in order, at random, or from a sequence.',
   PerformanceGenerator: 'Plans a timed show from music. Edit it in lanes, with ramps and locked sections.',

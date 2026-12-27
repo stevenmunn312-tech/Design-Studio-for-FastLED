@@ -1,3 +1,4 @@
+import { collectionPatternIds, patternSetSources } from '../state/patterns/patternSets'
 import type { StudioEdge, StudioNode } from '../state/graphStore'
 import { engineVersionNumber, type BackendHealth, type CompileCheckResult } from './backendClient'
 import { boardByFqbn } from '../state/upload/uploadStore'
@@ -653,6 +654,7 @@ export function buildHardwareValidationProfile(options: {
   const playerParticles = activePlayerParticles(nodes, edges, master)
   const performance = nodes.find((node) => nodeType(node) === 'PerformanceGenerator')
   const collection = nodes.find((node) => nodeType(node) === 'PatternCollection')
+  const played = master ? patternSetSources(nodes, edges, master.id).collections : []
   const transitionEdge = master && edges.find((edge) => edge.target === master.id && edge.targetHandle === 'transitions')
   const transitionNode = transitionEdge && nodes.find((node) => node.id === transitionEdge.source)
   const transitions = ((props(transitionNode).transitions as string[] | undefined) ?? []).map(String)
@@ -714,7 +716,9 @@ export function buildHardwareValidationProfile(options: {
         : null,
     },
     show: {
-      patternCount: Array.isArray(props(collection).patternIds) ? (props(collection).patternIds as unknown[]).length : 0,
+      patternCount: played.length > 1
+        ? new Set(played.flatMap(collectionPatternIds)).size
+        : collectionPatternIds(played[0] ?? collection).length,
       transitions,
       beatTrigger: !!master && edges.some((edge) => edge.target === master.id && edge.targetHandle === 'beat'),
       particleOverlay: !!playerParticles,

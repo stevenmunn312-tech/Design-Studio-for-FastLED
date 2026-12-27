@@ -9,6 +9,7 @@ import { beatDetectThreshold } from '../../audio/beatDetection'
 import { nativeBeatGateCpp } from '../audio/nativeBeatGateCpp'
 import { controlReferenceCpp, type ControlReference } from '../controlGraph'
 import { floatLit } from '../cppLiterals'
+import { patternSetSources } from '../../state/patterns/patternSets'
 import { playerParticleControlInputs, playerParticleLiveInputs } from './playerParticlesConfig'
 export { controlBundleVariable, showControlOutputIds, showControlTargets } from '../displays/templateControlRouting'
 
@@ -69,6 +70,10 @@ export function showControlRouting(
   // walks, so their number inputs are read with the show's other controls.
   const expanded = expandGroups(nodes, edges, groups)
   const postChain = enginePostChain(expanded.nodes, expanded.edges, targets.engineId)
+  // A live Pattern Set Switch between the collections and the slideshow.
+  const setSwitchId = targets.engineId
+    ? patternSetSources(nodes, edges, targets.engineId).sets?.switchId ?? null
+    : null
   // A Beat Detect fed by an Audio node reads the controller's one hosted
   // engine, so it is sampled from the engine's beat with the node's own
   // Threshold — the same forwarding the SD player does for its decoder, and
@@ -98,6 +103,7 @@ export function showControlRouting(
         ]
         : []),
       ...(postChain?.inputs ?? []),
+      ...(setSwitchId ? [{ nodeId: setSwitchId, port: 'select', type: 'bool' as const }] : []),
       // Player Particles' wired ports, read live as the preview reads them.
       ...playerParticleControlInputs(nodes, edges, targets.engineId),
     ],
@@ -141,6 +147,8 @@ export function showControlRouting(
     timingInputs: Object.fromEntries([...SHOW_TIMING_PORTS, 'beat'].map((port) =>
       [port, targets.engineId ? routing.scalarInputs.get(`${targets.engineId}:${port}`) : undefined])) as
       Partial<Record<ShowTimingPort, string>>,
+    /** Which set a live Pattern Set Switch plays: true is B. Null with no live switch. */
+    patternSetSelect: setSwitchId ? routing.scalarInputs.get(`${setSwitchId}:select`) ?? null : null,
     /** Wired Player Particles ports, by port; absent ports use the node's field. */
     particleInputs: playerParticleLiveInputs(nodes, edges, targets.engineId, routing.scalarInputs),
   }

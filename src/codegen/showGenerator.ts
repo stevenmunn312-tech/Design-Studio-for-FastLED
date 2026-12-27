@@ -34,7 +34,7 @@ import { FLUID_HELPER_CPP } from './helpers/fluidHelperCpp'
 import { FOURIER_HELPER_CPP } from './helpers/fourierHelperCpp'
 import { SIMPLEX_HELPER_CPP } from './helpers/simplexHelperCpp'
 import { FRAME_SAMPLE_HELPER_CPP } from './helpers/frameSampleHelperCpp'
-import { wiredTransitionStyles } from '../state/patterns/patternCollectionWiring'
+import { patternSourceProfiles, wiredTransitionStyles } from '../state/patterns/patternCollectionWiring'
 import { SYMMETRY_HELPER_CPP } from './helpers/symmetryHelperCpp'
 import { HUE_MIX_HELPER_CPP } from './helpers/hueMixHelperCpp'
 import { HSV_HELPER_CPP } from './helpers/hsvHelperCpp'
@@ -50,10 +50,8 @@ import { sanitizePin } from './hardwarePins'
 import { bufferAliasCpp, parseBufferAlias, parseBufferDecl, type RenderBufferType } from './renderBuffers'
 import { applyEntryReset, entrySlotCpp, persistentBuffer, type PersistentBuffer } from './player/entryReset'
 import { patternPickCpp } from './player/patternPickCpp'
-import {
-  collectionProfiles,
-  type CollectionProfileProps, type EnergyBand, type PatternEntryPolicy,
-} from '../state/patterns/patternPick'
+import { type EnergyBand, type PatternEntryPolicy } from '../state/patterns/patternPick'
+import { patternSetSources, type PatternSetRanges } from '../state/patterns/patternSets'
 import { asPatternSteps, type PatternStep } from '../state/patterns/patternSequence'
 import { sequenceTableCpp } from './player/patternSequenceCpp'
 import { patternPacingCpp } from './player/patternPacingCpp'
@@ -157,7 +155,10 @@ export function isPatternShow(nodes: StudioNode[], edges: StudioEdge[]): boolean
 
 interface ShowInfo {
   masterId: string
+  /** One pattern id per slot: the collection, or A's then B's behind a Pattern Set Switch. */
   patternIds: string[]
+  /** The two runs of slots behind a live Pattern Set Switch. */
+  sets: PatternSetRanges | null
   /** Shortest and longest hold in seconds, the Music Player's pair. */
   minTime: number
   maxTime: number
@@ -192,11 +193,10 @@ function showInfo(nodes: StudioNode[], edges: StudioEdge[], engineId?: string): 
   const master = nodes.find((n) => nodeType(n) === 'PatternSlideshow'
     && (!engineId || n.id === engineId) && engineFrameOutputs(n, nodes, edges).length > 0)
   if (!master) return null
-  const setEdge = edges.find((e) => e.target === master.id && e.targetHandle === 'patternset')
-  const collection = setEdge && nodes.find((n) => n.id === setEdge.source && nodeType(n) === 'PatternCollection')
-  if (!collection) return null
-  const patternIds = collection ? ((props(collection).patternIds as string[] | undefined) ?? []) : []
-  const profiles = collectionProfiles(patternIds, props(collection) as CollectionProfileProps)
+  const { collections, sets } = patternSetSources(nodes, edges, master.id)
+  if (collections.length === 0) return null
+  const profiles = patternSourceProfiles(collections)
+  const patternIds = profiles.ids
   const steps = asPatternSteps(props(master).sequence, patternIds)
   // The evaluator reads the same resolver, so a preview that fades for a second
   // and a device that cuts cannot be built from one graph.
@@ -206,13 +206,17 @@ function showInfo(nodes: StudioNode[], edges: StudioEdge[], engineId?: string): 
     beatSource: edges.some((edge) => edge.target === master.id
       && (edge.targetHandle === 'beat' || edge.targetHandle === 'audio')),
   })
-  const sequencing = settings.order === 'Sequence' && steps.length > 0
+  // A sequence walks one list, so it does not run across two sets. Validation
+  // refuses the pair; the preview plays Random too.
+  const order = sets && settings.order === 'Sequence' ? 'Random' : settings.order
+  const sequencing = order === 'Sequence' && steps.length > 0
   const pooledStyles = sequencing
     ? steps.map((step) => step.transition)
     : wiredTransitionStyles(nodes, edges, master.id)
   return {
     masterId: master.id,
     patternIds,
+    sets,
     minTime: settings.minTime,
     maxTime: settings.maxTime,
     transitionSec: settings.transitionSec,
@@ -220,7 +224,7 @@ function showInfo(nodes: StudioNode[], edges: StudioEdge[], engineId?: string): 
     energyPacing: settings.energyPacing,
     dwellsAndBursts: settings.dwellsAndBursts,
     transitionIds: transitionStyleIds(pooledStyles),
-    order: settings.order,
+    order,
     weights: profiles.weights,
     energy: profiles.energyTags,
     sections: profiles.sectionTags,
@@ -802,7 +806,11 @@ function showSelectionPlan(
  * headless build — three buttons and no screen — needs every one of these and
  * has no display half at all.
  */
-function showSelectionCpp(plan: ShowSelectionPlan, patternCount: number, names: readonly string[], holdSteps = false): {
+function showSelectionCpp(
+  plan: ShowSelectionPlan, patternCount: number, names: readonly string[], holdSteps = false,
+  /** The run of positions a step stays inside, as C++; absent is the whole collection. */
+  range: typeof SET_RANGE_CPP | null = null,
+): {
   forwards: string[]
   helpers: string[]
   setup: string[]
@@ -826,9 +834,13 @@ function showSelectionCpp(plan: ShowSelectionPlan, patternCount: number, names: 
     setup: [`  _selBegin(${plan.variable});`],
     // A step moves the running pattern. A sequence takes its steps itself,
     // walking the step list rather than the collection.
-    apply: bundle && !holdSteps
-      ? [`  _selUpdate(${plan.variable}, PATTERN_COUNT, ${bundle}.patternSteps);`]
-      : [],
+    apply: !bundle || holdSteps ? [] : range
+      ? [
+        `  ${plan.variable}.active -= ${range.first};   // Previous and Next stay inside the set in play`,
+        `  _selUpdate(${plan.variable}, ${range.count}, ${bundle}.patternSteps);`,
+        `  ${plan.variable}.active += ${range.first};`,
+      ]
+      : [`  _selUpdate(${plan.variable}, PATTERN_COUNT, ${bundle}.patternSteps);`],
     // The show's own advance goes through the selection, exactly as the SD
     // player's does, so a panel and the pixels never disagree about which
     // pattern is running.
@@ -849,6 +861,9 @@ function selectionSeedCpp(variable: string): string[] {
     `  if (!selSeeded) { selSeeded = true; _selSetActive(${variable}, PATTERN_COUNT, cur); }`,
   ]
 }
+
+/** C++ for the run of slots the set in play covers, behind a Pattern Set Switch. */
+const SET_RANGE_CPP = { first: 'SET_FIRST[showSet]', count: 'SET_COUNT[showSet]' } as const
 
 interface ShowDisplayEmission {
   /** Extra include lines the drivers need. */
@@ -1169,13 +1184,22 @@ export function generateShowSketch(
   })
   // What the meters' modes and policies reach, shared by their one renderer.
   const vuNeeds = stereoVuNeeds(stereoVuMeters)
-  const renderers = buildPatternRenderers(info.patternIds, groups, [], !!audio, !!audio, info.entry)
+  // Two sets may share a pattern. It takes a slot in each, and one function.
+  const { sets } = info
+  const slotIds = info.patternIds
+  const compiledIds = sets ? [...new Set(slotIds)] : slotIds
+  const slotFunction = slotIds.map((id, slot) => (sets ? compiledIds.indexOf(id) : slot))
+  const renderers = buildPatternRenderers(compiledIds, groups, [], !!audio, !!audio, compiledIds.map((_, fn) =>
+    (slotFunction.some((entry, slot) => entry === fn && info.entry[slot] !== 'resume') ? 'restart' : 'resume')))
+  const slotCount = slotIds.length
   const sequenceActive = info.order === 'Sequence' && info.steps.length > 0
   // A collection of one never transitions — the dwell simply never ends — so
   // the whole transition apparatus (showA/showB, the style pool, and the
   // compositing switch) is left out rather than emitted unreachable.
   // An empty sequence holds the current pattern instead of dwelling.
-  const rotates = info.order === 'Sequence' ? sequenceActive : renderers.count > 1
+  const rotates = info.order === 'Sequence' ? sequenceActive : slotCount > 1
+  // Two sets of one pattern each change only when the switch does.
+  const advances = rotates && (!sets || Math.max(...sets.count) > 1)
   // Root displays and their control chains live outside collected patterns.
   // Resolve them against the controller template rather than the pattern walk.
   const controls = showControlRouting(nodes, edges, opts.displayDocuments, info.masterId, groups)
@@ -1193,11 +1217,11 @@ export function generateShowSketch(
   // Without either there is no beat: Beat Transitions resolved off above, and
   // the overlay below has nothing to burst on.
   const beatExpr = controls.timingInputs.beat ?? (timingAudio ? '_audioBeat' : null)
-  const beatGated = rotates && info.beatTransitions
+  const beatGated = advances && info.beatTransitions
   // Sequence holds count beats; Sequential and Random draw a hold between Min
   // and Max Time, paced as the Music Player paces it.
   const countBeats = sequenceActive && info.beatTransitions
-  const holdTiming = rotates && !sequenceActive
+  const holdTiming = advances && !sequenceActive
   const pacingOptions = { energyPacing: info.energyPacing && timingAudio, dwellsAndBursts: info.dwellsAndBursts }
   // Player Particles bursts on the same beat, with Audio Reactive on or off:
   // wiring an enabled bundle is itself the ask. The preview reads the same
@@ -1262,11 +1286,12 @@ export function generateShowSketch(
     new Set([...boundDisplaySourceFields(controls.custom), ...(controls.link?.fields ?? [])]),
   )
   const selectionCpp = showSelectionCpp(
-    selection, renderers.count,
+    selection, slotCount,
     // Keyed by the engine, and a controller sketch runs exactly one show, so
     // the sole entry is this show's collection whatever node id it came under.
     Object.values(opts.patternNames ?? {})[0] ?? [],
     info.order === 'Sequence',
+    sets ? SET_RANGE_CPP : null,
   )
   const telemetryAsked = nodes.some((entry) => entry.data.nodeType === 'Board'
     && entry.data.properties?.reportTelemetry === true)
@@ -1340,7 +1365,7 @@ export function generateShowSketch(
     if (SPI_CHIPSETS.has(hw.chipset)) L.push(`#define CLOCK_PIN ${hw.clockPin}`)
   }
   L.push(...amplifierIdle.defines)
-  L.push(`#define PATTERN_COUNT ${renderers.count}`)
+  L.push(`#define PATTERN_COUNT ${slotCount}`)
   L.push('')
   // `leds` stays a static internal-RAM array even with PSRAM on (FastLED's
   // ESP32 drivers read it from ISR/DMA context); everything else moves. HUB75
@@ -1477,12 +1502,14 @@ export function generateShowSketch(
 
   // Pattern dispatch table (renders pattern i into `leds`).
   const entryOn = renderers.entryReset?.some(Boolean) === true
-  const entryFlags = renderers.entryReset ?? []
+  // By slot: a pattern both sets share may restart in one and resume in the other.
+  const entryFlags = slotFunction.map((fn, slot) => renderers.entryReset?.[fn] === true && info.entry[slot] !== 'resume')
   L.push(`void renderPattern(uint8_t i, uint32_t ms${entryOn ? ', bool entry' : ''}) {`)
   L.push('  switch (i) {')
-  for (let i = 0; i < renderers.count; i++) {
-    L.push(`    case ${i}: render_p${i}(ms${entryFlags[i] ? ', entry' : ''}); break;`)
-  }
+  slotFunction.forEach((fn, slot) => {
+    const entry = renderers.entryReset?.[fn] ? `, ${entryFlags[slot] ? 'entry' : 'false'}` : ''
+    L.push(`    case ${slot}: render_p${fn}(ms${entry}); break;`)
+  })
   L.push('  }')
   L.push('}')
   L.push('')
@@ -1559,7 +1586,7 @@ export function generateShowSketch(
   const pacing = holdTiming && (info.minTime !== info.maxTime || pacingOptions.energyPacing || pacingOptions.dwellsAndBursts
     || !!holdInputs.minTime || !!holdInputs.maxTime)
     // Only a cursor step mid-transition restarts a hold.
-    ? patternPacingCpp(pacingOptions, 'now', transitions && selection.used)
+    ? patternPacingCpp(pacingOptions, 'now', transitions && (selection.used || !!sets))
     : null
   const dwellMs = Math.round(info.minTime * 1000)
   const transMs = Math.round(info.transitionSec * 1000)
@@ -1574,14 +1601,29 @@ export function generateShowSketch(
   // Sequential starts at the top of the collection, because a slideshow whose
   // order was chosen deliberately should begin where the list does.
   const sequential = info.order === 'Sequential'
-  const firstPattern = sequential ? '0' : 'random8(PATTERN_COUNT)'
-  const nextPattern = sequential
-    ? '(cur + 1) % PATTERN_COUNT'
-    : '(cur + 1 + random8(PATTERN_COUNT - 1)) % PATTERN_COUNT'
+  // Behind a Pattern Set Switch every pick stays inside the set in play.
+  const { first: setFirst, count: setCount } = SET_RANGE_CPP
+  const inSet = (pick: string) => (sets ? `(uint8_t)(${setFirst} + ${pick})` : pick)
+  const curInSet = sets ? `(uint8_t)(cur - ${setFirst})` : 'cur'
+  const pickCount = sets ? setCount : 'PATTERN_COUNT'
+  const firstPattern = sequential ? (sets ? setFirst : '0') : inSet(`random8(${pickCount})`)
+  const nextPattern = inSet(sequential
+    ? `(${curInSet} + 1) % ${pickCount}`
+    : `(${curInSet} + 1 + random8(${pickCount} - 1)) % ${pickCount}`)
+  const sharedSlots = compiledIds.length < slotCount
   const pick = patternPickCpp(
     info.weights, info.energy, 'random8',
     info.steps.some((step) => step.index === undefined) ? info.sections : [],
+    sets ? SET_RANGE_CPP : undefined,
   )
+  if (sets) {
+    L.push('// Pattern Set Switch: patterns A come first in the table, then patterns B.')
+    L.push(`const uint8_t SET_FIRST[2] = { ${sets.start.join(', ')} };`)
+    L.push(`const uint8_t SET_COUNT[2] = { ${sets.count.join(', ')} };`)
+    if (sharedSlots) L.push(`const uint8_t SLOT_PATTERN[PATTERN_COUNT] = { ${slotFunction.join(', ')} };`)
+    L.push('static uint8_t showSet = 0;   // the set in play, 0 for A and 1 for B')
+    L.push('')
+  }
   if (pick.needsTable) {
     L.push(pick.prelude)
     L.push('')
@@ -1590,8 +1632,18 @@ export function generateShowSketch(
     L.push(sequenceTableCpp(info.steps, countBeats))
     L.push('')
   }
-  const weightedNext = pick.needsTable ? 'patternPick(cur, 1, 0, 0)' : nextPattern
-  const weightedFirst = pick.needsTable ? (sequential ? 'patternPick(0, 3, 0, 0)' : 'patternPick(0, 0, 0, 0)') : firstPattern
+  const weightedNext = pick.needsTable ? inSet(`patternPick(${curInSet}, 1, 0, 0)`) : nextPattern
+  const weightedFirst = pick.needsTable ? inSet(sequential ? 'patternPick(0, 3, 0, 0)' : 'patternPick(0, 0, 0, 0)') : firstPattern
+  // Behind a switch, only the patterns that listen go dark in a quiet room.
+  const listens = slotIds.map((id) => isAudioReactiveSubgraph(groups[id]?.nodes ?? []))
+  const fadeBySlot = !!sets && slideshowAudioAvailable && listens.some(Boolean) && !listens.every(Boolean)
+  // A set of one pattern has nothing to move on to.
+  const setCanAdvance = sets && Math.min(...sets.count) === 1 ? `${setCount} > 1 && ` : ''
+  if (fadeBySlot) {
+    L.push('// Which patterns listen, so only those fade in silence.')
+    L.push(`const uint8_t SLOT_LISTENS[PATTERN_COUNT] PROGMEM = { ${listens.map(Number).join(', ')} };`)
+    L.push('')
+  }
   L.push('void loop() {')
   if (emitTelemetry) L.push(TELEMETRY_LOOP_BEGIN_CPP)
   // Timed controls and patterns observe one clock snapshot. A wired Master
@@ -1655,6 +1707,11 @@ export function generateShowSketch(
     }
     if (pacing) L.push(...pacing.declarations.split('\n').map((line) => line.replace(/^ {2}/, '')))
   }
+  if (sets) {
+    L.push(`  const uint8_t setWanted = ${controls.patternSetSelect ?? 'false'} ? 1 : 0;`)
+    L.push('  static bool setSeeded = false;   // the board opens on whichever set the switch already names')
+    L.push('  if (!setSeeded) { setSeeded = true; showSet = setWanted; }')
+  }
   if (transitions) {
     L.push(`  static uint8_t  cur = ${sequenceActive ? '0' : weightedFirst}, nxt = 0${pooled || (sequenceActive && transitions) ? ', transType = 0' : ''};`)
     L.push('  static bool     transitioning = false;')
@@ -1690,6 +1747,34 @@ export function generateShowSketch(
     clockSync ? [boardSyncServiceCallCpp(clockSync, show)] : []
   const syncAdopt = (lines: string[]) => clockSync === 'follower' ? lines : []
   const locked = (condition: string) => clockSync === 'follower' && rotates ? `!_syncLocked() && ${condition}` : condition
+  // A set change leaves this set where it is and returns to where the other
+  // was left, or to its opening pattern the first time (evalPatternShow). It
+  // comes after the sync service: a locked follower plays the leader's set.
+  const setChange = (): string[] => {
+    if (!sets) return []
+    const playing = transitions ? 'transitioning ? nxt : cur' : 'cur'
+    return [
+      '  static int16_t setLast[2] = { -1, -1 };',
+      ...(clockSync === 'follower' ? [`  if (_syncLocked()) showSet = (${playing}) >= SET_FIRST[1] ? 1 : 0;`] : []),
+      `  if (${clockSync === 'follower' ? '!_syncLocked() && ' : ''}setWanted != showSet) {`,
+      `    setLast[showSet] = ${playing};`,
+      '    showSet = setWanted;',
+      `    const uint8_t setTarget = setLast[showSet] >= 0 ? (uint8_t)setLast[showSet] : ${weightedFirst};`,
+      ...(transitions
+        ? [
+          `    if (transitioning${sharedSlots ? ' || SLOT_PATTERN[setTarget] == SLOT_PATTERN[cur]' : ''}) {`,
+          `      cur = setTarget; transitioning = false;${paceReset}`,
+          '    } else {',
+          '      nxt = setTarget; transitioning = true;',
+          ...(pooled ? ['      transType = TRANS_POOL[random8(TRANS_POOL_N)];'] : []),
+          '    }',
+          '    phaseStart = now;',
+        ]
+        : [`    cur = setTarget;${advances ? ` phaseStart = now;${paceNext}` : ''}`]),
+      '  }',
+    ]
+  }
+  const slotListens = (slot: string) => `(float)pgm_read_byte(&SLOT_LISTENS[${slot}])`
   const patternNow = masterSpeedEmit.present ? 'animNow' : 'now'
   const renderCall = (indexExpr: string, slot: number, allowNew: boolean) => entryOn
     ? `renderCollected(${slot}, (uint8_t)(${indexExpr}), ${patternNow}, ${allowNew ? 'true' : 'false'})`
@@ -1777,7 +1862,7 @@ export function generateShowSketch(
     L.push('')
   } else if (!transitions) {
     L.push(`  static uint8_t cur = ${weightedFirst};`)
-    L.push('  static uint32_t phaseStart = 0;')
+    if (advances || clockSync) L.push('  static uint32_t phaseStart = 0;')
     if (selection.used) {
       L.push(...selectionSeedCpp(selection.variable))
       L.push(...selectionCpp.apply)
@@ -1785,8 +1870,10 @@ export function generateShowSketch(
     }
     L.push(...syncService({ cur: 'cur', nxt: '0', transType: '0', transitioning: 'false', phaseStart: 'phaseStart' }))
     L.push(...syncAdopt(boardSyncFollowerAdoptCpp({ transitions: false, transType: null, cursor: syncCursor })))
-    L.push(`  if (${locked(`now - phaseStart >= ${holdDue}${beatDue}`)}) { cur = ${weightedNext}; phaseStart = now;${paceNext} }`)
+    L.push(...setChange())
+    if (advances) L.push(`  if (${locked(`${setCanAdvance}now - phaseStart >= ${holdDue}${beatDue}`)}) { cur = ${weightedNext}; phaseStart = now;${paceNext} }`)
     L.push(`  ${renderCall('cur', 0, true)};`)
+    if (fadeBySlot) L.push(`  const float showListens = ${slotListens('cur')};`)
     if (displays.helpers.length > 0 || selection.used) L.push(`  ${SHOW_PATTERN_INDEX} = cur;`)
   } else {
     L.push(...syncService({
@@ -1794,19 +1881,24 @@ export function generateShowSketch(
       transitioning: 'transitioning', phaseStart: 'phaseStart',
     }))
     L.push(...syncAdopt(boardSyncFollowerAdoptCpp({ transitions: true, transType: pooled ? 'transType' : null, cursor: syncCursor })))
+    L.push(...setChange())
+    if (fadeBySlot) L.push(`  float showListens = ${slotListens('cur')};`)
     L.push('  if (!transitioning) {')
     L.push(`    ${renderCall('cur', 0, true)};`)
-    L.push(`    if (${locked(`now - phaseStart >= ${holdDue}${beatDue}`)}) {`)
-    L.push(`      nxt = ${weightedNext};`)
-    if (pooled) L.push('      transType = TRANS_POOL[random8(TRANS_POOL_N)];')
-    L.push('      transitioning = true; phaseStart = now;')
-    L.push('    }')
+    if (advances) {
+      L.push(`    if (${locked(`${setCanAdvance}now - phaseStart >= ${holdDue}${beatDue}`)}) {`)
+      L.push(`      nxt = ${weightedNext};`)
+      if (pooled) L.push('      transType = TRANS_POOL[random8(TRANS_POOL_N)];')
+      L.push('      transitioning = true; phaseStart = now;')
+      L.push('    }')
+    }
     L.push('  } else {')
     L.push(`    float p = ${transDur} > 0 ? (float)(now - phaseStart) / ${transDur} : 1.0f;`)
     L.push('    if (p >= 1.0f) p = 1.0f;')
     L.push(`    ${renderCall('cur', 0, false)}; ::memmove(showA, leds, sizeof(CRGB) * NUM_LEDS);  // outgoing`)
     L.push(`    ${renderCall('nxt', 1, true)}; ::memmove(showB, leds, sizeof(CRGB) * NUM_LEDS);  // incoming`)
     L.push(`    compositeTransition(${pooled ? 'transType' : info.transitionIds[0]}, leds, showA, showB, p);`)
+    if (fadeBySlot) L.push(`    showListens += (${slotListens('nxt')} - showListens) * p;`)
     L.push(`    if (p >= 1.0f) { ${entryOn ? 'commitEntrySlot(); ' : ''}cur = nxt; transitioning = false; phaseStart = now;${paceNext} }`)
     L.push('  }')
     L.push('')
@@ -1826,7 +1918,7 @@ export function generateShowSketch(
   }
   // Audio Reactive with nothing to hear is a graph error, so the fade is
   // emitted only where there is audio to measure.
-  if (slideshowAudioAvailable) {
+  if (slideshowAudioAvailable && (!sets || listens.some(Boolean))) {
     L.push('  // Audio-reactive slideshows fade the pattern to true black during silence.')
     L.push('  float _slideshowEnergy = constrain((_audioBass + _audioMids + _audioTreble) / 3.0f, 0.0f, 1.0f);')
     L.push(`  float _slideshowFadeTarget = _slideshowEnergy <= ${SLIDESHOW_SILENCE_THRESHOLD.toFixed(3)}f ? 0.0f : 1.0f;`)
@@ -1838,7 +1930,9 @@ export function generateShowSketch(
     L.push('  float _slideshowFadeStep = _slideshowFadeDt / _slideshowFadeSec;')
     L.push('  if (_slideshowFadeTarget < _slideshowFade) _slideshowFade = max(_slideshowFadeTarget, _slideshowFade - _slideshowFadeStep);')
     L.push('  else _slideshowFade = min(_slideshowFadeTarget, _slideshowFade + _slideshowFadeStep);')
-    L.push('  uint8_t _slideshowFade8 = (uint8_t)(_slideshowFade * 255.0f + 0.5f);')
+    L.push(fadeBySlot
+      ? '  uint8_t _slideshowFade8 = (uint8_t)((1.0f - (1.0f - _slideshowFade) * showListens) * 255.0f + 0.5f);'
+      : '  uint8_t _slideshowFade8 = (uint8_t)(_slideshowFade * 255.0f + 0.5f);')
     L.push('  if (_slideshowFade8 == 0) fill_solid(leds, NUM_LEDS, CRGB::Black);')
     L.push('  else if (_slideshowFade8 < 255) for (int _i = 0; _i < NUM_LEDS; _i++) leds[_i].nscale8_video(_slideshowFade8);')
     L.push('')

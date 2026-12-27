@@ -19,6 +19,8 @@ import { displayWidgetIsControl, normalizeDisplayControlRole } from '../state/di
 import { selectedAudioCapabilityKind } from '../state/audio/audioCapabilities'
 import { outputPortDataType } from '../build/boardLinks'
 import { nodeLabel } from './graphDiagnostics'
+import { PATTERN_SET_SWITCH_TYPE, collectionPatternIds, patternSetSources } from '../state/patterns/patternSets'
+import { asSlideshowOrder } from '../state/patterns/patternSlideshow'
 
 interface PlayerControlMappingIssue {
   id: string
@@ -45,6 +47,46 @@ interface ShowEngineIssue {
   fix: string
   nodeIds: string[]
   nodeLabel: string
+}
+
+/** A wired Pattern Set Switch: what plays through it, and what each side holds. */
+function patternSetSwitchIssues(nodes: StudioNode[], edges: StudioEdge[]): ShowEngineIssue[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  return nodes.filter((node) => node.data.nodeType === PATTERN_SET_SWITCH_TYPE).flatMap((node) => {
+    const found: ShowEngineIssue[] = []
+    const report = (id: string, severity: ShowEngineIssue['severity'], title: string, message: string, fix: string, others: string[] = []) =>
+      found.push({ id: `${node.id}-${id}`, severity, title, message, fix, nodeIds: [node.id, ...others], nodeLabel: nodeLabel(node) })
+    const targets = edges.filter((edge) => edge.source === node.id).flatMap((edge) => byId.get(edge.target) ?? [])
+    if (targets.length === 0) return found
+    for (const target of targets) {
+      if (target.data.nodeType === 'PatternSlideshow') {
+        if (patternSetSources(nodes, edges, target.id).sets
+          && asSlideshowOrder((target.data.properties as Record<string, unknown>).order) === 'Sequence') {
+          report('sequence', 'error', 'A Sequence cannot run across two pattern sets',
+            `${nodeLabel(target)} is set to Sequence, whose steps walk one list of patterns, but a Pattern Set Switch feeds it two.`,
+            'Set Pattern Order to Random or Sequential, or wire one Pattern Collection straight to the slideshow.', [target.id])
+        }
+      } else {
+        report('engine', 'error', 'Pattern Set Switch works with a Pattern Slideshow only',
+          `${nodeLabel(target)} cannot switch between two pattern sets, so the build would have no patterns to play.`,
+          'Use a Pattern Slideshow, or wire one Pattern Collection straight in.', [target.id])
+      }
+    }
+    for (const [port, name] of [['a', 'Patterns A'], ['b', 'Patterns B']] as const) {
+      const edge = edges.find((entry) => entry.target === node.id && entry.targetHandle === port)
+      const source = edge && byId.get(edge.source)
+      if (source && source.data.nodeType !== 'PatternCollection') {
+        report(`${port}-source`, 'error', `${name} needs a Pattern Collection`,
+          `${nodeLabel(source)} is wired to ${name}, and the switch reads patterns only from a Pattern Collection.`,
+          `Wire a Pattern Collection into ${name}.`, [source.id])
+      } else if (collectionPatternIds(source).length === 0) {
+        report(`${port}-empty`, 'warning', `${name} has no patterns`,
+          `Nothing is in the set on ${name}, so the switch has only one set to play and Select does nothing.`,
+          source ? `Add patterns to ${nodeLabel(source)}.` : `Wire a Pattern Collection into ${name}.`, source ? [source.id] : [])
+      }
+    }
+    return found
+  })
 }
 
 /**
@@ -140,6 +182,7 @@ export function showEngineIssues(nodes: StudioNode[], edges: StudioEdge[]): Show
     }
   }
 
+  issues.push(...patternSetSwitchIssues(nodes, edges))
   return issues
 }
 

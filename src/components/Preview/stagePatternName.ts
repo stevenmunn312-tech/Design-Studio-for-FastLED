@@ -1,6 +1,7 @@
 import type { ShowFile } from '../../types/showFile'
 import type { GraphMeta, StudioEdge, StudioNode } from '../../state/graphStore'
 import { isPatternSelect } from '../../state/patterns/patternSelection'
+import { enginePatternIds } from '../../state/patterns/patternSets'
 import { isDisplaySignal } from '../../state/displays/displaySignal'
 import { showStateAt } from '../../state/player/showPreview'
 
@@ -107,9 +108,7 @@ export function activeStagePatternName(
   }
 
   if (nodeTypeOf(sourceNode) === 'PatternMaster' || nodeTypeOf(sourceNode) === 'PatternSlideshow') {
-    const setEdge = edges.find((edge) => edge.target === sourceNode.id && edge.targetHandle === 'patternset')
-    const collection = nodes.find((node) => node.id === setEdge?.source && nodeTypeOf(node) === 'PatternCollection')
-    const patternIds = ((collection?.data.properties as { patternIds?: string[] } | undefined)?.patternIds) ?? []
+    const patternIds = enginePatternIds(nodes, edges, sourceNode.id)
     if (patternIds.length === 0) return null
     // A graph edit can briefly leave the last preview snapshot in the store.
     // Only accept a live id that still belongs to the currently wired set.

@@ -17,6 +17,7 @@ import type { GroupRegistry } from '../state/graphEvaluator'
 import type { PatternThumbnail } from '../state/patterns/patternThumbnail'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { DISPLAY_SOURCE_NODE_TYPES } from '../state/displays/displaySignal'
+import { enginePatternIds } from '../state/patterns/patternSets'
 
 /**
  * Baked pictures per rotating-engine node id.
@@ -46,17 +47,13 @@ export function browserPlayer(
     && DISPLAY_SOURCE_NODE_TYPES[node.data.nodeType] === 'slideshow')
 }
 
-/** The pattern ids behind a player, through its own collection wire. */
+/** The pattern ids behind a player, through its collection wire or a Pattern Set Switch. */
 export function playerPatternIds(
   player: StudioNode,
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
 ): string[] {
-  const wire = edges.find((edge) => edge.target === player.id && edge.targetHandle === 'patternset')
-  if (!wire) return []
-  const collection = nodes.find((node) => node.id === wire.source)
-  const ids = (collection?.data.properties as { patternIds?: string[] } | undefined)?.patternIds
-  return Array.isArray(ids) ? ids : []
+  return enginePatternIds(nodes, edges, player.id)
 }
 
 /**

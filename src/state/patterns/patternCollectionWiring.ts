@@ -1,6 +1,7 @@
 import type { Edge } from '@xyflow/react'
 import type { StudioNode, StudioNodeData } from '../graphStore'
-import { collectionProfiles, type CollectionProfiles } from './patternPick'
+import { collectionProfiles, type CollectionProfileProps, type CollectionProfiles } from './patternPick'
+import { collectionPatternIds, patternSetSources } from './patternSets'
 import { paletteBankEntries } from '../palettes/paletteBank'
 import { isStudioPalette } from '../palettes/paletteCatalog'
 
@@ -10,6 +11,8 @@ const nodeType = (node: StudioNode) => (node.data as StudioNodeData).nodeType
  * The Pattern Collection wired into a show engine's `patternset` input: its
  * ordered group ids and each pattern's section tags (aligned by index;
  * `[]` means eligible in any section). Both are empty when nothing is wired.
+ * Through a live Pattern Set Switch it is both collections, one after the
+ * other, each pattern with its own collection's settings (patternSets.ts).
  *
  * Kept in this dependency-light module because live music analysis needs the
  * graph query, while firmware upload additionally needs the much larger
@@ -26,18 +29,20 @@ export function wiredPatternCollection(
     ? node.id === engineId
     : nodeType(node) === 'PerformanceGenerator' || nodeType(node) === 'PatternMaster')
   if (!engine) return empty
-  const link = edges.find((edge) => edge.target === engine.id && edge.targetHandle === 'patternset')
-  if (!link) return empty
-  const collection = nodes.find((node) => node.id === link.source && nodeType(node) === 'PatternCollection')
-  if (!collection) return empty
-  const properties = collection.data.properties as {
-    patternIds?: string[]
-    patternSections?: Record<string, string[]>
-    patternWeights?: Record<string, unknown>
-    patternEnergy?: Record<string, readonly unknown[] | undefined>
-    patternEntry?: Record<string, unknown>
+  return patternSourceProfiles(patternSetSources(nodes, edges, engine.id).collections)
+}
+
+/** The settings of each slot, taken from the collection that holds it. */
+export function patternSourceProfiles(collections: readonly StudioNode[]): CollectionProfiles {
+  const parts = collections.map((collection) =>
+    collectionProfiles(collectionPatternIds(collection), collection.data.properties as CollectionProfileProps))
+  return {
+    ids: parts.flatMap((part) => part.ids),
+    sectionTags: parts.flatMap((part) => part.sectionTags),
+    weights: parts.flatMap((part) => part.weights),
+    energyTags: parts.flatMap((part) => part.energyTags),
+    entry: parts.flatMap((part) => part.entry),
   }
-  return collectionProfiles(properties.patternIds ?? [], properties)
 }
 
 /**

@@ -5,6 +5,7 @@
  * and code generation all need the answer, and none of those layers should
  * have to import another one merely to repeat its predicates.
  */
+import { patternSetSources } from '../patterns/patternSets'
 import { POWER_SWITCH_RGB_SIGNAL_PORTS, powerSwitchRgb } from '../peripherals/powerSwitch'
 
 /** A Power Switch RGB strip's inputs whose wire lets it light. */
@@ -203,10 +204,7 @@ function hasPatternCollection<T extends BuildModeNode>(
   nodes: T[],
   edges: BuildModeEdge[],
 ): boolean {
-  const sources = new Set(edges
-    .filter((edge) => edge.target === slideshow.id && (edge.targetHandle ?? '') === 'patternset')
-    .map((edge) => edge.source))
-  return nodes.some((node) => sources.has(node.id) && node.data.nodeType === 'PatternCollection')
+  return patternSetSources(nodes, edges, slideshow.id).collections.length > 0
 }
 
 function standaloneVuOutput<T extends BuildModeNode>(nodes: T[]): boolean {

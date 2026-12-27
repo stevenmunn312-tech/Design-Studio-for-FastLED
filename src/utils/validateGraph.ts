@@ -1,3 +1,4 @@
+import { collectionPatternIds, patternSetSources } from '../state/patterns/patternSets'
 import { expandGroups } from '../state/expandGroups'
 import type { GroupRegistry } from '../state/evaluator/types'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
@@ -698,19 +699,16 @@ export const MAX_FIRMWARE_PATTERNS = 255
 
 /** Collections a pattern engine would compile, with more patterns than its cursors address. */
 function oversizedPatternCollections(nodes: StudioNode[], edges: StudioEdge[]): { collection: StudioNode; count: number }[] {
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  const seen = new Set<string>()
-  const found: { collection: StudioNode; count: number }[] = []
+  const found = new Map<string, { collection: StudioNode; count: number }>()
   for (const edge of edges) {
-    if (String(edge.targetHandle ?? '') !== 'patternset' || seen.has(String(edge.source))) continue
-    const collection = byId.get(String(edge.source))
-    if (!collection || collection.data.nodeType !== 'PatternCollection') continue
-    seen.add(collection.id)
-    const ids = (collection.data.properties as Record<string, unknown>).patternIds
-    const count = Array.isArray(ids) ? ids.length : 0
-    if (count > MAX_FIRMWARE_PATTERNS) found.push({ collection, count })
+    if (String(edge.targetHandle ?? '') !== 'patternset') continue
+    const { collections, sets } = patternSetSources(nodes, edges, edge.target)
+    // Two sets behind a live Pattern Set Switch share one cursor.
+    const collection = sets ? nodes.find((node) => node.id === sets.switchId) : collections[0]
+    const count = collections.reduce((sum, entry) => sum + collectionPatternIds(entry).length, 0)
+    if (collection && count > MAX_FIRMWARE_PATTERNS) found.set(collection.id, { collection, count })
   }
-  return found
+  return [...found.values()]
 }
 
 export function findPatternCountErrors(nodes: StudioNode[], edges: StudioEdge[]): string[] {
@@ -2346,7 +2344,7 @@ export function buildGraphDiagnostics(
   for (const { collection, count } of oversizedPatternCollections(nodes, edges)) {
     diagnostics.push({
       id: `${collection.id}-too-many-patterns`, severity: 'error', category: 'show',
-      title: `Pattern Collection holds more than ${MAX_FIRMWARE_PATTERNS} patterns`,
+      title: `${collection.data.nodeType === 'PatternCollection' ? 'Pattern Collection' : 'Pattern Set Switch'} holds more than ${MAX_FIRMWARE_PATTERNS} patterns`,
       message: `${nodeLabel(collection)} lists ${count} patterns, but the sketch's pattern cursor counts to ${MAX_FIRMWARE_PATTERNS}, so the ones past it would never play.`,
       fix: `Remove ${count - MAX_FIRMWARE_PATTERNS} patterns from ${nodeLabel(collection)}, or split the show across collections.`,
       nodeIds: [collection.id], nodeLabel: nodeLabel(collection),

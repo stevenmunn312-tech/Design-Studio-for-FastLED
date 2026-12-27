@@ -288,6 +288,44 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
     }),
   },
 
+  PatternSetSwitch: {
+    overview: [
+      'Pattern Set Switch gives one Pattern Slideshow two Pattern Collections and picks which one plays. Off plays Patterns A, which is what the board shows at power-on; on plays Patterns B.',
+      'Wire a Button through a Trigger set to Toggle into Select, and each press swaps sets. A switch that stays where you put it can go straight into Select. The show blends into the other set with its usual transition and goes back to the pattern that set was left on; a press during a transition cuts. Next and Previous stay inside the set that is playing.',
+      'Both sets are compiled into the sketch, but only the pattern on screen is drawn. A pattern in both sets is compiled once. With nothing wired to Select, the field picks a set and only that one is built.',
+      'For a set of audio patterns, wire a microphone or line-in Audio node into the slideshow and turn on Audio Reactive. In silence only the patterns that listen fade to black. Pattern Order must be Random or Sequential, and a Music Player or Performance Generator cannot use this node.',
+    ],
+    inputs: {
+      a: 'The Pattern Collection that plays while Select is off.',
+      b: 'The Pattern Collection that plays while Select is on.',
+      select: 'Off plays Patterns A, on plays Patterns B.',
+    },
+    outputs: {
+      patternset: 'Both sets, for a Pattern Slideshow’s Patterns input.',
+    },
+    outcome: 'Add saved patterns to both Pattern Collections, then press the Button to swap between them.',
+    example: example({
+      featured: 'PatternSetSwitch',
+      title: 'A button swaps the whole show',
+      nodes: {
+        calm: ['PatternCollection'],
+        lively: ['PatternCollection'],
+        button: ['ButtonBank'],
+        toggle: ['Trigger', { triggerOp: 'toggle' }],
+        sets: ['PatternSetSwitch'],
+        slideshow: ['PatternSlideshow', { minTime: 8, maxTime: 20 }],
+      },
+      wires: [
+        'calm.patternset > sets.a', 'lively.patternset > sets.b',
+        `button.${FIRST_BUTTON_HANDLE} > toggle.trigger`, 'toggle.out > sets.select',
+        'sets.patternset > slideshow.patternset',
+      ],
+      explanation: 'The slideshow starts on the first collection. Trigger turns each press of the Button into on or off, and Pattern Set Switch plays the second collection while it is on.',
+      preview: 'Once both collections hold patterns, the {output} plays the first. Press the Button node to blend into the second, and again to come back.',
+      workflow: true,
+    }),
+  },
+
   TransitionPool: {
     overview: [
       'Transition Pool is a set of transition styles for a show to choose from. Tick the styles you want in its body; the player picks among them at each pattern change.',

@@ -84,6 +84,8 @@ export interface PatternSelectionInput {
   encoder?: number | null
   /** Counts per selection step for this encoder. */
   encoderCountsPerStep?: number
+  /** The run of positions a step stays inside; absent is the whole list. */
+  range?: { start: number; count: number }
   /** The show's own advance, by index. Ignored while it matches. */
   setActive?: number | null
 }
@@ -135,8 +137,9 @@ export function blankPatternSelection(): PatternSelectionState {
  * holding a pattern across frames needs it — a running show's transition target
  * as much as the selection itself.
  *
- * A collection with the same id twice resolves to its first occurrence, so the
- * answer is at least deterministic; the editor does not produce one.
+ * One collection never holds an id twice, but two behind a Pattern Set Switch
+ * may share a pattern. A cursor already on its id stays where it is; otherwise
+ * the first occurrence answers.
  */
 export function reconcilePatternCursor(cursor: PatternCursor, ids: readonly string[]): void {
   if (ids.length === 0) {
@@ -144,6 +147,7 @@ export function reconcilePatternCursor(cursor: PatternCursor, ids: readonly stri
     cursor.index = -1
     return
   }
+  if (cursor.id && ids[cursor.index] === cursor.id) return
   const found = cursor.id ? ids.indexOf(cursor.id) : -1
   if (found >= 0) {
     cursor.index = found
@@ -221,10 +225,11 @@ export function updatePatternSelection(
     steps += encoderSteps(state, Number(input.encoder), input.encoderCountsPerStep)
   }
   if (ids.length > 0 && steps !== 0) {
-    const n = ids.length
+    const start = input.range?.start ?? 0
+    const n = input.range?.count ?? ids.length
     // Wraps rather than stopping: a shaft that keeps turning at the end of the
     // list and does nothing feels broken, and an encoder has no ends to hit.
-    const next = (((state.active.index + steps) % n) + n) % n
+    const next = start + (((state.active.index - start + steps) % n) + n) % n
     if (next !== state.active.index || ids[next] !== state.active.id) {
       pointAt(state.active, ids, next)
       activeChanged = 'step'

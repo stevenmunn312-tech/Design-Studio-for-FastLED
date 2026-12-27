@@ -364,6 +364,10 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
 
 ## Shows, collections and transitions
 
+- **Ask `patternSetSources` what feeds an engine**, never the `patternset` wire's own
+  source: a Pattern Set Switch may sit between, and then a show has two collections and
+  its indices are slots, so one pattern id can appear twice
+  ([design](../../design/pattern-shows.md#pattern-set-switch)).
 - **A Performance Generator's show plays down its Show wire.**
   `PerformanceGeneratorBody` owns the audio clock and publishes show and position
   to `showPlayback.ts`; the generator's evaluate handler draws it there (its bake

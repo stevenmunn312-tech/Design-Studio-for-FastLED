@@ -6,6 +6,7 @@
  * Only what the sketch will hold counts: functions with different parameters
  * are overloads, and a name the cleanup passes remove is declared nowhere.
  */
+import { collectionPatternIds, patternSetSources, unbuiltCollectionIds } from '../state/patterns/patternSets'
 import { finishCpp } from '../codegen/cppCleanup'
 import { cppCode, enumeratorNames } from '../codegen/cppReachability'
 import { reachableFromOutputs } from '../codegen/emitOrder'
@@ -317,18 +318,22 @@ export function codeGlobalValidationIssues(nodes: StudioNode[], edges: StudioEdg
     // A node inside a group is found through the Group node that holds it.
     nodeId: nodes.find((entry) => node.id === entry.id || node.id.startsWith(`${entry.id}__`))?.id ?? node.id,
   }))
-  const collections = nodes.filter((node) => node.data.nodeType === 'PatternCollection'
+  const unbuilt = unbuiltCollectionIds(nodes, edges)
+  const collections = nodes.filter((node) => node.data.nodeType === 'PatternCollection' && !unbuilt.has(node.id)
     && edges.some((edge) => edge.source === node.id))
-  const sketches = collections.map((collection) => {
-    const ids = collection.data.properties.patternIds
+  // The two sets behind a live Pattern Set Switch are compiled into one sketch.
+  const paired = nodes.map((node) => patternSetSources(nodes, edges, node.id))
+    .filter((sources) => sources.sets).map((sources) => sources.collections)
+  const builds = [...paired, ...collections.filter((entry) => !paired.some((pair) => pair.includes(entry))).map((entry) => [entry])]
+  const sketches = builds.map((build) => {
     // Patterns whose Global sections come out as the same text are written
     // once, one pattern listed twice included.
     const written = new Set<string>()
-    const patterns = (Array.isArray(ids) ? ids : []).flatMap((id, index) => {
+    const patterns = build.flatMap((collection) => collectionPatternIds(collection).flatMap((id, index) => {
       const group = typeof id === 'string' ? groups[id] : undefined
       // A pattern with no Group Output is compiled as a blank frame.
       if (!group?.nodes.some((node) => node.data.nodeType === 'GroupOutput')) return []
-      const own = sections(group.nodes, group.edges, groups, 'GroupOutput', id as string, (node) => ({
+      const own = sections(group.nodes, group.edges, groups, 'GroupOutput', id, (node) => ({
         label: `${nodeLabel(node)} (pattern ${index + 1} in ${nodeLabel(collection)})`,
         nodeId: collection.id,
       }))
@@ -337,7 +342,7 @@ export function codeGlobalValidationIssues(nodes: StudioNode[], edges: StudioEdg
       if (written.has(text)) return []
       written.add(text)
       return own
-    })
+    }))
     return [...root, ...patterns]
   })
   const issues = (sketches.length ? sketches : [root]).flatMap(conflicts)

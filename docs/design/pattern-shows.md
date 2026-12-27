@@ -185,6 +185,29 @@ Differences from Music Player, each with its reason:
   freezes motion inside patterns without freezing the changeover. A Music Player
   refuses Master Speed because its animation clock is the track position.
 
+### Pattern Set Switch
+
+`PatternCollection x2 -> PatternSetSwitch -> PatternSlideshow`: one slideshow, two
+collections, and a Select wire that picks which plays. One engine renders a build, so
+two slideshows behind a Frame Switch are refused; this is the supported route.
+
+- **One list of slots.** `patternSetSources` (`src/state/patterns/patternSets.ts`) is
+  the one answer to what feeds an engine. A live switch (Select wired, a pattern on
+  both sides) gives A's patterns then B's, and a set is a run of slots. Names,
+  thumbnails, displays ("7 of 12") and board sync all count slots. With Select unwired
+  the field picks a side when the sketch is built and only that side is compiled.
+- **Shared patterns.** A pattern in both sets has a slot in each, with that
+  collection's weight and entry policy, and one compiled function.
+- **A change** uses the show's own transition, or cuts mid-transition as a step does.
+  Each set remembers the pattern it was left on and opens with its ordinary first pick.
+  Picks, Next and Previous stay inside the set. The board opens on whichever set Select
+  names at power-on.
+- **Silence fade.** With Audio Reactive on, only slots whose pattern listens
+  (`isAudioReactiveSubgraph`) fade. A slideshow on one collection fades every pattern.
+- **Sync.** A locked follower plays the leader's set and ignores its own Select.
+- **Not supported:** Sequence order, a switch feeding a switch, and the Music Player
+  or Performance Generator (`patternSetSwitchIssues`).
+
 ## Choosing patterns for a Collection
 
 Filling a Collection is browsing. The add-patterns dialog uses facet chips (OR within

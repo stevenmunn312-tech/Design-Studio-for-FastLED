@@ -6,6 +6,7 @@
  * caller wants plain strings, a `find...Errors` wrapper. Split from
  * validateGraph.ts, which still exports all of it.
  */
+import { unbuiltCollectionIds } from '../state/patterns/patternSets'
 import { expandGroups } from '../state/expandGroups'
 import type { GroupRegistry } from '../state/evaluator/types'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
@@ -1143,8 +1144,9 @@ const COLLECTED_PATTERN_RULES: readonly {
 /** Only a wired collection counts, as only that one is compiled. */
 export function collectedPatternValidationIssues(nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry = {}): GraphDiagnostic[] {
   const issues: GraphDiagnostic[] = []
+  const unbuilt = unbuiltCollectionIds(nodes, edges)
   for (const collection of nodes) {
-    if (collection.data.nodeType !== 'PatternCollection' || !edges.some((edge) => edge.source === collection.id)) continue
+    if (collection.data.nodeType !== 'PatternCollection' || unbuilt.has(collection.id) || !edges.some((edge) => edge.source === collection.id)) continue
     const ids = (collection.data.properties as Record<string, unknown>).patternIds
     if (!Array.isArray(ids)) continue
     const patterns = ids.flatMap((id) => {

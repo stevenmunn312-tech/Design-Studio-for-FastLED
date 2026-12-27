@@ -3,6 +3,7 @@
  * pattern collections allocate on the board, and the budget findings built on
  * it. Split from validateGraph.ts, which still exports all of it.
  */
+import { unbuiltCollectionIds } from '../state/patterns/patternSets'
 import type { GroupRegistry } from '../state/evaluator/types'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { NODE_LIBRARY } from '../state/nodeLibrary'
@@ -458,13 +459,15 @@ export function patternRamBudget(nodes: StudioNode[]): PatternRamBudget | undefi
  */
 function collectionAllocations(
   nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[],
   reachable: ReadonlySet<string>,
   groups: GroupRegistry,
   dims: { w: number; h: number },
 ): GraphAllocations | null {
   const patternIds = new Set<string>()
+  const unbuilt = unbuiltCollectionIds(nodes, edges)
   for (const node of nodes) {
-    if (node.data.nodeType !== 'PatternCollection' || !reachable.has(node.id)) continue
+    if (node.data.nodeType !== 'PatternCollection' || !reachable.has(node.id) || unbuilt.has(node.id)) continue
     const ids = (node.data.properties as Record<string, unknown>)?.patternIds
     if (Array.isArray(ids)) for (const id of ids) if (typeof id === 'string') patternIds.add(id)
   }
@@ -565,7 +568,7 @@ export function estimateFirmwareRam(
 
   const dims = { w, h }
   const root = graphAllocations(nodes, edges, reachable, dims, aliasedTerminalId)
-  const patterns = groups ? collectionAllocations(nodes, reachable, groups, dims) : null
+  const patterns = groups ? collectionAllocations(nodes, edges, reachable, groups, dims) : null
   const frameBufferBytes = root.frameBufferBytes + (patterns?.frameBufferBytes ?? 0)
   const fieldBufferBytes = root.fieldBufferBytes + (patterns?.fieldBufferBytes ?? 0)
   let statefulBytes = root.statefulBytes + (patterns?.statefulBytes ?? 0)

@@ -68,12 +68,18 @@ export function patternPickCpp(
   energy: readonly (readonly EnergyBand[])[],
   rng: 'random8' | 'random',
   sections: readonly (readonly string[])[] = [],
+  /**
+   * Pick from one run of the tables: C++ for its first index and its length.
+   * `cur` and the result are then counted from that first index.
+   */
+  range?: { first: string; count: string },
 ): PatternPickCpp {
   const force = sections.some((tags) => tags.length > 0)
   if (weights.length < 2 || (!force && !patternPickNeedsTable(weights, energy))) {
     return { prelude: '', needsTable: false }
   }
   const count = weights.length
+  const at = range ? `${range.first} + i` : 'i'
   const weightBytes = weights.map((weight) => String(Math.max(0, Math.min(16, Math.round(weight))))).join(', ')
   const energyBytes = Array.from({ length: count }, (_, index) => String(energyMask(energy[index] ?? []))).join(', ')
   const sectionBytes = Array.from({ length: count }, (_, index) => String(sectionMask(sections[index] ?? []))).join(', ')
@@ -97,9 +103,9 @@ export function patternPickCpp(
     `static const uint8_t kPickWeight[${count}] PROGMEM = { ${weightBytes} };`,
     `static const uint8_t kPickEnergy[${count}] PROGMEM = { ${energyBytes} };`,
     `static const uint8_t kPickSection[${count}] PROGMEM = { ${sectionBytes} };`,
-    'static uint8_t pickWeight(uint8_t i) { return pgm_read_byte(&kPickWeight[i]); }',
-    'static uint8_t pickEnergy(uint8_t i) { return pgm_read_byte(&kPickEnergy[i]); }',
-    'static uint8_t pickSection(uint8_t i) { return pgm_read_byte(&kPickSection[i]); }',
+    `static uint8_t pickWeight(uint8_t i) { return pgm_read_byte(&kPickWeight[${at}]); }`,
+    `static uint8_t pickEnergy(uint8_t i) { return pgm_read_byte(&kPickEnergy[${at}]); }`,
+    `static uint8_t pickSection(uint8_t i) { return pgm_read_byte(&kPickSection[${at}]); }`,
     'static bool pickTagged(uint8_t i, uint8_t bandBit, uint8_t sectionBit) {',
     '  uint8_t mask = pickEnergy(i);',
     '  if (!(bandBit == 0 || mask == 0 || (mask & bandBit) != 0)) return false;',
@@ -110,7 +116,7 @@ export function patternPickCpp(
     '// mode 0 first, 1 next (skip current when another choice exists),',
     '// 2 sequential, 3 opening (first positive eligible, no draw).',
     'static uint8_t patternPick(uint8_t cur, uint8_t mode, uint8_t bandBit, uint8_t sectionBit) {',
-    '  const uint8_t n = PATTERN_COUNT;',
+    `  const uint8_t n = ${range?.count ?? 'PATTERN_COUNT'};`,
     '  if (n == 0) return 0;',
     '  if (cur >= n) cur = 0;',
     '  uint8_t tagged[PATTERN_COUNT];',

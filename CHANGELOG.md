@@ -9,6 +9,11 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Added
+
+- **Pattern Set Switch** gives a Pattern Slideshow two Pattern Collections and
+  swaps between them from a button or switch.
+
 ### Changed
 
 - Checks stops an upload when two Code nodes in one sketch, or in the patterns of

@@ -1192,6 +1192,12 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 
 ![Pattern Collection example graph](../../public/node-cards/graphs/pattern-collection.svg)
 
+### Pattern Set Switch
+
+![Pattern Set Switch node](../../public/node-cards/pattern-set-switch.svg)
+
+![Pattern Set Switch example graph](../../public/node-cards/graphs/pattern-set-switch.svg)
+
 ### Transition Pool
 
 ![Transition Pool node](../../public/node-cards/transition-pool.svg)

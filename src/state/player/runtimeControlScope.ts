@@ -30,6 +30,7 @@ export const MAIN_SUBSTANCE_TYPES = new Set([
 export const LIVE_PLAYER_SHOW_PROPERTIES: Record<string, readonly string[]> = {
   PatternMaster: ['volume', 'minTime', 'maxTime', 'transitionSec'],
   PatternSlideshow: ['minTime', 'maxTime', 'transitionSec'],
+  PatternSetSwitch: ['select'],
   PlayerParticles: ['enabled', 'intensity', 'randomStyle', 'randomColor'],
   MatrixOutput: ['enabled', 'outputBrightness'],
   TransportDisplay: ['enabled'],
