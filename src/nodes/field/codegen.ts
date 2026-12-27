@@ -1,4 +1,4 @@
-import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
+import { finiteClampCpp, isCppNumber, isCppFinite, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import { rateCpp, NOISE_SCALE_MAX, NOISE_SPEED_MAX, SPEED_MAX, GEOMETRY_FIELD_SPEED_MAX } from '../shared/speedRange'
 import { fieldNoiseType, sharedNoiseType } from '../generative/noiseTypes'
 import { emitNoiseVariantCpp } from '../generative/noiseFieldCpp'
@@ -655,7 +655,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
 /** Automaton speed; a non-finite one is the preview's default of 8. */
 function finiteSpeed(expr: string): string {
   const clamped = `constrain(${expr},${floatLit(AUTOMATON_SPEED_MIN)},${floatLit(AUTOMATON_SPEED_MAX)})`
-  return isCppNumber(expr) ? clamped : `(isfinite(${expr}) ? ${clamped} : 8.0f)`
+  return isCppFinite(expr) ? clamped : `(isfinite(${expr}) ? ${clamped} : 8.0f)`
 }
 
 export const FIELD_EMITTERS: NodeEmitters = finiteWireEmitters(

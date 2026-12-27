@@ -1,4 +1,4 @@
-import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
+import { finiteClampCpp, isCppFinite, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { asAnimatedImage, asImage } from '../shared/image'
 import { imagePaletteStops16 } from '../../state/palettes/imagePalette'
@@ -88,7 +88,7 @@ const COLOR_NODE_EMITTERS: NodeEmitters = {
     }
     // Wrapped round the palette before the byte cast, as samplePalette wraps;
     // casting an out-of-range float to uint8_t is undefined behaviour.
-    const finite = isCppNumber(tt) ? '' : ' if(!isfinite(_ps)) _ps=0.0f;'
+    const finite = isCppFinite(tt) ? '' : ' if(!isfinite(_ps)) _ps=0.0f;'
     ln(`  { float _ps=${tt};${finite} ${v('color')} = ColorFromPalette(${pal}, (uint8_t)((_ps-floorf(_ps))*255), 255, ${paletteBlendCpp('position')}); }`)
   },
   // Each leg is shaped by Ease's own FastLED byte curve (math/easing.ts),

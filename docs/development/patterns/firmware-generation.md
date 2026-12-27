@@ -196,6 +196,12 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
 
 ### Platform traps
 
+- **A NaN passes `min`, `max` and `constrain`, and casting it to an integer is undefined.** A live
+  float wire into a cast, index or stored phase goes through `src/nodes/shared/finiteCpp.ts`: the
+  drawing-node tables are wrapped by `finiteWireEmitters` with `finiteWireEvaluators` as the preview
+  twin, so a NaN or infinity reads 0 on both sides. Never hand `isfinite` or `isnan` a bool: the
+  cores disagree on integral arguments. `floatExpr` turns a bool source into `(x ? 1.0f : 0.0f)`
+  and `isCppFinite` recognises that form, so no guard is emitted for it.
 - **Only the ESP cores have `Wire.begin(sda, scl)`.** AVR, megaAVR, Renesas, RP2040 and Teensy lack
   it, and on the Adafruit SAMD core the call matches `begin(address, generalCall)` and starts an I2C
   peripheral: it compiles and no sensor answers. A sensor emitter may name its pins; the line that

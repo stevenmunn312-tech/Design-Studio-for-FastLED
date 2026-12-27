@@ -1,4 +1,4 @@
-import { isCppNumber, finiteClampCpp, finiteOrCpp } from '../nodes/shared/finiteCpp'
+import { isCppFinite, finiteClampCpp, finiteOrCpp } from '../nodes/shared/finiteCpp'
 import { expandGroups } from '../state/expandGroups'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { unresolvedSketchNotice, withoutUnresolved } from '../build/parts/partResolution'
@@ -256,7 +256,7 @@ const NODE_EMITTERS = new Map<string, NodeEmitter>(
 /** `clampMasterSpeed` in C++: a non-finite wire is speed 1, not a stuck clock. */
 function masterSpeedCpp(expr: string, min: number, max: number): string {
   const clamped = `constrain(${expr}, ${min.toFixed(1)}f, ${max.toFixed(1)}f)`
-  return isCppNumber(expr) ? clamped : `(isfinite(${expr}) ? ${clamped} : ${MASTER_SPEED_DEFAULT.toFixed(1)}f)`
+  return isCppFinite(expr) ? clamped : `(isfinite(${expr}) ? ${clamped} : ${MASTER_SPEED_DEFAULT.toFixed(1)}f)`
 }
 
 export function generateCpp(
@@ -585,6 +585,11 @@ export function generateCpp(
   // when `clockSync` is set. A normal sketch has no show state to carry.
   const clockSync = clockSyncRoleIn(nodes)
 
+  function portType(nodeId: string, side: 'inputs' | 'outputs', portId: string): string | undefined {
+    return (nodeMap.get(nodeId)?.data[side] as { id: string; dataType?: string }[] | undefined)
+      ?.find((entry) => entry.id === portId)?.dataType
+  }
+
   /*
    * A float wired into a bool port, read as the switch the evaluator's `input`
    * makes of it (FLOAT_TO_BOOL_THRESHOLD), or null for any other wire.
@@ -592,9 +597,6 @@ export function generateCpp(
   function floatIntoBool(nodeId: string, portId: string): string | null {
     const up = incoming.get(`${nodeId}:${portId}`)
     if (!up) return null
-    const portType = (id: string, side: 'inputs' | 'outputs', port: string) =>
-      (nodeMap.get(id)?.data[side] as { id: string; dataType?: string }[] | undefined)
-        ?.find((entry) => entry.id === port)?.dataType
     if (portType(nodeId, 'inputs', portId) !== 'bool' || portType(up.srcId, 'outputs', up.srcPort) !== 'float') return null
     return `(n_${safeId(up.srcId)}_${safeId(up.srcPort)} >= ${floatLit(FLOAT_TO_BOOL_THRESHOLD)})`
   }
@@ -603,8 +605,13 @@ export function generateCpp(
   function floatExpr(nodeId: string, portId: string, nodeProps: Record<string, unknown>, propKey: string, def: number): string {
     const up = incoming.get(`${nodeId}:${portId}`)
     if (up) {
-      const asBool = floatIntoBool(nodeId, portId)
-      const expr = asBool ? `(${asBool} ? 1.0f : 0.0f)` : `n_${safeId(up.srcId)}_${safeId(up.srcPort)}`
+      const wire = `n_${safeId(up.srcId)}_${safeId(up.srcPort)}`
+      // A bool read as a float is made one here, so nothing downstream hands
+      // `isfinite` or `min` a bool. A GroupInput declares a float whatever its port.
+      const fromBool = portType(up.srcId, 'outputs', up.srcPort) === 'bool' && portType(nodeId, 'inputs', portId) !== 'bool'
+        && nodeMap.get(up.srcId)?.data.nodeType !== 'GroupInput'
+      const asSwitch = floatIntoBool(nodeId, portId) ?? (fromBool ? wire : null)
+      const expr = asSwitch ? `(${asSwitch} ? 1.0f : 0.0f)` : wire
       // Mirror the evaluator's `clampInputs` toggle: clamp wired signals to the
       // control's range so the firmware matches the live preview.
       if (nodeProps.clampInputs) {

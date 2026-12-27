@@ -18,6 +18,15 @@ const GUARDED = /^\(isfinite\(/
 /** An unwired property reaches the sketch as a number, which needs no guard. */
 export const isCppNumber = (expr: string): boolean => NUMBER.test(expr)
 
+/**
+ * A wire that crosses between bool and float reaches the sketch as this 1-or-0
+ * choice (`floatExpr` in cppGenerator), clamped when the node clamps its inputs.
+ */
+const SWITCH = /^(constrain\()?\((n_\w+|\(n_\w+ >= [\d.]+f\)) \? 1\.0f : 0\.0f\)(, -?[\d.]+, -?[\d.]+\))?$/
+
+/** A number or a switch: it cannot be NaN or infinite. */
+export const isCppFinite = (expr: string): boolean => isCppNumber(expr) || SWITCH.test(expr)
+
 /** `constrain(expr, lo, hi)`, with NaN landing on `lo` when `expr` can be live. */
 export function finiteClampCpp(expr: string, lo = '0.0f', hi = '1.0f', separator = ', '): string {
   return isCppNumber(expr)
@@ -30,7 +39,7 @@ export function finiteClampCpp(expr: string, lo = '0.0f', hi = '1.0f', separator
  * in the phase for good, so it counts as 0, as `speedPhase` does.
  */
 export function finiteOrCpp(expr: string, fallback = '0.0f'): string {
-  return isCppNumber(expr) || GUARDED.test(expr) ? expr : `(isfinite(${expr}) ? ${expr} : ${fallback})`
+  return isCppFinite(expr) || GUARDED.test(expr) ? expr : `(isfinite(${expr}) ? ${expr} : ${fallback})`
 }
 
 /**
@@ -38,7 +47,7 @@ export function finiteOrCpp(expr: string, fallback = '0.0f'): string {
  * range's ends, as they do in the preview.
  */
 export function nanZeroCpp(expr: string): string {
-  return isCppNumber(expr) || GUARDED.test(expr) ? expr : `(isnan(${expr}) ? 0.0f : ${expr})`
+  return isCppFinite(expr) || GUARDED.test(expr) ? expr : `(isnan(${expr}) ? 0.0f : ${expr})`
 }
 
 /** Ports (`Type:port`) whose node gives a non-finite wire its own fallback. */

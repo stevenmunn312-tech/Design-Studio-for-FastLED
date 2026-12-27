@@ -9,6 +9,7 @@ import time
 import httpx
 import pytest
 
+import compile_marker
 import firmware
 import toolchain
 from test_serial_release import _QuietPort, _reading, server  # noqa: F401 (fixture)
@@ -105,10 +106,10 @@ def _let_the_compile_pass(started) -> None:
     threading.Thread(target=lambda: started.get(timeout=_WAIT_S).done.set(), daemon=True).start()
 
 
-def _upload(base: str):
+def _upload(base: str, fqbn: str = "arduino:avr:uno"):
     return httpx.stream(
         "POST", f"{base}/api/upload",
-        json={"ino": "void setup() {}", "fqbn": "arduino:avr:uno", "port": "COMFAKE"}, timeout=30)
+        json={"ino": "void setup() {}", "fqbn": fqbn, "port": "COMFAKE"}, timeout=30)
 
 
 def _lock_is_free() -> bool:
@@ -265,3 +266,41 @@ def test_leaving_during_a_broken_download_does_not_wait_to_try_again(
 
     assert _everything_released()
     assert len(made) == 1
+
+
+def test_a_build_for_another_board_stops_the_abandoned_compile(server, tools, engine):
+    started, made = tools
+    with _reading(_upload(server), "working"):
+        compiler = started.get(timeout=_WAIT_S)
+    time.sleep(0.3)
+    cache = toolchain._arduino_cache_roots()[0][0]
+    folder = cache / "sketches" / compile_marker.build_folder_name(
+        firmware._SKETCH_DIR_ROOT / toolchain.SKETCH)
+    folder.mkdir(parents=True)
+    (folder / "build.options.json").write_text("{}")
+    (folder / "half.o").write_text("cut off")
+
+    # An fbuild compile has no known safe way to be stopped, so it is waited for.
+    said = "Stopping it" if engine == "arduino-cli" else "since closed or reloaded"
+    with _reading(_upload(server, "arduino:avr:mega"), said):
+        if engine == "arduino-cli":
+            assert _until(lambda: len(made) == 2), "the queued build never started"
+            assert compiler.stopped
+            assert not (folder / "half.o").exists()
+        else:
+            time.sleep(0.5)
+            assert len(made) == 1 and not compiler.stopped
+
+
+def test_a_build_queued_behind_an_abandoned_flash_never_stops_it(server, tools):
+    started, made = tools
+    _let_the_compile_pass(started)
+    with _reading(_upload(server), "compiled"):
+        assert _until(lambda: len(made) == 2)
+    flasher = made[1]
+    time.sleep(0.3)
+
+    said = "Sketch · compile" if made[0].args[1] == "compile" else "not safe to stop"
+    with _reading(_upload(server, "arduino:avr:mega"), said):
+        time.sleep(0.5)
+        assert not flasher.stopped

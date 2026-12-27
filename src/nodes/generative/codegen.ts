@@ -1,4 +1,4 @@
-import { finiteClampCpp, nanZeroCpp, finiteOrCpp, isCppNumber, finiteWireEmitters } from '../shared/finiteCpp'
+import { finiteClampCpp, nanZeroCpp, finiteOrCpp, isCppFinite, finiteWireEmitters } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { juggleDotCount, JUGGLE_COUNT } from './juggle'
 import { CONFETTI_SPAWN, PRIDE_SAT, SCANNER_PALETTE_FLOOR, SPIRAL_ARMS, rainbowAxis } from './limits'
@@ -246,7 +246,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     const bpm = f('bpm', 'bpm', BREATHE_BPM.default)
     const rate = `constrain(${bpm},${BREATHE_BPM.min}.0f,${BREATHE_BPM.max}.0f)/60.0f`
     // NaN stops the breath, as the preview's integrated phase does.
-    ln(`    float _rate=${isCppNumber(bpm) ? rate : `isnan(${bpm}) ? 0.0f : ${rate}`};`)
+    ln(`    float _rate=${isCppFinite(bpm) ? rate : `isnan(${bpm}) ? 0.0f : ${rate}`};`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_rate')
     ln(`    float _p=fmodf(${ph},1.0f); if(_p<0.0f)_p+=1.0f;`)
     ln(`    float _env=${breatheEnvelopeCpp(curve, '_p')};`)
@@ -480,7 +480,7 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     ln(`  { // TV Simulator`)
     ln(`    ${CLASSIC_HASH_CPP}`)
     const cut = f('cutRate', 'cutRate', 0.5)
-    const cutRate = isCppNumber(cut) ? `fmaxf(0.05f,${cut})` : `(isfinite(${cut}) ? fmaxf(0.05f,${cut}) : 0.0f)`
+    const cutRate = isCppFinite(cut) ? `fmaxf(0.05f,${cut})` : `(isfinite(${cut}) ? fmaxf(0.05f,${cut}) : 0.0f)`
     ln(`    float _cr=${cutRate},_br=constrain(${nanZeroCpp(f('brightness', 'brightness', 0.8))},0.0f,1.0f);`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_cr')
     ln(`    uint32_t _sl=(uint32_t)floorf(${ph});`)

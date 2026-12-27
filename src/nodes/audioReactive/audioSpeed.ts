@@ -1,4 +1,4 @@
-import { finiteOrCpp } from '../shared/finiteCpp'
+import { finiteOrCpp, isCppFinite } from '../shared/finiteCpp'
 /*
  * The audio patterns' Speed slider. Each was tuned at an internal rate of 1,
  * which used to be the top of its 0-1 slider and left no room to go faster.
@@ -23,7 +23,7 @@ export const audioSpeedRate = (slider: number): number =>
 
 /** C++ for the internal rate; an unwired slider folds to its own literal. */
 export function audioSpeedRateCpp(slider: string): string {
-  return /^-?\d+(\.\d+)?(e-?\d+)?$/.test(slider)
-    ? String(AUDIO_SPEED_SCALE * Number(slider))
-    : finiteOrCpp(slider).replace(`? ${slider} :`, `? ${AUDIO_SPEED_SCALE.toFixed(1)}f * ${slider} :`)
+  if (/^-?\d+(\.\d+)?(e-?\d+)?$/.test(slider)) return String(AUDIO_SPEED_SCALE * Number(slider))
+  const scaled = `${AUDIO_SPEED_SCALE.toFixed(1)}f * ${slider}`
+  return isCppFinite(slider) ? scaled : finiteOrCpp(slider).replace(`? ${slider} :`, `? ${scaled} :`)
 }

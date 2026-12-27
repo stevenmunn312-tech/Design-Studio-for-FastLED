@@ -1,4 +1,4 @@
-import { isCppNumber, nanZeroCpp, finiteClampCpp, finiteOrCpp } from '../shared/finiteCpp'
+import { isCppFinite, nanZeroCpp, finiteClampCpp, finiteOrCpp } from '../shared/finiteCpp'
 import { BEAT_DETECT_DEFAULT_THRESHOLD, BEAT_PARAM_RANGES, FLUX_GAIN } from '../../audio/beatDetection'
 import { nativeBeatGateCpp } from '../../codegen/audio/nativeBeatGateCpp'
 import type { NodeEmitters } from '../../codegen/emitContext'
@@ -370,7 +370,7 @@ export const AUDIO_EMITTERS: NodeEmitters = {
     const wiredBpm = f('bpm', 'bpm', BEAT_PHASE_BPM.default)
     const clamped = `constrain(${wiredBpm},${BEAT_PHASE_BPM.min}.0f,${BEAT_PHASE_BPM.max}.0f)`
     // The phase accumulates, so NaN holds it still instead of sticking in it.
-    const bpm = isCppNumber(wiredBpm) ? clamped : `(isnan(${wiredBpm}) ? 0.0f : ${clamped})`
+    const bpm = isCppFinite(wiredBpm) ? clamped : `(isnan(${wiredBpm}) ? 0.0f : ${clamped})`
     const beat = incoming.has(`${node.id}:beat`) ? boolExpr(node.id, 'beat') : null
     for (const line of beatPhaseLines(id, bpm, beat, bar, { phase: v('phase'), bar: v('bar'), count: v('count') })) ln(line)
   },

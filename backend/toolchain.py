@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import atexit
 import codecs
+import contextlib
 import functools
 import hashlib
 import io
@@ -32,6 +33,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse, StreamingResponse
 
+import compile_marker
 from subprocess_flags import NO_CONSOLE_WINDOW, new_process_group
 
 router = APIRouter()
@@ -58,6 +60,7 @@ _DATA_DIR = Path(os.environ.get("FLS_DATA_DIR") or _HELPER_DIR)
 _BUILD_DIR = Path(os.environ.get("FLS_BUILD_DIR") or _DATA_DIR)
 _CONFIG_PATH = _DATA_DIR / ".helper-config.json"
 _BIN_DIR = _DATA_DIR / "bin"  # where a self-installed arduino-cli lands
+_COMPILE_MARKER_DIR = _DATA_DIR / ".interrupted-compiles"  # see compile_marker.py
 
 # Board-manager URLs for the third-party cores we can install, so `core install`
 # works against a fresh CLI that has never seen them.
@@ -899,6 +902,11 @@ class _FbuildBuildLock:
             holder = self._holder
             return holder is not None and not holder.finished and holder.abandoned
 
+    def abandoned_holder(self) -> _BuildRun | None:
+        """The holder, when `holder_was_abandoned`."""
+        with self._cond:
+            return self._holder if self.holder_was_abandoned() else None
+
     def wake(self):
         """Let waiters re-check `should_stop` now; Cancel calls this."""
         with self._cond:
@@ -943,9 +951,10 @@ _FBUILD_LOCK_TIMEOUT_S = 180
 _FBUILD_LOCK_STALE_S = _FBUILD_LOCK_TIMEOUT_S * 2
 
 # How long a streamed build waits, on top of the above, for a holder whose
-# browser has gone. That build is running to its end and nobody can cancel it,
-# so giving up after three minutes only fails the build the user does want. A
-# cold ESP32 compile has taken over 16 minutes; past this it is taken as wedged.
+# browser has gone and that it does not stop (`_stop_abandoned_compile`).
+# Nobody can cancel that build, so giving up after three minutes only fails the
+# build the user does want. A cold ESP32 compile has taken over 16 minutes;
+# past this it is taken as wedged.
 _ABANDONED_BUILD_WAIT_S = 30 * 60
 
 # How long each slice of the wait is. The wait is taken in slices rather than
@@ -2210,6 +2219,11 @@ class _BuildRun:
         # Set once the browser reading this run's stream has gone. The run is
         # created inside the stream's first `next()`, so the event is in reach.
         self.abandoned_event: threading.Event | None = getattr(_build_context, "abandoned", None)
+        # While an arduino-cli compile runs (`_marked_compile`): its marker,
+        # and, when it can be stopped safely, the (sketch folder, board) it is
+        # building.
+        self.marker: compile_marker.CompileMarker | None = None
+        self.compile_target: tuple[str, str] | None = None
 
     @property
     def abandoned(self) -> bool:
@@ -2224,8 +2238,9 @@ def _build_was_cancelled() -> bool:
 def _build_was_abandoned() -> bool:
     """True once the browser that asked for this stream has gone
     (`firmware._BuildStreamingResponse`). A tool already running is left to
-    finish: a killed compile can corrupt the build cache, and an interrupted
-    flash leaves a broken app. Nothing further is started or waited for."""
+    finish, because an interrupted flash leaves a broken app. Nothing further
+    is started or waited for. The one exception is an arduino-cli compile that
+    a build for something else is queued behind (`_stop_abandoned_compile`)."""
     abandoned = getattr(_build_context, "abandoned", None)
     return abandoned is not None and abandoned.is_set()
 
@@ -2260,16 +2275,106 @@ def _stop_build_process(proc) -> None:
         proc.terminate()
 
 
+def _kill_tool(proc, marker: compile_marker.CompileMarker | None) -> None:
+    """`_stop_build_process`, noting that a marked compile did not end by
+    itself, so what it wrote gets swept."""
+    if marker is not None:
+        marker.killed = True
+    _stop_build_process(proc)
+
+
+def _arduino_cache_roots() -> tuple[list[Path], bool]:
+    """Where an arduino-cli compile may write (`compile_marker.cache_roots`),
+    and whether the CLI said which folder it is configured to use."""
+    configured, known = None, False
+    try:
+        payload = arduino_cli_json(["config", "dump"], timeout=10)
+        if isinstance(payload, dict):
+            config = payload.get("config", payload)
+            if isinstance(config, dict):
+                known = True
+                cache = config.get("build_cache")
+                if isinstance(cache, dict) and isinstance(cache.get("path"), str):
+                    configured = cache["path"].strip() or None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass  # the default folders are still swept
+    return compile_marker.cache_roots(configured), known
+
+
+def sweep_interrupted_compiles() -> tuple[int, int]:
+    """Delete what killed compiles left half written. Never raises for a file
+    that will not go; its marker stays for the next try."""
+    return compile_marker.sweep(_COMPILE_MARKER_DIR)
+
+
+@contextlib.contextmanager
+def _marked_compile(sketch_dir: Path, fqbn: str):
+    """Around one arduino-cli compile: sweep after earlier interrupted ones,
+    keep a marker while this one runs, and sweep again if it was killed. The
+    caller holds the build lock throughout."""
+    run: _BuildRun = _build_context.run
+    sweep_interrupted_compiles()
+    roots, known = _arduino_cache_roots()
+    marker = compile_marker.arm(_COMPILE_MARKER_DIR, roots, sketch_dir)
+    with _active_build_lock:
+        run.marker = marker
+        # Not offered for stopping unless the sweep can reach what it writes.
+        run.compile_target = (str(sketch_dir), fqbn) if marker and known else None
+    try:
+        yield
+    finally:
+        with _active_build_lock:
+            run.marker = run.compile_target = None
+        if marker is not None:
+            if marker.killed:
+                marker.release()
+                sweep_interrupted_compiles()
+            else:
+                marker.discard()
+
+
+def _stop_abandoned_compile(target: tuple[str, str]) -> str:
+    """For a build queued behind one whose browser has gone. Stops that build's
+    compile, unless it is for the same sketch folder and board as `target`,
+    when finishing it is the quickest way there. Returns "stopped", "same", or
+    "running" for anything else it may be doing (a flash above all), which is
+    never stopped."""
+    run = _fbuild_build_lock.abandoned_holder()
+    if run is None:
+        return "running"
+    with _active_build_lock:
+        building = run.compile_target
+        if building is None:
+            return "running"
+        if run.cancelled:
+            return "stopped"
+        if building == target:
+            return "same"
+        run.cancelled = True
+        proc, marker = run.proc, run.marker
+    try:
+        if proc is not None and proc.poll() is None:
+            _kill_tool(proc, marker)
+    except Exception:  # noqa: BLE001 — the flag is set; it stops at its next check
+        pass
+    return "stopped"
+
+
 def _stop_abandoned_run(run: _BuildRun) -> None:
     """A reclaimed lock's old holder: cancel it, so it stops at its next
     check instead of resuming into the new holder's build, and stop its
     process if it left one running."""
     with _active_build_lock:
         run.cancelled = True
-        proc = run.proc
+        proc, marker = run.proc, run.marker
     try:
         if proc is not None and proc.poll() is None:
-            _stop_build_process(proc)
+            _kill_tool(proc, marker)
+            if marker is not None:
+                # This run may never resume, so free its marker for the new
+                # holder to sweep, once the compiler has really gone.
+                proc.wait(timeout=10)
+                marker.release()
     except Exception:  # noqa: BLE001 — best effort; the lock is already reclaimed
         pass
 
@@ -2277,14 +2382,27 @@ def _stop_abandoned_run(run: _BuildRun) -> None:
 def _stop_active_build_processes() -> None:
     """At helper exit, stop every build tool still running. A tool in its own
     process group no longer hears the terminal's Ctrl-C, and an orphaned
-    compile would overlap the next helper's build in the shared caches."""
+    compile would overlap the next helper's build in the shared caches.
+
+    A compile killed here is swept at once if it dies in time; its marker
+    makes the next start do it otherwise."""
     with _active_build_lock:
-        procs = [run.proc for run in _active_builds if run.proc is not None]
-    for proc in procs:
+        running = [(run.proc, run.marker) for run in _active_builds if run.proc is not None]
+    stopped: list[compile_marker.CompileMarker] = []
+    for proc, marker in running:
         try:
             if proc.poll() is None:
-                _stop_build_process(proc)
+                _kill_tool(proc, marker)
+                if marker is not None:
+                    proc.wait(timeout=10)
+                    marker.release()
+                    stopped.append(marker)
         except Exception:  # noqa: BLE001 — exiting; nothing to report to
+            pass
+    if stopped:
+        try:
+            sweep_interrupted_compiles()
+        except Exception:  # noqa: BLE001 — the next start sweeps
             pass
 
 
@@ -2343,7 +2461,7 @@ def _cancel_active_build(background: bool = False) -> bool:
         if run is None:
             return False
         run.cancelled = True
-        proc = run.proc
+        proc, marker = run.proc, run.marker
         on_cancel = run.on_cancel
     # A build queued for the lock stops waiting now, not at its next poll.
     _fbuild_build_lock.wake()
@@ -2354,7 +2472,7 @@ def _cancel_active_build(background: bool = False) -> bool:
             pass
     try:
         if proc is not None and proc.poll() is None:
-            _stop_build_process(proc)
+            _kill_tool(proc, marker)
     except Exception:
         return False
     return True
@@ -2541,9 +2659,9 @@ def _run_phase(label, args, sink=None, cwd=None, tool_env=None):
         return -1
     with _active_build_lock:
         run.proc = proc
-        cancelled = run.cancelled
+        cancelled, marker = run.cancelled, run.marker
     if cancelled:
-        _stop_build_process(proc)
+        _kill_tool(proc, marker)
     try:
         for line in _iter_stream_lines(proc.stdout):
             if sink is not None:
@@ -2559,7 +2677,7 @@ def _run_phase(label, args, sink=None, cwd=None, tool_env=None):
         with _active_build_lock:
             run.proc = None
         if proc.poll() is None:
-            _stop_build_process(proc)
+            _kill_tool(proc, marker)
             proc.wait()
     elapsed = time.monotonic() - started
     if run.cancelled:

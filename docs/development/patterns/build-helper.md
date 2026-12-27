@@ -22,17 +22,34 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   and stops its process. Library downloads `touch()` the lock per chunk.
 - **A browser that leaves stops nothing mid-write.** `_BuildStreamingResponse` (`firmware.py`)
   reads the rest of an abandoned build or flash stream on a thread, marked with
-  `toolchain._build_was_abandoned`: the running compile or flash finishes (a killed compile can
-  corrupt the cache, a killed flash the app), no further tool starts, a queued build leaves the
-  queue, and the lock and counters are released. Cancel still stops it. An SD transfer is closed
-  at once. No library download or fbuild retry starts, and a phase refused for abandonment leaves
-  fbuild's daemon running.
-- **The abandoned compile is waited for, not cancelled** (decided 2026-12-27). arduino-cli is one
-  process over a reused sketch folder and a shared core cache, with no stage a kill can be shown to
-  be safe in. A build queued behind it says so (`[waiting] an earlier build ...`), and that time
-  does not count towards `_FBUILD_LOCK_TIMEOUT_S`: a streamed build allows
-  `_ABANDONED_BUILD_WAIT_S` (30 min) before `busy`. Capacity checks keep the short limit and are
-  retried by the frontend. fbuild follows the same rule.
+  `toolchain._build_was_abandoned`: the running compile or flash finishes (a killed flash breaks the
+  app), no further tool starts, a queued build leaves the queue, and the lock and counters are
+  released. Cancel still stops it. An SD transfer is closed at once. No library download or fbuild
+  retry starts, and a phase refused for abandonment leaves fbuild's daemon running.
+- **A killed arduino-cli compile is swept** (`compile_marker.py`, decided 2026-12-28). A forced kill
+  can leave a truncated object newer than its source, which every later build reuses
+  (`ld: file truncated`). `_marked_compile` writes a marker to `<data dir>/.interrupted-compiles/`
+  before each compile and removes it when the compiler exits by itself. A marker left behind makes
+  `sweep` delete every file modified since that compile started in its build folder
+  (`<cache>/sketches/<MD5 of the sketch path>`, all of `sketches/` if that is absent) and in
+  `<cache>/cores`. `<cache>` is whichever exists of `ARDUINO_BUILD_CACHE_PATH`, `config dump`'s
+  `build_cache.path`, `<user cache>/arduino` and `<temp>/arduino`; the location is read, never moved,
+  so warm caches stay warm. It runs after Cancel, the exit hook and a reclaimed lock, before the next
+  compile, and at helper start.
+  - `build.options.json` is kept while it parses: without it arduino-cli would not wipe the folder
+    for another board. A build folder with no readable one is deleted whole.
+  - A running compile locks its marker, and nothing is swept while any marker is locked. A file that
+    will not delete is listed in the marker and retried while its mtime is unchanged.
+  - Sketch sources and fbuild's tree are never swept, so the mtime rules under Caches and writes
+    are unaffected. A new arduino-cli compile path must go through `_marked_compile`.
+- **A queued build stops an abandoned compile for something else** (`_stop_abandoned_compile`).
+  A streamed build behind an abandoned arduino-cli compile kills and sweeps it, unless both are for
+  the same sketch folder and board, when finishing it is quicker. A flash is never stopped, a
+  capacity check stops nothing, and nothing is stopped when `config dump` did not answer. An fbuild
+  compile is waited for: nothing establishes that its cache survives a kill. A wait says why
+  (`[waiting] an earlier build ...`) and does not count towards `_FBUILD_LOCK_TIMEOUT_S`: a streamed
+  build allows `_ABANDONED_BUILD_WAIT_S` (30 min) before `busy`. Capacity checks keep the short limit
+  and are retried by the frontend.
 - **Cancel covers the SD transfer and the whole process tree.** `_serial_send` is a build run of its
   own with an `on_cancel` that interrupts the serial read and write. Outside Windows each tool leads
   its own process group and Cancel signals the group; an atexit hook stops tools still running when

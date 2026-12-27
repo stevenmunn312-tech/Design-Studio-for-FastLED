@@ -6,6 +6,6 @@
   Builds run one at a time because they share the build caches.
   Nothing was compiled or sent to the board — your sketch is fine.
   Wait for the other build to finish and try again, or cancel it.
-  A build whose page was closed or reloaded is still run to its end.
+  A build whose page was closed or reloaded may still be running.
 
 *** DID NOT RUN *** Another build was already using the build directory. Nothing was compiled or sent to the board.

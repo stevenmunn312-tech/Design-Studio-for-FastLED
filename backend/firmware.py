@@ -241,15 +241,18 @@ def _overflow_message(fqbn: str, lines, measured: dict[str, int] | None = None) 
 _compiled_uploads: dict[str, tuple] = {}
 
 
-def _wait_for_build_lock(label):
+def _wait_for_build_lock(label, target: tuple[str, str] | None = None):
     """Take the helper's build lock, narrating any wait. Returns the token, or
     None after `_FBUILD_LOCK_TIMEOUT_S`, having said why nothing was built.
 
-    Time spent behind a holder whose browser has gone does not count towards
-    that limit for a streamed build. Its compile is not killed (the caches it
-    writes are reused, and a truncated object in them breaks later builds), so
-    the wait says what it is for and allows `_ABANDONED_BUILD_WAIT_S`. A
-    capacity check keeps the short limit: the frontend retries it.
+    `target` is the (sketch folder, board) a streamed build is about to
+    compile. Behind a holder whose browser has gone, it has that holder's
+    arduino-cli compile stopped (`toolchain._stop_abandoned_compile`) unless
+    both are for the same target. Otherwise (the same target, a flash, or an
+    fbuild build) the holder is waited for: that time does not count towards
+    the limit, the wait says what it is for and allows
+    `_ABANDONED_BUILD_WAIT_S`. A capacity check stops nothing and keeps the
+    short limit: the frontend retries it.
 
     One build at a time, whichever engine runs it. fbuild's project scaffold is
     one shared directory; arduino-cli's core cache and library folder are shared
@@ -279,19 +282,33 @@ def _wait_for_build_lock(label):
     finishing = 0.0
     token = lock.acquire(0, toolchain._FBUILD_LOCK_STALE_S, should_stop=cancelled)
     if token is None and not cancelled():
-        explained = False
+        explained = ""
+        earlier = ("\n  [waiting] an earlier build, started by a page that has since closed or "
+                   "reloaded, is still ")
+        notes = {
+            "stopped": (earlier + "compiling.\n"
+                        "  Stopping it so yours can start, and clearing what it had half written "
+                        "from the build cache.\n"),
+            "same": (earlier + "running.\n"
+                     "  It is compiling the same sketch folder for the same board, so it is left "
+                     "to finish: yours reuses what it builds.\n"),
+            "running": (earlier + "running.\n"
+                        "  It is left to finish, because it is at a step that is not safe to stop "
+                        "part-way.\n"
+                        "  Yours starts as soon as it is done.\n"),
+        }
+        state = ""
         if not holder_abandoned():
             yield ("\n  [waiting] another build is running — "
                    "queued behind it, nothing is wrong\n")
         while token is None and not cancelled():
             orphan = holder_abandoned()
-            if orphan and not explained:
-                explained = True
-                yield ("\n  [waiting] an earlier build, started by a page that has since closed or "
-                       "reloaded, is still running.\n"
-                       "  It is left to finish, because stopping a compile part-way can damage the "
-                       "build cache.\n"
-                       "  Yours starts as soon as it is done.\n")
+            if orphan:
+                state = ("running" if target is None
+                         else toolchain._stop_abandoned_compile(target))
+                if state != explained:
+                    explained = state
+                    yield notes[state]
             spent = finishing if orphan else waited
             limit = toolchain._ABANDONED_BUILD_WAIT_S if orphan else toolchain._FBUILD_LOCK_TIMEOUT_S
             if spent >= limit:
@@ -304,7 +321,8 @@ def _wait_for_build_lock(label):
             else:
                 waited = spent
             if token is None and spent < limit and not cancelled():
-                yield (f"  [waiting] the earlier build is still finishing ({int(spent)}s)…\n" if orphan
+                doing = "stopping" if state == "stopped" else "still finishing"
+                yield (f"  [waiting] the earlier build is {doing} ({int(spent)}s)…\n" if orphan
                        else f"  [waiting] still queued ({int(spent)}s of {int(limit)}s)…\n")
     if token is None and cancelled():
         yield "\n*** CANCELLED *** Stopped at your request, while queued. Nothing was built.\n"
@@ -315,7 +333,7 @@ def _wait_for_build_lock(label):
             "  Builds run one at a time because they share the build caches.\n"
             "  Nothing was compiled or sent to the board — your sketch is fine.\n"
             "  Wait for the other build to finish and try again, or cancel it.\n"
-            "  A build whose page was closed or reloaded is still run to its end.\n"
+            "  A build whose page was closed or reloaded may still be running.\n"
         )
     return token
 
@@ -427,10 +445,11 @@ def _arduino_compile(label, sketch_dir, fqbn, output_dir=None):
         # export asks for it, so an ordinary upload's build is unchanged.
         compile_args += ["--output-dir", str(output_dir)]
     compile_args.append(str(sketch_dir))
-    rc = yield from toolchain._run_phase(
-        f"{label} · compile", compile_args,
-        sink=compile_lines,
-    )
+    with toolchain._marked_compile(sketch_dir, fqbn):
+        rc = yield from toolchain._run_phase(
+            f"{label} · compile", compile_args,
+            sink=compile_lines,
+        )
     if rc != 0:
         # A capacity overflow is the interesting failure — say so plainly so the
         # UI can show "won't fit" instead of a wall of linker errors.
@@ -490,7 +509,7 @@ def _compile_upload(
         _compiled_uploads.pop(build_key, None)
         token = _take_held_build_token()
         if token is None:
-            token = yield from _wait_for_build_lock(label)
+            token = yield from _wait_for_build_lock(label, (str(sketch_dir), fqbn))
             if token is None:
                 return _lock_refusal()
         try:
@@ -535,7 +554,10 @@ def _compile_upload_in_workspace(
     `_compile_upload`'s keyword arguments. Same (rc, phase) contract."""
     token = None
     if toolchain._ARDUINO_CLI and not options.get("reuse_compiled"):
-        token = yield from _wait_for_build_lock(label)
+        # The folder and board `_compile_upload` will build, as it names them.
+        target = (str(_SKETCH_DIR_ROOT / workspace), toolchain._arduino_fqbn(
+            fqbn, options.get("flash_mb"), options.get("usb_cdc", False)))
+        token = yield from _wait_for_build_lock(label, target)
         if token is None:
             return _lock_refusal()
     run = toolchain._build_context.run
@@ -927,7 +949,8 @@ def _compile_upload_fbuild(
         yield (f"\n=== ✗ {label}: the Bluetooth Music Player builds with arduino-cli only, "
                "and arduino-cli is not installed. Set it up from Board & Port. ===\n")
         return -1, "compile"
-    token = yield from _wait_for_build_lock(label)
+    # No arduino-cli compile is for this target, so an abandoned one is stopped.
+    token = yield from _wait_for_build_lock(label, ("fbuild", fqbn))
     if token is None:
         return _lock_refusal()
     # True while fbuild's daemon may still be working for this run: a cancel or

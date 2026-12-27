@@ -140,6 +140,16 @@ share link, migrating it where a shape has changed.
   preview and board, including a chance of exactly 1.
 - Kick Shock, Turbulent Bloom, Beat Kaleidoscope, Spiral and Spectra Mosaic no
   longer flash a wrong hue when an angle rounds up to a full turn.
+- Cancelling an arduino-cli compile, or closing the helper during one, no
+  longer risks a later build failing with `ld: file truncated`. The helper
+  notes each compile as it starts and, when one is stopped part-way, deletes
+  the cache files that compile wrote, so the next build recompiles them.
+- A compile left running by a closed or reloaded page is now stopped when a
+  build for a different sketch or board is waiting behind it. A build for the
+  same sketch and board still waits, since the earlier compile's work is
+  reused, and a flash in progress is never stopped.
+- A switch or button wired into a number input reaches the sketch as 0 or 1
+  instead of a raw true/false value.
 
 ## [1.2.0] - 2026-12-27
 

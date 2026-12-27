@@ -27,6 +27,8 @@ backend/__pycache__/
 backend/.helper-config.json
 backend/.projects-written-here.json
 backend/.files-seen.json
+# markers of arduino-cli compiles that were running, or were killed
+backend/.interrupted-compiles/
 # self-installed arduino-cli binary
 backend/bin/
 # fbuild build workspace + vendored FastLED/audio libs

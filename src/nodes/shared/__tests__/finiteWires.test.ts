@@ -4,6 +4,7 @@ import { evaluateGraphFull, resetEvaluatorState } from '../../../state/graphEval
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 import { libraryDefaults, NODE_LIBRARY } from '../../../state/nodeLibrary'
 import { chance16 } from '../chance16'
+import { finiteOrCpp, nanZeroCpp } from '../finiteCpp'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
@@ -175,5 +176,73 @@ describe('a palette position that rounds up to 1 wraps to 0 before the byte cast
     const cpp = generateCpp([node('n', type), node('out', 'MatrixOutput', { width: 16, height: 16 })],
       [edge('n', 'frame', 'out', 'frame')])
     expect(cpp).toContain(`if(${name}>=1.0f)${name}=0.0f;`)
+  })
+})
+
+/*
+ * `isfinite` on a bool or an int is declared differently by each Arduino core,
+ * so a bool source is turned into a float before anything reads it, and the
+ * float needs no guard.
+ */
+describe('a bool wired into a number port needs no guard', () => {
+  /** A comparison's bool result wired into `type`'s `port`, drawn to the output. */
+  function switched(type: string, port: string, props: Record<string, unknown> = {}, source = 'TouchButtonInput') {
+    const { nodes, edges } = wired(type, port, props)
+    return { nodes: [node('c', source), ...nodes.filter((entry) => entry.id !== 'e')], edges: edges.map((entry) =>
+      entry.source === 'e' ? edge('c', source === 'Compare' ? 'result' : 'touched', 'n', port) : entry) }
+  }
+  const asSwitch = '(n_c_touched ? 1.0f : 0.0f)'
+  const reads = (cpp: string) => cpp.split('\n').filter((line) => /n_c_touched\b/.test(line) && !/bool n_c_touched|n_c_touched =/.test(line))
+
+  it.each([
+    ['GradientField', 'angle', { gradientType: 'angular' }],
+    ['Starfield', 'count', {}],
+    ['WaveSim', 'splashX', {}],
+    ['SolidColor', 'r', {}],
+    ['BeatPhase', 'bpm', {}],
+    ['BassRings', 'speed', {}],
+  ] as const)('%s %s', (type, port, props) => {
+    const { nodes, edges } = switched(type, port, props)
+    const lines = reads(generateCpp(nodes, edges))
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) {
+      expect(line.replaceAll(asSwitch, ''), line).not.toContain('n_c_touched')
+      expect(line).not.toMatch(/is(finite|nan)\(\(n_c_touched/)
+    }
+  })
+
+  it('keeps an audio speed slider doubled', () => {
+    const { nodes, edges } = switched('BassRings', 'speed')
+    expect(generateCpp(nodes, edges)).toContain(`2.0f * ${asSwitch}`)
+  })
+
+  it('leaves the Master Speed update unguarded', () => {
+    const nodes = [node('c', 'TouchButtonInput'), node('m', 'MasterSpeed'), node('s', 'Starfield'), node('out', 'MatrixOutput')]
+    const cpp = generateCpp(nodes, [edge('c', 'touched', 'm', 'speed'), edge('s', 'frame', 'out', 'frame')])
+    expect(cpp).toContain(`_tSpeed = constrain(${asSwitch}, `)
+    expect(cpp).not.toContain('isfinite(')
+  })
+
+  it('knows the clamped switch, and no larger expression around one', () => {
+    for (const expr of [asSwitch, `constrain(${asSwitch}, 0, 1)`, '((n_a_b >= 0.5000f) ? 1.0f : 0.0f)']) {
+      expect(finiteOrCpp(expr)).toBe(expr)
+      expect(nanZeroCpp(expr)).toBe(expr)
+    }
+    expect(finiteOrCpp(`${asSwitch} * n_a_b`)).toContain('isfinite(')
+  })
+
+  it('leaves a bool wired into a bool port as it is', () => {
+    const nodes = [node('c', 'TouchButtonInput'), node('x', 'Not'), node('s', 'SolidColor'), node('out', 'MatrixOutput')]
+    const cpp = generateCpp(nodes, [edge('c', 'touched', 'x', 'x'), edge('x', 'result', 's', 'r'), edge('s', 'frame', 'out', 'frame')])
+    expect(cpp).toContain('bool n_x_result = !(n_c_touched);')
+    expect(cpp).toContain('constrain((n_x_result ? 1.0f : 0.0f), 0.0f, 255.0f)')
+  })
+
+  it('folds a constant bool away without leaving a guard', () => {
+    const { nodes, edges } = switched('SolidColor', 'r', {}, 'Compare')
+    const cpp = generateCpp(nodes, edges)
+    expect(cpp).not.toContain('isfinite(')
+    expect(cpp).not.toContain('isnan(')
+    expect(cpp).not.toContain('n_c_result')
   })
 })

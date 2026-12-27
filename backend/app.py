@@ -44,6 +44,8 @@ import toolchain
 @contextlib.asynccontextmanager
 async def _lifespan(_app: FastAPI):
     storage.migrate_legacy_content()
+    # A compile cut off by the last exit, a crash or a reload.
+    toolchain.sweep_interrupted_compiles()
     yield
 
 
