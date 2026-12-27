@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -98,6 +99,41 @@ def test_focus_endpoint_raises_the_native_window_when_one_exists():
     assert client.post("/api/desktop/focus").json() == {"ok": True, "focused": True}
     assert raised == [True]
     assert client.get("/api/desktop/status").json()["desktop"] is True
+
+
+def test_raising_the_window_pins_it_only_on_the_windows_own_thread(monkeypatch):
+    # Set from a request's thread, TopMost froze the app for good when it was
+    # opened a second time while starting.
+    log = []
+
+    class Form:
+        invoking = False
+
+        def Invoke(self, action):
+            self.invoking = True
+            action()
+            self.invoking = False
+
+        def __setattr__(self, name, value):
+            if name == "TopMost":
+                log.append((value, self.invoking))
+            object.__setattr__(self, name, value)
+
+    class Window:
+        native = Form()
+
+        def restore(self):
+            log.append("restore")
+
+        def show(self):
+            log.append("show")
+
+        def __setattr__(self, name, value):
+            raise AssertionError(f"{name} set outside the window's thread")
+
+    monkeypatch.setitem(sys.modules, "System", SimpleNamespace(Action=lambda action: action))
+    launcher._raise_window(Window())
+    assert log == ["restore", "show", (True, True), (False, True)]
 
 
 def test_the_page_is_checked_on_every_load_and_hashed_assets_are_not(tmp_path):

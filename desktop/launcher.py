@@ -512,9 +512,19 @@ def _raise_window(window) -> None:
     window.restore()
     window.show()
     # Windows refuses SetForegroundWindow from a background process; briefly
-    # pinning the window on top is the supported way to surface it.
-    window.on_top = True
-    window.on_top = False
+    # pinning the window on top is the supported way to surface it. This runs on
+    # the window's own thread: pywebview's `on_top` sets the form's property from
+    # the caller's while holding Python's lock, and the form's Python event
+    # handlers then wait for that lock on the window's thread, for ever.
+    from System import Action
+
+    form = window.native
+
+    def pin_briefly() -> None:
+        form.TopMost = True
+        form.TopMost = False
+
+    form.Invoke(Action(pin_briefly))
 
 
 def run_native_window(app, url: str, data: Path) -> None:
