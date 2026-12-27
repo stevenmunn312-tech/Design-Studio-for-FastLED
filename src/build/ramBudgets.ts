@@ -42,6 +42,29 @@ export const CLASSIC_ESP32_RAM_BUDGET_BYTES = 96 * 1024
 export const ESP32_S3_RAM_BUDGET_BYTES = 192 * 1024
 
 /**
+ * Static RAM an SD player sketch may link with, by the chip family its graph
+ * budget names. A player adds about 34 KB of its own, and 28 KB more once a
+ * pattern reads the playing track, so a graph inside its budget can still
+ * overflow the linker's region.
+ *
+ * Classic ESP32: the region itself, 124,580 bytes. On 2026-12-27 a 22-pattern
+ * show linked at 111,660 and a 25-pattern one overflowed at 141,276.
+ *
+ * ESP32-S3: about 287 KB of region less 24 KB, because what the sketch leaves
+ * there is most of the heap the decoder, the SD card and the audio processor
+ * then allocate from. 110 patterns linked at 249,820; 133 overflowed.
+ */
+const PLAYER_STATIC_RAM_CEILINGS = new Map<number, number>([
+  [CLASSIC_ESP32_RAM_BUDGET_BYTES, 124_580],
+  [ESP32_S3_RAM_BUDGET_BYTES, 263_000],
+])
+
+/** Null for a budget of a family that was not measured. */
+export function playerStaticRamCeiling(internalRamBudgetBytes: number): number | null {
+  return PLAYER_STATIC_RAM_CEILINGS.get(internalRamBudgetBytes) ?? null
+}
+
+/**
  * The internal SRAM of the chip an FQBN builds for, where the board id names
  * it. Read from each chip's datasheet, matched on the FQBN board ids the
  * board profiles carry (`compatibleFqbns`) and the Board & Port list. Null

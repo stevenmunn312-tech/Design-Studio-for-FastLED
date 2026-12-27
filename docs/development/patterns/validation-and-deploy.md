@@ -51,6 +51,13 @@ Record new patterns for this area here.
 
 - Pin diagnostics open the affected part's wiring inspector. The split-I2C card offers `move-i2c-pins`; `moveI2cPartsToBoardPins` rechecks live root hardware, assigns the SDA/SCL pair atomically and refuses unrelated pin claims. On multi-board projects, board-wide repairs carry `boardId` (primary and alternative fixes) and keep diagnostic ids distinct per board so a merge cannot drop one. Repairs allocate and check collisions within the owning partition and write to the root graph. A deleted target board refuses a stale repair rather than falling back to the primary. Upload-target lookup lives in `src/build/boardUploadTargets.ts` and must not import validation or codegen (the graph store would initialize the evaluator recursively).
 - A library node whose source needs a bench part (Clock on DS3231, DMX on DMX512, MIDI on DIN) is judged in one walk for the gate and Graph Health (`rtcModuleValidationIssues`, `serialPartValidationIssues`). A wired reader with no part on its board is an error whose repair adds it (`add-rtc-module`, `add-bench-part` through `addProviderPartToBoard`). A part nothing reads is a warning. A second DMX transceiver or MIDI interface is an error. UART clashes are the allocator's (`uartValidationIssues`). These walks see the board's own graph, not a collected pattern's: a show or Music Player compiles each pattern as a bare render function, so a part reader or sender inside one does nothing. A wired MIDI-DIN node or any DMX Fixture in a wired collection's pattern is therefore an error on the collection (`COLLECTED_PATTERN_RULES`, one rule each). Add a rule there for the next such part.
+- An SD player sketch is also held to what the linker has room for:
+  `sdPlayerStaticRamBytes` adds the player's own libraries, live audio analysis and
+  each pattern's audio history to the graph estimate, and
+  `playerStaticRamCeiling` (`src/build/ramBudgets.ts`) is the limit. Its constants
+  are fitted to compiled `pattern-collections` slices, which
+  `playerStaticRam.test.ts` holds it to. Bluetooth, radio and slideshow sketches
+  are judged on the graph budget alone.
 - The RAM budget (`estimateFirmwareRam`, `findFirmwareRamBudgetIssue`) prices
   a show's collected patterns only when it is given the group registry. Pass
   `groups` at every caller. Without it a Pattern Collection costs nothing and

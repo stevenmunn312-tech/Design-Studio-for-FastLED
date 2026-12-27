@@ -38,6 +38,9 @@ share link, migrating it where a shape has changed.
 
 - A Music Player show of about a hundred patterns builds on an ESP32-S3. It fitted the
   board, but stopped with `literal target out of range`.
+- Checks now stops an SD Music Player show with too many patterns for the board's
+  memory, and says to take some out. It counted the patterns but not the player's own
+  code, so the show failed only at the end of the build.
 - The upload helper can install the board support Arduino CLI needs for the Seeed
   XIAO nRF52840 and the SparkFun Pro Micro. It had no download address for either, so
   the install failed.

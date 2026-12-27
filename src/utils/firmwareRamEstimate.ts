@@ -25,7 +25,7 @@ import { COSTLY_INVARIANT_NODE_TYPES, frameInvariantNodeIds } from '../codegen/f
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import { customDisplayMountPlan } from '../state/displays/mountedDisplays'
 import type { PhysicalBoardProfile } from '../build/boards/boardProfiles'
-import { advisoryRamBudget, type AdvisoryRamBudget } from '../build/ramBudgets'
+import { advisoryRamBudget, playerStaticRamCeiling, type AdvisoryRamBudget } from '../build/ramBudgets'
 import { controllerSettings } from '../build/controllerSettings'
 import { isHardwareManagedSignalNodeType } from '../build/hardware'
 import { partOptionsFor } from '../build/parts/partOptions'
@@ -33,6 +33,7 @@ import { partById } from '../build/parts/partCatalogue'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { ESP_NOW_INPUT_NODE_TYPE } from '../state/peripherals/espNowInput'
 import { usesNetwork } from '../codegen/peripherals/networkCpp'
+import { musicPlayerSource, resolveBuildMode } from '../state/upload/buildMode'
 import { isBoardLinkNodeType } from '../build/boardLinks'
 import { particleMode, particlePoolSize } from '../nodes/simulations/particleModes'
 import { ledDrivingOutputs, outputLedCount } from './powerEstimate'
@@ -671,6 +672,85 @@ export function firmwareRamContributors(estimate: FirmwareRamEstimate): Firmware
   return contributors.filter((contributor) => contributor.bytes > 0)
 }
 
+/** Static RAM an SD player sketch takes before any graph allocation: the core,
+ *  the SD and audio libraries and the player's own state. Measured 28-39 KB
+ *  above the estimate on collections that read no audio. */
+const SD_PLAYER_BASE_RAM_BYTES = 34_000
+
+/** What live analysis of the playing track adds: the decoder tap's 20 KB block
+ *  ring, its copies of the newest block and the detectors' own state. */
+const SD_PLAYER_LIVE_AUDIO_RAM_BYTES = 28_000
+
+/** Audio nodes that keep the last 32-band spectrum (float) and a few scalars. */
+const SPECTRUM_HISTORY_NODE_TYPES = new Set(['BeatDetect', 'PercussionDetect', 'AudioFeatures'])
+const SPECTRUM_HISTORY_BYTES = 136
+
+const AUDIO_INPUT_NODE_TYPES = new Set(
+  NODE_LIBRARY.filter((def) => def.inputs.some((input) => input.dataType === 'audio')).map((def) => def.type)
+)
+
+const CPP_SCALAR_BYTES: Record<string, number> = {
+  bool: 1, uint8_t: 1, int8_t: 1, char: 1, byte: 1, uint16_t: 2, int16_t: 2,
+  int: 4, long: 4, float: 4, uint32_t: 4, int32_t: 4, CRGB: 3, CHSV: 3,
+}
+
+/** The arrays a Code node's Global text declares, sized by a literal or a
+ *  `#define`. Anything it cannot read counts as nothing. */
+function codeGlobalArrayBytes(globalCode: string): number {
+  const defines = new Map([...globalCode.matchAll(/^\s*#define\s+(\w+)\s+(\d+)\s*$/gm)].map((m) => [m[1], Number(m[2])]))
+  let bytes = 0
+  for (const match of globalCode.matchAll(/^(?:static\s+)?(\w+)\s+\w+((?:\[\w+\])+)\s*(?:=|;)/gm)) {
+    const count = [...match[2].matchAll(/\[(\w+)\]/g)]
+      .reduce((product, [, size]) => product * (defines.get(size) ?? (Number(size) || 0)), 1)
+    bytes += count * (CPP_SCALAR_BYTES[match[1]] ?? 0)
+  }
+  return bytes
+}
+
+/**
+ * The static RAM an SD Music Player or Performance show links with, or null
+ * for any other sketch. `internalBytes` counts what the graph allocates and
+ * is judged against a budget sized for a plain sketch. A player adds its own
+ * libraries, and each audio pattern its own history, so a show inside that
+ * budget could still fail at the linker. Bluetooth and radio players are left
+ * out: they link other libraries, which this was not measured on.
+ */
+export function sdPlayerStaticRamBytes(
+  nodes: StudioNode[],
+  edges: StudioEdge[],
+  internalBytes: number,
+  groups?: GroupRegistry,
+): number | null {
+  const build = resolveBuildMode(nodes, edges)
+  if (build.mode !== 'player' || !build.engine) return null
+  if (build.engineKind === 'music-player' && musicPlayerSource(build.engine) !== 'SD Card') return null
+  const collected = new Set(nodes
+    .filter((node) => node.data.nodeType === 'PatternCollection'
+      && edges.some((edge) => edge.source === node.id && edge.target === build.engine!.id))
+    .flatMap((node) => (node.data.properties as Record<string, unknown>).patternIds)
+    .filter((id): id is string => typeof id === 'string'))
+  let patternBytes = 0
+  let readsAudio = false
+  for (const id of collected) {
+    const group = groups?.[id]
+    if (!group) continue
+    const outputs = group.nodes.filter((node) => node.data.nodeType === 'GroupOutput').map((node) => node.id)
+    const reachable = reachableFrom(outputs, group.edges)
+    for (const node of group.nodes) {
+      if (!reachable.has(node.id)) continue
+      const type = node.data.nodeType
+      if (AUDIO_INPUT_NODE_TYPES.has(type) && group.edges.some((edge) => edge.target === node.id && edge.targetHandle === 'audio')) {
+        readsAudio = true
+        if (SPECTRUM_HISTORY_NODE_TYPES.has(type)) patternBytes += SPECTRUM_HISTORY_BYTES
+      }
+      if (type === 'Code') {
+        patternBytes += codeGlobalArrayBytes(String((node.data.properties as Record<string, unknown>).globalCode ?? ''))
+      }
+    }
+  }
+  return internalBytes + patternBytes + SD_PLAYER_BASE_RAM_BYTES + (readsAudio ? SD_PLAYER_LIVE_AUDIO_RAM_BYTES : 0)
+}
+
 /**
  * A hard internal-RAM verdict exists only when the exact selected board has a
  * declared allowance. Profiles without one deliberately retain the historical
@@ -687,18 +767,29 @@ export function findFirmwareRamBudgetIssue(
   const budgetBytes = profile?.internalRamBudgetBytes
   if (!profile || budgetBytes === undefined) return null
   const estimate = estimateFirmwareRam(nodes, edges, displayDocuments, groups)
-  if (!estimate || estimate.internalBytes <= budgetBytes) return null
+  if (!estimate) return null
+  const overBudget = estimate.internalBytes > budgetBytes
+  const playerBytes = overBudget ? null : sdPlayerStaticRamBytes(nodes, edges, estimate.internalBytes, groups)
+  const playerCeiling = playerBytes === null ? null : playerStaticRamCeiling(budgetBytes)
+  if (!overBudget && (playerBytes === null || playerCeiling === null || playerBytes <= playerCeiling)) return null
   const largestContributor = firmwareRamContributors(estimate)
     .sort((a, b) => b.bytes - a.bytes)[0]
     ?? { label: 'graph allocations', bytes: estimate.internalBytes }
   const estimatedKb = Math.round(estimate.internalBytes / 1024)
   const budgetKb = Math.round(budgetBytes / 1024)
   const contributorKb = Math.round(largestContributor.bytes / 1024)
+  const largest = `Largest contributor: ${largestContributor.label} (~${contributorKb} KB).`
+  if (playerBytes !== null && playerCeiling !== null) {
+    return {
+      profile, estimate, budgetBytes: playerCeiling, largestContributor,
+      message: `This show needs ~${Math.round(playerBytes / 1024)} KB of internal RAM with the player's own code, and ${profile.label} has room for ~${Math.round(playerCeiling / 1024)} KB. Take some patterns out of the Pattern Collection. ${largest}`,
+    }
+  }
   return {
     profile,
     estimate,
     budgetBytes,
     largestContributor,
-    message: `Estimated internal RAM (~${estimatedKb} KB) exceeds ${profile.label}'s ~${budgetKb} KB design budget. Largest contributor: ${largestContributor.label} (~${contributorKb} KB).`,
+    message: `Estimated internal RAM (~${estimatedKb} KB) exceeds ${profile.label}'s ~${budgetKb} KB design budget. ${largest}`,
   }
 }
