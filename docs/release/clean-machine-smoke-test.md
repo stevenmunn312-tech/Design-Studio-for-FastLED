@@ -16,6 +16,28 @@ Record each run in [Results](#results) with the package's run number and commit.
 Never call a build ready unless it passed under the conditions below, and name
 every condition a run did not cover.
 
+## On GitHub
+
+**Actions > Package Smoke Test** (`.github/workflows/package-smoke.yml`) runs
+most of this on fresh runners: the Windows ZIP, the Store package, both Macs and
+Linux. Give it the number of the Release or Desktop Packages run that built the
+packages, within the 7 days that run keeps them; **run it on Desktop Packages
+before tagging**, so a fault it finds does not need the tag moved. It checks each
+file's SHA-256, then drives the app's own window
+(`scripts/release/package_smoke.py`) through first launch, Juggle, the first build
+with nothing cached, save, second launch, close, reopen, recovery, opening the app
+twice at once and an offline build.
+Long paths are off, developer tools are hidden from the app, and the Store package
+starts from the Start menu's app list. Each job uploads pictures and a summary.
+
+It does not cover these, so a person still does:
+
+- a real board: the port list, the driver, flashing and the LEDs;
+- the microphone;
+- SmartScreen's and Gatekeeper's messages;
+- a standard Windows account, Windows 11 itself (the runners are Windows Server,
+  signed in as an administrator), and an install from the Store.
+
 ## Windows
 
 About an hour, most of it the first build's toolchain download.
@@ -89,7 +111,8 @@ Note the time and outcome of each step.
    the project file.
 8. **Second launch.** Run the .exe again: the existing window comes to the front
    instead of a second copy opening.
-9. **Recovery.** Change Juggle's speed, wait five seconds, then end the app from
+9. **Recovery.** Change Juggle's speed, wait 15 seconds (autosave writes ten
+   seconds after the last edit), then end the app from
    Task Manager. Launch it again: the project reopens with the change, or
    File > **Recover Snapshot…** offers it.
 10. **Offline.** Turn off the network, launch, change the speed and **Upload**.

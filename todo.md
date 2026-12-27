@@ -64,6 +64,12 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
   `MACOS_SIGNING_REQUIRED=true`.
 - [ ] Give the Digital Sensor and Analog Sensor Help examples a part, so their
   preview control works; it reads "unavailable" until a part is added.
+- [ ] Opening the Windows app a second time before its window exists also opens a
+  browser tab: the launcher finds a Studio with no window to bring forward
+  (`_focus_running_window` in `desktop/launcher.py`). Wait for the window instead.
+- [ ] On macOS and Linux, a proxy set in the environment with no localhost exception
+  stops fbuild reaching its own daemon ("daemon did not become healthy"). Give
+  fbuild a `NO_PROXY` for localhost.
 
 ## Open from the 2026-12-05 app review
 

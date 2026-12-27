@@ -203,7 +203,8 @@ def _focus_running_window(port: int) -> bool:
     """Ask a running desktop instance to raise its native window."""
     request = urllib.request.Request(f"http://localhost:{port}/api/desktop/focus", data=b"", method="POST")
     try:
-        with _local_opener.open(request, timeout=2) as response:
+        # Long enough for a slow PC: giving up opens a second Studio in the browser.
+        with _local_opener.open(request, timeout=10) as response:
             return json.loads(response.read().decode("utf-8")).get("focused") is True
     except _LOCAL_CALL_ERRORS:
         return False
