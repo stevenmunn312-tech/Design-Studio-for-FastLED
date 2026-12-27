@@ -53,14 +53,14 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 - [x] Clean-machine smoke test on the draft's packages, on GitHub: all five passed
   ([results](docs/release/clean-machine-smoke-test.md#results)).
 - [x] Short board test of the Store package in a new standard account.
-- [ ] Delete the unpublished `v1.2.0-superseded` draft once 1.2.0 is out.
+- [x] Delete the unpublished `v1.2.0-superseded` draft once 1.2.0 is out.
 - [x] Release notes in the draft, keeping its integrity record.
 - [x] Store MSIX from the same run submitted on 2026-12-27. Its SHA-256 matches
   `SHA256SUMS.txt` and it passed the certification kit.
 - [x] The Store certified 1.2.0 and serves it, and the GitHub release is published
   (2026-12-27).
 - [x] Record the release in the versioning doc's table.
-- [ ] Website offers 1.2.0 (`src/lib/app-release.ts` in the site's repository).
+- [x] Website offers 1.2.0 (2026-12-27).
 
 ## 1.3.0 release
 
