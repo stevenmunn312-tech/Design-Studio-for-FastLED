@@ -15,29 +15,30 @@ on:
         description: The Release or Desktop Packages run that built the packages
         required: true
         type: string
+      package:
+        description: Which package to test
+        required: true
+        default: all
+        type: choice
+        options: [all, windows-zip, windows-store, macos-arm64, macos-x86_64, linux]
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: package-smoke-${{ inputs.run_id }}
+  group: package-smoke-${{ inputs.run_id }}-${{ inputs.package }}
   cancel-in-progress: true
 
 jobs:
   smoke:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
+    name: ${{ matrix.package }}
+    runs-on: ${{ fromJSON('{"windows-zip":"windows-latest","windows-store":"windows-latest","macos-arm64":"macos-15","macos-x86_64":"macos-15-intel","linux":"ubuntu-24.04"}')[matrix.package] }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Windows ZIP, runner: windows-latest, kind: windows-zip, artifact: design-studio-for-fastled-windows-x86_64 }
-          - { name: Windows Store package, runner: windows-latest, kind: windows-store, artifact: msix-store-upload-windows-x86_64 }
-          - { name: macOS Apple silicon, runner: macos-15, kind: macos, artifact: design-studio-for-fastled-macos-arm64 }
-          - { name: macOS Intel, runner: macos-15-intel, kind: macos, artifact: design-studio-for-fastled-macos-x86_64 }
-          - { name: Linux, runner: ubuntu-24.04, kind: linux, artifact: design-studio-for-fastled-linux-x86_64 }
+        package: ${{ fromJSON(inputs.package == 'all' && '["windows-zip","windows-store","macos-arm64","macos-x86_64","linux"]' || format('["{0}"]', inputs.package)) }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -55,7 +56,7 @@ jobs:
       - name: Download the package
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          name: ${{ matrix.artifact }}
+          name: ${{ fromJSON('{"windows-zip":"design-studio-for-fastled-windows-x86_64","windows-store":"msix-store-upload-windows-x86_64","macos-arm64":"design-studio-for-fastled-macos-arm64","macos-x86_64":"design-studio-for-fastled-macos-x86_64","linux":"design-studio-for-fastled-linux-x86_64"}')[matrix.package] }}
           path: package
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
@@ -63,7 +64,7 @@ jobs:
       - name: Check the package and run the smoke test
         shell: bash
         env:
-          KIND: ${{ matrix.kind }}
+          KIND: ${{ matrix.package }}
         run: |
           file=$(find package -type f ! -name '*.sha256')
           python - "$file" <<'PY'
@@ -85,7 +86,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: package-smoke-${{ matrix.kind }}-${{ matrix.runner }}
+          name: package-smoke-${{ matrix.package }}
           path: report
           if-no-files-found: ignore
           retention-days: 90

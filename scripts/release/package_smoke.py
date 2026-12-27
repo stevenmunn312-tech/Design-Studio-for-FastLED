@@ -246,7 +246,11 @@ class LinuxPackage(Package):
         self.bin = self.work / "bin"
         self.bin.mkdir()
         chrome = self.bin / "google-chrome"
-        chrome.write_text(f'#!/bin/sh\nexec /usr/bin/google-chrome --remote-debugging-port={DEBUG_PORT} "$@"\n')
+        # Its log shows what Chrome was already running at each start.
+        chrome.write_text(
+            f'#!/bin/sh\n{{ echo "$(date +%T.%N) $$ $*"; ps -eo pid,ppid,stat,etimes,args | grep "[c]hrome" | cut -c1-200; }} '
+            f'>> {self.work}/desktop-chrome.log\n'
+            f'exec /usr/bin/google-chrome --remote-debugging-port={DEBUG_PORT} "$@" 2>> {self.work}/desktop-chrome.log\n')
         chrome.chmod(0o755)
         hidden = [tool for tool in HIDDEN_ON_LINUX if os.path.lexists(f"/usr/bin/{tool}")]
         for tool in hidden:
@@ -295,7 +299,7 @@ class MacPackage(Package):
 
 PACKAGES = {
     "windows-zip": WindowsPackage, "windows-store": WindowsStorePackage,
-    "macos": MacPackage, "linux": LinuxPackage,
+    "macos-arm64": MacPackage, "macos-x86_64": MacPackage, "linux": LinuxPackage,
 }
 
 
@@ -469,6 +473,13 @@ class Smoke:
         return {f"{process.info['name']} ({process.pid})" for process in psutil.process_iter(["name"])
                 if (process.info["name"] or "").lower() in names}
 
+    def reopen(self) -> str:
+        seconds = self.launch()
+        self.speed().wait_for(timeout=30_000)
+        value = self.speed().input_value()
+        check(value == "0.7", f"the project reopened with speed {value}, not 0.7")
+        return f"the last project opens again, in {seconds:.0f} s"
+
     def recovery(self) -> str:
         self.set_speed("0.9")
         # Autosave writes ten seconds after the last edit (AUTOSAVE_INTERVAL).
@@ -534,8 +545,10 @@ class Smoke:
             self.step("First build", self.first_build)
             self.step("Save", self.save)
             self.step("Second launch", self.second_launch)
-            self.step("Recovery", self.recovery)
             if self.step("Close", self.close):
+                self.step("Reopen", self.reopen)
+                self.step("Recovery", self.recovery)
+                self.step("Close after recovery", self.close)
                 self.step("Opened twice at once", self.impatient_launch)
                 self.step("Offline build", self.offline)
                 self.step("Close after offline build", self.close)
@@ -555,7 +568,7 @@ class Smoke:
 
 def keep_logs(report: Path) -> None:
     home = Path.home()
-    folders = [home / "Library" / "Application Support" / APP_NAME, home / ".local/share/design-studio-for-fastled"]
+    folders = [home / "Downloads" / "package-smoke", home / "Library" / "Application Support" / APP_NAME, home / ".local/share/design-studio-for-fastled"]
     if local := os.environ.get("LOCALAPPDATA"):
         folders += [Path(local) / APP_NAME, *Path(local).glob(f"Packages/*/LocalCache/Local/{APP_NAME}")]
     for number, folder in enumerate(folders):
