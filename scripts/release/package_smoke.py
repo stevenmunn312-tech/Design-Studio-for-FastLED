@@ -469,8 +469,11 @@ class Smoke:
         if sys.platform != "win32":
             return set()
         names = {"msedge.exe", "chrome.exe", "firefox.exe", "iexplore.exe"}
-        return {f"{process.info['name']} ({process.pid})" for process in psutil.process_iter(["name"])
-                if (process.info["name"] or "").lower() in names}
+        # Firefox's scheduled update check runs without a window.
+        return {f"{' '.join(process.info['cmdline'] or [process.info['name']])[:300]} ({process.pid})"
+                for process in psutil.process_iter(["name", "cmdline"])
+                if (process.info["name"] or "").lower() in names
+                and "--backgroundtask" not in (process.info["cmdline"] or [])}
 
     def reopen(self) -> str:
         seconds = self.launch()

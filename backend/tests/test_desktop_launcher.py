@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import socket
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -516,13 +517,32 @@ def test_the_copy_that_loses_the_port_hands_over_instead_of_opening_a_window(mon
     monkeypatch.setattr(launcher, "native_window_available", lambda: True)
     monkeypatch.setattr(launcher, "create_app", lambda: SimpleNamespace(state=SimpleNamespace()))
     monkeypatch.setattr(launcher, "run_native_window", lambda *_args: did.append("window"))
-    server = SimpleNamespace(started=False, should_exit=False)
-    thread = SimpleNamespace(join=lambda timeout: None)
-    monkeypatch.setattr(launcher, "_start_server", lambda app, port: (server, thread))
-    # The other copy's page answers.
-    monkeypatch.setattr(launcher, "_wait_until_ready", lambda port, server_thread: True)
+    monkeypatch.setattr(launcher, "_claim_port", lambda port: None)
+    monkeypatch.setattr(launcher, "_start_server", lambda *_args: did.append("server"))
     assert launcher.main() == 0
-    assert did == ["focus"] and server.should_exit
+    assert did == ["focus"]
+
+
+def test_only_one_copy_can_claim_the_port_and_its_server_answers_there():
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    launcher.add_desktop_routes(app)
+    with socket.socket() as probe:
+        probe.bind((launcher.HOST, 0))
+        port = probe.getsockname()[1]
+    sock = launcher._claim_port(port)
+    assert sock is not None
+    assert launcher._claim_port(port) is None
+    server, thread = launcher._start_server(app, port, sock)
+    try:
+        assert launcher._starting_desktop_version(port) == launcher.app_version()
+    finally:
+        launcher._stop_server(server, thread)
+    # The port is free again for the next launch.
+    again = launcher._claim_port(port)
+    assert again is not None
+    again.close()
 
 
 def test_the_helper_tells_the_page_it_serves_to_call_its_own_origin():

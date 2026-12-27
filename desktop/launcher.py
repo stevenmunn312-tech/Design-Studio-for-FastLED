@@ -262,6 +262,32 @@ def _port_available(port: int) -> bool:
     return True
 
 
+def _claim_port(port: int) -> socket.socket | None:
+    """The listening socket for `port`, or None when another process has it.
+
+    Two copies opened at once can both find the port free, and on Linux both
+    can bind it; only one can listen. Its server then starts on this socket.
+    """
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if os.name != "nt":  # see _port_available
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((HOST, port))
+        sock.listen(2048)  # uvicorn's own backlog
+    except OSError:
+        sock.close()
+        return None
+    return sock
+
+
+def _report_port_taken(port: int) -> int:
+    _report_error(
+        f"{APP_NAME} cannot start because localhost port {port} is already in use.\n"
+        "Close the other upload-helper process and launch Design Studio for FastLED again."
+    )
+    return 2
+
+
 def _wait_until_ready(port: int, timeout: float = 30.0, server_thread: threading.Thread | None = None) -> bool:
     url = f"http://localhost:{port}/"
     deadline = time.monotonic() + timeout
@@ -875,11 +901,11 @@ def run_control_window(url: str, *, hide_on_close: bool) -> None:
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 
-def _start_server(app, port: int):
+def _start_server(app, port: int, sock: socket.socket):
     import uvicorn
 
     server = uvicorn.Server(uvicorn.Config(app, host=HOST, port=port, log_level="warning", access_log=False))
-    thread = threading.Thread(target=server.run, name="design-studio-helper", daemon=True)
+    thread = threading.Thread(target=server.run, args=([sock],), name="design-studio-helper", daemon=True)
     thread.start()
     return server, thread
 
@@ -920,11 +946,7 @@ def main() -> int:
     if running is not None:
         return _hand_over(running, port, headless=headless)
     if not _port_available(port):
-        _report_error(
-            f"{APP_NAME} cannot start because localhost port {port} is already in use.\n"
-            "Close the other upload-helper process and launch Design Studio for FastLED again."
-        )
-        return 2
+        return _report_port_taken(port)
 
     # Read before output moves to the log file.
     in_terminal = console and (os.name == "nt" or _in_terminal())
@@ -945,15 +967,16 @@ def main() -> int:
         uvicorn.run(app, host=HOST, port=port, log_level="warning", access_log=False)
         return 0
 
+    sock = _claim_port(port)
+    if sock is None:  # another copy opened at the same moment got it first
+        running = _starting_desktop_version(port)
+        if running is None:
+            return _report_port_taken(port)
+        return _hand_over(running, port, headless=headless)
     app.state.desktop_opening = True
-    server, thread = _start_server(app, port)
-    # Two copies opened at once can both find the port free. The one that does
-    # not get it may still see the other's page answer.
-    if not _wait_until_ready(port, server_thread=thread) or not server.started:
+    server, thread = _start_server(app, port, sock)
+    if not _wait_until_ready(port, server_thread=thread):
         _stop_server(server, thread)
-        running = _running_desktop_version(port)
-        if running is not None:
-            return _hand_over(running, port, headless=headless)
         _report_error(f"{APP_NAME} could not start its local server. Details are in {data / 'desktop.log'}.")
         return 1
     try:
