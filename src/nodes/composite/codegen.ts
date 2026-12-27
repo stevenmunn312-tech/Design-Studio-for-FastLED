@@ -1,3 +1,4 @@
+import { finiteClampCpp, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
 import type { NodeEmitters } from '../../codegen/emitContext'
 import { floatLit, seedProp } from '../../codegen/cppLiterals'
 import { wallpaperGroupIndex, WALLPAPER_GROUPS } from '../../state/evaluator/symmetry'
@@ -104,11 +105,11 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     const motion = (WARP_MOTIONS as readonly unknown[]).includes(p.motion) ? String(p.motion) : 'none'
     const builtIn = !dx && !dy && motion !== 'none'
     ln(`  { /* FrameWarp: ${['clamp', 'wrap', 'black'][edgeMode]}, ${bilinear ? 'bilinear' : 'nearest'}${builtIn ? `, ${motion}` : ''} */`)
-    ln(`    float _fw_st=constrain(${f('strength', 'strength', 2)},0.0f,8.0f);`)
+    ln(`    float _fw_st=constrain(${nanZeroCpp(f('strength', 'strength', 2))},0.0f,8.0f);`)
     let ph = ''
     if (builtIn) {
       needsT.v = true
-      ln(`    float _fw_ms=${f('motionSpeed', 'motionSpeed', 0.25)};`)
+      ln(`    float _fw_ms=${finiteOrCpp(f('motionSpeed', 'motionSpeed', 0.25))};`)
       ph = speedPhaseCpp(ln, phaseTag(id), '_fw_ms')
       ln(`    float _fw_cx=(WIDTH-1)*0.5f,_fw_cy=(HEIGHT-1)*0.5f,_fw_R=fmaxf(fmaxf(_fw_cx,_fw_cy),1.0f);`)
     }
@@ -133,10 +134,10 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     const group = wallpaperGroupIndex(p.group ?? 'p4m')
     const groupName = WALLPAPER_GROUPS[group]
     ln(`  { /* Symmetry: ${groupName} */`)
-    ln(`    float _spin=constrain(${f('spin', 'spin', 0)},-360.0f,360.0f);`)
+    ln(`    float _spin=constrain(${nanZeroCpp(f('spin', 'spin', 0))},-360.0f,360.0f);`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_spin')
     // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
-    for (const line of wallpaperFrameCpp(f('cells', 'cells', 2), f('rotation', 'rotation', 0), ph, f('offsetX', 'offsetX', 0), f('offsetY', 'offsetY', 0))) ln(`    ${line}`)
+    for (const line of wallpaperFrameCpp(nanZeroCpp(f('cells', 'cells', 2)), nanZeroCpp(f('rotation', 'rotation', 0)), ph, nanZeroCpp(f('offsetX', 'offsetX', 0)), nanZeroCpp(f('offsetY', 'offsetY', 0)))) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     ln(`      int32_t _sx,_sy; _wallpaperSourceQ8(_x,_y,${group},_wpK,_wpCo,_wpSi,_wpOx,_wpOy,_sx,_sy);`)
     for (const line of sampleFrameQ8Cpp(src)) ln(`      ${line}`)
@@ -153,10 +154,10 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     const hist = `_fb_${id}`
     const fade = f('fade', 'fade', 0.08)
     const amount = f('amount', 'amount', 0.5)
-    const offX = f('offsetX', 'offsetX', 0)
-    const offY = f('offsetY', 'offsetY', 0)
-    const angle = f('angle', 'angle', 0)
-    const scale = f('scale', 'scale', 1)
+    const offX = nanZeroCpp(f('offsetX', 'offsetX', 0))
+    const offY = nanZeroCpp(f('offsetY', 'offsetY', 0))
+    const angle = nanZeroCpp(f('angle', 'angle', 0))
+    const scale = nanZeroCpp(f('scale', 'scale', 1))
     const mode = String(p.blendMode ?? 'screen')
     const transformMode = (FEEDBACK_TRANSFORMS as readonly string[]).includes(String(p.feedbackTransform)) ? String(p.feedbackTransform) : 'none'
     ln(`  { // FrameFeedback: ${delay}-frame recursive ring buffer`)
@@ -171,7 +172,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     ln(`    float _fbOwe=_fbOwed_${id}[_fb_read_${id}]+(1.0f-_fbKeep)*256.0f; uint8_t _fbBy=0;`)
     ln(`    if(_fbOwe>=${floatLit(TRAIL_MIN_STEP)}){ _fbBy=_fbOwe>=255.0f?255:(uint8_t)_fbOwe; _fbOwe=_fbBy==255?0.0f:_fbOwe-_fbBy; }`)
     ln(`    _fbOwed_${id}[_fb_idx_${id}]=_fbOwe;`)
-    ln(`    float _fb_amt_${id}=constrain(${amount},0.0f,1.0f);`)
+    ln(`    float _fb_amt_${id}=${finiteClampCpp(amount, '0.0f', '1.0f', ',')};`)
     // Integer kernel (shared/integerPatterns.ts): source lookup and blend in bytes.
     ln(`    uint8_t _fbF8=255-_fbBy,_fbA8=(uint8_t)(_fb_amt_${id}*255.0f);`)
     if (transformMode !== 'none') {
@@ -200,8 +201,8 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     const replace = glitterMode(p.glitterMode) === 'replace'
     ln(`  { ${seedFrom('frame')} // Glitter`)
     if (seed) ln(`    static uint32_t _rng_${id}=${seed}u; auto _rnd8_${id}=[&](){ _rng_${id}=_rng_${id}*1664525u+1013904223u; return (uint8_t)(_rng_${id}>>24); };`)
-    ln(`    float _bud=constrain(${f('density', 'density', 0.3)},0.0f,1.0f)*NUM_LEDS*${floatLit(GLITTER_PER_LED, 6)};`)
-    ln(`    int _cnt=(int)_bud; if(${rnd8}<(uint8_t)((_bud-_cnt)*255.0f)) _cnt++;`)
+    ln(`    float _bud=${finiteClampCpp(f('density', 'density', 0.3), '0.0f', '1.0f', ',')}*NUM_LEDS*${floatLit(GLITTER_PER_LED, 6)};`)
+    ln(`    int _cnt=(int)_bud; if(${rnd8}<(int)((_bud-_cnt)*256.0f)) _cnt++;`)
     ln(`    CRGB _gc=${channelColor('color', 255, 255, 255)};`)
     ln(`    for(int _s=0;_s<_cnt;_s++){ int _i=${rnd16}%NUM_LEDS; ${replace ? `${ob}[_i]=_gc;` : `${ob}[_i]+=_gc;`} } }`)
   },
@@ -222,7 +223,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     const phase = (port: string, term: string, local: string) => {
       if (value(port, 0) === null) return null
       needsT.v = true
-      lines.push(`    float ${local}=${f(port, port, 0)};`)
+      lines.push(`    float ${local}=${finiteOrCpp(f(port, port, 0))};`)
       return speedPhaseCpp((line) => lines.push(line), phaseTag(id, term), local)
     }
     const sum = (a: string | null, b: string | null) => a !== null && b !== null ? `(${a})+${b}` : a ?? b
@@ -235,7 +236,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     const zoom = smooth ? phase('scaleRate', 'scale', '_ftSr') : null
     if (zoom !== null) lines.push(`    ${transformZoomCpp(zoom)}`)
     const scale = !smooth || (value('scale', 1) === null && zoom === null) ? null
-      : `constrain(${f('scale', 'scale', 1)},${floatLit(FRAME_SCALE.min)},${floatLit(FRAME_SCALE.max)})${zoom !== null ? '*_s' : ''}`
+      : `constrain(${nanZeroCpp(f('scale', 'scale', 1))},${floatLit(FRAME_SCALE.min)},${floatLit(FRAME_SCALE.max)})${zoom !== null ? '*_s' : ''}`
     if (turn === null && scale === null && offsetX === null && offsetY === null && !flipX && !flipY) {
       ln(`  ::memmove(${ob}, ${src}, sizeof(CRGB) * NUM_LEDS); // Frame Transform: no change`)
       return
@@ -272,7 +273,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
   HueShift({ ln, f, ownBuf, seedFrom, needsHsv }) {
     needsHsv.v = true
     const ob = ownBuf()
-    const shift = f('hueShift', 'hueShift', 0)
+    const shift = nanZeroCpp(f('hueShift', 'hueShift', 0))
     ln(`  { ${seedFrom('frame')} float _dh = (${shift}); for (int _i = 0; _i < NUM_LEDS; _i++) ${ob}[_i] = _hsvAdjust(${ob}[_i], _dh, 1.0f); }`)
   },
   // RGB→HSV→scale saturation→RGB, on the preview's wheel. Keep brightness
@@ -280,7 +281,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
   // (+0.5f) as the preview's Math.round does.
   Saturation({ p, ln, f, ownBuf, seedFrom, needsHsv }) {
     const ob = ownBuf()
-    const amount = f('amount', 'amount', 1)
+    const amount = nanZeroCpp(f('amount', 'amount', 1))
     if (p.keepBrightness === true) {
       ln(`  { ${seedFrom('frame')} float _sm = fmaxf(0.0f, ${amount}); for (int _i = 0; _i < NUM_LEDS; _i++) {`)
       ln(`      float _l = ${ob}[_i].r * 0.2126f + ${ob}[_i].g * 0.7152f + ${ob}[_i].b * 0.0722f;`)
@@ -293,7 +294,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
   },
   Gamma({ ln, f, ownBuf, seedFrom }) {
     const ob = ownBuf()
-    const g = f('gamma', 'gamma', 2.2)
+    const g = nanZeroCpp(f('gamma', 'gamma', 2.2))
     ln(`  { ${seedFrom('frame')} napplyGamma_video(${ob}, NUM_LEDS, max(0.1f, ${g})); }`)
   },
   // Blender-style array: composite `count` copies of the input, each offset/
@@ -304,11 +305,11 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     const ob = ownBuf()
     const src = srcBuf('frame')
     if (!src) { ln(`  fill_solid(${ob}, NUM_LEDS, CRGB::Black); // Array: no input`); return }
-    const offX = f('offsetX', 'offsetX', 3), offY = f('offsetY', 'offsetY', 0)
+    const offX = nanZeroCpp(f('offsetX', 'offsetX', 3)), offY = nanZeroCpp(f('offsetY', 'offsetY', 0))
     // `angle` and `count` are wire-able (see nodeLibrary inputs) so an
     // animated signal can spin/grow the array; unwired they bake the slider.
-    const ang = f('angle', 'angle', 0)
-    const scl = `max(0.05f, ${f('scale', 'scale', 1)})`, fo = `constrain(${f('falloff', 'falloff', 0.7)},0.0f,1.0f)`
+    const ang = nanZeroCpp(f('angle', 'angle', 0))
+    const scl = `max(0.05f, ${nanZeroCpp(f('scale', 'scale', 1))})`, fo = `constrain(${nanZeroCpp(f('falloff', 'falloff', 0.7))},0.0f,1.0f)`
     const mode = ['add', 'over'].includes(String(p.blendMode)) ? String(p.blendMode) : 'lighten'
     const countWired = incoming.has(`${node.id}:count`)
     const { min, max } = ARRAY_COPIES
@@ -316,7 +317,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     ln(`  { // Array${countWired ? '' : ` x${countLit}`}`)
     ln(`    fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
     // A wired count is held to the slider's ARRAY_COPIES at runtime, as the evaluator holds it.
-    if (countWired) ln(`    int _cnt=(int)(${f('count', 'count', 5)}+0.5f); _cnt=_cnt<${min}?${min}:(_cnt>${max}?${max}:_cnt);`)
+    if (countWired) ln(`    int _cnt=(int)(${nanZeroCpp(f('count', 'count', 5))}+0.5f); _cnt=_cnt<${min}?${min}:(_cnt>${max}?${max}:_cnt);`)
     ln(`    for(int _i=${countWired ? '_cnt-1' : countLit - 1};_i>=0;_i--){`)
     // Integer kernel (shared/integerPatterns.ts): the floats run once a copy.
     for (const line of arrayCopyCpp('_i', `(${offX})`, `(${offY})`, `(${ang})`, scl, fo)) ln(`      ${line}`)
@@ -356,7 +357,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     // Integer blend (shared/integerPatterns.ts): the opacity is a byte, a
     // mask's brightness scales it per pixel.
     const mix = (c: string) => blendMix8Cpp(mode, `_a.${c}`, `_b.${c}`, '_op8')
-    ln(`    uint8_t _opAll=(uint8_t)(constrain(${amt},0.0f,1.0f)*255.0f); for(int _i=0;_i<NUM_LEDS;_i++){`)
+    ln(`    uint8_t _opAll=(uint8_t)(${finiteClampCpp(amt, '0.0f', '1.0f', ',')}*255.0f); for(int _i=0;_i<NUM_LEDS;_i++){`)
     if (mask) ln(`      uint8_t _op8=(uint8_t)((((uint32_t)_opAll*((${mask}[_i].r+${mask}[_i].g+${mask}[_i].b)/3))+1)*257>>16);`)
     else ln(`      uint8_t _op8=_opAll;`)
     ln(`      CRGB _a=${ob}[_i], _b=${b}[_i];`)
@@ -379,7 +380,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     if (mode === 'radial') {
       needsAtan16.v = true
       // `segments` is wireable, so the wedge angle is computed per frame.
-      ln(`  { ${radialWedgeCpp(f('segments', 'segments', 6))}`)
+      ln(`  { ${radialWedgeCpp(nanZeroCpp(f('segments', 'segments', 6)))}`)
       const moves = (port: string) => incoming.has(`${node.id}:${port}`) || Number(p[port] ?? 0) !== 0
       const spins = moves('spin')
       const turned = spins || moves('rotation')
@@ -389,10 +390,10 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
         let phase = '0.0f'
         if (spins) {
           needsT.v = true
-          ln(`    float _spin=constrain(${f('spin', 'spin', 0)},-360.0f,360.0f);`)
+          ln(`    float _spin=constrain(${nanZeroCpp(f('spin', 'spin', 0))},-360.0f,360.0f);`)
           phase = speedPhaseCpp(ln, phaseTag(id), '_spin')
         }
-        ln(`    ${radialTurnCpp(f('rotation', 'rotation', 0), phase)}`)
+        ln(`    ${radialTurnCpp(nanZeroCpp(f('rotation', 'rotation', 0)), phase)}`)
       }
       ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
       for (const line of kaleidoSourceCpp(turned)) ln(`      ${line}`)
@@ -418,7 +419,7 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
       if (mode === 'horizontal' || mode === 'quad') ln(`    _ax=max(_x,WIDTH-1-_x);`)
       if (mode === 'vertical' || mode === 'quad') ln(`    _ay=max(_y,HEIGHT-1-_y);`)
       ln(`    CRGB _b=${src}[_sy*WIDTH+_sx], _a=${src}[_ay*WIDTH+_ax], _t=${tintE};`)
-      ln(`    ${ob}[_y*WIDTH+_x]=CRGB(qadd8(_b.r,scale8(scale8(_a.r,_t.r),(uint8_t)(constrain(${g},0.0f,1.0f)*255.0f))),qadd8(_b.g,scale8(scale8(_a.g,_t.g),(uint8_t)(constrain(${g},0.0f,1.0f)*255.0f))),qadd8(_b.b,scale8(scale8(_a.b,_t.b),(uint8_t)(constrain(${g},0.0f,1.0f)*255.0f))));}}`)
+      ln(`    ${ob}[_y*WIDTH+_x]=CRGB(qadd8(_b.r,scale8(scale8(_a.r,_t.r),(uint8_t)(${finiteClampCpp(g, '0.0f', '1.0f', ',')}*255.0f))),qadd8(_b.g,scale8(scale8(_a.g,_t.g),(uint8_t)(${finiteClampCpp(g, '0.0f', '1.0f', ',')}*255.0f))),qadd8(_b.b,scale8(scale8(_a.b,_t.b),(uint8_t)(${finiteClampCpp(g, '0.0f', '1.0f', ',')}*255.0f))));}}`)
       return
     }
     ln(`    ${ob}[_y*WIDTH+_x]=${src}[_sy*WIDTH+_sx];}}`)
@@ -437,6 +438,6 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     // blur2d blurs rows then columns, so on a one-pixel-wide or -tall grid the
     // extra pass would dim the string again. A strip takes blur1d, as the
     // preview does (evalBlur2D).
-    ln(`  { ${seedFrom('frame')} const uint8_t _bl=(uint8_t)(constrain(${amount},0.0f,1.0f)*255.0f); if (WIDTH==1||HEIGHT==1) blur1d(${ob}, (uint16_t)(WIDTH*HEIGHT), _bl); else blur2d(${ob}, WIDTH, HEIGHT, _bl, _xyMap); }`)
+    ln(`  { ${seedFrom('frame')} const uint8_t _bl=(uint8_t)(${finiteClampCpp(amount, '0.0f', '1.0f', ',')}*255.0f); if (WIDTH==1||HEIGHT==1) blur1d(${ob}, (uint16_t)(WIDTH*HEIGHT), _bl); else blur2d(${ob}, WIDTH, HEIGHT, _bl, _xyMap); }`)
   },
 }

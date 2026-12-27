@@ -1,3 +1,5 @@
+import { finiteClampCpp } from '../shared/finiteCpp'
+
 /**
  * Palette Transform's Black point: a levels-style floor that pulls a
  * palette's dark end to true black while keeping its hue order, per channel
@@ -27,7 +29,7 @@ export function applyBlackPoint(channel: number, floor: number): number {
 
 /** The floor byte as C++, from a float expression. */
 export function blackPointByteCpp(level: string): string {
-  return `(uint8_t)(constrain(${level}, 0.0f, ${PALETTE_BLACK_POINT_MAX}f) * 255.0f + 0.5f)`
+  return `(uint8_t)(${finiteClampCpp(level, '0.0f', `${PALETTE_BLACK_POINT_MAX}f`)} * 255.0f + 0.5f)`
 }
 
 /** A C++ lambda `_lv(c)` applying the floor `_bp`, declared inside the node's block. */

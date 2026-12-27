@@ -55,7 +55,7 @@ export function beatPhaseStep(prev: BeatPhaseState | undefined, now: number, bpm
     phase = 0
     count += 1
   } else {
-    phase += dt * (interval > 0 ? 1 / interval : bpm / 60)
+    phase += dt * (interval > 0 ? 1 / interval : (bpm || 0) / 60)
     if (interval > 0 && now - lastBeat < interval * BEAT_PHASE_SYNC.holdBeats) phase = Math.min(phase, 1)
     else if (phase >= 1) { count += Math.floor(phase); phase -= Math.floor(phase) }
   }

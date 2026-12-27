@@ -107,6 +107,25 @@ share link, migrating it where a shape has changed.
   the card under a name every version of Windows accepts.
 - Deleting a project or pattern whose file is locked before the build tools have
   read it reports the failure.
+- One relay channel wired to two contactor coils, or to a coil and a supply, is
+  reported when the two are on different boards, on each board involved.
+- Grouping, ungrouping, copying or duplicating a node while PANIC holds the
+  lights dark keeps the node's own values instead of PANIC's zeros. A value
+  typed into a blacked-out property is kept for Restore, and a group saved to
+  the library during PANIC is saved as designed.
+- Closing the page during an upload no longer leaves the next build waiting: a
+  flash in progress finishes, nothing further starts, and the build lock is
+  released.
+- Deleting an item no longer fails because some other file in the folder is
+  locked.
+- Preview and board agree in more edge cases: Confetti, Three Band, Rain
+  Ripples, Audio Flow, Luminova and the meteor bed no longer depend on how a
+  board rounds an out-of-range number; Clock Display rounds negative halves the
+  same way; sparkle and spawn chances in Treble Sparks, Particles, Fire and
+  Glitter match; and Heat Color in the preview matches FastLED's.
+- An Expression that produces no number (such as 0/0) no longer leaves a
+  pattern stuck or a colour undefined on the board; it counts as zero, as in the
+  preview, and the pattern recovers when the value does.
 
 ## [1.2.0] - 2026-12-27
 

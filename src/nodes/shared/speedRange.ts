@@ -1,3 +1,4 @@
+import { finiteClampCpp, isCppNumber } from './finiteCpp'
 // Speed / scale normalization. The `speed` and `scale` inline sliders are 0–1;
 // the evaluator (`denormRate`) and the C++ generator (`rateCpp`) map that 0–1
 // onto each node's internal animation rate, so one slider spans the node's
@@ -87,10 +88,12 @@ export const GEOMETRY_FIELD_SPEED_MAX: Record<string, number> = {
 
 /** Map a 0–1 UI value onto the internal `[0, max]` rate (evaluator side). */
 export function denormRate(value: number, max: number): number {
-  return clamp01(value) * max
+  // NaN is 0, as the sketch's clamp lands it.
+  return Number.isNaN(value) ? 0 : clamp01(value) * max
 }
 
 /** C++ expression mapping a 0–1 `expr` onto `[0, max]` (codegen side). */
 export function rateCpp(expr: string, max: number): string {
-  return `(constrain((${expr}), 0.0f, 1.0f) * ${max.toFixed(3)}f)`
+  const clamped = isCppNumber(expr) ? `constrain((${expr}), 0.0f, 1.0f)` : finiteClampCpp(expr)
+  return `(${clamped} * ${max.toFixed(3)}f)`
 }

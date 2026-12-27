@@ -6,6 +6,7 @@
 // colour. Packing into the uint32 a Colour Swatch stores happens at the
 // binding, so a later colour node can still read the CRGB.
 
+import { finiteClampCpp, finiteOrCpp, nanZeroCpp } from '../nodes/shared/finiteCpp'
 import { gradientMixMode, hueUnits } from '../state/palettes/hueMix'
 import { hexToRgb } from '../state/palettes/polinePalette'
 import { colorTemperatureCpp } from '../nodes/color/colorTemperature'
@@ -101,21 +102,21 @@ export function colorControlCpp(
       break
     case 'HSVToRGB':
       needsHsv = true
-      loop = [`  CRGB ${color} = ${hsvColorCpp(props.hueUnits, floats.h, floats.s, floats.v)};`]
+      loop = [`  CRGB ${color} = ${hsvColorCpp(props.hueUnits, nanZeroCpp(floats.h), nanZeroCpp(floats.s), nanZeroCpp(floats.v))};`]
       break
     case 'ColorTemperature':
       needsKelvin = true
       loop = [`  CRGB ${color} = ${colorTemperatureCpp(floats.kelvin)};`]
       break
     case 'HeatColor':
-      loop = [`  CRGB ${color} = HeatColor((uint8_t)(constrain(${floats.heat}, 0.0f, 1.0f) * 255));`]
+      loop = [`  CRGB ${color} = HeatColor((uint8_t)(${finiteClampCpp(floats.heat)} * 255));`]
       break
     case 'HueCycle': {
       // The rate is integrated, as in the normal sketch, so a wired rate
       // that moves changes speed rather than jumping the hue.
       loop = [`  CRGB ${color};`, `  {`]
-      const phase = speedPhaseCpp((line) => loop.push(line), phaseTag(id), floats.rate, '    ', '', time)
-      loop.push(`    float _huePhase = fmodf(fmodf(${phase}, 1.0f) + 1.0f, 1.0f); ${color} = _hsv(_huePhase * 360.0f, ${floats.s}, ${floats.v}); }`)
+      const phase = speedPhaseCpp((line) => loop.push(line), phaseTag(id), finiteOrCpp(floats.rate), '    ', '', time)
+      loop.push(`    float _huePhase = fmodf(fmodf(${phase}, 1.0f) + 1.0f, 1.0f); ${color} = _hsv(_huePhase * 360.0f, ${nanZeroCpp(floats.s)}, ${nanZeroCpp(floats.v)}); }`)
       needsHsv = true
       break
     }
@@ -124,7 +125,7 @@ export function colorControlCpp(
       const tt = `_gsT_${id}`
       const cA = `_gsA_${id}`, cB = `_gsB_${id}`
       const mode = gradientMixMode(props.mixMode)
-      loop = [`  CRGB ${cA}=${colors.colorA},${cB}=${colors.colorB};`, `  float ${tt} = constrain(${floats.t}, 0.0f, 1.0f);`]
+      loop = [`  CRGB ${cA}=${colors.colorA},${cB}=${colors.colorB};`, `  float ${tt} = ${finiteClampCpp(floats.t)};`]
       if (mode === 'rgb') {
         const channel = (name: string) => `(uint8_t)(${cA}.${name}*(1-${tt})+${cB}.${name}*${tt}+0.5f)`
         loop.push(`  CRGB ${color} = CRGB(${channel('r')},${channel('g')},${channel('b')});`)

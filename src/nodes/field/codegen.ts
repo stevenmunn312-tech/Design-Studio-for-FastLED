@@ -1,3 +1,4 @@
+import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
 import { rateCpp, NOISE_SCALE_MAX, NOISE_SPEED_MAX, SPEED_MAX, GEOMETRY_FIELD_SPEED_MAX } from '../shared/speedRange'
 import { fieldNoiseType, sharedNoiseType } from '../generative/noiseTypes'
 import { emitNoiseVariantCpp } from '../generative/noiseFieldCpp'
@@ -115,10 +116,10 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const finder = lattice === 'square' ? '_squareCell' : lattice === 'triangle' ? '_triCell' : '_hexCell'
     const dihedral = String(p.symmetry ?? 'dihedral') === 'dihedral' ? 'true' : 'false'
     ln(`  { /* SliceTiling: ${lattice}, depth ${depth} */`)
-    ln(`    float _cells=constrain(${f('cells', 'cells', 1)},0.5f,8.0f),_warp=constrain(${f('warp', 'warp', 0)},-1.0f,1.0f);`)
-    ln(`    float _morph=constrain(${f('morph', 'morph', 0)},0.0f,1.0f),_edge=constrain(${f('edge', 'edge', 0.03)},0.0f,0.5f);`)
+    ln(`    float _cells=constrain(${nanZeroCpp(f('cells', 'cells', 1))},0.5f,8.0f),_warp=constrain(${nanZeroCpp(f('warp', 'warp', 0))},-1.0f,1.0f);`)
+    ln(`    float _morph=constrain(${nanZeroCpp(f('morph', 'morph', 0))},0.0f,1.0f),_edge=constrain(${nanZeroCpp(f('edge', 'edge', 0.03))},0.0f,0.5f);`)
     ln(`    float _split=constrain(0.5f+0.3f*_warp,0.2f,0.8f),_matrices[4][9]; _sliceBuildMatrices(_split,_matrices);`)
-    ln(`    float _spin=${f('spin', 'spin', 0)};`)
+    ln(`    float _spin=${finiteOrCpp(f('spin', 'spin', 0))};`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_spin')
     ln(`    float _angle=-(${f('rotation', 'rotation', 0)}+${ph})*0.017453292519943f,_cr=cosf(_angle),_sr=sinf(_angle);`)
     ln(`    const int _sides=${sides}; const float _sector=6.283185307180f/_sides,_radius=${radius};`)
@@ -154,8 +155,8 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`  { /* Truchet: ${lattice}, ${motif} */`)
     ln(`    static uint32_t ${state}epoch=0; static bool ${state}prev=false; bool _reroll=${boolExpr(node.id, 'reroll')};`)
     ln(`    if(_reroll&&!${state}prev)${state}epoch++; ${state}prev=_reroll;`)
-    ln(`    float _cells=constrain(${f('cells', 'cells', 4)},0.5f,8.0f),_lineWidth=constrain(${f('lineWidth', 'lineWidth', 0.08)},0.0f,0.5f);`)
-    ln(`    float _scroll=constrain(${f('scroll', 'scroll', 0)},-8.0f,8.0f),_rotation=constrain(${f('rotation', 'rotation', 0)},-180.0f,180.0f);`)
+    ln(`    float _cells=constrain(${nanZeroCpp(f('cells', 'cells', 4))},0.5f,8.0f),_lineWidth=constrain(${nanZeroCpp(f('lineWidth', 'lineWidth', 0.08))},0.0f,0.5f);`)
+    ln(`    float _scroll=constrain(${nanZeroCpp(f('scroll', 'scroll', 0))},-8.0f,8.0f),_rotation=constrain(${nanZeroCpp(f('rotation', 'rotation', 0))},-180.0f,180.0f);`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_scroll')
     // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
     for (const line of truchetFrameCpp(ph)) ln(`    ${line}`)
@@ -188,7 +189,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
      */
     const speedMax = floatLit(GEOMETRY_FIELD_SPEED_MAX[formulaType] ?? 1)
     const emitSpd = () => {
-      ln(`  float _spd=constrain(${f('speed', 'speed', 0.3)},0.0f,1.0f)*${speedMax};`)
+      ln(`  float _spd=constrain(${nanZeroCpp(f('speed', 'speed', 0.3))},0.0f,1.0f)*${speedMax};`)
       const ph = speedPhaseCpp(ln, phaseTag(id), '_spd', '  ')
       ln(`  float _rot=${ph};`)
     }
@@ -260,8 +261,8 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`      ${A}a[_y*WIDTH+_x]=_worleyHash(_x+(int)${A}epoch*31,_y-(int)${A}epoch*17,${seedProp(p)}u)*2.0f-1.0f; ${A}init=true; }`)
     // Speed is iterations a 60 fps frame, run for each whole frame owed.
     const frames = passStepFramesCpp(ln, `${phaseTag(id)}_steps`, passFramesCpp(ln, phaseTag(id)))
-    ln(`    int _iters=max(1,min(${TURING_ITERATIONS_MAX},(int)floorf(${f('speed', 'speed', 2)})))*${frames};`)
-    ln(`    float _step=constrain(${f('stepSize', 'stepSize', 0.05)},${floatLit(TURING_STEP_MIN)},${floatLit(TURING_STEP_MAX)});`)
+    ln(`    int _iters=max(1,min(${TURING_ITERATIONS_MAX},(int)floorf(${nanZeroCpp(f('speed', 'speed', 2))})))*${frames};`)
+    ln(`    float _step=constrain(${nanZeroCpp(f('stepSize', 'stepSize', 0.05))},${floatLit(TURING_STEP_MIN)},${floatLit(TURING_STEP_MAX)});`)
     ln(`    for(int _it=0;_it<_iters;_it++) _turingStep(${A}a,${A}p,WIDTH,HEIGHT,${A}r,${radii.length},_step);`)
     ln(`    for(int _i=0;_i<NUM_LEDS;_i++) ${of}[_i]=constrain((${A}a[_i]+1.0f)*0.5f,0.0f,1.0f); }`)
   },
@@ -270,9 +271,9 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const wrapEdges = p.wrapEdges !== false, halfDuplex = p.halfDuplex === true
     const of = ownField()
     const trig = boolExpr(node.id, 'trigger')
-    const speed = `max(1,min(12,(int)floorf(${f('speed', 'speed', 4)})))`
-    const dampL = `max(0.8f,min(0.999f,${f('damping', 'damping', 0.985)}))`
-    const impulseL = `max(0.1f,min(1.0f,${f('impulse', 'impulse', 1)}))`
+    const speed = `max(1,min(12,(int)floorf(${nanZeroCpp(f('speed', 'speed', 4))})))`
+    const dampL = `max(0.8f,min(0.999f,${nanZeroCpp(f('damping', 'damping', 0.985))}))`
+    const impulseL = `max(0.1f,min(1.0f,${nanZeroCpp(f('impulse', 'impulse', 1))}))`
     const A = `_ws_${id}`
     // A wired Splash X or Y places every splash on that axis; an unwired one
     // keeps the five-point cycle, whose table and counter ship only while read.
@@ -283,8 +284,8 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`    static float ${A}p[NUM_LEDS], ${A}c[NUM_LEDS], ${A}n[NUM_LEDS]; static bool ${A}prev=false, ${A}init=false;${cycles ? ` static uint8_t ${A}pulse=1;` : ''}`)
     if (!sx) ln(`    static const float ${A}px[5]={0.5f,0.26f,0.74f,0.34f,0.7f};`)
     if (!sy) ln(`    static const float ${A}py[5]={0.5f,0.34f,0.4f,0.76f,0.7f};`)
-    if (sx) ln(`    float _wsSx=constrain(${floatExpr(node.id, 'splashX', p, 'splashX', 0.5)},0.0f,1.0f);`)
-    if (sy) ln(`    float _wsSy=constrain(${floatExpr(node.id, 'splashY', p, 'splashY', 0.5)},0.0f,1.0f);`)
+    if (sx) ln(`    float _wsSx=constrain(${nanZeroCpp(floatExpr(node.id, 'splashX', p, 'splashX', 0.5))},0.0f,1.0f);`)
+    if (sy) ln(`    float _wsSy=constrain(${nanZeroCpp(floatExpr(node.id, 'splashY', p, 'splashY', 0.5))},0.0f,1.0f);`)
     ln(`    auto _wsInject_${id}=[&](float _sx,float _sy,float _amp){ float _cx=_sx*(WIDTH-1),_cy=_sy*(HEIGHT-1),_rad=max(1.5f,min(WIDTH,HEIGHT)*0.12f);`)
     ln(`      int _x0=max(0,(int)floorf(_cx-_rad-1.0f)),_x1=min(WIDTH-1,(int)ceilf(_cx+_rad+1.0f)); int _y0=max(0,(int)floorf(_cy-_rad-1.0f)),_y1=min(HEIGHT-1,(int)ceilf(_cy+_rad+1.0f));`)
     ln(`      for(int _y=_y0;_y<=_y1;_y++) for(int _x=_x0;_x<=_x1;_x++){ float _d=sqrtf((_x-_cx)*(_x-_cx)+(_y-_cy)*(_y-_cy)); float _f=max(0.0f,1.0f-_d/_rad); if(_f<=0.0f) continue; int _i=_y*WIDTH+_x; ${A}c[_i]=constrain(${A}c[_i]+_amp*_f*_f,-1.0f,1.0f); } };`)
@@ -313,7 +314,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const buoy = Math.max(0, Math.min(1, Number(p.buoyancy ?? 0.5)))
     ln(`  { // Fluid`)
     ln(`    static float ${A}u[NUM_LEDS], ${A}v[NUM_LEDS], ${A}u0[NUM_LEDS], ${A}v0[NUM_LEDS], ${A}d[NUM_LEDS], ${A}d0[NUM_LEDS]; static bool ${A}pr=false;`)
-    ln(`    float _px=constrain(${f('injectX', 'injectX', 0.5)},0.0f,1.0f)*(WIDTH-1),_py=constrain(${f('injectY', 'injectY', 0.85)},0.0f,1.0f)*(HEIGHT-1),_R=fmaxf(1.5f,fminf((float)WIDTH,(float)HEIGHT)*0.08f),_am=fmaxf(0.0f,${f('inject', 'inject', 0.6)});`)
+    ln(`    float _px=constrain(${nanZeroCpp(f('injectX', 'injectX', 0.5))},0.0f,1.0f)*(WIDTH-1),_py=constrain(${nanZeroCpp(f('injectY', 'injectY', 0.85))},0.0f,1.0f)*(HEIGHT-1),_R=fmaxf(1.5f,fminf((float)WIDTH,(float)HEIGHT)*0.08f),_am=fmaxf(0.0f,${f('inject', 'inject', 0.6)});`)
     ln(`    bool _tr=(${boolExpr(node.id, 'trigger')});`)
     ln(`    if(_tr&&!${A}pr){ float _R2=_R*2.0f;`)
     ln(`      for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){ float _dx=_x-_px,_dy=_y-_py,_ds=sqrtf(_dx*_dx+_dy*_dy),_g=expf(-(_ds*_ds)/(_R2*_R2)); int _i=_y*WIDTH+_x; float _k=_ds>1e-6f?${floatLit(FLUID_PUFF_SPEED)}*_g/_ds:0.0f; ${A}d[_i]+=_g; ${A}u[_i]+=_dx*_k; ${A}v[_i]+=_dy*_k; } }`)
@@ -321,7 +322,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     // The puff is an edge, so it lands once; the inflow, forces and solver
     // are a frame's worth each, run for each whole 60 fps frame owed.
     const frames = passStepFramesCpp(ln, `${phaseTag(id)}_steps`, passFramesCpp(ln, phaseTag(id)))
-    ln(`    int _it=constrain((int)floorf(${f('quality', 'quality', 8)}),${FLUID_ITERATIONS_MIN},${FLUID_ITERATIONS_MAX});`)
+    ln(`    int _it=constrain((int)floorf(${nanZeroCpp(f('quality', 'quality', 8))}),${FLUID_ITERATIONS_MIN},${FLUID_ITERATIONS_MAX});`)
     ln(`    for(int _st=0;_st<${frames};_st++){`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){ float _dx=_x-_px,_dy=_y-_py,_g=expf(-(_dx*_dx+_dy*_dy)/(_R*_R)); int _i=_y*WIDTH+_x; ${A}d[_i]+=_am*_g; ${A}v[_i]-=${floatLit(FLUID_INJECT_VY)}*_am*_g; }`)
     ln(`    for(int _i=0;_i<NUM_LEDS;_i++){`)
@@ -344,8 +345,8 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const [ox, oy] = FRACTAL_ORIGIN[type]
     const smooth = p.smooth !== false
     ln(`  { // Fractal (${type})`)
-    ln(`    int _it=constrain((int)floorf(${f('iterations', 'iterations', 32)}),${FRACTAL_ITERATIONS_MIN},${FRACTAL_ITERATIONS_MAX});`)
-    ln(`    float _zm=powf(2.0f,constrain(${f('depth', 'depth', 0)},${floatLit(FRACTAL_DEPTH_MIN)},${floatLit(FRACTAL_DEPTH_MAX)})),_sc=${floatLit(FRACTAL_VIEW)}/_zm/(fminf((float)WIDTH,(float)HEIGHT)*0.5f);`)
+    ln(`    int _it=constrain((int)floorf(${nanZeroCpp(f('iterations', 'iterations', 32))}),${FRACTAL_ITERATIONS_MIN},${FRACTAL_ITERATIONS_MAX});`)
+    ln(`    float _zm=powf(2.0f,constrain(${nanZeroCpp(f('depth', 'depth', 0))},${floatLit(FRACTAL_DEPTH_MIN)},${floatLit(FRACTAL_DEPTH_MAX)})),_sc=${floatLit(FRACTAL_VIEW)}/_zm/(fminf((float)WIDTH,(float)HEIGHT)*0.5f);`)
     ln(`    float _a=${f('rotation', 'rotation', 0)}*0.017453293f,_co=cosf(_a),_si=sinf(_a);`)
     ln(`    float _cx=${floatLit(ox)}+${f('centerX', 'centerX', 0)},_cy=${floatLit(oy)}+${f('centerY', 'centerY', 0)};`)
     if (type === 'julia') ln(`    float _jr=${f('cRe', 'cRe', -0.8)},_ji=${f('cIm', 'cIm', 0.156)};`)
@@ -394,13 +395,13 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`    if(!${A}init){ _fill(); ${A}init=true; ${A}t=millis(); } else if(_rs&&!${A}pr) _fill();`)
     ln(`    ${A}pr=_rs;`)
     // automatonStepDue: steps owed accumulate on the clock, one a frame at most.
-    ln(`    float _sp=constrain(${f('speed', 'speed', 8)},${floatLit(AUTOMATON_SPEED_MIN)},${floatLit(AUTOMATON_SPEED_MAX)});`)
+    ln(`    float _sp=${finiteSpeed(f('speed', 'speed', 8))};`)
     ln(`    uint32_t _now=millis(); ${A}ow+=_sp*(float)(_now-${A}t)*0.001f; ${A}t=_now;`)
     ln(`    if(${A}ow>=${floatLit(AUTOMATON_STEP_DUE, 6)}){ ${A}ow=fminf(1.0f,${A}ow-1.0f); ${A}k++;`)
     if (type === 'elementary') {
       // The new row is built in the `n` scratch the other rules step into,
       // not a WIDTH array on the loop stack: a string's WIDTH is its length.
-      ln(`      uint8_t _rule=(uint8_t)constrain((int)floorf(${f('rule', 'rule', 90)}),0,255);`)
+      ln(`      uint8_t _rule=(uint8_t)${isCppNumber(f('rule', 'rule', 90)) ? `constrain((int)floorf(${f('rule', 'rule', 90)}),0,255)` : `fminf(fmaxf(floorf(${f('rule', 'rule', 90)}),0.0f),255.0f)`};`)
       ln(`      for(int _x=0;_x<WIDTH;_x++) ${A}n[_x]=(_rule>>(${A}c[(_x-1+WIDTH)%WIDTH]*4+${A}c[_x]*2+${A}c[(_x+1)%WIDTH]))&1;`)
       ln(`      for(int _y=HEIGHT-1;_y>0;_y--) memmove(&${A}c[_y*WIDTH],&${A}c[(_y-1)*WIDTH],WIDTH);`)
       ln(`      memcpy(${A}c,${A}n,WIDTH); }`)
@@ -417,7 +418,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
       ln(`        ${A}n[_y*WIDTH+_x]=_s==2?1:(_s==1?0:(_nb==2?2:0)); }`)
       ln(`      memcpy(${A}c,${A}n,sizeof(${A}c)); }`)
     } else {
-      ln(`      float _pr=constrain(${f('spawn', 'spawn', 0.5)},0.0f,1.0f)*${floatLit(SAND_SPAWN_RATE)};`)
+      ln(`      float _pr=constrain(${nanZeroCpp(f('spawn', 'spawn', 0.5))},0.0f,1.0f)*${floatLit(SAND_SPAWN_RATE)};`)
       ln(`      for(int _x=0;_x<WIDTH;_x++) if(!${A}c[_x]&&random16()/65535.0f<_pr) ${A}c[_x]=1;`)
       ln(`      for(int _y=HEIGHT-2;_y>=0;_y--) for(int _x=0;_x<WIDTH;_x++){ int _i=_y*WIDTH+_x; if(!${A}c[_i]) continue; int _b=_i+WIDTH;`)
       ln(`        if(!${A}c[_b]){ ${A}c[_b]=1; ${A}c[_i]=0; continue; }`)
@@ -441,7 +442,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
       const ranged = wired('low') || wired('high') || Number(p.low ?? 0) !== 0 || Number(p.high ?? 1) !== 1
       // NOWRAP, as the evaluator clamps: a field of 1 is the palette's last
       // colour. LINEARBLEND blends indexes 241–255 back towards entry 0.
-      ln(`  { float _br=constrain(${bright},0.0f,1.0f);`)
+      ln(`  { float _br=${finiteClampCpp(bright, '0.0f', '1.0f', ',')};`)
       if (ranged) ln(`    float _lo=${f('low', 'low', 0)},_hi=${f('high', 'high', 1)};`)
       const v = ranged ? fieldRangeCpp(`${src}[_i]`, '_lo', '_hi') : `${src}[_i]`
       ln(`    for(int _i=0;_i<NUM_LEDS;_i++)`)
@@ -478,8 +479,8 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     }
     // Only a known operation is named: the comment must not carry saved text.
     ln(`  { /* FieldMath: ${['subtract', 'multiply', 'mix', 'min', 'max', 'difference'].includes(op) ? op : 'add'} */`)
-    if (op === 'mix') ln(`    float _t=constrain(${f('t', 't', 0.5)},0.0f,1.0f);`)
-    if (!sb) ln(`    float _bv=constrain(${f('value', 'value', 0)},0.0f,1.0f);`)
+    if (op === 'mix') ln(`    float _t=constrain(${nanZeroCpp(f('t', 't', 0.5))},0.0f,1.0f);`)
+    if (!sb) ln(`    float _bv=constrain(${nanZeroCpp(f('value', 'value', 0))},0.0f,1.0f);`)
     ln(`    for(int _i=0;_i<NUM_LEDS;_i++){`)
     ln(`      float _a=${av}, _b=${bv};`)
     ln(`      ${of}[_i]=constrain(${expr},0.0f,1.0f);}}`)
@@ -530,7 +531,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     if (!src) { ln(`  for(int _i=0;_i<NUM_LEDS;_i++) ${of}[_i]=0.0f; // FieldBlur: no input`); return }
     ln(`  { /* FieldBlur */`)
     ln(`    static float _fbT_${id}[NUM_LEDS];`)
-    ln(`    int _r=(int)constrain(roundf(${f('radius', 'radius', BLUR_RADIUS.default)}),${BLUR_RADIUS.min}.0f,${BLUR_RADIUS.max}.0f); float _span=2*_r+1;`)
+    ln(`    int _r=(int)constrain(roundf(${nanZeroCpp(f('radius', 'radius', BLUR_RADIUS.default))}),${BLUR_RADIUS.min}.0f,${BLUR_RADIUS.max}.0f); float _span=2*_r+1;`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){ float _s=0.0f; for(int _k=-_r;_k<=_r;_k++){ int _sx=_x+_k; _sx=_sx<0?0:(_sx>=WIDTH?WIDTH-1:_sx); _s+=${src}[_y*WIDTH+_sx]; } _fbT_${id}[_y*WIDTH+_x]=_s/_span; }`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){ float _s=0.0f; for(int _k=-_r;_k<=_r;_k++){ int _sy=_y+_k; _sy=_sy<0?0:(_sy>=HEIGHT?HEIGHT-1:_sy); _s+=_fbT_${id}[_sy*WIDTH+_x]; } ${of}[_y*WIDTH+_x]=_s/_span; } }`)
   },
@@ -547,10 +548,10 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const spins = edges.some((e) => e.target === node.id && e.targetHandle === 'spin') || Number(p.spin ?? 0) !== 0
     ln(`  { /* ShapeField: ${shape} ${mode} */`)
     ln(`    float _short=(float)${SIZING_SIDE_CPP},_size=fmaxf(1e-4f,${f('size', 'size', 0.3)}*_short);`)
-    ln(`    float _cx=constrain(${f('cx', 'cx', 0.5)},0.0f,1.0f)*(WIDTH-1)+0.5f,_cy=constrain(${f('cy', 'cy', 0.5)},0.0f,1.0f)*(HEIGHT-1)+0.5f;`)
+    ln(`    float _cx=constrain(${nanZeroCpp(f('cx', 'cx', 0.5))},0.0f,1.0f)*(WIDTH-1)+0.5f,_cy=constrain(${nanZeroCpp(f('cy', 'cy', 0.5))},0.0f,1.0f)*(HEIGHT-1)+0.5f;`)
     if (spins) {
       needsT.v = true
-      ln(`    float _spin=${f('spin', 'spin', 0)};`)
+      ln(`    float _spin=${finiteOrCpp(f('spin', 'spin', 0))};`)
       const ph = speedPhaseCpp(ln, phaseTag(id), '_spin')
       ln(`    float _ra=-(${f('rotation', 'rotation', 0)}+${ph})*0.017453292519943f,_cr=cosf(_ra),_sr=sinf(_ra);`)
     } else {
@@ -614,12 +615,12 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     let degrees = angle
     if (spinning) {
       needsT.v = true
-      ln(`    float _ftSpin=${f('spin', 'spin', 0)};`)
+      ln(`    float _ftSpin=${finiteOrCpp(f('spin', 'spin', 0))};`)
       const ph = speedPhaseCpp(ln, phaseTag(id), '_ftSpin')
       degrees = angle === null ? ph : `(${angle})+${ph}`
     }
     const kernel = fieldTransformCpp({
-      src, out: of, dx, dy, strength: f('strength', 'strength', 2), degrees, zoom, tilesX, tilesY, samples, edge, bilinear,
+      src, out: of, dx, dy, strength: nanZeroCpp(f('strength', 'strength', 2)), degrees, zoom, tilesX, tilesY, samples, edge, bilinear,
     })
     for (const line of kernel.frame) ln(`    ${line}`)
     for (const line of kernel.loop) ln(`    ${line}`)
@@ -639,10 +640,10 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const group = wallpaperGroupIndex(p.group ?? 'p4m')
     const groupName = WALLPAPER_GROUPS[group]
     ln(`  { /* FieldSymmetry: ${groupName} */`)
-    ln(`    float _spin=constrain(${f('spin', 'spin', 0)},-360.0f,360.0f);`)
+    ln(`    float _spin=constrain(${nanZeroCpp(f('spin', 'spin', 0))},-360.0f,360.0f);`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_spin')
     // Integer kernel (shared/integerPatterns.ts): nearest source pixel.
-    for (const line of wallpaperFrameCpp(f('cells', 'cells', 2), f('rotation', 'rotation', 0), ph, f('offsetX', 'offsetX', 0), f('offsetY', 'offsetY', 0))) ln(`    ${line}`)
+    for (const line of wallpaperFrameCpp(nanZeroCpp(f('cells', 'cells', 2)), nanZeroCpp(f('rotation', 'rotation', 0)), ph, nanZeroCpp(f('offsetX', 'offsetX', 0)), nanZeroCpp(f('offsetY', 'offsetY', 0)))) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     ln(`      int32_t _sx,_sy; _wallpaperSourceQ8(_x,_y,${group},_wpK,_wpCo,_wpSi,_wpOx,_wpOy,_sx,_sy);`)
     ln(`      ${of}[_y*WIDTH+_x]=${src}[constrain((_sy+128)>>8,0,HEIGHT-1)*WIDTH+constrain((_sx+128)>>8,0,WIDTH-1)]; } }`)
@@ -650,4 +651,10 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
 }
 
 // A seeded Automaton draws from a stream of its own (nodeRandomCpp.ts).
+/** Automaton speed; a non-finite one is the preview's default of 8. */
+function finiteSpeed(expr: string): string {
+  const clamped = `constrain(${expr},${floatLit(AUTOMATON_SPEED_MIN)},${floatLit(AUTOMATON_SPEED_MAX)})`
+  return isCppNumber(expr) ? clamped : `(isfinite(${expr}) ? ${clamped} : 8.0f)`
+}
+
 export const FIELD_EMITTERS: NodeEmitters = { ...FIELD_BASE_EMITTERS, Automaton: withOwnRandom(FIELD_BASE_EMITTERS.Automaton) }

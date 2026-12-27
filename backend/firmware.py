@@ -4,6 +4,7 @@ monitor, and the compile, upload and show-upload endpoints.
 """
 from __future__ import annotations
 
+import collections
 import contextlib
 import json
 import os
@@ -262,7 +263,7 @@ def _wait_for_build_lock(label):
     run = getattr(toolchain._build_context, "run", None)
 
     def cancelled() -> bool:
-        return bool(run is not None and run.cancelled)
+        return bool(run is not None and run.cancelled) or toolchain._build_was_abandoned()
 
     token = lock.acquire(0, toolchain._FBUILD_LOCK_STALE_S, should_stop=cancelled)
     if token is None and not cancelled():
@@ -293,7 +294,7 @@ def _wait_for_build_lock(label):
 def _lock_refusal() -> tuple[int, str]:
     """The (rc, phase) for a build that never got the build lock: cancelled
     while queued, or `busy` after the wait timed out."""
-    if toolchain._build_was_cancelled():
+    if toolchain._build_was_cancelled() or toolchain._build_was_abandoned():
         return toolchain._BUILD_CANCELLED, "compile"
     return -1, "busy"
 
@@ -1620,6 +1621,52 @@ class _PortStreamingResponse(StreamingResponse):
             self._on_close()
 
 
+class _BuildStreamingResponse(_PortStreamingResponse):
+    """A build or flash stream that is run to its end when the browser leaves.
+
+    Left suspended, its generator kept the build lock, the sketch folder and the
+    flash count until garbage collection or the stale-build reclaim, with the
+    tool stalled on an unread pipe. The rest of the stream is read on a thread
+    instead, marked abandoned (`toolchain._build_was_abandoned`): what is
+    running finishes, nothing new starts, and every `finally` then runs. While
+    `holds_port()` is true the stream is closed at once, as an SD card transfer
+    has no reason to outlive its browser.
+    """
+
+    def __init__(self, lines, holds_port: Callable[[], bool] = lambda: False, **kwargs):
+        self._lines = lines
+        self._holds_port = holds_port
+        self._abandoned = threading.Event()
+        self._marked_lines = self._marked()
+        super().__init__(self._marked_lines, self._finish, **kwargs)
+
+    def _marked(self):
+        try:
+            while True:
+                # Per `next()`: each may run on a different worker thread.
+                previous = getattr(toolchain._build_context, "abandoned", None)
+                toolchain._build_context.abandoned = self._abandoned
+                try:
+                    line = next(self._lines)
+                except StopIteration:
+                    return
+                finally:
+                    toolchain._build_context.abandoned = previous
+                yield line
+        finally:
+            self._lines.close()
+
+    def _finish(self):
+        if self._marked_lines.gi_frame is None:
+            return  # ran to its end
+        self._abandoned.set()
+        if self._holds_port():
+            self._marked_lines.close()
+            return
+        threading.Thread(
+            target=collections.deque, args=(self._marked_lines, 0), daemon=True).start()
+
+
 # Number of flashes in flight. `board list` opens every serial port to probe
 # it, so it must not run while esptool is trying to connect — see serial_ports().
 # A counter rather than a flag: the show pipeline flashes three times in one
@@ -1857,7 +1904,7 @@ def upload(payload: dict = Body(...)):
             rc, phase = yield from _compile_upload_fbuild(
                 "Sketch", ino, fqbn, port, flash_mb, usb_cdc, **_files_kw(files), **retry_options)
             yield from _upload_result_lines(rc, phase, port)
-        return StreamingResponse(stream(), media_type="text/plain")
+        return _BuildStreamingResponse(stream(), media_type="text/plain")
 
     def stream():
         yield from _engine_switch_lines(fqbn, ino)
@@ -1866,7 +1913,7 @@ def upload(payload: dict = Body(...)):
             flash_mb=flash_mb, **retry_options)
         yield from _upload_result_lines(rc, phase, port)
 
-    return StreamingResponse(stream(), media_type="text/plain")
+    return _BuildStreamingResponse(stream(), media_type="text/plain")
 
 
 @router.post("/api/build/cancel")
@@ -2288,7 +2335,7 @@ def compile_binary(payload: dict = Body(...)):
             with _active_exports_lock:
                 _active_exports.discard(out_dir)
 
-    return StreamingResponse(stream(), media_type="text/plain")
+    return _BuildStreamingResponse(stream(), media_type="text/plain")
 
 
 @router.get("/api/compile-binary/{artifact_id}")
@@ -2433,6 +2480,8 @@ async def upload_show(
             # only here to flash the player.
             yield "\nAll done — the player is flashed.\n"
             return
+        if toolchain._build_was_abandoned():
+            return  # nobody left to send the card to
         # The transfer owns the port for minutes on a full song, so keep
         # `board list` off it for the whole time — not just during esptool.
         transferring["port_held"] = True
@@ -2447,14 +2496,8 @@ async def upload_show(
             return
         yield "\nAll done — songs/shows are on the card and the player is flashed.\n"
 
-    body = stream()
-
-    def release():
-        # A browser that leaves mid-transfer must not leave the port open.
-        if transferring["port_held"]:
-            body.close()
-
-    return _PortStreamingResponse(body, release, media_type="text/plain")
+    return _BuildStreamingResponse(
+        stream(), holds_port=lambda: transferring["port_held"], media_type="text/plain")
 
 
 router.add_api_route(

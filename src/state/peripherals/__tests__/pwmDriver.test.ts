@@ -114,7 +114,8 @@ describe('PWM driver firmware', () => {
     expect(sketch).toContain('_pcaSet(0x41, 0, _pwmDuty_pwm_0)')
     expect(sketch).toContain('_pcaSet(0x41, 3, _pwmDuty_pwm_3)')
     expect(sketch).not.toContain('_pcaSet(0x41, 1,')
-    expect(sketch).toContain('constrain(n_pot_value, 0.0f, 1.0f) * 4095.0f + 0.5f')
+    // A wired duty is clamped with fminf/fmaxf, which land a NaN on zero.
+    expect(sketch).toContain('fminf(fmaxf(n_pot_value, 0.0f), 1.0f) * 4095.0f + 0.5f')
     expect(sketch).toContain('on = 0x1000')
     expect(sketch).toContain('off = 0x1000')
     expect(sketch.indexOf('Wire.begin(')).toBeLessThan(sketch.indexOf('_pcaBegin(0x41'))

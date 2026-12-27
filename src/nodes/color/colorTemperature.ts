@@ -10,10 +10,13 @@
 export const COLOR_TEMPERATURE_K = { min: 1800, max: 9000, default: 4000 } as const
 
 export function clampColorTemperature(kelvin: number): number {
+  // NaN from a formula is the range's low end, as the sketch's clamp lands it.
+  if (Number.isNaN(kelvin)) return COLOR_TEMPERATURE_K.min
   return Math.max(COLOR_TEMPERATURE_K.min, Math.min(COLOR_TEMPERATURE_K.max, kelvin))
 }
 
 /** The same clamp as C++, around a float expression. */
 export function colorTemperatureCpp(kelvin: string): string {
-  return `kelvinToRGB(constrain(${kelvin}, ${COLOR_TEMPERATURE_K.min}.0f, ${COLOR_TEMPERATURE_K.max}.0f))`
-}
+  return `kelvinToRGB(${finiteClampCpp(kelvin, `${COLOR_TEMPERATURE_K.min}.0f`, `${COLOR_TEMPERATURE_K.max}.0f`)})`
+}import { finiteClampCpp } from '../shared/finiteCpp'
+

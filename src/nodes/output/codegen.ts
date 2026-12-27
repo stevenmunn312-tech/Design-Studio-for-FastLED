@@ -1,3 +1,4 @@
+import { finiteClampCpp, nanZeroCpp } from '../shared/finiteCpp'
 import { SEGMENT_I2C_ADDRESSES, segmentControllerIsI2c, segmentI2cAddress } from '../../state/displays/segmentDisplay'
 import { type SegmentDisplayEmit, segmentDisplaySetupCpp, segmentDisplayLoopCpp } from '../../codegen/displays/segmentDisplayCpp'
 import { segmentControllerFor, clampSegmentBrightness, segmentModeForKind } from '../../state/displays/segmentDisplay'
@@ -219,7 +220,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       const c = `${id}_${channel}`
       const duty = `_pwmDuty_${c}`
       ln(`  if (_pwmReady_${id}) {`)
-      ln(`    uint16_t ${duty} = (uint16_t)(constrain(${f(port, port, 0)}, 0.0f, 1.0f) * ${PWM_DRIVER_FULL_COUNT}.0f + 0.5f);`)
+      ln(`    uint16_t ${duty} = (uint16_t)(${finiteClampCpp(f(port, port, 0))} * ${PWM_DRIVER_FULL_COUNT}.0f + 0.5f);`)
       ln(`    if (_pcaChanged(${duty}, _pwmLast_${c}, _pwmHeld_${c}, _pwmSince_${c}, _pwmDir_${c})) { if (_pcaSet(${address}, ${channel}, ${duty})) _pwmLast_${c} = ${duty}; else _pwmReady_${id} = false; }`)
       ln('  }')
     }
@@ -265,7 +266,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       pwmPin: sanitizePin(p.pwmPin, COOLING_FAN_PWM_PIN_FALLBACK),
       tachPin: sanitizePin(p.tachPin, COOLING_FAN_TACH_PIN_FALLBACK),
       channel: plan.ledcChannels.get(`${id}:fan`) ?? 0,
-      speedExpr: f('speed', 'speed', 1),
+      speedExpr: nanZeroCpp(f('speed', 'speed', 1)),
       rpmVar: v('rpm'),
       runningVar: v('running'),
       spec,
@@ -286,8 +287,8 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       playExpr: boolExpr(node.id, 'play'),
       nextExpr: boolExpr(node.id, 'next'),
       previousExpr: boolExpr(node.id, 'previous'),
-      trackExpr: f('track', 'track', 1),
-      volumeExpr: f('volume', 'volume', 0.7),
+      trackExpr: nanZeroCpp(f('track', 'track', 1)),
+      volumeExpr: nanZeroCpp(f('volume', 'volume', 0.7)),
       playingVar: v('playing'),
       spec,
     }
@@ -372,7 +373,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       const field = powerSwitchRgbColor(p.color)
       ln(`  { // Power Switch: RGB strip`)
       if (gateExpr !== 'false') {
-        ln(`    CRGB _c=${colorExpr(node.id, 'color', `CRGB(${field.r}, ${field.g}, ${field.b})`)}; float _br=constrain(${f('brightness', 'brightness', 1)},0.0f,1.0f);`)
+        ln(`    CRGB _c=${colorExpr(node.id, 'color', `CRGB(${field.r}, ${field.g}, ${field.b})`)}; float _br=constrain(${nanZeroCpp(f('brightness', 'brightness', 1))},0.0f,1.0f);`)
       }
       for (const [index, channel] of strip.entries()) {
         for (const line of pwm(channel, hz, gateExpr, `_c.${POWER_SWITCH_RGB_COMPONENTS[index]}/255.0f*_br`)) ln(`  ${line}`)

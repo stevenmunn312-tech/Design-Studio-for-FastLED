@@ -1,3 +1,4 @@
+import { finiteClampCpp } from '../shared/finiteCpp'
 import type { NodeEmitters } from '../../codegen/emitContext'
 import { floatLit, safeId, seedProp } from '../../codegen/cppLiterals'
 import { intervalCpp } from '../../codegen/intervalCpp'
@@ -25,7 +26,7 @@ export const SIGNAL_EMITTERS: NodeEmitters = {
     const channel = intProp(p.channel, 1, 1, 512)
     const threshold = `_dmxThr_${id}`
     // Rounded to the nearest byte, as the preview's clampDmxByte does.
-    const thresholdDecl = `  uint8_t ${threshold} = (uint8_t)floorf(constrain(${f('activeThreshold', 'activeThreshold', 1)},0.0f,255.0f)+0.5f);`
+    const thresholdDecl = `  uint8_t ${threshold} = (uint8_t)floorf(${finiteClampCpp(f('activeThreshold', 'activeThreshold', 1), '0.0f', '255.0f', ',')}+0.5f);`
     const up = incoming.get(`${node.id}:dmx`)
     const src = up ? nodeMap.get(up.srcId) : null
     const srcId = src?.data.nodeType === 'DMXInput' ? safeId(up!.srcId) : ''

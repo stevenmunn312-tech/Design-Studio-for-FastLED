@@ -1185,7 +1185,9 @@ export const SIMULATIONS_EVALUATORS: NodeEvaluators = {
     // Match LED output: the output's network and LEDs per edge, else the node's own.
     const props = matchedLedProperties('NetworkRipple', id, props0, capabilityNodes, capabilityNodes === nodes ? edges : []).value
     const speed = denormRate(num(id, 'speed', props, 'speed', 0.4), SPEED_MAX.NetworkRipple)
-    const rate = Math.max(0, num(id, 'rate', props, 'rate', 1))
+    // The spawns are accumulated: a non-finite rate would stick, so it is 0.
+    const wiredRate = num(id, 'rate', props, 'rate', 1)
+    const rate = Number.isFinite(wiredRate) ? Math.max(0, wiredRate) : 0
     const trail = num(id, 'trail', props, 'trail', 0.46)
     const palette = pal(id, 'paletteIn', props, 'palette', 'rainbow')
     return { frame: evalRipple(stateKey(id), props, Boolean(input(id, 'trigger', false)), speed, rate, trail, t, palette, W, H, normalizedSeed(props.seed)) }

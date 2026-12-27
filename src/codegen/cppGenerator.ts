@@ -1,3 +1,4 @@
+import { isCppNumber } from '../nodes/shared/finiteCpp'
 import { expandGroups } from '../state/expandGroups'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { unresolvedSketchNotice, withoutUnresolved } from '../build/parts/partResolution'
@@ -251,6 +252,12 @@ export const NODE_EMITTER_TABLES = {
 const NODE_EMITTERS = new Map<string, NodeEmitter>(
   Object.values(NODE_EMITTER_TABLES).flatMap((table) => Object.entries(table)),
 )
+
+/** `clampMasterSpeed` in C++: a non-finite wire is speed 1, not a stuck clock. */
+function masterSpeedCpp(expr: string, min: number, max: number): string {
+  const clamped = `constrain(${expr}, ${min.toFixed(1)}f, ${max.toFixed(1)}f)`
+  return isCppNumber(expr) ? clamped : `(isfinite(${expr}) ? ${clamped} : ${MASTER_SPEED_DEFAULT.toFixed(1)}f)`
+}
 
 export function generateCpp(
   nodes: StudioNode[], edges: StudioEdge[], groups: GroupRegistry = {},
@@ -1647,7 +1654,7 @@ export function generateCpp(
     }
     lines.push(...renderBody)
     lines.push(`  return ${masterSpeedEmit.speedExpr
-      ? `constrain(${masterSpeedEmit.speedExpr}, ${masterSpeedEmit.min.toFixed(1)}f, ${masterSpeedEmit.max.toFixed(1)}f)`
+      ? masterSpeedCpp(masterSpeedEmit.speedExpr, masterSpeedEmit.min, masterSpeedEmit.max)
       : `${masterSpeedEmit.initial.toFixed(4)}f`};`)
     lines.push(`}`)
     lines.push(``)

@@ -8,6 +8,7 @@
 import { create } from 'zustand'
 import { isGroupExcludedNodeType, reachableGroupRegistry, useGraphStore } from '../graphStore'
 import type { GraphContent, StudioNode, StudioEdge } from '../graphStore'
+import { withPanicRestored } from '../panicValues'
 import { remapGroupRefs, uniqueGroupId } from '../graphGroups'
 import type { GroupRegistry } from '../graphEvaluator'
 import { listPatterns, savePatternToDisk, deletePatternFromDisk } from '../../utils/backendClient'
@@ -537,7 +538,8 @@ export function saveGroupToLibrary(
   groupNodeId: string,
   options?: SaveGroupOptions,
 ): SaveGroupToLibraryResult | null {
-  const s = useGraphStore.getState()
+  // What is saved is the pattern, not a blackout that happens to be on.
+  const s = withPanicRestored(useGraphStore.getState())
   const node = s.nodes.find((n) => n.id === groupNodeId)
   const groupId = (node?.data.properties as { groupId?: string } | undefined)?.groupId
   const sub = groupId ? s.graphData[groupId] : undefined

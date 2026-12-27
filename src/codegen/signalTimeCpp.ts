@@ -1,3 +1,4 @@
+import { finiteOrCpp } from '../nodes/shared/finiteCpp'
 import { phaseTag } from '../nodes/shared/speedClockCpp'
 import { waveLevelCpp, waveShapeCpp } from '../nodes/signal/wave'
 
@@ -15,7 +16,7 @@ export function timeNodeCpp(id: string, time: string): string[] {
 
 /** A Wave's rate in Hz: `frequency` as given, or `bpm` at one cycle a beat. */
 export function waveHzCpp(unit: unknown, frequency: () => string, bpm: () => string): string {
-  return unit === 'BPM' ? `((${bpm()}) / 60.0f)` : frequency()
+  return unit === 'BPM' ? `((${finiteOrCpp(bpm())}) / 60.0f)` : finiteOrCpp(frequency())
 }
 
 /** One oscillator implementation; the caller supplies its owning clock. The

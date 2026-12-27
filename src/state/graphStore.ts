@@ -629,6 +629,54 @@ function blackedOut(s: GraphState): Partial<GraphState> {
   return { ...edited, panicActive: true, panicRestoreValues: restore }
 }
 
+/**
+ * `edit` made to the person's own graph while PANIC is active, then blacked out
+ * again. The values held for Restore are filed under the graph and node they
+ * came from, so a node that changed graph would keep PANIC's zeros for good.
+ * A pinned node that ends up out of the deck's reach keeps its own value; the
+ * master brightness still holds the lights dark.
+ */
+function underPanic(
+  s: GraphState,
+  edit: (state: GraphState) => GraphState | Partial<GraphState>,
+): GraphState | Partial<GraphState> {
+  if (!s.panicActive) return edit(s)
+  const real = withPanicRestored(s)
+  const result = edit(real)
+  if (result === real) return s
+  return { ...result, ...blackedOut({ ...real, ...result }) }
+}
+
+/**
+ * A property edit made while PANIC is active. A property PANIC is holding at
+ * zero keeps its zero, and the new value replaces the one held for Restore:
+ * written to the graph it would light the output mid-blackout, and Restore
+ * would then put the old value back over it.
+ */
+function editPropertiesUnderPanic(
+  s: GraphState,
+  id: string,
+  updates: Record<string, unknown>,
+): Partial<GraphState> | GraphState {
+  const syncVu = Object.keys(updates).some(isStereoVuRailCountKey)
+  const held = s.panicActive ? s.panicRestoreValues : null
+  const isHeld = (key: string) => !!held?.some((entry) => (
+    entry.graphId === s.activeGraphId && entry.nodeId === id && entry.propertyKey === key
+  ))
+  const heldKeys = Object.keys(updates).filter(isHeld)
+  if (!held || heldKeys.length === 0) return editNodePropertyAndSyncVu(s, id, updates, syncVu)
+  const free = Object.fromEntries(Object.entries(updates).filter(([key]) => !heldKeys.includes(key)))
+  const edited = Object.keys(free).length > 0 ? editNodePropertyAndSyncVu(s, id, free, syncVu) : {}
+  return {
+    ...edited,
+    panicRestoreValues: held.map((entry) => (
+      entry.graphId === s.activeGraphId && entry.nodeId === id && heldKeys.includes(entry.propertyKey)
+        ? { ...entry, value: updates[entry.propertyKey] }
+        : entry
+    )),
+  }
+}
+
 function debounceHandleSet<Fn extends (pastState: never, replace: never, currentState: never, deltaState?: never) => void>(
   fn: Fn,
   ms: number,
@@ -1313,17 +1361,19 @@ export const useGraphStore = create<GraphState>()(
 
       copyNode: (id) =>
         set((s) => {
-          const node = s.nodes.find((n) => n.id === id)
-          return node && isCanvasCopyable(node) ? { clipboard: { nodes: [node], edges: [], fromUntrusted: !s.trusted, carried: carriedContent(s, [node]) } } : s
+          const real = withPanicRestored(s)
+          const node = real.nodes.find((n) => n.id === id)
+          return node && isCanvasCopyable(node) ? { clipboard: { nodes: [node], edges: [], fromUntrusted: !s.trusted, carried: carriedContent(real, [node]) } } : s
         }),
 
       copySelection: () =>
         set((s) => {
-          const selected = s.nodes.filter((n) => n.selected && isCanvasCopyable(n))
+          const real = withPanicRestored(s)
+          const selected = real.nodes.filter((n) => n.selected && isCanvasCopyable(n))
           if (selected.length === 0) return s
           const idSet = new Set(selected.map((n) => n.id))
           const internal = s.edges.filter((e) => idSet.has(e.source!) && idSet.has(e.target!))
-          return { clipboard: { nodes: selected, edges: internal, fromUntrusted: !s.trusted, carried: carriedContent(s, selected) } }
+          return { clipboard: { nodes: selected, edges: internal, fromUntrusted: !s.trusted, carried: carriedContent(real, selected) } }
         }),
 
       pasteNode: (position) =>
@@ -1402,15 +1452,10 @@ export const useGraphStore = create<GraphState>()(
         }),
 
       updateNodeProperty: (id, key, value) =>
-        set((s) => editNodePropertyAndSyncVu(s, id, { [key]: value }, isStereoVuRailCountKey(key))),
+        set((s) => editPropertiesUnderPanic(s, id, { [key]: value })),
 
       updateNodeProperties: (id, updates) =>
-        set((s) => editNodePropertyAndSyncVu(
-          s,
-          id,
-          updates,
-          Object.keys(updates).some(isStereoVuRailCountKey),
-        )),
+        set((s) => editPropertiesUnderPanic(s, id, updates)),
 
       setLedOutputPart: (id, partId) =>
         set((s) => editNodePropertyAndSyncVu(s, id, { partId }, false)),
@@ -1831,7 +1876,8 @@ export const useGraphStore = create<GraphState>()(
 
       duplicateNode: (id) =>
         set((s) => {
-          const node = s.nodes.find((n) => n.id === id)
+          // PANIC's zeros are not the person's values, and a copy has no Restore.
+          const node = withPanicRestored(s).nodes.find((n) => n.id === id)
           if (!node || !isCanvasCopyable(node) || !canAddNodeType(s.nodes, node.data.nodeType)) return s
           const newId = uniqueId(`${node.data.nodeType}-${Date.now()}`, new Set(s.nodes.map((n) => n.id)))
           const duplicated = duplicateNodeDocument(node, newId, s.displayDocuments)
@@ -1853,7 +1899,7 @@ export const useGraphStore = create<GraphState>()(
 
       duplicateSelection: () =>
         set((s) => {
-          const selected = s.nodes.filter((n) => n.selected)
+          const selected = withPanicRestored(s).nodes.filter((n) => n.selected)
           if (selected.length === 0) return s
 
           // Scene-level singletons (MatrixOutput, MicInput, …) can't be
@@ -2033,7 +2079,7 @@ export const useGraphStore = create<GraphState>()(
         // when two groups are created within the same millisecond.
         let groupId = `group-${Date.now()}`
         let refused = false
-        set((s) => {
+        set((state) => underPanic(state, (s) => {
           groupId = uniqueId(groupId, new Set(Object.keys(s.graphs)))
           const idSet = new Set(nodeIds)
           // Bench parts and scene-level sources stay in the parent graph rather
@@ -2286,7 +2332,7 @@ export const useGraphStore = create<GraphState>()(
             graphData: { ...s.graphData, [groupId]: groupSubgraph },
             selectedNodeId: null,
           }
-        })
+        }))
         if (refused) {
           // Queued, so the line a caller writes about the group it asked for
           // does not replace the reason there is none.
@@ -2301,7 +2347,7 @@ export const useGraphStore = create<GraphState>()(
 
       ungroupNode: (id) => {
         let ungrouped = false
-        set((s) => {
+        set((state) => underPanic(state, (s) => {
           const groupNode = s.nodes.find((n) => n.id === id)
           const groupId = (groupNode?.data.properties as { groupId?: string } | undefined)?.groupId
           const sub = groupId ? s.graphData[groupId] : undefined
@@ -2419,7 +2465,7 @@ export const useGraphStore = create<GraphState>()(
             graphs,
             selectedNodeId: s.selectedNodeId === id ? null : s.selectedNodeId,
           }
-        })
+        }))
         return ungrouped
       },
 

@@ -2199,6 +2199,15 @@ def _build_was_cancelled() -> bool:
     return bool(run and run.cancelled)
 
 
+def _build_was_abandoned() -> bool:
+    """True once the browser that asked for this stream has gone
+    (`firmware._BuildStreamingResponse`). A tool already running is left to
+    finish: a killed compile can corrupt the build cache, and an interrupted
+    flash leaves a broken app. Nothing further is started or waited for."""
+    abandoned = getattr(_build_context, "abandoned", None)
+    return abandoned is not None and abandoned.is_set()
+
+
 def _background_build(function):
     """Capacity checks share the engines but never own the upload's Cancel
     button; they have their own (`_cancel_active_build(background=True)`)."""
@@ -2481,7 +2490,7 @@ def _run_phase(label, args, sink=None, cwd=None, tool_env=None):
     is also appended to it so the caller can inspect the phase output (e.g. to
     parse the flash/RAM size report)."""
     run = _build_context.run
-    if run.cancelled:
+    if run.cancelled or _build_was_abandoned():
         yield "\n*** CANCELLED *** Stopped at your request.\n"
         return _BUILD_CANCELLED
     # A None here means an engine binary went unresolved upstream. Report it as
@@ -2492,7 +2501,7 @@ def _run_phase(label, args, sink=None, cwd=None, tool_env=None):
         yield f"[error] {label}: no build tool to run — the engine binary was not found\n"
         return -1
     yield f"\n=== {label} ===\n$ {' '.join(str(arg) for arg in args)}\n"
-    if run.cancelled:
+    if run.cancelled or _build_was_abandoned():
         yield "\n*** CANCELLED *** Stopped at your request.\n"
         return _BUILD_CANCELLED
     started = time.monotonic()

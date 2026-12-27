@@ -1,3 +1,4 @@
+import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { FORMULA_POINTS_SPEED_MAX, rateCpp, SPEED_MAX, SCALE_MAX } from '../shared/speedRange'
 import { BOIDS_VISUAL_RANGE, FLOW_FIELD_COUNT, REACTION_DIFFUSION_MAX_STEPS, STARFIELD_COUNT } from './limits'
@@ -86,7 +87,7 @@ function fire2012Cpp(ctx: EmitContext): void {
   // The diffusion window is a loop bound and a divisor, not an array
   // size, so both become runtime reads of one local.
   const spread = `_fireSpread_${id}`
-  const spreadDecl = `    int ${spread}=(int)roundf(constrain(${f('turbulence', 'turbulence', 1)},0.0f,2.0f));`
+  const spreadDecl = `    int ${spread}=(int)roundf(constrain(${nanZeroCpp(f('turbulence', 'turbulence', 1))},0.0f,2.0f));`
   const mirrorP = Boolean(p.mirror)
   const seedP = Math.max(0, Math.round(Number(p.seed ?? 0)))
   const { P, S } = fireGridCpp(direction)
@@ -105,7 +106,7 @@ function fire2012Cpp(ctx: EmitContext): void {
   // Held to a byte before the cast: a short matrix or a high Cooling asks for
   // more than 255, which `(uint8_t)` would wrap to a small number. One draw,
   // so it is not passed through a min/max macro that reads it twice.
-  ln(`      { float _qc=${rnd01}*((${cooling}*10.0f/(${P}))+2); ${HB}[_p][_s]=qsub8(${HB}[_p][_s],(uint8_t)(_qc>255.0f?255.0f:(_qc<0.0f?0.0f:_qc))); }`)
+  ln(`      { float _qc=${rnd01}*((${cooling}*10.0f/(${P}))+2); ${HB}[_p][_s]=qsub8(${HB}[_p][_s],(uint8_t)(_qc>255.0f?255.0f:(${isCppNumber(cooling) ? '_qc<0.0f?0.0f:_qc' : '_qc>0.0f?_qc:0.0f'}))); }`)
   // Classic two-row lookahead: row _p from the single row _p-1 (closer to
   // the base) plus a turbulence-wide sideways window at _p-2 (spread=1
   // reproduces the original fixed 4-sample kernel). As evalFire2012 in
@@ -113,7 +114,9 @@ function fire2012Cpp(ctx: EmitContext): void {
   ln(`    for(int _p=(${P})-1;_p>=2;_p--) for(int _s=0;_s<${S};_s++) {`)
   ln(`      int _sum=${HB}[_p-1][_s]; for (int _ds=-${spread}; _ds<=${spread}; _ds++) _sum += ${HB}[_p-2][max(0,min((${S})-1,_s+_ds))];`)
   ln(`      ${HB}[_p][_s]=_sum/(${spread}*2+2); }`)
-  ln(`    for(int _s=0;_s<${S};_s++) if(${rnd01}*255 < ${sparking}) ${HB}[0][_s]=qadd8(${HB}[0][_s],(uint8_t)(${rnd01}*95+160));`)
+  // `random8()/255` reaches 1, so unseeded the chance is tried out of 256.
+  const sparks = useLcg ? `${rnd01}*255 < ${sparking}` : `random8() < ${sparking}*256.0f/255.0f`
+  ln(`    for(int _s=0;_s<${S};_s++) if(${sparks}) ${HB}[0][_s]=qadd8(${HB}[0][_s],(uint8_t)(${rnd01}*95+160));`)
   ln(`    }`)
   ln(`    for (int _p = 0; _p < ${P}; _p++) for (int _s = 0; _s < ${S}; _s++) {`)
   const { x: fx, y: fy } = fireXYCpp(direction, '_p', '_s')
@@ -140,7 +143,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     // The diffusion window is a loop bound and a divisor, not an array
     // size, so both become runtime reads of one local.
     const spread = `_fireSpread_${id}`
-    const spreadDecl = `    int ${spread}=(int)roundf(constrain(${f('turbulence', 'turbulence', 1)},0.0f,2.0f));`
+    const spreadDecl = `    int ${spread}=(int)roundf(constrain(${nanZeroCpp(f('turbulence', 'turbulence', 1))},0.0f,2.0f));`
     const mirrorP = Boolean(p.mirror)
     const seedP = Math.max(0, Math.round(Number(p.seed ?? 0)))
     const { P, S } = fireGridCpp(direction)
@@ -156,7 +159,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     // Heat runs 0-255 here and 0-1 in the preview, which takes cool..2*cool
     // off each cell with cool = cooling/255*0.18; scaled by 255 that is
     // cooling*0.18. Sparks land at 0.75..1 there, 191..255 here.
-    ln(`    float _cool=max(0.0f,min(255.0f,${cooling}))*0.18f;`)
+    ln(`    float _cool=${isCppNumber(cooling) ? `max(0.0f,min(255.0f,${cooling}))` : finiteClampCpp(cooling, '0.0f', '255.0f')}*0.18f;`)
     ln(`    float _spark=min(1.0f,max(0.0f,(max(0.0f,min(255.0f,${sparking}))/255.0f)*(0.35f+min(1.0f,max(0.0f,${intensity}))*0.65f)));`)
     // Cool, rise a row and spark once for each whole frame owed, as evalFire does.
     const steps = passStepFramesCpp(ln, `${phaseTag(id)}_heat`, passFramesCpp(ln, phaseTag(id)))
@@ -170,7 +173,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`      int _sum=0; for (int _ds=-${spread}; _ds<=${spread}; _ds++) _sum += ${HB}[_p-1][max(0,min((${S})-1,_s+_ds))];`)
     ln(`      ${HB}[_p][_s] = (${HB}[_p][_s] + _sum) / (${spread}*2+2); }`)
     ln(`    for (int _s = 0; _s < ${S}; _s++)`)
-    ln(`      if (${rnd01} < _spark) ${HB}[0][_s] = (uint8_t)(191.25f + ${rnd01}*63.75f);`)
+    ln(`      if (${useLcg ? `${rnd01} < _spark` : 'random8() < _spark*256.0f'}) ${HB}[0][_s] = (uint8_t)(191.25f + ${rnd01}*63.75f);`)
     ln(`    }`)
     ln(`    for (int _p = 0; _p < ${P}; _p++) for (int _s = 0; _s < ${S}; _s++) {`)
     const { x: fx, y: fy } = fireXYCpp(direction, '_p', '_s')
@@ -193,8 +196,8 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     // Both are 0–1 sliders and both are wireable; bounded here as in the
     // preview, since a rate over 1 wraps the uint8_t spawn test round to 0 and
     // a decay over 1 lets particles live forever.
-    const rate = `constrain(${f('rate', 'rate', 0.3)},0.0f,1.0f)`
-    const decayL = `constrain(${f('decay', 'decay', 0.92)},0.0f,1.0f)`
+    const rate = finiteClampCpp(f('rate', 'rate', 0.3), '0.0f', '1.0f', ',')
+    const decayL = `constrain(${nanZeroCpp(f('decay', 'decay', 0.92))},0.0f,1.0f)`
     const pal = paletteExpr(node.id, 'paletteIn', p)
     // Extra variant-specific controls — see PARTICLE_*_MODES in
     // nodeLibrary.ts for which mode reads which. Compile-time constants
@@ -203,7 +206,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     // per-frame locals, each bounded to the domain its own slider declares so
     // the bound still holds on a wired value.
     const countP = Math.max(2, Math.min(80, Math.round(Number(p.count ?? 24))))
-    const sizeE = `constrain(${f('size', 'size', 1)},0.25f,3.0f)`
+    const sizeE = `constrain(${nanZeroCpp(f('size', 'size', 1))},0.25f,3.0f)`
     // Fixed-size pool (SoA): l[i] <= 0.04 marks a free slot.
     const cap = particlePoolSize(mode)
     const A = `_pa_${id}`
@@ -235,7 +238,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
       // the first time a branch reads it, ahead of the line that does.
       let owedVar = ''
       const owed = () => owedVar || (owedVar = passStepsCpp(ln, `${phaseTag(id)}_dots`, '1.0f', pf))
-      const tryEach = (chance: string) => `for(int _try=0;_try<${owed()};_try++) if(random8()<(uint8_t)(${chance}*255))`
+      const tryEach = (chance: string) => `for(int _try=0;_try<${owed()};_try++) if(random8()<(int)(${chance}*256.0f))`
       // A spawn tried for a later frame starts with the life it would have
       // lost to the frames before it, as the preview's `younger` does.
       const born = () => `powf(_paLife,(float)(${owed()}-_try)-${pf})`
@@ -256,7 +259,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
         ln(`    ${tryEach('_rate*0.12f')}{ int _n=14+random8()/32; float _cx=random8()/255.0f*WIDTH, _cy=random8()/255.0f*HEIGHT*0.5f+HEIGHT*0.1f;`)
         ln(`      for(int k=0;k<_n;k++) for(int i=0;i<_PN;i++) if(${A}l[i]<=0.04f){ float _a=(k/(float)_n)*6.2831f+random8()/255.0f*0.3f, _sp=random8()/255.0f*0.5f+0.35f; ${A}x[i]=_cx; ${A}y[i]=_cy; ${A}vx[i]=cos(_a)*_sp; ${A}vy[i]=sin(_a)*_sp; ${A}l[i]=${born()}; break; } }`)
       } else if (mode === 'sparkle')
-        ln(`    { int _sp=max(1,(int)floorf(_rate*WIDTH*0.8f+0.5f)); for(int _try=0;_try<${owed()};_try++) for(int k=0;k<_sp;k++) if(random8()<(uint8_t)(_rate*255)){ for(int i=0;i<_PN;i++) if(${A}l[i]<=0.04f){ ${A}x[i]=${spawnX}; ${A}y[i]=random8()/255.0f*HEIGHT*0.3f; ${A}vx[i]=0; ${A}vy[i]=random8()/255.0f*0.25f+0.05f; ${A}l[i]=${born()}; break; } } }`)
+        ln(`    { int _sp=max(1,(int)floorf(_rate*WIDTH*0.8f+0.5f)); for(int _try=0;_try<${owed()};_try++) for(int k=0;k<_sp;k++) if(random8()<(int)(_rate*256.0f)){ for(int i=0;i<_PN;i++) if(${A}l[i]<=0.04f){ ${A}x[i]=${spawnX}; ${A}y[i]=random8()/255.0f*HEIGHT*0.3f; ${A}vx[i]=0; ${A}vy[i]=random8()/255.0f*0.25f+0.05f; ${A}l[i]=${born()}; break; } } }`)
       else if (mode === 'comet' || mode === 'meteor') {
         ln(`    for(int i=0;i<_PN;i++) if(${A}l[i]>0.04f) ${A}l[i]*=_paKeep;`)
         ln(`    for(int _age=${owed()}-1;_age>=0;_age--){ float _at=t-_age/60.0f;`)
@@ -283,7 +286,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
         ln(`      for(int j=${N};j<_PN;j++) if(${A}l[j]>0.04f) ${A}l[j]*=_paKeep;`)
         ln(`      for(int _st=0;_st<${steps};_st++){ float _age=(float)(${steps}-1-_st), _at=t-_age/60.0f;`)
         ln(`      for(int i=0;i<${N};i++){`)
-        ln(`        float _n=inoise8((uint16_t)((_at*${floatLit(LUMINOVA_NOISE_SPEED)}+i*${floatLit(LUMINOVA_NOISE_SEPARATION)})*256.0f),(uint16_t)(i*${floatLit(LUMINOVA_NOISE_LANE)}*256.0f))/255.0f;`)
+        ln(`        float _n=inoise8((uint16_t)(int32_t)((_at*${floatLit(LUMINOVA_NOISE_SPEED)}+i*${floatLit(LUMINOVA_NOISE_SEPARATION)})*256.0f),(uint16_t)(int32_t)(i*${floatLit(LUMINOVA_NOISE_LANE)}*256.0f))/255.0f;`)
         ln(`        ${A}s[i]+=${floatLit(LUMINOVA_TURN)}+(_n-0.5f)*${floatLit(LUMINOVA_WANDER)};`)
         ln(`        ${A}x[i]=fmodf(fmodf(${A}x[i]+cos(${A}s[i])*${floatLit(LUMINOVA_STEP)},(float)WIDTH)+WIDTH,(float)WIDTH); ${A}y[i]=fmodf(fmodf(${A}y[i]+sin(${A}s[i])*${floatLit(LUMINOVA_STEP)},(float)HEIGHT)+HEIGHT,(float)HEIGHT); ${A}l[i]=1;`)
         ln(`        for(int j=${N};j<_PN;j++) if(${A}l[j]<=0.04f){ ${A}x[j]=${A}x[i]; ${A}y[j]=${A}y[i]; ${A}vx[j]=0; ${A}vy[j]=0; ${A}l[j]=powf(_paLife,_age+1.0f); break; } } } }`)
@@ -298,7 +301,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
       else if (mode === 'chase')
         ln(`    ${tryEach('_rate')}{ for(int i=0;i<_PN;i++) if(${A}l[i]<=0.04f){ ${A}x[i]=random8()/255.0f*WIDTH; ${A}y[i]=random8()/255.0f*HEIGHT; ${A}vx[i]=(random8()/255.0f-0.5f)*0.1f; ${A}vy[i]=(random8()/255.0f-0.5f)*0.1f; ${A}l[i]=${born()}; break; } }`)
       else if (mode === 'waterfall')
-        ln(`    { int _sp=max(1,(int)floorf(_rate*3+0.5f)); for(int _try=0;_try<${owed()};_try++) for(int k=0;k<_sp;k++) if(random8()<(uint8_t)(_rate*255)){ for(int i=0;i<_PN;i++) if(${A}l[i]<=0.04f){ ${A}x[i]=WIDTH*0.5f+(random8()/255.0f-0.5f)*0.3f*WIDTH*${spreadF}; ${A}y[i]=0; ${A}vx[i]=(random8()/255.0f-0.5f)*0.08f; ${A}vy[i]=random8()/255.0f*0.2f+0.12f; ${A}l[i]=${born()}; break; } } }`)
+        ln(`    { int _sp=max(1,(int)floorf(_rate*3+0.5f)); for(int _try=0;_try<${owed()};_try++) for(int k=0;k<_sp;k++) if(random8()<(int)(_rate*256.0f)){ for(int i=0;i<_PN;i++) if(${A}l[i]<=0.04f){ ${A}x[i]=WIDTH*0.5f+(random8()/255.0f-0.5f)*0.3f*WIDTH*${spreadF}; ${A}y[i]=0; ${A}vx[i]=(random8()/255.0f-0.5f)*0.08f; ${A}vy[i]=random8()/255.0f*0.2f+0.12f; ${A}l[i]=${born()}; break; } } }`)
 
       // ── update ──
       if (mode === 'fireworks') ln(`    float _paDrag=${keepOverCpp('0.965f', pf)};`)
@@ -344,9 +347,9 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
       ['_rate', rate],
       ['_paLife', lifeKept],
       ['_paKeep', keepOverCpp(lifeKept, pf)],
-      ['_paSpread', `constrain(${f('spread', 'spread', 1)},0.0f,2.0f)`],
-      ['_paGrav', `constrain(${f('gravity', 'gravity', 1)},0.0f,3.0f)`],
-      ['_paBounce', `constrain(${f('bounce', 'bounce', 1)},0.0f,1.5f)`],
+      ['_paSpread', `constrain(${nanZeroCpp(f('spread', 'spread', 1))},0.0f,2.0f)`],
+      ['_paGrav', `constrain(${nanZeroCpp(f('gravity', 'gravity', 1))},0.0f,3.0f)`],
+      ['_paBounce', `constrain(${nanZeroCpp(f('bounce', 'bounce', 1))},0.0f,1.5f)`],
     ] as const) {
       if (variantLines.some((line) => line.includes(name))) ln(`    float ${name}=${expr};`)
     }
@@ -409,8 +412,8 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     // The trail variants fade last frame's dots rather than clearing.
     const ob = ownBuf({ persists: usesTrail })
     ln(`  int32_t ${Rf}=(int32_t)(fmaxf(0.5f, ${baseR}*fmaxf(0.1f, ${f('dotSize', 'dotSize', 1)}))*256.0f);`)
-    if (usesCount) ln(`  int ${count}=(int)constrain(${f('count', 'count', 60)}, 1.0f, 300.0f);`)
-    if (usesSpeed) ln(`  float ${speedVar}=constrain(${f('speed', 'speed', 0.3)}, 0.0f, 1.0f);`)
+    if (usesCount) ln(`  int ${count}=(int)constrain(${nanZeroCpp(f('count', 'count', 60))}, 1.0f, 300.0f);`)
+    if (usesSpeed) ln(`  float ${speedVar}=constrain(${nanZeroCpp(f('speed', 'speed', 0.3))}, 0.0f, 1.0f);`)
     if (usesTrail) ln(`  float ${trailVar}=${f('trail', 'trail', 0.46)};`)
     if (usesTrail || ['phyllotaxis', 'logisticMap'].includes(formulaType)) needsT.v = true
 
@@ -430,7 +433,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
         // `count` iterations a 60th of a second: those a slow frame owes run
         // first, and the last `count` are drawn, as the preview does.
         const steps = passStepsCpp(ln, `${phaseTag(id)}_it`, `(float)${count}`, passFramesCpp(ln, phaseTag(id)))
-        ln(`    float _r=constrain(${f('chaos', 'chaos', 3.8)}, 0.0f, 4.0f);`)
+        ln(`    float _r=constrain(${nanZeroCpp(f('chaos', 'chaos', 3.8))}, 0.0f, 4.0f);`)
         ln(`    fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
         ln(`    for(int _i=0;_i<${steps}-${count};_i++) ${A}x=_r*${A}x*(1.0f-${A}x);`)
         ln(`    for(int _i=max(0,${count}-${steps});_i<${count};_i++){`)
@@ -523,7 +526,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     const px = `_fpx_${id}`, py = `_fpy_${id}`, tr = `_ftr_${id}`
     ln(`  { // Flow field`)
     // A wired count can reach the maximum, so only then is the pool that size.
-    const pool = poolCpp(incoming.has(`${node.id}:count`), f('count', 'count', 80), p.count, 80, FLOW_FIELD_COUNT)
+    const pool = poolCpp(incoming.has(`${node.id}:count`), nanZeroCpp(f('count', 'count', 80)), p.count, 80, FLOW_FIELD_COUNT)
     ln(`    ${pool.count} static float ${px}[${pool.size}], ${py}[${pool.size}], ${tr}[NUM_LEDS]; static bool _fi_${id}=false;`)
     ln(`    if(!_fi_${id}){ for(int _i=0;_i<${pool.size};_i++){ ${px}[_i]=(random8()/255.0f)*WIDTH; ${py}[_i]=(random8()/255.0f)*HEIGHT; } for(int _i=0;_i<NUM_LEDS;_i++)${tr}[_i]=0; _fi_${id}=true; }`)
     ln(`    float _spd=${speed},_sc=${scale},_z=t*0.1f;`)
@@ -598,7 +601,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`        for(int _i=0;_i<${N};_i++){ float _u=(_i+0.5f)/${N}; int _x=constrain((int)lroundf(_ax+(_bx-_ax)*_u-0.5f),0,WIDTH-1),_y=constrain((int)lroundf(_ay+(_by-_ay)*_u-0.5f),0,HEIGHT-1); ${A}px[_ei*${N}+_i]=_y*WIDTH+_x; } }`)
     ln(`      for(int _i=0;_i<${M};_i++) ${A}l[_i]=false; fill_solid(${ob}, NUM_LEDS, CRGB::Black); ${A}t=t; ${A}prev=_tr; ${A}init=true; }`)
     ln(`    float _dt=constrain(t-${A}t,0.0f,0.25f); ${A}t=t;`)
-    ln(`    float _spd=${speed},_rate=max(0.0f,${f('rate', 'rate', 1)}),_life=${floatLit(lifetime)},_tl=${f('trail', 'trail', 0.46)};`)
+    ln(`    float _spd=${speed},_rate=max(0.0f,${finiteOrCpp(f('rate', 'rate', 1))}),_life=${floatLit(lifetime)},_tl=${f('trail', 'trail', 0.46)};`)
     ln(`    ${A}acc+=_rate*_dt; int _sp=(int)floorf(${A}acc); ${A}acc-=_sp; if(_tr&&!${A}prev) _sp++; ${A}prev=_tr;`)
     ln(`    for(int _s=0;_s<_sp;_s++){ int _slot=-1; for(int _i=0;_i<${M};_i++) if(!${A}l[_i]){ _slot=_i; break; } if(_slot<0) break;`)
     ln(`      int _n=${startNode >= 0 && startNode < nodes ? String(startNode) : `random16(${nodes})`}; int _ei=-1; uint8_t _dd=1;`)
@@ -656,7 +659,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     const at = track === 'ring' ? `${A}ix[_k]` : track === 'column' ? '_k*WIDTH+WIDTH/2' : '(HEIGHT/2)*WIDTH+_k'
     const decay = STRING_PARTICLE_DECAY.map((d) => `${floatLit(d)}`).join(',')
     ln(`  { // String Particles`)
-    ln(`    const int _n=max(1,min(${MAX_STRING_PARTICLES},(int)floorf(${f('count', 'count', 12)}))), _len=${lenExpr};`)
+    ln(`    const int _n=max(1,min(${MAX_STRING_PARTICLES},(int)floorf(${nanZeroCpp(f('count', 'count', 12))}))), _len=${lenExpr};`)
     ln(`    static float ${A}p[${MAX_STRING_PARTICLES}], ${A}v[${MAX_STRING_PARTICLES}], ${A}l[${MAX_STRING_PARTICLES}], ${A}h[${MAX_STRING_PARTICLES}]; static uint8_t ${A}k[${MAX_STRING_PARTICLES}]; static CRGB ${A}tr[${cap}];${track === 'ring' ? ` static uint16_t ${A}ix[${cap}];` : ''} static bool ${A}prev=false, ${A}init=false;`)
     ln(`    static const float ${A}dec[4]={${decay}};`)
     ln(`    bool _tr=(${boolExpr(node.id, 'trigger')});`)
@@ -667,7 +670,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
       ln(`      for(int _k=0;_k<_len;_k++){ float _th=_k*6.2831853f/_len; int _x=constrain((int)floorf(_cx+_rad*sinf(_th)+0.5f),0,WIDTH-1), _y=constrain((int)floorf(_cy-_rad*cosf(_th)+0.5f),0,HEIGHT-1); ${A}ix[_k]=_y*WIDTH+_x; }`)
     }
     ln(`      ${A}init=true; }`)
-    ln(`    float _step=max(0.0f,${speed})*0.6f,_sp=constrain(${f('spawn', 'spawn', 0.5)},0.0f,1.0f);`)
+    ln(`    float _step=max(0.0f,${speed})*0.6f,_sp=constrain(${nanZeroCpp(f('spawn', 'spawn', 0.5))},0.0f,1.0f);`)
     ln(`    float _tl=${f('trail', 'trail', 0.46)};`)
     // Moves and life run on the 60ths of a second since the last frame, and a
     // spawn chance is tried, and a deposit laid, once in each whole frame
@@ -710,7 +713,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`    fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
     ln(`    for(int _k=0;_k<_len;_k++){ uint8_t _r=${A}tr[_k].r,_g=${A}tr[_k].g,_bl=${A}tr[_k].b;`)
     if (meteors && bedLevel > 0) {
-      ln(`      float _nv=inoise8((uint16_t)(_k*90),(uint16_t)(t*102.0f))/255.0f; CRGB _nc=ColorFromPalette(${pal},(uint8_t)(_nv*255.0f), 255, ${paletteBlendCpp('amount')}); uint8_t _nq=(uint8_t)(constrain(_nv*${bed},0.0f,1.0f)*255.0f);`)
+      ln(`      float _nv=inoise8((uint16_t)(_k*90),(uint16_t)(uint32_t)(t*102.0f))/255.0f; CRGB _nc=ColorFromPalette(${pal},(uint8_t)(_nv*255.0f), 255, ${paletteBlendCpp('amount')}); uint8_t _nq=(uint8_t)(constrain(_nv*${bed},0.0f,1.0f)*255.0f);`)
       ln(`      _r=qadd8(_r,scale8(_nc.r,_nq)); _g=qadd8(_g,scale8(_nc.g,_nq)); _bl=qadd8(_bl,scale8(_nc.b,_nq));`)
     }
     ln(`      ${ob}[${at}]=CRGB(_r,_g,_bl); } }`)
@@ -722,7 +725,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     const pal = paletteExpr(node.id, 'paletteIn', p)
     const sx = `_sfx_${id}`, sy = `_sfy_${id}`, sz = `_sfz_${id}`
     ln(`  { // Starfield`)
-    const pool = poolCpp(incoming.has(`${node.id}:count`), f('count', 'count', 60), p.count, 60, STARFIELD_COUNT)
+    const pool = poolCpp(incoming.has(`${node.id}:count`), nanZeroCpp(f('count', 'count', 60)), p.count, 60, STARFIELD_COUNT)
     ln(`    ${pool.count} static float ${sx}[${pool.size}], ${sy}[${pool.size}], ${sz}[${pool.size}]; static bool _sfi_${id}=false;`)
     ln(`    if(!_sfi_${id}){ for(int _i=0;_i<${pool.size};_i++){ ${sx}[_i]=random8()/127.5f-1; ${sy}[_i]=random8()/127.5f-1; ${sz}[_i]=random8()/255.0f*0.9f+0.1f; } _sfi_${id}=true; }`)
     const pf = passFramesCpp(ln, phaseTag(id))
@@ -738,7 +741,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     const unit = (expr: string) => `constrain(${expr},0.0f,1.0f)`
     const sep = unit(f('separation', 'separation', 0.6)), ali = unit(f('alignment', 'alignment', 0.5))
     const coh = unit(f('cohesion', 'cohesion', 0.4))
-    const range = `constrain(${f('visualRange', 'visualRange', 4)},${BOIDS_VISUAL_RANGE.min}.0f,${BOIDS_VISUAL_RANGE.max}.0f)`
+    const range = `constrain(${nanZeroCpp(f('visualRange', 'visualRange', 4))},${BOIDS_VISUAL_RANGE.min}.0f,${BOIDS_VISUAL_RANGE.max}.0f)`
     const colorMode = String(p.colorMode ?? 'solid')
     // The flock steps once for each whole 60th of a second since the last
     // frame; the cycle mode's hue reads `t` too.
@@ -751,7 +754,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     const needNN = colorMode === 'density'  // per-boid neighbour count (density colouring only)
     const rng2 = `(${range})*(${range})`, sepR2 = `((${range})*0.5f)*((${range})*0.5f)`
     ln(`  { // Boids (Reynolds flocking)`)
-    ln(`    const int _count=max(2,min(80,(int)floorf(${f('count', 'count', 24)}))); static float ${bx}[80], ${by}[80], ${bvx}[80], ${bvy}[80]; static bool _bi_${id}=false;`)
+    ln(`    const int _count=max(2,min(80,(int)floorf(${nanZeroCpp(f('count', 'count', 24))}))); static float ${bx}[80], ${by}[80], ${bvx}[80], ${bvy}[80]; static bool _bi_${id}=false;`)
     // The velocities the last step steered to (and its neighbour counts)
     // persist, so a frame owing no whole step draws the flock unmoved.
     ln(`    static float ${nvx}[80], ${nvy}[80];${needNN ? ` static int ${nn}[80];` : ''}`)
@@ -821,7 +824,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     // Steps is a count a frame: a 30 fps frame runs twice as many, as
     // evalReactionDiffusion does, up to MAX_STEP_FRAMES frames' worth.
     const frames = passStepFramesCpp(ln, `${phaseTag(id)}_steps`, passFramesCpp(ln, phaseTag(id)))
-    ln(`    for (int _it=0, _iters=max(1,min(${REACTION_DIFFUSION_MAX_STEPS},(int)floorf(${f('steps', 'steps', 8)})))*${frames}; _it<_iters; _it++) {`)
+    ln(`    for (int _it=0, _iters=max(1,min(${REACTION_DIFFUSION_MAX_STEPS},(int)floorf(${nanZeroCpp(f('steps', 'steps', 8))})))*${frames}; _it<_iters; _it++) {`)
     ln(`      for (int _y=0; _y<HEIGHT; _y++) { int _ym=((_y-1+HEIGHT)%HEIGHT)*WIDTH,_yp=((_y+1)%HEIGHT)*WIDTH,_yr=_y*WIDTH;`)
     ln(`        for (int _x=0; _x<WIDTH; _x++) { int _xm=(_x-1+WIDTH)%WIDTH,_xp=(_x+1)%WIDTH,_i=_yr+_x;`)
     ln(`          float _lu=(${u}[_ym+_x]+${u}[_yp+_x]+${u}[_yr+_xm]+${u}[_yr+_xp])*0.2f+(${u}[_ym+_xm]+${u}[_ym+_xp]+${u}[_yp+_xm]+${u}[_yp+_xp])*0.05f-${u}[_i];`)
@@ -835,7 +838,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
   GameOfLife({ node, id, p, ln, f, ownBuf, paletteExpr }) {
     const ob = ownBuf()
     const pal = paletteExpr(node.id, 'paletteIn', p)
-    const speed = f('speed', 'speed', 8)
+    const speed = nanZeroCpp(f('speed', 'speed', 8))
     const c = `_gc_${id}`, nx = `_gn_${id}`, pv = `_gp_${id}`, br = `_gb_${id}`
     ln(`  { // Game of Life`)
     ln(`    static uint8_t ${c}[NUM_LEDS], ${nx}[NUM_LEDS], ${pv}[NUM_LEDS]; static float ${br}[NUM_LEDS]; static bool _gi_${id}=false; static uint32_t _gt_${id}=0; static uint8_t _gst_${id}=0;`)

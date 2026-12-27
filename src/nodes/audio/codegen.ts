@@ -1,3 +1,4 @@
+import { isCppNumber, nanZeroCpp } from '../shared/finiteCpp'
 import { BEAT_DETECT_DEFAULT_THRESHOLD, BEAT_PARAM_RANGES, FLUX_GAIN } from '../../audio/beatDetection'
 import { nativeBeatGateCpp } from '../../codegen/audio/nativeBeatGateCpp'
 import type { NodeEmitters } from '../../codegen/emitContext'
@@ -342,7 +343,7 @@ export const AUDIO_EMITTERS: NodeEmitters = {
     const preset = bandPresetRange(p.band)
     ln(preset
       ? `  { float _lo=${floatLit(preset[0])},_hi=${floatLit(preset[1])};`
-      : `  { float _lo=constrain(${f('lowHz', 'lowHz', 90)},${BAND_HZ.min}.0f,${BAND_HZ.max}.0f),_hi=constrain(${f('highHz', 'highHz', 250)},${BAND_HZ.min}.0f,${BAND_HZ.max}.0f); if(_lo>_hi){ float _t=_lo; _lo=_hi; _hi=_t; }`)
+      : `  { float _lo=constrain(${nanZeroCpp(f('lowHz', 'lowHz', 90))},${BAND_HZ.min}.0f,${BAND_HZ.max}.0f),_hi=constrain(${nanZeroCpp(f('highHz', 'highHz', 250))},${BAND_HZ.min}.0f,${BAND_HZ.max}.0f); if(_lo>_hi){ float _t=_lo; _lo=_hi; _hi=_t; }`)
     ln(`    float _sum=0.0f; int _n=0; for(int _i=0;_i<${SPECTRUM_SLOTS};_i++){ float _c=_fbC_${id}[_i>>1]; if(_c>=_lo&&_c<=_hi){ _sum+=${slot('_i')}; _n++; } }`)
     ln(`    if(_n==0){ float _mid=sqrtf(_lo*_hi); int _near=0; float _best=1e9f; for(int _i=0;_i<${SPECTRUM_SLOTS};_i+=2){ float _d=fabsf(logf(_fbC_${id}[_i>>1]/_mid)); if(_d<_best){ _best=_d; _near=_i; } } _sum=${slot('_near')}+${slot('_near+1')}; _n=2; }`)
     ln(`    float _g=constrain(${f('gain', 'gain', 1)},0.25f,4.0f),_sm=constrain(${f('smoothing', 'smoothing', 0.6)},0.0f,0.95f),_tg=fminf(1.0f,(_sum/_n)*_g);`)
@@ -364,7 +365,10 @@ export const AUDIO_EMITTERS: NodeEmitters = {
   BeatPhase({ node, id, p, ln, v, f, boolExpr, incoming }) {
     const bar = beatPhaseBeatsPerBar(Number(p.beatsPerBar ?? BEAT_PHASE_BAR.default))
     ln(`  float ${v('phase')}, ${v('bar')}, ${v('count')};`)
-    const bpm = `constrain(${f('bpm', 'bpm', BEAT_PHASE_BPM.default)},${BEAT_PHASE_BPM.min}.0f,${BEAT_PHASE_BPM.max}.0f)`
+    const wiredBpm = f('bpm', 'bpm', BEAT_PHASE_BPM.default)
+    const clamped = `constrain(${wiredBpm},${BEAT_PHASE_BPM.min}.0f,${BEAT_PHASE_BPM.max}.0f)`
+    // The phase accumulates, so NaN holds it still instead of sticking in it.
+    const bpm = isCppNumber(wiredBpm) ? clamped : `(isnan(${wiredBpm}) ? 0.0f : ${clamped})`
     const beat = incoming.has(`${node.id}:beat`) ? boolExpr(node.id, 'beat') : null
     for (const line of beatPhaseLines(id, bpm, beat, bar, { phase: v('phase'), bar: v('bar'), count: v('count') })) ln(line)
   },

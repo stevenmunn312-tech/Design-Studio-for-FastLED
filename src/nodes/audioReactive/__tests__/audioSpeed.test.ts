@@ -45,7 +45,7 @@ describe('audio pattern Speed', () => {
     // Unwired, the sketch keeps the literal it emitted before the remap.
     expect(audioSpeedRateCpp('0.425')).toBe('0.85')
     expect(audioSpeedRateCpp('0.5')).toBe('1')
-    expect(audioSpeedRateCpp('n_rate_result')).toBe('(2.0f * n_rate_result)')
+    expect(audioSpeedRateCpp('n_rate_result')).toBe('(isfinite(n_rate_result) ? 2.0f * n_rate_result : 0.0f)')
   })
 
   it('moves at 1 twice as fast as at 0.5', () => {
@@ -68,6 +68,6 @@ describe('audio pattern Speed', () => {
       [node('lfo', 'Math', { mathOp: 'add', a: 0.2, b: 0.1 }), node('ks', 'KickShock'), out()],
       [edge('w', 'lfo', 'result', 'ks', 'speed'), edge('e', 'ks', 'frame', 'out', 'frame')],
     )
-    expect(wired).toContain('_spd=constrain((2.0f * n_lfo_result),0.0f,2.0f)')
+    expect(wired).toContain('_spd=constrain((isfinite(n_lfo_result) ? 2.0f * n_lfo_result : 0.0f),0.0f,2.0f)')
   })
 })

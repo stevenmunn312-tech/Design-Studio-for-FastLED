@@ -23,6 +23,11 @@ def _lock(monkeypatch, method: str, file_name: str):
     monkeypatch.setattr(Path, method, locked)
 
 
+def _restart():
+    """What a restarted helper has lost: everything it kept in memory."""
+    storage._project_index.clear()
+
+
 def test_locked_project_file_fails_the_delete_and_stays_trusted(client, monkeypatch):
     assert client.post("/api/projects", json=_project()).json()["ok"]
     _lock(monkeypatch, "unlink", "Rig.fastled-project.json")
@@ -156,3 +161,61 @@ def test_a_locked_project_known_to_be_another_does_not_fail_a_delete(client, mon
     _lock(monkeypatch, "read_bytes", path.name)
 
     assert client.delete("/api/projects/nobody").json() == {"ok": True}
+
+
+def test_a_locked_file_read_before_a_restart_does_not_fail_an_absent_pattern(client, monkeypatch):
+    path = _hand_placed_pattern("other")
+    client.get("/api/patterns")
+    _restart()
+    _lock(monkeypatch, "read_text", path.name)
+    _lock(monkeypatch, "unlink", path.name)
+
+    assert client.delete("/api/patterns/nobody").json() == {"ok": True}
+    assert path.exists()
+
+
+def test_a_pattern_locked_after_a_restart_still_fails_its_own_delete(client, monkeypatch):
+    path = _hand_placed_pattern("a")
+    client.get("/api/patterns")
+    _restart()
+    path.write_text(json.dumps({"id": "a", "name": "Newer", "subgraph": {}}), encoding="utf-8")
+    real = Path.read_text
+
+    def locked(self, *args, **kwargs):
+        if self.name == path.name:
+            raise PermissionError(32, "file in use")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", locked)
+
+    assert client.delete("/api/patterns/a").json()["ok"] is False
+
+
+def test_a_locked_pattern_changed_since_it_was_read_may_be_the_one_asked_for(client, monkeypatch):
+    path = _hand_placed_pattern("other")
+    client.get("/api/patterns")
+    path.write_text(json.dumps({"id": "nobody", "name": "Synced over", "subgraph": {}}), encoding="utf-8")
+    _lock(monkeypatch, "read_text", path.name)
+
+    assert client.delete("/api/patterns/nobody").json()["ok"] is False
+
+
+def test_a_locked_file_read_before_a_restart_does_not_fail_an_absent_project(client, monkeypatch):
+    path = _hand_placed_project("other")
+    client.get("/api/projects")
+    _restart()
+    _lock(monkeypatch, "read_bytes", path.name)
+
+    assert client.delete("/api/projects/nobody").json() == {"ok": True}
+    assert path.exists()
+
+
+def test_a_project_locked_after_a_restart_still_fails_its_own_delete(client, monkeypatch):
+    assert client.post("/api/projects", json=_project()).json()["ok"]
+    _restart()
+    _lock(monkeypatch, "read_bytes", "Rig.fastled-project.json")
+
+    reply = client.delete("/api/projects/p1").json()
+
+    assert reply["ok"] is False and "Rig.fastled-project.json" in reply["error"]
+    assert (storage._PROJECTS_DIR / "Rig.fastled-project.json").exists()

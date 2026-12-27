@@ -440,7 +440,7 @@ const CORE_GENERATIVE_EVALUATORS: NodeEvaluators = {
   },
   Confetti({ num, pal, t, W, H, stateKey }, id, props) {
     const speed = denormRate(num(id, 'speed', props, 'speed', 0.45), SPEED_MAX.Confetti)
-    const density = num(id, 'density', props, 'density', 0.45)
+    const density = num(id, 'density', props, 'density', 0.25)
     const trail = num(id, 'trail', props, 'trail', 0.35)
     const palette = pal(id, 'paletteIn', props, 'palette', 'party')
     return { frame: evalConfetti(stateKey(id), speed, density, trail, t, palette, normalizedSeed(props.seed), W, H) }

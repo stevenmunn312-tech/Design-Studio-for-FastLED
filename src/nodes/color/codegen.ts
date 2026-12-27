@@ -1,3 +1,4 @@
+import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { asAnimatedImage, asImage } from '../shared/image'
 import { imagePaletteStops16 } from '../../state/palettes/imagePalette'
@@ -26,7 +27,7 @@ export const COLOR_EMITTERS: NodeEmitters = {
   HueCycle({ id, ln, v, f, needsT, needsHsv }) {
     needsT.v = true
     needsHsv.v = true
-    const rate = f('rate', 'rate', 0.1), s = f('s', 's', 1), val = f('v', 'v', 1)
+    const rate = finiteOrCpp(f('rate', 'rate', 0.1)), s = nanZeroCpp(f('s', 's', 1)), val = nanZeroCpp(f('v', 'v', 1))
     ln(`  CRGB ${v('color')};`)
     ln(`  {`)
     const ph = speedPhaseCpp(ln, phaseTag(id), rate)
@@ -37,7 +38,7 @@ export const COLOR_EMITTERS: NodeEmitters = {
   },
   HSVToRGB({ p, ln, v, f, needsHsv }) {
     needsHsv.v = true
-    ln(`  CRGB ${v('color')} = ${hsvColorCpp(p.hueUnits, f('h', 'h', 0), f('s', 's', 1), f('v', 'v', 1))};`)
+    ln(`  CRGB ${v('color')} = ${hsvColorCpp(p.hueUnits, nanZeroCpp(f('h', 'h', 0)), nanZeroCpp(f('s', 's', 1)), nanZeroCpp(f('v', 'v', 1)))};`)
   },
   // The inverse of HSVToRGB, on the same wheel as the preview.
   RGBToHSV({ id, ln, v, channelColor, needsHsv }) {
@@ -60,7 +61,7 @@ export const COLOR_EMITTERS: NodeEmitters = {
     ln(`  CRGB ${v('color')} = ${colorTemperatureCpp(f('kelvin', 'kelvin', 4000))};`)
   },
   HeatColor({ ln, v, f }) {
-    ln(`  CRGB ${v('color')} = HeatColor((uint8_t)(constrain(${f('heat', 'heat', 0.5)}, 0.0f, 1.0f) * 255));`)
+    ln(`  CRGB ${v('color')} = HeatColor((uint8_t)(${finiteClampCpp(f('heat', 'heat', 0.5))} * 255));`)
   },
   GradientSampler({ id, p, ln, v, f, channelColor, gradientChannel, needsHueMix }) {
     // Clamped as the evaluator clamps it: a wired T past 1 cast a channel
@@ -68,7 +69,7 @@ export const COLOR_EMITTERS: NodeEmitters = {
     const tt = `_gsT_${id}`
     const cA = `_gsA_${id}`, cB = `_gsB_${id}`
     ln(`  CRGB ${cA}=${channelColor('colorA', 0, 200, 255, ['rA', 'gA', 'bA'])},${cB}=${channelColor('colorB', 255, 0, 255, ['rB', 'gB', 'bB'])};`)
-    ln(`  float ${tt} = constrain(${f('t', 't', 0)}, 0.0f, 1.0f);`)
+    ln(`  float ${tt} = ${finiteClampCpp(f('t', 't', 0))};`)
     const mode = gradientMixMode(p.mixMode)
     if (mode === 'rgb') {
       ln(`  CRGB ${v('color')} = CRGB(${gradientChannel(cA, cB, 'r', tt)},${gradientChannel(cA, cB, 'g', tt)},${gradientChannel(cA, cB, 'b', tt)});`)
@@ -82,18 +83,19 @@ export const COLOR_EMITTERS: NodeEmitters = {
     ln(`  CRGB ${v('color')};`)
     if (paletteEnds(p.ends) === 'hold') {
       // An amount: clamped, and the last entry held rather than blended back to the first.
-      ln(`  { float _ps=constrain(${tt}, 0.0f, 1.0f); ${v('color')} = ColorFromPalette(${pal}, (uint8_t)(_ps*255), 255, LINEARBLEND_NOWRAP); }`)
+      ln(`  { float _ps=${finiteClampCpp(tt)}; ${v('color')} = ColorFromPalette(${pal}, (uint8_t)(_ps*255), 255, LINEARBLEND_NOWRAP); }`)
       return
     }
     // Wrapped round the palette before the byte cast, as samplePalette wraps;
     // casting an out-of-range float to uint8_t is undefined behaviour.
-    ln(`  { float _ps=${tt}; ${v('color')} = ColorFromPalette(${pal}, (uint8_t)((_ps-floorf(_ps))*255), 255, ${paletteBlendCpp('position')}); }`)
+    const finite = isCppNumber(tt) ? '' : ' if(!isfinite(_ps)) _ps=0.0f;'
+    ln(`  { float _ps=${tt};${finite} ${v('color')} = ColorFromPalette(${pal}, (uint8_t)((_ps-floorf(_ps))*255), 255, ${paletteBlendCpp('position')}); }`)
   },
   // Each leg is shaped by Ease's own FastLED byte curve (math/easing.ts),
   // which hands back the palette index directly.
   PaletteSweep({ node, id, p, ln, v, f, paletteExpr, needsT }) {
     needsT.v = true
-    const rate = f('rate', 'rate', 0.1)
+    const rate = finiteOrCpp(f('rate', 'rate', 0.1))
     const pal = paletteExpr(node.id, 'paletteIn', p)
     const motion = sweepMotion(p.motion)
     const ph = speedPhaseCpp(ln, phaseTag(id), `fmaxf(0.0f, (${rate}))`, '  ')
@@ -188,9 +190,9 @@ export const COLOR_EMITTERS: NodeEmitters = {
     ln(`  { static const float _off[${offsets.length}] = {${offsets.map(float).join(', ')}};`)
     ln(`    static const uint8_t _hb[16] = {${places.map((place) => place.band).join(', ')}};`)
     ln(`    static const float _hm[16] = {${places.map((place) => float(place.mix)).join(', ')}};`)
-    ln(`    float _hue = ${f('hue', 'hue', 200)}, _spread = constrain(${f('spread', 'spread', 1)}, 0.0f, 1.0f);`)
-    ln(`    float _sat = constrain(${f('saturation', 'saturation', 1)}, 0.0f, 1.0f), _val = constrain(${f('value', 'value', 1)}, 0.0f, 1.0f);`)
-    if (usesShade) ln(`    float _shade = constrain(${f('shade', 'shade', 0)}, 0.0f, 1.0f);`)
+    ln(`    float _hue = ${f('hue', 'hue', 200)}, _spread = constrain(${nanZeroCpp(f('spread', 'spread', 1))}, 0.0f, 1.0f);`)
+    ln(`    float _sat = constrain(${nanZeroCpp(f('saturation', 'saturation', 1))}, 0.0f, 1.0f), _val = constrain(${nanZeroCpp(f('value', 'value', 1))}, 0.0f, 1.0f);`)
+    if (usesShade) ln(`    float _shade = constrain(${nanZeroCpp(f('shade', 'shade', 0))}, 0.0f, 1.0f);`)
     ln(`    CRGB _band[${offsets.length}];`)
     ln(`    for (int _j = 0; _j < ${offsets.length}; _j++) _band[_j] = _hsv(_hue + _off[_j] * _spread, _sat, _val);`)
     ln(`    for (int _i = 0; _i < 16; _i++) {`)
@@ -277,7 +279,7 @@ export const COLOR_EMITTERS: NodeEmitters = {
     // A floor of 0 changes nothing, so it costs nothing until it can move.
     const usesBlackPoint = incoming.has(`${node.id}:blackPoint`) || Number(p.blackPoint ?? 0) > 0
     ln(`  CRGBPalette16 pal_${id};`)
-    ln(`  { float _off=fmodf(${f('offset', 'offset', 0)},1.0f); if(_off<0.0f)_off+=1.0f; uint8_t _br=(uint8_t)(constrain(${f('brightness', 'brightness', 1)},0.0f,1.0f)*255.0f);`)
+    ln(`  { float _off=fmodf(${f('offset', 'offset', 0)},1.0f); if(_off<0.0f)_off+=1.0f; uint8_t _br=(uint8_t)(${finiteClampCpp(f('brightness', 'brightness', 1), '0.0f', '1.0f', ',')}*255.0f);`)
     if (usesBlackPoint) {
       ln(`    const uint8_t _bp=${blackPointByteCpp(f('blackPoint', 'blackPoint', 0))}; ${BLACK_POINT_LAMBDA_CPP}`)
     }
@@ -299,7 +301,7 @@ export const COLOR_EMITTERS: NodeEmitters = {
     // 0-1 slider the knob draws: unwired it can only be in range, but a
     // wire is free to hand over anything, and an unclamped 1.5 wraps
     // through this uint8_t cast to a blend nobody asked for.
-    ln(`  { uint8_t _amt = (uint8_t)(constrain(${amt}, 0.0f, 1.0f) * 255.0f);`)
+    ln(`  { uint8_t _amt = (uint8_t)(${finiteClampCpp(amt)} * 255.0f);`)
     ln(`    for (int _i = 0; _i < 16; _i++) pal_${id}[_i] = blend(${a}[_i], ${b}[_i], _amt); }`)
   },
 }

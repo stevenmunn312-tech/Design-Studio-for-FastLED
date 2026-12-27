@@ -37,7 +37,7 @@ describe('Audio Flow on the sketch noise kernel', () => {
     expect(audioFlowNoiseCoord(1)).toBe(256)
     expect(audioFlowNoiseCoord(256.5)).toBe(128)
     const cpp = generateCpp([node('af', 'AudioFlow', 'pattern'), node('out', 'MatrixOutput', 'output', { width: 8, height: 8 })], [edge('e', 'af', 'out')])
-    expect(cpp).toContain('inoise8((uint16_t)(uint32_t)((_x*_sc+_flow)*256),(uint16_t)(uint32_t)((_y*_sc*0.6f+_vflow+8.0f)*256))')
+    expect(cpp).toContain('inoise8((uint16_t)(int32_t)((_x*_sc+_flow)*256),(uint16_t)(int32_t)((_y*_sc*0.6f+_vflow+8.0f)*256))')
     expect(cpp).toContain('(uint8_t)(int)(_v+_tr*80)')
   })
 })

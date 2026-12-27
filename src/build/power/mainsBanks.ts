@@ -13,7 +13,7 @@
 
 import { partById, type PartMainsSwitchSpec, type PartPowerSupplyAcInput } from '../parts/partCatalogue'
 import { powerSupplies, powerSupplyName, powerSupplyPart } from '../../state/peripherals/powerSupply'
-import { remoteCoilDriver, sharedSupplyInfo } from './sharedSupply'
+import { remoteChannelConflicts, remoteCoilDriver, sharedSupplyInfo } from './sharedSupply'
 import { relayChannelCountForPart } from '../../state/peripherals/relayModule'
 import {
   powerSwitchChannelInStrip,
@@ -70,6 +70,8 @@ export interface MainsIssue {
   message: string
   fix: string
   propertyKey?: string
+  /** For a card whose node is not on every board that shows it. */
+  nodeLabel?: string
 }
 
 /** One switching channel that can feed a bank: a relay channel or a contactor. */
@@ -335,6 +337,74 @@ export function supplySwitchRef(props: Record<string, unknown>): string {
   return typeof props.switchedBy === 'string' ? props.switchedBy.trim() : ''
 }
 
+/** One channel wired to more than one contactor coil. */
+function sharedCoilIssue(ref: string, title: string, users: string[]): MainsIssue {
+  return {
+    id: `mains:${ref}:coil-shared`, severity: 'blocking', nodeId: users[0], nodeIds: users,
+    title: `${title} drives more than one contactor coil`,
+    message: 'One channel switches every coil it is wired to at once, and its rating is checked for one coil.',
+    fix: 'Give each contactor its own channel under Coil driven by.',
+    propertyKey: 'coilDriver',
+  }
+}
+
+/** One channel wired to a supply bank's mains feed and a contactor coil. */
+function doubleUseIssue(ref: string, title: string, switchNodeId: string, nodeIds: string[]): MainsIssue {
+  return {
+    id: `mains:${ref}:double-use`, severity: 'blocking', nodeId: switchNodeId, nodeIds,
+    title: `${title} both switches mains and drives a contactor coil`,
+    message: 'One relay channel cannot carry a supply bank\'s mains feed and a coil at the same time.',
+    fix: 'Give the contactor coil its own channel, or move the supplies to the contactor under Switched by.',
+  }
+}
+
+/**
+ * Channels wired to two things where a board's partition cannot see it: the
+ * channel and everything naming it are not all on one board. Read over the
+ * whole root graph, with the one-board rules' wording, plus who uses the
+ * channel and where. `boardPartition` hands each issue to every board in
+ * `boardIds`.
+ */
+export function crossBoardChannelIssues<T extends NodeLike>(
+  nodes: readonly T[],
+  boardOf: (node: T) => string,
+  boardName: (boardId: string) => string,
+): Array<{ boardIds: string[]; issue: MainsIssue }> {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const supplies = powerSupplies(nodes)
+  const contactors = nodes.filter((node) => node.data.nodeType === CONTACTOR_NODE_TYPE && contactorSpec(node.data.properties.partId))
+  const mainsRefs = new Set(mainsSwitchChannels(nodes).map((channel) => channel.ref))
+  return coilDriverChannels(nodes).flatMap((channel) => {
+    const coils = contactors.filter((node) => String(node.data.properties.coilDriver ?? '').trim() === channel.ref)
+    const fed = mainsRefs.has(channel.ref)
+      ? supplies.filter((supply) => supplySwitchRef(supply.data.properties) === channel.ref)
+      : []
+    if (coils.length === 0 || coils.length + fed.length < 2) return []
+    const driver = byId.get(channel.nodeId)!
+    const users = [...coils, ...fed]
+    const userBoards = users.map(boardOf)
+    const boardIds = [...new Set([boardOf(driver), ...userBoards])]
+    if (boardIds.length < 2) return []
+    const named = users.map((user, index) =>
+      `${fed.includes(user) ? powerSupplyName(nodes, user) : nodeTitle(user)} on ${boardName(userBoards[index])}`)
+    const where = userBoards.includes(boardOf(driver)) ? '' : ` ${nodeTitle(driver)} is on ${boardName(boardOf(driver))}.`
+    const found: MainsIssue[] = []
+    if (coils.length > 1) found.push(sharedCoilIssue(channel.ref, channel.title, coils.map((node) => node.id)))
+    if (fed.length > 0) {
+      found.push(doubleUseIssue(channel.ref, channel.title, channel.nodeId,
+        [channel.nodeId, ...fed.map((node) => node.id), ...coils.map((node) => node.id)]))
+    }
+    return found.map((issue) => ({
+      boardIds,
+      issue: {
+        ...issue,
+        message: `${issue.message} It is wired to ${list(named)}.${where}`,
+        nodeLabel: nodeTitle(byId.get(issue.nodeId)!),
+      },
+    }))
+  })
+}
+
 /** The banks, circuits, coil drives and problems for the bench. */
 export function planMainsBanks<T extends NodeLike>(nodes: readonly T[]): MainsPlan {
   const issues: MainsIssue[] = []
@@ -561,14 +631,7 @@ export function planMainsBanks<T extends NodeLike>(nodes: readonly T[]): MainsPl
   }
   for (const [ref, users] of driverUse) {
     if (users.length > 1) {
-      const driver = driverChannels.get(ref)
-      issues.push({
-        id: `mains:${ref}:coil-shared`, severity: 'blocking', nodeId: users[0], nodeIds: users,
-        title: `${driver?.title ?? ref} drives more than one contactor coil`,
-        message: 'One channel switches every coil it is wired to at once, and its rating is checked for one coil.',
-        fix: 'Give each contactor its own channel under Coil driven by.',
-        propertyKey: 'coilDriver',
-      })
+      issues.push(sharedCoilIssue(ref, driverChannels.get(ref)?.title ?? ref, users))
     }
   }
 
@@ -581,12 +644,7 @@ export function planMainsBanks<T extends NodeLike>(nodes: readonly T[]): MainsPl
     const names = list(bank.supplies.map((supply) => supply.name))
     const at = `at ${bank.mainsVac} V`
     if (driverUse.has(bank.ref)) {
-      issues.push({
-        id: `mains:${bank.ref}:double-use`, severity: 'blocking', nodeId: bank.switchNodeId, nodeIds: [...ids, ...(driverUse.get(bank.ref) ?? [])],
-        title: `${bank.title} both switches mains and drives a contactor coil`,
-        message: 'One relay channel cannot carry a supply bank\'s mains feed and a coil at the same time.',
-        fix: 'Give the contactor coil its own channel, or move the supplies to the contactor under Switched by.',
-      })
+      issues.push(doubleUseIssue(bank.ref, bank.title, bank.switchNodeId, [...ids, ...(driverUse.get(bank.ref) ?? [])]))
     }
     if (channel?.loadKind === 'dc') {
       issues.push({
@@ -796,11 +854,15 @@ export function planMainsBanks<T extends NodeLike>(nodes: readonly T[]): MainsPl
   }
   if (banks.length > 0) recommendations.push(MAINS_WIRING_STATEMENT)
 
+  // A conflict that spans boards replaces this board's own, partial view of it.
+  const spanning = nodes.flatMap((node) => remoteChannelConflicts(node))
+  const spanningIds = new Set(spanning.map((issue) => issue.id))
+
   return {
     banks,
     circuits,
     coils,
-    issues,
+    issues: [...issues.filter((issue) => !spanningIds.has(issue.id)), ...spanning],
     recommendations,
     assumptions: banks.length === 0 ? [] : [
       `Mains input current is the supply datasheet's figure at the nearest printed voltage, scaled to ${Math.round(MAINS_LOW_LINE * 100)}% of the declared mains at the same input power; inrush is scaled to ${Math.round(MAINS_HIGH_LINE * 100)}%. The datasheet figures are typical, not maximum.`,

@@ -433,16 +433,66 @@ def _is_kept_file(path: Path, keep: Path | None) -> bool:
         return False
 
 
-# The id each pattern file held when last saved or listed, to know whose file it
-# is when a lock later stops it being read.
-_pattern_ids: dict[Path, object] = {}
+# The id each pattern and project file held when a save or listing last read it,
+# kept across restarts: it says whose a file is when a lock later stops it being
+# read.
+_files_seen_lock = threading.Lock()
+
+
+def _files_seen_path() -> Path:
+    return _PROJECT_LEDGER.with_name(".files-seen.json")
+
+
+def _files_seen() -> dict:
+    try:
+        seen = json.loads(_files_seen_path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return seen if isinstance(seen, dict) else {}
+
+
+def _remember_files(folder: Path, found: dict[Path, object]) -> None:
+    """Note whose each file in `found` is, and forget `folder`'s files that are
+    gone."""
+    with _files_seen_lock:
+        seen = _files_seen()
+        updated = {key: entry for key, entry in seen.items()
+                   if Path(key).parent != folder or os.path.exists(key)}
+        for path, file_id in found.items():
+            try:
+                info = path.stat()
+            except OSError:
+                continue
+            updated[str(path)] = [file_id, info.st_mtime_ns, info.st_size]
+        if updated == seen:
+            return
+        try:
+            _files_seen_path().parent.mkdir(parents=True, exist_ok=True)
+            _write_json_atomically(_files_seen_path(), updated)
+        except Exception:
+            # Unwritable: a locked file then counts as never read.
+            pass
+
+
+def _locked_file_is(path: Path, wanted_id: str) -> bool | None:
+    """Whether a file that cannot be read is `wanted_id`'s, going by the last
+    read of it. None when that cannot be told: never read, or another's and
+    changed since."""
+    try:
+        file_id, mtime_ns, size = _files_seen()[str(path)]
+        if file_id == wanted_id:
+            return True
+        info = path.stat()
+    except (KeyError, TypeError, ValueError, OSError):
+        return None
+    return False if (info.st_mtime_ns, info.st_size) == (mtime_ns, size) else None
 
 
 def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> list[Path]:
     """Delete any existing file(s) holding this pattern id, so a save that
     renames (and thus changes the derived filename) doesn't leave a stale copy.
     Returns the files that could not be removed. When none of this pattern's
-    was removed, a locked file never yet read counts too: it may be this one."""
+    was removed, a locked file of unknown owner counts too: it may be this one."""
     failed: list[Path] = []
     unidentified: list[Path] = []
     removed = False
@@ -454,11 +504,12 @@ def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> list[Path
         except FileNotFoundError:
             continue
         except OSError:
-            if f not in _pattern_ids:
-                if not f.is_dir():
+            if not f.is_dir():
+                mine = _locked_file_is(f, pattern_id)
+                if mine:
+                    failed.append(f)
+                elif mine is None:
                     unidentified.append(f)
-            elif _pattern_ids[f] == pattern_id:
-                failed.append(f)
             continue
         except Exception:
             continue
@@ -517,7 +568,7 @@ def _remove_project_files_for_id(project_id: str) -> list[Path]:
     aside as `.bak` rather than deleted: listed, it would bring the project
     back, and this helper did not name it. Returns the files of this project
     that are still there. When none of this project's was removed, a locked
-    file never yet read counts too: it may be this one."""
+    file of unknown owner counts too: it may be this one."""
     failed: list[Path] = []
     unidentified: list[Path] = []
     removed = False
@@ -526,7 +577,11 @@ def _remove_project_files_for_id(project_id: str) -> list[Path]:
         header = _project_header(f) or _project_index.get(f)
         if header is None:
             if f.is_file():
-                unidentified.append(f)
+                mine = _locked_file_is(f, project_id)
+                if mine:
+                    failed.append(f)
+                elif mine is None:
+                    unidentified.append(f)
             continue
         if header.project_id != project_id:
             continue
@@ -852,13 +907,19 @@ def list_patterns():
             return _folder_unreadable(error)
         out = []
         unreadable = []
+        read: dict[Path, object] = {}
         for f in files:
             try:
                 data = json.loads(f.read_text(encoding="utf-8"))
-            except Exception:
-                # Skip an unreadable/hand-broken file rather than 500, but say so.
+            except OSError:
                 unreadable.append(_unreadable_entry(f, None))
                 continue
+            except Exception:
+                # Skip an unreadable/hand-broken file rather than 500, but say so.
+                read[f] = None
+                unreadable.append(_unreadable_entry(f, None))
+                continue
+            read[f] = data.get("id") if isinstance(data, dict) else None
             if isinstance(data, dict) and data.get("id") and data.get("name"):
                 try:
                     json.dumps(data, allow_nan=False)
@@ -866,8 +927,8 @@ def list_patterns():
                     # NaN or Infinity would fail the whole reply, not this file.
                     unreadable.append(_unreadable_entry(f, data.get("id")))
                     continue
-                _pattern_ids[f] = data.get("id")
                 out.append(data)
+        _remember_files(_patterns_dir(), read)
         out.sort(key=lambda p: _timestamp(p.get("createdAt")), reverse=True)
         return {"ok": True, "dir": str(_PATTERNS_DIR), "patterns": out, "unreadable": unreadable}
 
@@ -895,7 +956,7 @@ def save_pattern(pattern: dict = Body(...)):
             # Write first, then drop any stale copy under an older filename, so a
             # failed write never leaves the pattern with no file at all.
             _write_json_atomically(path, pattern)
-            _pattern_ids[path] = pid
+            _remember_files(path.parent, {path: pid})
             _remove_files_for_id(pid, keep=path)
         except Exception as e:
             return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
@@ -1066,6 +1127,7 @@ def list_projects():
             del _project_index[gone]
         unreadable: list[dict] = []
         entries: list[tuple[Path, _ProjectHeader, bytes]] = []
+        read: dict[Path, object] = {}
         for f in files:
             header = _project_index.get(f)
             known_id = header.project_id if header is not None else None
@@ -1081,12 +1143,14 @@ def list_projects():
             elif header.stat_key != key:
                 header = replace(header, stat_key=key)
             _project_index[f] = header
+            read[f] = header.project_id
             if header.listable and header.plain_json:
                 entries.append((f, header, raw))
             elif not header.is_object:
                 unreadable.append(_unreadable_entry(f, known_id))
             elif header.project_id:
                 unreadable.append(_unreadable_entry(f, header.project_id))
+        _remember_files(_projects_dir(), read)
         entries.sort(key=lambda entry: entry[1].sort_key, reverse=True)
         parts: list[bytes] = []
         for f, header, raw in entries:
@@ -1168,6 +1232,7 @@ def save_project(project: dict = Body(...)):
             _write_json_atomically(path, project)
             _remove_renamed_project_file(pid, keep=path)
             _record_project_written(pid, path)
+            _remember_files(path.parent, {path: pid})
         except Exception as e:
             return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
         return {"ok": True, "file": path.name}
@@ -1224,6 +1289,7 @@ def save_project_dialog(project: dict = Body(...)):
         if path.parent.resolve() == _projects_dir().resolve():
             with _project_file_lock:
                 _record_project_written(pid, path)
+                _remember_files(_projects_dir(), {path: pid})
     except Exception as e:
         return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
     return {"ok": True, "canceled": False, "project": saved_project, "path": str(path)}

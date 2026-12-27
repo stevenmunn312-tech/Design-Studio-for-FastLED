@@ -8,9 +8,10 @@ import { benchPwmStrips } from '../state/peripherals/pwmLedLoad'
 import { parseChannelRef } from '../state/peripherals/contactor'
 import { supplyFeedsRail } from './power/ledRail'
 import { ledLoads } from './power/powerCap'
-import { supplySwitchRef } from './power/mainsBanks'
+import { crossBoardChannelIssues, supplySwitchRef } from './power/mainsBanks'
 import {
-  emptySharedSupplyInfo, remoteCoilDriver, setRemoteCoilDriver, setSharedSupplyInfo, sharedSupplyInfo,
+  emptySharedSupplyInfo, remoteChannelConflicts, remoteCoilDriver, setRemoteChannelConflicts,
+  setRemoteCoilDriver, setSharedSupplyInfo, sharedSupplyInfo,
 } from './power/sharedSupply'
 import { CONTACTOR_NODE_TYPE } from '../state/peripherals/contactor'
 import { boardLinkSettings } from '../state/peripherals/boardLinkKey'
@@ -168,6 +169,8 @@ interface Membership {
   partitions: Map<string, BoardPartition>
   /** Built on first use: see `supplyViews`. */
   supplies?: Map<string, StudioNode[]>
+  /** Built on first use: see `withChannelConflicts`. */
+  channelIssues?: ReturnType<typeof crossBoardChannelIssues>
 }
 
 const slotKey = (nodeId: string, handle: string) => `${nodeId}\u0000${handle}`
@@ -669,6 +672,25 @@ function withRemoteCoilDriver(state: Membership, members: ReadonlySet<string>, n
   return copy
 }
 
+/**
+ * Board `id`'s Board node, carrying the relay channels wired to two things
+ * across boards that it is part of (planMainsBanks reports them). Any other
+ * Board is returned as it is.
+ */
+function withChannelConflicts(state: Membership, id: string, board: StudioNode): StudioNode {
+  state.channelIssues ??= crossBoardChannelIssues(
+    state.nodes,
+    (node) => boardIdOf(node, state.primaryId, new Set(state.byBoard.keys())),
+    (boardId) => `Board ${state.boards.findIndex((entry) => entry.id === boardId) + 1}`,
+  )
+  const issues = state.channelIssues.filter((entry) => entry.boardIds.includes(id)).map((entry) => entry.issue)
+  // A fresh copy also drops what an earlier partition recorded.
+  if (issues.length === 0) return remoteChannelConflicts(board).length ? { ...board } : board
+  const copy = { ...board }
+  setRemoteChannelConflicts(copy, issues)
+  return copy
+}
+
 /** A synthetic link node: never on the canvas, never saved. */
 function linkNode(type: string, id: string, slot: BoardLinkSlot, label: string): StudioNode {
   const port = { id: BOARD_LINK_PORT_ID, label: 'Value', dataType: slot.dataType }
@@ -734,7 +756,10 @@ export function boardPartition(
   // from a board since removed is replaced so they do not linger.
   const copies = boards.length > 1 ? supplyCopies(state, id) : new Map<string, StudioNode>()
   const partNodes = state.nodes.filter((node) => members.has(node.id)).map((node) => {
-    if (linkId && node.id === id) return { ...node, data: { ...node.data, properties: { ...node.data.properties, linkId } } }
+    if (node.id === id) {
+      return withChannelConflicts(state, id,
+        linkId ? { ...node, data: { ...node.data, properties: { ...node.data.properties, linkId } } } : node)
+    }
     if (boards.length === 1 && sharedSupplyInfo(node)) return { ...node }
     return copies.get(node.id) ?? withRemoteCoilDriver(state, members, node)
   })

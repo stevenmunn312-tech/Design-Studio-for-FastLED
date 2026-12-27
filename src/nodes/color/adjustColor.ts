@@ -7,6 +7,7 @@
  * RGB → HSV, Math, HSV → RGB chain that dimming or hue-rotating one colour
  * used to take.
  */
+import { isCppNumber, nanZeroCpp } from '../shared/finiteCpp'
 import { type RGB, hsv } from '../../state/palettes/ledColor'
 
 /** The colour the node adjusts while nothing is wired into Color: #ff3080. */
@@ -43,6 +44,6 @@ export function adjustColorCpp(id: string, out: string, source: string, hueShift
   const c = `_adj_${id}`
   return [
     `  CRGB ${c} = ${source};`,
-    `  CRGB ${out} = _hsv(_rgbHue(${c}) + (${hueShift}), constrain(_rgbSat(${c}) * (${saturation}), 0.0f, 1.0f), constrain(_rgbVal(${c}) * (${brightness}), 0.0f, 1.0f));`,
+    `  CRGB ${out} = _hsv(_rgbHue(${c}) + (${nanZeroCpp(hueShift)}), ${isCppNumber(saturation) ? 'constrain' : 'fminf(fmaxf'}(_rgbSat(${c}) * (${saturation}), 0.0f${isCppNumber(saturation) ? ', 1.0f' : '), 1.0f'}), ${isCppNumber(brightness) ? 'constrain' : 'fminf(fmaxf'}(_rgbVal(${c}) * (${brightness}), 0.0f${isCppNumber(brightness) ? ', 1.0f' : '), 1.0f'}));`,
   ]
 }

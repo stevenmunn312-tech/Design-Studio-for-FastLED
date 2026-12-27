@@ -4,6 +4,7 @@
  * non-default types. Each block fills `of` with a 0-1 field held at both
  * ends; keep the cases in step with `evalNoiseFieldVariant`.
  */
+import { nanZeroCpp } from '../shared/finiteCpp'
 import { floatLit } from '../../codegen/cppLiterals'
 import { seedOffset } from '../../state/evaluator/random'
 import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
@@ -87,7 +88,7 @@ export function emitNoiseVariantCpp(noiseType: NoiseType, c: NoiseVariantCppCont
       ln(`    float _spd=${speed},_sc=${scale};`)
       const tp = phase()
       ln(`    float _z=${tp}*0.15f;`)
-      ln(`    int _octv=(int)constrain(${f('octaves', 'octaves', 4)},1.0f,6.0f);`)
+      ln(`    int _octv=(int)constrain(${nanZeroCpp(f('octaves', 'octaves', 4))},1.0f,6.0f);`)
       simplexPixels([
         `float _v=0.0f,_amp=0.5f,_norm=0.0f,_fr=_sc;`,
         `for(int _o=0;_o<_octv;_o++){ _v+=_amp*_snoise2(_x*_fr+_z,_y*_fr-_z*0.5f); _norm+=_amp; _amp*=0.5f; _fr*=2.0f; }`,
@@ -100,7 +101,7 @@ export function emitNoiseVariantCpp(noiseType: NoiseType, c: NoiseVariantCppCont
       // The seed offsets the phase after the clock, as the preview adds it.
       const ph = speedPhaseCpp(ln, phaseTag(id), '_spd')
       // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
-      const octaves = `(int)constrain(${f('octaves', 'octaves', 4)},1.0f,6.0f)`
+      const octaves = `(int)constrain(${nanZeroCpp(f('octaves', 'octaves', 4))},1.0f,6.0f)`
       for (const line of noiseFieldFrameCpp('_sc', seed ? `${ph}+${floatLit(seedOffset(seed, 0), 6)}` : ph, octaves)) ln(`    ${line}`)
       ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
       for (const line of NOISE_FIELD_PIXEL_CPP) ln(`      ${line}`)

@@ -32,7 +32,9 @@ export const CODE_EMITTERS: NodeEmitters = {
     // Formula Pattern has no field input; the name reads 0, as in the preview.
     ln(`      float fieldIn=0.0f; (void)fieldIn;`)
     ln(`      float _v=${formula};`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(fmod(fmod(_v,1)+1,1)*255), 255, ${paletteBlendCpp('position')});}}`)
+    // The formula itself can be NaN or infinite: black, as in the preview,
+    // and never a byte cast.
+    ln(`      ${ob}[_y*WIDTH+_x]=isfinite(_v)?ColorFromPalette(${pal},(uint8_t)(fmod(fmod(_v,1)+1,1)*255), 255, ${paletteBlendCpp('position')}):CRGB(0,0,0);}}`)
   },
   Code({ node, p, ln, f, ownBuf, srcBuf, globalLines, needsT }) {
     // Paste-through: the user's FastLED loop body writes into leds[], aliased

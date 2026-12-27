@@ -2,7 +2,7 @@ import { useUiStore } from '../../state/uiStore'
 import { denormalizeAudioFlowParam } from '../../state/audio/audioFlowRange'
 import { type Frame, type Palette, samplePalette, type RGB } from '../../state/palettes/ledColor'
 import { evalAnimartrix, disposeAnimartrixState } from '../../animartrix/preview'
-import type { NodeEvaluators } from '../../state/evaluator/types'
+import type { NodeEvaluator, NodeEvaluators } from '../../state/evaluator/types'
 import {
   DEFAULT_W,
   DEFAULT_H,
@@ -129,8 +129,9 @@ function advanceDrift(key: string, t: number, rateA: number, rateB = 0): DriftPh
   const state = driftPhase.get(key) ?? { a: 0, b: 0, lastT: t }
   if (t < state.lastT) { state.a = 0; state.b = 0 }
   const dt = Math.min(0.25, Math.max(0, t - state.lastT))
-  state.a += dt * rateA
-  state.b += dt * rateB
+  // As `speedPhase`: a non-finite rate counts as 0 rather than sticking.
+  state.a += dt * (Number.isFinite(rateA) ? rateA : 0)
+  state.b += dt * (Number.isFinite(rateB) ? rateB : 0)
   state.lastT = t
   driftPhase.set(key, state)
   return state
@@ -1161,7 +1162,7 @@ function evalColorTrails(
 // sketch's own 8.8 coordinates (audioFlowNoiseCoord), so the texture and the
 // palette it covers match the device, where the preview used to sample simplex.
 /** A noise coordinate in FastLED's 8.8 fixed point, as the sketch's
- *  `(uint16_t)(uint32_t)(v*256)` takes it: wrapping, never undefined. */
+ *  `(uint16_t)(int32_t)(v*256)` takes it: wrapping, never undefined. */
 export function audioFlowNoiseCoord(value: number): number {
   return (Math.trunc(value * 256) >>> 0) & 0xffff
 }
@@ -1184,7 +1185,7 @@ function evalAudioFlow(key: string, bass: number, mids: number, treble: number, 
     })
 }
 
-export const AUDIO_REACTIVE_EVALUATORS: NodeEvaluators = {
+const EVALUATORS: NodeEvaluators = {
   // Keep in lockstep with the `LevelMeter` emitter: fill, origin distance
   // and the peak marker's hold-then-fall (src/nodes/audioReactive/levelMeter.ts).
   LevelMeter({ num, pal, elapsedT, W, H, stateKey }, id, props) {
@@ -1587,3 +1588,9 @@ export const AUDIO_REACTIVE_EVALUATORS: NodeEvaluators = {
     }, t, W, H) }
   },
 }
+
+/** A NaN wired into an audio pattern counts as 0, as in the sketch. */
+export const AUDIO_REACTIVE_EVALUATORS: NodeEvaluators = Object.fromEntries(
+  Object.entries(EVALUATORS).map(([type, evaluate]): [string, NodeEvaluator] => [type, (ctx, ...rest) =>
+    evaluate({ ...ctx, num: (...args) => ctx.num(...args) || 0 }, ...rest)]),
+)

@@ -22,7 +22,7 @@ export function mainsDiagnostics(nodes: readonly StudioNode[]): GraphDiagnostic[
       fix: issue.fix,
       // The node holding the fix first, so locating the card opens its inspector.
       nodeIds: [issue.nodeId, ...issue.nodeIds.filter((id) => id !== issue.nodeId)],
-      nodeLabel: String(node?.data.label ?? node?.data.nodeType ?? ''),
+      nodeLabel: issue.nodeLabel ?? String(node?.data.label ?? node?.data.nodeType ?? ''),
       ...(issue.propertyKey ? { propertyKey: issue.propertyKey } : {}),
     }
   })

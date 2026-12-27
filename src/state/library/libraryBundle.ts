@@ -10,6 +10,7 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string'
 import { reachableGroupRegistry, useGraphStore } from '../graphStore'
 import type { GraphContent, StudioNode } from '../graphStore'
+import { withPanicRestored } from '../panicValues'
 import type { GroupRegistry } from '../graphEvaluator'
 import {
   patternFingerprint,
@@ -235,7 +236,7 @@ function readSharedCollection(value: unknown): SharedCollection | null {
  *  machine-local flags left behind. */
 export function bundledPatternFromLibrary(
   pattern: SavedPattern,
-  graphData: Record<string, GraphContent> = useGraphStore.getState().graphData,
+  graphData: Record<string, GraphContent> = withPanicRestored(useGraphStore.getState()).graphData,
 ): BundledPattern {
   const registry: Record<string, GraphContent> = { ...graphData, ...(pattern.groups ?? {}) }
   const groups = reachableGroupRegistry(pattern.subgraph.nodes, registry)
@@ -287,7 +288,7 @@ function derivedPorts(content: GraphContent): { inputs: PatternPort[]; outputs: 
  *  own GroupInput/GroupOutput nodes. */
 export function sharedCollectionFromNode(
   node: StudioNode,
-  state: Pick<ReturnType<typeof useGraphStore.getState>, 'graphs' | 'graphData'> = useGraphStore.getState(),
+  state: Pick<ReturnType<typeof useGraphStore.getState>, 'graphs' | 'graphData'> = withPanicRestored(useGraphStore.getState()),
   library: SavedPattern[] = usePatternLibrary.getState().patterns,
 ): SharedCollection | null {
   if (node.data?.nodeType !== 'PatternCollection') return null

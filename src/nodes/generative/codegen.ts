@@ -1,3 +1,4 @@
+import { finiteClampCpp, nanZeroCpp, finiteOrCpp, isCppNumber } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { juggleDotCount, JUGGLE_COUNT } from './juggle'
 import { CONFETTI_SPAWN, PRIDE_SAT, SCANNER_PALETTE_FLOOR, SPIRAL_ARMS, rainbowAxis } from './limits'
@@ -105,7 +106,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
   Rainbow({ id, p, ln, f, ownBuf, needsT }) {
     needsT.v = true
     const ob = ownBuf()
-    const deltaHue = `(uint8_t)constrain(${f('deltaHue', 'deltaHue', 6)},0.0f,255.0f)`
+    const deltaHue = `(uint8_t)${finiteClampCpp(f('deltaHue', 'deltaHue', 6), '0.0f', '255.0f', ',')}`
     const rate = rateCpp(f('speed', 'speed', 0.3), SPEED_MAX.Rainbow)
     const axis = rainbowAxis(p.axis)
     ln(`  { float _spd=${rate};`)
@@ -162,7 +163,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     needsT.v = true
     const ob = ownBuf()
     const speed = rateCpp(f('speed', 'speed', 0.5), SPEED_MAX.TwinkleFox)
-    const density = `constrain((${f('density', 'density', 0.5)}),0.0f,1.0f)`
+    const density = `constrain((${nanZeroCpp(f('density', 'density', 0.5))}),0.0f,1.0f)`
     const seed = seedProp(p)
     const pal = paletteExpr(node.id, 'paletteIn', p)
     ln(`  { float _spd=${speed}; int _i=0;`)
@@ -208,7 +209,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     const reverse = String(p.direction ?? 'forward') === 'reverse'
     const pal = paletteExpr(node.id, 'paletteIn', p)
     ln(`  { // Theater Chase`)
-    ln(`    float _spd=${speed}; int _sp=(int)constrain(roundf(${f('spacing', 'spacing', CHASE_SPACING.default)}),${CHASE_SPACING.min}.0f,${CHASE_SPACING.max}.0f);`)
+    ln(`    float _spd=${speed}; int _sp=(int)constrain(roundf(${nanZeroCpp(f('spacing', 'spacing', CHASE_SPACING.default))}),${CHASE_SPACING.min}.0f,${CHASE_SPACING.max}.0f);`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_spd')
     ln(`    int _st=(int)floorf(${ph}); float _span=${horizontal ? 'WIDTH' : 'HEIGHT'};`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
@@ -241,11 +242,14 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     const pal = paletteExpr(node.id, 'paletteIn', p)
     const curve = breatheCurve(p.curve)
     ln(`  { // Breathe`)
-    ln(`    float _rate=constrain(${f('bpm', 'bpm', BREATHE_BPM.default)},${BREATHE_BPM.min}.0f,${BREATHE_BPM.max}.0f)/60.0f;`)
+    const bpm = f('bpm', 'bpm', BREATHE_BPM.default)
+    const rate = `constrain(${bpm},${BREATHE_BPM.min}.0f,${BREATHE_BPM.max}.0f)/60.0f`
+    // NaN stops the breath, as the preview's integrated phase does.
+    ln(`    float _rate=${isCppNumber(bpm) ? rate : `isnan(${bpm}) ? 0.0f : ${rate}`};`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_rate')
     ln(`    float _p=fmodf(${ph},1.0f); if(_p<0.0f)_p+=1.0f;`)
     ln(`    float _env=${breatheEnvelopeCpp(curve, '_p')};`)
-    ln(`    float _min=constrain(${f('minLevel', 'minLevel', 0.05)},0.0f,1.0f),_lv=_min+(1.0f-_min)*_env;`)
+    ln(`    float _min=${finiteClampCpp(f('minLevel', 'minLevel', 0.05), '0.0f', '1.0f', ',')},_lv=_min+(1.0f-_min)*_env;`)
     ln(`    CRGB _c=ColorFromPalette(${pal},(uint8_t)(_env*255.0f),255,LINEARBLEND_NOWRAP); _c.r=(uint8_t)(_c.r*_lv); _c.g=(uint8_t)(_c.g*_lv); _c.b=(uint8_t)(_c.b*_lv);`)
     ln(`    fill_solid(${ob},NUM_LEDS,_c); }`)
   },
@@ -253,7 +257,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     needsT.v = true
     const ob = ownBuf({ persists: true })
     const speed = rateCpp(f('speed', 'speed', 0.45), SPEED_MAX.Confetti)
-    const density = `constrain((${f('density', 'density', 0.45)}),0.0f,1.0f)`
+    const density = `constrain((${nanZeroCpp(f('density', 'density', 0.25))}),0.0f,1.0f)`
     const seed = seedProp(p)
     const rnd8 = seed ? `_rnd8_${id}()` : 'random8()'
     const rnd16 = seed ? `(((uint16_t)_rnd8_${id}()<<8)|_rnd8_${id}())` : 'random16()'
@@ -265,10 +269,12 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     trailFadeCpp(ln, phaseTag(id), '_tr', ob)
     // Density alone sets the spawn count (CONFETTI_SPAWN a frame per unit, by
     // the square root of the LEDs); `_spd`, the denormalised colour drift,
-    // turns the hue 0.08 a phase unit, which is 20.4 palette steps.
+    // turns the hue 0.08 a phase unit, which is 20.48 of the palette's 256
+    // steps. Reduced through a wide integer: casting a float past 255 straight
+    // to a byte is undefined, and boards differ in what they do with it.
     ln(`    int _spawns=(int)roundf(_den * ${floatLit(CONFETTI_SPAWN)} * sqrtf((float)NUM_LEDS));`)
     ln(`    if(_spawns<1 && _den > 0.08f) _spawns=1;`)
-    ln(`    uint8_t _drift=(uint8_t)(${ph} * 20.4f);`)
+    ln(`    uint8_t _drift=(uint8_t)(uint32_t)(${ph} * 20.48f);`)
     ln(`    for(int _s=0; _s<_spawns; _s++){`)
     ln(`      int _i=${rnd16}%NUM_LEDS;`)
     ln(`      ${ob}[_i] += ColorFromPalette(${pal}, ${rnd8} + _drift, 255, ${paletteBlendCpp('position')});`)
@@ -352,7 +358,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     // blobSpan: the shorter side, or the length of a string.
     ln(`    float _spd=${speed}, _r=${scale}*(min(WIDTH,HEIGHT)>${STRING_MAX_ROWS}?min(WIDTH,HEIGHT):max(WIDTH,HEIGHT)), _r2=_r*_r;`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_spd')
-    ln(`    int _count=max(1,min(6,(int)floorf(${f('count', 'count', 3)}))); float _bx[6], _by[6];`)
+    ln(`    int _count=max(1,min(6,(int)floorf(${nanZeroCpp(f('count', 'count', 3))}))); float _bx[6], _by[6];`)
     ln(`    for(int _i=0;_i<_count;_i++){ _bx[_i]=WIDTH*(0.5f+0.4f*sin(${ph}*(0.7f+_i*0.13f)+_i*1.7f)); _by[_i]=HEIGHT*(0.5f+0.4f*cos(${ph}*(0.6f+_i*0.17f)+_i*2.3f)); }`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){ float _f=0;`)
     ln(`      for(int _i=0;_i<_count;_i++){ float _dx=_x-_bx[_i],_dy=_y-_by[_i]; _f+=_r2/(_dx*_dx+_dy*_dy+1.0f); }`)
@@ -378,7 +384,7 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     ln(`  { // Candle`)
     ln(`    ${CLASSIC_HASH_CPP}`)
     ln(`    ${CLASSIC_VALUE_NOISE_CPP}`)
-    ln(`    float _fl=constrain(${f('flicker', 'flicker', 0.6)},0.0f,1.0f),_wm=constrain(${f('warmth', 'warmth', 0.5)},0.0f,1.0f);`)
+    ln(`    float _fl=${finiteClampCpp(f('flicker', 'flicker', 0.6), '0.0f', '1.0f', ',')},_wm=${finiteClampCpp(f('warmth', 'warmth', 0.5), '0.0f', '1.0f', ',')};`)
     ln(`    auto _cd=[&](uint32_t salt)->CRGB{ float _n=0.6f*_vn(t*7.0f,salt)+0.4f*_vn(t*17.0f+31.0f,salt+101U); float _v=1.0f-_fl*(1.0f-_n);`)
     ln(`      float _mx=constrain(_wm+(_n-0.5f)*0.3f*_fl,0.0f,1.0f); return CRGB((uint8_t)(255.0f*_v),(uint8_t)((60.0f+100.0f*_mx)*_v),(uint8_t)(20.0f*_mx*_v)); };`)
     if (perPixel) {
@@ -398,7 +404,7 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     ln(`    bool _tr=(${boolExpr(node.id, 'trigger')});`)
     // `t` moving backward (the clock's wrap) restarts the schedule, as stepLightning does.
     ln(`    if(t<${A}ls-0.001f){ ${A}nx=-1.0f; ${A}st=-1000000000.0f; ${A}id=0; ${A}pv=_tr; } ${A}ls=t;`)
-    ln(`    float _iv=60.0f/fmaxf(0.1f,${f('rate', 'rate', 6)});`)
+    ln(`    float _iv=60.0f/fmaxf(0.1f,${finiteOrCpp(f('rate', 'rate', 6), '6.0f')});`)
     ln(`    if(${A}nx<0) ${A}nx=t+_iv;`)
     ln(`    if((_tr&&!${A}pv)||t>=${A}nx){ ${A}id++; ${A}st=t; ${A}nx=t+_iv*(0.5f+_h(${A}id*17U+5U)); }`)
     ln(`    ${A}pv=_tr;`)
@@ -406,7 +412,7 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     ln(`    if(_dt>=0){ int _fl=2+(int)floorf(_h(${A}id*31U+1U)*4.0f); float _s0=0.0f,_le=0.0f;`)
     ln(`      for(int _i=0;_i<_fl;_i++){ if(_dt>=_s0&&_dt<_s0+${lit(LIGHTNING_FLASH_LEN)}) _lvl=1.0f-0.55f*((float)_i/_fl); _le=_s0+${lit(LIGHTNING_FLASH_LEN)}; _s0=_le+0.04f+_h(${A}id*31U+2U+_i)*0.16f; }`)
     ln(`      if(_lvl<=0.0f&&_dt>=_le) _lvl=${lit(LIGHTNING_AFTERGLOW)}*expf(-(_dt-_le)/${lit(LIGHTNING_AFTERGLOW_TAU)}); }`)
-    ln(`    float _v=constrain(${f('intensity', 'intensity', 1)},0.0f,1.0f)*_lvl; CRGB _c=${hexCrgb(p.color, 0xcfe0ff)};`)
+    ln(`    float _v=${finiteClampCpp(f('intensity', 'intensity', 1), '0.0f', '1.0f', ',')}*_lvl; CRGB _c=${hexCrgb(p.color, 0xcfe0ff)};`)
     ln(`    _c.r=(uint8_t)(_c.r*_v); _c.g=(uint8_t)(_c.g*_v); _c.b=(uint8_t)(_c.b*_v); fill_solid(${ob},NUM_LEDS,_c); }`)
   },
   Sunrise({ node, id, p, ln, f, ownBuf, incoming, boolExpr, needsT }) {
@@ -454,7 +460,7 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     ln(`    static float ${A}h[${lanes}], ${A}s[${lanes}], ${A}l[${lanes}]; static bool ${A}init=false;`)
     ln(`    if(!${A}init){ for(int _l=0;_l<${lanes};_l++){ ${A}h[_l]=${along}+1000.0f; ${A}s[_l]=0.0f; ${A}l[_l]=1.0f; } ${A}init=true; }`)
     ln(`    auto _rnd=[]()->float{ return random16()/65535.0f; };`)
-    ln(`    float _dn=constrain(${f('density', 'density', 0.5)},0.0f,1.0f),_fk=constrain(${f('flicker', 'flicker', 0.3)},0.0f,1.0f),_tl=fmaxf(2.0f,${f('tailLength', 'tailLength', 8)});`)
+    ln(`    float _dn=constrain(${nanZeroCpp(f('density', 'density', 0.5))},0.0f,1.0f),_fk=constrain(${nanZeroCpp(f('flicker', 'flicker', 0.3))},0.0f,1.0f),_tl=fmaxf(2.0f,${f('tailLength', 'tailLength', 8)});`)
     ln(`    float _sp=fmaxf(0.0f,${rateCpp(f('speed', 'speed', 0.5), SPEED_MAX.DigitalRain)});`)
     const pf = passFramesCpp(ln, phaseTag(id))
     ln(`    for(int _l=0;_l<${lanes};_l++){`)
@@ -472,7 +478,9 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     const ob = ownBuf()
     ln(`  { // TV Simulator`)
     ln(`    ${CLASSIC_HASH_CPP}`)
-    ln(`    float _cr=fmaxf(0.05f,${f('cutRate', 'cutRate', 0.5)}),_br=constrain(${f('brightness', 'brightness', 0.8)},0.0f,1.0f);`)
+    const cut = f('cutRate', 'cutRate', 0.5)
+    const cutRate = isCppNumber(cut) ? `fmaxf(0.05f,${cut})` : `(isfinite(${cut}) ? fmaxf(0.05f,${cut}) : 0.0f)`
+    ln(`    float _cr=${cutRate},_br=constrain(${nanZeroCpp(f('brightness', 'brightness', 0.8))},0.0f,1.0f);`)
     const ph = speedPhaseCpp(ln, phaseTag(id), '_cr')
     ln(`    uint32_t _sl=(uint32_t)floorf(${ph});`)
     ln(`    int _co=1+(int)floorf(_h(_sl*131U+1U)*3.0f),_ro=1+(int)floorf(_h(_sl*131U+2U)*2.0f);`)

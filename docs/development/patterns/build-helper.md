@@ -20,6 +20,12 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   executing inside `next()` is never reclaimed, however quiet. Only a run suspended at a `yield` with
   its stream unread for `_FBUILD_LOCK_STALE_S`, or a finished one, is abandoned; reclaiming cancels it
   and stops its process. Library downloads `touch()` the lock per chunk.
+- **A browser that leaves stops nothing mid-write.** `_BuildStreamingResponse` (`firmware.py`)
+  reads the rest of an abandoned build or flash stream on a thread, marked with
+  `toolchain._build_was_abandoned`: the running compile or flash finishes (a killed compile can
+  corrupt the cache, a killed flash the app), no further tool starts, a queued build leaves the
+  queue, and the lock and counters are released. Cancel still stops it. An SD transfer is closed
+  at once.
 - **Cancel covers the SD transfer and the whole process tree.** `_serial_send` is a build run of its
   own with an `on_cancel` that interrupts the serial read and write. Outside Windows each tool leads
   its own process group and Cancel signals the group; an atexit hook stops tools still running when
@@ -206,6 +212,10 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   project whose file holds someone else's save; `saveBase` then ignores `sentByThisTab`, or the next
   autosave would name the refused one and get through. The Projects window's refresh keeps the open
   project's own list entry when the file is newer, because the canvas still shows the older graph.
+- **A delete never reports success while the item's file may remain.** A locked file cannot say
+  whose it is, so `_remember_files` records each read file's id, size and mtime in
+  `.files-seen.json` beside the trust ledger. Only a file never read, or changed since it was read
+  as another's, can fail the delete of an id that has no file.
 - **A vendored library is judged by version, not by presence.** Every fbuild `_ensure_*` check compares
   the copy with its pin (`_vendored_library_matches_pin`, or the library's own `*_matches_pin`), so
   moving a pin replaces the copy. ESP32-audioI2S states the wrong version of itself and relies on

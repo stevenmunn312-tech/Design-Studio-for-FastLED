@@ -1,3 +1,4 @@
+import { scale8Video } from '../../nodes/shared/lib8tion'
 import { type Frame, type RGB, type Palette, samplePaletteClamped } from '../palettes/ledColor'
 import { allocFrame, instanceState } from './memory'
 import type { Field } from './types'
@@ -173,10 +174,12 @@ export function splatDisc(frame: Frame, x: number, y: number, radius: number, co
 }
 
 export function heatColor(temperature: number): RGB {
-  const t192 = Math.floor(temperature * 191 / 255)
+  // FastLED's HeatColor byte for byte: the sketch truncates the heat to a byte,
+  // scales it with scale8_video and picks the ramp's third by its top bits.
+  const t192 = scale8Video(Math.floor(temperature) || 0, 191)
   const ramp = (t192 & 0x3F) << 2
-  if (t192 > 0x80) return { r: 255, g: 255, b: ramp }
-  if (t192 > 0x40) return { r: 255, g: ramp, b: 0 }
+  if (t192 & 0x80) return { r: 255, g: 255, b: ramp }
+  if (t192 & 0x40) return { r: 255, g: ramp, b: 0 }
   return { r: ramp, g: 0, b: 0 }
 }
 

@@ -29,6 +29,8 @@ const speedClocks = instanceState('speedClock', new Map<string, Map<string, Spee
 
 /** `∫ rate dt` for one node term, continuous across rate changes. */
 export function speedPhase(key: string, t: number, rate: number, term = ''): number {
+  // One NaN or infinity would stay in the phase for good.
+  if (!Number.isFinite(rate)) rate = 0
   let terms = speedClocks.get(key)
   if (!terms) speedClocks.set(key, (terms = new Map()))
   const entry = terms.get(term)
@@ -49,7 +51,8 @@ export function speedPhase(key: string, t: number, rate: number, term = ''): num
  */
 export function speedPhaseFloat(key: string, t: number, rate: number, term = ''): number {
   const f = Math.fround
-  const now = f(t), r = f(rate)
+  // A non-finite rate counts as 0, as in `speedPhase`.
+  const now = f(t), r = Number.isFinite(f(rate)) ? f(rate) : 0
   let terms = speedClocks.get(key)
   if (!terms) speedClocks.set(key, (terms = new Map()))
   const entry = terms.get(term)

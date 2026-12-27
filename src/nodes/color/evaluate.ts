@@ -72,9 +72,10 @@ export const COLOR_EVALUATORS: NodeEvaluators = {
     return { color: hexToRgb(String(props.color ?? '#ff3080')) }
   },
   HSVToRGB({ num }, id, props) {
-    const h = num(id, 'h', props, 'h', 0)
-    const s = num(id, 's', props, 's', 1)
-    const v = num(id, 'v', props, 'v', 1)
+    // NaN is 0, as in the sketch.
+    const h = num(id, 'h', props, 'h', 0) || 0
+    const s = num(id, 's', props, 's', 1) || 0
+    const v = num(id, 'v', props, 'v', 1) || 0
     return { color: hsv(hueUnits(props.hueUnits) === 'bytes' ? h / 255 * 360 : h, s, v) }
   },
   // The inverse of HSVToRGB — shares HueShift/Saturation's inline extraction.
@@ -117,7 +118,8 @@ export const COLOR_EVALUATORS: NodeEvaluators = {
   GradientSampler({ input, num }, id, props) {
     // Clamped in every mode, as the firmware's `constrain` is: unclamped, a
     // bipolar wave on T extrapolated here and wrapped the colour on the board.
-    const tt = Math.max(0, Math.min(1, num(id, 't', props, 't', 0)))
+    // NaN is 0 (colour A), as the sketch's clamp lands it.
+    const tt = Math.max(0, Math.min(1, num(id, 't', props, 't', 0) || 0))
     const channel = (key: string, fallback: number) => byte(Number(props[key] ?? fallback) / 255)
     const cA = (input(id, 'colorA', null) as RGB | null) ?? { r: channel('rA', 0), g: channel('gA', 200), b: channel('bA', 255) }
     const cB = (input(id, 'colorB', null) as RGB | null) ?? { r: channel('rB', 255), g: channel('gB', 0), b: channel('bB', 255) }

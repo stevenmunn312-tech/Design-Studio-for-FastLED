@@ -1,11 +1,12 @@
+import { finiteClampCpp, finiteOrCpp, isCppNumber, nanZeroCpp } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { audioFlowExpr } from '../../state/audio/audioFlowRange'
 import { animartrixCppLines } from '../../animartrix/codegen'
-import type { EmitContext, NodeEmitters } from '../../codegen/emitContext'
+import type { EmitContext, NodeEmitter, NodeEmitters } from '../../codegen/emitContext'
 import { spectrumThirdBounds } from '../../state/evaluator/signals'
 import { cppComment, floatLit, seedProp } from '../../codegen/cppLiterals'
 import { driftPhasesCpp, phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
-import { audioSpeedRateCpp } from './audioSpeed'
+import { AUDIO_SPEED_NODE_TYPES, audioSpeedRateCpp } from './audioSpeed'
 import { DRIFT_RATES, driftRateCpp } from './driftRates'
 import {
   auroraFrameCpp, auroraPixelCpp, auroraRowCpp, cascadeFrameCpp, cascadePixelCpp, prismFrameCpp, prismPixelCpp,
@@ -99,14 +100,15 @@ function threeBandCpp({ node, id, p, ln, f, ownBuf, incoming, paletteExpr, needs
   ln(`        float _pulse = 0.72f + 0.28f * sinf(_vertical * 6.2f - ${phPulse});`)
   ln(`        float _v = min(1.0f, max(0.0f, (0.28f + _vertical * 0.72f) * _pulse));`)
   ln(`        float _pt = _nx + _paletteScroll + _vertical * (0.12f + _m * 0.12f) + _spec * 0.08f;`)
-  ln(`        CRGB _px = ColorFromPalette(${pal}, (uint8_t)(_pt * 255), 255, ${paletteBlendCpp('position')});`)
+  ln(`        CRGB _px = ColorFromPalette(${pal}, (uint8_t)((_pt - floorf(_pt)) * 255), 255, ${paletteBlendCpp('position')});`)
   ln(`        _px.nscale8((uint8_t)(_v * 255));`)
   ln(`        ${ob}[_y * WIDTH + _x] = _px;`)
   if (mirror) ln(`        ${ob}[_y * WIDTH + (WIDTH - 1 - _x)] = _px;`)
   ln(`      }`)
   ln(`      if (_barH > 0) {`)
   ln(`        int _peakY = max(0, HEIGHT - _barH);`)
-  ln(`        CRGB _peak = ColorFromPalette(${pal}, (uint8_t)((_nx + _paletteScroll + _spec * 0.08f) * 255), 255, ${paletteBlendCpp('position')});`)
+  ln(`        float _pkt = _nx + _paletteScroll + _spec * 0.08f;`)
+  ln(`        CRGB _peak = ColorFromPalette(${pal}, (uint8_t)((_pkt - floorf(_pkt)) * 255), 255, ${paletteBlendCpp('position')});`)
   ln(`        _peak.nscale8((uint8_t)(min(1.0f, 0.6f + _t * 0.35f + _strength * 0.2f) * 255));`)
   ln(`        ${ob}[_peakY * WIDTH + _x] = _peak;`)
   if (mirror) ln(`        ${ob}[_peakY * WIDTH + (WIDTH - 1 - _x)] = _peak;`)
@@ -115,7 +117,7 @@ function threeBandCpp({ node, id, p, ln, f, ownBuf, incoming, paletteExpr, needs
   ln(`  }`)
 }
 
-export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
+const EMITTERS: NodeEmitters = {
   // Keep in lockstep with the `LevelMeter` evaluator: fill, origin distance
   // and the peak marker's hold-then-fall (levelMeter.ts), on the wall clock.
   LevelMeter({ node, id, p, ln, f, ownBuf, paletteExpr }) {
@@ -238,7 +240,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     const ob = ownBuf()
     const pal = paletteExpr(node.id, 'paletteIn', p)
     const bass = bands.f('bass', 'bass', 0.5)
-    ln(`  { float _lv = constrain(${bass}, 0.0f, 1.0f); float _v = sqrtf(_lv);`)
+    ln(`  { float _lv = ${finiteClampCpp(bass)}; float _v = sqrtf(_lv);`)
     ln(`    CRGB _c = ColorFromPalette(${pal}, (uint8_t)(_lv * 255), 255, ${paletteBlendCpp('amount')}); _c.nscale8((uint8_t)(_v * 255));`)
     ln(`    fill_solid(${ob}, NUM_LEDS, _c); }`)
   },
@@ -332,8 +334,9 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    fadeToBlackBy(${ob}, NUM_LEDS, ${trebleSparksFadeByCpp('constrain(_t, 0.0f, 1.0f)')});`)
     ln(`    int _spawns = (int)(NUM_LEDS * constrain(_d, 0.0f, 1.0f) * (0.03f + constrain(_t, 0.0f, 1.0f) * 0.12f));`)
     ln(`    if (_spawns < 1 && _d * _t > 0.05f) _spawns = 1;`)
-    ln(`    uint8_t _spawnChance = (uint8_t)(51 + constrain(_t, 0.0f, 1.0f) * 204);`)
-    ln(`    for (int _s = 0; _s < _spawns; _s++) if (random8() <= _spawnChance) {`)
+    // Out of 256, so a full chance always fires, as `Math.random() > 1` never does.
+    ln(`    int _spawnChance = (int)((0.2f + constrain(_t, 0.0f, 1.0f) * 0.8f) * 256.0f);`)
+    ln(`    for (int _s = 0; _s < _spawns; _s++) if (random8() < _spawnChance) {`)
     ln(`      int _x = random16(WIDTH), _y = random16(HEIGHT), _i = _y * WIDTH + _x;`)
     ln(`      CRGB _spark = blend(ColorFromPalette(${pal}, random8(), 255, ${paletteBlendCpp('position')}), CRGB::White, (uint8_t)(89 + constrain(_t, 0.0f, 1.0f) * 89));`)
     ln(`      _spark.nscale8((uint8_t)(min(255.0f, (0.7f + constrain(_t, 0.0f, 1.0f) * 0.6f) * (140 + random8(116)))));`)
@@ -426,7 +429,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    if (_flashRise_${id}) { ${level} = _fAtkSec_${id} > 0.0f ? min(1.0f, ${level} + _flash${id}Dt / _fAtkSec_${id}) : 1.0f; if (${level} >= 1.0f) _flashRise_${id} = false; }`)
     ln(`    else ${level} *= ${keepOverCpp(`_fDecay_${id}`, `_flash${id}Dt`)};`)
     ln(`    if (${level} >= 0.003f) {`)
-    ln(`      float _feff_${id} = max(0.0f, ${level} * ${intensity});`)
+    ln(`      float _feff_${id} = ${isCppNumber(intensity) ? 'max' : 'fmaxf'}(0.0f, ${level} * ${intensity});`)
     ln(`      CRGB _fc_${id} = ${flashPal ? `ColorFromPalette(${flashPal}, (uint8_t)((1.0f - ${level}) * 255), 255, ${paletteBlendCpp('amount')})` : flashColor};`)
     ln(`      for (int _i = 0; _i < NUM_LEDS; _i++) {`)
     if (mode === 'replace') {
@@ -857,7 +860,8 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
       ? `        _v+=_ring*(1.0f-_age/_life); }`
       : `        _v=max(_v,_ring*(1.0f-_age/_life)); }`)
     ln(`      _v=min(1.0f,_v*(0.6f+_strength*0.6f));`)
-    ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)((_v*0.5f+${ph}*0.02f)*255), 255, ${paletteBlendCpp('position')});`)
+    // The scroll grows without bound: wrapped before the byte cast, as samplePalette wraps.
+    ln(`      float _pp=_v*0.5f+${ph}*0.02f; ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)((_pp-floorf(_pp))*255), 255, ${paletteBlendCpp('position')});`)
     ln(`      ${ob}[_y*WIDTH+_x].nscale8((uint8_t)(_v*255));`)
     ln(`    }`)
     ln(`  }`)
@@ -909,11 +913,11 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     ln(`    float _flow=_afPhase_${id}; uint8_t _bright=(uint8_t)((0.25f+sqrtf(constrain(_b,0.0f,1.0f))*0.75f)*255);`)
     ln(`    float _vamp=0.2f+_tr*0.7f+_b*0.3f;`)
     const ph = speedPhaseCpp(ln, phaseTag(id, 'vflow'), '_spd')
-    // audioFlowNoiseCoord: 8.8 coordinates through uint32_t, so a long-running
+    // audioFlowNoiseCoord: 8.8 coordinates through int32_t, so a long-running
     // flow wraps instead of overflowing a float-to-uint16 cast.
-    ln(`    float _vflow=((float)inoise8((uint16_t)(uint32_t)((${ph}*4.0f+50)*256),4429)/128.0f-1.0f)*_vamp;`)
+    ln(`    float _vflow=((float)inoise8((uint16_t)(int32_t)((${ph}*4.0f+50)*256),4429)/128.0f-1.0f)*_vamp;`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
-    ln(`      uint8_t _v=inoise8((uint16_t)(uint32_t)((_x*_sc+_flow)*256),(uint16_t)(uint32_t)((_y*_sc*0.6f+_vflow+8.0f)*256));`)
+    ln(`      uint8_t _v=inoise8((uint16_t)(int32_t)((_x*_sc+_flow)*256),(uint16_t)(int32_t)((_y*_sc*0.6f+_vflow+8.0f)*256));`)
     ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(int)(_v+_tr*80), 255, ${paletteBlendCpp('position')}); ${ob}[_y*WIDTH+_x].nscale8(_bright);}}`)
   },
   ColorTrails(ctx) {
@@ -1023,3 +1027,23 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = {
     }))
   },
 }
+
+/** ColorTrails' rates, each of which feeds an integrated phase. */
+const TRAIL_RATE_PORTS = ['flowSpeed', 'xSpeed', 'ySpeed', 'endpointSpeed', 'colorSpeed']
+
+/**
+ * A NaN wired into an audio pattern counts as 0, as in the preview: it would
+ * pass Arduino's `min`, `max` and `constrain` on into integer casts. A rate
+ * counts an infinity as 0 too, which its phase could never leave.
+ */
+export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = Object.fromEntries(
+  Object.entries(EMITTERS).map(([type, emit]): [string, NodeEmitter] => [type, (ctx) => emit({
+    ...ctx,
+    f: (port, key, def) => {
+      const expr = ctx.f(port, key, def)
+      // Bass Pulse clamps its own wire, and `audioSpeedRateCpp` guards its slider.
+      if (type === 'BassPulse' || (port === 'speed' && AUDIO_SPEED_NODE_TYPES.has(type))) return expr
+      return TRAIL_RATE_PORTS.includes(port) ? finiteOrCpp(expr) : nanZeroCpp(expr)
+    },
+  })]),
+)

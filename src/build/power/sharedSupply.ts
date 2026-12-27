@@ -1,10 +1,13 @@
 /**
  * What a multi-board partition knows about a supply or contactor beyond its own
  * board: the other boards' loads on a supply, a mains switch on another board,
- * and a coil driver on another board. `boardPartition` records it against the
+ * a coil driver on another board, and a relay channel wired to two things
+ * across boards. `boardPartition` records it against the
  * node it hands out, which keeps it out of the node's saved data. See
  * docs/design/multi-board.md.
  */
+import type { MainsIssue } from './mainsBanks'
+
 export interface SharedSupplyInfo {
   /** Full white of other boards' LEDs on this supply, in mW. */
   otherLedMw: number
@@ -48,4 +51,15 @@ export function setRemoteCoilDriver(contactor: object, driver: object): void {
 
 export function remoteCoilDriver(contactor: object): object | undefined {
   return coilDrivers.get(contactor)
+}
+
+/** Cross-board channel conflicts, recorded against each involved board's Board node. */
+const channelConflicts = new WeakMap<object, readonly MainsIssue[]>()
+
+export function setRemoteChannelConflicts(board: object, issues: readonly MainsIssue[]): void {
+  channelConflicts.set(board, issues)
+}
+
+export function remoteChannelConflicts(board: object): readonly MainsIssue[] {
+  return channelConflicts.get(board) ?? []
 }

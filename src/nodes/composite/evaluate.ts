@@ -461,7 +461,7 @@ export const COMPOSITE_EVALUATORS: NodeEvaluators = {
   },
   HueShift({ input, num }, id, props) {
     const src = input(id, 'frame', null) as Frame | null
-    const shift = num(id, 'hueShift', props, 'hueShift', 0)
+    const shift = num(id, 'hueShift', props, 'hueShift', 0) || 0
     if (!src) { return { frame: null } }
     return {
       frame: src.map(row =>
@@ -487,7 +487,7 @@ export const COMPOSITE_EVALUATORS: NodeEvaluators = {
   // adds 0.5 before its byte cast.
   Saturation({ input, num }, id, props) {
     const src = input(id, 'frame', null) as Frame | null
-    const amount = num(id, 'amount', props, 'amount', 1)
+    const amount = num(id, 'amount', props, 'amount', 1) || 0
     if (!src) { return { frame: null } }
     if (props.keepBrightness === true) {
       const scale = Math.max(0, amount)
@@ -524,7 +524,7 @@ export const COMPOSITE_EVALUATORS: NodeEvaluators = {
   // point, rounded, and a lit channel never drops to 0.
   Gamma({ input, num, W, H }, id, props) {
     const src = input(id, 'frame', null) as Frame | null
-    const table = gammaVideoTable(Math.max(0.1, num(id, 'gamma', props, 'gamma', 2.2)))
+    const table = gammaVideoTable(Math.max(0.1, num(id, 'gamma', props, 'gamma', 2.2) || 0))
     if (!src) { return { frame: null } }
     // A faded or dimmed frame holds fractions; the sketch's is whole bytes.
     const corrected = (v: number) => table[Math.max(0, Math.min(255, Math.round(v)))]

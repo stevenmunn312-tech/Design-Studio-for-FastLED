@@ -11,8 +11,10 @@ describe('speedRange', () => {
   })
 
   it('rateCpp emits a clamped, scaled C++ expression', () => {
-    expect(rateCpp('x', 2)).toBe('(constrain((x), 0.0f, 1.0f) * 2.000f)')
-    expect(rateCpp('_v', 1.5)).toBe('(constrain((_v), 0.0f, 1.0f) * 1.500f)')
+    // A live wire can be NaN, which constrain() would pass on.
+    expect(rateCpp('x', 2)).toBe('(fminf(fmaxf(x, 0.0f), 1.0f) * 2.000f)')
+    expect(rateCpp('0.5', 2)).toBe('(constrain((0.5), 0.0f, 1.0f) * 2.000f)')
+    expect(rateCpp('_v', 1.5)).toBe('(fminf(fmaxf(_v, 0.0f), 1.0f) * 1.500f)')
   })
 
   it('a preserved-default slider reproduces the legacy rate', () => {

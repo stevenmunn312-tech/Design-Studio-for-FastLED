@@ -48,7 +48,7 @@ function handlerBodies(kind: 'evaluate' | 'codegen'): [string, string][] {
     if (!existsSync(file)) continue
     const source = readFileSync(file, 'utf8')
     const shared = new Map([...source.matchAll(/^const (\w+): Node\w+ = \([\s\S]*?\n\}\n/gm)].map((m) => [m[1], m[0]]))
-    const table = source.slice(source.search(/^export const \w+: Node\w+s = \{$/m))
+    const table = source.slice(source.search(/^(?:export )?const \w+: Node\w+s = \{$/m))
     for (const [, node, handler] of table.matchAll(/^ {2}(\w+): (\w+),$/gm)) bodies.push([node, shared.get(handler) ?? ''])
     const parts = table.split(/\n {2}(\w+)\(/)
     for (let index = 1; index < parts.length; index += 2) bodies.push([parts[index], parts[index + 1]])

@@ -72,6 +72,11 @@ and checked on the switch's board; the supply's own board does not report the sw
 contactor whose coil is driven from another board is checked against that driver on its own
 board.
 
+A relay or Power Switch channel is one physical output, so one wired to two contactor coils, or to
+a coil and a supply's mains feed, is a conflict wherever the users are. When the channel and its
+users are not all on one board, one card names each user and its board, and every board involved
+carries it on its sheet and in Checks. Supplies on several boards may share a channel as one bank.
+
 **Cross-board errors.** `findCrossBoardIssues` (on the whole root graph) reports a wire no link can
 carry, naming both nodes and both boards ("A wire crosses boards"), and puts it in both boards'
 deploy gates (`findDeployBlockingErrorsForBoard`). A wire a link can carry draws as a **link
