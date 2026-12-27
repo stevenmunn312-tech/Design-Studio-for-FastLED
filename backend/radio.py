@@ -283,6 +283,26 @@ def relay_audio(response: HTTPResponse, url: str):
         return
 
 
+class _RelayResponse(StreamingResponse):
+    """A relay that drops its station as soon as the response ends. On a client
+    disconnect Starlette cancels the response but never closes a sync
+    generator, so the station stayed connected until garbage collection."""
+
+    def __init__(self, station: HTTPResponse, url: str, **kwargs):
+        self._station = station
+        self._relay = relay_audio(station, url)
+        super().__init__(self._relay, **kwargs)
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # Cancellation waits for the running `next()`, so the generator
+            # is never executing here.
+            self._relay.close()
+            self._station.close()
+
+
 @router.get("/api/radio/stream")
 def radio_stream(url: str = ""):
     """Relay one station's audio to the preview, following a playlist once."""
@@ -305,8 +325,9 @@ def radio_stream(url: str = ""):
     if not media_type.startswith(("audio/", "application/ogg")):
         response.close()
         return JSONResponse({"ok": False, "error": f"The station sent {media_type}, not audio."}, status_code=502)
-    return StreamingResponse(
-        relay_audio(response, url),
+    return _RelayResponse(
+        response,
+        url,
         media_type=media_type,
         headers={"Cache-Control": "no-store"},
     )

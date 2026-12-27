@@ -2,6 +2,7 @@
 goes away. Needs a real server: `TestClient` never disconnects mid-response.
 Runs uvicorn on an ephemeral port (never 8008) with a fake serial module."""
 import contextlib
+import gc
 import socket
 import threading
 import time
@@ -12,9 +13,11 @@ import uvicorn
 
 import app as app_module
 import firmware
+import radio
 import toolchain
 
-_RELEASE_S = 1.5
+# A passing release ends the wait at once; the margin is for a slow runner.
+_RELEASE_S = 10
 
 
 class _QuietPort:
@@ -68,11 +71,16 @@ def server(monkeypatch):
         app_module.app, host="127.0.0.1", port=port, log_level="error", lifespan="off"))
     thread = threading.Thread(target=helper.run, daemon=True)
     thread.start()
+    deadline = time.monotonic() + _RELEASE_S
     while not helper.started:
+        assert thread.is_alive() and time.monotonic() < deadline, "helper did not start"
         time.sleep(0.02)
+    # The collector closing an abandoned generator must not pass for a release.
+    gc.disable()
     try:
         yield f"http://127.0.0.1:{port}"
     finally:
+        gc.enable()
         for name in list(firmware._monitors):
             firmware._release_monitor(name)
         helper.should_exit = True
@@ -80,7 +88,7 @@ def server(monkeypatch):
         thread.join(5)
 
 
-def _closes_soon(port: _QuietPort) -> bool:
+def _closes_soon(port) -> bool:
     deadline = time.monotonic() + _RELEASE_S
     while not port.closed and time.monotonic() < deadline:
         time.sleep(0.02)
@@ -103,7 +111,7 @@ def _reading(request, until: str):
 
 
 def _monitor(base: str, port: str):
-    return httpx.stream("GET", f"{base}/api/serial/monitor", params={"port": port}, timeout=10)
+    return httpx.stream("GET", f"{base}/api/serial/monitor", params={"port": port}, timeout=30)
 
 
 def test_serial_monitor_closes_the_port_when_the_browser_disconnects(server):
@@ -134,9 +142,44 @@ def test_upload_show_closes_the_port_when_the_browser_leaves_mid_transfer(server
     monkeypatch.setattr(firmware, "_compile_upload_fbuild", built)
     request = httpx.stream(
         "POST", f"{server}/api/upload-show", data={"meta": '{"port": "COMFAKE"}', "player": "ino"},
-        files=[("files", ("song.mp3", b"x" * 16))], timeout=10)
+        files=[("files", ("song.mp3", b"x" * 16))], timeout=30)
     with _reading(request, "waiting for the board"):
         held = _QuietPort.opened[-1]
         assert not held.closed
     assert _closes_soon(held), "transfer port still held after the client went away"
+    # The flash count drops just after the port closes, on the server's thread.
+    deadline = time.monotonic() + _RELEASE_S
+    while firmware._flash_in_progress() and time.monotonic() < deadline:
+        time.sleep(0.02)
     assert not firmware._flash_in_progress()
+
+
+class _Station:
+    """An endless station, as `radio._open` returns one."""
+
+    headers = {"content-type": "audio/mpeg"}
+    closed = False
+
+    def read(self, size):
+        time.sleep(0.05)
+        return b"x" * size
+
+    def close(self):
+        self.closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
+
+
+def test_radio_relay_drops_the_station_when_the_browser_disconnects(server, monkeypatch):
+    station = _Station()
+    monkeypatch.setattr(radio, "station_url_problem", lambda url: None)
+    monkeypatch.setattr(radio, "_open", lambda url: station)
+    request = httpx.stream(
+        "GET", f"{server}/api/radio/stream", params={"url": "http://station/live"}, timeout=30)
+    with _reading(request, "xxxx"):
+        assert not station.closed
+    assert _closes_soon(station), "station connection still open after the client went away"

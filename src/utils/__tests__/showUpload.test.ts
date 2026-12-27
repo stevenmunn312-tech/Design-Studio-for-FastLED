@@ -439,6 +439,20 @@ describe('the performance player without a collection', () => {
     expect(payload.player).toContain('SHOW_TRACKS[] = { "__", "__ 2", "Song", "SONG 2" };')
   })
 
+  // Windows before 11 opens `CON.mp3` as the console device, not as a file.
+  it('never names a card file after a Windows device', () => {
+    const entry = (id: string, songTitle: string) => ({
+      id, file: new File([''], `${id}.mp3`), status: 'done', analysis: {}, show: { ...show, songTitle },
+    }) as unknown as MusicEntry
+    const payload = buildShowPayload(graph.nodes, graph.edges,
+      [entry('one', 'CON'), entry('two', 'nul '), entry('three', 'Com1'), entry('four', 'lpt9'), entry('five', 'Conga')], {})!
+    const songs = payload.files.map((file) => file.path).filter((path) => path.endsWith('.mp3'))
+    expect(songs).toEqual([
+      '/music/CON_.mp3', '/music/nul _.mp3', '/music/Com1_.mp3', '/music/lpt9_.mp3', '/music/Conga.mp3',
+    ])
+    expect(payload.player).toContain('SHOW_TRACKS[] = { "CON_", "nul _", "Com1_", "lpt9_", "Conga" };')
+  })
+
   it('measures what a generated show can reach before any show exists', () => {
     const sketch = buildShowPlayerForMeasurement(graph.nodes, graph.edges, {})!
     expect(sketch).toContain('case 1: {  // wipe')

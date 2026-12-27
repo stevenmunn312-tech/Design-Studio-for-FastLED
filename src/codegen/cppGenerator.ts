@@ -174,7 +174,7 @@ import {
   stereoVuRailSetupOptions,
 } from './audio/stereoVuMeterCpp'
 import { audioEngineForGraph } from './audio/audioEngineCpp'
-import { safeId, cppComment, floatLit } from './cppLiterals'
+import { safeId, cppComment, floatLit, literalRangeProperties, spacedNegativeLiterals } from './cppLiterals'
 import { hub75HardwareFromProps, hub75IncludesCpp, hub75GlobalsCpp, hub75SetupCpp } from './output/hub75Cpp'
 import {
   ledHardwareFromProps,
@@ -343,12 +343,12 @@ export function generateCpp(
   const rs = !multipleOutputs && !!outputNode && renderScaleHalf(rawProps(outputNode))
   const renderW = rs ? halfDim(width) : width * expressionScale
   const renderH = rs ? halfDim(height) : height * expressionScale
-  const props = (n: StudioNode) => resolveNodeNumericProperties(
+  const props = (n: StudioNode) => literalRangeProperties(resolveNodeNumericProperties(
     n.data.nodeType as string,
     rawProps(n),
     renderW,
     renderH,
-  )
+  ))
   const dataPin    = sanitizePin(outputNode ? props(outputNode).dataPin : undefined, 5)
   // Chipset, colour order, master brightness, correction, dithering, overclock
   // — sanitised centrally (shared with the show/player generators).
@@ -888,7 +888,8 @@ export function generateCpp(
       const channel = (key: string, def: number) => (
         incoming.get(`${node.id}:${key}`)
           ? `(uint8_t)(constrain(${f(key, key, def)}, 0.0f, 255.0f) + 0.5f)`
-          : String(Number(p[key] ?? def))
+          // A channel is a byte, clamped and rounded as the preview's is.
+          : String(Math.round(Math.max(0, Math.min(255, Number(p[key] ?? def) || 0))))
       )
       return `CRGB(${channel(keys[0], dr)}, ${channel(keys[1], dg)}, ${channel(keys[2], db)})`
     }
@@ -1099,6 +1100,10 @@ export function generateCpp(
   for (const node of sorted) {
     const from = loopLines.length
     emit(node)
+    // A Code node's lines are the user's own.
+    if (node.data.nodeType !== 'Code') {
+      for (let i = from; i < loopLines.length; i++) loopLines[i] = spacedNegativeLiterals(loopLines[i])
+    }
     const stem = safeId(node.id)
     // A part behind an I2C multiplexer: its channel is opened ahead of its
     // lines, unless the part opens it itself where it talks.

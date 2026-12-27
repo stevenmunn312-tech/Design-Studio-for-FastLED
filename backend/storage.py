@@ -433,16 +433,19 @@ def _is_kept_file(path: Path, keep: Path | None) -> bool:
         return False
 
 
-# The id each pattern file held when last listed, to know whose file it is when
-# a lock later stops it being read.
+# The id each pattern file held when last saved or listed, to know whose file it
+# is when a lock later stops it being read.
 _pattern_ids: dict[Path, object] = {}
 
 
 def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> list[Path]:
     """Delete any existing file(s) holding this pattern id, so a save that
     renames (and thus changes the derived filename) doesn't leave a stale copy.
-    Returns the files of this pattern that could not be removed."""
+    Returns the files that could not be removed. When none of this pattern's
+    was removed, a locked file never yet read counts too: it may be this one."""
     failed: list[Path] = []
+    unidentified: list[Path] = []
+    removed = False
     for f in _iter_pattern_files():
         if _is_kept_file(f, keep):
             continue
@@ -451,7 +454,10 @@ def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> list[Path
         except FileNotFoundError:
             continue
         except OSError:
-            if _pattern_ids.get(f) == pattern_id:
+            if f not in _pattern_ids:
+                if not f.is_dir():
+                    unidentified.append(f)
+            elif _pattern_ids[f] == pattern_id:
                 failed.append(f)
             continue
         except Exception:
@@ -460,9 +466,10 @@ def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> list[Path
             continue
         try:
             f.unlink(missing_ok=True)
+            removed = True
         except OSError:
             failed.append(f)
-    return failed
+    return failed if failed or removed else unidentified
 
 
 def _delete_failed(files: list[Path]) -> JSONResponse:
@@ -509,12 +516,19 @@ def _remove_project_files_for_id(project_id: str) -> list[Path]:
     """Take a deleted project out of the folder. A copy made by hand is set
     aside as `.bak` rather than deleted: listed, it would bring the project
     back, and this helper did not name it. Returns the files of this project
-    that are still there."""
+    that are still there. When none of this project's was removed, a locked
+    file never yet read counts too: it may be this one."""
     failed: list[Path] = []
+    unidentified: list[Path] = []
+    removed = False
     for f in _iter_project_files():
         # A file locked against reading keeps the entry from before the lock.
         header = _project_header(f) or _project_index.get(f)
-        if header is None or header.project_id != project_id:
+        if header is None:
+            if f.is_file():
+                unidentified.append(f)
+            continue
+        if header.project_id != project_id:
             continue
         try:
             if _project_file_named_by_helper(f, project_id):
@@ -529,8 +543,9 @@ def _remove_project_files_for_id(project_id: str) -> list[Path]:
         except OSError:
             failed.append(f)
             continue
+        removed = True
         _project_index.pop(f, None)
-    return failed
+    return failed if failed or removed else unidentified
 
 
 def _unique_path(base: str, pattern_id: str) -> Path:
@@ -880,6 +895,7 @@ def save_pattern(pattern: dict = Body(...)):
             # Write first, then drop any stale copy under an older filename, so a
             # failed write never leaves the pattern with no file at all.
             _write_json_atomically(path, pattern)
+            _pattern_ids[path] = pid
             _remove_files_for_id(pid, keep=path)
         except Exception as e:
             return JSONResponse({"ok": False, "error": str(e)}, status_code=500)

@@ -302,6 +302,9 @@ const DISK_SPACE_REFUSAL = /\[disk-space\]/
 const DISK_SPACE_MESSAGE = 'Not enough disk space — see output'
 /** The helper's line for a core an update run could not install (`core_upgrade`). */
 const CORE_NOT_UPDATED = /\*\*\* \S+ not updated \(exit -?\d+\) \*\*\*/
+/** The helper's line for a core install that left the FastLED library out
+ *  (`core_install`): the core itself is listed as installed. */
+const CORE_LIBRARY_FAILED = /\*\*\* FastLED library install failed \(exit -?\d+\) \*\*\*/
 
 export function parseStatus(log: string): UploadStatus {
   // A capacity overflow is a compile failure — the helper tags it `[size-error]`
@@ -1351,8 +1354,9 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       let out = ''
       await installCore(core, (chunk) => { out += chunk; get().appendLog(chunk) }, undefined, url)
       await get().refreshCores()
-      const ok = get().installedCores.includes(core)
-      set({ status: ok ? { phase: 'done', message: `${core} installed` } : { phase: 'error', message: DISK_SPACE_REFUSAL.test(out) ? DISK_SPACE_MESSAGE : 'Core install failed' } })
+      const libraryFailed = CORE_LIBRARY_FAILED.test(out)
+      const ok = !libraryFailed && get().installedCores.includes(core)
+      set({ status: ok ? { phase: 'done', message: `${core} installed` } : { phase: 'error', message: DISK_SPACE_REFUSAL.test(out) ? DISK_SPACE_MESSAGE : libraryFailed ? 'FastLED install failed — see output' : 'Core install failed' } })
     } catch (err) {
       get().appendLog(`\n[error] ${err}\n`)
       set({ status: { phase: 'error', message: 'Core install failed' } })

@@ -52,7 +52,10 @@ export function sdvBandwidth(w: number, h: number, fps: number): number {
  *  `_` only, so it never needs escaping in the sketch. */
 export function sdvPath(name: string): string {
   const stem = name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')
-  return `/video/${(stem || 'clip').slice(0, 32)}.sdv`
+  // Windows before 11 opens these as devices whatever the extension, so the
+  // card write fails; the sketch reads the same path, so it changes here.
+  const safe = /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(stem) ? `${stem}_` : stem
+  return `/video/${(safe || 'clip').slice(0, 32)}.sdv`
 }
 
 /** Validate an unknown stored value as clip metadata. */

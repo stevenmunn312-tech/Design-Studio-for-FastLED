@@ -79,3 +79,80 @@ def test_pattern_locked_against_reading_fails_the_delete(client, monkeypatch):
     _lock(monkeypatch, "read_text", "A.json")
 
     assert client.delete("/api/patterns/a").json()["ok"] is False
+
+
+def _hand_placed_pattern(pid="a"):
+    storage._PATTERNS_DIR.mkdir(parents=True, exist_ok=True)
+    path = storage._PATTERNS_DIR / "Placed.json"
+    path.write_text(json.dumps({"id": pid, "name": "Placed", "subgraph": {}}), encoding="utf-8")
+    return path
+
+
+def test_pattern_locked_before_it_was_ever_listed_fails_the_delete(client, monkeypatch):
+    path = _hand_placed_pattern()
+    _lock(monkeypatch, "read_text", path.name)
+
+    reply = client.delete("/api/patterns/a")
+
+    assert reply.status_code == 500
+    assert reply.json()["ok"] is False and path.name in reply.json()["error"]
+    assert path.exists()
+
+
+def test_pattern_locked_after_its_save_but_never_listed_fails_the_delete(client, monkeypatch):
+    assert client.post("/api/patterns", json={"id": "a", "name": "A", "subgraph": {}}).json()["ok"]
+    _lock(monkeypatch, "read_text", "A.json")
+
+    assert client.delete("/api/patterns/a").json()["ok"] is False
+
+
+def test_a_locked_file_does_not_fail_the_delete_of_a_pattern_that_was_removed(client, monkeypatch):
+    path = _hand_placed_pattern("other")
+    assert client.post("/api/patterns", json={"id": "a", "name": "A", "subgraph": {}}).json()["ok"]
+    _lock(monkeypatch, "read_text", path.name)
+
+    assert client.delete("/api/patterns/a").json() == {"ok": True}
+    assert not (storage._PATTERNS_DIR / "A.json").exists()
+
+
+def test_deleting_an_id_with_no_file_succeeds_when_every_file_reads(client):
+    _hand_placed_pattern("other")
+
+    assert client.delete("/api/patterns/nobody").json() == {"ok": True}
+
+
+def _hand_placed_project(pid="p1", name="Placed"):
+    storage._PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+    path = storage._PROJECTS_DIR / f"{name}.fastled-project.json"
+    path.write_text(json.dumps({**_project(pid), "name": name}), encoding="utf-8")
+    return path
+
+
+def test_project_locked_before_it_was_ever_listed_fails_the_delete(client, monkeypatch):
+    storage._PROJECT_LEDGER.write_text("{}", encoding="utf-8")
+    path = _hand_placed_project()
+    _lock(monkeypatch, "read_bytes", path.name)
+
+    reply = client.delete("/api/projects/p1")
+
+    assert reply.status_code == 500
+    assert reply.json()["ok"] is False and path.name in reply.json()["error"]
+    assert path.exists()
+
+
+def test_a_locked_file_does_not_fail_the_delete_of_a_project_that_was_removed(client, monkeypatch):
+    path = _hand_placed_project("other")
+    assert client.post("/api/projects", json=_project()).json()["ok"]
+    storage._project_index.pop(path, None)
+    _lock(monkeypatch, "read_bytes", path.name)
+
+    assert client.delete("/api/projects/p1").json() == {"ok": True}
+    assert not (storage._PROJECTS_DIR / "Rig.fastled-project.json").exists()
+
+
+def test_a_locked_project_known_to_be_another_does_not_fail_a_delete(client, monkeypatch):
+    path = _hand_placed_project("other")
+    client.get("/api/projects")
+    _lock(monkeypatch, "read_bytes", path.name)
+
+    assert client.delete("/api/projects/nobody").json() == {"ok": True}

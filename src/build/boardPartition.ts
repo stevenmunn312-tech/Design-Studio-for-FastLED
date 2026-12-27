@@ -6,9 +6,13 @@ import { isHardwareNodeType, ROOT_BOARD_NODE_ID } from './hardware'
 import { powerSupplies, powerSupplyRating, supplyForLoad } from '../state/peripherals/powerSupply'
 import { benchPwmStrips } from '../state/peripherals/pwmLedLoad'
 import { parseChannelRef } from '../state/peripherals/contactor'
+import { supplyFeedsRail } from './power/ledRail'
 import { ledLoads } from './power/powerCap'
 import { supplySwitchRef } from './power/mainsBanks'
-import { setSharedSupplyInfo, sharedSupplyInfo } from './power/sharedSupply'
+import {
+  emptySharedSupplyInfo, remoteCoilDriver, setRemoteCoilDriver, setSharedSupplyInfo, sharedSupplyInfo,
+} from './power/sharedSupply'
+import { CONTACTOR_NODE_TYPE } from '../state/peripherals/contactor'
 import { boardLinkSettings } from '../state/peripherals/boardLinkKey'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { networkUsedIn } from '../codegen/peripherals/networkCpp'
@@ -590,12 +594,19 @@ function supplyViews(state: Membership): Map<string, StudioNode[]> {
       ...ledLoads(parts).map((load) => load.node.data.properties.poweredBy),
       ...benchPwmStrips([...parts.filter((node) => !all.includes(node)), ...all]).map((strip) => strip.supply?.id),
     ])
-    const borrowed = all.filter((supply) => {
-      if (members.has(supply.id)) return false
+    const borrowed = all.flatMap((supply) => {
+      if (members.has(supply.id)) return []
+      if (named.has(supply.id)) return [supply]
       const switchId = parseChannelRef(supplySwitchRef(supply.data.properties))?.nodeId
-      return named.has(supply.id) || (!!switchId && members.has(switchId))
+      if (!switchId || !members.has(switchId)) return []
+      // Only switched here: marked on a copy, so it is no load's default.
+      const switched = { ...supply }
+      setSharedSupplyInfo(switched, { ...emptySharedSupplyInfo(), switchedOnly: true })
+      return [switched]
     })
-    views.set(boardId, [...own, ...borrowed])
+    // A copy drops anything an earlier partition recorded and a board change
+    // merged back into the root graph.
+    views.set(boardId, [...own.map((supply) => (sharedSupplyInfo(supply) ? { ...supply } : supply)), ...borrowed])
   }
   state.supplies = views
   return views
@@ -609,8 +620,8 @@ function supplyCopies(state: Membership, id: string): Map<string, StudioNode> {
   const views = supplyViews(state)
   const copies = new Map((views.get(id) ?? []).map((supply) => [supply.id, { ...supply }]))
   if (copies.size === 0) return copies
-  const info = new Map([...copies.keys()].map((supplyId) => [
-    supplyId, { otherLedMw: 0, otherStripMa: 0, switchElsewhere: false },
+  const info = new Map((views.get(id) ?? []).map((supply) => [
+    supply.id, { ...emptySharedSupplyInfo(), switchedOnly: sharedSupplyInfo(supply)?.switchedOnly === true },
   ]))
   for (const [boardId, members] of state.byBoard) {
     if (boardId === id) continue
@@ -619,11 +630,14 @@ function supplyCopies(state: Membership, id: string): Map<string, StudioNode> {
     for (const load of ledLoads(parts)) {
       const supply = supplyForLoad(view, load.node.data.properties)
       const entry = supply && info.get(supply.id)
-      if (entry && powerSupplyRating(supply.data.properties).voltage === load.volts) entry.otherLedMw += load.fullWhiteMw
+      if (entry && supplyFeedsRail(powerSupplyRating(supply.data.properties).voltage, load.volts)) entry.otherLedMw += load.fullWhiteMw
     }
-    for (const { load, supply } of benchPwmStrips([...parts, ...view])) {
+    for (const { node, load, supply } of benchPwmStrips([...parts, ...view])) {
       const entry = supply && info.get(supply.id)
-      if (entry && powerSupplyRating(supply.data.properties).voltage === load.volts) entry.otherStripMa += load.amps * 1000
+      if (!entry || !supplyFeedsRail(powerSupplyRating(supply.data.properties).voltage, load.volts)) continue
+      entry.otherStripMa += load.amps * 1000
+      entry.otherStrips += 1
+      if (!entry.otherStripCarriers.includes(node.id)) entry.otherStripCarriers.push(node.id)
     }
   }
   const members = state.byBoard.get(id)!
@@ -635,6 +649,24 @@ function supplyCopies(state: Membership, id: string): Map<string, StudioNode> {
     setSharedSupplyInfo(copy, entry)
   }
   return copies
+}
+
+/**
+ * A contactor whose coil is driven from a relay or Power Switch on another
+ * board: a copy carrying that driver, so its own board can check the coil
+ * against it (planMainsBanks) rather than report the channel missing. Any
+ * other node is returned as it is.
+ */
+function withRemoteCoilDriver(state: Membership, members: ReadonlySet<string>, node: StudioNode): StudioNode {
+  if (node.data.nodeType !== CONTACTOR_NODE_TYPE) return node
+  const ref = (node.data.properties as Record<string, unknown>).coilDriver
+  const driverId = typeof ref === 'string' ? parseChannelRef(ref.trim())?.nodeId : undefined
+  const driver = driverId && !members.has(driverId) ? state.nodes.find((entry) => entry.id === driverId) : undefined
+  // A fresh copy also drops what an earlier partition recorded.
+  if (!driver) return remoteCoilDriver(node) ? { ...node } : node
+  const copy = { ...node }
+  setRemoteCoilDriver(copy, driver)
+  return copy
 }
 
 /** A synthetic link node: never on the canvas, never saved. */
@@ -704,7 +736,7 @@ export function boardPartition(
   const partNodes = state.nodes.filter((node) => members.has(node.id)).map((node) => {
     if (linkId && node.id === id) return { ...node, data: { ...node.data, properties: { ...node.data.properties, linkId } } }
     if (boards.length === 1 && sharedSupplyInfo(node)) return { ...node }
-    return copies.get(node.id) ?? node
+    return copies.get(node.id) ?? withRemoteCoilDriver(state, members, node)
   })
   for (const [supplyId, copy] of copies) if (!members.has(supplyId)) partNodes.push(copy)
   const partEdges: StudioEdge[] = []

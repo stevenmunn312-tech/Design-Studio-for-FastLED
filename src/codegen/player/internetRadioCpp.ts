@@ -181,7 +181,8 @@ static char _radioTitle[96] = "";   // the stream's own title, for the page
 ${page.accessCode ? `// Adding and removing stations also needs this code. Plain HTTP on the local
 // network: it keeps out other people on the network, not someone reading it.
 static const char RADIO_ACCESS_CODE[] = ${cppStringLiteral(page.accessCode)};
-static uint32_t _radioCodeLockMs = 0;   // a wrong code locks out code checks briefly
+static uint32_t _radioCodeLockMs = 0;   // when a wrong code last locked out code checks
+static bool _radioCodeLocked = false;
 ` : ''}`
 }
 
@@ -259,13 +260,15 @@ static void _radioHandlePlay() {
 }
 ${editable ? `
 static bool _radioCodeOk() {
-  if ((int32_t)(millis() - _radioCodeLockMs) < 0) return false;
+  // Elapsed time since the wrong code, which millis() wrapping cannot upset.
+  if (_radioCodeLocked && millis() - _radioCodeLockMs < 2000) return false;
   String given = _radioServer.header("X-Radio-Code");
   size_t want = strlen(RADIO_ACCESS_CODE);
   // Compares every byte whatever the answer, so timing says nothing.
   uint8_t diff = given.length() == want ? 0 : 1;
   for (size_t k = 0; k < want; k++) diff |= (uint8_t)(k < given.length() ? given[k] : 0) ^ (uint8_t)RADIO_ACCESS_CODE[k];
-  if (diff) _radioCodeLockMs = millis() + 2000;
+  _radioCodeLocked = diff != 0;
+  if (diff) _radioCodeLockMs = millis();
   return diff == 0;
 }
 

@@ -66,6 +66,7 @@ import {
   pwmStripsSupplyCurrentIssue, pwmStripSupplyId, pwmStripSupplyVoltageIssue,
 } from '../state/peripherals/pwmLedLoad'
 import { powerSupplyName, powerSupplyRating, stripSupplyFor } from '../state/peripherals/powerSupply'
+import { sharedSupplyInfo } from '../build/power/sharedSupply'
 import { type GraphDiagnostic, nodeLabel, validationIssueMessage } from './graphDiagnostics'
 
 /** Architectures the pinned Arduino-IRremote 4.7.1 release supports and
@@ -663,9 +664,13 @@ export function pwmStripValidationIssues(nodes: StudioNode[]): GraphDiagnostic[]
   }
   for (const [supplyId, draw] of benchStripDraws(nodes)) {
     const supply = nodes.find((node) => node.id === supplyId)!
-    const finding = pwmStripsSupplyCurrentIssue(benchSupply(supply), draw.drawMa, draw.strips)
+    // A shared supply carries other boards' strips too (build/power/sharedSupply.ts).
+    const shared = sharedSupplyInfo(supply)
+    const finding = pwmStripsSupplyCurrentIssue(benchSupply(supply), draw.drawMa + (shared?.otherStripMa ?? 0), draw.strips + (shared?.otherStrips ?? 0))
     if (!finding) continue
-    const carriers = [...new Set(benchPwmStrips(nodes).filter((entry) => entry.supply?.id === supplyId).map((entry) => entry.node.id))]
+    const local = [...new Set(benchPwmStrips(nodes).filter((entry) => entry.supply?.id === supplyId).map((entry) => entry.node.id))]
+    // Sorted when shared, so each board says the same card and it shows once.
+    const carriers = shared?.otherStripCarriers.length ? [...new Set([...local, ...shared.otherStripCarriers])].sort() : local
     issues.push({
       id: `${supplyId}-strips-${finding.id}`, severity: 'warning', category: 'power',
       title: finding.title, message: finding.detail, fix: finding.fix,

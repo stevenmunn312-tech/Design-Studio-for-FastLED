@@ -1,6 +1,8 @@
 // Identifiers and literals for generated C++, shared by generateCpp, the node
 // emitters in src/nodes/*/codegen.ts and the hardware setup modules.
 
+import { cppCode } from './cppReachability'
+
 export function safeId(id: string): string {
   return id.replace(/[^a-zA-Z0-9_]/g, '_')
 }
@@ -16,6 +18,33 @@ export function floatLit(value: number, digits = 4): string {
   if (Object.is(n, -0)) return '0.0f'
   if (Number.isInteger(n)) return `${n.toFixed(1)}f`
   return `${n.toFixed(digits).replace(/0+$/, '').replace(/\.$/, '.0')}f`
+}
+
+/** `x-${n}` with a negative `n` prints `x--1`, a decrement of a literal that no
+ *  compiler takes. A literal cannot be decremented, so the two signs are always
+ *  a subtraction and a negation. Text inside a string stays as written. */
+export function spacedNegativeLiterals(line: string): string {
+  if (!line.includes('--')) return line
+  const code = cppCode(line)
+  return line.replace(/(?<!-)--(?=\.?\d)/g, (signs, at: number) => code.startsWith(signs, at) ? '- -' : signs)
+}
+
+/** The widest magnitude a property may reach the generators with. */
+const MAX_PROPERTY_MAGNITUDE = 0xffffffff
+
+/** Numeric properties brought inside 32 bits. Emitters interpolate them into
+ *  C++ as they are, and a saved file can hold `1e20`, which prints as an
+ *  integer literal no type holds: the compiler only warns, and the board runs
+ *  with a different number. The object itself comes back when nothing is out
+ *  of range. */
+export function literalRangeProperties(properties: Record<string, unknown>): Record<string, unknown> {
+  let clamped: Record<string, unknown> | null = null
+  for (const [key, value] of Object.entries(properties)) {
+    if (typeof value !== 'number' || !(Math.abs(value) > MAX_PROPERTY_MAGNITUDE)) continue
+    clamped ??= { ...properties }
+    clamped[key] = Math.sign(value) * MAX_PROPERTY_MAGNITUDE
+  }
+  return clamped ?? properties
 }
 
 /** Free text made safe to drop into a `//` comment.

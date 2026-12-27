@@ -19,6 +19,8 @@ function withoutCommentsAndStrings(source: string): string {
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/\/\/[^\n]*/g, ' ')
     .replace(/"(?:\\.|[^"\\\n])*"/g, '""')
+    // A C++14 digit separator (1'000) is not the start of a char literal.
+    .replace(/(?<=[0-9A-Fa-f])'(?=[0-9A-Fa-f])/g, '')
     .replace(/'(?:\\.|[^'\\\n])*'/g, "''")
 }
 

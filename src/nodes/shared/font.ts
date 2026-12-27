@@ -128,9 +128,13 @@ export function textFont(value: unknown): BitmapFont {
   return TEXT_FONTS[textFontId(value)]
 }
 
-/** `text` as the font looks it up: folded to capitals when it has no lower case. */
+/**
+ * `text` as the font looks it up: folded to capitals when it has no lower case.
+ * Only a to z fold, as in the sketch's lookup, so every character stays one
+ * cell (`toUpperCase` would turn a German sharp s into two).
+ */
 export function fontCase(text: string, font: BitmapFont): string {
-  return font.uppercase ? text.toUpperCase() : text
+  return font.uppercase ? text.replace(/[a-z]+/g, (run) => run.toUpperCase()) : text
 }
 
 /**
@@ -155,6 +159,14 @@ export function textAlignMode(value: unknown, startLabel: string, endLabel: stri
   if (value === startLabel) return 'start'
   if (value === endLabel) return 'end'
   return 'center'
+}
+
+/** Blank columns between glyphs, as a whole number the layout can afford: a
+ *  hand-edited save can hold anything, and a huge gap would ask for an
+ *  impossible array. The slider stops at 4. */
+export function textLetterSpacing(value: unknown, fallback = 1): number {
+  const n = Math.round(Number(value ?? fallback))
+  return Number.isFinite(n) ? Math.max(0, Math.min(32, n)) : fallback
 }
 
 /**

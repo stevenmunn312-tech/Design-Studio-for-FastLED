@@ -64,6 +64,10 @@ describe('sdv file format', () => {
     expect(sdvPath('My Holiday (final).MP4')).toBe('/video/My_Holiday_final.sdv')
     expect(sdvPath('a"; system("x")//.mov')).toBe('/video/a_system_x.sdv')
     expect(sdvPath('!!!.mp4')).toBe('/video/clip.sdv')
+    // A Windows device name would not open as a file on the card.
+    expect(sdvPath('CON.mp4')).toBe('/video/CON_.sdv')
+    expect(sdvPath('com1.mov')).toBe('/video/com1_.sdv')
+    expect(sdvPath('console.mp4')).toBe('/video/console.sdv')
     expect(sdvPath('x'.repeat(80) + '.mp4').length).toBe('/video/'.length + 32 + '.sdv'.length)
   })
 

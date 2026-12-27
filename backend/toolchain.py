@@ -2740,11 +2740,15 @@ def core_install(payload: dict = Body(...)):
             rc = yield from _run_phase(f"install {wanted}", _ARDUINO_BASE + ["core", "install", _core_spec(wanted)])
             if rc != 0:
                 break
-        if rc == 0:
-            yield from _ensure_arduino_fastled_lib()
-            yield f"\n{core} ready.\n"
-        else:
+        # The `***` lines are what the browser reads to report a failed run.
+        if rc != 0:
             yield f"\n*** core install failed (exit {rc}) ***\n"
+            return
+        library_rc = yield from _ensure_arduino_fastled_lib()
+        if library_rc:
+            yield f"\n*** FastLED library install failed (exit {library_rc}) ***\n"
+        else:
+            yield f"\n{core} ready.\n"
 
     return StreamingResponse(stream(), media_type="text/plain")
 
@@ -2815,7 +2819,9 @@ def core_upgrade(payload: dict = Body(default={})):
                 "register board URL",
                 _ARDUINO_BASE + ["config", "add", "board_manager.additional_urls", url],
             )
-        yield from _run_phase("update index", _ARDUINO_BASE + ["core", "update-index"])
+        # One broken board URL fails the whole index update while the other
+        # indexes refresh, so the upgrades still run; the run is not a success.
+        index_rc = yield from _run_phase("update index", _ARDUINO_BASE + ["core", "update-index"])
         # A new name, not a rebinding of `cores`: assigning to the enclosing
         # function's variable inside the generator makes it local to the
         # generator, and the read above it raises UnboundLocalError.
@@ -2841,6 +2847,9 @@ def core_upgrade(payload: dict = Body(default={})):
             if rc != 0:
                 failed.append(core)
                 yield f"\n*** {core} not updated (exit {rc}) ***\n"
+        if index_rc != 0:
+            failed.append("the board index")
+            yield f"\n*** index not updated (exit {index_rc}) ***\n"
         if failed:
             yield f"\nUpdate failed for {', '.join(failed)}; see the errors above.\n"
         else:

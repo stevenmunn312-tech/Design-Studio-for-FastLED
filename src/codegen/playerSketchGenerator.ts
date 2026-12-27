@@ -46,6 +46,7 @@ import { asSlideshowOrder, type PatternSlideshowOrder } from '../state/patterns/
 import { PALETTE_IDS, STUDIO_PALETTES, customPaletteDeclarationsCpp, paletteCppRef } from '../state/palettes/paletteCatalog'
 import { ledHardwareFromProps, overclockDefineCpp, fastledSetupCpp, hub75HardwareFromProps, hub75SetupCpp, hub75IncludesCpp, hub75GlobalsCpp, hub75BlitRowsCpp, psramBufferDecl, PSRAM_ALLOC_CPP } from './cppGenerator'
 import { sanitizePin } from './hardwarePins'
+import { cppStringLiteral } from './cppLiterals'
 import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { ledSupplyVolts } from '../build/controllerSettings'
 import { ledOutputGammaExpr, ledOutputManualExprs, ledOutputRuntimeCpp, withOutputGammaTables } from './output/ledOutputRuntimeCpp'
@@ -1422,7 +1423,9 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     '        seqBeats = 0;',
     '        takeSeq(false);',
     patternTiming.beatTransitions
-      ? '      } else if (beatEdge) seqBeats++;'
+      // A beat hold counts while holding: beats under the transition are not
+      // counted, as the preview and the slideshow sketch have it.
+      ? '      } else if (!seqTransitioning && beatEdge) seqBeats++;'
       : '      }',
     '    }',
     '  }',
@@ -1810,7 +1813,7 @@ ${showTracks.length ? `// Safe titles (no extension) of the songs this sketch wa
 // order, the preferred one first. Each plays with /shows/<title>.show; the end
 // of a song and Next move on to the next and wrap. Without them the loader
 // falls back to scanning the card for any track with a show.
-static const char* const SHOW_TRACKS[] = { ${showTracks.map((title) => JSON.stringify(title)).join(', ')} };
+static const char* const SHOW_TRACKS[] = { ${showTracks.map((title) => cppStringLiteral(title)).join(', ')} };
 #define SHOW_TRACK_COUNT ${showTracks.length}
 ` : ''}`
 
@@ -3118,7 +3121,7 @@ ${sdPlayer ? `  // The song clock (songClockStep), not getAudioCurrentTime(): th
   songClockStep();
 ` : ''}${genericPlayer ? '' : `  // The library stops at EOF. Its show's duration stands as one final boundary
   // so the events at the tail are not silently skipped.
-`}  uint32_t posMs = ${radio ? 'radioClockMs()' : bluetooth ? 'audio.getAudioCurrentTime() * 1000' : genericPlayer ? '_songClockMs' : 'audioEnded ? showDurationMs : _songClockMs'};
+`}  uint32_t posMs = ${radio ? 'radioClockMs()' : bluetooth ? 'audio.positionMs()' : genericPlayer ? '_songClockMs' : 'audioEnded ? showDurationMs : _songClockMs'};
   audioPosMs = posMs;
 
 ${!genericPlayer ? `  // Dispatch all events whose timestamp has passed

@@ -131,6 +131,34 @@ export function ripplePoint(tables: RippleTables, edge: number, dir: 1 | -1, off
 }
 
 /**
+ * One frame of every ripple in its slot: age it, retire it, or move it on. A
+ * ripple keeps its slot; `explode`'s other branches take free slots, are not
+ * moved again this frame, and are dropped when every slot is taken. This is
+ * the sketch's loop over its fixed arrays, so a full network loses the same
+ * ripples on both.
+ */
+export function stepRippleSlots(
+  tables: RippleTables, slots: Array<Ripple | null>, dtSec: number, ledsMoved: number, lifetimeSec: number,
+  behaviour: RippleBehaviour, rnd: () => number,
+): void {
+  const fresh = new Set<number>()
+  for (let i = 0; i < slots.length; i++) {
+    const ripple = slots[i]
+    if (!ripple || fresh.has(i)) continue
+    const ageSec = ripple.ageSec + dtSec
+    if (ageSec >= lifetimeSec) { slots[i] = null; continue }
+    const [first, ...branches] = advanceRipple(tables, { ...ripple, ageSec }, ledsMoved, behaviour, rnd)
+    for (const branch of branches) {
+      const free = slots.indexOf(null)
+      if (free < 0) break
+      slots[free] = branch
+      fresh.add(free)
+    }
+    slots[i] = first
+  }
+}
+
+/**
  * Advance one ripple by `ledsMoved` LEDs, following the behaviour at every
  * node it passes. `random` draws from `rnd` in [0, 1). Returns the ripples
  * that continue: one, or several for `explode`, or none when it ends at a

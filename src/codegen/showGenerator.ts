@@ -46,6 +46,7 @@ import { DEFAULT_FONT_ID, TEXT_FONT_IDS } from '../nodes/shared/font'
 import { buildXYTable } from '../state/output/xyLayout'
 import { SHAPE_COUNT_MACRO, shapeCopyCpp, shapeCountDefineCpp, shapeMapFor, shapeTableCpp, shapeTableName } from './output/shapeMapCpp'
 import { cppComment, floatLit } from './cppLiterals'
+import { sanitizePin } from './hardwarePins'
 import { bufferAliasCpp, parseBufferAlias, parseBufferDecl, type RenderBufferType } from './renderBuffers'
 import { applyEntryReset, entrySlotCpp, persistentBuffer, type PersistentBuffer } from './player/entryReset'
 import { patternPickCpp } from './player/patternPickCpp'
@@ -343,6 +344,29 @@ function fileScopeName(line: string): string | undefined {
 }
 
 /**
+ * A collected pattern's loop without its own `FastLED.show();`: the show sends
+ * one frame after compositing. Only the call goes, so the rest of its line
+ * stays. Where the call was the whole body of an `if`, `else`, loop or label,
+ * `{}` stands in, or the next statement would become that body.
+ */
+function withoutShowCalls(lines: string[]): string[] {
+  const source = lines.join('\n')
+  const code = cppCode(source)
+  let result = ''
+  let from = 0
+  for (const call of code.matchAll(/(?<![\w.>])FastLED\s*\.\s*show\s*\(\s*\)\s*;/g)) {
+    const before = code.slice(0, call.index).trimEnd()
+    const kept = source.slice(from, call.index)
+    const body = /(?:\)|:|\belse|\bdo)$/.test(before)
+    // Line breaks are kept, so the lines below still match the ones given.
+    result += (body ? `${kept}{}` : kept.replace(/(?<=\S)[ \t]+$/, '')) + call[0].replace(/[^\n]/g, '')
+    from = call.index + call[0].length
+  }
+  result += source.slice(from)
+  return result.split('\n').filter((line, i) => line.trim() !== '' || lines[i].trim() === '')
+}
+
+/**
  * A pattern is lifted into the show by its file-scope declarations and its
  * `loop()` body; its `setup()` never runs there. Until the show lifts a
  * node's setup, refuse a pattern that needs a setup step an empty pattern
@@ -558,11 +582,9 @@ function buildPattern(
       continue
     }
     if (line === 'void loop() {') {
-      for (i++; i < lines.length && lines[i] !== '}'; i++) {
-        const l = lines[i]
-        if (l.includes('FastLED.show();') || isLoopPacing(l)) continue
-        body.push(pfx(l).replace(animSecondsCpp('millis()'), unitClockCpp(clock)))
-      }
+      const loop: string[] = []
+      for (i++; i < lines.length && lines[i] !== '}'; i++) if (!isLoopPacing(lines[i])) loop.push(lines[i])
+      for (const l of withoutShowCalls(loop)) body.push(pfx(l).replace(animSecondsCpp('millis()'), unitClockCpp(clock)))
       break
     }
     unlifted.push(line)
@@ -705,7 +727,8 @@ export function buildPatternRenderers(
       ...(pool.length > 0 ? ['// Scratch shared by every pattern: only one renders at a time.', ...pool] : []),
       ...units.flatMap((u) => u.buffers),
     ],
-    helpers: [...helpers.values()],
+    // Patterns with the same Code globals (one listed twice) share one copy.
+    helpers: [...new Set(helpers.values())],
     functions: units.map((u) => u.fn),
     count: units.length,
     params: usedRoles,
@@ -1092,7 +1115,7 @@ export function generateShowSketch(
   const single = outputCanvasDims(op)
   const width = multiOutput ? dims.w : single.width
   const height = multiOutput ? dims.h : single.height
-  const dataPin = Number(op.dataPin ?? 5)
+  const dataPin = sanitizePin(op.dataPin, 5)
   const hw = ledHardwareFromProps(ledPropsWithController(op, nodes))
   // HUB75 is restricted to a single LED output route (findHub75ConfigIssues
   // in validateGraph.ts), so this only ever applies in the !multiOutput branch
@@ -1103,7 +1126,7 @@ export function generateShowSketch(
     ...route,
     safeId: safeId(route.id),
     hardware: ledHardwareFromProps(ledPropsWithController(props(route.node), nodes)),
-    dataPin: Math.max(0, Math.min(48, Math.round(Number(props(route.node).dataPin ?? 5)))),
+    dataPin: sanitizePin(props(route.node).dataPin, 5),
     xyTable: buildXYTable(route.width, route.height, props(route.node)),
     // A ring, corkscrew or positioned string on this route reads the shared
     // composition through its map — the same map the preview routes through.

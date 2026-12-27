@@ -81,15 +81,15 @@ function PoweredByField({ nodeId, properties }: { nodeId: string; properties: Re
   const updateNodeProperty = useGraphStore((s) => s.updateNodeProperty)
   // The store's own node objects, so the shallow compare holds between renders.
   const supplies = useGraphStore(useShallow((s) => powerSupplies(rootGraphNodes(s))))
-  const inView = useGraphStore(useShallow((s) => {
+  // Resolved inside the selector: the partition's own supply objects carry
+  // what makes one no default, and only the id has to hold between renders.
+  const chosen = useGraphStore((s) => {
     const nodes = rootGraphNodes(s)
     const boards = new Set(boardNodesIn(nodes).map((board) => board.id))
     const load = nodes.find((node) => node.id === nodeId)
     const boardId = load ? boardIdOf(load, primaryBoardId(nodes), boards) : primaryBoardId(nodes)
-    return powerSupplies(boardPartitionOf(s, boardId).nodes).map((supply) => supply.id)
-  }))
-  const chosen = supplyForLoad(supplies.filter((supply) => inView.includes(supply.id))
-    .sort((a, b) => inView.indexOf(a.id) - inView.indexOf(b.id)), properties)?.id ?? ''
+    return supplyForLoad(boardPartitionOf(s, boardId).nodes, properties)?.id ?? ''
+  })
   if (supplies.length === 0 || (supplies.length < 2 && chosen !== '')) return null
   return (
     <label className={styles.row} title="The supply this output's power wires go to. Each supply is planned as its own zone.">

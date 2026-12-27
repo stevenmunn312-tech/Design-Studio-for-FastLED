@@ -48,6 +48,8 @@ import {
   type ParameterScene,
   type MidiBinding,
   type KeyBinding,
+  type DeckActionId,
+  type PerformanceDeckConfig,
   blankDeckConfig,
   normalizeDeckConfig,
   deriveControlShape,
@@ -171,6 +173,8 @@ import {
 } from './graphConnections'
 import {
   carriedContent,
+  foldableGroupMultipliers,
+  nodeIdsLostWith,
   graphReaches,
   groupPortWiredOutside,
   installCarriedGroups,
@@ -379,20 +383,69 @@ function restoreStashedHistory(graphId: string): void {
 }
 
 /**
+ * `deck` without the MIDI and key bindings whose pin or scene is gone. Nothing
+ * lists such a binding, yet its key stays refused to a new one and its MIDI
+ * control is matched ahead of the binding learned after it.
+ */
+function withoutDeadBindings(deck: PerformanceDeckConfig): PerformanceDeckConfig {
+  const pins = new Set(deck.pins.map((pin) => pin.id))
+  const scenes = new Set(deck.scenes.map((scene) => scene.id))
+  const live = (action: DeckActionId) => (
+    action.type === 'pinNudge' ? pins.has(action.pinId) : action.type !== 'recallScene' || scenes.has(action.sceneId))
+  const midiBindings = deck.midiBindings.filter(({ target }) => (
+    target.kind === 'pin' ? pins.has(target.pinId) : target.kind !== 'action' || live(target.action)))
+  const keyBindings = deck.keyBindings.filter((binding) => live(binding.action))
+  return midiBindings.length === deck.midiBindings.length && keyBindings.length === deck.keyBindings.length
+    ? deck
+    : { ...deck, midiBindings, keyBindings }
+}
+
+/** `deck` without the pins on `nodeIds`, and without what was bound to them. */
+function withoutPinsOn(deck: PerformanceDeckConfig, nodeIds: ReadonlySet<string>): PerformanceDeckConfig {
+  const pins = deck.pins.filter((pin) => !nodeIds.has(pin.nodeId))
+  return pins.length === deck.pins.length ? deck : withoutDeadBindings({ ...deck, pins })
+}
+
+/** `deck` with each pin `move` names another home for sent there. */
+function withPinsMoved(
+  deck: PerformanceDeckConfig,
+  move: (pin: PinnedControl) => Pick<PinnedControl, 'nodeId' | 'propertyKey'> | undefined,
+): PerformanceDeckConfig {
+  let moved = false
+  const pins = deck.pins.map((pin) => {
+    const home = move(pin)
+    if (!home) return pin
+    moved = true
+    return { ...pin, ...home }
+  })
+  return moved ? { ...deck, pins } : deck
+}
+
+/**
  * What deleting these nodes from the canvas leaves, whether by key or by menu.
  * A hardware part is only disconnected: the bench owns it, and it is removed
  * there or with its own menu's Delete. A Board is left alone.
  */
 function deletedFromCanvas(s: GraphState, ids: ReadonlySet<string>): Partial<GraphState> {
-  const targets = s.nodes.filter((node) => ids.has(node.id) && node.data.nodeType !== 'Board')
+  // Nothing can add a Group Output back, so it is never deleted. A Group Input
+  // goes only when ports are all that was picked, so clearing a group out with
+  // Select all leaves its ports.
+  const picked = s.nodes.filter((node) => (
+    ids.has(node.id) && node.data.nodeType !== 'Board' && node.data.nodeType !== 'GroupOutput'))
+  const work = picked.filter((node) => node.data.nodeType !== 'GroupInput')
+  const targets = work.length > 0 ? work : picked
   if (targets.length === 0) return s
   const targetIds = new Set(targets.map((node) => node.id))
   const kept = s.edges.filter((edge) => !targetIds.has(edge.source) && !targetIds.has(edge.target))
   const removeIds = new Set(targets.filter((node) => !isHardwareManagedSignalNodeType(node.data.nodeType)).map((node) => node.id))
   const selectedNodeId = s.selectedNodeId && targetIds.has(s.selectedNodeId) ? null : s.selectedNodeId
-  const next = removeIds.size > 0
-    ? removeNodeAndEdges(s.nodes, kept, selectedNodeId, s.performanceDeck, removeIds)
-    : { edges: kept, selectedNodeId }
+  let next: Partial<GraphState> = { edges: kept, selectedNodeId }
+  if (removeIds.size > 0) {
+    const removed = removeNodeAndEdges(s.nodes, kept, selectedNodeId, s.performanceDeck, removeIds)
+    // A deleted Group takes its pinned nodes with it.
+    const lost = nodeIdsLostWith(s, targets, removed.nodes)
+    next = { ...removed, performanceDeck: withoutDeadBindings(withoutPinsOn(removed.performanceDeck, lost)) }
+  }
   return unwiresPanel(s.nodes, s.edges.filter((edge) => !kept.includes(edge))) ? withDisplaysResynced(s, next) : next
 }
 
@@ -848,7 +901,8 @@ export const useGraphStore = create<GraphState>()(
 
       unpinProperty: (pinId) =>
         set((s) => ({
-          performanceDeck: { ...s.performanceDeck, pins: s.performanceDeck.pins.filter((p) => p.id !== pinId) },
+          performanceDeck: withoutDeadBindings(
+            { ...s.performanceDeck, pins: s.performanceDeck.pins.filter((p) => p.id !== pinId) }),
         })),
 
       renamePin: (pinId, label) =>
@@ -889,7 +943,8 @@ export const useGraphStore = create<GraphState>()(
 
       deleteScene: (sceneId) =>
         set((s) => ({
-          performanceDeck: { ...s.performanceDeck, scenes: s.performanceDeck.scenes.filter((sc) => sc.id !== sceneId) },
+          performanceDeck: withoutDeadBindings(
+            { ...s.performanceDeck, scenes: s.performanceDeck.scenes.filter((sc) => sc.id !== sceneId) }),
         })),
 
       recallScene: (sceneId) => {
@@ -1860,7 +1915,7 @@ export const useGraphStore = create<GraphState>()(
         // the root graph even when a pattern group is the active one.
         const inActive = state.nodes.some((entry) => entry.id === id)
         const node = (inActive ? state.nodes : rootGraphNodes(state)).find((entry) => entry.id === id)
-        if (!node || node.data.nodeType === 'Board') return
+        if (!node || node.data.nodeType === 'Board' || node.data.nodeType === 'GroupOutput') return
         // The last panel that names a design takes it. A design another panel
         // still shows stays, because the drawing is not the glass.
         const displayId = node.data.nodeType === 'TransportDisplay'
@@ -1892,12 +1947,15 @@ export const useGraphStore = create<GraphState>()(
           }
           if (inActive) {
             const removed = removeNodeAndEdges(s.nodes, s.edges, s.selectedNodeId, s.performanceDeck, removeIds)
-            return withoutDisplayDocument(removed, removed.nodes ?? [])
+            const lost = nodeIdsLostWith(s, s.nodes.filter((entry) => removeIds.has(entry.id)), removed.nodes)
+            const performanceDeck = withoutDeadBindings(withoutPinsOn(removed.performanceDeck, lost))
+            return withoutDisplayDocument({ ...removed, performanceDeck }, removed.nodes)
           }
           const removed = removeNodeAndEdges(
             rootGraphNodes(s), rootGraphEdges(s), s.selectedNodeId, s.performanceDeck, removeIds)
           const { nodes, edges, ...rest } = removed
-          return withoutDisplayDocument({ ...rest, ...withRootContent(s, { nodes, edges }) }, nodes)
+          const performanceDeck = withoutDeadBindings(rest.performanceDeck)
+          return withoutDisplayDocument({ ...rest, performanceDeck, ...withRootContent(s, { nodes, edges }) }, nodes)
         })
       },
 
@@ -2108,6 +2166,8 @@ export const useGraphStore = create<GraphState>()(
 
           const roleInputNodes: StudioNode[] = []
           const roleEdges: StudioEdge[] = []
+          // The setting each multiplier takes over, keyed as `node\nrole`.
+          const multiplierFor = new Map<string, string>()
           const roleInputId: Partial<Record<'speed' | 'reactivity' | 'palette', string>> = {}
           let roleY = 40
 
@@ -2141,6 +2201,7 @@ export const useGraphStore = create<GraphState>()(
                 const base = Number((n.data.properties as Record<string, unknown>)[role] ?? 0.5)
                 const gi = ensureRoleInput(role, 'float')
                 const mulId = `groupmul-${groupId}-${role}-${i}`
+                multiplierFor.set(`${n.id}\n${role}`, mulId)
                 roleInputNodes.push({
                   id: mulId,
                   type: 'studioNode',
@@ -2210,7 +2271,15 @@ export const useGraphStore = create<GraphState>()(
             (e) => !idSet.has(e.source!) && !idSet.has(e.target!),
           )
 
+          // A pin on a setting the wire now drives would move nothing; the
+          // number it edited is the multiplier's A.
+          const performanceDeck = withPinsMoved(s.performanceDeck, (pin) => {
+            const mulId = multiplierFor.get(`${pin.nodeId}\n${pin.propertyKey}`)
+            return mulId ? { nodeId: mulId, propertyKey: 'a' } : undefined
+          })
+
           return {
+            performanceDeck,
             nodes: [...s.nodes.filter((n) => !idSet.has(n.id)), groupNode],
             edges: [...survivingEdges, ...rewiredOutgoing, ...rewiredIncoming],
             graphs: { ...s.graphs, [groupId]: { id: groupId, name } },
@@ -2238,17 +2307,25 @@ export const useGraphStore = create<GraphState>()(
           const sub = groupId ? s.graphData[groupId] : undefined
           if (!groupNode || studioNodeType(groupNode) !== 'Group' || !groupId || !sub) return s
 
-          const isRestorableNode = (node: StudioNode) => {
-            const type = studioNodeType(node)
-            if (type === 'GroupInput' || type === 'GroupOutput') return false
-            // Auto-exposed speed/reactivity group roles synthesize helper Math nodes;
-            // strip those back out so ungroup restores the authored graph rather
-            // than leaking grouping internals onto the canvas.
-            if (type === 'Math' && node.id.startsWith('groupmul-')) return false
-            return true
+          const exposedInputs = new Set(((groupNode.data.inputs as { id: string }[] | undefined) ?? []).map((port) => port.id))
+          // Auto-exposed speed/reactivity group roles synthesize helper Math
+          // nodes. Those still doing only that are stripped back out, their
+          // number handed to the setting they drove so the pattern moves as it
+          // did; any the user built on is restored with the rest.
+          const folded = foldableGroupMultipliers(sub, (groupInput) => {
+            const paramId = String(groupInput.data.properties.paramId ?? '')
+            return exposedInputs.has(paramId) && s.edges.some((e) => e.target === id && e.targetHandle === paramId)
+          })
+          const foldedSettings = new Map<string, Record<string, number>>()
+          for (const { value, consumers } of folded.values()) {
+            for (const edge of consumers) {
+              foldedSettings.set(edge.target, { ...foldedSettings.get(edge.target), [edge.targetHandle!]: value })
+            }
           }
-
-          const restorable = sub.nodes.filter(isRestorableNode)
+          const restorable = sub.nodes.filter((node) => {
+            const type = studioNodeType(node)
+            return type !== 'GroupInput' && type !== 'GroupOutput' && !folded.has(node.id)
+          })
           const anchor = restorable.length ? restorable : [groupNode]
           const cx = anchor.reduce((sum, node) => sum + node.position.x, 0) / anchor.length
           const cy = anchor.reduce((sum, node) => sum + node.position.y, 0) / anchor.length
@@ -2260,8 +2337,10 @@ export const useGraphStore = create<GraphState>()(
           const restoredNodes = restorable.map((node) => {
             const nextId = uniqueId(node.id, usedNodeIds)
             nodeIdMap.set(node.id, nextId)
+            const settings = foldedSettings.get(node.id)
             return {
               ...node,
+              ...(settings ? { data: { ...node.data, properties: { ...node.data.properties, ...settings } } } : {}),
               id: nextId,
               position: { x: node.position.x + dx, y: node.position.y + dy },
               selected: false,
@@ -2285,7 +2364,6 @@ export const useGraphStore = create<GraphState>()(
 
           // External sources that previously fed the Group node's exposed inputs
           // are wired straight to the old GroupInput consumers inside.
-          const exposedInputs = new Set(((groupNode.data.inputs as { id: string }[] | undefined) ?? []).map((port) => port.id))
           for (const groupInput of sub.nodes.filter((node) => studioNodeType(node) === 'GroupInput')) {
             const paramId = String((groupInput.data.properties as { paramId?: string } | undefined)?.paramId ?? '')
             if (!exposedInputs.has(paramId)) continue
@@ -2325,8 +2403,16 @@ export const useGraphStore = create<GraphState>()(
           const nextNodes = [...s.nodes.filter((n) => n.id !== id), ...restoredNodes]
           // Another copy of this group may still use the subgraph.
           const { graphData, graphs } = releaseGraphs(s, nextNodes, [groupId])
+          // A pin on a stripped multiplier follows its number to the setting.
+          const performanceDeck = withPinsMoved(s.performanceDeck, (pin) => {
+            const edge = pin.propertyKey === 'a' ? folded.get(pin.nodeId)?.consumers[0] : undefined
+            const nodeId = edge && nodeIdMap.get(edge.target)
+            return nodeId ? { nodeId, propertyKey: edge.targetHandle! } : undefined
+          })
           ungrouped = true
           return {
+            performanceDeck: withoutPinsOn(performanceDeck, new Set([...folded.keys()]
+              .filter((mulId) => !nextNodes.some((n) => n.id === mulId) && !(groupId in graphData)))),
             nodes: nextNodes,
             edges: [...survivingEdges, ...emittedEdges],
             graphData,
@@ -2519,7 +2605,8 @@ export const useGraphStore = create<GraphState>()(
             const profiles = withoutPatternProfiles(props, groupId)
             return { ...n, data: { ...n.data, properties: { ...n.data.properties, patternIds: ids, patternSections, ...profiles } } }
           })
-          return { nodes, ...releaseGraphs(s, nodes, [groupId]) }
+          const performanceDeck = withoutPinsOn(s.performanceDeck, nodeIdsLostWith(s, s.nodes, nodes))
+          return { nodes, performanceDeck, ...releaseGraphs(s, nodes, [groupId]) }
         }),
 
       clearCollection: (collectionNodeId) =>
@@ -2533,7 +2620,8 @@ export const useGraphStore = create<GraphState>()(
               ? { ...n, data: { ...n.data, properties: { ...n.data.properties, patternIds: [], patternSections: {}, patternWeights: {}, patternEnergy: {}, patternEntry: {} } } }
               : n
           ))
-          return { nodes, ...releaseGraphs(s, nodes, ids) }
+          const performanceDeck = withoutPinsOn(s.performanceDeck, nodeIdsLostWith(s, s.nodes, nodes))
+          return { nodes, performanceDeck, ...releaseGraphs(s, nodes, ids) }
         }),
 
       togglePatternSection: (collectionNodeId, groupId, section) =>

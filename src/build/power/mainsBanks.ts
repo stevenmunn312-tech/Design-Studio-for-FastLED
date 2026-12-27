@@ -13,7 +13,7 @@
 
 import { partById, type PartMainsSwitchSpec, type PartPowerSupplyAcInput } from '../parts/partCatalogue'
 import { powerSupplies, powerSupplyName, powerSupplyPart } from '../../state/peripherals/powerSupply'
-import { sharedSupplyInfo } from './sharedSupply'
+import { remoteCoilDriver, sharedSupplyInfo } from './sharedSupply'
 import { relayChannelCountForPart } from '../../state/peripherals/relayModule'
 import {
   powerSwitchChannelInStrip,
@@ -343,6 +343,13 @@ export function planMainsBanks<T extends NodeLike>(nodes: readonly T[]): MainsPl
   const byRef = new Map(channels.map((channel) => [channel.ref, channel]))
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
   const supplies = powerSupplies(nodes)
+  // Coil drivers on another board (a multi-board partition records them), so
+  // this board's contactors are checked against them.
+  const remoteDrivers = [...new Map(nodes.flatMap((node) => {
+    const driver = remoteCoilDriver(node) as T | undefined
+    return driver ? [[driver.id, driver] as const] : []
+  })).values()]
+  for (const driver of remoteDrivers) nodeById.set(driver.id, driver)
 
   // Supplies naming a switch that is not on the bench: say so rather than
   // planning them as always on.
@@ -401,7 +408,7 @@ export function planMainsBanks<T extends NodeLike>(nodes: readonly T[]): MainsPl
   // Coil drives, read before the bank checks so a channel used for both is caught.
   const coils: CoilDrive[] = []
   const driverUse = new Map<string, string[]>()
-  const driverChannels = new Map(coilDriverChannels(nodes).map((channel) => [channel.ref, channel]))
+  const driverChannels = new Map(coilDriverChannels([...nodes, ...remoteDrivers]).map((channel) => [channel.ref, channel]))
   for (const node of nodes.filter((candidate) => candidate.data.nodeType === CONTACTOR_NODE_TYPE)) {
     const props = node.data.properties
     const coil = contactorSpec(props.partId)

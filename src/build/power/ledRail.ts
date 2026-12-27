@@ -62,6 +62,21 @@ export function customLedRailVolts(chipset: unknown, supplyVolts?: unknown): num
 }
 
 /**
+ * How far a supply may sit from the LEDs' nominal rail and still be that rail.
+ * The WS2812B datasheet cited by the bundled matrix and ring parts gives an
+ * operating VDD of 4.5 to 5.5 V, ten percent either side of 5 V, and 5 V
+ * supplies are often labelled or trimmed to 5.1 to 5.25 V. The same share is
+ * taken of the 12 V and 24 V rails, which keeps 5, 12 and 24 V far apart.
+ */
+export const LED_RAIL_TOLERANCE = 0.1
+
+/** Whether a supply of `supplyVolts` is the rail LEDs rated `railVolts` run from. */
+export function supplyFeedsRail(supplyVolts: number, railVolts: number): boolean {
+  // The small slack keeps 5.5 V on the 5 V side of its own limit.
+  return Math.abs(supplyVolts - railVolts) <= railVolts * LED_RAIL_TOLERANCE + 1e-9
+}
+
+/**
  * A WS2815, WS2813 or WS2818 pixel has a backup data input (BI) beside DI, so one dead pixel
  * does not darken the rest of the run. At the strip's first pixel there is no
  * earlier pixel to feed BI, and the maker ties it to ground there.

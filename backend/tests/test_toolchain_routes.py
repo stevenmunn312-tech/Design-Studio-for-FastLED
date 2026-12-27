@@ -131,6 +131,21 @@ def test_a_core_install_runs_when_there_is_room(client, monkeypatch, tmp_path):
     assert [label for label, _args in phases][-1] == "install esp32:esp32"
 
 
+def test_a_core_install_whose_fastled_library_fails_is_not_called_ready(client, monkeypatch, tmp_path):
+    _free_space(monkeypatch, tmp_path, 50)
+    _phase_recorder(monkeypatch)
+
+    def failing_library():
+        yield "[error] failed to install FastLED\n"
+        return 1
+
+    monkeypatch.setattr(toolchain, "_ensure_arduino_fastled_lib", failing_library)
+
+    r = client.post("/api/core/install", json={"core": "esp32:esp32"})
+    assert "*** FastLED library install failed (exit 1) ***" in r.text
+    assert "ready." not in r.text
+
+
 def test_a_small_core_needs_less_room_than_the_esp32(monkeypatch, tmp_path):
     _free_space(monkeypatch, tmp_path, 1.2)
     assert toolchain._core_install_space_shortfall("arduino:avr") is None
@@ -168,3 +183,17 @@ def test_a_core_update_is_refused_when_the_disk_is_too_full(client, monkeypatch,
     r = client.post("/api/core/upgrade", json={"cores": ["esp32:esp32"]})
     assert "[disk-space]" in r.text and "Update complete" not in r.text
     assert not any("install" in label for label, _args in phases)
+
+
+def test_a_core_update_after_a_failed_index_update_is_not_called_complete(client, monkeypatch):
+    monkeypatch.setattr(toolchain, "_installed_cores", lambda: [("arduino:avr", "1.8.6", "1.8.7")])
+
+    def phase(label, args, sink=None, cwd=None, tool_env=None):
+        yield f"[{label}]\n"
+        return 1 if label == "update index" else 0
+
+    monkeypatch.setattr(toolchain, "_run_phase", phase)
+
+    r = client.post("/api/core/upgrade", json={})
+    assert "Update complete" not in r.text
+    assert "*** index not updated (exit 1) ***" in r.text

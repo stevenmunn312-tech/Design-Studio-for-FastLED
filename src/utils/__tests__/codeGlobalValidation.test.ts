@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { generateCpp } from '../../codegen/cppGenerator'
+import { buildPatternRenderers, generateShowSketch } from '../../codegen/showGenerator'
 import { codeGlobalNames, codeGlobalValidationIssues } from '../codeGlobalValidation'
 import { buildGraphDiagnostics, findDeployBlockingErrors, validateGraph } from '../validateGraph'
 import type { StudioNode, StudioEdge } from '../../state/graphStore'
@@ -10,6 +12,7 @@ const edge = (s: string, sh: string, t: string, th: string) =>
   ({ id: `${s}-${t}-${th}`, source: s, sourceHandle: sh, target: t, targetHandle: th }) as unknown as StudioEdge
 const out = node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5, chipset: 'WS2812B', colorOrder: 'GRB' })
 const code = (id: string, globalCode: string) => node(id, 'Code', { globalCode, code: 'fill_solid(leds, NUM_LEDS, CHSV(hue++,255,255));' })
+const calling = (id: string, globalCode: string, call: string) => node(id, 'Code', { globalCode, code: call })
 const chain = (a: string, b: string) => ({
   nodes: [code('c1', a), code('c2', b), out],
   edges: [edge('c1', 'frame', 'c2', 'frame'), edge('c2', 'frame', 'out', 'frame')],
@@ -59,9 +62,63 @@ describe('two Code nodes declaring one file-scope name', () => {
     expect(card).toMatchObject({ severity: 'error', nodeIds: ['c1', 'c2'] })
   })
 
+  const pair = (a: [string, string], b: [string, string]) => ({
+    nodes: [calling('c1', ...a), calling('c2', ...b), out],
+    edges: chain('', '').edges,
+  })
+  const blocked = (a: [string, string], b: [string, string]) => {
+    const { nodes, edges } = pair(a, b)
+    return findDeployBlockingErrors(nodes, edges)
+  }
+
   it('refuses two functions of one name', () => {
-    const { nodes, edges } = chain('void spin() { }', 'void spin() { delay(1); }')
-    expect(findDeployBlockingErrors(nodes, edges)).toEqual([expect.stringContaining('declare spin')])
+    expect(blocked(['void spin() { }', 'spin();'], ['void spin() { delay(1); }', 'spin();']))
+      .toEqual([expect.stringContaining('declare spin')])
+  })
+
+  it.each([
+    ['void spin(int speed) { }', 'void spin(const int other = 2) { }'],
+    ['void spin(uint8_t a[4]) { }', 'void spin(uint8_t *values) { }'],
+    ['void spin(void) { }', 'void spin( ) { }'],
+    ['void spin(void (*f)(int)) { }', 'void spin(void (*f)(int)) { }'],
+  ])('refuses one signature written two ways: %s', (a, b) => {
+    expect(blocked([a, 'spin(0);'], [b, 'spin(0);'])).toEqual([expect.stringContaining('declare spin')])
+  })
+
+  it.each([
+    ['void spin(int speed) { }', 'void spin(float speed) { }'],
+    ['void spin() { }', 'void spin(uint8_t v) { }'],
+    ['void spin(CRGB* p) { }', 'void spin(const CRGB* p) { }'],
+    ['void spin(CRGB& c) { }', 'void spin(CHSV& c) { }'],
+    ['void spin(Array<int, 4> a) { }', 'void spin(int a) { }'],
+  ])('allows overloads: %s', (a, b) => {
+    expect(blocked([a, 'spin(x);'], [b, 'spin(y);'])).toEqual([])
+  })
+
+  it('allows a duplicate that the sketch prunes because neither node uses it', () => {
+    const globals = 'uint8_t spare = 0;\nvoid unused() { spare++; }'
+    const { nodes, edges } = pair([globals, 'fill_solid(leds, NUM_LEDS, CRGB::Red);'], [globals, 'fadeToBlackBy(leds, NUM_LEDS, 9);'])
+    expect(generateCpp(nodes, edges)).not.toMatch(/\b(?:spare|unused)\b/)
+    expect(findDeployBlockingErrors(nodes, edges)).toEqual([])
+  })
+
+  it('still refuses a duplicate that only one of the two nodes uses', () => {
+    expect(blocked(['uint8_t hue = 0;', 'hue++;'], ['uint8_t hue = 0;', 'fadeToBlackBy(leds, NUM_LEDS, 9);']))
+      .toEqual([expect.stringContaining('declare hue')])
+  })
+
+  it('tells a group used twice to use it once, not to rename', () => {
+    const groups = { g: { nodes: [code('inner', 'uint8_t hue = 0;'), node('go', 'GroupOutput')], edges: [edge('inner', 'frame', 'go', 'frame')] } } as unknown as GroupRegistry
+    const group = (id: string) => {
+      const entry = node(id, 'Group', { groupId: 'g' })
+      entry.data.outputs = [{ id: 'frame', label: 'Frame', dataType: 'frame' }]
+      return entry
+    }
+    const nodes = [group('a'), group('b'), node('mix', 'Blend'), out]
+    const [issue] = codeGlobalValidationIssues(nodes, [edge('a', 'frame', 'mix', 'a'), edge('b', 'frame', 'mix', 'b'), edge('mix', 'frame', 'out', 'frame')], groups)
+    expect(issue.title).toBe('A group used twice declares hue')
+    expect(issue.fix).toMatch(/^Use the group only once/)
+    expect(issue.fix).not.toContain('Rename')
   })
 
   it('allows a shared include, prototype, alias and different names', () => {
@@ -98,6 +155,15 @@ describe('two Code nodes declaring one file-scope name', () => {
     expect(validateGraph(show, wires, '', undefined, groups).errors).toEqual(gate)
     const card = buildGraphDiagnostics(show, wires, { groups }).find((issue) => issue.id === 'code-global-hue')
     expect(card?.nodeIds).toEqual(['pc'])
+  })
+
+  it('allows one pattern listed twice, whose Global section is written once', () => {
+    const groups = { g0: pattern('a', 0) } as unknown as GroupRegistry
+    const twice = [node('pc', 'PatternCollection', { patternIds: ['g0', 'g0'] }), show[1], out]
+    expect(generateShowSketch(twice, wires, groups).match(/^uint8_t hue = 0;/gm)).toHaveLength(1)
+    // The Music Player takes these helpers as they are.
+    expect(buildPatternRenderers(['g0', 'g0'], groups).helpers.join('\n').match(/uint8_t hue = 0;/g)).toHaveLength(1)
+    expect(findDeployBlockingErrors(twice, wires, '', undefined, groups)).toEqual([])
   })
 
   it('ignores a collection that is not wired', () => {

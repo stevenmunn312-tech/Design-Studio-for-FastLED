@@ -1,5 +1,6 @@
 import { PART_CATALOGUE, memoByCatalogue, partById, type PartPwmLedLoadSpec } from '../../build/parts/partCatalogue'
 import { pwmLedLoadChannelWatts, pwmLedLoadIsColour } from '../../build/parts/manifest/pwmLedLoadBlock'
+import { supplyFeedsRail } from '../../build/power/ledRail'
 import { mosfetLoadRating } from '../../build/power/mainsBanks'
 import { powerSupplyRating, stripSupplyFor } from './powerSupply'
 import { powerSwitchChannelCount, powerSwitchOffersRgb, powerSwitchSpec, protectedSwitchSpec } from './powerSwitch'
@@ -222,7 +223,7 @@ export interface PwmLoadSupply {
 
 /** A strip at another voltage than the bench supply it names. */
 export function pwmStripSupplyVoltageIssue(load: PwmLedLoad, supply: PwmLoadSupply): PwmLoadIssue | null {
-  if (supply.voltage === load.volts) return null
+  if (supplyFeedsRail(supply.voltage, load.volts)) return null
   return {
     id: 'supply-voltage', blocking: true,
     title: `The strip cannot run from ${supply.name}`,
@@ -425,7 +426,7 @@ export function benchPwmStrips<T extends BenchNode>(nodes: readonly T[]): BenchP
 export function benchStripDraws<T extends BenchNode>(nodes: readonly T[]): Map<string, { drawMa: number; strips: number }> {
   const draws = new Map<string, { drawMa: number; strips: number }>()
   for (const { load, supply } of benchPwmStrips(nodes)) {
-    if (!supply || powerSupplyRating(supply.data.properties).voltage !== load.volts) continue
+    if (!supply || !supplyFeedsRail(powerSupplyRating(supply.data.properties).voltage, load.volts)) continue
     const entry = draws.get(supply.id) ?? { drawMa: 0, strips: 0 }
     entry.drawMa += load.amps * 1000
     entry.strips += 1

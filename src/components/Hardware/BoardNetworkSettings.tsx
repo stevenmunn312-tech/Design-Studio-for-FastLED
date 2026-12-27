@@ -6,6 +6,7 @@ import {
 } from '../../state/peripherals/boardNetwork'
 import { networkUsedIn } from '../../codegen/peripherals/networkCpp'
 import { parseIpv4 } from '../../utils/ipv4'
+import { wifiPasswordProblem, wifiSsidProblem } from '../../utils/wifiCredentialValidation'
 import { propertyDescription } from '../../state/nodeLibrary'
 import WifiPasswordInput from '../Canvas/WifiPasswordInput'
 import styles from './BoardNetworkSettings.module.css'
@@ -41,6 +42,8 @@ export default function BoardNetworkSettings({ boardNodeId }: { boardNodeId: str
 
   const hostname = typeof props?.wifiHostname === 'string' ? props.wifiHostname : ''
   const hostnameProblem = boardHostnameProblem(hostname.trim())
+  const ssidProblem = wifiSsidProblem(credentials.ssid)
+  const passwordProblem = wifiPasswordProblem(credentials.password)
   const useDhcp = props?.useDhcp !== false
   const id = (field: string) => `${boardNodeId}-network-${field}`
 
@@ -81,10 +84,12 @@ export default function BoardNetworkSettings({ boardNodeId }: { boardNodeId: str
               className={`nodrag ${styles.fieldInput}`}
               type="text"
               autoComplete="off"
+              aria-invalid={ssidProblem !== null}
               value={credentials.ssid}
               onChange={(event) => setCredentials(key, { ssid: event.target.value })}
               placeholder="network name"
             />
+            {ssidProblem && <span className={styles.problem} role="alert">The network name {ssidProblem}.</span>}
           </div>
           <div className={styles.field}>
             <label className={styles.fieldLabel} htmlFor={id('password')}>Wi-Fi password</label>
@@ -94,6 +99,7 @@ export default function BoardNetworkSettings({ boardNodeId }: { boardNodeId: str
               value={credentials.password}
               onChange={(password) => setCredentials(key, { password })}
             />
+            {passwordProblem && <span className={styles.problem} role="alert">The password {passwordProblem}.</span>}
           </div>
           <div className={styles.note}>Stored in this browser only — never saved in the project file or share links.</div>
         </>

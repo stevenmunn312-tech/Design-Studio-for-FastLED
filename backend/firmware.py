@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import uuid
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from fastapi import APIRouter, Body, File, Form, Request, UploadFile
@@ -858,6 +859,7 @@ def _engine_switch_lines(fqbn, ino=""):
 def _compile_upload_fbuild(
     label, ino, fqbn, port, flash_mb=None, usb_cdc=False, reuse_compiled: bool = False,
     files: dict[str, str] | None = None,
+    collect: Callable[[str], Iterable[str]] | None = None,
 ):
     """fbuild-engine counterpart to `_compile_upload` — same (rc, phase)
     contract, so callers don't need to know which engine ran.
@@ -868,7 +870,11 @@ def _compile_upload_fbuild(
     output — serializing here is what makes that impossible rather than just
     unlikely. The acquire is timeout-bounded (see `_FBUILD_LOCK_TIMEOUT_S`)
     so a genuinely wedged build fails fast and visibly instead of silently
-    starving every later build/upload/capacity-check request forever."""
+    starving every later build/upload/capacity-check request forever.
+
+    `collect(env)` runs after a good compile with the lock still held, and its
+    lines join the log: the build folder is shared, so artifacts read after
+    this returns may be a queued build's."""
     # Before the lock: a build that cannot run should not make the next one
     # queue behind it.
     if not toolchain._FBUILD_BIN:
@@ -994,6 +1000,9 @@ def _compile_upload_fbuild(
 
             _compiled_uploads[build_key] = build_identity
             yield "  [compiled] firmware ready for upload\n"
+
+        if collect is not None:
+            yield from collect(env)
 
         if not port:
             yield "  (no port selected — compiled only)\n"
@@ -1910,15 +1919,24 @@ def compile_check(payload: dict = Body(...)):
     if engine == "fbuild":
         flash_mb = toolchain._flash_mb_from(payload)
         usb_cdc = toolchain._usb_cdc_from(payload)
+        # The size cache sits in the shared build folder, so it is read while
+        # this build still holds the lock.
+        cached: dict = {}
+
+        def read_size_cache(_env: str) -> tuple[()]:
+            cached.update(_fbuild_cached_sizes(fqbn, flash_mb, usb_cdc))
+            return ()
+
         lines, (rc, phase) = _drain_compile(
-            _compile_upload_fbuild("Capacity check", ino, fqbn, "", flash_mb, usb_cdc, **_files_kw(files)))
+            _compile_upload_fbuild("Capacity check", ino, fqbn, "", flash_mb, usb_cdc, **_files_kw(files),
+                                   collect=read_size_cache))
         sizes = _fbuild_size_bytes_report(lines)
         # A no-op incremental build (nothing changed since the last compile)
         # skips fbuild's own "Flash:"/"RAM:" line entirely — fall back to its
         # persisted size-cache file rather than reporting an empty result for
         # a build that actually succeeded.
         if rc == 0 and sizes.get("flash") is None and sizes.get("ram") is None:
-            sizes = _fbuild_cached_sizes(fqbn, flash_mb, usb_cdc)
+            sizes = cached or sizes
         # A genuine overflow is usually a hard linker failure with no size
         # summary at all (see `_fbuild_overflow_estimate`) — derive the actual
         # over-100% percentage from the linker's own error instead of leaving
@@ -2161,6 +2179,23 @@ def _fbuild_esp32_export(build_dir: Path, out_dir: Path) -> tuple[Path, str] | N
                     "bootloader and partition table already on the board.\n")
 
 
+def _collect_fbuild_export(env: str, fqbn: str, out_dir: Path):
+    """Put the image to export from fbuild's output folder for `env` into
+    `out_dir`, yielding any log line. fbuild builds in place, so the artifacts
+    are fetched rather than directed there. Runs under the build lock."""
+    built = toolchain._FBUILD_PROJECT_DIR / ".fbuild" / "build" / env / "release"
+    if not built.is_dir():
+        return
+    if env.startswith("esp32_"):
+        exported = _fbuild_esp32_export(built, out_dir)
+        if exported is not None:
+            yield exported[1]
+            return
+    artifact = _export_artifact(built, fqbn)
+    if artifact is not None:
+        shutil.copy2(artifact, out_dir / artifact.name)
+
+
 def _export_name(payload: dict, artifact: Path) -> str:
     """`<project><the artifact's own suffixes>`, with the project name reduced to
     something a filesystem and a Content-Disposition header both accept."""
@@ -2215,20 +2250,9 @@ def compile_binary(payload: dict = Body(...)):
         try:
             if engine == "fbuild":
                 rc, _phase = yield from _compile_upload_fbuild(
-                    "Export binary", ino, fqbn, "", flash_mb, usb_cdc, **_files_kw(files))
-                # fbuild builds in place, so the artifacts have to be fetched
-                # from the env's own output directory rather than directed to
-                # one — the same env id the build itself resolved.
-                env = toolchain._fbuild_env_for_fqbn(fqbn, flash_mb, usb_cdc)
-                built = (
-                    toolchain._FBUILD_PROJECT_DIR / ".fbuild" / "build" / env / "release"
-                    if env else None
-                )
-                if rc == 0 and env and env.startswith("esp32_") and built is not None and built.is_dir():
-                    exported = _fbuild_esp32_export(built, out_dir)
-                    if exported is not None:
-                        yield exported[1]
-                        built = out_dir
+                    "Export binary", ino, fqbn, "", flash_mb, usb_cdc, **_files_kw(files),
+                    collect=lambda env: _collect_fbuild_export(env, fqbn, out_dir))
+                built = out_dir
             else:
                 yield from _engine_switch_lines(fqbn, ino)
                 rc, _phase = yield from _compile_upload_in_workspace(

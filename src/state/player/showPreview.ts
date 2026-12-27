@@ -311,6 +311,9 @@ function entryClock(
   if (!live || live.groupId !== groupId) {
     clearInstanceStateByPrefix(prefix)
     slots[slot] = { groupId, epoch: timeMs }
+  } else if (timeMs < live.epoch) {
+    // A seek back past the entry starts the clock again, as the player does.
+    slots[slot] = { groupId, epoch: timeMs }
   }
   return timeMs - (slots[slot]?.epoch ?? timeMs)
 }

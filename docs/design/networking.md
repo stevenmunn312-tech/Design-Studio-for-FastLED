@@ -27,6 +27,12 @@ The identity lives in the Board's Network group (`src/state/peripherals/boardNet
 - Network nodes keep only their protocol settings and name the network they join, with a button to
   the Board's settings.
 
+With DHCP off, a filled-in address, gateway, subnet or DNS that is not an address blocks the build.
+An empty address, gateway or subnet is a warning saying the sketch ignores the static settings and
+uses DHCP. A Wi-Fi name over 32 bytes, or a password that is not empty, 8 to 63 characters or a
+64-digit hex key, is a warning (`src/utils/wifiCredentialValidation.ts`); nothing checks them on a
+wired board.
+
 `fqbnHasWifi` (`src/state/peripherals/networkCapability.ts`) answers whether a board can use the
 network: the ESP cores except the H2 and P4, and the Arduino UNO R4 WiFi. A wired link lifts the
 gate. Missing SSID is a warning.

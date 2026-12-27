@@ -1,4 +1,4 @@
-// The LED rail an output runs on against what feeds it, for every LED output,
+// The LED rail an output runs on against what feeds it, for every LED output and Stereo VU Meter,
 // a named product or Custom. LEDs on the wrong rail do not light (12 V strip on
 // 5 V) or are damaged (5 V strip on 12 V), so both are errors (tone:
 // docs/development/patterns/validation-and-deploy.md). The electrical plan
@@ -8,6 +8,7 @@ import type { StudioNode } from '../state/graphStore'
 import { powerSupplies, powerSupplyName, powerSupplyRating, supplyForLoad } from '../state/peripherals/powerSupply'
 import { DEFAULT_SOURCE_VOLTAGE, converterRoleFor, powerConverterModuleFor } from '../state/peripherals/powerConverter'
 import { converterSourceFor } from '../state/peripherals/pdTrigger'
+import { supplyFeedsRail } from '../build/power/ledRail'
 import { railConverterFor } from '../build/power/ledRailSource'
 import { ledProductOf } from '../state/output/ledProduct'
 import { ledSupplyVolts } from '../build/controllerSettings'
@@ -44,7 +45,7 @@ function railList(converters: ReadonlyArray<{ outputV: number }>, join: string):
   return [...new Set(converters.map((converter) => volts(converter.outputV)))].join(join)
 }
 
-/** The rail diagnostics for one LED output node, given every node. */
+/** The rail diagnostics for one LED load (an LED output or a Stereo VU Meter), given every node. */
 export function ledRailDiagnostics(
   node: StudioNode,
   nodes: readonly StudioNode[],
@@ -79,7 +80,7 @@ export function ledRailDiagnostics(
   }
 
   if (!supply || !rating) return []
-  if (rating.voltage === needed) return []
+  if (supplyFeedsRail(rating.voltage, needed)) return []
   const supplyName = powerSupplyName(nodes, supply)
   // The user may have meant a converter to make this rail: say which rails
   // the converters do make.

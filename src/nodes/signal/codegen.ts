@@ -24,7 +24,8 @@ export const SIGNAL_EMITTERS: NodeEmitters = {
   DMXChannel({ node, id, p, ln, v, f, incoming, nodeMap, intProp }) {
     const channel = intProp(p.channel, 1, 1, 512)
     const threshold = `_dmxThr_${id}`
-    const thresholdDecl = `  uint8_t ${threshold} = (uint8_t)constrain(${f('activeThreshold', 'activeThreshold', 1)},0.0f,255.0f);`
+    // Rounded to the nearest byte, as the preview's clampDmxByte does.
+    const thresholdDecl = `  uint8_t ${threshold} = (uint8_t)floorf(constrain(${f('activeThreshold', 'activeThreshold', 1)},0.0f,255.0f)+0.5f);`
     const up = incoming.get(`${node.id}:dmx`)
     const src = up ? nodeMap.get(up.srcId) : null
     const srcId = src?.data.nodeType === 'DMXInput' ? safeId(up!.srcId) : ''

@@ -144,6 +144,61 @@ export function selectionWouldLoop(edges: StudioEdge[], selected: ReadonlySet<st
   return false
 }
 
+/**
+ * Ids of the nodes that leave the project with the Groups or collections in
+ * `removed`: those their subgraphs hold that nothing still reachable holds too.
+ * Copies of a group share one subgraph, and ids repeat between instances of a
+ * saved pattern. `remaining` is the open graph after the removal.
+ */
+export function nodeIdsLostWith(
+  s: Pick<GraphState, 'graphData' | 'activeGraphId'>,
+  removed: StudioNode[],
+  remaining: StudioNode[],
+): Set<string> {
+  const idsIn = (contents: GraphContent[]) => contents.flatMap((content) => content.nodes.map((node) => node.id))
+  const lost = new Set(idsIn(Object.values(reachableGroupRegistry(removed, s.graphData))))
+  if (lost.size === 0) return lost
+  const all = { ...s.graphData, [s.activeGraphId]: { nodes: remaining, edges: [] } }
+  const roots = [...(all[ROOT_GRAPH_ID]?.nodes ?? []), ...remaining]
+  for (const id of [...roots.map((node) => node.id), ...idsIn(Object.values(reachableGroupRegistry(roots, all)))]) {
+    lost.delete(id)
+  }
+  return lost
+}
+
+/** The port a group's speed or reactivity multiplier drives, keyed by the
+ *  multiplier's node id, for the multipliers ungrouping can do away with. Each
+ *  works out to one number there, which its consumers can hold as their own
+ *  setting. One the user built on, by wiring a signal in, changing the sum or
+ *  feeding anything else, is their work and stays. `isBound` says whether a
+ *  wire outside the group feeds that GroupInput. */
+export function foldableGroupMultipliers(
+  sub: GraphContent,
+  isBound: (groupInput: StudioNode) => boolean,
+): Map<string, { value: number; consumers: StudioEdge[] }> {
+  const byId = new Map(sub.nodes.map((node) => [node.id, node]))
+  const foldable = new Map<string, { value: number; consumers: StudioEdge[] }>()
+  for (const node of sub.nodes) {
+    if (node.data.nodeType !== 'Math' || !node.id.startsWith('groupmul-')) continue
+    const consumers = sub.edges.filter((edge) => edge.source === node.id)
+    const unchanged = node.data.properties.mathOp === 'multiply'
+      && sub.edges.filter((edge) => edge.target === node.id).every((edge) => {
+        const source = byId.get(edge.source)
+        return edge.targetHandle === 'b' && source?.data.nodeType === 'GroupInput' && !isBound(source)
+      })
+      && consumers.every((edge) => {
+        const type = byId.get(edge.target)?.data.nodeType
+        return (edge.targetHandle === 'speed' || edge.targetHandle === 'reactivity') && type !== 'GroupOutput'
+      })
+    // A multiplier that drives nothing has no effect to keep.
+    if (unchanged || consumers.length === 0) {
+      const value = Number(node.data.properties.a ?? 1) * Number(node.data.properties.b ?? 1)
+      foldable.set(node.id, { value, consumers })
+    }
+  }
+  return foldable
+}
+
 /** Show roles a GroupInput's `paramId` can name; any other id is an ordinary
  *  input fed through the Group node's port of the same id. */
 export const GROUP_INPUT_ROLES = ['reactivity', 'speed', 'palette'] as const

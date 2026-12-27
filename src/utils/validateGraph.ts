@@ -26,6 +26,7 @@ import { asSdVideoClip } from '../state/evaluator/sdVideo'
 import { MAX_PIN_NUMBER } from '../build/boards/boardGpio'
 import { collectPinUses } from '../build/hardwareManifest'
 import { parseIpv4 } from './ipv4'
+import { wifiPasswordProblem, wifiSsidProblem } from './wifiCredentialValidation'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import { resolveBuildMode } from '../state/upload/buildMode'
 import {
@@ -34,7 +35,9 @@ import {
   pinCollisionTitle,
   pinCollisionFix,
   addressCollisionMessage,
+  busAssignmentFor,
 } from '../build/pins/busTopology'
+import { profileI2cDefault } from '../build/boards/boardI2cDefaults'
 import { selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { undersizedSegments } from '../build/power/powerCap'
 import { ledIdleMilliamps } from '../codegen/output/powerLimitCpp'
@@ -95,6 +98,7 @@ import {
   freeStrapAddress,
   i2cDevices,
   isValidPinNumber,
+  selectedBoardProfile,
 } from './boardPinValidation'
 import {
   audioChainValidationIssues,
@@ -450,16 +454,38 @@ function findNetworkConfigWarnings(nodes: StudioNode[]): string[] {
   const identity = boardNetworkIdentity(board)
   // With a cable there are no Wi-Fi credentials to supply; the addressing
   // settings still apply to the wired interface.
-  if (!wiredNetworkIn(nodes) && !boardNetworkCredentialsIn(nodes).ssid.trim()) warnings.push(boardMissingSsidMessage(label))
+  if (!wiredNetworkIn(nodes)) {
+    const { ssid, password } = boardNetworkCredentialsIn(nodes)
+    if (!ssid.trim()) warnings.push(boardMissingSsidMessage(label))
+    const ssidProblem = wifiSsidProblem(ssid)
+    if (ssidProblem) warnings.push(`${label}'s Wi-Fi name ${ssidProblem}`)
+    const passwordProblem = wifiPasswordProblem(password)
+    if (passwordProblem) warnings.push(`${label}'s Wi-Fi password ${passwordProblem}`)
+  }
   const hostnameProblem = boardHostnameProblem(identity.hostname)
   if (hostnameProblem) warnings.push(`${label}'s hostname ${hostnameProblem}`)
   if (!identity.useDhcp) {
-    if (!isIpv4(identity.staticIp)) warnings.push(`${label} has an invalid static IP address`)
-    if (!isIpv4(identity.staticGateway)) warnings.push(`${label} has an invalid gateway address`)
-    if (!isIpv4(identity.staticSubnet)) warnings.push(`${label} has an invalid subnet mask`)
-    if (identity.staticDns && !isIpv4(identity.staticDns)) warnings.push(`${label} has an invalid DNS address`)
+    for (const [value, what] of [[identity.staticIp, 'static IP address'], [identity.staticGateway, 'gateway address'], [identity.staticSubnet, 'subnet mask']]) {
+      if (!value) warnings.push(`${label} has no ${what}, so the sketch ignores the static settings and uses DHCP`)
+    }
   }
   return warnings
+}
+
+/**
+ * Static-address fields that are filled in but are not addresses. Unlike an
+ * empty one they cannot be what was meant, so they stop the build.
+ */
+function findNetworkAddressErrors(nodes: StudioNode[]): string[] {
+  if (networkUsers(nodes).length === 0) return []
+  const board = networkBoardIn(nodes)
+  const identity = boardNetworkIdentity(board)
+  if (identity.useDhcp) return []
+  const label = board ? nodeLabel(board) : 'Board'
+  return ([
+    [identity.staticIp, 'static IP address'], [identity.staticGateway, 'gateway address'],
+    [identity.staticSubnet, 'subnet mask'], [identity.staticDns, 'DNS address'],
+  ] as const).flatMap(([value, what]) => (value && !isIpv4(value) ? [`${label} has an invalid ${what}`] : []))
 }
 
 /** The Board's "no Wi-Fi name" warning, which a syncing board's own error replaces (multiBoardValidation). */
@@ -1045,6 +1071,7 @@ export function findDeployBlockingErrors(
     ...espNowInputValidationIssues(nodes, selectedFqbn).map(validationIssueMessage),
     ...findI2cBusErrors(nodes),
     ...findSpiBusErrors(nodes, edges),
+    ...findNetworkAddressErrors(nodes),
     ...findFixedI2sPinErrors(nodes),
     ...findStepValueErrors(nodes),
     ...findAudioChainErrors(nodes),
@@ -1173,19 +1200,26 @@ const POWER_PATH_NODE_TYPES: ReadonlySet<string> = new Set(['PowerSupply', 'Powe
  * intentionally keeps its compact string result for deploy callers; this
  * companion supplies stable ids, node attribution, and concrete remediation.
  */
+const I2C_BUS_REPAIR_FIX = 'Move every I2C part together onto the board’s SDA and SCL pins, so they stay on one bus.'
+
 /**
  * The pin a board-pin message is about, when Studio can move it by itself.
  *
  * Only a plain numeric field on a node — a part's own `pin`, `dataPin`, … —
  * qualifies. A pin the board or core owns, or one kept inside a list (a
  * Button Bank row), is left to the pin field, where the author can see which
- * row they are changing.
+ * row they are changing. An I2C line is never moved alone: that would split the
+ * bus its other parts share, so it offers the bus-wide repair instead.
  */
 function movablePinRepair(nodes: StudioNode[], finding: BoardPinFinding): GraphRepair | null {
   if (finding.boardDefault) return null
   const node = nodes.find((entry) => entry.id === finding.nodeId)
   const value = (node?.data.properties as Record<string, unknown> | undefined)?.[finding.propertyKey]
   if (typeof value !== 'number') return null
+  const use = collectPinUses(nodes).find((entry) => entry.nodeId === finding.nodeId && entry.propertyKey === finding.propertyKey)
+  if (node && (use?.bus ?? busAssignmentFor(node.data.nodeType, finding.propertyKey)).kind === 'i2c') {
+    return profileI2cDefault(selectedBoardProfile(nodes)) ? { kind: 'move-i2c-pins' } : null
+  }
   return { kind: 'move-pin', nodeId: finding.nodeId, propertyKey: finding.propertyKey }
 }
 
@@ -1360,6 +1394,7 @@ export function buildGraphDiagnostics(
   for (const meter of nodes.filter((node) => node.data.nodeType === 'StereoVuMeter')) {
     const props = meter.data.properties as Record<string, unknown>
     if (props.enabled === false) continue
+    diagnostics.push(...ledRailDiagnostics(meter, nodes, nodeLabel(meter)))
     if (!incoming.has(`${meter.id}:audio`)) {
       // With an Audio node already on the canvas the card can wire it itself;
       // with none, a board that plays its own music (an SD show or a Music
@@ -1553,12 +1588,12 @@ export function buildGraphDiagnostics(
           category: 'pins',
           title: severity === 'error' ? 'Pin is incompatible with the selected board' : 'Selected pin has a board caveat',
           message: finding.message,
-          fix: repair
+          fix: repair?.kind === 'move-i2c-pins' ? I2C_BUS_REPAIR_FIX : repair
             ? 'Move it to a free pin the board supports, or pick one yourself in the part’s pin field.'
             : 'Choose a compatible pin from the board-aware pin picker.',
           nodeIds: [finding.nodeId],
           propertyKey: finding.propertyKey,
-          ...(repair ? { action: 'move-pin' as const, repair } : {}),
+          ...(repair ? { action: repair.kind as 'move-pin' | 'move-i2c-pins', repair } : {}),
         })
       })
     }
@@ -1594,13 +1629,13 @@ export function buildGraphDiagnostics(
           : 'Pin has a caveat on the chosen board',
         message: finding.message,
         fix: severity === 'error'
-          ? repair
+          ? repair?.kind === 'move-i2c-pins' ? I2C_BUS_REPAIR_FIX : repair
             ? 'Move it to a free pin the board brings out, or pick one yourself in the part’s pin field.'
             : 'Pick a pin the board brings out to a header, or change the board on the Board node.'
           : 'Check the board pinout before wiring, or move to a pin with no caveat.',
         nodeIds: [finding.nodeId],
         propertyKey: finding.propertyKey,
-        ...(repair ? { action: 'move-pin' as const, repair } : {}),
+        ...(repair ? { action: repair.kind as 'move-pin' | 'move-i2c-pins', repair } : {}),
       })
     })
   }
@@ -1765,14 +1800,15 @@ export function buildGraphDiagnostics(
   // Keyed by the message, not its index, so two boards' different warnings
   // keep their own cards when the per-board lists are merged by id.
   const networkBoard = networkBoardIn(nodes)
-  findNetworkConfigWarnings(nodes).forEach((message) => {
+  const addressErrors = findNetworkAddressErrors(nodes)
+  ;[...addressErrors, ...findNetworkConfigWarnings(nodes)].forEach((message) => {
     diagnostics.push({
       id: `network-config-${message.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-      severity: 'warning',
+      severity: addressErrors.includes(message) ? 'error' : 'warning',
       category: 'board',
       title: 'Network settings need attention',
       message,
-      fix: 'Open the Board’s network settings and enter the Wi-Fi name, or correct the name or address.',
+      fix: 'Open the Board’s network settings and enter or correct the Wi-Fi details, name or address, or turn DHCP on.',
       // The Board: its network settings are where every one of these is set.
       nodeIds: networkBoard ? [networkBoard.id] : [],
       action: 'open-board-settings',

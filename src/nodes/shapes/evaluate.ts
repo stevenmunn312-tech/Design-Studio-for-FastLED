@@ -1,5 +1,5 @@
 import type { RtcPreview } from '../../state/peripherals/rtc'
-import { type BitmapFont, DEFAULT_FONT, TEXT_SIZE, textBlockLayout, TEXT_LINE_GAP, textAlignMode, textSize, textScrollPeriod, textWrapSpan } from '../shared/font'
+import { type BitmapFont, DEFAULT_FONT, TEXT_SIZE, textBlockLayout, TEXT_LINE_GAP, textAlignMode, textLetterSpacing, textSize, textScrollPeriod, textWrapSpan } from '../shared/font'
 import { nodeTextFont } from '../shared/customFont'
 import { asAnimatedImage, type ImageData, animatedImageFrame, asImage, sampleImageToFrame } from '../shared/image'
 import type { ImagePaletteSource } from '../../state/palettes/imagePalette'
@@ -584,7 +584,7 @@ export const SHAPES_EVALUATORS: NodeEvaluators = {
     const wired = input(id, 'text', null)
     const text = typeof wired === 'string' ? wired : String(props.text ?? 'HELLO')
     const { font } = nodeTextFont(props)
-    const letterSpacing = Math.max(0, Math.round(Number(props.letterSpacing ?? 1)))
+    const letterSpacing = textLetterSpacing(props.letterSpacing)
     const size = textSize(props.size ?? TEXT_SIZE.default)
     const layout = textBlockLayout(text, font, letterSpacing, TEXT_LINE_GAP, size)
     const wrap = Boolean(props.wrap)

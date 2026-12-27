@@ -12,6 +12,8 @@
  * that make one voltage are refused by the plan, so the first match is the
  * only one that reaches a valid build.
  */
+import { supplyFeedsRail } from './ledRail'
+
 export interface LedRailConverterOption {
   /** The voltage the converter makes. */
   outputV: number
@@ -26,6 +28,6 @@ export function railConverterFor<T extends LedRailConverterOption>(
 ): T | undefined {
   const match = converters.find((converter) => converter.outputV === railV)
   if (!match) return undefined
-  const directFits = namedSupplyV === railV && namedSupplyV !== match.sourceV
+  const directFits = namedSupplyV !== undefined && supplyFeedsRail(namedSupplyV, railV) && namedSupplyV !== match.sourceV
   return directFits ? undefined : match
 }

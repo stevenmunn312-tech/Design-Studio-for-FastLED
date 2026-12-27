@@ -157,8 +157,9 @@ describe('validating the Board\'s network', () => {
     const { nodes, edges } = twoUsers({ wifiHostname: 'Den Lights', useDhcp: false, staticIp: '10.0.0', staticGateway: '10.0.0.1' })
     const warnings = validateGraph(nodes, edges, 'esp32:esp32:esp32').warnings
     expect(warnings).toContain("Board's hostname can hold only letters, digits and hyphens")
-    expect(warnings).toContain('Board has an invalid static IP address')
-    expect(warnings).not.toContain('Board has an invalid gateway address')
+    const { errors } = validateGraph(nodes, edges, 'esp32:esp32:esp32')
+    expect(errors).toContain('Board has an invalid static IP address')
+    expect(errors).not.toContain('Board has an invalid gateway address')
     // Nothing on the board uses the network: nothing to ask.
     const quiet = twoUsers({ wifiHostname: 'Den Lights' })
     const offline = quiet.nodes.filter((entry) => entry.id !== 'dmx' && entry.id !== 'rtc')

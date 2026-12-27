@@ -7,6 +7,7 @@ import { CONTROLLER_DRAW_MA, targetFamilyFromFqbn, type BuildTargetFamily } from
 import { selectedPhysicalBoardProfile } from '../boards/boardProfiles'
 import { controllerSettings } from '../controllerSettings'
 import { ledFullWhiteDraw } from './ledDraw'
+import { supplyFeedsRail } from './ledRail'
 import { recommendedSupplyCurrentMa } from './powerSupplySizing'
 import { sharedSupplyInfo } from './sharedSupply'
 
@@ -96,18 +97,19 @@ export function supplySegments(nodes: readonly StudioNode[]): SupplySegment[] {
     const supply = supplyForLoad(nodes, load.node.data.properties as Record<string, unknown>)
     if (!supply) continue
     const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
-    if (rating.voltage !== load.volts) continue
+    if (!supplyFeedsRail(rating.voltage, load.volts)) continue
     const other = sharedSupplyInfo(supply)
     const segment: SupplySegment = segments.get(supply.id) ?? {
       nodeId: supply.id,
       name: powerSupplyName(nodes, supply),
-      voltage: rating.voltage,
+      // The rail's voltage, not the label's: a 5.1 V supply is the 5 V rail.
+      voltage: load.volts,
       ratingMa: Math.round(rating.ratedCurrentA * 1000),
       fullWhiteMa: 0,
       stripMa: Math.round((strips.get(supply.id)?.drawMa ?? 0) + (other?.otherStripMa ?? 0)),
-      ...(other && other.otherLedMw > 0 ? { otherBoardsMa: other.otherLedMw / rating.voltage } : {}),
+      ...(other && other.otherLedMw > 0 ? { otherBoardsMa: other.otherLedMw / load.volts } : {}),
     }
-    segment.fullWhiteMa += load.fullWhiteMw / rating.voltage
+    segment.fullWhiteMa += load.fullWhiteMw / load.volts
     segments.set(supply.id, segment)
   }
   return [...segments.values()]
@@ -119,19 +121,27 @@ export function supplySegments(nodes: readonly StudioNode[]): SupplySegment[] {
  */
 export function zoneSupplySegments(zones: ReadonlyArray<{
   designCurrentMa: number
+  voltage?: number
   stripLoadMa?: number
-  ownedSupply?: { itemId: string; title: string; voltage: number; ratedCurrentMa: number }
+  ownedSupply?: {
+    itemId: string; title: string; voltage: number; ratedCurrentMa: number
+    otherBoards?: { ledMw: number; stripMa: number }
+  }
 }>): SupplySegment[] {
-  return zones.flatMap((zone) => zone.ownedSupply
-    ? [{
-        nodeId: zone.ownedSupply.itemId,
-        name: zone.ownedSupply.title,
-        voltage: zone.ownedSupply.voltage,
-        ratingMa: zone.ownedSupply.ratedCurrentMa,
-        fullWhiteMa: zone.designCurrentMa,
-        stripMa: zone.stripLoadMa ?? 0,
-      }]
-    : [])
+  return zones.flatMap((zone) => {
+    if (!zone.ownedSupply) return []
+    const voltage = zone.voltage ?? zone.ownedSupply.voltage
+    const other = zone.ownedSupply.otherBoards
+    return [{
+      nodeId: zone.ownedSupply.itemId,
+      name: zone.ownedSupply.title,
+      voltage,
+      ratingMa: zone.ownedSupply.ratedCurrentMa,
+      fullWhiteMa: zone.designCurrentMa,
+      stripMa: Math.round((zone.stripLoadMa ?? 0) + (other?.stripMa ?? 0)),
+      ...(other && other.ledMw > 0 ? { otherBoardsMa: other.ledMw / voltage } : {}),
+    }]
+  })
 }
 
 /**

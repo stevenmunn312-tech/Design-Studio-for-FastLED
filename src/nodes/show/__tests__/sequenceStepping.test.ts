@@ -72,3 +72,42 @@ describe('Music Player Sequence order', () => {
     expect(at()).toBe('c')
   })
 })
+
+describe('Music Player Sequence order with Beat Transitions', () => {
+  it('counts no beat heard during the incoming transition towards the next hold', () => {
+    let tick = 0
+    const frame = (beat: boolean) => {
+      const nodes = [
+        node('pc', 'PatternCollection', { patternIds: ['a', 'b', 'c'] }),
+        node('player', 'PatternMaster', {
+          order: 'Sequence', beatTransitions: true,
+          sequence: ['a', 'b', 'c'].map((patternId) => ({ patternId, hold: 2, transitionSec: 3 })),
+        }),
+        node('out', 'MatrixOutput'),
+        node('beat', 'Compare', { a: beat ? 1 : 0, b: 0.5 }),
+      ]
+      const edges = [
+        edge('pc', 'patternset', 'player', 'patternset'),
+        edge('player', 'frame', 'out', 'frame'),
+        edge('beat', 'result', 'player', 'beat'),
+      ]
+      tick += 30
+      const { r, g, b } = evaluateGraphFull(nodes, edges, tick, 2, 2, groups, true, true, '', null, tick).frame![0][0]
+      return r && !g && !b ? 'a' : g && !r && !b ? 'b' : b && !r && !g ? 'c' : 'mix'
+    }
+    const beat = () => { frame(true); return frame(false) }
+    frame(false)
+    beat()
+    beat()
+    // Heading to b: two beats land inside its 3 s transition.
+    beat()
+    beat()
+    for (let i = 0; i < 10; i++) frame(false)
+    expect(frame(false)).toBe('b')
+    // The hold has counted nothing yet, so one beat is not enough.
+    beat()
+    expect(frame(false)).toBe('b')
+    beat()
+    expect(frame(false)).not.toBe('b')
+  })
+})

@@ -87,7 +87,7 @@ describe('the SD player song clock', () => {
   it('leaves the Bluetooth sink on its own millis() clock', () => {
     const sketch = generatePlayerSketch({}, RENDERERS, { genericPlayer: true, bluetooth: { name: 'Lights' } })
     expect(sketch).not.toContain('songClockStep')
-    expect(sketch).toContain('uint32_t posMs = audio.getAudioCurrentTime() * 1000;')
+    expect(sketch).toContain('uint32_t posMs = audio.positionMs();')
   })
 
   it('moves every pass, where the library position moved once a second', () => {

@@ -4,6 +4,7 @@ import {
   type PwmLedLoad, type PwmLoadIssue, type PwmLoadSupply, type PwmStrip,
 } from '../../state/peripherals/pwmLedLoad'
 import type { ElectricalPlanIssue } from './electricalPlan'
+import { supplyFeedsRail } from './ledRail'
 import { DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT, recommendConductor, standardFuseRatingFor } from './electricalRules'
 import { recommendedSupplyCurrentMa } from './powerSupplySizing'
 
@@ -93,7 +94,7 @@ export function stripDrawsBySupply(manifest: HardwareManifest): Map<string, { dr
     const counted = new Map<string, number>()
     for (const strip of itemStrips(item)?.strips ?? []) {
       const supply = benchSupply(manifest, strip.supplyItemId)
-      if (!supply || supply.voltage !== strip.load.volts) continue
+      if (!supply || !supplyFeedsRail(supply.voltage, strip.load.volts)) continue
       const entry = draws.get(strip.supplyItemId) ?? { drawMa: 0, strips: 0, titles: [] }
       entry.drawMa += Math.ceil(strip.load.amps * 1000)
       entry.strips += 1
@@ -179,7 +180,8 @@ export function planPwmLoads(manifest: HardwareManifest): PwmLoadPlan {
   // The strips on one supply, every board's together, against its rating.
   for (const [supplyItemId, draw] of stripDrawsBySupply(manifest)) {
     const supply = benchSupply(manifest, supplyItemId)!
-    const issue = pwmStripsSupplyCurrentIssue(supply, draw.drawMa, draw.strips)
+    const other = manifest.items.find((item) => item.id === supplyItemId)?.otherBoards
+    const issue = pwmStripsSupplyCurrentIssue(supply, draw.drawMa + Math.ceil(other?.stripMa ?? 0), draw.strips + (other?.strips ?? 0))
     if (issue) push(`${supplyItemId}:strips-${issue.id}`, supply.name, issue)
   }
   return { blockers, warnings, recommendations }

@@ -19,6 +19,13 @@ share link, migrating it where a shape has changed.
   that uses it, and a relay on another board counts as its switch.
 - Pressing Next or Previous while a Sequence is mid-transition cuts to the new
   pattern in the preview, on the SD player and in the slideshow sketch alike.
+- A mistyped static address, gateway, subnet or DNS now stops the upload; the
+  sketch used to ignore it and take an address from the router without saying.
+- Checks warns about a Wi-Fi name longer than 32 bytes and a password that is
+  not empty, 8 to 63 characters, or 64 hex digits.
+- A supply within 10% of the LEDs' voltage, such as 5.1 V for 5 V LEDs, is
+  accepted; it used to raise the "can damage the LEDs" card.
+- A group's Group Output can no longer be deleted, since nothing could put it back.
 
 ### Fixed
 
@@ -54,6 +61,52 @@ share link, migrating it where a shape has changed.
 - Deleting a project or pattern whose file is in use says so and keeps it,
   instead of reporting success and bringing it back later.
 - Closing the serial monitor frees the port at once.
+- Ungrouping keeps a Speed or Reactivity you tuned inside the group, so the
+  pattern moves as it did.
+- A Control Deck pin on a node's speed or reactivity keeps working when the node
+  is grouped, and returns to the node when it is ungrouped.
+- Deleting a group, a collection pattern, a pin or a scene no longer leaves pins,
+  MIDI bindings or key bindings pointing at something that is gone.
+- Song titles and artists show for files with large cover art, and for tags
+  saved with unsynchronisation.
+- A mono track lights both sides of a stereo level meter in browsers without
+  AudioWorklet.
+- A new song no longer gives a restarted pattern a wild clock on the SD player,
+  and seeking a show backwards no longer runs a pattern in negative time.
+- A beat-counted Sequence step counts only the beats heard while it holds, on the
+  SD player as in the preview.
+- The radio station page accepts the right access code after the board has been
+  up for more than 24 days, and a Bluetooth show keeps smooth timing on a stream
+  that runs for days.
+- Code node: a line such as `if (x) { draw(); FastLED.show(); }` keeps its
+  `draw()` in a show; a number written `1'000` no longer hides the code after
+  it; and two functions with one name and different parameters are not reported
+  as a clash.
+- Very large, negative or non-numeric property values in a saved project no
+  longer produce a sketch that cannot compile.
+- Fire in Fire2012 style no longer wraps to full heat on the board at high
+  Cooling or on short matrices.
+- Wired Text with accented letters, symbols or emoji takes one cell per
+  character on the board, as in the preview.
+- DMX Channel rounds a fractional threshold on the board as the preview does.
+- Network Ripple keeps its existing ripples when every slot is full, in the
+  preview as on the board.
+- The Build Diagram and the strip overload card count every board that shares a
+  supply; a contactor coil driven from another board is found; and a supply that
+  is only switched by a board is not taken as that board's default.
+- Moving one part's I2C pin offers to move the whole bus, so a shared bus is not
+  split.
+- A Stereo VU Meter on a supply of the wrong voltage gets a Checks card.
+- Installing board support no longer says ready when the FastLED library failed
+  to install, and updating it no longer says complete when the board index did
+  not update.
+- Export Binary and Check capacity read the build's results before another build
+  can replace them.
+- Closing the page releases an internet radio station at once.
+- A song or SD video named after a Windows device, such as CON, is written to
+  the card under a name every version of Windows accepts.
+- Deleting a project or pattern whose file is locked before the build tools have
+  read it reports the failure.
 
 ## [1.2.0] - 2026-12-27
 

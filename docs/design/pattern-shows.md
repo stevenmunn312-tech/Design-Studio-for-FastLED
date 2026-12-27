@@ -420,6 +420,9 @@ transition. Restart clears that pattern's preview state by key prefix and runs i
 clock from zero. Resume keeps state and the show clock; while a show runs, the preview
 touches every Resume prefix each frame so the 30 s idle sweep does not reap it.
 
+A position that goes back past a Restart pattern's entry (a seek in the preview, a new
+song on the SD player) starts its clock again from the new position, keeping its state.
+
 The sketch adds `, bool entry` only on a Restart pattern whose render function has a
 non-const static or a persistent buffer; it is true on that first frame. A post-pass
 resets each non-const static to its initializer and `memset`s arrays and persistent
@@ -533,7 +536,9 @@ The lane editor edits the sequence on an axis that is the sum of the holds. Step
 numbered on their clips, flash and particle lanes are left out, and a value event snaps
 to the nearest step start (`showToSequence` reads values only where a step begins). A
 beat-counted sequence snaps to its beats. With Beat Transitions on, a Music Player hold
-counts beats from the player's beat source; Energy Pacing and Dwells & Bursts do not
+counts beats from the player's beat source, and only while the step holds: beats heard
+during its incoming transition are not counted (preview, slideshow sketch and SD player).
+A hold in seconds runs from the step's start, transition included. Energy Pacing and Dwells & Bursts do not
 run during a sequence. Next and Previous move between steps and do not walk the
 collection index. The slideshow sketch compiles the steps into a PROGMEM table, drops
 the dwell and next-pattern logic and narrows transition arms to the named styles; it

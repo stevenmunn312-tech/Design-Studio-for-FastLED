@@ -105,12 +105,16 @@ export function readySongCount(entries: MusicEntry[]): number {
 
 const safeTitle = (s: string) => s.replace(/[^a-zA-Z0-9_\- ]/g, '_')
 
+/** Names Windows before 11 opens as a device, whatever extension follows. */
+const WINDOWS_DEVICE_NAME = /^(con|prn|aux|nul|com\d|lpt\d) *$/i
+
 /** One card file name per song. Titles that differ only in characters a file
  *  name cannot hold, or in case, which FAT ignores, still get their own. */
 function songFileNames(titles: readonly string[]): string[] {
   const used = new Set<string>()
   return titles.map((title) => {
-    const base = safeTitle(title)
+    const safe = safeTitle(title)
+    const base = WINDOWS_DEVICE_NAME.test(safe) ? `${safe}_` : safe
     let name = base
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}`
     used.add(name.toLowerCase())

@@ -1,4 +1,5 @@
 import { partById, type PartPowerSupplySpec } from '../../build/parts/partCatalogue'
+import { sharedSupplyInfo } from '../../build/power/sharedSupply'
 
 /**
  * A power supply on the bench: one node per physical supply. It is either the
@@ -98,7 +99,7 @@ export function powerSupplyName<T extends NodeLike>(nodes: readonly T[], supply:
 
 /**
  * The supply that feeds an LED load: the one its `poweredBy` names, else the
- * first on the bench. With one supply there is nothing to choose, and a choice
+ * first on the bench that is not only switched from this board. With one supply there is nothing to choose, and a choice
  * left pointing at a removed supply falls back the same way.
  */
 export function supplyForLoad<T extends NodeLike>(
@@ -106,7 +107,10 @@ export function supplyForLoad<T extends NodeLike>(
   loadProps: Record<string, unknown>,
 ): T | undefined {
   const supplies = powerSupplies(nodes)
-  return supplies.find((supply) => supply.id === loadProps.poweredBy) ?? supplies[0]
+  // Another board's supply that a part here only switches feeds nothing here
+  // (build/boardPartition.ts), so it is never the fallback.
+  return supplies.find((supply) => supply.id === loadProps.poweredBy)
+    ?? supplies.find((supply) => !sharedSupplyInfo(supply)?.switchedOnly)
 }
 
 /**

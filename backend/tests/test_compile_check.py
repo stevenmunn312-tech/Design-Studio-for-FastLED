@@ -9,7 +9,7 @@ def test_compile_check_returns_measured_sizes_on_success(client, monkeypatch):
     monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
     monkeypatch.setattr(toolchain, "_FBUILD_BIN", "/fake/fbuild")
 
-    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False, collect=None):
         assert port == ""  # capacity check never uploads
         yield "Flash: 4.45KB / 31.50KB (14.1%)\n"
         yield "RAM:   367 bytes / 2.00KB (17.9%)\n"
@@ -86,7 +86,7 @@ def test_compile_check_surfaces_over_100_percent_usage_on_fbuild_overflow(client
     monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
     monkeypatch.setattr(toolchain, "_FBUILD_BIN", "/fake/fbuild")
 
-    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False, collect=None):
         yield "Flash: 38.39KB / 31.50KB (121.9%)\n"
         yield "region `.text' overflowed by 7052 bytes\n"
         return 1, "compile"
@@ -110,7 +110,7 @@ def test_compile_check_estimates_percentage_on_a_hard_linker_overflow(client, mo
     monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
     monkeypatch.setattr(toolchain, "_FBUILD_BIN", "/fake/fbuild")
 
-    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False, collect=None):
         yield "Memory: 8.00MB Flash, 320.00KB RAM\n"
         yield "ld.exe: region `dram0_0_seg' overflowed by 8734704 bytes\n"
         return 1, "compile"
@@ -130,7 +130,7 @@ def test_compile_check_reports_generic_error_when_not_overflow(client, monkeypat
     monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
     monkeypatch.setattr(toolchain, "_FBUILD_BIN", "/fake/fbuild")
 
-    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False, collect=None):
         yield "some unrelated compile error\n"
         return 1, "compile"
 
@@ -154,7 +154,7 @@ def test_compile_check_does_not_blame_the_sketch_for_a_build_lock_timeout(client
     monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
     monkeypatch.setattr(toolchain, "_FBUILD_BIN", "/fake/fbuild")
 
-    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False, collect=None):
         yield "another fbuild build is still running\n"
         return -1, "busy"
 
@@ -172,7 +172,7 @@ def test_compile_check_marks_a_real_compile_failure_as_not_busy(client, monkeypa
     monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
     monkeypatch.setattr(toolchain, "_FBUILD_BIN", "/fake/fbuild")
 
-    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False, collect=None):
         yield "some unrelated compile error\n"
         return 1, "compile"
 
@@ -244,8 +244,9 @@ def test_compile_check_reads_fbuilds_size_cache_on_a_no_op_rebuild(client, monke
                       "max_flash": 3145728, "max_ram": 327680},
     }))
 
-    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False, collect=None):
         yield "Nothing to do: build is up to date\n"
+        yield from collect(env)
         return 0, "compile"
 
     monkeypatch.setattr(firmware, "_compile_upload_fbuild", fake_compile_upload_fbuild)
@@ -255,3 +256,38 @@ def test_compile_check_reads_fbuilds_size_cache_on_a_no_op_rebuild(client, monke
     assert data["ok"] is True
     assert data["flash"] == {"usedBytes": 481164, "limitBytes": 3145728, "percent": 15}
     assert data["ram"] == {"usedBytes": 32880, "limitBytes": 327680, "percent": 10}
+
+
+def test_compile_check_reads_the_size_cache_before_a_queued_build_can_change_it(client, monkeypatch, tmp_path):
+    import json
+    monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
+    monkeypatch.setattr(toolchain, "_engine_for_board", lambda fqbn, ino="": "fbuild")
+    monkeypatch.setattr(toolchain, "_FBUILD_PROJECT_DIR", tmp_path)
+    monkeypatch.setattr(toolchain, "_fbuild_env_for_fqbn", lambda fqbn, flash_mb=None, usb_cdc=False: "env")
+    monkeypatch.setattr(toolchain, "_build_space_shortfall", lambda: None)
+    monkeypatch.setattr(toolchain, "_ensure_fbuild_project", lambda: iter(()))
+    monkeypatch.setattr(toolchain, "_write_fbuild_main", lambda ino, files=None: None)
+    release = tmp_path / ".fbuild" / "build" / "env" / "release"
+    release.mkdir(parents=True)
+
+    def measured(flash: int) -> None:
+        (release / ".firmware_size_cache.json").write_text(json.dumps({"size_info": {
+            "total_flash": flash, "max_flash": 1000, "total_ram": 1, "max_ram": 1000}}))
+
+    def fake_build(label, env_id, sink):
+        measured(100)
+        yield "Nothing to do: build is up to date\n"
+        return 0
+
+    monkeypatch.setattr(firmware, "_fbuild_build", fake_build)
+    real_release = toolchain._fbuild_build_lock.release
+
+    def release_to_a_queued_build(token):
+        real_release(token)
+        measured(900)
+
+    monkeypatch.setattr(toolchain._fbuild_build_lock, "release", release_to_a_queued_build)
+
+    r = client.post("/api/compile-check", json={"ino": "void setup(){}", "fqbn": "esp32:esp32:esp32"})
+    assert r.json()["ok"] is True
+    assert r.json()["flash"]["usedBytes"] == 100

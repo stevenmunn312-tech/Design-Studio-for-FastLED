@@ -144,6 +144,9 @@ export function playerEntryClockCpp(restart: readonly boolean[]): string {
     '    s.index = index;',
     '    if (fresh) { s.epoch = now; s.gen++; }',
     '  }',
+    // The position went back past the entry (a new song starts at zero): the
+    // clock starts again from there, rather than wrapping to a huge value.
+    '  if ((int32_t)(now - s.epoch) < 0) s.epoch = now;',
     '  *entry = s.seen != s.gen;',
     '  s.seen = s.gen;',
     '  bool restarting = index < sizeof(patternRestart) && pgm_read_byte(&patternRestart[index]);',

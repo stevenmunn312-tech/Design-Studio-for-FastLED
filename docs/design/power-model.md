@@ -53,7 +53,9 @@ flashed.
 - The "which supply do you have" prompt appears from 5 A of full white, not when
   any power-path part is on the bench, and `supplyPromptDismissed` hides it for
   the project. All supply cards are warnings with fixes; none holds an upload.
-- A supply whose voltage differs from the LED rail it powers blocks.
+- A supply whose voltage differs from the LED rail it powers blocks. Within 10% of the rail it is
+  that rail (`supplyFeedsRail`, `build/power/ledRail.ts`: the WS2812B datasheet's 4.5 to 5.5 V),
+  so a supply labelled 5.1 V feeds 5 V LEDs and sizes their cap.
 - `ELECTRICAL_RULESET_VERSION` is bumped when a rule changes plan output.
 - A Power Supply the user entered is one zone whatever it carries; only a
   recommended supply is packed to about 100 A.

@@ -279,9 +279,10 @@ def test_the_fbuild_export_route_serves_the_merged_image(client, monkeypatch, tm
     monkeypatch.setattr(firmware, "_EXPORT_DIR", tmp_path / "exports")
     release = tmp_path / "project" / ".fbuild" / "build" / "esp32_esp32_esp32s3" / "release"
 
-    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+    def fake_compile_upload_fbuild(label, ino, fqbn, port, flash_mb=None, usb_cdc=False, collect=None):
         _fbuild_parts(release, chip_id=9)
         yield "  [size] flash 12%\n"
+        yield from collect("esp32_esp32_esp32s3")
         return 0, "compile"
 
     monkeypatch.setattr(firmware, "_compile_upload_fbuild", fake_compile_upload_fbuild)
@@ -296,3 +297,37 @@ def test_the_fbuild_export_route_serves_the_merged_image(client, monkeypatch, tm
     assert image[0x10000:] == (release / "firmware.bin").read_bytes()
     # fbuild's own build directory is left as it was.
     assert (release / "firmware.bin").is_file()
+
+
+def test_an_fbuild_export_is_taken_before_a_queued_build_can_overwrite_it(client, monkeypatch, tmp_path):
+    env = "esp32_esp32_esp32s3"
+    release = tmp_path / "project" / ".fbuild" / "build" / env / "release"
+    monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
+    monkeypatch.setattr(toolchain, "_engine_for_board", lambda fqbn, ino="": "fbuild")
+    monkeypatch.setattr(toolchain, "_FBUILD_PROJECT_DIR", tmp_path / "project")
+    monkeypatch.setattr(toolchain, "_fbuild_env_for_fqbn", lambda fqbn, flash_mb=None, usb_cdc=False: env)
+    monkeypatch.setattr(toolchain, "_build_space_shortfall", lambda: None)
+    monkeypatch.setattr(toolchain, "_ensure_fbuild_project", lambda: iter(()))
+    monkeypatch.setattr(toolchain, "_write_fbuild_main", lambda ino, files=None: None)
+    monkeypatch.setattr(firmware, "_EXPORT_DIR", tmp_path / "exports")
+
+    def fake_build(label, env_id, sink):
+        _fbuild_parts(release, chip_id=9)
+        (release / "firmware.bin").write_bytes(b"mine" * 16)
+        yield ""
+        return 0
+
+    monkeypatch.setattr(firmware, "_fbuild_build", fake_build)
+    real_release = toolchain._fbuild_build_lock.release
+
+    def release_to_a_queued_build(token):
+        real_release(token)
+        (release / "firmware.bin").write_bytes(b"next" * 16)
+
+    monkeypatch.setattr(toolchain._fbuild_build_lock, "release", release_to_a_queued_build)
+
+    r = client.post("/api/compile-binary", json={
+        "ino": "void setup(){}", "fqbn": "esp32:esp32:esp32s3", "name": "Bench",
+    })
+    artifact_id = _marker(r.text).split("id=")[1].split(" ")[0]
+    assert client.get(f"/api/compile-binary/{artifact_id}").content[0x10000:] == b"mine" * 16

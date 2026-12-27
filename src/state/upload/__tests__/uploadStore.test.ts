@@ -1003,6 +1003,16 @@ describe('uploadStore — one target per board', () => {
     expect(useUploadStore.getState().status.message).toBe('Core install failed')
   })
 
+  it('does not call a core installed when its FastLED library failed', async () => {
+    const { useUploadStore } = await freshStores()
+    mocks.listCores.mockResolvedValue(['esp32:esp32'])
+    mocks.installCore.mockImplementation(async (_core: string, onLog: (chunk: string) => void) => {
+      onLog('*** FastLED library install failed (exit 1) ***\n')
+    })
+    await useUploadStore.getState().installCore('esp32:esp32')
+    expect(useUploadStore.getState().status).toEqual({ phase: 'error', message: 'FastLED install failed — see output' })
+  })
+
   it('records the board link each board was last flashed with, from project firmware only', async () => {
     const { useProjectStore, useUploadStore } = await freshStores()
     const { useUiStore } = await import('../../uiStore')

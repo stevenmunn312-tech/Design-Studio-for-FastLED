@@ -47,6 +47,25 @@ into it when wired, otherwise letting it persist (global buffers, so
 `fadeToBlackBy` trails accumulate on the device as in the preview). Names the
 Global section already uses are left out of the `a`/`b` declarations.
 
+### Duplicate names across Code nodes
+
+Every Global section lands in one sketch file, so two Code nodes defining one
+file-scope name block the build (`src/utils/codeGlobalValidation.ts`). Only
+what the sketch will hold counts:
+
+- Functions with different parameter types are overloads and are allowed.
+  Names, spacing, defaults and a by-value `const` do not count; a list the
+  check cannot read matches only an identical one.
+- A name the cleanup passes remove, because no node uses it, is allowed.
+- One pattern listed twice in a collection is written once and is allowed
+  (both entries then share its globals on the board).
+- One group used twice writes its Global section once per use, so its names
+  still clash; the card says to use it once, not to rename.
+
+A repeated identical alias, a prototype and anything inside a preprocessor
+conditional are allowed. Where the check is unsure it lets the build through
+and the compiler reports the clash.
+
 ## Preview
 
 ### Sandbox and trust

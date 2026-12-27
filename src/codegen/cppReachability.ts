@@ -47,8 +47,12 @@ const recentCode = new Map<string, string>()
 const maskLexemes = (source: string) => source.replace(LEXEMES, (text) => text.replace(/[^\r\n]/g, ' '))
 
 // Raw and plain strings, character literals and comments, matched together so
-// a quote inside a comment, or `//` inside a string, is not misread.
-const LEXEMES = /R"([^ ()\\\t\r\n]{0,16})\([\s\S]*?\)\1"|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g
+// a quote inside a comment, or `//` inside a string, is not misread. A quote
+// inside a number is a C++14 digit separator (`1'000`, `0xFF'FF`), not the
+// start of a character; a plain literal ends on its own line, so the apostrophe
+// of `#warning can't` opens nothing; and a `//` comment ending in a backslash
+// runs on to the next line.
+const LEXEMES = /R"([^ ()\\\t\r\n]{0,16})\([\s\S]*?\)\1"|"(?:\\\r?\n|\\.|[^"\\\r\n])*"|'(?<!(?<![\w'])\d[\w']*')(?:\\\r?\n|\\.|[^'\\\r\n])*'|\/\/(?:\\\r?\n|[^\n])*|\/\*[\s\S]*?\*\//g
 
 const callbacks = new Set(['setup', 'loop', 'serialEvent', 'app_main',
   'audio_info', 'audio_eof_mp3', 'audio_id3data', 'audio_showstreamtitle',

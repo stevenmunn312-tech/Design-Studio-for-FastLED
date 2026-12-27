@@ -14,6 +14,7 @@ import {
 import { boardByFqbn } from '../state/upload/uploadStore'
 import { controllerSettings, ledSupplyVolts } from './controllerSettings'
 import { PLANNED_ONE_WIRE_CHIPSETS, backupDataInput } from './power/ledRail'
+import { sharedSupplyInfo } from './power/sharedSupply'
 import { targetFamilyFromFqbn, type BuildTargetFamily } from './buildProfile'
 import {
   boardLogicVolts,
@@ -205,6 +206,11 @@ export interface HardwareManifestItem {
   pins: HardwarePinUse[]
   /** This part's lines that are wired to a GPIO expander or an external ADC. */
   providerLines?: HardwareProviderLine[]
+  /**
+   * A shared supply's loads on other boards (build/power/sharedSupply.ts):
+   * full white in mW, and their plain LED strips. Not a fact of the part.
+   */
+  otherBoards?: { ledMw: number; stripMa: number; strips: number }
   facts: Record<string, unknown>
   reasons?: string[]
 }
@@ -1430,6 +1436,7 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
         return {
           ...item,
           title: powerSupplyName(nodes, node),
+          ...otherBoardsOn(node),
           facts: {
             ...item.facts,
             voltage: rating.voltage,
@@ -2448,6 +2455,13 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
     unsupportedItems: items.filter((item) => !item.supported),
     mains,
   }
+}
+
+/** What other boards of the project run from a shared supply, for its item. */
+function otherBoardsOn(supply: StudioNode): Pick<HardwareManifestItem, 'otherBoards'> {
+  const shared = sharedSupplyInfo(supply)
+  if (!shared || (shared.otherLedMw <= 0 && shared.otherStripMa <= 0)) return {}
+  return { otherBoards: { ledMw: shared.otherLedMw, stripMa: shared.otherStripMa, strips: shared.otherStrips } }
 }
 
 /** "Contactor → Power Supply 1 + Power Supply 2: 7.56 A, 132 A inrush", for a switch's caption and facts. */

@@ -17,8 +17,8 @@ import {
 import { matchedLedProperties } from '../../state/output/ledOutputMatch'
 import { MAX_STRING_PARTICLES, STRING_PARTICLE_DECAY, ringTrackLeds, stringTrack, trackIndices, trackSplat, wrapTrack, type StringTrack } from '../../state/evaluator/stringTrack'
 import {
-  RIPPLE_LIFETIME_SEC, RIPPLE_MAX_RIPPLES, RIPPLE_WIDTH, advanceRipple, buildRippleTables, rippleBehaviour, ripplePoint,
-  rippleShape, type Ripple, type RippleTables,
+  RIPPLE_LIFETIME_SEC, RIPPLE_MAX_RIPPLES, RIPPLE_WIDTH, buildRippleTables, rippleBehaviour, ripplePoint,
+  rippleShape, stepRippleSlots, type Ripple, type RippleTables,
 } from '../shared/rippleNetwork'
 import { type Frame, type Palette, samplePalette, samplePaletteClamped, type RGB } from '../../state/palettes/ledColor'
 import type { Field, NodeEvaluators } from '../../state/evaluator/types'
@@ -633,7 +633,8 @@ export interface StringParticleOptions {
 interface RippleState {
   shapeKey: string
   tables: RippleTables
-  ripples: Ripple[]
+  /** One per slot, as the sketch's fixed arrays hold them. */
+  ripples: Array<Ripple | null>
   frame: Frame
   lastT: number
   prevTrigger: boolean
@@ -655,7 +656,8 @@ function evalRipple(key: string, props: Record<string, unknown>, trigger: boolea
   let state = rippleState.get(key)
   if (!state || state.shapeKey !== shapeKey) {
     state = {
-      shapeKey, tables: buildRippleTables(shape, ledsPerEdge, W, H), ripples: [], frame: rawBlankFrame(W, H),
+      shapeKey, tables: buildRippleTables(shape, ledsPerEdge, W, H),
+      ripples: new Array<Ripple | null>(RIPPLE_MAX_RIPPLES).fill(null), frame: rawBlankFrame(W, H),
       lastT: t, prevTrigger: trigger, spawnAcc: 0, born: 0,
     }
     seededRngState.delete(`${key}:ripple`)
@@ -677,28 +679,22 @@ function evalRipple(key: string, props: Record<string, unknown>, trigger: boolea
   s.spawnAcc -= spawns
   if (trigger && !s.prevTrigger) spawns++
   s.prevTrigger = trigger
-  for (let k = 0; k < spawns && s.ripples.length < RIPPLE_MAX_RIPPLES; k++) {
+  for (let k = 0; k < spawns; k++) {
+    const slot = s.ripples.indexOf(null)
+    if (slot < 0) break
     const node = startNode >= 0 && startNode < nodeCount ? startNode : Math.min(nodeCount - 1, Math.floor(rnd() * nodeCount))
     const start = rippleStart(s.tables, node)
     if (!start) break
-    s.ripples.push({ edge: start.edge, dir: start.dir, offset: 0, hue: ((s.born++ * 37) % 256) / 256, ageSec: 0 })
+    s.ripples[slot] = { edge: start.edge, dir: start.dir, offset: 0, hue: ((s.born++ * 37) % 256) / 256, ageSec: 0 }
   }
 
-  // Age and advance.
-  const next: Ripple[] = []
-  for (const r of s.ripples) {
-    const aged = { ...r, ageSec: r.ageSec + dt }
-    if (aged.ageSec >= lifetime) continue
-    for (const moved of advanceRipple(s.tables, aged, speed * dt, behaviour, rnd)) {
-      if (next.length < RIPPLE_MAX_RIPPLES) next.push(moved)
-    }
-  }
-  s.ripples = next
+  stepRippleSlots(s.tables, s.ripples, dt, speed * dt, lifetime, behaviour, rnd)
 
   // Fade the trail in place, then draw each head over `width` LEDs behind it.
   const frame = s.frame
   fadeFrameToBlackBy(frame, trailFadeSteps(key, t, trail))
   for (const r of s.ripples) {
+    if (!r) continue
     const life = 1 - r.ageSec / lifetime
     const c = samplePalette(palette, r.hue)
     for (let k = 0; k < width; k++) {
@@ -1069,7 +1065,9 @@ function evalFire2012(
   for (let step = 0; step < steps; step++) {
     for (let p = 0; p < P; p++)
       for (let s = 0; s < S; s++) {
-        const cool = Math.floor(fireRandom(nodeId, seed) * ((cooling * 10 / P) + 2))
+        // Held to a byte, as the sketch holds it: a short matrix or a high
+        // Cooling asks for more than 255.
+        const cool = Math.max(0, Math.min(255, Math.floor(fireRandom(nodeId, seed) * ((cooling * 10 / P) + 2))))
         heat[p][s] = Math.max(0, heat[p][s] - cool)
       }
     // Classic two-row lookahead: row p comes from the single row p-1 (closer to

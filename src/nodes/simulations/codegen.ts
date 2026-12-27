@@ -102,7 +102,10 @@ function fire2012Cpp(ctx: EmitContext): void {
   const steps = passStepFramesCpp(ln, `${phaseTag(id)}_heat`, passFramesCpp(ln, phaseTag(id)))
   ln(`    for(int _fs=0;_fs<${steps};_fs++){`)
   ln(`    for(int _p=0;_p<${P};_p++) for(int _s=0;_s<${S};_s++)`)
-  ln(`      ${HB}[_p][_s]=qsub8(${HB}[_p][_s],(uint8_t)(${rnd01}*((${cooling}*10.0f/(${P}))+2)));`)
+  // Held to a byte before the cast: a short matrix or a high Cooling asks for
+  // more than 255, which `(uint8_t)` would wrap to a small number. One draw,
+  // so it is not passed through a min/max macro that reads it twice.
+  ln(`      { float _qc=${rnd01}*((${cooling}*10.0f/(${P}))+2); ${HB}[_p][_s]=qsub8(${HB}[_p][_s],(uint8_t)(_qc>255.0f?255.0f:(_qc<0.0f?0.0f:_qc))); }`)
   // Classic two-row lookahead: row _p from the single row _p-1 (closer to
   // the base) plus a turbulence-wide sideways window at _p-2 (spread=1
   // reproduces the original fixed 4-sample kernel). As evalFire2012 in

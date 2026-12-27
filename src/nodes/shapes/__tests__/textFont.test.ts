@@ -74,7 +74,7 @@ function sketchFrame(nodes: StudioNode[], edges: StudioEdge[], marker: string, W
       // A PROGMEM table is a plain array here, and its read a plain index.
       .replace(/ PROGMEM = /, ' = ')
       .replace(/pgm_read_\w+\(&(_txt_\w+\[[^\]]*\])\)/g, '$1')
-      .replace(/const char\* _ts = [^;]+;/, 'let _ts = __text;')
+      .replace(/const char\* _utf = [^;]+; char _ts\[\d+\]; int _tl = 0;/, 'let _utf = __text; let _ts = []; let _tl = 0;')
       .replace(/fill_solid\([^;]+;/, '')
       .replace(/\bbuf_\w+\[/g, '__out[')
       .replace(/CRGB\((\d+),\s*(\d+),\s*(\d+)\)/g, '1')

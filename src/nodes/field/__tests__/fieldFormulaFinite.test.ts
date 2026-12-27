@@ -18,6 +18,13 @@ const edge = (source: string, sourceHandle: string, target: string, targetHandle
 beforeEach(() => resetEvaluatorState())
 
 describe('Field Formula non-finite results', () => {
+  // Finite in doubles, past 32-bit float's range: the board has infinity.
+  it.each(['exp(100)', 'pow(10,40)', '1e30*1e30', 'exp(100) + prev'])('%s is 0 in the preview, as on the board', (formula) => {
+    const n = node('n', 'FieldFormula', { formula })
+    const field = evaluateGraphFull([n], [], 0, 4, 4, {}, true, true).outputs.get('n')!.field as Float32Array
+    expect([...field]).toEqual(new Array(16).fill(0))
+  })
+
   it.each(['0.1/r', '0.1/r + prev'])('%s: the sketch writes 0 where the preview does', (formula) => {
     const n = node('n', 'FieldFormula', { formula })
     const field = evaluateGraphFull([n], [], 0, 16, 16, {}, true, true).outputs.get('n')!.field as Float32Array

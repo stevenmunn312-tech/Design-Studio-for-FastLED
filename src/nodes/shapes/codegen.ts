@@ -9,6 +9,7 @@ import {
   fontColumnCppRead,
   textScrollPeriodCpp,
   textWrapSpanCpp,
+  textLetterSpacing,
 } from '../shared/font'
 import { nodeTextFont } from '../shared/customFont'
 import { asAnimatedImage, asImage } from '../shared/image'
@@ -425,7 +426,7 @@ export const SHAPES_EMITTERS: NodeEmitters = {
   },
   Text({ node, id, p, ln, f, channelColor, ownBuf, incoming, needsT, globalLines, seedFrom }) {
     const ob = ownBuf()
-    const letterSpacing = Math.max(0, Math.round(Number(p.letterSpacing ?? 1)))
+    const letterSpacing = textLetterSpacing(p.letterSpacing)
     const hAlign = textAlignMode(p.hAlign ?? 'center', 'left', 'right')
     const vAlign = textAlignMode(p.vAlign ?? 'middle', 'top', 'bottom')
     const scrollAxis: 'horizontal' | 'vertical' = p.scrollAxis === 'vertical' ? 'vertical' : 'horizontal'
@@ -458,7 +459,12 @@ export const SHAPES_EMITTERS: NodeEmitters = {
       const colorE = channelColor('color', 0, 255, 255)
       const dynamic = !!incoming.get(`${node.id}:scroll`) || Number(p.scroll ?? 0) !== 0
       ln(`  { // Text (wired)`)
-      ln(`    const char* _ts = n_${safeId(textUp.srcId)}_${safeId(textUp.srcPort)}; int _tl = 0; while (_ts[_tl] && _tl < ${WIRED_TEXT_MAX}) _tl++; int _tn = _tl * ${stride * size};`)
+      // One cell per character, as the preview draws: the bytes that follow a
+      // UTF-8 character's first take none, so an accent or emoji the font
+      // lacks is one blank and not two to four.
+      ln(`    const char* _utf = n_${safeId(textUp.srcId)}_${safeId(textUp.srcPort)}; char _ts[${WIRED_TEXT_MAX}]; int _tl = 0;`)
+      ln(`    for (int _b = 0; _b < ${WIRED_TEXT_MAX} && _utf[_b]; _b++) if ((_utf[_b] & 0xC0) != 0x80) _ts[_tl++] = _utf[_b];`)
+      ln(`    int _tn = _tl * ${stride * size};`)
       ln(`    ${seedFrom('base')}`)
       if (dynamic) {
         needsT.v = true

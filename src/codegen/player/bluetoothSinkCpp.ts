@@ -124,6 +124,9 @@ ${sink.tap ? '    _a2dp.set_raw_stream_reader(_btTap);   // before the volume, s
     return _a2dp.is_connected() && _a2dp.get_audio_state() == ESP_A2D_AUDIO_STATE_STARTED;
   }
   float getAudioCurrentTime() { return _elapsedMs / 1000.0f; }
+  // The show clock in whole milliseconds: through float seconds it steps in
+  // tens of milliseconds on a stream days long with no track change.
+  uint32_t positionMs() { return _elapsedMs; }
 ${sink.songInfo ? '  float getAudioFileDuration() { return _btDurationMs / 1000.0f; }\n' : ''}
 ${sink.transport ? `
   // Ask the phone; its play state comes back in the stream.

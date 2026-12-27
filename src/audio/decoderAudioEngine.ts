@@ -153,6 +153,11 @@ export class DecoderAudioEngine {
 
     const analysisGate = context.createGain()
     analysisGate.gain.value = (this.volumeGains.get(element)?.gain.value ?? 1) > 0 ? 1 : 0
+    // A mono track feeds both channels. The splitter mixes discretely, so on
+    // its own it would leave the right one silent.
+    analysisGate.channelCount = 2
+    analysisGate.channelCountMode = 'explicit'
+    analysisGate.channelInterpretation = 'speakers'
     source.connect(analysisGate)
     analysisGate.connect(analyser)
     analysisGate.connect(splitter)

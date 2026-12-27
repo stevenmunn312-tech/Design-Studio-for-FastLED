@@ -59,7 +59,7 @@ function sketchFrame(nodes: StudioNode[], edges: StudioEdge[], marker: string, W
       // A PROGMEM table is a plain array here, and its read a plain index.
       .replace(/ PROGMEM = /, ' = ')
       .replace(/pgm_read_\w+\(&(_txt_\w+\[[^\]]*\])\)/g, '$1')
-      .replace(/const char\* _ts = [^;]+;/, 'let _ts = __text;')
+      .replace(/const char\* _utf = [^;]+; char _ts\[\d+\]; int _tl = 0;/, 'let _utf = __text; let _ts = []; let _tl = 0;')
       .replace(/fill_solid\([^;]+;/, '')
       .replace(/\bbuf_\w+\[/g, '__out[')
       .replace(/CRGB\((\d+),\s*(\d+),\s*(\d+)\)/g, '1')
@@ -228,4 +228,4 @@ describe('Text and Clock Display at size 1', () => {
 })
 
 const PREVIEW_HASHES = '9285c90d ea9668fd de52a05d cbe369cd 077f6a4d c22913fd 75e37b9b e79b0e47 e79b0e47 67e9992c ba711729 5071ccff 5071ccff'
-const SKETCH_HASHES = 'a643f7c3 57549ff1 36cc0e2d ba766662 04add563 c8ffb3f9 3a5b7068 0d9a28fc 0d9a28fc 1ec8b87d 1ff263b8 4d3f8a9a 4d3f8a9a'
+const SKETCH_HASHES = 'a643f7c3 57549ff1 36cc0e2d ba766662 04add563 4e5fb299 3a5b7068 0d9a28fc 0d9a28fc 1ec8b87d 1ff263b8 4d3f8a9a 4d3f8a9a'

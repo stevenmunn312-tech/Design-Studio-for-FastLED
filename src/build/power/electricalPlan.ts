@@ -289,6 +289,13 @@ export interface OwnedSupplyPlan {
   wattage: number
   /** The catalogue supply this is, when the user chose an exact part rather than typing a label's figures. */
   partId?: string
+  /** What other boards of the project run from it. */
+  otherBoards?: { ledMw: number; stripMa: number; strips: number }
+}
+
+/** Full white other boards' LEDs put on a shared supply, in mA at its voltage. */
+function otherBoardsLedMa(supply: OwnedSupplyPlan): number {
+  return Math.round((supply.otherBoards?.ledMw ?? 0) / supply.voltage)
 }
 
 function formatRuleCurrent(valueMa: number): string {
@@ -631,6 +638,7 @@ function ownedSupplyPlans(manifest: HardwareManifest): Map<string, OwnedSupplyPl
       ratedCurrentMa: Number(item.facts.ratedCurrentMa),
       wattage: Number(item.facts.wattage),
       ...(typeof item.facts.partId === 'string' ? { partId: item.facts.partId } : {}),
+      ...(item.otherBoards ? { otherBoards: item.otherBoards } : {}),
     }]))
 }
 
@@ -821,12 +829,15 @@ function groupSupplies(
   if (new Set(ownedZones.map((supply) => supply.ownedSupply!.itemId)).size > 1) {
     for (const supply of ownedZones) {
       const owned = supply.ownedSupply!
-      if (supply.designCurrentMa <= owned.ratedCurrentMa) continue
+      const otherMa = otherBoardsLedMa(owned)
+      const loadMa = supply.designCurrentMa + otherMa
+      if (loadMa <= owned.ratedCurrentMa) continue
+      const shared = otherMa > 0 ? `, and LEDs on other boards ${formatRuleCurrent(otherMa)} more` : ''
       warnings.push({
         id: `${owned.itemId}:segment-undersized`,
         severity: 'warning',
         title: owned.title,
-        detail: `${supply.outputTitles.join(', ')} ${supply.outputTitles.length === 1 ? 'draws' : 'draw'} ${formatRuleCurrent(supply.designCurrentMa)} at full white, more than ${owned.title}'s ${formatRuleCurrent(owned.ratedCurrentMa)}. The power cap is shared by the whole board, so it cannot keep this supply inside its rating when its segment is bright. Use a ${owned.voltage} V ${formatRuleCurrent(recommendedSupplyCurrentMa(supply.designCurrentMa))} supply for this segment. The wiring is sized for the ${formatRuleCurrent(owned.ratedCurrentMa)} supply, so it stays safe either way.`,
+        detail: `${supply.outputTitles.join(', ')} ${supply.outputTitles.length === 1 ? 'draws' : 'draw'} ${formatRuleCurrent(supply.designCurrentMa)} at full white${shared}, more than ${owned.title}'s ${formatRuleCurrent(owned.ratedCurrentMa)}. The power cap is shared by the whole board, so it cannot keep this supply inside its rating when its segment is bright. Use a ${owned.voltage} V ${formatRuleCurrent(recommendedSupplyCurrentMa(loadMa))} supply for this segment. The wiring is sized for the ${formatRuleCurrent(owned.ratedCurrentMa)} supply, so it stays safe either way.`,
       })
     }
   }
@@ -1266,11 +1277,19 @@ export function calculateElectricalPlan(
     if (zone) zone.stripLoadMa = strips.drawMa
   }
   const stripsOnSource = source?.ownedSupply ? stripDraws.get(source.ownedSupply.itemId) : undefined
+  // A shared source also carries what other boards run straight from it.
+  const otherLedOnSource = source?.ownedSupply ? otherBoardsLedMa(source.ownedSupply) : 0
+  const otherStripOnSource = Math.ceil(source?.ownedSupply?.otherBoards?.stripMa ?? 0)
   const sourceDrawMa = (source?.designCurrentMa ?? 0)
+    + otherLedOnSource + otherStripOnSource
     + directOnSource.reduce((sum, supply) => sum + supply.designCurrentMa, 0)
     + (stripsOnSource?.drawMa ?? 0)
   if (source?.ownedSupply && source.ownedSupply.voltage === source.voltage && sourceDrawMa > source.ownedSupply.ratedCurrentMa) {
-    const beside = [...directOnSource.flatMap((supply) => supply.outputTitles), ...(stripsOnSource?.titles ?? [])]
+    const beside = [
+      ...directOnSource.flatMap((supply) => supply.outputTitles),
+      ...(stripsOnSource?.titles ?? []),
+      ...(otherLedOnSource + otherStripOnSource > 0 ? ['loads on other boards'] : []),
+    ]
     const loads = beside.length > 0
       ? `The converters and ${beside.join(', ')} draw`
       : 'The converters draw'
