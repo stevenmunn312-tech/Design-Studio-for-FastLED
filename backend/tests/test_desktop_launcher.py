@@ -523,17 +523,28 @@ def test_the_copy_that_loses_the_port_hands_over_instead_of_opening_a_window(mon
     assert did == ["focus"]
 
 
-def test_only_one_copy_can_claim_the_port_and_its_server_answers_there():
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind((launcher.HOST, 0))
+        return probe.getsockname()[1]
+
+
+def test_only_one_copy_can_claim_the_port():
+    port = _free_port()
+    sock = launcher._claim_port(port)
+    assert sock is not None
+    assert launcher._claim_port(port) is None
+    sock.close()
+
+
+def test_the_server_answers_on_the_claimed_port_and_frees_it():
+    pytest.importorskip("uvicorn")  # not among the backend CI job's packages
     from fastapi import FastAPI
 
     app = FastAPI()
     launcher.add_desktop_routes(app)
-    with socket.socket() as probe:
-        probe.bind((launcher.HOST, 0))
-        port = probe.getsockname()[1]
+    port = _free_port()
     sock = launcher._claim_port(port)
-    assert sock is not None
-    assert launcher._claim_port(port) is None
     server, thread = launcher._start_server(app, port, sock)
     try:
         assert launcher._starting_desktop_version(port) == launcher.app_version()
