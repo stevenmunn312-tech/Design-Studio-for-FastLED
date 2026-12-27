@@ -52,9 +52,10 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
   from `7925564f4` to `cdf1b9102` on 2026-12-27 for faults the smoke test found.
 - [x] Clean-machine smoke test on the draft's packages, on GitHub: all five passed
   ([results](docs/release/clean-machine-smoke-test.md#results)).
-- [ ] Short board test of the Store package in a new standard account.
+- [x] Short board test of the Store package in a new standard account.
 - [ ] Delete the unpublished `v1.2.0-superseded` draft once 1.2.0 is out.
-- [ ] Release notes in the draft, keeping its integrity record; publish.
+- [x] Release notes in the draft, keeping its integrity record.
+- [ ] Publish the draft.
 - [ ] Store MSIX from the same run, checked against `SHA256SUMS.txt`, submitted
   from Edge. GitHub deletes the run's copy on 2027-01-26.
 - [ ] Record the release in the versioning doc's table and point the website
