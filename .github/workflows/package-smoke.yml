@@ -3,19 +3,16 @@ name: Package Smoke Test
 # Runs a release's packages on fresh machines the way a new user would: first
 # launch, first build with nothing cached, save, recovery, offline, close
 # (docs/release/clean-machine-smoke-test.md#on-github). It downloads the exact
-# files a Release run built and checks them against that run's SHA256SUMS.txt.
+# files a Release or Desktop Packages run built and checks each against the
+# SHA-256 its build job wrote. Run it on a Desktop Packages run before tagging.
 # It publishes nothing. A real board still needs a person.
 #
-# Manual only. The archives of a Release run are kept for 7 days.
+# Manual only. Both runs keep their archives for 7 days.
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: Release tag (vX.Y.Z)
-        required: true
-        type: string
       run_id:
-        description: The Release run that built it
+        description: The Release or Desktop Packages run that built the packages
         required: true
         type: string
 
@@ -24,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: package-smoke-${{ inputs.tag }}
+  group: package-smoke-${{ inputs.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -63,30 +60,21 @@ jobs:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
 
-      - name: Download SHA256SUMS.txt
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
-        with:
-          name: release-checksums-${{ inputs.tag }}
-          path: checksums
-          run-id: ${{ inputs.run_id }}
-          github-token: ${{ github.token }}
-
       - name: Check the package and run the smoke test
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
           KIND: ${{ matrix.kind }}
         run: |
           file=$(find package -type f ! -name '*.sha256')
-          python - "$file" checksums/SHA256SUMS.txt <<'PY'
+          python - "$file" <<'PY'
           import hashlib, sys
           from pathlib import Path
           package = Path(sys.argv[1])
-          sums = dict(reversed(line.split()) for line in Path(sys.argv[2]).read_text().splitlines() if line.strip())
-          assert hashlib.sha256(package.read_bytes()).hexdigest() == sums[package.name], "SHA-256 does not match"
-          print(package.name, "matches SHA256SUMS.txt")
+          digest = hashlib.sha256(package.read_bytes()).hexdigest()
+          assert digest == Path(f"{package}.sha256").read_text().split()[0], "SHA-256 does not match"
+          print(package.name, digest, "matches")
           PY
-          run=(python -u scripts/release/package_smoke.py "$KIND" "$file" --version "${RELEASE_TAG#v}" --report report)
+          run=(python -u scripts/release/package_smoke.py "$KIND" "$file" --report report)
           if [ "$KIND" = linux ]; then
             xvfb-run -a -s "-screen 0 1440x900x24" "${run[@]}"
           else

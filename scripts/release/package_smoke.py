@@ -119,6 +119,10 @@ class Package:
     def start(self) -> None:
         raise NotImplementedError
 
+    def start_again(self) -> None:
+        """What a user's second double-click does while the app runs."""
+        self.start()
+
     def close(self, page: Page) -> None:
         # Quitting the app window's browser is how a user stops the Studio.
         page.context.browser.new_browser_cdp_session().send("Browser.close")
@@ -281,7 +285,7 @@ class MacPackage(Package):
         # `open` starts it as Finder does. With
         # no developer directory, macOS's git and python3 stubs do not run.
         env = {"DEVELOPER_DIR": "/nonexistent", **(DEAD_PROXY if self.offline else {})}
-        command = ["open", "-n", str(self.app)]
+        command = ["open", str(self.app)]
         for name, value in env.items():
             command += ["--env", f"{name}={value}"]
         # `open` hands its own environment on, so it gets Finder's.
@@ -447,7 +451,7 @@ class Smoke:
         before = {process.pid for process in self.package.launchers()}
         check(len(before) >= 1, "the app is not running")
         browsers = self.browser_tabs_open()
-        self.package.start()
+        self.package.start_again()
         time.sleep(5)
         wait_for("The second copy stepping aside", 30, lambda: {p.pid for p in self.package.launchers()} == before)
         opened = self.browser_tabs_open() - browsers
@@ -470,6 +474,7 @@ class Smoke:
         # Autosave writes ten seconds after the last edit (AUTOSAVE_INTERVAL).
         self.page.wait_for_timeout(15_000)
         doomed = [child for app in self.package.launchers() for child in [app, *app.children(recursive=True)]]
+        doomed += self.app_windows()
         for process in doomed:
             try:
                 process.kill()
@@ -481,6 +486,19 @@ class Smoke:
         value = self.speed().input_value()
         check(value == "0.9", f"the project reopened with speed {value}, not 0.9")
         return "killed 15 s after an edit; the project reopened with it"
+
+    def app_windows(self) -> list[psutil.Process]:
+        """The browser drawing the app's window on macOS and Linux: it has the
+        app's own profile, and can outlive a killed app."""
+        found = []
+        for process in psutil.process_iter():
+            try:
+                if any(APP_NAME.lower() in part.lower().replace("-", " ") for part in process.cmdline()
+                       if part.startswith("--user-data-dir=")):
+                    found.append(process)
+            except (psutil.Error, OSError):
+                pass
+        return found
 
     def close(self) -> str:
         self.package.close(self.page)
@@ -502,7 +520,7 @@ class Smoke:
         for number in range(1, rounds + 1):
             self.package.start()
             wait_for("The app's local server", 60, lambda: call("/api/desktop/status", timeout=2), 0.05)
-            self.package.start()
+            self.package.start_again()
             self.launch_attach(f"round {number}: the window")
             time.sleep(5)
             check(call("/api/desktop/status", timeout=20), f"round {number}: the app stopped answering")
@@ -549,17 +567,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("kind", choices=PACKAGES)
     parser.add_argument("package", type=Path)
-    parser.add_argument("--version", required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("This changes machine settings; it runs only on a GitHub runner.")
+    version = re.search(r"-(\d+\.\d+\.\d+)-", args.package.name).group(1)
     report = args.report.resolve()
     report.mkdir(parents=True, exist_ok=True)
     work = Path.home() / "Downloads" / "package-smoke"
     work.mkdir(parents=True)
     with sync_playwright() as playwright:
-        smoke = Smoke(PACKAGES[args.kind](args.package.resolve(), work), args.version, report, playwright)
+        smoke = Smoke(PACKAGES[args.kind](args.package.resolve(), work), version, report, playwright)
         try:
             passed = smoke.run()
         finally:
