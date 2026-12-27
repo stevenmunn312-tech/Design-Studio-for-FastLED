@@ -178,3 +178,11 @@ def test_every_vendored_archive_has_a_recorded_digest():
     assert len(toolchain._PINNED_ARCHIVE_SHA256) == 12
     for url, digest in toolchain._PINNED_ARCHIVE_SHA256.items():
         assert digest is not None and re.fullmatch(r"[0-9a-f]{64}", digest), url
+
+
+def test_build_tools_reach_localhost_past_a_proxy():
+    # With HTTP_PROXY set and no exception, fbuild could not reach its daemon.
+    assert "localhost,127.0.0.1" in toolchain._TOOLCHAIN_ENV["NO_PROXY"]
+    assert toolchain._TOOLCHAIN_ENV["no_proxy"] == toolchain._TOOLCHAIN_ENV["NO_PROXY"]
+    assert toolchain._with_localhost_exception("corp.example, localhost") == "corp.example,localhost,127.0.0.1,::1"
+    assert toolchain._with_localhost_exception("*") == "*"

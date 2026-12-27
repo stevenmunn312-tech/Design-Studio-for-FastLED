@@ -2141,6 +2141,21 @@ if _ESPTOOL_BIN and not os.environ.get("FBUILD_ESPTOOL_PATH", "").strip():
     _TOOLCHAIN_ENV["FBUILD_ESPTOOL_PATH"] = _ESPTOOL_BIN
 
 
+# fbuild and its daemon talk over localhost. With a proxy in the environment and
+# no exception for localhost, fbuild sent those calls to the proxy and every
+# build stopped on "daemon did not become healthy". Only the tools get this: in
+# this process it would make urllib ignore the system's own proxy settings.
+def _with_localhost_exception(value: str) -> str:
+    names = [name.strip() for name in value.split(",") if name.strip()]
+    if "*" in names:
+        return value
+    return ",".join([*names, *(name for name in ("localhost", "127.0.0.1", "::1") if name not in names)])
+
+
+_NO_PROXY = _with_localhost_exception(os.environ.get("no_proxy") or os.environ.get("NO_PROXY") or "")
+_TOOLCHAIN_ENV.update(NO_PROXY=_NO_PROXY, no_proxy=_NO_PROXY)
+
+
 # The build currently running, so a user who picked the wrong board can stop it
 # instead of waiting out a compile they no longer want.
 #
@@ -2267,7 +2282,7 @@ def _stop_fbuild_daemon() -> None:
     try:
         status = subprocess.run(
             [_FBUILD_BIN, "daemon", "status"], capture_output=True, text=True, timeout=15,
-            cwd=_FBUILD_PROJECT_DIR, creationflags=NO_CONSOLE_WINDOW,
+            env=_TOOLCHAIN_ENV, cwd=_FBUILD_PROJECT_DIR, creationflags=NO_CONSOLE_WINDOW,
         )
         found = _FBUILD_DAEMON_PID.search(status.stdout + status.stderr)
         if sys.platform == "win32" and found:
@@ -2275,7 +2290,7 @@ def _stop_fbuild_daemon() -> None:
                            capture_output=True, check=False, timeout=15, creationflags=NO_CONSOLE_WINDOW)
         else:
             subprocess.run([_FBUILD_BIN, "daemon", "stop"], capture_output=True, timeout=30,
-                           cwd=_FBUILD_PROJECT_DIR, creationflags=NO_CONSOLE_WINDOW)
+                           env=_TOOLCHAIN_ENV, cwd=_FBUILD_PROJECT_DIR, creationflags=NO_CONSOLE_WINDOW)
     except (OSError, subprocess.SubprocessError):
         pass
 

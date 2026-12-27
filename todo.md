@@ -58,18 +58,15 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 
 ## 1.3.0 release
 
+- [ ] On macOS and Linux, closing the app window within three seconds of opening it
+  reopens the Studio in the default browser: `start_chromium` in `desktop/launcher.py`
+  reads any early exit as a window that failed to open.
 - [ ] Apple Developer Program enrolment approved (paid 2026-12-17), secrets
   added, and a macOS-only Desktop Packages run signed, notarized and checked
   ([macOS signing](docs/release/macos-signing.md)); then
   `MACOS_SIGNING_REQUIRED=true`.
 - [ ] Give the Digital Sensor and Analog Sensor Help examples a part, so their
   preview control works; it reads "unavailable" until a part is added.
-- [ ] Opening the Windows app a second time before its window exists also opens a
-  browser tab: the launcher finds a Studio with no window to bring forward
-  (`_focus_running_window` in `desktop/launcher.py`). Wait for the window instead.
-- [ ] On macOS and Linux, a proxy set in the environment with no localhost exception
-  stops fbuild reaching its own daemon ("daemon did not become healthy"). Give
-  fbuild a `NO_PROXY` for localhost.
 
 ## Open from the 2026-12-05 app review
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import io
+import json
 import os
 import sys
 from pathlib import Path
@@ -93,7 +95,7 @@ def test_focus_endpoint_raises_the_native_window_when_one_exists():
     client = TestClient(app)
     raised: list[bool] = []
 
-    assert client.post("/api/desktop/focus").json() == {"ok": True, "focused": False}
+    assert client.post("/api/desktop/focus").json() == {"ok": True, "focused": False, "opening": False}
 
     app.state.desktop_focus = lambda: raised.append(True)
     assert client.post("/api/desktop/focus").json() == {"ok": True, "focused": True}
@@ -458,6 +460,69 @@ def test_a_second_launch_of_the_same_version_focuses_the_first(monkeypatch):
 
     assert launcher.main() == 0
     assert focused == [launcher.DEFAULT_PORT]
+
+
+class _Answers:
+    """Stands in for the running Studio's replies to the focus request."""
+
+    def __init__(self, *answers: dict) -> None:
+        self.answers = list(answers)
+
+    def open(self, _request, timeout):
+        answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        return io.BytesIO(json.dumps(answer).encode())
+
+
+def test_a_second_launch_waits_for_a_window_still_opening(monkeypatch):
+    monkeypatch.setattr(launcher.time, "sleep", lambda _seconds: None)
+    opening = {"focused": False, "opening": True}
+    monkeypatch.setattr(launcher, "_local_opener", _Answers(opening, opening, {"focused": True}))
+    assert launcher._focus_running_window(1) is True
+
+    # A Studio that runs in the browser has no window to wait for.
+    monkeypatch.setattr(launcher, "_local_opener", _Answers({"focused": False, "opening": False}))
+    assert launcher._focus_running_window(1) is False
+
+    monkeypatch.setattr(launcher, "_local_opener", _Answers(opening))
+    assert launcher._focus_running_window(1, wait_seconds=0) is False
+
+
+def _second_copy(monkeypatch, versions):
+    """main() as a second copy would run it; returns what it did."""
+    did: list[str] = []
+    monkeypatch.setattr(launcher.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(launcher, "_running_desktop_version", lambda port: versions.pop(0))
+    monkeypatch.setattr(launcher, "app_version", lambda: "1.2.0")
+    monkeypatch.setattr(launcher, "_report_error", lambda text: did.append(f"error: {text}"))
+    monkeypatch.setattr(launcher, "_focus_running_window", lambda port: did.append("focus") or True)
+    monkeypatch.delenv("FLS_NO_BROWSER", raising=False)
+    monkeypatch.delenv("FLS_DESKTOP_PORT", raising=False)
+    return did
+
+
+def test_a_second_copy_waits_for_a_first_that_holds_the_port_but_does_not_answer_yet(monkeypatch):
+    did = _second_copy(monkeypatch, [None, None, "1.2.0"])
+    monkeypatch.setattr(launcher, "_port_available", lambda port: False)
+    assert launcher.main() == 0
+    assert did == ["focus"]
+
+
+def test_the_copy_that_loses_the_port_hands_over_instead_of_opening_a_window(monkeypatch, tmp_path):
+    did = _second_copy(monkeypatch, [None, "1.2.0"])
+    monkeypatch.setattr(launcher, "_port_available", lambda port: True)
+    monkeypatch.setattr(launcher, "configure_environment", lambda: tmp_path)
+    monkeypatch.setattr(launcher, "logs_to_file", lambda **_kwargs: False)
+    monkeypatch.setattr(launcher, "find_chromium", lambda: None)
+    monkeypatch.setattr(launcher, "native_window_available", lambda: True)
+    monkeypatch.setattr(launcher, "create_app", lambda: SimpleNamespace(state=SimpleNamespace()))
+    monkeypatch.setattr(launcher, "run_native_window", lambda *_args: did.append("window"))
+    server = SimpleNamespace(started=False, should_exit=False)
+    thread = SimpleNamespace(join=lambda timeout: None)
+    monkeypatch.setattr(launcher, "_start_server", lambda app, port: (server, thread))
+    # The other copy's page answers.
+    monkeypatch.setattr(launcher, "_wait_until_ready", lambda port, server_thread: True)
+    assert launcher.main() == 0
+    assert did == ["focus"] and server.should_exit
 
 
 def test_the_helper_tells_the_page_it_serves_to_call_its_own_origin():

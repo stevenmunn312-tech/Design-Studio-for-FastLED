@@ -230,8 +230,10 @@ project. Most of the release is fixes, many of them to stop work being lost.
 ### Fixed
 
 - On Windows, opening the app a second time while it was still starting could freeze
-  it until it was ended in Task Manager. The running window now comes forward, and a
-  slow PC no longer opens a second copy in the web browser.
+  it until it was ended in Task Manager, or open a second copy in the web browser.
+  The one window now comes forward.
+- On macOS and Linux, builds work with a proxy set in the environment that has no
+  exception for localhost. They stopped on "daemon did not become healthy".
 - A Music Player show of about a hundred patterns builds on an ESP32-S3. It fitted the
   board, but stopped with `literal target out of range`.
 - Checks now stops an SD Music Player show with too many patterns for the board's

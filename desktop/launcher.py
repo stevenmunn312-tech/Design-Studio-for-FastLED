@@ -125,6 +125,8 @@ def add_desktop_routes(app) -> None:
         # Set by the launcher once a native window exists; a second launch
         # asks this instance to bring that window forward.
         app.state.desktop_focus = None
+        # True while the launcher is still opening that window.
+        app.state.desktop_opening = False
     if any(getattr(route, "name", None) == "desktop-status" for route in app.routes):
         return
     from fastapi import Response
@@ -149,7 +151,7 @@ def add_desktop_routes(app) -> None:
     def desktop_focus() -> dict[str, object]:
         focus = app.state.desktop_focus
         if focus is None:
-            return {"ok": True, "focused": False}
+            return {"ok": True, "focused": False, "opening": app.state.desktop_opening}
         focus()
         return {"ok": True, "focused": True}
 
@@ -199,15 +201,50 @@ def _running_desktop_version(port: int) -> str | None:
     return str(data.get("version") or "unknown")
 
 
-def _focus_running_window(port: int) -> bool:
-    """Ask a running desktop instance to raise its native window."""
-    request = urllib.request.Request(f"http://localhost:{port}/api/desktop/focus", data=b"", method="POST")
-    try:
-        # Long enough for a slow PC: giving up opens a second Studio in the browser.
-        with _local_opener.open(request, timeout=10) as response:
-            return json.loads(response.read().decode("utf-8")).get("focused") is True
-    except _LOCAL_CALL_ERRORS:
-        return False
+def _focus_running_window(port: int, wait_seconds: float = 30.0) -> bool:
+    """Ask a running desktop instance to raise its native window.
+
+    One opened a moment ago may not have its window yet; it says so, and this
+    waits for it. False means that instance has no window of its own.
+    """
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        request = urllib.request.Request(f"http://localhost:{port}/api/desktop/focus", data=b"", method="POST")
+        try:
+            # Long enough for a slow PC: giving up opens a second Studio in the browser.
+            with _local_opener.open(request, timeout=10) as response:
+                answer = json.loads(response.read().decode("utf-8"))
+        except _LOCAL_CALL_ERRORS:
+            return False
+        if answer.get("focused") is True:
+            return True
+        if answer.get("opening") is not True or time.monotonic() >= deadline:
+            return False
+        time.sleep(0.25)
+
+
+def _starting_desktop_version(port: int, wait_seconds: float = 10.0) -> str | None:
+    """`_running_desktop_version` for a port just found taken: another copy
+    opened at the same moment holds it before it answers."""
+    deadline = time.monotonic() + wait_seconds
+    while (running := _running_desktop_version(port)) is None and time.monotonic() < deadline:
+        time.sleep(0.25)
+    return running
+
+
+def _hand_over(running: str, port: int, *, headless: bool) -> int:
+    """Leave the port to the Studio already on it; this process's exit code."""
+    if running != app_version():
+        # Focusing it would hand the user a different version than the one
+        # they opened, and both cannot serve one port.
+        _report_error(
+            f"{APP_NAME} {running} is already running. "
+            f"Close it, then open version {app_version()} again."
+        )
+        return 2
+    if not headless and not _focus_running_window(port):
+        webbrowser.open(f"http://localhost:{port}/")
+    return 0
 
 
 def _port_available(port: int) -> bool:
@@ -567,6 +604,7 @@ def run_native_window(app, url: str, data: Path) -> None:
         )
     finally:
         app.state.desktop_focus = None
+        app.state.desktop_opening = False  # closing now, so nothing to wait for
 
 
 # ── Chromium app window (macOS, Linux) ────────────────────────────────────────
@@ -693,6 +731,7 @@ def run_chromium_window(app, process: subprocess.Popen, command: list[str], *, m
         pass
     finally:
         app.state.desktop_focus = None
+        app.state.desktop_opening = False  # closing now, so nothing to wait for
         if process.poll() is None:
             _stop_process(process)
 
@@ -876,18 +915,10 @@ def main() -> int:
     console = _has_console() and not macos_app
 
     running = _running_desktop_version(port)
+    if running is None and not _port_available(port):
+        running = _starting_desktop_version(port)
     if running is not None:
-        if running != app_version():
-            # Focusing it would hand the user a different version than the one
-            # they opened, and both cannot serve one port.
-            _report_error(
-                f"{APP_NAME} {running} is already running. "
-                f"Close it, then open version {app_version()} again."
-            )
-            return 2
-        if not headless and not _focus_running_window(port):
-            webbrowser.open(url)
-        return 0
+        return _hand_over(running, port, headless=headless)
     if not _port_available(port):
         _report_error(
             f"{APP_NAME} cannot start because localhost port {port} is already in use.\n"
@@ -914,9 +945,15 @@ def main() -> int:
         uvicorn.run(app, host=HOST, port=port, log_level="warning", access_log=False)
         return 0
 
+    app.state.desktop_opening = True
     server, thread = _start_server(app, port)
-    if not _wait_until_ready(port, server_thread=thread):
+    # Two copies opened at once can both find the port free. The one that does
+    # not get it may still see the other's page answer.
+    if not _wait_until_ready(port, server_thread=thread) or not server.started:
         _stop_server(server, thread)
+        running = _running_desktop_version(port)
+        if running is not None:
+            return _hand_over(running, port, headless=headless)
         _report_error(f"{APP_NAME} could not start its local server. Details are in {data / 'desktop.log'}.")
         return 1
     try:
@@ -927,6 +964,7 @@ def main() -> int:
         elif window is not None:
             run_chromium_window(app, window, command, macos_app=macos_app)
         elif os.name == "nt":
+            app.state.desktop_opening = False
             # Windowed build without WebView2: the message box is the only
             # handle the user has on the background server.
             webbrowser.open(url)
@@ -936,6 +974,7 @@ def main() -> int:
                 "Keep this message open while you use the Studio. Choose OK to stop it."
             )
         else:
+            app.state.desktop_opening = False
             webbrowser.open(url)
             if in_terminal:
                 _print_terminal_notice(url, data)

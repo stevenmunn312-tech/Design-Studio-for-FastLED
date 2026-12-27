@@ -53,8 +53,6 @@ WINDOWS_ENV = {
 }
 DEAD_PROXY = {name: "http://127.0.0.1:9" for name in
               ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")}
-# fbuild talks to its own daemon over localhost, which offline does not cut.
-DEAD_PROXY |= {"NO_PROXY": "localhost,127.0.0.1", "no_proxy": "localhost,127.0.0.1"}
 
 local_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -497,6 +495,9 @@ class Smoke:
         self.speed().wait_for(timeout=30_000)
         value = self.speed().input_value()
         check(value == "0.9", f"the project reopened with speed {value}, not 0.9")
+        # The close comes next. A Chromium window closed within three seconds of
+        # opening (CHROMIUM_STARTUP_SECONDS) counts as one that failed to open.
+        time.sleep(5)
         return "killed 15 s after an edit; the project reopened with it"
 
     def app_windows(self) -> list[psutil.Process]:
@@ -527,16 +528,20 @@ class Smoke:
         return f"{self.build(BUILD_MINUTES)}; {how}"
 
     def impatient_launch(self) -> str:
-        """Open the app again while it is still opening, a few times over."""
-        rounds = 6
+        """Open the app again while it is still opening: at once, and as soon as it answers."""
+        rounds = 8
         for number in range(1, rounds + 1):
+            browsers = self.browser_tabs_open()
             self.package.start()
-            wait_for("The app's local server", 60, lambda: call("/api/desktop/status", timeout=2), 0.05)
+            if number % 2:
+                wait_for("The app's local server", 60, lambda: call("/api/desktop/status", timeout=2), 0.05)
             self.package.start_again()
             self.launch_attach(f"round {number}: the window")
             time.sleep(5)
             check(call("/api/desktop/status", timeout=20), f"round {number}: the app stopped answering")
-            wait_for(f"Round {number}: one copy running", 30, lambda: len(self.package.launchers()) == 1)
+            wait_for(f"Round {number}: one copy running", 45, lambda: len(self.package.launchers()) == 1)
+            opened = self.browser_tabs_open() - browsers
+            check(not opened, f"round {number}: a web browser opened as well: {', '.join(sorted(opened))}")
             self.close()
         return f"opened twice in a row {rounds} times; one working window each time"
 
