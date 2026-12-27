@@ -34,7 +34,11 @@ move to 1.3.0. In order:
   2.5.61 was the newest on 2026-12-27.
 - [x] Code freeze, 2026-12-27. Until the `v1.2.0` tag, app and helper code
   changes only to fix a fault the release checks find; docs may still change.
-- [ ] One full compile matrix on GitHub, on both engines, from the frozen commit.
+- [x] One full compile matrix on GitHub, on both engines, from the frozen commit
+  ([run](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/51995819681)).
+  It found three faults, fixed and rebuilt in
+  [a second](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/52000370720) and
+  [a third run](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/52027988145).
 - [ ] Review and update all docs, README, support matrix and notices.
 
 Then the [release checklist](docs/release/versioning-and-releases.md#release-checklist):
