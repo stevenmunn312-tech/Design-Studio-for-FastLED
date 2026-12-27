@@ -7,5 +7,8 @@ pyserial==3.5
 python-multipart==0.0.32
 pytest==9.1.1
 httpx==0.28.1
+# test_serial_release.py needs a real server: a TestClient never disconnects
+# mid-response. The plain package, without the [standard] extras.
+uvicorn==0.51.0
 # test_release_workflow.py reads .github/workflows/*.yml.
 PyYAML==6.0.3
