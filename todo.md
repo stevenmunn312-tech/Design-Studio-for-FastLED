@@ -45,15 +45,14 @@ move to 1.3.0. In order:
 Then the [release checklist](docs/release/versioning-and-releases.md#release-checklist):
 
 - [x] Changelog: move Unreleased into 1.2.0 and set its date to the tag date.
-  Dated 2026-12-27; change it if the tag is cut on another day.
-- [ ] CI green on the commit to tag.
-- [ ] Annotated tag `v1.2.0` on that commit, pushed on its own; the release
-  workflow gates it and drafts the GitHub release. It has never run past its
-  gate. Leave `MACOS_SIGNING_REQUIRED` unset.
+- [x] CI green on the commit to tag.
+- [x] Annotated tag `v1.2.0` on that commit, pushed on its own. The
+  [release run](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/52041517971)
+  passed and drafted the release; its files match `SHA256SUMS.txt`.
 - [ ] Clean-machine smoke test on the draft's packages.
 - [ ] Release notes in the draft, keeping its integrity record; publish.
 - [ ] Store MSIX from the same run, checked against `SHA256SUMS.txt`, submitted
-  from Edge.
+  from Edge. GitHub deletes the run's copy on 2027-01-26.
 - [ ] Record the release in the versioning doc's table and point the website
   at it.
 
