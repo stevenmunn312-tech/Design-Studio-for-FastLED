@@ -1,7 +1,7 @@
 # Todo
 
-Active steps only. 1.1.0 is released on GitHub, the website and the Microsoft
-Store (2026-12-05). Every code finding of the two 2026-12-05 app review passes
+Active steps only. 1.2.0 is released on GitHub and the Microsoft Store
+(2026-12-27). Every code finding of the two 2026-12-05 app review passes
 is done and recorded in the [changelog](CHANGELOG.md) and Git history; what is
 left of them needs a real machine or a later dependency release. Tick each step
 when its outcome is recorded where it belongs, and empty this file when they are
@@ -57,10 +57,10 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 - [x] Release notes in the draft, keeping its integrity record.
 - [x] Store MSIX from the same run submitted on 2026-12-27. Its SHA-256 matches
   `SHA256SUMS.txt` and it passed the certification kit.
-- [ ] Once the Store has certified 1.2.0: press **Publish now** in Partner Center if
-  it waits for that, and publish the GitHub draft at the same time.
-- [ ] Record the release in the versioning doc's table and point the website
-  at it.
+- [x] The Store certified 1.2.0 and serves it, and the GitHub release is published
+  (2026-12-27).
+- [x] Record the release in the versioning doc's table.
+- [ ] Website offers 1.2.0 (`src/lib/app-release.ts` in the site's repository).
 
 ## 1.3.0 release
 

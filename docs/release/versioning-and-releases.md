@@ -16,6 +16,7 @@ from `main`; it does not migrate 0.7 saves. The 1.0 releases:
 | `v1.0.4` | 2026-11-28 | First published: Microsoft Store and GitHub release. |
 | `v1.0.5` | 2026-12-01 | First release that downloads parts from the online library. |
 | `v1.1.0` | 2026-12-05 | Opens the library to part types 1.0.5 refuses (buttons, pots, pin providers, 24 V LEDs, DMX output). On the Store and GitHub. |
+| `v1.2.0` | 2026-12-27 | 54 patterns, ESP-NOW Input, bitmap fonts, and fixes for lost work. Not promoted widely: macOS signing waits for 1.3.0. On the Store and GitHub. |
 
 A version tag never moves (decided 2026-12-08). A tag on a broken commit is
 left as it is, and the fix ships as the next patch version. Earlier, a tag
@@ -24,6 +25,12 @@ could move while nothing was published or submitted (`v1.0.5` moved once, to
 failed, then recreated on `6317102` with a feature commit, and nothing
 recorded which MSIX the Store certified. The
 [release workflow](#release-workflow) exists to stop a repeat.
+
+`v1.2.0` broke the rule once more: on 2026-12-27, with only an unpublished draft
+made from it, the tag moved from `7925564f4` to `cdf1b9102` to take the faults the
+smoke test found. The rule stands. Smoke-test the Desktop Packages build before
+tagging ([On GitHub](clean-machine-smoke-test.md#on-github)), so a fault found
+there needs no new tag.
 
 **The v1 save format froze on 2026-11-21** and is the compatibility baseline.
 A save written by v1.0.0 must open in every later version. Adding a node type,
