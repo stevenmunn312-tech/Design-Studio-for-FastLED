@@ -143,7 +143,7 @@ export const MATH_REFERENCE: NodeReferenceMap = {
     overview: [
       'Ease reshapes a 0–1 value with one of FastLED’s easing curves. Linear leaves it unchanged; In curves start slowly, Out curves end slowly, and In-Out curves do both.',
       'Movement driven by a straight ramp looks mechanical. Pass the ramp through Ease and it accelerates away and settles gently, which reads as natural motion.',
-      'The wave curves — triwave, quadwave, cubicwave — turn a rising ramp into a rise and fall.',
+      'The wave curves — Triangle Wave, Quad Wave and Cubic Wave — turn a rising ramp into a rise and fall.',
     ],
     inputs: {
       t: 'A position from 0 to 1.',
@@ -405,8 +405,8 @@ export const MATH_REFERENCE: NodeReferenceMap = {
 
   Trigger: {
     overview: [
-      'Trigger is a toolbox for true/false pulses. Choose what it does: Debounce cleans up a noisy contact, Changed fires when the input changes, Toggle flips a lasting on/off on each press, One Shot stretches a pulse to a set length, Pulse Divider fires once every N pulses, and Delay fires a set time after the input.',
-      'Toggle also has separate On and Off inputs, which suit a remote with dedicated keys. Off wins over On, and both win over Trigger. Start On sets its state at start-up.',
+      'Trigger is a toolbox for true/false pulses. Choose what it does: Debounce cleans up a noisy contact, Changed fires when the input changes, Toggle flips a lasting on/off on each press, One Shot stretches a pulse to a set length, Pulse Divider fires once every N pulses, and Trigger Delay fires a set time after the input.',
+      'Toggle also has separate On and Off inputs, which suit a remote with dedicated keys. Off wins over On, and both win over Trigger. Start on sets its state at start-up.',
       'On the canvas the node takes the name of its mode — Toggle, Debounce, Pulse Divider — so a patch reads plainly.',
     ],
     inputs: {

@@ -74,7 +74,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     outputs: {
       audio: 'The microphone’s sound, delivered through the Audio node that selects it.',
     },
-    propertyNote: 'Gain shapes both the preview and the board. The pins and channel matter only to the uploaded sketch; turn on Serial Debug to check a new microphone’s wiring from the serial monitor.',
+    propertyNote: 'Gain and Noise Gate shape both the preview and the board, and also appear on the Audio node that selects the microphone. Raise Noise Gate if room hiss moves the LEDs. The pins and channel matter only to the uploaded sketch; turn on Serial Debug to check a new microphone’s wiring from the serial monitor.',
     example: example({
       featured: 'MicInput',
       title: 'See your own voice as a waveform',
@@ -102,7 +102,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     outputs: {
       audio: 'The line-level source’s sound, delivered through the Audio node that selects it.',
     },
-    propertyNote: 'Pins and Channel describe the PCM1802 wiring for the sketch; Gain scales the signal before every analyser.',
+    propertyNote: 'Pins and Channel describe the PCM1802 wiring for the sketch. Gain scales the signal before every analyser, and Noise Gate treats anything quieter as silence.',
     example: example({
       featured: 'LineInput',
       title: 'A scrolling spectrogram of the record player',
@@ -189,13 +189,13 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     ],
     steps: [
       'Add a Button from the Hardware tab. It arrives with Button 1 already on a free pin.',
-      'Wire one leg of each button to its GPIO and the other to ground. Keep Pull-up on unless your circuit already has its own resistor.',
-      'For a second button, drag from Add button… to the input it should drive, then name it after what it does.',
+      'Wire one leg of each button to its GPIO and the other to ground. Keep Internal pull-up on unless your circuit already has its own resistor.',
+      'For a second button, drag from Add button… to the input it should drive. To rename it after what it does, open the Button’s settings on the Hardware tab.',
     ],
     outputs: {
       'add-button': 'Drag from here to an input to add a new button already wired to it.',
     },
-    propertyNote: 'Every button’s name, pin and pull-up are edited in the body, and each becomes an output port named after it. In the browser, its press control on the node drives it.',
+    propertyNote: 'Each button’s name, pin and pull-up are edited in the Button’s settings on the Hardware tab. Each button is an output port named after it. In the browser, the square control beside its name on the node presses it.',
     example: example({
       featured: 'ButtonBank',
       title: 'Two buttons that flick through palettes',
@@ -215,7 +215,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
         'palettes.palette > plasma.paletteIn',
       ],
       explanation: 'One Button node holds two named buttons. Next palette and Previous palette step Palette Bank through four palettes, wrapping at either end, and Plasma blends smoothly into each new one.',
-      preview: 'The {output} shows a synthwave plasma. Press Next palette on the Button node and the colours melt into embers, then a lagoon, then a meadow.',
+      preview: 'The {output} shows a synthwave plasma. Press the control beside Next palette on the Button node and the colours melt into embers, then a lagoon, then a meadow.',
     }),
   },
 
@@ -228,7 +228,9 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     ],
     steps: [
       'Add an IR receiver module from the Hardware tab and wire OUT to the GPIO shown.',
-      'Open Map IR remote buttons in the body and press each key on your remote to learn it.',
+      'Connect the board by USB, then press Map IR remote buttons on the node. Studio uploads a learning sketch to the board.',
+      'Press a key on your remote, name it and press Save button. Repeat for each key, then press Done.',
+      'Upload your project again afterwards, to replace the learning sketch.',
       'Wire the new key outputs to the inputs they should operate.',
     ],
     outputs: {
@@ -255,7 +257,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
         'step.value > pattern.speed',
       ],
       explanation: 'IR Remote has two learned keys. Each press is a pulse, so Step Value turns the pulses into a held number that Speed + raises and Speed − lowers, and that number sets how fast Juggle’s dots swing.',
-      preview: 'The {output} shows six dots juggling at middle speed. Click Speed + on the IR Remote node to speed them up, and hold Speed − to slow them to a drift.',
+      preview: 'The {output} shows six dots juggling at middle speed. On the IR Remote node, click the square control beside Speed + to speed them up, and hold the one beside Speed − to slow them to a drift.',
     }),
   },
 
@@ -274,7 +276,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     outputs: {
       'add-control': 'Drag from here onto a property row to make a control for that property, already wired to it.',
     },
-    propertyNote: 'Each control’s name, type and range are edited in the body; every control becomes an output port. The page title is the node’s own; the page is at the board’s hostname, which with the addressing and Wi-Fi is set once in the Board’s Network settings.',
+    propertyNote: 'Press Edit on the node to rename a control, change its range or remove it; its type is fixed once added. Every control becomes an output port. The page title is the node’s own. The page is at the board’s hostname, which is set with Wi-Fi and addressing in the Board’s Network settings.',
     example: example({
       featured: 'WebRemoteInput',
       title: 'A phone that sets colour and brightness',
@@ -307,7 +309,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     ],
     steps: [
       'Add the motion module from the Hardware tab.',
-      'Power it from 5 V and wire OUT to the GPIO on the node. OUT is 3.3 V logic on both modules.',
+      'Power it from 5 V and wire OUT to the GPIO shown in the part’s settings on the Hardware tab. OUT is 3.3 V logic on both modules.',
       'Give a PIR a minute after power-up before trusting it; it settles slowly.',
     ],
     outputs: {
@@ -338,7 +340,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     ],
     steps: [
       'Add the radar module from the Hardware tab.',
-      'Wire 5 V and GND, and the module’s TX pad to the RX pin on the node. Its RX needs no wire.',
+      'Wire 5 V and GND, and the module’s TX pad to the RX pin shown in the part’s settings on the Hardware tab. Its RX needs no wire.',
     ],
     outputs: {
       presence: 'True while anyone is detected, moving or still.',
@@ -370,13 +372,13 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       PREVIEW_STAND_IN,
     ],
     steps: [
-      'Add the part from the Hardware tab, under Switches & contacts.',
-      'Wire the part’s signal pad to the GPIO on the node, and its ground. Power it only if the part has a supply pad; the Build Diagram shows the rail.',
+      'Add the part from the Hardware tab, under Inputs, in Switches and contacts.',
+      'Wire the part’s signal pad to the GPIO shown in its settings on the Hardware tab, and wire its ground. Power it only if the part has a supply pad; the Build Diagram shows the rail.',
     ],
     outputs: {
       active: 'True while the sensor is actuated: the magnet is near, the beam is broken, the contact is closed. The level on the pin does not matter; the part’s settings are applied for you.',
     },
-    propertyNote: 'Pin is the only setting. Active level, pull-up and debounce come from the part, and the preview toggle uses the part’s own words for its two states.',
+    propertyNote: 'The pin, set on the Hardware tab, is the only setting. Active level, pull-up and debounce come from the part, and the preview toggle uses the part’s own words for its two states.',
     example: example({
       featured: 'DigitalSensorInput',
       title: 'A cupboard light that wakes when the door opens',
@@ -388,7 +390,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       },
       wires: ['door.active > level.select', 'level.result > ease.value', 'ease.result > output.brightness', 'glow.frame > output.frame'],
       explanation: 'Digital Sensor’s Active picks between a dim 15% glow and full light through Switch, and Smooth eases every change over about a second, so the warm Sunrise colour swells when the sensor is actuated and settles back when it is released.',
-      preview: 'The {output} rests at a dim warm glow. Choose a part on the node, then toggle it: the light brightens smoothly while it is actuated and fades back when it is not.',
+      preview: 'The {output} rests at a dim warm glow. The example has no part chosen, so its toggle reads unavailable. Add your part from the Hardware tab and wire its Active output into Switch in this one’s place. Toggle it: the light brightens smoothly while it is actuated and fades back when it is not.',
     }),
   },
 
@@ -396,11 +398,11 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     overview: [
       'Analog Sensor reads one voltage and reports Value in the part’s own unit, such as percent soil moisture, newtons of force, or parts per million of a gas. One node covers every part of that kind: soil moisture, force-sensitive resistor, flex sensor, slide potentiometer, gas sensor and water level.',
       'Each part carries a calibration curve: a short list of points from pin voltage to reading, joined by straight lines, with the end values held outside them. The part also says which voltage reads 0 on the ADC and which reads full scale, and the window the reading is held inside. The preview and the uploaded sketch use the same curve, so the numbers match.',
-      'The unit is real, so put a Map Range between Value and any 0–1 input; that is where you decide what “wet” or “squeezed” means for this build. Graph Health names the range for you when you wire Value straight into a 0–1 input.',
+      'The unit is real, so put a Map Range between Value and any 0–1 input; that is where you decide what “wet” or “squeezed” means for this build. Checks names the range for you when you wire Value straight into a 0–1 input.',
       PREVIEW_STAND_IN,
     ],
     steps: [
-      'Add the part from the Hardware tab, under Analog sensors.',
+      'Add the part from the Hardware tab, under Inputs, in Analog sensors.',
       'Wire the part’s output to the analogue pin shown, power it from the supply its page names, and join the grounds. On a classic ESP32 with Wi-Fi on, use an ADC1 pin (32 to 39).',
     ],
     outputs: {
@@ -417,7 +419,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       },
       wires: ['sensor.value > level.value', 'level.result > output.brightness', 'glow.frame > output.frame'],
       explanation: 'Analog Sensor reports its reading in the part’s unit, so Map Range turns the part’s range into 0.1 to 1, keeping a faint glow at the bottom, and that sets the LED output’s Brightness. Plasma supplies the colour. Change the In Min and In Max to the part’s own range.',
-      preview: 'The {output} shows a plasma at low brightness. Choose a part on the node and drag its slider: the display brightens as the reading rises.',
+      preview: 'The {output} shows a plasma at low brightness. The example has no part chosen, so its slider reads unavailable. Add your sensor from the Hardware tab and wire its Value into Map Range in this one’s place. Drag its slider: the display brightens as the reading rises.',
     }),
   },
 
@@ -458,7 +460,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'The readings keep their real units, so put a Map Range between them and any 0–1 input. That is where you decide what “hot” or “humid” means for this build.',
       'The BME280 shares the I2C bus with other parts. Its address is 0x77, or 0x76 with SDO tied low.',
       'A DHT22, AM2302 or DHT11 from the parts library works here as well. It is not on the I2C bus: it has one DATA wire to a GPIO of its own, it measures temperature and humidity, and it gives a new reading every 2.5 seconds. A DHT11 is the coarser of them: 0 to 50 °C and 20 to 90 % humidity.',
-      'Other sensor parts from the parts library work here too, each measuring what its chip can: a BMP280 has no humidity sensor, and an AHT20, AHT21 or any SHT3x or SHT4x has no barometer. An output the part does not measure reads 0, the node shows no slider for it, and Graph Health names any wire taken from it.',
+      'Other sensor parts from the parts library work here too, each measuring what its chip can: a BMP280 has no humidity sensor, and an AHT20, AHT21 or any SHT3x or SHT4x has no barometer. An output the part does not measure reads 0, the node shows no slider for it, and Checks names any wire taken from it.',
       PREVIEW_STAND_IN,
     ],
     steps: [
@@ -698,6 +700,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'Wire the outer legs to 3.3 V and ground and the wiper to an analogue pin. On a classic ESP32 with Wi-Fi on, use an ADC1 pin (32 to 39). In the preview, drag the slider on the node.',
     ],
     steps: [
+      'Add the potentiometer from the Hardware tab.',
       'Wire one outer leg to 3.3 V, the other to ground, and the middle leg to the GPIO shown.',
     ],
     outputs: {
@@ -726,7 +729,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'In the preview, drag the dial on the node up or down to turn it and click it to press. On the board the sketch polls the A and B lines and reads the switch like a button.',
     ],
     steps: [
-      'Add it from the hardware bench as the encoder module or the bare Jaycar SR1230.',
+      'Add it from the Hardware tab as the encoder module or the bare Jaycar SR1230.',
       'For the module, wire CLK (A), DT (B) and SW to the GPIOs shown, + to 3.3 V and GND to ground.',
       'For the bare SR1230, wire A, B and SW to the GPIOs shown, then C and the other switch leg each to ground. It has no supply pin, and its lines always use the board’s internal pull-ups.',
     ],
@@ -735,7 +738,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       level: 'The turning as a value from 0 to 1 that stops at each end, ready for a volume or a brightness.',
       pressed: 'True while the knob is pushed in.',
     },
-    propertyNote: 'Pin A, Pin B and Pin SW describe the wiring for the sketch. Pull-Up applies to all three pins. Level Start and Clicks 0 To 1 shape Level only; Reset On Press returns Level to its start as well. Debug prints Level, Position and each press and release to the serial monitor.',
+    propertyNote: 'Pin A, Pin B and Pin SW describe the wiring for the sketch and are set on the Hardware tab, as is Internal pull-up, which applies to all three pins. Level Start and Clicks 0 To 1 shape Level only; Reset On Press returns Level to its start as well. Debug prints Level, Position and each press and release to the serial monitor.',
     example: example({
       featured: 'EncoderInput',
       title: 'Turn a star and flash it from one knob',
@@ -804,7 +807,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       PREVIEW_STAND_IN,
     ],
     steps: [
-      'Add the INA219 or INA226 board from the Hardware tab.',
+      'Add the INA219, INA226 or INA260 board from the Hardware tab.',
       'Wire VCC, GND, SDA and SCL to the controller. Run the supply into Vin+ and the load out of Vin−, and join the load’s ground to the controller’s.',
       'Set the address to match the board’s A0/A1 jumpers.',
     ],
@@ -838,7 +841,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'The preview runs the clock the chosen source will produce on the board, so a Manual time starts ticking from the moment you enter it.',
     ],
     steps: [
-      'Choose a time source. For NTP, choose the time zone here and set the Wi-Fi in the Board’s Network settings. A city zone changes its clocks on its daylight-saving dates; a fixed UTC offset never does. For Clock module, add a DS3231 or another clock module from the Hardware tab’s Clocks shelf, or with Add clock module on the node, and wire it to the I2C pins the Build Diagram shows. The module keeps UTC, so choose the time zone here too, upload, and use Set from computer once.',
+      'Choose a time source. For NTP, choose the time zone here and set the Wi-Fi in the Board’s Network settings. A city zone changes its clocks on its daylight-saving dates; a fixed UTC offset never does. For Clock module, add a DS3231 or another clock module from the Hardware tab (under Inputs, in Clocks), or with Add clock module on the node, and wire it to the I2C pins the Build Diagram shows. The module keeps UTC, so choose the time zone here too, upload, and use Set from computer once.',
       'Wire DateTime to Clock Display, Format Date/Time or a Schedule Trigger, and Display to a panel.',
     ],
     outputs: {
@@ -846,7 +849,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       dateTime: 'The complete reading — date, time and health — on one wire for Clock Display, Format Date/Time and Schedule Trigger.',
       valid: 'True once the clock holds a real time.',
       synced: 'True when the time comes from an authority: NTP, or a healthy clock module.',
-      stale: 'True when the time has nothing behind it that survives a power cut — a Compile Time or Manual seed.',
+      stale: 'True when the time should not be trusted: a Compile Time or Manual seed, NTP that has not synced recently, or a clock module that has lost its time or stopped answering.',
       hour: 'Hour of the day, 0 to 23.',
       minute: 'Minute, 0 to 59.',
       second: 'Second, 0 to 59.',
@@ -857,7 +860,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       secondsOfDay: 'Seconds since midnight, 0 to 86399. Handy for smooth daily cycles.',
       weekend: 'True on Saturday and Sunday.',
     },
-    propertyNote: 'Only the fields for the chosen source are used: the server and time zone for NTP and the start fields for Manual. A clock module’s pins are its own, on the Hardware tab.',
+    propertyNote: 'Only the fields for the chosen source are used: the server and time zone for NTP and the start fields for Manual. A clock module’s pins are its own, on the Hardware tab. The node shows only a few outputs; press more outputs on it to reach the rest.',
     example: example({
       featured: 'RTCInput',
       title: 'White light that follows the sun',
@@ -964,7 +967,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       value: 'The number last received, from 0 to 1. Values outside that range are held to its ends.',
       connected: 'True while packets keep arriving, and false once the timeout passes without one.',
     },
-    propertyNote: 'Send more often than the timeout, even when the value has not changed. The code sends five times a second.',
+    propertyNote: 'Send more often than the Timeout, even when the value has not changed. The code sends five times a second. When Lost chooses what Value reads after the sender goes quiet: the last number received, or Fallback. Fallback is also read before the first packet arrives.',
     example: example({
       featured: 'EspNowInput',
       title: 'Lights that follow the room',

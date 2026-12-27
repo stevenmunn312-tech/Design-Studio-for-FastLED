@@ -135,8 +135,8 @@ Repeatable test procedures:
 
 ## Plans
 
-The [root todo](../todo.md) holds the open steps; none is assigned to a
-release yet. These hold open work that is not scheduled.
+The [root todo](../todo.md) holds the open steps for the next releases. These
+hold open work that is not scheduled.
 
 - [Bench and community testing backlog](plans/bench-backlog.md)
 - [Bench checklist for the 2026-12-05 review fixes](plans/bench-checklist-2026-12-review.md)
@@ -175,6 +175,7 @@ Compile checks:
 - [Displays](reports/compile/displays.md)
 - [Patterns and shows](reports/compile/patterns-and-shows.md)
 - [v1 targeted pass](reports/compile/v1-targeted-pass.md)
+- [1.2.0 compile matrix](reports/compile/release-1-2-0.md)
 
 `scripts/compile-fixtures/compile-matrix.py` builds the fixture families one at
 a time and writes a log and summary to `artifacts/compile-matrix/`; run it with

@@ -84,7 +84,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
       'X and Y place it, with the alignment choosing which part of the text sits there. Units reads them as 0 to 1, from just off one edge to just off the other, or as pixels, 0 the first and max_x the last. Scroll moves it in pixels per second along either axis, and Wrap repeats it across the opposite edge so a scrolling line never leaves a gap.',
       'A new line in the typed text starts a second row. Wired text is drawn at run time in the same font. Base draws the text over another frame; unwired, the background is black.',
       'Font picks the letters, each named by the size of one letter in pixels. 3×5 is the smallest and draws everything in capitals. 4×6, 5×8 and the bold 6×8 have lower case and the full keyboard punctuation, and need a taller LED output: 6 or 8 rows a line. The preview and the board draw the same glyphs.',
-      'Imported font draws with a font of your own. Drop a BDF bitmap font on the node, or choose Type or paste glyphs and draw each letter as rows of # for a lit pixel and . for a dark one, under a line holding the character. Edit glyphs reopens the font so one letter can be redrawn. A font is up to 16×16 pixels a letter and printable ASCII, and every letter takes the same cell, so a proportional font is spaced by its widest letter. A font with no lower case draws typed lower case as capitals. The font is saved on the node and travels with the project.',
+      'Imported font draws with a font of your own. Set Font to Imported font, then drop a BDF bitmap font on the node, or choose Type or paste glyphs and draw each letter as rows of # for a lit pixel and . for a dark one, under a line holding the character. Edit glyphs reopens the font so one letter can be redrawn. A font is up to 16×16 pixels a letter and printable ASCII, and every letter takes the same cell, so a proportional font is spaced by its widest letter. A font with no lower case draws typed lower case as capitals. The font is saved on the node and travels with the project.',
       'Size 2 to 4 draws each font pixel as a square that many pixels across, gaps included, so larger panels such as a 32 by 32 or 64 by 32 HUB75 get readable letters.',
     ],
     inputs: {
@@ -110,7 +110,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
     overview: [
       'Clock Display draws the time on the LEDs: digital in several formats, an analogue face, or either with the date. Its Stopwatch and Timer faces draw the seconds from a Timer node instead, so they need no clock at all.',
       'Wire Clock’s DateTime into it for the clock modes. It shows dashes until the clock is valid, synced and not stale, so a build never shows a believable wrong time.',
-      'X and Y place it, 0 to 1 across the matrix or, with Units set to Pixels, on a pixel. Font picks the digits from the same bitmap fonts as Text: 3×5 packs them edge to edge so HH:MM fits 16 pixels, and the larger fonts leave a column between them. An imported font works here too, if it has the digits, colon, full stop and dash. Size scales the digits from 1 to 4, as on Text. Base draws the clock over another frame.',
+      'X and Y place it, 0 to 1 across the matrix or, with Units set to Pixels, on a pixel. Font picks the digits from the same bitmap fonts as Text: 3×5 packs them edge to edge so HH:MM fits 16 pixels, and the larger fonts leave a column between them. An imported font works here too, if it has the digits, colon, full stop and dash. Size scales the digits from 1 to 4, as on Text. Radius sets the size of the analogue face. Base draws the clock over another frame.',
     ],
     inputs: {
       dateTime: 'The time from Clock’s DateTime output.',
@@ -1183,7 +1183,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
   VocalAurora: {
     overview: [
       'Vocal Aurora hangs curtains of light like the northern lights, which brighten and move faster with the vocals and fade to black in silence.',
-      'Wire Audio Features: Vocals shapes the curtains and Silence dims the frame. Reactivity sets how strongly the vocals move them; leave it on its setting, or wire Level if a quiet verse should calm the curtains. Energy adapts to the recent peak, so it would keep them fully reactive through a quiet verse.',
+      'Wire Audio Features: Vocals shapes the curtains and Silence dims the frame. Reactivity sets how strongly the vocals move them. Leave it unwired, or wire Audio Features’ Level into it if a quiet verse should calm the curtains. Do not use Energy for this: it adapts to the recent peak, so the curtains would stay fully reactive through a quiet verse.',
     ],
     inputs: {
       silence: 'True dims the frame to black, usually from Audio Features.',
@@ -1489,6 +1489,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
     overview: [
       'Code runs raw FastLED C++ that writes into leds[], exactly as in a hand-written sketch. Paste a loop body and it is compiled into the firmware verbatim.',
       'The preview translates the code to approximate it in the browser, so most FastLED idioms — beatsin16, CHSV, fadeToBlackBy, |=, EVERY_N_MILLISECONDS, ColorFromPalette with your own DEFINE_GRADIENT_PALETTE or fill_gradient palettes, a custom XY() map, static locals and typed arrays — show live, and a pasted sketch header with its #includes and #defines compiles. Global Code holds variables and helpers that persist between frames. A whole FastLED example works too: paste the sketch into Global Code and put loop(); in the loop. DemoReel100, Pride2015, Pacifica, Noise, Blur and Fire2012 preview as pasted. Wire a frame into Frame to start from it instead of the previous output.',
+      'The preview cannot do arithmetic on a whole colour, such as a + b with two CRGB values, and says it is not supported. Use += or work on the red, green and blue channels.',
       'A and B are two numbers the loop reads as a and b, on the board and in the preview, so a pot, a Web Remote slider or an audio level can steer pasted code without editing it. A loop that declares its own a or b keeps it, and so does Global Code that already uses one of those names.',
       'Code runs only once you have answered Run it on the bar above the canvas; until then a project from another computer shows black.',
     ],

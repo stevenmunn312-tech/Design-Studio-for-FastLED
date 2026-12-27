@@ -311,7 +311,7 @@ export const COLOR_REFERENCE: NodeReferenceMap = {
 
   CustomPalette: {
     overview: [
-      'Custom Palette builds a palette from two to eight colour stops on a strip in its body, blended between. Drag a stop to move it, click its swatch to recolour it, add a stop with add, and pick a ready-made set from the presets below the strip. Export and link share the palette.',
+      'Custom Palette builds a palette from two to eight colour stops on a strip in its body, blended between. Drag a stop to move it, click its swatch to recolour it, add a stop with add or remove one with its × button, and pick a ready-made set from the presets below the strip. Export and link share the palette.',
       'Wire Color nodes into Color 1–4 for colours that come from elsewhere — team colours, a brand, a holiday — or any colour signal for a palette that changes. Each input replaces one of the first four stops counted from the left, and the strip numbers the stops they drive; drag a stop past a neighbour and the numbers follow the new order.',
     ],
     inputs: {

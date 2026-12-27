@@ -32,6 +32,7 @@ export const SIGNAL_REFERENCE: NodeReferenceMap = {
     overview: [
       'Interval is a metronome. Every Interval seconds its Pulse output is true for exactly one frame — FastLED’s EVERY_N_MILLISECONDS as a node.',
       'Use it wherever something should happen regularly without music: spawn a particle, step a sequence, sample a new random value, advance a palette.',
+      'The shortest interval is 0.05 s. After a pause it pulses once and carries on; it does not fire a burst to catch up.',
       'For musical timing with beats and bars use Tempo Clock instead; for a pulse that follows the song use Beat Detect.',
     ],
     outputs: {
@@ -154,14 +155,14 @@ export const SIGNAL_REFERENCE: NodeReferenceMap = {
 
   ScheduleTrigger: {
     overview: [
-      'Schedule Trigger watches a Clock and switches on a timetable. In Window mode Active stays true between the start and end times; in Trigger mode Start pulses once a day at the start time.',
-      'Start and End pulse on the edges of a window too, and Progress runs from 0 to 1 across it — enough to fade in at opening time or run a slow sunset across an evening. Times are 24-hour, seconds optional, and an end before the start wraps past midnight.',
-      'Days limits it to weekdays, weekends, or the days you tick. Require Synced Time keeps it off until the clock has a real NTP sync, so a board that lost power never runs the schedule at the wrong hour.',
+      'Schedule Trigger watches a Clock and switches on a timetable. In Window mode Active stays true between the start and end times; in Trigger mode Start Pulse fires once a day at the start time.',
+      'Start Pulse and End Pulse fire on the edges of a window too, and Progress runs from 0 to 1 across it — enough to fade in at opening time or run a slow sunset across an evening. Times are 24-hour, seconds optional, and an end before the start wraps past midnight.',
+      'Days limits it to every day, weekdays, weekends, or Custom, which shows a tick box for each day. Require Synced Time keeps it off until the clock has a real NTP sync, so a board that lost power never runs the schedule at the wrong hour.',
     ],
     steps: [
       'Add a Clock and choose a reliable time source: NTP or a DS3231.',
       'Wire the clock’s DateTime output into the schedule’s DateTime input.',
-      'Set the times and days, then wire Active, Start or Progress to what should follow the schedule.',
+      'Set the times and days, then wire Active, Start Pulse or Progress to what should follow the schedule.',
     ],
     inputs: {
       dateTime: 'The clock’s DateTime output: the time of day, weekday and date the schedule follows. Nothing fires until the time is real.',

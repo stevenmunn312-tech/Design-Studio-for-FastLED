@@ -571,7 +571,7 @@ function UsingNodesArticle() {
           <li><b>Search at the canvas:</b> press <Key>Ctrl/Cmd</Key>+<Key>K</Key> to search at the view centre, double-click empty canvas to search at the pointer, or right-click and choose <b>Add Node</b>.</li>
           <li><b>Continue from an output:</b> drag a noodle from an output to empty canvas. Search is filtered to compatible next nodes and connects your choice automatically. When needed, it can offer a short conversion chain.</li>
           <li><b>Insert into a connection:</b> drop a compatible library node—or drag a loose, unconnected node—onto a noodle. Studio splices it between the two connected nodes.</li>
-          <li><b>Start with a complete example:</b> use Quick recipes in the sidebar or <b><Icon name="sparkle" /> Start</b> when you would rather modify a working patch.</li>
+          <li><b>Start with a complete example:</b> use Quick recipes in the sidebar or <b><Icon name="sparkle" /> Start Gallery</b> when you would rather modify a working patch.</li>
         </ol>
       </section>
 
@@ -602,7 +602,7 @@ function UsingNodesArticle() {
           </div>
           <div>
             <dt><Key>Ctrl/Cmd</Key> + <Key>D</Key></dt>
-            <dd>Quickly duplicates the focused node with a small offset. Use copy and paste when you want to duplicate a whole selection.</dd>
+            <dd>Duplicates the selected node, or the whole selection, with a small offset.</dd>
           </div>
           <div>
             <dt><Key>Delete</Key> / <Key>Backspace</Key></dt>

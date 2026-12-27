@@ -33,6 +33,8 @@ share link, migrating it where a shape has changed.
   first upload after updating takes longer while they download and build. The power
   cap counts only the LEDs, as before: FastLED 3.10.10 would otherwise also take the
   board's own draw off it and dim them more.
+- Help is checked against the app and corrected throughout. It now covers Flash Blink,
+  Export Binary and working without a mouse.
 
 ### Fixed
 

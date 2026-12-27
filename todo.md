@@ -39,7 +39,8 @@ move to 1.3.0. In order:
   It found three faults, fixed and rebuilt in
   [a second](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/52000370720) and
   [a third run](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/52027988145).
-- [ ] Review and update all docs, README, support matrix and notices.
+- [x] Review and update all docs, README, support matrix, notices and the in-app
+  Help.
 
 Then the [release checklist](docs/release/versioning-and-releases.md#release-checklist):
 
@@ -61,6 +62,8 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
   added, and a macOS-only Desktop Packages run signed, notarized and checked
   ([macOS signing](docs/release/macos-signing.md)); then
   `MACOS_SIGNING_REQUIRED=true`.
+- [ ] Give the Digital Sensor and Analog Sensor Help examples a part, so their
+  preview control works; it reads "unavailable" until a part is added.
 
 ## Open from the 2026-12-05 app review
 

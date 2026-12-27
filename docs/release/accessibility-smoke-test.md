@@ -23,7 +23,7 @@ whether the source app or a packaged desktop archive was used.
 Do not use a mouse or touchpad during this pass.
 
 1. Launch Studio and use normal `Tab`/`Shift+Tab` navigation to reach the menu
-   bar, node library, canvas controls, preview, Graph Health, and status bar.
+   bar, node library, canvas controls, preview, Checks, and status bar.
 2. Open and close the File and View menus. Verify arrow-key navigation,
    Home/End, Escape, and focus restoration.
 3. Start with the Juggle starter.
@@ -59,7 +59,7 @@ Repeat the same workflow with NVDA running and confirm:
 - dialogs announce their title, keep virtual/keyboard focus inside, close with
   Escape, and restore focus to the opener;
 - collapsed panels do not appear in the browse order;
-- Graph Health, status, upload progress, success, and failure messages are
+- Checks, status, upload progress, success, and failure messages are
   announced once and at an appropriate urgency;
 - decorative preview graphics do not add noise, while functional preview and
   transport controls retain useful names.

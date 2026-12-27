@@ -297,7 +297,7 @@ describe('HelpModal session state', () => {
     expect(catalogue).toBeTruthy()
     // Families that existed in the catalogue but were missing from the old
     // nine-board sentence.
-    for (const family of ['Teensy', 'Adafruit', 'STM32', 'nRF52840 DK']) {
+    for (const family of ['Teensy', 'Adafruit', 'STM32', 'nRF52840', 'UNO R4']) {
       expect(catalogue.textContent).toContain(family)
     }
   })

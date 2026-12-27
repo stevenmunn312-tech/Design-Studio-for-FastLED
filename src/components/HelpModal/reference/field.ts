@@ -10,7 +10,7 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
       'Field Formula computes a field from a formula, one value per pixel. It knows x and y (0 to 1, as in Custom Formula), px and py (the pixel’s column and row, from 0), cx and cy (centred), r and angle (polar), t (time), W and H, two inputs a and b, and FastLED helpers such as sin8 and beatsin8.',
       'It can also read another field as fieldIn, so a formula can bend, threshold or combine an existing field. Fields are the ANIMartRIX way of working: shape numbers first, colour them last.',
       'prev is the value this node wrote at the same pixel last frame, 0 to begin with. Reading it keeps the field between frames, so max(prev*0.95, fieldIn) leaves a fading trail and prev + 0.01 fills slowly. The firmware keeps the same buffer, and a Restart entry in a show clears it.',
-      'Formulas run only in a trusted workspace.',
+      'A formula you write runs at once. One from another computer shows black until you choose Run it on the bar above the canvas.',
     ],
     inputs: {
       a: 'A number your formula can read as a. Unwired, it reads the A value set on the node.',
@@ -33,7 +33,7 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
 
   FieldNoise: {
     overview: [
-      'Field Noise is noise as a field: soft, organic values that drift over time. By default it is fractal noise, clouds of layered detail; Type switches it to any of the Noise pattern’s algorithms: simplex clouds, a looping 4D noise, Worley cells, plasma, or Gabor bands.',
+      'Field Noise is noise as a field: soft, organic values that drift over time. By default it is fractal noise built from FastLED’s inoise8, clouds of layered detail; Type switches it to the Noise pattern’s other algorithms: simplex clouds, a looping 4D noise, Worley cells, plasma, or Gabor bands.',
       'Scale sets the size of the features, Octaves the amount of fine detail in the cloud types, and Speed the drift. Worley Mode, Frequency and Orientation tune the Worley and Gabor types, and Contrast spreads the field about its middle. Shape folds the noise into sharp ridges or rounded billows. Wrap X joins the left and right edges for a ring or corkscrew.',
       'Layered noise averages towards the middle, so most of the field sits between about 0.4 and 0.65. Set Field → Frame’s Low and High round those values and the palette’s darkest and brightest colours come into play.',
     ],

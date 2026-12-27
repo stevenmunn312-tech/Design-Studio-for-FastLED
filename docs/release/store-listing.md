@@ -22,7 +22,7 @@ No blank sketch, no guesswork. Patterns, palettes, signals, effects, audio analy
 CREATE
 - More than 200 modules: patterns, simulations, colour and palettes, fields, effects, particles, logic, show control, audio, hardware inputs and outputs.
 - Start Gallery templates for fire, scrolling text, live audio, field warping, generative shows, music playback and physical controls, each with notes on what to try next.
-- 100 bundled audio-reactive patterns, plus your own Pattern Library: turn any patch into a reusable group and organise it on shelves.
+- 133 bundled audio-reactive patterns and 80 more that need no sound, plus your own Pattern Library: turn any patch into a reusable group and organise it on shelves.
 
 PERFORM
 - Stage View turns the workspace into a full-screen operator view with spectrum, transport and frame rate.
@@ -44,7 +44,7 @@ BOARDS
 Tested end to end on ESP32, ESP32-S3 and ESP8266 boards with WS2812B LEDs. Builds are also offered for RP2040 and Raspberry Pi Pico, Teensy, AVR, SAMD, STM32, nRF52 and Arduino UNO R4 boards; these are experimental until they are verified on hardware.
 
 GOOD TO KNOW
-- The first time you build for a board, the app downloads the compiler, board support package and FastLED library it needs (Arduino CLI, ESP32 and RP2040 cores, FastLED). After that, it works offline.
+- The first time you build for a board, the app downloads the compiler, board support package and FastLED library it needs (such as the ESP32 core and FastLED). After that, it works offline.
 - Uploading needs a USB connection to a microcontroller board. Designing and previewing need nothing but the app.
 - Your projects are saved in your Documents folder. The app has no account, no ads and no analytics, and sends nothing to the developer unless you choose to share a pattern on the community site.
 
@@ -66,15 +66,16 @@ Design LED effects visually, preview them live, and upload them to your microcon
 Limit 1,500 characters.
 
 ```text
-Version 1.1.0. Design Studio now downloads parts from an online parts library, and the library reaches new kinds of hardware:
-- Push buttons and potentiometers as exact parts, including lit buttons whose lamp is wired on the Build Diagram.
-- GPIO expanders (MCP23017, PCF8574), ADC expanders (ADS1115, ADS1015) and I2C multiplexers (TCA9548A), on a new I/O expansion shelf tab.
-- 12 V and 24 V LEDs on rails of their own, converters between rails, and new chipsets: WS2813, WS2814, WS2815, WS2818, UCS1903B and UCS2903.
-- Plain LED strips on a Power Switch or PWM Driver, sized in the power plan.
-- A DMX Fixture node that drives a DMX light from an ESP32, over a DMX line or by Art-Net or sACN.
-- An SK6812 RGBW output can choose how its white LED is lit, including white only.
-- More clock modules, sensors, power monitors, and colour and round display panels.
-Also: smoother animations on boards that run for days, faster TFT text, a clearer Build Diagram, and fixes to shelf search and part uninstall.
+Version 1.2.0 adds patterns and fixes many faults.
+- 54 more bundled patterns: 21 calm scenes, and 33 that follow music, including three small games that play themselves.
+- ESP-NOW Input (experimental): send a number from your own sketch on another ESP32 to your design, with no router.
+- Draw Text and Clock Display in your own bitmap font.
+- FastLED's example sketches preview in a Code node as you paste them.
+- Flash Blink checks your board, cable and port before you wire anything.
+- The Stereo VU Meter works in a music-synced SD show, and the Performance Generator takes your own choice of palettes.
+- SK9822 and HD107 LEDs.
+Fixes: saving no longer loses or overwrites work in several cases, the preview matches the board more closely, and more boards build.
+The first upload after this update takes longer, because the app downloads newer versions of FastLED and the build tools.
 New hardware support is experimental until it has been tested on real hardware.
 ```
 
@@ -85,7 +86,7 @@ Up to 20 items, 200 characters each.
 ```text
 Node-based LED design with a live preview of your strip, ring, matrix or panel
 More than 200 modules: patterns, palettes, fields, effects, particles, logic and show control
-100 bundled audio-reactive patterns, driven by your microphone or by music on the board
+133 bundled audio-reactive patterns, driven by your microphone or by music on the board
 Generates real FastLED C++ firmware that matches the preview
 Compile and upload to your board over USB, or export a standalone Arduino sketch
 Hardware workbench with board-aware pin pickers, bus checks and wiring diagnostics

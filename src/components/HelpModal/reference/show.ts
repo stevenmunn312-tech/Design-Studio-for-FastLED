@@ -27,7 +27,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
       demoTrack: true,
       boardProfile: MUSIC_PLAYER_BOARD_PROFILE_ID,
       explanation: 'Music Library opens with the demo track already analysed. It analyses the songs you drop into it, and Performance Generator plans a show for each, with no wire between them: patterns on the sections, flashes on the beats, palettes from the mood. A pattern changes on the beat a section starts and wherever the song changes character, and otherwise holds for whole phrases of at least Min Time. Audio patterns in a wired collection follow the song as they do in a Music Player: they fade to black in silence and move faster as the music gets louder. The generator’s Show goes to the LED output that will play it.',
-      preview: 'The {output} plays the generated show once songs are analysed; press play in the Performance Generator body to watch it.',
+      preview: 'The {output} plays the generated show once songs are analysed; press play under the LED preview to watch it.',
       workflow: true,
     }),
   },
@@ -354,13 +354,14 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
   PerformanceGenerator: {
     overview: [
       'Performance Generator turns analysed songs into choreographed light shows. It reads each song’s beats, sections and energy, and plans what plays when: which pattern for the verse and the chorus, flashes on the beats, surges in loud passages, palettes from the mood. The strip on the node shows every event and the playhead; click it to jump there. Open editor shows the show in lanes under the section bands, beat grid and energy envelope: pattern, transition, palette, speed, brightness, energy, flash, particles, and one lane per named number input. Speed, brightness, energy and those inputs can ramp. An edit locks the section it falls in. A section band can be locked or unlocked on its own. Regenerate keeps a locked span, and Revert clears the locks and rebuilds the show.',
-      'With a Pattern Collection wired, it schedules your own patterns. Section chips and calm, lively and peak tags decide which pattern a section may use. Use Group Inputs feeds each pattern’s exposed speed, energy and palette from the music, and any other plainly named number input gets its own lane. Without a collection it uses its built-in patterns. A Transition Pool widens the styles it moves between, and a Palette Bank sets the palettes it chooses from.',
-      'Its Show output names the LED output the show plays on. The shows and songs are written to the SD card at upload, and the board plays them with no graph running — press play in the node body to watch a show first.',
+      'With a Pattern Collection wired, it schedules your own patterns. Section chips and calm, lively and peak tags decide which pattern a section may use. Use Group Inputs feeds each pattern’s reactivity, speed and palette inputs from the music, and any other plainly named number input gets its own lane. Without a collection it uses its built-in patterns. A Transition Pool widens the styles it moves between.',
+      'Beat Flashes and Particle Bursts set how many accent beats get each effect, from 0 (none) to 1 (every one). Palette Mode picks the colours: Mood follows the mood of each section, Cycle moves to the next palette at every section, and Fixed keeps one. Wire a Palette Bank or a Palette Selector into Palettes to choose what Mood and Cycle use. A palette built from colours cannot be used there, and Checks says so.',
+      'Its Show output names the LED output the show plays on. The shows and songs are written to the SD card at upload, and the board plays them with no graph running. To watch a show first, press play under the LED preview.',
     ],
     steps: [
       'Add a Music Library and drop your songs into it; the generator reads them with no wire. Optionally wire a Pattern Collection, a Transition Pool and a Palette Bank.',
       'Wire Show to the LED output the show should play on.',
-      'Press play in the node to watch a show. Click the strip to jump through the show. Open editor is where you change it: drag a value dot up or down to change it, press + on a lane to add an event, and press ? for every shortcut. An edit locks that section, and Revert rebuilds the show from the song.',
+      'Press play under the LED preview to watch a show. Click the strip to jump through the show. Open editor is where you change it: drag a value dot up or down to change it, press + on a lane to add an event, and press ? for every shortcut. An edit locks that section, and Revert rebuilds the show from the song.',
       'Add an SD Card part and an amplifier on the Hardware tab, then upload.',
     ],
     inputs: {
@@ -373,7 +374,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
       frame: 'Names the LED output the show plays on. The board plays the show from the card, not from this wire.',
       display: 'The playing track and pattern, for a display.',
     },
-    outcome: 'Analyse songs in the Music Library, then press play in the generator’s body to watch the show.',
+    outcome: 'Analyse songs in the Music Library, then press play under the LED preview to watch the show.',
     example: example({
       featured: 'PerformanceGenerator',
       title: 'A show planned from the music',
@@ -395,7 +396,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
 
   SDCard: {
     overview: [
-      'SD Card is the card module the music-synced player reads from. It is a bench part, not something you wire: it configures the four SPI pins, and upload writes the songs and shows onto it.',
+      'SD Card is the card module that the Music Player and music-synced shows read from. It is a bench part, not something you wire: it configures the four SPI pins, and upload writes the songs and shows onto it.',
       'The audio itself goes through a separate Amplifier part, and the LED settings come from the LED output.',
     ],
     steps: [

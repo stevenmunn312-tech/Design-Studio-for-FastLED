@@ -58,23 +58,23 @@ experimental in the support matrix.
 Use the **Hardware shelf** in the Hardware tab's left panel. The current
 categories are:
 
-- **Inputs** — microphone, PCM1802 line-in ADC, button, button bank,
-  Grove capacitive touch sensor, demodulating IR receiver, potentiometer,
-  encoder module, bare SR1230 encoder, PIR motion sensor,
-  HLK-LD2410C radar presence sensor, ambient-light sensor, INA219 power monitor,
-  DS3231 RTC module (a Clock set to Clock module reads it; the first one adds a
-  Clock to the graph if there is none), MAX485 DMX transceiver (a DMX node set
-  to DMX512 reads it) and MIDI FeatherWing (every MIDI node set to DIN reads
-  it); each of the last two adds its node set to that source if there is none,
-  and takes a UART Studio picks so it never shares one with another part;
-- **Storage** — supported microSD modules;
-- **Amplifiers & DACs** — the I2S stage on the board's pins (a MAX98357A
-  speaker amplifier, or a PCM5102A or UDA1334A DAC), and the analog power
-  amplifiers (PAM8403, PAM8610, DX-0809) that take line level and drive the
-  speakers;
-- **Displays** — segment readouts, OLED information panels, fixed-layout TFTs,
-  and a custom touch display; and
-- **LED outputs** — LED String, LED Matrix, LED Ring, LED Corkscrew, and HUB75 Panel.
+- **LED outputs** — LED String, LED Matrix, LED Ring, LED Corkscrew and HUB75
+  Panel, the Stereo VU Meter, and LED products such as strips;
+- **Inputs** — buttons, knobs, encoders, keypads, touch and motion sensors, clock
+  modules, power monitors and other sensors. A few of these work with a graph node:
+  a DS3231 is read by a Clock set to Clock module, a MAX485 by a DMX node set to
+  DMX512 and a MIDI FeatherWing by a MIDI node set to DIN. Studio adds the node if
+  the graph has none;
+- **I/O expansion** — GPIO expanders, ADC boards and I2C multiplexers from the
+  online parts library;
+- **Storage** — microSD modules;
+- **Network** — a wired Ethernet module;
+- **Audio** — microphones, line input, I2S amplifiers and DACs, power amplifiers, the
+  DFPlayer Mini and buzzers;
+- **Displays** — segment readouts, OLED panels, and TFT panels with or without touch;
+- **Power** — supplies, batteries, converters, relays, MOSFET switches and PWM
+  drivers; and
+- **Cooling** — fans.
 
 Hardware entries are absent from the Node Library on purpose: creating a part
 from the workbench means Studio knows which board owns it and can assign
@@ -118,7 +118,7 @@ is held and Upload is blocked until the part is installed. The in-app **Help**
 
 ### Add a capacitive touch button
 
-Choose **Inputs → Touch Button** for the Seeed Grove Touch Sensor. Power VCC
+Choose **Hardware shelf → Inputs → Touch Button** for the Seeed Grove Touch Sensor. Power VCC
 from **3V3**, connect **SIG** to the GPIO selected in Hardware, connect GND, and
 leave **NC** unwired. With the touch face toward you and the connector holes at
 the bottom, Studio shows the verified left-to-right order **SIG, NC, VCC, GND**.
@@ -164,7 +164,7 @@ It is off by default.
 
 ### Feed a converter from a USB-C charger
 
-Choose **Add Hardware → Power conversion → ZY12PDN** to record a USB-C PD trigger on
+Choose **Hardware shelf → Power → ZY12PDN** to record a USB-C PD trigger on
 the bench. The ZY12PDN asks a power-delivery charger for 5, 9, 12, 15 or 20 V and puts
 that voltage on its output pads, so it is the supply for a converter or a load rather
 than a signal device: nothing on it connects to a GPIO. Choose the voltage on the board
@@ -183,11 +183,11 @@ wiring diagram, and it is experimental until a charger has been measured.
 
 ### Plan a lithium battery build
 
-Choose **Add Hardware → Battery power → Battery Pack** and select the exact
+Choose **Hardware shelf → Power → Battery Pack** and select the exact
 cell, series count and parallel count. Add **Pack Electronics** once for each
 physical protection, balancing, charging or regulated-output board. A combined
 board needs only one entry; Studio reads its functions from the catalogue.
-Add the required 5 V LED-rail buck converters under **Power conversion**.
+Add the required 5 V LED-rail buck converters under **Power**.
 
 To run the controller from the pack as well, add a converter that feeds the
 board's 5 V pin. On a 4S pack that is the LM2596. On a single cell, add a
@@ -223,7 +223,7 @@ evidence. These nodes change only the diagram, parts list and exports. They add 
 
 ### Switch loads to ground with a ULN2803A
 
-Choose **Add Hardware → Switching power → ULN2803A** for eight switches that pull a
+Choose **Hardware shelf → Power → ULN2803A** for eight switches that pull a
 load to ground. Wire each input **1B** to **8B** to the GPIO the part shows, and
 **GND** to the controller's ground. Each output **1C** to **8C** sinks its load: connect
 the load between its own supply and the output, never between the output and ground,
@@ -239,7 +239,7 @@ side switched. It is experimental until a load has been switched on a board.
 
 ### Dim lights or drive servos with a PCA9685
 
-Choose **Add Hardware → Switching power → Adafruit PCA9685** for sixteen PWM
+Choose **Hardware shelf → Power → Adafruit PCA9685** for sixteen PWM
 outputs on two I2C wires. Power **VCC** from 3V3, join **GND**, and wire **SDA**
 and **SCL** to the board's I2C pins, which it can share with other I2C parts.
 Leave **OE** unconnected to keep the outputs enabled. Each output has three
@@ -259,7 +259,7 @@ no PWM, and the driver is experimental until a board has been measured.
 
 ### Sound a buzzer
 
-Choose **Add Hardware → Amplifiers & DACs → KY-012 active buzzer** for a beep you
+Choose **Hardware shelf → Audio → KY-012 active buzzer** for a beep you
 can trigger from the graph. Wire **SIG** to the GPIO the part shows and **GND** to
 ground, and leave the middle pin unconnected. The **Buzzer** node has one boolean
 input, **Sound**: the buzzer sounds while it is true and stops when it is false.
@@ -277,13 +277,13 @@ square wave at that many hertz, from 100 to 10,000, and the pin rests low
 otherwise. With nothing wired to Pitch it plays the **Pitch (Hz)** setting,
 2000 Hz to start, which is where the KY-006 is loudest. Wire a Map Range in front
 of Pitch to turn a knob or sensor into a pitch. A board plays one passive buzzer
-at a time, so Graph Health refuses a second. It draws 25 mA or less from the pin;
+at a time, so Checks refuses a second. It draws 25 mA or less from the pin;
 if yours reads a few tens of ohms on a meter rather than open, it is a coil type
 and needs a transistor. It is experimental too.
 
 ### Play files from a DFPlayer Mini
 
-Choose **Add Hardware → Amplifiers & DACs → DFPlayer Mini**. Power **VCC** from
+Choose **Hardware shelf → Audio → DFPlayer Mini**. Power **VCC** from
 5 V and one **GND** from the board. Wire the module **TX** pad to the GPIO
 shown as TX (the controller's RX), the module **RX** pad to the GPIO shown as
 RX (the controller's TX), and **BUSY** to its GPIO. Add a 1 kΩ resistor between
@@ -310,7 +310,7 @@ module has been played on a board.
 
 ### Switch or dim a DC load
 
-Choose **Switching power → LR7843 MOSFET switch** to turn a 6-28 V DC load on
+Choose **Hardware shelf → Power → LR7843 MOSFET switch** to turn a 6-28 V DC load on
 and off, such as a 12 V LED strip that is not addressable, a fan, or a lamp.
 Wire the board's GPIO to **PWM** and ground to **GND**. On the power end, the
 load supply goes across **+** and **-**, the load's positive lead to **+**,
@@ -337,7 +337,7 @@ banding on a PWM-dimmed lamp.
 
 ### Switch four small DC loads
 
-Choose **Switching power → MonkMakes Mosfetti** for four smaller loads from
+Choose **Hardware shelf → Power → MonkMakes Mosfetti** for four smaller loads from
 one board: fans, pumps, indicator lamps or short 12 V accent strips. It arrives
 as a kit, so solder its header and screw terminals first. Wire four GPIOs to
 the header's **A**, **B**, **C** and **D**, and the board's ground to the fifth
@@ -361,7 +361,7 @@ below instead.
 
 ### Switch four LED rails
 
-Choose **Switching power → YYNMOS-4 (LR7843)** to switch or dim four 12 V or
+Choose **Hardware shelf → Power → YYNMOS-4 (LR7843)** to switch or dim four 12 V or
 24 V LED rails, or other DC loads up to 5 A each, from one opto-isolated
 board. Three different boards are sold under the YYNMOS-4 name; this is the
 one with four LR7843 MOSFETs, four PC817 optocouplers and a small 78L12
@@ -419,7 +419,7 @@ The node shows the strip's colour as a swatch.
 
 ### Cool an enclosure and read fan speed
 
-Choose **Add Hardware → Cooling → Noctua NF-A4x10 5V PWM**. Connect the black
+Choose **Hardware shelf → Cooling → Noctua NF-A4x10 5V PWM**. Connect the black
 wire to **GND**, yellow to **5V**, green to the selected **RPM** GPIO and blue
 to the selected **PWM** GPIO. The controller and fan must share ground. The RPM
 wire is an open-collector output; generated firmware enables the controller's
@@ -450,14 +450,14 @@ room. In preview, toggle Moving and Still, drag the distance slider, and use
 Unplug to read the radar as missing. Only one sensor can be
 active because the generated reader owns UART1. A DMX transceiver or MIDI
 interface on the same board takes UART2 instead; a board with only UART1 has
-none left for them, and Graph Health says so.
+none left for them, and Checks says so.
 The feature requires an
 ESP32-family target and remains experimental until the support matrix records
-a compile and a physical comparison against the module's OUT indicator.
+a physical comparison against the module's OUT indicator.
 
 ### Measure ambient light
 
-**Add Hardware → Inputs** offers two light sensors. The **LDR light sensor** is
+**Hardware shelf → Inputs** offers two light sensors. The **LDR light sensor** is
 an analog divider on one ADC pin; its **Level** output is relative brightness
 from 0 to 1, and **Lux** stays at 0 because a bare LDR cannot be calibrated.
 The **Adafruit BH1750** reports calibrated illuminance over I2C. Power its
@@ -474,7 +474,7 @@ matrix records it on a real board.
 
 ### Measure temperature, humidity and pressure
 
-Choose **Add Hardware → Inputs → Adafruit BME280 environment sensor** for three
+Choose **Hardware shelf → Inputs → Adafruit BME280 environment sensor** for three
 calibrated measurements from one I2C board. Power **VIN** from **3V3**. Wire the
 controller's SCL to the breakout's **SCK** pad and SDA to **SDI**; Studio fills
 in the board's shared I2C pins. Leave SDO and CS unwired for the default 0x77
@@ -490,7 +490,7 @@ recorded in the support matrix.
 
 ### Measure temperature with a waterproof probe
 
-Choose **Add Hardware → Inputs → Waterproof DS18B20 temperature probe** for a
+Choose **Hardware shelf → Inputs → Waterproof DS18B20 temperature probe** for a
 sealed steel-tube thermometer that reads -55 to 125 °C, useful for enclosures,
 heatsinks and outdoor builds. It has three loose wires: **red** to **3V3**,
 **black** to **GND** and **yellow** (DATA) to the GPIO shown in the inspector.
@@ -509,7 +509,7 @@ physical comparison is recorded in the support matrix.
 
 ### Touch pads with an MPR121
 
-Choose **Add Hardware → Inputs → Adafruit MPR121 12-key touch sensor** for twelve
+Choose **Hardware shelf → Inputs → Adafruit MPR121 12-key touch sensor** for twelve
 capacitive-touch electrodes on the board's I2C bus. Wire **Vin** to 3.3 V, **GND**,
 **SCL** and **SDA** to the controller's I2C pins, and leave **IRQ** unconnected. Each
 of the twelve numbered holes takes a wire to a pad or a piece of foil, and the chip
@@ -531,7 +531,7 @@ until a physical run is recorded in the support matrix.
 
 ### Pick scenes with a matrix keypad
 
-Choose **Add Hardware → Inputs** and pick a matrix keypad, such as the 4x4 one with
+Choose **Hardware shelf → Inputs** and pick a matrix keypad, such as the 4x4 one with
 sixteen keys on eight GPIOs. The keypad is a passive membrane, so it has no power or
 ground: its row lines (**R1** and so on) then column lines (**C1** and so on) go to
 the GPIOs shown in the inspector, one per line.
@@ -555,7 +555,7 @@ matrix.
 ### Sense movement with a microwave radar
 
 The **Motion Sensor** node also takes an **RCWL-0516 microwave motion sensor**:
-choose **Add Hardware → Inputs → RCWL-0516 microwave motion sensor**, or switch
+choose **Hardware shelf → Inputs → RCWL-0516 microwave motion sensor**, or switch
 the module in the inspector. It is a 3.2 GHz Doppler radar, so unlike the PIR it
 senses movement through a plastic case, glass or a thin wall, at roughly 5 to 7 m
 in every direction. Wire **VIN** to **5 V** (it takes 4 to 28 V), **GND** to
@@ -571,7 +571,7 @@ run is recorded in the support matrix.
 
 ### Read tilt and rotation with an accelerometer and gyroscope
 
-Choose **Add Hardware → Inputs → GY-521 MPU-6050 accelerometer and gyroscope**
+Choose **Hardware shelf → Inputs → GY-521 MPU-6050 accelerometer and gyroscope**
 for a six-axis motion sensor, useful for portable or wearable builds. Wire
 **VCC** to **3V3**, **GND** to **GND**, and **SDA** and **SCL** to the board's I2C
 pins, which the shelf fills in. Leave **AD0** unwired for address 0x68, or tie it
@@ -592,7 +592,7 @@ in the support matrix.
 
 ### Steer with a thumb joystick
 
-Choose **Add Hardware → Inputs → KY-023 analog joystick** for a thumb stick with
+Choose **Hardware shelf → Inputs → KY-023 analog joystick** for a thumb stick with
 two analog axes and a push switch. It has five pins: **GND** to **GND**, **+5V**
 to **3V3**, **VRx** and **VRy** to the two analog GPIOs shown in the inspector,
 and **SW** to the third. The module is marked +5V, but it is only two
@@ -610,7 +610,7 @@ joystick is experimental until a physical run is recorded in the support matrix.
 
 ### Measure distance with an ultrasonic sensor
 
-Choose **Add Hardware → Inputs → HC-SR04 ultrasonic distance sensor** for a
+Choose **Hardware shelf → Inputs → HC-SR04 ultrasonic distance sensor** for a
 non-contact reading from about 2 cm to 4 m. It has four pins: **VCC** to **5 V**,
 **GND** to **GND**, **Trig** to the first GPIO shown in the inspector and
 **Echo** to the second. Echo swings to 5 V, which a 3.3 V controller pin does not
@@ -628,7 +628,7 @@ the support matrix.
 
 ### Measure distance with a VL53L0X laser sensor
 
-Choose **Add Hardware → Inputs → VL53L0X laser distance sensor** for a reading from
+Choose **Hardware shelf → Inputs → VL53L0X laser distance sensor** for a reading from
 about 3 cm to 1.2 m over I2C. Wire **VIN** to **3V3**, **GND** to **GND**, and **SDA**
 and **SCL** to the board's I2C pins, which it can share with other I2C parts. One sensor
 answers on 0x29; leave **2v8**, **GPIO** and **SHDN** unconnected. No jumper changes the
@@ -647,7 +647,7 @@ until a physical comparison is recorded in the support matrix.
 
 ### Measure distance with a VL53L1X laser sensor
 
-Choose **Add Hardware → Inputs → VL53L1X laser distance sensor** for the same kind of
+Choose **Hardware shelf → Inputs → VL53L1X laser distance sensor** for the same kind of
 reading as the VL53L0X but out to about 4 m. Its six header holes are **VIN**, **GND**,
 **SDA**, **SCL**, **XSHUT** and **GPIO**: wire VIN to **3V3**, GND to **GND**, and SDA and
 SCL to the board's I2C pins. One sensor leaves **XSHUT** and **GPIO** unconnected and
@@ -662,7 +662,7 @@ physical comparison is recorded in the support matrix.
 ### Connect by Ethernet
 
 Art-Net input and NTP clock sync normally use Wi-Fi. For a cable instead, choose
-**Add Hardware → Network → WIZnet WIZ850io**. Power it from **3V3** only; it
+**Hardware shelf → Network → WIZnet WIZ850io**. Power it from **3V3** only; it
 draws up to about 140 mA once a link is up, so check that your board's 3.3 V
 regulator has that to spare. Studio fills in its six signal pins (SCLK, MOSI,
 MISO, SCNn, INTn, RSTn) for you. The module has no pin names printed on it, so
@@ -677,7 +677,7 @@ until the support matrix records it on a real board.
 
 ### Add an IR remote receiver
 
-Open **Inputs → IR Receiver** in the Hardware shelf, then choose the exact receiver
+Open **Hardware shelf → Inputs → IR Receiver**, then choose the exact receiver
 you own. The module choice is electrical, not cosmetic: a KY-022 breakout puts
 supply on its centre pin, while a bare TSOP38238 puts ground there. KY-022
 clones can also swap their outer signal and ground pins, so check the board's
@@ -719,7 +719,7 @@ project firmware select this automatically, so the workflow above also applies
 to S3. Other boards use the library's normal receiver. The selected GPIO must
 be free, and a receiver connected directly to an S3 GPIO must use 3.3 V logic.
 
-Resolve these Graph Health findings before upload or export:
+Resolve these Checks findings before upload or export:
 
 | Finding | Repair |
 | --- | --- |
@@ -790,7 +790,7 @@ drawing a wire.
   left-plus-right mix. The Build Diagram wires the left board and lists the
   lines the right board shares.
 - A MAX98357A cannot feed a power amplifier. Its speaker output is not line
-  level, and neither of its outputs is ground. Graph Health refuses that
+  level, and neither of its outputs is ground. Checks refuses that
   combination and asks for a DAC instead.
 - With no DAC on the bench, a power amplifier takes line level from the classic
   ESP32's own DAC on GPIO25 and GPIO26. No other board has a DAC, so on an
@@ -911,7 +911,7 @@ node. Fixed Show Status and Clock screens have no touch actions.
 5. **Run** exercises local touch controls and repaints graph-fed readouts as
    the graph publishes them. It is a simulation, not a hardware connection:
    it does not verify physical touch calibration or on-device draw rate.
-6. Resolve Graph Health and resource issues, measure capacity, then upload.
+6. Resolve Checks and resource issues, measure capacity, then upload.
 
 For a panel self-test, choose **Diagnostics** in the panel's layout menu.
 It overrides a screen design as well as the fixed layouts, so there is
@@ -944,7 +944,7 @@ values are not saved.
 
 Use distinct chip-select lines when sharing a compatible SPI bus between a TFT,
 touch controller, and SD card. TM1637 is not I²C and needs a separate CLK/DIO
-pair per module. Resolve pin conflicts in Graph Health and review the Build
+pair per module. Resolve pin conflicts in Checks and review the Build
 Diagram. Shared-bus operation under audio and LED load, touch calibration, and
 screen performance still need physical validation; successful compilation does
 not close those checks.
@@ -1006,6 +1006,6 @@ player; the qualifying music/show graph also has to exist.
 
 A board profile or compile target means Studio knows how to describe or build
 for that target; it is not evidence that every peripheral and workflow works on
-real hardware. Graph Health reports what can be inferred statically. The
+real hardware. Checks reports what can be inferred statically. The
 [beta support matrix](../release/beta-support-matrix.md) is the authority for
 recorded end-to-end combinations.

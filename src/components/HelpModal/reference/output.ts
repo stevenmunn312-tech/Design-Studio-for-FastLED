@@ -14,7 +14,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
     steps: [
       'Open the Hardware tab and choose your exact board from the shelf.',
       'Set the master brightness and frame rate. Add the Power Supply you have from the Hardware tab; the Board then says how bright it lets the LEDs run. With no supply entered, it shows the supply to buy for every LED at full white.',
-      'Turn on the power cap when your supply is smaller than full white needs. It starts at 85% of the supply, less what the controller draws, and FastLED dims only the brightest scenes to stay inside it.',
+      'Turn on the power cap when your supply is smaller than full white needs. It starts at 85% of the supply, less what the controller draws, and FastLED dims only the brightest scenes to stay inside it. If the cap is so low that every LED would stay off, Checks says so and offers a cap that lights them.',
     ],
     propertyNote: 'The power cap dims the LEDs on the board itself; the live preview is not dimmed. PSRAM and serial options are usually best left on Auto.',
     outcome: 'Board changes pin checks, the Build Diagram and the upload, not the pixels.',
@@ -73,6 +73,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       'Twelve looks are built in, from the classic ladder and peak caps to comets, centre bursts and beat sparks. It can hold one, cycle on a timer or on beats, or shuffle. Gain, noise gate, response curve, attack, release and peak hold shape how the bars move.',
       'Mono sources move both rails together; a stereo source such as Line In or the decoder moves them independently. The rails share the Board’s power cap with the LED outputs, and the Build Diagram sizes their supply for full white.',
       'Each rail has its own length, so a 40-LED left and a 32-LED right each fill at their own resolution. Clocked chipsets (APA102, SK9822, HD107, HD108, WS2801) take a clock pin per rail beside its data pin. A board can carry several fixtures, each showing the same music on its own pair of rails.',
+      'The meter also works in a Music-synced SD Show. With an amplifier on the Hardware tab, an Audio node set to Audio Decoder meters the show’s songs from the card. Adding a meter to a show with no Audio node adds that node and wires it for you.',
     ],
     steps: [
       'Add the Stereo VU Meter from the Hardware tab and wire each rail’s data pin — and its clock pin on a clocked chipset.',
@@ -81,6 +82,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
     ],
     inputs: {
       audio: 'The sound to meter, from an Audio node.',
+      paletteIn: 'Optional. A palette for the rails, used in place of the Palette setting.',
     },
     example: example({
       featured: 'StereoVuMeter',
@@ -133,7 +135,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       'Under LED strips in the Hardware inspector, add each strip from the parts library and enter its length, and the Build Diagram checks the strips\' voltage and current against the board and tells you the supply, fuse and wire they need. The strips fill the channels in order: a colour strip comes first and sets Load to RGB strip for you, and a white strip takes the next channel. The sketch is the same either way.',
       'The strips on one board share its load supply, so they need one voltage. They have their own supply unless you choose a supply on the bench under Strips powered by. Then the Build Diagram checks them against that supply, and the LEDs’ power cap leaves room for them on it.',
       'The sketch holds every channel off until setup has configured its pin, so nothing pulses on at boot.',
-      'The MikroE eFuse 5 Click is a protected switch instead: one high-side channel for a 4.5–58 V DC rail, with a soft start and a current limit you set in amps, which the sketch writes to the board before the output can turn on. It cannot dim, so it has no Level. It adds two outputs, Fault (true while the eFuse reports an overload, overheating or low input) and Power Good (true while its output is fully on). The browser cannot overload anything, so in the preview Fault stays false and Power Good follows On; on the board both come from its FLT and PGD lines. Its limit is a range rather than an exact figure, because its rheostat is only accurate to about 30%; the Build Diagram and Graph Health check the load you enter against that range. It needs a 3.3 V board.',
+      'The MikroE eFuse 5 Click is a protected switch instead: one high-side channel for a 4.5–58 V DC rail, with a soft start and a current limit you set in amps, which the sketch writes to the board before the output can turn on. It cannot dim, so it has no Level. It adds two outputs, Fault (true while the eFuse reports an overload, overheating or low input) and Power Good (true while its output is fully on). The browser cannot overload anything, so in the preview Fault stays false and Power Good follows On; on the board both come from its FLT and PGD lines. Its limit is a range rather than an exact figure, because its rheostat is only accurate to about 30%; the Build Diagram and Checks compare the load you enter with that range. It needs a 3.3 V board.',
     ],
     steps: [
       'Add the MOSFET board from the Hardware tab.',
@@ -321,6 +323,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
     ],
     inputs: {
       display: DISPLAY_IN,
+      enabled: 'Optional. False blanks the screen. Unwired, the Enabled setting decides.',
     },
     propertyNote: 'Module and pins come from the Hardware tab. Every I2C part in one sketch shares the same SDA and SCL pins.',
     example: example({
@@ -344,7 +347,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       'For your own screen, choose Create screen design on the panel and draw it with widgets. The design belongs to this panel; it keeps its Display wire for widgets to read, and its controls appear as outputs on the companion Touch Screen node.',
       'Show Status names the pattern a Pattern Slideshow is running and its place in the show, and, like Now Playing, pictures what the LEDs are showing, live and for a collection of any size.',
       'Choose the module on the Hardware shelf: its resolution and whether it has touch come with it, and are listed under Parts for this node. Diagnostics shows a self-test and the touch coordinates.',
-      'A round panel is laid out as a circle: the same rows, centred, with nothing behind the bezel. A screen design of your own is still a square: the editor and Graph Health say when a widget’s text, ring or box reaches behind the bezel.',
+      'A round panel is laid out as a circle: the same rows, centred, with nothing behind the bezel. A screen design of your own is still a square: the editor and Checks say when a widget’s text, ring or box reaches behind the bezel.',
     ],
     steps: [
       'Add TFT Display from Displays on the Hardware shelf. Choose its exact module and wire it, including the touch header if it has one.',
@@ -353,6 +356,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
     ],
     inputs: {
       display: DISPLAY_IN,
+      enabled: 'Optional. False blanks the screen. Unwired, the Enabled setting decides.',
     },
     propertyNote: 'Hardware owns the module and its pins; the graph node owns the layout, rotation and Enabled. Choosing a fixed layout sets a screen design aside; Custom design brings it back.',
     outcome: 'Add patterns to the collection and the panel shows the track, the time and the pattern playing.',
@@ -375,7 +379,8 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
 
   MasterSpeed: {
     overview: [
-      'Master Speed scales time for the whole graph: 1 is normal, 2 twice as fast, 0 frozen. Every animated node keeps its own speed, and they all stay in proportion.',
+      'Master Speed scales the graph’s animation time: 1 is normal, 2 twice as fast, 0 frozen. Every animated pattern keeps its own speed, and they all stay in proportion.',
+      'Timing nodes keep real time and ignore it: Interval, Envelope, Tempo Clock, Beat Phase, Timer, Smooth, Trigger and Noise LFO. Beats from the music are not changed either.',
       'It is a terminal like the LED output: nothing reads it. Wire a knob in for one speed control on the finished build. A Pattern Slideshow honours it too. A music-player build (a Music Player or a Performance Generator show) refuses to upload with it, because the track’s position is its clock and scaling it would slide the LEDs off the music: remove Master Speed first.',
     ],
     example: example({
@@ -388,7 +393,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
         sparkle: ['Glitter', { density: 0.2 }],
       },
       wires: ['rate.value > master.speed', 'plasma.frame > sparkle.frame'],
-      explanation: 'Master Speed scales the clock underneath every node. With the Potentiometer at half, the Plasma and everything else run at half speed; at full, at normal speed. The plasma’s own Speed of 0.4 is never changed.',
+      explanation: 'Master Speed scales the animation clock. With the Potentiometer at half, the Plasma runs at half speed; at full, at normal speed. The plasma’s own Speed of 0.4 is never changed.',
       preview: 'The {output} shows a party plasma moving at half speed. Drag the Potentiometer to slow everything down or bring it back up.',
     }),
   },
@@ -406,6 +411,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
     ],
     inputs: {
       display: DISPLAY_IN,
+      enabled: 'Optional. False blanks the screen. Unwired, the Enabled setting decides.',
     },
     propertyNote: 'The colon exists only on the TM1637. Brightness uses the controller’s own steps: 0–7 on a TM1637, 0–15 on a MAX7219.',
     example: example({
@@ -508,11 +514,11 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       'Sent over Art-Net or sACN, the board sends the fixture’s universe over its Wi-Fi or Ethernet instead, to a network node or a fixture that takes it; no transceiver is needed. Set the same universe here and on the receiver. sACN is multicast, so it has no address to set. Art-Net is broadcast on the local network unless Send to names the node’s IPv4 address, when the universe goes to that node alone. Fixtures on one universe share its packet: it goes to each node they name, and is broadcast if any of them is left empty. The board joins the network set in its own Network settings.',
       'A fixture with red, green and blue channels also has a Colour input that fills them all. A channel wired on its own overrides its part of the colour; white, amber and the rest are untouched.',
       'Set Fixture to a fixture from the parts library and the node has one input for each channel of that mode, named for what it controls. A channel nothing is wired into rests at the value the part gives it, such as a shutter held open. Plain channels is a run of numbered channels for a fixture the library does not have: set how many from its manual.',
-      'Add a DMX Fixture node for each light, each at its own address. Graph Health refuses two fixtures on the same channel of one universe and a fixture that runs past channel 512. The board sends about 40 packets a second. The line needs an ESP32-family board; Art-Net and sACN need a board with Wi-Fi or Ethernet. A fixture inside a pattern collected by a show is refused: only the main canvas can send.',
+      'Add a DMX Fixture node for each light, each at its own address. Checks refuses two fixtures on the same channel of one universe and a fixture that runs past channel 512. The board sends about 40 packets a second. The line needs an ESP32-family board; Art-Net and sACN need a board with Wi-Fi or Ethernet. A fixture inside a pattern collected by a show is refused: only the main canvas can send.',
       'A fixture is powered from its own mains lead, so it is not part of the Build Diagram’s power plan.',
     ],
     steps: [
-      'For the cable, add the MAX485 DMX transceiver from the Hardware tab’s DMX & MIDI shelf, and wire DI and DE as the Build Diagram shows; its details list each fixture on the line and its channels.',
+      'For the cable, add the MAX485 DMX transceiver from the Hardware shelf’s Inputs tab, under DMX and MIDI, and wire DI and DE as the Build Diagram shows; its details list each fixture on the line and its channels.',
       'Wire the XLR cable to A, B and GND, and fit a 120 Ω terminator at the last fixture on the line.',
       'For the network, set Sent over to Art-Net or sACN and choose the universe, and give the Board its network in its Network settings. For Art-Net to one node, type its address in Send to.',
       'Set the same DMX address here and on the fixture, and choose the fixture or its channel count.',

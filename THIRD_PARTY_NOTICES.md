@@ -134,6 +134,7 @@ shown on them belong to their owners and imply no endorsement.
   | [Arduino-IRremote](https://github.com/Arduino-IRremote/Arduino-IRremote) | 4.7.1 | MIT | IR receiver |
   | [Pololu VL53L0X](https://github.com/pololu/vl53l0x-arduino) | 1.3.1 | MIT-style (Pololu) | VL53L0X distance sensor |
   | [Pololu VL53L1X](https://github.com/pololu/vl53l1x-arduino) | 1.3.1 | MIT-style (Pololu), with ST's BSD-3-Clause terms | VL53L1X distance sensor |
+  | [Pololu VL53L4CD](https://github.com/pololu/vl53l4cd-arduino) | 1.0.0 | BSD-3-Clause Clear (ST and Pololu) | VL53L4CD distance sensor |
   | [Adafruit Zero I2S](https://github.com/adafruit/Adafruit_ZeroI2S) | 1.2.4 | MIT | SAMD I2S audio |
   | [Adafruit Zero DMA](https://github.com/adafruit/Adafruit_ZeroDMA) | 1.1.4 | MIT | SAMD I2S audio |
 

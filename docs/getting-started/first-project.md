@@ -26,7 +26,8 @@ configurations remain experimental.
 
 ## Check readiness
 
-Open **Upload** and resolve the issues reported by **Graph Health**.
+Open **Upload** and resolve the issues listed in **Checks**, the drawer
+under the canvas.
 Use **Check capacity** to compile for the selected board without flashing it.
 A passing preview alone does not prove that the firmware fits the board.
 

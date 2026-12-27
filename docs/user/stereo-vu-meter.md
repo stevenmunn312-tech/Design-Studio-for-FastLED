@@ -25,7 +25,7 @@ is its own pair of rails on its own pins, showing the same music, because the
 board has one audio source.
 
 No Audio cable means no inferred or ambient input: the rails remain black and
-Graph Health explains what is missing. An inactive provider turns the rails
+Checks explains what is missing. An inactive provider turns the rails
 black and clears retained peaks and trails instead of holding a stale level.
 If browser microphone permission is denied, capture remains inactive, the
 rails remain black, and Studio reports that permission or the selected input

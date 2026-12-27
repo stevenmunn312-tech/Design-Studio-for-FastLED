@@ -10,8 +10,8 @@ quote either heading as literal `##` text elsewhere in the file.
 
 **Scope:** the ESP32-S3, classic ESP32 and ESP8266 rows below, on Windows 11
 with Chrome, for exactly the features and upload paths each row names. Every
-other board family compiles in the freeze matrix but has no hardware record, so
-it is experimental. The rows were recorded from June to September 2026 on fbuild
+other board family compiles in the [1.2.0 matrix](../reports/compile/release-1-2-0.md)
+but has no hardware record, so it is experimental. The rows were recorded from June to September 2026 on fbuild
 2.5.0 to 2.5.21 and arduino-cli; none has been rerun on the current engine
 (fbuild 2.5.61, arduino-cli 1.5.1) or FastLED 3.10.10.
 
@@ -19,8 +19,9 @@ it is experimental. The rows were recorded from June to September 2026 on fbuild
 sketch per family built from a shell on fbuild 2.5.56 (2026-11-28): STM32,
 RP2040, Teensy 4.1, AVR, megaAVR, SAMD21, SAMD51, UNO R4 WiFi, nRF52840 DK,
 ESP8266, classic ESP32 and ESP32-S3
-([record](clean-machine-smoke-test.md#long-paths-off)). Only the ESP32-S3 has
-built and uploaded from a packaged app.
+([record](clean-machine-smoke-test.md#long-paths-off)). The 1.2.0 matrix repeats
+the compile on fbuild 2.5.61 and Arduino CLI. Only the ESP32-S3 has built and
+uploaded from a packaged app.
 
 ## Status levels
 
@@ -86,7 +87,7 @@ bus, driver and pin concerns. The same supported/experimental framework applies.
   supported controller needed only its catalogue entry
   (`sh1106-oled-128x64-i2c`), no driver change.
 - **2026-09-11, 240x320 RTC panel.** The real user path: a display-only graph,
-  Graph Health, the Upload tab, generation, Arduino CLI compile and USB flash.
+  Checks, the Upload tab, generation, Arduino CLI compile and USB flash.
   A first black screen was not a driver fault: selecting the ESP32-S3 had
   retargeted the part to CS 5 / DC 6 / RST 7 / BL 10 while the panel was still
   wired to the earlier pins. Rewiring to the Build Diagram fixed it. Compile
@@ -262,22 +263,23 @@ the [bench backlog](../plans/bench-backlog.md).
   S3's LCD_CAM drivers, the classic ESP32's I2S driver and RMT on the C6 and H2,
   built from the pinned FastLED 3.10.10 sources
   ([board capabilities](../architecture/board-capabilities.md#choosing-the-driver)).
-  Its fixtures (`npm run gen:compile-fixtures -- led-drivers`) have not been
-  compiled. FastLED warns the classic I2S driver may be unreliable on ESP-IDF 5.
+  The S3's clockless LCD_CAM driver and RMT on the C6 and H2 compile on both engines
+  ([record](../reports/compile/release-1-2-0.md)); the classic ESP32's I2S driver has no compile
+  record. FastLED warns the classic I2S driver may be unreliable on ESP-IDF 5.
   Graduating each driver needs a row driving several outputs under Wi-Fi load.
 - **Data lanes** (one LED output fed from several data pins): a clockless
   chain split into equal lanes on whole rows or panels, built from FastLED's
   `addLeds(leds, offset, count)`
   ([multi-output routing](../architecture/multi-output-routing.md#data-lanes-experimental)).
-  Fixtures exist for the ESP32-S3, classic ESP32 (eight lanes) and Uno
-  (`npm run gen:compile-fixtures -- lanes`), but there is no compile record or
-  bench run, so lane timing, seams and the frame-rate gain are unvalidated.
+  The classic ESP32 and Uno fixtures compile ([record](../reports/compile/release-1-2-0.md)).
+  There is no bench run, so lane timing, seams and the frame-rate gain are
+  unvalidated.
 - **12 V addressable LEDs on the Build Diagram.** WS2815 and WS2811 outputs plan
   on 12 V zones: 12 V supplies, fuses and conductors, a 25 V bulk capacitor
   (Panasonic EEU-FR1E102) after each branch fuse, the level shifter powered from
   the controller's 5 V pin or a 5 V zone (never the 12 V rail), a WS2815's BI
   tied to ground at its first pixel, and an LM2596 controller buck fed from the
-  12 V supply. A 12 V strip on a 5 V rail, or the reverse, is a Graph Health
+  12 V supply. A 12 V strip on a 5 V rail, or the reverse, is a Checks
   error and a plan blocker. Three products ship with it: `ws2815-strip-60`,
   `ws2811-strip-12v-60` and `ws2811-bullet-string-12mm`. The firmware already
   drove both chipsets. Graduating needs a row per product measuring full-white
@@ -309,6 +311,10 @@ the [bench backlog](../plans/bench-backlog.md).
 - **ESP-NOW Input:** one 0 to 1 number broadcast by a sketch the user wrote, on an
   ESP32 with a radio or an ESP8266. Receive only. Packets carry no sender check, a
   board cannot use it beside a board link, and on Wi-Fi the router sets the channel.
+  The normal sketch compiles for ESP32 and ESP8266, a show for the ESP32-C6 and the
+  copied sender for the ESP32-S3 ([record](../reports/compile/release-1-2-0.md)). The row
+  sends from a separate board, checks the value and Connected through a sender reset,
+  and repeats it with the receiver on Wi-Fi.
 - **Board links over ESP-NOW** (D-13): numbers, switches, presses, colours, text,
   times and panel fields sent between boards over authenticated ESP-NOW
   broadcast ([design](../design/multi-board.md#board-links)). ESP32 with a radio (classic,
@@ -366,7 +372,9 @@ hand.
   rows need separate runs from the first two outputs (full size also at one
   higher supply voltage), the JST pad (GPIO27; Mini GPIO13), STEMMA QT, and the
   diagram checked once a render exists.
-- **Profiles authored 2026-11-29 to 2026-11-30**, measured renders unless noted:
+- **Profiles authored 2026-11-29 to 2026-11-30**, measured renders unless noted.
+  The [1.2.0 matrix](../reports/compile/release-1-2-0.md#boards) lists the targets whose pattern
+  sketch compiles. None has a bench row:
   - Batch 1: Arduino Uno R3 (`arduino-uno-r3-dip`), Nano (`arduino-nano-classic`),
     Mega 2560 Rev3 (`arduino-mega-2560-rev3`), Espressif ESP32-DevKitC V4
     (`espressif-esp32-devkitc-v4-38pin`), Raspberry Pi Pico
@@ -375,20 +383,20 @@ hand.
     Feather ESP32-S3 (`adafruit-feather-esp32-s3`). On the Uno, Nano and Mega the
     power input is VIN (7-12 V), because Arduino advises against feeding 5V, so
     no 5 V converter is planned.
-  - Batch 2 (no compile run): Pico 2 (`raspberry-pi-pico-2`), Pico 2 W
+  - Batch 2: Pico 2 (`raspberry-pi-pico-2`), Pico 2 W
     (`raspberry-pi-pico-2-w`), Uno R3 SMD (`arduino-uno-r3-smd`), UNO R4 Minima
     (`arduino-uno-r4-minima`) and UNO R4 WiFi (`arduino-uno-r4-wifi`, 6-24 V on
     VIN), LOLIN C3 Mini V2.1.0 (`lolin-c3-mini`), ESP32-C3-DevKitM-1
     (`esp32-c3-devkitm-1`), Seeed XIAO ESP32C6 (`seeed-xiao-esp32c6`) and
     Adafruit ESP32 Feather V2 (`adafruit-feather-esp32-v2`).
-  - Batch 3 (no compile run): Adafruit Feather ESP32-S2
+  - Batch 3: Adafruit Feather ESP32-S2
     (`adafruit-feather-esp32-s2`), QT Py ESP32-S2 (`adafruit-qt-py-esp32-s2`),
     ESP32-S2-DevKitC-1 (`espressif-esp32-s2-devkitc-1`), ESP32-C6-DevKitM-1
     (`esp32-c6-devkitm-1`), ESP32-H2-DevKitM-1 (`esp32-h2-devkitm-1`), LOLIN S2
     Mini (`lolin-s2-mini`), Adafruit Feather HUZZAH ESP8266
     (`esp8266-adafruit-feather-huzzah`) and WEMOS D1 R2 (`esp8266-wemos-d1-r2`,
     the blue Uno-label board; the black V2.x differs).
-  - Batch 4 (no compile run): Arduino Leonardo (`arduino-leonardo`), Micro
+  - Batch 4: Arduino Leonardo (`arduino-leonardo`), Micro
     (`arduino-micro`), Nano Every (`arduino-nano-every`), Nano 33 IoT
     (`arduino-nano-33-iot`) and Zero (`arduino-zero`), SparkFun Pro Micro 5V
     (`sparkfun-pro-micro-5v`), Adafruit Feather M0 Express
@@ -401,7 +409,7 @@ hand.
     M0 Express is its own upload target
     (`adafruit:samd:adafruit_feather_m0_express`) because its variant moves I2C to
     pins 26 and 27 and puts the SPI flash on D2-D4.
-  - Batch 5 (no compile run): PJRC Teensy LC (`teensy-lc`), 3.2 (`teensy-3-2`) and
+  - Batch 5: PJRC Teensy LC (`teensy-lc`), 3.2 (`teensy-3-2`) and
     3.6 (`teensy-3-6`); Adafruit Feather nRF52840 Express
     (`adafruit-feather-nrf52840-express`), Seeed XIAO nRF52840
     (`seeed-xiao-nrf52840`) and Nordic nRF52840 DK (`nordic-nrf52840-dk`); STM32
@@ -449,7 +457,8 @@ hand.
   streamed with ESP32-audioI2S 3.0.12 through an I2S amplifier or DAC, with a
   watchdog that skips a station that does not start within 12 s or keeps dropping
   ([design](../design/internet-radio.md)). Any ESP32 with Wi-Fi or a cable;
-  arduino-cli builds it, fbuild untested. On 2026-10-30 a 16x16 player with two
+  it compiles on arduino-cli and, since the
+  [1.2.0 matrix](../reports/compile/release-1-2-0.md), on fbuild. On 2026-10-30 a 16x16 player with two
   audio patterns, four controls, an SH1106 OLED, a card playlist and the station
   page compiled on core 3.3.12 (`huge_app`): 1,559,335 bytes of flash (49 %),
   70,656 bytes of static RAM (21 %), not counting stream-buffer and TLS heap. The
@@ -492,7 +501,7 @@ hand.
   falling Play pauses; Next and Previous are edges). Playing is the active-low
   BUSY pin with the controller pull-up. Classic ESP32 and ESP32-S3 open UART2,
   leaving UART1 for a presence sensor; S2, C3, C6 and H2 have only UART1, so
-  Graph Health refuses a presence sensor beside it and the allocator has no UART
+  Checks refuses a presence sensor beside it and the allocator has no UART
   left for a DMX transceiver or MIDI interface. Put 1 kΩ between controller TX and
   module RX. Supply 3.2-5 V (5 V recommended); the speaker amplifier can draw
   about 200 mA. Line Out records that DAC_L/DAC_R feed a power amplifier; leave
@@ -506,7 +515,7 @@ hand.
   sounds at a fixed 2.5 kHz and has no supply pad, so it draws about 30 mA from
   the pin, more than a GPIO should supply for long sounds. The KY-006 adds a float
   Pitch input played with `tone()` (clamped to 100-10,000 Hz) and rests with
-  `noTone()`; one passive buzzer per board (Graph Health refuses a second). Both
+  `noTone()`; one passive buzzer per board (Checks refuses a second). Both
   latch the pin low before enabling it.
   [Compile records](../reports/compile/actuators-and-power.md#buzzer-compile-checks) cover classic
   ESP32 and the UNO (including beside an IR receiver, where `tone()` borrows
@@ -530,7 +539,7 @@ hand.
   (2025-09-12); no bench run exists.
 - **Switched supply banks (AC plan).** A `PowerSupply` may name the relay channel
   or contactor that switches its mains feed (Switched by). The diagram,
-  connection list, parts list and Graph Health then check the bank's input
+  connection list, parts list and Checks then check the bank's input
   current and switch-on inrush against the switch and upstream breaker the user
   declares. Only the LRS-350-5 and -12 carry AC figures (datasheet typical,
   scaled to +/-10% mains, not measurements); a supply typed off its label reports
@@ -694,8 +703,8 @@ hand.
   The row confirms idle LOW, touched HIGH, release, held and rapid touches in
   normal, slideshow and player firmware, startup behaviour and recovery after
   reconnecting SIG.
-- **HLK-LD2410C radar presence** (`PresenceInput`): ESP32 only, no compiled
-  record. Reads continuous 256000-baud UART reports on UART1, expires a stale
+- **HLK-LD2410C radar presence** (`PresenceInput`): ESP32 only; the normal
+  sketch compiles on arduino-cli ([record](../reports/compile/release-1-2-0.md)). Reads continuous 256000-baud UART reports on UART1, expires a stale
   report after 1 s, and publishes presence, moving/still and distance. The row
   checks moving, stationary, combined and absent targets at two measured
   distances, recovery after reconnecting sensor TX, and whether a DMX transceiver
@@ -787,8 +796,8 @@ hand.
   slideshow and player sketches compile on classic ESP32 for the L0X and L1X
   ([L0X](../reports/compile/sensors-and-inputs.md#vl53l0x-compile-checks),
   [L1X](../reports/compile/sensors-and-inputs.md#vl53l1x-compile-checks); the normal sketch also on
-  fbuild 2.5.37 through vendoring); the L4CD compiles on arduino-cli only, with
-  fbuild vendoring covered by tests. The L1X render is from a listing. The row
+  fbuild 2.5.37 through vendoring); the L4CD's normal sketch compiles on
+  both engines ([record](../reports/compile/release-1-2-0.md)). The L1X render is from a listing. The row
   compares readings with a tape measure at two distances (L1X also beyond 1.2 m;
   L4CD at 20 mm, 200 mm and 1 m) and shows Connected dropping and recovering.
 - **IR remote receive** on every board, receiver and remote combination. The
@@ -836,7 +845,7 @@ No chip has been run. Record board, FQBN, part and address for each.
   reads pressed only while held beside a second row on a controller pin; an
   active-low relay module stays off through power-up and reset then follows a
   wired signal; unplugging and replugging the expander restores both within about
-  a second. On the MCP23017, an input on GPA7 is refused by Graph Health. Also: a
+  a second. On the MCP23017, an input on GPA7 is refused by Checks. Also: a
   TTP223 touch module reads only while touched; a rotary encoder's switch reads
   pressed while its turn lines stay on controller pins and still count; a
   joystick switch reads pressed; a 4x4 keypad on a PCF8574 (rows P0-P3, columns
@@ -846,7 +855,7 @@ No chip has been run. Record board, FQBN, part and address for each.
 - **Clock on a DS1307, PCF8523 or PCF8563.** For each: with a fresh module and coin
   cell the Clock reads stale; Set from computer matches the time and clears stale;
   cutting power for a minute leaves the time running. DS1307: power from 5 V; on a
-  3.3 V board Graph Health warns and SDA/SCL need pulling up to 3.3 V instead of
+  3.3 V board Checks warns and SDA/SCL need pulling up to 3.3 V instead of
   the module's own pull-ups. PCF8523: set 12-hour mode with another library first
   and confirm the Clock still reads the right afternoon hour before it is set here.
 - **Environment Sensor on a DHT22 or DHT11, and 7-Segment Display on an HT16K33.**
@@ -991,6 +1000,15 @@ Engine and toolchain facts a tester can hit. Work deferred past v1 is in the
   - UNO R4 Minima: a FastLED sketch compiles the core's `WiFiS3` library
     ([runbook §18](../runbooks/fbuild-workarounds.md#18-uno-r4-minima-a-fastled-sketch-compiles-the-cores-wifis3-library)).
   - Any sketch with the Bluetooth Music Player, on every board.
+- **XIAO nRF52840 on fbuild.** The link command can pass Windows' length limit when
+  the Windows user name is longer than about 26 letters or the sketch adds
+  libraries. It stops with `The filename or extension is too long`. Build with
+  arduino-cli instead
+  ([§19](../runbooks/fbuild-workarounds.md#19-xiao-nrf52840-the-link-command-can-pass-windows-length-limit)).
+- **Shows with many patterns.** Checks stops an SD Music Player show that needs more
+  memory than the board has. It does not estimate Bluetooth or internet radio
+  players, or a Pattern Slideshow; those can fail at the end of the build. Take some
+  patterns out.
 - **One build at a time.** fbuild shares one project folder, so the helper queues
   builds ([runbook §3](../runbooks/fbuild-workarounds.md#3-the-project-scaffold-is-shared-with-no-concurrency-safety)).
 - **Over-limit builds.** When the linker overflows, fbuild prints no size summary,

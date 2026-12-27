@@ -211,7 +211,7 @@ export const COMPOSITE_REFERENCE: NodeReferenceMap = {
   Array: {
     overview: [
       'Array draws several copies of a frame, each offset, turned and scaled a little more than the last, and stacks them up. Falloff dims each copy further.',
-      'With no offset and an angle, copies make a ring; with a scale below 1 they spiral inward; with an offset they make a trail.',
+      'With no offset and an angle, copies make a ring; with a scale below 1 they spiral inward; with an offset they make a trail. Combine chooses how the copies stack: lighten keeps the brightest, add piles the light up, and over lays earlier copies on top.',
     ],
     inputs: { frame: FRAME_IN },
     outputs: { frame: 'All the copies combined.' },

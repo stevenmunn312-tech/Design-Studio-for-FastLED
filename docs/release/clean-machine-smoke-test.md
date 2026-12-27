@@ -149,7 +149,7 @@ What the fixes were, for a future engine move:
   fallback: it rejects any extracted path of 248 or more characters, and no
   `FBUILD_CACHE_DIR` can help because the longest paths below the cache root are
   already 245 to 290. FastLED/fbuild#2175 (in 2.5.55) installs the ESP32 packages
-  under short hashed folders. FastLED/fbuild#2188 (in 2.5.56, the current pin)
+  under short hashed folders. FastLED/fbuild#2188 (in 2.5.56)
   does the same for RP2040, Teensy and STM32. The app has no engine fallback for
   this. `fbuild --fix-win` needs an administrator and is not offered.
 - arduino-cli, chosen by hand on 2026-11-23, installed and compiled the ESP32

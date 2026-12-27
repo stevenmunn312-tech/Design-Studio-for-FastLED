@@ -10,17 +10,17 @@ Design Studio for FastLED is a live, node-based creative environment for LED str
 
 ![A Field Transform patch running in Design Studio for FastLED: three noise fields bend one image, shown live on a 16×16 LED matrix](docs/images/readme/design-studio-overview.webp)
 
-## What's new in 1.0
+## What's new in 1.2
 
-Version 1.0.0 is the first stable release. Its save format is the compatibility baseline: projects, patterns and share links you make in 1.0 open in every later version.
+- **54 more bundled patterns.** Twenty-one calm scenes on the Standard shelf, and thirty-three audio-reactive patterns, three of them small games that play themselves in time with the music.
+- **ESP-NOW Input (experimental).** Send a number from your own sketch on another ESP32 straight to a design, with no router. The node copies the sender code for you.
+- **Your own bitmap fonts** on Text and Clock Display, saved with the project.
+- **FastLED example sketches preview as pasted** in a Code node.
+- **Flash Blink** checks a board, cable and port with a sketch that needs no wiring and nothing from the project.
+- **Safer saving.** Many faults that could lose or overwrite work are fixed, along with preview differences and boards that did not build.
+- **FastLED 3.10.10 and fbuild 2.5.61.** The first upload after updating takes longer while they download.
 
-- **A supported core.** ESP32-S3, classic ESP32 and ESP8266 builds are tested end to end on real hardware; see [Supported hardware](#supported-hardware). Every other board family builds and is marked experimental.
-- **Power you can trust.** Enter the power supplies you own; the Board, Checks and the Build Diagram size the cap, fuses and wiring to them, and say how bright your LEDs can run.
-- **Parts as data.** Every bundled board add-on, sensor, display, audio, LED and power part has a manifest; the Hardware shelf groups and searches them, and projects carry the parts they use.
-- **Keyboard and screen reader.** Connections can be made without a mouse, dialogs keep focus, and NVDA announces nodes, ports, connections, checks and status. Checked with NVDA 2026.3.1.
-- **Eleven more patterns** on the Standard shelf, and five rebuilt.
-
-Upgrading from 0.8: nine node types and several ports were renamed so ids match their labels. A 0.8 project that uses them opens with those nodes unknown; keep 0.8 for old projects, or rebuild those nodes. See the [changelog](CHANGELOG.md) and [Versioning and releases](docs/release/versioning-and-releases.md).
+The [changelog](CHANGELOG.md) has the full list. Projects, patterns and share links made in 1.0 or later open in every later version. Work saved before 1.0 may use node names that no longer exist; see [Versioning and releases](docs/release/versioning-and-releases.md).
 
 ## From idea to LEDs—without breaking your flow
 
@@ -34,7 +34,7 @@ What makes the Studio useful:
 - **A deep creative toolbox.** Choose from 238 modules spanning patterns, simulations, color, fields, effects, audio, logic, show control, hardware input, and output.
 - **Preview-to-firmware parity.** The graph evaluator and C++ generator are designed together so the hardware result follows what you authored.
 - **Reusable creative building blocks.** Turn any patch into a Group, save it to the Pattern Library, organize it into shelves, and reuse it in future shows.
-- **A real performance workflow.** Focus and Stage views, the Control Deck, music transport, spectrum views, transitions, and beat-driven particles turn patches into playable visuals.
+- **A real performance workflow.** Stage view, the Control Deck, music transport, spectrum views, transitions, and beat-driven particles turn patches into playable visuals.
 - **A hardware workbench, not a hidden settings popup.** Choose the exact board, add the parts you actually own, inspect board-aware pin assignments, and see the rig at a shared physical scale on its own **Hardware** tab, beside the **Graph** where its signals flow.
 - **Hardware-aware guardrails.** The Checks drawer, filtered GPIO pickers, wiring diagnostics, board compatibility checks, power warnings, and measured flash/RAM capacity catch problems before upload.
 - **A plan for the physical build.** The Build Diagram turns the graph into wiring: a scale controller with its real pin map, power distribution and fuses, exportable parts and connection lists, and printable assembly sheets.
@@ -63,7 +63,7 @@ Press **Stage View** or **F10** to turn the workspace into a clean operator view
 
 ### Microsoft Store (Windows)
 
-Install [Design Studio for FastLED from the Microsoft Store](https://apps.microsoft.com/detail/9NS90B1TWTC9). The Store has version 1.1.0, signs the package, and installs updates itself.
+Install [Design Studio for FastLED from the Microsoft Store](https://apps.microsoft.com/detail/9NS90B1TWTC9). The Store signs the package and installs updates itself. A new version can reach the Store later than GitHub.
 
 ### Portable desktop packages
 
@@ -215,7 +215,7 @@ Everything that ships with Studio, and everything you make on your own computer,
 
 ## Supported hardware
 
-Version 1.0 supports the builds below, each tested end to end on real hardware for the paths it names. Start from one of them with confidence:
+The builds below are supported, each tested end to end on real hardware for the paths it names. Start from one of them with confidence:
 
 | Board and LEDs | Validated paths |
 | --- | --- |

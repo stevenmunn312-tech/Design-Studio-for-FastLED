@@ -94,7 +94,7 @@ function QuickStartTab() {
           <div className={styles.step}>
             <div className={styles.stepNum}>1</div>
             <div className={styles.stepText}>
-              <strong>Load a starter.</strong> Choose <strong>Start with Juggle</strong> on the welcome screen. If you are already editing, use <strong>✦ Start</strong> in the top bar to reopen the starter gallery.
+              <strong>Load a starter.</strong> Choose <strong>Start with Juggle</strong> on the welcome screen. If you are already editing, use <strong>Start Gallery</strong> in the top bar to open it again.
             </div>
           </div>
           <div className={styles.step}>
@@ -188,7 +188,7 @@ function QuickStartTab() {
           <div><strong>Export and upload</strong><span>Allowed, but Studio asks first. Generated firmware runs directly on your board with no sandbox around it.</span></div>
         </div>
         <div className={styles.note}>
-          You will only be asked when the file contains one of those things; most shared patterns open without a question. Studio remembers the code you allow on this computer across projects. Read Formula and Code nodes you did not write before choosing Run it. <strong>‹/› View Code</strong> shows the exact firmware an upload would flash.
+          You will only be asked when the file contains one of those things; most shared patterns open without a question. Studio remembers the code you allow on this computer across projects. Read Formula and Code nodes you did not write before choosing Run it. <strong>View Code</strong> on the Upload tab shows the exact firmware an upload would flash.
         </div>
       </div>
 
@@ -240,7 +240,7 @@ function QuickStartTab() {
           </div>
         </div>
         <div className={styles.note}>
-          <strong>Rearranging the workspace:</strong> <strong>View → Panel layout</strong> resizes the panels for what you are doing — <strong>Balanced</strong> gives the node library the most room, <strong>Tune</strong> narrows it in favour of the preview, and <strong>Preview</strong> hides the library altogether for the largest LED preview short of Stage. The <strong>View</strong> control in the toolbar switches between Edit, Focus and Stage. The same menu holds the appearance toggles: theme, motion, contrast, UI effects, and signal dimming.
+          <strong>Rearranging the workspace:</strong> <strong>View → Panel layout</strong> resizes the panels for what you are doing — <strong>Balanced</strong> gives the node library the most room, <strong>Tune</strong> narrows it in favour of the preview, and <strong>Preview</strong> hides the library altogether for the largest LED preview short of Stage. The same menu switches between the four workspace tabs and holds the appearance toggles: theme, motion, contrast, UI effects, and signal dimming.
         </div>
       </div>
 
@@ -259,7 +259,7 @@ function QuickStartTab() {
           </div>
           <div className={styles.choiceCard}>
             <strong>Physical controls</strong>
-            <span>Blackout, dimming and pattern intent are wires, not project settings. A knob or button goes into <strong>Player Controls</strong>, which asks what that control should do and mints the port it names, and its <strong>Controls</strong> bundle then reaches an LED output&apos;s latch, a Pattern Slideshow&apos;s cursor, or Music Player&apos;s transport. The <strong>Dimmer and Blackout</strong> and <strong>Browse a Slideshow</strong> starters arrive with both ends already wired.</span>
+            <span>Wire a knob or button to the job it should do on <strong>Player Controls</strong>, such as Next or Volume. Then wire its <strong>Controls</strong> output to an LED output, a Pattern Slideshow or a Music Player. The <strong>Dimmer and Blackout</strong> and <strong>Browse a Slideshow</strong> starters arrive with both ends already wired.</span>
           </div>
         </div>
       </div>
@@ -285,7 +285,7 @@ function HardwareTab() {
           <div className={styles.step}>
             <div className={styles.stepNum}>2</div>
             <div className={styles.stepText}>
-              <strong>Add what is on the bench.</strong> Use the <strong>Hardware shelf</strong> in the left panel for inputs and sensors, storage, amplifiers or DACs, and LED strings, matrices, rings, corkscrew installations, or HUB75 panels. Studio assigns suitable starting pins where the board profile knows them.
+              <strong>Add what is on the bench.</strong> Use the <strong>Hardware shelf</strong> in the left panel to add LED outputs, inputs and sensors, I/O expansion, storage, network, audio, displays, power and cooling parts. Studio assigns suitable starting pins where the board profile knows them.
             </div>
           </div>
           <div className={styles.step}>
@@ -419,13 +419,13 @@ function ShortcutsTab() {
           <div className={styles.kbd}><span className={styles.key}>Ctrl/Cmd</span><span className={styles.key}>V</span></div>
           <div className={styles.shortcutDesc}>Paste the copied patch near the view centre</div>
           <div className={styles.kbd}><span className={styles.key}>Ctrl/Cmd</span><span className={styles.key}>D</span></div>
-          <div className={styles.shortcutDesc}>Duplicate the focused node</div>
+          <div className={styles.shortcutDesc}>Duplicate the selected node or nodes</div>
           <div className={styles.kbd}><span className={styles.key}>Ctrl/Cmd</span><span className={styles.key}>G</span></div>
           <div className={styles.shortcutDesc}>Group the selected nodes (opens the naming dialog)</div>
           <div className={styles.kbd}><span className={styles.key}>Del</span><span className={styles.key}>Backspace</span></div>
-          <div className={styles.shortcutDesc}>Delete selected node(s)</div>
+          <div className={styles.shortcutDesc}>Delete the selected nodes. A hardware part is only disconnected; it stays on the bench</div>
           <div className={styles.kbd}><span className={styles.key}>Esc</span></div>
-          <div className={styles.shortcutDesc}>Closes one layer at a time, in this order: this dialog or an open menu, the Control Deck, Stage fullscreen, Stage, the Build Diagram, the screen design editor, Focus, and finally the canvas selection</div>
+          <div className={styles.shortcutDesc}>Closes one layer at a time, in this order: this dialog or an open menu, the Control Deck, Stage fullscreen, Stage, the Build Diagram, the screen design editor, a floating touch screen, and finally the canvas selection</div>
           <div className={styles.kbd}><span className={styles.key}>?</span></div>
           <div className={styles.shortcutDesc}>Open this Help dialog (F1 also works)</div>
           <div className={styles.kbd}><span className={styles.key}>Ctrl/Cmd</span><span className={styles.key}>K</span></div>
@@ -456,6 +456,22 @@ function ShortcutsTab() {
           <div className={styles.shortcutDesc}>Marquee-select multiple nodes</div>
           <div className={styles.kbd}><span className={styles.key}>Right-click</span></div>
           <div className={styles.shortcutDesc}>Context menu (canvas or node)</div>
+        </div>
+      </div>
+
+      <div className={styles.divider} />
+
+      <div className={styles.section}>
+        <div className={styles.sectionTitle}>Without a mouse</div>
+        <div className={styles.shortcutGrid}>
+          <div className={styles.kbd}><span className={styles.key}>Tab</span></div>
+          <div className={styles.shortcutDesc}>Move to the next node or to a node&apos;s ports. The ports of one node are a single stop</div>
+          <div className={styles.kbd}><span className={styles.key}>Arrow keys</span></div>
+          <div className={styles.shortcutDesc}>Move a selected node, or step between a node&apos;s ports. Home and End go to the first and last port</div>
+          <div className={styles.kbd}><span className={styles.key}>Enter</span><span className={styles.key}>Space</span></div>
+          <div className={styles.shortcutDesc}>On a port, start a connection. Move to a compatible port and press it again to finish</div>
+          <div className={styles.kbd}><span className={styles.key}>Shift</span><span className={styles.key}>F10</span></div>
+          <div className={styles.shortcutDesc}>Open the context menu (the Menu key also works)</div>
         </div>
       </div>
 
@@ -618,6 +634,10 @@ function UploadTab() {
             <span>Choose <strong>Upload</strong>. Studio generates, compiles, and flashes a standalone FastLED sketch.</span>
           </div>
           <div className={styles.choiceCard}>
+            <strong>Check the board, cable and port</strong>
+            <span>Choose <strong>Flash Blink</strong>. It blinks the board&apos;s built-in LED and counts on the serial port at 115200 baud, with no LEDs wired and nothing from your project.</span>
+          </div>
+          <div className={styles.choiceCard}>
             <strong>Check new wiring</strong>
             <span>Choose <strong>Flash Wiring Test</strong> before the real design. It verifies colour order, orientation, layout, and brightness.</span>
           </div>
@@ -627,7 +647,7 @@ function UploadTab() {
           </div>
           <div className={styles.choiceCard}>
             <strong>Compile elsewhere</strong>
-            <span>Use <strong>View Code</strong> to inspect the sketch or <strong>Export .ino</strong> to download it for Arduino IDE or another toolchain.</span>
+            <span>Use <strong>View Code</strong> to inspect the sketch or <strong>Export .ino</strong> to download it for Arduino IDE or another toolchain. <strong>Export Binary</strong> compiles it here and downloads the firmware image.</span>
           </div>
         </div>
       </div>
@@ -693,7 +713,7 @@ function UploadTab() {
           <div className={styles.step}>
             <div className={styles.stepNum}>4</div>
             <div className={styles.stepText}>
-              Click <strong>Upload</strong>. Status moves from <em>Compiling…</em> to <em>Uploading NN%</em> to <em>✓ Done</em>. Read the embedded <strong>Output</strong> log below the actions, or switch it to <strong>Serial</strong>; use <strong>Re-upload last sketch</strong> to repeat the current project&apos;s last successful upload without regenerating it.
+              Click <strong>Upload</strong>. Status moves from <em>Compiling…</em> to <em>Uploading NN%</em> to <em>✓ Done</em>. Read the embedded <strong>Output</strong> log below the actions, or switch it to <strong>Serial</strong>; use <strong>Re-upload last firmware</strong> to repeat the current project&apos;s last successful upload without regenerating it.
             </div>
           </div>
         </div>
@@ -705,7 +725,7 @@ function UploadTab() {
         <div className={styles.sectionTitle}>If an upload fails</div>
         <div className={styles.definitionGrid}>
           <div><strong>Compile failed</strong><span>No firmware reached the board. Read the Upload tab&apos;s Output console, fix the reported graph, dependency, or capacity error, then compile again.</span></div>
-          <div><strong>Upload failed</strong><span>The sketch compiled, but flashing failed. Recheck the selected port, USB cable, driver, permissions, and any board-specific download-mode steps.</span></div>
+          <div><strong>Upload failed</strong><span>The sketch compiled, but flashing failed. Recheck the selected port, USB cable, driver, permissions, and any board-specific download-mode steps. Then try <strong>Flash Blink</strong>: if that works, the board and cable are fine.</span></div>
           <div><strong>Wrong colours or order</strong><span>Run Wiring Test and correct colour order, start corner, first run, serpentine direction, panel layout, or custom XY map in the LED output.</span></div>
           <div><strong>Preview works, LEDs do not</strong><span>Confirm data and clock pins, common ground, external power, chipset, brightness, and power-limit settings before changing the graph.</span></div>
         </div>
@@ -716,7 +736,7 @@ function UploadTab() {
       <div className={styles.section}>
         <div className={styles.sectionTitle}>Export without uploading</div>
         <div className={styles.text}>
-          Click <strong>View Code</strong> in the LED output node to inspect the exact sketch that would be uploaded, or <strong>Export .ino</strong> to download it. Open it in the Arduino IDE or compile with <code>arduino-cli compile --fqbn &lt;board&gt; sketch.ino</code>.
+          On the <strong>Upload</strong> tab, click <strong>View Code</strong> to inspect the exact sketch that would be uploaded, or <strong>Export .ino</strong> to download it. Open it in the Arduino IDE or compile with <code>arduino-cli compile --fqbn &lt;board&gt; sketch.ino</code>.
         </div>
         <div className={styles.text}>
           The generated firmware targets FastLED and does not need Studio or the build tools at runtime. Compatibility still depends on the selected board, chipset, libraries, pins, memory, and any node-specific hardware support; check the Checks drawer and the beta support matrix rather than assuming every combination is validated.
@@ -777,7 +797,7 @@ function UploadTab() {
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              <strong>Art-Net</strong> needs a Wi-Fi-capable board (ESP32 or ESP8266). Enter the SSID and password in the Board&apos;s <strong>Network</strong> settings on the Hardware tab, where the hostname and DHCP or a static address are set too, and match the universe and UDP port your controller sends on. Every network node on a board shares those settings. Credentials stay in this browser and are never written into the project, share links, or synced project files — but they are embedded in plain text in the generated sketch, so treat an exported network-enabled <code>.ino</code> as a secret.
+              <strong>Art-Net</strong> needs a board with Wi-Fi: an ESP32 with a radio, an ESP8266 or an Arduino UNO R4 WiFi. An ESP32 can use a wired Ethernet module instead. Enter the SSID and password in the Board&apos;s <strong>Network</strong> settings on the Hardware tab, where the hostname and DHCP or a static address are set too, and match the universe and UDP port your controller sends on. Every network node on a board shares those settings. Credentials stay in this browser and are never written into the project, share links, or synced project files — but they are embedded in plain text in the generated sketch, so treat an exported network-enabled <code>.ino</code> as a secret.
             </div>
           </div>
           <div className={styles.tip}>
@@ -789,13 +809,13 @@ function UploadTab() {
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              <strong>Preview receives Art-Net only</strong>, in both modes, through the build tools' UDP listener — so a DMX512 node previews blank unless an Art-Net source happens to be sending. Preview holds one live universe at a time. One sketch shares a single Wi-Fi connection across every Art-Net input and NTP clock, so configure them identically; Checks flags unsupported boards, pin conflicts, and missing or conflicting Wi-Fi settings before upload.
+              <strong>Preview receives Art-Net only</strong>, in both modes, through the build tools' UDP listener — so a DMX512 node previews blank unless an Art-Net source happens to be sending. Preview holds one live universe at a time. Checks flags unsupported boards, pin conflicts and missing Wi-Fi settings before upload.
             </div>
           </div>
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              <strong>In an untrusted project the listener stays closed.</strong> The port to listen on is stored in the node, so a shared graph could otherwise open a network socket on your machine before you had looked at it. The node says <em>listener held</em> until you choose <strong>Run it</strong> on the bar above the canvas.
+              <strong>In an untrusted project the listener stays closed.</strong> The port to listen on is stored in the node, so a shared graph could otherwise open a network socket on your machine before you had looked at it. It opens when you choose <strong>Run it</strong> on the bar above the canvas.
             </div>
           </div>
         </div>
@@ -806,31 +826,31 @@ function UploadTab() {
       <div className={styles.section}>
         <div className={styles.sectionTitle}>RTC clock and scheduling hardware setup</div>
         <div className={styles.text}>
-          A <strong>Clock</strong> node publishes calendar fields and a <code>valid</code>/<code>synced</code>/<code>stale</code> status; <strong>Schedule Trigger</strong> and <strong>Clock Display</strong> read it through ordinary ports. <strong>Experimental</strong> — the software clock, NTP sync, and DS3231 path still need recorded hardware passes.
+          A <strong>Clock</strong> node publishes calendar fields and a <code>valid</code>/<code>synced</code>/<code>stale</code> status; <strong>Schedule Trigger</strong> and <strong>Clock Display</strong> read it through ordinary ports. Each time source has run on at least one real board; the <a className={styles.link} href={`${REPO_URL}/blob/main/docs/release/beta-support-matrix.md`} target="_blank" rel="noopener noreferrer">support matrix</a> names them. Treat other boards as experimental.
         </div>
         <div className={styles.tipList}>
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              Pick a <strong>time source</strong> on the Clock node. <strong>Compile Time</strong> and <strong>Manual</strong> work on every board with no network, but are marked unsynced/stale because they cannot retain trustworthy time across power cycles. Manual remains useful for rehearsing schedules. <strong>NTP</strong> needs a Wi-Fi-capable board (ESP32-family or ESP8266), an NTP server, and the Wi-Fi name and password in the Board&apos;s Network settings. <strong>Clock module</strong> reads the battery-backed module on the bench, a DS3231 at I²C address <code>0x68</code> unless another is fitted, and needs no extra Arduino library: add it from the Hardware tab&apos;s Clocks shelf, which brings a Clock with it, or use <strong>Add clock module</strong> on the Clock.
+              Pick a <strong>time source</strong> on the Clock node. <strong>Compile Time</strong> and <strong>Manual</strong> work on every board with no network, but are marked unsynced/stale because they cannot retain trustworthy time across power cycles. Manual remains useful for rehearsing schedules. <strong>NTP</strong> needs a board with Wi-Fi (an ESP32 with a radio, an ESP8266 or an Arduino UNO R4 WiFi) or a wired Ethernet module on an ESP32, an NTP server, and the Wi-Fi name and password in the Board&apos;s Network settings. <strong>Clock module</strong> reads the battery-backed module on the bench, a DS3231 at I²C address <code>0x68</code> unless another is fitted, and needs no extra Arduino library: add it from <strong>Inputs</strong> in the Hardware shelf, under Clocks, which brings a Clock with it, or use <strong>Add clock module</strong> on the Clock.
             </div>
           </div>
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              With NTP selected, the sketch runs from its compile-time build stamp (<code>synced</code> false, <code>stale</code> true) until Wi-Fi connects and a sync actually completes — it never sits dark waiting on the network. Wire Schedule Trigger's <code>requireSync</code> input when a schedule must not fire on the unsynced fallback clock.
+              With NTP selected, the sketch runs from its compile-time build stamp (<code>synced</code> false, <code>stale</code> true) until Wi-Fi connects and a sync actually completes — it never sits dark waiting on the network. Turn on Schedule Trigger's <strong>require synced time</strong> when a schedule must not fire on the unsynced fallback clock.
             </div>
           </div>
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              For a DS3231, connect <strong>3V3</strong>, <strong>GND</strong>, <strong>SDA</strong>, and <strong>SCL</strong> to the board&apos;s labelled default I²C pins; the Hardware tab and Build Diagram show the exact reviewed pads for the selected board. After uploading the current sketch, <strong>Set from computer</strong> writes the computer&apos;s local date and time through the selected USB port. Studio never changes it automatically. The browser simulates a healthy module; on firmware, <code>valid</code> confirms a readable calendar value, <code>synced</code> means the DS3231 oscillator-stop flag is clear, and <code>stale</code> warns that the module lost time or a previously working I²C read failed. Avoid assigning those SDA/SCL pins to a non-I²C peripheral.
+              For a DS3231, connect <strong>3V3</strong>, <strong>GND</strong>, <strong>SDA</strong>, and <strong>SCL</strong> to the board&apos;s labelled default I²C pins; the Hardware tab and Build Diagram show the exact reviewed pads for the selected board. After uploading the current sketch, <strong>Set from computer</strong> writes the computer&apos;s time through the selected USB port. The module keeps UTC, and the Clock shows it in its own time zone. Studio never changes it automatically. The browser simulates a healthy module; on firmware, <code>valid</code> confirms a readable calendar value, <code>synced</code> means the DS3231 oscillator-stop flag is clear, and <code>stale</code> warns that the module lost time or a previously working I²C read failed. Avoid assigning those SDA/SCL pins to a non-I²C peripheral.
             </div>
           </div>
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              NTP credentials follow the same rules as Art-Net: stored only in this browser's local storage, never in the project, share links, or synced project files, but embedded in plain text in the generated sketch. One sketch shares a single Wi-Fi connection across every Art-Net input and NTP clock — Checks flags it when they disagree, and warns when a Clock Display has no time source wired at all (it will show <code>--:--</code> on real hardware).
+              NTP credentials follow the same rules as Art-Net: stored only in this browser's local storage, never in the project, share links, or synced project files, but embedded in plain text in the generated sketch. Checks warns when a Clock Display has no time source wired at all (it will show <code>--:--</code> on real hardware).
             </div>
           </div>
         </div>
@@ -841,7 +861,7 @@ function UploadTab() {
       <div className={styles.section}>
         <div className={styles.sectionTitle}>Board catalogue (out of the box)</div>
         <div className={styles.text}>
-          Studio ships dozens of exact board profiles and compile targets, plus any custom target you add. They cover the <strong>ESP32</strong> family (S3, S2, C3, C6, H2, classic, DevKit v1), <strong>ESP8266</strong>, <strong>Arduino</strong> AVR and SAMD boards, <strong>Teensy</strong>, <strong>RP2040/RP2350</strong>, <strong>Adafruit</strong> SAMD21/SAMD51 boards, <strong>STM32</strong>, and the <strong>nRF52840 DK</strong>. Choose the physical profile from the board in Hardware; use the Upload tab&apos;s board control for build engine, port, custom targets, and core updates.
+          Studio ships dozens of exact board profiles and compile targets, plus any custom target you add. They cover the <strong>ESP32</strong> family (S3, S2, C3, C6, H2, classic, DevKit v1), <strong>ESP8266</strong>, <strong>Arduino</strong> AVR and SAMD boards, <strong>Teensy</strong>, <strong>RP2040/RP2350</strong>, <strong>Adafruit</strong> SAMD21/SAMD51 boards, <strong>STM32</strong> and <strong>nRF52840</strong> boards, and the <strong>Arduino UNO R4</strong>. Choose the physical profile from the board in Hardware; use the Upload tab&apos;s board control for build engine, port, custom targets, and core updates.
         </div>
         <div className={styles.text}>
           A catalogue entry means Studio knows how to target the board; it does not mean every feature and LED configuration has been tested on it. Entries marked <em>experimental</em> in the list are the least proven.
