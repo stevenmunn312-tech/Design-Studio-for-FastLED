@@ -55,9 +55,10 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 - [x] Short board test of the Store package in a new standard account.
 - [ ] Delete the unpublished `v1.2.0-superseded` draft once 1.2.0 is out.
 - [x] Release notes in the draft, keeping its integrity record.
-- [ ] Publish the draft.
-- [ ] Store MSIX from the same run, checked against `SHA256SUMS.txt`, submitted
-  from Edge. GitHub deletes the run's copy on 2027-01-26.
+- [ ] Store MSIX from the same run, submitted from Edge before the GitHub release
+  is published. Its SHA-256 matches `SHA256SUMS.txt`; run the certification kit
+  on it first. GitHub deletes the run's copy on 2027-01-26.
+- [ ] Publish the draft, once the Store has certified 1.2.0.
 - [ ] Record the release in the versioning doc's table and point the website
   at it.
 

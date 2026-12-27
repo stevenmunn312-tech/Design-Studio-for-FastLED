@@ -74,7 +74,7 @@ Version 1.2.0 adds patterns and fixes many faults.
 - Flash Blink checks your board, cable and port before you wire anything.
 - The Stereo VU Meter works in a music-synced SD show, and the Performance Generator takes your own choice of palettes.
 - SK9822 and HD107 LEDs.
-Fixes: saving no longer loses or overwrites work in several cases, the preview matches the board more closely, and more boards build.
+Fixes: opening the app twice while it starts no longer freezes it, saving no longer loses or overwrites work in several cases, the preview matches the board more closely, and more boards build.
 The first upload after this update takes longer, because the app downloads newer versions of FastLED and the build tools.
 New hardware support is experimental until it has been tested on real hardware.
 ```
