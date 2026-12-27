@@ -748,7 +748,7 @@ function evalStringParticles(nodeId: string, o: StringParticleOptions, spawn: nu
   const dir = () => (rnd() < 0.5 ? -1 : 1)
 
   if (o.mode === 'meteors') {
-    for (let k = 0; k < owed; k++) if (rnd() < spawnP * 0.3) {
+    for (let k = 0; k < owed; k++) if (rnd() < chance16(spawnP * 0.3)) {
       const i = free()
       if (i >= 0) place(i, SP_AMBIENT, rnd() * len, dir() * 0.3, 0.6, rnd())
     }
@@ -765,7 +765,7 @@ function evalStringParticles(nodeId: string, o: StringParticleOptions, spawn: nu
     }
   } else {
     for (let k = 0; k < owed; k++) for (let i = 0; i < pc; i++) {
-      if (life[i] <= 0 && rnd() < spawnP) place(i, SP_DRIFT, rnd() * len, dir(), 1, rnd())
+      if (life[i] <= 0 && rnd() < chance16(spawnP)) place(i, SP_DRIFT, rnd() * len, dir(), 1, rnd())
     }
   }
   s.prev = trigger
@@ -997,6 +997,8 @@ function evalReactionDiffusion(nodeId: string, feed: number, kill: number, iters
 // at `speed`/sec and reseeds when it stagnates.
 // The Life step is shared with Automaton's life type (state/evaluator/automaton.ts).
 import { stepLife } from '../../state/evaluator/automaton'
+import { finiteWireEvaluators } from '../shared/finiteCpp'
+import { chance16 } from '../shared/chance16'
 export { stepLife as golStep }
 
 /**
@@ -1099,7 +1101,7 @@ function evalFire2012(
   return mirror ? fireMirror(frame, direction, W, H) : frame
 }
 
-export const SIMULATIONS_EVALUATORS: NodeEvaluators = {
+const SIMULATIONS_NODE_EVALUATORS: NodeEvaluators = {
   Fire({ num, pal, t, W, H, stateKey }, id, props) {
     const intensity = num(id, 'intensity', props, 'intensity', 0.7)
     const cooling = num(id, 'cooling', props, 'cooling', 55)
@@ -1233,3 +1235,5 @@ export const SIMULATIONS_EVALUATORS: NodeEvaluators = {
     return { frame: evalGameOfLife(stateKey(id), palette, speed, trail, tick, W, H, normalizedSeed(props.seed)) }
   },
 }
+
+export const SIMULATIONS_EVALUATORS: NodeEvaluators = finiteWireEvaluators(SIMULATIONS_NODE_EVALUATORS)

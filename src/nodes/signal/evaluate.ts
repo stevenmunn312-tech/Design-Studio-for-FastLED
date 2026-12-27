@@ -12,6 +12,7 @@ import type { RtcPreview } from '../../state/peripherals/rtc'
 import {
   SCHEDULE_DEFAULT_END, SCHEDULE_DEFAULT_START, scheduleClockStepped, scheduleTimeSeconds, scheduleWindowProgress,
 } from './schedule'
+import { finiteNumber } from '../shared/finiteCpp'
 
 // Time node — the previous pass's `t`, for a measured `dt`.
 const timePrev = instanceState('timePrev', new Map<string, number>())
@@ -225,7 +226,7 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
     const resetIn = Boolean(input(id, 'reset', false))
     const beatsPerBar = Math.max(1, Math.round(num(id, 'beatsPerBar', props, 'beatsPerBar', 4)))
     const subdivision = Math.max(1, Math.round(num(id, 'subdivision', props, 'subdivision', 2)))
-    const baseBpm = Math.max(1, num(id, 'bpm', props, 'bpm', 120))
+    const baseBpm = Math.max(1, finiteNumber(num(id, 'bpm', props, 'bpm', 120)))
 
     // A tap/sync rising edge re-zeros phase and, from the second pulse on,
     // blends a live BPM estimate from the pulse interval (an out-of-range
@@ -300,7 +301,7 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
   // (module-level intervalLast), keyed per group instance like other stateful
   // nodes. Mirrors the millis()-based timer the C++ generator emits.
   Interval({ num, elapsedT: t, stateKey }, id, props) {
-    const interval = Math.max(0.05, num(id, 'interval', props, 'interval', 0.5))
+    const interval = Math.max(0.05, finiteNumber(num(id, 'interval', props, 'interval', 0.5)))
     const key = stateKey(id)
     const last = intervalLast.get(key)
     let pulse = false

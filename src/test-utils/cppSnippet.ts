@@ -64,6 +64,7 @@ function closing(source: string, open: number): number {
 const RUNTIME = {
   fmaxf: Math.max, fminf: Math.min, max: Math.max, min: Math.min,
   constrain: (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x)),
+  isfinite: Number.isFinite,
   fmodf: (x: number, y: number) => x % y, fmod: (x: number, y: number) => x % y,
   sinf: Math.sin, cosf: Math.cos, sin: Math.sin, cos: Math.cos, sqrtf: Math.sqrt,
   powf: Math.pow, pow: Math.pow, fmax: Math.max, fabsf: Math.abs, floorf: Math.floor, ceilf: Math.ceil, expf: Math.exp, atan2f: Math.atan2,

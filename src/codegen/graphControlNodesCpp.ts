@@ -11,6 +11,7 @@ import type { ControlDataType } from './scalarControlCpp'
 import { easeByteCpp } from '../nodes/math/easing'
 import { scalarFormulaCpp } from '../nodes/shared/formulaLang'
 import { CPP_SHIM_HELPERS, usesShims } from '../nodes/shared/fastledShims'
+import { finiteClampCpp } from '../nodes/shared/finiteCpp'
 
 export const PHI_DEFINE_CPP = '#define PHI 1.618033988749895f'
 
@@ -68,7 +69,7 @@ export function smoothCpp(
       `    float _smFall = fmaxf(0.0f, ${fall});`,
       `    if (_smI_${id} && _in < ${output} && _smFall > 0.0f) _smResp = _smFall;`,
     ] : []),
-    `    if (!_smI_${id}) { ${output} = _in; _smI_${id} = true; }`,
+    `    if (!_smI_${id} || !isfinite(${output})) { ${output} = _in; _smI_${id} = true; }`,
     `    else if (_smResp > 0.01f) ${output} += (_in - ${output}) * (1.0f - expf(-(float)(_now - _smT_${id}) / 1000.0f / _smResp));`,
     `    else ${output} = _in;`,
     `    _smT_${id} = _now; }`,
@@ -93,7 +94,7 @@ export function notCpp(output: string, x: string): string[] {
 
 /** The easing curve on a 0-1 value, through the byte curves easeByteCpp names. */
 export function easeCpp(output: string, easeType: unknown, t: string): string[] {
-  const input = `(uint8_t)(constrain(${t}, 0.0f, 1.0f) * 255)`
+  const input = `(uint8_t)(${finiteClampCpp(t)} * 255)`
   return [`  float ${output} = ${easeByteCpp(String(easeType ?? 'inOutCubic'), input)} / 255.0f;`]
 }
 

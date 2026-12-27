@@ -1,4 +1,4 @@
-import { finiteClampCpp, finiteOrCpp, isCppNumber, nanZeroCpp } from '../shared/finiteCpp'
+import { finiteClampCpp, finiteOrCpp, isCppNumber } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { audioFlowExpr } from '../../state/audio/audioFlowRange'
 import { animartrixCppLines } from '../../animartrix/codegen'
@@ -655,7 +655,7 @@ const EMITTERS: NodeEmitters = {
     ln(`      float _phase=_cx*0.6f+_cy*0.9f+_smPhase_${id};`)
     ln(`      float _shimmer=sinf(_phase)*0.5f+0.5f;`)
     ln(`      float _v=max(0.0f,min(1.0f,0.15f+_mix*0.6f*_strength+_shimmer*0.25f));`)
-    ln(`      float _pi=fmodf(_diag*0.6f+_mix*0.3f+${ph}*0.04f,1.0f); if(_pi<0)_pi+=1.0f;`)
+    ln(`      float _pi=fmodf(_diag*0.6f+_mix*0.3f+${ph}*0.04f,1.0f); if(_pi<0)_pi+=1.0f; if(_pi>=1.0f)_pi=0.0f;`)
     ln(`      CRGB _c=ColorFromPalette(${pal},(uint8_t)(_pi*256.0f), 255, ${paletteBlendCpp('position')}); _c.nscale8((uint8_t)(_v*255)); _smCol[_cy*_n+_cx]=_c;`)
     ln(`    }`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
@@ -1028,13 +1028,10 @@ const EMITTERS: NodeEmitters = {
   },
 }
 
-/** ColorTrails' rates, each of which feeds an integrated phase. */
-const TRAIL_RATE_PORTS = ['flowSpeed', 'xSpeed', 'ySpeed', 'endpointSpeed', 'colorSpeed']
-
 /**
- * A NaN wired into an audio pattern counts as 0, as in the preview: it would
- * pass Arduino's `min`, `max` and `constrain` on into integer casts. A rate
- * counts an infinity as 0 too, which its phase could never leave.
+ * A NaN or infinity wired into an audio pattern counts as 0, as in the preview:
+ * NaN passes Arduino's `min`, `max` and `constrain` on into integer casts, and
+ * either would stay in a phase or smoother for good.
  */
 export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = Object.fromEntries(
   Object.entries(EMITTERS).map(([type, emit]): [string, NodeEmitter] => [type, (ctx) => emit({
@@ -1043,7 +1040,7 @@ export const AUDIO_REACTIVE_EMITTERS: NodeEmitters = Object.fromEntries(
       const expr = ctx.f(port, key, def)
       // Bass Pulse clamps its own wire, and `audioSpeedRateCpp` guards its slider.
       if (type === 'BassPulse' || (port === 'speed' && AUDIO_SPEED_NODE_TYPES.has(type))) return expr
-      return TRAIL_RATE_PORTS.includes(port) ? finiteOrCpp(expr) : nanZeroCpp(expr)
+      return finiteOrCpp(expr)
     },
   })]),
 )

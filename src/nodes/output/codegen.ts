@@ -1,4 +1,4 @@
-import { finiteClampCpp, nanZeroCpp } from '../shared/finiteCpp'
+import { finiteClampCpp, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
 import { SEGMENT_I2C_ADDRESSES, segmentControllerIsI2c, segmentI2cAddress } from '../../state/displays/segmentDisplay'
 import { type SegmentDisplayEmit, segmentDisplaySetupCpp, segmentDisplayLoopCpp } from '../../codegen/displays/segmentDisplayCpp'
 import { segmentControllerFor, clampSegmentBrightness, segmentModeForKind } from '../../state/displays/segmentDisplay'
@@ -287,8 +287,8 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       playExpr: boolExpr(node.id, 'play'),
       nextExpr: boolExpr(node.id, 'next'),
       previousExpr: boolExpr(node.id, 'previous'),
-      trackExpr: nanZeroCpp(f('track', 'track', 1)),
-      volumeExpr: nanZeroCpp(f('volume', 'volume', 0.7)),
+      trackExpr: finiteOrCpp(f('track', 'track', 1)),
+      volumeExpr: finiteOrCpp(f('volume', 'volume', 0.7)),
       playingVar: v('playing'),
       spec,
     }

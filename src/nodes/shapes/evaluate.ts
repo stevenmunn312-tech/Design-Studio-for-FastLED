@@ -48,6 +48,7 @@ import { flatPathRow, sizingSide } from '../shared/stringCanvas'
 import { ellipseSd, morphPolygonSd, rectSd } from '../../state/evaluator/sdf'
 import { CLOCK_TIMER_MAX_SEC } from './clockTimer'
 import { type PositionUnits, centerAxis, clockCenterAxis, lineAxis, positionUnits, textAxisStart } from './positionUnits'
+import { finiteWireEvaluators } from '../shared/finiteCpp'
 
 // Shape's `size` and ClockDisplay's `radius` were tuned as raw pixel counts
 // against a 16x16 matrix (this module's own DEFAULT_W/DEFAULT_H).
@@ -524,7 +525,7 @@ function evalPaletteGradient(key: string, angle: number, repeat: number, speed: 
 
 const gaugePeakState = instanceState('gaugePeakState', new Map<string, GaugePeak>())
 
-export const SHAPES_EVALUATORS: NodeEvaluators = {
+const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
   Gauge({ input, num, pal, elapsedT: t, W, H, stateKey }, id, props) {
     const style = gaugeStyle(props.gaugeStyle)
     const value = clamp01(num(id, 'value', props, 'value', 0.6))
@@ -933,3 +934,5 @@ export const SHAPES_EVALUATORS: NodeEvaluators = {
     }
   },
 }
+
+export const SHAPES_EVALUATORS: NodeEvaluators = finiteWireEvaluators(SHAPES_NODE_EVALUATORS, ['SDVideo:speed', 'Image:playbackRate'])

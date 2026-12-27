@@ -35,6 +35,8 @@ import { buildSliceChildMatrices, resolveSlicePattern, sliceBit, walkSliceLeaf }
 import { BLUR_RADIUS, GRADIENT_REPEAT, blurRadius, gradientLinearSpan, gradientRadialSpan, gradientRepeat, gradientScrolls, gradientType, gradientWraps } from './gradientField'
 import { type FieldTransformFrame, fieldEdgeMode, fieldTransformFrame, fieldTransformPixel } from './fieldTransform'
 import type { Field, NodeEvaluators } from '../../state/evaluator/types'
+import { finiteWireEvaluators } from '../shared/finiteCpp'
+import { chance16 } from '../shared/chance16'
 
 interface WaveSimState { prev: Float32Array; cur: Float32Array; next: Float32Array; w: number; h: number; prevTrigger: boolean; pulse: number }
 const waveSimState = instanceState('waveSimState', new Map<string, WaveSimState>())
@@ -406,7 +408,7 @@ function evalAutomaton(
     }
     else {
       const p = Math.max(0, Math.min(1, spawn)) * SAND_SPAWN_RATE
-      for (let x = 0; x < W; x++) if (!s.cells[x] && rnd() < p) s.cells[x] = 1
+      for (let x = 0; x < W; x++) if (!s.cells[x] && rnd() < chance16(p)) s.cells[x] = 1
       stepSand(s.cells, W, H, s.stepCount)
       if (sandJammed(s.cells, W)) s.cells.fill(0)
     }
@@ -636,7 +638,7 @@ export function evalSliceTiling(
   return { field: out, cell: cellOut }
 }
 
-export const FIELD_EVALUATORS: NodeEvaluators = {
+const FIELD_NODE_EVALUATORS: NodeEvaluators = {
   FieldFormula({ input, num, t, W, H, trusted, stateKey }, id, props) {
     const a = num(id, 'a', props, 'a', 0)
     const b = num(id, 'b', props, 'b', 0)
@@ -947,3 +949,5 @@ export const FIELD_EVALUATORS: NodeEvaluators = {
     ) }
   },
 }
+
+export const FIELD_EVALUATORS: NodeEvaluators = finiteWireEvaluators(FIELD_NODE_EVALUATORS, ['Automaton:speed'])

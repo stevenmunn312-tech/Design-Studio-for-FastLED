@@ -16,6 +16,7 @@ import { bandLevel, bandPresetRange, clampBandHz } from '../../audio/frequencyBa
 import { audioLoudness, resolveStereoLevels } from '../../audio/stereoLevels'
 import { audioLevelEase, audioLevelGain, audioLevelOutput } from './audioLevel'
 import { BEAT_PHASE_BAR, BEAT_PHASE_BPM, beatPhaseBeatsPerBar, beatPhaseStep, type BeatPhaseState } from '../../audio/beatPhase'
+import { finiteNumber } from '../shared/finiteCpp'
 
 /**
  * FFT Analyzer's split: the spectrum resampled to 24 bins and cut into thirds
@@ -190,14 +191,14 @@ export const AUDIO_EVALUATORS: NodeEvaluators = {
             treble: (Math.sin(t * 5.3 + 2.0) + 1) / 2,
           }
         : { bass: 0, mids: 0, treble: 0 }
-    const gain = Math.max(0.25, Math.min(4, num(id, 'gain', props, 'gain', 1)))
+    const gain = Math.max(0.25, Math.min(4, num(id, 'gain', props, 'gain', 1) || 0))
     const smoothing = Math.max(0, Math.min(0.95,
-      num(id, 'smoothing', props, 'smoothing', 0.72)))
+      num(id, 'smoothing', props, 'smoothing', 0.72) || 0))
     // Real-world audio (and raw, unweighted FFT magnitude) carries far more
     // energy in the bass than the treble, so treble reads weak by default.
     // `tilt` (0–1) counteracts that with a rising per-band boost — bass is
     // left alone, mids get a partial lift, treble gets the most.
-    const tilt = Math.max(0, Math.min(1, num(id, 'tilt', props, 'tilt', 0)))
+    const tilt = Math.max(0, Math.min(1, num(id, 'tilt', props, 'tilt', 0) || 0))
     const target = {
       bass: Math.min(1, raw.bass * gain),
       mids: Math.min(1, raw.mids * gain * (1 + tilt * 0.6)),
@@ -244,9 +245,9 @@ export const AUDIO_EVALUATORS: NodeEvaluators = {
       }
     } else {
       nativeBeatGates.delete(key)
-      const threshold = denormalizeBeatParam('threshold', num(id, 'threshold', props, 'threshold', BEAT_DETECT_DEFAULT_THRESHOLD))
-      const attack = denormalizeBeatParam('attack', num(id, 'attack', props, 'attack', 0.55))
-      const decay = denormalizeBeatParam('decay', num(id, 'decay', props, 'decay', 0.25))
+      const threshold = denormalizeBeatParam('threshold', num(id, 'threshold', props, 'threshold', BEAT_DETECT_DEFAULT_THRESHOLD) || 0)
+      const attack = denormalizeBeatParam('attack', num(id, 'attack', props, 'attack', 0.55) || 0)
+      const decay = denormalizeBeatParam('decay', num(id, 'decay', props, 'decay', 0.25) || 0)
       const prev = beatLevels.get(key)
       // Real time, like the firmware's millis(): Master Speed scales `t`,
       // and a scaled clock would read a doubled BPM at 2x.
@@ -293,9 +294,9 @@ export const AUDIO_EVALUATORS: NodeEvaluators = {
   PercussionDetect({ input, num, t, elapsedT, stateKey }, id, props) {
     let out: Record<string, PortValue> = {}
     const key = stateKey(id)
-    const sensitivity = Math.max(0, Math.min(1, num(id, 'sensitivity', props, 'sensitivity', 0.55)))
-    const decay = Math.max(0, Math.min(0.98, num(id, 'decay', props, 'decay', 0.72)))
-    const separation = Math.max(0, Math.min(1, num(id, 'separation', props, 'separation', 0.4)))
+    const sensitivity = Math.max(0, Math.min(1, num(id, 'sensitivity', props, 'sensitivity', 0.55) || 0))
+    const decay = Math.max(0, Math.min(0.98, num(id, 'decay', props, 'decay', 0.72) || 0))
+    const separation = Math.max(0, Math.min(1, num(id, 'separation', props, 'separation', 0.4) || 0))
     const audioValue = input(id, 'audio', null)
     const audio = isAudioSignal(audioValue) ? audioValue : null
     if (audio?.active) {
@@ -367,9 +368,9 @@ export const AUDIO_EVALUATORS: NodeEvaluators = {
   AudioFeatures({ input, num, t, elapsedT, stateKey }, id, props) {
     let out: Record<string, PortValue> = {}
     const key = stateKey(id)
-    const sensitivity = Math.max(0, Math.min(1, num(id, 'sensitivity', props, 'sensitivity', 0.5)))
-    const gate = Math.max(0, Math.min(1, num(id, 'gate', props, 'gate', 0.12)))
-    const smoothing = Math.max(0, Math.min(0.95, num(id, 'smoothing', props, 'smoothing', 0.8)))
+    const sensitivity = Math.max(0, Math.min(1, num(id, 'sensitivity', props, 'sensitivity', 0.5) || 0))
+    const gate = Math.max(0, Math.min(1, num(id, 'gate', props, 'gate', 0.12) || 0))
+    const smoothing = Math.max(0, Math.min(0.95, num(id, 'smoothing', props, 'smoothing', 0.8) || 0))
     const audioValue = input(id, 'audio', null)
     const audio = isAudioSignal(audioValue) ? audioValue : null
     // The raw channel meters, never resolveStereoLevels: on the microphone that
@@ -441,7 +442,7 @@ export const AUDIO_EVALUATORS: NodeEvaluators = {
     const vibe = audio?.active ? audio.vibe : undefined
     // A payload from before the detector existed has no `vibe`: inactive.
     if (!vibe) return { ...VIBE_INACTIVE }
-    const gain = Math.max(0.25, Math.min(4, num(id, 'gain', props, 'gain', 1)))
+    const gain = Math.max(0.25, Math.min(4, num(id, 'gain', props, 'gain', 1) || 0))
     const unit = props.unitRange === true
     return {
       bass: vibeLevel(vibe.bass, gain, unit),
@@ -493,8 +494,8 @@ export const AUDIO_EVALUATORS: NodeEvaluators = {
     const preset = bandPresetRange(props.band)
     const low = preset ? preset[0] : clampBandHz(num(id, 'lowHz', props, 'lowHz', 90), 90)
     const high = preset ? preset[1] : clampBandHz(num(id, 'highHz', props, 'highHz', 250), 250)
-    const gain = Math.max(0.25, Math.min(4, num(id, 'gain', props, 'gain', 1)))
-    const smoothing = Math.max(0, Math.min(0.95, num(id, 'smoothing', props, 'smoothing', 0.6)))
+    const gain = Math.max(0.25, Math.min(4, num(id, 'gain', props, 'gain', 1) || 0))
+    const smoothing = Math.max(0, Math.min(0.95, num(id, 'smoothing', props, 'smoothing', 0.6) || 0))
     const live = Boolean(audio && (audio.active || audio.micActive))
     const raw = live
       ? bandLevel(audio!.detectorSpectrum ?? audio!.spectrum ?? [], low, high)
@@ -531,9 +532,9 @@ export const AUDIO_EVALUATORS: NodeEvaluators = {
   },
   // Keep in lockstep with the `AudioHue` emitter (audioHueBalance above).
   AudioHue({ num, stateKey }, id, props) {
-    const bass   = num(id, 'bass',   props, 'bass',   0.5)
-    const mids   = num(id, 'mids',   props, 'mids',   0.5)
-    const treble = num(id, 'treble', props, 'treble', 0.5)
+    const bass   = finiteNumber(num(id, 'bass',   props, 'bass',   0.5))
+    const mids   = finiteNumber(num(id, 'mids',   props, 'mids',   0.5))
+    const treble = finiteNumber(num(id, 'treble', props, 'treble', 0.5))
     if (audioHueMode(props.mode) === 'balance') {
       const key = stateKey(id)
       const balance = audioHueBalance(bass, mids, treble, audioHueBalances.get(key) ?? AUDIO_HUE.restBalance)

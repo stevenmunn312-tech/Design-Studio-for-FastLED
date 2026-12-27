@@ -1,4 +1,4 @@
-import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
+import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { FORMULA_POINTS_SPEED_MAX, rateCpp, SPEED_MAX, SCALE_MAX } from '../shared/speedRange'
 import { BOIDS_VISUAL_RANGE, FLOW_FIELD_COUNT, REACTION_DIFFUSION_MAX_STEPS, STARFIELD_COUNT } from './limits'
@@ -31,6 +31,7 @@ import { cppComment, floatLit, seedProp } from '../../codegen/cppLiterals'
 import { REACTION_DIFFUSION_RATES, reactionDiffusionRates } from './reactionDiffusionPresets'
 import { angle16Cpp, phyllotaxisPointCpp, splatDiscQ8Cpp } from '../shared/integerPatterns'
 import { DE_JONG_PRESETS, deJongAxis, deJongPresetName } from '../shared/deJongAttractor'
+import { chance16Cpp } from '../shared/chance16'
 
 /** One 60th of a second, the frame a trail deposit stands for. */
 const ONE_FRAME_CPP = `(1.0f/${floatLit(PASS_FPS)})`
@@ -687,11 +688,11 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`    auto _free=[&]()->int{ for(int _i=0;_i<_n;_i++) if(${A}l[_i]<=0) return _i; return -1; };`)
     ln(`    auto _place=[&](int _i,uint8_t _kd,float _pp,float _vv,float _ll,float _hh){ ${A}k[_i]=_kd; ${A}p[_i]=_pp; ${A}v[_i]=_vv; ${A}l[_i]=_ll; ${A}h[_i]=_hh; };`)
     if (meteors) {
-      ln(`    for(int _try=0;_try<${owed};_try++) if(_rnd()<_sp*0.3f){ int _i=_free(); if(_i>=0){ float _pp=_rnd()*_len,_vv=_dir()*0.3f,_hh=_rnd(); _place(_i,1,_pp,_vv,0.6f,_hh); } }`)
+      ln(`    for(int _try=0;_try<${owed};_try++) if(${chance16Cpp('_sp*0.3f')}){ int _i=_free(); if(_i>=0){ float _pp=_rnd()*_len,_vv=_dir()*0.3f,_hh=_rnd(); _place(_i,1,_pp,_vv,0.6f,_hh); } }`)
       ln(`    if(_tr&&!${A}prev){ int _i=_free(); if(_i>=0){ float _pp=_rnd()*_len,_vv=_dir()*(1.0f+_step*2.0f),_hh=_rnd(); _place(_i,2,_pp,_vv,1.0f,_hh);`)
       ln(`      for(int _d=0;_d<3;_d++){ int _j=_free(); if(_j>=0){ float _rr=_rnd(); _place(_j,3,_pp,-_vv*(0.2f+_rr*0.4f),0.7f,_hh); } } } }`)
     } else {
-      ln(`    for(int _try=0;_try<${owed};_try++) for(int _i=0;_i<_n;_i++){ if(${A}l[_i]<=0&&_rnd()<_sp){ float _pp=_rnd()*_len,_vv=_dir(),_hh=_rnd(); _place(_i,0,_pp,_vv,1.0f,_hh); } }`)
+      ln(`    for(int _try=0;_try<${owed};_try++) for(int _i=0;_i<_n;_i++){ if(${A}l[_i]<=0&&${chance16Cpp('_sp')}){ float _pp=_rnd()*_len,_vv=_dir(),_hh=_rnd(); _place(_i,0,_pp,_vv,1.0f,_hh); } }`)
     }
     ln(`    ${A}prev=_tr;`)
     ln(`    float _drag=${keepOverCpp('0.92f', pf)};`)
@@ -859,6 +860,6 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
 // A seeded node draws from a stream of its own, so seeding it leaves FastLED's
 // global generator (and every other node's draws) alone. See nodeRandomCpp.ts.
 const OWN_RANDOM_TYPES = ['Particles', 'FlowField', 'NetworkRipple', 'StringParticles', 'Starfield', 'Boids', 'GameOfLife']
-export const SIMULATIONS_EMITTERS: NodeEmitters = Object.fromEntries(
+export const SIMULATIONS_EMITTERS: NodeEmitters = finiteWireEmitters(Object.fromEntries(
   Object.entries(SIMULATIONS_BASE_EMITTERS).map(([type, emit]) => [type, OWN_RANDOM_TYPES.includes(type) ? withOwnRandom(emit) : emit]),
-)
+))

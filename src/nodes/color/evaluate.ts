@@ -34,6 +34,7 @@ import { ADJUST_COLOR_DEFAULT, adjustColor } from './adjustColor'
 import { byte, heatColor } from '../../state/evaluator/frames'
 import { toggleTapPress } from '../../state/evaluator/signals'
 import { instanceState } from '../../state/evaluator/memory'
+import { finiteWireEvaluators } from '../shared/finiteCpp'
 
 /** Palette Bank cursors — one per node instance, like every other stateful node. */
 const paletteBankState = instanceState('paletteBankState', new Map<string, {
@@ -61,7 +62,7 @@ function kelvinToRgb(kelvin: number): RGB {
   return { r: clamp(r), g: clamp(g), b: clamp(b) }
 }
 
-export const COLOR_EVALUATORS: NodeEvaluators = {
+const COLOR_NODE_EVALUATORS: NodeEvaluators = {
   HueCycle({ num, t, stateKey }, id, props) {
     const rate = num(id, 'rate', props, 'rate', 0.1)
     const s = num(id, 's', props, 's', 1)
@@ -282,3 +283,5 @@ export const COLOR_EVALUATORS: NodeEvaluators = {
     return { palette: stops }
   },
 }
+
+export const COLOR_EVALUATORS: NodeEvaluators = finiteWireEvaluators(COLOR_NODE_EVALUATORS, ['ColorTemperature:kelvin'])

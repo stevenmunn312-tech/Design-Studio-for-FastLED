@@ -222,7 +222,8 @@ export function composeLedOutputRuntime(
 ): LedOutputRuntime {
   return {
     enabled: wired.enabled && latch.enabled,
-    brightness: Math.max(0, Math.min(1, wired.brightness * latch.brightness)),
+    // A NaN wire is dark and an infinity an end of the range, as in the sketch.
+    brightness: Math.max(0, Math.min(1, (Number.isNaN(wired.brightness) ? 0 : wired.brightness) * latch.brightness)),
   }
 }
 

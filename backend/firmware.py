@@ -245,6 +245,12 @@ def _wait_for_build_lock(label):
     """Take the helper's build lock, narrating any wait. Returns the token, or
     None after `_FBUILD_LOCK_TIMEOUT_S`, having said why nothing was built.
 
+    Time spent behind a holder whose browser has gone does not count towards
+    that limit for a streamed build. Its compile is not killed (the caches it
+    writes are reused, and a truncated object in them breaks later builds), so
+    the wait says what it is for and allows `_ABANDONED_BUILD_WAIT_S`. A
+    capacity check keeps the short limit: the frontend retries it.
+
     One build at a time, whichever engine runs it. fbuild's project scaffold is
     one shared directory; arduino-cli's core cache and library folder are shared
     by every sketch, and two compiles overlapping in them have produced
@@ -265,28 +271,51 @@ def _wait_for_build_lock(label):
     def cancelled() -> bool:
         return bool(run is not None and run.cancelled) or toolchain._build_was_abandoned()
 
+    def holder_abandoned() -> bool:
+        return not (run is not None and run.background) and lock.holder_was_abandoned()
+
+    # Waits behind a wanted build and behind an abandoned one are clocked apart.
+    waited = 0.0
+    finishing = 0.0
     token = lock.acquire(0, toolchain._FBUILD_LOCK_STALE_S, should_stop=cancelled)
     if token is None and not cancelled():
-        waited = 0.0
-        yield ("\n  [waiting] another build is running — "
-               "queued behind it, nothing is wrong\n")
-        while token is None and waited < toolchain._FBUILD_LOCK_TIMEOUT_S and not cancelled():
-            step = min(toolchain._FBUILD_LOCK_POLL_S, toolchain._FBUILD_LOCK_TIMEOUT_S - waited)
+        explained = False
+        if not holder_abandoned():
+            yield ("\n  [waiting] another build is running — "
+                   "queued behind it, nothing is wrong\n")
+        while token is None and not cancelled():
+            orphan = holder_abandoned()
+            if orphan and not explained:
+                explained = True
+                yield ("\n  [waiting] an earlier build, started by a page that has since closed or "
+                       "reloaded, is still running.\n"
+                       "  It is left to finish, because stopping a compile part-way can damage the "
+                       "build cache.\n"
+                       "  Yours starts as soon as it is done.\n")
+            spent = finishing if orphan else waited
+            limit = toolchain._ABANDONED_BUILD_WAIT_S if orphan else toolchain._FBUILD_LOCK_TIMEOUT_S
+            if spent >= limit:
+                break
+            step = min(toolchain._FBUILD_LOCK_POLL_S, limit - spent)
             token = lock.acquire(step, toolchain._FBUILD_LOCK_STALE_S, should_stop=cancelled)
-            waited += step
-            if token is None and waited < toolchain._FBUILD_LOCK_TIMEOUT_S and not cancelled():
-                yield f"  [waiting] still queued ({int(waited)}s of {int(toolchain._FBUILD_LOCK_TIMEOUT_S)}s)…\n"
+            spent += step
+            if orphan:
+                finishing = spent
+            else:
+                waited = spent
+            if token is None and spent < limit and not cancelled():
+                yield (f"  [waiting] the earlier build is still finishing ({int(spent)}s)…\n" if orphan
+                       else f"  [waiting] still queued ({int(spent)}s of {int(limit)}s)…\n")
     if token is None and cancelled():
         yield "\n*** CANCELLED *** Stopped at your request, while queued. Nothing was built.\n"
     elif token is None:
         yield (
             f"\n=== ✗ {label}: another build is still running (waited "
-            f"{toolchain._FBUILD_LOCK_TIMEOUT_S}s) ===\n"
+            f"{int(waited + finishing) if finishing else toolchain._FBUILD_LOCK_TIMEOUT_S}s) ===\n"
             "  Builds run one at a time because they share the build caches.\n"
             "  Nothing was compiled or sent to the board — your sketch is fine.\n"
             "  Wait for the other build to finish and try again, or cancel it.\n"
-            "  A build whose window was closed mid-run is treated as abandoned\n"
-            f"  after {toolchain._FBUILD_LOCK_STALE_S}s and the next attempt takes over.\n"
+            "  A build whose page was closed or reloaded is still run to its end.\n"
         )
     return token
 
@@ -799,6 +828,13 @@ def _fbuild_attempt(phase_label, args, sink):
         return stop.value, held
 
 
+def _refused_as_abandoned() -> bool:
+    """A phase that answered cancelled because the browser had gone, not because
+    of Cancel: it was refused before fbuild started, so there is no work for a
+    daemon stop to end."""
+    return toolchain._build_was_abandoned() and not toolchain._build_was_cancelled()
+
+
 def _fbuild_build(label, env, sink):
     """Run `fbuild build`, again if fbuild's daemon did not start or a package
     download broke off.
@@ -827,7 +863,8 @@ def _fbuild_build(label, env, sink):
         download_broke = rc != 0 and not daemon_down and _fbuild_download_broke(attempt)
         retry_daemon = daemon_down and not daemon_retried
         retry_download = download_broke and download_retries < _FBUILD_DOWNLOAD_RETRIES
-        if not (retry_daemon or retry_download) or toolchain._build_was_cancelled():
+        if (not (retry_daemon or retry_download) or toolchain._build_was_cancelled()
+                or toolchain._build_was_abandoned()):
             break
         if retry_daemon:
             daemon_retried = True
@@ -943,7 +980,7 @@ def _compile_upload_fbuild(
                 toolchain._write_fbuild_main(ino)
             daemon_job = True
             rc = yield from _fbuild_build(label, env, compile_lines)
-            daemon_job = rc == toolchain._BUILD_CANCELLED
+            daemon_job = rc == toolchain._BUILD_CANCELLED and not _refused_as_abandoned()
             if daemon_job:
                 yield "  Stopping fbuild's background service, so nothing keeps compiling.\n"
             if rc != 0:
@@ -1050,11 +1087,11 @@ def _compile_upload_fbuild(
                     f"{label} · upload", deploy_args,
                     sink=upload_lines, cwd=toolchain._FBUILD_PROJECT_DIR, tool_env=deploy_env,
                 )
-            daemon_job = rc == toolchain._BUILD_CANCELLED
+            daemon_job = rc == toolchain._BUILD_CANCELLED and not _refused_as_abandoned()
             if daemon_job:
                 yield "  Stopping fbuild's background service, so nothing keeps flashing.\n"
                 break
-            if rc == 0:
+            if rc == 0 or toolchain._build_was_abandoned():
                 break
             port_busy = any("access is denied" in line.lower() or "port is busy" in line.lower() for line in upload_lines)
             if not port_busy or attempt == 2:

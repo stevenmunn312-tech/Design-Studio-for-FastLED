@@ -483,6 +483,7 @@ export function shockFrame(
 ): ShockFrame {
   let p = (phase * 0.03) % 1
   if (p < 0) p += 1
+  if (Math.fround(p) >= 1) p = 0 // the sketch's float rounds up to 1
   return {
     tiles, cx: Math.trunc(cx * 16), cy: Math.trunc(cy * 16), invMax: Math.trunc(65536 / Math.max(maxD, 0.0625)),
     gain: Math.trunc((0.5 + strength * 0.5) * 255) & 0xff, floor: Math.trunc(0.03 * strength * 255) & 0xff,
@@ -513,7 +514,7 @@ export function shockFrameCpp(
     SHOCK_ISQRT_CPP,
     `int32_t _ksT=_tiles,_ksCx4=(int32_t)(_ksCx*16.0f),_ksCy4=(int32_t)(_ksCy*16.0f),_ksInvM=(int32_t)(65536.0f/fmaxf(_maxD,0.0625f));`,
     `uint8_t _ksG=(uint8_t)((0.5f+_strength*0.5f)*255.0f),_ksC=(uint8_t)(0.03f*_strength*255.0f),_ksHA=(uint8_t)(_hihatAmt*0.18f*255.0f);`,
-    `int32_t _ksPJ=${angle16Cpp(`-${phase}*22.0f`)}; float _ksPf=fmodf(${phase}*0.03f,1.0f); if(_ksPf<0)_ksPf+=1.0f; uint8_t _ksPI=(uint8_t)(_ksPf*256.0f);`,
+    `int32_t _ksPJ=${angle16Cpp(`-${phase}*22.0f`)}; float _ksPf=fmodf(${phase}*0.03f,1.0f); if(_ksPf<0)_ksPf+=1.0f; if(_ksPf>=1.0f)_ksPf=0.0f; uint8_t _ksPI=(uint8_t)(_ksPf*256.0f);`,
     `int32_t _ksRx[${cap}],_ksRy[${cap}],_ksRr[${cap}],_ksKb[${cap}]; uint8_t _ksFd[${cap}]; int _ksN=0;`,
     `for(int _r=0;_r<${cap};_r++){ if(!(${r.live})) continue;`,
     `  _ksRx[_ksN]=(int32_t)((${r.x})*16.0f); _ksRy[_ksN]=(int32_t)((${r.y})*16.0f); _ksRr[_ksN]=(int32_t)((${r.age})*(${r.speed})*256.0f);`,
@@ -749,6 +750,7 @@ export function turbulentFrame(
   const wrap16 = (v: number) => { let m = v % 256; if (m < 0) m += 256; return Math.trunc(m * 256) }
   let p = (slow * 0.05) % 1
   if (p < 0) p += 1
+  if (Math.fround(p) >= 1) p = 0 // the sketch's float rounds up to 1
   return {
     invX: Math.trunc(32768 / Math.max(1, W / 2)), invY: Math.trunc(32768 / Math.max(1, H / 2)),
     fast: wrap16(fast), slow: wrap16(slow), trebleAmp: Math.trunc(trebleAmp * 256), midsAmp: Math.trunc(midsAmp * 256),
@@ -763,7 +765,7 @@ export function turbulentFrameCpp(fast: string, slow: string, trebleAmp: string,
     `int32_t _tbIx=(int32_t)(32768.0f/fmaxf(1.0f,WIDTH/2.0f)),_tbIy=(int32_t)(32768.0f/fmaxf(1.0f,HEIGHT/2.0f));`,
     `int32_t _tbF=${wrap16(fast)},_tbS=${wrap16(slow)},_tbTA=(int32_t)(${trebleAmp}*256.0f),_tbMA=(int32_t)(${midsAmp}*256.0f);`,
     `int32_t _tbP1=${angle16Cpp(`-${phase}*3.0f`)},_tbP2=${angle16Cpp(`${phase}*2.0f`)}; uint8_t _tbG=(uint8_t)(${gain}*255.0f);`,
-    `float _tbPf=fmodf(${slow}*0.05f,1.0f); if(_tbPf<0)_tbPf+=1.0f; uint8_t _tbPI=(uint8_t)(_tbPf*256.0f);`,
+    `float _tbPf=fmodf(${slow}*0.05f,1.0f); if(_tbPf<0)_tbPf+=1.0f; if(_tbPf>=1.0f)_tbPf=0.0f; uint8_t _tbPI=(uint8_t)(_tbPf*256.0f);`,
   ]
 }
 
@@ -851,6 +853,7 @@ export function kaleidoFrame(
   const k = (radians: number) => Math.trunc(radians * A16_PER_RADIAN / 256)
   let h = (hue / 360 + phase * 0.05) % 1
   if (h < 0) h += 1
+  if (Math.fround(h) >= 1) h = 0 // the sketch's float rounds up to 1
   return {
     invMax: Math.trunc(65536 / Math.max(maxD, 0.0625)), rotation: angle16(rotation), wedge: Math.trunc(65536 / wedges),
     ring8: k(8 * (1 + punch * 0.6)), ring5: k(5 * (1 + punch * 0.6)), phase: angle16(phase * 3),
@@ -864,7 +867,7 @@ export function kaleidoFrameCpp(maxD: string, rotation: string, wedges: string, 
     `int32_t _bkInvM=(int32_t)(65536.0f/fmaxf(${maxD},0.0625f)),_bkRot=${angle16Cpp(rotation)},_bkW=65536/(${wedges});`,
     `int32_t _bkK8=${k(`8.0f*(1.0f+${punch}*0.6f)`)},_bkK5=${k(`5.0f*(1.0f+${punch}*0.6f)`)},_bkP=${angle16Cpp(`${phase}*3.0f`)};`,
     `uint8_t _bkG=(uint8_t)((0.35f+${strength}*0.65f)*255.0f),_bkPB=(uint8_t)(${punch}*0.25f*255.0f);`,
-    `float _bkHf=fmodf(${hue}/360.0f+${phase}*0.05f,1.0f); if(_bkHf<0)_bkHf+=1.0f; uint8_t _bkH=(uint8_t)(_bkHf*256.0f);`,
+    `float _bkHf=fmodf(${hue}/360.0f+${phase}*0.05f,1.0f); if(_bkHf<0)_bkHf+=1.0f; if(_bkHf>=1.0f)_bkHf=0.0f; uint8_t _bkH=(uint8_t)(_bkHf*256.0f);`,
   ]
 }
 
@@ -1016,13 +1019,14 @@ export interface SpiralFrame { invMax: number; arms: number; phase: number; pale
 export function spiralFrame(W: number, H: number, arms: number, phase: number, t: number): SpiralFrame {
   let p = (t * 0.083) % 1
   if (p < 0) p += 1
+  if (Math.fround(p) >= 1) p = 0 // the sketch's float rounds up to 1
   return { invMax: invMaxOf(Math.hypot(W / 2, H / 2)), arms: Math.trunc(arms * 256), phase: angle16(phase * Math.PI), palette: Math.trunc(p * 256) & 0xff }
 }
 
 export function spiralFrameCpp(arms: string, phase: string): string[] {
   return [
     `int32_t _spInvM=${invMaxCpp('sqrtf(WIDTH*WIDTH/4.0f+HEIGHT*HEIGHT/4.0f)')},_spArms=(int32_t)(${arms}*256.0f),_spP=${angle16Cpp(`${phase}*3.14159265f`)};`,
-    `float _spPf=fmodf(t*0.083f,1.0f); if(_spPf<0)_spPf+=1.0f; uint8_t _spPI=(uint8_t)(_spPf*256.0f);`,
+    `float _spPf=fmodf(t*0.083f,1.0f); if(_spPf<0)_spPf+=1.0f; if(_spPf>=1.0f)_spPf=0.0f; uint8_t _spPI=(uint8_t)(_spPf*256.0f);`,
   ]
 }
 

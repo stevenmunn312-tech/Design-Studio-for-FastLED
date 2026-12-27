@@ -1,4 +1,4 @@
-import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
+import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import {
   textBlockLayout,
   textAlignMode,
@@ -65,7 +65,7 @@ import { paletteBlendCpp } from '../shared/paletteLookup'
 import { centerAxisCpp, clockCenterAxisCpp, lineAxisCpp, positionUnits, textAxisStartCpp } from './positionUnits'
 import { FLAT_PATH_ROW_CPP, SIZING_SIDE_CPP } from '../shared/stringCanvas'
 
-export const SHAPES_EMITTERS: NodeEmitters = {
+const SHAPES_NODE_EMITTERS: NodeEmitters = {
   SDVideo({ nodes, props, id, f, ln, ownBuf, needsT, needsSdVideo, globalLines, p }) {
     const clip = asSdVideoClip(p.clip)
     if (!clip) {
@@ -876,3 +876,5 @@ export const SHAPES_EMITTERS: NodeEmitters = {
     }
   },
 }
+
+export const SHAPES_EMITTERS: NodeEmitters = finiteWireEmitters(SHAPES_NODE_EMITTERS, ['SDVideo:speed', 'Image:playbackRate'])

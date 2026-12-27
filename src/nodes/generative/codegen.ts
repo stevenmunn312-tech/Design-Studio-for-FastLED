@@ -1,4 +1,4 @@
-import { finiteClampCpp, nanZeroCpp, finiteOrCpp, isCppNumber } from '../shared/finiteCpp'
+import { finiteClampCpp, nanZeroCpp, finiteOrCpp, isCppNumber, finiteWireEmitters } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { juggleDotCount, JUGGLE_COUNT } from './juggle'
 import { CONFETTI_SPAWN, PRIDE_SAT, SCANNER_PALETTE_FLOOR, SPIRAL_ARMS, rainbowAxis } from './limits'
@@ -26,6 +26,7 @@ import {
   LIGHTNING_FLASH_LEN, SUNRISE_GAMMA, SUNRISE_STOPS, candleMode, sunriseMode,
 } from '../../state/evaluator/classics'
 import { noiseContrastCpp, noiseContrastOf, noiseShape, noiseShapeCpp, worleyMode } from '../../state/evaluator/noiseShape'
+import { chance16Cpp } from '../shared/chance16'
 
 const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
   // Bundled noise node — `noiseType` picks the algorithm. Each variant
@@ -464,7 +465,7 @@ const CLASSIC_EMITTERS: NodeEmitters = {
     ln(`    float _sp=fmaxf(0.0f,${rateCpp(f('speed', 'speed', 0.5), SPEED_MAX.DigitalRain)});`)
     const pf = passFramesCpp(ln, phaseTag(id))
     ln(`    for(int _l=0;_l<${lanes};_l++){`)
-    ln(`      if(${A}h[_l]>=${along}+${A}l[_l]){ if(_rnd()<fminf(1.0f,_dn*${lit(RAIN_SPAWN)}*${pf})){ ${A}h[_l]=0.0f; ${A}s[_l]=0.25f+_rnd()*0.75f; ${A}l[_l]=fmaxf(2.0f,_tl*(0.5f+_rnd()*0.5f)); } }`)
+    ln(`      if(${A}h[_l]>=${along}+${A}l[_l]){ if(${chance16Cpp(`fminf(1.0f,_dn*${lit(RAIN_SPAWN)}*${pf})`)}){ ${A}h[_l]=0.0f; ${A}s[_l]=0.25f+_rnd()*0.75f; ${A}l[_l]=fmaxf(2.0f,_tl*(0.5f+_rnd()*0.5f)); } }`)
     ln(`      else ${A}h[_l]+=${A}s[_l]*_sp*${lit(RAIN_STEP)}*${pf}; }`)
     ln(`    fill_solid(${ob},NUM_LEDS,CRGB::Black);`)
     ln(`    uint32_t _bk=(uint32_t)floorf(t*${lit(RAIN_FLICKER_HZ)});`)
@@ -494,4 +495,7 @@ const CLASSIC_EMITTERS: NodeEmitters = {
 
 // A seeded Digital Rain draws from a stream of its own (nodeRandomCpp.ts).
 const BASE_GENERATIVE_EMITTERS: NodeEmitters = { ...CORE_GENERATIVE_EMITTERS, ...CLASSIC_EMITTERS }
-export const GENERATIVE_EMITTERS: NodeEmitters = { ...BASE_GENERATIVE_EMITTERS, DigitalRain: withOwnRandom(BASE_GENERATIVE_EMITTERS.DigitalRain) }
+export const GENERATIVE_EMITTERS: NodeEmitters = finiteWireEmitters(
+  { ...BASE_GENERATIVE_EMITTERS, DigitalRain: withOwnRandom(BASE_GENERATIVE_EMITTERS.DigitalRain) },
+  ['Lightning:rate', 'Juggle:count'],
+)

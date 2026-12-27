@@ -316,10 +316,14 @@ export function foldConstants(source: string): string {
   }
 }
 
+/** A finite-wire guard (finiteCpp.ts) whose wire folded to a literal. */
+const foldFiniteTests = (source: string) => source.replace(
+  /(?<![\w.>:])is(finite|nan)\((?:true|false|-?\d+(?:\.\d+)?f?)\)/g, (_, test: string) => String(test === 'finite'))
+
 /** Conditions, ternaries, `if` statements and switches, to a fixed point. */
 function foldBranches(source: string, macros: Macros): string {
   for (;;) {
-    const next = foldLiteralSwitches(foldStatements(foldTernaries(foldConditions(source, macros), macros)))
+    const next = foldLiteralSwitches(foldStatements(foldTernaries(foldConditions(foldFiniteTests(source), macros), macros)))
     if (next === source) return source
     source = next
   }
@@ -632,7 +636,7 @@ const DECLARING = /\b(?:bool|int|float|double|long|short|char|unsigned|signed|au
 
 /** Calls whose only effect is their value: maths, constructors, casts, and
  * reads of a pin or clock. Their arguments are passed by value. */
-export const PURE_CALL = /^(?:constrain|min|max|fminf|fmaxf|fabsf|floorf|ceilf|roundf|lroundf|sinf|cosf|tanf|atan2f|expf|logf|sqrtf|powf|fmodf|CRGB|CHSV|float|int|bool|uint8_t|uint16_t|uint32_t|rgb2hsv_approximate|analogRead|digitalRead|millis|micros|lv_\w+_get_\w+)$/
+export const PURE_CALL = /^(?:constrain|min|max|isfinite|isnan|fminf|fmaxf|fabsf|floorf|ceilf|roundf|lroundf|sinf|cosf|tanf|atan2f|expf|logf|sqrtf|powf|fmodf|CRGB|CHSV|float|int|bool|uint8_t|uint16_t|uint32_t|rgb2hsv_approximate|analogRead|digitalRead|millis|micros|lv_\w+_get_\w+)$/
 
 /** Parameter lists of the sketch functions defined once, by name. */
 const parameterLists = (functions: Map<string, SketchFunction>) =>

@@ -6,7 +6,6 @@
   Builds run one at a time because they share the build caches.
   Nothing was compiled or sent to the board — your sketch is fine.
   Wait for the other build to finish and try again, or cancel it.
-  A build whose window was closed mid-run is treated as abandoned
-  after 360s and the next attempt takes over.
+  A build whose page was closed or reloaded is still run to its end.
 
 *** DID NOT RUN *** Another build was already using the build directory. Nothing was compiled or sent to the board.

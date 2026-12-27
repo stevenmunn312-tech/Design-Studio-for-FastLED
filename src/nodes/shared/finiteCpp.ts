@@ -1,3 +1,6 @@
+import type { NodeEmitter, NodeEmitters } from '../../codegen/emitContext'
+import type { NodeEvaluator, NodeEvaluators } from '../../state/evaluator/types'
+
 /**
  * Clamping for a scalar a wire can carry into a byte cast.
  *
@@ -8,6 +11,9 @@
  */
 
 const NUMBER = /^\s*-?(\d+(\.\d+)?|\.\d+)(e-?\d+)?f?\s*$/
+
+/** `finiteOrCpp`'s own output, which needs no second guard. */
+const GUARDED = /^\(isfinite\(/
 
 /** An unwired property reaches the sketch as a number, which needs no guard. */
 export const isCppNumber = (expr: string): boolean => NUMBER.test(expr)
@@ -24,7 +30,7 @@ export function finiteClampCpp(expr: string, lo = '0.0f', hi = '1.0f', separator
  * in the phase for good, so it counts as 0, as `speedPhase` does.
  */
 export function finiteOrCpp(expr: string, fallback = '0.0f'): string {
-  return isCppNumber(expr) ? expr : `(isfinite(${expr}) ? ${expr} : ${fallback})`
+  return isCppNumber(expr) || GUARDED.test(expr) ? expr : `(isfinite(${expr}) ? ${expr} : ${fallback})`
 }
 
 /**
@@ -32,5 +38,35 @@ export function finiteOrCpp(expr: string, fallback = '0.0f'): string {
  * range's ends, as they do in the preview.
  */
 export function nanZeroCpp(expr: string): string {
-  return isCppNumber(expr) ? expr : `(isnan(${expr}) ? 0.0f : ${expr})`
+  return isCppNumber(expr) || GUARDED.test(expr) ? expr : `(isnan(${expr}) ? 0.0f : ${expr})`
+}
+
+/** Ports (`Type:port`) whose node gives a non-finite wire its own fallback. */
+type OwnGuards = readonly string[]
+
+/** A wired number that is NaN or infinite, as both sides read it: 0. */
+export const finiteNumber = (value: number): number => (Number.isFinite(value) ? value : 0)
+
+/**
+ * A node table whose every live float wire reads 0 when it is NaN or infinite.
+ * For drawing nodes, which turn these numbers into casts, indices and state:
+ * a NaN passes Arduino's `min`, `max` and `constrain`, and casting it is
+ * undefined. Pair with `finiteWireEvaluators` over the same `own` list.
+ */
+export function finiteWireEmitters(table: NodeEmitters, own: OwnGuards = []): NodeEmitters {
+  const guard = (port: string, expr: string) => (own.includes(port) ? expr : finiteOrCpp(expr))
+  return Object.fromEntries(Object.entries(table).map(([type, emit]): [string, NodeEmitter] => [type, (ctx) => emit({
+    ...ctx,
+    f: (port, key, def) => guard(`${type}:${port}`, ctx.f(port, key, def)),
+    floatExpr: (nodeId, port, ...rest) => guard(`${type}:${port}`, ctx.floatExpr(nodeId, port, ...rest)),
+  })]))
+}
+
+/** The preview twin of `finiteWireEmitters`. */
+export function finiteWireEvaluators(table: NodeEvaluators, own: OwnGuards = []): NodeEvaluators {
+  return Object.fromEntries(Object.entries(table).map(([type, evaluate]): [string, NodeEvaluator] => [type, (ctx, id, ...rest) =>
+    evaluate({
+      ...ctx,
+      num: (...args) => (own.includes(`${type}:${args[1]}`) ? ctx.num(...args) : finiteNumber(ctx.num(...args))),
+    }, id, ...rest)]))
 }

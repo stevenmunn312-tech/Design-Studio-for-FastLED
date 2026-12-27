@@ -106,7 +106,8 @@ function easeInOutApprox8(i: number): number {
  * cubic fallback.
  */
 export function applyEase(type: string, x: number): number {
-  const t = clamp01(x)
+  // NaN eases as 0, as the sketch's guard lands it before the byte cast.
+  const t = Number.isNaN(x) ? 0 : clamp01(x)
   switch (type) {
     // Existing modes — preserve preview behaviour for saved projects.
     case 'inOutQuad': return easeInOutQuad(t)

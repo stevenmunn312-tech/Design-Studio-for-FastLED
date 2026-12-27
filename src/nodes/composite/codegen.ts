@@ -1,4 +1,4 @@
-import { finiteClampCpp, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
+import { finiteClampCpp, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import type { NodeEmitters } from '../../codegen/emitContext'
 import { floatLit, seedProp } from '../../codegen/cppLiterals'
 import { wallpaperGroupIndex, WALLPAPER_GROUPS } from '../../state/evaluator/symmetry'
@@ -20,7 +20,7 @@ import { BLEND_NODE_MODES, FEEDBACK_BLEND_MODES } from './blendModes'
 import { diagonalFoldCpp, mirrorGlows, radialTurnCpp, radialWedgeCpp } from './mirror'
 import { WARP_MOTIONS, warpPushCpp } from './frameWarpMotion'
 
-export const COMPOSITE_EMITTERS: NodeEmitters = {
+const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
   // Rounded (+0.5f) as the preview's Math.round: truncating turned a level-1
   // pixel at half brightness to 0 on the board while the preview kept it.
   BrightnessMod({ ln, f, ownBuf, seedFrom }) {
@@ -441,3 +441,5 @@ export const COMPOSITE_EMITTERS: NodeEmitters = {
     ln(`  { ${seedFrom('frame')} const uint8_t _bl=(uint8_t)(${finiteClampCpp(amount, '0.0f', '1.0f', ',')}*255.0f); if (WIDTH==1||HEIGHT==1) blur1d(${ob}, (uint16_t)(WIDTH*HEIGHT), _bl); else blur2d(${ob}, WIDTH, HEIGHT, _bl, _xyMap); }`)
   },
 }
+
+export const COMPOSITE_EMITTERS: NodeEmitters = finiteWireEmitters(COMPOSITE_NODE_EMITTERS)

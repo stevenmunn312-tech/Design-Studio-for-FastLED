@@ -25,7 +25,7 @@ describe('Time and Wave controls', () => {
     if (mode === 'normal') {
       expect(loop).toContain('float n_time_time = t;')
       expect(loop.indexOf('float t = (float)((_tAnimMs) & 0x7FFFFFu) / 1000.0f;')).toBeLessThan(loop.indexOf('float n_time_time'))
-      expect(loop.indexOf('_tSpeed = constrain(n_level_result')).toBeGreaterThan(loop.indexOf('float n_level_result'))
+      expect(loop.indexOf('_tSpeed = isfinite(n_level_result) ? constrain(n_level_result')).toBeGreaterThan(loop.indexOf('float n_level_result'))
     } else if (mode === 'show') {
       expect(loop).toContain('float _controlTime = (float)((animNow) & 0x7FFFFFu) / 1000.0f;')
       expect(loop.indexOf('uint32_t animNow =')).toBeLessThan(loop.indexOf('float _controlTime'))

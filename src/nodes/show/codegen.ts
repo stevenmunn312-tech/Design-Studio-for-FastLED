@@ -7,6 +7,7 @@ import { safeId, floatLit } from '../../codegen/cppLiterals'
 import { dissolveRankCpp, dissolveThresholdCpp } from './dissolveHash'
 import { transitionT } from './transitionT'
 import { linkedDisplayOf } from '../../codegen/peripherals/espNowLinkCpp'
+import { finiteOrCpp } from '../shared/finiteCpp'
 
 /**
  * Show-pipeline nodes have no emitter *by design* — they are handled by a
@@ -34,7 +35,8 @@ export const SHOW_PIPELINE_NOTES: Record<string, string> = {
 export function transitionTCpp(expr: string): string {
   const literal = /^(-?\d+(?:\.\d+)?)f$/.exec(expr)
   if (literal) return floatLit(transitionT(Number(literal[1])))
-  return `constrain(${expr}, 0.0f, 1.0f)`
+  // As `transitionT`: a non-finite wire is 0.
+  return `constrain(${finiteOrCpp(expr)}, 0.0f, 1.0f)`
 }
 
 const playerOrSlideshow: NodeEmitter = ({ node, ln, ownBuf }) => {

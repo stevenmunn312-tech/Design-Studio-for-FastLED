@@ -1,4 +1,4 @@
-import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
+import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import { rateCpp, NOISE_SCALE_MAX, NOISE_SPEED_MAX, SPEED_MAX, GEOMETRY_FIELD_SPEED_MAX } from '../shared/speedRange'
 import { fieldNoiseType, sharedNoiseType } from '../generative/noiseTypes'
 import { emitNoiseVariantCpp } from '../generative/noiseFieldCpp'
@@ -36,6 +36,7 @@ import { SHAPE_FIELD_KINDS } from '../../state/evaluator/sdf'
 import { centeredCpp } from '../../state/evaluator/formula'
 import { SIZING_SIDE_CPP } from '../shared/stringCanvas'
 import { lifeGenerationCpp } from '../shared/lifeStepCpp'
+import { chance16Cpp } from '../shared/chance16'
 
 function byteArray8(bytes: Uint8Array): string {
   return Array.from({ length: 8 }, (_, i) => `0x${(bytes[i] ?? 0).toString(16).padStart(2, '0')}`).join(',')
@@ -419,7 +420,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
       ln(`      memcpy(${A}c,${A}n,sizeof(${A}c)); }`)
     } else {
       ln(`      float _pr=constrain(${nanZeroCpp(f('spawn', 'spawn', 0.5))},0.0f,1.0f)*${floatLit(SAND_SPAWN_RATE)};`)
-      ln(`      for(int _x=0;_x<WIDTH;_x++) if(!${A}c[_x]&&random16()/65535.0f<_pr) ${A}c[_x]=1;`)
+      ln(`      for(int _x=0;_x<WIDTH;_x++) if(!${A}c[_x]&&${chance16Cpp('_pr')}) ${A}c[_x]=1;`)
       ln(`      for(int _y=HEIGHT-2;_y>=0;_y--) for(int _x=0;_x<WIDTH;_x++){ int _i=_y*WIDTH+_x; if(!${A}c[_i]) continue; int _b=_i+WIDTH;`)
       ln(`        if(!${A}c[_b]){ ${A}c[_b]=1; ${A}c[_i]=0; continue; }`)
       ln(`        int _f=((_x+_y+${A}k)&1)==0?-1:1;`)
@@ -657,4 +658,6 @@ function finiteSpeed(expr: string): string {
   return isCppNumber(expr) ? clamped : `(isfinite(${expr}) ? ${clamped} : 8.0f)`
 }
 
-export const FIELD_EMITTERS: NodeEmitters = { ...FIELD_BASE_EMITTERS, Automaton: withOwnRandom(FIELD_BASE_EMITTERS.Automaton) }
+export const FIELD_EMITTERS: NodeEmitters = finiteWireEmitters(
+  { ...FIELD_BASE_EMITTERS, Automaton: withOwnRandom(FIELD_BASE_EMITTERS.Automaton) }, ['Automaton:speed'],
+)

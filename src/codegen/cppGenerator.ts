@@ -1,4 +1,4 @@
-import { isCppNumber } from '../nodes/shared/finiteCpp'
+import { isCppNumber, finiteClampCpp, finiteOrCpp } from '../nodes/shared/finiteCpp'
 import { expandGroups } from '../state/expandGroups'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { unresolvedSketchNotice, withoutUnresolved } from '../build/parts/partResolution'
@@ -894,7 +894,8 @@ export function generateCpp(
       if (port && incoming.get(`${node.id}:${port}`)) return colorExpr(node.id, port)
       const channel = (key: string, def: number) => (
         incoming.get(`${node.id}:${key}`)
-          ? `(uint8_t)(constrain(${f(key, key, def)}, 0.0f, 255.0f) + 0.5f)`
+          // NaN or infinity is 0, as the preview's drawing nodes read it.
+          ? `(uint8_t)(constrain(${finiteOrCpp(f(key, key, def))}, 0.0f, 255.0f) + 0.5f)`
           // A channel is a byte, clamped and rounded as the preview's is.
           : String(Math.round(Math.max(0, Math.min(255, Number(p[key] ?? def) || 0))))
       )
@@ -941,7 +942,7 @@ export function generateCpp(
         ? boolExpr(target.id, 'enabled')
         : manual.enabledExpr
       const wiredBrightness = incoming.has(`${target.id}:brightness`)
-        ? floatExpr(target.id, 'brightness', props(target), 'brightness', 1)
+        ? finiteClampCpp(floatExpr(target.id, 'brightness', props(target), 'brightness', 1))
         : manual.brightnessExpr
       // A latched bundle is one more factor, combined the way
       // composeLedOutputRuntime combines it: ANDed for blackout, multiplied for

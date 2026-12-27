@@ -131,7 +131,8 @@ export const MATH_EVALUATORS: NodeEvaluators = {
     const prev = smoothState.get(key)
     let v = value
     const tau = prev && value < prev.v && fall > 0 ? fall : response
-    if (prev && t >= prev.t && tau > 0.01) {
+    // A held NaN or infinity would never leave, so the next value reseeds.
+    if (prev && Number.isFinite(prev.v) && t >= prev.t && tau > 0.01) {
       const alpha = 1 - Math.exp(-(t - prev.t) / tau)
       v = prev.v + (value - prev.v) * alpha
     }

@@ -14,6 +14,7 @@ import type { ControlDataType } from './scalarControlCpp'
 import { CLOCK_TIMER_MAX_SEC } from '../nodes/shapes/clockTimer'
 import { timerMode } from '../nodes/signal/timerState'
 import { TEMPO_CLOCK_MAX_BPM } from '../nodes/signal/tempoClockBpm'
+import { finiteOrCpp } from '../nodes/shared/finiteCpp'
 
 export interface TimedControlInput {
   /** `datetime` is a Clock's `_RtcDateTimeValue`, passed by name. */
@@ -261,7 +262,7 @@ export function clockCpp(id: string, v: Value, expr: Expr): string[] {
   const now = beats(elapsed, `_clkB_${id}`)
   const banking = beats(elapsed, `_clkTempo_${id}`)
   return [
-    `  float ${bpmProp} = fmaxf(1.0f,${expr.bpm});`,
+    `  float ${bpmProp} = fmaxf(1.0f,${finiteOrCpp(expr.bpm)});`,
     // Rounded, not truncated, as the preview's Math.round: a wired 3.6 is 4 beats.
     `  int ${beatsPerBar} = (int)fmaxf(1.0f,roundf(${expr.beatsPerBar}));`,
     `  int ${subdivision} = (int)fmaxf(1.0f,roundf(${expr.subdivision}));`,
@@ -339,7 +340,7 @@ export function timerCpp(
   const start = timer ? `_tmrDurMs_${id}` : '0u'
   return [
     ...(timer ? [
-      `  float _tmrDur_${id} = constrain(${expr.duration}, 0.0f, ${CLOCK_TIMER_MAX_SEC}.0f);`,
+      `  float _tmrDur_${id} = constrain(${finiteOrCpp(expr.duration)}, 0.0f, ${CLOCK_TIMER_MAX_SEC}.0f);`,
       `  uint32_t _tmrDurMs_${id} = (uint32_t)(_tmrDur_${id} * 1000.0f + 0.5f);`,
     ] : []),
     `  static uint32_t ${acc} = 0; static uint32_t ${last} = 0;`,

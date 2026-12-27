@@ -15,6 +15,7 @@
 // below it, which may themselves read `t`.
 
 import { SYNC_NOW_MS } from '../peripherals/boardSyncCpp'
+import { MASTER_SPEED_DEFAULT } from '../../state/player/masterSpeed'
 
 /** What the loop needs to know about a graph's Master Speed knob. */
 export interface MasterSpeedEmit {
@@ -118,7 +119,7 @@ export function scaledClockStepCpp(name: string, dtMsExpr: string, speedExpr: st
 export function masterSpeedUpdateCpp(emit: MasterSpeedEmit): string[] {
   if (!emit.present || !emit.speedExpr) return []
   return [
-    `  _tSpeed = constrain(${emit.speedExpr}, ${emit.min.toFixed(1)}f, ${emit.max.toFixed(1)}f);  // for the next pass`,
+    `  _tSpeed = isfinite(${emit.speedExpr}) ? constrain(${emit.speedExpr}, ${emit.min.toFixed(1)}f, ${emit.max.toFixed(1)}f) : ${MASTER_SPEED_DEFAULT.toFixed(1)}f;  // for the next pass`,
   ]
 }
 

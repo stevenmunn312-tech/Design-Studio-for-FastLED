@@ -105,7 +105,7 @@ describe('an LED output reporting itself', () => {
     expect(loop).toContain('"LED String"')
     expect(loop).toContain('"144 LEDS"')
     // The live reading, and it is the same expression the fixture is dimmed by.
-    expect(loop).toContain('float _oledLvl_oled = constrain((float)(n_knob_value), 0.0f, 1.0f);')
+    expect(loop).toContain('float _oledLvl_oled = constrain((float)(fminf(fmaxf(n_knob_value, 0.0f), 1.0f)), 0.0f, 1.0f);')
     expect(loop).toContain('_oledBar(_oled_oled, 2, 32, _oledLvl_oled);')
     // Nothing switches this output off, so its state is the constant "ON".
     expect(loop).toContain('"ON"')

@@ -892,6 +892,13 @@ class _FbuildBuildLock:
         with self._cond:
             return token is not None and self._held_by == token
 
+    def holder_was_abandoned(self) -> bool:
+        """True while the holder is a build whose browser has gone, being run
+        to its end (`firmware._BuildStreamingResponse`)."""
+        with self._cond:
+            holder = self._holder
+            return holder is not None and not holder.finished and holder.abandoned
+
     def wake(self):
         """Let waiters re-check `should_stop` now; Cancel calls this."""
         with self._cond:
@@ -934,6 +941,12 @@ _FBUILD_LOCK_TIMEOUT_S = 180
 # quiet. Deliberately longer than the wait above, so the first request to time
 # out never steals: only a build abandoned for twice that long is reclaimed.
 _FBUILD_LOCK_STALE_S = _FBUILD_LOCK_TIMEOUT_S * 2
+
+# How long a streamed build waits, on top of the above, for a holder whose
+# browser has gone. That build is running to its end and nobody can cancel it,
+# so giving up after three minutes only fails the build the user does want. A
+# cold ESP32 compile has taken over 16 minutes; past this it is taken as wedged.
+_ABANDONED_BUILD_WAIT_S = 30 * 60
 
 # How long each slice of the wait is. The wait is taken in slices rather than
 # one blocking call so a queued build can say it is queued — see the acquire
@@ -1282,6 +1295,8 @@ def _fetch_pinned_library(label, repo_url, tag, library_dir, keep=None):
     leaves a half library for the pin check to judge. Yields progress lines and
     returns 0, 1 for a failure, or `_BUILD_CANCELLED`.
     """
+    if _build_was_abandoned():
+        return _BUILD_CANCELLED  # a queued build should not wait for this
     url = _github_tag_archive(repo_url, tag)
     yield f"\n=== vendor {label} {tag} ===\n$ download {url}\n"
     started = time.monotonic()
@@ -2192,6 +2207,13 @@ class _BuildRun:
         # A build lock token taken before the compile generator ran, handed
         # over to it (`firmware._compile_upload_in_workspace`).
         self.held_build_token: int | None = None
+        # Set once the browser reading this run's stream has gone. The run is
+        # created inside the stream's first `next()`, so the event is in reach.
+        self.abandoned_event: threading.Event | None = getattr(_build_context, "abandoned", None)
+
+    @property
+    def abandoned(self) -> bool:
+        return self.abandoned_event is not None and self.abandoned_event.is_set()
 
 
 def _build_was_cancelled() -> bool:

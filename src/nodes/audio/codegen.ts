@@ -1,4 +1,4 @@
-import { isCppNumber, nanZeroCpp } from '../shared/finiteCpp'
+import { isCppNumber, nanZeroCpp, finiteClampCpp, finiteOrCpp } from '../shared/finiteCpp'
 import { BEAT_DETECT_DEFAULT_THRESHOLD, BEAT_PARAM_RANGES, FLUX_GAIN } from '../../audio/beatDetection'
 import { nativeBeatGateCpp } from '../../codegen/audio/nativeBeatGateCpp'
 import type { NodeEmitters } from '../../codegen/emitContext'
@@ -64,9 +64,9 @@ export const AUDIO_EMITTERS: NodeEmitters = {
     const midsGain = `(${gain}*(1.0f+${tilt}*0.6f))`
     const trebleGain = `(${gain}*(1.0f+${tilt}*1.8f))`
     const fftKnobs = [
-      `    float ${gain}=constrain(${f('gain', 'gain', 1)},0.25f,4.0f);`,
-      `    float ${smoothing}=constrain(${f('smoothing', 'smoothing', 0.72)},0.0f,0.95f);`,
-      `    float ${tilt}=constrain(${f('tilt', 'tilt', 0)},0.0f,1.0f);`,
+      `    float ${gain}=${finiteClampCpp(f('gain', 'gain', 1), '0.25f', '4.0f', ',')};`,
+      `    float ${smoothing}=${finiteClampCpp(f('smoothing', 'smoothing', 0.72), '0.0f', '0.95f', ',')};`,
+      `    float ${tilt}=${finiteClampCpp(f('tilt', 'tilt', 0), '0.0f', '1.0f', ',')};`,
     ]
     // Mirrors the FFTAnalyzer evaluator exactly: resample the raw 32-bin
     // spectrum to FFT_ANALYSIS_BANDS bins (same technique as
@@ -108,7 +108,9 @@ export const AUDIO_EMITTERS: NodeEmitters = {
     const audioConnected = hasExplicitAudioInput(node.id)
     if (audioConnected && nativeFastLedAudio) {
       // FastLED already found the beat; Threshold and the cooldown gate it.
-      const threshold = `constrain(${f('threshold', 'threshold', BEAT_DETECT_DEFAULT_THRESHOLD)},0.0f,1.0f)`
+      // As `beatDetectThreshold`: a non-finite wire is the default.
+      const wired = finiteOrCpp(f('threshold', 'threshold', BEAT_DETECT_DEFAULT_THRESHOLD), floatLit(BEAT_DETECT_DEFAULT_THRESHOLD))
+      const threshold = `constrain(${wired},0.0f,1.0f)`
       // The gate's threshold and cooldown are its own locals: Beat Detect's
       // outputs are Beat and BPM, and the node's readout shows the rest.
       nativeBeatGateCpp({ beat: v('beat'), threshold: `${v('gate')}_thr`, cooldownMs: `${v('gate')}_cool`, state: v('gate') }, threshold).forEach(ln)
@@ -123,7 +125,7 @@ export const AUDIO_EMITTERS: NodeEmitters = {
        */
       const beatKnob = (key: 'threshold' | 'attack' | 'decay', def: number) => {
         const { min, max } = BEAT_PARAM_RANGES[key]
-        return `(${floatLit(min)}+constrain(${f(key, key, def)},0.0f,1.0f)*${floatLit(max - min)})`
+        return `(${floatLit(min)}+${finiteClampCpp(f(key, key, def), '0.0f', '1.0f', ',')}*${floatLit(max - min)})`
       }
       const threshold = `_bdThr_${id}`
       const attack = `_bdAtk_${id}`
@@ -175,9 +177,9 @@ export const AUDIO_EMITTERS: NodeEmitters = {
     const decay = `_pdDecay_${id}`
     const separation = `_pdSep_${id}`
     const pdKnobs = [
-      `    float ${sensitivity}=constrain(${f('sensitivity', 'sensitivity', 0.55)},0.0f,1.0f);`,
-      `    float ${decay}=constrain(${f('decay', 'decay', 0.72)},0.0f,0.98f);`,
-      `    float ${separation}=constrain(${f('separation', 'separation', 0.4)},0.0f,1.0f);`,
+      `    float ${sensitivity}=${finiteClampCpp(f('sensitivity', 'sensitivity', 0.55), '0.0f', '1.0f', ',')};`,
+      `    float ${decay}=${finiteClampCpp(f('decay', 'decay', 0.72), '0.0f', '0.98f', ',')};`,
+      `    float ${separation}=${finiteClampCpp(f('separation', 'separation', 0.4), '0.0f', '1.0f', ',')};`,
     ]
     const audioConnected = hasExplicitAudioInput(node.id)
     if (audioConnected) {
@@ -225,10 +227,10 @@ export const AUDIO_EMITTERS: NodeEmitters = {
     const smoothing = `_afSm_${id}`
     // The gate is still read after the block closes (the silence flag), so
     // it is declared outside it; the other two are only read within.
-    const afGateDecl = `  float ${gate}=constrain(${f('gate', 'gate', 0.12)},0.0f,1.0f);`
+    const afGateDecl = `  float ${gate}=${finiteClampCpp(f('gate', 'gate', 0.12), '0.0f', '1.0f', ',')};`
     const afKnobs = [
-      `    float ${sensitivity}=constrain(${f('sensitivity', 'sensitivity', 0.5)},0.0f,1.0f);`,
-      `    float ${smoothing}=constrain(${f('smoothing', 'smoothing', 0.8)},0.0f,0.95f);`,
+      `    float ${sensitivity}=${finiteClampCpp(f('sensitivity', 'sensitivity', 0.5), '0.0f', '1.0f', ',')};`,
+      `    float ${smoothing}=${finiteClampCpp(f('smoothing', 'smoothing', 0.8), '0.0f', '0.95f', ',')};`,
     ]
     const audioConnected = hasExplicitAudioInput(node.id)
     if (audioConnected) {
@@ -296,7 +298,7 @@ export const AUDIO_EMITTERS: NodeEmitters = {
       return
     }
     const gain = `_vibeGain_${id}`
-    ln(`  float ${gain}=constrain(${f('gain', 'gain', 1)},0.25f,4.0f);`)
+    ln(`  float ${gain}=${finiteClampCpp(f('gain', 'gain', 1), '0.25f', '4.0f', ',')};`)
     const source: Record<string, string> = {
       bass: '_audioVibeBass', mids: '_audioVibeMid', treble: '_audioVibeTreble', volume: '_audioVibeVolume',
       bassAtt: '_audioVibeBassAtt', midsAtt: '_audioVibeMidAtt', trebleAtt: '_audioVibeTrebleAtt',
@@ -346,7 +348,7 @@ export const AUDIO_EMITTERS: NodeEmitters = {
       : `  { float _lo=constrain(${nanZeroCpp(f('lowHz', 'lowHz', 90))},${BAND_HZ.min}.0f,${BAND_HZ.max}.0f),_hi=constrain(${nanZeroCpp(f('highHz', 'highHz', 250))},${BAND_HZ.min}.0f,${BAND_HZ.max}.0f); if(_lo>_hi){ float _t=_lo; _lo=_hi; _hi=_t; }`)
     ln(`    float _sum=0.0f; int _n=0; for(int _i=0;_i<${SPECTRUM_SLOTS};_i++){ float _c=_fbC_${id}[_i>>1]; if(_c>=_lo&&_c<=_hi){ _sum+=${slot('_i')}; _n++; } }`)
     ln(`    if(_n==0){ float _mid=sqrtf(_lo*_hi); int _near=0; float _best=1e9f; for(int _i=0;_i<${SPECTRUM_SLOTS};_i+=2){ float _d=fabsf(logf(_fbC_${id}[_i>>1]/_mid)); if(_d<_best){ _best=_d; _near=_i; } } _sum=${slot('_near')}+${slot('_near+1')}; _n=2; }`)
-    ln(`    float _g=constrain(${f('gain', 'gain', 1)},0.25f,4.0f),_sm=constrain(${f('smoothing', 'smoothing', 0.6)},0.0f,0.95f),_tg=fminf(1.0f,(_sum/_n)*_g);`)
+    ln(`    float _g=${finiteClampCpp(f('gain', 'gain', 1), '0.25f', '4.0f', ',')},_sm=${finiteClampCpp(f('smoothing', 'smoothing', 0.6), '0.0f', '0.95f', ',')},_tg=fminf(1.0f,(_sum/_n)*_g);`)
     // Smoothing is the share kept per 60th of a second (envelopeClock.ts).
     for (const line of envelopeDtCpp(`_fb${id}`)) ln(`    ${line}`)
     ln(`    _sm=${keepOverCpp('_sm', `_fb${id}Dt`)};`)
@@ -374,7 +376,9 @@ export const AUDIO_EMITTERS: NodeEmitters = {
   },
   // Keep in lockstep with the `AudioHue` evaluator (audioHueBalance).
   AudioHue({ node, id, p, ln, v, f, incoming }) {
-    const bass = f('bass','bass',0.5), mids = f('mids','mids',0.5), treble = f('treble','treble',0.5)
+    // A NaN or infinity would stick in the held balance.
+    const band = (port: string) => finiteOrCpp(f(port, port, 0.5))
+    const bass = band('bass'), mids = band('mids'), treble = band('treble')
     if (audioHueMode(p.mode) === 'balance') {
       const start = floatLit(audioHueStart(p.hueStart)), span = floatLit(audioHueSpan(p.hueSpan))
       ln(`  float ${v('hue')};`)
@@ -392,7 +396,7 @@ export const AUDIO_EMITTERS: NodeEmitters = {
       // exists to prevent on the preview side.
       const field = audioHueWeight(p[key], def)
       return incoming.has(`${node.id}:${key}`)
-        ? `constrain(${f(key, key, field)},0.0f,1.0f)`
+        ? `constrain(${finiteOrCpp(f(key, key, field), floatLit(field))},0.0f,1.0f)`
         : floatLit(field)
     }
     const bw = weight('bassWeight', 0.5)

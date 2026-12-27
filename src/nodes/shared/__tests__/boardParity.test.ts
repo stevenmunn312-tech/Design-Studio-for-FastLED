@@ -138,7 +138,8 @@ describe('a NaN from a formula never reaches a byte cast', () => {
     ['Lightning', 'intensity', 'float _v=fminf(fmaxf(n_e_result, 0.0f), 1.0f)*_lvl'],
   ] as const)('%s %s', (type, port, line) => {
     const cpp = sketch(node('n', type), [formula], [edge('e', 'result', 'n', port)])
-    expect(cpp).toContain(line)
+    // Bass Pulse keeps its own clamp, so its wire reaches it raw.
+    expect(cpp).toContain(type === 'BassPulse' ? line : line.replace('n_e_result', '(isfinite(n_e_result) ? n_e_result : 0.0f)'))
   })
 
   it('leaves an unwired property as it was', () => {
@@ -152,14 +153,13 @@ describe('a NaN wire lands where the preview lands on every other route', () => 
   const wired = (type: string, port: string) => sketch(node('n', type),
     [formula, node('src', 'Plasma')],
     [edge('e', 'result', 'n', port), ...(type === 'FrameTransform' ? [edge('src', 'frame', 'n', 'frame')] : [])])
-  const zeroNan = '(isnan(n_e_result) ? 0.0f : n_e_result)'
   const finite = '(isfinite(n_e_result) ? n_e_result : 0.0f)'
 
   it.each([
-    ['BassRings', 'bass', `float _b = fl::min(1.0f, fl::max(0.0f, ${zeroNan}));`],
+    ['BassRings', 'bass', `float _b = fl::min(1.0f, fl::max(0.0f, ${finite}));`],
     ['BassRings', 'speed', '(isfinite(n_e_result) ? 2.0f * n_e_result : 0.0f)'],
-    ['Plasma', 'speed', 'fminf(fmaxf(n_e_result, 0.0f), 1.0f) * '],
-    ['Breathe', 'bpm', 'float _rate=isnan(n_e_result) ? 0.0f : constrain(n_e_result,'],
+    ['Plasma', 'speed', `fminf(fmaxf(${finite}, 0.0f), 1.0f) * `],
+    ['Breathe', 'bpm', `float _rate=isnan(${finite}) ? 0.0f : constrain(${finite},`],
     ['FrameTransform', 'rotationRate', `float _ftRr=${finite};`],
     ['ShapeField', 'spin', `float _spin=${finite};`],
     ['ColorTrails', 'endpointSpeed', `(${finite})*(1.0f+_ctMids*1.5f)`],

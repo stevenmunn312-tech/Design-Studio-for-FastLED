@@ -24,7 +24,7 @@ import { instanceState, onInstanceDisposed } from '../../state/evaluator/memory'
 import { cloneFrame } from '../../state/evaluator/frames'
 import { createWaveformState, drawWaveform, type WaveformState } from '../../state/evaluator/waveform'
 import { speedPhase } from '../shared/speedClock'
-import { audioSpeedRate } from './audioSpeed'
+import { audioSpeedRate, AUDIO_SPEED_NODE_TYPES } from './audioSpeed'
 import { DRIFT_RATES, driftRate } from './driftRates'
 import {
   auroraPixel, auroraRow, bloomFrame, bloomPixel, cascadeFrame, emberFrame, emberPixel, kaleidoFrame, kaleidoPixel, mosaicCell,
@@ -42,6 +42,7 @@ import { demoDrums, demoDrumsActive } from './demoDrums'
 import { colorTrailsIndependent, colorTrailsKeep } from './colorTrails'
 import { envelopeDt, keepOver } from '../shared/envelopeClock'
 import { audioBands } from './audioBands'
+import { finiteNumber } from '../shared/finiteCpp'
 
 const levelMeterPeaks = instanceState('levelMeterPeaks', new Map<string, { peak: number; since: number; lastT: number }>())
 const danceClocks = instanceState('danceFlash', new Map<string, { seed: number; clock: DanceFlashClock; lastT: number }>())
@@ -1589,8 +1590,15 @@ const EVALUATORS: NodeEvaluators = {
   },
 }
 
-/** A NaN wired into an audio pattern counts as 0, as in the sketch. */
+/** A NaN or infinity wired into an audio pattern counts as 0, as in the sketch. */
 export const AUDIO_REACTIVE_EVALUATORS: NodeEvaluators = Object.fromEntries(
   Object.entries(EVALUATORS).map(([type, evaluate]): [string, NodeEvaluator] => [type, (ctx, ...rest) =>
-    evaluate({ ...ctx, num: (...args) => ctx.num(...args) || 0 }, ...rest)]),
+    evaluate({
+      ...ctx,
+      num: (...args) => {
+        // The two ports the sketch leaves to their own clamps keep an infinity.
+        const value = ctx.num(...args) || 0
+        return type === 'BassPulse' || (args[1] === 'speed' && AUDIO_SPEED_NODE_TYPES.has(type)) ? value : finiteNumber(value)
+      },
+    }, ...rest)]),
 )

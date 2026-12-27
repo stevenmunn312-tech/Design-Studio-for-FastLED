@@ -1,4 +1,4 @@
-import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp } from '../shared/finiteCpp'
+import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { asAnimatedImage, asImage } from '../shared/image'
 import { imagePaletteStops16 } from '../../state/palettes/imagePalette'
@@ -23,7 +23,7 @@ import { colorTemperatureCpp } from './colorTemperature'
 import { BLACK_POINT_LAMBDA_CPP, blackPointByteCpp } from './paletteBlackPoint'
 import { ADJUST_COLOR_DEFAULT, adjustColorCpp } from './adjustColor'
 
-export const COLOR_EMITTERS: NodeEmitters = {
+const COLOR_NODE_EMITTERS: NodeEmitters = {
   HueCycle({ id, ln, v, f, needsT, needsHsv }) {
     needsT.v = true
     needsHsv.v = true
@@ -305,3 +305,5 @@ export const COLOR_EMITTERS: NodeEmitters = {
     ln(`    for (int _i = 0; _i < 16; _i++) pal_${id}[_i] = blend(${a}[_i], ${b}[_i], _amt); }`)
   },
 }
+
+export const COLOR_EMITTERS: NodeEmitters = finiteWireEmitters(COLOR_NODE_EMITTERS, ['ColorTemperature:kelvin'])

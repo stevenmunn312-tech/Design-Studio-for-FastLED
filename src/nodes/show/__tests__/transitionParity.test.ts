@@ -104,8 +104,9 @@ describe('Transition preview/firmware parity', () => {
   it('clamps a wired T once for every style, as the preview does', () => {
     for (const transitionType of ['crossfade', 'wipe', 'dissolve', 'zoom', 'fadeblack', 'push', 'dolly']) {
       const cpp = emitTransition({ transitionType })
-      expect(cpp, transitionType).toContain('constrain(n_t, 0.0f, 1.0f)')
-      expect(cpp, transitionType).not.toMatch(/[^(]n_t[^,]/)
+      expect(cpp, transitionType).toContain('constrain((isfinite(n_t) ? n_t : 0.0f), 0.0f, 1.0f)')
+      // Every read of T is the guarded one.
+      expect(cpp.replaceAll('(isfinite(n_t) ? n_t : 0.0f)', ''), transitionType).not.toMatch(/[^(]n_t[^,]/)
     }
     expect(transitionTCpp('1.5f')).toBe('1.0f')
     expect(transitionTCpp('-0.25f')).toBe('0.0f')

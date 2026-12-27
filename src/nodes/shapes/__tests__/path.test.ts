@@ -46,7 +46,7 @@ describe('Path', () => {
     expect(sketch({ speed: 0 })).not.toContain('_phase_')
     const wired = sketch({}, true)
     expect(wired).not.toContain('_spd')
-    expect(wired).toContain('float _tt = n_k_value; _tt -= floorf(_tt);')
+    expect(wired).toContain('float _tt = (isfinite(n_k_value) ? n_k_value : 0.0f); _tt -= floorf(_tt);')
   })
 
   it('draws Fourier Epicycles\' star, square and infinity outlines', () => {

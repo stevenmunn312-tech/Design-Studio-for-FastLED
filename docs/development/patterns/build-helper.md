@@ -25,7 +25,14 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   `toolchain._build_was_abandoned`: the running compile or flash finishes (a killed compile can
   corrupt the cache, a killed flash the app), no further tool starts, a queued build leaves the
   queue, and the lock and counters are released. Cancel still stops it. An SD transfer is closed
-  at once.
+  at once. No library download or fbuild retry starts, and a phase refused for abandonment leaves
+  fbuild's daemon running.
+- **The abandoned compile is waited for, not cancelled** (decided 2026-12-27). arduino-cli is one
+  process over a reused sketch folder and a shared core cache, with no stage a kill can be shown to
+  be safe in. A build queued behind it says so (`[waiting] an earlier build ...`), and that time
+  does not count towards `_FBUILD_LOCK_TIMEOUT_S`: a streamed build allows
+  `_ABANDONED_BUILD_WAIT_S` (30 min) before `busy`. Capacity checks keep the short limit and are
+  retried by the frontend. fbuild follows the same rule.
 - **Cancel covers the SD transfer and the whole process tree.** `_serial_send` is a build run of its
   own with an `on_cancel` that interrupts the serial read and write. Outside Windows each tool leads
   its own process group and Cancel signals the group; an atexit hook stops tools still running when

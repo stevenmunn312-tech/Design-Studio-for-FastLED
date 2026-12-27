@@ -35,6 +35,7 @@ import {
 } from '../shared/integerPatterns'
 import { scale8 } from '../shared/lib8tion'
 import { blurLines } from '../shared/blur'
+import { finiteWireEvaluators } from '../shared/finiteCpp'
 
 // Trails node — the persisted, fading accumulator frame.
 const trailState = instanceState('trailState', new Map<string, Frame>())
@@ -193,7 +194,7 @@ function evalBlur2D(src: Frame, amount: number, W = DEFAULT_W, H = DEFAULT_H): F
   return out
 }
 
-export const COMPOSITE_EVALUATORS: NodeEvaluators = {
+const COMPOSITE_NODE_EVALUATORS: NodeEvaluators = {
   // Frame blend with real blend modes — composites B over A per `blendMode`,
   // mixed by `amount` (opacity, 0–255). Keep in sync with cppGenerator's `Blend`.
   Blend({ input, num, W, H }, id, props) {
@@ -585,3 +586,5 @@ export const COMPOSITE_EVALUATORS: NodeEvaluators = {
     return { frame: evalBlur2D(src, Math.trunc(amount * 255), W, H) }
   },
 }
+
+export const COMPOSITE_EVALUATORS: NodeEvaluators = finiteWireEvaluators(COMPOSITE_NODE_EVALUATORS)

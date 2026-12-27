@@ -44,6 +44,8 @@ import {
   normalizedSeed,
 } from '../../state/evaluator/random'
 import type { Field, NodeEvaluators } from '../../state/evaluator/types'
+import { finiteWireEvaluators } from '../shared/finiteCpp'
+import { chance16 } from '../shared/chance16'
 
 // FastLED fill_rainbow: a scrolling hue sweep (hue in 0–255 units, +deltaHue
 // per LED from a whole-byte `start`), through FastLED's own rainbow wheel at
@@ -496,7 +498,7 @@ function evalDigitalRain(
   const frames = passFrames(nodeId, t)
   for (let l = 0; l < lanes; l++) {
     if (s.head[l] >= along + s.len[l]) {
-      if (rnd() < Math.min(1, dens * RAIN_SPAWN * frames)) { s.head[l] = 0; s.spd[l] = 0.25 + rnd() * 0.75; s.len[l] = Math.max(2, tl * (0.5 + rnd() * 0.5)) }
+      if (rnd() < chance16(Math.min(1, dens * RAIN_SPAWN * frames))) { s.head[l] = 0; s.spd[l] = 0.25 + rnd() * 0.75; s.len[l] = Math.max(2, tl * (0.5 + rnd() * 0.5)) }
     } else s.head[l] += s.spd[l] * Math.max(0, speed) * RAIN_STEP * frames
   }
   const frame = blankFrame(W, H)
@@ -572,4 +574,6 @@ const CLASSIC_EVALUATORS: NodeEvaluators = {
   },
 }
 
-export const GENERATIVE_EVALUATORS: NodeEvaluators = { ...CORE_GENERATIVE_EVALUATORS, ...CLASSIC_EVALUATORS }
+export const GENERATIVE_EVALUATORS: NodeEvaluators = finiteWireEvaluators(
+  { ...CORE_GENERATIVE_EVALUATORS, ...CLASSIC_EVALUATORS }, ['Lightning:rate', 'Juggle:count'],
+)

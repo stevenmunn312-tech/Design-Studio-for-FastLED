@@ -126,6 +126,20 @@ share link, migrating it where a shape has changed.
 - An Expression that produces no number (such as 0/0) no longer leaves a
   pattern stuck or a colour undefined on the board; it counts as zero, as in the
   preview, and the pattern recovers when the value does.
+- A build started after closing or reloading the page during a compile no
+  longer fails with "another build is still running" after three minutes. It
+  waits for the earlier compile to finish, which is left running so the build
+  cache stays intact, and says what it is waiting for.
+- A build whose page has gone no longer starts a library download, retries a
+  failed fbuild step, or stops fbuild's background service needlessly.
+- A wired number that is not a number, or is infinite, now reads as zero in
+  every drawing node, audio control, timer, easing, Smooth, transition, LED
+  output brightness and DFPlayer control, the same in the preview and on the
+  board. An infinite value used to pin some controls at their maximum.
+- Spawn chances in String Particles, Digital Rain and Sand match between
+  preview and board, including a chance of exactly 1.
+- Kick Shock, Turbulent Bloom, Beat Kaleidoscope, Spiral and Spectra Mosaic no
+  longer flash a wrong hue when an angle rounds up to a full turn.
 
 ## [1.2.0] - 2026-12-27
 
