@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { handleRunRequest, type RunRequest } from '../../codeSandbox.worker'
 import { transpileSections } from '../../codeSandboxRuntime'
 import { codeInputNames } from '../../codeInputs'
+import { useSeededRandom } from '../../../test-utils/seededRandom'
 import { ROAD_HOPPERS_GLOBAL, ROAD_HOPPERS_LOOP } from '../roadHoppersCode'
 
 // Runs the pattern's own C++ through the Code node's sandbox, frame by frame,
@@ -28,6 +29,8 @@ function play(seconds: number, drive: number, beatEvery: number, W = 32, H = 32)
 }
 
 describe('Road Hoppers', () => {
+  useSeededRandom()
+
   it('binds both inputs: the Global section names no a or b of its own', () => {
     expect(codeInputNames(ROAD_HOPPERS_GLOBAL)).toEqual(['a', 'b'])
   })

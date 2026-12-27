@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { handleRunRequest, type RunRequest } from '../../codeSandbox.worker'
 import { transpileSections } from '../../codeSandboxRuntime'
 import { codeInputNames } from '../../codeInputs'
+import { useSeededRandom } from '../../../test-utils/seededRandom'
 import { SKY_SIEGE_GLOBAL, SKY_SIEGE_LOOP } from '../skySiegeCode'
 
 // Runs the pattern's own C++ through the Code node's sandbox, frame by frame,
@@ -30,6 +31,8 @@ function play(seconds: number, drive: number, beatEvery: number, W = 32, H = 32)
 }
 
 describe('Sky Siege', () => {
+  useSeededRandom()
+
   it('binds both inputs: the Global section names no a or b of its own', () => {
     expect(codeInputNames(SKY_SIEGE_GLOBAL)).toEqual(['a', 'b'])
   })
