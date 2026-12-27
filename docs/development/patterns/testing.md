@@ -5,10 +5,34 @@ one failure can be the echo of another. Read this before changing a test's
 setup or chasing a failure that only shows in a full run; record new test
 patterns here, not in `CLAUDE.md`.
 
+## Two projects: node and dom
+
+`vite.config.ts` runs the suite as two Vitest projects, because jsdom takes
+several seconds to start in every file and most tests never touch a DOM.
+
+- **A `.test.ts` file runs in plain Node** (project `node`, worker threads).
+- **A `.test.tsx` file runs in jsdom** (project `dom`).
+- **A `.test.ts` file that needs a DOM says so on its first line:**
+  `// @vitest-environment jsdom`. It needs one when it, or a store it imports,
+  reads `window`, `document`, `localStorage`, `self`, `history`,
+  `requestAnimationFrame` or `DOMParser`; the failure otherwise is
+  "`localStorage is not defined`" and the like. Prefer keeping a logic test free
+  of the DOM over adding the line.
+- **Run one project** with `npx vitest run --project node` (or `dom`).
+- **Before pushing a small change** the focused files, or
+  `npx vitest run --changed`, are enough; CI runs everything. `--changed`
+  follows imports, so it misses tests that read another file by path (workflow
+  YAML, cross-stack contracts, emitted-sketch hashes).
+
+Splitting took a full run on a 16-thread laptop from 668 s to 326 s
+(environment time, summed over workers, from 4,879 s to 869 s). What is left is
+mostly cold imports: a test that imports `graphStore` or `nodeLibrary`
+transforms most of the app once per file.
+
 ## Timeouts and cold imports
 
 - **The first test in a file can pay for the whole app's transform.** Each test
-  gets 5 seconds. A file that calls `vi.resetModules()` and then
+  gets 15 seconds (5 until the suite was split; the numbers below are from then). A file that calls `vi.resetModules()` and then
   `await import(...)`s its stores inside each test pays the cold transform of
   everything those stores reach, in the first test only. `uploadStore.test.ts`
   reaches most of the app: its first test took 4,994 of 5,000 ms, so unrelated

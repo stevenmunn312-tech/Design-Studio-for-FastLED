@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { AudioEngine, MIC_CAPTURE_CONSTRAINTS } from '../audioEngine'
 import {

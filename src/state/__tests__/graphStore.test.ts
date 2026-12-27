@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { buildGraphDiagnostics } from '../../utils/validateGraph'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useGraphStore, getGroupRegistry, matrixTileLayout, ROOT_GRAPH_ID, canAddNodeType, clearStashedGraphHistory, enterDisplayHistoryScope, leaveDisplayHistoryScope, reachableGroupRegistry, rootGraphNodes } from '../graphStore'

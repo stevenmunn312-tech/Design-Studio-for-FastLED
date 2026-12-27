@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Master brightness is the Board's, on FastLED's native 0-255.
 //
 // LED-output brightness is per-fixture runtime state; controller brightness is

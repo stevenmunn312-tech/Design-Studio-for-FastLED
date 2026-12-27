@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildShareUrl, readSharedWorkspace, SHARE_URL_WARN_BYTES } from '../shareGraph'
 

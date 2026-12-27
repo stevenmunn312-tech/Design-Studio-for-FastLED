@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildShareUrl, clearShareHash, readSharedWorkspace } from '../shareGraph'
 import { buildProjectSnapshot, parseProjectFile, serializeProject } from '../projectFileIO'

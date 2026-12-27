@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest'
 import { openProjectWithNativePicker, parseProjectFile, serializeProject } from '../projectFileIO'
 import { DEFAULT_DISPLAY_THEME, type DisplayDocument } from '../../state/displays/displayDocument'

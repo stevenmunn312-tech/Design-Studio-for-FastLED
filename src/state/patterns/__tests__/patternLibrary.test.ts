@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   BUILT_IN_PATTERN_CATEGORIES,

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useGraphStore } from '../graphStore'
 import type { StudioNode, StudioEdge } from '../graphStore'

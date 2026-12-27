@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import { useUiStore, visibleLiveTouchScreen } from '../uiStore'
 

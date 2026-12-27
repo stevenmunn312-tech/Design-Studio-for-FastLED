@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest'
 import { compressToEncodedURIComponent } from 'lz-string'
 import { buildShareUrl, readSharedWorkspace, clearShareHash, SHARE_URL_WARN_BYTES, shareUrlSizeWarning } from '../shareGraph'

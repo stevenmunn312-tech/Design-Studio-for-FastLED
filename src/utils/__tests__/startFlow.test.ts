@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { starterDemoReelPatterns, starterPlayerPatterns, starterShowPatterns, starterSlideshowPatterns, STARTER_SLIDESHOW_SIZE } from '../../state/patterns/starterShowPatterns'
 import { usePatternLibrary } from '../../state/patterns/patternLibrary'

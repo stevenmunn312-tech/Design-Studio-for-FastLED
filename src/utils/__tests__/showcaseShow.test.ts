@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SHOWCASE_BOARD_PROFILE, SHOWCASE_MATRIX_SIZE, openShowcaseShow } from '../startFlow'
 import { rootGraphNodes, useGraphStore } from '../../state/graphStore'

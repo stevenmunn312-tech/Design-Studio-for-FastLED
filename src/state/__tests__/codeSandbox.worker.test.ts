@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { handleRunRequest, type RunRequest } from '../codeSandbox.worker'
 import { transpileSections } from '../codeSandboxRuntime'

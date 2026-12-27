@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { loadSnapshots, pushSnapshot, clearSnapshots, MAX_SNAPSHOTS } from '../snapshotHistory'
 import type { StudioNode } from '../graphStore'

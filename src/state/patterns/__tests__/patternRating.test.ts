@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { Frame, RGB } from '../../graphEvaluator'
 import { hsv } from '../../palettes/ledColor'

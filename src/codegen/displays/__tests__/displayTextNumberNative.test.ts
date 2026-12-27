@@ -64,5 +64,5 @@ ${FORMATS.map((f) => `  for (double v : values) { _dsFormatNumber(out, v, ${f.de
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
-  })
+  }, 60_000)
 })

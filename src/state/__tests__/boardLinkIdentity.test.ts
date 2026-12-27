@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useGraphStore, ROOT_GRAPH_ID, clearStashedGraphHistory, rootGraphNodes } from '../graphStore'
 import type { StudioNode, StudioEdge } from '../graphStore'

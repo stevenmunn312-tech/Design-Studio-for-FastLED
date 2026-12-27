@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { handleRunRequest } from '../../codeSandbox.worker'

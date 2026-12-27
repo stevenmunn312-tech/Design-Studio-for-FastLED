@@ -195,10 +195,28 @@ export default defineConfig(() => {
     ],
     test: {
       globals: true,
-      environment: 'jsdom',
-      include: ['src/**/*.{test,spec}.{ts,tsx}'],
       setupFiles: ['src/test-utils/setup.ts'],
       exclude: ['.claude/**', 'dist/**', 'node_modules/**'],
+      // A full run keeps every core busy, and the heavier sketch-generation
+      // tests then pass the default 5 s without anything being wrong.
+      testTimeout: 15_000,
+      // Two projects, because jsdom costs several seconds to start in every
+      // file and most tests never touch a DOM. A `.ts` test runs in plain
+      // Node; one that needs `window`, `localStorage` or `document` says so on
+      // its first line with `// @vitest-environment jsdom`. Component tests
+      // (`.tsx`) always get jsdom. See docs/development/patterns/testing.md.
+      projects: [
+        {
+          extends: true,
+          // Worker threads start faster than child processes and share the
+          // transform cache; nothing in these tests needs its own process.
+          test: { name: 'node', environment: 'node', pool: 'threads', include: ['src/**/*.{test,spec}.ts'] },
+        },
+        {
+          extends: true,
+          test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.{test,spec}.tsx'] },
+        },
+      ],
     },
   }
 })

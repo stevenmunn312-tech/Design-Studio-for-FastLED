@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // A Debug node is a workshop instrument: wiring one to a part must change
 // nothing the project produces, and no save may carry it
 // (docs/development/patterns/debug-node.md).
