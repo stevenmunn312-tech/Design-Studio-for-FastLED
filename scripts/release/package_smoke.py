@@ -38,6 +38,8 @@ FIRST_BUILD_MINUTES = 45
 BUILD_MINUTES = 20
 BUILD_TOOLS = re.compile(r"^(fbuild|fbuild-daemon|esptool|arduino-cli)(\.exe)?$", re.IGNORECASE)
 DEV_TOOLS = ("git", "uv", "node", "python", "python3", "gh")
+# In /usr/bin on a runner, beside what every distribution ships.
+HIDDEN_ON_LINUX = ("git", "gh", "node", "python")
 # What a new Windows account has; everything else on a runner is a developer tool.
 WINDOWS_PATH = ";".join([
     r"C:\Windows\system32", r"C:\Windows", r"C:\Windows\System32\Wbem",
@@ -240,8 +242,10 @@ class LinuxPackage(Package):
         chrome = self.bin / "google-chrome"
         chrome.write_text(f'#!/bin/sh\nexec /usr/bin/google-chrome --remote-debugging-port={DEBUG_PORT} "$@"\n')
         chrome.chmod(0o755)
-        subprocess.run(["sudo", "mv", "/usr/bin/git", "/usr/bin/git.hidden"], check=True)
-        return "unpacked; git hidden"
+        hidden = [tool for tool in HIDDEN_ON_LINUX if os.path.lexists(f"/usr/bin/{tool}")]
+        for tool in hidden:
+            subprocess.run(["sudo", "mv", f"/usr/bin/{tool}", f"/usr/bin/{tool}.hidden"], check=True)
+        return f"unpacked; hid {', '.join(hidden)}"
 
     def executable(self) -> Path:
         return next(path for path in self.root.rglob(APP_NAME) if path.is_file())
@@ -272,13 +276,15 @@ class MacPackage(Package):
         return f"seal intact; Gatekeeper says: {(verdict.stderr or verdict.stdout).strip().splitlines()[0].split(': ')[-1]}"
 
     def start(self) -> None:
-        # `open` starts it as Finder does, with launchd's own short PATH. With
+        # `open` starts it as Finder does. With
         # no developer directory, macOS's git and python3 stubs do not run.
         env = {"DEVELOPER_DIR": "/nonexistent", **(DEAD_PROXY if self.offline else {})}
         command = ["open", "-n", str(self.app)]
         for name, value in env.items():
             command += ["--env", f"{name}={value}"]
-        subprocess.run(command, check=True)
+        # `open` hands its own environment on, so it gets Finder's.
+        finder = {name: os.environ[name] for name in ("HOME", "USER", "LOGNAME", "TMPDIR") if name in os.environ}
+        subprocess.run(command, check=True, env={**finder, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"})
 
 
 PACKAGES = {
@@ -346,8 +352,10 @@ class Smoke:
 
     def first_launch(self) -> str:
         seconds = self.launch()
-        focused = wait_for("The app's own window", 20, lambda: (call("/api/desktop/focus", post=True) or {}).get("focused"))
-        check(focused, "the app opened in a browser, not its window")
+        # Only the app's own window is given the DevTools port on Windows. The
+        # other platforms' fallback could be the same browser, so ask the app.
+        if sys.platform != "win32":
+            check((call("/api/desktop/focus", post=True) or {}).get("focused"), "the app opened in a browser, not its window")
         tools = self.dev_tools_seen()
         check(not tools, f"the app can see developer tools: {', '.join(tools)}")
         health = call("/api/health", timeout=60) or {}
@@ -433,10 +441,24 @@ class Smoke:
     def second_launch(self) -> str:
         before = {process.pid for process in self.package.launchers()}
         check(len(before) >= 1, "the app is not running")
+        browsers = self.browser_tabs_open()
         self.package.start()
-        time.sleep(3)
+        time.sleep(5)
         wait_for("The second copy stepping aside", 30, lambda: {p.pid for p in self.package.launchers()} == before)
-        return "the first window stays the only one"
+        opened = self.browser_tabs_open() - browsers
+        check(not opened, f"the second launch opened a web browser as well: {', '.join(sorted(opened))}")
+        started = time.monotonic()
+        answer = call("/api/desktop/focus", post=True)
+        check(answer and answer.get("focused"), f"the running window did not come forward (answer: {answer})")
+        return f"the first window stays the only one and comes forward in {time.monotonic() - started:.1f} s"
+
+    def browser_tabs_open(self) -> set[str]:
+        """Web browsers running on Windows, where the app's own window is not one."""
+        if sys.platform != "win32":
+            return set()
+        names = {"msedge.exe", "chrome.exe", "firefox.exe", "iexplore.exe"}
+        return {f"{process.info['name']} ({process.pid})" for process in psutil.process_iter(["name"])
+                if (process.info["name"] or "").lower() in names}
 
     def recovery(self) -> str:
         self.set_speed("0.9")
@@ -524,7 +546,9 @@ def main() -> int:
             smoke.write(f"{args.package.name} ({args.kind})")
             keep_logs(report)
             if sys.platform == "linux":  # the checkout's own clean-up needs it
-                subprocess.run(["sudo", "mv", "/usr/bin/git.hidden", "/usr/bin/git"], check=False)
+                for tool in HIDDEN_ON_LINUX:
+                    if os.path.lexists(f"/usr/bin/{tool}.hidden"):
+                        subprocess.run(["sudo", "mv", f"/usr/bin/{tool}.hidden", f"/usr/bin/{tool}"], check=False)
     return 0 if passed else 1
 
 
