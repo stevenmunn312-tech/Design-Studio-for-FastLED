@@ -8,6 +8,7 @@ import { selectedPhysicalBoardProfile } from '../boards/boardProfiles'
 import { controllerSettings } from '../controllerSettings'
 import { ledFullWhiteDraw } from './ledDraw'
 import { recommendedSupplyCurrentMa } from './powerSupplySizing'
+import { sharedSupplyInfo } from './sharedSupply'
 
 /** The share of the supplies' rating the default cap leaves the LEDs. */
 export const SUPPLY_CAP_FRACTION = 0.85
@@ -60,11 +61,24 @@ export interface SupplySegment {
    * their cap get only the rest of the rating.
    */
   stripMa: number
+  /** Full white of other boards' LEDs on this supply, in mA at its voltage. */
+  otherBoardsMa?: number
 }
 
-/** What a segment's supply leaves the LEDs once its strips are fed. */
-function ledRatingMa(segment: SupplySegment): number {
+/** What a segment's supply leaves its LEDs, on every board, once strips are fed. */
+function unstrippedMa(segment: SupplySegment): number {
   return Math.max(0, segment.ratingMa - segment.stripMa)
+}
+
+/**
+ * This board's share of it. Each board caps itself, so a supply shared between
+ * boards is split in proportion to their full white and the caps together stay
+ * inside its rating.
+ */
+function ledRatingMa(segment: SupplySegment): number {
+  const other = segment.otherBoardsMa ?? 0
+  if (other <= 0) return unstrippedMa(segment)
+  return Math.floor((unstrippedMa(segment) * segment.fullWhiteMa) / (segment.fullWhiteMa + other))
 }
 
 /**
@@ -83,13 +97,15 @@ export function supplySegments(nodes: readonly StudioNode[]): SupplySegment[] {
     if (!supply) continue
     const rating = powerSupplyRating(supply.data.properties as Record<string, unknown>)
     if (rating.voltage !== load.volts) continue
-    const segment = segments.get(supply.id) ?? {
+    const other = sharedSupplyInfo(supply)
+    const segment: SupplySegment = segments.get(supply.id) ?? {
       nodeId: supply.id,
       name: powerSupplyName(nodes, supply),
       voltage: rating.voltage,
       ratingMa: Math.round(rating.ratedCurrentA * 1000),
       fullWhiteMa: 0,
-      stripMa: Math.round(strips.get(supply.id)?.drawMa ?? 0),
+      stripMa: Math.round((strips.get(supply.id)?.drawMa ?? 0) + (other?.otherStripMa ?? 0)),
+      ...(other && other.otherLedMw > 0 ? { otherBoardsMa: other.otherLedMw / rating.voltage } : {}),
     }
     segment.fullWhiteMa += load.fullWhiteMw / rating.voltage
     segments.set(supply.id, segment)
@@ -185,8 +201,10 @@ export function defaultPowerCapMa(
 export interface SupplyCoverage {
   segments: SupplySegment[]
   volts: number
-  /** What the supplies leave the LEDs: their rating less their strips' draw. */
+  /** What the supplies leave this board's LEDs: their rating less their strips' draw and other boards' share. */
   ratingMa: number
+  /** The share of a supply held for LEDs on other boards, as current at `volts`; 0 when none is shared. */
+  otherBoardsMa: number
   /** The plain strips on these supplies, as current at `volts`; 0 with none. */
   stripMa: number
   fullWhiteMa: number
@@ -213,12 +231,14 @@ export function supplyCoverage(
   if (segments.length === 0) return null
   const ratingMa = combinedRatingMa(segments, volts)
   const stripMa = Math.round(segments.reduce((sum, segment) => sum + (segment.stripMa * segment.voltage) / volts, 0))
+  const otherBoardsMa = Math.round(segments.reduce((sum, segment) => sum + ((unstrippedMa(segment) - ledRatingMa(segment)) * segment.voltage) / volts, 0))
   const capMa = supplyPowerCapMa(ratingMa, family)
   const coversFullWhite = capMa >= fullWhiteMa
   return {
     segments: [...segments],
     volts,
     ratingMa,
+    otherBoardsMa,
     stripMa,
     fullWhiteMa,
     capMa,
@@ -231,7 +251,11 @@ export function supplyCoverage(
 /** The supplies on the bench below their own segment's full white, when there are several. */
 export function undersizedSegments(coverage: SupplyCoverage | null): Array<SupplySegment & { neededMa: number }> {
   if (!coverage || coverage.segments.length < 2) return []
-  return coverage.limitingSegments.map((segment) => ({ ...segment, neededMa: recommendedSupplyCurrentMa(segment.fullWhiteMa + segment.stripMa) }))
+  return coverage.limitingSegments.map((segment) => {
+    // The supply has to carry every board's LEDs on it, not only this one's.
+    const fullWhiteMa = segment.fullWhiteMa + (segment.otherBoardsMa ?? 0)
+    return { ...segment, fullWhiteMa, neededMa: recommendedSupplyCurrentMa(fullWhiteMa + segment.stripMa) }
+  })
 }
 
 export function formatAmps(valueMa: number): string {
@@ -251,10 +275,11 @@ export function supplyCoverageSentences(coverage: SupplyCoverage): { needs: stri
   const amount = (valueMa: number) => (mixed ? watts(valueMa) : formatAmps(valueMa))
   // A strip sharing a supply is fed first; the LEDs get what it leaves.
   const strip = coverage.stripMa > 0 ? `, less ${amount(coverage.stripMa)} for LED strips on ${several ? 'them' : 'it'},` : ''
-  const totalMa = coverage.ratingMa + coverage.stripMa
+  const totalMa = coverage.ratingMa + coverage.stripMa + coverage.otherBoardsMa
+  const shared = coverage.otherBoardsMa > 0 ? `, less ${amount(coverage.otherBoardsMa)} for LEDs on other boards,` : ''
   const yours = several
-    ? `Your ${coverage.segments.length} supplies (${amount(totalMa)} together)${strip}`
-    : `Your ${formatAmps(totalMa)} supply${strip}`
+    ? `Your ${coverage.segments.length} supplies (${amount(totalMa)} together)${strip}${shared}`
+    : `Your ${formatAmps(totalMa)} supply${strip}${shared}`
   const limiting = coverage.limitingSegments
   return {
     needs: `Full white needs ${mixed ? watts(coverage.fullWhiteMa) : formatAmps(coverage.fullWhiteMa)}.`,
@@ -264,7 +289,10 @@ export function supplyCoverageSentences(coverage: SupplyCoverage): { needs: stri
     wired: limiting.length === 0
       ? 'Wired for full white.'
       : limiting.length === 1 && !several
-        ? `Wired for a ${limiting[0].voltage} V ${formatAmps(limiting[0].ratingMa)} supply.`
+        // A shared supply can be short overall while this board's wiring is not.
+        ? limiting[0].ratingMa - limiting[0].stripMa >= limiting[0].fullWhiteMa
+          ? 'Wired for full white.'
+          : `Wired for a ${limiting[0].voltage} V ${formatAmps(limiting[0].ratingMa)} supply.`
         : `Wired for ${limiting.map((segment) => `${segment.name} (${segment.voltage} V ${formatAmps(segment.ratingMa)})`).join(', ')}.`,
   }
 }

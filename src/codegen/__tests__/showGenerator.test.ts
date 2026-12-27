@@ -722,6 +722,18 @@ describe('showGenerator', () => {
     expect(cpp).not.toContain('paceHoldMs')
   })
 
+  it('cuts when a Sequence step lands mid-transition, as the preview does', () => {
+    const sequence = [
+      { index: 0, hold: 4, transition: 'crossfade', transitionSec: 1 },
+      { index: 1, hold: 2, transition: 'crossfade', transitionSec: 1 },
+    ]
+    const show = withSlideshow({ order: 'Sequence', sequence })
+    const cpp = generateShowSketch(show.nodes, show.edges, groups)
+    // A step is due at once; only a hold coming due waits for the transition.
+    expect(cpp).toContain('bool seqDue = (seqDelta != 0 || (!transitioning && now - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])));')
+    expect(cpp).toContain('if (transitioning) { cur = nxt; transitioning = false; phaseStart = now; }')
+  })
+
   it('walks the collection in order when the slideshow says sequential', () => {
     const ordered = [
       node('pc', 'PatternCollection', { patternIds: ['g0', 'g1'] }),

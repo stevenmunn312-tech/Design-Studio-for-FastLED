@@ -14,7 +14,7 @@ import { streamReceiverSignature, useStreamReceiverRecord } from '../../../state
 import { useCapacityStore } from '../../../state/upload/capacityStore'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { generateWiringDiagnosticSketch } from '../../../codegen/sketches/wiringDiagnosticGenerator'
-import { findDeployBlockingErrors, findFirmwareRamBudgetIssue, findHub75TopologyDiagnosticErrors } from '../../../utils/validateGraph'
+import { buildGraphDiagnostics, findDeployBlockingErrors, findFirmwareRamBudgetIssue, findHub75TopologyDiagnosticErrors } from '../../../utils/validateGraph'
 import { createDisplayDocument } from '../../../state/displays/displayEditor'
 import { bakeCustomDisplayAssets, type BakedCustomDisplayAssets } from '../../../utils/bakeCustomDisplayAssets'
 import { customDisplayAssetRequests } from '../../../state/displays/customDisplayResources'
@@ -509,6 +509,19 @@ describe('MatrixOutputDeployPopup', () => {
     // speak for the rest.
     expect(view.queryByText('Ready to upload')).toBeNull()
     expect(view.getByRole('button', { name: /Build tools & port/i }).textContent).toMatch(/Ready$/)
+  })
+
+  it('counts a Checks error the deploy gate does not list on the Graph row', () => {
+    vi.mocked(buildGraphDiagnostics).mockReturnValue([{
+      id: 'matrix-input', severity: 'error', category: 'connection', title: 'LED output has no input',
+      message: '', fix: '', nodeIds: ['matrix'],
+    }])
+
+    const view = render(<MatrixOutputDeployPopup />)
+    const section = view.getByRole('region', { name: 'Getting to your board' })
+    const rows = Array.from(section.querySelectorAll('summary')).map((row) => row.getAttribute('aria-label'))
+    expect(rows).toContain('Graph: 1 thing to fix (needed before upload)')
+    vi.mocked(buildGraphDiagnostics).mockReturnValue([])
   })
 
   it('names a remembered, absent port as selected but disconnected, and a refresh restores it', async () => {

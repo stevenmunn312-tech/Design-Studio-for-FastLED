@@ -372,3 +372,31 @@ def _drain(generator):
             lines.append(next(generator))
     except StopIteration as stop:
         return "".join(lines), stop.value
+
+
+def test_upload_show_accepts_a_player_sketch_over_the_form_field_limit(client, monkeypatch):
+    built = []
+
+    def compile_fake(label, ino, fqbn, port, flash_mb=None, usb_cdc=False):
+        built.append(ino)
+        if False:
+            yield  # pragma: no cover
+        return 0, "deploy"
+
+    _setup(monkeypatch, compile_fake)
+    player = "void setup(){}\nvoid loop(){}\n" + "// x\n" * 300_000  # 1.5 MB
+
+    r = client.post("/api/upload-show", data={"meta": '{"port": "COM7"}', "player": player})
+
+    assert r.status_code == 200, r.text
+    assert [len(ino) for ino in built] == [len(player)]
+
+
+def test_upload_show_bounds_the_player_sketch(client, monkeypatch):
+    monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
+    player = "x" * (firmware._MAX_SKETCH_FIELD_BYTES + 1)
+
+    r = client.post("/api/upload-show", data={"meta": "{}", "player": player})
+
+    assert r.status_code == 400
+    assert "maximum size" in r.text

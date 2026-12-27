@@ -172,6 +172,7 @@ import {
   unresolvedPartValidationIssues,
 } from './busValidation'
 import { findDisplayGeneratorIssues, findOutputRuntimeIssues, findPanelEnableRecoveryIssues } from './displayGeneratorValidation'
+import { codeGlobalValidationIssues, findCodeGlobalErrors } from './codeGlobalValidation'
 
 export { NO_CONTROLS_TO_CARRY } from './graphDiagnostics'
 export type {
@@ -1027,6 +1028,7 @@ export function findDeployBlockingErrors(
     ...findSerialPartErrors(nodes, edges),
     ...findDmxFixtureErrors(nodes, selectedFqbn),
     ...findCollectedPatternErrors(nodes, edges, groups),
+    ...findCodeGlobalErrors(nodes, edges, groups),
     ...findStereoVuMeterErrors(nodes, edges),
     ...findIrRemoteErrors(nodes, edges, selectedFqbn),
     ...findPresenceSensorErrors(nodes, selectedFqbn),
@@ -1076,7 +1078,7 @@ function supplyDiagnostics(nodes: StudioNode[], options: GraphDiagnosticOptions)
   const amps = (ma: number) => `${Number((ma / 1000).toFixed(ma < 10_000 ? 2 : 1))} A`
   const supply = power.supply
   if (supply && board) {
-    const yours = supply.segments.length > 1 ? `your supplies' ${amps(supply.ratingMa)}` : `your ${amps(supply.ratingMa)} supply`
+    const yours = supply.otherBoardsMa > 0 ? `this board's ${amps(supply.ratingMa)} share of your supply` : supply.segments.length > 1 ? `your supplies' ${amps(supply.ratingMa)}` : `your ${amps(supply.ratingMa)} supply`
     if (!supply.coversFullWhite && power.configuredMa == null) {
       diagnostics.push({
         id: `${board.id}-supply-uncapped`, severity: 'warning', category: 'power',
@@ -1339,6 +1341,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...serialPartValidationIssues(nodes, edges))
   diagnostics.push(...dmxFixtureValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...collectedPatternValidationIssues(nodes, edges, options.groups))
+  diagnostics.push(...codeGlobalValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...espNowInputValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))

@@ -90,9 +90,18 @@ export function captureMusicLibrary(): PersistedMusicEntry[] {
   })
 }
 
+/** Whether a saved value can be read as a track at all. A project file is
+ *  text anyone can edit, and a load has replaced the canvas by the time its
+ *  library is restored, so a bad entry is left out rather than thrown on. */
+function isPersistedEntry(value: unknown): value is PersistedMusicEntry {
+  if (!value || typeof value !== 'object') return false
+  const entry = value as Partial<PersistedMusicEntry>
+  return typeof entry.id === 'string' && entry.id !== '' && typeof entry.name === 'string'
+}
+
 export function restoreMusicLibrary(entries: PersistedMusicEntry[] | undefined): void {
   const restore = ++requestedRestore
-  const copies = Array.isArray(entries) ? structuredClone(entries) : []
+  const copies = Array.isArray(entries) ? structuredClone(entries.filter(isPersistedEntry)) : []
   restoringEntries = structuredClone(copies)
   pendingRestore = Promise.resolve(
     copies.some(analysedElsewhere)

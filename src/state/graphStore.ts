@@ -25,7 +25,7 @@ import { offeredDataLaneCounts } from './output/dataLanes'
 import { resolveBoardSelection, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { profileI2cDefault } from '../build/boards/boardI2cDefaults'
 import { CUSTOM_BOARD_PROFILE_ID, customBoardIssueBlocksApply } from '../build/boards/customBoard'
-import { isHardwareManagedSignalNodeType, isHardwareNodeType, ROOT_BOARD_NODE_ID } from '../build/hardware'
+import { isHardwareManagedSignalNodeType, isHardwareNodeType, isHardwareOnlyNodeType, ROOT_BOARD_NODE_ID } from '../build/hardware'
 import { controllerSettings } from '../build/controllerSettings'
 import { FRAME_RATE } from '../build/frameRate'
 import { setGraphReader } from './graphReader'
@@ -53,6 +53,8 @@ import {
   deriveControlShape,
 } from './player/performanceDeck'
 import { restoreMusicLibrary } from './player/musicLibraryPersistence'
+import { estimatePowerLoad } from '../utils/powerEstimate'
+import { ledIdleMilliamps } from '../codegen/output/powerLimitCpp'
 import { withPanicRestored } from './panicValues'
 import { captureWorkspace, type PersistedWorkspace } from './workspacePersistence'
 import {
@@ -172,11 +174,13 @@ import {
   graphReaches,
   groupPortWiredOutside,
   installCarriedGroups,
+  isGroupBoundaryNodeType,
   isGroupExcludedNodeType,
   isGroupInputRole,
   pruneOrphanGraphData,
   reachableGroupRegistry,
   releaseGraphs,
+  selectionWouldLoop,
 } from './graphGroups'
 import {
   canAddNodeType,
@@ -211,6 +215,14 @@ export {
   reachableGroupRegistry,
 } from './graphGroups'
 export { SINGLETON_NODE_TYPES, canAddNodeType } from './graphNodeHelpers'
+
+/** Whether a canvas copy gesture may take this node. The bench's own parts,
+ *  the Board among them, are hidden on the canvas, so a copy would be a part
+ *  nobody saw arrive; a group's ports belong to that group. */
+const isCanvasCopyable = (node: StudioNode): boolean => {
+  const type = studioNodeType(node)
+  return !isHardwareOnlyNodeType(type) && !isGroupBoundaryNodeType(type)
+}
 
 const isStereoVuRailCountKey = (key: string): boolean =>
   (STEREO_VU_RAIL_COUNT_KEYS as readonly string[]).includes(key)
@@ -306,6 +318,10 @@ function carryChangesSince<T extends StudioNode | StudioEdge>(
  * earlier visit stops being undoable once you leave and return, which is the
  * safe direction to be wrong in.
  *
+ * The exception is a group a step brings back. Ungrouping drops its subgraph,
+ * so the current `graphData` no longer holds it and the snapshot's copy is the
+ * only one left.
+ *
  * The bench and the Performance Deck can be edited from inside a group too, and
  * they live in the main graph and beside it. What changed there since these
  * steps were put away is carried into each of them, for the same reason.
@@ -320,9 +336,16 @@ function restoreStashedHistory(graphId: string): void {
   const currentRoot = { nodes: rootGraphNodes(scope), edges: rootGraphEdges(scope) }
   const left = stacks?.left
   const deck = left && left.performanceDeck !== performanceDeck ? { performanceDeck } : {}
+  const withRestoredGroups = (snapshot: Partial<HistorySlice>, restored: StudioNode[]) => {
+    const needed = reachableGroupRegistry(restored, { ...snapshot.graphData, ...graphData })
+    const dropped = Object.entries(needed).filter(([id]) => !(id in graphData) && id !== activeGraphId)
+    return dropped.length === 0 ? graphData : { ...graphData, ...Object.fromEntries(dropped) }
+  }
   const rebase = (snapshots: Partial<HistorySlice>[]) => snapshots.map((snapshot) => {
     if (snapshot.musicLibrary !== undefined) return snapshot
-    if (graphId !== ROOT_GRAPH_ID) return { ...snapshot, ...deck, graphData, displayDocuments }
+    if (graphId !== ROOT_GRAPH_ID) {
+      return { ...snapshot, ...deck, graphData: withRestoredGroups(snapshot, snapshot.nodes ?? nodes), displayDocuments }
+    }
     const snapshotNodes = snapshot.nodes ?? currentRoot.nodes
     const snapshotEdges = snapshot.edges ?? currentRoot.edges
     const historicNodes = left ? carryChangesSince(snapshotNodes, left.nodes, currentRoot.nodes) : snapshotNodes
@@ -344,7 +367,10 @@ function restoreStashedHistory(graphId: string): void {
       displayDocuments,
       currentRoot,
     )
-    return { ...snapshot, ...deck, nodes: root.nodes, edges: root.edges, graphData, displayDocuments }
+    return {
+      ...snapshot, ...deck, nodes: root.nodes, edges: root.edges,
+      graphData: withRestoredGroups(snapshot, root.nodes), displayDocuments,
+    }
   })
   useGraphStore.temporal.setState({
     pastStates: rebase(stacks?.pastStates ?? []),
@@ -1218,7 +1244,9 @@ export const useGraphStore = create<GraphState>()(
       }),
 
       selectAllNodes: () =>
-        set((s) => ({ nodes: s.nodes.map((n) => ({ ...n, selected: true })) })),
+        // Not the hidden bench parts: what is selected is what the next
+        // duplicate, copy or group acts on.
+        set((s) => ({ nodes: s.nodes.map((n) => ({ ...n, selected: !isHardwareOnlyNodeType(studioNodeType(n)) })) })),
 
       clearSelection: () =>
         set((s) => ({
@@ -1231,12 +1259,12 @@ export const useGraphStore = create<GraphState>()(
       copyNode: (id) =>
         set((s) => {
           const node = s.nodes.find((n) => n.id === id)
-          return node ? { clipboard: { nodes: [node], edges: [], fromUntrusted: !s.trusted, carried: carriedContent(s, [node]) } } : s
+          return node && isCanvasCopyable(node) ? { clipboard: { nodes: [node], edges: [], fromUntrusted: !s.trusted, carried: carriedContent(s, [node]) } } : s
         }),
 
       copySelection: () =>
         set((s) => {
-          const selected = s.nodes.filter((n) => n.selected)
+          const selected = s.nodes.filter((n) => n.selected && isCanvasCopyable(n))
           if (selected.length === 0) return s
           const idSet = new Set(selected.map((n) => n.id))
           const internal = s.edges.filter((e) => idSet.has(e.source!) && idSet.has(e.target!))
@@ -1264,7 +1292,8 @@ export const useGraphStore = create<GraphState>()(
           // whose content reaches the graph being pasted into would expand
           // for ever, and only the build would say so.
           const pastable = copied.filter((n) =>
-            canAddNodeType(s.nodes, n.data.nodeType)
+            isCanvasCopyable(n)
+            && canAddNodeType(s.nodes, n.data.nodeType)
             && (inRootGraph || !isGroupExcludedNodeType(n.data.nodeType))
             && (inRootGraph || !graphReaches(s.graphData, [n], s.activeGraphId)))
           if (pastable.length === 0) return s
@@ -1748,7 +1777,7 @@ export const useGraphStore = create<GraphState>()(
       duplicateNode: (id) =>
         set((s) => {
           const node = s.nodes.find((n) => n.id === id)
-          if (!node || !canAddNodeType(s.nodes, node.data.nodeType)) return s
+          if (!node || !isCanvasCopyable(node) || !canAddNodeType(s.nodes, node.data.nodeType)) return s
           const newId = uniqueId(`${node.data.nodeType}-${Date.now()}`, new Set(s.nodes.map((n) => n.id)))
           const duplicated = duplicateNodeDocument(node, newId, s.displayDocuments)
           return {
@@ -1779,7 +1808,7 @@ export const useGraphStore = create<GraphState>()(
           const duplicable: StudioNode[] = []
           const projected = [...s.nodes]
           for (const node of selected) {
-            if (!canAddNodeType(projected, node.data.nodeType)) continue
+            if (!isCanvasCopyable(node) || !canAddNodeType(projected, node.data.nodeType)) continue
             duplicable.push(node)
             // Count each accepted duplicate against the singleton budget so two
             // selected copies of a limited type can't both slip through.
@@ -1945,6 +1974,7 @@ export const useGraphStore = create<GraphState>()(
         // against the existing subgraphs keeps the whole set collision-free even
         // when two groups are created within the same millisecond.
         let groupId = `group-${Date.now()}`
+        let refused = false
         set((s) => {
           groupId = uniqueId(groupId, new Set(Object.keys(s.graphs)))
           const idSet = new Set(nodeIds)
@@ -1955,12 +1985,17 @@ export const useGraphStore = create<GraphState>()(
           // surviving Pot Input or Info Display, feeding the selection is
           // surfaced as an exposed Group input (an incoming edge). This keeps the
           // "make pattern → group → repeat" loop's sources/output in place for
-          // the next pattern, and keeps hardware where hardware lives.
+          // the next pattern, and keeps hardware where hardware lives. Inside a
+          // group, its own ports stay too.
           for (const n of s.nodes)
-            if (idSet.has(n.id) && isGroupExcludedNodeType(n.data.nodeType as string))
+            if (idSet.has(n.id) && (isGroupExcludedNodeType(studioNodeType(n)) || isGroupBoundaryNodeType(studioNodeType(n))))
               idSet.delete(n.id)
           const selected = s.nodes.filter((n) => idSet.has(n.id))
           if (selected.length === 0) return s
+          if (selectionWouldLoop(s.edges, idSet)) {
+            refused = true
+            return s
+          }
 
           const hasFrameOut = (n: StudioNode) =>
             (n.data.outputs as { dataType?: string }[] | undefined)?.some((o) => o.dataType === 'frame')
@@ -2183,6 +2218,15 @@ export const useGraphStore = create<GraphState>()(
             selectedNodeId: null,
           }
         })
+        if (refused) {
+          // Queued, so the line a caller writes about the group it asked for
+          // does not replace the reason there is none.
+          queueMicrotask(() => useUiStore.getState().setStatus(
+            'Not grouped: a wire leaves these nodes and comes back to them. Select the nodes in between too, then group again.',
+            'info',
+          ))
+          return ''
+        }
         return groupId
       },
 
@@ -3659,9 +3703,10 @@ export function setBoardFrameRate(frameRate: number, boardId?: string): { ok: tr
 }
 
 /**
- * Turn the Board's power cap on at, or lower it to, what the user's supply
- * allows: the fix on Checks' supply cards. Says so and changes nothing when
- * the cap already sits at or below that figure.
+ * Set the Board's power cap to the figure a Checks card offers: turned on or
+ * lowered to what the user's supply allows, or raised from a cap so low that
+ * the LEDs stay dark. Says so and changes nothing when the cap already sits at
+ * that figure, or below it and high enough to light them.
  */
 export function setBoardPowerCap(milliamps: number, boardId?: string): { ok: true; milliamps: number } | { ok: false; reason: string } {
   const { nodes } = repairBoardScope(boardId)
@@ -3669,7 +3714,10 @@ export function setBoardPowerCap(milliamps: number, boardId?: string): { ok: tru
   if (!board) return { ok: false, reason: 'There is no Board to set a power cap on.' }
   const target = Math.max(100, Math.min(100000, Math.round(milliamps)))
   const settings = controllerSettings(nodes)
-  if (settings.powerLimit && settings.milliamps <= target) {
+  // Only a cap at or under the LEDs' idle draw is one the repair may raise.
+  const power = estimatePowerLoad(nodes)
+  const keepsLedsDark = !!power && settings.milliamps <= ledIdleMilliamps(nodes, power.supplyVolts)
+  if (settings.powerLimit && (settings.milliamps === target || (settings.milliamps < target && !keepsLedsDark))) {
     return { ok: false, reason: 'The power cap has already changed since this was reported.' }
   }
   useGraphStore.setState((s) => withRootNodes(s, rootGraphNodes(s).map((node) => node.id === board.id

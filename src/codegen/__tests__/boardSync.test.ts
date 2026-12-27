@@ -406,7 +406,7 @@ describe('board clock sync', () => {
     expect(leader).toContain('  _syncService(cur, nxt, transType, transitioning, phaseStart);')
     const follower = showSketch('follower', { order: 'Sequence', sequence })
     expect(follower).toContain('  if (_syncLocked() && _syncHasShow && !transitioning && _syncCur < PATTERN_COUNT && _syncCur != cur) cur = _syncCur;')
-    expect(follower).toContain('bool seqDue = !_syncLocked() && !transitioning && (seqDelta != 0 || now - seqAt >= pgm_read_dword(&seqHoldMs[seqStep]));')
+    expect(follower).toContain('bool seqDue = !_syncLocked() && (seqDelta != 0 || (!transitioning && now - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])));')
     expect(follower).not.toContain('_syncNxt != cur')
   })
 

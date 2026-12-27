@@ -35,6 +35,15 @@ describe('ID3 tags', () => {
     expect(readId3v2(bytes).artist).toBe('Björk')
   })
 
+  it.each([
+    ['UTF-16 with a big-endian byte-order mark', [1, 0xfe, 0xff, 0, 0x48, 0, 0x69]],
+    ['UTF-16BE without a byte-order mark', [2, 0, 0x48, 0, 0x69]],
+  ])('decodes %s', (_name, payload) => {
+    const body = [...ascii('TIT2'), ...be32(payload.length), 0, 0, ...payload]
+    const bytes = new Uint8Array([...ascii('ID3'), 3, 0, 0, ...syncsafe(body.length), ...body])
+    expect(readId3v2(bytes).title).toBe('Hi')
+  })
+
   it('reads ID3v1 at the tail', () => {
     const block = new Uint8Array(128)
     block.set(ascii('TAG'), 0)

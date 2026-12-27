@@ -256,6 +256,34 @@ export function buildBoardDiagnostics(
   return [...diagnostics, ...multiBoardFindings(nodes, edges, boardedRuns(runs))]
 }
 
+/**
+ * The Checks findings that bear on one board's upload: its partition's own,
+ * the cross-board and link findings it is part of, and its clock-sync errors.
+ * The error count is what Checks calls blocking for that board, so the Upload
+ * tab's Graph row reads it from here. With one board the list is
+ * `buildGraphDiagnostics`' own.
+ */
+export function buildDiagnosticsForBoard(
+  nodes: StudioNode[],
+  edges: StudioEdge[],
+  boardId: string,
+  options: BoardDiagnosticOptions,
+): GraphDiagnostic[] {
+  const { targets, defaultFqbn = '', ...rest } = options
+  const runs = boardRuns(nodes, edges, targets, defaultFqbn)
+  if (runs.length < 2) {
+    const [run] = runs
+    return buildGraphDiagnostics(run.partition.nodes, run.partition.edges, { ...rest, selectedFqbn: run.fqbn })
+  }
+  const boarded = boardedRuns(runs)
+  const run = boarded.find((entry) => entry.board.id === boardId) ?? boarded[0]
+  const own = buildGraphDiagnostics(run.partition.nodes, run.partition.edges, {
+    ...rest, selectedFqbn: run.fqbn, capabilityNodes: run.partition.nodes,
+  }).filter((issue) => !saidOfSyncingBoard(run, issue)
+    && (issue.id !== 'graph-empty' && issue.id !== 'missing-MatrixOutput' || (projectIsEmpty(nodes) && run === boarded[0])))
+  return [...own, ...multiBoardFindings(nodes, edges, boarded, run.board.id)]
+}
+
 /** What makes two boards' diagnostics one finding: the same id, saying the same thing of the same nodes. */
 function sameFindingKey(issue: GraphDiagnostic): string {
   return JSON.stringify([issue.id, issue.title, issue.message, [...issue.nodeIds].sort()])

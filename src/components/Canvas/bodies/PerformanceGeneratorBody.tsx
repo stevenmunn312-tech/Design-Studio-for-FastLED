@@ -148,8 +148,10 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
     return () => window.clearTimeout(timer)
   }, [options, regenerateKey])
 
-  // Object URL for the currently-previewed file.
-  const audioUrl = useMemo(() => (entry ? URL.createObjectURL(entry.file) : null), [entry])
+  // Object URL for the currently-previewed file. Keyed on the File, not the
+  // entry: every show edit replaces the entry, and a new URL reloads the song.
+  const file = entry?.file
+  const audioUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl) }, [audioUrl])
 
   // While playing, publish the audio clock's position to the shared playback

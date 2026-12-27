@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { engineVersionNumber, listPorts, openProjectDialog, saveProjectToDisk, saveProjectWithDialog, uploadShow } from '../backendClient'
+import { deletePatternFromDisk, deleteProjectFromDisk, engineVersionNumber, listPorts, openProjectDialog, saveProjectToDisk, saveProjectWithDialog, uploadShow } from '../backendClient'
 import { HelperRefusedError } from '../helperRefusedError'
 
 describe('backendClient uploadShow', () => {
@@ -131,5 +131,27 @@ describe('backendClient openProjectDialog', () => {
     const err = await openProjectDialog().catch((e: unknown) => e)
     expect(err).toBeInstanceOf(HelperRefusedError)
     expect(err).toMatchObject({ status: 409, message: 'A file dialog is already open.' })
+  })
+})
+
+describe('backendClient deletes', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([
+    ['project', deleteProjectFromDisk], ['pattern', deletePatternFromDisk],
+  ] as const)('hands on why the helper kept a %s file', async (_noun, remove) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ ok: false, error: 'the file is in use' }), { status: 500 },
+    )))
+    const onRefused = vi.fn()
+    await expect(remove('a', onRefused)).resolves.toBe(false)
+    expect(onRefused).toHaveBeenCalledWith('the file is in use')
+  })
+
+  it('reports no refusal when the helper is not there', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    const onRefused = vi.fn()
+    await expect(deleteProjectFromDisk('a', onRefused)).resolves.toBe(false)
+    expect(onRefused).not.toHaveBeenCalled()
   })
 })

@@ -3245,7 +3245,7 @@ describe('Float Field codegen', () => {
       [edge('e1', 'ff', 'f2f', 'field', 'field'), edge('e2', 'f2f', 'out', 'frame', 'frame')],
     )
     expect(cpp).toContain('float field_ff[NUM_LEDS];')
-    expect(cpp).toContain('field_ff[_y*WIDTH+_x]=constrain(')
+    expect(cpp).toContain('field_ff[_y*WIDTH+_x]=isfinite(_v)?constrain(')
     // polar/centred coordinate vars available to the expression
     expect(cpp).toContain('float r=sqrtf(cx*cx+cy*cy)')
     expect(cpp).not.toContain('float prev=')

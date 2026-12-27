@@ -162,3 +162,19 @@ def test_macos_leaves_out_a_volume_diskutil_cannot_describe(monkeypatch):
 
     monkeypatch.setattr(sd_card.subprocess, "run", broken)
     assert sd_card._removable_drives() == []
+
+
+@pytest.mark.parametrize("sd_path", ["/video/clip.sdv", "/shows/w.show"])
+def test_a_same_size_file_with_new_content_is_rewritten(client, monkeypatch, tmp_path, sd_path):
+    # An .sdv's size follows from width, height and frame count alone.
+    monkeypatch.setattr(sd_card, "_removable_drives", lambda: [{"path": str(tmp_path)}])
+    monkeypatch.setattr(sd_card, "_COMPARE_CHUNK_BYTES", 16)
+    old = b"SDV1" + b"A" * 100
+    new = b"SDV1" + b"A" * 99 + b"B"
+    _post(client, tmp_path, [(sd_path, old)])
+
+    log = _post(client, tmp_path, [(sd_path, new)]).text
+
+    assert (tmp_path / sd_path.lstrip("/")).read_bytes() == new, log
+    assert "1 file(s) copied, 0 already present" in log
+    assert "0 file(s) copied, 1 already present" in _post(client, tmp_path, [(sd_path, new)]).text

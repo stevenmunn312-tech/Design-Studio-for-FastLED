@@ -601,18 +601,31 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`      int _n=${startNode >= 0 && startNode < nodes ? String(startNode) : `random16(${nodes})`}; int _ei=-1; uint8_t _dd=1;`)
     ln(`      for(int _j=0;_j<${edges};_j++){ int _a=pgm_read_byte(&${A}ed[_j][0]),_b=pgm_read_byte(&${A}ed[_j][1]); if(_a==_n){ _ei=_j; _dd=1; break; } if(_b==_n){ _ei=_j; _dd=0; break; } }`)
     ln(`      if(_ei<0) break; ${A}e[_slot]=_ei; ${A}d[_slot]=_dd; ${A}o[_slot]=0; ${A}a[_slot]=0; ${A}h[_slot]=((${A}born*37)%256)/256.0f; ${A}born++; ${A}l[_slot]=true; }`)
-    ln(`    for(int _i=0;_i<${M};_i++){ if(!${A}l[_i]) continue; ${A}a[_i]+=_dt; if(${A}a[_i]>=_life){ ${A}l[_i]=false; continue; }`)
-    ln(`      float _of=${A}o[_i]+_spd*_dt; int _ei=${A}e[_i]; uint8_t _dd=${A}d[_i]; int _guard=0;`)
-    ln(`      while(_of>=${N}&&_guard++<64){ int _end=_ei*2+(_dd?1:0); uint16_t _o0=pgm_read_word(&${A}off[_end]),_o1=pgm_read_word(&${A}off[_end+1]); int _cnt=_o1-_o0; float _carry=_of-${N};`)
-    if (behaviour === 'explode') {
-      ln(`        for(int _c=1;_c<_cnt;_c++){ int _slot=-1; for(int _j=0;_j<${M};_j++) if(!${A}l[_j]){ _slot=_j; break; } if(_slot<0) break; uint8_t _v=pgm_read_byte(&${A}out[_o0+_c]); ${A}e[_slot]=_v>>1; ${A}d[_slot]=_v&1; ${A}o[_slot]=_carry; ${A}a[_slot]=${A}a[_i]; ${A}h[_slot]=${A}h[_i]; ${A}l[_slot]=true; }`)
-      ln(`        uint8_t _v=pgm_read_byte(&${A}out[_o0]);`)
-    } else if (behaviour === 'random') {
-      ln(`        uint8_t _v=pgm_read_byte(&${A}out[_o0+random16(_cnt)]);`)
-    } else {
-      ln(`        uint8_t _v=pgm_read_byte(&${A}out[_o0+pgm_read_byte(&${A}pk[_end][${pick}])]);`)
+    // Explode's branches take any free slot, maybe one this loop has yet to
+    // reach, so they are marked and left alone for the rest of the frame.
+    const explode = behaviour === 'explode'
+    if (explode) {
+      // The preview takes every branch on through later nodes going straight.
+      ln(`    auto _go=[](int& _ei,uint8_t& _dd,float& _of){ int _guard=0; while(_of>=${N}&&_guard++<64){ int _end=_ei*2+(_dd?1:0); uint8_t _v=pgm_read_byte(&${A}out[pgm_read_word(&${A}off[_end])+pgm_read_byte(&${A}pk[_end][0])]); _ei=_v>>1; _dd=_v&1; _of-=${N}; } };`)
+      ln(`    uint16_t _new=0;`)
     }
-    ln(`        _ei=_v>>1; _dd=_v&1; _of=_carry; }`)
+    ln(`    for(int _i=0;_i<${M};_i++){ if(!${A}l[_i]${explode ? '||(_new&(1u<<_i))' : ''}) continue; ${A}a[_i]+=_dt; if(${A}a[_i]>=_life){ ${A}l[_i]=false; continue; }`)
+    ln(`      float _of=${A}o[_i]+_spd*_dt; int _ei=${A}e[_i]; uint8_t _dd=${A}d[_i];${explode ? '' : ' int _guard=0;'}`)
+    if (explode) {
+      ln(`      if(_of>=${N}){ int _end=_ei*2+(_dd?1:0); uint16_t _o0=pgm_read_word(&${A}off[_end]),_o1=pgm_read_word(&${A}off[_end+1]); int _cnt=_o1-_o0; float _carry=_of-${N};`)
+      ln(`        for(int _c=1;_c<_cnt;_c++){ int _slot=-1; for(int _j=0;_j<${M};_j++) if(!${A}l[_j]){ _slot=_j; break; } if(_slot<0) break; uint8_t _v=pgm_read_byte(&${A}out[_o0+_c]); int _be=_v>>1; uint8_t _bd=_v&1; float _bo=_carry; _go(_be,_bd,_bo); ${A}e[_slot]=_be; ${A}d[_slot]=_bd; ${A}o[_slot]=_bo; ${A}a[_slot]=${A}a[_i]; ${A}h[_slot]=${A}h[_i]; ${A}l[_slot]=true; _new|=1u<<_slot; }`)
+      ln(`        uint8_t _v=pgm_read_byte(&${A}out[_o0]); _ei=_v>>1; _dd=_v&1; _of=_carry; _go(_ei,_dd,_of); }`)
+    } else {
+      // Only `random` needs how many ways lead out of the node.
+      const count = behaviour === 'random' ? `,_o1=pgm_read_word(&${A}off[_end+1]); int _cnt=_o1-_o0` : ''
+      ln(`      while(_of>=${N}&&_guard++<64){ int _end=_ei*2+(_dd?1:0); uint16_t _o0=pgm_read_word(&${A}off[_end])${count}; float _carry=_of-${N};`)
+      if (behaviour === 'random') {
+        ln(`        uint8_t _v=pgm_read_byte(&${A}out[_o0+random16(_cnt)]);`)
+      } else {
+        ln(`        uint8_t _v=pgm_read_byte(&${A}out[_o0+pgm_read_byte(&${A}pk[_end][${pick}])]);`)
+      }
+      ln(`        _ei=_v>>1; _dd=_v&1; _of=_carry; }`)
+    }
     ln(`      ${A}e[_i]=_ei; ${A}d[_i]=_dd; ${A}o[_i]=_of; }`)
     trailFadeCpp(ln, phaseTag(id), '_tl', ob)
     ln(`    for(int _i=0;_i<${M};_i++){ if(!${A}l[_i]) continue; float _lf=1.0f-${A}a[_i]/_life; CRGB _c=ColorFromPalette(${pal},(uint8_t)(${A}h[_i]*255.0f), 255, ${paletteBlendCpp('position')});`)
@@ -713,7 +726,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`    float _spd=${speed}; fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
     ln(`    for(int _i=0;_i<_count;_i++){ ${sz}[_i]-=_spd*0.015f*${pf};`)
     ln(`      if(${sz}[_i]<=0.02f){ ${sx}[_i]=random8()/127.5f-1; ${sy}[_i]=random8()/127.5f-1; ${sz}[_i]=1; }`)
-    ln(`      int _px=(int)(WIDTH/2.0f+(${sx}[_i]/${sz}[_i])*WIDTH*0.35f), _py=(int)(HEIGHT/2.0f+(${sy}[_i]/${sz}[_i])*HEIGHT*0.35f);`)
+    ln(`      int _px=(int)floorf(WIDTH/2.0f+(${sx}[_i]/${sz}[_i])*WIDTH*0.35f+0.5f), _py=(int)floorf(HEIGHT/2.0f+(${sy}[_i]/${sz}[_i])*HEIGHT*0.35f+0.5f);`)
     ln(`      if(_px>=0&&_px<WIDTH&&_py>=0&&_py<HEIGHT){ float _db=min(1.0f,1-${sz}[_i]); ${ob}[_py*WIDTH+_px]=ColorFromPalette(${pal},(uint8_t)(_db*255), 255, ${paletteBlendCpp('amount')}); ${ob}[_py*WIDTH+_px].nscale8((uint8_t)(_db*255)); } } }`)
   },
   Boids({ node, id, p, ln, f, channelColor, ownBuf, paletteExpr, needsT }) {

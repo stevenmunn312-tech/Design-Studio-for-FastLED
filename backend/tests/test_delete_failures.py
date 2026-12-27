@@ -1,0 +1,81 @@
+"""Deleting a saved project or pattern reports failure while its file is still
+there, and keeps what it knows about that file."""
+import json
+from pathlib import Path
+
+import storage
+
+
+def _project(pid="p1"):
+    return {"id": pid, "name": "Rig", "createdAt": 1, "updatedAt": 1000,
+            "workspace": {"nodes": [], "edges": [], "trusted": True}}
+
+
+def _lock(monkeypatch, method: str, file_name: str):
+    """What a sync client or antivirus holding the file does to `method`."""
+    real = getattr(Path, method)
+
+    def locked(self, *args, **kwargs):
+        if self.name == file_name:
+            raise PermissionError(32, "file in use")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, method, locked)
+
+
+def test_locked_project_file_fails_the_delete_and_stays_trusted(client, monkeypatch):
+    assert client.post("/api/projects", json=_project()).json()["ok"]
+    _lock(monkeypatch, "unlink", "Rig.fastled-project.json")
+
+    reply = client.delete("/api/projects/p1")
+
+    assert reply.status_code == 500
+    assert reply.json()["ok"] is False
+    assert "in use" in reply.json()["error"]
+    listed = client.get("/api/projects").json()["projects"]
+    assert [p["id"] for p in listed] == ["p1"]
+    assert listed[0]["workspace"]["trusted"] is True
+    assert "p1" in json.loads(storage._PROJECT_LEDGER.read_text(encoding="utf-8"))
+
+
+def test_hand_made_project_copy_that_cannot_be_set_aside_fails_the_delete(client, monkeypatch):
+    assert client.post("/api/projects", json=_project()).json()["ok"]
+    copy = storage._PROJECTS_DIR / "backup.fastled-project.json"
+    copy.write_text(json.dumps(_project()), encoding="utf-8")
+    _lock(monkeypatch, "rename", copy.name)
+
+    reply = client.delete("/api/projects/p1").json()
+
+    assert reply["ok"] is False and copy.name in reply["error"]
+    assert copy.exists()
+
+
+def test_project_locked_against_reading_fails_the_delete(client, monkeypatch):
+    assert client.post("/api/projects", json=_project()).json()["ok"]
+    client.get("/api/projects")
+    path = storage._PROJECTS_DIR / "Rig.fastled-project.json"
+    path.write_text(json.dumps({**_project(), "updatedAt": 2000}), encoding="utf-8")
+    _lock(monkeypatch, "read_bytes", path.name)
+    _lock(monkeypatch, "unlink", path.name)
+    _lock(monkeypatch, "rename", path.name)
+
+    assert client.delete("/api/projects/p1").json()["ok"] is False
+
+
+def test_locked_pattern_file_fails_the_delete(client, monkeypatch):
+    assert client.post("/api/patterns", json={"id": "a", "name": "A", "subgraph": {}}).json()["ok"]
+    _lock(monkeypatch, "unlink", "A.json")
+
+    reply = client.delete("/api/patterns/a")
+
+    assert reply.status_code == 500
+    assert reply.json()["ok"] is False and "A.json" in reply.json()["error"]
+    assert [p["id"] for p in client.get("/api/patterns").json()["patterns"]] == ["a"]
+
+
+def test_pattern_locked_against_reading_fails_the_delete(client, monkeypatch):
+    assert client.post("/api/patterns", json={"id": "a", "name": "A", "subgraph": {}}).json()["ok"]
+    client.get("/api/patterns")
+    _lock(monkeypatch, "read_text", "A.json")
+
+    assert client.delete("/api/patterns/a").json()["ok"] is False

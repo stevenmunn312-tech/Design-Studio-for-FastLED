@@ -78,7 +78,8 @@ const DisplayEditor = lazy(() => import('./components/DisplayEditor/DisplayEdito
 /** Every Music Library track id a project, a recovery snapshot or the open library names. */
 function referencedMusicIds(): Set<string> {
   const ids = new Set<string>()
-  const add = (entries: { id: string }[] | undefined) => { for (const entry of entries ?? []) ids.add(entry.id) }
+  // A hand-edited save can hold anything here; only a real id names a file.
+  const add = (entries: ({ id: string } | null)[] | undefined) => { for (const entry of entries ?? []) if (typeof entry?.id === 'string') ids.add(entry.id) }
   for (const project of useProjectStore.getState().projects) add(project.workspace.musicLibrary)
   for (const snapshot of loadAllSnapshots()) add(snapshot.workspace.musicLibrary)
   add(captureMusicLibrary())

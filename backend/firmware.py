@@ -18,8 +18,9 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Body, File, Form, UploadFile
+from fastapi import APIRouter, Body, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.routing import APIRoute
 
 import streaming
 import tool_versions
@@ -1580,17 +1581,34 @@ def serial_ports(quick: bool = False):
     return {"ok": True, "ports": sorted(by_addr.values(), key=lambda x: x["address"])}
 
 
-# The active serial monitor's open port, so a flash can reclaim it.
+# The open serial monitor handles by port, so a flash can reclaim one.
 #
-# Relying on the client disconnect alone does not work: the monitor is a
-# generator, and Starlette only notices a dropped client when a body write
-# fails, so a quiet board can hold the port indefinitely after the browser has
-# aborted. The frontend already calls stopSerial() before every upload — the
-# abort was never the problem, the release was. Tracking the handle here makes
-# reclaiming it explicit rather than a race against disconnect detection.
+# The monitor's response closes its port when the client goes away
+# (`_PortStreamingResponse`), but an upload that follows the browser's abort
+# must not race that. Tracking the handles here makes reclaiming explicit.
 _monitor_lock = threading.Lock()
-_monitor_serial = None
-_monitor_port: str | None = None
+_monitors: dict = {}
+
+
+class _PortStreamingResponse(StreamingResponse):
+    """A stream whose generator holds a serial port, with an explicit release.
+
+    On a client disconnect Starlette cancels the response but never closes a
+    sync generator, so its `finally` (and the port) waited for garbage
+    collection. `on_close` runs as soon as the response ends, however it ends.
+    Cancellation waits for the running `next()` to return, so the generator is
+    never executing at that point.
+    """
+
+    def __init__(self, content, on_close, **kwargs):
+        super().__init__(content, **kwargs)
+        self._on_close = on_close
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._on_close()
 
 
 # Number of flashes in flight. `board list` opens every serial port to probe
@@ -1621,16 +1639,14 @@ def _flashing():
 
 def _release_monitor(port: str) -> bool:
     """Close the serial monitor if it holds `port`. True if one was closed."""
-    global _monitor_serial, _monitor_port
     with _monitor_lock:
-        if _monitor_serial is None or _monitor_port != port:
+        ser = _monitors.pop(port, None)
+        if ser is None:
             return False
         try:
-            _monitor_serial.close()
+            ser.close()
         except Exception:
             pass
-        _monitor_serial = None
-        _monitor_port = None
         return True
 
 
@@ -1649,6 +1665,20 @@ def serial_monitor(port: str, baud: int = 115200):
     if streaming._stream_active() and streaming._stream_port == port:
         return JSONResponse({"ok": False, "error": "port is in use by a live stream — stop it first"}, status_code=409)
 
+    held: dict = {"ser": None}
+
+    def release():
+        ser = held["ser"]
+        if ser is None:
+            return
+        with _monitor_lock:
+            if _monitors.get(port) is ser:
+                del _monitors[port]
+        try:
+            ser.close()
+        except Exception:
+            pass
+
     def stream():
         try:
             import serial
@@ -1656,7 +1686,6 @@ def serial_monitor(port: str, baud: int = 115200):
             yield b"[error] pyserial is not installed\n"
             return
 
-        global _monitor_serial, _monitor_port
         ser = None
         try:
             # Configure the control lines *before* opening, not after.
@@ -1679,19 +1708,21 @@ def serial_monitor(port: str, baud: int = 115200):
             ser.dtr = False
             ser.rts = False
             ser.open()
+            held["ser"] = ser
             with _monitor_lock:
-                _monitor_serial, _monitor_port = ser, port
+                _monitors[port] = ser
             yield f"[serial] connected to {port} at {baud} baud\n".encode()
             while True:
                 data = ser.read(ser.in_waiting or 1)
-                # Yield even with nothing to send. A generator can only be
-                # closed at a `yield`, so yielding solely when data arrives
-                # means a *quiet* board has no cancellation point: the client
-                # aborts, this loop keeps reading, and the port stays open. The
-                # next upload then fails with "Access is denied" — which is
-                # what a freshly flashed, silent provisioner produced on
-                # 2026-08-16. The empty chunk costs nothing on the wire and
-                # gives the read timeout a chance to release the port.
+                # Yield even with nothing to send. A disconnect can only take
+                # effect between two `next()` calls, so yielding solely when
+                # data arrives means a *quiet* board has no cancellation point:
+                # the client aborts, this loop keeps reading, and the port
+                # stays open. The next upload then fails with "Access is
+                # denied" — which is what a freshly flashed, silent provisioner
+                # produced on 2026-08-16. The empty chunk costs nothing on the
+                # wire and lets the response release the port after at most one
+                # read timeout.
                 # A closed handle means a flash reclaimed the port (see
                 # _release_monitor); end the stream instead of erroring.
                 if not ser.is_open:
@@ -1711,14 +1742,9 @@ def serial_monitor(port: str, baud: int = 115200):
                 return
             yield f"[error] {e}\n".encode(errors="replace")
         finally:
-            with _monitor_lock:
-                if _monitor_serial is ser:
-                    _monitor_serial = None
-                    _monitor_port = None
-            if ser is not None and ser.is_open:
-                ser.close()
+            release()
 
-    return StreamingResponse(stream(), media_type="text/plain; charset=utf-8")
+    return _PortStreamingResponse(stream(), release, media_type="text/plain; charset=utf-8")
 
 
 @router.post("/api/rtc/set")
@@ -2256,7 +2282,25 @@ def compile_binary_download(artifact_id: str):
         artifact, media_type="application/octet-stream", filename=artifact.name)
 
 
-@router.post("/api/upload-show")
+# The largest sketch source the show upload accepts in a form field. Starlette
+# stops a field at 1 MiB, which a player with many patterns passes.
+_MAX_SKETCH_FIELD_BYTES = 16 * 1024 * 1024
+
+
+class _SketchFormRoute(APIRoute):
+    """Parses the multipart body with room for a large sketch field. Starlette
+    keeps the parsed form, so FastAPI's own `request.form()` reads this one."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def handle(request: Request):
+            await request.form(max_part_size=_MAX_SKETCH_FIELD_BYTES)
+            return await handler(request)
+
+        return handle
+
+
 async def upload_show(
     meta: str = Form(...),
     player: str = Form(...),
@@ -2325,6 +2369,8 @@ async def upload_show(
             label, workspace, ino, fqbn, use_port, usb_cdc=usb_cdc,
             flash_mb=flash_mb))
 
+    transferring = {"port_held": False}
+
     def stream():
         if not port:
             yield "[error] a serial port is required to write the SD card\n"
@@ -2365,8 +2411,10 @@ async def upload_show(
             return
         # The transfer owns the port for minutes on a full song, so keep
         # `board list` off it for the whole time — not just during esptool.
+        transferring["port_held"] = True
         with _flashing():
             ok = yield from _serial_send(port, payloads)
+        transferring["port_held"] = False
         if ok == _TRANSFER_CANCELLED:
             return  # said so already; the transfer did not fail
         if not ok:
@@ -2375,4 +2423,15 @@ async def upload_show(
             return
         yield "\nAll done — songs/shows are on the card and the player is flashed.\n"
 
-    return StreamingResponse(stream(), media_type="text/plain")
+    body = stream()
+
+    def release():
+        # A browser that leaves mid-transfer must not leave the port open.
+        if transferring["port_held"]:
+            body.close()
+
+    return _PortStreamingResponse(body, release, media_type="text/plain")
+
+
+router.add_api_route(
+    "/api/upload-show", upload_show, methods=["POST"], route_class_override=_SketchFormRoute)

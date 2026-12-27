@@ -7,6 +7,54 @@ versioning. 1.0.0 is the first stable release: its save format is the
 compatibility baseline, so a later version opens every v1 project, pattern and
 share link, migrating it where a shape has changed.
 
+## [Unreleased]
+
+### Changed
+
+- Checks stops an upload when two Code nodes in one sketch, or in the patterns of
+  one collection, declare the same name in **Global**. The sketch could not
+  compile before; the card now names the clash and the nodes to rename it in.
+- A power supply on one board can feed LED outputs on another. Each board is
+  sized from its share of the supply, a wrong voltage is reported on every board
+  that uses it, and a relay on another board counts as its switch.
+- Pressing Next or Previous while a Sequence is mid-transition cuts to the new
+  pattern in the preview, on the SD player and in the slideshow sketch alike.
+
+### Fixed
+
+- Select all followed by Duplicate or Copy and Paste no longer copies the hidden
+  Board and bench parts, which turned the project into a multi-board one with
+  pin conflicts.
+- Undo brings back a group's or a collection's contents after ungrouping or
+  clearing it and then visiting another group or the screen designer.
+- Grouping nodes that have an unselected node wired between them is refused with
+  a note, instead of making a loop that blacked out the preview.
+- Grouping everything inside a group leaves that group's own input and output
+  ports in place.
+- **Raise the cap** on the low power cap card now raises it.
+- Regenerating a show with a locked section keeps the fades and ramps at the
+  edges of the lock; a locked intro could go black.
+- Editing a show no longer reloads its song and sends playback back to the start.
+- A Music Player Sequence keeps stepping after the next track starts or the
+  track is seeked backwards.
+- Song titles tagged in big-endian UTF-16 read correctly.
+- A project file with a damaged music library entry opens instead of stopping
+  half-way.
+- Code node: an `enum` used only through its values is kept; an unused
+  `unsigned int` or `long int` is removed whole, not left as a stray word; and a
+  `bool` changed through a reference is no longer replaced by a constant.
+- The board now matches the preview for a Field Formula that divides by zero,
+  Network Ripple set to explode, Starfield star positions, and Text scrolling
+  backwards.
+- The Upload tab's Graph row no longer says Ready while Checks lists something
+  that blocks the upload.
+- A show whose player sketch is larger than 1 MiB uploads.
+- An SD video imported again with the same size and new content is written to
+  the card, and the node says whether it wrote the file or found it there.
+- Deleting a project or pattern whose file is in use says so and keeps it,
+  instead of reporting success and bringing it back later.
+- Closing the serial monitor frees the port at once.
+
 ## [1.2.0] - 2026-12-27
 
 Fifty-four more bundled patterns: twenty-one calm scenes, and thirty-three that

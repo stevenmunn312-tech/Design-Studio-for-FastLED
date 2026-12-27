@@ -465,9 +465,9 @@ export const SHAPES_EMITTERS: NodeEmitters = {
         ln(`    float _scr = ${f('scroll', 'scroll', 0)};`)
         const ph = speedPhaseCpp(ln, phaseTag(id), '_scr')
         if (scrollAxis === 'vertical') {
-          ln(`    int _totY = ${textScrollPeriodCpp(`${lineH}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? ((((int)(${ph})) % _totY) + _totY) % _totY : 0, _offX = 0;`)
+          ln(`    int _totY = ${textScrollPeriodCpp(`${lineH}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? ((((int)floorf(${ph})) % _totY) + _totY) % _totY : 0, _offX = 0;`)
         } else {
-          ln(`    int _totX = ${textScrollPeriodCpp('_tn', 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? ((((int)(${ph})) % _totX) + _totX) % _totX : 0, _offY = 0;`)
+          ln(`    int _totX = ${textScrollPeriodCpp('_tn', 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? ((((int)floorf(${ph})) % _totX) + _totX) % _totX : 0, _offY = 0;`)
         }
       } else {
         ln(`    int _offX = 0, _offY = 0;`)
@@ -509,9 +509,9 @@ export const SHAPES_EMITTERS: NodeEmitters = {
       ln(`    float _scr = ${f('scroll', 'scroll', 0)};`)
       const ph = speedPhaseCpp(ln, phaseTag(id), '_scr')
       if (scrollAxis === 'vertical') {
-        ln(`    int _totY = ${textScrollPeriodCpp(`${layout.height}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? ((((int)(${ph})) % _totY) + _totY) % _totY : 0, _offX = 0;`)
+        ln(`    int _totY = ${textScrollPeriodCpp(`${layout.height}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? ((((int)floorf(${ph})) % _totY) + _totY) % _totY : 0, _offX = 0;`)
       } else {
-        ln(`    int _totX = ${textScrollPeriodCpp(`${layout.width}`, 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? ((((int)(${ph})) % _totX) + _totX) % _totX : 0, _offY = 0;`)
+        ln(`    int _totX = ${textScrollPeriodCpp(`${layout.width}`, 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? ((((int)floorf(${ph})) % _totX) + _totX) % _totX : 0, _offY = 0;`)
       }
     } else {
       ln(`    int _offX = 0, _offY = 0;`)

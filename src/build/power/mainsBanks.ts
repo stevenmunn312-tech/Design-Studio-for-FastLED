@@ -13,6 +13,7 @@
 
 import { partById, type PartMainsSwitchSpec, type PartPowerSupplyAcInput } from '../parts/partCatalogue'
 import { powerSupplies, powerSupplyName, powerSupplyPart } from '../../state/peripherals/powerSupply'
+import { sharedSupplyInfo } from './sharedSupply'
 import { relayChannelCountForPart } from '../../state/peripherals/relayModule'
 import {
   powerSwitchChannelInStrip,
@@ -347,7 +348,9 @@ export function planMainsBanks<T extends NodeLike>(nodes: readonly T[]): MainsPl
   // planning them as always on.
   for (const supply of supplies) {
     const ref = supplySwitchRef(supply.data.properties)
-    if (ref !== '' && !byRef.has(ref)) {
+    if (ref !== '' && !byRef.has(ref) && sharedSupplyInfo(supply)?.switchElsewhere) {
+      recommendations.push(`${powerSupplyName(nodes, supply)}'s mains is switched by a part on another board; that board's sheet and checks cover the switch.`)
+    } else if (ref !== '' && !byRef.has(ref)) {
       issues.push({
         id: `mains:${supply.id}:switch-missing`, severity: 'warning', nodeId: supply.id, nodeIds: [supply.id],
         title: `${powerSupplyName(nodes, supply)} names a mains switch that is not on the bench`,

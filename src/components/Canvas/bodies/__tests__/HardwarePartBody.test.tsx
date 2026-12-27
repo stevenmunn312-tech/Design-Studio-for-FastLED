@@ -24,6 +24,30 @@ function setPart(nodeType: string) {
   })
 }
 
+describe('Powered by across boards', () => {
+  const bench = (id: string, nodeType: string, properties: Record<string, unknown> = {}) => ({
+    id, type: 'studioNode', position: { x: 0, y: 0 },
+    data: { label: id, nodeType, category: 'output', properties, inputs: [], outputs: [] },
+  })
+  const load = (...nodes: ReturnType<typeof bench>[]) => useGraphStore.setState({
+    nodes: [bench('board-root', 'Board'), bench('board-2', 'Board'), ...nodes], edges: [], graphData: {},
+    graphs: { root: { id: 'root', name: 'Main', nodeCount: 0 } }, activeGraphId: 'root',
+  } as never)
+  const picker = () => render(<HardwarePartBody nodeId="out" nodeType="MatrixOutput" />)
+    .queryByRole('combobox', { name: 'Powered by' }) as HTMLSelectElement | null
+
+  it('asks for the only supply when it is on another board', () => {
+    load(bench('psu', 'PowerSupply'), bench('out', 'MatrixOutput', { boardId: 'board-2' }))
+    expect(picker()?.value).toBe('')
+  })
+
+  it('shows the board\'s own supply for an output that names none', () => {
+    load(bench('far', 'PowerSupply'), bench('near', 'PowerSupply', { boardId: 'board-2' }),
+      bench('out', 'MatrixOutput', { boardId: 'board-2' }))
+    expect(picker()?.value).toBe('near')
+  })
+})
+
 describe('HardwarePartBody', () => {
   beforeEach(() => { localStorage.clear() })
 

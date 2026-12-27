@@ -156,6 +156,32 @@ def removable_drives():
         return {"ok": False, "error": str(e), "drives": []}
 
 
+_COMPARE_CHUNK_BYTES = 1024 * 1024
+
+
+def _already_on_card(dest: Path, data: bytes) -> bool:
+    """Whether the card already holds this file.
+
+    A song is judged by size alone: it is megabytes and the point of the card
+    path is speed. Everything else is compared by content. A show is
+    fixed-size records and an `.sdv` video's size follows only from its width,
+    height and frame count, so a changed one often keeps its size. The card
+    file is read in chunks and the first difference ends it.
+    """
+    if not dest.exists() or dest.stat().st_size != len(data):
+        return False
+    if dest.parent.name.lower() == "music":
+        return True
+    view = memoryview(data)
+    offset = 0
+    with open(dest, "rb") as card_file:
+        while chunk := card_file.read(_COMPARE_CHUNK_BYTES):
+            if view[offset:offset + len(chunk)] != chunk:
+                return False
+            offset += len(chunk)
+    return offset == len(data)
+
+
 def _sd_destination(drive: str, path: str) -> Path:
     """Resolve one SD path ("/music/song.mp3") under `drive`, or raise.
 
@@ -181,9 +207,10 @@ async def sd_copy(
     """Write the songs and shows straight onto a card in a reader.
 
     `meta` is JSON {"drive", "paths": [...]} where `paths[i]` is the SD
-    destination for `files[i]`. A file already present at the same size is
-    skipped — that is what makes "the music is already on the card, just update
-    the shows" the fast common case rather than a re-copy of every song.
+    destination for `files[i]`. A file already on the card is skipped (see
+    `_already_on_card`) — that is what makes "the music is already on the card,
+    just update the shows" the fast common case rather than a re-copy of every
+    song.
 
     Streams progress as text, like the upload endpoints.
     """
@@ -215,11 +242,7 @@ async def sd_copy(
         try:
             for sd_path, data in payloads:
                 dest = _sd_destination(drive, sd_path)
-                if (dest.exists() and dest.stat().st_size == len(data)
-                        and (dest.parent.name != "shows" or dest.read_bytes() == data)):
-                    # Size alone for a song: it is megabytes and the point of
-                    # this path is speed. A show is a few kilobytes of
-                    # fixed-size records, so an edited one often keeps its size.
+                if _already_on_card(dest, data):
                     yield f"  = {sd_path} (already on the card)\n"
                     skipped += 1
                     continue

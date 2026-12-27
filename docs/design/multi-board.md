@@ -59,6 +59,16 @@ Map Range.
 
 Every other signal node is unanchored and compiled on each board that needs it.
 
+**Shared supplies.** A power supply is a physical thing that can feed LEDs on two boards, so a
+partition follows the explicit reference: besides its own supplies (first, so they stay the
+default) it holds any supply one of its loads names under **Powered by**, and any whose
+**Switched by** channel is on one of its parts. A chosen supply is never swapped for another.
+The other boards' LEDs and strips on it count against its rating: each board's share is in
+proportion to full white, so the caps together stay inside the rating. A supply has no ports or
+firmware, so no sketch changes. These figures are recorded beside the partition's copy of the
+supply (`build/power/sharedSupply.ts`), never saved. The mains bank is planned and checked on the
+switch's board; the supply's own board does not report the switch missing.
+
 **Cross-board errors.** `findCrossBoardIssues` (on the whole root graph) reports a wire no link can
 carry, naming both nodes and both boards ("A wire crosses boards"), and puts it in both boards'
 deploy gates (`findDeployBlockingErrorsForBoard`). A wire a link can carry draws as a **link
@@ -86,7 +96,8 @@ time. The status line is kept per board.
 
 The Build Diagram shows one board at a time, chosen by the active-board selector. Each board's
 supply, fuse and trunk are sized from that board's own outputs, and the plan's sheet says which
-board each page belongs to. Bonded grounds between boards are the user's wiring, noted on the
+board each page belongs to. A shared supply's sheet and its supply sentences count only that
+board's LEDs; Checks and the power cap count every board's. Bonded grounds between boards are the user's wiring, noted on the
 sheet and not modelled. No wire is drawn for a link: each sheet says which boards it links to, and
 that ESP-NOW range drops through metal enclosures.
 

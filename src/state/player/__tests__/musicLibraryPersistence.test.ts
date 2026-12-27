@@ -24,6 +24,15 @@ function entry(id: string): PersistedMusicEntry {
 }
 
 describe('music library restoration barrier', () => {
+  it('leaves out entries that are not tracks', async () => {
+    const restored: PersistedMusicEntry[][] = []
+    registerMusicLibraryPersistence(() => [], (entries) => { restored.push(entries) })
+    const damaged = [null, 7, 'song', [], {}, { id: 'no-name' }, entry('kept')]
+    expect(() => restoreMusicLibrary(damaged as never)).not.toThrow()
+    await waitForMusicLibraryRestore()
+    expect(restored).toEqual([[entry('kept')]])
+  })
+
   it('waits for a newer restore that starts while an older one is pending', async () => {
     const releases = new Map<string, () => void>()
     registerMusicLibraryPersistence(

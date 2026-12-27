@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { createPortal } from 'react-dom'
 import { getGroupRegistry, useBoardPartition, useGraphStore, useRootEdges, useRootNodes } from '../../state/graphStore'
-import { findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidation'
+import { boardFqbnTargets, buildDiagnosticsForBoard, findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidation'
 import { useUiStore } from '../../state/uiStore'
 import BoardSelector from '../Hardware/BoardSelector'
 import { boardOrdinalLabel, useBoardNodes } from '../Hardware/boardSelection'
@@ -32,7 +32,7 @@ import {
 import { fetchDemoTrack } from '../../state/player/demoTrack'
 import { unresolvedPartSummaries } from '../../build/parts/partResolution'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
-import { buildGraphDiagnostics, findMirroredOutputMismatches, findHub75TopologyDiagnosticErrors, findFirmwareRamBudgetIssue } from '../../utils/validateGraph'
+import { findMirroredOutputMismatches, findHub75TopologyDiagnosticErrors, findFirmwareRamBudgetIssue } from '../../utils/validateGraph'
 import { formatElapsed, summarizeCapacity } from '../../utils/capacityFormat'
 import { useElapsedSeconds } from '../../hooks/useElapsedSeconds'
 import { useCodegenGraph } from '../../utils/codegenGraph'
@@ -525,23 +525,28 @@ export default function MatrixOutputDeployPopup({
     refreshPorts,
   ])
 
-  // Warnings only: the error count is the deploy gate's own list above, which
-  // validateGraph and Graph Health agree with exactly (deployGates.test.ts).
-  const graphWarnings = useMemo(
-    () => buildGraphDiagnostics(nodes, edges, {
-      selectedFqbn, target: 'matrix', capabilityNodes: nodes, displayDocuments: customAssets.documents, groups: customAssets.groups,
+  // The Graph row counts what Checks counts. The deploy gate above is what
+  // disables the buttons and can hold less: an LED output with no input is a
+  // Checks error that the buttons cover through `hasBuildOutput` instead.
+  const graphDiagnostics = useMemo(
+    () => buildDiagnosticsForBoard(rootNodes, rootEdges, activeBoardId, {
+      targets: boardFqbnTargets(rootNodes, uploadTargets, activeBoardId, selectedFqbn),
+      defaultFqbn: selectedFqbn, target: 'matrix', capabilityNodes: rootNodes,
+      displayDocuments: customAssets.documents, groups: customAssets.groups,
       supplyPromptDismissed,
-    }).filter((issue) => issue.severity === 'warning').length,
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
-    [nodes, edges, selectedFqbn, customAssets.documents, customAssets.groups, networkCredentials, supplyPromptDismissed, catalogueVersion],
+    [rootNodes, rootEdges, activeBoardId, uploadTargets, selectedFqbn, customAssets.documents, customAssets.groups, networkCredentials, supplyPromptDismissed, catalogueVersion],
   )
+  const graphErrors = graphDiagnostics.filter((issue) => issue.severity === 'error').length || graphBlockers.length
+  const graphWarnings = graphDiagnostics.filter((issue) => issue.severity === 'warning').length
   const layers = useMemo(() => readinessLayers({
     previewLive: graphDrivesOutput(nodes, edges),
-    graphErrors: graphBlockers.length,
+    graphErrors,
     graphWarnings,
     capacity: capacitySummary,
     port,
-  }), [nodes, edges, graphBlockers.length, graphWarnings, capacitySummary, port])
+  }), [nodes, edges, graphErrors, graphWarnings, capacitySummary, port])
 
   const readinessIssues = readiness.filter((row) => row.state !== 'ready').map((row) => `${row.label}: ${row.detail}`)
   const hasReadinessIssues = readinessIssues.length > 0

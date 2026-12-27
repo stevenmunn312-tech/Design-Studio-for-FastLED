@@ -1,4 +1,5 @@
 import { isGroupExcludedNodeType, useGraphStore, type StudioNode } from '../../state/graphStore'
+import { isGroupBoundaryNodeType } from '../../state/graphGroups'
 import { saveGroupToLibrary, usePatternLibrary } from '../../state/patterns/patternLibrary'
 import { useUiStore } from '../../state/uiStore'
 import type { StatusLevel } from '../../types'
@@ -20,6 +21,8 @@ export function splitGroupSelection(nodes: StudioNode[], selectedIds: string[]):
   const leftOut: StudioNode[] = []
   for (const n of nodes) {
     if (!ids.has(n.id)) continue
+    // A group's own ports stay where they are and are not worth a mention.
+    if (isGroupBoundaryNodeType(String(n.data.nodeType))) continue
     if (isGroupExcludedNodeType(String(n.data.nodeType))) leftOut.push(n)
     else grouped.push(n)
   }
@@ -71,6 +74,8 @@ export async function createGroupFromSelection(
     return
   }
   const groupId = createGroup(name, selectedIds, { saveToLibrary, exposePaletteNodeIds })
+  // Refused (the selection would loop): the store has already said why.
+  if (!groupId) return
   let saved = false
   let replaced = false
   if (saveToLibrary) {

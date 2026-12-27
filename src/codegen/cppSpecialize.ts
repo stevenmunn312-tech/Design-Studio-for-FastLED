@@ -657,13 +657,33 @@ function argumentOf(code: string, at: number, length: number): { callee: string 
   return null
 }
 
+/** Whether the mention at `at` may give something else a way to write the
+ * variable: bound to a reference, or a member of a brace-built object that may
+ * hold one. Conservative: a flag wrongly kept costs a few bytes, a flag
+ * wrongly folded does not compile or runs differently. */
+function aliased(code: string, at: number): boolean {
+  let from = at - 1
+  while (from >= 0 && !';{}'.includes(code[from])) from--
+  const statement = code.slice(from + 1, at)
+  // `bool& r = flag`, `auto &&r(flag)`, or either arm of such an initializer.
+  if (/(?:[\w>*]\s*(?<!&)&|\bauto\s*&&)\s*[A-Za-z_]\w*\s*(?:=(?!=)|\(|\{)/.test(statement)) return true
+  // `return flag;` hands out a reference when the sketch returns any.
+  if (/\breturn\s*\(*\s*$/.test(statement) && /\bbool\s*&\s*[A-Za-z_]\w*\s*\(/.test(code)) return true
+  // `Toggle t = {flag};` may fill a reference member.
+  return /(?:^|[^\w\s])\s*(?:struct\s+)?(?!(?:bool|int|else|do|return)\b)[A-Za-z_]\w*\s+[A-Za-z_]\w*\s*=?\s*\{[^{}()]*$/
+    .test(code.slice(Math.max(0, at - 120), at))
+}
+
 /** Whether the mention of a variable at `at` may change it: a store, an
- * increment, its address taken, or passed where a reference may bind it. */
+ * increment, its address taken, a reference bound to it, or passed where a
+ * reference may bind it. */
 function changes(code: string, at: number, name: string, lists: Map<string, string[]>): boolean {
   const after = code.slice(at + name.length, at + name.length + 4)
   if (/^\s*(?:(?:[-+*/%&|^]|<<|>>)?=(?!=)|\+\+|--)/.test(after)
     || /(?:\+\+|--)\s*$/.test(code.slice(Math.max(0, at - 3), at))
-    || /(?:^|[^&\w)\]\s])\s*&\s*$/.test(code.slice(Math.max(0, at - 4), at))) return true
+    // Address-of, not bit-and: after an operator, a `return` or a pointer cast.
+    || /(?:^|[^&\w)\]\s]|\breturn|\*\s*\))\s*&\s*\(*\s*$/.test(code.slice(Math.max(0, at - 16), at))
+    || aliased(code, at)) return true
   const slot = argumentOf(code, at, name.length)
   if (!slot || (slot.callee && PURE_CALL.test(slot.callee))) return false
   const parameter = slot.callee ? lists.get(slot.callee)?.[slot.index] : undefined

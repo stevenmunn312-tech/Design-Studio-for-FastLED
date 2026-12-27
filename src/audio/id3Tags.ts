@@ -34,7 +34,10 @@ function decodeText(payload: Uint8Array): string {
   if (payload.length === 0) return ''
   const encoding = payload[0]
   const body = payload.subarray(1)
-  const label = encoding === 1 ? 'utf-16' : encoding === 2 ? 'utf-16be' : encoding === 3 ? 'utf-8' : 'latin1'
+  // Encoding 1 states its byte order in a BOM, which the decoder for that order
+  // then strips; without one it reads as little-endian.
+  const bigEndianBom = body[0] === 0xfe && body[1] === 0xff
+  const label = encoding === 1 ? (bigEndianBom ? 'utf-16be' : 'utf-16le') : encoding === 2 ? 'utf-16be' : encoding === 3 ? 'utf-8' : 'latin1'
   // A v2.4 frame may hold several values split by NUL; the first is the one a
   // single-line panel row can show.
   return new TextDecoder(label).decode(body).split('\u0000')[0].trim()

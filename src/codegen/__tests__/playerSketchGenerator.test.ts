@@ -538,6 +538,18 @@ describe('playerSketchGenerator', () => {
       repeatDelayMs: 400, repeatIntervalMs: 120,
     }
 
+    it('cuts on a Sequence step that lands mid-transition instead of holding it back', () => {
+      const sketch = generatePlayerSketch({}, renderers, {
+        genericPlayer: true, patternOrder: 'Sequence', controls,
+        sequence: [
+          { index: 0, hold: 4, transition: 'crossfade', transitionSec: 1 },
+          { index: 1, hold: 4, transition: 'wipe', transitionSec: 1 },
+        ],
+      })
+      expect(sketch).toContain('if (seqDelta != 0) {')
+      expect(sketch).toMatch(/takeSeq\(false\);\s+if \(seqTransitioning\) transDurMs = 0\.0f;/)
+    })
+
     it.each([false, true])('walks sequentially with physical controls %s', (hasControls) => {
       const sketch = generatePlayerSketch({}, renderers, {
         genericPlayer: true, patternOrder: 'Sequential',

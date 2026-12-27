@@ -827,7 +827,7 @@ function Sidebar() {
       tone: 'danger',
     })
     if (!ok) return
-    await Promise.all(editableSelectedPatterns.map((pattern) => deletePattern(pattern.id)))
+    const deletes = editableSelectedPatterns.map((pattern) => deletePattern(pattern.id))
     setSelectedPatternIds((current) => {
       const next = new Set(current)
       editableSelectedPatterns.forEach((pattern) => next.delete(pattern.id))
@@ -835,6 +835,9 @@ function Sidebar() {
     })
     setPatternContextMenu(null)
     setStatus(`Deleted ${editableSelectedPatterns.length} pattern${editableSelectedPatterns.length === 1 ? '' : 's'}`, 'success')
+    // Awaited after that message, so a file the helper could not remove is
+    // reported over it rather than under it.
+    await Promise.all(deletes)
   }
   const visibleSectionIds = useMemo(() => [
     ...(favouriteDefs.length > 0 ? ['favourites'] : []),

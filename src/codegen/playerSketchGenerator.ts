@@ -1404,7 +1404,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
       : '      if (posMs < seqPrevPos) { seqAt = posMs; seqBeats = 0; }',
     '      seqPrevPos = posMs;',
     '      const bool seqTransitioning = transDurMs > 0.0f && posMs >= transStart && (float)(posMs - transStart) < transDurMs;',
-    '      if (!seqTransitioning && seqDelta != 0) {',
+    '      if (seqDelta != 0) {',
     '        int nextStep = (int)seqStep + seqDelta;',
     '        seqDelta = 0;',
     '        while (nextStep < 0) nextStep += SEQ_COUNT;',
@@ -1412,6 +1412,8 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     '        seqAt = posMs;',
     '        seqBeats = 0;',
     '        takeSeq(false);',
+    // A step landing mid-transition cuts, rather than waiting its turn.
+    ...(sequenceTransitions ? ['        if (seqTransitioning) transDurMs = 0.0f;'] : []),
     '      } else if (!seqTransitioning && (' + (patternTiming.beatTransitions
       ? 'beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&seqHoldMs[seqStep])'
       : 'posMs - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])') + ')) {',

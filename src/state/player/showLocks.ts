@@ -49,20 +49,46 @@ export function sectionLockAt(sections: readonly SongSection[], t: number): Show
   return { startMs: section.startMs, endMs: section.endMs }
 }
 
-const CHANNELS = ['SET_PATTERN', 'SET_PALETTE', 'SET_SPEED', 'SET_ENERGY', 'SET_BRIGHTNESS'] as const
+const RAMPED_CHANNELS = [
+  ['SET_SPEED', 'speed'],
+  ['SET_ENERGY', 'energy'],
+  ['SET_BRIGHTNESS', 'brightness'],
+] as const
 
-function restate(show: ShowFile, t: number): ShowEvent[] {
-  const state = showStateAt(show, Math.max(0, t))
-  const pattern: ShowEvent = state.patternIndex >= 0
-    ? { t, cmd: 'SET_PATTERN', params: { index: state.patternIndex } }
-    : { t, cmd: 'SET_PATTERN', params: { name: state.pattern } }
-  return [
-    pattern,
-    { t, cmd: 'SET_PALETTE', params: { name: state.palette } },
-    { t, cmd: 'SET_SPEED', params: { value: state.speed } },
-    { t, cmd: 'SET_ENERGY', params: { value: state.energy } },
-    { t, cmd: 'SET_BRIGHTNESS', params: { value: state.brightness } },
-  ]
+/** What `events` leave in force at `t`, before anything that happens at `t`. */
+function stateEntering(show: ShowFile, events: readonly ShowEvent[], t: number) {
+  return showStateAt({ ...show, events: events.filter((event) => event.t < t) }, t)
+}
+
+/**
+ * The events that hand `source`'s channels over at `t`. A real event at `t` is
+ * never replaced: sampling a ramp at its start gives the old value, so a
+ * restatement would undo it. A real ramp does start from whatever the other
+ * side left behind, so where that differs from `source`, its starting value is
+ * restated just before it.
+ */
+function restate(source: ShowFile, merged: readonly ShowEvent[], t: number): ShowEvent[] {
+  const state = showStateAt(source, t)
+  const real = merged.filter((event) => event.t === t)
+  const restated: ShowEvent[] = []
+  if (!real.some((event) => event.cmd === 'SET_PATTERN')) {
+    restated.push(state.patternIndex >= 0
+      ? { t, cmd: 'SET_PATTERN', params: { index: state.patternIndex } }
+      : { t, cmd: 'SET_PATTERN', params: { name: state.pattern } })
+  }
+  if (!real.some((event) => event.cmd === 'SET_PALETTE')) {
+    restated.push({ t, cmd: 'SET_PALETTE', params: { name: state.palette } })
+  }
+  for (const [cmd, channel] of RAMPED_CHANNELS) {
+    const first = real.find((event) => event.cmd === cmd)
+    if (!first) {
+      restated.push({ t, cmd, params: { value: state[channel] } })
+    } else if (Number(first.params.rampMs ?? 0) > 0) {
+      const from = stateEntering(source, source.events, t)[channel]
+      if (stateEntering(source, merged, t)[channel] !== from) restated.push({ t, cmd, params: { value: from } })
+    }
+  }
+  return restated
 }
 
 /**
@@ -75,22 +101,22 @@ export function regenerateKeepingLocks(locked: ShowFile, fresh: ShowFile, locks:
   const spans = normalizeLocks(locks, Math.max(locked.durationMs, fresh.durationMs))
   if (spans.length === 0) return fresh
   const inside = (t: number) => spans.some((lock) => lockContains(lock, t))
-  const events: ShowEvent[] = [
+  let events = sortShowEvents([
     ...locked.events.filter((event) => inside(event.t)),
     ...fresh.events.filter((event) => !inside(event.t)),
-  ]
-  for (const lock of spans) {
-    events.push(...restate(locked, lock.startMs))
-    if (lock.endMs < fresh.durationMs) events.push(...restate(fresh, lock.endMs))
+  ])
+  // The sort is stable, so a restatement listed first lands ahead of a real
+  // ramp on the same instant.
+  const handOver = (source: ShowFile, t: number) => {
+    events = sortShowEvents([...restate(source, events, t), ...events])
   }
-  const kept = sortShowEvents(events).filter((event, index, list) => {
-    if (!(CHANNELS as readonly string[]).includes(event.cmd)) return true
-    const newer = list.findIndex((other, otherIndex) => otherIndex > index && other.t === event.t && other.cmd === event.cmd)
-    return newer < 0
-  })
+  for (const lock of spans) {
+    handOver(locked, lock.startMs)
+    if (lock.endMs < fresh.durationMs) handOver(fresh, lock.endMs)
+  }
   return {
     ...fresh,
-    events: kept,
+    events,
     ...(locked.sections ? { sections: locked.sections } : {}),
     locks: spans,
   }

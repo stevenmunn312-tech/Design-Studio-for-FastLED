@@ -2,9 +2,21 @@ import { withoutUnreadAudioDetectors } from './audio/audioDetectorPruneCpp'
 import { cppCode, cppUnits, pruneCpp, recordBodies, withAttachedComments, withoutBlankRuns } from './cppReachability'
 import { foldConstants, PURE_CALL, withoutEmptyIfs } from './cppSpecialize'
 
+const STATIC = /\bstatic\b/
 const CONTROL_WORD = /^(?:if|for|while|switch|return|sizeof)$/
 const LOCAL_TYPE = '(?:float|bool|int|uint(?:8|16|32)_t|int(?:8|16|32)_t|CRGB|CHSV|const char\\s*\\*)'
-const DECLARATION = new RegExp(`(?<![\\w.>])((?:(?:static|volatile|constexpr|const)\\s+)*${LOCAL_TYPE}\\s+)([A-Za-z_]\\w*\\s*=[^;{}]+);`, 'g')
+// Every word that can stand in front of a declared name is part of the match,
+// so a removal takes the whole declaration and never strands an `unsigned`.
+const SPECIFIER = '(?:static|volatile|constexpr|const|inline|register|unsigned|signed|long|short)'
+const DECLARATION = new RegExp(`(?<![\\w.>])((?:${SPECIFIER}\\s+)*(?:${LOCAL_TYPE}|unsigned|signed|long|short)\\s+)([A-Za-z_]\\w*\\s*=[^;{}]+);`, 'g')
+
+// A match that does not start its statement follows a word the pattern does
+// not know (a user's attribute macro). Cutting from there would strand it, so
+// that declaration is left alone.
+function startsStatement(code: string, at: number): boolean {
+  const before = code.slice(code.lastIndexOf('\n', at - 1) + 1, at).trimEnd()
+  return before === '' || /(?:[;{}()]|(?<!:):|\b(?:else|do))$/.test(before)
+}
 
 interface Declarator { name: string; text: string; init: string }
 
@@ -88,7 +100,7 @@ export function withoutUnreadLocals(source: string): string {
       else mentions.set(name[0], [name.index!])
     }
     const counts = new Map([...mentions].map(([name, at]) => [name, at.length]))
-    const declarations = [...code.matchAll(DECLARATION)]
+    const declarations = [...code.matchAll(DECLARATION)].filter((match) => startsStatement(code, match.index!))
     // Split once per pass: the passes below all read the same lists, and
     // edits run back to front, so an earlier list's offsets stay valid.
     const lists = new Map(declarations.map((match) => {
@@ -134,7 +146,7 @@ export function withoutUnreadLocals(source: string): string {
       const declarators = lists.get(match.index!)
       for (const d of declarators ?? []) {
         const dropped = unreadAt(d, match.index!)
-          && (isPure(d.init) || (declarators!.length === 1 && !match[1].startsWith('static')))
+          && (isPure(d.init) || (declarators!.length === 1 && !STATIC.test(match[1])))
         if (!dropped) continue
         const end = blockEnds.get(match.index!) ?? code.length
         for (const v of voids) {
@@ -163,7 +175,7 @@ export function withoutUnreadLocals(source: string): string {
       if (kept.length === 0) replacement = ''
       else if (kept.length < declarators.length) replacement = `${source.slice(match.index!, listStart)}${kept.map((d) => d.text).join(', ')};`
       // A lone unread declaration with effects keeps only its effects.
-      else if (declarators.length === 1 && unread(declarators[0]) && !match[1].startsWith('static')) replacement = `(void)(${declarators[0].init});`
+      else if (declarators.length === 1 && unread(declarators[0]) && !STATIC.test(match[1])) replacement = `(void)(${declarators[0].init});`
       else continue
       let start = match.index!
       let end = start + match[0].length

@@ -3,6 +3,12 @@ import { NODE_LIBRARY, isSinkDefinition } from '../state/nodeLibrary'
 import { withoutTransientNodes } from '../state/debug/debugNode'
 import { withWiredWebRemoteStarts } from '../state/peripherals/webRemoteWiredStart'
 import { isHardwareNodeType, ROOT_BOARD_NODE_ID } from './hardware'
+import { powerSupplies, powerSupplyRating, supplyForLoad } from '../state/peripherals/powerSupply'
+import { benchPwmStrips } from '../state/peripherals/pwmLedLoad'
+import { parseChannelRef } from '../state/peripherals/contactor'
+import { ledLoads } from './power/powerCap'
+import { supplySwitchRef } from './power/mainsBanks'
+import { setSharedSupplyInfo, sharedSupplyInfo } from './power/sharedSupply'
 import { boardLinkSettings } from '../state/peripherals/boardLinkKey'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { networkUsedIn } from '../codegen/peripherals/networkCpp'
@@ -156,6 +162,8 @@ interface Membership {
   issues: CrossBoardIssue[]
   wires: Map<string, BoardLinkWire>
   partitions: Map<string, BoardPartition>
+  /** Built on first use: see `supplyViews`. */
+  supplies?: Map<string, StudioNode[]>
 }
 
 const slotKey = (nodeId: string, handle: string) => `${nodeId}\u0000${handle}`
@@ -563,6 +571,72 @@ function membershipOf(nodes: readonly StudioNode[], edges: readonly StudioEdge[]
   return cachedMembership
 }
 
+/**
+ * Board id → the supplies in that board's power view. A supply is a physical
+ * thing that can feed LEDs on two boards, so besides its own (first, in root
+ * order, which keeps them the default) a board holds any supply that one of
+ * its loads names in `poweredBy`, and any that one of its relays or contactors
+ * switches (`switchedBy`). Supplies have no ports or firmware, so this adds
+ * nothing to a sketch.
+ */
+function supplyViews(state: Membership): Map<string, StudioNode[]> {
+  if (state.supplies) return state.supplies
+  const all = powerSupplies(state.nodes)
+  const views = new Map<string, StudioNode[]>()
+  for (const [boardId, members] of state.byBoard) {
+    const own = all.filter((supply) => members.has(supply.id))
+    const parts = state.nodes.filter((node) => members.has(node.id))
+    const named = new Set<unknown>([
+      ...ledLoads(parts).map((load) => load.node.data.properties.poweredBy),
+      ...benchPwmStrips([...parts.filter((node) => !all.includes(node)), ...all]).map((strip) => strip.supply?.id),
+    ])
+    const borrowed = all.filter((supply) => {
+      if (members.has(supply.id)) return false
+      const switchId = parseChannelRef(supplySwitchRef(supply.data.properties))?.nodeId
+      return named.has(supply.id) || (!!switchId && members.has(switchId))
+    })
+    views.set(boardId, [...own, ...borrowed])
+  }
+  state.supplies = views
+  return views
+}
+
+/**
+ * A fresh copy of each supply in board `id`'s view, with what the other boards
+ * put on it recorded against the copy (build/power/sharedSupply.ts).
+ */
+function supplyCopies(state: Membership, id: string): Map<string, StudioNode> {
+  const views = supplyViews(state)
+  const copies = new Map((views.get(id) ?? []).map((supply) => [supply.id, { ...supply }]))
+  if (copies.size === 0) return copies
+  const info = new Map([...copies.keys()].map((supplyId) => [
+    supplyId, { otherLedMw: 0, otherStripMa: 0, switchElsewhere: false },
+  ]))
+  for (const [boardId, members] of state.byBoard) {
+    if (boardId === id) continue
+    const view = views.get(boardId) ?? []
+    const parts = state.nodes.filter((node) => members.has(node.id) && node.data.nodeType !== 'PowerSupply')
+    for (const load of ledLoads(parts)) {
+      const supply = supplyForLoad(view, load.node.data.properties)
+      const entry = supply && info.get(supply.id)
+      if (entry && powerSupplyRating(supply.data.properties).voltage === load.volts) entry.otherLedMw += load.fullWhiteMw
+    }
+    for (const { load, supply } of benchPwmStrips([...parts, ...view])) {
+      const entry = supply && info.get(supply.id)
+      if (entry && powerSupplyRating(supply.data.properties).voltage === load.volts) entry.otherStripMa += load.amps * 1000
+    }
+  }
+  const members = state.byBoard.get(id)!
+  const present = new Set(state.nodes.map((node) => node.id))
+  for (const [supplyId, copy] of copies) {
+    const entry = info.get(supplyId)!
+    const switchId = parseChannelRef(supplySwitchRef(copy.data.properties))?.nodeId
+    entry.switchElsewhere = !!switchId && present.has(switchId) && !members.has(switchId)
+    setSharedSupplyInfo(copy, entry)
+  }
+  return copies
+}
+
 /** A synthetic link node: never on the canvas, never saved. */
 function linkNode(type: string, id: string, slot: BoardLinkSlot, label: string): StudioNode {
   const port = { id: BOARD_LINK_PORT_ID, label: 'Value', dataType: slot.dataType }
@@ -624,9 +698,15 @@ export function boardPartition(
   // every board (boardSyncIdentity). A project without one stays without.
   const linkId = id === primaryId ? null
     : boardLinkSettings(boards[0]?.data.properties as Record<string, unknown> | undefined).linkId
-  const partNodes = state.nodes.filter((node) => members.has(node.id)).map((node) => linkId && node.id === id
-    ? { ...node, data: { ...node.data, properties: { ...node.data.properties, linkId } } }
-    : node)
+  // With one board there is nothing to share; a supply object carrying figures
+  // from a board since removed is replaced so they do not linger.
+  const copies = boards.length > 1 ? supplyCopies(state, id) : new Map<string, StudioNode>()
+  const partNodes = state.nodes.filter((node) => members.has(node.id)).map((node) => {
+    if (linkId && node.id === id) return { ...node, data: { ...node.data, properties: { ...node.data.properties, linkId } } }
+    if (boards.length === 1 && sharedSupplyInfo(node)) return { ...node }
+    return copies.get(node.id) ?? node
+  })
+  for (const [supplyId, copy] of copies) if (!members.has(supplyId)) partNodes.push(copy)
   const partEdges: StudioEdge[] = []
   for (const edge of edges) {
     const slot = linked.get(edge.id)

@@ -66,6 +66,26 @@ const assigns = (head: string) => {
 }
 const identifiers = (text: string) => [...new Set(text.match(/\b[A-Za-z_]\w*\b/g) ?? [])]
 
+/** The values an enum declaration introduces, from its masked text. */
+export function enumeratorNames(text: string): string[] {
+  const open = text.indexOf('{')
+  if (open < 0) return []
+  const names: string[] = []
+  let depth = 0
+  let from = open + 1
+  for (let i = from; i < text.length && depth >= 0; i++) {
+    if ('([{'.includes(text[i])) depth++
+    else if (')]}'.includes(text[i])) depth--
+    if (depth < 0 || (depth === 0 && text[i] === ',')) {
+      // A conditional line inside the list is not part of the next name.
+      const name = text.slice(from, i).replace(/^[ \t]*#.*$/gm, '').match(/^\s*([A-Za-z_]\w*)/)?.[1]
+      if (name) names.push(name)
+      from = i + 1
+    }
+  }
+  return names
+}
+
 // Generation passes split the same text more than once; keep the last few.
 const recentUnits = new Map<string, CppUnit[]>()
 
@@ -98,6 +118,9 @@ function splitUnits(source: string): CppUnit[] {
       names = [macro[1]]; kind = 'macro'; root = libraryMacro.test(macro[1])
     } else if (!directive && type) {
       names = [type[1]]; kind = 'type'; root = false
+      // A plain enum's values are file-scope names of their own: code that
+      // reads `IDLE` needs the enum although it never says its type.
+      if (/^enum\s+(?!class\b)/.test(text)) names.push(...enumeratorNames(text))
       // A type with an inline instance must keep both names together.
       const instance = text.match(/}\s*(\w+)\s*(?:\[[^\]]*\])?\s*;$/)
       if (instance) names.push(instance[1])

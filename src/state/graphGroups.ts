@@ -4,7 +4,7 @@
  * Split from graphStore.ts, which still exports the public names.
  */
 import { isHardwareNodeType } from '../build/hardware'
-import { type GraphContent, type GraphMeta, type GraphState, ROOT_GRAPH_ID, type StudioNode } from './graphStoreTypes'
+import { type GraphContent, type GraphMeta, type GraphState, ROOT_GRAPH_ID, type StudioEdge, type StudioNode } from './graphStoreTypes'
 
 // Scene-level sources that are not bench parts but still stay in the parent
 // graph when a selection is encapsulated: each is one resource the whole scene
@@ -120,6 +120,28 @@ export function releaseGraphs(
     }
   }
   return { graphData, graphs }
+}
+
+/** The ports of a group, as nodes inside it. Each belongs to its one group, so
+ *  no canvas gesture copies it or seals it inside another group. */
+export function isGroupBoundaryNodeType(nodeType: string): boolean {
+  return nodeType === 'GroupInput' || nodeType === 'GroupOutput'
+}
+
+/** Whether a wire leaves the selected nodes and comes back to them through
+ *  nodes outside. Grouping those would make the Group and the nodes between
+ *  feed each other, and nothing in that loop could be drawn. */
+export function selectionWouldLoop(edges: StudioEdge[], selected: ReadonlySet<string>): boolean {
+  const queue = edges.filter((e) => selected.has(e.source) && !selected.has(e.target)).map((e) => e.target)
+  const seen = new Set<string>()
+  while (queue.length) {
+    const id = queue.pop()!
+    if (selected.has(id)) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    for (const edge of edges) if (edge.source === id) queue.push(edge.target)
+  }
+  return false
 }
 
 /** Show roles a GroupInput's `paramId` can name; any other id is an ordinary

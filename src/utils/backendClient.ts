@@ -691,8 +691,9 @@ export async function listRemovableDrives(): Promise<RemovableDrive[]> {
 
 /**
  * Write the songs and shows straight onto a card in a reader, streaming
- * progress to `onLog`. Files already present at the same size are skipped by
- * the helper, so re-uploading a show does not re-copy the music.
+ * progress to `onLog`. The helper skips a file already on the card (a song of
+ * the same size, anything else with the same content), so re-uploading a show
+ * does not re-copy the music.
  */
 export async function copyToSdCard(
   opts: { drive: string; files: ShowUploadFile[] },
@@ -748,11 +749,13 @@ export async function savePatternToDisk(pattern: SavedPattern): Promise<boolean>
   }
 }
 
-/** Delete a pattern's file by id. Returns false when the helper is absent. */
-export async function deletePatternFromDisk(id: string): Promise<boolean> {
+/** Delete a pattern's file by id. Returns false when the helper is absent, and
+ *  when it could not remove the file: then `onRefused` gets its reason. */
+export async function deletePatternFromDisk(id: string, onRefused?: (reason: string) => void): Promise<boolean> {
   try {
     const res = await helperFetch(`/api/patterns/${encodeURIComponent(id)}`, { method: 'DELETE' })
     const data = await res.json()
+    if (!data.ok && typeof data.error === 'string') onRefused?.(data.error)
     return !!data.ok
   } catch {
     return false
@@ -811,11 +814,13 @@ export async function saveProjectToDisk(
   }
 }
 
-/** Delete a project's file by id. Returns false when the helper is absent. */
-export async function deleteProjectFromDisk(id: string): Promise<boolean> {
+/** Delete a project's file by id. Returns false when the helper is absent, and
+ *  when it could not remove the file: then `onRefused` gets its reason. */
+export async function deleteProjectFromDisk(id: string, onRefused?: (reason: string) => void): Promise<boolean> {
   try {
     const res = await helperFetch(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' })
     const data = await res.json()
+    if (!data.ok && typeof data.error === 'string') onRefused?.(data.error)
     return !!data.ok
   } catch {
     return false

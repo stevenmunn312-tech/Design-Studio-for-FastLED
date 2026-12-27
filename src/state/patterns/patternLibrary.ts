@@ -464,7 +464,7 @@ export const usePatternLibrary = create<LibraryState>((set, get) => ({
     // Replay deletions first and filter the already-fetched snapshot regardless
     // of request success, so a slow/offline retry never resurrects the row.
     for (const id of deleteIds) {
-      if (await deletePatternFromDisk(id)) clearPendingDelete(id)
+      if (await deletePatternFromDisk(id, reportDeleteRefused)) clearPendingDelete(id)
     }
     let nextDisk = readable.filter((pattern) => !deleteIds.has(pattern.id))
 
@@ -659,10 +659,16 @@ function queuePatternUpsert(pattern: SavedPattern) {
   })
 }
 
+/** The helper answered but left the file where it is. The delete stays
+ *  journalled, so the next folder read retries it. */
+function reportDeleteRefused(reason: string) {
+  useUiStore.getState().setStatus(`${reason} Studio also retries the next time it reads the folder.`, 'error')
+}
+
 function queuePatternDelete(id: string): Promise<boolean> {
   if (!DISK_SYNC) return Promise.resolve(true)
   markPendingDelete(id)
-  return deletePatternFromDisk(id).then((deleted) => {
+  return deletePatternFromDisk(id, reportDeleteRefused).then((deleted) => {
     if (deleted) clearPendingDelete(id)
     return deleted
   })

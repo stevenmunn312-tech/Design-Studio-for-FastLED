@@ -66,7 +66,9 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`      float fieldIn=${fin ? `${fin}[_y*WIDTH+_x]` : '0.0f'}; (void)fieldIn;`)
     if (persists) ln(`      float prev=${of}[_y*WIDTH+_x];`)
     ln(`      float _v=${formula};`)
-    ln(`      ${of}[_y*WIDTH+_x]=constrain(_v,0.0f,1.0f);}}`)
+    // NaN and the infinities are 0, as in the preview: constrain() would pass
+    // NaN through (and `prev` would keep it) and take +inf to 1.
+    ln(`      ${of}[_y*WIDTH+_x]=isfinite(_v)?constrain(_v,0.0f,1.0f):0.0f;}}`)
   },
   // The Noise node's own blocks (generative/noiseFieldCpp.ts), written to the
   // field buffer with no palette.

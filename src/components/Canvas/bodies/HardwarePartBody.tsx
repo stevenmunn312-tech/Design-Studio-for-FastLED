@@ -1,4 +1,5 @@
-import { rootGraphNodes, useGraphStore, useNodeProperties } from '../../../state/graphStore'
+import { boardPartitionOf, rootGraphNodes, useGraphStore, useNodeProperties } from '../../../state/graphStore'
+import { boardIdOf, boardNodesIn, primaryBoardId } from '../../../build/boardPartition'
 import { useShallow } from 'zustand/react/shallow'
 import { useUiStore } from '../../../state/uiStore'
 import { outputSizeLabel } from '../../../state/output/ledOutputForm'
@@ -71,15 +72,25 @@ import {
 interface Props { nodeId: string; nodeType?: string }
 
 /**
- * Which supply feeds an LED load. Shown only with more than one supply on the
- * bench: with one there is nothing to choose, and the plan uses it.
+ * Which supply feeds an LED load. Shown with more than one supply on the bench,
+ * or when the only one is on another board and so has to be chosen: otherwise
+ * there is nothing to choose, and the plan uses it. It shows what the load's
+ * board partition resolves, so it never names a supply the plan does not use.
  */
 function PoweredByField({ nodeId, properties }: { nodeId: string; properties: Record<string, unknown> }) {
   const updateNodeProperty = useGraphStore((s) => s.updateNodeProperty)
   // The store's own node objects, so the shallow compare holds between renders.
   const supplies = useGraphStore(useShallow((s) => powerSupplies(rootGraphNodes(s))))
-  if (supplies.length < 2) return null
-  const chosen = supplyForLoad(supplies, properties)?.id ?? ''
+  const inView = useGraphStore(useShallow((s) => {
+    const nodes = rootGraphNodes(s)
+    const boards = new Set(boardNodesIn(nodes).map((board) => board.id))
+    const load = nodes.find((node) => node.id === nodeId)
+    const boardId = load ? boardIdOf(load, primaryBoardId(nodes), boards) : primaryBoardId(nodes)
+    return powerSupplies(boardPartitionOf(s, boardId).nodes).map((supply) => supply.id)
+  }))
+  const chosen = supplyForLoad(supplies.filter((supply) => inView.includes(supply.id))
+    .sort((a, b) => inView.indexOf(a.id) - inView.indexOf(b.id)), properties)?.id ?? ''
+  if (supplies.length === 0 || (supplies.length < 2 && chosen !== '')) return null
   return (
     <label className={styles.row} title="The supply this output's power wires go to. Each supply is planned as its own zone.">
       <span className={styles.key}>Powered by</span>
@@ -88,6 +99,7 @@ function PoweredByField({ nodeId, properties }: { nodeId: string; properties: Re
         value={chosen}
         onChange={(event) => updateNodeProperty(nodeId, 'poweredBy', event.target.value)}
       >
+        {chosen === '' && <option value="">Not chosen</option>}
         {supplies.map((supply) => (
           <option key={supply.id} value={supply.id}>
             {powerSupplyName(supplies, supply)} · {powerSupplyRatingLabel(powerSupplyRating(supply.data.properties as Record<string, unknown>))}

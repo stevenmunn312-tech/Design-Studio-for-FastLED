@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import PerformanceGeneratorBody from '../PerformanceGeneratorBody'
 import { useMusicStore, type MusicEntry } from '../../../../state/player/musicStore'
 import { waitForMusicLibraryRestore } from '../../../../state/player/musicLibraryPersistence'
@@ -125,4 +125,17 @@ describe('PerformanceGeneratorBody', () => {
     usePerformanceBakeStore.getState().clearBake('perf')
   })
 
+  // A new source URL makes the audio element reload and lose its place.
+  it('keeps the loaded song when an edit changes only the show', async () => {
+    let made = 0
+    URL.createObjectURL = () => `blob:song-${++made}`
+    const { container } = render(<PerformanceGeneratorBody nodeId="perf" />)
+    await screen.findByRole('button', { name: /song\.mp3/ })
+    const before = container.querySelector('audio')!.getAttribute('src')
+    act(() => useMusicStore.getState().updateShow('track-1', {
+      ...show, events: [...show.events, { t: 1000, cmd: 'SET_PALETTE', params: { name: 'fire' } }],
+    }))
+    expect(useMusicStore.getState().entries[0].show!.events).toHaveLength(2)
+    expect(container.querySelector('audio')!.getAttribute('src')).toBe(before)
+  })
 })

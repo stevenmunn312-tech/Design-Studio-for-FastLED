@@ -1160,8 +1160,10 @@ function evalPatternShow(
     st.start = t
     st.hold = firstPatternHold(rnd)
     st.lastBeat = beat
+    // A sequence times its step from its own start, which is now in the future.
+    st.sequence = { ...st.sequence, start: t, beats: 0 }
   }
-  const cur = st.base.index
+  let cur = st.base.index
   // The 60 Hz frames this pass covers, so a time-based follower moves as far
   // at any preview rate as the sketch does at its own (none after a seek back).
   const passFrames = Math.max(0, t - (st.lastTime ?? t)) * 60
@@ -1186,9 +1188,12 @@ function evalPatternShow(
     }
   }
 
-  if (sequencing && st.phase === 'hold') {
+  // A sequence waits out a transition, but Next and Previous do not.
+  const midTransition = st.phase === 'trans'
+  if (sequencing && (!midTransition || Math.trunc(o.stepDelta ?? 0) !== 0)) {
     const advanced = advanceSequence(
-      o.sequence ?? [], st.sequence, entries, cur, t, beatEdge, o.countBeats === true, o.stepDelta ?? 0, rnd,
+      o.sequence ?? [], st.sequence, entries, midTransition ? st.next.index : cur,
+      t, beatEdge, o.countBeats === true, o.stepDelta ?? 0, rnd,
     )
     st.sequence = advanced.cursor
     if (advanced.entered) st.roleFrom = { ...st.roles }
@@ -1206,7 +1211,17 @@ function evalPatternShow(
       take('brightness', step.brightness)
       for (const [name, value] of Object.entries(step.params ?? {})) take(name, value)
     }
-    if (advanced.entered && advanced.cursor.patternIndex !== cur) {
+    if (advanced.entered && midTransition) {
+      // Cut, as any step landing mid-transition does.
+      const target = advanced.cursor.patternIndex
+      // Either side of the transition is already running and keeps its state.
+      if (target !== cur && target !== st.next.index) beginEntry(target)
+      st.base = { index: target, id: ids[target] }
+      updatePatternSelection(st.sel, { ids, setActive: target })
+      st.phase = 'hold'
+      st.start = t
+      cur = target
+    } else if (advanced.entered && advanced.cursor.patternIndex !== cur) {
       const target = advanced.cursor.patternIndex
       st.next = { index: target, id: ids[target] }
       // The cursor names where the LEDs are heading from the moment they set off.

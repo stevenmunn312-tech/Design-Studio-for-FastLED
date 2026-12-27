@@ -376,11 +376,17 @@ function adoptOwnSaves(disk: SavedProject[]) {
   }))
 }
 
+/** The helper answered but left the file where it is. The delete stays
+ *  journalled, so the next folder read retries it. */
+function reportDeleteRefused(reason: string) {
+  useUiStore.getState().setStatus(`${reason} Studio also retries the next time it reads the folder.`, 'error')
+}
+
 /** Delete a project's file, journalling it until the helper acknowledges. */
 function queueProjectDelete(id: string) {
   if (!DISK_SYNC) return
   markPendingDelete(id)
-  void deleteProjectFromDisk(id).then((deleted) => {
+  void deleteProjectFromDisk(id, reportDeleteRefused).then((deleted) => {
     if (deleted) clearPendingDelete(id)
   })
 }
@@ -1361,7 +1367,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     // request never resurrects a project the user removed.
     const deleteIds = loadSyncJournal().pendingDeletes
     for (const id of deleteIds) {
-      if (await deleteProjectFromDisk(id)) clearPendingDelete(id)
+      if (await deleteProjectFromDisk(id, reportDeleteRefused)) clearPendingDelete(id)
     }
     let nextDisk = disk.filter((project) => !deleteIds.includes(project.id))
 

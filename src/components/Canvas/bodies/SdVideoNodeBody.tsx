@@ -7,7 +7,7 @@ import {
 } from '../../../state/evaluator/sdVideo'
 import { deleteSdVideo, getSdVideoBytes, loadSdVideo, onSdVideoChange, saveSdVideo } from '../../../state/sdVideoStore'
 import { decodeVideoToClip } from '../../../utils/sdVideoImport'
-import { copyToSdCard, listRemovableDrives, type RemovableDrive } from '../../../utils/backendClient'
+import { copyToSdCard, helperErrorText, listRemovableDrives, type RemovableDrive } from '../../../utils/backendClient'
 import styles from './ImageNodeBody.module.css'
 import { dropZoneButtonProps } from './dropZoneKeys'
 
@@ -83,11 +83,21 @@ export default function SdVideoNodeBody({ nodeId }: { nodeId: string }) {
         { drive, files: [{ path: sdvPath(clip.name), data: new Blob([bytes as BlobPart]) }] },
         (chunk) => { log += chunk },
       )
-      const failed = /\[error\]/.test(log)
-      setStatus(failed ? log.trim().split('\n').pop() ?? 'Could not write the card' : `Wrote ${sdvPath(clip.name)} to ${drive}`,
-        failed ? 'error' : 'success')
-    } catch {
-      setStatus('The build tools are not running, so the card could not be written', 'error')
+      // The helper's closing line counts what it wrote and what it left alone.
+      const summary = /Card written \D+(\d+) file\(s\) copied/.exec(log)
+      if (!summary) {
+        setStatus(/\[error\].*/.exec(log)?.[0] ?? 'Could not write the card', 'error')
+      } else {
+        setStatus(Number(summary[1]) > 0
+          ? `Wrote ${sdvPath(clip.name)} to ${drive}`
+          : `${sdvPath(clip.name)} is already on ${drive}, so nothing was written`, 'success')
+      }
+    } catch (error) {
+      // `fetch` rejects with a TypeError only when nothing answers; a refusal
+      // (the card was taken out) carries the helper's own reason.
+      setStatus(error instanceof TypeError
+        ? 'The build tools are not running, so the card could not be written'
+        : `The card could not be written: ${helperErrorText(error)}`, 'error')
     } finally {
       setBusy(null)
     }

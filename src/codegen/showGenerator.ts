@@ -1706,7 +1706,8 @@ export function generateShowSketch(
     const seqHoldDue = countBeats
       ? 'beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&seqHoldMs[seqStep])'
       : 'now - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])'
-    L.push(`  bool seqDue = ${locked(`!transitioning && (seqDelta != 0 || ${seqHoldDue})`)};`)
+    // Next and Previous do not wait out a transition; a hold coming due does.
+    L.push(`  bool seqDue = ${locked(`(seqDelta != 0 || (!transitioning && ${seqHoldDue}))`)};`)
     if (countBeats) L.push('  if (!seqDue && !transitioning && beatEdge) seqBeats++;')
     L.push('  if (seqDue) {')
     L.push('    if (seqDelta != 0) {')
@@ -1720,7 +1721,9 @@ export function generateShowSketch(
     L.push('    uint8_t sectionBit = pgm_read_byte(&seqSection[seqStep]);')
     L.push(`    ${choose('nxt')}`)
     if (transitions) {
-      L.push('    if (nxt != cur) {')
+      // Only a step gets here mid-transition, and it cuts, as the preview does.
+      L.push('    if (transitioning) { cur = nxt; transitioning = false; phaseStart = now; }')
+      L.push('    else if (nxt != cur) {')
       L.push('      transType = pgm_read_byte(&seqTrans[seqStep]);')
       L.push('      transitioning = true; phaseStart = now;')
       L.push('    } else cur = nxt;')

@@ -433,17 +433,46 @@ def _is_kept_file(path: Path, keep: Path | None) -> bool:
         return False
 
 
-def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> None:
+# The id each pattern file held when last listed, to know whose file it is when
+# a lock later stops it being read.
+_pattern_ids: dict[Path, object] = {}
+
+
+def _remove_files_for_id(pattern_id: str, keep: Path | None = None) -> list[Path]:
     """Delete any existing file(s) holding this pattern id, so a save that
-    renames (and thus changes the derived filename) doesn't leave a stale copy."""
+    renames (and thus changes the derived filename) doesn't leave a stale copy.
+    Returns the files of this pattern that could not be removed."""
+    failed: list[Path] = []
     for f in _iter_pattern_files():
         if _is_kept_file(f, keep):
             continue
         try:
-            if json.loads(f.read_text(encoding="utf-8")).get("id") == pattern_id:
-                f.unlink(missing_ok=True)
+            owner = json.loads(f.read_text(encoding="utf-8")).get("id")
+        except FileNotFoundError:
+            continue
+        except OSError:
+            if _pattern_ids.get(f) == pattern_id:
+                failed.append(f)
+            continue
         except Exception:
             continue
+        if owner != pattern_id:
+            continue
+        try:
+            f.unlink(missing_ok=True)
+        except OSError:
+            failed.append(f)
+    return failed
+
+
+def _delete_failed(files: list[Path]) -> JSONResponse:
+    names = ", ".join(f"“{f.name}”" for f in files)
+    return JSONResponse(
+        {"ok": False,
+         "error": f"{names} could not be deleted: the file is in use or protected. "
+                  "Close whatever is using it, then try again."},
+        status_code=500,
+    )
 
 
 def _project_file_named_by_helper(path: Path, project_id: str) -> bool:
@@ -476,12 +505,16 @@ def _remove_renamed_project_file(project_id: str, keep: Path) -> None:
         _project_index.pop(f, None)
 
 
-def _remove_project_files_for_id(project_id: str) -> None:
+def _remove_project_files_for_id(project_id: str) -> list[Path]:
     """Take a deleted project out of the folder. A copy made by hand is set
     aside as `.bak` rather than deleted: listed, it would bring the project
-    back, and this helper did not name it."""
-    for f, header in _project_headers():
-        if header.project_id != project_id:
+    back, and this helper did not name it. Returns the files of this project
+    that are still there."""
+    failed: list[Path] = []
+    for f in _iter_project_files():
+        # A file locked against reading keeps the entry from before the lock.
+        header = _project_header(f) or _project_index.get(f)
+        if header is None or header.project_id != project_id:
             continue
         try:
             if _project_file_named_by_helper(f, project_id):
@@ -494,8 +527,10 @@ def _remove_project_files_for_id(project_id: str) -> None:
                     number += 1
                 f.rename(backup)
         except OSError:
+            failed.append(f)
             continue
         _project_index.pop(f, None)
+    return failed
 
 
 def _unique_path(base: str, pattern_id: str) -> Path:
@@ -816,6 +851,7 @@ def list_patterns():
                     # NaN or Infinity would fail the whole reply, not this file.
                     unreadable.append(_unreadable_entry(f, data.get("id")))
                     continue
+                _pattern_ids[f] = data.get("id")
                 out.append(data)
         out.sort(key=lambda p: _timestamp(p.get("createdAt")), reverse=True)
         return {"ok": True, "dir": str(_PATTERNS_DIR), "patterns": out, "unreadable": unreadable}
@@ -854,8 +890,12 @@ def save_pattern(pattern: dict = Body(...)):
 def delete_pattern(pattern_id: str):
     """Delete the file(s) holding this pattern id."""
     with _pattern_file_lock:
-        _remove_files_for_id(pattern_id)
-    return {"ok": True}
+        try:
+            _json_files(_patterns_dir())
+        except OSError as error:
+            return _folder_unreadable(error)
+        failed = _remove_files_for_id(pattern_id)
+    return _delete_failed(failed) if failed else {"ok": True}
 
 
 def _focus_windows_explorer(folder_name: str) -> bool:
@@ -1177,6 +1217,13 @@ def save_project_dialog(project: dict = Body(...)):
 def delete_project(project_id: str):
     """Delete the file(s) holding this project id."""
     with _project_file_lock:
-        _remove_project_files_for_id(project_id)
+        try:
+            _json_files(_projects_dir())
+        except OSError as error:
+            return _folder_unreadable(error)
+        failed = _remove_project_files_for_id(project_id)
+        if failed:
+            # The ledger entry stays with the file, so it stays trusted.
+            return _delete_failed(failed)
         _record_project_written(project_id, None)
     return {"ok": True}
