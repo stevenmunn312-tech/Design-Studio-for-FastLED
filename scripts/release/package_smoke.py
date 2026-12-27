@@ -520,7 +520,8 @@ class Smoke:
         self.package.close(self.page)
         wait_for("The app closing", 60, lambda: not self.package.launchers())
         self.page = None
-        wait_for(f"Build tools ending (left: {self.package.leftovers()})", 30, lambda: not self.package.leftovers())
+        # fbuild's daemon ends itself about 30 seconds after its last work.
+        wait_for(f"Build tools ending (left: {self.package.leftovers()})", 60, lambda: not self.package.leftovers())
         return "nothing left running"
 
     def offline(self) -> str:
