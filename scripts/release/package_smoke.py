@@ -53,6 +53,8 @@ WINDOWS_ENV = {
 }
 DEAD_PROXY = {name: "http://127.0.0.1:9" for name in
               ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")}
+# fbuild talks to its own daemon over localhost, which offline does not cut.
+DEAD_PROXY |= {"NO_PROXY": "localhost,127.0.0.1", "no_proxy": "localhost,127.0.0.1"}
 
 local_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -337,7 +339,10 @@ class Smoke:
         self.package.start()
         status = wait_for("The app's local server", 60, lambda: call("/api/desktop/status", timeout=2))
         check(status.get("version") == self.version, f"the app says it is version {status.get('version')}")
+        self.launch_attach("The app window")
+        return time.monotonic() - started
 
+    def launch_attach(self, what: str) -> None:
         def attach() -> Page | None:
             try:
                 browser = self.playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{DEBUG_PORT}", timeout=5000)
@@ -346,16 +351,16 @@ class Smoke:
             pages = [page for context in browser.contexts for page in context.pages if page.url.startswith(APP_URL)]
             return pages[0] if pages else None
 
-        self.page = wait_for("The app window", 60, attach, 0.5)
+        self.page = wait_for(what, 60, attach, 0.5)
         self.page.get_by_role("tab", name="Graph", exact=True).wait_for(state="attached", timeout=60_000)
-        return time.monotonic() - started
 
     def first_launch(self) -> str:
         seconds = self.launch()
         # Only the app's own window is given the DevTools port on Windows. The
         # other platforms' fallback could be the same browser, so ask the app.
         if sys.platform != "win32":
-            check((call("/api/desktop/focus", post=True) or {}).get("focused"), "the app opened in a browser, not its window")
+            wait_for("The app saying it has a window of its own", 20,
+                     lambda: (call("/api/desktop/focus", post=True) or {}).get("focused"))
         tools = self.dev_tools_seen()
         check(not tools, f"the app can see developer tools: {', '.join(tools)}")
         health = call("/api/health", timeout=60) or {}
@@ -491,6 +496,20 @@ class Smoke:
         self.set_speed("0.3")
         return f"{self.build(BUILD_MINUTES)}; {how}"
 
+    def impatient_launch(self) -> str:
+        """Open the app again while it is still opening, a few times over."""
+        rounds = 6
+        for number in range(1, rounds + 1):
+            self.package.start()
+            wait_for("The app's local server", 60, lambda: call("/api/desktop/status", timeout=2), 0.05)
+            self.package.start()
+            self.launch_attach(f"round {number}: the window")
+            time.sleep(5)
+            check(call("/api/desktop/status", timeout=20), f"round {number}: the app stopped answering")
+            wait_for(f"Round {number}: one copy running", 30, lambda: len(self.package.launchers()) == 1)
+            self.close()
+        return f"opened twice in a row {rounds} times; one working window each time"
+
     def run(self) -> bool:
         if (self.step("Unpack", self.package.prepare) and self.step("First launch", self.first_launch)
                 and self.step("First project", self.first_project)):
@@ -499,6 +518,7 @@ class Smoke:
             self.step("Second launch", self.second_launch)
             self.step("Recovery", self.recovery)
             if self.step("Close", self.close):
+                self.step("Opened twice at once", self.impatient_launch)
                 self.step("Offline build", self.offline)
                 self.step("Close after offline build", self.close)
         return all(result == "Pass" for _, result, _, _ in self.rows)
