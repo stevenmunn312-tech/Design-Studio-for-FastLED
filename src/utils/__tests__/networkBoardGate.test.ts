@@ -54,6 +54,8 @@ function ntpGraph() {
   const edges = [
     edge('fill', 'frame', 'fade', 'frame'),
     edge('rtc', 'secondsOfDay', 'fade', 'brightness'),
+    // Read, or the sketch carries no sync state at all.
+    edge('rtc', 'synced', 'out', 'enabled'),
     edge('fade', 'frame', 'out', 'frame'),
   ]
   return { nodes, edges, user: 'rtc' }

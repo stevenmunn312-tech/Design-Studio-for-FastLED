@@ -48,9 +48,9 @@ describe('buildShowPlayer', () => {
     for (const sketch of [uploaded, measured]) {
       expect(sketch.includes('const bool beatNow = _audioBeat;')).toBe(true)
       expect(sketch.includes('posMs - rotatedAtMs >= rotateMs && beatEdge')).toBe(true)
-      expect(sketch.includes('const float minHold = fl::max(1.0f, constrain(3.0000f')).toBe(true)
-      expect(sketch.includes('const float maxHold = fl::max(minHold, constrain(7.0000f')).toBe(true)
-      expect(sketch.includes('constrain(0.5000f, 0.0f, 86400.0f) * 1000.0f')).toBe(true)
+      expect(sketch.includes('const float minHold = fl::max(1.0f, 3.0000f);')).toBe(true)
+      expect(sketch.includes('const float maxHold = fl::max(minHold, 7.0000f);')).toBe(true)
+      expect(sketch.includes('0.5000f * 1000.0f')).toBe(true)
       expect(sketch.includes('rotateMs = transitionMs + pickHoldMs();')).toBe(true)
       expect(sketch).toContain(order === 'Sequential'
         ? '(uint8_t)((rotateIndex + 1) % 3)'
