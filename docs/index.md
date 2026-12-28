@@ -171,7 +171,7 @@ Compile checks:
 - [Sensors and inputs](reports/compile/sensors-and-inputs.md)
 - [Actuators and power](reports/compile/actuators-and-power.md)
 - [Boards and links](reports/compile/boards-and-links.md): controller and
-  custom boards, board links, Ethernet, IR
+  custom boards, board links, Ethernet, IR, PlatformIO export
 - [Displays](reports/compile/displays.md)
 - [Patterns and shows](reports/compile/patterns-and-shows.md)
 - [v1 targeted pass](reports/compile/v1-targeted-pass.md)

@@ -23,6 +23,15 @@ share link, migrating it where a shape has changed.
   unencrypted, and the light has no colour control.
 - The Stereo VU Meter's **Enabled** and **Brightness** can be wired, so a Toggle
   switches the rails and a knob dims them, in the preview and on the board.
+- **Export PlatformIO** (experimental), on the Upload tab beside Export .ino,
+  downloads the design as a PlatformIO project for the selected board:
+  `platformio.ini`, the sketch, and each library pinned to the release the
+  sketch was generated against. The platform is pinned too, so a project
+  builds the same way later. Unzip it and run `pio run`. It needs no build
+  tools here. ESP32 boards use the Arduino core this app builds with, which
+  needs PlatformIO Core 6.2.0 or newer. Ten boards have no PlatformIO project,
+  the Raspberry Pi Pico family among them; there the button says why and
+  Export .ino still works.
 
 ### Changed
 

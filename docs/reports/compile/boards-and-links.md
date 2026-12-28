@@ -1,6 +1,6 @@
 # Compile checks: boards and links
 
-Compile-only evidence for controller boards, custom boards, ESP-NOW board links, wired Ethernet and IR remote receivers. Bench results for board links are in [network and performance bench](../bench/network-and-performance-bench.md). Support status is in the [support matrix](../../release/beta-support-matrix.md). Fixture generators live in `scripts/compile-fixtures/`; `artifacts/` and `backend/sketches/` are gitignored, so the tables here are the durable result. Run compiles one at a time.
+Compile-only evidence for controller boards, custom boards, ESP-NOW board links, wired Ethernet, IR remote receivers and exported PlatformIO projects. Bench results for board links are in [network and performance bench](../bench/network-and-performance-bench.md). Support status is in the [support matrix](../../release/beta-support-matrix.md). Fixture generators live in `scripts/compile-fixtures/`; `artifacts/` and `backend/sketches/` are gitignored, so the tables here are the durable result. Run compiles one at a time.
 
 ## Board-link compile checks
 
@@ -642,3 +642,192 @@ validation since 8 October 2026, so nothing is owed for them. On the evidence
 above, `mbed` and `mbed_rp2040` would meet the same FastLED drivers as the Mbed
 Nano boards, and FastLED 3.10.5 has no platform for the VEGA ARIES boards that
 are IRremote's only `riscv` target.
+
+## PlatformIO export build checks
+
+Each project is what the Export PlatformIO button downloads for a sketch that
+another gate already generates. The generator calls `platformioProject`, the
+function behind the button, and writes each project as a folder and as the
+button's ZIP. `pio run` then builds the folder as a user would. Nothing is
+flashed. The [build helper patterns](../../development/patterns/build-helper.md)
+record how a project differs from the helper's own build and why.
+
+Three projects carry what a plain sketch does not. The other ten are the family
+sketch, one WS2812B LED output on pin 5. Together the thirteen put one board on
+each of the nine PlatformIO platforms and ten Arduino core packages the export
+uses, because what a core needs from PlatformIO shows only in a build of it.
+
+| Project | Sketch (generator) | Board | What it covers |
+| --- | --- | --- | --- |
+| `s3-show-screen-platformio` | `show.ino` (`control-graph`) | ESP32-S3, 16 MB flash, octal PSRAM, native USB serial | both PSRAM keys, LVGL with its `lv_conf.h`, a show's pattern header |
+| `classic-player-platformio` | `esp32-player.ino` (`custom-board`) | ESP32 | ESP32-audioI2S and LVGL, `huge_app.csv` |
+| `feather-m4-mic-platformio` | `mic.ino` (`samd51`) | Adafruit Feather M4 | Adafruit Zero I2S after Zero DMA, `lib_ignore` on SAMD51 |
+| `esp32-c3-scanner-platformio` | `pattern.ino` (`families`) | ESP32-C3 | the pinned ESP32 platform on a RISC-V chip |
+| `d1-mini-scanner-platformio` | `pattern.ino` | LOLIN D1 Mini | `espressif8266` |
+| `uno-scanner-platformio` | `pattern.ino` | Arduino Uno | `atmelavr` |
+| `nano-every-scanner-platformio` | `pattern.ino` | Arduino Nano Every | `atmelmegaavr` |
+| `teensy-41-scanner-platformio` | `pattern.ino` | Teensy 4.1 | `teensy` |
+| `feather-m0-scanner-platformio` | `pattern.ino` | Adafruit Feather M0 | `atmelsam`, Adafruit SAMD core, `lib_ignore` on SAMD21 |
+| `nano-33-iot-scanner-platformio` | `pattern.ino` | Arduino Nano 33 IoT | `atmelsam`, Arduino SAMD core |
+| `feather-nrf52-scanner-platformio` | `pattern.ino` | Adafruit Feather nRF52840 | `nordicnrf52`, a core that keeps `Serial` in a library |
+| `black-pill-scanner-platformio` | `pattern.ino` | STM32F411CE Black Pill | `ststm32` held at 19.7.1 |
+| `uno-r4-wifi-scanner-platformio` | `pattern.ino` | Arduino UNO R4 WiFi | `renesas-ra`, `lib_ignore` |
+
+### Reproduce
+
+```powershell
+npm run gen:compile-fixtures -- control-graph
+npm run gen:compile-fixtures -- custom-board
+npm run gen:compile-fixtures -- families
+npm run gen:compile-fixtures -- samd51
+npm run gen:compile-fixtures -- platformio-export
+pio run -d artifacts/platformio-export/s3-show-screen-platformio
+```
+
+Run the last line once for each folder under `artifacts/platformio-export`.
+The export generator clears and rewrites every project's `src` and `include`,
+so do not run it while one of them is building. `artifacts/` is gitignored, so
+this page is the durable result.
+
+### Results, 29 December 2026
+
+Toolchain: PlatformIO Core on Windows 11 with long paths off, in a data folder
+of its own. The Core is pioarduino 6.2.2, the build the ESP32 platform installs
+over stock 6.2.0 on its first run. Every project was generated once more after
+the last change to the export and built in one pass. `pio run` ended with exit
+code 0 for all thirteen. Every project takes FastLED 3.10.10 from its tag
+archive.
+
+| Project | Source | Platform | Core package | Compiler | Result | Flash | RAM |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| s3-show-screen | `67118ed5` | `espressif32` 55.3.312 | `framework-arduinoespressif32` 3.3.12 | xtensa GCC 14.2.0 | pass | 680,471 / 6,553,600 (10%) | 48,540 / 327,680 (15%) |
+| classic-player | `c567ceb5` | `espressif32` 55.3.312 | `framework-arduinoespressif32` 3.3.12 | xtensa GCC 14.2.0 | pass | 1,210,159 / 3,145,728 (38%) | 58,968 / 327,680 (18%) |
+| feather-m4-mic | `869d9b84` | `atmelsam` 9.1.0 | `framework-arduino-samd-adafruit` 1.7.18 | ARM GCC 9.3.1 | pass | 97,376 / 524,288 (19%) | 6,500 / 196,608 (3%) |
+| esp32-c3-scanner | `87456a1e` | `espressif32` 55.3.312 | `framework-arduinoespressif32` 3.3.12 | RISC-V GCC 14.2.0 | pass | 490,856 / 3,145,728 (16%) | 25,692 / 327,680 (8%) |
+| d1-mini-scanner | `87456a1e` | `espressif8266` 4.2.1 | `framework-arduinoespressif8266` 3.1.2 | xtensa GCC 10.3.0 | pass | 306,603 / 1,044,464 (29%) | 29,732 / 81,920 (36%) |
+| uno-scanner | `87456a1e` | `atmelavr` 5.3.0 | `framework-arduino-avr` 5.4.0 | AVR GCC 7.3.0 | pass | 8,178 / 32,256 (25%) | 371 / 2,048 (18%) |
+| nano-every-scanner | `87456a1e` | `atmelmegaavr` 1.10.0 | `framework-arduino-megaavr` 1.8.8 | AVR GCC 7.3.0 | pass | 8,616 / 48,640 (18%) | 354 / 6,144 (6%) |
+| teensy-41-scanner | `87456a1e` | `teensy` 6.1.0 | `framework-arduinoteensy` 1.62 | ARM GCC 15.2.1 | pass | 74,748 (code, data and headers) | 16,992 (RAM1 variables) |
+| feather-m0-scanner | `87456a1e` | `atmelsam` 9.1.0 | `framework-arduino-samd-adafruit` 1.7.18 | ARM GCC 9.3.1 | pass | 54,064 / 262,144 (21%) | 4,676 / 32,768 (14%) |
+| nano-33-iot-scanner | `87456a1e` | `atmelsam` 9.1.0 | `framework-arduino-samd` 1.8.14 | ARM GCC 7.2.1 | pass | 54,492 / 262,144 (21%) | 4,648 / 32,768 (14%) |
+| feather-nrf52-scanner | `87456a1e` | `nordicnrf52` 11.1.0 | `framework-arduinoadafruitnrf52` 1.7.0 | ARM GCC 7.2.1 | pass | 88,152 / 815,104 (11%) | 19,176 / 248,832 (8%) |
+| black-pill-scanner | `87456a1e` | `ststm32` 19.7.1 | `framework-arduinoststm32` 2.12.0 | ARM GCC 12.3.1 | pass | 36,748 / 524,288 (7%) | 2,224 / 131,072 (2%) |
+| uno-r4-wifi-scanner | `87456a1e` | `renesas-ra` 1.9.0 | `framework-arduinorenesas-uno` 1.6.0 | ARM GCC 7.2.1 | pass | 53,076 / 262,144 (20%) | 3,488 / 32,768 (11%) |
+
+Source is the first eight characters of the sketch's SHA-256. Core package and
+compiler are the versions PlatformIO prints for the packages it installed.
+PlatformIO reports a Teensy build through `teensy_size`, which gives no limits.
+
+What the numbers show:
+
+- The S3 project's flash limit is the 6.25 MiB application slot of
+  `default_16MB.csv` and the classic player's is the 3 MiB slot of
+  `huge_app.csv`, so the module and partition lines of each `.ini` took effect.
+- Three projects were then built from nothing on stock PlatformIO Core 6.2.0
+  from PyPI: Uno, Feather M4 and Black Pill. Each passed at the size above, so
+  the pinned platform, the library archives and `lib_ignore` do not depend on
+  pioarduino's build of the Core.
+- The S3 show seeds its clock from the compiler's `__DATE__` and `__TIME__`,
+  and the compiler folds that into the code, so its flash size moves by a few
+  bytes with the time of the build. The same project measured 680,455 bytes on
+  28 December, and again on the 29th with `SOURCE_DATE_EPOCH` set to that
+  time. The exported files hold no date.
+- All 52 board ids the export can write were checked against the board files
+  of the installed platform releases. Each exists and lists the Arduino
+  framework.
+
+### What the builds changed
+
+Five builds failed or built the wrong thing before the export was corrected,
+and two more checks changed what a project holds. Each is now a rule in
+`src/codegen/platformio/` with a test.
+
+- **Octal PSRAM built as quad.** The first ESP32-S3 project wrote the PSRAM bus
+  as `board_build.memory_type = dio_opi`, the key the helper writes for fbuild.
+  It built and linked without a warning against the SDK's `esp32s3/dio_qspi`
+  folder, the build for quad PSRAM. The core's PlatformIO script
+  (`pioarduino-build.py`) takes that folder from
+  `board_build.arduino.memory_type` alone. A project now writes both keys, and
+  all 661 compile lines and the link line of the rebuilt project name
+  `esp32s3/dio_opi`.
+- **Adafruit SAMD stopped on its own TinyUSB library.** PlatformIO's dependency
+  finder follows an `#include` whatever `#if` surrounds it. The core's SPI and
+  Wire sources and Adafruit Zero DMA name `Adafruit_TinyUSB.h` inside
+  `#ifdef USE_TINYUSB`, so PlatformIO built the bundled library, which ends in
+  `#error TinyUSB is not selected` on a build that uses the core's own USB
+  stack. With that library ignored, the SAMD51 build stopped again in the
+  core's `I2S` library, which is written for SAMD21 registers and which
+  FastLED names for other boards. Projects on this core now carry `lib_ignore`
+  for both (`Adafruit TinyUSB Library`, `I2S`). The plain LED sketch on the
+  Feather M0 stops on the same `#error` when the line is taken out.
+- **Renesas stopped on its I2S library** (`r_i2s_api.h: No such file or
+  directory`), for the same reason. FastLED's own PlatformIO board table
+  (`ci/boards.py`) ignores it too. Projects on this core carry
+  `lib_ignore = I2S`.
+- **STM32 did not compile on the newest platform.** `ststm32` 20.1.0 ships
+  STM32 core 3.1.0, which declares a global `enableTimerClock(TIM_TypeDef*)`.
+  FastLED 3.10.10 has `fl::stm32::enableTimerClock` with the same parameter, and
+  its own call became ambiguous. `ststm32` 19.7.1 ships core 2.12.0, the core
+  this repository's Arduino CLI family build last ran on, and builds. Every
+  platform is now named at the release its project built with, so a later
+  platform release cannot break a project that was exported earlier.
+- **The nRF52 serial source file was not needed.** The helper adds
+  `fls_core_serial.cpp` so Arduino CLI links the library the Adafruit nRF52
+  core keeps `Serial` in. The same project built without it is the same size
+  and holds `Serial` and the TinyUSB start-up symbols: PlatformIO reaches that
+  library through FastLED and the core's SPI library. The export no longer
+  writes the file.
+- **Zero DMA is listed before Zero I2S.** Zero I2S names Zero DMA in `depends`.
+  Read from PlatformIO's installer: a dependency that is not installed yet is
+  fetched from the registry at its newest release, and one already installed is
+  left alone. With the order the export writes, the build installs exactly the
+  three pinned archives.
+
+Seen and left alone:
+
+- PlatformIO prints `ESP32-audioI2S @ 2.0.0`. That is the stale version in the
+  library's own manifest; the archive is tag 3.0.12.
+- PlatformIO prints the stock module of `esp32-s3-devkitc-1` (8 MB, no PSRAM)
+  at the top of a build whose `.ini` sets another. The project's README says so.
+- The pinned ESP32 platform refuses PlatformIO Core 6.1.19. With Core 6.2.0 its
+  first build installs pioarduino's build of PlatformIO Core, 6.2.2, and its
+  Python tools into the `penv` folder of PlatformIO's data folder. The first
+  run here ended once with `Failed to install Python dependencies (exit code:
+  2)`; the same command run again built. The cause was not found.
+- On Teensy and nRF52 PlatformIO also builds bundled libraries no sketch line
+  uses (SdFat, OctoWS2811, SoftwareSerial and others). They compile, so they
+  cost build time only.
+
+### fbuild 2.5.61, 29 December 2026
+
+The export is a PlatformIO project and the app promises nothing for another
+tool. fbuild reads the same `platformio.ini`, so two projects were given to
+the helper's fbuild as exported, in copies outside the helper's own project
+folder (`fbuild build -e <environment> -v`).
+
+| Project | Result | Flash | RAM |
+| --- | --- | --- | --- |
+| uno-scanner | pass | 8,178 / 32,256 (25%) | 371 / 2,048 (18%) |
+| s3-show-screen | pass | 555,947 / 6,553,600 (8%) | 38,252 / 327,680 (12%) |
+
+- fbuild read `platform = atmelavr@5.3.0` and resolved the toolchain and core
+  packages PlatformIO installed. The Uno build is the same size as
+  PlatformIO's.
+- All 61 compile commands of the S3 build and its link map name
+  `esp32s3/dio_opi`, and none names `dio_qspi`: a project with both PSRAM keys
+  gets octal PSRAM in fbuild too. fbuild built FastLED 3.10.10 and LVGL 9.5.0
+  from the `lib_deps` archives, passed `-Iinclude` to the sketch and used the
+  16 MB partition table.
+
+### Not covered
+
+- 39 of the 52 boards have no build. Each shares a platform release and a core
+  package with a board that has one. A chip can still differ, as SAMD21 and
+  SAMD51 did. The chips with no build are ESP32-S2, ESP32-C6, ESP32-H2, the
+  Teensy 3 and LC chips, STM32F103, STM32F429, STM32F439, ATmega32U4 and
+  ATmega2560.
+- ESP32-A2DP with arduino-audio-tools, ESP32-HUB75-MatrixPanel-DMA,
+  Arduino-IRremote and the three Pololu VL53 libraries were not compiled by
+  PlatformIO. Their tag archives answered HTTP 200 on 29 December and none
+  declares a dependency, so PlatformIO fetches nothing unpinned for them.
+- Every build ran on Windows.

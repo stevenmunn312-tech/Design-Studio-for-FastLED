@@ -23,6 +23,8 @@ import { resolveUsbCdcOnBoot } from './serialRouting'
 import { BOARD_GPIO_BY_FQBN, type BoardGpio } from '../../build/boards/boardGpio'
 import { useDeviceTelemetryStore } from './deviceTelemetryStore'
 import { telemetryNodeLabels } from './deviceTelemetry'
+import { platformioExportBlocker, platformioProject } from '../../codegen/platformio/platformioProject'
+import { zipStore } from '../../utils/zipStore'
 
 export type { BoardGpio, PinNote } from '../../build/boards/boardGpio'
 
@@ -616,6 +618,10 @@ export interface UploadState {
   /** Answer the open prompt: a drive path to continue, or null to cancel. */
   resolveSdPrompt: (drive: string | null) => void
   exportIno: (code: string, filename?: string) => void
+  /** Download `code` as a PlatformIO project for the selected board: one ZIP
+   *  holding `platformio.ini`, the pinned libraries and the sketch. Needs no
+   *  helper, like `exportIno`. */
+  exportPlatformio: (code: string, fqbnOpt?: string) => void
   /** Compile `code` and download the firmware image it produces. The
    *  compile streams into the output console, same as an upload. */
   exportBinary: (code: string, fqbnOpt?: string) => Promise<void>
@@ -1261,6 +1267,38 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     const a = document.createElement('a')
     a.href = url
     a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  },
+
+  exportPlatformio: (code, fqbnOpt) => {
+    const { selectedFqbn, selectedPort, ports } = get()
+    const board = boardByFqbn(selectedFqbn)
+    // The facts a build of this board is given beside its FQBN: see runUpload.
+    const rootNodes = rootGraphNodes(useGraphStore.getState())
+    const selectedSerialPort = ports.find((port) => port.address === selectedPort)
+    const project = platformioProject({
+      code,
+      fqbn: fqbnOpt ? `${selectedFqbn}:${fqbnOpt}` : selectedFqbn,
+      flashMb: selectedBoardFlashMb(rootNodes),
+      usbCdcOnBoot: boardHasUsbCdc(selectedFqbn)
+        && resolveUsbCdcOnBoot(controllerSettings(rootNodes).serialRoute, selectedSerialPort),
+      projectName: useProjectStore.getState().projects
+        .find((entry) => entry.id === useProjectStore.getState().currentProjectId)?.name,
+      boardLabel: board?.label,
+      appVersion: __APP_VERSION__,
+    })
+    if (!project) {
+      useUiStore.getState().setStatus(platformioExportBlocker(selectedFqbn, board?.label) ?? '', 'error')
+      return
+    }
+    const archive = zipStore(Object.fromEntries(
+      Object.entries(project.files).map(([path, text]) => [`${project.name}/${path}`, text]),
+    ))
+    const url = URL.createObjectURL(new Blob([archive], { type: 'application/zip' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${project.name}.zip`
     a.click()
     URL.revokeObjectURL(url)
   },

@@ -169,6 +169,7 @@ describe('MatrixOutputDeployPopup', () => {
       runLastUpload: vi.fn(),
       runShowUpload: vi.fn(),
       exportIno: vi.fn(),
+      exportPlatformio: vi.fn(),
       exportBinary: vi.fn(),
     })
   })
@@ -647,7 +648,7 @@ describe('MatrixOutputDeployPopup', () => {
     })
   }
 
-  it('compiles the current sketch for Export Binary, below Export .ino', async () => {
+  it('compiles the current sketch for Export Binary, below the two source exports', async () => {
     const exportBinary = vi.fn()
     buildableGraph()
     useUploadStore.setState({
@@ -657,8 +658,10 @@ describe('MatrixOutputDeployPopup', () => {
 
     const { getByRole } = render(<MatrixOutputDeployPopup />)
     const exportIno = getByRole('button', { name: /Export .ino/ })
+    const exportPio = getByRole('button', { name: /Export PlatformIO/ })
     const exportBin = getByRole('button', { name: /Export Binary/ })
-    expect(exportIno.nextElementSibling).toBe(exportBin)
+    expect(exportIno.nextElementSibling).toBe(exportPio)
+    expect(exportPio.nextElementSibling).toBe(exportBin)
 
     // Regenerated at the click, like Upload — not the memoized View Code text.
     vi.mocked(generateCpp).mockReturnValue('// freshly regenerated sketch')
@@ -668,6 +671,34 @@ describe('MatrixOutputDeployPopup', () => {
       '// freshly regenerated sketch',
       undefined,
     ))
+  })
+
+  it('exports the current sketch as a PlatformIO project with no helper running', async () => {
+    const exportPlatformio = vi.fn()
+    buildableGraph()
+    useUploadStore.setState({ helper: null, exportPlatformio })
+
+    const { getByRole } = render(<MatrixOutputDeployPopup />)
+    const button = getByRole('button', { name: /Export PlatformIO/ }) as HTMLButtonElement
+    expect(button.disabled).toBe(false)
+    expect(button.title).toContain('platformio.ini for this board')
+
+    // Regenerated at the click, like the other exports.
+    vi.mocked(generateCpp).mockReturnValue('// freshly regenerated sketch')
+    fireEvent.click(button)
+    await waitFor(() => expect(exportPlatformio).toHaveBeenCalledWith('// freshly regenerated sketch', undefined))
+  })
+
+  it('offers no PlatformIO project for a board PlatformIO has no entry for', () => {
+    buildableGraph()
+    useUploadStore.setState({ selectedFqbn: 'rp2040:rp2040:rpipico' })
+
+    const { getByRole } = render(<MatrixOutputDeployPopup />)
+    const button = getByRole('button', { name: /Export PlatformIO/ }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.title).toBe('No PlatformIO board is recorded for RP2040 (Pico). Use Export .ino for this board.')
+    // The sketch itself still exports.
+    expect((getByRole('button', { name: /Export .ino/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('cannot export a binary with no helper to compile it', () => {

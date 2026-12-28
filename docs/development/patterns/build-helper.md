@@ -182,6 +182,49 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   (`_compile_upload`'s `output_dir`, used by nothing else); fbuild builds in place, so artifacts are
   fetched from the env id the build resolved. The button is gated on the helper being ready, where
   Export `.ino` is not.
+- **Export PlatformIO repeats the helper's build tables in the browser.** It must work with no
+  helper, as Export `.ino` does, so `src/codegen/platformio/` holds its own copy of `_PIO_BOARDS`,
+  the library pins, `_FBUILD_ESP32_PLATFORM`, the build flags and `_LV_CONF_TEXT` with its font
+  and widget rules. `helperBuildTables.test.ts` there reads `backend/toolchain.py` and
+  `firmware.py` by path and fails on any difference, so a pin bump or a new board changes both
+  sides in one commit; a `vitest related` run from a backend-only change does not reach it, so run
+  it by name. A `_PIO_BOARDS` key the test does not know fails it on purpose: decide whether an
+  exported project needs the new setting. `platformioProject` writes the one environment
+  `_fbuild_env_for_fqbn` would pick (a PSRAM option wins over a flash size, a flash size counts
+  only where declared, USB CDC only on a two-socket board). A project differs from the helper's
+  scaffold in seven ways, each on purpose
+  ([record](../../reports/compile/boards-and-links.md#platformio-export-build-checks)):
+  - Libraries are `lib_deps` tag-archive URLs. PlatformIO does not check them against
+    `_PINNED_ARCHIVE_SHA256`. A library that another pinned one names in `depends` is listed
+    before it (`Adafruit_ZeroDMA`, then `Adafruit_ZeroI2S`), or PlatformIO fetches that
+    dependency's newest release from its registry as a second copy.
+  - The PSRAM bus is written as `board_build.arduino.memory_type` beside
+    `board_build.memory_type`. The ESP32 core's PlatformIO script (`pioarduino-build.py`) takes
+    the SDK folder from the nested key alone: an N16R8 project with only the plain key built
+    against `dio_qspi` without a warning. fbuild reads only the plain key. Read a PSRAM claim
+    from a verbose build's `-I.../<bus>/include` path, never from the `.ini`.
+  - `lv_conf.h` sits in `include/` with `-Iinclude`. PlatformIO gives that folder to the
+    project's own sources only, and LVGL compiles as a library.
+  - Board ids are PlatformIO's own where fbuild's manifest spells them differently
+    (`PLATFORMIO_BOARD_IDS`), and a board PlatformIO has no entry for gets no project
+    (`NOT_ON_PLATFORMIO`).
+  - Every platform is named at a release (`PLATFORM_RELEASES`), where the helper names it bare
+    for fbuild, which pins its own cores. A platform holds the Arduino core, and a newer one
+    can outrun the pinned FastLED: `ststm32` 20 ships STM32 core 3, whose `enableTimerClock`
+    FastLED 3.10.10 collides with, so STM32 stays on 19.7.1 and core 2.12.0. Raise a release
+    only with a build of its project, and bump FastLED with a build of every project.
+  - `lib_ignore` names bundled libraries by core (`IGNORED_CORE_LIBRARIES`). PlatformIO's
+    dependency finder follows an `#include` whatever `#if` surrounds it and builds the library
+    that owns the header, where Arduino CLI runs the preprocessor first. On the Adafruit SAMD
+    core that builds its TinyUSB library, which stops with `#error TinyUSB is not selected`,
+    and its SAMD21-only `I2S` library, which FastLED names for other boards. On the Renesas
+    core it builds an `I2S` library whose `r_i2s_api.h` the core does not ship. A new core
+    gets its entries from a build of an exported project, not from reading.
+  - `fls_core_serial.cpp` is left out. PlatformIO links the Adafruit nRF52 core's TinyUSB
+    library through FastLED, which includes that core's SPI library.
+
+  A project or board name goes through `oneLine` before it reaches `platformio.ini`: the file can
+  name scripts PlatformIO runs, and a name with a line break would end its comment.
 - **A run is Done only on the helper's own success line.** `backendClient.ts`'s `pipeStream`
   throws `HelperRefusedError` (status and the helper's `error` text) on a non-2xx answer, rather than
   piping the refusal into the log. `uploadStore.ts`'s `settledStatus` ends each run: a failure or

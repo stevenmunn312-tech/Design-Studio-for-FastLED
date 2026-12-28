@@ -39,7 +39,7 @@ What makes the Studio useful:
 - **Hardware-aware guardrails.** The Checks drawer, filtered GPIO pickers, wiring diagnostics, board compatibility checks, power warnings, and measured flash/RAM capacity catch problems before upload.
 - **A plan for the physical build.** The Build Diagram turns the graph into wiring: a scale controller with its real pin map, power distribution and fuses, exportable parts and connection lists, and printable assembly sheets.
 - **Shareable results.** Record the preview as a PNG, GIF, or WebM clip straight from the workspace.
-- **Your work stays portable.** Use named projects, Project Files, share links, recovery snapshots, and standalone `.ino` exports.
+- **Your work stays portable.** Use named projects, Project Files, share links, recovery snapshots, and standalone `.ino` and PlatformIO project exports.
 
 ## Start with a spark, not an empty canvas
 
@@ -147,6 +147,7 @@ Open the **Upload** tab for readiness, capacity, firmware actions, diagnostics, 
 - **Flash Wiring Test** — verify color order, brightness, orientation, tiles, and physical pixel order before the graph is finished.
 - **Flash Stream Receiver + Live Stream** — flash once, then send live preview frames over USB without recompiling after every edit.
 - **View Code / Export `.ino`** — inspect, modify, or build the generated sketch yourself.
+- **Export PlatformIO** (experimental) — download the sketch as a PlatformIO project for the selected board: `platformio.ini`, the sketch under `src/`, and each library pinned to the release the sketch was generated against. It needs no build tools here.
 - **Upload show to SD** — provision the separate music-synced playback workflow.
 
 The Checks drawer under the canvas continuously explains incomplete wiring, pin conflicts, output power, controller compatibility, show structure, and memory pressure. **Check capacity** performs a real compile-only check against the selected board and reports measured flash/RAM use when the toolchain can provide it.
@@ -253,7 +254,7 @@ Read the [Hardware validation guide](docs/release/beta-hardware-validation.md), 
 - **Unsigned portable packages:** Windows SmartScreen or macOS Gatekeeper may warn because the portable archives are not signed or notarized. Only make a one-time exception for an archive you intentionally downloaded from this repository’s release page; do not disable operating-system protections globally.
 - **Microphone:** audio-reactive preview requires browser permission. Denying it simply leaves live audio nodes inactive.
 - **Local helper:** USB upload, streaming, native file dialogs, and disk-backed project/pattern sync use a localhost service on your machine.
-- **Network credentials:** Art-Net and NTP credentials stay in browser-local storage and are excluded from projects and share links. Generated network-enabled firmware necessarily embeds them in plain text, so treat exported `.ino` files accordingly.
+- **Network credentials:** Art-Net and NTP credentials stay in browser-local storage and are excluded from projects and share links. Generated network-enabled firmware necessarily embeds them in plain text, so treat exported `.ino` files and PlatformIO projects accordingly.
 - **Art-Net preview:** the helper opens a local-network UDP listener only while an Art-Net input is active **and** the workspace is trusted. The port to listen on is stored in the graph, so an untrusted project cannot open a socket on your machine before you have looked at it.
 
 Read [PRIVACY.md](PRIVACY.md) for the privacy policy: the app collects nothing, and sends nothing to the developer unless you choose to share a pattern on the community site. Read [SECURITY.md](SECURITY.md) for the security policy and private vulnerability-reporting process.

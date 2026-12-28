@@ -52,7 +52,9 @@ the UI exposes it or codegen exists for it.
   paths may work, but they are still experimental until recorded validation
   exists.
 - Export-only workflows (`View Code`, `Export .ino`) are available even when a
-  board/upload combination is experimental.
+  board/upload combination is experimental. `Export PlatformIO` is too, for the
+  boards PlatformIO has an entry for; the export itself is
+  [experimental](beta-support-matrix.md#led-output-and-firmware).
 - ESP32 sketches target the Arduino-ESP32 core the helper pins and installs
   (`_PINNED_CORES` in `backend/toolchain.py`, currently 3.3.12). Older cores,
   2.0.17 and the rest of the ESP-IDF 4 line included, are not a target

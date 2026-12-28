@@ -647,7 +647,7 @@ function UploadTab() {
           </div>
           <div className={styles.choiceCard}>
             <strong>Compile elsewhere</strong>
-            <span>Use <strong>View Code</strong> to inspect the sketch or <strong>Export .ino</strong> to download it for Arduino IDE or another toolchain. <strong>Export Binary</strong> compiles it here and downloads the firmware image.</span>
+            <span>Use <strong>View Code</strong> to inspect the sketch or <strong>Export .ino</strong> to download it for Arduino IDE or another toolchain. <strong>Export PlatformIO</strong> downloads it as a PlatformIO project for the selected board. <strong>Export Binary</strong> compiles it here and downloads the firmware image.</span>
           </div>
         </div>
       </div>
@@ -737,6 +737,9 @@ function UploadTab() {
         <div className={styles.sectionTitle}>Export without uploading</div>
         <div className={styles.text}>
           On the <strong>Upload</strong> tab, click <strong>View Code</strong> to inspect the exact sketch that would be uploaded, or <strong>Export .ino</strong> to download it. Open it in the Arduino IDE or compile with <code>arduino-cli compile --fqbn &lt;board&gt; sketch.ino</code>.
+        </div>
+        <div className={styles.text}>
+          <strong>Export PlatformIO</strong> (experimental) downloads a ZIP holding a PlatformIO project for the selected board: <code>platformio.ini</code>, the sketch under <code>src/</code>, and each library pinned to the release the sketch was generated against. Unzip it and run <code>pio run</code> in the folder. It needs no build tools here. ESP32 boards use the same Arduino core this app builds with, which needs PlatformIO Core 6.2.0 or newer. Some boards have no PlatformIO project yet, the Raspberry Pi Pico family among them: there the button is off and says why, and <strong>Export .ino</strong> still works. The app does not read the project back, so change the design here and export again.
         </div>
         <div className={styles.text}>
           The generated firmware targets FastLED and does not need Studio or the build tools at runtime. Compatibility still depends on the selected board, chipset, libraries, pins, memory, and any node-specific hardware support; check the Checks drawer and the beta support matrix rather than assuming every combination is validated.

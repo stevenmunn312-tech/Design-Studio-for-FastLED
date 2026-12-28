@@ -23,6 +23,7 @@ import { exactBoardLabel } from '../../build/boards/boardProfiles'
 import { collectionPatternNames } from '../../utils/patternNames'
 import { generateCpp } from '../../codegen/cppGenerator'
 import { generateShowSketch } from '../../codegen/showGenerator'
+import { platformioExportBlocker } from '../../codegen/platformio/platformioProject'
 import { generateStreamReceiverSketch, streamLayoutForGraph, streamReceiverCapabilityNotes } from '../../codegen/sketches/streamReceiverGenerator'
 import { generateWiringDiagnosticSketch } from '../../codegen/sketches/wiringDiagnosticGenerator'
 import { BLINK_SERIAL_BAUD, generateBlinkSketch } from '../../codegen/sketches/blinkSketch'
@@ -124,14 +125,14 @@ export default function MatrixOutputDeployPopup({
     helper, installedCores, selectedFqbn, selectedPort, ports, portsScanned, busy, runStartedAt, status, codeViewOpen,
     refreshHelper, refreshPorts, installCore, activeOutputNodeId,
     openBoardPopup, openCliPopup, openCodeView, closeDeployPopup, openSetupWizard, runUpload, runLastUpload, runShowUpload, exportIno,
-    exportBinary,
+    exportPlatformio, exportBinary,
     cancelUpload, setEngine,
     cardReader, setCardReader,
   } = useUploadFields(
     'helper', 'installedCores', 'selectedFqbn', 'selectedPort', 'ports', 'portsScanned',
     'busy', 'runStartedAt', 'status', 'codeViewOpen', 'refreshHelper', 'refreshPorts',
     'installCore', 'activeOutputNodeId', 'openBoardPopup', 'openCliPopup', 'openCodeView', 'closeDeployPopup',
-    'openSetupWizard', 'runUpload', 'runLastUpload', 'runShowUpload', 'exportIno', 'exportBinary',
+    'openSetupWizard', 'runUpload', 'runLastUpload', 'runShowUpload', 'exportIno', 'exportPlatformio', 'exportBinary',
     'cancelUpload', 'setEngine', 'cardReader', 'setCardReader',
   )
   const hasLastSketch = useUploadStore((s) => !!(currentProjectId && s.lastSketchByProject[currentProjectId]))
@@ -157,6 +158,7 @@ export default function MatrixOutputDeployPopup({
   const radioPlayer = hasMusicPlayer && !!build.engine && musicPlayerSource(build.engine) === 'Internet Radio'
 
   const board = boardByFqbn(selectedFqbn)
+  const platformioBlocker = platformioExportBlocker(selectedFqbn, board?.label)
   const usingFbuild = helper?.engine === 'fbuild'
   const activeEngineReady = engineReady(helper)
   const psramOptions = board?.psram
@@ -688,6 +690,17 @@ export default function MatrixOutputDeployPopup({
     })()
   }
 
+  /* The same sketch as a project PlatformIO builds. Nothing is compiled here,
+     so it needs no build tools and holds for nothing a compile would. */
+  function handleExportPlatformio() {
+    void (async () => {
+      const wait = thumbnailsReady()
+      if (wait) await wait
+      const exportCode = generateCurrentCode()
+      if (exportCode) exportPlatformio(exportCode, usePsram ? psramChoice?.opt : undefined)
+    })()
+  }
+
   /* The same compile an upload runs, stopping at the image instead of the
      board — so it generates the sketch at the same point Upload does, rather
      than exporting whatever View Code happens to be memoizing. */
@@ -1067,6 +1080,20 @@ export default function MatrixOutputDeployPopup({
             title={!hasBuildOutput ? 'Connect a pattern to the LED output to enable export' : blockingErrors.length > 0 ? blockingErrors.join('\n') : 'Download the generated .ino sketch'}
           >
             ↓ Export .ino
+          </button>
+
+          <button
+            className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
+            disabled={!hasBuildOutput || blockingErrors.length > 0 || platformioBlocker !== null}
+            onClick={handleExportPlatformio}
+            title={
+              !hasBuildOutput ? 'Connect a pattern to the LED output to enable export'
+              : blockingErrors.length > 0 ? blockingErrors.join('\n')
+              : platformioBlocker
+                ?? 'Download a PlatformIO project: platformio.ini for this board, the pinned libraries and the sketch'
+            }
+          >
+            ↓ Export PlatformIO
           </button>
 
           <button

@@ -327,6 +327,29 @@ the [bench backlog](../plans/bench-backlog.md).
   compiles for the ESP32, and a slideshow and an SD player that take their pattern
   from the light for the ESP32-S3, each on both engines
   ([record](../reports/compile/sensors-and-inputs.md#home-assistant-compile-checks)).
+- **Export PlatformIO:** the Upload tab downloads the design as a PlatformIO
+  project in a ZIP: `platformio.ini` for the selected board and module, the
+  sketch as `src/main.ino` with a show's pattern headers beside it, LVGL's
+  `lv_conf.h`, and each library the sketch includes pinned to the release this
+  app builds with ([build helper](../development/patterns/build-helper.md)). It
+  needs no build tools. 52 of the 62 boards get a project. The five RP2040 and
+  RP2350 boards and the Seeed XIAO nRF52840 have no board in PlatformIO's own
+  platforms, and the NodeMCU-32S, the ESP32 Wrover Module, the Generic ESP8266
+  and the UNO R4 Minima have none recorded in this app: there the button is off
+  and says why. The platform is pinned too. ESP32 projects name the pioarduino
+  release that carries Arduino core 3.3.12 and need PlatformIO Core 6.2.0 or
+  newer. Every other project names the platform release its family was built
+  with; STM32 stays one major release behind, because FastLED 3.10.10 does not
+  compile on the STM32 core the newest one ships. PlatformIO does not check the
+  library archives against the digests the helper checks. The app does not read
+  a project back. Thirteen exported projects build in PlatformIO, one board on
+  each of the nine platforms and ten Arduino core packages the export uses
+  ([record](../reports/compile/boards-and-links.md#platformio-export-build-checks)):
+  an ESP32-S3 show with a custom screen, a classic ESP32 Music Player, a SAMD51
+  I2S microphone, and one LED sketch each on ESP32-C3, ESP8266, Uno, Nano Every,
+  Teensy 4.1, SAMD21 on the Adafruit and the Arduino core, nRF52840, STM32F411
+  and UNO R4 WiFi. The other 39 boards and the Bluetooth, HUB75, IR remote and
+  distance-sensor libraries have no build.
 - **Board links over ESP-NOW** (D-13): numbers, switches, presses, colours, text,
   times and panel fields sent between boards over authenticated ESP-NOW
   broadcast ([design](../design/multi-board.md#board-links)). ESP32 with a radio (classic,
