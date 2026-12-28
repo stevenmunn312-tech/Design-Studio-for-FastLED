@@ -100,7 +100,7 @@ function QuickStartTab() {
           <div className={styles.step}>
             <div className={styles.stepNum}>2</div>
             <div className={styles.stepText}>
-              <strong>Check the frame path.</strong> The starter connects <code>Juggle.frame</code> to <code>LED Matrix.frame</code>. A frame connection is cyan; drag from the output handle on the right of Juggle to the matching input on the left of the LED output if it is missing.
+              <strong>Check the frame path.</strong> The starter connects <code>Juggle.frame</code> to <code>LED String.frame</code>. A frame connection is cyan; drag from the output handle on the right of Juggle to the matching input on the left of the LED output if it is missing.
             </div>
           </div>
           <div className={styles.step}>
@@ -112,7 +112,7 @@ function QuickStartTab() {
           <div className={styles.step}>
             <div className={styles.stepNum}>4</div>
             <div className={styles.stepText}>
-              <strong>Match your LEDs.</strong> On the <strong>Hardware</strong> tab, click the LED matrix to configure its wiring. Use the LED output node on the <strong>Graph</strong> tab for size, layout, routing, and rendering. Together these settings control the preview and generated firmware.
+              <strong>Match your LEDs.</strong> On the <strong>Hardware</strong> tab, click the LED output to configure its wiring. Use the LED output node on the <strong>Graph</strong> tab for size, layout, routing, and rendering. Together these settings control the preview and generated firmware.
             </div>
           </div>
           <div className={styles.step}>

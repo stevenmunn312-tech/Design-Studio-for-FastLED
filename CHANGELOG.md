@@ -42,6 +42,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Scrollbars in the node library, parts shelf, menus and Help follow the theme
+  instead of drawing the browser's light bar on the dark interface.
+- Help's Quick Start names the LED String the Juggle starter actually loads, and
+  the Start Gallery's Blank Canvas card names the Start Gallery button.
 - Audio nodes placed after a Pattern Slideshow or Music Player, such as a Spectrum
   Visualizer on the other side of a Frame Switch, now hear live audio on the
   board. An FFT Analyzer's bands can drive numbers there too.

@@ -206,7 +206,7 @@ export default function TemplatesPopup() {
             onClick={() => { void loadBlank() }}
             // The card's text runs together when read as one name
             // ("Blank CanvasStart clean…"), so it gets a spoken one.
-            aria-label={`Start blank: Blank Canvas${lastStartChoice === 'blank' ? ', last start' : ''}. Start clean, but keep starters one click away from the new Start button.`}
+            aria-label={`Start blank: Blank Canvas${lastStartChoice === 'blank' ? ', last start' : ''}. Start clean, but keep starters one click away from the Start Gallery button.`}
           >
             <BlankPreview />
             <div className={styles.cardBody}>
@@ -214,7 +214,7 @@ export default function TemplatesPopup() {
                 <span className={styles.cardName}>Blank Canvas</span>
                 {lastStartChoice === 'blank' && <span className={styles.lastBadge}>Last</span>}
               </div>
-              <span className={styles.cardDesc}>Start clean, but keep starters one click away from the new Start button.</span>
+              <span className={styles.cardDesc}>Start clean, but keep starters one click away from the Start Gallery button.</span>
             </div>
             <span className={styles.cardAction}>Start blank</span>
           </button>

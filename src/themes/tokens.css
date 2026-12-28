@@ -883,6 +883,15 @@ body,
 }
 
 /*
+ * Scrollbars follow the theme by default. A scroller that set no colours of
+ * its own drew the browser's light bar on the dark chrome (node library, menus,
+ * Help). `scrollbar-color` inherits, and a component's own value still wins.
+ */
+html {
+  scrollbar-color: color-mix(in srgb, var(--text-primary) 28%, transparent) transparent;
+}
+
+/*
  * The app is a fixed, non-scrolling viewport, and that clipped print output to
  * exactly one page no matter how many page breaks the content asked for. Print
  * is a document, so the page box has to grow with it.
