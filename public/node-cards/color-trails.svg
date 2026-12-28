@@ -293,7 +293,7 @@
 <line x1="8" y1="368.5" x2="272" y2="368.5" stroke="rgba(255,255,255,0.05)"/>
 <text x="8" y="390" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Expose input…</text>
 <text x="8" y="414" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▸ AUDIO</text>
-<text x="10" y="435" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">bass</text>
+<text x="10" y="435" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Bass</text>
 <g>
 <rect x="138" y="429" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="138" y="429" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -301,7 +301,7 @@
 <text x="250" y="435" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">0</text>
 </g>
 <text x="264" y="435" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="454" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">mids</text>
+<text x="10" y="454" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Mids</text>
 <g>
 <rect x="138" y="448" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="138" y="448" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -309,7 +309,7 @@
 <text x="250" y="454" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">0</text>
 </g>
 <text x="264" y="454" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="473" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">treble</text>
+<text x="10" y="473" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Treble</text>
 <g>
 <rect x="138" y="467" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="138" y="467" width="0.0" height="4" rx="2" fill="#d633ff"/>

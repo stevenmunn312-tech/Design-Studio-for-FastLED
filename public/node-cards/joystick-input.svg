@@ -47,7 +47,7 @@
 <circle cx="240" cy="244" r="6" fill="#c6ff32"/>
 <text x="222" y="248" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" text-anchor="end">Pressed</text>
 <line x1="8" y1="264.5" x2="232" y2="264.5" stroke="rgba(255,255,255,0.05)"/>
-<text x="8" y="283" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">deadzone</text>
+<text x="8" y="283" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Deadzone</text>
 <g>
 <rect x="98" y="277" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="277" width="14.4" height="4" rx="2" fill="#d633ff"/>

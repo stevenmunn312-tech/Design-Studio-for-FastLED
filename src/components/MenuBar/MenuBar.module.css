@@ -222,6 +222,12 @@
 .btn svg,
 .menuItem svg { vertical-align: middle; }
 
+/* Holds a checkbox item's tick, and its place while the item is off. */
+.menuCheck {
+  display: inline-block;
+  width: 1em;
+}
+
 .btn:hover:not(:disabled) {
   color: var(--text-primary);
   border-color: var(--accent-ui);

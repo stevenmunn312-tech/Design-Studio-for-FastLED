@@ -148,7 +148,13 @@ export default function TemplatesPopup() {
       ? 'Blank canvas'
       : STARTER_TEMPLATES.find((template) => template.id === lastStartChoice)?.name ?? null
 
-  const loadTemplate = (template: StarterTemplate) => openStarterProject(template, { closeTemplates: true })
+  // The recommended starter is where a newcomer begins, so the first time it
+  // is opened the guide comes with it; once closed, it stays closed.
+  const loadTemplate = async (template: StarterTemplate) => {
+    const opened = await openStarterProject(template, { closeTemplates: true })
+    if (opened && template.recommended) useFirstProjectGuide.getState().offerOnce()
+    return opened
+  }
 
   const loadBlank = () => openBlankProject({ closeTemplates: true })
 

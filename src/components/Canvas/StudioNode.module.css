@@ -627,6 +627,13 @@ span.connectionBlocked {
   text-overflow: ellipsis;
 }
 
+/* Row labels read as sentence case ("Speed", "Set default") whatever case the
+   label is stored in; the text itself, and so every accessible name, is
+   unchanged. `scripts/assets/node-cards.ts` capitalises its copy to match. */
+.propKey::first-letter {
+  text-transform: uppercase;
+}
+
 .pinBtn {
   grid-column: 3;
   border: 0;

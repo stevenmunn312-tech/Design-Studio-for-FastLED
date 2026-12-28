@@ -337,10 +337,14 @@ describe('MenuBar file menu', () => {
     expect(getByRole('menuitemradio', { name: 'Dark ✓' }).getAttribute('aria-checked')).toBe('true')
     expect(getByRole('menuitemradio', { name: 'Solarized' }).getAttribute('aria-checked')).toBe('false')
     expect(getByRole('menuitemradio', { name: '✓ Standard' }).getAttribute('aria-checked')).toBe('true')
-    expect(getByText('○ Motion: Full')).toBeTruthy()
-    expect(getByText('○ Contrast: Standard')).toBeTruthy()
-    expect(getByText('✓ UI FX: On')).toBeTruthy()
-    expect(getByText('○ Signal dimming: Off')).toBeTruthy()
+    // A setting that is on or off is a checkbox item: a name that stays put,
+    // ticked when on and unmarked when off, never the radio lists' ○.
+    const checkbox = (name: string) => getByRole('menuitemcheckbox', { name })
+    expect(checkbox('Reduced motion').getAttribute('aria-checked')).toBe('false')
+    expect(checkbox('High contrast').textContent).toBe(' High contrast')
+    expect(checkbox('UI effects').getAttribute('aria-checked')).toBe('true')
+    expect(checkbox('UI effects').textContent).toBe('✓ UI effects')
+    expect(checkbox('Signal dimming').getAttribute('aria-checked')).toBe('false')
     // The four workspace tabs are radio items; a layout preset is not a tab.
     expect(getByRole('menuitemradio', { name: '✓ Graph' }).getAttribute('aria-checked')).toBe('true')
     expect(getByRole('menuitemradio', { name: '○ Build Diagram' }).getAttribute('aria-checked')).toBe('false')
@@ -371,7 +375,7 @@ describe('MenuBar file menu', () => {
     const { getByRole } = render(<MenuBar />)
 
     fireEvent.click(getByRole('button', { name: 'View menu' }))
-    fireEvent.click(getByRole('menuitemcheckbox', { name: '○ Contrast: Standard' }))
+    fireEvent.click(getByRole('menuitemcheckbox', { name: 'High contrast' }))
 
     expect(useUiStore.getState().highContrast).toBe(true)
     expect(getByRole('button', { name: 'View menu' }).getAttribute('aria-expanded')).toBe('false')

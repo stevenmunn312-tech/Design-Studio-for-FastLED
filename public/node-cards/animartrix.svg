@@ -295,7 +295,7 @@
 <text x="8" y="374" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▸ ANIMARTRIX PATTERN</text>
 <text x="8" y="397" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▸ MOTION</text>
 <text x="8" y="420" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▸ AUDIO REACTIVITY</text>
-<text x="8" y="441" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">bass</text>
+<text x="8" y="441" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Bass</text>
 <g>
 <rect x="98" y="435" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="435" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -305,7 +305,7 @@
 <text x="224" y="441" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
 <circle cx="0" cy="437" r="9" fill="#9aa0a6" opacity="0.22"/>
 <circle cx="0" cy="437" r="6" fill="#9aa0a6"/>
-<text x="8" y="460" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">hihat</text>
+<text x="8" y="460" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Hihat</text>
 <g>
 <rect x="98" y="454" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="454" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -315,7 +315,7 @@
 <text x="224" y="460" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
 <circle cx="0" cy="456" r="9" fill="#9aa0a6" opacity="0.22"/>
 <circle cx="0" cy="456" r="6" fill="#9aa0a6"/>
-<text x="8" y="479" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">kick</text>
+<text x="8" y="479" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Kick</text>
 <g>
 <rect x="98" y="473" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="473" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -325,7 +325,7 @@
 <text x="224" y="479" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
 <circle cx="0" cy="475" r="9" fill="#9aa0a6" opacity="0.22"/>
 <circle cx="0" cy="475" r="6" fill="#9aa0a6"/>
-<text x="8" y="498" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">mids</text>
+<text x="8" y="498" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Mids</text>
 <g>
 <rect x="98" y="492" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="492" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -335,7 +335,7 @@
 <text x="224" y="498" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
 <circle cx="0" cy="494" r="9" fill="#9aa0a6" opacity="0.22"/>
 <circle cx="0" cy="494" r="6" fill="#9aa0a6"/>
-<text x="8" y="517" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">snare</text>
+<text x="8" y="517" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Snare</text>
 <g>
 <rect x="98" y="511" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="511" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -345,7 +345,7 @@
 <text x="224" y="517" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
 <circle cx="0" cy="513" r="9" fill="#9aa0a6" opacity="0.22"/>
 <circle cx="0" cy="513" r="6" fill="#9aa0a6"/>
-<text x="8" y="536" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">treble</text>
+<text x="8" y="536" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Treble</text>
 <g>
 <rect x="98" y="530" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="530" width="0.0" height="4" rx="2" fill="#d633ff"/>

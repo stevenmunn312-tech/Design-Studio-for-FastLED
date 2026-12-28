@@ -287,7 +287,7 @@
 <line x1="8" y1="320.5" x2="252" y2="320.5" stroke="rgba(255,255,255,0.05)"/>
 <text x="8" y="342" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Expose input…</text>
 <text x="8" y="366" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▸ DRUMS</text>
-<text x="10" y="387" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">hihat</text>
+<text x="10" y="387" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Hihat</text>
 <g>
 <rect x="118" y="381" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="118" y="381" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -295,7 +295,7 @@
 <text x="230" y="387" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">0</text>
 </g>
 <text x="244" y="387" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="406" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">kick</text>
+<text x="10" y="406" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Kick</text>
 <g>
 <rect x="118" y="400" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="118" y="400" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -303,7 +303,7 @@
 <text x="230" y="406" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">0</text>
 </g>
 <text x="244" y="406" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="425" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">snare</text>
+<text x="10" y="425" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Snare</text>
 <g>
 <rect x="118" y="419" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="118" y="419" width="0.0" height="4" rx="2" fill="#d633ff"/>

@@ -10,8 +10,10 @@ Juggle starts with two nodes and a wire. On the **Graph** tab, read the flow
 from the pattern source to the **LED output**.
 
 Change the pattern's speed, count or colours and watch the preview follow.
-The optional First project guide reads progress from the project itself:
-you can close it, reopen it, or complete steps without keeping it open.
+The First project guide opens with Juggle the first time, as a strip under
+the canvas. It reads progress from the project itself: you can close it,
+reopen it from **File > First Project Guide**, or complete steps without
+keeping it open.
 
 ## Choose your board and LEDs
 

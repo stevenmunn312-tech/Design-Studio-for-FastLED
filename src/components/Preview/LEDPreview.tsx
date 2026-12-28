@@ -1534,7 +1534,7 @@ export default function LEDPreview() {
                 disabled={!uiEffectsEnabled}
                 title={
                   !uiEffectsEnabled
-                    ? 'Disabled while UI FX are off'
+                    ? 'Disabled while UI effects are off'
                     : effectivePreview3d ? 'Switch to 2D view' : 'Switch to 3D view (drag to orbit)'
                 }
               >

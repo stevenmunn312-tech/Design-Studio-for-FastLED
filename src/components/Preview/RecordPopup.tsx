@@ -370,7 +370,7 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
         {style === 'preview' && (
           <div className={styles.meta}>
             Using the preview style <strong>{previewStyleLabel(previewStyle)}</strong>
-            {!uiEffectsEnabled ? ' (UI FX are off)' : ''} — change it in the preview header to change the export.
+            {!uiEffectsEnabled ? ' (UI effects are off)' : ''} — change it in the preview header to change the export.
           </div>
         )}
 

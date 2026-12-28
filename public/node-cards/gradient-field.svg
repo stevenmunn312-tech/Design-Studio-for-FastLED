@@ -28,7 +28,7 @@
 <line x1="8" y1="72.5" x2="232" y2="72.5" stroke="rgba(255,255,255,0.05)"/>
 <text x="8" y="94" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Expose input…</text>
 <text x="8" y="118" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▸ RAMP</text>
-<text x="10" y="139" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">angle</text>
+<text x="10" y="139" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Angle</text>
 <g>
 <rect x="98" y="133" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="133" width="0.0" height="4" rx="2" fill="#d633ff"/>
@@ -39,7 +39,7 @@
 <circle cx="0" cy="135" r="9" fill="#9aa0a6" opacity="0.22"/>
 <circle cx="0" cy="135" r="6" fill="#9aa0a6"/>
 <text x="8" y="160" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▸ MOTION</text>
-<text x="10" y="181" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">offset</text>
+<text x="10" y="181" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Offset</text>
 <g>
 <rect x="98" y="175" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="175" width="36.0" height="4" rx="2" fill="#d633ff"/>

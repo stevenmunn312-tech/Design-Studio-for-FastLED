@@ -24,6 +24,15 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- The First project guide opens by itself the first time you start with Juggle
+  from the Start Gallery. Close it and it stays closed; **File > First Project
+  Guide** brings it back.
+- Node settings read in sentence case ("Speed", "Set default"), on the canvas and
+  in the Help node cards.
+- The View menu's on/off settings have fixed names (Reduced motion, High
+  contrast, UI effects, Signal dimming) with a tick when on, instead of a circle
+  and a name that changed with the state.
+- **Expose input…** on a node explains itself in a tooltip.
 - Checks stops an upload when two Code nodes in one sketch, or in the patterns of
   one collection, declare the same name in **Global**. The sketch could not
   compile before; the card now names the clash and the nodes to rename it in.

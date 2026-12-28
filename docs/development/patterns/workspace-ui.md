@@ -83,7 +83,10 @@ each held by a test that reads the stylesheet.
   between the two floating side panels (`--guide-left`/`--guide-right`); its measured
   `stripHeight` becomes the graph canvas's bottom inset for fit frame, minimap and zoom
   controls. **All steps** opens the full list above it. With no saved project and no
-  prior start choice, `App.tsx` opens the Start Gallery automatically.
+  prior start choice, `App.tsx` opens the Start Gallery automatically. The guide opens
+  unasked once only: the first time the recommended starter is loaded from the Start
+  Gallery (`offerOnce`). Showing or closing it sets the persisted `offered`, so it never
+  opens by itself again.
 
 ## View menu, experimental chips and Help
 
@@ -104,6 +107,10 @@ each held by a test that reads the stylesheet.
   `THEMES`, `PREVIEW_STYLE_OPTIONS`, `setTheme`/`setPreviewStyle`); the toolbar's style
   button still cycles. Delete `uiStore` actions with no caller rather than keeping them,
   and their tests with them.
+- A View menu setting that is on or off is a `menuitemcheckbox` drawn by `checkMark`
+  (`MenuBar.tsx`): a name that does not change ("Reduced motion", "UI effects"), a tick
+  when on and the same width of nothing when off. `○` belongs to the radio lists' choices
+  not taken; a checkbox item never shows it, and never spells its state in its name.
 - What the app calls experimental lives in `src/utils/experimentalFeatures.ts`
   (`isExperimentalPropertyOption` for select options, `EXPERIMENTAL_LABEL` for chips),
   read from the matrix's "Experimental until validated" list, not decided per surface.
@@ -134,7 +141,10 @@ each held by a test that reads the stylesheet.
   `PROPERTY_LABELS` names every camelCase key the swept categories draw,
   `PROPERTY_GROUPS` folds every node that draws more than six rows at its defaults, and
   `NODE_WIDTH_OVERRIDES` (`studioNodeChrome.ts`) widens the few nodes whose labels cannot
-  be shortened to the 84 px a 240 px node leaves beside a control. `propertyLayout.test.ts`
+  be shortened to the 84 px a 240 px node leaves beside a control. Labels are stored
+  lower case and drawn sentence case by `.propKey::first-letter`
+  (`StudioNode.module.css`), so the text, and every accessible name and test that reads
+  it, is unchanged; the card generator capitalises its copy to match. `propertyLayout.test.ts`
   holds all three. Groups start collapsed, so a node's master controls (the player's
   volume, the LED output's enable switch) lead in a group of their own. A row the node's
   current mode does not use is hidden by `editableProperties`, not shown disabled; a row

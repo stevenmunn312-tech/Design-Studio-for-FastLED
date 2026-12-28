@@ -565,6 +565,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
       {exposableInputs.length > 0 && (
         <button type="button" className={`nodrag ${styles.exposeInputs}`} disabled={locked}
           aria-haspopup="menu" aria-expanded={inputMenu !== null}
+          title="Give a setting its own input socket, so a wire from another node can drive it"
           onClick={(event) => setInputMenu({ anchor: event.currentTarget })}>
           Expose input…
         </button>

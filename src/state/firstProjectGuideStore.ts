@@ -24,6 +24,9 @@ interface Persisted {
   skipped: FirstProjectStepId[]
   baseline: string | null
   uploaded: boolean
+  /** The guide has been shown or put away at least once, so it is never
+   *  opened unasked again. */
+  offered: boolean
 }
 
 interface FirstProjectGuideState extends Persisted {
@@ -42,21 +45,28 @@ interface FirstProjectGuideState extends Persisted {
   restart: () => void
   /** A starter or blank canvas was just installed: a new project. */
   noteFreshStart: () => void
+  /** Show the guide unasked, the first time only: a newcomer's recommended
+   *  starter opens with it, and closing it is remembered. */
+  offerOnce: () => void
 }
 
-const DEFAULTS: Persisted = { visible: false, listOpen: false, skipped: [], baseline: null, uploaded: false }
+const DEFAULTS: Persisted = { visible: false, listOpen: false, skipped: [], baseline: null, uploaded: false, offered: false }
 
 function load(): Persisted {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return DEFAULTS
     const saved = JSON.parse(raw) as Partial<Persisted>
+    const skipped = Array.isArray(saved.skipped) ? saved.skipped.filter((id): id is FirstProjectStepId => typeof id === 'string') : []
     return {
       visible: saved.visible === true,
       listOpen: saved.listOpen === true,
-      skipped: Array.isArray(saved.skipped) ? saved.skipped.filter((id): id is FirstProjectStepId => typeof id === 'string') : [],
+      skipped,
       baseline: typeof saved.baseline === 'string' ? saved.baseline : null,
       uploaded: saved.uploaded === true,
+      // A record from before `offered` existed counts as offered when it shows
+      // the guide was used, or the project was already on a board.
+      offered: saved.offered === true || saved.visible === true || saved.uploaded === true || skipped.length > 0,
     }
   } catch {
     return DEFAULTS
@@ -65,8 +75,8 @@ function load(): Persisted {
 
 function save(state: Persisted) {
   try {
-    const { visible, listOpen, skipped, baseline, uploaded } = state
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ visible, listOpen, skipped, baseline, uploaded }))
+    const { visible, listOpen, skipped, baseline, uploaded, offered } = state
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ visible, listOpen, skipped, baseline, uploaded, offered }))
   } catch {
     // Session-only when storage is unavailable.
   }
@@ -88,13 +98,14 @@ export const useFirstProjectGuide = create<FirstProjectGuideState>((set, get) =>
     ...load(),
     stripHeight: 0,
     setStripHeight: (stripHeight) => { if (stripHeight !== get().stripHeight) set({ stripHeight }) },
-    start: () => update({ visible: true, baseline: get().baseline ?? currentBaseline() }),
-    hide: () => update({ visible: false, listOpen: false }),
+    start: () => update({ visible: true, offered: true, baseline: get().baseline ?? currentBaseline() }),
+    hide: () => update({ visible: false, listOpen: false, offered: true }),
     setListOpen: (listOpen) => update({ listOpen }),
     skip: (id) => update({ skipped: [...new Set([...get().skipped, id])] }),
     unskip: (id) => update({ skipped: get().skipped.filter((entry) => entry !== id) }),
     restart: () => update({ skipped: [], uploaded: false, baseline: currentBaseline() }),
     noteFreshStart: () => update({ baseline: currentBaseline(), uploaded: false }),
+    offerOnce: () => { if (!get().offered) get().start() },
   }
 })
 

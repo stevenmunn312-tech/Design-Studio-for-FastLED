@@ -37,7 +37,7 @@
 <circle cx="0" cy="201" r="6" fill="#ffd24a"/>
 <text x="18" y="205" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Anchor C</text>
 <line x1="8" y1="221.5" x2="232" y2="221.5" stroke="rgba(255,255,255,0.05)"/>
-<text x="8" y="240" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">points</text>
+<text x="8" y="240" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Points</text>
 <g>
 <rect x="98" y="234" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="234" width="19.6" height="4" rx="2" fill="#d633ff"/>
@@ -45,7 +45,7 @@
 <text x="210" y="240" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">4</text>
 </g>
 <text x="224" y="240" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="8" y="262" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">position</text>
+<text x="8" y="262" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Position</text>
 <g>
 <rect x="98" y="247" width="112" height="22" rx="4" fill="#0d0f12" stroke="rgba(255,255,255,0.1)"/>
 <text x="102" y="262" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0">sinusoidal</text>

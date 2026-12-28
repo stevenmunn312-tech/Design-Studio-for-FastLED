@@ -57,7 +57,7 @@
 <text x="222" y="308" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" text-anchor="end">Treble spike</text>
 <line x1="8" y1="324.5" x2="232" y2="324.5" stroke="rgba(255,255,255,0.05)"/>
 <text x="8" y="346" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Expose input…</text>
-<text x="8" y="368" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">gain</text>
+<text x="8" y="368" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Gain</text>
 <g>
 <rect x="98" y="362" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="362" width="14.4" height="4" rx="2" fill="#d633ff"/>

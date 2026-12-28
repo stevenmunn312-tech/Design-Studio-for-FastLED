@@ -890,7 +890,8 @@ function propRowSvg(row: PropRow, x: number, y: number, w: number): string {
   const controlW = PROP_CONTROL_W
   const keyW = contentW - PROP_CONTROL_W - PROP_PIN_W - 2 * PROP_COL_GAP
   const controlX = left + keyW + PROP_COL_GAP
-  const keyText = truncate(label, keyW + 1, CAPTION_PX)
+  // `.propKey::first-letter` capitalises the live node's label.
+  const keyText = truncate(label.charAt(0).toUpperCase() + label.slice(1), keyW + 1, CAPTION_PX)
 
   parts.push(mono(left, cy + 4, keyText, 12, C.dim, disabled ? ' opacity="0.7"' : ''))
   const dim = disabled ? ' opacity="0.45"' : ''

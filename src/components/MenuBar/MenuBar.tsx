@@ -62,6 +62,15 @@ import { Icon } from '../icons/Icon'
 const MIC_BLOCKED_MESSAGE = 'Microphone is disabled while a performance is playing music. Stop the player to enable the microphone.'
 const MENU_ITEM_SELECTOR = '[role="menuitem"], [role="menuitemcheckbox"]'
 
+/**
+ * A checkbox item's mark: a tick when on and the same width of nothing when
+ * off, beside a name that does not change. A radio item keeps ○ for the
+ * choices not taken, so the two kinds no longer look alike.
+ */
+function checkMark(on: boolean) {
+  return <span className={styles.menuCheck} aria-hidden="true">{on ? '✓' : ''}</span>
+}
+
 const menuItems = (menu: HTMLElement) =>
   Array.from(menu.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR))
     .filter((item) => !item.hasAttribute('disabled') && item.getAttribute('aria-disabled') !== 'true')
@@ -856,7 +865,7 @@ export default function MenuBar() {
                   role="menuitemradio"
                   aria-checked={effectivePreviewStyle === option.value}
                   onClick={() => { closeMenus(); setPreviewStyle(option.value) }}
-                  title={uiEffectsEnabled ? `${option.label} preview style` : 'Forced to Standard while UI FX are off'}
+                  title={uiEffectsEnabled ? `${option.label} preview style` : 'Forced to Standard while UI effects are off'}
                   disabled={!uiEffectsEnabled}
                 >
                   {effectivePreviewStyle === option.value ? '✓' : '○'} {option.label}
@@ -869,10 +878,10 @@ export default function MenuBar() {
                 role="menuitemcheckbox"
                 aria-checked={effectiveReducedMotion}
                 onClick={() => { closeMenus(); toggleReducedMotion() }}
-                title={uiEffectsEnabled ? 'Toggle reduced motion' : 'Forced on while UI FX are off'}
+                title={uiEffectsEnabled ? 'Toggle reduced motion' : 'Forced on while UI effects are off'}
                 disabled={!uiEffectsEnabled}
               >
-                {effectiveReducedMotion ? '✓' : '○'} Motion: {effectiveReducedMotion ? 'Reduced' : 'Full'}
+                {checkMark(effectiveReducedMotion)} Reduced motion
               </button>
               <button
                 className={styles.menuItem}
@@ -881,7 +890,7 @@ export default function MenuBar() {
                 onClick={() => { closeMenus(); toggleHighContrast() }}
                 title="Toggle high contrast"
               >
-                {highContrast ? '✓' : '○'} Contrast: {highContrast ? 'High' : 'Standard'}
+                {checkMark(highContrast)} High contrast
               </button>
               <div className={styles.menuDivider} />
               <div className={styles.menuLabel}>Signal Path</div>
@@ -892,7 +901,7 @@ export default function MenuBar() {
                 onClick={() => { closeMenus(); toggleUiEffects() }}
                 title={uiEffectsEnabled ? 'Disable extra UI effects' : 'Enable extra UI effects'}
               >
-                {uiEffectsEnabled ? '✓' : '○'} UI FX: {uiEffectsEnabled ? 'On' : 'Off'}
+                {checkMark(uiEffectsEnabled)} UI effects
               </button>
               <button
                 className={styles.menuItem}
@@ -901,7 +910,7 @@ export default function MenuBar() {
                 onClick={() => { closeMenus(); toggleSignalPathDim() }}
                 title={signalPathDimEnabled ? 'Disable dimming unrelated nodes on selection' : 'Enable dimming unrelated nodes on selection'}
               >
-                {signalPathDimEnabled ? '✓' : '○'} Signal dimming: {signalPathDimEnabled ? 'On' : 'Off'}
+                {checkMark(signalPathDimEnabled)} Signal dimming
               </button>
               <div className={styles.menuDivider} />
               {/* All four tabs, as the tab strip has them: one of them alone
@@ -1052,7 +1061,7 @@ export default function MenuBar() {
           aria-pressed={effectivePreview3d}
           title={
             !uiEffectsEnabled
-              ? 'Disabled while UI FX are off'
+              ? 'Disabled while UI effects are off'
               : effectivePreview3d ? 'Switch to 2D view' : 'Switch to 3D view (drag to orbit)'
           }
           disabled={!uiEffectsEnabled}
@@ -1062,7 +1071,7 @@ export default function MenuBar() {
         <button
           className={`${styles.btn} ${styles.styleBtn} ${isDiffusedStyle(effectivePreviewStyle) ? styles.btnStyleActive : ''}`}
           onClick={cyclePreviewStyle}
-          title={uiEffectsEnabled ? 'Cycle preview style' : 'Forced to Standard while UI FX are off'}
+          title={uiEffectsEnabled ? 'Cycle preview style' : 'Forced to Standard while UI effects are off'}
           disabled={!uiEffectsEnabled}
         >
           {previewStyleLabel(effectivePreviewStyle)}

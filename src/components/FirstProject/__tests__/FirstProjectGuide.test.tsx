@@ -29,7 +29,7 @@ function currentStep(container: HTMLElement) {
 
 beforeEach(() => {
   localStorage.clear()
-  useFirstProjectGuide.setState({ visible: false, listOpen: false, skipped: [], baseline: null, uploaded: false })
+  useFirstProjectGuide.setState({ visible: false, listOpen: false, skipped: [], baseline: null, uploaded: false, offered: false })
   useUiStore.setState({ templatesOpen: false, workspaceMode: 'graph', stageMode: false, sidebarOpen: false })
   useUploadStore.setState({
     helper: null, ports: [], portsScanned: true, selectedPort: '', setupWizardOpen: false,
@@ -68,6 +68,27 @@ describe('starting the guide', () => {
     fireEvent.click(getByRole('button', { name: 'Guide me from here to my board' }))
     expect(useFirstProjectGuide.getState().visible).toBe(true)
     expect(queryByRole('button', { name: 'Guide me from here to my board' })).toBeNull()
+  })
+
+  it('opens with the recommended starter the first time, and never again once closed', async () => {
+    useUiStore.setState({ templatesOpen: true })
+    const first = render(<TemplatesPopup />)
+    await act(async () => { fireEvent.click(first.getByRole('button', { name: /^Start with Juggle/ })) })
+    expect(useFirstProjectGuide.getState().visible).toBe(true)
+    first.unmount()
+
+    act(() => useFirstProjectGuide.getState().hide())
+    useUiStore.setState({ templatesOpen: true })
+    const again = render(<TemplatesPopup />)
+    await act(async () => { fireEvent.click(again.getByRole('button', { name: /^Start with Juggle/ })) })
+    expect(useFirstProjectGuide.getState().visible).toBe(false)
+  })
+
+  it('stays closed for another starter', async () => {
+    useUiStore.setState({ templatesOpen: true })
+    const { getByRole } = render(<TemplatesPopup />)
+    await act(async () => { fireEvent.click(getByRole('button', { name: /Fire/ })) })
+    expect(useFirstProjectGuide.getState().visible).toBe(false)
   })
 })
 
