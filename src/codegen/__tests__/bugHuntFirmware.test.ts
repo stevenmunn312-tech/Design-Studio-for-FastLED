@@ -77,3 +77,31 @@ describe('a feedback loop between signal nodes', () => {
     expect(signalLoopIssues(nodes, ring.filter((wire) => wire.target !== 's'))).toEqual([])
   })
 })
+
+describe('firmware audit, December 2026', () => {
+  const output = () => node('out', 'MatrixOutput', { width: 8, height: 8 })
+
+  // ESP32's parsePacket() returns 0 while a byte of the last datagram is unread.
+  it.each([
+    ['Art-Net', '_artnetUdp_dmx'],
+    ['sACN', '_sacnUdp_dmx'],
+  ])('drains each %s datagram after reading it', (protocol, udp) => {
+    const cpp = generateCpp(
+      [node('dmx', 'DMXInput', { inputMode: protocol }), output()],
+      [edge('dmx', 'value', 'out', 'brightness')],
+    )
+    const read = cpp.indexOf(`${udp}.read(`)
+    expect(read).toBeGreaterThan(-1)
+    expect(cpp.slice(read, read + 400)).toContain(`while (${udp}.available() > 0) (void)${udp}.read();`)
+  })
+
+  // millis() is below its last reading, and can be 0, at its 49.7-day rollover.
+  it('starts a Timer from a flag, not from a zero or backward clock', () => {
+    const cpp = generateCpp(
+      [node('count', 'Timer'), output()],
+      [edge('count', 'seconds', 'out', 'brightness')],
+    )
+    expect(cpp).toContain('if (!_tmrInit_count) { _tmrInit_count = true;')
+    expect(cpp).not.toMatch(/_tmrNow_count < _tmrLastMs_count/)
+  })
+})

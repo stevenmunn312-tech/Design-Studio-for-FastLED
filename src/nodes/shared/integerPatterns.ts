@@ -68,12 +68,15 @@ export function plasmaFrameCpp(phase: string, scale = '1.0f'): string[] {
   ]
 }
 
-/** Sets `uint8_t _idx` from `_x`, `_y`, `WIDTH`, `HEIGHT` and the frame locals. */
+/** Sets `int32_t _prow`, the sine only `_y` moves, once a row. */
+export const PLASMA_ROW_CPP = 'int32_t _prow=sin16(_y*_pk3+_pa2);'
+
+/** Sets `uint8_t _idx` from `_x`, `_y`, `_prow`, `WIDTH`, `HEIGHT` and the frame locals. */
 export const PLASMA_PIXEL_CPP = [
   `int32_t _dx=2*_x-WIDTH,_dy=2*_y-HEIGHT; uint32_t _dv=(uint32_t)(_dx*_dx+_dy*_dy)<<8,_dq=0,_db=1UL<<30;`,
   `while(_db>_dv) _db>>=2;`,
   `while(_db){ if(_dv>=_dq+_db){ _dv-=_dq+_db; _dq=(_dq>>1)+_db; } else { _dq>>=1; } _db>>=2; }`,
-  `int32_t _s=(int32_t)sin16(_x*_pk3+_pa1)+sin16(_y*_pk3+_pa2)+sin16((_x+_y)*_pk5+_pa3)+sin16((int32_t)((_dq*(uint32_t)_pkr)>>8)+_pa4);`,
+  `int32_t _s=(int32_t)sin16(_x*_pk3+_pa1)+_prow+sin16((_x+_y)*_pk5+_pa3)+sin16((int32_t)((_dq*(uint32_t)_pkr)>>8)+_pa4);`,
   `uint8_t _idx=(uint8_t)(((_s*45)>>15)+_pt8);`,
 ]
 
@@ -1146,7 +1149,7 @@ export function trailColumnPass(src: Channels[][], dst: Channels[][], x: number,
 
 /** Pass 1's inner loop for row `_y`, with `int32_t _s8` set. */
 export function trailRowPassCpp(src: string, dst: string): string {
-  return `for(int _x=0;_x<WIDTH;_x++){ int32_t _sx=_x*256-_s8; if(_sx<0)_sx+=WIDTH*256; else if(_sx>=WIDTH*256)_sx-=WIDTH*256; int _x0=_sx>>8,_xN=_x0+1<WIDTH?_x0+1:0; uint32_t _f=_sx&255,_g=256-_f; const CRGB &_a=${src}[_y*WIDTH+_x0],&_b=${src}[_y*WIDTH+_xN]; ${dst}[_y*WIDTH+_x]=CRGB((uint8_t)((_a.r*_g+_b.r*_f+128)>>8),(uint8_t)((_a.g*_g+_b.g*_f+128)>>8),(uint8_t)((_a.b*_g+_b.b*_f+128)>>8)); }`
+  return `for(int _x=0;_x<WIDTH;_x++){ int32_t _sx=(int32_t)_x*256-_s8; if(_sx<0)_sx+=(int32_t)WIDTH*256; else if(_sx>=(int32_t)WIDTH*256)_sx-=(int32_t)WIDTH*256; int _x0=_sx>>8,_xN=_x0+1<WIDTH?_x0+1:0; uint32_t _f=_sx&255,_g=256-_f; const CRGB &_a=${src}[_y*WIDTH+_x0],&_b=${src}[_y*WIDTH+_xN]; ${dst}[_y*WIDTH+_x]=CRGB((uint8_t)((_a.r*_g+_b.r*_f+128)>>8),(uint8_t)((_a.g*_g+_b.g*_f+128)>>8),(uint8_t)((_a.b*_g+_b.b*_f+128)>>8)); }`
 }
 
 /** Pass 2's inner loop for column `_x`, with `int32_t _s8` and `uint32_t _fd15` set. */
@@ -1743,7 +1746,7 @@ export function wireframeEdgeCpp(out: string, edges: string, edgeCount: number, 
     `    int32_t _px=_x0+(_dx*_s)/_steps,_py=_y0+(_dy*_s)/_steps,_br=${depthShade ? '(22784+166*(_d0+(_dd*_s)/_steps))>>8' : '255'};`,
     `    int _xa=max(0,(int)((_px-384)>>8)),_xb=min(WIDTH-1,(int)((_px+639)>>8)),_ya=max(0,(int)((_py-384)>>8)),_yb=min(HEIGHT-1,(int)((_py+639)>>8));`,
     `    for (int _y = _ya; _y <= _yb; _y++) for (int _x = _xa; _x <= _xb; _x++) {`,
-    `      int32_t _ex=_x*256+128-_px,_ey=_y*256+128-_py;`,
+    `      int32_t _ex=(int32_t)_x*256+128-_px,_ey=(int32_t)_y*256+128-_py;`,
     ...isqrtCpp('wc', '_ex*_ex+_ey*_ey', '_wcR').map((line) => `    ${line}`),
     `      int32_t _cv=256-(int32_t)_wcR; if (_cv<=0) continue;`,
     `      CRGB _add=_wfColor; _add.nscale8((uint8_t)((_br*_cv)>>8)); ${out}[_y*WIDTH+_x]+=_add; } } }`,
@@ -1777,7 +1780,7 @@ export function splatDiscQ8Cpp(px: string, py: string, r8: string, color: string
     `  int _x0=max(0,(int)((_sx-_sr-256)>>8)),_x1=min(WIDTH-1,(int)((_sx+_sr+511)>>8)),_y0=max(0,(int)((_sy-_sr-256)>>8)),_y1=min(HEIGHT-1,(int)((_sy+_sr+511)>>8));`,
     `  CRGB _pcol=${color};`,
     `  for(int _py=_y0;_py<=_y1;_py++) for(int _px=_x0;_px<=_x1;_px++){`,
-    `    int32_t _ex=_px*256+128-_sx,_ey=_py*256+128-_sy;`,
+    `    int32_t _ex=(int32_t)_px*256+128-_sx,_ey=(int32_t)_py*256+128-_sy;`,
     ...isqrtCpp('sp', '_ex*_ex+_ey*_ey', '_spR').map((line) => `  ${line}`),
     `    int32_t _cv=_sr+128-(int32_t)_spR; if(_cv<=0) continue; if(_cv>256) _cv=256;`,
     `    CRGB _add=_pcol; _add.nscale8((uint8_t)((_cv*255)>>8)); ${buf}[_py*WIDTH+_px]+=_add; } }`,
@@ -1800,6 +1803,6 @@ export function phyllotaxisPointCpp(n: string): string[] {
     `int32_t _pa=(int32_t)(((uint32_t)_i*${GOLDEN_ANGLE_A16_Q8}u)>>8)+_ps16;`,
     ...isqrtCpp('ph', `((uint32_t)_i*65536u)/(uint32_t)(${n})`, '_phR'),
     `int32_t _pcx=((int32_t)_phR*sin16((uint16_t)(_pa+16384)))>>15,_pcy=((int32_t)_phR*sin16((uint16_t)_pa))>>15;`,
-    `int32_t _phx=((256+_pcx)*(WIDTH-1))>>1,_phy=((256+_pcy)*(HEIGHT-1))>>1; uint8_t _phi=(uint8_t)((_i*255)/(${n}));`,
+    `int32_t _phx=((int32_t)(256+_pcx)*(WIDTH-1))>>1,_phy=((int32_t)(256+_pcy)*(HEIGHT-1))>>1; uint8_t _phi=(uint8_t)(((uint32_t)_i*255u)/(uint32_t)(${n}));`,
   ]
 }

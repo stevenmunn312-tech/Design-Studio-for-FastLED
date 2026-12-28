@@ -13,6 +13,7 @@
 // The full transition pool, beat-triggered early advance, and particle overlay
 // were later hardware-validated on ESP32-S3 + INMP441 hardware.
 
+import { xyTableCpp } from './output/xyTableCpp'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { unresolvedSketchNotice, withoutUnresolved } from '../build/parts/partResolution'
 import type { GroupRegistry } from '../state/graphEvaluator'
@@ -554,7 +555,7 @@ function buildPattern(
       if (ownerOf(alias.name) === 'leds') buffers.push(bufferAliasCpp('CRGB', pfx(alias.name), 'leds', false))
       continue
     }
-    const sliceBits = line.match(/^static const uint8_t (_bitsB?_[A-Za-z0-9_]+)\[8\]=/)
+    const sliceBits = line.match(/^static const uint8_t (_bitsB?_[A-Za-z0-9_]+)\[8\] PROGMEM=/)
     if (sliceBits) { helpers.set(`sliceBits:${naming.prefix}:${sliceBits[1]}`, pfx(line)); continue }
     // FrameFeedback's history ring buffer: `CRGB _fb_<id>[<capacity>][NUM_LEDS];`.
     if (/^CRGB _fb_[A-Za-z0-9_]+\[\d+\]\[NUM_LEDS\];$/.test(line)) { buffers.push(pfx(line)); continue }
@@ -1503,8 +1504,7 @@ export function generateShowSketch(
         L.push('')
       }
       if (!route.xyTable) continue
-      L.push(`const uint16_t _xytable_${route.safeId}[${route.width * route.height}] PROGMEM = { ${route.xyTable.join(',')} };`)
-      L.push(`uint16_t XY_${route.safeId}(uint8_t x, uint8_t y) { return pgm_read_word(&_xytable_${route.safeId}[(uint16_t)y * ${route.width} + x]); }`)
+      L.push(...xyTableCpp(route.xyTable, { suffix: `_${route.safeId}`, length: route.width * route.height, width: route.width }))
       L.push('')
     }
   } else if (singleShape) {
@@ -1516,8 +1516,7 @@ export function generateShowSketch(
   } else if (singleXy) {
     L.push(`// Physical wiring map (grid index -> physical LED index), baked from`)
     L.push(`// LED output layout/serpentine/tile settings.`)
-    L.push(`const uint16_t _xytable[NUM_LEDS] PROGMEM = { ${singleXy.join(',')} };`)
-    L.push(`uint16_t XY(uint8_t x, uint8_t y) { return pgm_read_word(&_xytable[(uint16_t)y * WIDTH + x]); }`)
+    L.push(...xyTableCpp(singleXy, { length: 'NUM_LEDS', width: 'WIDTH' }))
     L.push('')
   }
 
@@ -1882,7 +1881,7 @@ export function generateShowSketch(
       L.push('  }')
       L.push('  if (transitioning) {')
       L.push('    uint32_t seqTransDur = pgm_read_dword(&seqTransMs[seqStep]);')
-      L.push('    float p = seqTransDur > 0 ? (float)(now - phaseStart) / (float)seqTransDur : 1.0f;')
+      L.push('    float p = seqTransDur > 0 ? (float)fl::max<int32_t>(0, (int32_t)(now - phaseStart)) / (float)seqTransDur : 1.0f;')
       L.push('    if (p >= 1.0f) p = 1.0f;')
       L.push(`    ${renderCall('cur', 0, false)}; ::memmove(showA, leds, sizeof(CRGB) * NUM_LEDS);`)
       L.push(`    ${renderCall('nxt', 1, true)}; ::memmove(showB, leds, sizeof(CRGB) * NUM_LEDS);`)
@@ -1937,7 +1936,7 @@ export function generateShowSketch(
       L.push('    }')
     }
     L.push('  } else {')
-    L.push(`    float p = ${transDur} > 0 ? (float)(now - phaseStart) / ${transDur} : 1.0f;`)
+    L.push(`    float p = ${transDur} > 0 ? (float)fl::max<int32_t>(0, (int32_t)(now - phaseStart)) / ${transDur} : 1.0f;`)
     L.push('    if (p >= 1.0f) p = 1.0f;')
     L.push(`    ${renderCall('cur', 0, false)}; ::memmove(showA, leds, sizeof(CRGB) * NUM_LEDS);  // outgoing`)
     L.push(`    ${renderCall('nxt', 1, true)}; ::memmove(showB, leds, sizeof(CRGB) * NUM_LEDS);  // incoming`)

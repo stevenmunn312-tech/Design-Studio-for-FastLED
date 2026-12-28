@@ -10,6 +10,8 @@ This file provides repository guidance to Claude Code and other coding agents.
 
 Scripts live in `package.json`. The npm scripts intentionally suppress an upstream `punycode` warning; direct `npx vite` or `npx vitest` calls may still print it.
 
+Run only the tests a change touches: `npx vitest related <changed files> --run`, or the test files for that area. Do not run the full suite (`npm test`) locally unless the user asks: CI runs lint, the full suite and `tsc -b` on every push, and several sessions share this machine. Run `tsc -b` only when types changed, and give subagents the same rule. See [testing](docs/development/patterns/testing.md).
+
 <!-- END AUTO-MANAGED -->
 
 <!-- AUTO-MANAGED: architecture -->

@@ -987,7 +987,7 @@ export const requiredSymbols: Record<string, readonly string[]> = {
     '_cdSetText(_cd_screen[13], _rtcClockText(', '_cdFitText(_cd_screen[13].object', '_cdSetChecked(_cd_screen[2], (bool)((n_rtc_dateTime).valid))', 'float _cdReading = (float)(((float)(n_rtc_dateTime).second));', '_cdSetInteger(_cd_screen[8], _cdScaled(_cdReading, '],
   show: ['lv_display_set_default(_cdDisp_custom_tft)', '_pcE_controls_patternNext.update', '_selUpdate(_sel_show', '_tftNameActive_fixed_tft',
     // Master Speed takes its knob on its own Speed input, for the next pass.
-    '_showAnimSpeed = constrain(n_math_result, 0.0f, 4.0f);',
+    '_showAnimSpeed = isfinite(n_math_result) ? constrain(n_math_result, 0.0f, 4.0f) : 1.0f;',
     // Show Status pictures the LEDs: the show's own canvas, streamed live.
     'static void _tftPicture(', '_tftPicture(_tft_fixed_tft, ',
     '_cdSetText(_cd_screen[13], _patNameStr_show(_sel_show.active))', '_cdFitText(_cd_screen[13].object', 'static char _patNameStr_show_buf['],

@@ -227,7 +227,7 @@ export const WIFI_LINK_RETRY_MAX_MS = 60000
  */
 function wifiBootstrapCpp(wifi: WifiEmit): string {
   return [
-    `// Shared Wi-Fi bootstrap for Art-Net receive / NTP clock sync.`,
+    `// Shared Wi-Fi bootstrap: every network feature of this sketch joins through it.`,
     `static bool _wifiInit = false;`,
     `static uint32_t _wifiLastAttemptMs = 0;`,
     ...(wifi.linkRadio ? [

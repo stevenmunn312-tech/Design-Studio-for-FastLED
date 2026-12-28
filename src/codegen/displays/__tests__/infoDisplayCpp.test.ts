@@ -47,14 +47,14 @@ describe('OLED helpers', () => {
     const expected = cppStringLiteral(
       Object.keys(DEFAULT_FONT.glyphs).filter((ch) => ch.length === 1).sort().join(''),
     )
-    expect(helpers).toContain(`static const char _oledChars[] = ${expected};`)
+    expect(helpers).toContain(`static const char _oledChars[] PROGMEM = ${expected};`)
   })
 
   // The font contains a double quote and a question mark. Emitted raw, the
   // first ends the C++ string early and the second forms a trigraph.
   it('escapes the charset it emits', () => {
     expect(helpers).toContain('\\"')
-    expect(helpers).not.toMatch(/_oledChars\[\] = "[^\n]*[^\\]"[^;\n]/)
+    expect(helpers).not.toMatch(/_oledChars\[\] PROGMEM = "[^\n]*[^\\]"[^;\n]/)
   })
 
   // The offset is the whole reason the flush is page-by-page rather than a

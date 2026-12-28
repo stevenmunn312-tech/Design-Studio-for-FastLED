@@ -133,7 +133,7 @@ describe('custom displays in SD-player firmware', () => {
     const nodes = [panel('tft'), touch()]
     const cpp = generate(nodes, [edge('tft-touch', 'widget:slider:out', 'player', 'volume')])
     expect(cpp).toContain('PlayerControlsValue n_player_direct_controls;')
-    expect(cpp).toContain('n_player_direct_controls.volume = constrain(n_tft_touch_widget_slider_out, 0.0f, 1.0f);')
+    expect(cpp).toContain('n_player_direct_controls.volume = fminf(fmaxf(n_tft_touch_widget_slider_out, 0.0f), 1.0f);')
     expect(cpp).toContain('playerVolume = constrain((n_player_direct_controls.hasVolume ? n_player_direct_controls.volume : playerVolume) + n_player_direct_controls.volumeDelta, 0.0f, 1.0f);')
     expect(cpp).toContain('applyPlayerVolume();')
     expect(cpp).not.toContain('n_controls_controls')
@@ -153,7 +153,7 @@ describe('custom displays in SD-player firmware', () => {
     // The output's own Brightness is read as a normal sketch reads it; its
     // LED actions would latch a second lamp beside the player's.
     expect(generate([panel('tft'), touch()], [edge('tft-touch', 'widget:slider:out', 'out', 'brightness')]))
-      .toContain('constrain(n_tft_touch_widget_slider_out, 0.0f, 1.0f) * 255.0f')
+      .toContain('fminf(fmaxf(n_tft_touch_widget_slider_out, 0.0f), 1.0f) * 255.0f')
     expect(() => generate([panel('tft'), touch()], [edge('tft-touch', 'widget:button:out', 'out', 'ledToggle')])).toThrow('Player Controls')
   })
 

@@ -166,7 +166,7 @@ describe('showGenerator', () => {
     expect(cpp).toContain('renderPattern(nxt, animNow);')
     // Dwell and transition progress remain real elapsed durations.
     expect(cpp).toContain('if (now - phaseStart >= 8000) {')
-    expect(cpp).toContain('float p = (float)(now - phaseStart) / 1000;')
+    expect(cpp).toContain('float p = (float)fl::max<int32_t>(0, (int32_t)(now - phaseStart)) / 1000;')
     expect(cpp).toContain('phaseStart = now;')
   })
 
@@ -181,8 +181,8 @@ describe('showGenerator', () => {
 
     expect(cpp).toContain('float n_pot_value = analogRead(4) / DS_ANALOG_FULL_SCALE;')
     expect(cpp).toContain('static float _showAnimSpeed = 0.5000f;')
-    expect(cpp).toContain('_showAnimSpeed = constrain(n_pot_value, 0.0f, 4.0f);  // for the next pass')
-    expect(cpp.indexOf('_showAnimMs += _whole;')).toBeLessThan(cpp.indexOf('_showAnimSpeed = constrain'))
+    expect(cpp).toContain('_showAnimSpeed = isfinite(n_pot_value) ? constrain(n_pot_value, 0.0f, 4.0f) : 1.0f;  // for the next pass')
+    expect(cpp.indexOf('_showAnimMs += _whole;')).toBeLessThan(cpp.indexOf('_showAnimSpeed = isfinite'))
   })
 
   it('keeps the original direct millis clock when there is no Master Speed node', () => {
@@ -701,7 +701,7 @@ describe('showGenerator', () => {
     expect(cpp).toMatch(/const float minHold = fl::max\(1\.0f, constrain\(\S*n_pot_value\S*, 0\.0f, 86400\.0f\)\);/)
     expect(cpp).toContain('if (now - phaseStart >= paceHoldMs()) {')
     // A wired Transition opens the fade a property of zero would have cut.
-    expect(cpp).toContain('float p = transitionMs > 0 ? (float)(now - phaseStart) / transitionMs : 1.0f;')
+    expect(cpp).toContain('float p = transitionMs > 0 ? (float)fl::max<int32_t>(0, (int32_t)(now - phaseStart)) / transitionMs : 1.0f;')
   })
 
   it('counts beats for Sequence holds when Beat Transitions is on', () => {
@@ -1225,7 +1225,7 @@ describe('show sketch output geometry', () => {
   it('remaps a serpentine matrix through XY() into the physical array', () => {
     const cpp = show({ form: 'matrix', width: 4, height: 2, serpentine: true, dataPin: 5 })
     expect(cpp).toContain('CRGB ledsOut[NUM_LEDS];')
-    expect(cpp).toContain('const uint16_t _xytable[NUM_LEDS] PROGMEM = { 0,1,2,3,7,6,5,4 };')
+    expect(cpp).toContain('const uint8_t _xytable[NUM_LEDS] PROGMEM = { 0,1,2,3,7,6,5,4 };')
     expect(cpp).toContain('ledsOut[XY(_x, _y)] = leds[_y * WIDTH + _x];')
     expect(cpp).toContain('(ledsOut, NUM_LEDS);')
     const plain = show({ form: 'matrix', width: 4, height: 2, dataPin: 5 })
@@ -1721,8 +1721,8 @@ describe('pattern code lifted into a show', () => {
     expect(slice.render).toContain('_sliceBit(p0__bits_n,_leaf)')
     expect(slice.show).toContain('static inline _LatticeCell _triCell(')
     expect(slice.show).not.toContain('_hexCell(')
-    expect(slice.show).toMatch(/^static const uint8_t p0__bits_n\[8\]=/m)
-    expect(slice.show).toMatch(/^static const uint8_t p0__bitsB_n\[8\]=/m)
+    expect(slice.show).toMatch(/^static const uint8_t p0__bits_n\[8\] PROGMEM=/m)
+    expect(slice.show).toMatch(/^static const uint8_t p0__bitsB_n\[8\] PROGMEM=/m)
     expect(undeclared(slice)).toEqual([])
 
     const phi = build('FieldFormula', { formula: 'PHI * 0.1' })
@@ -1769,8 +1769,8 @@ describe('pattern code lifted into a show', () => {
     })
     const r = buildPatternRenderers(['a', 'b'], { a: slice('pinwheel'), b: slice('braid') } as unknown as GroupRegistry)
     expect(r.helpers.filter((helper) => helper === LATTICE_HELPER_CPP)).toHaveLength(1)
-    expect(r.helpers.some((helper) => helper.startsWith('static const uint8_t p0__bits_st[8]='))).toBe(true)
-    expect(r.helpers.some((helper) => helper.startsWith('static const uint8_t p1__bits_st[8]='))).toBe(true)
+    expect(r.helpers.some((helper) => helper.startsWith('static const uint8_t p0__bits_st[8] PROGMEM='))).toBe(true)
+    expect(r.helpers.some((helper) => helper.startsWith('static const uint8_t p1__bits_st[8] PROGMEM='))).toBe(true)
     expect(r.functions[1]).toContain('_sliceBit(p1__bits_st,_leaf)')
   })
 })

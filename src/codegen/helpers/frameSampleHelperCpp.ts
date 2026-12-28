@@ -4,14 +4,15 @@
 export const FRAME_SAMPLE_HELPER_CPP = `// ── Shared frame sampler ─────────────────────────────────────────────────────
 static inline int _frameSampleCoord(int v, int size, uint8_t edgeMode) {
   if (edgeMode == 1) return ((v % size) + size) % size;
-  if (edgeMode == 2 && (v < 0 || v >= size)) return -1;
-  return constrain(v, 0, size - 1);
+  else if (edgeMode == 2) return v < 0 || v >= size ? -1 : v;
+  else return constrain(v, 0, size - 1);
 }
 static inline CRGB _frameSamplePixel(const CRGB* f, int x, int y, uint8_t edgeMode) {
   if (!f) return CRGB::Black;
   x = _frameSampleCoord(x, WIDTH, edgeMode);
   y = _frameSampleCoord(y, HEIGHT, edgeMode);
-  return x < 0 || y < 0 ? CRGB::Black : f[y * WIDTH + x];
+  if (edgeMode == 2 && (x < 0 || y < 0)) return CRGB::Black;
+  return f[y * WIDTH + x];
 }
 static inline CRGB _sampleFrameScaled(const CRGB* f, float fx, float fy, uint8_t edgeMode, bool bilinear, float k) {
   if (!bilinear) {

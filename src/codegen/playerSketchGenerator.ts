@@ -1,3 +1,4 @@
+import { xyTableCpp } from './output/xyTableCpp'
 import { CREATE_AUDIO_PROCESSOR_CPP } from './audio/audioProcessorCpp'
 import { controlGraphCpp } from './controlGraph'
 import { cppCode } from './cppReachability'
@@ -718,7 +719,7 @@ export function generatePlayerSketch(
     : `(uint16_t)((selActive + 1${sequentialPatterns ? '' : ' + random(PATTERN_COUNT - 1)'}) % PATTERN_COUNT)`
   const rotatePick = pick.needsTable
     ? `(uint8_t)patternPick(rotateIndex, ${sequentialPatterns ? 2 : 1}, bandBit, 0)`
-    : `(uint8_t)((rotateIndex + 1${sequentialPatterns ? '' : ` + random(${patternCount - 1})`}) % ${patternCount})`
+    : `(uint8_t)((rotateIndex + 1${sequentialPatterns || patternCount <= 2 ? '' : ` + random(${patternCount - 1})`}) % ${patternCount})`
   const graphRouting = opts.controlGraph
   const timingExpression = (port: 'minTime' | 'maxTime' | 'transitionSec') =>
     graphRouting?.timingInputs[port] ?? `${patternTiming[port].toFixed(4)}f`
@@ -996,8 +997,7 @@ ${needsStereoLevels ? `        {
         `CRGB ${physical.array}[NUM_LEDS];   // the chain FastLED drives; leds is the composition canvas`,
         `// Physical wiring map (grid index -> physical LED index), baked from`,
         `// LED output layout/serpentine/tile settings.`,
-        `const uint16_t _xytable[NUM_LEDS] PROGMEM = { ${xyTable.join(',')} };`,
-        `uint16_t XY(uint8_t x, uint8_t y) { return pgm_read_word(&_xytable[(uint16_t)y * WIDTH + x]); }`,
+        ...xyTableCpp(xyTable, { length: 'NUM_LEDS', width: 'WIDTH' }),
       ]
       : []
   const physicalCopyLines = shape
@@ -1380,7 +1380,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     `      uint8_t resolved = (chosen >= 0 && chosen < ${patternCount}) ? (uint8_t)chosen : ${pick.needsTable
       ? '(opening ? patternPick(patternId, 3, bandBit, sectionBit) : patternPick(patternId, 1, bandBit, sectionBit))'
       : patternCount > 1
-        ? `(opening ? 0 : (uint8_t)((patternId + 1 + random(${patternCount - 1})) % ${patternCount}))`
+        ? `(opening ? 0 : (uint8_t)((patternId + 1${patternCount <= 2 ? '' : ` + random(${patternCount - 1})`}) % ${patternCount}))`
         : 'patternId'};`,
     ...(sequenceTransitions ? [
       '      if (!opening && resolved != patternId) {',
@@ -2077,7 +2077,21 @@ ${patternDecls}${postDecls}${entryOn ? `${playerEntryClockCpp(entryFlags)}\n` : 
 
 // ── Show file loader ──────────────────────────────────────────────────────────
 ${!genericPlayer ? `bool loadShowFile(const char* path) {
-  File f = SD.open(path, FILE_READ);
+  // A show that fails to load leaves nothing of the one before it: the song
+  // then plays with no events rather than the last song's.
+  if (showEvents) free(showEvents);
+  showEvents = nullptr;
+  eventCount = 0;
+  eventIdx = 0;
+  showDurationMs = 0;
+${bakedAudio ? `  if (audioEnv) free(audioEnv);
+  audioEnv = nullptr;
+${needsSpectrum ? '  if (audioEnvSpectrum) free(audioEnvSpectrum);\n  audioEnvSpectrum = nullptr;\n' : ''}  audioEnvFrames = 0;
+  audioEnvChannels = 1;
+  audioEnvLevelScale = 1.0f;
+${bakedDet ? `${[detVibe && 'audioDetVibe', detStructure && 'audioDetStructure', detPitch && 'audioDetPitch'].filter(Boolean).map((name) => `  if (${name}) free(${name});\n  ${name} = nullptr;\n`).join('')}  audioDetFrames = 0;
+  audioDetLast = 0xFFFFFFFF;
+` : ''}` : ''}  File f = SD.open(path, FILE_READ);
   if (!f) return false;
 
   // The file is checked, not trusted: a short read or an event count the
@@ -2091,8 +2105,6 @@ ${!genericPlayer ? `bool loadShowFile(const char* path) {
 
 ${showTempo ? '  showBpm = (float)(header[5] | (header[6] << 8)) / 10.0f;\n' : ''}  showDurationMs = ((uint32_t)header[7]) | ((uint32_t)header[8]<<8) |
                    ((uint32_t)header[9]<<16) | ((uint32_t)header[10]<<24);
-  if (showEvents) free(showEvents);
-  eventCount = 0;
   showEvents = (ShowEvent*)malloc((count > 0 ? count : 1) * sizeof(ShowEvent));
   if (!showEvents) { f.close(); return false; }
   eventCount = count;
@@ -2119,14 +2131,7 @@ ${bakedAudio ? `
   // frame. Version 3 stored L/R on the Loudness scale, from before the meter's
   // full scale moved; they are restated as they are read. Anything else
   // carries no envelope.
-  if (audioEnv) free(audioEnv);
-  audioEnv = nullptr;
-${needsSpectrum ? '  if (audioEnvSpectrum) free(audioEnvSpectrum);\n  audioEnvSpectrum = nullptr;\n' : ''}  audioEnvFrames = 0;
-  audioEnvChannels = 1;
-  audioEnvLevelScale = 1.0f;
-${bakedDet ? `${[detVibe && 'audioDetVibe', detStructure && 'audioDetStructure', detPitch && 'audioDetPitch'].filter(Boolean).map((name) => `  if (${name}) free(${name});\n  ${name} = nullptr;\n`).join('')}  audioDetFrames = 0;
-  audioDetLast = 0xFFFFFFFF;
-` : ''}  if (f.available() >= 12) {
+  if (f.available() >= 12) {
     uint8_t tag[4]; f.read(tag, 4);
 ${paramPlayer ? `    if (tag[0]=='P' && tag[1]=='A' && tag[2]=='R' && tag[3]=='M') {
       uint8_t nameCount = f.read();
@@ -2838,7 +2843,8 @@ static String provReadLine(uint32_t timeoutMs) {
     }
     int ch = Serial.read();
     if (ch == '\\n') break;
-    if (ch != '\\r') out += (char) ch;
+    // A command is a verb and a path. A flood with no newline must not grow the heap.
+    if (ch != '\\r' && out.length() < 512) out += (char) ch;
     last = millis();
   }
   return out;
@@ -3086,7 +3092,7 @@ ${hasDisplays ? '  songPoll();\n' : ''}${decoderTap ? '  updateDecoderAudio();  
   _netEnsureConnected();   // never blocks; retries every few seconds until joined
   // audio.loop() and the stations run on the radio task (radioStartTask).
 ${lines(radioFirmware!.loop)}${decoderTap ? '  updateDecoderAudio();  // drain PCM only after the decoder has fed I2S\n' : ''}
-` : `  if (!provTransferring && millis() - _dbgLast >= 2000) {
+` : `  if (millis() - _dbgLast >= 2000) {
     _dbgLast = millis();
     // sd= is here rather than only in the boot greeting because a serial
     // monitor is almost always opened *after* the board has booted, and would
@@ -3103,7 +3109,7 @@ ${decoderTap ? '  updateDecoderAudio();  // drain PCM only after the decoder has
 ${sdPlayer ? `  // A file the library gave up on stops it without an EOF, and nothing would
   // ever start the next track: the board sat silent until someone pressed
   // Next. Pausing is the only other way the decoder stops.
-  if (playbackReady && !provTransferring && !audioEnded && !audio.isRunning()${hasControls ? ' && !playerPaused' : ''}) {
+  if (playbackReady && !audioEnded && !audio.isRunning()${hasControls ? ' && !playerPaused' : ''}) {
     Serial.println("[audio] track stopped before it played, skipping it");
     audioEnded = true;
   }

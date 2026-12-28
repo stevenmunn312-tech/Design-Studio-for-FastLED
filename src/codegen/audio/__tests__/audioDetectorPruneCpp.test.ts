@@ -42,7 +42,8 @@ describe('unread audio detectors', () => {
     ]))
     expect(pruned).toContain('(void)_audioProcessor->getBassLevel();')
     expect(pruned).toContain('_audioBass = _audioProcessor->getBassLevel();')
-    expect(pruned).toContain('(void)(_audioProcessor->getMidLevel());')
+    // The unread sibling's poll goes: the read one keeps the detector.
+    expect(pruned).not.toContain('(void)(_audioProcessor->getMidLevel());')
     expect(pruned).not.toContain('getBPM')
     expect(pruned).not.toContain('onBeat')
     expect(pruned).not.toContain('getEqBin')

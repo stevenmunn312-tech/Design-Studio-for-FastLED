@@ -1,3 +1,4 @@
+import { ANALOG_FULL_SCALE, ANALOG_FULL_SCALE_CPP } from './helpers/analogReadCpp'
 import { withoutUnreadAudioDetectors } from './audio/audioDetectorPruneCpp'
 import { cppCode, cppUnits, pruneCpp, recordBodies, withAttachedComments, withoutBlankRuns } from './cppReachability'
 import { foldConstants, PURE_CALL, withoutEmptyIfs } from './cppSpecialize'
@@ -188,6 +189,61 @@ export function withoutUnreadLocals(source: string): string {
   }
 }
 
+const AGGREGATE_HEAD = /(?<![\w.>])((?:(?:static|const|constexpr)\s+)*)([A-Za-z_]\w*)((?:\s*\*(?:\s*const\b)?)*)\s+([A-Za-z_]\w*)\s*((?:\[[^\]]*\])*)\s*(=|;)/g
+const PLAIN_TYPE = /^(?:float|double|bool|char|int|long|short|unsigned|signed|size_t|u?int(?:8|16|32|64)_t|CRGB|CHSV)$/
+const NOT_A_TYPE = /^(?:return|else|goto|delete|new|case|typedef|using|struct|class|union|enum|extern|throw|do|operator|template|typename|namespace|static|const|constexpr)$/
+
+/**
+ * Drop arrays and struct values nothing reads: a string table whose only
+ * reader went with its unwired port, a bundle built for a wire that is not
+ * there. The scalar pass cannot see them (`name[] = {...}`, a struct type).
+ * Only a name the whole sketch mentions once goes, with an initializer that
+ * has no effect, of a built-in type or a sketch struct with no constructor.
+ */
+export function withoutUnreadAggregates(source: string): string {
+  const code = cppCode(source)
+  const counts = new Map<string, number>()
+  for (const name of code.matchAll(/\b[A-Za-z_]\w*\b/g)) counts.set(name[0], (counts.get(name[0]) ?? 0) + 1)
+  const members = recordBodies(code)
+  const edits: [number, number][] = []
+  for (const head of code.matchAll(AGGREGATE_HEAD)) {
+    const [, , type, , name, array, tail] = head
+    if (counts.get(name) !== 1 || NOT_A_TYPE.test(type) || !startsStatement(code, head.index!)) continue
+    if (members.some(([open, close]) => head.index! > open && head.index! < close)) continue
+    let end = head.index! + head[0].length
+    let init = ''
+    if (tail === '=') {
+      const from = end
+      for (let depth = 0; end < code.length; end++) {
+        if ('([{'.includes(code[end])) depth++
+        else if (')]}'.includes(code[end])) { if (--depth < 0) break } else if (code[end] === ';' && depth === 0) break
+      }
+      if (code[end] !== ';') continue
+      init = source.slice(from, end++).trim()
+      // A scalar with a plain initializer is the scalar pass's own.
+      if (!array && !init.startsWith('{')) continue
+    } else if (!array && PLAIN_TYPE.test(type)) continue
+    if (/\+\+|--|(?<![=!<>])=(?!=)/.test(cppCode(init)) || callsIn(cppCode(init)).some((call) => !PURE_CALL.test(call))) continue
+    if (!PLAIN_TYPE.test(type) && !isPlainStruct(code, type)) continue
+    edits.push(withAttachedComments(source, head.index!, end))
+  }
+  for (const [from, to] of edits.reverse()) source = source.slice(0, from) + source.slice(to)
+  return source
+}
+
+/** A struct the sketch defines with no constructor or destructor of its own. */
+function isPlainStruct(code: string, type: string): boolean {
+  const body = new RegExp(`\\bstruct\\s+${type}\\s*\\{`).exec(code)
+  if (!body) return false
+  const open = body.index + body[0].length - 1
+  let close = open + 1
+  for (let depth = 0; close < code.length; close++) {
+    if (code[close] === '{') depth++
+    else if (code[close] === '}' && --depth < 0) break
+  }
+  return !new RegExp(`(?<![\\w.>])~?${type}\\s*\\(`).test(code.slice(open, close))
+}
+
 // A bare `(void)name;` statement, after the same boundaries as a store.
 const VOID_STATEMENT = /(?<=(?:^|[;{}):]|\belse)\s*)\(void\)\s*([A-Za-z_]\w*)\s*;/gm
 
@@ -301,20 +357,63 @@ function splitDeclarators(list: string): Declarator[] | null {
   return parts
 }
 
+/** Scalars and aggregates in turn: an array's last reader is often a scalar,
+ * and a struct value's fields are scalars nothing else reads. */
+function withoutUnread(source: string): string {
+  for (;;) {
+    const next = withoutUnreadAggregates(withoutUnreadLocals(source))
+    if (next === source) return source
+    source = next
+  }
+}
+
 export function finishCpp(source: string): string {
   // Prune first, so folding reads only what is reached. Folding then removes
   // branches, and removing a caller can leave every remaining call passing
   // one literal, so the two alternate until neither changes anything.
-  source = pruneCpp(withoutUnreadLocals(source))
+  source = pruneCpp(withoutUnread(source))
   for (let folded = foldConstants(source); folded !== source; folded = foldConstants(source)) {
-    source = pruneCpp(withoutUnreadLocals(folded))
+    source = pruneCpp(withoutUnread(folded))
   }
   // This header belongs to the NTP path, not to every network consumer.
   if (!/\b(?:configTime|configTzTime|time_t|tm|gmtime|localtime|mktime|time)\b/.test(cppCode(source.replace(/#include <time.h>/g, '')))) {
     source = source.replace(/^#include <time.h>\r?\n/gm, '')
   }
+  // So does this one: only a sketch that opens a UDP socket names the class.
+  if (!/\b(?:WiFiUDP|NetworkUDP)\b/.test(cppCode(source))) source = source.replace(/^#include <WiFiUdp.h>\r?\n/gm, '')
+  // An `#else` whose branch was pruned away.
+  source = source.replace(/^[ \t]*#else\b[^\n]*\n(?:[ \t]*\r?\n)*(?=[ \t]*#endif\b)/gm, '')
   // After pruning: a detector whose value went unread is by now a bare call.
-  return withoutBlankRuns(withoutUnreadInputPins(withoutUnreadAudioDetectors(source)))
+  return withoutBlankRuns(withAnalogScaleHoisted(withoutUnreadInputPins(withoutUnreadAudioDetectors(source))))
+}
+
+const ANALOG_SCALE_BLOCK = ANALOG_FULL_SCALE_CPP.join('\n') + '\n'
+
+/**
+ * Each analog read emits the full-scale block beside itself, which puts it
+ * inside `loop()` and repeats it per read. One copy goes after the includes.
+ * Left as written when something before that point already uses the scale.
+ */
+function withAnalogScaleHoisted(source: string): string {
+  if (!source.includes(ANALOG_SCALE_BLOCK)) return source
+  const rest = source.split(ANALOG_SCALE_BLOCK).join('')
+  const lines = rest.split('\n')
+  let lastInclude = lines.length - 1
+  while (lastInclude >= 0 && !/^\s*#\s*include\b/.test(lines[lastInclude])) lastInclude--
+  let at = lastInclude + 1
+  // Past the conditional the include sits in.
+  let depth = 0
+  for (let i = 0; i <= lastInclude; i++) {
+    if (/^\s*#\s*if/.test(lines[i])) depth++
+    else if (/^\s*#\s*endif\b/.test(lines[i])) depth--
+  }
+  for (; depth > 0 && at < lines.length; at++) {
+    if (/^\s*#\s*if/.test(lines[at])) depth++
+    else if (/^\s*#\s*endif\b/.test(lines[at])) depth--
+  }
+  if (lines.slice(0, at).some((line) => line.includes(ANALOG_FULL_SCALE))) return source
+  lines.splice(at, 0, ...ANALOG_FULL_SCALE_CPP)
+  return lines.join('\n')
 }
 
 /**

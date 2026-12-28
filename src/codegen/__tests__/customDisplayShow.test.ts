@@ -116,10 +116,10 @@ describe('custom displays in generative shows', () => {
     const nodes = [panel('tft'), touch(), node('controls', 'ControlMap')]
     const edges = [edge('tft-touch', 'widget:slider:out', 'out', 'brightness'), edge('controls', 'controls', 'out', 'controls')]
     const cpp = generate(nodes, edges, { screen: document() })
-    expect(cpp).toContain('constrain(n_tft_touch_widget_slider_out, 0.0f, 1.0f) * _ledLevel_out')
+    expect(cpp).toContain('fminf(fmaxf(n_tft_touch_widget_slider_out, 0.0f), 1.0f) * _ledLevel_out')
     const hubNodes = [...root.filter((n) => n.id !== 'out'), node('out', 'MatrixOutput', { chipset: 'HUB75', width: 64, height: 32 }), ...nodes]
     const hub = generateShowSketch(hubNodes, [...routing, ...edges], groups, { displayDocuments: { screen: document() } })
-    expect(hub).toContain('constrain(n_tft_touch_widget_slider_out, 0.0f, 1.0f) * _ledLevel_out')
+    expect(hub).toContain('fminf(fmaxf(n_tft_touch_widget_slider_out, 0.0f), 1.0f) * _ledLevel_out')
     expect(hub).toContain('setBrightness8')
   })
 

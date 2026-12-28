@@ -27,7 +27,7 @@ describe('Text with a negative scroll', () => {
       edges.push(edge('s', 'text', 't', 'text'))
     }
     const cpp = generateCpp(nodes, edges)
-    expect(cpp).toMatch(new RegExp(`\\(\\(\\(\\(int\\)floorf\\([^;]*?\\)\\) % ${total}\\) \\+ ${total}\\) % ${total}`))
+    expect(cpp).toMatch(new RegExp(`\\(\\(\\(int32_t\\)floorf\\([^;]*?\\)\\) % ${total} \\+ ${total}\\) % ${total}`))
     if (wired) expect(cpp).toContain('// Text (wired)')
 
     const period = 35, phase = -0.5

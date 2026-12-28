@@ -24,6 +24,13 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- Generated sketches are smaller. A panel of 256 LEDs or fewer stores its wiring
+  map in half the flash. Display fonts, seven-segment digits, the presence
+  sensor's frame bytes and Slice Tiling's pattern bits no longer take RAM on
+  AVR and ESP8266 boards. Tables, clock values and sampler code that a project
+  does not use are left out.
+- Rain Ripples, Percussion Blobs, Vocal Aurora, Plasma and Image do less work
+  per pixel, with the same picture.
 - The "1 unavailable" count on the Hardware shelf says, on hover, which parts
   it means and why each cannot be added.
 - The save prompt shown before leaving a project says plainly what is unsaved
@@ -198,6 +205,25 @@ share link, migrating it where a shape has changed.
   reused, and a flash in progress is never stopped.
 - A switch or button wired into a number input reaches the sketch as 0 or 1
   instead of a raw true/false value.
+- A sketch using Shape, Blobs, Clock Display or a few audio
+  patterns did not compile on SAMD, megaAVR and UNO R4 boards (a bare `min` or
+  `max` after a `?:` was ambiguous there).
+- A Music Player show file that was cut short or damaged could restart the
+  board on the next song, or leave the last song's events and levels running
+  under the new one. The song now plays with no show.
+- On an ESP32, one oversized packet on the port stopped Art-Net, sACN, NTP or
+  clock sync from receiving again until the board restarted.
+- In a slideshow or Music Player, a wire that carried "not a number" into
+  Master Speed froze the animation for good, and into Brightness or Volume
+  gave a wrong level for that frame.
+- Timer and Stopwatch restarted when the board had been on for 49.7 days.
+- On an AVR board: Clock Display showed wrong digits past nine hours, Formula
+  Points coloured points past the 128th wrongly, scrolling Text jumped after a
+  long run, and Color Trails, Formula Points, Wireframe 3D and Fourier
+  Epicycles drew wrongly past the 127th LED of a strip.
+- A clock-synced follower could cut its first transition short.
+- A Music Player receiving files over USB could run out of memory when sent a
+  line with no end.
 
 ## [1.2.0] - 2026-12-27
 

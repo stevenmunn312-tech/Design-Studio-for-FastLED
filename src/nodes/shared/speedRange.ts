@@ -94,6 +94,9 @@ export function denormRate(value: number, max: number): number {
 
 /** C++ expression mapping a 0–1 `expr` onto `[0, max]` (codegen side). */
 export function rateCpp(expr: string, max: number): string {
-  const clamped = isCppNumber(expr) ? `constrain((${expr}), 0.0f, 1.0f)` : finiteClampCpp(expr)
-  return `(${clamped} * ${max.toFixed(3)}f)`
+  if (!isCppNumber(expr)) return `(${finiteClampCpp(expr)} * ${max.toFixed(3)}f)`
+  // A set value is clamped here, not on the board. It stays the same double
+  // literal times the same float, so the product is bit for bit what it was.
+  const value = parseFloat(expr)
+  return `(${value < 0 ? '0.0' : value > 1 ? '1.0' : expr} * ${max.toFixed(3)}f)`
 }

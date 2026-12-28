@@ -1,5 +1,5 @@
 import { example } from './example'
-import { FIRST_BUTTON_HANDLE } from '../../../state/player/buttonBank'
+import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../../state/player/buttonBank'
 import type { NodeReferenceMap } from './types'
 
 const NO_PIXELS = 'The LED preview is unchanged: this part changes the wiring plan, power checks or firmware rather than the picture.'
@@ -323,7 +323,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
       featured: 'Contactor',
       title: 'A button switches a bank of supplies',
       nodes: {
-        button: ['ButtonBank'],
+        button: ['ButtonBank', { buttons: singleButtonRow(4) }],
         power: ['Trigger', { triggerOp: 'toggle', initialState: true }],
         relay: ['RelayOutput', { in1Pin: 5 }],
         contactor: ['Contactor', { partId: 'finder-22-44-0-024-4310' }],

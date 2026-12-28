@@ -29,6 +29,8 @@ const ON_BEAT = /^\s*_audioProcessor->onBeat\(/
 const BEAT_COUNT_DECLARATION = /^static volatile uint32_t _audioBeatCount = 0;\s*$/
 
 const bareCall = (getter: string) => new RegExp(`^\\s*\\(void\\)\\(?_audioProcessor->${getter}\\([^()]*\\)\\)?;\\s*$`)
+// What pruning leaves of an unread value, as distinct from setup's own `(void)_audioProcessor->x();`.
+const prunedCall = (getter: string) => new RegExp(`^\\s*\\(void\\)\\(_audioProcessor->${getter}\\([^()]*\\)\\);\\s*$`)
 const anyCall = (getter: string) => new RegExp(`_audioProcessor->${getter}\\(`)
 
 export function withoutUnreadAudioDetectors(source: string): string {
@@ -38,7 +40,11 @@ export function withoutUnreadAudioDetectors(source: string): string {
   const beatRead = lines.some((line) => line.includes(BEAT_COUNT) && !ON_BEAT.test(line) && !BEAT_COUNT_DECLARATION.test(line))
   for (const group of DETECTOR_GROUPS) {
     const live = group.some((getter) => lines.some((line) => anyCall(getter).test(line) && !bareCall(getter).test(line)))
-    if (live) continue
+    if (live) {
+      // A read sibling keeps the detector; the unread value's own poll is only a call.
+      lines = lines.filter((line) => !group.some((getter) => prunedCall(getter).test(line)))
+      continue
+    }
     // `onBeat` builds the beat detector by itself, so with the beat read the
     // bare polls can still go; the registration stays.
     lines = lines.filter((line) => !group.some((getter) => bareCall(getter).test(line)))

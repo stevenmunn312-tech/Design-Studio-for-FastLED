@@ -96,7 +96,7 @@ describe('fixed touch routing in generative shows', () => {
       expect(cpp).toContain('pinMode(32, INPUT_PULLUP);')
       expect(cpp).toContain(`.update(n_button_button_1, _pcNow_last, true, ${debounceMs}u, ${repeatDelayMs}u, ${repeatIntervalMs}u)`)
       expect(cpp).toContain('n_last_controls.brightnessDelta -= 0.125f;')
-      expect(cpp).toContain('n_last_controls.brightness = constrain(n_knob_value, 0.0f, 1.0f);')
+      expect(cpp).toContain('n_last_controls.brightness = fminf(fmaxf(n_knob_value, 0.0f), 1.0f);')
       expect(cpp).toContain('if (n_last_controls.hasBrightness) _ledLevel_out = constrain(n_last_controls.brightness, 0.0f, 1.0f);')
       expect(cpp).toContain('if (n_last_controls.ledToggle) _ledOn_out = !_ledOn_out;')
       expect(cpp.indexOf('PlayerControlsValue n_first_controls;')).toBeLessThan(cpp.indexOf('PlayerControlsValue n_last_controls;'))
@@ -177,7 +177,7 @@ describe('fixed touch routing in generative shows', () => {
     expect(count(cpp, 'float mapFloat(')).toBe(1)
     expect(loop.indexOf('float n_map_result =')).toBeLessThan(loop.indexOf('bool n_compare_result ='))
     expect(loop.indexOf('bool n_compare_result =')).toBeLessThan(loop.indexOf('PlayerControlsValue n_pc_controls;'))
-    expect(loop).toContain('n_pc_controls.brightness = constrain(n_map_result, 0.0f, 1.0f);')
+    expect(loop).toContain('n_pc_controls.brightness = fminf(fmaxf(n_map_result, 0.0f), 1.0f);')
   })
 
   it('emits a scalar chain even without a wired Controls bundle', () => {

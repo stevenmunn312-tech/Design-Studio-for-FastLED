@@ -21,7 +21,7 @@ describe('Time and Wave controls', () => {
     expect(loop.match(/float n_time_time =/g)).toHaveLength(1)
     expect(loop.match(/float n_time_dt =/g)).toHaveLength(1)
     expect(loop.indexOf('float n_time_dt')).toBeLessThan(loop.indexOf('float n_wave_result'))
-    expect(loop).toContain('n_controls_controls.brightness = constrain(n_level_result, 0.0f, 1.0f);')
+    expect(loop).toContain('n_controls_controls.brightness = fminf(fmaxf(n_level_result, 0.0f), 1.0f);')
     if (mode === 'normal') {
       expect(loop).toContain('float n_time_time = t;')
       expect(loop.indexOf('float t = (float)((_tAnimMs) & 0x7FFFFFu) / 1000.0f;')).toBeLessThan(loop.indexOf('float n_time_time'))
@@ -29,7 +29,7 @@ describe('Time and Wave controls', () => {
     } else if (mode === 'show') {
       expect(loop).toContain('float _controlTime = (float)((animNow) & 0x7FFFFFu) / 1000.0f;')
       expect(loop.indexOf('uint32_t animNow =')).toBeLessThan(loop.indexOf('float _controlTime'))
-      expect(loop.indexOf('_showAnimSpeed = constrain(n_level_result')).toBeGreaterThan(loop.indexOf('float n_level_result'))
+      expect(loop.indexOf('_showAnimSpeed = isfinite(n_level_result')).toBeGreaterThan(loop.indexOf('float n_level_result'))
       expect(loop).toContain('render_p0(animNow)')
     } else {
       expect(loop).toContain('float _controlTime = (float)((millis()) & 0x7FFFFFu) / 1000.0f;')

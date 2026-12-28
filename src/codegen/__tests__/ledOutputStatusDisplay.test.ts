@@ -219,14 +219,14 @@ describe('a fixture status panel in a template build', () => {
     ]
     expect(findDisplayGeneratorIssues(nodes, edges).warnings).toEqual([])
     const loop = loopOf(generateShowSketch(nodes, edges, groups))
-    const level = 'constrain((float)(constrain(n_knob_value, 0.0f, 1.0f) * _ledLevel_out), 0.0f, 1.0f)'
+    const level = 'constrain((float)(fminf(fmaxf(n_knob_value, 0.0f), 1.0f) * _ledLevel_out), 0.0f, 1.0f)'
     expect(loop).toContain(`float _oledLvl_oled = ${level};`)
     expect(loop).toContain('"ON" : "BLACKOUT"')
     expect(loop).toContain('"LED String"')
     expect(loop).toContain('"144 LEDS"')
     expect(loop.indexOf('_ledOn_out = !_ledOn_out')).toBeGreaterThan(-1)
     expect(loop.indexOf('_ledOn_out = !_ledOn_out')).toBeLessThan(loop.indexOf('_oledLvl_oled'))
-    expect(loop.indexOf('constrain(n_knob_value, 0.0f, 1.0f) * _ledLevel_out'))
+    expect(loop.indexOf('fminf(fmaxf(n_knob_value, 0.0f), 1.0f) * _ledLevel_out'))
       .toBeLessThan(loop.indexOf('_oledLvl_oled'))
   })
 

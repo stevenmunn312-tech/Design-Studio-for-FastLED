@@ -1,4 +1,4 @@
-import { FIRST_BUTTON_HANDLE } from '../../../state/player/buttonBank'
+import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../../state/player/buttonBank'
 import { example, MATRIX, RING, STRIP } from './example'
 import type { NodeReferenceMap } from './types'
 
@@ -58,7 +58,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       nodes: {
         sea: ['Pacifica', { palette: 'ocean' }],
         dimmer: ['PotInput'],
-        blackout: ['ButtonBank'],
+        blackout: ['ButtonBank', { buttons: singleButtonRow(4) }],
         output: ['MatrixOutput', MATRIX(16, 16)],
       },
       wires: ['sea.frame > output.frame', 'dimmer.value > output.brightness', `blackout.${FIRST_BUTTON_HANDLE} > output.ledToggle`],
@@ -116,7 +116,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       featured: 'RelayOutput',
       title: 'One button for the LEDs and the lamp',
       nodes: {
-        button: ['ButtonBank'],
+        button: ['ButtonBank', { buttons: singleButtonRow(4) }],
         power: ['Trigger', { triggerOp: 'toggle', initialState: true }],
         relay: ['RelayOutput', { in1Pin: 5 }],
         glow: ['Pride2015', { speed: 0.35 }],
@@ -298,7 +298,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       featured: 'DFPlayerOutput',
       title: 'A doorbell that chimes and flashes',
       nodes: {
-        bell: ['ButtonBank'],
+        bell: ['ButtonBank', { buttons: singleButtonRow(4) }],
         ring: ['Trigger', { triggerOp: 'oneShot', holdTime: 3 }],
         chime: ['DFPlayerOutput', { uartRxPin: 16, uartTxPin: 17, busyPin: 27, track: 1, volume: 0.8, audioOutput: 'Speaker' }],
         flash: ['BeatFlash', { decay: 0.9, intensity: 1, colorSource: 'palette', palette: 'sunset' }],

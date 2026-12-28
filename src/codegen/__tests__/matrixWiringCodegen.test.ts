@@ -43,11 +43,11 @@ const COMBINATIONS: MatrixWiring[] = [false, true].flatMap((serpentine) =>
 /** The sketch's XY(x, y): its PROGMEM table indexed row-major, or the plain
  *  `y * WIDTH + x` the sketch falls back to when it emits no table. */
 function emittedXY(cpp: string): (x: number, y: number) => number {
-  const match = cpp.match(/const uint16_t _xytable\[(\d+)\] PROGMEM = \{ ([\d,]+) \};/)
+  const match = cpp.match(/const uint8_t _xytable\[(\d+)\] PROGMEM = \{ ([\d,]+) \};/)
   if (!match) return (x, y) => y * W + x
   const table = match[2].split(',').map(Number)
   expect(table).toHaveLength(Number(match[1]))
-  expect(cpp).toMatch(/uint16_t XY\(uint8_t x, uint8_t y\) \{ return pgm_read_word\(&_xytable\[\(uint16_t\)y \* \w+ \+ x\]\); \}/)
+  expect(cpp).toMatch(/uint16_t XY\(uint8_t x, uint8_t y\) \{ return pgm_read_byte\(&_xytable\[\(uint16_t\)y \* \w+ \+ x\]\); \}/)
   return (x, y) => table[y * W + x]
 }
 
@@ -104,12 +104,12 @@ describe('a graph at the default start corner and first run', () => {
 
   it('still bakes the row zig-zag table the old formula produced', () => {
     const cpp = graphCpp(output({ width: 4, height: 3, dataPin: 5, serpentine: true }))
-    expect(cpp).toContain('const uint16_t _xytable[12] PROGMEM = { 0,1,2,3,7,6,5,4,8,9,10,11 };')
+    expect(cpp).toContain('const uint8_t _xytable[12] PROGMEM = { 0,1,2,3,7,6,5,4,8,9,10,11 };')
   })
 
   it('keeps a tiled layout at defaults on its old table', () => {
     const cpp = graphCpp(output({ width: 4, height: 4, dataPin: 5, serpentine: false, layout: 'panels', tilesX: 2, tilesY: 2 }))
-    expect(cpp).toContain('const uint16_t _xytable[16] PROGMEM = { 0,1,4,5,2,3,6,7,8,9,12,13,10,11,14,15 };')
+    expect(cpp).toContain('const uint8_t _xytable[16] PROGMEM = { 0,1,4,5,2,3,6,7,8,9,12,13,10,11,14,15 };')
   })
 
   it('leaves the choice out of a HUB75 panel and a string', () => {

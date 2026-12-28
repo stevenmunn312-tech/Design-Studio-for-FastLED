@@ -13,7 +13,10 @@ describe('speedRange', () => {
   it('rateCpp emits a clamped, scaled C++ expression', () => {
     // A live wire can be NaN, which constrain() would pass on.
     expect(rateCpp('x', 2)).toBe('(fminf(fmaxf(x, 0.0f), 1.0f) * 2.000f)')
-    expect(rateCpp('0.5', 2)).toBe('(constrain((0.5), 0.0f, 1.0f) * 2.000f)')
+    // A set value is clamped at generation, and stays the same literal.
+    expect(rateCpp('0.5', 2)).toBe('(0.5 * 2.000f)')
+    expect(rateCpp('1.5', 2)).toBe('(1.0 * 2.000f)')
+    expect(rateCpp('-0.5', 2)).toBe('(0.0 * 2.000f)')
     expect(rateCpp('_v', 1.5)).toBe('(fminf(fmaxf(_v, 0.0f), 1.0f) * 1.500f)')
   })
 

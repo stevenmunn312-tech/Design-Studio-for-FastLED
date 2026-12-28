@@ -135,7 +135,7 @@ describe('the emitted driver', () => {
     const expected = cppStringLiteral(
       Object.keys(DEFAULT_FONT.glyphs).filter((ch) => ch.length === 1).sort().join(''),
     )
-    expect(helpers).toContain(`static const char _tftChars[] = ${expected};`)
+    expect(helpers).toContain(`static const char _tftChars[] PROGMEM = ${expected};`)
     expect(helpers).toContain('static const uint8_t _tftFont[')
   })
 

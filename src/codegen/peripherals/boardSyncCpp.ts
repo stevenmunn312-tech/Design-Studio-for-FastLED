@@ -304,6 +304,7 @@ function followerServiceCpp(show: boolean, transStyle: boolean, identity: SyncId
     `  for (int size = _syncUdp.parsePacket(); size > 0; size = _syncUdp.parsePacket()) {`,
     `    uint8_t pkt[${SYNC_DATAGRAM_BYTES}];`,
     `    int got = _syncUdp.read(pkt, sizeof(pkt));`,
+    `    while (_syncUdp.available() > 0) (void)_syncUdp.read();  // an unread tail would block every later packet (ESP32 core)`,
     `    if (got != ${SYNC_DATAGRAM_BYTES} || pkt[0] != 'F' || pkt[1] != 'L' || pkt[2] != 'S' || pkt[3] != 'Y' || pkt[4] != ${SYNC_VERSION}) continue;`,
     ...projectCheck,
     `    uint32_t leaderMs = ${readLE32(6)};`,

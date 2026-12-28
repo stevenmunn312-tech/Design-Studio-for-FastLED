@@ -67,7 +67,7 @@ describe('playerSketchGenerator', () => {
     const check = sketch.indexOf('track stopped before it played')
     expect(check).toBeGreaterThan(sketch.indexOf('  audio.loop();'))
     expect(check).toBeLessThan(sketch.indexOf('  if (audioEnded) {'))
-    expect(sketch).toMatch(/if \(playbackReady && !provTransferring && !audioEnded && !audio\.isRunning\(\)(?: && !playerPaused)?\) \{/)
+    expect(sketch).toMatch(/if \(playbackReady && !audioEnded && !audio\.isRunning\(\)(?: && !playerPaused)?\) \{/)
   })
 
   // The transition dispatcher carries the frame sampler, so a Frame Warp or
@@ -358,7 +358,7 @@ describe('playerSketchGenerator', () => {
       expect(cfg.ledXyTable).toEqual([0, 1, 2, 3, 7, 6, 5, 4])
       const sketch = generatePlayerSketch(cfg)
       expect(sketch).toContain('CRGB ledsOut[NUM_LEDS];')
-      expect(sketch).toContain('const uint16_t _xytable[NUM_LEDS] PROGMEM = { 0,1,2,3,7,6,5,4 };')
+      expect(sketch).toContain('const uint8_t _xytable[NUM_LEDS] PROGMEM = { 0,1,2,3,7,6,5,4 };')
       expect(sketch).toContain('ledsOut[XY(_x, _y)] = leds[_y * WIDTH + _x];')
       expect(sketch).toContain('(ledsOut, NUM_LEDS);')
       expect(generatePlayerSketch(withOutput({ form: 'matrix', width: 4, height: 2 }))).not.toContain('ledsOut')
@@ -592,7 +592,7 @@ describe('playerSketchGenerator', () => {
       expect(sketch).toContain('if (posMs - rotatedAtMs >= rotateLeadMs + paceHoldMs()) {')
       expect(sketch).toContain('if (holdKind == 1) return (uint32_t)(2.0000f * maxHold * 1000.0f);')
       expect(sketch).toContain('holdKind = r < 0.1200f ? 1 : r < 0.2400f ? 2 : 0;')
-      expect(sketch).toContain('if (holdKind == 2) burstLeft = (uint8_t)(7 + random(1));')
+      expect(sketch).toContain('if (holdKind == 2) burstLeft = 7;')
       expect(sketch).toContain('rotateLeadMs = transitionMs;\n      paceNext();')
       // Without Energy Pacing nothing reads the track's energy.
       expect(sketch).not.toContain('paceLevel')
@@ -850,8 +850,9 @@ describe('playerSketchGenerator', () => {
         /Serial\.println\("BYE"\);\n\s*provEndSession\(\);\n\s*(?:playbackReady = )?startPlayback\(\);/,
       )
       // The heartbeat is line-based like the protocol's own replies, so it
-      // must not interleave with them.
-      expect(sketch).toContain('if (!provTransferring && millis() - _dbgLast >= 2000) {')
+      // must not interleave with them: loop() returns before it mid-transfer.
+      expect(sketch.indexOf('if (provTransferring) return;')).toBeGreaterThan(0)
+      expect(sketch.indexOf('if (provTransferring) return;')).toBeLessThan(sketch.indexOf('millis() - _dbgLast >= 2000'))
     })
   })
 

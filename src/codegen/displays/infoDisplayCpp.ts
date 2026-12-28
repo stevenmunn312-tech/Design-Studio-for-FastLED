@@ -118,8 +118,8 @@ export function infoDisplayHelpersCpp(profile: InfoDisplayHelperProfile): string
 // unplugged and returned redraws itself without the loop polling it.
 #define OLED_REFRESH_MS 1000
 
-static const char _oledChars[] = ${font.chars};
-static const uint8_t _oledFont[${font.count} * OLED_FONT_W] = { ${font.table} };
+static const char _oledChars[] PROGMEM = ${font.chars};
+static const uint8_t _oledFont[${font.count} * OLED_FONT_W] PROGMEM = { ${font.table} };
 
 // Which wires carry the bytes. The layout, the page addressing and the column
 // offset above are identical either way — mirroring the split in
@@ -328,7 +328,7 @@ static void _oledPixel(OledPanel &p, int x, int y) {
 }
 
 static int _oledGlyphIndex(char c) {
-${displayGlyphFoldCpp()}  for (int i = 0; _oledChars[i] != 0; i++) if (_oledChars[i] == c) return i;
+${displayGlyphFoldCpp()}  for (int i = 0; ; i++) { char known = (char)pgm_read_byte(&_oledChars[i]); if (known == 0) break; if (known == c) return i; }
   return -1;
 }
 
@@ -345,7 +345,7 @@ static void _oledText(OledPanel &p, int x, int y, const char *text) {
     if (glyph < 0) glyph = _oledGlyphIndex('?');
     if (glyph >= 0) {
       for (int c = 0; c < OLED_FONT_W; c++) {
-        uint8_t column = _oledFont[(glyph * OLED_FONT_W) + c];
+        uint8_t column = pgm_read_byte(&_oledFont[(glyph * OLED_FONT_W) + c]);
         for (int r = 0; r < OLED_FONT_H; r++) if (column & (1 << r)) _oledPixel(p, cursor + c, y + r);
       }
     }

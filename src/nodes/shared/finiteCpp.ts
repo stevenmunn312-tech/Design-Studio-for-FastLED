@@ -27,8 +27,20 @@ const SWITCH = /^(constrain\()?\((n_\w+|\(n_\w+ >= [\d.]+f\)) \? 1\.0f : 0\.0f\)
 /** A number or a switch: it cannot be NaN or infinite. */
 export const isCppFinite = (expr: string): boolean => isCppNumber(expr) || SWITCH.test(expr)
 
+/** `finiteClampCpp`'s own output over the same range: one call that spans the whole expression. */
+function isOwnClamp(expr: string, lo: string, hi: string): boolean {
+  if (!expr.startsWith('fminf(fmaxf(') || !expr.endsWith(`, ${lo}), ${hi})`)) return false
+  let depth = 0
+  for (let i = 'fminf'.length; i < expr.length - 1; i++) {
+    if (expr[i] === '(') depth++
+    else if (expr[i] === ')' && --depth === 0) return false
+  }
+  return true
+}
+
 /** `constrain(expr, lo, hi)`, with NaN landing on `lo` when `expr` can be live. */
 export function finiteClampCpp(expr: string, lo = '0.0f', hi = '1.0f', separator = ', '): string {
+  if (isOwnClamp(expr, lo, hi)) return expr
   return isCppNumber(expr)
     ? `constrain(${[expr, lo, hi].join(separator)})`
     : `fminf(fmaxf(${expr}, ${lo}), ${hi})`

@@ -344,10 +344,12 @@ export function timerCpp(
       `  uint32_t _tmrDurMs_${id} = (uint32_t)(_tmrDur_${id} * 1000.0f + 0.5f);`,
     ] : []),
     `  static uint32_t ${acc} = 0; static uint32_t ${last} = 0;`,
+    `  static bool _tmrInit_${id} = false;`,
     ...(timer ? [`  static float _tmrLastDur_${id} = -1.0f;`] : []),
     ...(resetWired ? [`  static bool ${prevReset} = false;`, `  bool _tmrReset_${id} = ${expr.reset};`] : []),
     `  uint32_t _tmrNow_${id} = millis();`,
-    `  if (${last} == 0 || _tmrNow_${id} < ${last}) { ${last} = _tmrNow_${id}; ${acc} = ${start};${timer ? ` _tmrLastDur_${id} = _tmrDur_${id};` : ''}${resetWired ? ` ${prevReset} = false;` : ''} }`,
+    // A flag, not a zero or backward test: millis() passes both at its rollover.
+    `  if (!_tmrInit_${id}) { _tmrInit_${id} = true; ${last} = _tmrNow_${id}; ${acc} = ${start};${timer ? ` _tmrLastDur_${id} = _tmrDur_${id};` : ''}${resetWired ? ` ${prevReset} = false;` : ''} }`,
     `  uint32_t _tmrDt_${id} = _tmrNow_${id} - ${last} > 250u ? 250u : _tmrNow_${id} - ${last};`,
     ...(timer ? [`  if (fabsf(_tmrLastDur_${id} - _tmrDur_${id}) > 0.0001f) { ${acc} = _tmrDurMs_${id}; _tmrLastDur_${id} = _tmrDur_${id}; _tmrDt_${id} = 0u; }`] : []),
     ...(resetWired ? [`  if (_tmrReset_${id} && !${prevReset}) { ${acc} = ${start}; _tmrDt_${id} = 0u; }`] : []),

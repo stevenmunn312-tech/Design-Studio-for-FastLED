@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { INOISE8_3D_HOST_CPP, INOISE8_HOST_CPP, LIB8TION_HOST_CPP, inoise8, inoise8x3 } from '../../nodes/shared/lib8tion'
 import {
-  PACIFICA_PIXEL_CPP, PLASMA_PIXEL_CPP, PRIDE_PIXEL_CPP, PRISM_FLASH_TABLE, PRISM_SHARD_TABLE,
+  PACIFICA_PIXEL_CPP, PLASMA_PIXEL_CPP, PLASMA_ROW_CPP, PRIDE_PIXEL_CPP, PRISM_FLASH_TABLE, PRISM_SHARD_TABLE,
   SHOCK_GAUSS_TABLE, SHOCK_ISQRT_CPP, TWINKLE_PIXEL_CPP, auroraFrameCpp, auroraPixel, auroraPixelCpp,
   auroraRow, cascadeFrame, cascadeFrameCpp, cascadePixel, cascadePixelCpp, pacificaPixel, plasmaFrame, plasmaIndex,
   powTableCpp, pridePixel, prismPixel, prismPixelCpp, shockFrame, shockPixel, shockPixelCpp, stormFrameCpp,
@@ -78,7 +78,7 @@ describe.skipIf(!HAS_GPP)('integer pattern kernels native parity', () => {
     ]) {
       const native = runNative(W, H,
         [`int32_t _pa1=${f.a1},_pa2=${f.a2},_pa3=${f.a3},_pa4=${f.a4},_pk3=${f.k3},_pk5=${f.k5},_pkr=${f.kr}; uint8_t _pt8=${f.t8};`],
-        PLASMA_PIXEL_CPP, '"%u ",_idx')
+        [PLASMA_ROW_CPP, ...PLASMA_PIXEL_CPP], '"%u ",_idx')
       expect(grid(W, H, (x, y) => [plasmaIndex(x, y, W, H, f)])).toEqual(native)
     }
   }, 60_000)

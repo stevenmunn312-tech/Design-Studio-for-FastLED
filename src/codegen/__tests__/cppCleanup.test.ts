@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { withoutUnreadLocals } from '../cppCleanup'
+import { finishCpp, withoutUnreadAggregates, withoutUnreadLocals } from '../cppCleanup'
 
 describe('withoutUnreadLocals and warning silencers', () => {
   it('treats a bare (void)name; as no read and drops it with the declaration', () => {
@@ -80,5 +80,59 @@ describe('withoutUnreadLocals and record members', () => {
 };
 `
     expect(withoutUnreadLocals(source)).toContain('bool _failed = false;')
+  })
+})
+
+describe('withoutUnreadAggregates', () => {
+  it('drops a table and a struct value nothing reads, and keeps what is read', () => {
+    const source = [
+      'struct Stamp { float hour; bool valid; };',
+      'struct Guard { Guard(); };',
+      'static const char* const _names[] = { "a", "b" };',
+      'static const uint8_t _map[4] PROGMEM = { 0, 1, 2, 3 };',
+      'void loop() {',
+      '  Stamp unread = { 1.0f, true };',
+      '  Stamp spare;',
+      '  Guard held;',
+      '  uint8_t made[2] = { next(), 2 };',
+      '  out[0] = pgm_read_byte(&_map[1]);',
+      '}',
+    ].join('\n')
+    const result = withoutUnreadAggregates(source)
+    expect(result).not.toMatch(/_names|unread|spare/)
+    // Read, constructed, or initialized by a call that may have an effect.
+    expect(result).toContain('_map[4] PROGMEM')
+    expect(result).toContain('Guard held;')
+    expect(result).toContain('uint8_t made[2] = { next(), 2 };')
+  })
+})
+
+describe('finishCpp', () => {
+  it('ends a function at the return of a bare block a folded branch left', () => {
+    const result = finishCpp([
+      'static int pick(int a) {',
+      '  if (true) {',
+      '    return a;',
+      '  }',
+      '  int b = a * 2;',
+      '  return b;',
+      '}',
+      'void loop() { out[0] = pick(3); }',
+    ].join('\n'))
+    expect(result).not.toMatch(/int b|return b/)
+    expect(result).toContain('return a;')
+  })
+
+  it('moves the analog full-scale block out of loop(), once', () => {
+    const block = '#ifndef DS_ANALOG_FULL_SCALE\n#if defined(CONFIG_IDF_TARGET_ESP32S2)\n#define DS_ANALOG_FULL_SCALE 8191.0f  // 13-bit analogRead\n#elif defined(ESP32)\n#define DS_ANALOG_FULL_SCALE 4095.0f  // 12-bit analogRead\n#else\n#define DS_ANALOG_FULL_SCALE 1023.0f  // 10-bit analogRead\n#endif\n#endif\n'
+    const result = finishCpp(`#include <FastLED.h>\nvoid loop() {\n${block}  out[0] = analogRead(1) / DS_ANALOG_FULL_SCALE;\n${block}  out[1] = analogRead(2) / DS_ANALOG_FULL_SCALE;\n}\n`)
+    expect(result.split('#ifndef DS_ANALOG_FULL_SCALE').length - 1).toBe(1)
+    expect(result.indexOf('#ifndef DS_ANALOG_FULL_SCALE')).toBeLessThan(result.indexOf('void loop()'))
+  })
+
+  it('drops an #else whose branch was pruned and an include nothing uses', () => {
+    const result = finishCpp('#include <WiFiUdp.h>\nvoid loop() {\n#if defined(ESP32)\n  out[0] = 1;\n#else\n#endif\n}\n')
+    expect(result).not.toMatch(/#else|WiFiUdp/)
+    expect(finishCpp('#include <WiFiUdp.h>\nstatic WiFiUDP udp;\nvoid loop() { udp.flush(); }\n')).toContain('#include <WiFiUdp.h>')
   })
 })

@@ -202,6 +202,21 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   twin, so a NaN or infinity reads 0 on both sides. Never hand `isfinite` or `isnan` a bool: the
   cores disagree on integral arguments. `floatExpr` turns a bool source into `(x ? 1.0f : 0.0f)`
   and `isCppFinite` recognises that form, so no guard is emitted for it.
+- **`int` is 16 bits on AVR.** A product of a canvas coordinate or an index is computed in `int`
+  before it widens into an `int32_t`, so `_x*256` overflows from pixel 128 of a strip (matrices stop
+  at 64 a side, so only a run shows it) and `_i*255` from index 129. Cast the first operand:
+  `(int32_t)_x*256`, `(uint32_t)_i*255u`. A whole-seconds or phase cast that can pass 32767 is
+  `(int32_t)floorf(...)`, and what it prints with `%d` is cast back to `int` after the divide.
+  The native parity tests run on a 32-bit host and cannot see this.
+- **Read a datagram, then drain it.** On the ESP32 core `parsePacket()` returns 0 while any byte of
+  the last datagram is unread, so a packet longer than the buffer stops reception for good. Every UDP
+  reader follows its `read` with `while (udp.available() > 0) (void)udp.read();` (not `flush()`,
+  which sends on the ESP8266 core).
+- **Constant tables are `PROGMEM` and read through `pgm_read_*`**: fonts, glyphs, frame headers,
+  pattern bits. A plain `const` array is copied to RAM on AVR and ESP8266. The wiring map goes through
+  `xyTableCpp` (`src/codegen/output/xyTableCpp.ts`), which stores bytes when every index fits one.
+- **A timer's first pass is a `static bool`, never `last == 0` or `now < last`**: `millis()`
+  passes both at its rollover.
 - **Only the ESP cores have `Wire.begin(sda, scl)`.** AVR, megaAVR, Renesas, RP2040 and Teensy lack
   it, and on the Adafruit SAMD core the call matches `begin(address, generalCall)` and starts an I2C
   peripheral: it compiles and no sensor answers. A sensor emitter may name its pins; the line that
@@ -480,12 +495,20 @@ emitters and need the same `min`/`max` qualification on ArduinoCore-API boards.
   per block as well as sketch-wide, so two nodes' blocks that each declare `r` are judged apart; a name
   any `#` line mentions falls back to the sketch-wide count. A port output declared in both arms of an
   `#if`/`#else` goes with the reads feeding it.
+- `withoutUnreadAggregates` does the same for what the scalar pass cannot see: an array or a struct
+  value the whole sketch names once (a string table whose reader went with an unwired port, a bundle
+  built for no wire). The initializer must have no effect, and the type must be built in or a sketch
+  struct with no constructor.
+- `finishCpp` also drops `#include <WiFiUdp.h>` from a sketch that opens no UDP socket, an `#else`
+  whose branch was pruned, and moves the analog full-scale block (`ANALOG_FULL_SCALE_CPP`), which each
+  analog read emits beside itself, out of `loop()` to one copy after the includes.
 - `foldConstants` removes what a value fixed at generation decides. A `bool` nothing changes, or only
   ever stored its starting value, becomes its literal. A by-value integral or `bool` parameter that
   every call passes the same literal for is dropped, but only when that removes an `if`, `switch` or
   `case` (directly or in a function it is passed to); a literal that only feeds arithmetic or a clamp
   stays an argument. Then literal conditions, ternaries, `switch`es and `#define NAME <number>`
-  comparisons fold, statements after a block-level `return`/`break` go, and an `if` with an empty body
+  comparisons fold, statements after a block-level `return`/`break` go (also after a bare block that
+  ends in one, which is what a folded `if` leaves), and an `if` with an empty body
   and a pure condition goes. `finishCpp` prunes, then alternates folding and pruning until nothing
   changes.
 - `pruneCpp` (`src/codegen/cppReachability.ts`) removes file-scope units unreachable from `setup`,

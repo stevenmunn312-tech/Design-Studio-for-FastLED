@@ -2,8 +2,9 @@ import { cppCode } from './cppReachability'
 
 const FASTLED_INCLUDE = /^#include <FastLED\.h>/m
 // A call by its bare name: not a member, not already qualified, and not the
-// tail of a longer name. `min<int>(` counts.
-const BARE_CALL = /(?<![\w:.>])(min|max)(?=\s*(?:<[\w\s:]+>\s*)?\()/g
+// tail of a longer name. `min<int>(` counts. Only `::` and `->` qualify: a
+// lone `:` or `>` is a ternary arm or a comparison (`c?a:min(b,c)`, `a>max(b,c)`).
+const BARE_CALL = /(?<![\w.]|::|->)(min|max)(?=\s*(?:<[\w\s:]+>\s*)?\()/g
 // A sketch (a Code node, say) that defines its own `min` or `max` keeps it.
 const OWN_DEFINITION = /\b[A-Za-z_]\w*[\s*&]+(?:min|max)\s*\([^;{}]*\)\s*(?:const\s*)?\{/
 

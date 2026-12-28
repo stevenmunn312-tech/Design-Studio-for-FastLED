@@ -310,11 +310,21 @@ export function tftDisplayHelpersCpp(
   const spiGlobals = profile.spi
     ? `${SPI_BUS_CPP}\nstatic SPISettings _tftSpi(40000000, MSBFIRST, SPI_MODE0);`
     : ''
-  const transportFields = mixedTransport
-    ? `  bool parallel;\n  uint8_t d[8];\n  uint8_t wr;`
-    : profile.parallel
-      ? `  uint8_t d[8];\n  uint8_t wr;`
-      : ''
+  // Each comment goes with its field: an SPI-only sketch has neither.
+  const busField = `  // Which bus this panel speaks. The same controller ships on both: an ILI9341
+  // is an ILI9341 whether its bytes arrive down one data line or eight, so the
+  // command set, windowing and every layout above are shared and only the three
+  // bus primitives below branch.
+  bool parallel;
+`
+  const parallelFields = `  // 8-bit parallel only. Data lines least-significant first, then the write
+  // strobe the controller latches on. RD is never pulsed - nothing here reads
+  // the panel - but the sketch holds it high so the panel does not drive the
+  // bus back while we are writing it.
+  uint8_t d[8];
+  uint8_t wr;
+`
+  const transportFields = `${mixedTransport ? busField : ''}${profile.parallel ? parallelFields : ''}`
   const textCacheField = profile.textSlots > 0
     ? `  char text[TFT_TEXT_SLOTS][TFT_SLOT_CHARS + 1];`
     : ''
@@ -590,8 +600,8 @@ static void _tftTime(char *dst, size_t dstSize, float seconds) {
 #define TFT_COLMOD  0x3A
 #define TFT_NORON   0x13
 
-static const char _tftChars[] = ${font.chars};
-static const uint8_t _tftFont[${font.count} * TFT_FONT_W] = { ${font.table} };
+static const char _tftChars[] PROGMEM = ${font.chars};
+static const uint8_t _tftFont[${font.count} * TFT_FONT_W] PROGMEM = { ${font.table} };
 
 // One transaction speed for every panel on the bus. 40 MHz is inside the
 // ST7789's rated write clock and is what the 2.4-inch module's ribbon will
@@ -602,16 +612,7 @@ struct TftPanel {
   uint8_t cs, dc;
   // Backlight. 255 means the module ties it high and there is nothing to drive.
   uint8_t bl;
-  // Which bus this panel speaks. The same controller ships on both: an ILI9341
-  // is an ILI9341 whether its bytes arrive down one data line or eight, so the
-  // command set, windowing and every layout above are shared and only the three
-  // bus primitives below branch.
-${transportFields}
-  // 8-bit parallel only. Data lines least-significant first, then the write
-  // strobe the controller latches on, then the read strobe. RD is never
-  // pulsed - nothing here reads the panel - but it is held high so the panel
-  // does not drive the bus back while we are writing it.
-  // Visible size as mounted, so a rotated panel is not a special case here.
+${transportFields}  // Visible size as mounted, so a rotated panel is not a special case here.
   int16_t w, h;
   // Where the visible window starts in controller RAM at this rotation. Zero
   // on a panel whose glass matches its frame memory; 80 on the 1.3-inch module
@@ -826,7 +827,7 @@ ${valueDirtyHelper}
 // ── Drawing ─────────────────────────────────────────────────────────────────
 
 static int _tftGlyphIndex(char c) {
-${displayGlyphFoldCpp()}  for (int i = 0; _tftChars[i] != 0; i++) if (_tftChars[i] == c) return i;
+${displayGlyphFoldCpp()}  for (int i = 0; ; i++) { char known = (char)pgm_read_byte(&_tftChars[i]); if (known == 0) break; if (known == c) return i; }
   return -1;
 }
 
@@ -891,7 +892,7 @@ static void _tftCell(TftPanel &p, int x, int y, int w, int h, int at, const char
             }
             columns = glyph < 0 ? 0 : &_tftFont[glyph * TFT_FONT_W];
           }
-          lit = columns != 0 && (columns[col] & bit) != 0;
+          lit = columns != 0 && (pgm_read_byte(&columns[col]) & bit) != 0;
         }
       }
       uint16_t v = lit ? color : background;

@@ -228,7 +228,7 @@ describe('the emitted sketch', () => {
     const pot = node('p', 'PotInput', { pin: 34 })
     const src = generateCpp([white, pot, output()], [frameEdge, edge('eb', 'p', 'value', 'out', 'brightness')])
     expect(src).toContain('nscale8_video(_outLevel_out)')
-    expect(src).toContain('constrain(')
+    expect(src).toContain('fminf(fmaxf(n_p_value, 0.0f), 1.0f)')
   })
 
   // Every geometry branch has converged on the physical array by then, so one
@@ -556,7 +556,7 @@ describe('the emitted sketch, for a bundle', () => {
   it('reads the latch through the same runtime block the wires use', () => {
     const src = generateCpp([white, button, controls, output()], wires)
     expect(src).toContain('if (!(_ledOn_out))')
-    expect(src).toContain('constrain(_ledLevel_out, 0.0f, 1.0f)')
+    expect(src).toContain('fminf(fmaxf(_ledLevel_out, 0.0f), 1.0f)')
   })
 
   it('multiplies a wired Brightness by the latched level', () => {

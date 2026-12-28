@@ -147,7 +147,7 @@ ${profile.ht16k33 ? '#define SEG_HAS_HT16K33 1\n' : ''}#define SEG_FAULT_NONE 0
 // unplugged and returned redraws itself without the loop polling it.
 #define SEG_REFRESH_MS 1000
 
-static const uint8_t _segDigitGlyph[10] = { ${tm1637GlyphTable()} };
+static const uint8_t _segDigitGlyph[10] PROGMEM = { ${tm1637GlyphTable()} };
 static const uint8_t _segDash  = ${DASH};
 static const uint8_t _segBlank = ${BLANK};
 static const uint8_t _segE = ${E_GLYPH};
@@ -204,7 +204,7 @@ static void _tmByte(SegDisplay &d, uint8_t value) {
 
 ${profile.ht16k33 ? '#endif\n\n#if SEG_HAS_TM1637 || SEG_HAS_HT16K33\n' : ''}// Raw segment bytes, bit 0 = top bar through bit 6 = centre, bit 7 = point.
 static uint8_t _tmSegments(char c) {
-  if (c >= '0' && c <= '9') return _segDigitGlyph[c - '0'];
+  if (c >= '0' && c <= '9') return pgm_read_byte(&_segDigitGlyph[c - '0']);
   if (c == '-') return _segDash;
   if (c == 'E') return _segE;
   if (c == 'A') return 0x${SEGMENT_GLYPHS.A.toString(16)};
@@ -228,9 +228,7 @@ static void _tmFlush(SegDisplay &d, const char *text, int decimalMask, bool colo
 }
 #endif
 
-${profile.ht16k33 ? HT16K33_DRIVER_CPP : ''}// ── MAX7219 ─────────────────────────────────────────────────────────────────
-
-#if SEG_HAS_MAX7219
+${profile.ht16k33 ? HT16K33_DRIVER_CPP : ''}${profile.max7219 ? '// ── MAX7219 ─────────────────────────────────────────────────────────────────\n\n' : ''}#if SEG_HAS_MAX7219
 static void _maxSend(SegDisplay &d, uint8_t reg, uint8_t value) {
   digitalWrite(d.cs, LOW);
   uint16_t frame = ((uint16_t)reg << 8) | value;

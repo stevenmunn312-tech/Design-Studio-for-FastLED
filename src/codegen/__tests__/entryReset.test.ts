@@ -219,7 +219,8 @@ describe('entry reset', () => {
     const sketch = generatePlayerSketch({}, resetting, { genericPlayer: true })
     expect(sketch).toContain('float entryClock(')
     expect(sketch).toContain('render_p0(ms, entry)')
-    expect(sketch).toContain('entryClock(0, patternId, posMs, true, &entry)')
+    // One caller, always a new entry: the flag folds into the helper.
+    expect(sketch).toContain('entryClock(0, patternId, posMs, &entry)')
     expect(sketch).not.toContain('renderPattern(patternId, t)')
   })
 

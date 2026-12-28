@@ -19,6 +19,7 @@
 // is not sidestepped.
 
 import { type ButtonEdgeSettings } from '../../state/player/transportBridge'
+import { finiteClampCpp } from '../../nodes/shared/finiteCpp'
 import { ENCODER_COUNTS_PER_STEP, ENCODER_RESEAT_COUNTS } from '../../state/patterns/patternSelection'
 
 /** Adjustment buttons repeat; transport and blackout fire once per press. */
@@ -221,14 +222,14 @@ export function playerControlsServiceCpp(emit: PlayerControlsEmit): string[] {
     const pad = emit.volumeGateExpr ? '  ' : ''
     if (emit.volumeGateExpr) lines.push(`    if (${emit.volumeGateExpr}) {`)
     lines.push(`    ${pad}${variable}.hasVolume = true;`)
-    lines.push(`    ${pad}${variable}.volume = constrain(${emit.volumeExpr}, 0.0f, 1.0f);`)
+    lines.push(`    ${pad}${variable}.volume = ${finiteClampCpp(emit.volumeExpr)};`)
     if (emit.volumeGateExpr) lines.push(`    }`)
   }
   if (emit.brightnessExpr) {
     const pad = emit.brightnessGateExpr ? '  ' : ''
     if (emit.brightnessGateExpr) lines.push(`    if (${emit.brightnessGateExpr}) {`)
     lines.push(`    ${pad}${variable}.hasBrightness = true;`)
-    lines.push(`    ${pad}${variable}.brightness = constrain(${emit.brightnessExpr}, 0.0f, 1.0f);`)
+    lines.push(`    ${pad}${variable}.brightness = ${finiteClampCpp(emit.brightnessExpr)};`)
     if (emit.brightnessGateExpr) lines.push(`    }`)
   }
   lines.push(`  }`)

@@ -103,7 +103,7 @@ describe('firmware', () => {
     const { nodes, edges } = presenceGraph({ rxPin: 21 })
     const sketch = generateCpp(nodes, edges)
     expect(sketch).toContain('Serial1.begin(256000, SERIAL_8N1, 21, -1);')
-    expect(sketch).toContain('static const uint8_t _LD_HEAD[4] = {0xF4, 0xF3, 0xF2, 0xF1};')
+    expect(sketch).toContain('static const uint8_t _LD_HEAD[4] PROGMEM = {0xF4, 0xF3, 0xF2, 0xF1};')
     expect(sketch).toContain('if (_ldLen < 13 || _ldLen + 10 > sizeof(_ldFrame))')
     expect(sketch).toContain('if (_ldFrame[7] != 0xAA || _ldFrame[_ldLen + 4] != 0x55')
     expect(sketch).toContain('float n_radar_distance = n_radar_presence ? _ldDistanceCm * 10.0f : 0.0f;')

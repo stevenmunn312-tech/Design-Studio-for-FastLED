@@ -28,7 +28,7 @@ describe('nested typed controls', () => {
     expect(source.match(/static uint32_t _iv_nested__timed__timer =/g)).toHaveLength(1)
     expect(source).toContain('_pcE_controls_ledToggle.update(n_nested__timed__timer_pulse, _pcNow_controls, false, 0u,')
     expect(source).toContain('_pcE_controls_brightnessDown.update(n_button_button_1, _pcNow_controls, true, 30u,')
-    expect(source).toContain('n_controls_controls.brightness = constrain(n_nested__timed__level_result, 0.0f, 1.0f);')
+    expect(source).toContain('n_controls_controls.brightness = fminf(fmaxf(n_nested__timed__level_result, 0.0f), 1.0f);')
     expect(source).toContain('LED Matrix')
     expect(source).toContain('64 LEDS')
     expect(findOutputRuntimeIssues(nodes, edges, undefined, groups).errors).toEqual([])

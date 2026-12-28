@@ -589,9 +589,11 @@ const EMITTERS: NodeEmitters = {
     for (const line of auroraFrameCpp('min(1.0f,(0.12f+_strength*0.35f+_level*0.65f)*_gate)', id)) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++){`)
     for (const line of auroraRowCpp('_drift', '_level')) ln(`      ${line}`)
+    // The palette index is set per row, so the colour is read once a row.
+    ln(`      CRGB _vaC=ColorFromPalette(${pal},_vaIdx, 255, ${paletteBlendCpp('position')});`)
     ln(`      for(int _x=0;_x<WIDTH;_x++){`)
     for (const line of auroraPixelCpp(id)) ln(`        ${line}`)
-    ln(`        ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_vaIdx, 255, ${paletteBlendCpp('position')});`)
+    ln(`        ${ob}[_y*WIDTH+_x]=_vaC;`)
     ln(`        ${ob}[_y*WIDTH+_x].nscale8(_vaV);`)
     ln(`      }`)
     ln(`    }`)
@@ -699,18 +701,22 @@ const EMITTERS: NodeEmitters = {
     ln(`    for(int _i=0;_i<${CAP};_i++) if(_pbt_${id}[_i]>t) _pbAlive_${id}[_i]=false;`)
     ln(`    const float _pr[3]={${pr[0]},${pr[1]},${pr[2]}}, _pl[3]={${pl[0]},${pl[1]},${pl[2]}};`)
     ln(`    float _minDim=min((float)WIDTH,(float)HEIGHT);`)
+    // What a blob needs that no pixel changes, worked out once a frame.
+    ln(`    bool _pbLive[${CAP}]; float _pbR2[${CAP}],_pbAmp[${CAP}];`)
+    ln(`    for(int _bl=0;_bl<${CAP};_bl++){ _pbLive[_bl]=false; if(!_pbAlive_${id}[_bl]) continue;`)
+    ln(`      float _age=t-_pbt_${id}[_bl]; uint8_t _kind=_pbk_${id}[_bl]; float _life=_pl[_kind];`)
+    ln(`      if(_age<0||_age>_life) continue;`)
+    ln(`      float _lifeT=_age/_life;`)
+    ln(`      float _radius=_pr[_kind]*_minDim*(0.4f+0.6f*min(1.0f,_lifeT*2.0f));`)
+    ln(`      float _decay=1.0f-_lifeT;`)
+    ln(`      _pbLive[_bl]=true; _pbR2[_bl]=_radius*_radius; _pbAmp[_bl]=_decay*_pbR2[_bl]; }`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     ln(`      float _field=0;`)
-    ln(`      for(int _bl=0;_bl<${CAP};_bl++){ if(!_pbAlive_${id}[_bl]) continue;`)
-    ln(`        float _age=t-_pbt_${id}[_bl]; uint8_t _kind=_pbk_${id}[_bl]; float _life=_pl[_kind];`)
-    ln(`        if(_age<0||_age>_life) continue;`)
-    ln(`        float _lifeT=_age/_life;`)
-    ln(`        float _radius=_pr[_kind]*_minDim*(0.4f+0.6f*min(1.0f,_lifeT*2.0f));`)
-    ln(`        float _decay=1.0f-_lifeT;`)
+    ln(`      for(int _bl=0;_bl<${CAP};_bl++){ if(!_pbLive[_bl]) continue;`)
     ln(`        float _dx=_x-_pbx_${id}[_bl],_dy=_y-_pby_${id}[_bl];`)
     ln(additive
-      ? `        _field+=_decay*(_radius*_radius)/(_dx*_dx+_dy*_dy+_radius*_radius*0.15f); }`
-      : `        _field=max(_field,_decay*(_radius*_radius)/(_dx*_dx+_dy*_dy+_radius*_radius*0.15f)); }`)
+      ? `        _field+=_pbAmp[_bl]/(_dx*_dx+_dy*_dy+_pbR2[_bl]*0.15f); }`
+      : `        _field=max(_field,_pbAmp[_bl]/(_dx*_dx+_dy*_dy+_pbR2[_bl]*0.15f)); }`)
     ln(`      float _v=min(1.0f,_field/(_field+1.1f));`)
     ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(min(1.0f,_field*0.4f)*255), 255, ${paletteBlendCpp('amount')});`)
     ln(`      ${ob}[_y*WIDTH+_x].nscale8((uint8_t)(_v*255));`)
@@ -850,15 +856,19 @@ const EMITTERS: NodeEmitters = {
     ln(`    float _life=(1.6f/_spd)*_rrLife; float _speedPx=max((float)WIDTH,(float)HEIGHT)*0.9f/_life;`)
     ln(`    float _band=(0.9f+(1.0f-_strength)*0.6f)*_rrBand;`)
     const ph = speedPhaseCpp(ln, phaseTag(id), speed)
+    // What a ripple needs that no pixel changes, worked out once a frame.
+    ln(`    bool _rrLive[${CAP}]; float _rrFront[${CAP}],_rrFade[${CAP}],_rrSpan=2.0f*_band*_band;`)
+    ln(`    for(int _r=0;_r<${CAP};_r++){ _rrLive[_r]=false; if(!_rrAlive_${id}[_r]) continue;`)
+    ln(`      float _age=t-_rrt_${id}[_r]; if(_age<0||_age>_life) continue;`)
+    ln(`      _rrLive[_r]=true; _rrFront[_r]=_age*_speedPx; _rrFade[_r]=1.0f-_age/_life; }`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     ln(`      float _v=0;`)
-    ln(`      for(int _r=0;_r<${CAP};_r++){ if(!_rrAlive_${id}[_r]) continue;`)
-    ln(`        float _age=t-_rrt_${id}[_r]; if(_age<0||_age>_life) continue;`)
+    ln(`      for(int _r=0;_r<${CAP};_r++){ if(!_rrLive[_r]) continue;`)
     ln(`        float _dx=_x-_rrx_${id}[_r],_dy=_y-_rry_${id}[_r],_dist=sqrtf(_dx*_dx+_dy*_dy);`)
-    ln(`        float _d=_dist-_age*_speedPx; float _ring=expf(-(_d*_d)/(2.0f*_band*_band));`)
+    ln(`        float _d=_dist-_rrFront[_r]; float _ring=expf(-(_d*_d)/_rrSpan);`)
     ln(additive
-      ? `        _v+=_ring*(1.0f-_age/_life); }`
-      : `        _v=max(_v,_ring*(1.0f-_age/_life)); }`)
+      ? `        _v+=_ring*_rrFade[_r]; }`
+      : `        _v=max(_v,_ring*_rrFade[_r]); }`)
     ln(`      _v=min(1.0f,_v*(0.6f+_strength*0.6f));`)
     // The scroll grows without bound: wrapped before the byte cast, as samplePalette wraps.
     ln(`      float _pp=_v*0.5f+${ph}*0.02f; ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)((_pp-floorf(_pp))*255), 255, ${paletteBlendCpp('position')});`)

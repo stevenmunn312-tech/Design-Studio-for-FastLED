@@ -105,6 +105,11 @@ for half a second) and say so in the test.
 
 ## Full-suite runs under load
 
+- **The full suite is CI's job.** Locally, run the tests the change touches
+  (`npx vitest related <changed files> --run`, or the area's test files) and
+  nothing wider unless the user asks. CI repeats lint, the whole suite and
+  `tsc -b` on every push, and two sessions running the suite at once on this
+  machine took over twenty minutes.
 - The full suite takes about two minutes on an idle machine. Concurrent
   firmware builds or a throttling laptop stretch it several times (one run
   reported single tests at 396 s). A failure from a loaded run proves nothing

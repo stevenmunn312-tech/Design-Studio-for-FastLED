@@ -366,7 +366,11 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     // WIDTH/HEIGHT, which no wire can change — and only the `size` scale
     // is live.
     const Rf = '_paR'
-    ln(`    float _paR=fmaxf(0.5f, ${floatLit(particleRadius(width, height))}*${sizeE}${mode === 'luminova' ? `*${floatLit(LUMINOVA_BLUR)}` : ''});`)
+    // A small panel's radius is zero, and zero times any size is the 0.5 floor.
+    const baseRadius = particleRadius(width, height)
+    ln(baseRadius === 0
+      ? `    float _paR=0.5f;`
+      : `    float _paR=fmaxf(0.5f, ${floatLit(baseRadius)}*${sizeE}${mode === 'luminova' ? `*${floatLit(LUMINOVA_BLUR)}` : ''});`)
     ln(`    fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
     ln(`    for(int i=0;i<_PN;i++){ if(${A}l[i]<=0.04f) continue; float _k=min(1.0f,${A}l[i]), _sx=${A}x[i], _sy=${A}y[i];`)
     ln(`      int _x0=max(0,(int)floorf(_sx-${Rf}-1.0f)), _x1=min(WIDTH-1,(int)ceilf(_sx+${Rf}+1.0f));`)

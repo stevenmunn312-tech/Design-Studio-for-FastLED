@@ -81,7 +81,7 @@ export function patternPacingCpp(
       '      else {',
       '        const float r = random(10000) / 10000.0f;',
       `        holdKind = r < ${f(DWELL_CHANCE)} ? 1 : r < ${f(DWELL_CHANCE + BURST_CHANCE)} ? 2 : 0;`,
-      `        if (holdKind == 2) burstLeft = (uint8_t)(${BURST_CHANGES_MIN - 1} + random(${BURST_CHANGES_MAX - BURST_CHANGES_MIN + 1}));`,
+      `        if (holdKind == 2) burstLeft = ${BURST_CHANGES_MAX > BURST_CHANGES_MIN ? `(uint8_t)(${BURST_CHANGES_MIN - 1} + random(${BURST_CHANGES_MAX - BURST_CHANGES_MIN + 1}))` : `${BURST_CHANGES_MIN - 1}`};`,
       '      }',
       '      holdU = random(10000) / 10000.0f;',
       '    };',

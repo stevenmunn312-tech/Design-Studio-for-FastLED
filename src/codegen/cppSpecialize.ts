@@ -574,6 +574,28 @@ function foldStatements(source: string): string {
   return source
 }
 
+/** The brace that closes the block `from` is in. */
+function blockClose(code: string, from: number): number {
+  let close = from
+  for (let depth = 0; close < code.length; close++) {
+    if ('([{'.includes(code[close])) depth++
+    else if (')]}'.includes(code[close]) && --depth < 0) break
+  }
+  return close
+}
+
+/** Whether the block closed at `close` is a statement of its own: opened
+ * after a statement boundary, so no `if`, loop, function, lambda or
+ * initializer owns it. */
+function isBareBlock(code: string, close: number): boolean {
+  let open = close - 1
+  for (let depth = 0; open >= 0; open--) {
+    if (')]}'.includes(code[open])) depth++
+    else if ('([{'.includes(code[open]) && --depth < 0) break
+  }
+  return open >= 0 && code[open] === '{' && /[;{}]$/.test(code.slice(0, open).trimEnd())
+}
+
 /** Statements after a block-level `return`, `break` or `continue` never run,
  * unless a label in between can still be jumped to. */
 function withoutUnreachableStatements(source: string): string {
@@ -581,12 +603,14 @@ function withoutUnreachableStatements(source: string): string {
   for (const jump of code.matchAll(/\b(?:return|break|continue)\b/g)) {
     // Only a statement of its own block, not the body of an `if` or `else`.
     if (!/(?:^|[;{}]|[^:]:)$/.test(code.slice(0, jump.index!).trimEnd())) continue
-    const after = statementEnd(code, jump.index!)
+    let after = statementEnd(code, jump.index!)
     if (after === null) continue
-    let close = after
-    for (let depth = 0; close < code.length; close++) {
-      if ('([{'.includes(code[close])) depth++
-      else if (')]}'.includes(code[close]) && --depth < 0) break
+    let close = blockClose(code, after)
+    // A bare `{ ...; return x; }` (what a folded `if` leaves) ends its
+    // enclosing block as well: carry on from its closing brace.
+    while (code[close] === '}' && !code.slice(after, close).trim() && isBareBlock(code, close)) {
+      after = close + 1
+      close = blockClose(code, after)
     }
     if (code[close] !== '}' || !code.slice(after, close).trim()) continue
     const region = code.slice(after, close)
@@ -636,7 +660,7 @@ const DECLARING = /\b(?:bool|int|float|double|long|short|char|unsigned|signed|au
 
 /** Calls whose only effect is their value: maths, constructors, casts, and
  * reads of a pin or clock. Their arguments are passed by value. */
-export const PURE_CALL = /^(?:constrain|min|max|isfinite|isnan|fminf|fmaxf|fabsf|floorf|ceilf|roundf|lroundf|sinf|cosf|tanf|atan2f|expf|logf|sqrtf|powf|fmodf|CRGB|CHSV|float|int|bool|uint8_t|uint16_t|uint32_t|rgb2hsv_approximate|analogRead|digitalRead|millis|micros|lv_\w+_get_\w+)$/
+export const PURE_CALL = /^(?:constrain|min|max|abs|isfinite|isnan|fminf|fmaxf|fabsf|floorf|ceilf|roundf|lroundf|sinf|cosf|tanf|atan2f|expf|logf|sqrtf|powf|fmodf|CRGB|CHSV|float|int|bool|uint8_t|uint16_t|uint32_t|rgb2hsv_approximate|analogRead|digitalRead|millis|micros|lv_\w+_get_\w+)$/
 
 /** Parameter lists of the sketch functions defined once, by name. */
 const parameterLists = (functions: Map<string, SketchFunction>) =>

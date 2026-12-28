@@ -19,6 +19,7 @@ import {
   LED_OUTPUT_GAMMA_OFF, LED_OUTPUT_RUNTIME_DEFAULT, ledOutputGamma, ledOutputGammaFloor, ledOutputManualRuntime, ledOutputStatus,
 } from '../../state/output/ledOutputRuntime'
 import { gammaVideoTable } from '../../nodes/composite/gamma'
+import { finiteClampCpp } from '../../nodes/shared/finiteCpp'
 import { nodeDisplayLabel } from '../../state/nodeLibrary'
 import type { LedStatusExpressions } from '../displays/displaySourceExpressions'
 
@@ -53,7 +54,7 @@ export function ledOutputRuntimeExpressions(
   return {
     enabledExpr: latched ? (enabled ? `(${enabled}) && _ledOn_${latchId}` : `_ledOn_${latchId}`) : enabled,
     brightnessExpr: latched
-      ? (brightness ? `constrain(${brightness}, 0.0f, 1.0f) * _ledLevel_${latchId}` : `_ledLevel_${latchId}`)
+      ? (brightness ? `${finiteClampCpp(brightness)} * _ledLevel_${latchId}` : `_ledLevel_${latchId}`)
       : brightness,
   }
 }
@@ -243,7 +244,7 @@ export function ledOutputRuntimeCpp(emit: LedOutputRuntimeEmit): string[] {
     lines.push(`${i}  } else {`)
   }
   const inner = emit.enabledExpr ? `${i}  ` : i
-  lines.push(`${inner}  uint8_t ${level} = (uint8_t)lroundf(constrain(${emit.brightnessExpr}, 0.0f, 1.0f) * 255.0f);`)
+  lines.push(`${inner}  uint8_t ${level} = (uint8_t)lroundf(${finiteClampCpp(emit.brightnessExpr ?? '1.0f')} * 255.0f);`)
   lines.push(`${inner}  if (${level} < 255) {`)
   lines.push(`${inner}    for (int _i = 0; _i < ${emit.count}; _i++) ${emit.array}[_i].nscale8_video(${level});`)
   lines.push(`${inner}  }`)
@@ -270,7 +271,7 @@ export function hub75OutputRuntimeCpp(
   const level = `_outLevel_${emit.id}`
   const base = Math.max(0, Math.min(255, Math.round(configuredBrightness)))
   const scale = emit.brightnessExpr
-    ? `constrain(${emit.brightnessExpr}, 0.0f, 1.0f)`
+    ? finiteClampCpp(emit.brightnessExpr)
     : '1.0f'
   const lit = emit.enabledExpr ? `(${emit.enabledExpr}) ? ` : ''
   const dark = emit.enabledExpr ? ' : 0.0f' : ''

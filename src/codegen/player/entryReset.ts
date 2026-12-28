@@ -140,9 +140,8 @@ export function playerEntryClockCpp(restart: readonly boolean[]): string {
     'static float entryClock(uint8_t slot, uint8_t index, uint32_t now, bool allowNew, bool* entry) {',
     '  EntrySlot& s = entrySlot[slot];',
     '  if (s.index != index) {',
-    '    bool fresh = allowNew && s.index != index;',
     '    s.index = index;',
-    '    if (fresh) { s.epoch = now; s.gen++; }',
+    '    if (allowNew) { s.epoch = now; s.gen++; }',
     '  }',
     // The position went back past the entry (a new song starts at zero): the
     // clock starts again from there, rather than wrapping to a huge value.
@@ -170,9 +169,8 @@ export function entrySlotCpp(restart: readonly boolean[]): string {
     'static void renderCollected(uint8_t slot, uint8_t index, uint32_t now, bool allowNew) {',
     '  EntrySlot& s = entrySlot[slot];',
     '  if (s.index != index) {',
-    '    bool fresh = allowNew && s.index != index;',
     '    s.index = index;',
-    '    if (fresh) { s.epoch = now; s.gen++; }',
+    '    if (allowNew) { s.epoch = now; s.gen++; }',
     '  }',
     '  bool entry = s.seen != s.gen;',
     '  s.seen = s.gen;',

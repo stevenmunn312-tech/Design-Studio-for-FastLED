@@ -199,7 +199,7 @@ describe('the LED output\'s own inputs on a Music Player build', () => {
     const loop = ino.slice(ino.indexOf('void loop() {'))
     expect(loop).toContain('{ // LED output run-time controls')
     expect(loop).toMatch(/if \(!\(n_btn_button_1\)\) \{/)
-    expect(loop).toMatch(/uint8_t _outLevel_out = \(uint8_t\)lroundf\(constrain\(n_pot_value, 0\.0f, 1\.0f\) \* 255\.0f\);/)
+    expect(loop).toMatch(/uint8_t _outLevel_out = \(uint8_t\)lroundf\(fminf\(fmaxf\(n_pot_value, 0\.0f\), 1\.0f\) \* 255\.0f\);/)
     expect(loop.indexOf('{ // LED output run-time controls')).toBeLessThan(loop.indexOf('FastLED.show();'))
   })
 })

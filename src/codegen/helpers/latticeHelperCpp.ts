@@ -100,7 +100,7 @@ static inline int _sliceWalk(float lambda[3],int depth,const float matrices[4][9
   return leaf;
 }
 
-static inline uint8_t _sliceBit(const uint8_t *bits,int leaf){return (bits[leaf>>3]>>(leaf&7))&1u;}
+static inline uint8_t _sliceBit(const uint8_t *bits,int leaf){return (pgm_read_byte(&bits[leaf>>3])>>(leaf&7))&1u;}
 static inline float _sliceEdge(float value,float edge){
   if(edge<=0.0f)return value>=0.0f?1.0f:0.0f;
   float t=constrain(value/edge,0.0f,1.0f);return t*t*(3.0f-2.0f*t);

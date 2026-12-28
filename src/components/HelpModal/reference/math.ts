@@ -1,4 +1,4 @@
-import { FIRST_BUTTON_HANDLE } from '../../../state/player/buttonBank'
+import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../../state/player/buttonBank'
 import { example, RING } from './example'
 import type { NodeReferenceMap } from './types'
 
@@ -294,7 +294,7 @@ export const MATH_REFERENCE: NodeReferenceMap = {
       title: 'Colours that roam only while you hold the button',
       nodes: {
         roam: ['NoiseSignal', { speed: 0.5, min: 0, max: 360 }],
-        hold: ['ButtonBank'],
+        hold: ['ButtonBank', { buttons: singleButtonRow(4) }],
         gate: ['Switch', { a: 0 }],
         lamp: ['Rainbow', { speed: 0.2, deltaHue: 3 }],
         tint: ['HueShift'],

@@ -12,7 +12,7 @@ import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
 import { trailFadeCpp } from '../shared/trailFadeCpp'
 import { passFramesCpp } from '../shared/passClockCpp'
 import {
-  BURST_PIXEL_CPP, PACIFICA_PIXEL_CPP, PLASMA_PIXEL_CPP, PRIDE_PIXEL_CPP, SPIRAL_PIXEL_CPP, TWINKLE_PIXEL_CPP,
+  BURST_PIXEL_CPP, PACIFICA_PIXEL_CPP, PLASMA_PIXEL_CPP, PLASMA_ROW_CPP, PRIDE_PIXEL_CPP, SPIRAL_PIXEL_CPP, TWINKLE_PIXEL_CPP,
   SINE_FIELD_VALUE_CPP, burstFrameCpp, pacificaFrameCpp, sineFieldFrameCpp, spiralFrameCpp, plasmaFrameCpp, prideFrameCpp, twinkleFrameCpp,
 } from '../shared/integerPatterns'
 import type { NodeEmitters } from '../../codegen/emitContext'
@@ -94,9 +94,12 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     } else {
       // Integer kernel (shared/integerPatterns.ts): the floats run once a frame.
       for (const line of plasmaFrameCpp(ph, '_sc')) ln(`    ${line}`)
-      ln(`    for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) {`)
-      for (const line of PLASMA_PIXEL_CPP) ln(`      ${line}`)
-      ln(`      ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _idx, 255, ${paletteBlendCpp('position')});`)
+      ln(`    for (int _y = 0; _y < HEIGHT; _y++) {`)
+      ln(`      ${PLASMA_ROW_CPP}`)
+      ln(`      for (int _x = 0; _x < WIDTH; _x++) {`)
+      for (const line of PLASMA_PIXEL_CPP) ln(`        ${line}`)
+      ln(`        ${ob}[_y * WIDTH + _x] = ColorFromPalette(${pal}, _idx, 255, ${paletteBlendCpp('position')});`)
+      ln(`      }`)
     }
     ln(`    }`)
     ln(`  }`)
@@ -171,7 +174,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     const ph = speedPhaseCpp(ln, phaseTag(id), '_spd')
     for (const line of twinkleFrameCpp(ph, density)) ln(`    ${line}`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
-    ln(`      int _si=_i+${seed * 131};`)
+    ln(`      int _si=_i${seed ? `+${seed * 131}` : ''};`)
     for (const line of TWINKLE_PIXEL_CPP) ln(`      ${line}`)
     ln(`      CRGB _px=ColorFromPalette(${pal},_tc, 255, ${paletteBlendCpp('position')});`)
     ln(`      _px.nscale8_video(_tb);`)

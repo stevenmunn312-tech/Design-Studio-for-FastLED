@@ -40,7 +40,7 @@ describe('generateWiringDiagnosticSketch', () => {
     expect(sketch).toContain('#define WIDTH 120')
     expect(sketch).toContain('#define HEIGHT 1')
     expect(sketch).toContain('#define DATA_PIN 7')
-    expect(sketch).not.toContain('const uint16_t _xytable')
+    expect(sketch).not.toContain('_xytable')
   })
 
   it('sanitizes MatrixOutput data and SPI clock pins', () => {
@@ -86,7 +86,7 @@ describe('generateWiringDiagnosticSketch', () => {
       tileRotations: '0,90,180,270',
     })
     const sketch = generateWiringDiagnosticSketch([serpentine])!
-    expect(sketch).toContain('const uint16_t _xytable[64] PROGMEM')
+    expect(sketch).toContain('const uint8_t _xytable[64] PROGMEM')
     expect(sketch).toContain('leds[XY((uint8_t)x, (uint8_t)y)] = color;')
     expect(sketch).toContain('#define PANEL_TILES_X 2')
     expect(sketch).toContain('#define PANEL_TILES_Y 2')
@@ -223,7 +223,7 @@ describe('generateWiringDiagnosticSketch', () => {
         width: 16, height: 16, chipset: 'HUB75', layout: 'panels', tilesX: 2, tilesY: 2,
       })
       const sketch = generateWiringDiagnosticSketch([grid])!
-      expect(sketch).not.toContain('const uint16_t _xytable')
+      expect(sketch).not.toContain('_xytable')
       expect(sketch).toContain('CRGB _c = leds[(uint16_t)_y * WIDTH + _x];')
     })
 

@@ -135,6 +135,8 @@ function program(parallel: boolean): string {
 #include <climits>
 #include <cassert>
 #define ESP32
+#define PROGMEM
+#define pgm_read_byte(p) (*(const uint8_t *)(p))
 #define LOW 0
 #define HIGH 1
 #define OUTPUT 1

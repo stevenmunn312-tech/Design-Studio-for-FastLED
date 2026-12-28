@@ -221,7 +221,7 @@ describe('templates', () => {
     const speed = node('speed', 'MasterSpeed', { speed: 1 })
     const cpp = generateShowSketch([...show, remote, speed], [...showEdges, edge('r', 'remote:speed', 'speed', 'speed')], groups)
     expect(cpp).toContain('float n_r_remote_speed = _wrVal_r[0];')
-    expect(cpp).toContain('_showAnimSpeed = constrain(n_r_remote_speed, 0.0f, 4.0f);')
+    expect(cpp).toContain('_showAnimSpeed = isfinite(n_r_remote_speed) ? constrain(n_r_remote_speed, 0.0f, 4.0f) : 1.0f;')
     expect(cpp).toContain('_wrServer_r.handleClient();')
     expect(cpp.match(/^void _netEnsureConnected\(\) \{/gm)).toHaveLength(1)
     expect(cpp).toContain('static const char _wrPage_r[] PROGMEM =')

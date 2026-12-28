@@ -109,8 +109,8 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const cf = edges.some((e) => e.source === node.id && e.sourceHandle === 'cell') ? ownField('cell') : null
     const depth = Math.max(1, Math.min(3, Math.round(Number(p.depth ?? 2))))
     const pattern = resolveSlicePattern(p.preset ?? 'pinwheel', depth, p.bits, p.bitsB)
-    globalLines.push(`static const uint8_t _bits_${id}[8]={${byteArray8(pattern.bits)}};`)
-    globalLines.push(`static const uint8_t _bitsB_${id}[8]={${byteArray8(pattern.bitsB)}};`)
+    globalLines.push(`static const uint8_t _bits_${id}[8] PROGMEM={${byteArray8(pattern.bits)}};`)
+    globalLines.push(`static const uint8_t _bitsB_${id}[8] PROGMEM={${byteArray8(pattern.bitsB)}};`)
     const lattice = ['square', 'triangle'].includes(String(p.lattice)) ? String(p.lattice) : 'hex'
     const sides = lattice === 'hex' ? 6 : lattice === 'square' ? 4 : 3
     const radius = lattice === 'hex' ? '0.666666666667f' : lattice === 'square' ? '0.707106781187f' : '0.577350269190f'
@@ -570,7 +570,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
       ln(`    float _aspect=fmaxf(0.01f,${f('aspect', 'aspect', 1)});`)
     }
     if (distance) ln(`    float _range=${range}*_short;`)
-    else ln(`    float _soft=${softness}*_short;`)
+    else ln(`    float _soft=${softness === '0.0f' ? softness : `${softness}*_short`};`)
     ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     ln(`      float _dx=_x+0.5f-_cx,_dy=_y+0.5f-_cy,_lx=_dx*_cr-_dy*_sr,_ly=_dx*_sr+_dy*_cr;`)
     if (shape === 'rect') ln(`      float _sd=_sdfRect(_lx,_ly,_size*_aspect,_size);`)

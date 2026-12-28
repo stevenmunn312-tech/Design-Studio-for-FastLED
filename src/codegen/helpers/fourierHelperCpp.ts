@@ -26,7 +26,7 @@ static void _feDisc(CRGB* buf,int W,int H,int32_t x,int32_t y,int32_t radius,CRG
   int x0=max(0,(int)((x-radius-256)>>8)),x1=min(W-1,(int)((x+radius+511)>>8));
   int y0=max(0,(int)((y-radius-256)>>8)),y1=min(H-1,(int)((y+radius+511)>>8));
   for(int py=y0;py<=y1;py++) for(int px=x0;px<=x1;px++){
-    int32_t ex=px*256+128-x,ey=py*256+128-y;
+    int32_t ex=(int32_t)px*256+128-x,ey=(int32_t)py*256+128-y;
     int32_t cov=radius+128-(int32_t)_feIsqrt((uint32_t)(ex*ex)+(uint32_t)(ey*ey));
     if(cov<=0)continue;
     if(cov>256)cov=256;
@@ -42,7 +42,7 @@ static void _feRing(CRGB* buf,int W,int H,int32_t cx,int32_t cy,int32_t radius,C
   int x0=max(0,(int)((cx-reach)>>8)),x1=min(W-1,(int)((cx+reach+255)>>8));
   int y0=max(0,(int)((cy-reach)>>8)),y1=min(H-1,(int)((cy+reach+255)>>8));
   for(int py=y0;py<=y1;py++) for(int px=x0;px<=x1;px++){
-    int32_t ex=px*256+128-cx,ey=py*256+128-cy;
+    int32_t ex=(int32_t)px*256+128-cx,ey=(int32_t)py*256+128-cy;
     int32_t cov=${FOURIER_RING_HALF_Q8 + 128}-abs((int32_t)_feIsqrt((uint32_t)(ex*ex)+(uint32_t)(ey*ey))-radius);
     if(cov<=0)continue;
     if(cov>256)cov=256;

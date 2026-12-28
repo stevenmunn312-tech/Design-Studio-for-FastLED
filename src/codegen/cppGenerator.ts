@@ -1,3 +1,4 @@
+import { xyTableCpp } from './output/xyTableCpp'
 import { isCppFinite, finiteClampCpp, finiteOrCpp } from '../nodes/shared/finiteCpp'
 import { expandGroups } from '../state/expandGroups'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
@@ -1548,15 +1549,13 @@ export function generateCpp(
     for (const route of outputConfigs) {
       if (!route.xyTable) continue
       lines.push(`// Physical wiring map for ${cppComment(route.label)}.`)
-      lines.push(`const uint16_t _xytable_${route.safeId}[${route.width * route.height}] PROGMEM = { ${route.xyTable.join(',')} };`)
-      lines.push(`uint16_t XY_${route.safeId}(uint8_t x, uint8_t y) { return pgm_read_word(&_xytable_${route.safeId}[(uint16_t)y * ${route.width} + x]); }`)
+      lines.push(...xyTableCpp(route.xyTable, { suffix: `_${route.safeId}`, length: route.width * route.height, width: route.width }))
       lines.push(``)
     }
   } else if (xyTable) {
     lines.push(`// Physical wiring map (grid index -> physical LED index), baked from`)
     lines.push(`// LED output layout/serpentine/tile settings.`)
-    lines.push(`const uint16_t _xytable[${width * height}] PROGMEM = { ${xyTable.join(',')} };`)
-    lines.push(`uint16_t XY(uint8_t x, uint8_t y) { return pgm_read_word(&_xytable[(uint16_t)y * ${panelW} + x]); }`)
+    lines.push(...xyTableCpp(xyTable, { length: width * height, width: panelW }))
     lines.push(``)
   }
 

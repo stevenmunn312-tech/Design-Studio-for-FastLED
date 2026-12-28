@@ -1,3 +1,4 @@
+import { xyTableCpp } from '../output/xyTableCpp'
 import type { StudioNode } from '../../state/graphStore'
 import { buildXYTable, tileRotationAt } from '../../state/output/xyLayout'
 import { ledHardwareFromProps, fastledSetupCpp, overclockDefineCpp, hub75HardwareFromProps, hub75SetupCpp, hub75IncludesCpp, hub75GlobalsCpp, hub75BlitRowsCpp } from '../cppGenerator'
@@ -178,8 +179,7 @@ export function generateWiringDiagnosticSketch(
   if (xyTable) {
     lines.push('// Physical wiring map (grid index -> physical LED index), baked from')
     lines.push("// LED output serpentine / panel / custom-layout settings.")
-    lines.push(`const uint16_t _xytable[${width * height}] PROGMEM = { ${xyTable.join(',')} };`)
-    lines.push(`uint16_t XY(uint8_t x, uint8_t y) { return pgm_read_word(&_xytable[(uint16_t)y * WIDTH + x]); }`)
+    lines.push(...xyTableCpp(xyTable, { length: width * height, width: 'WIDTH' }))
     lines.push('')
   }
   lines.push('const uint8_t DIGITS[10][5] PROGMEM = {')

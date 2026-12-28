@@ -345,7 +345,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     // (fourierHelperCpp.ts), in 1/256 pixel and 16-bit turns.
     ln(`    float _scale=constrain(${nanZeroCpp(f('scale', 'scale', 0.8))},${floatLit(FOURIER_SCALE_MIN)},1.0f);`)
     ln(`    float _rad=constrain(${nanZeroCpp(f('thickness', 'thickness', 1.25))},${floatLit(FOURIER_THICKNESS_MIN)},${floatLit(FOURIER_THICKNESS_MAX)})*0.5f;`)
-    ln(`    int32_t _ext=(int32_t)(fmaxf(0.0f,${SIZING_SIDE_CPP}*0.5f*_scale-_rad)*256.0f), _rad8=(int32_t)(_rad*256.0f), _cx=WIDTH*128, _cy=HEIGHT*128;`)
+    ln(`    int32_t _ext=(int32_t)(fmaxf(0.0f,${SIZING_SIDE_CPP}*0.5f*_scale-_rad)*256.0f), _rad8=(int32_t)(_rad*256.0f), _cx=(int32_t)WIDTH*128, _cy=(int32_t)HEIGHT*128;`)
     ln(`    float _h=constrain(${nanZeroCpp(f('harmonics', 'harmonics', 32))},1.0f,${table.length}.0f); int _hw=(int)_h, _hfr=(int)((_h-_hw)*256.0f);`)
     const ph = speedPhaseCpp(ln, phaseTag(id), `constrain(${nanZeroCpp(f('speed', 'speed', 0.2))},${floatLit(-FOURIER_SPEED_MAX)},${floatLit(FOURIER_SPEED_MAX)})`)
     ln(`    float _turnF=${ph}; _turnF-=floorf(_turnF); uint16_t _turn=(uint16_t)(int32_t)(_turnF*65536.0f);`)
@@ -472,9 +472,9 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
         ln(`    float _scr = ${finiteOrCpp(f('scroll', 'scroll', 0))};`)
         const ph = speedPhaseCpp(ln, phaseTag(id), '_scr')
         if (scrollAxis === 'vertical') {
-          ln(`    int _totY = ${textScrollPeriodCpp(`${lineH}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? ((((int)floorf(${ph})) % _totY) + _totY) % _totY : 0, _offX = 0;`)
+          ln(`    int _totY = ${textScrollPeriodCpp(`${lineH}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totY + _totY) % _totY) : 0, _offX = 0;`)
         } else {
-          ln(`    int _totX = ${textScrollPeriodCpp('_tn', 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? ((((int)floorf(${ph})) % _totX) + _totX) % _totX : 0, _offY = 0;`)
+          ln(`    int _totX = ${textScrollPeriodCpp('_tn', 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totX + _totX) % _totX) : 0, _offY = 0;`)
         }
       } else {
         ln(`    int _offX = 0, _offY = 0;`)
@@ -516,9 +516,9 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
       ln(`    float _scr = ${finiteOrCpp(f('scroll', 'scroll', 0))};`)
       const ph = speedPhaseCpp(ln, phaseTag(id), '_scr')
       if (scrollAxis === 'vertical') {
-        ln(`    int _totY = ${textScrollPeriodCpp(`${layout.height}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? ((((int)floorf(${ph})) % _totY) + _totY) % _totY : 0, _offX = 0;`)
+        ln(`    int _totY = ${textScrollPeriodCpp(`${layout.height}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totY + _totY) % _totY) : 0, _offX = 0;`)
       } else {
-        ln(`    int _totX = ${textScrollPeriodCpp(`${layout.width}`, 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? ((((int)floorf(${ph})) % _totX) + _totX) % _totX : 0, _offY = 0;`)
+        ln(`    int _totX = ${textScrollPeriodCpp(`${layout.width}`, 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totX + _totX) % _totX) : 0, _offY = 0;`)
       }
     } else {
       ln(`    int _offX = 0, _offY = 0;`)
@@ -641,8 +641,9 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
       const sxMainExpr = textAxisStartCpp(xExpr, units, 'WIDTH', glyphRun(5), hAlign, false)
       const sxSubExpr = textAxisStartCpp(xExpr, units, 'WIDTH', glyphRun(2), hAlign, false)
       ln(`    float _clkShow_${id} = constrain(${showExpr}, 0.0f, ${CLOCK_TIMER_MAX_SEC}.0f);`)
-      ln(`    int _clkWhole_${id} = max(0, (int)floorf(_clkShow_${id}));`)
-      ln(`    int _clkHours_${id} = _clkWhole_${id} / 3600, _clkMinutes_${id} = (_clkWhole_${id} % 3600) / 60, _clkSeconds_${id} = _clkWhole_${id} % 60;`)
+      // 32 bits: the range passes an AVR int (32767 s is nine hours).
+      ln(`    int32_t _clkWhole_${id} = (int32_t)floorf(_clkShow_${id});`)
+      ln(`    int _clkHours_${id} = (int)(_clkWhole_${id} / 3600), _clkMinutes_${id} = (int)((_clkWhole_${id} % 3600) / 60), _clkSeconds_${id} = (int)(_clkWhole_${id} % 60);`)
       ln(`    int _clkCentis_${id} = ((int)floorf((_clkShow_${id} - _clkWhole_${id}) * 100.0f)) % 100;`)
       ln(`    char _clkMain_${id}[6], _clkSub_${id}[3];`)
       ln(`    if (_clkHours_${id} > 0) { snprintf(_clkMain_${id}, sizeof(_clkMain_${id}), "%02d:%02d", min(_clkHours_${id}, 99), _clkMinutes_${id}); snprintf(_clkSub_${id}, sizeof(_clkSub_${id}), "%02d", _clkSeconds_${id}); }`)
@@ -839,7 +840,9 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     else ln(`      float _a=1.0f;`)
     ln(`      return {(float)pgm_read_byte(&_img_${id}[_pi])*_a,(float)pgm_read_byte(&_img_${id}[_pi+1])*_a,(float)pgm_read_byte(&_img_${id}[_pi+2])*_a,_a};};`)
     ln(`    auto _imgcolor=[&](_ImgPx _p,int _x,int _y)->CRGB{`)
-    ln(`      float _r=_p.r+${fl(background.r)}*(1-_p.a), _g=_p.g+${fl(background.g)}*(1-_p.a), _b=_p.b+${fl(background.b)}*(1-_p.a);`)
+    // A black channel adds nothing behind the image's alpha.
+    const over = (channel: 'r' | 'g' | 'b') => background[channel] === 0 ? `_p.${channel}` : `_p.${channel}+${fl(background[channel])}*(1-_p.a)`
+    ln(`      float _r=${over('r')}, _g=${over('g')}, _b=${over('b')};`)
     ln(`      float _h=max(-180.0f,min(180.0f,${nanZeroCpp(f('hueShift', 'hueShift', 0))}))*0.01745329f,_hc=cosf(_h),_hs=sinf(_h);`)
     ln(`      float _hr=_r*(.213f+.787f*_hc-.213f*_hs)+_g*(.715f-.715f*_hc-.715f*_hs)+_b*(.072f-.072f*_hc+.928f*_hs);`)
     ln(`      float _hg=_r*(.213f-.213f*_hc+.143f*_hs)+_g*(.715f+.285f*_hc+.140f*_hs)+_b*(.072f-.072f*_hc-.283f*_hs);`)

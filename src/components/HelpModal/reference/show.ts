@@ -1,5 +1,5 @@
 import { MUSIC_PLAYER_BOARD_PROFILE_ID } from '../../../build/hardware'
-import { FIRST_BUTTON_HANDLE } from '../../../state/player/buttonBank'
+import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../../state/player/buttonBank'
 import { example, MATRIX } from './example'
 import type { NodeReferenceMap } from './types'
 
@@ -78,7 +78,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
       featured: 'ControlMap',
       title: 'A play button and a volume knob for the player',
       nodes: {
-        play: ['ButtonBank'],
+        play: ['ButtonBank', { buttons: singleButtonRow(4) }],
         volume: ['PotInput'],
         controls: ['ControlMap'],
         patterns: ['PatternCollection'],
@@ -109,7 +109,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
       featured: 'PlayerParticles',
       title: 'Golden sparks on every beat, at the press of a button',
       nodes: {
-        sparks: ['ButtonBank'],
+        sparks: ['ButtonBank', { buttons: singleButtonRow(4) }],
         gold: ['Color', { color: '#ffb020' }],
         fx: ['PlayerParticles', { style: 'swirl', intensity: 0.85 }],
         mic: ['MicInput'],
@@ -310,7 +310,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
       nodes: {
         calm: ['PatternCollection'],
         lively: ['PatternCollection'],
-        button: ['ButtonBank'],
+        button: ['ButtonBank', { buttons: singleButtonRow(4) }],
         toggle: ['Trigger', { triggerOp: 'toggle' }],
         sets: ['PatternSetSwitch'],
         slideshow: ['PatternSlideshow', { minTime: 8, maxTime: 20 }],
@@ -379,7 +379,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
       title: 'A slideshow with a skip button',
       nodes: {
         patterns: ['PatternCollection'],
-        skip: ['ButtonBank'],
+        skip: ['ButtonBank', { buttons: singleButtonRow(4) }],
         slideshow: ['PatternSlideshow', { order: 'Random', minTime: 20, maxTime: 20, transitionSec: 1.5 }],
       },
       wires: ['patterns.patternset > slideshow.patternset', `skip.${FIRST_BUTTON_HANDLE} > slideshow.patternNext`],

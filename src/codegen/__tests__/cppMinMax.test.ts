@@ -9,6 +9,11 @@ describe('withQualifiedMinMax', () => {
     expect(out).toContain('int a = fl::max(1, x); float b = fl::min<float>(y, 2.0f) + fl::max (a, 3);')
   })
 
+  it('names fl:: on a call that follows a ternary colon or a comparison with no space', () => {
+    const out = withQualifiedMinMax(sketch('  int a = w==1?max(w,h):min(w,h); bool b = a>max(1, 2) && a<min(3, 4);'))
+    expect(out).toContain('int a = w==1?fl::max(w,h):fl::min(w,h); bool b = a>fl::max(1, 2) && a<fl::min(3, 4);')
+  })
+
   it('leaves members, qualified calls and longer names alone', () => {
     const body = '  a.min(1); p->max(2); std::min(1, 2); fl::max(1, 2); fmin(1, 2); _max(3); int minimum = 4; if (x < min) {}'
     expect(withQualifiedMinMax(sketch(body))).toBe(sketch(body))

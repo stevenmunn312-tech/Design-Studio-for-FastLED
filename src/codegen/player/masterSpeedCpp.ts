@@ -157,7 +157,10 @@ export function masterShowClockLoopCpp(emit: MasterSpeedEmit, wallMsExpr = 'now'
 /** Resolve a show controller's wired speed after this pass has used the prior value. */
 export function masterShowSpeedUpdateCpp(emit: MasterSpeedEmit): string[] {
   if (!emit.present || !emit.speedExpr) return []
-  return [
-    `  _showAnimSpeed = constrain(${emit.speedExpr}, ${emit.min.toFixed(1)}f, ${emit.max.toFixed(1)}f);  // for the next pass`,
-  ]
+  const clamped = `constrain(${emit.speedExpr}, ${emit.min.toFixed(1)}f, ${emit.max.toFixed(1)}f)`
+  // A NaN would pass the clamp and stay in the clock's fraction for good.
+  const value = isCppFinite(emit.speedExpr)
+    ? clamped
+    : `isfinite(${emit.speedExpr}) ? ${clamped} : ${MASTER_SPEED_DEFAULT.toFixed(1)}f`
+  return [`  _showAnimSpeed = ${value};  // for the next pass`]
 }

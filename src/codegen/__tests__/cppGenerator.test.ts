@@ -908,7 +908,7 @@ describe('generateCpp', () => {
   it('scales Plasma by its Scale knob and scrolls its colours on the phase', () => {
     const plasma = node('p', 'Plasma', 'pattern', { scale: 0.25 })
     const cpp = generateCpp([plasma, outputNode], [edge('e1', 'p', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('_sc = (constrain((0.25), 0.0f, 1.0f) * 2.000f);')
+    expect(cpp).toContain('_sc = (0.25 * 2.000f);')
     expect(cpp).toContain('int32_t _pk3=(int32_t)(3477.0f*(_sc)),_pk5=(int32_t)(2086.0f*(_sc)),_pkr=(int32_t)(27814.0f*(_sc));')
     // The palette scroll follows the integrated phase, so speed 0 holds still.
     expect(cpp).toContain('uint8_t _pt8=(uint8_t)(int32_t)fmodf(_phase_p*20.0f,256.0f);')
@@ -1122,7 +1122,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('for (int _o = 0; _o < 2; _o++) {')
     expect(cpp).toContain('fmodf(_z * _freq, 256.0f) * 65536.0f')
     expect(cpp).toContain('inoise16(_x, _y)')
-    expect(cpp).toContain('(constrain((0.5), 0.0f, 1.0f) * 2.000f)')
+    expect(cpp).toContain('(0.5 * 2.000f)')
     const clamped = generateCpp([node('m', 'NoiseSignal', 'signal', { octaves: 9 })], [])
     expect(clamped).toContain('_o < 3;')
   })
@@ -1382,8 +1382,8 @@ describe('generateCpp', () => {
     const out = node('out', 'MatrixOutput', 'output', { width: 8, height: 8, renderResolution: '2x smooth', serpentine: true })
     const sc = node('sc', 'SolidColor', 'pattern', { r: 1, g: 2, b: 3 })
     const cpp = generateCpp([sc, out], [edge('e', 'sc', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('const uint16_t _xytable[64] PROGMEM')
-    expect(cpp).toContain('uint16_t XY(uint8_t x, uint8_t y) { return pgm_read_word(&_xytable[(uint16_t)y * PANEL_W + x]); }')
+    expect(cpp).toContain('const uint8_t _xytable[64] PROGMEM')
+    expect(cpp).toContain('uint16_t XY(uint8_t x, uint8_t y) { return pgm_read_byte(&_xytable[(uint16_t)y * PANEL_W + x]); }')
     expect(cpp).toContain('leds[XY(_x, _y)] = CRGB(_r / (SS * SS), _g / (SS * SS), _b / (SS * SS));')
   })
 
@@ -1395,7 +1395,7 @@ describe('generateCpp', () => {
     const cpp = generateCpp([sc, out], [edge('e', 'sc', 'out', 'frame', 'frame')])
     // Each 2x2 tile is 4 LEDs; tile (0,0) covers rows 0-1 cols 0-1 -> indices 0-3
     // row-major within the tile, tile (1,0) is the next chain slot (indices 4-7).
-    expect(cpp).toContain('const uint16_t _xytable[16] PROGMEM = { 0,1,4,5,2,3,6,7,8,9,12,13,10,11,14,15 };')
+    expect(cpp).toContain('const uint8_t _xytable[16] PROGMEM = { 0,1,4,5,2,3,6,7,8,9,12,13,10,11,14,15 };')
     expect(cpp).toContain('leds[XY(_x, _y)] = buf_sc[_y * WIDTH + _x]')
   })
 
@@ -2105,7 +2105,7 @@ describe('generateCpp', () => {
     expect(lum).toContain('for(int _st=0;_st<_ps_n_dots;_st++){ float _age=(float)(_ps_n_dots-1-_st), _at=t-_age/60.0f;')
     expect(lum).toContain('_pa_nl[j]=powf(_paLife,_age+1.0f);')
     expect(lum).toContain('if(i<5) _pa_nl[i]=1; }')
-    expect(lum).toContain('*1.5f);')
+    expect(lum).toContain('float _paR=0.5f;')
     const other = generateCpp([node('n', 'Particles', 'pattern', { particleType: 'fountain' }), outputNode], [edge('e', 'n', 'out', 'frame', 'frame')])
     expect(other).toContain('const int _PN=120;')
     expect(other).not.toContain('_pa_nem')
@@ -2386,7 +2386,7 @@ describe('generateCpp', () => {
     const b = node('b', 'Blobs', 'pattern', { speed: 0.6, size: 0.22, count: 3, palette: 'lava' })
     const cpp = generateCpp([b, outputNode], [edge('e', 'b', 'out', 'frame', 'frame')])
     // Sized by the shorter side, or by the length of a string (blobSpan).
-    expect(cpp).toContain('_r=(constrain((0.22), 0.0f, 1.0f) * 0.500f)*(fl::min(WIDTH,HEIGHT)>2?fl::min(WIDTH,HEIGHT):max(WIDTH,HEIGHT))')
+    expect(cpp).toContain('_r=(0.22 * 0.500f)*(fl::min(WIDTH,HEIGHT)>2?fl::min(WIDTH,HEIGHT):fl::max(WIDTH,HEIGHT))')
     expect(cpp).toContain('int _count=fl::max(1,fl::min(6,(int)floorf(3)))')
     expect(cpp).toContain('float _bx[6], _by[6]')
     expect(cpp).toContain('_f/(_f+1.0f)')
@@ -2399,7 +2399,7 @@ describe('generateCpp', () => {
     // Unwired, the count is fixed, so the pool is that size and no bigger.
     expect(cpp).toContain('const int _count=50; static float _fpx_ff[50], _fpy_ff[50], _ftr_ff[NUM_LEDS]')
     // The same _snoise2 field, translating in x, and the same ±4π angle as the preview.
-    expect(cpp).toContain('float _spd=(constrain((1), 0.0f, 1.0f) * 1.500f),_sc=(constrain((0.32), 0.0f, 1.0f) * 0.250f),_z=t*0.1f;')
+    expect(cpp).toContain('float _spd=(1 * 1.500f),_sc=(0.32 * 0.250f),_z=t*0.1f;')
     expect(cpp).toContain('float _nx=_fpx_ff[_i]*_sc+_z,_ny=_fpy_ff[_i]*_sc;')
     expect(cpp).toContain('float _a=_snoise2(_nx,_ny)*12.566371f;')
     expect(cpp).not.toContain('inoise8(')
@@ -2517,7 +2517,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('_ctBeatPulse_ct=1.0f;')
     // Integer advection: the shift in 1/256 pixel, the fade in 1/32768ths.
     expect(cpp.match(/int32_t _s8=\(int32_t\)\(constrain\(_profile\*_ctDisp,-1\.0f,1\.0f\)\*256\.0f\)/g)).toHaveLength(2)
-    expect(cpp).toContain('int32_t _sx=_x*256-_s8;')
+    expect(cpp).toContain('int32_t _sx=(int32_t)_x*256-_s8;')
     expect(cpp).toContain('int32_t _sy=_y*256-_s8;')
     // Trail length is the fade's half-life in seconds, spent by elapsed 60ths.
     expect(cpp).toContain('powf(2.0f,-(_ctDtf)/(60.0f*((float)(14.8051))))')
@@ -3861,8 +3861,8 @@ describe('Pattern node expansion — Phase 1 Slice Tiling codegen', () => {
     const cpp = generateSlice('hex')
     const pattern = resolveSlicePattern('checker', 3, '', '')
     const literal = (bytes: Uint8Array) => Array.from({ length: 8 }, (_, i) => `0x${(bytes[i] ?? 0).toString(16).padStart(2, '0')}`).join(',')
-    expect(cpp).toContain(`static const uint8_t _bits_slice_hex[8]={${literal(pattern.bits)}};`)
-    expect(cpp).toContain(`static const uint8_t _bitsB_slice_hex[8]={${literal(pattern.bitsB)}};`)
+    expect(cpp).toContain(`static const uint8_t _bits_slice_hex[8] PROGMEM={${literal(pattern.bits)}};`)
+    expect(cpp).toContain(`static const uint8_t _bitsB_slice_hex[8] PROGMEM={${literal(pattern.bitsB)}};`)
     expect(cpp).not.toContain('checker')
   })
 
@@ -3902,7 +3902,7 @@ describe('Pattern node expansion — Phase 1 Slice Tiling codegen', () => {
       edge('slice-custom-field', slice.id, map.id, 'field', 'field'),
       edge('slice-custom-frame', map.id, outputNode.id, 'frame', 'frame'),
     ])
-    expect(cpp).toContain('static const uint8_t _bits_slice_custom[8]={0x0f,0x00,0x00,0x00,0x00,0x00,0x00,0x00};')
+    expect(cpp).toContain('static const uint8_t _bits_slice_custom[8] PROGMEM={0x0f,0x00,0x00,0x00,0x00,0x00,0x00,0x00};')
     expect(cpp).not.toContain('injected')
     expect(cpp).not.toContain('not-hex')
   })
@@ -4278,7 +4278,8 @@ describe('generateCpp — Particles modes', () => {
       ],
     )
     expect(cpp).toContain('float _paGrav=constrain((isfinite(n_lfo_value) ? n_lfo_value : 0.0f),0.0f,3.0f)')
-    expect(cpp).toContain('constrain((isfinite(n_lfo_value) ? n_lfo_value : 0.0f),0.25f,3.0f)')
+    // On a panel this small the radius is the 0.5 floor whatever the size.
+    expect(cpp).toContain('float _paR=0.5f;')
   })
 
   it('size scales the rendered particle radius (visible on a larger matrix)', () => {
@@ -4311,7 +4312,7 @@ describe('Formula Points codegen', () => {
     it(`emits a dedicated block for "${v}", baked at generation time`, () => {
       const cpp = gen(v)
       expect(cpp).toContain(`// Formula Points: ${v}`)
-      expect(cpp).toContain('int32_t _ex=_px*256+128-_sx,_ey=_py*256+128-_sy;')
+      expect(cpp).toContain('int32_t _ex=(int32_t)_px*256+128-_sx,_ey=(int32_t)_py*256+128-_sy;')
       expect(cpp).toContain('buf_fp[_py*WIDTH+_px]+=_add;')
     })
   }
@@ -5811,7 +5812,7 @@ describe('Pride2015 / Pacifica (codegen)', () => {
     const tf = node('tf', 'TwinkleFox', 'pattern', { speed: 0.5, density: 0.5, palette: 'party' })
     const cpp = generateCpp([tf, outputNode], [edge('e1', 'tf', 'out', 'frame', 'frame')])
     expect(cpp).toContain('CRGB* const buf_tf = leds;')
-    expect(cpp).toContain('int _si=_i+0;')
+    expect(cpp).toContain('int _si=_i;')
     expect(cpp).toContain('_h*=0x7feb352dU;')
     expect(cpp).toContain('ColorFromPalette(paldef_party,_tc, 255, LINEARBLEND)')
     expect(cpp).toContain('_px.nscale8_video(_tb)')
@@ -6060,8 +6061,8 @@ describe('RTCInput (codegen)', () => {
     expect(cpp).toContain('oscillatorStopped = (Wire.read() & 0x80u) != 0;')
     expect(cpp).toContain('void _rtcHandleSerialSet()')
     expect(cpp).toContain('FLS_RTC_SET %d-%d-%d %d:%d:%d')
-    expect(cpp).toContain('Serial.println("RTC clock set successfully")')
-    expect(cpp).toContain('Serial.println("RTC clock set failed")')
+    expect(cpp).toContain('Serial.println(F("RTC clock set successfully")')
+    expect(cpp).toContain('Serial.println(F("RTC clock set failed"))')
     expect(cpp).toContain('n_rtc_synced = !_rtcChipStale_rtc;')
     expect(cpp).toContain('n_rtc_stale = _rtcChipStale_rtc;')
     expect(cpp).not.toContain('#include <RTClib.h>')
@@ -6202,7 +6203,7 @@ describe('ClockDisplay (codegen)', () => {
     const scaled = node('clk', 'ClockDisplay', 'pattern', { displayMode: 'Analog', radius: 6, scaleWithMatrix: true })
     const scaledCpp = generateCpp([scaled, outputNode], [edge('e1', 'clk', 'out', 'frame', 'frame')])
     // The shorter side, or a one-row strip's length (sizingSide).
-    expect(scaledCpp).toContain('float _clkRad_clk = fl::max(2.0f, 6*((fl::min(WIDTH,HEIGHT)==1?fl::max(WIDTH,HEIGHT):min(WIDTH,HEIGHT))/16.0f));')
+    expect(scaledCpp).toContain('float _clkRad_clk = fl::max(2.0f, 6*((fl::min(WIDTH,HEIGHT)==1?fl::max(WIDTH,HEIGHT):fl::min(WIDTH,HEIGHT))/16.0f));')
   })
 
   // Wiring the time but not the valid flag used to preview a running clock and
@@ -6431,7 +6432,7 @@ describe('KickShock / PercussionBlobs / RainRipples pool-spawner codegen', () =>
   it('PercussionBlobs defaults to additive combine', () => {
     const pb = node('pb2', 'PercussionBlobs', 'pattern', {})
     const cpp = generateCpp([pb, outputNode], [edge('e', 'pb2', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('_field+=_decay*(_radius*_radius)')
+    expect(cpp).toContain('_field+=_pbAmp[_bl]/')
   })
 
   it('RainRipples bakes only count, reads the multipliers, and defaults to max combine', () => {
@@ -6444,7 +6445,7 @@ describe('KickShock / PercussionBlobs / RainRipples pool-spawner codegen', () =>
     expect(cpp).toContain('float _rrBand=fmaxf(0.05f, 2);')
     expect(cpp).toContain('_life=(1.6f/_spd)*_rrLife')
     expect(cpp).toContain('_band=(0.9f+(1.0f-_strength)*0.6f)*_rrBand')
-    expect(cpp).toContain('_v=fl::max(_v,_ring*(1.0f-_age/_life));')
+    expect(cpp).toContain('_v=fl::max(_v,_ring*_rrFade[_r]); }')
   })
 
   it('RainRipples follows a wire into a multiplier', () => {
@@ -6460,7 +6461,7 @@ describe('KickShock / PercussionBlobs / RainRipples pool-spawner codegen', () =>
   it('RainRipples blendMode="add" switches to additive combine', () => {
     const rr = node('rr2', 'RainRipples', 'pattern', { blendMode: 'add' })
     const cpp = generateCpp([rr, outputNode], [edge('e', 'rr2', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('_v+=_ring*(1.0f-_age/_life);')
+    expect(cpp).toContain('_v+=_ring*_rrFade[_r];')
   })
 
   it('RainRipples spawnSpread defaults to 1 (fully random)', () => {
