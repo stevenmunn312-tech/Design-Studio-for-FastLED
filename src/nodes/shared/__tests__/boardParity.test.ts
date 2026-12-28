@@ -143,7 +143,7 @@ describe('a NaN from a formula never reaches a byte cast', () => {
   })
 
   it('leaves an unwired property as it was', () => {
-    expect(sketch(node('n', 'BassPulse'))).toContain('float _lv = constrain(0.5, 0.0f, 1.0f)')
+    expect(sketch(node('n', 'BassPulse'))).toContain('float _lv = 0.5')
   })
 })
 

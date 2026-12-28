@@ -287,7 +287,7 @@ describe('playerSketchGenerator', () => {
       const sketch = generatePlayerSketch(withOutput({ outputBrightness: 0.4 }))
       const scale = drawIndex(sketch, 'leds[_i].nscale8_video(')
       expect(scale).toBeGreaterThan(0)
-      expect(sketch).toContain('constrain(0.400f, 0.0f, 1.0f)')
+      expect(sketch).toContain('0.400f')
       expect(scale).toBeLessThan(drawIndex(sketch, 'FastLED.show();'))
     })
 
@@ -598,7 +598,7 @@ describe('playerSketchGenerator', () => {
       expect(sketch).not.toContain('paceLevel')
       expect(sketch).toContain('(minHold + (maxHold - minHold) * (holdU)) * 1000.0f')
       // A wired Min Time of 0 s on the device would chain transitions back to back.
-      expect(sketch).toMatch(/const float minHold = fl::max\(1\.0f, constrain\(/)
+      expect(sketch).toMatch(/const float minHold = fl::max\(1\.0f, /)
       if (hasControls) expect(sketch).toContain('rotateLeadMs = selActive != patternId ? transitionMs : 0;\n      paceReset();')
     })
 

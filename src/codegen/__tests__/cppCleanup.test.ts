@@ -136,3 +136,26 @@ describe('finishCpp', () => {
     expect(finishCpp('#include <WiFiUdp.h>\nstatic WiFiUDP udp;\nvoid loop() { udp.flush(); }\n')).toContain('#include <WiFiUdp.h>')
   })
 })
+
+describe('folded leftovers', () => {
+  it('writes a clamp of three literals as the one it picks, in the type it had', () => {
+    const fold = (text: string) => finishCpp(`void loop() { out[0] = ${text}; }\n`)
+    expect(fold('constrain(0.5, 0.0f, 1.0f)')).toContain('out[0] = 0.5;')
+    expect(fold('constrain((0.19),0.0f,1.0f)')).toContain('out[0] = 0.19;')
+    // An int amount among floats was a float: 4 / 3 must not become integer division.
+    expect(fold('constrain(4,1.0f,6.0f) / 3')).toContain('out[0] = 4.0f / 3;')
+    expect(fold('constrain(9,1.0f,6.0f)')).toContain('out[0] = 6.0f;')
+    expect(fold('x - constrain(-2.0f,-1.0f,1.0f)')).toContain('out[0] = x - (-1.0f);')
+    // A float bound picked among doubles would change value when widened: left alone.
+    expect(fold('constrain(2.5, 0.0f, 0.95f)')).toContain('constrain(2.5, 0.0f, 0.95f)')
+    expect(fold('constrain(v, 0.0f, 1.0f)')).toContain('constrain(v, 0.0f, 1.0f)')
+  })
+
+  it('drops a first-pass latch that guards nothing, and keeps one that does', () => {
+    const spent = finishCpp('void loop() {\n  static bool _seen = false;\n  { if (!_seen) { _seen = true; } }\n  out[0] = 1;\n}\n')
+    expect(spent).not.toContain('_seen')
+    expect(spent).not.toMatch(/\{\s*\}/)
+    const live = finishCpp('void loop() {\n  static bool _seen = false;\n  if (!_seen) { _seen = true; }\n  out[0] = _seen;\n}\n')
+    expect(live).toContain('if (!_seen) { _seen = true; }')
+  })
+})

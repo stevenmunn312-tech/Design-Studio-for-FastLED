@@ -814,7 +814,7 @@ describe('generateCpp', () => {
 
     expect(cpp).toContain('float _br = fmaxf(0.0f, 2.5)')
     expect(cpp).toContain('(uint8_t)(fminf(255.0f, buf_bm[_i].r * _br) + 0.5f)')
-    expect(cpp).not.toContain('constrain(2.5, 0, 1)')
+    expect(cpp).not.toContain('1.0')
     expect(cpp).not.toContain('nscale8(_br)')
   })
 
@@ -938,7 +938,7 @@ describe('generateCpp', () => {
       edge('e1', 'rg', 'bd', 'value', 'visualRange'),
       edge('e2', 'bd', 'out', 'frame', 'frame'),
     ])
-    expect(cpp).toContain('_sx*(constrain(0.6,0.0f,1.0f))*0.05f')
+    expect(cpp).toContain('_sx*(0.6)*0.05f')
     expect(cpp).toContain('constrain((isfinite(n_rg_value) ? n_rg_value : 0.0f),1.0f,8.0f)')
   })
 
@@ -1307,7 +1307,7 @@ describe('generateCpp', () => {
     expect(add).toContain('// Array x4')
     expect(add).toContain('for(int _i=3;_i>=0;_i--)')       // high→low paint order
     expect(add).toContain('65536.0f/powf(fl::max(0.05f, 0.9),_i)') // per-copy scale accumulation
-    expect(add).toContain('powf(constrain(0.7,0.0f,1.0f),_i)*65536.0f')              // per-copy falloff
+    expect(add).toContain('powf(0.7,_i)*65536.0f')              // per-copy falloff
     expect(add).toContain('CRGB _s=buf_sc[_aSrc];')           // samples the source buffer
     expect(add).toContain('qadd8(_o.r,_r)')                  // add = saturating add
     expect(mk({ blendMode: 'lighten' })).toContain('fl::max(_o.r,_r)')
@@ -1893,7 +1893,7 @@ describe('generateCpp', () => {
     expect(gen('Lightning', {}, true)).toContain('(_tr&&!_lt_npv)')
     // Heartbeat is Breathe's lub-dub curve, on Breathe's integrated phase.
     const beat = gen('Breathe', { curve: 'heartbeat', bpm: 72 })
-    expect(beat).toContain('constrain(72,1.0f,240.0f)/60.0f')
+    expect(beat).toContain('72.0f/60.0f')
     expect(beat).toContain('fl::min(1.0f,expf(-(((_p)-0.05f)/0.04f)*(((_p)-0.05f)/0.04f))+0.7f*expf(-(((_p)-0.3f)/0.05f)*(((_p)-0.3f)/0.05f)))')
     expect(beat).toContain('_phase_n')
     const timed = gen('Sunrise')
@@ -2040,7 +2040,7 @@ describe('generateCpp', () => {
     const rb = (props: Record<string, unknown> = {}) => generateCpp([node('n', 'Rainbow', 'pattern', props), outputNode], [edge('e', 'n', 'out', 'frame', 'frame')])
     const string = rb()
     // A whole byte, wrapped before the cast: a float past 255 is undefined to convert.
-    expect(string).toContain('uint8_t _h0=(uint8_t)fmodf(_phase_n,256.0f), _dh=(uint8_t)constrain(6,0.0f,255.0f);')
+    expect(string).toContain('uint8_t _h0=(uint8_t)fmodf(_phase_n,256.0f), _dh=(uint8_t)6.0f;')
     expect(string).toContain('fill_rainbow(buf_n, NUM_LEDS, _h0, _dh); }')
     const horizontal = rb({ axis: 'horizontal' })
     expect(horizontal).toContain('buf_n[_y*WIDTH+_x]=CHSV((uint8_t)(_h0+_x*_dh),240,255); }')
@@ -2100,7 +2100,7 @@ describe('generateCpp', () => {
     expect(lum).toContain('for(int j=5;j<_PN;j++) if(_pa_nl[j]<=0.04f)')
     // The trail fades by the frames passed, then each emitter steps once per
     // frame owed, laying a dot already faded for the frames since.
-    expect(lum).toContain('float _paKeep=powf(constrain(0.92,0.0f,1.0f)*0.96f,_pf_n);')
+    expect(lum).toContain('float _paKeep=powf(0.92*0.96f,_pf_n);')
     expect(lum).toContain('for(int j=5;j<_PN;j++) if(_pa_nl[j]>0.04f) _pa_nl[j]*=_paKeep;')
     expect(lum).toContain('for(int _st=0;_st<_ps_n_dots;_st++){ float _age=(float)(_ps_n_dots-1-_st), _at=t-_age/60.0f;')
     expect(lum).toContain('_pa_nl[j]=powf(_paLife,_age+1.0f);')
@@ -2146,7 +2146,7 @@ describe('generateCpp', () => {
       edge('e1', 'hp', 'sx', 'palette', 'paletteIn'),
       edge('e2', 'sx', 'out', 'frame', 'frame'),
     ])
-    expect(shaded).toContain('float _shade = constrain(0.6, 0.0f, 1.0f);')
+    expect(shaded).toContain('float _shade = 0.6;')
     expect(shaded).toContain('_d = 1.0f - _shade * (1.0f - fabsf(2.0f * _m - 1.0f));')
   })
 
@@ -2488,7 +2488,6 @@ describe('generateCpp', () => {
     expect(cpp).toContain('ColorFromPalette(paldef_party')
     expect(cpp).toContain('.nscale8(_bright)')
     expect(cpp).toContain('sqrtf(constrain(_b,0.0f,1.0f))*0.75f')
-    expect(cpp).toContain('constrain((')
     expect(cpp).toContain('* 0.200f')
   })
 
@@ -2711,8 +2710,8 @@ describe('generateCpp', () => {
     const cpp = generateCpp([img, outputNode], [edge('e', 'img', 'out', 'frame', 'frame')])
     expect(cpp).toContain('_rw=(_rot&1)?_ih:_iw, _rh=(_rot&1)?_iw:_ih;')
     expect(cpp).toContain('fminf((float)WIDTH/_rw,(float)HEIGHT/_rh)')
-    expect(cpp).toContain('(WIDTH-_dw)*constrain(0.25,0.0f,1.0f)')
-    expect(cpp).toContain('(HEIGHT-_dh)*constrain(1,0.0f,1.0f)')
+    expect(cpp).toContain('(WIDTH-_dw)*0.25')
+    expect(cpp).toContain('(HEIGHT-_dh)*1.0f')
     expect(cpp).toContain('_px=_rw-1-_px')
     expect(cpp).toContain('_py=_rh-1-_py')
     expect(cpp).toContain('if(_rot==1){ _sx=_py; _sy=_ih-1-_px; }')
@@ -2741,8 +2740,8 @@ describe('generateCpp', () => {
     const cpp = generateCpp([img, outputNode], [edge('e', 'img', 'out', 'frame', 'frame')])
     expect(cpp).toContain('PROGMEM = {0,128}')
     expect(cpp).toContain('_izv=1.0f/fl::max(1.0f,fl::min(8.0f,2))')
-    expect(cpp).toContain('_u=(1-_izv)*constrain(0.25,0.0f,1.0f)+_u*_izv')
-    expect(cpp).toContain('_v=(1-_izv)*constrain(0.75,0.0f,1.0f)+_v*_izv')
+    expect(cpp).toContain('_u=(1-_izv)*0.25+_u*_izv')
+    expect(cpp).toContain('_v=(1-_izv)*0.75+_v*_izv')
     expect(cpp).toContain('pgm_read_byte(&_imga_img[_ai])/255.0f')
     expect(cpp).toContain('_p.r+16.0f*(1-_p.a)')
   })
@@ -2794,7 +2793,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('_v+=_amp*_snoise2(_x*_fr+_z,_y*_fr-_z*0.5f);')
     // Octaves is a loop bound, so it reads from a local, hoisted before the
     // pixel loop, and the count is in that local's initialiser.
-    expect(cpp).toContain('int _octv=(int)constrain(4,1.0f,6.0f);')
+    expect(cpp).toContain('int _octv=(int)4.0f;')
     const block = cpp.slice(cpp.indexOf('// Fractal noise'))
     expect(block.indexOf('int _octv=')).toBeLessThan(block.indexOf('for(int _y=0;_y<HEIGHT;_y++)'))
     expect(cpp).toContain('_o<_octv;')
@@ -2848,7 +2847,7 @@ describe('generateCpp', () => {
     ])
     expect(cpp).toContain('CRGB kelvinToRGB(float kelvin)')
     // Kelvin straight through, held to the slider's range as the preview holds it.
-    expect(cpp).toContain('n_t_color = kelvinToRGB(constrain(3000, 1800.0f, 9000.0f))')
+    expect(cpp).toContain('n_t_color = kelvinToRGB(3000.0f)')
   })
 
   it('emits an ellipse Shape SDF coverage loop with thickness', () => {
@@ -3073,7 +3072,7 @@ describe('generateCpp', () => {
     ])
     expect(cpp).toContain('CRGB buf_b[NUM_LEDS];')
     // The same integer kernel as every other mode, not FastLED's nblend.
-    expect(cpp).toContain('uint8_t _opAll=(uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f);')
+    expect(cpp).toContain('uint8_t _opAll=(uint8_t)(0.5*255.0f);')
     expect(cpp).toContain('CRGB _a=buf_lb[_i], _b=buf_b[_i];')
     expect(cpp).toContain('(uint32_t)(_b.r)*_op8')
     expect(cpp).not.toContain('nblend(')
@@ -3111,7 +3110,7 @@ describe('generateCpp', () => {
     ])
     expect(cpp).not.toContain('nblend(buf_bl')        // not the linear path
     // Integer blend: the opacity a byte, multiply an exact /255 of the product.
-    expect(cpp).toContain('uint8_t _opAll=(uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f);')
+    expect(cpp).toContain('uint8_t _opAll=(uint8_t)(0.5*255.0f);')
     expect(cpp).toContain('(((uint32_t)(_a.r*_b.r)+1)*257>>16)')
   })
 
@@ -3479,7 +3478,7 @@ describe('Pattern node expansion — Phase 0 codegen', () => {
       ...t.edges,
     ])
     expect(cpp).toContain('/* FieldMath: mix */')
-    expect(cpp).toContain('float _t=constrain(0.25,0.0f,1.0f);')
+    expect(cpp).toContain('float _t=0.25;')
     expect(cpp).toContain('float _a=field_lerp_a[_i], _b=field_lerp_b[_i]')
     expect(cpp).toContain('field_lerp[_i]=constrain(_a * (1.0f - _t) + _b * _t,0.0f,1.0f)')
   })
@@ -3690,7 +3689,7 @@ describe('Pattern node expansion - Phase 5 Turing Field and Reaction Diffusion c
     expect(cpp).toContain('static float _tf_turinga[NUM_LEDS], _tf_turingp[(WIDTH+1)*(HEIGHT+1)]; static const int _tf_turingr[4]={2,3,6,12};')
     expect(cpp).toContain('_worleyHash(_x+(int)_tf_turingepoch*31,_y-(int)_tf_turingepoch*17,21u)*2.0f-1.0f')
     expect(cpp).toContain('int _iters=fl::max(1,fl::min(4,(int)floorf(2)))*_psf_turing_steps;')
-    expect(cpp).toContain('float _step=constrain(0.05,0.01f,0.2f);')
+    expect(cpp).toContain('float _step=0.05;')
     expect(cpp).toContain('_turingStep(_tf_turinga,_tf_turingp,WIDTH,HEIGHT,_tf_turingr,4,_step);')
     expect(cpp).toContain('field_turing[_i]=constrain((_tf_turinga[_i]+1.0f)*0.5f,0.0f,1.0f);')
     expect(cpp.match(/static void _turingStep\(/g)).toHaveLength(1)
@@ -4100,7 +4099,7 @@ describe('generateCpp — Mirror radial', () => {
 
   it('turns the fold by a fixed Rotation without a clock, so it still draws once', () => {
     const cpp = gen({ segments: 6, rotation: 45 })
-    expect(cpp).toContain('uint16_t _kT=(uint16_t)(int32_t)(fmodf(constrain(45,-180.0f,180.0f)+0.0f,360.0f)*65536.0f/360.0f);')
+    expect(cpp).toContain('uint16_t _kT=(uint16_t)(int32_t)(fmodf(45.0f+0.0f,360.0f)*65536.0f/360.0f);')
     expect(cpp).toContain('int32_t _ka=(int32_t)((uint16_t)(_atan2_16(_kdy,_kdx)-_kT)%_kW);')
     expect(cpp).not.toContain('_phase_kal')
     expect(cpp).toContain('static bool _drawn_kal = false;')
@@ -4108,9 +4107,9 @@ describe('generateCpp — Mirror radial', () => {
 
   it('keeps the fold turning on the speed clock with Spin, as Tile Symmetry does', () => {
     const cpp = gen({ segments: 6, spin: 30 })
-    expect(cpp).toContain('float _spin=constrain(30,-360.0f,360.0f);')
+    expect(cpp).toContain('float _spin=30.0f;')
     expect(cpp).toContain('static float _phase_kal = 0.0f, _phase_kalT = -1.0f;')
-    expect(cpp).toContain('fmodf(constrain(0,-180.0f,180.0f)+_phase_kal,360.0f)')
+    expect(cpp).toContain('fmodf(0.0f+_phase_kal,360.0f)')
     expect(cpp).not.toContain('_drawn_kal')
   })
 
@@ -4211,11 +4210,11 @@ describe('generateCpp — Particles modes', () => {
     expect(fountain).toContain('for(int _try=0;_try<_ps_pp_dots;_try++) if(random8()<(int)(_rate*256.0f))')
     expect(fountain).toContain('_pa_ppl[i]=powf(_paLife,(float)(_ps_pp_dots-_try)-_pf_pp); break;')
     expect(fountain).toContain('_pa_ppx[i]+=_pa_ppvx[i]*_pf_pp; _pa_ppy[i]+=_pa_ppvy[i]*_pf_pp; _pa_ppvy[i]+=0.02f*_paGrav*_pf_pp; _pa_ppl[i]*=_paKeep;')
-    expect(fountain).toContain('float _paKeep=powf(constrain(0.92,0.0f,1.0f),_pf_pp);')
+    expect(fountain).toContain('float _paKeep=powf(0.92,_pf_pp);')
     const fireworks = gen('fireworks')
     expect(fireworks).toContain('float _paDrag=powf(0.965f,_pf_pp);')
     expect(fireworks).toContain('for(int _try=0;_try<_ps_pp_dots;_try++) if(random8()<(int)(_rate*0.12f*256.0f))')
-    expect(fireworks).toContain('float _paKeep=powf(constrain(0.92,0.0f,1.0f)*0.985f,_pf_pp);')
+    expect(fireworks).toContain('float _paKeep=powf(0.92*0.985f,_pf_pp);')
     // Bubbles never decay, so a late spawn starts whole.
     expect(gen('bubbles')).not.toContain('_paLife')
     expect(gen('chase')).toContain('_pa_ppvx[i]=_pa_ppvx[i]*_paDrag+dx/d*0.025f*_pf_pp;')
@@ -4239,17 +4238,17 @@ describe('generateCpp — Particles modes', () => {
     // The knob is a per-frame local now that it can carry a wire, so the value
     // is in the local's initialiser and the spawn scales by the local.
     const fountain = gen('fountain', { spread: 0.5 })
-    expect(fountain).toContain('float _paSpread=constrain(0.5,0.0f,2.0f)')
+    expect(fountain).toContain('float _paSpread=0.5')
     expect(fountain).toContain('WIDTH*0.5f+(random8()/255.0f-0.5f)*WIDTH*_paSpread')
     const waterfall = gen('waterfall', { spread: 2 })
-    expect(waterfall).toContain('float _paSpread=constrain(2,0.0f,2.0f)')
+    expect(waterfall).toContain('float _paSpread=2.0f')
     expect(waterfall).toContain('(random8()/255.0f-0.5f)*0.3f*WIDTH*_paSpread')
   })
 
   it("gravity and bounce scale a mode's built-in accel/restitution constants", () => {
     const cpp = gen('drops', { gravity: 2, bounce: 0.5 })
-    expect(cpp).toContain('float _paGrav=constrain(2,0.0f,3.0f)')
-    expect(cpp).toContain('float _paBounce=constrain(0.5,0.0f,1.5f)')
+    expect(cpp).toContain('float _paGrav=2.0f')
+    expect(cpp).toContain('float _paBounce=0.5')
     expect(cpp).toContain('0.045f*_paGrav')
     expect(cpp).toContain('-0.55f*_paBounce')
   })
@@ -4295,8 +4294,8 @@ describe('generateCpp — Particles modes', () => {
     // The panel's own radius is still folded — no wire can change WIDTH or
     // HEIGHT — and only the size scale is live, so the difference between the
     // two shows up in the local's initialiser rather than at every use.
-    expect(cppSmall).toContain('float _paR=fmaxf(0.5f, 1.0f*constrain(1,0.25f,3.0f))')
-    expect(cppBig).toContain('float _paR=fmaxf(0.5f, 1.0f*constrain(2,0.25f,3.0f))')
+    expect(cppSmall).toContain('float _paR=fmaxf(0.5f, 1.0f*1.0f)')
+    expect(cppBig).toContain('float _paR=fmaxf(0.5f, 1.0f*2.0f)')
     expect(cppSmall).toContain('floorf(_sx-_paR-1.0f)')
   })
 })
@@ -4333,7 +4332,7 @@ describe('Formula Points codegen', () => {
     // Unwired, the knob folds to its own literal and costs nothing; the
     // clamp that used to be applied here in TypeScript is emitted instead,
     // so it still holds when something is driving the port.
-    expect(cpp).toContain('float _r=constrain(3.9, 0.0f, 4.0f);')
+    expect(cpp).toContain('float _r=3.9;')
     expect(cpp).toContain('static float _fp_fpx=0.5f;')
   })
 
@@ -4596,7 +4595,7 @@ describe('generateCpp — INMP441 audio engine', () => {
     expect(cpp).toContain('float _fftBands_fft[24];')
     expect(cpp).toContain('_sum += _audioSpectrum[_i];')
     // Gain is a per-frame local now that the knob can carry a wire.
-    expect(cpp).toContain('float _fftGain_fft=constrain(1,0.25f,4.0f)')
+    expect(cpp).toContain('float _fftGain_fft=1.0f')
     expect(cpp).toContain('n_fft_bass_target = constrain(n_fft_bass_raw * _fftGain_fft')
     expect(cpp).not.toContain('n_fft_bass_target = constrain(_audioBass')
     expect(cpp).not.toContain('float n_fft_bass = 0.5f')
@@ -4611,8 +4610,8 @@ describe('generateCpp — INMP441 audio engine', () => {
       edge('e2', 'fft', 'bp', 'bass', 'bass'),
       edge('e3', 'bp', 'out', 'frame', 'frame'),
     ])
-    expect(cpp).toContain('float _fftGain_fft=constrain(1.5,0.25f,4.0f)')
-    expect(cpp).toContain('float _fftSm_fft=constrain(0.8,0.0f,0.95f)')
+    expect(cpp).toContain('float _fftGain_fft=1.5')
+    expect(cpp).toContain('float _fftSm_fft=0.8')
     expect(cpp).toContain('n_fft_bass_raw * _fftGain_fft')
     expect(cpp).toContain('_smooth * _fftSm_fft')
     expect(cpp).toContain('(1.0f-_fftSm_fft)')
@@ -4627,8 +4626,8 @@ describe('generateCpp — INMP441 audio engine', () => {
       edge('e2', 'fft', 'bp', 'bass', 'bass'),
       edge('e3', 'bp', 'out', 'frame', 'frame'),
     ])
-    expect(cpp).toContain('float _fftSm_fft=constrain(3,0.0f,0.95f)')
-    expect(cpp).not.toContain('constrain(0.75,0.0f,0.95f)')
+    expect(cpp).toContain('float _fftSm_fft=0.95f')
+    expect(cpp).not.toContain('0.75')
   })
 
   it("FFTAnalyzer analyses at 24 bins whatever its meter's Bands says", () => {
@@ -4676,7 +4675,7 @@ describe('generateCpp — INMP441 audio engine', () => {
     expect(barsCpp).toContain('_svTB_silentBars[0]=_svTB_silentBars[0]<0.0f?_r:_svTB_silentBars[0]*_svKeep+_r*(1.0f-_svKeep);')
     expect(barsCpp).toContain('float _b = fl::min(1.0f, fl::max(0.0f, _svTB_silentBars[0])), _m = fl::min(1.0f, fl::max(0.0f, _svTB_silentBars[1])), _t = fl::min(1.0f, fl::max(0.0f, _svTB_silentBars[2]));')
     // Bass Pulse's unwired Bass is its 0.5 field, as the preview reads it.
-    expect(pulseCpp).toContain('float _lv = constrain(0.5, 0.0f, 1.0f)')
+    expect(pulseCpp).toContain('float _lv = 0.5')
   })
 
   it('emits Audio to Hue in the documented 0-360 degree range', () => {
@@ -4722,7 +4721,7 @@ describe('generateCpp — INMP441 audio engine', () => {
     // wire, so the 420ms is in its initialiser rather than at the use.
     expect(cpp).toContain('uint32_t _svHoldMs=(uint32_t)constrain((0.42)*1000.0f,0.0f,2000.0f)')
     expect(cpp).toContain('_svHold_sv[_x]=_svNow+_svHoldMs')
-    expect(cpp).toContain('float _svGrav=constrain(1.8,0.2f,6.0f)')
+    expect(cpp).toContain('float _svGrav=1.8')
     expect(cpp).toContain('_svVelocity_sv[_x]+=_svGrav*_svDt')
     expect(cpp).toContain('ColorFromPalette(paldef_citrus')
   })
@@ -4746,7 +4745,7 @@ describe('generateCpp — INMP441 audio engine', () => {
     expect(cpp).toContain('float _svGain=constrain((isfinite(n_lfo_value) ? n_lfo_value : 0.0f),0.25f,4.0f)')
     expect(cpp).toContain('float _svGrav=constrain((isfinite(n_lfo_value) ? n_lfo_value : 0.0f),0.2f,6.0f)')
     // The knobs nobody wired still fold to their own literals.
-    expect(cpp).toContain('float _svSmooth=constrain(0.58,0.0f,0.95f)')
+    expect(cpp).toContain('float _svSmooth=0.58')
   })
 
   it('emits the waterfall rate only in the branch that reads it', () => {
@@ -4778,7 +4777,7 @@ describe('generateCpp — INMP441 audio engine', () => {
       edge('e1', 'mic', 'bd', 'audio', 'audio'),
       edge('e2', 'bd', 'out', 'frame', 'frame'),
     ])
-    expect(cpp).toContain('const float n_bd_gate_thr = constrain(0.08,0.0f,1.0f);')
+    expect(cpp).toContain('const float n_bd_gate_thr = 0.08;')
     expect(cpp).toContain('const float n_bd_gate_cool = constrain(60000.0f / (_audioBpm > 0.0f ? _audioBpm : 120.0f) * 0.6f, 250.0f, 600.0f);')
     expect(cpp).toContain('bool n_bd_beat = _audioBeat && _audioBeatConfidence >= n_bd_gate_thr && (n_bd_gate_lastBeat == 0 || millis() - n_bd_gate_lastBeat >= (uint32_t)n_bd_gate_cool);')
     expect(cpp).toContain('_audioBeatConfidence = _audioProcessor->getBeatConfidence();')
@@ -4835,7 +4834,7 @@ describe('generateCpp — INMP441 audio engine', () => {
     expect(cpp).toContain('_audioVibeBass = _audioProcessor->getVibeBass();')
     expect(cpp).toContain('_audioVibeBassSpike = _audioProcessor->isVibeBassSpike();')
     expect(cpp).toContain('(void)_audioProcessor->getVibeBass();')
-    expect(cpp).toContain('float _vibeGain_vb=constrain(1.5,0.25f,4.0f);')
+    expect(cpp).toContain('float _vibeGain_vb=1.5;')
     expect(cpp).toContain('float n_vb_bass = _audioVibeBass * _vibeGain_vb')
     expect(cpp).toContain('bool n_vb_bassSpike = _audioVibeBassSpike')
   })
@@ -4962,7 +4961,7 @@ describe('generateCpp — INMP441 audio engine', () => {
       expect(cpp).toContain('_audioProcessor->getSample()')
       expect(cpp).toContain(`// Waveform · ${style}`)
       expect(cpp).toContain('_audioWave[_i]')
-      expect(cpp).toContain('float _wvGain=constrain(3,0.25f,8.0f);')
+      expect(cpp).toContain('float _wvGain=3.0f;')
       if (style === 'ring') expect(cpp).toContain('atan2f(_dy,_dx)/TWO_PI')
       else {
         // Each column's sample is carried to the next, never held per column.
@@ -5704,7 +5703,7 @@ describe('Trails (feedback/persistence)', () => {
     // Persistent, so never `leds`: the output dims that in place every frame.
     expect(cpp).toContain('CRGB buf_tr[NUM_LEDS];   // keeps its pixels between frames')
     expect(cpp).toContain('::memmove(leds, buf_tr, sizeof(CRGB) * NUM_LEDS);')
-    expect(cpp).toContain('double _decay = constrain(0.4,0.0,1.0); double _keep60 = 1.0 - _decay*_decay*_decay;')
+    expect(cpp).toContain('double _decay = 0.4; double _keep60 = 1.0 - _decay*_decay*_decay;')
     expect(cpp).toContain('double _keep = pow(_keep60, _dt * 60.0);')
     expect(cpp).toContain('fadeToBlackBy(buf_tr, NUM_LEDS, _by);')
     expect(cpp).toContain('if(buf_sc[_i].r>buf_tr[_i].r)buf_tr[_i].r=buf_sc[_i].r;')
@@ -5739,7 +5738,7 @@ describe('FrameFeedback (bounded delay feedback)', () => {
     expect(cpp).toContain('uint8_t _fb_read_fb=(_fb_idx_fb+_fb_cap_fb-2)%_fb_cap_fb;')
     // The fade is spent by elapsed time, carried per ring slot.
     expect(cpp).toContain('static float _fbOwed_fb[3]={0},_fbT_fb=-1.0f;')
-    expect(cpp).toContain('float _fbKeep=powf(1.0f-constrain(0.1,0.0f,1.0f),_fbDt*60.0f);')
+    expect(cpp).toContain('float _fbKeep=powf(1.0f-0.1,_fbDt*60.0f);')
     expect(cpp).toContain('uint8_t _fbF8=255-_fbBy,')
     expect(cpp).toContain('CRGB _fb=_fbSrc<0?CRGB(CRGB::Black):_fb_fb[_fb_read_fb][_fbSrc];')
     expect(cpp).toContain('::memmove(_fb_fb[_fb_idx_fb], buf_fb, sizeof(CRGB) * NUM_LEDS);')
@@ -5756,8 +5755,8 @@ describe('FieldNoise / FrameToField', () => {
     )
     expect(cpp).toContain('float field_fn[NUM_LEDS];')
     expect(cpp).toContain('inoise8(')
-    expect(cpp).toContain('constrain(3,1.0f,6.0f)')
-    expect(cpp).toContain('int _fnO=(int)constrain(3,1.0f,6.0f);')
+    expect(cpp).toContain('3.0f')
+    expect(cpp).toContain('int _fnO=(int)3.0f;')
     expect(cpp).toContain('_fv+=(128>>_o)*inoise8(')
   })
 
@@ -6235,7 +6234,7 @@ describe('ClockDisplay (codegen)', () => {
   it('an unwired Seconds draws zero', () => {
     const clk = node('clk', 'ClockDisplay', 'pattern', { displayMode: 'Stopwatch' })
     const cpp = generateCpp([clk, outputNode], [edge('e1', 'clk', 'out', 'frame', 'frame')])
-    expect(cpp).toMatch(/float _clkShow_clk = constrain\(0(\.0f)?, 0\.0f, 359999\.0f\);/)
+    expect(cpp).toContain('float _clkShow_clk = 0.0f;')
   })
 })
 
@@ -6252,7 +6251,7 @@ describe('Timer (codegen)', () => {
   it('emits millis-driven countdown state that reads only what a Timer needs', () => {
     const cpp = build({ mode: 'Timer', durationSec: 90 })
     expect(cpp).toContain('uint32_t _tmrNow_tmr = millis();')
-    expect(cpp).toContain('float _tmrDur_tmr = constrain(90, 0.0f, 359999.0f);')
+    expect(cpp).toContain('float _tmrDur_tmr = 90.0f;')
     expect(cpp).toContain('_tmrAcc_tmr = _tmrAcc_tmr > _tmrDt_tmr ? _tmrAcc_tmr - _tmrDt_tmr : 0u;')
     expect(cpp).toContain('static uint32_t _tmrAcc_tmr = 0;')
     // Run is fixed on and Reset is never wired, so neither carries any code.
@@ -6412,7 +6411,7 @@ describe('KickShock / PercussionBlobs / RainRipples pool-spawner codegen', () =>
   it('KickShock spawnSpread=0 keeps every ring spawn at the shared centre', () => {
     const ks = node('ks4', 'KickShock', 'pattern', {})
     const cpp = generateCpp([ks, outputNode], [edge('e', 'ks4', 'out', 'frame', 'frame')])
-    expect(cpp).toContain('float _ksSpread=constrain(0, 0.0f, 1.0f);')
+    expect(cpp).toContain('float _ksSpread=0.0f;')
     expect(cpp).toContain('-_ksCx)*_ksSpread')
   })
 
@@ -6468,7 +6467,7 @@ describe('KickShock / PercussionBlobs / RainRipples pool-spawner codegen', () =>
     const rr = node('rr3', 'RainRipples', 'pattern', {})
     const btn = node('btn', 'ButtonBank', 'input', { buttons: singleButtonRow(7) })
     const cpp = generateCpp([rr, btn, outputNode], [edge('e', 'rr3', 'out', 'frame', 'frame'), edge('t', 'btn', 'rr3', FIRST_BUTTON_HANDLE, 'trigger')])
-    expect(cpp).toContain('float _rrSpread=constrain(1, 0.0f, 1.0f);')
+    expect(cpp).toContain('float _rrSpread=1.0f;')
     expect(cpp).toContain('-_rrCx)*_rrSpread')
   })
 })

@@ -196,7 +196,7 @@ describe('the emitted sketch', () => {
     expect(generateCpp([white, output({ enabled: true, outputBrightness: 1 })], [frameEdge]))
       .not.toContain('LED output run-time controls')
     const dimmed = generateCpp([white, output({ outputBrightness: 0.5 })], [frameEdge])
-    expect(dimmed).toContain('constrain(0.500f, 0.0f, 1.0f)')
+    expect(dimmed).toContain('0.500f')
     expect(dimmed).toContain('nscale8_video(_outLevel_out)')
     expect(generateCpp([white, output({ enabled: false })], [frameEdge]))
       .toMatch(/\n\s*fill_solid\(leds, NUM_LEDS, CRGB::Black\);/)

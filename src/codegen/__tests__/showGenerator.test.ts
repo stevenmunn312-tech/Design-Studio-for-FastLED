@@ -100,7 +100,7 @@ describe('showGenerator', () => {
   it('honours an LED output dialled down on its own field', () => {
     const dimmed = [nodes[0], nodes[1], node('out', 'MatrixOutput',
       { width: 8, height: 8, dataPin: 5, chipset: 'WS2812B', colorOrder: 'GRB', outputBrightness: 0.5 })]
-    expect(generateShowSketch(dimmed, edges, groups)).toContain('constrain(0.500f, 0.0f, 1.0f)')
+    expect(generateShowSketch(dimmed, edges, groups)).toContain('0.500f')
     expect(generateShowSketch(nodes, edges, groups)).not.toContain('LED output run-time controls')
   })
 
@@ -464,8 +464,8 @@ describe('showGenerator', () => {
     const cpp = generateShowSketch(nodes, edges, blurGroups)
     // Each pattern's last node draws straight into `leds`.
     expect(cpp).toContain('CRGB* const p0_buf_bl = leds;')
-    expect(cpp).toContain('const uint8_t _bl=(uint8_t)(constrain(0.5,0.0f,1.0f)*255.0f); blur2d(p0_buf_bl, WIDTH, HEIGHT, _bl, _xyMap)')
-    expect(cpp).toContain('const uint8_t _bl=(uint8_t)(constrain(0.25,0.0f,1.0f)*255.0f); blur2d(p1_buf_bl, WIDTH, HEIGHT, _bl, _xyMap)')
+    expect(cpp).toContain('const uint8_t _bl=(uint8_t)(0.5*255.0f); blur2d(p0_buf_bl, WIDTH, HEIGHT, _bl, _xyMap)')
+    expect(cpp).toContain('const uint8_t _bl=(uint8_t)(0.25*255.0f); blur2d(p1_buf_bl, WIDTH, HEIGHT, _bl, _xyMap)')
     // Declared once at file scope, not per pattern.
     expect(cpp.match(/fl::XYMap _xyMap =/g)).toHaveLength(1)
   })
@@ -576,8 +576,8 @@ describe('showGenerator', () => {
   it('draws a hold between Min Time and Max Time with the Music Player\'s pacing', () => {
     const show = withSlideshow({ audioReactive: true, minTime: 5, maxTime: 30, dwellsAndBursts: true })
     const cpp = generateShowSketch(show.nodes, show.edges, groups)
-    expect(cpp).toContain('const float minHold = fl::max(1.0f, constrain(5.0000f, 0.0f, 86400.0f));')
-    expect(cpp).toContain('const float maxHold = fl::max(minHold, constrain(30.0000f, 0.0f, 86400.0f));')
+    expect(cpp).toContain('const float minHold = fl::max(1.0f, 5.0000f);')
+    expect(cpp).toContain('const float maxHold = fl::max(minHold, 30.0000f);')
     // A burst change holds two seconds after its transition lands.
     expect(cpp).toContain('if (holdKind == 2) return 2000u;')
     expect(cpp).toContain('if (now - phaseStart >= paceHoldMs()) {')
@@ -685,7 +685,7 @@ describe('showGenerator', () => {
     ])
     const cpp = generateShowSketch(timed.nodes, timed.edges, groups)
     expect(cpp).toMatch(/const float minHold = fl::max\(1\.0f, constrain\(\S*n_pot_value\S*, 0\.0f, 86400\.0f\)\);/)
-    expect(cpp).toMatch(/const float maxHold = fl::max\(minHold, constrain\(8\.0000f, 0\.0f, 86400\.0f\)\);/)
+    expect(cpp).toMatch(/const float maxHold = fl::max\(minHold, 8\.0000f\);/)
     expect(cpp).toContain('if (now - phaseStart >= paceHoldMs()) {')
   })
 

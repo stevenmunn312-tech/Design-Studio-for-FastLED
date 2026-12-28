@@ -502,7 +502,12 @@ emitters and need the same `min`/`max` qualification on ArduinoCore-API boards.
 - `finishCpp` also drops `#include <WiFiUdp.h>` from a sketch that opens no UDP socket, an `#else`
   whose branch was pruned, and moves the analog full-scale block (`ANALOG_FULL_SCALE_CPP`), which each
   analog read emits beside itself, out of `loop()` to one copy after the includes.
-- `foldConstants` removes what a value fixed at generation decides. A `bool` nothing changes, or only
+- A first-pass latch left guarding nothing (`if (!seen) { seen = true; }`, from a Trigger whose input
+  folded to a constant) goes with its flag.
+- `foldConstants` removes what a value fixed at generation decides. A `constrain` of three literals
+  becomes the literal it picks, written in the common type the macro gave it (`constrain(4,1.0f,6.0f)`
+  is `4.0f`), and is left alone when that would change the value. A sketch with no LED output is not
+  finished, so a test of one still sees the clamp. A `bool` nothing changes, or only
   ever stored its starting value, becomes its literal. A by-value integral or `bool` parameter that
   every call passes the same literal for is dropped, but only when that removes an `if`, `switch` or
   `case` (directly or in a function it is passed to); a literal that only feeds arithmetic or a clamp

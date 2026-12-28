@@ -213,7 +213,7 @@ describe('Field Transform firmware', () => {
     expect(tiles).not.toContain('_phase_')
     const fieldWire = [edge('e4', 'nz', 'ft', 'field', 'dx')]
     const pushed = mk({ strength: 1.5 }, fieldWire, [node('nz', 'FieldNoise', 'field', {})])
-    expect(pushed).toContain('_ftSt=constrain(1.5,0.0f,8.0f)')
+    expect(pushed).toContain('_ftSt=1.5')
     expect(pushed).toContain('(2.0f*field_nz[_i]-1.0f)*_ftSt')
   })
 

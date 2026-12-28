@@ -357,11 +357,38 @@ function splitDeclarators(list: string): Declarator[] | null {
   return parts
 }
 
+/**
+ * `if (!seen) { seen = true; }` with nothing else reading `seen`: a first-pass
+ * latch whose first-pass work folded away (a Trigger whose input is constant).
+ * The statement goes, with the bare block it leaves empty; the flag then has
+ * no reader and the scalar pass takes its declaration.
+ */
+function withoutSpentOnceFlags(source: string): string {
+  const code = cppCode(source)
+  const edits: [number, number][] = []
+  for (const latch of code.matchAll(/\bif\s*\(\s*!\s*([A-Za-z_]\w*)\s*\)\s*\{\s*\1\s*=\s*true\s*;\s*\}/g)) {
+    // Declaration, test and store: any fourth mention is a reader.
+    if ((code.match(new RegExp(`\\b${latch[1]}\\b`, 'g')) ?? []).length !== 3) continue
+    if (/\belse\s*$/.test(code.slice(0, latch.index!)) || /^\s*else\b/.test(code.slice(latch.index! + latch[0].length))) continue
+    let from = latch.index!
+    let to = from + latch[0].length
+    const before = code.slice(0, from).trimEnd()
+    const after = code.slice(to).trimStart()
+    if (before.endsWith('{') && after.startsWith('}') && /[;{}]\s*\{$/.test(before)) {
+      from = before.length - 1
+      to = code.length - after.length + 1
+    }
+    edits.push([from, to])
+  }
+  for (const [from, to] of edits.reverse()) source = source.slice(0, from) + source.slice(to)
+  return source
+}
+
 /** Scalars and aggregates in turn: an array's last reader is often a scalar,
  * and a struct value's fields are scalars nothing else reads. */
 function withoutUnread(source: string): string {
   for (;;) {
-    const next = withoutUnreadAggregates(withoutUnreadLocals(source))
+    const next = withoutUnreadAggregates(withoutUnreadLocals(withoutSpentOnceFlags(source)))
     if (next === source) return source
     source = next
   }

@@ -134,7 +134,7 @@ describe('the RGB strip in firmware', () => {
   it('drives the three channels from one colour by PWM at the board\'s rate', () => {
     const cpp = generateCpp([node('c', 'Color'), strip({ brightness: 0.5 })], [edge('c', 'c', 'color', 'sw', 'color')])
     expect(cpp).toContain('// Power Switch: RGB strip')
-    expect(cpp).toContain('CRGB _c=n_c_color; float _br=constrain(0.5,0.0f,1.0f);')
+    expect(cpp).toContain('CRGB _c=n_c_color; float _br=0.5;')
     for (const [pin, ledc, component] of [[16, 0, 'r'], [17, 1, 'g'], [18, 2, 'b']] as const) {
       expect(cpp).toContain(`flsPwmBegin(${pin}, ${ledc}, 500);`)
       expect(cpp).toContain(`flsPwmWrite(${pin}, ${ledc}, duty);`)

@@ -310,10 +310,40 @@ function enclosesWhole(code: string): boolean {
 export function foldConstants(source: string): string {
   for (;;) {
     const macros = numericMacros(source)
-    const next = withoutUnreachableStatements(foldBranches(withConstantArguments(withConstantFlags(source), macros), macros))
+    const next = withoutUnreachableStatements(foldBranches(withConstantArguments(withConstantFlags(foldLiteralClamps(source)), macros), macros))
     if (next === source) return source
     source = next
   }
+}
+
+const NUMBER_LITERAL = String.raw`-?\d+(?:\.\d+)?f?`
+const LITERAL_CLAMP = new RegExp(String.raw`(?<![\w.>:])constrain\(\s*(?:\((${NUMBER_LITERAL})\)|(${NUMBER_LITERAL}))\s*,\s*(${NUMBER_LITERAL})\s*,\s*(${NUMBER_LITERAL})\s*\)`, 'g')
+const literalKind = (text: string) => (text.endsWith('f') ? 'float' : text.includes('.') ? 'double' : 'int')
+const literalValue = (text: string) => (text.endsWith('f') ? Math.fround(parseFloat(text)) : parseFloat(text))
+
+/**
+ * `constrain(0.5, 0.0f, 1.0f)` of a set knob is one of its three literals.
+ * `constrain` is a macro, so its value has the common type of all three:
+ * the literal chosen is written in that type, and a fold that could not keep
+ * the value exactly (a `float` bound widened to `double`) is left alone.
+ */
+function foldLiteralClamps(source: string): string {
+  if (!source.includes('constrain(')) return source
+  const code = cppCode(source)
+  let out = ''
+  let last = 0
+  for (const call of code.matchAll(LITERAL_CLAMP)) {
+    const [amount, low, high] = [call[1] ?? call[2], call[3], call[4]]
+    const kinds = [amount, low, high].map(literalKind)
+    const common = kinds.includes('double') ? 'double' : kinds.includes('float') ? 'float' : 'int'
+    const chosen = literalValue(amount) < literalValue(low) ? low : literalValue(amount) > literalValue(high) ? high : amount
+    const kind = literalKind(chosen)
+    if (kind !== common && kind !== 'int') continue
+    const text = kind === common ? chosen : `${chosen}${common === 'float' ? '.0f' : '.0'}`
+    out += source.slice(last, call.index!) + (text.startsWith('-') ? `(${text})` : text)
+    last = call.index! + call[0].length
+  }
+  return out + source.slice(last)
 }
 
 /** A finite-wire guard (finiteCpp.ts) whose wire folded to a literal. */
