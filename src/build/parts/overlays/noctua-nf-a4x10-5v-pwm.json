@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 2,
   "partTypes": [
     "CoolingFanOutput"
   ],
@@ -57,5 +57,5 @@
     }
   ],
   "padHoleRadiusPx": 6,
-  "supplyRail": "v3v3"
+  "supplyRail": "v5"
 }

@@ -7302,7 +7302,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "heightPx": 500,
       "pxPerMm": 12.0
     },
-    "revision": 1,
+    "revision": 2,
     "partTypes": [
       "CoolingFanOutput"
     ],
@@ -7360,7 +7360,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       }
     ],
     "padHoleRadiusPx": 6,
-    "supplyRail": "v3v3"
+    "supplyRail": "v5"
   },
   "pam8403-3w-stereo-amplifier": {
     "manifestVersion": 1,

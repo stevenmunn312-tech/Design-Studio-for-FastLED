@@ -73,6 +73,8 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The Build Diagram wires the Noctua NF-A4x10 5V PWM fan to 5 V. It drew the
+  fan's supply from the 3.3 V rail.
 - The First project guide no longer sends a project to Check capacity while
   Checks still shows something blocking upload, such as an LED output with
   nothing wired to it. It says how many things block, and its button opens
