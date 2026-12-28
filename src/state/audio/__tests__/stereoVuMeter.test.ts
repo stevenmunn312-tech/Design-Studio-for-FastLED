@@ -39,6 +39,8 @@ describe('Stereo VU Meter hardware contract', () => {
       inputs: [
         { id: 'audio', dataType: 'audio' },
         { id: 'paletteIn', dataType: 'palette' },
+        { id: 'enabled', dataType: 'bool' },
+        { id: 'brightness', dataType: 'float' },
       ],
       outputs: [],
       defaultProperties: {
@@ -206,6 +208,10 @@ describe('Stereo VU Meter hardware contract', () => {
     expect(validateGraph([output, meter()], []).errors).toContain(
       'Stereo VU Meter has no Audio input connected — connect an Audio node or disable the fixture',
     )
+    // A wired Enabled can switch it on, whatever the checkbox says.
+    expect(validateGraph([output, meter({ enabled: false })], [
+      { id: 'on', source: 'toggle', sourceHandle: 'out', target: meter().id, targetHandle: 'enabled' } as never,
+    ]).errors).toEqual(expect.arrayContaining([expect.stringContaining('no Audio input')]))
     expect(validateGraph([output, meter({ enabled: false })], []).errors)
       .not.toContain(expect.stringContaining('Stereo VU Meter has no Audio input'))
     expect(validateGraph([output, meter({ targetOutputId: 'gone' })], [audioEdge]).errors).toContain(

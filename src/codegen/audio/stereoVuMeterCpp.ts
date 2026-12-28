@@ -30,6 +30,8 @@ export interface StereoVuEmit {
   leftExpr: string
   rightExpr: string
   beatExpr: string
+  /** The fixture's own level: its slider's literal, or the wire's live value. */
+  brightnessExpr: string
   paletteExpr?: string
   paletteDeclaration?: string
 }
@@ -54,23 +56,60 @@ export function stereoVuPins(properties: Record<string, unknown>): Pick<StereoVu
   }
 }
 
+/** A wired Enabled and Brightness, as the expressions that read them. */
+export interface StereoVuLiveInputs {
+  enabled?: string | null
+  brightness?: string | null
+}
+
+/**
+ * When the rails light and how bright: the wire where there is one, else the
+ * field. One place for every generator, as the preview resolves them.
+ */
+export function stereoVuLevelExprs(
+  properties: Record<string, unknown>, active: string, live: StereoVuLiveInputs,
+): Pick<StereoVuEmit, 'activeExpr' | 'brightnessExpr'> {
+  return {
+    activeExpr: live.enabled
+      ? active === 'false' ? 'false' : active === 'true' ? live.enabled : `(${live.enabled} && ${active})`
+      : properties.enabled === false ? 'false' : active,
+    brightnessExpr: live.brightness || floatLit(stereoVuSettings(properties).brightness),
+  }
+}
+
+/** The meters a sketch emits: those with an Audio wire. */
+function audioWiredMeters(
+  nodes: StudioNode[], edges: Array<Pick<StudioEdge, 'source' | 'target' | 'targetHandle'>>,
+): StudioNode[] {
+  const audioIds = new Set(nodes.filter((node) => node.data.nodeType === 'Audio').map((node) => node.id))
+  const wired = new Set(edges
+    .filter((edge) => edge.targetHandle === 'audio' && audioIds.has(edge.source))
+    .map((edge) => edge.target))
+  return nodes.filter((node) => node.data.nodeType === 'StereoVuMeter' && wired.has(node.id))
+}
+
+/** The control wires a fixed template has to read for its meters. */
+export function stereoVuControlInputs(
+  nodes: StudioNode[], edges: StudioEdge[],
+): Array<{ nodeId: string; port: 'enabled' | 'brightness'; type: 'bool' | 'float' }> {
+  return audioWiredMeters(nodes, edges).flatMap((node) => ([
+    { nodeId: node.id, port: 'enabled' as const, type: 'bool' as const },
+    { nodeId: node.id, port: 'brightness' as const, type: 'float' as const },
+  ]).filter(({ port }) => edges.some((edge) => edge.target === node.id && edge.targetHandle === port)))
+}
+
 /** Fixed-template generators do not walk sinks through generateCpp. Resolve
  * only fixtures with an explicit Audio wire, preserving the same activation
- * boundary as the normal sketch generator. */
+ * boundary as the normal sketch generator. `live` holds the resolved
+ * `stereoVuControlInputs`, keyed `nodeId:port`. */
 export function stereoVuEmitsFromGraph(
   nodes: StudioNode[],
   edges: Array<Pick<StudioEdge, 'source' | 'target' | 'targetHandle'>>,
   expressions: StereoVuExpressions,
+  live: ReadonlyMap<string, string> = new Map(),
 ): StereoVuEmit[] {
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
-  const audioIds = new Set(nodes
-    .filter((node) => node.data.nodeType === 'Audio')
-    .map((node) => node.id))
-  const wiredMeters = new Set(edges
-    .filter((edge) => edge.targetHandle === 'audio' && audioIds.has(edge.source))
-    .map((edge) => edge.target))
-  return nodes
-    .filter((node) => node.data.nodeType === 'StereoVuMeter' && wiredMeters.has(node.id))
+  return audioWiredMeters(nodes, edges)
     .map((node) => {
       const properties = node.data.properties as Record<string, unknown>
       const safeMeterId = node.id.replace(/[^a-zA-Z0-9_]/g, '_')
@@ -94,7 +133,9 @@ export function stereoVuEmitsFromGraph(
         id: safeMeterId,
         properties,
         ...stereoVuPins(properties),
-        activeExpr: properties.enabled === false ? 'false' : expressions.active,
+        ...stereoVuLevelExprs(properties, expressions.active, {
+          enabled: live.get(`${node.id}:enabled`), brightness: live.get(`${node.id}:brightness`),
+        }),
         leftExpr: expressions.left,
         rightExpr: expressions.right,
         beatExpr: expressions.beat,
@@ -255,7 +296,7 @@ const StereoVuConfig _vuConfig_${emit.id} = {
   CRGB(${left.r}, ${left.g}, ${left.b}), CRGB(${right.r}, ${right.g}, ${right.b}),
   ${floatLit(s.gain)}, ${floatLit(s.noiseGate)}, ${floatLit(s.responseCurve)},
   ${floatLit(s.attackMs / 1000)}, ${floatLit(s.releaseMs / 1000)}, ${floatLit(s.peakHoldMs / 1000)},
-  ${floatLit(s.peakFallPerSec)}, ${floatLit(s.trailAmount)}, ${floatLit(s.beatAccent)}, ${floatLit(s.brightness)},
+  ${floatLit(s.peakFallPerSec)}, ${floatLit(s.trailAmount)}, ${floatLit(s.beatAccent)},
   ${s.leftDirection === 'Top' ? 'true' : 'false'}, ${s.rightDirection === 'Top' ? 'true' : 'false'}, ${s.swapChannels ? 'true' : 'false'}${shuffle}
 };`
 }
@@ -268,7 +309,7 @@ export function stereoVuLoopCpp(emit: StereoVuEmit, needs: StereoVuNeeds): strin
   const palette = needs.palette ? `${emit.paletteExpr ?? paletteCppRef(stereoVuPaletteId(emit.properties))}, ` : ''
   return `  _stereoVuRender(_vuState_${emit.id}, _vuConfig_${emit.id},
     ${history}${L.array}, ${R.array},
-    ${palette}${emit.activeExpr}, ${emit.leftExpr}, ${emit.rightExpr}, ${emit.beatExpr}, millis());`
+    ${palette}${emit.activeExpr}, ${emit.leftExpr}, ${emit.rightExpr}, ${emit.beatExpr}, ${emit.brightnessExpr}, millis());`
 }
 
 /** Each mode's arm of `_vuPixel`, by mode index. */
@@ -427,7 +468,7 @@ export function stereoVuHelpersCpp(needs: StereoVuNeeds): string {
     'struct StereoVuConfig {',
     '  uint16_t leftCount, rightCount; uint8_t mode, policy; float cycleSec;',
     '  CRGB leftColor, rightColor;',
-    '  float gain, gate, curve, attackSec, releaseSec, peakHoldSec, peakFall, trail, beatAccent, brightness;',
+    '  float gain, gate, curve, attackSec, releaseSec, peakHoldSec, peakFall, trail, beatAccent;',
     '  bool reverseLeft, reverseRight, swapChannels;',
     ...(needs.policies.has(3) ? ['  uint8_t shuffle[12];'] : []),
     '};',
@@ -527,7 +568,7 @@ export function stereoVuHelpersCpp(needs: StereoVuNeeds): string {
     '',
     `static void _stereoVuRender(StereoVuState& s, const StereoVuConfig& c, ${historyParams}`,
     `                            CRGB* leftPixels, CRGB* rightPixels, ${needs.palette ? 'const CRGBPalette16& palette, ' : ''}`,
-    '                            bool active, float rawLeft, float rawRight, bool beat, uint32_t now) {',
+    '                            bool active, float rawLeft, float rawRight, bool beat, float brightness, uint32_t now) {',
     `  if (!s.initialized) _vuReset(s, ${historyArgs}c, now);`,
     '  if (!active) {',
     `    _vuReset(s, ${historyArgs}c, now);`,
@@ -558,11 +599,11 @@ export function stereoVuHelpersCpp(needs: StereoVuNeeds): string {
     ...policyCpp(needs),
     "  // Each rail at its own length; nothing maps one rail's pixels onto the other's.",
     '  for (uint16_t i = 0; i < c.leftCount; ++i) {',
-    `    CRGB lp = _vuScale(_vuPixel(${pixelArgs('left')}), c.brightness);`,
+    `    CRGB lp = _vuScale(_vuPixel(${pixelArgs('left')}), brightness);`,
     '    leftPixels[c.reverseLeft ? c.leftCount - 1 - i : i] = lp;',
     '  }',
     '  for (uint16_t i = 0; i < c.rightCount; ++i) {',
-    `    CRGB rp = _vuScale(_vuPixel(${pixelArgs('right')}), c.brightness);`,
+    `    CRGB rp = _vuScale(_vuPixel(${pixelArgs('right')}), brightness);`,
     '    rightPixels[c.reverseRight ? c.rightCount - 1 - i : i] = rp;',
     '  }',
     '}',

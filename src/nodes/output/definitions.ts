@@ -308,8 +308,11 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
     inputs: [
       { id: 'audio', label: 'Audio', dataType: 'audio' },
       { id: 'paletteIn', label: 'Palette', dataType: 'palette' },
+      { id: 'enabled', label: 'Enabled', dataType: 'bool' },
+      { id: 'brightness', label: 'Brightness', dataType: 'float' },
     ],
-    propertyInputs: { palette: 'paletteIn' },
+    propertyInputs: { palette: 'paletteIn', enabled: 'enabled', brightness: 'brightness' },
+    defaultExposedInputs: ['enabled'],
     outputs: [],
     defaultProperties: {
       targetOutputId: '',

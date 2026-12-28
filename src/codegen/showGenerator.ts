@@ -1209,14 +1209,6 @@ export function generateShowSketch(
     && edge.targetHandle === 'audio'
     && nodes.some((node) => node.id === edge.source && nodeType(node) === 'Audio'))
   const slideshowAudioAvailable = info.audioReactive && slideshowAudioConnected && !!audio
-  const stereoVuMeters = stereoVuEmitsFromGraph(nodes, edges, {
-    active: audio ? '(bool)_audioProcessor' : 'false',
-    left: audio ? '_audioLeftLevel' : '0.0f',
-    right: audio ? '_audioRightLevel' : '0.0f',
-    beat: audio ? '_audioBeat' : 'false',
-  })
-  // What the meters' modes and policies reach, shared by their one renderer.
-  const vuNeeds = stereoVuNeeds(stereoVuMeters)
   // Two sets may share a pattern. It takes a slot in each, and one function.
   const { sets } = info
   const slotIds = info.patternIds
@@ -1247,6 +1239,14 @@ export function generateShowSketch(
     link: !rotates ? 'list' : advances ? homeAssistantShowLink(slotCount, info.order === 'Sequence') : 'follow',
   })
   if (controls.errors.length > 0) throw new Error(controls.errors.join('\n'))
+  const stereoVuMeters = stereoVuEmitsFromGraph(nodes, edges, {
+    active: audio ? '(bool)_audioProcessor' : 'false',
+    left: audio ? '_audioLeftLevel' : '0.0f',
+    right: audio ? '_audioRightLevel' : '0.0f',
+    beat: audio ? '_audioBeat' : 'false',
+  }, controls.scalarInputs)
+  // What the meters' modes and policies reach, shared by their one renderer.
+  const vuNeeds = stereoVuNeeds(stereoVuMeters)
   // A wired Transition can open a fade the property set to a cut.
   const transitions = sequenceActive
     ? info.steps.some((step) => step.transitionSec > 0)

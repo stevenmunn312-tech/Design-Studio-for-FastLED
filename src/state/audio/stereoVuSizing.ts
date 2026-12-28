@@ -36,10 +36,16 @@ export function stereoVuTotalLeds(properties: Record<string, unknown>): number {
   return counts.left + counts.right
 }
 
-export function isActiveStandaloneStereoVuMeter(node: StudioNode): boolean {
-  if (node.data.nodeType !== 'StereoVuMeter') return false
-  const properties = node.data.properties as Record<string, unknown>
-  return properties.enabled !== false && String(properties.targetOutputId ?? '') === ''
+/**
+ * Whether a meter can light: a wired Enabled can switch it on at any time, so
+ * the wire counts whatever the checkbox says; unwired, the checkbox decides.
+ */
+export function stereoVuCanLight(
+  meter: { id: string; data: { properties: Record<string, unknown> } },
+  edges: ReadonlyArray<{ target: string; targetHandle?: string | null }>,
+): boolean {
+  return meter.data.properties.enabled !== false
+    || edges.some((edge) => edge.target === meter.id && edge.targetHandle === 'enabled')
 }
 
 function matrixHeight(nodes: StudioNode[], outputId: string): number | null {

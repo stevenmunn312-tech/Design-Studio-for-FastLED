@@ -91,7 +91,7 @@ describe('faults found by the 2026-11-26 firmware review', () => {
     const properties = { ...libraryDefaults('StereoVuMeter'), leftDataPin: 16, rightDataPin: 17 }
     const meter = {
       id: 'side_vu', properties, leftPin: 16, rightPin: 17, leftClockPin: 0, rightClockPin: 0, clocked: false,
-      activeExpr: 'true', leftExpr: '0.0f', rightExpr: '0.0f', beatExpr: 'false',
+      activeExpr: 'true', leftExpr: '0.0f', rightExpr: '0.0f', beatExpr: 'false', brightnessExpr: '0.65f',
     }
     const emitted = stereoVuGlobalCpp(meter, stereoVuNeeds([meter]))
     const table = /\{ ((?:\d+, )+\d+) \}\n\};/.exec(emitted)![1].split(', ').map(Number)

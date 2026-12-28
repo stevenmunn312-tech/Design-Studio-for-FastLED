@@ -298,7 +298,7 @@ export default function MatrixOutputDeployPopup({
     () => boardLinkUploadNotes(rootNodes, rootEdges, uploadTargets, activeBoardId),
     [rootNodes, rootEdges, uploadTargets, activeBoardId],
   )
-  const liveStreamNotes = useMemo(() => streamReceiverCapabilityNotes(nodes), [nodes])
+  const liveStreamNotes = useMemo(() => streamReceiverCapabilityNotes(nodes, edges), [nodes, edges])
   const hub75TopologyErrors = useMemo(
     () => findHub75TopologyDiagnosticErrors(nodes, nodeId),
     [nodes, nodeId],

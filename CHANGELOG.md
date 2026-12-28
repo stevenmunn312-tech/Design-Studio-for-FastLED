@@ -21,6 +21,8 @@ share link, migrating it where a shape has changed.
   as the show moves on. The broker's address and login are kept on this computer
   with the Wi-Fi, never in the project or a share link. The link to the broker is
   unencrypted, and the light has no colour control.
+- The Stereo VU Meter's **Enabled** and **Brightness** can be wired, so a Toggle
+  switches the rails and a knob dims them, in the preview and on the board.
 
 ### Changed
 

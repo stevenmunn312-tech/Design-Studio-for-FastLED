@@ -256,6 +256,32 @@ const audio: AudioOverride = {
 describe('StereoVuMeter evaluator integration', () => {
   beforeEach(() => resetEvaluatorState())
 
+  it('takes a wired Enabled and Brightness over the fields', () => {
+    const render = (port: 'enabled' | 'brightness', value: number, fields: Record<string, unknown>) => {
+      resetEvaluatorState()
+      const nodes = [
+        node('mic', 'MicInput'), node('audio', 'Audio', { sourceId: 'mic' }), node('level', 'Constant', { value }),
+        node('vu', 'StereoVuMeter', {
+          attackMs: 0, noiseGate: 0, visualizationPolicy: 'Manual', visualizationMode: 'Solid Channel',
+          leftColor: '#ffffff', responseCurve: 1, leftLedCount: 8, rightLedCount: 8, ...fields,
+        }),
+      ]
+      const constant = NODE_LIBRARY.find((entry) => entry.type === 'Constant')!
+      const edges = [
+        { id: 'a', source: 'audio', sourceHandle: 'audio', target: 'vu', targetHandle: 'audio' },
+        { id: 'b', source: 'level', sourceHandle: constant.outputs[0].id, target: 'vu', targetHandle: port },
+      ] as StudioEdge[]
+      evaluateGraphFull(nodes, edges, 0, 8, 8, {}, false, true, '', audio)
+      return evaluateGraphFull(nodes, edges, 6, 8, 8, {}, false, true, '', audio).outputs.get('vu')?.vu as StereoVuFrame
+    }
+    expect(render('enabled', 0, { enabled: true, brightness: 1 }).active).toBe(false)
+    expect(render('enabled', 1, { enabled: false, brightness: 1 }).active).toBe(true)
+    const full = render('brightness', 1, { brightness: 0 }).left[0].r
+    expect(full).toBeGreaterThan(0)
+    expect(render('brightness', 0.5, { brightness: 1 }).left[0].r).toBeCloseTo(full / 2, -1)
+    expect(render('brightness', 0, { brightness: 1 }).left[0].r).toBe(0)
+  })
+
   it('publishes rendered rails from the explicitly wired Audio source on hot-only passes', () => {
     const nodes = [
       node('mic', 'MicInput'),

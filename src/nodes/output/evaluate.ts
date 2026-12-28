@@ -140,7 +140,7 @@ const physicalSink: NodeEvaluator = () => {
 
 export const OUTPUT_EVALUATORS: NodeEvaluators = {
   // The ballistics run on millis() on the board, so Master Speed leaves them be.
-  StereoVuMeter({ input, pal, elapsedT, stateKey, incoming }, id, props) {
+  StereoVuMeter({ input, num, pal, elapsedT, stateKey, incoming }, id, props) {
     const audioValue = input(id, 'audio', null)
     const audio = isAudioSignal(audioValue) ? audioValue : null
     const levels = resolveStereoLevels(audio ?? {})
@@ -151,6 +151,9 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       // C identifier (`stereoVuEmitsFromGraph`), not from the audio source.
       ...stereoVuSettings(props, `${key}:${provider?.srcId ?? 'unwired'}`, id.replace(/[^a-zA-Z0-9_]/g, '_')),
       palette: pal(id, 'paletteIn', props, 'palette', 'party'),
+      enabled: incoming.has(`${id}:enabled`) ? Boolean(input(id, 'enabled', true)) : props.enabled !== false,
+      // The renderer clamps it, as the firmware's does.
+      brightness: num(id, 'brightness', props, 'brightness', 0.65),
     }
     const rendered = renderStereoVu({
       active: Boolean(audio && (audio.active || audio.micActive)),

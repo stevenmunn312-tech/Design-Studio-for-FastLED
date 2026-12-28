@@ -179,10 +179,6 @@ export function buildShowPlayer(
         }
       : undefined
   const particleFx = playerParticlesFromGraph(nodes, edges, selectedEngine?.id)
-  const stereoVuMeters = stereoVuEmitsFromGraph(nodes, edges, {
-    active: opts.bakedAudio ? '(_decoderTapLive || audioEnvFrames > 0)' : '_decoderTapLive',
-    left: '_audioLeftLevel', right: '_audioRightLevel', beat: '_audioBeat',
-  })
   // FastLED's audio processor is sizeable. Link it when a compiled pattern
   // consumes audio or Player Particles needs live beat events.
   // Names are not baked: they cost no evaluation and no trust decision, so a
@@ -202,6 +198,10 @@ export function buildShowPlayer(
       link: homeAssistantShowLink(patternSet.length, order === 'Sequence'),
     } : null,
   )
+  const stereoVuMeters = stereoVuEmitsFromGraph(nodes, edges, {
+    active: opts.bakedAudio ? '(_decoderTapLive || audioEnvFrames > 0)' : '_decoderTapLive',
+    left: '_audioLeftLevel', right: '_audioRightLevel', beat: '_audioBeat',
+  }, controlGraph.scalarInputs)
   // A Music Player draws from its own pool. A performance player compiles the
   // styles its shows composite, edits included, and no transition when none
   // changes pattern; with no show yet, those a generated show can reach, which

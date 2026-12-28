@@ -122,6 +122,12 @@ resistor near each controller output and use a logic-level shifter when the
 LED voltage and cable length require it. Follow Build Diagram power-injection
 guidance for the combined LED count and physical run.
 
+**Enabled** and **Brightness** can each be wired: drop a wire on the setting's
+row. A Toggle into Enabled blacks the rails out and brings them back, and a knob
+into Brightness dims them. The wire takes over from the setting while it is
+connected, in the preview, normal sketches, slideshows and SD players alike.
+Switching the rails off also clears their peaks and trails.
+
 The fixture brightness is applied to VU pixels first. Board/global FastLED
 brightness is applied at output second, so the two controls combine
 multiplicatively. Player brightness controls modify that global stage. The
@@ -206,6 +212,11 @@ experimental even when generation and compile tests pass.
   controllers by fixture id. Every fixture reads the same stereo levels. Cost per extra
   fixture: two rails of pixels, a history (8 bytes per LED, only when it can show
   History Trail), about 48 bytes of state, two or four GPIOs, one more scheduled output.
+- Wired Enabled and Brightness resolve wire, then field, in `stereoVuLevelExprs` for
+  every generator. The slideshow and SD player read them through their control graph
+  (`stereoVuControlInputs`). `stereoVuCanLight` answers whether a meter needs its Audio
+  wire and pins checked: a wired Enabled counts as on. Power counts both rails whatever
+  Enabled says, as it does an LED output.
 - The fixtures on a board share one renderer, `_stereoVuRender`, built for the union of
   modes they can reach (`stereoVuNeeds`). Only reached modes get an arm in `_vuPixel`;
   history arrays, palette, peak hold, beat glow and the shuffle table are carried only

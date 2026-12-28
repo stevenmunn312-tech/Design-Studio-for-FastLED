@@ -14,6 +14,7 @@ import { AUDIO_SOURCE_INPUT, audioSourceSwitchFor } from '../../state/audio/audi
 import { beatDetectThreshold } from '../../audio/beatDetection'
 import { nativeBeatGateCpp } from '../audio/nativeBeatGateCpp'
 import { floatLit, safeId } from '../cppLiterals'
+import { stereoVuControlInputs } from '../audio/stereoVuMeterCpp'
 import { enginePostChain, routePostChain } from '../enginePostChain'
 import { playerParticleControlInputs, playerParticleLiveInputs } from './playerParticlesConfig'
 import type { HomeAssistantShow } from '../../state/peripherals/homeAssistant'
@@ -104,6 +105,7 @@ export function playerControlGraph(
       .filter((port) => edges.some((edge) => edge.target === drivenOutput.id && edge.targetHandle === port))
       .map((port) => ({ nodeId: drivenOutput.id, port, type: port === 'enabled' ? 'bool' as const : 'float' as const }))
     : []
+  const vuInputs = stereoVuControlInputs(nodes, edges)
   const routing = templateControlRouting(nodes, edges, documents, {
     label: 'an SD player', widgetLabel: 'the SD player',
     destinationIds: new Set(master ? [master.id] : []), sampledSources: sources,
@@ -114,8 +116,9 @@ export function playerControlGraph(
       ...playerParticleControlInputs(nodes, edges, master.id),
       ...(postChain?.inputs ?? []),
       ...outputScalars,
+      ...vuInputs,
       ...audioSourceInput,
-    ] : [...(postChain?.inputs ?? []), ...outputScalars],
+    ] : [...(postChain?.inputs ?? []), ...outputScalars, ...vuInputs],
     sourceExpressions: PLAYER_SOURCE_EXPRESSIONS,
     // The player applies the output's own fields and refuses direct wires, so
     // status does not latch and does not fold in the player's master brightness.

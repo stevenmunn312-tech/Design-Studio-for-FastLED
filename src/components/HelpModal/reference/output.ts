@@ -83,6 +83,8 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
     inputs: {
       audio: 'The sound to meter, from an Audio node.',
       paletteIn: 'Optional. A palette for the rails, used in place of the Palette setting.',
+      enabled: 'Optional. True lights the rails and false blacks them out, in place of the Enabled setting. Wire a Toggle here to switch the meter from a button.',
+      brightness: 'Optional. The level of both rails, 0 to 1, in place of the Brightness setting.',
     },
     example: example({
       featured: 'StereoVuMeter',

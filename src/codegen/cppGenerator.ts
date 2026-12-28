@@ -172,6 +172,7 @@ import {
   stereoVuBuiltInPaletteId,
   stereoVuGlobalCpp,
   stereoVuHelpersCpp,
+  stereoVuLevelExprs,
   stereoVuNeeds,
   stereoVuPins,
   stereoVuRailSetupOptions,
@@ -711,7 +712,10 @@ export function generateCpp(
         // The fixture's own scale; FastLED's master applies the Board's level.
         properties: p,
         ...stereoVuPins(p),
-        activeExpr: p.enabled === false ? 'false' : emitEngine ? '(bool)_audioProcessor' : 'true',
+        ...stereoVuLevelExprs(p, emitEngine ? '(bool)_audioProcessor' : 'true', {
+          enabled: incoming.has(`${node.id}:enabled`) ? boolExpr(node.id, 'enabled') : null,
+          brightness: incoming.has(`${node.id}:brightness`) ? floatExpr(node.id, 'brightness', p, 'brightness', 0.65) : null,
+        }),
         leftExpr: '_audioLeftLevel',
         rightExpr: '_audioRightLevel',
         beatExpr: '_audioBeat',

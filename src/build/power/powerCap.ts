@@ -27,8 +27,8 @@ export function boardFamily(nodes: readonly StudioNode[], fqbn?: string): BuildT
 
 /**
  * The LED loads, each with its full-white power in mW at its own chipset's
- * voltage: every LED output, and every enabled Stereo VU Meter (two physical
- * runs). The one per-load figure the Board, Checks and the supply segments
+ * voltage: every LED output, and every Stereo VU Meter (two physical runs).
+ * Either counts whatever its Enabled says, since a wire can light it. The one per-load figure the Board, Checks and the supply segments
  * read.
  */
 export function ledLoads(nodes: readonly StudioNode[]): Array<{ node: StudioNode; leds: number; volts: number; fullWhiteMw: number }> {
@@ -39,7 +39,7 @@ export function ledLoads(nodes: readonly StudioNode[]): Array<{ node: StudioNode
       const draw = ledFullWhiteDraw(props.chipset ?? 'WS2812B', outputForm(props), props.partId, props.supplyVolts)
       return [{ node, leds, volts: draw.volts, fullWhiteMw: leds * draw.maPerLed * draw.volts }]
     }
-    if (node.data.nodeType === 'StereoVuMeter' && props.enabled !== false) {
+    if (node.data.nodeType === 'StereoVuMeter') {
       const leds = stereoVuTotalLeds(props)
       const draw = ledFullWhiteDraw(props.chipset ?? 'WS2812B')
       return [{ node, leds, volts: draw.volts, fullWhiteMw: leds * draw.maPerLed * draw.volts }]

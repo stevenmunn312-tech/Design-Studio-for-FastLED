@@ -6,6 +6,7 @@
  * have to import another one merely to repeat its predicates.
  */
 import { patternSetSources } from '../patterns/patternSets'
+import { stereoVuCanLight } from '../audio/stereoVuSizing'
 import { POWER_SWITCH_RGB_SIGNAL_PORTS, powerSwitchRgb } from '../peripherals/powerSwitch'
 
 /** A Power Switch RGB strip's inputs whose wire lets it light. */
@@ -207,9 +208,9 @@ function hasPatternCollection<T extends BuildModeNode>(
   return patternSetSources(nodes, edges, slideshow.id).collections.length > 0
 }
 
-function standaloneVuOutput<T extends BuildModeNode>(nodes: T[]): boolean {
+function standaloneVuOutput<T extends BuildModeNode>(nodes: T[], edges: BuildModeEdge[]): boolean {
   return nodes.some((node) => node.data.nodeType === 'StereoVuMeter'
-    && node.data.properties.enabled !== false
+    && stereoVuCanLight(node, edges)
     && String(node.data.properties.targetOutputId ?? '') === '')
 }
 
@@ -285,7 +286,7 @@ export function resolveBuildMode<T extends BuildModeNode>(
   const hasAnyFrameOutput = edges.some((edge) => (edge.targetHandle ?? '') === 'frame' && outputs.has(edge.target))
   const hasCard = nodes.some((node) => node.data.nodeType === 'SDCard')
   const hasAmplifier = hasAudioOutputStage(nodes)
-  const hasStandaloneVu = standaloneVuOutput(nodes)
+  const hasStandaloneVu = standaloneVuOutput(nodes, edges)
   const hasStandaloneDisplay = standaloneDisplayOutput(nodes, edges)
   const sendsOverLink = nodes.some((node) => node.data.nodeType === BUILD_MODE_LINK_OUT_TYPE)
   // The two sinks besides LEDs that make a sketch worth building on their

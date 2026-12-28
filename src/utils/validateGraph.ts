@@ -53,6 +53,7 @@ import { mainsDiagnostics } from './mainsValidation'
 import { withoutUnresolved } from '../build/parts/partResolution'
 import { shownDesignId } from '../state/displays/transportDisplay'
 import { templateControlPlan } from '../state/displays/templateControlPlan'
+import { stereoVuCanLight } from '../state/audio/stereoVuSizing'
 import { audioCapabilitySources, resolveAudioCapabilitySource } from '../state/audio/audioCapabilities'
 import { audioSourceSwitchFor, audioSwitchProblems } from '../state/audio/audioSourceSwitch'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
@@ -364,7 +365,7 @@ export function findStereoVuMeterErrors(nodes: StudioNode[], edges: StudioEdge[]
   return nodes.flatMap((node) => {
     if (node.data.nodeType !== 'StereoVuMeter') return []
     const props = node.data.properties as Record<string, unknown>
-    if (props.enabled === false) return []
+    if (!stereoVuCanLight(node, edges)) return []
     const label = nodeLabel(node)
     const errors: string[] = []
     if (!edges.some((edge) => edge.target === node.id && edge.targetHandle === 'audio')) {
@@ -1404,7 +1405,7 @@ export function buildGraphDiagnostics(
 
   for (const meter of nodes.filter((node) => node.data.nodeType === 'StereoVuMeter')) {
     const props = meter.data.properties as Record<string, unknown>
-    if (props.enabled === false) continue
+    if (!stereoVuCanLight(meter, edges)) continue
     diagnostics.push(...ledRailDiagnostics(meter, nodes, nodeLabel(meter)))
     if (!incoming.has(`${meter.id}:audio`)) {
       // With an Audio node already on the canvas the card can wire it itself;

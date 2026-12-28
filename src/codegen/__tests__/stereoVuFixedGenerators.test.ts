@@ -57,7 +57,7 @@ describe('generative-show Stereo VU fixture', () => {
     expect(cpp).toContain(STEREO_GLOBAL_MARKER)
     expect(cpp.indexOf('struct StereoVuState {')).toBeLessThan(cpp.indexOf(STEREO_GLOBAL_MARKER))
     expect(cpp.indexOf('struct StereoVuState;')).toBeLessThan(cpp.indexOf('static void _stereoVuRender('))
-    expect(cpp).toContain('_audioLeftLevel, _audioRightLevel, _audioBeat, millis()')
+    expect(cpp).toContain('_audioLeftLevel, _audioRightLevel, _audioBeat, 0.65f, millis()')
     expect(cpp).toContain('FastLED.addLeds<WS2812B, VU_LEFT_PIN_side_vu, GRB>')
     expect(cpp.indexOf('_stereoVuRender(_vuState_side_vu')).toBeGreaterThan(cpp.indexOf('compositeTransition('))
     expect(cpp.indexOf('_stereoVuRender(_vuState_side_vu')).toBeLessThan(cpp.lastIndexOf('FastLED.show();'))
@@ -78,7 +78,7 @@ describe('generative-show Stereo VU fixture', () => {
     const disabled = generateShowSketch([
       ...baseNodes, node('audio', 'Audio', { sourceId: '' }), meter,
     ], edges, groups)
-    expect(disabled).toContain('paldef_party, 0.0f, 0.0f, false, millis()')
+    expect(disabled).toContain('paldef_party, 0.0f, 0.0f, false, 0.65f, millis()')
   })
 })
 
@@ -144,7 +144,7 @@ describe('Music Player Stereo VU fixture', () => {
     expect(cpp).toContain('_audioLeftLevel = (audioEnv[ib+3]')
     expect(cpp).not.toContain('audioEnvStride')
     expect(cpp).not.toContain('(_audioBass + _audioMids + _audioTreble) / 3.0f')
-    expect(cpp).toContain('paldef_party, (_decoderTapLive || audioEnvFrames > 0), _audioLeftLevel, _audioRightLevel, _audioBeat, millis()')
+    expect(cpp).toContain('paldef_party, (_decoderTapLive || audioEnvFrames > 0), _audioLeftLevel, _audioRightLevel, _audioBeat, 0.65f, millis()')
     expect(cpp.indexOf('_stereoVuRender(_vuState_side_vu')).toBeLessThan(cpp.lastIndexOf('FastLED.show();'))
     expect(cpp).toContain('if (!_decoderTapLive) updateShowAudio(posMs);')
     expect(cpp.match(/^ {2}FastLED\.show\(\);/gm)).toHaveLength(1)

@@ -86,6 +86,12 @@ function withTarget(engine: Engine, nodeType: string, port: string, wired: boole
     edges.splice(edges.findIndex((entry) => entry.targetHandle === 'patternset'), 1,
       edge('collection', 'patternset', 'target', 'a'), edge('second', 'patternset', 'target', 'b'),
       edge('target', 'patternset', engineId, 'patternset'))
+  } else if (nodeType === 'StereoVuMeter') {
+    // The show meters its microphone, the SD player its decoder.
+    if (engine === 'show') nodes.push(node('mic', 'MicInput', { i2sWs: 25, i2sSck: 26, i2sSd: 33 }))
+    nodes.push(node('audio', 'Audio', { sourceId: engine === 'show' ? 'mic' : 'kind:decoder' }),
+      node('target', 'StereoVuMeter', { leftDataPin: 16, rightDataPin: 17 }))
+    edges.push(edge('audio', 'audio', 'target', 'audio'))
   } else if (['TransportDisplay', 'InfoDisplay', 'SegmentDisplay'].includes(nodeType)) {
     const parts: Record<string, Record<string, unknown>> = {
       TransportDisplay: { partId: 'st7789-tft-240x240', csPin: 5, dcPin: 16, resetPin: 17, sckPin: 18, mosiPin: 23, backlightPin: 4 },

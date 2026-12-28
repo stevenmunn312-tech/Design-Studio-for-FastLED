@@ -75,7 +75,7 @@ describe('normal sketch Stereo VU Meter generation', () => {
     expect(cpp).not.toContain('VU_LEFT_CLOCK_PIN_side_vu')
     expect(cpp).toContain('FastLED.addLeds<WS2812B, VU_LEFT_PIN_side_vu, GRB>(_vuLeft_side_vu, VU_LEFT_LEDS_side_vu)')
     expect(cpp).toContain('FastLED.addLeds<WS2812B, VU_RIGHT_PIN_side_vu, GRB>(_vuRight_side_vu, VU_RIGHT_LEDS_side_vu)')
-    expect(cpp).toContain('_audioLeftLevel, _audioRightLevel, _audioBeat, millis()')
+    expect(cpp).toContain('_audioLeftLevel, _audioRightLevel, _audioBeat, 0.65f, millis()')
     expect(cpp).toContain('_audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;')
     expect(cpp).toContain('_audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;')
   })
@@ -109,6 +109,25 @@ describe('normal sketch Stereo VU Meter generation', () => {
     // Enabled is a constant false, folded into the renderer rather than passed.
     expect(sketch({ enabled: false })).toContain('_vuRight_side_vu, _audioLeftLevel')
     expect(sketch({ enabled: false })).not.toMatch(/bool enabled[,)]/)
+  })
+
+  it('reads a wired Enabled and Brightness live, over the fields', () => {
+    const wired = generateCpp([
+      board, lineIn, audio, output, meter({ enabled: false, brightness: 0.2 }),
+      node('level', 'PotInput', 'input', { pin: 1 }),
+      node('gate', 'Compare', 'math', { op: '>', b: 0.5 }),
+    ], [
+      audioWire,
+      edge('level-gate', 'level', 'gate', 'value', 'a'),
+      edge('gate-vu', 'gate', 'side-vu', 'result', 'enabled'),
+      edge('level-vu', 'level', 'side-vu', 'value', 'brightness'),
+    ])
+    const loop = wired.slice(wired.indexOf('void loop()'))
+    const call = /_stereoVuRender\(_vuState_side_vu[^;]*;/.exec(loop)![0]
+    expect(call).toContain('(n_gate_result && (bool)_audioProcessor)')
+    expect(call).toContain('n_level_value')
+    expect(loop.indexOf('n_gate_result =')).toBeGreaterThan(-1)
+    expect(loop.indexOf('n_gate_result =')).toBeLessThan(loop.indexOf(call))
   })
 
   it.each(STEREO_VU_MODES)('emits the %s visualization through the shared renderer', (mode) => {

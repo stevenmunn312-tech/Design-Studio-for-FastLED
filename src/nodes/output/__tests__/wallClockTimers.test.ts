@@ -59,6 +59,7 @@ describe('Stereo VU ballistics', () => {
         loud = frame < 10
         const ctx = {
           input: () => ({ active: true, micActive: false, bass: loud ? 1 : 0, mids: loud ? 1 : 0, treble: loud ? 1 : 0, beat: false, spectrum: [], bpm: 120 }),
+          num: (_id: string, _port: string, _props: unknown, _key: string, fallback: number) => fallback,
           pal: () => 'party', t: (frame * speed) / 60, elapsedT: frame / 60,
           stateKey: (id: string) => id, incoming: new Map(),
         } as unknown as EvalContext

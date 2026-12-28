@@ -9,6 +9,7 @@ import { beatDetectThreshold } from '../../audio/beatDetection'
 import { nativeBeatGateCpp } from '../audio/nativeBeatGateCpp'
 import { controlReferenceCpp, type ControlReference } from '../controlGraph'
 import { floatLit } from '../cppLiterals'
+import { stereoVuControlInputs } from '../audio/stereoVuMeterCpp'
 import { patternSetSources } from '../../state/patterns/patternSets'
 import { playerParticleControlInputs, playerParticleLiveInputs } from './playerParticlesConfig'
 import type { HomeAssistantShow } from '../../state/peripherals/homeAssistant'
@@ -109,6 +110,8 @@ export function showControlRouting(
       ...(setSwitchId ? [{ nodeId: setSwitchId, port: 'select', type: 'bool' as const }] : []),
       // Player Particles' wired ports, read live as the preview reads them.
       ...playerParticleControlInputs(nodes, edges, targets.engineId),
+      // Each VU meter's wired Enabled and Brightness.
+      ...stereoVuControlInputs(expanded.nodes, expanded.edges),
     ],
     sourceExpressions: SHOW_SOURCE_EXPRESSIONS,
     ledStatus: { drivenIds: targets.outputIds, latch: true },

@@ -33,6 +33,7 @@ export const LIVE_PLAYER_SHOW_PROPERTIES: Record<string, readonly string[]> = {
   PatternSetSwitch: ['select'],
   PlayerParticles: ['enabled', 'intensity', 'randomStyle', 'randomColor'],
   MatrixOutput: ['enabled', 'outputBrightness'],
+  StereoVuMeter: ['enabled', 'brightness'],
   TransportDisplay: ['enabled'],
   InfoDisplay: ['enabled'],
   SegmentDisplay: ['enabled'],

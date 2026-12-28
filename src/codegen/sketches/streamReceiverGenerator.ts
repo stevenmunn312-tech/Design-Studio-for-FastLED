@@ -1,4 +1,5 @@
-import type { StudioNode } from '../../state/graphStore'
+import type { StudioEdge, StudioNode } from '../../state/graphStore'
+import { stereoVuCanLight } from '../../state/audio/stereoVuSizing'
 import { ledHardwareFromProps, fastledSetupCpp, overclockDefineCpp, hub75HardwareFromProps, hub75SetupCpp, hub75IncludesCpp, hub75GlobalsCpp, hub75BlitRowsCpp } from '../cppGenerator'
 import { sanitizePin } from '../hardwarePins'
 import { powerLimitSetupCpp } from '../output/powerLimitCpp'
@@ -41,10 +42,10 @@ function streamOutputNode(nodes: StudioNode[], outputNodeId?: string): StudioNod
 }
 
 /** Capabilities deliberately omitted by the pixel-only Adalight receiver. */
-export function streamReceiverCapabilityNotes(nodes: StudioNode[]): string[] {
+export function streamReceiverCapabilityNotes(nodes: StudioNode[], edges: readonly StudioEdge[] = []): string[] {
   if (!nodes.some((node) =>
     node.data.nodeType === 'StereoVuMeter'
-    && (node.data.properties as Record<string, unknown>).enabled !== false)) return []
+    && stereoVuCanLight(node, edges))) return []
   return [
     'Live Stream sends only the selected LED output. Stereo VU rails stay off because the receiver has no audio engine.',
   ]
