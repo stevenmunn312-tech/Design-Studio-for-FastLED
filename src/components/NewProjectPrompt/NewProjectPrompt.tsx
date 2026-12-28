@@ -36,15 +36,12 @@ function NewProjectDialog() {
         </div>
         <div className={styles.body}>
           <p className={styles.text}>
-            Current project <strong>"{prompt.projectName}"</strong> can be saved before {prompt.actionLabel}.
+            {draft
+              ? <><strong>"{prompt.projectName}"</strong> has not been saved yet. Continuing without saving discards it.</>
+              : <><strong>"{prompt.projectName}"</strong> has changes that are not saved. Save them before {prompt.actionLabel}?</>}
           </p>
-          {draft && (
-            <p className={styles.text}>
-              It has not been saved yet, so continuing without saving discards it.
-            </p>
-          )}
           <p className={styles.text}>
-            Destination: <strong>{prompt.destinationLabel}</strong>
+            Opening next: <strong>{prompt.destinationLabel}</strong>
           </p>
         </div>
         <div className={styles.actions}>

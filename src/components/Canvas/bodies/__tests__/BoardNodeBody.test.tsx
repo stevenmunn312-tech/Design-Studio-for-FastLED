@@ -10,6 +10,7 @@ import {
   boardProfileFamilyId,
   boardProfilesForFamily,
 } from '../../../../build/boards/boardProfiles'
+import { nextFreeLedDataPin } from '../../../../build/pins/ledPinAssignment'
 import { NODE_LIBRARY } from '../../../../state/nodeLibrary'
 import type { StudioNode } from '../../../../state/graphStore'
 
@@ -158,6 +159,18 @@ describe('BoardNodeBody', () => {
     expect(properties.profileId).toBe(firstS3.id)
     expect((screen.getByLabelText('Board family') as HTMLSelectElement).value).toBe('esp32-s3')
     expect((screen.getByLabelText('Controller board') as HTMLSelectElement).value).toBe(firstS3.id)
+  })
+
+  it('names the pin the next LED output will take, not the bare board default', () => {
+    // The shelf places a new output with `nextFreeLedDataPin`, which keeps bus
+    // pins free; the menu must name that pin or it contradicts the bench.
+    const profile = BOARD_PROFILES.find((p) => p.peripheralPins?.fastLedData
+      && nextFreeLedDataPin(p, []) !== p.peripheralPins.fastLedData.recommendedDefault)!
+    reset([boardNode('b1', profile.id)])
+    render(<BoardNodeBody nodeId="b1" />)
+
+    expect(screen.getByText(`Next LED output \u2192 GPIO${nextFreeLedDataPin(profile, [])}`)).toBeTruthy()
+    expect(screen.queryByText(/LED data/)).toBeNull()
   })
 
   it('records the profile and mirrors its closest FQBN into the upload target', () => {

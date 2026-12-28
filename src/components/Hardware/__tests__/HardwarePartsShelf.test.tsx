@@ -63,6 +63,21 @@ describe('HardwarePartsShelf', () => {
     expect(screen.getByRole('button', { name: 'Add Button' })).toBeTruthy()
   })
 
+  it('says which parts the unavailable count means, and why', () => {
+    const blocked: HardwareShelfCategory[] = [{
+      ...categories[0],
+      items: [
+        ...categories[0].items,
+        { ...categories[0].items[0], key: 'adc', label: 'Line-in ADC', disabled: true, disabledReason: 'Needs an ESP32-S3 board' },
+      ],
+    }]
+    render(<HardwarePartsShelf categories={blocked} targetNodeType={null} onTargetHandled={vi.fn()} />)
+
+    expect(screen.getByText('1 unavailable').title).toBe(
+      'Cannot be added to this bench:\nLine-in ADC: Needs an ESP32-S3 board',
+    )
+  })
+
   it('browses parts by section and search', () => {
     useUiStore.getState().setHardwareShelfCategory('inputs')
     render(<HardwarePartsShelf categories={categories} targetNodeType={null} onTargetHandled={vi.fn()} />)

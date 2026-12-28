@@ -24,6 +24,10 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- The "1 unavailable" count on the Hardware shelf says, on hover, which parts
+  it means and why each cannot be added.
+- The save prompt shown before leaving a project says plainly what is unsaved
+  and what opens next.
 - The First project guide opens by itself the first time you start with Juggle
   from the Start Gallery. Close it and it stays closed; **File > First Project
   Guide** brings it back.
@@ -56,7 +60,14 @@ share link, migrating it where a shape has changed.
   nothing wired to it. It says how many things block, and its button opens
   Checks.
 - The First project guide no longer covers the Hardware bench's zoom buttons,
-  its wiring-diagram link or the empty-bench hint.
+  its wiring-diagram link or the empty-bench hint, and the bench now frames
+  its parts above the guide instead of partly under it.
+- The Board menu named a pin a new LED output never took ("LED data →
+  GPIO18" on an ESP32, where the bench uses 13 to keep the SD card's clock
+  free). It now reads "Next LED output → GPIO…" with the pin the bench will
+  use.
+- Sliders in the Board menu drew the browser's blue instead of the app's
+  amber.
 - Scrollbars in the node library, parts shelf, menus and Help follow the theme
   instead of drawing the browser's light bar on the dark interface.
 - Help's Quick Start names the LED String the Juggle starter actually loads, and

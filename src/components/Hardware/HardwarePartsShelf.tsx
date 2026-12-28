@@ -181,6 +181,13 @@ export default function HardwarePartsShelf({
     (sum, category) => sum + category.items.filter((item) => !item.disabled).length,
     0,
   )
+  // Which parts the count means, and why each cannot be added: the chip alone
+  // said only that something was unavailable.
+  const unavailableSummary = categories
+    .flatMap((category) => category.items)
+    .filter((item) => item.disabled)
+    .map((item) => (item.disabledReason ? `${item.label}: ${item.disabledReason}` : item.label))
+    .join('\n')
 
   useEffect(() => {
     if (!targetNodeType) return
@@ -233,7 +240,9 @@ export default function HardwarePartsShelf({
         </div>
         <div className={styles.stats} aria-label={`${available} of ${total} parts available`}>
           <span>{total} parts</span>
-          {available < total && <span>{total - available} unavailable</span>}
+          {available < total && (
+            <span title={`Cannot be added to this bench:\n${unavailableSummary}`}>{total - available} unavailable</span>
+          )}
         </div>
       </header>
 

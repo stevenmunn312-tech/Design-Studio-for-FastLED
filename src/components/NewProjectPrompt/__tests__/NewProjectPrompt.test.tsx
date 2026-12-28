@@ -56,8 +56,8 @@ describe('NewProjectPrompt', () => {
 
     const { getByText } = render(<NewProjectPrompt />)
 
-    expect(getByText(/Current project/)).toBeTruthy()
-    expect(getByText(/Destination:/)).toBeTruthy()
+    expect(getByText(/has changes that are not saved\. Save them before opening another project\?/)).toBeTruthy()
+    expect(getByText(/Opening next:/)).toBeTruthy()
     expect(getByText('project "beta"')).toBeTruthy()
   })
 })

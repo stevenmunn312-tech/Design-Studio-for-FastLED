@@ -889,6 +889,9 @@ body,
  */
 html {
   scrollbar-color: color-mix(in srgb, var(--text-primary) 28%, transparent) transparent;
+  /* Likewise a slider or checkbox that set no accent drew the browser's blue
+     (the Board menu's sliders beside the nodes' amber ones). */
+  accent-color: var(--accent-ui);
 }
 
 /*

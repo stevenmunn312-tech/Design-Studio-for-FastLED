@@ -3,6 +3,7 @@ import { useGraphStore, useBoardPartition } from '../../../state/graphStore'
 import { boardHasUsbCdc, boardByFqbn, useUploadStore } from '../../../state/upload/uploadStore'
 import { controllerSettings, masterBrightnessLevel, masterBrightnessPercent } from '../../../build/controllerSettings'
 import { FRAME_RATE } from '../../../build/frameRate'
+import { nextFreeLedDataPin } from '../../../build/pins/ledPinAssignment'
 import { ledDriverOptionsForBoard } from '../../../build/ledDriverSelection'
 import { LED_DRIVER_AUTO } from '../../../build/ledDrivers'
 import { propertyDescription } from '../../../state/nodeLibrary'
@@ -131,6 +132,11 @@ export default function BoardNodeBody({ nodeId }: Props) {
     : LED_DRIVER_AUTO
 
   const peripherals = profile?.peripheralPins
+  // The pin the shelf gives the next LED output, from the same helper. The
+  // board's `recommendedDefault` alone was printed here, and on an ESP32 that
+  // is the SPI clock the helper keeps free, so the menu named a pin a new
+  // output never landed on.
+  const nextLedPin = useMemo(() => nextFreeLedDataPin(profile, graphNodes), [profile, graphNodes])
   const psramSummary = settings.psramPolicy === 'auto'
     ? settings.usePsram
       ? `Auto detected ${profile?.memory?.psramMb ?? ''} MB ${settings.psramMode.toUpperCase()} PSRAM from this board profile.`
@@ -271,7 +277,7 @@ export default function BoardNodeBody({ nodeId }: Props) {
 
           {peripherals?.fastLedData && (
             <ul className={styles.peripherals}>
-              <li>LED data → GPIO{peripherals.fastLedData.recommendedDefault}</li>
+              <li>{nextLedPin === null ? 'No free pin for another LED output' : `Next LED output → GPIO${nextLedPin}`}</li>
             </ul>
           )}
         </div>

@@ -441,8 +441,10 @@ export default function HardwarePane() {
       x: leftInset,
       y: 0,
       width: Math.max(1, stageBox.width - leftInset - rightInset),
-      height: Math.max(1, stageBox.height),
+      height: Math.max(1, stageBox.height - guideLift),
     })
+    // `guideLift` is read once, at arrival; the guide opening later must not refit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitToStage, framingBounds, leftInset, rightInset, stageBox])
   /*
    * The emitters each broken run actually draws. Taken from the layout's own
@@ -1157,7 +1159,7 @@ export default function HardwarePane() {
                 x: leftInset,
                 y: 0,
                 width: Math.max(1, stageBox.width - leftInset - rightInset),
-                height: Math.max(1, stageBox.height),
+                height: Math.max(1, stageBox.height - guideLift),
               })
             }}
             disabled={!framingBounds}
