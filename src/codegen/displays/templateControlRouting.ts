@@ -13,6 +13,8 @@ import { PLAYER_CONTROL_BUTTONS, designControlBundleEmit, type PlayerControlButt
 import { BOARD_LINK_IN_NODE_TYPE } from '../../build/boardLinks'
 import { boardLinkPlan } from '../peripherals/espNowLinkCpp'
 import { boardLinkControlsEmit } from '../peripherals/boardLinkControlsCpp'
+import { homeAssistantFollowCpp, type HomeAssistantFollowCpp } from '../peripherals/homeAssistantCpp'
+import { HOME_ASSISTANT_NODE_TYPE, homeAssistantFollowing, type HomeAssistantShow } from '../../state/peripherals/homeAssistant'
 import { designControlBundle, toggleWidgetSource } from '../../state/displays/designControlBundle'
 import { customDisplayLvglTapExpression } from './customDisplayLvglCpp'
 import { displayScreens, type DisplayDocumentRegistry } from '../../state/displays/displayDocument'
@@ -83,6 +85,12 @@ export interface TemplateControlContext {
    * and the sketch applies only the output's own fields.
    */
   ledStatus?: { drivenIds: ReadonlySet<string>; latch: boolean }
+  /**
+   * The show this template plays, as a Home Assistant light needs it. A light
+   * whose Controls drive the show offers its patterns as effects; without the
+   * names it offers none.
+   */
+  show?: HomeAssistantShow | null
 }
 
 export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[], documents: DisplayDocumentRegistry | undefined, context: TemplateControlContext, groups: GroupRegistry = {}) {
@@ -93,7 +101,7 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   const incoming = new Map(edges.map((e) => [`${e.target}:${e.targetHandle}`, e]))
   const touchIds = new Set<string>()
   const custom = customDisplayControlPlan(nodes, documents, context.widgetLabel, edges)
-  const graph = createControlGraph(nodes, edges, [...custom.sources, ...(context.sampledSources ?? [])])
+  const graph = createControlGraph(nodes, edges, [...custom.sources, ...(context.sampledSources ?? [])], context.show ?? null)
   bindCustomDisplayControls(custom, graph, edges, context.widgetLabel)
   const powerSources = new Map<string, DisplaySourceExpressions>()
   for (const edge of edges) {
@@ -173,6 +181,10 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
       return null
     }
     const p = source.data.properties
+    // A Home Assistant light's Controls put nothing in a bundle: the one thing
+    // they carry, the pattern chosen there, the show reads from the light
+    // itself (`showLight` below). The chain simply ends here.
+    if (source.data.nodeType === HOME_ASSISTANT_NODE_TYPE) return null
     /*
      * Touch arrives from the Touch node, and resolves to the glass it reads.
      *
@@ -305,6 +317,21 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
     const expression = sourceExpr(byId.get(target.nodeId)!, target.port, target.type)
     if (expression) scalarInputs.set(`${target.nodeId}:${target.port}`, expression)
   }
+  /*
+   * The Home Assistant light whose Controls drive this template's show, if
+   * one does: how the show tells it the pattern it is on and reads the one
+   * chosen there. Resolving any output puts the light in the sketch, and it
+   * declares only the outputs that are wired, so a light whose Controls are
+   * its only wire still announces itself and adds no unused variable.
+   */
+  let showLight: HomeAssistantFollowCpp | null = null
+  const follower = context.show
+    ? nodes.find((node) => node.data.nodeType === HOME_ASSISTANT_NODE_TYPE && homeAssistantFollowing(nodes, edges, node.id, context.show))
+    : undefined
+  if (follower) {
+    if (graph.resolve(follower.id, 'on', 'bool')) showLight = homeAssistantFollowCpp(follower, safeId(follower.id), nodes, edges, context.show)
+    else unsupported(context.show!.engineId, 'Controls')
+  }
   // After the destination walk: an LED-status table reads the same enabled and
   // brightness expressions the pixels will, including a latch this loop just
   // recorded. Binding earlier would report those fields unresolved.
@@ -403,6 +430,8 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   }
   return {
     touchIds, graph, custom, displaySources, controls, bundles, scalarOutputs, scalarInputs,
+    /** The light that reports this template's show's pattern, or null when none does. */
+    showLight,
     ledStatusFor, clockFor, errors: issues, link,
   }
 }

@@ -1,6 +1,7 @@
-// A board's Wi-Fi SSID/password, keyed by the Board node's id (see
-// boardNetwork.ts: every network user on a board joins with these), and an
-// internet radio Music Player's access code, keyed by the player's id.
+// A board's Wi-Fi SSID/password and its MQTT broker, keyed by the Board node's
+// id (see boardNetwork.ts: every network user on a board joins with these;
+// mqttBroker.ts reads the broker), and an internet radio Music Player's
+// access code, keyed by the player's id.
 // Deliberately kept OUT of node `properties` — unlike ordinary node
 // properties, these never travel with the graph: not in project files, not
 // in share links, not in the helper-backed Projects/ JSON mirror. They live
@@ -20,6 +21,15 @@ export interface NetworkCredentials {
    * here rather than in the project.
    */
   accessCode?: string
+  /**
+   * The MQTT broker a Home Assistant node on this board publishes to
+   * (mqttBroker.ts). Here rather than on the node so a shared project can
+   * neither carry the password nor choose the server it is sent to.
+   */
+  mqttHost?: string
+  mqttPort?: number
+  mqttUser?: string
+  mqttPassword?: string
 }
 
 // Shared reference so a selector falling back to "no credentials yet" (e.g.
@@ -56,6 +66,10 @@ function loadFromStorage(): Record<string, NetworkCredentials> {
       ssid: typeof v.ssid === 'string' ? v.ssid : '',
       password: typeof v.password === 'string' ? v.password : '',
       ...(typeof v.accessCode === 'string' && v.accessCode ? { accessCode: v.accessCode } : {}),
+      ...(typeof v.mqttHost === 'string' && v.mqttHost ? { mqttHost: v.mqttHost } : {}),
+      ...(typeof v.mqttPort === 'number' && Number.isFinite(v.mqttPort) ? { mqttPort: v.mqttPort } : {}),
+      ...(typeof v.mqttUser === 'string' && v.mqttUser ? { mqttUser: v.mqttUser } : {}),
+      ...(typeof v.mqttPassword === 'string' && v.mqttPassword ? { mqttPassword: v.mqttPassword } : {}),
     }
   }
   return out

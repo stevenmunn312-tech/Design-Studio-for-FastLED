@@ -204,6 +204,17 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   - Do not reintroduce a bare `% count` or key show state on the pattern count.
     A step while holding gets the normal transition; mid-transition it cuts
     (`evalPatternShow`, the show sketch's `selTarget` block, the player's `cut`).
+  - A Home Assistant light's Controls choose a pattern outright
+    ([networking](../../design/networking.md#effects-from-a-show)). A choice is a
+    step to that position through the same cursor, applied after the pass's
+    steps, so the rules above are the only ones: do not give it a second path
+    into the show. In the preview it rides the bundle as `patternChoice`
+    (`PatternSelectionInput.choice`), on the one evaluation it was made in. In
+    firmware the show reads the light itself (`patternChoiceCpp`,
+    `templateControlRouting`'s `showLight`), so no bundle struct grows a field
+    for it. Sequence order takes none, and a Pattern Set Switch bounds it to the
+    set in play. Call it a choice, never a pick: a pick is the show's own
+    weighted draw.
   - There is no Confirm port and no separate selection port: the result is
     published once as `selection` (`PatternSelectValue`) in the engine's `display`
     envelope. Pattern browsing belongs to `PatternSlideshow`; a Music Player

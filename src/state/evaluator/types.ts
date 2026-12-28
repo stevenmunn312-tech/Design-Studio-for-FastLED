@@ -118,6 +118,13 @@ export interface PlayerControls {
    * about what a click was.
    */
   patternSteps: number
+  /**
+   * A pattern chosen outright, as a position in the show's list: an effect
+   * chosen in Home Assistant. It is an event, present only on the evaluation
+   * it was made in, so choosing the pattern a show has since left plays it
+   * again. The show applies it after any steps, as it applies a step.
+   */
+  patternChoice?: number
 }
 
 /** Beat-particle appearance carried independently of a rendered frame. */

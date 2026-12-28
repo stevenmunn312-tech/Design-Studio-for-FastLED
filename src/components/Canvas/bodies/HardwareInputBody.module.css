@@ -21,6 +21,26 @@
   color: black;
 }
 
+/* A list the preview picks from, such as Home Assistant's effects. */
+.select {
+  margin-top: var(--space-0);
+  width: 100%;
+  min-width: 0;
+  background: var(--bg-primary);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+  font-family: var(--font-body);
+  padding: calc(var(--space-0) * 0.25) calc(var(--space-0) * 0.5);
+  cursor: pointer;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--accent-ui);
+  outline-offset: 1px;
+}
+
 .keypad {
   margin-top: var(--space-0);
   display: grid;

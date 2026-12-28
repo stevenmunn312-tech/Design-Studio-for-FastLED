@@ -65,6 +65,8 @@ import { wifiRadioUsedIn } from '../build/wifiRadio'
 import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
 import { fqbnHasWifi } from '../state/peripherals/networkCapability'
 import { espNowInputValidationIssues } from './espNowInputValidation'
+import { homeAssistantValidationIssues } from './homeAssistantValidation'
+import { HOME_ASSISTANT_NODE_TYPE } from '../state/peripherals/homeAssistant'
 import { dinMidiInputs, midiUsesUart } from '../state/peripherals/midiSource'
 import { dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import { findDataLaneErrors, findDataLaneIssuesInGraph } from './dataLaneValidation'
@@ -869,6 +871,17 @@ export function findHub75TopologyDiagnosticErrors(nodes: StudioNode[], outputNod
   return []
 }
 
+/**
+ * Whether the one-board network gate speaks for `node`: a network user that
+ * does not name its board in its own findings. The Web Remote, an internet
+ * radio Music Player and a Home Assistant node do (webRemoteValidationIssues,
+ * radioPlayerValidationIssues, homeAssistantValidationIssues).
+ */
+export function underNetworkGate(node: Pick<StudioNode, 'data'>): boolean {
+  const type = node.data.nodeType
+  return usesNetwork(node) && type !== WEB_REMOTE_NODE_TYPE && type !== 'PatternMaster' && type !== HOME_ASSISTANT_NODE_TYPE
+}
+
 export function findBoardCompatibilityErrors(nodes: StudioNode[], selectedFqbn: string): string[] {
   const errors: string[] = []
   if (selectedFqbn) {
@@ -900,12 +913,9 @@ export function findBoardCompatibilityErrors(nodes: StudioNode[], selectedFqbn: 
   if (selectedFqbn && dinMidiInputs(nodes).length > 0 && !selectedFqbn.startsWith('esp32:')) {
     errors.push('DIN MIDI firmware input requires an ESP32-family board for its hardware UART')
   }
-  // The Web Remote and an internet radio Music Player name their board in
-  // their own findings (webRemoteValidationIssues, radioPlayerValidationIssues).
   // A cable, from the bench's module or the board's own port, stands in for
   // the radio; `wiredNetworkIn` is the one resolver that knows both.
-  if (selectedFqbn && nodes.some((node) => usesNetwork(node) && node.data.nodeType !== WEB_REMOTE_NODE_TYPE && node.data.nodeType !== 'PatternMaster')
-    && !wiredNetworkIn(nodes) && !fqbnHasWifi(selectedFqbn)) {
+  if (selectedFqbn && nodes.some(underNetworkGate) && !wiredNetworkIn(nodes) && !fqbnHasWifi(selectedFqbn)) {
     errors.push('Art-Net, sACN, DDP and NTP time sync require a Wi-Fi-capable ESP32-family board, ESP8266 or Arduino UNO R4 WiFi')
   }
   // Show audio requirements live in findShowRequirementErrors. A power
@@ -1067,6 +1077,8 @@ export function findDeployBlockingErrors(
     ...findEthernetErrors(nodes, selectedFqbn),
     ...findWebRemoteErrors(nodes, selectedFqbn),
     ...espNowInputValidationIssues(nodes, selectedFqbn).map(validationIssueMessage),
+    ...homeAssistantValidationIssues(nodes, edges, selectedFqbn)
+      .filter((issue) => issue.severity === 'error').map(validationIssueMessage),
     ...findI2cBusErrors(nodes),
     ...findSpiBusErrors(nodes, edges),
     ...findNetworkAddressErrors(nodes),
@@ -1376,6 +1388,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...codeGlobalValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...espNowInputValidationIssues(nodes, options.selectedFqbn ?? ''))
+  diagnostics.push(...homeAssistantValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))
   diagnostics.push(...spiBusValidationIssues(nodes, edges))
   diagnostics.push(...fixedI2sPinValidationIssues(nodes))
@@ -1962,7 +1975,7 @@ export function buildGraphDiagnostics(
   }
 
   if (options.selectedFqbn && !wiredNetworkIn(nodes) && !fqbnHasWifi(options.selectedFqbn)) {
-    for (const node of nodes.filter((entry) => usesNetwork(entry) && entry.data.nodeType !== WEB_REMOTE_NODE_TYPE && entry.data.nodeType !== 'PatternMaster')) {
+    for (const node of nodes.filter(underNetworkGate)) {
       diagnostics.push({
         id: `${node.id}-board-network`, severity: 'error', category: 'board',
         title: 'Network sync is incompatible with the selected board',
@@ -2486,6 +2499,8 @@ function validateWarnings(
   warnings.push(...dmxFixtureValidationIssues(nodes, selectedFqbn)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
   warnings.push(...webRemoteValidationIssues(nodes, selectedFqbn)
+    .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
+  warnings.push(...homeAssistantValidationIssues(nodes, edges, selectedFqbn)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
   warnings.push(...findBuzzerWarnings(nodes, selectedFqbn))
   warnings.push(...powerAmplifierFeedIssues(nodes, edges)

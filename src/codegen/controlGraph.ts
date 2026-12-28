@@ -26,6 +26,8 @@ import { boardTakesWirePins, WIRE_BEGIN_DEFAULT_CPP } from './peripherals/wireBe
 import { webRemoteControlEmission } from './peripherals/webRemoteCpp'
 import { espNowInputEmission } from './peripherals/espNowInputCpp'
 import { ESP_NOW_INPUT_NODE_TYPE } from '../state/peripherals/espNowInput'
+import { homeAssistantControlEmission } from './peripherals/homeAssistantCpp'
+import { HOME_ASSISTANT_NODE_TYPE, homeAssistantFollowing, type HomeAssistantShow } from '../state/peripherals/homeAssistant'
 import { boardLinkControlEmission, boardLinkPlan, type BoardLinkPlan } from './peripherals/espNowLinkCpp'
 import { BOARD_LINK_IN_NODE_TYPE } from '../build/boardLinks'
 import { HUE_MIX_HELPER_CPP } from './helpers/hueMixHelperCpp'
@@ -57,7 +59,11 @@ export function controlReferenceCpp(reference: ControlReference): string {
   return `n_${safeId(reference.nodeId)}_${safeId(reference.port)}`
 }
 
-export function createControlGraph(nodes: StudioNode[], edges: StudioEdge[], sampledSources: readonly ControlReference[] = []) {
+export function createControlGraph(
+  nodes: StudioNode[], edges: StudioEdge[], sampledSources: readonly ControlReference[] = [],
+  /** The show this sketch is built around, for a Home Assistant light whose effects are its patterns. */
+  show: HomeAssistantShow | null = null,
+) {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const incoming = new Map(edges.map((edge) => [`${edge.target}:${edge.targetHandle}`, edge]))
   const { w, h } = compositionDims(nodes, edges)
@@ -106,12 +112,18 @@ export function createControlGraph(nodes: StudioNode[], edges: StudioEdge[], sam
     // Its radio depends on the board's network, so it too reads the whole graph.
     const espNow = node.data.nodeType === ESP_NOW_INPUT_NODE_TYPE
       ? espNowInputEmission(safeId(node.id), node.data.properties, nodes, portsReadFrom(node.id)) : null
+    // The MQTT light reads the whole graph for the shared network and its broker.
+    const homeAssistant = node.data.nodeType === HOME_ASSISTANT_NODE_TYPE
+      ? homeAssistantControlEmission(
+        safeId(node.id), node.data.properties, nodes, portsReadFrom(node.id),
+        homeAssistantFollowing(nodes, edges, node.id, show),
+      ) : null
     // A value another board sends, read off the board link before this pass.
     if (node.data.nodeType === BOARD_LINK_IN_NODE_TYPE && linkPlan === undefined) linkPlan = boardLinkPlan(nodes)
     const linked = node.data.nodeType === BOARD_LINK_IN_NODE_TYPE
       ? boardLinkControlEmission(linkPlan ?? null, node, safeId(node.id)) : null
     const gpio = scalar || clock || color || timed || rtc ? null
-      : remote ?? espNow ?? linked ?? controlInputCpp(node.data.nodeType, safeId(node.id), node.data.properties, portsReadFrom(node.id))
+      : remote ?? espNow ?? homeAssistant ?? linked ?? controlInputCpp(node.data.nodeType, safeId(node.id), node.data.properties, portsReadFrom(node.id))
     const sample = samples.get(JSON.stringify([nodeId, port]))
     const outputs: Readonly<Record<string, ControlDataType>> = clock ? TIME_CONTROL_OUTPUTS
       : scalar ? { [scalar.port]: scalar.type }

@@ -25,7 +25,16 @@ import {
 import { distancePreviewDefault, distancePreviewKey, distancePreviewReading } from '../../../state/peripherals/distanceSensor'
 import { unpluggedPreviewKey } from '../../../state/peripherals/sensorPreview'
 import { ESP_NOW_INPUT_NODE_TYPE, ESP_NOW_PREVIEW_VALUE, espNowSenderSketch } from '../../../state/peripherals/espNowInput'
-import { useNodeProperties } from '../../../state/graphStore'
+import {
+  HOME_ASSISTANT_LEVEL_MAX, HOME_ASSISTANT_NODE_TYPE, homeAssistantChoiceValue, homeAssistantPreviewKey, homeAssistantSettings,
+  homeAssistantShowEffects, homeAssistantShowEngine,
+} from '../../../state/peripherals/homeAssistant'
+import { useShallow } from 'zustand/react/shallow'
+import { useGraphStore, useNodeProperties } from '../../../state/graphStore'
+import { usePreviewStore } from '../../../state/previewStore'
+import { isDisplaySignal } from '../../../state/displays/displaySignal'
+import { isPatternSelect } from '../../../state/patterns/patternSelection'
+import { enginePatternNames } from '../../../utils/patternNames'
 import CopyTextButton from '../../CopyTextButton/CopyTextButton'
 import { ENCODER_COUNTS_PER_STEP } from '../../../state/patterns/patternSelection'
 import styles from './HardwareInputBody.module.css'
@@ -400,6 +409,71 @@ function EspNowInputWidget({ nodeId }: { nodeId: string }) {
   )
 }
 
+/** The position a show's published selection is on, or 0 before it has run. */
+function showPatternPosition(outputs: Map<string, Record<string, unknown>>, engineId: string): number {
+  const display = outputs.get(engineId)?.display
+  const selection = isDisplaySignal(display) && 'selection' in display ? display.selection : null
+  return isPatternSelect(selection) ? Math.max(0, selection.activeIndex) : 0
+}
+
+/**
+ * Stands in for Home Assistant: the power switch, the brightness slider and
+ * the effect list, each at the node's start value until it is used. The list
+ * shows every name's position, which is what Effect reads.
+ *
+ * With Controls wired into a show the list is that show's patterns, as it is
+ * in Home Assistant. It shows the pattern the show is on, and the show plays
+ * the one chosen.
+ */
+function HomeAssistantInputWidget({ nodeId }: { nodeId: string }) {
+  const settings = homeAssistantSettings(useNodeProperties(nodeId))
+  const effectKey = homeAssistantPreviewKey(nodeId, 'effect')
+  const choiceKey = homeAssistantPreviewKey(nodeId, 'choice')
+  const on = useHardwareInputStore((s) => s.button.get(nodeId) ?? settings.startOn)
+  const effect = useHardwareInputStore((s) => s.pot.get(effectKey) ?? 0)
+  const setButton = useHardwareInputStore((s) => s.setButton)
+  const setPot = useHardwareInputStore((s) => s.setPot)
+  const showId = useGraphStore((s) => homeAssistantShowEngine(s.nodes, s.edges, nodeId)?.id ?? '')
+  const showEffects = useGraphStore(useShallow((s) => (
+    showId ? homeAssistantShowEffects(enginePatternNames(s.nodes, s.edges, s.graphs, showId)) : []
+  )))
+  const showing = usePreviewStore((s) => (showId ? showPatternPosition(s.outputs, showId) : 0))
+  const effects = showId ? showEffects : settings.effects
+  return (
+    <>
+      <button
+        type="button"
+        className={`nodrag ${styles.button} ${on ? styles.buttonPressed : ''}`}
+        aria-pressed={on}
+        aria-label="Light power"
+        onClick={() => setButton(nodeId, !on)}
+      >
+        {on ? 'ON' : 'off'}
+      </button>
+      <PotInputWidget
+        nodeId={nodeId}
+        storeKey={homeAssistantPreviewKey(nodeId, 'brightness')}
+        initial={settings.startLevel / HOME_ASSISTANT_LEVEL_MAX}
+        readout={(value) => `${Math.round(value * 100)}%`}
+      />
+      {effects.length > 0 && (
+        <select
+          className={`nodrag ${styles.select}`}
+          aria-label="Effect"
+          value={Math.min(showId ? showing : effect, effects.length - 1)}
+          onChange={(event) => {
+            const position = Number(event.target.value)
+            if (showId) setPot(choiceKey, homeAssistantChoiceValue(useHardwareInputStore.getState().pot.get(choiceKey), position))
+            else setPot(effectKey, position)
+          }}
+        >
+          {effects.map((name, index) => <option key={name} value={index}>{index}: {name}</option>)}
+        </select>
+      )}
+    </>
+  )
+}
+
 export default function HardwareInputBody({ nodeId, nodeType, resetOnPress = false, partId, maxLux, deadzone }: { nodeId: string; nodeType: string; resetOnPress?: boolean; partId?: unknown; maxLux?: unknown; deadzone?: unknown }) {
   if (nodeType === 'PowerMonitorInput') return <PowerMonitorWidget nodeId={nodeId} partId={partId} />
   if (nodeType === 'MotionVectorInput') return <MotionVectorInputWidget nodeId={nodeId} partId={partId} />
@@ -411,6 +485,7 @@ export default function HardwareInputBody({ nodeId, nodeType, resetOnPress = fal
   if (nodeType === 'EnvironmentInput') return <EnvironmentInputWidget nodeId={nodeId} partId={partId} />
   if (nodeType === 'PresenceInput') return <PresenceInputWidget nodeId={nodeId} partId={partId} />
   if (nodeType === ESP_NOW_INPUT_NODE_TYPE) return <EspNowInputWidget nodeId={nodeId} />
+  if (nodeType === HOME_ASSISTANT_NODE_TYPE) return <HomeAssistantInputWidget nodeId={nodeId} />
   if (nodeType === 'TouchButtonInput') return <PressInputWidget nodeId={nodeId} idleLabel="touch" activeLabel="TOUCHED" />
   if (nodeType === 'PotInput') return <PotInputWidget nodeId={nodeId} />
   // Same two widgets, same two run-state maps — see the evaluator's note.

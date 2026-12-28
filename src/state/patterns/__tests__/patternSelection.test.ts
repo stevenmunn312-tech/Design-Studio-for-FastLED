@@ -168,6 +168,54 @@ describe('the show advancing on its own', () => {
   })
 })
 
+// A pattern named outright (a Home Assistant light's effect). It lands on the
+// cursor as a step does, so whatever follows a step follows a choice.
+describe('choosing a pattern outright', () => {
+  it('moves the running pattern there and calls it a step', () => {
+    const state = playing(IDS, 0)
+    expect(updatePatternSelection(state, { ids: IDS, choice: 3 })).toMatchObject({
+      activeId: 'noise', activeIndex: 3, activeChanged: 'step',
+    })
+  })
+
+  it('changes nothing when the pattern chosen is the one playing', () => {
+    const state = playing(IDS, 2)
+    expect(updatePatternSelection(state, { ids: IDS, choice: 2 })).toMatchObject({ activeIndex: 2, activeChanged: 'none' })
+  })
+
+  it('takes no choice past either end of the collection, and none that is not a number', () => {
+    const state = playing(IDS, 1)
+    for (const choice of [4, 99, -1, Number.NaN, Number.POSITIVE_INFINITY, null, undefined]) {
+      expect(updatePatternSelection(state, { ids: IDS, choice }), String(choice)).toMatchObject({ activeIndex: 1, activeChanged: 'none' })
+    }
+    expect(updatePatternSelection(blankPatternSelection(), { ids: [], choice: 0 })).toMatchObject({ activeIndex: -1, activeChanged: 'none' })
+  })
+
+  // A step never leaves the set in play, so a choice does not either.
+  it('takes a choice inside the set in play and none outside it', () => {
+    const range = { start: 2, count: 2 }
+    const state = playing(IDS, 2)
+    expect(updatePatternSelection(state, { ids: IDS, choice: 3, range })).toMatchObject({ activeIndex: 3, activeChanged: 'step' })
+    expect(updatePatternSelection(state, { ids: IDS, choice: 1, range })).toMatchObject({ activeIndex: 3, activeChanged: 'none' })
+    expect(updatePatternSelection(state, { ids: IDS, choice: 2, range })).toMatchObject({ activeIndex: 2, activeChanged: 'step' })
+    // A set that stops short of the end of the list: the patterns after it are the other set's.
+    const first = { start: 0, count: 2 }
+    expect(updatePatternSelection(playing(IDS, 0), { ids: IDS, choice: 2, range: first })).toMatchObject({ activeIndex: 0, activeChanged: 'none' })
+    expect(updatePatternSelection(playing(IDS, 0), { ids: IDS, choice: 1, range: first })).toMatchObject({ activeIndex: 1, activeChanged: 'step' })
+  })
+
+  // The choice is the last word of its frame: it names one pattern, where a
+  // step and the show's own advance only say how far to move.
+  it('is applied after an advance and a step on the same frame', () => {
+    const state = playing(IDS, 0)
+    expect(updatePatternSelection(state, { ids: IDS, setActive: 2, step: 1, choice: 1 })).toMatchObject({
+      activeId: 'rain', activeChanged: 'step',
+    })
+    // A choice that lands where the step already went is still the user's move.
+    expect(updatePatternSelection(playing(IDS, 0), { ids: IDS, step: 1, choice: 1 }).activeChanged).toBe('step')
+  })
+})
+
 describe('encoderSteps', () => {
   // A graph that loads with its encoder parked at 37 has not asked for
   // anything; treating that as travel scrolls the list on page open.

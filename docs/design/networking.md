@@ -9,10 +9,11 @@ NTP time is in the [RTC clock note](rtc-clock-and-schedule.md). Boards talking t
 
 ## One board, one network identity
 
-Every network user on a board (Art-Net, sACN, DDP, Web Remote, NTP, Frame Stream, internet radio,
-clock sync, board link) shares one connection. `_netEnsureConnected()` and `_netConnected()` are
-emitted once per sketch by `src/codegen/peripherals/networkCpp.ts`, which hands the normal, show
-and player generators the same headers, bootstrap and setup line. The sketch joins as the Board.
+Every network user on a board (Art-Net, sACN, DDP, Web Remote, Home Assistant, NTP, Frame Stream,
+internet radio, clock sync, board link) shares one connection. `_netEnsureConnected()` and
+`_netConnected()` are emitted once per sketch by `src/codegen/peripherals/networkCpp.ts`, which
+hands the normal, show and player generators the same headers, bootstrap and setup line. The sketch
+joins as the Board.
 Each board of a multi-board project compiles its own partition, so each joins as itself.
 
 The identity lives in the Board's Network group (`src/state/peripherals/boardNetwork.ts`):
@@ -377,3 +378,95 @@ graph, by the show and player.
 - **Lost signal.** Connected drops after the timeout; Value holds the last number or reads the
   fallback. Before the first packet it always reads the fallback.
 - A collected pattern cannot hold one: a show draws patterns without their setup.
+
+## Home Assistant
+
+Status: implemented, experimental.
+
+`HomeAssistantInput` makes the board a light in Home Assistant over MQTT: power, brightness and an
+effect list, which is either names the user types or the patterns of a show. Home Assistant adds it
+by itself through MQTT discovery. The settings and the output rule shared with the preview are in
+`src/state/peripherals/homeAssistant.ts`, the broker in `src/state/peripherals/mqttBroker.ts`, the
+firmware in `src/codegen/peripherals/homeAssistantCpp.ts` (the normal sketch, and the show and
+player through the control graph) and the checks in `src/utils/homeAssistantValidation.ts`.
+
+- **Client.** ESP-IDF's `mqtt_client.h`, which every ESP32 core ships, so the sketch installs no
+  library and only an ESP32 can hold the node. MQTT 3.1.1 over plain TCP. `loop()` starts the client
+  once the network is up and then only reads and writes a few bytes; announcing, subscribing and
+  answering commands run on the client's own task. The client reconnects by itself.
+- **Identity.** The chip's MAC address, read at boot: every topic sits under `fls/<mac>` and the
+  unique id is `fls_<mac>`, so two boards flashed from one project are two devices. One node a board.
+- **Topics**, all retained at QoS 0, in Home Assistant's default light schema (plain payloads):
+
+  | Topic under `fls/<mac>` | Payload |
+  | --- | --- |
+  | `status` | `online`, and `offline` as the last will |
+  | `power`, `power/set` | `ON` or `OFF` |
+  | `brightness`, `brightness/set` | `0` to `255` |
+  | `effect`, `effect/set` | one of the effect names: the node's own, or the show's patterns |
+
+  The discovery document goes to `homeassistant/light/fls_<mac>/config` on every connection,
+  followed by the current state. The discovery prefix is fixed. The document is retained, so
+  Home Assistant finds the light again after its own restart without the board listening for the
+  birth message; the cost is that a light no longer in use stays listed, unavailable, until it is
+  deleted there. It names the application in `origin`, as Home Assistant's discovery asks.
+- **Only what is wired is offered.** Brightness when something reads Brightness; the effect list
+  when something reads Effect and the node names at least one effect, or when Controls drive the
+  sketch's show. The rest is not in the sketch.
+- **Outputs.** `homeAssistantOutputs` is the rule for preview and firmware: Brightness steps in
+  255ths and reads 0 while the light is off, so one wire into an LED output's Brightness makes a
+  light that turns off; Effect is a position in the node's list, from 0. The preview has no broker,
+  so controls on the node stand in for Home Assistant. Nothing survives a restart: the board comes
+  back at Start On and Start Brightness and reports them.
+- **The broker is this machine's.** Address, port, user name and password sit in the credentials
+  store under the Board's id, beside the Wi-Fi, and are edited in the Board's Network settings. A
+  project or share link can therefore neither carry the password nor choose the server it is sent
+  to. With no address the sketch carries no client and does not start the network for the node
+  (`networkStartedIn`), and Checks warns; an address or login that cannot be used stops the build.
+- **Commands are matched, never copied.** A message is compared with fixed topics and payloads; a
+  level from 0 to 255 and a position in the node's own list are all it can set. A message split
+  across reads is ignored. Names reach the discovery document through `JSON.stringify` and the
+  sketch through `cppStringLiteral`.
+- **Security limits.** The sketch holds the broker login in plain text and sends it unencrypted:
+  there is no TLS. Anyone who can publish to the broker can control the light. The Help entry and
+  the Board's settings say so and ask for a broker account of the board's own.
+- **Not built.** Colour, TLS, state kept through a restart, the ESP8266 and UNO R4 WiFi, a
+  Connected output, a discovery prefix setting.
+- A collected pattern cannot hold one: a show draws patterns without starting their client.
+
+### Effects from a show
+
+The node's Controls output, wired into the Controls of a Pattern Slideshow or a Music Player
+(straight or through Player Controls), makes that show's patterns the light's effects. Choosing one
+in Home Assistant plays it, and the light's effect is the pattern the show is on.
+
+- **Which show.** `homeAssistantShowEngine`: the first show the Controls reach, by the same chain
+  walk every other control bundle uses (`src/state/player/controlChain.ts`). A Performance Generator
+  plays its own timed show and takes none. More than one show, or none, is a Checks warning. The
+  link is not carried to another board.
+- **Names.** `homeAssistantShowEffects` turns the show's pattern names into effect names, position
+  for position: one line each, `Pattern N` where a name is blank, and ` (2)` on a repeat, since
+  Home Assistant tells effects apart by name. The first 255 patterns are listed. The names typed on
+  the node are not used while the Controls drive a show.
+- **A choice is a step to that pattern.** It lands on the show's one cursor, and the show reads any
+  move of the cursor it did not make as a step: it plays its transition (a cut when the choice
+  arrives mid-transition), gives the pattern a whole hold, then carries on from it in its usual
+  order. So auto-advance, shuffle and the dwell need no rule of their own, and a pattern chosen
+  behaves as one reached with Next would. The pattern already playing is no change. A choice lands
+  after any step of the same pass. See
+  [player, shows and controls](../development/patterns/player-shows-and-controls.md).
+- **What is not played.** A show in Sequence order walks its own list of steps and plays no pattern
+  chosen; Checks says so. Behind a Pattern Set Switch only a pattern of the set in play is played,
+  as a step never leaves that set.
+- **Reporting.** The show hands the light the pattern it is on each pass, and a change is published
+  on `effect`, so Home Assistant follows auto-advance, a button on the board and the Pattern Set
+  Switch as well as its own commands. An `effect/set` command is not echoed: the state changes when
+  the show does, so in Sequence order the list in Home Assistant stays on the pattern playing.
+- **Preview.** The node's effect list is the show's patterns and shows the one playing. A choice
+  travels in the `playercontrols` bundle as `patternChoice`, on the evaluation it was made in only.
+  Effect reads the show's position from its last pass.
+- **Firmware.** The show reads the choice from the light itself, so no control bundle carries it and
+  a sketch with a bundle gains nothing for it. A light takes one of three links with its show
+  (`HomeAssistantShowLink`), and the sketch holds only that link's code: a show that stays on one
+  pattern is only listed; a show in Sequence order is also followed; any other show also plays the
+  pattern chosen. A sketch that plays no show is built as if the Controls wire were not there.

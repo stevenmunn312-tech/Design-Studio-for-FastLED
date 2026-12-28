@@ -5,9 +5,12 @@ import {
   BOARD_HOSTNAME_MAX, boardHostnameProblem, boardNetworkCredentialsKey, defaultBoardHostname,
 } from '../../state/peripherals/boardNetwork'
 import { networkUsedIn } from '../../codegen/peripherals/networkCpp'
+import { homeAssistantNodesIn } from '../../state/peripherals/homeAssistant'
+import { mqttBrokerOf, mqttHostProblem, mqttLoginProblem } from '../../state/peripherals/mqttBroker'
 import { parseIpv4 } from '../../utils/ipv4'
 import { wifiPasswordProblem, wifiSsidProblem } from '../../utils/wifiCredentialValidation'
 import { propertyDescription } from '../../state/nodeLibrary'
+import ClampedNumberInput from '../Canvas/ClampedNumberInput'
 import WifiPasswordInput from '../Canvas/WifiPasswordInput'
 import styles from './BoardNetworkSettings.module.css'
 
@@ -23,7 +26,10 @@ const ADDRESS_FIELDS = [
  * board shares (state/peripherals/boardNetwork.ts). The name and addressing
  * are Board properties; the Wi-Fi name and password are kept on this machine
  * under the Board's id, never in the project. A cable replaces the radio but
- * not the name or the address, so only the Wi-Fi fields give way to it.
+ * not the name or the address, so only the Wi-Fi fields give way to it. The
+ * MQTT broker a Home Assistant node on this board publishes to is kept the
+ * same way (state/peripherals/mqttBroker.ts) and asked for only while the
+ * board has such a node.
  */
 export default function BoardNetworkSettings({ boardNodeId }: { boardNodeId: string }) {
   const updateNodeProperty = useGraphStore((state) => state.updateNodeProperty)
@@ -36,9 +42,16 @@ export default function BoardNetworkSettings({ boardNodeId }: { boardNodeId: str
     const network = wiredNetworkIn(boardPartitionOf(state, boardNodeId).nodes)
     return network ? wiredNetworkPhrase(network) : null
   })
+  const homeAssistant = useGraphStore((state) => homeAssistantNodesIn(boardPartitionOf(state, boardNodeId).nodes).length > 0)
   const key = boardNetworkCredentialsKey({ id: boardNodeId })
   const credentials = useNetworkCredentialsStore((state) => state.byNodeId[key] ?? EMPTY_CREDENTIALS)
   const setCredentials = useNetworkCredentialsStore((state) => state.setCredentials)
+  const broker = mqttBrokerOf(credentials)
+  const brokerProblems = {
+    host: mqttHostProblem(broker.host),
+    user: mqttLoginProblem(broker.username),
+    password: mqttLoginProblem(broker.password),
+  }
 
   const hostname = typeof props?.wifiHostname === 'string' ? props.wifiHostname : ''
   const hostnameProblem = boardHostnameProblem(hostname.trim())
@@ -53,7 +66,7 @@ export default function BoardNetworkSettings({ boardNodeId }: { boardNodeId: str
         <strong>Network</strong>
         <span>
           {used
-            ? 'Every network feature on this board joins as this board: Art-Net, sACN, DDP, the Web Remote, NTP time, Frame Stream, internet radio and clock sync.'
+            ? 'Every network feature on this board joins as this board: Art-Net, sACN, DDP, the Web Remote, Home Assistant, NTP time, Frame Stream, internet radio and clock sync.'
             : 'Nothing on this board uses the network yet. These settings apply once something does.'}
         </span>
       </div>
@@ -136,6 +149,73 @@ export default function BoardNetworkSettings({ boardNodeId }: { boardNodeId: str
           </div>
         )
       })}
+      {homeAssistant && (
+        <>
+          <div className={styles.header}>
+            <strong>MQTT broker</strong>
+            <span>Where this board’s Home Assistant node publishes: the broker Home Assistant itself uses, often the same computer.</span>
+          </div>
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor={id('mqtt-host')}>Broker address</label>
+            <input
+              id={id('mqtt-host')}
+              className={`nodrag ${styles.fieldInput}`}
+              type="text"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-invalid={brokerProblems.host !== null}
+              value={credentials.mqttHost ?? ''}
+              onChange={(event) => setCredentials(key, { mqttHost: event.target.value })}
+              placeholder="192.168.1.10 or homeassistant.local"
+            />
+            {brokerProblems.host && <span className={styles.problem} role="alert">The broker address {brokerProblems.host}.</span>}
+          </div>
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor={id('mqtt-port')}>Broker port</label>
+            <ClampedNumberInput
+              id={id('mqtt-port')}
+              className={`nodrag ${styles.fieldInput}`}
+              ariaLabel="Broker port"
+              value={broker.port}
+              min={1}
+              max={65535}
+              step={1}
+              commitWhenDone
+              onCommit={(mqttPort) => setCredentials(key, { mqttPort })}
+            />
+          </div>
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor={id('mqtt-user')}>Broker user name</label>
+            <input
+              id={id('mqtt-user')}
+              className={`nodrag ${styles.fieldInput}`}
+              type="text"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-invalid={brokerProblems.user !== null}
+              value={credentials.mqttUser ?? ''}
+              onChange={(event) => setCredentials(key, { mqttUser: event.target.value })}
+              placeholder="empty if the broker asks for none"
+            />
+            {brokerProblems.user && <span className={styles.problem} role="alert">The broker user name {brokerProblems.user}.</span>}
+          </div>
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor={id('mqtt-password')}>Broker password</label>
+            <WifiPasswordInput
+              id={id('mqtt-password')}
+              className={`nodrag ${styles.fieldInput}`}
+              value={credentials.mqttPassword ?? ''}
+              onChange={(mqttPassword) => setCredentials(key, { mqttPassword })}
+            />
+            {brokerProblems.password && <span className={styles.problem} role="alert">The broker password {brokerProblems.password}.</span>}
+          </div>
+          <div className={styles.note}>
+            Stored in this browser only — never saved in the project file or share links. The sketch holds the user name and password as plain text and sends them unencrypted, so give the board a broker account of its own.
+          </div>
+        </>
+      )}
     </section>
   )
 }

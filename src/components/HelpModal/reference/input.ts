@@ -982,4 +982,42 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       preview: 'Drag the slider on ESP-NOW Input to play the part of the other board. The {output} dims and brightens with it.',
     }),
   },
+  HomeAssistantInput: {
+    overview: [
+      'Home Assistant makes the board a light in Home Assistant: a switch, a brightness slider and a list of effects. The effects are names you type, or the patterns of a show. It talks MQTT, and Home Assistant finds the light by itself through MQTT discovery, so there is no YAML to write.',
+      'Wire Controls into the Controls of a Pattern Slideshow or a Music Player and the effect list becomes that show’s patterns. Choose one in Home Assistant and the show plays it with its own transition, then carries on from there. Home Assistant shows the pattern that is playing, also when the show moves on by itself or a button on the board steps it.',
+      'You need an MQTT broker that Home Assistant already uses, such as its Mosquitto add-on, and an ESP32 on the same network. The browser cannot reach a broker, so in the preview the switch, the slider and the list on the node stand in for Home Assistant.',
+      'This node is experimental. The broker’s address, user name and password are stored in this browser only, never in the project file or a share link. The sketch holds them as plain text and sends them without encryption, and anyone who can publish to your broker can control the light. Give the board a broker account of its own, and keep the broker on your home network.',
+      'The light has no colour control, and it does not remember its state through a restart: it comes back at Start On and Start Brightness and tells Home Assistant so.',
+    ],
+    steps: [
+      'Add the node and wire what Home Assistant should control: On into the LED output’s Enabled, Brightness into its Brightness, and Effect into a number input such as a Palette Bank’s Index.',
+      'Type a Name, then the effect names on the node, one a line. The first name is effect 0, the next is 1.',
+      'To choose a show’s patterns instead, wire Controls into the Controls of a Pattern Slideshow or a Music Player, straight or through Player Controls. The effects are then the show’s patterns, by name, and the names typed on the node are not used.',
+      'Click Network settings on the node. Enter the Wi-Fi name and password, then the MQTT broker’s address, port, user name and password.',
+      'Upload. Once the board joins the network, the light appears in Home Assistant under Settings, Devices & services, MQTT.',
+    ],
+    outputs: {
+      on: 'True while the light is switched on in Home Assistant.',
+      brightness: 'The brightness set in Home Assistant, from 0 to 1, and 0 while the light is off. Wired alone into an LED output’s Brightness, it both dims the light and switches it.',
+      effect: 'The position of the effect chosen in Home Assistant, counted from 0 in the node’s list. With Controls wired into a show, it is the position of the pattern the show is on.',
+      controls: 'Wire into the Controls of a Pattern Slideshow or a Music Player, straight or through Player Controls. The show’s patterns become the light’s effects, the show plays the one chosen, and the light reports the one playing.',
+    },
+    propertyNote: 'Home Assistant is offered only what is wired: brightness when Brightness is read, and the effect list when Effect is read and the node names at least one effect, or when Controls drive a show. A pattern chosen in Home Assistant is a step to that pattern: the show plays its transition, gives the pattern a whole hold, then moves on as usual. A show in Sequence order plays its own steps, so it plays no pattern chosen, and Home Assistant still shows the one playing. Behind a Pattern Set Switch, only a pattern of the set in play is played. Controls drive one show, and the light lists its first 255 patterns. Two patterns with the same name are listed as Name and Name (2). Start On and Start Brightness apply until Home Assistant sends a command, and again after every restart. Each board identifies itself by its chip’s address, so two boards flashed from one project appear as two lights with the same name: rename one in Home Assistant. A light you stop using stays in Home Assistant, shown as unavailable, until you delete it there.',
+    example: example({
+      featured: 'HomeAssistantInput',
+      title: 'A light Home Assistant can switch, dim and recolour',
+      nodes: {
+        home: ['HomeAssistantInput', { effects: ['Party', 'Ocean', 'Lava', 'Forest'] }],
+        colours: ['PaletteBank'],
+        plasma: ['Plasma'],
+      },
+      wires: [
+        'home.on > output.enabled', 'home.brightness > output.brightness',
+        'home.effect > colours.select', 'colours.palette > plasma.paletteIn',
+      ],
+      explanation: 'Home Assistant switches the light through Enabled and dims it through Brightness. Effect chooses one of the Palette Bank’s four palettes, which the node names in the same order, and Plasma draws with it.',
+      preview: 'Use the switch, the slider and the effect list on the Home Assistant node to play the part of Home Assistant. The {output} turns off, dims and changes colour with them.',
+    }),
+  },
 }

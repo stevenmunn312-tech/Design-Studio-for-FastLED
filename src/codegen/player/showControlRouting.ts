@@ -11,6 +11,7 @@ import { controlReferenceCpp, type ControlReference } from '../controlGraph'
 import { floatLit } from '../cppLiterals'
 import { patternSetSources } from '../../state/patterns/patternSets'
 import { playerParticleControlInputs, playerParticleLiveInputs } from './playerParticlesConfig'
+import type { HomeAssistantShow } from '../../state/peripherals/homeAssistant'
 export { controlBundleVariable, showControlOutputIds, showControlTargets } from '../displays/templateControlRouting'
 
 /**
@@ -63,6 +64,8 @@ export const SHOW_SOURCE_EXPRESSIONS = selectionSourceExpressions({
  */
 export function showControlRouting(
   nodes: StudioNode[], edges: StudioEdge[], documents?: DisplayDocumentRegistry, engineId?: string, groups: GroupRegistry = {},
+  /** The show as a Home Assistant light that drives it needs it: its patterns' names and how far the light goes. */
+  light: Omit<HomeAssistantShow, 'engineId'> | null = null,
 ) {
   const targets = showControlTargets(nodes, edges, engineId)
   const speedNode = nodes.find((node) => node.data.nodeType === 'MasterSpeed')
@@ -109,6 +112,7 @@ export function showControlRouting(
     ],
     sourceExpressions: SHOW_SOURCE_EXPRESSIONS,
     ledStatus: { drivenIds: targets.outputIds, latch: true },
+    show: targets.engineId && light ? { engineId: targets.engineId, ...light } : null,
   }, groups)
   // Sampled before the control graph runs, as the player samples its decoder
   // beat. Threshold is read from the node: a wire into it has nothing to

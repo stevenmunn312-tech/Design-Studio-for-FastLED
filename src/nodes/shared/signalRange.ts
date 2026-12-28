@@ -57,6 +57,7 @@ export const NORMALIZED_OUTPUTS: Readonly<Record<string, readonly string[]>> = {
   PotInput: ['value'],
   LightInput: ['level'],
   EspNowInput: ['value'],
+  HomeAssistantInput: ['brightness'],
 }
 
 /** Whether this output is 0–1 by contract. */

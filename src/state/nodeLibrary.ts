@@ -649,7 +649,7 @@ const SCALAR_EXPRESSION_BLOCKED_TYPES = new Set([
   'MatrixOutput', 'MicInput', 'LineInput', 'TouchButtonInput', 'PotInput', 'EncoderInput',
   'MotionInput', 'LightInput', 'EnvironmentInput', 'TemperatureInput', 'DistanceInput', 'JoystickInput', 'KeypadInput', 'TouchPadInput', 'MotionVectorInput', 'IRRemoteInput', 'PresenceInput',
   'DigitalSensorInput', 'AnalogSensorInput',
-  'DMXInput', 'DMXChannel', 'RTCInput', 'WebRemoteInput', 'EspNowInput',
+  'DMXInput', 'DMXChannel', 'RTCInput', 'WebRemoteInput', 'EspNowInput', 'HomeAssistantInput',
   'MidiInput', 'SDCard', 'EthernetModule', 'RtcModule', 'DmxTransceiver', 'MidiInterface', 'GpioExpander', 'AdcExpander', 'I2cMultiplexer',
   'PowerSupply', 'PowerConverter', 'PdTriggerSource', 'BatteryPack', 'BatteryModule', 'Contactor',
 ])

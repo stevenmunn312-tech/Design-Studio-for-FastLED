@@ -315,6 +315,18 @@ the [bench backlog](../plans/bench-backlog.md).
   copied sender for the ESP32-S3 ([record](../reports/compile/release-1-2-0.md)). The row
   sends from a separate board, checks the value and Connected through a sender reset,
   and repeats it with the receiver on Wi-Fi.
+- **Home Assistant:** an ESP32 as one light in Home Assistant over MQTT, found by
+  MQTT discovery: power, brightness and an effect list, which the node names or
+  takes from the Pattern Slideshow or Music Player its Controls drive
+  ([design](../design/networking.md#home-assistant)). With a show, choosing an
+  effect plays that pattern and the light reports the pattern playing; a show in
+  Sequence order only reports. ESP32 only, one node a board.
+  The link to the broker is plain MQTT with no TLS, the sketch holds the broker
+  login as plain text, and anyone who can publish to the broker can control the
+  light. No colour control, and no state kept through a restart. A normal sketch
+  compiles for the ESP32, and a slideshow and an SD player that take their pattern
+  from the light for the ESP32-S3, each on both engines
+  ([record](../reports/compile/sensors-and-inputs.md#home-assistant-compile-checks)).
 - **Board links over ESP-NOW** (D-13): numbers, switches, presses, colours, text,
   times and panel fields sent between boards over authenticated ESP-NOW
   broadcast ([design](../design/multi-board.md#board-links)). ESP32 with a radio (classic,

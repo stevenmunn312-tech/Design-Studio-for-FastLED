@@ -86,6 +86,13 @@ export interface PatternSelectionInput {
   encoderCountsPerStep?: number
   /** The run of positions a step stays inside; absent is the whole list. */
   range?: { start: number; count: number }
+  /**
+   * A user's choice of one pattern by position (an effect chosen in Home
+   * Assistant). It moves the cursor as a step does. A position outside
+   * `range`, or past the end of the list, is not a pattern this show can go
+   * to now and is ignored.
+   */
+  choice?: number | null
   /** The show's own advance, by index. Ignored while it matches. */
   setActive?: number | null
 }
@@ -201,7 +208,8 @@ export function encoderSteps(
  * Reconcile first, because every rule below it needs a cursor that points at
  * something real. Then the show's advance, then the user's steps — so a press
  * and an auto-advance landing on the same frame resolve in the user's favour
- * rather than by whichever ran first.
+ * rather than by whichever ran first. A choice comes last: it names one
+ * pattern outright, so it is the more exact of two things asked at once.
  */
 export function updatePatternSelection(
   state: PatternSelectionState,
@@ -232,6 +240,16 @@ export function updatePatternSelection(
     const next = start + (((state.active.index - start + steps) % n) + n) % n
     if (next !== state.active.index || ids[next] !== state.active.id) {
       pointAt(state.active, ids, next)
+      activeChanged = 'step'
+    }
+  }
+
+  if (input.choice != null && Number.isFinite(input.choice)) {
+    const index = Math.round(input.choice)
+    const start = input.range?.start ?? 0
+    const end = Math.min(ids.length, start + (input.range?.count ?? ids.length))
+    if (index >= start && index < end && (index !== state.active.index || ids[index] !== state.active.id)) {
+      pointAt(state.active, ids, index)
       activeChanged = 'step'
     }
   }

@@ -13,6 +13,14 @@ share link, migrating it where a shape has changed.
 
 - **Pattern Set Switch** gives a Pattern Slideshow two Pattern Collections and
   swaps between them from a button or switch.
+- **Home Assistant** (experimental) makes an ESP32 a light in Home Assistant over
+  MQTT, found by MQTT discovery: power, brightness and an effect list you name,
+  each wired wherever the design needs it. Wire its Controls into a Pattern
+  Slideshow or a Music Player and the effects are that show's patterns: choose
+  one in Home Assistant to play it, and Home Assistant shows the pattern playing
+  as the show moves on. The broker's address and login are kept on this computer
+  with the Wi-Fi, never in the project or a share link. The link to the broker is
+  unencrypted, and the light has no colour control.
 
 ### Changed
 
@@ -52,6 +60,8 @@ share link, migrating it where a shape has changed.
 - Editing a show no longer reloads its song and sends playback back to the start.
 - A Music Player Sequence keeps stepping after the next track starts or the
   track is seeked backwards.
+- On the SD player, Next and Previous Pattern wired through Player Controls now
+  step a show in Sequence order. They did nothing there.
 - Song titles tagged in big-endian UTF-16 read correctly.
 - A project file with a damaged music library entry opens instead of stopping
   half-way.

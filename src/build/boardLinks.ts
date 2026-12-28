@@ -8,6 +8,7 @@ import type { DisplaySignalKind } from '../state/displays/displaySignal'
 import {
   normalizeWebRemoteControls, parseWebRemotePortId, webRemoteControlKind, webRemoteStartState,
 } from '../state/peripherals/webRemote'
+import { HOME_ASSISTANT_NODE_TYPE, homeAssistantOutputs, homeAssistantSettings } from '../state/peripherals/homeAssistant'
 
 /**
  * Board links — the vocabulary the partition walk and the generators share.
@@ -47,9 +48,10 @@ export function isBoardLinkNodeType(nodeType: string): boolean {
 /**
  * Network endpoints: a radio or socket on one physical board. Each carries a
  * `boardId` like a bench part (absent means the primary) so that only one
- * board serves the Web Remote page or listens for Art-Net.
+ * board serves the Web Remote page, listens for Art-Net or is the light Home
+ * Assistant sees.
  */
-const NETWORK_ENDPOINT_NODE_TYPES = new Set(['WebRemoteInput', 'DMXInput', 'DdpInput', 'StreamOutput'])
+const NETWORK_ENDPOINT_NODE_TYPES = new Set(['WebRemoteInput', 'DMXInput', 'DdpInput', 'StreamOutput', HOME_ASSISTANT_NODE_TYPE])
 
 export function isNetworkEndpointNodeType(nodeType: string): boolean {
   return NETWORK_ENDPOINT_NODE_TYPES.has(nodeType)
@@ -138,6 +140,8 @@ export function boardLinkSlotHolds(source: StudioNode | undefined, handle: strin
   }
   if (type === 'EncoderInput') return handle === 'position' || handle === 'level'
   if (type === 'TouchInput') return parseDisplayWidgetPortId(handle) !== null && !isMomentaryBoolSource(source!, handle, [])
+  // A Home Assistant light is not held: its board tells Home Assistant the
+  // start values when it restarts, so a receiver that follows it stays in step.
   return false
 }
 
@@ -225,6 +229,9 @@ export function boardLinkStartValue(node: StudioNode, handle: string, dataType: 
       if (dataType === 'string') return typeof start === 'string' ? start : ''
       if (typeof start === 'number' && Number.isFinite(start)) return start
     }
+  }
+  if (type === HOME_ASSISTANT_NODE_TYPE && (handle === 'on' || handle === 'brightness' || handle === 'effect')) {
+    return homeAssistantOutputs(homeAssistantSettings(node.data.properties ?? {}))[handle]
   }
   return dataType === 'bool' ? false : dataType === 'string' ? '' : 0
 }

@@ -74,6 +74,7 @@ import { keypadLegends } from '../../src/state/peripherals/keypad'
 import { touchPadElectrodeCount } from '../../src/state/peripherals/touchPad'
 import { MOTION_VECTOR_AXES, motionVectorPreviewDefault, motionVectorPreviewReading } from '../../src/state/peripherals/motionVector'
 import { distancePreviewDefault, distancePreviewReading } from '../../src/state/peripherals/distanceSensor'
+import { HOME_ASSISTANT_LEVEL_MAX, homeAssistantSettings } from '../../src/state/peripherals/homeAssistant'
 import { tidyLayout } from '../../src/utils/tidyLayout'
 import { isHardwareOnlyNodeType } from '../../src/build/hardware'
 import { nodeReferenceSlug as kebab } from '../../src/utils/nodeReferenceAssets'
@@ -166,6 +167,7 @@ const NOTE_LINE_H = 15.6    // .previewNote 12px × 1.3 (+8px margin-top)
 const WIDGET_MARGIN = 4     // HardwareInputBody rows' margin-top
 const BUTTON_WIDGET_H = 28
 const POT_WIDGET_H = 14
+const SELECT_WIDGET_H = 20  // .select in HardwareInputBody (12px caption + padding + borders)
 const ENCODER_WIDGET_H = 28
 const KEY_H = 24            // .keypadKey (4px padding + 12px line + borders)
 const KEY_GAP = 3
@@ -205,8 +207,10 @@ const CATEGORY_TINT: Record<string, number> = {
 // Nodes whose body embeds a bespoke UI in the app, drawn on the card as a
 // dashed placeholder of the body's measured height (zoom 1, default state).
 // `top` bodies render above the preview and port rows; the rest sit between
-// the port rows and the property editors, as StudioNode orders them.
-const EMBEDDED_UI: Record<string, { label: string; h: number; top?: boolean }> = {
+// the port rows and the property editors, as StudioNode orders them. A `top`
+// body that StudioNode places below the hardware-input widgets says so with
+// `afterWidgets`.
+const EMBEDDED_UI: Record<string, { label: string; h: number; top?: boolean; afterWidgets?: boolean }> = {
   BeatDetect: { label: 'beat detector · LIVE / PREVIEW', h: 56, top: true },
   FFTAnalyzer: { label: 'spectrum analyser · LOW / MID / HIGH', h: 124, top: true },
   Audio: { label: 'audio source picker', h: 278, top: true },
@@ -214,6 +218,7 @@ const EMBEDDED_UI: Record<string, { label: string; h: number; top?: boolean }> =
   ButtonBank: { label: '+ add button…', h: 28, top: true },
   IRRemoteInput: { label: 'map IR remote buttons', h: 75, top: true },
   WebRemoteInput: { label: 'phone remote · add control… · Wi-Fi', h: 150, top: true },
+  HomeAssistantInput: { label: 'effect names · MQTT broker · Wi-Fi', h: 128, top: true, afterWidgets: true },
   DMXInput: { label: 'Art-Net monitor · HELPER OFFLINE', h: 181, top: true },
   RTCInput: { label: 'preview clock', h: 101, top: true },
   MidiInput: { label: 'MIDI monitor', h: 53, top: true },
@@ -973,10 +978,21 @@ function codeEditorSvg(code: string, placeholder: string, x: number, y: number, 
 }
 
 // ── Hardware-input widgets (HardwareInputBody) ──
-function buttonWidgetSvg(label: string, x: number, y: number, w: number): string {
+/** `pressed` is .buttonPressed: the accent fill a held or switched-on button takes. */
+function buttonWidgetSvg(label: string, x: number, y: number, w: number, pressed = false): string {
   return [
-    `<rect x="${x}" y="${y}" width="${w}" height="${BUTTON_WIDGET_H}" rx="6" fill="none" stroke="${C.border}"/>`,
-    `<text x="${x + w / 2}" y="${y + 18}" text-anchor="middle" font-family=${JSON.stringify(BODY_FONT)} font-size="12" letter-spacing="0.04em" fill="${C.dim}">${esc(label.toUpperCase())}</text>`,
+    `<rect x="${x}" y="${y}" width="${w}" height="${BUTTON_WIDGET_H}" rx="6" fill="${pressed ? C.inputAccent : 'none'}" stroke="${pressed ? C.inputAccent : C.border}"/>`,
+    `<text x="${x + w / 2}" y="${y + 18}" text-anchor="middle" font-family=${JSON.stringify(BODY_FONT)} font-size="12" letter-spacing="0.04em" fill="${pressed ? '#000' : C.dim}">${esc(label.toUpperCase())}</text>`,
+  ].join('\n')
+}
+
+/** .select in HardwareInputBody: a list the preview picks from, closed on its current choice. */
+function selectWidgetSvg(label: string, x: number, y: number, w: number): string {
+  const cy = y + SELECT_WIDGET_H / 2
+  return [
+    `<rect x="${x}" y="${y}" width="${w}" height="${SELECT_WIDGET_H}" rx="4" fill="${C.field}" stroke="${C.border}"/>`,
+    `<text x="${x + 6}" y="${cy + 4}" font-family=${JSON.stringify(BODY_FONT)} font-size="12" fill="${C.text}">${esc(label)}</text>`,
+    `<path d="M${x + w - 14},${cy - 2} l3.5,4 l3.5,-4" fill="none" stroke="${C.text}" stroke-width="1.3"/>`,
   ].join('\n')
 }
 
@@ -1102,6 +1118,20 @@ function hardwareWidgets(def: NodeDefinition, props: Record<string, unknown>): W
     }
     case 'EncoderInput':
       return [{ h: WIDGET_MARGIN + ENCODER_WIDGET_H, render: (x, y) => encoderWidgetSvg('0', x, y + WIDGET_MARGIN) }]
+    case 'HomeAssistantInput': {
+      // The stand-ins for Home Assistant at the node's start values; the effect
+      // list appears only once the node names an effect, as in the app.
+      const settings = homeAssistantSettings(props)
+      const level = settings.startLevel / HOME_ASSISTANT_LEVEL_MAX
+      const widgets: Widget[] = [
+        { h: WIDGET_MARGIN + BUTTON_WIDGET_H, render: (x, y, w) => buttonWidgetSvg(settings.startOn ? 'ON' : 'off', x, y + WIDGET_MARGIN, w, settings.startOn) },
+        pot(level, `${Math.round(level * 100)}%`),
+      ]
+      if (settings.effects.length > 0) {
+        widgets.push({ h: WIDGET_MARGIN + SELECT_WIDGET_H, render: (x, y, w) => selectWidgetSvg(`0: ${settings.effects[0]}`, x, y + WIDGET_MARGIN, w) })
+      }
+      return widgets
+    }
   }
   return []
 }
@@ -1203,12 +1233,13 @@ function nodeInner(def: NodeDefinition, overrides?: Record<string, unknown>, opt
     const samples = scopeSamples(def, props)
     children.push({ h: SCOPE_H, render: (y) => scopeSvg(samples, BODY_PAD, y, contentW) })
   }
-  if (embedded?.top) strip(embedded.label, embedded.h)
+  if (embedded?.top && !embedded.afterWidgets) strip(embedded.label, embedded.h)
   if (HARDWARE_INPUT_WIDGET_TYPES.has(def.type)) {
     for (const widget of hardwareWidgets(def, props)) {
       children.push({ h: widget.h, render: (y) => widget.render(BODY_PAD, y, contentW) })
     }
   }
+  if (embedded?.top && embedded.afterWidgets) strip(embedded.label, embedded.h)
   if (previewKind) {
     const preview = buildPreviewCached(def, outPort!, overrides)
     const h = previewKind === 'frame' ? contentW : PREVIEW_BAR_H

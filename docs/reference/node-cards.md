@@ -174,6 +174,12 @@ Regenerate after adding or changing a node — do not edit the SVGs by hand.
 
 ![ESP-NOW Input example graph](../../public/node-cards/graphs/esp-now-input.svg)
 
+### Home Assistant
+
+![Home Assistant node](../../public/node-cards/home-assistant-input.svg)
+
+![Home Assistant example graph](../../public/node-cards/graphs/home-assistant-input.svg)
+
 ## Audio
 
 ### FFT Analyzer

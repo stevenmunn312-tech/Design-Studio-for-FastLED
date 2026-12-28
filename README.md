@@ -4,7 +4,7 @@
 
 Design Studio for FastLED is a live, node-based creative environment for LED strings, matrices, rings, corkscrew installations, and tiled panels. Connect patterns, palettes, signals, effects, audio analysis, and hardware output; watch the result move instantly; then generate or upload the same design as FastLED C++.
 
-**Version 1.2 · 239 modules · included patterns · Windows, macOS, and Linux packaging · MIT core**
+**Version 1.2 · 240 modules · included patterns · Windows, macOS, and Linux packaging · MIT core**
 
 [Releases](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases) · [Run from source](#run-from-source) · [Help test hardware](#help-test-hardware)
 
@@ -31,7 +31,7 @@ The [changelog](CHANGELOG.md) has the full list. Projects, patterns and share li
 What makes the Studio useful:
 
 - **Immediate visual feedback.** Adjust a speed, palette, blend, field, or particle control and see the result now.
-- **A deep creative toolbox.** Choose from 239 modules spanning patterns, simulations, color, fields, effects, audio, logic, show control, hardware input, and output.
+- **A deep creative toolbox.** Choose from 240 modules spanning patterns, simulations, color, fields, effects, audio, logic, show control, hardware input, and output.
 - **Preview-to-firmware parity.** The graph evaluator and C++ generator are designed together so the hardware result follows what you authored.
 - **Reusable creative building blocks.** Turn any patch into a Group, save it to the Pattern Library, organize it into shelves, and reuse it in future shows.
 - **A real performance workflow.** Stage view, the Control Deck, music transport, spectrum views, transitions, and beat-driven particles turn patches into playable visuals.
@@ -171,9 +171,9 @@ Built-in patterns are immutable examples. Your own patterns remain yours to rena
 ## Feature map
 
 <details>
-<summary><strong>Show all 239 modules by category</strong></summary>
+<summary><strong>Show all 240 modules by category</strong></summary>
 
-- **Inputs:** Audio, Microphone, Line In, Button, Touch Button, Touch Screen, IR Remote, Web Remote, Potentiometer, Encoder, Motion Sensor, Digital Sensor, Analog Sensor, Presence Sensor, Light Sensor, Environment Sensor, Temperature Probe, Distance Sensor, Joystick, Keypad, Touch Pad, Accel & Gyro, Power Monitor, DMX / Art-Net, DDP Input, ESP-NOW Input, Clock, MIDI
+- **Inputs:** Audio, Microphone, Line In, Button, Touch Button, Touch Screen, IR Remote, Web Remote, Home Assistant, Potentiometer, Encoder, Motion Sensor, Digital Sensor, Analog Sensor, Presence Sensor, Light Sensor, Environment Sensor, Temperature Probe, Distance Sensor, Joystick, Keypad, Touch Pad, Accel & Gyro, Power Monitor, DMX / Art-Net, DDP Input, ESP-NOW Input, Clock, MIDI
 - **Audio:** FFT Analyzer, Beat Detect, Percussion Detect, Audio Features, Vibe, Song Structure, Pitch Detect, Audio → Hue, Frequency Band, Stereo Levels, Beat Phase
 - **Signals:** Time, Interval, Random, Noise LFO, Envelope, Wave, Tempo Clock, Timer, Schedule Trigger, DMX Channel
 - **Math & Logic:** Constant, Math, Clamp, Map Range, Step Value, Ease, Function, Expression, Smooth, Sample & Hold, Switch, Not, Logic, Compare, Trigger, Text Value, Format Number, Format Date/Time
@@ -197,6 +197,7 @@ Built-in patterns are immutable examples. Your own patterns remain yours to rena
 - **Show control:** reusable pattern collections with weights and energy tags, 21 transition styles, beat-driven particles, section-aware music shows, lane editing with ramps and locked sections, looping sequences, and performance controls. Weighted picks, sequences and ramped shows remain experimental until a bench row exists; see the [beta matrix](docs/release/beta-support-matrix.md#experimental-until-validated).
 - **Physical layouts:** strings, rings, unwrapped-cylinder corkscrew authoring, serpentine matrices, tiled panels, multiple outputs, and custom XY maps. Only the exact combinations recorded in the support matrix count as supported today.
 - **ESP-NOW Input:** reads a 0–1 number that a sketch of your own broadcasts from another ESP board, with no router, and copies the code that sketch needs. Receive only, without sender checks, and experimental.
+- **Home Assistant:** makes an ESP32 a light in Home Assistant over MQTT, found by MQTT discovery: power, brightness and an effect list you name. Wired into a Pattern Slideshow or Music Player, the effects are the show's patterns, so choosing one in Home Assistant plays it. The broker login stays on your computer, the link is unencrypted, and the node is experimental.
 - **DMX, Art-Net, sACN and DDP:** Art-Net and sACN (E1.31) preview through the local helper plus Art-Net, sACN or DMX512 firmware paths; a DDP Input receives a frame from xLights, LedFx or WLED, and a Frame Stream sends one on by DDP or Adalight. Hardware validation has not yet been recorded, so all modes remain experimental.
 - **Clock and schedules:** build-time, manual, NTP-backed, and battery-backed DS3231 clocks; time windows and scheduled triggers; digital/analog clock patterns. The DS3231 set/read/display path is validated on one classic ESP-32D DevKit v1 combination; other clock paths and boards remain experimental.
 

@@ -16,6 +16,7 @@ import { nativeBeatGateCpp } from '../audio/nativeBeatGateCpp'
 import { floatLit, safeId } from '../cppLiterals'
 import { enginePostChain, routePostChain } from '../enginePostChain'
 import { playerParticleControlInputs, playerParticleLiveInputs } from './playerParticlesConfig'
+import type { HomeAssistantShow } from '../../state/peripherals/homeAssistant'
 
 /**
  * One player, one cursor, one collection.
@@ -56,6 +57,8 @@ const PLAYER_ENGINE_NODE_TYPES = ['PatternMaster', 'PerformanceGenerator']
 /** Only the engine this template runs owns runtime song sources. */
 export function playerControlGraph(
   nodes: StudioNode[], edges: StudioEdge[], documents?: DisplayDocumentRegistry, engineId?: string, groups: GroupRegistry = {},
+  /** The player as a Home Assistant light that drives it needs it: its patterns' names and how far the light goes. */
+  light: Omit<HomeAssistantShow, 'engineId'> | null = null,
 ) {
   const expanded = expandGroups(nodes, edges, groups)
   nodes = expanded.nodes
@@ -117,6 +120,7 @@ export function playerControlGraph(
     // The player applies the output's own fields and refuses direct wires, so
     // status does not latch and does not fold in the player's master brightness.
     ledStatus: { drivenIds: new Set(drivenOutput ? [drivenOutput.id] : []), latch: false },
+    show: master && light ? { engineId: master.id, ...light } : null,
   })
   routing.errors.push(...expanded.errors)
   const post = routePostChain(postChain, nodes, edges, routing.scalarInputs, routing.errors)
@@ -176,8 +180,17 @@ export function playerControlGraph(
 
 export type PlayerControlGraph = ReturnType<typeof playerControlGraph>
 
-/** Apply the shared bundle to the player's one transport, after sampling. */
-export function playerControlApplyCpp(bundle: string | undefined, hasPatternSelection: boolean, selectionStem: string): string[] {
+/**
+ * Apply the shared bundle to the player's one transport, after sampling.
+ *
+ * Pattern steps land one of two ways. Outside Sequence order a step moves the
+ * cursor, and the rotation reads any move it did not make as a step. Sequence
+ * order walks its own step list: with `sequenceSteps`, steps land in
+ * `seqDelta`, where the walker takes them.
+ */
+export function playerControlApplyCpp(
+  bundle: string | undefined, hasPatternSelection: boolean, selectionStem: string, sequenceSteps = false,
+): string[] {
   if (!bundle) return []
   return [
     `  if (${bundle}.playPause) playerPlayPause();`,
@@ -192,6 +205,8 @@ export function playerControlApplyCpp(bundle: string | undefined, hasPatternSele
     `    playerBrightness = constrain((${bundle}.hasBrightness ? ${bundle}.brightness : playerBrightness) + ${bundle}.brightnessDelta, 0.0f, 1.0f);`,
     `    applyPlayerBrightness();`,
     `  }`,
-    ...(hasPatternSelection ? [`  _selUpdate(_sel_${selectionStem}, PATTERN_COUNT, ${bundle}.patternSteps);`] : []),
+    ...(sequenceSteps
+      ? [`  seqDelta += ${bundle}.patternSteps;   // Sequence order walks its own steps`]
+      : hasPatternSelection ? [`  _selUpdate(_sel_${selectionStem}, PATTERN_COUNT, ${bundle}.patternSteps);`] : []),
   ]
 }

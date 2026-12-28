@@ -14,6 +14,28 @@
 import { ENCODER_COUNTS_PER_STEP, ENCODER_RESEAT_COUNTS } from '../../state/patterns/patternSelection'
 
 /**
+ * Loop lines that put the cursor on a pattern chosen outright: a Home
+ * Assistant light's effect. From there it is a step like any other, because
+ * the show reads any move of the cursor it did not make as one: it plays its
+ * transition and restarts the dwell. `chosen` is an int variable holding the
+ * position chosen since the last pass, negative when none was. Behind a
+ * Pattern Set Switch, `range` is the run of positions in play, and a choice
+ * outside it is not taken, as a step never leaves that set. Mirrors the
+ * `choice` rule of `updatePatternSelection`.
+ */
+export function patternChoiceCpp(
+  variable: string, chosen: string, range: { first: string; count: string } | null = null,
+): string[] {
+  const inside = range
+    ? `${chosen} >= ${range.first} && ${chosen} < ${range.first} + ${range.count}`
+    : `${chosen} >= 0 && ${chosen} < PATTERN_COUNT`
+  return [
+    '  // The pattern chosen in Home Assistant plays, as a step to it would.',
+    `  if (${inside}) _selSetActive(${variable}, PATTERN_COUNT, (uint16_t)${chosen});`,
+  ]
+}
+
+/**
  * Forward declaration for the sketch preamble.
  *
  * The Arduino .ino preprocessor hoists a prototype for every function above

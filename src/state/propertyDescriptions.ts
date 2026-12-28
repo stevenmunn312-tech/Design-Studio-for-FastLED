@@ -778,6 +778,12 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     whenLost: 'What Value reads once the sender has gone quiet: the last number it sent, or the fallback.',
     fallback: 'Read before the first packet arrives, and after a loss when set to use the fallback.',
   },
+  HomeAssistantInput: {
+    name: 'The light\'s name in Home Assistant, up to 40 characters.',
+    effects: 'The effect names Home Assistant offers, edited in the body, one a line. Effect reads the position of the chosen name: 0 for the first. With Controls wired into a show, the show\'s patterns are offered in their place.',
+    startOn: 'Whether the light is on when the board starts, before Home Assistant has said anything.',
+    startBrightness: 'Brightness when the board starts, before Home Assistant has set one.',
+  },
   MidiInput: {
     midiSource: 'Web MIDI reads the browser\'s controller in preview only; DIN (UART) reads the MIDI interface on the bench, which the Hardware tab adds, so the sketch follows it too.',
     channel: 'MIDI channel to listen on, 1 to 16; 0 listens to every channel.',

@@ -23,7 +23,7 @@ import { starterShowPatterns } from '../../src/state/patterns/starterShowPattern
 import { STARTER_TEMPLATES, buildBoardAwareStarter } from '../../src/state/patterns/starterTemplates'
 import { wiredPatternCollection, wiredTransitionStyles } from '../../src/state/patterns/patternCollectionWiring'
 import type { ShowFile, SongAnalysis } from '../../src/types/showFile'
-import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
+import { useGraphStore, type StudioEdge, type StudioNode } from '../../src/state/graphStore'
 import { espNowSenderSketch } from '../../src/state/peripherals/espNowInput'
 import { useNetworkCredentialsStore } from '../../src/state/peripherals/networkCredentials'
 import { findBoardPinCompatibility, findDeployBlockingErrors, findExactBoardPinIssues, findPinConflicts } from '../../src/utils/validateGraph'
@@ -100,7 +100,11 @@ function reading(sensor: StudioNode, level: string, gate?: string, extra: Studio
 }
 
 // Network sketches read the Board's own credentials, seeded as a user enters them.
-useNetworkCredentialsStore.getState().setCredentials('board', { ssid: 'studio-bench', password: 'studio-bench-key' })
+// The MQTT broker is the Home Assistant node's; nothing else reads it.
+useNetworkCredentialsStore.getState().setCredentials('board', {
+  ssid: 'studio-bench', password: 'studio-bench-key',
+  mqttHost: 'studio-bench.local', mqttUser: 'studio-bench', mqttPassword: 'studio "bench" \\ key',
+})
 
 const normal: Record<string, Graph> = {}
 
@@ -144,6 +148,15 @@ normal['esp-now-input-wifi'] = (() => {
   out.data.exposedInputs = ['brightness', 'enabled']
   return graph(CLASSIC, [classicBoard(), node('ddp', 'DdpInput'), node('room', 'EspNowInput'), out],
     [['ddp', 'frame', 'out', 'frame'], ['room', 'value', 'out', 'brightness'], ['room', 'connected', 'out', 'enabled']])
+})()
+// Home Assistant as an MQTT light: power, brightness and the effect list all read.
+normal['home-assistant'] = (() => {
+  const out = matrix({ width: 8, height: 8 })
+  out.data.exposedInputs = ['brightness', 'enabled']
+  return graph(CLASSIC, [classicBoard(), node('home', 'HomeAssistantInput', { name: 'Bench "light"', effects: ['Party', 'Ocean', 'Lava', 'Forest'] }),
+    node('bank', 'PaletteBank'), node('plasma', 'Plasma'), out],
+  [['home', 'on', 'out', 'enabled'], ['home', 'brightness', 'out', 'brightness'], ['home', 'effect', 'bank', 'select'],
+    ['bank', 'palette', 'plasma', 'paletteIn'], ['plasma', 'frame', 'out', 'frame']])
 })()
 // Two DIN MIDI nodes read one jack through the shared reader.
 normal['midi-din-pair'] = (() => {
@@ -398,6 +411,21 @@ const espNowShow = (() => {
 checked('esp-now-input-show', espNowShow, groups)
 fixtures['esp-now-input-show'] = { fqbn: espNowShow.fqbn, source: generateShowSketch(espNowShow.nodes, espNowShow.edges, groups) }
 
+// Home Assistant dimming a slideshow through the control graph, and choosing
+// its pattern: the light's Controls make the show's patterns its effects.
+const homeAssistantShow = (() => {
+  const out = matrix()
+  out.data.exposedInputs = ['brightness']
+  return graph(S3, [s3Board(), node('collection', 'PatternCollection', { patternIds: ['plasma', 'noise'] }),
+    node('home', 'HomeAssistantInput'), node('show', 'PatternSlideshow'), out],
+  [['collection', 'patternset', 'show', 'patternset'], ['show', 'frame', 'out', 'frame'], ['home', 'brightness', 'out', 'brightness'],
+    ['home', 'controls', 'show', 'controls']])
+})()
+checked('home-assistant-show', homeAssistantShow, groups)
+fixtures['home-assistant-show'] = { fqbn: S3, source: generateShowSketch(homeAssistantShow.nodes, homeAssistantShow.edges, groups, {
+  patternNames: { show: ['Plasma', 'Noise'] },
+}) }
+
 // Output Gamma in a slideshow and in the SD player.
 const gammaShow = graph(CLASSIC, [classicBoard(), node('collection', 'PatternCollection', { patternIds: ['plasma', 'noise'] }),
   node('show', 'PatternSlideshow'), matrix({ outputGamma: 2.2 })],
@@ -413,6 +441,19 @@ checked('gamma-player', gammaPlayer, groups)
 fixtures['gamma-player'] = { fqbn: S3, source: buildShowPlayer(gammaPlayer.nodes, gammaPlayer.edges, groups, {
   patternSet: ['plasma', 'noise'], bakedAudio: false, genericPlayer: true, preferredTrack: '',
 }) }
+// Home Assistant choosing the SD player's pattern. The player names its own
+// patterns from the project's pattern list, as an upload from the app does.
+const homeAssistantPlayer = graph(S3, [...gammaPlayer.nodes.filter((entry) => entry.id !== 'out'), matrix(), node('home', 'HomeAssistantInput')],
+  [['collection', 'patternset', 'master', 'patternset'], ['master', 'frame', 'out', 'frame'], ['home', 'controls', 'master', 'controls']])
+checked('home-assistant-player', homeAssistantPlayer, groups)
+{
+  const graphsBefore = useGraphStore.getState().graphs
+  useGraphStore.setState({ graphs: { plasma: { id: 'plasma', name: 'Plasma' }, noise: { id: 'noise', name: 'Noise' } } } as never)
+  fixtures['home-assistant-player'] = { fqbn: S3, source: buildShowPlayer(homeAssistantPlayer.nodes, homeAssistantPlayer.edges, groups, {
+    patternSet: ['plasma', 'noise'], bakedAudio: false, genericPlayer: true, preferredTrack: '',
+  }) }
+  useGraphStore.setState({ graphs: graphsBefore })
+}
 // The Music Player's Seed: a fixed seed in place of the boot entropy.
 const seededNodes = gammaPlayer.nodes.map((entry) => (entry.id === 'master'
   ? { ...entry, data: { ...entry.data, properties: { ...entry.data.properties, seed: 7 } } } as StudioNode : entry))
@@ -511,6 +552,16 @@ const required: Record<string, string[]> = {
   'clock-zone-feather-esp32-v2': ['configTzTime(', '#include <WiFi.h>'],
   'player-seed': ['randomSeed(7u);'],
   'audio-features-level': ['float _audioLoudness = 0.0f;'],
+  'home-assistant': ['#include <mqtt_client.h>', 'config.broker.address.hostname = "studio-bench.local";', '"effect/set"'],
+  'home-assistant-show': [
+    '#include <mqtt_client.h>', '_ha_home.begin();', '"brightness/set"', '_haFx_home[] = {"Plasma", "Noise"};',
+    'int _haChosen_home = _ha_home.takeChoice();', '_selSetActive(_sel_show, PATTERN_COUNT, (uint16_t)_haChosen_home);',
+    '_ha_home.show((unsigned)(showPatternIndex));', 'xTaskCreate(tell, "ha_tell"',
+  ],
+  'home-assistant-player': [
+    '#include <mqtt_client.h>', '_haFx_home[] = {"Plasma", "Noise"};', 'int _haChosen_home = _ha_home.takeChoice();',
+    '_selSetActive(_sel_player, PATTERN_COUNT, (uint16_t)_haChosen_home);', '_ha_home.show((unsigned)(patternId));',
+  ],
 }
 for (const [name, symbols] of Object.entries(required)) {
   const missing = symbols.filter((symbol) => !fixtures[name].source.includes(symbol))

@@ -464,6 +464,9 @@ export const PROPERTY_META_OVERRIDES: Record<string, Record<string, PropertyCont
     whenLost: { control: 'select', options: [...ESP_NOW_WHEN_LOST] },
     fallback: { control: 'slider', min: 0, max: 1, step: 0.01 },
   },
+  HomeAssistantInput: {
+    startBrightness: { control: 'slider', min: 0, max: 1, step: 0.01 },
+  },
   RTCInput: {
     timeSource: { control: 'select', options: ['Compile Time', 'Manual', 'NTP', 'DS3231'] },
     timeZone: { control: 'select', options: TIME_ZONE_OPTIONS, labels: TIME_ZONE_LABELS },

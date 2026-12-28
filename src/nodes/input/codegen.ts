@@ -19,6 +19,7 @@ import { rtcModuleDevice } from '../../state/peripherals/rtcModule'
 import { rtcInputLoopCpp } from '../../codegen/peripherals/rtcInputCpp'
 import { webRemoteFirmware } from '../../codegen/peripherals/webRemoteCpp'
 import { espNowInputEmission } from '../../codegen/peripherals/espNowInputCpp'
+import { homeAssistantFirmware } from '../../codegen/peripherals/homeAssistantCpp'
 import { boardNetworkIdentity, networkBoardIn } from '../../state/peripherals/boardNetwork'
 import { dmxListenPort, dmxListenUniverse, dmxTransceiverIn, sacnMulticastGroup } from '../../state/peripherals/dmxTransceiver'
 import { midiChannel, midiInterfaceIn, midiUsesUart } from '../../state/peripherals/midiSource'
@@ -309,6 +310,16 @@ export const INPUT_EMITTERS: NodeEmitters = {
     const firmware = espNowInputEmission(id, p, nodes, wiredPorts(node.id, edges))
     for (const block of [...firmware.includes, ...firmware.helpers]) if (!globalLines.includes(block)) globalLines.push(block)
     for (const block of firmware.setup) if (!setupLines.includes(block)) setupLines.push(block)
+    firmware.loop.forEach(ln)
+  },
+  // The MQTT light. The shared network is emitted once by generateCpp, since
+  // this node is one of its users; with no broker set on this machine there
+  // is no client and the outputs are the node's start values.
+  // Its Controls wire is not in this sketch's graph: it carries the pattern
+  // chosen for a show, and this sketch plays none (generateCpp drops it).
+  HomeAssistantInput({ node, id, p, ln, nodes, edges, globalLines }) {
+    const firmware = homeAssistantFirmware(id, p, nodes, wiredPorts(node.id, edges))
+    for (const block of [firmware.include, firmware.globals]) if (block && !globalLines.includes(block)) globalLines.push(block)
     firmware.loop.forEach(ln)
   },
   // Web MIDI never deploys: the outputs rest at their idle defaults. A DIN

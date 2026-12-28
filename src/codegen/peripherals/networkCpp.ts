@@ -21,6 +21,8 @@ import {
 import { DEFAULT_ETHERNET_PART_ID, wiredNetworkIn, type WiredNetwork } from '../../state/peripherals/ethernetModule'
 import { dmxUsesNetwork } from '../../state/peripherals/dmxTransceiver'
 import { dmxFixtureUsesNetwork } from '../../state/peripherals/dmxFixture'
+import { HOME_ASSISTANT_NODE_TYPE } from '../../state/peripherals/homeAssistant'
+import { mqttBrokerIn, mqttBrokerUsable } from '../../state/peripherals/mqttBroker'
 import { streamUsesNetwork } from '../../nodes/output/frameStream'
 import { partById } from '../../build/parts/partCatalogue'
 import { cppStringLiteral } from '../cppLiterals'
@@ -49,14 +51,16 @@ export interface NetworkSketchEmit {
 
 /**
  * Art-Net or sACN receive or send, DDP, a network Frame Stream, NTP time
- * sync, the Web Remote's page, a Music Player streaming internet radio and a
- * Board whose clock sync is on are the users of the network.
+ * sync, the Web Remote's page, a Home Assistant light, a Music Player
+ * streaming internet radio and a Board whose clock sync is on are the users
+ * of the network.
  */
 export function usesNetwork(node: Pick<StudioNode, 'data'>): boolean {
   const props = node.data.properties as Record<string, unknown>
   return (node.data.nodeType === 'DMXInput' && dmxUsesNetwork(props))
     || dmxFixtureUsesNetwork(node)
     || node.data.nodeType === 'WebRemoteInput'
+    || node.data.nodeType === HOME_ASSISTANT_NODE_TYPE
     || node.data.nodeType === 'DdpInput'
     || (node.data.nodeType === 'PatternMaster' && musicPlayerSource(node) === 'Internet Radio')
     || (node.data.nodeType === 'StreamOutput' && streamUsesNetwork(props))
@@ -71,6 +75,21 @@ export function usesNetwork(node: Pick<StudioNode, 'data'>): boolean {
  */
 export function networkUsedIn(nodes: readonly Pick<StudioNode, 'data'>[]): boolean {
   return nodes.some(usesNetwork)
+}
+
+/**
+ * Whether the sketch that emits `reachable`, out of the whole graph `nodes`,
+ * starts its network. It is `networkUsedIn` less the one user that can have
+ * nothing to reach: a Home Assistant node whose board has no usable broker on
+ * this machine carries no MQTT client (homeAssistantCpp.ts), so by itself it
+ * starts nothing. Validation keeps asking `networkUsedIn`: the node still
+ * means to use the network, and its board still has to be able to.
+ */
+export function networkStartedIn(
+  reachable: readonly Pick<StudioNode, 'data'>[], nodes: readonly Pick<StudioNode, 'id' | 'data'>[],
+): boolean {
+  const client = mqttBrokerUsable(mqttBrokerIn(nodes))
+  return reachable.some((node) => usesNetwork(node) && (client || node.data.nodeType !== HOME_ASSISTANT_NODE_TYPE))
 }
 
 export function ipAddressExpr(value: [number, number, number, number] | null): string {

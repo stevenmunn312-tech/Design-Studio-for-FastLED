@@ -97,7 +97,8 @@ import {
 import {
   TFT_TOUCH_CPP_HELPERS, tftTouchGlobalCpp, tftTouchServiceCpp, tftTouchSetupCpp, type TftTouchEmit,
 } from './displays/tftTouchCpp'
-import { PATTERN_SELECTION_CPP, PATTERN_SELECTION_CPP_FORWARD } from './player/patternSelectionCpp'
+import { PATTERN_SELECTION_CPP, PATTERN_SELECTION_CPP_FORWARD, patternChoiceCpp } from './player/patternSelectionCpp'
+import { homeAssistantShowLink } from '../state/peripherals/homeAssistant'
 import { patternNameStringCpp, patternNameTableCpp, patternThumbnailTableCpp, THUMBNAIL_DRAW_CPP } from './displays/patternThumbnailCpp'
 import {
   bindsAnyField, DISPLAY_NAME_SOURCE_FIELDS, DISPLAY_SELECTION_SOURCE_FIELDS,
@@ -800,6 +801,8 @@ function showSelectionPlan(
   displays: ResolvedShowDisplays,
   patternCommands: string | null,
   boundFields: ReadonlySet<string> = new Set(),
+  /** A pattern chosen outright lands on the cursor: a Home Assistant light's effect. */
+  chosen = false,
 ): ShowSelectionPlan {
   // Naming a pattern and picturing one are different needs: a Show Status
   // panel names without picturing, so the name table follows this rather than
@@ -811,7 +814,7 @@ function showSelectionPlan(
   return {
     // A bound widget is one more reader of the cursor, counted here beside the
     // fixed layouts rather than left to reference a variable no line declares.
-    used: names || patternCommands !== null
+    used: names || patternCommands !== null || chosen
       || bindsAnyField(boundFields, DISPLAY_SELECTION_SOURCE_FIELDS),
     variable: `_sel_${SHOW_SELECTION_STEM}`,
     stem: SHOW_SELECTION_STEM,
@@ -833,6 +836,8 @@ function showSelectionCpp(
   plan: ShowSelectionPlan, patternCount: number, names: readonly string[], holdSteps = false,
   /** The run of positions a step stays inside, as C++; absent is the whole collection. */
   range: typeof SET_RANGE_CPP | null = null,
+  /** The loop variable holding a position chosen outright since the last pass (a Home Assistant light's effect), when a light chooses. */
+  chosen: string | null = null,
 ): {
   forwards: string[]
   helpers: string[]
@@ -856,14 +861,18 @@ function showSelectionCpp(
     ],
     setup: [`  _selBegin(${plan.variable});`],
     // A step moves the running pattern. A sequence takes its steps itself,
-    // walking the step list rather than the collection.
-    apply: !bundle || holdSteps ? [] : range
-      ? [
-        `  ${plan.variable}.active -= ${range.first};   // Previous and Next stay inside the set in play`,
-        `  _selUpdate(${plan.variable}, ${range.count}, ${bundle}.patternSteps);`,
-        `  ${plan.variable}.active += ${range.first};`,
-      ]
-      : [`  _selUpdate(${plan.variable}, PATTERN_COUNT, ${bundle}.patternSteps);`],
+    // walking the step list rather than the collection. A pattern chosen
+    // outright lands after the steps, so it has the last word of its pass.
+    apply: [
+      ...(!bundle || holdSteps ? [] : range
+        ? [
+          `  ${plan.variable}.active -= ${range.first};   // Previous and Next stay inside the set in play`,
+          `  _selUpdate(${plan.variable}, ${range.count}, ${bundle}.patternSteps);`,
+          `  ${plan.variable}.active += ${range.first};`,
+        ]
+        : [`  _selUpdate(${plan.variable}, PATTERN_COUNT, ${bundle}.patternSteps);`]),
+      ...(chosen ? patternChoiceCpp(plan.variable, chosen, range) : []),
+    ],
     // The show's own advance goes through the selection, exactly as the SD
     // player's does, so a panel and the pixels never disagree about which
     // pattern is running.
@@ -1225,7 +1234,17 @@ export function generateShowSketch(
   const advances = rotates && (!sets || Math.max(...sets.count) > 1)
   // Root displays and their control chains live outside collected patterns.
   // Resolve them against the controller template rather than the pattern walk.
-  const controls = showControlRouting(nodes, edges, opts.displayDocuments, info.masterId, groups)
+  // Keyed by the engine, and a controller sketch runs exactly one show, so
+  // the sole entry is this show's collection whatever node id it came under.
+  const patternNames = Object.values(opts.patternNames ?? {})[0] ?? []
+  const controls = showControlRouting(nodes, edges, opts.displayDocuments, info.masterId, groups, {
+    patternNames,
+    // How far a Home Assistant light that drives this show goes with it. A
+    // show that does not rotate never leaves its first pattern. Sets of one
+    // pattern each change only with the switch, so the light has that to
+    // report and no second pattern to choose.
+    link: !rotates ? 'list' : advances ? homeAssistantShowLink(slotCount, info.order === 'Sequence') : 'follow',
+  })
   if (controls.errors.length > 0) throw new Error(controls.errors.join('\n'))
   // A wired Transition can open a fade the property set to a cut.
   const transitions = sequenceActive
@@ -1307,14 +1326,13 @@ export function generateShowSketch(
     controls.patternCommands,
     // A pattern field sent over a board link reads the cursor as a bound widget does.
     new Set([...boundDisplaySourceFields(controls.custom), ...(controls.link?.fields ?? [])]),
+    !!controls.showLight?.chosen,
   )
   const selectionCpp = showSelectionCpp(
-    selection, slotCount,
-    // Keyed by the engine, and a controller sketch runs exactly one show, so
-    // the sole entry is this show's collection whatever node id it came under.
-    Object.values(opts.patternNames ?? {})[0] ?? [],
+    selection, slotCount, patternNames,
     info.order === 'Sequence',
     sets ? SET_RANGE_CPP : null,
+    controls.showLight?.chosen ?? null,
   )
   const telemetryAsked = nodes.some((entry) => entry.data.nodeType === 'Board'
     && entry.data.properties?.reportTelemetry === true)
@@ -1324,6 +1342,9 @@ export function generateShowSketch(
     nodes, resolvedDisplays, { ...opts, canvas: { width, height } }, controls, selection, emitTelemetry,
   )
   const customDisplays = customDisplayShowCpp(controls.custom, opts.customDisplayAssets, emitTelemetry)
+  // The running pattern is published for the panels, the cursor and a Home
+  // Assistant light that reports it.
+  const publishesPattern = displays.helpers.length > 0 || selection.used || controls.showLight !== null
   const outputRuntimeExpressions = (outputId: string) => {
     const id = safeId(outputId)
     // An unwired port means the field beside it, exactly as it does in the
@@ -1513,7 +1534,7 @@ export function generateShowSketch(
     L.push(PLAYER_CONTROLS_CPP)
   }
   for (const id of controls.outputs.keys()) L.push(ledOutputLatchGlobalCpp(safeId(id)))
-  if (displays.helpers.length > 0 || selection.used) {
+  if (publishesPattern) {
     // The running pattern, published for the panels and for the cursor. A
     // file-scope global rather than the loop's own `cur` because a
     // single-pattern show has no `cur` at all, and because a display helper
@@ -1875,7 +1896,7 @@ export function generateShowSketch(
       L.push('  }')
       L.push(`  ${renderCall('cur', 0, true)};`)
     }
-    if (displays.helpers.length > 0 || selection.used) L.push(`  ${SHOW_PATTERN_INDEX} = cur;`)
+    if (publishesPattern) L.push(`  ${SHOW_PATTERN_INDEX} = cur;`)
     L.push('')
   } else if (!rotates) {
     L.push(...syncService(null))
@@ -1897,7 +1918,7 @@ export function generateShowSketch(
     if (advances) L.push(`  if (${locked(`${setCanAdvance}now - phaseStart >= ${holdDue}${beatDue}`)}) { cur = ${weightedNext}; phaseStart = now;${paceNext} }`)
     L.push(`  ${renderCall('cur', 0, true)};`)
     if (fadeBySlot) L.push(`  const float showListens = ${slotListens('cur')};`)
-    if (displays.helpers.length > 0 || selection.used) L.push(`  ${SHOW_PATTERN_INDEX} = cur;`)
+    if (publishesPattern) L.push(`  ${SHOW_PATTERN_INDEX} = cur;`)
   } else {
     L.push(...syncService({
       cur: 'cur', nxt: 'nxt', transType: pooled ? 'transType' : String(info.transitionIds[0]),
@@ -1925,7 +1946,7 @@ export function generateShowSketch(
     L.push(`    if (p >= 1.0f) { ${entryOn ? 'commitEntrySlot(); ' : ''}cur = nxt; transitioning = false; phaseStart = now;${paceNext} }`)
     L.push('  }')
     L.push('')
-    if (displays.helpers.length > 0 || selection.used) {
+    if (publishesPattern) {
       // A transition names the pattern it is heading to. A step lands on that
       // name at once, and the cursor's step logic above reads any other value
       // as a fresh step.
@@ -2013,6 +2034,8 @@ export function generateShowSketch(
   // panels catch up in the slack. Each of these is already change-gated, so a
   // steady display costs a comparison per loop.
   L.push(...selectionCpp.publish)
+  // A Home Assistant light that follows the show is told its pattern, as a panel is.
+  if (controls.showLight) L.push(...controls.showLight.shown(SHOW_PATTERN_INDEX))
   for (const line of displays.loop) L.push(line)
   L.push(...customDisplays.loop)
   if (emitTelemetry) L.push(TELEMETRY_REPORT_CPP)

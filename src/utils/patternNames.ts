@@ -11,10 +11,24 @@
 
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { DISPLAY_SOURCE_NODE_TYPES } from '../state/displays/displaySignal'
-import { playerPatternIds } from './browserThumbnails'
+import { enginePatternIds } from '../state/patterns/patternSets'
 
 /** Pattern names in collection order, per rotating-engine node id. */
 export type PatternNames = Record<string, string[]>
+
+/**
+ * One engine's patterns, named, a name a slot. A pattern with no name is
+ * called by its id. A Home Assistant light's effect list reads this as well,
+ * on the canvas and in the sketch, so both list the same names.
+ */
+export function enginePatternNames(
+  nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[],
+  graphNames: Record<string, { name?: string }>,
+  engineId: string,
+): string[] {
+  return enginePatternIds(nodes, edges, engineId).map((id) => graphNames[id]?.name ?? id)
+}
 
 /**
  * Every Music Player and Pattern Slideshow's collection, named.
@@ -34,7 +48,7 @@ export function collectionPatternNames(
     const kind = DISPLAY_SOURCE_NODE_TYPES[node.data.nodeType]
     if (kind !== 'player' && kind !== 'slideshow') continue
     if (sourceIds && !sourceIds.has(node.id)) continue
-    out[node.id] = playerPatternIds(node, nodes, edges).map((id) => graphNames[id]?.name ?? id)
+    out[node.id] = enginePatternNames(nodes, edges, graphNames, node.id)
   }
   return out
 }

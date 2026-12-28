@@ -77,6 +77,14 @@ a device with no app. There is one cursor: the pattern the LEDs show or head to.
   the dwell.
 - **Ordering.** An auto-advance and a press on the same frame resolve in the user's
   favour.
+- **Choosing one outright.** A Home Assistant light's effect list names a pattern
+  rather than a direction. The choice is a step to that pattern and nothing more: it
+  moves the same cursor, so the transition, the cut, the restarted dwell and the show
+  carrying on from there all follow from the rules above. Choosing the pattern the
+  LEDs already head to changes nothing. A choice lands after any step of the same
+  pass. A show in Sequence order plays its own steps and takes none; behind a Pattern
+  Set Switch a choice outside the set in play is ignored
+  ([networking](networking.md#effects-from-a-show)).
 - **The collection changing underneath.** The cursor carries an id and an index. The
   id survives a reorder (dragging a pattern does not change what is on the LEDs);
   the index survives a deletion (the running pattern's slot goes to its successor).

@@ -502,3 +502,77 @@ The INA219's `Overcurrent` output and amps limit compiled for
 `esp32:esp32:esp32` under arduino-cli: 417,791 bytes flash and 29,060 bytes
 RAM. This result was first recorded only in the root todo; it moved here on
 7 October 2026. The fixture name and source hash were not recorded.
+
+## Home Assistant compile checks
+
+The Home Assistant node's MQTT client is ESP-IDF's `mqtt_client.h`, which the
+ESP32 core ships, so these sketches install no library. The three fixtures come
+from `scripts/compile-fixtures/v1-variants.ts`, which seeds a broker for the
+fixture's Board in the machine-local network settings: a host name, a user name
+and a password that holds quotes and a backslash.
+
+- `home-assistant` is a normal sketch (`generateCpp`) for a classic ESP32 that
+  reads On, Brightness and Effect, so the discovery document offers brightness
+  and a four-name effect list.
+- `home-assistant-show` is a Pattern Slideshow (`generateShowSketch`) for an
+  ESP32-S3 that reads Brightness through the control graph and has the light's
+  Controls wired into the show. The show's two patterns are the effects, the
+  show plays the one chosen and the light reports the one playing.
+- `home-assistant-player` is the SD player (`buildShowPlayer`) for an ESP32-S3
+  with the light's Controls wired into its Music Player, to the same end.
+
+Generation refuses the set unless the first sketch holds the include, the
+seeded broker's host name and the `effect/set` command. The second must hold
+the include, the client's start in `loop()`, the `brightness/set` command, the
+two pattern names, the choice taken once a pass and put on the show's cursor,
+the report to the light and the task that publishes it. The third must hold
+the same link on the player's cursor.
+
+**Reproduce:** `npm run gen:compile-fixtures -- v1-variants`, then
+`python scripts/compile-fixtures/compile-matrix.py --only v1-variants/home-assistant --every --engine all --no-generate`.
+
+### Results, 28 December 2026
+
+All three sketches passed on both engines in one `compile-matrix.py` run of six
+legs: arduino-cli 1.5.1 with ESP32 core 3.3.12, and fbuild 2.5.61 with
+platform-espressif32 55.03.312-1 (esp32-arduino 3.3.12, ESP-IDF 5.5.5). FastLED
+3.10.10 and the `huge_app` partition on both.
+
+| Leg | Engine | Result | Flash | RAM | Source |
+| --- | --- | --- | --- | --- | --- |
+| `v1-variants/home-assistant@esp32` | arduino-cli | pass | 1,035,151 / 3,145,728 (32%) | 49,640 / 327,680 (15%) | `f2cc099394c6` |
+| `v1-variants/home-assistant@esp32` | fbuild | pass | 1,046,999 / 3,145,728 (33%) | 49,797 / 327,680 (15%) | `f2cc099394c6` |
+| `v1-variants/home-assistant-show@esp32s3` | arduino-cli | pass | 1,007,523 / 3,145,728 (32%) | 51,628 / 327,680 (15%) | `18d158c51670` |
+| `v1-variants/home-assistant-show@esp32s3` | fbuild | pass | 1,027,410 / 3,145,728 (33%) | 51,589 / 327,680 (16%) | `18d158c51670` |
+| `v1-variants/home-assistant-player@esp32s3` | arduino-cli | pass | 1,417,627 / 3,145,728 (45%) | 59,644 / 327,680 (18%) | `1fe513ca621c` |
+| `v1-variants/home-assistant-player@esp32s3` | fbuild | pass | 1,415,578 / 3,145,728 (45%) | 59,423 / 327,680 (18%) | `1fe513ca621c` |
+
+Against the build of `home-assistant-show` from earlier the same day, which read
+Brightness only (`a63a731cb9ae`), the link with the show adds 732 bytes of flash
+and 32 bytes of RAM on arduino-cli, and 676 and 20 on fbuild. The 4,096-byte
+stack of the task that reports the pattern is taken from the heap when the
+client starts, so it is not in the RAM column.
+
+### ESP32 core 2.0.17 syntax check, 28 December 2026
+
+The client fills `esp_mqtt_client_config_t` in one of two layouts, chosen by
+`ESP_ARDUINO_VERSION_MAJOR`: nested for ESP-IDF 5 (core 3) and flat for
+ESP-IDF 4.4 (core 2). The builds above compile the nested one. For the flat
+one, the client emitted into each of the three sketches, from its effect names
+to its instance, was parsed with core 2.0.17's own `xtensa-esp32-elf-g++` 8.4.0
+and include list under `-fsyntax-only -Wall -Wextra`: no diagnostics. That
+includes the task that reports a show's pattern and the choice a show takes.
+The same unit with the nested layout forced fails with "no member named
+'broker'", which shows the flat branch was the one read. This is a parse of one
+unit, not a link of a whole sketch on core 2.
+
+### What it does not cover
+
+- **A broker.** Nothing here connected to one. The host tests
+  `src/codegen/peripherals/__tests__/homeAssistantCpp.test.ts` and
+  `homeAssistantShow.test.ts` beside it compile the emitted client against a
+  stand-in `mqtt_client.h` and check every publish and every command it accepts
+  or refuses, for each link a light can have with a show.
+- **Sequence order.** Both show fixtures play in an order that takes a choice.
+  A light that only follows a Sequence, and Player Controls' pattern steps in an
+  SD player Sequence, are held by the host tests and were not built for a board.

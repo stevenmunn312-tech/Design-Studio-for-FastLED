@@ -14,7 +14,8 @@ import {
   segmentDisplayHelpersCpp, segmentDisplayHelperProfile,
   segmentDisplayGlobalCpp,
 } from './displays/segmentDisplayCpp'
-import { networkSketchCpp, networkUsedIn } from './peripherals/networkCpp'
+import { networkSketchCpp, networkStartedIn } from './peripherals/networkCpp'
+import { withoutHomeAssistantControls } from '../state/peripherals/homeAssistant'
 import { powerLimitSetupCpp } from './output/powerLimitCpp'
 import { environmentTransport } from '../state/peripherals/environmentSensor'
 import { segmentControllerFor, segmentControllerIsI2c } from '../state/displays/segmentDisplay'
@@ -285,7 +286,9 @@ export function generateCpp(
   const flat = expandGroups(nodes, edges, groups)
   if (flat.errors.length) throw new Error(flat.errors.join('\n'))
   nodes = flat.nodes
-  edges = flat.edges
+  // This sketch plays no show, so a Home Assistant light's Controls wire,
+  // which carries only the pattern chosen for one, carries nothing here.
+  edges = withoutHomeAssistantControls(nodes, flat.edges)
 
   const incoming = new Map<string, { srcId: string; srcPort: string }>()
   for (const e of edges) {
@@ -580,7 +583,7 @@ export function generateCpp(
   // A reachable network user brings the connection up. Its settings are the
   // Board's and the link is found in the whole graph, not `sorted`: neither
   // the Board nor a cable has ports to sort by.
-  const network = networkUsedIn(sorted) ? networkSketchCpp(nodes) : null
+  const network = networkStartedIn(sorted, nodes) ? networkSketchCpp(nodes) : null
   // A syncing Board is itself a network user, so `network` is never null
   // when `clockSync` is set. A normal sketch has no show state to carry.
   const clockSync = clockSyncRoleIn(nodes)

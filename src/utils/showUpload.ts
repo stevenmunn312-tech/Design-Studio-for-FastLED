@@ -55,6 +55,7 @@ import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
 import { boardNetworkIdentity, networkBoardIn } from '../state/peripherals/boardNetwork'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { webRemoteMdnsName } from '../state/peripherals/webRemote'
+import { homeAssistantShowLink } from '../state/peripherals/homeAssistant'
 import { asSlideshowOrder } from '../state/patterns/patternSlideshow'
 import { asPatternSteps } from '../state/patterns/patternSequence'
 
@@ -184,7 +185,23 @@ export function buildShowPlayer(
   })
   // FastLED's audio processor is sizeable. Link it when a compiled pattern
   // consumes audio or Player Particles needs live beat events.
-  const controlGraph = playerControlGraph(nodes, edges, opts.displayDocuments, selectedEngine?.id, groups)
+  // Names are not baked: they cost no evaluation and no trust decision, so a
+  // panel keeps naming patterns even where the pictures could not be made.
+  const patternNames = collectionPatternNames(
+    nodes, edges, useGraphStore.getState().graphs,
+    build.templateDisplaySourceIds ?? undefined,
+  )
+  const order = asSlideshowOrder(pgProps.order)
+  // The control graph takes the player as a Home Assistant light that drives
+  // it needs it: its patterns as the light's effects, and how far the light
+  // goes with a player that plays this way.
+  const controlGraph = playerControlGraph(
+    nodes, edges, opts.displayDocuments, selectedEngine?.id, groups,
+    selectedEngine && opts.genericPlayer ? {
+      patternNames: patternNames[selectedEngine.id] ?? [],
+      link: homeAssistantShowLink(patternSet.length, order === 'Sequence'),
+    } : null,
+  )
   // A Music Player draws from its own pool. A performance player compiles the
   // styles its shows composite, edits included, and no transition when none
   // changes pattern; with no show yet, those a generated show can reach, which
@@ -195,7 +212,6 @@ export function buildShowPlayer(
   const transitionIds = opts.genericPlayer ? transitionStyleIds(wiredStyles)
     : performanceStyles.length ? transitionStyleIds(performanceStyles) : []
   const hasEnergyTags = profiles.energyTags.some((tags) => tags.length > 0)
-  const order = asSlideshowOrder(pgProps.order)
   const ramps = (opts.shows ?? []).some((show) => show.events.some((event) => Number(event.params.rampMs ?? 0) > 0))
   const decoderTap = patternRenderersUseAudio(renderers)
     || playerParticlesActive(particleFx, controlGraph.particleInputs)
@@ -251,12 +267,7 @@ export function buildShowPlayer(
       nodes, edges, groups, useGraphStore.getState().trusted,
       build.templateDisplaySourceIds ?? undefined,
     ),
-    // Names are not baked: they cost no evaluation and no trust decision, so a
-    // panel keeps naming patterns even where the pictures could not be made.
-    patternNames: collectionPatternNames(
-      nodes, edges, useGraphStore.getState().graphs,
-      build.templateDisplaySourceIds ?? undefined,
-    ),
+    patternNames,
     particleFx,
     stereoVuMeters,
     bootLabel: opts.projectName,

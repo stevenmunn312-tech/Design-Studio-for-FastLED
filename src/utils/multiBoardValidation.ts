@@ -37,12 +37,11 @@ import { fqbnHasWifi } from '../state/peripherals/networkCapability'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
 import { boardNetworkCredentialsKey } from '../state/peripherals/boardNetwork'
-import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
-import { usesNetwork } from '../codegen/peripherals/networkCpp'
 import {
   boardMissingSsidMessage,
   buildGraphDiagnostics,
   findDeployBlockingErrors,
+  underNetworkGate,
   validateGraph,
   type GraphDiagnostic,
   type GraphDiagnosticOptions,
@@ -343,8 +342,7 @@ function saidOfSyncingBoard(run: BoardRun, finding: string | GraphDiagnostic): b
 }
 
 function boardIsSoleNetworkUser(run: BoardRun): boolean {
-  return !run.partition.nodes.some((node) =>
-    node !== run.board && nodeTypeOf(node) !== WEB_REMOTE_NODE_TYPE && usesNetwork(node))
+  return !run.partition.nodes.some((node) => node !== run.board && underNetworkGate(node))
 }
 
 /**

@@ -95,7 +95,7 @@ import { getBoardLinkKey } from '../state/peripherals/boardLinkKey'
 import { PARTICLE_HASH_CPP, transitionHelperCpp, transitionSupportCpp } from './helpers/transitionHelperCpp'
 import { playerParticleBurstCpp, playerParticlesActive, playerParticlesWiredTo, type PlayerParticlesConfig } from './player/playerParticlesConfig'
 export type { PlayerParticlesConfig } from './player/playerParticlesConfig'
-import { PATTERN_SELECTION_CPP, PATTERN_SELECTION_CPP_FORWARD } from './player/patternSelectionCpp'
+import { PATTERN_SELECTION_CPP, PATTERN_SELECTION_CPP_FORWARD, patternChoiceCpp } from './player/patternSelectionCpp'
 import { RESISTIVE_TOUCH_CPP_HELPERS, TFT_TOUCH_CPP_HELPERS, tftTouchGlobalCpp, tftTouchServiceCpp, tftTouchSetupCpp, type TftTouchEmit } from './displays/tftTouchCpp'
 import type { BrowserThumbnails } from '../utils/browserThumbnails'
 import type { PatternNames } from '../utils/patternNames'
@@ -1350,8 +1350,12 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     ? new Set([...boundDisplaySourceFields(graphRouting.custom), ...(link?.fields ?? [])])
     : new Set<string>()
   const boundNames = bindsAnyField(boundFields, DISPLAY_NAME_SOURCE_FIELDS)
-  const hasPatternSelection = browserEmits.length > 0 || hasPatternControls
+  // A Home Assistant light that follows the player: it is told the pattern
+  // the player is on, and a pattern chosen on it lands on the cursor.
+  const showLight = graphRouting?.showLight ?? null
+  const steppedSelection = browserEmits.length > 0 || hasPatternControls
     || bindsAnyField(boundFields, DISPLAY_SELECTION_SOURCE_FIELDS)
+  const hasPatternSelection = steppedSelection || !!showLight?.chosen
   const pickPrelude = pick.needsTable
     ? `${hasPatternSelection ? '' : `#define PATTERN_COUNT ${patternCount}\n`}${pick.prelude}\n`
     : ''
@@ -1654,12 +1658,20 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     ...graphRouting.controls.flatMap(playerControlsServiceCpp),
     // After the control graph, which is where a wired Enabled acquires a value.
     ...(customDisplays?.enable ?? []),
-    ...playerControlApplyCpp(graphRouting.bundle, hasPatternSelection, PLAYER_SELECTION_STEM),
+    // A sequence walks its own steps, as in the preview.
+    ...playerControlApplyCpp(graphRouting.bundle, steppedSelection, PLAYER_SELECTION_STEM,
+      sequenceActive && graphRouting.hasPatternControls),
+    // After the steps, so the pattern chosen has the last word of its pass.
+    ...(showLight?.chosen ? patternChoiceCpp(`_sel_${PLAYER_SELECTION_STEM}`, showLight.chosen) : []),
   ].join('\n') : ''
   const publishDisplaysCpp = graphRouting ? [
     // What this board sends over the link, after the frame has shipped.
     ...(linkFirmware ? [...linkFirmware.stage, ...linkFirmware.transmit] : []),
     displayLoopCpp, ...(customDisplays?.loop ?? []),
+    // The pattern the LEDs are on or heading to, for the light that follows
+    // the player. Read from the player itself, so it holds in Sequence order,
+    // where no cursor is kept.
+    ...(showLight?.shown('patternId') ?? []),
   ].filter(Boolean).join('\n') : ''
 
   /*

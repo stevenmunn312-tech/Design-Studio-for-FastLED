@@ -128,7 +128,7 @@ export function ensureRootBoardNode(nodes: StudioNode[]): StudioNode[] {
  * the active board is a real, non-primary Board: a one-board project keeps
  * its parts `boardId`-free, so its save reads exactly as before.
  *
- * A network endpoint (Web Remote, DMX, DDP, Stream Output) added to the root
+ * A network endpoint (Web Remote, Home Assistant, DMX, DDP, Stream Output) added to the root
  * graph is stamped the same way, since it too runs on one board; one added
  * inside a group is not, because only root nodes are anchored to a board.
  */

@@ -79,12 +79,14 @@ describe('a board\'s network identity', () => {
   })
 
   it('keeps network settings off the network nodes', () => {
-    for (const type of ['DMXInput', 'DdpInput', 'WebRemoteInput', 'RTCInput', 'StreamOutput', 'PatternMaster']) {
+    for (const type of ['DMXInput', 'DdpInput', 'WebRemoteInput', 'HomeAssistantInput', 'RTCInput', 'StreamOutput', 'PatternMaster']) {
       const defaults = libraryDefaults(type)
       for (const key of ['wifiHostname', 'useDhcp', 'staticIp', 'staticGateway', 'staticSubnet', 'staticDns']) {
         expect(defaults, `${type}.${key}`).not.toHaveProperty(key)
       }
     }
+    // Nor the broker it publishes to: that is this machine's, with the Wi-Fi (mqttBroker.ts).
+    expect(Object.keys(libraryDefaults('HomeAssistantInput')).filter((key) => /mqtt|broker|host|port|user|password/i.test(key))).toEqual([])
     expect(libraryDefaults('Board')).toMatchObject({ wifiHostname: '', useDhcp: true, staticSubnet: '255.255.255.0' })
   })
 })

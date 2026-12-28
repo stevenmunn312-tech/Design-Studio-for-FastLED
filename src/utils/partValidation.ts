@@ -55,6 +55,7 @@ import {
 } from '../state/player/radioStations'
 import { WEB_REMOTE_NODE_TYPE, normalizeWebRemoteControls } from '../state/peripherals/webRemote'
 import { espNowInputsIn } from '../state/peripherals/espNowInput'
+import { homeAssistantNodesIn } from '../state/peripherals/homeAssistant'
 import { fqbnHasWifi, fqbnServesWebRemote } from '../state/peripherals/networkCapability'
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE } from '../state/peripherals/midiSource'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
@@ -325,7 +326,7 @@ export function ethernetValidationIssues(nodes: StudioNode[], selectedFqbn: stri
     issues.push({
       id: `${module.id}-ethernet-unused`, severity: 'warning', category: 'board',
       title: 'Nothing uses the Ethernet module',
-      message: 'The Ethernet module carries the board\'s network: Art-Net and sACN, DDP, the Web Remote, NTP clock sync, Frame Stream and internet radio. With none of them in the graph, the sketch does not start it.',
+      message: 'The Ethernet module carries the board\'s network: Art-Net and sACN, DDP, the Web Remote, Home Assistant, NTP clock sync, Frame Stream and internet radio. With none of them in the graph, the sketch does not start it.',
       fix: 'Add a network node, such as DMX / Art-Net in a network mode, DDP Input, Web Remote or a Clock synced by NTP, or remove the Ethernet module.',
       nodeIds: [module.id], nodeLabel: nodeLabel(module),
     })
@@ -1138,6 +1139,14 @@ const COLLECTED_PATTERN_RULES: readonly {
     message: (subject, one) => `${subject} ${one ? 'holds' : 'hold'} an ESP-NOW Input. `
       + 'A show or Music Player draws each collected pattern on its own and never starts its radio, so it would receive nothing on the board.',
     fix: 'Put the ESP-NOW Input on the main canvas, wired to the show or the LED output, or take the pattern out of the collection.',
+  },
+  {
+    id: 'home-assistant',
+    has: (flat) => homeAssistantNodesIn(flat.nodes).length > 0,
+    title: 'Home Assistant cannot be reached from inside a collected pattern',
+    message: (subject, one) => `${subject} ${one ? 'holds' : 'hold'} a Home Assistant node. `
+      + 'A show or Music Player draws each collected pattern on its own and never starts its MQTT client, so the pattern would only ever read the node\'s start values on the board.',
+    fix: 'Put the Home Assistant node on the main canvas, wired to the show or the LED output, or take the pattern out of the collection.',
   },
 ]
 

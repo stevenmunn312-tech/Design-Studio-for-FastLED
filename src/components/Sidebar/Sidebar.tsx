@@ -56,6 +56,7 @@ const INTENT_TAGS: Record<string, string[]> = {
   DMXInput: ['dmx', 'art-net', 'lighting console'],
   DMXChannel: ['dmx', 'decoder', 'channel'],
   DmxFixture: ['dmx', 'stage light', 'par can', 'dimmer', 'fixture'],
+  HomeAssistantInput: ['smart home', 'mqtt', 'home automation', 'hass'],
   RTCInput: ['clock', 'schedule', 'time', 'rtc', 'ntp', 'ds3231', 'date'],
   ScheduleTrigger: ['schedule', 'time', 'trigger'],
   FFTAnalyzer: ['audio', 'reactive'],

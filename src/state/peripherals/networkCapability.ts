@@ -45,3 +45,12 @@ export function fqbnServesWebRemote(fqbn: string): boolean {
 export function fqbnHasEspNow(fqbn: string): boolean {
   return espWithRadio(fqbn)
 }
+
+/**
+ * Whether a board target's core carries the MQTT client the Home Assistant
+ * node uses: ESP-IDF's, so every ESP32 and nothing else. It says nothing of
+ * the link: an ESP32 with no radio still needs a cable (`fqbnHasWifi`).
+ */
+export function fqbnHasMqttClient(fqbn: string): boolean {
+  return fqbn.startsWith('esp32:')
+}

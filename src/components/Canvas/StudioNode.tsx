@@ -46,6 +46,7 @@ import AudioCapabilityBody from './bodies/AudioCapabilityBody'
 import HardwareInputBody from './bodies/HardwareInputBody'
 import ButtonBankBody from './bodies/ButtonBankBody'
 import WebRemoteBody from './bodies/WebRemoteBody'
+import HomeAssistantBody from './bodies/HomeAssistantBody'
 import RunsOnBoardPicker from './bodies/RunsOnBoardPicker'
 import IRRemoteBody from './bodies/IRRemoteBody'
 import PlayerControlsBody from './bodies/PlayerControlsBody'
@@ -1793,6 +1794,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
         {d.nodeType === 'IRRemoteInput' && <IRRemoteBody nodeId={id} />}
         {runsOnBoard && <RunsOnBoardPicker nodeId={id} />}
         {d.nodeType === 'WebRemoteInput' && <WebRemoteBody nodeId={id} />}
+        {d.nodeType === 'HomeAssistantInput' && <HomeAssistantBody nodeId={id} />}
         {d.nodeType === 'ControlMap' && <PlayerControlsBody nodeId={id} />}
         {d.nodeType === 'DMXInput' && <DmxInputBody nodeId={id} />}
         {d.nodeType === 'DmxFixture' && <DmxFixtureBody nodeId={id} />}

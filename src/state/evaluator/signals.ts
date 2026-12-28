@@ -23,6 +23,13 @@ interface PlayerControlsState {
 }
 export const playerControlsState = instanceState('playerControlsState', new Map<string, PlayerControlsState>())
 
+/**
+ * One selection per show engine. The engine owns which pattern is playing; a
+ * panel reads it and decides nothing. Kept here, with the bundle, because a
+ * Home Assistant light reads it too: its effect is the pattern its show is on.
+ */
+export const patternSelectionState = instanceState('patternSelectionState', new Map<string, PatternSelectionState>())
+
 /** Per consuming input: the screen Toggle tap count it last saw. */
 export const toggleTapState = instanceState('toggleTapState', new Map<string, number>())
 

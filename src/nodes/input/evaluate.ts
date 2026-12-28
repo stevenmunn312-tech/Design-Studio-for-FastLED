@@ -31,6 +31,9 @@ import {
 } from '../../state/peripherals/touchPad'
 import { unpluggedPreviewKey } from '../../state/peripherals/sensorPreview'
 import { ESP_NOW_PREVIEW_VALUE, espNowInputSettings } from '../../state/peripherals/espNowInput'
+import {
+  homeAssistantChoiceOf, homeAssistantOutputs, homeAssistantPreviewKey, homeAssistantSettings, homeAssistantShowEngine,
+} from '../../state/peripherals/homeAssistant'
 import { distancePreviewDefault, distancePreviewKey, distancePreviewReading } from '../../state/peripherals/distanceSensor'
 import { useTransportDisplayTouchStore } from '../../state/displays/transportDisplayTouchStore'
 import { useDisplayRuntimeStore } from '../../state/displays/displayRuntimeStore'
@@ -85,7 +88,7 @@ import { normalizeWebRemoteControls, webRemoteControlOutput, webRemotePortId, we
 import { sampleWebRemoteControl } from '../../state/peripherals/webRemoteRuntime'
 import { clamp01 } from '../../state/evaluator/frames'
 import { markStateUsed, stateClock, instanceState } from '../../state/evaluator/memory'
-import { blankPlayerControls } from '../../state/evaluator/signals'
+import { blankPlayerControls, patternSelectionState } from '../../state/evaluator/signals'
 import type { PlayerControls, PortValue, NodeEvaluators } from '../../state/evaluator/types'
 
 // The Audio node's runtime source switch, per instance.
@@ -110,6 +113,8 @@ const transportDisplayTouchState = instanceState('transportDisplayTouchState', n
 const encoderLevelState = instanceState('encoderLevelState', new Map<string, { count: number; position: number; pressed: boolean; start: number }>())
 // A keypad's Digit holds the last number key, as the sketch's `_kpDigit` does.
 const keypadDigitState = instanceState('keypadDigitState', new Map<string, number>())
+/** The count of choices a Home Assistant node last saw: a count that moved is a choice. */
+const homeAssistantChoiceSeen = instanceState('homeAssistantChoiceSeen', new Map<string, number>())
 /** Per Touch node: each bundled widget's last press value or gesture count. */
 const designBundleState = instanceState('designBundleState', new Map<string, Map<string, number | boolean>>())
 
@@ -592,6 +597,32 @@ export const INPUT_EVALUATORS: NodeEvaluators = {
     const { holdsLast, fallback } = espNowInputSettings(props)
     const connected = !button.get(unpluggedPreviewKey(id))
     return { value: connected || holdsLast ? pot.get(id) ?? ESP_NOW_PREVIEW_VALUE : fallback, connected }
+  },
+  // The browser has no MQTT client: the body's switch, slider and effect
+  // list stand in for Home Assistant, each at its start value until used.
+  HomeAssistantInput({ stateKey, nodes, edges }, id, props) {
+    const { pot, button } = useHardwareInputStore.getState()
+    const { on, brightness, effect } = homeAssistantOutputs(homeAssistantSettings(props), {
+      on: button.get(id),
+      brightness: pot.get(homeAssistantPreviewKey(id, 'brightness')),
+      effect: pot.get(homeAssistantPreviewKey(id, 'effect')),
+    })
+    // Wired into a show, the light's effects are that show's patterns. The
+    // one chosen goes out on Controls once, when the count of choices moves;
+    // the first count read is never a choice, since one found as the graph
+    // loads is not something anyone just did. The sketch counts the same way.
+    const show = homeAssistantShowEngine(nodes, edges, id)
+    const controls = blankPlayerControls()
+    const key = markStateUsed(stateKey(id))
+    const packed = pot.get(homeAssistantPreviewKey(id, 'choice'))
+    const choice = packed === undefined ? null : homeAssistantChoiceOf(packed)
+    const seen = homeAssistantChoiceSeen.get(key)
+    if (show && choice && seen !== undefined && choice.count !== seen) controls.patternChoice = choice.position
+    homeAssistantChoiceSeen.set(key, choice?.count ?? 0)
+    // Effect is then the pattern the show is on, as its last pass left it: the
+    // show runs after this node, here and in the sketch.
+    const shown = show ? Math.max(0, patternSelectionState.get(stateKey(show.id))?.active.index ?? 0) : effect
+    return { on, brightness, effect: shown, controls }
   },
   // Live is the helper hearing this universe; it goes false 2 s after the
   // last packet, as the sketch's does.

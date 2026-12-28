@@ -593,6 +593,10 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     timeoutSeconds: 'timeout (s)',
     whenLost: 'when lost',
   },
+  HomeAssistantInput: {
+    startOn: 'start on',
+    startBrightness: 'start brightness',
+  },
   DMXChannel: {
     activeThreshold: 'active >=',
   },

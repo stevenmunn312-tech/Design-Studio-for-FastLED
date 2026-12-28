@@ -340,9 +340,32 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   them. Keep the header block one string: the control graph dedupes includes by element, and a
   per-line block would lose its second `#endif`. Every network user emits identical blocks (the
   Board's identity, never a node's, via `state/peripherals/boardNetwork.ts`), so the dedupe leaves one
-  bootstrap. Whether to bring the link up is `networkUsedIn(reachable nodes)`; what it comes up as is
-  asked of the whole partition. The Web Remote's server (`webRemoteCpp.ts`) has the same shape
+  bootstrap. Whether to bring the link up is `networkStartedIn(reachable nodes, whole graph)`; what it
+  comes up as is asked of the whole partition. Validation asks `networkUsedIn` instead: a Home
+  Assistant node with no broker starts nothing, but its board must still be able to. The Web Remote's
+  server (`webRemoteCpp.ts`) has the same shape
   (`webRemoteControlEmission`; [networking](../../design/networking.md#web-remote)).
+- **The Home Assistant light is ESP-IDF's MQTT client inside one struct** (`homeAssistantCpp.ts`;
+  [networking](../../design/networking.md#home-assistant)). `loop()` starts it once and then only
+  reads and writes a few `volatile` fields; every publish and subscribe runs on another task, so a
+  broker that is away never stalls a frame. Keep it that way: no MQTT call from `loop()`. Answers to
+  commands run on the client's task, from its event handler. The one report no command sets off,
+  the pattern a show is on, is made by a small task of the light's own that `show()` wakes. The
+  settings struct is nested from core 3 (IDF 5) and flat before, so both layouts are emitted behind
+  `#if ESP_ARDUINO_VERSION_MAJOR >= 3`, which `specializeCpp` leaves alone. A command is compared
+  with fixed text and never copied; `homeAssistantCpp.test.ts` and `homeAssistantShow.test.ts` run
+  the emitted struct against a stand-in client (`homeAssistantStandIn.ts`). With no usable broker on
+  this machine the emitter returns start values and no client, include or network.
+- **A show reads the light wired into its Controls directly, never through a control bundle**
+  ([networking](../../design/networking.md#effects-from-a-show)). `templateControlRouting` returns
+  it as `showLight`; the generator hands the position chosen to `patternChoiceCpp` after the
+  bundle's steps and tells the light the show's position through `shown()`. A bundle struct gains
+  no field for the light, even when the wire passes through Player Controls. The struct holds only
+  what its link with the show needs (`HomeAssistantShowLink`: `list`, `follow` or `choose`), and
+  each generator settles the link from what its own show can do: the show sketch and the SD player
+  differ on a Sequence with no steps. `generateCpp` plays no show, so it drops the wire
+  (`withoutHomeAssistantControls`) before anything is emitted for it. `homeAssistantShow.test.ts`
+  holds every one of these sketch shapes to the dead-code rule; add a new shape there.
 - **An NTP Clock's zone reaches C++ as a POSIX TZ string** from `timeZones.ts`, parsed again by
   `rtcTimeZoneCpp` before it is written, never as saved text. `configTzTime` sets the ESP chip's one
   process-wide `TZ`, so per-clock zones hold only on the UNO R4 WiFi, where `_rtcTzOffset` applies each

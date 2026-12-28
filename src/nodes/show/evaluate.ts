@@ -58,6 +58,7 @@ import { transitionT } from './transitionT'
 import {
   blankPlayerControls,
   playerControlsState,
+  patternSelectionState,
   toggleTapPress,
   isPlayerControls,
   isAudioSignal,
@@ -114,9 +115,6 @@ function motionTick(key: string, realTick: number, audio: AudioSignal | null): n
 }
 const patternSlideshowFadeState = instanceState('patternSlideshowFadeState', new Map<string, { level: number; lastT: number }>())
 
-/** One selection per Music Player. The player owns which pattern is playing;
- *  a panel reads it and decides nothing. */
-const patternSelectionState = instanceState('patternSelectionState', new Map<string, PatternSelectionState>())
 interface MusicPlayerRuntimeState {
   ledEnabled: boolean
   brightness: number
@@ -185,6 +183,8 @@ function combinePlayerControls(base: PlayerControls, direct: PlayerControls | nu
   if (direct.volume != null) controls.volume = direct.volume
   if (base.brightness != null) controls.brightness = base.brightness
   if (direct.brightness != null) controls.brightness = direct.brightness
+  // A pattern chosen outright only ever arrives on the bundle: no direct action names one.
+  if (base.patternChoice != null) controls.patternChoice = base.patternChoice
   return controls
 }
 
@@ -1534,6 +1534,8 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
     else if (upstream?.volume != null) controls.volume = clamp01(upstream.volume)
     if (incoming.has(`${id}:brightness`)) controls.brightness = clamp01(Number(input(id, 'brightness', 0)))
     else if (upstream?.brightness != null) controls.brightness = clamp01(upstream.brightness)
+    // A pattern chosen outright has no row here; one chosen upstream passes through as it came.
+    if (upstream?.patternChoice != null) controls.patternChoice = upstream.patternChoice
     playerControlsState.set(key, state)
     return { controls }
   },
@@ -1663,7 +1665,10 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
     }
     const sequencing = o.order === 'Sequence'
     if (sequencing) o.stepDelta = controls.patternSteps
-    updatePatternSelection(selection, { ids, step: sequencing ? 0 : controls.patternSteps })
+    // A sequence plays its own list of steps, so it plays no pattern chosen outright.
+    updatePatternSelection(selection, {
+      ids, step: sequencing ? 0 : controls.patternSteps, choice: sequencing ? null : controls.patternChoice,
+    })
 
     const frame = evalPatternShow(key, ids, render, beat, o, showTime, W, H, selection)
     /*
@@ -1802,7 +1807,8 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
     const sequencing = order === 'Sequence'
     const held = set && patternSetOf(set, selection.active.index)
     updatePatternSelection(selection, {
-      ids, step: sequencing ? 0 : steps,
+      // A pattern chosen outright moves the cursor as a step does, so a sequence takes neither.
+      ids, step: sequencing ? 0 : steps, choice: sequencing ? null : controls.patternChoice,
       ...(set && held !== undefined ? { range: { start: set.start[held], count: set.count[held] } } : {}),
     })
 

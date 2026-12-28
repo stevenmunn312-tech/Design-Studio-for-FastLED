@@ -43,6 +43,7 @@ export const NODE_WIDTH_OVERRIDES: Record<string, number> = {
   PerformanceGenerator: 300,
   IRRemoteInput: 300,
   WebRemoteInput: 300,
+  HomeAssistantInput: 300,
   Comment: 260,
   ColorTrails: 280,
   PatternMaster: 280,
@@ -59,7 +60,7 @@ export const HARDWARE_INPUT_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'TouchButtonInput', 'PotInput', 'EncoderInput',
   'MotionInput', 'LightInput', 'PowerMonitorInput', 'EnvironmentInput', 'TemperatureInput',
   'DistanceInput', 'JoystickInput', 'MotionVectorInput', 'KeypadInput', 'TouchPadInput',
-  'PresenceInput', 'DigitalSensorInput', 'AnalogSensorInput', 'EspNowInput',
+  'PresenceInput', 'DigitalSensorInput', 'AnalogSensorInput', 'EspNowInput', 'HomeAssistantInput',
 ])
 
 // Nodes whose canvas preview intentionally diverges from firmware behaviour
@@ -77,6 +78,10 @@ export const PREVIEW_NOTES: Record<string, { text: string; title: string }> = {
   EspNowInput: {
     text: 'the slider stands in for the sender; firmware listens over ESP-NOW',
     title: 'The browser has no ESP-NOW radio, so the slider stands in for the number your other board sends. Generated firmware receives it over ESP-NOW. Copy sender code gives you what that board runs.',
+  },
+  HomeAssistantInput: {
+    text: 'the controls stand in for Home Assistant; firmware takes them over MQTT',
+    title: 'The browser has no MQTT client, so the switch, the slider and the effect list on the node stand in for Home Assistant. Generated firmware connects to your MQTT broker, announces the light, and takes power, brightness and effect from Home Assistant. With Controls wired into a show, the list is that show\'s patterns: choosing one plays it, here and on the board.',
   },
   PowerMonitorInput: {
     text: 'preview readings come from the sliders; firmware reads the INA219 or INA226',
@@ -205,6 +210,8 @@ export function editableProperties(
       // The Palette Bank body edits its palette list; as a text row the array
       // read `ocean,lava`, and typing into it emptied the bank.
       && !(nodeType === 'PaletteBank' && k === 'palettes')
+      // The Home Assistant body edits its effect names, one a line.
+      && !(nodeType === 'HomeAssistantInput' && k === 'effects')
       // The Music Player's Internet Radio group is drawn by its body.
       && !(nodeType === 'PatternMaster' && RADIO_GROUP_KEYS.has(k))
       // The Transition body's picker cards are its type control.

@@ -177,7 +177,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
 
   EthernetModule: {
     overview: [
-      'Ethernet adds a W5500 wired network module, so the board reaches the network over an RJ45 cable instead of Wi-Fi. Every network node uses it when it is on the bench: Art-Net and sACN, DDP, the Web Remote, NTP clock sync, Frame Stream and internet radio.',
+      'Ethernet adds a W5500 wired network module, so the board reaches the network over an RJ45 cable instead of Wi-Fi. Every network node uses it when it is on the bench: Art-Net and sACN, DDP, the Web Remote, Home Assistant, NTP clock sync, Frame Stream and internet radio.',
       'A cable is steadier than Wi-Fi for a lighting rig. The module talks to the board over SPI, using its own chip-select, interrupt and reset lines.',
     ],
     steps: [

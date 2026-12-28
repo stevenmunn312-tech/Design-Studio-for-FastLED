@@ -7,6 +7,7 @@ import { NO_PIN } from '../../build/boards/boardGpio'
 import { requireDefaultSpec } from '../../state/peripherals/partSpec'
 import { HCSR04_PART_ID, VL53L0X_PART_ID, VL53_BOOT_ADDRESS, distanceSensorSpec, formatDistanceSensorAddress } from '../../state/peripherals/distanceSensor'
 import { BME280_DEFAULT_ADDRESS, BME280_PART_ID, formatEnvironmentAddress } from '../../state/peripherals/environmentSensor'
+import { HOME_ASSISTANT_DEFAULT_NAME } from '../../state/peripherals/homeAssistant'
 import { IR_REMOTE_LEARN_HANDLE } from '../../state/peripherals/irRemote'
 import { BUTTON_BANK_ADD_HANDLE, BUTTON_BANK_ADD_LABEL, firstButtonBankRow } from '../../state/player/buttonBank'
 import { TOUCH_CONTROL_ADD_DATA_TYPE, TOUCH_CONTROL_ADD_HANDLE, TOUCH_CONTROL_ADD_LABEL } from '../../state/displays/displayRegistry'
@@ -602,11 +603,34 @@ export const INPUT_DEFINITIONS: NodeDefinition[] = [
       channel: 1, valueNumber: 1, timeoutSeconds: 5, whenLost: 'Hold last value', fallback: 0.5,
     },
   },
+  {
+    // The board as an MQTT light that Home Assistant adds by itself
+    // (state/peripherals/homeAssistant.ts): power, brightness and an effect
+    // chosen from the node's own list of names. Controls, wired into a show,
+    // makes that show's patterns the effects instead: choosing one plays the
+    // pattern, and Effect follows the show. The browser has no MQTT client,
+    // so the preview is controls on the node. The broker's address and login
+    // are kept on this machine, never in these properties.
+    type: 'HomeAssistantInput',
+    label: 'Home Assistant',
+    category: 'input',
+    inputs: [],
+    outputs: [
+      { id: 'on', label: 'On', dataType: 'bool' },
+      { id: 'brightness', label: 'Brightness', dataType: 'float' },
+      { id: 'effect', label: 'Effect', dataType: 'float' },
+      { id: 'controls', label: 'Controls', dataType: 'playercontrols' },
+    ],
+    defaultProperties: {
+      name: HOME_ASSISTANT_DEFAULT_NAME, effects: [], startOn: true, startBrightness: 1,
+    },
+  },
 ]
 
 export const INPUT_DESCRIPTIONS: Record<string, string> = {
   DdpInput: 'A frame streamed over the network by DDP (xLights, LedFx, WLED).',
   EspNowInput: 'A 0–1 number another ESP board sends over ESP-NOW from your own sketch.',
+  HomeAssistantInput: 'A Home Assistant light over MQTT: power, brightness, effects or show patterns.',
   Audio: 'Picks Microphone, Line input or Audio decoder; Source switches them live.',
   MicInput: 'I2S MEMS microphone Hardware provider selected through the Audio node.',
   LineInput: 'PCM1802 Hardware provider selected through the Audio node.',
