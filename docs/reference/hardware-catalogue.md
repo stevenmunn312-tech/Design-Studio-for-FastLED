@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 22 LED chipsets, 110 parts bundled with the app, 130 in the online library.
+67 boards, 22 LED chipsets, 110 parts bundled with the app, 131 in the online library.
 
 ## Boards
 
@@ -606,6 +606,10 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### Power › Power conversion › USB-C PD triggers
 
 - Adafruit HUSB238 USB-C PD trigger breakout
+
+### Power › Switching › Solid-state relays
+
+- i-Autoc KG3RD50D2-5 solid-state relay, 2 A, 3-50 V DC
 
 ### Power › Switching › MOSFET switches
 

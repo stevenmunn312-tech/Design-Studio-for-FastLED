@@ -3,7 +3,7 @@
 Runbook for the online parts library: where it is hosted, who holds its signing
 keys, and how a part is published. The transport contract (envelope, index
 payload, key rotation) is in the [parts library](../design/parts-library.md#transport).
-One hundred and thirty parts are published (last published 2026-12-29); the live
+One hundred and thirty-one parts are published (last published 2026-12-29); the live
 `index.json` is the list.
 
 ## Which releases can download parts
@@ -243,3 +243,17 @@ matched its signed SHA-256.
 - **Substitution.** The SEN0019 stands in for the unbranded E18-D80NK, which has no
   maker's page. Its signal rises to about 4 V, so a 3.3 V board needs a level
   shifter or a divider.
+
+### `i-autoc-kg3rd50d2-5` (2026-12-29)
+
+One DC-output solid-state relay, added at Steve's request, source-checked by an
+agent independent of the drafter. The live files matched their signed SHA-256.
+
+- **Underside render.** The maker's pin drawing is a view from below. The legend
+  printed on top of the case uses the same layout, so reading it from above swaps
+  the rows. A photograph of the KG3RD100D2-24 confirms this. The render shows the
+  pin side so that the picture, the drawing and the wires agree.
+- **Pad name.** Pin 2- is the pad `-`, because the app recognises that name as ground.
+- **Needs a transistor.** The input wants 4 V and up to 25 mA. The app has no block for
+  that, so the diagram draws the pin straight to a GPIO and the wiring note
+  corrects it.
