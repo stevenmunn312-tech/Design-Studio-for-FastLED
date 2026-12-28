@@ -1,0 +1,59 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "RelayOutput"
+  ],
+  "categories": [
+    "switching-ssr"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "relay",
+        "render",
+        "notes",
+        "label",
+        "manufacturer"
+      ],
+      "ref": "https://de.iautocssr.com/upload/7285/file/20230911/kg3rd-series-single-phase-dc-output-ssr_7923.pdf (order code KG3RD50D2-5: 50 VDC, 2 A, 5 V control, no socket; input 4-6 VDC, on at 4 V, off at 1 V, 25 mA at 6 V; output 3-50 VDC, 0.1-2 A, 6 A peak for 10 ms, 0.1 mA leakage, 1.5 V drop; derating curve; 4000 Vrms; outline, pin spacing, wiring diagram, polarity and NTC notes)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.micros.com.pl/mediaserver/ryc-kg3rd.png (its mounting-hole drawing, with the same pin positions, is marked Bottom View; 2.1 mm from the edge to the first pins, and the flyback diode across the load)"
+    },
+    {
+      "facts": [
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.micros.com.pl/en/product/p-kg3rd50d2-5,106552.html (KG3RD50D2-5 as sold; photograph of the KG3RD100D2-24, whose visible pins confirm that the drawing is a view from below)"
+    }
+  ],
+  "copy": {
+    "summary": "2 A solid-state relay for DC loads, 3-50 V, 5 V input",
+    "optionLabel": "i-Autoc KG3RD50D2-5 DC SSR",
+    "wiringNote": "Do not wire it as the diagram shows: the input needs 4 V or more. Use an NPN transistor: 5 V to 1+, 2- (the - pad) to the collector, emitter to GND, GPIO to the base through 1 k. High is on. Load: supply + to 3+, the load from 4- to supply -. DC only, 3-50 V, 0.1 to 2 A, never mains. The picture shows the underside. It drops up to 1.5 V, so do not use it for 5 V LEDs. Loads with capacitors need an NTC in series. Put a flyback diode across a coil, stripe to 4-."
+  },
+  "pads": [
+    {
+      "label": "-",
+      "xPx": 37.3,
+      "yPx": 47.2
+    },
+    {
+      "label": "1+",
+      "xPx": 37.3,
+      "yPx": 144.8
+    }
+  ],
+  "padHoleRadiusPx": 7.2,
+  "supplyRail": "none"
+}
