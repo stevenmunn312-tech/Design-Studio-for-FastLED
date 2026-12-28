@@ -5,12 +5,22 @@ one failure can be the echo of another. Read this before changing a test's
 setup or chasing a failure that only shows in a full run; record new test
 patterns here, not in `CLAUDE.md`.
 
-## Two projects: node and dom
+## Three projects: node, node-isolated and dom
 
-`vite.config.ts` runs the suite as two Vitest projects, because jsdom takes
-several seconds to start in every file and most tests never touch a DOM.
+`vite.config.ts` runs the suite as three Vitest projects. jsdom takes several
+seconds to start in every file and most tests never touch a DOM; and importing
+the app afresh for every file costs more than the tests themselves.
 
-- **A `.test.ts` file runs in plain Node** (project `node`, worker threads).
+- **A `.test.ts` file runs in plain Node** (project `node`, worker threads), and
+  shares its worker's loaded modules with the files before it.
+- **A `.test.ts` file that could leak state gets its own modules** (project
+  `node-isolated`). `NEEDS_ISOLATION` in `vite.config.ts` picks these by reading
+  each file: `vi.mock` and its relatives, spies, fake timers, jsdom, store
+  `getState`/`setState`, and graph evaluation. There is no list to maintain.
+- **A test that fails in the suite but passes alone** may be reading state
+  another file left in a module. Reproduce with
+  `npx vitest run --project node --sequence.shuffle.files`; if the pattern that
+  leaked is a general one, add it to `NEEDS_ISOLATION`.
 - **A `.test.tsx` file runs in jsdom** (project `dom`).
 - **A `.test.ts` file that needs a DOM says so on its first line:**
   `// @vitest-environment jsdom`. It needs one when it, or a store it imports,
@@ -18,7 +28,8 @@ several seconds to start in every file and most tests never touch a DOM.
   `requestAnimationFrame` or `DOMParser`; the failure otherwise is
   "`localStorage is not defined`" and the like. Prefer keeping a logic test free
   of the DOM over adding the line.
-- **Run one project** with `npx vitest run --project node` (or `dom`).
+- **Run one project** with `npx vitest run --project node` (or `node-isolated`,
+  `dom`). A file belongs to one project only, so name none when running a file.
 - **Before pushing a small change** the focused files, or
   `npx vitest run --changed`, are enough; CI runs everything. `--changed`
   follows imports, so it misses tests that read another file by path (workflow

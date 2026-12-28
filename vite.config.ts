@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { normalizePath } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -14,8 +15,28 @@ const APP_CHUNK_WARNING_KIB = 750
 // Forward-slashed, as chokidar matches its ignore globs against posix paths.
 const repoRoot = normalizePath(fileURLToPath(new URL('.', import.meta.url))).replace(/\/$/, '')
 
+// Files in the `node` project share one module graph per worker. A test needs
+// its own when it could leave something behind for the next file: replaced
+// modules, globals or timers, a jsdom window, store contents, or evaluator state
+// (kept by node id, and ids such as `btn` repeat across files).
+const NEEDS_ISOLATION = new RegExp([
+  String.raw`\bvi\s*\.\s*(?:mock|doMock|resetModules|stubGlobal|stubEnv|spyOn|useFakeTimers)\b`,
+  '@vitest-environment jsdom',
+  String.raw`\.(?:getState|setState)\(`,
+  String.raw`\bevaluateGraph|EvaluatorState\b`,
+].join('|'))
+
+/** The `.ts` tests that need isolation, found by reading them, so a new one is never missed. */
+function isolatedNodeTests(): string[] {
+  return readdirSync(`${repoRoot}/src`, { recursive: true, encoding: 'utf8' })
+    .map((file) => `src/${normalizePath(file)}`)
+    .filter((file) => /\.(?:test|spec)\.ts$/.test(file)
+      && NEEDS_ISOLATION.test(readFileSync(`${repoRoot}/${file}`, 'utf8')))
+}
+
 export default defineConfig(() => {
   const isTest = process.env.VITEST === 'true'
+  const isolatedTests = isTest ? isolatedNodeTests() : []
 
   return {
     define: {
@@ -200,8 +221,8 @@ export default defineConfig(() => {
       // A full run keeps every core busy, and the heavier sketch-generation
       // tests then pass the default 5 s without anything being wrong.
       testTimeout: 15_000,
-      // Two projects, because jsdom costs several seconds to start in every
-      // file and most tests never touch a DOM. A `.ts` test runs in plain
+      // jsdom costs several seconds to start in every file and most tests never
+      // touch a DOM, so component tests are a project of their own. A `.ts` test runs in plain
       // Node; one that needs `window`, `localStorage` or `document` says so on
       // its first line with `// @vitest-environment jsdom`. Component tests
       // (`.tsx`) always get jsdom. See docs/development/patterns/testing.md.
@@ -210,7 +231,20 @@ export default defineConfig(() => {
           extends: true,
           // Worker threads start faster than child processes and share the
           // transform cache; nothing in these tests needs its own process.
-          test: { name: 'node', environment: 'node', pool: 'threads', include: ['src/**/*.{test,spec}.ts'] },
+          // Files share one module graph per worker: importing the app again
+          // for every file cost more than the tests themselves.
+          test: {
+            name: 'node',
+            environment: 'node',
+            pool: 'threads',
+            isolate: false,
+            include: ['src/**/*.{test,spec}.ts'],
+            exclude: isolatedTests,
+          },
+        },
+        {
+          extends: true,
+          test: { name: 'node-isolated', environment: 'node', pool: 'threads', include: isolatedTests },
         },
         {
           extends: true,
