@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 2,
   "partTypes": [
     "MatrixOutput"
   ],
@@ -21,7 +21,7 @@
         "dimensionsMm",
         "notes"
       ],
-      "ref": "https://www.derunledlights.com/ws2815-dc12v-30leds-m-addressable-rgb-led-strip-lights/ (10 mm PCB, every LED cuttable, 12V / DI / BI / GND connection)"
+      "ref": "https://www.derunledlights.com/ws2815-dc12v-30leds-m-addressable-rgb-led-strip-lights/ (10 mm PCB, every LED cuttable; four connections: 12V, DI, BI and GND)"
     },
     {
       "facts": [
@@ -34,6 +34,21 @@
         "ledOutput"
       ],
       "ref": "https://www.ledyilighting.com/wp-content/uploads/2025/02/WS2815B-datasheet.pdf (WS2815B datasheet: 24-bit data sent green, red, blue)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.btf-lighting.com/en-intl/products/ws2815-rgb-addressable-led-strip-dc12v (the 30 and 60 LEDs/m wiring pictures print GND / BI / DI / +12V from top to bottom with data entering at the left; package legs along the long edges)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render"
+      ],
+      "ref": "https://www.superlightingled.com/ws2815-individually-addressable-dream-color-rgb-led-strip-12v-p-2132.html (photographs of the 30 and 60 LEDs/m strips show the same pad order)"
     }
   ],
   "ledOutput": {
@@ -46,6 +61,6 @@
   },
   "copy": {
     "summary": "30 LEDs/m, cut to length · WS2815 · 12 V",
-    "wiringNote": "Runs from 12 V. Data goes to DI through the level shifter; tie BI to GND at the strip's first pixel."
+    "wiringNote": "Runs from 12 V. Data goes to DI through the level shifter; tie BI to GND at the strip's first pixel. If your strip prints another pad order, follow the letters on the strip."
   }
 }

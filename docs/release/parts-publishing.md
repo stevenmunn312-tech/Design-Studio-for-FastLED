@@ -168,7 +168,7 @@ on Steve's go. Every live file matched its signed SHA-256.
   GP2Y0A21YK0F, JSN-SR04T V3.0, SparkFun SP3485 and Chauvet SlimPAR 56.
 - **Facts no source settles.** Colour order and pixel spacing of the 5 V bullet
   string; pad order of the 144/m WS2815 (taken from photographs of the maker's
-  30/m version, and opposite to the published `ws2815-strip-30`); lamp current and
+  30/m version); lamp current and
   polarity of the 60 mm button; the JSN-SR04T's Echo level (5 V assumed); the foil
   pad's 20% threshold.
 - **Corrected by the check.** The arcade button's tabs, the SlimPAR's size (224 ×
@@ -179,3 +179,12 @@ on Steve's go. Every live file matched its signed SHA-256.
   on 220 V mains or higher there (EN 61000-3-2). The wiring note says so on all
   three LRS-350 parts, including the bundled 5 V and 12 V ones.
 - **SlimPAR 56** has been discontinued by Chauvet since 2024.
+
+### `ws2815-strip-30` revision 2 (2026-12-29)
+
+Revision 1 drew the pads 12V, DI, BI, GND from top to bottom with data entering
+at the left. Pictures from SuperLightingLED and BTF-Lighting show the reverse:
+GND, BI, DI, +12V. Revision 2 corrects the order, turns the LED packages so their
+legs face the long edges, and removes passives the makers' strips do not show. The
+bundled `ws2815-strip-60` had the same fault and is also at revision 2; that one
+reaches users with an app release. Every live file matched its signed SHA-256.

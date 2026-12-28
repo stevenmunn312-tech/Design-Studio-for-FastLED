@@ -12515,14 +12515,14 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     "manufacturer": "generic",
     "logicVoltage": "5 V data on a 12 V supply",
     "pinLabelsLeftToRight": [
-      "12V",
-      "DI",
+      "GND",
       "BI",
-      "GND"
+      "DI",
+      "12V"
     ],
     "notes": [
       "Six-pixel run of a 12 mm wide WS2815 strip at 60 LEDs per metre; cut at the 16.7 mm marks.",
-      "Four pads at every cut, top to bottom: +12V, DI (data), BI (backup data) and GND.",
+      "Four pads at every cut, top to bottom with data entering at the left: GND, BI (backup data), DI (data) and +12V. If your strip prints another order, follow the letters on the strip.",
       "Tie BI to GND at the strip's first pixel; each pixel's BI then follows the previous pixel's data, so one dead pixel does not darken the rest.",
       "Runs from 12 V; the data line is 5 V logic, so a 3.3 V controller still needs a 5 V level shifter."
     ],
@@ -12532,7 +12532,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "heightPx": 151,
       "pxPerMm": 11.896
     },
-    "revision": 1,
+    "revision": 2,
     "partTypes": [
       "MatrixOutput"
     ],
@@ -12547,7 +12547,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
           "render",
           "notes"
         ],
-        "ref": "https://www.superlightingled.com/dc12v-ws2815-upgraded-ws2812b-5m-300-leds-individually-addressable-digital-strip-lights-dual-signal-wires-waterproof-dream-color-programmable-5050-rgb-flexible-led-ribbon-light-p-2133.html (12 mm wide PCB, 60 LEDs per metre, 5 m reels of 300 LEDs, +12V / DI / BI / GND)"
+        "ref": "https://www.superlightingled.com/dc12v-ws2815-upgraded-ws2812b-5m-300-leds-individually-addressable-digital-strip-lights-dual-signal-wires-waterproof-dream-color-programmable-5050-rgb-flexible-led-ribbon-light-p-2133.html (12 mm wide PCB, 60 LEDs per metre, 5 m reels of 300 LEDs; four connections: +12V, DI, BI and GND)"
       },
       {
         "facts": [
@@ -12567,11 +12567,26 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
           "ledOutput"
         ],
         "ref": "https://www.ledyilighting.com/wp-content/uploads/2025/02/WS2815B-datasheet.pdf (WS2815B datasheet: 24-bit data sent green, red, blue)"
+      },
+      {
+        "facts": [
+          "pinLabelsLeftToRight",
+          "render",
+          "notes"
+        ],
+        "ref": "https://www.btf-lighting.com/en-intl/products/ws2815-rgb-addressable-led-strip-dc12v (the 30 and 60 LEDs/m wiring pictures print GND / BI / DI / +12V from top to bottom with data entering at the left; package legs along the long edges)"
+      },
+      {
+        "facts": [
+          "pinLabelsLeftToRight",
+          "render"
+        ],
+        "ref": "https://www.superlightingled.com/ws2815-individually-addressable-dream-color-rgb-led-strip-12v-p-2132.html (photographs of the 30 and 60 LEDs/m strips show the same pad order)"
       }
     ],
     "copy": {
       "summary": "60 LEDs/m, cut to length · WS2815 · 12 V",
-      "wiringNote": "Runs from 12 V. Data goes to DI through the level shifter; tie BI to GND at the strip's first pixel."
+      "wiringNote": "Runs from 12 V. Data goes to DI through the level shifter; tie BI to GND at the strip's first pixel. If your strip prints another pad order, follow the letters on the strip."
     },
     "ledOutput": {
       "form": "strip",
