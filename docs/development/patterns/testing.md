@@ -110,6 +110,16 @@ for half a second) and say so in the test.
   nothing wider unless the user asks. CI repeats lint, the whole suite and
   `tsc -b` on every push, and two sessions running the suite at once on this
   machine took over twenty minutes.
+- **A change to shared sketch generation reaches tests far from `src/codegen`.**
+  The finishing passes (`cppCleanup.ts`, `cppSpecialize.ts`, `cppReachability.ts`,
+  `cppMinMax.ts`) and shared emit helpers change the text of every sketch, and
+  tests that pin that text live under `src/codegen`, `src/nodes`, `src/state`,
+  `src/utils`, `src/build`, `src/components/Upload` and
+  `src/components/DisplayEditor`. Do not pick folders by hand: run
+  `npx vitest related <changed source files> --run`, which follows the imports,
+  or name all of those folders. Two pushes failed CI on 2026-12-28 because the
+  local run covered `src/codegen` and `src/nodes` and three `src/utils` tests
+  pinned folded text.
 - The full suite takes about two minutes on an idle machine. Concurrent
   firmware builds or a throttling laptop stretch it several times (one run
   reported single tests at 396 s). A failure from a loaded run proves nothing
