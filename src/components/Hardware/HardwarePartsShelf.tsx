@@ -52,13 +52,15 @@ type ShelfRow =
 /**
  * A tab's bundled cards with its online parts filed in category-tree order,
  * each under its own group heading, so a supply never sits under the heading
- * of the last bundled group. A flat tab (LED outputs) keeps them at the end.
+ * of the last bundled group. The LED outputs tab opens with its Custom forms,
+ * which are no catalogue part and so belong to no group.
  */
 function shelfRows(category: HardwareShelfCategory, onlineParts: readonly IndexPart[]): ShelfRow[] {
-  const grouped = category.id !== 'led-outputs' && isShelfCategory(category.id)
+  const grouped = isShelfCategory(category.id)
+  const isCustomForm = (item: HardwareShelfItem) => category.id === 'led-outputs' && item.partId === undefined
   const entries: { order: number; row: ShelfRow }[] = [
     ...category.items.map((item) => ({
-      order: grouped ? shelfPlacement(category.id, item.partId, item.nodeType).order : -1,
+      order: grouped && !isCustomForm(item) ? shelfPlacement(category.id, item.partId, item.nodeType).order : -1,
       row: { kind: 'item', item, group: item.subcategory ?? '' } as ShelfRow,
     })),
     ...onlineParts.map((part) => {

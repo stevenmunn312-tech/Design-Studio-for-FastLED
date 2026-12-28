@@ -194,6 +194,32 @@ describe('HardwarePartsShelf search', () => {
     expect(precedes(headings[0], download) && precedes(download, headings[1])).toBe(true)
   })
 
+  it('files online LED parts under their own headings, after the Custom forms', async () => {
+    useUiStore.getState().setHardwareShelfCategory('led-outputs')
+    hostIndex(host, [
+      { partId: 'sig-matrix', revision: 1, body: manifest('sig-matrix', 1, { categories: ['led-matrices'] }), label: 'Sig matrix', categories: ['led-matrices'] },
+      { partId: 'sig-strip', revision: 1, body: manifest('sig-strip', 1, { categories: ['led-strips'] }), label: 'Sig strip', categories: ['led-strips'] },
+      { partId: 'sig-hub75', revision: 1, body: manifest('sig-hub75', 1, { categories: ['led-hub75-panels'] }), label: 'Sig HUB75', categories: ['led-hub75-panels'] },
+    ])
+    resetPartsLibraryForTests(library())
+    const card = (key: string, label: string, partId?: string, subcategory?: string) => (
+      { key, nodeType: 'MatrixOutput', label, hint: '5 V', partId, subcategory, disabled: false, disabledReason: null, onSelect: vi.fn() })
+    const items = [
+      card('custom', 'Custom matrix'),
+      card('strip', 'Bundled strip', 'ws2815-strip-60', 'Strips'),
+      card('hub75', 'Bundled HUB75', 'hub75-panel-64x64-p4', 'HUB75 panels'),
+    ]
+    render(<HardwarePartsShelf categories={[{ id: 'led-outputs', label: 'LED outputs', hint: 'Lights', items }]} targetNodeType={null} onTargetHandled={vi.fn()} />)
+    await screen.findByRole('button', { name: 'Download Sig matrix' })
+    const shown = [...document.querySelectorAll('h3, button[aria-label]')].map((element) => element.getAttribute('aria-label') ?? element.textContent)
+    expect(shown).toEqual([
+      'Add Custom matrix',
+      'Strips', 'Add Bundled strip', 'Download Sig strip',
+      'Matrices', 'Download Sig matrix',
+      'HUB75 panels', 'Add Bundled HUB75', 'Download Sig HUB75',
+    ])
+  })
+
   it('loads the index under StrictMode, where the shelf mounts twice on a fresh install', async () => {
     useUiStore.getState().setHardwareShelfCategory('power')
     hostIndex(host, [{ partId: 'sig-supply', revision: 1, body: manifest('sig-supply', 1, { categories: ['power-supplies'] }), label: 'Sig 24 V supply', categories: ['power-supplies'] }])

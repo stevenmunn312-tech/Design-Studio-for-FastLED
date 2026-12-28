@@ -529,6 +529,10 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   Audio contains Audio Inputs and Audio Outputs; microphones and line inputs
   appear only there. Power contains Batteries, Power Conversion and Switching
   Power. Power monitors remain with the other input sensors.
+- Online parts file under their own group heading in every tab, LED outputs
+  included (`shelfRows`). Only the Custom LED forms, which have no `partId`, sit
+  above the first heading. Appending online rows at the end of a tab puts them
+  all under the last bundled group.
 - Past `OUTPUTS_PER_ROW` (8) the parts the board drives wrap into balanced
   rows (`hardwareLayout.ts`). A run to a lower row takes the lane nearest the
   board, goes round the outside of every row above and drops in from its own

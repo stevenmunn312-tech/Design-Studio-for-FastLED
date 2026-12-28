@@ -371,7 +371,7 @@ export function hardwareShelfCategories({
 
   // Browsing groups come from each part's own categories and the category
   // tree (shelfGrouping.ts), not from a table of node types. The LED outputs
-  // are forms rather than catalogued parts and stay flat. A tab of the tree is
+  // are left as built above: Custom forms first, then the products in tree order. A tab of the tree is
   // kept while it is empty, since online parts may be filed in it.
   return rehomed.filter((category) => category.items.length > 0 || isShelfCategory(category.id)).map((category) => {
     if (category.id === 'led-outputs' || !isShelfCategory(category.id)) return category
