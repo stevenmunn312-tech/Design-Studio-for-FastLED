@@ -576,17 +576,14 @@ fields, no migration.
 ## Open work
 
 - Part-request template, triage and the authoring skill (see above).
-- Parts for the new types: none are published for the Digital sensor, Analog
-  sensor, native-touch electrode or DMX fixture types, and the GPIO expander,
-  ADC and multiplexer have only Adafruit and generic modules in the library.
+- Parts for the new types: the Digital sensor type has two published parts, and
+  the Analog sensor, native-touch electrode and DMX fixture types have one each.
 - Generic button, pot and encoder module pictures are still code
   (`BUTTON_MODULE_FOOTPRINT_MM`, `POT_MODULE_FOOTPRINT_MM`, `UNCATALOGUED_PADS`,
   hand-written shelf rows). They should become bundled manifests; this needs
   importer-produced `part.json` and renders.
-- Not yet types (each needs a new type and an app release): thermal camera
-  (AMG8833), colour sensor (TCS34725), gesture sensor (APDS-9960), servo,
-  stepper, GPS, CAN, UART serial device, radio (LoRa, nRF24), load cell,
-  heart-rate, RFID, USB and BLE MIDI, analog and PDM microphones, LD2450.
+- Hardware that needs an app release first (a new type, chip or board) is listed
+  in the [hardware roadmap](../plans/hardware-expansion-roadmap.md#hardware-that-needs-an-app-release).
 - How a part later found wrong is withdrawn: a new revision, a warning on saves
   embedding the old one, or both.
 - Nothing from the 1.1.0 types is bench verified.

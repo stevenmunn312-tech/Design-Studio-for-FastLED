@@ -1,0 +1,42 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.superlightingled.com/arduino-uno-controllable-individually-addressable-ws2812b-cob-led-strips-dc5v-super-density-160chipsm-p-4471.html (5 V, 5 mm PCB, 2.5 mm high, 160 LEDs and 160 ICs a metre, cut every 12.5 mm, 5 m roll of 800; 12 to 20 W/m options, planned at the largest, 25 mA a pixel; pads on the back; works well 1 to 2 m from one feed)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://docs.waveshare.com/RGB-27-5V-160D-5M (Colour order G, R, B for a WS2812B COB strip; that strip shares each IC between several LEDs, the kind the wiring note warns about)"
+    }
+  ],
+  "copy": {
+    "summary": "160 pixels/m, dotless COB, 5 mm wide · WS2812B · 5 V",
+    "optionLabel": "WS2812B 5 V COB strip, 160/m",
+    "wiringNote": "Solder pads are on the back. DIN wants 5 V logic, so a 3.3 V board needs a level shifter. Feed 5 V again at least every 2 m. Cut only at the marks, every two pixels. Check that yours has 160 ICs a metre: some COB strips share one IC between several LEDs."
+  },
+  "ledOutput": {
+    "chipset": "WS2812B",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 25,
+    "maxCount": 800,
+    "cutEvery": 2
+  }
+}

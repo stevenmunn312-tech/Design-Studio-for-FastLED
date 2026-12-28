@@ -1,0 +1,121 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "I2cMultiplexer"
+  ],
+  "categories": [
+    "io-expansion"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/5664 (25.3 x 20.3 mm board; photograph 5664-04 (straight on) gives every hole, socket and component position and the printed names)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes",
+        "i2cMultiplexer"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-pca9546-4-channel-stemma-qt-multiplexer/pinouts (3-5 V, 0x70 to 0x77 by jumpers, RST pulled high, 10K pull-ups on the control bus and none on the channels)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Four switched I2C channels on STEMMA QT sockets",
+    "optionLabel": "Adafruit PCA9546 I2C multiplexer (5664)",
+    "optionOrder": 2,
+    "wiringNote": "Power V+ from the logic supply. The four channels are STEMMA QT sockets marked 0 to 3: use one cable per part (blue SDA, yellow SCL). Address jumpers open give 0x70. Channels have no pull-ups; add them if the part has none."
+  },
+  "i2cMultiplexer": {
+    "device": "TCA9546A",
+    "i2cAddresses": [
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119
+    ],
+    "defaultI2cAddress": 112
+  },
+  "pads": [
+    {
+      "label": "V+",
+      "xPx": 99.5,
+      "yPx": 437.2
+    },
+    {
+      "label": "-",
+      "xPx": 147.4,
+      "yPx": 437.2
+    },
+    {
+      "label": "SCL",
+      "xPx": 195.3,
+      "yPx": 437.2
+    },
+    {
+      "label": "SDA",
+      "xPx": 243.2,
+      "yPx": 437.2
+    },
+    {
+      "label": "RST",
+      "xPx": 291.1,
+      "yPx": 437.2
+    },
+    {
+      "label": "SC3",
+      "xPx": 288.4,
+      "yPx": 148.1
+    },
+    {
+      "label": "SD3",
+      "xPx": 288.4,
+      "yPx": 166.8
+    },
+    {
+      "label": "SC2",
+      "xPx": 288.4,
+      "yPx": 290.4
+    },
+    {
+      "label": "SD2",
+      "xPx": 288.4,
+      "yPx": 309.1
+    },
+    {
+      "label": "SD0",
+      "xPx": 105.6,
+      "yPx": 183.5
+    },
+    {
+      "label": "SC0",
+      "xPx": 105.6,
+      "yPx": 202.2
+    },
+    {
+      "label": "SD1",
+      "xPx": 105.6,
+      "yPx": 326.5
+    },
+    {
+      "label": "SC1",
+      "xPx": 105.6,
+      "yPx": 345.2
+    }
+  ],
+  "padHoleRadiusPx": 9.4,
+  "supplyRail": "v3v3"
+}

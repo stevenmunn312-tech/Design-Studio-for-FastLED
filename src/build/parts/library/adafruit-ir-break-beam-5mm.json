@@ -1,0 +1,65 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DigitalSensorInput"
+  ],
+  "categories": [
+    "motion-presence"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "digitalSensor"
+      ],
+      "ref": "https://www.adafruit.com/product/2168 (3.3-5.5 V, emitter 10 mA at 3.3 V and 20 mA at 5 V, up to 50 cm, 20 x 10 x 8 mm halves, open-collector output, wire colours; product photographs for the housings and lenses)"
+    },
+    {
+      "facts": [
+        "digitalSensor",
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/ir-breakbeam-sensors/arduino (Output low while the beam is broken; internal pull-up on the input pin)"
+    }
+  ],
+  "copy": {
+    "summary": "On when something breaks the infrared beam",
+    "optionLabel": "IR break beam, 5 mm (Adafruit 2168)",
+    "optionOrder": 2,
+    "wiringNote": "Receiver: red to 3.3 V, black to ground, yellow or white to the pin. The emitter also needs power: red (E+) to 3.3 V and black (E-) to ground. The diagram wires only the receiver, so add the emitter's two wires yourself."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 94.0,
+      "yPx": 485.2
+    },
+    {
+      "label": "VCC",
+      "xPx": 142.0,
+      "yPx": 485.2
+    },
+    {
+      "label": "OUT",
+      "xPx": 190.0,
+      "yPx": 485.2
+    },
+    {
+      "label": "E-",
+      "xPx": 595.6,
+      "yPx": 485.2
+    },
+    {
+      "label": "E+",
+      "xPx": 648.4,
+      "yPx": 485.2
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "powerSupply",
+        "notes"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LPV-100/LPV-100-SPEC.PDF (Case LPC-100A, 190 x 52 x 37 mm, 300 mm leads: AC/N blue, AC/L brown (18AWG), -V black, +V red (14AWG); 12 V 8.5 A 102 W, tolerance 5%, 85% efficiency, 90-264 VAC, 2.2 A at 115 VAC and 1.2 A at 230 VAC, 75 A cold-start inrush at 230 VAC (used for 115 VAC too); derating curves; IP67; class II mark)"
+    }
+  ],
+  "copy": {
+    "summary": "12 V 8.5 A (102 W) · IP67 · 90-264 VAC",
+    "optionLabel": "Mean Well LPV-100-12 (IP67)",
+    "optionOrder": 15,
+    "wiringNote": "Sealed, with leads: brown L and blue N in, red +V and black -V out. No earth lead and no output trimmer. Make the mains joints in a rated, closed box. Not intended by Mean Well for LED luminaires in the EU and China."
+  }
+}

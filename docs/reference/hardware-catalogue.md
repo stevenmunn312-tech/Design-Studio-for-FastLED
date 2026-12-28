@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 22 LED chipsets, 110 parts bundled with the app, 67 in the online library.
+67 boards, 22 LED chipsets, 110 parts bundled with the app, 87 in the online library.
 
 ## Boards
 
@@ -402,12 +402,17 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - 12 V RGB 5050 strip — 3 LEDs at 30 LEDs/m
 - 12 V single-colour 2835 strip — 3 LEDs at 60 LEDs/m
+- 24 V RGBW 5050 strip — 6 LEDs at 60 LEDs/m
+- 24 V tunable white strip — 6 LEDs at 60 LEDs/m
 - Adafruit NeoPixel RGBW Stick, 8 pixels
 - SK6812 RGBW strip — 14 pixels at 144 LEDs/m
 - SK6812 RGBW strip — 3 pixels at 30 LEDs/m
+- WS2811 12 mm bullet pixel string, 5 V, IP68
 - WS2811 12 V strip — 1 pixel of 3 LEDs at 30 LEDs/m
 - WS2811 24 V COB strip — 1 pixel at 10 pixels/m
+- WS2812B COB strip — 16 pixels at 160 pixels/m, 5 V
 - WS2814 24 V RGBW COB strip — 1 pixel at 14 pixels/m
+- WS2815 strip — 14 pixels at 144 LEDs/m, 12 V
 - WS2815 strip — 3 pixels at 30 LEDs/m, 12 V
 
 ### LED outputs › Rings
@@ -421,9 +426,11 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - HUB75 panel, 32×32 P4
 - HUB75 panel, 32×32 P6
+- HUB75 panel, 64×32 P2.5
 - HUB75 panel, 64×32 P3
 - HUB75 panel, 64×32 P4
 - HUB75 panel, 64×32 P5
+- HUB75 panel, 64×64 P2
 - HUB75 panel, 64×64 P2.5
 - HUB75 panel, 64×64 P3
 
@@ -431,8 +438,10 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - 12 mm tactile push switch (Adafruit 1119)
 - 30 mm arcade button with LED, red (Adafruit 3489)
+- 60 mm arcade button with LED (Adafruit 1192)
 - Adafruit 16 mm illuminated pushbutton, red (1439)
 - Adafruit CAP1188 8-key touch sensor
+- Copper foil touch pad, 50 x 25 mm (Adafruit 1127 tape)
 - Membrane 1x4 keypad
 - Membrane 3x4 matrix keypad
 
@@ -442,12 +451,30 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - 10 kOhm linear slide potentiometer, 75 mm (Adafruit 4219)
 - KY-040 rotary encoder module
 
+### Inputs › Switches and contacts
+
+- Magnetic contact switch, door sensor (Adafruit 375)
+
+### Inputs › DMX and MIDI
+
+- Chauvet DJ SlimPAR 56, 7-channel mode
+- SparkFun RS-485 transceiver breakout (SP3485)
+
+### Inputs › Motion and presence
+
+- IR break beam sensor, 5 mm LEDs (Adafruit 2168)
+
 ### Inputs › Motion and presence › Infrared (PIR)
 
 - Adafruit mini PIR motion sensor (4871)
 
+### Inputs › Distance
+
+- Sharp GP2Y0A21YK0F infrared distance sensor (10-80 cm)
+
 ### Inputs › Distance › Ultrasonic
 
+- JSN-SR04T V3.0 waterproof ultrasonic distance sensor
 - SparkFun 3.3 V ultrasonic distance sensor (HC-SR04-33)
 
 ### Inputs › Distance › Time-of-flight (laser)
@@ -501,12 +528,15 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### Power › Supplies
 
+- Mean Well LPV-100-12 power supply (12 V 8.5 A, IP67)
 - Mean Well LRS-100-12 power supply (12 V 8.5 A)
+- Mean Well LRS-100-24 power supply (24 V 4.5 A)
 - Mean Well LRS-100-5 power supply (5 V 18 A)
 - Mean Well LRS-150-12 power supply (12 V 12.5 A)
 - Mean Well LRS-150-24 power supply (24 V 6.5 A)
 - Mean Well LRS-200-12 power supply (12 V 17 A)
 - Mean Well LRS-200-5 power supply (5 V 40 A)
+- Mean Well LRS-350-24 power supply (24 V 14.6 A)
 - Mean Well LRS-50-12 power supply (12 V 4.2 A)
 - Mean Well LRS-50-5 power supply (5 V 10 A)
 - Mean Well LRS-75-12 power supply (12 V 6 A)
@@ -514,7 +544,9 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### I/O expansion
 
+- Adafruit ADS1015 12-bit ADC breakout (STEMMA QT)
 - Adafruit ADS1115 16-bit ADC breakout (STEMMA QT)
 - Adafruit MCP23017 I2C GPIO expander breakout (STEMMA QT)
+- Adafruit PCA9546 4-channel I2C multiplexer (STEMMA QT)
 - Adafruit TCA9548A 1-to-8 I2C multiplexer breakout
 - PCF8574 IO expansion board (generic blue, 48 x 16 mm)

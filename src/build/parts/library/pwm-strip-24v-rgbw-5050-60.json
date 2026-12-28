@@ -1,0 +1,57 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "pwmLedLoad"
+      ],
+      "ref": "https://www.ledyilighting.com/wp-content/uploads/2021/10/5050smd-60leds-12mm-RGBW-4IN1-specification.pdf (24 V, 60 LEDs/m, 12 mm wide, 100 mm cut unit of six LEDs, 19.2 W/m (red 4.26, green 5.37, blue 4.77, white 4.8), runs of 5 m or less; the cover photograph gives the pad order and the resistor positions)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://cdn.enttec.com/pdf/datasheets/73310-NA3-24V-RGBW40-60-10_DATASHEET.pdf (The same form with a different pad order (+24V, R, G, B, W) and 18 W/m, which is why the wiring note says to follow the printed letters)"
+    }
+  ],
+  "interfaces": [
+    "pwm"
+  ],
+  "copy": {
+    "summary": "24 V RGBW strip, 60 LEDs/m, 19.2 W/m",
+    "optionLabel": "24 V RGBW 5050 strip, 60 LEDs/m",
+    "optionOrder": 3,
+    "wiringNote": "Common anode, no data line: +24V goes to 24 V and R, G, B and W to four Power Switch channels in that order. Cut only at the marks every 100 mm. Pad order varies by maker: use the letters printed on your strip."
+  },
+  "pwmLedLoad": {
+    "channels": [
+      "r",
+      "g",
+      "b",
+      "w"
+    ],
+    "supplyVolts": 24,
+    "wattsPerMeter": 19.2,
+    "channelWattsPerMeter": [
+      4.26,
+      5.37,
+      4.77,
+      4.8
+    ],
+    "cutMm": 100,
+    "maxRunM": 5
+  },
+  "supplyRail": "none"
+}

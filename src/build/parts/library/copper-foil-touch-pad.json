@@ -1,0 +1,50 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "TouchButtonInput"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/1127 (25 mm wide, 0.07 mm thick, solderable, conductive adhesive; the 50 mm length is the size drawn here)"
+    },
+    {
+      "facts": [
+        "touchElectrode",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes"
+      ],
+      "ref": "https://github.com/espressif/esp-iot-solution/blob/release/v1.0/documents/touch_pad_solution/touch_sensor_design_en.md (Wire no longer than 300 mm and no conductive cover; it suggests a smaller, 8 to 15 mm pad for a button. The 20% threshold is the app's starting value for a bare electrode)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "A bare foil pad on an ESP32 touch pin",
+    "optionLabel": "Copper foil touch pad",
+    "optionOrder": 3,
+    "wiringNote": "One wire from the foil to a touch pin of an ESP32, S2 or S3; nothing else. Keep it short and away from LED wires. Do not touch it while the board starts: that is when it learns the resting level."
+  },
+  "touchElectrode": {
+    "thresholdPercent": 20
+  },
+  "pads": [
+    {
+      "label": "PAD",
+      "xPx": 310.0,
+      "yPx": 474.4
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "none"
+}

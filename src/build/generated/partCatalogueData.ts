@@ -5950,6 +5950,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     ],
     "copy": {
       "optionLabel": "Mean Well LRS-350-12",
+      "wiringNote": "Set the 115/230 V switch to your mains before you plug in. In the EU, on 220 V mains or higher, Mean Well says not to use this supply in a lighting system or in equipment that draws more than 75 W: it does not meet the harmonic current rules (EN 61000-3-2).",
       "summary": "12 V 29 A (348 W) · 100-240 VAC by switch",
       "optionOrder": 2
     }
@@ -6104,6 +6105,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     ],
     "copy": {
       "optionLabel": "Mean Well LRS-350-5",
+      "wiringNote": "Set the 115/230 V switch to your mains before you plug in. In the EU, on 220 V mains or higher, Mean Well says not to use this supply in a lighting system or in equipment that draws more than 75 W: it does not meet the harmonic current rules (EN 61000-3-2).",
       "summary": "5 V 60 A (300 W) · 100-240 VAC by switch",
       "optionOrder": 1
     }

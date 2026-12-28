@@ -1,0 +1,91 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DmxTransceiver"
+  ],
+  "categories": [
+    "dmx-midi"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.sparkfun.com/sparkfun-transceiver-breakout-rs-485.html (Photographs 02 (straight on) and 03 (with rulers): 27.9 x 22.9 mm board, hole and component positions, B, A, G legends)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes",
+        "rs485"
+      ],
+      "ref": "https://cdn.sparkfun.com/datasheets/BreakoutBoards/RS485_Breakout_v10.pdf (Header: VCC, RX-I to DI, TX-O from RO, RTS to DE and /RE, GND; R4 220 ohm across A and B; no bias resistors)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "rs485"
+      ],
+      "ref": "https://cdn.sparkfun.com/assets/1/f/9/8/0/sp3485CN-LTR.pdf (3.3 V supply, half duplex, 10 Mbps)"
+    }
+  ],
+  "copy": {
+    "summary": "3.3 V RS-485 transceiver for DMX512",
+    "optionLabel": "SparkFun RS-485 breakout (SP3485)",
+    "wiringNote": "Power VCC from 3.3 V only, although the back of the board marks that pin 3-5V. The controller's TX goes to RX-I and its RX to TX-O; RTS is the enable. R4 across A and B is 220 Ω, not DMX's 120 Ω: remove it, and end the line with 120 Ω at its last device."
+  },
+  "rs485": {
+    "device": "SP3485",
+    "supplyVolts": 3.3,
+    "rxLogicVolts": 3.3,
+    "terminationFitted": true,
+    "terminationRef": "R4"
+  },
+  "pads": [
+    {
+      "label": "VCC",
+      "xPx": 128.7,
+      "yPx": 289.8
+    },
+    {
+      "label": "RX-I",
+      "xPx": 163.1,
+      "yPx": 289.8
+    },
+    {
+      "label": "TX-O",
+      "xPx": 196.8,
+      "yPx": 289.8
+    },
+    {
+      "label": "RTS",
+      "xPx": 232.0,
+      "yPx": 289.8
+    },
+    {
+      "label": "GND",
+      "xPx": 266.5,
+      "yPx": 289.8
+    },
+    {
+      "label": "B",
+      "xPx": 162.3,
+      "yPx": 30.2
+    },
+    {
+      "label": "A",
+      "xPx": 196.8,
+      "yPx": 30.2
+    },
+    {
+      "label": "GND",
+      "xPx": 232.0,
+      "yPx": 30.2
+    }
+  ],
+  "padHoleRadiusPx": 6.8,
+  "supplyRail": "v3v3"
+}

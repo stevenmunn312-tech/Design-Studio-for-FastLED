@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "powerSupply",
+        "notes"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-350/LRS-350-SPEC.PDF (Case 207A, 215 x 115 x 30 mm; 9-way block: 1 AC/L, 2 AC/N, 3 FG, 4-6 -V, 7-9 +V; LRS-350-24: 24 V 14.6 A 350.4 W, 21.6-28.8 V adjust, 88% efficiency, 90-132 or 180-264 VAC by switch, 6.8 A at 115 VAC and 3.4 A at 230 VAC, 60 A cold-start inrush. The same case as the bundled LRS-350-12)"
+    }
+  ],
+  "copy": {
+    "summary": "24 V 14.6 A (350.4 W) · 115/230 VAC by switch",
+    "optionLabel": "Mean Well LRS-350-24",
+    "optionOrder": 13,
+    "wiringNote": "Set the 115/230 V switch to your mains before you plug in. In the EU, on 220 V mains or higher, Mean Well says not to use this supply in a lighting system or in equipment that draws more than 75 W: it does not meet the harmonic current rules (EN 61000-3-2)."
+  }
+}

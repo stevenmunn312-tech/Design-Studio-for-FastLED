@@ -1,0 +1,78 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "ButtonBank"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "button",
+        "lamp"
+      ],
+      "ref": "https://www.adafruit.com/product/1192 (60 mm button, normally open microswitch, LED with a built-in resistor for up to 12 V ; no current is given, so 20 mA is the app's own cautious figure)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes",
+        "button",
+        "lamp"
+      ],
+      "ref": "https://learn.adafruit.com/arcade-buttons?view=all (Photographs of the tabs and the microswitch drawing (28 x 16 x 10.2 mm; C 1 on the bent tab, N.O. 3 on the end tab); no lamp polarity marks, swap the wires if it does not light)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "60 mm lit arcade button",
+    "optionLabel": "60 mm arcade button with LED (Adafruit 1192)",
+    "optionOrder": 4,
+    "wiringNote": "COM to ground and NO to a pin with a pull-up: the pin reads low while pressed. The lamp has its own resistor and stays lit; 5 V is planned, and up to 12 V makes it brighter. COM is the bent tab on the switch, NO the tab at its end. Lamp polarity is not marked: if it stays dark, swap its wires."
+  },
+  "button": {
+    "contact": "no",
+    "output": "contact"
+  },
+  "lamp": {
+    "kind": "rated",
+    "volts": 5,
+    "currentMa": 20,
+    "positivePad": "LED+",
+    "negativePad": "LED-"
+  },
+  "pads": [
+    {
+      "label": "COM",
+      "xPx": 502.0,
+      "yPx": 370.0
+    },
+    {
+      "label": "NO",
+      "xPx": 670.0,
+      "yPx": 370.0
+    },
+    {
+      "label": "LED-",
+      "xPx": 370.0,
+      "yPx": 466.0
+    },
+    {
+      "label": "LED+",
+      "xPx": 370.0,
+      "yPx": 274.0
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "none"
+}

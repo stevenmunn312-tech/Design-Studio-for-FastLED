@@ -1,0 +1,43 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "pwmLedLoad"
+      ],
+      "ref": "https://www.superbrightleds.com/stn-b-h80-a6a-10b5m-24v (24 V, 10 mm wide, 2.16 mm high, 60 LEDs/m, 100 mm segments, 12.8 W/m, 7 m maximum run, 2700 to 6500 K; the drawing gives the pads +24V, W, C and the LED spacing)"
+    }
+  ],
+  "interfaces": [
+    "pwm"
+  ],
+  "copy": {
+    "summary": "24 V tunable white strip, 60 LEDs/m, 12.8 W/m",
+    "optionLabel": "24 V tunable white strip, 60 LEDs/m",
+    "optionOrder": 4,
+    "wiringNote": "Common anode, no data line: +24V goes to 24 V. C (cool white) goes to the first Power Switch channel and W (warm white) to the second. Cut only at the marks every 100 mm. Other makers print CW and WW, or change the pad order."
+  },
+  "pwmLedLoad": {
+    "channels": [
+      "cw",
+      "ww"
+    ],
+    "supplyVolts": 24,
+    "wattsPerMeter": 12.8,
+    "cutMm": 100,
+    "maxRunM": 7
+  },
+  "supplyRail": "none"
+}

@@ -1,0 +1,74 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DmxTransceiver"
+  ],
+  "categories": [
+    "dmx-midi"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "notes",
+        "dmxFixture"
+      ],
+      "ref": "https://vintageking.com/cdn/shop/files/chauvet_slimpar_56_manual.pdf (7-CH mode channel table (page 11), 27 W at 230 V and 24 W at 120 V, 224 x 241 x 56 mm, 3-pin XLR DMX, 36 red, 36 green and 36 blue LEDs)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes"
+      ],
+      "ref": "https://en.wikipedia.org/wiki/DMX512 (The 3-pin XLR pinout in common use (1 ground, 2 data-, 3 data+) and the 120 ohm terminator at the end of the line; the manual says only 3-pin XLR and a terminator)"
+    },
+    {
+      "facts": [
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.chauvetdj.com/products/slimpar-56/ (Front photograph for the housing, yoke, knobs and LED layout; discontinued since 2024)"
+    }
+  ],
+  "copy": {
+    "summary": "RGB LED par, 7 DMX channels",
+    "optionLabel": "Chauvet SlimPAR 56 (7-CH)",
+    "wiringNote": "Set the fixture's display to 7-CH and to this start address. It plugs into mains itself; only the DMX line comes from your build. Fit a 120 Ω terminator at the last fixture."
+  },
+  "dmxFixture": {
+    "channels": [
+      {
+        "role": "red"
+      },
+      {
+        "role": "green"
+      },
+      {
+        "role": "blue"
+      },
+      {
+        "role": "other",
+        "label": "Color Macros",
+        "default": 0
+      },
+      {
+        "role": "strobe",
+        "label": "Speed/Strobe",
+        "default": 0
+      },
+      {
+        "role": "mode",
+        "label": "Mode",
+        "default": 0
+      },
+      {
+        "role": "dimmer",
+        "default": 255
+      }
+    ],
+    "watts": 27
+  },
+  "supplyRail": "none"
+}

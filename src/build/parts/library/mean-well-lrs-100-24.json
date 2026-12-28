@@ -1,0 +1,28 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "powerSupply",
+        "notes"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-100/LRS-100-SPEC.PDF (129 x 97 x 30 mm; 7-way block: 1 AC/L, 2 AC/N, 3 FG, 4-5 -V, 6-7 +V; LRS-100-24: 24 V 4.5 A 108 W, 21.6-28.8 V adjust, 90% efficiency, 85-264 VAC full range, 1.9 A at 115 VAC and 1.2 A at 230 VAC, 50 A cold-start inrush at 230 VAC. The same case as the published LRS-100-12)"
+    }
+  ],
+  "copy": {
+    "summary": "24 V 4.5 A (108 W) · 85-264 VAC",
+    "optionLabel": "Mean Well LRS-100-24",
+    "optionOrder": 14
+  }
+}

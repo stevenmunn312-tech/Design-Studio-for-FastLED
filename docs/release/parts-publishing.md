@@ -3,7 +3,7 @@
 Runbook for the online parts library: where it is hosted, who holds its signing
 keys, and how a part is published. The transport contract (envelope, index
 payload, key rotation) is in the [parts library](../design/parts-library.md#transport).
-Sixty-seven parts are published (last published 2026-12-05); the live
+Eighty-seven parts are published (last published 2026-12-29); the live
 `index.json` is the list.
 
 ## Which releases can download parts
@@ -155,3 +155,27 @@ stay on the host, unnamed by the index. Run `vite-node` live checks under
   TSL2591 has one address, 0x29; the TCA9548A's channel lines have no pull-ups;
   the slide pot's two lugs are at the left end; the Omron B3F joins legs 4-2 and
   3-1; the PCF8563 needs 1.8 V for I2C.
+
+### The 2026-12-29 batch
+
+Twenty parts, source-checked by agents independent of the drafter and published
+on Steve's go. Every live file matched its signed SHA-256.
+
+- **Parts.** WS2812B 5 V COB strip 160/m, WS2815 strip 144/m, WS2811 5 V bullet
+  string, HUB75 64×64 P2 and 64×32 P2.5, 24 V RGBW and tunable white strips; Mean
+  Well LRS-350-24, LRS-100-24 and LPV-100-12; Adafruit door sensor, IR break beam,
+  copper foil touch pad, 60 mm arcade button, ADS1015 and PCA9546; Sharp
+  GP2Y0A21YK0F, JSN-SR04T V3.0, SparkFun SP3485 and Chauvet SlimPAR 56.
+- **Facts no source settles.** Colour order and pixel spacing of the 5 V bullet
+  string; pad order of the 144/m WS2815 (taken from photographs of the maker's
+  30/m version, and opposite to the published `ws2815-strip-30`); lamp current and
+  polarity of the 60 mm button; the JSN-SR04T's Echo level (5 V assumed); the foil
+  pad's 20% threshold.
+- **Corrected by the check.** The arcade button's tabs, the SlimPAR's size (224 ×
+  241 mm), the WS2815 pad order, the tunable white strip's resistors, and the
+  Sharp's behaviour below 10 cm. SparkFun prints 3-5V beside the SP3485 board's
+  supply pin, but the chip is a 3.3 V part.
+- **LRS-350 in the EU.** Mean Well says not to use the LRS-350 series in lighting
+  on 220 V mains or higher there (EN 61000-3-2). The wiring note says so on all
+  three LRS-350 parts, including the bundled 5 V and 12 V ones.
+- **SlimPAR 56** has been discontinued by Chauvet since 2024.

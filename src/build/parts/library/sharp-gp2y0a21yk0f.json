@@ -1,0 +1,57 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "AnalogSensorInput"
+  ],
+  "categories": [
+    "distance",
+    "analog-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "analogSensor"
+      ],
+      "ref": "https://www.pololu.com/file/0J85/gp2y0a21yk0f.pdf (44.5 x 18.9 x 13.5 mm outline, lens and hole positions, pins 1 Vo, 2 GND, 3 Vcc on a JST S3B-PH; 4.5-5.5 V, 30 mA typical and 40 mA maximum; 0.4 V typical at 80 cm, 1.9 V typical difference from 10 to 80 cm; the curve points are read off Fig. 2)"
+    },
+    {
+      "facts": [
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.pololu.com/product/136 (Photographs of the lens face and socket; capacitor advice)"
+    }
+  ],
+  "copy": {
+    "summary": "Infrared distance, 10 to 80 cm, as a voltage",
+    "optionLabel": "Sharp GP2Y0A21YK0F, 10-80 cm",
+    "optionOrder": 1,
+    "wiringNote": "Vcc to 5 V, GND to ground, Vo to an analog pin. Vo stays near 3 V at most. Fit a 10 µF or larger capacitor between Vcc and GND at the sensor. Keep objects at least 10 cm away: very close ones can read as farther."
+  },
+  "pads": [
+    {
+      "label": "Vo",
+      "xPx": 253.0,
+      "yPx": 213.5
+    },
+    {
+      "label": "GND",
+      "xPx": 277.0,
+      "yPx": 213.5
+    },
+    {
+      "label": "Vcc",
+      "xPx": 301.0,
+      "yPx": 213.5
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v5",
+  "powerPadLabel": "Vcc"
+}

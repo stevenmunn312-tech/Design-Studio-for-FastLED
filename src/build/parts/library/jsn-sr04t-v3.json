@@ -1,0 +1,56 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DistanceInput"
+  ],
+  "categories": [
+    "distance-ultrasonic"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "distanceSensor"
+      ],
+      "ref": "https://protosupplies.com/product/jsn-sr04t-v3-0-waterproof-ultrasonic-range-finder/ (3.0-5.5 V, 5 V recommended, 23 to 600 cm, trigger 20 us or longer, Mode 0 default, 41 x 28 mm board, 2.5 m cable, probe size; labelled photographs give the header order GND, TX/Echo, RX/Trig, 5V and the component positions)"
+    }
+  ],
+  "interfaces": [
+    "pulse-ranging"
+  ],
+  "copy": {
+    "summary": "Waterproof ultrasonic probe, 23 cm to 6 m",
+    "optionLabel": "JSN-SR04T V3.0 waterproof ultrasonic",
+    "optionOrder": 5,
+    "wiringNote": "Power from 5 V. The board marks Trig as RX and Echo as TX. Echo can swing to 5 V, so a 3.3 V controller needs the 1 kΩ / 2 kΩ divider on Echo. Leave the mode pads open. Nothing nearer than 23 cm can be measured."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 213.9,
+      "yPx": 315.2
+    },
+    {
+      "label": "Echo",
+      "xPx": 244.4,
+      "yPx": 315.2
+    },
+    {
+      "label": "Trig",
+      "xPx": 274.8,
+      "yPx": 315.2
+    },
+    {
+      "label": "5V",
+      "xPx": 305.3,
+      "yPx": 315.2
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v5"
+}

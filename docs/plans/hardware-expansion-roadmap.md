@@ -77,18 +77,42 @@ means a part manifest and importer render, publishable without an app release.
 | Digital and analog sensor parts, native-touch electrode, DMX fixture parts, expander and ADC modules | Data only | The types exist; the library has no part for several of them. Each needs a source-checked part and, where it has a body, assets. |
 | Parts for generic button, pot and encoder modules | Manifests replacing hard-coded pictures | See [parts library open work](../design/parts-library.md#open-work). |
 
-**Deferred, with reasons**
+## Hardware that needs an app release
 
-- WS2805 RGBCCT strips: five channels a pixel; no FastLED class.
-- UCS7604: in FastLED master, not checked against the pinned 3.10.10.
+The online library adds parts of a type, chip and size the installed app already
+drives (`src/build/parts/partTypes.ts`). Everything below needs code first, so it
+ships in an app release and not as a library part. This is the one list of such
+hardware; being on it is not a promise to build it.
+
+| Hardware | What the app lacks |
+| --- | --- |
+| **LEDs** | |
+| APA102, SK9822, HD107 strips | The sketch drives them, but the Build Diagram does not plan clocked strips (`PLANNED_ONE_WIRE_CHIPSETS` in `src/build/power/ledRail.ts`). |
+| WS2816 and SM16824E strips | Driven by the sketch; their wiring is not reviewed, so the Build Diagram does not plan them. |
+| SK6822, APA106 | A chipset entry. FastLED has a controller class for each. |
+| WS2805 RGBCCT strips | Five channels a pixel; no FastLED class. |
+| GS8208, TM1814, UCS2904, FW1906 | No FastLED support. |
+| UCS7604 | In FastLED master; not checked against the pinned release. |
+| HUB75 panels over 64 pixels a side, or not 1/16 or 1/32 scan | `ledOutputBlock.ts` and the `scan` field stop there. |
+| **Sensors** | |
+| Colour (TCS34725), gesture (APDS-9960), thermal camera (AMG8833) | A part type each. |
+| Load cell, heart rate, GPS, RFID | A part type each. |
+| LD2450 radar | A part type; it does not share the LD2410 frame. |
+| Analog and PDM microphones, MSGEQ7 | A capture path; FastLED audio needs I2S. |
+| **Outputs, displays and links** | |
+| Servo, stepper | A part type each. |
+| ULN2003A | The Darlington node is fixed at eight channels; this chip has seven. |
+| HT16K33 8-digit and 14-segment boards | The driver covers the four-digit, 7-segment board only. |
+| CAN, LoRa, nRF24, other UART serial devices | A part type each. |
+| USB and BLE MIDI | A part type; MIDI input is DIN only. |
+| **Controllers** | |
+| Any new board, including those under [next candidates](#next-candidates) | Boards are profiles built into the app, never library parts. |
+| HUB75 on MatrixPortal M4 | HUB75 output is ESP32-only ([HUB75 output](../design/hub75-output.md)); it needs a SAMD51 driver and the board's fixed pins. |
+
+**Not planned even with a release**
+
 - Gledopto and Athom controllers: no verified GPIO map found.
 - Pixelblaze: closed firmware; it does not run Arduino sketches.
-- Analog microphones and MSGEQ7: FastLED audio needs I2S.
-- Thermal camera (AMG8833), colour (TCS34725), gesture (APDS-9960), servo,
-  stepper, GPS, CAN, radio, load cell: each needs a new part type.
-- MatrixPortal M4: its job is a HUB75 panel, and the app's HUB75 output is
-  ESP32-only ([HUB75 output](../design/hub75-output.md)); a SAMD51 driver and the
-  board's fixed HUB75 pins come first.
 
 ## Controller profiles
 

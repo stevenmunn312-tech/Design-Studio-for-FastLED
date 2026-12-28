@@ -1,0 +1,32 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-hub75-panels"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://www.waveshare.com/product/modules/rgb-matrix-p2-64x64.htm (64 × 64, 2 mm pitch, 128 × 128 mm, 1/32 scan, 5 V, 15 W or less, 4 A supply recommended, which is 0.98 mA a pixel over 4096 pixels; header R1 G1 B1 GND R2 G2 B2 E A B C D CLK LAT OE GND)"
+    }
+  ],
+  "copy": {
+    "summary": "64 × 64, 2 mm pitch · HUB75 · 5 V"
+  },
+  "ledOutput": {
+    "chipset": "HUB75",
+    "supplyVolts": 5,
+    "fullWhiteMa": 0.98,
+    "scan": 32
+  }
+}

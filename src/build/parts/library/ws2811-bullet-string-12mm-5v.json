@@ -1,0 +1,48 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.superlightingled.com/dc5v12v-ws2811-lumineuse-luces-outdoor-waterproof-12mm-full-color-digital-diffused-individually-addressable-rgb-christmas-led-pixel-modules-string-lights-p-514.html (5 V or 12 V, WS2811, 50 pixels a string, 12 mm hole, 36 mm bullet, 100 mm of wire between pixels, though the page also gives 25 ft for a 5 V string, about 150 mm each; IP68; planned at 80 mA a pixel, the largest figure found)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://galopago.github.io/assets/pdf/WS2811_WATERPROOF_LED_STRING.pdf (8 mm LED, 12 mm hole, 60 mA and 0.3 W; red +, white data, blue ground)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://kno.wled.ge/basics/compatible-led-strips/ (WS2811 is usual in sealed 12 mm pixel strings, at 5 V or 12 V. No source states the colour order; RGB follows the 12 V string and stays editable)"
+    }
+  ],
+  "copy": {
+    "summary": "50 bullet pixels · WS2811 · 5 V · IP68",
+    "wiringNote": "Runs from 5 V; a 12 V string looks the same, so check the label. Wire colours vary: red is +5V, data is green or white, GND is blue or black. Feed 5 V at both ends of a string. If colours are wrong, change the colour order."
+  },
+  "ledOutput": {
+    "chipset": "WS2811",
+    "colorOrder": "RGB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 80,
+    "count": 50
+  }
+}

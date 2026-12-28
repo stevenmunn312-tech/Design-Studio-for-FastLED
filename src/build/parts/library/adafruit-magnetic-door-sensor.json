@@ -1,0 +1,43 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DigitalSensorInput"
+  ],
+  "categories": [
+    "switches-contacts"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "digitalSensor"
+      ],
+      "ref": "https://www.adafruit.com/product/375 (Reed switch, normally open, closes with the magnet nearer than 13 mm (15 mm at most); rated 100 mA, 200 V DC; ABS halves about 29 x 15 x 9 mm; product photograph for the shape and the two white leads)"
+    }
+  ],
+  "copy": {
+    "summary": "Door or lid switch: on while the magnet is near",
+    "optionLabel": "Magnetic door sensor (Adafruit 375)",
+    "optionOrder": 1,
+    "wiringNote": "One wire to the pin, the other to ground; either way round. The pin's internal pull-up is used. The output is on while the door is closed."
+  },
+  "pads": [
+    {
+      "label": "SIG",
+      "xPx": 282.7,
+      "yPx": 578.8
+    },
+    {
+      "label": "GND",
+      "xPx": 407.3,
+      "yPx": 580.6
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "none"
+}
