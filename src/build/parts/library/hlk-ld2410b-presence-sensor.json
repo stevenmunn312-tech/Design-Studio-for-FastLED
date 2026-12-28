@@ -1,0 +1,60 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PresenceInput"
+  ],
+  "categories": [
+    "motion-radar"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "presenceSensor"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/0792/0959/5187/files/ld2410B_Radar_Datasheet.pdf (35 x 7 mm, 1.27 mm pad pitch with 0.6 mm holes, pad order, 5 V supply of at least 200 mA, 3.3 V IO, 256000 baud, 0.75 m gates, 5 m range; photograph of the antenna face)"
+    }
+  ],
+  "interfaces": [
+    "uart"
+  ],
+  "copy": {
+    "summary": "Someone there, moving or still, and how far: up to 5 m",
+    "optionLabel": "HLK-LD2410B mmWave",
+    "wiringNote": "Power from 5 V, 200 mA or more; its UART is 3.3 V, so its TX wires straight to the board's RX pin. The pads are 1.27 mm apart: solder thin wires, because it does not fit a breadboard."
+  },
+  "pads": [
+    {
+      "label": "VCC",
+      "xPx": 414.4,
+      "yPx": 21.8
+    },
+    {
+      "label": "GND",
+      "xPx": 414.4,
+      "yPx": 37.0
+    },
+    {
+      "label": "RX",
+      "xPx": 414.4,
+      "yPx": 52.2
+    },
+    {
+      "label": "TX",
+      "xPx": 414.4,
+      "yPx": 67.5
+    },
+    {
+      "label": "OUT",
+      "xPx": 414.4,
+      "yPx": 82.7
+    }
+  ],
+  "padHoleRadiusPx": 3.6,
+  "supplyRail": "v5"
+}

@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 22 LED chipsets, 110 parts bundled with the app, 87 in the online library.
+67 boards, 22 LED chipsets, 110 parts bundled with the app, 107 in the online library.
 
 ## Boards
 
@@ -404,6 +404,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - 12 V single-colour 2835 strip — 3 LEDs at 60 LEDs/m
 - 24 V RGBW 5050 strip — 6 LEDs at 60 LEDs/m
 - 24 V tunable white strip — 6 LEDs at 60 LEDs/m
+- Adafruit LED pixel seed strand, 100 pixels at 10 cm, 5 V
 - Adafruit NeoPixel RGBW Stick, 8 pixels
 - SK6812 RGBW strip — 14 pixels at 144 LEDs/m
 - SK6812 RGBW strip — 3 pixels at 30 LEDs/m
@@ -411,6 +412,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - WS2811 12 V strip — 1 pixel of 3 LEDs at 30 LEDs/m
 - WS2811 24 V COB strip — 1 pixel at 10 pixels/m
 - WS2812B COB strip — 16 pixels at 160 pixels/m, 5 V
+- WS2813 strip — 6 pixels at 60 LEDs/m, 5 V
 - WS2814 24 V RGBW COB strip — 1 pixel at 14 pixels/m
 - WS2815 strip — 14 pixels at 144 LEDs/m, 12 V
 - WS2815 strip — 3 pixels at 30 LEDs/m, 12 V
@@ -421,6 +423,10 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - SK6812 RGBW LED ring, 12 pixels
 - SK6812 RGBW LED ring, 16 pixels
 - SK6812 RGBW LED ring, 24 pixels
+
+### LED outputs › Matrices
+
+- Adafruit NeoPixel NeoMatrix 8×8 (64 pixels), 5 V
 
 ### LED outputs › HUB75 panels
 
@@ -444,6 +450,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Copper foil touch pad, 50 x 25 mm (Adafruit 1127 tape)
 - Membrane 1x4 keypad
 - Membrane 3x4 matrix keypad
+- Rugged metal pushbutton with LED ring, 16 mm (Adafruit 481)
 
 ### Inputs › Knobs and joysticks
 
@@ -453,11 +460,13 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### Inputs › Switches and contacts
 
+- Altronics S5184A pressure mat switch (760 × 530 mm)
 - Magnetic contact switch, door sensor (Adafruit 375)
 
 ### Inputs › DMX and MIDI
 
 - Chauvet DJ SlimPAR 56, 7-channel mode
+- FlexFire DMX-4CH-8A LED strip decoder, 4 channels
 - SparkFun RS-485 transceiver breakout (SP3485)
 
 ### Inputs › Motion and presence
@@ -467,9 +476,15 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### Inputs › Motion and presence › Infrared (PIR)
 
 - Adafruit mini PIR motion sensor (4871)
+- AM312 mini PIR motion sensor
+
+### Inputs › Motion and presence › Radar (microwave and mmWave)
+
+- HLK-LD2410B 24 GHz mmWave presence sensor
 
 ### Inputs › Distance
 
+- Sharp GP2Y0A02YK0F infrared distance sensor (20-150 cm)
 - Sharp GP2Y0A21YK0F infrared distance sensor (10-80 cm)
 
 ### Inputs › Distance › Ultrasonic
@@ -485,6 +500,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - Adafruit LIS3DH triple-axis accelerometer (2809)
 - Adafruit LSM6DS3TR-C 6-DoF IMU (4503)
+- Adafruit LSM6DSOX accelerometer and gyroscope (STEMMA QT)
 
 ### Inputs › Light
 
@@ -512,6 +528,10 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Adafruit PCF8523 real-time clock (3295)
 - PCF8563 RTC module (CR1220)
 
+### Audio › Power amplifiers
+
+- TPA3116D2 2 × 50 W stereo amplifier board (AUX, volume)
+
 ### Displays › Segment displays
 
 - Adafruit 0.56" 4-digit 7-segment display with HT16K33 I2C backpack (878)
@@ -525,22 +545,43 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - GC9A01 1.28-inch 240x240 round TFT
 - ST7735S 1.8-inch 128x160 TFT (red PCB, SD slot)
+- Waveshare 1.69-inch 240×280 LCD module (ST7789V2)
 
 ### Power › Supplies
 
+- Mean Well HLG-150H-12 power supply (12 V 12.5 A, IP67)
 - Mean Well LPV-100-12 power supply (12 V 8.5 A, IP67)
+- Mean Well LPV-100-24 power supply (24 V 4.2 A, IP67)
+- Mean Well LPV-60-5 power supply (5 V 8 A, IP67)
 - Mean Well LRS-100-12 power supply (12 V 8.5 A)
 - Mean Well LRS-100-24 power supply (24 V 4.5 A)
 - Mean Well LRS-100-5 power supply (5 V 18 A)
 - Mean Well LRS-150-12 power supply (12 V 12.5 A)
 - Mean Well LRS-150-24 power supply (24 V 6.5 A)
 - Mean Well LRS-200-12 power supply (12 V 17 A)
+- Mean Well LRS-200-24 power supply (24 V 8.8 A)
 - Mean Well LRS-200-5 power supply (5 V 40 A)
 - Mean Well LRS-350-24 power supply (24 V 14.6 A)
 - Mean Well LRS-50-12 power supply (12 V 4.2 A)
 - Mean Well LRS-50-5 power supply (5 V 10 A)
 - Mean Well LRS-75-12 power supply (12 V 6 A)
 - Mean Well LRS-75-5 power supply (5 V 14 A)
+
+### Power › Batteries › Cells
+
+- Molicel INR-21700-P42A 21700 cell (4200 mAh, 45 A)
+
+### Power › Power conversion › Step-down (buck)
+
+- Pololu D36V50F5 5 V step-down regulator (5.5 A)
+
+### Power › Power conversion › USB-C PD triggers
+
+- Adafruit HUSB238 USB-C PD trigger breakout
+
+### Cooling
+
+- Noctua NF-A8 5V PWM fan (80 mm)
 
 ### I/O expansion
 

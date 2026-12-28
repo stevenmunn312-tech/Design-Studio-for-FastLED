@@ -1,0 +1,50 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DigitalSensorInput"
+  ],
+  "categories": [
+    "switches-contacts"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.altronics.com.au/product/s5184a-760-x-530mm-pressure-mat-normally-open (760 x 530 mm, 6 mm thick, 50 cm flylead, single normally open contact, for under carpet or rugs; photograph)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "render",
+        "notes",
+        "digitalSensor"
+      ],
+      "ref": "https://assets.altronics.com.au/files/datasheets/S5184A.pdf (Three corner holes, lead position, black PVC, 20 ohm maximum contact resistance, 100 V DC 0.5 A, 3 kg to operate, 30,000 operations; its size differs from the product page)"
+    }
+  ],
+  "copy": {
+    "summary": "Floor mat switch: on while someone stands on it",
+    "optionLabel": "Pressure mat (Altronics S5184A)",
+    "optionOrder": 3,
+    "wiringNote": "One wire to the pin, the other to ground; either way round. The pin's internal pull-up is used. Lay the mat flat and do not fold or roll it. A long lead can pick up noise: twist the two wires together."
+  },
+  "pads": [
+    {
+      "label": "SIG",
+      "xPx": 1070.4,
+      "yPx": 916.9
+    },
+    {
+      "label": "GND",
+      "xPx": 1123.2,
+      "yPx": 916.9
+    }
+  ],
+  "padHoleRadiusPx": 6.2,
+  "supplyRail": "none"
+}

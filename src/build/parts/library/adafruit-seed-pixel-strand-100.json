@@ -1,0 +1,48 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/product-files/6026/P6026-P010100NA3SA1-C21280-001.pdf (SK6812, 5 V, 100 LEDs on 10 m, 100 mm pitch, 0.06 W an LED (12 mA), IP65, 3-pin JST SM at both ends; planned at 20 mA a pixel, above the sheet and matching the 0.1 W another maker gives for a similar strand)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/6026 (Red V+, green ground, black data; female connector usually the input; 6 V maximum; photographs)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://lededittm.com/1000-3000pcs-ws2812-led-pebble-pixel-string-light/ (A similar strand from another maker: green, red, blue data order and 0.1 W an LED. No source states the order for this strand)"
+    }
+  ],
+  "copy": {
+    "summary": "100 tiny pixels on thin wire, 10 cm apart · SK6812 · 5 V",
+    "optionLabel": "Adafruit seed pixel strand, 100 at 10 cm",
+    "wiringNote": "Red is +5V, green is ground and black is data on Adafruit's strand, but wire order can vary: check with a meter first. Data wants 5 V logic, so a 3.3 V board needs a level shifter. The wire is thin: feed 5 V at both ends. If colours are wrong, change the colour order."
+  },
+  "ledOutput": {
+    "chipset": "SK6812",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 20,
+    "count": 100
+  }
+}

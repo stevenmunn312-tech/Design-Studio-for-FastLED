@@ -1,0 +1,27 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerConverter"
+  ],
+  "categories": [
+    "power-buck"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerConverter"
+      ],
+      "ref": "https://www.pololu.com/product/4091 (1.0 x 1.0 x 0.375 in, 5.5-50 V in, 5 V out with 4% accuracy, 5.5 A typical maximum at 36 V in, 80-95% typical efficiency, a continuous current graph that falls from about 5.4 A at 36 V to about 3.5 A at 50 V (so the input is planned to 36 V), 40 V reverse protection, pad names and joined holes, protection features; photographs of both sides. The minimum headroom of 1.5 V is planned on the safe side of the page's dropout graph)"
+    }
+  ],
+  "copy": {
+    "summary": "Controller or LED rail · 5.5-36 V in, 5 V 5.5 A",
+    "wiringNote": "VIN and GND in, VOUT and GND out: use both holes of each pair at high current. Leave EN, PG and VRP unwired. The board accepts 50 V, but above 36 V it cannot give 5.5 A. It gets hot at high current: leave space around it."
+  }
+}

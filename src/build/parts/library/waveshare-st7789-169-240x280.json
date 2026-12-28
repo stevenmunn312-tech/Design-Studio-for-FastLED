@@ -1,0 +1,98 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "TransportDisplay"
+  ],
+  "categories": [
+    "display-tft"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "display"
+      ],
+      "ref": "https://www.waveshare.com/wiki/1.69inch_LCD_Module (ST7789V2, 240 x 280, 4-wire SPI, 3.3 V or 5 V, 31.5 x 39.0 mm board, 27.972 x 32.634 mm active area, pin names; drawing and photographs)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/1/_/1.69inch-lcd-module-7.jpg (The colour of each cable wire beside its printed name)"
+    },
+    {
+      "facts": [
+        "notes",
+        "tftPanel"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit-ST7735-Library/blob/master/Adafruit_ST7789.cpp (Inversion on, RGB order, and 280 rows centred in 320, an offset of 20)"
+    }
+  ],
+  "interfaces": [
+    "spi"
+  ],
+  "copy": {
+    "summary": "1.69-inch 240×280 colour TFT, rounded corners",
+    "optionLabel": "Waveshare 1.69-inch LCD (ST7789V2)",
+    "optionOrder": 6,
+    "wiringNote": "Power VCC from 3.3 V, the same voltage as the controller's pins. DIN is SPI MOSI and CLK the SPI clock; the panel sends nothing back. On Waveshare's own cable, grey is VCC and brown is GND: check the names printed on the back. Keep text out of the rounded corners."
+  },
+  "tftPanel": {
+    "colorOrder": "RGB",
+    "mirroredColumns": false,
+    "invert": true,
+    "columnOffset": 0,
+    "rowOffset": 20
+  },
+  "pads": [
+    {
+      "label": "BL",
+      "xPx": 92.8,
+      "yPx": 611.8
+    },
+    {
+      "label": "RST",
+      "xPx": 123.4,
+      "yPx": 611.8
+    },
+    {
+      "label": "DC",
+      "xPx": 154.0,
+      "yPx": 611.8
+    },
+    {
+      "label": "CS",
+      "xPx": 184.7,
+      "yPx": 611.8
+    },
+    {
+      "label": "CLK",
+      "xPx": 215.3,
+      "yPx": 611.8
+    },
+    {
+      "label": "DIN",
+      "xPx": 246.0,
+      "yPx": 611.8
+    },
+    {
+      "label": "GND",
+      "xPx": 276.6,
+      "yPx": 611.8
+    },
+    {
+      "label": "VCC",
+      "xPx": 307.2,
+      "yPx": 611.8
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

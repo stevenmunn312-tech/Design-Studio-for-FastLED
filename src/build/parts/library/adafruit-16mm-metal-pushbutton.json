@@ -1,0 +1,79 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "ButtonBank"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "logicVoltage",
+        "pinLabelsLeftToRight",
+        "render",
+        "notes",
+        "button",
+        "lamp"
+      ],
+      "ref": "https://www.adafruit.com/product/481 (16 mm hole, one NO and one NC contact, 3 A at 250 VDC, 1-13 mm panel, 6 V lamp with resistor for 3-6 V, about 20 mA; photographs of the terminals)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/datasheets/metal16mmbuttons.jpg (18 mm bezel, M16 x 1 thread, 19 mm nut, terminal positions and size)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "16 mm metal button with a lit ring",
+    "optionLabel": "16 mm metal pushbutton (Adafruit 481)",
+    "optionOrder": 5,
+    "wiringNote": "C1 to ground and NO1 to a pin with a pull-up: the pin reads low while pressed. Leave NC1 unwired. The ring has its own resistor and runs from 5 V; it stays lit. Lamp + is the left lug seen from behind with the three switch lugs at the bottom."
+  },
+  "button": {
+    "contact": "no",
+    "output": "contact"
+  },
+  "lamp": {
+    "kind": "rated",
+    "volts": 5,
+    "currentMa": 20,
+    "positivePad": "LED+",
+    "negativePad": "LED-"
+  },
+  "pads": [
+    {
+      "label": "NC",
+      "xPx": 155.1,
+      "yPx": 222.7
+    },
+    {
+      "label": "NO",
+      "xPx": 200.0,
+      "yPx": 222.7
+    },
+    {
+      "label": "COM",
+      "xPx": 244.9,
+      "yPx": 222.7
+    },
+    {
+      "label": "LED+",
+      "xPx": 129.2,
+      "yPx": 169.1
+    },
+    {
+      "label": "LED-",
+      "xPx": 270.8,
+      "yPx": 169.1
+    }
+  ],
+  "padHoleRadiusPx": 8.6,
+  "supplyRail": "none"
+}

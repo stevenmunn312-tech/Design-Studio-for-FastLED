@@ -1,0 +1,59 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "CoolingFanOutput"
+  ],
+  "categories": [
+    "cooling"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes",
+        "fan"
+      ],
+      "ref": "https://www.noctua.at/en/products/nf-a8-5v-pwm/specifications (80 x 80 x 25 mm, 5 V, 2200 rpm, 400 rpm at 20% PWM, stopped at 0%, 0.75 W, which is 0.15 A; product photographs)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "fan"
+      ],
+      "ref": "https://cdn.noctua.at/media/Noctua_PWM_specifications_white_paper.pdf (Lead colours and order, 25 kHz PWM, open-collector tachometer with two pulses a turn and 5 mA maximum)"
+    }
+  ],
+  "copy": {
+    "summary": "80 mm 5 V fan, 25 kHz PWM control and tachometer feedback",
+    "optionLabel": "Noctua NF-A8 5V PWM",
+    "wiringNote": "Power it from 5 V. PWM is a 25 kHz active-high controller signal; RPM is an open-collector tachometer output with two pulses per revolution. This first firmware path supports ESP32-family boards."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 382.0,
+      "yPx": 1099.6
+    },
+    {
+      "label": "VCC",
+      "xPx": 454.0,
+      "yPx": 1099.6
+    },
+    {
+      "label": "RPM",
+      "xPx": 526.0,
+      "yPx": 1099.6
+    },
+    {
+      "label": "PWM",
+      "xPx": 598.0,
+      "yPx": 1099.6
+    }
+  ],
+  "padHoleRadiusPx": 10.8,
+  "supplyRail": "v5"
+}

@@ -3,7 +3,7 @@
 Runbook for the online parts library: where it is hosted, who holds its signing
 keys, and how a part is published. The transport contract (envelope, index
 payload, key rotation) is in the [parts library](../design/parts-library.md#transport).
-Eighty-seven parts are published (last published 2026-12-29); the live
+One hundred and seven parts are published (last published 2026-12-29); the live
 `index.json` is the list.
 
 ## Which releases can download parts
@@ -188,3 +188,28 @@ GND, BI, DI, +12V. Revision 2 corrects the order, turns the LED packages so thei
 legs face the long edges, and removes passives the makers' strips do not show. The
 bundled `ws2815-strip-60` had the same fault and is also at revision 2; that one
 reaches users with an app release. Every live file matched its signed SHA-256.
+
+### The second 2026-12-29 batch
+
+Twenty parts, source-checked by agents independent of the drafter and published
+on Steve's go. Every live file matched its signed SHA-256.
+
+- **Parts.** WS2813 5 V strip 60/m, Adafruit seed pixel strand and NeoMatrix 8×8;
+  Mean Well LPV-100-24, LPV-60-5, LRS-200-24 and HLG-150H-12; Pololu D36V50F5,
+  Adafruit HUSB238 and the Molicel P42A cell; HLK-LD2410B, AM312, Altronics S5184A
+  pressure mat, Sharp GP2Y0A02YK0F, Adafruit LSM6DSOX and 16 mm metal button;
+  Waveshare 1.69-inch LCD, TPA3116D2 stereo board, Noctua NF-A8 5V PWM and the
+  FlexFire DMX-4CH-8A decoder.
+- **Facts no source settles.** Colour order of the seed pixel strand; the P42A's
+  wrap colour; the pressure mat's size (the maker's page and datasheet disagree;
+  the page is used).
+- **Limits chosen on the safe side.** The D36V50F5 takes 50 V, but Pololu's graph
+  falls from about 5.4 A at 36 V to 3.5 A at 50 V, so its input is planned to 36 V.
+  The P42A is planned at its 4000 mAh minimum.
+- **Corrected by the check.** The D36V50F5's input range, the LPV-100-24's
+  derating (full load to 50 C, not 40 C as on the 12 V model), the NeoMatrix's
+  port order and SK6812 pixels, the Waveshare cable colours, the TPA3116D2 board's
+  supplied heat sink and the NF-A8's supply rail.
+- **Bundled fan.** The same check showed that the bundled NF-A4x10 named the 3.3 V
+  rail, so the Build Diagram fed a 5 V fan from 3.3 V. It is at revision 2 on the
+  5 V rail; that fix reaches users with an app release.

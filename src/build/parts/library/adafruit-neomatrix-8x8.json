@@ -1,0 +1,46 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-matrices"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/1487 (71.17 x 71.17 x 3.28 mm, 64 5050 pixels, SK6812 since May 2023 and WS2812B before, 5 V, up to 3.5 A, 60 mA a pixel; pixel pitch, ports, holes and printing measured from the front photograph)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/970x728/1487-07.jpg (The names DIN, 5V, GND and GND, 5V, DOUT beside the two ports, matched to the front by the traces' plated holes)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-neopixel-uberguide/neomatrix-library (Example code uses the green, red, blue order)"
+    }
+  ],
+  "copy": {
+    "summary": "8 × 8, 8.9 mm pitch · SK6812 (WS2812B on older boards) · 5 V",
+    "optionLabel": "Adafruit NeoMatrix 8×8",
+    "wiringNote": "DIN is at the upper left with the printing upright; the names are on the back. DIN wants 5 V logic, so a 3.3 V board needs a level shifter. Feed 5 V from the supply, not from the controller."
+  },
+  "ledOutput": {
+    "chipset": "SK6812",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 60
+  }
+}

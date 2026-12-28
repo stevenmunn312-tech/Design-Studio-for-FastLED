@@ -1,0 +1,51 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DmxTransceiver"
+  ],
+  "categories": [
+    "dmx-midi"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://en.wikipedia.org/wiki/DMX512 (The 120 ohm terminator at the end of the line)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "dmxFixture"
+      ],
+      "ref": "https://www.flexfireleds.com/products/dmx512-4-channel-decoder (165 x 70 x 37 mm, 12-36 V DC, 4 x 8 A, four DMX channels, RJ45, XLR and screw terminals, address keys and display; panel photograph and its sheet for the layout)"
+    }
+  ],
+  "copy": {
+    "summary": "Drives plain RGBW strip from DMX, 4 × 8 A",
+    "optionLabel": "FlexFire DMX-4CH-8A decoder",
+    "wiringNote": "Set its start address to this one. It runs plain 12-36 V LED strip, not addressable strip, from its own DC supply, which this app does not size. Only the DMX line comes from your build. Fit a 120 Ω terminator at the last fixture."
+  },
+  "dmxFixture": {
+    "channels": [
+      {
+        "role": "red"
+      },
+      {
+        "role": "green"
+      },
+      {
+        "role": "blue"
+      },
+      {
+        "role": "white"
+      }
+    ]
+  },
+  "supplyRail": "none"
+}

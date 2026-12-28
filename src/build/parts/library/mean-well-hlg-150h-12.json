@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/HLG-150H/HLG-150H-spec.pdf (Case 954D, 228 mm over the ears, 204 mm body, 68 x 38.8 mm, 4.2 mm ear slots 34.2 mm apart, 300 mm cables: FG green/yellow, AC/L brown, AC/N blue, +V red, -V black; 12 V 12.5 A 150 W, tolerance 2.5%, 91.5% efficiency, 90-305 VAC, 1.7 A at 115 VAC and 0.75 A at 230 VAC, 65 A cold-start inrush at 230 VAC (used for 115 VAC too); constant current limiting; type suffixes and IP ratings)"
+    }
+  ],
+  "copy": {
+    "summary": "12 V 12.5 A (150 W) · IP67 metal case · 90-305 VAC",
+    "optionLabel": "Mean Well HLG-150H-12 (IP67)",
+    "optionOrder": 19,
+    "wiringNote": "Sealed, with cables: brown L, blue N and green/yellow earth in; red +V and black -V out. Connect the earth first. Make the mains joints in a rated, closed box. These facts are for the plain type; A and B types add trimmers or a dimming lead."
+  }
+}

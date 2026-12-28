@@ -1,0 +1,26 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "BatteryPack"
+  ],
+  "categories": [
+    "battery-cells"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "batteryCell"
+      ],
+      "ref": "https://www.molicel.com/wp-content/uploads/INR21700P42A-V4-80092.pdf (4200 mAh typical, 4000 mAh minimum, 3.6 V nominal, 4.2 V charge, 2.5 V cut-off, 4.2 A standard charge, 45 A maximum continuous discharge, 10 mOhm AC and 16 mOhm DC, charge 0 to 45 C, discharge -40 to 60 C, 21.7 x 70.2 mm maximum)"
+    }
+  ],
+  "copy": {
+    "summary": "21700 li-ion · 3.6 V, 4000 mAh, 45 A continuous"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MotionInput"
+  ],
+  "categories": [
+    "motion-pir"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "logicVoltage",
+        "notes",
+        "motionSensor"
+      ],
+      "ref": "https://esphome-workshop.pages.dev/devices/am312-pir-sensor (2.7-12 V supply, output high for about 2 seconds, under 0.1 mA, range and angle)"
+    },
+    {
+      "facts": [
+        "render",
+        "notes"
+      ],
+      "ref": "https://kunkune.co.uk/shop/arduino-sensors/am312-mini-ir-infrared-pir-body-motion-human-sensor/ (Supply and range; photographs of the board, about 10 x 8 mm)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "pinLabelsLeftToRight",
+        "render",
+        "motionSensor"
+      ],
+      "ref": "https://makerselectronics.com/product/am312-mini-pir-motion-sensor-module/ (12 x 25 mm overall, output about 3.3 V; photograph showing the -, O and + marks)"
+    }
+  ],
+  "copy": {
+    "summary": "Tiny infrared motion sensor, 3.3 V out",
+    "optionLabel": "AM312 mini PIR",
+    "optionOrder": 4,
+    "wiringNote": "Power + from 3.3 V (2.7-12 V works). OUT is 3.3 V logic and goes high for about 2 seconds on motion. Follow the -, O and + marks on the board; there is nothing to adjust."
+  },
+  "motionSensor": {
+    "activeLevel": "high",
+    "holdSeconds": 2,
+    "supplyVolts": 3.3
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 119.6,
+      "yPx": 751.2
+    },
+    {
+      "label": "OUT",
+      "xPx": 200.0,
+      "yPx": 751.2
+    },
+    {
+      "label": "VCC",
+      "xPx": 280.4,
+      "yPx": 751.2
+    }
+  ],
+  "padHoleRadiusPx": 15.8,
+  "supplyRail": "v3v3"
+}

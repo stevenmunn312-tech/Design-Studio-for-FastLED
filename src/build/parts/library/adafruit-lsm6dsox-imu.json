@@ -1,0 +1,88 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MotionVectorInput"
+  ],
+  "categories": [
+    "inertial-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes",
+        "motionVectorSensor"
+      ],
+      "ref": "https://www.adafruit.com/product/4438 (25.6 x 17.8 x 4.6 mm, 3-5 V, STEMMA QT sockets, sensor ranges; product photograph for the layout)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes",
+        "motionVectorSensor"
+      ],
+      "ref": "https://learn.adafruit.com/lsm6dsox-and-ism330dhc-6-dof-imu/pinouts (Header names and use, I2C addresses 0x6A and 0x6B)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Accelerometer and gyroscope over I2C",
+    "optionLabel": "Adafruit LSM6DSOX (4438)",
+    "optionOrder": 4,
+    "wiringNote": "Power VIN from 3.3 V. Answers on 0x6A; tie DO high for 0x6B. Leave 3Vo, CS, I1, I2 and the top header unwired."
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 48.2,
+      "yPx": 236.0
+    },
+    {
+      "label": "3Vo",
+      "xPx": 86.1,
+      "yPx": 236.0
+    },
+    {
+      "label": "GND",
+      "xPx": 124.1,
+      "yPx": 236.0
+    },
+    {
+      "label": "SCL",
+      "xPx": 162.0,
+      "yPx": 236.0
+    },
+    {
+      "label": "SDA",
+      "xPx": 200.0,
+      "yPx": 236.0
+    },
+    {
+      "label": "DO",
+      "xPx": 238.0,
+      "yPx": 236.0
+    },
+    {
+      "label": "CS",
+      "xPx": 275.9,
+      "yPx": 236.0
+    },
+    {
+      "label": "I1",
+      "xPx": 313.9,
+      "yPx": 236.0
+    },
+    {
+      "label": "I2",
+      "xPx": 351.8,
+      "yPx": 236.0
+    }
+  ],
+  "padHoleRadiusPx": 7.4,
+  "supplyRail": "v3v3"
+}

@@ -576,8 +576,9 @@ fields, no migration.
 ## Open work
 
 - Part-request template, triage and the authoring skill (see above).
-- Parts for the new types: the Digital sensor type has two published parts, and
-  the Analog sensor, native-touch electrode and DMX fixture types have one each.
+- Parts for the new types: the Digital sensor type has three published parts,
+  the Analog sensor and DMX fixture types have two each, and the native-touch
+  electrode type has one.
 - Generic button, pot and encoder module pictures are still code
   (`BUTTON_MODULE_FOOTPRINT_MM`, `POT_MODULE_FOOTPRINT_MM`, `UNCATALOGUED_PADS`,
   hand-written shelf rows). They should become bundled manifests; this needs

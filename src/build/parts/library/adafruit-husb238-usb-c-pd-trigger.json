@@ -1,0 +1,36 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PdTriggerSource"
+  ],
+  "categories": [
+    "power-usb-pd"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "pdTrigger"
+      ],
+      "ref": "https://www.adafruit.com/product/5807 (24.5 x 20.2 x 4.9 mm, 5/9/12/15/18/20 V, jumper selection, 5 V 1 A as supplied; product photographs for the layout)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes",
+        "pdTrigger"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-husb238-usb-type-c-power-delivery-breakout (Jumper use, terminal and header names, 1, 2 and 3 A current choices)"
+    }
+  ],
+  "copy": {
+    "summary": "Asks a USB-C charger for 5, 9, 12, 15, 18 or 20 V",
+    "optionLabel": "Adafruit HUSB238 (5807)",
+    "wiringNote": "A power source, not a signal device: nothing connects to a GPIO. Set the voltage and current jumpers before connecting a load. It asks for 5 V as supplied, and for 20 V with every voltage jumper open. The charger must support PD."
+  }
+}

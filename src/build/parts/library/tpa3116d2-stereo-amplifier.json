@@ -1,0 +1,90 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerAmplifier"
+  ],
+  "categories": [
+    "audio-power-amplifiers"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerAmp"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/1509/1638/files/TPA3116D2_stereo_datasheet.pdf (64 x 51 x 22 mm board, 4.5-24 V, 2 x 50 W, 4-8 ohm, terminal order, AUX socket and switched volume control, and that the supplied cooler does not allow full power; photographs for the layout)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://www.ti.com/product/TPA3116D2 (Class-D with bridge-tied outputs, so neither speaker lead is ground)"
+    }
+  ],
+  "copy": {
+    "summary": "2 x 50 W at 24 V, less at 12 V — line level in",
+    "optionLabel": "TPA3116D2 stereo board",
+    "optionOrder": 4,
+    "wiringNote": "Needs its own 12 V supply (4.5-24 V works); the controller cannot power it. Feed it from the line out of a DAC, not I2S. Neither speaker lead is ground. The supplied heat sink is not enough for full power. Turn the volume knob past its click to switch it on."
+  },
+  "powerAmp": {
+    "device": "TPA3116D2",
+    "supplyVolts": 12,
+    "channels": 2,
+    "inputKind": "line"
+  },
+  "pads": [
+    {
+      "label": "INR",
+      "xPx": 241.4,
+      "yPx": 251.0
+    },
+    {
+      "label": "AGND",
+      "xPx": 241.4,
+      "yPx": 313.4
+    },
+    {
+      "label": "INL",
+      "xPx": 241.4,
+      "yPx": 375.9
+    },
+    {
+      "label": "VCC",
+      "xPx": 918.5,
+      "yPx": 271.8
+    },
+    {
+      "label": "GND",
+      "xPx": 918.5,
+      "yPx": 333.0
+    },
+    {
+      "label": "R+",
+      "xPx": 918.5,
+      "yPx": 148.2
+    },
+    {
+      "label": "R-",
+      "xPx": 918.5,
+      "yPx": 210.6
+    },
+    {
+      "label": "L+",
+      "xPx": 918.5,
+      "yPx": 394.2
+    },
+    {
+      "label": "L-",
+      "xPx": 918.5,
+      "yPx": 455.5
+    }
+  ],
+  "padHoleRadiusPx": 14.4,
+  "supplyRail": "v12"
+}

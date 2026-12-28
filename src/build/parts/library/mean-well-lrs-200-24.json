@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/LRS-200/LRS-200-SPEC.PDF (215 x 115 x 30 mm; 9-way block: 1 AC/L, 2 AC/N, 3 FG, 4-6 -V, 7-9 +V; LRS-200-24: 24 V 8.8 A 211.2 W, 21.6-28.8 V adjust, 89.5% efficiency, 90-132 or 180-264 VAC by switch, 4 A at 115 VAC and 2.2 A at 230 VAC, 60 A cold-start inrush; the note on EN 61000-3-2. The same case as the published LRS-200-12)"
+    }
+  ],
+  "copy": {
+    "summary": "24 V 8.8 A (211.2 W) · 115/230 VAC by switch",
+    "optionLabel": "Mean Well LRS-200-24",
+    "optionOrder": 18,
+    "wiringNote": "Set the 115/230 V switch to your mains before you plug in. In the EU, on 220 V mains or higher, Mean Well says not to use this supply in a lighting system or in equipment that draws more than 75 W: it does not meet the harmonic current rules (EN 61000-3-2)."
+  }
+}

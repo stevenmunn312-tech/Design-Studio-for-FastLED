@@ -1,0 +1,56 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.superlightingled.com/5v-ws2813-5050-rgb-individually-addressable-led-light-strip-60ledsm-p-2006.html (5 V, 10 mm PCB, 60 LEDs/m, 18 W/m, cut at every LED; planned at 60 mA a pixel from those 18 W)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.seeedstudio.com/WS2813B-Digital-RGB-LED-Flexi-Strip-60-LED-1-Meter-p-2817.html (Photographs of the white strip: four pads at each cut, GND, BI/BO, DI/DO, +5V, with an arrow showing data direction)"
+    },
+    {
+      "facts": [
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.ledyilighting.com/wp-content/uploads/2025/02/WS2813-datasheet.pdf (Backup data input beside the main data input; 24-bit data sent green, red, blue)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://quinled.info/quinled-dig-uno-wiring-guide/ (The backup data line is tied to GND at the start of the strip)"
+    }
+  ],
+  "copy": {
+    "summary": "60 LEDs/m, backup data line · WS2813 · 5 V",
+    "optionLabel": "WS2813 5 V strip, 60/m",
+    "wiringNote": "DI takes the data; tie BI to GND at the first pixel. Pad order varies: follow the letters on your strip. DI wants 5 V logic, so a 3.3 V board needs a level shifter. Feed 5 V at both ends of a long run."
+  },
+  "ledOutput": {
+    "chipset": "WS2813",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 60,
+    "maxCount": 300,
+    "cutEvery": 1
+  }
+}
