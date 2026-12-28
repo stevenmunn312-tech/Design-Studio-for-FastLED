@@ -1,0 +1,27 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerConverter"
+  ],
+  "categories": [
+    "power-buck"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerConverter"
+      ],
+      "ref": "https://www.pololu.com/product/5671 (1.7 x 1.25 x 0.35 in, 5-60 V in, 5 V out with 3% accuracy, 11 A, a continuous current graph (15.5 A at 8-12 V, 11 A at 42 V, 8.4 A at 60 V), 85-95% typical efficiency, protection features, pad names; photographs of both sides. The input minimum of 6 V and headroom of 1 V are planned on the safe side)"
+    }
+  ],
+  "copy": {
+    "summary": "Controller or LED rail · 6-42 V in, 5 V 11 A",
+    "wiringNote": "The names are on the other side: check VIN and VOUT there before you solder, because the order reverses when you turn the board. Use the large holes and thick wire. Leave PG, PFM, ENA and ENB unwired. It gets hot at high current: leave space around it."
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "AnalogSensorInput"
+  ],
+  "categories": [
+    "analog-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "analogSensor"
+      ],
+      "ref": "https://www.adafruit.com/product/1733 (7-24 V, 0.4 V at 0 m/s to 2.0 V at 32.4 m/s, wire colours, 105 mm high, 102 mm from centre to cup, 70 mm arms, 99 cm cable, no water rating; photographs)"
+    }
+  ],
+  "copy": {
+    "summary": "Wind speed, 0 to 32 m/s, as a voltage",
+    "optionLabel": "Adafruit anemometer (1733)",
+    "optionOrder": 4,
+    "wiringNote": "Brown to 12 V (7-24 V works, 5 V does not), black to ground, blue to an analog pin. Blue reads 0.4 to 2.0 V from still air to 32.4 m/s, inside a 3.3 V pin's range. Never connect brown to the board. Join the 12 V supply's ground to the board. Not waterproof."
+  },
+  "pads": [
+    {
+      "label": "VCC",
+      "xPx": 523.9,
+      "yPx": 1253.5
+    },
+    {
+      "label": "GND",
+      "xPx": 600.0,
+      "yPx": 1253.5
+    },
+    {
+      "label": "OUT",
+      "xPx": 676.1,
+      "yPx": 1253.5
+    }
+  ],
+  "padHoleRadiusPx": 8.2,
+  "supplyRail": "v12",
+  "powerPadLabel": "VCC"
+}

@@ -1,0 +1,108 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "EthernetModule"
+  ],
+  "categories": [
+    "network"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ethernet"
+      ],
+      "ref": "https://www.pusr.com/download/datasheet/USR-ES1_datasheet.pdf (23 x 28.5 x 24 mm, header positions, W5500, 3.3 V and at least 200 mA, SPI modes 0 and 3 to 80 MHz)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight"
+      ],
+      "ref": "https://www.mikrocontroller.net/attachment/378726/USR-ES1_sch.pdf (The signal at each pin of J1 and J2)"
+    },
+    {
+      "facts": [
+        "render",
+        "pinLabelsLeftToRight",
+        "notes"
+      ],
+      "ref": "https://joy-it.net/en/products/SBC-USR-ES1 (Photographs of both sides, with the names printed beside J1)"
+    }
+  ],
+  "interfaces": [
+    "spi"
+  ],
+  "copy": {
+    "summary": "W5500 wired Ethernet over SPI, 3.3 V",
+    "optionLabel": "USR-ES1 (W5500 Lite)",
+    "wiringNote": "Power it from 3.3 V only, from a supply that can give 200 mA or more. Every network node (Art-Net, sACN, DDP, Web Remote, NTP...) uses this link instead of Wi-Fi. Follow the names printed on your board: copies use short forms such as MO for MOSI."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 255.4,
+      "yPx": 27.4
+    },
+    {
+      "label": "GND",
+      "xPx": 221.9,
+      "yPx": 27.4
+    },
+    {
+      "label": "MOSI",
+      "xPx": 188.4,
+      "yPx": 27.4
+    },
+    {
+      "label": "SCLK",
+      "xPx": 154.9,
+      "yPx": 27.4
+    },
+    {
+      "label": "CS",
+      "xPx": 121.4,
+      "yPx": 27.4
+    },
+    {
+      "label": "INT",
+      "xPx": 87.8,
+      "yPx": 27.4
+    },
+    {
+      "label": "GND",
+      "xPx": 255.4,
+      "yPx": 295.6
+    },
+    {
+      "label": "3V3",
+      "xPx": 221.9,
+      "yPx": 295.6
+    },
+    {
+      "label": "3V3",
+      "xPx": 188.4,
+      "yPx": 295.6
+    },
+    {
+      "label": "NC",
+      "xPx": 154.9,
+      "yPx": 295.6
+    },
+    {
+      "label": "RST",
+      "xPx": 121.4,
+      "yPx": 295.6
+    },
+    {
+      "label": "MISO",
+      "xPx": 87.8,
+      "yPx": 295.6
+    }
+  ],
+  "padHoleRadiusPx": 6.1,
+  "supplyRail": "v3v3"
+}

@@ -1,0 +1,35 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerConverter"
+  ],
+  "categories": [
+    "power-buck"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerConverter"
+      ],
+      "ref": "https://protosupplies.com/product/mp1584-mini-adjustable-dc-dc-step-down-module/ (4.5-28 V in, 0.8-20 V out, measured 1.5 A continuous and 2 A peak, 1.6 V dropout, 82-91% efficiency, trimmer direction; labelled photograph of the layout)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "powerConverter"
+      ],
+      "ref": "https://soldered.com/product/step-down-module-mp1584-3a/ (22 x 17 x 4 mm, 4.5-28 V in, 0.8-20 V out, 3 A claimed)"
+    }
+  ],
+  "copy": {
+    "summary": "Controller supply · 4.5-28 V in, 0.8-20 V 1.5 A",
+    "optionLabel": "MP1584EN mini module",
+    "wiringNote": "Set the output to 5 V with a meter before you connect the controller. Do not swap + and - at the input: assume there is no protection. Sold as 3 A, but plan 1.5 A. Follow the + and - marks on your board."
+  }
+}

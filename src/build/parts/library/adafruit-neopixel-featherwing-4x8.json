@@ -1,0 +1,48 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-matrices"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2945 (50.8 x 22.9 x 2.7 mm, 32 NeoPixels, power from USB or battery through diodes, 1 A continuous and 2 A peak; photographs of both sides, measured for the pixel spacing, holes and parts)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-neopixel-featherwing/pinouts (Data pin 6 with jumpers, level shifter. The colour order is not stated; green, red, blue is the usual order for a NeoPixel)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-huzzah32-esp32-feather/pinouts (GPIO 32 stands where other Feathers have pin 6)"
+    }
+  ],
+  "copy": {
+    "summary": "8 × 4 wing for Feather boards · NeoPixel · 5 V",
+    "optionLabel": "Adafruit NeoPixel FeatherWing 4×8",
+    "wiringNote": "Stacks on a Feather. The default jumper uses the header position marked 6: that is GPIO 32 on the classic ESP32 Feather, and never GPIO 6 there. On an ESP8266 Feather, cut the default jumper trace and close another, such as 15. It has its own level shifter and takes power from the Feather's USB or battery. Keep it under 1 A: do not run all pixels at full white. Turn Serpentine off for straight rows, then check the order with a test pattern."
+  },
+  "ledOutput": {
+    "chipset": "WS2812B",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 60
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "BatteryPack"
+  ],
+  "categories": [
+    "battery-cells"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "batteryCell"
+      ],
+      "ref": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/196/samsung_5F00_30q_5F00_data_5F00_sheet.pdf (3000 mAh nominal, 3.6 V nominal, 4.2 V charge, 2.5 V cut-off, 1.5 A standard and 4 A rapid charge, 15 A maximum continuous discharge, 18.33 mm diameter, 64.85 mm long)"
+    },
+    {
+      "facts": [
+        "batteryCell"
+      ],
+      "ref": "https://www.datasheetcafe.com/inr18650-30q-datasheet-battery-samsung/ (2950 mAh minimum capacity)"
+    }
+  ],
+  "copy": {
+    "summary": "18650 li-ion · 3.6 V, 2950 mAh, 15 A continuous"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DmxTransceiver"
+  ],
+  "categories": [
+    "dmx-midi"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "notes",
+        "dmxFixture"
+      ],
+      "ref": "https://goknight.com/content/documentation/Eliminator%20Mega%20Par%20Profile%20EP%20-%20User%20Manual.pdf (The DMX channel table for the 4, 5, 6, 9 and 10-channel modes, 225 x 220 x 85 mm, 16 W, the UV and safety warnings)"
+    },
+    {
+      "facts": [
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adj.com/products/mega-par-profile-ep (Discontinued; photograph of the front)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes"
+      ],
+      "ref": "https://en.wikipedia.org/wiki/DMX512 (Connector pins and the 120 ohm terminator at the end of the line)"
+    }
+  ],
+  "copy": {
+    "summary": "RGB and UV LED par, 5 DMX channels",
+    "optionLabel": "Eliminator Mega Par Profile EP (5-CH)",
+    "wiringNote": "Set the fixture's display to its 5-channel mode and to this start address. It plugs into mains itself; only the DMX line comes from your build. Fit a 120 Ω terminator at the last fixture. The UV LEDs are Risk Group 3: do not look into them, and keep eyes and skin at least 3.3 m away."
+  },
+  "dmxFixture": {
+    "channels": [
+      {
+        "role": "red"
+      },
+      {
+        "role": "green"
+      },
+      {
+        "role": "blue"
+      },
+      {
+        "role": "uv"
+      },
+      {
+        "role": "dimmer",
+        "default": 255
+      }
+    ],
+    "watts": 16
+  },
+  "supplyRail": "none"
+}

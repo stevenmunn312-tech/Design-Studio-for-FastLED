@@ -1,0 +1,62 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "JoystickInput"
+  ],
+  "categories": [
+    "knobs-joysticks"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "joystick"
+      ],
+      "ref": "https://www.adafruit.com/product/512 (38.1 mm square board, up to 5 V, a kit of board, stick and cap; photographs, whose printing names the holes and says the axes act like 10K pots and Sel shorts to ground when pressed)"
+    }
+  ],
+  "interfaces": [
+    "analog",
+    "gpio"
+  ],
+  "copy": {
+    "summary": "Thumb stick on a breakout, two axes and a push switch",
+    "optionLabel": "Adafruit thumb joystick (512)",
+    "optionOrder": 2,
+    "wiringNote": "Vcc to 3.3 V so the axis voltages stay inside the ADC range. Xout and Yout go to ADC pins, Sel to a pin with a pull-up. Solder the stick to the board first, and buy a 5-pin header separately if you want one."
+  },
+  "pads": [
+    {
+      "label": "Vcc",
+      "xPx": 39.8,
+      "yPx": 177.9
+    },
+    {
+      "label": "Xout",
+      "xPx": 39.8,
+      "yPx": 208.6
+    },
+    {
+      "label": "Yout",
+      "xPx": 39.8,
+      "yPx": 239.3
+    },
+    {
+      "label": "Sel",
+      "xPx": 39.8,
+      "yPx": 270.0
+    },
+    {
+      "label": "GND",
+      "xPx": 39.8,
+      "yPx": 300.7
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

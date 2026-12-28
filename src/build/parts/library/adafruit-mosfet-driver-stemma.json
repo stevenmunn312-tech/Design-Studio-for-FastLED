@@ -1,0 +1,42 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "switching-mosfet"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "mosfet"
+      ],
+      "ref": "https://www.adafruit.com/product/5648 (25.4 x 17.7 x 7.2 mm, AO3406, 3-30 V load, 1.5 A continuous and 3 A peak, flyback diode, JST PH and push-in terminals; photographs of both sides for the layout and the names)"
+    }
+  ],
+  "copy": {
+    "summary": "One DC switch or dimmer, 3-30 V, 1.5 A",
+    "optionLabel": "Adafruit MOSFET driver (5648)",
+    "wiringNote": "In to the controller pin. GND to the controller's ground and to the load supply's negative. V+ to the load supply's positive (3-30 V). The load goes across the + and - terminals. 1.5 A at most. If you use the JST plug, its V+ wire carries the load's voltage: never join it to a controller pin."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 140.7,
+      "yPx": 247.2
+    },
+    {
+      "label": "In",
+      "xPx": 217.0,
+      "yPx": 247.2
+    }
+  ],
+  "padHoleRadiusPx": 7.5,
+  "supplyRail": "none"
+}

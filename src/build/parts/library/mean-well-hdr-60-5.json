@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/HDR-60/HDR-60-SPEC.PDF (52.5 x 90 x 54.5 mm stepped case, terminal positions and assignment; HDR-60-5: 5 V 6.5 A 32.5 W, 5.0-5.5 V adjust, 85-264 VAC, 1.2 A at 115 VAC and 0.8 A at 230 VAC, 60 A cold-start inrush at 230 VAC and 30 A at 115 VAC, 85% efficiency)"
+    }
+  ],
+  "copy": {
+    "summary": "5 V 6.5 A (32.5 W) · DIN rail · 85-264 VAC",
+    "optionLabel": "Mean Well HDR-60-5 (DIN rail)",
+    "optionOrder": 21,
+    "wiringNote": "Mains goes to L and N at the bottom; the output is at the top, two -V then two +V. It has no earth terminal. The screw terminals carry mains: mount it on a rail inside an enclosure. Leave the trimmer at 5 V."
+  }
+}

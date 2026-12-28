@@ -1,0 +1,51 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "pwmLedLoad"
+      ],
+      "ref": "https://www.ledyilighting.com/wp-content/uploads/2021/10/5050smd-60leds-12mm-RGBW-4IN1-specification.pdf (12 V version: 19.2 W and 1.6 A a metre, R 4.26, G 5.37, B 4.77 and W 4.8 W a metre, 12 x 2 mm, 50 mm cut length, 5 m longest run. The pad order and the lead colours are read off its drawing)"
+    }
+  ],
+  "interfaces": [
+    "pwm"
+  ],
+  "copy": {
+    "summary": "12 V RGBW strip, 60 LEDs/m, 19.2 W/m",
+    "optionLabel": "12 V RGBW 5050 strip, 60 LEDs/m",
+    "optionOrder": 6,
+    "wiringNote": "Common anode, no data line. +12V goes to 12 V: on this maker's lead that is the BLACK wire, which is not ground. R, G, B and W go to four Power Switch channels in that order. Cut only at the marks every 50 mm. Do not join more than 5 m in a row. Makers differ: follow the letters on your strip."
+  },
+  "pwmLedLoad": {
+    "channels": [
+      "r",
+      "g",
+      "b",
+      "w"
+    ],
+    "supplyVolts": 12,
+    "wattsPerMeter": 19.2,
+    "channelWattsPerMeter": [
+      4.26,
+      5.37,
+      4.77,
+      4.8
+    ],
+    "cutMm": 50,
+    "maxRunM": 5
+  },
+  "supplyRail": "none"
+}

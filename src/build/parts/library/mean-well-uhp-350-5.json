@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.led-card.com/PDF/UHP-350-5.pdf (Case 232C, 220 x 62 x 31 mm, terminal positions and assignment; 5 V 60 A 300 W, 4.5-5.5 V adjust, 90-264 VAC, 4 A at 115 VAC and 2 A at 230 VAC, 60 A cold-start inrush at 230 VAC and 30 A at 115 VAC, 90% efficiency; derating with and without an aluminium plate)"
+    }
+  ],
+  "copy": {
+    "summary": "5 V 60 A on a metal plate, 42 A without · fanless",
+    "optionLabel": "Mean Well UHP-350-5 (slim)",
+    "optionOrder": 20,
+    "wiringNote": "Planned at 42 A, its limit on 110 VAC without a cooling plate (48 A on 230 VAC). The full 60 A needs the large aluminium plate in Mean Well's sheet. Connect earth (FG) first. The mains terminals are live: put it in an enclosure."
+  }
+}

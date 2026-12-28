@@ -1,0 +1,43 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.superlightingled.com/12v-ws2811-3led-pixel-rgb-black-led-modular-lights-p-5323.html (20 modules a string, one WS2811 and three 5050 LEDs a module, 75 x 15 x 6 mm, about 80 mm of wire between modules, 12 V, 0.72 W a module (60 mA), wire colours, JST SM plugs; photograph)"
+    },
+    {
+      "facts": [
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://superlightingled.com/dc12v-ws2811-072w-waterproof-5050smd-full-color-digital-rgb-injection-moulding-led-pixel-modules-string-20pcsstring-p-4430.html (A similar 12 V string: 0.72 W a module. Neither page states the colour order; red, green, blue is the usual order for a WS2811)"
+    }
+  ],
+  "copy": {
+    "summary": "20 sign modules, 3 LEDs each · WS2811 · 12 V",
+    "optionLabel": "WS2811 12 V module string, 20",
+    "wiringNote": "Red is +12V, white is data, green is ground. The shop page also mentions 24 V: check the label first. Each module is one pixel. Join the 12 V supply's ground to the board's ground. After two or three strings in a row, feed 12 V in again. Data wants 5 V logic, so a 3.3 V board needs a level shifter. If colours are wrong, change the colour order."
+  },
+  "ledOutput": {
+    "chipset": "WS2811",
+    "colorOrder": "RGB",
+    "supplyVolts": 12,
+    "fullWhiteMa": 60,
+    "count": 20,
+    "ledsPerPixel": 3
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-hub75-panels"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/2276 (2048 LEDs, 6 mm pitch, 385 x 190 x 13 mm, 1/16 scan, 5 V regulated input, 4 A maximum with all LEDs on (1.95 mA an LED); photographs of the back)"
+    }
+  ],
+  "copy": {
+    "summary": "64 × 32, 6 mm pitch · HUB75 · 5 V",
+    "wiringNote": "Power the panel from its own 5 V supply of at least 4 A, never from the board, and join the grounds. The ribbon cable goes to the input socket: follow the arrows printed on the back."
+  },
+  "ledOutput": {
+    "chipset": "HUB75",
+    "supplyVolts": 5,
+    "fullWhiteMa": 1.95,
+    "scan": 16
+  }
+}

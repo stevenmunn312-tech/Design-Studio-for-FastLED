@@ -1,0 +1,48 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-matrices"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/6159 (20 x 20 pixels, 50 mm apart, 1 x 1 m, 12 V, SK6812, 30 mA a pixel at full white; photographs of the net, its column hubs, its end caps and the tagged input wires)"
+    },
+    {
+      "facts": [
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/led-matrix-drone/wled-configuration (The settings Adafruit uses for this net: colour order RGB, 400 LEDs, 20 x 20, first LED top left, vertical, serpentine off)"
+    },
+    {
+      "facts": [
+        "notes",
+        "render"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/product-files/6159/LED+Netting+SJ-P5-SK6812-12V.pdf (The maker's lower current figure, 0.108 W a pixel; end cap drawing)"
+    }
+  ],
+  "copy": {
+    "summary": "20 × 20 outdoor net, 50 mm pitch · SK6812 · 12 V",
+    "optionLabel": "Adafruit LED netting 20×20",
+    "wiringNote": "Feed 12 V to the wire tagged DC12V, never to DAT. Data wants 5 V logic, so a 3.3 V board needs a level shifter. Use a separate 12 V supply (12 A for all white) and join its ground to the board. Set Serpentine off, Start corner top left and First run Vertical, as in Adafruit's guide, then check with a test pattern."
+  },
+  "ledOutput": {
+    "chipset": "SK6812",
+    "colorOrder": "RGB",
+    "supplyVolts": 12,
+    "fullWhiteMa": 30
+  }
+}

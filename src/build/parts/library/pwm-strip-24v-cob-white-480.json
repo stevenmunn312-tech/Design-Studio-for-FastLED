@@ -1,0 +1,42 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "pwmLedLoad"
+      ],
+      "ref": "https://www.ledyilighting.com/wp-content/uploads/2021/10/COB-480chips-LED-Strip-8mm-10mm-PRO-version-specification.pdf (24 V, 480 chips a metre, 10 W a metre, 8 x 2 mm, 50 mm cut length, 5 m longest run, 3000 K, red and black leads)"
+    }
+  ],
+  "interfaces": [
+    "pwm"
+  ],
+  "copy": {
+    "summary": "24 V dotless white strip, 10 W/m",
+    "optionLabel": "24 V white COB strip, 10 W/m",
+    "optionOrder": 5,
+    "wiringNote": "No data line: + goes to 24 V and - to a Power Switch channel, which dims it. Cut only at the marks every 50 mm. Do not join more than 5 m in a row: give each 5 m its own feed from the supply. Power varies (this maker sells 5, 10 and 15 W/m): check your strip's rating."
+  },
+  "pwmLedLoad": {
+    "channels": [
+      "w"
+    ],
+    "supplyVolts": 24,
+    "wattsPerMeter": 10,
+    "cutMm": 50,
+    "maxRunM": 5
+  },
+  "supplyRail": "none"
+}

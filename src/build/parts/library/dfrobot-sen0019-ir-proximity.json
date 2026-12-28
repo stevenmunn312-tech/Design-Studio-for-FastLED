@@ -1,0 +1,60 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DigitalSensorInput"
+  ],
+  "categories": [
+    "motion-presence"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "digitalSensor"
+      ],
+      "ref": "https://wiki.dfrobot.com/Adjustable_Infrared_Sensor_Switch__SKU_SEN0019_ (5 V, under 100 mA, 10-80 cm range, 18 x 45 mm barrel with a 23.2 mm nut, wire colours, low when it sees an object, about 4 V when clear, and about 10 k for a pull-up if one is used; drawing and photograph)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://www.dfrobot.com/product-114.html (The adjusting screw at the back)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://www.dfrobot.com.cn/image/data/SEN0019/412%20CH%20ADJUSTABLE%20INFRARED%20SENSOR%20SWITCH.pdf (The older cable's colours: red +5 V, yellow signal, green ground)"
+    }
+  ],
+  "copy": {
+    "summary": "On when an object is 10 to 80 cm away",
+    "optionLabel": "IR proximity switch (DFRobot SEN0019)",
+    "optionOrder": 3,
+    "wiringNote": "Brown to 5 V, blue to ground, black to the pin. On a 3.3 V board such as an ESP32, put a level shifter or a divider in the signal wire (black, or yellow on the other cable): it rises to about 4 V, which can damage the pin. If your cable is red, green and yellow: red is 5 V, green ground, yellow signal. If you add a pull-up (DFRobot suggests about 10 k), do not pull the signal to 5 V on a 3.3 V pin. Turn the screw at the back to set the distance."
+  },
+  "pads": [
+    {
+      "label": "VCC",
+      "xPx": 38.3,
+      "yPx": 63.0
+    },
+    {
+      "label": "OUT",
+      "xPx": 38.3,
+      "yPx": 151.5
+    },
+    {
+      "label": "GND",
+      "xPx": 38.3,
+      "yPx": 240.0
+    }
+  ],
+  "padHoleRadiusPx": 8.3,
+  "supplyRail": "v5"
+}

@@ -1,0 +1,99 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DmxTransceiver"
+  ],
+  "categories": [
+    "dmx-midi"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "dmxFixture"
+      ],
+      "ref": "https://es.chauvetdj.com/wp-content/uploads/2022/05/Intimidator_Spot_160_ILS_UM_Rev3.pdf (The 11 and 5-channel DMX tables, 207 x 149 x 308 mm, 83 W at 120 V, pan and tilt range, 3-pin DMX connectors)"
+    },
+    {
+      "facts": [
+        "render"
+      ],
+      "ref": "https://www.chauvetdj.com/products/intimidator-spot-160-ils/ (Photographs of the front and back)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes"
+      ],
+      "ref": "https://en.wikipedia.org/wiki/DMX512 (Connector pins and the 120 ohm terminator at the end of the line)"
+    }
+  ],
+  "copy": {
+    "summary": "Moving-head spot, 11 DMX channels",
+    "optionLabel": "Chauvet Intimidator Spot 160 ILS (11-CH)",
+    "wiringNote": "Set the fixture to its 11-channel mode and to this start address. The shutter must be open for light; it is sent open until you wire it. Keep clear of the head: it can move at any time. Do not look into the beam, and use a safety cable overhead. It plugs into mains itself. Fit a 120 Ω terminator at the last fixture."
+  },
+  "dmxFixture": {
+    "channels": [
+      {
+        "role": "pan",
+        "default": 128
+      },
+      {
+        "role": "other",
+        "label": "Fine Pan",
+        "default": 0
+      },
+      {
+        "role": "tilt",
+        "default": 128
+      },
+      {
+        "role": "other",
+        "label": "Fine Tilt",
+        "default": 0
+      },
+      {
+        "role": "speed",
+        "label": "Pan/Tilt Speed",
+        "default": 0
+      },
+      {
+        "role": "other",
+        "label": "Color Wheel",
+        "default": 0
+      },
+      {
+        "role": "other",
+        "label": "Gobo Wheel",
+        "default": 0
+      },
+      {
+        "role": "dimmer",
+        "default": 255
+      },
+      {
+        "role": "strobe",
+        "label": "Shutter",
+        "default": 255
+      },
+      {
+        "role": "mode",
+        "label": "Control",
+        "default": 0
+      },
+      {
+        "role": "other",
+        "label": "Movement Macros",
+        "default": 0
+      }
+    ],
+    "watts": 83
+  },
+  "supplyRail": "none"
+}

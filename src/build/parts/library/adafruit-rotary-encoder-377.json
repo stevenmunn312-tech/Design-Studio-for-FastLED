@@ -1,0 +1,58 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "EncoderInput"
+  ],
+  "categories": [
+    "knobs-joysticks"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "encoder"
+      ],
+      "ref": "https://www.adafruit.com/product/377 (24 pulses and detents a turn, push switch, three encoder pins and two switch pins, knob supplied, datasheet link for the PEC11-4215F-S24; photograph)"
+    }
+  ],
+  "copy": {
+    "summary": "Bare encoder with knob and push switch, 24 clicks",
+    "optionLabel": "Adafruit rotary encoder (377)",
+    "optionOrder": 3,
+    "wiringNote": "No supply pin. The middle pin of the three and one switch pin each go to ground; the outer two and the other switch pin go to GPIOs, which use the internal pull-up. If it counts backwards, swap A and B."
+  },
+  "pads": [
+    {
+      "label": "A",
+      "xPx": 144.1,
+      "yPx": 441.4
+    },
+    {
+      "label": "GND1",
+      "xPx": 200.0,
+      "yPx": 441.4
+    },
+    {
+      "label": "B",
+      "xPx": 255.9,
+      "yPx": 441.4
+    },
+    {
+      "label": "SW",
+      "xPx": 144.1,
+      "yPx": 34.6
+    },
+    {
+      "label": "GND2",
+      "xPx": 255.9,
+      "yPx": 34.6
+    }
+  ],
+  "padHoleRadiusPx": 11.2,
+  "supplyRail": "none"
+}

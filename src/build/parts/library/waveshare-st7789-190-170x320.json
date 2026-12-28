@@ -1,0 +1,104 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "TransportDisplay"
+  ],
+  "categories": [
+    "display-tft"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "display"
+      ],
+      "ref": "https://www.waveshare.com/1.9inch-lcd-module.htm (ST7789V2, 170 x 320, 4-wire SPI, 3.3 V or 5 V, 27.3 x 51.2 mm board, 22.7 x 42.72 mm active area and its margins, pin names; dimension drawing)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/1/_/1.9inch-lcd-module-7_1.jpg (The colour of each cable wire at its printed name, and the end the cable leaves from)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://www.waveshare.com/media/catalog/product/cache/1/image/800x800/9df78eab33525d08d6e5fb8d27136e95/1/_/1.69inch-lcd-module-7.jpg (The same wire colours in the opposite order)"
+    },
+    {
+      "facts": [
+        "notes",
+        "tftPanel"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit-ST7735-Library/blob/master/Adafruit_ST7789.cpp (Inversion on, RGB order, and 170 columns centred in 240, an offset of 35)"
+    }
+  ],
+  "interfaces": [
+    "spi"
+  ],
+  "copy": {
+    "summary": "1.9-inch 170×320 colour TFT, tall and narrow",
+    "optionLabel": "Waveshare 1.9-inch LCD (ST7789V2)",
+    "optionOrder": 7,
+    "wiringNote": "Power VCC from 3.3 V, the same voltage as the controller's pins. DIN is SPI MOSI and CLK the SPI clock; the panel sends nothing back. Follow the names printed on the back, not the wire colours: violet is VCC on this cable, but on the 1.69-inch module's cable violet is the backlight."
+  },
+  "tftPanel": {
+    "colorOrder": "RGB",
+    "mirroredColumns": false,
+    "invert": true,
+    "columnOffset": 35,
+    "rowOffset": 0
+  },
+  "pads": [
+    {
+      "label": "BL",
+      "xPx": 76.3,
+      "yPx": 874.6
+    },
+    {
+      "label": "RST",
+      "xPx": 111.6,
+      "yPx": 874.6
+    },
+    {
+      "label": "DC",
+      "xPx": 147.0,
+      "yPx": 874.6
+    },
+    {
+      "label": "CS",
+      "xPx": 182.3,
+      "yPx": 874.6
+    },
+    {
+      "label": "CLK",
+      "xPx": 217.7,
+      "yPx": 874.6
+    },
+    {
+      "label": "DIN",
+      "xPx": 253.0,
+      "yPx": 874.6
+    },
+    {
+      "label": "GND",
+      "xPx": 288.4,
+      "yPx": 874.6
+    },
+    {
+      "label": "VCC",
+      "xPx": 323.7,
+      "yPx": 874.6
+    }
+  ],
+  "padHoleRadiusPx": 7.0,
+  "supplyRail": "v3v3"
+}

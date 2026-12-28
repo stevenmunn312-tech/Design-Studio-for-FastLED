@@ -1,0 +1,98 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerAmplifier"
+  ],
+  "categories": [
+    "audio-power-amplifiers"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerAmp"
+      ],
+      "ref": "https://www.adafruit.com/product/1752 (4.5-14 V, 20 W a channel into 4 ohms, 4-8 ohm speakers, terminals; photographs for the layout and the printed names)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes",
+        "powerAmp"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-20w-stereo-audio-amplifier-class-d-max9744/pinouts (Terminal use and bridge-tied outputs)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-20w-stereo-audio-amplifier-class-d-max9744/analog-control (The Analog, AD1 and AD2 jumpers and the 1 k volume pot)"
+    }
+  ],
+  "copy": {
+    "summary": "2 x 20 W into 4 Ω at 12 V — line level in",
+    "optionLabel": "Adafruit MAX9744 (1752)",
+    "optionOrder": 5,
+    "wiringNote": "Needs its own 12 V supply (4.5-14 V, never more); the controller cannot power it. Feed it from the line out of a DAC, not I2S. Neither speaker lead is ground. This app does not set its I2C volume: use the source's volume, or close the Analog, AD1 and AD2 jumpers and fit a 1 k pot."
+  },
+  "powerAmp": {
+    "device": "MAX9744",
+    "supplyVolts": 12,
+    "channels": 2,
+    "inputKind": "line"
+  },
+  "pads": [
+    {
+      "label": "INL",
+      "xPx": 89.6,
+      "yPx": 161.7
+    },
+    {
+      "label": "AGND",
+      "xPx": 89.6,
+      "yPx": 206.7
+    },
+    {
+      "label": "INR",
+      "xPx": 89.6,
+      "yPx": 249.8
+    },
+    {
+      "label": "GND",
+      "xPx": 342.1,
+      "yPx": 95.2
+    },
+    {
+      "label": "VCC",
+      "xPx": 382.6,
+      "yPx": 95.2
+    },
+    {
+      "label": "L+",
+      "xPx": 648.7,
+      "yPx": 209.4
+    },
+    {
+      "label": "L-",
+      "xPx": 648.7,
+      "yPx": 253.4
+    },
+    {
+      "label": "R-",
+      "xPx": 648.7,
+      "yPx": 329.8
+    },
+    {
+      "label": "R+",
+      "xPx": 648.7,
+      "yPx": 373.0
+    }
+  ],
+  "padHoleRadiusPx": 12.0,
+  "supplyRail": "v12"
+}
