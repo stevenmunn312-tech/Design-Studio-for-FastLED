@@ -3,7 +3,7 @@
 Runbook for the online parts library: where it is hosted, who holds its signing
 keys, and how a part is published. The transport contract (envelope, index
 payload, key rotation) is in the [parts library](../design/parts-library.md#transport).
-One hundred and seven parts are published (last published 2026-12-29); the live
+One hundred and thirty parts are published (last published 2026-12-29); the live
 `index.json` is the list.
 
 ## Which releases can download parts
@@ -213,3 +213,33 @@ on Steve's go. Every live file matched its signed SHA-256.
 - **Bundled fan.** The same check showed that the bundled NF-A4x10 named the 3.3 V
   rail, so the Build Diagram fed a 5 V fan from 3.3 V. It is at revision 2 on the
   5 V rail; that fix reaches users with an app release.
+
+### The third 2026-12-29 batch
+
+Twenty-three parts, source-checked by agents independent of the drafter, with a
+second check of the corrected text, and published on Steve's go. Every live file
+matched its signed SHA-256.
+
+- **Parts.** Adafruit 20×20 LED netting and NeoPixel FeatherWing, DFRobot 93-LED
+  disc, WS2811 12 V module string, HUB75 64×32 P6, 24 V COB white and 12 V RGBW
+  strips; Mean Well UHP-350-5 and HDR-60-5, Pololu D42V110F5, an MP1584EN module
+  and the Samsung 30Q cell; Adafruit MOSFET driver, anemometer, thumb joystick,
+  encoder 377 and MAX9744 amplifier; DFRobot SEN0019 and Sharp GP2Y0A41SK0F;
+  Eliminator Mega Par Profile EP and Chauvet Intimidator Spot 160 ILS; Waveshare
+  1.9-inch LCD and the USR-ES1 W5500 module.
+- **Facts no source settles.** The FeatherWing's pixel order and colour order, the
+  module string's colour order, and the start angle and direction of the disc's
+  rings. The netting's product page says zig-zag, but Adafruit's own guide sets it
+  up without serpentine. The netting and the FeatherWing carry no `wiring` block,
+  because that block locks the pixel order in the app. ADJ's status for the Mega
+  Par is unclear: its note tells users to check stock.
+- **Limits chosen on the safe side.** The MP1584EN is planned at 1.5 A, not the
+  3 A sellers claim. The UHP-350-5 is planned at 42 A, its limit on 110 VAC
+  without a cooling plate. The 30Q is planned at its 2950 mAh minimum.
+- **Corrected by the check.** The RGBW strip's pad order, and its black lead, which
+  is +12 V; the netting's colour order (RGB); the FeatherWing's default pin on the
+  classic ESP32 Feather (GPIO 32); the Mega Par's UV warning; the HDR-60-5's
+  colour.
+- **Substitution.** The SEN0019 stands in for the unbranded E18-D80NK, which has no
+  maker's page. Its signal rises to about 4 V, so a 3.3 V board needs a level
+  shifter or a divider.

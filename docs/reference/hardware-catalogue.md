@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 22 LED chipsets, 110 parts bundled with the app, 107 in the online library.
+67 boards, 22 LED chipsets, 110 parts bundled with the app, 130 in the online library.
 
 ## Boards
 
@@ -401,9 +401,11 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### LED outputs › Strips
 
 - 12 V RGB 5050 strip — 3 LEDs at 30 LEDs/m
+- 12 V RGBW 5050 LED strip, 60 LEDs/m
 - 12 V single-colour 2835 strip — 3 LEDs at 60 LEDs/m
 - 24 V RGBW 5050 strip — 6 LEDs at 60 LEDs/m
 - 24 V tunable white strip — 6 LEDs at 60 LEDs/m
+- 24 V white COB LED strip, 480 chips/m, 10 W/m
 - Adafruit LED pixel seed strand, 100 pixels at 10 cm, 5 V
 - Adafruit NeoPixel RGBW Stick, 8 pixels
 - SK6812 RGBW strip — 14 pixels at 144 LEDs/m
@@ -411,6 +413,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - WS2811 12 mm bullet pixel string, 5 V, IP68
 - WS2811 12 V strip — 1 pixel of 3 LEDs at 30 LEDs/m
 - WS2811 24 V COB strip — 1 pixel at 10 pixels/m
+- WS2811 LED module string, 20 modules of 3 LEDs, 12 V
 - WS2812B COB strip — 16 pixels at 160 pixels/m, 5 V
 - WS2813 strip — 6 pixels at 60 LEDs/m, 5 V
 - WS2814 24 V RGBW COB strip — 1 pixel at 14 pixels/m
@@ -420,12 +423,15 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### LED outputs › Rings
 
 - Adafruit NeoPixel RGBW Jewel, 7 pixels
+- DFRobot 93-LED WS2812B disc, 6 rings, 5 V
 - SK6812 RGBW LED ring, 12 pixels
 - SK6812 RGBW LED ring, 16 pixels
 - SK6812 RGBW LED ring, 24 pixels
 
 ### LED outputs › Matrices
 
+- Adafruit NeoPixel FeatherWing, 4×8 (32 pixels)
+- Adafruit NeoPixel LED outdoor netting, 20×20, 1 m square, 12 V
 - Adafruit NeoPixel NeoMatrix 8×8 (64 pixels), 5 V
 
 ### LED outputs › HUB75 panels
@@ -436,6 +442,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - HUB75 panel, 64×32 P3
 - HUB75 panel, 64×32 P4
 - HUB75 panel, 64×32 P5
+- HUB75 panel, 64×32 P6
 - HUB75 panel, 64×64 P2
 - HUB75 panel, 64×64 P2.5
 - HUB75 panel, 64×64 P3
@@ -456,6 +463,8 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - 10 kOhm linear panel-mount potentiometer (Adafruit 562)
 - 10 kOhm linear slide potentiometer, 75 mm (Adafruit 4219)
+- Adafruit analog 2-axis thumb joystick with select button
+- Adafruit rotary encoder with knob (377, PEC11)
 - KY-040 rotary encoder module
 
 ### Inputs › Switches and contacts
@@ -463,14 +472,21 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Altronics S5184A pressure mat switch (760 × 530 mm)
 - Magnetic contact switch, door sensor (Adafruit 375)
 
+### Inputs › Analog sensors
+
+- Adafruit anemometer wind speed sensor, analog output
+
 ### Inputs › DMX and MIDI
 
+- Chauvet DJ Intimidator Spot 160 ILS moving head (11-channel mode)
 - Chauvet DJ SlimPAR 56, 7-channel mode
+- Eliminator Mega Par Profile EP LED par (5-channel mode)
 - FlexFire DMX-4CH-8A LED strip decoder, 4 channels
 - SparkFun RS-485 transceiver breakout (SP3485)
 
 ### Inputs › Motion and presence
 
+- DFRobot adjustable infrared proximity switch (SEN0019)
 - IR break beam sensor, 5 mm LEDs (Adafruit 2168)
 
 ### Inputs › Motion and presence › Infrared (PIR)
@@ -486,6 +502,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - Sharp GP2Y0A02YK0F infrared distance sensor (20-150 cm)
 - Sharp GP2Y0A21YK0F infrared distance sensor (10-80 cm)
+- Sharp GP2Y0A41SK0F infrared distance sensor (4-30 cm)
 
 ### Inputs › Distance › Ultrasonic
 
@@ -528,8 +545,13 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Adafruit PCF8523 real-time clock (3295)
 - PCF8563 RTC module (CR1220)
 
+### Network
+
+- USR-ES1 W5500 Ethernet module (W5500 Lite)
+
 ### Audio › Power amplifiers
 
+- Adafruit MAX9744 2 × 20 W stereo amplifier
 - TPA3116D2 2 × 50 W stereo amplifier board (AUX, volume)
 
 ### Displays › Segment displays
@@ -546,9 +568,11 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - GC9A01 1.28-inch 240x240 round TFT
 - ST7735S 1.8-inch 128x160 TFT (red PCB, SD slot)
 - Waveshare 1.69-inch 240×280 LCD module (ST7789V2)
+- Waveshare 1.9-inch 170×320 LCD module (ST7789V2)
 
 ### Power › Supplies
 
+- Mean Well HDR-60-5 DIN-rail power supply (5 V 6.5 A)
 - Mean Well HLG-150H-12 power supply (12 V 12.5 A, IP67)
 - Mean Well LPV-100-12 power supply (12 V 8.5 A, IP67)
 - Mean Well LPV-100-24 power supply (24 V 4.2 A, IP67)
@@ -566,18 +590,26 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Mean Well LRS-50-5 power supply (5 V 10 A)
 - Mean Well LRS-75-12 power supply (12 V 6 A)
 - Mean Well LRS-75-5 power supply (5 V 14 A)
+- Mean Well UHP-350-5 power supply (5 V 60 A, fanless)
 
 ### Power › Batteries › Cells
 
 - Molicel INR-21700-P42A 21700 cell (4200 mAh, 45 A)
+- Samsung INR18650-30Q 18650 cell (3000 mAh, 15 A)
 
 ### Power › Power conversion › Step-down (buck)
 
+- MP1584EN mini adjustable step-down module
 - Pololu D36V50F5 5 V step-down regulator (5.5 A)
+- Pololu D42V110F5 5 V step-down regulator (11 A)
 
 ### Power › Power conversion › USB-C PD triggers
 
 - Adafruit HUSB238 USB-C PD trigger breakout
+
+### Power › Switching › MOSFET switches
+
+- Adafruit MOSFET driver, STEMMA JST PH (AO3406)
 
 ### Cooling
 
