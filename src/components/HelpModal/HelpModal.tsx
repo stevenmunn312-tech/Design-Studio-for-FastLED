@@ -126,10 +126,10 @@ function QuickStartTab() {
           <img
             className={styles.helpImage}
             src={FIRST_PATCH_IMAGE}
-            alt="A Juggle node wired into the LED output, ending at an LED Matrix"
+            alt="A Juggle node wired into the LED output, ending at an LED String"
           />
           <figcaption>
-            The Juggle reference graph: Juggle feeds the LED Matrix through a complete cyan frame path.
+            The Juggle reference graph: Juggle feeds the LED String through a complete cyan frame path.
           </figcaption>
         </figure>
       </div>

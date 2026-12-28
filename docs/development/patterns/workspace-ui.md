@@ -82,7 +82,12 @@ each held by a test that reads the stylesheet.
   `cache: false` instrument flash, which must not count). The guide is a bottom strip
   between the two floating side panels (`--guide-left`/`--guide-right`); its measured
   `stripHeight` becomes the graph canvas's bottom inset for fit frame, minimap and zoom
-  controls. **All steps** opens the full list above it. With no saved project and no
+  controls, and lifts the Hardware bench's hint, wiring-diagram link and zoom controls
+  (`guideLift` in `HardwarePane.tsx`); a new control at the foot of a workspace needs the
+  same lift. Its blocker count is what Checks counts (`buildGraphDiagnostics` errors, then
+  the deploy gate), as the Upload tab's Graph row does: the gate alone leaves out an LED
+  output with nothing wired to it, and the guide then sent that project to Check capacity.
+  While anything blocks, the step's button opens Checks (`open-checks`), not Upload. **All steps** opens the full list above it. With no saved project and no
   prior start choice, `App.tsx` opens the Start Gallery automatically. The guide opens
   unasked once only: the first time the recommended starter is loaded from the Start
   Gallery (`offerOnce`). Showing or closing it sets the persisted `offered`, so it never

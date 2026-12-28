@@ -19,6 +19,7 @@ export type FirstProjectAction =
   | 'open-hardware'
   | 'led-setup'
   | 'open-upload'
+  | 'open-checks'
 
 export type FirstProjectStepState = 'done' | 'current' | 'skipped' | 'todo'
 
@@ -132,9 +133,13 @@ export function firstProjectSteps(input: FirstProjectInput): FirstProjectStep[] 
       title: 'Check it’s ready',
       done: ready,
       detail: input.graphBlockerCount > 0
-          ? `${input.graphBlockerCount} ${input.graphBlockerCount === 1 ? 'thing' : 'things'} block upload. Checks, under the canvas, shows each one, most with a button that fixes it.`
+          ? `${input.graphBlockerCount === 1 ? '1 thing blocks' : `${input.graphBlockerCount} things block`} upload. Checks, under the canvas, shows each one, most with a button that fixes it.`
           : 'On the Upload tab, Check capacity builds it for your board without uploading, to show it fits.',
-      actions: [{ action: 'open-upload', label: 'Open Upload' }],
+      // While something blocks upload the step is about Checks, so its button
+      // opens Checks where you are rather than sending you to Upload.
+      actions: input.graphBlockerCount > 0
+        ? [{ action: 'open-checks', label: 'Show Checks' }]
+        : [{ action: 'open-upload', label: 'Open Upload' }],
     },
     {
       id: 'upload',

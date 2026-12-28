@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
 import { useEscapeLayer } from '../../hooks/useEscapeLayer'
 import { useGraphStore, useBoardPartition, type StudioNode } from '../../state/graphStore'
 import { useUiStore } from '../../state/uiStore'
+import { useFirstProjectGuide } from '../../state/firstProjectGuideStore'
 import { NODE_LIBRARY, CATEGORY_COLOR } from '../../state/nodeLibrary'
 import { normalizeButtonBankEntries } from '../../state/player/buttonBank'
 import { partRenderForNodeType } from '../../build/parts/partRenders'
@@ -84,6 +85,8 @@ const BoardNodeBody = lazy(() => import('../Canvas/bodies/BoardNodeBody'))
 
 /** How long the controller rings take to bow out once the board is clicked. */
 const CONTROLLER_HINT_FADE_MS = 600
+/** Clear space kept above the first-project guide's strip, as on the graph canvas. */
+const GUIDE_STRIP_MARGIN = 16
 /** The board's LEDs read no node properties; one stable object for them. */
 const NO_PROPERTIES: Record<string, unknown> = {}
 const SPEAKER_PART_ID = 'speaker-4ohm-3w-40mm'
@@ -173,6 +176,11 @@ export default function HardwarePane() {
   const selectedBoard = boardSelection.profile
   const boardNodeId = partition.board?.id ?? ROOT_BOARD_NODE_ID
   const selectedFqbn = useUploadStore((state) => state.selectedFqbn)
+  // The first-project guide's strip floats over the foot of the bench, so the
+  // hint, the wiring-diagram link and the zoom controls sit above it, as the
+  // graph canvas keeps its own controls clear of it.
+  const guideStripHeight = useFirstProjectGuide((state) => state.stripHeight)
+  const guideLift = guideStripHeight > 0 ? guideStripHeight + GUIDE_STRIP_MARGIN : 0
   const { inputParts, ledOutputs, boardProfile, nextLedPin, fixtureParts, boardPanels } = useBenchParts({
     nodes, edges, selectedBoard, boardUnresolved: boardSelection.kind === 'custom' && !selectedBoard,
   })
@@ -1119,14 +1127,14 @@ export default function HardwarePane() {
         </div>
 
         {benchIsEmpty ? (
-          <p className={styles.emptyHint}>
+          <p className={styles.emptyHint} style={{ bottom: 16 + guideLift }}>
             Add hardware here to keep the board and the graph in sync.
           </p>
         ) : (
           <button
             type="button"
             className={styles.diagramLink}
-            style={{ left: leftInset + 16 }}
+            style={{ left: leftInset + 16, bottom: 16 + guideLift }}
             onClick={() => useUiStore.getState().setWorkspaceMode('build')}
             title="Open the Build Diagram tab: the wiring sheet, parts list and power plan for this bench"
           >
@@ -1136,7 +1144,7 @@ export default function HardwarePane() {
 
         <div
           className={styles.viewControls}
-          style={{ right: rightInset + 12 }}
+          style={{ right: rightInset + 12, bottom: 12 + guideLift }}
         >
           <button type="button" onClick={view.zoomOut} title="Zoom out" aria-label="Zoom out">−</button>
           <button type="button" onClick={view.zoomIn} title="Zoom in" aria-label="Zoom in">+</button>

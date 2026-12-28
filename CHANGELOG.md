@@ -51,6 +51,12 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The First project guide no longer sends a project to Check capacity while
+  Checks still shows something blocking upload, such as an LED output with
+  nothing wired to it. It says how many things block, and its button opens
+  Checks.
+- The First project guide no longer covers the Hardware bench's zoom buttons,
+  its wiring-diagram link or the empty-bench hint.
 - Scrollbars in the node library, parts shelf, menus and Help follow the theme
   instead of drawing the browser's light bar on the dark interface.
 - Help's Quick Start names the LED String the Juggle starter actually loads, and

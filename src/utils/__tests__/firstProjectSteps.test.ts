@@ -78,6 +78,11 @@ describe('firstProjectSteps', () => {
     const blocked = firstProjectSteps(input({ ...base, graphBlockerCount: 2 }))
     expect(blocked[3]).toMatchObject({ state: 'current' })
     expect(blocked[3].detail).toMatch(/^2 things block upload. Checks/)
+    // The step is about Checks while anything blocks, so its button opens Checks.
+    expect(blocked[3].actions).toEqual([{ action: 'open-checks', label: 'Show Checks' }])
+    const one = firstProjectSteps(input({ ...base, graphBlockerCount: 1 }))
+    expect(one[3].detail).toMatch(/^1 thing blocks upload. Checks/)
+    expect(firstProjectSteps(input(base))[3].actions).toEqual([{ action: 'open-upload', label: 'Open Upload' }])
     expect(firstProjectSteps(input({ ...base, capacityVerdict: 'unknown' }))[3].detail).toMatch(/Check capacity/)
     expect(firstProjectSteps(input({ ...base, capacityVerdict: 'tight' }))[3].state).toBe('done')
     expect(firstProjectSteps(input({ ...base, capacityVerdict: 'overflow' }))[3].state).toBe('current')

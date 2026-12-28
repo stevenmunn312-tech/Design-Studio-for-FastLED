@@ -104,6 +104,20 @@ describe('following the steps', () => {
     expect(within(currentStep(container)).queryByText('Make it yours')).toBeNull()
   })
 
+  it('counts what Checks counts: an LED output with nothing wired to it is not ready for capacity', () => {
+    act(() => startTemplateById('juggle'))
+    // Unplug the pattern, so no Frame reaches the output.
+    act(() => useGraphStore.setState({ edges: [] }))
+    act(() => useFirstProjectGuide.getState().start())
+    useUiStore.setState({ graphHealthOpen: false })
+    const { container } = render(<FirstProjectGuide />)
+    const step = within(currentStep(container))
+    expect(step.getByText('Check it’s ready')).toBeTruthy()
+    expect(step.getByText(/^1 thing blocks upload/)).toBeTruthy()
+    fireEvent.click(step.getByRole('button', { name: 'Show Checks' }))
+    expect(useUiStore.getState().graphHealthOpen).toBe(true)
+  })
+
   it('opens the tool each step names, and leaves out a button for the tab you are already on', () => {
     act(() => startTemplateById('juggle'))
     // A board nobody has named yet.

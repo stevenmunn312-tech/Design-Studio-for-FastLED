@@ -10,7 +10,7 @@ import { useNetworkCredentialsStore } from '../../state/peripherals/networkCrede
 import { useUiStore, type WorkspaceMode } from '../../state/uiStore'
 import { summarizeCapacity } from '../../utils/capacityFormat'
 import { describePort } from '../../utils/portStatus'
-import { findDeployBlockingErrors } from '../../utils/validateGraph'
+import { buildGraphDiagnostics, findDeployBlockingErrors } from '../../utils/validateGraph'
 import { firstProjectSteps, type FirstProjectAction, type FirstProjectStep } from '../../utils/firstProjectSteps'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
 import styles from './FirstProjectGuide.module.css'
@@ -46,6 +46,7 @@ function runAction(action: FirstProjectAction, outputId: string | undefined) {
     case 'open-hardware': ui.setWorkspaceMode('hardware'); break
     case 'led-setup': useUploadStore.getState().openSetupWizard(outputId); break
     case 'open-upload': ui.setWorkspaceMode('upload'); break
+    case 'open-checks': if (!ui.graphHealthOpen) ui.toggleGraphHealth(); break
   }
 }
 
@@ -113,8 +114,15 @@ function GuideStrip() {
   // read them: without this, a name typed in kept its "missing SSID" warning.
   const networkCredentials = useNetworkCredentialsStore((state) => state.byNodeId)
   const catalogueVersion = usePartCatalogueVersion()
+  // What Checks counts, as the Upload tab's Graph row does: the deploy gate
+  // alone holds less (an LED output with nothing wired to it is a Checks error
+  // the gate leaves to `hasBuildOutput`), and the guide sent a project with
+  // that error on to Check capacity.
   const graphBlockerCount = useMemo(
-    () => findDeployBlockingErrors(nodes, edges, selectedFqbn, displayDocuments, groups).length,
+    () => buildGraphDiagnostics([...nodes], [...edges], {
+      selectedFqbn, target: 'matrix', capabilityNodes: [...nodes], displayDocuments, groups,
+    }).filter((issue) => issue.severity === 'error').length
+      || findDeployBlockingErrors([...nodes], [...edges], selectedFqbn, displayDocuments, groups).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
     [nodes, edges, selectedFqbn, displayDocuments, groups, networkCredentials, catalogueVersion],
   )
