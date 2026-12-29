@@ -324,20 +324,24 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       studioNode('pal', 'Poline', -880, -180, {
         anchorA: '#1a0708', anchorB: '#ff3b1f', anchorC: '#ffd27a', points: 6,
       }),
+      // The ring count follows the bass slowly, so Kick Shock is the one beat
+      // response; its short-lived heat colours stand out from the red rings.
+      studioNode('bassSlow', 'Smooth', -880, 300, { response: 0.6 }),
       studioNode('rings', 'MapRange', -880, 80, { inMin: 0.05, inMax: 0.95, outMin: 5, outMax: 16 }),
       studioNode('burst', 'RadialBurst', -520, -40, { speed: 0.7, rings: 8, palette: 'volcano' }),
       studioNode('shock', 'KickShock', -520, 220, {
-        reactivity: 0.92, speed: 0.45, tiles: 1, palette: 'volcano',
-        count: 9, decay: 0.86, thickness: 1.2, spawnSpread: 0.2, blendMode: 'add',
+        reactivity: 0.92, speed: 0.45, tiles: 1, palette: 'heat',
+        count: 9, decay: 0.5, thickness: 0.9, spawnSpread: 0.2, blendMode: 'add',
       }),
-      studioNode('mix', 'Blend', -180, 80, { blendMode: 'add', amount: 0.52 }),
+      studioNode('mix', 'Blend', -180, 80, { blendMode: 'add', amount: 0.8 }),
       studioNode('sat', 'Saturation', 420, 80, { amount: 1.35 }),
       groupOutput('out', 700, 80),
     ],
     [
       ...listen.filter((item) => item.id !== 'in-beat'),
       edge('e-pal', 'pal', 'palette', 'burst', 'paletteIn'),
-      edge('e-bs', 'fft', 'bass', 'rings', 'value'),
+      edge('e-bi', 'fft', 'bass', 'bassSlow', 'value'),
+      edge('e-bs', 'bassSlow', 'result', 'rings', 'value'),
       edge('e-rg', 'rings', 'result', 'burst', 'rings'),
       edge('e-sp', 'feat', 'energy', 'burst', 'speed'),
       edge('e-k', 'perc', 'kick', 'shock', 'kick'),

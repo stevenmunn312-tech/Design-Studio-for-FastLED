@@ -171,32 +171,225 @@
           "y": 150
         },
         "data": {
-          "label": "PercussionBlobs",
-          "nodeType": "PercussionBlobs",
+          "label": "Blobs",
+          "nodeType": "Blobs",
           "category": "pattern",
           "properties": {
+            "speed": 0.3,
+            "size": 0.44,
+            "count": 3,
             "palette": "party"
           },
           "inputs": [
             {
-              "id": "kick",
-              "label": "Kick",
+              "id": "speed",
+              "label": "Speed",
               "dataType": "float"
             },
             {
-              "id": "snare",
-              "label": "Snare",
+              "id": "size",
+              "label": "Size",
               "dataType": "float"
             },
             {
-              "id": "hihat",
-              "label": "Hi-Hat",
+              "id": "count",
+              "label": "Count",
               "dataType": "float"
             },
             {
               "id": "paletteIn",
               "label": "Palette",
               "dataType": "palette"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "fft",
+        "type": "studioNode",
+        "position": {
+          "x": -300,
+          "y": 650
+        },
+        "data": {
+          "label": "FFT Analyzer",
+          "nodeType": "FFTAnalyzer",
+          "category": "audio",
+          "properties": {
+            "bands": 24,
+            "gain": 1,
+            "smoothing": 0.72,
+            "tilt": 0
+          },
+          "inputs": [
+            {
+              "id": "audio",
+              "label": "Audio",
+              "dataType": "audio"
+            },
+            {
+              "id": "gain",
+              "label": "Gain",
+              "dataType": "float"
+            },
+            {
+              "id": "smoothing",
+              "label": "Smoothing",
+              "dataType": "float"
+            },
+            {
+              "id": "tilt",
+              "label": "Tilt",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "bass",
+              "label": "Bass",
+              "dataType": "float"
+            },
+            {
+              "id": "mids",
+              "label": "Mids",
+              "dataType": "float"
+            },
+            {
+              "id": "treble",
+              "label": "Treble",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "bass",
+        "type": "studioNode",
+        "position": {
+          "x": -100,
+          "y": 650
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 0.08,
+            "fall": 0.45
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "response",
+              "label": "Response",
+              "dataType": "float"
+            },
+            {
+              "id": "fall",
+              "label": "Fall",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "bass-range",
+        "type": "studioNode",
+        "position": {
+          "x": 150,
+          "y": 650
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 1,
+            "outMin": 0.3,
+            "outMax": 0.7,
+            "clampOutput": false
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "blob-light",
+        "type": "studioNode",
+        "position": {
+          "x": 400,
+          "y": 250
+        },
+        "data": {
+          "label": "Brightness",
+          "nodeType": "BrightnessMod",
+          "category": "composite",
+          "properties": {
+            "brightness": 1
+          },
+          "inputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            },
+            {
+              "id": "brightness",
+              "label": "Brightness",
+              "dataType": "float"
             }
           ],
           "outputs": [
@@ -345,6 +538,41 @@
         "targetHandle": "audio"
       },
       {
+        "id": "n0-fft-audio",
+        "source": "n0",
+        "sourceHandle": "out",
+        "target": "fft",
+        "targetHandle": "audio"
+      },
+      {
+        "id": "fft-bass-value",
+        "source": "fft",
+        "sourceHandle": "bass",
+        "target": "bass",
+        "targetHandle": "value"
+      },
+      {
+        "id": "bass-bass-range-value",
+        "source": "bass",
+        "sourceHandle": "result",
+        "target": "bass-range",
+        "targetHandle": "value"
+      },
+      {
+        "id": "bass-range-blob-light-brightness",
+        "source": "bass-range",
+        "sourceHandle": "result",
+        "target": "blob-light",
+        "targetHandle": "brightness"
+      },
+      {
+        "id": "n5-blob-light-frame",
+        "source": "n5",
+        "sourceHandle": "frame",
+        "target": "blob-light",
+        "targetHandle": "frame"
+      },
+      {
         "id": "e2",
         "source": "n2",
         "sourceHandle": "kick",
@@ -366,27 +594,6 @@
         "targetHandle": "hihat"
       },
       {
-        "id": "e5",
-        "source": "n2",
-        "sourceHandle": "kick",
-        "target": "n5",
-        "targetHandle": "kick"
-      },
-      {
-        "id": "e6",
-        "source": "n2",
-        "sourceHandle": "snare",
-        "target": "n5",
-        "targetHandle": "snare"
-      },
-      {
-        "id": "e7",
-        "source": "n2",
-        "sourceHandle": "hihat",
-        "target": "n5",
-        "targetHandle": "hihat"
-      },
-      {
         "id": "e8",
         "source": "n2",
         "sourceHandle": "hihat",
@@ -402,7 +609,7 @@
       },
       {
         "id": "e10",
-        "source": "n5",
+        "source": "blob-light",
         "sourceHandle": "frame",
         "target": "n7",
         "targetHandle": "b"

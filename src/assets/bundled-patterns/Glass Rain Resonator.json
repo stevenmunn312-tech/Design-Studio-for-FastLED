@@ -547,6 +547,103 @@
         }
       },
       {
+        "id": "smooth-a-fft-bass-lift",
+        "type": "studioNode",
+        "position": {
+          "x": -260,
+          "y": -380
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 0.08,
+            "fall": 0.45
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "response",
+              "label": "Response",
+              "dataType": "float"
+            },
+            {
+              "id": "fall",
+              "label": "Fall",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "smooth-a-fft-bass-lift-range",
+        "type": "studioNode",
+        "position": {
+          "x": 60,
+          "y": -380
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 1,
+            "outMin": 0.2,
+            "outMax": 0.8,
+            "clampOutput": false
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
         "id": "smooth-a-fft-bass-pulse",
         "type": "studioNode",
         "position": {
@@ -885,10 +982,19 @@
       },
       {
         "id": "a-e13",
-        "source": "smooth-a-fft-bass",
+        "source": "smooth-a-fft-bass-lift-range",
         "sourceHandle": "result",
         "target": "a-bars",
         "targetHandle": "reactivity",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "smooth-a-fft-bass-lift-range-in",
+        "source": "smooth-a-fft-bass-lift",
+        "sourceHandle": "result",
+        "target": "smooth-a-fft-bass-lift-range",
+        "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target"
       },
@@ -921,7 +1027,7 @@
       },
       {
         "id": "a-e17",
-        "source": "smooth-a-fft-bass",
+        "source": "smooth-a-fft-bass-lift-range",
         "sourceHandle": "result",
         "target": "a-prism",
         "targetHandle": "reactivity",
@@ -951,6 +1057,18 @@
         "source": "a-fft",
         "sourceHandle": "bass",
         "target": "smooth-a-fft-bass",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target",
+        "style": {
+          "stroke": "#9aa0a6"
+        }
+      },
+      {
+        "id": "smooth-a-fft-bass-lift-in",
+        "source": "a-fft",
+        "sourceHandle": "bass",
+        "target": "smooth-a-fft-bass-lift",
         "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target",

@@ -590,6 +590,103 @@
         }
       },
       {
+        "id": "smooth-p5-fft-mids-pulse",
+        "type": "studioNode",
+        "position": {
+          "x": -120,
+          "y": -100
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 0.08,
+            "fall": 0.45
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "response",
+              "label": "Response",
+              "dataType": "float"
+            },
+            {
+              "id": "fall",
+              "label": "Fall",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "smooth-p5-fft-mids-pulse-range",
+        "type": "studioNode",
+        "position": {
+          "x": 200,
+          "y": -280
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 1,
+            "outMin": 0.2,
+            "outMax": 0.7,
+            "clampOutput": false
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
         "id": "smooth-p5-fft-treble",
         "type": "studioNode",
         "position": {
@@ -709,10 +806,19 @@
       },
       {
         "id": "p5-e9c",
-        "source": "smooth-p5-fft-mids",
+        "source": "smooth-p5-fft-mids-pulse-range",
         "sourceHandle": "result",
         "target": "p5-particles",
         "targetHandle": "reactivity",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "smooth-p5-fft-mids-pulse-range-in",
+        "source": "smooth-p5-fft-mids-pulse",
+        "sourceHandle": "result",
+        "target": "smooth-p5-fft-mids-pulse-range",
+        "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target"
       },
@@ -799,6 +905,18 @@
         "source": "p5-fft",
         "sourceHandle": "mids",
         "target": "smooth-p5-fft-mids",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target",
+        "style": {
+          "stroke": "#9aa0a6"
+        }
+      },
+      {
+        "id": "smooth-p5-fft-mids-pulse-in",
+        "source": "p5-fft",
+        "sourceHandle": "mids",
+        "target": "smooth-p5-fft-mids-pulse",
         "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target",
