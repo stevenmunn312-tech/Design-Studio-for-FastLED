@@ -48,6 +48,7 @@ import {
   type GraphRepair,
   type ValidationResult,
 } from './validateGraph'
+import { nodeDisplayLabel } from '../state/nodeLibrary'
 
 export interface BoardDiagnosticOptions extends GraphDiagnosticOptions {
   targets: BoardFqbnTargets
@@ -68,7 +69,7 @@ function nodeTypeOf(node: StudioNode): string {
 }
 
 function nodeLabel(node: StudioNode): string {
-  return String(node.data.label ?? nodeTypeOf(node))
+  return nodeDisplayLabel(nodeTypeOf(node), properties(node), String(node.data.label ?? nodeTypeOf(node)))
 }
 
 function properties(node: StudioNode): Record<string, unknown> {

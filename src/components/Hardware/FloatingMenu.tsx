@@ -109,7 +109,12 @@ export default function FloatingMenu({
     // sit where the anchor used to be. `true` catches scrolls in any container.
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
+    // Content that arrives after the first measure, such as a lazy-loaded
+    // body, grows the panel with no render here to place it again.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    if (ref.current) observer?.observe(ref.current)
     return () => {
+      observer?.disconnect()
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }

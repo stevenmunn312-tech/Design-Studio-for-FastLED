@@ -77,6 +77,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The Board menu stays on screen the first time it opens. It could run off the
+  bottom of the window, with the Network and MQTT broker settings out of reach.
+- Checks cards, their Show hardware buttons and the note after grouping name an
+  LED output as what it is, such as LED String. They all said LED Matrix.
 - On macOS and Linux, closing the app window within three seconds of opening it
   stops the Studio. It reopened in the default browser.
 - Online LED parts sit under their own Strips, Rings, Matrices or HUB75 panels

@@ -1,5 +1,6 @@
 import { isGroupExcludedNodeType, useGraphStore, type StudioNode } from '../../state/graphStore'
 import { isGroupBoundaryNodeType } from '../../state/graphGroups'
+import { nodeDisplayLabel } from '../../state/nodeLibrary'
 import { saveGroupToLibrary, usePatternLibrary } from '../../state/patterns/patternLibrary'
 import { useUiStore } from '../../state/uiStore'
 import type { StatusLevel } from '../../types'
@@ -29,7 +30,10 @@ export function splitGroupSelection(nodes: StudioNode[], selectedIds: string[]):
   return { grouped, leftOut }
 }
 
-const nodeLabel = (n: StudioNode) => String(n.data.label || n.data.nodeType)
+// As the node's header names it: an LED output by its form, such as LED String.
+const nodeLabel = (n: StudioNode) => nodeDisplayLabel(
+  String(n.data.nodeType), n.data.properties ?? {}, String(n.data.label || n.data.nodeType),
+)
 
 const plural = (count: number) => `${count} node${count === 1 ? '' : 's'}`
 

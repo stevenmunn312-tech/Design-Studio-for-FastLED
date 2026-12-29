@@ -7,6 +7,7 @@ import type { GroupRegistry } from '../state/evaluator/types'
 import type { StudioNode } from '../state/graphStore'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import type { LedDriverChoice } from '../build/ledDrivers'
+import { nodeDisplayLabel } from '../state/nodeLibrary'
 
 export type GraphDiagnosticSeverity = 'error' | 'warning'
 
@@ -165,8 +166,14 @@ export interface GraphDiagnosticOptions {
   supplyPromptDismissed?: boolean
 }
 
+/**
+ * A node's name as its header shows it: a bundled node is named after its
+ * variant, so an LED output reads as its form (LED String), never as the
+ * label it was stored with.
+ */
 export function nodeLabel(node: StudioNode): string {
-  return String(node.data.label ?? node.data.nodeType)
+  const label = String(node.data.label ?? node.data.nodeType)
+  return nodeDisplayLabel(node.data.nodeType, node.data.properties ?? {}, label)
 }
 
 export function validationIssueMessage(issue: GraphDiagnostic): string {

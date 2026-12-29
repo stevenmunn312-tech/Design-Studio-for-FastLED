@@ -22,6 +22,7 @@ import { boardLinkSettings, getBoardLinkKey } from '../state/peripherals/boardLi
 import { panelDisplaySourceKind } from '../state/displays/mountedDisplays'
 import { shownDesignId, transportLayoutForKind } from '../state/displays/transportDisplay'
 import type { GraphDiagnostic } from './validateGraph'
+import { nodeDisplayLabel } from '../state/nodeLibrary'
 
 /**
  * The most slots one board sends, and the most of them that are text. The
@@ -45,7 +46,7 @@ export interface LinkedBoardRun {
 const PICTURE_LAYOUTS: ReadonlySet<string> = new Set(['Now Playing', 'Show Status'])
 
 function nodeLabel(node: StudioNode): string {
-  return String(node.data.label ?? node.data.nodeType ?? '')
+  return nodeDisplayLabel(String(node.data.nodeType ?? ''), node.data.properties ?? {}, String(node.data.label ?? node.data.nodeType ?? ''))
 }
 
 /**

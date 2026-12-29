@@ -161,7 +161,8 @@ function nodeCode(node: NodeDefinition): string {
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
     .split(/[^a-z0-9]+/i)
     .filter(Boolean)
-    .map((part) => part.slice(0, 3).toUpperCase())
+    // "Assistant" cut at three letters reads as a rude word, so it takes four.
+    .map((part) => part.slice(0, /^ass/i.test(part) ? 4 : 3).toUpperCase())
     .join('-')
 }
 

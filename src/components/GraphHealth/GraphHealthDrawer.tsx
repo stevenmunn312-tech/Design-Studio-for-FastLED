@@ -39,6 +39,7 @@ import {
   type GraphDiagnosticFix,
   type GraphDiagnosticSeverity,
 } from '../../utils/validateGraph'
+import { nodeLabel } from '../../utils/graphDiagnostics'
 import { boardFqbnTargets, buildBoardDiagnostics } from '../../utils/multiBoardValidation'
 import { LED_OUTPUT_NODE_TYPE } from '../Hardware/hardwarePartCatalog'
 import { addPowerSupplyToBoard, addProviderPartToBoard, addRtcModuleToBoard, PROVIDER_PART_NAMES } from '../Hardware/hardwarePartActions'
@@ -60,6 +61,11 @@ const CATEGORY_LABELS: Record<GraphDiagnosticCategory, string> = {
   memory: 'Memory',
   board: 'Board',
   show: 'Show',
+}
+
+/** The part a pin card's button shows, named as its header names it. */
+function partLabel(node: Parameters<typeof nodeLabel>[0] | undefined): string {
+  return node ? nodeLabel(node) : 'hardware'
 }
 
 function actionLabel(action: GraphDiagnosticAction, fix?: Partial<GraphDiagnosticFix>): string {
@@ -530,7 +536,7 @@ function ChecksDrawer() {
                 <div className={styles.issueActions}>
                   {issue.category === 'pins' ? issue.nodeIds.map((id) => (
                     <button key={id} type="button" onClick={() => showPart(id)}>
-                      Show {capabilityNodes.find((node) => node.id === id)?.data.label ?? 'hardware'} hardware
+                      Show {partLabel(capabilityNodes.find((node) => node.id === id))} hardware
                     </button>
                   )) : boardOf(issue) ? (
                     <button type="button" onClick={() => showBoard(issue.nodeIds[0], issue.nodeLabel ?? 'board')}>
