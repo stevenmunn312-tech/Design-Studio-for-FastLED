@@ -7528,7 +7528,7 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
           "notes",
           "digitalSensor"
         ],
-        "ref": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-ss.pdf (19.8 x 10.2 x 6.4 mm case, 2.35 mm mounting holes 9.5 mm apart and 2.9 mm above the base, solder terminals 3.2 x 0.5 mm with 1.6 mm holes at 1.6, 10.4 and 17.7 mm (COM, NO, NC), hinge lever 0.3 mm stainless and 3.6 mm wide with a free position of 13.6 mm at most; pin plunger 7.5 mm from the left hole, operating position 8.4 mm and pretravel 0.5 mm; SS-01 rated 0.1 A at 125 VAC and 30 VDC with gold-alloy crossbar contacts and a 5 VDC 1 mA minimum load, SS-5 silver contacts and 5 VDC 160 mA; SS-01GL operating force 0.49 N; photographs of the marked face)"
+        "ref": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-ss.pdf (Cat. No. B032-E1-14: 19.8 x 10.2 x 6.4 mm case; 2.35 mm mounting holes 9.5 mm apart; solder terminals COM, NO, NC, 3.2 x 0.5 mm with 1.6 mm holes; 0.3 mm stainless hinge lever, 3.6 mm wide; pin plunger 7.5 mm from the left hole; SS-01: 0.1 A at 125 VAC and 30 VDC, gold-alloy contacts, 5 VDC 1 mA minimum load; SS-5: silver contacts, 5 VDC 160 mA; SS-01GL operating force 0.49 N)"
       }
     ],
     "copy": {

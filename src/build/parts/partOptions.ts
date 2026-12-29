@@ -146,22 +146,14 @@ const BUNDLED_PART_OPTIONS: Record<string, PartOptionConfig> = {
     property: 'partId',
     uncataloguedDefault: true,
     get options(): PartOption[] {
-      return digitalSensorEntries(PART_CATALOGUE).map((entry) => ({
-        id: entry.partId,
-        label: entry.label,
-        summary: digitalSensorSummary(entry.digitalSensor!),
-      }))
+      return digitalSensorEntries(PART_CATALOGUE).map((entry) => sensorOption(entry, digitalSensorSummary(entry.digitalSensor!)))
     },
   },
   AnalogSensorInput: {
     property: 'partId',
     uncataloguedDefault: true,
     get options(): PartOption[] {
-      return analogSensorEntries(PART_CATALOGUE).map((entry) => ({
-        id: entry.partId,
-        label: entry.label,
-        summary: analogSensorSummary(entry.analogSensor!),
-      }))
+      return analogSensorEntries(PART_CATALOGUE).map((entry) => sensorOption(entry, analogSensorSummary(entry.analogSensor!)))
     },
   },
   ...catalogueTypeOptions({
@@ -251,6 +243,20 @@ function isOffered(nodeType: string, manifest: PartManifest): boolean {
  * menu name is `copy.optionLabel` where the manifest gives a shorter one than
  * the full product `label`.
  */
+/**
+ * A generic sensor's row: the part's own summary and wiring note where its
+ * manifest writes them, else the summary read off its block.
+ */
+function sensorOption(entry: PartCatalogueEntry, blockSummary: string): PartOption {
+  const copy = (entry as { copy?: PartManifest['copy'] }).copy
+  return {
+    id: entry.partId,
+    label: entry.label,
+    summary: copy?.summary ?? blockSummary,
+    ...(copy?.wiringNote ? { note: copy.wiringNote } : {}),
+  }
+}
+
 function catalogueOption(manifest: PartManifest, aliases?: readonly string[]): PartOption {
   const copy = manifest.copy
   return {
