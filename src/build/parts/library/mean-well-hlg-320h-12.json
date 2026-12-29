@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/HLG-320H/HLG-320H-SPEC.PDF (252 x 90 x 43.8 mm case, mounting ears, cable positions and lead colours for the plain type; HLG-320H-12: 12 V 22 A 264 W, 91% efficiency, 90-305 VAC, 3.5 A at 115 VAC and 1.65 A at 230 VAC, 70 A cold-start inrush at 230 VAC (no 115 VAC figure given; the same figure is planned))"
+    }
+  ],
+  "copy": {
+    "summary": "12 V 22 A (264 W) · sealed, IP67 · 90-305 VAC",
+    "optionLabel": "Mean Well HLG-320H-12 (IP67)",
+    "optionOrder": 25,
+    "wiringNote": "Sealed, with cables: brown L, blue N and green/yellow earth in; red +V and black -V out. Connect the earth first. Make the mains joints in a rated, closed box. These facts are for the plain type; the A type has trimmers and is IP65 only, and the B type adds a dimming lead."
+  }
+}

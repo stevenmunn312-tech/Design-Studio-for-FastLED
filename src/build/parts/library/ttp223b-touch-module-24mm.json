@@ -1,0 +1,51 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "TouchButtonInput"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "touchSensor"
+      ],
+      "ref": "https://cdn.shopify.com/s/files/1/1509/1638/files/TTP223B_Touch_Sensor_Modul_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf (24 x 24 mm, 2.0-5.5 V, pin order SIG, VCC, GND, output high while touched, 60 ms and 220 ms response, low-power mode after 12 s; its photograph and pinout drawing give the layout)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "Blue 24 mm touch pad, high while touched",
+    "optionLabel": "TTP223B touch module (24 mm)",
+    "optionOrder": 4,
+    "wiringNote": "Power VCC from 3.3 V: SIG goes as high as the supply. SIG to the controller pin; it is high while touched. Follow the names printed on your board."
+  },
+  "pads": [
+    {
+      "label": "SIG",
+      "xPx": 159.7833,
+      "yPx": 35.3333
+    },
+    {
+      "label": "VCC",
+      "xPx": 200.0,
+      "yPx": 35.3333
+    },
+    {
+      "label": "GND",
+      "xPx": 240.2167,
+      "yPx": 35.3333
+    }
+  ],
+  "padHoleRadiusPx": 7.9,
+  "supplyRail": "v3v3"
+}

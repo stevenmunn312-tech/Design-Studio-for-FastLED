@@ -1,0 +1,67 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DmxTransceiver"
+  ],
+  "categories": [
+    "dmx-midi"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "dmxFixture"
+      ],
+      "ref": "https://www.chauvetdj.com/wp-content/uploads/2022/05/SlimPAR_H6_ILS_UM_Rev2.pdf (191.5 x 224.5 x 84 mm, 41 W, 100-240 VAC, 3-pin DMX, six hex-colour LEDs, the 8-channel table; the cover photograph gives the layout of the front)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes"
+      ],
+      "ref": "https://tsp.esta.org/tsp/documents/docs/ANSI-ESTA_E1-11_2008R2018.pdf (Data link order ground, data minus, data plus on XLR pins 1, 2 and 3, and the terminator at the end of the line; the manual says only 3-pin XLR)"
+    }
+  ],
+  "copy": {
+    "summary": "RGBAW+UV LED par, 8 DMX channels",
+    "optionLabel": "Chauvet SlimPAR H6 ILS (8-CH)",
+    "wiringNote": "Set the fixture's display to its 8-channel mode and to this start address. It plugs into mains itself; only the DMX line comes from your build. Fit a 120 Ω terminator at the last fixture."
+  },
+  "dmxFixture": {
+    "channels": [
+      {
+        "role": "dimmer",
+        "default": 255
+      },
+      {
+        "role": "red"
+      },
+      {
+        "role": "green"
+      },
+      {
+        "role": "blue"
+      },
+      {
+        "role": "amber"
+      },
+      {
+        "role": "white"
+      },
+      {
+        "role": "uv"
+      },
+      {
+        "role": "strobe",
+        "default": 0
+      }
+    ],
+    "watts": 41
+  },
+  "supplyRail": "none"
+}

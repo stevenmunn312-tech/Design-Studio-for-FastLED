@@ -286,3 +286,32 @@ published on Steve's go. Every live file matched its signed SHA-256.
 - **Terminal order.** `powerConverter.terminals` lists the SD-200B-5 from terminal 1,
   the DC input, because the app reads the first two as the input. Seen from above the
   order is the reverse.
+
+### The fifth 2026-12-29 batch (not published)
+
+Twenty parts, source-checked by three agents independent of the drafter. They are in
+`src/build/parts/library/` but not on the live host: publishing waits for Steve's go.
+
+- **Parts.** Adafruit 5x5 NeoPixel Grid BFF and neon-like RGBW strip; Chauvet SlimPAR H6
+  ILS; Mean Well HLG-320H-12, GST220A24-R7B, HDR-100-12 and RSP-320-5; Pololu D36V50F12;
+  Adafruit Mini Relay FeatherWing; Noctua NF-A14 and NF-A6x25 5V PWM; TTP223B 24 mm touch
+  module; Seeed Grove Round Force Sensor; Adafruit roller micro switch 819, MPU-6050
+  3886, IR receiver 5939, 1.3-inch OLED 938, PCM5102 DAC 6250 and Ethernet FeatherWing
+  3201; Waveshare 1.47-inch LCD.
+- **Replaced.** Adafruit's bare force sensor (1075) needs a separate resistor that the
+  Build Diagram cannot show, so Seeed's ready-wired board with the same sensor took its place.
+- **Facts no source settles.** The current type of the BFF's LEDs (planned at 5 mA a
+  colour); the neon strip's input end and colour order; the inrush of the HLG-320H-12 at
+  115 VAC (its 230 VAC figure is used). The FSR402 datasheet's two graphs disagree by
+  about a factor of two at the hard end, so the force reading is only a guide.
+- **Sources that disagree.** Adafruit gives the neon strip as 12 mm wide; its datasheet
+  drawing and photographs show 6 mm across the lit face, which the render follows. The
+  fans' speeds at 20% PWM (400 and 700 RPM) are Noctua's own; a retailer lists 300 and
+  650. Noctua's site refuses automated readers, so they came from a search index of its
+  specification pages.
+- **Limits chosen on the safe side.** The Pololu converter is planned at 4.3 A from
+  14.5 to 36 V, read from its graphs, not the table's 4.5 A. The relay wing is planned
+  for low voltage only, although Adafruit allows small mains loads with care.
+- **Corrected by the check.** The Ethernet wing's IRQ hole must be wired, because the
+  firmware passes it to the driver; the first draft said it was not needed. The relay
+  wing has no jumper that joins Signal to a Feather pin.

@@ -1,0 +1,81 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MotionVectorInput"
+  ],
+  "categories": [
+    "inertial-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/3886 (26.0 x 17.8 x 4.6 mm, 3-5 V supply, STEMMA QT sockets; photographs of both sides for the layout and names)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "motionVectorSensor"
+      ],
+      "ref": "https://learn.adafruit.com/mpu6050-6-dof-accelerometer-and-gyro (Pins VIN, 3Vo, GND, SCL, SDA, INT, address 0x68 or 0x69 with AD0; the maker's board drawing)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://www.analog.com/media/en/technical-documentation/data-sheets/DS3231.pdf (Its fixed I2C address is 0x68, the same as this board's)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "Accelerometer and gyroscope over I2C",
+    "optionLabel": "Adafruit MPU-6050 (3886)",
+    "optionOrder": 5,
+    "wiringNote": "Power VIN from 3.3 V. Answers on 0x68. If a DS3231 clock already uses 0x68, join the AD0 pad on the back, or wire AD0 to 3.3 V (never 5 V), for 0x69. Leave 3Vo, INT and the other top pins unwired."
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 103.83,
+      "yPx": 233.1731
+    },
+    {
+      "label": "3Vo",
+      "xPx": 141.0729,
+      "yPx": 233.1731
+    },
+    {
+      "label": "GND",
+      "xPx": 178.3158,
+      "yPx": 233.1731
+    },
+    {
+      "label": "SCL",
+      "xPx": 215.5587,
+      "yPx": 233.1731
+    },
+    {
+      "label": "SDA",
+      "xPx": 252.8016,
+      "yPx": 233.1731
+    },
+    {
+      "label": "INT",
+      "xPx": 290.0445,
+      "yPx": 233.1731
+    }
+  ],
+  "padHoleRadiusPx": 7.3,
+  "supplyRail": "v3v3"
+}

@@ -1,0 +1,62 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "AnalogSensorInput"
+  ],
+  "categories": [
+    "analog-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "analogSensor"
+      ],
+      "ref": "https://wiki.seeedstudio.com/Grove-Round_Force_Sensor_FSR402/ (75 x 20 x 11 mm without the two mounting ears (about 24 mm over them, measured), 3.3 or 5 V supply, pin order GND, VCC, NC, OUT, 0.2-20 N; the schematic shows a 3.3 V regulator, the sensor feeding a 30 k resistor to ground, and a follower amplifier; photographs give the layout)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes",
+        "analogSensor"
+      ],
+      "ref": "https://files.seeedstudio.com/wiki/Grove-Round_Force_Sensor_FSR402/res/FSR402.pdf (18.3 mm pad with a 14.7 mm active area, 56.3 mm long, over 10 megohms when idle; the force curve for a 30 k resistor, read from its graph at 5 V and scaled to 3.3 V. Its other graph, force against resistance, gives about half the force near the top of the range)"
+    }
+  ],
+  "copy": {
+    "summary": "Round pressure pad: how hard it is pressed",
+    "optionLabel": "Grove Round Force Sensor (FSR402)",
+    "optionOrder": 5,
+    "wiringNote": "GND to ground, VCC to 3.3 V, OUT to an analog pin; NC stays free. On Seeed's Grove cable, black is GND, red VCC, white NC and yellow OUT. The reading is a guide only: use it for soft and hard presses, not for weighing."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 52.1277,
+      "yPx": 116.0851
+    },
+    {
+      "label": "VCC",
+      "xPx": 52.1277,
+      "yPx": 140.0851
+    },
+    {
+      "label": "NC",
+      "xPx": 52.1277,
+      "yPx": 164.0851
+    },
+    {
+      "label": "OUT",
+      "xPx": 52.1277,
+      "yPx": 188.0851
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

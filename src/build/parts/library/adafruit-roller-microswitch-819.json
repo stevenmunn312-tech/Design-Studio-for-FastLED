@@ -1,0 +1,48 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DigitalSensorInput"
+  ],
+  "categories": [
+    "switches-contacts"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "digitalSensor"
+      ],
+      "ref": "https://www.adafruit.com/product/819 (Common, normally-open and normally-closed terminals 0.187 in wide, 30 VDC and 250 mA at most; photographs with a coin for scale, and the contact drawing on the green face)"
+    }
+  ],
+  "copy": {
+    "summary": "Roller limit switch: on while the lever is pressed",
+    "optionLabel": "Roller micro switch (Adafruit 819)",
+    "optionOrder": 4,
+    "wiringNote": "COM to ground and NO to the pin; NC stays free. The pin's internal pull-up is used. The green face shows which tab is which. The roller suits a part that slides against the lever at an angle. Low voltage only: 30 VDC and 250 mA at most."
+  },
+  "pads": [
+    {
+      "label": "COM",
+      "xPx": 206.2692,
+      "yPx": 353.6154
+    },
+    {
+      "label": "NO",
+      "xPx": 44.7308,
+      "yPx": 263.6154
+    },
+    {
+      "label": "NC",
+      "xPx": 44.7308,
+      "yPx": 195.5385
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "none"
+}

@@ -1,0 +1,71 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "IRRemoteInput"
+  ],
+  "categories": [
+    "remote-receivers"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.adafruit.com/product/5939 (25.3 x 17.7 x 7.1 mm; the drawing is 25.8 mm wide because the cable socket and the side receiver stand past the edges; photographs of both sides for the layout and the names on the back)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "irReceiver"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-infrared-ir-remote-receiver (Two 38 kHz receivers and the V/H switch, 3-5 V supply, cable colours, the schematic (Sig rests high and goes low with a signal), the Sig, IRV and IRH pads; the maker's board drawing gives the header order)"
+    }
+  ],
+  "copy": {
+    "summary": "38 kHz IR receiver, upward or sideways",
+    "optionLabel": "Adafruit IR receiver, STEMMA (5939)",
+    "optionOrder": 4,
+    "wiringNote": "V+ to 3.3 V, GND to ground, Sig to the controller pin. From the front the header reads GND, V+, Sig, IRV, IRH; the names are on the back. Slide the switch to V to point it up or H to point it out of the end. Leave IRV and IRH free."
+  },
+  "irReceiver": {
+    "supplyVolts": 3.3,
+    "carrierKHz": 38
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 126.65,
+      "yPx": 244.4515
+    },
+    {
+      "label": "V+",
+      "xPx": 164.4399,
+      "yPx": 244.4515
+    },
+    {
+      "label": "Sig",
+      "xPx": 202.2298,
+      "yPx": 244.4515
+    },
+    {
+      "label": "IRV",
+      "xPx": 240.0198,
+      "yPx": 244.4515
+    },
+    {
+      "label": "IRH",
+      "xPx": 277.8097,
+      "yPx": 244.4515
+    }
+  ],
+  "padHoleRadiusPx": 7.4,
+  "supplyRail": "v3v3"
+}

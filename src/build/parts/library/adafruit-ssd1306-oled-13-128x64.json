@@ -1,0 +1,84 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "InfoDisplay"
+  ],
+  "categories": [
+    "display-oled"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "display"
+      ],
+      "ref": "https://www.adafruit.com/product/938 (35.6 x 33 x 6.2 mm, SSD1306, I2C by default since November 2019, auto-reset, STEMMA QT sockets; photographs for the layout, the header order and the glass)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/monochrome-oled-breakouts (I2C address 0x3D for 128 x 64 boards, or 0x3C with the jumper; Data and Clk carry SDA and SCL; 3-5 V supply)"
+    }
+  ],
+  "interfaces": [
+    "i2c"
+  ],
+  "copy": {
+    "summary": "128×64 white OLED over I2C",
+    "optionLabel": "SSD1306 1.3-inch (Adafruit 938)",
+    "optionOrder": 8,
+    "wiringNote": "VIN to 3.3 V, Data to SDA and Clk to SCL. Set the address to 0x3D: this board does not use 0x3C unless you join its address jumper. Leave DC, Rst, CS and 3Vo unwired. A board from before November 2019 is set for SPI and needs Rst driven, so it does not match this part."
+  },
+  "pads": [
+    {
+      "label": "DATA",
+      "xPx": 115.6138,
+      "yPx": 39.3096
+    },
+    {
+      "label": "CLK",
+      "xPx": 146.1699,
+      "yPx": 39.3096
+    },
+    {
+      "label": "DC",
+      "xPx": 176.726,
+      "yPx": 39.3096
+    },
+    {
+      "label": "RST",
+      "xPx": 207.2821,
+      "yPx": 39.3096
+    },
+    {
+      "label": "CS",
+      "xPx": 237.8382,
+      "yPx": 39.3096
+    },
+    {
+      "label": "3Vo",
+      "xPx": 268.3944,
+      "yPx": 39.3096
+    },
+    {
+      "label": "VIN",
+      "xPx": 298.9505,
+      "yPx": 39.3096
+    },
+    {
+      "label": "GND",
+      "xPx": 329.5066,
+      "yPx": 39.3096
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

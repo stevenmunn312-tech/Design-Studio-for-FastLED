@@ -1,0 +1,91 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "EthernetModule"
+  ],
+  "categories": [
+    "network"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ethernet"
+      ],
+      "ref": "https://www.adafruit.com/product/3201 (W5500; photographs for the layout)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ethernet"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-wiz5500-wiznet-ethernet-featherwing (Which header holes carry 3.3 V, GND, SCK, MOSI and MISO, the CS, IRQ and RST holes, CS pin for each Feather, about 150 mA from 3.3 V with no regulator, 5 V tolerant SPI; the maker's board drawing: 2.2 x 0.9 in with the socket 0.15 in past the end)"
+    },
+    {
+      "facts": [
+        "ethernet"
+      ],
+      "ref": "https://docs.wiznet.io/img/products/w5500/W5500_ds_v110e.pdf (10/100 Ethernet and an SPI clock of up to 80 MHz in theory, 33.3 MHz guaranteed)"
+    }
+  ],
+  "interfaces": [
+    "spi"
+  ],
+  "copy": {
+    "summary": "W5500 wired Ethernet for Feather boards, 3.3 V",
+    "optionLabel": "Adafruit Ethernet FeatherWing (3201)",
+    "wiringNote": "Stacks on a Feather, or wire it: 3.3 V only, about 150 mA. INT (marked IRQ) and RST always need a wire from the left end, even when stacked; the RST in the bottom row is only the Feather's reset. When stacked, set SCK, MOSI and MISO to the Feather's own SPI pins, and CS to GPIO 33 on a classic ESP32 Feather. Every network node (Art-Net, sACN, DDP, Web Remote, NTP...) uses this link instead of Wi-Fi."
+  },
+  "pads": [
+    {
+      "label": "3V3",
+      "xPx": 113.4324,
+      "yPx": 268.3804
+    },
+    {
+      "label": "GND",
+      "xPx": 174.6112,
+      "yPx": 268.3804
+    },
+    {
+      "label": "SCK",
+      "xPx": 388.7373,
+      "yPx": 268.3804
+    },
+    {
+      "label": "MOSI",
+      "xPx": 419.3267,
+      "yPx": 268.3804
+    },
+    {
+      "label": "MISO",
+      "xPx": 449.9162,
+      "yPx": 268.3804
+    },
+    {
+      "label": "CS",
+      "xPx": 37.6982,
+      "yPx": 113.9654
+    },
+    {
+      "label": "INT",
+      "xPx": 37.6982,
+      "yPx": 145.1604
+    },
+    {
+      "label": "RST",
+      "xPx": 37.6982,
+      "yPx": 175.5754
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

@@ -1,0 +1,87 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "Amplifier"
+  ],
+  "categories": [
+    "audio-amplifiers"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "i2sAudio"
+      ],
+      "ref": "https://www.adafruit.com/product/6250 (32.5 x 20.3 x 6.2 mm, 3.3-5 V supply, 3.3 V logic only, no MCLK needed, line level only, the option pads; photographs for the layout and names)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-pcm510x-i2s-dac (Pin functions; the maker's board drawing: 1.20 x 0.80 in board, 1.29 in with the socket)"
+    }
+  ],
+  "copy": {
+    "summary": "I2S DAC: 3.5 mm line out, needs an amp",
+    "optionLabel": "Adafruit PCM5102 (6250)",
+    "optionOrder": 5,
+    "wiringNote": "A DAC, not an amplifier: BCK, WSEL and DIN carry I2S, and the 3.5 mm socket feeds an amplifier or powered speakers. VIN takes 3.3 V or 5 V, but the signal pins take 3.3 V only. Leave the top row free."
+  },
+  "i2sAudio": {
+    "device": "PCM5102A",
+    "output": "line"
+  },
+  "pads": [
+    {
+      "label": "VIN",
+      "xPx": 86.2973,
+      "yPx": 224.9762
+    },
+    {
+      "label": "GND",
+      "xPx": 116.9085,
+      "yPx": 224.9762
+    },
+    {
+      "label": "WSEL",
+      "xPx": 147.5197,
+      "yPx": 224.9762
+    },
+    {
+      "label": "DIN",
+      "xPx": 178.1309,
+      "yPx": 224.9762
+    },
+    {
+      "label": "BCK",
+      "xPx": 208.7421,
+      "yPx": 224.9762
+    },
+    {
+      "label": "Lout",
+      "xPx": 239.3533,
+      "yPx": 224.9762
+    },
+    {
+      "label": "G",
+      "xPx": 269.9645,
+      "yPx": 224.9762
+    },
+    {
+      "label": "Rout",
+      "xPx": 300.5757,
+      "yPx": 224.9762
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v5"
+}

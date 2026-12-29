@@ -1,0 +1,45 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://www.adafruit.com/product/5869 (5 V, RGBW with 3000 K white, 144 LEDs in 1 m, rounded silicone diffuser, IP65, plugs and lead colours, cut but not rejoined; photographs)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "ledOutput",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/product-files/5869/5879_SOYA_95242___95243.pdf (SK6812 3535 RGBW, 35 W per metre at 5 V (7 A, 49 mA for each LED; 50 mA is planned), a cut at every LED, 6 x 13 mm silicone tube. Adafruit's page gives 12 mm for the width; the drawing and photographs support 6 mm across the lit face. The green-first order is usual for the SK6812 and is not stated)"
+    }
+  ],
+  "copy": {
+    "summary": "144 LEDs/m neon-look tube, 1 m · RGBW warm white · 5 V",
+    "optionLabel": "Adafruit neon-like NeoPixel strip, RGBW (5869)",
+    "wiringNote": "Loose red wire to 5 V and loose black to ground. On the 2-pin plug, white is data and black is a second ground: join it to the controller's ground. The maker does not mark the input end, so if nothing lights, try the other end. All 144 LEDs at full white draw about 7 A. Cut pieces cannot be rejoined."
+  },
+  "ledOutput": {
+    "chipset": "SK6812-RGBW",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 50,
+    "maxCount": 144,
+    "cutEvery": 1
+  }
+}

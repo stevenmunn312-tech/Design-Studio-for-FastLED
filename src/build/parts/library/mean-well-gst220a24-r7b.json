@@ -1,0 +1,41 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/GST220A/GST220A-SPEC.PDF (210 x 85 x 46 mm case, C14 inlet, 1000 mm four-core 16AWG lead, R7B plug and its pins; 24 V 9.2 A 221 W, 93.5% efficiency, 85-264 VAC, 4 A at 115 VAC and 2 A at 230 VAC, inrush at most 95 A and 120 A; overload, derating and DC negative joined to earth)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://www.kycon.com/Pub_Eng_Draw/KPPX-4P.pdf (Pin positions of the matching plug)"
+    },
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://www.kycon.com/Pub_Eng_Draw/KPJX-4S.pdf (Pin positions of the socket and its rating of 7.5 A a pin, matched by position with Mean Well's plug drawing)"
+    }
+  ],
+  "copy": {
+    "summary": "24 V 9.2 A (221 W) · desktop brick, 4-pin plug · 85-264 VAC",
+    "optionLabel": "Mean Well GST220A24-R7B (desktop)",
+    "optionOrder": 26,
+    "wiringNote": "No mains wiring: use a C13 mains lead with an earth pin. The plug is a 4-pin power DIN; its socket is the Kycon KPJX-4S. Kycon's pin numbers differ from Mean Well's: on the KPJX-4S, +24 V is pins 2 and 4 and negative is pins 1 and 3. Each pin carries 7.5 A at most, so wire both pins of each. Check with a meter before connecting a load. Its DC negative is joined to the mains earth."
+  }
+}

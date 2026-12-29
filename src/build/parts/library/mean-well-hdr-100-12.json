@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/HDR-100/HDR-100-SPEC.PDF (70 x 90 x 54.5 mm stepped case, terminal positions and assignment; HDR-100-12: 12 V 7.1 A 85.2 W, 12-13 V adjust, 85-264 VAC, 3 A at 115 VAC and 1.6 A at 230 VAC, cold-start inrush 35 A at 115 VAC and 70 A at 230 VAC, 88% efficiency)"
+    }
+  ],
+  "copy": {
+    "summary": "12 V 7.1 A (85 W) · DIN rail · 85-264 VAC",
+    "optionLabel": "Mean Well HDR-100-12 (DIN rail)",
+    "optionOrder": 27,
+    "wiringNote": "Mains goes to L and N at the bottom; the output is at the top, two -V then two +V. It has no earth terminal. L and N carry mains: mount it on a rail inside an enclosure. Leave the trimmer at 12 V."
+  }
+}

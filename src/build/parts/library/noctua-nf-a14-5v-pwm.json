@@ -1,0 +1,69 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "CoolingFanOutput"
+  ],
+  "categories": [
+    "cooling"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "fan"
+      ],
+      "ref": "https://3d.nice-cdn.com/upload/file/noctua_nf_a14_5v_pwm_datasheet_en_web_2.pdf (140 x 140 x 25 mm, 1500 RPM, 1.3 W at 5 V at most (0.26 A), 4-pin plug; photographs of the front)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "notes",
+        "fan"
+      ],
+      "ref": "https://www.noctua.at/en/products/nf-a14-5v-pwm/specifications (124.5 mm hole spacing, 400 RPM at 20% PWM, stops at 0%)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "fan"
+      ],
+      "ref": "https://cdn.noctua.at/media/Noctua_PWM_specifications_white_paper.pdf (Lead colours and order (black ground, yellow supply, green speed signal, blue PWM), 25 kHz PWM, two tachometer pulses per revolution, open-collector output with a 5 mA limit)"
+    }
+  ],
+  "copy": {
+    "summary": "140 mm 5 V fan, 25 kHz PWM control and tachometer feedback",
+    "optionLabel": "Noctua NF-A14 5V PWM",
+    "wiringNote": "Power it from 5 V, never 12 V; it draws up to 0.26 A. PWM is a 25 kHz active-high controller signal; RPM is an open-collector tachometer output with two pulses per revolution. This first firmware path supports ESP32-family boards."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 511.5,
+      "yPx": 1279.2714
+    },
+    {
+      "label": "VCC",
+      "xPx": 570.5,
+      "yPx": 1279.2714
+    },
+    {
+      "label": "RPM",
+      "xPx": 629.5,
+      "yPx": 1279.2714
+    },
+    {
+      "label": "PWM",
+      "xPx": 688.5,
+      "yPx": 1279.2714
+    }
+  ],
+  "padHoleRadiusPx": 10.1,
+  "supplyRail": "v5"
+}

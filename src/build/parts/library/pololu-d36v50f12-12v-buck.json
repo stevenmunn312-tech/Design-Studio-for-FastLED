@@ -1,0 +1,27 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerConverter"
+  ],
+  "categories": [
+    "power-buck"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerConverter"
+      ],
+      "ref": "https://www.pololu.com/product/4095 (1 x 1 x 0.375 in, 13.3-50 V in, 12 V out with 4% accuracy, 4.5 A typical at 36 V in, 90-95% typical efficiency, protection features, pad names; photographs of both sides. The graphs show a drop of about 2.1 V at 4.5 A, so an input of at least 14.5 V is planned)"
+    }
+  ],
+  "copy": {
+    "summary": "LED rail · 14.5-36 V in, 12 V 4.3 A",
+    "wiringNote": "VIN and GND in, VOUT and GND out: use both holes of each pad at high current. Leave EN, PG and VRP unwired. The board accepts 50 V, but above 36 V it cannot give the planned 4.3 A. It gets hot at high current: leave space around it."
+  }
+}

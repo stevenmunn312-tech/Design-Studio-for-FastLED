@@ -1,0 +1,65 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-matrices"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render"
+      ],
+      "ref": "https://www.adafruit.com/product/5646 (20.9 x 17.9 x 2.8 mm; photographs measured for the pads, LEDs and side contacts)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-5x5-neopixel-grid-bff (25 SK6805 LEDs of 1.5 mm, 5 V supply with 3 V data accepted, A3 by default with A1 and A2 jumpers, the -, + and IN pads; the maker's board drawing)"
+    },
+    {
+      "facts": [
+        "notes",
+        "ledOutput"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit_Learning_System_Guides/blob/main/5x5_NeoPixel_BFF_Examples/Arduino_5x5_Scrolling_Text_Demo/Arduino_5x5_Scrolling_Text_Demo.ino (First LED at the top right with the pads at the top, rows, every row the same way, GRB order, 800 kHz)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/product-files/3484/3484_Datasheet.pdf (0.3 us and 0.6 us high times with green sent first: the same signal as an SK6812. It describes a different size of SK6805)"
+    },
+    {
+      "facts": [
+        "ledOutput"
+      ],
+      "ref": "https://www.normandled.com/upload/202003/SK6805-EC15%20LED%20Datasheet.pdf (The 1.5 mm SK6805 is a 5 mA-per-colour type, so 16 mA is planned for each LED at full white. Adafruit does not say which current type it fits)"
+    }
+  ],
+  "copy": {
+    "summary": "5 × 5 grid, 2.5 mm apart · SK6805 · 5 V",
+    "optionLabel": "Adafruit 5×5 NeoPixel Grid BFF (5646)",
+    "wiringNote": "On its own: - to ground, + to 5 V and In to the data pin. Stacked on a QT Py or XIAO, it uses the pin marked A3 unless you cut that jumper and solder A1 or A2, so pick that pin's GPIO number. First LED is at the top right with the pads at the top."
+  },
+  "ledOutput": {
+    "chipset": "SK6812",
+    "colorOrder": "GRB",
+    "supplyVolts": 5,
+    "fullWhiteMa": 16,
+    "wiring": {
+      "serpentine": false,
+      "startCorner": "top-right",
+      "firstRun": "horizontal"
+    }
+  }
+}

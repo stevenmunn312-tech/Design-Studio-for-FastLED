@@ -1,0 +1,57 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "RelayOutput"
+  ],
+  "categories": [
+    "switching-relays"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "relay"
+      ],
+      "ref": "https://www.adafruit.com/product/2895 (Contact advice of 2 A at 30 VDC or about 40 VAC for resistive loads, small mains loads with care, non-latching, 3 V coil; photographs of both sides and the board drawing for the layout and names)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "relay"
+      ],
+      "ref": "https://learn.adafruit.com/mini-relay-featherwings (Signal pin active high, about 50 mA for the coil, transistor and flyback diode on the board, the NO, COM and NC terminal)"
+    }
+  ],
+  "copy": {
+    "summary": "One relay, 3.3 V, low-voltage loads to 2 A",
+    "optionLabel": "Adafruit Mini Relay FeatherWing (2895)",
+    "optionOrder": 6,
+    "wiringNote": "3V to 3.3 V, GND to ground and Signal to the controller pin with a soldered wire; high switches it on. The coil takes about 50 mA from 3.3 V. Contacts top to bottom: NO, COM, NC. Use it for low voltage only: 2 A at 30 VDC, less for a motor or coil. For mains loads, use a relay module made for them."
+  },
+  "pads": [
+    {
+      "label": "3V",
+      "xPx": 114.4316,
+      "yPx": 267.8243
+    },
+    {
+      "label": "GND",
+      "xPx": 175.5775,
+      "yPx": 267.8243
+    },
+    {
+      "label": "Signal",
+      "xPx": 202.7079,
+      "yPx": 160.5965
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

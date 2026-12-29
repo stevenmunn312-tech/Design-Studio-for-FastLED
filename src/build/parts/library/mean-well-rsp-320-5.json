@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/RSP-320/RSP-320-SPEC.PDF (Case 207A, 215 x 115 x 30 mm, 9-way terminal block at 9.5 mm pitch and its assignment, fan, slots, lamp and trimmer positions; RSP-320-5: 5 V 60 A 300 W, 4.5-5.5 V adjust, 83% efficiency, 88-264 VAC, 4 A at 115 VAC and 2 A at 230 VAC, inrush 20 A and 40 A, overload and derating)"
+    }
+  ],
+  "copy": {
+    "summary": "5 V 60 A (300 W) · fan-cooled · 88-264 VAC",
+    "optionLabel": "Mean Well RSP-320-5 (power-factor corrected)",
+    "optionOrder": 28,
+    "wiringNote": "Terminals from the left: L, N, earth, three -V, three +V. Connect the earth first. Use all three -V and all three +V, and fuse each LED feed: 60 A melts thin wire. L and N carry mains, so fit the supply in an enclosure. Keep the fan slots clear."
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "TransportDisplay"
+  ],
+  "categories": [
+    "display-tft"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "display"
+      ],
+      "ref": "https://www.waveshare.com/1.47inch-lcd-module.htm (ST7789V3, 172 x 320, 4-wire SPI, 3.3 V or 5 V, 38.5 x 22 mm board, 17.39 x 32.35 mm active area, pin names; photographs and size drawing)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage"
+      ],
+      "ref": "https://www.waveshare.com/wiki/1.47inch_LCD_Module (Pin functions and SPI wiring)"
+    },
+    {
+      "facts": [
+        "tftPanel",
+        "notes"
+      ],
+      "ref": "https://files.waveshare.com/upload/8/8d/LCD_Module_code.zip (The LCD_1inch47 driver: red-green-blue order, no mirroring, inverted colours, 34 columns of offset in portrait)"
+    },
+    {
+      "facts": [
+        "logicVoltage",
+        "notes"
+      ],
+      "ref": "https://files.waveshare.com/upload/c/c5/1.47inch_LCD_Module_SchDoc.pdf (Onboard 3.3 V regulator and level shifter, with logic at the supply voltage)"
+    },
+    {
+      "facts": [
+        "tftPanel",
+        "notes"
+      ],
+      "ref": "https://github.com/adafruit/Adafruit-ST7735-Library/blob/master/Adafruit_ST7789.cpp (The 1.47 inch, 172-column panels sit in the centre of the controller's 240 columns: an offset of (240 - 172) / 2 = 34; these panels use inverted colours)"
+    }
+  ],
+  "interfaces": [
+    "spi"
+  ],
+  "copy": {
+    "summary": "1.47-inch 172×320 colour TFT, rounded corners",
+    "optionLabel": "Waveshare 1.47-inch LCD (ST7789V3)",
+    "optionOrder": 9,
+    "wiringNote": "Power VCC from 3.3 V, the same voltage as the controller's pins. DIN is SPI MOSI and CLK the SPI clock; the panel sends nothing back. Follow the names printed on the back, not the wire colours. Keep text out of the rounded corners."
+  },
+  "tftPanel": {
+    "colorOrder": "RGB",
+    "mirroredColumns": false,
+    "invert": true,
+    "columnOffset": 34,
+    "rowOffset": 0
+  },
+  "pads": [
+    {
+      "label": "BL",
+      "xPx": 36.4,
+      "yPx": 134.32
+    },
+    {
+      "label": "RST",
+      "xPx": 36.4,
+      "yPx": 164.8
+    },
+    {
+      "label": "DC",
+      "xPx": 36.4,
+      "yPx": 195.28
+    },
+    {
+      "label": "CS",
+      "xPx": 36.4,
+      "yPx": 225.76
+    },
+    {
+      "label": "CLK",
+      "xPx": 36.4,
+      "yPx": 256.24
+    },
+    {
+      "label": "DIN",
+      "xPx": 36.4,
+      "yPx": 286.72
+    },
+    {
+      "label": "GND",
+      "xPx": 36.4,
+      "yPx": 317.2
+    },
+    {
+      "label": "VCC",
+      "xPx": 36.4,
+      "yPx": 347.68
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}
