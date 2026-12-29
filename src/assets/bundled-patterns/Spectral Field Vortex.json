@@ -348,8 +348,8 @@
             "value": 0,
             "inMin": 0,
             "inMax": 1,
-            "outMin": 0.35,
-            "outMax": 2
+            "outMin": 0,
+            "outMax": 1.15
           },
           "inputs": [
             {
