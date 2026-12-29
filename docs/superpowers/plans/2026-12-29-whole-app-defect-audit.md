@@ -10,6 +10,16 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-whole-app-defect-audit-design.md`. Executors read both. The spec's defect definition, severity scale, verdict definitions and security rule are used verbatim in the briefs below and are not restated here.
 
+## Changes after Task 1 (2026-12-29, agreed with Steve)
+
+Measuring the manifest at the pin (1,220 files, 345,808 lines) showed two areas too large for one reviewer. The sweep is now 29 reviewers, not 27:
+
+- S25 is `src/utils` alone; new S28 takes `src/audio`, `src/midi`, `src/animartrix`, `src/types` (pattern doc: player-shows-and-controls).
+- S27 and new S29 each take half of `src/assets/bundled-patterns`, alternating by file size. Both use the S27 brief.
+- If S26 ever needs the split described in Task 1 Step 4, the new id is S30.
+
+Wherever this plan says 27 sweep reviewers or `S01`..`S27`, read 29 and `S01`..`S29`; stage 1 is 39 reviewers. `tmp/audit/manifest.json`, built by `tmp/audit/build-manifest.mjs`, is the authority for file assignment. The harness also carries a jsdom smoke test, `tmp/audit/tests/smoke-dom.test.tsx`.
+
 ## Global Constraints
 
 - The audit reads one commit: the SHA written to `tmp/audit/pin.txt` in Task 1.
