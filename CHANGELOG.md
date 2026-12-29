@@ -77,6 +77,10 @@ share link, migrating it where a shape has changed.
 
 ### Security
 
+- Projects from older versions no longer keep the unused Wi-Fi name and password
+  fields when opened or saved.
+- A shared pattern now carries default values for the Home Assistant device
+  name, the clock's time server and the Web Remote page title.
 - Shared and exported patterns now carry only pattern nodes, without hardware
   parts, network settings or passwords, and project share links no longer
   include saved passwords.
@@ -94,6 +98,31 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A screen control wired to two inputs is no longer shown as doing nothing, and
+  deleting it or its screen returns it to Connected instead of destroying it.
+- Deleting down to one screen now warns that the wire into the panel's Screen
+  input will be removed.
+- Starts at now shows the value a screen control actually starts at when the
+  stored number is outside its Minimum and Maximum.
+- The preview sliders and encoder dial on input nodes can now be used from the
+  keyboard.
+- A button, keypad key or touch pad held in the preview no longer stays stuck
+  down if you switch away while holding it.
+- Importing a playlist now tells you how many stations were left out, either
+  because the list is full or because the board cannot play them.
+- Moving or adding a clip in the sequence editor can no longer stack two steps
+  on the same start, where they took each other's settings.
+- A generated show no longer lights the LEDs during a quiet break just because a
+  new song section starts inside it.
+- Pressing Enter, Space or Escape in the lane editor no longer selects or
+  deselects the node behind it.
+- Errors about splitting an LED output across data pins no longer call a string,
+  ring or corkscrew "LED Matrix".
+- The memory estimate now counts what is inside Group nodes on the canvas, so a
+  sketch too big for the board is caught before building.
+- A custom target such as the TinyS2 or TinyS3 is now recognised as its real
+  chip instead of a classic ESP32.
+- The Kick Drum Wavefield pattern's saved impulse now sits within its slider.
 - A library that failed to download on the fbuild engine is no longer reported
   as your sketch not compiling; the build stops and says the download did not
   finish.

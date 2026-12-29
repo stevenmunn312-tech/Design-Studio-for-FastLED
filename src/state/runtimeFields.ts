@@ -31,6 +31,36 @@ function without<T extends object>(value: T, keys: readonly string[]): T {
 
 interface GraphParts<N extends object, E extends object> { nodes: N[]; edges: E[] }
 
+// Properties older versions saved on nodes that nothing reads now: the Wi-Fi
+// name and password are kept in the browser (peripherals/networkCredentials.ts),
+// so no loaded or saved project holds them.
+const RETIRED_PROPERTIES = ['wifiSsid', 'wifiPassword'] as const
+
+function withoutRetired<N extends object>(node: N): N {
+  const data = (node as { data?: { properties?: Record<string, unknown> } } | null)?.data
+  const properties = data?.properties
+  if (!properties || !RETIRED_PROPERTIES.some((key) => key in properties)) return node
+  return { ...node, data: { ...data, properties: without(properties, RETIRED_PROPERTIES) } }
+}
+
+/** A workspace without retired properties, for one that is loaded without
+ *  being copied through `stripRuntimeFields`. Returned as it is when it has
+ *  none. */
+export function withoutRetiredProperties<W extends { nodes: object[]; graphData?: Record<string, { nodes: object[] }> }>(
+  workspace: W,
+): W {
+  const clean = <G extends { nodes: object[] }>(graph: G): G => {
+    if (!Array.isArray(graph?.nodes)) return graph
+    const nodes = graph.nodes.map(withoutRetired)
+    return nodes.some((node, i) => node !== graph.nodes[i]) ? { ...graph, nodes } : graph
+  }
+  const root = clean(workspace)
+  const entries = Object.entries(workspace.graphData ?? {})
+  const graphs = entries.map(([id, graph]) => [id, clean(graph)] as const)
+  if (graphs.every(([, graph], i) => graph === entries[i][1])) return root
+  return { ...root, graphData: Object.fromEntries(graphs) }
+}
+
 /** A graph's nodes and edges without runtime fields or transient nodes.
  *  Objects that carry none are returned as they are, and the input is never
  *  changed. */
@@ -38,7 +68,7 @@ export function stripRuntimeGraph<N extends object, E extends object, G extends 
   const { nodes, edges } = withoutTransientNodes(graph.nodes, graph.edges)
   return {
     ...graph,
-    nodes: nodes.map((node) => without(node, NODE_RUNTIME_KEYS)),
+    nodes: nodes.map((node) => withoutRetired(without(node, NODE_RUNTIME_KEYS))),
     edges: edges.map((edge) => without(edge, EDGE_RUNTIME_KEYS)),
   }
 }

@@ -25,6 +25,7 @@ import { NODE_LIBRARY } from '../../nodeLibrary'
 import { placedWidgets } from '../../displays/displayDocument'
 import { TOUCH_CONTROL_ADD_HANDLE, displayControlOutput } from '../../displays/displayRegistry'
 import { useUiStore } from '../../uiStore'
+import { inertControlIssues } from '../../../utils/showControlValidation'
 
 /*
  * Creating a touch control by wiring it. The property being dropped on is the
@@ -627,6 +628,21 @@ describe('displayControlEdges', () => {
       edge('b', 'widget:slider:out', 'speed'),
     ] as never)
     expect(found.has('slider')).toBe(false)
+  })
+
+  it('does not report a control driving two inputs as setting nothing', () => {
+    const document = createDisplayDocument('screen', 320, 240)
+    document.widgets = [{
+      id: 'slider', type: 'Slider', label: 'Both', properties: {},
+      bounds: { x: 0, y: 0, width: 200, height: 48 },
+    }]
+    const custom = node('panel', 'TransportDisplay', { tftLayout: 'Custom design', displayId: 'screen' })
+    const wires = [
+      edge('a', 'widget:slider:out', 'count'),
+      edge('b', 'widget:slider:out', 'speed'),
+    ] as never
+    expect(inertControlIssues([custom, touch, juggle], wires, { screen: document })).toEqual([])
+    expect(inertControlIssues([custom, touch, juggle], [], { screen: document })).toHaveLength(1)
   })
 
   it('answers from every panel naming the design when no panel is named', () => {

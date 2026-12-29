@@ -12,7 +12,7 @@ import { buttonBankEntryForHandle } from '../state/player/buttonBank'
 import { hasAudioOutputStage } from '../state/audio/audioOutput'
 import { controlChainDestinations, controlChainSinks } from '../codegen/player/playerDisplays'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
-import { displayControlEdges, displayControlInertReason } from '../state/player/wireFirstControls'
+import { displayControlWires, displayControlWiresInertReason } from '../state/player/wireFirstControls'
 import { engineFrameOutputs, musicPlayerHasMusic } from '../state/upload/buildMode'
 import { shownDesignId } from '../state/displays/transportDisplay'
 import {
@@ -373,7 +373,7 @@ export function inertControlIssues(
     if (!touch) continue
 
     // This glass's own wires: a shared design is wired panel by panel.
-    const wired = displayControlEdges(displayId, nodes, edges, panel.id)
+    const wired = displayControlWires(displayId, nodes, edges, panel.id)
     // A template's controls travel on the Touch node's one Controls wire, so
     // once that wire exists they have their jobs without a cable each. A second
     // control with a role already taken is not on it, and is judged like any other.
@@ -386,7 +386,7 @@ export function inertControlIssues(
       const onBundle = displayWidgetTouchOutputPorts(widget).some((port) => carried.has(port.id))
       if (onBundle && controlsWired) continue
       const templateRole = hasRole && (onBundle || !controlsWired)
-      const reason = displayControlInertReason(widget, wired.get(widget.id), nodes)
+      const reason = displayControlWiresInertReason(widget, wired.get(widget.id) ?? [], nodes)
       if (reason !== 'unplaced' && reason !== 'unconnected') continue
       issues.push({
         id: `${panel.id}-${widget.id}-${reason}`,

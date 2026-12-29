@@ -568,7 +568,9 @@ numbered on their clips, flash and particle lanes are left out, and a value even
 to the nearest step start (`showToSequence` reads values only where a step begins). A
 beat-counted sequence snaps to its beats, and the arrow keys move its clips one beat.
 A clip stands for its whole step: drag, retime, delete, copy and paste take its
-transition and values along, and a paste onto a step start lands part way into that step.
+transition and values along. No two steps share a start: a paste, drag, typed time or new
+clip that would land on a step start goes part way into that step, and an arrow-key nudge
+stops short of it.
 What the axis does not draw (tags, a missing pattern's id, named-input values, the
 opening transition) rides on the step's `SET_PATTERN` event, never matched by position.
 The first step always starts the axis at zero.

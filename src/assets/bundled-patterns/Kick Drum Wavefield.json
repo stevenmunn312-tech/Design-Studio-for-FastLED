@@ -308,7 +308,7 @@
      "properties": {
       "speed": 1,
       "damping": 0.96,
-      "impulse": 2
+      "impulse": 1
      },
      "inputs": [
       {

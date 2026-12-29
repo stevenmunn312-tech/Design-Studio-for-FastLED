@@ -4,6 +4,7 @@ import { buildToolsOfflineHint } from '../utils/buildTools'
 import type { PersistedWorkspace } from './workspacePersistence'
 import { blankWorkspace, cloneWorkspace, ownedWorkspace } from './workspacePersistence'
 import { useUiStore } from './uiStore'
+import { withoutRetiredProperties } from './runtimeFields'
 import { readableSaves } from './saveFormat'
 import { dropOldestSnapshot, holdSnapshotsInDb, planSnapshotDb } from './snapshotHistory'
 import { openProjectDb, readProjectDb, writeProjectDb } from './browserProjectDb'
@@ -801,6 +802,7 @@ function validStoredProjects(raw: unknown): SavedProject[] {
       && Array.isArray(project.workspace.edges))
     .map((project) => ({
       ...project,
+      workspace: withoutRetiredProperties(project.workspace),
       name: trimName(project.name) || 'Untitled Project',
       ...normalizeProjectUploadTargets(project),
     }))
@@ -1417,7 +1419,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       if (typeof id !== 'string' || !id.trim()) return []
       const sanitized = sanitizeProject(entry, 'Untitled Project')
       if (!sanitized) unreadable.push({ id })
-      return sanitized ? [sanitized.project] : []
+      return sanitized ? [{ ...sanitized.project, workspace: withoutRetiredProperties(sanitized.project.workspace) }] : []
     })
     if (unreadable.length > 0) {
       const one = unreadable.length === 1

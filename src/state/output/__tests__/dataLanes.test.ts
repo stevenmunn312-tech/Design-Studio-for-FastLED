@@ -118,6 +118,28 @@ describe('lane pins as claims', () => {
     expect(findDeployBlockingErrors([bad], []).some((message) => message.includes('cannot split'))).toBe(true)
   })
 
+  it('names an unrenamed output by its form and keeps a custom name', () => {
+    const named = (label: string) => {
+      const bad = node('out', 'MatrixOutput', { form: 'strip', ledCount: 60, dataPin: 4, chipset: 'WS2812B', dataLanes: 4, lanePins: [5] })
+      return { ...bad, data: { ...bad.data, label } } as StudioNode
+    }
+    expect(findDataLaneErrors([named('LED Matrix')])[0]).toMatch(/^LED String is split/)
+    expect(findDataLaneErrors([named('Stairs')])[0]).toMatch(/^Stairs is split/)
+
+    const fill = node('fill', 'SolidColor', {})
+    const strip = { form: 'strip', ledCount: 60, dataPin: 4, chipset: 'WS2812B' }
+    const leader = node('a', 'MatrixOutput', { ...strip, dataLanes: 2, lanePins: [5] })
+    const mirror = node('b', 'MatrixOutput', strip)
+    leader.data.label = 'LED Matrix'
+    mirror.data.label = 'LED Matrix'
+    const edges = ['a', 'b'].map((target) => (
+      { id: target, source: 'fill', sourceHandle: 'frame', target, targetHandle: 'frame' }
+    )) as StudioEdge[]
+    const message = findDataLaneErrors([fill, leader, mirror], edges)[0]
+    expect(message).toContain('mirror cannot share')
+    expect(message).not.toContain('LED Matrix')
+  })
+
   it('refuses a split output in a parallel mirror', () => {
     const fill = node('fill', 'SolidColor', {})
     const mirror = node('mirror', 'MatrixOutput', matrix())

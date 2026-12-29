@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { ReactFlow } from '@xyflow/react'
 import ShowLaneEditor from '../ShowLaneEditor'
 import { sequenceToShow, showToSequence, type PatternStep } from '../../../state/patterns/patternSequence'
 
@@ -21,7 +22,7 @@ function open(initial: PatternStep[] = steps, countBeats = false) {
     return (
       <ShowLaneEditor
         show={show} kind="sequence" title="Sequence" sections={[]} beats={beats} locks={[]} onClose={() => {}}
-        onCommit={(next) => setCurrent(showToSequence(next, current, 500, countBeats))}
+        onCommit={(next) => setCurrent(showToSequence(next, 500, countBeats))}
       />
     )
   }
@@ -109,6 +110,61 @@ describe('ShowLaneEditor sequence steps', () => {
     fireEvent(window, new MouseEvent('pointerup', { clientX: 160, clientY: 10 }))
     fireEvent.click(view.getByRole('button', { name: 'Speed at 0 ms' }))
     expect(view.getByRole('button', { name: 'Speed at 0 ms' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('lands a clip dragged onto another step start part way into that step', () => {
+    const { clip, saved } = open()
+    // 720 px shows 12 s, so 240 px is the 4 s from the second start to the third.
+    fireEvent.pointerDown(clip(4000), { clientX: 240, clientY: 10 })
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 480, clientY: 10 }))
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 480, clientY: 10 }))
+    expect(saved()).toEqual([{ ...steps[0], hold: 8 }, { ...steps[2], hold: 2 }, { ...steps[1], hold: 2 }])
+  })
+
+  it('does the same for a start typed into At', () => {
+    const { clip, retime, saved } = open()
+    fireEvent.click(clip(4000))
+    retime('8')
+    expect(saved()).toEqual([{ ...steps[0], hold: 8 }, { ...steps[2], hold: 2 }, { ...steps[1], hold: 2 }])
+  })
+
+  it('does not add a step on top of another one with +', () => {
+    const { view, saved } = open(steps.slice(0, 2))
+    // Mid-view is exactly where the second step starts.
+    fireEvent.click(view.getByRole('button', { name: 'Add Pattern' }))
+    expect(saved().map((step) => step.hold)).toEqual([4, 2, 2])
+    expect(saved()[1]).toEqual({ ...steps[1], hold: 2 })
+  })
+
+  it('stops a nudge that would put a step on its neighbour\'s start', async () => {
+    const short = steps.map((step, order) => (order < 2 ? { ...step, hold: 1 } : step))
+    const { clip, key, saved } = open(short, true)
+    fireEvent.click(clip(500))
+    await key('ArrowRight')
+    expect(saved()).toEqual(short)
+  })
+
+  it('keeps Enter, Space and Escape from selecting the node behind the dialog', () => {
+    const changes: string[] = []
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    function EditorNode() {
+      return <ShowLaneEditor show={sequenceToShow(steps, 500, false)} title="Show" sections={[]} beats={[]} locks={[]} onClose={() => {}} onCommit={() => {}} />
+    }
+    const view = render(
+      <div style={{ width: 800, height: 600 }}>
+        <ReactFlow
+          nodes={[{ id: 'n', type: 'editor', position: { x: 0, y: 0 }, data: {} }]}
+          nodeTypes={{ editor: EditorNode }}
+          onNodesChange={(list) => changes.push(...list.filter((c) => c.type === 'select').map((c) => c.type))}
+        />
+      </div>,
+    )
+    for (const name of ['Enter', ' ', 'Escape']) {
+      fireEvent.keyDown(view.getByRole('dialog'), { key: name })
+      fireEvent.keyDown(view.getByRole('button', { name: 'Done' }), { key: name })
+    }
+    expect(changes).toEqual([])
   })
 
   it('keeps arrow keys from reaching the node behind the dialog', () => {

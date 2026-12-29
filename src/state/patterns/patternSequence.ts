@@ -250,12 +250,7 @@ function eventRampSec(event: ShowEvent | undefined): number | undefined {
  * Each step reads what its own pattern event carries, never the step that used
  * to sit at its position.
  */
-export function showToSequence(
-  show: ShowFile,
-  _previous: readonly PatternStep[],
-  beatMs: number,
-  countBeats: boolean,
-): PatternStep[] {
+export function showToSequence(show: ShowFile, beatMs: number, countBeats: boolean): PatternStep[] {
   const patterns = show.events
     .map((event, index) => ({ event, index }))
     .filter((item) => item.event.cmd === 'SET_PATTERN')

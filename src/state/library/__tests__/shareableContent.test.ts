@@ -88,6 +88,21 @@ describe('what a shared pattern contains', () => {
     expect(source).toEqual(registry())
   })
 
+  it('carries the default for a setting that names a device or its server', () => {
+    const graph = {
+      nodes: [
+        node('light', 'HomeAssistantInput', { name: 'Hall shelf', effects: ['Party'], startOn: false, startBrightness: 0.4 }),
+        node('clock', 'RTCInput', { ntpServer: 'time.home.lan', timeSource: 'NTP', timeZone: 'UTC' }),
+        node('remote', 'WebRemoteInput', { title: 'Hall remote', controls: [] }),
+      ],
+      edges: [],
+    }
+    const [light, clock, remote] = shareablePattern(graph, {}).subgraph.nodes.map((n) => n.data.properties)
+    expect(light).toEqual({ name: 'LED Lights', effects: ['Party'], startOn: false, startBrightness: 0.4 })
+    expect(clock).toEqual({ ntpServer: 'pool.ntp.org', timeSource: 'NTP', timeZone: 'UTC' })
+    expect(remote).toEqual({ title: 'LED Remote', controls: [] })
+  })
+
   it('leaves a graph with nothing to remove as it was', () => {
     const graph = { nodes: [node('n', 'Noise', { url: 'https://example.com/a?b=1' })], edges: [] }
     expect(scrubCredentials(graph).nodes[0]).toBe(graph.nodes[0])

@@ -7,11 +7,14 @@ import type { GraphContent, StudioEdge, StudioNode } from '../graphStoreTypes'
 import { NODE_LIBRARY } from '../nodeLibrary'
 import { scrubCredentials } from './shareCredentials'
 
-/** Settings that name a device on the sharer's own network. A shared pattern
- *  carries the node's default instead. */
+/** Settings that name a device or a server on the sharer's own network or in
+ *  their home. A shared pattern carries the node's default instead. */
 const LOCAL_TARGET_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   StreamOutput: ['host'],
   DmxFixture: ['sendTo'],
+  HomeAssistantInput: ['name'],
+  RTCInput: ['ntpServer'],
+  WebRemoteInput: ['title'],
 }
 
 function withDefaultTargets(node: StudioNode): StudioNode {

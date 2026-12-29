@@ -160,6 +160,35 @@ export function freeStepTime(
   return time
 }
 
+/** Whether two sequence steps start at the same time. */
+export function sharesStepStart(events: readonly ShowEvent[]): boolean {
+  const starts = events.filter((event) => event.cmd === 'SET_PATTERN').map((event) => event.t)
+  return new Set(starts).size !== starts.length
+}
+
+/**
+ * A sequence move: `next` is `events` with the `moving` ones at new times. A
+ * step dropped on another's start lands part way into it, as a paste does, and
+ * takes the other moving events with it. A move that would still leave two
+ * steps on one start is refused.
+ */
+export function settleSteps(
+  events: readonly ShowEvent[],
+  next: readonly ShowEvent[],
+  moving: readonly number[],
+  snap: (timeMs: number) => number,
+  durationMs: number,
+): ShowEvent[] {
+  const steps = moving.filter((index) => next[index]?.cmd === 'SET_PATTERN')
+  if (steps.length === 0) return [...next]
+  const chosen = new Set(moving)
+  const origin = Math.min(...steps.map((index) => next[index].t))
+  const others = next.filter((_, index) => !chosen.has(index))
+  const shift = freeStepTime(others, clipboardEvents(next, steps), origin, snap, durationMs) - origin
+  const settled = shift === 0 ? [...next] : nudgeEvents(next, moving, shift, durationMs)
+  return sharesStepStart(settled) ? [...events] : settled
+}
+
 export function nudgeEvents(
   events: readonly ShowEvent[],
   indices: readonly number[],

@@ -46,7 +46,7 @@ export default function SequenceBody({ nodeId }: { nodeId: string }) {
           locks={[]}
           kind="sequence"
           onClose={() => setOpen(false)}
-          onCommit={(next) => save(showToSequence(next, steps, 500, countBeats))}
+          onCommit={(next) => save(showToSequence(next, 500, countBeats))}
         />
       )}
     </div>

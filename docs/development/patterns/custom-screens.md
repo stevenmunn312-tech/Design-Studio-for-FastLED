@@ -76,7 +76,8 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   `writeTouchControlValue` turns a colour into a picker hue.
   `displayControlEdges` is the one panel->Touch->edge walk (shared with
   `displayWidgetTargetRangeRepair`); a widget whose `out` drives two edges is
-  dropped rather than captioned arbitrarily. `controlDestination` reads titles
+  dropped rather than captioned arbitrarily, so ask `displayControlWires`, not
+  it, whether a control is wired. `controlDestination` reads titles
   through `nodeDisplayLabel`, never `node.data.label`. The shared drop path,
   `connectWireFirstControl`, serves Touch and Web Remote, and
   `isControlDriverPort`/`writeControlDriverValue` keep rows remote for either.

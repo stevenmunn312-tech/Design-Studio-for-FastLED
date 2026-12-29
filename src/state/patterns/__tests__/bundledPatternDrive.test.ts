@@ -53,6 +53,14 @@ describe('bundled pattern drive values', () => {
     expect(splash(1)).not.toEqual(soft)
   })
 
+  it('Kick Drum Wavefield saves an impulse its slider can return to', () => {
+    const wave = subgraph('Kick Drum Wavefield').nodes.find((n) => n.id === 'wave')!
+    const meta = propertyMeta('WaveSim', 'impulse')
+    if (meta?.control !== 'slider') throw new Error('impulse is not a slider')
+    expect(Number(wave.data.properties.impulse)).toBeGreaterThanOrEqual(meta.min)
+    expect(Number(wave.data.properties.impulse)).toBeLessThanOrEqual(meta.max)
+  })
+
   it('Ultraviolet Kaleido Pulse saves a speed its slider can return to', () => {
     const kaleidoscope = subgraph('Ultraviolet Kaleido Pulse').nodes
       .find((n) => n.data.nodeType === 'BeatKaleidoscope')!

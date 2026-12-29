@@ -29,6 +29,11 @@ rule (`shareableContent.ts`): pattern nodes only, no network settings or
 sign-ins, the same as a community upload. Import repeats the shape filter and
 removes sign-ins. A share link keeps the whole project but no sign-ins.
 
+A shared pattern carries the node's default for settings that name a device or
+server (stream host, DMX fixture target, Home Assistant name, NTP server, web
+remote title). Loaded and saved projects hold no Wi-Fi name or password on
+nodes (`runtimeFields.ts`); those are kept in the browser.
+
 `parseLibraryBundle` also accepts a bare `SavedPattern` file (what the helper
 writes into `My Patterns`) and a community `patternJson` (`{ name, subgraph,
 groups }`); both read as a bundle holding one pattern, so every pattern file

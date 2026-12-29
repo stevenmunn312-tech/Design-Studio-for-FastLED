@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useHardwareInputStore } from '../../../state/peripherals/hardwareInputStore'
 import { powerMonitorPreviewDefaults, powerMonitorPreviewKey, powerMonitorPreviewReading } from '../../../state/peripherals/powerMonitor'
 import {
@@ -71,23 +71,40 @@ function holdKeys(press: () => void, release: () => void) {
   }
 }
 
+/**
+ * The store writes for momentary controls. A body that unmounts mid-hold never
+ * sees the release, so whatever it still holds is let go then.
+ */
+function useMomentaryButtons() {
+  const setButton = useHardwareInputStore((s) => s.setButton)
+  const held = useRef(new Set<string>())
+  useEffect(() => {
+    const keys = held.current
+    return () => keys.forEach((key) => setButton(key, false))
+  }, [setButton])
+  return {
+    hold: (key: string) => { held.current.add(key); setButton(key, true) },
+    release: (key: string) => { held.current.delete(key); setButton(key, false) },
+  }
+}
+
 function PressInputWidget({ nodeId, idleLabel = 'press', activeLabel = 'PRESSED' }: {
   nodeId: string
   idleLabel?: string
   activeLabel?: string
 }) {
   const pressed = useHardwareInputStore((s) => s.button.get(nodeId) ?? false)
-  const setButton = useHardwareInputStore((s) => s.setButton)
+  const { hold, release } = useMomentaryButtons()
 
   return (
     <button
       type="button"
       className={`nodrag ${styles.button} ${pressed ? styles.buttonPressed : ''}`}
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setButton(nodeId, true) }}
-      onPointerUp={() => setButton(nodeId, false)}
-      onPointerCancel={() => setButton(nodeId, false)}
-      onPointerLeave={() => setButton(nodeId, false)}
-      {...holdKeys(() => setButton(nodeId, true), () => setButton(nodeId, false))}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); hold(nodeId) }}
+      onPointerUp={() => release(nodeId)}
+      onPointerCancel={() => release(nodeId)}
+      onPointerLeave={() => release(nodeId)}
+      {...holdKeys(() => hold(nodeId), () => release(nodeId))}
     >
       {pressed ? activeLabel : idleLabel}
     </button>
@@ -127,8 +144,22 @@ function UnplugToggle({ nodeId, label = 'unplug', pressedLabel = 'UNPLUGGED' }: 
   return <ToggleInputWidget nodeId={unpluggedPreviewKey(nodeId)} label={label} pressedLabel={pressedLabel} />
 }
 
-function PotInputWidget({ nodeId, storeKey = nodeId, initial = 0.5, readout }: {
+/** How far one arrow key moves a preview slider, of its whole travel. */
+const POT_KEY_STEP = 0.01
+
+/** Where a key takes a slider, or null for a key that is not the slider's. */
+function potKeyValue(key: string, value: number): number | null {
+  if (key === 'Home') return 0
+  if (key === 'End') return 1
+  const direction = key === 'ArrowRight' || key === 'ArrowUp' ? 1 : key === 'ArrowLeft' || key === 'ArrowDown' ? -1 : 0
+  if (!direction) return null
+  return Math.max(0, Math.min(1, Math.round((value + direction * POT_KEY_STEP) * 1000) / 1000))
+}
+
+function PotInputWidget({ nodeId, label, storeKey = nodeId, initial = 0.5, readout }: {
   nodeId: string
+  /** The slider's accessible name: what it stands in for. */
+  label: string
   /** Run-state key; a node with several sliders gives each its own. */
   storeKey?: string
   initial?: number
@@ -147,11 +178,29 @@ function PotInputWidget({ nodeId, storeKey = nodeId, initial = 0.5, readout }: {
     setPot(storeKey, Math.max(0, Math.min(1, t)))
   }, [storeKey, setPot])
 
+  const text = readout ? readout(value) : value.toFixed(2)
+
   return (
     <div className={styles.potRow}>
       <div
         ref={trackRef}
         className={`nodrag ${styles.potTrack}`}
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(value * 100)}
+        aria-valuetext={text}
+        onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return
+          const next = potKeyValue(e.key, value)
+          if (next === null) return
+          // Stops here, so the canvas does not also move the node.
+          e.preventDefault()
+          e.stopPropagation()
+          setPot(storeKey, next)
+        }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           setFromClientX(e.clientX)
@@ -161,7 +210,7 @@ function PotInputWidget({ nodeId, storeKey = nodeId, initial = 0.5, readout }: {
         <div className={styles.potFill} style={{ width: `${value * 100}%` }} />
         <div className={styles.potThumb} style={{ left: `${value * 100}%` }} />
       </div>
-      <span className={styles.potReadout}>{readout ? readout(value) : value.toFixed(2)}</span>
+      <span className={styles.potReadout}>{text}</span>
     </div>
   )
 }
@@ -179,9 +228,9 @@ function PowerMonitorWidget({ nodeId, partId }: { nodeId: string; partId: unknow
   }
   return (
     <>
-      <PotInputWidget nodeId={nodeId} storeKey={powerMonitorPreviewKey(nodeId, 'volts')} initial={start.volts}
+      <PotInputWidget nodeId={nodeId} label="Volts" storeKey={powerMonitorPreviewKey(nodeId, 'volts')} initial={start.volts}
         readout={(v) => units(v, 'volts')} />
-      <PotInputWidget nodeId={nodeId} storeKey={powerMonitorPreviewKey(nodeId, 'amps')} initial={start.amps}
+      <PotInputWidget nodeId={nodeId} label="Amps" storeKey={powerMonitorPreviewKey(nodeId, 'amps')} initial={start.amps}
         readout={(v) => units(v, 'amps')} />
     </>
   )
@@ -202,7 +251,7 @@ function PresenceInputWidget({ nodeId, partId }: { nodeId: string; partId: unkno
         <button type="button" className={`nodrag ${styles.button} ${still ? styles.buttonPressed : ''}`}
           aria-pressed={still} onClick={() => setButton(stillKey, !still)}>still</button>
       </div>
-      <PotInputWidget nodeId={nodeId} storeKey={presencePreviewKey(nodeId, 'distance')} initial={distance}
+      <PotInputWidget nodeId={nodeId} label="Distance" storeKey={presencePreviewKey(nodeId, 'distance')} initial={distance}
         readout={(fraction) => `${presencePreviewReading(partId, true, false, fraction).distance} mm`} />
       <UnplugToggle nodeId={nodeId} />
     </>
@@ -211,7 +260,7 @@ function PresenceInputWidget({ nodeId, partId }: { nodeId: string; partId: unkno
 
 function LightInputWidget({ nodeId, partId, maxLux }: { nodeId: string; partId: unknown; maxLux: unknown }) {
   const digital = lightSensorTransport(partId) === 'i2c'
-  return <PotInputWidget nodeId={nodeId} readout={(fraction) => {
+  return <PotInputWidget nodeId={nodeId} label="Light level" readout={(fraction) => {
     const reading = lightSensorPreviewReading(partId, fraction, maxLux)
     return digital ? `${reading.lux.toFixed(0)} lx` : reading.level.toFixed(2)
   }} />
@@ -226,7 +275,7 @@ function DigitalSensorInputWidget({ nodeId, partId }: { nodeId: string; partId: 
 /** The slider is the pin voltage across the part's ADC range; the readout is the calibrated value in its unit. */
 function AnalogSensorInputWidget({ nodeId, partId }: { nodeId: string; partId: unknown }) {
   const spec = analogSensorSpec(partId)
-  return <PotInputWidget nodeId={nodeId} initial={ANALOG_SENSOR_PREVIEW_DEFAULT} readout={(fraction) =>
+  return <PotInputWidget nodeId={nodeId} label="Sensor reading" initial={ANALOG_SENSOR_PREVIEW_DEFAULT} readout={(fraction) =>
     spec ? formatAnalogSensorReading(spec, analogSensorReading(spec, fraction)) : 'unavailable'} />
 }
 
@@ -235,6 +284,7 @@ function EnvironmentInputWidget({ nodeId, partId }: { nodeId: string; partId: un
   const row = (field: keyof EnvironmentReading, digits: number, unit: string) => (
     <PotInputWidget
       nodeId={nodeId}
+      label={`${field[0].toUpperCase()}${field.slice(1)}`}
       storeKey={environmentPreviewKey(nodeId, field)}
       initial={start[field]}
       readout={(fraction) => {
@@ -255,6 +305,7 @@ function MotionVectorInputWidget({ nodeId, partId }: { nodeId: string; partId: u
     <PotInputWidget
       key={axis}
       nodeId={nodeId}
+      label={axis.startsWith('accel') ? `Acceleration ${axis.slice(5)}` : `Rotation ${axis.slice(4)}`}
       storeKey={motionVectorPreviewKey(nodeId, axis)}
       initial={motionVectorPreviewDefault(partId, axis)}
       readout={(fraction) => {
@@ -267,12 +318,12 @@ function MotionVectorInputWidget({ nodeId, partId }: { nodeId: string; partId: u
 
 function KeypadInputWidget({ nodeId, partId }: { nodeId: string; partId: unknown }) {
   const buttons = useHardwareInputStore((s) => s.button)
-  const setButton = useHardwareInputStore((s) => s.setButton)
+  const momentary = useMomentaryButtons()
   const setPot = useHardwareInputStore((s) => s.setPot)
-  const release = (key: number) => setButton(keypadButtonKey(nodeId, key), false)
+  const release = (key: number) => momentary.release(keypadButtonKey(nodeId, key))
   const press = (key: number) => {
     setPot(keypadLastKey(nodeId), key)
-    setButton(keypadButtonKey(nodeId, key), true)
+    momentary.hold(keypadButtonKey(nodeId, key))
   }
   return (
     <div className={`nodrag ${styles.keypad}`} style={{ gridTemplateColumns: `repeat(${keypadColumnCount(partId)}, 1fr)` }}>
@@ -304,10 +355,10 @@ function KeypadInputWidget({ nodeId, partId }: { nodeId: string; partId: unknown
 
 function TouchPadInputWidget({ nodeId, partId }: { nodeId: string; partId: unknown }) {
   const buttons = useHardwareInputStore((s) => s.button)
-  const setButton = useHardwareInputStore((s) => s.setButton)
+  const momentary = useMomentaryButtons()
   const setPot = useHardwareInputStore((s) => s.setPot)
   const count = touchPadElectrodeCount(partId)
-  const release = (electrode: number) => setButton(touchPadButtonKey(nodeId, electrode), false)
+  const release = (electrode: number) => momentary.release(touchPadButtonKey(nodeId, electrode))
   const press = (electrode: number) => {
     // The firmware reports the lowest electrode held, so a higher pad never takes over from a lower one.
     let lowest = electrode
@@ -315,7 +366,7 @@ function TouchPadInputWidget({ nodeId, partId }: { nodeId: string; partId: unkno
       if (useHardwareInputStore.getState().button.get(touchPadButtonKey(nodeId, other))) { lowest = other; break }
     }
     setPot(touchPadLastElectrode(nodeId), lowest)
-    setButton(touchPadButtonKey(nodeId, electrode), true)
+    momentary.hold(touchPadButtonKey(nodeId, electrode))
   }
   return (
     <div className={`nodrag ${styles.keypad}`}>
@@ -350,6 +401,7 @@ function JoystickInputWidget({ nodeId, deadzone }: { nodeId: string; deadzone: u
   const axis = (which: 'x' | 'y') => (
     <PotInputWidget
       nodeId={nodeId}
+      label={`Joystick ${which.toUpperCase()}`}
       storeKey={joystickPreviewKey(nodeId, which)}
       initial={0.5}
       readout={(fraction) => `${which.toUpperCase()} ${joystickAxis(fraction, deadzone).toFixed(2)}`}
@@ -362,6 +414,7 @@ function DistanceInputWidget({ nodeId, partId }: { nodeId: string; partId: unkno
   return <>
     <PotInputWidget
       nodeId={nodeId}
+      label="Distance"
       storeKey={distancePreviewKey(nodeId)}
       initial={distancePreviewDefault(partId)}
       readout={(fraction) => `${Math.round(distancePreviewReading(partId, fraction))} mm`}
@@ -374,6 +427,7 @@ function TemperatureInputWidget({ nodeId, partId }: { nodeId: string; partId: un
   return <>
     <PotInputWidget
       nodeId={nodeId}
+      label="Temperature"
       storeKey={temperaturePreviewKey(nodeId)}
       initial={temperaturePreviewDefault(partId)}
       readout={(fraction) => `${temperaturePreviewReading(partId, fraction).toFixed(1)} °C`}
@@ -396,11 +450,37 @@ function EncoderInputWidget({ nodeId, resetOnPress }: { nodeId: string; resetOnP
   const dragRef = useRef<{ lastY: number; moved: number } | null>(null)
 
   const angle = ((position % 12) / 12) * 360
+  const step = Math.round(position / ENCODER_COUNTS_PER_STEP)
+
+  const tap = () => {
+    setEncoder(nodeId, resetOnPress ? { pressed: true, position: 0 } : { pressed: true })
+    setTimeout(() => setEncoder(nodeId, { pressed: false }), ENCODER_TAP_MS)
+  }
+
+  // Arrows turn one step, Space or Enter is the push button. The key stops
+  // here, so the canvas does not also move or select the node.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const push = e.key === ' ' || e.key === 'Enter'
+    const direction = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 0
+    if (!push && !direction) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (direction) setEncoder(nodeId, { position: position + direction * ENCODER_COUNTS_PER_STEP })
+    else if (!e.repeat) tap()
+  }
 
   return (
     <div className={styles.encoderRow}>
       <div
         className={`nodrag ${styles.encoderDial} ${pressed ? styles.encoderDialPressed : ''}`}
+        // A spin button rather than a slider: the dial turns without end.
+        role="spinbutton"
+        tabIndex={0}
+        aria-label="Encoder"
+        aria-valuenow={step}
+        aria-valuetext={pressed ? `${step}, pressed` : `${step}`}
+        onKeyDown={onKeyDown}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           dragRef.current = { lastY: e.clientY, moved: 0 }
@@ -416,17 +496,14 @@ function EncoderInputWidget({ nodeId, resetOnPress }: { nodeId: string; resetOnP
         onPointerUp={() => {
           const drag = dragRef.current
           dragRef.current = null
-          if (drag && drag.moved < ENCODER_CLICK_THRESHOLD_PX) {
-            setEncoder(nodeId, resetOnPress ? { pressed: true, position: 0 } : { pressed: true })
-            setTimeout(() => setEncoder(nodeId, { pressed: false }), ENCODER_TAP_MS)
-          }
+          if (drag && drag.moved < ENCODER_CLICK_THRESHOLD_PX) tap()
         }}
         onPointerCancel={() => { dragRef.current = null }}
         title="Drag to turn, click to press"
       >
         <div className={styles.encoderNotch} style={{ transform: `rotate(${angle}deg)` }} />
       </div>
-      <span className={styles.potReadout}>{Math.round(position / ENCODER_COUNTS_PER_STEP)}</span>
+      <span className={styles.potReadout}>{step}</span>
     </div>
   )
 }
@@ -436,7 +513,7 @@ function EspNowInputWidget({ nodeId }: { nodeId: string }) {
   const props = useNodeProperties(nodeId)
   return (
     <>
-      <PotInputWidget nodeId={nodeId} initial={ESP_NOW_PREVIEW_VALUE} />
+      <PotInputWidget nodeId={nodeId} label="Sent value" initial={ESP_NOW_PREVIEW_VALUE} />
       <UnplugToggle nodeId={nodeId} label="lose signal" pressedLabel="NO SIGNAL" />
       <CopyTextButton className={`nodrag ${styles.button}`} text={espNowSenderSketch(props)} label="Copy sender code" />
     </>
@@ -486,6 +563,7 @@ function HomeAssistantInputWidget({ nodeId }: { nodeId: string }) {
       </button>
       <PotInputWidget
         nodeId={nodeId}
+        label="Brightness"
         storeKey={homeAssistantPreviewKey(nodeId, 'brightness')}
         initial={settings.startLevel / HOME_ASSISTANT_LEVEL_MAX}
         readout={(value) => `${Math.round(value * 100)}%`}
@@ -521,7 +599,7 @@ export default function HardwareInputBody({ nodeId, nodeType, resetOnPress = fal
   if (nodeType === ESP_NOW_INPUT_NODE_TYPE) return <EspNowInputWidget nodeId={nodeId} />
   if (nodeType === HOME_ASSISTANT_NODE_TYPE) return <HomeAssistantInputWidget nodeId={nodeId} />
   if (nodeType === 'TouchButtonInput') return <PressInputWidget nodeId={nodeId} idleLabel="touch" activeLabel="TOUCHED" />
-  if (nodeType === 'PotInput') return <PotInputWidget nodeId={nodeId} />
+  if (nodeType === 'PotInput') return <PotInputWidget nodeId={nodeId} label="Pot position" />
   // Same two widgets, same two run-state maps — see the evaluator's note.
   if (nodeType === 'MotionInput') return <ToggleInputWidget nodeId={nodeId} label="motion" />
   if (nodeType === DIGITAL_SENSOR_NODE_TYPE) return <DigitalSensorInputWidget nodeId={nodeId} partId={partId} />

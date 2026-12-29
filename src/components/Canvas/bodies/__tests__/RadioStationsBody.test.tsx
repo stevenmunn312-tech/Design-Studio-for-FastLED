@@ -62,6 +62,24 @@ describe('RadioStationsBody', () => {
     expect(view.getByRole('button', { name: 'save stations.m3u' })).toBeTruthy()
   })
 
+  // Longer than the list itself, so the parser's own cap is counted too.
+  it('says how many stations an import left out of a full list', async () => {
+    const view = render(<RadioStationsBody nodeId="player" />)
+    const lines = Array.from({ length: RADIO_STATIONS_MAX + 3 }, (_, i) => `http://s${i}.example.com/a`)
+    const file = new File([lines.join('\n')], 'big.m3u')
+    fireEvent.change(view.getByLabelText('Import a playlist'), { target: { files: [file] } })
+    await waitFor(() => expect(stationsNow()).toHaveLength(RADIO_STATIONS_MAX))
+    expect(view.getByRole('alert').textContent).toBe(`The list is full (${RADIO_STATIONS_MAX} stations), so 4 from big.m3u were left out.`)
+  })
+
+  it('says how many playlist entries the board cannot play', async () => {
+    const view = render(<RadioStationsBody nodeId="player" />)
+    const file = new File(['http://rock.example.com/live\nC:\\Music\\song.mp3\n'], 'mine.m3u')
+    fireEvent.change(view.getByLabelText('Import a playlist'), { target: { files: [file] } })
+    await waitFor(() => expect(stationsNow()).toHaveLength(2))
+    expect(view.getByRole('alert').textContent).toBe('1 in mine.m3u is not a stream the board can play.')
+  })
+
   it('reorders and removes stations', () => {
     installPlayer({ stations: [{ name: 'A', url: 'http://a.example.com/' }, { name: 'B', url: 'http://b.example.com/' }] })
     const view = render(<RadioStationsBody nodeId="player" />)

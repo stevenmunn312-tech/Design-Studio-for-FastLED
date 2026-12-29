@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ensureBuildProfile, normalizeBuildProfile, targetFamilyFromFqbn } from '../buildProfile'
+import { BOARD_PROFILES } from '../boards/boardProfiles'
+import { ensureBuildProfile, normalizeBuildProfile, targetFamilyFromFqbn, type BuildTargetFamily } from '../buildProfile'
 
 describe('buildProfile', () => {
   it('recognizes ESP32 variants in generic and vendor-specific FQBNs', () => {
@@ -9,6 +10,48 @@ describe('buildProfile', () => {
     expect(targetFamilyFromFqbn('esp32:esp32:esp32')).toBe('esp32')
     // Named after its u-blox module rather than the chip.
     expect(targetFamilyFromFqbn('esp32:esp32:nano_nora')).toBe('esp32-s3')
+  })
+
+  it('maps every esp32-core board in the catalogue to its own chip', () => {
+    const chips: Record<string, BuildTargetFamily> = {
+      esp32: 'esp32',
+      'esp32doit-devkit-v1': 'esp32',
+      esp32wrover: 'esp32',
+      'nodemcu-32s': 'esp32',
+      'wt32-eth01': 'esp32',
+      adafruit_feather_esp32_v2: 'esp32',
+      esp32s2: 'esp32-s2',
+      lolin_s2_mini: 'esp32-s2',
+      adafruit_feather_esp32s2: 'esp32-s2',
+      adafruit_qtpy_esp32s2: 'esp32-s2',
+      esp32s3: 'esp32-s3',
+      lolin_s3: 'esp32-s3',
+      nano_nora: 'esp32-s3',
+      adafruit_feather_esp32s3: 'esp32-s3',
+      esp32c3: 'esp32-c3',
+      lolin_c3_mini: 'esp32-c3',
+      XIAO_ESP32C3: 'esp32-c3',
+      esp32c6: 'esp32-c6',
+      XIAO_ESP32C6: 'esp32-c6',
+      esp32h2: 'esp32-h2',
+    }
+    const fqbns = new Set(BOARD_PROFILES.flatMap((profile) => profile.compatibleFqbns)
+      .filter((fqbn) => fqbn.startsWith('esp32:')))
+    expect(fqbns.size).toBeGreaterThan(0)
+    for (const fqbn of fqbns) expect([fqbn, targetFamilyFromFqbn(fqbn)]).toEqual([fqbn, chips[fqbn.split(':')[2]]])
+  })
+
+  it.each<[string, BuildTargetFamily]>([
+    ['um_tinys2', 'esp32-s2'],
+    ['um_feathers2', 'esp32-s2'],
+    ['um_tinys3', 'esp32-s3'],
+    ['um_pros3', 'esp32-s3'],
+    ['m5stack_atoms3', 'esp32-s3'],
+    ['heltec_wifi_lora_32_V3', 'esp32-s3'],
+    ['um_tinyc6', 'esp32-c6'],
+    ['codecell', 'esp32-c3'],
+  ])('reads the chip of %s, whose id has no chip tag', (board, family) => {
+    expect(targetFamilyFromFqbn(`esp32:esp32:${board}`)).toBe(family)
   })
 
   it('keeps a valid export mode when normalizing build profile data', () => {

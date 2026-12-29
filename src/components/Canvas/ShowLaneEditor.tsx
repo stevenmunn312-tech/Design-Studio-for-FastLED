@@ -11,7 +11,7 @@ import {
   channelMarks, channelPath, channelRange, clipboardEvents, deleteEvents, eventsInWindow, isValueCommand,
   freeStepTime, laneCommands, withStepEvents, moveEvents,moveSection, nearestClipStart, newLaneEvent, nudgeEvents, paletteClips, pasteEvents,
   patternClips, rampCommands, replaceEvents, retypeSection, rulerTicks, setEventRamp, setEventValue,
-  setTransitionDuration, snapModes, snapTime, toggleSectionLock, valueFromDrag, zoomAround, type SnapMode,
+  settleSteps, sharesStepStart, setTransitionDuration,snapModes, snapTime, toggleSectionLock, valueFromDrag, zoomAround, type SnapMode,
 } from '../../state/player/showLanes'
 import { locksAfterEdit, type ShowLock } from '../../state/player/showLocks'
 import type { ShowCommand, ShowEvent, ShowFile, SongSection } from '../../types/showFile'
@@ -284,6 +284,8 @@ export default function ShowLaneEditor({
    * so Regenerate keeps it.
    */
   function commit(next: ShowEvent[], options: { sections?: SongSection[]; merge?: string; select?: number[] } = {}) {
+    // Steps on one start read each other's values, so no edit may leave two.
+    if (kind === 'sequence' && sharesStepStart(next)) return
     const nextSections = options.sections ?? sectionList
     if (!options.merge || options.merge !== lastMerge.current) {
       setUndo((stack) => [...stack.slice(-40), { events, sections: sectionList, durationMs }])
@@ -462,6 +464,11 @@ export default function ShowLaneEditor({
     commit(pasted.events, { select: steps.length > 0 ? steps : pasted.indices })
   }
 
+  /** A sequence step moved onto another's start lands part way into it instead. */
+  function settled(next: ShowEvent[], moving: number[]): ShowEvent[] {
+    return kind === 'sequence' ? settleSteps(ordered, next, moving, snapAt, durationMs) : next
+  }
+
   // A beat-counted sequence moves its clips a whole beat at a time: anything
   // finer would snap straight back.
   const beatNudgeMs = kind === 'sequence' && snap === 'beat' && beats.length > 1 ? beats[1] - beats[0] : 0
@@ -554,7 +561,7 @@ export default function ShowLaneEditor({
     const originValue = Number(first?.params.value ?? 0)
     const moving = kind === 'sequence' ? withStepEvents(originEvents, indices) : indices
     const moved = ({ dx, dy }: DragStep) => {
-      const next = moveEvents(originEvents, moving, (dx / width) * windowMs, (t) => snapFor(cmd, t), durationMs)
+      const next = settled(moveEvents(originEvents, moving, (dx / width) * windowMs, (t) => snapFor(cmd, t), durationMs), moving)
       if (!valueAxis || dy === 0) return next
       const value = valueFromDrag(originValue, dy, VALUE_SPAN, valueAxis.range, SHOW_VALUE_RANGES[valueAxis.cmd].step)
       return setEventValue(next, indices[0], value)
@@ -636,7 +643,10 @@ export default function ShowLaneEditor({
   }
 
   function addEvent(cmd: ShowCommand, t: number, paramIndex?: number) {
-    const added = newLaneEvent(show, ordered, cmd, t, paramIndex)
+    const at = kind === 'sequence' && cmd === 'SET_PATTERN'
+      ? freeStepTime(ordered, [{ t: 0, cmd, params: {} }], t, snapAt, durationMs)
+      : t
+    const added = newLaneEvent(show, ordered, cmd, at, paramIndex)
     const next = [...ordered, added]
     commit(next, { select: [next.length - 1] })
   }
@@ -743,7 +753,10 @@ export default function ShowLaneEditor({
   const foldProps = (lane: string) => ({ folded: folded.has(lane), onFold: () => toggleFold(lane) })
 
   return createPortal(
-    <div className={styles.backdrop}>
+    // Portalled from inside a node, so React passes keys on to the node wrapper.
+    // `nokey` is React Flow's opt-out: Enter, Space and Escape leave the node's
+    // selection alone. Escape still reaches `useEscapeLayer` on the document.
+    <div className={`nokey ${styles.backdrop}`}>
       <div
         ref={dialogRef}
         className={styles.dialog}
@@ -1086,10 +1099,10 @@ export default function ShowLaneEditor({
                     step={0.01}
                     value={single.t / 1000}
                     commitWhenDone
-                    onCommit={(seconds) => commit(moveEvents(
-                      ordered, kind === 'sequence' ? withStepEvents(ordered, selected) : selected,
-                      Math.round(seconds * 1000) - single.t, (t) => t, durationMs,
-                    ))}
+                    onCommit={(seconds) => {
+                      const moving = wholeSteps(selected)
+                      commit(settled(moveEvents(ordered, moving, Math.round(seconds * 1000) - single.t, (t) => t, durationMs), moving))
+                    }}
                   />
                 </label>
                 {rampCommands().has(single.cmd) && (

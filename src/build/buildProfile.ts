@@ -210,11 +210,35 @@ export function normalizeBuildProfile(value: unknown): BuildProfile | undefined 
   return next
 }
 
+/** ESP32 core board ids that do not name their chip, from the core's
+ *  boards.txt (`build.mcu`, 3.3.12). Lower case. */
+const UNTAGGED_ESP32_BOARDS = new Map(([
+  ['esp32-s2', 'um_feathers2 um_feathers2neo um_tinys2 micros2 deneyapmini deneyapminiv2 bee_motion'],
+  ['esp32-s3', `um_bling um_edges3_d um_feathers3 um_feathers3neo um_nanos3 um_omgs3 um_pros3 um_squixl
+    um_tinys3 lilygo_t_eth_lite lilygo_t3s3 twatchs3 twatch_ultra tlora_pager nora_w10 m5stack_atoms3
+    m5stack_cores3 m5stack_unit_cams3 m5stack_capsule m5stack_cardputer m5stack_dial m5stack_dinmeter
+    heltec_wifi_kit_32_v3 heltec_wifi_lora_32_v3 heltec_wifi_lora_32_v4 heltec_wireless_stick_v3
+    heltec_wireless_stick_lite_v3 heltec_wireless_shell_v3 heltec_capsule_sensor_v3
+    heltec_wireless_paper heltec_wireless_tracker heltec_wireless_tracker_v2 heltec_ht_de01
+    heltec_vision_master_e290 heltec_vision_master_t190 heltec_vision_master_e_213 wt32-sc01-plus
+    wifiduino32s3 deneyapkartv2 deneyapkart1av2 bee_data_logger unphone8 unphone9 edgebox-esp-100
+    nebulas3 lionbits3 gen4-esp32-s3r8n16 namino_rosso namino_arancio namino_bianco atd35s3
+    sensebox_eye aslcanx2 walter elecrow_crowpanel_7 alfredo-nou3 pcbcupid_cypher huidu_hd_wf2
+    huidu_hd_wf4 rakwireless_rak3112 kodedot fed4 twinaiot axiometa_pixie_m1 axiometa_genesis_one
+    axiometa_genesis_mini pandabyte_xs3 rootmaker amyboard ozobot_drvkit ftswarmrs ftswarmxl
+    ftswarmpwrdrive ftswarmduino ftswarmrc ftswarmcontrolusbc raiden_s01`],
+  ['esp32-c3', `ttgo-t-oi-plus heltec_wireless_mini_shell wifiduino32c3 deneyapkartg bee_motion_mini
+    codecell pandabyte_xc3m xteink_x4 edge_dalton`],
+  ['esp32-c6', 'um_tinyc6 m5stack_nanoc6 arduino_nesso_n1 pandabyte_xc6 canipulator_v1'],
+] as const).flatMap(([family, ids]) => ids.split(/\s+/).map((id) => [id, family] as const)))
+
 export function targetFamilyFromFqbn(fqbn: string): BuildTargetFamily {
   if (!fqbn) return 'unknown'
   const text = fqbn.toLowerCase()
   if (text.startsWith('esp32:') || text.includes('esp32')) {
     const boardId = text.split(':').at(-1) ?? text
+    const untagged = UNTAGGED_ESP32_BOARDS.get(boardId)
+    if (untagged) return untagged
     // The Arduino Nano ESP32's id names its u-blox NORA module, not the chip.
     if (/esp32s3|(?:^|[_-])s3(?:[_-]|$)/.test(boardId) || boardId === 'nano_nora') return 'esp32-s3'
     if (/esp32s2|(?:^|[_-])s2(?:[_-]|$)/.test(boardId)) return 'esp32-s2'

@@ -415,6 +415,44 @@ export function displayControlEdges(
 }
 
 /**
+ * Every wire on each widget's `out` port, for one screen design.
+ *
+ * The answer to "is this control wired?", which `displayControlEdges` is not:
+ * that one is for naming a single destination, so it leaves out a control
+ * driving two inputs. Such a control is still wired, so it is not inert and
+ * Delete screen must keep it.
+ */
+export function displayControlWires(
+  displayId: string,
+  nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[],
+  panelId?: string,
+): Map<string, StudioEdge[]> {
+  const panelIds = new Set(nodes
+    .filter((node) => (
+      node.data.nodeType === 'TransportDisplay'
+      && String(node.data.properties.displayId ?? '') === displayId
+      && (!panelId || node.id === panelId)
+    ))
+    .map((node) => node.id))
+  const touchIds = new Set(nodes
+    .filter((node) => (
+      node.data.nodeType === 'TouchInput'
+      && panelIds.has(String(node.data.properties.panelId ?? ''))
+    ))
+    .map((node) => node.id))
+
+  const found = new Map<string, StudioEdge[]>()
+  for (const edge of edges) {
+    if (!touchIds.has(edge.source)) continue
+    const port = parseDisplayWidgetPortId(edge.sourceHandle ?? '')
+    if (port?.role !== 'out') continue
+    found.set(port.widgetId, [...(found.get(port.widgetId) ?? []), edge])
+  }
+  return found
+}
+
+/**
  * What each wired control reads before anyone touches it: the value of the
  * property it drives, keyed by widget id.
  *
@@ -599,6 +637,17 @@ export function displayControlInertReason(
     edge.targetHandle,
     target.data.properties as Record<string, unknown>,
   ) ? 'target-disabled' : null
+}
+
+/** `displayControlInertReason` for a control's wires: live if any one of them is. */
+export function displayControlWiresInertReason(
+  widget: DisplayWidget,
+  wires: readonly Pick<StudioEdge, 'target' | 'targetHandle'>[],
+  nodes: readonly StudioNode[],
+): DisplayControlInertReason | null {
+  if (wires.length === 0) return displayControlInertReason(widget, undefined, nodes)
+  const reasons = wires.map((edge) => displayControlInertReason(widget, edge, nodes))
+  return reasons.includes(null) ? null : reasons[0]
 }
 
 /** The reason as a sentence, for a tooltip or an announcement. */

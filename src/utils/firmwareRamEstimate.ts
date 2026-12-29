@@ -503,17 +503,19 @@ function collectionAllocations(
  * Rough RAM budget for the generated sketch: the physical `leds` array plus
  * every frame/field render buffer reachable from MatrixOutput (unreached
  * nodes get no buffer in codegen, so isolated nodes don't inflate this), plus
- * known-heavy simulation-node state. Operates on the graph passed in (like
- * the rest of this module) — it does not recurse into group subgraphs, except
- * that with `groups` it prices the patterns a reachable Pattern Collection
- * compiles into a show (`collectionAllocations`).
+ * known-heavy simulation-node state. With `groups` it inlines the Group nodes
+ * in the graph, as codegen does, and prices the patterns a reachable Pattern
+ * Collection compiles into a show (`collectionAllocations`).
  */
 export function estimateFirmwareRam(
-  nodes: StudioNode[],
-  edges: StudioEdge[],
+  graphNodes: StudioNode[],
+  graphEdges: StudioEdge[],
   displayDocuments?: DisplayDocumentRegistry,
   groups?: GroupRegistry,
 ): FirmwareRamEstimate | null {
+  const { nodes, edges } = groups && graphNodes.some((node) => node.data.nodeType === 'Group')
+    ? expandGroups(graphNodes, graphEdges, groups)
+    : { nodes: graphNodes, edges: graphEdges }
   const outputs = ledDrivingOutputs(nodes)
   const stereoVuMeters = emittedStereoVuMeters(nodes, edges)
   if (outputs.length === 0 && stereoVuMeters.length === 0) return null

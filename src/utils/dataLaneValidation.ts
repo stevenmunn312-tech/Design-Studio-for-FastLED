@@ -6,7 +6,8 @@
  */
 import type { StudioEdge, StudioNode } from '../state/graphStore'
 import { findDataLaneIssues, requestedDataLanes } from '../state/output/dataLanes'
-import { outputMirrorLeaders, outputRoutes } from '../state/output/outputRouting'
+import { outputForm } from '../state/output/ledOutputForm'
+import { outputMirrorLeaders, outputRoutes, routeLabel } from '../state/output/outputRouting'
 
 export interface DataLaneIssue {
   nodeId: string
@@ -17,8 +18,9 @@ export interface DataLaneIssue {
 export function findDataLaneIssuesInGraph(nodes: StudioNode[], edges: StudioEdge[] = []): DataLaneIssue[] {
   const outputs = nodes.filter((node) => node.data.nodeType === 'MatrixOutput')
   const issues: DataLaneIssue[] = outputs.flatMap((node) => {
-    const label = node.data.label || 'LED output'
-    return findDataLaneIssues(node.data.properties as Record<string, unknown>, label)
+    const props = node.data.properties as Record<string, unknown>
+    const label = routeLabel(node.data.label, outputForm(props))
+    return findDataLaneIssues(props, label)
       .map((message) => ({ nodeId: node.id, nodeLabel: label, message }))
   })
   // A parallel mirror shares its leader's one data line and array. A split
@@ -26,19 +28,18 @@ export function findDataLaneIssuesInGraph(nodes: StudioNode[], edges: StudioEdge
   // lanes are never driven, so neither side of a mirror can split.
   const routes = outputRoutes(outputs)
   const leaders = outputMirrorLeaders(routes, edges)
-  const byId = new Map(outputs.map((node) => [node.id, node]))
-  for (const route of routes) {
-    const leaderId = leaders.get(route.id)
-    if (!leaderId || leaderId === route.id) continue
-    const mirror = byId.get(route.id)
+  const byId = new Map(routes.map((route) => [route.id, route]))
+  for (const mirror of routes) {
+    const leaderId = leaders.get(mirror.id)
+    if (!leaderId || leaderId === mirror.id) continue
     const leader = byId.get(leaderId)
-    if (!mirror || !leader) continue
-    const split = [mirror, leader].find((node) => requestedDataLanes(node.data.properties as Record<string, unknown>) > 1)
+    if (!leader) continue
+    const split = [mirror, leader].find((route) => requestedDataLanes(route.node.data.properties as Record<string, unknown>) > 1)
     if (!split) continue
     issues.push({
       nodeId: split.id,
-      nodeLabel: split.data.label,
-      message: `${mirror.data.label} mirrors ${leader.data.label} on GPIO ${route.dataPin}, but ${split.data.label} is split across data pins, which a mirror cannot share. Give ${mirror.data.label} its own data pin, or set Data lanes to 1.`,
+      nodeLabel: split.label,
+      message: `${mirror.label} mirrors ${leader.label} on GPIO ${mirror.dataPin}, but ${split.label} is split across data pins, which a mirror cannot share. Give ${mirror.label} its own data pin, or set Data lanes to 1.`,
     })
   }
   return issues

@@ -94,9 +94,25 @@ export default function RadioStationsBody({ nodeId, disabled = false }: { nodeId
   // A playlist from VLC or a station's own site, merged after the list.
   const importPlaylist = async (file: File | undefined) => {
     if (!file) return
-    const found = parseRadioPlaylist(await file.text())
-    setProblem(found.length ? null : `${file.name} holds no stream the board can play.`)
-    if (found.length) save([...stations, ...found])
+    const text = await file.text()
+    const found = parseRadioPlaylist(text)
+    if (!found.length) {
+      setProblem(`${file.name} holds no stream the board can play.`)
+      return
+    }
+    const next = normalizeRadioStations([...stations, ...found])
+    // Counted from the file, since the parser itself stops at a full list.
+    const entries = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
+    const playable = entries.filter((line) => radioStationUrlProblem(line) === null)
+    const kept = new Set(next.map((station) => station.url))
+    const leftOut = new Set(playable.filter((stream) => !kept.has(stream))).size
+    const unplayable = entries.length - playable.length
+    const notes = [
+      leftOut ? `The list is full (${RADIO_STATIONS_MAX} stations), so ${leftOut} from ${file.name} ${leftOut === 1 ? 'was' : 'were'} left out.` : '',
+      unplayable ? `${unplayable} in ${file.name} ${unplayable === 1 ? 'is not a stream' : 'are not streams'} the board can play.` : '',
+    ].filter(Boolean)
+    setProblem(notes.length ? notes.join(' ') : null)
+    save(next)
   }
 
   // The same list as the file the board reads from its card.

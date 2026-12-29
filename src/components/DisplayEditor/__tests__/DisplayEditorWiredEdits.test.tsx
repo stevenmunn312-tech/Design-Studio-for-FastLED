@@ -60,6 +60,59 @@ describe('DisplayEditor edits around wires and history', () => {
     expect((view.getByRole('spinbutton', { name: 'Starts at' }) as HTMLInputElement).value).toBe('-50')
   })
 
+  it('shows a Starts at outside the range as the value the control rests at', () => {
+    const view = render(<DisplayEditor />)
+    fireEvent.click(view.getByRole('button', { name: 'Add Slider widget' }))
+    commitNumber(view.getByRole('spinbutton', { name: 'Maximum' }), '100')
+    commitNumber(view.getByRole('spinbutton', { name: 'Starts at' }), '80')
+    commitNumber(view.getByRole('spinbutton', { name: 'Maximum' }), '50')
+    expect((view.getByRole('spinbutton', { name: 'Starts at' }) as HTMLInputElement).value).toBe('50')
+  })
+
+  it('keeps a control wired to two inputs when deleting its screen', async () => {
+    useGraphStore.setState({ nodes: [panel('one'), node('touch', 'TouchInput', { panelId: 'one' })] })
+    const confirm = vi.fn().mockResolvedValue(true)
+    useUiStore.setState({ requestConfirm: confirm })
+    const view = render(<DisplayEditor />)
+    fireEvent.click(view.getByRole('button', { name: 'Add screen' }))
+    fireEvent.click(view.getByRole('button', { name: 'Add Button widget' }))
+    act(() => {
+      useGraphStore.setState({
+        nodes: [...useGraphStore.getState().nodes, node('p', 'MusicPlayer', {})],
+        edges: ['next', 'previous'].map((handle) => (
+          { id: handle, source: 'touch', sourceHandle: 'widget:button:out', target: 'p', targetHandle: handle } as StudioEdge
+        )),
+      })
+    })
+    expect(view.getByRole('button', { name: /Button, Button\. Position/ }).getAttribute('title')).toBeNull()
+    fireEvent.pointerDown(view.getByTestId('display-screen'))
+
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Delete screen' })) })
+
+    const widgets = useGraphStore.getState().displayDocuments.panel.widgets
+    expect(widgets.map((widget) => widget.id)).toEqual(['button'])
+    expect(widgets[0].bounds).toBeUndefined()
+    expect(view.getByText('Drives more than one input')).toBeTruthy()
+  })
+
+  it('counts the wire into the Screen input when deleting down to one screen', async () => {
+    useGraphStore.setState({ nodes: [panel('one')] })
+    const confirm = vi.fn().mockResolvedValue(false)
+    useUiStore.setState({ requestConfirm: confirm })
+    const view = render(<DisplayEditor />)
+    fireEvent.click(view.getByRole('button', { name: 'Add screen' }))
+    act(() => {
+      useGraphStore.setState({
+        edges: [{ id: 'wired', source: 'src', sourceHandle: 'out', target: 'one', targetHandle: 'screen' } as StudioEdge],
+      })
+    })
+
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Delete screen' })) })
+
+    expect(confirm.mock.calls[0][0].message).toContain('1 connection into it will be removed.')
+    expect(useGraphStore.getState().displayDocuments.panel.screens).toHaveLength(2)
+  })
+
   it('drops a half-typed bound when another widget is clicked', () => {
     const view = render(<DisplayEditor />)
     fireEvent.click(view.getByRole('button', { name: 'Add Button widget' }))

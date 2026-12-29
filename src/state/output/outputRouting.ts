@@ -134,7 +134,7 @@ function int(value: unknown, fallback: number, min: number, max: number): number
 
 /** An output's name. The library label "LED Matrix" stays on the node whatever
  *  its form, so it counts as unnamed and the form names it, as the title does. */
-function routeLabel(label: unknown, form: LedOutputForm): string {
+export function routeLabel(label: unknown, form: LedOutputForm): string {
   const own = String(label ?? '')
   return own && own !== LED_OUTPUT_FORM_LABELS.matrix ? own : LED_OUTPUT_FORM_LABELS[form]
 }

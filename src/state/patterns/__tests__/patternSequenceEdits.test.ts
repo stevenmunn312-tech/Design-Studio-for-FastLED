@@ -9,7 +9,7 @@ const steps: PatternStep[] = [
 
 describe('a sequence through the lane editor', () => {
   it('keeps the opening step\'s transition, which plays on every wrap', () => {
-    const back = showToSequence(sequenceToShow(steps, 500, false), steps, 500, false)
+    const back = showToSequence(sequenceToShow(steps, 500, false), 500, false)
     expect(back[0].transitionSec).toBe(1)
   })
 
@@ -17,7 +17,7 @@ describe('a sequence through the lane editor', () => {
     const show = sequenceToShow(steps, 500, false)
     const clip = show.events.findIndex((event) => event.cmd === 'SET_PATTERN' && event.t === 4000)
     const events = moveEvents(show.events, withStepEvents(show.events, [clip]), 500, (t) => t, show.durationMs)
-    const back = showToSequence({ ...show, events }, steps, 500, false)
+    const back = showToSequence({ ...show, events }, 500, false)
     expect(back[0].hold).toBe(4.5)
     expect(back[1]).toMatchObject({ transition: 'wipe', transitionSec: 1, speed: 2, brightness: 0.5, energyValue: 0.7, palette: 'Lava' })
   })
