@@ -8,6 +8,7 @@
 
 import type { ShowEvent, ShowFile, SongSection } from '../../types/showFile'
 import { showStateAt } from './showPreview'
+import { applyRamp, blankRampChannel } from './showRamp'
 import { sortShowEvents } from '../../codegen/performanceGenerator'
 
 export interface ShowLock {
@@ -60,12 +61,24 @@ function stateEntering(show: ShowFile, events: readonly ShowEvent[], t: number) 
   return showStateAt({ ...show, events: events.filter((event) => event.t < t) }, t)
 }
 
+/** The rest of a `cmd` ramp that `source` is still running at `t`. */
+function rampRemainder(source: ShowFile, cmd: ShowEvent['cmd'], t: number): ShowEvent[] {
+  const channel = blankRampChannel(0)
+  for (const event of source.events) {
+    if (event.cmd === cmd && event.t < t) applyRamp(channel, event.t, Number(event.params.value), Number(event.params.rampMs ?? 0))
+  }
+  const span = channel.span
+  if (!span || span.t + span.rampMs <= t) return []
+  return [{ t, cmd, params: { value: span.to, rampMs: span.t + span.rampMs - t } }]
+}
+
 /**
- * The events that hand `source`'s channels over at `t`. A real event at `t` is
- * never replaced: sampling a ramp at its start gives the old value, so a
- * restatement would undo it. A real ramp does start from whatever the other
- * side left behind, so where that differs from `source`, its starting value is
- * restated just before it.
+ * The events that hand `source`'s channels over at `t`. A ramp that `source`
+ * is part way through carries on from there, so an edge inside a fade does not
+ * hold its half-way level. A real event at `t` is never replaced: sampling a
+ * ramp at its start gives the old value, so a restatement would undo it. A real
+ * ramp does start from whatever the other side left behind, so where that
+ * differs from `source`, its starting value is restated just before it.
  */
 function restate(source: ShowFile, merged: readonly ShowEvent[], t: number): ShowEvent[] {
   const state = showStateAt(source, t)
@@ -82,7 +95,7 @@ function restate(source: ShowFile, merged: readonly ShowEvent[], t: number): Sho
   for (const [cmd, channel] of RAMPED_CHANNELS) {
     const first = real.find((event) => event.cmd === cmd)
     if (!first) {
-      restated.push({ t, cmd, params: { value: state[channel] } })
+      restated.push({ t, cmd, params: { value: state[channel] } }, ...rampRemainder(source, cmd, t))
     } else if (Number(first.params.rampMs ?? 0) > 0) {
       const from = stateEntering(source, source.events, t)[channel]
       if (stateEntering(source, merged, t)[channel] !== from) restated.push({ t, cmd, params: { value: from } })

@@ -656,6 +656,31 @@ describe('generateShow — boundary fades around silence', () => {
     expect(at(20000)).toBe(0)
   })
 
+  it('fades a short sound up and back down before a silence that lasts to the end', () => {
+    const at = brightness(withSilences([3000, 20100]))
+    expect(at(0)).toBe(0)
+    expect(at(750)).toBeCloseTo(104, 0)
+    expect(at(1500)).toBe(208)
+    expect(at(2250)).toBeCloseTo(104, 0)
+    for (const t of [3000, 5000, 15000, 20000]) expect(at(t)).toBe(0)
+  })
+
+  it('shares a short sound between two silences, one of them to the end', () => {
+    const at = brightness(withSilences([0, 16000], [18000, 20100]))
+    for (const t of [0, 15000, 16000]) expect(at(t)).toBe(0)
+    expect(at(16500)).toBeCloseTo(104, 0)
+    expect(at(17000)).toBeCloseTo(208, 0)
+    expect(at(17500)).toBeCloseTo(104, 0)
+    for (const t of [18000, 19000, 20000]) expect(at(t)).toBe(0)
+  })
+
+  it('keeps the full fade and the cut when ten seconds of sound come before the closing silence', () => {
+    const at = brightness(withSilences([12000, 20100]))
+    expect(at(2500)).toBe(104)
+    expect(at(11900)).toBe(208)
+    expect(at(12400)).toBe(0)
+  })
+
   it('fades a very short track up and back down', () => {
     const at = brightness({ ...withSilences(), durationMs: 4000, energy: [], sections: [{ startMs: 0, endMs: 4000, type: 'verse', energy: 0.5 }] })
     expect(at(0)).toBe(0)

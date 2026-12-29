@@ -522,7 +522,9 @@ yield to both boundary ramps; a buildup carries on after the opening one. A sile
 comes back to wherever the fades and sections have got to, then carries on with
 them. When less than ten seconds remain from the first sound, the two boundary
 ramps share that time equally; sound that first starts inside the last five seconds
-comes back on the closing ramp instead. A show
+comes back on the closing ramp instead. The same sharing applies when under ten
+seconds of the track lie between the first sound and a silence that lasts to the
+end: the closing ramp then reaches 0 where that silence starts. A show
 with ramps accepts `count` or `count + 1` params on those four commands; a show
 without keeps the one-float parameter and the exact loader check.
 
@@ -548,7 +550,10 @@ locked, unlocked, moved or retyped; moved sections are `ShowFile.sections`, and
 regeneration reads those. `regenerateShow` keeps events inside each lock and
 regenerates the rest: at `lock.start` it restates the locked show's pattern, palette,
 speed, energy and brightness; at `lock.end` it restates the fresh show's five
-channels. Revert clears the locks and regenerates everything. The generator node
+channels. A ramp still running at an edge (a boundary fade, a buildup) is restated
+with its remaining time, so the edge does not hold a half-way level. Locked
+brightness events are kept as they are, even over a boundary fade: a lock keeps the
+section the user saw. Revert clears the locks and regenerates everything. The generator node
 regenerates even when the entry is edited; the locks protect manual spans.
 `regenerateShow` (musicStore) reads the wired collection live, so
 `PerformanceGeneratorBody`'s regenerate effect keys on it as well as the generator's

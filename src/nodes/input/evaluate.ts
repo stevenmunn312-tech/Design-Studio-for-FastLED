@@ -40,7 +40,7 @@ import { useDisplayRuntimeStore } from '../../state/displays/displayRuntimeStore
 import { displayRuntimeId } from '../../state/displays/mountedDisplays'
 import { designControlBundle } from '../../state/displays/designControlBundle'
 import {
-  parseDisplayWidgetPortId, displayControlOutput, displayControlRestValue, displayPickerStartHue, displayTextEntryStart,
+  parseDisplayWidgetPortId, displayControlOutput, displayControlHeldValue, displayControlRestValue,displayPickerStartHue, displayTextEntryStart,
 } from '../../state/displays/displayRegistry'
 import { displayControlInitialValues } from '../../state/player/wireFirstControls'
 import { useMidiStore } from '../../state/midiStore'
@@ -279,9 +279,11 @@ export const INPUT_EVALUATORS: NodeEvaluators = {
         const rest = (restWidget ? displayControlRestValue(restWidget, seeded) : undefined)
           ?? (port.dataType === 'bool' ? false : 0)
         runtime.publishDisplayControlRest(runtimeId, parsed.widgetId, seeded === undefined ? undefined : rest)
-        samples[port.id] = live
+        const held = live
           ? runtime.sampleDisplayWidgetOutput(runtimeId, parsed.widgetId, rest)
           : rest
+        // A Set value is held to the control's range, as the board holds it.
+        samples[port.id] = restWidget ? displayControlHeldValue(restWidget, held) : held
       }
       /*
        * The design's own transport, carried on Controls.

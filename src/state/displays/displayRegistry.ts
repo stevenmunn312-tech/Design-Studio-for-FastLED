@@ -1304,6 +1304,20 @@ export function displayControlRestValue(
   return Math.max(min, Math.min(max, Number(snapped.toPrecision(12))))
 }
 
+/**
+ * The value a control reads for what it is holding, a Set value included. A
+ * numeric control keeps a number inside its range, on the step where the board
+ * snaps one (`_cdSetStep`, `_cdSetChoice`, `_rsLogValue`); everything else
+ * passes through.
+ */
+export function displayControlHeldValue<T>(
+  widget: Pick<DisplayWidget, 'type' | 'properties'>,
+  value: T,
+): T | number {
+  if (typeof value !== 'number' || !displayWidgetIsNumericControl(widget.type)) return value
+  return displayControlRestValue(widget, value) as number
+}
+
 export function defaultDisplayWidgetProperties(type: DisplayWidgetType): Record<string, DisplayWidgetProperty> {
   return { ...DISPLAY_WIDGET_LIBRARY[type].defaultProperties }
 }

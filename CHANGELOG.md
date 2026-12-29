@@ -98,6 +98,18 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A value sent to a screen slider or dial from the graph could go past the
+  control's range in the preview, although the board held it inside; the preview
+  now matches.
+- A newly wired screen control could show a slightly different value from the
+  board until reload; it now starts on the same value.
+- The screen designer showed wired controls at a different position from the
+  preview and the board; it now shows the value they will actually start at.
+- Regenerating a show with a locked section no longer leaves the LEDs stuck
+  part-way through a fade, or lit after the song ends.
+- A song with only a few seconds of sound before it goes silent now fades the
+  lights fully up and back down, instead of cutting out part-way through the
+  fade-in.
 - After reopening a project, a wired screen control in the preview now starts at
   the setting it controls, as it does on the board, instead of at its minimum.
 - A Slider or Dial with its Maximum set below its Minimum no longer builds a

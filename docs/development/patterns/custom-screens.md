@@ -82,7 +82,10 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   (`displayControlInitialValues`), and the preview rests it there too: the
   Touch evaluator reads the same helper, takes its rest from
   `displayControlRestValue` and publishes it for the renderers
-  (`publishDisplayControlRest`). A touch or a Set value still wins.
+  (`publishDisplayControlRest`). A touch or a Set value still wins, held to the
+  range and step as the board holds it (`displayControlHeldValue`).
+  `connectTouchControl` publishes the same rest, not a touch, and the designer
+  canvas draws it.
   `controlDestination` reads titles
   through `nodeDisplayLabel`, never `node.data.label`. The shared drop path,
   `connectWireFirstControl`, serves Touch and Web Remote, and

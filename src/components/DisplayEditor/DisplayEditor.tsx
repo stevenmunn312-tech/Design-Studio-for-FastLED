@@ -24,6 +24,7 @@ import {
   displayWidgetPorts,
   displayControlStartValue,
   DISPLAY_SCREEN_INPUT_ID,
+  displayControlRestValue,
   displayWidgetIsBound,
   displayWidgetShowsLabel,
   type DisplayWidgetPortRole,
@@ -107,6 +108,7 @@ import {
   controlDestinationLabel,
   displayControlEdges,
   displayControlInertMessage,
+  displayControlInitialValues,
   displayControlWires,
   displayControlWiresInertReason,
   displayWidgetWires,
@@ -713,6 +715,10 @@ export default function DisplayEditor() {
   // A control driving two inputs, or a different one on each glass of a shared
   // design, has no single wire to caption; it is still connected.
   const controlWires = displayControlWires(displayId, graphNodes, graphEdges)
+  // Where each wired control rests, on the panel this design is drawn for.
+  const controlSeeds = mountedPanel
+    ? displayControlInitialValues(displayId, graphNodes, graphEdges, mountedPanel.id)
+    : {}
   const inertReasons = new Map(document.widgets.flatMap((widget) => {
     const reason = displayControlWiresInertReason(widget, controlWires.get(widget.id) ?? [], graphNodes)
     return reason ? [[widget.id, reason] as const] : []
@@ -1430,6 +1436,9 @@ export default function DisplayEditor() {
                 const inert = inertReasons.get(widget.id)
                 const widgetIssues = issuesByWidget.get(widget.id) ?? []
                 const issueDescriptionId = widgetIssues.length > 0 ? `display-widget-issues-${widget.id}` : undefined
+                // A control is drawn where it rests: on the property it drives.
+                const rest = displayControlRestValue(widget, controlSeeds[widget.id])
+                const widgetState = rest === true ? 'active' : 'default'
                 return (
                   <button
                     key={widget.id}
@@ -1441,10 +1450,10 @@ export default function DisplayEditor() {
                       top: widget.bounds.y,
                       width: widget.bounds.width,
                       height: widget.bounds.height,
-                      ...widgetThemeVariables(document.theme, 'default'),
+                      ...widgetThemeVariables(document.theme, widgetState),
                       ...displayWidgetClipStyle(document, widget),
                     }}
-                    data-widget-state="default"
+                    data-widget-state={widgetState}
                     data-widget-type={widget.type}
                     aria-label={inert
                       ? `${widgetAnnouncement(document, widget.id)} ${displayControlInertMessage(inert)}`
@@ -1458,7 +1467,7 @@ export default function DisplayEditor() {
                       if (event.detail === 0) select(widget.id, event.shiftKey || event.ctrlKey || event.metaKey)
                     }}
                   >
-                    <DisplayWidgetPreview widget={widget} renderer={definition.previewRenderer} theme={document.theme} state="default" />
+                    <DisplayWidgetPreview widget={widget} renderer={definition.previewRenderer} theme={document.theme} state={widgetState} value={rest} />
                     {widgetIssues.length > 0 && (
                       <span id={issueDescriptionId} className={styles.srOnly}>
                         {widgetIssues.map((issue) => issue.message).join(' ')}

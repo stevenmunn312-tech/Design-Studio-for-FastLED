@@ -38,6 +38,31 @@ describe('regenerating around a locked section', () => {
     expect(levels(out, times)).toEqual(levels(show, times))
   })
 
+  // Short first and last sections, so both lock edges fall inside a boundary fade.
+  const short = generateShow({
+    ...analysis,
+    sections: [
+      { startMs: 0, endMs: 3000, type: 'intro', energy: 0.3 },
+      { startMs: 3000, endMs: 40000, type: 'verse', energy: 0.5 },
+      { startMs: 40000, endMs: 57000, type: 'drop', energy: 0.9 },
+      { startMs: 57000, endMs: D, type: 'outro', energy: 0.3 },
+    ],
+  }, { minTime: 30 })
+  const brightnessAt = (file: ShowFile, times: number[]) =>
+    times.map((t) => Math.round(showStateAt(file, t).brightness))
+
+  it.each([
+    ['ends inside the opening fade', 0, 3000],
+    ['starts inside the opening fade', 3000, 40000],
+    ['ends inside the closing fade', 40000, 57000],
+    ['starts inside the closing fade', 57000, D],
+  ])('carries the fade across a lock that %s', (_name, startMs, endMs) => {
+    const out = regenerateKeepingLocks(short, short, [{ startMs, endMs }])
+    const times = [0, 2000, 3000, 4000, 5000, 20000, 56000, 57000, 58000, 59000, D]
+    expect(brightnessAt(out, times)).toEqual(brightnessAt(short, times))
+    expect(showStateAt(out, D).brightness).toBe(0)
+  })
+
   it('starts each edge ramp from its own side, not from the other side of the lock', () => {
     const side = (early: number, late: number): ShowFile => ({
       version: 1, songTitle: 's', durationMs: D, bpm: 120,

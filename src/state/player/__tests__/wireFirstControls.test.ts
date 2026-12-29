@@ -366,6 +366,18 @@ describe('connectTouchControl', () => {
     )).toBe(12)
   })
 
+  it('rests a wired log control on its step, as a build does, without counting a touch', () => {
+    useGraphStore.setState((s) => ({ nodes: [...s.nodes, node('ct', 'ColorTrails', { trailLength: 14.44 })] }))
+    expect(connectTouchControl('touch', 'ct', 'trailLength').ok).toBe(true)
+    const widget = document().widgets.at(-1)!
+    const runtime = useDisplayRuntimeStore.getState()
+    expect(runtime.sampleDisplayWidgetOutput('screen', widget.id, 1)).toBe(14.4)
+    // A rest, not a touch: the property still decides where it sits, and a
+    // level on the Controls wire has not been moved.
+    expect(runtime.readDisplayWidget('screen', widget.id)).toMatchObject({ restValue: 14.4, touchCount: 0 })
+    expect(runtime.readDisplayWidget('screen', widget.id)?.touchValue).toBeUndefined()
+  })
+
   it('names the screen widget a Touch output is', () => {
     connectTouchControl('touch', 'ff', 'density')
     const edge = useGraphStore.getState().edges.at(-1)!

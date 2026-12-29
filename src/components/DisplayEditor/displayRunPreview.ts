@@ -1,5 +1,6 @@
 import type { DisplayWidget } from '../../state/displays/displayDocument'
 import {
+  displayControlHeldValue,
   displayControlRange,
   displayControlRestValue,
   displayPickerStartHue,
@@ -24,7 +25,7 @@ export function displayRunValue(
   const fallback = initialDisplayControlValue(widget)
   return fallback === undefined
     ? runtime?.roleValues.get('value')
-    : resolvedDisplayControlValue(runtime, fallback)
+    : displayControlHeldValue(widget, resolvedDisplayControlValue(runtime, fallback))
 }
 
 export interface DisplayControlRect {

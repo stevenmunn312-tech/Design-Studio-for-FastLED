@@ -68,7 +68,7 @@ import {
   type DisplayWidgetProperty,
   type PlacedDisplayWidget,
 } from './displays/displayDocument'
-import { displayWidgetPortId } from './displays/displayRegistry'
+import { displayControlRestValue, displayWidgetPortId } from './displays/displayRegistry'
 import { gpioRequirementForProperty, libraryDefaults, spliceTargetPorts } from './nodeLibrary'
 import { createDisplayDocument, displayWidgetLimitMessage, displayWidgetRoom, nextDisplayWidgetId } from './displays/displayEditor'
 import {
@@ -76,7 +76,6 @@ import {
   touchControlDisplayId,
   touchControlPlan,
   touchControlWidget,
-  writeTouchControlValue,
   type TouchControlRefusal,
   type TouchControlSpec,
 } from './player/wireFirstControls'
@@ -3551,9 +3550,9 @@ export function connectTouchControl(
     }
   })
 
-  // Start the widget at the value the property already had, so wiring it does
-  // not jump the effect to the slider's min. The runtime is transient; the
-  // property remains the disconnect restore.
+  // Rest the widget at the value the property already had, so wiring it does
+  // not jump the effect to the slider's min. A rest, not a touch: the Touch
+  // evaluator keeps it on the property from here, as a build seeds it.
   const propertyKey = controllableInputsFor(target.data.nodeType)
     .find((port) => port.id === targetPort)?.propertyKey
   const current = propertyKey
@@ -3562,7 +3561,8 @@ export function connectTouchControl(
   if (typeof current === 'number' || typeof current === 'boolean') {
     const panelId = String((touch.data.properties as Record<string, unknown>).panelId ?? '')
     const runtimeId = displayRuntimeId(panelId, displayId, useGraphStore.getState().nodes)
-    writeTouchControlValue(runtimeId, widgetId, current)
+    useDisplayRuntimeStore.getState().publishDisplayControlRest(
+      runtimeId, widgetId, displayControlRestValue(touchControlWidget(widgetId, plan.spec), current))
   }
 
   return { ok: true, spec: plan.spec, placed }

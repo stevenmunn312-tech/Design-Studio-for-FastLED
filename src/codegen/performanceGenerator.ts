@@ -503,16 +503,18 @@ const startsOnClosingFade = (soundAt: number, durationMs: number) =>
 /**
  * The show's brightness with no silence in it: black, a fade up from `soundAt`
  * (where the track first makes a sound; null: it never does) to the level the
- * sections ask for, and a fade down to black at the end. Level changes inside a
+ * sections ask for, and a fade down to black by `endAt`. Level changes inside a
  * fade yield to it. Sound shorter than the two fades is shared between them.
  * Sound that only starts inside the closing fade comes back on that fade.
+ * `endAt` is the end of the track, or earlier where a short sound stops for good.
  */
-function boundaryFadeEvents(level: readonly ShowEvent[], durationMs: number, soundAt: number | null): ShowEvent[] {
+function boundaryFadeEvents(
+  level: readonly ShowEvent[], endAt: number, soundAt: number | null, lateSound: boolean,
+): ShowEvent[] {
   const out = [brightnessEvent(0, 0)]
   if (soundAt === null) return out
-  const lateSound = startsOnClosingFade(soundAt, durationMs)
-  const fadeMs = lateSound ? SHOW_BOUNDARY_FADE_MS : Math.min(SHOW_BOUNDARY_FADE_MS, (durationMs - soundAt) / 2)
-  const closingStart = Math.round(durationMs - fadeMs)
+  const fadeMs = lateSound ? SHOW_BOUNDARY_FADE_MS : Math.min(SHOW_BOUNDARY_FADE_MS, (endAt - soundAt) / 2)
+  const closingStart = Math.round(endAt - fadeMs)
   // Where the level takes over from the opening fade.
   const openEnd = lateSound ? closingStart : Math.min(Math.round(soundAt + fadeMs), closingStart)
   const opened = brightnessChannelAt(level, openEnd)
@@ -522,7 +524,7 @@ function boundaryFadeEvents(level: readonly ShowEvent[], durationMs: number, sou
     : brightnessEvent(soundAt, openLevel, openEnd - soundAt))
   out.push(...rampRemainder(opened, openEnd))
   out.push(...level.filter((event) => event.t > openEnd && event.t <= closingStart))
-  out.push(brightnessEvent(closingStart, 0, durationMs - closingStart))
+  out.push(brightnessEvent(closingStart, 0, endAt - closingStart))
   return out
 }
 
@@ -538,12 +540,20 @@ function applyShowBoundaryFades(
   if (durationMs <= 0) return [...level]
   const opening = silences[0]?.start === firstSampleAt ? silences[0] : undefined
   const soundAt = !opening ? 0 : opening.returns ? Math.round(opening.end) : null
-  const base = boundaryFadeEvents(level, durationMs, soundAt)
+  // A silence that runs to the end, after too little sound for both fades:
+  // the fades share the sound, instead of the silence cutting the opening one.
+  const closing = silences.find((gap) => !gap.returns && gap !== opening)
+  const endAt = closing && soundAt !== null && closing.start - soundAt < 2 * SHOW_BOUNDARY_FADE_MS
+    ? Math.round(closing.start)
+    : durationMs
+  // Only the fade at the end of the track takes late sound; a shared fade does not.
+  const lateSound = soundAt !== null && endAt === durationMs && startsOnClosingFade(soundAt, durationMs)
+  const base = boundaryFadeEvents(level, endAt, soundAt, lateSound)
   let out = [...base]
   for (const gap of silences) {
     // Black until the sound starts already; only sound that starts on the
     // closing fade needs bringing back.
-    if (gap === opening && (soundAt === null || !startsOnClosingFade(soundAt, durationMs))) continue
+    if (gap === opening && !lateSound) continue
     const fadeMs = Math.min(400, (gap.end - gap.start) * 0.5)
     const from = Math.round(gap.start)
     const back = Math.round(gap.end)

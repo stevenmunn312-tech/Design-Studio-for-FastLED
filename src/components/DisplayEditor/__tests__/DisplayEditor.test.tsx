@@ -310,6 +310,30 @@ describe('DisplayEditor', () => {
     expect(note).toMatch(/Make controls at least \d+ px \([\d.]+ mm\) across and \d+ px apart, and text \d+ px or larger\./)
   })
 
+  it('draws a wired control at the property it drives, not at its own start', () => {
+    useGraphStore.setState({
+      nodes: [
+        panelNode(),
+        libraryNode('touch', 'TouchInput', { panelId: 'tft' }),
+        libraryNode('juggle', 'Juggle', { count: 4 }),
+        libraryNode('matrix', 'MatrixOutput', { enabled: true }),
+      ],
+      edges: [],
+    })
+    expect(connectTouchControl('touch', 'juggle', 'count').ok).toBe(true)
+    expect(connectTouchControl('touch', 'matrix', 'enabled').ok).toBe(true)
+
+    const view = renderEditor()
+    for (const place of view.getAllByRole('button', { name: /^Place .* on the screen$/ })) fireEvent.click(place)
+
+    const [slider] = useGraphStore.getState().displayDocuments.panel.widgets
+    const min = Number(slider.properties.min)
+    const max = Number(slider.properties.max)
+    const track = view.container.querySelector<HTMLElement>('[data-widget-type="Slider"] [style*="--widget-fill"]')!
+    expect(track.style.getPropertyValue('--widget-fill')).toBe(`${((4 - min) / (max - min)) * 100}%`)
+    expect(view.container.querySelector('[data-widget-type="Toggle"]')?.getAttribute('data-widget-state')).toBe('active')
+  })
+
   it('lists a control created by wiring it, says what it drives, and places it', () => {
     useGraphStore.setState({
       nodes: [
