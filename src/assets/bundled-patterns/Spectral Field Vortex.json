@@ -334,6 +334,60 @@
         }
       },
       {
+        "id": "warp-strength",
+        "type": "studioNode",
+        "position": {
+          "x": 970,
+          "y": 700
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 1,
+            "outMin": 0.35,
+            "outMax": 2
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
         "id": "warp-palette",
         "type": "studioNode",
         "position": {
@@ -693,9 +747,18 @@
         "reconnectable": "target"
       },
       {
-        "id": "edge-7-fft-warp",
+        "id": "e-warp-strength-in",
         "source": "fft",
         "sourceHandle": "bass",
+        "target": "warp-strength",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-7-fft-warp",
+        "source": "warp-strength",
+        "sourceHandle": "result",
         "target": "warp",
         "targetHandle": "strength",
         "type": "glowEdge",

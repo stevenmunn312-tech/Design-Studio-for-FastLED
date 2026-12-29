@@ -437,6 +437,60 @@
         }
       },
       {
+        "id": "MapRange-array-angle",
+        "type": "studioNode",
+        "position": {
+          "x": 1080,
+          "y": 1180
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 1,
+            "outMin": -25,
+            "outMax": 25
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
         "id": "Math-1784602564188",
         "type": "studioNode",
         "position": {
@@ -746,6 +800,19 @@
         "type": "glowEdge",
         "source": "FFTAnalyzer-1784601533194",
         "sourceHandle": "bass",
+        "target": "MapRange-array-angle",
+        "targetHandle": "value",
+        "reconnectable": "target",
+        "style": {
+          "stroke": "#9aa0a6"
+        },
+        "id": "e-MapRange-array-angle-in",
+        "selected": false
+      },
+      {
+        "type": "glowEdge",
+        "source": "MapRange-array-angle",
+        "sourceHandle": "result",
         "target": "Array-1784601829978",
         "targetHandle": "angle",
         "reconnectable": "target",

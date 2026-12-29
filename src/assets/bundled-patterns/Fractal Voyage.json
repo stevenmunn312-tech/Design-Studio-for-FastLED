@@ -1290,6 +1290,60 @@
         "dragging": false
       },
       {
+        "id": "MapRange-rose-scale",
+        "type": "studioNode",
+        "position": {
+          "x": -8500,
+          "y": 1840
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 1,
+            "outMin": 0.1,
+            "outMax": 1
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
         "id": "groupin-group-1790690923358-0",
         "type": "studioNode",
         "position": {
@@ -1838,6 +1892,18 @@
       },
       {
         "source": "BeatSin-1790690376419",
+        "sourceHandle": "result",
+        "target": "MapRange-rose-scale",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target",
+        "style": {
+          "stroke": "#9aa0a6"
+        },
+        "id": "e-MapRange-rose-scale-in"
+      },
+      {
+        "source": "MapRange-rose-scale",
         "sourceHandle": "result",
         "target": "FourierEpicycles-1790690071331",
         "targetHandle": "scale",

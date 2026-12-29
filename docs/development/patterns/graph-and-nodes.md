@@ -35,6 +35,10 @@ like to the user is in [touch controls](../../design/touch-controls.md#property-
   it into sixteen entries, so it jumps at each one (move the field through a fixed
   palette instead), and FastLED's 2-D `inoise8` can wrap from 0 to 255 (use a slice
   of the 3-D one). `bundledScenicPatterns.test.ts` measures frame-to-frame change.
+- `bundledPatternWiring.test.ts` holds every bundled pattern to four rules: every
+  node reaches the output, Graph Health reports nothing, names and ports match
+  `fixtures/bundledPatternPorts.json` (a port change would drop a project copy's
+  wires, so edit the fixture only for a new pattern), and the sketch generates.
 - LED string recipes live in `bundledStringPatterns.ts` with `bestOn: ['string']`.
   Seed-level display tags beat the legacy name-based curation table; untagged means
   unrestricted display.

@@ -127,49 +127,6 @@
     }
    },
    {
-    "id": "fft",
-    "type": "studioNode",
-    "position": {
-     "x": -1180,
-     "y": -160
-    },
-    "data": {
-     "label": "FFT Analyzer",
-     "nodeType": "FFTAnalyzer",
-     "category": "audio",
-     "properties": {
-      "bands": 24,
-      "gain": 1.15,
-      "smoothing": 0.8,
-      "tilt": 0
-     },
-     "inputs": [
-      {
-       "id": "audio",
-       "label": "Audio",
-       "dataType": "audio"
-      }
-     ],
-     "outputs": [
-      {
-       "id": "bass",
-       "label": "Bass",
-       "dataType": "float"
-      },
-      {
-       "id": "mids",
-       "label": "Mids",
-       "dataType": "float"
-      },
-      {
-       "id": "treble",
-       "label": "Treble",
-       "dataType": "float"
-      }
-     ]
-    }
-   },
-   {
     "id": "rate",
     "type": "studioNode",
     "position": {
@@ -601,18 +558,6 @@
     "source": "audio",
     "sourceHandle": "out",
     "target": "feat",
-    "targetHandle": "audio",
-    "type": "glowEdge",
-    "reconnectable": "target",
-    "style": {
-     "stroke": "#00e0a4"
-    }
-   },
-   {
-    "id": "e2",
-    "source": "audio",
-    "sourceHandle": "out",
-    "target": "fft",
     "targetHandle": "audio",
     "type": "glowEdge",
     "reconnectable": "target",

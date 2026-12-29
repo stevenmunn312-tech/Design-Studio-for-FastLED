@@ -1,0 +1,1766 @@
+{
+ "bundled-standard-01": {
+  "name": "Azure Tideglass",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-02": {
+  "name": "Aurora Veil",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-03": {
+  "name": "Opaline Plasma",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-04": {
+  "name": "Kaleido Reef",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-05": {
+  "name": "Velvet Prism",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-06": {
+  "name": "Moonlit Lanterns",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-07": {
+  "name": "Forest Cathedral",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-08": {
+  "name": "Spiral Bloom",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-09": {
+  "name": "Cloud Chamber",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-10": {
+  "name": "Sunset Silk",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-11": {
+  "name": "Celestial Weave",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-12": {
+  "name": "Silver Shoal",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-13": {
+  "name": "Amber Vapor",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-14": {
+  "name": "Quiet Harbor",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-15": {
+  "name": "Lantern Orbit",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-16": {
+  "name": "Boreal Loom",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-17": {
+  "name": "Petal Drift",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-18": {
+  "name": "Cathedral Glass",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-19": {
+  "name": "Ink Bloom",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-20": {
+  "name": "Starlace Canopy",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-21": {
+  "name": "Breathing Rosette",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-22": {
+  "name": "Liquid Mirage",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-23": {
+  "name": "String Ocean Drift",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-24": {
+  "name": "String Ember Scanner",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-25": {
+  "name": "String Moon Comet",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-26": {
+  "name": "String Carnival Juggle",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-27": {
+  "name": "String Forest Fireflies",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-28": {
+  "name": "String Ice Diamonds",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-29": {
+  "name": "String Sunset Confetti",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-30": {
+  "name": "String Candy Rain",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-31": {
+  "name": "String Rainbow Conveyor",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-32": {
+  "name": "String Silk Ribbon",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-33": {
+  "name": "String Candle Garland",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-34": {
+  "name": "String Lavender Plasma",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-35": {
+  "name": "String Moss Marble",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-36": {
+  "name": "String Rose Heartbeat",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-37": {
+  "name": "String Whitecap Stars",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-38": {
+  "name": "String Lantern Chase",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-39": {
+  "name": "String Neon Duet",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-40": {
+  "name": "String Frosted Confetti",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-41": {
+  "name": "String Rainbow Spark Train",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-42": {
+  "name": "String Midnight Jewels",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-43": {
+  "name": "Stillwater Halo",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-44": {
+  "name": "Roseglass Quietude",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-45": {
+  "name": "Mosslight Cloister",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-46": {
+  "name": "Paper Lantern Drift",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-47": {
+  "name": "Moonpool Aviary",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-48": {
+  "name": "Quiet Filigree",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-49": {
+  "name": "Tiled Aurora Silk",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-50": {
+  "name": "Echo Basin",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-51": {
+  "name": "Veil of Petals",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-52": {
+  "name": "Pearl Tissue",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-53": {
+  "name": "Opaline Sunset",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-54": {
+  "name": "DemoReel Rainbow",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-55": {
+  "name": "DemoReel Rainbow Glitter",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-56": {
+  "name": "DemoReel Confetti",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-57": {
+  "name": "DemoReel Sinelon",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-58": {
+  "name": "DemoReel Juggle",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-59": {
+  "name": "DemoReel BPM",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-60": {
+  "name": "Pastel Cumulus",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-61": {
+  "name": "Sea Glass Drift",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-62": {
+  "name": "Dappled Canopy",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-63": {
+  "name": "Brookwater",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-64": {
+  "name": "Heather Mist",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-65": {
+  "name": "Ember Dusk",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-66": {
+  "name": "Mingling Inks",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-67": {
+  "name": "Wandering Moons",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-68": {
+  "name": "Paper Kites",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-69": {
+  "name": "Hexagon Waltz",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-70": {
+  "name": "Rings on the Pond",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-71": {
+  "name": "Folded Paper",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-72": {
+  "name": "Petal Compass",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-73": {
+  "name": "Picnic Weave",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-74": {
+  "name": "Lakeside Sunset",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-75": {
+  "name": "Morning Meadow",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-76": {
+  "name": "Moonlit Swan",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-77": {
+  "name": "Misty Ridges",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-78": {
+  "name": "Autumn Brook",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-79": {
+  "name": "Barley Breeze",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-standard-80": {
+  "name": "Koi Beneath the Willow",
+  "inputs": [],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-01": {
+  "name": "Aurora Comet Foundry",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-02": {
+  "name": "Aurora Echo Choir",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-03": {
+  "name": "Bass Cathedral Collapse",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-04": {
+  "name": "Chromasonic Vortex",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-05": {
+  "name": "Chromatic Orbit Reactor",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-06": {
+  "name": "Color Trails",
+  "inputs": [
+   "param0:audio",
+   "param1:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-07": {
+  "name": "Glass Rain Resonator",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-08": {
+  "name": "Kaleido Bass Singularity",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-09": {
+  "name": "Laser Monsoon Parade",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-10": {
+  "name": "Mainstage Confetti Singularity",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-11": {
+  "name": "Morphing Neon River",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-12": {
+  "name": "Percussion Symphony",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-13": {
+  "name": "Polar Wave Halo Engine",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-14": {
+  "name": "Prism Storm",
+  "inputs": [
+   "param0:audio",
+   "param1:audio",
+   "param2:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-15": {
+  "name": "Prismatic Waterfall Cathedral",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-16": {
+  "name": "Quadrant Pulse Observatory",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-17": {
+  "name": "RGB Blob Thunder Garden",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-18": {
+  "name": "Spectral Field Vortex",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-19": {
+  "name": "Spiralus Percussion Shrine",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-20": {
+  "name": "Tidal Glass Meditation",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-21": {
+  "name": "Bass Furnace",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-22": {
+  "name": "Beat Temple",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-23": {
+  "name": "Cellular Percussion Grid",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-24": {
+  "name": "Ember Mandala",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-25": {
+  "name": "Fibonacci Spiral Drive",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-26": {
+  "name": "Golden Ratio Cathedral",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-27": {
+  "name": "Harmonic Shard Array",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-28": {
+  "name": "Hyperspace Kick",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-29": {
+  "name": "Kick Drum Wavefield",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-30": {
+  "name": "Lissajous Lattice",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-31": {
+  "name": "Phyllotaxis Bloom",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-32": {
+  "name": "Reaction Bloom",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-33": {
+  "name": "Snare Rain",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-34": {
+  "name": "Spectrum Cathedral",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-35": {
+  "name": "Strange Attractor Fog",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-36": {
+  "name": "Sub Bass Scanline",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-37": {
+  "name": "Turbulent Deep",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-38": {
+  "name": "Ultraviolet Lava Lamp",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-39": {
+  "name": "Vocal Gravity Veil",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-40": {
+  "name": "Wireframe Bass Cage",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-41": {
+  "name": "Juggle After Dark",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-42": {
+  "name": "Confetti Cannonade",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-43": {
+  "name": "Firefly Congregation",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-44": {
+  "name": "Spectra Mosaic Night",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-45": {
+  "name": "Midrange Bloom Cathedral",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-46": {
+  "name": "Boid Thunder Flock",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-47": {
+  "name": "Radial Kick Halo",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-48": {
+  "name": "Pacifica Whitecap Storm",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-49": {
+  "name": "Heartline Tracer",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-50": {
+  "name": "Plasma Beat Lattice",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-51": {
+  "name": "Truchet Beat Maze",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-52": {
+  "name": "String Bass Runner",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-53": {
+  "name": "String Vocal Comet",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-54": {
+  "name": "String Treble Diamonds",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-55": {
+  "name": "String Snare Sprinkles",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-56": {
+  "name": "String Bass Tide",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-57": {
+  "name": "String Rhythm Ribbon",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-58": {
+  "name": "String Spectrum Conveyor",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-59": {
+  "name": "String Singing Candles",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-60": {
+  "name": "String Midrange Marble",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-61": {
+  "name": "String Pulse Plasma",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-62": {
+  "name": "String Bass Dot Choir",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-63": {
+  "name": "String Wide Kick Scanner",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-64": {
+  "name": "String Firefly Crescendo",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-65": {
+  "name": "String Confetti Sustain",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-66": {
+  "name": "String Vocal Whitecaps",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-67": {
+  "name": "String Drum Lanterns",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-68": {
+  "name": "String Stereo Neon Dance",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-69": {
+  "name": "String Frost Percussion",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-70": {
+  "name": "String Festival Spark Train",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-71": {
+  "name": "String Quiet Song Jewels",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-72": {
+  "name": "Velvet Ink Choir",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-73": {
+  "name": "Aurora Voice",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-74": {
+  "name": "Cascade Surge",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-75": {
+  "name": "Cinder Storm",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-76": {
+  "name": "Event Horizon",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-77": {
+  "name": "Fractal Voyage",
+  "inputs": [
+   "param0:audio",
+   "param1:audio",
+   "param2:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-78": {
+  "name": "Monsoon Echo",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-79": {
+  "name": "Sunset Bloom Spectrum",
+  "inputs": [
+   "param0:audio",
+   "param1:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-80": {
+  "name": "Neon Prism EQ",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-81": {
+  "name": "Citrus Spectrum Bars",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-82": {
+  "name": "Peacock Mosaic Drift",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-83": {
+  "name": "Polar Bloom",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-84": {
+  "name": "Prism Fracture",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-85": {
+  "name": "Psydance",
+  "inputs": [
+   "param0:audio",
+   "param1:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-86": {
+  "name": "Ultraviolet Kaleido Pulse",
+  "inputs": [
+   "audio:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-87": {
+  "name": "Noctilucent Origami",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-88": {
+  "name": "Copper Circuit Tide",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-89": {
+  "name": "Chromafluid Cathedral",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-90": {
+  "name": "Mycelium Crescendo",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-91": {
+  "name": "Harmonic Lantern Loom",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-92": {
+  "name": "Abyssal Julia Bloom",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-93": {
+  "name": "Opal Resonance Basin",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-94": {
+  "name": "Resonant Velvet",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-95": {
+  "name": "Silk Attractor",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-96": {
+  "name": "Moonflower Release",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-97": {
+  "name": "Interference Loom",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-98": {
+  "name": "String Meteor Pact",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-99": {
+  "name": "String Stereo Lanterns",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-100": {
+  "name": "String Harmonic Tide",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-101": {
+  "name": "Silk and Thunder",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-102": {
+  "name": "Mist and Neon",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-103": {
+  "name": "Velvet and Voltage",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-104": {
+  "name": "Petal and Shard",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-105": {
+  "name": "Tide and Storm",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-106": {
+  "name": "Whisper and Roar",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-107": {
+  "name": "Shell and Vortex",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-108": {
+  "name": "Dawn and Blaze",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-109": {
+  "name": "Drift and Drive",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-110": {
+  "name": "Lullaby and Riot",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-111": {
+  "name": "Sub Bloom",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-112": {
+  "name": "Prism Tunnel",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-113": {
+  "name": "Aurora Curtain",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-114": {
+  "name": "Hex Reactor",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-115": {
+  "name": "Liquid Chrome",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-116": {
+  "name": "Rose Window Spectrum",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-117": {
+  "name": "Orbit Halo",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-118": {
+  "name": "Shock Lattice",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-119": {
+  "name": "Neon Rain",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-120": {
+  "name": "Hyperdrive",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-121": {
+  "name": "Moire Drums",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-122": {
+  "name": "Twin Halo",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-123": {
+  "name": "Ember Storm",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-124": {
+  "name": "Jewel Box",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-125": {
+  "name": "Circuit Pulse",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-126": {
+  "name": "Silk Current",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-127": {
+  "name": "Ghost Crystal",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-128": {
+  "name": "Lissajous Loom",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-129": {
+  "name": "Stained Cells",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-130": {
+  "name": "Drum Garden",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-131": {
+  "name": "Road Hoppers",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-132": {
+  "name": "Sky Siege",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ },
+ "bundled-audio-133": {
+  "name": "Maze Grazer",
+  "inputs": [
+   "param0:audio"
+  ],
+  "outputs": [
+   "frame:frame"
+  ]
+ }
+}

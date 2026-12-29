@@ -81,7 +81,9 @@ function moonflowerRelease(): AudioReleaseSeed {
   b.wire(opening, 'result', 'flower', 'n1').wire(breath, 'result', 'flower', 'a').wire(breath, 'result', 'flower', 'b')
   // Multiply the silhouette by a radial palette field to keep its interior textured.
   b.node('radial', 'GradientField', { gradientType: 'radial', repeat: 3 })
-  b.wire('phase', 'bar', 'radial', 'offset')
+  // Offset 0 to 1 passes the three rings once a bar and wraps without a seam.
+  const ringTravel = b.map('ringTravel', 'phase', 'bar', 0, 1)
+  b.wire(ringTravel, 'result', 'radial', 'offset')
   b.node('texture', 'FieldMath', { fieldOp: 'multiply' })
   b.wire('flower', 'field', 'texture', 'a').wire('radial', 'field', 'texture', 'b')
   const frame = shade(b, 'texture')
