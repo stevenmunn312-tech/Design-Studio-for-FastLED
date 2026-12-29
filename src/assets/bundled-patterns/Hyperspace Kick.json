@@ -842,9 +842,9 @@
      "nodeType": "SolidColor",
      "category": "pattern",
      "properties": {
-      "r": 8,
-      "g": 20,
-      "b": 108
+      "r": 12,
+      "g": 30,
+      "b": 126
      },
      "inputs": [
       {
