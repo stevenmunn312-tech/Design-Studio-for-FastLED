@@ -2,6 +2,7 @@ import type { StudioEdge, StudioNode } from '../graphStore'
 import type { SavedPattern } from './patternLibrary'
 import { NODE_LIBRARY } from '../nodeLibrary'
 import { trailsDecayForTrail } from '../../nodes/composite/trails'
+import { PatternGraphBuilder } from './patternGraphBuilder'
 
 type Seed = Omit<SavedPattern, 'id' | 'createdAt' | 'categoryId' | 'bundled'>
 type Engine = { type: string; props?: Record<string, unknown> }
@@ -142,13 +143,10 @@ const standard: Recipe[] = [
 
 const audio: Recipe[] = [
   { name: 'String Bass Runner', colors: ember, base: { type: 'Scanner', props: { width: 3, trail: 0.55 } }, mod: [{ source: 'bass', port: 'speed', range: [0.12, 0.8] }] },
-  { name: 'String Vocal Comet', colors: ice, base: { type: 'Juggle', props: { count: 1, seed: 201 } }, mod: [{ source: 'vocals', port: 'speed', range: [0.1, 0.65] }], finish: juggleTails(0.47) },
   { name: 'String Treble Diamonds', colors: ice, base: { type: 'TwinkleFox', props: { speed: 0.58, seed: 202 } }, mod: [{ source: 'treble', port: 'density', range: [0.06, 0.85] }] },
-  { name: 'String Snare Sprinkles', colors: candy, base: { type: 'Confetti', props: { speed: 0.6, trail: 0.3, seed: 203 } }, mod: [{ source: 'mids', port: 'density', range: [0.03, 0.53] }] },
   { name: 'String Bass Tide', colors: ocean, base: { type: 'Pacifica' }, mod: [{ source: 'bass', port: 'scale', range: [0.12, 0.65] }, { source: 'energy', port: 'speed', range: [0.08, 0.5] }] },
   { name: 'String Rhythm Ribbon', colors: candy, base: { type: 'Pride2015' }, mod: [{ source: 'energy', port: 'speed', range: [0.12, 0.75] }, { source: 'mids', port: 'scale', range: [0.15, 0.6] }] },
   { name: 'String Spectrum Conveyor', colors: candy, base: { type: 'Rainbow' }, mod: [{ source: 'bass', port: 'speed', range: [0.05, 0.7] }, { source: 'treble', port: 'deltaHue', range: [2, 24] }] },
-  { name: 'String Singing Candles', colors: ember, base: { type: 'Candle', props: { mode: 'perPixel', warmth: 0.8 } }, mod: [{ source: 'vocals', port: 'flicker', range: [0.1, 0.9] }] },
   { name: 'String Midrange Marble', colors: forest, base: { type: 'Plasma', props: { plasmaStyle: 'sineGrid' } }, mod: [{ source: 'mids', port: 'scale', range: [0.08, 0.65] }, { source: 'energy', port: 'speed', range: [0.06, 0.55] }] },
   { name: 'String Pulse Plasma', colors: violet, base: { type: 'Plasma' }, finish: { type: 'BrightnessMod' }, mod: [{ source: 'mids', port: 'speed', range: [0.08, 0.7] }, { source: 'bass', target: 'finish', port: 'brightness', range: [0.15, 1] }] },
   { name: 'String Bass Dot Choir', colors: ember, base: { type: 'Juggle', props: { speed: 0.4, seed: 205 } }, mod: [{ source: 'bass', port: 'count', range: [1, 9] }, { source: 'treble', target: 'finish', port: 'decay', range: [trailsDecayForTrail(0.57), trailsDecayForTrail(0.27)] }], finish: juggleTails(0.39) },
@@ -163,8 +161,94 @@ const audio: Recipe[] = [
   { name: 'String Quiet Song Jewels', colors: violet, base: { type: 'TwinkleFox', props: { speed: 0.16, density: 0.4, seed: 213 } }, finish: { type: 'BrightnessMod' }, mod: [{ source: 'energy', target: 'finish', port: 'brightness', range: [0.04, 1] }, { source: 'vocals', port: 'density', range: [0.1, 0.65] }] },
 ]
 
+/** A graph too particular for a recipe: laid out by hand, ending in `out`.
+ *  Audio Features is `features`, so the shared energy stage reads it too. */
+function custom(name: string, draw: (b: PatternGraphBuilder) => string): Seed {
+  const b = new PatternGraphBuilder(name)
+  b.nodes.push({
+    id: 'audio', type: 'studioNode', position: { x: 0, y: 0 },
+    data: { label: 'Audio', nodeType: 'GroupInput', category: 'composite',
+      properties: { paramId: 'param0' }, inputs: [], outputs: [{ id: 'out', label: 'Audio', dataType: 'audio' }] },
+  } as StudioNode)
+  b.node('features', 'AudioFeatures', { sensitivity: 0.55, gate: 0.1, smoothing: 0.72 }).wire('audio', 'out', 'features', 'audio')
+  const tail = draw(b)
+  b.output().wire(tail, 'frame', 'out', 'frame')
+  return {
+    name, bestOn: ['string'], inputs: [{ id: 'param0', label: 'Audio', dataType: 'audio' }],
+    outputs: framePorts.map((port) => ({ ...port })), subgraph: b.arranged(['audio', 'out']),
+  }
+}
+
+/** Slow loudness as a pace: `rest` when quiet, `full` when loud. */
+function pace(b: PatternGraphBuilder, id: string, rest: number, full: number): string {
+  b.node(`${id}Slow`, 'Smooth', { response: 1.2 }).wire('features', 'loudness', `${id}Slow`, 'value')
+  return b.map(id, `${id}Slow`, 'result', rest, full, 0, 0.3)
+}
+
+/** A comet with a sharp head and a long tail crosses a dim night sky. A sung
+ *  phrase stretches the tail and heats the head; slow loudness sets the pace. */
+const vocalComet = custom('String Vocal Comet', (b) => {
+  b.node('voice', 'Smooth', { response: 0.08, fall: 0.45 }).wire('features', 'vocals', 'voice', 'value')
+  b.stops('night', ['#01020c', '#08123c', '#2b0f5c', '#0a3358', '#01020c'])
+  b.node('sky', 'FieldNoise', { noiseType: 'fbm', speed: 0.1, scale: 0.2, octaves: 2, seed: 201 })
+  b.node('base', 'FieldToFrame', { low: 0.25, high: 0.75, brightness: 0.7 })
+  b.wire('sky', 'field', 'base', 'field').wire('night', 'palette', 'base', 'paletteIn')
+  b.node('flight', 'GradientField', { gradientType: 'linear', angle: 180 })
+  b.wire(pace(b, 'pace', 0.05, 0.17), 'result', 'flight', 'speed')
+  // The ramp is 1 at the head and falls to 0 a string's length behind it, so
+  // the lowest value drawn is where the tail ends.
+  b.stops('ice', ['#000000', '#030f4a', '#0838b8', '#20a0ff', '#dff8ff'], [0, 0.27, 0.53, 0.8, 1])
+  b.node('comet', 'FieldToFrame').wire('flight', 'field', 'comet', 'field').wire('ice', 'palette', 'comet', 'paletteIn')
+  b.wire(b.map('tail', 'voice', 'result', 0.72, 0.34), 'result', 'comet', 'low')
+  b.wire(b.map('heat', 'voice', 'result', 0.75, 1), 'result', 'comet', 'brightness')
+  b.node('mix', 'Blend', { blendMode: 'screen', amount: 1 })
+  b.wire('base', 'frame', 'mix', 'a').wire('comet', 'frame', 'mix', 'b')
+  return 'mix'
+})
+
+/** Plum underglow with a slow drift; every snare throws a handful of candy
+ *  sprinkles that skid a little way and fade. */
+const snareSprinkles = custom('String Snare Sprinkles', (b) => {
+  b.node('drums', 'PercussionDetect', { sensitivity: 0.62, decay: 0.72, separation: 0.4 }).wire('audio', 'out', 'drums', 'audio')
+  b.node('hit', 'Smooth', { response: 0.08, fall: 0.3 }).wire('drums', 'snare', 'hit', 'value')
+  b.stops('plum', ['#14001c', '#4a0838', '#2a0a66', '#5c1420', '#14001c'])
+  b.node('glow', 'FieldNoise', { noiseType: 'fbm', speed: 0.12, scale: 0.18, octaves: 2, seed: 203 })
+  b.node('base', 'FieldToFrame', { low: 0.25, high: 0.75, brightness: 0.6 })
+  b.wire('glow', 'field', 'base', 'field').wire('plum', 'palette', 'base', 'paletteIn')
+  // String Particles wash out to white where they overlap, so they are drawn
+  // white and used as a mask: each sprinkle takes its colour from a candy band.
+  b.stops('sugar', ['#ffffff', '#ffffff'])
+  b.node('sprinkles', 'StringParticles', { track: 'row', mode: 'drift', count: 16, spawn: 0.01, speed: 0.045, trail: 0.4, seed: 203 })
+  b.wire(b.map('launch', 'hit', 'result', 0.002, 0.16, 0.25, 0.6), 'result', 'sprinkles', 'spawn').wire('sugar', 'palette', 'sprinkles', 'paletteIn')
+  b.stops('candy', ['#ff1f6b', '#ff6a10', '#ffd12e', '#20e0a8', '#2a9cff', '#b040ff', '#ff1f6b'])
+  b.node('colors', 'PaletteGradient', { angle: 0, repeat: 3.4, speed: 0.01 }).wire('candy', 'palette', 'colors', 'paletteIn')
+  b.node('candies', 'Mask').wire('colors', 'frame', 'candies', 'frame').wire('sprinkles', 'frame', 'candies', 'mask')
+  b.node('mix', 'Blend', { blendMode: 'lighten', amount: 1 })
+  b.wire('base', 'frame', 'mix', 'a').wire('candies', 'frame', 'mix', 'b')
+  return 'mix'
+})
+
+/** A row of separate candles, one every seven or eight LEDs, dark between.
+ *  Each flame breathes to its own draught; a sung phrase makes them all taller. */
+const singingCandles = custom('String Singing Candles', (b) => {
+  b.node('voice', 'Smooth', { response: 0.08, fall: 0.4 }).wire('features', 'vocals', 'voice', 'value')
+  // One peak every 7.5 LEDs, each lifted and dropped by its own patch of noise.
+  b.node('draught', 'FieldNoise', { noiseType: 'fbm', speed: 0.9, scale: 0.5, octaves: 1, contrast: 1.6, seed: 207 })
+  b.node('flames', 'FieldFormula', { formula: '(1 - 2 * abs(px / 7.5 - floor(px / 7.5) - 0.47)) * (0.55 + 0.45 * fieldIn + 0.06 * sin(t * 8 + fieldIn * 40))' })
+  b.wire('draught', 'field', 'flames', 'fieldIn')
+  b.stops('wax', ['#1a0300', '#8a1a00', '#f05006', '#ffa028', '#ffe2a0'])
+  b.node('base', 'FieldToFrame').wire('flames', 'field', 'base', 'field').wire('wax', 'palette', 'base', 'paletteIn')
+  b.wire(b.map('sung', 'voice', 'result', 0.08, -0.04), 'result', 'base', 'low')
+  return 'base'
+})
+
 export const STANDARD_STRING_SEEDS = standard.map((recipe) => build(recipe, false))
-export const AUDIO_STRING_SEEDS = audio.map((recipe) => build(recipe, true))
+/** The custom graphs sit at the positions their recipes had: ids are positional. */
+const audioSeeds = audio.map((recipe) => build(recipe, true))
+audioSeeds.splice(1, 0, vocalComet)
+audioSeeds.splice(3, 0, snareSprinkles)
+audioSeeds.splice(7, 0, singingCandles)
+export const AUDIO_STRING_SEEDS = audioSeeds
 
 // ── DemoReel100 ────────────────────────────────────────────────────────────
 // The six patterns of FastLED's DemoReel100 example, each built from the node

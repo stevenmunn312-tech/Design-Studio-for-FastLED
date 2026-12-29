@@ -115,6 +115,19 @@ const listen = [
   edge('in-feat', 'audio', 'out', 'feat', 'audio'),
 ]
 
+/** The lap Juggle After Dark's balls run: a circle pushed out between
+ *  its quarter points, where the balls would otherwise fall inside a ring. */
+const JUGGLE_LAP = '1,0 1,0.45 0.86,0.86 0.45,1 0,1 -0.45,1 -0.86,0.86 -1,0.45 -1,0 -1,-0.45 -0.86,-0.86 -0.45,-1 0,-1 0.45,-1 0.86,-0.86 1,-0.45'
+
+/** Juggle After Dark's balls: laps a second when quiet and when loud (minus
+ *  is the other way round a ring), and colour. */
+const JUGGLE_BALLS = [
+  { id: 'ember', rest: 0.05, loud: 0.17, start: 0, r: 255, g: 60, b: 12 },
+  { id: 'blue', rest: -0.062, loud: -0.21, start: 0.3, r: 10, g: 120, b: 255 },
+  { id: 'gold', rest: 0.072, loud: 0.25, start: 0.62, r: 255, g: 176, b: 20 },
+  { id: 'rose', rest: -0.043, loud: -0.145, start: 0.8, r: 240, g: 16, b: 120 },
+]
+
 /**
  * Shelf three — ten new audio-reactive library patterns.
  *
@@ -128,31 +141,34 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
     'Juggle After Dark',
     [
       audioIn(), fft(), feat(),
-      studioNode('pal', 'Poline', -880, -200, {
-        anchorA: '#140816', anchorB: '#ff5a1f', anchorC: '#ffd36a', points: 6,
-      }),
-      studioNode('hue', 'AudioHue', -880, 40, { mode: 'weighted', bassWeight: 0.5, midsWeight: 0.3, trebleWeight: 0.2 }),
-      studioNode('count', 'MapRange', -880, 220, { inMin: 0.05, inMax: 0.95, outMin: 3, outMax: 8 }),
-      studioNode('juggle', 'Juggle', -520, 40, { speed: 0.55, palette: 'lava', seed: 19 }),
-      studioNode('trails', 'Trails', -220, 40, { decay: 0.11 }),
-      studioNode('tint', 'HueShift', 360, 40),
-      studioNode('boost', 'Saturation', 640, 40, { amount: 1.63, keepBrightness: true }),
-      groupOutput('out', 920, 40),
+      studioNode('pace', 'Smooth', -880, 460, { response: 1.2 }),
+      studioNode('paceClamp', 'Clamp', -560, 460, { min: 0, max: 0.3 }),
+      studioNode('catch', 'Smooth', -880, -160, { response: 0.08, fall: 0.3 }),
+      studioNode('ballSize', 'MapRange', -560, -160, { inMin: 0, inMax: 1, outMin: 3, outMax: 4.8 }),
+      studioNode('night', 'SolidColor', -240, -160, { r: 10, g: 6, b: 40 }),
+      // Path sweeps a string end to end and laps a ring, so the four balls
+      // cross on either. Each is drawn over the last.
+      ...JUGGLE_BALLS.flatMap(({ id, rest, loud, start, r, g, b }, i) => [
+        studioNode(`${id}Rate`, 'MapRange', -240 + i * 320, 460, { inMin: 0, inMax: 0.3, outMin: rest, outMax: loud }),
+        studioNode(id, 'Path', 80 + i * 320, 40, { pathShape: 'custom', customPoints: JUGGLE_LAP, scale: 1, t: start, r, g, b }),
+      ]),
+      studioNode('trails', 'Trails', 1360, 40, { decay: 0.34 }),
+      groupOutput('out', 1680, 40),
     ],
     [
       ...listen.filter((item) => item.id !== 'in-beat' && item.id !== 'in-perc'),
-      edge('e-pal', 'pal', 'palette', 'juggle', 'paletteIn'),
-      edge('e-bass', 'fft', 'bass', 'count', 'value'),
-      edge('e-count', 'count', 'result', 'juggle', 'count'),
-      edge('e-spd', 'feat', 'energy', 'juggle', 'speed'),
-      edge('e-j', 'juggle', 'frame', 'trails', 'frame'),
-      edge('e-hb', 'fft', 'bass', 'hue', 'bass'),
-      edge('e-hm', 'fft', 'mids', 'hue', 'mids'),
-      edge('e-ht', 'fft', 'treble', 'hue', 'treble'),
-      edge('e-f', 'trails', 'frame', 'tint', 'frame'),
-      edge('e-sh', 'hue', 'hue', 'tint', 'hueShift'),
-      edge('e-c', 'tint', 'frame', 'boost', 'frame'),
-      edge('e-o', 'boost', 'frame', 'out', 'frame'),
+      edge('e-loud', 'feat', 'loudness', 'pace', 'value'),
+      edge('e-pace', 'pace', 'result', 'paceClamp', 'value'),
+      edge('e-bass', 'fft', 'bass', 'catch', 'value'),
+      edge('e-catch', 'catch', 'result', 'ballSize', 'value'),
+      ...JUGGLE_BALLS.flatMap(({ id }, i) => [
+        edge(`e-${id}-pace`, 'paceClamp', 'result', `${id}Rate`, 'value'),
+        edge(`e-${id}-speed`, `${id}Rate`, 'result', id, 'speed'),
+        edge(`e-${id}-size`, 'ballSize', 'result', id, 'thickness'),
+        edge(`e-${id}-base`, i ? JUGGLE_BALLS[i - 1].id : 'night', 'frame', id, 'base'),
+      ]),
+      edge('e-j', 'rose', 'frame', 'trails', 'frame'),
+      edge('e-o', 'trails', 'frame', 'out', 'frame'),
     ],
   ),
 
