@@ -250,7 +250,8 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   imported `speaker-4ohm-3w-40mm` asset. The Build Diagram uses `fedByNodeId` from
   the manifest to reserve a shared column for the source and amplifier; labels
   are not identifiers. Analog wires resolve the catalogued output/input pads,
-  preferring AGND/AUX-GND over a module's digital or supply ground. Reserve
+  preferring AGND/AUX-GND over a module's digital or supply ground; an amplifier with an AGND for each
+  input has them all joined (`extraAnalogGroundPads`). Reserve
   their routing lanes in the source row before placing the amplifier.
 - Every catalogued render drawn as a peripheral needs manifest `pads`
   (render pixels, in `pinLabelsLeftToRight` order, written in its overlay) measured from that render's own holes; `padGeometry.test.ts` refuses

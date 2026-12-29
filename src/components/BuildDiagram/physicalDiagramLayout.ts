@@ -468,6 +468,13 @@ export function analogAudioPads(item: HardwareManifestItem, direction: 'in' | 'o
   return pads.every((index) => index >= 0) ? pads : null
 }
 
+/** The other pads named AGND, for an amplifier whose left and right inputs each have their own. */
+export function extraAnalogGroundPads(item: HardwareManifestItem, groundPad: number) {
+  const labels = peripheralPads(item).map((label) => label.toUpperCase())
+  if (labels[groundPad] !== 'AGND') return []
+  return labels.flatMap((label, index) => label === 'AGND' && index !== groundPad ? [index] : [])
+}
+
 /** Supply and ground, found by the name printed beside the pad. */
 // `+` and `VS` join the list for the IR receivers: a KY-022 prints its
 // supply as a bare plus, and Vishay's datasheet names the pin VS.

@@ -15,6 +15,7 @@ import {
   itemLayouts,
   amplifierSourceItem,
   analogAudioPads,
+  extraAnalogGroundPads,
   PERIPHERAL_RENDER_H,
   powerSectionStartY,
   peripheralPowerNet,
@@ -749,6 +750,17 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
               d={`M${start.x} ${start.y}V${exitY}H${corridorX}V${entryY}H${end.x}V${end.y}`}
               className={active ? styles.signalWire : styles.dimWire}
               style={active ? { stroke: ['#9460d4', '#dc4084', '#334b42'][index] } : undefined} />
+          })}
+          {/* An amplifier with differential inputs prints one signal ground per channel: join them all. */}
+          {extraAnalogGroundPads(target.item, inputPads[2]).map((padIndex) => {
+            const start = peripheralPadPoint(target, inputPads[2])
+            const end = peripheralPadPoint(target, padIndex)
+            return <HoverWire key={`ground-${padIndex}`}
+              data-wire={`${target.item.id}-line-GND-${padIndex}`}
+              tip={`${source.item.title} ground · ${target.item.title} ${peripheralPadLabel(target.item, padIndex)}`}
+              d={`M${start.x} ${start.y}V${target.y + PERIPHERAL_RENDER_H + 48}H${end.x}V${end.y}`}
+              className={active ? styles.signalWire : styles.dimWire}
+              style={active ? { stroke: '#334b42' } : undefined} />
           })}
         </g>
       })}

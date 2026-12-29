@@ -4,9 +4,11 @@ import {
   peripheralGroundPadIndex, peripheralSignalPadIndex, peripheralPowerNet,
   micChannelSelectPadIndex, modulePadGeometry, transceiverEnableBridgePads,
   receiveDivider, peripheralSignalEndPoint, peripheralPadPoint, PERIPHERAL_RENDER_H,
+  analogAudioPads, extraAnalogGroundPads,
 } from '../physicalDiagramLayout'
 import { bundledMicModules } from '../../../state/peripherals/micModules'
-import { partById } from '../../../build/parts/partCatalogue'
+import { partById, registerParts, resetRegisteredPartsForTests } from '../../../build/parts/partCatalogue'
+import { PART_MANIFEST_VERSION } from '../../../build/parts/manifest/vocabulary'
 import type { HardwareManifestItem } from '../../../build/hardwareManifest'
 
 function item(kind: HardwareManifestItem['kind'], partId: string, facts: Record<string, unknown> = {}): HardwareManifestItem {
@@ -272,5 +274,28 @@ describe('the DMX512 transceiver', () => {
       const other = { x: 0, y: 0, item: item('power-monitor-input', 'adafruit-ina219-current-sensor') }
       expect(receiveDivider(other as unknown as Parameters<typeof receiveDivider>[0])).toBeNull()
     })
+  })
+})
+
+describe('an amplifier with a ground for each input', () => {
+  it('finds the second AGND, and none on a board with one', () => {
+    const [added] = registerParts([{
+      ...partById('adafruit-ina219-current-sensor')!, partId: 'two-ground-amp', label: 'Two-ground amplifier',
+      manifestVersion: PART_MANIFEST_VERSION, revision: 1, partTypes: ['PowerMonitorInput'], categories: ['monitors'],
+      verification: 'reviewed', sources: [{ facts: ['dimensionsMm'], ref: 'https://example.test/datasheet' }],
+      pads: ['VDD', 'GND', 'INL', 'AGND', 'AGND', 'INR'].map((label, index) => ({ label, xPx: 20 + index * 20, yPx: 20 })),
+      pinLabelsLeftToRight: ['VDD', 'GND', 'INL', 'AGND', 'AGND', 'INR'],
+    }], 'downloaded')
+    expect(added).toMatchObject({ status: 'added', reasons: [] })
+    try {
+      const amp = item('amplifier', 'two-ground-amp')
+      expect(analogAudioPads(amp, 'in')).toEqual([2, 5, 3])
+      expect(extraAnalogGroundPads(amp, 3)).toEqual([4])
+      expect(extraAnalogGroundPads(amp, 1)).toEqual([])
+      const dac = item('amplifier', 'uda1334a-i2s-dac')
+      expect(extraAnalogGroundPads(dac, analogAudioPads(dac, 'out')![2])).toEqual([])
+    } finally {
+      resetRegisteredPartsForTests()
+    }
   })
 })
