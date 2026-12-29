@@ -446,9 +446,11 @@ export function displayControlOutput(
 /**
  * The control state a graph value arriving on Set stands for: a colour on a
  * Colour Picker's Set is the hue it moves to, as `_cdColorHue` reads it on
- * the glass. Other controls take the value as it is.
+ * the glass, and a flag on a numeric control's Set is 0 or 1, as the sketch's
+ * float cast reads it. Other controls take the value as it is.
  */
 export function displayControlSetState(widget: Pick<DisplayWidget, 'type'>, value: unknown): unknown {
+  if (typeof value === 'boolean' && displayWidgetIsNumericControl(widget.type)) return Number(value)
   if (widget.type !== 'Colour Picker') return value
   return isDisplayRgb(value) ? displayColorHue(value) : value
 }
@@ -1308,13 +1310,19 @@ export function displayControlRestValue(
  * The value a control reads for what it is holding, a Set value included. A
  * numeric control keeps a number inside its range, on the step where the board
  * snaps one (`_cdSetStep`, `_cdSetChoice`, `_rsLogValue`); everything else
- * passes through.
+ * passes through. NaN or infinity puts a Step Control, Choice Strip or log
+ * control at its minimum; a linear Slider or Dial only `constrain`s, so
+ * infinity goes to an end and NaN stays NaN.
  */
 export function displayControlHeldValue<T>(
   widget: Pick<DisplayWidget, 'type' | 'properties'>,
   value: T,
 ): T | number {
   if (typeof value !== 'number' || !displayWidgetIsNumericControl(widget.type)) return value
+  if (!Number.isFinite(value)) {
+    const { min, scale } = displayControlRange(widget)
+    if (widget.type === 'Step Control' || widget.type === 'Choice Strip' || scale === 'log') return min
+  }
   return displayControlRestValue(widget, value) as number
 }
 

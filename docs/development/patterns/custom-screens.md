@@ -85,7 +85,10 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   (`publishDisplayControlRest`). A touch or a Set value still wins, held to the
   range and step as the board holds it (`displayControlHeldValue`).
   `connectTouchControl` publishes the same rest, not a touch, and the designer
-  canvas draws it.
+  canvas draws it; so does a value typed in the driven property row while the
+  control is untouched (`writeControlDriverValue`). A Set that is not finite is
+  held as the board holds it, and a flag on a numeric control's Set is 0 or 1
+  (`displayControlSetState`).
   `controlDestination` reads titles
   through `nodeDisplayLabel`, never `node.data.label`. The shared drop path,
   `connectWireFirstControl`, serves Touch and Web Remote, and

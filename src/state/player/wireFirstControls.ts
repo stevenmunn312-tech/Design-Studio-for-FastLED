@@ -338,6 +338,10 @@ export function isControlDriverPort(sourcePort: string | null | undefined): bool
  * it: the screen widget through `writeTouchControlValue`, or the Web Remote
  * control, clamped and snapped as a phone would set it. A colour moves a
  * picker to its hue in either host.
+ *
+ * A number or a flag typed for a screen control nobody has touched is only
+ * where it rests, as a build starts it at the property: not a touch, so a level
+ * it carries stays uncommanded. Once touched, the row moves the control.
  */
 export function writeControlDriverValue(
   source: { srcId: string; srcPort: string } | undefined,
@@ -347,6 +351,12 @@ export function writeControlDriverValue(
   if (!source) return
   const touch = touchControlDriver(source, nodes)
   if (touch) {
+    const store = useDisplayRuntimeStore.getState()
+    const touched = (store.readDisplayWidget(touch.displayId, touch.widgetId)?.touchCount ?? 0) > 0
+    if (!touched && (typeof value === 'number' || typeof value === 'boolean')) {
+      store.publishDisplayControlRest(touch.displayId, touch.widgetId, value)
+      return
+    }
     writeTouchControlValue(touch.displayId, touch.widgetId, value)
     return
   }

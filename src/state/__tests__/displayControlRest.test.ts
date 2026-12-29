@@ -9,6 +9,7 @@ import { createDisplayDocument } from '../displays/displayEditor'
 import { defaultDisplayWidgetProperties } from '../displays/displayRegistry'
 import type { DisplayDocument, DisplayWidget } from '../displays/displayDocument'
 import { displayRunValue } from '../../components/DisplayEditor/displayRunPreview'
+import { writeControlDriverValue } from '../player/wireFirstControls'
 
 const node = (id: string, nodeType: string, properties: Record<string, unknown> = {}, outputs: unknown[] = []) => ({
   id, type: 'studioNode', position: { x: 0, y: 0 },
@@ -64,6 +65,31 @@ describe('a wired screen control before anyone touches it', () => {
     read()
     expect(read()['widget:slider:out']).toBe(11)
     expect(drawn(slider)).toBe(11)
+  })
+
+  const type = (value: number) => {
+    writeControlDriverValue({ srcId: 'touch', srcPort: 'widget:slider:out' }, useGraphStore.getState().nodes, value)
+    useGraphStore.getState().updateNodeProperty('juggle', 'count', value)
+    return evaluateGraphFull(useGraphStore.getState().nodes, edges, 0).outputs.get('touch')!['widget:slider:out']
+  }
+  const touches = () => (
+    useDisplayRuntimeStore.getState().readDisplayWidget(runtimeId(), 'slider')?.touchCount
+  )
+
+  it('rests at a value typed in the property row without counting a touch', () => {
+    read()
+    expect(type(9)).toBe(9)
+    expect(drawn(slider)).toBe(9)
+    expect(touches()).toBe(0)
+  })
+
+  it('moves a control a finger has set when a value is typed', () => {
+    read()
+    const runtime = useDisplayRuntimeStore.getState()
+    runtime.touchDisplayWidget(runtimeId(), 'slider', 11)
+    runtime.releaseDisplayWidget(runtimeId(), 'slider')
+    expect(type(9)).toBe(9)
+    expect(drawn(slider)).toBe(9)
   })
 
   it('returns to its own start once unwired', () => {

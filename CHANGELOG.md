@@ -98,6 +98,11 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Typing a value into a property driven by a screen control you had not touched
+  no longer counts as a touch, so a level on the screen's Controls wire stays
+  idle until you move it.
+- The preview now shows a screen control the way the board does when its Set
+  input is not a finite number or is a true/false signal.
 - A value sent to a screen slider or dial from the graph could go past the
   control's range in the preview, although the board held it inside; the preview
   now matches.

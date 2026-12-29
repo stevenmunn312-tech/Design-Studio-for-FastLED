@@ -23,9 +23,11 @@ export function displayRunValue(
   // A Chart draws what it has read so far, not the latest reading alone.
   if (widget.type === 'Chart') return runtime?.history ?? []
   const fallback = initialDisplayControlValue(widget)
-  return fallback === undefined
-    ? runtime?.roleValues.get('value')
-    : displayControlHeldValue(widget, resolvedDisplayControlValue(runtime, fallback))
+  if (fallback === undefined) return runtime?.roleValues.get('value')
+  const held = displayControlHeldValue(widget, resolvedDisplayControlValue(runtime, fallback))
+  // A Slider or Dial set to NaN still reports it, but the glass draws it at
+  // the minimum (`_cdScaled`).
+  return typeof held === 'number' && Number.isNaN(held) ? displayControlRange(widget).min : held
 }
 
 export interface DisplayControlRect {

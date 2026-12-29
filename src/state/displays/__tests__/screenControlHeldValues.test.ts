@@ -5,6 +5,7 @@ import { NODE_LIBRARY } from '../../nodeLibrary'
 import { displayRunValue } from '../../../components/DisplayEditor/displayRunPreview'
 import type { DisplayWidget } from '../displayDocument'
 import { createDisplayDocument } from '../displayEditor'
+import { displayControlHeldValue, displayControlSetState } from '../displayRegistry'
 import { useDisplayRuntimeStore } from '../displayRuntimeStore'
 
 /*
@@ -39,6 +40,38 @@ function node(
     },
   } as unknown as StudioNode
 }
+
+describe('a Set that is not a finite number', () => {
+  const control = (type: DisplayWidget['type'], properties: DisplayWidget['properties'] = {}) => (
+    { id: 'c', type, label: 'c', bounds, properties: { min: 2, max: 10, step: 2, ...properties } }
+  ) as DisplayWidget
+
+  beforeEach(() => useDisplayRuntimeStore.getState().resetDisplayRuntime())
+
+  const shown = (widget: DisplayWidget, value: unknown) => {
+    const runtime = useDisplayRuntimeStore.getState()
+    runtime.publishDisplayRoleValue('d', 'c', 'set', displayControlSetState(widget, value) as number)
+    return displayRunValue(widget, runtime.readDisplayWidget('d', 'c'))
+  }
+
+  it.each([NaN, Infinity, -Infinity])('puts a stepped or log control at its minimum for %s', (value) => {
+    expect(shown(control('Step Control'), value)).toBe(2)
+    expect(shown(control('Choice Strip', { options: 'a,b,c' }), value)).toBe(0)
+    expect(shown(control('Slider', { scale: 'log' }), value)).toBe(2)
+  })
+
+  it('leaves a linear Slider as constrain does, and draws NaN at the minimum', () => {
+    expect(shown(control('Slider'), Infinity)).toBe(10)
+    expect(shown(control('Slider'), -Infinity)).toBe(2)
+    expect(displayControlHeldValue(control('Slider'), NaN)).toBeNaN()
+    expect(shown(control('Slider'), NaN)).toBe(2)
+  })
+
+  it('reads a flag on a numeric control as 0 or 1', () => {
+    expect(shown(control('Slider', { min: 0 }), true)).toBe(1)
+    expect(shown(control('Step Control', { min: 0, step: 1 }), true)).toBe(1)
+  })
+})
 
 describe('a Set value on a screen control', () => {
   beforeEach(() => {

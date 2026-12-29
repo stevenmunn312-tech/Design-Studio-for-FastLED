@@ -259,9 +259,11 @@ thumbnail. The designer is one mode.
   persisted. The overlay exercises the browser model; it sends nothing to
   hardware.
 - A touch-driven property row stays editable (`disabled = wired &&
-  !drivenByTouchWidget` in `StudioNode.tsx`). The graph writes the widget's
-  runtime value through `writeControlDriverValue`, the same value a finger
-  sets. Connecting seeds the widget from the property's current value.
+  !drivenByTouchWidget` in `StudioNode.tsx`). A value typed there goes through
+  `writeControlDriverValue`: for an untouched control it is only where the
+  control rests (no touch counted, so a level stays uncommanded); once a finger
+  has set the control, the row moves it as a finger would. Connecting seeds the
+  widget from the property's current value.
 - Touch values outlive the designer. Runtime reconciliation hangs off the
   `displayDocuments` registry identity (`useGraphStore.subscribe`), so widget
   ids reused after a delete never inherit the old reading. Undo/redo and load
