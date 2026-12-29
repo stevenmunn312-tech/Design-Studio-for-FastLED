@@ -51,7 +51,7 @@ editable nodes when instantiated as copies.
 | `bundled-audio-88` | Copper Circuit Tide | matrix | treble detail; build bends circuits, drop reconnects the maze |
 | `bundled-audio-89` | Chromafluid Cathedral | matrix | stereo balance steers dye, relative bass feeds it |
 | `bundled-audio-90` | Mycelium Crescendo | matrix | build accelerates structure, drop seeds a new organism |
-| `bundled-audio-91` | Harmonic Lantern Loom | matrix, ring | pitch colours the pen, vocals widen the path |
+| `bundled-audio-91` | Harmonic Lantern Loom | matrix | vocals fill the lanterns, pitch tints them; builds swell them, drops open them wide |
 | `bundled-audio-92` | Abyssal Julia Bloom | matrix | vocals reshape islands, build dives, drop pulls back |
 | `bundled-audio-93` | Opal Resonance Basin | matrix | beat ripples, energy sets travel speed |
 | `bundled-audio-94` | Resonant Velvet | matrix | pitch selects a Chladni mode, drop turns it 45 degrees |

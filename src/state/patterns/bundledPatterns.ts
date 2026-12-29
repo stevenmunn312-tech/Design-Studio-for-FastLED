@@ -1010,9 +1010,9 @@ const BUNDLED_BEST_ON: Record<string, PatternFormTag[]> = {
   'Tidal Glass Meditation': ['string', 'ring'],
 
   // Audio-reactive shelf two. Decided from renders of each pattern at 32x32
-  // and at 60x1, not from its node list: Kick Drum Wavefield's membrane
-  // becomes a genuine one-dimensional wave equation on tape and is better
-  // there than anywhere, while Bass Furnace collapses into per-pixel flicker
+  // and at 60x1, not from its node list: Kick Drum Wavefield's rings
+  // become waves running from the middle of a tape to both ends,
+  // while Bass Furnace collapses into per-pixel flicker
   // without the vertical axis a flame climbs. Turbulent Deep's marbled
   // field keeps its swirls only on a matrix.
   'Bass Furnace': ['matrix'],
@@ -1039,11 +1039,12 @@ const BUNDLED_BEST_ON: Record<string, PatternFormTag[]> = {
   'Wireframe Bass Cage': ['matrix'],
 
   // Audio-reactive shelf three. Each is built around a visual engine the
-  // earlier shelves did not star, so the tag follows that engine: juggle and
-  // confetti are line-native, a heart path and a bloom want a plane or a
+  // earlier shelves did not star, so the tag follows that engine: juggle is
+  // line-native, a heart path and a bloom want a plane or a
   // circle, and the flock / mosaic / halo collapse without a second axis.
   'Juggle After Dark': ['string', 'ring'],
-  'Confetti Cannonade': ['string', 'matrix'],
+  // String dropped 2026-12-30: the volleys climb the panel, and a string has no height.
+  'Confetti Cannonade': ['matrix'],
   'Firefly Congregation': ['matrix'],
   'Spectra Mosaic Night': ['matrix'],
   'Midrange Bloom Cathedral': ['matrix', 'ring'],

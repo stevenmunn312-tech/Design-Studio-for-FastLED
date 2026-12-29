@@ -172,33 +172,47 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
     ],
   ),
 
+  // Every kick fires a volley from the foot of the panel. The volley is a white
+  // stencil: the paper behind it is party-coloured, so each piece keeps the
+  // colour of the place it flies through.
   audioPattern(
     'Confetti Cannonade',
     [
-      audioIn(), fft(), perc(), feat(),
-      studioNode('pal', 'Poline', -880, -180, {
-        anchorA: '#1a0730', anchorB: '#ff2f86', anchorC: '#ffe36b', points: 7,
+      audioIn(), perc(),
+      studioNode('fuse', 'Smooth', -880, 80, { response: 0.08, fall: 0.3 }),
+      studioNode('volley', 'MapRange', -560, 80, { inMin: 0, inMax: 1, outMin: 0.08, outMax: 1 }),
+      studioNode('white', 'CustomPalette', -560, 380, { colors: ['#ffffff', '#ffffff'], positions: [0, 1] }),
+      studioNode('cannon', 'Particles', -240, 80, {
+        particleType: 'fountain', decay: 0.985, size: 2, spread: 0.8, gravity: 0.3, count: 40,
       }),
-      studioNode('rate', 'Math', -880, 80, { mathOp: 'add', b: 0.21 }),
-      studioNode('confetti', 'Confetti', -520, -40, {
-        speed: 0.5, density: 0.4, trail: 0.39, palette: 'party', seed: 41,
+      studioNode('flight', 'Trails', 80, 80, { decay: 0.35 }),
+      studioNode('party', 'CustomPalette', -240, -300, {
+        colors: ['#ff1f4a', '#ff1f4a', '#ffc81a', '#ffc81a', '#20e070', '#20e070', '#18a0ff', '#18a0ff'],
+        positions: [0, 0.23, 0.27, 0.48, 0.52, 0.73, 0.77, 1],
       }),
-      studioNode('sparks', 'TrebleSparks', -520, 220, { density: 0.7, palette: 'citrus' }),
-      studioNode('mix', 'Blend', -180, 80, { blendMode: 'screen', amount: 0.48 }),
-      studioNode('boost', 'Saturation', 420, 80, { amount: 1.825, keepBrightness: true }),
-      groupOutput('out', 700, 80),
+      studioNode('paper', 'PaletteGradient', 80, -300, { angle: 25, repeat: 3 }),
+      studioNode('confetti', 'Mask', 400, 80),
+      studioNode('stage', 'CustomPalette', 80, 460, {
+        colors: ['#200850', '#100a3a', '#500a44'], positions: [0, 0.5, 1],
+      }),
+      studioNode('hall', 'PaletteGradient', 400, 460, { angle: 90 }),
+      studioNode('mix', 'Blend', 720, 80, { blendMode: 'lighten', amount: 1 }),
+      groupOutput('out', 1040, 80),
     ],
     [
-      ...listen.filter((item) => item.id !== 'in-beat'),
-      edge('e-pal', 'pal', 'palette', 'confetti', 'paletteIn'),
-      edge('e-sn', 'perc', 'snare', 'rate', 'a'),
-      edge('e-rt', 'rate', 'result', 'confetti', 'density'),
-      edge('e-tr', 'fft', 'treble', 'sparks', 'treble'),
-      edge('e-en', 'feat', 'energy', 'sparks', 'density'),
-      edge('e-a', 'confetti', 'frame', 'mix', 'a'),
-      edge('e-b', 'sparks', 'frame', 'mix', 'b'),
-      edge('e-c', 'mix', 'frame', 'boost', 'frame'),
-      edge('e-o', 'boost', 'frame', 'out', 'frame'),
+      edge('in-perc', 'audio', 'out', 'perc', 'audio'),
+      edge('e-kick', 'perc', 'kick', 'fuse', 'value'),
+      edge('e-fuse', 'fuse', 'result', 'volley', 'value'),
+      edge('e-rate', 'volley', 'result', 'cannon', 'rate'),
+      edge('e-white', 'white', 'palette', 'cannon', 'paletteIn'),
+      edge('e-fly', 'cannon', 'frame', 'flight', 'frame'),
+      edge('e-party', 'party', 'palette', 'paper', 'paletteIn'),
+      edge('e-paper', 'paper', 'frame', 'confetti', 'frame'),
+      edge('e-cut', 'flight', 'frame', 'confetti', 'mask'),
+      edge('e-stage', 'stage', 'palette', 'hall', 'paletteIn'),
+      edge('e-a', 'hall', 'frame', 'mix', 'a'),
+      edge('e-b', 'confetti', 'frame', 'mix', 'b'),
+      edge('e-o', 'mix', 'frame', 'out', 'frame'),
     ],
   ),
 
@@ -235,33 +249,45 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
     ],
   ),
 
+  // A wall of square tiles at night. Each tile sits at its own place on one
+  // closed palette, so as the palette turns, windows light amber one at a time.
   audioPattern(
     'Spectra Mosaic Night',
     [
-      audioIn(), fft(), feat(),
-      studioNode('pal', 'Poline', -880, -180, {
-        anchorA: '#050b18', anchorB: '#2f7bff', anchorC: '#7cffef', points: 6,
+      audioIn(), perc(), feat(),
+      studioNode('slow', 'Smooth', -880, 460, { response: 1.2 }),
+      studioNode('slowClamp', 'Clamp', -560, 460, { min: 0, max: 0.3 }),
+      studioNode('pass', 'MapRange', -240, 460, { inMin: 0, inMax: 0.3, outMin: 0.04, outMax: 0.16 }),
+      studioNode('hour', 'Wave', 80, 460, { waveform: 'sawtooth', amplitude: 1 }),
+      studioNode('night', 'CustomPalette', 80, 160, {
+        colors: [
+          '#0a0a38', '#2a22c0', '#7a24e0', '#0c58b4',
+          '#0c124c', '#ff9a20', '#b8306c', '#0a0a38',
+        ],
+        positions: [0, 0.15, 0.32, 0.5, 0.64, 0.76, 0.88, 1],
       }),
-      studioNode('mosaic', 'SpectraMosaic', -520, 40, {
-        reactivity: 0.85, speed: 0.35, palette: 'peacock', tiles: 5,
-      }),
-      studioNode('boost', 'Saturation', -180, 40, { amount: 1.72, keepBrightness: true }),
-      studioNode('blur', 'Blur2D', 420, 40, { amount: 0.05 }),
-      studioNode('sat', 'Saturation', 700, 40, { amount: 1.4 }),
-      groupOutput('out', 980, 40),
+      studioNode('turn', 'PaletteTransform', 400, 160),
+      studioNode('tiles', 'SliceTiling', 400, -300, { lattice: 'square', depth: 1, cells: 4, seed: 11 }),
+      studioNode('step', 'Smooth', -880, -160, { response: 0.08, fall: 0.4 }),
+      studioNode('lamps', 'MapRange', -560, -160, { inMin: 0, inMax: 1, outMin: 0.82, outMax: 1 }),
+      studioNode('wall', 'FieldToFrame', 720, 40, { low: 0.25, high: 1 }),
+      groupOutput('out', 1040, 40),
     ],
     [
-      edge('in-fft', 'audio', 'out', 'fft', 'audio'),
+      edge('in-perc', 'audio', 'out', 'perc', 'audio'),
       edge('in-feat', 'audio', 'out', 'feat', 'audio'),
-      edge('e-pal', 'pal', 'palette', 'mosaic', 'paletteIn'),
-      edge('e-b', 'fft', 'bass', 'mosaic', 'bass'),
-      edge('e-m', 'fft', 'mids', 'mosaic', 'mids'),
-      edge('e-t', 'fft', 'treble', 'mosaic', 'treble'),
-      edge('e-e', 'feat', 'energy', 'mosaic', 'reactivity'),
-      edge('e-c', 'mosaic', 'frame', 'boost', 'frame'),
-      edge('e-bl', 'boost', 'frame', 'blur', 'frame'),
-      edge('e-s', 'blur', 'frame', 'sat', 'frame'),
-      edge('e-o', 'sat', 'frame', 'out', 'frame'),
+      edge('e-loud', 'feat', 'loudness', 'slow', 'value'),
+      edge('e-slow', 'slow', 'result', 'slowClamp', 'value'),
+      edge('e-pass', 'slowClamp', 'result', 'pass', 'value'),
+      edge('e-hour', 'pass', 'result', 'hour', 'frequency'),
+      edge('e-night', 'night', 'palette', 'turn', 'paletteIn'),
+      edge('e-turn', 'hour', 'result', 'turn', 'offset'),
+      edge('e-kick', 'perc', 'kick', 'step', 'value'),
+      edge('e-step', 'step', 'result', 'lamps', 'value'),
+      edge('e-lamps', 'lamps', 'result', 'wall', 'brightness'),
+      edge('e-tiles', 'tiles', 'cell', 'wall', 'field'),
+      edge('e-pal', 'turn', 'palette', 'wall', 'paletteIn'),
+      edge('e-o', 'wall', 'frame', 'out', 'frame'),
     ],
   ),
 

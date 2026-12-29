@@ -22,43 +22,55 @@ const pixels = (nodes: StudioNode[], edges: StudioEdge[], tick: number) =>
   evaluateGraph(nodes, edges, tick, 16, 16)!.flat().map((c) => c.r * 65536 + c.g * 256 + c.b)
 
 describe('bundled pattern drive values', () => {
-  it('Spectral Field Vortex moves both of its warp noise fields', () => {
-    for (const id of ['noise-x', 'noise-y']) {
-      const noise = { ...subgraph('Spectral Field Vortex').nodes.find((n) => n.id === id)!, id: `${id}-drive` }
-      const nodes = [noise, node('f2f', 'FieldToFrame', { palette: 'volcano' }), node('out', 'MatrixOutput')]
-      const edges = [wire(noise.id, 'field', 'f2f', 'field'), wire('f2f', 'frame', 'out', 'frame')]
-      const first = pixels(nodes, edges, 0)
-      expect(pixels(nodes, edges, 600), id).not.toEqual(first)
-    }
-  })
-
-  it('Kick Drum Wavefield splashes harder for a harder hit', () => {
-    const graph = subgraph('Kick Drum Wavefield')
-    const own = (id: string) => graph.nodes.find((n) => n.id === id)!
-    const splash = (strength: number) => {
-      const wave = { ...own('wave'), id: `wave-${strength}` }
+  it('Spectral Field Vortex turns its arms, faster for a louder room', () => {
+    const own = (id: string) => subgraph('Spectral Field Vortex').nodes.find((n) => n.id === id)!
+    const turned = (loudness: number, tick: number) => {
+      const arms = { ...own('arms'), id: `arms-${loudness}` }
       return pixels(
-        [node('hit', 'Math', { mathOp: 'max', a: strength, b: 0 }), own('imp'), wave, own('f2f'), node('out', 'MatrixOutput')],
+        [node('loud', 'Math', { mathOp: 'max', a: loudness, b: 0 }), own('whirl'), own('spectrum'), arms, node('out', 'MatrixOutput')],
         [
-          wire('hit', 'result', 'imp', 'value'),
-          wire('imp', 'result', wave.id, 'impulse'),
-          wire(wave.id, 'field', 'f2f', 'field'),
-          wire('f2f', 'frame', 'out', 'frame'),
+          wire('loud', 'result', 'whirl', 'value'),
+          wire('whirl', 'result', arms.id, 'spin'),
+          wire('spectrum', 'palette', arms.id, 'paletteIn'),
+          wire(arms.id, 'frame', 'out', 'frame'),
         ],
-        0,
+        tick,
       )
     }
-    const soft = splash(0.3)
-    expect(soft.some((value) => value > 0)).toBe(true)
-    expect(splash(1)).not.toEqual(soft)
+    const [quietStart, loudStart] = [turned(0, 0), turned(0.3, 0)]
+    const [quiet, loud] = [turned(0, 60), turned(0.3, 60)]
+    expect(quiet).not.toEqual(quietStart)
+    expect(loud).not.toEqual(loudStart)
+    expect(loud).not.toEqual(quiet)
   })
 
-  it('Kick Drum Wavefield saves an impulse its slider can return to', () => {
-    const wave = subgraph('Kick Drum Wavefield').nodes.find((n) => n.id === 'wave')!
-    const meta = propertyMeta('WaveSim', 'impulse')
-    if (meta?.control !== 'slider') throw new Error('impulse is not a slider')
-    expect(Number(wave.data.properties.impulse)).toBeGreaterThanOrEqual(meta.min)
-    expect(Number(wave.data.properties.impulse)).toBeLessThanOrEqual(meta.max)
+  it('Kick Drum Wavefield throws its waves further for a harder hit', () => {
+    const own = (id: string) => subgraph('Kick Drum Wavefield').nodes.find((n) => n.id === id)!
+    const waves = (strength: number, tick: number) => {
+      const surge = { ...own('surge'), id: `surge-${strength}` }
+      return pixels(
+        [node('hit', 'Math', { mathOp: 'max', a: strength, b: 0 }), own('push'), own('deep'), surge, node('out', 'MatrixOutput')],
+        [
+          wire('hit', 'result', 'push', 'value'),
+          wire('push', 'result', surge.id, 'radialScroll'),
+          wire('deep', 'palette', surge.id, 'paletteIn'),
+          wire(surge.id, 'frame', 'out', 'frame'),
+        ],
+        tick,
+      )
+    }
+    expect(waves(0.3, 0)).toEqual(waves(1, 0))
+    const soft = waves(0.3, 20)
+    expect(soft.some((value) => value > 0)).toBe(true)
+    expect(waves(1, 20)).not.toEqual(soft)
+  })
+
+  it('Kick Drum Wavefield saves a scroll its slider can return to', () => {
+    const surge = subgraph('Kick Drum Wavefield').nodes.find((n) => n.id === 'surge')!
+    const meta = propertyMeta('PolarGradient', 'radialScroll')
+    if (meta?.control !== 'slider') throw new Error('radialScroll is not a slider')
+    expect(Number(surge.data.properties.radialScroll)).toBeGreaterThanOrEqual(meta.min)
+    expect(Number(surge.data.properties.radialScroll)).toBeLessThanOrEqual(meta.max)
   })
 
   it('Ultraviolet Kaleido Pulse saves a speed its slider can return to', () => {

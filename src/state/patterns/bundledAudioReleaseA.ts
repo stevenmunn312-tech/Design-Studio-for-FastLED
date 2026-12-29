@@ -6,7 +6,7 @@ export const RELEASE_AUDIO_A_DESCRIPTIONS: Record<string, string> = {
   'Copper Circuit Tide': 'Copper and jade hexagonal circuits drift across the panel. Treble adds fine detail, builds bend the circuits, and drops reconnect the maze with a fading echo.',
   'Chromafluid Cathedral': 'Violet smoke rises through hexagonal stained glass. Stereo balance steers the dye, relative bass feeds it, builds tighten its symmetry, and drops release a spreading puff.',
   'Mycelium Crescendo': 'Moss and amber Turing labyrinths grow slowly in quiet passages. Builds accelerate their fine structure; drops seed a new organism and briefly reveal its bright veins.',
-  'Harmonic Lantern Loom': 'A lavender Fourier ribbon draws an infinity knot. Pitch colours the pen, vocals widen its path, builds add harmonics, and drops unfurl the full outline.',
+  'Harmonic Lantern Loom': 'Amber lanterns hang where the threads of an indigo and violet cloth cross. The voice fills the lanterns, pitch tints them from amber to rose, builds swell them, and drops open them wide.',
   'Abyssal Julia Bloom': 'An indigo and seafoam Julia reef slowly turns with the music. Vocals reshape its islands, builds dive inward, and drops pull the camera back into a broad coral bloom.',
   'Opal Resonance Basin': 'Opal waves ripple on each beat. Energy changes their travel speed, builds extend their resonance, and drops send a stronger ripple through a rotating mirrored basin.',
 }
@@ -120,33 +120,59 @@ function myceliumCrescendo(): AudioReleaseSeed {
 
 function harmonicLanternLoom(): AudioReleaseSeed {
   const b = new AudioReleaseBuilder('Harmonic Lantern Loom', ['matrix'], ['#9aaaff', '#e0bfff', '#fff0cc'])
-  b.node('ribbon', 'FourierEpicycles', { outline: 'infinity', maxHarmonics: 24, showCircles: false, showPen: true, persistence: 0.995 })
-  b.node('unfurl', 'Math', { mathOp: 'max' })
-  b.map('harmonics', 'unfurl', 'result', 3, 24)
-  b.map('drawingSpeed', 'energy', 'result', 0.09, 0.46)
-  b.map('vocalSpan', 'features', 'vocals', 0.58, 0.88)
+  // The cloth: indigo threads one way, violet threads the other.
+  b.node('indigo', 'CustomPalette', { colors: ['#060318', '#3428c8', '#060318'], positions: [0.2, 0.5, 0.8] })
+  b.node('violet', 'CustomPalette', { colors: ['#060318', '#6a26c0', '#060318'], positions: [0.2, 0.5, 0.8] })
+  b.map('weave', 'energy', 'result', 0.015, 0.07)
+  b.node('warp', 'PaletteGradient', { angle: 0, repeat: 3 })
+  b.node('weft', 'PaletteGradient', { angle: 90, repeat: 3 })
+  b.node('cloth', 'Blend', { blendMode: 'lighten', amount: 1 })
+  // The lanterns: a stencil of soft lights where two diagonal bands cross.
+  b.node('glow', 'CustomPalette', { colors: ['#000000', '#ffffff', '#000000'], positions: [0.08, 0.5, 0.92] })
+  b.node('row1', 'PaletteGradient', { angle: 45, repeat: 2 })
+  b.node('row2', 'PaletteGradient', { angle: 135, repeat: 2 })
+  b.node('crossings', 'Mask')
+  // The voice fills the lanterns, a build swells them and a drop opens them wide.
+  b.node('voice', 'Smooth', { response: 0.08, fall: 0.45 })
+  b.node('swell', 'Expression', { formula: '0.5*a + 1.5*b' })
+  b.node('flame', 'Expression', { formula: '1 + 0.5*a + b' })
+  b.node('lanterns', 'BrightnessMod')
+  // A confident pitch slides their light from amber towards rose.
   b.node('confidentPitch', 'Compare', { b: 0.55 })
   b.node('safeNote', 'Switch', { a: 57 })
-  b.node('safeVelocity', 'Switch', { a: 0.35 })
-  b.node('noteGlide', 'Smooth', { response: 0.24 })
-  b.map('noteColor', 'noteGlide', 'result', 0.15, 0.9, 36, 96)
-  b.node('pen', 'GradientSampler', { rA: 120, gA: 185, bA: 255, rB: 255, gB: 190, bB: 220, mixMode: 'rgb' })
-  b.map('penWeight', 'safeVelocity', 'result', 1.5, 3)
-  b.wire('buildup', 'result', 'unfurl', 'a')
-  b.wire('dropEnvelope', 'result', 'unfurl', 'b')
-  b.wire('harmonics', 'result', 'ribbon', 'harmonics')
-  b.wire('drawingSpeed', 'result', 'ribbon', 'speed')
-  b.wire('vocalSpan', 'result', 'ribbon', 'scale')
+  b.node('noteGlide', 'Smooth', { response: 1 })
+  b.map('noteColor', 'noteGlide', 'result', 0, 1, 40, 84)
+  b.node('tint', 'GradientSampler', { rA: 255, gA: 150, bA: 20, rB: 255, gB: 70, bB: 60, mixMode: 'rgb' })
+  b.node('paper', 'SolidColor')
+  b.node('hang', 'Blend', { blendMode: 'normal', amount: 1 })
+  b.wire('indigo', 'palette', 'warp', 'paletteIn')
+  b.wire('violet', 'palette', 'weft', 'paletteIn')
+  b.wire('weave', 'result', 'warp', 'speed')
+  b.wire('warp', 'frame', 'cloth', 'a')
+  b.wire('weft', 'frame', 'cloth', 'b')
+  b.wire('glow', 'palette', 'row1', 'paletteIn')
+  b.wire('glow', 'palette', 'row2', 'paletteIn')
+  b.wire('weave', 'result', 'row1', 'speed')
+  b.wire('weave', 'result', 'row2', 'speed')
+  b.wire('row1', 'frame', 'crossings', 'frame')
+  b.wire('row2', 'frame', 'crossings', 'mask')
+  b.wire('features', 'vocals', 'voice', 'value')
+  b.wire('voice', 'result', 'flame', 'a')
+  b.wire('buildup', 'result', 'swell', 'a')
+  b.wire('dropEnvelope', 'result', 'swell', 'b')
+  b.wire('swell', 'result', 'flame', 'b')
+  b.wire('crossings', 'frame', 'lanterns', 'frame')
+  b.wire('flame', 'result', 'lanterns', 'brightness')
   b.wire('pitch', 'confidence', 'confidentPitch', 'a')
   b.wire('confidentPitch', 'result', 'safeNote', 'select')
-  b.wire('confidentPitch', 'result', 'safeVelocity', 'select')
   b.wire('pitch', 'note', 'safeNote', 'b')
-  b.wire('pitch', 'velocity', 'safeVelocity', 'b')
   b.wire('safeNote', 'result', 'noteGlide', 'value')
-  b.wire('noteColor', 'result', 'pen', 't')
-  b.wire('pen', 'color', 'ribbon', 'color')
-  b.wire('penWeight', 'result', 'ribbon', 'thickness')
-  return b.finish('ribbon')
+  b.wire('noteColor', 'result', 'tint', 't')
+  b.wire('tint', 'color', 'paper', 'color')
+  b.wire('cloth', 'frame', 'hang', 'a')
+  b.wire('paper', 'frame', 'hang', 'b')
+  b.wire('lanterns', 'frame', 'hang', 'mask')
+  return b.finish('hang')
 }
 
 function abyssalJuliaBloom(): AudioReleaseSeed {
