@@ -1,0 +1,66 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DmxTransceiver"
+  ],
+  "categories": [
+    "dmx-midi"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "dmxFixture"
+      ],
+      "ref": "https://www.chauvetdj.com/wp-content/uploads/2015/12/DMX-4_UM_Rev3_WO-1.pdf (194 x 210 x 70 mm, 5 A a channel and 15 A in all, dimmer and switch modes, the 1, 2 and 4-channel DMX tables, electronic loads in switch mode only, 3-pin DMX connectors; front drawing)"
+    },
+    {
+      "facts": [
+        "render"
+      ],
+      "ref": "https://www.chauvetdj.com/products/dmx-4/ (Photograph of the front)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes"
+      ],
+      "ref": "https://en.wikipedia.org/wiki/DMX512 (Connector pins and the 120 ohm terminator at the end of the line)"
+    }
+  ],
+  "copy": {
+    "summary": "Four mains outputs over DMX, 5 A each",
+    "optionLabel": "Chauvet DMX-4 dimmer pack (4-CH)",
+    "wiringNote": "Set the pack to its 4-channel mode and to this start address. Set an output to switch mode (display S1oN; oF is dimmer) before you plug in an LED fixture or anything with an electronic supply. 5 A at most for each output, 15 A in all and not for long periods; the outputs are mains. It must be earthed. Fit a 120 Ω terminator at the last fixture."
+  },
+  "dmxFixture": {
+    "channels": [
+      {
+        "role": "dimmer",
+        "label": "Output 1",
+        "default": 0
+      },
+      {
+        "role": "dimmer",
+        "label": "Output 2",
+        "default": 0
+      },
+      {
+        "role": "dimmer",
+        "label": "Output 3",
+        "default": 0
+      },
+      {
+        "role": "dimmer",
+        "label": "Output 4",
+        "default": 0
+      }
+    ]
+  },
+  "supplyRail": "none"
+}

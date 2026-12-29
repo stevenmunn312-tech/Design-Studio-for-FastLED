@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerConverter"
+  ],
+  "categories": [
+    "power-chassis-dcdc"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerConverter"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/SD-200/SD-200-SPEC.PDF (215 x 115 x 50 mm case, nine terminals at 9.5 mm reaching up to 14.5 mm past it, terminal functions; 19-36 VDC in, 5 V 34 A, 4.5-5.5 V trim, 79% efficiency, 1500 VAC isolation, derating and overload; photograph for the cover slots and the order seen from above)"
+    }
+  ],
+  "copy": {
+    "summary": "LED rail · 24-36 V in, 5 V 34 A up to 40 °C",
+    "optionLabel": "Mean Well SD-200B-5",
+    "optionOrder": 4,
+    "wiringNote": "Output terminals are on the left and the 24 V input on the right, seen from above with the terminals towards you: the other way round from the SD-100B. Check the printed names. Use all three +V and all three -V. After an overload it stays off until its input is switched off and on."
+  }
+}

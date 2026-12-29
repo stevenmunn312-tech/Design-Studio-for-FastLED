@@ -1,0 +1,59 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "CoolingFanOutput"
+  ],
+  "categories": [
+    "cooling"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes",
+        "fan"
+      ],
+      "ref": "https://www.noctua.at/en/products/nf-a12x25-5v-pwm/specifications (120 x 120 x 25 mm, 105 mm hole spacing, 5 V, 1900 rpm, 480 rpm at 20% PWM, stopped at 0%, at most 0.35 A; product photographs)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "fan"
+      ],
+      "ref": "https://cdn.noctua.at/media/Noctua_PWM_specifications_white_paper.pdf (Lead colours and order, 25 kHz PWM, open-collector tachometer with two pulses a turn and 5 mA maximum)"
+    }
+  ],
+  "copy": {
+    "summary": "120 mm 5 V fan, 25 kHz PWM control and tachometer feedback",
+    "optionLabel": "Noctua NF-A12x25 5V PWM",
+    "wiringNote": "Power it from 5 V; it draws up to 0.35 A. PWM is a 25 kHz active-high controller signal; RPM is an open-collector tachometer output with two pulses per revolution. This first firmware path supports ESP32-family boards."
+  },
+  "pads": [
+    {
+      "label": "GND",
+      "xPx": 250.9167,
+      "yPx": 1294.2333
+    },
+    {
+      "label": "VCC",
+      "xPx": 319.75,
+      "yPx": 1294.2333
+    },
+    {
+      "label": "RPM",
+      "xPx": 388.5833,
+      "yPx": 1294.2333
+    },
+    {
+      "label": "PWM",
+      "xPx": 457.4167,
+      "yPx": 1294.2333
+    }
+  ],
+  "padHoleRadiusPx": 8.9,
+  "supplyRail": "v5"
+}

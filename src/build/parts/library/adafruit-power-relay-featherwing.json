@@ -1,0 +1,63 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "RelayOutput"
+  ],
+  "categories": [
+    "switching-relays"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "relay"
+      ],
+      "ref": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5le.pdf (Contact rating on DC: 8 A at 30 VDC resistive, 4 A inductive)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "relay"
+      ],
+      "ref": "https://www.adafruit.com/product/3191 (51 x 23 x 20.2 mm, contact ratings, about 100 mA from 3.3 V, non-latching; photographs of both sides for the layout and names)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "notes",
+        "relay"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-power-relay-featherwing/pinouts (Which pins are used, the Signal pad and the back jumpers, active-high signal, contact terminals)"
+    }
+  ],
+  "copy": {
+    "summary": "One relay, 3.3 V, 10 A at 120 VAC",
+    "optionLabel": "Adafruit Power Relay FeatherWing (3191)",
+    "optionOrder": 5,
+    "wiringNote": "3V to 3.3 V, GND to ground and Signal to the controller pin; high switches it on. Allow 150 mA from 3.3 V for the coil. Contacts top to bottom: NC, COM, NO; check the names on the back. 10 A at 120 VAC or 5 A at 240 VAC, 8 A at 30 VDC; half of each for a motor. Mains wiring belongs in a closed box."
+  },
+  "pads": [
+    {
+      "label": "3V",
+      "xPx": 113.8202,
+      "yPx": 269.2893
+    },
+    {
+      "label": "GND",
+      "xPx": 175.0905,
+      "yPx": 269.2893
+    },
+    {
+      "label": "Signal",
+      "xPx": 129.6849,
+      "yPx": 226.8683
+    }
+  ],
+  "padHoleRadiusPx": 6.0,
+  "supplyRail": "v3v3"
+}

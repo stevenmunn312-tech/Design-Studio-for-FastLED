@@ -1,0 +1,59 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "pwmLedLoad"
+      ],
+      "ref": "https://flexfireleds.com/content/CB-RGBDYN-IP20-Data-Sheet.pdf (24 V, five-in-one 5050, 60 LEDs/m, 18 W/m in all, 3.6 W/m for each white, 2400 K and 6500 K, 12 mm wide, 101 mm cut unit of six LEDs, runs of 5 m with every channel and 7 m with up to three, IP20; the drawing gives the pads, LEDs and resistors)"
+    },
+    {
+      "facts": [
+        "render"
+      ],
+      "ref": "https://flexfireleds.com/products/colorbright-rgb-dynamic-tunable-white-led-strip-light/ (Photographs and the same ratings; the IES test files linked there give the watts of each channel)"
+    }
+  ],
+  "interfaces": [
+    "pwm"
+  ],
+  "copy": {
+    "summary": "24 V RGB + warm and cool white strip, 60 LEDs/m, 18 W/m",
+    "optionLabel": "Flexfire 24 V RGB+CCT strip, 60 LEDs/m",
+    "optionOrder": 8,
+    "wiringNote": "Common anode, no data line: +DC24V goes to 24 V, then R, C, B, CW and WW to five Power Switch channels in that order. C is taken to be green: check that pad on its own first. The maker rates each white 3.6 W/m, and its test files show each colour at or under 3.5 W/m. Cut only at the marks every 101 mm."
+  },
+  "pwmLedLoad": {
+    "channels": [
+      "r",
+      "g",
+      "b",
+      "cw",
+      "ww"
+    ],
+    "supplyVolts": 24,
+    "wattsPerMeter": 18,
+    "channelWattsPerMeter": [
+      3.6,
+      3.6,
+      3.6,
+      3.6,
+      3.6
+    ],
+    "cutMm": 101,
+    "maxRunM": 5
+  },
+  "supplyRail": "none"
+}

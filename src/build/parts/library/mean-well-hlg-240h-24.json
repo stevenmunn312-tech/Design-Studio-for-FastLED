@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/HLG-240H/HLG-240H-SPEC.PDF (Case 244.2 mm over the ears, 220.2 mm body, 68 x 38.8 mm, 4.2 mm ear slots 34.2 mm apart, 300 mm cables: FG green/yellow, AC/L brown, AC/N blue, +V red, -V black; 24 V 10 A 240 W, tolerance 1%, 92.5% efficiency, 90-305 VAC, 4 A at 115 VAC and 2 A at 230 VAC, 75 A cold-start inrush at 230 VAC (used for 115 VAC too); constant current limiting; type suffixes and IP ratings)"
+    }
+  ],
+  "copy": {
+    "summary": "24 V 10 A (240 W) · IP67 metal case · 90-305 VAC",
+    "optionLabel": "Mean Well HLG-240H-24 (IP67)",
+    "optionOrder": 22,
+    "wiringNote": "Sealed, with cables: brown L, blue N and green/yellow earth in; red +V and black -V out. Connect the earth first. Make the mains joints in a rated, closed box. These facts are for the plain type; A and B types add trimmers or a dimming lead."
+  }
+}

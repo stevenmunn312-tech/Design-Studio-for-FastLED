@@ -1,0 +1,29 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/GST60A/GST60A-SPEC.PDF (125 x 50 x 31.5 mm case, C14 inlet, 1000 mm 16AWG lead, P1J plug 5.5 x 2.1 x 11 mm centre positive; 5 V 6 A 30 W, 85.5% efficiency, 90-264 VAC, 1.4 A at 115 VAC and 1 A at 230 VAC, inrush at most 35 A and 65 A; overload, derating and DC negative not joined to earth)"
+    }
+  ],
+  "copy": {
+    "summary": "5 V 6 A (30 W) · desktop brick, 2.1 mm plug · 90-264 VAC",
+    "optionLabel": "Mean Well GST60A05-P1J (desktop)",
+    "optionOrder": 23,
+    "wiringNote": "No mains wiring: use a C13 mains lead with an earth pin. The 5.5 x 2.1 mm plug is centre positive; feed it into a matching socket with screw terminals rated for 6 A. This 5 V model gives 30 W, not 60 W."
+  }
+}

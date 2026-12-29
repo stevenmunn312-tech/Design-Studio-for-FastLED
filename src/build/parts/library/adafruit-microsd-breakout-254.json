@@ -1,0 +1,86 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "SDCard"
+  ],
+  "categories": [
+    "storage"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "sdCard"
+      ],
+      "ref": "https://www.adafruit.com/product/254 (31.85 x 25.4 x 3.75 mm, 5 V ready regulator and level shifter, 150 mA, 3 V or 5 V logic; photographs for the layout and names)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes",
+        "sdCard"
+      ],
+      "ref": "https://learn.adafruit.com/adafruit-micro-sd-breakout-board-card-tutorial (What each header pin does, including card detect)"
+    }
+  ],
+  "copy": {
+    "summary": "Regulator and level shifter on board; 3.3 V or 5 V logic",
+    "optionLabel": "Adafruit microSD breakout+ (254)",
+    "optionOrder": 3,
+    "wiringNote": "Power 5V from 5 V; leave 3V open. The board works with 3.3 V and 5 V logic. DO is MISO, DI is MOSI. CD is the card switch and is not used."
+  },
+  "sdCard": {
+    "supplyVolts": 5,
+    "levelShifted": true
+  },
+  "pads": [
+    {
+      "label": "5V",
+      "xPx": 62.8609,
+      "yPx": 467.2148
+    },
+    {
+      "label": "3V",
+      "xPx": 102.3403,
+      "yPx": 467.2148
+    },
+    {
+      "label": "GND",
+      "xPx": 140.4345,
+      "yPx": 467.2148
+    },
+    {
+      "label": "CLK",
+      "xPx": 179.914,
+      "yPx": 467.2148
+    },
+    {
+      "label": "DO",
+      "xPx": 218.0082,
+      "yPx": 467.2148
+    },
+    {
+      "label": "DI",
+      "xPx": 256.795,
+      "yPx": 467.2148
+    },
+    {
+      "label": "CS",
+      "xPx": 294.8892,
+      "yPx": 467.2148
+    },
+    {
+      "label": "CD",
+      "xPx": 332.9834,
+      "yPx": 467.2148
+    }
+  ],
+  "padHoleRadiusPx": 7.5,
+  "supplyRail": "v5",
+  "powerPadLabel": "5V"
+}

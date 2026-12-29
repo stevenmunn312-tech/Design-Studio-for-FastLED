@@ -1,0 +1,86 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "ButtonBank"
+  ],
+  "categories": [
+    "buttons-touch"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "button",
+        "lamp"
+      ],
+      "ref": "https://www.adafruit.com/product/1185 (100 mm button, normally open microswitch, tab sizes, LED with a built-in resistor for up to 12 V; no current is given, so 20 mA is the app's own cautious figure; photographs)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://cdn-shop.adafruit.com/datasheets/massivebutton.jpg (98.5 mm bezel, 87.8 mm cap ring, M24 x 2 stem)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "render",
+        "notes",
+        "button",
+        "lamp"
+      ],
+      "ref": "https://learn.adafruit.com/arcade-buttons?view=all (The tabs of the same switch and lamp holder; no lamp polarity marks, swap the wires if it does not light)"
+    }
+  ],
+  "interfaces": [
+    "gpio"
+  ],
+  "copy": {
+    "summary": "100 mm lit arcade button",
+    "optionLabel": "100 mm arcade button with LED (Adafruit 1185)",
+    "optionOrder": 6,
+    "wiringNote": "COM to ground and NO to a pin with a pull-up: the pin reads low while pressed. The lamp has its own resistor and stays lit; 5 V is planned, and up to 12 V makes it brighter. COM is the bent tab on the switch, NO the tab at its end. Lamp polarity is not marked: if it stays dark, swap its wires."
+  },
+  "button": {
+    "contact": "no",
+    "output": "contact"
+  },
+  "lamp": {
+    "kind": "rated",
+    "volts": 5,
+    "currentMa": 20,
+    "positivePad": "LED+",
+    "negativePad": "LED-"
+  },
+  "pads": [
+    {
+      "label": "COM",
+      "xPx": 731.7766,
+      "yPx": 600.0
+    },
+    {
+      "label": "NO",
+      "xPx": 899.4924,
+      "yPx": 600.0
+    },
+    {
+      "label": "LED-",
+      "xPx": 600.0,
+      "yPx": 695.8376
+    },
+    {
+      "label": "LED+",
+      "xPx": 600.0,
+      "yPx": 504.1624
+    }
+  ],
+  "padHoleRadiusPx": 12.0,
+  "supplyRail": "none"
+}

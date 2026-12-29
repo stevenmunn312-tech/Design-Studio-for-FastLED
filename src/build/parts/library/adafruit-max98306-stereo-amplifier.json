@@ -1,0 +1,97 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerAmplifier"
+  ],
+  "categories": [
+    "audio-power-amplifiers"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerAmp"
+      ],
+      "ref": "https://www.adafruit.com/product/987 (24 x 28.1 mm, 2.7-5.5 V, power into 3, 4 and 8 ohms, gain steps, differential inputs; photographs for the layout and names)"
+    },
+    {
+      "facts": [
+        "pinLabelsLeftToRight",
+        "notes",
+        "powerAmp"
+      ],
+      "ref": "https://learn.adafruit.com/stereo-3-7w-class-d-audio-amplifier?view=all (What each pin does, joining L- and R- to ground, bridge-tied outputs)"
+    }
+  ],
+  "copy": {
+    "summary": "2 x 3.7 W into 3 Ω at 5 V — line level in",
+    "optionLabel": "Adafruit MAX98306 (987)",
+    "optionOrder": 6,
+    "wiringNote": "Power VDD from 5 V. Feed it from the line out of a DAC, not I2S: left to the pad printed L+, right to R+, and the source's ground to both L- and R-. Leave SD open. Use speakers of 3 ohms or more. Neither speaker lead is ground."
+  },
+  "powerAmp": {
+    "device": "MAX98306",
+    "supplyVolts": 5,
+    "channels": 2,
+    "inputKind": "line"
+  },
+  "pads": [
+    {
+      "label": "VDD",
+      "xPx": 58.6909,
+      "yPx": 301.6942
+    },
+    {
+      "label": "GND",
+      "xPx": 93.3344,
+      "yPx": 301.6942
+    },
+    {
+      "label": "INL",
+      "xPx": 163.2292,
+      "yPx": 301.6942
+    },
+    {
+      "label": "AGND",
+      "xPx": 197.265,
+      "yPx": 301.6942
+    },
+    {
+      "label": "AGND",
+      "xPx": 232.5163,
+      "yPx": 301.6942
+    },
+    {
+      "label": "INR",
+      "xPx": 267.1598,
+      "yPx": 301.6942
+    },
+    {
+      "label": "L-",
+      "xPx": 122.5079,
+      "yPx": 68.058
+    },
+    {
+      "label": "L+",
+      "xPx": 169.9148,
+      "yPx": 68.058
+    },
+    {
+      "label": "R+",
+      "xPx": 233.1241,
+      "yPx": 68.058
+    },
+    {
+      "label": "R-",
+      "xPx": 281.7466,
+      "yPx": 68.058
+    }
+  ],
+  "padHoleRadiusPx": 6.8,
+  "supplyRail": "v5"
+}

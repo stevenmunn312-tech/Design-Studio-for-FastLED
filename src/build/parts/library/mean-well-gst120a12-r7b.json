@@ -1,0 +1,35 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSupply"
+  ],
+  "categories": [
+    "power-supplies"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "notes"
+      ],
+      "ref": "https://www.kycon.com/Pub_Eng_Draw/KPJX-4S.pdf (Pin numbers of the socket and plug, matched by position with Mean Well's plug drawing)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "powerSupply"
+      ],
+      "ref": "https://www.meanwell.com/Upload/PDF/GST120A/GST120A-SPEC.PDF (167 x 67 x 35 mm case, C14 inlet, 1000 mm four-core 16AWG lead for 12 V, R7B plug and its pins; 12 V 8.5 A 102 W, 88.5% efficiency, 85-264 VAC, 1.4 A at 115 VAC and 0.7 A at 230 VAC, inrush at most 35 A and 70 A; overload, derating and DC negative joined to earth)"
+    }
+  ],
+  "copy": {
+    "summary": "12 V 8.5 A (102 W) · desktop brick, 4-pin plug · 85-264 VAC",
+    "optionLabel": "Mean Well GST120A12-R7B (desktop)",
+    "optionOrder": 24,
+    "wiringNote": "No mains wiring: use a C13 mains lead with an earth pin. The plug is a 4-pin power DIN; its socket is the Kycon KPJX-4S. Kycon's pin numbers differ from Mean Well's: on the KPJX-4S, +12 V is pins 2 and 4 and negative is pins 1 and 3. Wire both pins of each and check with a meter before connecting a load. Its DC negative is joined to the mains earth."
+  }
+}

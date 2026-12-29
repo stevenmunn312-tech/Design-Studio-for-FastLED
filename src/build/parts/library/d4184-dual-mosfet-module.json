@@ -1,0 +1,50 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "switching-mosfet"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "mosfet"
+      ],
+      "ref": "https://protosupplies.com/product/high-power-dual-mosfet-switch-module/ (34 x 17 mm board, two AOD4184, 5-36 V load, 15 A, 3.3-20 V trigger, below 10 A with 3.3 V drive, no flyback diode; schematic, connection drawing and photographs)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "logicVoltage",
+        "mosfet"
+      ],
+      "ref": "https://make.epfl.ch/storage/media/1426/Module_D4184.pdf (5-36 V, 15 A and 400 W at room temperature, 3.3-20 V trigger, PWM to 20 kHz, 34 x 17 x 12 mm)"
+    }
+  ],
+  "copy": {
+    "summary": "One DC switch or dimmer, 5-36 V, up to 10 A from 3.3 V logic",
+    "optionLabel": "D4184 dual MOSFET module",
+    "wiringNote": "PWM to the controller pin and GND to its ground. The DC supply goes to the right-hand terminals and the load to the left-hand ones; + is the upper screw of each. Not isolated. The seller's 15 A is without a heatsink and needs 5 V logic or more: from 3.3 V logic keep below 10 A. Add a flyback diode across a motor or coil; the board has none."
+  },
+  "pads": [
+    {
+      "label": "PWM",
+      "xPx": 138.2542,
+      "yPx": 736.807
+    },
+    {
+      "label": "GND",
+      "xPx": 253.1301,
+      "yPx": 736.807
+    }
+  ],
+  "padHoleRadiusPx": 11.2,
+  "supplyRail": "none"
+}

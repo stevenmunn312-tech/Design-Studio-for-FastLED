@@ -1,0 +1,59 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MotionInput"
+  ],
+  "categories": [
+    "motion-pir"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "motionSensor"
+      ],
+      "ref": "https://api.pim.na.industrial.panasonic.com/file_stream/main/fileversion/4168 (EKMC1603111 white lens, 12 m, 102 x 92 degrees; 3.0-6.0 V, 170 uA, output at least VDD - 0.5 V at up to 100 uA and open with no detection, 30 s to settle; lens, base and pin drawing)"
+    },
+    {
+      "facts": [
+        "notes",
+        "motionSensor"
+      ],
+      "ref": "https://industrial.panasonic.com/cdbs/www-data/pdf/EWA0000/ast-ind-384880.pdf (The output circuit and its pull-down resistor on the same sensor family)"
+    }
+  ],
+  "copy": {
+    "summary": "Long-range infrared motion sensor, 12 m",
+    "optionLabel": "Panasonic PaPIRs EKMC1603111 (12 m)",
+    "optionOrder": 5,
+    "wiringNote": "Power VDD from 3.3 V. Add a 68 k to 100 k resistor from OUT to ground: OUT is open when nothing moves, and without the resistor the pin floats. OUT follows the movement with no hold time. Allow 30 seconds after power-on."
+  },
+  "motionSensor": {
+    "activeLevel": "high",
+    "supplyVolts": 3.3
+  },
+  "pads": [
+    {
+      "label": "VDD",
+      "xPx": 156.1273,
+      "yPx": 414.0
+    },
+    {
+      "label": "OUT",
+      "xPx": 200.0,
+      "yPx": 414.0
+    },
+    {
+      "label": "GND",
+      "xPx": 243.8727,
+      "yPx": 414.0
+    }
+  ],
+  "padHoleRadiusPx": 6.9,
+  "supplyRail": "v3v3"
+}

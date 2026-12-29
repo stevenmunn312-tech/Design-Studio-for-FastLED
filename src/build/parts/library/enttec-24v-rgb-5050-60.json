@@ -1,0 +1,44 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "PowerSwitchOutput"
+  ],
+  "categories": [
+    "led-strips"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "pwmLedLoad"
+      ],
+      "ref": "https://cdn.enttec.com/pdf/datasheets/73310-NA4-24V-RGB-60-10_DATASHEET.pdf (24 V, SMD5050 RGB, 60 LEDs/m, 14.4 W/m, 10 mm wide, 100 mm cut unit of six LEDs, 8 m run fed at one end and 10 m at both, IP20; the cover photograph gives the pads, letters and resistors)"
+    }
+  ],
+  "interfaces": [
+    "pwm"
+  ],
+  "copy": {
+    "summary": "24 V RGB strip, 60 LEDs/m, 14.4 W/m",
+    "optionLabel": "ENTTEC 24 V RGB strip, 60 LEDs/m",
+    "optionOrder": 7,
+    "wiringNote": "Common anode, no data line: + goes to 24 V and R, G and B to three Power Switch channels in that order. The pads read +, G, B, R from the top. Cut only at the marks every 100 mm. ENTTEC gives no watts for each colour, so the 14.4 W/m is shared evenly here."
+  },
+  "pwmLedLoad": {
+    "channels": [
+      "r",
+      "g",
+      "b"
+    ],
+    "supplyVolts": 24,
+    "wattsPerMeter": 14.4,
+    "cutMm": 100,
+    "maxRunM": 8
+  },
+  "supplyRail": "none"
+}

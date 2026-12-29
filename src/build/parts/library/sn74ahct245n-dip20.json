@@ -1,0 +1,171 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "MatrixOutput"
+  ],
+  "categories": [
+    "led-data-links"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "levelShifter",
+        "pads"
+      ],
+      "ref": "https://www.ti.com/lit/ds/symlink/sn74ahct245.pdf (Pin functions, DIR high sends A to B, /OE active low, VIH 2 V at VCC 4.5 to 5.5 V, unused inputs held at VCC or ground; PDIP (N) body 25.4 x 6.35 mm)"
+    }
+  ],
+  "copy": {
+    "summary": "Four LED data lines per chip, faster than the HCT245; DIR tied high, spare inputs grounded"
+  },
+  "levelShifter": {
+    "device": "74AHCT245",
+    "packageName": "DIP-20",
+    "channels": 4,
+    "supplyMinV": 4.5,
+    "supplyMaxV": 5.5,
+    "inputHighMinV": 2,
+    "channelPads": [
+      {
+        "in": "A1",
+        "out": "B1",
+        "oe": "/OE"
+      },
+      {
+        "in": "A2",
+        "out": "B2",
+        "oe": "/OE"
+      },
+      {
+        "in": "A3",
+        "out": "B3",
+        "oe": "/OE"
+      },
+      {
+        "in": "A4",
+        "out": "B4",
+        "oe": "/OE"
+      }
+    ],
+    "vccPad": "VCC",
+    "gndPad": "GND",
+    "tieHighPads": [
+      "DIR"
+    ],
+    "tieLowPads": [
+      "A5",
+      "A6",
+      "A7",
+      "A8"
+    ]
+  },
+  "pads": [
+    {
+      "label": "DIR",
+      "xPx": 24.1489,
+      "yPx": 61.4362
+    },
+    {
+      "label": "A1",
+      "xPx": 24.1489,
+      "yPx": 164.117
+    },
+    {
+      "label": "A2",
+      "xPx": 24.1489,
+      "yPx": 266.7979
+    },
+    {
+      "label": "A3",
+      "xPx": 24.1489,
+      "yPx": 369.4787
+    },
+    {
+      "label": "A4",
+      "xPx": 24.1489,
+      "yPx": 472.1596
+    },
+    {
+      "label": "A5",
+      "xPx": 24.1489,
+      "yPx": 574.8404
+    },
+    {
+      "label": "A6",
+      "xPx": 24.1489,
+      "yPx": 677.5213
+    },
+    {
+      "label": "A7",
+      "xPx": 24.1489,
+      "yPx": 780.2021
+    },
+    {
+      "label": "A8",
+      "xPx": 24.1489,
+      "yPx": 882.883
+    },
+    {
+      "label": "GND",
+      "xPx": 24.1489,
+      "yPx": 985.5638
+    },
+    {
+      "label": "B8",
+      "xPx": 375.8511,
+      "yPx": 985.5638
+    },
+    {
+      "label": "B7",
+      "xPx": 375.8511,
+      "yPx": 882.883
+    },
+    {
+      "label": "B6",
+      "xPx": 375.8511,
+      "yPx": 780.2021
+    },
+    {
+      "label": "B5",
+      "xPx": 375.8511,
+      "yPx": 677.5213
+    },
+    {
+      "label": "B4",
+      "xPx": 375.8511,
+      "yPx": 574.8404
+    },
+    {
+      "label": "B3",
+      "xPx": 375.8511,
+      "yPx": 472.1596
+    },
+    {
+      "label": "B2",
+      "xPx": 375.8511,
+      "yPx": 369.4787
+    },
+    {
+      "label": "B1",
+      "xPx": 375.8511,
+      "yPx": 266.7979
+    },
+    {
+      "label": "/OE",
+      "xPx": 375.8511,
+      "yPx": 164.117
+    },
+    {
+      "label": "VCC",
+      "xPx": 375.8511,
+      "yPx": 61.4362
+    }
+  ],
+  "padHoleRadiusPx": 11.3
+}
