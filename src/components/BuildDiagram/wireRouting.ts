@@ -19,6 +19,7 @@ import {
   PERIPHERAL_RENDER_H,
   PERIPHERAL_LANE_SPACING,
   outputHasDataExtender,
+  outputIsSingleRow,
   OUTPUT_STRIP_CARD_HEIGHT,
   OUTPUT_CARD_HEIGHT,
 } from './physicalDiagramLayout'
@@ -442,9 +443,12 @@ export function routeToControlPad(
 }
 
 export function outputDataTerminalY(layout: ItemLayout) {
+  // The card's own test, not the form alone: a positioned string is a strip
+  // drawn full size, and the short card's DIN offset is its GND pad.
+  const singleRow = outputIsSingleRow(layout.item)
   if (outputHasDataExtender(layout.item)) {
-    const baseHeight = layout.item.facts.form === 'strip' ? OUTPUT_STRIP_CARD_HEIGHT : OUTPUT_CARD_HEIGHT
+    const baseHeight = singleRow ? OUTPUT_STRIP_CARD_HEIGHT : OUTPUT_CARD_HEIGHT
     return layout.y + baseHeight + 59
   }
-  return layout.y + (layout.item.facts.form === 'strip' ? 34 : 66)
+  return layout.y + (singleRow ? 34 : 66)
 }

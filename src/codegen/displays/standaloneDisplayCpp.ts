@@ -25,7 +25,7 @@ import {
   type TftDisplayEmit,
 } from './tftDisplayCpp'
 import {
-  TFT_TOUCH_CPP_HELPERS, tftTouchGlobalCpp, tftTouchServiceCpp, tftTouchSetupCpp,
+  RESISTIVE_TOUCH_CPP_HELPERS, TFT_TOUCH_CPP_HELPERS, tftTouchGlobalCpp, tftTouchServiceCpp, tftTouchSetupCpp,
   type TftTouchEmit,
 } from './tftTouchCpp'
 
@@ -82,6 +82,7 @@ export function standaloneDisplaysCpp(nodes: StudioNode[]): StandaloneDisplayEmi
     layout: display.layout, csPin: display.csPin, dcPin: display.dcPin,
     resetPin: display.resetPin, sckPin: display.sckPin, mosiPin: display.mosiPin,
     backlightPin: display.backlightPin, enabledExpr: display.enabledExpr,
+    ...(display.parallel ? { parallel: display.parallel } : {}),
     dateTimeExpr: null,
     titleExpr: null, artistExpr: null, patternNameExpr: null,
     elapsedExpr: '0.0f', durationExpr: '0.0f', progressExpr: '0.0f',
@@ -93,6 +94,7 @@ export function standaloneDisplaysCpp(nodes: StudioNode[]): StandaloneDisplayEmi
     .map((display) => ({
       id: safeId(display.id), controller: display.controller, rotation: display.rotation,
       layout: display.layout, enabledExpr: `_tftOn_${safeId(display.id)}`, touch: display.touch!,
+      ...(display.resistive ? { resistive: display.resistive } : {}),
     }))
   const i2c = i2cDisplayBusPins(displays)
   const i2cBuses = displays.info.flatMap((display) => display.i2cBus ? [display.i2cBus.address] : [])
@@ -115,7 +117,10 @@ export function standaloneDisplaysCpp(nodes: StudioNode[]): StandaloneDisplayEmi
       ...(hasTft
         ? [tftDisplayHelpersCpp(tftDisplayHelperProfile(tft)), tft.map(tftDisplayGlobalCpp).join('\n')]
         : []),
-      ...(touch.length > 0 ? [TFT_TOUCH_CPP_HELPERS, touch.map(tftTouchGlobalCpp).join('\n')] : []),
+      // `_resPoint` uses `_touchMap` from the block before it.
+      ...(touch.length > 0 ? [TFT_TOUCH_CPP_HELPERS] : []),
+      ...(touch.some((entry) => entry.resistive) ? [RESISTIVE_TOUCH_CPP_HELPERS] : []),
+      ...(touch.length > 0 ? [touch.map(tftTouchGlobalCpp).join('\n')] : []),
     ],
     setup: [
       ...(i2c.length > 0 ? withI2cClock(wireBeginCpp(nodes, i2c[0].sdaPin, i2c[0].sclPin, 'I2C displays'), i2cClockHz(controllerSettings(nodes).i2cSpeed)).split('\n') : []),

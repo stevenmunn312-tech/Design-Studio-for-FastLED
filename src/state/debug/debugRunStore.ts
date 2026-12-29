@@ -8,7 +8,7 @@
 
 import { create } from 'zustand'
 import { rootGraphEdges, rootGraphNodes, useGraphStore } from '../graphStore'
-import { useUploadStore } from '../upload/uploadStore'
+import { lastSketchFor, useUploadStore } from '../upload/uploadStore'
 import { useUiStore } from '../uiStore'
 import { useProjectStore } from '../projectStore'
 import { boardIdOf, boardNodesIn, primaryBoardId } from '../../build/boardPartition'
@@ -164,5 +164,5 @@ export const useDebugRunStore = create<DebugRunState>((set, get) => ({
 /** Whether this project has a sketch to put back after a diagnostic. */
 export function hasProjectToRestore(): boolean {
   const projectId = useProjectStore.getState().currentProjectId
-  return Boolean(projectId && useUploadStore.getState().lastSketchByProject[projectId])
+  return Boolean(lastSketchFor(useUploadStore.getState(), projectId))
 }

@@ -363,8 +363,11 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
     ln(`      CRGB _a=${ob}[_i], _b=${b}[_i];`)
     ln(`      ${ob}[_i]=CRGB(${mix('r')},${mix('g')},${mix('b')}); } }`)
   },
-  Invert({ ln, ownBuf, seedFrom }) {
+  Invert({ ln, ownBuf, srcBuf, seedFrom }) {
     const ob = ownBuf()
+    // With no frame the preview is black; inverting a black buffer would light
+    // every LED full white.
+    if (!srcBuf('frame')) { ln(`  fill_solid(${ob}, NUM_LEDS, CRGB::Black); // Invert: no input`); return }
     ln(`  ${seedFrom('frame')} for(int _i=0;_i<NUM_LEDS;_i++){${ob}[_i].r=255-${ob}[_i].r;${ob}[_i].g=255-${ob}[_i].g;${ob}[_i].b=255-${ob}[_i].b;}`)
   },
   // Radial: the wedge fold (the old Kaleidoscope) — folds each pixel's polar

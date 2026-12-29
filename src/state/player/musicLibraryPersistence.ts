@@ -15,6 +15,9 @@ export interface PersistedMusicEntry {
   status: 'pending' | 'done' | 'error'
   edited?: boolean
   error?: string
+  /** Where this save's analysis and show are stored, when the save leaves
+   *  them out. Absent in older saves, whose record is under the entry id. */
+  analysisKey?: string
 }
 
 /** The Music Library entry id of the bundled demo track, in every project
@@ -25,18 +28,29 @@ export const DEMO_MUSIC_ENTRY_ID = `demo:${DEMO_TRACK_FILE}`
 
 const DB_NAME = 'design-studio-for-fastled.music.v1'
 const STORE_NAME = 'files'
-/** A song's analysis and generated show, by Music Library entry id. */
+/**
+ * Songs' analyses and generated shows. A record is never overwritten: an entry
+ * id is shared by duplicated projects, and the demo track's by every project,
+ * so writing under it handed one project's show to another. Each pair gets its
+ * own key, which the save names (`analysisKey`).
+ */
 const ANALYSIS_STORE = 'analysis'
+/** A record key, carrying its write time for the clean-up's grace period. */
+const newAnalysisKey = (id: string) => `${id}#${Date.now()}#${crypto.randomUUID()}`
 
 interface StoredAnalysis {
   analysis: SongAnalysis
   show: ShowFile | null
 }
 
+interface KeyedAnalysis extends StoredAnalysis {
+  key: string
+}
+
 /** The analysis and show each entry has confirmed stored, by identity: a
  *  save leaves out only what is already safe in IndexedDB. Also the copy a
  *  restore reads when IndexedDB is unavailable. */
-const storedAnalyses = new Map<string, StoredAnalysis>()
+const storedAnalyses = new Map<string, KeyedAnalysis>()
 /** Writes in flight, so an autosave every few seconds starts one per change. */
 const writingAnalyses = new Map<string, StoredAnalysis>()
 
@@ -67,8 +81,8 @@ export function registerMusicLibraryPersistence(
  * recovery snapshot. They are kept beside the audio in IndexedDB instead
  * (`ANALYSIS_STORE`), and an entry leaves them out once that copy is
  * confirmed stored; until then the save still carries them. A hand-edited show
- * stays in the save, as the user's own work. The shape is unchanged: an older
- * app reads the missing analysis as a song to analyse again.
+ * stays in the save, as the user's own work. An older app ignores
+ * `analysisKey` and reads the missing analysis as a song to analyse again.
  *
  * While a restore runs the live library is empty, so a save then keeps the
  * entries being restored: an empty list would lose the project's tracks.
@@ -77,6 +91,7 @@ export function captureMusicLibrary(): PersistedMusicEntry[] {
   if (restoringEntries) return structuredClone(restoringEntries)
   return captureHandler().map((entry) => {
     const copy = structuredClone(entry)
+    delete copy.analysisKey
     if (!entry.analysis) return copy
     const stored = storedAnalyses.get(entry.id)
     if (stored?.analysis !== entry.analysis) {
@@ -84,8 +99,10 @@ export function captureMusicLibrary(): PersistedMusicEntry[] {
       return copy
     }
     copy.analysis = null
+    if (stored.key !== entry.id) copy.analysisKey = stored.key
     if (!entry.edited && stored.show === entry.show) copy.show = null
-    if (stored.show !== entry.show) keepAnalysis(entry.id, entry.analysis, entry.show)
+    // An edited show stays in the save, so it needs no new record.
+    if (!entry.edited && stored.show !== entry.show) keepAnalysis(entry.id, entry.analysis, entry.show)
     return copy
   })
 }
@@ -201,8 +218,9 @@ function keepAnalysis(id: string, analysis: SongAnalysis, show: ShowFile | null)
   void (async () => {
     const db = await openDatabase()
     if (!db) return
+    const key = newAnalysisKey(id)
     const tx = db.transaction(ANALYSIS_STORE, 'readwrite')
-    tx.objectStore(ANALYSIS_STORE).put(record, id)
+    tx.objectStore(ANALYSIS_STORE).put(record, key)
     const stored = await new Promise<boolean>((resolve) => {
       tx.oncomplete = () => resolve(true)
       tx.onerror = () => resolve(false)
@@ -210,7 +228,7 @@ function keepAnalysis(id: string, analysis: SongAnalysis, show: ShowFile | null)
     })
     db.close()
     if (writingAnalyses.get(id) === record) writingAnalyses.delete(id)
-    if (stored) storedAnalyses.set(id, record)
+    if (stored) storedAnalyses.set(id, { ...record, key })
   })()
 }
 
@@ -230,6 +248,14 @@ function analysedElsewhere(entry: PersistedMusicEntry): boolean {
   return entry.status === 'done' && !entry.analysis
 }
 
+/** The record an entry's save names, or null when it cannot be trusted: any
+ *  project may have written the demo track's id-keyed record, so only an
+ *  edited show (which brings its own) takes the analysis from it. */
+function recordKeyOf(entry: PersistedMusicEntry): string | null {
+  if (typeof entry.analysisKey === 'string' && entry.analysisKey) return entry.analysisKey
+  return entry.id === DEMO_MUSIC_ENTRY_ID && !(entry.edited && entry.show) ? null : entry.id
+}
+
 async function withStoredAnalyses(entries: PersistedMusicEntry[]): Promise<PersistedMusicEntry[]> {
   const missing = entries.filter(analysedElsewhere)
   const found = new Map<string, StoredAnalysis>()
@@ -237,17 +263,22 @@ async function withStoredAnalyses(entries: PersistedMusicEntry[]): Promise<Persi
   if (db) {
     const store = db.transaction(ANALYSIS_STORE, 'readonly').objectStore(ANALYSIS_STORE)
     await Promise.all(missing.map(async (entry) => {
-      const record = await requestResult(store.get(entry.id) as IDBRequest<StoredAnalysis | undefined>)
+      const key = recordKeyOf(entry)
+      if (key === null) return
+      const record = await requestResult(store.get(key) as IDBRequest<StoredAnalysis | undefined>)
       if (record?.analysis) found.set(entry.id, record)
     }))
     db.close()
   }
   return entries.map((entry) => {
     if (!analysedElsewhere(entry)) return entry
-    const record = found.get(entry.id) ?? storedAnalyses.get(entry.id)
-    if (!record) return { ...entry, show: entry.edited ? entry.show : null, status: 'pending' }
-    if (found.has(entry.id)) storedAnalyses.set(entry.id, record)
-    return { ...entry, analysis: record.analysis, show: entry.show ?? record.show, status: 'done' }
+    const key = recordKeyOf(entry)
+    const held = storedAnalyses.get(entry.id)
+    const record = found.get(entry.id) ?? (held?.key === key ? held : undefined)
+    if (!record || key === null) return { ...entry, show: entry.edited ? entry.show : null, status: 'pending' }
+    const show = entry.show ?? record.show
+    if (found.has(entry.id)) storedAnalyses.set(entry.id, { analysis: record.analysis, show, key })
+    return { ...entry, analysis: record.analysis, show, status: 'done' }
   })
 }
 
@@ -266,13 +297,24 @@ export function pickUnusedMusicFiles(
   })
 }
 
+/** The analysis records no save names, apart from this tab's own and any
+ *  written within the grace period. */
+function pickUnusedAnalyses(keys: readonly IDBValidKey[], referenced: ReadonlySet<string>, now: number): string[] {
+  const held = new Set([...storedAnalyses.values()].map((record) => record.key))
+  return keys.filter((key): key is string => {
+    if (typeof key !== 'string' || referenced.has(key) || held.has(key)) return false
+    const at = /#(\d+)#[^#]*$/.exec(key)?.[1]
+    return !(at && now - Number(at) < UNUSED_MUSIC_GRACE_MS)
+  })
+}
+
 /**
- * Remove stored audio that no project uses any more. A track removed from a
- * Music Library is not deleted on the spot: a duplicated project, an undo or a
- * recovery snapshot can still name it. Run where nothing else can: `referenced`
- * must hold every id any project, snapshot or open library names. Tracks this
- * tab holds in memory, and any stored within the grace period, are kept.
- * Resolves to the number removed.
+ * Remove stored audio and analyses that no project uses any more. A track
+ * removed from a Music Library is not deleted on the spot: a duplicated
+ * project, an undo or a recovery snapshot can still name it. Run where nothing
+ * else can: `referenced` must hold every id and analysis key any project,
+ * snapshot or open library names. Tracks this tab holds in memory, and any
+ * stored within the grace period, are kept. Resolves to the tracks removed.
  */
 export async function removeUnusedMusicFiles(referenced: ReadonlySet<string>, now = Date.now()): Promise<number> {
   const db = await openDatabase()
@@ -287,14 +329,18 @@ export async function removeUnusedMusicFiles(referenced: ReadonlySet<string>, no
   const savedAt = new Map<IDBValidKey, unknown>()
   ;(savedKeys ?? []).forEach((key, index) => savedAt.set(key, savedTimes?.[index]))
   const unused = pickUnusedMusicFiles(fileKeys ?? [], savedAt, referenced, now)
-  if (unused.length > 0) {
+  for (const key of unused) storedAnalyses.delete(key)
+  const analysisKeys = await requestResult(
+    db.transaction(ANALYSIS_STORE, 'readonly').objectStore(ANALYSIS_STORE).getAllKeys(),
+  )
+  const unusedAnalyses = pickUnusedAnalyses(analysisKeys ?? [], referenced, now)
+  if (unused.length > 0 || unusedAnalyses.length > 0) {
     const write = db.transaction([STORE_NAME, SAVED_STORE, ANALYSIS_STORE], 'readwrite')
     for (const key of unused) {
       write.objectStore(STORE_NAME).delete(key)
       write.objectStore(SAVED_STORE).delete(key)
-      write.objectStore(ANALYSIS_STORE).delete(key)
-      storedAnalyses.delete(key)
     }
+    for (const key of unusedAnalyses) write.objectStore(ANALYSIS_STORE).delete(key)
     await transactionDone(write)
   }
   db.close()

@@ -740,6 +740,20 @@ describe('BuildDiagramWorkspace', () => {
     expect(diagram?.querySelector('[data-output-card="output:row"] [data-positioned-string]')).toBeNull()
   })
 
+  // A positioned string keeps the full-size card, so its pads sit where a
+  // matrix's do; the wire once used the short card's offset and landed on GND.
+  it('runs a positioned string data wire to its DIN pad, not GND', () => {
+    useGraphStore.setState({
+      nodes: [matrixNode(14, 50, 1, 'hung', { form: 'strip', stripLayout: 'positions', ledCount: 50 })] as never[],
+    })
+    selectDevKit()
+    const { container } = render(<BuildDiagramWorkspace />)
+    const diagram = container.querySelector('svg[data-build-export="current-view"]')!
+    const d = diagram.querySelector('[data-wire="output:hung-led-data"]')!.getAttribute('d')!
+    const din = diagram.querySelector('[data-terminal="output:hung-din"] circle')!
+    expect(d).toMatch(new RegExp(`^M[-\\d.]+ ${din.getAttribute('cy')}H`))
+  })
+
   it('shows two 5 A running limits and never sizes the wiring from them', () => {
     useGraphStore.setState({
       nodes: [

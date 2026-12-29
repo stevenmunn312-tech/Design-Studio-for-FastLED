@@ -229,3 +229,19 @@ describe('formulaLang — the sketch reads the formula as the preview does', () 
     expect(run('x + 1  \n', { x: 2 })).toBe(3)
   })
 })
+
+describe('FastLED shim argument counts', () => {
+  // The sketch's helpers have fixed signatures, so a wrong count does not compile.
+  it.each([
+    'scale8(x*255)/255', 'sin8(x*255, t)/255', 'beatsin8()/255', 'beatsin16(1, 2, 3, 4)',
+    'qadd8(1, 2, 3)', 'blend8(1, 2)',
+  ])('rejects %s', (formula) => {
+    expect(isNodeFormulaValid(formula)).toBe(false)
+    expect(nodeFormulaError(formula)).toMatch(/argument/)
+  })
+
+  it.each(['beatsin8(30)', 'beatsin8(30, 10)', 'beatsin8(30, 10, 200)', 'beatsin16(12, 0, 500)', 'nscale8(200, 128)'])(
+    'accepts %s', (formula) => {
+      expect(isNodeFormulaValid(formula)).toBe(true)
+    })
+})

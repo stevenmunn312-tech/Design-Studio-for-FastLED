@@ -54,6 +54,9 @@ function splitDeclarators(body: string): string[] {
 function declarator(fragment: string): Declarator | null {
   const text = fragment.trim()
   if (!text) return null
+  // `T* const name` is as fixed as `static const`: a table of buffer pointers
+  // (the Sequencer's) can be neither memset nor reassigned.
+  if (/\*\s*const\b/.test(text.split('=')[0])) return null
   const named = text.match(/([A-Za-z_][A-Za-z0-9_]*)\s*(\[[^\]]*\])?\s*(?:=\s*([\s\S]+))?$/)
   if (!named) return null
   const name = named[1]

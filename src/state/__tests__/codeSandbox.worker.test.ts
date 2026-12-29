@@ -550,3 +550,28 @@ describe('C maths names and conversions', () => {
     expect(pixelAt(res.pixels, 0, 0).r).toBe(9)
   })
 })
+
+describe('canvas resize', () => {
+  const at = (w: number, h: number, globalCode: string, code: string) => {
+    const { globalBody, body } = transpileSections(globalCode, code)
+    // The runtime's cache key is the source text only, whatever the size.
+    return handleRunRequest({ id: nextId++, cacheKey: globalCode + ' ' + code, globalBody, body, t: 0, W: w, H: h, a: 0, b: 0, inputs: [], seed: null })
+  }
+  const lit = (pixels: Uint8ClampedArray) => pixels.filter((v, i) => i % 3 === 0 && v === 255).length
+
+  it('re-runs the Global section so its arrays fit the new canvas', () => {
+    const globalCode = 'CRGB buf[NUM_LEDS];'
+    const code = 'for (int i = 0; i < NUM_LEDS; i++) { buf[i] = CRGB(255,0,0); leds[i] = buf[i]; }'
+    expect(lit(at(4, 4, globalCode, code).pixels)).toBe(16)
+    const big = at(8, 8, globalCode, code)
+    expect(big.error).toBeNull()
+    expect(lit(big.pixels)).toBe(64)
+  })
+
+  it('re-runs it when only the shape changes', () => {
+    const globalCode = 'int w = WIDTH;'
+    const code = 'leds[0] = CRGB(w, 0, 0);'
+    expect(at(2, 8, globalCode, code).pixels[0]).toBe(2)
+    expect(at(8, 2, globalCode, code).pixels[0]).toBe(8)
+  })
+})

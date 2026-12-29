@@ -1095,17 +1095,22 @@ ${needsStereoLevels ? `        {
   // same channel, so it takes the same scaling (showStateAt routes it likewise).
   const normSpeed = (source: string) => renderers?.rawSpeed ? source : `constrain(${source} * 0.5f, 0.0f, 1.0f)`
   const speedExpr = normSpeed('ev.params[0]')
+  // Without controls there is no applyPlayerBrightness to hold a show value
+  // under the Board brightness, so the write does it.
+  const underBoard = (value: string) => c.ledBrightness < 255
+    ? `scale8((uint8_t)${value}, ${c.ledBrightness})`
+    : `(uint8_t)${value}`
   const brightnessNow = (value: string) => hasControls
     ? `showBrightness = constrain(${value} / 255.0f, 0.0f, 1.0f); applyPlayerBrightness();`
     : isHub75
-      ? `dma_display->setBrightness8((uint8_t)${value});${hasStereoVu ? ` FastLED.setBrightness((uint8_t)${value});` : ''}`
-      : `FastLED.setBrightness((uint8_t)${value});`
+      ? `dma_display->setBrightness8(${underBoard(value)});${hasStereoVu ? ` FastLED.setBrightness(${underBoard(value)});` : ''}`
+      : `FastLED.setBrightness(${underBoard(value)});`
   const speedCase = !hasSpeed ? '' : rampPlayer
     ? `    case CMD_SET_SPEED: {\n      float to = ${speedExpr};\n      if (ev.paramCount > 1) rampSpeed.begin(ev.t, to, ev.params[1]);\n      else { rampSpeed.from = to; rampSpeed.to = to; rampSpeed.t = ev.t; rampSpeed.rampMs = 0; speed = to; }\n      break;\n    }\n`
     : `    case CMD_SET_SPEED:      speed = ${speedExpr}; break;\n`
   const brightnessCase = rampPlayer
     ? `    case CMD_SET_BRIGHTNESS: {\n      float to = ev.params[0];\n      if (ev.paramCount > 1) rampBrightness.begin(ev.t, to, ev.params[1]);\n      else { rampBrightness.from = to; rampBrightness.to = to; rampBrightness.t = ev.t; rampBrightness.rampMs = 0; ${brightnessNow('to')} }\n      break;\n    }`
-    : `    case CMD_SET_BRIGHTNESS:${hasControls ? ' showBrightness = constrain(ev.params[0] / 255.0f, 0.0f, 1.0f); applyPlayerBrightness();' : ` ${isHub75 ? `dma_display->setBrightness8((uint8_t)ev.params[0]);${hasStereoVu ? ' FastLED.setBrightness((uint8_t)ev.params[0]);' : ''}` : 'FastLED.setBrightness((uint8_t)ev.params[0]);'}`} break;`
+    : `    case CMD_SET_BRIGHTNESS: ${brightnessNow('ev.params[0]')} break;`
   const reactivityCase = !hasReactivity ? '' : rampPlayer
     ? `\n    case CMD_SET_ENERGY: {\n      float to = ev.params[0];\n      if (ev.paramCount > 1) rampReactivity.begin(ev.t, to, ev.params[1]);\n      else { rampReactivity.from = to; rampReactivity.to = to; rampReactivity.t = ev.t; rampReactivity.rampMs = 0; reactivity = to; }\n      break;\n    }`
     : '\n    case CMD_SET_ENERGY:     reactivity = ev.params[0]; break;'
@@ -1521,6 +1526,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     sckPin: display.sckPin,
     mosiPin: display.mosiPin,
     backlightPin: display.backlightPin,
+    ...(display.parallel ? { parallel: display.parallel } : {}),
     powerMonitor: display.powerMonitor,
     enabledExpr: display.enabledExpr,
     ...(display.ledStatus ? { ledStatus: display.ledStatus } : {}),

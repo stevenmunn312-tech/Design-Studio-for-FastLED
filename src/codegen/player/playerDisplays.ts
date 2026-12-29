@@ -31,8 +31,8 @@ import {
   type OledTransport,
 } from '../../state/displays/oledSurface'
 import {
-  oledControllerForProps, oledTransportForProps, requireTftController, tftTransportForProps, xptTouchPinsForProps,
-  type XptTouchPins,
+  oledControllerForProps, oledTransportForProps, requireTftController, tftTransportForProps, transportDisplayPinKeysForProps,
+  xptTouchPinsForProps, type XptTouchPins,
 } from '../../state/nodeLibrary'
 import { shownDesignId,
   asTransportDisplayLayout, transportLayoutForKind, type TransportDisplayLayout,
@@ -43,6 +43,7 @@ import {
   type SegmentDisplayMode,
 } from '../../state/displays/segmentDisplay'
 import { displayHasTouch, partById } from '../../build/parts/partCatalogue'
+import { NO_PIN } from '../../build/boards/boardGpio'
 import { emittedTouchBounds } from '../../state/displays/transportTouch'
 import { CONTROL_CHAIN_SINKS, controlChainDestinations, type ControlChainSink } from '../../state/player/controlChain'
 import { PLAYER_SONG_EXPRESSIONS } from './playerSongInfoCpp'
@@ -158,7 +159,10 @@ export interface PlayerTransportDisplay {
   resetPin: number
   sckPin: number
   mosiPin: number
+  /** NO_PIN where the module has no backlight line. */
   backlightPin: number
+  /** An 8-bit parallel module's own lines; absent means SPI. */
+  parallel?: { dataPins: readonly number[]; wrPin: number; rdPin: number }
   touch: null | (XptTouchPins & {
     xFrom: number
     xTo: number
@@ -516,7 +520,11 @@ export function playerDisplaysFromGraph(
         resetPin: intProp(props.resetPin, 17),
         sckPin: intProp(props.sckPin, 18),
         mosiPin: intProp(props.mosiPin, 23),
-        backlightPin: intProp(props.backlightPin, 4),
+        // A line the module does not have is not wired: the stored default
+        // would drive a GPIO the panel may be using for something else.
+        backlightPin: transportDisplayPinKeysForProps(props).includes('backlightPin')
+          ? intProp(props.backlightPin, 4)
+          : NO_PIN,
         touch: displayHasTouch(part?.partId ?? '')
           && (diagnostics
             || options.controlTouchIds?.has(node.id)
@@ -535,6 +543,11 @@ export function playerDisplaysFromGraph(
         // deliberately keyed on the transport rather than on a part id.
         ...(tftTransportForProps(props) === 'parallel'
           ? {
+            parallel: {
+              dataPins: Array.from({ length: 8 }, (_, bit) => intProp(props[`d${bit}Pin`], bit)),
+              wrPin: intProp(props.wrPin, 33),
+              rdPin: intProp(props.rdPin, 34),
+            },
             resistive: {
               xpPin: intProp(props[PARALLEL_TOUCH_ELECTRODES.xp], 7),
               xmPin: intProp(props[PARALLEL_TOUCH_ELECTRODES.xm], 9),

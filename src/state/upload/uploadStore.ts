@@ -14,8 +14,8 @@ import { useUiStore } from '../uiStore'
 import { PRIMARY_UPLOAD_TARGET_KEY } from '../uploadTargets'
 import { useStreamStore } from '../output/streamStore'
 import { useStreamReceiverRecord } from '../output/streamReceiverRecord'
-import { useGraphStore, rootGraphEdges, rootGraphNodes } from '../graphStore'
-import { primaryBoardId } from '../../build/boardPartition'
+import { boardPartitionOf, useGraphStore, rootGraphEdges, rootGraphNodes } from '../graphStore'
+import { boardNodesIn, primaryBoardId } from '../../build/boardPartition'
 import { boardLinkFingerprint } from './boardLinkFlash'
 import { selectedBoardFlashMb } from '../../build/boards/boardProfiles'
 import { controllerSettings } from '../../build/controllerSettings'
@@ -444,6 +444,43 @@ function activeUploadTargetKey(): string {
     : activeBoardId
 }
 
+/**
+ * The active board's own node id, the key of its cached sketch. Not the upload
+ * target's key: a cached sketch is wired to one Board node's pins, so it must
+ * not pass to whichever board becomes primary when that node is deleted.
+ */
+function activeSketchKey(): string {
+  const { activeBoardId } = useUiStore.getState()
+  const boards = boardNodesIn(rootGraphNodes(useGraphStore.getState()))
+  return (boards.find((board) => board.id === activeBoardId) ?? boards[0])?.id ?? activeBoardId
+}
+
+/** The sketch the project last uploaded to the active board, if any. */
+export function lastSketchFor(
+  state: Pick<UploadState, 'lastSketchByProject'>,
+  projectId: string | null | undefined,
+): CachedSketchUpload | undefined {
+  return projectId ? state.lastSketchByProject[projectId]?.[activeSketchKey()] : undefined
+}
+
+/**
+ * The flash size and serial route a build for the active board is given beside
+ * its FQBN, which cannot say either. Read from that board's partition, as the
+ * capacity check does: another Board node's facts would build for its module.
+ */
+function activeBoardBuildFacts(fqbn: string, port: SerialPort | undefined) {
+  const { nodes } = boardPartitionOf(useGraphStore.getState(), useUiStore.getState().activeBoardId)
+  return {
+    // `esp32:esp32:esp32s3` is generic and resolves to the 8MB N8 board id, so
+    // a 16MB part would otherwise build against half its flash.
+    flashMb: selectedBoardFlashMb(nodes),
+    // Only meaningful on a board that has both sockets; elsewhere the helper
+    // ignores it, but there is no reason to send a claim we cannot make.
+    usbCdcOnBoot: boardHasUsbCdc(fqbn)
+      && resolveUsbCdcOnBoot(controllerSettings(nodes).serialRoute, port),
+  }
+}
+
 function projectSelection(fallback: Persisted): Pick<UploadState, 'selectedFqbn' | 'selectedPort'> {
   const { currentProjectId, projects } = useProjectStore.getState()
   const current = projects.find((project) => project.id === currentProjectId)
@@ -506,7 +543,8 @@ export interface UploadState {
   /** User-added boards (custom board-manager URL), merged with the built-in
    *  catalogue by `allBoards()`/`boardByFqbn()`. */
   customBoards: Board[]
-  lastSketchByProject: Record<string, CachedSketchUpload>
+  /** By project, then by the Board node the sketch was uploaded to. */
+  lastSketchByProject: Record<string, Record<string, CachedSketchUpload>>
   // core-update check (arduino-cli engine only)
   checkingUpdates: boolean
   availableUpdates: CoreUpdate[]
@@ -1009,11 +1047,19 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     const projectUpload = opts?.cache !== false
     const boardKey = activeUploadTargetKey()
     const flashedLink = opts?.flashedLink ?? currentLinkFingerprint()
+    // Read with the board and port above, before any await can see another
+    // board made active.
+    const { flashMb, usbCdcOnBoot } = activeBoardBuildFacts(
+      selectedFqbn, get().ports.find((port) => port.address === selectedPort))
     if (currentProjectId && projectUpload) {
+      const sketchKey = activeSketchKey()
       set((s) => ({
         lastSketchByProject: {
           ...s.lastSketchByProject,
-          [currentProjectId]: { code, fqbnOpt, flashedLink },
+          [currentProjectId]: {
+            ...s.lastSketchByProject[currentProjectId],
+            [sketchKey]: { code, fqbnOpt, flashedLink },
+          },
         },
       }))
     }
@@ -1026,17 +1072,6 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     const run = beginRun()
     try {
       if (await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return false
-      // The module's own flash size, when the chosen board profile records one.
-      // The FQBN cannot say it: `esp32:esp32:esp32s3` is generic and resolves to
-      // the 8MB N8 board id, so a 16MB part built against half its flash.
-      const rootNodes = rootGraphNodes(useGraphStore.getState())
-      const flashMb = selectedBoardFlashMb(rootNodes)
-      // Only meaningful on a board that has both sockets; elsewhere the helper
-      // ignores it, but there is no reason to send a claim we cannot make.
-      const controller = controllerSettings(rootNodes)
-      const selectedSerialPort = get().ports.find((port) => port.address === selectedPort)
-      const usbCdcOnBoot = boardHasUsbCdc(selectedFqbn)
-        && resolveUsbCdcOnBoot(controller.serialRoute, selectedSerialPort)
       await uploadSketch(code, fqbn, selectedPort, (chunk) => {
         const log = (get().log + chunk).slice(-60000)
         const status = parseStatus(log)
@@ -1070,7 +1105,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
 
   runLastUpload: async () => {
     const currentProjectId = useProjectStore.getState().currentProjectId
-    const cached = currentProjectId ? get().lastSketchByProject[currentProjectId] : undefined
+    const cached = lastSketchFor(get(), currentProjectId)
     if (!cached) return
     await get().runUpload(cached.code, cached.fqbnOpt, { flashedLink: cached.flashedLink })
   },
@@ -1143,12 +1178,8 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     // Board node's hardware facts through explicitly so native-USB serial does
     // not silently fall back to UART0 and a known larger flash module does not
     // fall back to the generic board manifest.
-    const rootNodes = rootGraphNodes(useGraphStore.getState())
-    const flashMb = selectedBoardFlashMb(rootNodes)
-    const controller = controllerSettings(rootNodes)
-    const selectedSerialPort = get().ports.find((port) => port.address === selectedPort)
-    const usbCdcOnBoot = boardHasUsbCdc(selectedFqbn)
-      && resolveUsbCdcOnBoot(controller.serialRoute, selectedSerialPort)
+    const { flashMb, usbCdcOnBoot } = activeBoardBuildFacts(
+      selectedFqbn, get().ports.find((port) => port.address === selectedPort))
     set({
       busy: true,
       consoleOpen: true,
@@ -1274,15 +1305,10 @@ export const useUploadStore = create<UploadState>((set, get) => ({
   exportPlatformio: (code, fqbnOpt) => {
     const { selectedFqbn, selectedPort, ports } = get()
     const board = boardByFqbn(selectedFqbn)
-    // The facts a build of this board is given beside its FQBN: see runUpload.
-    const rootNodes = rootGraphNodes(useGraphStore.getState())
-    const selectedSerialPort = ports.find((port) => port.address === selectedPort)
     const project = platformioProject({
       code,
       fqbn: fqbnOpt ? `${selectedFqbn}:${fqbnOpt}` : selectedFqbn,
-      flashMb: selectedBoardFlashMb(rootNodes),
-      usbCdcOnBoot: boardHasUsbCdc(selectedFqbn)
-        && resolveUsbCdcOnBoot(controllerSettings(rootNodes).serialRoute, selectedSerialPort),
+      ...activeBoardBuildFacts(selectedFqbn, ports.find((port) => port.address === selectedPort)),
       projectName: useProjectStore.getState().projects
         .find((entry) => entry.id === useProjectStore.getState().currentProjectId)?.name,
       boardLabel: board?.label,
@@ -1311,14 +1337,9 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     const fqbn = fqbnOpt ? `${selectedFqbn}:${fqbnOpt}` : selectedFqbn
     const projectName = useProjectStore.getState().projects
       .find((project) => project.id === useProjectStore.getState().currentProjectId)?.name
-    // The same compile an upload runs, so it wants the same two facts the
-    // FQBN cannot carry — see runUpload.
-    const rootNodes = rootGraphNodes(useGraphStore.getState())
-    const flashMb = selectedBoardFlashMb(rootNodes)
-    const controller = controllerSettings(rootNodes)
-    const selectedSerialPort = get().ports.find((port) => port.address === get().selectedPort)
-    const usbCdcOnBoot = boardHasUsbCdc(selectedFqbn)
-      && resolveUsbCdcOnBoot(controller.serialRoute, selectedSerialPort)
+    // The same compile an upload runs, so it wants the same two facts.
+    const { flashMb, usbCdcOnBoot } = activeBoardBuildFacts(
+      selectedFqbn, get().ports.find((port) => port.address === get().selectedPort))
     set({
       busy: true, consoleOpen: true,
       log: `Compiling a firmware image for ${fqbn}…\n`,

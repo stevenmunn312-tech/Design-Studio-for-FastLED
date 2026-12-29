@@ -194,6 +194,34 @@ describe('MatrixOutputSetupWizard', () => {
     expect(runUpload).toHaveBeenCalledWith('// wiring diagnostic', undefined, { cache: false })
   })
 
+  // The Upload tab holds its test flashes behind the deploy gate, and runUpload
+  // applies none of its own.
+  it('holds the test flashes behind the Upload tab’s deploy blockers', () => {
+    const matrix = useGraphStore.getState().nodes[0]
+    useGraphStore.setState({
+      nodes: [
+        { ...matrix, data: { ...matrix.data, properties: { ...matrix.data.properties, form: 'hub75', chipset: 'HUB75', width: 64, height: 32 } } },
+        {
+          id: 'button', type: 'studioNode', position: { x: 0, y: 0 },
+          data: { label: 'Button', nodeType: 'TouchButtonInput', category: 'input', properties: { pin: 5 }, inputs: [], outputs: [] },
+        },
+        {
+          id: 'button-2', type: 'studioNode', position: { x: 0, y: 0 },
+          data: { label: 'Button 2', nodeType: 'TouchButtonInput', category: 'input', properties: { pin: 5 }, inputs: [], outputs: [] },
+        },
+      ] as never[],
+    })
+
+    const { getByRole } = render(<MatrixOutputSetupWizard />)
+    fireEvent.click(getByRole('button', { name: 'Step 4: Upload' }))
+
+    for (const name of ['Flash wiring test', 'Flash HUB75 topology']) {
+      const flash = getByRole('button', { name }) as HTMLButtonElement
+      expect(flash.disabled).toBe(true)
+      expect(flash.title).toMatch(/5/)
+    }
+  })
+
   it('opens the deploy popup and closes the wizard from the final step', () => {
     const openDeployPopup = vi.fn()
     const closeSetupWizard = vi.fn()

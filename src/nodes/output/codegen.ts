@@ -36,9 +36,8 @@ import { halfDim } from '../../state/output/renderScale'
 import { SHAPE_COUNT_MACRO, shapeCopyCpp, shapeTableName } from '../../codegen/output/shapeMapCpp'
 import { playerControlsServiceCpp, designControlBundleEmit, ledOutputLatchCpp } from '../../codegen/player/playerControlsCpp'
 import { normalizeButtonEdgeSettings } from '../../state/player/transportBridge'
-import { displayControlEdges } from '../../state/player/wireFirstControls'
+import { displayControlInitialValues } from '../../state/player/wireFirstControls'
 import { displayRuntimeId } from '../../state/displays/mountedDisplays'
-import { propertyInputsFor } from '../../state/propertyInputs'
 import {
   type InfoDisplayEmit,
   columnOffsetFor,
@@ -275,7 +274,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     setupLines.push(...coolingFanSetupCpp(emit))
     for (const line of coolingFanLoopCpp(emit)) ln(line)
   },
-  DFPlayerOutput({ node, id, p, ln, f, v, boolExpr, setupLines, globalLines }) {
+  DFPlayerOutput({ node, id, p, ln, f, v, boolExpr, incoming, setupLines, globalLines }) {
     const spec = uartPlayerSpec(p.partId)
     if (!spec) return
     if (!globalLines.includes(DFPLAYER_HELPER_CPP[0])) globalLines.push(...DFPLAYER_HELPER_CPP)
@@ -284,7 +283,8 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       rxPin: sanitizePin(p.uartRxPin, DFPLAYER_RX_PIN_FALLBACK),
       txPin: sanitizePin(p.uartTxPin, DFPLAYER_TX_PIN_FALLBACK),
       busyPin: sanitizePin(p.busyPin, DFPLAYER_BUSY_PIN_FALLBACK),
-      playExpr: boolExpr(node.id, 'play'),
+      // Play is also a property, which speaks while nothing is wired to the port.
+      playExpr: incoming.has(`${node.id}:play`) ? boolExpr(node.id, 'play') : String(p.play === true),
       nextExpr: boolExpr(node.id, 'next'),
       previousExpr: boolExpr(node.id, 'previous'),
       trackExpr: finiteOrCpp(f('track', 'track', 1)),
@@ -581,30 +581,6 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
         })
       }
 
-      /*
-       * What each control reads before anyone touches it.
-       *
-       * A widget's value is runtime state the document does not store, so
-       * a build started every control at zero: a slider wired to an LED
-       * output's brightness reported 0 and the strip stayed dark, on a
-       * panel that may not even be fitted yet. The app seeds a new control
-       * from the property it drives for exactly this reason
-       * (`connectTouchControl`), and this is that same value reaching
-       * firmware — read through the one panel-to-Touch-to-edge walk rather
-       * than a second opinion about which wire a widget is on.
-       */
-      const initialValues: Record<string, number | boolean> = {}
-      for (const [widgetId, controlEdge] of displayControlEdges(documentId, nodes, edges, node.id)) {
-        const target = nodeMap.get(controlEdge.target)
-        const key = controlEdge.targetHandle ?? ''
-        if (!target || !key) continue
-        const driven = propertyInputsFor(target.data.nodeType)
-          .find((port) => port.id === key)?.propertyKey ?? key
-        const current = (target.data.properties as Record<string, unknown>)[driven]
-        if (typeof current === 'number' && Number.isFinite(current)) initialValues[widgetId] = current
-        else if (typeof current === 'boolean') initialValues[widgetId] = current
-      }
-
       const custom: CustomDisplayLvglEmit = {
         id: instanceId,
         ...(assetStem === instanceId ? {} : { assetId: assetStem }),
@@ -613,7 +589,8 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
         // Keyed by the design, because the artwork belongs to the screen
         // rather than to the glass it happens to be drawn on.
         assets: opts.customDisplayAssets?.[documentId],
-        initialValues,
+        // Each control starts at the property it drives.
+        initialValues: displayControlInitialValues(documentId, nodes, edges, node.id),
         // The panel's Screen input, when the design has screens to choose
         // and something chooses between them.
         ...(() => {

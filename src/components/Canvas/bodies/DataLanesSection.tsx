@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { rootGraphNodes, useGraphStore } from '../../../state/graphStore'
+import { boardPartitionOf, rootGraphNodes, useGraphStore } from '../../../state/graphStore'
 import { useUploadStore } from '../../../state/upload/uploadStore'
+import { boardIdOf, primaryBoardId } from '../../../build/boardPartition'
 import { selectedPhysicalBoardProfile } from '../../../build/boards/boardProfiles'
 import { splitAcrossPinsForGraph } from '../../../build/pins/splitAcrossPins'
 import {
@@ -43,7 +44,13 @@ export default function DataLanesSection({ nodeId, nodeLabel, properties }: Prop
       updateNodeProperties(nodeId, { dataLanes: 1, lanePins: [] })
       return
     }
-    const nodes = rootGraphNodes(useGraphStore.getState())
+    // Pins are per physical board: the profile and the pins already taken are
+    // those of the board this output is on.
+    const graph = useGraphStore.getState()
+    const root = rootGraphNodes(graph)
+    const owner = root.find((node) => node.id === nodeId)
+    if (!owner) return
+    const { nodes } = boardPartitionOf(graph, boardIdOf(owner, primaryBoardId(root)))
     const split = splitAcrossPinsForGraph(selectedPhysicalBoardProfile(nodes), selectedFqbn, nodes, nodeId, { lanes: next })
     if (!split.ok) {
       setReason(split.reason)

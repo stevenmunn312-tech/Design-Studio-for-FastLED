@@ -110,6 +110,9 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 // way FastLED's global leds[] persists across loop() calls). ────────────────
 let leds: RGB[] = []
 let compiledKey: string | null = null
+// The canvas the Global section last ran for.
+let compiledW = 0
+let compiledH = 0
 let compiledFn: CodeFn | null = null
 let compileError: string | null = null
 /** EVERY_N_* timers: last-fire time in evaluator milliseconds, keyed by the
@@ -605,9 +608,12 @@ export function handleRunRequest(req: RunRequest): RunResponse {
   }
 
   // Compile after leds[] is sized: the Global section runs here, and a
-  // global initialiser may touch leds[] or NUM_LEDS.
-  if (compiledKey !== cacheKey) {
+  // global initialiser may touch leds[] or NUM_LEDS. A new size runs it again,
+  // as a sketch built for that canvas would: its arrays are sized from it.
+  if (compiledKey !== cacheKey || compiledW !== W || compiledH !== H) {
     compiledKey = cacheKey
+    compiledW = W
+    compiledH = H
     timers = new Map()
     timerPeriods = new Map()
     try {

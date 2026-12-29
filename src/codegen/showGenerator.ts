@@ -96,7 +96,7 @@ import {
   tftDisplayGlobalCpp, tftDisplaySetupCpp, tftDisplayLoopCpp, type TftDisplayEmit,
 } from './displays/tftDisplayCpp'
 import {
-  TFT_TOUCH_CPP_HELPERS, tftTouchGlobalCpp, tftTouchServiceCpp, tftTouchSetupCpp, type TftTouchEmit,
+  RESISTIVE_TOUCH_CPP_HELPERS, TFT_TOUCH_CPP_HELPERS, tftTouchGlobalCpp, tftTouchServiceCpp, tftTouchSetupCpp, type TftTouchEmit,
 } from './displays/tftTouchCpp'
 import { PATTERN_SELECTION_CPP, PATTERN_SELECTION_CPP_FORWARD, patternChoiceCpp } from './player/patternSelectionCpp'
 import { homeAssistantShowLink } from '../state/peripherals/homeAssistant'
@@ -1016,6 +1016,7 @@ function showDisplaysCpp(
     sckPin: display.sckPin,
     mosiPin: display.mosiPin,
     backlightPin: display.backlightPin,
+    ...(display.parallel ? { parallel: display.parallel } : {}),
     powerMonitor: display.powerMonitor,
     enabledExpr: display.enabledExpr,
     ...(display.ledStatus ? { ledStatus: display.ledStatus } : {}),
@@ -1059,6 +1060,7 @@ function showDisplaysCpp(
       enabledExpr: `_tftOn_${safeId(display.id)}`,
       telemetry,
       touch: display.touch!,
+      ...(display.resistive ? { resistive: display.resistive } : {}),
     }))
   const touchBundleIds = new Set([...controls.touchIds].map(safeId))
   const hasSpiTft = tftEmits.some((display) => !display.parallel)
@@ -1088,6 +1090,8 @@ function showDisplaysCpp(
       hasSegment ? segmentEmits.map(segmentDisplayGlobalCpp).join('\n') : '',
       hasTft ? tftDisplayHelpersCpp(tftDisplayHelperProfile(tftEmits)) : '',
       touchEmits.length > 0 ? TFT_TOUCH_CPP_HELPERS : '',
+      // `_resPoint` uses `_touchMap` from the block above.
+      touchEmits.some((touch) => touch.resistive) ? RESISTIVE_TOUCH_CPP_HELPERS : '',
       touchEmits.length > 0 ? touchEmits.map(tftTouchGlobalCpp).join('\n') : '',
       hasTft ? tftEmits.map(tftDisplayGlobalCpp).join('\n') : '',
     ].filter(Boolean),
@@ -1741,15 +1745,18 @@ export function generateShowSketch(
     L.push('  bool beatEdge = beatNow && !lastBeat;')
     L.push('  lastBeat = beatNow;')
   }
-  if (holdTiming && (pacing || controls.timingInputs.transitionSec)) {
+  const holdLimits = holdTiming && (pacing || controls.timingInputs.transitionSec)
+  if (holdLimits) {
     L.push(`  const float minHold = max(${SLIDESHOW_MIN_HOLD_SEC.toFixed(1)}f, constrain(${timingExpr('minTime', info.minTime)}, 0.0f, 86400.0f));`)
     L.push(`  const float maxHold = max(minHold, constrain(${timingExpr('maxTime', info.maxTime)}, 0.0f, 86400.0f));`)
-    // Only a transition reads it: a burst holds a fixed two seconds after one.
-    if (transitions) {
-      L.push(`  const uint32_t transitionMs = (uint32_t)(constrain(${timingExpr('transitionSec', info.transitionSec)}, 0.0f, 86400.0f) * 1000.0f);`)
-    }
-    if (pacing) L.push(...pacing.declarations.split('\n').map((line) => line.replace(/^ {2}/, '')))
   }
+  // Only a transition reads it: the pacing helper, and a wired Transition,
+  // which is live even where nothing else times a hold (two one-pattern sets).
+  // A sequence reads each step's own length instead.
+  if (transitions && !sequenceActive && (pacing || controls.timingInputs.transitionSec)) {
+    L.push(`  const uint32_t transitionMs = (uint32_t)(constrain(${timingExpr('transitionSec', info.transitionSec)}, 0.0f, 86400.0f) * 1000.0f);`)
+  }
+  if (holdLimits && pacing) L.push(...pacing.declarations.split('\n').map((line) => line.replace(/^ {2}/, '')))
   if (sets) {
     L.push(`  const uint8_t setWanted = ${controls.patternSetSelect ?? 'false'} ? 1 : 0;`)
     L.push('  static bool setSeeded = false;   // the board opens on whichever set the switch already names')

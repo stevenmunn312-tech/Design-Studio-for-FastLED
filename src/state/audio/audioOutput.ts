@@ -10,6 +10,7 @@
 // conflation the Amplifier split already corrected once for the I2S pins.
 
 import type { StudioNode } from '../graphStore'
+import { targetFamilyFromFqbn } from '../../build/buildProfile'
 import { resolvePartIdentity } from '../../build/parts/partOptions'
 import { dfPlayerAudioOutput } from '../peripherals/dfPlayer'
 
@@ -17,8 +18,12 @@ export type AudioOutputMode = 'i2s' | 'internalDac'
 
 /** An original (classic) ESP32 target, as opposed to the S2/S3/C3/C6/H2. */
 export function isClassicEsp32Fqbn(fqbn: string): boolean {
-  return fqbn.startsWith('esp32:esp32:')
-    && !/esp32(s3|s2|c3|c6|h2)/i.test(fqbn.replace('esp32:esp32:', ''))
+  if (!fqbn.startsWith('esp32:esp32:')) return false
+  // Board ids do not all spell their chip the same way (`nano_nora`,
+  // `lolin_s2_mini`), so ask the shared family lookup about the id alone,
+  // without any board options. It has no P4 family, so that is ruled out here.
+  const board = fqbn.split(':').slice(0, 3).join(':')
+  return targetFamilyFromFqbn(board) === 'esp32' && !/esp32p4/i.test(board)
 }
 
 /** Targets supported by Studio's internal-DAC audio playback implementation.

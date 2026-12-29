@@ -16,7 +16,7 @@ import {
 import { customDisplayAssetsCpp } from './customDisplayAssetsCpp'
 import { displayTextCppHelperBlocks } from './displayTextCpp'
 import { displayWidgetFormatsNumber } from '../../state/displays/displayRegistry'
-import { TFT_TOUCH_CPP_HELPERS } from './tftTouchCpp'
+import { RESISTIVE_TOUCH_CPP_HELPERS, TFT_TOUCH_CPP_HELPERS } from './tftTouchCpp'
 
 export type CustomDisplayAssets = Record<string, readonly BakedCustomDisplayAsset[]>
 
@@ -45,6 +45,10 @@ export function customDisplayShowCpp(
     if (displays.some((display) => customDisplayNeedsNavigation(display.emit.document))) helpers.push(CUSTOM_DISPLAY_LVGL_NAVIGATION_CPP)
     if (displays.some((display) => customDisplayNeedsKeyboard(display.emit.document))) helpers.push(CUSTOM_DISPLAY_LVGL_TEXT_ENTRY_CPP)
     if (displays.some((display) => display.panel.touch)) helpers.push(TFT_TOUCH_CPP_HELPERS)
+    // A bare sheet's `_resPoint` uses `_touchMap` from the block above.
+    if (displays.some((display) => display.panel.touch && display.panel.resistive)) {
+      helpers.push(RESISTIVE_TOUCH_CPP_HELPERS)
+    }
     setup.push(...customDisplayLvglInitCpp(), customDisplayLvglTimingSetupCpp())
   }
   for (const display of displays) {

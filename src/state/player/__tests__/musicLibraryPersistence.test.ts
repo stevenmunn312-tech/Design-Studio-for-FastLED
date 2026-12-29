@@ -223,6 +223,72 @@ describe('song analysis kept beside the audio', () => {
     expect(restored[0][0]).toMatchObject({ analysis, show, status: 'done' })
   })
 
+  // The demo track has one id in every project, and a duplicated project
+  // shares the ids of all its songs.
+  it('gives each project back its own show when two hold the same song id', async () => {
+    const persistence = await import('../musicLibraryPersistence')
+    const other = { durationMs: 1000, events: [], patternSet: ['other'] } as unknown as typeof show
+    let live = [analysed()]
+    const restored: PersistedMusicEntry[][] = []
+    persistence.registerMusicLibraryPersistence(() => live, (entries) => { restored.push(entries) })
+    persistence.captureMusicLibrary()
+    await persistence.settleAnalysisWrites()
+    const savedA = persistence.captureMusicLibrary()
+
+    live = [{ ...analysed(), analysis: { ...analysis! }, show: other }]
+    persistence.captureMusicLibrary()
+    await persistence.settleAnalysisWrites()
+    const savedB = persistence.captureMusicLibrary()
+
+    persistence.restoreMusicLibrary(savedA)
+    await persistence.waitForMusicLibraryRestore()
+    persistence.restoreMusicLibrary(savedB)
+    await persistence.waitForMusicLibraryRestore()
+    expect(restored.map(([item]) => item.show)).toEqual([show, other])
+  })
+
+  // A save from before records were kept apart names only the song id, and
+  // every project wrote the demo track's record under that one id.
+  it('makes the demo show again rather than take a record any project may have written', async () => {
+    const persistence = await import('../musicLibraryPersistence')
+    const demo = (edited: boolean): PersistedMusicEntry => ({ ...analysed(edited), id: persistence.DEMO_MUSIC_ENTRY_ID })
+    const db = indexedDB as unknown as ReturnType<typeof fakeIndexedDb>
+    persistence.registerMusicLibraryPersistence(() => [demo(false)], () => undefined)
+    persistence.captureMusicLibrary()
+    await persistence.settleAnalysisWrites()
+    db.stores.get('analysis')!.set(persistence.DEMO_MUSIC_ENTRY_ID, { analysis, show })
+
+    const restored: PersistedMusicEntry[][] = []
+    persistence.registerMusicLibraryPersistence(() => [], (entries) => { restored.push(entries) })
+    persistence.restoreMusicLibrary([{ ...demo(false), analysis: null, show: null }])
+    await persistence.waitForMusicLibraryRestore()
+    expect(restored[0][0]).toMatchObject({ analysis: null, show: null, status: 'pending' })
+
+    const mine = { ...show!, durationMs: 2000 }
+    persistence.restoreMusicLibrary([{ ...demo(true), analysis: null, show: mine }])
+    await persistence.waitForMusicLibraryRestore()
+    expect(restored[1][0]).toMatchObject({ analysis, show: mine, status: 'done' })
+  })
+
+  it('removes a stored analysis once no save names it', async () => {
+    const persistence = await import('../musicLibraryPersistence')
+    const db = indexedDB as unknown as ReturnType<typeof fakeIndexedDb>
+    let live = [analysed()]
+    persistence.registerMusicLibraryPersistence(() => live, () => undefined)
+    persistence.captureMusicLibrary()
+    await persistence.settleAnalysisWrites()
+    const first = persistence.captureMusicLibrary()[0].analysisKey!
+    live = [{ ...analysed(), show: { ...show! } }]
+    persistence.captureMusicLibrary()
+    await persistence.settleAnalysisWrites()
+    const second = persistence.captureMusicLibrary()[0].analysisKey!
+    expect(second).not.toBe(first)
+
+    const later = Date.now() + 2 * persistence.UNUSED_MUSIC_GRACE_MS
+    await persistence.removeUnusedMusicFiles(new Set(['song', second]), later)
+    expect([...db.stores.get('analysis')!.keys()]).toEqual([second])
+  })
+
   it('analyses the song again when its stored analysis is gone', async () => {
     const persistence = await import('../musicLibraryPersistence')
     const restored: PersistedMusicEntry[][] = []

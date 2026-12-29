@@ -15,7 +15,7 @@
 // and unknown identifiers (`fetch`, `globalThis`, …) are structural parse
 // errors, not merely "happens not to resolve at runtime."
 
-import { SHIM_NAMES } from './fastledShims'
+import { SHIM_ARITY, SHIM_NAMES } from './fastledShims'
 
 export type FormulaFn = (...args: unknown[]) => number
 
@@ -259,6 +259,11 @@ class Parser {
         this.expectPunct(')')
         const shimIndex = this.callableVariables.indexOf(name)
         if (shimIndex !== -1) {
+          const arity = SHIM_ARITY[name as keyof typeof SHIM_ARITY]
+          if (arity && (args.length < arity[0] || args.length > arity[1])) {
+            const expected = arity[0] === arity[1] ? `${arity[0]}` : `${arity[0]}-${arity[1]}`
+            throw new FormulaParseError(`'${name}' expects ${expected} argument(s) at ${t.pos}`)
+          }
           return { type: 'call', kind: 'shim', index: this.variables.length + shimIndex, name, args }
         }
         const mathFn = MATH_FUNCTIONS[name]

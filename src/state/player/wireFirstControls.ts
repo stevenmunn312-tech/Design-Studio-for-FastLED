@@ -1,5 +1,5 @@
 import { isPropertyEnabled, nodeDisplayLabel, propertyLabel, propertyMeta } from '../nodeLibrary'
-import { controllableInputsFor, wiredPropertyIsInert, type ExposableInput } from '../propertyInputs'
+import { controllableInputsFor, propertyInputsFor, wiredPropertyIsInert, type ExposableInput } from '../propertyInputs'
 import type {
   DisplayDocument,
   DisplayWidget,
@@ -408,6 +408,36 @@ export function displayControlEdges(
   }
   for (const widgetId of ambiguous) found.delete(widgetId)
   return found
+}
+
+/**
+ * What each wired control reads before anyone touches it: the value of the
+ * property it drives, keyed by widget id.
+ *
+ * A widget's value is runtime state the document does not store, so a build
+ * started every control at zero: a slider wired to an LED output's brightness
+ * reported 0 and the strip stayed dark. The app seeds a new control from the
+ * property it drives (`connectTouchControl`); this is that value reaching
+ * firmware, for every generator.
+ */
+export function displayControlInitialValues(
+  displayId: string,
+  nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[],
+  panelId: string,
+): Record<string, number | boolean> {
+  const values: Record<string, number | boolean> = {}
+  for (const [widgetId, controlEdge] of displayControlEdges(displayId, nodes, edges, panelId)) {
+    const target = nodes.find((node) => node.id === controlEdge.target)
+    const key = controlEdge.targetHandle ?? ''
+    if (!target || !key) continue
+    const driven = propertyInputsFor(target.data.nodeType)
+      .find((port) => port.id === key)?.propertyKey ?? key
+    const current = (target.data.properties as Record<string, unknown>)[driven]
+    if (typeof current === 'number' && Number.isFinite(current)) values[widgetId] = current
+    else if (typeof current === 'boolean') values[widgetId] = current
+  }
+  return values
 }
 
 /** One wire on one of a widget's ports, as the designer's inspector lists it. */

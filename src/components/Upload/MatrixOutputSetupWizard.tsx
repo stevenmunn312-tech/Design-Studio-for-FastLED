@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { useBoardPartition, useGraphStore, useRootEdges } from '../../state/graphStore'
+import { useBoardPartition, useGraphStore, useRootEdges, useRootNodes } from '../../state/graphStore'
+import { useGroupRegistry } from '../../hooks/useGroupRegistry'
+import { findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidation'
+import { useNetworkCredentialsStore } from '../../state/peripherals/networkCredentials'
+import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
 import { boardByFqbn, engineReady } from '../../state/upload/uploadStore'
 import { useUploadFields } from '../../state/upload/useUploadFields'
 import { SPI_CHIPSETS } from '../../state/nodeLibrary'
@@ -103,6 +107,19 @@ export default function MatrixOutputSetupWizard() {
   const hub75TopologyErrors = useMemo(
     () => findHub75TopologyDiagnosticErrors(nodes, nodeId ?? undefined),
     [nodes, nodeId],
+  )
+  // The wiring tests are flashes like any other, held by the gate the Upload
+  // tab holds its own behind: runUpload applies none.
+  const rootNodes = useRootNodes()
+  const displayDocuments = useGraphStore((state) => state.displayDocuments)
+  const groups = useGroupRegistry()
+  // The network and part checks read these from outside the graph.
+  const networkCredentials = useNetworkCredentialsStore((state) => state.byNodeId)
+  const catalogueVersion = usePartCatalogueVersion()
+  const graphBlockers = useMemo(
+    () => findDeployBlockingErrorsForBoard(rootNodes, edges, activeBoardId, selectedFqbn, displayDocuments, groups),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
+    [rootNodes, edges, activeBoardId, selectedFqbn, displayDocuments, groups, networkCredentials, catalogueVersion],
   )
   const hasFrameInput = !!nodeId && edges.some((e) => e.target === nodeId && e.targetHandle === 'frame')
 
@@ -383,9 +400,9 @@ export default function MatrixOutputSetupWizard() {
 
             <button
               className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
-              disabled={!uploadReady || busy || layoutErrors.length > 0}
+              disabled={!uploadReady || busy || graphBlockers.length > 0 || layoutErrors.length > 0}
               onClick={handleFlashWiringTest}
-              title={!uploadReady ? 'Finish board and port setup first' : layoutErrors.join('\n') || 'Flash a wiring test to confirm the LED output before uploading a creative sketch'}
+              title={!uploadReady ? 'Finish board and port setup first' : [...graphBlockers, ...layoutErrors].join('\n') || 'Flash a wiring test to confirm the LED output before uploading a creative sketch'}
             >
               <Icon name="flask" /> Flash wiring test
             </button>
@@ -393,9 +410,9 @@ export default function MatrixOutputSetupWizard() {
             {form === 'hub75' && (
               <button
                 className={`${styles.wizardButtonBase} ${styles.exportBtn} ${styles.topologyBtn}`}
-                disabled={!uploadReady || busy || hub75TopologyErrors.length > 0}
+                disabled={!uploadReady || busy || graphBlockers.length > 0 || hub75TopologyErrors.length > 0}
                 onClick={handleFlashHub75Topology}
-                title={hub75TopologyErrors.join('\n') || 'Hold per-panel coordinates, orientation corners, rotation labels, and chain arrows for this folded HUB75 grid'}
+                title={[...graphBlockers, ...hub75TopologyErrors].join('\n') || 'Hold per-panel coordinates, orientation corners, rotation labels, and chain arrows for this folded HUB75 grid'}
               >
                 <Icon name="compass" /> Flash HUB75 topology
               </button>

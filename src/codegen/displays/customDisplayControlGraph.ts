@@ -8,6 +8,7 @@ import { controlReferenceCpp, type ControlReference, type createControlGraph } f
 import { packedColorCpp } from '../colorControlCpp'
 import { customDisplayId } from './customDisplayId'
 import { shownDesignId } from '../../state/displays/transportDisplay'
+import { displayControlInitialValues } from '../../state/player/wireFirstControls'
 import { customDisplayPanelFromProps } from './customDisplayPanelCpp'
 import { customDisplayLvglOutputExpression, type CustomDisplayLvglEmit, type CustomDisplayLvglBinding } from './customDisplayLvglCpp'
 import { resolveBoundWidgets, type DisplaySourceExpressions } from './displaySourceExpressions'
@@ -117,6 +118,7 @@ export function customDisplayControlPlan(
       ...(assetId === id ? {} : { assetId }),
       document,
       bindings,
+      initialValues: displayControlInitialValues(documentId, nodes, edges, panelNode.id),
     }
     const ports = document.widgets.flatMap(displayWidgetPorts)
     // Enabled lives on the panel now, not the document — the document has no

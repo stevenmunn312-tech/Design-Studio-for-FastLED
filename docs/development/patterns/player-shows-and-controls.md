@@ -232,7 +232,12 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   them out of a save only once that write is confirmed; a hand-edited show stays
   in the save. `restoreMusicLibrary` reads them back for a `done` entry with no
   analysis, and one it cannot find goes back to `pending`, analysed again from
-  its audio. The save shape is unchanged, so an older app re-analyses too.
+  its audio. A record is never overwritten: entry ids are shared by duplicated
+  projects, and the demo track's by every project, so each stored pair gets its
+  own key, which the save names as `analysisKey`. A save without one reads the
+  record under the entry id, except an unedited demo track, which is analysed
+  again. The boot clean-up removes records no save names; an older app ignores
+  the key and re-analyses.
 
 ## Controls and LED output runtime
 

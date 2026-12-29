@@ -579,8 +579,20 @@ _FBUILD_FLASH_RE = re.compile(r"Flash:\s*[\d.]+\s*\w*\s*/\s*[\d.]+\s*\w*\s*\((\d
 _FBUILD_RAM_RE = re.compile(r"RAM:\s*[\d.]+\s*\w*\s*/\s*[\d.]+\s*\w*\s*\((\d+(?:\.\d+)?)%\)", re.I)
 
 
+def _whole_percent(percent: float, used: int = 0, limit: int = 0, under: Callable[[float], int] = round) -> int:
+    """A capacity percentage as a whole number that `_over_capacity` can trust.
+
+    Anything over the limit reads at least 101: truncating or rounding 100.5 to
+    100 let an oversize image be flashed. fbuild prints one decimal, so a few
+    bytes over can read "100.0%"; the two sizes settle that case."""
+    if percent > 100 or used > limit > 0:
+        return max(101, under(percent))
+    return under(percent)
+
+
 def _fbuild_size_report(lines):
     text = "".join(lines)
+    measured = _fbuild_size_bytes_report(lines)
     flash = _FBUILD_FLASH_RE.search(text)
     ram = _FBUILD_RAM_RE.search(text)
     # An over-100% figure is reported, not discarded. fbuild's ESP32 RAM line
@@ -592,10 +604,14 @@ def _fbuild_size_report(lines):
     # 135.4% of flash and 2059.8% of RAM, and discarding the RAM figure took
     # away the loudest evidence that the firmware cannot run. `_over_capacity`
     # below is what acts on it.
-    return {
-        "flash": int(float(flash.group(1))) if flash else None,
-        "ram": int(float(ram.group(1))) if ram else None,
-    }
+
+    def figure(match, kind: str) -> int | None:
+        if not match:
+            return None
+        sizes = measured[kind] or {}
+        return _whole_percent(float(match.group(1)), sizes.get("usedBytes", 0), sizes.get("limitBytes", 0), int)
+
+    return {"flash": figure(flash, "flash"), "ram": figure(ram, "ram")}
 
 
 # ── Compile-only capacity check ───────────────────────────────────────────────
@@ -668,11 +684,12 @@ def _fbuild_size_bytes_report(lines):
     result: dict = {"flash": None, "ram": None}
     for m in _FBUILD_BYTES_RE.finditer(text):
         kind = m.group(1).lower()
-        pct = float(m.group(6))
+        used = _size_unit_to_bytes(float(m.group(2)), m.group(3))
+        limit = _size_unit_to_bytes(float(m.group(4)), m.group(5))
         result[kind] = {
-            "usedBytes": _size_unit_to_bytes(float(m.group(2)), m.group(3)),
-            "limitBytes": _size_unit_to_bytes(float(m.group(4)), m.group(5)),
-            "percent": round(pct),
+            "usedBytes": used,
+            "limitBytes": limit,
+            "percent": _whole_percent(float(m.group(6)), used, limit),
         }
     return result
 
@@ -708,7 +725,7 @@ def _fbuild_cached_sizes(fqbn: str, flash_mb, usb_cdc: bool) -> dict:
             return None
         if not isinstance(used, int) or not isinstance(limit, int) or limit <= 0 or used < 0:
             return None
-        return {"usedBytes": used, "limitBytes": limit, "percent": round(used * 100 / limit)}
+        return {"usedBytes": used, "limitBytes": limit, "percent": _whole_percent(used * 100 / limit, used, limit)}
 
     return {"flash": entry("total_flash", "max_flash"), "ram": entry("total_ram", "max_ram")}
 
@@ -768,7 +785,7 @@ def _fbuild_overflow_estimate(lines):
         if limit <= 0:
             continue
         used = limit + int(amount)
-        metric = {"usedBytes": used, "limitBytes": limit, "percent": round(used / limit * 100)}
+        metric = {"usedBytes": used, "limitBytes": limit, "percent": _whole_percent(used * 100 / limit, used, limit)}
         key = "ram" if is_ram else "flash"
         # ld sometimes repeats the same region's error more than once — keep
         # the largest reported overflow for that region. Compared on the raw

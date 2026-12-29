@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { audioOutputMode, audioVolumeStage, boardHasInternalDac, powerAmplifierFeed } from '../audioOutput'
+import { audioOutputMode, audioVolumeStage, boardHasInternalDac, isClassicEsp32Fqbn, powerAmplifierFeed } from '../audioOutput'
 import type { StudioNode } from '../../graphStore'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
@@ -89,5 +89,23 @@ describe('audioVolumeStage', () => {
     expect(audioVolumeStage([power(), amp('pcm5102a-i2s-dac')])?.data.nodeType).toBe('Amplifier')
     expect(audioVolumeStage([power()])).toBeUndefined()
     expect(audioVolumeStage([sdCard()])).toBeUndefined()
+  })
+})
+
+describe('isClassicEsp32Fqbn', () => {
+  it.each([
+    'esp32:esp32:esp32', 'esp32:esp32:esp32doit-devkit-v1', 'esp32:esp32:nodemcu-32s', 'esp32:esp32:esp32wrover',
+    'esp32:esp32:wt32-eth01', 'esp32:esp32:adafruit_feather_esp32_v2',
+  ])('accepts %s', (fqbn) => {
+    expect(isClassicEsp32Fqbn(fqbn)).toBe(true)
+  })
+
+  // Some board ids do not spell their chip the way the chip's own id does.
+  it.each([
+    'esp32:esp32:nano_nora', 'esp32:esp32:lolin_s3', 'esp32:esp32:lolin_s2_mini', 'esp32:esp32:lolin_c3_mini',
+    'esp32:esp32:XIAO_ESP32C6', 'esp32:esp32:adafruit_qtpy_esp32s2', 'esp32:esp32:esp32p4',
+    'esp32:esp32:esp32s3:PSRAM=opi', 'esp8266:esp8266:d1_mini',
+  ])('refuses %s', (fqbn) => {
+    expect(isClassicEsp32Fqbn(fqbn)).toBe(false)
   })
 })

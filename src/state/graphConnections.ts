@@ -8,6 +8,7 @@ import { portColor } from './nodeLibrary'
 import { controllableInputsFor } from './propertyInputs'
 import { outputForm } from './output/ledOutputForm'
 import { selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
+import { boardIdOf, boardNodesIn, primaryBoardId } from '../build/boardPartition'
 import { type DisplayDocument, type DisplayDocumentRegistry } from './displays/displayDocument'
 import { parseDisplayWidgetPortId } from './displays/displayRegistry'
 import { adoptedControlProperties, displayControlIsUnconfigured } from './player/wireFirstControls'
@@ -56,8 +57,13 @@ export function withAdoptedMirrorPin(
   if (outputForm(target.data.properties as Record<string, unknown>) === 'hub75') return nodes
 
   const feedKey = `${connection.source}:${connection.sourceHandle ?? 'frame'}`
+  // Only an output on the same board can share a GPIO line: two controllers
+  // showing one pattern each keep the pin their own run is wired to.
+  const boardIds = new Set(boardNodesIn(nodes).map((board) => board.id))
+  const boardOf = (node: StudioNode) => boardIdOf(node, primaryBoardId(nodes), boardIds)
   const sibling = nodes.find((node) => {
     if (node.id === target.id || node.data.nodeType !== 'MatrixOutput') return false
+    if (boardOf(node) !== boardOf(target)) return false
     if (outputForm(node.data.properties as Record<string, unknown>) === 'hub75') return false
     return edges.some((edge) =>
       edge.target === node.id

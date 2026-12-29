@@ -896,6 +896,51 @@ describe('uploadStore — one target per board', () => {
     expect(useUploadStore.getState().selectedPort).toBe('')
   })
 
+  it('re-uploads only the active board’s own last sketch', async () => {
+    const { useProjectStore, useUploadStore } = await freshStores()
+    const { useUiStore } = await import('../../uiStore')
+    const { useGraphStore } = await import('../../graphStore')
+    useProjectStore.getState().createProject('Rig', workspace(['main']))
+    useGraphStore.getState().loadGraph([boardNode('board-root'), boardNode('board-2')], [])
+    useUploadStore.setState({ helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false } })
+    useUploadStore.getState().setSelectedPort('COM7')
+    await useUploadStore.getState().runUpload('// board one')
+
+    useUiStore.getState().setActiveBoardId('board-2')
+    useUploadStore.getState().setSelectedPort('COM9')
+    mocks.uploadSketch.mockClear()
+    await useUploadStore.getState().runLastUpload()
+    expect(mocks.uploadSketch).not.toHaveBeenCalled()
+
+    await useUploadStore.getState().runUpload('// board two')
+    useUiStore.getState().setActiveBoardId('board-root')
+    mocks.uploadSketch.mockClear()
+    await useUploadStore.getState().runLastUpload()
+    expect(mocks.uploadSketch.mock.calls.map((call) => [call[0], call[2]])).toEqual([['// board one', 'COM7']])
+  })
+
+  it('builds the active board with its own flash size and serial route', async () => {
+    const { useUploadStore } = await freshStores()
+    const { useUiStore } = await import('../../uiStore')
+    const { useGraphStore } = await import('../../graphStore')
+    const first = boardNode('board-root')
+    first.data.properties = { profileId: 'generic-esp32-s3-n16r8-44pin-dual-usbc', serialRoute: 'native' }
+    const second = boardNode('board-2')
+    second.data.properties = { profileId: 'espressif-esp32-s3-devkitc-1', serialRoute: 'uart' }
+    useGraphStore.getState().loadGraph([first, second], [])
+    useUiStore.getState().setActiveBoardId('board-2')
+    useUploadStore.setState({
+      helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+      selectedFqbn: 'esp32:esp32:esp32s3', selectedPort: 'COM9',
+    })
+
+    await useUploadStore.getState().runUpload('// board two')
+    expect([mocks.uploadSketch.mock.calls[0][5], mocks.uploadSketch.mock.calls[0][6]]).toEqual([undefined, false])
+
+    await useUploadStore.getState().runShowUpload({ player: 'player-ino', files: [] })
+    expect(mocks.uploadShow.mock.calls[0][0]).toMatchObject({ flashMb: undefined, usbCdcOnBoot: false })
+  })
+
   it('picks a free port for a board, never the one another board uploads through', async () => {
     const { useProjectStore, useUploadStore } = await freshStores()
     const { useUiStore } = await import('../../uiStore')

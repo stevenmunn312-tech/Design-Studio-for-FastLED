@@ -87,6 +87,62 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- Wiring test, stream receiver, SD player and slideshow builds left an 8-bit
+  parallel colour panel blank, and could drive a backlight pin the panel does
+  not have. They now drive the panel on its 8-bit bus and leave that pin alone.
+- Touch on a resistive parallel panel did not work in wiring test, stream
+  receiver and slideshow builds, which read pins that were never wired. Touch is
+  now read from the panel itself.
+- SD player and slideshow builds with a custom screen on a resistive parallel
+  touch panel failed to compile. The missing touch code is now included.
+- In SD player and slideshow builds, on-screen sliders and toggles started at
+  zero or off, so a brightness slider left the LEDs dark until touched. They now
+  start at the setting they control.
+- A pattern that uses a Sequencer with Restart entry no longer fails to compile
+  in a slideshow or player build.
+- On a music player with no controls, a show's brightness changes could go above
+  the Board brightness. They now stay under it.
+- A slideshow that switches between two one-pattern sets with a wired Transition
+  now compiles.
+- A slideshow or music-player build left out a wired relay, power switch, PWM or
+  Darlington driver, buzzer, cooling fan, DFPlayer, Frame Stream or DMX fixture
+  without saying so. Graph Health and the Upload tab now name each such part
+  before upload.
+- Splitting an LED output on a second board into data lanes could pick pins from
+  the first board. The pins now come from the board the output is on.
+- Wiring the same pattern into LED outputs on two boards no longer changes the
+  second board's data pin to match the first.
+- In a project with more than one board, **Re-upload last firmware** could flash
+  one board's sketch onto another. Each board now keeps its own, and the button
+  is off until that board has been uploaded.
+- Uploading or exporting for a second board used the first board's flash size
+  and USB serial setting. It now uses its own.
+- The setup wizard flashed a wiring test despite graph errors such as a pin
+  conflict. Its test buttons are now off for the same graph errors as the Upload
+  tab.
+- An **Invert** node with nothing wired into it lit every LED full white on the
+  board. It now stays black, as the preview shows.
+- The **DFPlayer** node's Play switch was ignored by the uploaded sketch.
+  Turning it on now starts the track.
+- A formula that called a FastLED function with the wrong number of values
+  previewed, then failed to compile. The app now reports it as invalid.
+- After the LED output was resized, a **Code** node's preview could light only
+  part of the new canvas. Its Global section now runs again for the new size.
+- Bluetooth music, and the SPH0645 microphone, passed the classic-ESP32 check on
+  the Nano ESP32, LOLIN S2 Mini, LOLIN S3 and LOLIN C3 Mini, where the build
+  then failed. The app now says they need a classic ESP32.
+- With the fbuild engine, a sketch less than 1% too big for the board could be
+  uploaded anyway. It is now refused as too large.
+- The wiring sheet drew the data wire of a positioned LED string onto its GND
+  pad. It now goes to DIN.
+- Reopening a project could load a show generated in another project for the
+  same song, such as the demo track. Each project now keeps its own. An older
+  project's unedited demo track is analysed once more.
+- Starting a live stream could restart the board, or leave an ESP32-S3 on its
+  native USB port waiting in download mode with nothing showing. The port now
+  opens without pulsing the reset lines.
+- PCM1802 line-in on the ESP32-S3 read its samples at the wrong width, which
+  gave nonsense levels and spectrum. It now reads 32-bit words.
 - A plain PWM strip's sizing sentence now names a feed wire that carries its
   fuse. It sized the wire to the strip's draw alone, so a long strip could be
   told to use a 20 A fuse on AWG 18 wire, or 40 A on AWG 12: wire the fuse

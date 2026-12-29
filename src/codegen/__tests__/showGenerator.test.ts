@@ -1774,3 +1774,30 @@ describe('pattern code lifted into a show', () => {
     expect(r.functions[1]).toContain('_sliceBit(p1__bits_st,_leaf)')
   })
 })
+
+describe('wired Transition between two one-pattern sets', () => {
+  it('declares transitionMs when it uses it', () => {
+    const solid = (r: number) => ({
+      nodes: [node('fill', 'SolidColor', { r, g: 0, b: 0 }), node('end', 'GroupOutput')],
+      edges: [edge('e', 'fill', 'frame', 'end', 'frame')],
+    })
+    const groups = { a: solid(10), b: solid(20) } as unknown as GroupRegistry
+    const nodes = [
+      node('board', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }),
+      node('ca', 'PatternCollection', { patternIds: ['a'] }), node('cb', 'PatternCollection', { patternIds: ['b'] }),
+      node('sets', 'PatternSetSwitch'), node('show', 'PatternSlideshow'),
+      node('out', 'MatrixOutput', { width: 4, height: 4, dataPin: 5 }),
+      node('button', 'ButtonBank', { buttons: singleButtonRow(6) }), node('toggle', 'Trigger', { triggerOp: 'toggle' }),
+      node('dur', 'PotInput', { pin: 4 }),
+    ]
+    const edges = [
+      edge('1', 'ca', 'patternset', 'sets', 'a'), edge('2', 'cb', 'patternset', 'sets', 'b'),
+      edge('3', 'sets', 'patternset', 'show', 'patternset'), edge('4', 'show', 'frame', 'out', 'frame'),
+      edge('5', 'button', FIRST_BUTTON_HANDLE, 'toggle', 'trigger'), edge('6', 'toggle', 'out', 'sets', 'select'),
+      edge('7', 'dur', 'value', 'show', 'transitionSec'),
+    ]
+    const sketch = generateShowSketch(nodes, edges, groups)
+    expect(sketch).toContain('float p = transitionMs > 0')
+    expect(sketch.match(/uint32_t transitionMs\b/g)).toHaveLength(1)
+  })
+})

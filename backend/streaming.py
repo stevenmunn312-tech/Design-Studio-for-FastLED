@@ -157,11 +157,19 @@ def stream_start(payload: dict = Body(...)):
             # long enough to back up the OS/driver output buffer, a write would
             # hang forever — see stream_frame's off-thread dispatch for why that
             # matters beyond just this one request.
-            ser = serial.Serial(port, baud, timeout=0, write_timeout=1.0)
-            # Avoid pulsing the common auto-reset lines on open — the receiver
-            # sketch is already running, a reset would just show a black frame.
+            #
+            # DTR and RTS are cleared before the open, not after: Windows
+            # asserts both on an immediate open, and that pulse reboots an
+            # auto-reset board, or leaves a native-USB ESP32 waiting in download
+            # mode with every frame discarded (see firmware.serial_monitor).
+            ser = serial.Serial()
+            ser.port = port
+            ser.baudrate = baud
+            ser.timeout = 0
+            ser.write_timeout = 1.0
             ser.dtr = False
             ser.rts = False
+            ser.open()
         except Exception as e:
             return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
         _stream_serial = ser

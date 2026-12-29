@@ -179,7 +179,7 @@ import {
   unmeasuredGyroOutputIssues,
   unresolvedPartValidationIssues,
 } from './busValidation'
-import { findDisplayGeneratorIssues, findOutputRuntimeIssues, findPanelEnableRecoveryIssues } from './displayGeneratorValidation'
+import { findDisplayGeneratorIssues, findOmittedPartIssues, findOutputRuntimeIssues, findPanelEnableRecoveryIssues } from './displayGeneratorValidation'
 import { codeGlobalValidationIssues, findCodeGlobalErrors } from './codeGlobalValidation'
 
 export { NO_CONTROLS_TO_CARRY } from './graphDiagnostics'
@@ -2321,7 +2321,18 @@ export function buildGraphDiagnostics(
 
   // Output-control failures must be visible before deploy too, including a
   // supported touch chain with an unsupported local Player Controls override.
-  findOutputRuntimeIssues(nodes, edges, options.displayDocuments, options.groups).errors.filter((message) => !liveDisplayIssues.errors.includes(message)).forEach((message, index) => diagnostics.push({
+  const omittedParts = findOmittedPartIssues(nodes, edges, options.groups)
+  omittedParts.forEach((issue) => diagnostics.push({
+    id: `omitted-part-${issue.nodeId}`,
+    severity: 'error', category: 'connection',
+    title: 'This build leaves a wired part out',
+    message: issue.message,
+    fix: issue.fix,
+    nodeIds: [issue.nodeId],
+    nodeLabel: issue.nodeLabel,
+  }))
+  const omittedMessages = new Set(omittedParts.map((issue) => `${issue.message} ${issue.fix}`))
+  findOutputRuntimeIssues(nodes, edges, options.displayDocuments, options.groups).errors.filter((message) => !omittedMessages.has(message) && !liveDisplayIssues.errors.includes(message)).forEach((message, index) => diagnostics.push({
     id: `output-runtime-error-${index}`,
     severity: 'error', category: 'connection',
     title: 'Output firmware cannot honour these controls',

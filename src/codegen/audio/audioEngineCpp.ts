@@ -618,7 +618,9 @@ function pcm1802CaptureAdapterCpp(channel: 'Left' | 'Right' | 'Both'): string[] 
     '    if (i2s_new_channel(&channel, nullptr, &_rx) != ESP_OK) { _failed = true; return; }',
     '    i2s_std_config_t config = {',
     '      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(44100),',
-    '      .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_24BIT, I2S_SLOT_MODE_STEREO),',
+    // 32, not the ADC's 24: IDF 5 packs 24-bit samples into three bytes on the
+    // S3, but read() takes int32_t pairs. The sample stays MSB-aligned.
+    '      .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO),',
     '      .gpio_cfg = {',
     '        .mclk = (gpio_num_t)LINE_IN_MCLK, .bclk = (gpio_num_t)MIC_SCK,',
     '        .ws = (gpio_num_t)MIC_WS, .dout = GPIO_NUM_NC, .din = (gpio_num_t)MIC_SD,',

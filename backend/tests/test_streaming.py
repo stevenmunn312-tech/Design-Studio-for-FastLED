@@ -18,6 +18,15 @@ def test_stream_start_then_frame_writes_bytes(client, fake_serial):
     assert fake_serial.instances[0].writes == [b"Ada\x00\x00\x00sync-bytes"]
 
 
+def test_stream_start_does_not_reset_the_board(client, fake_serial):
+    # Clearing the lines after an immediate open leaves a pulse behind, which
+    # reboots a bridge board and can put a native-USB ESP32 in download mode.
+    client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
+    opened = fake_serial.instances[0]
+    assert (opened.dtr_at_open, opened.rts_at_open) == (False, False)
+    assert (opened.port, opened.baudrate, opened.timeout, opened.write_timeout) == ("COM7", 115200, 0, 1.0)
+
+
 def test_stream_start_reuses_same_port_and_baud(client, fake_serial):
     client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})
     client.post("/api/stream/start", json={"port": "COM7", "baud": 115200})

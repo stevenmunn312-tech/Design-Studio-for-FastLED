@@ -889,8 +889,8 @@ describe('playerSketchGenerator', () => {
 
     it('routes CMD_SET_BRIGHTNESS to dma_display->setBrightness8 instead of FastLED.setBrightness', () => {
       const sketch = generatePlayerSketch(hub75Cfg)
-      expect(sketch).toContain('case CMD_SET_BRIGHTNESS: dma_display->setBrightness8((uint8_t)ev.params[0]); break;')
-      expect(sketch).not.toContain('FastLED.setBrightness((uint8_t)ev.params[0])')
+      expect(sketch).toContain('case CMD_SET_BRIGHTNESS: dma_display->setBrightness8(scale8((uint8_t)ev.params[0], 128)); break;')
+      expect(sketch).not.toContain('FastLED.setBrightness(scale8((uint8_t)ev.params[0]')
     })
 
     it('drives a single-row HUB75 panel chain via chain_length', () => {
@@ -924,7 +924,7 @@ describe('playerSketchGenerator', () => {
       // Brightness has no VirtualMatrixPanel_T passthrough (confirmed against
       // the vendored header — it exposes no setBrightness8 of its own), so it
       // always targets the underlying real display, virtual grid or not.
-      expect(sketch).toContain('case CMD_SET_BRIGHTNESS: dma_display->setBrightness8((uint8_t)ev.params[0]); break;')
+      expect(sketch).toContain('case CMD_SET_BRIGHTNESS: dma_display->setBrightness8(scale8((uint8_t)ev.params[0], 128)); break;')
       expect(sketch).toContain('hub75Virtual->drawPixelRGB888(_x, _y, _c.r, _c.g, _c.b);')
     })
 
@@ -1149,5 +1149,20 @@ describe('Internet Radio Music Player sketch', () => {
     const song = playerSongInfoCpp('Internet Radio')
     expect(song).toContain('void audio_bitrate(')
     expect(song).not.toMatch(/audio_id3data|songResetFromFile/)
+  })
+})
+
+describe('show brightness without player controls', () => {
+  const renderers = { buffers: [], helpers: [], functions: ['void render_p0(uint32_t ms) { (void)ms; }'], count: 1, params: [] }
+  it.each([false, true])('stays under the Board brightness (ramps %s)', (ramps) => {
+    const sketch = generatePlayerSketch({ ledBrightness: 50 }, renderers, { ramps })
+    expect(sketch).toContain('FastLED.setBrightness(50)')
+    const writes = sketch.split('\n').filter((line) => /setBrightness\(.*(ev\.params\[0\]|\bto\b|\bb\b|rampBrightness\.to)/.test(line))
+    expect(writes.length).toBeGreaterThan(0)
+    for (const line of writes) expect(line).toMatch(/setBrightness\(scale8\(\(uint8_t\)(ev\.params\[0\]|to|b|rampBrightness\.to), 50\)\)/)
+  })
+  it('writes the show value straight through at full Board brightness', () => {
+    const sketch = generatePlayerSketch({ ledBrightness: 255 }, renderers)
+    expect(sketch).toContain('case CMD_SET_BRIGHTNESS: FastLED.setBrightness((uint8_t)ev.params[0]); break;')
   })
 })

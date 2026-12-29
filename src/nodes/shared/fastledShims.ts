@@ -82,6 +82,15 @@ export const SHIM_NAMES = [
   'blend8', 'lerp8by8', 'lerp16by16', 'sqrt16', 'nscale8',
 ] as const
 
+/** Fewest and most arguments each shim takes in a formula. The C++ helpers have
+ *  fixed signatures, so any other count would not compile. */
+export const SHIM_ARITY: Readonly<Record<(typeof SHIM_NAMES)[number], readonly [number, number]>> = {
+  sin8: [1, 1], cos8: [1, 1], sin16: [1, 1], beatsin8: [1, 3], beatsin16: [1, 3], scale8: [2, 2],
+  qadd8: [2, 2], qsub8: [2, 2], triwave8: [1, 1], quadwave8: [1, 1], cubicwave8: [1, 1],
+  ease8InOutQuad: [1, 1], ease8InOutCubic: [1, 1], blend8: [3, 3], lerp8by8: [3, 3], lerp16by16: [3, 3],
+  sqrt16: [1, 1], nscale8: [2, 2],
+}
+
 export type ShimTable = Record<(typeof SHIM_NAMES)[number], (...args: number[]) => number>
 
 /** Build the JS shim table for a given time `t` (seconds). beatsin8/16 read `t`,

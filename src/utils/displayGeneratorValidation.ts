@@ -3,6 +3,7 @@
  * runtime and Master Speed may do under it. Split from validateGraph.ts, which
  * still exports all of it.
  */
+import { TERMINAL_NODE_TYPES } from '../codegen/emitOrder'
 import { expandGroups } from '../state/expandGroups'
 import type { GroupRegistry } from '../state/evaluator/types'
 import { playerControlGraph } from '../codegen/player/playerControlGraph'
@@ -93,6 +94,48 @@ function masterSpeedGeneratorErrors(
   return []
 }
 
+/**
+ * The parts the show and player templates emit something for. Any other sink is
+ * driven by a normal sketch alone, so a new one is refused here until a
+ * template learns it.
+ */
+const TEMPLATE_DRIVEN_SINKS: ReadonlySet<string> = new Set([
+  'MatrixOutput', 'StereoVuMeter', 'InfoDisplay', 'TransportDisplay', 'SegmentDisplay',
+  'MasterSpeed', BOARD_LINK_OUT_NODE_TYPE,
+])
+
+export interface OmittedPartIssue {
+  nodeId: string
+  nodeLabel: string
+  message: string
+  fix: string
+}
+
+/**
+ * Wired parts a show or player build would leave silent: no pinMode, no write,
+ * while the preview shows them responding.
+ */
+export function findOmittedPartIssues(
+  nodes: StudioNode[],
+  edges: StudioEdge[],
+  groups: GroupRegistry = {},
+): OmittedPartIssue[] {
+  const generator = selectedGenerator(nodes, edges)
+  if (generator === 'sketch') return []
+  const build = generator === 'player' ? 'a music-player build' : 'a generated show controller'
+  const graph = expandGroups(nodes, edges, groups)
+  const wired = new Set(graph.edges.flatMap((edge) => [edge.source, edge.target]))
+  return graph.nodes
+    .filter((node) => wired.has(node.id) && TERMINAL_NODE_TYPES.has(node.data.nodeType)
+      && !TEMPLATE_DRIVEN_SINKS.has(node.data.nodeType))
+    .map((node) => ({
+      nodeId: node.id,
+      nodeLabel: nodeLabel(node),
+      message: `${nodeLabel(node)}: ${build} does not drive this part, so it would do nothing on the board.`,
+      fix: 'Remove it from this build, or drive it from a normal sketch.',
+    }))
+}
+
 export function findOutputRuntimeIssues(
   nodes: StudioNode[],
   edges: StudioEdge[],
@@ -103,7 +146,10 @@ export function findOutputRuntimeIssues(
   const generator = build.mode
   if (generator === 'sketch') return { errors: expandGroups(nodes, edges, groups).errors }
 
-  const speedErrors = masterSpeedGeneratorErrors(nodes, generator)
+  const speedErrors = [
+    ...masterSpeedGeneratorErrors(nodes, generator),
+    ...findOmittedPartIssues(nodes, edges, groups).map((issue) => `${issue.message} ${issue.fix}`),
+  ]
   const templateControls = generator === 'show'
     ? showControlRouting(nodes, edges, displayDocuments, build.engine?.id, groups)
     : generator === 'player'

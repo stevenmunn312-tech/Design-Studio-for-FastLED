@@ -9,7 +9,7 @@ import { boardOrdinalLabel, useBoardNodes } from '../Hardware/boardSelection'
 import { showWorkspaceCodeQuestion } from '../../utils/trustPrompt'
 import { workspaceTrustHolds } from '../../state/patterns/patternTrust'
 import { uploadBlockReason, type UploadBlockAction } from '../../utils/uploadBlockReason'
-import { useUploadStore, boardByFqbn, engineReady } from '../../state/upload/uploadStore'
+import { useUploadStore, boardByFqbn, engineReady, lastSketchFor } from '../../state/upload/uploadStore'
 import { useUploadFields } from '../../state/upload/useUploadFields'
 import { useNetworkCredentialsStore } from '../../state/peripherals/networkCredentials'
 import { useStreamStore } from '../../state/output/streamStore'
@@ -135,7 +135,7 @@ export default function MatrixOutputDeployPopup({
     'openSetupWizard', 'runUpload', 'runLastUpload', 'runShowUpload', 'exportIno', 'exportPlatformio', 'exportBinary',
     'cancelUpload', 'setEngine', 'cardReader', 'setCardReader',
   )
-  const hasLastSketch = useUploadStore((s) => !!(currentProjectId && s.lastSketchByProject[currentProjectId]))
+  const hasLastSketch = useUploadStore((s) => !!lastSketchFor(s, currentProjectId))
   const { streaming, starting: streamStarting, fps: streamFps, error: streamError, start: startStreaming, stop: stopStreaming } = useStreamStore(useShallow((s) => ({
     streaming: s.streaming, starting: s.starting, fps: s.fps, error: s.error, start: s.start, stop: s.stop,
   })))

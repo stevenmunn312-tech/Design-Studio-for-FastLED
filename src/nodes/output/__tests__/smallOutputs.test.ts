@@ -132,6 +132,24 @@ describe('DFPlayer', () => {
     expect(outputsOf([node('d', 'DFPlayerOutput', { play: false })]).get('d')!.playing).toBe(false)
     expect(outputsOf([node('d', 'DFPlayerOutput', { play: true })]).get('d')!.playing).toBe(true)
   })
+
+  it('sends the Play property to the sketch when nothing is wired to Play', () => {
+    const sketch = (play: boolean) => generateCpp(
+      [node('d', 'DFPlayerOutput', { play }), node('s', 'SolidColor'), node('o', 'MatrixOutput')],
+      [edge('s', 'frame', 'o', 'frame')])
+    // 0x12 is the command that starts the track; with Play off it is folded away.
+    expect(sketch(true)).toContain('0x12, _dfTrack_d')
+    expect(sketch(false)).not.toContain('0x12, _dfTrack_d')
+    // A fixed Play never changes, so there is no start/stop-on-change code.
+    expect(sketch(true)).not.toContain('_dfLastPlay_d')
+  })
+
+  it('lets a wire speak for Play over the property', () => {
+    const cpp = generateCpp(
+      [node('b', 'JoystickInput'), node('d', 'DFPlayerOutput', { play: true }), node('s', 'SolidColor'), node('o', 'MatrixOutput')],
+      [edge('b', 'pressed', 'd', 'play'), edge('s', 'frame', 'o', 'frame')])
+    expect(cpp).toContain('_dfWantPlay_d = n_b_pressed')
+  })
 })
 
 describe('sinks the browser cannot drive', () => {

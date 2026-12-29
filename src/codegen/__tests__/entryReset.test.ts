@@ -50,6 +50,8 @@ function staticNames(line: string): string[] {
   }
   if (current.trim()) parts.push(current)
   return parts.flatMap((part) => {
+    // A const pointer (the Sequencer's buffer table) can't be reassigned.
+    if (/\*\s*const\b/.test(part.split('=')[0])) return []
     const named = part.trim().match(/([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*(?:=\s*[\s\S]+)?$/)
     const name = named?.[1]
     return name && name !== 'static' && name !== 'const' ? [name] : []
@@ -301,3 +303,17 @@ describe('slideshow sequence steps', () => {
   })
 })
 
+
+describe('restart entry and a Sequencer', () => {
+  it('leaves the const table of buffer pointers alone', () => {
+    const out = node('go', 'GroupOutput')
+    out.data.inputs = [{ id: 'frame', label: 'Frame', dataType: 'frame' }] as never
+    const groups = { g: {
+      nodes: [node('a', 'SolidColor', { r: 255 }), node('b', 'SolidColor', { g: 255 }), node('s', 'CrossfadeCycle'), out],
+      edges: [edge('e1', 'a', 'frame', 's', 'p0'), edge('e2', 'b', 'frame', 's', 'p1'), edge('e3', 's', 'frame', 'go', 'frame')],
+    } } as unknown as GroupRegistry
+    const fn = buildPatternRenderers(['g'], groups, [], false, false, ['restart']).functions[0]
+    expect(fn).toContain('static CRGB* const _seq_')
+    expect(fn).not.toMatch(/memset\(\w*_seq_/)
+  })
+})

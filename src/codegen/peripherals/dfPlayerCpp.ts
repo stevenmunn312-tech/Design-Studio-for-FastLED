@@ -54,6 +54,9 @@ export function dfPlayerSetupCpp(emit: DfPlayerEmit): string[] {
 
 export function dfPlayerLoopCpp(emit: DfPlayerEmit): string[] {
   const id = emit.id
+  // Only a wired Play can change after the module is ready; a fixed one is
+  // sent once at start, so its start/stop command would never be reached.
+  const playMoves = emit.playExpr !== 'true' && emit.playExpr !== 'false'
   return [
     '#if defined(ARDUINO_ARCH_ESP32)',
     `  bool _dfWantPlay_${id} = ${emit.playExpr};`,
@@ -61,7 +64,7 @@ export function dfPlayerLoopCpp(emit: DfPlayerEmit): string[] {
     `  uint8_t _dfVolume_${id} = (uint8_t)constrain((int)lroundf(${emit.volumeExpr} * 30.0f), 0, 30);`,
     `  bool _dfNext_${id} = ${emit.nextExpr};`,
     `  bool _dfPrevious_${id} = ${emit.previousExpr};`,
-    `  static bool _dfReady_${id} = false, _dfLastPlay_${id} = false, _dfLastNext_${id} = false, _dfLastPrevious_${id} = false;`,
+    `  static bool _dfReady_${id} = false, ${playMoves ? `_dfLastPlay_${id} = false, ` : ''}_dfLastNext_${id} = false, _dfLastPrevious_${id} = false;`,
     `  static bool _dfPendNext_${id} = false, _dfPendPrevious_${id} = false;`,
     `  static uint8_t _dfInit_${id} = 0, _dfLastVolume_${id} = 255;`,
     `  static uint16_t _dfLastTrack_${id} = 0;`,
@@ -77,13 +80,13 @@ export function dfPlayerLoopCpp(emit: DfPlayerEmit): string[] {
     `      else if (_dfInit_${id} == 1) { _dfSend(_dfSerial_${id}, 0x06, _dfVolume_${id}); _dfLastVolume_${id} = _dfVolume_${id}; _dfInit_${id} = 2; _dfSentMs_${id} = millis(); }`,
     `      else if (_dfInit_${id} == 2) {`,
     `        if (_dfWantPlay_${id}) _dfSend(_dfSerial_${id}, 0x12, _dfTrack_${id});`,
-    `        _dfReady_${id} = true; _dfLastPlay_${id} = _dfWantPlay_${id}; _dfLastTrack_${id} = _dfTrack_${id}; _dfSentMs_${id} = millis();`,
+    `        _dfReady_${id} = true; ${playMoves ? `_dfLastPlay_${id} = _dfWantPlay_${id}; ` : ''}_dfLastTrack_${id} = _dfTrack_${id}; _dfSentMs_${id} = millis();`,
     `      }`,
     `    } else if (_dfVolume_${id} != _dfLastVolume_${id}) { _dfSend(_dfSerial_${id}, 0x06, _dfVolume_${id}); _dfLastVolume_${id} = _dfVolume_${id}; _dfSentMs_${id} = millis(); }`,
     `    else if (_dfTrack_${id} != _dfLastTrack_${id}) { _dfLastTrack_${id} = _dfTrack_${id}; if (_dfWantPlay_${id}) _dfSend(_dfSerial_${id}, 0x12, _dfTrack_${id}); _dfSentMs_${id} = millis(); }`,
     `    else if (_dfPendNext_${id}) { _dfSend(_dfSerial_${id}, 0x01, 0); _dfPendNext_${id} = false; _dfSentMs_${id} = millis(); }`,
     `    else if (_dfPendPrevious_${id}) { _dfSend(_dfSerial_${id}, 0x02, 0); _dfPendPrevious_${id} = false; _dfSentMs_${id} = millis(); }`,
-    `    else if (_dfWantPlay_${id} != _dfLastPlay_${id}) { _dfSend(_dfSerial_${id}, _dfWantPlay_${id} ? 0x12 : 0x0E, _dfWantPlay_${id} ? _dfTrack_${id} : 0); _dfLastPlay_${id} = _dfWantPlay_${id}; _dfSentMs_${id} = millis(); }`,
+    ...(playMoves ? [`    else if (_dfWantPlay_${id} != _dfLastPlay_${id}) { _dfSend(_dfSerial_${id}, _dfWantPlay_${id} ? 0x12 : 0x0E, _dfWantPlay_${id} ? _dfTrack_${id} : 0); _dfLastPlay_${id} = _dfWantPlay_${id}; _dfSentMs_${id} = millis(); }`] : []),
     '  }',
     `  bool ${emit.playingVar} = _dfReady_${id} && digitalRead(${emit.busyPin}) == LOW;`,
     '#else',

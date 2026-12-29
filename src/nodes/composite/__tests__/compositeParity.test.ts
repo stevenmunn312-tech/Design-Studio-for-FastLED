@@ -417,3 +417,12 @@ describe('Zones and Blend', () => {
     expect(cpp).toContain('(uint8_t)(constrain(1.5,0.0f,1.0f)*255.0f)')
   })
 })
+
+describe('Invert with no frame', () => {
+  it('draws black on the board, as the preview does', () => {
+    const cpp = generateCpp([node('i', 'Invert', 'composite'), node('out', 'MatrixOutput', 'output', { width: 4, height: 4 })],
+      [edge('e1', 'i', 'out', 'frame', 'frame')])
+    expect(cpp).not.toContain('=255-')
+    expect(cpp).toContain('CRGB::Black); // Invert: no input')
+  })
+})

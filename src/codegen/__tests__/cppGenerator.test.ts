@@ -4472,6 +4472,10 @@ describe('generateCpp — INMP441 audio engine', () => {
     expect(cpp).toContain('#define LINE_IN_MCLK 15')
     expect(cpp).toContain('class StudioPcm1802Input final : public fl::audio::IInput')
     expect(cpp).toContain('I2S_MCLK_MULTIPLE_256')
+    // Samples are read as int32_t pairs. IDF 5 packs a 24-bit width into three
+    // bytes on the S3, and that width also needs a multiple-of-3 MCLK.
+    const adapter = cpp.slice(cpp.indexOf('class StudioPcm1802Input'))
+    expect(adapter).toContain('I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO)')
     expect(cpp).toContain('_lineInput = fl::make_shared<StudioPcm1802Input>()')
     expect(cpp).toContain('_audioProcessor = FastLED.add(_lineInput)')
     expect(cpp).toContain('uint64_t leftSquares = 0, rightSquares = 0;')

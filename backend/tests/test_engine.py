@@ -328,6 +328,38 @@ def test_over_capacity_names_each_metric_past_its_limit():
     assert firmware._over_capacity({"flash": None, "ram": None}) == []
 
 
+def test_a_fraction_over_100_percent_is_over_capacity():
+    lines = ["Flash: 31.66KB / 31.50KB (100.5%)\n", "RAM:   2.01KB / 2.00KB (100.4%)\n"]
+
+    assert firmware._over_capacity(firmware._fbuild_size_report(lines)) == ["flash", "ram"]
+    measured = firmware._fbuild_size_bytes_report(lines)
+    assert measured["flash"]["percent"] > 100 and measured["ram"]["percent"] > 100
+
+
+def test_printed_sizes_over_the_limit_outrank_a_percentage_rounded_down_to_100():
+    # A few bytes over prints as "(100.0%)", but the two sizes still differ.
+    lines = ["Flash: 31.51KB / 31.50KB (100.0%)\n", "RAM:   2.00KB / 2.00KB (100.0%)\n"]
+
+    assert firmware._fbuild_size_report(lines) == {"flash": 101, "ram": 100}
+    assert firmware._fbuild_size_bytes_report(lines)["flash"]["percent"] == 101
+
+
+def test_cached_sizes_a_few_bytes_over_the_limit_read_over_100(monkeypatch, tmp_path):
+    monkeypatch.setattr(toolchain, "_FBUILD_PROJECT_DIR", tmp_path)
+    monkeypatch.setattr(toolchain, "_fbuild_env_for_fqbn", lambda *a, **k: "uno")
+    release = tmp_path / ".fbuild" / "build" / "uno" / "release"
+    release.mkdir(parents=True)
+    (release / firmware._FBUILD_SIZE_CACHE).write_text(
+        '{"size_info": {"total_flash": 32260, "max_flash": 32256, "total_ram": 2048, "max_ram": 2048}}',
+        encoding="utf-8",
+    )
+
+    sizes = firmware._fbuild_cached_sizes("arduino:avr:uno", 4, False)
+
+    assert sizes["flash"]["percent"] == 101
+    assert sizes["ram"]["percent"] == 100
+
+
 def test_size_bytes_report_extracts_used_limit_and_percent():
     report = firmware._size_bytes_report([
         "Sketch uses 25972 bytes (10%) of program storage space. Maximum is 253952 bytes.\n",

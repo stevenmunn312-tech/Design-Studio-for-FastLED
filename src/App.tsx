@@ -75,11 +75,16 @@ const ProjectsPopup = lazy(() => import('./components/Projects/ProjectsPopup'))
 const BuildDiagramWorkspace = lazy(() => import('./components/BuildDiagram/BuildDiagramWorkspace'))
 const HardwarePane = lazy(() => import('./components/Hardware/HardwarePane'))
 const DisplayEditor = lazy(() => import('./components/DisplayEditor/DisplayEditor'))
-/** Every Music Library track id a project, a recovery snapshot or the open library names. */
+/** Every Music Library track id and analysis key a project, a recovery snapshot or the open library names. */
 function referencedMusicIds(): Set<string> {
   const ids = new Set<string>()
   // A hand-edited save can hold anything here; only a real id names a file.
-  const add = (entries: ({ id: string } | null)[] | undefined) => { for (const entry of entries ?? []) if (typeof entry?.id === 'string') ids.add(entry.id) }
+  const add = (entries: ({ id: string; analysisKey?: string } | null)[] | undefined) => {
+    for (const entry of entries ?? []) {
+      if (typeof entry?.id === 'string') ids.add(entry.id)
+      if (typeof entry?.analysisKey === 'string') ids.add(entry.analysisKey)
+    }
+  }
   for (const project of useProjectStore.getState().projects) add(project.workspace.musicLibrary)
   for (const snapshot of loadAllSnapshots()) add(snapshot.workspace.musicLibrary)
   add(captureMusicLibrary())
