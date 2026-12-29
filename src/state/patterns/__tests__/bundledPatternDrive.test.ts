@@ -11,9 +11,9 @@ import { releaseAudio } from './audioReleaseFixtures'
  */
 const subgraph = (name: string) => BUNDLED_PATTERNS.find((pattern) => pattern.name === name)!.subgraph
 
-/** Four seconds of a pattern in a room, through its own inputs: every fourth frame `nodeId` drew. */
+/** Four seconds of a pattern in a room, through its own inputs: every fourth (or `every`-th) frame `nodeId` drew. */
 let serial = 0
-function play(name: string, room: { level: number; kicks: boolean }, nodeId: string): number[][] {
+function play(name: string, room: { level: number; kicks: boolean }, nodeId: string, every = 4): number[][] {
   const pattern = BUNDLED_PATTERNS.find((entry) => entry.name === name)!
   const prefix = `drive-test-${serial++}/`, drawn: number[][] = []
   for (let i = 0; i < 120; i++) {
@@ -28,7 +28,7 @@ function play(name: string, room: { level: number; kicks: boolean }, nodeId: str
     const result = evaluateGraphFull(pattern.subgraph.nodes, pattern.subgraph.edges, i * 2, 16, 16,
       {}, false, true, prefix, audio, i * 2, bound)
     const frame = result.outputs.get(nodeId)?.frame as Frame
-    if (i >= 60 && i % 4 === 0) drawn.push(frame.flat().flatMap((c) => [c.r, c.g, c.b]))
+    if (i >= 60 && i % every === 0) drawn.push(frame.flat().flatMap((c) => [c.r, c.g, c.b]))
   }
   return drawn
 }
@@ -67,6 +67,36 @@ describe('bundled pattern drive values', () => {
     const hit = play('Spectra Mosaic Night', { level: 0.2, kicks: true }, 'wall')
     expect(Math.max(...hit.map((frame, i) => difference(frame, still[i])))).toBeGreaterThan(5)
     expect(subgraph('Spectra Mosaic Night').edges.some((e) => e.target === 'wall' && e.targetHandle === 'brightness')).toBe(false)
+  })
+
+  it('Hyperspace Kick runs its streaks outwards, and faster for a louder room', () => {
+    // Compare each frame with the one before it, moved one LED out or in: the smaller difference is the way the light went.
+    const at = (x: number, y: number) => (Math.max(0, Math.min(15, y)) * 16 + Math.max(0, Math.min(15, x))) * 3
+    const frames = play('Hyperspace Kick', { level: 0.02, kicks: false }, 'streaks', 1)
+    let out = 0, inwards = 0
+    frames.slice(1).forEach((frame, i) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy)
+        if (r < 3 || r > 7) continue
+        out += Math.abs(frame[at(x, y)] - frames[i][at(Math.round(x - dx / r), Math.round(y - dy / r))])
+        inwards += Math.abs(frame[at(x, y)] - frames[i][at(Math.round(x + dx / r), Math.round(y + dy / r))])
+      }
+    })
+    expect(out).toBeLessThan(inwards)
+    const speed = (level: number) => motion(play('Hyperspace Kick', { level, kicks: false }, 'sky', 1))
+    expect(speed(0.3)).toBeGreaterThan(speed(0.03) * 1.5)
+  })
+
+  it('Hyperspace Kick stretches its streaks on a kick', () => {
+    const light = (kicks: boolean) => Math.max(...play('Hyperspace Kick', { level: 0.2, kicks }, 'sky')
+      .map((frame) => frame.reduce((sum, v) => sum + v, 0) / frame.length))
+    expect(light(true)).toBeGreaterThan(light(false) * 1.1)
+  })
+
+  it('Kaleido Bass Singularity opens its dark middle on a kick', () => {
+    const lit = (kicks: boolean) => Math.min(...play('Kaleido Bass Singularity', { level: 0.2, kicks }, 'eye')
+      .map((frame) => frame.reduce((sum, v) => sum + v, 0) / frame.length))
+    expect(lit(true)).toBeLessThan(lit(false) - 5)
   })
 
   it('Kick Drum Wavefield saves a scroll its slider can return to', () => {

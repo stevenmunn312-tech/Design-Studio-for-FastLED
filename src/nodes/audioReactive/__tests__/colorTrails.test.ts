@@ -12,7 +12,6 @@ import { trailFade15 } from '../../shared/integerPatterns'
 import { COLOR_TRAILS_TRAIL_LENGTH, colorTrailsHalfLife, colorTrailsKeep, colorTrailsKeepCpp } from '../colorTrails'
 import { NODE_LIBRARY } from '../../../state/nodeLibrary'
 import colorTrails from '../../../assets/bundled-patterns/Color Trails.json'
-import kaleidoBass from '../../../assets/bundled-patterns/Kaleido Bass Singularity.json'
 import type { Frame } from '../../../state/palettes/ledColor'
 
 /** The fade the old Persistence slider spent over `dtFrames`, as the node ran it. */
@@ -25,7 +24,6 @@ const DT_FRAMES = Array.from({ length: 396 }, (_, i) => 0.05 + i * 0.01)
 /** Each bundled Color Trails: its old Persistence and what its X/Y knobs were. */
 const BUNDLED = [
   { name: 'Color Trails', pattern: colorTrails, persistence: 0.99922, x: [0.1, 0.6, 0.33], y: [0.1, 0.52, 0.32] },
-  { name: 'Kaleido Bass Singularity', pattern: kaleidoBass, persistence: 0.9988, x: [0.13, 0.88, 0.41], y: [-0.11, 0.82, 0.37] },
 ]
 
 function trailsNode(pattern: unknown): Record<string, unknown> {

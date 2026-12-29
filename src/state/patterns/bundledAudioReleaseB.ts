@@ -45,25 +45,33 @@ function resonantVelvet(): AudioReleaseSeed {
 
 function silkAttractor(): AudioReleaseSeed {
   const b = new AudioReleaseBuilder('Silk Attractor', ['matrix'], ['#040d16', '#38bfbb', '#f4d49a'])
-  b.node('filaments', 'FormulaPoints', { formulaType: 'attractor', preset: 'swirl', count: 48, dotSize: 0.8, trail: 0.43 })
-  b.wire('palette', 'palette', 'filaments', 'paletteIn')
-  const count = b.map('threadCount', 'energy', 'result', 24, 116)
-  const trail = b.map('threadLength', 'buildup', 'result', 0.4, 0.68)
-  // The one beat response: each detected beat swells the threads, rising in
-  // 0.06 s and settling before the next beat. The bass level alone moved them
-  // only a few percent on real music, where the bass rarely drops between kicks.
-  b.node('beatSwell', 'Envelope', { attack: 0.06, decay: 0.35 })
+  // The attractor: a point that wanders round the middle, with the cloth drawn in rings about it.
+  b.node('orbitX', 'Wave', { waveform: 'sine', frequency: 1 / 19 })
+  b.node('orbitY', 'Wave', { waveform: 'sine', frequency: 1 / 23, phase: 0.25 })
+  b.map('eyeX', 'orbitX', 'result', 0.3, 0.7)
+  b.map('eyeY', 'orbitY', 'result', 0.3, 0.7)
+  b.map('draw', 'energy', 'result', 0.02, 0.2)
+  b.node('rings', 'GradientField', { gradientType: 'radial', repeat: 2 })
+  b.wire('eyeX', 'result', 'rings', 'cx').wire('eyeY', 'result', 'rings', 'cy').wire('draw', 'result', 'rings', 'speed')
+  b.node('ridge', 'FieldMath', { fieldOp: 'difference', value: 0.5 })
+  b.wire('rings', 'field', 'ridge', 'a')
+  b.node('threads', 'FieldLevels', { low: 0, high: 0.5 })
+  b.wire('ridge', 'field', 'threads', 'field')
+  // A slow cloud folds the rings into draped cloth. The one beat response: each beat deepens the folds.
+  b.node('drape', 'FieldNoise', { speed: 0.12, scale: 0.3, octaves: 2, seed: 47 })
+  b.node('beatSwell', 'Envelope', { attack: 0.08, decay: 0.4 })
   b.wire('beat', 'beat', 'beatSwell', 'trigger')
-  const size = b.map('threadSize', 'beatSwell', 'result', 0.8, 1.5)
-  b.wire(count, 'result', 'filaments', 'count').wire(trail, 'result', 'filaments', 'trail')
-  b.wire(size, 'result', 'filaments', 'dotSize')
-  // The drop opens the woven attractor rather than replacing it with a white flash.
-  const zoom = b.map('open', 'dropEnvelope', 'result', 1, 1.42)
+  b.map('foldDepth', 'beatSwell', 'result', 5, 7)
+  const zoom = b.map('open', 'dropEnvelope', 'result', 1, 1.2)
   const tilt = b.map('tilt', 'stereo', 'balance', -8, 8)
-  b.node('opening', 'FrameTransform', { mode: 'smooth', edgeMode: 'wrap', sampling: 'bilinear' })
-  b.wire('filaments', 'frame', 'opening', 'frame').wire(zoom, 'result', 'opening', 'scale')
-  b.wire(tilt, 'result', 'opening', 'rotation')
-  return b.finish('opening')
+  b.node('cloth', 'FieldTransform', { edgeMode: 'mirror' })
+  b.wire('threads', 'field', 'cloth', 'field').wire('drape', 'field', 'cloth', 'dx').wire('drape', 'field', 'cloth', 'dy')
+  b.wire('foldDepth', 'result', 'cloth', 'strength').wire(zoom, 'result', 'cloth', 'zoom').wire(tilt, 'result', 'cloth', 'angle')
+  b.node('silk', 'CustomPalette', { colors: ['#03222c', '#0a5a66', '#38bfbb', '#f0dca0', '#ffb84a'], positions: [0, 0.3, 0.6, 0.85, 1] })
+  const sheen = b.map('sheen', 'buildup', 'result', 1, 0.7)
+  b.node('shade', 'FieldToFrame', { brightness: 0.88 })
+  b.wire('cloth', 'field', 'shade', 'field').wire('silk', 'palette', 'shade', 'paletteIn').wire(sheen, 'result', 'shade', 'high')
+  return b.finish('shade')
 }
 
 function moonflowerRelease(): AudioReleaseSeed {
@@ -201,7 +209,7 @@ export const RELEASE_AUDIO_B_SEEDS: AudioReleaseSeed[] = [
 
 export const RELEASE_AUDIO_B_DESCRIPTIONS: Record<string, string> = {
   'Resonant Velvet': 'Pitch selects a stable Chladni mode. Energy rotates the standing waves; a buildup adds modal complexity, and a drop turns the plate through 45 degrees. A presence band controls the contour contrast.',
-  'Silk Attractor': 'A de Jong attractor draws turquoise and gold filaments across the whole frame. Loudness adds threads, each beat swells them, and buildups extend their persistence. Drops open the woven form; stereo balance tilts it.',
+  'Silk Attractor': 'Turquoise and gold silk hangs in folds round a wandering point. Loudness draws the cloth along, each beat deepens its folds, and buildups raise its sheen. Drops open the cloth; stereo balance tilts it.',
   'Moonflower Release': 'A lavender superformula flower breathes with bass over a bar-synchronised radial texture. Buildups open its petals, then drops expand the entire bloom.',
   'Interference Loom': 'A held, confident pitch selects low integer Lissajous ratios. Energy animates the weave, buildups thicken its strands, and drops turn the loom. Relative treble controls the trailing silk.',
   'String Meteor Pact': 'A quiet blue dust bed supports meteors with counter-moving debris. Bass spikes and drops launch heads, a presence band adds dust, buildups lengthen tails, and drops scatter a cool sparkle cloud.',

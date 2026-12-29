@@ -2,37 +2,36 @@ import { AudioReleaseBuilder, type AudioReleaseSeed } from './audioReleaseBuilde
 
 /** These are musical scenes: each engine has its own build and drop gesture. */
 export const RELEASE_AUDIO_A_DESCRIPTIONS: Record<string, string> = {
-  'Noctilucent Origami': 'Teal and coral recursive paper fans breathe with bass. A build folds the fans into their alternate pattern; drops open their seams into luminous facets.',
+  'Noctilucent Origami': 'A zigzag-pleated sheet of paper, night blue on one side and coral on the other. Bass works the folds open and shut, loudness slides the sheet along, a build deepens its shadows, and a drop spreads the coral side.',
   'Copper Circuit Tide': 'Copper and jade hexagonal circuits drift across the panel. Treble adds fine detail, builds bend the circuits, and drops reconnect the maze with a fading echo.',
   'Chromafluid Cathedral': 'Violet smoke rises through hexagonal stained glass. Stereo balance steers the dye, relative bass feeds it, builds tighten its symmetry, and drops release a spreading puff.',
   'Mycelium Crescendo': 'Moss and amber Turing labyrinths grow slowly in quiet passages. Builds accelerate their fine structure; drops seed a new organism and briefly reveal its bright veins.',
   'Harmonic Lantern Loom': 'Amber paper lanterns hang on every other crossing of an indigo and violet weave and ride its threads sideways, faster when the music is loud. The voice widens the lanterns, pitch tints them from amber to rose, builds swell them, and drops open them wide.',
   'Abyssal Julia Bloom': 'An indigo and seafoam Julia reef slowly turns with the music. Vocals reshape its islands, builds dive inward, and drops pull the camera back into a broad coral bloom.',
-  'Opal Resonance Basin': 'Opal waves ripple on each beat. Energy changes their travel speed, builds extend their resonance, and drops send a stronger ripple through a rotating mirrored basin.',
+  'Opal Resonance Basin': 'Opal bands of pink, mint and violet travel out across a bowl, faster when the music is loud. Each beat sends a ripple through the stone, builds extend its resonance, and drops send a stronger one.',
 }
 
 function noctilucentOrigami(): AudioReleaseSeed {
   const b = new AudioReleaseBuilder('Noctilucent Origami', ['matrix', 'ring'], ['#030a16', '#16bbaa', '#ff927d'])
-  b.node('fans', 'SliceTiling', { lattice: 'hex', depth: 2, preset: 'snowflake', symmetry: 'dihedral', cells: 1.45, edge: 0.025, seed: 421 })
-  b.map('fold', 'buildup', 'result', 0.05, 0.92)
-  b.map('breathing', 'fft', 'bass', 0.02, 0.5)
-  b.map('turn', 'energy', 'result', 1.2, 17)
-  b.map('seams', 'dropEnvelope', 'result', 0.012, 0.11)
-  b.node('cellColour', 'FieldMath', { fieldOp: 'multiply' })
-  b.node('facetDetail', 'FieldLevels', { low: 0, high: 0.62 })
-  b.node('shade', 'FieldToFrame')
-  b.node('soften', 'Blur2D', { amount: 0.055 })
-  b.wire('fold', 'result', 'fans', 'morph')
-  b.wire('breathing', 'result', 'fans', 'warp')
-  b.wire('turn', 'result', 'fans', 'spin')
-  b.wire('seams', 'result', 'fans', 'edge')
-  b.wire('fans', 'field', 'cellColour', 'a')
-  b.wire('fans', 'cell', 'cellColour', 'b')
-  b.wire('cellColour', 'field', 'facetDetail', 'field')
-  b.wire('facetDetail', 'field', 'shade', 'field')
-  b.wire('palette', 'palette', 'shade', 'paletteIn')
-  b.wire('shade', 'frame', 'soften', 'frame')
-  return b.finish('soften')
+  // Slanted pleats mirrored strip by strip make the zigzag of a folded sheet.
+  // The slant is how far the sheet is folded: bass works it open and shut.
+  b.node('breath', 'Smooth', { response: 0.12, fall: 0.45 })
+  b.wire('fft', 'bass', 'breath', 'value')
+  b.map('fold', 'breath', 'result', 76, 56, 0.2, 0.8)
+  b.map('glide', 'energy', 'result', 0.015, 0.18)
+  b.node('pleats', 'GradientField', { gradientType: 'linear', repeat: 2 })
+  b.wire('fold', 'result', 'pleats', 'angle').wire('glide', 'result', 'pleats', 'speed')
+  // Mirrored across only: a cell that also repeats down the panel tears wherever the pleats do not fit it.
+  b.node('sheet', 'FieldTransform', { strength: 0, tilesX: 2, tilesY: 1, edgeMode: 'mirror', sampling: 'nearest' })
+  b.wire('pleats', 'field', 'sheet', 'field')
+  // Two sides of the paper, each shaded from its crease: night blue to ice, wine to coral.
+  b.node('paper', 'CustomPalette', { colors: ['#06124a', '#1470b0', '#78d8e8', '#3a0a3c', '#c83c64', '#f0a088'], positions: [0, 0.3, 0.52, 0.56, 0.8, 1] })
+  b.node('shade', 'FieldToFrame', { brightness: 0.85 })
+  // A build deepens the shadowed side; a drop stretches the lit coral side across the paper.
+  b.map('shadow', 'buildup', 'result', 0, 0.3)
+  b.map('seams', 'dropEnvelope', 'result', 1, 0.85)
+  b.wire('sheet', 'field', 'shade', 'field').wire('paper', 'palette', 'shade', 'paletteIn').wire('shadow', 'result', 'shade', 'low').wire('seams', 'result', 'shade', 'high')
+  return b.finish('shade')
 }
 
 function copperCircuitTide(): AudioReleaseSeed {
@@ -214,18 +213,13 @@ function opalResonanceBasin(): AudioReleaseSeed {
   b.node('splashTrigger', 'Logic', { logicOp: 'or' })
   b.node('impact', 'Math', { mathOp: 'max' })
   b.map('splash', 'impact', 'result', 0.22, 1)
-  // Wave Sim takes whole solver steps per frame. Two to seven steps under a
-  // 13x level gain turned the wrapped interference left by earlier splashes
-  // into full-contrast speckle that changed completely every frame. One to
-  // three steps, rings that die out between beats and a gentler gain keep
-  // each beat's ring readable; the feedback carries it from frame to frame.
+  // Wave Sim takes whole solver steps per frame. More than three, or rings
+  // that outlast the beat, leave full-contrast speckle that changes every frame.
   b.map('waveSpeed', 'energy', 'result', 1, 3.99)
-  b.map('resonance', 'buildup', 'result', 0.94, 0.975)
+  b.map('resonance', 'buildup', 'result', 0.94, 0.985)
   b.node('basin', 'FieldSymmetry', { group: 'p4m', cells: 1, spin: 1.8 })
-  b.node('waveDetail', 'FieldLevels', { low: 0, high: 0.2 })
   b.map('stereoTurn', 'stereo', 'balance', -14, 14)
-  b.node('shade', 'FieldToFrame')
-  b.node('glide', 'FrameFeedback', { delayFrames: 1, fade: 0, amount: 0.6, blendMode: 'normal' })
+  b.node('waveDetail', 'FieldLevels', { low: 0, high: 0.4 })
   b.wire('beat', 'beat', 'splashTrigger', 'a')
   b.wire('song', 'drop', 'splashTrigger', 'b')
   b.wire('splashTrigger', 'result', 'water', 'trigger')
@@ -237,10 +231,29 @@ function opalResonanceBasin(): AudioReleaseSeed {
   b.wire('water', 'field', 'basin', 'field')
   b.wire('stereoTurn', 'result', 'basin', 'rotation')
   b.wire('basin', 'field', 'waveDetail', 'field')
-  b.wire('waveDetail', 'field', 'shade', 'field')
-  b.wire('palette', 'palette', 'shade', 'paletteIn')
-  b.wire('shade', 'frame', 'glide', 'frame')
-  return b.finish('glide')
+  // The stone: bowl-shaped bands bent by a slow cloud, in a closed opal palette.
+  b.node('cloud', 'FieldNoise', { speed: 0.12, scale: 0.3, octaves: 1, seed: 47 })
+  b.node('veins', 'FieldLevels', { low: 0.3, high: 0.7 })
+  b.wire('cloud', 'field', 'veins', 'field')
+  b.node('bowl', 'GradientField', { gradientType: 'radial', repeat: 1 })
+  b.node('stone', 'FieldMath', { fieldOp: 'mix', t: 0.3 })
+  b.wire('bowl', 'field', 'stone', 'a').wire('veins', 'field', 'stone', 'b')
+  // A wave lifts the stone's value, so each ring slides the colours along.
+  b.map('strike', 'dropEnvelope', 'result', 0.22, 0.42)
+  b.node('ringed', 'FieldMath', { fieldOp: 'mix', t: 0.22 })
+  b.wire('strike', 'result', 'ringed', 't')
+  b.wire('stone', 'field', 'ringed', 'a').wire('waveDetail', 'field', 'ringed', 'b')
+  b.node('opal', 'CustomPalette', { colors: ['#f088b4', '#c8e0d8', '#28a898', '#142860', '#7c58d0', '#e088b0', '#40a8b0', '#f088b4'], positions: [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.84, 1] })
+  // The colours run round the closed palette, so the bands travel out from the middle, faster when loud.
+  b.map('shimmer', 'energy', 'result', 0.02, 0.3)
+  b.node('travel', 'Wave', { waveform: 'sawtooth', amplitude: 1 })
+  b.wire('shimmer', 'result', 'travel', 'frequency')
+  b.map('outward', 'travel', 'result', 1, 0)
+  b.node('play', 'PaletteTransform')
+  b.wire('opal', 'palette', 'play', 'paletteIn').wire('outward', 'result', 'play', 'offset')
+  b.node('shade', 'FieldToFrame', { low: 0.05, high: 0.85, brightness: 0.85 })
+  b.wire('ringed', 'field', 'shade', 'field').wire('play', 'palette', 'shade', 'paletteIn')
+  return b.finish('shade')
 }
 
 export const RELEASE_AUDIO_A_SEEDS: AudioReleaseSeed[] = [

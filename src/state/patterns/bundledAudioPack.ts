@@ -202,21 +202,26 @@ function whisperAndRoar() {
 function shellAndVortex() {
   const g = new AudioPackBuilder('Shell and Vortex')
   g.node('noise', 'FieldNoise', { noiseType: 'fbm', speed: 0.05, scale: 0.3, octaves: 2 })
-  g.byMood('whirl', 0.04, 0.38)
-  g.byMood('band', 0.55, 0.2)
-  g.node('shell', 'GeometryField', { formulaType: 'fibonacciSpiral', turns: 3, tightness: 0.15 })
+  // Slow loudness itself, not mood, so the loudest music whirls fastest.
+  g.map('whirl', 'moodB', 'result', 0.06, 1, 0.03, 0.22)
+  // Wide enough that the arms shade into one another: thin arms left a 16x16 panel empty.
+  g.byMood('band', 1.6, 1.15)
+  g.node('shell', 'GeometryField', { formulaType: 'fibonacciSpiral', turns: 2, tightness: 0.15 })
   g.wire('whirl', 'result', 'shell', 'speed').wire('band', 'result', 'shell', 'bandWidth')
   g.onKick('zoom', 1, 1.3)
   g.byMood('wobble', 3, 0.6)
   g.node('view', 'FieldTransform', { edgeMode: 'mirror' })
   g.wire('shell', 'field', 'view', 'field').wire('noise', 'field', 'view', 'dx').wire('noise', 'field', 'view', 'dy')
   g.wire('zoom', 'result', 'view', 'zoom').wire('wobble', 'result', 'view', 'strength')
-  g.byMood('fog', 2.5, 0)
+  g.byMood('fog', 1.5, 0)
   g.node('soft', 'FieldBlur')
   g.wire('view', 'field', 'soft', 'field').wire('fog', 'result', 'soft', 'radius')
-  colours(g, ['#fff0d0', '#ffd8e4', '#d8e8ff', '#e4ffd8', '#fff0d0'],
-    ['#00102e', '#00102e', '#00ffd0', '#ffffff', '#ff00a8', '#00102e'], [0, 0.4, 0.55, 0.65, 0.82, 1])
-  return paintField(g, 'soft')
+  colours(g, ['#fff0d0', '#ffb8cc', '#a8c8ff', '#d8ffd0', '#fff0d0'],
+    ['#040a34', '#081a5a', '#00b896', '#a8ffe8', '#c8007c', '#220444', '#040a34'])
+  // The zoom is the beat response, so the picture is not also flashed on every hit.
+  g.node('paint', 'FieldToFrame', { brightness: 0.92 })
+  g.wire('soft', 'field', 'paint', 'field').wire('turned', 'palette', 'paint', 'paletteIn')
+  return g.finish('paint')
 }
 
 /** A soft pastel wheel into a spinning six-fold starburst. */
