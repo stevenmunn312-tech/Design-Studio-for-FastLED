@@ -47,12 +47,13 @@ export const ESP32_S3_RAM_BUDGET_BYTES = 192 * 1024
  * pattern reads the playing track, so a graph inside its budget can still
  * overflow the linker's region.
  *
- * Classic ESP32: the region itself, 124,580 bytes. On 2026-12-27 a 22-pattern
- * show linked at 111,660 and a 25-pattern one overflowed at 141,276.
+ * Classic ESP32: the region itself, 124,580 bytes. A 22-pattern show linked at
+ * 111,660 and a 25-pattern one overflowed at 125,460 (2026-12-30).
  *
  * ESP32-S3: about 287 KB of region less 24 KB, because what the sketch leaves
  * there is most of the heap the decoder, the SD card and the audio processor
- * then allocate from. 110 patterns linked at 249,820; 133 overflowed.
+ * then allocate from. On 2026-12-30 the 133 patterns from 81 on linked at
+ * 252,748, and all 213 overflowed the region by 5,416.
  */
 const PLAYER_STATIC_RAM_CEILINGS = new Map<number, number>([
   [CLASSIC_ESP32_RAM_BUDGET_BYTES, 124_580],

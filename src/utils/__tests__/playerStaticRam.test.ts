@@ -52,7 +52,7 @@ describe('SD player static RAM', () => {
   // in that range were rebuilt: about 10 to 16 KB less than before.
   it.each([
     [S3, 1, 40, 60_420], [S3, 41, 60, 64_684], [S3, 61, 80, 54_572],
-    [S3, 81, 153, 182_300], [S3, 154, 213, 159_764], [S3, 81, 190, 239_660],
+    [S3, 81, 153, 182_300], [S3, 154, 213, 159_764], [S3, 81, 190, 218_252],
     [CLASSIC, 1, 10, 46_404], [CLASSIC, 41, 60, 66_396], [CLASSIC, 154, 175, 111_660],
     [CLASSIC, 81, 105, 125_460], [CLASSIC, 81, 153, 184_020],
   ])('%s, patterns %i-%i: within 8 KB of the measured %i bytes', (profileId, first, last, measured) => {
@@ -60,7 +60,9 @@ describe('SD player static RAM', () => {
   })
 
   it('refuses the shows that overflowed the linker and passes the ones that linked', () => {
-    for (const [profileId, first, last] of [[S3, 81, 213], [CLASSIC, 81, 105]] as const) {
+    // Since the audio patterns were rebuilt, every pattern from 81 on links in one
+    // ESP32-S3 player (252,748 bytes); all 213 overflow its region by 5,416.
+    for (const [profileId, first, last] of [[S3, 1, 213], [CLASSIC, 81, 105]] as const) {
       const show = player(profileId, first, last)
       const found = issue(show)
       expect(found?.message).toContain('Take some patterns out of the Pattern Collection')
