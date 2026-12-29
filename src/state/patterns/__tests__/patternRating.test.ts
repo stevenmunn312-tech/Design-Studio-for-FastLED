@@ -383,6 +383,25 @@ describe('ratePattern trust gate', () => {
     expect(rating.skipped).toBeFalsy()
   })
 
+  it('asks about a formula held in a nested group, and skips it on a no', async () => {
+    const groups = {
+      inner: {
+        nodes: [node('cf', 'FormulaPattern', 'pattern', { formula: 'sin(x*3+t)*0.5+0.37' }), node('o', 'GroupOutput', 'output')],
+        edges: [edge('e2', 'cf', 'o', 'frame', 'frame')],
+      },
+    }
+    const saved = savedPattern('nested', [
+      node('g', 'Group', 'pattern', { groupId: 'inner' }),
+      node('out', 'GroupOutput', 'output'),
+    ], [edge('e1', 'g', 'out', 'frame', 'frame')])
+    const confirmTrust = vi.fn(async () => false)
+
+    const rating = await ratePattern(saved, { groups, confirmTrust })
+    expect(confirmTrust).toHaveBeenCalledTimes(1)
+    expect(rating.skipped).toBe(true)
+    expect(isPatternContentTrusted(saved.subgraph, groups)).toBe(false)
+  })
+
   it('does not ask about a bundled pattern', async () => {
     const confirmTrust = vi.fn(async () => true)
     const saved = { ...formulaPattern('bundled'), bundled: true }

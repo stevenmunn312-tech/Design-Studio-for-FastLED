@@ -1231,9 +1231,9 @@ export async function ratePattern(saved: SavedPattern, opts: RateOptions): Promi
   // trusted by definition; anything else is checked against the
   // content-addressed trust store, and the user is asked only when running it
   // would actually execute gated Formula/Code logic.
-  let trusted = saved.bundled || isPatternContentTrusted(saved.subgraph)
+  let trusted = saved.bundled || isPatternContentTrusted(saved.subgraph, opts.groups)
   if (!trusted && patternNeedsTrust(saved.subgraph, opts.groups)) {
-    trusted = await (opts.confirmTrust ?? promptPatternTrust)(saved)
+    trusted = await (opts.confirmTrust ?? ((pattern: SavedPattern) => promptPatternTrust(pattern, opts.groups)))(saved)
     if (!trusted) {
       const skipped: PatternRating = {
         patternId: saved.id, name: saved.name, bundled: !!saved.bundled,

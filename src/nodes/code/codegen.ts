@@ -4,6 +4,7 @@ import { codeInputNames } from '../../state/codeInputs'
 import { nodeFormulaCpp } from '../shared/formulaLang'
 import type { NodeEmitters } from '../../codegen/emitContext'
 import { centeredCpp } from '../../state/evaluator/formula'
+import { cppComment } from '../../codegen/cppLiterals'
 
 export const CODE_EMITTERS: NodeEmitters = {
   FormulaPattern({ node, p, ln, f, ownBuf, paletteExpr, needsT, needsShims, needsPhi }) {
@@ -47,7 +48,7 @@ export const CODE_EMITTERS: NodeEmitters = {
     const global = String(p.globalCode ?? '').trim()
     const code = String(p.code ?? '')
     if (global) {
-      globalLines.push(`// ── Code node ${node.id} — globals ──`)
+      globalLines.push(`// ── Code node ${cppComment(node.id)} — globals ──`)
       for (const line of global.split('\n')) globalLines.push(line)
       globalLines.push(``)
     }

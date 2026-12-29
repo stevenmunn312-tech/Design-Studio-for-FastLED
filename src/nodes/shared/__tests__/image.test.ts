@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { animatedImageFrame, asAnimatedImage, asImage, sampleImageToFrame } from '../image'
+import { animatedImageFrame, asAnimatedImage, asImage, imageByte, sampleImageToFrame } from '../image'
 
 describe('asImage', () => {
   it('accepts a well-formed image', () => {
@@ -11,6 +11,20 @@ describe('asImage', () => {
     expect(asImage(null)).toBeNull()
     expect(asImage('nope')).toBeNull()
     expect(asImage({ w: 2, h: 2 })).toBeNull()
+  })
+
+  // A project file can hold anything in these arrays, and the values are
+  // written into the generated sketch, so the right length is not enough.
+  it('rejects pixel and alpha values that are not finite numbers', () => {
+    expect(asImage({ w: 1, h: 1, pixels: ['1', 2, 3] })).toBeNull()
+    expect(asImage({ w: 1, h: 1, pixels: [1, null, 3] })).toBeNull()
+    expect(asImage({ w: 1, h: 1, pixels: [1, 2, Number.NaN] })).toBeNull()
+    expect(asImage({ w: 1, h: 1, pixels: [1, 2, 3], alpha: ['255'] })).toBeNull()
+    expect(asAnimatedImage({ frames: [{ w: 1, h: 1, pixels: [1, 2, {}] }], durations: [100] })).toBeNull()
+  })
+
+  it('stores each value as one byte', () => {
+    expect([-4, 0, 12.6, 255, 900].map(imageByte)).toEqual([0, 0, 13, 255, 255])
   })
 
   it('rejects bad dimensions and mismatched pixel length', () => {

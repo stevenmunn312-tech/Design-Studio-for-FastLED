@@ -75,6 +75,16 @@ share link, migrating it where a shape has changed.
   accepted; it used to raise the "can damage the LEDs" card.
 - A group's Group Output can no longer be deleted, since nothing could put it back.
 
+### Security
+
+- A project file from somewhere else could carry text that ended up as code in
+  the sketch Studio generated from it. The **Image** node now checks every
+  stored pixel value and writes each one as a byte, and the **Code** node no
+  longer lets a node's id leave its comment line.
+- **Pattern Insights** asks before it runs a pattern whose Formula or Code node
+  sits inside a nested group. It asked only when that node sat at the top
+  level, so a nested one ran in the scan without the question.
+
 ### Fixed
 
 - The Board menu stays on screen the first time it opens. It could run off the

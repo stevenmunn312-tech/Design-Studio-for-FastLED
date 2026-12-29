@@ -143,9 +143,31 @@ export function rememberContent(
   if (grew) persist()
 }
 
-/** A saved pattern's content is known - see `isContentKnown`. */
-export function isPatternContentTrusted(subgraph: GraphContent): boolean {
-  return isContentKnown(subgraph.nodes)
+/** The nested groups a subgraph reaches through its Group nodes, at any
+ *  depth. Running the subgraph runs these too, so whatever is asked of the
+ *  subgraph - is it known, remember it - has to be asked of them as well. */
+function reachableGroups(subgraph: GraphContent, groups: GroupRegistry): Record<string, GraphContent> {
+  const reached: Record<string, GraphContent> = {}
+  const walk = (content: GraphContent) => {
+    for (const node of content.nodes) {
+      const data = node.data as { nodeType?: string; properties?: { groupId?: unknown } } | undefined
+      if (data?.nodeType !== 'Group') continue
+      const groupId = String(data.properties?.groupId ?? '')
+      const nested = groupId ? groups[groupId] : undefined
+      // Seen-before also stops a group that (transitively) contains itself.
+      if (!nested || groupId in reached) continue
+      reached[groupId] = nested
+      walk(nested)
+    }
+  }
+  walk(subgraph)
+  return reached
+}
+
+/** A saved pattern's content is known, nested groups included - see
+ *  `isContentKnown`. `groups` is the registry the pattern will run against. */
+export function isPatternContentTrusted(subgraph: GraphContent, groups: GroupRegistry = {}): boolean {
+  return isContentKnown(subgraph.nodes, reachableGroups(subgraph, groups))
 }
 
 /**
@@ -249,8 +271,8 @@ export function workspaceNeedsTrust(
   return holds.formulaOrCode || holds.artnet
 }
 
-export function trustPatternContent(subgraph: GraphContent): void {
-  rememberContent(subgraph.nodes)
+export function trustPatternContent(subgraph: GraphContent, groups: GroupRegistry = {}): void {
+  rememberContent(subgraph.nodes, reachableGroups(subgraph, groups))
 }
 
 /** Test-only: clear the in-memory + persisted trust set between test cases. */

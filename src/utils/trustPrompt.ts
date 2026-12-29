@@ -4,6 +4,7 @@ import { useProjectStore } from '../state/projectStore'
 import { captureWorkspace } from '../state/workspacePersistence'
 import { isPatternContentTrusted, trustPatternContent } from '../state/patterns/patternTrust'
 import type { SavedPattern } from '../state/patterns/patternLibrary'
+import type { GroupRegistry } from '../state/graphEvaluator'
 
 export const WORKSPACE_CODE_QUESTION_ID = 'workspace-code-question'
 
@@ -42,8 +43,8 @@ const pendingPatternTrust = new Map<string, Promise<boolean>>()
  * deliberately *not* remembered: "skip this one" shouldn't harden into a
  * permanent verdict the user has no obvious way to undo.
  */
-export async function promptPatternTrust(saved: SavedPattern): Promise<boolean> {
-  if (isPatternContentTrusted(saved.subgraph)) return true
+export async function promptPatternTrust(saved: SavedPattern, groups: GroupRegistry = saved.groups ?? {}): Promise<boolean> {
+  if (isPatternContentTrusted(saved.subgraph, groups)) return true
 
   const key = saved.id
   const pending = pendingPatternTrust.get(key)
@@ -57,7 +58,7 @@ export async function promptPatternTrust(saved: SavedPattern): Promise<boolean> 
       cancelLabel: 'Skip this pattern',
       tone: 'danger',
     })
-    if (trust) trustPatternContent(saved.subgraph)
+    if (trust) trustPatternContent(saved.subgraph, groups)
     return trust
   })()
 

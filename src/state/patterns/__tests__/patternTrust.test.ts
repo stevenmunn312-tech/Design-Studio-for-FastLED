@@ -81,6 +81,27 @@ describe('pattern content trust store', () => {
     expect(isPatternContentTrusted(subgraph)).toBe(true)
   })
 
+  // Running a pattern runs the groups it nests, so "known" has to mean all of it.
+  it('counts a formula inside a nested group, at any depth', () => {
+    const outer = content([node('g', 'Group', { groupId: 'mid' }), node('o', 'GroupOutput')])
+    const groups = {
+      mid: content([node('g2', 'Group', { groupId: 'inner' }), node('o', 'GroupOutput')]),
+      inner: content([node('cf', 'FormulaPattern', { formula: '0.25' }), node('o', 'GroupOutput')]),
+      unrelated: content([node('cf', 'FormulaPattern', { formula: '0.75' })]),
+    }
+    expect(isPatternContentTrusted(outer)).toBe(true) // nothing gated without the registry
+    expect(isPatternContentTrusted(outer, groups)).toBe(false)
+    trustPatternContent(outer, groups)
+    expect(isPatternContentTrusted(outer, groups)).toBe(true)
+    // Only what the pattern reaches is remembered.
+    expect(isContentKnown(groups.unrelated.nodes)).toBe(false)
+  })
+
+  it('survives a group that contains itself', () => {
+    const loop = content([node('g', 'Group', { groupId: 'loop' }), node('cf', 'FormulaPattern', { formula: '0.1' })])
+    expect(isPatternContentTrusted(loop, { loop })).toBe(false)
+  })
+
   it('does not carry trust over to an edited copy', () => {
     trustPatternContent(subgraph)
     const edited = content([node('cf', 'FormulaPattern', { formula: '0.9' }), node('o', 'GroupOutput')])

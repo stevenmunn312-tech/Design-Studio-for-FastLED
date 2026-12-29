@@ -50,6 +50,28 @@ export interface ImageTransform {
   dithering?: ImageDithering
 }
 
+// Arrays already checked element by element. A stored image is immutable, so
+// the per-frame callers pay for the walk once per array.
+const checkedByteLists = new WeakSet<object>()
+
+/** Whether every element is a finite number. A project file can hold anything
+ *  here, and these values are written into generated C++, so the length alone
+ *  is not a check. */
+function isNumberList(list: unknown[]): list is number[] {
+  if (checkedByteLists.has(list)) return true
+  for (let i = 0; i < list.length; i++) {
+    const value = list[i]
+    if (typeof value !== 'number' || !Number.isFinite(value)) return false
+  }
+  checkedByteLists.add(list)
+  return true
+}
+
+/** A stored pixel or alpha value as the byte the firmware array holds. */
+export function imageByte(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(Number(value)) || 0))
+}
+
 /** Validate an unknown value as ImageData, or null if it isn't one. */
 export function asImage(value: unknown): ImageData | null {
   if (!value || typeof value !== 'object') return null
@@ -57,11 +79,9 @@ export function asImage(value: unknown): ImageData | null {
   const w = v.w, h = v.h, pixels = v.pixels, alpha = v.alpha
   if (typeof w !== 'number' || typeof h !== 'number') return null
   if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0) return null
-  if (!Array.isArray(pixels) || pixels.length !== w * h * 3) return null
-  if (alpha !== undefined && (!Array.isArray(alpha) || alpha.length !== w * h)) return null
-  return alpha === undefined
-    ? { w, h, pixels: pixels as number[] }
-    : { w, h, pixels: pixels as number[], alpha: alpha as number[] }
+  if (!Array.isArray(pixels) || pixels.length !== w * h * 3 || !isNumberList(pixels)) return null
+  if (alpha !== undefined && (!Array.isArray(alpha) || alpha.length !== w * h || !isNumberList(alpha))) return null
+  return alpha === undefined ? { w, h, pixels } : { w, h, pixels, alpha }
 }
 
 /** Validate a decoded animated image. All frames must share one geometry. */

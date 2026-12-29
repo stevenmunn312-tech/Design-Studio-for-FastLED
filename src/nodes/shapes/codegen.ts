@@ -13,7 +13,7 @@ import {
   textLetterSpacing,
 } from '../shared/font'
 import { nodeTextFont } from '../shared/customFont'
-import { asAnimatedImage, asImage } from '../shared/image'
+import { asAnimatedImage, asImage, imageByte } from '../shared/image'
 import { hexToRgb } from '../../state/palettes/polinePalette'
 import { rateCpp, SPEED_MAX } from '../shared/speedRange'
 import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
@@ -797,8 +797,8 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     const sampling = p.sampling === 'smooth' ? 'smooth' : 'nearest'
     const fl = (value: number) => floatLit(value)
     ln(`  { // ${node.data.nodeType} ${img.w}x${img.h}`)
-    ln(`    static const uint8_t _img_${id}[] PROGMEM = {${storedPixels.join(',')}};`)
-    if (storedAlpha) ln(`    static const uint8_t _imga_${id}[] PROGMEM = {${storedAlpha.join(',')}};`)
+    ln(`    static const uint8_t _img_${id}[] PROGMEM = {${storedPixels.map(imageByte).join(',')}};`)
+    if (storedAlpha) ln(`    static const uint8_t _imga_${id}[] PROGMEM = {${storedAlpha.map(imageByte).join(',')}};`)
     if (animation) ln(`    static const uint32_t _imgd_${id}[] PROGMEM = {${animation.durations.map((duration) => Math.round(duration)).join(',')}};`)
     ln(`    const int _iw=${img.w}, _ih=${img.h};`)
     ln(`    int _rot=(((int)roundf(${nanZeroCpp(f('rotation', 'rotation', Number(p.rotation ?? 0)))}/90.0f))%4+4)%4, _rw=(_rot&1)?_ih:_iw, _rh=(_rot&1)?_iw:_ih;`)

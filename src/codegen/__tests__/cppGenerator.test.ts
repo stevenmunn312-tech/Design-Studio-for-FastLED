@@ -1259,6 +1259,15 @@ describe('generateCpp', () => {
     expect(cpp.indexOf('CRGB* leds = buf_cd;')).toBeGreaterThan(cpp.indexOf('void loop()'))
   })
 
+  // A node id comes from the project file, so it is file content like any label.
+  it('keeps a Code node id on its one comment line', () => {
+    const id = 'cd\nint stray = 1;\n//'
+    const cd = node(id, 'Code', 'pattern', { globalCode: 'uint8_t hue = 0;', code: 'leds[0] = CRGB(hue, 0, 0);' })
+    const lines = generateCpp([cd, outputNode], [edge('e1', id, 'out', 'frame', 'frame')]).split('\n')
+    expect(lines).not.toContain('int stray = 1;')
+    expect(lines.filter((line) => line.includes('Code node'))).toHaveLength(1)
+  })
+
   it('seeds a Code node buffer from a wired frame input', () => {
     const sc = node('sc', 'SolidColor', 'pattern', { r: 0, g: 0, b: 255 })
     const cd = node('cd', 'Code', 'pattern', { code: 'fadeToBlackBy(leds, NUM_LEDS, 40);' })
