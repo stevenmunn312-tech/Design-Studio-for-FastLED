@@ -3,7 +3,7 @@
 Runbook for the online parts library: where it is hosted, who holds its signing
 keys, and how a part is published. The transport contract (envelope, index
 payload, key rotation) is in the [parts library](../design/parts-library.md#transport).
-One hundred and thirty-one parts are published (last published 2026-12-29); the live
+One hundred and forty-eight parts are published (last published 2026-12-29); the live
 `index.json` is the list.
 
 ## Which releases can download parts
@@ -257,3 +257,32 @@ agent independent of the drafter. The live files matched their signed SHA-256.
 - **Needs a transistor.** The input wants 4 V and up to 25 mA. The app has no block for
   that, so the diagram draws the pin straight to a GPIO and the wiring note
   corrects it.
+
+### The fourth 2026-12-29 batch
+
+Seventeen parts, source-checked by three agents independent of the drafter, and
+published on Steve's go. Every live file matched its signed SHA-256.
+
+- **Parts.** M5Stack NeoHEX, ENTTEC 24 V RGB strip and Flexfire 24 V RGB+CCT strip;
+  SN74AHCT245N; Mean Well HLG-240H-24, GST60A05-P1J, GST120A12-R7B and SD-200B-5;
+  D4184 dual MOSFET module and Adafruit Power Relay FeatherWing; Noctua NF-A12x25 5V
+  PWM; Adafruit 100 mm arcade button, microSD breakout 254 and MAX98306 amplifier;
+  Panasonic EKMC1603111; Waveshare 2-inch LCD; Chauvet DMX-4.
+- **Facts no source settles.** Whether the Flexfire pad printed `C` is green; the
+  ENTTEC strip's watts for each colour; the arcade button's lamp current and polarity;
+  the D4184 module's rating from 3.3 V logic; the DMX value at which a DMX-4 output
+  switches on.
+- **Limits chosen on the safe side.** The Waveshare LCD is 3.3 V only: Waveshare also
+  lists 5 V, but its schematic has no regulator and the controller's limit is 4.6 V.
+  The SD-200B-5 is planned from 24 V, not 19 V, because it gives full load only from
+  there. The D4184 module is planned at 10 A, not the seller's 15 A. The relay's coil
+  is allowed 150 mA, where Adafruit says about 100 mA.
+- **Corrected by the check.** Kycon numbers the pins of the GST120A12's socket
+  differently from Mean Well's plug; the first wiring note would have joined +12 V to
+  negative. Also the DMX-4's switch-mode display, the PIR sensor's pull-down value and
+  the NeoHEX's pixel order, which its own schematic confirms. Noctua's site refused the checker;
+  Steve supplied its specification page and photographs, which confirmed the ratings
+  and corrected the drawing's hub, corner pads and cable exit.
+- **Terminal order.** `powerConverter.terminals` lists the SD-200B-5 from terminal 1,
+  the DC input, because the app reads the first two as the input. Seen from above the
+  order is the reverse.

@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 22 LED chipsets, 110 parts bundled with the app, 131 in the online library.
+67 boards, 22 LED chipsets, 110 parts bundled with the app, 148 in the online library.
 
 ## Boards
 
@@ -408,6 +408,8 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - 24 V white COB LED strip, 480 chips/m, 10 W/m
 - Adafruit LED pixel seed strand, 100 pixels at 10 cm, 5 V
 - Adafruit NeoPixel RGBW Stick, 8 pixels
+- ENTTEC 24 V RGB 5050 strip — 6 LEDs at 60 LEDs/m
+- Flexfire ColorBright 24 V RGB + tunable white strip — 6 LEDs at 60 LEDs/m
 - SK6812 RGBW strip — 14 pixels at 144 LEDs/m
 - SK6812 RGBW strip — 3 pixels at 30 LEDs/m
 - WS2811 12 mm bullet pixel string, 5 V, IP68
@@ -433,6 +435,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Adafruit NeoPixel FeatherWing, 4×8 (32 pixels)
 - Adafruit NeoPixel LED outdoor netting, 20×20, 1 m square, 12 V
 - Adafruit NeoPixel NeoMatrix 8×8 (64 pixels), 5 V
+- M5Stack NeoHEX, 37 RGB LEDs, 5 V
 
 ### LED outputs › HUB75 panels
 
@@ -447,8 +450,13 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - HUB75 panel, 64×64 P2.5
 - HUB75 panel, 64×64 P3
 
+### LED outputs › Data links and level shifting
+
+- 74AHCT245 level shifter (DIP-20)
+
 ### Inputs › Buttons and touch
 
+- 100 mm arcade button with LED (Adafruit 1185)
 - 12 mm tactile push switch (Adafruit 1119)
 - 30 mm arcade button with LED, red (Adafruit 3489)
 - 60 mm arcade button with LED (Adafruit 1192)
@@ -478,6 +486,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### Inputs › DMX and MIDI
 
+- Chauvet DJ DMX-4 dimmer and switch pack (4-channel mode)
 - Chauvet DJ Intimidator Spot 160 ILS moving head (11-channel mode)
 - Chauvet DJ SlimPAR 56, 7-channel mode
 - Eliminator Mega Par Profile EP LED par (5-channel mode)
@@ -493,6 +502,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - Adafruit mini PIR motion sensor (4871)
 - AM312 mini PIR motion sensor
+- Panasonic PaPIRs EKMC1603111 motion sensor (12 m)
 
 ### Inputs › Motion and presence › Radar (microwave and mmWave)
 
@@ -545,6 +555,10 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Adafruit PCF8523 real-time clock (3295)
 - PCF8563 RTC module (CR1220)
 
+### Storage
+
+- Adafruit microSD card breakout board+ (3.3 V or 5 V)
+
 ### Network
 
 - USR-ES1 W5500 Ethernet module (W5500 Lite)
@@ -552,6 +566,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### Audio › Power amplifiers
 
 - Adafruit MAX9744 2 × 20 W stereo amplifier
+- Adafruit MAX98306 2 × 3.7 W stereo amplifier
 - TPA3116D2 2 × 50 W stereo amplifier board (AUX, volume)
 
 ### Displays › Segment displays
@@ -569,11 +584,15 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - ST7735S 1.8-inch 128x160 TFT (red PCB, SD slot)
 - Waveshare 1.69-inch 240×280 LCD module (ST7789V2)
 - Waveshare 1.9-inch 170×320 LCD module (ST7789V2)
+- Waveshare 2-inch 240×320 LCD module (ST7789VW)
 
 ### Power › Supplies
 
+- Mean Well GST120A12-R7B desktop power supply (12 V 8.5 A)
+- Mean Well GST60A05-P1J desktop power supply (5 V 6 A)
 - Mean Well HDR-60-5 DIN-rail power supply (5 V 6.5 A)
 - Mean Well HLG-150H-12 power supply (12 V 12.5 A, IP67)
+- Mean Well HLG-240H-24 power supply (24 V 10 A, IP67)
 - Mean Well LPV-100-12 power supply (12 V 8.5 A, IP67)
 - Mean Well LPV-100-24 power supply (24 V 4.2 A, IP67)
 - Mean Well LPV-60-5 power supply (5 V 8 A, IP67)
@@ -603,9 +622,17 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Pololu D36V50F5 5 V step-down regulator (5.5 A)
 - Pololu D42V110F5 5 V step-down regulator (11 A)
 
+### Power › Power conversion › Chassis DC-DC converters
+
+- Mean Well SD-200B-5 DC-DC converter (24 V in, 5 V 34 A)
+
 ### Power › Power conversion › USB-C PD triggers
 
 - Adafruit HUSB238 USB-C PD trigger breakout
+
+### Power › Switching › Relays
+
+- Adafruit Power Relay FeatherWing
 
 ### Power › Switching › Solid-state relays
 
@@ -614,9 +641,11 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### Power › Switching › MOSFET switches
 
 - Adafruit MOSFET driver, STEMMA JST PH (AO3406)
+- D4184 dual MOSFET switch module (HW-517)
 
 ### Cooling
 
+- Noctua NF-A12x25 5V PWM fan (120 mm)
 - Noctua NF-A8 5V PWM fan (80 mm)
 
 ### I/O expansion
