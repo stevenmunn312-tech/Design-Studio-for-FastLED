@@ -1020,7 +1020,7 @@ const BUNDLED_BEST_ON: Record<string, PatternFormTag[]> = {
   'Beat Temple': ['matrix', 'ring'],
   'Cellular Percussion Grid': ['matrix'],
   'Ember Mandala': ['matrix', 'ring'],
-  'Fibonacci Spiral Drive': ['matrix', 'ring'],
+  'Fibonacci Spiral Drive': ['matrix'],
   'Golden Ratio Cathedral': ['matrix', 'ring'],
   // Ring dropped 2026-11-17: the content sits inside the circle a ring reads, so a ring stays dark.
   'Harmonic Shard Array': ['matrix'],

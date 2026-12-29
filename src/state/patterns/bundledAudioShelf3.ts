@@ -316,9 +316,9 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       studioNode('mids', 'Smooth', -880, -180, { response: 0.08, fall: 0.4 }),
       studioNode('open', 'MapRange', -600, -180, { inMin: 0.2, inMax: 0.8, outMin: 0.25, outMax: 0.45 }),
       studioNode('slow', 'Smooth', -880, 160, { response: 1.2 }),
-      studioNode('slowClamp', 'Clamp', -740, 320, { min: 0, max: 0.5 }),
-      studioNode('turn', 'MapRange', -600, 160, { inMin: 0, inMax: 0.5, outMin: 2, outMax: 38 }),
-      studioNode('flow', 'MapRange', -600, 480, { inMin: 0, inMax: 0.5, outMin: 0.03, outMax: 0.2 }),
+      studioNode('slowClamp', 'Clamp', -740, 320, { min: 0, max: 0.8 }),
+      studioNode('turn', 'MapRange', -600, 160, { inMin: 0, inMax: 0.8, outMin: 2, outMax: 60 }),
+      studioNode('flow', 'MapRange', -600, 480, { inMin: 0, inMax: 0.8, outMin: 0.03, outMax: 0.32 }),
       studioNode('rose', 'ShapeField', -300, -60, { shape: 'rose', fieldMode: 'distance', petals: 6, range: 1 }),
       studioNode('light', 'Wave', -300, 480, { waveform: 'sawtooth', amplitude: 1 }),
       studioNode('glass', 'CustomPalette', -300, 800, {
