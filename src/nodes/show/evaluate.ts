@@ -290,17 +290,19 @@ function evalClockWipe(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAUL
 }
 
 function evalPush(a: Frame, b: Frame, tt: number, direction: string, W = DEFAULT_W, H = DEFAULT_H): Frame {
+  // One whole-pixel shift for both frames, so they always meet with no gap.
+  const sx = Math.round(tt * W), sy = Math.round(tt * H)
   return buildFrame(W, H, (x, y) => {
       let ax: number, ay: number, bx: number, by: number
       switch (direction) {
         case 'left':
-          ax = Math.round(x - tt * W); ay = y; bx = Math.round(x + (1 - tt) * W); by = y; break
+          ax = x - sx; ay = y; bx = ax + W; by = y; break
         case 'up':
-          ax = x; ay = Math.round(y - tt * H); bx = x; by = Math.round(y + (1 - tt) * H); break
+          ax = x; ay = y - sy; bx = x; by = ay + H; break
         case 'down':
-          ax = x; ay = Math.round(y + tt * H); bx = x; by = Math.round(y - (1 - tt) * H); break
+          ax = x; ay = y + sy; bx = x; by = ay - H; break
         default: // 'right'
-          ax = Math.round(x + tt * W); ay = y; bx = Math.round(x - (1 - tt) * W); by = y
+          ax = x + sx; ay = y; bx = ax - W; by = y
       }
       if (bx >= 0 && bx < W && by >= 0 && by < H) return { ...b[by][bx] }
       if (ax >= 0 && ax < W && ay >= 0 && ay < H) return { ...a[ay][ax] }

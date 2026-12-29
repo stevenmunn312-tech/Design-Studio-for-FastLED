@@ -257,3 +257,12 @@ describe('serializeKeyCombo', () => {
     expect(RESERVED_COMBOS.has('Ctrl+K')).toBe(true)
   })
 })
+
+describe('reserved app shortcuts', () => {
+  it.each(['Escape', 'F1', '?', 'F8', 'F10'])('refuses %s with any modifiers', (key) => {
+    for (const mods of [{ shiftKey: true }, { ctrlKey: true, altKey: true }]) {
+      const combo = serializeKeyCombo({ key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods })
+      expect(RESERVED_COMBOS.has(combo)).toBe(true)
+    }
+  })
+})

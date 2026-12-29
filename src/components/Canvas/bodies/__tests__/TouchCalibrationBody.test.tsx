@@ -182,6 +182,19 @@ describe('Touch calibration node action', () => {
     expect(stopSerial).toHaveBeenCalledTimes(1)
   })
 
+  it('opens no serial port when it was closed while still uploading', async () => {
+    let finish: (flashed: boolean) => void = () => {}
+    runUpload.mockImplementation(() => new Promise<boolean>((resolve) => { finish = resolve }))
+    render(<TouchCalibrationBody nodeId="touch" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Calibrate touch' }))
+    await uploadCalibrationSketch()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await act(async () => { finish(true) })
+
+    expect(startSerial).not.toHaveBeenCalled()
+    expect(useTouchCalibrationStore.getState().session).toBeNull()
+  })
+
   // A wizard closed before it uploaded anything has taken nothing to give
   // back, and must not stop a serial monitor the user already had running.
   it('leaves an existing serial connection alone when closed before uploading', () => {

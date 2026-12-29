@@ -600,7 +600,11 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
 
   if (widget.type === 'Text') {
     const fallbackText = displayString(stringProperty(widget, 'text') || displayWidgetBodyFallback(widget))
-    lines.push(`  _cdSetText(${rt}, ${cppPanelStringLiteral(fallbackText)});`)
+    // `_cdSetText` writes nothing when the zeroed buffer already matches, which
+    // would leave a new label with LVGL's own "Text".
+    lines.push(fallbackText
+      ? `  _cdSetText(${rt}, ${cppPanelStringLiteral(fallbackText)});`
+      : `  lv_label_set_text_static(${obj}, "");`)
     lines.push(...labelPaddingLines(obj, widget, emit.document.theme, box, fallbackText))
   } else if (widget.type === 'Numeric Readout') {
     const format = normalizeNumberFormat(widget.properties)
@@ -653,7 +657,8 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
     // `_cdToggleLabel` shows the one that matches. The seed above has already
     // set the state, so the first frame reads right as well.
     const labels = displayToggleLabels(widget)
-    const contents = controlContentsLines(emit, widget, index, obj, text.fontSize, labels.off)
+    // Either word needs the label: an empty Off word still shows the On one.
+    const contents = controlContentsLines(emit, widget, index, obj, text.fontSize, labels.off || labels.on)
     lines.push(...contents)
     if (contents.some((line) => line.includes('lv_label_create('))) {
       lines.push(

@@ -12,6 +12,7 @@ import { lastSketchFor, useUploadStore } from '../upload/uploadStore'
 import { useUiStore } from '../uiStore'
 import { useProjectStore } from '../projectStore'
 import { boardIdOf, boardNodesIn, primaryBoardId } from '../../build/boardPartition'
+import { findPartReferences } from '../../build/parts/partReferences'
 import { debugProfileFor, debugTargetOf } from './debugProfiles'
 import { debugContextFor, type DeferredSketch } from './debugProfile'
 import { parseDebugLine, type DebugFields } from './debugProtocol'
@@ -68,7 +69,11 @@ export function debugRunBlocker(debugNodeId: string): string | null {
   const ctx = debugContextFor(target, root)
   const unavailable = probe.unavailable?.(ctx)
   if (unavailable) return unavailable
-  if (!probe.sketch(ctx)) return 'This part has no pin assigned to test.'
+  if (!probe.sketch(ctx)) {
+    return findPartReferences(ctx.props).some((reference) => reference.kind === 'pin')
+      ? 'This part is wired to an external ADC or expander, which the diagnostic sketch cannot read: use the meter checks.'
+      : 'This part has no pin assigned to test.'
+  }
   const boards = boardNodesIn(root)
   if (boards.length > 1) {
     const partBoard = boardIdOf(target, primaryBoardId(root))
@@ -80,6 +85,27 @@ export function debugRunBlocker(debugNodeId: string): string | null {
   }
   if (!useUploadStore.getState().selectedPort) return 'Choose the board’s port in Upload first.'
   return null
+}
+
+/**
+ * A run lives on the serial monitor. When that closes under it (the port
+ * changed, the board was unplugged, another upload started) the readings
+ * freeze, so end the run and say so. `stop` and `dismiss` replace this.
+ */
+function stopRunWhenSerialCloses() {
+  const unwatch = useUploadStore.subscribe((state) => {
+    if (state.serialConnected) return
+    unwatch()
+    const run = useDebugRunStore.getState().run
+    if (run?.phase !== 'running') return
+    useDebugRunStore.setState({
+      run: {
+        ...run,
+        phase: 'stopped',
+        error: 'Stopped: the serial monitor closed, so no more readings are arriving. This happens when the port changes, the board is unplugged or another upload starts.',
+      },
+    })
+  })
 }
 
 export const useDebugRunStore = create<DebugRunState>((set, get) => ({
@@ -126,6 +152,7 @@ export const useDebugRunStore = create<DebugRunState>((set, get) => ({
         error: connected ? null : 'Uploaded, but the serial port did not open. Reconnect the board and press Run again.',
       },
     })
+    if (connected) stopRunWhenSerialCloses()
   },
 
   ingestLine: (line) => {

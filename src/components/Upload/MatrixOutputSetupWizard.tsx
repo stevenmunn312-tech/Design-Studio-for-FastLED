@@ -5,6 +5,7 @@ import { findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidati
 import { useNetworkCredentialsStore } from '../../state/peripherals/networkCredentials'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
 import { boardByFqbn, engineReady } from '../../state/upload/uploadStore'
+import { useCapacityStore } from '../../state/upload/capacityStore'
 import { useUploadFields } from '../../state/upload/useUploadFields'
 import { SPI_CHIPSETS } from '../../state/nodeLibrary'
 import { matrixWiringApplies, matrixWiringFromProps, validateMatrixLayout } from '../../state/output/xyLayout'
@@ -70,6 +71,9 @@ export default function MatrixOutputSetupWizard() {
     'openCliPopup', 'closeSetupWizard', 'openDeployPopup', 'runUpload', 'activeOutputNodeId',
   )
   const dialogRef = useModalFocus<HTMLDivElement>(closeSetupWizard)
+  // A capacity check holds the helper's build, so a flash waits for it or for
+  // its Cancel, as on the Upload tab.
+  const checkingCapacity = useCapacityStore((s) => s.status === 'checking')
 
   const node = nodes.find((n) => n.id === activeOutputNodeId && n.data.nodeType === 'MatrixOutput')
     ?? nodes.find((n) => n.data.nodeType === 'MatrixOutput')
@@ -403,9 +407,9 @@ export default function MatrixOutputSetupWizard() {
 
             <button
               className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
-              disabled={!uploadReady || busy || graphBlockers.length > 0 || layoutErrors.length > 0}
+              disabled={!uploadReady || busy || checkingCapacity || graphBlockers.length > 0 || layoutErrors.length > 0}
               onClick={handleFlashWiringTest}
-              title={!uploadReady ? 'Finish board and port setup first' : [...graphBlockers, ...layoutErrors].join('\n') || 'Flash a wiring test to confirm the LED output before uploading a creative sketch'}
+              title={checkingCapacity ? 'A capacity check is running. Cancel it, or wait for it to finish.' : !uploadReady ? 'Finish board and port setup first' : [...graphBlockers, ...layoutErrors].join('\n') || 'Flash a wiring test to confirm the LED output before uploading a creative sketch'}
             >
               <Icon name="flask" /> Flash wiring test
             </button>
@@ -413,9 +417,9 @@ export default function MatrixOutputSetupWizard() {
             {form === 'hub75' && (
               <button
                 className={`${styles.wizardButtonBase} ${styles.exportBtn} ${styles.topologyBtn}`}
-                disabled={!uploadReady || busy || graphBlockers.length > 0 || hub75TopologyErrors.length > 0}
+                disabled={!uploadReady || busy || checkingCapacity || graphBlockers.length > 0 || hub75TopologyErrors.length > 0}
                 onClick={handleFlashHub75Topology}
-                title={[...graphBlockers, ...hub75TopologyErrors].join('\n') || 'Hold per-panel coordinates, orientation corners, rotation labels, and chain arrows for this folded HUB75 grid'}
+                title={checkingCapacity ? 'A capacity check is running. Cancel it, or wait for it to finish.' : [...graphBlockers, ...hub75TopologyErrors].join('\n') || 'Hold per-panel coordinates, orientation corners, rotation labels, and chain arrows for this folded HUB75 grid'}
               >
                 <Icon name="compass" /> Flash HUB75 topology
               </button>

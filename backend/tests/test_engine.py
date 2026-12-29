@@ -1476,6 +1476,67 @@ def test_an_fbuild_package_failure_is_not_blamed_on_the_sketch():
     assert "build engine could not set up this board" in lines
 
 
+@pytest.mark.parametrize(("include", "ensure"), [
+    ("Audio.h", "_ensure_fbuild_audio_lib"),
+    (toolchain._LVGL_INCLUDE_MARKER, "_ensure_fbuild_lvgl_lib"),
+    (toolchain._IRREMOTE_INCLUDE, "_ensure_fbuild_irremote_lib"),
+    (toolchain._ZERO_I2S_INCLUDE, "_ensure_fbuild_zero_i2s_lib"),
+    (toolchain._VL53L0X_INCLUDE, "_ensure_fbuild_vl53l0x_lib"),
+    (toolchain._VL53L1X_INCLUDE, "_ensure_fbuild_vl53l1x_lib"),
+    (toolchain._VL53L4CD_INCLUDE, "_ensure_fbuild_vl53l4cd_lib"),
+])
+def test_a_library_that_did_not_download_stops_before_the_compile(monkeypatch, include, ensure):
+    def failed(*_args):
+        yield "[error] could not download\n"
+        return 1
+
+    monkeypatch.setattr(toolchain, "_ensure_fbuild_project", lambda: iter(()))
+    monkeypatch.setattr(toolchain, ensure, failed)
+    monkeypatch.setattr(toolchain, "_fbuild_env_for_fqbn", lambda *a, **k: "esp32_esp32_esp32s3")
+    built = []
+    monkeypatch.setattr(toolchain, "_write_fbuild_main", lambda ino: built.append(ino))
+    ino = include if include.startswith("#include") else f"#include <{include}>"
+
+    lines, result = firmware._drain_compile(
+        firmware._compile_upload_fbuild("Test", ino + "\nvoid setup(){}", "esp32:esp32:esp32s3", ""))
+
+    assert result == (1, "download")
+    assert built == []
+
+
+@pytest.mark.parametrize(("download_rc", "rc", "error_line"), [
+    (1, 1, True),
+    (toolchain._BUILD_CANCELLED, toolchain._BUILD_CANCELLED, False),
+])
+def test_a_library_download_reports_failure_but_not_a_cancel(monkeypatch, tmp_path, download_rc, rc, error_line):
+    def fetch(*_args, **_kwargs):
+        yield "downloading\n"
+        return download_rc
+
+    monkeypatch.setattr(toolchain, "_FBUILD_VL53L1X_LIB_DIR", tmp_path / "VL53L1X")
+    monkeypatch.setattr(toolchain, "_fetch_pinned_library", fetch)
+
+    lines, result = firmware._drain_compile(toolchain._ensure_fbuild_vl53l1x_lib())
+
+    assert result == rc
+    assert ("[error]" in "".join(lines)) is error_line
+
+
+def test_capacity_check_names_an_engine_that_could_not_set_up_the_board(client, monkeypatch):
+    def engine_gap(*_args, **_kwargs):
+        yield "  [engine-gap] fbuild could not install the tools for this board\n"
+        return 1, "engine"
+
+    monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
+    monkeypatch.setattr(toolchain, "_engine_for_board", lambda fqbn, ino="": "fbuild")
+    monkeypatch.setattr(toolchain, "_FBUILD_BIN", "fbuild")
+    monkeypatch.setattr(firmware, "_compile_upload_fbuild", engine_gap)
+
+    r = client.post("/api/compile-check", json={"ino": "void setup(){}", "fqbn": "rp2040:rp2040:rpipico"})
+
+    assert r.json()["error"] == "The build engine could not set up this board — not measured"
+
+
 @pytest.mark.parametrize(("phase", "reason"), [
     ("space", "not enough free disk space"),
     ("download", "A download the build needs did not finish"),

@@ -10,7 +10,7 @@ import { tftInitSequence, tftInitStreamCpp } from '../../../codegen/displays/tft
 import type { StudioEdge, StudioNode } from '../../graphStore'
 import { libraryDefaults, NODE_LIBRARY, tftControllerForProps } from '../../nodeLibrary'
 import { tftLayoutFitValidationIssues } from '../../../utils/validateGraph'
-import { TFT_SCROLL_HOLD_STEPS, TFT_SCROLL_STEP_MS, tftChipFor, tftRotatedSize, tftWindowOrigin } from '../tftSurface'
+import { fitTftText, TFT_SCROLL_HOLD_STEPS, TFT_SCROLL_STEP_MS, tftChipFor, tftRotatedSize, tftWindowOrigin } from '../tftSurface'
 import {
   TRANSPORT_DISPLAY_LAYOUTS, diagnosticsGeometry, fixedTransportGeometry, ledStatusGeometry, nowPlayingGeometry, renderTransportDisplay,
   showStatusGeometry, transportClockGeometry, transportLayoutFits, transportNameAges, transportPowerGeometry, transportWaitingGeometry,
@@ -105,6 +105,25 @@ describe('layouts on a small glass', () => {
     }
     // The 80x160 glass on its side has rows for the words and none for a picture.
     expect(transportLayoutFits('Now Playing', 160, 80)).toBe(false)
+  })
+
+  it('show whole Fixed Transport button words on small glass, on the glass and apart', () => {
+    for (const [width, height] of [[128, 160], [160, 128], [128, 128], [80, 160], [160, 80]]) {
+      const g = fixedTransportGeometry(width, height)
+      const buttons = [g.previous, g.playPause, g.next]
+      const words = ['PREV', 'PAUSE', 'NEXT']
+      expect(buttons.map((b, i) => fitTftText(words[i], b.label.w, b.label.scale)), `${width}x${height}`).toEqual(words)
+      expect(transportLayoutFits('Fixed Transport', width, height), `${width}x${height}`).toBe(true)
+      for (const b of buttons) {
+        expect(b.rect.h).toBeGreaterThanOrEqual(b.label.h + 2)
+        expect(b.rect.y + b.rect.h).toBeLessThanOrEqual(g.volume.y)
+        expect(b.rect.y).toBeGreaterThanOrEqual(g.pattern.y + g.pattern.h)
+      }
+      const [first, second] = buttons
+      expect(second.rect.x >= first.rect.x + first.rect.w || second.rect.y >= first.rect.y + first.rect.h).toBe(true)
+    }
+    // The 240-pixel composition keeps its three scale-2 buttons.
+    expect(fixedTransportGeometry(240, 320).previous.label).toMatchObject({ x: 10, w: 66, scale: 2 })
   })
 
   it('keep the 240-pixel compositions exactly as they were', () => {

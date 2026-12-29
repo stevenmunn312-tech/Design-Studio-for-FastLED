@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDdpFrame, startDdpListener } from '../../../utils/backendClient'
+import { getDdpFrame, startDdpListener, stopDdpListener } from '../../../utils/backendClient'
 import { useDdpStore } from '../ddpStore'
 
 vi.mock('../../../utils/backendClient', () => ({
@@ -41,5 +41,21 @@ describe('DDP input polling', () => {
     vi.mocked(getDdpFrame).mockClear()
     await vi.advanceTimersByTimeAsync(1000)
     expect(vi.mocked(getDdpFrame).mock.calls.length).toBeGreaterThanOrEqual(18)
+  })
+
+  it('stays stopped when stop lands while the helper is still opening the listener', async () => {
+    let opened: (result: { ok: boolean }) => void = () => {}
+    vi.mocked(startDdpListener).mockImplementationOnce(() => new Promise((resolve) => { opened = resolve }) as never)
+    const configuring = useDdpStore.getState().configure({ listenPort: 4048, pixelCount: 16 })
+    await useDdpStore.getState().stop()
+    vi.mocked(stopDdpListener).mockClear()
+    vi.mocked(getDdpFrame).mockClear()
+    opened({ ok: true })
+    await configuring
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(getDdpFrame).not.toHaveBeenCalled()
+    expect(useDdpStore.getState().listening).toBe(false)
+    // The listener the late start opened is closed again.
+    expect(stopDdpListener).toHaveBeenCalledTimes(1)
   })
 })

@@ -257,3 +257,23 @@ describe('stateful signal nodes: preview and firmware agree frame by frame', () 
     expectSame(preview(MATH_EVALUATORS.Trigger, props, 'out', run), firmware(lines, ['trigger'], 'n_n_out', run))
   })
 })
+
+describe('Tempo Clock with one source on Tap and Sync', () => {
+  it('takes one beat from both edges, as the sketch does', () => {
+    const props = { ...libraryDefaults('TempoClock'), bpm: 120 }
+    // Pressed a second apart: 60 BPM.
+    let next = 1500
+    const run = frames(200, (ms) => {
+      const down = ms >= next
+      if (down) next += 1000
+      return { tap: down, sync: down }
+    })
+    const lines = timedControlCpp('TempoClock', 'n', props, {
+      tap: 'in_tap', sync: 'in_sync', reset: 'false', bpm: '120', beatsPerBar: '4', subdivision: '2',
+    })!
+    resetEvaluatorState()
+    const previewed = preview(SIGNAL_EVALUATORS.TempoClock, props, 'bpm', run)
+    expect(Number(previewed[previewed.length - 1])).toBeCloseTo(60, 0)
+    expectSame(previewed, firmware(lines, ['tap', 'sync'], 'n_n_bpm', run), 1e-2)
+  })
+})

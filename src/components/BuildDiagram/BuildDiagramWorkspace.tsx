@@ -46,6 +46,7 @@ import {
   COMMON_NET_CALLOUT_HEIGHT,
   DIAGRAM_LEGEND_BAND,
   diagramContentBottom,
+  itemLayouts,
   physicalAssemblyDiagramHeight,
   providerCorridorCount,
 } from './physicalDiagramLayout'
@@ -383,6 +384,25 @@ export default function BuildDiagramWorkspace() {
       : null
     return coverage ? supplyCoverageSentences(coverage) : null
   }, [electricalPlan, manifest.targetFamily])
+  // Amps add only on one rail, so a build on several is given rail by rail.
+  const loadSaid = useMemo(() => {
+    const totals = electricalPlan.totals
+    if (!totals) return null
+    const perRail = (entries: Array<[number, number]>) => [...entries
+      .reduce((rails, [volts, ma]) => rails.set(volts, (rails.get(volts) ?? 0) + ma), new Map<number, number>())]
+      .map(([volts, ma]) => `${formatCurrentMa(ma)} @ ${formatVoltage(volts)}`)
+      .join(' + ')
+    const mixed = new Set(electricalPlan.outputs.map((output) => output.nominalVoltage)).size > 1
+    return {
+      mixed,
+      design: mixed
+        ? perRail(electricalPlan.outputs.map((output) => [output.nominalVoltage, output.designCurrentMa]))
+        : `${formatCurrentMa(totals.designCurrentMa)} @ ${formatVoltage(totals.nominalVoltage)}`,
+      suggested: `${new Set(totals.supplies.map((supply) => supply.voltage)).size > 1
+        ? perRail(totals.supplies.map((supply) => [supply.voltage, supply.recommendedCurrentMa]))
+        : formatCurrentMa(totals.recommendedSupplyCurrentMa)} / ${formatWattage(totals.recommendedSupplyWattage)}`,
+    }
+  }, [electricalPlan])
   const visibleElectricalPlan = useMemo(() => {
     const visibleIds = new Set(visiblePrimaryItems.map((item) => item.id))
     return calculateElectricalPlan({
@@ -797,18 +817,20 @@ export default function BuildDiagramWorkspace() {
   }
 
   const focusSelected = () => {
-    const layout = allDeviceLayouts.find((entry) => entry.itemId === selectedItemId)
-    if (selectedItemId === 'controller' || !layout) {
-      updateViewport(diagramZoom, controllerBox)
-      return
-    }
-    const bounds = {
-      x: controllerBox.x,
-      y: Math.min(controllerBox.y, layout.y),
-      width: (layout.x + layout.width) - controllerBox.x,
-      height: Math.max(controllerBox.y + controllerBox.height, layout.y + layout.height) - Math.min(controllerBox.y, layout.y),
-    }
-    updateViewport(diagramZoom, bounds)
+    // Where the sheet itself draws the part: a Button of several rows is one
+    // picture per row there. The canvas starts at the frame's left edge.
+    const { items, sourceOf } = splitButtonRows(visiblePrimaryItems, [])
+    const rects = selectedItemId === 'controller' ? [] : itemLayouts(items)
+      .filter((layout) => (sourceOf.get(layout.item.id) ?? layout.item.id) === selectedItemId)
+    const target = rects.length > 0 ? rects : [controllerBox]
+    const x = Math.min(...target.map((rect) => rect.x))
+    const y = Math.min(...target.map((rect) => rect.y))
+    updateViewport(diagramZoom, {
+      x: x - canvasFrame.x,
+      y,
+      width: Math.max(...target.map((rect) => rect.x + rect.width)) - x,
+      height: Math.max(...target.map((rect) => rect.y + rect.height)) - y,
+    })
   }
 
   const resetView = () => {
@@ -959,9 +981,9 @@ export default function BuildDiagramWorkspace() {
             <h3 className={styles.cardTitle}>Power summary</h3>
             {electricalPlan.totals ? (
               <>
-                <span className={styles.powerSummaryValue}>{formatCurrentMa(electricalPlan.totals.designCurrentMa)}</span>
+                <span className={styles.powerSummaryValue}>{loadSaid?.mixed ? loadSaid.design : formatCurrentMa(electricalPlan.totals.designCurrentMa)}</span>
                 <span className={styles.powerSummaryMeta}>
-                  full-white design load @ {formatVoltage(electricalPlan.totals.nominalVoltage)}
+                  full-white design load{loadSaid?.mixed ? '' : ` @ ${formatVoltage(electricalPlan.totals.nominalVoltage)}`}
                 </span>
                 {supplySaid && (
                   <span className={styles.powerSummaryBudget} data-supply-summary>
@@ -979,7 +1001,7 @@ export default function BuildDiagramWorkspace() {
                 )}
                 {!supplySaid && (
                   <span className={styles.powerSummaryBudget}>
-                    Suggested supply {formatCurrentMa(electricalPlan.totals.recommendedSupplyCurrentMa)} / {formatWattage(electricalPlan.totals.recommendedSupplyWattage)}
+                    Suggested supply {loadSaid?.suggested}
                   </span>
                 )}
               </>
@@ -1163,7 +1185,7 @@ export default function BuildDiagramWorkspace() {
                 </p>
                 {electricalPlan.totals && (
                   <ul className={styles.flatList}>
-                    <li>Full-white design load: {formatCurrentMa(electricalPlan.totals.designCurrentMa)} @ {electricalPlan.totals.nominalVoltage} V</li>
+                    <li>Full-white design load: {loadSaid?.design}</li>
                     {electricalPlan.totals.source && (
                       <li>Upstream source: {electricalPlan.totals.source.voltage} V, at least {formatCurrentMa(electricalPlan.totals.source.recommendedCurrentMa)} / {formatWattage(electricalPlan.totals.source.recommendedWattage)} continuous</li>
                     )}
@@ -1461,7 +1483,7 @@ export default function BuildDiagramWorkspace() {
             ...(electricalPlan.totals ? [
             {
               label: 'Full-white design load',
-              value: `${formatCurrentMa(electricalPlan.totals.designCurrentMa)} @ ${formatVoltage(electricalPlan.totals.nominalVoltage)}`,
+              value: loadSaid?.design ?? '',
             },
             supplySaid ? {
               label: 'Your supply',
@@ -1470,7 +1492,7 @@ export default function BuildDiagramWorkspace() {
               label: 'Suggested supply',
               value: electricalPlan.totals.source
                 ? `${electricalPlan.totals.source.voltage} V · ${formatCurrentMa(electricalPlan.totals.source.recommendedCurrentMa)} / ${formatWattage(electricalPlan.totals.source.recommendedWattage)}`
-                : `${formatCurrentMa(electricalPlan.totals.recommendedSupplyCurrentMa)} / ${formatWattage(electricalPlan.totals.recommendedSupplyWattage)}`,
+                : loadSaid?.suggested ?? '',
             },
             ...electricalPlan.totals.supplies.map((supply, index) => ({
               label: `${supply.converter ? 'Converter' : 'PSU'} ${index + 1}`,

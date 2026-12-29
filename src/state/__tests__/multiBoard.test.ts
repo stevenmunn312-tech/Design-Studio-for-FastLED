@@ -206,3 +206,21 @@ describe('graphStore — multi-board', () => {
     expect(after.nodes.map((n) => n.id)).toEqual(['board-2', 'p', 'outB', 'q'])
   })
 })
+
+describe('removeBoard and the performance deck', () => {
+  it('drops the bindings of pins that left with the board', () => {
+    reset([
+      node('board-root', 'Board'), node('board-2', 'Board'),
+      node('outB', 'MatrixOutput', { boardId: 'board-2', brightness: 100 }),
+    ])
+    const store = () => useGraphStore.getState()
+    store().pinProperty('outB', 'brightness')
+    const pinId = store().performanceDeck.pins[0].id
+    store().addKeyBinding({ combo: 'F7', action: { type: 'pinNudge', pinId, direction: 1 } as never })
+    store().addMidiBinding({ message: 'cc', channel: 0, number: 1, target: { kind: 'pin', pinId } })
+
+    store().removeBoard('board-2')
+
+    expect(store().performanceDeck).toMatchObject({ pins: [], keyBindings: [], midiBindings: [] })
+  })
+})

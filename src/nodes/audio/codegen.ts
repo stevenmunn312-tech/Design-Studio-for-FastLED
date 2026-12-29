@@ -36,17 +36,20 @@ export function beatPhaseLines(
     ]
   }
   return [
-    `  { static float ${s('P')}=0.0f, ${s('Iv')}=0.0f; static uint32_t ${s('C')}=0, ${s('T')}=0, ${s('L')}=0; static uint8_t ${s('S')}=0; static bool ${s('I')}=false, ${s('V')}=false, ${s('H')}=false;`,
+    `  { static float ${s('P')}=0.0f, ${s('Iv')}=0.0f; static uint32_t ${s('C')}=0, ${s('T')}=0, ${s('L')}=0, ${s('M')}=0; static uint8_t ${s('S')}=0; static bool ${s('I')}=false, ${s('V')}=false, ${s('H')}=false;`,
     `    float _bpm=${bpm}; uint32_t _now=millis(); bool _bt=(${beat});`,
     `    float _dt=${s('I')}?(float)(_now-${s('T')})/1000.0f:0.0f; ${s('T')}=_now; ${s('I')}=true;`,
     `    float _ph=${s('P')}; uint32_t _cnt=${s('C')};`,
     `    if(_bt&&!${s('V')}){`,
-    `      if(${s('H')}){ float _gap=(float)(_now-${s('L')})/1000.0f;`,
+    `      if(!${s('H')}) ${s('M')}=_now;`,
+    `      else { float _since=(float)(_now-${s('L')})/1000.0f, _gap=(float)(_now-${s('M')})/1000.0f;`,
     `        bool _relock=false;`,
     `        if(${s('Iv')}>0.0f){`,
-    `          if(_gap>=${s('Iv')}*${floatLit(shortest)}){ ${s('S')}=0; _gap/=fmaxf(1.0f,roundf(_gap/${s('Iv')})); }`,
+    `          if(_since>=${s('Iv')}*${floatLit(shortest)}){ ${s('S')}=0; _gap/=fmaxf(1.0f,roundf(_gap/${s('Iv')})); }`,
     `          else if(++${s('S')}<${relock}) _gap=-1.0f;`,
-    `          else { _relock=true; ${s('S')}=0; } }`,
+    `          else { _gap=_since; _relock=true; ${s('S')}=0; } }`,
+    // A flam leaves the mark, so the next gap is measured past it.
+    `        if(_gap>=${floatLit(60 / BEAT_PHASE_BPM.max)}) ${s('M')}=_now;`,
     `        if(_gap>=${floatLit(60 / BEAT_PHASE_BPM.max)}&&_gap<=${floatLit(60 / BEAT_PHASE_BPM.min)}) ${s('Iv')}=(${s('Iv')}>0.0f&&!_relock)?${s('Iv')}+(_gap-${s('Iv')})*${floatLit(follow)}:_gap; }`,
     `      ${s('L')}=_now; ${s('H')}=true; _ph=0.0f; _cnt=${s('C')}+1;`,
     `    } else {`,

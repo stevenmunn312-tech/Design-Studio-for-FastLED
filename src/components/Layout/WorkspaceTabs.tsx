@@ -69,9 +69,14 @@ function useChangedElsewhere(active: WorkspaceMode): ReadonlySet<WorkspaceMode> 
     seen.current = signals
     if (tabs.length === 0) return
     setFlash(new Set(tabs))
+  }, [signals, active])
+
+  // Timed off the flash itself, so changing tab never cancels the clear.
+  useEffect(() => {
+    if (flash.size === 0) return
     const timer = setTimeout(() => setFlash(new Set()), 1800)
     return () => clearTimeout(timer)
-  }, [signals, active])
+  }, [flash])
 
   return flash
 }

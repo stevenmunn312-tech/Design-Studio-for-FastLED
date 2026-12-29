@@ -21,6 +21,8 @@ export interface SegmentNetworkEditorProps {
 
 const SCALE = 36
 const NODE_R = 7
+/** Screen pixels a press must travel before it drags the node. */
+const DRAG_SLOP_PX = 4
 
 type Pick = { kind: 'node'; index: number } | { kind: 'edge'; index: number } | null
 
@@ -30,7 +32,7 @@ export default function SegmentNetworkEditor({ properties, title, onClose, onCom
   const [selected, setSelected] = useState<Pick>(null)
   /** The node a connect gesture started from. */
   const [connectFrom, setConnectFrom] = useState<number | null>(null)
-  const dragRef = useRef<{ index: number; moved: boolean } | null>(null)
+  const dragRef = useRef<{ index: number; moved: boolean; x: number; y: number } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
 
   const edgeKeys = useMemo(() => new Set(network.edges.map(([a, b]) => (a < b ? `${a}-${b}` : `${b}-${a}`))), [network.edges])
@@ -101,13 +103,15 @@ export default function SegmentNetworkEditor({ properties, title, onClose, onCom
 
   const onNodePointerDown = (index: number, event: React.PointerEvent) => {
     event.stopPropagation()
-    dragRef.current = { index, moved: false }
+    dragRef.current = { index, moved: false, x: event.clientX, y: event.clientY }
     ;(event.currentTarget as Element).setPointerCapture?.(event.pointerId)
   }
 
   const onNodePointerMove = (event: React.PointerEvent) => {
     const drag = dragRef.current
     if (!drag) return
+    // A hand rarely holds still through a click: a few pixels is not a drag.
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_SLOP_PX) return
     const [x, y] = toUnits(event)
     drag.moved = true
     setNetwork((n) => ({ ...n, nodes: n.nodes.map((p, i) => (i === drag.index ? [x, y] : p)) }))

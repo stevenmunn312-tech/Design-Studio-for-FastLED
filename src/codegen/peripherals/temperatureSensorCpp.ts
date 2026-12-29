@@ -16,7 +16,8 @@ export const TEMPERATURE_SENSOR_HELPER_CPP: readonly string[] = [
   '  noInterrupts(); pinMode(pin, INPUT); delayMicroseconds(70);',
   '  bool present = digitalRead(pin) == LOW; interrupts();',
   '  delayMicroseconds(410);',
-  '  return present;',
+  // A probe lets the line go again; a line shorted to ground never rises.
+  '  return present && digitalRead(pin) != LOW;',
   '}',
   'static void _ds18WriteByte(uint8_t pin, uint8_t value) {',
   '  for (uint8_t bit = 0; bit < 8; ++bit) {',

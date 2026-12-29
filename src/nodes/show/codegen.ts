@@ -106,11 +106,13 @@ export const SHOW_EMITTERS: NodeEmitters = {
         break
       case 'push': {
         const dir = String(p.direction ?? 'right')
+        // One whole-pixel shift for both, as in evalPush, so A and B always
+        // meet with no gap. Rounding each side on its own left a black seam.
         const remap =
-          dir === 'left' ? `int _ax=(int)roundf(_x-_tt*WIDTH),_ay=_y,_bx=(int)roundf(_x+(1.0f-_tt)*WIDTH),_by=_y;`
-          : dir === 'up' ? `int _ax=_x,_ay=(int)roundf(_y-_tt*HEIGHT),_bx=_x,_by=(int)roundf(_y+(1.0f-_tt)*HEIGHT);`
-          : dir === 'down' ? `int _ax=_x,_ay=(int)roundf(_y+_tt*HEIGHT),_bx=_x,_by=(int)roundf(_y-(1.0f-_tt)*HEIGHT);`
-          : `int _ax=(int)roundf(_x+_tt*WIDTH),_ay=_y,_bx=(int)roundf(_x-(1.0f-_tt)*WIDTH),_by=_y;`
+          dir === 'left' ? `int _ax=_x-(int)roundf(_tt*WIDTH),_ay=_y,_bx=_ax+WIDTH,_by=_y;`
+          : dir === 'up' ? `int _ax=_x,_ay=_y-(int)roundf(_tt*HEIGHT),_bx=_x,_by=_ay+HEIGHT;`
+          : dir === 'down' ? `int _ax=_x,_ay=_y+(int)roundf(_tt*HEIGHT),_bx=_x,_by=_ay-HEIGHT;`
+          : `int _ax=_x+(int)roundf(_tt*WIDTH),_ay=_y,_bx=_ax-WIDTH,_by=_y;`
         ln(`  { fill_solid(${ob}, NUM_LEDS, CRGB::Black); float _tt=${tt};`)
         ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
         ln(`      ${remap}`)
@@ -217,7 +219,8 @@ export const SHOW_EMITTERS: NodeEmitters = {
         ln(`    for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
         ln(`      float _ox=_x+0.5f-_cx,_oy=_y+0.5f-_cy;`)
         ln(`      float _fbx=_ox*_zb+_cx-0.5f,_fby=_oy*_zb+_cy-0.5f;`)
-        ln(`      if(_fbx>=-0.5f&&_fbx<WIDTH-0.5f&&_fby>=-0.5f&&_fby<HEIGHT-0.5f)`)
+        // No B at T 0: on an odd size the centre pixel stays in bounds.
+        ln(`      if(_tt>0.0f&&_fbx>=-0.5f&&_fbx<WIDTH-0.5f&&_fby>=-0.5f&&_fby<HEIGHT-0.5f)`)
         ln(`        ${ob}[${idx}]=_sampleShaded(${bBuf},_fbx,_fby,_sb);`)
         ln(`      else ${ob}[${idx}]=_sampleShaded(${aBuf},_ox*_za+_cx-0.5f,_oy*_za+_cy-0.5f,_sa);`)
         ln(`    } }`)

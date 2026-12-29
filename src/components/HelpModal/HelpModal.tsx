@@ -185,7 +185,8 @@ function QuickStartTab() {
         <div className={styles.definitionGrid}>
           <div><strong>Formula and Code nodes</strong><span>Render blank in the preview. Everything else — patterns, effects, fields, audio — runs normally, so most shared patches look completely finished.</span></div>
           <div><strong>DMX / Art-Net</strong><span>No network listener is opened, since the port to listen on is part of the shared file.</span></div>
-          <div><strong>Export and upload</strong><span>Allowed, but Studio asks first. Generated firmware runs directly on your board with no sandbox around it.</span></div>
+          <div><strong>Upload and Export Binary</strong><span>Wait until you choose <strong>Run it</strong>. Generated firmware runs directly on your board with no sandbox around it.</span></div>
+          <div><strong>Export .ino and Export PlatformIO</strong><span>Download the source without asking. Read it before you build or flash it elsewhere.</span></div>
         </div>
         <div className={styles.note}>
           You will only be asked when the file contains one of those things; most shared patterns open without a question. Studio remembers the code you allow on this computer across projects. Read Formula and Code nodes you did not write before choosing Run it. <strong>View Code</strong> on the Upload tab shows the exact firmware an upload would flash.
@@ -812,7 +813,7 @@ function UploadTab() {
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              <strong>Preview receives Art-Net only</strong>, in both modes, through the build tools' UDP listener — so a DMX512 node previews blank unless an Art-Net source happens to be sending. Preview holds one live universe at a time. Checks flags unsupported boards, pin conflicts and missing Wi-Fi settings before upload.
+              <strong>Preview receives Art-Net or sACN</strong>, whichever the node is set to, through the build tools' UDP listener. A DMX512 node opens no listener, since the preview cannot read the cable, so its channels read 0 unless another node is receiving the same universe over the network. Preview holds one live universe at a time. Checks flags unsupported boards, pin conflicts and missing Wi-Fi settings before upload.
             </div>
           </div>
           <div className={styles.tip}>

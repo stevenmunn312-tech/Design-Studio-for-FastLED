@@ -18,6 +18,13 @@ function run(formula: string, scalars: Partial<Record<(typeof VARIABLES)[number]
   return fn(...args, ...sv)
 }
 
+describe('formulaLang — only listed maths names are accepted', () => {
+  it.each(['toString(x)', 'valueOf(x)', 'hasOwnProperty(x)', 'constructor', 'toString + 1', '__proto__'])('refuses %s', (formula) => {
+    expect(isNodeFormulaValid(formula)).toBe(false)
+    expect(nodeFormulaCpp(formula)).toBeNull()
+  })
+})
+
 describe('formulaLang — legitimate formulas evaluate correctly', () => {
   it('arithmetic, Math subset, and shims', () => {
     expect(run('1 + 2 * 3')).toBeCloseTo(7)

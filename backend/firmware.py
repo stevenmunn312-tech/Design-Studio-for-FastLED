@@ -995,25 +995,29 @@ def _compile_upload_fbuild(
                 yield shortfall
                 yield f"\n=== ✗ {label}: not enough disk space ===\n"
                 return -1, "space"
-            yield from toolchain._ensure_fbuild_project()
+            vendoring = [toolchain._ensure_fbuild_project()]
             if "#include <Audio.h>" in ino:
-                yield from toolchain._ensure_fbuild_audio_lib()
+                vendoring.append(toolchain._ensure_fbuild_audio_lib())
             if toolchain._HUB75_INCLUDE in ino:
-                rc = yield from toolchain._ensure_fbuild_hub75_lib()
+                vendoring.append(toolchain._ensure_fbuild_hub75_lib())
+            if toolchain._ZERO_I2S_INCLUDE in ino:
+                vendoring.append(toolchain._ensure_fbuild_zero_i2s_lib())
+            if toolchain._LVGL_INCLUDE_MARKER in ino:
+                vendoring.append(toolchain._ensure_fbuild_lvgl_lib(ino))
+            if toolchain._IRREMOTE_INCLUDE in ino:
+                vendoring.append(toolchain._ensure_fbuild_irremote_lib())
+            if toolchain._VL53L0X_INCLUDE in ino:
+                vendoring.append(toolchain._ensure_fbuild_vl53l0x_lib())
+            if toolchain._VL53L1X_INCLUDE in ino:
+                vendoring.append(toolchain._ensure_fbuild_vl53l1x_lib())
+            if toolchain._VL53L4CD_INCLUDE in ino:
+                vendoring.append(toolchain._ensure_fbuild_vl53l4cd_lib())
+            # A library that did not arrive means the sketch is never compiled:
+            # building without it would fail on its header and blame the design.
+            for library in vendoring:
+                rc = yield from library
                 if rc:
                     return rc, "compile" if rc == toolchain._BUILD_CANCELLED else "download"
-            if toolchain._ZERO_I2S_INCLUDE in ino:
-                yield from toolchain._ensure_fbuild_zero_i2s_lib()
-            if toolchain._LVGL_INCLUDE_MARKER in ino:
-                yield from toolchain._ensure_fbuild_lvgl_lib(ino)
-            if toolchain._IRREMOTE_INCLUDE in ino:
-                yield from toolchain._ensure_fbuild_irremote_lib()
-            if toolchain._VL53L0X_INCLUDE in ino:
-                yield from toolchain._ensure_fbuild_vl53l0x_lib()
-            if toolchain._VL53L1X_INCLUDE in ino:
-                yield from toolchain._ensure_fbuild_vl53l1x_lib()
-            if toolchain._VL53L4CD_INCLUDE in ino:
-                yield from toolchain._ensure_fbuild_vl53l4cd_lib()
             compile_lines = []
             if files:
                 toolchain._write_fbuild_main(ino, files)
@@ -1918,9 +1922,16 @@ def set_rtc_time(payload: dict = Body(...)):
     _release_monitor(port)
     try:
         import serial
-        ser = serial.Serial(port, 115200, timeout=3, write_timeout=3)
+        # DTR/RTS set before opening, for the reason given in `serial_monitor`:
+        # a reset here would send the command into a rebooting board.
+        ser = serial.Serial()
+        ser.port = port
+        ser.baudrate = 115200
+        ser.timeout = 3
+        ser.write_timeout = 3
         ser.dtr = False
         ser.rts = False
+        ser.open()
         try:
             # Give USB CDC/bridge boards a moment after opening, then discard
             # boot chatter before issuing the one explicit command.
@@ -2113,6 +2124,8 @@ def compile_check(payload: dict = Body(...)):
         error = "Not enough disk space — not measured"
     elif phase == "download":
         error = "A download failed — not measured"
+    elif phase == "engine":
+        error = "The build engine could not set up this board — not measured"
     else:
         error = "Compile failed — see helper log"
     return JSONResponse({

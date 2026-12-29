@@ -165,7 +165,7 @@ function hashCode(s: string): string {
 }
 
 function targetKey(t: Omit<CapacityTarget, 'key'>): string {
-  return `${t.fqbn}|${t.engineTag ?? ''}|${t.subject}|${t.flashMb ?? ''}|${t.usbCdcOnBoot ? 'cdc' : ''}|${t.generate === null ? 'none' : hashCode(t.inputKey)}|${JSON.stringify([!!t.preparing, t.preparationError ?? '', !!t.blockedByGraph])}`
+  return `${t.fqbn}|${t.engineTag ?? ''}|${t.subject}|${t.flashMb ?? ''}|${t.usbCdcOnBoot ? 'cdc' : ''}|${t.generate === null ? 'none' : hashCode(t.inputKey)}|${JSON.stringify([!!t.preparing, t.preparationError ?? '', !!t.blockedByGraph, !!t.awaitingTrust])}`
 }
 
 let retryTimer: ReturnType<typeof setTimeout> | null = null

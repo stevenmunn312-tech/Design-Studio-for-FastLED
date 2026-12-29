@@ -244,6 +244,47 @@ def test_cancel_stops_the_whole_core_install(client, monkeypatch, word):
     assert not any("install" in args for args in started)
 
 
+def test_cancel_during_the_fastled_install_prints_no_failure_line(client, monkeypatch):
+    monkeypatch.setattr(toolchain, "_core_install_space_shortfall", lambda core: "")
+    monkeypatch.setattr(toolchain, "_arduino_fastled_lib_ready", False)
+    monkeypatch.setattr(toolchain, "_arduino_user_libraries_dir", lambda: None)
+    started = _cancel_during(monkeypatch, "lib")
+
+    r = client.post("/api/core/install", json={"core": "arduino:avr"})
+    assert any("lib" in args for args in started)
+    assert "*** CANCELLED ***" in r.text
+    assert "failed" not in r.text and "ready." not in r.text
+
+
+@pytest.mark.parametrize("name", [
+    "audio_lib", "bluetooth_libs", "zero_i2s_lib", "hub75_lib", "irremote_lib",
+    "vl53l0x_lib", "vl53l1x_lib", "vl53l4cd_lib", "lvgl_lib",
+])
+def test_cancel_during_a_library_install_prints_no_failure_line(monkeypatch, tmp_path, name):
+    def cancelled(*args, **kwargs):
+        yield "*** CANCELLED ***\n"
+        return toolchain._BUILD_CANCELLED
+
+    monkeypatch.setattr(toolchain, "_run_phase", cancelled)
+    monkeypatch.setattr(toolchain, "_fetch_pinned_library", cancelled)
+    for attr in ("_ARDUINO_AUDIO_LIB_DIR", "_ARDUINO_A2DP_LIB_DIR", "_ARDUINO_AUDIO_TOOLS_LIB_DIR"):
+        monkeypatch.setattr(toolchain, attr, tmp_path / attr)
+    monkeypatch.setattr(toolchain, "_arduino_hub75_matches_pin", lambda: False)
+    monkeypatch.setattr(toolchain, "_arduino_irremote_matches_pin", lambda: False)
+    monkeypatch.setattr(toolchain, "_arduino_lvgl_lib_ready", False)
+
+    install = getattr(toolchain, f"_ensure_arduino_{name}")()
+    output = []
+    while True:
+        try:
+            output.append(next(install))
+        except StopIteration as stop:
+            result = stop.value
+            break
+    assert result == toolchain._BUILD_CANCELLED
+    assert "failed" not in "".join(output)
+
+
 @pytest.mark.parametrize("word", ["update-index", "arduino:avr"])
 def test_cancel_stops_the_remaining_core_updates(client, monkeypatch, word):
     monkeypatch.setattr(toolchain, "_core_install_space_shortfall", lambda core: "")

@@ -137,3 +137,15 @@ describe('stateless math nodes, preview against firmware', () => {
     expect(firmware === preview).toBe(true)
   })
 })
+
+describe('Math on two typed whole numbers', () => {
+  it.each(['add', 'subtract', 'multiply', 'average'])('%s is done in float, not 16-bit int', (mathOp) => {
+    const cpp = scalarControlCpp('Math', 'n', { mathOp }, () => '30000')!.loop.join('\n')
+    expect(cpp).toContain('(30000.0f)')
+  })
+
+  it('leaves a wired operand as it was', () => {
+    const cpp = scalarControlCpp('Math', 'n', { mathOp: 'multiply' }, (port) => (port === 'a' ? 'n_x' : '2'))!.loop.join('\n')
+    expect(cpp).toContain('(n_x) * (2)')
+  })
+})

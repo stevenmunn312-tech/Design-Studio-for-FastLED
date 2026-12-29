@@ -104,6 +104,16 @@ function decodeGif(buffer: ArrayBuffer): AnimatedImageData {
   return { frames, durations }
 }
 
+// A browser without ImageDecoder can still show a single-frame WebP through
+// <img>. An animated one says so in its header: a VP8X chunk with flag 0x02.
+async function isStillWebpWithoutDecoder(file: File) {
+  if ((globalThis as { ImageDecoder?: unknown }).ImageDecoder) return false
+  if (mimeFor(file) !== 'image/webp') return false
+  const header = new Uint8Array(await file.arrayBuffer())
+  const chunk = String.fromCharCode(...header.subarray(12, 16))
+  return !(chunk === 'VP8X' && (header[20] & 0x02) !== 0)
+}
+
 async function decodeAnimatedFile(file: File): Promise<AnimatedImageData> {
   const buffer = await file.arrayBuffer()
   if (mimeFor(file) === 'image/gif') return decodeGif(buffer)
@@ -191,7 +201,7 @@ export default function ImageNodeBody({ nodeId }: { nodeId: string }) {
     try {
       // A GIF/APNG/WebP with more than one frame becomes an animation; anything
       // else (including a single-frame version of those) becomes a still.
-      if (isAnimatableFormat(file)) {
+      if (isAnimatableFormat(file) && !(await isStillWebpWithoutDecoder(file))) {
         const decoded = await decodeAnimatedFile(file)
         if (decoded.frames.length > 1) {
           updateNodeProperty(nodeId, 'image', undefined)

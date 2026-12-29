@@ -4,6 +4,7 @@
 
 import type { ShowCommand, ShowEvent, ShowFile, SongSection } from '../../types/showFile'
 import { sortShowEvents } from '../../codegen/performanceGenerator'
+import { newStepParams } from '../patterns/patternSequence'
 import type { ShowLock } from './showLocks'
 import { normalizeLocks } from './showLocks'
 import { applyRamp, blankRampChannel, rampValue } from './showRamp'
@@ -133,6 +134,30 @@ export function pasteEvents(
   const merged = sortShowEvents([...events, ...added])
   const indices = added.map((event) => merged.findIndex((item) => item === event))
   return { events: merged, indices }
+}
+
+/**
+ * Where a sequence paste lands. Two steps cannot share a start, or they would
+ * read each other's transition and values, so a paste onto a step start goes
+ * part way into that step instead.
+ */
+export function freeStepTime(
+  events: readonly ShowEvent[],
+  clipboard: readonly ShowEvent[],
+  at: number,
+  snap: (timeMs: number) => number,
+  durationMs: number,
+): number {
+  const starts = events.filter((event) => event.cmd === 'SET_PATTERN').map((event) => event.t)
+  const offsets = clipboard.filter((event) => event.cmd === 'SET_PATTERN').map((event) => event.t)
+  const clashes = (time: number) => offsets.some((offset) => starts.includes(time + offset))
+  if (!clashes(at)) return at
+  const next = Math.min(durationMs, ...starts.filter((start) => start > at))
+  const snapped = snap((at + next) / 2)
+  if (!clashes(snapped)) return snapped
+  let time = Math.round((at + next) / 2)
+  while (clashes(time) && time < next) time += 1
+  return time
 }
 
 export function nudgeEvents(
@@ -405,7 +430,7 @@ export function newLaneEvent(show: ShowFile, events: readonly ShowEvent[], cmd: 
   switch (cmd) {
     case 'SET_PATTERN': {
       const current = lastBefore(events, 'SET_PATTERN', at)
-      const params: ShowEvent['params'] = current ? { ...current.params } : show.patternSet ? { index: 0 } : { name: SHOW_DEFAULTS.pattern }
+      const params: ShowEvent['params'] = current ? newStepParams(current.params) : show.patternSet ? { index: 0 } : { name: SHOW_DEFAULTS.pattern }
       return { t: at, cmd, params }
     }
     case 'SET_PALETTE':

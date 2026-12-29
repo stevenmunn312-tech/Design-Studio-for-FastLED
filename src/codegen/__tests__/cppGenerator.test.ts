@@ -3211,8 +3211,8 @@ describe('generateCpp', () => {
   })
 
   it("Transition 'push' branches on direction at codegen time", () => {
-    expect(transitionCpp('push', { direction: 'up' })).toContain('roundf(_y-_tt*HEIGHT)')
-    expect(transitionCpp('push', { direction: 'right' })).toContain('roundf(_x+_tt*WIDTH)')
+    expect(transitionCpp('push', { direction: 'up' })).toContain('_ay=_y-(int)roundf(_tt*HEIGHT)')
+    expect(transitionCpp('push', { direction: 'right' })).toContain('_ax=_x+(int)roundf(_tt*WIDTH)')
   })
 
   it("Transition 'checkerboard' bakes the tile size into the C++", () => {

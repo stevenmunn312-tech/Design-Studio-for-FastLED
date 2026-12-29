@@ -474,6 +474,23 @@ describe('generateShow — fade to black on silence', () => {
     expect(br.some((e) => Number(e.params.value) > 0 && e.t >= 2500)).toBe(true)                    // restored
   })
 
+  it('stays dark when a section starts inside a silence that runs to the end', () => {
+    const energy = []
+    for (let t = 0; t <= 20000; t += 100) energy.push({ t, bass: 0, mids: 0, treble: 0, overall: t >= 8000 ? 0 : 0.5 })
+    const quietEnd: SongAnalysis = {
+      ...analysis,
+      durationMs: 20000,
+      beats: { ...analysis.beats, timestamps: [] },
+      energy,
+      sections: [
+        { startMs: 0, endMs: 11000, type: 'verse', energy: 0.5 },
+        { startMs: 11000, endMs: 20000, type: 'buildup', energy: 0.8 },
+      ],
+    }
+    const show = generateShow(quietEnd)
+    for (const t of [9000, 11000, 13000, 16000]) expect(showStateAt(show, t).brightness).toBe(0)
+  })
+
   it('does not add an interior blackout when the song never goes silent', () => {
     const energy = []
     for (let t = 0; t <= 4000; t += 100) energy.push({ t, bass: 0.5, mids: 0.5, treble: 0.5, overall: 0.5 })

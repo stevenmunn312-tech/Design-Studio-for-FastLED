@@ -11,6 +11,7 @@ import {
   levelShifterChipBottom,
   levelShifterChipY,
   levelShifterForItems,
+  partLabelOverhang,
   physicalAssemblyDiagramHeight,
   type DiagramHeightLayers,
 } from './physicalDiagramLayout'
@@ -38,8 +39,9 @@ export interface SignalPrintPage {
  * times taller than it is wide, and one landscape page printed it at about
  * 14%. The sheet is not re-laid out: every page is a band of the same drawing,
  * the way the PSU zones already print, so level-shifter numbers and channels
- * stay the ones the connection schedule names. Cuts fall only just above an
- * output card, never through the controller or a shifter chip, and a run that
+ * stay the ones the connection schedule names. Cuts fall just above an output
+ * card where they can, never through the controller, a shifter chip or a
+ * module, and a run that
  * crosses a cut is drawn on both pages, leaving one edge and entering the
  * other. A build with a page's worth of outputs or fewer prints as one page.
  */
@@ -53,7 +55,8 @@ export function signalPrintPages(
   // picture per row there, which makes the sheet taller.
   const { items } = splitButtonRows(manifestItems, [])
   const height = physicalAssemblyDiagramHeight(items, plan, layers)
-  const outputs = itemLayouts(items).filter((layout) => layout.item.kind === 'matrix-output')
+  const layouts = itemLayouts(items)
+  const outputs = layouts.filter((layout) => layout.item.kind === 'matrix-output')
   const whole: SignalPrintPage = {
     crop: { y: 0, height },
     ...(outputs.length > 0 ? { outputs: { first: 1, last: outputs.length } } : {}),
@@ -68,8 +71,13 @@ export function signalPrintPages(
   )
   const shifter = layers.levelShifter ? levelShifterForItems(items) : null
   // What a cut may not pass through: each shifter chip with its label and its
-  // bypass capacitor, and each output card with the title under it.
+  // bypass capacitor, each output card with the title under it, and each module
+  // with its title above and its pads and stubs below.
   const obstacles = [
+    ...layouts.filter((layout) => layout.item.kind !== 'matrix-output').map((layout) => ({
+      top: layout.y - partLabelOverhang(layout.item.title, true),
+      bottom: layout.y + layout.height,
+    })),
     ...(shifter
       ? Array.from({ length: Math.ceil(outputs.length / shifter.channels) }, (_, chip) => {
         const top = levelShifterChipY(shifter, chip * shifter.channels)

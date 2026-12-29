@@ -4,6 +4,7 @@ import { useGraphStore } from '../../../../state/graphStore'
 import { NODE_LIBRARY } from '../../../../state/nodeLibrary'
 import { useNetworkCredentialsStore } from '../../../../state/peripherals/networkCredentials'
 import RadioStationsBody from '../RadioStationsBody'
+import { RADIO_STATIONS_MAX } from '../../../../state/player/radioStations'
 
 function installPlayer(properties: Record<string, unknown>) {
   const def = NODE_LIBRARY.find((n) => n.type === 'PatternMaster')!
@@ -114,6 +115,21 @@ describe('RadioStationsBody', () => {
     // Beside a Web Remote the page moves off port 80, at the board's name.
     expect(view.getByLabelText('Phone station page').closest('[title]')?.getAttribute('title')).toContain('http://den-radio.local:8080')
     useNetworkCredentialsStore.getState().removeCredentials('board-root')
+  })
+
+  it('refuses Enter on a full list and keeps the typed text', () => {
+    installPlayer({
+      stations: Array.from({ length: RADIO_STATIONS_MAX }, (_, i) => ({ name: `S${i}`, url: `http://s${i}.example.com/a` })),
+    })
+    const view = render(<RadioStationsBody nodeId="player" />)
+    const name = view.getByLabelText('New station name') as HTMLInputElement
+    const url = view.getByLabelText('New station stream URL') as HTMLInputElement
+    fireEvent.change(name, { target: { value: 'Mine' } })
+    fireEvent.change(url, { target: { value: 'http://new.example.com/stream' } })
+    fireEvent.keyDown(url, { key: 'Enter' })
+    expect(view.getByRole('alert').textContent).toMatch(/list is full/)
+    expect(name.value).toBe('Mine')
+    expect(url.value).toBe('http://new.example.com/stream')
   })
 
   it('keeps the access code in this browser, not the project', () => {

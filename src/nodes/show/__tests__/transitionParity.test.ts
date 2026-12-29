@@ -124,3 +124,33 @@ describe('Transition preview/firmware parity', () => {
     expect(emitTransition({ transitionType: 'zoom' }, { a: true })).toContain('if(_tt>=1.0f) buf_tr[_y*WIDTH+_x]=CRGB::Black;')
   })
 })
+
+describe('push and dolly seams', () => {
+  it.each(['right', 'left', 'up', 'down'])('push %s draws the same source in preview and sketch, with no gap', (direction) => {
+    const emitted = emitTransition({ transitionType: 'push', direction })
+    const line = emitted.split('\n').find((l) => l.includes('int _ax='))!
+    const body = line.trim().replace(/^int /, 'let ').replace(/\(int\)/g, '')
+    const remap = new Function('_x', '_y', '_tt', 'WIDTH', 'HEIGHT', 'roundf', `${body} return [_ax,_ay,_bx,_by]`)
+    for (const [W, H] of [[15, 15], [16, 9], [61, 1]]) {
+      for (const tt of [0, 0.1, 0.5, 0.7, 1]) {
+        const preview = compositeTransition('push', solid(W, H, 1), solid(W, H, 2), tt, W, H, { dir: direction })
+        const inside = (x: number, y: number) => x >= 0 && x < W && y >= 0 && y < H
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          // tt and the size are never negative, so roundf is Math.round.
+          const [ax, ay, bx, by] = remap(x, y, tt, W, H, Math.round)
+          const board = inside(bx, by) ? 2 : inside(ax, ay) ? 1 : 0
+          expect(board, `${W}x${H} t=${tt} (${x},${y})`).toBe(preview[y][x].r)
+          expect(board).toBeGreaterThan(0)
+        }
+      }
+    }
+    expect(transitionHelperCpp([5])).toContain('int ax = x + s, bx = ax - WIDTH;')
+  })
+
+  it('dolly draws no B at T 0, on either emitter', () => {
+    const a = solid(15, 15, 40), b = solid(15, 15, 200)
+    expect(compositeTransition('dolly', a, b, 0, 15, 15)).toEqual(a)
+    expect(emitTransition({ transitionType: 'dolly' })).toContain('if(_tt>0.0f&&_fbx>=-0.5f')
+    expect(transitionHelperCpp([16])).toContain('if (tt > 0.0f && fbx >= -0.5f')
+  })
+})

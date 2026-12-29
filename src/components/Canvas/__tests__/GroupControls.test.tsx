@@ -83,6 +83,12 @@ describe('GroupControls — Ctrl/Cmd+G', () => {
     expect(screen.queryByRole('dialog', { name: 'Create group' })).toBeNull()
   })
 
+  it('opens with Caps Lock on, when the key arrives as "G"', () => {
+    render(<GroupControls />)
+    expect(fireEvent.keyDown(window, { key: 'G', ctrlKey: true })).toBe(false)
+    expect(screen.getByRole('dialog', { name: 'Create group' })).toBeTruthy()
+  })
+
   it('also opens on Cmd+G (metaKey)', () => {
     render(<GroupControls />)
     fireEvent.keyDown(window, { key: 'g', metaKey: true })

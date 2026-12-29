@@ -1119,3 +1119,24 @@ describe('uploadStore — one target per board', () => {
     expect(flashedHash()).toBe(second)
   })
 })
+
+describe('serial monitor hand-over', () => {
+  it('stays connected when the monitor it replaced finishes late', async () => {
+    const releases: (() => void)[] = []
+    mocks.monitorSerial.mockReset().mockImplementation(() => new Promise<void>((resolve) => { releases.push(resolve) }))
+    const { useUploadStore } = await freshStores()
+    useUploadStore.setState({ selectedPort: 'COM7', busy: false })
+
+    void useUploadStore.getState().startSerial()
+    await vi.waitFor(() => expect(releases).toHaveLength(1))
+    useUploadStore.getState().stopSerial()
+    void useUploadStore.getState().startSerial()
+    await vi.waitFor(() => expect(releases).toHaveLength(2))
+    releases[0]()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(useUploadStore.getState().serialConnected).toBe(true)
+    useUploadStore.getState().stopSerial()
+    releases[1]()
+  })
+})

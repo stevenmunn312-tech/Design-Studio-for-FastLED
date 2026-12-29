@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useUiStore, visibleLiveTouchScreen } from './state/uiStore'
 import { boardPartitionOf, loadWorkspaceAfterParts, rootGraphEdges, rootGraphNodes, useGraphStore } from './state/graphStore'
 import { getPartsLibrary } from './build/parts/partsLibrary'
+import { boardIdOf, primaryBoardId } from './build/boardPartition'
 import { useAudioStore } from './state/audio/audioStore'
 import { useShowPlayback } from './state/player/showPlayback'
 import { AudioEngine } from './audio/audioEngine'
@@ -168,9 +169,17 @@ export default function App() {
   const deployPopupOpen = useUploadStore((s) => s.deployPopupOpen)
   const cliPopupOpen = useUploadStore((s) => s.cliPopupOpen)
   const selectedFqbn = useUploadStore((s) => s.selectedFqbn)
+  // Capture support is judged on the board carrying the input part, so
+  // viewing another board's tab leaves the preview listening.
+  const audioInputBoardProfile = useGraphStore((s) => {
+    const root = rootGraphNodes(s)
+    const node = previewCaptureSource(root, rootGraphEdges(s))?.node
+    if (!node) return undefined
+    return selectedPhysicalBoardProfile(boardPartitionOf(s, boardIdOf(node, primaryBoardId(root))).nodes)
+  })
   const audioInputSupported = audioInputNode?.data.nodeType === 'LineInput'
-    ? selectedBoardProfile?.compatibleFqbns.some(isEsp32S3Fqbn) === true
-    : micSupportedForBoardProfile(selectedBoardProfile, audioInputProps?.partId)
+    ? audioInputBoardProfile?.compatibleFqbns.some(isEsp32S3Fqbn) === true
+    : micSupportedForBoardProfile(audioInputBoardProfile, audioInputProps?.partId)
   const hadAudioInputNode = useRef(false)
   const wakeLockRef = useRef<WakeLockSentinel | null>(null)
   const [stageCursorHidden, setStageCursorHidden] = useState(false)

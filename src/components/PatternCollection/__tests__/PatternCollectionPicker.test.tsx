@@ -68,6 +68,13 @@ describe('PatternCollectionPicker', () => {
     usePatternRatingStore.setState({ ratingsByPatternId: {}, userRatingsByPatternId: {}, intentOverridesByPatternId: {} })
   })
 
+  it('opens with focus in the search box', async () => {
+    render(<PatternCollectionPicker collectionNodeId="collection" onClose={() => {}} />)
+    // The modal places focus on a zero-delay timer.
+    await act(async () => { await new Promise((done) => setTimeout(done, 20)) })
+    expect(document.activeElement).toBe(screen.getByLabelText('Search patterns'))
+  })
+
   it('reads the project’s own outputs instead of asking which one it is for', () => {
     render(<PatternCollectionPicker collectionNodeId="collection" onClose={() => {}} />)
     expect(screen.getByRole('button', { name: /LED String/ }).getAttribute('aria-pressed')).toBe('true')

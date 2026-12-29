@@ -1,4 +1,5 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react'
 import type { NodeProps, Node } from '@xyflow/react'
 import { boardPartitionOf, GROUP_INPUT_ROLES, groupPortWiredOutside, hasDerivedDisplayPorts, isGroupInputRole, ROOT_GRAPH_ID, rootGraphEdges, rootGraphNodes, useGraphStore } from '../../state/graphStore'
@@ -410,6 +411,36 @@ function ExpressionInput({ ariaLabel, invalid, disabled, stored, shown, onWrite 
       onChange={(e) => {
         setDraft(e.target.value)
         onWrite(parse(e.target.value))
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  )
+}
+
+/** A plain number field. While the text is not a number (empty, a lone "-") the
+ *  browser reports '', so the stored value is kept rather than written as 0. */
+function NumberInput({ ariaLabel, disabled, stored, shown, onWrite }: {
+  ariaLabel: string
+  disabled: boolean
+  stored: number
+  /** The wired value, shown in place of the stored one. */
+  shown?: number
+  onWrite: (value: number) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <input
+      className={`nodrag ${styles.propInput}`}
+      type="number"
+      step="any"
+      disabled={disabled}
+      value={shown ?? (draft !== null && (draft === '' || Number(draft) === stored) ? draft : stored)}
+      aria-label={ariaLabel}
+      onWheelCapture={stopWheelWhileFocused}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const n = Number(e.target.value)
+        if (e.target.value !== '' && Number.isFinite(n)) onWrite(n)
       }}
       onBlur={() => setDraft(null)}
     />
@@ -901,18 +932,12 @@ const LivePropertyControls = memo(function LivePropertyControls({
                 onWrite={writeValue}
               />
             ) : typeof val === 'number' ? (
-              <input
-                className={`nodrag ${styles.propInput}`}
-                type="number"
-                step="any"
+              <NumberInput
+                ariaLabel={`${controlLabel} value`}
                 disabled={disabled}
-                value={typeof live === 'number' ? showNum(live) : val}
-                aria-label={`${controlLabel} value`}
-                onWheelCapture={stopWheelWhileFocused}
-                onChange={(e) => {
-                  const n = Number(e.target.value)
-                  writeValue(e.target.value === '' || !Number.isFinite(n) ? 0 : n)
-                }}
+                stored={val}
+                shown={typeof live === 'number' ? Number(showNum(live)) : undefined}
+                onWrite={writeValue}
               />
             ) : typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val) ? (
               <input
@@ -1015,13 +1040,15 @@ const LivePropertyControls = memo(function LivePropertyControls({
                       <option value="64">64 × 64</option>
                       <option value="custom">Custom…</option>
                     </select>
-                    {sizePopupOpen && (
+                    {/* Outside the node: its CSS transform would confine a fixed overlay to it. */}
+                    {sizePopupOpen && createPortal(
                       <MatrixSizePopup
                         width={w}
                         height={h}
                         onApply={(nw, nh) => updateNodeProperties(nodeId, { width: nw, height: nh })}
                         onClose={() => setSizePopupOpen(false)}
-                      />
+                      />,
+                      document.body,
                     )}
                   </div>
                 )

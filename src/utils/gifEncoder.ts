@@ -134,7 +134,8 @@ export class GifEncoder {
 
   /** `delayCs` is the per-frame delay in hundredths of a second (GIF's native
    *  unit); most browsers treat values below 2 as "slow", so 2 (50 fps) is the
-   *  practical minimum. The animation loops forever. */
+   *  practical minimum. A fraction is spread over the frames, so 30 fps plays
+   *  at its real speed. The animation loops forever. */
   constructor(
     private readonly width: number,
     private readonly height: number,
@@ -166,7 +167,8 @@ export class GifEncoder {
     let tableBits = 2
     while (tableSize < palette.length) { tableSize *= 2; tableBits++ }
 
-    const delay = Math.max(2, Math.round(this.delayCs))
+    // Each frame ends at the whole centisecond nearest its true end.
+    const delay = Math.max(2, Math.round((this.frames + 1) * this.delayCs) - Math.round(this.frames * this.delayCs))
     this.parts.push(Uint8Array.from([
       0x21, 0xf9, 0x04, 0x04,                           // GCE, disposal "do not dispose"
       delay & 0xff, delay >> 8, 0x00, 0x00,

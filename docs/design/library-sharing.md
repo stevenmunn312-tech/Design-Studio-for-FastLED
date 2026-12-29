@@ -24,9 +24,10 @@ Everything shares one format, the **library bundle** (`src/state/library/library
   Only non-default values are written.
 
 Before anything is written out, each subgraph goes through the same shape
-filter a share link applies (`sanitizeWorkspacePayload`) and the legacy
-`wifiSsid`/`wifiPassword` properties are removed. Import repeats both, so a
-hand-edited file cannot smuggle a credential back in.
+filter a share link applies (`sanitizeWorkspacePayload`) and the shared-pattern
+rule (`shareableContent.ts`): pattern nodes only, no network settings or
+sign-ins, the same as a community upload. Import repeats the shape filter and
+removes sign-ins. A share link keeps the whole project but no sign-ins.
 
 `parseLibraryBundle` also accepts a bare `SavedPattern` file (what the helper
 writes into `My Patterns`) and a community `patternJson` (`{ name, subgraph,

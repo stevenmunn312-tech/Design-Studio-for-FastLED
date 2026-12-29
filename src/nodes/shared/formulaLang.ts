@@ -266,7 +266,8 @@ class Parser {
           }
           return { type: 'call', kind: 'shim', index: this.variables.length + shimIndex, name, args }
         }
-        const mathFn = MATH_FUNCTIONS[name]
+        // Own entries only: the tables are plain objects.
+        const mathFn = Object.hasOwn(MATH_FUNCTIONS, name) ? MATH_FUNCTIONS[name] : undefined
         if (mathFn) {
           if (args.length < mathFn.minArgs || args.length > mathFn.maxArgs) {
             throw new FormulaParseError(`'${name}' expects ${mathFn.minArgs}-${mathFn.maxArgs === Infinity ? 'many' : mathFn.maxArgs} argument(s) at ${t.pos}`)
@@ -277,7 +278,7 @@ class Parser {
       }
       const varIndex = this.variables.indexOf(name)
       if (varIndex !== -1) return { type: 'var', index: varIndex, name }
-      if (name in MATH_CONSTANTS) return { type: 'const', value: MATH_CONSTANTS[name], name }
+      if (Object.hasOwn(MATH_CONSTANTS, name)) return { type: 'const', value: MATH_CONSTANTS[name], name }
       throw new FormulaParseError(`Unknown identifier '${name}' at ${t.pos}`)
     }
     throw new FormulaParseError(`Unexpected token '${t.value}' at ${t.pos}`)

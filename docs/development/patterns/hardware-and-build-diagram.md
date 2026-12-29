@@ -641,7 +641,7 @@ Traps and rules for pins, buses, boards, peripheral parts and the Build Diagram.
   class in that block, or it glares on screen.
 - Print splits the signal sheet over several pages past four LED outputs
   (`signalPrintPages`): bands of the one drawing, cut only between output
-  cards and clear of the controller and shifter chips, so chip and channel
+  cards and clear of the controller, shifter chips and modules, so chip and channel
   numbers stay the connection schedule's.
 - Power figures go through `src/build/power/powerFormat.ts`: three
   significant figures for currents, power and voltages, two for a drop below

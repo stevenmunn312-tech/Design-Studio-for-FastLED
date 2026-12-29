@@ -132,6 +132,13 @@ function int(value: unknown, fallback: number, min: number, max: number): number
   return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback
 }
 
+/** An output's name. The library label "LED Matrix" stays on the node whatever
+ *  its form, so it counts as unnamed and the form names it, as the title does. */
+function routeLabel(label: unknown, form: LedOutputForm): string {
+  const own = String(label ?? '')
+  return own && own !== LED_OUTPUT_FORM_LABELS.matrix ? own : LED_OUTPUT_FORM_LABELS[form]
+}
+
 /** LED Output nodes are the routing table: each incoming Frame cable is an
  * independent route to that node's controller, layout, and brightness. */
 export function outputRoutes(nodes: StudioNode[]): OutputRoute[] {
@@ -149,7 +156,7 @@ export function outputRoutes(nodes: StudioNode[]): OutputRoute[] {
       return {
         node,
         id: node.id,
-        label: String(node.data.label ?? LED_OUTPUT_FORM_LABELS[form]),
+        label: routeLabel(node.data.label, form),
         form,
         width: grid.width,
         height: grid.height,

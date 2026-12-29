@@ -77,6 +77,13 @@ share link, migrating it where a shape has changed.
 
 ### Security
 
+- Shared and exported patterns now carry only pattern nodes, without hardware
+  parts, network settings or passwords, and project share links no longer
+  include saved passwords.
+- Formula names are checked against the known functions and constants before a
+  formula is accepted.
+- Help now says which actions wait for Run it on a project from someone else,
+  and which download the sketch source without asking.
 - A project file from somewhere else could carry text that ended up as code in
   the sketch Studio generated from it. The **Image** node now checks every
   stored pixel value and writes each one as a byte, and the **Code** node no
@@ -87,6 +94,125 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A library that failed to download on the fbuild engine is no longer reported
+  as your sketch not compiling; the build stops and says the download did not
+  finish.
+- The capacity check no longer says 'Compile failed' when the build engine could
+  not install a board's tools; it says the board could not be set up.
+- Setting the clock no longer resets the board as the port opens, which lost the
+  time command.
+- On Linux, a first run without python3-venv no longer leaves uploading disabled
+  after the package is installed.
+- Cancelling a board support install during its FastLED step no longer prints a
+  FastLED failure line.
+- Spectral Field Vortex now moves its warp in both directions; one of them had
+  been frozen.
+- Kick Drum Wavefield now splashes harder for harder drum hits.
+- Ultraviolet Kaleido Pulse's speed now sits within its slider, so you can
+  return to the shipped setting.
+- Microphone levels no longer lag or stick when the app is busy.
+- Switching board tabs no longer stops the microphone preview.
+- With reduced motion on, pulsing buttons stay still instead of flickering.
+- A workspace tab's "updated" highlight no longer stays on if you switch tabs
+  quickly.
+- The pattern picker now opens with the cursor in the search box.
+- Cancelling a build while a library was installing no longer reports a failed
+  install.
+- An empty Text widget on a custom screen no longer shows the word "Text" on the
+  board.
+- A Toggle with a blank Off label now shows its On label.
+- A shorted temperature probe wire is no longer read as a connected probe at 0
+  C.
+- Removing a phone-added radio station no longer makes the board start a
+  different one after a reboot.
+- Math on large typed whole numbers now gives the right answer on AVR boards.
+- Text starting with "buf_" or "field_" now draws as typed in slideshows and
+  Music Player pattern collections.
+- Push transitions no longer leave a black line on the board at odd sizes.
+- A resting Dolly transition no longer shows one pixel of the next pattern on
+  the board.
+- The preview now takes a tapped tempo when one button drives both Tap and Sync.
+- Beat Phase no longer speeds up when each beat has a quick second hit.
+- Focus selected on the Build Diagram now centres the part you selected.
+- Printed wiring pages no longer cut sensor, button and knob pictures in half.
+- The glow around lit parts on the Hardware bench now dims with the Board
+  brightness.
+- Removing a board's built-in screen now explains why it cannot be removed
+  instead of doing nothing.
+- View board pinout now works for a custom board that is not the first board.
+- Wiring warnings now call an LED string, ring or corkscrew by its own name, not
+  LED Matrix.
+- A build with 5 V and 12 V outputs no longer adds their amps together under one
+  voltage in the Build Diagram.
+- The audio source switch now warns about one-I2S-port boards such as the LOLIN
+  S2 Mini and XIAO ESP32C3.
+- The memory check now counts patterns' grouped nodes, so an oversized show is
+  caught before the build.
+- Two SD Video clips that would overwrite each other on the card are now
+  reported before upload.
+- Preview buttons, keypad keys and touch pads now work from the keyboard with
+  Space or Enter.
+- Ordinary WebP pictures now load in browsers that cannot decode animations.
+- A removed song can be added again by picking the same file.
+- Pressing Enter on a full radio station list no longer throws away what you
+  typed.
+- Ctrl+G now groups with Caps Lock on.
+- A slightly shaky click in the segment network editor now connects nodes
+  instead of moving one.
+- The Custom Size window now covers the screen instead of being squeezed into
+  the node.
+- Typing a minus sign or clearing a number field on a node no longer sets it to
+  0.
+- A DDP or DMX input removed while its listener was still starting no longer
+  keeps listening.
+- After dragging a section, transition length or ramp handle in the lane editor,
+  the next click on an event now selects it.
+- Arrow keys in the lane editor no longer also move the node behind the window.
+- Editing a sequence now keeps each step's transition, values and tags with its
+  step when you move, delete, copy or paste it, and arrow keys move beat-counted
+  steps one beat.
+- A song that ends in silence now stays dark, even if a new section starts
+  during the silence.
+- A new slider or dial no longer shows 0 under Starts at when it really starts
+  at its Minimum.
+- A half-typed position or size no longer jumps to the next widget you click on
+  a screen design.
+- After Undo, the screen Name field no longer keeps the undone name and re-
+  applies it when you leave the field.
+- Closing touch calibration during its upload no longer leaves the serial port
+  held open.
+- Fixed Transport button labels are no longer cut to a letter or two on small
+  colour panels.
+- A second control with the same template job that does nothing now gets a Graph
+  Health card.
+- On a design shown on two panels, wired controls are no longer captioned and
+  reported as not connected.
+- Deleting a screen now warns that the wires into its readings go too.
+- Recorded GIFs now play at their real speed.
+- View Code no longer downloads a sketch that Export would refuse.
+- Uploads can no longer be started from View Code or the setup wizard during a
+  capacity check.
+- The Debug node now explains that parts on an external ADC or expander need the
+  meter checks.
+- Pattern Collection settings stay with their patterns when groups are pasted in
+  under new ids.
+- Removing a board also removes the key and MIDI bindings for its controls.
+- A Web Remote slider touched without moving keeps following the board.
+- A project passed through a computer without its music files keeps its song
+  analysis.
+- Key bindings can no longer be set on app shortcuts with Shift or other
+  modifiers held.
+- The capacity meter resumes once a workspace is trusted.
+- A Debug run now stops and says so when the serial monitor closes.
+- The serial monitor no longer shows disconnected after a quick restart.
+- Opening a project file can no longer overwrite a different version already in
+  the Projects folder.
+- Help no longer says the preview receives only Art-Net; it receives Art-Net or
+  sACN, and nothing in DMX512 mode.
+- The DMX Transceiver help no longer tells you to send Art-Net to a DMX512 node,
+  which never listens for it.
+- The Temperature Probe example no longer turns cool water teal or violet
+  instead of staying blue.
 - With the fbuild engine, an upload that succeeded after retrying a busy port
   is no longer reported as failed.
 - Rechecking an unchanged design that is too large now says so, with the sizes,

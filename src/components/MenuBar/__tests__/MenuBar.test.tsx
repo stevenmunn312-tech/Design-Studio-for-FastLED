@@ -1008,6 +1008,42 @@ describe('MenuBar file menu', () => {
     expect(previewCall.groups).toEqual({ g1: { nodes: [groupInnerNode], edges: [] } })
   })
 
+  it('shares only pattern nodes, from the canvas and from each group', async () => {
+    vi.mocked(postToCommunityTab).mockClear()
+    const node = (id: string, nodeType: string, properties: Record<string, unknown> = {}) => ({
+      id, type: 'studioNode', position: { x: 0, y: 0 },
+      data: { label: nodeType, nodeType, category: 'input', properties, inputs: [], outputs: [] },
+    })
+    useGraphStore.setState({
+      nodes: [
+        node('board-root', 'Board'), node('mic', 'MicInput', { i2sWsPin: 25 }), node('btn', 'ButtonBank'),
+        node('amp', 'Amplifier'), node('audio', 'Audio'), node('g', 'Group', { groupId: 'g1' }), node('out', 'MatrixOutput'),
+      ] as never[],
+      edges: [{ id: 'e1', source: 'mic', target: 'g' }] as never[],
+      graphData: { g1: {
+        nodes: [node('fx', 'Fire', { wifiPassword: 'hunter2' }), node('pot', 'PotInput', { pin: 34 })] as never[],
+        edges: [{ id: 'e2', source: 'pot', target: 'fx' }] as never[],
+      } },
+      graphs: { root: { id: 'root', name: 'Main' }, g1: { id: 'g1', name: 'Pattern' } },
+      activeGraphId: 'root',
+    })
+
+    const { getByRole } = render(<MenuBar />)
+    fireEvent.click(getByRole('button', { name: 'File menu' }))
+    fireEvent.click(getByRole('menuitem', { name: 'Share to Community…' }))
+
+    await waitFor(() => expect(postToCommunityTab).toHaveBeenCalledTimes(1))
+    const shared = JSON.parse(vi.mocked(postToCommunityTab).mock.calls[0][1].patternJson) as {
+      subgraph: { nodes: Array<{ id: string }>; edges: unknown[] }
+      groups: Record<string, { nodes: Array<{ id: string }>; edges: unknown[] }>
+    }
+    expect(shared.subgraph.nodes.map((n) => n.id)).toEqual(['g'])
+    expect(shared.subgraph.edges).toEqual([])
+    expect(shared.groups.g1.nodes.map((n) => n.id)).toEqual(['fx'])
+    expect(shared.groups.g1.edges).toEqual([])
+    expect(vi.mocked(postToCommunityTab).mock.calls[0][1].patternJson).not.toContain('hunter2')
+  })
+
   it('copies a short share link without a size warning', async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue()
     stubClipboard(writeText)

@@ -230,7 +230,7 @@
           "nodeType": "FieldNoise",
           "category": "field",
           "properties": {
-            "speed": -0.45,
+            "speed": 0.45,
             "scale": 0.31,
             "octaves": 3,
             "seed": 7759

@@ -56,3 +56,17 @@ describe('MusicLibraryNodeBody Clear', () => {
     expect(getAllByLabelText('Remove one.mp3')).toHaveLength(2)
   })
 })
+
+describe('MusicLibraryNodeBody file picker', () => {
+  it('empties itself after a pick, so the same song can be chosen again', () => {
+    const addFiles = vi.fn()
+    useMusicStore.setState({ entries: [], addFiles } as never)
+    const { container } = render(<MusicLibraryNodeBody />)
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    const cleared = vi.fn()
+    Object.defineProperty(input, 'value', { configurable: true, get: () => 'C:\\fakepath\\a.mp3', set: cleared })
+    fireEvent.change(input, { target: { files: [new File(['x'], 'a.mp3', { type: 'audio/mpeg' })] } })
+    expect(addFiles).toHaveBeenCalledTimes(1)
+    expect(cleared).toHaveBeenCalledWith('')
+  })
+})

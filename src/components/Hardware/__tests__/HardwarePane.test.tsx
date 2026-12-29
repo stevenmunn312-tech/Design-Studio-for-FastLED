@@ -1190,3 +1190,37 @@ describe('HardwarePane', () => {
     })
   })
 })
+
+describe('HardwarePane built-in display', () => {
+  it('says why Remove leaves it, and closes the menu', () => {
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub)
+    const profileId = 'esp32-2432s028r'
+    useGraphStore.setState({
+      nodes: [
+        node('Board', ROOT_BOARD_NODE_ID, { profileId }),
+        node('TransportDisplay', 'panel', { partId: 'ili9341-xpt2046-240x320-touch', integratedBoardProfileId: profileId }),
+      ] as never,
+      edges: [],
+      activeGraphId: ROOT_GRAPH_ID,
+      graphs: { [ROOT_GRAPH_ID]: { id: ROOT_GRAPH_ID, name: 'Main' } },
+      graphData: {},
+    })
+    useUploadStore.setState({ selectedFqbn: 'esp32:esp32:esp32' })
+    useUiStore.setState({
+      hardwarePaneTab: 'hardware', viewCenter: { x: 0, y: 0 }, sidebarOpen: false, previewPanelOpen: false,
+      hardwareInspectorNodeId: null, activeBoardId: ROOT_BOARD_NODE_ID,
+    })
+    const setStatus = vi.fn()
+    const original = useUiStore.getState().setStatus
+    useUiStore.setState({ setStatus })
+    render(<HardwarePane />)
+
+    fireEvent.contextMenu(screen.getAllByRole('button', { name: /built-in display: configure/ })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    expect(setStatus).toHaveBeenCalledWith('This is built into the board, so it cannot be removed', 'info')
+    expect(screen.queryByRole('button', { name: 'Configure wiring' })).toBeNull()
+    expect(useGraphStore.getState().nodes.some((entry) => entry.id === 'panel')).toBe(true)
+    useUiStore.setState({ setStatus: original })
+  })
+})

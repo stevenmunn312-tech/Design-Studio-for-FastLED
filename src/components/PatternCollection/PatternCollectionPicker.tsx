@@ -137,7 +137,8 @@ export default function PatternCollectionPicker({ collectionNodeId, onClose }: P
     abortRef.current?.abort()
     onClose()
   }
-  const dialogRef = useModalFocus<HTMLDivElement>(close)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useModalFocus<HTMLDivElement>(close, { initialFocus: () => searchRef.current })
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -426,6 +427,7 @@ export default function PatternCollectionPicker({ collectionNodeId, onClose }: P
 
         <div className={styles.tools}>
           <input
+            ref={searchRef}
             type="search"
             value={query}
             autoFocus

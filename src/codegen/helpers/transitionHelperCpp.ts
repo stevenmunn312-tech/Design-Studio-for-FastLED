@@ -90,8 +90,9 @@ void compositeTransition(uint8_t type, CRGB* out, const CRGB* a, const CRGB* b, 
     }
     case 5: {  // push (rightward)
       fill_solid(out, NUM_LEDS, CRGB::Black);
+      int s = (int)roundf(tt*WIDTH);
       for (int y = 0; y < HEIGHT; y++) for (int x = 0; x < WIDTH; x++) {
-        int ax = (int)roundf(x + tt*WIDTH), bx = (int)roundf(x - (1.0f-tt)*WIDTH);
+        int ax = x + s, bx = ax - WIDTH;
         if (bx >= 0 && bx < WIDTH) out[y*WIDTH+x] = b[y*WIDTH+bx];
         else if (ax >= 0 && ax < WIDTH) out[y*WIDTH+x] = a[y*WIDTH+ax];
       }
@@ -186,7 +187,7 @@ void compositeTransition(uint8_t type, CRGB* out, const CRGB* a, const CRGB* b, 
       for (int y = 0; y < HEIGHT; y++) for (int x = 0; x < WIDTH; x++) {
         float ox = x + 0.5f - cx, oy = y + 0.5f - cy;
         float fbx = ox*zb + cx - 0.5f, fby = oy*zb + cy - 0.5f;
-        if (fbx >= -0.5f && fbx < WIDTH - 0.5f && fby >= -0.5f && fby < HEIGHT - 0.5f) {
+        if (tt > 0.0f && fbx >= -0.5f && fbx < WIDTH - 0.5f && fby >= -0.5f && fby < HEIGHT - 0.5f) {
           out[y*WIDTH+x] = _sampleShaded(b, fbx, fby, sb);
           continue;
         }

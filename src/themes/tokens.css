@@ -847,6 +847,8 @@
 [data-reduced-motion] * {
   animation-duration: 1ms !important;
   animation-delay: 0ms !important;
+  /* An infinite animation at 1 ms would flicker, so each one runs once. */
+  animation-iteration-count: 1 !important;
   transition-duration: 1ms !important;
 }
 

@@ -724,6 +724,7 @@ export interface FixedTransportGeometry {
 /** Three finger-sized transport buttons and one absolute volume control. */
 export function fixedTransportGeometry(width: number, height: number, round = false): FixedTransportGeometry {
   if (round) return roundFixedTransportGeometry(Math.min(width, height))
+  if (isSmallGlass(width, height)) return smallFixedTransportGeometry(width, height)
   const inner = width - (M.margin * 2)
   const headingH = tftTextHeight(M.headingScale)
   const bodyH = tftTextHeight(M.bodyScale)
@@ -753,6 +754,51 @@ export function fixedTransportGeometry(width: number, height: number, round = fa
     previous: button(0), playPause: button(1), next: button(2),
     volumeLabel: field(M.margin, volumeY + 1, volumeLabelW, M.bodyScale, 'left'),
     volume: { x: volumeX, y: volumeY, w: width - M.margin - volumeX, h: M.barHeight },
+  }
+}
+
+/**
+ * Fixed Transport on small glass: the small metrics, so the button words are
+ * whole. A strip too narrow for PAUSE three across (the 80-pixel glass) stacks
+ * the buttons instead.
+ */
+function smallFixedTransportGeometry(width: number, height: number): FixedTransportGeometry {
+  const S = SMALL_METRICS
+  const inner = width - (S.margin * 2)
+  const bodyH = tftTextHeight(S.bodyScale)
+  const headingScale = smallHeadingScale(inner)
+  const patternY = S.margin + tftTextHeight(headingScale) + S.rowGap
+  const volumeY = height - S.margin - S.barHeight
+  const volumeLabelW = tftTextWidth(VOLUME_LABEL, S.bodyScale)
+  const volumeX = S.margin + volumeLabelW + S.rowGap
+  const top = patternY + bodyH + (S.rowGap * 2)
+  const room = volumeY - (S.rowGap * 2) - top
+  const gap = S.rowGap
+  const acrossW = Math.floor((inner - (gap * 2)) / 3)
+  const stacked = acrossW - 4 < tftTextWidth('PAUSE', S.bodyScale)
+  const buttonH = Math.min(64, stacked ? Math.floor((room - (gap * 2)) / 3) : room)
+  const blockH = stacked ? (buttonH * 3) + (gap * 2) : buttonH
+  const buttonY = top + Math.max(0, Math.floor((room - blockH) / 2))
+  const button = (index: number): TransportButtonGeometry => {
+    const rect = stacked
+      ? { x: S.margin, y: buttonY + (index * (buttonH + gap)), w: inner, h: buttonH }
+      : {
+        x: S.margin + (index * (acrossW + gap)),
+        y: buttonY,
+        w: index === 2 ? inner - (acrossW * 2) - (gap * 2) : acrossW,
+        h: buttonH,
+      }
+    return {
+      rect,
+      label: field(rect.x + 2, rect.y + Math.floor((rect.h - bodyH) / 2), rect.w - 4, S.bodyScale, 'center'),
+    }
+  }
+  return {
+    title: field(S.margin, S.margin, inner, headingScale, 'center'),
+    pattern: field(S.margin, patternY, inner, S.bodyScale, 'center'),
+    previous: button(0), playPause: button(1), next: button(2),
+    volumeLabel: field(S.margin, volumeY, volumeLabelW, S.bodyScale, 'left'),
+    volume: { x: volumeX, y: volumeY, w: width - S.margin - volumeX, h: S.barHeight },
   }
 }
 

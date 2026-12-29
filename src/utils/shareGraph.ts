@@ -4,6 +4,7 @@ import type { SavedParts } from '../build/parts/savedParts'
 import { NewerSaveFormatError, newerSaveFormat, withSaveFormat } from '../state/saveFormat'
 import type { PersistedWorkspace } from '../state/workspacePersistence'
 import { stripRuntimeFields } from '../state/runtimeFields'
+import { scrubCredentials } from '../state/library/shareCredentials'
 import { isWorkspacePayload, sanitizeWorkspacePayload } from './workspacePayload'
 
 const HASH_KEY = 'share'
@@ -21,7 +22,14 @@ export interface SharedWorkspaceRead {
 }
 
 function urlFor(workspace: WorkspacePayload): string {
-  const compressed = compressToEncodedURIComponent(JSON.stringify(withSaveFormat(stripRuntimeFields(workspace))))
+  // A link goes to someone else: the whole project, without any sign-ins.
+  const { graphData, ...root } = stripRuntimeFields(workspace)
+  const shared = {
+    ...root,
+    ...scrubCredentials(root),
+    ...(graphData ? { graphData: Object.fromEntries(Object.entries(graphData).map(([id, graph]) => [id, scrubCredentials(graph)])) } : {}),
+  }
+  const compressed = compressToEncodedURIComponent(JSON.stringify(withSaveFormat(shared)))
   const url = new URL(window.location.href)
   url.hash = `${HASH_KEY}=${compressed}`
   return url.toString()

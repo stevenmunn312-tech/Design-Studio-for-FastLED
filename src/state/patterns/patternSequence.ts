@@ -158,6 +158,33 @@ export function sequenceDurationMs(steps: readonly PatternStep[], beatMs: number
   return steps.reduce((sum, step) => sum + stepHoldMs(step, beatMs, countBeats), 0)
 }
 
+/** What a step holds that the axis may not draw. It rides on the step's
+ *  SET_PATTERN event, so a moved, copied or deleted clip takes it along. */
+function carriedStepParams(
+  step: PatternStep,
+  opening: boolean,
+  paramNames: readonly string[],
+): Record<string, number | string> {
+  const carried: Record<string, number | string> = { stepStyle: step.transition }
+  // The opening step has no TRANSITION on the axis, but its transition plays on
+  // every wrap.
+  if (opening) carried.stepOpenSec = step.transitionSec
+  if (step.patternId) carried.stepPatternId = step.patternId
+  if (step.sections?.length) carried.stepSections = step.sections.join(',')
+  if (step.energy?.length) carried.stepEnergy = step.energy.join(',')
+  if (step.rampSec) carried.stepRampSec = step.rampSec
+  for (const [name, value] of Object.entries(step.params ?? {})) {
+    if (!paramNames.includes(name)) carried[`stepParam:${name}`] = value
+  }
+  return carried
+}
+
+/** A step added from another one picks the same way but takes none of its
+ *  transition, ramp or values. */
+export function newStepParams(params: ShowEvent['params']): ShowEvent['params'] {
+  return Object.fromEntries(Object.entries(params).filter(([key]) => !/^step(Style|OpenSec|RampSec|Param:)/.test(key)))
+}
+
 /**
  * Steps become a show the lane editor already knows how to draw. Pattern clips
  * run from one step to the next. The transition is the overlap at the start
@@ -183,7 +210,10 @@ export function sequenceToShow(
     events.push({
       t,
       cmd: 'SET_PATTERN',
-      params: step.index === undefined ? { index: -1, tag: 1 } : { index: step.index },
+      params: {
+        ...(step.index === undefined ? { index: -1, tag: 1 } : { index: step.index }),
+        ...carriedStepParams(step, order === 0, paramNames),
+      },
     })
     const rampMs = step.rampSec && step.rampSec > 0 ? Math.round(step.rampSec * 1000) : 0
     if (step.speed !== undefined) events.push({ t, cmd: 'SET_SPEED', params: withRamp({ value: step.speed }, rampMs) })
@@ -215,10 +245,14 @@ function eventRampSec(event: ShowEvent | undefined): number | undefined {
   return rampMs > 0 ? rampMs / 1000 : undefined
 }
 
-/** The inverse of sequenceToShow. A pattern event with no index is a tag step. */
+/**
+ * The inverse of sequenceToShow. A pattern event with no index is a tag step.
+ * Each step reads what its own pattern event carries, never the step that used
+ * to sit at its position.
+ */
 export function showToSequence(
   show: ShowFile,
-  previous: readonly PatternStep[],
+  _previous: readonly PatternStep[],
   beatMs: number,
   countBeats: boolean,
 ): PatternStep[] {
@@ -237,30 +271,36 @@ export function showToSequence(
     const brightness = at.find((event) => event.cmd === 'SET_BRIGHTNESS')
     const energy = at.find((event) => event.cmd === 'SET_ENERGY')
     const palette = at.find((event) => event.cmd === 'SET_PALETTE')
-    const prior = previous[order]
-    const tagged = item.event.params.index === undefined || Number(item.event.params.index) < 0 || item.event.params.tag === 1
+    const carried = item.event.params
+    const tagged = carried.index === undefined || Number(carried.index) < 0 || carried.tag === 1
+    const sections = carried.stepSections ? String(carried.stepSections).split(',') : []
+    const bands = carried.stepEnergy ? String(carried.stepEnergy).split(',').filter(isEnergyBand) : []
     const params: Record<string, number> = {}
+    for (const [key, value] of Object.entries(carried)) {
+      if (key.startsWith('stepParam:')) params[key.slice('stepParam:'.length)] = Number(value)
+    }
     for (const event of at) {
       if (event.cmd !== 'SET_PARAM') continue
       const name = show.params?.[Number(event.params.index)]
       if (!name) continue
       params[name] = Number(event.params.value)
     }
-    const rampSec = eventRampSec(speed) ?? eventRampSec(brightness) ?? eventRampSec(energy)
-    const index = Math.max(0, Math.round(Number(item.event.params.index)))
+    // With no value drawn on the step there is no ramp to read off the axis.
+    const values = at.filter((event) => event.cmd === 'SET_PARAM' || event === speed || event === brightness || event === energy)
+    const rampSec = values.length > 0
+      ? values.map(eventRampSec).find((sec) => sec !== undefined)
+      : Number(carried.stepRampSec ?? 0)
+    const index = Math.max(0, Math.round(Number(carried.index)))
     const step: PatternStep = {
       ...(tagged ? {} : { index }),
       // A step whose pattern left the collection draws as a tag step; keep its
       // id so it plays that pattern again once the pattern returns.
-      ...(tagged && prior?.patternId && prior.index === undefined ? { patternId: prior.patternId } : {}),
-      ...(prior?.sections?.length ? { sections: prior.sections } : {}),
-      ...(prior?.energy?.length ? { energy: prior.energy } : {}),
+      ...(tagged && carried.stepPatternId ? { patternId: String(carried.stepPatternId) } : {}),
+      ...(sections.length ? { sections } : {}),
+      ...(bands.length ? { energy: bands } : {}),
       hold,
-      transition: transition ? String(transition.params.type ?? 'crossfade') : (prior?.transition ?? 'crossfade'),
-      // The opening step has no TRANSITION on the axis, but its transition
-      // plays on every wrap, so it keeps the one it had.
-      transitionSec: transition ? Number(transition.params.duration ?? prior?.transitionSec ?? 1)
-        : order === 0 ? prior?.transitionSec ?? 0 : 0,
+      transition: String((transition ? transition.params.type : carried.stepStyle) ?? 'crossfade'),
+      transitionSec: transition ? Number(transition.params.duration ?? 1) : Number(carried.stepOpenSec ?? 0),
       ...(speed ? { speed: Number(speed.params.value) } : {}),
       ...(brightness ? { brightness: Number(brightness.params.value) } : {}),
       ...(energy ? { energyValue: Number(energy.params.value) } : {}),

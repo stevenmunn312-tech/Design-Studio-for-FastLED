@@ -330,3 +330,49 @@ describe('project pending-save replay', () => {
     expect(vi.mocked(backend.saveProjectToDisk).mock.calls[0][1]?.baseUpdatedAt).toBe(100)
   })
 })
+
+describe('a project opened by hand from a file', () => {
+  beforeAll(async () => { await import('../projectStore') }, 60_000)
+  beforeEach(() => {
+    vi.resetModules()
+    vi.clearAllMocks()
+    localStorage.clear()
+    vi.stubEnv('VITEST', '')
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
+  async function open(folder: ReturnType<typeof listing> | null) {
+    const backend = await import('../../utils/backendClient')
+    vi.mocked(backend.listProjects).mockResolvedValue(folder)
+    // The helper refuses a save with no base over an existing file.
+    vi.mocked(backend.saveProjectToDisk).mockImplementation(async (_project, options) => {
+      if (options?.baseUpdatedAt !== undefined) return true
+      options?.onConflict?.()
+      return false
+    })
+    const { useProjectStore } = await import('../projectStore')
+    useProjectStore.getState().addOpenedProject(project(3, 200))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    return { backend, store: useProjectStore }
+  }
+
+  it('claims no base over another version in the Projects folder, even an older one', async () => {
+    const { backend, store } = await open(listing([project(23, 100)]))
+    expect(backend.saveProjectToDisk).toHaveBeenCalledExactlyOnceWith(project(3, 200), expect.objectContaining({ baseUpdatedAt: undefined }))
+    expect(store.getState().projects[0].diskBase).not.toBe(200)
+  })
+
+  it('saves over the very file it was opened from', async () => {
+    const { backend } = await open(listing([project(3, 200)]))
+    expect(backend.saveProjectToDisk).toHaveBeenCalledExactlyOnceWith(project(3, 200), expect.objectContaining({ baseUpdatedAt: 200 }))
+  })
+
+  it('writes nothing while the folder cannot be read, then keeps both on reload', async () => {
+    const { backend, store } = await open(null)
+    expect(backend.saveProjectToDisk).not.toHaveBeenCalled()
+    vi.mocked(backend.listProjects).mockResolvedValue(listing([project(23, 100)]))
+    await store.getState().refreshFromDisk({ startup: true })
+    expect(backend.saveProjectToDisk).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'collection-project' }), expect.anything())
+    expect(store.getState().projects.some((entry) => entry.name === 'Collection (browser copy)')).toBe(true)
+  })
+})

@@ -132,7 +132,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
       'Wire RO, DI and DE as the Build Diagram shows, with the divider on RO where it shows one and the RE–DE jumper, and the XLR cable to A, B and GND.',
       'Keep the fitted 120 Ω terminator only if this is the last device on the DMX line.',
     ],
-    outcome: 'The board reads the desk’s universe over the cable. In the preview the DMX node still listens for Art-Net, since the browser cannot hear the wire.',
+    outcome: 'The board reads the desk’s universe over the cable. The preview cannot read the wire, so a DMX512 node opens no listener there.',
     example: example({
       featured: 'DmxTransceiver',
       title: 'A desk fader on a cable',
@@ -145,7 +145,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
       },
       wires: ['dmx.dmx > fader.dmx', 'fire.frame > level.frame', 'fader.value > level.brightness'],
       explanation: 'The DMX Transceiver carries no wires: the DMX / Art-Net node set to DMX512 reads it. Channel 5 of the desk’s universe, picked out by DMX Channel, fades a fire up and down through Brightness.',
-      preview: 'With nothing sending, channel 5 reads 0 and the {output} is dark. The preview listens for Art-Net, so send universe 1 from an app to try it; the board reads the same channel off the cable.',
+      preview: 'The preview cannot read a DMX512 line, so channel 5 reads 0 and the {output} is dark. To try the graph here, set the DMX node to Art-Net and send universe 1 from an app, then set it back to DMX512 before uploading. The board reads the same channel off the cable.',
     }),
   },
 

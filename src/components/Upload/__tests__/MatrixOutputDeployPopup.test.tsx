@@ -1236,3 +1236,26 @@ describe('MatrixOutputDeployPopup with several boards', () => {
     expect(getByText(/ · No port/)).toBeTruthy()
   })
 })
+
+describe('MatrixOutputDeployPopup View Code gates', () => {
+  it('blocks its Upload during a capacity check and its Download behind a deploy blocker', async () => {
+    setMatrixGraph()
+    useGraphStore.setState({ displayDocuments: {}, trusted: true })
+    useCapacityStore.getState().clear()
+    useCapacityStore.setState({ status: 'checking' })
+    vi.mocked(findDeployBlockingErrors).mockReturnValue(['Two parts share pin 5'])
+    useUploadStore.setState({
+      helper: null, installedCores: [], ports: [], portsScanned: true, busy: false,
+      status: { phase: 'idle', message: '' }, codeViewOpen: true, deployPopupOpen: true,
+      refreshHelper: vi.fn(), refreshPorts: vi.fn(),
+    })
+    const view = render(<MatrixOutputDeployPopup />)
+    await view.findByText('// sketch')
+    const upload = view.getAllByRole('button', { name: '↑ Upload' })
+    expect(upload.every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+    expect(view.getAllByTitle('A capacity check is running. Cancel it, or wait for it to finish.').length).toBeGreaterThan(0)
+    expect((view.getByRole('button', { name: /Download/ }) as HTMLButtonElement).disabled).toBe(true)
+    vi.mocked(findDeployBlockingErrors).mockReturnValue([])
+    useCapacityStore.getState().clear()
+  })
+})

@@ -1051,8 +1051,12 @@ export const useUploadStore = create<UploadState>((set, get) => ({
         set((s) => ({ serialError: message, serialLog: `${s.serialLog}[error] ${message}\n` }))
       }
     } finally {
-      if (serialController === controller) serialController = null
-      set({ serialConnected: false })
+      // Only for this connection: a stopped one can finish after a newer one
+      // has opened, and `stopSerial` has already said it is closed.
+      if (serialController === controller) {
+        serialController = null
+        set({ serialConnected: false })
+      }
     }
   },
 

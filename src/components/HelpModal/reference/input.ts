@@ -509,7 +509,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       title: 'An aquarium that blushes when it gets too warm',
       nodes: {
         probe: ['TemperatureInput', { pin: 4 }],
-        warning: ['MapRange', { inMin: 24, inMax: 32, outMin: 0, outMax: 162 }],
+        warning: ['MapRange', { inMin: 24, inMax: 32, outMin: 0, outMax: 162, clampOutput: true }],
         water: ['Pacifica', { palette: 'ocean', speed: 0.3 }],
         tint: ['HueShift'],
       },
@@ -765,7 +765,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     overview: [
       'DMX / Art-Net brings a lighting desk into the graph. It receives one universe of 512 channels over the network as Art-Net or sACN, or from a wired DMX512 line through an RS-485 transceiver.',
       'The node outputs the whole universe on one wire; DMX Channel picks out a single channel as a 0–1 value. Use several DMX Channel nodes to patch the build as a fixture with dimmer, colour and effect channels.',
-      'In the preview, the local build tools listen on the same UDP port and forward what they hear. On the board, network modes join Wi-Fi (or wired Ethernet when that part is on the bench), and DMX512 reads the DMX Transceiver on the bench, on a UART Studio allocates.',
+      'In the preview, for Art-Net and sACN the local build tools listen on the same UDP port and forward what they hear; a DMX512 line cannot be read there. On the board, network modes join Wi-Fi (or wired Ethernet when that part is on the bench), and DMX512 reads the DMX Transceiver on the bench, on a UART Studio allocates.',
     ],
     steps: [
       'Choose Art-Net, sACN or DMX512 as the firmware source and set the universe your desk sends.',

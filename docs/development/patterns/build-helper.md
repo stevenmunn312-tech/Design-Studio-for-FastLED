@@ -275,6 +275,11 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   blank or small stale copy (localStorage quota exceeded while the helper was deaf) can never replace
   a large project (seen twice on 2026-10-30). When a save reaches neither the helper nor the browser,
   the status bar says so.
+- **A file opened by hand checks the folder before its first save.** `addOpenedProject` stamps
+  `diskBase` from the file, but the folder may hold another version, older ones included, so the copy
+  carries `unseenFile` until a listing is read. A different or unreadable version there drops the
+  base, and the two are kept as for any copy with no base. Nothing is sent while the folder cannot be
+  listed.
 - **A refused save is never a base, and a refresh never re-bases the canvas.** `forkedOnDisk` marks a
   project whose file holds someone else's save; `saveBase` then ignores `sentByThisTab`, or the next
   autosave would name the refused one and get through. The Projects window's refresh keeps the open

@@ -46,6 +46,31 @@ import styles from './HardwareInputBody.module.css'
 // run-state, not a saved node property) and graphEvaluator reads them back
 // via getState() on the next frame.
 
+/**
+ * Space and Enter on a focused momentary button: held while the key is down.
+ * A key press raises no pointer events. The key stops here, so the canvas does
+ * not also read it as selecting the node.
+ */
+function holdKeys(press: () => void, release: () => void) {
+  const isHoldKey = (key: string) => key === ' ' || key === 'Enter'
+  return {
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (!isHoldKey(e.key)) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat) press()
+    },
+    onKeyUp: (e: React.KeyboardEvent) => {
+      if (!isHoldKey(e.key)) return
+      e.preventDefault()
+      e.stopPropagation()
+      release()
+    },
+    // Focus leaving mid-hold takes the key-up elsewhere.
+    onBlur: release,
+  }
+}
+
 function PressInputWidget({ nodeId, idleLabel = 'press', activeLabel = 'PRESSED' }: {
   nodeId: string
   idleLabel?: string
@@ -62,6 +87,7 @@ function PressInputWidget({ nodeId, idleLabel = 'press', activeLabel = 'PRESSED'
       onPointerUp={() => setButton(nodeId, false)}
       onPointerCancel={() => setButton(nodeId, false)}
       onPointerLeave={() => setButton(nodeId, false)}
+      {...holdKeys(() => setButton(nodeId, true), () => setButton(nodeId, false))}
     >
       {pressed ? activeLabel : idleLabel}
     </button>
@@ -244,6 +270,10 @@ function KeypadInputWidget({ nodeId, partId }: { nodeId: string; partId: unknown
   const setButton = useHardwareInputStore((s) => s.setButton)
   const setPot = useHardwareInputStore((s) => s.setPot)
   const release = (key: number) => setButton(keypadButtonKey(nodeId, key), false)
+  const press = (key: number) => {
+    setPot(keypadLastKey(nodeId), key)
+    setButton(keypadButtonKey(nodeId, key), true)
+  }
   return (
     <div className={`nodrag ${styles.keypad}`} style={{ gridTemplateColumns: `repeat(${keypadColumnCount(partId)}, 1fr)` }}>
       {keypadLegends(partId).map((legend, key) => {
@@ -257,12 +287,12 @@ function KeypadInputWidget({ nodeId, partId }: { nodeId: string; partId: unknown
             className={`${styles.keypadKey} ${down ? styles.buttonPressed : ''}`}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId)
-              setPot(keypadLastKey(nodeId), key)
-              setButton(keypadButtonKey(nodeId, key), true)
+              press(key)
             }}
             onPointerUp={() => release(key)}
             onPointerCancel={() => release(key)}
             onPointerLeave={() => release(key)}
+            {...holdKeys(() => press(key), () => release(key))}
           >
             {legend}
           </button>
@@ -278,6 +308,15 @@ function TouchPadInputWidget({ nodeId, partId }: { nodeId: string; partId: unkno
   const setPot = useHardwareInputStore((s) => s.setPot)
   const count = touchPadElectrodeCount(partId)
   const release = (electrode: number) => setButton(touchPadButtonKey(nodeId, electrode), false)
+  const press = (electrode: number) => {
+    // The firmware reports the lowest electrode held, so a higher pad never takes over from a lower one.
+    let lowest = electrode
+    for (let other = 0; other < electrode; other += 1) {
+      if (useHardwareInputStore.getState().button.get(touchPadButtonKey(nodeId, other))) { lowest = other; break }
+    }
+    setPot(touchPadLastElectrode(nodeId), lowest)
+    setButton(touchPadButtonKey(nodeId, electrode), true)
+  }
   return (
     <div className={`nodrag ${styles.keypad}`}>
       {Array.from({ length: count }, (_, electrode) => {
@@ -291,17 +330,12 @@ function TouchPadInputWidget({ nodeId, partId }: { nodeId: string; partId: unkno
             className={`${styles.keypadKey} ${down ? styles.buttonPressed : ''}`}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId)
-              // The firmware reports the lowest electrode held, so a higher pad never takes over from a lower one.
-              let lowest = electrode
-              for (let other = 0; other < electrode; other += 1) {
-                if (useHardwareInputStore.getState().button.get(touchPadButtonKey(nodeId, other))) { lowest = other; break }
-              }
-              setPot(touchPadLastElectrode(nodeId), lowest)
-              setButton(touchPadButtonKey(nodeId, electrode), true)
+              press(electrode)
             }}
             onPointerUp={() => release(electrode)}
             onPointerCancel={() => release(electrode)}
             onPointerLeave={() => release(electrode)}
+            {...holdKeys(() => press(electrode), () => release(electrode))}
           >
             {electrode}
           </button>

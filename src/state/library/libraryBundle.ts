@@ -8,7 +8,9 @@
 // way a pattern dropped from any other source does.
 
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string'
-import { reachableGroupRegistry, useGraphStore } from '../graphStore'
+import { useGraphStore } from '../graphStore'
+import { scrubCredentials } from './shareCredentials'
+import { shareablePattern } from './shareableContent'
 import type { GraphContent, StudioNode } from '../graphStore'
 import { withPanicRestored } from '../panicValues'
 import type { GroupRegistry } from '../graphEvaluator'
@@ -114,24 +116,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 // ── Content hygiene ────────────────────────────────────────────────────────
 
-/** Wi-Fi settings used to be ordinary node properties. They are browser-local
- *  now (networkCredentials.ts), but a pattern saved before that can still
- *  carry them, and a bundle must never. */
-const CREDENTIAL_KEYS = ['wifiSsid', 'wifiPassword'] as const
-
-function stripCredentials(content: GraphContent): GraphContent {
-  return {
-    nodes: content.nodes.map((node) => {
-      const properties = node.data?.properties
-      if (!isPlainObject(properties) || !CREDENTIAL_KEYS.some((key) => key in properties)) return node
-      const cleaned = { ...properties }
-      for (const key of CREDENTIAL_KEYS) delete cleaned[key]
-      return { ...node, data: { ...node.data, properties: cleaned } }
-    }),
-    edges: content.edges,
-  }
-}
-
 /** Keep only nodes and edges the editor can load (the same rule a share link
  *  applies), with credentials removed from what stays. */
 function cleanContent(subgraph: unknown, groups: unknown): { subgraph: GraphContent; groups?: GroupRegistry } | null {
@@ -144,10 +128,10 @@ function cleanContent(subgraph: unknown, groups: unknown): { subgraph: GraphCont
   if (!sanitized) return null
   const cleanedGroups: GroupRegistry = {}
   for (const [id, content] of Object.entries(sanitized.workspace.graphData ?? {})) {
-    cleanedGroups[id] = stripCredentials(content)
+    cleanedGroups[id] = scrubCredentials(content)
   }
   return {
-    subgraph: stripCredentials({ nodes: sanitized.workspace.nodes, edges: sanitized.workspace.edges }),
+    subgraph: scrubCredentials({ nodes: sanitized.workspace.nodes, edges: sanitized.workspace.edges }),
     ...(Object.keys(cleanedGroups).length ? { groups: cleanedGroups } : {}),
   }
 }
@@ -231,16 +215,16 @@ function readSharedCollection(value: unknown): SharedCollection | null {
 
 // ── Export ─────────────────────────────────────────────────────────────────
 
-/** A library pattern as it should travel: nested groups collected the way the
- *  community upload collects them, credentials and unloadable items dropped,
- *  machine-local flags left behind. */
+/** A library pattern as it should travel: nested groups collected and filtered
+ *  the way the community upload does them (shareableContent.ts), unloadable
+ *  items dropped, machine-local flags left behind. */
 export function bundledPatternFromLibrary(
   pattern: SavedPattern,
   graphData: Record<string, GraphContent> = withPanicRestored(useGraphStore.getState()).graphData,
 ): BundledPattern {
   const registry: Record<string, GraphContent> = { ...graphData, ...(pattern.groups ?? {}) }
-  const groups = reachableGroupRegistry(pattern.subgraph.nodes, registry)
-  const cleaned = cleanContent(pattern.subgraph, groups)
+  const shared = shareablePattern(pattern.subgraph, registry)
+  const cleaned = cleanContent(shared.subgraph, shared.groups)
   const bestOn = patternFormTags(pattern.bestOn)
   return {
     id: pattern.id,

@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
+// @ts-expect-error jsdom ships no type declarations; vitest already depends on it.
+import { JSDOM } from 'jsdom'
 import {
   MAX_WEB_REMOTE_CONTROLS,
   WEB_REMOTE_CONTROL_TYPES,
@@ -268,5 +270,29 @@ describe('Text Entry controls', () => {
     expect(page).toContain('enterkeyhint="send"')
     expect(page).not.toContain('<b>x')
     expect(page).toContain("body:'i='+i+'&v='+encodeURIComponent(v)")
+  })
+})
+
+describe('a remote slider pressed without moving', () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+  it.each(['pointerup', 'pointercancel', 'blur'])('follows the board again after %s', async (release) => {
+    const controls = normalizeWebRemoteControls([{ id: 's', type: 'Slider', label: 'S', properties: { min: 0, max: 100, step: 1 } }])
+    let state = [10]
+    const dom = new JSDOM(webRemotePageHtml('R', controls), {
+      url: 'http://board.local/', runScripts: 'dangerously', pretendToBeVisual: true,
+      beforeParse(window: object) {
+        Object.assign(window, { fetch: async () => ({ ok: true, json: async () => state }) })
+      },
+    })
+    onTestFinished(() => dom.window.close())
+    await tick()
+    const input = dom.window.document.querySelector('input')!
+    input.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }))
+    input.dispatchEvent(new dom.window.Event(release))
+    state = [80]
+    dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'))
+    await tick()
+    expect(input.value).toBe('80')
   })
 })

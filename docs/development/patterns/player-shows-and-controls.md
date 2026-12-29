@@ -236,7 +236,8 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   projects, and the demo track's by every project, so each stored pair gets its
   own key, which the save names as `analysisKey`. A save without one reads the
   record under the entry id, except an unedited demo track, which is analysed
-  again. The boot clean-up removes records no save names; an older app ignores
+  again. A browser holding neither keeps the key in its own saves, and its
+  missing-audio error is ignored where the audio is found. The boot clean-up removes records no save names; an older app ignores
   the key and re-analyses.
 
 ## Controls and LED output runtime

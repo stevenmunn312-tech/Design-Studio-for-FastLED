@@ -4,7 +4,9 @@ import BoardPinoutPopup from '../BoardPinoutPopup'
 import AppDialogHost from '../../AppDialog/AppDialogHost'
 import { useUiStore } from '../../../state/uiStore'
 import { useUploadStore } from '../../../state/upload/uploadStore'
-import { boardProfileById } from '../../../build/boards/boardProfiles'
+import { boardProfileById, resolveBoardSelection } from '../../../build/boards/boardProfiles'
+import { CUSTOM_BOARD_PROFILE_ID } from '../../../build/boards/customBoard'
+import { useGraphStore } from '../../../state/graphStore'
 
 // "Is this the board in my hand?" — the render beside its own pin list, so the
 // answer is a glance rather than a datasheet comparison.
@@ -79,5 +81,32 @@ describe('BoardPinoutPopup', () => {
     fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Replace?' }), { key: 'Escape' })
     await expect(answer).resolves.toBe(false)
     expect(useUploadStore.getState().pinoutProfileId).toBe('seeed-xiao-esp32s3')
+  })
+})
+
+describe('BoardPinoutPopup on a second board', () => {
+  it('shows the pinout of a custom board that is not the primary', () => {
+    const second = {
+      profileId: CUSTOM_BOARD_PROFILE_ID,
+      customBoard: {
+        version: 1, id: 'board-a', name: 'Bench board', referenceProfileId: 'esp32-generic-devkit-38pin',
+        controllerPower: 'usb', defaultI2c: { mode: 'inherit' },
+        leftPins: [{ id: 's1', role: 'supply', voltage: 3.3, direction: 'output' }, { id: 's2', role: 'gpio', gpio: 16, enabled: true }],
+        rightPins: [{ id: 's3', role: 'gpio', gpio: 4, enabled: true }, { id: 's4', role: 'ground' }],
+      },
+    }
+    const board = (id: string, properties: Record<string, unknown>) => ({
+      id, type: 'studioNode', position: { x: 0, y: 0 },
+      data: { label: 'Board', nodeType: 'Board', category: 'output', properties, inputs: [], outputs: [] },
+    })
+    const profile = resolveBoardSelection(second).profile!
+    useGraphStore.setState({
+      nodes: [board('b1', { profileId: 'seeed-xiao-esp32s3' }), board('b2', second)] as never[],
+      edges: [], graphData: {}, activeGraphId: 'root',
+    })
+    useUploadStore.setState({ pinoutProfileId: profile.id } as never)
+    render(<BoardPinoutPopup />)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    useGraphStore.setState({ nodes: [] })
   })
 })

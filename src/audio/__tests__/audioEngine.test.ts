@@ -17,6 +17,37 @@ import {
   createConditionerState,
 } from '../fastledReactive'
 
+const hops = vi.hoisted(() => ({ deliver: (() => {}) as (planar: Float32Array, timeMs: number) => void }))
+vi.mock('../hopTap', () => ({
+  openHopTap: async (_context: unknown, onHop: typeof hops.deliver) => {
+    hops.deliver = onHop
+    return { input: {}, close() {} }
+  },
+}))
+
+describe('microphone worklet hops', () => {
+  it('analyses queued hops at their own hop times, not when handled', async () => {
+    const engine = new AudioEngine()
+    const seen: number[] = []
+    Object.assign(engine, {
+      ctx: { sampleRate: MIC_SAMPLE_RATE },
+      micSource: { connect() {} },
+      analyzer: {
+        process: (_samples: Float32Array, _rate: number, nowMs: number) => {
+          seen.push(nowMs)
+          return { beat: false, beatConfidence: 0 }
+        },
+      },
+    })
+    const internals = engine as unknown as { lifecycleVersion: number; attachHopTap(version: number): Promise<void> }
+    await internals.attachHopTap(internals.lifecycleVersion)
+    // Four hops queued during a stall and handled back to back.
+    for (let i = 1; i <= 4; i++) hops.deliver(new Float32Array(1536), 1000 + i * 11.61)
+    expect(seen).toHaveLength(4)
+    for (let i = 1; i < seen.length; i++) expect(seen[i] - seen[i - 1]).toBeCloseTo(11.61, 5)
+  })
+})
+
 describe('audioEngine FFT helpers', () => {
   it('requests a raw microphone signal without browser conferencing DSP', () => {
     expect(MIC_CAPTURE_CONSTRAINTS).toEqual({

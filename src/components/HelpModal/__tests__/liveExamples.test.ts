@@ -186,6 +186,16 @@ describe('node-reference live examples', () => {
     expect(forms.ring).toBeGreaterThan(0)
   })
 
+  it('matches what the preview can do in the DMX512 and temperature examples', () => {
+    const example = (type: string) => liveExampleForNode(NODE_LIBRARY.find((node) => node.type === type)!)
+    // A DMX512 node has no network listener, so the text must send the user to Art-Net.
+    expect(example('DmxTransceiver').previewDescription).toContain('set the DMX node to Art-Net')
+    expect(example('DmxTransceiver').previewDescription).not.toContain('preview listens for Art-Net')
+    // Below 24 °C the hue shift must stay at 0 rather than run negative.
+    const warning = example('TemperatureInput').nodes.find((node) => node.type === 'MapRange')
+    expect(warning?.properties?.clampOutput).toBe(true)
+  })
+
   it('names the exact frame shown by every visual example', () => {
     for (const node of NODE_LIBRARY) {
       const example = liveExampleForNode(node)

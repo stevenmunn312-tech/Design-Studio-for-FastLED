@@ -262,16 +262,24 @@ export function uniqueGroupId(base: string, used: Set<string>): string {
   return candidate
 }
 
+/** A Pattern Collection's per-pattern settings, each keyed by group id. */
+const GROUP_KEYED_PROPERTIES = ['patternSections', 'patternWeights', 'patternEnergy', 'patternEntry']
+
 export function remapGroupRefs(content: GraphContent, idMap: Map<string, string>): GraphContent {
   return {
     nodes: content.nodes.map((node) => {
-      const props = node.data?.properties as { groupId?: unknown; patternIds?: unknown } | undefined
+      const props = node.data?.properties as Record<string, unknown> | undefined
       if (!props) return node
       const groupId = typeof props.groupId === 'string' ? idMap.get(props.groupId) : undefined
       const patternIds = Array.isArray(props.patternIds)
         ? props.patternIds.map((id) => (typeof id === 'string' && idMap.has(id) ? idMap.get(id) : id))
         : undefined
-      if (!groupId && !patternIds) return node
+      const keyed = Object.fromEntries(GROUP_KEYED_PROPERTIES.flatMap((key) => {
+        const map = props[key]
+        if (!map || typeof map !== 'object') return []
+        return [[key, Object.fromEntries(Object.entries(map).map(([id, value]) => [idMap.get(id) ?? id, value]))]]
+      }))
+      if (!groupId && !patternIds && Object.keys(keyed).length === 0) return node
       return {
         ...node,
         data: {
@@ -280,6 +288,7 @@ export function remapGroupRefs(content: GraphContent, idMap: Map<string, string>
             ...props,
             ...(groupId ? { groupId } : {}),
             ...(patternIds ? { patternIds } : {}),
+            ...keyed,
           },
         },
       }

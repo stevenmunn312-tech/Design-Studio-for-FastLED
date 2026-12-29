@@ -49,6 +49,27 @@ describe('SegmentNetworkEditor', () => {
     expect(names).toEqual(['0 → 1', '2 → 1'])
   })
 
+  it('connects on a click that jitters a pixel, and drags on a longer move', () => {
+    const { canvas } = open({ networkPreset: 'custom', network: '{"nodes":[[0,0],[8,0],[8,8]],"edges":[[1,2]]}' })
+    const node = (i: number) => canvas.querySelector(`[data-node="${i}"]`) as SVGCircleElement
+    const at = (x: number) => ({ clientX: x, clientY: 50, pointerId: 1 })
+    act(() => { fireEvent.pointerDown(node(0), at(50)); fireEvent.pointerUp(node(0), at(50)) })
+    act(() => {
+      fireEvent.pointerDown(node(1), at(100))
+      fireEvent.pointerMove(node(1), at(101))
+      fireEvent.pointerUp(node(1), at(101))
+    })
+    expect(canvas.getAttribute('data-edge-count')).toBe('2')
+    const before = node(1).getAttribute('cx')
+    act(() => {
+      fireEvent.pointerDown(node(1), at(100))
+      fireEvent.pointerMove(node(1), at(140))
+      fireEvent.pointerUp(node(1), at(140))
+    })
+    expect(node(1).getAttribute('cx')).not.toBe(before)
+    expect(canvas.getAttribute('data-edge-count')).toBe('2')
+  })
+
   it('reorders the wiring with the list buttons and deletes the selection', () => {
     const { canvas, dialog } = open({ networkPreset: 'custom', network: '{"nodes":[[0,0],[8,0],[8,8]],"edges":[[0,1],[1,2]]}' })
     fireEvent.click(dialog.querySelector('button[aria-label="Move edge 2 up"]') as HTMLElement)

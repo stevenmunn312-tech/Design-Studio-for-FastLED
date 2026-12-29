@@ -19,7 +19,7 @@ import { DMX_TRANSCEIVER_NODE_TYPE } from '../../state/peripherals/dmxTransceive
 import { MIDI_INTERFACE_NODE_TYPE } from '../../state/peripherals/midiSource'
 import { useUploadStore } from '../../state/upload/uploadStore'
 import { cardPinsOnBus, spiBusInUse } from '../../build/pins/sharedSpiBus'
-import { integratedSdSlotForBoard } from '../../build/boards/integratedBoardHardware'
+import { INTEGRATED_BOARD_PROFILE_KEY, integratedSdSlotForBoard } from '../../build/boards/integratedBoardHardware'
 import { sdSpiPinsForBoard } from '../../build/pins/sdPinDefaults'
 import { displayHasTouch } from '../../build/parts/partCatalogue'
 import { partOptionProperty } from '../../build/parts/partOptions'
@@ -526,7 +526,14 @@ export function benchPartActions({
       setStatus(`Removed ${input.entry.label}`, 'info')
     } else {
       const output = ledOutputs.find((entry) => entry.node.id === kind)
-      if (!output) return
+      if (!output) {
+        // A panel soldered to the board is none of these, so say why it stays.
+        const node = nodes.find((entry) => entry.id === kind)
+        if (typeof node?.data.properties[INTEGRATED_BOARD_PROFILE_KEY] !== 'string') return
+        setStatus('This is built into the board, so it cannot be removed', 'info')
+        setItemMenu(null)
+        return
+      }
       removeNodeCompletely(output.node.id)
       setStatus(`Removed ${output.label}`, 'info')
     }

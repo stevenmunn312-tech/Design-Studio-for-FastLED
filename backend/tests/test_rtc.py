@@ -6,17 +6,24 @@ import toolchain
 class RtcSerial:
     instances = []
 
-    def __init__(self, port, baud, timeout=0, write_timeout=None):
+    def __init__(self, port=None, baud=9600, timeout=0, write_timeout=None):
         self.port = port
-        self.baud = baud
+        self.baudrate = baud
         self.timeout = timeout
         self.write_timeout = write_timeout
+        # pyserial asserts both lines on open unless they were cleared first.
         self.dtr = True
         self.rts = True
+        self.lines_at_open = None
         self.writes = []
         self.closed = False
         self.replies = [b"RTC clock set successfully\n", b"FLS_RTC_OK\n"]
         type(self).instances.append(self)
+        if port is not None:
+            self.open()
+
+    def open(self):
+        self.lines_at_open = (self.dtr, self.rts)
 
     def reset_input_buffer(self):
         pass
@@ -52,8 +59,9 @@ def test_set_rtc_sends_one_validated_command(client, monkeypatch):
     }
     device = RtcSerial.instances[0]
     assert device.writes == [b"FLS_RTC_SET 2026-08-21 13:45:09\n"]
-    assert device.dtr is False
-    assert device.rts is False
+    # Cleared before the port opened, so opening it does not reset the board.
+    assert device.lines_at_open == (False, False)
+    assert (device.port, device.baudrate, device.timeout, device.write_timeout) == ("COM7", 115200, 3, 3)
     assert device.closed is True
 
 

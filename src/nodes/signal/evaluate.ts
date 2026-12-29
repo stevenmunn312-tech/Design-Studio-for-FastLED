@@ -248,8 +248,8 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
       st.bankedBeats = Math.round(st.bankedBeats + Math.max(0, (t - st.resetOffset) * (st.tempo ?? 0) / 60))
       st.resetOffset = t
     }
-    if (tapIn && !st.prevTap) registerPulse()
-    if (syncIn && !st.prevSync) registerPulse()
+    // Edges on both at once are one beat, as the sketch ORs them.
+    if ((tapIn && !st.prevTap) || (syncIn && !st.prevSync)) registerPulse()
     if (resetIn && !st.prevReset) {
       st.resetOffset = t
       st.bankedBeats = 0

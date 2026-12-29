@@ -386,11 +386,11 @@ export function serializeKeyCombo(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'me
 /** Global shortcuts a user-defined key binding must never be allowed to
  *  shadow — mirrors App.tsx's hardcoded keydown branches. */
 export const RESERVED_COMBOS = new Set([
-  'Escape',
-  'F1',
-  '?',
-  'F10',
-  'F8',
+  // App.tsx takes these whatever modifiers are held, so every variant is taken
+  // (typing '?' itself holds Shift).
+  ...['Escape', 'F1', '?', 'F8', 'F10'].flatMap((key) =>
+    ['', 'Ctrl+', 'Alt+', 'Shift+', 'Ctrl+Alt+', 'Ctrl+Shift+', 'Alt+Shift+', 'Ctrl+Alt+Shift+']
+      .map((modifiers) => modifiers + key)),
   'Ctrl+Z',
   'Ctrl+Shift+Z',
   'Ctrl+Y',

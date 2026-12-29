@@ -106,3 +106,19 @@ describe('Beat Phase follows the beats it is given', () => {
     expect(lines).not.toContain('_bpIv_n')
   })
 })
+
+describe('Beat Phase and a flam after every beat', () => {
+  // A hit every 0.5 s with a second one 80 ms behind it.
+  const frames = Array.from({ length: 2000 }, (_, i) => ({ ms: 1000 + i * 10, beat: i % 50 === 0 || i % 50 === 8 }))
+
+  it('keeps the beat tempo, in preview and sketch alike', () => {
+    let state: BeatPhaseState | undefined
+    for (const { ms, beat } of frames) state = beatPhaseStep(state, ms / 1000, 120, beat)
+    expect(state!.interval).toBeCloseTo(0.5, 2)
+    const flashed = firmware(120, frames)
+    preview(120, frames).forEach((value, i) => {
+      expect(flashed[i].count, `frame ${i}`).toBe(value.count)
+      expect(flashed[i].phase, `frame ${i}`).toBeCloseTo(value.phase, 3)
+    })
+  })
+})

@@ -83,7 +83,8 @@ export default function MusicLibraryNodeBody() {
           accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a"
           multiple
           style={{ display: 'none' }}
-          onChange={e => handleFiles(e.target.files)}
+          // Emptied after each pick, so choosing the same file again is a change.
+          onChange={e => { handleFiles(e.target.files); e.target.value = '' }}
         />
       </div>
 

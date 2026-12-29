@@ -229,3 +229,12 @@ describe('GifEncoder', () => {
     expect(parsed.frames[1].pixels[0]).toEqual([0, 0, 255])
   })
 })
+
+describe('GifEncoder timing', () => {
+  it('spreads a fractional frame delay so the animation keeps its length', () => {
+    const encoder = new GifEncoder(2, 2, 100 / 30)
+    for (let i = 0; i < 30; i++) encoder.addFrame(rgbaFrame(2, 2, () => [i, 0, 0]))
+    const { frames } = parseGif(encoder.finish())
+    expect(frames.reduce((sum, frame) => sum + frame.delayCs, 0)).toBe(100)
+  })
+})

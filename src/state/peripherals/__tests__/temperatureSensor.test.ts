@@ -15,6 +15,7 @@ import {
   DS18B20_PART_ID, formatPullUp, temperaturePreviewDefault, temperaturePreviewReading,
   temperatureSensorSpec,
 } from '../temperatureSensor'
+import { TEMPERATURE_SENSOR_HELPER_CPP } from '../../../codegen/peripherals/temperatureSensorCpp'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
@@ -145,5 +146,12 @@ describe('temperature wiring and the pull-up', () => {
   it('belongs only to the probe', () => {
     const [item] = buildHardwareManifest([node('rtc', 'EnvironmentInput')], [], 'esp32:esp32:esp32').primaryItems
     expect(dataPullUp({ x: 0, y: 0, item } as unknown as Parameters<typeof dataPullUp>[0])).toBeNull()
+  })
+})
+
+describe('DS18B20 presence', () => {
+  it('needs the line to rise again, so a line shorted to ground is no probe', () => {
+    const reset = TEMPERATURE_SENSOR_HELPER_CPP.join('\n').split('static void _ds18WriteByte')[0]
+    expect(reset).toContain('return present && digitalRead(pin) != LOW;')
   })
 })

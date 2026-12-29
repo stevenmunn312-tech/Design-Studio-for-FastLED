@@ -9,7 +9,7 @@ import {
 } from '../../state/player/showEventMeta'
 import {
   channelMarks, channelPath, channelRange, clipboardEvents, deleteEvents, eventsInWindow, isValueCommand,
-  laneCommands, withStepEvents, moveEvents,moveSection, nearestClipStart, newLaneEvent, nudgeEvents, paletteClips, pasteEvents,
+  freeStepTime, laneCommands, withStepEvents, moveEvents,moveSection, nearestClipStart, newLaneEvent, nudgeEvents, paletteClips, pasteEvents,
   patternClips, rampCommands, replaceEvents, retypeSection, rulerTicks, setEventRamp, setEventValue,
   setTransitionDuration, snapModes, snapTime, toggleSectionLock, valueFromDrag, zoomAround, type SnapMode,
 } from '../../state/player/showLanes'
@@ -62,7 +62,7 @@ const PATTERN_COLORS = [
   'var(--accent-output)', 'var(--accent-audio)', 'var(--accent-composite)', 'var(--accent-math)',
 ]
 
-type Snapshot = { events: ShowEvent[]; sections: SongSection[] }
+type Snapshot = { events: ShowEvent[]; sections: SongSection[]; durationMs: number }
 
 /** Keeps a clip's label in view when the clip starts left of the window. */
 function stickyInset(left: number): number {
@@ -286,13 +286,18 @@ export default function ShowLaneEditor({
   function commit(next: ShowEvent[], options: { sections?: SongSection[]; merge?: string; select?: number[] } = {}) {
     const nextSections = options.sections ?? sectionList
     if (!options.merge || options.merge !== lastMerge.current) {
-      setUndo((stack) => [...stack.slice(-40), { events, sections: sectionList }])
+      setUndo((stack) => [...stack.slice(-40), { events, sections: sectionList, durationMs }])
       setRedo([])
     }
     lastMerge.current = options.merge ?? null
     const keep = (options.select ?? (next.length === ordered.length ? selected : [])).map((index) => next[index])
-    const orderedEvents = replaceEvents(show, next).events
-    const file = fileOf(orderedEvents, nextSections)
+    let orderedEvents = replaceEvents(show, next).events
+    const kept = keep.map((event) => orderedEvents.indexOf(event)).filter((index) => index >= 0)
+    // A sequence starts on its first step. Moving or deleting that step shortens
+    // the loop, so the axis follows it back to zero.
+    const lead = kind === 'sequence' ? orderedEvents.find((event) => event.cmd === 'SET_PATTERN')?.t ?? 0 : 0
+    if (lead > 0) orderedEvents = orderedEvents.map((event) => ({ ...event, t: Math.max(0, event.t - lead) }))
+    const file = { ...fileOf(orderedEvents, nextSections), durationMs: durationMs - lead }
     const nextLocks = kind === 'song'
       ? locksAfterEdit(fileOf(events, sectionList), file, nextSections, spanLocks)
       : spanLocks
@@ -300,7 +305,7 @@ export default function ShowLaneEditor({
     setEvents(orderedEvents)
     setSectionList(nextSections)
     setSpanLocks(nextLocks)
-    setSelected(keep.map((event) => orderedEvents.indexOf(event)).filter((index) => index >= 0))
+    setSelected(kept)
     setSaved(true)
     onCommit(file, nextLocks)
   }
@@ -311,14 +316,14 @@ export default function ShowLaneEditor({
     setSectionList(snapshot.sections)
     setSelected([])
     setSaved(true)
-    onCommit(fileOf(snapshot.events, snapshot.sections), spanLocks)
+    onCommit({ ...fileOf(snapshot.events, snapshot.sections), durationMs: snapshot.durationMs }, spanLocks)
   }
 
   function undoEdit() {
     const next = undo[undo.length - 1]
     if (!next) return
     setUndo((stack) => stack.slice(0, -1))
-    setRedo((stack) => [...stack, { events, sections: sectionList }])
+    setRedo((stack) => [...stack, { events, sections: sectionList, durationMs }])
     restore(next)
   }
 
@@ -326,7 +331,7 @@ export default function ShowLaneEditor({
     const next = redo[redo.length - 1]
     if (!next) return
     setRedo((stack) => stack.slice(0, -1))
-    setUndo((stack) => [...stack, { events, sections: sectionList }])
+    setUndo((stack) => [...stack, { events, sections: sectionList, durationMs }])
     restore(next)
   }
 
@@ -408,6 +413,8 @@ export default function ShowLaneEditor({
   ) {
     event.preventDefault()
     event.stopPropagation()
+    // A drag released off its marker gets no click, so drop what it left.
+    dragged.current = false
     const originX = event.clientX
     const originY = event.clientY
     let step: DragStep = { dx: 0, dy: 0 }
@@ -430,12 +437,39 @@ export default function ShowLaneEditor({
         revert()
         return
       }
-      dragged.current = true
       end(step)
     })
   }
 
+  /** A sequence clip stands for its whole step: transition and values too. */
+  function wholeSteps(indices: number[]): number[] {
+    return kind === 'sequence' ? withStepEvents(ordered, indices) : indices
+  }
+
+  function deleteSelected() {
+    commit(deleteEvents(ordered, wholeSteps(selected)), { select: [] })
+  }
+
+  function paste() {
+    if (kind !== 'sequence') {
+      const pasted = pasteEvents(ordered, clipboard.current, startMs, durationMs)
+      commit(pasted.events, { select: pasted.indices })
+      return
+    }
+    const at = freeStepTime(ordered, clipboard.current, startMs, snapAt, durationMs)
+    const pasted = pasteEvents(ordered, clipboard.current, at, durationMs)
+    const steps = pasted.indices.filter((index) => pasted.events[index].cmd === 'SET_PATTERN')
+    commit(pasted.events, { select: steps.length > 0 ? steps : pasted.indices })
+  }
+
+  // A beat-counted sequence moves its clips a whole beat at a time: anything
+  // finer would snap straight back.
+  const beatNudgeMs = kind === 'sequence' && snap === 'beat' && beats.length > 1 ? beats[1] - beats[0] : 0
+
   function onKeyDown(event: React.KeyboardEvent) {
+    // The dialog is portalled from inside a node, so React would pass arrows on
+    // to the node wrapper, which moves the selected node.
+    if (event.key.startsWith('Arrow')) event.stopPropagation()
     // Keys typed into a field belong to that field: Backspace in Ramp ms must
     // edit the number, and arrows on the scroll window must scroll, not delete
     // or nudge the selected events.
@@ -464,25 +498,24 @@ export default function ShowLaneEditor({
       return
     }
     if ((event.ctrlKey || event.metaKey) && key === 'c') {
-      clipboard.current = clipboardEvents(ordered, selected)
+      clipboard.current = clipboardEvents(ordered, wholeSteps(selected))
       return
     }
     if ((event.ctrlKey || event.metaKey) && key === 'v') {
       event.preventDefault()
-      const pasted = pasteEvents(ordered, clipboard.current, startMs, durationMs)
-      commit(pasted.events, { select: pasted.indices })
+      paste()
       return
     }
     if (event.key === 'Delete' || event.key === 'Backspace') {
       if (selected.length === 0) return
       event.preventDefault()
-      commit(deleteEvents(ordered, selected), { select: [] })
+      deleteSelected()
       return
     }
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       if (selected.length === 0) return
       event.preventDefault()
-      const dt = (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 100 : 10)
+      const dt = (event.key === 'ArrowLeft' ? -1 : 1) * (beatNudgeMs || (event.shiftKey ? 100 : 10))
       const nudged = nudgeEvents(ordered, selected, dt, durationMs)
       // A nudge is finer than any snap mark, so a song keeps the exact time.
       if (kind === 'song') {
@@ -533,7 +566,12 @@ export default function ShowLaneEditor({
       const lead = next[indices[0]]
       if (!lead) return ''
       return valueAxis ? `${formatValue(valueAxis.cmd, Number(lead.params.value))} · ${formatShowTime(lead.t)}` : formatShowTime(lead.t)
-    }, (step) => commit(moved(step), { select: indices }), () => setEvents(before), !!valueAxis)
+    }, (step) => {
+      // The click that follows this drag must not toggle the marker. Only a
+      // marker has such a click, so no other drag sets this.
+      dragged.current = true
+      commit(moved(step), { select: indices })
+    }, () => setEvents(before), !!valueAxis)
   }
 
   /** The ramp end: along time sets the ramp length, up and down sets the value it ramps to. */
@@ -752,7 +790,7 @@ export default function ShowLaneEditor({
             >
               ?
             </button>
-            {shortcutsOpen && <Shortcuts canPlay={!!onTogglePlay} />}
+            {shortcutsOpen && <Shortcuts canPlay={!!onTogglePlay} byBeat={beatNudgeMs > 0} />}
           </span>
           <span className={lockNotice ? `${styles.status} ${styles.statusLock}` : styles.status} role="status">{status}</span>
           {lockSummary && (
@@ -1066,7 +1104,7 @@ export default function ShowLaneEditor({
                     />
                   </label>
                 )}
-                <button type="button" className={styles.danger} onClick={() => commit(deleteEvents(ordered, selected), { select: [] })}>Delete</button>
+                <button type="button" className={styles.danger} onClick={deleteSelected}>Delete</button>
               </div>
               <div className={styles.fields}>
                 <ShowEventFields
@@ -1074,7 +1112,10 @@ export default function ShowLaneEditor({
                   patternLabels={patternLabels}
                   paramNames={paramSlots}
                   onChange={(params) => commit(
-                    ordered.map((item, index) => (index === selected[0] ? { ...item, params } : item)),
+                    // A sequence step keeps what it carries when its pattern changes.
+                    ordered.map((item, index) => (index === selected[0]
+                      ? { ...item, params: kind === 'sequence' ? { ...item.params, ...params } : params }
+                      : item)),
                     { merge: `params:${selected[0]}` },
                   )}
                 />
@@ -1084,7 +1125,7 @@ export default function ShowLaneEditor({
             <div className={styles.inspectorHead}>
               <strong>{selected.length} events selected</strong>
               <span className={styles.hint}>Drag one to move them all, or use the arrow keys. Esc clears the selection.</span>
-              <button type="button" className={styles.danger} onClick={() => commit(deleteEvents(ordered, selected), { select: [] })}>Delete</button>
+              <button type="button" className={styles.danger} onClick={deleteSelected}>Delete</button>
             </div>
           ) : (
             <p className={styles.hint}>
@@ -1120,14 +1161,14 @@ const SHORTCUTS: { keys: string; does: string; play?: boolean }[] = [
   { keys: 'Esc', does: 'Clear the selection, then close' },
 ]
 
-function Shortcuts({ canPlay }: { canPlay: boolean }) {
+function Shortcuts({ canPlay, byBeat }: { canPlay: boolean; byBeat: boolean }) {
   return (
     <div className={styles.shortcuts} role="group" aria-label="Shortcuts">
       <dl>
         {SHORTCUTS.filter((item) => canPlay || !item.play).map((item) => (
           <div key={item.keys}>
             <dt>{item.keys}</dt>
-            <dd>{item.does}</dd>
+            <dd>{byBeat && item.keys === '← / →' ? 'Move one beat' : item.does}</dd>
           </div>
         ))}
       </dl>

@@ -629,10 +629,20 @@ describe('displayControlEdges', () => {
     expect(found.has('slider')).toBe(false)
   })
 
-  it('answers nothing when the design is not on exactly one panel with one Touch node', () => {
+  it('answers from every panel naming the design when no panel is named', () => {
     const second = node('panel-2', 'TransportDisplay', { displayId: 'screen' })
+    const secondTouch = node('touch-2', 'TouchInput', { panelId: 'panel-2' })
+    const wires = [
+      edge('a', 'widget:slider:out', 'count'),
+      { id: 'b', source: 'touch-2', sourceHandle: 'widget:dial:out', target: 'juggle', targetHandle: 'speed' },
+      { id: 'c', source: 'touch-2', sourceHandle: 'widget:slider:out', target: 'juggle', targetHandle: 'count' },
+    ] as never
+    const found = displayControlEdges('screen', [...nodes, second, secondTouch], wires)
+    expect([...found.keys()].sort()).toEqual(['dial', 'slider'])
+  })
+
+  it('answers nothing without the design on a panel with one Touch node', () => {
     const wires = [edge('a', 'widget:slider:out', 'count')] as never
-    expect(displayControlEdges('screen', [...nodes, second], wires).size).toBe(0)
     expect(displayControlEdges('elsewhere', nodes, wires).size).toBe(0)
     expect(displayControlEdges('screen', [panel, juggle], wires).size).toBe(0)
   })

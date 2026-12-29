@@ -311,6 +311,12 @@ static void _radioHandleRemove() {
   if (_radioCount == 0) { audio.stopSong(); radioIndex = 0; _radioState = RADIO_IDLE; }
   else if (playing) radioSelect((uint16_t)(index % _radioCount));
   else if ((uint16_t)index < radioIndex) radioIndex--;
+  // The list moved up under the remembered station, so its number moves too.
+  if (index < _radioSavedIndex) {
+    _radioSavedIndex--;
+    Preferences prefs;
+    if (prefs.begin("flsradio", false)) { prefs.putUShort("last", (uint16_t)_radioSavedIndex); prefs.end(); }
+  }
   _radioServer.send(204);
 }
 ` : ''}

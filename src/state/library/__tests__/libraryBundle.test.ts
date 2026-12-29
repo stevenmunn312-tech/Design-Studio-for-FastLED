@@ -332,7 +332,8 @@ describe('credentials', () => {
     const text = exportLibraryBundle({ patterns: [bundledPatternFromLibrary(pattern)] })
     expect(text).not.toContain('hunter2')
     expect(text).not.toContain('wifiSsid')
-    expect(text).toContain('"mode": "artnet"')
+    // A scene source does not travel; the pattern node keeps its own settings.
+    expect(text).not.toContain('DMXInput')
     expect(text).toContain('"source": "ntp"')
   })
 

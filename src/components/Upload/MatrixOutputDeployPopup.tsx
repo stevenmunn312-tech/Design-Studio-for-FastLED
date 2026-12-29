@@ -1252,9 +1252,13 @@ export default function MatrixOutputDeployPopup({
         <CodeViewPopup
           code={code}
           onUpload={handleUpload}
-          uploadDisabled={!canBuild || !uploadReady || busy}
+          uploadDisabled={!canBuild || !uploadReady || flashLocked}
+          // The same gate as Export .ino.
+          downloadBlocked={!hasBuildOutput ? 'Connect a pattern to the LED output to enable export'
+            : blockingErrors.length > 0 ? blockingErrors.join('\n') : undefined}
           uploadTitle={
             busy ? status.message
+            : checkingCapacity ? 'A capacity check is running. Cancel it, or wait for it to finish.'
             : !hasBuildOutput ? 'Connect a pattern to the LED output to enable upload'
             : blockingErrors.length > 0 ? blockingErrors.join('\n')
             : readinessIssues.length > 0 ? readinessIssues.join('\n')

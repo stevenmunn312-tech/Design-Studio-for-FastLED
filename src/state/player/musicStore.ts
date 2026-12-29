@@ -13,6 +13,7 @@ import { recordPerfTask } from '../../dev/perfMonitor'
 import { DEMO_TRACK_FILE } from './demoTrack'
 import {
   DEMO_MUSIC_ENTRY_ID,
+  MISSING_AUDIO_ERROR,
   loadMusicFile,
   registerMusicLibraryPersistence,
   saveMusicFile,
@@ -102,6 +103,8 @@ export interface MusicEntry {
   /** True while a lock remains. Regeneration keeps those spans and rewrites the rest. */
   edited?:  boolean
   error?:   string
+  /** Where the loaded save says the analysis is kept; see `PersistedMusicEntry`. */
+  analysisKey?: string
 }
 
 interface MusicState {
@@ -165,6 +168,7 @@ function persistedEntries(entries: MusicEntry[]): PersistedMusicEntry[] {
     status: entry.status === 'analyzing' ? 'pending' : entry.status,
     edited: entry.edited,
     error: entry.error,
+    analysisKey: entry.analysisKey,
   }))
 }
 
@@ -364,7 +368,7 @@ registerMusicLibraryPersistence(
           ...entry,
           file,
           status: 'error',
-          error: 'The audio file is not available in this browser. Add the track again to restore playback and export.',
+          error: MISSING_AUDIO_ERROR,
         }
       }
       // An analysis or show from before stereo levels or the baked spectrum
@@ -373,10 +377,13 @@ registerMusicLibraryPersistence(
       if (!hasCurrentAudio(entry.analysis, entry.show)) {
         return { ...entry, file, analysis: null, show: null, edited: false, status: 'pending' }
       }
+      // Another browser's missing audio is no failure here.
+      const failed = entry.status === 'error' && entry.error !== MISSING_AUDIO_ERROR
       return {
         ...entry,
         file,
-        status: entry.status === 'error' ? 'error' : (entry.analysis ? 'done' : 'pending'),
+        status: failed ? 'error' : (entry.analysis ? 'done' : 'pending'),
+        error: failed ? entry.error : undefined,
       }
     }))
     if (generation !== restoreGeneration) return

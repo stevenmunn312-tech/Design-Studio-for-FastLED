@@ -33,6 +33,9 @@ type DmxSetState = (
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollPromise: Promise<void> | null = null
+// A `configure` or `stop` outdates whatever was still waiting on the helper.
+let generation = 0
+let wanted = false
 
 function applyStatus(
   set: DmxSetState,
@@ -94,10 +97,12 @@ export const useDmxStore = create<DmxStoreState>()((set, get) => {
     if (pollPromise) return pollPromise
     pollPromise = (async () => {
       const universe = clampDmxUniverse(get().universe)
+      const asked = generation
       const [status, snapshot] = await Promise.all([
         getArtnetStatus(universe),
         getArtnetSnapshot(universe),
       ])
+      if (asked !== generation) return
       applyStatus(set, status, universe)
       applySnapshot(set, snapshot, universe)
     })().finally(() => {
@@ -136,7 +141,14 @@ export const useDmxStore = create<DmxStoreState>()((set, get) => {
         universe: targetUniverse,
         snapshot: blankDmxSnapshot(targetUniverse),
       })
+      wanted = true
+      const mine = ++generation
       const result = await startArtnetListener(port, protocol, targetUniverse)
+      if (mine !== generation) {
+        // Stopped while the helper was still opening it: close it again.
+        if (!wanted && result.ok) await stopArtnetListener()
+        return
+      }
       if (!result.ok) {
         set({
           helperOnline: false,
@@ -153,8 +165,11 @@ export const useDmxStore = create<DmxStoreState>()((set, get) => {
       await poll()
     },
     stop: async () => {
+      wanted = false
+      const mine = ++generation
       clearPolling()
       await stopArtnetListener()
+      if (mine !== generation) return
       set((state) => ({
         listening: false,
         live: false,

@@ -333,3 +333,13 @@ describe('capacityStore', () => {
     expect(useCapacityStore.getState().result?.target).toBe('esp32:esp32:esp32')
   })
 })
+
+describe('capacityStore and workspace trust', () => {
+  it('takes the target published once trust is given', async () => {
+    const { useCapacityStore } = await freshStore()
+    const generate = vi.fn(() => 'CODE')
+    useCapacityStore.getState().setTarget({ ...TARGET, awaitingTrust: true })
+    useCapacityStore.getState().setTarget({ ...TARGET, generate, awaitingTrust: false })
+    expect(useCapacityStore.getState().target?.awaitingTrust).toBe(false)
+  })
+})

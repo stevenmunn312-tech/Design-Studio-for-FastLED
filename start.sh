@@ -60,9 +60,13 @@ done
 
 VENV=backend/.venv
 if [ -n "$PY" ]; then
-  if [ ! -x "$VENV/bin/python" ]; then
+  # A venv that failed part way (no python3-venv package) has python but no
+  # pip, so it is cleared and made again.
+  if [ ! -x "$VENV/bin/python" ] || [ ! -x "$VENV/bin/pip" ]; then
     say 'Setting up the upload helper (Python)...'
-    "$PY" -m venv "$VENV" \
+    CLEAR=''
+    [ -x "$VENV/bin/python" ] && CLEAR='--clear'
+    "$PY" -m venv $CLEAR "$VENV" \
       || { echo 'Could not create a Python environment — the designer still works; uploading to a board stays disabled.'; VENV=""; }
   fi
   if [ -n "$VENV" ]; then

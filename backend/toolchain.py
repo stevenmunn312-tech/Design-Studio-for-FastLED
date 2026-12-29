@@ -1394,6 +1394,8 @@ def _ensure_arduino_fastled_lib():
         f"install FastLED {_FASTLED_VERSION}",
         _ARDUINO_BASE + ["lib", "install", f"FastLED@{_FASTLED_VERSION}"],
     )
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
         yield (
             f"[error] failed to install FastLED {_FASTLED_VERSION}. Check the network connection or run "
@@ -1503,11 +1505,13 @@ def _ensure_fbuild_project():
             _remove_build_cache_tree(_FBUILD_LIB_DIR)
         rc = yield from _fetch_pinned_library(
             "FastLED", "https://github.com/FastLED/FastLED", _FASTLED_VERSION, _FBUILD_LIB_DIR)
+        if rc == _BUILD_CANCELLED:
+            return rc
         if rc != 0 or not _fastled_checkout_matches_pin(_FBUILD_LIB_DIR):
-            yield f"[error] failed to vendor FastLED {_FASTLED_VERSION} — the build below will fail on FastLED.h\n"
+            yield f"[error] failed to vendor FastLED {_FASTLED_VERSION}. Check the network connection and try again.\n"
             # Not ready: the next build tries the clone again, instead of every
             # build failing on FastLED.h until the helper restarts.
-            return
+            return rc or 1
     _fbuild_project_ready = True
 
 
@@ -1531,6 +1535,8 @@ def _ensure_arduino_audio_lib():
             return 0
         yield f"\n=== vendoring ESP32-audioI2S {_PLAYER_AUDIO_VERSION} for Arduino (first Player build only) ===\n"
         rc = yield from _clone_player_audio_lib(_ARDUINO_AUDIO_LIB_DIR)
+        if rc == _BUILD_CANCELLED:
+            return rc
         if rc != 0 or not header.is_file():
             yield "[error] failed to prepare the pinned Arduino player audio library\n"
             return rc or -1
@@ -1564,6 +1570,8 @@ def _ensure_arduino_bluetooth_libs():
                 continue
             yield f"\n=== vendoring {label} {tag} for Arduino (first Bluetooth player build only) ===\n"
             rc = yield from _clone_pinned_library(label, url, tag, library_dir, sparse_dir)
+            if rc == _BUILD_CANCELLED:
+                return rc
             if rc != 0 or not (library_dir / header).is_file():
                 yield f"[error] failed to prepare the pinned {label} {tag} for the Bluetooth player\n"
                 return rc or -1
@@ -1622,8 +1630,10 @@ def _ensure_fbuild_audio_lib():
     # Pinned to 3.0.12, NOT the default branch: the library is rewritten often
     # enough that tracking its head carries no stability guarantee.
     rc = yield from _clone_player_audio_lib(_FBUILD_AUDIO_LIB_DIR)
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
-        yield "[error] failed to vendor ESP32-audioI2S — the Player build below will fail on Audio.h\n"
+        yield "[error] failed to vendor ESP32-audioI2S. Check the network connection and try again.\n"
     else:
         (_FBUILD_AUDIO_LIB_DIR / ".fls-version").write_text(_PLAYER_AUDIO_VERSION, encoding="utf-8")
     _fbuild_audio_lib_ready = rc == 0
@@ -1652,6 +1662,8 @@ def _ensure_fbuild_hub75_lib():
     # than floating.
     rc = yield from _fetch_pinned_library(
         "ESP32-HUB75-MatrixPanel-DMA", "https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA.git", _HUB75_VERSION, _FBUILD_HUB75_LIB_DIR)
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
         yield "[error] failed to vendor ESP32-HUB75-MatrixPanel-DMA. Check the network connection and try again.\n"
     _fbuild_hub75_lib_ready = rc == 0
@@ -1684,9 +1696,11 @@ def _ensure_fbuild_zero_i2s_lib():
             _remove_build_cache_tree(path)
         rc = yield from _fetch_pinned_library(
             label, url, tag, path)
+        if rc == _BUILD_CANCELLED:
+            return rc
         if rc != 0:
-            yield f"[error] failed to vendor {label} — the SAMD51 microphone build will fail\n"
-            return
+            yield f"[error] failed to vendor {label}. Check the network connection and try again.\n"
+            return rc
     _fbuild_zero_i2s_lib_ready = True
 
 
@@ -1697,6 +1711,8 @@ def _ensure_arduino_zero_i2s_lib():
             f"install {name} {version}",
             _ARDUINO_BASE + ["lib", "install", f"{name}@{version}", "--no-deps"],
         )
+        if rc == _BUILD_CANCELLED:
+            return rc
         if rc != 0:
             yield (
                 f"[error] failed to install {name} {version}. Check the network connection or run "
@@ -1740,15 +1756,17 @@ def _ensure_fbuild_lvgl_lib(ino: str = ""):
         _remove_build_cache_tree(_FBUILD_LVGL_LIB_DIR)
     rc = yield from _fetch_pinned_library(
         "LVGL", "https://github.com/lvgl/lvgl.git", f"v{_LVGL_VERSION}", _FBUILD_LVGL_LIB_DIR)
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
-        yield "[error] failed to vendor pinned LVGL — custom Display builds will fail on lvgl.h\n"
-        return
+        yield "[error] failed to vendor pinned LVGL. Check the network connection and try again.\n"
+        return rc
     if not _lvgl_checkout_matches_pin(_FBUILD_LVGL_LIB_DIR):
         yield (
             f"[error] the downloaded LVGL checkout is not the required {_LVGL_VERSION} release or is incomplete. "
             "Remove the cached lvgl directory and try again.\n"
         )
-        return
+        return 1
     _write_if_changed(_FBUILD_LV_CONF_PATH, _lv_conf_for_sketch(ino))
     _fbuild_lvgl_lib_ready = True
 
@@ -1790,12 +1808,14 @@ def _ensure_fbuild_irremote_lib():
         _remove_build_cache_tree(_FBUILD_IRREMOTE_LIB_DIR)
     rc = yield from _fetch_pinned_library(
         "Arduino-IRremote", "https://github.com/Arduino-IRremote/Arduino-IRremote.git", f"v{_IRREMOTE_VERSION}", _FBUILD_IRREMOTE_LIB_DIR)
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0 or not _irremote_checkout_matches_pin(_FBUILD_IRREMOTE_LIB_DIR):
         yield (
             f"[error] failed to vendor Arduino-IRremote {_IRREMOTE_VERSION}. "
             f"IR sketches need that exact release: arduino-cli lib install IRremote@{_IRREMOTE_VERSION}\n"
         )
-        return
+        return rc or 1
     _fbuild_irremote_lib_ready = True
 
 
@@ -1875,6 +1895,8 @@ def _ensure_arduino_hub75_lib():
         f"install ESP32-HUB75-MatrixPanel-DMA {_HUB75_VERSION}",
         _ARDUINO_BASE + ["lib", "install", f"{_HUB75_ARDUINO_NAME}@{_HUB75_VERSION}", "--no-deps"],
     )
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
         yield (
             f"[error] failed to install ESP32-HUB75-MatrixPanel-DMA {_HUB75_VERSION}. Check the network connection or run "
@@ -1892,6 +1914,8 @@ def _ensure_arduino_irremote_lib():
         f"install Arduino-IRremote {_IRREMOTE_VERSION}",
         _ARDUINO_BASE + ["lib", "install", f"IRremote@{_IRREMOTE_VERSION}", "--no-deps"],
     )
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
         yield (
             f"[error] failed to install Arduino-IRremote {_IRREMOTE_VERSION}. Check the network connection or run "
@@ -1924,11 +1948,14 @@ def _ensure_fbuild_vl53l0x_lib():
         _remove_build_cache_tree(_FBUILD_VL53L0X_LIB_DIR)
     rc = yield from _fetch_pinned_library(
         "Pololu VL53L0X", "https://github.com/pololu/vl53l0x-arduino.git", _VL53L0X_VERSION, _FBUILD_VL53L0X_LIB_DIR)
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0 or not _vl53l0x_checkout_matches_pin(_FBUILD_VL53L0X_LIB_DIR):
         yield (
             f"[error] failed to vendor Pololu VL53L0X {_VL53L0X_VERSION}. "
             "Laser-distance sketches need that exact release.\n"
         )
+        return rc or 1
 
 
 def _ensure_arduino_vl53l0x_lib():
@@ -1937,6 +1964,8 @@ def _ensure_arduino_vl53l0x_lib():
         f"install Pololu VL53L0X {_VL53L0X_VERSION}",
         _ARDUINO_BASE + ["lib", "install", f"VL53L0X@{_VL53L0X_VERSION}", "--no-deps"],
     )
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
         yield (
             f"[error] failed to install Pololu VL53L0X {_VL53L0X_VERSION}. Check the network connection or run "
@@ -1969,11 +1998,14 @@ def _ensure_fbuild_vl53l1x_lib():
         _remove_build_cache_tree(_FBUILD_VL53L1X_LIB_DIR)
     rc = yield from _fetch_pinned_library(
         "Pololu VL53L1X", "https://github.com/pololu/vl53l1x-arduino.git", _VL53L1X_VERSION, _FBUILD_VL53L1X_LIB_DIR)
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0 or not _vl53l1x_checkout_matches_pin(_FBUILD_VL53L1X_LIB_DIR):
         yield (
             f"[error] failed to vendor Pololu VL53L1X {_VL53L1X_VERSION}. "
             "VL53L1X sketches need that exact release.\n"
         )
+        return rc or 1
 
 
 def _ensure_arduino_vl53l1x_lib():
@@ -1982,6 +2014,8 @@ def _ensure_arduino_vl53l1x_lib():
         f"install Pololu VL53L1X {_VL53L1X_VERSION}",
         _ARDUINO_BASE + ["lib", "install", f"VL53L1X@{_VL53L1X_VERSION}", "--no-deps"],
     )
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
         yield (
             f"[error] failed to install Pololu VL53L1X {_VL53L1X_VERSION}. Check the network connection or run "
@@ -2014,11 +2048,14 @@ def _ensure_fbuild_vl53l4cd_lib():
         _remove_build_cache_tree(_FBUILD_VL53L4CD_LIB_DIR)
     rc = yield from _fetch_pinned_library(
         "Pololu VL53L4CD", "https://github.com/pololu/vl53l4cd-arduino.git", _VL53L4CD_VERSION, _FBUILD_VL53L4CD_LIB_DIR)
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0 or not _vl53l4cd_checkout_matches_pin(_FBUILD_VL53L4CD_LIB_DIR):
         yield (
             f"[error] failed to vendor Pololu VL53L4CD {_VL53L4CD_VERSION}. "
             "VL53L4CD sketches need that exact release.\n"
         )
+        return rc or 1
 
 
 def _ensure_arduino_vl53l4cd_lib():
@@ -2027,6 +2064,8 @@ def _ensure_arduino_vl53l4cd_lib():
         f"install Pololu VL53L4CD {_VL53L4CD_VERSION}",
         _ARDUINO_BASE + ["lib", "install", f"VL53L4CD@{_VL53L4CD_VERSION}", "--no-deps"],
     )
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
         yield (
             f"[error] failed to install Pololu VL53L4CD {_VL53L4CD_VERSION}. Check the network connection or run "
@@ -2048,6 +2087,8 @@ def _ensure_arduino_lvgl_lib():
         f"install LVGL {_LVGL_VERSION}",
         _ARDUINO_BASE + ["lib", "install", f"lvgl@{_LVGL_VERSION}", "--no-deps"],
     )
+    if rc == _BUILD_CANCELLED:
+        return rc
     if rc != 0:
         yield (
             f"[error] failed to install LVGL {_LVGL_VERSION}. Check the network connection or run "

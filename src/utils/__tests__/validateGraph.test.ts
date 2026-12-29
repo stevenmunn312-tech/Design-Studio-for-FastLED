@@ -1937,6 +1937,22 @@ describe('validateGraph', () => {
         expect(estimatePatternFirmwareRam(groups.feedback, { w: 4, h: 4 })).toMatchObject({ keptBytes: 4 * 48, scratchBytes: 48, totalBytes: 5 * 48 })
       })
 
+      it('counts the buffers of nodes inside a group nested in a pattern', () => {
+        const nested = {
+          inner: pattern([node('sc', 'SolidColor'), node('fb', 'FrameFeedback', { delayFrames: 3 })]),
+          outer: {
+            nodes: [{ ...node('g', 'Group', { groupId: 'inner' }), data: { ...node('g', 'Group', { groupId: 'inner' }).data, outputs: [{ id: 'frame' }] } }, node('go', 'GroupOutput')],
+            edges: [edge('e', 'g', 'go', 'frame')],
+          },
+        } as unknown as GroupRegistry
+        const price = (id: string, registry: GroupRegistry) => {
+          const { nodes, edges } = show([id])
+          return estimateFirmwareRam(nodes, edges, undefined, registry)!
+        }
+        expect(price('outer', nested).statefulBytes).toBe(price('inner', nested).statefulBytes)
+        expect(price('outer', nested).internalBytes).toBeGreaterThanOrEqual(price('inner', nested).internalBytes)
+      })
+
       it('keeps a Field Formula that reads prev per pattern and pools the fields that do not', () => {
         const fieldPattern = (formula: string) => ({
           nodes: [node('ff', 'FieldFormula', { formula }), node('paint', 'FieldToFrame'), node('go', 'GroupOutput')],
@@ -2450,6 +2466,18 @@ describe('inert touch controls', () => {
       expect(touchIssues([display, controls])).toEqual([])
     })
 
+    it('still report a second control the Controls wire does not carry', () => {
+      const documents = templated()
+      const first = documents.panel.widgets.find((widget) => widget.properties.controlRole !== undefined && widget.bounds)!
+      documents.panel.widgets.push({ ...first, id: 'spare', label: 'Spare' })
+      const found = buildGraphDiagnostics([panel, touch, player], [display, controls], {
+        displayDocuments: documents,
+      }).filter((issue) => issue.id.startsWith('inert-control') || issue.id.startsWith('template-controls'))
+
+      expect(found).toHaveLength(1)
+      expect(found[0]).toMatchObject({ id: 'inert-control-unconnected-tft-spare-unconnected', title: 'This control sets nothing' })
+    })
+
     it('explain what is missing, without a button, when the screen has no source yet', () => {
       const found = touchIssues([])
       expect(found).toHaveLength(1)
@@ -2462,6 +2490,16 @@ describe('inert touch controls', () => {
     expect(buildGraphDiagnostics([panel, touch, juggle], wire, {
       displayDocuments: documents(slider({ x: 0, y: 0, width: 96, height: 48 })),
     }).filter((issue) => issue.id.startsWith('inert-control'))).toEqual([])
+  })
+
+  it('judges a design two panels share by each panel’s own wires', () => {
+    const second = libraryNode('tft2', 'TransportDisplay', { tftLayout: 'Custom design', displayId: 'panel' })
+    const secondTouch = libraryNode('touch2', 'TouchInput', { panelId: 'tft2' })
+    const found = buildGraphDiagnostics([panel, second, touch, secondTouch, juggle], wire, {
+      displayDocuments: documents(slider({ x: 0, y: 0, width: 96, height: 48 })),
+    }).filter((issue) => issue.id.startsWith('inert-control'))
+
+    expect(found.map((issue) => issue.id)).toEqual(['inert-control-unconnected-tft2-slider-unconnected'])
   })
 
   it('stays quiet about a wire into a property the node is currently ignoring', () => {

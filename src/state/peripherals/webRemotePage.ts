@@ -204,6 +204,8 @@ function pageScript(log: boolean): string {
     "else if(c.dataset.ui==='step'){c.querySelectorAll('.m').forEach(function(m){m.addEventListener('click',function(){",
     'var x=q(c,+c.dataset.v+(+m.dataset.d)*(+c.dataset.step));show(c,x);send(i,x);});});}',
     "else if(r){r.addEventListener('pointerdown',function(){busy[i]=1;});",
+    // A press that moves nothing fires no change, so the release frees it.
+    "['pointerup','pointercancel','blur'].forEach(function(n){r.addEventListener(n,function(){delete busy[i];});});",
     `r.addEventListener('input',function(){slide(c,i,${read});});`,
     `r.addEventListener('change',function(){var x=q(c,${read});delete busy[i];last[i]=Date.now();send(i,x);});}`,
     "show(c,k==='text'?c.dataset.v:+c.dataset.v);});",

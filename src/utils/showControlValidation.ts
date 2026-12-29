@@ -15,7 +15,9 @@ import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import { displayControlEdges, displayControlInertReason } from '../state/player/wireFirstControls'
 import { engineFrameOutputs, musicPlayerHasMusic } from '../state/upload/buildMode'
 import { shownDesignId } from '../state/displays/transportDisplay'
-import { displayWidgetIsControl, normalizeDisplayControlRole } from '../state/displays/displayRegistry'
+import {
+  displayDocumentTouchOutputPorts, displayWidgetIsControl, displayWidgetTouchOutputPorts, normalizeDisplayControlRole,
+} from '../state/displays/displayRegistry'
 import { selectedAudioCapabilityKind } from '../state/audio/audioCapabilities'
 import { outputPortDataType } from '../build/boardLinks'
 import { nodeLabel } from './graphDiagnostics'
@@ -370,14 +372,20 @@ export function inertControlIssues(
       && String(node.data.properties.panelId ?? '') === panel.id)
     if (!touch) continue
 
-    const wired = displayControlEdges(displayId, nodes, edges)
+    // This glass's own wires: a shared design is wired panel by panel.
+    const wired = displayControlEdges(displayId, nodes, edges, panel.id)
     // A template's controls travel on the Touch node's one Controls wire, so
-    // once that wire exists they have their jobs without a cable each.
+    // once that wire exists they have their jobs without a cable each. A second
+    // control with a role already taken is not on it, and is judged like any other.
     const controlsWired = edges.some((edge) => edge.source === touch.id && edge.sourceHandle === 'controls')
+    const carried = new Set(displayDocumentTouchOutputPorts(document)
+      .flatMap((port) => (port.carriedByControls ? [port.id] : [])))
     for (const widget of document.widgets) {
-      const templateRole = displayWidgetIsControl(widget.type)
+      const hasRole = displayWidgetIsControl(widget.type)
         && normalizeDisplayControlRole(widget.properties?.controlRole) !== null
-      if (templateRole && controlsWired) continue
+      const onBundle = displayWidgetTouchOutputPorts(widget).some((port) => carried.has(port.id))
+      if (onBundle && controlsWired) continue
+      const templateRole = hasRole && (onBundle || !controlsWired)
       const reason = displayControlInertReason(widget, wired.get(widget.id), nodes)
       if (reason !== 'unplaced' && reason !== 'unconnected') continue
       issues.push({

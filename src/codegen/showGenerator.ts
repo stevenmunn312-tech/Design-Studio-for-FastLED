@@ -501,8 +501,20 @@ function buildPattern(
     if (!pooled.has(name)) pooled.set(name, scratchPoolName(type, scratch[type]++))
     return pooled.get(name)!
   }
+  // Renames names in the code only: the user's own text in a string literal
+  // (or a comment) may look like one.
+  const renameCode = (source: string, name: RegExp, to: (match: string) => string) => {
+    const code = cppCode(source)
+    let result = ''
+    let from = 0
+    for (const found of code.matchAll(name)) {
+      result += source.slice(from, found.index) + to(found[0])
+      from = found.index + found[0].length
+    }
+    return result + source.slice(from)
+  }
   const pfx = (source: string) => {
-    let result = source.replace(/\b(?:buf|field)_[A-Za-z0-9_]+\b|\b_fb_[A-Za-z0-9_]+\b|\b_bitsB?_[A-Za-z0-9_]+\b/g, (m) => {
+    let result = renameCode(source, /\b(?:buf|field)_[A-Za-z0-9_]+\b|\b_fb_[A-Za-z0-9_]+\b|\b_bitsB?_[A-Za-z0-9_]+\b/g, (m) => {
       const owner = ownerOf(m)
       // Kept under its own name and pointed at `leds` (below): a Code node
       // shadows `leds` with a local initialised from its buffer's name.
@@ -511,7 +523,7 @@ function buildPattern(
       return type ? poolSlot(owner, type) : `${naming.prefix}_${naming.pooled ? m : owner}`
     })
     for (const symbol of imagePaletteSymbols) {
-      result = result.replace(new RegExp(`\\b${symbol}\\b`, 'g'), `${naming.prefix}_${symbol}`)
+      result = renameCode(result, new RegExp(`\\b${symbol}\\b`, 'g'), () => `${naming.prefix}_${symbol}`)
     }
     return result
   }

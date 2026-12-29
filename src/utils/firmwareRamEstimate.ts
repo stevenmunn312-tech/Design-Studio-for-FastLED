@@ -5,6 +5,7 @@
  */
 import { unbuiltCollectionIds } from '../state/patterns/patternSets'
 import type { GroupRegistry } from '../state/evaluator/types'
+import { expandGroups } from '../state/expandGroups'
 import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { NODE_LIBRARY } from '../state/nodeLibrary'
 import { outputForm } from '../state/output/ledOutputForm'
@@ -408,10 +409,10 @@ export interface PatternFirmwareRam {
 /**
  * The same per-node model the deploy gate prices a Pattern Collection with
  * (`collectionAllocations`), for one pattern at a time, so Pattern Insights
- * and the collection picker cannot drift from it. Like that estimate it does
- * not look inside nested groups, and it leaves out the `leds` array and the
- * show's two transition frames, which belong to the sketch rather than to a
- * pattern.
+ * and the collection picker cannot drift from it. It does not look inside
+ * nested groups, so callers inline them first (`expandGroups`), and it leaves
+ * out the `leds` array and the show's two transition frames, which belong to
+ * the sketch rather than to a pattern.
  */
 export function estimatePatternFirmwareRam(
   group: { nodes: readonly StudioNode[]; edges: readonly StudioEdge[] },
@@ -480,7 +481,8 @@ function collectionAllocations(
     const group = groups[id]
     if (!group) continue
     priced++
-    const pattern = patternAllocations(group, dims)
+    // The model does not look inside Group nodes, so nested groups are inlined.
+    const pattern = patternAllocations(expandGroups([...group.nodes], [...group.edges], groups), dims)
     total.persistentFrameBytes += pattern.persistentFrameBytes
     total.persistentFieldBytes += pattern.persistentFieldBytes
     scratchFrame = Math.max(scratchFrame, pattern.frameBufferBytes - pattern.persistentFrameBytes)

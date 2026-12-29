@@ -13,6 +13,7 @@
 // rules and the numbers.
 import type { StudioEdge, StudioNode } from '../graphStore'
 import { outputPortDataType } from '../../build/boardLinks'
+import { targetFamilyFromFqbn } from '../../build/buildProfile'
 import {
   audioCapabilitySources,
   graphAudioCapabilitySource,
@@ -221,11 +222,11 @@ export function previewCaptureSource(
  */
 export function esp32I2sPortCount(fqbn: string | undefined): number | undefined {
   if (!fqbn?.startsWith('esp32:esp32:')) return undefined
-  const chip = fqbn.slice('esp32:esp32:'.length)
-  if (chip.startsWith('esp32s3')) return 2
-  if (chip.startsWith('esp32p4')) return 3
-  if (/^esp32(?:s2|c\d|h\d)/.test(chip)) return 1
-  return 2
+  // A board id need not start with its chip (lolin_s2_mini, XIAO_ESP32C3).
+  const board = fqbn.split(':').slice(0, 3).join(':')
+  if (/esp32p4/i.test(board)) return 3
+  const family = targetFamilyFromFqbn(board)
+  return family === 'esp32' || family === 'esp32-s3' ? 2 : 1
 }
 
 /** One thing the switch cannot do on this graph, as Checks and the body say it. */

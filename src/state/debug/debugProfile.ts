@@ -9,6 +9,7 @@ import type { StudioNode } from '../graphStore'
 import type { DebugFields } from './debugProtocol'
 import { boardLogicVolts, selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { ROOT_BOARD_NODE_ID } from '../../build/hardware'
+import { isPartPinRef } from '../../build/parts/partReferences'
 import { i2cMultiplexerAddress, muxChannelPath } from '../peripherals/i2cMultiplexer'
 
 /** How sure a finding is. `fault` only when a reading confirms the problem. */
@@ -204,6 +205,7 @@ export function volts(value: number): string {
 
 /** A pin by the number the project uses for it. */
 export function pinLabel(pin: unknown): string {
+  if (isPartPinRef(pin)) return `channel ${pin.pin} of the external chip it is wired to`
   const n = Number(pin)
   return Number.isFinite(n) && n >= 0 ? `pin ${n}` : 'its signal pin'
 }

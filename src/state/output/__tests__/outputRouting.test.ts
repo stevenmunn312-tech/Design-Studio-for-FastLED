@@ -10,6 +10,17 @@ function output(id: string, properties: Record<string, unknown>): StudioNode {
 }
 
 describe('multi-output routing', () => {
+  it('names a route by its form, not the library label the node keeps', () => {
+    const named = (label: string, node: StudioNode) => ({ ...node, data: { ...node.data, label } })
+    const labels = outputRoutes([
+      named('LED Matrix', output('s', { form: 'strip', ledCount: 30 })),
+      named('LED Matrix', output('r', { form: 'ring', ledCount: 16 })),
+      named('LED Matrix', output('m', { form: 'matrix', width: 8, height: 8 })),
+      named('Porch', output('p', { form: 'strip', ledCount: 30 })),
+    ]).map((route) => route.label)
+    expect(labels).toEqual(['LED String', 'LED Ring', 'LED Matrix', 'Porch'])
+  })
+
   it('gives an auxiliary-only preview one evaluator pass without inventing an LED route', () => {
     expect(outputRenderPasses([], [])).toEqual([])
     expect(previewRenderPasses([], [], 24, 12)).toEqual([

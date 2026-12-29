@@ -566,7 +566,13 @@ both sketches: a named pattern, else the first eligible one.
 The lane editor edits the sequence on an axis that is the sum of the holds. Steps are
 numbered on their clips, flash and particle lanes are left out, and a value event snaps
 to the nearest step start (`showToSequence` reads values only where a step begins). A
-beat-counted sequence snaps to its beats. With Beat Transitions on, a Music Player hold
+beat-counted sequence snaps to its beats, and the arrow keys move its clips one beat.
+A clip stands for its whole step: drag, retime, delete, copy and paste take its
+transition and values along, and a paste onto a step start lands part way into that step.
+What the axis does not draw (tags, a missing pattern's id, named-input values, the
+opening transition) rides on the step's `SET_PATTERN` event, never matched by position.
+The first step always starts the axis at zero.
+With Beat Transitions on, a Music Player hold
 counts beats from the player's beat source, and only while the step holds: beats heard
 during its incoming transition are not counted (preview, slideshow sketch and SD player).
 A hold in seconds runs from the step's start, transition included. Energy Pacing and Dwells & Bursts do not

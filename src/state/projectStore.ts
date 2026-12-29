@@ -38,6 +38,12 @@ export interface SavedProject {
    */
   diskBase?: number
   /**
+   * Browser-only: `diskBase` was taken from a file opened by hand, and the
+   * Projects folder has not been seen since. It may hold another version of
+   * this project, so it is read before this one is saved there.
+   */
+  unseenFile?: true
+  /**
    * Opened from a start choice (a starter or a help example) and never saved
    * by the person. Autosave still writes it, so a reload keeps it, but leaving
    * it with Continue without saving discards it instead of leaving a "Juggle
@@ -63,6 +69,7 @@ interface PersistedCurrentWorkspace {
   workspace: PersistedWorkspace
   uploadTargets?: ProjectUploadTargets
   diskBase?: number
+  unseenFile?: true
   draft?: true
 }
 
@@ -240,6 +247,7 @@ function clearPendingDelete(id: string) {
 function forDisk(project: SavedProject): SavedProject {
   const file = { ...project }
   delete file.diskBase
+  delete file.unseenFile
   return file
 }
 
@@ -306,19 +314,82 @@ function saveBase(project: SavedProject): number | undefined {
   return sent === undefined ? project.diskBase : Math.max(project.diskBase, sent)
 }
 
+/** One folder read per hand-opened project at a time; its saves queue behind it. */
+const folderReads = new Map<string, Promise<SavedProject | null>>()
+
+/**
+ * Whether the folder's listing holds a version of `project` other than the one
+ * it was opened from, which a save must not replace.
+ */
+function folderDiffers(project: SavedProject, files: unknown[], unreadable: { id?: string }[]): boolean {
+  return unreadable.some((entry) => entry.id === project.id)
+    || (files as (Partial<SavedProject> | null)[]).some((file) => file?.id === project.id && file.updatedAt !== project.diskBase)
+}
+
+/** The open file's claim on the folder, settled by what the folder holds. */
+function settleUnseen(project: SavedProject, differs: boolean): SavedProject {
+  const settled = { ...project }
+  delete settled.unseenFile
+  if (differs) delete settled.diskBase
+  return settled
+}
+
+/**
+ * Read the folder for a project opened by hand. Null when it cannot be listed:
+ * nothing is then saved there, and the save stays journalled.
+ */
+function readFolderFor(id: string): Promise<SavedProject | null> {
+  let read = folderReads.get(id)
+  if (!read) {
+    read = listProjects().then((listed) => {
+      folderReads.delete(id)
+      const project = useProjectStore.getState().projects.find((entry) => entry.id === id)
+      if (!listed || !project) return null
+      const differs = !!project.unseenFile && folderDiffers(project, listed.projects, listed.unreadable)
+      // Saved with no base from here on, so the helper keeps refusing it and
+      // the next load keeps both.
+      if (differs) forkedOnDisk.add(id)
+      const settled = settleUnseen(project, differs)
+      useProjectStore.setState((state) => ({
+        projects: state.projects.map((entry) => entry.id === id ? settled : entry),
+      }))
+      return settled
+    })
+    folderReads.set(id, read)
+  }
+  return read
+}
+
 /** Write a project to disk, journalling it until the helper acknowledges. */
 function queueProjectUpsert(project: SavedProject) {
   if (!DISK_SYNC) return
   markPendingUpsert(project.id, project.updatedAt)
+  if (!project.unseenFile) {
+    trackDiskSave(sendProjectSave(project))
+    return
+  }
+  trackDiskSave(readFolderFor(project.id).then((settled) => {
+    if (settled) return sendProjectSave({ ...project, diskBase: settled.diskBase })
+    helperHoldsProjects = false
+    if (project.id === useProjectStore.getState().currentProjectId) warnIfSavedNowhere()
+  }))
+}
+
+function trackDiskSave(pending: Promise<unknown>) {
+  const save: Promise<unknown> = pending.finally(() => { diskSavesInFlight.delete(save) })
+  diskSavesInFlight.add(save)
+}
+
+function sendProjectSave(project: SavedProject): Promise<void> {
   const baseUpdatedAt = saveBase(project)
   sentByThisTab.set(project.id, Math.max(sentByThisTab.get(project.id) ?? -Infinity, project.updatedAt))
-  const save = saveProjectToDisk(forDisk(project), {
+  return saveProjectToDisk(forDisk(project), {
     baseUpdatedAt,
     // Kept journalled: the next load's reconcile keeps both versions.
     onConflict: () => {
       forkedOnDisk.add(project.id)
       useUiStore.getState().setStatus(
-        `Not saved: ${project.name} on disk is newer than the save this tab started from. Reload to keep both versions.`,
+        `Not saved: ${project.name} on disk is not the save this tab started from. Reload to keep both versions.`,
         'error',
       )
     },
@@ -341,8 +412,7 @@ function queueProjectUpsert(project: SavedProject) {
         ? { ...entry, diskBase: project.updatedAt }
         : entry),
     }))
-  }).finally(() => { diskSavesInFlight.delete(save) })
-  diskSavesInFlight.add(save)
+  })
 }
 
 /**
@@ -458,6 +528,7 @@ function loadCurrentWorkspaceSnapshot(): SavedProject | null {
       workspace: cloneWorkspace(workspace),
       ...normalizeProjectUploadTargets(parsed),
       ...(typeof parsed.diskBase === 'number' ? { diskBase: parsed.diskBase } : {}),
+      ...(parsed.unseenFile === true ? { unseenFile: true as const } : {}),
       ...(parsed.draft === true ? { draft: true as const } : {}),
     }
   } catch {
@@ -518,6 +589,7 @@ function persistCurrentWorkspaceSnapshot(project: SavedProject | undefined): voi
       updatedAt: project.updatedAt,
       uploadTargets: project.uploadTargets,
       diskBase: project.diskBase,
+      unseenFile: project.unseenFile,
       draft: project.draft,
     }, project.workspace))
     browserCopySaved = true
@@ -588,6 +660,7 @@ function normalizeProject(project: SavedProject): SavedProject {
     workspace: cloneWorkspace(project.workspace),
     ...normalizeProjectUploadTargets(project),
     ...(typeof project.diskBase === 'number' ? { diskBase: project.diskBase } : {}),
+    ...(project.unseenFile ? { unseenFile: true as const } : {}),
   }
 }
 
@@ -1153,8 +1226,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const known = existing.find((entry) => entry.id === project.id)
     // This copy descends from the version the file holds. Saying so lets a
     // save reach that same file in the Projects folder, while a newer one there
-    // is still refused.
-    if (!known) return get().upsertProject({ ...project, diskBase: project.updatedAt })
+    // is still refused. The folder may hold another version, older ones too, so
+    // the claim is checked there before anything is saved over it.
+    if (!known) return get().upsertProject({ ...project, diskBase: project.updatedAt, unseenFile: true })
     // The file is this project's own last save (its file in the Projects
     // folder, picked through Open Project File): the project is already here
     // as that file has it, so open it. A copy each time would fill the folder
@@ -1364,6 +1438,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     // version, so the copy here descends from it: stamp that base before the
     // stale-base checks below, or they keep a false "(browser copy)".
     adoptOwnSaves(disk)
+
+    // Projects opened by hand meet the folder here, before their retries below.
+    useProjectStore.setState((state) => ({
+      projects: state.projects.map((project) => project.unseenFile
+        ? settleUnseen(project, folderDiffers(project, listed.projects, listed.unreadable))
+        : project),
+    }))
 
     // Replay unacknowledged deletions first, and filter the already-fetched
     // snapshot regardless of whether the retry succeeded, so a slow or failing

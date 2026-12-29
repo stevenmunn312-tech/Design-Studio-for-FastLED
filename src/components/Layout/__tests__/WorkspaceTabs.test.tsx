@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import WorkspaceTabs from '../WorkspaceTabs'
 import { useGraphStore, type StudioNode } from '../../../state/graphStore'
 import { useUiStore } from '../../../state/uiStore'
@@ -66,6 +66,19 @@ describe('WorkspaceTabs', () => {
     act(() => { useGraphStore.setState({ nodes: [node('fire', 'Fire')] } as never) })
     // Editing the graph while looking at it is not news.
     expect(screen.queryByText(/updated/)).toBeNull()
+  })
+
+  it('ends a flash after 1.8 s even when the tab changes first', () => {
+    vi.useFakeTimers()
+    useUiStore.setState({ workspaceMode: 'hardware' })
+    render(<WorkspaceTabs />)
+    act(() => { useGraphStore.setState({ nodes: [node('mic', 'MicInput')] } as never) })
+    expect(screen.queryAllByText(/updated/).length).toBeGreaterThan(0)
+    act(() => { vi.advanceTimersByTime(500) })
+    act(() => { useUiStore.setState({ workspaceMode: 'upload' }) })
+    act(() => { vi.advanceTimersByTime(2000) })
+    expect(screen.queryByText(/updated/)).toBeNull()
+    vi.useRealTimers()
   })
 
   it('counts parts on the root graph while a pattern group is open', () => {

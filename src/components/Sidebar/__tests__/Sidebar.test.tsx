@@ -419,6 +419,39 @@ describe('Sidebar community share', () => {
     expect(shared.subgraph.nodes).toEqual(pattern.subgraph.nodes)
   })
 
+  it('shares only pattern nodes and settings from an imported pattern', async () => {
+    const node = (id: string, nodeType: string, properties: Record<string, unknown> = {}) => ({
+      id, type: 'studioNode', position: { x: 0, y: 0 },
+      data: { label: nodeType, nodeType, category: 'pattern', properties, inputs: [], outputs: [] },
+    })
+    const pattern = {
+      id: 'pat-2',
+      name: 'Old Glow',
+      createdAt: 1,
+      inputs: [],
+      outputs: [],
+      subgraph: { nodes: [node('g', 'Group', { groupId: 'g1' }), node('mic', 'MicInput')], edges: [{ id: 'e', source: 'mic', target: 'g' }] },
+      groups: { g1: { nodes: [node('fx', 'Fire', { wifiPassword: 'hunter2' }), node('pot', 'PotInput')], edges: [] } },
+    } as unknown as SavedPattern
+    usePatternLibrary.setState({ patterns: [pattern], categories: [] })
+    useUiStore.setState({ requestConfirm: vi.fn().mockResolvedValue(true) })
+
+    const { getByRole, getByLabelText } = render(<Sidebar />)
+    fireEvent.click(getByRole('button', { name: /^Pattern Library/ }))
+    fireEvent.click(getByRole('button', { name: /New & Unsorted/ }))
+    fireEvent.click(getByLabelText('Share Old Glow on the community site'))
+
+    await waitFor(() => expect(postToCommunityTab).toHaveBeenCalledTimes(1))
+    const shared = JSON.parse(vi.mocked(postToCommunityTab).mock.calls[0][1].patternJson) as {
+      subgraph: { nodes: Array<{ id: string }>; edges: unknown[] }
+      groups: Record<string, { nodes: Array<{ id: string; data: { properties: Record<string, unknown> } }> }>
+    }
+    expect(shared.subgraph.nodes.map((n) => n.id)).toEqual(['g'])
+    expect(shared.subgraph.edges).toEqual([])
+    expect(shared.groups.g1.nodes.map((n) => n.id)).toEqual(['fx'])
+    expect(shared.groups.g1.nodes[0].data.properties).toEqual({})
+  })
+
   it('does not share when the confirm popup is cancelled', async () => {
     const pattern: SavedPattern = {
       id: 'pat-1',

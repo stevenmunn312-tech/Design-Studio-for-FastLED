@@ -4,7 +4,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { THEMES, useUiStore, type AppTheme } from '../../state/uiStore'
 import type { LayoutPresetId } from '../../state/layoutPresets'
 import { WORKSPACE_TABS } from '../../state/workspaceTabs'
-import { loadWorkspaceAfterParts, rootGraphNodes, useGraphStore, useTemporalStore, ROOT_GRAPH_ID, reachableGroupRegistry } from '../../state/graphStore'
+import { boardPartitionOf, loadWorkspaceAfterParts, rootGraphNodes, useGraphStore, useTemporalStore, ROOT_GRAPH_ID } from '../../state/graphStore'
+import { shareablePattern } from '../../state/library/shareableContent'
 import { withFreshBoardLink } from '../../state/peripherals/boardLinkCopy'
 import { useBoardLinkKeyStore } from '../../state/peripherals/boardLinkKey'
 import { usePerformanceDeckSession } from '../../state/player/performanceDeckSessionStore'
@@ -21,6 +22,7 @@ import {
   MIC_NO_BOARD_MESSAGE,
   micUnsupportedMessage,
 } from '../../build/pins/micPinDefaults'
+import { boardIdOf, primaryBoardId } from '../../build/boardPartition'
 import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { captureWorkspace, blankWorkspace, hasAuthoredWorkspaceContent } from '../../state/workspacePersistence'
 import {
@@ -191,7 +193,12 @@ export default function MenuBar() {
   const previewsComputerInput = useGraphStore((s) => graphPreviewsComputerInput(rootGraphNodes(s)))
   const hasMicNode = audioInputType === 'MicInput'
   const hasLineInputNode = audioInputType === 'LineInput'
-  const selectedBoardProfile = useGraphStore((s) => selectedPhysicalBoardProfile(rootGraphNodes(s)))
+  // Judged on the board that carries the input part, as the preview does.
+  const selectedBoardProfile = useGraphStore((s) => {
+    const root = rootGraphNodes(s)
+    const input = graphAudioCapabilitySource(root)?.node
+    return selectedPhysicalBoardProfile(input ? boardPartitionOf(s, boardIdOf(input, primaryBoardId(root))).nodes : root)
+  })
   const micSupported = micSupportedForBoardProfile(selectedBoardProfile, audioInputPartId)
   const lineInputSupported = selectedBoardProfile?.compatibleFqbns.some(isEsp32S3Fqbn) === true
   const micActive = useAudioStore((s) => s.micActive)
@@ -334,12 +341,6 @@ export default function MenuBar() {
 
   const handleCommunityShare = async () => {
     const graphState = useGraphStore.getState()
-    const visibleRootNodes = graphState.nodes.filter((node) => node.data.nodeType !== 'Board')
-    if (visibleRootNodes.length === 0 && Object.keys(graphState.graphData ?? {}).length === 0) {
-      setStatus('Add a pattern before sharing it with the community', 'info')
-      return
-    }
-
     // Snapshot only — the live graph is never touched by sharing.
     const workspace = captureWorkspace(graphState)
     const projectName = currentProject?.name?.trim() || 'Untitled Pattern'
@@ -373,17 +374,18 @@ export default function MenuBar() {
             : boardIdentity.includes('arduino') ? 'Arduino'
               : 'Other'
 
-    // Shared patterns stay hardware-agnostic: drop LED output (and its
-    // wires) so the graph plugs into anyone's rig via that node's own
-    // defaults, the same shape as a saved Pattern Library entry. Group
-    // nodes stay as references — their content travels alongside as `groups`
-    // rather than being flattened into one undifferentiated node list, which
-    // used to leave stray GroupOutput terminals from nested groups for the
-    // evaluator to stumble into instead of the canvas's real one.
-    const outputIds = new Set(rootNodes.filter((node) => node.data.nodeType === 'MatrixOutput').map((node) => node.id))
-    const sharableNodes = rootNodes.filter((node) => !outputIds.has(node.id))
-    const sharableEdges = rootEdges.filter((edge) => !outputIds.has(edge.source) && !outputIds.has(edge.target))
-    const groups = reachableGroupRegistry(sharableNodes, fullGraphData)
+    // Shared patterns stay hardware-agnostic (shareableContent.ts), on the
+    // canvas and in each group. Group nodes stay as references —
+    // their content travels alongside as `groups` rather than being flattened
+    // into one undifferentiated node list, which used to leave stray
+    // GroupOutput terminals from nested groups for the evaluator to stumble
+    // into instead of the canvas's real one.
+    const { subgraph: { nodes: sharableNodes, edges: sharableEdges }, groups } =
+      shareablePattern({ nodes: rootNodes, edges: rootEdges }, fullGraphData)
+    if (sharableNodes.length === 0) {
+      setStatus('Add a pattern before sharing it with the community', 'info')
+      return
+    }
 
     const patternJson = JSON.stringify({ name: projectName, subgraph: { nodes: sharableNodes, edges: sharableEdges }, groups })
     if (new Blob([patternJson]).size > 2 * 1024 * 1024) {

@@ -210,6 +210,18 @@ describe('SD Video deploy checks', () => {
     expect(findSdVideoErrors(ok.nodes, ok.edges, 'esp32:esp32:esp32')).toEqual([])
   })
 
+  it('refuses two clips that share one card file, naming both nodes', () => {
+    const second = node('w', 'SDVideo', 'pattern', { clip: { ...clip, id: 'd', name: 'A.mov' } })
+    const both = graph({ clip }, [node('sd', 'SDCard', 'show'), second, node('out2', 'MatrixOutput', 'output', { outputGamma: 1 })])
+    both.edges.push(edge('e2', 'w', 'frame', 'out2', 'frame'))
+    const errors = findSdVideoErrors(both.nodes, both.edges, 'esp32:esp32:esp32')
+    expect(errors).toEqual([expect.stringMatching(/\(a\.mp4\) and .*\(A\.mov\) both use \/video\/a\.sdv/i)])
+
+    // A copied node keeps its clip's ID: one file, the same bytes.
+    second.data.properties.clip = clip
+    expect(findSdVideoErrors(both.nodes, both.edges, 'esp32:esp32:esp32')).toEqual([])
+  })
+
   it('says nothing about a node that feeds no output, or about no SD Video at all', () => {
     const parked = { nodes: [node('v', 'SDVideo', 'pattern', {}), node('out', 'MatrixOutput', 'output', { outputGamma: 1 })], edges: [] }
     expect(findSdVideoErrors(parked.nodes, parked.edges, 'esp32:esp32:esp32')).toEqual([])

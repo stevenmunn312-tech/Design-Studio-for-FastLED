@@ -64,6 +64,7 @@ export default function RadioStationsBody({ nodeId, disabled = false }: { nodeId
     const stream = url.trim()
     if (!stream) return
     const why = radioStationUrlProblem(stream) ?? (has(stream) ? 'That stream is already in the list.' : null)
+      ?? (full ? `The list is full (${RADIO_STATIONS_MAX} stations). Remove one to add another.` : null)
     setProblem(why)
     if (why) return
     save([...stations, { name: cleanRadioStationName(name, stream), url: stream }])

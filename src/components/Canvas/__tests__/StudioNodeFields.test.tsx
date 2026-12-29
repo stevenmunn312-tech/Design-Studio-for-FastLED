@@ -61,3 +61,39 @@ describe('StudioNode fields', () => {
     expect(saved()).toBe(6)
   })
 })
+
+describe('StudioNode number fields and popups', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useNodeDefaults.setState({ overrides: {}, ownerByType: {} })
+  })
+
+  it('keeps the stored number while the field text is not one', () => {
+    // A plain number row: no slider or select metadata, not expression capable.
+    useGraphStore.setState({ nodes: [node('n', 'Math', { plainValue: 7 })] as never, edges: [] })
+    const view = render(<Live id="n" />)
+    const field = () => view.getByLabelText('plainValue value') as HTMLInputElement
+    // A lone "-" reaches the page as ''.
+    fireEvent.change(field(), { target: { value: '' } })
+    expect(stored('n').plainValue).toBe(7)
+    expect(field().value).toBe('')
+    fireEvent.change(field(), { target: { value: '-5' } })
+    expect(stored('n').plainValue).toBe(-5)
+    fireEvent.change(field(), { target: { value: '' } })
+    fireEvent.blur(field())
+    expect(field().value).toBe('-5')
+  })
+
+  it('opens Custom Size outside the node, so it covers the screen', () => {
+    useGraphStore.setState({ nodes: [node('o', 'MatrixOutput', {})] as never, edges: [] })
+    const view = render(<Live id="o" />)
+    fireEvent.click(view.getByRole('button', { name: /layout/i }))
+    fireEvent.change(view.getByLabelText(/matrix size$/), { target: { value: 'custom' } })
+    const dialog = document.querySelector('[aria-label="Custom matrix size"]')!
+    expect(dialog).toBeTruthy()
+    expect(view.getByTestId('o').contains(dialog)).toBe(false)
+    // An outside click closes it.
+    fireEvent.mouseDown(dialog.parentElement!)
+    expect(document.querySelector('[aria-label="Custom matrix size"]')).toBeNull()
+  })
+})

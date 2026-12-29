@@ -221,7 +221,7 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
       gif = await encodeGifInWorker({
         width: outW,
         height: outH,
-        delayCs: Math.round(100 / fps),
+        delayCs: 100 / fps,
         frameCount: frames.length,
         frameAt: (index) => renderer.render(frames[index]),
         onProgress: (done, total) => setProgress({ done, total }),

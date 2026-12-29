@@ -31,6 +31,9 @@ let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollPromise: Promise<void> | null = null
 let pixelCount = 256
 let nextPollAt = 0
+// A `configure` or `stop` outdates whatever was still waiting on the helper.
+let generation = 0
+let wanted = false
 
 function decodePixels(base64: string): Uint8Array {
   try {
@@ -47,7 +50,9 @@ export const useDdpStore = create<DdpStoreState>()((set, get) => {
   const poll = async () => {
     if (pollPromise) return pollPromise
     pollPromise = (async () => {
+      const asked = generation
       const frame = await getDdpFrame(pixelCount)
+      if (asked !== generation) return
       if (!frame) {
         nextPollAt = Date.now() + OFFLINE_POLL_MS
         if (get().helperOnline || get().error !== 'Helper offline') {
@@ -93,7 +98,14 @@ export const useDdpStore = create<DdpStoreState>()((set, get) => {
       const port = Math.max(1, Math.min(65535, Math.round(Number(listenPort) || DDP_DEFAULT_PORT)))
       pixelCount = Math.max(1, Math.min(16384, Math.round(count) || 1))
       set({ listenPort: port })
+      wanted = true
+      const mine = ++generation
       const result = await startDdpListener(port)
+      if (mine !== generation) {
+        // Stopped while the helper was still opening it: close it again.
+        if (!wanted && result.ok) await stopDdpListener()
+        return
+      }
       if (!result.ok) {
         set({ helperOnline: false, listening: false, live: false, packetRate: 0, error: result.error ?? 'Unable to start DDP listener' })
         clearPolling()
@@ -105,9 +117,11 @@ export const useDdpStore = create<DdpStoreState>()((set, get) => {
       await poll()
     },
     stop: async () => {
+      wanted = false
+      const mine = ++generation
       clearPolling()
       await stopDdpListener()
-      if (get().listening) set({ listening: false, live: false, packetRate: 0, pixels: new Uint8Array(0) })
+      if (mine === generation && get().listening) set({ listening: false, live: false, packetRate: 0, pixels: new Uint8Array(0) })
     },
   }
 })

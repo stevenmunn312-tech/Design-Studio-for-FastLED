@@ -3,7 +3,7 @@ import { useMusicStore } from '../musicStore'
 import type { MusicEntry } from '../musicStore'
 import { useGraphStore, ROOT_GRAPH_ID } from '../../graphStore'
 import type { SongAnalysis, ShowFile } from '../../../types/showFile'
-import { saveMusicFile } from '../musicLibraryPersistence'
+import { captureMusicLibrary, saveMusicFile } from '../musicLibraryPersistence'
 
 // A minimal but valid analysis so revertShow can regenerate a show.
 const analysis: SongAnalysis = {
@@ -198,5 +198,31 @@ describe('musicStore project persistence', () => {
     seedEntry()
     useGraphStore.getState().loadGraph([], [])
     await vi.waitFor(() => expect(useMusicStore.getState().entries).toEqual([]))
+  })
+})
+
+describe('a save made by a browser without the audio', () => {
+  beforeEach(() => useMusicStore.setState({ entries: [] }))
+
+  const saved = (id: string, extra: object) => ({
+    id, name: 'song.mp3', type: 'audio/mpeg', size: 5, lastModified: 1,
+    analysis: null, show: null, ...extra,
+  }) as never
+
+  it('keeps the analysis key, and the analysis comes back where the audio is', async () => {
+    useGraphStore.getState().loadGraph([], [], { musicLibrary: [saved('far-song', { status: 'done', analysisKey: 'far-song-key' })] })
+    await vi.waitFor(() => expect(useMusicStore.getState().entries).toHaveLength(1))
+    const [elsewhere] = useMusicStore.getState().entries
+    expect(elsewhere.status).toBe('error')
+    const [written] = captureMusicLibrary()
+    expect(written.analysisKey).toBe('far-song-key')
+
+    await saveMusicFile('far-song', new File(['audio'], 'song.mp3', { type: 'audio/mpeg' }))
+    useMusicStore.setState({ entries: [] })
+    useGraphStore.getState().loadGraph([], [], { musicLibrary: [written] })
+    await vi.waitFor(() => expect(useMusicStore.getState().entries).toHaveLength(1))
+    const [home] = useMusicStore.getState().entries
+    expect(home.error).toBeUndefined()
+    expect(home.status).not.toBe('error')
   })
 })

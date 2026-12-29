@@ -206,3 +206,24 @@ describe('Phase 3 probes', () => {
     expect(titles(probe.interpret(ctxOf(rtc), { found: '57,68', count: 2, sdaIdle: 1, sclIdle: 1 }))).toEqual(['ok: The part answers at 0x68'])
   })
 })
+
+describe('a part behind an external ADC', () => {
+  it('is not reported as having no pin', () => {
+    const pot = node('pot', 'PotInput', { pin: { part: 'adc', pin: 0 } })
+    seed([node('board-root', 'Board'), node('adc', 'AdcExpander'), pot, node('dbg', 'Debug', { targetPartId: 'pot' })], [wire('pot', 'dbg')])
+    expect(debugRunBlocker('dbg')).toMatch(/external ADC or expander/)
+  })
+})
+
+describe('a run whose serial monitor closes', () => {
+  it('stops and says why', async () => {
+    seed([node('board-root', 'Board'), node('pot', 'PotInput', { pin: 34 }), node('dbg', 'Debug', { targetPartId: 'pot' })], [wire('pot', 'dbg')])
+    useUploadStore.setState({
+      runUpload: vi.fn(async () => { useUploadStore.setState({ status: { phase: 'success', message: 'Done' } } as never); return true }),
+      startSerial: vi.fn(async () => { useUploadStore.setState({ serialConnected: true }) }),
+    } as never)
+    await useDebugRunStore.getState().start('dbg')
+    useUploadStore.setState({ serialConnected: false })
+    expect(useDebugRunStore.getState().run).toMatchObject({ phase: 'stopped', error: expect.stringMatching(/serial monitor closed/) })
+  })
+})

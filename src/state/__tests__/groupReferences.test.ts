@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearStashedGraphHistory, ROOT_GRAPH_ID, useGraphStore, type StudioEdge, type StudioNode } from '../graphStore'
+import { remapGroupRefs } from '../graphGroups'
 import { NODE_LIBRARY } from '../nodeLibrary'
 
 const store = () => useGraphStore.getState()
@@ -191,5 +192,31 @@ describe('deleting everything inside an open group', () => {
     store().deleteNode(id('GroupInput'))
     store().removeNodeCompletely(id('GroupOutput'))
     expect(types()).toEqual(['GroupOutput', 'Mirror', 'SolidColor'])
+  })
+})
+
+describe('remapGroupRefs', () => {
+  it('moves a Pattern Collection’s per-pattern settings to the new group ids', () => {
+    const collection = {
+      id: 'c', type: 'studioNode', position: { x: 0, y: 0 },
+      data: {
+        nodeType: 'PatternCollection',
+        properties: {
+          patternIds: ['old', 'kept'],
+          patternSections: { old: ['chorus'] },
+          patternWeights: { old: 3, kept: 2 },
+          patternEnergy: { old: 'high' },
+          patternEntry: { old: 'drop' },
+        },
+      },
+    }
+    const { nodes } = remapGroupRefs({ nodes: [collection] as never[], edges: [] }, new Map([['old', 'new']]))
+    expect(nodes[0].data.properties).toEqual({
+      patternIds: ['new', 'kept'],
+      patternSections: { new: ['chorus'] },
+      patternWeights: { new: 3, kept: 2 },
+      patternEnergy: { new: 'high' },
+      patternEntry: { new: 'drop' },
+    })
   })
 })

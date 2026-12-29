@@ -47,6 +47,90 @@ describe('DisplayEditor edits around wires and history', () => {
     expect(useGraphStore.temporal.getState().futureStates).toHaveLength(1)
   })
 
+  const commitNumber = (field: HTMLElement, value: string) => {
+    fireEvent.change(field, { target: { value } })
+    fireEvent.blur(field)
+  }
+
+  it('shows an unset Starts at as the minimum the control rests at', () => {
+    const view = render(<DisplayEditor />)
+    fireEvent.click(view.getByRole('button', { name: 'Add Slider widget' }))
+    commitNumber(view.getByRole('spinbutton', { name: 'Maximum' }), '100')
+    commitNumber(view.getByRole('spinbutton', { name: 'Minimum' }), '-50')
+    expect((view.getByRole('spinbutton', { name: 'Starts at' }) as HTMLInputElement).value).toBe('-50')
+  })
+
+  it('drops a half-typed bound when another widget is clicked', () => {
+    const view = render(<DisplayEditor />)
+    fireEvent.click(view.getByRole('button', { name: 'Add Button widget' }))
+    fireEvent.click(view.getByRole('button', { name: 'Add Text widget' }))
+    fireEvent.click(view.getByRole('button', { name: /Button, Button\. Position/ }))
+    const field = view.getByRole('spinbutton', { name: 'x' })
+    act(() => { field.focus() })
+    fireEvent.change(field, { target: { value: '500' } })
+    const xOfText = () => useGraphStore.getState().displayDocuments.panel.widgets.find((w) => w.id === 'text')!.bounds!.x
+    const before = xOfText()
+
+    const text = view.getByRole('button', { name: /Text, Text\. Position/ })
+    fireEvent.pointerDown(text, { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
+    act(() => { text.focus() })
+    fireEvent.pointerUp(text, { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
+
+    expect(xOfText()).toBe(before)
+  })
+
+  it('shows the undone screen name, and leaving the field keeps it', () => {
+    const view = render(<DisplayEditor />)
+    flush()
+    useGraphStore.temporal.getState().clear()
+    const field = () => view.getByLabelText('Name') as HTMLInputElement
+    const original = field().value
+    fireEvent.change(field(), { target: { value: 'Renamed' } })
+    fireEvent.blur(field())
+    flush()
+    act(() => { useGraphStore.temporal.getState().undo() })
+    flush()
+
+    expect(field().value).toBe(original)
+    fireEvent.blur(field())
+    expect(useGraphStore.getState().displayDocuments.panel.screens?.[0]?.name ?? original).toBe(original)
+  })
+
+  it('counts the wires into readings when deleting their screen', async () => {
+    useGraphStore.setState({ nodes: [panel('one')] })
+    const confirm = vi.fn().mockResolvedValue(false)
+    useUiStore.setState({ requestConfirm: confirm })
+    const view = render(<DisplayEditor />)
+    fireEvent.click(view.getByRole('button', { name: 'Add screen' }))
+    fireEvent.click(view.getByRole('button', { name: 'Add Numeric Readout widget' }))
+    act(() => {
+      useGraphStore.setState({
+        edges: [{ id: 'wired', source: 'src', sourceHandle: 'out', target: 'one', targetHandle: 'widget:numeric-readout:value' } as StudioEdge],
+      })
+    })
+    fireEvent.click(view.getByTestId('display-screen'))
+    fireEvent.pointerDown(view.getByTestId('display-screen'))
+
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Delete screen' })) })
+
+    expect(confirm.mock.calls[0][0].message).toContain('1 connection to it will be removed too.')
+  })
+
+  it('does not call a shared design wired on one panel unconnected', () => {
+    useGraphStore.setState({ nodes: [panel('one'), panel('two'), node('touch', 'TouchInput', { panelId: 'two' })] })
+    const view = render(<DisplayEditor />)
+    fireEvent.click(view.getByRole('button', { name: 'Add Button widget' }))
+    const widget = () => view.getByRole('button', { name: /Button, Button\. Position/ })
+    expect(widget().getAttribute('title')).toContain('nothing is wired')
+    act(() => {
+      useGraphStore.setState({
+        nodes: [...useGraphStore.getState().nodes, node('p', 'MusicPlayer', {})],
+        edges: [{ id: 'wired', source: 'touch', sourceHandle: 'widget:button:out', target: 'p', targetHandle: 'next' } as StudioEdge],
+      })
+    })
+    expect(widget().getAttribute('title')).toBeNull()
+  })
+
   it('asks before pruning a wire into the second panel showing the design', async () => {
     useGraphStore.setState({ nodes: [panel('one'), panel('two')] })
     const confirm = vi.fn().mockResolvedValue(false)

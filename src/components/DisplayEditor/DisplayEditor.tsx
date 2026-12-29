@@ -22,6 +22,7 @@ import {
   displayWidgetTakesValue,
   displayWidgetGlyphId,
   displayWidgetPorts,
+  displayControlStartValue,
   displayWidgetIsBound,
   displayWidgetShowsLabel,
   type DisplayWidgetPortRole,
@@ -710,8 +711,15 @@ export default function DisplayEditor() {
    * a widget nobody placed has no pixels to dim — and that falls out of what
    * is on the screen rather than needing a rule.
    */
+  // A shared design can drive one input per glass, which leaves no single
+  // wire to caption; such a control is still connected.
+  const perPanelEdges = panelsNamingDocument(displayId, graphNodes).map((panel) => (
+    displayControlEdges(displayId, graphNodes, graphEdges, panel.id)
+  ))
+  const anyEdge = (widgetId: string) => controlEdges.get(widgetId)
+    ?? perPanelEdges.find((edges) => edges.has(widgetId))?.get(widgetId)
   const inertReasons = new Map(document.widgets.flatMap((widget) => {
-    const reason = displayControlInertReason(widget, controlEdges.get(widget.id), graphNodes)
+    const reason = displayControlInertReason(widget, anyEdge(widget.id), graphNodes)
     return reason ? [[widget.id, reason] as const] : []
   }))
 
@@ -765,6 +773,27 @@ export default function DisplayEditor() {
     )),
   )
 
+  // The wires that go with these widgets' ports. Every panel naming the
+  // design loses the port, so every panel's wires count.
+  const wiresInto = (
+    state: ReturnType<typeof useGraphStore.getState>,
+    source: DisplayDocument,
+    widgetIds: readonly string[],
+  ) => {
+    const panelIds = new Set(panelsNamingDocument(displayId, rootGraphNodes(state)).map((node) => node.id))
+    const touchIds = new Set(rootGraphNodes(state)
+      .filter((node) => node.data.nodeType === 'TouchInput'
+        && panelIds.has(String(node.data.properties.panelId ?? '')))
+      .map((node) => node.id))
+    const portIds = new Set(source.widgets
+      .filter((widget) => widgetIds.includes(widget.id))
+      .flatMap((widget) => displayWidgetPorts(widget).map((port) => port.id)))
+    return rootGraphEdges(state).filter((edge) => (
+      (panelIds.has(edge.target) && portIds.has(edge.targetHandle ?? ''))
+      || (touchIds.has(edge.source) && portIds.has(edge.sourceHandle ?? ''))
+    ))
+  }
+
   const removeSelection = async (widgetIds: readonly string[], action: 'cut' | 'deleted') => {
     if (widgetIds.length === 0) return
     /*
@@ -806,23 +835,11 @@ export default function DisplayEditor() {
       // does one comprehensible thing to each widget.
       commit(unplaceDisplayWidgets(document, returning))
     }
-    // Every panel naming the design loses the port, so every panel's wires count.
-    const panelIds = new Set(panelsNamingDocument(displayId, rootGraphNodes(state)).map((node) => node.id))
-    const touchIds = new Set(rootGraphNodes(state)
-      .filter((node) => node.data.nodeType === 'TouchInput'
-        && panelIds.has(String(node.data.properties.panelId ?? '')))
-      .map((node) => node.id))
     // Through the draft rather than `document`: an unplace above has already
     // replaced it, and removing from the stale one would put those widgets
     // back on the screen.
     const current = draftRef.current ?? document
-    const portIds = new Set(current.widgets
-      .filter((widget) => doomed.includes(widget.id))
-      .flatMap((widget) => displayWidgetPorts(widget).map((port) => port.id)))
-    const wiredEdges = rootGraphEdges(state).filter((edge) => (
-      (panelIds.has(edge.target) && portIds.has(edge.targetHandle ?? ''))
-      || (touchIds.has(edge.source) && portIds.has(edge.sourceHandle ?? ''))
-    ))
+    const wiredEdges = wiresInto(state, current, doomed)
     if (wiredEdges.length > 0) {
       const ok = await requestConfirm({
         title: doomed.length === 1 ? 'Delete wired widget?' : 'Delete wired widgets?',
@@ -921,9 +938,10 @@ export default function DisplayEditor() {
     const keep = onScreen.filter((widget) => wired.has(widget.id)).map((widget) => widget.id)
     const lost = onScreen.length - keep.length
     if (lost > 0) {
+      const cut = wiresInto(state, document, onScreen.map((widget) => widget.id).filter((id) => !keep.includes(id))).length
       const ok = await requestConfirm({
         title: `Delete ${currentScreen.name}?`,
-        message: `${lost} ${lost === 1 ? 'widget' : 'widgets'} on this screen will be deleted.${keep.length > 0 ? ` ${keep.length} wired ${keep.length === 1 ? 'control goes' : 'controls go'} back to Connected.` : ''} Buttons that go to this screen will go nowhere.`,
+        message: `${lost} ${lost === 1 ? 'widget' : 'widgets'} on this screen will be deleted.${cut > 0 ? ` ${cut} ${cut === 1 ? 'connection' : 'connections'} to ${lost === 1 ? 'it' : 'them'} will be removed too.` : ''}${keep.length > 0 ? ` ${keep.length} wired ${keep.length === 1 ? 'control goes' : 'controls go'} back to Connected.` : ''} Buttons that go to this screen will go nowhere.`,
         confirmLabel: 'Delete screen',
         cancelLabel: 'Keep screen',
         tone: 'danger',
@@ -986,9 +1004,13 @@ export default function DisplayEditor() {
       // Settled on blur, not per keystroke, and a Minimum never passes its
       // Maximum (nor a Maximum its Minimum).
       const range = propertyFieldRange(property.key, property.control, widget.properties)
-      const shown = typeof value === 'number' && Number.isFinite(value) ? value : Math.min(range.max, Math.max(range.min, 0))
+      // An unset Starts at rests at the control's minimum, so say that.
+      const unset = (property.key === 'initial' ? displayControlStartValue(widget) : undefined)
+        ?? Math.min(range.max, Math.max(range.min, 0))
+      const shown = typeof value === 'number' && Number.isFinite(value) ? value : unset
       return (
-        <label key={property.key}>{property.label}
+        // Keyed by widget too: a half-typed value must not follow the selection.
+        <label key={`${widget.id}:${property.key}`}>{property.label}
           <ClampedNumberInput
             value={shown}
             min={range.min}
@@ -1218,7 +1240,7 @@ export default function DisplayEditor() {
                      * "Juggle" answers the only question left.
                      */
                     const caption = !drives
-                      ? 'Not connected'
+                      ? anyEdge(widget.id) ? 'Drives a different input on each panel' : 'Not connected'
                       : drives.property && drives.property !== name
                         ? `${drives.node} · ${drives.property}`
                         : drives.node
@@ -1467,7 +1489,7 @@ export default function DisplayEditor() {
               {isPlacedWidget(selected) && (
                 <div className={styles.bounds}>
                   {(['x', 'y', 'width', 'height'] as const).map((key) => (
-                    <label key={key}>{key}<ClampedNumberInput
+                    <label key={`${selected.id}:${key}`}>{key}<ClampedNumberInput
                       value={selected.bounds[key]}
                       {...boundsFieldRange(key, selected.bounds, document.designSize)}
                       step={1}
@@ -1626,7 +1648,8 @@ export default function DisplayEditor() {
                 </p>
                 <label>Name
                   <input
-                    key={currentScreenId}
+                    // Remounted when the name changes underneath it, as Undo does.
+                    key={`${currentScreenId}:${currentScreen.name}`}
                     defaultValue={currentScreen.name}
                     maxLength={DISPLAY_DOCUMENT_LIMITS.screenNameLength}
                     onBlur={(event) => {

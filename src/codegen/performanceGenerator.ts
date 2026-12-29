@@ -719,8 +719,15 @@ export function generateShow(
     const to = sectionAt(gap.end)
     const bTo = to ? sectionBrightness(to) : 200
     push(gap.start, 'SET_BRIGHTNESS', { value: 0, rampMs: fadeMs })
-    // A track that ends quiet stays dark; no sound returns to light it again.
-    if (gap.returns) push(gap.end, 'SET_BRIGHTNESS', { value: bTo, rampMs: fadeMs })
+    // A track that ends quiet stays dark; no sound returns to light it again,
+    // and nor does a section that starts inside that silence.
+    if (gap.returns) {
+      push(gap.end, 'SET_BRIGHTNESS', { value: bTo, rampMs: fadeMs })
+      continue
+    }
+    for (let i = events.length - 1; i >= 0; i--) {
+      if (events[i].cmd === 'SET_BRIGHTNESS' && events[i].t > Math.round(gap.start)) events.splice(i, 1)
+    }
   }
 
   // Every performance begins and ends in darkness. This runs after all other

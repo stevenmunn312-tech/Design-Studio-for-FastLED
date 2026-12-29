@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/react'
 import MatrixOutputSetupWizard from '../MatrixOutputSetupWizard'
 import { useGraphStore } from '../../../state/graphStore'
 import { useUploadStore } from '../../../state/upload/uploadStore'
 import { useUiStore } from '../../../state/uiStore'
+import { useCapacityStore } from '../../../state/upload/capacityStore'
 import { generateWiringDiagnosticSketch } from '../../../codegen/sketches/wiringDiagnosticGenerator'
 
 vi.mock('../../../codegen/sketches/wiringDiagnosticGenerator', () => ({
@@ -234,5 +235,22 @@ describe('MatrixOutputSetupWizard', () => {
 
     expect(closeSetupWizard).toHaveBeenCalled()
     expect(openDeployPopup).toHaveBeenCalledWith('matrix')
+  })
+})
+
+describe('MatrixOutputSetupWizard during a capacity check', () => {
+  it('holds the wiring-test flash', () => {
+    setMatrixGraph()
+    useUploadStore.setState({
+      helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false, fbuildVersion: '2.4.0' },
+      selectedFqbn: 'esp32:esp32:esp32s3', selectedPort: 'COM7', portsScanned: true, busy: false,
+      ports: [{ address: 'COM7', label: 'USB Serial', protocol: 'serial', boards: [{ name: 'ESP32-S3' }] }],
+      refreshPorts: vi.fn(), refreshHelper: vi.fn(),
+    })
+    useCapacityStore.setState({ status: 'checking' })
+    onTestFinished(() => useCapacityStore.getState().clear())
+    const view = render(<MatrixOutputSetupWizard />)
+    fireEvent.click(view.getByRole('button', { name: /Upload/ }))
+    expect((view.getByRole('button', { name: 'Flash wiring test' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

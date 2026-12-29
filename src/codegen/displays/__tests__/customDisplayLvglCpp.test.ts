@@ -393,3 +393,23 @@ describe('a control starts where the graph already is', () => {
     }
   })
 })
+
+describe('empty words on a custom screen', () => {
+  const setup = (type: DisplayWidget['type'], properties: Record<string, unknown>) => {
+    const item = widget(type, 0)
+    item.properties = { ...item.properties, ...properties } as DisplayWidget['properties']
+    return customDisplayLvglSetupCpp({ id: 'panel', document: document([item]) }).join('\n')
+  }
+
+  it("blanks an empty Text widget instead of leaving LVGL's default word", () => {
+    const cpp = setup('Text', { showLabel: true, text: '' })
+    expect(cpp).toContain('lv_label_set_text_static(_cd_panel[0].object, "");')
+    expect(cpp).not.toContain('_cdSetText(_cd_panel[0], "");')
+  })
+
+  it('still shows the On word of a Toggle whose Off word is empty', () => {
+    const cpp = setup('Toggle', { offLabel: '', onLabel: 'ON' })
+    expect(cpp).toContain('_cdCopy(_cd_panel[0].text, "ON");')
+    expect(cpp).toContain('_cdToggleLabel(_cd_panel[0]);')
+  })
+})

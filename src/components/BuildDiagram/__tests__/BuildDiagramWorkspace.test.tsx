@@ -2178,3 +2178,52 @@ describe('BuildDiagramWorkspace — safety notice', () => {
     expect(getByRole('note', { name: 'Safety' }).textContent).toContain('qualified person')
   })
 })
+
+describe('BuildDiagramWorkspace focus and power figures', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const open = (nodes: unknown[]) => {
+    useGraphStore.setState({
+      nodes: nodes as never[],
+      edges: [],
+      buildProfile: undefined,
+      graphData: {},
+      graphs: { root: { id: 'root', name: 'Main' } },
+      activeGraphId: 'root',
+    })
+    useUiStore.setState({ workspaceMode: 'build' })
+    useUploadStore.setState({ selectedFqbn: 'esp32:esp32:esp32s3', selectedPort: 'COM7' })
+    return render(<BuildDiagramWorkspace />)
+  }
+
+  it('Focus selected centres the card the sheet draws', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(700)
+    const view = open([boardNode('espressif-esp32-s3-devkitc-1'), matrixNode()])
+    const root = view.container.querySelector('[data-build-export-root="current-view"]') as HTMLElement
+    fireEvent.click(root.querySelector('[data-output-card="output:out"]')!.closest('[role="button"]')!)
+    for (let i = 0; i < 4; i++) fireEvent.click(view.getByRole('button', { name: 'Zoom in' }))
+    fireEvent.click(view.getByRole('button', { name: /Focus selected/ }))
+
+    const [, panX, panY, zoom] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(root.style.transform)!.map(Number)
+    const frameX = Number(root.querySelector('svg')!.getAttribute('viewBox')!.split(' ')[0])
+    const card = root.querySelector('[data-output-card="output:out"] rect')!
+    const centre = (start: string, size: string) => Number(card.getAttribute(start)) + Number(card.getAttribute(size)) / 2
+    expect((centre('x', 'width') - frameX) * zoom + panX).toBeCloseTo(450, 0)
+    expect(centre('y', 'height') * zoom + panY).toBeCloseTo(350, 0)
+  })
+
+  it('gives a build on two LED rails its load rail by rail', () => {
+    const view = open([
+      boardNode('espressif-esp32-s3-devkitc-1'),
+      matrixNode(14, 16, 16, 'five'),
+      matrixNode(15, 60, 1, 'twelve', { form: 'strip', ledCount: 60, chipset: 'WS2815' }),
+    ])
+    const text = view.container.textContent!
+    expect(text).toMatch(/15\.4 A @ 5 V \+ [\d.]+ (m?A) @ 12 V/)
+    // Never the two rails' amps added up under one voltage.
+    expect(text).not.toMatch(/full-white design load @/)
+  })
+})

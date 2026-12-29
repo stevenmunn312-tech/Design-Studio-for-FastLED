@@ -66,3 +66,15 @@ describe('CodeViewPopup', () => {
     expect(closeCodeView).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('CodeViewPopup download gate', () => {
+  it('disables Download while the export is blocked, and says why', () => {
+    const exportIno = vi.fn()
+    useUploadStore.setState({ exportIno, closeCodeView: vi.fn() })
+    const view = render(<CodeViewPopup code={CODE} downloadBlocked="Two parts share pin 5" />)
+    const button = view.getByTitle('Two parts share pin 5') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(exportIno).not.toHaveBeenCalled()
+  })
+})

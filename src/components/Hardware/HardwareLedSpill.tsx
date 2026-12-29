@@ -61,7 +61,9 @@ export default function HardwareLedSpill({
   }, [])
 
   useEffect(() => {
-    const paint = (frame: Frame | undefined) => {
+    // Stored frames are raw: each painter applies the Board's master brightness,
+    // as HardwareLedPreview does for the LEDs this light comes from.
+    const paint = (frame: Frame | undefined, scale: number) => {
       if (!onScreenRef.current || !frame) return
       const srcH = frame.length
       const srcW = frame[0]?.length ?? 0
@@ -88,13 +90,13 @@ export default function HardwareLedSpill({
         poolRefs.current[index]?.setAttribute(
           'color',
           // Averaged as light, then shown through the display curve.
-          `rgb(${ledDisplayValue(r / n)} ${ledDisplayValue(g / n)} ${ledDisplayValue(b / n)})`,
+          `rgb(${ledDisplayValue((r / n) * scale)} ${ledDisplayValue((g / n) * scale)} ${ledDisplayValue((b / n) * scale)})`,
         )
       }
     }
 
     const read = (state: ReturnType<typeof usePreviewStore.getState>) => {
-      paint(state.outputs.get(nodeId)?.frame as Frame | undefined)
+      paint(state.outputs.get(nodeId)?.frame as Frame | undefined, Math.max(0, Math.min(255, state.brightness)) / 255)
     }
     read(usePreviewStore.getState())
     return usePreviewStore.subscribe(read)

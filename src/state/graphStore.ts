@@ -1753,7 +1753,9 @@ export const useGraphStore = create<GraphState>()(
           for (const displayId of displayIds) {
             displayDocuments = releaseUnnamedDocument(displayDocuments, nodes, displayId)
           }
-          const result: Partial<GraphState> = { ...rest, ...withRootContent(s, { nodes, edges }) }
+          // The pins go with the board's nodes, and so must what was bound to them.
+          const performanceDeck = withoutDeadBindings(rest.performanceDeck)
+          const result: Partial<GraphState> = { ...rest, performanceDeck, ...withRootContent(s, { nodes, edges }) }
           return displayDocuments === s.displayDocuments ? result : { ...result, displayDocuments }
         })
         if (useUiStore.getState().activeBoardId === boardId) useUiStore.getState().setActiveBoardId(primaryId)

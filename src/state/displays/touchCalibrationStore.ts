@@ -93,20 +93,26 @@ function calibrationSketchFor(nodeId: string): string | null {
   ))
 }
 
+/** Counts wizard openings and closings, so an upload that outlives its wizard is ignored. */
+let wizardRun = 0
+
 export const useTouchCalibrationStore = create<TouchCalibrationState>((set, get) => ({
   session: null,
 
-  start: (nodeId) => set({
-    session: {
-      nodeId,
-      ...createTouchCalibrationCapture(calibrationGlassFor(nodeId)),
-      // Capture starts at `ready`; a fresh run starts one step earlier,
-      // because nothing can be read until the board is measuring.
-      phase: 'prepare',
-      preparing: false,
-      sketchUploaded: false,
-    },
-  }),
+  start: (nodeId) => {
+    wizardRun += 1
+    set({
+      session: {
+        nodeId,
+        ...createTouchCalibrationCapture(calibrationGlassFor(nodeId)),
+        // Capture starts at `ready`; a fresh run starts one step earlier,
+        // because nothing can be read until the board is measuring.
+        phase: 'prepare',
+        preparing: false,
+        sketchUploaded: false,
+      },
+    })
+  },
 
   prepare: async () => {
     const session = get().session
@@ -124,7 +130,10 @@ export const useTouchCalibrationStore = create<TouchCalibrationState>((set, get)
     const upload = useUploadStore.getState()
     // Not cached as the project's last sketch: this is an instrument, and
     // "upload last sketch" must never reflash it in place of the project.
+    const run = wizardRun
     const flashed = await upload.runUpload(sketch, undefined, { cache: false })
+    // Closed (or reopened) while uploading: nothing is left to release the port.
+    if (run !== wizardRun) return
     if (!flashed) {
       set((state) => state.session
         ? { session: { ...state.session, preparing: false, error: 'The measuring sketch did not upload. The Output console has the build log.' } }
@@ -191,6 +200,7 @@ export const useTouchCalibrationStore = create<TouchCalibrationState>((set, get)
    * not stop a serial monitor the user had already running.
    */
   cancel: () => {
+    wizardRun += 1
     if (get().session?.sketchUploaded) useUploadStore.getState().stopSerial()
     set({ session: null })
   },

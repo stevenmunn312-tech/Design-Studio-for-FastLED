@@ -42,6 +42,14 @@ describe('HelpModal session state', () => {
     expect(second.getByText('Before the first upload')).toBeTruthy()
   })
 
+  it('states what the DMX preview receives in each mode', () => {
+    useUiStore.setState({ helpTab: 'upload' })
+    const text = render(<HelpModal />).baseElement.textContent ?? ''
+
+    expect(text).toContain('Preview receives Art-Net or sACN')
+    expect(text).toContain('A DMX512 node opens no listener')
+  })
+
   it('explains online parts on the Hardware tab', () => {
     const view = render(<HelpModal />)
 
@@ -219,7 +227,9 @@ describe('HelpModal session state', () => {
     expect(view.getByText('Opening a project from someone else')).toBeTruthy()
     expect(view.getByText('Formula and Code nodes')).toBeTruthy()
     expect(view.getAllByText(/No network listener is opened/).length).toBeGreaterThan(0)
-    expect(view.getAllByText(/Studio asks first/).length).toBeGreaterThan(0)
+    const text = view.baseElement.textContent ?? ''
+    expect(text).toContain('Upload and Export BinaryWait until you choose Run it')
+    expect(text).toContain('Export .ino and Export PlatformIODownload the source without asking')
   })
 
   it('documents the workspace features that live outside the canvas', () => {

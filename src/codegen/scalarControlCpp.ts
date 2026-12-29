@@ -75,18 +75,23 @@ export function scalarControlCpp(
   let expression = ''
   let loop: string[] | undefined
   switch (type) {
-    case 'Math':
+    case 'Math': {
+      // Two typed whole numbers are int literals, and int is 16 bits on AVR.
+      const x = Number(f.a), y = Number(f.b)
+      const wide = /^-?\d+$/.test(f.a) && /^-?\d+$/.test(f.b) && Math.max(Math.abs(x + y), Math.abs(x - y), Math.abs(x * y)) > 32767
+      const a = wide ? `(${f.a}.0f)` : `(${f.a})`
       switch (props.mathOp) {
-        case 'subtract': expression = `(${f.a}) - (${f.b})`; break
-        case 'multiply': expression = `(${f.a}) * (${f.b})`; break
+        case 'subtract': expression = `${a} - (${f.b})`; break
+        case 'multiply': expression = `${a} * (${f.b})`; break
         case 'divide': expression = `((${f.b}) == 0.0f ? 0.0f : (float)(${f.a}) / (${f.b}))`; break
         case 'modulo': expression = `((${f.b}) == 0.0f ? 0.0f : fmodf(fmodf(${f.a}, ${f.b}) + (${f.b}), ${f.b}))`; break
-        case 'average': expression = `((${f.a}) + (${f.b})) * 0.5f`; break
+        case 'average': expression = `(${a} + (${f.b})) * 0.5f`; break
         case 'min': expression = `min((float)(${f.a}), (float)(${f.b}))`; break
         case 'max': expression = `max((float)(${f.a}), (float)(${f.b}))`; break
-        default: expression = `(${f.a}) + (${f.b})`
+        default: expression = `${a} + (${f.b})`
       }
       break
+    }
     // The preview's max(min, min(max, value)): with min above max it is min,
     // where Arduino's constrain answers min or max depending on the value.
     case 'Clamp': expression = `fmaxf(${f.min}, fminf(${f.max}, ${f.value}))`; break

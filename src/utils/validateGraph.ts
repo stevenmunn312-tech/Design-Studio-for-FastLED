@@ -24,7 +24,7 @@ import { validateMatrixLayout, tileRotationAt } from '../state/output/xyLayout'
 import { compositionDims } from '../state/output/outputRouting'
 import { wantsSupersample } from '../state/output/renderScale'
 import { closestLedSpacingMm, positionsMmPerUnit, stringPositions } from '../state/output/stringPositions'
-import { asSdVideoClip } from '../state/evaluator/sdVideo'
+import { asSdVideoClip, sdvPath } from '../state/evaluator/sdVideo'
 import { MAX_PIN_NUMBER } from '../build/boards/boardGpio'
 import { collectPinUses } from '../build/hardwareManifest'
 import { parseIpv4 } from './ipv4'
@@ -592,9 +592,20 @@ export function findSdVideoErrors(nodes: StudioNode[], edges: StudioEdge[], sele
   if (used.length === 0) return []
   const name = (node: StudioNode) => String(node.data.label ?? 'SD Video')
   const errors: string[] = []
+  // Card files are named after the clip, and FAT ignores case. A copied node
+  // keeps its clip's ID, so it shares the file rather than clashing.
+  const cardFiles = new Map<string, { node: StudioNode; id: string; file: string }>()
   for (const node of used) {
-    if (!asSdVideoClip((node.data.properties as Record<string, unknown>).clip)) {
+    const clip = asSdVideoClip((node.data.properties as Record<string, unknown>).clip)
+    if (!clip) {
       errors.push(`${name(node)} has no clip. Drop a video on the node to import it.`)
+      continue
+    }
+    const path = sdvPath(clip.name)
+    const first = cardFiles.get(path.toLowerCase())
+    if (!first) cardFiles.set(path.toLowerCase(), { node, id: clip.id, file: clip.name })
+    else if (first.id !== clip.id) {
+      errors.push(`${name(first.node)} (${first.file}) and ${name(node)} (${clip.name}) both use ${path} on the SD card, so one clip would overwrite the other. Import one of them again, or rename its video file and import that.`)
     }
   }
   if (!nodes.some((node) => node.data.nodeType === 'SDCard')) {
@@ -1275,7 +1286,7 @@ export function buildGraphDiagnostics(
     diagnostics.push({
       id: `sd-video-${index}`, severity: 'error', category: 'show',
       title: 'SD Video setup needs attention', message,
-      fix: 'Import a clip, add an SD Card part, and use an ESP32 normal sketch. Keep SD Video out of collected show patterns.',
+      fix: 'Import a clip (again, for two that share a card file), add an SD Card part, and use an ESP32 normal sketch. Keep SD Video out of collected show patterns.',
       nodeIds: nodes.filter((node) => ['SDVideo', 'Group', 'PatternCollection'].includes(node.data.nodeType)).map((node) => node.id),
     })
   }

@@ -372,10 +372,10 @@ export function writeControlDriverValue(
  * out — "what does this control?" has no single answer then, and the Connected
  * group would have to invent one.
  *
- * With no panel id, a design named by two panels also has no single answer:
- * each glass may wire the same widget differently. Pass the panel id when the
- * caller already knows which glass it is emitting, and that glass's wires
- * come back on their own.
+ * With no panel id, every panel naming the design counts, and a widget that
+ * two glasses wire to different inputs is left out on the same rule. Pass the
+ * panel id when the caller already knows which glass it is asking about, and
+ * that glass's wires come back on their own.
  */
 export function displayControlEdges(
   displayId: string,
@@ -388,14 +388,14 @@ export function displayControlEdges(
     && String(node.data.properties.displayId ?? '') === displayId
   ))
   const panels = panelId ? naming.filter((node) => node.id === panelId) : naming
-  if (panels.length !== 1) return new Map()
-  const touchIds = new Set(nodes
-    .filter((node) => (
+  const touchIds = new Set(panels.flatMap((panel) => {
+    const touches = nodes.filter((node) => (
       node.data.nodeType === 'TouchInput'
-      && String(node.data.properties.panelId ?? '') === panels[0].id
+      && String(node.data.properties.panelId ?? '') === panel.id
     ))
-    .map((node) => node.id))
-  if (touchIds.size !== 1) return new Map()
+    // A panel with two Touch nodes has no one set of wires to answer from.
+    return touches.length === 1 ? [touches[0].id] : []
+  }))
 
   const found = new Map<string, StudioEdge>()
   const ambiguous = new Set<string>()
@@ -403,7 +403,11 @@ export function displayControlEdges(
     if (!touchIds.has(edge.source)) continue
     const port = parseDisplayWidgetPortId(edge.sourceHandle ?? '')
     if (port?.role !== 'out') continue
-    if (found.has(port.widgetId)) ambiguous.add(port.widgetId)
+    const kept = found.get(port.widgetId)
+    // Two glasses wired to the same input drive one thing, not two.
+    if (kept && (kept.target !== edge.target || kept.targetHandle !== edge.targetHandle)) {
+      ambiguous.add(port.widgetId)
+    }
     found.set(port.widgetId, edge)
   }
   for (const widgetId of ambiguous) found.delete(widgetId)

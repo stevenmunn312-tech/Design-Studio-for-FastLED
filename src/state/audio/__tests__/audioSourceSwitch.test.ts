@@ -126,6 +126,11 @@ describe('audio source switch: what cannot work', () => {
     expect(esp32I2sPortCount('esp32:esp32:esp32c3')).toBe(1)
     expect(esp32I2sPortCount('esp32:esp32:esp32s2')).toBe(1)
     expect(esp32I2sPortCount('teensy:avr:teensy41')).toBeUndefined()
+    // A board id need not start with its chip.
+    expect(esp32I2sPortCount('esp32:esp32:lolin_s2_mini')).toBe(1)
+    expect(esp32I2sPortCount('esp32:esp32:XIAO_ESP32C3')).toBe(1)
+    expect(esp32I2sPortCount('esp32:esp32:adafruit_feather_esp32s2')).toBe(1)
+    expect(esp32I2sPortCount('esp32:esp32:XIAO_ESP32S3:PSRAM=opi')).toBe(2)
   })
 
   it('refuses two I2S sources on a one-port chip and passes an ESP32-S3', () => {

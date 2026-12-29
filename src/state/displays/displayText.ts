@@ -424,8 +424,9 @@ export function displayPanelMissingGlyphs(text: string): string[] {
 /**
  * `text` as a C string literal for a custom (LVGL) screen: `displayPanelText`,
  * escaped as `escapeCppStringBody` escapes ASCII, with the degree sign and the
- * bullet kept as their UTF-8 bytes. Only for LVGL: the fixed layouts' bitmap
- * font has neither, and keeps `cppStringLiteral`.
+ * bullet kept as their UTF-8 bytes. Also used for wired Text Value and Format
+ * Number strings. The fixed layouts' own text keeps `cppStringLiteral`: their
+ * bitmap font has neither character.
  */
 export function cppPanelStringLiteral(text: string): string {
   let out = ''

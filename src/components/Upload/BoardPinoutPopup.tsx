@@ -42,12 +42,18 @@ function PinRow({ profile, pin, align }: {
 export default function BoardPinoutPopup() {
   const pinoutProfileId = useUploadStore((s) => s.pinoutProfileId)
   const closePinout = useUploadStore((s) => s.closePinout)
-  const selectedBoard = useGraphStore((s) => selectedPhysicalBoardProfile(rootGraphNodes(s)))
-  // The project's custom board is not in the stock catalogue; it is the one
-  // selected board whose ID matches.
-  const profile = !pinoutProfileId ? undefined
-    : selectedBoard?.custom && selectedBoard.id === pinoutProfileId ? selectedBoard
-      : boardProfileById(pinoutProfileId)
+  // A custom board is not in the stock catalogue; it is whichever of the
+  // project's boards has this ID. The resolver returns the same object until
+  // that board changes, so the selector is stable.
+  const customProfile = useGraphStore((s) => {
+    for (const node of rootGraphNodes(s)) {
+      if (node.data.nodeType !== 'Board') continue
+      const board = selectedPhysicalBoardProfile([node])
+      if (board?.custom && board.id === pinoutProfileId) return board
+    }
+    return undefined
+  })
+  const profile = !pinoutProfileId ? undefined : customProfile ?? boardProfileById(pinoutProfileId)
 
   const { left, right, other } = useMemo(() => {
     const pins = profile?.pins ?? []

@@ -16,12 +16,15 @@ export default function CodeViewPopup({
   uploadDisabled,
   uploadTitle,
   busy,
+  downloadBlocked,
 }: {
   code: string | null
   onUpload?: () => void
   uploadDisabled?: boolean
   uploadTitle?: string
   busy?: boolean
+  /** Why the sketch cannot be exported; Download is disabled while set. */
+  downloadBlocked?: string
 }) {
   const closeCodeView = useUploadStore((s) => s.closeCodeView)
   const dialogRef = useModalFocus<HTMLDivElement>(closeCodeView)
@@ -64,7 +67,7 @@ export default function CodeViewPopup({
                 {busy ? 'Uploading…' : '↑ Upload'}
               </button>
             )}
-            <button className={styles.consoleCopyBtn} onClick={() => { if (code) exportIno(code) }} disabled={!code} title="Download the generated .ino sketch">
+            <button className={styles.consoleCopyBtn} onClick={() => { if (code) exportIno(code) }} disabled={!code || !!downloadBlocked} title={downloadBlocked ?? 'Download the generated .ino sketch'}>
               Download
             </button>
             <button className={styles.consoleCopyBtn} onClick={copyCode} disabled={!code} title="Copy the full sketch as text" aria-live="polite">

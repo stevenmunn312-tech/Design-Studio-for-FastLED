@@ -30,7 +30,8 @@ export default function GroupControls() {
     const handler = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       const isTyping = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
-      if (isTyping || !(e.ctrlKey || e.metaKey) || e.key !== 'g') return
+      // Caps Lock sends 'G'; Shift is the browser's own find-previous.
+      if (isTyping || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'g') return
       if (selectedIds.length === 0) return
       // Not behind a dialog or menu, and not while another workspace covers
       // the canvas: the selection there is not what the person is looking at.

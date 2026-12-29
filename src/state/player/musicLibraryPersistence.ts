@@ -26,6 +26,10 @@ export interface PersistedMusicEntry {
  * MP3 each time a show starter was opened. */
 export const DEMO_MUSIC_ENTRY_ID = `demo:${DEMO_TRACK_FILE}`
 
+/** The error of a track whose audio this browser does not hold. It is about one
+ *  browser, so where the audio is found a saved copy of it is not an error. */
+export const MISSING_AUDIO_ERROR = 'The audio file is not available in this browser. Add the track again to restore playback and export.'
+
 const DB_NAME = 'design-studio-for-fastled.music.v1'
 const STORE_NAME = 'files'
 /**
@@ -91,8 +95,9 @@ export function captureMusicLibrary(): PersistedMusicEntry[] {
   if (restoringEntries) return structuredClone(restoringEntries)
   return captureHandler().map((entry) => {
     const copy = structuredClone(entry)
-    delete copy.analysisKey
+    // A browser that lacks the analysis keeps naming it for the one that has it.
     if (!entry.analysis) return copy
+    delete copy.analysisKey
     const stored = storedAnalyses.get(entry.id)
     if (stored?.analysis !== entry.analysis) {
       keepAnalysis(entry.id, entry.analysis, entry.show)
@@ -245,7 +250,7 @@ export async function settleAnalysisWrites(): Promise<void> {
  */
 /** An analysed entry whose save left its analysis in IndexedDB. */
 function analysedElsewhere(entry: PersistedMusicEntry): boolean {
-  return entry.status === 'done' && !entry.analysis
+  return (entry.status === 'done' || entry.error === MISSING_AUDIO_ERROR) && !entry.analysis
 }
 
 /** The record an entry's save names, or null when it cannot be trusted: any
@@ -278,7 +283,7 @@ async function withStoredAnalyses(entries: PersistedMusicEntry[]): Promise<Persi
     if (!record || key === null) return { ...entry, show: entry.edited ? entry.show : null, status: 'pending' }
     const show = entry.show ?? record.show
     if (found.has(entry.id)) storedAnalyses.set(entry.id, { analysis: record.analysis, show, key })
-    return { ...entry, analysis: record.analysis, show, status: 'done' }
+    return { ...entry, analysis: record.analysis, show, status: 'done', error: undefined }
   })
 }
 

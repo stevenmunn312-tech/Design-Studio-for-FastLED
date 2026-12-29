@@ -169,10 +169,11 @@ export class AudioEngine {
   }
 
   private async attachHopTap(version: number): Promise<void> {
-    const tap = await openHopTap(this.ctx, (planar) => {
+    const tap = await openHopTap(this.ctx, (planar, timeMs) => {
       if (version !== this.lifecycleVersion || !this.analyzer) return
       const { mono, left, right } = hopPlanes(planar)
-      this.analyse(mono, left, right, performance.now())
+      // The hop's own time: queued hops handled back to back keep their spacing.
+      this.analyse(mono, left, right, timeMs)
     })
     if (!tap) return
     if (version !== this.lifecycleVersion || !this.micSource) {

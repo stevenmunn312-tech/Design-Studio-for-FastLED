@@ -1,7 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscapeLayer } from '../../hooks/useEscapeLayer'
-import { autoConnectPlacedNode, canAddNodeType, SINGLETON_NODE_TYPES, ROOT_GRAPH_ID, useGraphStore,reachableGroupRegistry, playCollectionWith, type CollectionPlayerType } from '../../state/graphStore'
+import { autoConnectPlacedNode, canAddNodeType, SINGLETON_NODE_TYPES, ROOT_GRAPH_ID, useGraphStore, playCollectionWith, type CollectionPlayerType } from '../../state/graphStore'
+import { withPanicRestored } from '../../state/panicValues'
+import { shareablePattern } from '../../state/library/shareableContent'
 import { useUiStore } from '../../state/uiStore'
 import { useAudioStore } from '../../state/audio/audioStore'
 import { usePatternLibrary, withRegisteredGroups, type SavedPattern } from '../../state/patterns/patternLibrary'
@@ -637,8 +639,12 @@ function Sidebar() {
     // resolve them, instead of leaving unresolvable references behind.
     // An imported pattern carries its own nested groups (`groups`) rather than
     // relying on this workspace's graphData, so they resolve from either.
-    const groups = reachableGroupRegistry(pattern.subgraph.nodes, { ...useGraphStore.getState().graphData, ...(pattern.groups ?? {}) })
-    const patternJson = JSON.stringify({ name: pattern.name, subgraph: pattern.subgraph, groups })
+    const { subgraph, groups } = shareablePattern(pattern.subgraph, { ...withPanicRestored(useGraphStore.getState()).graphData, ...(pattern.groups ?? {}) })
+    if (subgraph.nodes.length === 0) {
+      setStatus(`“${pattern.name}” has no pattern nodes to share`, 'info')
+      return
+    }
+    const patternJson = JSON.stringify({ name: pattern.name, subgraph, groups })
     if (new Blob([patternJson]).size > 2 * 1024 * 1024) {
       setStatus('This pattern is over the community upload limit of 2 MB', 'error')
       return
@@ -651,7 +657,7 @@ function Sidebar() {
     }
 
     setStatus('Generating a preview clip for the community site…', 'info')
-    const previewMedia = await captureSharePreview({ nodes: pattern.subgraph.nodes, edges: pattern.subgraph.edges, groups }) ?? undefined
+    const previewMedia = await captureSharePreview({ nodes: subgraph.nodes, edges: subgraph.edges, groups }) ?? undefined
     const personalRating = usePatternRatingStore.getState().userRatingsByPatternId[pattern.id]
 
     await postToCommunityTab(tab.target, {

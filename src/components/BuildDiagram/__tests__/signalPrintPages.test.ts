@@ -56,6 +56,28 @@ describe('signalPrintPages', () => {
     expect(last.crop.y + last.crop.height).toBeCloseTo(sheetHeight)
   })
 
+  it('never cuts through a module beside the outputs', () => {
+    const kinds: Array<[string, Record<string, unknown>]> = [
+      ['MotionInput', { pin: 18 }], ['EncoderInput', { pinA: 38, pinB: 39, pinSw: 40 }], ['PotInput', { pin: 3 }],
+    ]
+    const modules = Array.from({ length: 9 }, (_, i) => ({
+      ...output(0), id: `p-${i}`,
+      data: { ...output(0).data, label: kinds[i % 3][0], nodeType: kinds[i % 3][0], category: 'input', properties: kinds[i % 3][1] },
+    }) as StudioNode)
+    const board = boardProfileById('espressif-esp32-s3-devkitc-1')!
+    for (const count of [5, 6, 8]) {
+      const manifest = buildHardwareManifest([...Array.from({ length: count }, (_, index) => output(index)), ...modules], [], 'esp32:esp32:esp32s3')
+      const plan = calculateElectricalPlan(manifest, ensureBuildProfile({ version: 1, controllerPower: { preferredPath: 'usb' }, outputs: {} }), board)
+      const layouts = itemLayouts(manifest.primaryItems).filter((layout) => layout.item.kind !== 'matrix-output')
+      expect(layouts).toHaveLength(9)
+      for (const page of signalPrintPages(board, manifest.primaryItems, plan, WIRING).slice(1)) {
+        for (const layout of layouts) {
+          expect(page.crop.y <= layout.y || page.crop.y >= layout.y + layout.height).toBe(true)
+        }
+      }
+    }
+  })
+
   it('splits sixteen outputs over several pages without cutting a card or a chip', () => {
     const { board, items, plan } = sheet(16)
     const height = physicalAssemblyDiagramHeight(items, plan, WIRING)

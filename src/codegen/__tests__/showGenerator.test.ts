@@ -1801,3 +1801,15 @@ describe('wired Transition between two one-pattern sets', () => {
     expect(sketch.match(/uint32_t transitionMs\b/g)).toHaveLength(1)
   })
 })
+
+describe('user text in a collected pattern', () => {
+  it.each(['field_day', 'buf_1'])('keeps the text %s as typed', (text) => {
+    const string = [{ id: 'text', label: 'Text', dataType: 'string' }]
+    const group = {
+      nodes: [node('v', 'TextValue', { text }, [], string), node('t', 'Text', {}, string), node('go', 'GroupOutput')],
+      edges: [edge('1', 'v', 'text', 't', 'text'), edge('2', 't', 'frame', 'go', 'frame')],
+    }
+    const { helpers, functions } = buildPatternRenderers(['a'], { a: group } as unknown as GroupRegistry)
+    expect([...helpers, ...functions].join('\n')).toContain(`"${text}"`)
+  })
+})
