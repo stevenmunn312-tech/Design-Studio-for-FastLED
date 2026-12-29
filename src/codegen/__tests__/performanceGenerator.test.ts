@@ -513,8 +513,8 @@ describe('generateShow — fade to black on silence', () => {
     const energy = []
     for (let t = 0; t <= 4000; t += 100) energy.push({ t, bass: 0.5, mids: 0.5, treble: 0.5, overall: 0.5 })
     const loud: SongAnalysis = { ...analysis, energy }
-    const zeros = generateShow(loud).events.filter((e) => e.cmd === 'SET_BRIGHTNESS' && Number(e.params.value) === 0)
-    expect(zeros.every((e) => e.t === 0 || e.t === loud.durationMs)).toBe(true)
+    const show = generateShow(loud)
+    for (let t = 100; t < loud.durationMs; t += 100) expect(showStateAt(show, t).brightness).toBeGreaterThan(0)
   })
 })
 
@@ -611,6 +611,58 @@ describe('generateShow — boundary fades around silence', () => {
   it('does not open toward black when a silence covers the end of the opening fade', () => {
     const at = brightness(withSilences([4800, 6000]))
     expect(at(2500)).toBe(104)
+  })
+
+  // The same 20 s track with no silence, in sections that change at each cut.
+  const cutAt = (...cuts: [number, 'drop' | 'buildup'][]): SongAnalysis => ({
+    ...withSilences(),
+    sections: [[0, 'verse'] as const, ...cuts].map(([startMs, type], i) => ({
+      startMs, endMs: cuts[i]?.[0] ?? 20000, type, energy: i === 0 ? 0.5 : 0.8,
+    })),
+  })
+
+  it.each(['drop', 'buildup'] as const)('still ends dark when a %s starts inside the last five seconds', (type) => {
+    const at = brightness(cutAt([17000, type]))
+    for (let t = 15000; t <= 20000; t += 50) expect(at(t)).toBeCloseTo(closing(t), 0)
+  })
+
+  it.each(['drop', 'buildup'] as const)('keeps fading up when a %s starts inside the first five seconds', (type) => {
+    const at = brightness(cutAt([2000, type]))
+    const full = at(5000)
+    for (let t = 0; t <= 5000; t += 50) expect(at(t)).toBeCloseTo((full * t) / 5000, 0)
+  })
+
+  it('carries a buildup on after the opening fade', () => {
+    const at = brightness(cutAt([2000, 'buildup']))
+    expect(at(5000)).toBeLessThan(255)
+    expect(at(10000)).toBeGreaterThan(at(5000))
+    expect(at(14900)).toBeGreaterThan(at(10000))
+  })
+
+  it('comes back from an early silence where the opening fade has got to', () => {
+    const at = brightness(withSilences([1000, 2000]))
+    for (const t of [1500, 2000]) expect(at(t)).toBe(0)
+    for (let t = 0; t <= 5000; t += 50) expect(at(t)).toBeLessThanOrEqual((208 * t) / 5000 + 0.5)
+    for (const t of [2400, 3000, 4000]) expect(at(t)).toBeCloseTo((208 * t) / 5000, 0)
+    expect(at(5000)).toBe(208)
+  })
+
+  it('shares the sound that is left between the two fades', () => {
+    const at = brightness(withSilences([0, 14900]))
+    for (const t of [0, 10000, 14900]) expect(at(t)).toBe(0)
+    expect(at(16175)).toBeCloseTo(104, 0)
+    expect(at(17450)).toBeCloseTo(208, 0)
+    expect(at(18725)).toBeCloseTo(104, 0)
+    expect(at(20000)).toBe(0)
+  })
+
+  it('fades a very short track up and back down', () => {
+    const at = brightness({ ...withSilences(), durationMs: 4000, energy: [], sections: [{ startMs: 0, endMs: 4000, type: 'verse', energy: 0.5 }] })
+    expect(at(0)).toBe(0)
+    expect(at(1000)).toBeCloseTo(104, 0)
+    expect(at(2000)).toBe(208)
+    expect(at(3000)).toBeCloseTo(104, 0)
+    expect(at(4000)).toBe(0)
   })
 })
 

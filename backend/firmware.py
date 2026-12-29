@@ -1535,7 +1535,8 @@ def _parse_esp_chip(output: str) -> str | None:
         return None
     # "ESP32-D0WD-V3" and "ESP8266EX" are packages of the ESP32 and ESP8266.
     name = (match.group(1) or match.group(2)).upper()
-    for family in ("ESP32-S2", "ESP32-S3", "ESP32-C2", "ESP32-C3", "ESP32-C5", "ESP32-C6", "ESP32-H2", "ESP32-P4"):
+    # C61 goes ahead of C6, which its name starts with.
+    for family in ("ESP32-S2", "ESP32-S3", "ESP32-C2", "ESP32-C3", "ESP32-C5", "ESP32-C61", "ESP32-C6", "ESP32-H2", "ESP32-P4"):
         if name.startswith(family):
             return family
     if name.startswith("ESP8266"):

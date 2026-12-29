@@ -517,8 +517,12 @@ The generator writes one ramp where it used to write a ladder: a buildup ramp to
 to 0 and back, and the five-second boundary (a brightness step to 0 at t = 0, then a
 ramp to the section brightness over five seconds, so 0 at the start, half at 2.5 s,
 full at 5 s). The closing ramp reaches 0 at the end. A track that opens silent
-starts the opening ramp where the sound begins. A silence that reaches into the last
-five seconds comes back only to the closing ramp's level, then finishes it. A show
+starts the opening ramp where the sound begins. Section steps and buildup ramps
+yield to both boundary ramps; a buildup carries on after the opening one. A silence
+comes back to wherever the fades and sections have got to, then carries on with
+them. When less than ten seconds remain from the first sound, the two boundary
+ramps share that time equally; sound that first starts inside the last five seconds
+comes back on the closing ramp instead. A show
 with ramps accepts `count` or `count + 1` params on those four commands; a show
 without keeps the one-float parameter and the exact loader check.
 

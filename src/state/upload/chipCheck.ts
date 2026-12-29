@@ -6,10 +6,9 @@
 // wrong chip's tools have downloaded.
 import { targetFamilyFromFqbn } from '../../build/buildProfile'
 
-/** Target families a bootloader answer can be compared with. Not the C61, which
- *  the helper names "ESP32-C6". */
+/** Target families a bootloader answer can be compared with. */
 const ESPRESSIF_FAMILIES = new Set([
-  'esp32', 'esp32-s2', 'esp32-s3', 'esp32-c2', 'esp32-c3', 'esp32-c5', 'esp32-c6', 'esp32-h2', 'esp32-p4', 'esp8266',
+  'esp32', 'esp32-s2', 'esp32-s3', 'esp32-c2', 'esp32-c3', 'esp32-c5', 'esp32-c6', 'esp32-c61', 'esp32-h2', 'esp32-p4', 'esp8266',
 ])
 
 /** Whether an upload to this target is worth asking the bootloader about. */

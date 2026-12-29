@@ -9,6 +9,12 @@ describe('chipMismatch', () => {
     expect(chipMismatch('ESP8266', 'esp32:esp32:esp32c3')).toEqual({ detected: 'ESP8266', target: 'ESP32-C3' })
   })
 
+  it('tells a C61 from a C6', () => {
+    expect(chipMismatch('ESP32-C6', 'esp32:esp32:esp32c61')).toEqual({ detected: 'ESP32-C6', target: 'ESP32-C61' })
+    expect(chipMismatch('ESP32-C61', 'esp32:esp32:esp32c6')).toEqual({ detected: 'ESP32-C61', target: 'ESP32-C6' })
+    expect(chipMismatch('ESP32-C61', 'esp32:esp32:esp32c61')).toBeNull()
+  })
+
   it('passes a board that is the chip the project builds for', () => {
     expect(chipMismatch('ESP32-S3', 'esp32:esp32:esp32s3')).toBeNull()
     expect(chipMismatch('esp32-s3', 'esp32:esp32:adafruit_feather_esp32s3')).toBeNull()

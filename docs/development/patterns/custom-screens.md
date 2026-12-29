@@ -79,7 +79,11 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   dropped rather than captioned arbitrarily, so ask `displayControlWires`, not
   it, whether a control is wired. A build seeds each wired control from the
   property of its first wire, in edge order, that holds a value
-  (`displayControlInitialValues`). `controlDestination` reads titles
+  (`displayControlInitialValues`), and the preview rests it there too: the
+  Touch evaluator reads the same helper, takes its rest from
+  `displayControlRestValue` and publishes it for the renderers
+  (`publishDisplayControlRest`). A touch or a Set value still wins.
+  `controlDestination` reads titles
   through `nodeDisplayLabel`, never `node.data.label`. The shared drop path,
   `connectWireFirstControl`, serves Touch and Web Remote, and
   `isControlDriverPort`/`writeControlDriverValue` keep rows remote for either.
@@ -134,7 +138,9 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   and `displayWidgetIsNumericControl` (those plus Choice Strip, whose range is
   its option indices). `displayControlRange`, `displayControlStartValue` and
   `displayChoiceOptions` are the one reading for preview, run surface, Touch
-  evaluator and emitter. A log-scale Slider/Dial (`displayWidgetHasScale`; log
+  evaluator and emitter. Emit a range from `displayControlRange`, never the raw
+  Minimum and Maximum: it holds an inverted maximum at the minimum, and
+  reversed `constrain` bounds are undefined in the sketch. A log-scale Slider/Dial (`displayWidgetHasScale`; log
   only for a minimum above zero) keeps its place 0-1 in the LVGL runtime
   (`_rsLogPosition`, `_rsLogValue`). Choice Strip and Step Control are an
   `lv_obj` container of `lv_button`s and labels laid out in pixels

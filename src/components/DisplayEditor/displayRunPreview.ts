@@ -1,7 +1,7 @@
 import type { DisplayWidget } from '../../state/displays/displayDocument'
 import {
   displayControlRange,
-  displayControlStartValue,
+  displayControlRestValue,
   displayPickerStartHue,
   displayTextEntryStart,
   displayWidgetIsControl,
@@ -41,11 +41,10 @@ export function isInteractiveDisplayWidget(widget: DisplayWidget): boolean {
 }
 
 export function initialDisplayControlValue(widget: DisplayWidget): DisplayControlValue | undefined {
-  if (widget.type === 'Button' || widget.type === 'Toggle') return false
   // A Colour Picker's state is its hue in degrees; the colour is derived.
   if (widget.type === 'Colour Picker') return displayPickerStartHue(widget)
   if (widget.type === 'Text Entry') return displayTextEntryStart(widget)
-  return displayControlStartValue(widget)
+  return displayControlRestValue(widget)
 }
 
 export function snapDisplayControlValue(widget: DisplayWidget, value: number): number {

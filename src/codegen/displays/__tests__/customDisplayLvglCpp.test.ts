@@ -319,6 +319,17 @@ describe('a control starts where the graph already is', () => {
     expect(cpp).toContain('lv_slider_set_value(_cd_panel[0].object, 5200, LV_ANIM_OFF);')
   })
 
+  it('never emits a range with its maximum below its minimum', () => {
+    for (const type of ['Slider', 'Dial'] as const) {
+      const inverted = widget(type, 0)
+      inverted.properties = { ...inverted.properties, min: 5, max: 2 }
+      const cpp = emitted({ id: 'panel', document: document([inverted]) })
+      expect(cpp).toContain('_cd_panel[0].minimum = 5.0f;')
+      expect(cpp).toContain('_cd_panel[0].maximum = 5.0f;')
+      expect(cpp).toContain('_cd_panel[0].floatValue = 5.0f;')
+    }
+  })
+
   it('leaves a control driving nothing at its minimum', () => {
     const cpp = emitted({ id: 'panel', document: document([slider]) })
     // `_cdSetInteger` names both of these in the shared helpers, so the check

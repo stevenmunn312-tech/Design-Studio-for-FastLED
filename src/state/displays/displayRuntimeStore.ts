@@ -36,6 +36,8 @@ export interface DisplayWidgetRuntime {
    * count moves only when a finger acts. The firmware keeps the same count.
    */
   touchCount: number
+  /** Where a wired control rests before a touch: the property it drives. */
+  restValue?: DisplayTouchValue
   /** Graph-driven values by the widget's stable registry roles. */
   roleValues: Map<DisplayWidgetPortRoleId, DisplayRuntimeValue>
   /** Set when anything the panel draws changed since the last redraw. */
@@ -78,6 +80,8 @@ interface DisplayRuntimeState {
     value: DisplayRuntimeValue,
   ) => void
   readDisplayWidget: (displayId: string, widgetId: string) => DisplayWidgetRuntime | undefined
+  /** Tell the renderers where a wired control rests; `undefined` clears it. */
+  publishDisplayControlRest: (displayId: string, widgetId: string, value: DisplayTouchValue | undefined) => void
   /**
    * Take a Chart reading if its interval has passed since the last, keeping
    * the newest `points`. The first reading is taken at once, as on the
@@ -128,7 +132,8 @@ function emptyRuntime(): DisplayWidgetRuntime {
 /** The value a synchronized control draws after the input side of an
  * evaluator pass. Touch owns it while held; once released, a type-compatible
  * graph `set` value is authoritative. With no `set` value, the last local
- * value remains the control's state. */
+ * value remains the control's state, and before any touch a wired control's
+ * rest value stands in for the fallback. */
 export function resolvedDisplayControlValue(
   runtime: DisplayWidgetRuntime | undefined,
   fallback: DisplayTouchValue,
@@ -137,7 +142,8 @@ export function resolvedDisplayControlValue(
   if (runtime.touchOwned) return runtime.touchValue ?? fallback
   const authoritative = runtime.roleValues.get('set')
   if (typeof authoritative === typeof fallback) return authoritative as DisplayTouchValue
-  return runtime.touchValue ?? fallback
+  const rest = typeof runtime.restValue === typeof fallback ? runtime.restValue : undefined
+  return runtime.touchValue ?? rest ?? fallback
 }
 
 export const useDisplayRuntimeStore = create<DisplayRuntimeState>()((set, get) => {
@@ -207,6 +213,13 @@ export const useDisplayRuntimeStore = create<DisplayRuntimeState>()((set, get) =
     },
 
     readDisplayWidget: (displayId, widgetId) => get().displays.get(displayId)?.get(widgetId),
+    publishDisplayControlRest: (displayId, widgetId, value) => {
+      if (get().displays.get(displayId)?.get(widgetId)?.restValue === value) return
+      const runtime = widgetRuntime(displayId, widgetId)
+      runtime.restValue = value
+      runtime.dirty = true
+      bumpDisplayRevision(displayId)
+    },
     sampleDisplayChart: (displayId, widgetId, value, nowMs, intervalMs, points) => {
       const runtime = widgetRuntime(displayId, widgetId)
       if (runtime.historyAt !== undefined && nowMs - runtime.historyAt < intervalMs) return

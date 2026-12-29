@@ -245,13 +245,18 @@ const UNTAGGED_ESP32_BOARDS = new Map(([
   ['esp32-p4', 'm5stack_tab5'],
 ] as const).flatMap(([family, ids]) => ids.split(/\s+/).map((id) => [id, family] as const)))
 
+/** The board id of an FQBN: the third part, since `:PSRAM=opi` and other
+ *  options follow it. Shorter text gives its last part. */
+export function fqbnBoardId(fqbn: string): string {
+  const parts = fqbn.split(':')
+  return parts[2] ?? parts.at(-1) ?? ''
+}
+
 export function targetFamilyFromFqbn(fqbn: string): BuildTargetFamily {
   if (!fqbn) return 'unknown'
   const text = fqbn.toLowerCase()
   if (text.startsWith('esp32:') || text.includes('esp32')) {
-    // The board id is the third part; `:PSRAM=opi` and other options follow it.
-    const parts = text.split(':')
-    const boardId = parts[2] ?? parts.at(-1) ?? text
+    const boardId = fqbnBoardId(text)
     const untagged = UNTAGGED_ESP32_BOARDS.get(boardId)
     if (untagged) return untagged
     // The Arduino Nano ESP32's id names its u-blox NORA module, not the chip.

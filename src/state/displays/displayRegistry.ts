@@ -1280,6 +1280,30 @@ export function displayControlStartValue(widget: Pick<DisplayWidget, 'type' | 'p
   return Math.max(min, Math.min(max, start))
 }
 
+/**
+ * What a Button, Toggle or numeric control reads before anyone touches it.
+ * `seeded` is the value of the property a wired control drives
+ * (`displayControlInitialValues`); without one a control rests at its own
+ * start. A Toggle starts on only for a seeded `true`, a Button never. A Step
+ * Control and a log-scale control land on their step, as the board's do.
+ * `undefined` for anything else.
+ */
+export function displayControlRestValue(
+  widget: Pick<DisplayWidget, 'type' | 'properties'>,
+  seeded?: number | boolean,
+): number | boolean | undefined {
+  if (widget.type === 'Button') return false
+  if (widget.type === 'Toggle') return seeded === true
+  const start = displayControlStartValue(widget)
+  if (start === undefined) return undefined
+  const { min, max, step, scale } = displayControlRange(widget)
+  const held = Math.max(min, Math.min(max, typeof seeded === 'number' ? seeded : start))
+  if (widget.type === 'Choice Strip') return Math.round(held)
+  if (widget.type !== 'Step Control' && scale !== 'log') return held
+  const snapped = min + Math.round((held - min) / step) * step
+  return Math.max(min, Math.min(max, Number(snapped.toPrecision(12))))
+}
+
 export function defaultDisplayWidgetProperties(type: DisplayWidgetType): Record<string, DisplayWidgetProperty> {
   return { ...DISPLAY_WIDGET_LIBRARY[type].defaultProperties }
 }

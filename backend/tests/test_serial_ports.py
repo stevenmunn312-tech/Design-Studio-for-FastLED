@@ -98,6 +98,8 @@ def test_serial_chip_reads_a_package_name_as_its_family(client, monkeypatch):
     assert firmware._parse_esp_chip("Chip type:          ESP32-D0WD-V3 (revision v3.1)") == "ESP32"
     assert firmware._parse_esp_chip("Detecting chip type... ESP8266\nChip type: ESP8266EX") == "ESP8266"
     assert firmware._parse_esp_chip("Detecting chip type... ESP32-C6") == "ESP32-C6"
+    assert firmware._parse_esp_chip("Detecting chip type... ESP32-C61") == "ESP32-C61"
+    assert firmware._parse_esp_chip("Chip type:          ESP32-C61 (revision v1.0)") == "ESP32-C61"
     assert firmware._parse_esp_chip("A fatal error occurred: Failed to connect") is None
 
 

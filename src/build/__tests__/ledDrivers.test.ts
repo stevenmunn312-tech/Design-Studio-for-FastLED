@@ -30,6 +30,12 @@ describe('LED driver facts', () => {
     expect(ledDriverFacts('teensy', 'teensy:avr:teensy32').parallelOutputs).toBe(1)
   })
 
+  it('reads the board id of an FQBN that carries options', () => {
+    expect(ledDriverFacts('teensy', 'teensy:avr:teensy41:usb=serial')).toEqual(ledDriverFacts('teensy', 'teensy:avr:teensy41'))
+    expect(ledDriverFacts('teensy', 'teensy:avr:teensy36:usb=serial').fpu).toBe(true)
+    expect(ledDriverFacts('rp2040', 'rp2040:rp2040:rpipico2:freq=150').chip).toBe('RP2350')
+  })
+
   it('separates chips that share a family', () => {
     expect(ledDriverFacts('teensy', 'teensy:avr:teensy32').fpu).toBe(false)
     expect(ledDriverFacts('teensy', 'teensy:avr:teensy36').fpu).toBe(true)

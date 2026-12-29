@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { UNO_R4_WIFI_FQBN, fqbnHasWifi, fqbnServesWebRemote } from '../networkCapability'
+import { UNO_R4_WIFI_FQBN, fqbnHasEspNow, fqbnHasWifi, fqbnServesWebRemote } from '../networkCapability'
 import { fqbnHasWifi as reExported } from '../webRemote'
 
 /*
@@ -18,6 +18,15 @@ describe('fqbnHasWifi', () => {
 
   it('is false without a radio, including the R4 Minima and the ESP32-H2/P4', () => {
     for (const fqbn of NO_RADIO) expect(fqbnHasWifi(fqbn), fqbn).toBe(false)
+  })
+
+  it('is false for every ESP32-P4, whatever its board id is called', () => {
+    const p4 = ['m5stack_tab5', 'waveshare_p4_poe_eth', 'dfrobot_firebeetle2_esp32p4', 'esp32p4_core_board:CDCOnBoot=cdc']
+    for (const id of p4) {
+      expect(fqbnHasWifi(`esp32:esp32:${id}`), id).toBe(false)
+      expect(fqbnServesWebRemote(`esp32:esp32:${id}`), id).toBe(false)
+      expect(fqbnHasEspNow(`esp32:esp32:${id}`), id).toBe(false)
+    }
   })
 
   it('is the function the Web Remote module re-exports', () => {

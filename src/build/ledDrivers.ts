@@ -15,7 +15,7 @@
  *
  * Documented in docs/architecture/board-capabilities.md ("LED drivers").
  */
-import type { BuildTargetFamily } from './buildProfile'
+import { fqbnBoardId, type BuildTargetFamily } from './buildProfile'
 
 /**
  * A FastLED LED driver by the name `busDriverName` gives it (`PARLIO` is the
@@ -105,7 +105,7 @@ const FAMILY_FACTS: Record<BuildTargetFamily, LedDriverFacts> = {
  * RP2350 has an FPU the RP2040 lacks.
  */
 export function ledDriverFacts(family: BuildTargetFamily, fqbn = ''): LedDriverFacts {
-  const board = fqbn.toLowerCase().split(':').at(-1) ?? ''
+  const board = fqbnBoardId(fqbn.toLowerCase())
   if (family === 'teensy' && board && !/^teensy4/.test(board)) {
     // 3.5/3.6 have a single-precision FPU; 3.2 and LC do not.
     return sequential(`Teensy ${board.replace(/^teensy/, '')}`, /^teensy3[56]$/.test(board))

@@ -9,12 +9,15 @@
  * and docs/design/rtc-clock-and-schedule.md.
  */
 
+import { targetFamilyFromFqbn } from '../../build/buildProfile'
+
 /** An ESP32 target with a radio: every chip except the H2 and P4. */
 function espWithRadio(fqbn: string): boolean {
   if (fqbn.startsWith('esp8266:')) return true
   if (!fqbn.startsWith('esp32:')) return false
-  const board = fqbn.split(':')[2] ?? ''
-  return !/^esp32(h2|p4)/.test(board)
+  // By chip family: many H2 and P4 boards have ids that do not start with the chip.
+  const family = targetFamilyFromFqbn(fqbn)
+  return family !== 'esp32-h2' && family !== 'esp32-p4'
 }
 
 export const UNO_R4_WIFI_FQBN = 'arduino:renesas_uno:unor4wifi'

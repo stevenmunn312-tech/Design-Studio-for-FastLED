@@ -54,8 +54,7 @@ describe.each(CHIPS)('%s', (board, family, i2sPorts) => {
 
   it('asks the bootloader only where its answer can be compared', () => {
     const fqbn = `esp32:esp32:${board}`
-    // The helper reports a C61 as "ESP32-C6", so it is not asked.
-    expect(chipCheckApplies(fqbn)).toBe(family !== 'esp32-c61')
-    expect(chipMismatch(family === 'esp32-c61' ? 'ESP32-C6' : family.toUpperCase(), fqbn)).toBeNull()
+    expect(chipCheckApplies(fqbn)).toBe(true)
+    expect(chipMismatch(family.toUpperCase(), fqbn)).toBeNull()
   })
 })

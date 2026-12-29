@@ -40,8 +40,9 @@ import { useDisplayRuntimeStore } from '../../state/displays/displayRuntimeStore
 import { displayRuntimeId } from '../../state/displays/mountedDisplays'
 import { designControlBundle } from '../../state/displays/designControlBundle'
 import {
-  parseDisplayWidgetPortId, displayControlOutput, displayControlStartValue, displayPickerStartHue, displayTextEntryStart,
+  parseDisplayWidgetPortId, displayControlOutput, displayControlRestValue, displayPickerStartHue, displayTextEntryStart,
 } from '../../state/displays/displayRegistry'
+import { displayControlInitialValues } from '../../state/player/wireFirstControls'
 import { useMidiStore } from '../../state/midiStore'
 import { midiReading } from '../../midi/midiEngine'
 import { midiChannel } from '../../state/peripherals/midiSource'
@@ -246,6 +247,8 @@ export const INPUT_EVALUATORS: NodeEvaluators = {
         .filter((port) => parseDisplayWidgetPortId(port.id))
       const samples: Record<string, PortValue> = {}
       const shownDocument = graphReadState().displayDocuments[designId]
+      // A wired control rests at the property it drives, as a build seeds it.
+      const seeds = displayControlInitialValues(designId, nodes, edges, panelId)
       for (const port of widgetOutputs) {
         const parsed = parseDisplayWidgetPortId(port.id)!
         // A ranged control rests where it starts, the value the renderer
@@ -272,9 +275,10 @@ export const INPUT_EVALUATORS: NodeEvaluators = {
           samples[port.id] = live ? runtime.sampleDisplayWidgetOutput(runtimeId, parsed.widgetId, start) : ''
           continue
         }
-        const rest = port.dataType === 'bool'
-          ? false
-          : (restWidget ? displayControlStartValue(restWidget) : undefined) ?? 0
+        const seeded = seeds[parsed.widgetId]
+        const rest = (restWidget ? displayControlRestValue(restWidget, seeded) : undefined)
+          ?? (port.dataType === 'bool' ? false : 0)
+        runtime.publishDisplayControlRest(runtimeId, parsed.widgetId, seeded === undefined ? undefined : rest)
         samples[port.id] = live
           ? runtime.sampleDisplayWidgetOutput(runtimeId, parsed.widgetId, rest)
           : rest

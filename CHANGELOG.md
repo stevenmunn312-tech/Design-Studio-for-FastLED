@@ -98,6 +98,23 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- After reopening a project, a wired screen control in the preview now starts at
+  the setting it controls, as it does on the board, instead of at its minimum.
+- A Slider or Dial with its Maximum set below its Minimum no longer builds a
+  sketch with reversed limits.
+- A generated show no longer ends lit, or jumps to full brightness while
+  opening, when a new section or buildup starts in its first or last five
+  seconds.
+- After a short silence near the start of a song, the LEDs now rejoin the
+  opening fade instead of jumping to full brightness.
+- Very short songs, and songs with a long silent intro, now fade up fully and
+  back down to black.
+- An ESP32-C61 on the port was named as an ESP32-C6; it is now named correctly,
+  and uploading a C61 project to a different chip is caught before the build.
+- Some ESP32-P4 boards were treated as having their own Wi-Fi; all P4 boards are
+  now treated as having none.
+- A Teensy or Pico 2 target with board options was read as a different chip,
+  giving wrong LED driver and frame timing information.
 - A screen control wired to two settings started at its default on the board; it
   now starts at the value of the first one you wired.
 - A slider or dial whose Maximum equalled its Minimum read 0 on the board

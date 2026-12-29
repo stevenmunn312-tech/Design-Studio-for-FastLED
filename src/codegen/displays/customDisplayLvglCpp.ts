@@ -31,6 +31,7 @@ import {
   displayChartPoints,
   displayChoiceOptions,
   displayControlRange,
+  displayControlRestValue,
   displayControlStartValue,
   displayGaugeGeometry,
   displayMarqueeSpeed,
@@ -511,15 +512,16 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
   }
 
   if (widget.type === 'Slider' || widget.type === 'Dial') {
-    const minimum = numberProperty(widget, 'min', 0)
-    const maximum = numberProperty(widget, 'max', 1)
+    // The range the preview reads: a maximum below the minimum is held at the
+    // minimum, so no `constrain` in the sketch gets its bounds reversed.
+    const { min: minimum, max: maximum, step } = displayControlRange(widget)
     // A log control's runtime holds its position along the travel, 0 to 1,
     // unsnapped: `_cdEvent` reads the knob into it as a linear 0-1 range, and
     // the value is made from it only where it is read (`_rsLogValue`).
     const log = logScaleControl(widget)
     lines.push(`  ${rt}.minimum = ${floatLiteral(log ? 0 : minimum)};`)
     lines.push(`  ${rt}.maximum = ${floatLiteral(log ? 1 : maximum)};`)
-    lines.push(`  ${rt}.step = ${floatLiteral(log ? 0 : numberProperty(widget, 'step', 0.01))};`)
+    lines.push(`  ${rt}.step = ${floatLiteral(log ? 0 : step)};`)
     // Seeded before the range is applied below, so the object and the runtime
     // agree from the first pass rather than after the first touch.
     // A wire-first control starts at the property it drives; anything else at
@@ -2031,9 +2033,7 @@ export function customDisplayLvglRestExpression(
     return `_cdHueColor(${floatLiteral(displayPickerStartHue(widget))}, ${floatLiteral(saturation)}, ${floatLiteral(brightness)})`
   }
   if (!displayWidgetIsNumericControl(widget.type)) return null
-  const { min, max } = displayControlRange(widget)
-  const start = typeof seeded === 'number' ? seeded : (displayControlStartValue(widget) ?? min)
-  return floatLiteral(Math.min(max, Math.max(min, start)))
+  return floatLiteral(Number(displayControlRestValue(widget, seeded)))
 }
 
 /**
