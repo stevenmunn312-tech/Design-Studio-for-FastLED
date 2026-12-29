@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 22 LED chipsets, 112 parts bundled with the app, 148 in the online library.
+67 boards, 22 LED chipsets, 112 parts bundled with the app, 168 in the online library.
 
 ## Boards
 
@@ -415,6 +415,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - 24 V tunable white strip — 6 LEDs at 60 LEDs/m
 - 24 V white COB LED strip, 480 chips/m, 10 W/m
 - Adafruit LED pixel seed strand, 100 pixels at 10 cm, 5 V
+- Adafruit neon-like NeoPixel strip, RGBW warm white, 144 LEDs/m, 5 V
 - Adafruit NeoPixel RGBW Stick, 8 pixels
 - ENTTEC 24 V RGB 5050 strip — 6 LEDs at 60 LEDs/m
 - Flexfire ColorBright 24 V RGB + tunable white strip — 6 LEDs at 60 LEDs/m
@@ -440,6 +441,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### LED outputs › Matrices
 
+- Adafruit 5x5 NeoPixel Grid BFF, 25 RGB LEDs, 5 V
 - Adafruit NeoPixel FeatherWing, 4×8 (32 pixels)
 - Adafruit NeoPixel LED outdoor netting, 20×20, 1 m square, 12 V
 - Adafruit NeoPixel NeoMatrix 8×8 (64 pixels), 5 V
@@ -474,6 +476,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Membrane 1x4 keypad
 - Membrane 3x4 matrix keypad
 - Rugged metal pushbutton with LED ring, 16 mm (Adafruit 481)
+- TTP223B touch sensor module, 24 x 24 mm
 
 ### Inputs › Knobs and joysticks
 
@@ -485,18 +488,25 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### Inputs › Switches and contacts
 
+- Adafruit micro switch with roller lever (819)
 - Altronics S5184A pressure mat switch (760 × 530 mm)
 - Magnetic contact switch, door sensor (Adafruit 375)
 
 ### Inputs › Analog sensors
 
 - Adafruit anemometer wind speed sensor, analog output
+- Seeed Grove Round Force Sensor (FSR402)
+
+### Inputs › Remote receivers
+
+- Adafruit infrared IR remote receiver, STEMMA (5939)
 
 ### Inputs › DMX and MIDI
 
 - Chauvet DJ DMX-4 dimmer and switch pack (4-channel mode)
 - Chauvet DJ Intimidator Spot 160 ILS moving head (11-channel mode)
 - Chauvet DJ SlimPAR 56, 7-channel mode
+- Chauvet DJ SlimPAR H6 ILS (8-channel mode)
 - Eliminator Mega Par Profile EP LED par (5-channel mode)
 - FlexFire DMX-4CH-8A LED strip decoder, 4 channels
 - SparkFun RS-485 transceiver breakout (SP3485)
@@ -536,6 +546,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Adafruit LIS3DH triple-axis accelerometer (2809)
 - Adafruit LSM6DS3TR-C 6-DoF IMU (4503)
 - Adafruit LSM6DSOX accelerometer and gyroscope (STEMMA QT)
+- Adafruit MPU-6050 6-DoF accelerometer and gyroscope (STEMMA QT)
 
 ### Inputs › Light
 
@@ -569,7 +580,12 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### Network
 
+- Adafruit Ethernet FeatherWing (W5500)
 - USR-ES1 W5500 Ethernet module (W5500 Lite)
+
+### Audio › I2S amplifiers and DACs
+
+- Adafruit PCM5102 I2S DAC with line-level output (6250)
 
 ### Audio › Power amplifiers
 
@@ -583,6 +599,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### Displays › OLED displays
 
+- Adafruit 1.3-inch OLED, 128 x 64 (SSD1306, STEMMA QT)
 - SSD1306 0.91-inch 128x32 OLED I2C (4-pin)
 - SSD1309 2.42-inch 128x64 OLED (7-pin SPI)
 
@@ -590,6 +607,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 - GC9A01 1.28-inch 240x240 round TFT
 - ST7735S 1.8-inch 128x160 TFT (red PCB, SD slot)
+- Waveshare 1.47-inch LCD, 172 x 320 (ST7789V3)
 - Waveshare 1.69-inch 240×280 LCD module (ST7789V2)
 - Waveshare 1.9-inch 170×320 LCD module (ST7789V2)
 - Waveshare 2-inch 240×320 LCD module (ST7789VW)
@@ -597,10 +615,13 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### Power › Supplies
 
 - Mean Well GST120A12-R7B desktop power supply (12 V 8.5 A)
+- Mean Well GST220A24-R7B desktop power supply (24 V 9.2 A)
 - Mean Well GST60A05-P1J desktop power supply (5 V 6 A)
+- Mean Well HDR-100-12 DIN-rail power supply (12 V 7.1 A)
 - Mean Well HDR-60-5 DIN-rail power supply (5 V 6.5 A)
 - Mean Well HLG-150H-12 power supply (12 V 12.5 A, IP67)
 - Mean Well HLG-240H-24 power supply (24 V 10 A, IP67)
+- Mean Well HLG-320H-12 power supply (12 V 22 A, IP67)
 - Mean Well LPV-100-12 power supply (12 V 8.5 A, IP67)
 - Mean Well LPV-100-24 power supply (24 V 4.2 A, IP67)
 - Mean Well LPV-60-5 power supply (5 V 8 A, IP67)
@@ -617,6 +638,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 - Mean Well LRS-50-5 power supply (5 V 10 A)
 - Mean Well LRS-75-12 power supply (12 V 6 A)
 - Mean Well LRS-75-5 power supply (5 V 14 A)
+- Mean Well RSP-320-5 enclosed power supply (5 V 60 A)
 - Mean Well UHP-350-5 power supply (5 V 60 A, fanless)
 
 ### Power › Batteries › Cells
@@ -627,6 +649,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### Power › Power conversion › Step-down (buck)
 
 - MP1584EN mini adjustable step-down module
+- Pololu D36V50F12 12 V step-down regulator
 - Pololu D36V50F5 5 V step-down regulator (5.5 A)
 - Pololu D42V110F5 5 V step-down regulator (11 A)
 
@@ -640,6 +663,7 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 
 ### Power › Switching › Relays
 
+- Adafruit Non-Latching Mini Relay FeatherWing (3 V)
 - Adafruit Power Relay FeatherWing
 
 ### Power › Switching › Solid-state relays
@@ -654,6 +678,8 @@ Downloaded from the Hardware shelf, in version 1.0.5 and later. Buttons, pots, e
 ### Cooling
 
 - Noctua NF-A12x25 5V PWM fan (120 mm)
+- Noctua NF-A14 5V PWM fan
+- Noctua NF-A6x25 5V PWM fan
 - Noctua NF-A8 5V PWM fan (80 mm)
 
 ### I/O expansion

@@ -287,10 +287,11 @@ published on Steve's go. Every live file matched its signed SHA-256.
   the DC input, because the app reads the first two as the input. Seen from above the
   order is the reverse.
 
-### The fifth 2026-12-29 batch (not published)
+### The fifth 2026-12-29 batch
 
-Twenty parts, source-checked by three agents independent of the drafter. They are in
-`src/build/parts/library/` but not on the live host: publishing waits for Steve's go.
+Twenty parts, source-checked by three agents independent of the drafter, and
+published on Steve's go. Every live file matched its signed SHA-256. Adafruit no longer
+stocks the neon-like strip; it is included on Steve's decision.
 
 - **Parts.** Adafruit 5x5 NeoPixel Grid BFF and neon-like RGBW strip; Chauvet SlimPAR H6
   ILS; Mean Well HLG-320H-12, GST220A24-R7B, HDR-100-12 and RSP-320-5; Pololu D36V50F12;
