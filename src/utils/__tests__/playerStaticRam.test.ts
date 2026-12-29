@@ -47,10 +47,12 @@ const issue = ({ nodes, edges, groups }: ReturnType<typeof player>) =>
 
 describe('SD player static RAM', () => {
   // Global variables arduino-cli reported on 2026-12-27; an overflowing sketch
-  // is the linker's region plus the overflow it named.
+  // is the linker's region plus the overflow it named. Patterns 81-190 were
+  // measured again on 2026-12-30, after seven audio string patterns in that
+  // range were rebuilt (249,820 before).
   it.each([
     [S3, 1, 40, 60_420], [S3, 41, 60, 64_684], [S3, 61, 80, 54_572],
-    [S3, 81, 153, 197_828], [S3, 154, 213, 159_764], [S3, 81, 190, 249_820],
+    [S3, 81, 153, 197_828], [S3, 154, 213, 159_764], [S3, 81, 190, 239_660],
     [CLASSIC, 1, 10, 46_404], [CLASSIC, 41, 60, 66_396], [CLASSIC, 154, 175, 111_660],
     [CLASSIC, 81, 105, 141_276], [CLASSIC, 81, 153, 199_564],
   ])('%s, patterns %i-%i: within 8 KB of the measured %i bytes', (profileId, first, last, measured) => {
