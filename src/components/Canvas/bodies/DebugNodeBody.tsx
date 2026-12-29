@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { rootGraphEdges, rootGraphNodes, useGraphStore } from '../../../state/graphStore'
 import { nodeDisplayLabel } from '../../../state/nodeLibrary'
 import { boardFqbnTargets, buildBoardDiagnostics } from '../../../utils/multiBoardValidation'
@@ -51,7 +51,7 @@ function DebugRunSection({ nodeId, probe, ctx, onRepair }: {
   const blocker = debugRunBlocker(nodeId)
   const answers = useDebugSessionStore((s) => readingsFor(s, nodeId))
   const setReading = useDebugSessionStore((s) => s.setReading)
-  const findings = run?.fields ? probe.interpret(ctx, run.fields, answers) : []
+  const findings = run?.fields ? probe.interpret({ ...ctx, testedProps: run.testedProps }, run.fields, answers) : []
   const questions = run?.fields && probe.questions ? probe.questions(run.fields) : []
 
   return (
@@ -179,6 +179,12 @@ export default function DebugNodeBody({ nodeId }: { nodeId: string }) {
       capabilityNodes: rootNodes,
     }).filter((entry) => entry.nodeIds?.includes(target.id))
     : []), [target, rootNodes, rootEdges, uploadTargets, activeBoardId, selectedFqbn])
+
+  // Profiles share step ids, so one part's readings would judge the next.
+  const targetId = target?.id
+  useEffect(() => {
+    if (targetId && useDebugSessionStore.getState().claim(nodeId, targetId)) useDebugRunStore.getState().retire(nodeId)
+  }, [nodeId, targetId])
 
   if (!target || !profile || !ctx) {
     return (

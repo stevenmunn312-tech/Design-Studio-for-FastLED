@@ -10,6 +10,7 @@ The Debug node helps users bench-test one hardware part on their own. It shows c
   - `buildGraphDiagnostics` and `findDeployBlockingErrors`, so a debug wire never makes an unwired part look connected;
   - `stripRuntimeGraph` (`src/state/runtimeFields.ts`), so no save, autosave, recovery snapshot, project file or share link carries one.
 - **Transient.** Readings, checklist ticks and probe results live in session state, never in node properties. The only property, `targetPartId`, is dropped with the node. The save format therefore never contains a Debug node and needs no migration.
+- **One part's entries.** Profiles share step ids, so a node that changes target drops its readings and ticks and retires its run (`claim`, `retire`). A new run clears the probe answers, and a run keeps the properties its sketch was built from (`testedProps`), so a repair does not re-judge old answers against the new setting.
 - **Safety.** Guidance is general diagnostics only. It never asks the user to do anything dangerous: no mains measurements, and no opening a supply. Meter steps stay on the low-voltage DC side. Every continuity or resistance step starts with "unplug power".
 - **No maintainer bench gate.** Probes are not listed in the support matrix and wait on no bench run. Verdicts are framed as based on the user's own readings. Unit tests prove behaviour on readings from deliberately faked faults.
 

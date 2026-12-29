@@ -218,14 +218,13 @@ function evalShape(
 ): void {
   const ax = Math.max(0.01, size * (shape === 'polygon' ? 1 : aspect))
   const ay = Math.max(0.01, size)
-  const reach = Math.max(ax, ay) + thickness * 0.5 + 1
-  const x0 = Math.max(0, Math.floor(cx - reach)), x1 = Math.min(W - 1, Math.ceil(cx + reach))
-  const y0 = Math.max(0, Math.floor(cy - reach)), y1 = Math.min(H - 1, Math.ceil(cy + reach))
   const ra = (-rotation * Math.PI) / 180
   const cosR = Math.cos(ra), sinR = Math.sin(ra)
   const half = thickness * 0.5
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
+  // Every pixel, as the sketch scans: a box from the unrotated size cut the
+  // corners off a turned shape.
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
       const dx = (x + 0.5) - cx, dy = (y + 0.5) - cy
       const lx = dx * cosR - dy * sinR, ly = dx * sinR + dy * cosR
       let sd: number

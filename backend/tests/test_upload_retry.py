@@ -94,3 +94,34 @@ def test_failed_compile_cannot_be_reused(engine, tmp_path, monkeypatch):
     assert run(False)[1] == (1, "compile")
     assert run(True)[1] == (-1, "upload")
     assert len(calls) == 1
+
+
+def test_a_port_busy_retry_that_succeeds_shows_no_failed_exit(monkeypatch):
+    # The upload UI reads any nonzero exit line as the run's result.
+    monkeypatch.setattr(toolchain, "_FBUILD_BIN", "fbuild")
+    monkeypatch.setattr(toolchain, "_ensure_fbuild_project", lambda: iter(()))
+    monkeypatch.setattr(toolchain, "_write_fbuild_main", lambda ino: None)
+    monkeypatch.setattr(toolchain, "_fbuild_env_for_fqbn", lambda *args: "arduino_avr_uno")
+    monkeypatch.setattr(firmware.time, "sleep", lambda _seconds: None)
+    deploys = []
+
+    def phase(label, args, sink=None, **kwargs):
+        code = 0
+        if "deploy" in args:
+            deploys.append(args)
+            if len(deploys) == 1:
+                code = 1
+                sink.append("Could not open COM7: PermissionError(13, 'Access is denied.')\n")
+                yield sink[-1]
+        yield f"[{label} exit code: {code} \u00b7 1.0s]\n"
+        return code
+
+    monkeypatch.setattr(toolchain, "_run_phase", phase)
+    lines, result = firmware._drain_compile(firmware._compile_upload_fbuild(
+        "Sketch", "void setup(){}", "arduino:avr:uno", "COM7"))
+
+    log = "".join(lines)
+    assert result == (0, "upload")
+    assert len(deploys) == 2
+    assert "upload exit code: 1" not in log
+    assert "upload exit code: 0" in log

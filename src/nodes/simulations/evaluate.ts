@@ -570,11 +570,14 @@ function evalFlowField(nodeId: string, speed: number, scale: number, count: numb
   const N = W * H
   const pc = Math.max(FLOW_FIELD_COUNT.min, Math.min(FLOW_FIELD_COUNT.max, Math.floor(count)))
   let s = flowState.get(nodeId)
-  if (!s || s.w !== W || s.h !== H || s.px.length !== pc || s.seed !== seed) {
+  // The pool is allocated once at the most it can hold, as the sketch's is, so
+  // a moving Count only changes how many are stepped.
+  if (!s || s.w !== W || s.h !== H || s.seed !== seed) {
     seededRngState.delete(`${nodeId}:flow`)
     const rnd = () => seededRandom(`${nodeId}:flow`, seed)
-    const px = new Float32Array(pc), py = new Float32Array(pc)
-    for (let i = 0; i < pc; i++) { px[i] = rnd() * W; py[i] = rnd() * H }
+    const max = FLOW_FIELD_COUNT.max
+    const px = new Float32Array(max), py = new Float32Array(max)
+    for (let i = 0; i < max; i++) { px[i] = rnd() * W; py[i] = rnd() * H }
     s = { px, py, trail: new Float32Array(N), w: W, h: H, seed }
     flowState.set(nodeId, s)
   }
@@ -816,14 +819,17 @@ function evalStringParticles(nodeId: string, o: StringParticleOptions, spawn: nu
 
 // Warp starfield: stars fly outward from the centre; nearer stars are brighter.
 // Depth falls per 60th of a second, so warp speed holds at any frame rate.
-function evalStarfield(nodeId: string, speed: number, count: number, t: number, palette: Palette, W = DEFAULT_W, H = DEFAULT_H, seed = 0): Frame {
+function evalStarfield(nodeId: string, speed: number, count: number, wired: boolean, t: number, palette: Palette, W = DEFAULT_W, H = DEFAULT_H, seed = 0): Frame {
   const pc = Math.max(STARFIELD_COUNT.min, Math.min(STARFIELD_COUNT.max, Math.floor(count)))
+  // As the sketch's pool: the most it can hold when Count is wired, so a moving
+  // Count only changes how many are drawn.
+  const pool = wired ? STARFIELD_COUNT.max : pc
   let s = starState.get(nodeId)
   const rnd = () => seededRandom(`${nodeId}:star`, seed)
-  if (!s || s.w !== W || s.h !== H || s.x.length !== pc || s.seed !== seed) {
+  if (!s || s.w !== W || s.h !== H || s.x.length !== pool || s.seed !== seed) {
     seededRngState.delete(`${nodeId}:star`)
-    const x = new Float32Array(pc), y = new Float32Array(pc), z = new Float32Array(pc)
-    for (let i = 0; i < pc; i++) { x[i] = rnd() * 2 - 1; y[i] = rnd() * 2 - 1; z[i] = rnd() * 0.9 + 0.1 }
+    const x = new Float32Array(pool), y = new Float32Array(pool), z = new Float32Array(pool)
+    for (let i = 0; i < pool; i++) { x[i] = rnd() * 2 - 1; y[i] = rnd() * 2 - 1; z[i] = rnd() * 0.9 + 0.1 }
     s = { x, y, z, w: W, h: H, seed }; starState.set(nodeId, s)
   }
   const { x, y, z } = s
@@ -873,15 +879,16 @@ export function boidPalettePosition(
 function evalBoids(nodeId: string, speed: number, count: number, sep: number, ali: number, coh: number, range: number, color: RGB, palette: Palette, colorMode: string, t: number, W = DEFAULT_W, H = DEFAULT_H, seed = 0): Frame {
   const n = Math.max(2, Math.min(80, Math.floor(count)))
   let s = boidState.get(nodeId)
-  if (!s || s.w !== W || s.h !== H || s.x.length !== n || s.seed !== seed) {
+  // All 80 are seeded once, as in the sketch; Count only sets how many fly.
+  if (!s || s.w !== W || s.h !== H || s.seed !== seed) {
     seededRngState.delete(`${nodeId}:boids`)
     const rnd = () => seededRandom(`${nodeId}:boids`, seed)
-    const x = new Float32Array(n), y = new Float32Array(n), vx = new Float32Array(n), vy = new Float32Array(n)
-    for (let i = 0; i < n; i++) {
+    const x = new Float32Array(80), y = new Float32Array(80), vx = new Float32Array(80), vy = new Float32Array(80)
+    for (let i = 0; i < 80; i++) {
       x[i] = rnd() * W; y[i] = rnd() * H
       const a = rnd() * Math.PI * 2; vx[i] = Math.cos(a); vy[i] = Math.sin(a)
     }
-    s = { x, y, vx, vy, nvx: Float32Array.from(vx), nvy: Float32Array.from(vy), nn: new Int32Array(n), w: W, h: H, seed }
+    s = { x, y, vx, vy, nvx: Float32Array.from(vx), nvy: Float32Array.from(vy), nn: new Int32Array(80), w: W, h: H, seed }
     boidState.set(nodeId, s)
   }
   const { x, y, vx, vy, nvx, nvy, nn } = s
@@ -1194,11 +1201,11 @@ const SIMULATIONS_NODE_EVALUATORS: NodeEvaluators = {
     const palette = pal(id, 'paletteIn', props, 'palette', 'rainbow')
     return { frame: evalRipple(stateKey(id), props, Boolean(input(id, 'trigger', false)), speed, rate, trail, t, palette, W, H, normalizedSeed(props.seed)) }
   },
-  Starfield({ num, pal, t, W, H, stateKey }, id, props) {
+  Starfield({ input, num, pal, t, W, H, stateKey }, id, props) {
     const speed = denormRate(num(id, 'speed', props, 'speed', 0.33), SPEED_MAX.Starfield)
     const count = num(id, 'count', props, 'count', 60)
     const palette = pal(id, 'paletteIn', props, 'palette', 'ice')
-    return { frame: evalStarfield(stateKey(id), speed, count, t, palette, W, H, normalizedSeed(props.seed)) }
+    return { frame: evalStarfield(stateKey(id), speed, count, input(id, 'count', null) !== null, t, palette, W, H, normalizedSeed(props.seed)) }
   },
   Boids({ input, num, pal, t, W, H, stateKey }, id, props) {
     const speed = denormRate(num(id, 'speed', props, 'speed', 0.5), SPEED_MAX.Boids)

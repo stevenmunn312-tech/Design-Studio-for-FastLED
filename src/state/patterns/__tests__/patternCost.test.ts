@@ -178,3 +178,25 @@ describe('formatting', () => {
     expect(formatRenderWeight(12.4)).toBe('12×')
   })
 })
+
+describe('patternRamEstimate with nested groups', () => {
+  it('counts the buffers inside the groups a pattern carries', () => {
+    const frame = { id: 'frame', label: 'Frame', dataType: 'frame' }
+    const make = (id: string, nodeType: string, properties: Record<string, unknown>, inputs: unknown[], outputs: unknown[]) =>
+      ({ id, type: 'studioNode', position: { x: 0, y: 0 }, data: { label: nodeType, nodeType, category: 'pattern', properties, inputs, outputs } }) as unknown as StudioNode
+    const wireFrame = (source: string, target: string) =>
+      ({ id: `${source}-${target}`, source, target, sourceHandle: 'frame', targetHandle: 'frame' }) as StudioEdge
+    const inner = {
+      nodes: [make('f', 'Fire', {}, [], [frame]), make('o', 'GroupOutput', {}, [frame], [])],
+      edges: [wireFrame('f', 'o')],
+    }
+    const outer = {
+      nodes: [make('g', 'Group', { groupId: 'inner' }, [], [frame]), make('out', 'GroupOutput', {}, [frame], [])],
+      edges: [wireFrame('g', 'out')],
+    }
+    const base = { id: 'p', name: 'p', createdAt: 0, inputs: [], outputs: [] }
+    const nested = patternRamEstimate({ ...base, subgraph: outer, groups: { inner } } as SavedPattern, { w: 16, h: 16 })
+    const flat = patternRamEstimate({ ...base, subgraph: inner } as SavedPattern, { w: 16, h: 16 })
+    expect(nested.totalBytes).toBe(flat.totalBytes)
+  })
+})

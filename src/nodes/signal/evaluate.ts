@@ -228,10 +228,12 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
     const subdivision = Math.max(1, Math.round(num(id, 'subdivision', props, 'subdivision', 2)))
     const baseBpm = Math.max(1, finiteNumber(num(id, 'bpm', props, 'bpm', 120)))
 
-    // A tap/sync rising edge re-zeros phase and, from the second pulse on,
-    // blends a live BPM estimate from the pulse interval (an out-of-range
-    // gap — too fast/slow to be a real tempo — drops the running estimate
-    // instead of corrupting it with a bogus sample).
+    // A tap/sync rising edge is a beat: it re-zeros phase on the nearest
+    // whole beat, so the count carries on (a pulse just after a beat does not
+    // repeat it, one just before fires it) and Bar still comes round. From the
+    // second pulse on it blends a live BPM estimate from the pulse interval
+    // (an out-of-range gap — too fast/slow to be a real tempo — drops the
+    // running estimate instead of corrupting it with a bogus sample).
     const registerPulse = () => {
       if (st.lastPulseT !== null) {
         const interval = t - st.lastPulseT
@@ -243,8 +245,8 @@ export const SIGNAL_EVALUATORS: NodeEvaluators = {
         }
       }
       st.lastPulseT = t
+      st.bankedBeats = Math.round(st.bankedBeats + Math.max(0, (t - st.resetOffset) * (st.tempo ?? 0) / 60))
       st.resetOffset = t
-      st.bankedBeats = 0
     }
     if (tapIn && !st.prevTap) registerPulse()
     if (syncIn && !st.prevSync) registerPulse()

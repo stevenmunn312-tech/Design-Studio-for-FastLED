@@ -66,8 +66,30 @@ interface NodeDefaultsState {
   /** MicInput is hardware wiring, so its remembered settings are isolated by
    * upload target rather than sharing the global per-node-type bucket. */
   micOverridesByFqbn: Record<string, Record<string, unknown>>
-  setDefault: (nodeType: string, properties: Record<string, unknown>, fqbn?: string) => void
+  /** The one node whose later edits each saved default follows. A type can be
+   *  placed many times (LED outputs), and only that node may rewrite it. */
+  ownerByType: Record<string, string>
+  setDefault: (nodeType: string, properties: Record<string, unknown>, fqbn?: string, nodeId?: string) => void
   clearDefault: (nodeType: string, fqbn?: string) => void
+}
+
+const OWNER_KEY = 'design-studio-for-fastled.node-default-owners.v1'
+
+function loadOwners(): Record<string, string> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(OWNER_KEY) ?? '{}')
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, string> : {}
+  } catch {
+    return {}
+  }
+}
+
+function persistOwners(owners: Record<string, string>) {
+  try {
+    localStorage.setItem(OWNER_KEY, JSON.stringify(owners))
+  } catch {
+    // As persist(): keep the in-memory copy.
+  }
 }
 
 const loadedOverrides = load()
@@ -80,8 +102,9 @@ function targetFqbn(fqbn?: string): string {
 export const useNodeDefaults = create<NodeDefaultsState>((set) => ({
   overrides: loadedOverrides,
   micOverridesByFqbn: loadedMicOverrides,
+  ownerByType: loadOwners(),
 
-  setDefault: (nodeType, properties, fqbn) =>
+  setDefault: (nodeType, properties, fqbn, nodeId) =>
     set((s) => {
       if (nodeType === 'MicInput') {
         const board = targetFqbn(fqbn)
@@ -94,7 +117,10 @@ export const useNodeDefaults = create<NodeDefaultsState>((set) => ({
       }
       const overrides = { ...s.overrides, [nodeType]: sanitizeProperties(nodeType, properties) }
       persist(overrides)
-      return { overrides }
+      if (!nodeId || s.ownerByType[nodeType] === nodeId) return { overrides }
+      const ownerByType = { ...s.ownerByType, [nodeType]: nodeId }
+      persistOwners(ownerByType)
+      return { overrides, ownerByType }
     }),
 
   clearDefault: (nodeType, fqbn) =>
@@ -111,7 +137,10 @@ export const useNodeDefaults = create<NodeDefaultsState>((set) => ({
       const overrides = { ...s.overrides }
       delete overrides[nodeType]
       persist(overrides)
-      return { overrides }
+      const ownerByType = { ...s.ownerByType }
+      delete ownerByType[nodeType]
+      persistOwners(ownerByType)
+      return { overrides, ownerByType }
     }),
 }))
 
@@ -186,6 +215,21 @@ export function resolveDefaultProperties(
     ...(boardDefault ?? {}),
     ...withoutHardwareOwned(override),
   })
+}
+
+/** Whether a node's "set default" box is ticked: it is the node the saved
+ *  default follows, or it holds every value that default hands a new node. */
+export function isNodeSavedDefault(
+  state: Pick<NodeDefaultsState, 'overrides' | 'ownerByType'>,
+  nodeType: string,
+  nodeId: string,
+  properties: Record<string, unknown>,
+): boolean {
+  const override = state.overrides[nodeType]
+  if (!override) return false
+  if (state.ownerByType[nodeType] === nodeId) return true
+  return Object.entries(withoutHardwareOwned(override))
+    .every(([key, value]) => JSON.stringify(properties[key]) === JSON.stringify(value))
 }
 
 export function hasCustomNodeDefault(nodeType: string, fqbn?: string): boolean {

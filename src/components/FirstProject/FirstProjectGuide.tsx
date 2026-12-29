@@ -10,7 +10,11 @@ import { useNetworkCredentialsStore } from '../../state/peripherals/networkCrede
 import { useUiStore, type WorkspaceMode } from '../../state/uiStore'
 import { summarizeCapacity } from '../../utils/capacityFormat'
 import { describePort } from '../../utils/portStatus'
-import { buildGraphDiagnostics, findDeployBlockingErrors } from '../../utils/validateGraph'
+import { findDeployBlockingErrors } from '../../utils/validateGraph'
+import { buildBoardDiagnostics, findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidation'
+import { boardFqbn, boardFqbnTargets } from '../../build/boardUploadTargets'
+import { boardNodesIn } from '../../build/boardPartition'
+import { useProjectStore } from '../../state/projectStore'
 import { firstProjectSteps, type FirstProjectAction, type FirstProjectStep } from '../../utils/firstProjectSteps'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
 import styles from './FirstProjectGuide.module.css'
@@ -118,13 +122,26 @@ function GuideStrip() {
   // alone holds less (an LED output with nothing wired to it is a Checks error
   // the gate leaves to `hasBuildOutput`), and the guide sent a project with
   // that error on to Check capacity.
+  // Several boards are judged one at a time, as Checks and the deploy gate do.
+  const activeBoardId = useUiStore((s) => s.activeBoardId)
+  const uploadTargets = useProjectStore((s) =>
+    s.projects.find((project) => project.id === s.currentProjectId)?.uploadTargets)
   const graphBlockerCount = useMemo(
-    () => buildGraphDiagnostics([...nodes], [...edges], {
-      selectedFqbn, target: 'matrix', capabilityNodes: [...nodes], displayDocuments, groups,
-    }).filter((issue) => issue.severity === 'error').length
-      || findDeployBlockingErrors([...nodes], [...edges], selectedFqbn, displayDocuments, groups).length,
+    () => {
+      const list = [...nodes]
+      const wires = [...edges]
+      const targets = boardFqbnTargets(list, uploadTargets, activeBoardId, selectedFqbn)
+      const errors = buildBoardDiagnostics(list, wires, {
+        targets, defaultFqbn: selectedFqbn, target: 'matrix', capabilityNodes: list, displayDocuments, groups,
+      }).filter((issue) => issue.severity === 'error').length
+      if (errors) return errors
+      const boards = boardNodesIn(list)
+      if (boards.length < 2) return findDeployBlockingErrors(list, wires, selectedFqbn, displayDocuments, groups).length
+      return boards.reduce((count, board) => count + findDeployBlockingErrorsForBoard(
+        list, wires, board.id, boardFqbn(list, targets, board.id, selectedFqbn), displayDocuments, groups).length, 0)
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
-    [nodes, edges, selectedFqbn, displayDocuments, groups, networkCredentials, catalogueVersion],
+    [nodes, edges, selectedFqbn, displayDocuments, groups, networkCredentials, catalogueVersion, uploadTargets, activeBoardId],
   )
   const capacityVerdict = summarizeCapacity(
     boardByFqbn(selectedFqbn), capacityStatus, capacityResult, capacitySubject, capacityTarget?.preparationError,

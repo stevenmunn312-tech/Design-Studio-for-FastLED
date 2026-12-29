@@ -8,7 +8,10 @@ import { portColor } from './nodeLibrary'
 import { controllableInputsFor } from './propertyInputs'
 import { outputForm } from './output/ledOutputForm'
 import { selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
-import { boardIdOf, boardNodesIn, primaryBoardId } from '../build/boardPartition'
+import { boardIdOf, boardNodesIn, boardPartition, primaryBoardId } from '../build/boardPartition'
+import { boardFqbn, boardFqbnTargets } from '../build/boardUploadTargets'
+import { useProjectStore } from './projectStore'
+import { useUiStore } from './uiStore'
 import { type DisplayDocument, type DisplayDocumentRegistry } from './displays/displayDocument'
 import { parseDisplayWidgetPortId } from './displays/displayRegistry'
 import { adoptedControlProperties, displayControlIsUnconfigured } from './player/wireFirstControls'
@@ -204,7 +207,7 @@ export const EXCLUSIVE_SIBLING_INPUT: Record<string, string> = {}
  * source end is, replace whatever held the input, and draw the noodle.
  */
 export function completeConnection(s: GraphState, connection: Connection): Partial<GraphState> {
-  const grown = materializeButtonBankConnection(s.nodes, connection)
+  const grown = materializeButtonBankConnection(s.nodes, connection, s.edges)
   const resolved = grown.connection
   const src = grown.nodes.find((n) => n.id === resolved.source)
   const color = edgeStrokeForPort(src, resolved.sourceHandle ?? undefined)
@@ -229,6 +232,7 @@ export function completeConnection(s: GraphState, connection: Connection): Parti
 export function materializeButtonBankConnection(
   nodes: StudioNode[],
   connection: Connection,
+  edges: StudioEdge[] = [],
 ): { nodes: StudioNode[]; connection: Connection } {
   if (!connection.source || connection.sourceHandle !== BUTTON_BANK_ADD_HANDLE) return { nodes, connection }
   const source = nodes.find((node) => node.id === connection.source)
@@ -241,13 +245,19 @@ export function materializeButtonBankConnection(
     .find((port) => port.id === connection.targetHandle)
   const label = targetPort?.label?.trim() || `Button ${entries.length + 1}`
   const id = nextButtonBankEntryId(entries, connection.targetHandle)
-  const root = nodes
-  const profile = selectedPhysicalBoardProfile(root)
-  const fqbn = useUploadStore.getState().selectedFqbn
+  // The bank's own board: its safe pins, its FQBN, and only the pins used on it.
+  const boardId = boardIdOf(source, primaryBoardId(nodes))
+  const own = boardPartition(nodes, edges, boardId).nodes
+  const profile = selectedPhysicalBoardProfile(own)
+  const selectedFqbn = useUploadStore.getState().selectedFqbn
+  const { currentProjectId, projects } = useProjectStore.getState()
+  const targets = boardFqbnTargets(nodes, projects.find((project) => project.id === currentProjectId)?.uploadTargets,
+    useUiStore.getState().activeBoardId, selectedFqbn)
+  const fqbn = boardFqbn(nodes, targets, boardId, selectedFqbn)
   const assigned = assignPartPins(
     profile,
     fqbn,
-    root,
+    own,
     [{ key: 'pin' }],
   )
   const nextEntries = [...entries, {

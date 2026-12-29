@@ -332,7 +332,8 @@ export function networkSketchCpp(nodes: readonly StudioNode[]): NetworkSketchEmi
         ip: ipAddressExpr(staticIp),
         gateway: ipAddressExpr(staticGateway),
         subnet: ipAddressExpr(staticSubnet),
-        dns: ipAddressExpr(parseIpv4(identity.staticDns)),
+        // An empty name server means the gateway, as the field says.
+        dns: ipAddressExpr(parseIpv4(identity.staticDns) ?? staticGateway),
       }
     : null
   const wired = wiredNetworkIn(nodes)

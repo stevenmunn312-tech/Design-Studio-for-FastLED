@@ -2873,6 +2873,8 @@ def core_install(payload: dict = Body(...)):
         return JSONResponse({"ok": False, "error": "no core given"}, status_code=400)
     url = (payload.get("url") or "").strip() or _CORE_URLS.get(core)
 
+    # One run for all the phases, so Cancel stops the install and not one step.
+    @_with_build_run
     def stream():
         shortfall = _core_install_space_shortfall(core)
         if shortfall:
@@ -2880,20 +2882,28 @@ def core_install(payload: dict = Body(...)):
             yield f"\n*** {core} not installed: not enough disk space ***\n"
             return
         if url:
-            yield from _run_phase(
+            rc = yield from _run_phase(
                 "register board URL",
                 _ARDUINO_BASE + ["config", "add", "board_manager.additional_urls", url],
             )
+            if rc == _BUILD_CANCELLED:
+                return
         rc = yield from _run_phase("update index", _ARDUINO_BASE + ["core", "update-index"])
+        if rc == _BUILD_CANCELLED:
+            return
         for wanted in filter(None, (_CORE_NEEDS.get(core), core)):
             rc = yield from _run_phase(f"install {wanted}", _ARDUINO_BASE + ["core", "install", _core_spec(wanted)])
             if rc != 0:
                 break
+        if rc == _BUILD_CANCELLED:
+            return
         # The `***` lines are what the browser reads to report a failed run.
         if rc != 0:
             yield f"\n*** core install failed (exit {rc}) ***\n"
             return
         library_rc = yield from _ensure_arduino_fastled_lib()
+        if library_rc == _BUILD_CANCELLED:
+            return
         if library_rc:
             yield f"\n*** FastLED library install failed (exit {library_rc}) ***\n"
         else:
@@ -2962,15 +2972,20 @@ def core_upgrade(payload: dict = Body(default={})):
     cores = [c.strip() for c in (payload.get("cores") or []) if isinstance(c, str) and c.strip()]
     urls = [u.strip() for u in (payload.get("urls") or []) if isinstance(u, str) and u.strip()]
 
+    @_with_build_run  # one Cancel stops every remaining phase
     def stream():
         for url in urls:
-            yield from _run_phase(
+            rc = yield from _run_phase(
                 "register board URL",
                 _ARDUINO_BASE + ["config", "add", "board_manager.additional_urls", url],
             )
+            if rc == _BUILD_CANCELLED:
+                return
         # One broken board URL fails the whole index update while the other
         # indexes refresh, so the upgrades still run; the run is not a success.
         index_rc = yield from _run_phase("update index", _ARDUINO_BASE + ["core", "update-index"])
+        if index_rc == _BUILD_CANCELLED:
+            return
         # A new name, not a rebinding of `cores`: assigning to the enclosing
         # function's variable inside the generator makes it local to the
         # generator, and the read above it raises UnboundLocalError.
@@ -2991,6 +3006,8 @@ def core_upgrade(payload: dict = Body(default={})):
                 rc = yield from _run_phase(f"install {_core_spec(core)}", _ARDUINO_BASE + ["core", "install", _core_spec(core)])
             else:
                 rc = yield from _run_phase(f"upgrade {core}", _ARDUINO_BASE + ["core", "upgrade", core])
+            if rc == _BUILD_CANCELLED:
+                return
             # One core failing leaves the others worth trying; the marker is
             # what the browser reads to report the run as failed.
             if rc != 0:

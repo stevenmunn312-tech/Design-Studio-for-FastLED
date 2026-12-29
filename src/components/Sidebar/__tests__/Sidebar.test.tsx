@@ -188,6 +188,35 @@ describe('Sidebar equipment rack', () => {
     expect(startAudio).not.toHaveBeenCalled()
   })
 
+  it('adds a recipe to the root graph when a pattern group is open', () => {
+    const studio = (id: string, nodeType: string, properties: Record<string, unknown> = {}) => ({
+      id, type: 'studioNode', position: { x: 0, y: 0 },
+      data: { label: nodeType, nodeType, category: 'output', properties, inputs: [], outputs: [] },
+    })
+    useGraphStore.setState({
+      nodes: [], edges: [], activeGraphId: 'g1',
+      graphs: { root: { id: 'root', name: 'Main' }, g1: { id: 'g1', name: 'P' } },
+      graphData: {
+        root: {
+          nodes: [studio('line', 'LineInput'), studio('audio', 'Audio', { sourceId: 'line' }), studio('out', 'MatrixOutput')] as never,
+          edges: [],
+        },
+      },
+    })
+    const { getByRole, getByText } = render(<Sidebar />)
+
+    fireEvent.click(getByRole('button', { name: /Quick recipes/i }))
+    fireEvent.click(getByText('Live spectrum'))
+
+    const state = useGraphStore.getState()
+    expect(state.activeGraphId).toBe('root')
+    expect(state.nodes.filter((node) => node.data.nodeType === 'MatrixOutput')).toHaveLength(1)
+    expect(state.nodes.filter((node) => node.data.nodeType === 'Audio')).toHaveLength(1)
+    expect(state.graphData.g1?.nodes ?? []).toHaveLength(0)
+    expect(state.edges.some((edge) => edge.source === 'audio')).toBe(true)
+    useGraphStore.setState({ graphs: { root: { id: 'root', name: 'Main' } }, graphData: {} })
+  })
+
   it('shows a completed rating in place of the bundled label', () => {
     const pattern = { ...savedPattern('pat-1', 'Aurora'), bundled: true }
     usePatternLibrary.setState({ patterns: [pattern] })

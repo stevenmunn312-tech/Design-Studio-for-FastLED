@@ -126,10 +126,11 @@ export function controllerSettings(nodes: readonly StudioNode[]): ControllerSett
   const profile = selectedPhysicalBoardProfile(nodes)
   const selectedPsramPolicy = psramPolicy(props)
   const selectedSerialRoute = serialRoute(props)
-  // One global cap serves every output. Mixed voltages take the lowest, which
+  // One global cap serves every LED load: each output, and a Stereo VU Meter's
+  // rails (the loads `ledLoads` counts). Mixed voltages take the lowest, which
   // dims earliest and so errs toward protecting the supply.
   const outputVolts = nodes
-    .filter((node) => node.data.nodeType === 'MatrixOutput')
+    .filter((node) => node.data.nodeType === 'MatrixOutput' || node.data.nodeType === 'StereoVuMeter')
     .map((node) => ledOutputSupplyVolts(node.data.properties as Record<string, unknown>))
   const automaticPsram = !!profile?.memory?.psramMb && !!profile.psramMode
   return {

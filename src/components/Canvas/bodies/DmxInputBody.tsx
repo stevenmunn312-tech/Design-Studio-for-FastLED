@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { useGraphStore, useNodeProperties } from '../../../state/graphStore'
 import { useDmxStore } from '../../../state/peripherals/dmxStore'
 import { dmxListenPort, dmxListenUniverse, dmxNetworkProtocol } from '../../../state/peripherals/dmxTransceiver'
@@ -21,33 +20,15 @@ export default function DmxInputBody({ nodeId }: { nodeId: string }) {
   const packetRate = useDmxStore((s) => s.packetRate)
   const error = useDmxStore((s) => s.error)
   const snapshot = useDmxStore((s) => s.snapshot)
-  const configure = useDmxStore((s) => s.configure)
-  const stop = useDmxStore((s) => s.stop)
   const trusted = useGraphStore((s) => s.trusted)
 
   const universe = dmxListenUniverse(props)
   // Art-Net or sACN; null is the wired DMX512 receiver, which the preview
-  // cannot hear. The helper parses both protocols on whichever port it binds,
-  // so the protocol decides the default port and the sACN multicast join.
+  // cannot hear. The listener itself belongs to NetworkInputListeners, which
+  // holds it until the workspace is trusted.
   const protocol = dmxNetworkProtocol(props)
   const listenPort = dmxListenPort(props)
   const network = protocol !== null
-
-  // Opening the listener is a real network side effect performed by the local
-  // helper — it binds a UDP socket on every interface, on a port this node's
-  // own `udpPort` property chooses. That property travels inside a shared
-  // graph, so merely opening someone else's project used to expose a
-  // LAN-reachable socket on a port they picked, before the user had decided
-  // anything. Hold it until the workspace is trusted, the same gate the
-  // formula/Code nodes use (fixed 2026-08-14).
-  useEffect(() => {
-    if (protocol === null) return
-    if (!trusted) return
-    void configure({ listenPort, universe, protocol })
-    return () => {
-      void stop()
-    }
-  }, [configure, listenPort, protocol, stop, trusted, universe])
 
   const label = !trusted ? 'LISTENER HELD — UNTRUSTED' : statusLabel(helperOnline, listening, live, error, protocol ?? 'Art-Net')
   const liveValues = snapshot.channels.slice(0, 4)

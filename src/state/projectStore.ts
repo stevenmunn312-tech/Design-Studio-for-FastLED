@@ -1151,7 +1151,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   addOpenedProject: (project) => {
     const existing = get().projects
     const known = existing.find((entry) => entry.id === project.id)
-    if (!known) return get().upsertProject(project)
+    // This copy descends from the version the file holds. Saying so lets a
+    // save reach that same file in the Projects folder, while a newer one there
+    // is still refused.
+    if (!known) return get().upsertProject({ ...project, diskBase: project.updatedAt })
     // The file is this project's own last save (its file in the Projects
     // folder, picked through Open Project File): the project is already here
     // as that file has it, so open it. A copy each time would fill the folder

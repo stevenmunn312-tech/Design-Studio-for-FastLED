@@ -50,6 +50,15 @@ describe('controllerSettings', () => {
     expect(volts()).toBe(5)
   })
 
+  it('counts a Stereo VU Meter\'s 5 V rails under the one cap', () => {
+    const settings = controllerSettings([
+      node('board', 'Board', { powerLimit: true }),
+      node('out', 'MatrixOutput', { chipset: 'WS2815' }),
+      node('vu', 'StereoVuMeter', {}),
+    ])
+    expect(settings.volts).toBe(5)
+  })
+
   it('automatically enables the PSRAM mode recorded by an exact physical profile', () => {
     const settings = controllerSettings([
       node('board', 'Board', {

@@ -141,12 +141,12 @@ export function generateStreamReceiverSketch(nodes: StudioNode[], outputNodeId?:
   // corrupted. Asked for before begin, where both ESP cores take it.
   if (displays.setup.length > 0) lines.push('#if defined(ESP32) || defined(ESP8266)', '  Serial.setRxBufferSize(4096);', '#endif')
   lines.push(`  Serial.begin(${layout.baud});`)
-  if (isHub75) lines.push(...hub75SetupCpp(hub75Hw!))
   // The browser publishes the same post-master-brightness frame it draws in
   // the preview. Applying the Board brightness here as well scales every
   // streamed channel twice and makes the physical colours diverge from that
   // preview, especially at lower master levels. Keep the transport receiver
   // neutral; color order/correction still belong to the physical controller.
+  if (isHub75) lines.push(...hub75SetupCpp({ ...hub75Hw!, brightness: 255 }))
   else lines.push(...fastledSetupCpp(hw, { brightness: 255 }))
   // The power cap is a supply limit, not a look: it stays on so a streamed
   // full-white frame cannot draw more than the Board allows, exactly as the

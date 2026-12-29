@@ -231,8 +231,11 @@ export default function MatrixOutputSetupWizard() {
             <label className={styles.fieldBlock}>
               <span className={styles.fieldLabel}>Port</span>
               <div className={styles.portRow}>
-                <select className={styles.select} value={selectedPort} onChange={(e) => setSelectedPort(e.target.value)} disabled={!activeEngineReady}>
+                <select className={styles.select} value={ports.some((port) => port.address === selectedPort) ? selectedPort : ''} onChange={(e) => setSelectedPort(e.target.value)} disabled={!activeEngineReady}>
                   {ports.length === 0 && <option value="">No boards detected</option>}
+                  {/* Without this the first port reads as chosen, and picking it changes nothing. */}
+                  {ports.length > 0 && !ports.some((port) => port.address === selectedPort)
+                    && <option value="" disabled>Choose a port…</option>}
                   {ports.map((port) => (
                     <option key={port.address} value={port.address}>
                       {port.label}{port.boards[0]?.name ? ` · ${port.boards[0].name}` : ''}

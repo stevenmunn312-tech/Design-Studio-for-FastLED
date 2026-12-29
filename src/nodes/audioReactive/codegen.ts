@@ -999,7 +999,8 @@ const EMITTERS: NodeEmitters = {
       ln(`      _ctDisc(_x1,_y1,_ctColor(0.0f)); _ctDisc(_x2,_y2,_ctColor(1.0f));`)
     }
     if (injectBorder) {
-      ln(`      int _ctPi=0,_ctPn=max(1,2*WIDTH+2*HEIGHT-4);`)
+      // The pixels the four loops visit: one row or column has no far side.
+      ln(`      int _ctPi=0,_ctPn=max(1,(WIDTH>1&&HEIGHT>1)?2*WIDTH+2*HEIGHT-4:WIDTH*HEIGHT);`)
       ln(`      for(int _x=0;_x<WIDTH;_x++)_ctBlend(_x,0,_ctColor(_ctPi++/(float)_ctPn),1.0f);`)
       ln(`      for(int _y=1;_y<HEIGHT;_y++)_ctBlend(WIDTH-1,_y,_ctColor(_ctPi++/(float)_ctPn),1.0f);`)
       ln(`      if(HEIGHT>1)for(int _x=WIDTH-2;_x>=0;_x--)_ctBlend(_x,HEIGHT-1,_ctColor(_ctPi++/(float)_ctPn),1.0f);`)

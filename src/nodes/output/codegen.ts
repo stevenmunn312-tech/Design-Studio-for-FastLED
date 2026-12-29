@@ -62,6 +62,7 @@ import {
   type CustomDisplayLvglEmit,
   customDisplayLvglLoopCpp,
   customDisplayLvglOutputExpression,
+  customDisplayLvglRestExpression,
   customDisplayLvglSetupCpp,
   customDisplayLvglTapExpression,
 } from '../../codegen/displays/customDisplayLvglCpp'
@@ -624,7 +625,12 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       for (const port of ports.outputs) {
         const parsed = parseDisplayWidgetPortId(port.id)
         if (!parsed) continue
+        // A wire-first control not yet on the screen reads at rest, declared
+        // only where a wire reads it.
         const expr = customDisplayLvglOutputExpression(custom, parsed.widgetId)
+          ?? (edges.some((e) => e.source === touchNode?.id && e.sourceHandle === port.id)
+            ? customDisplayLvglRestExpression(custom, parsed.widgetId)
+            : null)
         if (expr === null) continue
         // A Colour Picker's colour is a CRGB, as every colour wire is here; a
         // Text Entry's text is the runtime's own bounded buffer.

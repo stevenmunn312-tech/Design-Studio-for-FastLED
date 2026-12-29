@@ -4,6 +4,8 @@ import { ensureBuildProfile } from '../../../build/buildProfile'
 import { buildHardwareManifest } from '../../../build/hardwareManifest'
 import { calculateElectricalPlan } from '../../../build/power/electricalPlan'
 import type { StudioNode } from '../../../state/graphStore'
+import { singleButtonRow } from '../../../state/player/buttonBank'
+import { splitButtonRows } from '../buttonRows'
 import { itemLayouts, levelShifterChipBottom, levelShifterChipY,levelShifterForItems, physicalAssemblyDiagramHeight } from '../physicalDiagramLayout'
 import { OUTPUTS_PER_SIGNAL_PAGE, signalPrintPages } from '../signalPrintPages'
 
@@ -38,6 +40,20 @@ describe('signalPrintPages', () => {
     const { board, items, plan } = sheet(OUTPUTS_PER_SIGNAL_PAGE)
     const pages = signalPrintPages(board, items, plan, WIRING)
     expect(pages).toEqual([{ crop: { y: 0, height: physicalAssemblyDiagramHeight(items, plan, WIRING) }, outputs: { first: 1, last: OUTPUTS_PER_SIGNAL_PAGE } }])
+  })
+
+  it('reaches the bottom of a sheet made taller by a Button of several rows', () => {
+    const rows = [18, 21, 38, 39, 40, 41, 42, 47].map((pin, index) => ({ ...singleButtonRow(pin)[0], id: `b${index}`, label: `Button ${index + 1}` }))
+    const buttons = { ...output(0), id: 'btn', data: { ...output(0).data, nodeType: 'ButtonBank', category: 'input', properties: { buttons: rows } } } as StudioNode
+    const board = boardProfileById('espressif-esp32-s3-devkitc-1')!
+    const manifest = buildHardwareManifest([...Array.from({ length: 5 }, (_, index) => output(index)), buttons], [], 'esp32:esp32:esp32s3')
+    const plan = calculateElectricalPlan(manifest, ensureBuildProfile({ version: 1, controllerPower: { preferredPath: 'usb' }, outputs: {} }), board)
+    const drawn = splitButtonRows(manifest.primaryItems, []).items
+    const sheetHeight = physicalAssemblyDiagramHeight(drawn, plan, WIRING)
+    expect(sheetHeight).toBeGreaterThan(physicalAssemblyDiagramHeight(manifest.primaryItems, plan, WIRING))
+
+    const last = signalPrintPages(board, manifest.primaryItems, plan, WIRING).at(-1)!
+    expect(last.crop.y + last.crop.height).toBeCloseTo(sheetHeight)
   })
 
   it('splits sixteen outputs over several pages without cutting a card or a chip', () => {

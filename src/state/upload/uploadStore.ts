@@ -789,6 +789,26 @@ function applyPortScan(ports: SerialPort[]) {
   if (free) setSelectedPort(free.address)
 }
 
+/**
+ * The serial monitor reads the port it was opened on, while everything that
+ * shows its stream names the selected one. When the selection moves, stop it
+ * and drop the old board's telemetry rather than show it as the new board's.
+ */
+function stopSerialForPortChange(
+  port: string,
+  set: (partial: Partial<UploadState>) => void,
+  get: () => UploadState,
+) {
+  const { serialConnected, selectedPort, serialLog, stopSerial } = get()
+  if (!serialConnected || port === selectedPort) return
+  stopSerial()
+  useDeviceTelemetryStore.getState().reset()
+  set({
+    serialError: '',
+    serialLog: `${serialLog}[monitor stopped: the port changed from ${selectedPort}]\n`,
+  })
+}
+
 /** How long Cancel waits for the helper to end the run's stream itself. */
 export const CANCEL_GRACE_MS = 10_000
 
@@ -972,10 +992,12 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     const next = projectSelection(persistedPrefs)
     const current = get()
     if (current.selectedFqbn === next.selectedFqbn && current.selectedPort === next.selectedPort) return
+    stopSerialForPortChange(next.selectedPort, set, get)
     set({ selectedFqbn: next.selectedFqbn, selectedPort: next.selectedPort })
   },
   setSelectedPort: (port) => {
     const selectedFqbn = get().selectedFqbn
+    stopSerialForPortChange(port, set, get)
     set({ selectedPort: port })
     persistFallback({ ...get(), selectedFqbn, selectedPort: port })
     saveProjectSelection(selectedFqbn, port)

@@ -15,7 +15,7 @@ import {
   DISPLAY_TEXT_ELLIPSIS,
   DISPLAY_TEXT_NO_READING,
   DISPLAY_TEXT_OVERFLOW,
-  cppStringLiteral,
+  cppPanelStringLiteral,
   type NumberTextFormat,
   type DateTimeTextMode,
 } from '../../state/displays/displayText'
@@ -184,12 +184,12 @@ export const DATE_TIME_CPP_MODE_INDEX: Record<DateTimeTextMode, number> = {
  * A `TextValue`'s line, baked at generation time.
  *
  * The text is known here, so nothing is formatted at runtime — the sketch
- * carries the finished literal. `cppStringLiteral` validates it against
- * printable ASCII first, which is the requirement for any user text reaching
- * generated C++.
+ * carries the finished literal. A wired string is read by a custom screen, the
+ * LED output's Text or the network, never a fixed layout's ASCII font, so
+ * `cppPanelStringLiteral` escapes it and keeps the degree sign and bullet.
  */
 export function textValueCpp(varName: string, text: string): string {
-  return `  static const char ${varName}[] = ${cppStringLiteral(text)};`
+  return `  static const char ${varName}[] = ${cppPanelStringLiteral(text)};`
 }
 
 /** A `FormatNumber`'s buffer and the call that fills it. */
@@ -198,7 +198,7 @@ export function formatNumberCpp(varName: string, valueExpr: string, format: Numb
     `  char ${varName}[DS_TEXT_BYTES];`,
     `  _dsFormatNumber(${varName}, (double)(${valueExpr}), ${format.decimals}, ${format.padWidth}, ` +
       `${format.showSign ? 'true' : 'false'}, ${format.maxIntegerDigits}, ` +
-      `${cppStringLiteral(format.prefix)}, ${cppStringLiteral(format.suffix)});`,
+      `${cppPanelStringLiteral(format.prefix)}, ${cppPanelStringLiteral(format.suffix)});`,
   ]
 }
 

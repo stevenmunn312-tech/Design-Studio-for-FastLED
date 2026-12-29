@@ -134,8 +134,8 @@ is shown.
   frames, every node's outputs and transport presses with the main thread.
 - **Trust.** `trusted` travels with each request and the evaluator applies it
   through groups and patterns.
-- **One clock.** The main thread keeps the clock, pause and the Master Speed
-  origin shift. The worker never reads its own clock for animation
+- **One clock.** The main thread keeps the clock, pause and Master Speed, and
+  asks for a tick advanced at that speed. The worker never reads its own clock for animation
   (`performance.now()` has a different origin).
 - **No store import in the evaluator.** An evaluator module never imports
   `graphStore.ts` at runtime; `evaluatorStores.test.ts` fails if the store or

@@ -412,3 +412,45 @@ describe('HardwarePartBody', () => {
     expect(view.getByLabelText('Rated amps')).toBeTruthy()
   })
 })
+
+describe('Button names', () => {
+  it('keeps a typed space, and can be emptied before retyping', () => {
+    useGraphStore.setState({
+      nodes: [{
+        id: 'bank', type: 'studioNode', position: { x: 0, y: 0 },
+        data: { label: 'Buttons', nodeType: 'ButtonBank', category: 'input', properties: { buttons: [{ id: '1', label: 'Next', pin: 4, pullup: true }] }, inputs: [], outputs: [] },
+      }] as never[],
+      edges: [] as never[], graphData: {}, activeGraphId: 'root',
+    } as never)
+    const { container } = render(<HardwarePartBody nodeId="bank" nodeType="ButtonBank" />)
+    const field = () => container.querySelector('input[aria-label$=" name"]') as HTMLInputElement
+    for (const ch of ' show') fireEvent.change(field(), { target: { value: field().value + ch } })
+    expect(field().value).toBe('Next show')
+    fireEvent.change(field(), { target: { value: '' } })
+    expect(field().value).toBe('')
+    fireEvent.blur(field())
+    expect(field().value).toBe('Button 1')
+  })
+})
+
+describe('Converter source across boards', () => {
+  const bench = (id: string, nodeType: string, properties: Record<string, unknown> = {}) => ({
+    id, type: 'studioNode', position: { x: 0, y: 0 },
+    data: { label: id, nodeType, category: 'output', properties, inputs: [], outputs: [] },
+  })
+
+  it('keeps Source V on a board that does not hold the battery pack', () => {
+    useGraphStore.setState({
+      nodes: [
+        bench('board-root', 'Board'), bench('board-2', 'Board'), bench('bat', 'BatteryPack'),
+        bench('far', 'PowerConverter', { boardId: 'board-2' }), bench('near', 'PowerConverter'),
+      ],
+      edges: [], graphData: {}, graphs: { root: { id: 'root', name: 'Main', nodeCount: 0 } }, activeGraphId: 'root',
+    } as never)
+    const far = render(<HardwarePartBody nodeId="far" nodeType="PowerConverter" />)
+    expect(far.queryByText('Source V')).not.toBeNull()
+    far.unmount()
+    const near = render(<HardwarePartBody nodeId="near" nodeType="PowerConverter" />)
+    expect(near.queryByText('Source V')).toBeNull()
+  })
+})

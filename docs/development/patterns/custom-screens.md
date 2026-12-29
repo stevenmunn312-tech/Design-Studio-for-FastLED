@@ -300,8 +300,10 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   placement (`applyDisplayTemplate`). `connectTemplateControls` exposes target
   sockets through `exposableInputsFor`/`normalizeExposedInputs`, offsets each
   `Not` adapter so two stay clickable, and folds everything into one undo.
-  `displayDocumentTouchOutputPorts` marks role-stamped ports
-  `carriedByControls`; `inertControlIssues` treats them as live once Touch's
+  `displayDocumentTouchOutputPorts` marks `carriedByControls` only on the one
+  widget per role the bundle takes (placed, and a type that can do the job); a
+  second one keeps a visible port. An input takes one planned wire.
+  `inertControlIssues` treats role-stamped controls as live once Touch's
   `controls` output is wired, and otherwise reports them once per panel
   (`template-controls-waiting-<panelId>`).
 - **Level gate.** The Touch node's bundle loop (`src/nodes/input/evaluate.ts`)

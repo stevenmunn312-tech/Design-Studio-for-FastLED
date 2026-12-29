@@ -75,6 +75,9 @@ const BASELINE_FOLLOW = 16
  * drift (temperature, humidity) only while the pad is untouched and within
  * half the threshold, so a held touch is not learned as the new rest. A pad
  * held during start-up reads as untouched until it is released and reset.
+ *
+ * The baseline is kept times BASELINE_FOLLOW so the fraction is not lost: a
+ * low resting level drifts by counts smaller than the divisor.
  */
 export function nativeTouchCpp(id: string, pin: number, thresholdPercent: number, touchedVar: string): NativeTouchCpp {
   const base = `_tchBase_${id}`
@@ -84,14 +87,15 @@ export function nativeTouchCpp(id: string, pin: number, thresholdPercent: number
   return {
     helpers: [NATIVE_TOUCH_MOVE_CPP, `static int32_t ${base} = 0;`],
     setup: [
-      `  for (uint8_t i = 0; i < ${BASELINE_SAMPLES}; i++) { ${base} += (int32_t)touchRead(${pin}); delay(2); } ${base} /= ${BASELINE_SAMPLES};`,
+      `  for (uint8_t i = 0; i < ${BASELINE_SAMPLES}; i++) { ${base} += (int32_t)touchRead(${pin}); delay(2); } ${base} *= ${BASELINE_FOLLOW / BASELINE_SAMPLES};`,
     ],
     loop: [
       `  int32_t _tchRaw_${id} = (int32_t)touchRead(${pin});`,
-      `  int32_t _tchMove_${id} = DS_TOUCH_MOVE(${base}, _tchRaw_${id});`,
-      `  int32_t _tchStep_${id} = (${base} * ${percent}) / 100;`,
+      `  int32_t _tchRest_${id} = ${base} / ${BASELINE_FOLLOW};`,
+      `  int32_t _tchMove_${id} = DS_TOUCH_MOVE(_tchRest_${id}, _tchRaw_${id});`,
+      `  int32_t _tchStep_${id} = (_tchRest_${id} * ${percent}) / 100;`,
       `  bool ${touchedVar} = _tchMove_${id} > _tchStep_${id};`,
-      `  if (_tchMove_${id} < _tchStep_${id} / 2) ${base} += (_tchRaw_${id} - ${base}) / ${BASELINE_FOLLOW};`,
+      `  if (_tchMove_${id} < _tchStep_${id} / 2) ${base} += _tchRaw_${id} - _tchRest_${id};`,
     ],
   }
 }

@@ -22,7 +22,10 @@ import { displayHasTouch } from '../build/parts/partCatalogue'
 import { DISPLAY_SOURCE_NODE_TYPES } from './displays/displaySignal'
 import { shownDesignId, asTransportDisplayLayout, transportLayoutForKind } from './displays/transportDisplay'
 import { asTftRotation } from './displays/tftSurface'
-import { transportTouchActions, TRANSPORT_TOUCH_ACTION_TYPES, TRANSPORT_TOUCH_ACTION_LABELS } from './displays/transportTouch'
+import {
+  transportTouchActions, TRANSPORT_TOUCH_ACTION_TYPES, TRANSPORT_TOUCH_ACTION_LABELS, type TransportTouchAction,
+} from './displays/transportTouch'
+import { hasUnknownPart } from '../build/parts/partResolution'
 import { type GraphContent, type GraphState, type StudioEdge, type StudioNode } from './graphStoreTypes'
 import { rootGraphEdges, rootGraphNodes, withRootContent } from './rootGraphScope'
 
@@ -152,7 +155,24 @@ export function syncDisplayNodesInContent(
       const fixedControlPorts: NodePort[] = []
       // A design set aside keeps its widget ports (and their wires) for when
       // it returns, while the fixed layout it gave way to reads the glass.
-      if (panel && !shownDesignId(panel.data.properties)) {
+      if (panel && !shownDesignId(panel.data.properties)
+        && hasUnknownPart('TransportDisplay', panel.data.properties)) {
+        // A panel part this version does not have is held exactly as saved
+        // (build/parts/partResolution.ts): what it can touch cannot be worked
+        // out, so every control saved or wired keeps its output.
+        const used = new Set([
+          ...((node.data.outputs as NodePort[] | undefined) ?? []).map((port) => port.id),
+          ...content.edges.filter((e) => e.source === node.id).map((e) => e.sourceHandle ?? ''),
+        ])
+        for (const action of Object.keys(TRANSPORT_TOUCH_ACTION_TYPES) as TransportTouchAction[]) {
+          if (!used.has(action)) continue
+          fixedControlPorts.push({
+            id: action,
+            label: TRANSPORT_TOUCH_ACTION_LABELS[action],
+            dataType: TRANSPORT_TOUCH_ACTION_TYPES[action],
+          })
+        }
+      } else if (panel && !shownDesignId(panel.data.properties)) {
         const panelProps = panel.data.properties as Record<string, unknown>
         const touchCapable = displayHasTouch(String(panelProps.partId ?? ''))
         if (touchCapable) {

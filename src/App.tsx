@@ -16,6 +16,7 @@ import LEDPreview from './components/Preview/LEDPreview'
 import StatusBar from './components/StatusBar/StatusBar'
 import { useUploadStore, watchHelper } from './state/upload/uploadStore'
 import { micSupportedForBoardProfile } from './build/pins/micPinDefaults'
+import { isEsp32S3Fqbn } from './state/audio/audioOutput'
 import { selectedBoardResolution, selectedPhysicalBoardProfile } from './build/boards/boardProfiles'
 import { usePatternLibrary } from './state/patterns/patternLibrary'
 import { useMusicStore } from './state/player/musicStore'
@@ -55,6 +56,7 @@ const PerformanceDeck = lazy(() => import('./components/PerformanceDeck/Performa
 const BoardPopup = lazy(() => import('./components/Upload/BoardPopup'))
 const BoardPinoutPopup = lazy(() => import('./components/Upload/BoardPinoutPopup'))
 import FirstProjectGuide from './components/FirstProject/FirstProjectGuide'
+import NetworkInputListeners from './components/Canvas/NetworkInputListeners'
 const MatrixOutputSetupWizard = lazy(() => import('./components/Upload/MatrixOutputSetupWizard'))
 const CapacityWatcher = lazy(() => import('./components/Upload/CapacityWatcher'))
 const MatrixOutputDeployPopup = lazy(() => import('./components/Upload/MatrixOutputDeployPopup'))
@@ -167,7 +169,7 @@ export default function App() {
   const cliPopupOpen = useUploadStore((s) => s.cliPopupOpen)
   const selectedFqbn = useUploadStore((s) => s.selectedFqbn)
   const audioInputSupported = audioInputNode?.data.nodeType === 'LineInput'
-    ? selectedBoardProfile?.compatibleFqbns.some((fqbn) => fqbn.startsWith('esp32:esp32:esp32s3')) === true
+    ? selectedBoardProfile?.compatibleFqbns.some(isEsp32S3Fqbn) === true
     : micSupportedForBoardProfile(selectedBoardProfile, audioInputProps?.partId)
   const hadAudioInputNode = useRef(false)
   const wakeLockRef = useRef<WakeLockSentinel | null>(null)
@@ -1006,6 +1008,8 @@ export default function App() {
       </main>
       <div className={styles.statusShell}><StatusBar /></div>
       <PerformanceDeckMidiBridge />
+      {/* Headless, so the DDP and Art-Net feeds outlive the canvas. */}
+      <NetworkInputListeners />
       <LiveTouchScreen />
       {/* Black from the first frame while the showcase is up or a first visit
           is still being decided. Outside the dialogs' Suspense boundary: that

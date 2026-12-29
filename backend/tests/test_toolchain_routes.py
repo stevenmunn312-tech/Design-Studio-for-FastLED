@@ -1,4 +1,6 @@
 """The arduino-cli management routes: locating a binary and upgrading cores."""
+import pytest
+
 import toolchain
 
 
@@ -197,3 +199,59 @@ def test_a_core_update_after_a_failed_index_update_is_not_called_complete(client
     r = client.post("/api/core/upgrade", json={})
     assert "Update complete" not in r.text
     assert "*** index not updated (exit 1) ***" in r.text
+
+
+def _cancel_during(monkeypatch, word):
+    """Real `_run_phase` over fake processes; Cancel lands while the command
+    containing `word` is running. Returns the commands started."""
+    started: list[list[str]] = []
+
+    class Process:
+        pid = 0
+        returncode = 0
+
+        def __init__(self, args, **kwargs):
+            started.append(list(args))
+            self.stdout = self
+            self.chunks = [b"working\n"]
+            if word in args:
+                assert toolchain._cancel_active_build()
+
+        def read(self, _size):
+            return self.chunks.pop() if self.chunks else b""
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+    monkeypatch.setattr(toolchain, "_ARDUINO_CLI", "/fake/arduino-cli")
+    monkeypatch.setattr(toolchain, "_ARDUINO_BASE", ["arduino-cli"])
+    monkeypatch.setattr(toolchain.subprocess, "Popen", Process)
+    monkeypatch.setattr(toolchain, "_stop_build_process", lambda proc: None)
+    return started
+
+
+@pytest.mark.parametrize("word", ["config", "update-index"])
+def test_cancel_stops_the_whole_core_install(client, monkeypatch, word):
+    monkeypatch.setattr(toolchain, "_core_install_space_shortfall", lambda core: "")
+    started = _cancel_during(monkeypatch, word)
+
+    r = client.post("/api/core/install", json={"core": "esp32:esp32"})
+    assert "*** CANCELLED ***" in r.text
+    assert "ready." not in r.text and "failed" not in r.text
+    assert not any("install" in args for args in started)
+
+
+@pytest.mark.parametrize("word", ["update-index", "arduino:avr"])
+def test_cancel_stops_the_remaining_core_updates(client, monkeypatch, word):
+    monkeypatch.setattr(toolchain, "_core_install_space_shortfall", lambda core: "")
+    monkeypatch.setattr(toolchain, "_installed_cores",
+                        lambda: [("arduino:avr", "1.8.6", "1.8.7"), ("SparkFun:avr", "1.0.0", "1.1.0")])
+    started = _cancel_during(monkeypatch, word)
+
+    r = client.post("/api/core/upgrade", json={})
+    assert "*** CANCELLED ***" in r.text
+    assert "Update complete" not in r.text and "not updated" not in r.text
+    assert not any("SparkFun:avr" in args for args in started)

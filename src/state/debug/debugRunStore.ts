@@ -15,6 +15,7 @@ import { boardIdOf, boardNodesIn, primaryBoardId } from '../../build/boardPartit
 import { debugProfileFor, debugTargetOf } from './debugProfiles'
 import { debugContextFor, type DeferredSketch } from './debugProfile'
 import { parseDebugLine, type DebugFields } from './debugProtocol'
+import { useDebugSessionStore } from './debugSessionStore'
 
 /** The baud every probe sketch prints at. */
 export const PROBE_BAUD = 115200
@@ -26,6 +27,8 @@ export interface DebugRun {
   fields: DebugFields | null
   lines: number
   error: string | null
+  /** The part's properties the probe sketch was built from. */
+  testedProps?: Record<string, unknown>
 }
 
 interface DebugRunState {
@@ -36,6 +39,8 @@ interface DebugRunState {
   ingestLine: (line: string) => void
   /** Stop listening and give the port back. The probe stays on the board. */
   stop: () => void
+  /** The node now tests another part: stop, and drop what the board said. */
+  retire: (debugNodeId: string) => void
   /** Upload the project's last sketch again, replacing the probe. */
   restoreProject: () => Promise<void>
   dismiss: () => void
@@ -92,7 +97,10 @@ export const useDebugRunStore = create<DebugRunState>((set, get) => ({
       set({ run: { debugNodeId, probeKind: probe?.kind ?? '', phase: 'failed', fields: null, lines: 0, error: blocker ?? 'Nothing to run.' } })
       return
     }
-    set({ run: { debugNodeId, probeKind: probe.kind, phase: 'uploading', fields: null, lines: 0, error: null } })
+    // What was seen last time was seen under another sketch.
+    useDebugSessionStore.getState().clearProbeAnswers(debugNodeId)
+    const testedProps = target ? debugContextFor(target, root).props : undefined
+    set({ run: { debugNodeId, probeKind: probe.kind, phase: 'uploading', fields: null, lines: 0, error: null, testedProps } })
     const source = await debugSketchSource(sketch)
     if (get().run?.debugNodeId !== debugNodeId || get().run?.phase !== 'uploading') return
     if (!source) {
@@ -146,6 +154,13 @@ export const useDebugRunStore = create<DebugRunState>((set, get) => ({
     if (!run) return
     useUploadStore.getState().stopSerial()
     set({ run: { ...run, phase: 'stopped' } })
+  },
+
+  retire: (debugNodeId) => {
+    if (get().run?.debugNodeId !== debugNodeId) return
+    if (get().run!.phase === 'running') useUploadStore.getState().stopSerial()
+    // Kept as a stopped run, so "Re-upload project" is still offered.
+    set({ run: { ...get().run!, phase: 'stopped', fields: null, error: null } })
   },
 
   restoreProject: async () => {

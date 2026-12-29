@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { boardPartitionOf, rootGraphNodes, useGraphStore, useNodeProperties } from '../../../state/graphStore'
 import { boardIdOf, boardNodesIn, primaryBoardId } from '../../../build/boardPartition'
 import { useShallow } from 'zustand/react/shallow'
@@ -195,6 +196,22 @@ function sliderStep(nodeType: string, key: string): number {
   return meta?.control === 'slider' ? meta.step : 1
 }
 
+/** A button's name. The stored list trims it and names an empty one, so the
+ *  field shows what was typed until it loses focus: otherwise a space between
+ *  words, or an emptied field, is rewritten under the cursor. */
+function ButtonNameField({ label, onChange }: { label: string; onChange: (label: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <input
+      className={`nodrag ${styles.picker}`}
+      value={draft ?? label}
+      aria-label={`${label} name`}
+      onChange={(event) => { setDraft(event.target.value); onChange(event.target.value) }}
+      onBlur={() => setDraft(null)}
+    />
+  )
+}
+
 export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Props) {
   const updateNodeProperty = useGraphStore((s) => s.updateNodeProperty)
   const updateNodeProperties = useGraphStore((s) => s.updateNodeProperties)
@@ -202,10 +219,14 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
   const savedProps = useNodeProperties(nodeId, 'root')
   usePartCatalogueVersion()
   // A converter's source voltage is decided upstream when a Battery Pack or a
-  // single PD trigger is on the bench; it is shown, not typed, then.
+  // single PD trigger is on its board's bench; it is shown, not typed, then.
   const converterSource = useGraphStore((s) => {
     if (nodeType !== 'PowerConverter') return ''
-    const source = converterSourceFor(rootGraphNodes(s))
+    const root = rootGraphNodes(s)
+    const self = root.find((n) => n.id === nodeId)
+    const boards = new Set(boardNodesIn(root).map((board) => board.id))
+    const boardId = self ? boardIdOf(self, primaryBoardId(root), boards) : primaryBoardId(root)
+    const source = converterSourceFor(boardPartitionOf(s, boardId).nodes)
     return source.kind === 'battery' ? 'battery pack'
       : source.kind === 'pd-trigger' ? `${source.voltage} V from the USB-C PD trigger` : ''
   })
@@ -273,11 +294,9 @@ export default function HardwarePartBody({ nodeId, nodeType = 'Amplifier' }: Pro
           {buttonEntries.map((entry, index) => (
             <div className={styles.bankEntry} key={entry.id}>
               <div className={styles.bankEntryHeader}>
-                <input
-                  className={`nodrag ${styles.picker}`}
-                  value={entry.label}
-                  aria-label={`${entry.label} name`}
-                  onChange={(event) => updateButton(entry.id, { label: event.target.value })}
+                <ButtonNameField
+                  label={entry.label}
+                  onChange={(label) => updateButton(entry.id, { label })}
                 />
                 <button
                   type="button"

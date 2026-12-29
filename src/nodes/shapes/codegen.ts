@@ -30,6 +30,7 @@ import { pathTable } from './customPath'
 import { gradientMixMode } from '../../state/palettes/hueMix'
 import type { NodeEmitters } from '../../codegen/emitContext'
 import { safeId, floatLit } from '../../codegen/cppLiterals'
+import { RING_ROUND } from '../../state/output/ledOutputForm'
 import { hexCrgbCpp } from '../../codegen/colorControlCpp'
 import {
   FOURIER_SCALE_MIN, FOURIER_SPEED_MAX, FOURIER_THICKNESS_MAX, FOURIER_THICKNESS_MIN,
@@ -171,7 +172,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     if (ring) {
       ln(`    static uint16_t ${A}ix[${leds}]; static bool ${A}init=false;`)
       ln(`    if(!${A}init){ float _cx=(WIDTH-1)/2.0f,_cy=(HEIGHT-1)/2.0f,_rad=min(_cx,_cy);`)
-      ln(`      for(int _k=0;_k<${leds};_k++){ float _th=_k*6.2831853f/${leds}; int _x=constrain((int)floorf(_cx+_rad*sinf(_th)+0.5f),0,WIDTH-1), _y=constrain((int)floorf(_cy-_rad*cosf(_th)+0.5f),0,HEIGHT-1); ${A}ix[_k]=_y*WIDTH+_x; }`)
+      ln(`      for(int _k=0;_k<${leds};_k++){ float _th=_k*6.2831853f/${leds}; int _x=constrain((int)floorf(_cx+_rad*sinf(_th)+${floatLit(RING_ROUND)}),0,WIDTH-1), _y=constrain((int)floorf(_cy-_rad*cosf(_th)+${floatLit(RING_ROUND)}),0,HEIGHT-1); ${A}ix[_k]=_y*WIDTH+_x; }`)
       ln(`      ${A}init=true; }`)
       ln(`    float _stp=360.0f/${leds},_sw=${floatLit(arcSweep)};`)
       ln(`    for(int _k=0;_k<${leds};_k++){ float _off=fmodf(fmodf(_k*_stp-${floatLit(arcStart)},360.0f)+360.0f,360.0f); if(_off>=_sw) continue;`)

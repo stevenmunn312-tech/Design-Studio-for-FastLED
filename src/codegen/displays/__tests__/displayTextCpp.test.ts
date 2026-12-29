@@ -130,6 +130,12 @@ describe('formatNumberCpp', () => {
     expect(lines[1]).toContain('_dsFormatNumber(n_f_text, (double)(n_a_result), 2, 3, true, 6, "T", "C")')
   })
 
+  it('keeps the degree sign and bullet the custom screen font has', () => {
+    const lines = formatNumberCpp('n_f_text', '0', { ...DEFAULT_NUMBER_FORMAT, prefix: '•', suffix: '°C' })
+    expect(lines[1]).toContain('"\\342\\200\\242", "\\302\\260C"')
+    expect(textValueCpp('n_t_text', '21°C')).toContain('"21\\302\\260C"')
+  })
+
   it('escapes prefix and suffix like any other user text', () => {
     const lines = formatNumberCpp('n_f_text', '0', { ...DEFAULT_NUMBER_FORMAT, prefix: '"', suffix: '\\' })
     expect(lines[1]).toContain(cppStringLiteral('"'))

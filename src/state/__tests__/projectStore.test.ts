@@ -166,6 +166,9 @@ describe('projectStore', () => {
     })
     expect(opened.id).toBe('proj-from-elsewhere')
     expect(opened.name).toBe('Beta')
+    // Its saves name the version the file holds, so the helper does not refuse
+    // one to that same file as coming from nowhere.
+    expect(opened.diskBase).toBe(2)
   })
 
   it('deleting the last project leaves the workspace empty instead of minting a replacement', async () => {

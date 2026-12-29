@@ -10,7 +10,7 @@ import { customDisplayId } from './customDisplayId'
 import { shownDesignId } from '../../state/displays/transportDisplay'
 import { displayControlInitialValues } from '../../state/player/wireFirstControls'
 import { customDisplayPanelFromProps } from './customDisplayPanelCpp'
-import { customDisplayLvglOutputExpression, type CustomDisplayLvglEmit, type CustomDisplayLvglBinding } from './customDisplayLvglCpp'
+import { customDisplayLvglOutputExpression, customDisplayLvglRestExpression, type CustomDisplayLvglEmit, type CustomDisplayLvglBinding } from './customDisplayLvglCpp'
 import { resolveBoundWidgets, type DisplaySourceExpressions } from './displaySourceExpressions'
 
 /** One widget output snapshot, before it is known whether it needs a gate. */
@@ -139,8 +139,12 @@ export function customDisplayControlPlan(
       const reference = touchNode
         ? { nodeId: touchNode.id, port: port.id, type: port.dataType }
         : null
+      // A wire-first control not yet on the screen reads at rest, and only
+      // where something reads it: an unread constant is a dead local.
+      const rest = customDisplayLvglRestExpression(emit, port.widgetId)
+      if (rest !== null && !edges.some((edge) => edge.source === touchNode?.id && edge.sourceHandle === port.id)) continue
       if (reference) sources.push(reference)
-      const expression = customDisplayLvglOutputExpression(emit, port.widgetId)
+      const expression = rest ?? customDisplayLvglOutputExpression(emit, port.widgetId)
       if (!expression) errors.push(`${label}.${port.label}: this widget has no firmware output.`)
       if (reference) samples.push({ type: port.dataType, variable: controlReferenceCpp(reference), expression: expression ?? '' })
     }

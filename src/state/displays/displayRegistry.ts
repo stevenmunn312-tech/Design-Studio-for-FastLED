@@ -1167,12 +1167,20 @@ export function displayDocumentTouchOutputPorts(
   document: Pick<DisplayDocument, 'widgets'>,
 ): NodePort[] {
   const outputs: NodePort[] = []
+  // The bundle takes one widget per role (`designBundleControls`), in this
+  // order. A second one, or a widget type that cannot do the job, is not on the
+  // wire, so its own port stays visible to be wired by hand.
+  const claimed = new Set<TemplateControlRole>()
   for (const widget of document.widgets) {
     const role = displayWidgetIsControl(widget.type) ? normalizeDisplayControlRole(widget.properties?.controlRole) : null
-    const carried = role !== null
     // On the screen as well: a control in the Connected group has no place a
     // finger can reach, so the bundle never reads it.
-    const placed = carried && widget.bounds !== undefined
+    const placed = role !== null && widget.bounds !== undefined
+    const fits = role === 'transportVolume' || role === 'outputBrightness'
+      ? displayWidgetIsRangedControl(widget.type)
+      : widget.type === 'Button' || widget.type === 'Toggle'
+    const carried = placed && fits && !claimed.has(role!)
+    if (carried) claimed.add(role!)
     for (const port of displayWidgetTouchOutputPorts(widget)) {
       outputs.push({
         id: port.id, label: port.label, dataType: port.dataType,
@@ -1244,11 +1252,14 @@ export function displayStepKeyWidth(width: number, height: number): number {
   return Math.max(1, Math.min(Math.round(height), Math.floor(width / 3)))
 }
 
-/** Decimal places a Step Control shows: the step's own, at most four. */
+/**
+ * Decimal places a Step Control shows, at most four. The values are the
+ * minimum plus whole steps, so the minimum's places count as well as the step's.
+ */
 export function displayStepDecimals(widget: Pick<DisplayWidget, 'type' | 'properties'>): number {
-  const { step } = displayControlRange(widget)
-  const fraction = String(step).split('.')[1] ?? ''
-  return Math.min(4, fraction.length)
+  const { min, step } = displayControlRange(widget)
+  const places = (value: number) => (String(value).split('.')[1] ?? '').length
+  return Math.min(4, Math.max(places(min), places(step)))
 }
 
 /**

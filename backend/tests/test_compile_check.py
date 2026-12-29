@@ -291,3 +291,34 @@ def test_compile_check_reads_the_size_cache_before_a_queued_build_can_change_it(
     r = client.post("/api/compile-check", json={"ino": "void setup(){}", "fqbn": "esp32:esp32:esp32"})
     assert r.json()["ok"] is True
     assert r.json()["flash"]["usedBytes"] == 100
+
+
+def test_compile_check_says_too_large_again_on_an_unchanged_oversize_design(client, monkeypatch, tmp_path):
+    # A rebuild that changes nothing prints no size line; the cached sizes of
+    # an image that does not fit must still reach the meter.
+    import json
+    monkeypatch.setattr(toolchain, "_active_engine", lambda: "fbuild")
+    monkeypatch.setattr(toolchain, "_engine_for_board", lambda fqbn, ino="": "fbuild")
+    monkeypatch.setattr(toolchain, "_FBUILD_BIN", "/fake/fbuild")
+    monkeypatch.setattr(toolchain, "_FBUILD_PROJECT_DIR", tmp_path)
+    monkeypatch.setattr(toolchain, "_fbuild_env_for_fqbn", lambda fqbn, flash_mb=None, usb_cdc=False: "env")
+    monkeypatch.setattr(toolchain, "_build_space_shortfall", lambda: None)
+    monkeypatch.setattr(toolchain, "_ensure_fbuild_project", lambda: iter(()))
+    monkeypatch.setattr(toolchain, "_write_fbuild_main", lambda ino, files=None: None)
+    release = tmp_path / ".fbuild" / "build" / "env" / "release"
+    release.mkdir(parents=True)
+    (release / ".firmware_size_cache.json").write_text(json.dumps({"size_info": {
+        "total_flash": 43663, "max_flash": 32256, "total_ram": 1024, "max_ram": 2048}}))
+
+    def fake_build(label, env_id, sink):
+        yield "Nothing to do: build is up to date\n"
+        return 0
+
+    monkeypatch.setattr(firmware, "_fbuild_build", fake_build)
+
+    data = client.post("/api/compile-check", json={"ino": "void setup(){}", "fqbn": "arduino:avr:uno"}).json()
+    assert data["ok"] is False
+    assert data["overflow"] is True
+    assert "too large" in data["error"].lower()
+    assert data["flash"] == {"usedBytes": 43663, "limitBytes": 32256, "percent": 135}
+    assert data["ram"] == {"usedBytes": 1024, "limitBytes": 2048, "percent": 50}

@@ -130,8 +130,12 @@ export interface BoardLinkFrameEntry {
   hold?: true
 }
 
-/** Whether a slot sent from `source`'s `handle` is a hand-set value (see `BoardLinkFrameEntry.hold`). */
-export function boardLinkSlotHolds(source: StudioNode | undefined, handle: string): boolean {
+/**
+ * Whether a slot sent from `source`'s `handle` is a hand-set value (see
+ * `BoardLinkFrameEntry.hold`). `momentary` is the slot's own answer, read from
+ * the whole graph: a screen Button is a press, not a value to hold.
+ */
+export function boardLinkSlotHolds(source: StudioNode | undefined, handle: string, momentary = false): boolean {
   const type = String(source?.data.nodeType ?? '')
   if (type === 'WebRemoteInput') {
     const id = parseWebRemotePortId(handle)
@@ -139,7 +143,7 @@ export function boardLinkSlotHolds(source: StudioNode | undefined, handle: strin
     return !!control && webRemoteControlKind(control.type) !== 'press'
   }
   if (type === 'EncoderInput') return handle === 'position' || handle === 'level'
-  if (type === 'TouchInput') return parseDisplayWidgetPortId(handle) !== null && !isMomentaryBoolSource(source!, handle, [])
+  if (type === 'TouchInput') return parseDisplayWidgetPortId(handle) !== null && !momentary
   // A Home Assistant light is not held: its board tells Home Assistant the
   // start values when it restarts, so a receiver that follows it stays in step.
   return false

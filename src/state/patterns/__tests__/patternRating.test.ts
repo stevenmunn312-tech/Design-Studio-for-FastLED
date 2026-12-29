@@ -654,3 +654,34 @@ describe('judging displays', () => {
     expect(both.criteria[0].score).toBeCloseTo(one.criteria[0].score * 0.75)
   })
 })
+
+describe('library pattern with nested groups', () => {
+  const frame = { id: 'frame', label: 'Frame', dataType: 'frame' }
+  const make = (id: string, nodeType: string, properties: Record<string, unknown>, inputs: unknown[], outputs: unknown[]) =>
+    ({ id, type: 'studioNode', position: { x: 0, y: 0 }, data: { label: nodeType, nodeType, category: 'pattern', properties, inputs, outputs } }) as unknown as StudioNode
+  const wireFrame = (source: string, target: string) =>
+    ({ id: `${source}-${target}`, source, target, sourceHandle: 'frame', targetHandle: 'frame' }) as StudioEdge
+  const saved: SavedPattern = {
+    id: 'nested', name: 'nested', createdAt: 0, inputs: [], outputs: [frame] as never,
+    subgraph: {
+      nodes: [make('g', 'Group', { groupId: 'inner' }, [], [frame]), make('out', 'GroupOutput', {}, [frame], [])],
+      edges: [wireFrame('g', 'out')],
+    },
+    groups: {
+      inner: {
+        nodes: [make('s', 'SolidColor', { r: 200, g: 40, b: 90 }, [], [frame]), make('o', 'GroupOutput', {}, [frame], [])],
+        edges: [wireFrame('s', 'o')],
+      },
+    },
+  }
+
+  it('renders the groups it carries in a project that does not have them', async () => {
+    const windows = await captureWindows(saved, 8, 8, {}, true, 'pulse', 1)
+    expect(windows.flat().some((f) => f.some((row) => row.some((p) => p.r || p.g || p.b)))).toBe(true)
+  })
+
+  it('keys a rating on the carried groups', () => {
+    const changed = { ...saved, groups: { inner: { nodes: [], edges: [] } } }
+    expect(patternRatingKey(saved, { groups: {} })).not.toBe(patternRatingKey(changed, { groups: {} }))
+  })
+})

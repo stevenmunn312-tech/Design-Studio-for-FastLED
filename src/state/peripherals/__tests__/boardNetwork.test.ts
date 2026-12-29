@@ -103,12 +103,19 @@ describe('the sketch joins as the Board', () => {
     expect(cpp).toContain('WiFi.begin("studio", "secret");')
   })
 
-  it('applies the Board\'s static address', () => {
+  it('applies the Board\'s static address, with the gateway as an empty DNS', () => {
     const { nodes } = twoUsers({
       useDhcp: false, staticIp: '10.0.0.40', staticGateway: '10.0.0.1', staticSubnet: '255.255.255.0', staticDns: '',
     })
     expect(networkSketchCpp(nodes).bootstrap).toContain(
-      'WiFi.config(IPAddress(10, 0, 0, 40), IPAddress(10, 0, 0, 1), IPAddress(255, 255, 255, 0), IPAddress(0, 0, 0, 0));')
+      'WiFi.config(IPAddress(10, 0, 0, 40), IPAddress(10, 0, 0, 1), IPAddress(255, 255, 255, 0), IPAddress(10, 0, 0, 1));')
+  })
+
+  it('keeps a DNS server that is filled in', () => {
+    const { nodes } = twoUsers({
+      useDhcp: false, staticIp: '10.0.0.40', staticGateway: '10.0.0.1', staticSubnet: '255.255.255.0', staticDns: '1.1.1.1',
+    })
+    expect(networkSketchCpp(nodes).bootstrap).toContain('IPAddress(255, 255, 255, 0), IPAddress(1, 1, 1, 1));')
   })
 
   it('escapes a hostname that reaches C++ whatever is typed', () => {

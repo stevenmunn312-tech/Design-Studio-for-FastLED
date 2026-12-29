@@ -501,9 +501,11 @@ export const INPUT_EVALUATORS: NodeEvaluators = {
     const state = useHardwareInputStore.getState()
     const keyCount = keypadKeyCount(props.partId)
     const held = keypadScanKey(props.partId, (key) => key < keyCount && Boolean(state.button.get(keypadButtonKey(id, key))))
-    const last = state.pot.get(keypadLastKey(id)) ?? 0
+    const pressedKey = state.pot.get(keypadLastKey(id))
+    const last = pressedKey ?? 0
     const digitKey = markStateUsed(stateKey(id))
-    const digit = keypadDigit(props.partId, last) ?? keypadDigitState.get(digitKey) ?? 0
+    // Before any press Key reads 0 but Digit must not read key 0's "1".
+    const digit = (pressedKey === undefined ? null : keypadDigit(props.partId, pressedKey)) ?? keypadDigitState.get(digitKey) ?? 0
     keypadDigitState.set(digitKey, digit)
     return {
       key: last, pressed: held >= 0, digit,

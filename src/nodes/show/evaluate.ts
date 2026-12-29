@@ -119,6 +119,8 @@ interface MusicPlayerRuntimeState {
   ledEnabled: boolean
   brightness: number
   volume: number
+  /** The node's Volume field as last applied; null while its port is wired. */
+  volumeSetting?: number | null
   controls: PlayerControls
 }
 // Each pass namespace's show render state (showPreview.ts): the live preview
@@ -136,7 +138,7 @@ const musicPlayerRuntimeState = instanceState('musicPlayerRuntimeState', new Map
  * the level stay here, where the node that reads them can apply them.
  */
 function applyPlayerTransportControls(
-  key: string, controls: PlayerControls,
+  key: string, controls: PlayerControls, volumeSetting?: number | null,
 ): MusicPlayerRuntimeState {
   const existing = musicPlayerRuntimeState.get(key)
   const previousVolume = existing?.volume
@@ -144,8 +146,14 @@ function applyPlayerTransportControls(
     ledEnabled: true,
     brightness: controls.brightness ?? 1,
     volume: controls.volume ?? 1,
+    volumeSetting: 1,
     controls,
   }
+  // The Volume field applies when it changes, so steps made since then stick.
+  // The default of 1 leaves the preview player's own slider alone.
+  const settingChanged = typeof volumeSetting === 'number' && volumeSetting !== runtime.volumeSetting
+  runtime.volumeSetting = volumeSetting
+  if (settingChanged) runtime.volume = volumeSetting
   if (controls.volume != null) runtime.volume = controls.volume
   runtime.volume = clamp01(runtime.volume + controls.volumeDelta)
   if (controls.brightness != null) runtime.brightness = controls.brightness
@@ -154,7 +162,7 @@ function applyPlayerTransportControls(
   runtime.controls = controls
   musicPlayerRuntimeState.set(key, runtime)
 
-  const volumeChanged = (controls.volume != null || controls.volumeDelta !== 0)
+  const volumeChanged = (settingChanged || controls.volume != null || controls.volumeDelta !== 0)
     && (previousVolume == null || Math.abs(previousVolume - runtime.volume) > 1e-6)
   if (controls.playPause || controls.previous || controls.next || volumeChanged) {
     usePlayerTransport.getState().dispatchControls({
@@ -1666,7 +1674,9 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
     if (incoming.has(`${id}:volume`)) {
       controls = { ...controls, volume: clamp01(num(id, 'volume', props, 'volume', 1)) }
     }
-    const runtime = applyPlayerTransportControls(key, controls)
+    const runtime = applyPlayerTransportControls(
+      key, controls, incoming.has(`${id}:volume`) ? null : clamp01(Number(props.volume ?? 1)),
+    )
 
     // One selection per player. The show's own advance goes through it
     // too (inside evalPatternShow), so a stepped pattern and a

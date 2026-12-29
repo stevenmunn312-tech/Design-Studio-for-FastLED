@@ -177,12 +177,19 @@ function resizedScreenWidgets(
       })
     })(),
   }))
+  // A Container keeps its size, so what it holds keeps its place inside it
+  // rather than being scaled on its own and pushed out. A template composition
+  // places every widget itself.
+  const children = templateBounds ? new Map<string, DisplayBounds>() : containedBounds(document, onScreen, scaled, target)
   // Shrinking an axis can bring two controls closer than their required touch
   // gap after their minimum sizes are restored. Keep each visual's relative
   // placement, then nudge only a later conflicting control down to the next
   // grid line. This never affects a same-row pair whose hit regions are apart.
-  const placed: PlacedDisplayWidget[] = []
-  for (const widget of [...scaled].sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x)) {
+  const placed: PlacedDisplayWidget[] = scaled
+    .filter((widget) => children.has(widget.id))
+    .map((widget) => ({ ...widget, bounds: children.get(widget.id)! }))
+  for (const widget of scaled.filter((entry) => !children.has(entry.id))
+    .sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x)) {
     let bounds = widget.bounds
     for (let attempt = 0; attempt < scaled.length; attempt++) {
       const conflicts = placed.filter((other) => displayWidgetsTooClose({ type: widget.type, bounds }, other))
@@ -203,6 +210,38 @@ function resizedScreenWidgets(
   }
   const boundsById = new Map(placed.map((widget) => [widget.id, widget.bounds]))
   return scaled.map((widget) => ({ ...widget, bounds: boundsById.get(widget.id) ?? widget.bounds }))
+}
+
+/** Where each Container's child lands: as far from its resized parent's corner as it was. */
+function containedBounds(
+  document: DisplayDocument,
+  before: PlacedDisplayWidget[],
+  after: PlacedDisplayWidget[],
+  target: Pick<DisplayDocument, 'designSize'>,
+): Map<string, DisplayBounds> {
+  const resized = new Map(after.map((widget) => [widget.id, widget]))
+  const found = new Map<string, DisplayBounds>()
+  before.forEach((widget, index) => {
+    const parent = displayWidgetParent(document, widget)
+    const moved = parent ? resized.get(parent.id) : undefined
+    if (!parent || !moved) return
+    const { width, height } = after[index].bounds
+    let x = moved.bounds.x + (widget.bounds.x - parent.bounds.x)
+    let y = moved.bounds.y + (widget.bounds.y - parent.bounds.y)
+    // A parent cut down to fit the glass pulls a child that was inside back in.
+    if (boundsContain(displayContainerInnerBounds(parent, document.theme), widget.bounds)) {
+      const inner = displayContainerInnerBounds(moved, document.theme)
+      x = Math.max(inner.x, Math.min(inner.x + inner.width - width, x))
+      y = Math.max(inner.y, Math.min(inner.y + inner.height - height, y))
+    }
+    found.set(widget.id, {
+      x: Math.max(0, Math.min(target.designSize.width - width, x)),
+      y: Math.max(0, Math.min(target.designSize.height - height, y)),
+      width,
+      height,
+    })
+  })
+  return found
 }
 
 function preservesControlAspect(widget: PlacedDisplayWidget): boolean {

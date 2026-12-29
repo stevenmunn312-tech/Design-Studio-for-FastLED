@@ -138,4 +138,23 @@ describe('PerformanceGeneratorBody', () => {
     expect(useMusicStore.getState().entries[0].show!.events).toHaveLength(2)
     expect(container.querySelector('audio')!.getAttribute('src')).toBe(before)
   })
+
+  it('keeps following the audio after a seek back while playing', async () => {
+    let frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.push(callback); return frames.length })
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const frame = () => act(() => { const run = frames; frames = []; run.forEach((callback) => callback(0)) })
+    const { container } = render(<PerformanceGeneratorBody nodeId="perf" />)
+    await screen.findByRole('button', { name: /song\.mp3/ })
+    let now = 0
+    Object.defineProperty(container.querySelector('audio')!, 'currentTime', { configurable: true, get: () => now, set: (value: number) => { now = value } })
+    await act(async () => { usePlayerTransport.getState().transport!.toggle() })
+    now = 3; frame()
+    expect(usePlayerTransport.getState().posMs).toBe(3000)
+    act(() => { usePlayerTransport.getState().transport!.seek(500) })
+    now = 1; frame(); frame()
+    expect(usePlayerTransport.getState().posMs).toBe(1000)
+    vi.restoreAllMocks()
+  })
 })

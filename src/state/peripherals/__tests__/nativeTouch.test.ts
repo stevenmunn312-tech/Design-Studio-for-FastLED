@@ -135,10 +135,11 @@ describe('the sketch for a bare electrode', () => {
     expect(emitted.helpers?.[0]).toContain('#if defined(CONFIG_IDF_TARGET_ESP32)\n#define DS_TOUCH_MOVE(rest, raw) ((rest) - (raw))')
     expect(emitted.helpers?.[0]).toContain('#else\n#define DS_TOUCH_MOVE(rest, raw) ((raw) - (rest))')
     expect(emitted.helpers?.[1]).toBe('static int32_t _tchBase_t = 0;')
-    expect(emitted.setup).toEqual(['  for (uint8_t i = 0; i < 8; i++) { _tchBase_t += (int32_t)touchRead(4); delay(2); } _tchBase_t /= 8;'])
+    expect(emitted.setup).toEqual(['  for (uint8_t i = 0; i < 8; i++) { _tchBase_t += (int32_t)touchRead(4); delay(2); } _tchBase_t *= 2;'])
     const loop = emitted.loop.join('\n')
-    expect(loop).toContain('int32_t _tchMove_t = DS_TOUCH_MOVE(_tchBase_t, _tchRaw_t);')
-    expect(loop).toContain('int32_t _tchStep_t = (_tchBase_t * 20) / 100;')
+    expect(loop).toContain('int32_t _tchRest_t = _tchBase_t / 16;')
+    expect(loop).toContain('int32_t _tchMove_t = DS_TOUCH_MOVE(_tchRest_t, _tchRaw_t);')
+    expect(loop).toContain('int32_t _tchStep_t = (_tchRest_t * 20) / 100;')
     expect(loop).toContain('bool n_t_touched = _tchMove_t > _tchStep_t;')
     expect(loop).not.toContain('#if')
     expect(emitted.outputs).toEqual({ touched: 'bool' })
@@ -166,6 +167,26 @@ describe('the sketch for a bare electrode', () => {
     expect(count('_tchBase_b += (int32_t)touchRead(5);')).toBe(1)
     // Declared at file scope, before setup() uses it.
     expect(cpp.indexOf('static int32_t _tchBase_a = 0;')).toBeLessThan(cpp.indexOf('void setup()'))
+  })
+
+  it('follows a slow downward drift from a low resting level instead of latching as touched', () => {
+    // The emitted lines run with C's truncating division, on the classic ESP32's direction.
+    const emitted = nativeTouchCpp('t', 4, 20, 'touched')
+    const body = emitted.loop.join('\n')
+      .replace(/\(int32_t\)/g, '')
+      .replace(/\b(int32_t|bool) /g, 'let ')
+      .replace(/= ([^=;\n]+) \/ (\d+);/g, '= Math.trunc(($1) / $2);')
+    const sketch = new Function(`
+      let _tchBase_t = 70 * 16, raw = 70
+      const touchRead = () => raw
+      const DS_TOUCH_MOVE = (rest, reading) => rest - reading
+      return (value) => { raw = value; ${body}; return touched }
+    `)() as (value: number) => boolean
+    let touched = false
+    for (let raw = 70; raw >= 40; raw--) for (let i = 0; i < 200; i++) touched = sketch(raw)
+    expect(touched).toBe(false)
+    // A real touch from the new resting level still reads.
+    expect(sketch(20)).toBe(true)
   })
 
   it('keeps the threshold inside what a reading can move', () => {

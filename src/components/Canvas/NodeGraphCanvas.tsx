@@ -47,6 +47,7 @@ import GlowEdge from './GlowEdge'
 import NodeContextMenu from './NodeContextMenu'
 import CanvasContextMenu from './CanvasContextMenu'
 import GroupControls from './GroupControls'
+import { absorbIntoCollection } from './collectionAbsorb'
 import { anchorPosition } from '../../utils/anchorNode'
 import { signalPathFor } from '../../utils/signalPath'
 import { openStarterProject } from '../../utils/startFlow'
@@ -214,7 +215,7 @@ function NodeGraphCanvasInner() {
   // re-renders it on every unrelated store write (clipboard, trust flag,
   // performance-deck edits, …) on top of the node/edge churn it genuinely
   // needs.
-  const { nodes: allNodes, edges: allEdges, selectedNodeId, onNodesChange, onEdgesChange, onConnect, selectNode, addNode, insertNodeOnEdge, spliceNodeOnEdge, spreadNodes, instantiatePattern, addToCollection, addPatternToCollection, enterGraph, activeGraphId, removeEdge, reconnectNoodle, setNodeInputExposed } =
+  const { nodes: allNodes, edges: allEdges, selectedNodeId, onNodesChange, onEdgesChange, onConnect, selectNode, addNode, insertNodeOnEdge, spliceNodeOnEdge, spreadNodes, instantiatePattern, addPatternToCollection, enterGraph, activeGraphId, removeEdge, reconnectNoodle, setNodeInputExposed } =
     useGraphStore(useShallow((s) => ({
       nodes: s.nodes,
       edges: s.edges,
@@ -228,7 +229,6 @@ function NodeGraphCanvasInner() {
       spliceNodeOnEdge: s.spliceNodeOnEdge,
       spreadNodes: s.spreadNodes,
       instantiatePattern: s.instantiatePattern,
-      addToCollection: s.addToCollection,
       addPatternToCollection: s.addPatternToCollection,
       enterGraph: s.enterGraph,
       activeGraphId: s.activeGraphId,
@@ -675,21 +675,8 @@ function NodeGraphCanvasInner() {
 
   const handleConnect: OnConnect = useCallback(
     (connection) => {
-      // Absorbing a pattern into a collection: dropping a Group's frame output on
-      // a PatternCollection's input internalizes it instead of wiring a noodle.
-      const tgt = getNode(connection.target ?? '')
-      if ((tgt?.data as { nodeType?: string })?.nodeType === 'PatternCollection' && connection.targetHandle === 'pattern') {
-        const src = getNode(connection.source ?? '')
-        if ((src?.data as { nodeType?: string })?.nodeType !== 'Group') {
-          setStatus('Group your pattern first, then connect it to the collection', 'info')
-          return
-        }
-        const name = (src?.data as { label?: string })?.label ?? 'pattern'
-        addToCollection(connection.target!, connection.source!)
-        playNoodleConnectSfx()
-        setStatus(`Added “${name}” to the collection`, 'success')
-        return
-      }
+      // Dropping a Group on a Pattern Collection absorbs it instead of wiring.
+      if (absorbIntoCollection(connection)) return
       const growsButtonBank = connection.sourceHandle === BUTTON_BANK_ADD_HANDLE
         && (getNode(connection.source ?? '')?.data as { nodeType?: string } | undefined)?.nodeType === 'ButtonBank'
       onConnect(connection)
@@ -720,7 +707,7 @@ function NodeGraphCanvasInner() {
       if (hint) setStatus(hint, 'info')
       else if (announce) setStatus(`Connected ${spokenPort(connection.source, connection.sourceHandle, 'source')} to ${spokenPort(connection.target, connection.targetHandle, 'target')}`, 'info')
     },
-    [onConnect, spreadNodes, fireConnectionCeremony, getNode, setStatus, addToCollection, spokenPort]
+    [onConnect, spreadNodes, fireConnectionCeremony, getNode, setStatus, spokenPort]
   )
 
   // Grabbing a connected input dot: let the noodle stay visible while it is

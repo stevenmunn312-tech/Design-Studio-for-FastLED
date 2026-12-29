@@ -193,8 +193,9 @@ except the live ones. Design: [preview worker](../../design/preview-worker.md).
   relative speeds hold. `src/state/player/masterSpeed.ts` accumulates
   (`t += dt*speed`), never multiplies (`t*speed`), which would jump every animation
   when the knob moved. `masterSpeedFromOutputs` reads the previous pass's speed
-  (one frame of lag) so zero can be turned back up. The preview slides the
-  wall-clock origin (`masterSpeedOriginShift`, as pause does).
+  (one frame of lag) so zero can be turned back up. The preview accumulates the
+  same way, a frame's gap at a time (`masterSpeedOriginShift` is the part of the
+  gap held back), so speed 0 holds `t` exactly still.
   `codegen/player/masterSpeedCpp.ts` swaps `float t = millis() / 1000.0f` for a
   static accumulator only when a MasterSpeed node exists, updating `_tSpeed` at the
   foot of the loop. A Pattern Slideshow keeps interval/transition state on unscaled
@@ -695,6 +696,10 @@ by the shorter side has nothing to work with.
   multicast join; the universe is `dmxListenUniverse` (reads sACN's missing universe 0
   as 1). The Web Remote joined through `usesNetwork` alone; `validateGraph.ts`
   excludes only it where it reports its own board finding.
+- The preview's DDP and Art-Net/sACN listeners belong to `NetworkInputListeners`
+  (`components/Canvas/`, mounted by `App`), which follows the trusted project's
+  nodes. A node body never starts or stops one: bodies unmount on other tabs, and
+  several nodes share one listener.
 - A firmware source that never deploys (Web MIDI) and one that does (a DIN jack)
   share the MIDI node: `midiUsesUart` (`state/peripherals/midiSource.ts`) is what the
   emitter, preview-only warning, board partition and validation ask. The jack is the

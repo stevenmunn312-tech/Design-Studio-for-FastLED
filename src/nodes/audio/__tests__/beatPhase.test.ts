@@ -79,6 +79,27 @@ describe('Beat Phase follows the beats it is given', () => {
     }
   })
 
+  it('relocks when the first two beats were a pause apart', () => {
+    // 1.0 and 3.0 s, then steady at 120 BPM: the sketch does the same.
+    const frames = run(900, 500, 3000).map((frame, i) => ({ ...frame, beat: frame.beat || i === 0 }))
+    const steps = preview(120, frames)
+    const flashed = firmware(120, frames)
+    const lateStart = frames.length - 200
+    expect(Math.max(...steps.slice(lateStart).map((s) => s.phase))).toBeGreaterThan(0.9)
+    steps.forEach((value, i) => {
+      expect(flashed[i].count, `frame ${i}`).toBe(value.count)
+      expect(flashed[i].phase, `frame ${i}`).toBeCloseTo(value.phase, 3)
+    })
+  })
+
+  it('does not relock onto a flam after every beat', () => {
+    let state: BeatPhaseState | undefined
+    for (let tick = 0; tick <= 2000; tick++) {
+      state = beatPhaseStep(state, tick / 100, 120, tick % 50 === 0 || (tick > 100 && tick % 50 === 8))
+    }
+    expect(state!.interval).toBeGreaterThan(0.4)
+  })
+
   it('emits only the free-running clock when Beat is unwired', () => {
     const lines = beatPhaseLines('n', '120.0f', null, 4, { phase: 'p', bar: 'b', count: 'c' }).join('\n')
     expect(lines).toContain('_bpm/60.0f')

@@ -1,6 +1,7 @@
 import type { PhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import type { HardwareManifestItem } from '../../build/hardwareManifest'
 import type { ElectricalPlanSummary } from '../../build/power/electricalPlan'
+import { splitButtonRows } from './buttonRows'
 import { controllerBox } from './controllerGeometry'
 import {
   CONTROLLER_POWER_SLOT_Y,
@@ -44,10 +45,13 @@ export interface SignalPrintPage {
  */
 export function signalPrintPages(
   boardProfile: PhysicalBoardProfile,
-  items: HardwareManifestItem[],
+  manifestItems: HardwareManifestItem[],
   plan: ElectricalPlanSummary,
   layers: DiagramHeightLayers,
 ): SignalPrintPage[] {
+  // Measured from the items the sheet draws: a Button of several rows is one
+  // picture per row there, which makes the sheet taller.
+  const { items } = splitButtonRows(manifestItems, [])
   const height = physicalAssemblyDiagramHeight(items, plan, layers)
   const outputs = itemLayouts(items).filter((layout) => layout.item.kind === 'matrix-output')
   const whole: SignalPrintPage = {

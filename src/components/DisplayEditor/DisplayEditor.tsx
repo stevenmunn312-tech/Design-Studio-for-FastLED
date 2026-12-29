@@ -95,7 +95,8 @@ import {
   displayThemePreset,
 } from '../../state/displays/displayThemePresets'
 import {
-  documentDisplaySourceKind, documentDisplaySourceLabel, mountedPanelGeometry, panelsShowingDocument,
+  documentDisplaySourceKind, documentDisplaySourceLabel, mountedPanelGeometry, panelsNamingDocument,
+  panelsShowingDocument,
 } from '../../state/displays/mountedDisplays'
 import { displayWidgetTargetRangeRepair } from '../../state/displays/displayControlRangeRepair'
 import { displayDensityLimits, displayPxToMm } from '../../state/displays/displayDensity'
@@ -676,11 +677,18 @@ export default function DisplayEditor() {
     // resized child stays where it is; a resized container takes in what it
     // now wholly covers.
     const dragged = draftRef.current
+    // A click that moved nothing is a selection, not an edit: settling it would
+    // take an undo step and drop Redo.
+    if (!dragged || JSON.stringify(dragged) === JSON.stringify(active.document)) {
+      draftRef.current = active.document
+      setDraft(active.document)
+      return
+    }
     const settledIds = active.kind === 'move'
       ? active.widgetIds
-      : dragged?.widgets.find((widget) => widget.id === active.widgetId)?.type === 'Container' ? [active.widgetId] : []
-    const next = dragged ? adoptDisplayWidgets(dragged, settledIds) : dragged
-    if (next && next !== persisted) {
+      : dragged.widgets.find((widget) => widget.id === active.widgetId)?.type === 'Container' ? [active.widgetId] : []
+    const next = adoptDisplayWidgets(dragged, settledIds)
+    if (next !== persisted) {
       draftRef.current = next
       setDraft(next)
       setDisplayDocument(next)
@@ -750,6 +758,13 @@ export default function DisplayEditor() {
     setSelectedIds(result.widgetIds)
   }
 
+  // Controls with a wire on any panel showing this design.
+  const wiredControlIds = (state: ReturnType<typeof useGraphStore.getState>) => new Set(
+    panelsNamingDocument(displayId, rootGraphNodes(state)).flatMap((panel) => (
+      [...displayControlEdges(displayId, rootGraphNodes(state), rootGraphEdges(state), panel.id).keys()]
+    )),
+  )
+
   const removeSelection = async (widgetIds: readonly string[], action: 'cut' | 'deleted') => {
     if (widgetIds.length === 0) return
     /*
@@ -769,7 +784,7 @@ export default function DisplayEditor() {
     // Asked of the live store rather than of `controlEdges`, which is this
     // render's snapshot: whether a wire exists decides whether a widget is
     // destroyed, so it is read at the moment of the decision.
-    const wired = displayControlEdges(displayId, rootGraphNodes(state), rootGraphEdges(state))
+    const wired = wiredControlIds(state)
     const returning = action === 'deleted'
       ? widgetIds.filter((id) => {
         const widget = document.widgets.find((entry) => entry.id === id)
@@ -791,16 +806,12 @@ export default function DisplayEditor() {
       // does one comprehensible thing to each widget.
       commit(unplaceDisplayWidgets(document, returning))
     }
-    const displayNode = rootGraphNodes(state).find((node) => (
-      node.data.nodeType === 'TransportDisplay'
-      && String(node.data.properties.displayId ?? '') === displayId
-    ))
-    const touchNode = displayNode
-      ? rootGraphNodes(state).find((node) => (
-          node.data.nodeType === 'TouchInput'
-          && String(node.data.properties.panelId ?? '') === displayNode.id
-        )) ?? null
-      : null
+    // Every panel naming the design loses the port, so every panel's wires count.
+    const panelIds = new Set(panelsNamingDocument(displayId, rootGraphNodes(state)).map((node) => node.id))
+    const touchIds = new Set(rootGraphNodes(state)
+      .filter((node) => node.data.nodeType === 'TouchInput'
+        && panelIds.has(String(node.data.properties.panelId ?? '')))
+      .map((node) => node.id))
     // Through the draft rather than `document`: an unplace above has already
     // replaced it, and removing from the stale one would put those widgets
     // back on the screen.
@@ -808,12 +819,10 @@ export default function DisplayEditor() {
     const portIds = new Set(current.widgets
       .filter((widget) => doomed.includes(widget.id))
       .flatMap((widget) => displayWidgetPorts(widget).map((port) => port.id)))
-    const wiredEdges = displayNode
-      ? rootGraphEdges(state).filter((edge) => (
-          (edge.target === displayNode.id && portIds.has(edge.targetHandle ?? ''))
-          || (touchNode !== null && edge.source === touchNode.id && portIds.has(edge.sourceHandle ?? ''))
-        ))
-      : []
+    const wiredEdges = rootGraphEdges(state).filter((edge) => (
+      (panelIds.has(edge.target) && portIds.has(edge.targetHandle ?? ''))
+      || (touchIds.has(edge.source) && portIds.has(edge.sourceHandle ?? ''))
+    ))
     if (wiredEdges.length > 0) {
       const ok = await requestConfirm({
         title: doomed.length === 1 ? 'Delete wired widget?' : 'Delete wired widgets?',
@@ -908,7 +917,7 @@ export default function DisplayEditor() {
   const removeScreen = async () => {
     if (screens.length <= 1) return
     const state = useGraphStore.getState()
-    const wired = displayControlEdges(displayId, rootGraphNodes(state), rootGraphEdges(state))
+    const wired = wiredControlIds(state)
     const keep = onScreen.filter((widget) => wired.has(widget.id)).map((widget) => widget.id)
     const lost = onScreen.length - keep.length
     if (lost > 0) {

@@ -116,6 +116,32 @@ describe('stateful signal nodes: preview and firmware agree frame by frame', () 
     expectSame(previewed, firmware(timeNodeCpp('n', 'millis() / 1000.0f'), [], 'n_n_dt', run))
   })
 
+  it('Tempo Clock keeps beating and counting bars under a steady Sync pulse', () => {
+    const props = { ...libraryDefaults('TempoClock'), bpm: 120, beatsPerBar: 4, subdivision: 2 }
+    // A pulse on the first frame past every half second, so it jitters around
+    // the clock's own beat.
+    let next = 1000
+    const run = frames(600, (ms) => {
+      const sync = ms >= next
+      if (sync) next += 500
+      return { sync }
+    })
+    const lines = timedControlCpp('TempoClock', 'n', props, {
+      tap: 'false', sync: 'in_sync', reset: 'false', bpm: '120', beatsPerBar: '4', subdivision: '2',
+    })!
+    const pulsed = run.filter((frame) => frame.inputs!.sync).length
+    for (const port of ['beat', 'bar', 'subdivision', 'phase', 'bpm']) {
+      resetEvaluatorState()
+      const previewed = preview(SIGNAL_EVALUATORS.TempoClock, props, port, run)
+      if (port === 'beat') {
+        expect(previewed.filter(Boolean).length).toBeGreaterThanOrEqual(pulsed - 2)
+        expect(previewed.filter(Boolean).length).toBeLessThanOrEqual(pulsed + 1)
+      }
+      if (port === 'bar') expect(previewed.filter(Boolean).length).toBeGreaterThanOrEqual(Math.floor(pulsed / 4) - 1)
+      expectSame(previewed, firmware(lines, ['sync'], `n_n_${port}`, run), 1e-2)
+    }
+  })
+
   it('Clock counts beats, bars and subdivisions and learns a tapped tempo', () => {
     const props = { ...libraryDefaults('TempoClock'), bpm: 100, beatsPerBar: 3, subdivision: 2 }
     // Taps 0.5 s apart from frame 40, then left alone.

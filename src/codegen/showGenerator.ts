@@ -1996,7 +1996,8 @@ export function generateShowSketch(
     L.push('  else if (_slideshowFade8 < 255) for (int _i = 0; _i < NUM_LEDS; _i++) leds[_i].nscale8_video(_slideshowFade8);')
     L.push('')
   }
-  if (postFrame) L.push(postFrameCallCpp(postFrame, 'millis()'))
+  // The post-chain animates on the Master Speed clock, as in preview.
+  if (postFrame) L.push(postFrameCallCpp(postFrame, masterSpeedEmit.present ? 'animNow' : 'millis()'))
   if (multiOutput) {
     for (const route of routes) {
       const dest = `leds_${route.safeId}`

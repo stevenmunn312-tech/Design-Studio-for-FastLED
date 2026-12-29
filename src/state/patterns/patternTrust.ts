@@ -249,8 +249,8 @@ export function workspaceTrustHolds(
     if (!WORKSPACE_ONLY_GATED_NODE_TYPES.has(nodeType)) return
     // Only a network mode (Art-Net or sACN) opens a listener; a DMX512 node
     // reads its universe in firmware and does nothing at all in preview, so
-    // trusting changes nothing for it. Matches DmxInputBody's own early
-    // return, including the default when the property is missing.
+    // trusting changes nothing for it. Matches NetworkInputListeners' own
+    // skip, including the default when the property is missing.
     if (nodeType === 'DdpInput'
       || (nodeType === 'DMXInput' && dmxUsesNetwork((data?.properties ?? {}) as Record<string, unknown>))) {
       holds.artnet = true

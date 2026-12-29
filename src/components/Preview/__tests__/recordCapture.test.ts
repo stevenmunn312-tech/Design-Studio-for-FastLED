@@ -170,6 +170,45 @@ describe('captureSequence', () => {
     expect([...frames![0]].every((v) => v > 0)).toBe(true)
   })
 
+  it('dims an open group by the root Board brightness, as the preview does', async () => {
+    const frames = await captureSequence({
+      nodes: [node('solid', 'SolidColor', 'pattern', { r: 255, g: 255, b: 255 }), node('out', 'GroupOutput', 'output')],
+      edges: [edge('e1', 'solid', 'frame', 'out', 'frame')],
+      hardwareNodes: [node('board', 'Board', 'hardware', { brightness: 64 })],
+      groups: {}, trusted: true, gridW: 8, gridH: 8, fps: 10, durationSec: 0.1, seamlessLoop: false,
+    })
+    expect(frames![0][0]).toBe(64)
+  })
+
+  it('binds an open group\'s audio input to the recorded timeline', async () => {
+    const input = node('in', 'GroupInput', 'graph', { paramId: 'p1' })
+    input.data.outputs = [{ id: 'out', label: 'audio', dataType: 'audio' }]
+    const nodes = [
+      input,
+      node('fft', 'FFTAnalyzer', 'audio'),
+      node('bars', 'SpectrumVisualizer', 'pattern', { style: 'Three Band' }),
+      node('out', 'GroupOutput', 'output'),
+    ]
+    const edges = [
+      edge('e1', 'in', 'out', 'fft', 'audio'),
+      edge('e2', 'fft', 'bass', 'bars', 'bass'),
+      edge('e3', 'fft', 'mids', 'bars', 'mids'),
+      edge('e4', 'fft', 'treble', 'bars', 'treble'),
+      edge('e5', 'bars', 'frame', 'out', 'frame'),
+    ]
+    const loud = {
+      active: true, micActive: true, beat: false, bpm: 120,
+      bass: 1, mids: 1, treble: 1, micBass: 1, micMids: 1, micTreble: 1,
+      spectrum: Array(32).fill(1), detectorSpectrum: Array(32).fill(1),
+    }
+    const frames = await captureSequence({
+      nodes, edges, groups: {}, trusted: true, openGroupKind: 'microphone',
+      gridW: 8, gridH: 8, fps: 10, durationSec: 0.1, seamlessLoop: false,
+      audioTimeline: [loud],
+    })
+    expect(frames![0].some((v) => v > 0)).toBe(true)
+  })
+
   it('renders at the requested grid when there is no output route, not the hardcoded 16x16 fallback', async () => {
     // Hardware-agnostic shared pattern: a GroupOutput terminal, no MatrixOutput
     // anywhere, so outputRoutes(nodes) is empty and there's nothing to size

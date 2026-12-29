@@ -52,8 +52,9 @@ export function snapDisplayControlValue(widget: DisplayWidget, value: number): n
   const { min, max, step } = displayControlRange(widget)
   const clamped = Math.max(min, Math.min(max, value))
   const snapped = min + Math.round((clamped - min) / step) * step
-  const precision = Math.min(8, Math.max(0, (String(step).split('.')[1] ?? '').length))
-  return Number(Math.max(min, Math.min(max, snapped)).toFixed(precision))
+  // Only floating-point noise is dropped: the board sends min plus whole
+  // steps, so a minimum finer than the step keeps its fraction.
+  return Math.max(min, Math.min(max, Number(snapped.toPrecision(12))))
 }
 
 /**

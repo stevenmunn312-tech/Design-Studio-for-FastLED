@@ -2,6 +2,19 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import { useUiStore, visibleLiveTouchScreen } from '../uiStore'
 
+describe('uiStore leaving the display editor', () => {
+  it.each([
+    ['setHardwarePaneTab', () => useUiStore.getState().setHardwarePaneTab('hardware')],
+    ['openHardwareShelf', () => useUiStore.getState().openHardwareShelf('Amplifier')],
+    ['openHardwareBoardMenu', () => useUiStore.getState().openHardwareBoardMenu()],
+  ])('%s leaves it', (_name, go) => {
+    useUiStore.getState().openDisplayWorkspace('panel')
+    go()
+    expect(useUiStore.getState().workspaceMode).toBe('hardware')
+    expect(useUiStore.getState().designWorkspaceView).toEqual({ kind: 'graph' })
+  })
+})
+
 describe('uiStore.setStatus auto-clear', () => {
   beforeEach(() => {
     vi.useFakeTimers()

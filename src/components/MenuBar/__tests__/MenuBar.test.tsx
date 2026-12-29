@@ -9,7 +9,7 @@ import { useShowPlayback } from '../../../state/player/showPlayback'
 import type { SavedProject } from '../../../state/projectStore'
 import { openCommunityTab, postToCommunityTab } from '../../../utils/communityUpload'
 import { captureSharePreview } from '../../../utils/sharePreviewCapture'
-import { SHARE_URL_WARN_BYTES } from '../../../utils/shareGraph'
+import { readSharedWorkspace, SHARE_URL_WARN_BYTES } from '../../../utils/shareGraph'
 import { useUploadStore } from '../../../state/upload/uploadStore'
 import { MIC_NO_BOARD_MESSAGE, micUnsupportedMessage } from '../../../build/pins/micPinDefaults'
 import { BOARD_PROFILES } from '../../../build/boards/boardProfiles'
@@ -112,6 +112,54 @@ describe('MenuBar file menu', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
     delete (window as Window & { showOpenFilePicker?: unknown }).showOpenFilePicker
     delete (window as Window & { showSaveFilePicker?: unknown }).showSaveFilePicker
+  })
+
+  it('copies the values PANIC holds into a share link, not its zeros', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    stubClipboard(writeText)
+    const board = boardNodeForFqbn('esp32:esp32:esp32s3')
+    useGraphStore.setState({
+      nodes: [{ ...board, data: { ...board.data, properties: { ...board.data.properties, brightness: 200 } } }] as never[],
+    })
+    useGraphStore.getState().panic()
+
+    const { getByRole } = render(<MenuBar />)
+    fireEvent.click(getByRole('button', { name: 'File menu' }))
+    fireEvent.click(getByRole('menuitem', { name: 'Copy Graph Link' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+
+    window.location.hash = new URL(writeText.mock.calls[0][0] as string).hash
+    const shared = readSharedWorkspace()
+    window.location.hash = ''
+    useGraphStore.getState().restorePanic()
+    expect(shared?.workspace.nodes.find((node) => node.id === 'board')?.data.properties.brightness).toBe(200)
+  })
+
+  it('reads the Projects folder before opening a file the list does not hold', async () => {
+    const alpha = project('alpha', 'alpha', 'alpha-node', 200)
+    const friend = project('friend', 'friend', 'friend-node', 100)
+    const refreshFromDisk = useProjectStore.getState().refreshFromDisk
+    const readFolder = vi.fn(async () => {
+      useProjectStore.setState((state) => ({ projects: [...state.projects, friend] }))
+      return []
+    })
+    useUiStore.setState({ requestNewProjectDecision: vi.fn().mockResolvedValue('no') })
+    useProjectStore.setState({ projects: [alpha], currentProjectId: alpha.id, refreshFromDisk: readFolder })
+    try {
+      const { container, getByRole, getByText } = render(<MenuBar />)
+      const input = container.querySelector<HTMLInputElement>('input[accept=".json,.fastled-project.json"]')!
+      fireEvent.click(getByRole('button', { name: 'File menu' }))
+      fireEvent.click(getByText('Open Project File…'))
+      fireEvent.change(input, {
+        target: { files: [new File([JSON.stringify(friend)], 'friend.fastled-project.json', { type: 'application/json' })] },
+      })
+
+      await waitFor(() => expect(useProjectStore.getState().currentProjectId).toBe('friend'))
+      expect(readFolder).toHaveBeenCalledOnce()
+      expect(useProjectStore.getState().projects.map((entry) => entry.id).sort()).toEqual(['alpha', 'friend'])
+    } finally {
+      useProjectStore.setState({ refreshFromDisk })
+    }
   })
 
   it('shows a File dropdown with project actions and recents', () => {

@@ -8,6 +8,7 @@ import { isHardwareLibraryHiddenNodeType } from '../../build/hardware'
 import CreateGroupDialog, { type CreateGroupResult } from './CreateGroupDialog'
 import { createGroupFromSelection } from './groupStatus'
 import { focusNodeSoon } from './canvasFocus'
+import { absorbIntoCollection } from './collectionAbsorb'
 import ContextMenuShell from './ContextMenuShell'
 import { searchNodes } from './nodeSearch'
 import styles from './CanvasContextMenu.module.css'
@@ -316,12 +317,13 @@ export default function CanvasContextMenu({ x, y, flowPosition, connectFrom, onP
 
       const input = compatibleInputFor(def, connectFrom)
       if (input) {
-        onConnect({
+        const connection = {
           source: connectFrom.nodeId,
           sourceHandle: connectFrom.handleId,
           target: id,
           targetHandle: input.id,
-        })
+        }
+        if (!absorbIntoCollection(connection)) onConnect(connection)
         onPlaced?.(id, input.id, flowPosition)
       }
     } else {

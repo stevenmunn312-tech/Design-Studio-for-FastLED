@@ -181,12 +181,15 @@ export const TERMINAL_NODE_TYPES = new Set([
  * (src/utils/validateGraph.ts).
  *
  * Every MatrixOutput is a root, mirrors included — an output with nothing
- * wired into it still has to be set up. With no output at all there is nothing
- * to walk back from, so the graph is left alone and validation reports it.
+ * wired into it still has to be set up. A build with no LED output (a stream,
+ * a panel, a switched strip) is walked back from its other terminals. With no
+ * terminal at all there is nothing to walk back from, so the graph is left
+ * alone and validation reports it.
  */
 export function reachableFromOutputs(nodes: StudioNode[], edges: StudioEdge[], sink = 'MatrixOutput'): StudioNode[] {
   const outputs = nodes.filter((n) => n.data.nodeType === sink)
-  if (outputs.length === 0) return nodes
+  const terminals = nodes.filter((n) => TERMINAL_NODE_TYPES.has(n.data.nodeType))
+  if (outputs.length === 0 && terminals.length === 0) return nodes
   // Board carries no ports — it is the target authority codegen reads as
   // configuration (selectedPhysicalBoardProfile), so it is never "unreachable".
   //
@@ -198,7 +201,7 @@ export function reachableFromOutputs(nodes: StudioNode[], edges: StudioEdge[], s
   const roots = [
     ...outputs,
     ...nodes.filter((n) => n.data.nodeType === 'Board'),
-    ...nodes.filter((n) => TERMINAL_NODE_TYPES.has(n.data.nodeType)),
+    ...terminals,
     // No explicit root for the custom Display document node: it has no
     // physical existence of its own any more (see the panel/document split in
     // docs/design/displays.md#panel-ownership), so an

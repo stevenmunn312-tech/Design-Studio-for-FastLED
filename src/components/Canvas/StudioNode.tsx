@@ -66,7 +66,7 @@ import { midiChannel, midiUsesUart } from '../../state/peripherals/midiSource'
 import { keepsSavedPorts, partDerivedInputs, partDerivedOutputs } from '../../build/parts/partPorts'
 import { isPartPinRef } from '../../build/parts/partReferences'
 import { usePreviewStore } from '../../state/previewStore'
-import { useNodeDefaults } from '../../state/nodeDefaults'
+import { isNodeSavedDefault, useNodeDefaults } from '../../state/nodeDefaults'
 import {
   micSupportedForBoardProfile,
   MIC_NO_BOARD_MESSAGE,
@@ -380,6 +380,42 @@ interface LivePropertyControlsProps {
   unpinProperty: (pinId: string) => void
 }
 
+/** A field holding a number or an expression. The text stays as typed while it
+ *  still means the stored value: "0." stores 0, and redrawing that as "0"
+ *  would drop the point before the next digit. */
+function ExpressionInput({ ariaLabel, invalid, disabled, stored, shown, onWrite }: {
+  ariaLabel: string
+  invalid: boolean
+  disabled: boolean
+  stored: unknown
+  /** The wired value, shown in place of the stored one. */
+  shown?: string
+  onWrite: (value: number | string) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const parse = (raw: string) => {
+    const n = Number(raw)
+    return raw.trim() !== '' && Number.isFinite(n) ? n : raw
+  }
+  return (
+    <input
+      className={`nodrag ${styles.propInput}`}
+      type="text"
+      inputMode="decimal"
+      aria-label={ariaLabel}
+      aria-invalid={invalid ? 'true' : undefined}
+      disabled={disabled}
+      value={shown ?? (draft !== null && Object.is(parse(draft), stored) ? draft : String(stored))}
+      onWheelCapture={stopWheelWhileFocused}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        onWrite(parse(e.target.value))
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  )
+}
+
 const LivePropertyControls = memo(function LivePropertyControls({
   nodeId,
   nodeType,
@@ -439,11 +475,15 @@ const LivePropertyControls = memo(function LivePropertyControls({
   // "Set Default" is meant to keep tracking this node's settings, not just
   // snapshot them once — otherwise a pin edited after the checkbox was
   // ticked (e.g. MicInput's i2sWs) silently falls out of sync with the
-  // saved default until the user unchecks/rechecks it.
+  // saved default until the user unchecks/rechecks it. Only the node it was
+  // ticked on writes: MicInput is a singleton, any other type may have several.
+  const tracksDefault = useNodeDefaults((s) => nodeType === 'MicInput'
+    ? isCustomDefault
+    : s.ownerByType[nodeType] === nodeId)
   useEffect(() => {
-    if (!showSetDefault || !isCustomDefault) return
+    if (!showSetDefault || !tracksDefault) return
     useNodeDefaults.getState().setDefault(nodeType, rawProps, selectedFqbn)
-  }, [showSetDefault, isCustomDefault, nodeType, rawProps, selectedFqbn])
+  }, [showSetDefault, tracksDefault, nodeType, rawProps, selectedFqbn])
 
   // Port id matching a property key drives that property (evaluator convention);
   // the `paletteIn` port drives the `palette` property, and the `color` port
@@ -852,20 +892,13 @@ const LivePropertyControls = memo(function LivePropertyControls({
                 onChange={(e) => writeValue(e.target.value)}
               />
             ) : expressionCapable ? (
-              <input
-                className={`nodrag ${styles.propInput}`}
-                type="text"
-                inputMode="decimal"
-                aria-label={`${controlLabel} value or expression`}
-                aria-invalid={expressionInvalid ? 'true' : undefined}
+              <ExpressionInput
+                ariaLabel={`${controlLabel} value or expression`}
+                invalid={expressionInvalid}
                 disabled={disabled}
-                value={wired && live !== undefined ? String(live) : String(val)}
-                onWheelCapture={stopWheelWhileFocused}
-                onChange={(e) => {
-                  const raw = e.target.value
-                  const n = Number(raw)
-                  writeValue(raw.trim() !== '' && Number.isFinite(n) ? n : raw)
-                }}
+                stored={val}
+                shown={wired && live !== undefined ? String(live) : undefined}
+                onWrite={writeValue}
               />
             ) : typeof val === 'number' ? (
               <input
@@ -1076,7 +1109,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
             checked={isCustomDefault}
             aria-label={`Use these settings as the default for new ${nodeLabel} nodes`}
             onChange={(e) => {
-              if (e.target.checked) useNodeDefaults.getState().setDefault(nodeType, rawProps, selectedFqbn)
+              if (e.target.checked) useNodeDefaults.getState().setDefault(nodeType, rawProps, selectedFqbn, nodeId)
               else useNodeDefaults.getState().clearDefault(nodeType, selectedFqbn)
             }}
           />
@@ -1451,7 +1484,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
     : micUnsupportedMessage(d.properties.partId)
   const isCustomDefault = useNodeDefaults((s) => d.nodeType === 'MicInput'
     ? selectedFqbn in s.micOverridesByFqbn
-    : d.nodeType in s.overrides)
+    : isNodeSavedDefault(s, d.nodeType, id, d.properties as Record<string, unknown>))
 
   // Wave, Noise LFO and Envelope show a scope of their configured shape at
   // the top of the body; this shifts the port handles below it down by the

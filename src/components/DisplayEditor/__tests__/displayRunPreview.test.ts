@@ -36,6 +36,12 @@ describe('display run preview controls', () => {
     expect(stepDisplayControlValue(dial, 0.5, 1)).toBe(0.6)
   })
 
+  it('keeps a minimum finer than the step, as the board sends it', () => {
+    const offset = control('Slider', { min: 0.5, max: 10.5, step: 1 })
+    expect(stepDisplayControlValue(offset, 0.5, 1)).toBe(1.5)
+    expect(stepDisplayControlValue(offset, 1.5, 1)).toBe(2.5)
+  })
+
   it('reads a log Slider by its place along the travel and reports seconds on its step', () => {
     const slider = control('Slider', { min: 0.1, max: 120, step: 0.1, scale: 'log', orientation: 'horizontal' })
     const rect = { left: 0, top: 0, width: 300, height: 50 }

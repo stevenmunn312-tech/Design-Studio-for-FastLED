@@ -15,6 +15,7 @@ import {
 import { type MicModule, micModuleFor } from '../../state/peripherals/micModules'
 import { sanitizePin } from '../hardwarePins'
 import { resolveAudioCapabilitySource } from '../../state/audio/audioCapabilities'
+import { isEsp32S3Fqbn } from '../../state/audio/audioOutput'
 import { AUDIO_SOURCE_POSITION_CPP, audioSourceSwitchFor } from '../../state/audio/audioSourceSwitch'
 import type { GroupRegistry } from '../../state/evaluator/types'
 import { pitchGlobalsCpp, pitchHelperCpp } from '../helpers/pitchHelperCpp'
@@ -996,7 +997,7 @@ export function audioEngineForGraph(
   // PCM1802's MCLK path is implemented against the ESP32 I2S peripheral. The
   // UI and validation keep it off other families, but codegen stays defensive
   // for imported/hand-authored workspaces.
-  if (lineInput && (!fqbn.startsWith('esp32:esp32:esp32s3') || backend !== 'fastled-esp32')) return null
+  if (lineInput && (!isEsp32S3Fqbn(fqbn) || backend !== 'fastled-esp32')) return null
   const p = sourceNode.data.properties as Record<string, unknown>
   // The SPH0645 adapter is written against the classic ESP32's I2S registers;
   // validation refuses it elsewhere, and codegen stays defensive for imports.
@@ -1119,7 +1120,7 @@ export function captureSwitchSource(node: StudioNode, fqbn: string, port: number
   const noiseGate = Math.round(fc(p.noiseGate, MIC_DEFAULTS.noiseGate, 0, MIC_MAX_NOISE_GATE))
   const driverHeaders = ['#include <esp_idf_version.h>', '#if ESP_IDF_VERSION_MAJOR >= 5', '#include <driver/i2s_std.h>', '#else', '#include <driver/i2s.h>', '#endif']
   if (node.data.nodeType === 'LineInput') {
-    if (!fqbn.startsWith('esp32:esp32:esp32s3')) return null
+    if (!isEsp32S3Fqbn(fqbn)) return null
     const saved = String(p.channel ?? 'Both')
     const channel = saved === 'Left' || saved === 'Right' ? saved : 'Both'
     return {

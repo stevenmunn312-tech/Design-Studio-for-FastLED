@@ -29,6 +29,15 @@ describe('BoardPopup build-engine guidance', () => {
     })
   })
 
+  it('shows no port as chosen while none is selected, so the only one can be picked', () => {
+    useUploadStore.setState({ selectedPort: '' })
+    const { container } = render(<BoardPopup />)
+    const select = container.ownerDocument.querySelector('select') as HTMLSelectElement
+
+    expect(select.value).toBe('')
+    expect(select.selectedOptions[0].textContent).toBe('Choose a port…')
+  })
+
   it('offers both engines as plain choices for ESP32, with no experimental warning', () => {
     const { getByRole, queryByText } = render(<BoardPopup />)
 

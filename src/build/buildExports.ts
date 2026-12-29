@@ -1,3 +1,4 @@
+import { peripheralPadLabel, peripheralPowerNet, peripheralPowerPadIndex } from '../components/BuildDiagram/physicalDiagramLayout'
 import { boardDataProvenance, type PhysicalBoardProfile } from './boards/boardProfiles'
 import type { BuildProfile } from './buildProfile'
 import { injectionLocation, type ElectricalPlanSummary } from './power/electricalPlan'
@@ -221,6 +222,23 @@ function lampConnectionRows(item: HardwareManifestItem, controller: string): Bui
   return rows
 }
 
+/**
+ * The supply wire the diagram draws to a part's supply pad: same pad, same
+ * rail. None for a part the sheet gives no supply. A 12 V or 24 V part is fed
+ * from its own supply, never the controller.
+ */
+function supplyPadRows(item: HardwareManifestItem, controller: string): BuildConnectionRow[] {
+  const pad = peripheralPowerPadIndex(item)
+  const net = peripheralPowerNet(item)
+  if (pad === null || net === null) return []
+  const toTerminal = peripheralPadLabel(item, pad)
+  if (net === 'v12' || net === 'v24') {
+    const volts = net === 'v12' ? 12 : 24
+    return [{ from: `Module ${volts} V supply`, fromTerminal: `+${volts}V`, to: item.title, toTerminal, purpose: 'Module power — not from the controller' }]
+  }
+  return [{ from: controller, fromTerminal: net === 'v5' ? '5V / VIN' : '3V3', to: item.title, toTerminal, purpose: 'Module power' }]
+}
+
 export function buildConnectionRows(
   items: HardwareManifestItem[],
   plan: ElectricalPlanSummary,
@@ -386,6 +404,8 @@ export function buildConnectionRows(
         toTerminal: supplyVoltage === 3.3 ? '3V3' : 'VCC',
         purpose: 'Module power',
       })
+    } else {
+      rows.push(...supplyPadRows(item, controller))
     }
     rows.push(...lampConnectionRows(item, controller))
     // A panel SSR's control ground is printed A2-, not GND.

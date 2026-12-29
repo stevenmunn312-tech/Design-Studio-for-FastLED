@@ -158,6 +158,14 @@ export function ringStartAngle(props: Record<string, unknown>): number {
 }
 
 /**
+ * What a ring position adds before flooring to a pixel. On an even canvas the
+ * axis points sit exactly between two pixels, where float and double fall on
+ * opposite sides of 0.5; the little over sends both up. Sketches that build a
+ * ring track at run time add the same figure.
+ */
+export const RING_ROUND = 0.5001
+
+/**
  * Where each LED of a ring reads from on the composition canvas: one row-major
  * canvas index per physical LED, in wire order.
  *
@@ -191,9 +199,9 @@ export function ringSampleMap(
   const map = new Array<number>(count)
   for (let i = 0; i < count; i++) {
     const theta = start + (sign * i * 2 * Math.PI / count)
-    const x = Math.min(w - 1, Math.max(0, Math.round(cx + (radius * Math.sin(theta)))))
+    const x = Math.min(w - 1, Math.max(0, Math.floor(cx + (radius * Math.sin(theta)) + RING_ROUND)))
     // Canvas y grows downward, so 12 o'clock is -cos.
-    const y = Math.min(h - 1, Math.max(0, Math.round(cy - (radius * Math.cos(theta)))))
+    const y = Math.min(h - 1, Math.max(0, Math.floor(cy - (radius * Math.cos(theta)) + RING_ROUND)))
     map[i] = (y * w) + x
   }
   return map

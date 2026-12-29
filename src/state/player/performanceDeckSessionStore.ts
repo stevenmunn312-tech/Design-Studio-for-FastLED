@@ -45,10 +45,14 @@ interface PerformanceDeckSessionState {
   setMorphProgress: (t: number) => void
 }
 
+/** Closing the deck ends a Learn: only the open deck can take the capture, and
+ *  an armed one would hold back every MIDI binding until then. */
+const closedDeck = { deckOpen: false, midiLearnTarget: null, keyLearnAction: null }
+
 export const usePerformanceDeckSession = create<PerformanceDeckSessionState>((set) => ({
   deckOpen: false,
-  toggleDeck: () => set((s) => ({ deckOpen: !s.deckOpen })),
-  setDeckOpen: (open) => set({ deckOpen: open }),
+  toggleDeck: () => set((s) => (s.deckOpen ? closedDeck : { deckOpen: true })),
+  setDeckOpen: (open) => set(open ? { deckOpen: true } : closedDeck),
 
   midiLearnTarget: null,
   startMidiLearn: (target) => set({ midiLearnTarget: target }),

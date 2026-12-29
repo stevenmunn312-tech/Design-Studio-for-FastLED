@@ -307,6 +307,28 @@ describe('board links — the partition', () => {
 })
 
 describe('board links — presses and levels', () => {
+  it('holds a screen slider and Toggle through a sender restart, but not a screen Button', () => {
+    const touch = node('touch', 'TouchInput', on2, {
+      outputs: [
+        { id: 'widget:slide:out', dataType: 'float' },
+        { id: 'widget:tog:out', dataType: 'bool' },
+        { id: 'widget:btn:out', dataType: 'bool' },
+      ],
+    })
+    const screen = node('screen', 'TransportDisplay', on2, { inputs: [{ id: 'widget:tog:set', dataType: 'bool' }] })
+    const nodes = [...base, touch, screen]
+    const edges = [
+      ...baseEdges,
+      edge('touch', 'widget:slide:out', 'player', 'volume'),
+      edge('touch', 'widget:tog:out', 'player', 'play'),
+      edge('touch', 'widget:btn:out', 'player', 'next'),
+    ]
+    const held = Object.fromEntries(boardLinkSchema(nodes, edges).slots.map((slot) => (
+      [slot.sourceHandle, slot.link!.frames['board-2'][slot.slot].hold === true]
+    )))
+    expect(held).toEqual({ 'widget:slide:out': true, 'widget:tog:out': true, 'widget:btn:out': false })
+  })
+
   it('reads push switches and keys as presses, sensors as levels', () => {
     expect(isMomentaryBoolSource(node('b', 'ButtonBank', { buttons: singleButtonRow(0) }), FIRST_BUTTON_HANDLE, [])).toBe(true)
     expect(isMomentaryBoolSource(node('e', 'EncoderInput'), 'pressed', [])).toBe(true)

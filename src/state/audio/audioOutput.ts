@@ -26,6 +26,12 @@ export function isClassicEsp32Fqbn(fqbn: string): boolean {
   return targetFamilyFromFqbn(board) === 'esp32' && !/esp32p4/i.test(board)
 }
 
+/** An ESP32-S3 target, whatever its board id spells (`nano_nora` is one). */
+export function isEsp32S3Fqbn(fqbn: string): boolean {
+  if (!fqbn.startsWith('esp32:esp32:')) return false
+  return targetFamilyFromFqbn(fqbn.split(':').slice(0, 3).join(':')) === 'esp32-s3'
+}
+
 /** Targets supported by Studio's internal-DAC audio playback implementation.
  * Other boards can have hardware DACs without supporting that decoder path. */
 export function boardHasInternalDac(fqbn: string): boolean {

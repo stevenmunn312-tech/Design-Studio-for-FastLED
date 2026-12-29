@@ -85,6 +85,22 @@ describe('buildExports', () => {
       .toContain('Draft - unresolved,rules-v1,Mains wiring can kill.')
   })
 
+  it('gives each powered part the supply wire the diagram draws', () => {
+    const board = boardProfileById('espressif-esp32-s3-devkitc-1')
+    const manifest = buildHardwareManifest([node('joy', 'JoystickInput', { xPin: 4, yPin: 5, swPin: 6 })], [], 'esp32:esp32:esp32s3')
+    const joystick = manifest.primaryItems.find((item) => item.kind === 'joystick-input')!
+    const plan = calculateElectricalPlan(manifest, ensureBuildProfile({ version: 1 }), board)
+    const rows = buildConnectionRows(manifest.primaryItems, plan, board).filter((row) => row.to === joystick.title)
+    expect(rows).toContainEqual(expect.objectContaining({ fromTerminal: '3V3', purpose: 'Module power' }))
+
+    // On a 5 V-logic board the axes are read against 5 V.
+    const uno = node('board', 'Board', { profileId: 'arduino-uno-r3-dip' })
+    const onUno = buildHardwareManifest([uno, node('joy', 'JoystickInput', { xPin: 14, yPin: 15, swPin: 6 })], [], 'arduino:avr:uno')
+    const unoBoard = boardProfileById('arduino-uno-r3-dip')
+    const unoRows = buildConnectionRows(onUno.primaryItems, calculateElectricalPlan(onUno, ensureBuildProfile({ version: 1 }), unoBoard), unoBoard)
+    expect(unoRows).toContainEqual(expect.objectContaining({ to: joystick.title, fromTerminal: '5V / VIN' }))
+  })
+
   it('drives LED data from a 5 V-logic board through the resistor alone, with no level shifter', () => {
     const uno = node('board', 'Board', { profileId: 'arduino-uno-r3-dip' })
     const manifest = buildHardwareManifest([uno, outputNode({ dataPin: 6 })], [], 'arduino:avr:uno')

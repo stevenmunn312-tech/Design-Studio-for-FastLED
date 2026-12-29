@@ -232,7 +232,7 @@ export function showToSequence(
     const end = patterns[order + 1]?.event.t ?? show.durationMs
     const hold = Math.max(HOLD_MIN, (end - start) / unit)
     const at = show.events.filter((event) => event.t === start)
-    const transition = order === 0 ? undefined : at.find((event) => event.cmd === 'TRANSITION')
+    const transition = at.find((event) => event.cmd === 'TRANSITION')
     const speed = at.find((event) => event.cmd === 'SET_SPEED')
     const brightness = at.find((event) => event.cmd === 'SET_BRIGHTNESS')
     const energy = at.find((event) => event.cmd === 'SET_ENERGY')
@@ -257,7 +257,10 @@ export function showToSequence(
       ...(prior?.energy?.length ? { energy: prior.energy } : {}),
       hold,
       transition: transition ? String(transition.params.type ?? 'crossfade') : (prior?.transition ?? 'crossfade'),
-      transitionSec: transition ? Number(transition.params.duration ?? prior?.transitionSec ?? 1) : 0,
+      // The opening step has no TRANSITION on the axis, but its transition
+      // plays on every wrap, so it keeps the one it had.
+      transitionSec: transition ? Number(transition.params.duration ?? prior?.transitionSec ?? 1)
+        : order === 0 ? prior?.transitionSec ?? 0 : 0,
       ...(speed ? { speed: Number(speed.params.value) } : {}),
       ...(brightness ? { brightness: Number(brightness.params.value) } : {}),
       ...(energy ? { energyValue: Number(energy.params.value) } : {}),

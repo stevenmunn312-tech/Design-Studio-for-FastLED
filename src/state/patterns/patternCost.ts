@@ -14,6 +14,7 @@
 
 import { estimatePatternFirmwareRam, type PatternFirmwareRam, type PatternRamBudget } from '../../utils/validateGraph'
 import type { SavedPattern } from './patternLibrary'
+import { expandGroups } from '../expandGroups'
 
 export type CostBand = 'light' | 'medium' | 'heavy'
 
@@ -100,7 +101,9 @@ export interface PatternRamEstimate extends PatternFirmwareRam {
 export function patternRamEstimate(
   pattern: SavedPattern, dims: { w: number; h: number }, budget?: PatternRamBudget,
 ): PatternRamEstimate {
-  const ram = estimatePatternFirmwareRam(pattern.subgraph, dims)
+  // The model does not look inside Group nodes, so carried groups are inlined.
+  const { nodes, edges } = pattern.subgraph
+  const ram = estimatePatternFirmwareRam(pattern.groups ? expandGroups(nodes, edges, pattern.groups) : pattern.subgraph, dims)
   const estimate: PatternRamEstimate = {
     ...ram, w: dims.w, h: dims.h, bytesPerLed: ram.totalBytes / Math.max(1, dims.w * dims.h),
   }

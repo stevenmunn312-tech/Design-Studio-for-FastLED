@@ -87,6 +87,149 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- With the fbuild engine, an upload that succeeded after retrying a busy port
+  is no longer reported as failed.
+- Rechecking an unchanged design that is too large now says so, with the sizes,
+  instead of reporting 'Compile failed'.
+- Cancel now stops a board support install or update completely, not just the
+  current step.
+- Closing the Windows app during a build now asks only once, and can no longer
+  leave it running with no window.
+- Restarting a board with a Touch Screen no longer snaps another board back to a
+  slider's or toggle's start value.
+- The connection schedule and its CSV now list the power wire for joysticks,
+  displays, relay modules, sensors and other parts.
+- The power limit is now set at 5 V when a 5 V Stereo VU Meter shares a build
+  with a 12 V or 24 V LED output; it was set at the higher voltage, allowing far
+  more power than intended.
+- Battery runtime is no longer overstated, and the short-runtime warning no
+  longer goes missing, when LED outputs run at different voltages.
+- Printed signal-wiring pages no longer cut off the lower buttons on builds with
+  more than four LED outputs.
+- A control wired to something but not yet placed on the screen no longer stops
+  the build.
+- A Slider or Dial with a non-zero minimum and no start value now starts at its
+  minimum on the board instead of reporting 0.
+- A Step Control whose maximum is not on a whole step now sends and shows the
+  same value on the board as in the preview.
+- The preview of a Step Control, Slider or Dial no longer sends rounded values
+  the board would never send.
+- Degree signs and bullets from Text Value or Format Number now show on custom
+  screens instead of "?".
+- A second screen's transport or level control with the same role no longer does
+  nothing with no way to wire it; its Touch output is now shown.
+- Connect template controls no longer puts two wires into one input.
+- Rotating a screen design no longer pushes a Container's contents out of it.
+- The Clock layout no longer cuts the time and date to "12:..." on small colour
+  panels.
+- Clicking a widget in the screen editor no longer adds an undo step and loses
+  Redo.
+- Deleting a widget in a design shared by two panels now asks before removing
+  the second panel's wires.
+- Opening a project with an unavailable touch panel no longer deletes its Touch
+  control wires.
+- A Step Control with a minimum of 0.5 and a step of 1 no longer shows rounded
+  values.
+- The Music Player no longer replays the previous song's pattern change partway
+  into the next song.
+- A button or other signal wired to the Music Player's Beat input now fires
+  Player Particles on the uploaded SD player, not only in the preview.
+- Effects placed after a Pattern Slideshow now follow Master Speed on the board,
+  as they do in the preview.
+- The Music Player's Volume setting now takes effect, in the preview and on the
+  uploaded player.
+- A generated show for a song that fades out to silence no longer lights the
+  LEDs again right at the end.
+- Editing a sequence no longer turns the transition back to step 1 into a hard
+  cut.
+- Moving a step in the sequence editor no longer discards its transition, speed,
+  brightness and energy.
+- Arrow keys now nudge events in the show editor while Beat or Section snap is
+  on.
+- Seeking backwards during a Performance Generator show no longer freezes the
+  time display and cursor.
+- Live Stream to a HUB75 panel no longer dims the picture twice.
+- In builds with no LED output, unconnected nodes are no longer compiled into
+  the sketch, so a half-written Code node left on the canvas cannot break the
+  upload.
+- With a static IP and the DNS field left empty, the board now uses the gateway
+  for DNS, so host names resolve.
+- The preview no longer goes blank or stops updating after switching between a
+  standalone Stereo VU and a matrix.
+- Master Speed at 0 now freezes the preview completely.
+- GIF and WebM exports made with a pattern group open now use the Board
+  brightness and react to audio.
+- Color Trails' rainbow border on an LED string now shows the whole palette on
+  the board, not about half of it.
+- Spectrum Visualizer and Waveform no longer freeze or slow in the preview when
+  Master Speed is low.
+- A radial Gradient Field on a long LED string now renders correctly on AVR
+  boards.
+- A Keypad's Digit no longer reads 1 in the preview before any key is pressed.
+- Ring Gauge and String Particles no longer leave some ring LEDs dark on the
+  board.
+- A rotated Shape rectangle no longer has its corners cut off in the preview.
+- Tempo Clock locked to a steady Sync or Tap pulse now keeps pulsing Beat and
+  Bar.
+- A changing wired Count no longer restarts Flow Field, Starfield or Boids in
+  the preview.
+- Beat Phase no longer stays stuck on a too-slow tempo after a sparse intro or a
+  pause.
+- DDP and network DMX input no longer stop reaching the preview when you leave
+  the Graph tab.
+- Deleting one of two DDP or DMX Input nodes no longer silences the other.
+- A Power Converter on a board without the battery pack or PD trigger shows its
+  source voltage field again.
+- Button names can now contain spaces and be cleared before retyping.
+- Escape in a Web Remote settings field now discards the edit instead of saving
+  it.
+- Dragging a pattern to empty canvas and picking Pattern Collection now adds the
+  pattern to it.
+- Ticking "set default" on one LED output no longer saves another output's
+  settings.
+- Typing a decimal such as 0.5 into a number-or-expression field keeps the
+  point.
+- The first project guide no longer reports blockers on a two-board project that
+  Checks considers fine.
+- The I2C address repair button now works when a second board already uses that
+  address.
+- Moving a line back to a full board no longer silently assigns GPIO 0.
+- Unequal stereo VU rails now draw at their real relative lengths with every LED
+  in its place.
+- A button added on a second board now gets a pin that board actually has.
+- HUB75 and Line In are no longer refused on named ESP32 boards such as the Nano
+  ESP32 and Feather ESP32-S3.
+- When an audio source switch blocks Upload, Checks now says why.
+- Checks no longer says the LED output is missing when a Frame Stream or RGB
+  strip is the output.
+- Bare touch pads with low readings no longer get stuck as touched after slow
+  temperature or humidity drift.
+- Uploading a show to a Nano ESP32 no longer builds the player without PSRAM.
+- With only one port detected, the port list no longer looks selected when it is
+  not, which left Upload disabled.
+- The serial monitor now stops when the port or board changes instead of showing
+  the old board's output under the new port's name.
+- After the LED test's Color Order repair, the Debug node no longer offers to
+  change it straight back.
+- Pointing a Debug node at another part now clears the previous part's readings.
+- Two SD Video clips with similar file names no longer overwrite each other on
+  the SD card.
+- Library patterns containing nested groups are now scored and sized with the
+  nested parts included.
+- A share link copied during PANIC now carries your real brightness and control
+  values, not the blackout.
+- MIDI bindings no longer stop working after closing the Control Deck while it
+  was listening.
+- Adding a quick recipe inside a pattern group no longer creates a second LED
+  output or broken wiring; the recipe is added to the main graph.
+- Changing brightness during PANIC with a pattern group open no longer lights
+  the output, and Restore keeps the new value.
+- Disconnecting or re-routing a panel's Display wire now updates the Touch
+  node's outputs straight away.
+- Opening a project file that was copied into the Projects folder no longer
+  fails to save or later duplicates it.
+- Jumping to Hardware from Graph Health while editing a screen no longer hides
+  the parts shelf and preview.
 - A Sequence step's Speed, Energy, Brightness and named-input values changed the
   preview but never reached the board. Pattern Slideshow and Music Player
   sketches now play them, ramps included, for each pattern that has the matching

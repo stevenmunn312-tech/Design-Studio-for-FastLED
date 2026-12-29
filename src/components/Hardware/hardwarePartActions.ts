@@ -6,6 +6,7 @@ import { resolveDefaultProperties } from '../../state/nodeDefaults'
 import { assignHardwarePartPins, suggestedPinsOrFree } from '../../build/pins/i2cPinAssignment'
 import { RELOCATABLE_PIN_REQUESTS, withAssignedPins } from '../../build/pins/pinRetarget'
 import { micModuleFor } from '../../state/peripherals/micModules'
+import { isEsp32S3Fqbn } from '../../state/audio/audioOutput'
 import { micSupportedForBoard, micUnsupportedMessage } from '../../build/pins/micPinDefaults'
 import {
   boardPartitionOf, ensureRootAudioNode, ensureRootClockNode, ensureRootReaderNode, rootGraphEdges, rootGraphNodes, useGraphStore,
@@ -116,7 +117,7 @@ export function inputPartActions({
    */
   const inputPartBlocker = (entry: InputPartEntry): string | null => {
     if (entry.singleton && hasPartOfType(entry.nodeType)) return `One ${entry.label.toLowerCase()} per board`
-    if (entry.fqbnPrefix && !selectedFqbn.startsWith(entry.fqbnPrefix)) {
+    if (entry.requiresEsp32S3 && !isEsp32S3Fqbn(selectedFqbn)) {
       return 'PCM1802 line-in capture currently requires an ESP32-S3 board'
     }
     // A microphone the app captures itself is written for one chip; say so on

@@ -508,7 +508,8 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`  { /* GradientField: ${type} */`)
     if (type !== 'radial') ln(`    float _ga=(${f('angle', 'angle', 0)})*0.017453292519943f;`)
     if (type === 'linear') ln(`    float _gca=cosf(_ga),_gsa=sinf(_ga),_gsp=fmaxf(1e-6f,fabsf(_gca)*(WIDTH-1)+fabsf(_gsa)*(HEIGHT-1));`)
-    if (type === 'radial') ln(`    float _gsp=fmaxf(1e-6f,0.5f*sqrtf((float)((WIDTH-1)*(WIDTH-1)+(HEIGHT-1)*(HEIGHT-1))));`)
+    // Cast before multiplying: AVR's int is 16 bits, and a long string's square passes it.
+    if (type === 'radial') ln(`    float _gsp=fmaxf(1e-6f,0.5f*sqrtf((float)(WIDTH-1)*(WIDTH-1)+(float)(HEIGHT-1)*(HEIGHT-1)));`)
     ln(`    float _gcx=${f('cx', 'cx', 0.5)}*(WIDTH-1),_gcy=${f('cy', 'cy', 0.5)}*(HEIGHT-1),_gof=${f('offset', 'offset', 0)},_grp=${floatLit(repeat)};`)
     let scroll = ''
     if (scrolls) {

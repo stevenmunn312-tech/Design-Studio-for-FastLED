@@ -667,3 +667,28 @@ def test_closing_mid_run_asks_and_an_idle_close_does_not():
     assert launcher._allow_close(lambda: True, ask(False)) is False
     assert launcher._allow_close(lambda: True, ask(True)) is True
     assert asked == [True, True]
+
+
+def test_a_close_confirmed_mid_run_is_not_asked_about_again():
+    asked: list[bool] = []
+
+    def confirm() -> bool:
+        asked.append(True)
+        return len(asked) == 1
+
+    window = _ClosingWindow(polls=1)
+    saving = launcher.SaveBeforeClose(window, interval=0)
+    window.destroy = lambda: window.calls.append(f"closed {saving.allow_close(confirm)}")
+    saving.finish = lambda: None  # the saves are run by hand below
+    assert saving.allow_close(confirm) is False  # Yes: the saves start
+    launcher.SaveBeforeClose.finish(saving)  # destroy() raises the close again
+    assert window.calls[-1] == "closed True"
+    assert asked == [True]
+
+
+def test_a_close_refused_mid_run_keeps_the_window_and_asks_next_time():
+    window = _ClosingWindow(polls=1)
+    saving = launcher.SaveBeforeClose(window, interval=0)
+    assert saving.allow_close(lambda: False) is False
+    assert saving.allow_close(lambda: False) is False
+    assert window.calls == []

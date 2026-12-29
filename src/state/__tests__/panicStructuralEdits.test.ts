@@ -2,7 +2,7 @@
 // What a person can do to the graph while PANIC has it blacked out, and whether
 // their own values survive it.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { useGraphStore, ROOT_GRAPH_ID, clearStashedGraphHistory } from '../graphStore'
+import { useGraphStore, ROOT_GRAPH_ID, clearStashedGraphHistory, rootGraphNodes } from '../graphStore'
 import type { StudioNode } from '../graphStore'
 import { NODE_LIBRARY } from '../nodeLibrary'
 import { captureWorkspace } from '../workspacePersistence'
@@ -191,6 +191,19 @@ describe('editing and sharing while PANIC is active', () => {
     store().restorePanic()
     expect(live('sc', 'r')).toBe(5)
     expect(live('sc', 'g')).toBe(99)
+  })
+
+  it('holds an edit to a root part made while a group is open', () => {
+    useGraphStore.setState({ nodes: [...store().nodes, node('board', 'Board', { brightness: 90 })] })
+    store().createGroup('Fade', ['sc'])
+    const group = store().nodes.find((n) => n.data.nodeType === 'Group')!
+    const brightness = () => rootGraphNodes(store()).find((n) => n.id === 'board')!.data.properties.brightness
+    store().enterGraph((group.data.properties as { groupId: string }).groupId)
+    store().panic()
+    store().updateNodeProperty('board', 'brightness', 200)
+    expect(brightness()).toBe(0)
+    store().restorePanic()
+    expect(brightness()).toBe(200)
   })
 
   it('saves a group to the library with its own values, not the blackout', async () => {

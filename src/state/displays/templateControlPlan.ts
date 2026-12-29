@@ -296,6 +296,15 @@ export function templateControlPlan(
       }
       continue
     }
+    // An input takes one wire, so a second control with the same role (a
+    // duplicated screen's Next) is left alone rather than planned onto it.
+    if (wires.some((wire) => wire.targetPort === target.port)) {
+      unrouted.push({
+        widgetId: widget.id, role,
+        reason: `Another control on this screen is already being connected to ${target.port} on ${sourceLabel(sourceNode)}.`,
+      })
+      continue
+    }
 
     wires.push({
       widgetId: widget.id,

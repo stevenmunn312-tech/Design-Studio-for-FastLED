@@ -387,10 +387,14 @@ class SaveBeforeClose:
         self._started = False
         self._finished = False
 
-    def allow_close(self) -> bool:
+    def allow_close(self, confirm=lambda: True) -> bool:
+        """``confirm`` is asked about the user's close only: closing again
+        after the saves must not ask a second time."""
         if self._finished:
             return True
         if not self._started:
+            if not confirm():
+                return False
             self._started = True
             threading.Thread(target=self.finish, name="fls-save-before-close", daemon=True).start()
         return False
@@ -618,8 +622,8 @@ def run_native_window(app, url: str, data: Path) -> None:
     # mid-build is caught here. Exiting stops the run (toolchain's atexit).
     # An allowed close then waits for the page's saves to land.
     saving = SaveBeforeClose(window)
-    window.events.closing += lambda: (
-        _allow_close(toolchain.user_run_active, _ask_to_close) and saving.allow_close())
+    window.events.closing += lambda: saving.allow_close(
+        lambda: _allow_close(toolchain.user_run_active, _ask_to_close))
     try:
         # A persistent profile keeps localStorage (autosave, preferences) and
         # granted microphone/MIDI permissions between launches.

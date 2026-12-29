@@ -11,7 +11,9 @@ import { usePerformanceDeckSession } from '../../state/player/performanceDeckSes
 import { useAudioStore } from '../../state/audio/audioStore'
 import { graphAudioCapabilityKind, graphAudioCapabilitySource, graphPreviewsComputerInput } from '../../state/audio/audioCapabilities'
 import { useShowPlayback } from '../../state/player/showPlayback'
-import { useProjectStore, type SavedProject } from '../../state/projectStore'
+import { isEsp32S3Fqbn } from '../../state/audio/audioOutput'
+import { savesSettled, useProjectStore, type SavedProject } from '../../state/projectStore'
+import { withPanicRestored } from '../../state/panicValues'
 import { PRIMARY_UPLOAD_TARGET_KEY } from '../../state/uploadTargets'
 import { boardByFqbn, useUploadStore } from '../../state/upload/uploadStore'
 import {
@@ -191,8 +193,7 @@ export default function MenuBar() {
   const hasLineInputNode = audioInputType === 'LineInput'
   const selectedBoardProfile = useGraphStore((s) => selectedPhysicalBoardProfile(rootGraphNodes(s)))
   const micSupported = micSupportedForBoardProfile(selectedBoardProfile, audioInputPartId)
-  const lineInputSupported = selectedBoardProfile?.compatibleFqbns
-    .some((fqbn) => fqbn.startsWith('esp32:esp32:esp32s3')) === true
+  const lineInputSupported = selectedBoardProfile?.compatibleFqbns.some(isEsp32S3Fqbn) === true
   const micActive = useAudioStore((s) => s.micActive)
   const startAudio = useAudioStore((s) => s.startAudio)
   const stopAudio = useAudioStore((s) => s.stopAudio)
@@ -300,7 +301,8 @@ export default function MenuBar() {
   }
 
   const handleCopyShareLink = async () => {
-    const { nodes, edges, graphData, graphs, activeGraphId, buildProfile, performanceDeck, displayDocuments } = useGraphStore.getState()
+    // PANIC's zeros are not the person's work: the link carries what Restore would.
+    const { nodes, edges, graphData, graphs, activeGraphId, buildProfile, performanceDeck, displayDocuments } = withPanicRestored(useGraphStore.getState())
     // Downloaded parts ride along (signed), so the receiver does not meet held nodes.
     const parts = collectSavedParts([...nodes, ...Object.values(graphData ?? {}).flatMap((graph) => graph.nodes)])
     const url = buildShareUrl({
@@ -553,6 +555,14 @@ export default function MenuBar() {
     }
     if (options?.saveCurrentFirst && currentProject) {
       useProjectStore.getState().saveCurrentWorkspace(captureWorkspace(useGraphStore.getState()), { userSave: true })
+    }
+    // The file may sit in the Projects folder unread by this list, copied there
+    // since it was last read. Read the folder first, so the open is weighed
+    // against that file: added blind, its saves would be refused as a conflict.
+    // With no open project the read would pick one for the canvas, so not then.
+    if (currentProject && !useProjectStore.getState().projects.some((entry) => entry.id === project.id)) {
+      await savesSettled()
+      await useProjectStore.getState().refreshFromDisk()
     }
     let opened = project
     const loaded = await loadWorkspaceAfterParts(project.workspace.nodes, project.workspace.edges, project.workspace, () => {

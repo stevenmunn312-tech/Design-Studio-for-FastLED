@@ -13,6 +13,16 @@ function node(id: string, nodeType: string, category: string, props: Record<stri
 
 const outputNode = node('out', 'MatrixOutput', 'output', { width: 8, height: 12, chipset: 'WS2812B', colorOrder: 'GRB', dataPin: 5 })
 
+describe('streamed frames arrive already dimmed', () => {
+  it('leaves a HUB75 panel at full brightness, not the Board\'s a second time', () => {
+    const sketch = generateStreamReceiverSketch([
+      node('board', 'Board', 'hardware', { profileId: 'espressif-esp32-s3-devkitc-1', brightness: 64 }),
+      node('out', 'MatrixOutput', 'output', { form: 'hub75', chipset: 'HUB75', width: 64, height: 32 }),
+    ])!
+    expect(sketch).toContain('dma_display->setBrightness8(255);')
+  })
+})
+
 describe('streamLayoutForGraph', () => {
   it('returns null without a MatrixOutput node', () => {
     expect(streamLayoutForGraph([])).toBeNull()

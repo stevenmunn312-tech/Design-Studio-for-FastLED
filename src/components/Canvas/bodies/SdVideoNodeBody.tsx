@@ -4,6 +4,7 @@ import { useUiStore } from '../../../state/uiStore'
 import { compositionDims } from '../../../state/output/outputRouting'
 import {
   asSdVideoClip, sdvBandwidth, sdvPath, SDV_BANDWIDTH_WARN, SDV_MAX_FPS,
+  uniqueSdvName,
 } from '../../../state/evaluator/sdVideo'
 import { deleteSdVideo, getSdVideoBytes, loadSdVideo, onSdVideoChange, saveSdVideo } from '../../../state/sdVideoStore'
 import { decodeVideoToClip } from '../../../utils/sdVideoImport'
@@ -21,6 +22,17 @@ function clipUsedElsewhere(clipId: string, nodeId: string): boolean {
   const graphs = [state.nodes, ...Object.values(state.graphData ?? {}).map((graph) => graph?.nodes ?? [])]
   return graphs.some((nodes) => nodes.some((node) =>
     node.id !== nodeId && asSdVideoClip((node.data.properties as Record<string, unknown>).clip)?.id === clipId))
+}
+
+/** The card files the other SD Video clips use. A clip this node shares with a
+ *  copy of itself counts too: the new one must not overwrite it. */
+function cardPathsOfOtherClips(nodeId: string): string[] {
+  const state = useGraphStore.getState()
+  const stored = Object.entries(state.graphData ?? {}).filter(([id]) => id !== state.activeGraphId)
+  return [state.nodes, ...stored.map(([, graph]) => graph?.nodes ?? [])].flat().flatMap((node) => {
+    const other = node.id !== nodeId && asSdVideoClip((node.data.properties as Record<string, unknown>).clip)
+    return other ? [sdvPath(other.name)] : []
+  })
 }
 
 // The SD Video node's controls. The frame preview above it is the generic one
@@ -62,7 +74,7 @@ export default function SdVideoNodeBody({ nodeId }: { nodeId: string }) {
       const id = crypto.randomUUID()
       await saveSdVideo(id, imported.bytes)
       updateNodeProperty(nodeId, 'clip', {
-        id, name: file.name, w: imported.w, h: imported.h, fps: imported.fps, frames: imported.frames,
+        id, name: uniqueSdvName(file.name, cardPathsOfOtherClips(nodeId)), w: imported.w, h: imported.h, fps: imported.fps, frames: imported.frames,
       })
       if (clip && !clipUsedElsewhere(clip.id, nodeId)) void deleteSdVideo(clip.id)
       const cut = imported.truncated ? ' (cut to the length limit)' : ''

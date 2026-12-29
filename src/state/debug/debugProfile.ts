@@ -64,6 +64,9 @@ export interface DebugContext {
   logicVolts: number
   /** The multiplexer channel the part is on, when the project can open it. */
   i2cChannel?: DebugI2cChannel
+  /** The part's properties when the running probe sketch was built, which can
+   *  differ from `props` once a repair or an edit has changed them. */
+  testedProps?: Record<string, unknown>
 }
 
 /** One channel of one multiplexer: the multiplexer node, its address and the channel. */

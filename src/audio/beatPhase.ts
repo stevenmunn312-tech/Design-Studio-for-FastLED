@@ -22,8 +22,10 @@ export function beatPhaseBeatsPerBar(value: number): number {
  * - `shortest`: a beat sooner than this share of the interval (a flam or a
  *   stray offbeat) resyncs Phase but does not change the tempo; a longer gap
  *   is divided by the beats it spans, so a missed beat does not halve it.
+ * - `relock`: this many short gaps in a row are no flam but the real beat (the
+ *   first two beats were a pause apart), so it takes that interval.
  */
-export const BEAT_PHASE_SYNC = { follow: 0.5, holdBeats: 2, shortest: 0.5 } as const
+export const BEAT_PHASE_SYNC = { follow: 0.5, holdBeats: 2, shortest: 0.5, relock: 3 } as const
 
 export interface BeatPhaseState {
   phase: number
@@ -35,20 +37,33 @@ export interface BeatPhaseState {
   lastBeat: number
   /** Measured seconds per beat, or 0 until two beats have arrived. */
   interval: number
+  /** Gaps in a row too short for `interval`. */
+  short: number
 }
 
 /** One pass of Beat Phase at `now` seconds of the wall clock. The firmware
  *  twin is `beatPhaseLines` in src/nodes/audio/codegen.ts. */
 export function beatPhaseStep(prev: BeatPhaseState | undefined, now: number, bpm: number, beat: boolean): BeatPhaseState {
-  const state = prev ?? { phase: 0, count: 0, lastT: now, prevBeat: false, lastBeat: -1, interval: 0 }
+  const state = prev ?? { phase: 0, count: 0, lastT: now, prevBeat: false, lastBeat: -1, interval: 0, short: 0 }
   const dt = Math.max(0, now - state.lastT)
-  let { phase, count, lastBeat, interval } = state
+  let { phase, count, lastBeat, interval, short } = state
   if (beat && !state.prevBeat) {
     if (lastBeat >= 0) {
       let gap = now - lastBeat
-      if (interval > 0) gap = gap < interval * BEAT_PHASE_SYNC.shortest ? -1 : gap / Math.max(1, Math.round(gap / interval))
+      let relock = false
+      if (interval > 0) {
+        if (gap >= interval * BEAT_PHASE_SYNC.shortest) {
+          short = 0
+          gap /= Math.max(1, Math.round(gap / interval))
+        } else if (++short < BEAT_PHASE_SYNC.relock) {
+          gap = -1
+        } else {
+          relock = true
+          short = 0
+        }
+      }
       if (gap >= 60 / BEAT_PHASE_BPM.max && gap <= 60 / BEAT_PHASE_BPM.min) {
-        interval = interval > 0 ? interval + (gap - interval) * BEAT_PHASE_SYNC.follow : gap
+        interval = interval > 0 && !relock ? interval + (gap - interval) * BEAT_PHASE_SYNC.follow : gap
       }
     }
     lastBeat = now
@@ -59,5 +74,5 @@ export function beatPhaseStep(prev: BeatPhaseState | undefined, now: number, bpm
     if (interval > 0 && now - lastBeat < interval * BEAT_PHASE_SYNC.holdBeats) phase = Math.min(phase, 1)
     else if (phase >= 1) { count += Math.floor(phase); phase -= Math.floor(phase) }
   }
-  return { phase, count, lastT: now, prevBeat: beat, lastBeat, interval }
+  return { phase, count, lastT: now, prevBeat: beat, lastBeat, interval, short }
 }

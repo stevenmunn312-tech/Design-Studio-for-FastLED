@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscapeLayer } from '../../hooks/useEscapeLayer'
-import { autoConnectPlacedNode, canAddNodeType, SINGLETON_NODE_TYPES, useGraphStore, reachableGroupRegistry, playCollectionWith, type CollectionPlayerType } from '../../state/graphStore'
+import { autoConnectPlacedNode, canAddNodeType, SINGLETON_NODE_TYPES, ROOT_GRAPH_ID, useGraphStore,reachableGroupRegistry, playCollectionWith, type CollectionPlayerType } from '../../state/graphStore'
 import { useUiStore } from '../../state/uiStore'
 import { useAudioStore } from '../../state/audio/audioStore'
 import { usePatternLibrary, withRegisteredGroups, type SavedPattern } from '../../state/patterns/patternLibrary'
@@ -904,6 +904,11 @@ function Sidebar() {
   }
 
   const handleRecipeDrop = (recipe: RecipeCard) => {
+    // A recipe is wired to the project's audio and LED output, which live on
+    // the root graph, and a wire cannot cross graphs: it is added there, even
+    // with a pattern group open.
+    const leftGroup = useGraphStore.getState().activeGraphId !== ROOT_GRAPH_ID
+    if (leftGroup) useGraphStore.getState().enterGraph(ROOT_GRAPH_ID)
     const existing = useGraphStore.getState().nodes
     // The first node of each type, so a reused LED output is the project's
     // primary one.
@@ -985,10 +990,11 @@ function Sidebar() {
         setStatus('Microphone could not start. Check browser permission and the selected audio input.', 'error')
       })
     }
+    const added = leftGroup ? `${recipe.title} recipe added to the main graph` : `${recipe.title} recipe added`
     setStatus(
       omittedSingletons.has('MatrixOutput')
-        ? `${recipe.title} recipe added — wire it into your existing LED output when ready`
-        : `${recipe.title} recipe added`,
+        ? `${added} — wire it into your existing LED output when ready`
+        : added,
       'success',
     )
   }

@@ -13,7 +13,7 @@ import {
   type BatterySourceWindow,
 } from '../../state/peripherals/battery'
 import { recommendConductor, recommendFuse, recommendFuseClass, standardFuseRatingFor, type ConductorRecommendation, type FuseClassRule, type FuseRecommendation } from './electricalRules'
-import type { ElectricalPlanIssue, ElectricalPlanTotals, ControllerSupplyPlan } from './electricalPlan'
+import type { ElectricalPlanIssue, ElectricalPlanTotals, ControllerSupplyPlan, OutputElectricalPlan } from './electricalPlan'
 import { sourceWindowIssues, type PlanSource } from './planSource'
 import { converterRoles, powerConverterModules } from '../../state/peripherals/powerConverter'
 
@@ -88,6 +88,7 @@ export function planBattery(
   manifest: HardwareManifest,
   totals: ElectricalPlanTotals | undefined,
   controllerSupply: ControllerSupplyPlan | undefined,
+  outputs: readonly Pick<OutputElectricalPlan, 'nominalVoltage' | 'designCurrentMa' | 'operatingCurrentCapMa'>[],
 ): BatteryPlanResult {
   const packs = packItems(manifest)
   const modules = modulesFor(manifest)
@@ -210,11 +211,12 @@ export function planBattery(
     return partId ? partById(partId)?.powerConverter?.typicalEfficiency : undefined
   }).filter((value): value is number => typeof value === 'number')
   const efficiency = converterEfficiencies.length > 0 ? Math.min(...converterEfficiencies) : output?.spec.output?.typicalEfficiency
-  const fullWhiteOutputW = ((totals?.designCurrentMa ?? 0) / 1000) * (totals?.nominalVoltage ?? 5)
+  // Power is summed output by output: an amp at 12 V is not an amp at 5 V.
+  const fullWhiteOutputW = outputs.reduce((sum, led) => sum + (led.designCurrentMa / 1000) * led.nominalVoltage, 0)
   const runtimeHours = fullWhiteOutputW > 0 && efficiency
     ? Number((pack.energyWh / (fullWhiteOutputW / efficiency)).toFixed(2))
     : undefined
-  const limitedOutputW = ((totals?.operatingCurrentCapMa ?? 0) / 1000) * (totals?.nominalVoltage ?? 5)
+  const limitedOutputW = outputs.reduce((sum, led) => sum + ((led.operatingCurrentCapMa ?? 0) / 1000) * led.nominalVoltage, 0)
   const limitedRuntimeHours = limitedOutputW > 0 && efficiency
     ? Number((pack.energyWh / (limitedOutputW / efficiency)).toFixed(2))
     : undefined

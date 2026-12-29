@@ -9,6 +9,8 @@ import type { ShowFile } from '../../types/showFile'
 import { controllerSettings } from '../../build/controllerSettings'
 import { codeSandboxesAwaitingFirstFrame, settleCodeSandboxes } from '../../state/codeSandboxRuntime'
 import { clearInstanceStateByPrefix } from '../../state/evaluator/memory'
+import { audioGroupInputParamIds, openGroupInputsFor } from '../../state/evaluator/openGroupInputs'
+import type { AudioCapabilityKind } from '../../state/audio/audioCapabilities'
 
 // Offline capture engine for the preview recorder: evaluates the graph
 // deterministically from t = 0 at the chosen capture fps — independent of the
@@ -38,6 +40,13 @@ export interface CaptureOptions {
   edges: StudioEdge[]
   groups: GroupRegistry
   trusted: boolean
+  /** The root graph, when `nodes` is what is open on the canvas. The Board
+   *  brightness is read from it and, as in the live preview, applies to the
+   *  frame even with no LED output to route into. */
+  hardwareNodes?: StudioNode[]
+  /** Set when `nodes` is an open pattern group: the live source its unbound
+   *  audio inputs take, as `openGroupAudioKind` picks it. */
+  openGroupKind?: AudioCapabilityKind | null
   gridW: number
   gridH: number
   outputId?: string
@@ -63,15 +72,6 @@ export interface CaptureOptions {
 
 function masterBrightnessScale(brightness: number): number {
   return brightness >= 255 ? 1 : brightness / 255
-}
-
-/** LEDPreview's applyMasterBrightness, in place. Safe to mutate here because
- *  the frame is routeFrame's own fresh per-call allocation, never the
- *  evaluator's pooled buffer. */
-function scaleFrame(frame: Frame, scale: number): Frame {
-  if (scale === 1) return frame
-  for (const row of frame) for (const px of row) { px.r *= scale; px.g *= scale; px.b *= scale }
-  return frame
 }
 
 /** Fold a (possibly supersampled) frame down to packed RGB bytes, averaging
@@ -181,7 +181,9 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
   // 32x32 region out of it, leaving 3/4 of the packed frame black.
   const renderPass = route ? outputRenderPassFor(route, outputRenderPasses(nodes, edges)) : null
   const composition = renderPass ? { w: renderPass.width, h: renderPass.height } : { w: gridW, h: gridH }
-  const brightness = masterBrightnessScale(controllerSettings(nodes).brightness)
+  const brightness = masterBrightnessScale(controllerSettings(opts.hardwareNodes ?? nodes).brightness)
+  const openGroupKind = opts.openGroupKind ?? null
+  const groupAudioParams = openGroupKind ? audioGroupInputParamIds(nodes) : []
   // The routed frame's true shape. gridW/gridH is the caller's expectation and
   // only applies when there is no route to size against.
   const outW = route?.width ?? gridW
@@ -232,9 +234,13 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
       // the reachable set this always evaluated — Master Speed is a sink, so it
       // is in that set rather than an extra pass.
       if (playback) setShowPassPosition(passPrefix, playback.posMs + ((i - warmup - lead) * 1000) / fps)
+      // An open group has no Audio node for the recorded frame to replace.
+      const groupInputs = !openGroupKind ? undefined
+        : audio ? Object.fromEntries(groupAudioParams.map((paramId) => [paramId, audio]))
+          : openGroupInputsFor(nodes, openGroupKind)
       const pass = evaluateGraphFull(
         evaluationNodes, edges, tick, composition.w, composition.h, groups, false, trusted,
-        passPrefix, audio, elapsedTick,
+        passPrefix, audio, elapsedTick, groupInputs,
       )
       speed = masterSpeedFromOutputs(evaluationNodes, pass.outputs)
       if (i === 0 && codeSandboxesAwaitingFirstFrame(prefix)) lead = 1
@@ -242,9 +248,10 @@ export async function captureSequence(opts: CaptureOptions): Promise<Uint8Clampe
       const routed = route ? routeFrame(rendered, route, composition.w, composition.h) : rendered
       // Same order as LEDPreview's loop: route → master brightness → idle
       // fallback (undimmed; it isn't real output).
-      let frame = routed && route ? scaleFrame(routed, brightness) : routed
-      if (!frame) frame = idleFrame(tick, outW, outH)
-      if (i >= warmup + lead) frames.push(frameToBytes(frame, 1, 1, outW, outH))
+      // Scaled while packing: with no route the frame is the evaluator's own.
+      const scale = routed && (route || opts.hardwareNodes) ? brightness : 1
+      const frame = routed ?? idleFrame(tick, outW, outH)
+      if (i >= warmup + lead) frames.push(frameToBytes(frame, 1, scale, outW, outH))
       opts.onProgress?.(i + 1, warmup + lead + renderCount)
       // Wait for the Code workers, or every frame here would read the same one.
       await settleCodeSandboxes(prefix)

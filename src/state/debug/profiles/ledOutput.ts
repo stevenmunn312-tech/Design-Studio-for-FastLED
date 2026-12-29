@@ -61,15 +61,20 @@ function ledFindings(ctx: DebugContext, answers: MeterReadings = {}): DebugFindi
       detail: 'Based on the test, solid colours flicker or mix. The data line is marginal: shorten it, add a 330 Ω resistor near the board, check the common ground, and fit a level shifter on a 3.3 V board.',
     })
   } else if (typeof red === 'string' && typeof green === 'string') {
-    const configured = String(ctx.props.colorOrder ?? 'GRB')
+    // The answers were seen under the order the test was built with; a repair
+    // since then has only changed what the project is set to.
+    const configured = String((ctx.testedProps ?? ctx.props).colorOrder ?? 'GRB')
+    const current = String(ctx.props.colorOrder ?? 'GRB').toUpperCase()
     const actual = actualColorOrder(configured, red, green)
-    if (actual === null) {
+    if (actual !== null && actual === current && actual !== configured.toUpperCase()) {
+      findings.push({ id: 'probe-colour', tone: 'ok', title: 'Color Order now matches the strip', detail: `Based on your answers, the strip’s order is ${actual}, which Color Order is now set to. Run the diagnostic again to see it.` })
+    } else if (actual === null) {
       findings.push({ id: 'probe-colour', tone: 'suspect', title: 'The colours do not add up', detail: 'Based on your answers, red and green showed as the same colour. Watch one more cycle and answer again.' })
-    } else if (actual === configured.toUpperCase()) {
+    } else if (actual === current) {
       findings.push({ id: 'probe-colour', tone: 'ok', title: 'Colours are correct', detail: `Based on the test, the strip shows the colours sent: its order is ${actual}.` })
     } else {
       findings.push({
-        id: 'probe-colour', tone: 'fault', title: `The strip’s colour order is ${actual}, not ${configured.toUpperCase()}`,
+        id: 'probe-colour', tone: 'fault', title: `The strip’s colour order is ${actual}, not ${current}`,
         detail: 'Based on your answers, the strip lights its channels in another order. Setting Color Order to match fixes every pattern.',
         repair: { label: `Set Color Order to ${actual}`, nodeId: ctx.node.id, properties: { colorOrder: actual } },
       })

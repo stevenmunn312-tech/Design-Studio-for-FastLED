@@ -660,8 +660,11 @@ function editPropertiesUnderPanic(
 ): Partial<GraphState> | GraphState {
   const syncVu = Object.keys(updates).some(isStereoVuRailCountKey)
   const held = s.panicActive ? s.panicRestoreValues : null
+  // The graph the node is in, as blackedOut files it: a Board edited while a
+  // group is open lives on the root graph, not the open one.
+  const graphId = s.nodes.some((node) => node.id === id) ? s.activeGraphId : ROOT_GRAPH_ID
   const isHeld = (key: string) => !!held?.some((entry) => (
-    entry.graphId === s.activeGraphId && entry.nodeId === id && entry.propertyKey === key
+    entry.graphId === graphId && entry.nodeId === id && entry.propertyKey === key
   ))
   const heldKeys = Object.keys(updates).filter(isHeld)
   if (!held || heldKeys.length === 0) return editNodePropertyAndSyncVu(s, id, updates, syncVu)
@@ -670,7 +673,7 @@ function editPropertiesUnderPanic(
   return {
     ...edited,
     panicRestoreValues: held.map((entry) => (
-      entry.graphId === s.activeGraphId && entry.nodeId === id && heldKeys.includes(entry.propertyKey)
+      entry.graphId === graphId && entry.nodeId === id && heldKeys.includes(entry.propertyKey)
         ? { ...entry, value: updates[entry.propertyKey] }
         : entry
     )),
@@ -1223,9 +1226,13 @@ export const useGraphStore = create<GraphState>()(
           const edges = reconnectEdge(oldEdge, newConnection, replaced)
           const src = s.nodes.find((n) => n.id === newConnection.source)
           const color = edgeStrokeForPort(src, newConnection.sourceHandle ?? undefined)
-          return {
+          const next = {
             edges: edges.map((edge) => edge.id === oldEdge.id ? { ...edge, style: { ...edge.style, stroke: color } } : edge),
           }
+          // A Display wire moved or replaced changes both panels' Touch outputs.
+          const rewiresPanel = newConnection.targetHandle === 'display'
+            || unwiresPanel(s.nodes, s.edges.filter((edge) => !replaced.includes(edge) || edge.id === oldEdge.id))
+          return rewiresPanel ? withDisplaysResynced(s, next) : next
         }),
 
       addNode: (node, centreOnDrop) => {
@@ -2026,16 +2033,20 @@ export const useGraphStore = create<GraphState>()(
       },
 
       disconnectNode: (id) =>
-        set((s) => ({
-          edges: s.edges.filter((e) => e.source !== id && e.target !== id),
-        })),
+        set((s) => {
+          const next = { edges: s.edges.filter((e) => e.source !== id && e.target !== id) }
+          const removed = s.edges.filter((e) => e.source === id || e.target === id)
+          return unwiresPanel(s.nodes, removed) ? withDisplaysResynced(s, next) : next
+        }),
 
       disconnectInput: (id, portId) => set((s) => {
         const active = s.nodes.some((node) => node.id === id)
         const edges = active ? s.edges : rootGraphEdges(s)
         const kept = edges.filter((edge) => !(edge.target === id && edge.targetHandle === portId))
         if (kept.length === edges.length) return s
-        return active ? { edges: kept } : withRootContent(s, { edges: kept })
+        const next = active ? { edges: kept } : withRootContent(s, { edges: kept })
+        const removed = edges.filter((edge) => !kept.includes(edge))
+        return unwiresPanel(rootGraphNodes(s), removed) ? withDisplaysResynced(s, next) : next
       }),
 
       enterGraph: (id) => {

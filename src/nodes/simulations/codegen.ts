@@ -28,6 +28,7 @@ import { BOID_PALETTE_MODES } from './limits'
 import type { EmitContext, NodeEmitters } from '../../codegen/emitContext'
 import { withOwnRandom } from '../../codegen/nodeRandomCpp'
 import { cppComment, floatLit, seedProp } from '../../codegen/cppLiterals'
+import { RING_ROUND } from '../../state/output/ledOutputForm'
 import { REACTION_DIFFUSION_RATES, reactionDiffusionRates } from './reactionDiffusionPresets'
 import { angle16Cpp, phyllotaxisPointCpp, splatDiscQ8Cpp } from '../shared/integerPatterns'
 import { DE_JONG_PRESETS, deJongAxis, deJongPresetName } from '../shared/deJongAttractor'
@@ -672,7 +673,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     ln(`      for(int _i=0;_i<${MAX_STRING_PARTICLES};_i++){ ${A}l[_i]=0; ${A}k[_i]=0; } for(int _i=0;_i<${cap};_i++) ${A}tr[_i]=CRGB::Black; ${A}prev=_tr;`)
     if (track === 'ring') {
       ln(`      float _cx=(WIDTH-1)/2.0f,_cy=(HEIGHT-1)/2.0f,_rad=min(_cx,_cy);`)
-      ln(`      for(int _k=0;_k<_len;_k++){ float _th=_k*6.2831853f/_len; int _x=constrain((int)floorf(_cx+_rad*sinf(_th)+0.5f),0,WIDTH-1), _y=constrain((int)floorf(_cy-_rad*cosf(_th)+0.5f),0,HEIGHT-1); ${A}ix[_k]=_y*WIDTH+_x; }`)
+      ln(`      for(int _k=0;_k<_len;_k++){ float _th=_k*6.2831853f/_len; int _x=constrain((int)floorf(_cx+_rad*sinf(_th)+${floatLit(RING_ROUND)}),0,WIDTH-1), _y=constrain((int)floorf(_cy-_rad*cosf(_th)+${floatLit(RING_ROUND)}),0,HEIGHT-1); ${A}ix[_k]=_y*WIDTH+_x; }`)
     }
     ln(`      ${A}init=true; }`)
     ln(`    float _step=max(0.0f,${speed})*0.6f,_sp=constrain(${nanZeroCpp(f('spawn', 'spawn', 0.5))},0.0f,1.0f);`)

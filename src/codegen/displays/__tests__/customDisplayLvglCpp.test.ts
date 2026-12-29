@@ -327,6 +327,32 @@ describe('a control starts where the graph already is', () => {
     expect(cpp).not.toContain('lv_slider_set_value(_cd_panel[0].object,')
   })
 
+  it.each(['Slider', 'Dial'] as const)('rests a %s with no Starts at on its minimum above 0', (type) => {
+    const control = widget(type, 0)
+    control.properties = { ...control.properties, min: 10, max: 100, step: 1 }
+    delete control.properties.initial
+    const cpp = emitted({ id: 'panel', document: document([control]) })
+    expect(cpp).toContain('_cd_panel[0].floatValue = 10.0f;')
+  })
+
+  it('holds a Step Control to its range before snapping, as the preview does', () => {
+    // min 0, max 10, step 3: + from 9 asks for 12. Held to 10 first it snaps
+    // back to 9; snapped first it published 10 under a label still reading 9.
+    const helper = CUSTOM_DISPLAY_LVGL_HELPERS.slice(CUSTOM_DISPLAY_LVGL_HELPERS.indexOf('static bool _cdSetStep('))
+    const body = helper.slice(helper.indexOf('{') + 1, helper.indexOf('\n}'))
+      .replace(/\(int32_t\)|\(int\)|\(double\)/g, '')
+      .replace(/\b(float|int32_t) (\w+) =/g, 'let $2 =')
+      .replace(/(\d)f\b/g, '$1')
+      .replace(/snprintf\([^;]*;/, 'runtime.text = String(runtime.floatValue);')
+      .replace(/lv_label_set_text\([^;]*;/, '')
+    const step = new Function('runtime', 'value',
+      'const isfinite = Number.isFinite, roundf = Math.round, lroundf = Math.round,'
+      + ' constrain = (v, a, b) => Math.min(b, Math.max(a, v));' + body) as (runtime: object, value: number) => void
+    const runtime = { minimum: 0, maximum: 10, step: 3, floatValue: 9, lastInteger: 3, text: '9' }
+    step(runtime, 12)
+    expect(runtime.floatValue).toBe(9)
+  })
+
   it('never seeds a value the control cannot reach', () => {
     // A property outside the widget's own range would otherwise put the knob
     // somewhere the user cannot return it to.

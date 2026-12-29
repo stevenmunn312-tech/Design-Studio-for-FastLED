@@ -1308,7 +1308,7 @@ export function calculateElectricalPlan(
     ))
   }
 
-  const batteryResult = planBattery(manifest, totals, controllerSupply)
+  const batteryResult = planBattery(manifest, totals, controllerSupply, outputPlans)
   blockers.push(...batteryResult.blockers)
   warnings.push(...batteryResult.warnings)
   // A protected switch's load against its limit (build/power/protectedSwitchPlan.ts).

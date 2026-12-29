@@ -133,15 +133,21 @@ export default function BoardPinPicker(props: Props) {
   }
 
   const firstFree = (provider: PinProvider) => provider.pins.findIndex((pin) => !pin.held && !pin.blocked)
-  const toBoard = () => {
-    // Back on the controller: a pin chosen the way a new part's are, from the
-    // board's own safe pool, that can do what this line does and nothing holds.
+  // Back on the controller: a pin chosen the way a new part's are, from the
+  // board's own safe pool, that can do what this line does and nothing holds.
+  // Null when the board has none left, and then the line stays where it is.
+  const freeBoardPin = (): number | null => {
     const requirement = gpioRequirementForProperty(props.nodeType, props.propertyKey, props.properties)
     const capability = requirement?.pullup ? 'pullup' : requirement?.capability
     const assigned = assignPartPins(selectedPhysicalBoardProfile(nodes), selectedFqbn, nodes, [{ key: 'pin', capability }], {
       wifiRadio: wifiRadioUsedIn(nodes),
     })
-    props.onChange(assigned.ok ? assigned.pins.pin : 0)
+    return assigned.ok ? assigned.pins.pin : null
+  }
+  const boardFull = !!onProvider && !controllerRefused && freeBoardPin() === null
+  const toBoard = () => {
+    const pin = freeBoardPin()
+    if (pin !== null) props.onChange(pin)
   }
   const name = props.ariaLabel ?? propertyLabel(props.nodeType, props.propertyKey, props.properties)
   return (
@@ -158,7 +164,7 @@ export default function BoardPinPicker(props: Props) {
           if (pin >= 0) props.onChange({ part: provider.id, pin })
         }}
       >
-        <option value="" disabled={!!controllerRefused}>Controller pin{controllerRefused ? ` (${controllerRefused})` : ''}</option>
+        <option value="" disabled={!!controllerRefused || boardFull}>Controller pin{controllerRefused ? ` (${controllerRefused})` : boardFull ? ' (no free pin)' : ''}</option>
         {providers.map((provider) => {
           const full = firstFree(provider) < 0
           return (

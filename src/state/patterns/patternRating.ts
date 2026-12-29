@@ -843,6 +843,12 @@ function copyFrame(frame: Frame): Frame {
   return frame.map((row) => row.map((px) => ({ r: px.r, g: px.g, b: px.b })))
 }
 
+/** The groups a library pattern runs against: the open project's, with the
+ *  nested groups the pattern carries itself taking their ids. */
+function patternGroups(saved: SavedPattern, groups: GroupRegistry): GroupRegistry {
+  return saved.groups ? { ...groups, ...saved.groups } : groups
+}
+
 /**
  * One pattern in an isolated evaluator namespace, a frame per call: continuous
  * ticks and swept audio, so state (feedback, EMAs, audio build-up) stays
@@ -870,7 +876,7 @@ function rateFrameEvaluator(
 } {
   const groupId = `__rate_group_${saved.id}`
   const prefix = `__rate_${rateSerial++}/`
-  const registry: GroupRegistry = { ...groups, [groupId]: saved.subgraph }
+  const registry: GroupRegistry = { ...patternGroups(saved, groups), [groupId]: saved.subgraph }
   const audioInputs = saved.subgraph.nodes
     .filter((groupNode) => nodeType(groupNode) === 'GroupInput' && groupInputIsAudioTyped(groupNode))
     .map((groupNode) => groupInputRole(groupNode))
@@ -1147,7 +1153,7 @@ export function patternRatingKey(saved: SavedPattern, opts: Pick<RateOptions, 'g
     forms,
     intent: intent ?? inferPatternIntent(saved.subgraph.nodes),
     graph: analysisGraph(saved),
-    groups: referencedGroupContent(saved, opts.groups),
+    groups: referencedGroupContent(saved, patternGroups(saved, opts.groups)),
   }))
   let hash = 2166136261
   for (let i = 0; i < payload.length; i++) {
@@ -1182,7 +1188,7 @@ export async function assessPattern(
   signal?: AbortSignal,
 ): Promise<PatternAssessment> {
   const audioReactive = isAudioReactiveSubgraph(saved.subgraph.nodes) || intent === 'audio-reactive'
-  const diagnostics = buildGraphDiagnostics(saved.subgraph.nodes, saved.subgraph.edges, { target: 'group', groups })
+  const diagnostics = buildGraphDiagnostics(saved.subgraph.nodes, saved.subgraph.edges, { target: 'group', groups: patternGroups(saved, groups) })
   const judgedOn = judgedForms(saved)
   const judgements: { form: PatternFormTag; frames: Frame[]; score: PatternScore }[] = []
   for (const form of judgedOn) {
@@ -1231,9 +1237,11 @@ export async function ratePattern(saved: SavedPattern, opts: RateOptions): Promi
   // trusted by definition; anything else is checked against the
   // content-addressed trust store, and the user is asked only when running it
   // would actually execute gated Formula/Code logic.
-  let trusted = saved.bundled || isPatternContentTrusted(saved.subgraph, opts.groups)
-  if (!trusted && patternNeedsTrust(saved.subgraph, opts.groups)) {
-    trusted = await (opts.confirmTrust ?? ((pattern: SavedPattern) => promptPatternTrust(pattern, opts.groups)))(saved)
+  // Code in a carried group runs too, so it is asked about with the rest.
+  const groups = patternGroups(saved, opts.groups)
+  let trusted = saved.bundled || isPatternContentTrusted(saved.subgraph, groups)
+  if (!trusted && patternNeedsTrust(saved.subgraph, groups)) {
+    trusted = await (opts.confirmTrust ?? ((pattern: SavedPattern) => promptPatternTrust(pattern, groups)))(saved)
     if (!trusted) {
       const skipped: PatternRating = {
         patternId: saved.id, name: saved.name, bundled: !!saved.bundled,

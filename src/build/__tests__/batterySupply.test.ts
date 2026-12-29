@@ -410,4 +410,29 @@ describe('battery power planning', () => {
     expect(bom.some((row) => row.item.startsWith('Recommended ') && row.item.endsWith(' DC source'))).toBe(false)
     expect(bom.find((row) => row.item === 'Battery main fuse and insulated holder')?.specification).toContain('ATO/ATC blade')
   })
+
+  it('sums runtime output by output, whichever rail comes first', () => {
+    const source = structuredClone(PART_CATALOGUE['mean-well-sd-100b-5'])
+    const twelveVolt = 'test-24-to-12-converter'
+    PART_CATALOGUE[twelveVolt] = { ...source, partId: twelveVolt, powerConverter: { ...source.powerConverter!, outputSetV: 12 } }
+    try {
+      const five = node('five', 'MatrixOutput', { form: 'matrix', width: 8, height: 8, chipset: 'WS2812B', dataPin: 14 })
+      const twelve = node('twelve', 'MatrixOutput', { form: 'strip', ledCount: 600, chipset: 'WS2815', dataPin: 15 })
+      const run = (outputs: StudioNode[]) => planFor([
+        pack(7, 4),
+        node('buck5', 'PowerConverter', { partId: 'mean-well-sd-100b-5', sourceVoltage: 24 }),
+        node('buck12', 'PowerConverter', { partId: twelveVolt, sourceVoltage: 24 }),
+        ...outputs,
+      ]).plan
+      const a = run([five, twelve])
+      const b = run([twelve, five])
+      const watts = a.outputs.reduce((sum, led) => sum + (led.designCurrentMa / 1000) * led.nominalVoltage, 0)
+      const efficiency = source.powerConverter!.typicalEfficiency!
+      expect(a.outputs.map((led) => led.nominalVoltage)).toEqual([5, 12])
+      expect(a.battery!.runtimeHours).toBe(Number((a.battery!.pack.energyWh / (watts / efficiency)).toFixed(2)))
+      expect(b.battery!.runtimeHours).toBe(a.battery!.runtimeHours)
+    } finally {
+      delete PART_CATALOGUE[twelveVolt]
+    }
+  })
 })

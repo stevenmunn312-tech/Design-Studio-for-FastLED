@@ -64,6 +64,14 @@ describe('Gradient Field measures in pixels', () => {
     expect(isPropertyEnabled('GradientField', 'angle', { gradientType: 'angular' })).toBe(true)
   })
 
+  it('squares the radial span in float, past AVR 16-bit int', () => {
+    const cpp = generateCpp([node('g', 'GradientField', { gradientType: 'radial' }), node('p', 'FieldToFrame'), node('out', 'MatrixOutput', { form: 'strip', ledCount: 200 })], [
+      { id: 'a', source: 'g', sourceHandle: 'field', target: 'p', targetHandle: 'field' },
+      { id: 'b', source: 'p', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
+    ] as never)
+    expect(cpp).toContain('sqrtf((float)(WIDTH-1)*(WIDTH-1)+(float)(HEIGHT-1)*(HEIGHT-1))')
+  })
+
   it('emits the same pixel measures in the sketch', () => {
     const cpp = (props: Record<string, unknown>) => generateCpp([node('g', 'GradientField', props), node('p', 'FieldToFrame'), node('out', 'MatrixOutput')], [
       { id: 'a', source: 'g', sourceHandle: 'field', target: 'p', targetHandle: 'field' },

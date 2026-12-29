@@ -50,7 +50,7 @@ export function patternFlashEstimate(pattern: SavedPattern, groups: GroupRegistr
   if (cached) return cached
   let codeChars = 0
   try {
-    const renderers = buildPatternRenderers([pattern.id], { ...groups, [pattern.id]: pattern.subgraph } as GroupRegistry, [], true)
+    const renderers = buildPatternRenderers([pattern.id], { ...groups, ...pattern.groups, [pattern.id]: pattern.subgraph } as GroupRegistry, [], true)
     codeChars = [...renderers.functions, ...renderers.helpers].reduce((sum, source) => sum + codeLength(source), 0)
   } catch {
     // A pattern the generator cannot emit has no flash to state.

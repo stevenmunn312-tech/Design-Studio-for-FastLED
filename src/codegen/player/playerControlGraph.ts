@@ -106,11 +106,16 @@ export function playerControlGraph(
       .map((port) => ({ nodeId: drivenOutput.id, port, type: port === 'enabled' ? 'bool' as const : 'float' as const }))
     : []
   const vuInputs = stereoVuControlInputs(nodes, edges)
+  // A wired Beat drives Beat Transitions and Player Particles' bursts.
+  const particleWire = edges.find((edge) => edge.target === master?.id && edge.targetHandle === 'particleFx')
+  const bursts = !!particleWire && (
+    !!nodes.find((node) => node.id === particleWire.source)?.data.properties.enabled
+    || edges.some((edge) => edge.target === particleWire.source && edge.targetHandle === 'enabled'))
   const routing = templateControlRouting(nodes, edges, documents, {
     label: 'an SD player', widgetLabel: 'the SD player',
     destinationIds: new Set(master ? [master.id] : []), sampledSources: sources,
     scalarInputs: master?.data.nodeType === 'PatternMaster' ? [
-      ...(master.data.properties.beatTransitions === true ? [{ nodeId: master.id, port: 'beat', type: 'bool' as const }] : []),
+      ...(master.data.properties.beatTransitions === true || bursts ? [{ nodeId: master.id, port: 'beat', type: 'bool' as const }] : []),
       ...['minTime', 'maxTime', 'transitionSec'].map((port) => ({ nodeId: master.id, port, type: 'float' as const })),
       // Player Particles' wired ports, read live as the preview reads them.
       ...playerParticleControlInputs(nodes, edges, master.id),

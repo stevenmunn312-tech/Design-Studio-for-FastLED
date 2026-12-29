@@ -649,7 +649,7 @@ export default function MatrixOutputDeployPopup({
       const payload = buildShowPayload(nodes, edges, entries, getGroupRegistry(), {
         demoTrack,
         fqbn: selectedFqbn,
-        psramAllowed: !!psramOptions,
+        psramAllowed: psramSupported,
         fqbnOpt: usePsram ? psramChoice?.opt : undefined,
         projectName,
         displayDocuments: customAssets.documents,

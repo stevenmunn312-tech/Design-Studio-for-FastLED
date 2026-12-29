@@ -20,7 +20,7 @@ export function beatPhaseLines(
   out: { phase: string; bar: string; count: string },
 ): string[] {
   const s = (name: string) => `_bp${name}_${id}`
-  const { follow, holdBeats, shortest } = BEAT_PHASE_SYNC
+  const { follow, holdBeats, shortest, relock } = BEAT_PHASE_SYNC
   const tail = [
     `    ${out.phase}=_ph; ${out.bar}=((float)(_cnt%${beatsPerBar}u)+_ph)/${beatsPerBar}.0f; ${out.count}=(float)_cnt; }`,
   ]
@@ -36,14 +36,18 @@ export function beatPhaseLines(
     ]
   }
   return [
-    `  { static float ${s('P')}=0.0f, ${s('Iv')}=0.0f; static uint32_t ${s('C')}=0, ${s('T')}=0, ${s('L')}=0; static bool ${s('I')}=false, ${s('V')}=false, ${s('H')}=false;`,
+    `  { static float ${s('P')}=0.0f, ${s('Iv')}=0.0f; static uint32_t ${s('C')}=0, ${s('T')}=0, ${s('L')}=0; static uint8_t ${s('S')}=0; static bool ${s('I')}=false, ${s('V')}=false, ${s('H')}=false;`,
     `    float _bpm=${bpm}; uint32_t _now=millis(); bool _bt=(${beat});`,
     `    float _dt=${s('I')}?(float)(_now-${s('T')})/1000.0f:0.0f; ${s('T')}=_now; ${s('I')}=true;`,
     `    float _ph=${s('P')}; uint32_t _cnt=${s('C')};`,
     `    if(_bt&&!${s('V')}){`,
     `      if(${s('H')}){ float _gap=(float)(_now-${s('L')})/1000.0f;`,
-    `        if(${s('Iv')}>0.0f) _gap=_gap<${s('Iv')}*${floatLit(shortest)}?-1.0f:_gap/fmaxf(1.0f,roundf(_gap/${s('Iv')}));`,
-    `        if(_gap>=${floatLit(60 / BEAT_PHASE_BPM.max)}&&_gap<=${floatLit(60 / BEAT_PHASE_BPM.min)}) ${s('Iv')}=${s('Iv')}>0.0f?${s('Iv')}+(_gap-${s('Iv')})*${floatLit(follow)}:_gap; }`,
+    `        bool _relock=false;`,
+    `        if(${s('Iv')}>0.0f){`,
+    `          if(_gap>=${s('Iv')}*${floatLit(shortest)}){ ${s('S')}=0; _gap/=fmaxf(1.0f,roundf(_gap/${s('Iv')})); }`,
+    `          else if(++${s('S')}<${relock}) _gap=-1.0f;`,
+    `          else { _relock=true; ${s('S')}=0; } }`,
+    `        if(_gap>=${floatLit(60 / BEAT_PHASE_BPM.max)}&&_gap<=${floatLit(60 / BEAT_PHASE_BPM.min)}) ${s('Iv')}=(${s('Iv')}>0.0f&&!_relock)?${s('Iv')}+(_gap-${s('Iv')})*${floatLit(follow)}:_gap; }`,
     `      ${s('L')}=_now; ${s('H')}=true; _ph=0.0f; _cnt=${s('C')}+1;`,
     `    } else {`,
     `      _ph+=_dt*(${s('Iv')}>0.0f?1.0f/${s('Iv')}:_bpm/60.0f);`,

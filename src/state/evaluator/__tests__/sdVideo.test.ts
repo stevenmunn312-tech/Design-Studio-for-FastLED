@@ -4,6 +4,7 @@ import { NODE_LIBRARY, libraryDefaults } from '../../nodeLibrary'
 import {
   asSdVideoClip, encodeSdv, parseSdvHeader, SDV_HEADER_BYTES, SDV_MAX_SIDE, sdvBandwidth, sdvFrameBytes,
   sdvFrameIndex, sdvPath, sdvSourceIndex, sdvSpeed,
+  uniqueSdvName,
 } from '../sdVideo'
 import { deleteSdVideo, getSdVideoBytes, saveSdVideo } from '../../sdVideoStore'
 import { clipFrameCount, coverRect } from '../../../utils/sdVideoImport'
@@ -69,6 +70,19 @@ describe('sdv file format', () => {
     expect(sdvPath('com1.mov')).toBe('/video/com1_.sdv')
     expect(sdvPath('console.mp4')).toBe('/video/console.sdv')
     expect(sdvPath('x'.repeat(80) + '.mp4').length).toBe('/video/'.length + 32 + '.sdv'.length)
+  })
+
+  it('numbers a name whose card file another clip already uses', () => {
+    expect(uniqueSdvName('fire.mp4', ['/video/water.sdv'])).toBe('fire.mp4')
+    for (const [first, second] of [
+      ['my clip.gif', 'my_clip.mp4'], ['花火.gif', '雪.gif'], ['Fire.mp4', 'fire.mov'],
+      ['x'.repeat(40) + 'a.mp4', 'x'.repeat(40) + 'b.mp4'],
+    ]) {
+      const named = uniqueSdvName(second, [sdvPath(first)])
+      expect(sdvPath(named).toLowerCase()).not.toBe(sdvPath(first).toLowerCase())
+      const third = uniqueSdvName(second, [sdvPath(first), sdvPath(named)])
+      expect(new Set([first, named, third].map((name) => sdvPath(name).toLowerCase())).size).toBe(3)
+    }
   })
 
   it('prices bandwidth from the frame size and rate', () => {

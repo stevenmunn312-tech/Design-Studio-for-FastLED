@@ -55,7 +55,8 @@ each held by a test that reads the stylesheet.
     dialogs stay outside its `controls` column, because the sidebar's
     `will-change: transform` would confine a fixed-position dialog to the sidebar width.
   - The display editor is a sub-view of Graph (`designWorkspaceView.kind === 'display'`).
-    Every way of leaving it (`setWorkspaceMode`, the three build-diagram actions) must
+    Every `uiStore` action that changes the workspace (tabs, Build Diagram, Hardware
+    shelf and board menu, reveal in graph) must
     dismiss it through `leavingDisplayEditor`. History follows the editor while it is
     open (`enterDisplayHistoryScope`), so a missed dismissal makes Ctrl+Z hit the
     document's empty stack instead of the graph's.

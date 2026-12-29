@@ -126,6 +126,12 @@ describe('Keypad', () => {
     for (let key = 0; key < keys; key += 1) expect(out[keypadKeyPort(key)]).toBe(false)
   })
 
+  it('reads Digit 0 before any press, as the sketch does', () => {
+    expect(read(keypad())).toMatchObject({ key: 0, digit: 0 })
+    input().setPot(keypadLastKey('k'), 0)
+    expect(read(keypad()).digit).toBe(keypadDigit(partId(), 0))
+  })
+
   it('reports the held key on its own port only', () => {
     input().setButton(keypadButtonKey('k', 5), true)
     input().setPot(keypadLastKey('k'), 5)

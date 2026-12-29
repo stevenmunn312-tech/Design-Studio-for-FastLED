@@ -1206,26 +1206,40 @@ export interface ClockGeometry {
  * fault, not as a clock.
  */
 export function transportClockGeometry(width: number, height: number, round = false): ClockGeometry {
-  const inner = width - (M.margin * 2)
-  const timeH = tftTextHeight(M.numeralScale)
-  const dateH = tftTextHeight(M.bodyScale)
-  const statusH = tftTextHeight(M.bodyScale)
-  const blockH = timeH + M.rowGap + dateH + M.rowGap + statusH
-  if (round) {
+  // The widest thing each row says. A time or date cut to "12:..." tells
+  // nothing, so a row that cannot hold its own text drops a scale, after the
+  // margins have halved on small glass.
+  const widest = { time: '00:00:00', date: '0000-00-00', status: 'NOT SYNCED' }
+  const scales = { time: M.numeralScale as number, date: M.bodyScale as number, status: M.bodyScale as number }
+  let margin: number = M.margin
+  const compose = (): ClockGeometry => {
+    const timeH = tftTextHeight(scales.time)
+    const dateH = tftTextHeight(scales.date)
+    const blockH = timeH + M.rowGap + dateH + M.rowGap + tftTextHeight(scales.status)
     // Round glass: the same centred block, each row as wide as the glass is there.
     const d = Math.min(width, height)
-    const start = roundTop(d, blockH)
+    const top = round ? roundTop(d, blockH) : Math.max(margin, Math.floor((height - blockH) / 2))
+    const row = (y: number, scale: number) => round
+      ? roundField(d, y, scale)
+      : field(margin, y, width - (margin * 2), scale, 'center')
     return {
-      time: roundField(d, start, M.numeralScale),
-      date: roundField(d, start + timeH + M.rowGap, M.bodyScale),
-      status: roundField(d, start + timeH + M.rowGap + dateH + M.rowGap, M.bodyScale),
+      time: row(top, scales.time),
+      date: row(top + timeH + M.rowGap, scales.date),
+      status: row(top + timeH + M.rowGap + dateH + M.rowGap, scales.status),
     }
   }
-  const top = Math.max(M.margin, Math.floor((height - blockH) / 2))
-  return {
-    time: field(M.margin, top, inner, M.numeralScale, 'center'),
-    date: field(M.margin, top + timeH + M.rowGap, inner, M.bodyScale, 'center'),
-    status: field(M.margin, top + timeH + M.rowGap + dateH + M.rowGap, inner, M.bodyScale, 'center'),
+  const rows = ['time', 'date', 'status'] as const
+  for (;;) {
+    const geometry = compose()
+    const cut = rows.filter((key) => tftTextWidth(widest[key], geometry[key].scale) > geometry[key].w)
+    if (cut.length === 0) return geometry
+    if (!round && margin > SMALL_METRICS.margin) {
+      margin = SMALL_METRICS.margin
+      continue
+    }
+    const shrinkable = cut.filter((key) => scales[key] > 1)
+    if (shrinkable.length === 0) return geometry
+    for (const key of shrinkable) scales[key] -= 1
   }
 }
 

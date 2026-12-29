@@ -177,6 +177,7 @@ export interface PlayerConfig {
   i2sLrc:      number   // I2S left/right clock, word select (audioOutput === 'i2s' only)
   i2sDout:     number   // I2S data out to DAC (audioOutput === 'i2s' only)
   maxVolume:   number   // 0-21 for MAX98357A
+  volume:      number   // the Music Player's Volume, 0-1 of maxVolume, at startup
   ledBrightness: number // controller brightness ceiling, 0-255
   frameRate:   number   // loop pacing, frames per second (Board frameRate)
   /** The Board's LED driver, already checked against its board; null keeps FastLED's choice. */
@@ -208,6 +209,7 @@ const DEFAULTS: PlayerConfig = {
   audioOutput: 'i2s',
   i2sBclk: 26, i2sLrc: 25, i2sDout: 22,
   maxVolume: 18,
+  volume: 1,
   ledBrightness: DEFAULT_CONTROLLER_SETTINGS.brightness,
   frameRate: DEFAULT_CONTROLLER_SETTINGS.frameRate,
   ledDriver: null,
@@ -273,6 +275,14 @@ export function playerConfigFromGraph(
   // ring's canvas come from the form, as the show generator's do.
   const canvas = outputCanvasDims(mo)
   const route = target ? outputRoutes([target as unknown as StudioNode])[0] : null
+  // The Music Player's own Volume; a wire into it takes over, as in preview.
+  const engine = engineId
+    ? nodes.find((n) => n.id === engineId)
+    : nodes.find((n) => n.data.nodeType === 'PatternMaster')
+  const volumeWired = edges.some((e) => e.target === engine?.id && e.targetHandle === 'volume')
+  const ownVolume = engine?.data.nodeType === 'PatternMaster' && !volumeWired
+    ? Number(engine.data.properties.volume ?? 1)
+    : 1
   return {
     hasPrimaryLedOutput: !!target,
     ledWidth:    canvas.width,
@@ -304,6 +314,7 @@ export function playerConfigFromGraph(
     i2sLrc:     sanitizePin(amp.i2sLrc, DEFAULTS.i2sLrc),
     i2sDout:    sanitizePin(amp.i2sDout, DEFAULTS.i2sDout),
     maxVolume:  sanitizeVolume(volumeStage.maxVolume),
+    volume:     ownVolume,
     ledBrightness: controller.brightness,
     frameRate:  controller.frameRate,
     ledDriver:  selectedLedDriver(nodes),
@@ -586,6 +597,7 @@ export function generatePlayerSketch(
     i2sLrc: sanitizePin(raw.i2sLrc, DEFAULTS.i2sLrc),
     i2sDout: sanitizePin(raw.i2sDout, DEFAULTS.i2sDout),
     maxVolume: sanitizeVolume(raw.maxVolume),
+    volume: Number.isFinite(raw.volume) ? Math.max(0, Math.min(1, raw.volume)) : 1,
     ledBrightness: Math.max(0, Math.min(255, Math.round(Number(raw.ledBrightness) || 0))),
     frameRate: Math.max(FRAME_RATE.min, Math.min(FRAME_RATE.max, Math.round(Number(raw.frameRate) || FRAME_RATE.default))),
   }
@@ -620,7 +632,10 @@ export function generatePlayerSketch(
   // volume at runtime when it has controls, so setup can state the starting
   // factor as a constant rather than looking it up on the device.
   const DECODER_VOLUME_TABLE = [0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 17, 20, 23, 27, 30, 34, 38, 43, 48, 52, 58, 64]
-  const startingAttenuation = DECODER_VOLUME_TABLE[Math.max(0, Math.min(21, c.maxVolume))]
+  // The library step the player starts at: the Volume field's share of the max.
+  const startStep = Math.round(c.volume * c.maxVolume)
+  const startStepCpp = c.volume < 1 ? String(startStep) : 'PLAYER_MAX_VOLUME'
+  const startingAttenuation = DECODER_VOLUME_TABLE[Math.max(0, Math.min(21, startStep))]
   const decoderVolumeComp = `${startingAttenuation ? (64 / startingAttenuation).toFixed(4) : '1.0000'}f`
   // A Music Player plays whatever MP3s the card holds, with or without a
   // collection: a VU-only or pattern-less player is still a music player, not
@@ -1249,7 +1264,7 @@ struct ControlEncoder {
 
 ${controlButtonDecls}
 ${controlEncoderDecls}
-float playerVolume = 1.0f;
+float playerVolume = ${c.volume < 1 ? `${c.volume.toFixed(4)}f` : '1.0f'};
 float playerBrightness = 1.0f;
 float showBrightness = 1.0f;
 bool ledsEnabled = true;
@@ -1416,8 +1431,8 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     '      takeSeq(true);',
     '    } else {',
     patternTiming.beatTransitions
-      ? '      if (posMs < seqPrevPos) { seqAt = posMs; seqBeats = 0; beatEdge = false; }'
-      : '      if (posMs < seqPrevPos) { seqAt = posMs; seqBeats = 0; }',
+      ? `      if (posMs < seqPrevPos) { seqAt = posMs; seqBeats = 0; beatEdge = false;${sequenceTransitions ? ' transDurMs = 0.0f;' : ''} }`
+      : `      if (posMs < seqPrevPos) { seqAt = posMs; seqBeats = 0;${sequenceTransitions ? ' transDurMs = 0.0f;' : ''} }`,
     '      seqPrevPos = posMs;',
     '      const bool seqTransitioning = transDurMs > 0.0f && posMs >= transStart && (float)(posMs - transStart) < transDurMs;',
     '      if (seqDelta != 0) {',
@@ -3032,14 +3047,14 @@ ${genericCollection && !sequentialPatterns && !sequenceActive ? `${patternCount 
 ${bluetooth ? `
 ${decoderTap ? '  setupDecoderTap();   // the phone\'s stream → FastLED audio analysis\n' : ''}  // Advertise as a speaker. A phone that paired before reconnects on its own.
   audio.begin();
-` : radio ? `
+${c.volume < 1 ? `  audio.setVolume(${startStepCpp});\n` : ''}` : radio ? `
 ${radio.card ? `  // The card is read once, for /stations.m3u; a radio does not need one to play.
   _spiBusBegin(SD_SCK, SD_MISO, SD_MOSI);
   sdMounted = SD.begin(SD_CS, SPI, 20000000);
   if (!sdMounted) { SD.end(); sdMounted = SD.begin(SD_CS, SPI, 4000000); }
   if (!sdMounted) Serial.println("[radio] no SD card: playing the stations built in");
 ` : ''}${decoderTap ? '  setupDecoderTap();   // the stream\'s decoded PCM → FastLED audio analysis\n' : ''}  audio.setPinout(I2S_BCLK, I2S_LRC, I2S_DOUT);
-  audio.setVolume(PLAYER_MAX_VOLUME);
+  audio.setVolume(${startStepCpp});
 ${compensateDecoderVolume ? `  _decoderVolumeComp = ${decoderVolumeComp};   // undo the library gain the tap would otherwise measure
 ` : ''}${radioNetwork ? lines(radioNetwork.setup) : ''}${lines(radioFirmware!.setup)}  // Wi-Fi comes up from the loop; the first station connects once it has.
 ` : `
@@ -3054,7 +3069,7 @@ ${compensateDecoderVolume ? `  _decoderVolumeComp = ${decoderVolumeComp};   // u
 
 ${decoderTap ? '  setupDecoderTap();   // decoded PCM → FastLED audio analysis\n' : ''}
   ${internalDac ? '' : 'audio.setPinout(I2S_BCLK, I2S_LRC, I2S_DOUT);'}
-  audio.setVolume(PLAYER_MAX_VOLUME);
+  audio.setVolume(${startStepCpp});
 ${compensateDecoderVolume ? `  _decoderVolumeComp = ${decoderVolumeComp};   // undo the library gain the tap would otherwise measure
 ` : ''}
 
@@ -3177,8 +3192,13 @@ ${particleFx && genericCollection && decoderTap ? `  // Player Particles turns t
   // Min Energy: a beat quieter than ${particleFx.energyGate.toFixed(2)} mean band energy spends no
   // burst (particleEnergyPasses).` : ''}
   static uint8_t burstVolleyLeft = 0;
-  bool burstDue = false;
-  if (_audioBeat${burst!.enabled ? ` && ${burst!.enabled}` : ''}${particleFx.energyGate > 0
+${graphRouting?.timingInputs.beat ? `  // A wired Beat takes the decoder's place, on its rising edge as in preview.
+  const bool burstBeatNow = ${graphRouting.timingInputs.beat};
+  static bool burstBeatLast = burstBeatNow;
+  const bool burstBeat = burstBeatNow && !burstBeatLast;
+  burstBeatLast = burstBeatNow;
+` : ''}  bool burstDue = false;
+  if (${graphRouting?.timingInputs.beat ? 'burstBeat' : '_audioBeat'}${burst!.enabled ? ` && ${burst!.enabled}` : ''}${particleFx.energyGate > 0
     ? ` && (_audioBass + _audioMids + _audioTreble) / 3.0f >= ${particleFx.energyGate.toFixed(3)}f`
     : ''}) {
     if (posMs < burstStart) { burstVolleyLeft = 0; burstStart = 0; }
@@ -3225,7 +3245,7 @@ ${patternTiming.beatTransitions ? `    const bool beatNow = ${patternTiming.beat
     if (posMs < previousPosMs) {
       rotatedAtMs = posMs;
 ${pacing ? '      rotateLeadMs = 0;\n      paceReset();' : '      rotateMs = pickHoldMs();'}
-${patternTiming.beatTransitions ? '      beatEdge = false;\n' : ''}
+${patternTiming.beatTransitions ? '      beatEdge = false;\n' : ''}${transitions ? '      transDurMs = 0.0f;   // nor may the last track\'s transition run again\n' : ''}
     }
     previousPosMs = posMs;
 ${bandDecl}${hasPatternSelection ? `    // Through the selection, so a stepped pattern and a dwell-driven one

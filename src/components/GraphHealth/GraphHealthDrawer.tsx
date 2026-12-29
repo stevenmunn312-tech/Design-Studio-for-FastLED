@@ -22,6 +22,7 @@ import {
   setPanelLayout,
   splitOutputAcrossPins,
   ROOT_GRAPH_ID,
+  rootGraphEdges,
   rootGraphNodes,
   useGraphStore,
   useRootNodes,
@@ -43,7 +44,7 @@ import { nodeLabel } from '../../utils/graphDiagnostics'
 import { boardFqbnTargets, buildBoardDiagnostics } from '../../utils/multiBoardValidation'
 import { LED_OUTPUT_NODE_TYPE } from '../Hardware/hardwarePartCatalog'
 import { addPowerSupplyToBoard, addProviderPartToBoard, addRtcModuleToBoard, PROVIDER_PART_NAMES } from '../Hardware/hardwarePartActions'
-import { boardIdOf, boardNodesIn } from '../../build/boardPartition'
+import { boardIdOf, boardNodesIn, boardPartition, primaryBoardId } from '../../build/boardPartition'
 import { boardLinkSettings, getBoardLinkKey } from '../../state/peripherals/boardLinkKey'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
 import { ErrorBoundary } from '../Layout/ErrorBoundary'
@@ -392,8 +393,12 @@ function ChecksDrawer() {
       // Re-checked against the live bench: the card may be older than the
       // graph, and a second part may have taken the address since.
       const { nodeId, address } = issue.repair
-      const root = rootGraphNodes(useGraphStore.getState())
-      const done = i2cStrapAddressAvailable(root, nodeId, address)
+      const state = useGraphStore.getState()
+      const root = rootGraphNodes(state)
+      // Each board has its own I2C bus, whatever GPIO numbers the others use.
+      const owner = root.find((node) => node.id === nodeId)
+      const done = !!owner && i2cStrapAddressAvailable(
+        boardPartition(root, rootGraphEdges(state), boardIdOf(owner, primaryBoardId(root))).nodes, nodeId, address)
       if (done) useGraphStore.getState().updateNodeProperty(nodeId, 'i2cAddress', address)
       setStatus(done
         ? `Address set to ${address} — set the same on the module's strap or solder jumper`

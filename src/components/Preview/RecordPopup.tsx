@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useGraphStore, getGroupRegistry } from '../../state/graphStore'
+import { useGraphStore, getGroupRegistry, rootGraphNodes } from '../../state/graphStore'
+import { ROOT_GRAPH_ID } from '../../state/graphStoreTypes'
+import { openGroupAudioKind } from '../../state/evaluator/openGroupInputs'
 import { useUiStore } from '../../state/uiStore'
 import { useModalFocus } from '../../hooks/useModalFocus'
 import { useShowPlayback } from '../../state/player/showPlayback'
@@ -132,19 +134,30 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
     })
   }
 
+  /** What is open on the canvas, plus what the live preview reads from the
+   *  root graph while a pattern group is open. */
+  const captureGraph = () => {
+    const state = useGraphStore.getState()
+    const hardwareNodes = rootGraphNodes(state)
+    return {
+      nodes: state.nodes,
+      edges: state.edges,
+      trusted: state.trusted,
+      hardwareNodes,
+      openGroupKind: state.activeGraphId === ROOT_GRAPH_ID ? null : openGroupAudioKind(hardwareNodes),
+    }
+  }
+
   const captureFrames = async () => {
     const audioTimeline = await listenForAudio()
     // A cancelled listen returns null; undefined just means we never listened.
     if (audioTimeline === null) return null
     setPhase('rendering')
-    const { nodes, edges, trusted } = useGraphStore.getState()
     const playback = useShowPlayback.getState()
     return captureSequence({
       audioTimeline,
-      nodes,
-      edges,
+      ...captureGraph(),
       groups: getGroupRegistry(),
-      trusted,
       gridW,
       gridH,
       outputId: route?.id,
@@ -165,10 +178,9 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
     // suspending the render loop — render one offline instead.
     let live = latestStreamFrameCopy()
     if (!live) {
-      const { nodes, edges, trusted } = useGraphStore.getState()
       const playback = useShowPlayback.getState()
       const frames = await captureSequence({
-        nodes, edges, groups: getGroupRegistry(), trusted,
+        ...captureGraph(), groups: getGroupRegistry(),
         gridW, gridH, outputId: route?.id, fps: 1, durationSec: 1, seamlessLoop: false,
         warmupSec: warmup ? WARMUP_SEC : 0,
         showPlayback: playback.show ? playback : null,

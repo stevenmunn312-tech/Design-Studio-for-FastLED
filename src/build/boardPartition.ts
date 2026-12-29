@@ -522,7 +522,7 @@ function membership(nodes: readonly StudioNode[], edges: readonly StudioEdge[]):
       } else {
         table.push({
           index: slot.slot, kind: boardLinkWireKind(slot),
-          ...(boardLinkSlotHolds(byId.get(slot.sourceNodeId), slot.sourceHandle) ? { hold: true as const } : {}),
+          ...(boardLinkSlotHolds(byId.get(slot.sourceNodeId), slot.sourceHandle, slot.momentary) ? { hold: true as const } : {}),
         })
       }
     }

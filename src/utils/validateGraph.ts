@@ -12,7 +12,8 @@ import {
 import { isLinearForm, outputForm } from '../state/output/ledOutputForm'
 import { paletteBankEntries } from '../state/palettes/paletteBank'
 import { wiredShowPalettes } from '../state/patterns/patternCollectionWiring'
-import { hasAudioOutputStage } from '../state/audio/audioOutput'
+import { hasAudioOutputStage, isClassicEsp32Fqbn, isEsp32S3Fqbn } from '../state/audio/audioOutput'
+import { targetFamilyFromFqbn } from '../build/buildProfile'
 import { resolveShowTarget } from '../state/player/showTarget'
 import { evaluateScalarExpression, SCALAR_EXPRESSION_HELP } from '../nodes/shared/scalarExpression'
 import { isFieldFormulaValid, isNodeFormulaValid, isScalarFormulaValid } from '../nodes/shared/formulaLang'
@@ -285,21 +286,12 @@ export interface ValidationResult {
 // C3/C6/H2 variants (or any other board family). Plain base FQBNs: the
 // upload UI passes `selectedFqbn` without a `:PSRAM=…` suffix here (that's
 // only appended at the actual build/compile call site).
-// More than one catalogue entry maps to the classic ESP32 (the original Xtensa
-// dual-core part): the generic `esp32` board and the 30-pin DOIT DevKit v1
-// (ESP-32D / WROOM-32D). Capabilities that exist only on that silicon — the
-// built-in DAC, HUB75's LCD-mode DMA — must accept every one of them, so gate
-// on this set rather than comparing against a single FQBN string.
-const CLASSIC_ESP32_FQBNS: ReadonlySet<string> = new Set([
-  'esp32:esp32:esp32',
-  'esp32:esp32:esp32doit-devkit-v1',
-])
-
-export function isClassicEsp32(fqbn: string): boolean {
-  return CLASSIC_ESP32_FQBNS.has(fqbn)
+/** HUB75's LCD-mode DMA is in the classic ESP32, S2 and S3, on any board built round one. */
+function fqbnSupportsHub75(fqbn: string): boolean {
+  if (isClassicEsp32Fqbn(fqbn) || isEsp32S3Fqbn(fqbn)) return true
+  return fqbn.startsWith('esp32:esp32:')
+    && targetFamilyFromFqbn(fqbn.split(':').slice(0, 3).join(':')) === 'esp32-s2'
 }
-
-const HUB75_SUPPORTED_FQBNS = new Set([...CLASSIC_ESP32_FQBNS, 'esp32:esp32:esp32s2', 'esp32:esp32:esp32s3'])
 
 // Nodes whose live preview reads a browser-only API with no embedded-hardware
 // equivalent (mirrors the PREVIEW_NOTES on-node caption in StudioNode.tsx).
@@ -898,7 +890,7 @@ export function findBoardCompatibilityErrors(nodes: StudioNode[], selectedFqbn: 
       .map((partId) => micUnsupportedMessage(partId)))
     errors.push(...refused)
   }
-  if (selectedFqbn && nodes.some((node) => node.data.nodeType === 'LineInput') && !selectedFqbn.startsWith('esp32:esp32:esp32s3')) {
+  if (selectedFqbn && nodes.some((node) => node.data.nodeType === 'LineInput') && !isEsp32S3Fqbn(selectedFqbn)) {
     errors.push('PCM1802 line-in firmware currently requires an ESP32-S3 board so Studio can generate its synchronized MCLK/BCLK/LRCLK receive path')
   }
   if (selectedFqbn && nodes.some((node) => node.data.nodeType === 'CoolingFanOutput') && !selectedFqbn.startsWith('esp32:')) {
@@ -928,7 +920,7 @@ export function findBoardCompatibilityErrors(nodes: StudioNode[], selectedFqbn: 
   // SAMD, STM32, Teensy, ESP8266, …) is out entirely too.
   if (selectedFqbn && nodes.some((node) =>
     node.data.nodeType === 'MatrixOutput' && outputForm(node.data.properties as Record<string, unknown>) === 'hub75'
-  ) && !HUB75_SUPPORTED_FQBNS.has(selectedFqbn)) {
+  ) && !fqbnSupportsHub75(selectedFqbn)) {
     errors.push('HUB75 output requires a classic ESP32, ESP32-S2, or ESP32-S3 board — the DMA library needs their LCD-mode peripheral, which RISC-V ESP32 variants (C3/C6/H2) and other board families don\'t have')
   }
   errors.push(...findBoardPinCompatibility(nodes, selectedFqbn).errors)
@@ -1293,8 +1285,11 @@ export function buildGraphDiagnostics(
   const terminals = nodes.filter((node) => node.data.nodeType === terminalType)
   const terminal = terminals[0]
   const buildCapabilities = target === 'matrix' ? resolveBuildMode(nodes, edges).capabilities : null
+  // The same sinks `validateGraph` accepts in place of an LED output.
   const hasStandaloneOutput = buildCapabilities?.standaloneVuOutput === true
     || buildCapabilities?.standaloneDisplayOutput === true
+    || buildCapabilities?.analogOutput === true
+    || buildCapabilities?.streamOutput === true
   const incoming = new Set(edges.filter((edge) => edge.target && edge.targetHandle).map((edge) => `${edge.target}:${edge.targetHandle}`))
 
   // Every root graph carries its Board node, so "empty" means nothing but
@@ -1363,6 +1358,16 @@ export function buildGraphDiagnostics(
       nodeIds: [audioNode.id],
       nodeLabel: nodeLabel(audioNode),
       propertyKey: 'sourceId',
+    })
+  }
+
+  for (const [index, message] of findAudioSourceSwitchIssues(nodes, edges, options.selectedFqbn).errors.entries()) {
+    diagnostics.push({
+      id: `audio-switch-${index}`, severity: 'error', category: 'board',
+      title: 'Audio source switch needs more I2S ports', message,
+      fix: 'Remove an audio source from the bench, or choose a board with enough I2S ports.',
+      nodeIds: nodes.filter((node) => node.data.nodeType === 'Audio').map((node) => node.id),
+      action: 'choose-board',
     })
   }
 
@@ -1901,7 +1906,7 @@ export function buildGraphDiagnostics(
     }
   }
 
-  if (options.selectedFqbn && !options.selectedFqbn.startsWith('esp32:esp32:esp32s3')) {
+  if (options.selectedFqbn && !isEsp32S3Fqbn(options.selectedFqbn)) {
     for (const node of nodes.filter((entry) => entry.data.nodeType === 'LineInput')) {
       diagnostics.push({
         id: `${node.id}-board`, severity: 'error', category: 'board',
@@ -1939,7 +1944,7 @@ export function buildGraphDiagnostics(
   // only whatever incidental pin errors the default HUB75 pinout happened to
   // provoke on that chip — which reads as "fix your pins" rather than "this
   // chip cannot drive HUB75 at all".
-  if (options.selectedFqbn && !HUB75_SUPPORTED_FQBNS.has(options.selectedFqbn)) {
+  if (options.selectedFqbn && !fqbnSupportsHub75(options.selectedFqbn)) {
     for (const node of nodes.filter((entry) =>
       entry.data.nodeType === 'MatrixOutput'
       && outputForm(entry.data.properties as Record<string, unknown>) === 'hub75'

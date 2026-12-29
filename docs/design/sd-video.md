@@ -64,6 +64,10 @@ it with the existing card-reader route (`/api/sd-copy`), whose folder list now
 includes `video`. There is no serial route: only the music player carries the
 file-receive protocol, and a normal sketch does not.
 
+`<name>` comes from the clip's file name. An import whose name reduces to the
+same card file as another clip's is stored with a number added
+(`uniqueSdvName`), so one clip never overwrites another on the card.
+
 The SD bus comes from the SD Card part on the bench, mounted once per sketch
 (20 MHz, falling back to 4 MHz).
 

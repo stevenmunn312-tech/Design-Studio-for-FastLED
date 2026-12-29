@@ -1630,7 +1630,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     i2sBclk: 'I2S bit clock wired to the amp\'s BCLK.',
     i2sLrc: 'I2S word select wired to the amp\'s LRC/WS.',
     i2sDout: 'I2S data from the board to the amp\'s DIN.',
-    maxVolume: 'Max volume, 0 to 21: the decoder level at full player volume. The player starts there, and volume controls and a wired Volume scale below it.',
+    maxVolume: 'Max volume, 0 to 21: the decoder level at full player volume. The player starts at the Music Player\'s Volume share of it, and volume controls and a wired Volume scale below it.',
   },
   BassPulse: {
     bass: 'Bass level (0–1) when unwired: picks the palette colour and sets brightness.',

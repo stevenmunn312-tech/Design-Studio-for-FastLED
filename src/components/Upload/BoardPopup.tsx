@@ -285,11 +285,14 @@ export default function BoardPopup() {
         <div className={styles.portRow}>
           <select
             className={styles.select}
-            value={selectedPort}
+            value={ports.some((p) => p.address === selectedPort) ? selectedPort : ''}
             onChange={(e) => setSelectedPort(e.target.value)}
             disabled={!ready}
           >
             {ports.length === 0 && <option value="">No boards detected</option>}
+            {/* Without this the first port reads as chosen, and picking it changes nothing. */}
+            {ports.length > 0 && !ports.some((p) => p.address === selectedPort)
+              && <option value="" disabled>Choose a port…</option>}
             {ports.map((p) => (
               <option key={p.address} value={p.address}>
                 {p.label}{p.boards[0]?.name ? ` · ${p.boards[0].name}` : ''}

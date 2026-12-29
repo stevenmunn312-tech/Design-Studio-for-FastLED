@@ -13,6 +13,7 @@ import {
   displayWidgetGoTo,
   displayWidgetParent,
   displayWidgetScreenId,
+  isPlacedWidget,
   placedWidgets,
   type DisplayBounds,
   type DisplayDocument,
@@ -522,9 +523,13 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
     // Seeded before the range is applied below, so the object and the runtime
     // agree from the first pass rather than after the first touch.
     // A wire-first control starts at the property it drives; anything else at
-    // its own Starts at, the value the preview rests it at too.
+    // its Starts at, or its minimum, the value the preview rests it at too. A
+    // minimum of 0 is what the zeroed runtime already holds, as is the foot of
+    // a log control's travel.
     const seeded = emit.initialValues?.[widget.id]
-      ?? (typeof widget.properties.initial === 'number' ? displayControlStartValue(widget) : undefined)
+      ?? (typeof widget.properties.initial === 'number' || (!log && minimum !== 0)
+        ? displayControlStartValue(widget)
+        : undefined)
     if (typeof seeded === 'number' && maximum > minimum) {
       const clamped = Math.min(maximum, Math.max(minimum, seeded))
       const position = Math.round(rangePosition(clamped, minimum, maximum, 'log') * 1e6) / 1e6
@@ -1271,10 +1276,12 @@ static bool _cdSetChoice(CustomDisplayWidgetRuntime &runtime, float value) {
 }
 
 // A Step Control's children are its minus key, its value and its plus key.
-// The value snaps to the step from the minimum and is redrawn only when it
+// The value is held to the range, then snaps to the step from the minimum, as
+// the preview's snapDisplayControlValue does, and is redrawn only when it
 // lands on a different step.
 static bool _cdSetStep(CustomDisplayWidgetRuntime &runtime, float value) {
   if (!isfinite(value)) value = runtime.minimum;
+  value = constrain(value, runtime.minimum, runtime.maximum);
   float steps = runtime.step > 0.0f ? roundf((value - runtime.minimum) / runtime.step) : 0.0f;
   runtime.floatValue = constrain(runtime.minimum + steps * runtime.step, runtime.minimum, runtime.maximum);
   int32_t position = runtime.step > 0.0f
@@ -1996,6 +2003,31 @@ export function customDisplayLvglOutputExpression(
   }
   if (displayWidgetIsNumericControl(widget.type)) return `_cdFloatOutput(${runtime(emit, index)})`
   return null
+}
+
+/**
+ * What an unplaced widget's output reads. A wire-first control can be wired
+ * before it is put on the screen; no finger can reach it, so it rests where
+ * the preview rests it. Null for a widget that is placed, or not in the design.
+ */
+export function customDisplayLvglRestExpression(
+  emit: CustomDisplayLvglEmit,
+  widgetId: string,
+): string | null {
+  const widget = emit.document.widgets.find((entry) => entry.id === widgetId)
+  if (!widget || isPlacedWidget(widget)) return null
+  const seeded = emit.initialValues?.[widgetId]
+  if (widget.type === 'Button') return 'false'
+  if (widget.type === 'Toggle') return seeded === true ? 'true' : 'false'
+  if (widget.type === 'Text Entry') return cppPanelStringLiteral(displayString(displayTextEntryStart(widget)))
+  if (widget.type === 'Colour Picker') {
+    const { saturation, brightness } = displayPickerTone(widget)
+    return `_cdHueColor(${floatLiteral(displayPickerStartHue(widget))}, ${floatLiteral(saturation)}, ${floatLiteral(brightness)})`
+  }
+  if (!displayWidgetIsNumericControl(widget.type)) return null
+  const { min, max } = displayControlRange(widget)
+  const start = typeof seeded === 'number' ? seeded : (displayControlStartValue(widget) ?? min)
+  return floatLiteral(Math.min(max, Math.max(min, start)))
 }
 
 /**

@@ -59,3 +59,20 @@ describe('Web Remote body', () => {
     expect(savedControls()[0].properties.scale).toBe('linear')
   })
 })
+
+describe('Web Remote text fields', () => {
+  it('abandons a typed draft on Escape', () => {
+    useGraphStore.setState({
+      nodes: [remote([{ id: 'c1', type: 'Button', label: 'Go', properties: { text: 'old' } }])],
+      edges: [], activeGraphId: ROOT_GRAPH_ID, graphData: {}, trusted: true,
+    } as never)
+    render(<WebRemoteBody nodeId="remote" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const field = screen.getByLabelText('Go button text') as HTMLInputElement
+    field.focus()
+    fireEvent.change(field, { target: { value: 'typed' } })
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(savedControls()[0].properties.text).toBe('old')
+    expect(field.value).toBe('old')
+  })
+})

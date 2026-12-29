@@ -9,7 +9,7 @@ import {
 } from '../../state/player/showEventMeta'
 import {
   channelMarks, channelPath, channelRange, clipboardEvents, deleteEvents, eventsInWindow, isValueCommand,
-  laneCommands, moveEvents, moveSection, nearestClipStart, newLaneEvent, nudgeEvents, paletteClips, pasteEvents,
+  laneCommands, withStepEvents, moveEvents,moveSection, nearestClipStart, newLaneEvent, nudgeEvents, paletteClips, pasteEvents,
   patternClips, rampCommands, replaceEvents, retypeSection, rulerTicks, setEventRamp, setEventValue,
   setTransitionDuration, snapModes, snapTime, toggleSectionLock, valueFromDrag, zoomAround, type SnapMode,
 } from '../../state/player/showLanes'
@@ -484,10 +484,20 @@ export default function ShowLaneEditor({
       event.preventDefault()
       const dt = (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 100 : 10)
       const nudged = nudgeEvents(ordered, selected, dt, durationMs)
-      const snapped = snap === 'none' && kind === 'song' ? nudged : nudged.map((item, index) => (
+      // A nudge is finer than any snap mark, so a song keeps the exact time.
+      if (kind === 'song') {
+        commit(nudged)
+        return
+      }
+      const snapped = nudged.map((item, index) => (
         selected.includes(index) ? { ...item, t: snapFor(item.cmd, item.t) } : item
       ))
-      commit(snapped)
+      const stepStarts = new Map(selected.filter((index) => ordered[index].cmd === 'SET_PATTERN')
+        .map((index) => [ordered[index].t, snapped[index].t]))
+      commit(snapped.map((item, index) => {
+        const start = item.cmd === 'SET_PATTERN' ? undefined : stepStarts.get(ordered[index].t)
+        return start === undefined ? item : { ...item, t: start }
+      }))
     }
   }
 
@@ -509,8 +519,9 @@ export default function ShowLaneEditor({
     const cmd = first?.cmd
     const valueAxis = axis && indices.length === 1 ? axis : undefined
     const originValue = Number(first?.params.value ?? 0)
+    const moving = kind === 'sequence' ? withStepEvents(originEvents, indices) : indices
     const moved = ({ dx, dy }: DragStep) => {
-      const next = moveEvents(originEvents, indices, (dx / width) * windowMs, (t) => snapFor(cmd, t), durationMs)
+      const next = moveEvents(originEvents, moving, (dx / width) * windowMs, (t) => snapFor(cmd, t), durationMs)
       if (!valueAxis || dy === 0) return next
       const value = valueFromDrag(originValue, dy, VALUE_SPAN, valueAxis.range, SHOW_VALUE_RANGES[valueAxis.cmd].step)
       return setEventValue(next, indices[0], value)
@@ -1037,9 +1048,10 @@ export default function ShowLaneEditor({
                     step={0.01}
                     value={single.t / 1000}
                     commitWhenDone
-                    onCommit={(seconds) => commit(ordered.map((item, index) => (
-                      index === selected[0] ? { ...item, t: Math.round(seconds * 1000) } : item
-                    )))}
+                    onCommit={(seconds) => commit(moveEvents(
+                      ordered, kind === 'sequence' ? withStepEvents(ordered, selected) : selected,
+                      Math.round(seconds * 1000) - single.t, (t) => t, durationMs,
+                    ))}
                   />
                 </label>
                 {rampCommands().has(single.cmd) && (

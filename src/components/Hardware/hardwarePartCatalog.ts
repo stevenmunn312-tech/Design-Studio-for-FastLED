@@ -95,8 +95,8 @@ export interface InputPartEntry {
   connectionSummary?: string
   /** Scene singletons — one microphone per board, but many buttons. */
   singleton?: boolean
-  /** Firmware families that can host this capture path. */
-  fqbnPrefix?: string
+  /** This capture path is written for the ESP32-S3 alone. */
+  requiresEsp32S3?: boolean
 }
 
 /**
@@ -539,8 +539,8 @@ interface CataloguedInputType {
   singleton?: true
   /** The shelf label, where it is not the manifest's `label`. */
   shelfLabel?: (manifest: PartManifest) => string
-  /** The boards the part works on, as an FQBN prefix. */
-  fqbnPrefix?: string
+  /** The part works on an ESP32-S3 board alone. */
+  requiresEsp32S3?: boolean
 }
 
 const I2C_PINS: Pick<InputPartEntry, 'pinRequests' | 'pinFields'> = {
@@ -742,7 +742,7 @@ const TRAILING_CATALOGUED_INPUT_TYPES: readonly CataloguedInputType[] = [
     signalPort: 'audio',
     layoutId: 'line-in',
     singleton: true,
-    fqbnPrefix: 'esp32:esp32:esp32s3',
+    requiresEsp32S3: true,
     shelfLabel: (entry) => entry.copy?.optionLabel ?? entry.label,
     pins: () => ({
       pinRequests: [
@@ -876,7 +876,7 @@ function cataloguedInputPartEntries(
         })),
         ...(facts.connectionSummary ? { connectionSummary: facts.connectionSummary } : {}),
         ...(type.singleton ? { singleton: true } : {}),
-        ...(type.fqbnPrefix ? { fqbnPrefix: type.fqbnPrefix } : {}),
+        ...(type.requiresEsp32S3 ? { requiresEsp32S3: true } : {}),
         properties: { partId: manifest.partId, ...(type.extraProperties ?? {}) },
       }
     })

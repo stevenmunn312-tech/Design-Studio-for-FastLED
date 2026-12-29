@@ -354,15 +354,15 @@ function sectionBrightness(section: SongSection): number {
  *  for at least `minDurMs`. Drives the fade-to-black brightness ramps. */
 function detectSilences(
   energy: EnergyPoint[], threshold: number, minDurMs: number,
-): { start: number; end: number }[] {
-  const spans: { start: number; end: number }[] = []
+): { start: number; end: number; returns: boolean }[] {
+  const spans: { start: number; end: number; returns: boolean }[] = []
   let runStart = -1
   for (let i = 0; i < energy.length; i++) {
     const quiet = energy[i].overall < threshold
     if (quiet && runStart < 0) runStart = energy[i].t
     if ((!quiet || i === energy.length - 1) && runStart >= 0) {
       const end = energy[i].t   // where sound returns (or the track ends)
-      if (end - runStart >= minDurMs) spans.push({ start: runStart, end })
+      if (end - runStart >= minDurMs) spans.push({ start: runStart, end, returns: !quiet })
       runStart = -1
     }
   }
@@ -719,7 +719,8 @@ export function generateShow(
     const to = sectionAt(gap.end)
     const bTo = to ? sectionBrightness(to) : 200
     push(gap.start, 'SET_BRIGHTNESS', { value: 0, rampMs: fadeMs })
-    push(gap.end, 'SET_BRIGHTNESS', { value: bTo, rampMs: fadeMs })
+    // A track that ends quiet stays dark; no sound returns to light it again.
+    if (gap.returns) push(gap.end, 'SET_BRIGHTNESS', { value: bTo, rampMs: fadeMs })
   }
 
   // Every performance begins and ends in darkness. This runs after all other

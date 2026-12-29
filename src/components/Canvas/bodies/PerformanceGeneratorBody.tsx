@@ -164,7 +164,8 @@ export default function PerformanceGeneratorBody({ nodeId }: { nodeId: string })
       if (audio) {
         const ms = Math.min(show.durationMs, audio.currentTime * 1000)
         useShowPlayback.getState().setPlayback({ nodeId, show, posMs: ms, useGroupInputs, entry: entryPolicies, playing: true })
-        if (ms - lastStateUpdate > 120) { setPosMs(ms); lastStateUpdate = ms }
+        // Either direction: a seek back must not wait for the old position.
+        if (Math.abs(ms - lastStateUpdate) > 120) { setPosMs(ms); lastStateUpdate = ms }
       }
       rafRef.current = requestAnimationFrame(tick)
     }

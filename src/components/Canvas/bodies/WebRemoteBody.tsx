@@ -218,6 +218,8 @@ function DraftField({ label, value, onCommit, maxLength }: {
 }) {
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
+  // Set only while Escape blurs the field: that blur still sees the typed draft.
+  const abandoning = useRef(false)
   return (
     <input
       className={`nodrag ${styles.fieldInput}`}
@@ -226,10 +228,16 @@ function DraftField({ label, value, onCommit, maxLength }: {
       value={draft}
       maxLength={maxLength}
       onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => { if (draft !== value) onCommit(draft) }}
+      onBlur={() => { if (!abandoning.current && draft !== value) onCommit(draft) }}
       onKeyDown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur()
-        if (event.key === 'Escape') { event.preventDefault(); setDraft(value); event.currentTarget.blur() }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          setDraft(value)
+          abandoning.current = true
+          event.currentTarget.blur()
+          abandoning.current = false
+        }
       }}
     />
   )

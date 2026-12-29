@@ -848,13 +848,14 @@ def _fbuild_download_broke(lines) -> bool:
     )
 
 
-def _fbuild_attempt(phase_label, args, sink):
-    """One `fbuild build`, its failing exit line held back and returned.
+def _fbuild_attempt(phase_label, args, sink, **phase_kwargs):
+    """One fbuild build or deploy, its failing exit line held back and returned.
 
     The upload UI reads any nonzero exit marker as the final result, so only
-    the attempt that ends the build may show one.
+    the attempt that ends the run may show one.
     """
-    phase = toolchain._run_phase(phase_label, args, sink=sink, cwd=toolchain._FBUILD_PROJECT_DIR)
+    phase = toolchain._run_phase(
+        phase_label, args, sink=sink, cwd=toolchain._FBUILD_PROJECT_DIR, **phase_kwargs)
     held = []
     try:
         while True:
@@ -1055,6 +1056,14 @@ def _compile_upload_fbuild(
                 }
             over = _over_capacity(report)
             if over:
+                if not _fbuild_size_bytes_report(compile_lines)[over[0]]:
+                    # Sizes read from the cache: say them in fbuild's form, so
+                    # the capacity check reads them from the log like a relink.
+                    for kind, name in (("flash", "Flash"), ("ram", "RAM")):
+                        size = printed[kind]
+                        if size:
+                            used, limit = size["usedBytes"], size["limitBytes"]
+                            yield f"  {name}: {used} bytes / {limit} bytes ({used * 100 / limit:.1f}%)\n"
                 yield _overflow_message(
                     fqbn,
                     compile_lines,
@@ -1123,10 +1132,8 @@ def _compile_upload_fbuild(
             upload_lines = []
             daemon_job = True
             with _flashing():   # keeps `board list` off the port — see serial_ports()
-                rc = yield from toolchain._run_phase(
-                    f"{label} · upload", deploy_args,
-                    sink=upload_lines, cwd=toolchain._FBUILD_PROJECT_DIR, tool_env=deploy_env,
-                )
+                rc, held = yield from _fbuild_attempt(
+                    f"{label} · upload", deploy_args, upload_lines, tool_env=deploy_env)
             daemon_job = rc == toolchain._BUILD_CANCELLED and not _refused_as_abandoned()
             if daemon_job:
                 yield "  Stopping fbuild's background service, so nothing keeps flashing.\n"
@@ -1138,6 +1145,7 @@ def _compile_upload_fbuild(
                 break
             yield f"  [retry] {port} looked busy (still releasing from a previous flash?) — retrying in 2s…\n"
             time.sleep(2.0)
+        yield from held
         # fbuild's own deployer doesn't cover every platform it can compile for
         # yet (e.g. Espressif8266, as of 2.5.4) — arduino-cli's mature per-board
         # upload tooling still handles those, so point at the working fallback

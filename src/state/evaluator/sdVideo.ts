@@ -58,6 +58,24 @@ export function sdvPath(name: string): string {
   return `/video/${(safe || 'clip').slice(0, 32)}.sdv`
 }
 
+/**
+ * A name for an imported clip whose card file no other clip uses: `name`, or
+ * `name` with a number added. Different names can reduce to one path, and the
+ * card would keep only the last one written. FAT ignores case.
+ */
+export function uniqueSdvName(name: string, takenPaths: readonly string[]): string {
+  const taken = new Set(takenPaths.map((path) => path.toLowerCase()))
+  const dot = name.lastIndexOf('.')
+  const extension = dot < 0 ? '' : name.slice(dot)
+  const base = sdvPath(name).slice('/video/'.length, -'.sdv'.length)
+  let candidate = name
+  for (let n = 2; taken.has(sdvPath(candidate).toLowerCase()); n++) {
+    // The number goes inside the 32 characters the path keeps.
+    candidate = `${base.slice(0, 32 - String(n).length - 1)}_${n}${extension}`
+  }
+  return candidate
+}
+
 /** Validate an unknown stored value as clip metadata. */
 export function asSdVideoClip(value: unknown): SdVideoClip | null {
   if (!value || typeof value !== 'object') return null

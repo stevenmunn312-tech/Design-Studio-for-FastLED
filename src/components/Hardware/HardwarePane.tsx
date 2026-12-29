@@ -935,7 +935,8 @@ export default function HardwarePane() {
                         part.node.data.properties[`${side.toLowerCase()}Direction`] ?? 'Bottom',
                       )
                       // Each rail is its own length; the box is sized by the longer one.
-                      const ledCount = stereoVuRailCounts(part.node.data.properties as Record<string, unknown>)[side.toLowerCase() as 'left' | 'right']
+                      const counts = stereoVuRailCounts(part.node.data.properties as Record<string, unknown>)
+                      const ledCount = counts[side.toLowerCase() as 'left' | 'right']
                       // A rail is a one-column matrix on the same pitch a
                       // string is: one square cell per LED, so the board is one
                       // tile wide and its diffuser tiles square over it.
@@ -946,12 +947,25 @@ export default function HardwarePane() {
                       // A rail long enough to be drawn broken fills its box
                       // with the slots the break left, not with the LEDs it
                       // has — the count is what the caption is for.
-                      const railRun = brokenRuns.get(part.partId) ?? null
-                      const railMask = runCutMask(part.partId)
+                      // A rail with fewer LEDs than the box has slots is drawn
+                      // short at the same pitch, standing on the same base; a
+                      // longer one is broken with its own far end, not the
+                      // other rail's.
+                      const pairRun = brokenRuns.get(part.partId) ?? null
+                      const broken = placed.get(part.partId)?.broken
+                      const slots = pairRun?.span ?? Math.max(counts.left, counts.right)
+                      const cut = !!broken && ledCount >= slots
+                      const railRun = !cut ? null
+                        : ledCount === broken.total ? pairRun : runCells({ ...broken, total: ledCount })
+                      const railMask = cut ? runCutMask(part.partId) : undefined
+                      const short = ledCount < slots
                       return (
                         <span
                           className={`${styles.vuRailWrap} ${side === 'Left' ? styles.vuRailWrapLeft : styles.vuRailWrapRight}`}
-                          style={{ '--vu-rail-width': `${tilePx}px` } as CSSProperties}
+                          style={{
+                            '--vu-rail-width': `${tilePx}px`,
+                            ...(short ? { height: `${(ledCount / slots) * 100}%`, alignSelf: 'flex-end' } : {}),
+                          } as CSSProperties}
                           key={side}
                         >
                           <span className={styles.vuSideLabel}>{side === 'Left' ? 'L' : 'R'}</span>

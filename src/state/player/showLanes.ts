@@ -94,6 +94,17 @@ export function moveEvents(
   })
 }
 
+/**
+ * A sequence step keeps its transition and values on its start, so moving its
+ * pattern clip takes them along. The given indices stay first.
+ */
+export function withStepEvents(events: readonly ShowEvent[], indices: readonly number[]): number[] {
+  const starts = new Set(indices.filter((index) => events[index]?.cmd === 'SET_PATTERN').map((index) => events[index].t))
+  return [...indices, ...events.flatMap((event, index) => (
+    event.cmd !== 'SET_PATTERN' && starts.has(event.t) && !indices.includes(index) ? [index] : []
+  ))]
+}
+
 export function deleteEvents(events: readonly ShowEvent[], indices: readonly number[]): ShowEvent[] {
   const chosen = new Set(indices)
   return events.filter((_, index) => !chosen.has(index))

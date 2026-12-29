@@ -65,7 +65,7 @@ import { workerEvaluable } from './workerGate'
 import { LED_OUTPUT_FORM_LABELS, outputSizeLabelFor, type LedOutputForm } from '../../state/output/ledOutputForm'
 import { advanceStagePresentation, exitStagePresentation, toggleStageFullscreen } from '../../utils/stagePresentation'
 import { controllerSettings } from '../../build/controllerSettings'
-import { masterSpeedFromOutputs, masterSpeedOriginShift } from '../../state/player/masterSpeed'
+import { masterSpeedFromOutputs, masterSpeedOriginShift, MASTER_SPEED_DEFAULT } from '../../state/player/masterSpeed'
 import type { StereoVuFrame } from '../../state/audio/stereoVuMeter'
 import { combinedStereoVuFixture, drawStereoVuRail } from './stereoVuCombinedPreview'
 import { previewGridDimensions } from './previewGrid'
@@ -202,10 +202,12 @@ export default function LEDPreview() {
   const memorySamplePending = useRef(false)
   // Wall-clock time base so the preview animates at real-time speed regardless
   // of the display refresh rate (matching the firmware's millis()-based timing).
-  const startTime     = useRef(0)
-  // Pattern Slideshow owns real elapsed durations even while Master Speed
-  // slides startTime above. Pause shifts both origins; speed shifts only the
-  // animation origin.
+  // Animation milliseconds, accumulated a pass at a time at the Master Speed
+  // the pass before resolved, as the sketch's clock is. Adding nothing at
+  // speed 0 keeps it exactly still however uneven the frames are.
+  const animMs        = useRef(0)
+  const masterSpeedRef = useRef(MASTER_SPEED_DEFAULT)
+  // Pattern Slideshow owns real elapsed durations whatever Master Speed does.
   const elapsedStartTime = useRef(0)
   const lastStep      = useRef(0)
   // The visible gate's interval: the Board's frame rate, read on each
@@ -632,8 +634,9 @@ export default function LEDPreview() {
   // Set once WebGL is lost or unusable; the grid then draws with Canvas 2D.
   const [canvas2d, setCanvas2d] = useState(false)
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
+    // A standalone Stereo VU has no matrix canvas; the loop still runs for its
+    // rails and the node previews, and restarts when a canvas is mounted.
+    const canvas = standaloneVu ? null : canvasRef.current
 
     // Compile the relatively large preview shader in an idle slice. Doing this
     // synchronously in the passive-effect flush can put ~100 ms of GPU-driver
@@ -692,6 +695,9 @@ export default function LEDPreview() {
     }
 
     const loop = () => {
+      // A torn-down loop must not run beside its replacement: the two share
+      // the frame gate, and the old one would take every step.
+      if (disposed) return
       // A single bad frame (e.g. a malformed graph) must not tear down the
       // animation loop, so swallow errors and keep scheduling the next frame.
       try {
@@ -708,14 +714,12 @@ export default function LEDPreview() {
         if (pauseStartedAt.current !== 0) {
           // Remove the paused wall-clock interval from animation time so
           // stateful effects continue from the exact frame where they stopped.
-          if (startTime.current !== 0) startTime.current += now - pauseStartedAt.current
           if (elapsedStartTime.current !== 0) elapsedStartTime.current += now - pauseStartedAt.current
+          if (lastFrameNow.current !== 0) lastFrameNow.current += now - pauseStartedAt.current
           pauseStartedAt.current = 0
           lastStep.current = now
-          lastFrameNow.current = now
         }
-        if (startTime.current === 0) {
-          startTime.current = now
+        if (elapsedStartTime.current === 0) {
           elapsedStartTime.current = now
           lastStep.current = now
         }
@@ -735,9 +739,17 @@ export default function LEDPreview() {
         }
         lastStep.current = step
         const gapMs = lastFrameNow.current === 0 ? STEP : now - lastFrameNow.current
+        /*
+         * Master Speed scales the gap rather than the elapsed time: `t * speed`
+         * would double every animation on the spot the moment the knob moved.
+         * See state/player/masterSpeed.ts on why it is the last pass's speed.
+         */
+        if (lastFrameNow.current !== 0) {
+          animMs.current += gapMs - masterSpeedOriginShift(gapMs, masterSpeedRef.current)
+        }
         lastFrameNow.current = now
         // t = tick / 60 = seconds elapsed, matching the firmware's millis()/1000.
-        const tick = (now - startTime.current) / STEP
+        const tick = animMs.current / STEP
         const elapsedTick = (now - elapsedStartTime.current) / STEP
         tickRef.current = tick
         const gW = gridWRef.current, gH = gridHRef.current, px = pixelRef.current
@@ -824,19 +836,9 @@ export default function LEDPreview() {
         // The worker's frame is shown a step after the audio it read; the
         // decoder holds its analysis that much less (audio/analysisDelay.ts).
         setPreviewPipelineMs(workerFrame ? frameStepMs.current : 0)
-        /*
-         * Master Speed, applied by sliding the animation clock's origin rather
-         * than by multiplying the elapsed time. `t * speed` would double every
-         * animation on the spot the moment the knob moved; advancing the origin
-         * by `gap * (1 - speed)` changes how fast time runs from here on, which
-         * is what a speed control is. It is the same move the pause above
-         * makes, which slides the origin by the interval spent paused.
-         *
-         * Read from the pass that just ran, so it lands on the next frame. See
-         * state/player/masterSpeed.ts on why the control cannot run on its own output.
-         */
+        // Read from the pass that just ran, so it lands on the next frame.
         const masterSpeed = masterSpeedFromOutputs(graphNodes, outputs)
-        if (masterSpeed !== 1) startTime.current += masterSpeedOriginShift(gapMs, masterSpeed)
+        masterSpeedRef.current = masterSpeed
         const evalMs = PERF_TELEMETRY ? performance.now() - evalStart : 0
         const selectedRouted = selectedRoute
           ? routedByOutput.get(selectedRoute.id) ?? null
@@ -900,14 +902,14 @@ export default function LEDPreview() {
         // Nothing shows the matrix canvas while the panel is hidden — skip the
         // draw (evaluation still ran above so node previews stay live).
         const shape = activeShapeRef.current
-        if (visible && shape && ctx) {
+        if (visible && shape && canvas && ctx) {
           if (canvas.width !== bw || canvas.height !== bh) {
             canvas.width = bw; canvas.height = bh
           }
           renderShapeFrame(ctx, displayFrame, shape, px)
         } else if (visible && useWebGL && glRef.current) {
           glRef.current.render(displayFrame, displayW, displayH, px, previewStyleRef.current)
-        } else if (visible && ctx) {
+        } else if (visible && canvas && ctx) {
           if (canvas.width !== bw || canvas.height !== bh) {
             canvas.width = bw; canvas.height = bh
           }
@@ -1026,7 +1028,7 @@ export default function LEDPreview() {
           const nextNow = step + (visible ? frameStepMs.current : hiddenStep)
           workerClient.post({
             nodes: graphNodes, edges: graphEdges, groups, groupIds: workerGate.groupIds, trusted,
-            tick: (nextNow - startTime.current) / STEP,
+            tick: tick + (nextNow - now) * masterSpeed / STEP,
             elapsedTick: (nextNow - elapsedStartTime.current) / STEP,
             gridW: gW, gridH: gH,
             fullPass: previewsOn && nextNow - lastPreviewPublish.current >= PREVIEW_PUBLISH_INTERVAL_MS,
@@ -1084,7 +1086,9 @@ export default function LEDPreview() {
       // A shaped output draws through Canvas 2D: its emitters sit at arbitrary
       // points, not on the shader's grid. The canvas element is keyed on the
       // shape so a context of the other kind is never asked of the same element.
-      if (shapeCanvas || canvas2d) {
+      if (!canvas) {
+        glRef.current = null
+      } else if (shapeCanvas || canvas2d) {
         glRef.current = null
         ctx = canvas.getContext('2d')
       } else {
@@ -1107,7 +1111,7 @@ export default function LEDPreview() {
     // context can never give a 2D one. So the canvas is replaced and drawn
     // with Canvas 2D from then on: the browser may never restore the context.
     const leaveWebGL = () => { if (!disposed) setCanvas2d(true) }
-    canvas.addEventListener('webglcontextlost', leaveWebGL)
+    canvas?.addEventListener('webglcontextlost', leaveWebGL)
 
     if (typeof window.requestIdleCallback === 'function') {
       idleId = window.requestIdleCallback(startRenderer, { timeout: 500 })
@@ -1117,14 +1121,14 @@ export default function LEDPreview() {
 
     return () => {
       disposed = true
-      canvas.removeEventListener('webglcontextlost', leaveWebGL)
+      canvas?.removeEventListener('webglcontextlost', leaveWebGL)
       if (idleId !== null) window.cancelIdleCallback(idleId)
       if (fallbackId !== null) window.clearTimeout(fallbackId)
       cancelAnimationFrame(animRef.current)
       glRef.current?.destroy()
       glRef.current = null
     }
-  }, [shapeCanvas, canvas2d])
+  }, [shapeCanvas, canvas2d, standaloneVu])
 
   // Revoke every playlist object URL on unmount.
   useEffect(() => {

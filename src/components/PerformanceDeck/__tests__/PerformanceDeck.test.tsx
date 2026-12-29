@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import PerformanceDeck from '../PerformanceDeck'
+import PerformanceDeckMidiBridge from '../PerformanceDeckMidiBridge'
 import { ROOT_GRAPH_ID, useGraphStore, type StudioNode } from '../../../state/graphStore'
 import { usePerformanceDeckSession } from '../../../state/player/performanceDeckSessionStore'
 import { MidiEngine, type MidiRawEvent } from '../../../midi/midiEngine'
@@ -30,6 +31,20 @@ describe('PerformanceDeck', () => {
       morphSceneB: null,
       morphProgress: 0,
     })
+  })
+
+  it('ends MIDI learn when the deck closes, so existing bindings keep working', () => {
+    useGraphStore.getState().addMidiBinding({ target: { kind: 'action', action: { type: 'panic' } }, message: 'note', channel: 0, number: 40 })
+    render(<PerformanceDeckMidiBridge />)
+    usePerformanceDeckSession.getState().startMidiLearn({ kind: 'action', action: { type: 'panic' } })
+    usePerformanceDeckSession.getState().setDeckOpen(false)
+    act(() => { MidiEngine.instance.handleMessage(new Uint8Array([0x90, 40, 127])) })
+    expect(useGraphStore.getState().panicActive).toBe(true)
+    useGraphStore.getState().restorePanic()
+
+    usePerformanceDeckSession.setState({ deckOpen: true, keyLearnAction: { type: 'panic' } })
+    usePerformanceDeckSession.getState().toggleDeck()
+    expect(usePerformanceDeckSession.getState().keyLearnAction).toBeNull()
   })
 
   it('renders a knob for each pinned control and drags it through updateNodeProperty', () => {

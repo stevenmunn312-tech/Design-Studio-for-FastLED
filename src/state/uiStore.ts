@@ -676,12 +676,14 @@ export const useUiStore = create<UiState>((set, get) => ({
     ...activateWorkspace(state, 'hardware', { sidebarOpen: true }),
     hardwarePaneTab: 'hardware',
     hardwareShelfTarget,
+    ...leavingDisplayEditor(state),
   })),
   clearHardwareShelfTarget: () => set({ hardwareShelfTarget: null }),
   openHardwareBoardMenu: () => set((state) => ({
     ...activateWorkspace(state, 'hardware', {}),
     hardwarePaneTab: 'hardware',
     hardwareBoardMenuRequested: true,
+    ...leavingDisplayEditor(state),
   })),
   clearHardwareBoardMenuRequest: () => set({ hardwareBoardMenuRequested: false }),
   dismissControllerHint: () => set({ controllerHintDismissed: true }),
@@ -751,7 +753,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   setStageIdle: (stageIdle) => set({ stageIdle }),
   setHardwarePaneTab: (hardwarePaneTab) => {
     save(HARDWARE_TAB_KEY, hardwarePaneTab)
-    set((state) => ({ ...activateWorkspace(state, hardwarePaneTab), hardwarePaneTab }))
+    set((state) => ({ ...activateWorkspace(state, hardwarePaneTab), hardwarePaneTab, ...leavingDisplayEditor(state) }))
   },
   setHardwareInspectorNodeId: (hardwareInspectorNodeId) => set({ hardwareInspectorNodeId }),
   setActiveBoardId: (activeBoardId) => set((state) => (state.activeBoardId === activeBoardId ? state : { activeBoardId })),

@@ -246,9 +246,9 @@ export function clockCpp(id: string, v: Value, expr: Expr): string[] {
   const active = (value: string) => value !== 'false' && value !== '0'
   const tap = active(expr.tap), sync = active(expr.sync), reset = active(expr.reset)
   const pulse = tap || sync
-  // A tap re-zeros the count as it changes the tempo, so only a BPM that can
-  // move on its own needs its beats banked.
-  const moving = !/^-?\d+(\.\d+)?f?$/.test(expr.bpm)
+  // A tap or a BPM that can move changes the tempo mid-count, so the beats
+  // counted so far are banked.
+  const moving = pulse || !/^-?\d+(\.\d+)?f?$/.test(expr.bpm)
   const clearBank = moving ? `_clkBank_${id} = 0; _clkBankFrac_${id} = 0.0f; ` : ''
   // Beats in `ms` at `tempo` thousandths of a BPM, on top of the bank: whole
   // minutes times the tempo is exact in uint32_t, and only the last minute's
@@ -284,7 +284,14 @@ export function clockCpp(id: string, v: Value, expr: Expr): string[] {
     `      if (_clkHasPulse_${id}) { uint32_t _iv = _now - _clkLastPulse_${id};`,
     `        if (_iv > 200 && _iv < 3000) { float _sample = 60000.0f / _iv; _clkTapBpm_${id} = _clkHasTap_${id} ? (_clkTapBpm_${id} * 0.5f + _sample * 0.5f) : _sample; _clkHasTap_${id} = true; }`,
     `        else { _clkHasTap_${id} = false; } }`,
-    `      _clkLastPulse_${id} = _now; _clkHasPulse_${id} = true; _clkOrigin_${id} = _now; ${clearBank}}`,
+    `      _clkLastPulse_${id} = _now; _clkHasPulse_${id} = true;`,
+    // A pulse is a beat: bank to the nearest whole one and count on, so Beat
+    // and Bar keep coming under a steady pulse.
+    `      if (_clkTempo_${id} != 0u) { uint32_t _clkMs_${id} = _now - _clkOrigin_${id};`,
+    `        uint32_t _clkMb_${id} = ${banking.mb};`,
+    `        float _clkRem_${id} = ${banking.rem};`,
+    `        _clkBank_${id} = ${banking.count} + (_clkRem_${id} - floorf(_clkRem_${id}) >= 0.5f ? 1u : 0u); }`,
+    `      _clkBankFrac_${id} = 0.0f; _clkOrigin_${id} = _now; }`,
     ] : []),
     ...(reset ? [`    if (_resetNow && !_clkPReset_${id}) { _clkOrigin_${id} = millis(); ${pulse ? `_clkHasPulse_${id} = false; _clkHasTap_${id} = false; ` : ''}${clearBank}_clkLastBeat_${id} = 0; _clkLastSub_${id} = 0; }`] : []),
     ...(tap ? [`    _clkPTap_${id} = _tapNow;`] : []),

@@ -1248,6 +1248,8 @@ const EVALUATORS: NodeEvaluators = {
       const speed = num(id, 'speed', props, 'speed', 0.6)
       return { frame: evalThreeBand(stateKey(id), bass, mids, treble, energy, speed, t, palette, props.mirror !== false, W, H) }
     }
+    // Smoothing, peaks and the waterfall are timed on the wall clock, as the
+    // sketch's millis() is, so Master Speed never slows or freezes them.
     return { frame: evalSpectrumVisualizer(stateKey(id), spectrum, {
       style: String(props.style ?? 'Bars'),
       // `bands` sizes the band array and stays a property; the rest read
@@ -1260,9 +1262,9 @@ const EVALUATORS: NodeEvaluators = {
       peakHold: num(id, 'peakHold', props, 'peakHold', 0.4),
       peakGravity: num(id, 'peakGravity', props, 'peakGravity', 1.8),
       waterfallSpeed: num(id, 'waterfallSpeed', props, 'waterfallSpeed', 10),
-    }, t, palette, W, H) }
+    }, elapsedT, palette, W, H) }
   },
-  Waveform({ input, num, pal, t, W, H, stateKey }, id, props) {
+  Waveform({ input, num, pal, elapsedT, W, H, stateKey }, id, props) {
     const audioValue = input(id, 'audio', null)
     const audio = isAudioSignal(audioValue) ? audioValue : null
     // No live audio, or a payload from before the node existed, is silence: a
@@ -1281,7 +1283,7 @@ const EVALUATORS: NodeEvaluators = {
       gain: num(id, 'gain', props, 'gain', 2),
       thickness: num(id, 'thickness', props, 'thickness', 1),
       smoothing: num(id, 'smoothing', props, 'smoothing', 0.3),
-    }, pal(id, 'paletteIn', props, 'palette', 'citrus'), t, W, H)
+    }, pal(id, 'paletteIn', props, 'palette', 'citrus'), elapsedT, W, H)
     return { frame }
   },
   BassPulse(ctx, id, props) {
