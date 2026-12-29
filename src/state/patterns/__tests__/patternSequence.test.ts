@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  advanceSequence, asPatternSteps, blankSequenceCursor, storedPatternSteps, type PatternStep,
+  advanceSequence, asPatternSteps, blankSequenceCursor, sequenceRoleNames, sequenceRoleStart, stepRoleValue,
+  storedPatternSteps, type PatternStep,
 } from '../patternSequence'
 import type { PickEntry } from '../patternPick'
 
@@ -49,5 +50,36 @@ describe('pattern sequence', () => {
       { patternId: 'gone', hold: 2, transition: 'crossfade', transitionSec: 1 },
       { hold: 2, transition: 'crossfade', transitionSec: 1 },
     ])
+  })
+})
+
+describe('sequence step values', () => {
+  const base = { hold: 4, transition: 'crossfade', transitionSec: 0 }
+  const steps: PatternStep[] = [
+    { ...base },
+    { ...base, speed: 2, energyValue: 0.4, params: { glow: 0.3, 'not a name': 1, palette: 2 } },
+    { ...base, brightness: 0.5, params: { glow: 0.9 } },
+  ]
+
+  it('lists the inputs some step sets, fixed ones first', () => {
+    expect(sequenceRoleNames(steps)).toEqual(['speed', 'reactivity', 'brightness', 'glow'])
+    expect(sequenceRoleNames([{ ...base }])).toEqual([])
+  })
+
+  it('leaves the inputs live audio fills to the audio', () => {
+    const withBass: PatternStep[] = [{ ...base, energyValue: 0.4, speed: 1, params: { bass: 0.2 } }]
+    expect(sequenceRoleNames(withBass, true)).toEqual(['speed'])
+  })
+
+  it('reads one step value, a named input over the field of the same name', () => {
+    expect(stepRoleValue(steps[1], 'speed')).toBe(2)
+    expect(stepRoleValue(steps[1], 'reactivity')).toBe(0.4)
+    expect(stepRoleValue(steps[0], 'speed')).toBeUndefined()
+    expect(stepRoleValue({ ...base, speed: 2, params: { speed: 0.25 } }, 'speed')).toBe(0.25)
+  })
+
+  it('starts an input where a full loop leaves it', () => {
+    expect(sequenceRoleStart(steps, 'glow')).toBe(0.9)
+    expect(sequenceRoleStart(steps, 'speed')).toBe(2)
   })
 })

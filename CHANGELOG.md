@@ -87,6 +87,14 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A Sequence step's Speed, Energy, Brightness and named-input values changed the
+  preview but never reached the board. Pattern Slideshow and Music Player
+  sketches now play them, ramps included, for each pattern that has the matching
+  Group Input. A value now holds from the last step that set it on the first
+  pass too, as it always did on later passes, and a ramp keeps moving through a
+  transition.
+- The Sequence editor no longer offers a Palette lane. Neither the preview nor
+  the board played a step's palette.
 - Wiring test, stream receiver, SD player and slideshow builds left an 8-bit
   parallel colour panel blank, and could drive a backlight pin the panel does
   not have. They now drive the panel on its 8-bit bus and leave that pin alone.

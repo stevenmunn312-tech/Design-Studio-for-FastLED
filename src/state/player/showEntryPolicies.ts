@@ -22,6 +22,8 @@ import type { GroupRegistry } from '../graphEvaluator'
 import type { StudioEdge, StudioNode } from '../graphStore'
 import type { PatternEntryPolicy } from '../patterns/patternPick'
 import { wiredPatternCollection } from '../patterns/patternCollectionWiring'
+import { asPatternSteps, sequenceRoleNames } from '../patterns/patternSequence'
+import { asSlideshowOrder } from '../patterns/patternSlideshow'
 import type { ShowFile } from '../../types/showFile'
 import { playerRoleParams } from './showParams'
 
@@ -135,6 +137,13 @@ export function playerEntryResets(
     } else {
       roleParams = playerRoleParams(
         !!(node.data.properties as { useGroupInputs?: unknown } | undefined)?.useGroupInputs, showParams)
+    }
+    // A sequence's steps drive group inputs too, in both sketches.
+    const props = node.data.properties as { order?: unknown; sequence?: unknown } | undefined
+    if (asSlideshowOrder(props?.order) === 'Sequence') {
+      for (const name of sequenceRoleNames(asPatternSteps(props?.sequence, ids), audio)) {
+        if (!roleParams.includes(name)) roleParams.push(name)
+      }
     }
     const answers: Record<string, boolean> = {}
     // A Resume pattern resumes whatever the generator says; it is not asked.

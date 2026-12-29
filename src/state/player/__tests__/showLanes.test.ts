@@ -58,6 +58,9 @@ describe('show lane helpers', () => {
     expect(snapModes([], [])).toEqual(['none'])
     expect(snapModes([0, 500], [{ startMs: 0, endMs: 1, type: 'intro', energy: 0 }])).toEqual(['beat', 'section', 'none'])
     expect(laneCommands('sequence')).not.toContain('BEAT_FLASH')
+    // Neither the preview nor a sketch plays a step's palette.
+    expect(laneCommands('sequence')).not.toContain('SET_PALETTE')
+    expect(laneCommands('sequence')).toEqual(expect.arrayContaining(['SET_SPEED', 'SET_BRIGHTNESS', 'SET_ENERGY']))
     expect(laneCommands('song')).toContain('PARTICLE_BURST')
     expect(laneCommands('song')).not.toContain('SET_PARAM')
   })

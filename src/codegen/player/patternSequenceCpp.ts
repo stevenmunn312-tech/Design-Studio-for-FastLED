@@ -4,7 +4,8 @@
 
 import { transitionStyleIds } from '../performanceGenerator'
 import { energyMask, type EnergyBand } from '../../state/patterns/patternPick'
-import type { PatternStep } from '../../state/patterns/patternSequence'
+import { sequenceRoleStart, stepRoleValue, type PatternStep } from '../../state/patterns/patternSequence'
+import { floatLit } from '../cppLiterals'
 
 const SECTION_BITS: Record<string, number> = {
   intro: 1, verse: 2, buildup: 4, drop: 8, chorus: 16, bridge: 32, outro: 64,
@@ -34,6 +35,68 @@ export function sequenceTableCpp(steps: readonly PatternStep[], countBeats = fal
     `static const uint8_t seqSection[] PROGMEM = { ${cell(steps.map((step) => String(sectionMask(step.sections ?? []))))} };`,
     `static const uint16_t SEQ_COUNT = ${steps.length};`,
   ].join('\n')
+}
+
+/** The sketch's name for one step-driven group input's current value. */
+export const sequenceRoleVar = (role: string) => `seqRole_${role}`
+
+export interface SequenceRolesCpp {
+  /** File-scope values and tables. They go above the pattern dispatch, which reads the values. */
+  globals: string[]
+  /**
+   * Lines for the walker, after the step is settled and before the patterns
+   * draw. `now` is the walker's clock in ms; `seqStep` and `seqAt` are in scope.
+   */
+  service: (now: string, indent: string) => string[]
+}
+
+/**
+ * The step values a sequence feeds its patterns' group inputs
+ * (`evalPatternShow` in nodes/show/evaluate.ts is the preview of this). `roles`
+ * are the inputs the compiled patterns take, so nothing is kept for one no
+ * pattern reads. A step that does not set an input holds NAN and leaves it be.
+ */
+export function sequenceRolesCpp(steps: readonly PatternStep[], roles: readonly string[]): SequenceRolesCpp {
+  if (roles.length === 0) return { globals: [], service: () => [] }
+  const ramps = steps.some((step) => (step.rampSec ?? 0) > 0)
+  const cell = (step: PatternStep, role: string) => {
+    const value = stepRoleValue(step, role)
+    return value === undefined ? 'NAN' : floatLit(value)
+  }
+  const globals = [
+    '// Step values for the patterns\' group inputs. NAN: the step leaves the input as it is.',
+    ...roles.flatMap((role) => [
+      `static const float seqRoleTo_${role}[] PROGMEM = { ${steps.map((step) => cell(step, role)).join(', ')} };`,
+      `static float ${sequenceRoleVar(role)} = ${floatLit(sequenceRoleStart(steps, role))};`,
+      ...(ramps ? [`static float seqRoleFrom_${role} = ${floatLit(sequenceRoleStart(steps, role))};`] : []),
+    ]),
+    ...(ramps
+      ? [`static const uint32_t seqRampMs[] PROGMEM = { ${steps.map((step) => String(Math.max(0, Math.round((step.rampSec ?? 0) * 1000)))).join(', ')} };`]
+      : []),
+  ]
+  const service = (now: string, indent: string) => {
+    const lines = ramps
+      ? [
+          '// A new step ramps each input from what it held as the step began.',
+          'static uint16_t seqRoleStep = 0xFFFF;',
+          'static uint32_t seqRoleAt = 0;',
+          'if (seqRoleStep != seqStep || seqRoleAt != seqAt) {',
+          '  seqRoleStep = seqStep; seqRoleAt = seqAt;',
+          ...roles.map((role) => `  seqRoleFrom_${role} = ${sequenceRoleVar(role)};`),
+          '}',
+          'const uint32_t seqRampDur = pgm_read_dword(&seqRampMs[seqStep]);',
+          `const uint32_t seqRampAt = (uint32_t)(${now} - seqAt);`,
+          ...roles.flatMap((role) => [
+            `{ const float to = pgm_read_float(&seqRoleTo_${role}[seqStep]);`,
+            `  if (!isnan(to)) ${sequenceRoleVar(role)} = (seqRampDur == 0 || seqRampAt >= seqRampDur) ? to`
+              + ` : seqRoleFrom_${role} + (to - seqRoleFrom_${role}) * ((float)seqRampAt / (float)seqRampDur); }`,
+          ]),
+        ]
+      : roles.map((role) =>
+          `{ const float to = pgm_read_float(&seqRoleTo_${role}[seqStep]); if (!isnan(to)) ${sequenceRoleVar(role)} = to; }`)
+    return lines.map((line) => indent + line)
+  }
+  return { globals, service }
 }
 
 /** Resolve one step to a pattern index. Tag steps use the pick helper when it was emitted. */

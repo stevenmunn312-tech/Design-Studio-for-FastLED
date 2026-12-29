@@ -25,7 +25,7 @@ import {
 import { collectionPatternIds, patternSetOf, patternSetSources } from '../../state/patterns/patternSets'
 import { patternSourceProfiles } from '../../state/patterns/patternCollectionWiring'
 import {
-  advanceSequence, asPatternSteps, blankSequenceCursor,
+  advanceSequence, asPatternSteps, blankSequenceCursor, sequenceRoleNames, sequenceRoleStart, stepRoleValue,
   type PatternStep, type SequenceCursor,
 } from '../../state/patterns/patternSequence'
 import { rampValue } from '../../state/player/showRamp'
@@ -1230,6 +1230,17 @@ function evalPatternShow(
     }
   }
 
+  // The group inputs the steps drive. An input no step sets any more is let
+  // go, and a new one starts where a full loop would have left it.
+  const sequenceSteps = sequencing ? (o.sequence ?? []) : []
+  const roleNames = sequenceRoleNames(sequenceSteps)
+  for (const name of Object.keys(st.roles)) {
+    if (!roleNames.includes(name)) { delete st.roles[name]; delete st.roleFrom[name] }
+  }
+  for (const name of roleNames) {
+    if (!(name in st.roles)) st.roles[name] = st.roleFrom[name] = sequenceRoleStart(sequenceSteps, name)
+  }
+
   // A sequence waits out a transition, but Next and Previous do not.
   const midTransition = st.phase === 'trans'
   if (sequencing && (!midTransition || Math.trunc(o.stepDelta ?? 0) !== 0)) {
@@ -1240,19 +1251,6 @@ function evalPatternShow(
     st.sequence = advanced.cursor
     if (advanced.entered) st.roleFrom = { ...st.roles }
     const step = advanced.step
-    if (step) {
-      const rampMs = (step.rampSec ?? 0) * 1000
-      const at = Math.max(0, (t - st.sequence.start) * 1000)
-      const take = (name: string, to: number | undefined) => {
-        if (to === undefined || !Number.isFinite(to)) return
-        const from = st.roleFrom[name] ?? to
-        st.roles[name] = rampValue({ from, to, t: 0, rampMs }, from, at)
-      }
-      take('speed', step.speed)
-      take('reactivity', step.energyValue)
-      take('brightness', step.brightness)
-      for (const [name, value] of Object.entries(step.params ?? {})) take(name, value)
-    }
     if (advanced.entered && midTransition) {
       // Cut, as any step landing mid-transition does.
       const target = advanced.cursor.patternIndex
@@ -1295,6 +1293,21 @@ function evalPatternShow(
         st.start = t
         beginEntry(target)
       }
+    }
+  }
+
+  // Each input heads for the playing step's value over that step's ramp, from
+  // what it held when the step began. Sampled every frame, through a
+  // transition too, as the sketches do.
+  if (sequenceSteps.length > 0) {
+    const step = sequenceSteps[st.sequence.index % sequenceSteps.length]
+    const rampMs = (step.rampSec ?? 0) * 1000
+    const at = Math.max(0, (t - st.sequence.start) * 1000)
+    for (const name of roleNames) {
+      const to = stepRoleValue(step, name)
+      if (to === undefined) continue
+      const from = st.roleFrom[name]
+      st.roles[name] = rampValue({ from, to, t: 0, rampMs }, from, at)
     }
   }
 

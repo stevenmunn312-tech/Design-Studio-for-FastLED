@@ -575,6 +575,22 @@ collection index. The slideshow sketch compiles the steps into a PROGMEM table, 
 the dwell and next-pattern logic and narrows transition arms to the named styles; it
 needs no card. The generic SD player reads the same table.
 
+A step's Speed, Energy, Brightness and named-input values are group inputs of the
+collected patterns (`speed`, `reactivity`, `brightness`, and the input's own name), not
+show-wide settings: a pattern with no such Group Input ignores them. A value holds until
+another step sets that input, and since the list loops, an input opens on the value the
+last step that sets it leaves behind (`sequenceRoleStart`), so the first pass plays as
+every later one. A step with a ramp moves each input it sets from what the input held as
+the step began, over the ramp, sampled every frame, through the transition too.
+`sequenceRoleNames` is the one list of driven inputs: the preview (`evalPatternShow`),
+both sketches (`sequenceRolesCpp`: one PROGMEM value table per input a compiled pattern
+reads, NAN where a step leaves it) and the preview's entry-reset answer
+(`playerEntryResets`) take it from there. A build with live audio (a slideshow with a
+microphone or line input, every Music Player) fills `reactivity` and the band inputs from
+the audio, in the preview and on the board, so a step value for one of them is not
+played there. A step's palette is stored but not played, and the lane editor offers no
+palette lane for a sequence.
+
 ## Open
 
 - Hardware validation of the group-input modulation player (support matrix).

@@ -36,6 +36,56 @@ export interface PatternStep {
 
 const HOLD_MIN = 0.05
 
+/**
+ * Group inputs live audio fills when a build has it, so a step value for one
+ * of them is not played there (the preview's `semanticAudioInputs`).
+ */
+const AUDIO_ROLE_NAMES: ReadonlySet<string> = new Set([
+  'bass', 'mids', 'treble', 'kick', 'snare', 'hihat', 'vocals', 'reactivity', 'beat', 'silence',
+])
+
+/** A step's value for one named group input, if the step sets it. A named
+ *  input of the same name speaks over the Speed, Energy and Brightness fields. */
+export function stepRoleValue(step: PatternStep, role: string): number | undefined {
+  const named = step.params?.[role]
+  if (named !== undefined && Number.isFinite(named)) return named
+  const fixed = role === 'speed' ? step.speed
+    : role === 'reactivity' ? step.energyValue
+      : role === 'brightness' ? step.brightness
+        : undefined
+  return fixed !== undefined && Number.isFinite(fixed) ? fixed : undefined
+}
+
+/**
+ * The group inputs these steps drive, in a fixed order: Speed, Energy and
+ * Brightness, then each named input that is a C name. The preview and both
+ * sketches take the list from here. `liveAudio` leaves out the inputs a build
+ * with a microphone, line input or decoded song fills itself.
+ */
+export function sequenceRoleNames(steps: readonly PatternStep[], liveAudio = false): string[] {
+  const names = ['speed', 'reactivity', 'brightness']
+  for (const step of steps) {
+    for (const name of Object.keys(step.params ?? {})) {
+      if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && name !== 'palette' && !names.includes(name)) names.push(name)
+    }
+  }
+  return names.filter((name) => !(liveAudio && AUDIO_ROLE_NAMES.has(name))
+    && steps.some((step) => stepRoleValue(step, name) !== undefined))
+}
+
+/**
+ * What an input holds before the first step that sets it: the value the last
+ * such step leaves behind. A sequence loops and a value holds until another
+ * step changes it, so this makes the first pass play as every later one does.
+ */
+export function sequenceRoleStart(steps: readonly PatternStep[], role: string): number {
+  for (let index = steps.length - 1; index >= 0; index--) {
+    const value = stepRoleValue(steps[index], role)
+    if (value !== undefined) return value
+  }
+  return 0
+}
+
 /** Show event params cannot carry an absent field, so a ramp is added only when it runs. */
 function withRamp(
   params: Record<string, number | string>,

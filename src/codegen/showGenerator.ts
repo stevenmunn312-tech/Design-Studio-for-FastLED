@@ -56,7 +56,8 @@ import { patternPickCpp } from './player/patternPickCpp'
 import { type EnergyBand, type PatternEntryPolicy } from '../state/patterns/patternPick'
 import { patternSetSources, type PatternSetRanges } from '../state/patterns/patternSets'
 import { asPatternSteps, type PatternStep } from '../state/patterns/patternSequence'
-import { sequenceTableCpp } from './player/patternSequenceCpp'
+import { sequenceRolesCpp, sequenceRoleVar, sequenceTableCpp } from './player/patternSequenceCpp'
+import { sequenceRoleNames } from '../state/patterns/patternSequence'
 import { patternPacingCpp } from './player/patternPacingCpp'
 import { sketchFileBlock } from './sketchBundle'
 import {
@@ -1218,10 +1219,15 @@ export function generateShowSketch(
   const slotIds = info.patternIds
   const compiledIds = sets ? [...new Set(slotIds)] : slotIds
   const slotFunction = slotIds.map((id, slot) => (sets ? compiledIds.indexOf(id) : slot))
-  const renderers = buildPatternRenderers(compiledIds, groups, [], !!audio, !!audio, compiledIds.map((_, fn) =>
-    (slotFunction.some((entry, slot) => entry === fn && info.entry[slot] !== 'resume') ? 'restart' : 'resume')))
-  const slotCount = slotIds.length
   const sequenceActive = info.order === 'Sequence' && info.steps.length > 0
+  // The group inputs the steps drive; live audio keeps the ones it fills.
+  const stepInputs = sequenceActive ? sequenceRoleNames(info.steps, !!audio) : []
+  const renderers = buildPatternRenderers(compiledIds, groups, stepInputs, !!audio, !!audio, compiledIds.map((_, fn) =>
+    (slotFunction.some((entry, slot) => entry === fn && info.entry[slot] !== 'resume') ? 'restart' : 'resume')))
+  // Only the inputs a compiled pattern reads are kept.
+  const sequenceRoles = sequenceRolesCpp(info.steps, renderers.params)
+  const roleArgs = renderers.params.map((role) => `, ${sequenceRoleVar(role)}`).join('')
+  const slotCount = slotIds.length
   // A collection of one never transitions — the dwell simply never ends — so
   // the whole transition apparatus (showA/showB, the style pool, and the
   // compositing switch) is left out rather than emitted unreachable.
@@ -1551,11 +1557,12 @@ export function generateShowSketch(
   const entryOn = renderers.entryReset?.some(Boolean) === true
   // By slot: a pattern both sets share may restart in one and resume in the other.
   const entryFlags = slotFunction.map((fn, slot) => renderers.entryReset?.[fn] === true && info.entry[slot] !== 'resume')
+  if (sequenceRoles.globals.length > 0) { L.push(...sequenceRoles.globals); L.push('') }
   L.push(`void renderPattern(uint8_t i, uint32_t ms${entryOn ? ', bool entry' : ''}) {`)
   L.push('  switch (i) {')
   slotFunction.forEach((fn, slot) => {
     const entry = renderers.entryReset?.[fn] ? `, ${entryFlags[slot] ? 'entry' : 'false'}` : ''
-    L.push(`    case ${slot}: render_p${fn}(ms${entry}); break;`)
+    L.push(`    case ${slot}: render_p${fn}(ms${roleArgs}${entry}); break;`)
   })
   L.push('  }')
   L.push('}')
@@ -1886,6 +1893,7 @@ export function generateShowSketch(
       L.push('      transitioning = true; phaseStart = now;')
       L.push('    } else cur = nxt;')
       L.push('  }')
+      L.push(...sequenceRoles.service('now', '  '))
       L.push('  if (transitioning) {')
       L.push('    uint32_t seqTransDur = pgm_read_dword(&seqTransMs[seqStep]);')
       L.push('    float p = seqTransDur > 0 ? (float)fl::max<int32_t>(0, (int32_t)(now - phaseStart)) / (float)seqTransDur : 1.0f;')
@@ -1900,6 +1908,7 @@ export function generateShowSketch(
     } else {
       L.push('    cur = nxt;')
       L.push('  }')
+      L.push(...sequenceRoles.service('now', '  '))
       L.push(`  ${renderCall('cur', 0, true)};`)
     }
     if (publishesPattern) L.push(`  ${SHOW_PATTERN_INDEX} = cur;`)

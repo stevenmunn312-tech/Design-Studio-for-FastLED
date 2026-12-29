@@ -1166,3 +1166,34 @@ describe('show brightness without player controls', () => {
     expect(sketch).toContain('case CMD_SET_BRIGHTNESS: FastLED.setBrightness((uint8_t)ev.params[0]); break;')
   })
 })
+
+describe('Music Player sequence step values', () => {
+  const renderers = {
+    buffers: [], helpers: [],
+    functions: Array.from({ length: 2 }, (_, i) => `void render_p${i}(uint32_t ms, float speed) { (void)ms; (void)speed; }`),
+    count: 2, params: ['speed'],
+  }
+  const base = { hold: 4, transition: 'crossfade', transitionSec: 1 }
+
+  it('feeds a step Speed to the patterns from the step table', () => {
+    const sketch = generatePlayerSketch({}, renderers, {
+      genericPlayer: true, patternOrder: 'Sequence',
+      sequence: [{ ...base, index: 0, speed: 0.5 }, { ...base, index: 1, speed: 2, rampSec: 2 }],
+    })
+    expect(sketch).toContain('static const float seqRoleTo_speed[] PROGMEM = { 0.5f, 2.0f };')
+    expect(sketch).toContain('case 0: render_p0(ms, seqRole_speed); break;')
+    expect(sketch).toContain('const uint32_t seqRampAt = (uint32_t)(posMs - seqAt);')
+    expect(sketch.indexOf('static float seqRole_speed')).toBeLessThan(sketch.indexOf('void renderPattern('))
+    // The show-file global is not declared beside it: nothing would set it.
+    expect(sketch).not.toMatch(/^float\s+speed\s+=/m)
+  })
+
+  it('keeps the table out when no step sets a value', () => {
+    const plain = { ...renderers, functions: renderers.functions.map((fn) => fn.replace(', float speed', '').replace(' (void)speed;', '')), params: [] }
+    const sketch = generatePlayerSketch({}, plain, {
+      genericPlayer: true, patternOrder: 'Sequence',
+      sequence: [{ ...base, index: 0 }, { ...base, index: 1 }],
+    })
+    expect(sketch).not.toContain('seqRole')
+  })
+})

@@ -13,12 +13,12 @@ function reactivePatterns(renderers?: PatternRenderers): boolean {
 import { MUSIC_PLAYER_MIN_HOLD_SEC, musicPlayerTiming } from '../state/player/musicPlayerTiming'
 import { patternPacingCpp } from './player/patternPacingCpp'
 import { energyBandBitExpr, energyBandTrackerCpp, patternPickCpp } from './player/patternPickCpp'
-import { sequenceTableCpp } from './player/patternSequenceCpp'
+import { sequenceRolesCpp, sequenceRoleVar, sequenceTableCpp } from './player/patternSequenceCpp'
 import { playerEntryClockCpp } from './player/entryReset'
 import { transitionStyleIds } from './performanceGenerator'
 import { sampleRampCpp } from '../state/player/showRamp'
 import { BEAT_FLASH_DECAY_RANGE_MS, BEAT_FLASH_HORIZON_MS, BEAT_FLASH_MIN_DECAY_MS } from '../state/player/showPreview'
-import type { PatternStep } from '../state/patterns/patternSequence'
+import { sequenceRoleNames, type PatternStep } from '../state/patterns/patternSequence'
 import type { EnergyBand } from '../state/patterns/patternPick'
 import {
   PARTICLE_REST_MS, PARTICLE_VOLLEY_BURSTS,
@@ -1078,9 +1078,15 @@ ${needsStereoLevels ? `        {
   // Role params ("Use group inputs"): each render_pN takes extra floats fed
   // from globals the event stream updates (e.g. SET_ENERGY → reactivity).
   const roleParams = collection ? renderers!.params : []
-  const argList = roleParams.map((pName) => `, ${pName}`).join('')
+  // A Music Player's sequence feeds the inputs its steps set from the step
+  // table; a show file's events feed the rest from the globals below.
+  const stepInputs = genericPlayer && sequenceActive
+    ? sequenceRoleNames(sequenceSteps, true).filter((role) => roleParams.includes(role))
+    : []
+  const sequenceRoles = sequenceRolesCpp(sequenceSteps, stepInputs)
+  const argList = roleParams.map((pName) => `, ${stepInputs.includes(pName) ? sequenceRoleVar(pName) : pName}`).join('')
   const hasReactivity = roleParams.includes('reactivity')
-  const hasSpeed = roleParams.includes('speed')
+  const hasSpeed = roleParams.includes('speed') && !stepInputs.includes('speed')
   const hasPalette = roleParams.includes('palette')
   // Through a transition the outgoing pattern keeps the role values it had when
   // the transition began, as the preview renders it from the state just before;
@@ -1437,6 +1443,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
       ? '      } else if (!seqTransitioning && beatEdge) seqBeats++;'
       : '      }',
     '    }',
+    ...sequenceRoles.service('posMs', '    '),
     '  }',
     '',
   ].join('\n') : ''
@@ -1947,7 +1954,7 @@ uint32_t   eventIdx   = 0;
 uint16_t   genericTrackIndex = 0;
 uint8_t    patternId  = 0;        // active pattern index
 uint8_t    prevPatternId = 0;     // outgoing pattern during a transition
-${sequenceActive ? 'static int16_t seqDelta = 0;\n' : ''}
+${sequenceActive ? 'static int16_t seqDelta = 0;\n' : ''}${sequenceRoles.globals.map((line) => `${line}\n`).join('')}
 ${transTypeExpr === 'transType' ? 'uint8_t    transType  = 0;        // transition style id (see compositeTransition)\n' : ''}${genericCollection && transitionIds.length > 1 ? `const uint8_t TRANS_POOL[] = { ${transitionIds.join(', ')} };
 #define TRANS_POOL_N ${transitionIds.length}
 ` : ''}uint32_t   transStart = 0;        // ms the current transition began

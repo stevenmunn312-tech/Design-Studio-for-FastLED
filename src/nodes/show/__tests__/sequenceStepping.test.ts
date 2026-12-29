@@ -111,3 +111,55 @@ describe('Music Player Sequence order with Beat Transitions', () => {
     expect(frame(false)).not.toBe('b')
   })
 })
+
+describe('Sequence step values', () => {
+  // Red is the pattern's `speed` group input times 100.
+  const speedPattern = () => ({
+    nodes: [
+      { ...node('gi', 'GroupInput', { paramId: 'speed', role: 'speed' }), data: {
+        ...node('gi', 'GroupInput', { paramId: 'speed', role: 'speed' }).data,
+        outputs: [{ id: 'out', label: 'Speed', dataType: 'float' }],
+      } } as StudioNode,
+      node('m', 'Math', { mathOp: 'multiply', b: 100 }), node('sc', 'SolidColor', { r: 10, g: 0, b: 0 }), node('go', 'GroupOutput'),
+    ],
+    edges: [
+      { ...edge('gi', 'out', 'm', 'a'), id: 'e1' }, { ...edge('m', 'result', 'sc', 'r'), id: 'e2' },
+      { ...edge('sc', 'frame', 'go', 'frame'), id: 'e3' },
+    ],
+  })
+  const reds = (sequence: unknown[], seconds: number) => {
+    const nodes = [
+      node('pc', 'PatternCollection', { patternIds: ['p', 'q'] }),
+      node('show', 'PatternSlideshow', { order: 'Sequence', sequence }),
+      node('out', 'MatrixOutput'),
+    ]
+    const edges = [edge('pc', 'patternset', 'show', 'patternset'), edge('show', 'frame', 'out', 'frame')]
+    const registry = { p: speedPattern(), q: speedPattern() }
+    return Array.from({ length: seconds }, (_, i) =>
+      evaluateGraphFull(nodes, edges, (i + 1) * 60, 2, 2, registry as never, true, true, '', null, (i + 1) * 60).frame![0][0].r)
+  }
+  const step = { hold: 4, transition: 'crossfade', transitionSec: 0 }
+  // What the LEDs show for one held Speed, after the output's own brightness.
+  const shown = (speed: number) => {
+    resetEvaluatorState()
+    const red = reds([{ ...step, patternId: 'p', speed }], 1)[0]
+    resetEvaluatorState()
+    return red
+  }
+
+  it('plays the first pass as every later one: a value holds from the last step that set it', () => {
+    const values = reds([{ ...step, patternId: 'p' }, { ...step, patternId: 'q', speed: 2 }], 12)
+    // The opening step sets nothing, so it holds what the loop leaves it: 2.
+    expect(shown(2)).toBeGreaterThan(shown(1))
+    expect(new Set(values)).toEqual(new Set([shown(2)]))
+  })
+
+  it('ramps a value over the step, from what the step began with', () => {
+    const expected = [shown(0.5), shown(1), shown(1.5)]
+    const values = reds([{ ...step, patternId: 'p', speed: 0 }, { ...step, patternId: 'q', speed: 2, rampSec: 4 }], 9)
+    const rising = values.findIndex((red) => red > 0)
+    expect(rising).toBeGreaterThan(0)
+    expect(values[rising - 1]).toBe(0)
+    expect(values.slice(rising, rising + 3)).toEqual(expected)
+  })
+})

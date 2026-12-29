@@ -57,7 +57,7 @@ import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { webRemoteMdnsName } from '../state/peripherals/webRemote'
 import { homeAssistantShowLink } from '../state/peripherals/homeAssistant'
 import { asSlideshowOrder } from '../state/patterns/patternSlideshow'
-import { asPatternSteps } from '../state/patterns/patternSequence'
+import { asPatternSteps, sequenceRoleNames } from '../state/patterns/patternSequence'
 
 export { wiredPatternCollection } from '../state/patterns/patternCollectionWiring'
 
@@ -169,8 +169,13 @@ export function buildShowPlayer(
   const builtinNames = !opts.genericPlayer && patternSet.length === 0
     ? opts.shows?.length ? showPatternNames(opts.shows) : generatedShowPatternNames()
     : []
+  // A Music Player's sequence drives the group inputs its steps set. The
+  // decoded song fills the audio ones itself.
+  const stepInputs = opts.genericPlayer && asSlideshowOrder(pgProps.order) === 'Sequence'
+    ? sequenceRoleNames(asPatternSteps(pgProps.sequence, patternSet), true).filter((name) => !roleParams.includes(name))
+    : []
   const renderers = patternSet.length > 0
-    ? buildPatternRenderers(patternSet, groups, roleParams, true, true, entryPolicies)
+    ? buildPatternRenderers(patternSet, groups, [...roleParams, ...stepInputs], true, true, entryPolicies)
     : builtinNames.length > 0
       ? {
           ...buildPatternRenderers(builtinNames.map(builtinShowPatternGroupId), builtinShowPatternGroups(builtinNames),

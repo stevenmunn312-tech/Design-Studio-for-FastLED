@@ -218,11 +218,12 @@ export function retypeSection(sections: readonly SongSection[], index: number, t
 /**
  * The event lanes under the pattern clips. SET_PARAM is drawn as one lane per
  * named input, never as an anonymous lane: an index without a name has
- * nothing to drive. A sequence has no beat flashes or particle bursts.
+ * nothing to drive. A sequence has no beat flashes or particle bursts, and no
+ * palette lane: its steps drive group inputs, and a palette is not a number.
  */
 export function laneCommands(kind: 'song' | 'sequence'): ShowCommand[] {
   return kind === 'sequence'
-    ? ['TRANSITION', 'SET_PALETTE', 'SET_SPEED', 'SET_BRIGHTNESS', 'SET_ENERGY']
+    ? ['TRANSITION', 'SET_SPEED', 'SET_BRIGHTNESS', 'SET_ENERGY']
     : ['TRANSITION', 'SET_PALETTE', 'SET_SPEED', 'SET_BRIGHTNESS', 'SET_ENERGY', 'BEAT_FLASH', 'PARTICLE_BURST']
 }
 
