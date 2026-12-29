@@ -47,14 +47,14 @@ const issue = ({ nodes, edges, groups }: ReturnType<typeof player>) =>
 
 describe('SD player static RAM', () => {
   // Global variables arduino-cli reported on 2026-12-27; an overflowing sketch
-  // is the linker's region plus the overflow it named. Patterns 81-190 were
-  // measured again on 2026-12-30, after seven audio string patterns in that
-  // range were rebuilt (249,820 before).
+  // is the linker's region plus the overflow it named. The rows from pattern 81
+  // on were measured again on 2026-12-30, after audio string and matrix patterns
+  // in that range were rebuilt: about 10 to 16 KB less than before.
   it.each([
     [S3, 1, 40, 60_420], [S3, 41, 60, 64_684], [S3, 61, 80, 54_572],
-    [S3, 81, 153, 197_828], [S3, 154, 213, 159_764], [S3, 81, 190, 239_660],
+    [S3, 81, 153, 182_300], [S3, 154, 213, 159_764], [S3, 81, 190, 239_660],
     [CLASSIC, 1, 10, 46_404], [CLASSIC, 41, 60, 66_396], [CLASSIC, 154, 175, 111_660],
-    [CLASSIC, 81, 105, 141_276], [CLASSIC, 81, 153, 199_564],
+    [CLASSIC, 81, 105, 125_460], [CLASSIC, 81, 153, 184_020],
   ])('%s, patterns %i-%i: within 8 KB of the measured %i bytes', (profileId, first, last, measured) => {
     expect(Math.abs(staticBytes(player(profileId, first, last))! - measured)).toBeLessThan(8 * 1024)
   })
