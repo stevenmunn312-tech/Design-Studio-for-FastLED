@@ -87,6 +87,14 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A plain PWM strip's sizing sentence now names a feed wire that carries its
+  fuse. It sized the wire to the strip's draw alone, so a long strip could be
+  told to use a 20 A fuse on AWG 18 wire, or 40 A on AWG 12: wire the fuse
+  would not protect. The addressable LED and battery plans already sized wire
+  to the fuse.
+- A copied **SD Video** node keeps its video. The copy and the original shared
+  one stored clip, so Remove or a new import on either took the video from
+  both. Undo after Remove brings the video back as well as its name.
 - The Board menu stays on screen the first time it opens. It could run off the
   bottom of the window, with the Network and MQTT broker settings out of reach.
 - Checks cards, their Show hardware buttons and the note after grouping name an

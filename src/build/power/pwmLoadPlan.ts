@@ -123,7 +123,9 @@ export function pwmLoadSizing(title: string, loads: readonly PwmLedLoad[], share
   const supplyMa = recommendedSupplyCurrentMa(drawMa)
   const fuseMa = standardFuseRatingFor(drawMa)
   const wire = recommendConductor({
-    designCurrentMa: drawMa, oneWayLengthMm: FEED_LENGTH_MM, circuitVoltage: volts,
+    // The wire carries the fuse that protects it, not just the load: sized to
+    // the load alone, a fault between the two ratings never blows the fuse.
+    designCurrentMa: fuseMa ?? Math.ceil(drawMa / 0.75), oneWayLengthMm: FEED_LENGTH_MM, circuitVoltage: volts,
     allowedVoltageDropPercent: DEFAULT_ALLOWED_VOLTAGE_DROP_PERCENT, material: 'copper', ambientC: AMBIENT_C, bundledCircuits: 1,
   })
   const named = loads.map((load) => `${load.lengthM} m of ${load.label}`).join(' and ')

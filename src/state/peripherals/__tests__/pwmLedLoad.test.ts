@@ -13,6 +13,7 @@ import { partOptionsFor } from '../../../build/parts/partOptions'
 import { collectSavedParts } from '../../../build/parts/signedParts'
 import { calculateElectricalPlan } from '../../../build/power/electricalPlan'
 import { pwmLoadSizing } from '../../../build/power/pwmLoadPlan'
+import { WIRE_RULES } from '../../../build/power/electricalRules'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { pwmStripValidationIssues } from '../../../utils/validateGraph'
 import { useGraphStore, type StudioNode } from '../../graphStore'
@@ -474,5 +475,25 @@ describe('strips on a bench supply', () => {
     ])
     const warning = plan.warnings.find((issue) => issue.id === 'power-supply:psu:source-undersized')
     expect(warning?.detail).toMatch(/^The converters and .*'s strip draw up to /)
+  })
+})
+
+// The fuse protects the feed wire, so the wire has to carry the fuse's rating:
+// sized to the load alone, a fault between the two never blows the fuse.
+describe('plain strip feed wire against its fuse', () => {
+  it.each([
+    [12.8, 24], // a 20 A fuse: AWG 18 carries 14 A
+    [24, 12], // a 40 A fuse: AWG 12 carries 30 A
+    [6, 12],
+    [0.4, 5],
+  ])('%f A at %i V: the wire carries the fuse rating', (amps, volts) => {
+    const load = { volts, amps, watts: amps * volts, lengthM: 5, label: 'strip' } as Parameters<typeof pwmLoadSizing>[1][number]
+    for (const shared of [undefined, { name: 'the bench supply' } as Parameters<typeof pwmLoadSizing>[2]]) {
+      const sentence = pwmLoadSizing('x', [load], shared)
+      const fuseA = Number(/a (\d+(?:\.\d+)?) A fuse/.exec(sentence)![1])
+      const awg = Number(/AWG (\d+) wire/.exec(sentence)![1])
+      const ampacityA = WIRE_RULES.find((rule) => rule.awg === awg)!.continuousAmpacityMa / 1000
+      expect(ampacityA, sentence).toBeGreaterThanOrEqual(fuseA)
+    }
   })
 })

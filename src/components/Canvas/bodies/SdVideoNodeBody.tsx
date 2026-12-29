@@ -13,6 +13,16 @@ import { dropZoneButtonProps } from './dropZoneKeys'
 
 const FPS_CHOICES = [10, 15, 24, 30, SDV_MAX_FPS]
 
+/** Whether another node, on any graph, shows this stored clip. A duplicated or
+ *  pasted node carries the same clip id, so one stored clip can have several
+ *  users, and it is only deleted with the last of them. */
+function clipUsedElsewhere(clipId: string, nodeId: string): boolean {
+  const state = useGraphStore.getState()
+  const graphs = [state.nodes, ...Object.values(state.graphData ?? {}).map((graph) => graph?.nodes ?? [])]
+  return graphs.some((nodes) => nodes.some((node) =>
+    node.id !== nodeId && asSdVideoClip((node.data.properties as Record<string, unknown>).clip)?.id === clipId))
+}
+
 // The SD Video node's controls. The frame preview above it is the generic one
 // StudioNode already draws, so this is controls only: bring a clip in, and put
 // it on the card.
@@ -47,11 +57,14 @@ export default function SdVideoNodeBody({ nodeId }: { nodeId: string }) {
       const imported = await decodeVideoToClip(file, { w: canvas.w, h: canvas.h }, fps, (done, total) => {
         setBusy(`Decoding ${Math.round((done / total) * 100)}%`)
       })
-      const id = clip?.id ?? crypto.randomUUID()
+      // A new clip, never the old id again: a copy of this node may still show
+      // the old one, and undo brings the old record back.
+      const id = crypto.randomUUID()
       await saveSdVideo(id, imported.bytes)
       updateNodeProperty(nodeId, 'clip', {
         id, name: file.name, w: imported.w, h: imported.h, fps: imported.fps, frames: imported.frames,
       })
+      if (clip && !clipUsedElsewhere(clip.id, nodeId)) void deleteSdVideo(clip.id)
       const cut = imported.truncated ? ' (cut to the length limit)' : ''
       setStatus(`Imported ${imported.frames} frames at ${imported.w}×${imported.h}${cut}`, 'success')
     } catch (error) {
@@ -62,7 +75,7 @@ export default function SdVideoNodeBody({ nodeId }: { nodeId: string }) {
   }
 
   function remove() {
-    if (clip) void deleteSdVideo(clip.id)
+    if (clip && !clipUsedElsewhere(clip.id, nodeId)) void deleteSdVideo(clip.id)
     updateNodeProperty(nodeId, 'clip', undefined)
   }
 
