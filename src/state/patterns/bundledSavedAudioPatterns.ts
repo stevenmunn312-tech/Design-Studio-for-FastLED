@@ -18,9 +18,9 @@ type BundledSeed = Omit<SavedPattern, 'id' | 'createdAt' | 'categoryId' | 'bundl
 
 // Promoted library entries retain their original port signatures, and their
 // original graphs except Aurora Voice and Cascade Surge, retuned 2026-11-10;
-// Fractal Voyage, Psydance and Ultraviolet Kaleido Pulse, given a Map Range
-// each 2026-12-29; and Peacock Mosaic Drift and Prism Fracture, rebuilt
-// 2026-11-17. The last two files hold the shared energy stage
+// Psydance and Ultraviolet Kaleido Pulse, given a Map Range each 2026-12-29;
+// Fractal Voyage, rebuilt 2026-12-30; and Peacock Mosaic Drift and Prism
+// Fracture, rebuilt 2026-11-17. The last two files hold the shared energy stage
 // (`energyDynamics.ts`) as saved `dyn*` nodes, because every entry here loads
 // as its file is; `energyDynamics.test.ts` holds their numbers to the stage's
 // table.

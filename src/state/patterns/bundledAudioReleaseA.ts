@@ -6,7 +6,7 @@ export const RELEASE_AUDIO_A_DESCRIPTIONS: Record<string, string> = {
   'Copper Circuit Tide': 'Copper and jade hexagonal circuits drift across the panel. Treble adds fine detail, builds bend the circuits, and drops reconnect the maze with a fading echo.',
   'Chromafluid Cathedral': 'Violet smoke rises through hexagonal stained glass. Stereo balance steers the dye, relative bass feeds it, builds tighten its symmetry, and drops release a spreading puff.',
   'Mycelium Crescendo': 'Moss and amber Turing labyrinths grow slowly in quiet passages. Builds accelerate their fine structure; drops seed a new organism and briefly reveal its bright veins.',
-  'Harmonic Lantern Loom': 'Amber lanterns hang where the threads of an indigo and violet cloth cross. The voice fills the lanterns, pitch tints them from amber to rose, builds swell them, and drops open them wide.',
+  'Harmonic Lantern Loom': 'Amber paper lanterns hang on every other crossing of an indigo and violet weave and ride its threads sideways, faster when the music is loud. The voice widens the lanterns, pitch tints them from amber to rose, builds swell them, and drops open them wide.',
   'Abyssal Julia Bloom': 'An indigo and seafoam Julia reef slowly turns with the music. Vocals reshape its islands, builds dive inward, and drops pull the camera back into a broad coral bloom.',
   'Opal Resonance Basin': 'Opal waves ripple on each beat. Energy changes their travel speed, builds extend their resonance, and drops send a stronger ripple through a rotating mirrored basin.',
 }
@@ -120,23 +120,28 @@ function myceliumCrescendo(): AudioReleaseSeed {
 
 function harmonicLanternLoom(): AudioReleaseSeed {
   const b = new AudioReleaseBuilder('Harmonic Lantern Loom', ['matrix'], ['#9aaaff', '#e0bfff', '#fff0cc'])
-  // The cloth: indigo threads one way, violet threads the other.
+  // The cloth: indigo threads slide sideways through still violet ones.
   b.node('indigo', 'CustomPalette', { colors: ['#060318', '#3428c8', '#060318'], positions: [0.2, 0.5, 0.8] })
   b.node('violet', 'CustomPalette', { colors: ['#060318', '#6a26c0', '#060318'], positions: [0.2, 0.5, 0.8] })
-  b.map('weave', 'energy', 'result', 0.015, 0.07)
+  b.map('weave', 'energy', 'result', 0.02, 0.5)
   b.node('warp', 'PaletteGradient', { angle: 0, repeat: 3 })
   b.node('weft', 'PaletteGradient', { angle: 90, repeat: 3 })
   b.node('cloth', 'Blend', { blendMode: 'lighten', amount: 1 })
-  // The lanterns: a stencil of soft lights where two diagonal bands cross.
-  b.node('glow', 'CustomPalette', { colors: ['#000000', '#ffffff', '#000000'], positions: [0.08, 0.5, 0.92] })
-  b.node('row1', 'PaletteGradient', { angle: 45, repeat: 2 })
-  b.node('row2', 'PaletteGradient', { angle: 135, repeat: 2 })
-  b.node('crossings', 'Mask')
-  // The voice fills the lanterns, a build swells them and a drop opens them wide.
+  // The lanterns hang on every other crossing. The thread spacing seen along a
+  // diagonal is the same three repeats, and a diagonal runs at half the warp's
+  // speed, so each lantern rides its own thread.
+  b.map('ride', 'energy', 'result', 0.01, 0.25)
+  b.node('row1', 'GradientField', { gradientType: 'linear', angle: 45, repeat: 3 })
+  b.node('row2', 'GradientField', { gradientType: 'linear', angle: 315, repeat: 3 })
+  b.node('from1', 'FieldMath', { fieldOp: 'difference', value: 0.5 })
+  b.node('from2', 'FieldMath', { fieldOp: 'difference', value: 0.5 })
+  b.node('crossings', 'FieldMath', { fieldOp: 'add' })
+  b.node('glow', 'CustomPalette', { colors: ['#ffffff', '#c0c0c0', '#000000'], positions: [0, 0.4, 1] })
+  // The voice widens the lanterns, a build swells them and a drop opens them wide.
   b.node('voice', 'Smooth', { response: 0.08, fall: 0.45 })
-  b.node('swell', 'Expression', { formula: '0.5*a + 1.5*b' })
-  b.node('flame', 'Expression', { formula: '1 + 0.5*a + b' })
-  b.node('lanterns', 'BrightnessMod')
+  b.node('swell', 'Expression', { formula: '0.3*a + 0.5*b' })
+  b.node('flame', 'Expression', { formula: '0.45 + 0.15*a + b' })
+  b.node('lanterns', 'FieldToFrame')
   // A confident pitch slides their light from amber towards rose.
   b.node('confidentPitch', 'Compare', { b: 0.55 })
   b.node('safeNote', 'Switch', { a: 57 })
@@ -150,19 +155,20 @@ function harmonicLanternLoom(): AudioReleaseSeed {
   b.wire('weave', 'result', 'warp', 'speed')
   b.wire('warp', 'frame', 'cloth', 'a')
   b.wire('weft', 'frame', 'cloth', 'b')
-  b.wire('glow', 'palette', 'row1', 'paletteIn')
-  b.wire('glow', 'palette', 'row2', 'paletteIn')
-  b.wire('weave', 'result', 'row1', 'speed')
-  b.wire('weave', 'result', 'row2', 'speed')
-  b.wire('row1', 'frame', 'crossings', 'frame')
-  b.wire('row2', 'frame', 'crossings', 'mask')
+  b.wire('ride', 'result', 'row1', 'speed')
+  b.wire('ride', 'result', 'row2', 'speed')
+  b.wire('row1', 'field', 'from1', 'a')
+  b.wire('row2', 'field', 'from2', 'a')
+  b.wire('from1', 'field', 'crossings', 'a')
+  b.wire('from2', 'field', 'crossings', 'b')
+  b.wire('glow', 'palette', 'lanterns', 'paletteIn')
   b.wire('features', 'vocals', 'voice', 'value')
   b.wire('voice', 'result', 'flame', 'a')
   b.wire('buildup', 'result', 'swell', 'a')
   b.wire('dropEnvelope', 'result', 'swell', 'b')
   b.wire('swell', 'result', 'flame', 'b')
-  b.wire('crossings', 'frame', 'lanterns', 'frame')
-  b.wire('flame', 'result', 'lanterns', 'brightness')
+  b.wire('crossings', 'field', 'lanterns', 'field')
+  b.wire('flame', 'result', 'lanterns', 'high')
   b.wire('pitch', 'confidence', 'confidentPitch', 'a')
   b.wire('confidentPitch', 'result', 'safeNote', 'select')
   b.wire('pitch', 'note', 'safeNote', 'b')

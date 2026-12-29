@@ -180,12 +180,17 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
     [
       audioIn(), perc(),
       studioNode('fuse', 'Smooth', -880, 80, { response: 0.08, fall: 0.3 }),
-      studioNode('volley', 'MapRange', -560, 80, { inMin: 0, inMax: 1, outMin: 0.08, outMax: 1 }),
+      studioNode('volley', 'MapRange', -560, 80, { inMin: 0, inMax: 1, outMin: 0.2, outMax: 0.75 }),
       studioNode('white', 'CustomPalette', -560, 380, { colors: ['#ffffff', '#ffffff'], positions: [0, 1] }),
       studioNode('cannon', 'Particles', -240, 80, {
-        particleType: 'fountain', decay: 0.985, size: 2, spread: 0.8, gravity: 0.3, count: 40,
+        particleType: 'fountain', decay: 0.985, size: 1.2, spread: 0.8, gravity: 0.45,
       }),
-      studioNode('flight', 'Trails', 80, 80, { decay: 0.35 }),
+      // On a small panel a particle is one LED: a blur with its peak
+      // stretched back to full makes each piece three LEDs across.
+      studioNode('specks', 'FrameToField', 80, 80, { conversion: 'max' }),
+      studioNode('spread', 'FieldBlur', 80, 780, { radius: 1 }),
+      studioNode('pieces', 'FieldToFrame', 400, 780, { low: 0, high: 0.2 }),
+      studioNode('stencil', 'CustomPalette', 80, 1100, { colors: ['#000000', '#ffffff'], positions: [0, 1] }),
       studioNode('party', 'CustomPalette', -240, -300, {
         colors: ['#ff1f4a', '#ff1f4a', '#ffc81a', '#ffc81a', '#20e070', '#20e070', '#18a0ff', '#18a0ff'],
         positions: [0, 0.23, 0.27, 0.48, 0.52, 0.73, 0.77, 1],
@@ -205,10 +210,13 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       edge('e-fuse', 'fuse', 'result', 'volley', 'value'),
       edge('e-rate', 'volley', 'result', 'cannon', 'rate'),
       edge('e-white', 'white', 'palette', 'cannon', 'paletteIn'),
-      edge('e-fly', 'cannon', 'frame', 'flight', 'frame'),
+      edge('e-fly', 'cannon', 'frame', 'specks', 'frame'),
       edge('e-party', 'party', 'palette', 'paper', 'paletteIn'),
       edge('e-paper', 'paper', 'frame', 'confetti', 'frame'),
-      edge('e-cut', 'flight', 'frame', 'confetti', 'mask'),
+      edge('e-spread', 'specks', 'field', 'spread', 'field'),
+      edge('e-pieces', 'spread', 'field', 'pieces', 'field'),
+      edge('e-stencil', 'stencil', 'palette', 'pieces', 'paletteIn'),
+      edge('e-cut', 'pieces', 'frame', 'confetti', 'mask'),
       edge('e-stage', 'stage', 'palette', 'hall', 'paletteIn'),
       edge('e-a', 'hall', 'frame', 'mix', 'a'),
       edge('e-b', 'confetti', 'frame', 'mix', 'b'),
@@ -251,13 +259,14 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
 
   // A wall of square tiles at night. Each tile sits at its own place on one
   // closed palette, so as the palette turns, windows light amber one at a time.
+  // A kick lights the dark tiles next to the amber ones as well.
   audioPattern(
     'Spectra Mosaic Night',
     [
       audioIn(), perc(), feat(),
       studioNode('slow', 'Smooth', -880, 460, { response: 1.2 }),
       studioNode('slowClamp', 'Clamp', -560, 460, { min: 0, max: 0.3 }),
-      studioNode('pass', 'MapRange', -240, 460, { inMin: 0, inMax: 0.3, outMin: 0.04, outMax: 0.16 }),
+      studioNode('pass', 'MapRange', -240, 460, { inMin: 0, inMax: 0.3, outMin: 0.04, outMax: 0.38 }),
       studioNode('hour', 'Wave', 80, 460, { waveform: 'sawtooth', amplitude: 1 }),
       studioNode('night', 'CustomPalette', 80, 160, {
         colors: [
@@ -266,12 +275,19 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
         ],
         positions: [0, 0.15, 0.32, 0.5, 0.64, 0.76, 0.88, 1],
       }),
-      studioNode('turn', 'PaletteTransform', 400, 160),
+      studioNode('awake', 'CustomPalette', 80, -160, {
+        colors: [
+          '#0a0a38', '#2a22c0', '#7a24e0', '#5a2090',
+          '#ff9a20', '#ffb040', '#b8306c', '#0a0a38',
+        ],
+        positions: [0, 0.15, 0.32, 0.5, 0.64, 0.76, 0.88, 1],
+      }),
+      studioNode('lamps', 'PaletteBlend', 400, 160),
+      studioNode('turn', 'PaletteTransform', 720, 160),
       studioNode('tiles', 'SliceTiling', 400, -300, { lattice: 'square', depth: 1, cells: 4, seed: 11 }),
       studioNode('step', 'Smooth', -880, -160, { response: 0.08, fall: 0.4 }),
-      studioNode('lamps', 'MapRange', -560, -160, { inMin: 0, inMax: 1, outMin: 0.82, outMax: 1 }),
-      studioNode('wall', 'FieldToFrame', 720, 40, { low: 0.25, high: 1 }),
-      groupOutput('out', 1040, 40),
+      studioNode('wall', 'FieldToFrame', 1040, 40, { low: 0.25, high: 1, brightness: 0.9 }),
+      groupOutput('out', 1360, 40),
     ],
     [
       edge('in-perc', 'audio', 'out', 'perc', 'audio'),
@@ -280,11 +296,12 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       edge('e-slow', 'slow', 'result', 'slowClamp', 'value'),
       edge('e-pass', 'slowClamp', 'result', 'pass', 'value'),
       edge('e-hour', 'pass', 'result', 'hour', 'frequency'),
-      edge('e-night', 'night', 'palette', 'turn', 'paletteIn'),
+      edge('e-night', 'night', 'palette', 'lamps', 'paletteA'),
+      edge('e-awake', 'awake', 'palette', 'lamps', 'paletteB'),
+      edge('e-lamps', 'step', 'result', 'lamps', 'amount'),
+      edge('e-lit', 'lamps', 'palette', 'turn', 'paletteIn'),
       edge('e-turn', 'hour', 'result', 'turn', 'offset'),
       edge('e-kick', 'perc', 'kick', 'step', 'value'),
-      edge('e-step', 'step', 'result', 'lamps', 'value'),
-      edge('e-lamps', 'lamps', 'result', 'wall', 'brightness'),
       edge('e-tiles', 'tiles', 'cell', 'wall', 'field'),
       edge('e-pal', 'turn', 'palette', 'wall', 'paletteIn'),
       edge('e-o', 'wall', 'frame', 'out', 'frame'),
