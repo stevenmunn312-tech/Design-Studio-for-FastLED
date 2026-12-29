@@ -64,9 +64,6 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 
 ## 1.3.0 release
 
-- [ ] On macOS and Linux, closing the app window within three seconds of opening it
-  reopens the Studio in the default browser: `start_chromium` in `desktop/launcher.py`
-  reads any early exit as a window that failed to open.
 - [ ] Apple Developer Program enrolment approved (paid 2026-12-17), secrets
   added, and a macOS-only Desktop Packages run signed, notarized and checked
   ([macOS signing](docs/release/macos-signing.md)); then

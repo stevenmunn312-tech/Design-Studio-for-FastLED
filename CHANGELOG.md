@@ -73,6 +73,8 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- On macOS and Linux, closing the app window within three seconds of opening it
+  stops the Studio. It reopened in the default browser.
 - Online LED parts sit under their own Strips, Rings, Matrices or HUB75 panels
   heading on the Hardware shelf. They were all listed below HUB75 panels.
 - The Build Diagram wires the Noctua NF-A4x10 5V PWM fan to 5 V. It drew the

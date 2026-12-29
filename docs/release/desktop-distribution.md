@@ -135,9 +135,12 @@ gives a window with no tabs or address bar. Nothing is bundled.
 - **Snap browsers** are skipped: a snap cannot write a profile inside the
   hidden data root. Ubuntu's `chromium-browser` is a script that starts the
   snap, and is skipped too.
-- **A browser that exits within three seconds** did not open a window of its
-  own: it failed, or handed the window to a copy left running on the profile
-  whose exit the launcher could not see. The launcher then falls back.
+- **A browser that exits within three seconds** with an error failed, and the
+  launcher falls back. A clean exit depends on the profile's `SingletonLock`,
+  read before the browser starts. With a copy left running on the profile the
+  browser handed the window to it, and the launcher cannot see that copy exit,
+  so it falls back. With none, the user closed the window (on macOS, quit the
+  browser), and the Studio stops.
 - **Fallback:** with no usable Chromium browser the Studio opens in the
   default browser. From a terminal the launcher prints the address and stops
   on Ctrl+C. With no terminal (the macOS app, or Linux started from the

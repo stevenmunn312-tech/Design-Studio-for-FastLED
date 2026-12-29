@@ -304,6 +304,33 @@ def test_a_browser_that_exits_at_once_is_not_an_app_window():
     assert launcher.start_chromium([str(Path("no-such-browser").resolve())]) is None
 
 
+def test_a_window_closed_during_startup_stops_the_studio_instead_of_falling_back():
+    # With no other browser on the profile, a clean exit is the user closing the window.
+    closed = launcher.start_chromium([sys.executable, "-c", "pass"], startup_seconds=10, profile_free=True)
+    assert closed is not None and closed.poll() == 0
+
+    failed = [sys.executable, "-c", "raise SystemExit(1)"]
+    assert launcher.start_chromium(failed, startup_seconds=10, profile_free=True) is None
+
+
+def test_a_chromium_profile_is_in_use_only_while_its_lock_owner_runs(tmp_path):
+    def lock(owner):
+        def readlink(path):
+            assert path == tmp_path / "SingletonLock"
+            if owner is None:
+                raise FileNotFoundError(path)
+            return owner
+        return readlink
+
+    def in_use(owner, alive=(4321,)):
+        return launcher.chromium_profile_in_use(tmp_path, readlink=lock(owner), running=lambda pid: pid in alive)
+
+    assert not in_use(None)
+    assert in_use("my-host-4321")
+    assert not in_use("my-host-4321", alive=())  # left behind by a killed browser
+    assert in_use("unreadable")
+
+
 def test_the_studio_runs_until_the_app_window_browser_exits():
     from fastapi import FastAPI
 

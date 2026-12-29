@@ -712,12 +712,47 @@ def _spawn(command: list[str]) -> subprocess.Popen:
     )
 
 
-def start_chromium(command: list[str], startup_seconds: float = CHROMIUM_STARTUP_SECONDS) -> subprocess.Popen | None:
-    """Open the app window; None when the browser did not stay up.
+def _process_running(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:  # it is there, and belongs to someone else
+        return True
+    return True
+
+
+def chromium_profile_in_use(profile: Path, readlink=os.readlink, running=_process_running) -> bool:
+    """True when a browser is already running on this profile.
+
+    Chromium marks a profile in use with a ``SingletonLock`` link named
+    ``<host>-<pid>``, and leaves it behind when it is killed. A lock that
+    cannot be read as that counts as in use, which is the careful answer.
+    """
+    try:
+        owner = readlink(profile / "SingletonLock")
+    except OSError:
+        return False
+    try:
+        pid = int(str(owner).rpartition("-")[2])
+    except ValueError:
+        return True
+    return running(pid)
+
+
+def start_chromium(
+    command: list[str],
+    startup_seconds: float = CHROMIUM_STARTUP_SECONDS,
+    *,
+    profile_free: bool = False,
+) -> subprocess.Popen | None:
+    """Open the app window; None when the browser could not show it.
 
     A browser that exits at once either failed or handed the window to a copy
     already running on this profile, whose exit the launcher could not see.
-    Both fall back to the default browser.
+    Both fall back to the default browser. With no such copy (``profile_free``)
+    a clean early exit is the user closing the window, so the exited process
+    is returned and the Studio stops with it.
     """
     try:
         process = _spawn(command)
@@ -727,6 +762,8 @@ def start_chromium(command: list[str], startup_seconds: float = CHROMIUM_STARTUP
     try:
         code = process.wait(timeout=startup_seconds)
     except subprocess.TimeoutExpired:
+        return process
+    if code == 0 and profile_free:
         return process
     print(f"App window unavailable: {command[0]} exited with status {code}", file=sys.stderr)
     return None
@@ -749,7 +786,7 @@ def run_chromium_window(app, process: subprocess.Popen, command: list[str], *, m
 
     app.state.desktop_focus = reopen
     try:
-        if macos_app:
+        if macos_app and process.poll() is None:
             _run_macos_dock_loop(process, reopen)
         else:
             process.wait()
@@ -980,8 +1017,11 @@ def main() -> int:
         _report_error(f"{APP_NAME} could not start its local server. Details are in {data / 'desktop.log'}.")
         return 1
     try:
-        command = chromium_command(chromium, url, data / "Chromium") if chromium else None
-        window = start_chromium(command) if command else None
+        profile = data / "Chromium"
+        command = chromium_command(chromium, url, profile) if chromium else None
+        # Asked before the browser starts and takes the profile itself.
+        profile_free = not chromium_profile_in_use(profile)
+        window = start_chromium(command, profile_free=profile_free) if command else None
         if native_window_available():
             run_native_window(app, url, data)
         elif window is not None:
