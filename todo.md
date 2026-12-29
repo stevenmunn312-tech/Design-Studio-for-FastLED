@@ -86,4 +86,7 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
   rig. The W5500 and STM32/SAMD51 checks moved to the bench backlog.
 - [ ] **Drop the `workbox-build` glob override** in `package.json` once
   workbox-build takes glob 15 or later itself (it clears the dev-only glob and
-  minimatch advisories under `vite-plugin-pwa`).
+  minimatch advisories under `vite-plugin-pwa`). Checked 2026-12-29:
+  workbox-build 7.4.1 is the latest and still asks for glob `^11.0.1`, so the
+  override stays. Recheck with `npm view workbox-build version dependencies.glob`
+  when a release after 7.4.1 appears.
