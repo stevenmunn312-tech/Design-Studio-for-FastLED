@@ -98,6 +98,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The build helper could stop answering after a build or upload whose browser
+  tab had closed or reloaded: tidying up that build could leave the helper
+  waiting on itself. It no longer can.
 - Typing a value into a property driven by a screen control you had not touched
   no longer counts as a touch, so a level on the screen's Controls wire stays
   idle until you move it.

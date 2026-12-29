@@ -1686,7 +1686,7 @@ def serial_ports(quick: bool = False):
 # The monitor's response closes its port when the client goes away
 # (`_PortStreamingResponse`), but an upload that follows the browser's abort
 # must not race that. Tracking the handles here makes reclaiming explicit.
-_monitor_lock = threading.Lock()
+_monitor_lock = threading.RLock()  # re-entrant: see toolchain._active_build_lock
 _monitors: dict = {}
 
 
@@ -1761,7 +1761,7 @@ class _BuildStreamingResponse(_PortStreamingResponse):
 # it, so it must not run while esptool is trying to connect — see serial_ports().
 # A counter rather than a flag: the show pipeline flashes three times in one
 # request, and nested/overlapping phases must not clear it early.
-_flash_lock = threading.Lock()
+_flash_lock = threading.RLock()  # re-entrant: see toolchain._active_build_lock
 _flash_count = 0
 
 
@@ -2184,7 +2184,7 @@ _EXPORT_PREFERENCE = (
 # must never remove one of these: a long compile's mtime can age past newer,
 # already-finished exports while it is still writing its image.
 _active_exports: set[Path] = set()
-_active_exports_lock = threading.Lock()
+_active_exports_lock = threading.RLock()  # re-entrant: see toolchain._active_build_lock
 
 
 def _prune_exports(keep=_EXPORT_KEEP):

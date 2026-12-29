@@ -2231,7 +2231,11 @@ _TOOLCHAIN_ENV.update(NO_PROXY=_NO_PROXY, no_proxy=_NO_PROXY)
 # survive, which would then stall every later build for `_FBUILD_LOCK_STALE_S`.
 # Killing the process makes `_run_phase` return normally, so the generator
 # unwinds through its own `finally`: lock released, stashed libraries restored.
-_active_build_lock = threading.Lock()
+# Re-entrant: the collector can close an abandoned build's generator on a
+# thread that already holds this lock, and that cleanup takes it again. Code
+# that reads `_active_builds` under it reads a copy, as the same cleanup
+# removes an entry.
+_active_build_lock = threading.RLock()
 _BUILD_CANCELLED = -130
 _build_context = threading.local()
 _active_builds: list[_BuildRun] = []
@@ -2428,7 +2432,7 @@ def _stop_active_build_processes() -> None:
     A compile killed here is swept at once if it dies in time; its marker
     makes the next start do it otherwise."""
     with _active_build_lock:
-        running = [(run.proc, run.marker) for run in _active_builds if run.proc is not None]
+        running = [(run.proc, run.marker) for run in list(_active_builds) if run.proc is not None]
     stopped: list[compile_marker.CompileMarker] = []
     for proc, marker in running:
         try:
@@ -2455,7 +2459,7 @@ def user_run_active() -> bool:
     running. The desktop window asks before closing over one."""
     with _active_build_lock:
         return any(not run.background and not run.finished and not run.cancelled
-                   for run in _active_builds)
+                   for run in list(_active_builds))
 
 
 _FBUILD_DAEMON_PID = re.compile(r"PID:\s*(\d+)")
@@ -2497,7 +2501,7 @@ def _cancel_active_build(background: bool = False) -> bool:
     work running and the log silent.
     """
     with _active_build_lock:
-        run = next((run for run in reversed(_active_builds)
+        run = next((run for run in reversed(list(_active_builds))
                     if run.background == background and not run.cancelled), None)
         if run is None:
             return False

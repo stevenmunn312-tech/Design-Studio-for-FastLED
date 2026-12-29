@@ -119,6 +119,11 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   sketchbook's `libraries/IRremote` header and pinned version before installing. A matching checkout
   skips `lib install`. The files are rechecked each build, so removal or a version change triggers
   installation.
+- **Locks that stream cleanup takes are re-entrant.** The collector can close an abandoned build,
+  flash, monitor or export generator on any thread at any allocation, and that cleanup takes
+  `_active_build_lock`, `_flash_lock`, `_monitor_lock` or `_active_exports_lock`. Each is an `RLock`,
+  so a thread that already holds one does not wait on itself; code that reads a shared list under one
+  reads a copy. A new lock taken in a generator's `finally` follows the same rule.
 
 ## Caches and writes
 
