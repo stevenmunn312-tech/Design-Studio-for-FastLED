@@ -99,6 +99,15 @@ describe('bundled pattern drive values', () => {
     expect(lit(true)).toBeLessThan(lit(false) - 5)
   })
 
+  it('Cellular Percussion Grid answers a kick in its bottom row only', () => {
+    const still = play('Cellular Percussion Grid', { level: 0.2, kicks: false }, 'rows')
+    const hit = play('Cellular Percussion Grid', { level: 0.2, kicks: true }, 'rows')
+    // Rows of 16 LEDs, three channels each: the bottom third against the top two.
+    const lift = (from: number, to: number) => Math.max(...hit.map((frame, i) =>
+      difference(frame.slice(from * 48, to * 48), still[i].slice(from * 48, to * 48))))
+    expect(lift(11, 16)).toBeGreaterThan(lift(0, 10) + 5)
+  })
+
   it('Kick Drum Wavefield saves a scroll its slider can return to', () => {
     const surge = subgraph('Kick Drum Wavefield').nodes.find((n) => n.id === 'surge')!
     const meta = propertyMeta('PolarGradient', 'radialScroll')

@@ -266,7 +266,7 @@
       "inMin": 0,
       "inMax": 1,
       "outMin": 1,
-      "outMax": 1.3,
+      "outMax": 1.7,
       "clampOutput": false
      },
      "inputs": [
@@ -319,7 +319,7 @@
      "properties": {
       "formulaType": "fibonacciSpiral",
       "speed": 0.3,
-      "turns": 2,
+      "turns": 1,
       "tightness": 0.15,
       "bandWidth": 0.25,
       "density": 12,
@@ -439,8 +439,8 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "min": 0.06,
-      "max": 0.3
+      "min": 0.1,
+      "max": 0.7
      },
      "inputs": [
       {
@@ -481,9 +481,9 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "inMin": 0.06,
-      "inMax": 0.3,
-      "outMin": 0.12,
+      "inMin": 0.1,
+      "inMax": 0.7,
+      "outMin": 0.1,
       "outMax": 1,
       "clampOutput": false
      },
@@ -536,15 +536,15 @@
      "category": "color",
      "properties": {
       "colors": [
-       "#0e0338",
-       "#3c0ca8",
+       "#0a022c",
+       "#6a10d8",
        "#ff2890",
-       "#ffc850"
+       "#ffd860"
       ],
       "positions": [
        0,
-       0.45,
-       0.8,
+       0.35,
+       0.7,
        1
       ]
      },

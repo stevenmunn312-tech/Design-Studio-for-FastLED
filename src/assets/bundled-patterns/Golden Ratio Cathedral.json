@@ -216,65 +216,42 @@
      "y": 0
     },
     "data": {
-     "label": "Geometry Field",
-     "nodeType": "GeometryField",
+     "label": "Gradient Field",
+     "nodeType": "GradientField",
      "category": "field",
      "properties": {
-      "formulaType": "goldenTiling",
-      "speed": 0.3,
-      "turns": 3,
-      "tightness": 0.15,
-      "bandWidth": 0.25,
-      "density": 5,
-      "phase": 0,
-      "freqA": 3,
-      "freqB": 2,
-      "thickness": 0.1
+      "gradientType": "radial",
+      "angle": 0,
+      "cx": 0.5,
+      "cy": 0.5,
+      "offset": 0,
+      "speed": 0,
+      "repeat": 1
      },
      "inputs": [
       {
+       "id": "angle",
+       "label": "Angle",
+       "dataType": "float"
+      },
+      {
+       "id": "cx",
+       "label": "Center X",
+       "dataType": "float"
+      },
+      {
+       "id": "cy",
+       "label": "Center Y",
+       "dataType": "float"
+      },
+      {
+       "id": "offset",
+       "label": "Offset",
+       "dataType": "float"
+      },
+      {
        "id": "speed",
-       "label": "Speed",
-       "dataType": "float"
-      },
-      {
-       "id": "turns",
-       "label": "Turns",
-       "dataType": "float"
-      },
-      {
-       "id": "tightness",
-       "label": "Tightness",
-       "dataType": "float"
-      },
-      {
-       "id": "bandWidth",
-       "label": "Band Width",
-       "dataType": "float"
-      },
-      {
-       "id": "density",
-       "label": "Density",
-       "dataType": "float"
-      },
-      {
-       "id": "phase",
-       "label": "Phase",
-       "dataType": "float"
-      },
-      {
-       "id": "freqA",
-       "label": "Freq A",
-       "dataType": "float"
-      },
-      {
-       "id": "freqB",
-       "label": "Freq B",
-       "dataType": "float"
-      },
-      {
-       "id": "thickness",
-       "label": "Thickness",
+       "label": "Scroll",
        "dataType": "float"
       }
      ],
@@ -387,7 +364,7 @@
       "inMin": 0.06,
       "inMax": 0.3,
       "outMin": 0.03,
-      "outMax": 0.6,
+      "outMax": 0.4,
       "clampOutput": false
      },
      "inputs": [
@@ -483,8 +460,8 @@
       "value": 0,
       "inMin": 0,
       "inMax": 1,
-      "outMin": 5,
-      "outMax": 4.6,
+      "outMin": 0,
+      "outMax": -0.1,
       "clampOutput": false
      },
      "inputs": [
@@ -536,19 +513,23 @@
      "category": "color",
      "properties": {
       "colors": [
-       "#4a0a44",
-       "#e02060",
        "#e88008",
        "#ffc040",
-       "#803000",
-       "#200640"
+       "#e02060",
+       "#b01058",
+       "#7a1a90",
+       "#4a0a78",
+       "#ffc040",
+       "#e88008"
       ],
       "positions": [
        0,
-       0.2,
        0.4,
-       0.6,
-       0.8,
+       0.44,
+       0.67,
+       0.71,
+       0.85,
+       0.89,
        1
       ]
      },
@@ -596,7 +577,7 @@
      "category": "field",
      "properties": {
       "palette": "ocean",
-      "brightness": 1,
+      "brightness": 0.8,
       "low": 0,
       "high": 1
      },
@@ -891,11 +872,11 @@
     "reconnectable": "target"
    },
    {
-    "id": "swell-result-rings-density",
+    "id": "swell-result-rings-offset",
     "source": "swell",
     "sourceHandle": "result",
     "target": "rings",
-    "targetHandle": "density",
+    "targetHandle": "offset",
     "type": "glowEdge",
     "reconnectable": "target"
    },

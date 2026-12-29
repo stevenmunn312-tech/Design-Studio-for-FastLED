@@ -17,8 +17,8 @@ function noctilucentOrigami(): AudioReleaseSeed {
   // The slant is how far the sheet is folded: bass works it open and shut.
   b.node('breath', 'Smooth', { response: 0.12, fall: 0.45 })
   b.wire('fft', 'bass', 'breath', 'value')
-  b.map('fold', 'breath', 'result', 76, 56, 0.2, 0.8)
-  b.map('glide', 'energy', 'result', 0.015, 0.18)
+  b.map('fold', 'breath', 'result', 76, 59, 0.2, 0.8)
+  b.map('glide', 'energy', 'result', 0.008, 0.2)
   b.node('pleats', 'GradientField', { gradientType: 'linear', repeat: 2 })
   b.wire('fold', 'result', 'pleats', 'angle').wire('glide', 'result', 'pleats', 'speed')
   // Mirrored across only: a cell that also repeats down the panel tears wherever the pleats do not fit it.

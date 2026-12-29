@@ -179,8 +179,8 @@
           "category": "math",
           "properties": {
             "value": 0,
-            "response": 0.08,
-            "fall": 0.4
+            "response": 1.5,
+            "fall": 0
           },
           "inputs": [
             {
@@ -222,7 +222,7 @@
           "properties": {
             "colors": [
               "#280b62",
-              "#4c1168",
+              "#561478",
               "#0b2a78",
               "#280b62"
             ],
@@ -324,7 +324,7 @@
         "id": "answer",
         "type": "studioNode",
         "position": {
-          "x": 960,
+          "x": 1600,
           "y": 0
         },
         "data": {
@@ -363,31 +363,133 @@
         }
       },
       {
-        "id": "bed",
+        "id": "tintClamp",
         "type": "studioNode",
         "position": {
-          "x": 1600,
+          "x": 960,
           "y": 0
         },
         "data": {
-          "label": "Plasma",
-          "nodeType": "Plasma",
+          "label": "Clamp",
+          "nodeType": "Clamp",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "min": 0,
+            "max": 0.5
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "min",
+              "label": "Min",
+              "dataType": "float"
+            },
+            {
+              "id": "max",
+              "label": "Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "tint",
+        "type": "studioNode",
+        "position": {
+          "x": 1280,
+          "y": 0
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 0.5,
+            "outMin": 0,
+            "outMax": 1,
+            "clampOutput": false
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "bed",
+        "type": "studioNode",
+        "position": {
+          "x": 1920,
+          "y": 0
+        },
+        "data": {
+          "label": "Palette Gradient",
+          "nodeType": "PaletteGradient",
           "category": "pattern",
           "properties": {
-            "plasmaStyle": "classic",
-            "speed": 0.5,
-            "scale": 0.3,
+            "angle": 35,
+            "repeat": 1,
+            "speed": 0,
             "palette": "rainbow"
           },
           "inputs": [
             {
-              "id": "speed",
-              "label": "Speed",
+              "id": "angle",
+              "label": "Angle",
               "dataType": "float"
             },
             {
-              "id": "scale",
-              "label": "Scale",
+              "id": "repeat",
+              "label": "Repeat",
+              "dataType": "float"
+            },
+            {
+              "id": "speed",
+              "label": "Scroll",
               "dataType": "float"
             },
             {
@@ -494,7 +596,7 @@
         "type": "studioNode",
         "position": {
           "x": 1280,
-          "y": 0
+          "y": 420
         },
         "data": {
           "label": "Map Range",
@@ -504,8 +606,8 @@
             "value": 0,
             "inMin": 0.06,
             "inMax": 0.3,
-            "outMin": 0.15,
-            "outMax": 0.5,
+            "outMin": 0.02,
+            "outMax": 0.15,
             "clampOutput": false
           },
           "inputs": [
@@ -545,6 +647,48 @@
         }
       },
       {
+        "id": "strike",
+        "type": "studioNode",
+        "position": {
+          "x": 640,
+          "y": 840
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 0.08,
+            "fall": 0.3
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "response",
+              "label": "Response",
+              "dataType": "float"
+            },
+            {
+              "id": "fall",
+              "label": "Fall",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
         "id": "metals",
         "type": "studioNode",
         "position": {
@@ -557,10 +701,10 @@
           "category": "color",
           "properties": {
             "colors": [
-              "#f03010",
-              "#f09818",
-              "#f0c068",
-              "#e85c10"
+              "#e02c10",
+              "#d88818",
+              "#d8a858",
+              "#d05410"
             ],
             "positions": [
               0,
@@ -604,7 +748,7 @@
         "id": "brass",
         "type": "studioNode",
         "position": {
-          "x": 640,
+          "x": 960,
           "y": 840
         },
         "data": {
@@ -616,12 +760,12 @@
             "kick": 0,
             "snare": 0,
             "reactivity": 0.75,
-            "speed": 0.4,
+            "speed": 0.7,
             "tiles": 1,
             "palette": "volcano",
-            "count": 4,
+            "count": 8,
             "decay": 0.9,
-            "thickness": 1.1,
+            "thickness": 0.8,
             "spawnSpread": 0,
             "blendMode": "max"
           },
@@ -690,7 +834,7 @@
         "id": "score",
         "type": "studioNode",
         "position": {
-          "x": 1920,
+          "x": 2240,
           "y": 0
         },
         "data": {
@@ -736,7 +880,7 @@
         "id": "out",
         "type": "studioNode",
         "position": {
-          "x": 2240,
+          "x": 2560,
           "y": 0
         },
         "data": {
@@ -802,8 +946,26 @@
         "reconnectable": "target"
       },
       {
-        "id": "snare-result-answer-amount",
+        "id": "snare-result-tintClamp-value",
         "source": "snare",
+        "sourceHandle": "result",
+        "target": "tintClamp",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "tintClamp-result-tint-value",
+        "source": "tintClamp",
+        "sourceHandle": "result",
+        "target": "tint",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "tint-result-answer-amount",
+        "source": "tint",
         "sourceHandle": "result",
         "target": "answer",
         "targetHandle": "amount",
@@ -856,6 +1018,15 @@
         "reconnectable": "target"
       },
       {
+        "id": "drums-kick-strike-value",
+        "source": "drums",
+        "sourceHandle": "kick",
+        "target": "strike",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
         "id": "metals-palette-brass-paletteIn",
         "source": "metals",
         "sourceHandle": "palette",
@@ -865,9 +1036,9 @@
         "reconnectable": "target"
       },
       {
-        "id": "drums-kick-brass-kick",
-        "source": "drums",
-        "sourceHandle": "kick",
+        "id": "strike-result-brass-kick",
+        "source": "strike",
+        "sourceHandle": "result",
         "target": "brass",
         "targetHandle": "kick",
         "type": "glowEdge",
