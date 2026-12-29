@@ -289,8 +289,7 @@ export interface ValidationResult {
 /** HUB75's LCD-mode DMA is in the classic ESP32, S2 and S3, on any board built round one. */
 function fqbnSupportsHub75(fqbn: string): boolean {
   if (isClassicEsp32Fqbn(fqbn) || isEsp32S3Fqbn(fqbn)) return true
-  return fqbn.startsWith('esp32:esp32:')
-    && targetFamilyFromFqbn(fqbn.split(':').slice(0, 3).join(':')) === 'esp32-s2'
+  return fqbn.startsWith('esp32:esp32:') && targetFamilyFromFqbn(fqbn) === 'esp32-s2'
 }
 
 // Nodes whose live preview reads a browser-only API with no embedded-hardware

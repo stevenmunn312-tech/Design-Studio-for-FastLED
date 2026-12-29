@@ -79,6 +79,12 @@ const FAMILY_FACTS: Record<BuildTargetFamily, LedDriverFacts> = {
   // facts still apply.
   'esp32-c6': { chip: 'ESP32-C6', clocklessBus: 'PARLIO', spiBus: 'LEGACY', parallelOutputs: 2, rmt: rmt(2, 48, 96, false), fpu: false },
   'esp32-h2': { chip: 'ESP32-H2', clocklessBus: 'PARLIO', spiBus: 'LEGACY', parallelOutputs: 2, rmt: rmt(2, 48, 96, false), fpu: false },
+  // Nothing about these is verified against FastLED, so no parallel output or
+  // choice of driver is promised.
+  'esp32-c2': sequential('ESP32-C2', false),
+  'esp32-c5': sequential('ESP32-C5', false),
+  'esp32-c61': sequential('ESP32-C61', false),
+  'esp32-p4': sequential('ESP32-P4', true),
   esp8266: sequential('ESP8266', false),
   // The opt-in FASTLED_RP2040_CLOCKLESS_PIO_AUTO driver groups consecutive
   // pins; without it each PIO output is counted one after another.

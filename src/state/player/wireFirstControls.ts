@@ -460,7 +460,8 @@ export function displayControlWires(
  * started every control at zero: a slider wired to an LED output's brightness
  * reported 0 and the strip stayed dark. The app seeds a new control from the
  * property it drives (`connectTouchControl`); this is that value reaching
- * firmware, for every generator.
+ * firmware, for every generator. A control driving two inputs starts at the
+ * first wire, in edge order, whose property holds a value.
  */
 export function displayControlInitialValues(
   displayId: string,
@@ -469,15 +470,19 @@ export function displayControlInitialValues(
   panelId: string,
 ): Record<string, number | boolean> {
   const values: Record<string, number | boolean> = {}
-  for (const [widgetId, controlEdge] of displayControlEdges(displayId, nodes, edges, panelId)) {
-    const target = nodes.find((node) => node.id === controlEdge.target)
-    const key = controlEdge.targetHandle ?? ''
-    if (!target || !key) continue
-    const driven = propertyInputsFor(target.data.nodeType)
-      .find((port) => port.id === key)?.propertyKey ?? key
-    const current = (target.data.properties as Record<string, unknown>)[driven]
-    if (typeof current === 'number' && Number.isFinite(current)) values[widgetId] = current
-    else if (typeof current === 'boolean') values[widgetId] = current
+  for (const [widgetId, wires] of displayControlWires(displayId, nodes, edges, panelId)) {
+    for (const wire of wires) {
+      const target = nodes.find((node) => node.id === wire.target)
+      const key = wire.targetHandle ?? ''
+      if (!target || !key) continue
+      const driven = propertyInputsFor(target.data.nodeType)
+        .find((port) => port.id === key)?.propertyKey ?? key
+      const current = (target.data.properties as Record<string, unknown>)[driven]
+      if ((typeof current === 'number' && Number.isFinite(current)) || typeof current === 'boolean') {
+        values[widgetId] = current
+        break
+      }
+    }
   }
   return values
 }

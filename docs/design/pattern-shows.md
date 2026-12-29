@@ -516,9 +516,11 @@ The generator writes one ramp where it used to write a ladder: a buildup ramp to
 `min(3, baseSpeed * (1 + 1.5 * energySensitivity))` and brightness 255, a silence ramp
 to 0 and back, and the five-second boundary (a brightness step to 0 at t = 0, then a
 ramp to the section brightness over five seconds, so 0 at the start, half at 2.5 s,
-full at 5 s). The closing ramp reaches 0 at the end. A show with ramps accepts `count`
-or `count + 1` params on those four commands; a show without keeps the one-float
-parameter and the exact loader check.
+full at 5 s). The closing ramp reaches 0 at the end. A track that opens silent
+starts the opening ramp where the sound begins. A silence that reaches into the last
+five seconds comes back only to the closing ramp's level, then finishes it. A show
+with ramps accepts `count` or `count + 1` params on those four commands; a show
+without keeps the one-float parameter and the exact loader check.
 
 `SET_PARAM` (command byte 8) carries an index into `ShowFile.params`, a float and an
 optional ramp. The name list is a `PARM` trailer after the events and before `AENV`,

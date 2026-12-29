@@ -98,6 +98,26 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A screen control wired to two settings started at its default on the board; it
+  now starts at the value of the first one you wired.
+- A slider or dial whose Maximum equalled its Minimum read 0 on the board
+  instead of that value.
+- With a full station list, the Music Player now says why stations cannot be
+  added.
+- The encoder dial's tooltip now mentions its keyboard controls.
+- The Music Player's memory check now counts patterns that use groups, and
+  collections placed inside a group, so it no longer under-reports the memory a
+  show needs.
+- A board target with extra build options (such as PSRAM) is now recognised as
+  the right ESP32 chip.
+- ESP32-C2, C5, C61 and P4 boards are no longer treated as an original ESP32, so
+  features only that chip has are no longer offered on them.
+- Twelve bundled patterns stored settings outside their sliders' ranges; they
+  are now in range, and none of them looks any different.
+- A generated show for a track that starts with silence no longer lights the
+  LEDs during the silence; its opening fade now begins when the sound does.
+- A silence near the end of a track no longer cancels a generated show's closing
+  fade, so the show still ends dark.
 - A screen control wired to two inputs is no longer shown as doing nothing, and
   deleting it or its screen returns it to Connected instead of destroying it.
 - Deleting down to one screen now warns that the wire into the panel's Screen

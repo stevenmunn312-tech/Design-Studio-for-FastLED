@@ -481,7 +481,7 @@ function neonRain() {
 /** Streaks of light flying out from the centre: rays cut into dashes that rush faster as the music lifts. */
 function hyperdrive() {
   const g = new AudioPackBuilder('Hyperdrive')
-  g.node('spokes', 'GradientField', { gradientType: 'angular', repeat: 22 })
+  g.node('spokes', 'GradientField', { gradientType: 'angular', repeat: 8 })
   crest(g, 'rays', 'spokes')
   g.node('thin', 'FieldLevels', { low: 0.55, high: 1 })
   g.wire('rays', 'field', 'thin', 'field')

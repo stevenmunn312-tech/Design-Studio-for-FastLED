@@ -54,6 +54,15 @@ describe('buildProfile', () => {
     expect(targetFamilyFromFqbn(`esp32:esp32:${board}`)).toBe(family)
   })
 
+  it.each<[string, BuildTargetFamily]>([
+    ['esp32:esp32:um_tinys3:PSRAM=opi', 'esp32-s3'],
+    ['esp32:esp32:um_tinyc6:CDCOnBoot=cdc,UploadSpeed=115200', 'esp32-c6'],
+    ['esp32:esp32:codecell:CPUFreq=80', 'esp32-c3'],
+    ['esp32:esp32:esp32:PSRAM=enabled', 'esp32'],
+  ])('reads the board id of %s, not its options', (fqbn, family) => {
+    expect(targetFamilyFromFqbn(fqbn)).toBe(family)
+  })
+
   it('keeps a valid export mode when normalizing build profile data', () => {
     expect(normalizeBuildProfile({
       version: 1,

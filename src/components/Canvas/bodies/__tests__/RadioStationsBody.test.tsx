@@ -150,6 +150,23 @@ describe('RadioStationsBody', () => {
     expect(url.value).toBe('http://new.example.com/stream')
   })
 
+  it('says why the + on a search result is off when the list is full', async () => {
+    installPlayer({
+      stations: Array.from({ length: RADIO_STATIONS_MAX }, (_, i) => ({ name: `S${i}`, url: `http://s${i}.example.com/a` })),
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([
+      { name: 'Smooth', url_resolved: 'http://smooth.example.com/live', codec: 'MP3', hls: 0, lastcheckok: 1 },
+    ]), { status: 200 })))
+    const view = render(<RadioStationsBody nodeId="player" />)
+    fireEvent.change(view.getByLabelText('Search radio-browser.info'), { target: { value: 'jazz' } })
+    fireEvent.click(view.getByRole('button', { name: 'Search' }))
+    const add = await waitFor(() => view.getByRole('button', { name: 'Add Smooth' }))
+    expect(add.matches(':disabled')).toBe(true)
+    expect(view.getByRole('status').textContent).toBe(`The list is full (${RADIO_STATIONS_MAX} stations). Remove one to add another.`)
+    fireEvent.click(view.getByRole('button', { name: 'Remove S0' }))
+    expect(view.queryByRole('status')).toBeNull()
+  })
+
   it('keeps the access code in this browser, not the project', () => {
     installPlayer({ stationPage: true, stations: [] })
     const view = render(<RadioStationsBody nodeId="player" />)

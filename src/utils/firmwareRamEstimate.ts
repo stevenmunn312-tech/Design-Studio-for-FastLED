@@ -723,11 +723,15 @@ function codeGlobalArrayBytes(globalCode: string): number {
  * out: they link other libraries, which this was not measured on.
  */
 export function sdPlayerStaticRamBytes(
-  nodes: StudioNode[],
-  edges: StudioEdge[],
+  graphNodes: StudioNode[],
+  graphEdges: StudioEdge[],
   internalBytes: number,
   groups?: GroupRegistry,
 ): number | null {
+  // A collection can sit inside a Group on the canvas, as in `estimateFirmwareRam`.
+  const { nodes, edges } = groups && graphNodes.some((node) => node.data.nodeType === 'Group')
+    ? expandGroups(graphNodes, graphEdges, groups)
+    : { nodes: graphNodes, edges: graphEdges }
   const build = resolveBuildMode(nodes, edges)
   if (build.mode !== 'player' || !build.engine) return null
   if (build.engineKind === 'music-player' && musicPlayerSource(build.engine) !== 'SD Card') return null
@@ -739,8 +743,10 @@ export function sdPlayerStaticRamBytes(
   let patternBytes = 0
   let readsAudio = false
   for (const id of collected) {
-    const group = groups?.[id]
-    if (!group) continue
+    const definition = groups?.[id]
+    if (!definition) continue
+    // Nested groups are inlined, as in `collectionAllocations`.
+    const group = expandGroups([...definition.nodes], [...definition.edges], groups!)
     const outputs = group.nodes.filter((node) => node.data.nodeType === 'GroupOutput').map((node) => node.id)
     const reachable = reachableFrom(outputs, group.edges)
     for (const node of group.nodes) {

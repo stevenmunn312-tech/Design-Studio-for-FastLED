@@ -3,6 +3,7 @@ import {
   controlDestinationLabel,
   displayControlEdges,
   displayControlInertReason,
+  displayControlInitialValues,
   displayControlIsUnconfigured,
   displayWidgetWires,
   placeTouchControlIn,
@@ -643,6 +644,19 @@ describe('displayControlEdges', () => {
     ] as never
     expect(inertControlIssues([custom, touch, juggle], wires, { screen: document })).toEqual([])
     expect(inertControlIssues([custom, touch, juggle], [], { screen: document })).toHaveLength(1)
+  })
+
+  it('starts a control driving two inputs at the first wire that has a value', () => {
+    const driven = node('juggle', 'Juggle', { count: 4, speed: 2 })
+    const two = [panel, touch, driven]
+    const count = edge('a', 'widget:slider:out', 'count')
+    const speed = edge('b', 'widget:slider:out', 'speed')
+    const start = (wires: unknown[]) => displayControlInitialValues('screen', two, wires as never, 'panel')
+
+    expect(start([count, speed])).toEqual({ slider: 4 })
+    expect(start([speed, count])).toEqual({ slider: 2 })
+    // A wire with nothing to read is passed over.
+    expect(start([edge('c', 'widget:slider:out', 'unknown'), speed])).toEqual({ slider: 2 })
   })
 
   it('answers from every panel naming the design when no panel is named', () => {

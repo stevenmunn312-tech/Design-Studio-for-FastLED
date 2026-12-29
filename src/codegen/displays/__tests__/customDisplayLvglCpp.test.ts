@@ -335,6 +335,17 @@ describe('a control starts where the graph already is', () => {
     expect(cpp).toContain('_cd_panel[0].floatValue = 10.0f;')
   })
 
+  it.each(['Slider', 'Dial'] as const)('rests a %s whose Maximum equals its Minimum there', (type) => {
+    const control = widget(type, 0)
+    control.properties = { ...control.properties, min: 5, max: 5, step: 1 }
+    delete control.properties.initial
+    const cpp = emitted({ id: 'panel', document: document([control]) })
+    expect(cpp).toContain('_cd_panel[0].floatValue = 5.0f;')
+    // An empty range has no travel, so the knob is left where it is made.
+    expect(cpp).not.toContain('lv_slider_set_value(_cd_panel[0].object,')
+    expect(cpp).not.toContain('lv_arc_set_value(_cd_panel[0].object,')
+  })
+
   it('holds a Step Control to its range before snapping, as the preview does', () => {
     // min 0, max 10, step 3: + from 9 asks for 12. Held to 10 first it snaps
     // back to 9; snapped first it published 10 under a label still reading 9.

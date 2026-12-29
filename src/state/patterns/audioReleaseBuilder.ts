@@ -55,7 +55,7 @@ export class AudioReleaseBuilder {
     this.wire('beat', 'beat', 'phase', 'beat').wire('beat', 'bpm', 'phase', 'bpm')
     this.node('pitch', 'PitchDetect')
     this.node('stereo', 'StereoLevels')
-    this.node('band', 'FrequencyBand', { lowHz: 1800, highHz: 6200, gain: 1.2, smoothing: 0.72 })
+    this.node('band', 'FrequencyBand', { lowHz: 1800, highHz: 5120, gain: 1.2, smoothing: 0.72 })
     for (const id of ['features', 'fft', 'perc', 'vibe', 'song', 'beat', 'pitch', 'stereo', 'band']) {
       this.wire('audio', 'out', id, 'audio')
     }

@@ -11,7 +11,8 @@ type Seed = Omit<SavedPattern, 'id' | 'createdAt' | 'categoryId' | 'bundled'>
 class Scenic extends PatternGraphBuilder {
   /** A value that glides between two ends and back every `seconds`; `phase` is in turns. */
   glide(id: string, from: number, to: number, seconds: number, phase = 0): string {
-    this.node(`${id}Wave`, 'Wave', { frequency: 1 / seconds, phase })
+    // Whole turns change nothing, so the stored phase stays inside its slider.
+    this.node(`${id}Wave`, 'Wave', { frequency: 1 / seconds, phase: phase % 1 })
     this.node(id, 'MapRange', { inMin: 0, inMax: 1, outMin: from, outMax: to })
     this.wire(`${id}Wave`, 'result', id, 'value')
     return id
@@ -90,7 +91,7 @@ function dappledCanopy(): Seed {
   g.stops('green', ['#062016', '#12482a', '#38763a', '#86a850'])
   g.paint('canopy', g.spread('shade', 'rustle', 0.12, 0.88), 'green')
   // The gaps are the same leaves turned round, so they move apart from the green.
-  g.node('turned', 'FieldTransform', { angle: 205, edgeMode: 'mirror' }).wire('rustle', 'field', 'turned', 'field')
+  g.node('turned', 'FieldTransform', { angle: -155, edgeMode: 'mirror' }).wire('rustle', 'field', 'turned', 'field')
   g.spread('gaps', 'turned', 0.55, 0.95)
   g.stops('sun', ['#000000', '#8a6a24', '#f6d88a'])
   g.paint('light', 'gaps', 'sun')

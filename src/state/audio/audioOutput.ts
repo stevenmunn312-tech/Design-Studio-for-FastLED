@@ -20,16 +20,14 @@ export type AudioOutputMode = 'i2s' | 'internalDac'
 export function isClassicEsp32Fqbn(fqbn: string): boolean {
   if (!fqbn.startsWith('esp32:esp32:')) return false
   // Board ids do not all spell their chip the same way (`nano_nora`,
-  // `lolin_s2_mini`), so ask the shared family lookup about the id alone,
-  // without any board options. It has no P4 family, so that is ruled out here.
-  const board = fqbn.split(':').slice(0, 3).join(':')
-  return targetFamilyFromFqbn(board) === 'esp32' && !/esp32p4/i.test(board)
+  // `lolin_s2_mini`), so ask the shared family lookup.
+  return targetFamilyFromFqbn(fqbn) === 'esp32'
 }
 
 /** An ESP32-S3 target, whatever its board id spells (`nano_nora` is one). */
 export function isEsp32S3Fqbn(fqbn: string): boolean {
   if (!fqbn.startsWith('esp32:esp32:')) return false
-  return targetFamilyFromFqbn(fqbn.split(':').slice(0, 3).join(':')) === 'esp32-s3'
+  return targetFamilyFromFqbn(fqbn) === 'esp32-s3'
 }
 
 /** Targets supported by Studio's internal-DAC audio playback implementation.

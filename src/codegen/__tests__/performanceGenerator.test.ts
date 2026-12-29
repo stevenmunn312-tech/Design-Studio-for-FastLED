@@ -539,6 +539,81 @@ describe('generateShow — boundary fades', () => {
   })
 })
 
+describe('generateShow — boundary fades around silence', () => {
+  // A 20 s verse (steady brightness 208) that is silent over each [from, to) span.
+  const withSilences = (...spans: [number, number][]): SongAnalysis => {
+    const energy = []
+    for (let t = 0; t <= 20000; t += 100) {
+      const quiet = spans.some(([from, to]) => t >= from && t < to)
+      energy.push({ t, bass: 0, mids: 0, treble: 0, overall: quiet ? 0 : 0.5 })
+    }
+    return {
+      ...analysis,
+      durationMs: 20000,
+      beats: { ...analysis.beats, timestamps: [] },
+      energy,
+      sections: [{ startMs: 0, endMs: 20000, type: 'verse', energy: 0.5 }],
+    }
+  }
+  const brightness = (song: SongAnalysis) => {
+    const show = generateShow(song)
+    return (t: number) => showStateAt(show, t).brightness
+  }
+  // The closing fade of a track with no silence.
+  const closing = (t: number) => (208 * (20000 - t)) / 5000
+
+  it('starts the opening fade when the sound does', () => {
+    const at = brightness(withSilences([0, 3000]))
+    for (const t of [0, 1000, 2500, 3000]) expect(at(t)).toBe(0)
+    expect(at(5500)).toBe(104)
+    expect(at(8000)).toBe(208)
+    expect(at(17500)).toBe(104)
+    expect(at(20000)).toBe(0)
+  })
+
+  it('still closes a track whose silent opening reaches into the last five seconds', () => {
+    const at = brightness(withSilences([0, 17000]))
+    for (const t of [0, 5000, 15000, 17000]) expect(at(t)).toBe(0)
+    expect(at(17400)).toBeCloseTo(closing(17400), 0)
+    expect(at(20000)).toBe(0)
+  })
+
+  it('stays on the closing fade after a silence inside the last five seconds', () => {
+    const at = brightness(withSilences([16000, 17000]))
+    for (const t of [16500, 17000]) expect(at(t)).toBe(0)
+    expect(at(17200)).toBeGreaterThan(0)
+    for (let t = 17000; t <= 20000; t += 50) expect(at(t)).toBeLessThanOrEqual(closing(t) + 0.5)
+    expect(at(17400)).toBeCloseTo(closing(17400), 0)
+    expect(at(18700)).toBeCloseTo(closing(18700), 0)
+    expect(at(20000)).toBe(0)
+  })
+
+  it('stays dark in a silence that runs across the start of the closing fade', () => {
+    const at = brightness(withSilences([14900, 17000]))
+    for (const t of [15300, 16000, 17000]) expect(at(t)).toBe(0)
+    expect(at(17400)).toBeCloseTo(closing(17400), 0)
+    expect(at(20000)).toBe(0)
+  })
+
+  it('goes dark at once for a silence that starts just before the closing fade and runs to the end', () => {
+    const at = brightness(withSilences([14900, 20100]))
+    for (const t of [15300, 16000, 18000, 20000]) expect(at(t)).toBe(0)
+  })
+
+  it('handles two silences inside the last five seconds', () => {
+    const at = brightness(withSilences([15500, 16000], [17000, 18000]))
+    for (const t of [16000, 17500, 18000]) expect(at(t)).toBe(0)
+    for (let t = 16000; t <= 20000; t += 50) expect(at(t)).toBeLessThanOrEqual(closing(t) + 0.5)
+    expect(at(18400)).toBeCloseTo(closing(18400), 0)
+    expect(at(20000)).toBe(0)
+  })
+
+  it('does not open toward black when a silence covers the end of the opening fade', () => {
+    const at = brightness(withSilences([4800, 6000]))
+    expect(at(2500)).toBe(104)
+  })
+})
+
 describe('generateShow — extra transitions from a wired TransitionPool', () => {
   it('only ever uses the rule-based crossfade/wipe/dissolve pool when no extras are given', () => {
     const show = generateShow(analysis)

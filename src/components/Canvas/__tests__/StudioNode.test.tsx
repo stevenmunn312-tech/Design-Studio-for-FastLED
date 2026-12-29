@@ -1671,7 +1671,7 @@ describe('StudioNode', () => {
       makeNode('EncoderInput', { pinA: 32, pinB: 33, pinSW: 25, pullup: true, resetOnPress: true })
     )
     expect(getByText('5')).toBeTruthy()
-    const dial = getByTitle('Drag to turn, click to press')
+    const dial = getByTitle('Drag to turn, click to press. Arrow keys turn, Space or Enter presses')
     fireEvent.pointerDown(dial, { clientY: 100, pointerId: 1 })
     fireEvent.pointerUp(dial, { clientY: 100, pointerId: 1 })
     expect(getByText('0')).toBeTruthy()

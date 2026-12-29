@@ -499,7 +499,7 @@ function EncoderInputWidget({ nodeId, resetOnPress }: { nodeId: string; resetOnP
           if (drag && drag.moved < ENCODER_CLICK_THRESHOLD_PX) tap()
         }}
         onPointerCancel={() => { dragRef.current = null }}
-        title="Drag to turn, click to press"
+        title="Drag to turn, click to press. Arrow keys turn, Space or Enter presses"
       >
         <div className={styles.encoderNotch} style={{ transform: `rotate(${angle}deg)` }} />
       </div>

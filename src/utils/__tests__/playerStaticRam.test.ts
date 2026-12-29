@@ -68,6 +68,41 @@ describe('SD player static RAM', () => {
     expect(issue(player(CLASSIC, 154, 175))).toBeNull()
   })
 
+  it('counts Code arrays and audio history inside groups', () => {
+    const wire = (source: string, target: string, port: string, targetPort = port) =>
+      ({ id: `${source}-${target}`, source, sourceHandle: port, target, targetHandle: targetPort }) as StudioEdge
+    const group = (id: string, groupId: string, port: string) => {
+      const made = node(id, 'Group', { groupId })
+      made.data.outputs = [{ id: port, label: port, dataType: port }] as typeof made.data.outputs
+      return made
+    }
+    const inner = {
+      nodes: [node('in', 'GroupInput', { paramId: 'audio' }), node('beat', 'BeatDetect'),
+        node('code', 'Code', { globalCode: 'static float history[1000];' }), node('go', 'GroupOutput')],
+      edges: [wire('in', 'beat', 'out', 'audio'), wire('beat', 'code', 'beat', 'a'), wire('code', 'go', 'frame')],
+    }
+    const outer = { nodes: [node('mic', 'Audio'), group('g', 'inner', 'frame'), node('go', 'GroupOutput')],
+      edges: [wire('mic', 'g', 'audio'), wire('g', 'go', 'frame')] }
+    // The same pattern written flat, and wrapped in a group.
+    const flat = { nodes: [node('mic', 'Audio'), ...inner.nodes.slice(1)],
+      edges: [wire('mic', 'beat', 'audio'), ...inner.edges.slice(1)] }
+    const collection = { nodes: [node('collection', 'PatternCollection', { patternIds: ['p'] }), node('go', 'GroupOutput')],
+      edges: [wire('collection', 'go', 'patternset')] }
+    const show = player(S3, 1, 1)
+    const bytes = (nodes: StudioNode[], edges: StudioEdge[], groups: Record<string, unknown>) =>
+      sdPlayerStaticRamBytes(nodes, edges, 0, groups as GroupRegistry)!
+    const listing = (pattern: unknown) => bytes(
+      show.nodes.map((n) => n.id === 'collection' ? node('collection', 'PatternCollection', { patternIds: ['p'] }) : n),
+      show.edges, { p: pattern, inner })
+    const expected = listing(flat)
+    expect(expected).toBeGreaterThan(listing({ nodes: [], edges: [] }) + 4000)
+    expect(listing(outer)).toBe(expected)
+    // The collection itself sits inside a Group on the canvas.
+    const grouped = [...show.nodes.filter((n) => n.id !== 'collection'), group('box', 'box', 'patternset')]
+    const edges = [...show.edges.filter((e) => e.id !== 'set'), wire('box', 'master', 'patternset')]
+    expect(bytes(grouped, edges, { p: flat, inner, box: collection })).toBe(expected)
+  })
+
   it('leaves a Bluetooth player, whose libraries were not measured, to the graph budget', () => {
     expect(staticBytes(player(CLASSIC, 81, 105, { musicSource: 'Bluetooth' }))).toBeNull()
   })

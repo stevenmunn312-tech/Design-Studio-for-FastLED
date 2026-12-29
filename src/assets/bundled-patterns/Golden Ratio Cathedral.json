@@ -708,7 +708,7 @@
      "category": "field",
      "properties": {
       "palette": "honeycomb",
-      "brightness": 1.2
+      "brightness": 1
      },
      "inputs": [
       {

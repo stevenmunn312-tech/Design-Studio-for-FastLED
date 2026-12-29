@@ -7,6 +7,12 @@ export type BuildTargetFamily =
   | 'esp32-c3'
   | 'esp32-c6'
   | 'esp32-h2'
+  // No board profile is built round these four; the families keep them from
+  // reading as the classic ESP32 and taking what only it has.
+  | 'esp32-c2'
+  | 'esp32-c5'
+  | 'esp32-c61'
+  | 'esp32-p4'
   | 'esp8266'
   | 'rp2040'
   | 'teensy'
@@ -35,6 +41,11 @@ export const CONTROLLER_DRAW_MA: Readonly<Record<BuildTargetFamily, number>> = {
   'esp32-c6': 360,
   // 802.15.4 / BLE transmit at +20 dBm.
   'esp32-h2': 150,
+  // No figure taken for these, so the largest.
+  'esp32-c2': 360,
+  'esp32-c5': 360,
+  'esp32-c61': 360,
+  'esp32-p4': 360,
   // 802.11b transmit, 170 mA.
   esp8266: 200,
   // A Pico W's CYW43439 transmitting, on top of the RP2040.
@@ -230,21 +241,30 @@ const UNTAGGED_ESP32_BOARDS = new Map(([
   ['esp32-c3', `ttgo-t-oi-plus heltec_wireless_mini_shell wifiduino32c3 deneyapkartg bee_motion_mini
     codecell pandabyte_xc3m xteink_x4 edge_dalton`],
   ['esp32-c6', 'um_tinyc6 m5stack_nanoc6 arduino_nesso_n1 pandabyte_xc6 canipulator_v1'],
+  ['esp32-c5', 'pandabyte_xc5 canipulator_v2'],
+  ['esp32-p4', 'm5stack_tab5'],
 ] as const).flatMap(([family, ids]) => ids.split(/\s+/).map((id) => [id, family] as const)))
 
 export function targetFamilyFromFqbn(fqbn: string): BuildTargetFamily {
   if (!fqbn) return 'unknown'
   const text = fqbn.toLowerCase()
   if (text.startsWith('esp32:') || text.includes('esp32')) {
-    const boardId = text.split(':').at(-1) ?? text
+    // The board id is the third part; `:PSRAM=opi` and other options follow it.
+    const parts = text.split(':')
+    const boardId = parts[2] ?? parts.at(-1) ?? text
     const untagged = UNTAGGED_ESP32_BOARDS.get(boardId)
     if (untagged) return untagged
     // The Arduino Nano ESP32's id names its u-blox NORA module, not the chip.
     if (/esp32s3|(?:^|[_-])s3(?:[_-]|$)/.test(boardId) || boardId === 'nano_nora') return 'esp32-s3'
     if (/esp32s2|(?:^|[_-])s2(?:[_-]|$)/.test(boardId)) return 'esp32-s2'
     if (/esp32c3|(?:^|[_-])c3(?:[_-]|$)/.test(boardId)) return 'esp32-c3'
+    // Ahead of the C6: `esp32c61` contains `esp32c6`.
+    if (/esp32c61|(?:^|[_-])c61(?:[_-]|$)/.test(boardId)) return 'esp32-c61'
     if (/esp32c6|(?:^|[_-])c6(?:[_-]|$)/.test(boardId)) return 'esp32-c6'
     if (/esp32h2|(?:^|[_-])h2(?:[_-]|$)/.test(boardId)) return 'esp32-h2'
+    if (/esp32p4|(?:^|[_-])p4(?:[_-]|$)/.test(boardId)) return 'esp32-p4'
+    if (/esp32c5|(?:^|[_-])c5(?:[_-]|$)/.test(boardId)) return 'esp32-c5'
+    if (/esp32c2|(?:^|[_-])c2(?:[_-]|$)/.test(boardId)) return 'esp32-c2'
     return 'esp32'
   }
   if (text.includes('esp8266')) return 'esp8266'

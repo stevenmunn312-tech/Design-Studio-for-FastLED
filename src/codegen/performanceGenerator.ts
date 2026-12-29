@@ -494,18 +494,26 @@ function brightnessTargetAt(events: ShowEvent[], timeMs: number): number {
 }
 
 /** Black for the first and last five seconds, as one ramp each.
- * The opening step to 0 is pushed before the ramp, and Array.sort is stable,
- * so at t = 0 the sampled brightness is still 0 and the ramp climbs from there.
+ * The opening ramp starts at `soundAt`, where the track first makes a sound
+ * (null: it never does). Its step to 0, or the silence restore, is pushed
+ * before it, and Array.sort is stable, so at `soundAt` the sampled brightness
+ * is still 0 and the ramp climbs from there.
  * A show shorter than the fade only steps to black at the start and ramps
- * toward the section brightness; it does not plant a second zero in the middle. */
-function applyShowBoundaryFades(events: ShowEvent[], durationMs: number): void {
+ * toward the section brightness; it does not plant a second zero in the middle.
+ * `closingCovered`: a silence already holds the closing fade's start. */
+function applyShowBoundaryFades(
+  events: ShowEvent[], durationMs: number,
+  soundAt: number | null, openTarget: number, closingCovered: boolean,
+): void {
   if (durationMs <= 0) return
-  const opening = Math.min(SHOW_BOUNDARY_FADE_MS, durationMs)
-  const openTarget = brightnessTargetAt(events, opening)
   events.push({ t: 0, cmd: 'SET_BRIGHTNESS', params: { value: 0 } })
-  events.push({ t: 0, cmd: 'SET_BRIGHTNESS', params: { value: openTarget, rampMs: opening } })
-  if (durationMs > SHOW_BOUNDARY_FADE_MS) {
-    const closingStart = durationMs - SHOW_BOUNDARY_FADE_MS
+  const closingStart = durationMs - SHOW_BOUNDARY_FADE_MS
+  // Sound that only starts inside the closing fade comes back on that fade.
+  if (soundAt !== null && !(closingStart > 0 && soundAt > closingStart)) {
+    const rampMs = Math.min(SHOW_BOUNDARY_FADE_MS, durationMs - soundAt)
+    events.push({ t: soundAt, cmd: 'SET_BRIGHTNESS', params: { value: openTarget, rampMs } })
+  }
+  if (closingStart > 0 && !closingCovered) {
     events.push({
       t: closingStart,
       cmd: 'SET_BRIGHTNESS',
@@ -714,7 +722,15 @@ export function generateShow(
   // ── 4. Fade to black on silence ────────────────────────────────────────────
   // Where the song goes near-silent, ramp brightness down to 0 and back up when
   // sound returns (a stepped ramp reads as a smooth fade at preview/frame rate).
-  for (const gap of detectSilences(analysis.energy, 0.05, 350)) {
+  const silences = detectSilences(analysis.energy, 0.05, 350)
+  const opening = silences.length > 0 && silences[0].start === analysis.energy[0].t ? silences[0] : undefined
+  const soundAt = !opening ? 0 : opening.returns ? Math.round(opening.end) : null
+  // Both boundary fades take their level from the sections, not from a silence.
+  const openTarget = brightnessTargetAt(events, Math.min((soundAt ?? 0) + SHOW_BOUNDARY_FADE_MS, analysis.durationMs))
+  const closingStart = analysis.durationMs - SHOW_BOUNDARY_FADE_MS
+  const closingLevel = brightnessTargetAt(events, closingStart)
+  let closingCovered = false
+  for (const gap of silences) {
     const fadeMs = Math.min(400, (gap.end - gap.start) * 0.5)
     const to = sectionAt(gap.end)
     const bTo = to ? sectionBrightness(to) : 200
@@ -725,13 +741,27 @@ export function generateShow(
       if (cmd === 'SET_BRIGHTNESS' && t > Math.round(gap.start) && t < darkUntil) events.splice(i, 1)
     }
     push(gap.start, 'SET_BRIGHTNESS', { value: 0, rampMs: fadeMs })
-    // A track that ends quiet stays dark; no sound returns to light it again.
-    if (gap.returns) push(gap.end, 'SET_BRIGHTNESS', { value: bTo, rampMs: fadeMs })
+    // Where the LEDs are lit again; a track that ends quiet stays dark.
+    const litAt = gap.returns ? Math.min(Math.round(gap.end + fadeMs), analysis.durationMs) : analysis.durationMs
+    // A silent opening that ends before the closing fade leaves that fade alone.
+    const inClosing = closingStart > 0 && litAt > closingStart && !(gap === opening && gap.end <= closingStart)
+    if (inClosing && gap.start <= closingStart) closingCovered = true
+    if (!gap.returns) continue
+    if (!inClosing) {
+      push(gap.end, 'SET_BRIGHTNESS', { value: bTo, rampMs: fadeMs })
+      continue
+    }
+    // Inside the closing fade: come back to where that fade is, then finish it.
+    const faded = Math.round(closingLevel * (analysis.durationMs - litAt) / SHOW_BOUNDARY_FADE_MS)
+    push(gap.end, 'SET_BRIGHTNESS', { value: Math.min(bTo, faded), rampMs: litAt - Math.round(gap.end) })
+    if (litAt < analysis.durationMs) {
+      push(litAt, 'SET_BRIGHTNESS', { value: 0, rampMs: analysis.durationMs - litAt })
+    }
   }
 
   // Every performance begins and ends in darkness. This runs after all other
   // brightness automation so the boundary envelope remains authoritative.
-  applyShowBoundaryFades(events, analysis.durationMs)
+  applyShowBoundaryFades(events, analysis.durationMs, soundAt, openTarget, closingCovered)
 
   // Bake the per-frame audio envelope so a pattern's FFTAnalyzer reacts to the
   // song on-device (only when the analysis actually carries an energy envelope).

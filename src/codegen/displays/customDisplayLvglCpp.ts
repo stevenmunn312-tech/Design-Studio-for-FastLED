@@ -530,8 +530,9 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
       ?? (typeof widget.properties.initial === 'number' || (!log && minimum !== 0)
         ? displayControlStartValue(widget)
         : undefined)
-    if (typeof seeded === 'number' && maximum > minimum) {
-      const clamped = Math.min(maximum, Math.max(minimum, seeded))
+    // An empty range rests on its minimum, as `displayControlStartValue` has it.
+    if (typeof seeded === 'number') {
+      const clamped = Math.max(minimum, Math.min(maximum, seeded))
       const position = Math.round(rangePosition(clamped, minimum, maximum, 'log') * 1e6) / 1e6
       lines.push(`  ${rt}.floatValue = ${floatLiteral(log ? position : clamped)};`)
     }

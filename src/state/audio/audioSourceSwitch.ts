@@ -223,9 +223,8 @@ export function previewCaptureSource(
 export function esp32I2sPortCount(fqbn: string | undefined): number | undefined {
   if (!fqbn?.startsWith('esp32:esp32:')) return undefined
   // A board id need not start with its chip (lolin_s2_mini, XIAO_ESP32C3).
-  const board = fqbn.split(':').slice(0, 3).join(':')
-  if (/esp32p4/i.test(board)) return 3
-  const family = targetFamilyFromFqbn(board)
+  const family = targetFamilyFromFqbn(fqbn)
+  if (family === 'esp32-p4') return 3
   return family === 'esp32' || family === 'esp32-s3' ? 2 : 1
 }
 

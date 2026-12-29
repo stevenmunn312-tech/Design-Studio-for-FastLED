@@ -17,6 +17,7 @@ import styles from './RadioStationsBody.module.css'
 import { Icon } from '../../icons/Icon'
 
 const PLAYLIST_FILE = RADIO_CARD_PLAYLIST.slice(1)
+const LIST_FULL = `The list is full (${RADIO_STATIONS_MAX} stations). Remove one to add another.`
 
 /**
  * The Music Player's Internet Radio group: the ordered stations Next and
@@ -64,7 +65,7 @@ export default function RadioStationsBody({ nodeId, disabled = false }: { nodeId
     const stream = url.trim()
     if (!stream) return
     const why = radioStationUrlProblem(stream) ?? (has(stream) ? 'That stream is already in the list.' : null)
-      ?? (full ? `The list is full (${RADIO_STATIONS_MAX} stations). Remove one to add another.` : null)
+      ?? (full ? LIST_FULL : null)
     setProblem(why)
     if (why) return
     save([...stations, { name: cleanRadioStationName(name, stream), url: stream }])
@@ -170,6 +171,8 @@ export default function RadioStationsBody({ nodeId, disabled = false }: { nodeId
         </button>
       </div>
       {problem && <div className={styles.error} role="alert">{problem}</div>}
+      {/* The + buttons and the import are off on a full list, so say why. */}
+      {!problem && full && <div className={styles.error} role="status">{LIST_FULL}</div>}
       {results && results.length === 0 && <div className={styles.error} role="status">No playable stations found.</div>}
       {results && results.length > 0 && (
         <ul className={`nowheel ${styles.list} ${styles.results}`} aria-label="Search results">
