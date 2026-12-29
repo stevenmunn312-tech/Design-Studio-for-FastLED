@@ -123,9 +123,9 @@ const JUGGLE_LAP = '1,0 1,0.45 0.86,0.86 0.45,1 0,1 -0.45,1 -0.86,0.86 -1,0.45 -
  *  is the other way round a ring), and colour. */
 const JUGGLE_BALLS = [
   { id: 'ember', rest: 0.05, loud: 0.17, start: 0, r: 255, g: 60, b: 12 },
-  { id: 'blue', rest: -0.062, loud: -0.21, start: 0.3, r: 10, g: 120, b: 255 },
-  { id: 'gold', rest: 0.072, loud: 0.25, start: 0.62, r: 255, g: 176, b: 20 },
-  { id: 'rose', rest: -0.043, loud: -0.145, start: 0.8, r: 240, g: 16, b: 120 },
+  { id: 'blue', rest: -0.062, loud: -0.21, start: 0.8, r: 10, g: 120, b: 255 },
+  { id: 'gold', rest: 0.072, loud: 0.25, start: 0.3, r: 255, g: 176, b: 20 },
+  { id: 'rose', rest: -0.043, loud: -0.145, start: 0.2, r: 240, g: 16, b: 120 },
 ]
 
 /**

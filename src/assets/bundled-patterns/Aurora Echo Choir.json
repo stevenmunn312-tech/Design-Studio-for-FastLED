@@ -396,7 +396,7 @@
           "properties": {
             "angle": 0,
             "repeat": 1,
-            "speed": 0.045,
+            "speed": 0.18,
             "palette": "rainbow"
           },
           "inputs": [
@@ -704,8 +704,8 @@
             "value": 0,
             "inMin": 0.3,
             "inMax": 0.9,
-            "outMin": 0.12,
-            "outMax": 1,
+            "outMin": 0.25,
+            "outMax": 0.85,
             "clampOutput": false
           },
           "inputs": [

@@ -585,17 +585,17 @@
           "category": "color",
           "properties": {
             "colors": [
-              "#000000",
-              "#02403a",
-              "#06b080",
+              "#fff0c0",
               "#ffa020",
-              "#fff0c0"
+              "#06b080",
+              "#02403a",
+              "#000000"
             ],
             "positions": [
               0,
-              0.25,
-              0.55,
-              0.82,
+              0.18,
+              0.45,
+              0.75,
               1
             ]
           },
@@ -740,8 +740,8 @@
             "value": 0,
             "inMin": 0,
             "inMax": 1,
-            "outMin": 0.6,
-            "outMax": 0.32,
+            "outMin": 0.4,
+            "outMax": 0.68,
             "clampOutput": false
           },
           "inputs": [
@@ -1065,11 +1065,11 @@
         "reconnectable": "target"
       },
       {
-        "id": "tail-result-comet-low",
+        "id": "tail-result-comet-high",
         "source": "tail",
         "sourceHandle": "result",
         "target": "comet",
-        "targetHandle": "low",
+        "targetHandle": "high",
         "type": "glowEdge",
         "reconnectable": "target"
       },

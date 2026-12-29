@@ -179,7 +179,8 @@ function custom(name: string, draw: (b: PatternGraphBuilder) => string): Seed {
   }
 }
 
-/** Slow loudness as a pace: `rest` when quiet, `full` when loud. */
+/** Slow loudness as a speed input: `rest` when quiet, `full` when loud. Gradient
+ *  Field doubles it into cycles a second. */
 function pace(b: PatternGraphBuilder, id: string, rest: number, full: number): string {
   b.node(`${id}Slow`, 'Smooth', { response: 1.2 }).wire('features', 'loudness', `${id}Slow`, 'value')
   return b.map(id, `${id}Slow`, 'result', rest, full, 0, 0.3)
@@ -195,11 +196,11 @@ const vocalComet = custom('String Vocal Comet', (b) => {
   b.wire('sky', 'field', 'base', 'field').wire('night', 'palette', 'base', 'paletteIn')
   b.node('flight', 'GradientField', { gradientType: 'linear', angle: 180 })
   b.wire(pace(b, 'pace', 0.05, 0.17), 'result', 'flight', 'speed')
-  // The ramp is 1 at the head and falls to 0 a string's length behind it, so
-  // the lowest value drawn is where the tail ends.
-  b.stops('ice', ['#000000', '#030f4a', '#0838b8', '#20a0ff', '#dff8ff'], [0, 0.27, 0.53, 0.8, 1])
+  // The scroll adds to the ramp, so the ramp is 0 at the head and climbs to 1 a
+  // string's length behind it: the highest value drawn is where the tail ends.
+  b.stops('ice', ['#dff8ff', '#20a0ff', '#0838b8', '#030f4a', '#000000'], [0, 0.2, 0.47, 0.73, 1])
   b.node('comet', 'FieldToFrame').wire('flight', 'field', 'comet', 'field').wire('ice', 'palette', 'comet', 'paletteIn')
-  b.wire(b.map('tail', 'voice', 'result', 0.72, 0.34), 'result', 'comet', 'low')
+  b.wire(b.map('tail', 'voice', 'result', 0.28, 0.66), 'result', 'comet', 'high')
   b.wire(b.map('heat', 'voice', 'result', 0.75, 1), 'result', 'comet', 'brightness')
   b.node('mix', 'Blend', { blendMode: 'screen', amount: 1 })
   b.wire('base', 'frame', 'mix', 'a').wire('comet', 'frame', 'mix', 'b')
@@ -232,13 +233,16 @@ const snareSprinkles = custom('String Snare Sprinkles', (b) => {
  *  Each flame breathes to its own draught; a sung phrase makes them all taller. */
 const singingCandles = custom('String Singing Candles', (b) => {
   b.node('voice', 'Smooth', { response: 0.08, fall: 0.4 }).wire('features', 'vocals', 'voice', 'value')
-  // One peak every 7.5 LEDs, each lifted and dropped by its own patch of noise.
-  b.node('draught', 'FieldNoise', { noiseType: 'fbm', speed: 0.9, scale: 0.5, octaves: 1, contrast: 1.6, seed: 207 })
-  b.node('flames', 'FieldFormula', { formula: '(1 - 2 * abs(px / 7.5 - floor(px / 7.5) - 0.47)) * (0.55 + 0.45 * fieldIn + 0.06 * sin(t * 8 + fieldIn * 40))' })
-  b.wire('draught', 'field', 'flames', 'fieldIn')
-  b.stops('wax', ['#1a0300', '#8a1a00', '#f05006', '#ffa028', '#ffe2a0'])
-  b.node('base', 'FieldToFrame').wire('flames', 'field', 'base', 'field').wire('wax', 'palette', 'base', 'paletteIn')
-  b.wire(b.map('sung', 'voice', 'result', 0.08, -0.04), 'result', 'base', 'low')
+  // A still ramp eight times along the string, through a palette that is the
+  // same both ways, draws the flames; drifting noise lifts and dims each one.
+  b.node('row', 'GradientField', { gradientType: 'linear', repeat: 8 })
+  b.stops('wax', ['#380800', '#a82400', '#ff5a08', '#ff9c30', '#ff9c30', '#ff5a08', '#a82400', '#380800'], [0, 0.13, 0.27, 0.46, 0.54, 0.73, 0.87, 1])
+  b.node('flames', 'FieldToFrame').wire('row', 'field', 'flames', 'field').wire('wax', 'palette', 'flames', 'paletteIn')
+  b.node('draught', 'FieldNoise', { noiseType: 'fbm', speed: 1, scale: 0.5, octaves: 1, contrast: 2.2, seed: 207 })
+  b.stops('glow', ['#8c8c8c', '#ffffff'])
+  b.node('height', 'FieldToFrame', { low: 0.1 }).wire('draught', 'field', 'height', 'field').wire('glow', 'palette', 'height', 'paletteIn')
+  b.wire(b.map('sung', 'voice', 'result', 0.85, 0.62), 'result', 'height', 'high')
+  b.node('base', 'Mask').wire('flames', 'frame', 'base', 'frame').wire('height', 'frame', 'base', 'mask')
   return 'base'
 })
 
