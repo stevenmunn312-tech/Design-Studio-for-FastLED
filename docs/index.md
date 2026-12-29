@@ -193,3 +193,4 @@ Bench records:
 Audits:
 
 - [Property input audit](reports/reviews/property-input-audit.md)
+- [Whole-app defect audit, December 2026](reports/reviews/2026-12-whole-app-defect-audit.md)
