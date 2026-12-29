@@ -68,8 +68,6 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
   added, and a macOS-only Desktop Packages run signed, notarized and checked
   ([macOS signing](docs/release/macos-signing.md)); then
   `MACOS_SIGNING_REQUIRED=true`.
-- [ ] Give the Digital Sensor and Analog Sensor Help examples a part, so their
-  preview control works; it reads "unavailable" until a part is added.
 
 ## Open from the 2026-12-05 app review
 

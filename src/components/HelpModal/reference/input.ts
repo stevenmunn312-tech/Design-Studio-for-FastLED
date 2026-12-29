@@ -383,14 +383,14 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       featured: 'DigitalSensorInput',
       title: 'A cupboard light that wakes when the door opens',
       nodes: {
-        door: ['DigitalSensorInput', { pin: 5 }],
-        level: ['Switch', { a: 0.15, b: 1 }],
+        door: ['DigitalSensorInput', { pin: 5, partId: 'omron-ss-01gl-microswitch' }],
+        level: ['Switch', { a: 1, b: 0.15 }],
         ease: ['Smooth', { response: 0.8 }],
         glow: ['Sunrise', { mode: 'manual', progress: 0.7 }],
       },
       wires: ['door.active > level.select', 'level.result > ease.value', 'ease.result > output.brightness', 'glow.frame > output.frame'],
-      explanation: 'Digital Sensor’s Active picks between a dim 15% glow and full light through Switch, and Smooth eases every change over about a second, so the warm Sunrise colour swells when the sensor is actuated and settles back when it is released.',
-      preview: 'The {output} rests at a dim warm glow. The example has no part chosen, so its toggle reads unavailable. Add your part from the Hardware tab and wire its Active output into Switch in this one’s place. Toggle it: the light brightens smoothly while it is actuated and fades back when it is not.',
+      explanation: 'The part is a lever microswitch that the closed door presses, so Digital Sensor’s Active is true while the door is shut. Switch picks full light while Active is false and a dim 15% glow while it is true, and Smooth eases every change over about a second, so the warm Sunrise colour swells as the door opens and settles back as it closes.',
+      preview: 'The {output} glows warm at full brightness: the lever is released, as it is with the door open. Click the toggle on the sensor node to press the lever, as the closing door does, and the light fades smoothly to a dim glow. Click it again and it swells back.',
     }),
   },
 
@@ -411,15 +411,15 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     propertyNote: 'Pin must be analogue-capable. Everything else (supply, voltage range, curve, unit) comes from the part. The preview slider stands in for the pin voltage across the part’s range. A differential part (a load cell’s bridge, a current shunt) has two signal pads, S+ and S-, and its voltage can go below zero: it needs an ADC board such as an ADS1115, with S+ and S- on one of its input pairs (A0 and A1, A0 and A3, A1 and A3, or A2 and A3). The ADC picks the gain that suits the part.',
     example: example({
       featured: 'AnalogSensorInput',
-      title: 'A glow that follows the sensor',
+      title: 'A glow that shows how wet the soil is',
       nodes: {
-        sensor: ['AnalogSensorInput', { pin: 34 }],
+        sensor: ['AnalogSensorInput', { pin: 34, partId: 'dfrobot-sen0193-soil-moisture' }],
         level: ['MapRange', { inMin: 0, inMax: 100, outMin: 0.1, outMax: 1 }],
         glow: ['Plasma', { speed: 0.3 }],
       },
       wires: ['sensor.value > level.value', 'level.result > output.brightness', 'glow.frame > output.frame'],
-      explanation: 'Analog Sensor reports its reading in the part’s unit, so Map Range turns the part’s range into 0.1 to 1, keeping a faint glow at the bottom, and that sets the LED output’s Brightness. Plasma supplies the colour. Change the In Min and In Max to the part’s own range.',
-      preview: 'The {output} shows a plasma at low brightness. The example has no part chosen, so its slider reads unavailable. Add your sensor from the Hardware tab and wire its Value into Map Range in this one’s place. Drag its slider: the display brightens as the reading rises.',
+      explanation: 'The part is a capacitive soil moisture probe, so Analog Sensor reports percent, from 0 in dry air to 100 in water. Map Range turns 0 to 100 into 0.1 to 1, keeping a faint glow at the bottom, and that sets the LED output’s Brightness. Plasma supplies the colour. For another part, change In Min and In Max to that part’s own range.',
+      preview: 'The {output} shows a plasma whose brightness follows the reading. The slider on the sensor node stands in for the pin voltage, and this probe’s voltage falls as the soil gets wetter: drag it left and the percentage climbs and the display brightens; drag it right, toward dry, and it dims.',
     }),
   },
 

@@ -1,0 +1,48 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "DigitalSensorInput"
+  ],
+  "categories": [
+    "switches-contacts"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "dimensionsMm",
+        "pinLabelsLeftToRight",
+        "logicVoltage",
+        "render",
+        "notes",
+        "digitalSensor"
+      ],
+      "ref": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-ss.pdf (19.8 x 10.2 x 6.4 mm case, 2.35 mm mounting holes 9.5 mm apart and 2.9 mm above the base, solder terminals 3.2 x 0.5 mm with 1.6 mm holes at 1.6, 10.4 and 17.7 mm (COM, NO, NC), hinge lever 0.3 mm stainless and 3.6 mm wide with a free position of 13.6 mm at most; pin plunger 7.5 mm from the left hole, operating position 8.4 mm and pretravel 0.5 mm; SS-01 rated 0.1 A at 125 VAC and 30 VDC with gold-alloy crossbar contacts and a 5 VDC 1 mA minimum load, SS-5 silver contacts and 5 VDC 160 mA; SS-01GL operating force 0.49 N; photographs of the marked face)"
+    }
+  ],
+  "copy": {
+    "summary": "Lever limit switch: on while the lever is pressed",
+    "optionLabel": "Lever microswitch (Omron SS-01GL)",
+    "optionOrder": 1,
+    "wiringNote": "COM to ground and NO to the pin; NC stays free. The pin's internal pull-up is used. Mount it so the door, lid or carriage presses the lever. Use the 0.1 A SS-01: the 5 A SS-5 needs more current than a logic pin passes."
+  },
+  "pads": [
+    {
+      "label": "COM",
+      "xPx": 45.5,
+      "yPx": 285.2
+    },
+    {
+      "label": "NO",
+      "xPx": 201.8,
+      "yPx": 285.2
+    },
+    {
+      "label": "NC",
+      "xPx": 331.4,
+      "yPx": 285.2
+    }
+  ],
+  "padHoleRadiusPx": 8.9,
+  "supplyRail": "none"
+}

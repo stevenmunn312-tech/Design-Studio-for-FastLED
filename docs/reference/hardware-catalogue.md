@@ -6,7 +6,7 @@ Every board, LED chipset and hardware part Design Studio offers, by category.
 What is supported and what is experimental is in the
 [support matrix](../release/beta-support-matrix.md).
 
-67 boards, 22 LED chipsets, 110 parts bundled with the app, 148 in the online library.
+67 boards, 22 LED chipsets, 112 parts bundled with the app, 148 in the online library.
 
 ## Boards
 
@@ -192,6 +192,14 @@ What is supported and what is experimental is in the
 
 - Jaycar SR1230 rotary encoder with push switch
 - KY-023 analog joystick module
+
+### Inputs › Switches and contacts
+
+- Omron SS-01GL lever microswitch
+
+### Inputs › Analog sensors
+
+- DFRobot capacitive soil moisture sensor (SEN0193)
 
 ### Inputs › Remote receivers
 

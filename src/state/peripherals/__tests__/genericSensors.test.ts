@@ -370,11 +370,15 @@ describe('firmware: analog', () => {
   })
 })
 
+const BUNDLED_SWITCH_ID = 'omron-ss-01gl-microswitch'
+const BUNDLED_SOIL_ID = 'dfrobot-sen0193-soil-moisture'
+
 describe('shelf and options', () => {
+  // The bundled microswitch and soil probe come first, then this file's fixtures.
   it('offers exactly the catalogued parts that carry each block', () => {
-    expect(partOptionsFor('DigitalSensorInput').map((option) => option.id)).toEqual([TEST_REED_ID, TEST_HALL_ID])
-    expect(partOptionsFor('AnalogSensorInput').map((option) => option.id)).toEqual([TEST_SOIL_ID, TEST_FSR_ID])
-    expect(analogSensorEntries(PART_CATALOGUE).map((entry) => entry.partId)).toEqual([TEST_SOIL_ID, TEST_FSR_ID])
+    expect(partOptionsFor('DigitalSensorInput').map((option) => option.id)).toEqual([BUNDLED_SWITCH_ID, TEST_REED_ID, TEST_HALL_ID])
+    expect(partOptionsFor('AnalogSensorInput').map((option) => option.id)).toEqual([BUNDLED_SOIL_ID, TEST_SOIL_ID, TEST_FSR_ID])
+    expect(analogSensorEntries(PART_CATALOGUE).map((entry) => entry.partId)).toEqual([BUNDLED_SOIL_ID, TEST_SOIL_ID, TEST_FSR_ID])
   })
 
   it('resolves an unknown part to nothing, never to the first option', () => {
@@ -389,7 +393,7 @@ describe('shelf and options', () => {
   it('builds a shelf row per part with the pin request its block needs', () => {
     const rows = sensorInputPartEntries()
     const byId = new Map(rows.map((row) => [row.partId, row]))
-    expect(rows.map((row) => row.partId)).toEqual([TEST_REED_ID, TEST_HALL_ID, TEST_SOIL_ID, TEST_FSR_ID])
+    expect(rows.map((row) => row.partId)).toEqual([BUNDLED_SWITCH_ID, TEST_REED_ID, TEST_HALL_ID, BUNDLED_SOIL_ID, TEST_SOIL_ID, TEST_FSR_ID])
     expect(byId.get(TEST_REED_ID)).toMatchObject({
       nodeType: 'DigitalSensorInput', signalPort: 'active', dataType: 'bool',
       pinRequests: [{ key: 'pin', capability: 'pullup' }], properties: { partId: TEST_REED_ID },

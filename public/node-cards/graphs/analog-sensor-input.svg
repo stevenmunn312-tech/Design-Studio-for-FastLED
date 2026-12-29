@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1048 811" width="1048" height="811" role="img" aria-label="A glow that follows the sensor">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1048 811" width="1048" height="811" role="img" aria-label="A glow that shows how wet the soil is">
 <defs><pattern id="dotGrid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="rgba(255,255,255,0.04)"/></pattern></defs>
 <rect width="1048" height="811" fill="#0d0f12"/>
 <rect width="1048" height="811" fill="url(#dotGrid)"/>
@@ -9,9 +9,9 @@
 <g id="lamp-6.94x6.94"><rect x="-2.78" y="-1.53" width="12.49" height="9.99" rx="5.00" fill-opacity="0.34"/><rect width="6.94" height="6.94" rx="1.53"/></g>
 <g id="lamp-8.25x8.25"><rect x="-3.30" y="-1.81" width="14.85" height="11.88" rx="5.94" fill-opacity="0.34"/><rect width="8.25" height="8.25" rx="1.81"/></g>
 </defs>
-<path d="M284,598 C329,598 339,638 384,638" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
-<path d="M284,598 C329,598 339,638 384,638" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
-<path d="M284,598 C329,598 339,638 384,638" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M284,634 C329,634 339,638 384,638" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
+<path d="M284,634 C329,634 339,638 384,638" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
+<path d="M284,634 C329,634 339,638 384,638" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
 <circle cx="384" cy="638" r="3" fill="#c9ea47"/>
 <path d="M624,576 C669,576 679,595 724,595" fill="none" stroke="#47ea88" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
 <path d="M624,576 C669,576 679,595 724,595" fill="none" stroke="#47ea88" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
@@ -21,10 +21,10 @@
 <path d="M624,324 C669,324 679,484 724,484" fill="none" stroke="#47c9ea" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
 <path d="M624,324 C669,324 679,484 724,484" fill="none" stroke="#47c9ea" stroke-width="1.2" stroke-linecap="round"/>
 <circle cx="724" cy="484" r="3" fill="#47c9ea"/>
-<g transform="translate(44,524)">
+<g transform="translate(44,504)">
 <defs><linearGradient id="tint-input" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d342d"/><stop offset="1" stop-color="#1f242b"/></linearGradient></defs>
-<rect x="0" y="0" width="240" height="152.8" rx="8" fill="#1f242b" filter="url(#shadow)"/>
-<rect x="0" y="0" width="240" height="152.8" rx="8" fill="url(#tint-input)"/>
+<rect x="0" y="0" width="240" height="208.8" rx="8" fill="#1f242b" filter="url(#shadow)"/>
+<rect x="0" y="0" width="240" height="208.8" rx="8" fill="url(#tint-input)"/>
 <path d="M0,32 L0,8 Q0,0 8,0 L232,0 Q240,0 240,8 L240,32 Z" fill="#c9ea47"/>
 <rect x="1" y="32" width="238" height="12" fill="url(#headerGlow)" opacity="0.18"/>
 <text x="8" y="21" font-family="'Audiowide','Trebuchet MS','Arial Black',sans-serif" font-size="14" font-weight="600" fill="#000">Analog Sensor</text>
@@ -41,14 +41,17 @@
 <rect x="8" y="44" width="95.0" height="14" rx="7" fill="#d6ff33" opacity="0.35"/>
 <circle cx="103.0" cy="51" r="7" fill="#d6ff33" opacity="0.35"/>
 <circle cx="103.0" cy="51" r="5" fill="#d6ff33"/>
-<text x="232" y="54.5" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="10" fill="#a0a0a0" text-anchor="end">unavailable</text>
-<circle cx="240" cy="74" r="9" fill="#9aa0a6" opacity="0.22"/>
-<circle cx="240" cy="74" r="6" fill="#9aa0a6"/>
-<text x="222" y="78" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" text-anchor="end">Value</text>
-<text x="8" y="110" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" font-style="italic">ⓘ preview reading comes from</text>
-<text x="8" y="125.6" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" font-style="italic">the slider; firmware reads the</text>
-<text x="8" y="141.2" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" font-style="italic">ADC pin</text>
-<rect x="0.5" y="0.5" width="239" height="151.8" rx="7.5" fill="none" stroke="rgba(255,255,255,0.1)"/>
+<text x="232" y="54.5" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="10" fill="#a0a0a0" text-anchor="end">82 %</text>
+<image x="8" y="62" width="224" height="52" preserveAspectRatio="xMidYMid meet" href="data:image/webp;base64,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"/>
+<rect x="214" y="64" width="16" height="14" rx="3" fill="rgba(0,0,0,0.45)"/>
+<text x="222" y="74" text-anchor="middle" font-size="9" fill="#a0a0a0">▾</text>
+<circle cx="240" cy="130" r="9" fill="#9aa0a6" opacity="0.22"/>
+<circle cx="240" cy="130" r="6" fill="#9aa0a6"/>
+<text x="222" y="134" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" text-anchor="end">Value</text>
+<text x="8" y="166" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" font-style="italic">ⓘ preview reading comes from</text>
+<text x="8" y="181.6" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" font-style="italic">the slider; firmware reads the</text>
+<text x="8" y="197.2" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" font-style="italic">ADC pin</text>
+<rect x="0.5" y="0.5" width="239" height="207.8" rx="7.5" fill="none" stroke="rgba(255,255,255,0.1)"/>
 </g>
 <g transform="translate(384,524)">
 <defs><linearGradient id="tint-math" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#223432"/><stop offset="1" stop-color="#1f242b"/></linearGradient></defs>
@@ -438,262 +441,262 @@
 <rect x="254" y="7" width="18" height="18" rx="4" fill="rgba(0,0,0,0.14)"/>
 <text x="263" y="20.5" text-anchor="middle" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="13" font-weight="700" fill="rgba(0,0,0,0.82)">×</text>
 <rect x="8" y="40" width="264" height="264" rx="3" fill="#0b0d10" stroke="rgba(255,255,255,0.06)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="44.13" fill="rgb(1,15,1)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="44.13" fill="rgb(6,16,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="44.13" fill="rgb(19,17,0)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="44.13" fill="rgb(26,14,0)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="44.13" fill="rgb(26,9,0)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="44.13" fill="rgb(26,6,0)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="44.13" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="44.13" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="44.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="44.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="44.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="44.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="44.13" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="44.13" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="44.13" fill="rgb(26,4,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="44.13" fill="rgb(26,5,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="60.63" fill="rgb(3,16,1)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="60.63" fill="rgb(12,17,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="60.63" fill="rgb(26,17,0)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="60.63" fill="rgb(26,12,0)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="60.63" fill="rgb(26,8,0)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="60.63" fill="rgb(26,5,0)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="60.63" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="60.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="60.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="60.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="60.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="60.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="60.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="60.63" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="60.63" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="60.63" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="77.13" fill="rgb(11,17,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="77.13" fill="rgb(23,17,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="77.13" fill="rgb(26,13,0)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="77.13" fill="rgb(26,9,0)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="77.13" fill="rgb(26,6,0)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="77.13" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="77.13" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="77.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="77.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="77.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="77.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="77.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="77.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="77.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="77.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="77.13" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="93.63" fill="rgb(26,17,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="93.63" fill="rgb(26,13,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="93.63" fill="rgb(26,9,0)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="93.63" fill="rgb(26,6,0)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="93.63" fill="rgb(26,4,0)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="93.63" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="93.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="93.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="93.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="93.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="93.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="93.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="93.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="93.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="93.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="93.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="110.13" fill="rgb(26,11,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="110.13" fill="rgb(26,9,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="110.13" fill="rgb(26,6,0)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="110.13" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="110.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="110.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="110.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="110.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="110.13" fill="rgb(15,0,24)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="110.13" fill="rgb(15,0,24)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="110.13" fill="rgb(16,0,24)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="110.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="110.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="110.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="110.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="110.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="126.63" fill="rgb(26,7,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="126.63" fill="rgb(26,5,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="126.63" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="126.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="126.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="126.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="126.63" fill="rgb(13,0,24)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="126.63" fill="rgb(10,0,24)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="126.63" fill="rgb(9,0,25)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="126.63" fill="rgb(10,0,24)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="126.63" fill="rgb(12,0,24)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="126.63" fill="rgb(15,0,24)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="126.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="126.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="126.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="126.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="143.13" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="143.13" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="143.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="143.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="143.13" fill="rgb(15,0,24)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="143.13" fill="rgb(10,0,24)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="143.13" fill="rgb(7,0,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="143.13" fill="rgb(5,1,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="143.13" fill="rgb(5,1,25)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="143.13" fill="rgb(6,0,25)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="143.13" fill="rgb(9,0,25)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="143.13" fill="rgb(12,0,24)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="143.13" fill="rgb(15,0,24)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="143.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="143.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="143.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="159.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="159.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="159.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="159.63" fill="rgb(13,0,24)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="159.63" fill="rgb(9,0,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="159.63" fill="rgb(5,1,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="159.63" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="159.63" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="159.63" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="159.63" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="159.63" fill="rgb(7,0,25)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="159.63" fill="rgb(11,0,24)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="159.63" fill="rgb(15,0,24)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="159.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="159.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="159.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="176.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="176.13" fill="rgb(16,0,24)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="176.13" fill="rgb(11,0,24)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="176.13" fill="rgb(7,0,25)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="176.13" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="176.13" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="176.13" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="176.13" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="176.13" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="176.13" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="176.13" fill="rgb(6,0,25)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="176.13" fill="rgb(11,0,24)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="176.13" fill="rgb(17,0,24)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="176.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="176.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="176.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="192.63" fill="rgb(17,0,24)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="192.63" fill="rgb(11,0,24)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="192.63" fill="rgb(7,0,25)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="192.63" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="192.63" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="192.63" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="192.63" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="192.63" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="192.63" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="192.63" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="192.63" fill="rgb(7,0,25)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="192.63" fill="rgb(13,0,24)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="192.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="192.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="192.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="192.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="209.13" fill="rgb(13,0,24)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="209.13" fill="rgb(8,0,25)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="209.13" fill="rgb(5,1,25)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="209.13" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="209.13" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="209.13" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="209.13" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="209.13" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="209.13" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="209.13" fill="rgb(5,1,25)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="209.13" fill="rgb(11,0,24)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="209.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="209.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="209.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="209.13" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="209.13" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="225.63" fill="rgb(12,0,24)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="225.63" fill="rgb(7,0,25)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="225.63" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="225.63" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="225.63" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="225.63" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="225.63" fill="rgb(1,2,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="225.63" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="225.63" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="225.63" fill="rgb(9,0,25)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="225.63" fill="rgb(16,0,24)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="225.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="225.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="225.63" fill="rgb(26,4,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="225.63" fill="rgb(26,5,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="225.63" fill="rgb(26,6,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="242.13" fill="rgb(13,0,24)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="242.13" fill="rgb(8,0,25)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="242.13" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="242.13" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="242.13" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="242.13" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="242.13" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="242.13" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="242.13" fill="rgb(7,0,25)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="242.13" fill="rgb(13,0,24)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="242.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="242.13" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="242.13" fill="rgb(26,4,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="242.13" fill="rgb(26,6,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="242.13" fill="rgb(26,9,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="242.13" fill="rgb(26,10,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="258.63" fill="rgb(17,0,24)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="258.63" fill="rgb(10,0,24)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="258.63" fill="rgb(6,1,25)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="258.63" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="258.63" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="258.63" fill="rgb(2,1,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="258.63" fill="rgb(3,1,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="258.63" fill="rgb(6,1,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="258.63" fill="rgb(11,0,24)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="258.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="258.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="258.63" fill="rgb(26,3,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="258.63" fill="rgb(26,6,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="258.63" fill="rgb(26,10,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="258.63" fill="rgb(26,13,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="258.63" fill="rgb(26,15,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="275.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="275.13" fill="rgb(13,0,24)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="275.13" fill="rgb(8,0,25)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="275.13" fill="rgb(5,1,25)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="275.13" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="275.13" fill="rgb(4,1,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="275.13" fill="rgb(5,1,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="275.13" fill="rgb(9,0,25)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="275.13" fill="rgb(15,0,24)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="275.13" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="275.13" fill="rgb(26,2,0)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="275.13" fill="rgb(26,5,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="275.13" fill="rgb(26,9,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="275.13" fill="rgb(26,14,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="275.13" fill="rgb(22,17,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="275.13" fill="rgb(14,17,0)"/>
-<use href="#lamp-8.25x8.25" x="12.13" y="291.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="28.63" y="291.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="45.13" y="291.63" fill="rgb(12,0,24)"/>
-<use href="#lamp-8.25x8.25" x="61.63" y="291.63" fill="rgb(8,0,25)"/>
-<use href="#lamp-8.25x8.25" x="78.13" y="291.63" fill="rgb(6,0,25)"/>
-<use href="#lamp-8.25x8.25" x="94.63" y="291.63" fill="rgb(6,0,25)"/>
-<use href="#lamp-8.25x8.25" x="111.13" y="291.63" fill="rgb(8,0,25)"/>
-<use href="#lamp-8.25x8.25" x="127.63" y="291.63" fill="rgb(12,0,24)"/>
-<use href="#lamp-8.25x8.25" x="144.13" y="291.63" fill="rgb(26,0,0)"/>
-<use href="#lamp-8.25x8.25" x="160.63" y="291.63" fill="rgb(26,1,0)"/>
-<use href="#lamp-8.25x8.25" x="177.13" y="291.63" fill="rgb(26,4,0)"/>
-<use href="#lamp-8.25x8.25" x="193.63" y="291.63" fill="rgb(26,8,0)"/>
-<use href="#lamp-8.25x8.25" x="210.13" y="291.63" fill="rgb(26,13,0)"/>
-<use href="#lamp-8.25x8.25" x="226.63" y="291.63" fill="rgb(22,17,0)"/>
-<use href="#lamp-8.25x8.25" x="243.13" y="291.63" fill="rgb(9,16,0)"/>
-<use href="#lamp-8.25x8.25" x="259.63" y="291.63" fill="rgb(3,16,1)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="44.13" fill="rgb(5,128,11)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="44.13" fill="rgb(49,135,3)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="44.13" fill="rgb(156,141,0)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="44.13" fill="rgb(213,113,0)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="44.13" fill="rgb(213,75,0)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="44.13" fill="rgb(213,49,0)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="44.13" fill="rgb(213,28,0)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="44.13" fill="rgb(213,15,0)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="44.13" fill="rgb(213,9,0)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="44.13" fill="rgb(213,8,0)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="44.13" fill="rgb(213,8,0)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="44.13" fill="rgb(213,11,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="44.13" fill="rgb(213,14,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="44.13" fill="rgb(213,21,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="44.13" fill="rgb(213,29,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="44.13" fill="rgb(213,39,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="60.63" fill="rgb(28,132,6)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="60.63" fill="rgb(98,138,2)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="60.63" fill="rgb(213,139,0)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="60.63" fill="rgb(213,97,0)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="60.63" fill="rgb(213,64,0)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="60.63" fill="rgb(213,41,0)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="60.63" fill="rgb(213,21,0)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="60.63" fill="rgb(213,11,0)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="60.63" fill="rgb(213,6,0)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="60.63" fill="rgb(213,5,0)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="60.63" fill="rgb(213,5,0)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="60.63" fill="rgb(213,6,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="60.63" fill="rgb(213,9,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="60.63" fill="rgb(213,13,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="60.63" fill="rgb(213,18,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="60.63" fill="rgb(213,23,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="77.13" fill="rgb(91,138,2)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="77.13" fill="rgb(196,142,0)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="77.13" fill="rgb(213,110,0)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="77.13" fill="rgb(213,75,0)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="77.13" fill="rgb(213,49,0)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="77.13" fill="rgb(213,28,0)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="77.13" fill="rgb(213,13,0)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="77.13" fill="rgb(213,6,0)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="77.13" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="77.13" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="77.13" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="77.13" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="77.13" fill="rgb(213,5,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="77.13" fill="rgb(213,7,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="77.13" fill="rgb(213,11,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="77.13" fill="rgb(213,13,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="93.63" fill="rgb(213,142,0)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="93.63" fill="rgb(213,110,0)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="93.63" fill="rgb(213,78,0)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="93.63" fill="rgb(213,51,0)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="93.63" fill="rgb(213,31,0)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="93.63" fill="rgb(213,13,0)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="93.63" fill="rgb(213,5,0)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="93.63" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="93.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="93.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="93.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="93.63" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="93.63" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="93.63" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="93.63" fill="rgb(213,5,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="93.63" fill="rgb(213,7,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="110.13" fill="rgb(213,95,0)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="110.13" fill="rgb(213,71,0)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="110.13" fill="rgb(213,49,0)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="110.13" fill="rgb(213,28,0)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="110.13" fill="rgb(213,11,0)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="110.13" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="110.13" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="110.13" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="110.13" fill="rgb(126,0,203)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="110.13" fill="rgb(126,0,203)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="110.13" fill="rgb(132,0,203)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="110.13" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="110.13" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="110.13" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="110.13" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="110.13" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="126.63" fill="rgb(213,57,0)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="126.63" fill="rgb(213,41,0)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="126.63" fill="rgb(213,21,0)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="126.63" fill="rgb(213,8,0)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="126.63" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="126.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="126.63" fill="rgb(111,0,204)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="126.63" fill="rgb(84,1,204)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="126.63" fill="rgb(75,2,206)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="126.63" fill="rgb(84,1,204)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="126.63" fill="rgb(97,1,204)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="126.63" fill="rgb(122,0,203)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="126.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="126.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="126.63" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="126.63" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="143.13" fill="rgb(213,28,0)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="143.13" fill="rgb(213,14,0)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="143.13" fill="rgb(213,5,0)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="143.13" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="143.13" fill="rgb(122,0,203)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="143.13" fill="rgb(84,1,204)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="143.13" fill="rgb(59,3,206)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="143.13" fill="rgb(44,4,208)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="143.13" fill="rgb(41,4,208)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="143.13" fill="rgb(50,3,206)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="143.13" fill="rgb(71,2,206)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="143.13" fill="rgb(97,1,204)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="143.13" fill="rgb(126,0,203)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="143.13" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="143.13" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="143.13" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="159.63" fill="rgb(213,8,0)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="159.63" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="159.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="159.63" fill="rgb(106,0,204)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="159.63" fill="rgb(71,2,206)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="159.63" fill="rgb(44,4,208)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="159.63" fill="rgb(28,7,208)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="159.63" fill="rgb(18,10,210)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="159.63" fill="rgb(18,10,210)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="159.63" fill="rgb(30,7,208)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="159.63" fill="rgb(57,3,206)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="159.63" fill="rgb(88,1,204)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="159.63" fill="rgb(126,0,203)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="159.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="159.63" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="159.63" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="176.13" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="176.13" fill="rgb(132,0,203)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="176.13" fill="rgb(92,1,204)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="176.13" fill="rgb(59,3,206)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="176.13" fill="rgb(35,5,208)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="176.13" fill="rgb(21,8,210)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="176.13" fill="rgb(13,12,210)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="176.13" fill="rgb(7,15,212)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="176.13" fill="rgb(5,17,212)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="176.13" fill="rgb(21,8,210)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="176.13" fill="rgb(50,3,206)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="176.13" fill="rgb(92,1,204)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="176.13" fill="rgb(138,0,203)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="176.13" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="176.13" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="176.13" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="192.63" fill="rgb(138,0,203)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="192.63" fill="rgb(88,1,204)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="192.63" fill="rgb(57,3,206)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="192.63" fill="rgb(33,6,208)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="192.63" fill="rgb(19,9,210)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="192.63" fill="rgb(11,13,210)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="192.63" fill="rgb(7,15,212)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="192.63" fill="rgb(6,16,212)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="192.63" fill="rgb(9,13,212)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="192.63" fill="rgb(25,8,210)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="192.63" fill="rgb(59,3,206)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="192.63" fill="rgb(111,0,204)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="192.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="192.63" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="192.63" fill="rgb(213,8,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="192.63" fill="rgb(213,11,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="209.13" fill="rgb(106,0,204)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="209.13" fill="rgb(68,2,206)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="209.13" fill="rgb(41,4,208)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="209.13" fill="rgb(21,8,210)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="209.13" fill="rgb(13,12,210)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="209.13" fill="rgb(8,14,212)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="209.13" fill="rgb(7,15,212)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="209.13" fill="rgb(9,13,212)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="209.13" fill="rgb(18,10,210)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="209.13" fill="rgb(44,4,208)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="209.13" fill="rgb(88,1,204)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="209.13" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="209.13" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="209.13" fill="rgb(213,11,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="209.13" fill="rgb(213,21,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="209.13" fill="rgb(213,28,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="225.63" fill="rgb(101,1,204)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="225.63" fill="rgb(59,3,206)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="225.63" fill="rgb(35,5,208)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="225.63" fill="rgb(19,9,210)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="225.63" fill="rgb(11,13,210)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="225.63" fill="rgb(8,14,212)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="225.63" fill="rgb(9,13,212)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="225.63" fill="rgb(16,11,210)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="225.63" fill="rgb(33,6,208)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="225.63" fill="rgb(71,2,206)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="225.63" fill="rgb(132,0,203)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="225.63" fill="rgb(213,3,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="225.63" fill="rgb(213,12,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="225.63" fill="rgb(213,29,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="225.63" fill="rgb(213,44,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="225.63" fill="rgb(213,54,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="242.13" fill="rgb(111,0,204)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="242.13" fill="rgb(68,2,206)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="242.13" fill="rgb(35,5,208)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="242.13" fill="rgb(21,8,210)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="242.13" fill="rgb(13,12,210)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="242.13" fill="rgb(13,12,210)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="242.13" fill="rgb(16,11,210)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="242.13" fill="rgb(30,7,208)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="242.13" fill="rgb(57,3,206)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="242.13" fill="rgb(111,0,204)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="242.13" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="242.13" fill="rgb(213,10,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="242.13" fill="rgb(213,29,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="242.13" fill="rgb(213,54,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="242.13" fill="rgb(213,71,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="242.13" fill="rgb(213,85,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="258.63" fill="rgb(138,0,203)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="258.63" fill="rgb(84,1,204)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="258.63" fill="rgb(47,4,208)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="258.63" fill="rgb(28,7,208)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="258.63" fill="rgb(21,8,210)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="258.63" fill="rgb(19,9,210)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="258.63" fill="rgb(25,8,210)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="258.63" fill="rgb(47,4,208)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="258.63" fill="rgb(88,1,204)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="258.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="258.63" fill="rgb(213,6,0)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="258.63" fill="rgb(213,25,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="258.63" fill="rgb(213,54,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="258.63" fill="rgb(213,80,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="258.63" fill="rgb(213,108,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="258.63" fill="rgb(213,128,0)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="275.13" fill="rgb(213,1,0)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="275.13" fill="rgb(111,0,204)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="275.13" fill="rgb(68,2,206)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="275.13" fill="rgb(44,4,208)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="275.13" fill="rgb(33,6,208)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="275.13" fill="rgb(33,6,208)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="275.13" fill="rgb(44,4,208)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="275.13" fill="rgb(71,2,206)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="275.13" fill="rgb(122,0,203)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="275.13" fill="rgb(213,2,0)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="275.13" fill="rgb(213,17,0)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="275.13" fill="rgb(213,44,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="275.13" fill="rgb(213,78,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="275.13" fill="rgb(213,116,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="275.13" fill="rgb(185,142,0)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="275.13" fill="rgb(113,139,1)"/>
+<use href="#lamp-8.25x8.25" x="12.13" y="291.63" fill="rgb(213,4,0)"/>
+<use href="#lamp-8.25x8.25" x="28.63" y="291.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="45.13" y="291.63" fill="rgb(97,1,204)"/>
+<use href="#lamp-8.25x8.25" x="61.63" y="291.63" fill="rgb(68,2,206)"/>
+<use href="#lamp-8.25x8.25" x="78.13" y="291.63" fill="rgb(50,3,206)"/>
+<use href="#lamp-8.25x8.25" x="94.63" y="291.63" fill="rgb(50,3,206)"/>
+<use href="#lamp-8.25x8.25" x="111.13" y="291.63" fill="rgb(64,2,206)"/>
+<use href="#lamp-8.25x8.25" x="127.63" y="291.63" fill="rgb(97,1,204)"/>
+<use href="#lamp-8.25x8.25" x="144.13" y="291.63" fill="rgb(213,0,0)"/>
+<use href="#lamp-8.25x8.25" x="160.63" y="291.63" fill="rgb(213,7,0)"/>
+<use href="#lamp-8.25x8.25" x="177.13" y="291.63" fill="rgb(213,29,0)"/>
+<use href="#lamp-8.25x8.25" x="193.63" y="291.63" fill="rgb(213,63,0)"/>
+<use href="#lamp-8.25x8.25" x="210.13" y="291.63" fill="rgb(213,105,0)"/>
+<use href="#lamp-8.25x8.25" x="226.63" y="291.63" fill="rgb(185,142,0)"/>
+<use href="#lamp-8.25x8.25" x="243.13" y="291.63" fill="rgb(78,136,2)"/>
+<use href="#lamp-8.25x8.25" x="259.63" y="291.63" fill="rgb(28,132,6)"/>
 <rect x="254" y="42" width="16" height="14" rx="3" fill="rgba(0,0,0,0.45)"/>
 <text x="262" y="52" text-anchor="middle" font-size="9" fill="#a0a0a0">▾</text>
 <circle cx="0" cy="320" r="9" fill="#5ad1ff" opacity="0.22"/>

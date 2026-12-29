@@ -1,0 +1,62 @@
+{
+  "revision": 1,
+  "partTypes": [
+    "AnalogSensorInput"
+  ],
+  "categories": [
+    "analog-sensors"
+  ],
+  "verification": "reviewed",
+  "sources": [
+    {
+      "facts": [
+        "logicVoltage",
+        "pinLabelsLeftToRight",
+        "notes",
+        "analogSensor"
+      ],
+      "ref": "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193 (3.3-5.5 VDC supply with an on-board regulator, 0-3.0 VDC output, 5 mA, PH2.0-3P socket, 3.86 x 0.905 in)"
+    },
+    {
+      "facts": [
+        "notes",
+        "analogSensor"
+      ],
+      "ref": "https://wiki.dfrobot.com/sen0193/docs/18037 (Example readings 520 in air and 260 in water on a 5 V, 10-bit DFRduino UNO, which is 2.54 V and 1.27 V; the output falls as moisture rises; insert no deeper than the marked line and keep the parts above it dry; cable red VCC, black GND, yellow signal; the reading depends on depth and how tightly the soil is packed)"
+    },
+    {
+      "facts": [
+        "dimensionsMm",
+        "render",
+        "notes"
+      ],
+      "ref": "https://www.dfrobot.com/product-1385.html (98 x 23 mm, output 1.2-2.5 V; product photographs for the outline, the socket, the parts on the dry end, the limit line and the printed name)"
+    }
+  ],
+  "copy": {
+    "summary": "Soil moisture as a percentage, by capacitance",
+    "optionLabel": "Capacitive soil moisture (DFRobot SEN0193)",
+    "optionOrder": 1,
+    "wiringNote": "Red to 3.3 V, black to ground, yellow to an analog pin. Go by the cable colours. Push the probe in no deeper than the white line and keep the parts above it dry. The percentage uses DFRobot's example readings: check yours in dry air and in water."
+  },
+  "pads": [
+    {
+      "label": "AOUT",
+      "xPx": 167.0,
+      "yPx": 1592.7
+    },
+    {
+      "label": "VCC",
+      "xPx": 200.0,
+      "yPx": 1592.7
+    },
+    {
+      "label": "GND",
+      "xPx": 233.0,
+      "yPx": 1592.7
+    }
+  ],
+  "padHoleRadiusPx": 8.3,
+  "supplyRail": "v3v3",
+  "powerPadLabel": "VCC"
+}

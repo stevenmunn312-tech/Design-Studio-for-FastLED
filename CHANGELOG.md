@@ -11,6 +11,10 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- Two sensor parts come with the app, so Digital Sensor and Analog Sensor work
+  with no download: the **Omron SS-01GL lever microswitch** and the **DFRobot
+  capacitive soil moisture sensor** (SEN0193). The two nodes' Help examples use
+  them, so the example's toggle and slider work. They read "unavailable" before.
 - **Pattern Set Switch** gives a Pattern Slideshow two Pattern Collections and
   swaps between them from a button or switch.
 - **Home Assistant** (experimental) makes an ESP32 a light in Home Assistant over

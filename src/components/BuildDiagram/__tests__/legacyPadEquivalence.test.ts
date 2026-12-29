@@ -45,7 +45,7 @@ const REMODELLED_FRAME = new Set(['adafruit-bme280-environment-sensor', 'max9835
  * hold them to, so each is held to its own render by its own tests instead
  * (the eFuse 5 Click: `state/peripherals/__tests__/protectedSwitch.test.ts`).
  */
-const ADDED_AFTER_CAPTURE = new Set(['mikroe-efuse-5-click'])
+const ADDED_AFTER_CAPTURE = new Set(['mikroe-efuse-5-click', 'omron-ss-01gl-microswitch', 'dfrobot-sen0193-soil-moisture'])
 
 interface LegacyRecord {
   partId: string

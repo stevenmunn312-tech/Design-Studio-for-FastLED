@@ -589,10 +589,10 @@ export function peripheralGroundPadIndex(item: HardwareManifestItem) {
   // by `lampTerminals`, and the contact's common still needs its ground.
   const lampNegative = lampTerminals(item)?.negative ?? -1
   const printedGround = pads.findIndex((label, index) => index !== lampNegative && isGroundPad(label))
-  // A bare push button prints no GND: its common terminal is the one that goes to
-  // ground. Only a button's, because a relay's COM is a load terminal.
+  // A bare push button or switch contact prints no GND: its common terminal is the
+  // one that goes to ground. Only theirs, because a relay's COM is a load terminal.
   // A bare pot prints no GND either: its lug 1, the anticlockwise end, goes to ground.
-  const firstGround = printedGround < 0 && item.kind === 'button-input'
+  const firstGround = printedGround < 0 && (item.kind === 'button-input' || item.kind === 'digital-sensor-input')
     ? pads.findIndex((label) => BUTTON_COMMON_PAD_LABELS.includes(padName(label)))
     : printedGround < 0 && item.kind === 'pot-input'
       ? pads.findIndex((label) => padName(label) === POT_ANTICLOCKWISE_LUG)
@@ -815,7 +815,8 @@ const SIGNAL_PAD_NAMES: Partial<Record<HardwareManifestItem['kind'], string[][]>
   // The generic sensors are catalogue parts: the silkscreen word is whatever the part
   // prints, so match the usual ones. A part that prints another is matched by its
   // catalogue pin labels before this list is read.
-  'digital-sensor-input': [['OUT', 'SIG', 'S', 'DO', 'D0', 'DATA', 'SIGNAL']],
+  // A bare contact (a microswitch) prints NO for its switched terminal, as a button does.
+  'digital-sensor-input': [['OUT', 'SIG', 'S', 'DO', 'D0', 'DATA', 'SIGNAL', 'NO']],
   'analog-sensor-input': [['AO', 'AOUT', 'A0', 'SIG', 'S', 'OUT', 'SIGNAL']],
   // A KY-022 prints S, a bare Vishay receiver's datasheet names it OUT.
   'ir-input': [['S', 'OUT', 'SIG', 'DAT']],

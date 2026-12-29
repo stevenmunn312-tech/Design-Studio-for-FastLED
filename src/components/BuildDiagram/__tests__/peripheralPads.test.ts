@@ -193,6 +193,24 @@ describe('module pads come from the part, not the category', () => {
     expect(pads(item('encoder-input', 'encoder-module'))).toEqual(['VCC', 'A', 'B', 'SW', 'GND'])
     expect(pads(item('button-input', 'button-module'))).toEqual(['VCC', 'SIG', 'GND'])
   })
+
+  // A bare switch contact prints COM, NO and NC, with no GND and no supply.
+  it('wires a lever microswitch from NO to the pin and COM to ground, leaving NC free', () => {
+    const limit = { ...item('digital-sensor-input', 'omron-ss-01gl-microswitch'), pins: [pin('pin')] }
+    expect(pads(limit)).toEqual(['COM', 'NO', 'NC'])
+    expect(peripheralSignalPadIndex(limit, 0)).toBe(1)
+    expect(peripheralGroundPadIndex(limit)).toBe(0)
+    expect(peripheralPowerPadIndex(limit)).toBeNull()
+  })
+
+  it('powers the soil moisture probe from 3.3 V and reads its AOUT pad', () => {
+    const probe = { ...item('analog-sensor-input', 'dfrobot-sen0193-soil-moisture', { supplyVoltage: 3.3 }), pins: [pin('pin')] }
+    expect(pads(probe)).toEqual(['AOUT', 'VCC', 'GND'])
+    expect(peripheralSignalPadIndex(probe, 0)).toBe(0)
+    expect(peripheralPowerPadIndex(probe)).toBe(1)
+    expect(peripheralGroundPadIndex(probe)).toBe(2)
+    expect(peripheralPowerNet(probe)).toBe('v3v3')
+  })
 })
 
 describe('the MIDI FeatherWing', () => {

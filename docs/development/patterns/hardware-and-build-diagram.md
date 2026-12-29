@@ -925,7 +925,9 @@ it and `partOrigin(id)` says where a part came from.
   row's pull-up) and `potPositionCpp` (a log taper is undone, so the value stays the knob's
   position and matches the preview slider). A Button's rows are all the node's one part. A
   bare contact's manifest sets `supplyRail: none`; its ground wire lands on COM, which only a
-  `button-input` item reads as ground, because a relay's COM is a load terminal.
+  `button-input` or `digital-sensor-input` item reads as ground, because a relay's COM is a
+  load terminal. A bare switch on a Digital Sensor (the bundled SS-01GL microswitch) is wired
+  the same way: NO is its signal pad.
 - A lit button carries a `lamp` block beside its `button` block, only on a bare contact with
   `supplyRail: none`, so the part still has one supply wire: the lamp's. The lamp is always on
   and no pin drives it. `lampFeed` (`src/build/parts/manifest/lampBlock.ts`) is the one rule

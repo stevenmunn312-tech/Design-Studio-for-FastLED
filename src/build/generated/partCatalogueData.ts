@@ -1889,6 +1889,118 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
       "bootMs": 1000
     }
   },
+  "dfrobot-sen0193-soil-moisture": {
+    "manifestVersion": 1,
+    "partId": "dfrobot-sen0193-soil-moisture",
+    "label": "DFRobot capacitive soil moisture sensor (SEN0193)",
+    "category": "input-control",
+    "dimensionsMm": {
+      "width": 23.0,
+      "height": 98.0
+    },
+    "manufacturer": "DFRobot (SEN0193)",
+    "logicVoltage": "3.3-5.5 V supply; analog output below 3 V",
+    "pinLabelsLeftToRight": [
+      "AOUT",
+      "VCC",
+      "GND"
+    ],
+    "notes": [
+      "Senses soil moisture by capacitance, so no bare metal touches the soil and the probe does not corrode.",
+      "The output voltage falls as the soil gets wetter: about 2.5 V in dry air and 1.3 V in water.",
+      "The percentage is drawn between those two points, which are DFRobot's own example readings. Sensors and soils differ: note your own reading in dry air and in a glass of water, and set Map Range to them.",
+      "Push it into the soil no deeper than the white line. The parts above the line are not waterproof.",
+      "Runs from 3.3 to 5.5 V through its own regulator and draws about 5 mA.",
+      "Cable colours: red VCC, black GND, yellow signal."
+    ],
+    "analogSensor": {
+      "unit": "%",
+      "supplyVolts": 3.3,
+      "adcRange": {
+        "minVolts": 0,
+        "maxVolts": 3.0
+      },
+      "curve": [
+        {
+          "volts": 1.27,
+          "value": 100
+        },
+        {
+          "volts": 2.54,
+          "value": 0
+        }
+      ],
+      "outputMin": 0,
+      "outputMax": 100,
+      "decimals": 0
+    },
+    "render": {
+      "file": "parts/dfrobot-sen0193-soil-moisture.webp",
+      "widthPx": 400,
+      "heightPx": 1639,
+      "pxPerMm": 16.522
+    },
+    "revision": 1,
+    "partTypes": [
+      "AnalogSensorInput"
+    ],
+    "categories": [
+      "analog-sensors"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "logicVoltage",
+          "pinLabelsLeftToRight",
+          "notes",
+          "analogSensor"
+        ],
+        "ref": "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193 (3.3-5.5 VDC supply with an on-board regulator, 0-3.0 VDC output, 5 mA, PH2.0-3P socket, 3.86 x 0.905 in)"
+      },
+      {
+        "facts": [
+          "notes",
+          "analogSensor"
+        ],
+        "ref": "https://wiki.dfrobot.com/sen0193/docs/18037 (Example readings 520 in air and 260 in water on a 5 V, 10-bit DFRduino UNO, which is 2.54 V and 1.27 V; the output falls as moisture rises; insert no deeper than the marked line and keep the parts above it dry; cable red VCC, black GND, yellow signal; the reading depends on depth and how tightly the soil is packed)"
+      },
+      {
+        "facts": [
+          "dimensionsMm",
+          "render",
+          "notes"
+        ],
+        "ref": "https://www.dfrobot.com/product-1385.html (98 x 23 mm, output 1.2-2.5 V; product photographs for the outline, the socket, the parts on the dry end, the limit line and the printed name)"
+      }
+    ],
+    "copy": {
+      "summary": "Soil moisture as a percentage, by capacitance",
+      "optionLabel": "Capacitive soil moisture (DFRobot SEN0193)",
+      "optionOrder": 1,
+      "wiringNote": "Red to 3.3 V, black to ground, yellow to an analog pin. Go by the cable colours. Push the probe in no deeper than the white line and keep the parts above it dry. The percentage uses DFRobot's example readings: check yours in dry air and in water."
+    },
+    "pads": [
+      {
+        "label": "AOUT",
+        "xPx": 167.0,
+        "yPx": 1592.7
+      },
+      {
+        "label": "VCC",
+        "xPx": 200.0,
+        "yPx": 1592.7
+      },
+      {
+        "label": "GND",
+        "xPx": 233.0,
+        "yPx": 1592.7
+      }
+    ],
+    "padHoleRadiusPx": 8.3,
+    "supplyRail": "v3v3",
+    "powerPadLabel": "VCC"
+  },
   "dgxby-20a-5v-buck-converter": {
     "manifestVersion": 1,
     "partId": "dgxby-20a-5v-buck-converter",
@@ -7361,6 +7473,89 @@ export const PART_CATALOGUE_DATA: Record<string, PartManifest> = {
     ],
     "padHoleRadiusPx": 6,
     "supplyRail": "v5"
+  },
+  "omron-ss-01gl-microswitch": {
+    "manifestVersion": 1,
+    "partId": "omron-ss-01gl-microswitch",
+    "label": "Omron SS-01GL lever microswitch",
+    "category": "input-control",
+    "dimensionsMm": {
+      "width": 21.4,
+      "height": 17.4
+    },
+    "manufacturer": "Omron (SS series)",
+    "logicVoltage": "passive contact, no supply of its own",
+    "pinLabelsLeftToRight": [
+      "COM",
+      "NO",
+      "NC"
+    ],
+    "notes": [
+      "A subminiature snap-action switch with a stainless hinge lever: a door, lid or carriage presses the lever and the contact changes over.",
+      "Terminals, left to right with the lever up: COM, NO, NC. Wire COM to ground and NO to the pin; NC stays free.",
+      "The pin uses its internal pull-up and reads low while the lever is pressed.",
+      "SS-01 is the low-current model, with gold-alloy contacts made for logic signals (0.1 A at most). The 5 A SS-5 has silver contacts that need about 160 mA to stay clean, far more than a logic pin passes.",
+      "The lever takes about 0.49 N to press and the case is 19.8 x 10.2 x 6.4 mm, with two 2.35 mm mounting holes 9.5 mm apart."
+    ],
+    "digitalSensor": {
+      "activeLevel": "low",
+      "pullUp": "internal",
+      "debounceMs": 10,
+      "activeLabel": "Pressed",
+      "idleLabel": "Released"
+    },
+    "render": {
+      "file": "parts/omron-ss-01gl-microswitch.webp",
+      "widthPx": 400,
+      "heightPx": 329,
+      "pxPerMm": 17.757
+    },
+    "revision": 1,
+    "partTypes": [
+      "DigitalSensorInput"
+    ],
+    "categories": [
+      "switches-contacts"
+    ],
+    "verification": "reviewed",
+    "sources": [
+      {
+        "facts": [
+          "dimensionsMm",
+          "pinLabelsLeftToRight",
+          "logicVoltage",
+          "render",
+          "notes",
+          "digitalSensor"
+        ],
+        "ref": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-ss.pdf (19.8 x 10.2 x 6.4 mm case, 2.35 mm mounting holes 9.5 mm apart and 2.9 mm above the base, solder terminals 3.2 x 0.5 mm with 1.6 mm holes at 1.6, 10.4 and 17.7 mm (COM, NO, NC), hinge lever 0.3 mm stainless and 3.6 mm wide with a free position of 13.6 mm at most; pin plunger 7.5 mm from the left hole, operating position 8.4 mm and pretravel 0.5 mm; SS-01 rated 0.1 A at 125 VAC and 30 VDC with gold-alloy crossbar contacts and a 5 VDC 1 mA minimum load, SS-5 silver contacts and 5 VDC 160 mA; SS-01GL operating force 0.49 N; photographs of the marked face)"
+      }
+    ],
+    "copy": {
+      "summary": "Lever limit switch: on while the lever is pressed",
+      "optionLabel": "Lever microswitch (Omron SS-01GL)",
+      "optionOrder": 1,
+      "wiringNote": "COM to ground and NO to the pin; NC stays free. The pin's internal pull-up is used. Mount it so the door, lid or carriage presses the lever. Use the 0.1 A SS-01: the 5 A SS-5 needs more current than a logic pin passes."
+    },
+    "pads": [
+      {
+        "label": "COM",
+        "xPx": 45.5,
+        "yPx": 285.2
+      },
+      {
+        "label": "NO",
+        "xPx": 201.8,
+        "yPx": 285.2
+      },
+      {
+        "label": "NC",
+        "xPx": 331.4,
+        "yPx": 285.2
+      }
+    ],
+    "padHoleRadiusPx": 8.9,
+    "supplyRail": "none"
   },
   "pam8403-3w-stereo-amplifier": {
     "manifestVersion": 1,
