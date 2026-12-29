@@ -395,8 +395,10 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       }),
       // The ring count follows the bass slowly, so Kick Shock is the one beat
       // response; its short-lived heat colours stand out from the red rings.
+      // A small panel gets fewer rings, so each stays wide enough to see.
       studioNode('bassSlow', 'Smooth', -880, 300, { response: 0.6 }),
-      studioNode('rings', 'MapRange', -880, 80, { inMin: 0.05, inMax: 0.95, outMin: 5, outMax: 16 }),
+      studioNode('rings', 'MapRange', -880, 80, { inMin: 0.05, inMax: 0.95,
+        outMin: 'min(5, 0.16*sqrt(w*w+h*h))', outMax: 'min(16, 0.35*sqrt(w*w+h*h))' }),
       studioNode('burst', 'RadialBurst', -520, -40, { speed: 0.7, rings: 8, palette: 'volcano' }),
       studioNode('shock', 'KickShock', -520, 220, {
         reactivity: 0.92, speed: 0.45, tiles: 1, palette: 'heat',
@@ -489,30 +491,51 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
   audioPattern(
     'Plasma Beat Lattice',
     [
-      audioIn(), fft(), beat(),
-      studioNode('pal', 'Poline', -880, -180, {
-        anchorA: '#0b0620', anchorB: '#6a3dff', anchorC: '#ff8ad8', points: 6,
+      audioIn(), perc(), feat(),
+      studioNode('pal', 'CustomPalette', -880, -180, {
+        colors: ['#7a4dff', '#ff30c0', '#ff80d0', '#6040ff', '#20a0ff', '#7a4dff'],
+        positions: [0, 0.2, 0.4, 0.6, 0.8, 1],
       }),
-      studioNode('dice', 'Random', -880, 80, { min: 0, max: 360, seed: 13 }),
-      studioNode('hold', 'SampleHold', -880, 240),
-      studioNode('plasma', 'Plasma', -520, -40, { speed: 0.22, palette: 'ultraviolet' }),
-      studioNode('kale', 'Mirror', -220, -40, { mirrorMode: 'radial', segments: 5 }),
-      studioNode('tint', 'HueShift', -220, 200),
-      studioNode('boost', 'Saturation', 360, 40, { amount: 1.75, keepBrightness: true }),
-      groupOutput('out', 640, 40),
+      studioNode('slow', 'Smooth', -880, 80, { response: 1.2 }),
+      studioNode('flowClamp', 'Clamp', -700, 80, { min: 0.02, max: 0.6 }),
+      studioNode('flow', 'MapRange', -520, 80, { inMin: 0.02, inMax: 0.6, outMin: 0.08, outMax: 0.8 }),
+      studioNode('plasma', 'Plasma', -220, -180, { scale: 0.6 }),
+      // Two sets of diagonal bars; whichever is brighter wins, so they cross as a lattice.
+      studioNode('rise', 'GradientField', -880, 320, { angle: 45, repeat: 3 }),
+      studioNode('lean', 'GradientField', -880, 560, { angle: 135, repeat: 3 }),
+      studioNode('riseBars', 'FieldMath', -640, 320, { fieldOp: 'difference', value: 0.5 }),
+      studioNode('leanBars', 'FieldMath', -640, 560, { fieldOp: 'difference', value: 0.5 }),
+      studioNode('lattice', 'FieldMath', -400, 440, { fieldOp: 'max' }),
+      // Deep blue between the bars, which let the plasma through.
+      studioNode('glow', 'CustomPalette', -400, 680, {
+        colors: ['#1c1090', '#3828b8', '#ffffff', '#ffffff'], positions: [0, 0.3, 0.72, 1],
+      }),
+      // A kick widens the bars.
+      studioNode('kick', 'Smooth', -880, 800, { response: 0.08, fall: 0.4 }),
+      studioNode('swell', 'MapRange', -640, 800, { inMin: 0, inMax: 1, outMin: 0.16, outMax: -0.1 }),
+      studioNode('bars', 'FieldToFrame', -160, 440, { high: 0.5 }),
+      studioNode('mix', 'Blend', 120, 40, { blendMode: 'multiply', amount: 1 }),
+      groupOutput('out', 400, 40),
     ],
     [
-      edge('in-fft', 'audio', 'out', 'fft', 'audio'),
-      edge('in-beat', 'audio', 'out', 'beat', 'audio'),
+      ...listen.filter((item) => item.id !== 'in-beat' && item.id !== 'in-fft'),
       edge('e-pal', 'pal', 'palette', 'plasma', 'paletteIn'),
-      edge('e-sp', 'fft', 'mids', 'plasma', 'speed'),
-      edge('e-k', 'plasma', 'frame', 'kale', 'frame'),
-      edge('e-d', 'dice', 'value', 'hold', 'value'),
-      edge('e-tr', 'beat', 'beat', 'hold', 'trigger'),
-      edge('e-h', 'kale', 'frame', 'tint', 'frame'),
-      edge('e-sh', 'hold', 'result', 'tint', 'hueShift'),
-      edge('e-c', 'tint', 'frame', 'boost', 'frame'),
-      edge('e-o', 'boost', 'frame', 'out', 'frame'),
+      edge('e-sl', 'feat', 'loudness', 'slow', 'value'),
+      edge('e-fc', 'slow', 'result', 'flowClamp', 'value'),
+      edge('e-fl', 'flowClamp', 'result', 'flow', 'value'),
+      edge('e-sp', 'flow', 'result', 'plasma', 'speed'),
+      edge('e-rb', 'rise', 'field', 'riseBars', 'a'),
+      edge('e-lb', 'lean', 'field', 'leanBars', 'a'),
+      edge('e-la', 'riseBars', 'field', 'lattice', 'a'),
+      edge('e-lz', 'leanBars', 'field', 'lattice', 'b'),
+      edge('e-ki', 'perc', 'kick', 'kick', 'value'),
+      edge('e-sw', 'kick', 'result', 'swell', 'value'),
+      edge('e-bf', 'lattice', 'field', 'bars', 'field'),
+      edge('e-bp', 'glow', 'palette', 'bars', 'paletteIn'),
+      edge('e-bl', 'swell', 'result', 'bars', 'low'),
+      edge('e-ma', 'plasma', 'frame', 'mix', 'a'),
+      edge('e-mb', 'bars', 'frame', 'mix', 'b'),
+      edge('e-o', 'mix', 'frame', 'out', 'frame'),
     ],
   ),
 ]

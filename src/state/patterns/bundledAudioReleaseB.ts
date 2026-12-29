@@ -22,25 +22,37 @@ function shade(b: AudioReleaseBuilder, source: string): string {
   return 'shade'
 }
 
+/** Wine velvet hanging in upright folds, with a warm sheen along each crest. */
 function resonantVelvet(): AudioReleaseSeed {
-  const b = new AudioReleaseBuilder('Resonant Velvet', ['matrix'], ['#060b18', '#2251bd', '#f3cba4'])
-  // A held musical note changes the standing-wave mode without noisy pitch jitter.
-  pitchHold(b, 'noteHold', 'note', 'confidence', 'pitch', 'noteOn', 60)
-  const mode = b.map('mode', 'noteHold', 'result', 2, 5, 42, 84)
-  const tension = b.map('tension', 'buildup', 'result', 6, 9)
-  b.node('plate', 'FieldFormula', {
-    formula: 'max(0,1-abs(cos(round(a)*PI*cx)*cos(round(b)*PI*cy)-cos(round(b)*PI*cx)*cos(round(a)*PI*cy))*2.2)',
+  const b = new AudioReleaseBuilder('Resonant Velvet', ['matrix'], ['#1c0010', '#b01040', '#ffc8a0'])
+  // Its own slow follower: the shared drive is already full on calm music at close range.
+  b.node('slow', 'Smooth', { response: 1.2 })
+  b.wire('features', 'loudness', 'slow', 'value')
+  b.map('sway', 'slow', 'result', 0.008, 0.16, 0.02, 0.6)
+  b.node('folds', 'GradientField', { angle: 0, repeat: 2 })
+  b.wire('sway', 'result', 'folds', 'speed')
+  b.node('pleats', 'FieldMath', { fieldOp: 'difference', value: 0.5 })
+  b.wire('folds', 'field', 'pleats', 'a')
+  // Bass swings the cloth: the one response to a hit. A drop throws it further.
+  b.node('hang', 'FieldNoise', { speed: 0.12, scale: 0.2, octaves: 1, seed: 47 })
+  b.node('swing', 'FieldLevels', { low: 0.25, high: 0.75 })
+  b.wire('hang', 'field', 'swing', 'field')
+  b.node('bass', 'Smooth', { response: 0.08, fall: 0.4 })
+  b.wire('fft', 'bass', 'bass', 'value')
+  b.map('swell', 'bass', 'result', 1.5, 5, 0.2, 0.9)
+  b.map('fling', 'dropEnvelope', 'result', 0, 3)
+  b.node('throw', 'Math', { mathOp: 'add' })
+  b.wire('swell', 'result', 'throw', 'a').wire('fling', 'result', 'throw', 'b')
+  b.node('drape', 'FieldTransform', { edgeMode: 'mirror' })
+  b.wire('pleats', 'field', 'drape', 'field').wire('swing', 'field', 'drape', 'dx').wire('throw', 'result', 'drape', 'strength')
+  b.node('velvet', 'CustomPalette', {
+    colors: ['#1c0010', '#5a0428', '#b01040', '#f05070', '#ffc8a0'], positions: [0, 0.35, 0.65, 0.88, 1],
   })
-  b.wire(mode, 'result', 'plate', 'a').wire(tension, 'result', 'plate', 'b')
-  const spin = b.map('spin', 'energy', 'result', 2, 18)
-  const impact = b.map('impact', 'dropEnvelope', 'result', 0, 45)
-  b.node('turn', 'FieldTransform', { spin: 2, edgeMode: 'wrap' })
-  b.wire('plate', 'field', 'turn', 'field').wire(spin, 'result', 'turn', 'spin').wire(impact, 'result', 'turn', 'angle')
-  b.node('contours', 'FieldLevels', { low: 0.12, high: 0.88, steps: 4 })
-  b.wire('turn', 'field', 'contours', 'field')
-  const contour = b.map('contour', 'band', 'level', 0.86, 0.58)
-  b.wire(contour, 'result', 'contours', 'high')
-  return b.finish(shade(b, 'contours'))
+  // A build brings out the sheen on the crests.
+  b.map('sheen', 'buildup', 'result', 0.5, 0.38)
+  b.node('cloth', 'FieldToFrame')
+  b.wire('drape', 'field', 'cloth', 'field').wire('velvet', 'palette', 'cloth', 'paletteIn').wire('sheen', 'result', 'cloth', 'high')
+  return b.finish('cloth')
 }
 
 function silkAttractor(): AudioReleaseSeed {
@@ -208,7 +220,7 @@ export const RELEASE_AUDIO_B_SEEDS: AudioReleaseSeed[] = [
 ]
 
 export const RELEASE_AUDIO_B_DESCRIPTIONS: Record<string, string> = {
-  'Resonant Velvet': 'Pitch selects a stable Chladni mode. Energy rotates the standing waves; a buildup adds modal complexity, and a drop turns the plate through 45 degrees. A presence band controls the contour contrast.',
+  'Resonant Velvet': 'Wine velvet hangs in upright folds with a warm sheen on each crest. Loudness draws the cloth along, bass swings it, builds bring out the sheen, and a drop throws the folds wide.',
   'Silk Attractor': 'Turquoise and gold silk hangs in folds round a wandering point. Loudness draws the cloth along, each beat deepens its folds, and buildups raise its sheen. Drops open the cloth; stereo balance tilts it.',
   'Moonflower Release': 'A lavender superformula flower breathes with bass over a bar-synchronised radial texture. Buildups open its petals, then drops expand the entire bloom.',
   'Interference Loom': 'A held, confident pitch selects low integer Lissajous ratios. Energy animates the weave, buildups thicken its strands, and drops turn the loom. Relative treble controls the trailing silk.',

@@ -555,17 +555,34 @@ function twinHalo() {
   return lit(g, over(g, 'scene', 'night', 'glow'))
 }
 
-/** A fire that burns low on quiet music and roars on loud, in furnace colours. */
+/** Embers blown across a smoky red sky, few and slow on quiet music, thick and fast on loud. */
 function emberStorm() {
   const g = new AudioPackBuilder('Ember Storm')
-  g.stops('furnace', ['#000000', '#3a0018', '#c81400', '#ff7a00', '#ffe14a', '#fff8e0'], [0, 0.18, 0.42, 0.65, 0.85, 1])
-  g.byMood('heat', 0.7, 1)
-  g.punch('sparks', 'bass', 70, 210, 0.08, 0.3)
-  g.byMood('cool', 45, 18)
-  g.node('fire', 'Fire', { fireStyle: 'classic', mirror: false, turbulence: 1.2 })
-  g.wire('furnace', 'palette', 'fire', 'paletteIn').wire('heat', 'result', 'fire', 'intensity').wire('sparks', 'result', 'fire', 'sparking').wire('cool', 'result', 'fire', 'cooling')
-  bloom(g, 'glow', 'fire', 0.25, 0.3)
-  return lit(g, 'glow')
+  g.stops('ember', ['#600800', '#ff4000', '#ff8800', '#ffc050'])
+  g.byMood('rate', 0.4, 1)
+  g.byMood('many', 0.6, 1)
+  g.node('embers', 'DigitalRain', { direction: 'right', tailLength: 9, flicker: 0.1, seed: 3 })
+  g.wire('ember', 'palette', 'embers', 'paletteIn').wire('rate', 'result', 'embers', 'speed').wire('many', 'result', 'embers', 'density')
+  // Tilted so they climb as they fly, and enlarged so the turn leaves no empty corner.
+  g.node('wind', 'FrameTransform', { mode: 'smooth', rotation: -20, scale: 1.4 })
+  g.wire('embers', 'frame', 'wind', 'frame')
+  g.node('sparks', 'BrightnessMod', { brightness: 1.7 })
+  g.wire('wind', 'frame', 'sparks', 'frame')
+  // Fronts of firelit smoke cross the same way, torn by noise.
+  g.byMood('gust', 0.06, 0.3)
+  g.node('fronts', 'GradientField', { angle: 160, repeat: 1 })
+  g.wire('gust', 'result', 'fronts', 'speed')
+  g.node('billow', 'FieldMath', { fieldOp: 'difference', value: 0.5 })
+  g.wire('fronts', 'field', 'billow', 'a')
+  g.node('smoke', 'FieldNoise', { speed: 0.3, scale: 0.5, octaves: 1, seed: 9 })
+  g.node('torn', 'FieldLevels', { low: 0.25, high: 0.65 })
+  g.wire('smoke', 'field', 'torn', 'field')
+  g.node('cloud', 'FieldMath', { fieldOp: 'multiply' })
+  g.wire('torn', 'field', 'cloud', 'a').wire('billow', 'field', 'cloud', 'b')
+  g.stops('ash', ['#40000c', '#780810', '#c01c00', '#ff5000'], [0, 0.3, 0.65, 1])
+  g.node('sky', 'FieldToFrame', { high: 0.42 })
+  g.wire('cloud', 'field', 'sky', 'field').wire('ash', 'palette', 'sky', 'paletteIn')
+  return lit(g, over(g, 'storm', 'sky', 'sparks'))
 }
 
 /** A sine-grid plasma folded into six-fold jewels that turn and pump. */

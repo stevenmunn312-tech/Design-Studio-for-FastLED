@@ -4,7 +4,7 @@ import { AudioReleaseBuilder, type AudioReleaseSeed } from './audioReleaseBuilde
 export const RELEASE_AUDIO_A_DESCRIPTIONS: Record<string, string> = {
   'Noctilucent Origami': 'A zigzag-pleated sheet of paper, night blue on one side and coral on the other. Bass works the folds open and shut, loudness slides the sheet along, a build deepens its shadows, and a drop spreads the coral side.',
   'Copper Circuit Tide': 'Copper and jade hexagonal circuits drift across the panel. Treble adds fine detail, builds bend the circuits, and drops reconnect the maze with a fading echo.',
-  'Chromafluid Cathedral': 'Violet smoke rises through hexagonal stained glass. Stereo balance steers the dye, relative bass feeds it, builds tighten its symmetry, and drops release a spreading puff.',
+  'Chromafluid Cathedral': 'Pointed arches of liquid colour, one inside the other. The colours travel through the arches, faster when the music is loud, and bass bends them. Builds crowd more arches in; drops throw them wide.',
   'Mycelium Crescendo': 'Moss and amber Turing labyrinths grow slowly in quiet passages. Builds accelerate their fine structure; drops seed a new organism and briefly reveal its bright veins.',
   'Harmonic Lantern Loom': 'Amber paper lanterns hang on every other crossing of an indigo and violet weave and ride its threads sideways, faster when the music is loud. The voice widens the lanterns, pitch tints them from amber to rose, builds swell them, and drops open them wide.',
   'Abyssal Julia Bloom': 'An indigo and seafoam Julia reef slowly turns with the music. Vocals reshape its islands, builds dive inward, and drops pull the camera back into a broad coral bloom.',
@@ -61,35 +61,47 @@ function copperCircuitTide(): AudioReleaseSeed {
   return b.finish('echo')
 }
 
+/** Nested pointed arches of liquid colour: the light travels through them, and a slow cloud bends them. */
 function chromafluidCathedral(): AudioReleaseSeed {
   const b = new AudioReleaseBuilder('Chromafluid Cathedral', ['matrix'], ['#080414', '#803cca', '#ffc9a5'])
-  b.node('fluid', 'FluidSim', { injectY: 0.76, dissipation: 0.035, diffusion: 0.0001, buoyancy: 0.45 })
-  b.map('bassDye', 'vibe', 'bassAtt', 0.16, 0.82, 0, 2.5)
-  b.map('stereoSource', 'stereo', 'balance', 0.22, 0.78)
-  b.map('fluidMotion', 'energy', 'result', 3, 10)
-  b.node('forceX', 'FieldNoise', { speed: 0.1, scale: 0.24, octaves: 2, seed: 311 })
-  b.node('forceY', 'FieldNoise', { speed: 0.08, scale: 0.27, octaves: 2, seed: 617 })
-  b.node('cathedral', 'FieldSymmetry', { group: 'p6m', cells: 1.1, spin: 2 })
-  b.map('vaults', 'buildup', 'result', 1.1, 2.3)
-  b.map('dropInjection', 'dropEnvelope', 'result', 0, 0.65)
-  b.node('dyeSum', 'Math', { mathOp: 'add' })
-  b.node('dyeLimit', 'Clamp', { min: 0, max: 1 })
+  // The farther of two pier feet at every point: circles from each side that meet in a pointed arch.
+  b.node('leftFoot', 'Constant', { value: '0.5 - 0.3*min(1, h/w)' })
+  b.node('rightFoot', 'Constant', { value: '0.5 + 0.3*min(1, h/w)' })
+  b.node('leftPier', 'ShapeField', { fieldMode: 'falloff', cy: 1, size: 0.01, range: 2 })
+  b.node('rightPier', 'ShapeField', { fieldMode: 'falloff', cy: 1, size: 0.01, range: 2 })
+  b.wire('leftFoot', 'value', 'leftPier', 'cx').wire('rightFoot', 'value', 'rightPier', 'cx')
+  b.node('vault', 'FieldMath', { fieldOp: 'max' })
+  b.wire('leftPier', 'field', 'vault', 'a').wire('rightPier', 'field', 'vault', 'b')
+  // Bass bends the arches: the one response to a hit.
+  b.node('bass', 'Smooth', { response: 0.08, fall: 0.4 })
+  b.wire('fft', 'bass', 'bass', 'value')
+  b.map('swirl', 'bass', 'result', 1.5, 5.5, 0.2, 0.9)
+  b.node('current', 'FieldNoise', { speed: 0.12, scale: 0.24, octaves: 2, seed: 311 })
+  b.node('fluid', 'FieldTransform', { edgeMode: 'mirror' })
+  b.wire('vault', 'field', 'fluid', 'field').wire('swirl', 'result', 'fluid', 'strength')
+  b.wire('current', 'field', 'fluid', 'dx').wire('current', 'field', 'fluid', 'dy')
+  // Loudness sets how fast the colours travel through the arches.
+  b.node('chroma', 'CustomPalette', {
+    colors: ['#803cca', '#ff4a90', '#ffc9a5', '#30081e', '#10c0b0', '#2040d0', '#0a0430', '#803cca'],
+    positions: [0, 1 / 7, 2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7, 1],
+  })
+  // Its own slow follower: the shared drive is already full on calm music at close range.
+  b.node('slow', 'Smooth', { response: 1.2 })
+  b.wire('features', 'loudness', 'slow', 'value')
+  b.map('procession', 'slow', 'result', 0.03, 0.3, 0.02, 0.6)
+  b.node('travel', 'Wave', { waveform: 'sawtooth' })
+  b.node('dye', 'PaletteTransform')
+  b.wire('procession', 'result', 'travel', 'frequency').wire('travel', 'result', 'dye', 'offset')
+  b.wire('chroma', 'palette', 'dye', 'paletteIn')
+  // One trip through the palette spans the panel. A build crowds more arches in; a drop throws them wide.
+  b.map('crowd', 'buildup', 'result', 1, 0.65)
+  b.map('fling', 'dropEnvelope', 'result', 0, 0.6)
+  b.node('open', 'Math', { mathOp: 'add' })
+  b.wire('crowd', 'result', 'open', 'a').wire('fling', 'result', 'open', 'b')
+  b.node('span', 'Math', { mathOp: 'multiply', b: 'min(1, 0.55*max(w/h, h/w))' })
+  b.wire('open', 'result', 'span', 'a')
   b.node('shade', 'FieldToFrame')
-  b.node('dyeDetail', 'FieldLevels', { low: 0, high: 0.55 })
-  b.wire('bassDye', 'result', 'dyeSum', 'a')
-  b.wire('dropInjection', 'result', 'dyeSum', 'b')
-  b.wire('dyeSum', 'result', 'dyeLimit', 'value')
-  b.wire('dyeLimit', 'result', 'fluid', 'inject')
-  b.wire('stereoSource', 'result', 'fluid', 'injectX')
-  b.wire('fluidMotion', 'result', 'fluid', 'quality')
-  b.wire('forceX', 'field', 'fluid', 'forceX')
-  b.wire('forceY', 'field', 'fluid', 'forceY')
-  b.wire('song', 'drop', 'fluid', 'trigger')
-  b.wire('fluid', 'field', 'cathedral', 'field')
-  b.wire('vaults', 'result', 'cathedral', 'cells')
-  b.wire('cathedral', 'field', 'dyeDetail', 'field')
-  b.wire('dyeDetail', 'field', 'shade', 'field')
-  b.wire('palette', 'palette', 'shade', 'paletteIn')
+  b.wire('fluid', 'field', 'shade', 'field').wire('dye', 'palette', 'shade', 'paletteIn').wire('span', 'result', 'shade', 'high')
   return b.finish('shade')
 }
 
