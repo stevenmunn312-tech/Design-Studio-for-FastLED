@@ -80,6 +80,40 @@ share link, migrating it where a shape has changed.
 - A supply within 10% of the LEDs' voltage, such as 5.1 V for 5 V LEDs, is
   accepted; it used to raise the "can damage the LEDs" card.
 - A group's Group Output can no longer be deleted, since nothing could put it back.
+- Bundled audio patterns answer the music more cleanly. **Aurora Comet
+  Foundry**, **Glass Rain Resonator**, **Laser Monsoon Parade**, **Mainstage
+  Confetti Singularity** and **Prism Storm** rise quickly on the beat and fall
+  calmly, **Percussion Symphony** and **Radial Kick Halo** make one response to a
+  hit instead of competing ones, and **Cinder Storm**, **Polar Bloom** and
+  **Ultraviolet Kaleido Pulse** pick out clearer beats.
+- Forty bundled audio patterns are retuned or rebuilt under the same names, for
+  clearer shapes, motion and response to the music:
+  - For LED strings: **String Vocal Comet**, **String Snare Sprinkles**,
+    **String Singing Candles**, **Aurora Echo Choir**, **Aurora Comet Foundry**,
+    **Juggle After Dark** and **Mainstage Confetti Singularity**.
+  - **Aurora Voice**, **Bass Furnace**, **Beat Temple**, **Cellular Percussion
+    Grid**, **Chromafluid Cathedral**, **Chromasonic Vortex**, **Chromatic Orbit
+    Reactor**, **Confetti Cannonade**, **Ember Mandala**, **Ember Storm**,
+    **Fibonacci Spiral Drive**, **Fractal Voyage**, **Golden Ratio Cathedral**,
+    **Harmonic Lantern Loom**, **Hyperspace Kick**, **Kaleido Bass
+    Singularity**, **Kick Drum Wavefield**, **Midrange Bloom Cathedral**,
+    **Morphing Neon River**, **Noctilucent Origami**, **Opal Resonance Basin**,
+    **Percussion Symphony**, **Plasma Beat Lattice**, **Prism Storm**,
+    **Prismatic Waterfall Cathedral**, **Radial Kick Halo**, **Reaction
+    Bloom**, **Resonant Velvet**, **Shell and Vortex**, **Silk Attractor**,
+    **Snare Rain**, **Spectra Mosaic Night** and **Spectral Field Vortex**.
+- Eighteen bundled standard patterns are reworked under the same names:
+  **Aurora Veil**, **Boreal Loom**, **Cathedral Glass**, **Celestial Weave**,
+  **Cloud Chamber**, **Forest Cathedral**, **Ink Bloom**, **Moonpool Aviary**,
+  **Mosslight Cloister**, **Paper Lantern Drift**, **Pearl Tissue**, **Petal
+  Drift**, **Quiet Harbor**, **Spiral Bloom**, **String Candle Garland**,
+  **String Candy Rain**, **String Moon Comet** and **String Rose Heartbeat**.
+- **Confetti Cannonade** is no longer marked as displayed on a string, and
+  **Fibonacci Spiral Drive**, **Cathedral Glass** and **Kaleido Reef** are no
+  longer marked as displayed on a ring.
+- The Performance Generator starter and the show examples open with a different
+  set of patterns, taken from a freshly rated list of the highest-scoring audio
+  patterns.
 
 ### Security
 
@@ -704,6 +738,9 @@ share link, migrating it where a shape has changed.
 - A clock-synced follower could cut its first transition short.
 - A Music Player receiving files over USB could run out of memory when sent a
   line with no end.
+- Bundled patterns no longer carry nodes that did nothing or settings that
+  Graph Health warns about. Bass now reaches **Psydance**'s array angle, though
+  the movement is slight.
 
 ## [1.2.0] - 2026-12-27
 

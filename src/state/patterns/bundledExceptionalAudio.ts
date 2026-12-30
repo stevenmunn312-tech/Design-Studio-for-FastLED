@@ -10,68 +10,96 @@
 
 /** Names of bundled audio-reactive patterns, chosen ones first, then by score. */
 export const BUNDLED_EXCEPTIONAL_AUDIO_NAMES: readonly string[] = [
-  'Cinder Storm', // 99, chosen
-  'Sunset Bloom Spectrum', // 100
-  'Citrus Spectrum Bars', // 99
-  'Harmonic Shard Array', // 99
-  'Neon Prism EQ', // 99
-  'Pacifica Whitecap Storm', // 99
-  'Peacock Mosaic Drift', // 99
-  'Reaction Bloom', // 99
-  'String Bass Tide', // 99
-  'String Festival Spark Train', // 99
-  'String Spectrum Conveyor', // 99
-  'String Vocal Whitecaps', // 99
-  'Chromatic Orbit Reactor', // 98
-  'Phyllotaxis Bloom', // 98
+  'Cinder Storm', // 97, chosen
+  'Ghost Crystal', // 99
+  'Orbit Halo', // 99
+  'Aurora Curtain', // 98
+  'Drift and Drive', // 98
+  'Neon Rain', // 98
   'Polar Bloom', // 98
-  'RGB Blob Thunder Garden', // 98
   'Strange Attractor Fog', // 98
-  'Vocal Gravity Veil', // 98
-  'Bass Cathedral Collapse', // 97
+  'String Harmonic Tide', // 98
   'Bass Furnace', // 97
-  'Chromasonic Vortex', // 97
-  'Color Trails', // 97
-  'Fractal Voyage', // 97
-  'Hyperspace Kick', // 97
-  'Plasma Beat Lattice', // 97
-  'Prism Fracture', // 97
-  'Spectrum Cathedral', // 97
-  'String Harmonic Tide', // 97
-  'Sub Bass Scanline', // 97
-  'Ultraviolet Kaleido Pulse', // 97
-  'Beat Temple', // 96
-  'Ember Mandala', // 96
-  'Juggle After Dark', // 96
-  'Laser Monsoon Parade', // 96
-  'Quadrant Pulse Observatory', // 96
-  'Snare Rain', // 96
-  'Spectral Field Vortex', // 96
-  'Tidal Glass Meditation', // 96
-  'Event Horizon', // 95
-  'Kaleido Bass Singularity', // 95
+  'Harmonic Shard Array', // 97
+  'Liquid Chrome', // 97
+  'Midrange Bloom Cathedral', // 97
+  'Pacifica Whitecap Storm', // 97
+  'Peacock Mosaic Drift', // 97
+  'Prism Tunnel', // 97
+  'Psydance', // 97
+  'RGB Blob Thunder Garden', // 97
+  'Rose Window Spectrum', // 97
+  'Stained Cells', // 97
+  'String Bass Tide', // 97
+  'String Festival Spark Train', // 97
+  'String Vocal Whitecaps', // 97
+  'Sunset Bloom Spectrum', // 97
+  'Twin Halo', // 97
+  'Vocal Gravity Veil', // 97
+  'Bass Cathedral Collapse', // 96
+  'Chromasonic Vortex', // 96
+  'Lullaby and Riot', // 96
+  'Mycelium Crescendo', // 96
+  'Noctilucent Origami', // 96
+  'Petal and Shard', // 96
+  'Prism Fracture', // 96
+  'Prism Storm', // 96
+  'Silk Attractor', // 96
+  'Sub Bloom', // 96
+  'Turbulent Deep', // 96
+  'Whisper and Roar', // 96
+  'Wireframe Bass Cage', // 96
+  'Chromafluid Cathedral', // 95
+  'Circuit Pulse', // 95
+  'Citrus Spectrum Bars', // 95
+  'Color Trails', // 95
+  'Ember Mandala', // 95
+  'Harmonic Lantern Loom', // 95
+  'Hyperdrive', // 95
+  'Jewel Box', // 95
+  'Mainstage Confetti Singularity', // 95
+  'Morphing Neon River', // 95
+  'Neon Prism EQ', // 95
+  'Plasma Beat Lattice', // 95
+  'Shell and Vortex', // 95
+  'Silk Current', // 95
   'Spectra Mosaic Night', // 95
+  'Spectral Field Vortex', // 95
   'Spiralus Percussion Shrine', // 95
-  'Turbulent Deep', // 95
-  'Wireframe Bass Cage', // 95
-  'Cascade Surge', // 94
-  'Psydance', // 94
-  'String Drum Lanterns', // 94
-  'String Frost Percussion', // 94
-  'String Pulse Plasma', // 94
-  'String Rhythm Ribbon', // 94
-  'Morphing Neon River', // 93
-  'String Singing Candles', // 93
-  'Truchet Beat Maze', // 93
-  'Aurora Voice', // 92
-  'Chromafluid Cathedral', // 92
-  'Opal Resonance Basin', // 92
-  'Velvet Ink Choir', // 92
-  'Kick Drum Wavefield', // 91
-  'Mycelium Crescendo', // 91
-  'Polar Wave Halo Engine', // 91
-  'Confetti Cannonade', // 90
-  'Fibonacci Spiral Drive', // 90
-  'Prismatic Waterfall Cathedral', // 90
+  'String Spectrum Conveyor', // 95
+  'Tidal Glass Meditation', // 95
+  'Aurora Comet Foundry', // 94
+  'Juggle After Dark', // 94
+  'Kaleido Bass Singularity', // 94
+  'Kick Drum Wavefield', // 94
+  'Lissajous Loom', // 94
+  'Resonant Velvet', // 94
+  'Snare Rain', // 94
+  'String Snare Sprinkles', // 94
+  'String Vocal Comet', // 94
+  'Tide and Storm', // 94
+  'Velvet and Voltage', // 94
+  'Aurora Voice', // 93
+  'Beat Temple', // 93
+  'Chromatic Orbit Reactor', // 93
+  'Dawn and Blaze', // 93
+  'Ember Storm', // 93
+  'Hex Reactor', // 93
+  'Laser Monsoon Parade', // 93
+  'Moire Drums', // 93
+  'Phyllotaxis Bloom', // 93
+  'Silk and Thunder', // 93
+  'String Pulse Plasma', // 93
+  'Fibonacci Spiral Drive', // 92
+  'Fractal Voyage', // 92
+  'Reaction Bloom', // 92
+  'String Frost Percussion', // 92
+  'String Rhythm Ribbon', // 92
+  'Cellular Percussion Grid', // 91
+  'Prismatic Waterfall Cathedral', // 91
+  'Spectrum Cathedral', // 91
+  'String Singing Candles', // 91
+  'Abyssal Julia Bloom', // 90
   'String Midrange Marble', // 90
+  'Truchet Beat Maze', // 90
 ]
