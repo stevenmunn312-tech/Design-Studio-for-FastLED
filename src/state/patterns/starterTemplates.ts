@@ -6,8 +6,10 @@ import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { retargetHardwarePins } from '../../build/pins/pinRetarget'
 import { audioCapabilityIntent } from '../audio/audioCapabilities'
 import { FIRST_BUTTON_HANDLE, buttonBankHandle, buttonBankOutputs, normalizeButtonBankEntries } from '../player/buttonBank'
+import { IR_KIT_REMOTE_KEYS, irRemoteButtonHandle, irRemoteOutputs } from '../peripherals/irRemote'
 import { estimatePowerLoad } from '../../utils/validateGraph'
 import { powerSupplies } from '../peripherals/powerSupply'
+import { createRootBoardNode } from '../boardNodes'
 import type { StudioNode, StudioEdge } from '../graphStore'
 
 export interface StarterTemplate {
@@ -47,11 +49,25 @@ export interface StarterTemplate {
    *  unless the open project's board is already of the same target family;
    *  any other board would open the starter on a list of blocked checks. */
   boardProfile?: string
+  /** Controls a touch screen or Web Remote opens holding, made after the
+   *  graph loads by the gesture a user would make: a wire from the host's Add
+   *  control socket to the property. A touch screen's are drawn on a screen
+   *  design made for its panel. Ids are the starter's local node ids. */
+  controls?: StarterControl[]
   preview: {
     nodes: Array<{ id: string; label: string; category: string; col: number; row: number }>
     edges: Array<{ source: string; sourceHandle: string; target: string; targetHandle: string; color: string }>
   }
-  build: () => { nodes: StudioNode[]; edges: StudioEdge[] }
+  /** `ids` maps each local node id to the id the built node carries. */
+  build: () => { nodes: StudioNode[]; edges: StudioEdge[]; ids: Record<string, string> }
+}
+
+export interface StarterControl {
+  /** The Touch Screen or Web Remote node the control belongs to. */
+  host: string
+  target: string
+  /** The property or action input the control drives. */
+  port: string
 }
 
 export type StarterLevel = 'First patch' | 'Easy' | 'Intermediate' | 'Advanced'
@@ -90,6 +106,9 @@ function starterHardware(specs: readonly NodeSpec[]): string[] {
   if (buttons) parts.push(plural(buttons, 'A push button', 'push buttons'))
   if (count('EncoderInput')) parts.push('A rotary encoder')
   if (count('InfoDisplay')) parts.push('A small OLED screen')
+  if (count('TransportDisplay')) parts.push('A touch screen (ILI9341 TFT with XPT2046 touch)')
+  if (count('IRRemoteInput')) parts.push('An IR receiver module and its kit remote')
+  if (count('EspNowInput')) parts.push('A second ESP board to send the value')
   if (count('SDCard')) parts.push('A microSD card module')
   if (count('Amplifier')) parts.push('An I2S amplifier and a speaker')
   return [...new Set(parts)]
@@ -116,6 +135,11 @@ interface EdgeSpec {
   targetHandle: string
 }
 
+/** An LED output's own blackout and dimmer, at the values an unwired output
+ *  behaves as. A starter that wires a control to either states them, so the
+ *  control opens lit and at full instead of dark. */
+const LIT_OUTPUT = { enabled: true, outputBrightness: 1 }
+
 const GUIDE_COLOR = '#74d7ff'
 const TRY_COLOR = '#ffd166'
 
@@ -130,7 +154,7 @@ function tutorialNote(
 }
 
 function template(
-  options: Pick<StarterTemplate, 'id' | 'name' | 'description' | 'completionSteps' | 'recommended' | 'activateMicrophone' | 'showPatterns' | 'playerPatterns' | 'slideshowPatterns' | 'demoReelPatterns' | 'demoTrack' | 'boardProfile'> & {
+  options: Pick<StarterTemplate, 'id' | 'name' | 'description' | 'completionSteps' | 'recommended' | 'activateMicrophone' | 'showPatterns' | 'playerPatterns' | 'slideshowPatterns' | 'demoReelPatterns' | 'demoTrack' | 'boardProfile' | 'controls'> & {
     nodeSpecs: NodeSpec[]
     edgeSpecs: EdgeSpec[]
     level: StarterLevel
@@ -150,6 +174,7 @@ function template(
     ...(options.demoReelPatterns ? { demoReelPatterns: true } : {}),
     ...(options.demoTrack ? { demoTrack: true } : {}),
     ...(options.boardProfile ? { boardProfile: options.boardProfile } : {}),
+    ...(options.controls?.length ? { controls: options.controls } : {}),
     guide: {
       level: options.level,
       preview: options.preview,
@@ -180,17 +205,32 @@ function template(
             row: spec.row ?? 0,
           }
         }),
-      edges: options.edgeSpecs.map((spec) => {
-        const srcDef = LIBRARY_DEF.get(options.nodeSpecs.find((node) => node.id === spec.source)?.type ?? '')
-        const srcPort = srcDef?.outputs.find((port) => port.id === spec.sourceHandle)
-        return {
-          source: spec.source,
-          sourceHandle: spec.sourceHandle,
-          target: spec.target,
-          targetHandle: spec.targetHandle,
-          color: portColor(srcPort?.dataType ?? 'float'),
-        }
-      }),
+      edges: [
+        ...options.edgeSpecs.map((spec) => {
+          const srcDef = LIBRARY_DEF.get(options.nodeSpecs.find((node) => node.id === spec.source)?.type ?? '')
+          const srcPort = srcDef?.outputs.find((port) => port.id === spec.sourceHandle)
+          return {
+            source: spec.source,
+            sourceHandle: spec.sourceHandle,
+            target: spec.target,
+            targetHandle: spec.targetHandle,
+            color: portColor(srcPort?.dataType ?? 'float'),
+          }
+        }),
+        // The control wires the starter opens with, so the gallery's map
+        // shows what the screen or phone drives.
+        ...(options.controls ?? []).map((control) => {
+          const target = LIBRARY_DEF.get(options.nodeSpecs.find((node) => node.id === control.target)?.type ?? '')
+          const port = target?.inputs.find((input) => input.id === control.port)
+          return {
+            source: control.host,
+            sourceHandle: `control:${control.target}:${control.port}`,
+            target: control.target,
+            targetHandle: control.port,
+            color: portColor(port?.dataType ?? 'float'),
+          }
+        }),
+      ],
     },
     build: () => buildGraph(options.nodeSpecs, options.edgeSpecs),
   }
@@ -207,7 +247,7 @@ function template(
  * it is stated, not inherited. Dimensions are deliberately still inherited:
  * those are a fact about the user's hardware, not about the lesson.
  */
-function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[]): { nodes: StudioNode[]; edges: StudioEdge[] } {
+function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[]): { nodes: StudioNode[]; edges: StudioEdge[]; ids: Record<string, string> } {
   const uid = Date.now()
   const idFor = (localId: string) => `${localId}-${uid}`
 
@@ -239,7 +279,9 @@ function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[]): { nodes: Stud
         // edges leave sockets its own node does not declare.
         outputs: def.type === 'ButtonBank'
           ? buttonBankOutputs(properties.buttons)
-          : def.outputs,
+          : def.type === 'IRRemoteInput'
+            ? irRemoteOutputs(properties.buttons)
+            : def.outputs,
       },
     }
   })
@@ -264,7 +306,7 @@ function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[]): { nodes: Stud
     } as StudioEdge
   })
 
-  return { nodes, edges }
+  return { nodes, edges, ids: Object.fromEntries(nodeSpecs.map((spec) => [spec.id, idFor(spec.id)])) }
 }
 
 function withFirstLedDataPin(nodes: StudioNode[], dataPin: number): StudioNode[] {
@@ -287,8 +329,15 @@ export function buildBoardAwareStarter(
   starter: StarterTemplate,
   currentNodes: StudioNode[],
   selectedFqbn: string,
-): { nodes: StudioNode[]; edges: StudioEdge[] } {
+): { nodes: StudioNode[]; edges: StudioEdge[]; ids: Record<string, string> } {
   const built = starter.build()
+  // A project just created has no Board node yet; loading the graph adds the
+  // default one. Plan for that board now. Planning for the upload target's
+  // default instead gave a new project's parts another chip's pins, which the
+  // Board it then opened on refused.
+  if (!currentNodes.some((node) => node.data.nodeType === 'Board')) {
+    currentNodes = [...currentNodes, createRootBoardNode()]
+  }
   const board = currentNodes.find((node) => node.data.nodeType === 'Board')
   const profile = selectedPhysicalBoardProfile(currentNodes)
   const fqbn = profile?.compatibleFqbns[0] ?? selectedFqbn
@@ -746,6 +795,156 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     edgeSpecs: [
       { source: 'collection', sourceHandle: 'patternset', target: 'show', targetHandle: 'patternset' },
       { source: 'show', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
+    ],
+  }),
+  template({
+    id: 'touch-screen-control',
+    level: 'Intermediate',
+    preview: 'Open the screen from the TFT Display node and work its controls with the mouse.',
+    name: 'Touch Screen Control',
+    description: 'A custom touch screen with sliders for a pattern and for the LEDs: draw the controls, and each one is a wire.',
+    completionSteps: [
+      'Open the screen from the TFT Display node, then drag Speed, Size and Count and watch the blobs change.',
+      'Drag Add control on the Touch Screen node onto another property to make a control of your own.',
+      'Open the screen design to move, resize or restyle the controls.',
+      'Set the screen and LED pins on the Hardware tab, check capacity, then upload and calibrate touch.',
+    ],
+    nodeSpecs: [
+      { id: 'pattern', type: 'Blobs', col: 1, row: 0 },
+      // Lit and undimmed, stated: a control starts where its property is, and
+      // an output that has never been dialled holds no value to start from.
+      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix', ...LIT_OUTPUT }, col: 2, row: 0 },
+      // The panel and its glass are one module and two nodes: the display is
+      // where the design is drawn, the Touch Screen where a finger comes out.
+      // LED Status until the design is made on load, so the bare build is
+      // still a panel showing its one source.
+      {
+        id: 'panel', type: 'TransportDisplay', col: 3, row: 0,
+        properties: { partId: 'ili9341-xpt2046-touch-320x240', tftLayout: 'LED Status' },
+      },
+      { id: 'touch', type: 'TouchInput', col: 0, row: 0, properties: { panelId: '$panel' } },
+      tutorialNote(
+        'guide', 0, -1,
+        'TOUCH SCREEN \nEvery control on the screen is an output of the Touch Screen node, wired to the property it changes.\nDrag Add control onto any property to make another.',
+        TRY_COLOR,
+      ),
+    ],
+    edgeSpecs: [
+      { source: 'pattern', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
+      { source: 'out', sourceHandle: 'display', target: 'panel', targetHandle: 'display' },
+    ],
+    controls: [
+      { host: 'touch', target: 'out', port: 'brightness' },
+      { host: 'touch', target: 'pattern', port: 'speed' },
+      { host: 'touch', target: 'pattern', port: 'size' },
+      { host: 'touch', target: 'pattern', port: 'count' },
+    ],
+  }),
+  template({
+    id: 'ir-remote',
+    level: 'Intermediate',
+    preview: 'Press the remote’s keys on the IR Remote node; on the board they are the real handset.',
+    name: 'IR Remote',
+    description: 'A handheld remote stepping through patterns, dimming the LEDs and blacking them out.',
+    slideshowPatterns: true,
+    completionSteps: [
+      'Press Left and Right on the IR Remote node to step through the patterns, Up and Down to dim, and OK to black out.',
+      'Set the receiver and LED pins on the Hardware tab.',
+      'Using another remote? Learn its keys from the IR Remote node; the wires stay where they are.',
+      'Check capacity, then upload and point the remote at the receiver.',
+    ],
+    nodeSpecs: [
+      { id: 'collection', type: 'PatternCollection', col: 1, row: 0 },
+      { id: 'show', type: 'PatternSlideshow', col: 2, row: 0 },
+      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix' }, col: 3, row: 0 },
+      // The five keys of the remote most receiver kits ship with, so the
+      // starter works before anything is learned.
+      {
+        id: 'ir', type: 'IRRemoteInput', col: 0, row: 1,
+        properties: {
+          buttons: IR_KIT_REMOTE_KEYS
+            .filter((key) => ['kit-up', 'kit-down', 'kit-left', 'kit-right', 'kit-ok'].includes(key.id))
+            .map((key) => ({ id: key.id, label: key.label, protocol: 'NEC', address: 0, command: key.command, repeat: key.repeat })),
+        },
+      },
+      tutorialNote(
+        'guide', 0, -1,
+        'IR REMOTE \nEach key is an output of the IR Remote node, wired to the action it performs.\nThese are the kit remote’s keys; learn your own remote’s from the node.',
+        TRY_COLOR,
+      ),
+    ],
+    edgeSpecs: [
+      { source: 'collection', sourceHandle: 'patternset', target: 'show', targetHandle: 'patternset' },
+      { source: 'show', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
+      { source: 'ir', sourceHandle: irRemoteButtonHandle('kit-left'), target: 'show', targetHandle: 'patternPrevious' },
+      { source: 'ir', sourceHandle: irRemoteButtonHandle('kit-right'), target: 'show', targetHandle: 'patternNext' },
+      { source: 'ir', sourceHandle: irRemoteButtonHandle('kit-up'), target: 'out', targetHandle: 'brightnessUp' },
+      { source: 'ir', sourceHandle: irRemoteButtonHandle('kit-down'), target: 'out', targetHandle: 'brightnessDown' },
+      { source: 'ir', sourceHandle: irRemoteButtonHandle('kit-ok'), target: 'out', targetHandle: 'ledToggle' },
+    ],
+  }),
+  template({
+    id: 'web-remote',
+    level: 'Easy',
+    preview: 'Work the controls on the Web Remote node, or open its phone preview.',
+    before: ['A Wi-Fi network, and a phone on it'],
+    name: 'Web Remote',
+    description: 'A control page on your phone shaping a fire: its height, embers and turbulence, and the LEDs’ brightness.',
+    completionSteps: [
+      'Drag Cooling, Sparking, Intensity and Turbulence on the Web Remote node and watch the fire change.',
+      'Drag Add control on the Web Remote onto another property, or swap Fire for another pattern and wire its properties.',
+      'Enter your Wi-Fi network on the Board, check the LED pins and capacity, then upload.',
+      'Open the board’s address on a phone on the same network to use the page.',
+    ],
+    nodeSpecs: [
+      { id: 'remote', type: 'WebRemoteInput', col: 0, row: 0 },
+      // The classic style, the one Intensity shapes as well: Fire2012 has no
+      // such control, and the page is here to move every one the fire has.
+      { id: 'fire', type: 'Fire', properties: { fireStyle: 'classic' }, col: 1, row: 0 },
+      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix', ...LIT_OUTPUT }, col: 2, row: 0 },
+      tutorialNote(
+        'guide', 0, -1,
+        'WEB REMOTE \nThe board serves a page of controls over Wi-Fi; each control is wired to the property it changes.\nDrag Add control onto any property to put it on the page.',
+        TRY_COLOR,
+      ),
+    ],
+    edgeSpecs: [
+      { source: 'fire', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
+    ],
+    controls: [
+      { host: 'remote', target: 'out', port: 'enabled' },
+      { host: 'remote', target: 'out', port: 'brightness' },
+      { host: 'remote', target: 'fire', port: 'cooling' },
+      { host: 'remote', target: 'fire', port: 'sparking' },
+      { host: 'remote', target: 'fire', port: 'intensity' },
+      { host: 'remote', target: 'fire', port: 'turbulence' },
+    ],
+  }),
+  template({
+    id: 'esp-now-dimmer',
+    level: 'Intermediate',
+    preview: 'Drag the slider on the ESP-NOW Input node to stand in for the other board.',
+    name: 'ESP-NOW Dimmer',
+    description: 'Another ESP board dimming the LEDs by radio: one number sent over ESP-NOW, with no Wi-Fi network.',
+    completionSteps: [
+      'Drag the slider on the ESP-NOW Input node and watch the preview dim.',
+      'Press Copy sender code on the node and build it into the sketch on your other board.',
+      'Wire Value to a pattern property instead, or add a second ESP-NOW Input with another value number.',
+      'Check the LED pins and capacity, then upload; both boards must use the same channel.',
+    ],
+    nodeSpecs: [
+      { id: 'pattern', type: 'Plasma', col: 0, row: 0 },
+      { id: 'espnow', type: 'EspNowInput', col: 0, row: 1 },
+      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix' }, col: 1, row: 0 },
+      tutorialNote(
+        'guide', 0, -1,
+        'ESP-NOW \nA sketch on another ESP board sends one number, 0 to 1, and it arrives on Value.\nCopy sender code on the node gives that board what to send.',
+        TRY_COLOR,
+      ),
+    ],
+    edgeSpecs: [
+      { source: 'pattern', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
+      { source: 'espnow', sourceHandle: 'value', target: 'out', targetHandle: 'brightness' },
     ],
   }),
 ]
