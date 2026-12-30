@@ -143,8 +143,8 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       audioIn(), fft(), feat(),
       studioNode('pace', 'Smooth', -880, 460, { response: 1.2 }),
       studioNode('paceClamp', 'Clamp', -560, 460, { min: 0, max: 0.3 }),
-      studioNode('catch', 'Smooth', -880, -160, { response: 0.08, fall: 0.3 }),
-      studioNode('ballSize', 'MapRange', -560, -160, { inMin: 0, inMax: 1, outMin: 3, outMax: 4.8 }),
+      studioNode('catch', 'Smooth', -880, -160, { response: 0.08, fall: 0.25 }),
+      studioNode('ballSize', 'MapRange', -560, -160, { inMin: 0, inMax: 1, outMin: 2.2, outMax: 6.5 }),
       studioNode('night', 'SolidColor', -240, -160, { r: 10, g: 6, b: 40 }),
       // Path sweeps a string end to end and laps a ring, so the four balls
       // cross on either. Each is drawn over the last.
@@ -314,11 +314,11 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       audioIn(), fft(), feat(),
       // The mids open the rose; loudness turns it and lets the light run out through its petals.
       studioNode('mids', 'Smooth', -880, -180, { response: 0.08, fall: 0.4 }),
-      studioNode('open', 'MapRange', -600, -180, { inMin: 0.2, inMax: 0.8, outMin: 0.25, outMax: 0.45 }),
+      studioNode('open', 'MapRange', -600, -180, { inMin: 0.2, inMax: 0.8, outMin: 0.23, outMax: 0.48 }),
       studioNode('slow', 'Smooth', -880, 160, { response: 1.2 }),
-      studioNode('slowClamp', 'Clamp', -740, 320, { min: 0, max: 0.8 }),
-      studioNode('turn', 'MapRange', -600, 160, { inMin: 0, inMax: 0.8, outMin: 2, outMax: 60 }),
-      studioNode('flow', 'MapRange', -600, 480, { inMin: 0, inMax: 0.8, outMin: 0.03, outMax: 0.32 }),
+      studioNode('slowClamp', 'Clamp', -740, 320, { min: 0, max: 0.3 }),
+      studioNode('turn', 'MapRange', -600, 160, { inMin: 0, inMax: 0.3, outMin: 2, outMax: 60 }),
+      studioNode('flow', 'MapRange', -600, 480, { inMin: 0, inMax: 0.3, outMin: 0.03, outMax: 0.32 }),
       studioNode('rose', 'ShapeField', -300, -60, { shape: 'rose', fieldMode: 'distance', petals: 6, range: 1 }),
       studioNode('light', 'Wave', -300, 480, { waveform: 'sawtooth', amplitude: 1 }),
       studioNode('glass', 'CustomPalette', -300, 800, {
@@ -359,8 +359,8 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       // Slow readings steer the flock, so no bird jumps. The kick alone rolls the
       // thunder: Reactivity is fixed because it moves the rings already out.
       studioNode('flightSlow', 'Smooth', -1880, 80, { response: 1.2 }),
-      studioNode('flightClamp', 'Clamp', -1540, 80, { min: 0, max: 0.9 }),
-      studioNode('flight', 'MapRange', -880, 80, { inMin: 0, inMax: 0.9, outMin: 0.14, outMax: 0.28 }),
+      studioNode('flightClamp', 'Clamp', -1540, 80, { min: 0, max: 0.3 }),
+      studioNode('flight', 'MapRange', -880, 80, { inMin: 0, inMax: 0.3, outMin: 0.14, outMax: 0.22 }),
       studioNode('flockSlow', 'Smooth', -1880, 400, { response: 1.2 }),
       studioNode('flockClamp', 'Clamp', -1540, 400, { min: 0.08, max: 0.8 }),
       studioNode('flockSize', 'MapRange', -880, 400, { inMin: 0.08, inMax: 0.8,
@@ -370,10 +370,12 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       }),
       // The slow fall holds a run of kicks together, so two thin rings at most
       // are out at once and each one reads as a ring.
-      studioNode('boom', 'Smooth', -880, 1040, { response: 0.08, fall: 0.35 }),
+      studioNode('boom', 'Smooth', -880, 1040, { response: 0.08, fall: 0.25 }),
+      // The same kick lifts the colour of the whole sky.
+      studioNode('roll', 'MapRange', -180, 440, { inMin: 0, inMax: 1, outMin: 1.1, outMax: 2.1 }),
       studioNode('shock', 'KickShock', -520, 440, {
-        reactivity: 0.7, speed: 0.425, tiles: 1, palette: 'citrus',
-        count: 2, decay: 0.7, thickness: 0.9,spawnSpread: 0.35, blendMode: 'add',
+        reactivity: 1, speed: 0.425, tiles: 1, palette: 'citrus',
+        count: 2, decay: 0.7, thickness: 1.4, spawnSpread: 0.35, blendMode: 'add',
       }),
       studioNode('flock', 'Boids', -520, -20, {
         speed: 0.55, count: 28, separation: 0.5, alignment: 0.9, cohesion: 0.7,
@@ -397,6 +399,8 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       edge('e-n', 'flockSize', 'result', 'flock', 'count'),
       edge('e-kb', 'perc', 'kick', 'boom', 'value'),
       edge('e-k', 'boom', 'result', 'shock', 'kick'),
+      edge('e-rl', 'boom', 'result', 'roll', 'value'),
+      edge('e-rb', 'roll', 'result', 'boost', 'amount'),
       edge('e-st', 'storm', 'palette', 'shock', 'paletteIn'),
       edge('e-w', 'flock', 'frame', 'wake', 'frame'),
       edge('e-a', 'wake', 'frame', 'mix', 'a'),

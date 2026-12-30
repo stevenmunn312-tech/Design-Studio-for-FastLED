@@ -180,7 +180,7 @@
      "properties": {
       "value": 0,
       "response": 0.08,
-      "fall": 0.4
+      "fall": 0.28
      },
      "inputs": [
       {
@@ -265,8 +265,8 @@
       "value": 0,
       "inMin": 0,
       "inMax": 1,
-      "outMin": 1,
-      "outMax": 1.7,
+      "outMin": 0.85,
+      "outMax": 2.4,
       "clampOutput": false
      },
      "inputs": [
@@ -440,7 +440,7 @@
      "properties": {
       "value": 0,
       "min": 0.1,
-      "max": 0.7
+      "max": 0.3
      },
      "inputs": [
       {
@@ -482,7 +482,7 @@
      "properties": {
       "value": 0,
       "inMin": 0.1,
-      "inMax": 0.7,
+      "inMax": 0.3,
       "outMin": 0.1,
       "outMax": 1,
       "clampOutput": false

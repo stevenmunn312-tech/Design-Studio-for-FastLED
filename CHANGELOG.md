@@ -114,6 +114,13 @@ share link, migrating it where a shape has changed.
   Midrange Marble**, **String Quiet Song Jewels**, **Sunset Bloom Spectrum**,
   **Sunset Silk**, **Tidal Glass Meditation**, **Ultraviolet Lava Lamp** and
   **Wireframe Bass Cage**.
+- Sixteen of those audio patterns move more in loud music, which had come out too
+  calm: **Bass Furnace**, **Boid Thunder Flock**, **Fibonacci Spiral Drive**,
+  **Harmonic Shard Array**, **Juggle After Dark**, **Midrange Bloom Cathedral**,
+  **Morphing Neon River**, **Opal Resonance Basin**, **Psydance**, **Resonant
+  Velvet**, **String Meteor Pact**, **String Midrange Marble**, **String Singing
+  Candles**, **Tidal Glass Meditation**, **Turbulent Deep** and **Vocal Gravity
+  Veil**. Their speed now reaches full at the loudness music has in a room.
 - Eighteen bundled standard patterns are reworked under the same names:
   **Aurora Veil**, **Boreal Loom**, **Cathedral Glass**, **Celestial Weave**,
   **Cloud Chamber**, **Forest Cathedral**, **Ink Bloom**, **Moonpool Aviary**,

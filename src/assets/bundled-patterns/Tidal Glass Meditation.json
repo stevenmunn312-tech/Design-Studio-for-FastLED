@@ -232,7 +232,7 @@
             "value": 0,
             "inMin": 0,
             "inMax": 1,
-            "outMin": 0.65,
+            "outMin": 0.6,
             "outMax": 1,
             "clampOutput": true
           },
@@ -303,7 +303,7 @@
           "properties": {
             "value": 0,
             "inMin": 0,
-            "inMax": 0.8,
+            "inMax": 0.3,
             "outMin": 0,
             "outMax": 0.6,
             "clampOutput": true
@@ -390,7 +390,7 @@
           "category": "math",
           "properties": {
             "response": 0.08,
-            "fall": 0.45
+            "fall": 0.36
           },
           "inputs": [
             {
@@ -422,7 +422,7 @@
           "properties": {
             "value": 0,
             "inMin": 0,
-            "inMax": 0.8,
+            "inMax": 0.3,
             "outMin": 0.2,
             "outMax": 1,
             "clampOutput": true
@@ -457,7 +457,7 @@
           "properties": {
             "value": 0,
             "inMin": 0,
-            "inMax": 0.8,
+            "inMax": 0.3,
             "outMin": 0.1,
             "outMax": 1,
             "clampOutput": true

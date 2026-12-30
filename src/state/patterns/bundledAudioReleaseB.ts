@@ -28,7 +28,7 @@ function resonantVelvet(): AudioReleaseSeed {
   // Its own slow follower: the shared drive is already full on calm music at close range.
   b.node('slow', 'Smooth', { response: 1.2 })
   b.wire('features', 'loudness', 'slow', 'value')
-  b.map('sway', 'slow', 'result', 0.008, 0.16, 0.02, 0.6)
+  b.map('sway', 'slow', 'result', 0.008, 0.28, 0.02, 0.3)
   b.node('folds', 'GradientField', { angle: 0, repeat: 2 })
   b.wire('sway', 'result', 'folds', 'speed')
   b.node('pleats', 'FieldMath', { fieldOp: 'difference', value: 0.5 })
@@ -37,9 +37,9 @@ function resonantVelvet(): AudioReleaseSeed {
   b.node('hang', 'FieldNoise', { speed: 0.12, scale: 0.2, octaves: 1, seed: 47 })
   b.node('swing', 'FieldLevels', { low: 0.25, high: 0.75 })
   b.wire('hang', 'field', 'swing', 'field')
-  b.node('bass', 'Smooth', { response: 0.08, fall: 0.4 })
+  b.node('bass', 'Smooth', { response: 0.08, fall: 0.3 })
   b.wire('fft', 'bass', 'bass', 'value')
-  b.map('swell', 'bass', 'result', 1.5, 5, 0.2, 0.9)
+  b.map('swell', 'bass', 'result', 1.2, 6.5, 0.2, 0.9)
   b.map('fling', 'dropEnvelope', 'result', 0, 3)
   b.node('throw', 'Math', { mathOp: 'add' })
   b.wire('swell', 'result', 'throw', 'a').wire('fling', 'result', 'throw', 'b')
@@ -142,7 +142,7 @@ function stringMeteorPact(): AudioReleaseSeed {
   // Slow enough to watch a head cross: any faster and it skips LEDs. Its own
   // slow follower, because the shared drive is full on most driving music.
   b.node('flightSlow', 'Smooth', { response: 0.8 }).wire('features', 'loudness', 'flightSlow', 'value')
-  b.map('flight', 'flightSlow', 'result', 0.02, 0.36, 0, 0.9)
+  b.map('flight', 'flightSlow', 'result', 0.02, 0.36, 0, 0.3)
   const dropSpeed = b.map('dropSpeed', 'dropEnvelope', 'result', 0, 0.3)
   b.node('launchSpeed', 'Math', { mathOp: 'add' })
   b.wire('flight', 'result', 'launchSpeed', 'a').wire(dropSpeed, 'result', 'launchSpeed', 'b')

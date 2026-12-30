@@ -221,14 +221,13 @@ const standard: (Recipe | Seed)[] = [
  *  they stand out on a phrase; slow loudness sets how fast they wander. */
 const midrangeMarble = custom('String Midrange Marble', (b) => {
   b.node('fft', 'FFTAnalyzer', { gain: 1.2, smoothing: 0.82 }).wire('audio', 'out', 'fft', 'audio')
-  b.node('phrase', 'Smooth', { response: 0.08, fall: 0.45 }).wire('fft', 'mids', 'phrase', 'value')
+  b.node('phrase', 'Smooth', { response: 0.08, fall: 0.32 }).wire('fft', 'mids', 'phrase', 'value')
   // Plasma scrolls round its palette, so this one closes on itself.
   b.stops('palette', ['#10903c', '#18a848', '#30cc68', '#d4ff91', '#30cc68', '#18a848', '#10903c'], [0, 0.28, 0.42, 0.5, 0.58, 0.72, 1])
   b.node('veins', 'PaletteTransform').wire('palette', 'palette', 'veins', 'paletteIn')
-  b.wire(b.map('open', 'phrase', 'result', 0, 0.3, 0.2, 0.8), 'result', 'veins', 'blackPoint')
-  b.node('base', 'Plasma', { plasmaStyle: 'sineGrid', scale: 0.2 }).wire('veins', 'palette', 'base', 'paletteIn')
-  // Full only well past loud music, so a calm track does not run at the top speed.
-  b.wire(pace(b, 'pace', 0.06, 0.95, 0.8), 'result', 'base', 'speed')
+  b.wire(b.map('open', 'phrase', 'result', 0, 0.36, 0.2, 0.8), 'result', 'veins', 'blackPoint')
+  b.node('base', 'Plasma', { plasmaStyle: 'sineGrid', scale: 0.32 }).wire('veins', 'palette', 'base', 'paletteIn')
+  b.wire(pace(b, 'pace', 0.06, 1), 'result', 'base', 'speed')
   return 'base'
 })
 
@@ -444,9 +443,10 @@ const snareSprinkles = custom('String Snare Sprinkles', (b) => {
 })
 
 /** A row of separate candles, one every seven or eight LEDs, dark between.
- *  Each flame breathes to its own draught; a sung phrase makes them all taller. */
+ *  Each flame breathes to its own draught; a sung phrase makes them all taller
+ *  and leans them along the string. */
 const singingCandles = custom('String Singing Candles', (b) => {
-  b.node('voice', 'Smooth', { response: 0.08, fall: 0.4 }).wire('features', 'vocals', 'voice', 'value')
+  b.node('voice', 'Smooth', { response: 0.08, fall: 0.28 }).wire('features', 'vocals', 'voice', 'value')
   // A still ramp eight times along the string, through a palette that is the
   // same both ways, draws the flames; drifting noise lifts and dims each one.
   b.node('row', 'GradientField', { gradientType: 'linear', repeat: 8 })
@@ -455,7 +455,8 @@ const singingCandles = custom('String Singing Candles', (b) => {
   b.node('draught', 'FieldNoise', { noiseType: 'fbm', speed: 1, scale: 0.5, octaves: 1, contrast: 2.2, seed: 207 })
   b.stops('glow', ['#8c8c8c', '#ffffff'])
   b.node('height', 'FieldToFrame', { low: 0.1 }).wire('draught', 'field', 'height', 'field').wire('glow', 'palette', 'height', 'paletteIn')
-  b.wire(b.map('sung', 'voice', 'result', 0.85, 0.62), 'result', 'height', 'high')
+  b.wire(b.map('sung', 'voice', 'result', 0.9, 0.5), 'result', 'height', 'high')
+  b.wire(b.map('lean', 'voice', 'result', 0, 0.1), 'result', 'row', 'offset')
   b.node('base', 'Mask').wire('flames', 'frame', 'base', 'frame').wire('height', 'frame', 'base', 'mask')
   return 'base'
 })

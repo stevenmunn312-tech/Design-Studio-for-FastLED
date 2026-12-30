@@ -251,13 +251,13 @@ function opalResonanceBasin(): AudioReleaseSeed {
   b.node('stone', 'FieldMath', { fieldOp: 'mix', t: 0.3 })
   b.wire('bowl', 'field', 'stone', 'a').wire('veins', 'field', 'stone', 'b')
   // A wave lifts the stone's value, so each ring slides the colours along.
-  b.map('strike', 'dropEnvelope', 'result', 0.22, 0.42)
+  b.map('strike', 'dropEnvelope', 'result', 0.36, 0.5)
   b.node('ringed', 'FieldMath', { fieldOp: 'mix', t: 0.22 })
   b.wire('strike', 'result', 'ringed', 't')
   b.wire('stone', 'field', 'ringed', 'a').wire('waveDetail', 'field', 'ringed', 'b')
   b.node('opal', 'CustomPalette', { colors: ['#f088b4', '#c8e0d8', '#28a898', '#142860', '#7c58d0', '#e088b0', '#40a8b0', '#f088b4'], positions: [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.84, 1] })
   // The colours run round the closed palette, so the bands travel out from the middle, faster when loud.
-  b.map('shimmer', 'energy', 'result', 0.02, 0.3)
+  b.map('shimmer', 'energy', 'result', 0.02, 0.5)
   b.node('travel', 'Wave', { waveform: 'sawtooth', amplitude: 1 })
   b.wire('shimmer', 'result', 'travel', 'frequency')
   b.map('outward', 'travel', 'result', 1, 0)

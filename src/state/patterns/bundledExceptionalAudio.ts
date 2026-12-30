@@ -19,9 +19,7 @@ export const BUNDLED_EXCEPTIONAL_AUDIO_NAMES: readonly string[] = [
   'RGB Blob Thunder Garden', // 98
   'String Harmonic Tide', // 98
   'Sunset Bloom Spectrum', // 98
-  'Turbulent Deep', // 98
   'Wireframe Bass Cage', // 98
-  'Bass Furnace', // 97
   'Liquid Chrome', // 97
   'Midrange Bloom Cathedral', // 97
   'Peacock Mosaic Drift', // 97
@@ -32,8 +30,10 @@ export const BUNDLED_EXCEPTIONAL_AUDIO_NAMES: readonly string[] = [
   'Stained Cells', // 97
   'String Festival Spark Train', // 97
   'Twin Halo', // 97
+  'Vocal Gravity Veil', // 97
   'Bass Cathedral Collapse', // 96
   'Chromasonic Vortex', // 96
+  'Fibonacci Spiral Drive', // 96
   'Harmonic Shard Array', // 96
   'Lullaby and Riot', // 96
   'Mycelium Crescendo', // 96
@@ -43,12 +43,12 @@ export const BUNDLED_EXCEPTIONAL_AUDIO_NAMES: readonly string[] = [
   'Prism Storm', // 96
   'Silk Attractor', // 96
   'Strange Attractor Fog', // 96
+  'String Midrange Marble', // 96
   'String Vocal Whitecaps', // 96
   'Sub Bloom', // 96
-  'Tidal Glass Meditation', // 96
   'Velvet Ink Choir', // 96
-  'Vocal Gravity Veil', // 96
   'Whisper and Roar', // 96
+  'Bass Furnace', // 95
   'Chromafluid Cathedral', // 95
   'Circuit Pulse', // 95
   'Citrus Spectrum Bars', // 95
@@ -57,6 +57,7 @@ export const BUNDLED_EXCEPTIONAL_AUDIO_NAMES: readonly string[] = [
   'Harmonic Lantern Loom', // 95
   'Hyperdrive', // 95
   'Jewel Box', // 95
+  'Juggle After Dark', // 95
   'Mainstage Confetti Singularity', // 95
   'Morphing Neon River', // 95
   'Neon Prism EQ', // 95
@@ -68,13 +69,14 @@ export const BUNDLED_EXCEPTIONAL_AUDIO_NAMES: readonly string[] = [
   'Spectra Mosaic Night', // 95
   'Spectral Field Vortex', // 95
   'String Drum Lanterns', // 95
+  'Tidal Glass Meditation', // 95
   'Aurora Comet Foundry', // 94
-  'Juggle After Dark', // 94
   'Kaleido Bass Singularity', // 94
   'Kick Drum Wavefield', // 94
   'Lissajous Loom', // 94
   'Resonant Velvet', // 94
   'Snare Rain', // 94
+  'String Singing Candles', // 94
   'String Snare Sprinkles', // 94
   'String Vocal Comet', // 94
   'Tide and Storm', // 94
@@ -91,17 +93,16 @@ export const BUNDLED_EXCEPTIONAL_AUDIO_NAMES: readonly string[] = [
   'Spiralus Percussion Shrine', // 93
   'String Pulse Plasma', // 93
   'String Spectrum Conveyor', // 93
-  'Fibonacci Spiral Drive', // 92
   'Fractal Voyage', // 92
   'Laser Monsoon Parade', // 92
   'Reaction Bloom', // 92
   'String Bass Tide', // 92
   'String Frost Percussion', // 92
-  'String Midrange Marble', // 92
+  'Turbulent Deep', // 92
   'Cellular Percussion Grid', // 91
+  'Opal Resonance Basin', // 91
   'Prismatic Waterfall Cathedral', // 91
   'Spectrum Cathedral', // 91
-  'String Singing Candles', // 91
   'Ultraviolet Lava Lamp', // 91
   'Abyssal Julia Bloom', // 90
   'String Rhythm Ribbon', // 90

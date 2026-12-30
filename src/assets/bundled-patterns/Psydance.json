@@ -946,7 +946,7 @@
           "properties": {
             "value": 0,
             "min": 0,
-            "max": 0.9
+            "max": 0.3
           },
           "inputs": [
             {
@@ -988,7 +988,7 @@
           "properties": {
             "value": 0,
             "inMin": 0,
-            "inMax": 0.9,
+            "inMax": 0.3,
             "outMin": 0.12,
             "outMax": 0.66,
             "clampOutput": false
@@ -1182,7 +1182,7 @@
           "properties": {
             "value": 0,
             "response": 0.08,
-            "fall": 0.4
+            "fall": 0.28
           },
           "inputs": [
             {
@@ -1267,8 +1267,8 @@
             "value": 0,
             "inMin": 0.2,
             "inMax": 0.95,
-            "outMin": 3,
-            "outMax": 5.2,
+            "outMin": 2.6,
+            "outMax": 6.4,
             "clampOutput": false
           },
           "inputs": [
@@ -1363,7 +1363,7 @@
           "properties": {
             "value": 0,
             "min": 0,
-            "max": 0.9
+            "max": 0.3
           },
           "inputs": [
             {
@@ -1405,7 +1405,7 @@
           "properties": {
             "value": 0,
             "inMin": 0,
-            "inMax": 0.9,
+            "inMax": 0.3,
             "outMin": 12,
             "outMax": 190,
             "clampOutput": false

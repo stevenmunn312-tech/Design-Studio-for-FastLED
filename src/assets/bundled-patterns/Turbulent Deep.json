@@ -542,7 +542,7 @@
      "properties": {
       "value": 0,
       "response": 0.08,
-      "fall": 0.4
+      "fall": 0.28
      },
      "inputs": [
       {
@@ -723,7 +723,7 @@
      "properties": {
       "value": 0,
       "min": 0,
-      "max": 0.9
+      "max": 0.3
      },
      "inputs": [
       {
@@ -765,9 +765,9 @@
      "properties": {
       "value": 0,
       "inMin": 0,
-      "inMax": 0.9,
+      "inMax": 0.3,
       "outMin": 0.08,
-      "outMax": 0.32,
+      "outMax": 0.26,
       "clampOutput": false
      },
      "inputs": [
@@ -864,7 +864,62 @@
       "inMin": 0.3,
       "inMax": 0.95,
       "outMin": 1,
-      "outMax": 1.45,
+      "outMax": 1.6,
+      "clampOutput": false
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      },
+      {
+       "id": "inMin",
+       "label": "In Min",
+       "dataType": "float"
+      },
+      {
+       "id": "inMax",
+       "label": "In Max",
+       "dataType": "float"
+      },
+      {
+       "id": "outMin",
+       "label": "Out Min",
+       "dataType": "float"
+      },
+      {
+       "id": "outMax",
+       "label": "Out Max",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "flare",
+    "type": "studioNode",
+    "position": {
+     "x": 1280,
+     "y": 1480
+    },
+    "data": {
+     "label": "Map Range",
+     "nodeType": "MapRange",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "inMin": 0.2,
+      "inMax": 0.95,
+      "outMin": 2.1,
+      "outMax": 3,
       "clampOutput": false
      },
      "inputs": [
@@ -1310,6 +1365,24 @@
     "sourceHandle": "frame",
     "target": "out",
     "targetHandle": "frame",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e-surgeClamp-flare-value",
+    "source": "surgeClamp",
+    "sourceHandle": "result",
+    "target": "flare",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e-flare-bright-brightness",
+    "source": "flare",
+    "sourceHandle": "result",
+    "target": "bright",
+    "targetHandle": "brightness",
     "type": "glowEdge",
     "reconnectable": "target"
    }

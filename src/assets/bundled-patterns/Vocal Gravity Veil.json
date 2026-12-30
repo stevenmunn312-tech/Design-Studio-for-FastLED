@@ -613,8 +613,8 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "response": 0.9,
-      "fall": 0
+      "response": 0.08,
+      "fall": 0.4
      },
      "inputs": [
       {
@@ -700,7 +700,7 @@
       "inMin": 0.2,
       "inMax": 0.95,
       "outMin": 0,
-      "outMax": 0.35,
+      "outMax": 0.5,
       "clampOutput": false
      },
      "inputs": [
@@ -795,7 +795,7 @@
      "properties": {
       "value": 0,
       "min": 0,
-      "max": 0.8
+      "max": 0.3
      },
      "inputs": [
       {
@@ -837,7 +837,7 @@
      "properties": {
       "value": 0,
       "inMin": 0,
-      "inMax": 0.8,
+      "inMax": 0.3,
       "outMin": 0.05,
       "outMax": 1,
       "clampOutput": false
@@ -934,7 +934,7 @@
      "properties": {
       "value": 0,
       "min": 0,
-      "max": 0.8
+      "max": 0.3
      },
      "inputs": [
       {
@@ -976,7 +976,7 @@
      "properties": {
       "value": 0,
       "inMin": 0,
-      "inMax": 0.8,
+      "inMax": 0.3,
       "outMin": 0.05,
       "outMax": 1,
       "clampOutput": false
@@ -1030,8 +1030,8 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "response": 0.8,
-      "fall": 0
+      "response": 0.08,
+      "fall": 0.4
      },
      "inputs": [
       {
@@ -1318,7 +1318,7 @@
      "properties": {
       "value": 0,
       "response": 0.08,
-      "fall": 0.4
+      "fall": 0.28
      },
      "inputs": [
       {
@@ -1403,8 +1403,8 @@
       "value": 0,
       "inMin": 0.3,
       "inMax": 0.95,
-      "outMin": 1.2,
-      "outMax": 6,
+      "outMin": 0.8,
+      "outMax": 7,
       "clampOutput": false
      },
      "inputs": [
@@ -1457,7 +1457,7 @@
      "properties": {
       "value": 0,
       "min": 0,
-      "max": 0.9
+      "max": 0.3
      },
      "inputs": [
       {
@@ -1499,7 +1499,7 @@
      "properties": {
       "value": 0,
       "inMin": 0,
-      "inMax": 0.9,
+      "inMax": 0.3,
       "outMin": 0,
       "outMax": 230,
       "clampOutput": false

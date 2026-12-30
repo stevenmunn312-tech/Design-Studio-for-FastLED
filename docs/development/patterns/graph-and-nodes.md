@@ -74,6 +74,10 @@ like to the user is in [touch controls](../../design/touch-controls.md#property-
     and share one floor across patterns. `energyStageLoudness.test.ts` runs
     synthesised verse/chorus audio through the real analyser; the rating fixtures
     feed synthetic energy and cannot see this.
+- **Map Loudness into speed over 0 to 0.3**, the room scale above, never 0 to 0.8 or
+  0.9: that is the raw meter at line level, and in a room the pattern then stays near
+  its slowest. `bundledPatternMovement.test.ts` holds a least movement and a most
+  flashing for retuned patterns; add a pattern there when its response is retuned.
 - **Pulse followers rise fast and settle slowly.** A band wired into a pulse input
   (Bass Rings, Audio Flow and Cascade, Treble Prism and Sparks, Spectrum Visualizer
   bands) gets its own Smooth with Response 0.08 and Fall 0.25; hue, speed and

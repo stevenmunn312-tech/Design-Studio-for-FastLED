@@ -114,7 +114,7 @@
      "properties": {
       "value": 0,
       "response": 0.08,
-      "fall": 0.35
+      "fall": 0.28
      },
      "inputs": [
       {
@@ -265,7 +265,7 @@
      "properties": {
       "value": 0,
       "min": 0.02,
-      "max": 0.7
+      "max": 0.3
      },
      "inputs": [
       {
@@ -307,7 +307,7 @@
      "properties": {
       "value": 0,
       "inMin": 0.02,
-      "inMax": 0.7,
+      "inMax": 0.3,
       "outMin": 0.25,
       "outMax": 1,
       "clampOutput": false
@@ -362,7 +362,7 @@
      "properties": {
       "value": 0,
       "min": 0.02,
-      "max": 0.7
+      "max": 0.3
      },
      "inputs": [
       {
@@ -404,7 +404,7 @@
      "properties": {
       "value": 0,
       "inMin": 0.02,
-      "inMax": 0.7,
+      "inMax": 0.3,
       "outMin": 0.06,
       "outMax": 1,
       "clampOutput": false
@@ -719,7 +719,7 @@
      "properties": {
       "value": 0,
       "min": 0.1,
-      "max": 0.75
+      "max": 0.3
      },
      "inputs": [
       {
@@ -761,9 +761,9 @@
      "properties": {
       "value": 0,
       "inMin": 0.1,
-      "inMax": 0.75,
+      "inMax": 0.3,
       "outMin": 0.03,
-      "outMax": 0.45,
+      "outMax": 0.9,
       "clampOutput": false
      },
      "inputs": [
@@ -1111,7 +1111,7 @@
      "category": "field",
      "properties": {
       "fieldOp": "multiply",
-      "value": 0.8,
+      "value": 1,
       "t": 0.5
      },
      "inputs": [
@@ -1350,8 +1350,8 @@
       "value": 0,
       "inMin": 0.35,
       "inMax": 0.85,
-      "outMin": 0.3,
-      "outMax": -0.2,
+      "outMin": 0.36,
+      "outMax": -0.4,
       "clampOutput": false
      },
      "inputs": [

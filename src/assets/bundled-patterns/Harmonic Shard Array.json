@@ -770,7 +770,7 @@
      "properties": {
       "value": 0,
       "response": 0.08,
-      "fall": 0.4
+      "fall": 0.28
      },
      "inputs": [
       {
@@ -855,8 +855,8 @@
       "value": 0,
       "inMin": 0.25,
       "inMax": 0.95,
-      "outMin": "4.5*max(1, 0.55*max_dim/min_dim)",
-      "outMax": "8.5*max(1, 0.55*max_dim/min_dim)",
+      "outMin": "4*max(1, 0.55*max_dim/min_dim)",
+      "outMax": "10*max(1, 0.55*max_dim/min_dim)",
       "clampOutput": false
      },
      "inputs": [
@@ -951,7 +951,7 @@
      "properties": {
       "value": 0,
       "min": 0,
-      "max": 0.9
+      "max": 0.3
      },
      "inputs": [
       {
@@ -993,9 +993,9 @@
      "properties": {
       "value": 0,
       "inMin": 0,
-      "inMax": 0.9,
+      "inMax": 0.3,
       "outMin": 0.05,
-      "outMax": 0.36,
+      "outMax": 0.34,
       "clampOutput": false
      },
      "inputs": [
