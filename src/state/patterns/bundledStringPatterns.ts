@@ -2,7 +2,7 @@ import type { StudioEdge, StudioNode } from '../graphStore'
 import type { SavedPattern } from './patternLibrary'
 import { NODE_LIBRARY } from '../nodeLibrary'
 import { trailsDecayForTrail } from '../../nodes/composite/trails'
-import { PatternGraphBuilder } from './patternGraphBuilder'
+import { drawn, PatternGraphBuilder } from './patternGraphBuilder'
 
 type Seed = Omit<SavedPattern, 'id' | 'createdAt' | 'categoryId' | 'bundled'>
 type Engine = { type: string; props?: Record<string, unknown> }
@@ -118,21 +118,88 @@ const violet: Recipe['colors'] = ['#170035', '#a400e8', '#ff80df']
 const ice: Recipe['colors'] = ['#001850', '#2288ff', '#e4ffff']
 const candy: Recipe['colors'] = ['#320046', '#ff247c', '#ffc848']
 
-const standard: Recipe[] = [
+/** A standard graph too particular for a recipe. Its bed is named `base`, as a recipe's is. */
+function plain(name: string, draw: (b: PatternGraphBuilder) => string): Seed {
+  const [nodes, edges] = drawn(name, draw)
+  return { name, bestOn: ['string'], inputs: [], outputs: framePorts.map((port) => ({ ...port })), subgraph: { nodes, edges } }
+}
+
+/** A comet swings from one end of a night sky to the other and back, passing
+ *  behind a warm moon that hangs in the middle. */
+const moonComet = plain('String Moon Comet', (b) => {
+  b.node('haze', 'FieldNoise', { speed: 0.12, scale: 0.14, octaves: 1, seed: 5 })
+  b.stops('night', ['#020620', '#06144c', '#0c2a78'])
+  b.paint('base', 'haze', 'night', { low: 0.25, high: 0.8 })
+  b.node('swing', 'Wave', { frequency: 0.08 })
+  b.node('path', 'MapRange', { outMin: 0.02, outMax: 0.98 }).wire('swing', 'result', 'path', 'value')
+  b.node('head', 'Shape', { shape: 'ellipse', size: 1.6, scaleWithMatrix: false, thickness: 0, fill: '#c8e0ff' }).wire('path', 'result', 'head', 'cx')
+  b.node('tail', 'Trails', { decay: 0.27 }).wire('head', 'frame', 'tail', 'frame')
+  b.blend('sky', 'base', 'tail', 'screen')
+  b.node('moon', 'Shape', { shape: 'ellipse', size: 2.6, scaleWithMatrix: false, thickness: 2, fill: '#ffe8b0', edge: '#b07830' }).wire('sky', 'frame', 'moon', 'base')
+  return 'moon'
+})
+
+/** Drops in four sweet colours fall the same way at two speeds, each with a
+ *  bright head and a tail behind it. */
+const candyRain = plain('String Candy Rain', (b) => {
+  b.stops('sweets', ['#000000', '#ff3090', '#60002c', '#000000', '#000000', '#30f0a8', '#005030', '#000000'], [0, 0.05, 0.24, 0.4, 0.5, 0.55, 0.74, 0.9])
+  b.node('base', 'PaletteGradient', { angle: 180, repeat: 2, speed: 0.12 }).wire('sweets', 'palette', 'base', 'paletteIn')
+  b.stops('syrup', ['#000000', '#ffd040', '#603000', '#000000', '#000000', '#40a0ff', '#001c60', '#000000'], [0, 0.05, 0.2, 0.32, 0.5, 0.55, 0.7, 0.82])
+  b.node('near', 'PaletteGradient', { angle: 180, repeat: 2, speed: 0.2 }).wire('syrup', 'palette', 'near', 'paletteIn')
+  return b.blend('rain', 'base', 'near', 'lighten')
+})
+
+/** Seven candles set in evergreen. A draught widens and narrows each flame in
+ *  its own time, and a light flicker runs through them all. */
+const candleGarland = plain('String Candle Garland', (b) => {
+  b.node('string', 'GradientField', { repeat: 7 })
+  b.math('wick', 'difference', 'string', undefined, { value: 0.5 })
+  b.node('draught', 'FieldNoise', { speed: 0.8, scale: 0.35, octaves: 1, seed: 7 })
+  b.math('gutter', 'multiply', 'draught', undefined, { value: 0.42 })
+  b.math('flame', 'add', 'wick', 'gutter')
+  b.node('flicker', 'NoiseSignal', { speed: 1, min: 0.75, max: 1, octaves: 3, seed: 2 })
+  b.stops('wax', ['#fff4c0', '#ffc040', '#f06808', '#4c1404', '#063c10', '#042408'], [0, 0.16, 0.4, 0.55, 0.68, 1])
+  b.paint('base', 'flame', 'wax', { low: 0.12 })
+  b.wire('flicker', 'value', 'base', 'high')
+  return 'base'
+})
+
+/** A rose glow swells out from the middle twice a beat, lub then dub, and sinks
+ *  back to deep red. The beat moves where the palette starts, so the ends of
+ *  the string never flash. */
+const roseHeartbeat = plain('String Rose Heartbeat', (b) => {
+  b.node('pace', 'Interval', { interval: 1.25 })
+  b.node('lub', 'Envelope', { attack: 0.14, decay: 0.4 }).wire('pace', 'pulse', 'lub', 'trigger')
+  b.node('wait', 'Trigger', { triggerOp: 'delay', delayTime: 0.34 }).wire('pace', 'pulse', 'wait', 'trigger')
+  b.node('dub', 'Envelope', { attack: 0.14, decay: 0.7 }).wire('wait', 'out', 'dub', 'trigger')
+  b.node('soft', 'Math', { mathOp: 'multiply', b: 0.7 }).wire('dub', 'result', 'soft', 'a')
+  b.node('beat', 'Math', { mathOp: 'max' }).wire('lub', 'result', 'beat', 'a').wire('soft', 'result', 'beat', 'b')
+  b.node('swell', 'MapRange', { outMin: 0.6, outMax: 0.08 }).wire('beat', 'result', 'swell', 'value')
+  b.node('middle', 'ShapeField', { fieldMode: 'falloff', size: 0.02, range: 0.55 })
+  b.levels('heart', 'middle', 0, 1, { invert: true })
+  b.node('velvet', 'FieldNoise', { speed: 0.2, scale: 0.3, octaves: 1, seed: 4 })
+  b.math('body', 'mix', 'heart', 'velvet', { t: 0.3 })
+  b.stops('rose', ['#34000c', '#74041c', '#d81048', '#ff4078', '#ffb0c4'])
+  b.paint('base', 'body', 'rose')
+  b.wire('swell', 'result', 'base', 'low')
+  return 'base'
+})
+
+const standard: (Recipe | Seed)[] = [
   { name: 'String Ocean Drift', colors: ocean, base: { type: 'Pacifica', props: { speed: 0.18, scale: 0.38 } } },
   { name: 'String Ember Scanner', colors: ember, base: { type: 'Scanner', props: { speed: 0.28, width: 3, trail: 0.64, axis: 'horizontal' } } },
-  { name: 'String Moon Comet', colors: ice, base: { type: 'Juggle', props: { count: 1, speed: 0.22, seed: 101 } }, finish: juggleTails(0.5) },
+  moonComet,
   { name: 'String Carnival Juggle', colors: candy, base: { type: 'Juggle', props: { count: 7, speed: 0.48, seed: 102 } }, finish: juggleTails(0.33) },
   { name: 'String Forest Fireflies', colors: forest, base: { type: 'TwinkleFox', props: { speed: 0.2, density: 0.28, seed: 103 } } },
   { name: 'String Ice Diamonds', colors: ice, base: { type: 'TwinkleFox', props: { speed: 0.65, density: 0.55, seed: 104 } } },
   { name: 'String Sunset Confetti', colors: ember, base: { type: 'Confetti', props: { speed: 0.3, density: 0.12, trail: 0.45, seed: 105 } } },
-  { name: 'String Candy Rain', colors: candy, base: { type: 'Confetti', props: { speed: 0.65, density: 0.48, trail: 0.26, seed: 106 } } },
+  candyRain,
   { name: 'String Rainbow Conveyor', colors: candy, base: { type: 'Rainbow', props: { speed: 0.24, deltaHue: 9 } } },
   { name: 'String Silk Ribbon', colors: violet, base: { type: 'Pride2015', props: { speed: 0.2, scale: 0.25 } } },
-  { name: 'String Candle Garland', colors: ember, base: { type: 'Candle', props: { mode: 'perPixel', flicker: 0.38, warmth: 0.82 } } },
+  candleGarland,
   { name: 'String Lavender Plasma', colors: violet, base: { type: 'Plasma', props: { speed: 0.17 } } },
   { name: 'String Moss Marble', colors: forest, base: { type: 'Plasma', props: { plasmaStyle: 'sineGrid', speed: 0.14, scale: 0.36 } } },
-  { name: 'String Rose Heartbeat', colors: candy, base: { type: 'Breathe', props: { curve: 'heartbeat', bpm: 58, minLevel: 0.28 } } },
+  roseHeartbeat,
   { name: 'String Whitecap Stars', colors: ocean, base: { type: 'Pacifica', props: { speed: 0.26 } }, overlay: { type: 'TwinkleFox', props: { speed: 0.45, density: 0.16, seed: 108 } }, amount: 0.5 },
   { name: 'String Lantern Chase', colors: ember, base: { type: 'Candle', props: { mode: 'perPixel', warmth: 0.9 } }, overlay: { type: 'Scanner', props: { width: 2, speed: 0.32, trail: 0.56 } }, amount: 0.65 },
   { name: 'String Neon Duet', colors: violet, base: { type: 'Scanner', props: { speed: 0.23, width: 2 } }, overlay: { type: 'Juggle', props: { count: 2, speed: 0.55, seed: 109 } }, amount: 0.8, finish: juggleTails(0.5) },
@@ -246,7 +313,7 @@ const singingCandles = custom('String Singing Candles', (b) => {
   return 'base'
 })
 
-export const STANDARD_STRING_SEEDS = standard.map((recipe) => build(recipe, false))
+export const STANDARD_STRING_SEEDS = standard.map((entry) => 'subgraph' in entry ? entry : build(entry, false))
 /** The custom graphs sit at the positions their recipes had: ids are positional. */
 const audioSeeds = audio.map((recipe) => build(recipe, true))
 audioSeeds.splice(1, 0, vocalComet)

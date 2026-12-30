@@ -1,6 +1,7 @@
 import type { StudioEdge, StudioNode } from '../graphStore'
 import type { SavedPattern } from './patternLibrary'
 import { NODE_LIBRARY } from '../nodeLibrary'
+import { drawn } from './patternGraphBuilder'
 
 export interface WebsiteFeaturedPatternAsset {
   slug: string
@@ -202,15 +203,17 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
   asset(
     'mosslight-cloister',
     'Mosslight Cloister',
-    'Deep forest light with a near-imperceptible hue drift, like sun through old stone glass.',
+    'Glowing moss traces pointed arches over dark stone, mirrored left and right and always slowly regrowing.',
     ['earthy', 'calm', 'organic'],
     [
-      studioNode('forest', 'PaletteSelector', -1040, -100, { palette: 'forest' }),
-      studioNode('ocean', 'PaletteSelector', -1040, 140, { palette: 'ocean' }),
-      studioNode('mix', 'PaletteBlend', -760, 20, { amount: 0.22 }),
-      studioNode('noise', 'Noise', -460, 20, { noiseType: 'fbm', speed: 0.1, scale: 0.34, octaves: 5, palette: 'forest', seed: 812 }),
+      // Bright only in one narrow band, so the noise draws lines, not patches.
+      studioNode('moss', 'CustomPalette', -760, 20, {
+        colors: ['#04140c', '#0c3c14', '#4c9018', '#d0f050', '#2c7018', '#04140c'],
+        positions: [0, 0.2, 0.4, 0.6, 0.8, 1],
+      }),
+      studioNode('noise', 'Noise', -460, 20, { noiseType: 'fbm', speed: 0.5, scale: 0.25, octaves: 1, palette: 'forest', seed: 812 }),
       studioNode('mirror', 'Mirror', -160, 20, {
-        mirrorMode: 'quad',
+        mirrorMode: 'horizontal',
         glow: true,
         glowAmount: 0.18,
       }),
@@ -224,9 +227,7 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
       groupOutput('out', 720, 20),
     ],
     [
-      edge('e1', 'forest', 'palette', 'mix', 'paletteA', '#ff5cf0'),
-      edge('e2', 'ocean', 'palette', 'mix', 'paletteB', '#ff5cf0'),
-      edge('e3', 'mix', 'palette', 'noise', 'paletteIn', '#ff5cf0'),
+      edge('e3', 'moss', 'palette', 'noise', 'paletteIn', '#ff5cf0'),
       edge('e4', 'noise', 'frame', 'mirror', 'frame'),
       edge('e5', 'mirror', 'frame', 'shift', 'frame'),
       edge('e6', 'swing', 'result', 'lean', 'value', '#9aa0a6'),
@@ -238,86 +239,59 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
   asset(
     'paper-lantern-drift',
     'Paper Lantern Drift',
-    'Warm suspended lantern bands that sweep slowly and dissolve into silk.',
+    'Amber paper lanterns drift past in a slow row, each glowing from the middle with plum dusk between them.',
     ['warm', 'zen', 'architectural'],
-    [
-      studioNode('pal', 'Poline', -760, 40, {
-        anchorA: '#24122e',
-        anchorB: '#ff9f4c',
-        anchorC: '#ffe6a3',
-        points: 6,
-      }),
-      studioNode('scan', 'Scanner', -460, 40, {
-        speed: 0.1,
-        width: 3,
-        trail: 0.83,
-        axis: 'vertical',
-      }),
-      studioNode('array', 'Array', -120, 40, {
-        count: 7,
-        offsetX: 0,
-        offsetY: 1.4,
-        angle: 32,
-        scale: 0.9,
-        falloff: 0.78,
-        blendMode: 'lighten',
-      }),
-      studioNode('blur', 'Blur2D', 220, 40, { amount: 0.18 }),
-      studioNode('sat', 'Saturation', 500, 40, { amount: 1.3 }),
-      groupOutput('out', 780, 40),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'scan', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'scan', 'frame', 'array', 'frame'),
-      edge('e3', 'array', 'frame', 'blur', 'frame'),
-      edge('e4', 'blur', 'frame', 'sat', 'frame'),
-      edge('e5', 'sat', 'frame', 'out', 'frame'),
-    ],
+    // The ramp runs at 70 degrees so the lanterns line up along a string and
+    // also climb both sides of a ring.
+    ...drawn('Paper Lantern Drift', (b) => {
+      b.node('line', 'GradientField', { angle: 70, repeat: 4, speed: 0.03 })
+      b.math('spacing', 'difference', 'line', undefined, { value: 0.5 })
+      b.node('breeze', 'FieldNoise', { speed: 0.12, scale: 0.15, octaves: 1, seed: 9 })
+      b.node('sway', 'Constant', { value: 'min(6, 0.11*max_dim)' })
+      b.node('drift', 'FieldTransform', { edgeMode: 'mirror' }).wire('spacing', 'field', 'drift', 'field').wire('breeze', 'field', 'drift', 'dx').wire('sway', 'value', 'drift', 'strength')
+      b.math('dim', 'multiply', 'breeze', undefined, { value: 0.36 })
+      b.math('candles', 'subtract', 'drift', 'dim')
+      b.stops('paper', ['#1c0a2c', '#1c0a2c', '#7a1808', '#f06c14', '#ffb040', '#fff0c0'], [0, 0.25, 0.42, 0.62, 0.82, 1])
+      return b.paint('lanterns', 'candles', 'paper', { high: 0.38 })
+    }),
   ),
   asset(
     'moonpool-aviary',
     'Moonpool Aviary',
-    'Tiny flocking lights drift across a dark pool like bioluminescent birds.',
+    'Three coral birds beat their wings across a pale moon that wobbles on a deep blue pool.',
     ['floating', 'dreamy', 'cinematic'],
-    [
-      studioNode('backdrop', 'GradientFrame', -1040, -80, {
-        rA: 6,
-        gA: 14,
-        bA: 38,
-        rB: 18,
-        gB: 44,
-        bB: 82,
-        angle: 90,
-      }),
-      studioNode('pal', 'Poline', -1040, 220, {
-        anchorA: '#102448',
-        anchorB: '#7cecff',
-        anchorC: '#cdb8ff',
-        points: 6,
-      }),
-      studioNode('boids', 'Boids', -660, 80, {
-        speed: 0.12,
-        count: 18,
-        separation: 0.42,
-        alignment: 0.6,
-        cohesion: 0.46,
-        visualRange: 5,
-        colorMode: 'palette',
-        seed: 401,
-      }),
-      studioNode('blur', 'Blur2D', -340, 80, { amount: 0.22 }),
-      studioNode('blend', 'Blend', -20, 80, { blendMode: 'screen', amount: 0.32 }),
-      studioNode('sat', 'Saturation', 280, 80, { amount: 1.22 }),
-      groupOutput('out', 560, 80),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'boids', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'boids', 'frame', 'blur', 'frame'),
-      edge('e3', 'backdrop', 'frame', 'blend', 'a'),
-      edge('e4', 'blur', 'frame', 'blend', 'b'),
-      edge('e5', 'blend', 'frame', 'sat', 'frame'),
-      edge('e6', 'sat', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Moonpool Aviary', (b) => {
+      b.node('ripple', 'FieldNoise', { speed: 0.3, scale: 0.3, octaves: 1, seed: 6 })
+      b.node('wobble', 'Constant', { value: 'max(1, 0.09*min_dim)' })
+      b.node('round', 'Constant', { value: '0.24*min(1.7, sqrt(max_dim/min_dim))' })
+      b.node('disc', 'ShapeField', { fieldMode: 'distance', range: 0.55 }).wire('round', 'value', 'disc', 'size')
+      b.node('moon', 'FieldTransform').wire('disc', 'field', 'moon', 'field').wire('ripple', 'field', 'moon', 'dx').wire('wobble', 'value', 'moon', 'strength')
+      b.stops('pool', ['#06184c', '#082868', '#1858a8', '#6090d0', '#e8ecd8', '#fff4d0'], [0, 0.22, 0.4, 0.49, 0.54, 1])
+      b.paint('water', 'moon', 'pool')
+      b.node('span', 'Constant', { value: '0.17*min_dim/w' }).node('pen', 'Constant', { value: 'max(1.3, 0.065*min_dim)' })
+      // Two lines from the wing tips to the body. Lines add to what is under
+      // them, so the birds are drawn white on black and used as a mask.
+      const bird = (id: string, base: string | null, hz: number, phase: number, y: number, beat: number) => {
+        b.node(`${id}Flap`, 'Wave', { frequency: beat, phase })
+        b.node(`${id}Tip`, 'MapRange', { outMin: y + 0.07, outMax: y - 0.11 }).wire(`${id}Flap`, 'result', `${id}Tip`, 'value')
+        b.node(`${id}Fly`, 'Wave', { waveform: 'sawtooth', frequency: hz, phase, unipolar: true })
+        b.node(`${id}X`, 'MapRange', { outMin: -0.2, outMax: 1.2 }).wire(`${id}Fly`, 'result', `${id}X`, 'value')
+        b.node(`${id}L`, 'Math', { mathOp: 'subtract' }).wire(`${id}X`, 'result', `${id}L`, 'a').wire('span', 'value', `${id}L`, 'b')
+        b.node(`${id}R`, 'Math', { mathOp: 'add' }).wire(`${id}X`, 'result', `${id}R`, 'a').wire('span', 'value', `${id}R`, 'b')
+        const wing = (line: string, tip: string, under: string | null) => {
+          b.node(line, 'Line', { r: 255, g: 255, b: 255, y2: y })
+          b.wire(tip, 'result', line, 'x1').wire(`${id}Tip`, 'result', line, 'y1').wire(`${id}X`, 'result', line, 'x2').wire('pen', 'value', line, 'thickness')
+          if (under) b.wire(under, 'frame', line, 'base')
+        }
+        wing(`${id}Left`, `${id}L`, base)
+        wing(id, `${id}R`, `${id}Left`)
+      }
+      bird('lead', null, 0.08, 0, 0.35, 0.8)
+      bird('second', 'lead', 0.08, 0.84, 0.62, 0.9)
+      bird('third', 'second', 0.1, 0.45, 0.84, 1)
+      b.node('plumage', 'SolidColor', { r: 255, g: 60, b: 40 })
+      return b.blend('flock', 'water', 'plumage', 'normal', 'third')
+    }),
   ),
   asset(
     'quiet-filigree',
@@ -493,30 +467,16 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
   asset(
     'pearl-tissue',
     'Pearl Tissue',
-    'Living pearlescent cells evolve at an unhurried pace, halfway between water and cloud.',
+    'Round pearls in blush and cream, rimmed with lilac and teal, slide past each other like living cells.',
     ['organic', 'pearlescent', 'showpiece'],
-    [
-      studioNode('cloud', 'PaletteSelector', -1040, -80, { palette: 'cloud' }),
-      studioNode('ocean', 'PaletteSelector', -1040, 160, { palette: 'ocean' }),
-      studioNode('mix', 'PaletteBlend', -760, 40, { amount: 0.44 }),
-      studioNode('react', 'ReactionDiffusion', -460, 40, {
-        feed: 0.05,
-        kill: 0.061,
-        steps: 4,
-        seed: 111,
-      }),
-      studioNode('blur', 'Blur2D', -140, 40, { amount: 0.06 }),
-      studioNode('sat', 'Saturation', 140, 40, { amount: 1.28 }),
-      groupOutput('out', 420, 40),
-    ],
-    [
-      edge('e1', 'cloud', 'palette', 'mix', 'paletteA', '#ff5cf0'),
-      edge('e2', 'ocean', 'palette', 'mix', 'paletteB', '#ff5cf0'),
-      edge('e3', 'mix', 'palette', 'react', 'paletteIn', '#ff5cf0'),
-      edge('e4', 'react', 'frame', 'blur', 'frame'),
-      edge('e5', 'blur', 'frame', 'sat', 'frame'),
-      edge('e6', 'sat', 'frame', 'out', 'frame'),
-    ],
+    // Worley noise is 0 at the middle of each cell. The scale follows the panel,
+    // so a pearl stays three or more LEDs wide on the smallest.
+    ...drawn('Pearl Tissue', (b) => {
+      b.node('grain', 'Constant', { value: 'min(0.6, 0.1 + 8/min_dim)' })
+      b.node('cells', 'FieldNoise', { noiseType: 'worley', speed: 0.08, seed: 4 }).wire('grain', 'value', 'cells', 'scale')
+      b.stops('nacre', ['#fff8e8', '#ffd0d8', '#c8a0e0', '#58a8b8', '#30285c', '#18142c'], [0, 0.2, 0.42, 0.6, 0.78, 1])
+      return b.paint('pearls', 'cells', 'nacre', { low: 0.04, high: 0.85 })
+    }),
   ),
 ]
 

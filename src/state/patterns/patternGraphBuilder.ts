@@ -48,6 +48,28 @@ export class PatternGraphBuilder {
     this.wire(`${id}Saw`, 'result', `${id}Map`, 'value').wire(`${id}Map`, 'result', id, 'offset').wire(palette, 'palette', id, 'paletteIn')
     return id
   }
+  /** A field drawn through a palette. */
+  paint(id: string, field: string, palette: string, properties: Record<string, unknown> = {}): string {
+    this.node(id, 'FieldToFrame', properties).wire(field, 'field', id, 'field').wire(palette, 'palette', id, 'paletteIn')
+    return id
+  }
+  /** Field Math on two fields, or on one field and the `value` property. */
+  math(id: string, fieldOp: string, a: string, second?: string, properties: Record<string, unknown> = {}): string {
+    this.node(id, 'FieldMath', { fieldOp, ...properties }).wire(a, 'field', id, 'a')
+    if (second) this.wire(second, 'field', id, 'b')
+    return id
+  }
+  /** One field stretched between two levels. */
+  levels(id: string, field: string, low: number, high: number, properties: Record<string, unknown> = {}): string {
+    this.node(id, 'FieldLevels', { low, high, ...properties }).wire(field, 'field', id, 'field')
+    return id
+  }
+  /** Two frames blended at full strength, `mask` choosing where the second shows. */
+  blend(id: string, a: string, second: string, blendMode: string, mask?: string): string {
+    this.node(id, 'Blend', { blendMode, amount: 1 }).wire(a, 'frame', id, 'a').wire(second, 'frame', id, 'b')
+    if (mask) this.wire(mask, 'frame', id, 'mask')
+    return id
+  }
   /** The Group Output every pattern ends in, as node `out`. */
   output(): this {
     this.nodes.push({ id: 'out', type: 'studioNode', position: { x: 0, y: 0 },
@@ -72,4 +94,12 @@ export class PatternGraphBuilder {
     for (const n of nodes) { const c = level(n.id); const r = rows.get(c) ?? 0; n.position = { x: c * 320, y: r * 420 }; rows.set(c, r + 1) }
     return { nodes, edges }
   }
+}
+
+/** A whole graph with no inputs: `draw` returns the node whose frame is the output. */
+export function drawn(name: string, draw: (b: PatternGraphBuilder) => string): [StudioNode[], StudioEdge[]] {
+  const b = new PatternGraphBuilder(name)
+  const tail = draw(b)
+  const { nodes, edges } = b.output().wire(tail, 'frame', 'out', 'frame').arranged(['out'])
+  return [nodes, edges]
 }

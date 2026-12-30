@@ -2,6 +2,7 @@ import type { StudioEdge, StudioNode } from '../graphStore'
 import type { SavedPattern } from './patternLibrary'
 import type { PatternFormTag } from './patternTags'
 import { NODE_LIBRARY } from '../nodeLibrary'
+import { drawn } from './patternGraphBuilder'
 
 // Shelf one — the original curated audio-reactive examples.
 import auroraCometFoundry from '../../assets/bundled-patterns/Aurora Comet Foundry.json'
@@ -166,25 +167,24 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
       edge('e4', 'sat', 'frame', 'out', 'frame'),
     ],
   ),
+  // One slow octave of noise, wide enough to run round a ring as folded bands.
+  // The palette holds the dark sky for a quarter of its length, so the green
+  // edge always has night beside it.
   pattern(
     'Aurora Veil',
     [
-      studioNode('pal', 'Poline', -760, 40, {
-        anchorA: '#07141f',
-        anchorB: '#1fc6a4',
-        anchorC: '#dbfff5',
-        points: 5,
+      studioNode('sky', 'CustomPalette', -760, 40, {
+        colors: ['#04081c', '#04081c', '#5020b8', '#109878', '#40f0a0', '#c0ffd8', '#0c5868', '#04081c'],
+        positions: [0, 0.26, 0.37, 0.46, 0.55, 0.61, 0.68, 0.8],
       }),
-      studioNode('base', 'Noise', -440, 40, { noiseType: 'fbm', speed: 0.14, scale: 0.48, octaves: 5, palette: 'forest', seed: 312 }),
-      studioNode('kale', 'Mirror', -140, 40, { mirrorMode: 'radial', segments: 5 }),
-      studioNode('blur', 'Blur2D', 140, 40, { amount: 0.12 }),
-      groupOutput('out', 420, 40),
+      studioNode('base', 'Noise', -440, 40, { noiseType: 'fbm', speed: 0.6, scale: 0.09, octaves: 1, palette: 'forest', seed: 312 }),
+      studioNode('blur', 'Blur2D', -140, 40, { amount: 0.12 }),
+      groupOutput('out', 140, 40),
     ],
     [
-      edge('e1', 'pal', 'palette', 'base', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'base', 'frame', 'kale', 'frame'),
-      edge('e3', 'kale', 'frame', 'blur', 'frame'),
-      edge('e4', 'blur', 'frame', 'out', 'frame'),
+      edge('e1', 'sky', 'palette', 'base', 'paletteIn', '#ff5cf0'),
+      edge('e2', 'base', 'frame', 'blur', 'frame'),
+      edge('e3', 'blur', 'frame', 'out', 'frame'),
     ],
   ),
   pattern(
@@ -270,82 +270,67 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
       edge('e9', 'sat', 'frame', 'out', 'frame'),
     ],
   ),
+  // Three pointed bays between dark trunks, a leaf canopy over them, and shafts
+  // of sun that lean and travel across the bays.
   pattern(
     'Forest Cathedral',
-    [
-      studioNode('forest', 'PaletteSelector', -1040, -100, { palette: 'forest' }),
-      studioNode('ocean', 'PaletteSelector', -1040, 140, { palette: 'ocean' }),
-      studioNode('mix', 'PaletteBlend', -760, 20, { amount: 0.25 }),
-      studioNode('base', 'Noise', -460, 20, { noiseType: 'fbm', speed: 0.12, scale: 0.38, octaves: 5, palette: 'forest', seed: 771 }),
-      studioNode('mirror', 'Mirror', -160, 20, {
-        mirrorMode: 'quad',
-        glow: true,
-        glowAmount: 0.22,
-      }),
-      studioNode('swing', 'Wave', -460, 480, { rateUnit: 'BPM', bpm: 4, unipolar: true }),
-      // A sway of 3.6 to 32.4 degrees round the colour wheel.
-      studioNode('sway', 'MapRange', -160, 480, { inMin: 0, inMax: 1, outMin: 3.6, outMax: 32.4 }),
-      studioNode('shift', 'HueShift', 140, 20),
-      studioNode('blur', 'Blur2D', 440, 20, { amount: 0.08 }),
-      groupOutput('out', 720, 20),
-    ],
-    [
-      edge('e1', 'forest', 'palette', 'mix', 'paletteA', '#ff5cf0'),
-      edge('e2', 'ocean', 'palette', 'mix', 'paletteB', '#ff5cf0'),
-      edge('e3', 'mix', 'palette', 'base', 'paletteIn', '#ff5cf0'),
-      edge('e4', 'base', 'frame', 'mirror', 'frame'),
-      edge('e5', 'mirror', 'frame', 'shift', 'frame'),
-      edge('e9', 'swing', 'result', 'sway', 'value', '#9aa0a6'),
-      edge('e6', 'sway', 'result', 'shift', 'hueShift', '#9aa0a6'),
-      edge('e7', 'shift', 'frame', 'blur', 'frame'),
-      edge('e8', 'blur', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Forest Cathedral', (b) => {
+      b.node('height', 'GradientField', { angle: 90 }).node('bays', 'GradientField', { angle: 0, repeat: 3 })
+      b.math('piers', 'difference', 'bays', undefined, { value: 0.5 })
+      b.math('vault', 'subtract', 'height', 'piers')
+      b.levels('point', 'vault', 0.06, 0.18)
+      b.levels('between', 'piers', 0.28, 0.42, { invert: true })
+      b.math('arch', 'min', 'point', 'between')
+      b.node('rustle', 'FieldNoise', { speed: 0.4, scale: 0.6, octaves: 1, seed: 7 })
+      b.math('shade', 'multiply', 'height', undefined, { value: 0.9 })
+      b.math('leaves', 'subtract', 'rustle', 'shade')
+      b.stops('canopy', ['#1c0e04', '#22200a', '#146018', '#50c030'], [0, 0.2, 0.5, 1])
+      b.paint('wood', 'leaves', 'canopy', { high: 0.6 })
+      b.node('shaft', 'GradientField', { angle: 18, repeat: 2, speed: 0.05 })
+      b.math('beams', 'difference', 'shaft', undefined, { value: 0.5 })
+      b.stops('sun', ['#fff0a0', '#ffc840', '#a89020', '#1c6030', '#0a3424'], [0, 0.2, 0.45, 0.75, 1])
+      b.paint('light', 'beams', 'sun', { high: 0.5 })
+      b.stops('cut', ['#000000', '#ffffff'])
+      b.paint('window', 'arch', 'cut')
+      return b.blend('forest', 'wood', 'light', 'normal', 'window')
+    }),
   ),
+  // Three petals wound into a spiral: the radial mix leans each petal over,
+  // and the scroll with the spin keeps the flower opening outwards.
+  // `repeat` times one minus `radialMix` must be whole, or a seam shows at the left.
   pattern(
     'Spiral Bloom',
-    [
-      studioNode('pal', 'Poline', -760, 40, {
-        anchorA: '#160c26',
-        anchorB: '#9053ff',
-        anchorC: '#ffb0d7',
-        points: 6,
-      }),
-      studioNode('base', 'Spiral', -460, 40, { speed: 0.1, arms: 3 }),
-      studioNode('mirror', 'Mirror', -160, 40, {
-        mirrorMode: 'quad',
-        glow: true,
-        glowAmount: 0.18,
-      }),
-      studioNode('blur', 'Blur2D', 120, 40, { amount: 0.16 }),
-      groupOutput('out', 400, 40),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'base', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'base', 'frame', 'mirror', 'frame'),
-      edge('e3', 'mirror', 'frame', 'blur', 'frame'),
-      edge('e4', 'blur', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Spiral Bloom', (b) => {
+      b.stops('petals', ['#1c0638', '#7024d0', '#f048b0', '#ffb8d0', '#ffe8b0', '#e03c98', '#1c0638'], [0, 0.2, 0.45, 0.6, 0.68, 0.84, 1])
+      b.node('swirl', 'PolarGradient', { repeat: 5, radialMix: 0.4, spin: 0.05, radialScroll: -0.05 })
+      b.wire('petals', 'palette', 'swirl', 'paletteIn')
+      return 'swirl'
+    }),
   ),
+  // Three particles cross a dark mist, each on a new line every pass, and leave
+  // a vapour track that thins out over a second or two.
   pattern(
     'Cloud Chamber',
-    [
-      studioNode('pal', 'Poline', -760, 60, {
-        anchorA: '#0a1f3a',
-        anchorB: '#3d79ff',
-        anchorC: '#6ff7ff',
-        points: 6,
-      }),
-      studioNode('base', 'Noise', -420, 60, { noiseType: 'gabor', speed: 0.11, scale: 0.56, frequency: 1.4, orientation: 34, palette: 'ocean', seed: 901 }),
-      studioNode('blur', 'Blur2D', -120, 60, { amount: 0.1 }),
-      studioNode('sat', 'Saturation', 180, 60, { amount: 1.8 }),
-      groupOutput('out', 460, 60),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'base', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'base', 'frame', 'blur', 'frame'),
-      edge('e3', 'blur', 'frame', 'sat', 'frame'),
-      edge('e4', 'sat', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Cloud Chamber', (b) => {
+      b.node('fog', 'FieldNoise', { speed: 0.35, scale: 0.32, octaves: 1, seed: 9 })
+      b.stops('mist', ['#040a1c', '#0c2444', '#285078', '#6488b0'], [0, 0.35, 0.7, 1])
+      b.paint('cloud', 'fog', 'mist', { low: 0.25, high: 0.8 })
+      // `run` is how far past the far edge a pass goes, which is the wait before the next.
+      const particle = (id: string, base: string | null, hz: number, phase: number, along: 'cx' | 'cy', run: [number, number], seed: number, fill: string) => {
+        b.node(`${id}Clock`, 'Wave', { waveform: 'sawtooth', frequency: hz, phase, unipolar: true })
+        b.node(`${id}Go`, 'MapRange', { outMin: run[0], outMax: run[1] }).wire(`${id}Clock`, 'result', `${id}Go`, 'value')
+        b.node(`${id}Aim`, 'NoiseSignal', { speed: 0.02, min: -0.3, max: 1.3, seed })
+        b.node(`${id}Slant`, 'MapRange', { outMax: 0.5 }).wire(`${id}Clock`, 'result', `${id}Slant`, 'value').wire(`${id}Aim`, 'value', `${id}Slant`, 'outMin')
+        b.node(id, 'Shape', { shape: 'ellipse', size: 1, thickness: 0, fill })
+        b.wire(`${id}Go`, 'result', id, along).wire(`${id}Slant`, 'result', id, along === 'cx' ? 'cy' : 'cx')
+        if (base) b.wire(base, 'frame', id, 'base')
+      }
+      particle('alpha', null, 0.21, 0, 'cx', [0, 3], 3, '#ffffff')
+      particle('beta', 'alpha', 0.17, 0.4, 'cy', [0, 3.4], 14, '#b0f0ff')
+      particle('muon', 'beta', 0.25, 0.7, 'cx', [1, -1.6], 41, '#ffd8a0')
+      b.node('vapour', 'Trails', { decay: 0.25 }).wire('muon', 'frame', 'vapour', 'frame')
+      return b.blend('chamber', 'cloud', 'vapour', 'screen')
+    }),
   ),
   pattern(
     'Sunset Silk',
@@ -380,40 +365,26 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
       edge('e6', 'sat', 'frame', 'out', 'frame'),
     ],
   ),
+  // Blue threads one way and gold the other. The mask is a checker, so each
+  // thread passes over one neighbour and under the next.
   pattern(
     'Celestial Weave',
-    [
-      studioNode('pal', 'Poline', -760, 40, {
-        anchorA: '#0e1f4f',
-        anchorB: '#55d6ff',
-        anchorC: '#b075ff',
-        points: 6,
-      }),
-      studioNode('grad', 'PaletteGradient', -460, 40, {
-        angle: 28,
-        repeat: 3,
-        speed: 0.05,
-      }),
-      studioNode('array', 'Array', -120, 40, {
-        count: 6,
-        offsetX: 2,
-        offsetY: 2,
-        angle: 58,
-        scale: 0.88,
-        falloff: 0.72,
-        blendMode: 'lighten',
-      }),
-      studioNode('blur', 'Blur2D', 220, 40, { amount: 0.11 }),
-      studioNode('sat', 'Saturation', 500, 40, { amount: 1.55 }),
-      groupOutput('out', 780, 40),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'grad', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'grad', 'frame', 'array', 'frame'),
-      edge('e3', 'array', 'frame', 'blur', 'frame'),
-      edge('e4', 'blur', 'frame', 'sat', 'frame'),
-      edge('e5', 'sat', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Celestial Weave', (b) => {
+      b.stops('blue', ['#0c0e48', '#3848e8', '#b8d0ff', '#3848e8', '#0c0e48'])
+      b.node('warp', 'PaletteGradient', { angle: 45, repeat: 4 }).wire('blue', 'palette', 'warp', 'paletteIn')
+      b.stops('gold', ['#240a34', '#c88028', '#fff4c0', '#c88028', '#240a34'])
+      b.node('weft', 'PaletteGradient', { angle: 135, repeat: 4 }).wire('gold', 'palette', 'weft', 'paletteIn')
+      b.node('across', 'GradientField', { angle: 45, repeat: 2 }).node('down', 'GradientField', { angle: 135, repeat: 2 })
+      b.levels('odd', 'across', 0, 1, { steps: 2 })
+      b.levels('even', 'down', 0, 1, { steps: 2 })
+      b.math('over', 'difference', 'odd', 'even')
+      b.stops('cut', ['#000000', '#ffffff'])
+      b.paint('crossing', 'over', 'cut')
+      b.blend('cloth', 'warp', 'weft', 'normal', 'crossing')
+      b.stops('glow', ['#ffffff', '#ffffff', '#707090', '#585878', '#707090', '#ffffff'], [0, 0.15, 0.4, 0.55, 0.75, 1])
+      b.node('starlight', 'PaletteGradient', { angle: 160, repeat: 1, speed: 0.06 }).wire('glow', 'palette', 'starlight', 'paletteIn')
+      return b.blend('weave', 'cloth', 'starlight', 'multiply')
+    }),
   ),
   pattern(
     'Silver Shoal',
@@ -475,41 +446,24 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
       edge('e6', 'sat', 'frame', 'out', 'frame'),
     ],
   ),
+  // Teal swell lapping up and down with five lamps reflected round it. The same
+  // ripple bends both, so the reflections shiver with the water.
   pattern(
     'Quiet Harbor',
-    [
-      studioNode('backdrop', 'GradientFrame', -760, -80, {
-        rA: 4,
-        gA: 22,
-        bA: 68,
-        rB: 18,
-        gB: 104,
-        bB: 120,
-        angle: 90,
-      }),
-      studioNode('pal', 'PaletteSelector', -760, 200, { palette: 'ocean' }),
-      studioNode('pac', 'Pacifica', -420, 200, { speed: 0.12, scale: 0.46 }),
-      studioNode('blend', 'Blend', -100, 60, { blendMode: 'screen', amount: 0.2 }),
-      studioNode('mirror', 'Mirror', 200, 60, {
-        mirrorMode: 'vertical',
-        glow: true,
-        glowAmount: 0.1,
-      }),
-      studioNode('kale', 'Mirror', 500, 60, { mirrorMode: 'radial', segments: 4 }),
-      studioNode('blur', 'Blur2D', 780, 60, { amount: 0.07 }),
-      studioNode('sat', 'Saturation', 1060, 60, { amount: 1.22 }),
-      groupOutput('out', 1340, 60),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'pac', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'backdrop', 'frame', 'blend', 'a'),
-      edge('e3', 'pac', 'frame', 'blend', 'b'),
-      edge('e4', 'blend', 'frame', 'mirror', 'frame'),
-      edge('e5', 'mirror', 'frame', 'kale', 'frame'),
-      edge('e6', 'kale', 'frame', 'blur', 'frame'),
-      edge('e7', 'blur', 'frame', 'sat', 'frame'),
-      edge('e8', 'sat', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Quiet Harbor', (b) => {
+      b.node('lap', 'GradientField', { angle: 90, repeat: 2, speed: 0.04 })
+      b.math('wave', 'difference', 'lap', undefined, { value: 0.5 })
+      b.node('ripple', 'FieldNoise', { speed: 0.4, scale: 0.3, octaves: 1, seed: 8 })
+      b.node('swell', 'FieldTransform', { strength: 3, edgeMode: 'mirror' }).wire('wave', 'field', 'swell', 'field').wire('ripple', 'field', 'swell', 'dy')
+      b.stops('tide', ['#021034', '#053a74', '#0c78a4', '#60c8c8'], [0, 0.5, 0.8, 1])
+      b.paint('water', 'swell', 'tide', { high: 0.5 })
+      b.node('quay', 'GradientField', { gradientType: 'angular', repeat: 5, angle: 20 })
+      b.node('glint', 'FieldTransform', { strength: 4, sampling: 'nearest' }).wire('quay', 'field', 'glint', 'field').wire('ripple', 'field', 'glint', 'dx').wire('ripple', 'field', 'glint', 'dy')
+      b.math('spot', 'difference', 'glint', undefined, { value: 0.5 })
+      b.stops('lamps', ['#ffb848', '#d06810', '#301404', '#000000', '#000000'], [0, 0.18, 0.34, 0.48, 1])
+      b.paint('lights', 'spot', 'lamps', { high: 0.5 })
+      return b.blend('harbor', 'water', 'lights', 'screen')
+    }),
   ),
   pattern(
     'Lantern Orbit',
@@ -547,137 +501,81 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
       edge('e5', 'sat', 'frame', 'out', 'frame'),
     ],
   ),
+  // Four green threads and three violet ones turn against each other, passing
+  // through one another as a shuttle passes the warp.
   pattern(
     'Boreal Loom',
-    [
-      studioNode('pal', 'Poline', -760, 40, {
-        anchorA: '#061726',
-        anchorB: '#16a37e',
-        anchorC: '#9dffe4',
-        points: 6,
-      }),
-      studioNode('gabor', 'Noise', -460, 40, { noiseType: 'gabor', speed: 0.08, scale: 0.48, frequency: 0.85, orientation: 70, palette: 'ocean', seed: 688 }),
-      studioNode('kale', 'Mirror', -140, 40, { mirrorMode: 'radial', segments: 4 }),
-      studioNode('blur', 'Blur2D', 140, 40, { amount: 0.08 }),
-      studioNode('sat', 'Saturation', 420, 40, { amount: 1.65 }),
-      groupOutput('out', 700, 40),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'gabor', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'gabor', 'frame', 'kale', 'frame'),
-      edge('e3', 'kale', 'frame', 'blur', 'frame'),
-      edge('e4', 'blur', 'frame', 'sat', 'frame'),
-      edge('e5', 'sat', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Boreal Loom', (b) => {
+      b.stops('green', ['#001a14', '#00c878', '#a0ffd0', '#00c878', '#001a14', '#001a14'], [0, 0.15, 0.25, 0.35, 0.5, 1])
+      b.node('warp', 'PolarGradient', { repeat: 4, spin: 0.035 }).wire('green', 'palette', 'warp', 'paletteIn')
+      b.stops('violet', ['#0c0430', '#6020e0', '#e070ff', '#6020e0', '#0c0430', '#0c0430'], [0, 0.15, 0.25, 0.35, 0.5, 1])
+      b.node('weft', 'PolarGradient', { repeat: 3, spin: -0.05 }).wire('violet', 'palette', 'weft', 'paletteIn')
+      return b.blend('loom', 'warp', 'weft', 'lighten')
+    }),
   ),
+  // Five blossom petals fall at their own pace, rocking from side to side and
+  // tipping as they go.
   pattern(
     'Petal Drift',
-    [
-      studioNode('backdrop', 'GradientFrame', -1040, -80, {
-        rA: 28,
-        gA: 10,
-        bA: 36,
-        rB: 96,
-        gB: 18,
-        bB: 74,
-      }),
-      studioNode('pal', 'Poline', -1040, 220, {
-        anchorA: '#2a1234',
-        anchorB: '#ff5ea8',
-        anchorC: '#ffb6d8',
-        points: 6,
-      }),
-      studioNode('boids', 'Boids', -660, 80, {
-        speed: 0.18,
-        count: 28,
-        separation: 0.38,
-        alignment: 0.62,
-        cohesion: 0.48,
-        visualRange: 5,
-        colorMode: 'palette',
-        seed: 233,
-      }),
-      studioNode('blur', 'Blur2D', -340, 80, { amount: 0.18 }),
-      studioNode('blend', 'Blend', -20, 80, { blendMode: 'screen', amount: 0.36 }),
-      studioNode('sat', 'Saturation', 280, 80, { amount: 1.35 }),
-      groupOutput('out', 560, 80),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'boids', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'boids', 'frame', 'blur', 'frame'),
-      edge('e3', 'backdrop', 'frame', 'blend', 'a'),
-      edge('e4', 'blur', 'frame', 'blend', 'b'),
-      edge('e5', 'blend', 'frame', 'sat', 'frame'),
-      edge('e6', 'sat', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Petal Drift', (b) => {
+      b.node('dusk', 'GradientFrame', { rA: 34, gA: 6, bA: 56, rB: 104, gB: 18, bB: 84, angle: 90 })
+      b.node('size', 'Constant', { value: 'max(1.4, 0.115*min_dim)' })
+      const petal = (id: string, base: string, hz: number, phase: number, x: number, sway: number, turn: number, fill: string) => {
+        b.node(`${id}Fall`, 'Wave', { waveform: 'sawtooth', frequency: hz, phase, unipolar: true })
+        b.node(`${id}Rock`, 'Wave', { frequency: hz * 2.3, phase })
+        b.node(`${id}X`, 'MapRange', { inMin: -1, outMin: x - sway, outMax: x + sway }).wire(`${id}Rock`, 'result', `${id}X`, 'value')
+        b.node(`${id}Turn`, 'MapRange', { inMin: -1, outMin: turn - 75, outMax: turn + 75 }).wire(`${id}Rock`, 'result', `${id}Turn`, 'value')
+        b.node(id, 'Shape', { shape: 'ellipse', scaleWithMatrix: false, aspect: 1.8, thickness: 0, fill })
+        b.wire('size', 'value', id, 'size').wire(base, 'frame', id, 'base').wire(`${id}Fall`, 'result', id, 'cy')
+        b.wire(`${id}X`, 'result', id, 'cx').wire(`${id}Turn`, 'result', id, 'rotation')
+      }
+      petal('one', 'dusk', 0.08, 0, 0.28, 0.12, 20, '#ff6aa8')
+      petal('two', 'one', 0.072, 0.6, 0.7, 0.12, -30, '#ffb0cc')
+      petal('three', 'two', 0.085, 0.4, 0.5, 0.14, 60, '#f04890')
+      petal('four', 'three', 0.076, 0.2, 0.82, 0.1, 0, '#ff8cb8')
+      petal('five', 'four', 0.068, 0.8, 0.16, 0.1, -60, '#ffd0dc')
+      b.node('soft', 'Blur2D', { amount: 0.12 }).wire('five', 'frame', 'soft', 'frame')
+      return 'soft'
+    }),
   ),
+  // Diamond panes in black lead. Two stepped diagonals give every pane one
+  // level, so it takes one colour, and the jewels move round once in 33 s.
   pattern(
     'Cathedral Glass',
-    [
-      studioNode('pal', 'Poline', -760, 40, {
-        anchorA: '#102040',
-        anchorB: '#25e6c8',
-        anchorC: '#78a6ff',
-        points: 7,
-      }),
-      studioNode('grad', 'PaletteGradient', -460, 40, {
-        angle: 90,
-        repeat: 5,
-        speed: 0.03,
-      }),
-      studioNode('mirror', 'Mirror', -140, 40, {
-        mirrorMode: 'quad',
-        glow: true,
-        glowAmount: 0.2,
-      }),
-      studioNode('kale', 'Mirror', 160, 40, { mirrorMode: 'radial', segments: 7 }),
-      studioNode('blur', 'Blur2D', 440, 40, { amount: 0.1 }),
-      studioNode('sat', 'Saturation', 720, 40, { amount: 1.7 }),
-      groupOutput('out', 1000, 40),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'grad', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'grad', 'frame', 'mirror', 'frame'),
-      edge('e3', 'mirror', 'frame', 'kale', 'frame'),
-      edge('e4', 'kale', 'frame', 'blur', 'frame'),
-      edge('e5', 'blur', 'frame', 'sat', 'frame'),
-      edge('e6', 'sat', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Cathedral Glass', (b) => {
+      b.node('rise', 'GradientField', { angle: 45 }).node('fall', 'GradientField', { angle: 135 })
+      b.levels('row', 'rise', 0, 1, { steps: 5 })
+      b.levels('column', 'fall', 0, 1, { steps: 5 })
+      b.math('pane', 'mix', 'row', 'column', { t: 0.36 })
+      // Neighbours in this order mix to a clean colour, so no pane turns grey.
+      b.stops('jewels', ['#f01020', '#ffc010', '#10b840', '#1838f8', '#f01020', '#ffc010', '#10b840', '#f01020'])
+      b.node('turn', 'Wave', { waveform: 'sawtooth', frequency: 0.03, unipolar: true })
+      b.node('daylight', 'PaletteTransform').wire('jewels', 'palette', 'daylight', 'paletteIn').wire('turn', 'result', 'daylight', 'offset')
+      b.paint('glass', 'pane', 'daylight')
+      b.node('riseBars', 'GradientField', { angle: 45, repeat: 4 }).node('fallBars', 'GradientField', { angle: 135, repeat: 4 })
+      b.math('riseLead', 'difference', 'riseBars', undefined, { value: 0.5 })
+      b.math('fallLead', 'difference', 'fallBars', undefined, { value: 0.5 })
+      b.math('lead', 'min', 'riseLead', 'fallLead')
+      b.stops('came', ['#06060e', '#ffffff'])
+      b.paint('leading', 'lead', 'came', { low: 0.02, high: 0.15 })
+      return b.blend('window', 'glass', 'leading', 'multiply')
+    }),
   ),
+  // Ink dropped in water: distance from the centre roughened by noise, with the
+  // palette running outwards through it. The grain follows the panel size.
   pattern(
     'Ink Bloom',
-    [
-      studioNode('backdrop', 'GradientFrame', -1040, -80, {
-        rA: 6,
-        gA: 12,
-        bA: 40,
-        rB: 18,
-        gB: 46,
-        bB: 110,
-        angle: 90,
-      }),
-      studioNode('pal', 'Poline', -1040, 220, {
-        anchorA: '#090f28',
-        anchorB: '#3055ff',
-        anchorC: '#2df0c8',
-        points: 6,
-      }),
-      studioNode('noise', 'Noise', -660, 80, { noiseType: 'fbm', speed: 0.1, scale: 0.4, octaves: 5, palette: 'forest', seed: 477 }),
-      studioNode('mirror', 'Mirror', -340, 80, { mirrorMode: 'quad', glow: false }),
-      studioNode('blend', 'Blend', -20, 80, { blendMode: 'overlay', amount: 0.34 }),
-      studioNode('blur', 'Blur2D', 280, 80, { amount: 0.04 }),
-      studioNode('sat', 'Saturation', 560, 80, { amount: 1.5 }),
-      groupOutput('out', 840, 80),
-    ],
-    [
-      edge('e1', 'pal', 'palette', 'noise', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'noise', 'frame', 'mirror', 'frame'),
-      edge('e3', 'backdrop', 'frame', 'blend', 'a'),
-      edge('e4', 'mirror', 'frame', 'blend', 'b'),
-      edge('e5', 'blend', 'frame', 'blur', 'frame'),
-      edge('e6', 'blur', 'frame', 'sat', 'frame'),
-      edge('e7', 'sat', 'frame', 'out', 'frame'),
-    ],
+    ...drawn('Ink Bloom', (b) => {
+      b.node('drop', 'GradientField', { gradientType: 'radial' })
+      b.node('grain', 'Constant', { value: 'min(1, 0.12 + 7/min_dim)' })
+      b.node('plume', 'FieldNoise', { speed: 0.14, octaves: 3, seed: 5 }).wire('grain', 'value', 'plume', 'scale')
+      b.levels('fingers', 'plume', 0.2, 0.8)
+      b.math('ink', 'mix', 'drop', 'fingers', { t: 0.4 })
+      b.stops('water', ['#04042a', '#1c0c80', '#7828ff', '#c060ff', '#00c0d0', '#065878', '#04042a'], [0, 0.16, 0.34, 0.42, 0.56, 0.72, 0.9])
+      b.node('clock', 'Wave', { waveform: 'sawtooth', frequency: 0.07, amplitude: -1, offset: 1 })
+      b.node('spread', 'PaletteTransform').wire('water', 'palette', 'spread', 'paletteIn').wire('clock', 'result', 'spread', 'offset')
+      return b.paint('bloom', 'ink', 'spread', { low: 0.1, high: 0.75 })
+    }),
   ),
   pattern(
     'Starlace Canopy',
@@ -943,7 +841,7 @@ const BUNDLED_BEST_ON: Record<string, PatternFormTag[]> = {
   // Standard shelf
   'Azure Tideglass': ['string', 'ring'],
   'Aurora Veil': ['ring'],
-  'Kaleido Reef': ['matrix', 'ring'],
+  'Kaleido Reef': ['matrix'],
   'Velvet Prism': ['string', 'ring'],
   'Moonlit Lanterns': ['string', 'ring'],
   'Forest Cathedral': ['matrix'],
@@ -955,18 +853,15 @@ const BUNDLED_BEST_ON: Record<string, PatternFormTag[]> = {
   'Lantern Orbit': ['string', 'ring'],
   'Boreal Loom': ['ring'],
   'Petal Drift': ['matrix'],
-  'Cathedral Glass': ['matrix', 'ring'],
+  'Cathedral Glass': ['matrix'],
   'Ink Bloom': ['matrix'],
   'Starlace Canopy': ['string', 'ring'],
 
-  // The website's featured patterns and Opaline Sunset. Seven are close
-  // relations of a pattern above and take its tag: Roseglass Quietude of
-  // Sunset Silk, Mosslight Cloister of Forest Cathedral, Paper Lantern Drift
-  // of Lantern Orbit, Moonpool Aviary of Petal Drift, Quiet Filigree of
-  // Celestial Weave and Pearl Tissue of Reaction Bloom; Echo Basin is a flow
-  // field like Silver Shoal and names none. The other four were drawn for a
-  // matrix and checked on one: a ring of light, a hex tiling, a flower and a
-  // horizon all need the second axis.
+  // The website's featured patterns and Opaline Sunset. Paper Lantern Drift is
+  // a row of lanterns, which a line and a circle both hold. The rest were drawn
+  // for a matrix and checked on one: silk folds, moss tracery, birds over a
+  // moon, pearls, a ring of light, a hex tiling, a flower and a horizon all
+  // need the second axis.
   'Stillwater Halo': ['matrix'],
   'Roseglass Quietude': ['matrix'],
   'Mosslight Cloister': ['matrix'],
