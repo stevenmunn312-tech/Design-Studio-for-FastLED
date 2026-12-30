@@ -245,11 +245,16 @@ function poolBytes(
 ): number {
   const p = (node.data.properties ?? {}) as Record<string, unknown>
   // A wired Count can reach the maximum, so it is charged that. So is a saved
-  // Count that is not a number, which only a hand-edited file holds: the emitter
-  // (`poolCpp`) then sizes the pool from the library default, so this reads
-  // high, by at most 2,880 bytes a node.
+  // Count that is neither a number nor numeric text, which only a hand-edited
+  // file holds: the emitter (`poolCpp`) then sizes the pool from the library
+  // default, so this reads high, by at most 2,880 bytes a node. Blank text and
+  // booleans are caught here too, because `Number` would turn them into 0 or 1
+  // and the pool would be charged smaller than the one the emitter declares.
+  const raw = p.count
+  const plainCount = raw == null || (typeof raw === 'number' && Number.isFinite(raw))
+    || (typeof raw === 'string' && raw.trim() !== '' && Number.isFinite(Number(raw)))
   const countPool = (fallback: number, bounds: { min: number; max: number }) => countPoolSize(
-    edges.some((e) => e.target === node.id && e.targetHandle === 'count') || !Number.isFinite(Number(p.count ?? fallback)),
+    edges.some((e) => e.target === node.id && e.targetHandle === 'count') || !plainCount,
     p.count, fallback, bounds)
   switch (node.data.nodeType) {
     // simulations/codegen.ts `_bx_`…`_bny_`: six floats a slot, and an int more

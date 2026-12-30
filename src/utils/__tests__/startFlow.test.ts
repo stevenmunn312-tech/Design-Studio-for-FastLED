@@ -180,7 +180,7 @@ describe('startFlow', () => {
     startTemplateById(id)
     const { nodes, edges, graphData } = useGraphStore.getState()
     const estimate = estimateFirmwareRam(nodes, edges, undefined, graphData)!
-    // The player figure exists and counts the patterns, so the gate has something to judge.
+    // The player figure exists, so the gate has something to judge.
     expect(sdPlayerStaticRamBytes(nodes, edges, estimate.internalBytes, graphData)).toBeGreaterThan(estimate.internalBytes)
     expect(findFirmwareRamBudgetIssue(nodes, edges, undefined, graphData)).toBeNull()
   })
