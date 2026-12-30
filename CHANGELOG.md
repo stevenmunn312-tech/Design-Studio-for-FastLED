@@ -11,6 +11,12 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- Four Start Gallery starters for controlling LEDs without a wired knob:
+  **Touch Screen Control** (a custom touch screen with a slider per property),
+  **IR Remote** (the kit remote stepping patterns, dimming and blacking out),
+  **Web Remote** (a phone page shaping a fire and the LEDs' brightness) and
+  **ESP-NOW Dimmer** (a second board dimming the LEDs by radio). The screen and
+  phone starters open with their controls already made and wired.
 - Two sensor parts come with the app, so Digital Sensor and Analog Sensor work
   with no download: the **Omron SS-01GL lever microswitch** and the **DFRobot
   capacitive soil moisture sensor** (SEN0193). The two nodes' Help examples use

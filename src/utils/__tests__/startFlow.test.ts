@@ -17,13 +17,14 @@ import {
 } from '../startFlow'
 import { liveExampleForNode } from '../../components/HelpModal/liveExamples'
 import { NODE_LIBRARY } from '../../state/nodeLibrary'
-import { useGraphStore, type StudioNode } from '../../state/graphStore'
+import { useGraphStore, type StudioEdge, type StudioNode } from '../../state/graphStore'
+import { evaluateGraphFull } from '../../state/graphEvaluator'
 import { useProjectStore } from '../../state/projectStore'
 import { useUiStore } from '../../state/uiStore'
 import { blankWorkspace, type PersistedWorkspace } from '../../state/workspacePersistence'
 import { useUploadStore } from '../../state/upload/uploadStore'
 import { DEFAULT_BOARD_PROFILE_ID, MUSIC_PLAYER_BOARD_PROFILE_ID } from '../../build/hardware'
-import { validateGraph } from '../validateGraph'
+import { buildGraphDiagnostics, validateGraph } from '../validateGraph'
 
 const defaultDecision = useUiStore.getState().requestNewProjectDecision
 const defaultConfirm = useUiStore.getState().requestConfirm
@@ -284,6 +285,73 @@ describe('startFlow', () => {
       await settle()
       expect(demoNames()).toEqual([])
       expect(useUiStore.getState().statusText).toBe('The demo track could not be loaded. Drop your own songs into the Music Library.')
+    })
+  })
+
+  /*
+   * The control starters open with their controls made, not listed: each is
+   * a wire from the host to the property, as a user's own would be.
+   */
+  describe('a control starter', () => {
+    const loaded = (id: string) => {
+      startTemplateById(id)
+      const { nodes, edges, displayDocuments } = useGraphStore.getState()
+      const byType = (type: string) => nodes.find((node) => node.data.nodeType === type)!
+      const wires = (source: StudioNode) => edges.filter((edge) => edge.source === source.id)
+        .map((edge) => `${nodes.find((node) => node.id === edge.target)!.data.nodeType}.${edge.targetHandle}`)
+      return { nodes, edges, displayDocuments, byType, wires }
+    }
+
+    const ledStatus = (nodes: StudioNode[], edges: StudioEdge[]) => {
+      const output = nodes.find((node) => node.data.nodeType === 'MatrixOutput')!
+      return (evaluateGraphFull(nodes, edges, 1, 16, 16, {}, true).outputs.get(output.id)?.display as {
+        status: { enabled: boolean; brightness: number }
+      }).status
+    }
+
+    it('opens the touch screen starter with a design holding a placed control per wire', () => {
+      const { nodes, edges, displayDocuments, byType, wires } = loaded('touch-screen-control')
+      const panel = byType('TransportDisplay')
+      const touch = byType('TouchInput')
+      expect(touch.data.properties.panelId).toBe(panel.id)
+      expect(wires(touch)).toEqual(['MatrixOutput.brightness', 'Blobs.speed', 'Blobs.size', 'Blobs.count'])
+      const design = displayDocuments[String(panel.data.properties.displayId)]
+      expect(design.widgets.map((widget) => [widget.type, widget.label, Boolean(widget.bounds)])).toEqual([
+        ['Slider', 'Brightness', true],
+        ['Slider', 'Speed', true],
+        ['Slider', 'Size', true],
+        ['Slider', 'Count', true],
+      ])
+      expect(validateGraph(nodes, edges).errors).toEqual([])
+      expect(buildGraphDiagnostics(nodes, edges, { selectedFqbn: 'esp32:esp32:esp32' })
+        .filter((diagnostic) => diagnostic.id !== 'supply-prompt')).toEqual([])
+      // A control rests where its property is, so the LEDs open lit.
+      expect(ledStatus(nodes, edges)).toMatchObject({ enabled: true, brightness: 1 })
+    })
+
+    it('opens the Web Remote starter with a phone control per property', () => {
+      const { nodes, edges, byType, wires } = loaded('web-remote')
+      const remote = byType('WebRemoteInput')
+      expect(wires(remote)).toEqual([
+        'MatrixOutput.enabled', 'MatrixOutput.brightness',
+        'Fire.cooling', 'Fire.sparking', 'Fire.intensity', 'Fire.turbulence',
+      ])
+      expect((remote.data.properties.controls as { type: string; label: string }[])
+        .map((control) => [control.type, control.label])).toEqual([
+        ['Toggle', 'Enabled'], ['Slider', 'Brightness'],
+        ['Slider', 'Cooling'], ['Slider', 'Sparking'], ['Slider', 'Intensity'], ['Slider', 'Turbulence'],
+      ])
+      expect(validateGraph(nodes, edges).errors).toEqual([])
+      expect(ledStatus(nodes, edges)).toMatchObject({ enabled: true, brightness: 1 })
+    })
+
+    it('opens the IR Remote and ESP-NOW starters with every wire live', () => {
+      for (const id of ['ir-remote', 'esp-now-dimmer']) {
+        const { nodes, edges } = loaded(id)
+        expect(validateGraph(nodes, edges).errors, id).toEqual([])
+        expect(buildGraphDiagnostics(nodes, edges, { selectedFqbn: 'esp32:esp32:esp32' })
+          .filter((diagnostic) => diagnostic.id !== 'supply-prompt'), id).toEqual([])
+      }
     })
   })
 
