@@ -560,7 +560,7 @@ function emberStorm() {
   const g = new AudioPackBuilder('Ember Storm')
   g.stops('ember', ['#600800', '#ff4000', '#ff8800', '#ffc050'])
   g.byMood('rate', 0.4, 1)
-  g.byMood('many', 0.6, 1)
+  g.byMood('many', 0.85, 1)
   g.node('embers', 'DigitalRain', { direction: 'right', tailLength: 9, flicker: 0.1, seed: 3 })
   g.wire('ember', 'palette', 'embers', 'paletteIn').wire('rate', 'result', 'embers', 'speed').wire('many', 'result', 'embers', 'density')
   // Tilted so they climb as they fly, and enlarged so the turn leaves no empty corner.
@@ -569,7 +569,10 @@ function emberStorm() {
   g.node('sparks', 'BrightnessMod', { brightness: 1.7 })
   g.wire('wind', 'frame', 'sparks', 'frame')
   // Fronts of firelit smoke cross the same way, torn by noise.
-  g.byMood('gust', 0.06, 0.3)
+  // The storm's own pace follows loudness, which goes on rising after the mood is full.
+  g.node('slow', 'Smooth', { response: 1.2 })
+  g.wire('features', 'loudness', 'slow', 'value')
+  g.map('gust', 'slow', 'result', 0.06, 0.5, 0.02, 0.75)
   g.node('fronts', 'GradientField', { angle: 160, repeat: 1 })
   g.wire('gust', 'result', 'fronts', 'speed')
   g.node('billow', 'FieldMath', { fieldOp: 'difference', value: 0.5 })

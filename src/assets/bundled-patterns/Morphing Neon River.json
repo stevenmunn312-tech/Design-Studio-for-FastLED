@@ -113,7 +113,7 @@
           "properties": {
             "value": 0,
             "response": 0.08,
-            "fall": 0.4
+            "fall": 0.3
           },
           "inputs": [
             {
@@ -264,7 +264,7 @@
           "properties": {
             "value": 0,
             "min": 0.02,
-            "max": 0.6
+            "max": 0.7
           },
           "inputs": [
             {
@@ -306,9 +306,9 @@
           "properties": {
             "value": 0,
             "inMin": 0.02,
-            "inMax": 0.6,
+            "inMax": 0.7,
             "outMin": 0.04,
-            "outMax": 0.45,
+            "outMax": 0.55,
             "clampOutput": false
           },
           "inputs": [
@@ -451,11 +451,35 @@
         }
       },
       {
-        "id": "bend",
+        "id": "turns",
         "type": "studioNode",
         "position": {
           "x": 0,
           "y": 420
+        },
+        "data": {
+          "label": "Constant",
+          "nodeType": "Constant",
+          "category": "math",
+          "properties": {
+            "value": "min(0.6, 0.12 + 5/w)"
+          },
+          "inputs": [],
+          "outputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "bend",
+        "type": "studioNode",
+        "position": {
+          "x": 320,
+          "y": 840
         },
         "data": {
           "label": "Field Noise",
@@ -463,9 +487,9 @@
           "category": "field",
           "properties": {
             "noiseType": "fbm",
-            "speed": 0.12,
-            "scale": 0.26,
-            "octaves": 2,
+            "speed": 0.2,
+            "scale": 0.3,
+            "octaves": 1,
             "seed": 5,
             "wrapX": false,
             "noiseShape": "plain",
@@ -522,7 +546,7 @@
           "nodeType": "FieldTransform",
           "category": "field",
           "properties": {
-            "strength": 5,
+            "strength": 3,
             "angle": 0,
             "spin": 0,
             "zoom": 1,
@@ -603,12 +627,12 @@
               "#0060ff",
               "#00c8ff",
               "#00ff9c",
-              "#004038"
+              "#007868"
             ],
             "positions": [
               0,
               0.35,
-              0.65,
+              0.7,
               1
             ]
           },
@@ -709,8 +733,8 @@
           "category": "math",
           "properties": {
             "value": 0,
-            "min": 0,
-            "max": 1
+            "min": 0.4,
+            "max": 0.66
           },
           "inputs": [
             {
@@ -751,8 +775,8 @@
           "category": "math",
           "properties": {
             "value": 0,
-            "inMin": 0,
-            "inMax": 1,
+            "inMin": 0.4,
+            "inMax": 0.66,
             "outMin": 0.5,
             "outMax": 0.75,
             "clampOutput": false
@@ -861,7 +885,7 @@
           "nodeType": "Constant",
           "category": "math",
           "properties": {
-            "value": "min(8, 0.5*h)"
+            "value": "min(8, 0.8*h*min(1, 0.25 + h/w))"
           },
           "inputs": [],
           "outputs": [
@@ -874,10 +898,53 @@
         }
       },
       {
+        "id": "sway",
+        "type": "studioNode",
+        "position": {
+          "x": 640,
+          "y": 840
+        },
+        "data": {
+          "label": "Field Levels",
+          "nodeType": "FieldLevels",
+          "category": "field",
+          "properties": {
+            "low": 0.25,
+            "high": 0.75,
+            "steps": 1,
+            "invert": false
+          },
+          "inputs": [
+            {
+              "id": "field",
+              "label": "Field",
+              "dataType": "field"
+            },
+            {
+              "id": "low",
+              "label": "Low",
+              "dataType": "float"
+            },
+            {
+              "id": "high",
+              "label": "High",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "field",
+              "label": "Field",
+              "dataType": "field"
+            }
+          ]
+        }
+      },
+      {
         "id": "meander",
         "type": "studioNode",
         "position": {
-          "x": 320,
+          "x": 960,
           "y": 840
         },
         "data": {
@@ -963,19 +1030,19 @@
           "category": "color",
           "properties": {
             "colors": [
-              "#20206c",
-              "#303088",
+              "#222278",
+              "#323292",
               "#ffffff",
               "#ffffff",
-              "#303088",
-              "#20206c"
+              "#323292",
+              "#222278"
             ],
             "positions": [
               0,
-              0.16,
-              0.3,
-              0.7,
-              0.84,
+              0.2,
+              0.34,
+              0.66,
+              0.8,
               1
             ]
           },
@@ -1014,7 +1081,7 @@
         "id": "bed",
         "type": "studioNode",
         "position": {
-          "x": 640,
+          "x": 1280,
           "y": 840
         },
         "data": {
@@ -1206,6 +1273,15 @@
         "reconnectable": "target"
       },
       {
+        "id": "turns-value-bend-scale",
+        "source": "turns",
+        "sourceHandle": "value",
+        "target": "bend",
+        "targetHandle": "scale",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
         "id": "ripples-field-flow-field",
         "source": "ripples",
         "sourceHandle": "field",
@@ -1269,6 +1345,15 @@
         "reconnectable": "target"
       },
       {
+        "id": "bend-field-sway-field",
+        "source": "bend",
+        "sourceHandle": "field",
+        "target": "sway",
+        "targetHandle": "field",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
         "id": "across-field-meander-field",
         "source": "across",
         "sourceHandle": "field",
@@ -1278,8 +1363,8 @@
         "reconnectable": "target"
       },
       {
-        "id": "bend-field-meander-dy",
-        "source": "bend",
+        "id": "sway-field-meander-dy",
+        "source": "sway",
         "sourceHandle": "field",
         "target": "meander",
         "targetHandle": "dy",

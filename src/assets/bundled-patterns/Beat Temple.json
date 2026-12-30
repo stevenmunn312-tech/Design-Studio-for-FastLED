@@ -113,7 +113,7 @@
      "properties": {
       "value": 0,
       "response": 0.08,
-      "fall": 0.4
+      "fall": 0.3
      },
      "inputs": [
       {
@@ -596,13 +596,13 @@
      "category": "color",
      "properties": {
       "colors": [
-       "#ffb030",
-       "#c02880",
-       "#28106a",
-       "#0a8090",
-       "#28106a",
-       "#c02880",
-       "#ffb030"
+       "#c030c0",
+       "#5020b0",
+       "#2040c0",
+       "#0a90a0",
+       "#2040c0",
+       "#5020b0",
+       "#c030c0"
       ],
       "positions": [
        0,
@@ -930,15 +930,17 @@
      "category": "color",
      "properties": {
       "colors": [
+       "#ff7000",
        "#000000",
        "#000000",
-       "#a04010",
-       "#ffd080"
+       "#e05000",
+       "#ffa020"
       ],
       "positions": [
        0,
-       0.55,
-       0.8,
+       0.12,
+       0.45,
+       0.62,
        1
       ]
      },
@@ -1039,8 +1041,8 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "min": 0,
-      "max": 1
+      "min": 0.4,
+      "max": 0.66
      },
      "inputs": [
       {
@@ -1081,10 +1083,10 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "inMin": 0,
-      "inMax": 1,
+      "inMin": 0.4,
+      "inMax": 0.66,
       "outMin": 0,
-      "outMax": 0.9,
+      "outMax": 0.8,
       "clampOutput": false
      },
      "inputs": [

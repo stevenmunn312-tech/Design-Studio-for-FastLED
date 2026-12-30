@@ -113,7 +113,7 @@
      "properties": {
       "value": 0,
       "response": 0.08,
-      "fall": 0.4
+      "fall": 0.3
      },
      "inputs": [
       {
@@ -308,7 +308,7 @@
       "inMin": 0.02,
       "inMax": 0.6,
       "outMin": 0.04,
-      "outMax": 0.4,
+      "outMax": 0.55,
       "clampOutput": false
      },
      "inputs": [
@@ -658,11 +658,155 @@
     }
    },
    {
+    "id": "fanClamp",
+    "type": "studioNode",
+    "position": {
+     "x": 960,
+     "y": 840
+    },
+    "data": {
+     "label": "Clamp",
+     "nodeType": "Clamp",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "min": 0.4,
+      "max": 0.66
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      },
+      {
+       "id": "min",
+       "label": "Min",
+       "dataType": "float"
+      },
+      {
+       "id": "max",
+       "label": "Max",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "fan",
+    "type": "studioNode",
+    "position": {
+     "x": 1280,
+     "y": 420
+    },
+    "data": {
+     "label": "Map Range",
+     "nodeType": "MapRange",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "inMin": 0.4,
+      "inMax": 0.66,
+      "outMin": 0,
+      "outMax": 1,
+      "clampOutput": false
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      },
+      {
+       "id": "inMin",
+       "label": "In Min",
+       "dataType": "float"
+      },
+      {
+       "id": "inMax",
+       "label": "In Max",
+       "dataType": "float"
+      },
+      {
+       "id": "outMin",
+       "label": "Out Min",
+       "dataType": "float"
+      },
+      {
+       "id": "outMax",
+       "label": "Out Max",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
     "id": "coal",
     "type": "studioNode",
     "position": {
-     "x": 0,
-     "y": 1260
+     "x": 1600,
+     "y": 420
+    },
+    "data": {
+     "label": "Gradient Sampler",
+     "nodeType": "GradientSampler",
+     "category": "color",
+     "properties": {
+      "t": 0,
+      "rA": 28,
+      "gA": 2,
+      "bA": 4,
+      "rB": 205,
+      "gB": 24,
+      "bB": 0,
+      "mixMode": "rgb"
+     },
+     "inputs": [
+      {
+       "id": "t",
+       "label": "T (0–1)",
+       "dataType": "float"
+      },
+      {
+       "id": "colorA",
+       "label": "Color A",
+       "dataType": "color"
+      },
+      {
+       "id": "colorB",
+       "label": "Color B",
+       "dataType": "color"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "color",
+       "label": "Color",
+       "dataType": "color"
+      }
+     ]
+    }
+   },
+   {
+    "id": "embers",
+    "type": "studioNode",
+    "position": {
+     "x": 1920,
+     "y": 0
     },
     "data": {
      "label": "Custom Palette",
@@ -670,24 +814,24 @@
      "category": "color",
      "properties": {
       "colors": [
+       "#1c0204",
+       "#1c0204",
+       "#1c0204",
+       "#800c00",
+       "#ff5000",
        "#ffb040",
        "#ff5000",
-       "#800c00",
-       "#1c0204",
-       "#1c0204",
-       "#800c00",
-       "#ff5000",
-       "#ffb040"
+       "#800c00"
       ],
       "positions": [
        0,
-       0.14,
-       0.3,
-       0.44,
-       0.56,
-       0.7,
-       0.86,
-       1
+       0.12,
+       0.24,
+       0.36,
+       0.5,
+       0.62,
+       0.74,
+       0.88
       ]
      },
      "inputs": [
@@ -725,7 +869,7 @@
     "id": "turn",
     "type": "studioNode",
     "position": {
-     "x": 1920,
+     "x": 2240,
      "y": 0
     },
     "data": {
@@ -774,7 +918,7 @@
     "id": "paint",
     "type": "studioNode",
     "position": {
-     "x": 2240,
+     "x": 2560,
      "y": 0
     },
     "data": {
@@ -824,107 +968,10 @@
     }
    },
    {
-    "id": "openClamp",
-    "type": "studioNode",
-    "position": {
-     "x": 960,
-     "y": 840
-    },
-    "data": {
-     "label": "Clamp",
-     "nodeType": "Clamp",
-     "category": "math",
-     "properties": {
-      "value": 0,
-      "min": 0,
-      "max": 1
-     },
-     "inputs": [
-      {
-       "id": "value",
-       "label": "Value",
-       "dataType": "float"
-      },
-      {
-       "id": "min",
-       "label": "Min",
-       "dataType": "float"
-      },
-      {
-       "id": "max",
-       "label": "Max",
-       "dataType": "float"
-      }
-     ],
-     "outputs": [
-      {
-       "id": "result",
-       "label": "Result",
-       "dataType": "float"
-      }
-     ]
-    }
-   },
-   {
-    "id": "open",
-    "type": "studioNode",
-    "position": {
-     "x": 1280,
-     "y": 420
-    },
-    "data": {
-     "label": "Map Range",
-     "nodeType": "MapRange",
-     "category": "math",
-     "properties": {
-      "value": 0,
-      "inMin": 0,
-      "inMax": 1,
-      "outMin": 1,
-      "outMax": 0.8,
-      "clampOutput": false
-     },
-     "inputs": [
-      {
-       "id": "value",
-       "label": "Value",
-       "dataType": "float"
-      },
-      {
-       "id": "inMin",
-       "label": "In Min",
-       "dataType": "float"
-      },
-      {
-       "id": "inMax",
-       "label": "In Max",
-       "dataType": "float"
-      },
-      {
-       "id": "outMin",
-       "label": "Out Min",
-       "dataType": "float"
-      },
-      {
-       "id": "outMax",
-       "label": "Out Max",
-       "dataType": "float"
-      }
-     ],
-     "outputs": [
-      {
-       "id": "result",
-       "label": "Result",
-       "dataType": "float"
-      }
-     ]
-    }
-   },
-   {
     "id": "out",
     "type": "studioNode",
     "position": {
-     "x": 2560,
+     "x": 2880,
      "y": 0
     },
     "data": {
@@ -1044,8 +1091,62 @@
     "reconnectable": "target"
    },
    {
-    "id": "coal-palette-turn-paletteIn",
+    "id": "kick-result-fanClamp-value",
+    "source": "kick",
+    "sourceHandle": "result",
+    "target": "fanClamp",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "fanClamp-result-fan-value",
+    "source": "fanClamp",
+    "sourceHandle": "result",
+    "target": "fan",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "fan-result-coal-t",
+    "source": "fan",
+    "sourceHandle": "result",
+    "target": "coal",
+    "targetHandle": "t",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "coal-color-embers-color0",
     "source": "coal",
+    "sourceHandle": "color",
+    "target": "embers",
+    "targetHandle": "color0",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "coal-color-embers-color1",
+    "source": "coal",
+    "sourceHandle": "color",
+    "target": "embers",
+    "targetHandle": "color1",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "coal-color-embers-color2",
+    "source": "coal",
+    "sourceHandle": "color",
+    "target": "embers",
+    "targetHandle": "color2",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "embers-palette-turn-paletteIn",
+    "source": "embers",
     "sourceHandle": "palette",
     "target": "turn",
     "targetHandle": "paletteIn",
@@ -1076,33 +1177,6 @@
     "sourceHandle": "palette",
     "target": "paint",
     "targetHandle": "paletteIn",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "kick-result-openClamp-value",
-    "source": "kick",
-    "sourceHandle": "result",
-    "target": "openClamp",
-    "targetHandle": "value",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "openClamp-result-open-value",
-    "source": "openClamp",
-    "sourceHandle": "result",
-    "target": "open",
-    "targetHandle": "value",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "open-result-paint-high",
-    "source": "open",
-    "sourceHandle": "result",
-    "target": "paint",
-    "targetHandle": "high",
     "type": "glowEdge",
     "reconnectable": "target"
    },

@@ -493,12 +493,15 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
     [
       audioIn(), perc(), feat(),
       studioNode('pal', 'CustomPalette', -880, -180, {
-        colors: ['#7a4dff', '#ff30c0', '#ff80d0', '#6040ff', '#20a0ff', '#7a4dff'],
+        colors: ['#7a30ff', '#ff20b0', '#ff40c0', '#5030ff', '#1070ff', '#7a30ff'],
         positions: [0, 0.2, 0.4, 0.6, 0.8, 1],
       }),
       studioNode('slow', 'Smooth', -880, 80, { response: 1.2 }),
-      studioNode('flowClamp', 'Clamp', -700, 80, { min: 0.02, max: 0.6 }),
-      studioNode('flow', 'MapRange', -520, 80, { inMin: 0.02, inMax: 0.6, outMin: 0.08, outMax: 0.8 }),
+      studioNode('flowClamp', 'Clamp', -700, 80, { min: 0.02, max: 0.7 }),
+      studioNode('flow', 'MapRange', -520, 80, { inMin: 0.02, inMax: 0.7, outMin: 0.08, outMax: 0.9 }),
+      // The whole lattice glides, nearly still when calm and quickly when loud.
+      studioNode('glideClamp', 'Clamp', -1120, 320, { min: 0.1, max: 0.75 }),
+      studioNode('glide', 'MapRange', -1120, 560, { inMin: 0.1, inMax: 0.75, outMin: 0.015, outMax: 0.45 }),
       studioNode('plasma', 'Plasma', -220, -180, { scale: 0.6 }),
       // Two sets of diagonal bars; whichever is brighter wins, so they cross as a lattice.
       studioNode('rise', 'GradientField', -880, 320, { angle: 45, repeat: 3 }),
@@ -508,11 +511,13 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       studioNode('lattice', 'FieldMath', -400, 440, { fieldOp: 'max' }),
       // Deep blue between the bars, which let the plasma through.
       studioNode('glow', 'CustomPalette', -400, 680, {
-        colors: ['#1c1090', '#3828b8', '#ffffff', '#ffffff'], positions: [0, 0.3, 0.72, 1],
+        colors: ['#0808a4', '#1414b0', '#ffffff', '#ffffff'], positions: [0, 0.35, 0.75, 1],
       }),
-      // A kick widens the bars.
-      studioNode('kick', 'Smooth', -880, 800, { response: 0.08, fall: 0.4 }),
-      studioNode('swell', 'MapRange', -640, 800, { inMin: 0, inMax: 1, outMin: 0.16, outMax: -0.1 }),
+      // A kick widens the bars, never enough to close the gaps. In loud music
+      // the smoothed kick moves between about 0.35 and 0.67.
+      studioNode('kick', 'Smooth', -880, 800, { response: 0.08, fall: 0.3 }),
+      studioNode('swellClamp', 'Clamp', -760, 960, { min: 0.4, max: 0.66 }),
+      studioNode('swell', 'MapRange', -640, 800, { inMin: 0.4, inMax: 0.66, outMin: 0.2, outMax: 0.06 }),
       studioNode('bars', 'FieldToFrame', -160, 440, { high: 0.5 }),
       studioNode('mix', 'Blend', 120, 40, { blendMode: 'multiply', amount: 1 }),
       groupOutput('out', 400, 40),
@@ -524,12 +529,17 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       edge('e-fc', 'slow', 'result', 'flowClamp', 'value'),
       edge('e-fl', 'flowClamp', 'result', 'flow', 'value'),
       edge('e-sp', 'flow', 'result', 'plasma', 'speed'),
+      edge('e-gc', 'slow', 'result', 'glideClamp', 'value'),
+      edge('e-gl', 'glideClamp', 'result', 'glide', 'value'),
+      edge('e-gr', 'glide', 'result', 'rise', 'speed'),
+      edge('e-ge', 'glide', 'result', 'lean', 'speed'),
       edge('e-rb', 'rise', 'field', 'riseBars', 'a'),
       edge('e-lb', 'lean', 'field', 'leanBars', 'a'),
       edge('e-la', 'riseBars', 'field', 'lattice', 'a'),
       edge('e-lz', 'leanBars', 'field', 'lattice', 'b'),
       edge('e-ki', 'perc', 'kick', 'kick', 'value'),
-      edge('e-sw', 'kick', 'result', 'swell', 'value'),
+      edge('e-sc', 'kick', 'result', 'swellClamp', 'value'),
+      edge('e-sw', 'swellClamp', 'result', 'swell', 'value'),
       edge('e-bf', 'lattice', 'field', 'bars', 'field'),
       edge('e-bp', 'glow', 'palette', 'bars', 'paletteIn'),
       edge('e-bl', 'swell', 'result', 'bars', 'low'),

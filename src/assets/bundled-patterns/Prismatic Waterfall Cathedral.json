@@ -113,7 +113,7 @@
           "properties": {
             "value": 0,
             "response": 0.08,
-            "fall": 0.4
+            "fall": 0.3
           },
           "inputs": [
             {
@@ -1271,103 +1271,6 @@
         }
       },
       {
-        "id": "splashClamp",
-        "type": "studioNode",
-        "position": {
-          "x": 960,
-          "y": 840
-        },
-        "data": {
-          "label": "Clamp",
-          "nodeType": "Clamp",
-          "category": "math",
-          "properties": {
-            "value": 0,
-            "min": 0,
-            "max": 1
-          },
-          "inputs": [
-            {
-              "id": "value",
-              "label": "Value",
-              "dataType": "float"
-            },
-            {
-              "id": "min",
-              "label": "Min",
-              "dataType": "float"
-            },
-            {
-              "id": "max",
-              "label": "Max",
-              "dataType": "float"
-            }
-          ],
-          "outputs": [
-            {
-              "id": "result",
-              "label": "Result",
-              "dataType": "float"
-            }
-          ]
-        }
-      },
-      {
-        "id": "splash",
-        "type": "studioNode",
-        "position": {
-          "x": 1280,
-          "y": 420
-        },
-        "data": {
-          "label": "Map Range",
-          "nodeType": "MapRange",
-          "category": "math",
-          "properties": {
-            "value": 0,
-            "inMin": 0,
-            "inMax": 1,
-            "outMin": 1,
-            "outMax": 0.7,
-            "clampOutput": false
-          },
-          "inputs": [
-            {
-              "id": "value",
-              "label": "Value",
-              "dataType": "float"
-            },
-            {
-              "id": "inMin",
-              "label": "In Min",
-              "dataType": "float"
-            },
-            {
-              "id": "inMax",
-              "label": "In Max",
-              "dataType": "float"
-            },
-            {
-              "id": "outMin",
-              "label": "Out Min",
-              "dataType": "float"
-            },
-            {
-              "id": "outMax",
-              "label": "Out Max",
-              "dataType": "float"
-            }
-          ],
-          "outputs": [
-            {
-              "id": "result",
-              "label": "Result",
-              "dataType": "float"
-            }
-          ]
-        }
-      },
-      {
         "id": "nave",
         "type": "studioNode",
         "position": {
@@ -1414,10 +1317,262 @@
         }
       },
       {
-        "id": "out",
+        "id": "gold",
+        "type": "studioNode",
+        "position": {
+          "x": 0,
+          "y": 3360
+        },
+        "data": {
+          "label": "Custom Palette",
+          "nodeType": "CustomPalette",
+          "category": "color",
+          "properties": {
+            "colors": [
+              "#8c4400",
+              "#8c4400",
+              "#000000",
+              "#000000"
+            ],
+            "positions": [
+              0,
+              0.4,
+              0.7,
+              1
+            ]
+          },
+          "inputs": [
+            {
+              "id": "color0",
+              "label": "Color 1",
+              "dataType": "color"
+            },
+            {
+              "id": "color1",
+              "label": "Color 2",
+              "dataType": "color"
+            },
+            {
+              "id": "color2",
+              "label": "Color 3",
+              "dataType": "color"
+            },
+            {
+              "id": "color3",
+              "label": "Color 4",
+              "dataType": "color"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "palette",
+              "label": "Palette",
+              "dataType": "palette"
+            }
+          ]
+        }
+      },
+      {
+        "id": "stone",
+        "type": "studioNode",
+        "position": {
+          "x": 1280,
+          "y": 420
+        },
+        "data": {
+          "label": "Field → Frame",
+          "nodeType": "FieldToFrame",
+          "category": "field",
+          "properties": {
+            "palette": "ocean",
+            "brightness": 1,
+            "low": 0,
+            "high": 1
+          },
+          "inputs": [
+            {
+              "id": "field",
+              "label": "Field",
+              "dataType": "field"
+            },
+            {
+              "id": "paletteIn",
+              "label": "Palette",
+              "dataType": "palette"
+            },
+            {
+              "id": "brightness",
+              "label": "Brightness",
+              "dataType": "float"
+            },
+            {
+              "id": "low",
+              "label": "Low",
+              "dataType": "float"
+            },
+            {
+              "id": "high",
+              "label": "High",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "tollClamp",
+        "type": "studioNode",
+        "position": {
+          "x": 960,
+          "y": 840
+        },
+        "data": {
+          "label": "Clamp",
+          "nodeType": "Clamp",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "min": 0.4,
+            "max": 0.66
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "min",
+              "label": "Min",
+              "dataType": "float"
+            },
+            {
+              "id": "max",
+              "label": "Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "toll",
+        "type": "studioNode",
+        "position": {
+          "x": 1280,
+          "y": 840
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0.4,
+            "inMax": 0.66,
+            "outMin": 0.04,
+            "outMax": 0.8,
+            "clampOutput": false
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "cathedral",
         "type": "studioNode",
         "position": {
           "x": 3520,
+          "y": 0
+        },
+        "data": {
+          "label": "Blend",
+          "nodeType": "Blend",
+          "category": "composite",
+          "properties": {
+            "blendMode": "screen",
+            "amount": 0.5
+          },
+          "inputs": [
+            {
+              "id": "a",
+              "label": "A",
+              "dataType": "frame"
+            },
+            {
+              "id": "b",
+              "label": "B",
+              "dataType": "frame"
+            },
+            {
+              "id": "amount",
+              "label": "Opacity",
+              "dataType": "float"
+            },
+            {
+              "id": "mask",
+              "label": "Mask",
+              "dataType": "frame"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "out",
+        "type": "studioNode",
+        "position": {
+          "x": 3840,
           "y": 0
         },
         "data": {
@@ -1654,33 +1809,6 @@
         "reconnectable": "target"
       },
       {
-        "id": "kick-result-splashClamp-value",
-        "source": "kick",
-        "sourceHandle": "result",
-        "target": "splashClamp",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "splashClamp-result-splash-value",
-        "source": "splashClamp",
-        "sourceHandle": "result",
-        "target": "splash",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "splash-result-light-high",
-        "source": "splash",
-        "sourceHandle": "result",
-        "target": "light",
-        "targetHandle": "high",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
         "id": "light-frame-nave-a",
         "source": "light",
         "sourceHandle": "frame",
@@ -1699,8 +1827,71 @@
         "reconnectable": "target"
       },
       {
-        "id": "nave-frame-out-frame",
+        "id": "window-field-stone-field",
+        "source": "window",
+        "sourceHandle": "field",
+        "target": "stone",
+        "targetHandle": "field",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "gold-palette-stone-paletteIn",
+        "source": "gold",
+        "sourceHandle": "palette",
+        "target": "stone",
+        "targetHandle": "paletteIn",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "kick-result-tollClamp-value",
+        "source": "kick",
+        "sourceHandle": "result",
+        "target": "tollClamp",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "tollClamp-result-toll-value",
+        "source": "tollClamp",
+        "sourceHandle": "result",
+        "target": "toll",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "nave-frame-cathedral-a",
         "source": "nave",
+        "sourceHandle": "frame",
+        "target": "cathedral",
+        "targetHandle": "a",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "stone-frame-cathedral-b",
+        "source": "stone",
+        "sourceHandle": "frame",
+        "target": "cathedral",
+        "targetHandle": "b",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "toll-result-cathedral-amount",
+        "source": "toll",
+        "sourceHandle": "result",
+        "target": "cathedral",
+        "targetHandle": "amount",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "cathedral-frame-out-frame",
+        "source": "cathedral",
         "sourceHandle": "frame",
         "target": "out",
         "targetHandle": "frame",

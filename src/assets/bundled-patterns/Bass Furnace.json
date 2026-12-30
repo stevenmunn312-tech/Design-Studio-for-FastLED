@@ -265,7 +265,7 @@
      "properties": {
       "value": 0,
       "min": 0.02,
-      "max": 0.6
+      "max": 0.7
      },
      "inputs": [
       {
@@ -307,8 +307,105 @@
      "properties": {
       "value": 0,
       "inMin": 0.02,
-      "inMax": 0.6,
+      "inMax": 0.7,
       "outMin": 0.25,
+      "outMax": 1,
+      "clampOutput": false
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      },
+      {
+       "id": "inMin",
+       "label": "In Min",
+       "dataType": "float"
+      },
+      {
+       "id": "inMax",
+       "label": "In Max",
+       "dataType": "float"
+      },
+      {
+       "id": "outMin",
+       "label": "Out Min",
+       "dataType": "float"
+      },
+      {
+       "id": "outMax",
+       "label": "Out Max",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "rushClamp",
+    "type": "studioNode",
+    "position": {
+     "x": 960,
+     "y": 420
+    },
+    "data": {
+     "label": "Clamp",
+     "nodeType": "Clamp",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "min": 0.02,
+      "max": 0.7
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      },
+      {
+       "id": "min",
+       "label": "Min",
+       "dataType": "float"
+      },
+      {
+       "id": "max",
+       "label": "Max",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "rush",
+    "type": "studioNode",
+    "position": {
+     "x": 1280,
+     "y": 420
+    },
+    "data": {
+     "label": "Map Range",
+     "nodeType": "MapRange",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "inMin": 0.02,
+      "inMax": 0.7,
+      "outMin": 0.06,
       "outMax": 1,
       "clampOutput": false
      },
@@ -613,7 +710,7 @@
     "type": "studioNode",
     "position": {
      "x": 960,
-     "y": 420
+     "y": 840
     },
     "data": {
      "label": "Clamp",
@@ -621,8 +718,8 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "min": 0.02,
-      "max": 0.6
+      "min": 0.1,
+      "max": 0.75
      },
      "inputs": [
       {
@@ -655,7 +752,7 @@
     "type": "studioNode",
     "position": {
      "x": 1280,
-     "y": 420
+     "y": 840
     },
     "data": {
      "label": "Map Range",
@@ -663,9 +760,9 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "inMin": 0.02,
-      "inMax": 0.6,
-      "outMin": 0.04,
+      "inMin": 0.1,
+      "inMax": 0.75,
+      "outMin": 0.03,
       "outMax": 0.45,
       "clampOutput": false
      },
@@ -899,7 +996,204 @@
     }
    },
    {
+    "id": "licks",
+    "type": "studioNode",
+    "position": {
+     "x": 1600,
+     "y": 840
+    },
+    "data": {
+     "label": "Gradient Field",
+     "nodeType": "GradientField",
+     "category": "field",
+     "properties": {
+      "gradientType": "linear",
+      "angle": 90,
+      "cx": 0.5,
+      "cy": 0.5,
+      "offset": 0,
+      "speed": 0,
+      "repeat": 1
+     },
+     "inputs": [
+      {
+       "id": "angle",
+       "label": "Angle",
+       "dataType": "float"
+      },
+      {
+       "id": "cx",
+       "label": "Center X",
+       "dataType": "float"
+      },
+      {
+       "id": "cy",
+       "label": "Center Y",
+       "dataType": "float"
+      },
+      {
+       "id": "offset",
+       "label": "Offset",
+       "dataType": "float"
+      },
+      {
+       "id": "speed",
+       "label": "Scroll",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      }
+     ]
+    }
+   },
+   {
     "id": "lick",
+    "type": "studioNode",
+    "position": {
+     "x": 1920,
+     "y": 840
+    },
+    "data": {
+     "label": "Field Math",
+     "nodeType": "FieldMath",
+     "category": "field",
+     "properties": {
+      "fieldOp": "difference",
+      "value": 0.5,
+      "t": 0.5
+     },
+     "inputs": [
+      {
+       "id": "a",
+       "label": "A",
+       "dataType": "field"
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "dataType": "field"
+      },
+      {
+       "id": "value",
+       "label": "B Value",
+       "dataType": "float"
+      },
+      {
+       "id": "t",
+       "label": "Mix",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      }
+     ]
+    }
+   },
+   {
+    "id": "heat",
+    "type": "studioNode",
+    "position": {
+     "x": 2240,
+     "y": 420
+    },
+    "data": {
+     "label": "Field Math",
+     "nodeType": "FieldMath",
+     "category": "field",
+     "properties": {
+      "fieldOp": "multiply",
+      "value": 0.8,
+      "t": 0.5
+     },
+     "inputs": [
+      {
+       "id": "a",
+       "label": "A",
+       "dataType": "field"
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "dataType": "field"
+      },
+      {
+       "id": "value",
+       "label": "B Value",
+       "dataType": "float"
+      },
+      {
+       "id": "t",
+       "label": "Mix",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      }
+     ]
+    }
+   },
+   {
+    "id": "burn",
+    "type": "studioNode",
+    "position": {
+     "x": 2560,
+     "y": 420
+    },
+    "data": {
+     "label": "Field Math",
+     "nodeType": "FieldMath",
+     "category": "field",
+     "properties": {
+      "fieldOp": "subtract",
+      "value": 0,
+      "t": 0.5
+     },
+     "inputs": [
+      {
+       "id": "a",
+       "label": "A",
+       "dataType": "field"
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "dataType": "field"
+      },
+      {
+       "id": "value",
+       "label": "B Value",
+       "dataType": "float"
+      },
+      {
+       "id": "t",
+       "label": "Mix",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      }
+     ]
+    }
+   },
+   {
+    "id": "leap",
     "type": "studioNode",
     "position": {
      "x": 0,
@@ -910,7 +1204,7 @@
      "nodeType": "Constant",
      "category": "math",
      "properties": {
-      "value": "min(8, 0.4*h)"
+      "value": "min(8, 0.5*h)"
      },
      "inputs": [],
      "outputs": [
@@ -1000,122 +1294,11 @@
     }
    },
    {
-    "id": "fire",
-    "type": "studioNode",
-    "position": {
-     "x": 0,
-     "y": 1680
-    },
-    "data": {
-     "label": "Custom Palette",
-     "nodeType": "CustomPalette",
-     "category": "color",
-     "properties": {
-      "colors": [
-       "#140000",
-       "#3a0200",
-       "#c01800",
-       "#ff7000",
-       "#ffd040"
-      ],
-      "positions": [
-       0,
-       0.35,
-       0.55,
-       0.78,
-       1
-      ]
-     },
-     "inputs": [
-      {
-       "id": "color0",
-       "label": "Color 1",
-       "dataType": "color"
-      },
-      {
-       "id": "color1",
-       "label": "Color 2",
-       "dataType": "color"
-      },
-      {
-       "id": "color2",
-       "label": "Color 3",
-       "dataType": "color"
-      },
-      {
-       "id": "color3",
-       "label": "Color 4",
-       "dataType": "color"
-      }
-     ],
-     "outputs": [
-      {
-       "id": "palette",
-       "label": "Palette",
-       "dataType": "palette"
-      }
-     ]
-    }
-   },
-   {
-    "id": "blaze",
-    "type": "studioNode",
-    "position": {
-     "x": 3200,
-     "y": 0
-    },
-    "data": {
-     "label": "Field → Frame",
-     "nodeType": "FieldToFrame",
-     "category": "field",
-     "properties": {
-      "palette": "ocean",
-      "brightness": 1,
-      "low": 0,
-      "high": 1
-     },
-     "inputs": [
-      {
-       "id": "field",
-       "label": "Field",
-       "dataType": "field"
-      },
-      {
-       "id": "paletteIn",
-       "label": "Palette",
-       "dataType": "palette"
-      },
-      {
-       "id": "brightness",
-       "label": "Brightness",
-       "dataType": "float"
-      },
-      {
-       "id": "low",
-       "label": "Low",
-       "dataType": "float"
-      },
-      {
-       "id": "high",
-       "label": "High",
-       "dataType": "float"
-      }
-     ],
-     "outputs": [
-      {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
-      }
-     ]
-    }
-   },
-   {
     "id": "roarClamp",
     "type": "studioNode",
     "position": {
      "x": 960,
-     "y": 840
+     "y": 1260
     },
     "data": {
      "label": "Clamp",
@@ -1157,7 +1340,7 @@
     "type": "studioNode",
     "position": {
      "x": 1280,
-     "y": 840
+     "y": 1260
     },
     "data": {
      "label": "Map Range",
@@ -1167,8 +1350,8 @@
       "value": 0,
       "inMin": 0.35,
       "inMax": 0.85,
-      "outMin": 0.4,
-      "outMax": -0.35,
+      "outMin": 0.3,
+      "outMax": -0.2,
       "clampOutput": false
      },
      "inputs": [
@@ -1208,11 +1391,54 @@
     }
    },
    {
+    "id": "blaze",
+    "type": "studioNode",
+    "position": {
+     "x": 3200,
+     "y": 0
+    },
+    "data": {
+     "label": "Field Levels",
+     "nodeType": "FieldLevels",
+     "category": "field",
+     "properties": {
+      "low": 0,
+      "high": 0.85,
+      "steps": 1,
+      "invert": false
+     },
+     "inputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      },
+      {
+       "id": "low",
+       "label": "Low",
+       "dataType": "float"
+      },
+      {
+       "id": "high",
+       "label": "High",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      }
+     ]
+    }
+   },
+   {
     "id": "tall",
     "type": "studioNode",
     "position": {
      "x": 0,
-     "y": 2100
+     "y": 1680
     },
     "data": {
      "label": "Constant",
@@ -1347,90 +1573,24 @@
     "id": "door",
     "type": "studioNode",
     "position": {
-     "x": 0,
-     "y": 2520
-    },
-    "data": {
-     "label": "Custom Palette",
-     "nodeType": "CustomPalette",
-     "category": "color",
-     "properties": {
-      "colors": [
-       "#000000",
-       "#000000",
-       "#ffffff",
-       "#ffffff"
-      ],
-      "positions": [
-       0,
-       0.48,
-       0.56,
-       1
-      ]
-     },
-     "inputs": [
-      {
-       "id": "color0",
-       "label": "Color 1",
-       "dataType": "color"
-      },
-      {
-       "id": "color1",
-       "label": "Color 2",
-       "dataType": "color"
-      },
-      {
-       "id": "color2",
-       "label": "Color 3",
-       "dataType": "color"
-      },
-      {
-       "id": "color3",
-       "label": "Color 4",
-       "dataType": "color"
-      }
-     ],
-     "outputs": [
-      {
-       "id": "palette",
-       "label": "Palette",
-       "dataType": "palette"
-      }
-     ]
-    }
-   },
-   {
-    "id": "opening",
-    "type": "studioNode",
-    "position": {
      "x": 640,
      "y": 840
     },
     "data": {
-     "label": "Field → Frame",
-     "nodeType": "FieldToFrame",
+     "label": "Field Levels",
+     "nodeType": "FieldLevels",
      "category": "field",
      "properties": {
-      "palette": "ocean",
-      "brightness": 1,
-      "low": 0,
-      "high": 1
+      "low": 0.46,
+      "high": 0.56,
+      "steps": 1,
+      "invert": false
      },
      "inputs": [
       {
        "id": "field",
        "label": "Field",
        "dataType": "field"
-      },
-      {
-       "id": "paletteIn",
-       "label": "Palette",
-       "dataType": "palette"
-      },
-      {
-       "id": "brightness",
-       "label": "Brightness",
-       "dataType": "float"
       },
       {
        "id": "low",
@@ -1445,100 +1605,142 @@
      ],
      "outputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
       }
      ]
     }
    },
    {
-    "id": "hearth",
+    "id": "fire",
     "type": "studioNode",
     "position": {
      "x": 3520,
      "y": 0
     },
     "data": {
-     "label": "Mask",
-     "nodeType": "Mask",
-     "category": "composite",
-     "properties": {},
+     "label": "Field Math",
+     "nodeType": "FieldMath",
+     "category": "field",
+     "properties": {
+      "fieldOp": "multiply",
+      "value": 0,
+      "t": 0.5
+     },
      "inputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
+       "id": "a",
+       "label": "A",
+       "dataType": "field"
       },
       {
-       "id": "mask",
-       "label": "Mask",
-       "dataType": "frame"
+       "id": "b",
+       "label": "B",
+       "dataType": "field"
+      },
+      {
+       "id": "value",
+       "label": "B Value",
+       "dataType": "float"
+      },
+      {
+       "id": "t",
+       "label": "Mix",
+       "dataType": "float"
       }
      ],
      "outputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
       }
      ]
     }
    },
    {
-    "id": "iron",
+    "id": "brick",
     "type": "studioNode",
     "position": {
-     "x": 0,
-     "y": 2940
+     "x": 640,
+     "y": 1260
     },
     "data": {
-     "label": "Custom Palette",
-     "nodeType": "CustomPalette",
-     "category": "color",
+     "label": "Field Levels",
+     "nodeType": "FieldLevels",
+     "category": "field",
      "properties": {
-      "colors": [
-       "#180305",
-       "#3c0808",
-       "#903000",
-       "#000000",
-       "#000000"
-      ],
-      "positions": [
-       0,
-       0.25,
-       0.47,
-       0.5,
-       1
-      ]
+      "low": 0.02,
+      "high": 0.9,
+      "steps": 1,
+      "invert": false
      },
      "inputs": [
       {
-       "id": "color0",
-       "label": "Color 1",
-       "dataType": "color"
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
       },
       {
-       "id": "color1",
-       "label": "Color 2",
-       "dataType": "color"
+       "id": "low",
+       "label": "Low",
+       "dataType": "float"
       },
       {
-       "id": "color2",
-       "label": "Color 3",
-       "dataType": "color"
-      },
-      {
-       "id": "color3",
-       "label": "Color 4",
-       "dataType": "color"
+       "id": "high",
+       "label": "High",
+       "dataType": "float"
       }
      ],
      "outputs": [
       {
-       "id": "palette",
-       "label": "Palette",
-       "dataType": "palette"
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      }
+     ]
+    }
+   },
+   {
+    "id": "outside",
+    "type": "studioNode",
+    "position": {
+     "x": 640,
+     "y": 1680
+    },
+    "data": {
+     "label": "Field Levels",
+     "nodeType": "FieldLevels",
+     "category": "field",
+     "properties": {
+      "low": 0.42,
+      "high": 0.52,
+      "steps": 1,
+      "invert": true
+     },
+     "inputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      },
+      {
+       "id": "low",
+       "label": "Low",
+       "dataType": "float"
+      },
+      {
+       "id": "high",
+       "label": "High",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
       }
      ]
     }
@@ -1547,8 +1749,160 @@
     "id": "wall",
     "type": "studioNode",
     "position": {
-     "x": 640,
-     "y": 1260
+     "x": 960,
+     "y": 1680
+    },
+    "data": {
+     "label": "Field Math",
+     "nodeType": "FieldMath",
+     "category": "field",
+     "properties": {
+      "fieldOp": "multiply",
+      "value": 0,
+      "t": 0.5
+     },
+     "inputs": [
+      {
+       "id": "a",
+       "label": "A",
+       "dataType": "field"
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "dataType": "field"
+      },
+      {
+       "id": "value",
+       "label": "B Value",
+       "dataType": "float"
+      },
+      {
+       "id": "t",
+       "label": "Mix",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      }
+     ]
+    }
+   },
+   {
+    "id": "hearth",
+    "type": "studioNode",
+    "position": {
+     "x": 3840,
+     "y": 0
+    },
+    "data": {
+     "label": "Field Math",
+     "nodeType": "FieldMath",
+     "category": "field",
+     "properties": {
+      "fieldOp": "max",
+      "value": 0,
+      "t": 0.5
+     },
+     "inputs": [
+      {
+       "id": "a",
+       "label": "A",
+       "dataType": "field"
+      },
+      {
+       "id": "b",
+       "label": "B",
+       "dataType": "field"
+      },
+      {
+       "id": "value",
+       "label": "B Value",
+       "dataType": "float"
+      },
+      {
+       "id": "t",
+       "label": "Mix",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "field",
+       "label": "Field",
+       "dataType": "field"
+      }
+     ]
+    }
+   },
+   {
+    "id": "coals",
+    "type": "studioNode",
+    "position": {
+     "x": 0,
+     "y": 2100
+    },
+    "data": {
+     "label": "Custom Palette",
+     "nodeType": "CustomPalette",
+     "category": "color",
+     "properties": {
+      "colors": [
+       "#140000",
+       "#3a0200",
+       "#c01800",
+       "#ff7000",
+       "#ffd040"
+      ],
+      "positions": [
+       0,
+       0.25,
+       0.48,
+       0.72,
+       0.95
+      ]
+     },
+     "inputs": [
+      {
+       "id": "color0",
+       "label": "Color 1",
+       "dataType": "color"
+      },
+      {
+       "id": "color1",
+       "label": "Color 2",
+       "dataType": "color"
+      },
+      {
+       "id": "color2",
+       "label": "Color 3",
+       "dataType": "color"
+      },
+      {
+       "id": "color3",
+       "label": "Color 4",
+       "dataType": "color"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "palette",
+       "label": "Palette",
+       "dataType": "palette"
+      }
+     ]
+    }
+   },
+   {
+    "id": "furnace",
+    "type": "studioNode",
+    "position": {
+     "x": 4160,
+     "y": 0
     },
     "data": {
      "label": "Field → Frame",
@@ -1585,52 +1939,6 @@
        "id": "high",
        "label": "High",
        "dataType": "float"
-      }
-     ],
-     "outputs": [
-      {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
-      }
-     ]
-    }
-   },
-   {
-    "id": "furnace",
-    "type": "studioNode",
-    "position": {
-     "x": 3840,
-     "y": 0
-    },
-    "data": {
-     "label": "Blend",
-     "nodeType": "Blend",
-     "category": "composite",
-     "properties": {
-      "blendMode": "lighten",
-      "amount": 1
-     },
-     "inputs": [
-      {
-       "id": "a",
-       "label": "A",
-       "dataType": "frame"
-      },
-      {
-       "id": "b",
-       "label": "B",
-       "dataType": "frame"
-      },
-      {
-       "id": "amount",
-       "label": "Opacity",
-       "dataType": "float"
-      },
-      {
-       "id": "mask",
-       "label": "Mask",
-       "dataType": "frame"
       }
      ],
      "outputs": [
@@ -1646,7 +1954,7 @@
     "id": "out",
     "type": "studioNode",
     "position": {
-     "x": 4160,
+     "x": 4480,
      "y": 0
     },
     "data": {
@@ -1716,6 +2024,24 @@
     "source": "draughtClamp",
     "sourceHandle": "result",
     "target": "draught",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "slow-result-rushClamp-value",
+    "source": "slow",
+    "sourceHandle": "result",
+    "target": "rushClamp",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "rushClamp-result-rush-value",
+    "source": "rushClamp",
+    "sourceHandle": "result",
+    "target": "rush",
     "targetHandle": "value",
     "type": "glowEdge",
     "reconnectable": "target"
@@ -1829,8 +2155,53 @@
     "reconnectable": "target"
    },
    {
-    "id": "height-field-flame-field",
+    "id": "rush-result-licks-speed",
+    "source": "rush",
+    "sourceHandle": "result",
+    "target": "licks",
+    "targetHandle": "speed",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "licks-field-lick-a",
+    "source": "licks",
+    "sourceHandle": "field",
+    "target": "lick",
+    "targetHandle": "a",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "lick-field-heat-a",
+    "source": "lick",
+    "sourceHandle": "field",
+    "target": "heat",
+    "targetHandle": "a",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "height-field-burn-a",
     "source": "height",
+    "sourceHandle": "field",
+    "target": "burn",
+    "targetHandle": "a",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "heat-field-burn-b",
+    "source": "heat",
+    "sourceHandle": "field",
+    "target": "burn",
+    "targetHandle": "b",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "burn-field-flame-field",
+    "source": "burn",
     "sourceHandle": "field",
     "target": "flame",
     "targetHandle": "field",
@@ -1847,29 +2218,11 @@
     "reconnectable": "target"
    },
    {
-    "id": "lick-value-flame-strength",
-    "source": "lick",
+    "id": "leap-value-flame-strength",
+    "source": "leap",
     "sourceHandle": "value",
     "target": "flame",
     "targetHandle": "strength",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "flame-field-blaze-field",
-    "source": "flame",
-    "sourceHandle": "field",
-    "target": "blaze",
-    "targetHandle": "field",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "fire-palette-blaze-paletteIn",
-    "source": "fire",
-    "sourceHandle": "palette",
-    "target": "blaze",
-    "targetHandle": "paletteIn",
     "type": "glowEdge",
     "reconnectable": "target"
    },
@@ -1892,6 +2245,15 @@
     "reconnectable": "target"
    },
    {
+    "id": "flame-field-blaze-field",
+    "source": "flame",
+    "sourceHandle": "field",
+    "target": "blaze",
+    "targetHandle": "field",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
     "id": "roar-result-blaze-low",
     "source": "roar",
     "sourceHandle": "result",
@@ -1910,74 +2272,101 @@
     "reconnectable": "target"
    },
    {
-    "id": "mouth-field-opening-field",
+    "id": "mouth-field-door-field",
     "source": "mouth",
     "sourceHandle": "field",
-    "target": "opening",
+    "target": "door",
     "targetHandle": "field",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
-    "id": "door-palette-opening-paletteIn",
-    "source": "door",
-    "sourceHandle": "palette",
-    "target": "opening",
-    "targetHandle": "paletteIn",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "blaze-frame-hearth-frame",
+    "id": "blaze-field-fire-a",
     "source": "blaze",
-    "sourceHandle": "frame",
-    "target": "hearth",
-    "targetHandle": "frame",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "opening-frame-hearth-mask",
-    "source": "opening",
-    "sourceHandle": "frame",
-    "target": "hearth",
-    "targetHandle": "mask",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "mouth-field-wall-field",
-    "source": "mouth",
     "sourceHandle": "field",
-    "target": "wall",
-    "targetHandle": "field",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "iron-palette-wall-paletteIn",
-    "source": "iron",
-    "sourceHandle": "palette",
-    "target": "wall",
-    "targetHandle": "paletteIn",
-    "type": "glowEdge",
-    "reconnectable": "target"
-   },
-   {
-    "id": "wall-frame-furnace-a",
-    "source": "wall",
-    "sourceHandle": "frame",
-    "target": "furnace",
+    "target": "fire",
     "targetHandle": "a",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
-    "id": "hearth-frame-furnace-b",
-    "source": "hearth",
-    "sourceHandle": "frame",
-    "target": "furnace",
+    "id": "door-field-fire-b",
+    "source": "door",
+    "sourceHandle": "field",
+    "target": "fire",
     "targetHandle": "b",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "mouth-field-brick-field",
+    "source": "mouth",
+    "sourceHandle": "field",
+    "target": "brick",
+    "targetHandle": "field",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "mouth-field-outside-field",
+    "source": "mouth",
+    "sourceHandle": "field",
+    "target": "outside",
+    "targetHandle": "field",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "brick-field-wall-a",
+    "source": "brick",
+    "sourceHandle": "field",
+    "target": "wall",
+    "targetHandle": "a",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "outside-field-wall-b",
+    "source": "outside",
+    "sourceHandle": "field",
+    "target": "wall",
+    "targetHandle": "b",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "fire-field-hearth-a",
+    "source": "fire",
+    "sourceHandle": "field",
+    "target": "hearth",
+    "targetHandle": "a",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "wall-field-hearth-b",
+    "source": "wall",
+    "sourceHandle": "field",
+    "target": "hearth",
+    "targetHandle": "b",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "hearth-field-furnace-field",
+    "source": "hearth",
+    "sourceHandle": "field",
+    "target": "furnace",
+    "targetHandle": "field",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "coals-palette-furnace-paletteIn",
+    "source": "coals",
+    "sourceHandle": "palette",
+    "target": "furnace",
+    "targetHandle": "paletteIn",
     "type": "glowEdge",
     "reconnectable": "target"
    },

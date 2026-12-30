@@ -49,12 +49,12 @@ editable nodes when instantiated as copies.
 |---|---|---|---|
 | `bundled-audio-87` | Noctilucent Origami | matrix, ring | bass opens and shuts the folds, energy slides the sheet; build deepens the shadows, drop spreads the coral side |
 | `bundled-audio-88` | Copper Circuit Tide | matrix | treble detail; build bends circuits, drop reconnects the maze |
-| `bundled-audio-89` | Chromafluid Cathedral | matrix | loudness moves the colours through pointed arches, bass bends them |
+| `bundled-audio-89` | Chromafluid Cathedral | matrix | loudness moves the colours through pointed arches, bass bends them; build crowds more arches in, drop throws them wide |
 | `bundled-audio-90` | Mycelium Crescendo | matrix | build accelerates structure, drop seeds a new organism |
 | `bundled-audio-91` | Harmonic Lantern Loom | matrix | energy slides the weave, vocals widen its lanterns, pitch tints them; builds swell them, drops open them wide |
 | `bundled-audio-92` | Abyssal Julia Bloom | matrix | vocals reshape islands, build dives, drop pulls back |
 | `bundled-audio-93` | Opal Resonance Basin | matrix | beat ripples, energy sets how fast the bands travel; build extends the resonance |
-| `bundled-audio-94` | Resonant Velvet | matrix | loudness draws the folds along, bass swings them |
+| `bundled-audio-94` | Resonant Velvet | matrix | loudness draws the folds along, bass swings them; build brings out the sheen, drop throws the folds wide |
 | `bundled-audio-95` | Silk Attractor | matrix | energy draws the cloth along, each beat deepens its folds, stereo balance tilts; build raises the sheen, drop opens it |
 | `bundled-audio-96` | Moonflower Release | matrix, ring | bass breath, bar-synchronised texture |
 | `bundled-audio-97` | Interference Loom | matrix | confident pitch selects Lissajous ratios |
