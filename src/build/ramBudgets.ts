@@ -57,7 +57,7 @@ export const ESP32_S3_RAM_BUDGET_BYTES = 192 * 1024
  * part IRAM code takes; the 327,680 the size report prints is not the limit),
  * less 24,000, because what the sketch leaves there is most of the heap the
  * decoder, the SD card and the audio processor then allocate from. On 2026-12-30
- * the 133 patterns from 81 on linked at 232,652. All 213 linked too, at 269,236,
+ * the 133 patterns from 81 on linked at 232,652. All 213 linked too, at 261,748,
  * which leaves less than that heap.
  */
 const PLAYER_STATIC_RAM_CEILINGS = new Map<number, number>([

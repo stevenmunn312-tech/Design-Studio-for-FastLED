@@ -48,20 +48,22 @@ const issue = ({ nodes, edges, groups }: ReturnType<typeof player>) =>
 describe('SD player static RAM', () => {
   // Global variables arduino-cli reported on 2026-12-27; an overflowing sketch
   // is the linker's region plus the overflow it named. The rows from pattern 81
-  // on, classic 154-175 and S3 1-213 were measured on 2026-12-30, after the audio
-  // patterns were rebuilt.
+  // on and classic 154-175 were measured on 2026-12-30, after the audio
+  // patterns were rebuilt. Rows 1-40, 41-60, classic 1-10 and S3 1-213 were
+  // measured again that night after the standard patterns were reworked; 61-80
+  // came out unchanged.
   it.each([
-    [S3, 1, 40, 60_420], [S3, 41, 60, 64_684], [S3, 61, 80, 54_572],
+    [S3, 1, 40, 61_740], [S3, 41, 60, 57_828], [S3, 61, 80, 54_572],
     [S3, 81, 153, 156_668], [S3, 154, 213, 148_764], [S3, 81, 190, 198_236],
-    [CLASSIC, 1, 10, 46_404], [CLASSIC, 41, 60, 66_396], [CLASSIC, 154, 175, 101_732],
+    [CLASSIC, 1, 10, 52_060], [CLASSIC, 41, 60, 59_540], [CLASSIC, 154, 175, 101_732],
     [CLASSIC, 81, 105, 104_716], [CLASSIC, 81, 153, 158_404],
-    [S3, 81, 213, 232_652], [S3, 1, 213, 269_236],
+    [S3, 81, 213, 232_652], [S3, 1, 213, 261_748],
   ])('%s, patterns %i-%i: within 8 KB of the measured %i bytes', (profileId, first, last, measured) => {
     expect(Math.abs(staticBytes(player(profileId, first, last))! - measured)).toBeLessThan(8 * 1024)
   })
 
   it('refuses a show that overflows the linker or leaves too little heap, and passes the rest', () => {
-    // On ESP32-S3 every show of bundled patterns links at 16x16. All 213 (269,236)
+    // On ESP32-S3 every show of bundled patterns links at 16x16. All 213 (261,748)
     // are refused because they leave less than the heap the player reserves.
     // Classic 81-153 overflows its linker region by 33,824.
     for (const [profileId, first, last] of [[S3, 1, 213], [CLASSIC, 81, 153]] as const) {
