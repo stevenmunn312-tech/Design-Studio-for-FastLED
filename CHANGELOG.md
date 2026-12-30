@@ -121,6 +121,14 @@ share link, migrating it where a shape has changed.
   Velvet**, **String Meteor Pact**, **String Midrange Marble**, **String Singing
   Candles**, **Tidal Glass Meditation**, **Turbulent Deep** and **Vocal Gravity
   Veil**. Their speed now reaches full at the loudness music has in a room.
+- Twenty-one more audio patterns speed up with loud music as intended:
+  **Aurora Voice**, **Beat Temple**, **Chromafluid Cathedral**, **Chromatic Orbit
+  Reactor**, **Ember Mandala**, **Ember Storm**, **Laser Monsoon Parade**,
+  **Pacifica Whitecap Storm**, **Plasma Beat Lattice**, **Polar Wave Halo
+  Engine**, **Prismatic Waterfall Cathedral**, **Reaction Bloom**, **RGB Blob
+  Thunder Garden**, **Spiralus Percussion Shrine**, **Strange Attractor Fog**,
+  **String Bass Tide**, **String Rhythm Ribbon**, **String Spectrum Conveyor**,
+  **String Vocal Whitecaps**, **Ultraviolet Lava Lamp** and **Velvet Ink Choir**.
 - Eighteen bundled standard patterns are reworked under the same names:
   **Aurora Veil**, **Boreal Loom**, **Cathedral Glass**, **Celestial Weave**,
   **Cloud Chamber**, **Forest Cathedral**, **Ink Bloom**, **Moonpool Aviary**,

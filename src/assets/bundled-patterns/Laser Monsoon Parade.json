@@ -567,7 +567,7 @@
           "properties": {
             "value": 0,
             "min": 0,
-            "max": 0.9
+            "max": 0.3
           },
           "inputs": [
             {
@@ -609,9 +609,9 @@
           "properties": {
             "value": 0,
             "inMin": 0,
-            "inMax": 0.9,
+            "inMax": 0.3,
             "outMin": 0.08,
-            "outMax": 0.68,
+            "outMax": 0.45,
             "clampOutput": false
           },
           "inputs": [

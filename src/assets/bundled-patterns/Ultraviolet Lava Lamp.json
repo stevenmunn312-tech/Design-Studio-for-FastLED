@@ -286,7 +286,7 @@
      "properties": {
       "value": 0,
       "inMin": 0,
-      "inMax": 0.8,
+      "inMax": 0.3,
       "outMin": 0.04,
       "outMax": 1,
       "clampOutput": true

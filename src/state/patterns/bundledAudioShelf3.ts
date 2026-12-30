@@ -464,8 +464,8 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
       studioNode('push', 'MapRange', -880, 80, { inMin: 0.1, inMax: 0.9, outMin: 0.2, outMax: 1 }),
       studioNode('sea', 'Pacifica', -520, -40, { scale: 0.5, palette: 'ocean' }),
       studioNode('windSlow', 'Smooth', -1880, 400, { response: 1.2 }),
-      studioNode('windClamp', 'Clamp', -1540, 400, { min: 0, max: 0.9 }),
-      studioNode('wind', 'MapRange', -880, 400, { inMin: 0, inMax: 0.9, outMin: 0.1, outMax: 1 }),
+      studioNode('windClamp', 'Clamp', -1540, 400, { min: 0, max: 0.3 }),
+      studioNode('wind', 'MapRange', -880, 400, { inMin: 0, inMax: 0.3, outMin: 0.1, outMax: 1 }),
       studioNode('gale', 'CustomPalette', -880, 720, {
         colors: ['#ffffff', '#5088ff', '#0010d0', '#6090ff', '#ffffff'], positions: [0, 0.25, 0.5, 0.75, 1],
       }),
@@ -547,11 +547,11 @@ export const AUDIO_SHELF_THREE_SEEDS: BundledSeed[] = [
         positions: [0, 0.2, 0.4, 0.6, 0.8, 1],
       }),
       studioNode('slow', 'Smooth', -880, 80, { response: 1.2 }),
-      studioNode('flowClamp', 'Clamp', -700, 80, { min: 0.02, max: 0.7 }),
-      studioNode('flow', 'MapRange', -520, 80, { inMin: 0.02, inMax: 0.7, outMin: 0.08, outMax: 0.9 }),
+      studioNode('flowClamp', 'Clamp', -700, 80, { min: 0.02, max: 0.3 }),
+      studioNode('flow', 'MapRange', -520, 80, { inMin: 0.02, inMax: 0.3, outMin: 0.08, outMax: 0.9 }),
       // The whole lattice glides, nearly still when calm and quickly when loud.
-      studioNode('glideClamp', 'Clamp', -1120, 320, { min: 0.1, max: 0.75 }),
-      studioNode('glide', 'MapRange', -1120, 560, { inMin: 0.1, inMax: 0.75, outMin: 0.015, outMax: 0.45 }),
+      studioNode('glideClamp', 'Clamp', -1120, 320, { min: 0.1, max: 0.3 }),
+      studioNode('glide', 'MapRange', -1120, 560, { inMin: 0.1, inMax: 0.3, outMin: 0.015, outMax: 0.45 }),
       studioNode('plasma', 'Plasma', -220, -180, { scale: 0.6 }),
       // Two sets of diagonal bars; whichever is brighter wins, so they cross as a lattice.
       studioNode('rise', 'GradientField', -880, 320, { angle: 45, repeat: 3 }),

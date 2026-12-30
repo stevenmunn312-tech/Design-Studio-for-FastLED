@@ -88,7 +88,7 @@ function chromafluidCathedral(): AudioReleaseSeed {
   // Its own slow follower: the shared drive is already full on calm music at close range.
   b.node('slow', 'Smooth', { response: 1.2 })
   b.wire('features', 'loudness', 'slow', 'value')
-  b.map('procession', 'slow', 'result', 0.03, 0.3, 0.02, 0.6)
+  b.map('procession', 'slow', 'result', 0.03, 0.3, 0.02, 0.3)
   b.node('travel', 'Wave', { waveform: 'sawtooth' })
   b.node('dye', 'PaletteTransform')
   b.wire('procession', 'result', 'travel', 'frequency').wire('travel', 'result', 'dye', 'offset')

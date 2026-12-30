@@ -119,9 +119,58 @@ const LEAST: Readonly<Record<string, number>> = {
   'Psydance': 0.0355,
   'Juggle After Dark': 0.03,
   'Harmonic Shard Array': 0.0285,
+  'Chromatic Orbit Reactor': 0.0214,
+  'Laser Monsoon Parade': 0.0237,
+  'Polar Wave Halo Engine': 0.0253,
+  'Prismatic Waterfall Cathedral': 0.0252,
+  'RGB Blob Thunder Garden': 0.0359,
+  'Spiralus Percussion Shrine': 0.0262,
+  'Beat Temple': 0.0208,
+  'Ember Mandala': 0.0219,
+  'Reaction Bloom': 0.0198,
+  'Strange Attractor Fog': 0.0298,
+  'Ultraviolet Lava Lamp': 0.0312,
+  'Pacifica Whitecap Storm': 0.036,
+  'Plasma Beat Lattice': 0.0319,
+  'String Bass Tide': 0.0416,
+  'String Rhythm Ribbon': 0.0325,
+  'String Spectrum Conveyor': 0.0265,
+  'String Vocal Whitecaps': 0.0417,
+  'Velvet Ink Choir': 0.0386,
+  'Aurora Voice': 0.0188,
+  'Chromafluid Cathedral': 0.0185,
+  'Ember Storm': 0.0323,
+}
+
+/** Music in a room peaks near 0.34 Loudness; a range that ends past this never opens. */
+const ROOM_PEAK = 0.4
+
+/** Map Ranges fed by raw Loudness, through any Smooth or Clamp, that end past the room's peak. */
+function unreachableLoudnessRanges(pattern: (typeof AUDIO_BUNDLED_PATTERNS)[number]): string[] {
+  const { nodes, edges } = pattern.subgraph
+  const found: string[] = []
+  const seen = new Set<string>()
+  const follow = (source: string, handle?: string) => {
+    for (const edge of edges) {
+      if (edge.source !== source || (handle && edge.sourceHandle !== handle) || seen.has(edge.target)) continue
+      const node = nodes.find((entry) => entry.id === edge.target)
+      const type = String(node?.data.nodeType)
+      if (!node || !['Smooth', 'Clamp', 'MapRange'].includes(type) || (type === 'MapRange' && edge.targetHandle !== 'value')) continue
+      seen.add(node.id)
+      const inMax = Number((node.data.properties as Record<string, unknown>).inMax)
+      if (type !== 'MapRange') follow(node.id)
+      else if (inMax > ROOM_PEAK) found.push(`${pattern.name}: ${node.id} ends at ${inMax}`)
+    }
+  }
+  for (const node of nodes) if (node.data.nodeType === 'AudioFeatures') follow(node.id, 'loudness')
+  return found
 }
 
 describe('bundled audio pattern movement', () => {
+  it('maps Loudness over a range that music in a room reaches', () => {
+    expect(AUDIO_BUNDLED_PATTERNS.flatMap(unreachableLoudnessRanges)).toEqual([])
+  })
+
   it.each(Object.entries(LEAST))('%s moves in a loud room without flashing', (name, least) => {
     const { mean, flashes } = movement(name)
     expect(mean).toBeGreaterThan(least)

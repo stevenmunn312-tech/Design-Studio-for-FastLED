@@ -299,10 +299,10 @@ function oceanBed(b: PatternGraphBuilder, scale: number) {
 const bassTide = custom('String Bass Tide', (b) => {
   bands(b)
   oceanBed(b, 0.34)
-  b.wire(slowly(b, 'flow', 'features', 'loudness', [0.15, 0.95], [0, 0.9]), 'result', 'base', 'speed')
+  b.wire(slowly(b, 'flow', 'features', 'loudness', [0.15, 0.75], [0, 0.3]), 'result', 'base', 'speed')
   b.stops('swell', ['#0028c0', '#0068c8', '#00d0d0', '#b0fff4', '#0098d8', '#0028c0'])
   b.node('tide', 'PaletteGradient', { angle: 0, repeat: 1.5 }).wire('swell', 'palette', 'tide', 'paletteIn')
-  const steady = slowly(b, 'pace', 'features', 'loudness', [0.08, 0.7], [0, 0.9])
+  const steady = slowly(b, 'pace', 'features', 'loudness', [0.08, 0.4], [0, 0.3])
   const push = pulsing(b, 'surge', 'fft', 'bass', [0, 0.35], [0.45, 0.95], 0.45)
   b.node('roll', 'Math', { mathOp: 'add' }).wire(steady, 'result', 'roll', 'a').wire(push, 'result', 'roll', 'b')
   b.wire('roll', 'result', 'tide', 'speed')
@@ -316,7 +316,7 @@ const rhythmRibbon = custom('String Rhythm Ribbon', (b) => {
   bands(b)
   b.stops('palette', ['#701098', '#d01c9c', '#ff247c', '#ff7a50', '#ffc848', '#ff5a60', '#c81c9c', '#701098'])
   b.node('base', 'Pride2015').wire('palette', 'palette', 'base', 'paletteIn')
-  b.wire(pulsing(b, 'pace', 'features', 'loudness', [0.12, 0.68], [0, 1]), 'result', 'base', 'speed')
+  b.wire(pulsing(b, 'pace', 'features', 'loudness', [0.12, 0.68], [0, 0.3]), 'result', 'base', 'speed')
   b.wire(slowly(b, 'weave', 'fft', 'mids', [0.09, 0.15], [0.1, 0.85]), 'result', 'base', 'scale')
   return 'base'
 })
@@ -328,28 +328,28 @@ const spectrumConveyor = custom('String Spectrum Conveyor', (b) => {
   b.node('base', 'Rainbow')
   const pull = pulsing(b, 'pull', 'fft', 'bass', [0, 0.3], [0.2, 1])
   b.wire(slowly(b, 'spread', 'fft', 'treble', [5, 12], [0.1, 0.9]), 'result', 'base', 'deltaHue')
-  const pace = slowly(b, 'pace', 'features', 'loudness', [0.08, 0.6], [0, 0.9])
+  const pace = slowly(b, 'pace', 'features', 'loudness', [0.08, 0.6], [0, 0.3])
   b.node('travel', 'Math', { mathOp: 'add' }).wire(pace, 'result', 'travel', 'a').wire(pull, 'result', 'travel', 'b')
   b.wire('travel', 'result', 'base', 'speed')
   return 'base'
 })
 
 /** White crests run over a teal sea at the pace of the loudness. A sung phrase
- *  brightens them, and the treble brings out green spray. The pace range is wide
- *  on purpose: slow loudness reads about 0.26 on calm music and 0.74 on driving. */
+ *  brightens them, and the treble brings out green spray. Any faster at full
+ *  loudness and the crests flicker. */
 const vocalWhitecaps = custom('String Vocal Whitecaps', (b) => {
   bands(b)
   oceanBed(b, 0.27)
-  b.wire(slowly(b, 'drift', 'features', 'loudness', [0.12, 1], [0, 0.9]), 'result', 'base', 'speed')
+  b.wire(slowly(b, 'drift', 'features', 'loudness', [0.12, 0.65], [0, 0.3]), 'result', 'base', 'speed')
   b.stops('foam', ['#000000', '#000c18', '#007088', '#d8fff8', '#ffffff', '#000000'], [0, 0.3, 0.7, 0.9, 0.96, 1])
   b.node('crests', 'PaletteGradient', { angle: 180, repeat: 4 }).wire('foam', 'palette', 'crests', 'paletteIn')
-  b.wire(slowly(b, 'pace', 'features', 'loudness', [0.05, 1], [0, 0.9]), 'result', 'crests', 'speed')
+  b.wire(slowly(b, 'pace', 'features', 'loudness', [0.05, 0.45], [0, 0.3]), 'result', 'crests', 'speed')
   b.node('swell', 'Blend', { blendMode: 'screen' }).wire('base', 'frame', 'swell', 'a').wire('crests', 'frame', 'swell', 'b')
   b.wire(pulsing(b, 'voice', 'features', 'vocals', [0.45, 1], [0.1, 0.95]), 'result', 'swell', 'amount')
   b.stops('mist', ['#20ffa0', '#60ffd0', '#a0ff80', '#20ffa0'])
   b.node('overlay', 'TwinkleFox', { speed: 0.3, seed: 208 }).wire('mist', 'palette', 'overlay', 'paletteIn')
   b.wire(slowly(b, 'spray', 'fft', 'treble', [0.05, 0.9], [0.1, 0.9], 0.6), 'result', 'overlay', 'density')
-  b.wire(b.map('glint', 'driftSlow', 'result', 0.1, 0.9, 0, 0.9), 'result', 'overlay', 'speed')
+  b.wire(b.map('glint', 'driftSlow', 'result', 0.1, 0.9, 0, 0.3), 'result', 'overlay', 'speed')
   b.node('mix', 'Blend', { blendMode: 'screen', amount: 0.9 }).wire('swell', 'frame', 'mix', 'a').wire('overlay', 'frame', 'mix', 'b')
   return 'mix'
 })

@@ -205,7 +205,7 @@
           "properties": {
             "value": 0,
             "inMin": 0,
-            "inMax": 0.8,
+            "inMax": 0.3,
             "outMin": 0.5,
             "outMax": 0.85,
             "clampOutput": true

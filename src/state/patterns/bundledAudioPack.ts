@@ -572,7 +572,7 @@ function emberStorm() {
   // The storm's own pace follows loudness, which goes on rising after the mood is full.
   g.node('slow', 'Smooth', { response: 1.2 })
   g.wire('features', 'loudness', 'slow', 'value')
-  g.map('gust', 'slow', 'result', 0.06, 0.5, 0.02, 0.75)
+  g.map('gust', 'slow', 'result', 0.06, 0.5, 0.02, 0.3)
   g.node('fronts', 'GradientField', { angle: 160, repeat: 1 })
   g.wire('gust', 'result', 'fronts', 'speed')
   g.node('billow', 'FieldMath', { fieldOp: 'difference', value: 0.5 })
