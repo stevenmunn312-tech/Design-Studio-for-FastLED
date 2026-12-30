@@ -69,13 +69,6 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
   ([macOS signing](docs/release/macos-signing.md)); then
   `MACOS_SIGNING_REQUIRED=true`.
 
-## Pattern library review
-
-- [ ] **Phyllotaxis Bloom still merges its florets.** The other 31 patterns the
-  review left open were retuned on 2026-12-31. This one went back to its old
-  graph after three attempts: separate florets cost two thirds of its
-  brightness and most of its response to the music, and recovering those merged
-  the florets into rings.
 
 ## Open from the 2026-12-05 app review
 
