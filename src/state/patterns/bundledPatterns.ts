@@ -177,7 +177,7 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
         colors: ['#04081c', '#04081c', '#5020b8', '#109878', '#40f0a0', '#c0ffd8', '#0c5868', '#04081c'],
         positions: [0, 0.26, 0.37, 0.46, 0.55, 0.61, 0.68, 0.8],
       }),
-      studioNode('base', 'Noise', -440, 40, { noiseType: 'fbm', speed: 0.6, scale: 0.09, octaves: 1, palette: 'forest', seed: 312 }),
+      studioNode('base', 'Noise', -440, 40, { noiseType: 'fbm', speed: 0.4, scale: 0.09, octaves: 1, palette: 'forest', seed: 312 }),
       studioNode('blur', 'Blur2D', -140, 40, { amount: 0.12 }),
       groupOutput('out', 140, 40),
     ],
@@ -270,29 +270,36 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
       edge('e9', 'sat', 'frame', 'out', 'frame'),
     ],
   ),
-  // Three pointed bays between dark trunks, a leaf canopy over them, and shafts
-  // of sun that lean and travel across the bays.
+  // Tall trunks at both sides and in the middle, leaves that hang lower on each
+  // trunk so the two bays close in points, and soft shafts of sun that slant
+  // down behind the trunks and travel across.
   pattern(
     'Forest Cathedral',
     ...drawn('Forest Cathedral', (b) => {
-      b.node('height', 'GradientField', { angle: 90 }).node('bays', 'GradientField', { angle: 0, repeat: 3 })
+      b.node('height', 'GradientField', { angle: 90 }).node('bays', 'GradientField', { angle: 0, repeat: 2 })
+      // 0 in the middle of a bay, 0.5 in the middle of a trunk.
       b.math('piers', 'difference', 'bays', undefined, { value: 0.5 })
-      b.math('vault', 'subtract', 'height', 'piers')
-      b.levels('point', 'vault', 0.06, 0.18)
-      b.levels('between', 'piers', 0.28, 0.42, { invert: true })
-      b.math('arch', 'min', 'point', 'between')
-      b.node('rustle', 'FieldNoise', { speed: 0.4, scale: 0.6, octaves: 1, seed: 7 })
-      b.math('shade', 'multiply', 'height', undefined, { value: 0.9 })
-      b.math('leaves', 'subtract', 'rustle', 'shade')
-      b.stops('canopy', ['#1c0e04', '#22200a', '#146018', '#50c030'], [0, 0.2, 0.5, 1])
-      b.paint('wood', 'leaves', 'canopy', { high: 0.6 })
-      b.node('shaft', 'GradientField', { angle: 18, repeat: 2, speed: 0.05 })
+      b.node('shaft', 'GradientField', { angle: 40, repeat: 2, speed: 0.05 })
       b.math('beams', 'difference', 'shaft', undefined, { value: 0.5 })
-      b.stops('sun', ['#fff0a0', '#ffc840', '#a89020', '#1c6030', '#0a3424'], [0, 0.2, 0.45, 0.75, 1])
-      b.paint('light', 'beams', 'sun', { high: 0.5 })
-      b.stops('cut', ['#000000', '#ffffff'])
-      b.paint('window', 'arch', 'cut')
-      return b.blend('forest', 'wood', 'light', 'normal', 'window')
+      b.levels('ray', 'beams', 0, 0.38, { invert: true })
+      b.math('fade', 'multiply', 'height', undefined, { value: 0.3 })
+      b.math('fall', 'subtract', 'ray', 'fade')
+      b.stops('sun', ['#083c20', '#1a6028', '#7c9c34', '#f0cc60', '#fff4c0'], [0, 0.2, 0.45, 0.75, 1])
+      b.paint('glade', 'fall', 'sun')
+      b.stops('bark', ['#1c0c04', '#1c0c04', '#40200c', '#7c4820'], [0, 0.55, 0.67, 1])
+      b.paint('trunks', 'piers', 'bark', { high: 0.5 })
+      b.stops('trunkCut', ['#000000', '#000000', '#ffffff', '#ffffff'], [0, 0.55, 0.67, 1])
+      b.paint('trunkMask', 'piers', 'trunkCut', { high: 0.5 })
+      b.blend('wood', 'glade', 'trunks', 'normal', 'trunkMask')
+      b.math('bough', 'multiply', 'piers', undefined, { value: 0.5 })
+      b.math('spring', 'subtract', 'height', 'bough')
+      b.levels('over', 'spring', 0.06, 0.16, { invert: true })
+      b.stops('leafCut', ['#000000', '#ffffff'])
+      b.paint('leafMask', 'over', 'leafCut')
+      b.node('rustle', 'FieldNoise', { speed: 0.4, scale: 0.6, octaves: 1, seed: 7 })
+      b.stops('canopy', ['#0c3c0c', '#2c8c1c', '#80d840'])
+      b.paint('leaves', 'rustle', 'canopy', { low: 0.25, high: 0.8 })
+      return b.blend('forest', 'wood', 'leaves', 'normal', 'leafMask')
     }),
   ),
   // Three petals wound into a spiral: the radial mix leans each petal over,
@@ -315,19 +322,21 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
       b.node('fog', 'FieldNoise', { speed: 0.35, scale: 0.32, octaves: 1, seed: 9 })
       b.stops('mist', ['#040a1c', '#0c2444', '#285078', '#6488b0'], [0, 0.35, 0.7, 1])
       b.paint('cloud', 'fog', 'mist', { low: 0.25, high: 0.8 })
+      // A track two or more LEDs wide, down to a panel eight LEDs high.
+      b.node('dot', 'Constant', { value: 'max(1.4, min_dim/16)' })
       // `run` is how far past the far edge a pass goes, which is the wait before the next.
       const particle = (id: string, base: string | null, hz: number, phase: number, along: 'cx' | 'cy', run: [number, number], seed: number, fill: string) => {
         b.node(`${id}Clock`, 'Wave', { waveform: 'sawtooth', frequency: hz, phase, unipolar: true })
         b.node(`${id}Go`, 'MapRange', { outMin: run[0], outMax: run[1] }).wire(`${id}Clock`, 'result', `${id}Go`, 'value')
         b.node(`${id}Aim`, 'NoiseSignal', { speed: 0.02, min: -0.3, max: 1.3, seed })
         b.node(`${id}Slant`, 'MapRange', { outMax: 0.5 }).wire(`${id}Clock`, 'result', `${id}Slant`, 'value').wire(`${id}Aim`, 'value', `${id}Slant`, 'outMin')
-        b.node(id, 'Shape', { shape: 'ellipse', size: 1, thickness: 0, fill })
+        b.node(id, 'Shape', { shape: 'ellipse', scaleWithMatrix: false, thickness: 0, fill }).wire('dot', 'value', id, 'size')
         b.wire(`${id}Go`, 'result', id, along).wire(`${id}Slant`, 'result', id, along === 'cx' ? 'cy' : 'cx')
         if (base) b.wire(base, 'frame', id, 'base')
       }
-      particle('alpha', null, 0.21, 0, 'cx', [0, 3], 3, '#ffffff')
-      particle('beta', 'alpha', 0.17, 0.4, 'cy', [0, 3.4], 14, '#b0f0ff')
-      particle('muon', 'beta', 0.25, 0.7, 'cx', [1, -1.6], 41, '#ffd8a0')
+      particle('alpha', null, 0.21, 0, 'cx', [0, 1.6], 3, '#ffffff')
+      particle('beta', 'alpha', 0.17, 0.4, 'cy', [0, 1.6], 14, '#b0f0ff')
+      particle('muon', 'beta', 0.25, 0.7, 'cx', [1, -0.6], 41, '#ffd8a0')
       b.node('vapour', 'Trails', { decay: 0.25 }).wire('muon', 'frame', 'vapour', 'frame')
       return b.blend('chamber', 'cloud', 'vapour', 'screen')
     }),
@@ -549,9 +558,7 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
       b.math('pane', 'mix', 'row', 'column', { t: 0.36 })
       // Neighbours in this order mix to a clean colour, so no pane turns grey.
       b.stops('jewels', ['#f01020', '#ffc010', '#10b840', '#1838f8', '#f01020', '#ffc010', '#10b840', '#f01020'])
-      b.node('turn', 'Wave', { waveform: 'sawtooth', frequency: 0.03, unipolar: true })
-      b.node('daylight', 'PaletteTransform').wire('jewels', 'palette', 'daylight', 'paletteIn').wire('turn', 'result', 'daylight', 'offset')
-      b.paint('glass', 'pane', 'daylight')
+      b.paint('glass', 'pane', b.turning('daylight', 'jewels', 100 / 3))
       b.node('riseBars', 'GradientField', { angle: 45, repeat: 4 }).node('fallBars', 'GradientField', { angle: 135, repeat: 4 })
       b.math('riseLead', 'difference', 'riseBars', undefined, { value: 0.5 })
       b.math('fallLead', 'difference', 'fallBars', undefined, { value: 0.5 })

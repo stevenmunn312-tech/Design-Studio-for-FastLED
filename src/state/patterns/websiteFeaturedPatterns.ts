@@ -206,12 +206,15 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
     'Glowing moss traces pointed arches over dark stone, mirrored left and right and always slowly regrowing.',
     ['earthy', 'calm', 'organic'],
     [
+      // Noise is scaled per LED, so the scale halves on a panel twice the size
+      // and the arches stay as large as they are at 16x16.
+      studioNode('grain', 'Constant', -760, 300, { value: 'min(0.25, 4/min_dim)' }),
       // Bright only in one narrow band, so the noise draws lines, not patches.
       studioNode('moss', 'CustomPalette', -760, 20, {
         colors: ['#04140c', '#0c3c14', '#4c9018', '#d0f050', '#2c7018', '#04140c'],
         positions: [0, 0.2, 0.4, 0.6, 0.8, 1],
       }),
-      studioNode('noise', 'Noise', -460, 20, { noiseType: 'fbm', speed: 0.5, scale: 0.25, octaves: 1, palette: 'forest', seed: 812 }),
+      studioNode('noise', 'Noise', -460, 20, { noiseType: 'fbm', speed: 0.5, octaves: 1, palette: 'forest', seed: 812 }),
       studioNode('mirror', 'Mirror', -160, 20, {
         mirrorMode: 'horizontal',
         glow: true,
@@ -227,6 +230,7 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
       groupOutput('out', 720, 20),
     ],
     [
+      edge('e1', 'grain', 'value', 'noise', 'scale', '#9aa0a6'),
       edge('e3', 'moss', 'palette', 'noise', 'paletteIn', '#ff5cf0'),
       edge('e4', 'noise', 'frame', 'mirror', 'frame'),
       edge('e5', 'mirror', 'frame', 'shift', 'frame'),
@@ -241,15 +245,19 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
     'Paper Lantern Drift',
     'Amber paper lanterns drift past in a slow row, each glowing from the middle with plum dusk between them.',
     ['warm', 'zen', 'architectural'],
-    // The ramp runs at 70 degrees so the lanterns line up along a string and
-    // also climb both sides of a ring.
+    // Four lanterns along a string; on a square frame, which is what a ring
+    // samples, three spaced round the circle, so none shrinks to a spark.
     ...drawn('Paper Lantern Drift', (b) => {
       b.node('line', 'GradientField', { angle: 70, repeat: 4, speed: 0.03 })
-      b.math('spacing', 'difference', 'line', undefined, { value: 0.5 })
+      b.node('hoop', 'GradientField', { gradientType: 'angular', repeat: 3, speed: 0.03 })
+      b.node('long', 'Constant', { value: 'min(1, aspect-1)' })
+      b.math('row', 'mix', 'hoop', 'line')
+      b.wire('long', 'value', 'row', 't')
+      b.math('spacing', 'difference', 'row', undefined, { value: 0.5 })
       b.node('breeze', 'FieldNoise', { speed: 0.12, scale: 0.15, octaves: 1, seed: 9 })
       b.node('sway', 'Constant', { value: 'min(6, 0.11*max_dim)' })
       b.node('drift', 'FieldTransform', { edgeMode: 'mirror' }).wire('spacing', 'field', 'drift', 'field').wire('breeze', 'field', 'drift', 'dx').wire('sway', 'value', 'drift', 'strength')
-      b.math('dim', 'multiply', 'breeze', undefined, { value: 0.36 })
+      b.math('dim', 'multiply', 'breeze', undefined, { value: 0.3 })
       b.math('candles', 'subtract', 'drift', 'dim')
       b.stops('paper', ['#1c0a2c', '#1c0a2c', '#7a1808', '#f06c14', '#ffb040', '#fff0c0'], [0, 0.25, 0.42, 0.62, 0.82, 1])
       return b.paint('lanterns', 'candles', 'paper', { high: 0.38 })
