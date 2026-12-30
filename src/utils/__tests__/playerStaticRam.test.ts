@@ -48,20 +48,22 @@ const issue = ({ nodes, edges, groups }: ReturnType<typeof player>) =>
 describe('SD player static RAM', () => {
   // Global variables arduino-cli reported on 2026-12-27; an overflowing sketch
   // is the linker's region plus the overflow it named. The rows from pattern 81
-  // on and classic 154-175 were measured on 2026-12-30, after the audio patterns
-  // were rebuilt.
+  // on, classic 154-175 and S3 1-213 were measured on 2026-12-30, after the audio
+  // patterns were rebuilt.
   it.each([
     [S3, 1, 40, 60_420], [S3, 41, 60, 64_684], [S3, 61, 80, 54_572],
-    [S3, 81, 153, 156_668], [S3, 154, 213, 159_764], [S3, 81, 190, 198_236],
+    [S3, 81, 153, 156_668], [S3, 154, 213, 148_764], [S3, 81, 190, 198_236],
     [CLASSIC, 1, 10, 46_404], [CLASSIC, 41, 60, 66_396], [CLASSIC, 154, 175, 101_732],
-    [CLASSIC, 81, 105, 104_716], [CLASSIC, 81, 153, 184_020],
+    [CLASSIC, 81, 105, 104_716], [CLASSIC, 81, 153, 158_404],
+    [S3, 81, 213, 232_652], [S3, 1, 213, 269_236],
   ])('%s, patterns %i-%i: within 8 KB of the measured %i bytes', (profileId, first, last, measured) => {
     expect(Math.abs(staticBytes(player(profileId, first, last))! - measured)).toBeLessThan(8 * 1024)
   })
 
-  it('refuses the shows that overflowed the linker and passes the ones that linked', () => {
-    // Since the audio patterns were rebuilt, every pattern from 81 on links in one
-    // ESP32-S3 player (252,748 bytes); all 213 overflow its region by 5,416.
+  it('refuses a show that overflows the linker or leaves too little heap, and passes the rest', () => {
+    // On ESP32-S3 every show of bundled patterns links at 16x16. All 213 (269,236)
+    // are refused because they leave less than the heap the player reserves.
+    // Classic 81-153 overflows its linker region by 33,824.
     for (const [profileId, first, last] of [[S3, 1, 213], [CLASSIC, 81, 153]] as const) {
       const show = player(profileId, first, last)
       const found = issue(show)
@@ -69,6 +71,7 @@ describe('SD player static RAM', () => {
       expect(validateGraph(show.nodes, show.edges, '', undefined, show.groups).errors).toContain(found!.message)
     }
     expect(issue(player(S3, 81, 190))).toBeNull()
+    expect(issue(player(S3, 81, 213))).toBeNull()
     expect(issue(player(CLASSIC, 154, 175))).toBeNull()
     expect(issue(player(CLASSIC, 81, 105))).toBeNull()
   })

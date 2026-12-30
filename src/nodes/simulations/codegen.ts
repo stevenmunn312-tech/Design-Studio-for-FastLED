@@ -1,7 +1,7 @@
 import { finiteClampCpp, isCppNumber, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
 import { FORMULA_POINTS_SPEED_MAX, rateCpp, SPEED_MAX, SCALE_MAX } from '../shared/speedRange'
-import { BOIDS_VISUAL_RANGE, FLOW_FIELD_COUNT, REACTION_DIFFUSION_MAX_STEPS, STARFIELD_COUNT } from './limits'
+import { BOIDS_POOL_SIZE, BOIDS_VISUAL_RANGE, countPoolSize, FLOW_FIELD_COUNT, REACTION_DIFFUSION_MAX_STEPS, STARFIELD_COUNT } from './limits'
 import { lifeGenerationCpp } from '../shared/lifeStepCpp'
 import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
 import { survivesCpp, trailFadeCpp, trailKeepCpp } from '../shared/trailFadeCpp'
@@ -72,8 +72,7 @@ function poolCpp(
   wired: boolean, countExpr: string, saved: unknown, fallback: number, bounds: { min: number; max: number },
 ): { count: string; size: number } {
   if (wired) return { count: `const int _count=max(${bounds.min},min(${bounds.max},(int)floorf(${countExpr})));`, size: bounds.max }
-  const n = Number(saved ?? fallback)
-  const size = Math.max(bounds.min, Math.min(bounds.max, Math.floor(Number.isFinite(n) ? n : fallback)))
+  const size = countPoolSize(false, saved, fallback, bounds)
   return { count: `const int _count=${size};`, size }
 }
 
@@ -760,11 +759,11 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     const needNN = colorMode === 'density'  // per-boid neighbour count (density colouring only)
     const rng2 = `(${range})*(${range})`, sepR2 = `((${range})*0.5f)*((${range})*0.5f)`
     ln(`  { // Boids (Reynolds flocking)`)
-    ln(`    const int _count=max(2,min(80,(int)floorf(${nanZeroCpp(f('count', 'count', 24))}))); static float ${bx}[80], ${by}[80], ${bvx}[80], ${bvy}[80]; static bool _bi_${id}=false;`)
+    ln(`    const int _count=max(2,min(${BOIDS_POOL_SIZE},(int)floorf(${nanZeroCpp(f('count', 'count', 24))}))); static float ${bx}[${BOIDS_POOL_SIZE}], ${by}[${BOIDS_POOL_SIZE}], ${bvx}[${BOIDS_POOL_SIZE}], ${bvy}[${BOIDS_POOL_SIZE}]; static bool _bi_${id}=false;`)
     // The velocities the last step steered to (and its neighbour counts)
     // persist, so a frame owing no whole step draws the flock unmoved.
-    ln(`    static float ${nvx}[80], ${nvy}[80];${needNN ? ` static int ${nn}[80];` : ''}`)
-    ln(`    if(!_bi_${id}){ for(int _i=0;_i<80;_i++){ ${bx}[_i]=(random8()/255.0f)*WIDTH; ${by}[_i]=(random8()/255.0f)*HEIGHT; float _a=(random8()/255.0f)*6.2831f; ${bvx}[_i]=cosf(_a); ${bvy}[_i]=sinf(_a); ${nvx}[_i]=${bvx}[_i]; ${nvy}[_i]=${bvy}[_i];${needNN ? ` ${nn}[_i]=0;` : ''} } _bi_${id}=true; }`)
+    ln(`    static float ${nvx}[${BOIDS_POOL_SIZE}], ${nvy}[${BOIDS_POOL_SIZE}];${needNN ? ` static int ${nn}[${BOIDS_POOL_SIZE}];` : ''}`)
+    ln(`    if(!_bi_${id}){ for(int _i=0;_i<${BOIDS_POOL_SIZE};_i++){ ${bx}[_i]=(random8()/255.0f)*WIDTH; ${by}[_i]=(random8()/255.0f)*HEIGHT; float _a=(random8()/255.0f)*6.2831f; ${bvx}[_i]=cosf(_a); ${bvy}[_i]=sinf(_a); ${nvx}[_i]=${bvx}[_i]; ${nvy}[_i]=${bvy}[_i];${needNN ? ` ${nn}[_i]=0;` : ''} } _bi_${id}=true; }`)
     ln(`    float _ms=${speed}; if(_ms<0.1f)_ms=0.1f;`)
     // Steer and move once for each whole frame owed, as evalBoids does.
     const steps = passStepFramesCpp(ln, `${phaseTag(id)}_steps`, passFramesCpp(ln, phaseTag(id)))

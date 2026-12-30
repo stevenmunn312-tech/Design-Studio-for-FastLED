@@ -12,6 +12,10 @@ import { outputForm } from '../state/output/ledOutputForm'
 import { PALETTE_BUILDER_NODE_TYPES } from '../state/nodeLibrary'
 import { paletteBankBlend, paletteBankEntries } from '../state/palettes/paletteBank'
 import { stereoVuTotalLeds } from '../state/audio/stereoVuSizing'
+import { RIPPLE_MAX_RIPPLES, rippleShape } from '../nodes/shared/rippleNetwork'
+import { BOIDS_POOL_SIZE, countPoolSize, FLOW_FIELD_COUNT, STARFIELD_COUNT } from '../nodes/simulations/limits'
+import { WAVE_SAMPLES } from '../state/evaluator/waveform'
+import { matchedLedProperties } from '../state/output/ledOutputMatch'
 import { fieldFormulaReadsPrev } from '../nodes/shared/formulaLang'
 import { buildXYTable } from '../state/output/xyLayout'
 import { leadingOutputRoutes, renderBufferDims } from '../state/output/outputRouting'
@@ -227,13 +231,47 @@ const STATEFUL_EXTRA_BYTES_PER_LED: Record<string, number> = {
 // coloured by life when drawn, so the pool keeps no colour.
 const PARTICLE_BYTES_PER_SLOT = 24
 
-// Pools of a fixed size whatever the matrix or the Count property:
-// - Boids: 80 slots of six floats, and an int more when coloured by density,
-//   which every flock is charged, so the others err 320 bytes high.
-// - String Particles: MAX_STRING_PARTICLES slots of four floats and a byte.
-const FIXED_POOL_BYTES: Record<string, number> = {
-  Boids: 80 * 28,
-  StringParticles: MAX_STRING_PARTICLES * 17,
+/**
+ * The static pools a node keeps beside its per-LED state, each sized as its
+ * emitter sizes it (the case of the same name in the category's codegen.ts).
+ *
+ * The list is partial. It leaves out every node's few scalars (phases,
+ * smoothers, trail clocks), the small particle sets of the audio nodes (Kick
+ * Shock, Percussion Blobs, Rain Ripples) and a String Particles ring's index
+ * table. Those read low, and the player's RAM ceiling absorbs them.
+ */
+function poolBytes(
+  node: StudioNode, nodes: readonly StudioNode[], edges: readonly StudioEdge[], dims: { w: number; h: number },
+): number {
+  const p = (node.data.properties ?? {}) as Record<string, unknown>
+  // A Count that is not a plain number is an expression codegen resolves
+  // against the canvas, so it is charged the maximum.
+  const countPool = (fallback: number, bounds: { min: number; max: number }) => countPoolSize(
+    edges.some((e) => e.target === node.id && e.targetHandle === 'count') || !Number.isFinite(Number(p.count ?? fallback)),
+    p.count, fallback, bounds)
+  switch (node.data.nodeType) {
+    // simulations/codegen.ts `_bx_`…`_bny_`: six floats a slot, and an int more
+    // when coloured by density, which every flock is charged.
+    case 'Boids': return BOIDS_POOL_SIZE * 28
+    // simulations/codegen.ts `_sp_`: four floats and a byte.
+    case 'StringParticles': return MAX_STRING_PARTICLES * 17
+    // simulations/codegen.ts, the `poolCpp` line: x, y and depth.
+    case 'Starfield': return countPool(60, STARFIELD_COUNT) * 12
+    // simulations/codegen.ts `_fpx_`, `_fpy_`; the trail is per LED, above.
+    case 'FlowField': return countPool(80, FLOW_FIELD_COUNT) * 8
+    // audioReactive/codegen.ts `_wv_`: the smoothed samples.
+    case 'Waveform': return WAVE_SAMPLES * 4
+    // simulations/codegen.ts `_rp_`: a uint16 per network LED, then three
+    // floats, two bytes and a bool per ripple.
+    case 'NetworkRipple': {
+      const { shape, ledsPerEdge } = rippleShape(matchedLedProperties('NetworkRipple', node.id, p, nodes, edges).value)
+      return shape.edges.length * ledsPerEdge * 2 + RIPPLE_MAX_RIPPLES * 15
+    }
+    // generative/codegen.ts `_dr_`: three floats a lane. The longer side is
+    // charged whichever way the rain falls.
+    case 'DigitalRain': return Math.max(dims.w, dims.h) * 12
+    default: return 0
+  }
 }
 
 // One float history per rail plus the aligned StereoVuState emitted by
@@ -396,7 +434,7 @@ function graphAllocations(
 
     const extraPerLed = STATEFUL_EXTRA_BYTES_PER_LED[n.data.nodeType]
     if (extraPerLed) statefulBytes += renderLedCount * extraPerLed
-    statefulBytes += FIXED_POOL_BYTES[n.data.nodeType] ?? 0
+    statefulBytes += poolBytes(n, nodes, edges, dims)
     // The summed-area table's extra row and column beyond one float per LED.
     if (n.data.nodeType === 'TuringField') statefulBytes += (w + h + 1) * 4
     // A blending Palette Bank keeps its working CRGBPalette16 between frames.
@@ -494,7 +532,10 @@ export interface PatternFirmwareRam {
   /** Render buffers the pattern only needs while it draws. A collection pools
    *  these at its largest pattern's size, so only the largest one counts. */
   scratchBytes: number
-  /** Both together: the pattern running alone in a sketch. */
+  /** Every render buffer and Frame Feedback ring, kept and scratch, without
+   *  simulation state and palettes. */
+  bufferBytes: number
+  /** Kept and scratch together: the pattern running alone in a sketch. */
   totalBytes: number
   /** What stays in internal RAM on a board that keeps render buffers in
    *  PSRAM: simulation state and palette tables. */
@@ -521,7 +562,8 @@ export function estimatePatternFirmwareRam(
     + (pattern.fieldBufferBytes - pattern.persistentFieldBytes)
   const internalWithPsramBytes = pattern.statefulBytes
     + (pattern.namedPalettes.size + pattern.builderPalettes) * PALETTE_BYTES
-  return { keptBytes, scratchBytes, totalBytes: keptBytes + scratchBytes, internalWithPsramBytes }
+  const bufferBytes = pattern.frameBufferBytes + pattern.fieldBufferBytes + pattern.feedbackBytes
+  return { keptBytes, scratchBytes, bufferBytes, totalBytes: keptBytes + scratchBytes, internalWithPsramBytes }
 }
 
 /** The internal-RAM budget a pattern is weighed against: the selected board's
@@ -649,6 +691,8 @@ export function estimateFirmwareRam(
   // which is the safe direction for a budget. The compile-check meter remains
   // the authority on actual usage. A node type that can persist is never
   // aliased: whether this one does depends on its variant, so assume it does.
+  // With frame nodes after a show engine this can read one frame low: the last
+  // of them is taken to alias `leds`, and the post-chain never does.
   // Null for a show or player, whose own generator does not emit this graph.
   const order = resolveBuildMode(nodes, edges).mode === 'sketch' ? emissionOrder(nodes, edges) : null
   // Only a plain sketch draws a still node once and keeps its buffer. Asked
@@ -788,8 +832,9 @@ export function firmwareRamContributors(estimate: FirmwareRamEstimate): Firmware
 }
 
 /** Static RAM an SD player sketch takes before any graph allocation: the core,
- *  the SD and audio libraries and the player's own state. Measured 28-39 KB
- *  above the estimate on collections that read no audio. */
+ *  the SD and audio libraries and the player's own state. It errs low:
+ *  the collections that read no audio measure 37.0-40.0 KB above their graph
+ *  estimate. `playerStaticRamCeiling` keeps enough back to absorb it. */
 const SD_PLAYER_BASE_RAM_BYTES = 34_000
 
 /** What live analysis of the playing track adds: the decoder tap's 20 KB block

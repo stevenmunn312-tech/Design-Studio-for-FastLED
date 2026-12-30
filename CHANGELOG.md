@@ -155,7 +155,9 @@ share link, migrating it where a shape has changed.
 - A Music Player show of field-heavy patterns is no longer refused for memory it
   does not use. The memory estimate counted a buffer for every field and frame
   node, where the sketch lets buffers that are never in use together share one.
-  It also now counts the particles that Boids and String Particles keep.
+  It also now counts the particles and samples that nodes such as Boids,
+  Starfield and Waveform keep. On a classic ESP32 a show within 8 KB of the
+  board's limit is now refused, because the estimate can read a little low.
 - The Music Player's memory check now counts patterns that use groups, and
   collections placed inside a group, so it no longer under-reports the memory a
   show needs.

@@ -56,7 +56,10 @@ Record new patterns for this area here.
 - An SD player sketch is also held to what the linker has room for:
   `sdPlayerStaticRamBytes` adds the player's own libraries, live audio analysis and
   each pattern's audio history to the graph estimate, and
-  `playerStaticRamCeiling` (`src/build/ramBudgets.ts`) is the limit. Its constants
+  `playerStaticRamCeiling` (`src/build/ramBudgets.ts`) is the limit: the linker's
+  region less 8,192 bytes on classic ESP32, because the estimate can read up to
+  about 6 KB low, and less 24,000 on ESP32-S3, for the heap the decoder, card and
+  audio processor need. A show can therefore link and still be refused. Its constants
   are fitted to compiled `pattern-collections` slices, which
   `playerStaticRam.test.ts` holds it to. Bluetooth, radio and slideshow sketches
   are judged on the graph budget alone.

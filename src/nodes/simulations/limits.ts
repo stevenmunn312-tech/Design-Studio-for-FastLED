@@ -5,6 +5,19 @@
  */
 export const FLOW_FIELD_COUNT = { min: 8, max: 400 } as const
 export const STARFIELD_COUNT = { min: 8, max: 300 } as const
+/** Slots the sketch keeps for a flock, whatever its Count. */
+export const BOIDS_POOL_SIZE = 80
+/**
+ * Slots a Starfield or Flow Field keeps. Unwired, Count is fixed when the
+ * sketch is generated, so the pool is that size; wired, it can reach the maximum.
+ */
+export function countPoolSize(
+  wired: boolean, saved: unknown, fallback: number, bounds: { min: number; max: number },
+): number {
+  if (wired) return bounds.max
+  const n = Number(saved ?? fallback)
+  return Math.max(bounds.min, Math.min(bounds.max, Math.floor(Number.isFinite(n) ? n : fallback)))
+}
 /** Boids neighbour radius in pixels; separation, alignment and cohesion are 0–1. */
 export const BOIDS_VISUAL_RANGE = { min: 1, max: 8 } as const
 /** Boids colour modes: solid takes the colour, every other mode reads the palette. */

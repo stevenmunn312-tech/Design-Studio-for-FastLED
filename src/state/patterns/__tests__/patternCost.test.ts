@@ -43,7 +43,7 @@ function chain(id: string, nodes: StudioNode[]): SavedPattern {
 }
 
 const ram = (bytesPerLed: number): PatternRamEstimate =>
-  ({ keptBytes: 0, scratchBytes: bytesPerLed * 256, totalBytes: bytesPerLed * 256, internalWithPsramBytes: 0, w: 16, h: 16, bytesPerLed })
+  ({ keptBytes: 0, scratchBytes: bytesPerLed * 256, bufferBytes: bytesPerLed * 256, totalBytes: bytesPerLed * 256, internalWithPsramBytes: 0, w: 16, h: 16, bytesPerLed })
 const render = (relative: number): PatternRenderCost => ({ usPerFrame: relative * 100, relative })
 
 describe('render timing', () => {

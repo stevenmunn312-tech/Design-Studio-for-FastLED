@@ -88,10 +88,10 @@ describe('scratch buffers that share storage', () => {
       const graph = pattern.subgraph as unknown as Graph
       const real = patternDeclares(graph)
       const estimate = estimatePatternFirmwareRam(graph, DIMS)
-      const row = `${pattern.name}: scratch ${estimate.scratchBytes} for ${real.scratch}, total ${estimate.totalBytes} for ${real.scratch + real.kept}`
+      const row = `${pattern.name}: scratch ${estimate.scratchBytes} for ${real.scratch}, buffers ${estimate.bufferBytes} for ${real.scratch + real.kept}`
       // A frame the estimate files as kept may be scratch in the sketch (a type
-      // that persists only in some variants), so it is held on the total.
-      if (estimate.totalBytes < real.scratch + real.kept) under.push(row)
+      // that persists only in some variants), so it is held on all the buffers.
+      if (estimate.bufferBytes < real.scratch + real.kept) under.push(row)
       if (estimate.scratchBytes > real.scratch + 3 * FRAME) over.push(row)
     }
     expect(under).toEqual([])
@@ -164,17 +164,33 @@ describe('scratch buffers that share storage', () => {
     expect(estimate.fieldBufferBytes + estimate.frameBufferBytes).toBeGreaterThanOrEqual(real.scratch + real.kept)
   })
 
-  it.each(['Boids', 'StringParticles'])('charges %s the fixed pool its emitter declares', (type) => {
-    const graph = { nodes: [node('n', type, { colorMode: 'density' }), node('go', 'GroupOutput')], edges: [wire('n', 'frame', 'go', 'frame')] }
+  it.each([['Starfield', 300, 12], ['FlowField', 400, 8]])('charges %s with a wired Count its largest pool', (type, slots, bytes) => {
+    const graph = {
+      nodes: [node('wave', 'Wave'), node('n', type), node('go', 'GroupOutput')],
+      edges: [wire('wave', 'result', 'n', 'count'), wire('n', 'frame', 'go', 'frame')],
+    }
+    const { functions } = buildPatternRenderers(['p'], { p: graph } as unknown as GroupRegistry, [], true, true)
+    expect(functions[0]).toContain(`[${slots}]`)
+    const trail = type === 'FlowField' ? FIELD : 0
+    expect(estimatePatternFirmwareRam(graph, DIMS).internalWithPsramBytes - 48).toBe(slots * bytes + trail)
+  })
+
+  it.each([
+    ['Boids', { colorMode: 'density' }], ['StringParticles', {}], ['Starfield', {}], ['Starfield', { count: 200 }],
+    ['FlowField', {}], ['FlowField', { count: 300 }], ['Waveform', {}], ['DigitalRain', {}],
+    ['NetworkRipple', {}], ['NetworkRipple', { networkPreset: 'triangles', ledsPerEdge: 5 }],
+  ])('charges %s %o the pool its emitter declares', (type, properties) => {
+    const graph = { nodes: [node('n', type, properties), node('go', 'GroupOutput')], edges: [wire('n', 'frame', 'go', 'frame')] }
     const render = buildPatternRenderers(['p'], { p: graph } as unknown as GroupRegistry, [], true, true).functions[0]
     let pool = 0
-    for (const [, cppType, list] of render.matchAll(/static (float|int|uint8_t) ([^;=]*\[\d+\][^;=]*);/g)) {
-      for (const [, size] of list.matchAll(/\w+\[(\d+)\]/g)) pool += Number(size) * (cppType === 'uint8_t' ? 1 : 4)
+    const sizes: Record<string, number> = { bool: 1, uint8_t: 1, uint16_t: 2, CRGB: 3, int: 4, float: 4 }
+    const macros: Record<string, number> = { NUM_LEDS: LEDS, WIDTH: DIMS.w, HEIGHT: DIMS.h }
+    for (const [, cppType, list] of render.matchAll(/static (bool|uint8_t|uint16_t|CRGB|int|float) ([^;]*\[\w+\][^;]*);/g)) {
+      for (const [, size] of list.matchAll(/\w+\[(\w+)\]/g)) pool += (macros[size] ?? Number(size)) * sizes[cppType]
     }
     expect(pool).toBeGreaterThan(0)
-    const trail = type === 'StringParticles' ? FRAME : 0
-    const palettes = 48
-    expect(estimatePatternFirmwareRam(graph, DIMS).keptBytes).toBeGreaterThanOrEqual(pool + trail)
-    expect(estimatePatternFirmwareRam(graph, DIMS).keptBytes).toBeLessThanOrEqual(pool + trail + palettes)
+    // Simulation state alone: a palette table must not stand in for a pool.
+    const state = estimatePatternFirmwareRam(graph, DIMS).internalWithPsramBytes
+    expect(state - 48).toBe(pool)
   })
 })
