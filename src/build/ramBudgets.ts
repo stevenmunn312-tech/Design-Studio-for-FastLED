@@ -51,15 +51,15 @@ export const ESP32_S3_RAM_BUDGET_BYTES = 192 * 1024
  * Classic ESP32: the region is 124,580 bytes, less 8,192, because the player
  * estimate can read up to about 6 KB low. The margin is the tolerance
  * playerStaticRam.test.ts holds the estimate to, so a show it admits links. The
- * cost: a show that really needs 116 to 124 KB is refused. On 2026-12-30 a
- * 22-pattern show linked at 101,732 and a 25-pattern one at 104,716.
+ * cost: a show that really needs 116 to 124 KB is refused. On 2026-12-31 a
+ * 22-pattern show linked at 102,444 and a 25-pattern one at 99,236.
  *
  * ESP32-S3: the region is 283,904 bytes by the link map (`dram0_0_seg` less the
  * part IRAM code takes; the 327,680 the size report prints is not the limit),
  * less 24,000, because what the sketch leaves there is most of the heap the
- * decoder, the SD card and the audio processor then allocate from. On 2026-12-30
- * the 133 patterns from 81 on linked at 232,652. All 213 linked too, at 261,748,
- * which leaves less than that heap.
+ * decoder, the SD card and the audio processor then allocate from. On 2026-12-31
+ * the 133 patterns from 81 on linked at 214,996 and all 213 at 244,084, both
+ * inside this ceiling.
  */
 const PLAYER_STATIC_RAM_CEILINGS = new Map<number, number>([
   [CLASSIC_ESP32_RAM_BUDGET_BYTES, 124_580 - 8_192],

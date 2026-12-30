@@ -71,22 +71,11 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 
 ## Pattern library review
 
-- [ ] **Decide whether to do the 32 retunes left open** (the owner's decision).
-  The review stopped at its cut line, so these patterns are as they were. To
-  render and measure them again, the review used a scratch harness in
-  `tmp/patternreview/`, described in Task 2 of the
-  [review plan](docs/superpowers/plans/2026-12-29-pattern-library-review.md).
-  - **Heavy flicker (15):** String Spectrum Conveyor, String Meteor Pact, String
-    Rhythm Ribbon, String Vocal Whitecaps, Pacifica Whitecap Storm, String Bass
-    Tide, Velvet Ink Choir, Polar Wave Halo Engine, Harmonic Shard Array, Boid
-    Thunder Flock, Turbulent Deep, Vocal Gravity Veil, Laser Monsoon Parade,
-    Spiralus Percussion Shrine and Psydance.
-  - **Milder faults (17):** String Midrange Marble, Tidal Glass Meditation,
-    String Drum Lanterns, String Confetti Sustain, String Quiet Song Jewels,
-    Polar Bloom, Wireframe Bass Cage, Sunset Bloom Spectrum, Heartline Tracer,
-    Strange Attractor Fog, Ultraviolet Lava Lamp, Phyllotaxis Bloom, RGB Blob
-    Thunder Garden, String Lantern Chase, Roseglass Quietude, Sunset Silk and
-    Quiet Filigree.
+- [ ] **Phyllotaxis Bloom still merges its florets.** The other 31 patterns the
+  review left open were retuned on 2026-12-31. This one went back to its old
+  graph after three attempts: separate florets cost two thirds of its
+  brightness and most of its response to the music, and recovering those merged
+  the florets into rings.
 
 ## Open from the 2026-12-05 app review
 

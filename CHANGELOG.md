@@ -100,6 +100,20 @@ share link, migrating it where a shape has changed.
     **Prismatic Waterfall Cathedral**, **Radial Kick Halo**, **Reaction
     Bloom**, **Resonant Velvet**, **Shell and Vortex**, **Silk Attractor**,
     **Snare Rain**, **Spectra Mosaic Night** and **Spectral Field Vortex**.
+- Thirty-one more bundled patterns are retuned. Fifteen audio patterns that
+  flickered heavily now move with the loudness of the music instead of
+  flashing: **Boid Thunder Flock**, **Harmonic Shard Array**, **Laser Monsoon
+  Parade**, **Pacifica Whitecap Storm**, **Polar Wave Halo Engine**,
+  **Psydance**, **Spiralus Percussion Shrine**, **String Bass Tide**, **String
+  Meteor Pact**, **String Rhythm Ribbon**, **String Spectrum Conveyor**,
+  **String Vocal Whitecaps**, **Turbulent Deep**, **Velvet Ink Choir** and
+  **Vocal Gravity Veil**. Sixteen with smaller faults are tidied: **Heartline
+  Tracer**, **Polar Bloom**, **Quiet Filigree**, **RGB Blob Thunder Garden**,
+  **Roseglass Quietude**, **Strange Attractor Fog**, **String Confetti
+  Sustain**, **String Drum Lanterns**, **String Lantern Chase**, **String
+  Midrange Marble**, **String Quiet Song Jewels**, **Sunset Bloom Spectrum**,
+  **Sunset Silk**, **Tidal Glass Meditation**, **Ultraviolet Lava Lamp** and
+  **Wireframe Bass Cage**.
 - Eighteen bundled standard patterns are reworked under the same names:
   **Aurora Veil**, **Boreal Loom**, **Cathedral Glass**, **Celestial Weave**,
   **Cloud Chamber**, **Forest Cathedral**, **Ink Bloom**, **Moonpool Aviary**,

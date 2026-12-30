@@ -51,22 +51,24 @@ describe('SD player static RAM', () => {
   // on and classic 154-175 were measured on 2026-12-30, after the audio
   // patterns were rebuilt. Rows 1-40, 41-60, classic 1-10 and S3 1-213 were
   // measured again that night after the standard patterns were reworked; 61-80
-  // came out unchanged.
+  // came out unchanged. Every row from pattern 81 on, classic 154-175 and S3
+  // 1-213 were measured once more on 2026-12-31, after 32 patterns were retuned.
   it.each([
     [S3, 1, 40, 61_740], [S3, 41, 60, 57_828], [S3, 61, 80, 54_572],
-    [S3, 81, 153, 156_668], [S3, 154, 213, 148_764], [S3, 81, 190, 198_236],
-    [CLASSIC, 1, 10, 52_060], [CLASSIC, 41, 60, 59_540], [CLASSIC, 154, 175, 101_732],
-    [CLASSIC, 81, 105, 104_716], [CLASSIC, 81, 153, 158_404],
-    [S3, 81, 213, 232_652], [S3, 1, 213, 261_748],
+    [S3, 81, 153, 139_036], [S3, 154, 213, 149_476], [S3, 81, 190, 180_580],
+    [CLASSIC, 1, 10, 52_060], [CLASSIC, 41, 60, 59_540], [CLASSIC, 154, 175, 102_444],
+    [CLASSIC, 81, 105, 99_236], [CLASSIC, 81, 153, 140_756],
+    [S3, 81, 213, 214_996], [S3, 1, 213, 244_084],
   ])('%s, patterns %i-%i: within 8 KB of the measured %i bytes', (profileId, first, last, measured) => {
     expect(Math.abs(staticBytes(player(profileId, first, last))! - measured)).toBeLessThan(8 * 1024)
   })
 
   it('refuses a show that overflows the linker or leaves too little heap, and passes the rest', () => {
-    // On ESP32-S3 every show of bundled patterns links at 16x16. All 213 (261,748)
-    // are refused because they leave less than the heap the player reserves.
-    // Classic 81-153 overflows its linker region by 33,824.
-    for (const [profileId, first, last] of [[S3, 1, 213], [CLASSIC, 81, 153]] as const) {
+    // On ESP32-S3 every show of bundled patterns links at 16x16, and since the
+    // flicker retunes of 2026-12-31 all 213 (244,084) also leave the heap the
+    // player reserves. Classic 81-153 overflows its linker region by 16,176.
+    expect(issue(player(S3, 1, 213))).toBeNull()
+    for (const [profileId, first, last] of [[CLASSIC, 81, 153]] as const) {
       const show = player(profileId, first, last)
       const found = issue(show)
       expect(found?.message).toContain('Take some patterns out of the Pattern Collection')
