@@ -186,7 +186,7 @@
      "category": "color",
      "properties": {
       "h": 0,
-      "s": 0.95,
+      "s": 0.6,
       "v": 1
      },
      "inputs": [
@@ -227,9 +227,9 @@
      "nodeType": "Poline",
      "category": "color",
      "properties": {
-      "anchorA": "#a030d0",
+      "anchorA": "#ff50e0",
       "anchorB": "#ff7a18",
-      "anchorC": "#ffb030",
+      "anchorC": "#ffd060",
       "points": 7,
       "position": "sinusoidal"
      },
@@ -273,9 +273,9 @@
      "properties": {
       "formulaType": "phyllotaxis",
       "speed": 0.36,
-      "dotSize": 1.2,
+      "dotSize": 1.5,
       "palette": "rainbow",
-      "count": 150,
+      "count": 42,
       "trail": 0.5,
       "freqA": 3,
       "freqB": 2,
@@ -319,7 +319,7 @@
       "value": 0,
       "inMin": 0.2,
       "inMax": 0.9,
-      "outMin": 0.25,
+      "outMin": 0.3,
       "outMax": 0,
       "clampOutput": true
      },
@@ -561,7 +561,7 @@
      "nodeType": "Saturation",
      "category": "composite",
      "properties": {
-      "amount": 1.3
+      "amount": 1.1
      },
      "inputs": [
       {

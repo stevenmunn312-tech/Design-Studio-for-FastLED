@@ -200,8 +200,8 @@
       "value": 0,
       "inMin": 0,
       "inMax": 0.9,
-      "outMin": 0.33,
-      "outMax": 0.48,
+      "outMin": 0.68,
+      "outMax": 0.86,
       "clampOutput": true
      },
      "inputs": [
@@ -287,7 +287,7 @@
       "value": 0,
       "inMin": 0,
       "inMax": 0.8,
-      "outMin": 0.08,
+      "outMin": 0.04,
       "outMax": 1,
       "clampOutput": true
      },
@@ -349,10 +349,10 @@
       ],
       "positions": [
        0,
-       0.34,
-       0.52,
-       0.66,
-       0.84,
+       0.68,
+       0.77,
+       0.83,
+       0.9,
        1
       ]
      },
@@ -426,7 +426,7 @@
      "nodeType": "Blur2D",
      "category": "composite",
      "properties": {
-      "amount": 0.06
+      "amount": 0.05
      },
      "inputs": [
       {

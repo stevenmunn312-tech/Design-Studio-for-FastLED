@@ -141,7 +141,7 @@
           "properties": {
             "treble": 0,
             "speed": 0.28,
-            "scale": 1,
+            "scale": 0.42,
             "palette": "rainbow"
           },
           "inputs": [
