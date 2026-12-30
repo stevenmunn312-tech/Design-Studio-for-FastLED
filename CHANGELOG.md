@@ -104,6 +104,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A starter opened as a new project takes pins for the board that project
+  opens on. Parts such as a screen were given an ESP32-S3's pins while the
+  project opened on the classic ESP32, which blocked the upload, and the
+  starter's power cap was not set.
 - The build helper could stop answering after a build or upload whose browser
   tab had closed or reloaded: tidying up that build could leave the helper
   waiting on itself. It no longer can.

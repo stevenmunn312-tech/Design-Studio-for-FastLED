@@ -9,6 +9,7 @@ import { FIRST_BUTTON_HANDLE, buttonBankHandle, buttonBankOutputs, normalizeButt
 import { IR_KIT_REMOTE_KEYS, irRemoteButtonHandle, irRemoteOutputs } from '../peripherals/irRemote'
 import { estimatePowerLoad } from '../../utils/validateGraph'
 import { powerSupplies } from '../peripherals/powerSupply'
+import { createRootBoardNode } from '../boardNodes'
 import type { StudioNode, StudioEdge } from '../graphStore'
 
 export interface StarterTemplate {
@@ -330,6 +331,13 @@ export function buildBoardAwareStarter(
   selectedFqbn: string,
 ): { nodes: StudioNode[]; edges: StudioEdge[]; ids: Record<string, string> } {
   const built = starter.build()
+  // A project just created has no Board node yet; loading the graph adds the
+  // default one. Plan for that board now. Planning for the upload target's
+  // default instead gave a new project's parts another chip's pins, which the
+  // Board it then opened on refused.
+  if (!currentNodes.some((node) => node.data.nodeType === 'Board')) {
+    currentNodes = [...currentNodes, createRootBoardNode()]
+  }
   const board = currentNodes.find((node) => node.data.nodeType === 'Board')
   const profile = selectedPhysicalBoardProfile(currentNodes)
   const fqbn = profile?.compatibleFqbns[0] ?? selectedFqbn

@@ -11,6 +11,7 @@ import {
   validateGraph,
 } from '../../../utils/validateGraph'
 import type { StudioNode, StudioNodeData } from '../../graphStore'
+import { DEFAULT_BOARD_PROFILE_ID } from '../../../build/hardware'
 
 const LIBRARY_DEF = new Map(NODE_LIBRARY.map((d) => [d.type, d]))
 
@@ -152,6 +153,26 @@ describe('starterTemplates', () => {
       expect(findPinConflicts(nodes), `${template.id} pin conflicts`).toEqual([])
       expect(validateGraph(nodes, edges, fqbn).errors, `${template.id} errors`).toEqual([])
       expect(findExactBoardPinIssues(nodes).errors, `${template.id} exact-board`).toEqual([])
+    }
+  })
+
+  /*
+   * A project just created has no Board node, and the upload target's default
+   * is an ESP32-S3 while the Board a new project opens on is the classic
+   * 38-pin ESP32. Planned against the upload target, a starter's screen took
+   * GPIO 6 to 11, which that Board wires to its flash, and opened blocked.
+   */
+  it('plans a new project\'s pins for the default board it opens on', () => {
+    for (const template of STARTER_TEMPLATES) {
+      if (template.boardProfile) continue
+      const { nodes, edges } = buildBoardAwareStarter(template, [], 'esp32:esp32:esp32s3')
+      const board = nodes.find((node) => node.data.nodeType === 'Board')!
+      expect(board.data.properties.profileId, template.id).toBe(DEFAULT_BOARD_PROFILE_ID)
+      expect(board.data.properties.powerLimit, `${template.id} power cap`).toBe(true)
+      expect(findPinConflicts(nodes), `${template.id} pin conflicts`).toEqual([])
+      expect(findBoardPinCompatibility(nodes, 'esp32:esp32:esp32').errors, `${template.id} board pins`).toEqual([])
+      expect(findExactBoardPinIssues(nodes).errors, `${template.id} exact-board`).toEqual([])
+      expect(validateGraph(nodes, edges, 'esp32:esp32:esp32').errors, `${template.id} errors`).toEqual([])
     }
   })
 
