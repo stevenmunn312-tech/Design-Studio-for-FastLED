@@ -24,6 +24,7 @@ import { useUiStore } from '../../state/uiStore'
 import { blankWorkspace, type PersistedWorkspace } from '../../state/workspacePersistence'
 import { useUploadStore } from '../../state/upload/uploadStore'
 import { DEFAULT_BOARD_PROFILE_ID, MUSIC_PLAYER_BOARD_PROFILE_ID } from '../../build/hardware'
+import { estimateFirmwareRam, findFirmwareRamBudgetIssue, sdPlayerStaticRamBytes } from '../firmwareRamEstimate'
 import { buildGraphDiagnostics, validateGraph } from '../validateGraph'
 
 const defaultDecision = useUiStore.getState().requestNewProjectDecision
@@ -168,6 +169,20 @@ describe('startFlow', () => {
     expect(graph.trusted).toBe(true)
     const library = new Set(usePatternLibrary.getState().patterns.map((pattern) => pattern.id))
     for (const pattern of show) expect(library.has(pattern.id), pattern.name).toBe(true)
+  })
+
+  // The seeded list is regenerated from pattern ratings, so a new one could
+  // outgrow the board these starters open on.
+  it.each([
+    ['Music Player', 'generative-show'],
+    ['Music-synced SD Show', 'music-sync-sd-show'],
+  ])('fits the seeded %s starter inside the firmware RAM gate on its own board', (_, id) => {
+    startTemplateById(id)
+    const { nodes, edges, graphData } = useGraphStore.getState()
+    const estimate = estimateFirmwareRam(nodes, edges, undefined, graphData)!
+    // The player figure exists and counts the patterns, so the gate has something to judge.
+    expect(sdPlayerStaticRamBytes(nodes, edges, estimate.internalBytes, graphData)).toBeGreaterThan(estimate.internalBytes)
+    expect(findFirmwareRamBudgetIssue(nodes, edges, undefined, graphData)).toBeNull()
   })
 
   it.each(['slideshow-browse', 'pattern-slideshow'])('opens the %s starter with standard patterns to step through', (id) => {

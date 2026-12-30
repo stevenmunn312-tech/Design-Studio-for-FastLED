@@ -80,12 +80,10 @@ share link, migrating it where a shape has changed.
 - A supply within 10% of the LEDs' voltage, such as 5.1 V for 5 V LEDs, is
   accepted; it used to raise the "can damage the LEDs" card.
 - A group's Group Output can no longer be deleted, since nothing could put it back.
-- Bundled audio patterns answer the music more cleanly. **Aurora Comet
-  Foundry**, **Glass Rain Resonator**, **Laser Monsoon Parade**, **Mainstage
-  Confetti Singularity** and **Prism Storm** rise quickly on the beat and fall
-  calmly, **Percussion Symphony** and **Radial Kick Halo** make one response to a
-  hit instead of competing ones, and **Cinder Storm**, **Polar Bloom** and
-  **Ultraviolet Kaleido Pulse** pick out clearer beats.
+- Bundled audio patterns answer the music more cleanly. **Glass Rain Resonator**
+  rises quickly with the bass and falls calmly, **Laser Monsoon Parade**'s prism
+  follows the bass a little more closely, and **Cinder Storm**, **Polar Bloom**
+  and **Ultraviolet Kaleido Pulse** pick out clearer beats.
 - Forty bundled audio patterns are retuned or rebuilt under the same names, for
   clearer shapes, motion and response to the music:
   - For LED strings: **String Vocal Comet**, **String Snare Sprinkles**,
@@ -111,9 +109,9 @@ share link, migrating it where a shape has changed.
 - **Confetti Cannonade** is no longer marked as displayed on a string, and
   **Fibonacci Spiral Drive**, **Cathedral Glass** and **Kaleido Reef** are no
   longer marked as displayed on a ring.
-- The Performance Generator starter and the show examples open with a different
-  set of patterns, taken from a freshly rated list of the highest-scoring audio
-  patterns.
+- The **Music-synced SD Show** starter and the show examples in Help open with a
+  different set of patterns, taken from a freshly rated list of the
+  highest-scoring audio patterns.
 
 ### Security
 

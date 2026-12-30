@@ -43,9 +43,10 @@ export const ESP32_S3_RAM_BUDGET_BYTES = 192 * 1024
 
 /**
  * Static RAM an SD player sketch may link with, by the chip family its graph
- * budget names. A player adds about 34 KB of its own, and 28 KB more once a
- * pattern reads the playing track, so a graph inside its budget can still
- * overflow the linker's region.
+ * budget names. A player adds 37 to 40 KB of its own (the estimate charges
+ * 34,000 bytes, so it errs low and the ceiling's margin absorbs it), and 28 KB
+ * more once a pattern reads the playing track, so a graph inside its budget can
+ * still overflow the linker's region.
  *
  * Classic ESP32: the region is 124,580 bytes, less 8,192, because the player
  * estimate can read up to about 6 KB low. The margin is the tolerance

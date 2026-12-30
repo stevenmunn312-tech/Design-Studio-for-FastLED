@@ -244,8 +244,10 @@ function poolBytes(
   node: StudioNode, nodes: readonly StudioNode[], edges: readonly StudioEdge[], dims: { w: number; h: number },
 ): number {
   const p = (node.data.properties ?? {}) as Record<string, unknown>
-  // A Count that is not a plain number is an expression codegen resolves
-  // against the canvas, so it is charged the maximum.
+  // A wired Count can reach the maximum, so it is charged that. So is a saved
+  // Count that is not a number, which only a hand-edited file holds: the emitter
+  // (`poolCpp`) then sizes the pool from the library default, so this reads
+  // high, by at most 2,880 bytes a node.
   const countPool = (fallback: number, bounds: { min: number; max: number }) => countPoolSize(
     edges.some((e) => e.target === node.id && e.targetHandle === 'count') || !Number.isFinite(Number(p.count ?? fallback)),
     p.count, fallback, bounds)
